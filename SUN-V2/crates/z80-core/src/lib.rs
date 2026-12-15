@@ -60,6 +60,23 @@ pub enum MemoryWritePhase {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MemoryWritePurpose {
+    StoreAIndirectBc,
+    StoreAIndirectDe,
+    StoreAIndirectHl,
+}
+
+impl MemoryWritePurpose {
+    const fn opcode(self) -> u8 {
+        match self {
+            Self::StoreAIndirectBc => 0x02,
+            Self::StoreAIndirectDe => 0x12,
+            Self::StoreAIndirectHl => 0x77,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MemoryWritePins {
     pub transaction_id: u64,
     pub phase: MemoryWritePhase,
@@ -207,6 +224,7 @@ pub struct MemoryWriteSnapshot {
     pub address: u16,
     pub data: u8,
     pub phase: MemoryWritePhase,
+    pub purpose: MemoryWritePurpose,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -262,6 +280,7 @@ struct MemoryWriteState {
     address: u16,
     data: u8,
     phase: MemoryWritePhase,
+    purpose: MemoryWritePurpose,
 }
 
 impl From<MemoryWriteState> for MemoryWriteSnapshot {
@@ -271,6 +290,7 @@ impl From<MemoryWriteState> for MemoryWriteSnapshot {
             address: value.address,
             data: value.data,
             phase: value.phase,
+            purpose: value.purpose,
         }
     }
 }
@@ -477,7 +497,7 @@ impl Z80 {
     /// unchanged, but the granted common-time interval has already elapsed: the
     /// coordinator must stop/fault the machine and must not replay that grant.
     /// The opcode is sampled only at T3; PC/R are committed at T4.
-    /// NOP, LD A,n, LD A,(HL), LD (HL),A, IN A,(n), and OUT (n),A are implemented in this slice.
+    /// NOP, LD A,n, LD A,(BC/DE/HL), LD (BC/DE/HL),A, IN A,(n), and OUT (n),A are implemented in this slice.
     pub fn complete_m1_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
         let Execution::M1(mut m1) = self.execution else {
             return Err(Z80Error::NoInstructionActive);
@@ -621,14 +641,20 @@ impl Z80 {
                     });
                     return Ok(());
                 }
-                if opcode == 0x77 {
+                if matches!(opcode, 0x02 | 0x12 | 0x77) {
+                    let (address, purpose) = match opcode {
+                        0x02 => (self.registers.bc, MemoryWritePurpose::StoreAIndirectBc),
+                        0x12 => (self.registers.de, MemoryWritePurpose::StoreAIndirectDe),
+                        _ => (self.registers.hl, MemoryWritePurpose::StoreAIndirectHl),
+                    };
                     self.registers.pc = next_pc;
                     self.registers.r = m1.refresh_after_m1;
                     self.execution = Execution::MemoryWrite(MemoryWriteState {
                         transaction_id: m1.operand_transaction_id,
-                        address: self.registers.hl,
+                        address,
                         data: self.registers.a,
                         phase: MemoryWritePhase::T1,
+                        purpose,
                     });
                     return Ok(());
                 }
@@ -1071,7 +1097,9 @@ impl Z80 {
                 {
                     return Err(Z80Error::InvalidMemoryCommit);
                 }
-                self.execution = Execution::InstructionBoundary { opcode: 0x77 };
+                self.execution = Execution::InstructionBoundary {
+                    opcode: write.purpose.opcode(),
+                };
                 return Ok(());
             }
         }
@@ -1192,8 +1220,13 @@ impl Z80 {
                 })
             }
             Z80ExecutionSnapshot::MemoryWrite(state) => {
+                let expected_address = match state.purpose {
+                    MemoryWritePurpose::StoreAIndirectBc => snapshot.registers.bc,
+                    MemoryWritePurpose::StoreAIndirectDe => snapshot.registers.de,
+                    MemoryWritePurpose::StoreAIndirectHl => snapshot.registers.hl,
+                };
                 if state.transaction_id.checked_add(1) != Some(snapshot.next_transaction_id)
-                    || state.address != snapshot.registers.hl
+                    || state.address != expected_address
                     || state.data != snapshot.registers.a
                 {
                     return Err(Z80Error::InvalidSnapshot);
@@ -1203,6 +1236,7 @@ impl Z80 {
                     address: state.address,
                     data: state.data,
                     phase: state.phase,
+                    purpose: state.purpose,
                 })
             }
             Z80ExecutionSnapshot::IoRead(state) => {
@@ -1237,6 +1271,8 @@ impl Z80 {
                     || opcode == 0x0A
                     || opcode == 0x1A
                     || opcode == 0x7E
+                    || opcode == 0x02
+                    || opcode == 0x12
                     || opcode == 0x77
                     || opcode == 0xDB
                     || opcode == 0xD3 =>
@@ -2599,4 +2635,103 @@ mod tests {
             })
         );
     }
+
+    #[test]
+    fn ld_indirect_bc_and_de_a_write_selected_pair_and_validate_snapshot() {
+        for (opcode_byte, registers, expected_address) in [
+            (
+                0x02,
+                Z80Registers {
+                    pc: 0x4100,
+                    a: 0xA6,
+                    bc: 0xC234,
+                    de: 0xD345,
+                    ..Z80Registers::default()
+                },
+                0xC234,
+            ),
+            (
+                0x12,
+                Z80Registers {
+                    pc: 0x4200,
+                    a: 0x5B,
+                    bc: 0xC234,
+                    de: 0xD345,
+                    ..Z80Registers::default()
+                },
+                0xD345,
+            ),
+        ] {
+            let mut cpu = Z80::new(registers);
+            let m1_id = cpu.begin_instruction().unwrap();
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+            cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
+                .unwrap();
+            cpu.complete_m1_tstate(opcode(m1_id, opcode_byte)).unwrap();
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+            let Z80Action::MemoryWrite(t1) = cpu.next_action().unwrap() else {
+                panic!("expected indirect memory-write T1");
+            };
+            assert_eq!((t1.address, t1.data), (expected_address, registers.a));
+            let snapshot = cpu.snapshot();
+            let mut invalid = snapshot;
+            if opcode_byte == 0x02 {
+                invalid.registers.bc ^= 1;
+            } else {
+                invalid.registers.de ^= 1;
+            }
+            assert_eq!(Z80::restore(invalid), Err(Z80Error::InvalidSnapshot));
+
+            let mut restored = Z80::restore(snapshot).unwrap();
+            let write_id = t1.transaction_id;
+            restored
+                .complete_memory_write_tstate(Z80TStateInput::default())
+                .unwrap();
+            restored
+                .complete_memory_write_tstate(write_wait(
+                    write_id,
+                    expected_address,
+                    registers.a,
+                    0,
+                    false,
+                ))
+                .unwrap();
+            let Z80Action::MemoryWrite(t3) = restored.next_action().unwrap() else {
+                panic!("expected indirect memory-write T3");
+            };
+            assert!(t3.commit_boundary);
+            let key = restored.transaction_key(write_id);
+            let mut ledger = PendingBusTransaction::new(
+                TransactionDescriptor::memory_write(key, expected_address, registers.a).unwrap(),
+            )
+            .unwrap();
+            ledger.begin().unwrap();
+            let receipt = ledger
+                .commit_with(
+                    key,
+                    0,
+                    BusBoundary::MemoryWriteWrDeassert,
+                    (u64::from(expected_address) << 8) | u64::from(registers.a),
+                    || Ok::<(), ()>(()),
+                )
+                .unwrap();
+            restored
+                .complete_memory_write_tstate(Z80TStateInput {
+                    memory_commit: Some(receipt),
+                    ..Z80TStateInput::default()
+                })
+                .unwrap();
+            assert_eq!(restored.registers().pc, registers.pc.wrapping_add(1));
+            assert_eq!(
+                restored.next_action().unwrap(),
+                Z80Action::InstructionBoundary { opcode: opcode_byte }
+            );
+            assert_eq!(
+                restored.acknowledge_instruction_boundary(),
+                Ok(opcode_byte)
+            );
+        }
+    }
+
 }
