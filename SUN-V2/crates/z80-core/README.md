@@ -1,6 +1,6 @@
 # SUN V2 — Z80 Core
 
-Fatia executável atual: fetch M1, NOP, LD r,r' (49 opcodes válidos entre A/B/C/D/E/H/L, incluindo r=r'; os 15 códigos com campo (HL), inclusive HALT 0x76, permanecem excluídos), LD r,n (A/B/C/D/E/H/L), LD rr,nn (BC/DE/HL), LD (HL),n, LD (HL),r (B/C/D/E/H/L/A), LD r,(HL) (B/C/D/E/H/L/A), LD A,(BC/DE/HL), LD (BC/DE/HL),A, IN A,(n) e OUT (n),A, como participante temporal conduzido externamente.
+Fatia executável atual: fetch M1, NOP, LD r,r' (49 opcodes válidos entre A/B/C/D/E/H/L, incluindo r=r'; os 15 códigos com campo (HL), inclusive HALT 0x76, permanecem excluídos), LD r,n (A/B/C/D/E/H/L), LD rr,nn (BC/DE/HL/SP), LD (HL),n, LD (HL),r (B/C/D/E/H/L/A), LD r,(HL) (B/C/D/E/H/L/A), LD A,(BC/DE/HL), LD (BC/DE/HL),A, IN A,(n) e OUT (n),A, como participante temporal conduzido externamente.
 
 ## Ownership temporal
 
@@ -30,7 +30,7 @@ O crate `sun-z80-bus-adapter` cria e mantém cada `PendingBusTransaction`, regis
 - NOP (0x00).
 - LD B,n (0x06), LD C,n (0x0E), LD D,n (0x16), LD E,n (0x1E), LD H,n (0x26), LD L,n (0x2E) e LD A,n (0x3E), com ciclo separado de leitura de memória T1/T2/Tw/T3 e commit do registrador de destino somente na amostragem T3.
 - LD (HL),n (0x36), com M1 + leitura do operando + escrita de memória, usando IDs de transação distintos; o byte é capturado na leitura T3 e escrito no ciclo subsequente. A [referência Zilog UM008001-1000](https://www.zilog.com/docs/z80/z80cpu_um.pdf), seção `LD (HL), n` (p. 89), especifica 10 T-states (4,3,3); a fixture sintética não injeta WAIT.
-- LD BC,nn (0x01), LD DE,nn (0x11) e LD HL,nn (0x21), com duas leituras de operandos em little-endian; os pares são atualizados somente no sample T3 do byte alto. A [referência Zilog UM008001-1000](https://www.zilog.com/docs/z80/z80cpu_um.pdf), seção `LD dd, nn` (p. 102), especifica 10 T-states (4,3,3). SP (0x31) não é implementado porque o estado arquitetural atual não possui SP.
+- LD BC,nn (0x01), LD DE,nn (0x11), LD HL,nn (0x21) e LD SP,nn (0x31), com duas leituras de operandos em little-endian; cada par é atualizado somente no sample T3 do byte alto. SP agora integra o estado arquitetural e o snapshot da CPU. A [referência Zilog UM008001-1000](https://www.zilog.com/docs/z80/z80cpu_um.pdf), seção `LD dd, nn` (p. 102), especifica 10 T-states (4,3,3).
 - LD (HL),B/C/D/E/H/L (0x70–0x75), com ciclo de escrita T1/T2/Tw/T3, captura do byte fonte antes do ciclo e snapshot validando fonte/endereço.
 - LD B/C/D/E/H/L,(HL) (0x46/0x4E/0x56/0x5E/0x66/0x6E), com o ciclo de leitura de memória já existente; LD A,(HL) (0x7E) permanece no caminho anterior.
 - LD r,r' (0x40–0x7F com ambos os campos diferentes de 110): todas as 49 transferências entre A/B/C/D/E/H/L, incluindo as sete operações `LD r,r`; executa pelo M1 existente, sem novo ciclo de memória, atualiza PC/R em T4, não altera flags e lê a origem antes de escrever o destino (necessário para H/L). A referência ZiLOG UM008001-1000, seção LD r,r' (p. 81), especifica um M-cycle e 4 T-states nominais.
