@@ -610,7 +610,8 @@ impl Z80 {
                     });
                     return Ok(());
                 }
-                if opcode == 0x7E {                    self.registers.pc = next_pc;
+                if opcode == 0x7E {
+                    self.registers.pc = next_pc;
                     self.registers.r = m1.refresh_after_m1;
                     self.execution = Execution::MemoryRead(MemoryReadState {
                         transaction_id: m1.operand_transaction_id,
@@ -1214,7 +1215,8 @@ impl Z80 {
                     transaction_id: state.transaction_id,
                     port_address: state.port_address,
                     phase: state.phase,
-                })            }
+                })
+            }
             Z80ExecutionSnapshot::IoWrite(state) => {
                 if state.transaction_id.checked_add(1) != Some(snapshot.next_transaction_id)
                     || (state.port_address >> 8) as u8 != snapshot.registers.a
@@ -1732,6 +1734,7 @@ mod tests {
         assert_eq!(restored.acknowledge_instruction_boundary(), Ok(0x0A));
     }
 
+    #[test]
     fn ld_a_indirect_de_reads_at_de_in_seven_tstates_and_restores_pending_read() {
         let mut cpu = Z80::new(Z80Registers {
             pc: 0x2100,
@@ -1877,7 +1880,8 @@ mod tests {
         let id = cpu.begin_instruction().unwrap();
         let Z80Action::M1(t1) = cpu.next_action().unwrap() else {
             panic!("expected T1");
-        };        assert_eq!((t1.phase, t1.address), (M1Phase::T1, 0x1234));
+        };
+        assert_eq!((t1.phase, t1.address), (M1Phase::T1, 0x1234));
         assert!(!t1.m1_n);
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
 
