@@ -1,17 +1,19 @@
 # SUN — Strife Uranus Neptune
 
-**SUN V2 é a única linha ativa de desenvolvimento.** O projeto está na fase de decisão arquitetural R5. R0, R1 v0.3.22, R2 v0.3.22, R3 e R4 estão encerrados nos escopos e limitações registrados; **R5 permanece IN PROGRESS — NOT APPROVED**. Nenhum novo código de produção CHRONOS/V2 está autorizado antes da aprovação formal de R5.
+**SUN V2 é a única linha ativa de desenvolvimento.** R5 foi aprovado e publicado pela PR #1711: Modelo F e execução serial para a primeira fatia. A produção segue os gates pós-R5 G0–G7; aprovação arquitetural não habilita operações ainda em BlockUnresolved.
 
 ## Estado atual do projeto
 
-- **Sistema prioritário:** Sega Master System (SMS). SG-1000 somente após estabilização do SMS; demais sistemas são fases futuras.
-- **R4:** aprovado com limitações aceitas em 14/12/2026. A aceitação N02 cobre somente as sequências software-visíveis de PSG/VDP efetivamente testadas; não representa prova elétrica ou cobertura universal.
-- **R5:** em andamento, não aprovado. Nenhum candidato temporal foi selecionado.
-- **Gaps confirmados:** BUS-A01 e BUS-A04 permanecem reproduzidos e não corrigidos. Operações/perfis dependentes continuam em `BlockUnresolved` até cumprir os critérios da matriz R5.
-- **Implementação existente:** há uma fatia técnica CHRONOS/Z80 e um core digital PSG local ao dispositivo. Isso não equivale a uma máquina SMS integrada, não conclui o Gate F2 e não autoriza ampliar a implementação de produção antes de R5.
-- **V1:** congelada como legado e mantida apenas para consulta, evidência e comparação. Não integra builds, testes, dependências ou CI ativos da V2.
+- **Sistema prioritário:** Sega Master System (SMS). SG-1000 somente após estabilização do SMS.
+- **R0–R5:** aprovados nos respectivos escopos e limitações registrados; R5 publicado pela PR #1711.
+- **Baseline atual de main:** ece8cc1ea43cdef8602fd980f53865e2d9c49cee. Rust 1.100.1 está pinado; SUN-CNR 1.0 foi publicada prospectivamente para materiais cobertos da V2 pela PR #1720.
+- **G0:** IN PROGRESS — falta sincronizar e validar o clone Windows no SHA atual, com árvore limpa e toolchain efetiva.
+- **G1:** NOT RUN — manifesto Kenseiden em preparação na PR Draft #1722; perfil efetivo, captura de referência, inputs por frame, checkpoints e mapa de operações continuam pendentes.
+- **G2:** BLOCKED / NOT RUN — BUS-A01 e BUS-A04 continuam não corrigidos no adapter Rust. Operações dependentes permanecem BlockUnresolved.
+- **G3–G7:** NOT RUN. Ainda não há alegação de máquina SMS integrada, gameplay validado, snapshot/replay integral ou desempenho integrado.
+- **V1:** congelada como legado e mantida isolada para consulta/evidência; não copiar implementação automaticamente para V2.
 
-O estado técnico detalhado, os closeouts e as limitações estão no **[README da SUN V2](SUN-V2/README.md)** e no [WORK_STATE.md](SUN-V2/WORK_STATE.md). O [roadmap](SUN-V2/ROADMAP.md) descreve a sequência de gates e o plano pós-R5.
+O estado técnico detalhado, os closeouts e as limitações estão no **[README da SUN V2](SUN-V2/README.md)**, [WORK_STATE.md](SUN-V2/WORK_STATE.md), [PROJECT_INSTRUCTIONS.md](SUN-V2/PROJECT_INSTRUCTIONS.md) e [ROADMAP.md](SUN-V2/ROADMAP.md).
 
 ## Arquitetura e princípios
 

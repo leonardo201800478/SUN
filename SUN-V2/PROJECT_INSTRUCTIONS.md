@@ -1,6 +1,6 @@
 # SUN V2 — instruções permanentes do projeto
 
-> **ESTADO OPERACIONAL — 15/12/2026:** R5 / Modelo F aprovado pela PR #1711; Rust 1.100.1 integrado pela PR #1714; SUN-CNR 1.0 publicada prospectivamente para os materiais cobertos da V2 pela PR #1720. HEAD atual de main: b70f99139d9afb482537f77b72faca6094d4902a. CI principal e PSG microbenchmarks do push nesse SHA concluíram success. A execução SMS segue G0–G7 em [PRODUCTION_WORKFLOW_20261214.md](docs/production/PRODUCTION_WORKFLOW_20261214.md) e [issue #1712](https://github.com/leonardo201800478/SUN/issues/1712). Branch canônica de produção criada a partir desse HEAD: production/sms-first-slice-20261215. G0 continua IN PROGRESS até sincronização/validação do clone Windows; G1 NOT RUN; G2 BLOCKED/NOT RUN por BUS-A01/A04; G3–G7 NOT RUN. Nenhuma operação dependente de contrato não resolvido deixa BlockUnresolved.
+> **ESTADO OPERACIONAL — 15/12/2026:** R5 / Modelo F aprovado pela PR #1711; Rust 1.100.1 integrado pela PR #1714; SUN-CNR 1.0 publicada prospectivamente para os materiais cobertos da V2 pela PR #1720. HEAD atual de main: ece8cc1ea43cdef8602fd980f53865e2d9c49cee. CI pós-merge da PR #1721 (#49445571541) concluiu success. A branch production/sms-first-slice-20261215 contém o manifesto Draft #1722 e deriva da baseline anterior b70f99139d9afb482537f77b72faca6094d4902a; não usar como base de código de produção. G0 IN PROGRESS até sincronização/validação do clone Windows; G1 NOT RUN; G2 BLOCKED/NOT RUN por BUS-A01/A04; G3–G7 NOT RUN. Operações com contratos não resolvidos permanecem BlockUnresolved.
 
 **Repositório:** https://github.com/leonardo201800478/SUN
 **Referência primária de hardware:** https://www.smspower.org/
@@ -91,7 +91,7 @@ A ordem R0–R5 foi concluída nos escopos aprovados. R5 / Modelo F foi aprovado
 
 ### Sequência operacional atual e trabalho após os gates
 
-**Agora:** executar G0/G1 pela issue #1712 e branch `production/sms-first-slice-20261214`. Fixar baseline, rollback, toolchain e manifesto local Kenseiden. BUS-A01/A04 continuam reproduzidos e não corrigidos; cumprir G2 antes de habilitar operações dependentes. Preservar N02 no escopo testado, UNKNOWNs e `BlockUnresolved`.
+**Agora:** concluir G0 no clone Windows sincronizando por fast-forward até main `ece8cc1ea43cdef8602fd980f53865e2d9c49cee`, confirmar árvore limpa e Rust 1.100.1 efetivo; finalizar G1 pela issue #1712 e pelo manifesto Draft #1722, fixando perfil efetivo Kenseiden, captura de referência, inputs/checkpoints e mapa de operações. A branch `production/sms-first-slice-20261215` é preparação documental baseada no main anterior; criar branch nova de implementação a partir do main vigente. BUS-A01/A04 continuam reproduzidos e não corrigidos; cumprir G2 antes de habilitar operações dependentes. Preservar N02 no escopo testado, UNKNOWNs e `BlockUnresolved`.
 
 **Depois:** após G0/G1 e a liberação dos contratos aplicáveis em G2, implementar serialmente a fatia vertical SMS (Z80, bus/memória, VDP e PSG) sob CHRONOS; seguir G4–G7. YM2413 somente após PSG/áudio estáveis; SG-1000 após SMS. Não há calendário artificial para aprovação de gates.
 
