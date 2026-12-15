@@ -904,10 +904,7 @@ impl Z80 {
                             },
                         });
                     }
-                    MemoryReadPurpose::LoadRegisterPairImmediateHigh {
-                        register,
-                        low_byte,
-                    } => {
+                    MemoryReadPurpose::LoadRegisterPairImmediateHigh { register, low_byte } => {
                         let value = u16::from_le_bytes([low_byte, sample.value() as u8]);
                         self.registers.write_register_pair(register, value);
                         self.registers.pc = self.registers.pc.wrapping_add(1);
@@ -3144,10 +3141,7 @@ mod tests {
             assert_eq!(low_t1.transaction_id, m1_id + 1);
             let low_id = low_t1.transaction_id;
             let low_snapshot = cpu.snapshot();
-            assert_eq!(
-                Z80::restore(low_snapshot).unwrap().snapshot(),
-                low_snapshot
-            );
+            assert_eq!(Z80::restore(low_snapshot).unwrap().snapshot(), low_snapshot);
 
             let mut invalid_low = low_snapshot;
             invalid_low.registers.pc = invalid_low.registers.pc.wrapping_add(1);
