@@ -670,7 +670,6 @@ fn z80_loads_hl_from_absolute_sms_ram_address() {
     assert!(sun_z80_core::Z80::restore(snapshot).is_ok());
 }
 
-
 #[test]
 fn z80_stores_hl_to_absolute_sms_ram_address() {
     let cartridge = Cartridge::new_linear(vec![0x22, 0x23, 0xC1]).unwrap();
