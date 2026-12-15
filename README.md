@@ -17,8 +17,6 @@ O estado técnico detalhado, os closeouts e as limitações estão no **[README 
 
 ## Arquitetura e princípios
 
-
-
 - Backend 100% Rust: CPU, barramentos, memória, mappers, VDP, áudio, interrupções, snapshots/replay e autoridade temporal.
 - GUI/hosts limitados a apresentação, configuração, biblioteca, logs, telemetria, input e integração com o sistema operacional.
 - CHRONOS é a autoridade do tempo virtual. Áudio, vídeo, VSync e SO não avançam nem corrigem o tempo emulado.
