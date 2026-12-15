@@ -1799,7 +1799,9 @@ impl Z80 {
                     | MemoryWritePurpose::StoreRegisterIndirectHl(_)
                     | MemoryWritePurpose::StoreImmediateIndirectHl => snapshot.registers.hl,
                     MemoryWritePurpose::StoreHlAbsoluteLow { address, .. } => address,
-                    MemoryWritePurpose::StoreHlAbsoluteHigh { address, .. } => address.wrapping_add(1),
+                    MemoryWritePurpose::StoreHlAbsoluteHigh { address, .. } => {
+                        address.wrapping_add(1)
+                    }
                     MemoryWritePurpose::StoreAAbsolute => state.address,
                 };
                 let data_valid = match state.purpose {
