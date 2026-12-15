@@ -605,6 +605,82 @@ impl Z80ChronosBridge {
         }
     }
 
+    /// Stage a fallible memory write against cloned device state. A failed
+    /// transform leaves the original state untouched and requires explicit
+    /// owner recovery before the pending marker can be retried.
+    pub fn commit_write_staged<S, E, F>(
+        &mut self,
+        grant: TStateGrant,
+        effect_id: u64,
+        device_state: &mut S,
+        failure_code: u16,
+        apply_effect: F,
+    ) -> Result<CommitReceipt, CommitError<E>>
+    where
+        S: Clone,
+        F: FnOnce(&mut S) -> Result<(), E>,
+    {
+        if self.validate_grant(grant).is_err() {
+            self.faulted = true;
+            return Err(CommitError::Transaction(
+                sun_bus_core::TransactionError::StaleTransaction,
+            ));
+        }
+        let key = match grant.key {
+            Some(key) => key,
+            None => {
+                self.faulted = true;
+                return Err(CommitError::Transaction(
+                    sun_bus_core::TransactionError::StaleTransaction,
+                ));
+            }
+        };
+        if !matches!(
+            grant.action,
+            Z80Action::MemoryWrite(pins)
+                if pins.phase == MemoryWritePhase::T3 && pins.commit_boundary
+        ) {
+            self.faulted = true;
+            return Err(CommitError::Transaction(
+                sun_bus_core::TransactionError::WrongBoundary,
+            ));
+        }
+        match self.adapter.commit_write_staged(
+            key,
+            0,
+            BusBoundary::MemoryWriteWrDeassert,
+            effect_id,
+            device_state,
+            failure_code,
+            apply_effect,
+        ) {
+            Ok(receipt) => Ok(receipt),
+            Err(error) => {
+                self.faulted = true;
+                Err(error)
+            }
+        }
+    }
+
+    /// Recover a Failed bus transaction through an explicit owner command.
+    /// This preserves the current grant/time coordinate; it does not apply the
+    /// pending effect. Ambiguous effects remain unrecoverable automatically.
+    pub fn recover_failed_bus_transaction(
+        &mut self,
+        grant: TStateGrant,
+        owner: u64,
+    ) -> Result<(), BridgeError> {
+        if self.pending_grant != Some(grant) || self.pending_plan.is_none() {
+            return Err(BridgeError::StaleGrant);
+        }
+        let key = grant.key.ok_or(BridgeError::StaleGrant)?;
+        self.adapter
+            .recover_transaction(key, owner)
+            .map_err(BridgeError::Adapter)?;
+        self.faulted = false;
+        Ok(())
+    }
+
     /// Commit one infallible, indivisible memory effect at WR deassertion.
     /// A panic is retained as an ambiguous Failed effect by the bus ledger.
     pub fn commit_write_infallible<F>(
