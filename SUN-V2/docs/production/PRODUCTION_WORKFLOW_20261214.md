@@ -4,8 +4,8 @@
 **Status:** production preparation authorized by the owner; G0 in progress; G1 not run; no production code changed by this workflow-hygiene pass.
 **Canonical tracker:** [Issue #1712](https://github.com/leonardo201800478/SUN/issues/1712)
 **R5 publication:** [PR #1711](https://github.com/leonardo201800478/SUN/pull/1711)
-**Main baseline atual:** `b70f99139d9afb482537f77b72faca6094d4902a` (após merge #1720; #1714 já integrou Rust 1.100.1). **Baseline anterior:** `27ee346c5182a2f7c5357f76e453c917dfc68a06`.
-**Production branch atual:** `production/sms-first-slice-20261215` (criada diretamente do HEAD atual de main). A branch `production/sms-first-slice-20261214` é histórica e não deve receber novas alterações.
+**Main baseline atual:** `ece8cc1ea43cdef8602fd980f53865e2d9c49cee` (após merge #1721; #1720 publicou a licença e #1714 integrou Rust 1.100.1). **Baseline anterior:** `b70f99139d9afb482537f77b72faca6094d4902a`.
+**Preparation branch:** `production/sms-first-slice-20261215` (criada sobre b70f99139d9afb482537f77b72faca6094d4902a; contém o rascunho G1 da PR #1722). Como a main avançou pela PR #1721, esta branch não será usada como base de código de produção; criar nova branch do main vigente após G0/G1.
 
 ## 1. Current authorization and boundaries
 
@@ -129,3 +129,18 @@ This addendum supersedes earlier baseline/branch references above where they con
 - **G3–G7 remain NOT RUN.** No production emulation code has been added by this documentation update.
 
 Next action: complete the Windows local verification and G1 ROM/profile manifest before enabling implementation work. No ROM/BIOS is to be committed.
+
+
+## 10. Addendum — post-PR #1721 baseline and G1 handoff (2026-12-15)
+
+This addendum supersedes earlier current-baseline and branch statements above.
+
+- **Current main:** ece8cc1ea43cdef8602fd980f53865e2d9c49cee.
+- **Post-merge CI:** SUN V2 CI run #49445571541 = success on this exact SHA. Windows x64 quality/unit regression, R3 audit source package, Documentation patch hygiene and V2 change impact = PASS. Other jobs were SKIPPED and are not PASS.
+- **Preparation branch:** production/sms-first-slice-20261215, based on b70f99139d9afb482537f77b72faca6094d4902a. It contains the G1 draft manifest only; because main advanced via #1721, do not use this branch for production implementation. Create a fresh implementation branch from current main after G0/G1.
+- **G0:** IN PROGRESS until the Windows clone fast-forwards to ece8cc1ea43cdef8602fd980f53865e2d9c49cee and confirms a clean worktree plus rustc/cargo/rustfmt/clippy 1.100.1.
+- **G1:** NOT RUN. Draft manifest is PR #1722. ROM identity was already fixed and owner-confirmed in the R5 decision record; effective profile, reference capture, frame-indexed inputs, checkpoints and operation map remain pending.
+- **G2:** BLOCKED / NOT RUN. BUS-A01/A04 remain unfixed in the production Rust adapter; dependent operations stay BlockUnresolved.
+- **G3–G7:** NOT RUN. No production implementation or gameplay/performance claim is made by this documentation work.
+
+Next action: complete the Windows local verification and G1 capture; then create the first production implementation branch from current main. Do not version ROM/BIOS.
