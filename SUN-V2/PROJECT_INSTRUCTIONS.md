@@ -453,7 +453,7 @@ A construção incremental está autorizada pelo responsável e deve continuar e
 - PR #1745 MERGED: `LD (nn),HL` (0x22), merge SHA `fcfd0dff3c4d5dd96c64f28ebb7a3abc855a56ca`.
 - PR #1746 MERGED: cálculo puro de A(E) com conjunto completo de participantes, conversões previamente válidas e watermark, merge SHA `b7e220039855b63f3a92efe05e3f63d7c25ba962`.
 - `C=D` em cancelamento/substituição permanece `IndeterminateCausalOrder`; microstep numérico sozinho não substitui evidência causal tipada/profile-owned. Não permitir mutação nesse caso.
-- PR #1747 OPEN: proof tokens de cancelamento/substituição só são emitidos após validar A(E) para a classe específica; CI/revisão aguardando.
+- PR #1747 OPEN: proof tokens de cancelamento/substituição só são emitidos após validar A(E) para a classe específica; integrar somente após revisão final e checks aplicáveis PASS no HEAD exato.
 - G2 permanece parcial: BUS-A06/A07/A08 não estão fechados. O cálculo puro e o token de cancelamento não equivalem à integração completa de admissão, provenance tipada, publication, watermark ou snapshot composto.
 - G3 permanece em componentes; não há máquina SMS integrada/executável. ROM/gameplay continua adiado até runtime SMS funcional.
 - Próximo passo após PR #1747: admissão de publicação de deadlines com exceção controlada `D=P_owner`, microstep e evidência profile-owned; preservar `BlockUnresolved`, UNKNOWNs e ausência de microtiming presumido.
