@@ -155,3 +155,14 @@ PR [#1724](https://github.com/leonardo201800478/SUN/pull/1724), branch `producti
 Evidência: R4 bus probes #49529607420 SUCCESS; SUN V2 CI #49529607137 SUCCESS; Windows x64 fmt, Clippy, testes de workspace e build release PASS; quality gate PASS. Jobs não aplicáveis foram SKIPPED e não contam como PASS.
 
 **Disposição:** BUS-A01 e BUS-A04 estão corrigidos no candidato da PR e validados no SHA indicado. Isso não fecha G2 integralmente. BUS-A02/A03/A05/A06/A07/A08 e as composições de máquina permanecem pendentes; nenhuma operação dependente é liberada por esta PR. `BlockUnresolved` continua obrigatório onde aplicável.
+## 11. Implementação candidata BUS-A02 / BUS-A03 / BUS-A05 — 15/12/2026
+
+PR [#1725](https://github.com/leonardo201800478/SUN/pull/1725), branch `production/bus-effects-recovery-20261215-r1`.
+
+- **BUS-A02:** `sample_staged`/`commit_staged` publicam transformação staged e marcador após sucesso; `commit_infallible` cobre efeito único explicitamente infallible; Err/panic em closure caller-owned genérica vira efeito ambíguo Failed e bloqueia replay automático. Dispositivos sem uma dessas garantias continuam `BlockUnresolved`.
+- **BUS-A03:** política por marcador `Reversible`/`Irreversible`/`Unknown`; cancelamento local só prossegue para efeitos declarados reversíveis. Irreversível => `LateInput`; UNKNOWN => `Blocked`. A(E) global não é inferida nem substituída por essa política local.
+- **BUS-A05:** fail/recover são comandos distintos autorizados pelo owner. Recovery preserva o prefixo e apenas libera o primeiro marcador pendente; não executa efeitos automaticamente. Estado e efeito ambíguo sobrevivem a snapshot/restore; ambiguidades não admitem recovery automático.
+
+Os probes adversariais e testes de workspace desta PR são sintéticos. Nenhuma ROM ou captura externa foi executada.
+
+**Disposição provisória:** implementação candidata de BUS-A02/A03/A05; só marcar PASS após checks aplicáveis PASS no HEAD final. BUS-A06/A07/A08 permanecem pendentes, G2 permanece aberto e operações dependentes continuam `BlockUnresolved`.
