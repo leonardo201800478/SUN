@@ -115,6 +115,7 @@ pub enum MemoryWritePurpose {
     StoreAIndirectBc,
     StoreAIndirectDe,
     StoreAIndirectHl,
+    StoreImmediateIndirectHl,
 }
 
 impl MemoryWritePurpose {
@@ -123,6 +124,7 @@ impl MemoryWritePurpose {
             Self::StoreAIndirectBc => 0x02,
             Self::StoreAIndirectDe => 0x12,
             Self::StoreAIndirectHl => 0x77,
+            Self::StoreImmediateIndirectHl => 0x36,
         }
     }
 }
@@ -251,6 +253,7 @@ pub enum IoPortDirection {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MemoryReadPurpose {
     LoadRegisterImmediate(Z80Register8),
+    StoreImmediateIndirectHl,
     LoadAIndirectBc,
     LoadAIndirectDe,
     LoadAIndirectHl,
@@ -480,8 +483,10 @@ impl Z80 {
 
     /// Begin the next opcode fetch. The previous boundary must be acknowledged.
     ///
-    /// This initial instruction subset reserves two monotonic transaction IDs
-    /// before any T-state grant: one for M1 and one for a possible operand bus cycle.
+    /// Each instruction reserves two monotonic transaction IDs before any T-state
+    /// grant: one for M1 and one for its first operand bus cycle. A later bus cycle
+    /// in a multi-cycle instruction reserves its own ID when the preceding operand
+    /// is sampled.
     pub fn begin_instruction(&mut self) -> Result<u64, Z80Error> {
         match self.execution {
             Execution::Ready => {}
@@ -669,6 +674,17 @@ impl Z80 {
                     });
                     return Ok(());
                 }
+                if opcode == 0x36 {
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::MemoryRead(MemoryReadState {
+                        transaction_id: m1.operand_transaction_id,
+                        address: next_pc,
+                        phase: MemoryReadPhase::T1,
+                        purpose: MemoryReadPurpose::StoreImmediateIndirectHl,
+                    });
+                    return Ok(());
+                }
                 if opcode == 0x0A {
                     self.registers.pc = next_pc;
                     self.registers.r = m1.refresh_after_m1;
@@ -746,7 +762,8 @@ impl Z80 {
     /// Complete one T-state of a standard memory-read M-cycle granted by CHRONOS.
     ///
     /// The data byte is sampled at the T3 boundary. For LD r,n, PC advances and
-    /// the selected register is updated exactly at that sample.
+    /// the selected register is updated exactly at that sample. For LD (HL),n,
+    /// sampling the operand allocates the subsequent memory-write transaction.
     /// An error after a grant is terminal to the coordinator; the grant must not
     /// be replayed.
     pub fn complete_memory_read_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
@@ -822,6 +839,21 @@ impl Z80 {
                         self.execution = Execution::InstructionBoundary {
                             opcode: register.immediate_load_opcode(),
                         };
+                    }
+                    MemoryReadPurpose::StoreImmediateIndirectHl => {
+                        let write_transaction_id = self.next_transaction_id;
+                        let next_transaction_id = write_transaction_id
+                            .checked_add(1)
+                            .ok_or(Z80Error::RequestIdExhausted)?;
+                        self.next_transaction_id = next_transaction_id;
+                        self.registers.pc = self.registers.pc.wrapping_add(1);
+                        self.execution = Execution::MemoryWrite(MemoryWriteState {
+                            transaction_id: write_transaction_id,
+                            address: self.registers.hl,
+                            data: sample.value() as u8,
+                            phase: MemoryWritePhase::T1,
+                            purpose: MemoryWritePurpose::StoreImmediateIndirectHl,
+                        });
                     }
                     MemoryReadPurpose::LoadAIndirectBc => {
                         self.registers.a = sample.value() as u8;
@@ -1252,6 +1284,9 @@ impl Z80 {
                     MemoryReadPurpose::LoadRegisterImmediate(_) => {
                         state.address == snapshot.registers.pc
                     }
+                    MemoryReadPurpose::StoreImmediateIndirectHl => {
+                        state.address == snapshot.registers.pc
+                    }
                     MemoryReadPurpose::LoadAIndirectBc => state.address == snapshot.registers.bc,
                     MemoryReadPurpose::LoadAIndirectDe => state.address == snapshot.registers.de,
                     MemoryReadPurpose::LoadAIndirectHl => state.address == snapshot.registers.hl,
@@ -1290,11 +1325,18 @@ impl Z80 {
                 let expected_address = match state.purpose {
                     MemoryWritePurpose::StoreAIndirectBc => snapshot.registers.bc,
                     MemoryWritePurpose::StoreAIndirectDe => snapshot.registers.de,
-                    MemoryWritePurpose::StoreAIndirectHl => snapshot.registers.hl,
+                    MemoryWritePurpose::StoreAIndirectHl
+                    | MemoryWritePurpose::StoreImmediateIndirectHl => snapshot.registers.hl,
+                };
+                let data_valid = match state.purpose {
+                    MemoryWritePurpose::StoreAIndirectBc
+                    | MemoryWritePurpose::StoreAIndirectDe
+                    | MemoryWritePurpose::StoreAIndirectHl => state.data == snapshot.registers.a,
+                    MemoryWritePurpose::StoreImmediateIndirectHl => true,
                 };
                 if state.transaction_id.checked_add(1) != Some(snapshot.next_transaction_id)
                     || state.address != expected_address
-                    || state.data != snapshot.registers.a
+                    || !data_valid
                 {
                     return Err(Z80Error::InvalidSnapshot);
                 }
@@ -1341,6 +1383,7 @@ impl Z80 {
                     || opcode == 0x02
                     || opcode == 0x12
                     || opcode == 0x77
+                    || opcode == 0x36
                     || opcode == 0xDB
                     || opcode == 0xD3 =>
             {
