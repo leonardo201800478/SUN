@@ -1,6 +1,6 @@
 # SUN V2 — instruções permanentes do projeto
 
-> **ESTADO OPERACIONAL — 15/12/2026:** main `f17b6700e70867c26683955b737ee6727d665776`; CI pós-merge #49559621055 SUCCESS. R5 / Modelo F e execução serial aprovados. PRs #1724–#1729 integradas: BUS-A01/A04 corrigidos; BUS-A02/A03/A05 implementados; Z80 inclui fetch/NOP, loads/stores indiretos A, `LD A,n`, `IN A,(n)` e `OUT (n),A`. G0 local-clone UNKNOWN; G1 ROM/gameplay adiado até runtime SMS executável; G2 parcial (A06/A07/A08 pendentes); G3 em andamento por componentes, sem máquina composta; G4–G7 NOT RUN. `BlockUnresolved` permanece obrigatório.
+> **ESTADO OPERACIONAL — 15/12/2026:** main `4a072548576083e8724387de3990eba691e3a389`; CI pós-merge #49565391727 em andamento. R5 / Modelo F e execução serial aprovados. PRs #1724–#1731 integradas: BUS-A01/A04 corrigidos; BUS-A02/A03/A05 implementados; Z80 inclui `LD r,n` além dos incrementos anteriores. G0 local-clone UNKNOWN; G1 ROM/gameplay adiado até runtime SMS executável; G2 parcial (A06/A07/A08 pendentes); G3 em andamento por componentes, sem máquina composta; G4–G7 NOT RUN. `BlockUnresolved` permanece obrigatório.
 
 **Repositório:** https://github.com/leonardo201800478/SUN
 **Referência primária de hardware:** https://www.smspower.org/
@@ -425,3 +425,13 @@ A construção incremental está autorizada pelo responsável e deve continuar e
 - G2 não está fechado: BUS-A06/A07/A08 e integrações associadas permanecem pendentes. Não habilitar operações dependentes sem evidência.
 - G3 está em andamento apenas no nível de componentes; CHRONOS, Z80, bus/memory, VDP e PSG ainda não formam uma máquina SMS integrada.
 - Não declarar Z80 completo, compatibilidade de jogos, precisão elétrica, frame pacing ou gameplay. SG-1000 continua posterior à estabilização do SMS.
+
+
+## Estado de implementação — atualização 15/12/2026 (após PR #1731)
+
+- PR #1731 implementa `LD B,n` (0x06), `LD C,n` (0x0E), `LD D,n` (0x16), `LD E,n` (0x1E), `LD H,n` (0x26), `LD L,n` (0x2E) e generaliza `LD A,n` (0x3E) pelo mesmo caminho.
+- O operando é lido pelo M-cycle retomável existente; o registrador destino e PC são atualizados somente na amostragem T3.
+- Snapshot/restore preserva o registrador destino pendente e valida o endereço de operando contra PC.
+- Testes unitários e integração com cartucho sintético cobrem os sete opcodes.
+- HEAD main: `4a072548576083e8724387de3990eba691e3a389`; CI pós-merge #49565391727 estava em andamento no momento do registro.
+- Próxima unidade planejada: `LD (HL),n` (0x36), encadeando leitura imediata e escrita de memória com transações distintas, snapshot/restore e integração sintética. Não introduzir novos edges ou microtiming.
