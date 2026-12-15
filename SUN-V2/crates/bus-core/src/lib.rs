@@ -508,6 +508,36 @@ pub struct BusTransactionSnapshot {
 }
 
 impl BusTransactionSnapshot {
+    pub const fn descriptor(&self) -> &TransactionDescriptor {
+        &self.descriptor
+    }
+
+    pub const fn state(&self) -> TransactionState {
+        self.state
+    }
+
+    pub fn sampled_value(&self, marker_id: u8) -> Option<u64> {
+        self.descriptor
+            .sample_plan(marker_id)
+            .and_then(|(index, _)| self.samples[index].map(|record| record.value))
+    }
+
+    pub fn is_committed(&self, marker_id: u8) -> bool {
+        self.descriptor
+            .commit_plan(marker_id)
+            .is_some_and(|(index, _)| self.commits[index].is_some())
+    }
+
+    pub fn commit_effect_id(&self, marker_id: u8) -> Option<u64> {
+        self.descriptor
+            .commit_plan(marker_id)
+            .and_then(|(index, _)| self.commits[index].map(|record| record.effect_id))
+    }
+
+    pub const fn failure_code(&self) -> Option<u16> {
+        self.failure_code
+    }
+
     pub const fn key(&self) -> TransactionKey {
         self.descriptor.key
     }
