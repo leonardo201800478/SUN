@@ -3017,7 +3017,9 @@ mod tests {
                 assert_eq!(restored.registers(), expected, "opcode {opcode_byte:#04X}");
                 assert_eq!(
                     restored.next_action().unwrap(),
-                    Z80Action::InstructionBoundary { opcode: opcode_byte }
+                    Z80Action::InstructionBoundary {
+                        opcode: opcode_byte
+                    }
                 );
                 let boundary_snapshot = restored.snapshot();
                 assert_eq!(
@@ -3032,15 +3034,13 @@ mod tests {
                     0x76, // HALT
                 ] {
                     let mut invalid = boundary_snapshot;
-                    invalid.execution =
-                        Z80ExecutionSnapshot::InstructionBoundary { opcode: invalid_opcode };
+                    invalid.execution = Z80ExecutionSnapshot::InstructionBoundary {
+                        opcode: invalid_opcode,
+                    };
                     assert_eq!(Z80::restore(invalid), Err(Z80Error::InvalidSnapshot));
                 }
 
-                assert_eq!(
-                    restored.acknowledge_instruction_boundary(),
-                    Ok(opcode_byte)
-                );
+                assert_eq!(restored.acknowledge_instruction_boundary(), Ok(opcode_byte));
             }
         }
     }
