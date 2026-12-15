@@ -8,6 +8,9 @@
 //! precedence, advance devices, or assign physical phases. Those responsibilities
 //! remain separate until their semantics and implementation costs are validated.
 
+mod admission;
+pub use admission::*;
+
 mod deadline;
 pub use deadline::*;
 
