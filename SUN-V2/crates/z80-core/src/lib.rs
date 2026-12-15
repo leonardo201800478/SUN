@@ -2940,13 +2940,13 @@ mod tests {
     #[test]
     fn ld_register_to_register_covers_all_49_pairs_and_snapshot_boundaries() {
         let registers = [
-            (Z80Register8::B, 0_u8, 0x12_u8),
-            (Z80Register8::C, 1_u8, 0x23_u8),
-            (Z80Register8::D, 2_u8, 0x34_u8),
-            (Z80Register8::E, 3_u8, 0x45_u8),
-            (Z80Register8::H, 4_u8, 0x56_u8),
-            (Z80Register8::L, 5_u8, 0x67_u8),
-            (Z80Register8::A, 7_u8, 0x78_u8),
+            (Z80Register8::B, 0_u8),
+            (Z80Register8::C, 1_u8),
+            (Z80Register8::D, 2_u8),
+            (Z80Register8::E, 3_u8),
+            (Z80Register8::H, 4_u8),
+            (Z80Register8::L, 5_u8),
+            (Z80Register8::A, 7_u8),
         ];
 
         let initial = Z80Registers {
@@ -2959,8 +2959,8 @@ mod tests {
             r: 0xFF,
         };
 
-        for (destination, destination_code, _) in registers {
-            for (source, source_code, _) in registers {
+        for (destination, destination_code) in registers {
+            for (source, source_code) in registers {
                 let opcode_byte = 0x40 | (destination_code << 3) | source_code;
                 let mut expected = initial;
                 let source_value = match source {
@@ -3026,9 +3026,16 @@ mod tests {
                 );
                 assert_eq!(boundary_snapshot.next_transaction_id, 2);
 
-                let mut invalid_halt = boundary_snapshot;
-                invalid_halt.execution = Z80ExecutionSnapshot::InstructionBoundary { opcode: 0x76 };
-                assert_eq!(Z80::restore(invalid_halt), Err(Z80Error::InvalidSnapshot));
+                for invalid_opcode in [
+                    0x46, 0x4E, 0x56, 0x5E, 0x66, 0x6E, 0x7E, // source (HL)
+                    0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x77, // destination (HL)
+                    0x76, // HALT
+                ] {
+                    let mut invalid = boundary_snapshot;
+                    invalid.execution =
+                        Z80ExecutionSnapshot::InstructionBoundary { opcode: invalid_opcode };
+                    assert_eq!(Z80::restore(invalid), Err(Z80Error::InvalidSnapshot));
+                }
 
                 assert_eq!(
                     restored.acknowledge_instruction_boundary(),
