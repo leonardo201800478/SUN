@@ -510,7 +510,9 @@ impl Z80BusAdapter {
         Ok(())
     }
 
-    pub fn cancel(&mut self, key: TransactionKey) -> Result<(), AdapterError> {
+    /// Local ledger cancellation only. Kept crate-private until a coordinator
+    /// can supply the global A(E) admission required by BUS-A08.
+    pub(crate) fn cancel(&mut self, key: TransactionKey) -> Result<(), AdapterError> {
         self.validate_pending_key(key)?;
         let terminal = {
             let pending = self
