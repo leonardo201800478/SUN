@@ -2859,7 +2859,7 @@ mod tests {
                 .complete_memory_read_tstate(memory(read_id, 0xAA))
                 .unwrap();
 
-            assert_eq!(restored.registers(), &expected);
+            assert_eq!(restored.registers(), expected);
             assert_eq!(
                 restored.next_action().unwrap(),
                 Z80Action::InstructionBoundary {
