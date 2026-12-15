@@ -433,5 +433,5 @@ A construção incremental está autorizada pelo responsável e deve continuar e
 - O operando é lido pelo M-cycle retomável existente; o registrador destino e PC são atualizados somente na amostragem T3.
 - Snapshot/restore preserva o registrador destino pendente e valida o endereço de operando contra PC.
 - Testes unitários e integração com cartucho sintético cobrem os sete opcodes.
-- HEAD main: `4a072548576083e8724387de3990eba691e3a389`; CI pós-merge #49565391727 SUCCESS no momento do registro.
+- HEAD main: `4a072548576083e8724387de3990eba691e3a389`; CI pós-merge #49565391727 SUCCESS no SHA de merge `4a072548576083e8724387de3990eba691e3a389`.
 - Próxima unidade planejada: `LD (HL),n` (0x36), encadeando leitura imediata e escrita de memória com transações distintas, snapshot/restore e integração sintética. Não introduzir novos edges ou microtiming.
