@@ -5,9 +5,10 @@
 //! values already converted to the active common timeline. No partial maximum
 //! is returned when a participant is absent or a conversion is indeterminate.
 //!
-//! The active profile registry/provenance and mutation-bearing deadline APIs
-//! remain separate integration work; this module does not enable blocked
-//! operations, own a watermark lifecycle, or select an agenda.
+//! Profile registry/provenance, clock conversion, publication admission, and
+//! watermark lifecycle remain separate integration work. Cancellation and
+//! replacement tokens are issued only after the complete-set A(E) preflight;
+//! this module does not select an agenda or enable unrelated blocked operations.
 
 use crate::{AdmittedCancellation, TemporalIdentity};
 use sun_chronos_time::MachineTime;
@@ -214,7 +215,6 @@ pub fn calculate_admission_frontier(
         watermark_contributed,
     })
 }
-
 
 fn admit_deadline_mutation(
     input: AdmissionInput<'_>,
@@ -533,10 +533,7 @@ mod tests {
 
     #[test]
     fn cancellation_at_or_before_frontier_is_late_and_does_not_mutate_book() {
-        use crate::{
-            DeadlineBook, DeadlineError, DeadlineRegistration, DeadlineStatus, OwnedDeadline,
-            TemporalIdentity,
-        };
+        use crate::{DeadlineBook, DeadlineRegistration, DeadlineStatus, OwnedDeadline, TemporalIdentity};
 
         let identity = TemporalIdentity {
             owner: 1,
@@ -571,10 +568,6 @@ mod tests {
         assert_eq!(result, Err(AdmissionError::LateInput));
         assert_eq!(book.status(identity), Some(DeadlineStatus::Scheduled));
         assert_eq!(book.pending_cancellations(), 0);
-        assert_eq!(
-            book.request_cancel(AdmittedCancellation::new(identity, time(30), None)),
-            Err(DeadlineError::LateCancellation)
-        );
     }
 
     #[test]
