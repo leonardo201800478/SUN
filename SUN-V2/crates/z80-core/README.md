@@ -1,6 +1,6 @@
 # SUN V2 — Z80 Core
 
-Fatia executável atual: fetch M1, NOP, LD r,n (A/B/C/D/E/H/L), LD rr,nn (BC/DE/HL), LD (HL),n, LD (HL),r (B/C/D/E/H/L/A), LD r,(HL) (B/C/D/E/H/L/A), LD A,(BC/DE/HL), LD (BC/DE/HL),A, IN A,(n) e OUT (n),A, como participante temporal conduzido externamente.
+Fatia executável atual: fetch M1, NOP, LD r,r' (49 opcodes válidos entre A/B/C/D/E/H/L, incluindo r=r'; os 15 códigos com campo (HL), inclusive HALT 0x76, permanecem excluídos), LD r,n (A/B/C/D/E/H/L), LD rr,nn (BC/DE/HL), LD (HL),n, LD (HL),r (B/C/D/E/H/L/A), LD r,(HL) (B/C/D/E/H/L/A), LD A,(BC/DE/HL), LD (BC/DE/HL),A, IN A,(n) e OUT (n),A, como participante temporal conduzido externamente.
 
 ## Ownership temporal
 
@@ -33,6 +33,7 @@ O crate `sun-z80-bus-adapter` cria e mantém cada `PendingBusTransaction`, regis
 - LD BC,nn (0x01), LD DE,nn (0x11) e LD HL,nn (0x21), com duas leituras de operandos em little-endian; os pares são atualizados somente no sample T3 do byte alto. A [referência Zilog UM008001-1000](https://www.zilog.com/docs/z80/z80cpu_um.pdf), seção `LD dd, nn` (p. 102), especifica 10 T-states (4,3,3). SP (0x31) não é implementado porque o estado arquitetural atual não possui SP.
 - LD (HL),B/C/D/E/H/L (0x70–0x75), com ciclo de escrita T1/T2/Tw/T3, captura do byte fonte antes do ciclo e snapshot validando fonte/endereço.
 - LD B/C/D/E/H/L,(HL) (0x46/0x4E/0x56/0x5E/0x66/0x6E), com o ciclo de leitura de memória já existente; LD A,(HL) (0x7E) permanece no caminho anterior.
+- LD r,r' (0x40–0x7F com ambos os campos diferentes de 110): todas as 49 transferências entre A/B/C/D/E/H/L, incluindo as sete operações `LD r,r`; executa pelo M1 existente, sem novo ciclo de memória, atualiza PC/R em T4, não altera flags e lê a origem antes de escrever o destino (necessário para H/L). A referência ZiLOG UM008001-1000, seção LD r,r' (p. 81), especifica um M-cycle e 4 T-states nominais.
 - A tabela de temporização da seção `LD r,(HL)` (p. 83) na referência Zilog UM008001-1000 contém `7 (4,6)`, cuja soma não corresponde a 7. O total permanece UNKNOWN nesta fatia; não inferir Tw ou estado adicional.
 - LD (BC),A (0x02), LD (DE),A (0x12) e LD (HL),A (0x77), com ciclo de escrita T1/T2/Tw/T3 e commit exactly-once do ledger em WR deactivation; snapshots validam o par de origem do endereço pendente.
 - A [referência Zilog UM008001-1000](https://www.zilog.com/docs/z80/z80cpu_um.pdf), seção `LD (HL), r` (p. 86), especifica 7 T-states (4,3); a fixture sintética não injeta WAIT.
@@ -46,6 +47,7 @@ O crate `sun-z80-bus-adapter` cria e mantém cada `PendingBusTransaction`, regis
 - IN A,(n) aceita um byte totalmente resolvido; máscara de dados parcialmente dirigidos/open bus ainda não está modelada.
 - A fronteira T3 de leitura padrão não-M1 está classificada como INFERENCE no R1; ainda não declara compatibilidade de perfil SMS.
 - Não possui coordenador CHRONOS nem agenda; recebe concessões do coordenador futuro.
+- O conjunto LD r,r' cobre somente registradores A/B/C/D/E/H/L; os 15 códigos com campo (HL) e HALT permanecem sujeitos aos caminhos existentes ou não suportados. Não declara CPU completa.
 - O adapter transacional existe, mas ainda não há mapa/decode SMS, integração com dispositivos nem snapshot composto CPU+adapter.
 - Não declara compatibilidade geral Z80/SMS, precisão elétrica, performance ou frame pacing.
 
