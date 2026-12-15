@@ -23,7 +23,6 @@ fn read_driven(memory: &SmsMemory, address: u16) -> u8 {
     }
 }
 
-
 fn read_register(registers: Z80Registers, field: u8) -> u8 {
     match field {
         0 => (registers.bc >> 8) as u8,
