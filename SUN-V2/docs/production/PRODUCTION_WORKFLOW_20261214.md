@@ -1,10 +1,10 @@
 # SUN V2 — production workflow / SMS first vertical slice
 
-**Updated:** 2026-12-14
+**Updated:** 2026-12-15
 **Status:** production preparation authorized by the owner; G0 in progress; G1 not run; no production code changed by this workflow-hygiene pass.
 **Canonical tracker:** [Issue #1712](https://github.com/leonardo201800478/SUN/issues/1712)
 **R5 publication:** [PR #1711](https://github.com/leonardo201800478/SUN/pull/1711)
-**Main baseline atual:** `27ee346c5182a2f7c5357f76e453c917dfc68a06` (após merge #1714). **Baseline anterior da preparação:** `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`.
+**Main baseline atual:** `91a40f31a165510c101f3b895c5f7a5c25c7330c` (após merge #1717). **Baseline da toolchain:** `27ee346c5182a2f7c5357f76e453c917dfc68a06` (#1714). **Baseline anterior da preparação:** `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`.
 **Preparation branch:** `production/sms-first-slice-20261214`
 
 ## 1. Current authorization and boundaries
@@ -93,7 +93,7 @@ For every production PR:
 
 ### Evidência já confirmada no GitHub
 
-- **Main baseline inicial:** `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`. Após o merge #1714, a main avançou para `27ee346c5182a2f7c5357f76e453c917dfc68a06`.
+- **Main baseline inicial:** `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`. Após o merge #1714, a main avançou para `27ee346c5182a2f7c5357f76e453c917dfc68a06`; após #1717, o HEAD atual é `91a40f31a165510c101f3b895c5f7a5c25c7330c`.
 - **Preparation branch:** `production/sms-first-slice-20261214`, criada a partir da baseline anterior `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`. Esta PR permanece documental; não contém código de produção.
 - **R5 publication:** PR #1711 merged no SHA acima.
 - **Rollback de mudanças futuras:** reverter a PR/merge que introduziu a mudança, em PR própria, preservando histórico. Para merge commit, usar revert com o parent principal correto (`git revert -m 1 <merge_sha>`); para squash/commit simples, `git revert <commit_sha>`. Em sequência de dependências, reverter na ordem inversa. Não usar reset destrutivo nem force-push em `main`.
@@ -108,8 +108,8 @@ G0 permanece **IN PROGRESS**. Baseline, branch e estratégia conservadora de rol
 ## 8. Current handoff
 
 - Production orchestration issue: #1712.
-- Preparation branch: `production/sms-first-slice-20261214`, criada a partir da baseline anterior `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`; não confundir com a nova baseline `main` após #1714.
-- G0 remains IN PROGRESS: rollback/disable policy documented; Rust 1.100.1 merged into main; Windows x64 clone must fast-forward to `27ee346c5182a2f7c5357f76e453c917dfc68a06` and verify the effective toolchain. No third-party review is required for this solo project.
+- Preparation branch: `production/sms-first-slice-20261214`, criada a partir da baseline anterior `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`; não confundir com a baseline atual `main` após #1717.
+- G0 remains IN PROGRESS: rollback/disable policy documented; Rust 1.100.1 merged into main; Windows x64 clone must fast-forward to current main `91a40f31a165510c101f3b895c5f7a5c25c7330c` and verify the effective toolchain. No third-party review is required for this solo project.
 - G1 has not run: local ROM/profile/input manifest is still required.
 - No production Rust implementation was performed during repository hygiene.
 - The user's updated project instructions should be reconciled with this workflow before the first implementation PR.
