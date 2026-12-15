@@ -1364,16 +1364,11 @@ mod tests {
             other => panic!("expected grant, got {other:?}"),
         };
         let mut device_state = vec![0_u8];
-        let failed = bridge.commit_write_staged(
-            third,
-            0xC123_A500,
-            &mut device_state,
-            0x5101,
-            |state| {
+        let failed =
+            bridge.commit_write_staged(third, 0xC123_A500, &mut device_state, 0x5101, |state| {
                 state.push(0xA5);
                 Err("staged device failure")
-            },
-        );
+            });
         assert!(matches!(
             failed,
             Err(sun_bus_core::CommitError::Effect("staged device failure"))
@@ -1381,32 +1376,18 @@ mod tests {
         assert_eq!(device_state, vec![0]);
         assert!(bridge.is_faulted());
 
-        bridge
-            .recover_failed_bus_transaction(third, 0x5A)
-            .unwrap();
+        bridge.recover_failed_bus_transaction(third, 0x5A).unwrap();
         let receipt = bridge
-            .commit_write_staged(
-                third,
-                0xC123_A500,
-                &mut device_state,
-                0x5101,
-                |state| {
-                    state.push(0xA5);
-                    Ok::<(), ()>(())
-                },
-            )
+            .commit_write_staged(third, 0xC123_A500, &mut device_state, 0x5101, |state| {
+                state.push(0xA5);
+                Ok::<(), ()>(())
+            })
             .unwrap();
         let retry = bridge
-            .commit_write_staged(
-                third,
-                0xC123_A500,
-                &mut device_state,
-                0x5101,
-                |state| {
-                    state.push(0xFF);
-                    Ok::<(), ()>(())
-                },
-            )
+            .commit_write_staged(third, 0xC123_A500, &mut device_state, 0x5101, |state| {
+                state.push(0xFF);
+                Ok::<(), ()>(())
+            })
             .unwrap();
         assert_eq!(receipt, retry);
         assert_eq!(device_state, vec![0, 0xA5]);
