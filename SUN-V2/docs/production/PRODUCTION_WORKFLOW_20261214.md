@@ -1,10 +1,10 @@
 # SUN V2 — production workflow / SMS first vertical slice
 
 **Updated:** 2026-12-15
-**Status:** incremental production implementation is active after PRs #1724–#1737. Main `2c3e922e635cfe86ddcab584b11d8a3ea6c39866`; post-merge CI #49570510212 in progress. G0 local-clone UNKNOWN; G1 ROM/gameplay deferred until an executable SMS runtime exists; G2 PARTIAL (BUS-A01..A05 implemented in recorded scopes; A06/A07/A08 open); G3 IN PROGRESS at component-increment level only; no composed SMS machine.
+**Status:** incremental production implementation is active after PRs #1724–#1737. Main `2c3e922e635cfe86ddcab584b11d8a3ea6c39866`; post-merge CI #49570510212 SUCCESS. G0 local-clone UNKNOWN; G1 ROM/gameplay deferred until an executable SMS runtime exists; G2 PARTIAL (BUS-A01..A05 implemented in recorded scopes; A06/A07/A08 open); G3 IN PROGRESS at component-increment level only; no composed SMS machine.
 **Canonical tracker:** [Issue #1712](https://github.com/leonardo201800478/SUN/issues/1712)
 **R5 publication:** [PR #1711](https://github.com/leonardo201800478/SUN/pull/1711)
-**Main baseline atual:** `2c3e922e635cfe86ddcab584b11d8a3ea6c39866` (PR #1737 merge; CI pós-merge #49570510212 em andamento).
+**Main baseline atual:** `2c3e922e635cfe86ddcab584b11d8a3ea6c39866` (PR #1737 merge; CI pós-merge #49570510212 SUCCESS).
 **Preparation branch:** `production/sms-first-slice-20261215` é histórica e não deve ser reutilizada; toda nova branch parte do HEAD atual de `main`.
 
 ## 1. Current authorization and boundaries
@@ -235,6 +235,6 @@ Este adendo supersede estados operacionais anteriores e referências a baselines
 - #1736 `LD (HL),B/C/D/E/H/L` (0x70–0x75): escrita no endereço HL usando o ciclo de escrita existente; 7 T-states (4+3) conforme ZiLOG p.86.
 - #1737 `LD B/C/D/E/H/L,(HL)` (0x46/4E/56/5E/66/6E): leitura no endereço HL usando o ciclo existente. A tabela ZiLOG p.83 imprime `7 (4,6)`, inconsistente; total temporal permanece UNKNOWN e nenhum estado extra foi inventado.
 - PRs revisadas nos HEADs exatos com fmt, Clippy, testes Windows, Release, documentação, R3 package, change-impact, R4 probes e quality/unit meta-gate SUCCESS. SKIPPED não conta como PASS.
-- Main `2c3e922e635cfe86ddcab584b11d8a3ea6c39866`; CI pós-merge #49570510212 estava em andamento no momento do registro.
+- Main `2c3e922e635cfe86ddcab584b11d8a3ea6c39866`; CI pós-merge #49570510212 SUCCESS no momento do registro.
 - Próxima unidade: `LD r,r'` entre A/B/C/D/E/H/L, sem operandos (HL) e sem HALT 0x76; manter o fetch M1 existente e não inferir estados temporais adicionais.
 
