@@ -259,3 +259,37 @@ fn z80_stores_accumulator_indirect_de_to_sms_system_ram() {
     assert_eq!(memory.read(0xC456), BusRead::Driven(0x5B));
     assert_eq!(memory.read(0xE456), BusRead::Driven(0x5B));
 }
+
+#[test]
+fn z80_loads_all_registers_from_immediate_sms_cartridge_bytes() {
+    for (opcode, expected) in [
+        (0x06, (0x11, 0xAA33, 0x4455, 0x6677)),
+        (0x0E, (0x11, 0x22AA, 0x4455, 0x6677)),
+        (0x16, (0x11, 0x2233, 0xAA55, 0x6677)),
+        (0x1E, (0x11, 0x2233, 0x44AA, 0x6677)),
+        (0x26, (0x11, 0x2233, 0x4455, 0xAA77)),
+        (0x2E, (0x11, 0x2233, 0x4455, 0x66AA)),
+        (0x3E, (0xAA, 0x2233, 0x4455, 0x6677)),
+    ] {
+        let cartridge = Cartridge::new_linear(vec![opcode, 0xAA]).unwrap();
+        let mut memory = SmsMemory::new(
+            cartridge,
+            MemoryControl::from_port_value(0),
+            [0; SYSTEM_RAM_BYTES],
+        );
+        let registers = Z80Registers {
+            pc: 0,
+            a: 0x11,
+            bc: 0x2233,
+            de: 0x4455,
+            hl: 0x6677,
+            ..Z80Registers::default()
+        };
+        let mut cpu = bridge(registers);
+
+        assert_eq!(execute_one_instruction(&mut memory, &mut cpu), opcode);
+        let actual = cpu.cpu().registers();
+        assert_eq!((actual.a, actual.bc, actual.de, actual.hl), expected);
+        assert_eq!(actual.pc, 2);
+    }
+}

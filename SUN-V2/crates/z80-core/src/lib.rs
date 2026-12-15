@@ -10,6 +10,31 @@ use sun_bus_core::{
     WaitSource,
 };
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Z80Register8 {
+    A,
+    B,
+    C,
+    D,
+    E,
+    H,
+    L,
+}
+
+impl Z80Register8 {
+    const fn immediate_load_opcode(self) -> u8 {
+        match self {
+            Self::B => 0x06,
+            Self::C => 0x0E,
+            Self::D => 0x16,
+            Self::E => 0x1E,
+            Self::H => 0x26,
+            Self::L => 0x2E,
+            Self::A => 0x3E,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Z80Registers {
     pub pc: u16,
@@ -19,6 +44,32 @@ pub struct Z80Registers {
     pub hl: u16,
     pub i: u8,
     pub r: u8,
+}
+
+impl Z80Registers {
+    fn write_register8(&mut self, register: Z80Register8, value: u8) {
+        match register {
+            Z80Register8::A => self.a = value,
+            Z80Register8::B => {
+                self.bc = (u16::from(value) << 8) | (self.bc & 0x00FF);
+            }
+            Z80Register8::C => {
+                self.bc = (self.bc & 0xFF00) | u16::from(value);
+            }
+            Z80Register8::D => {
+                self.de = (u16::from(value) << 8) | (self.de & 0x00FF);
+            }
+            Z80Register8::E => {
+                self.de = (self.de & 0xFF00) | u16::from(value);
+            }
+            Z80Register8::H => {
+                self.hl = (u16::from(value) << 8) | (self.hl & 0x00FF);
+            }
+            Z80Register8::L => {
+                self.hl = (self.hl & 0xFF00) | u16::from(value);
+            }
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -199,7 +250,7 @@ pub enum IoPortDirection {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MemoryReadPurpose {
-    LoadAImmediate,
+    LoadRegisterImmediate(Z80Register8),
     LoadAIndirectBc,
     LoadAIndirectDe,
     LoadAIndirectHl,
@@ -497,7 +548,7 @@ impl Z80 {
     /// unchanged, but the granted common-time interval has already elapsed: the
     /// coordinator must stop/fault the machine and must not replay that grant.
     /// The opcode is sampled only at T3; PC/R are committed at T4.
-    /// NOP, LD A,n, LD A,(BC/DE/HL), LD (BC/DE/HL),A, IN A,(n), and OUT (n),A are implemented in this slice.
+    /// NOP, LD r,n, LD A,(BC/DE/HL), LD (BC/DE/HL),A, IN A,(n), and OUT (n),A are implemented in this slice.
     pub fn complete_m1_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
         let Execution::M1(mut m1) = self.execution else {
             return Err(Z80Error::NoInstructionActive);
@@ -597,14 +648,24 @@ impl Z80 {
                     });
                     return Ok(());
                 }
-                if opcode == 0x3E {
+                let immediate_register = match opcode {
+                    0x06 => Some(Z80Register8::B),
+                    0x0E => Some(Z80Register8::C),
+                    0x16 => Some(Z80Register8::D),
+                    0x1E => Some(Z80Register8::E),
+                    0x26 => Some(Z80Register8::H),
+                    0x2E => Some(Z80Register8::L),
+                    0x3E => Some(Z80Register8::A),
+                    _ => None,
+                };
+                if let Some(register) = immediate_register {
                     self.registers.pc = next_pc;
                     self.registers.r = m1.refresh_after_m1;
                     self.execution = Execution::MemoryRead(MemoryReadState {
                         transaction_id: m1.operand_transaction_id,
                         address: next_pc,
                         phase: MemoryReadPhase::T1,
-                        purpose: MemoryReadPurpose::LoadAImmediate,
+                        purpose: MemoryReadPurpose::LoadRegisterImmediate(register),
                     });
                     return Ok(());
                 }
@@ -684,9 +745,10 @@ impl Z80 {
 
     /// Complete one T-state of a standard memory-read M-cycle granted by CHRONOS.
     ///
-    /// The data byte is sampled at the T3 boundary. For LD A,n, PC advances and
-    /// A is updated exactly at that sample. As with M1 completion, an error after
-    /// a grant is terminal to the coordinator; the grant must not be replayed.
+    /// The data byte is sampled at the T3 boundary. For LD r,n, PC advances and
+    /// the selected register is updated exactly at that sample.
+    /// An error after a grant is terminal to the coordinator; the grant must not
+    /// be replayed.
     pub fn complete_memory_read_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
         let Execution::MemoryRead(mut read) = self.execution else {
             return Err(Z80Error::NoInstructionActive);
@@ -753,10 +815,13 @@ impl Z80 {
                     return Err(Z80Error::InvalidBusSample);
                 }
                 match read.purpose {
-                    MemoryReadPurpose::LoadAImmediate => {
-                        self.registers.a = sample.value() as u8;
+                    MemoryReadPurpose::LoadRegisterImmediate(register) => {
+                        self.registers
+                            .write_register8(register, sample.value() as u8);
                         self.registers.pc = self.registers.pc.wrapping_add(1);
-                        self.execution = Execution::InstructionBoundary { opcode: 0x3E };
+                        self.execution = Execution::InstructionBoundary {
+                            opcode: register.immediate_load_opcode(),
+                        };
                     }
                     MemoryReadPurpose::LoadAIndirectBc => {
                         self.registers.a = sample.value() as u8;
@@ -1184,7 +1249,9 @@ impl Z80 {
             }
             Z80ExecutionSnapshot::MemoryRead(state) => {
                 let purpose_valid = match state.purpose {
-                    MemoryReadPurpose::LoadAImmediate => state.address == snapshot.registers.pc,
+                    MemoryReadPurpose::LoadRegisterImmediate(_) => {
+                        state.address == snapshot.registers.pc
+                    }
                     MemoryReadPurpose::LoadAIndirectBc => state.address == snapshot.registers.bc,
                     MemoryReadPurpose::LoadAIndirectDe => state.address == snapshot.registers.de,
                     MemoryReadPurpose::LoadAIndirectHl => state.address == snapshot.registers.hl,
@@ -2723,6 +2790,76 @@ mod tests {
                 })
                 .unwrap();
             assert_eq!(restored.registers().pc, registers.pc.wrapping_add(1));
+            assert_eq!(
+                restored.next_action().unwrap(),
+                Z80Action::InstructionBoundary {
+                    opcode: opcode_byte
+                }
+            );
+            assert_eq!(restored.acknowledge_instruction_boundary(), Ok(opcode_byte));
+        }
+    }
+
+    #[test]
+    fn ld_register_immediate_samples_operand_and_restores_pending_read() {
+        for (opcode_byte, expected_a, expected_bc, expected_de, expected_hl) in [
+            (0x06, 0x11, 0xAA33, 0x4455, 0x6677),
+            (0x0E, 0x11, 0x22AA, 0x4455, 0x6677),
+            (0x16, 0x11, 0x2233, 0xAA55, 0x6677),
+            (0x1E, 0x11, 0x2233, 0x44AA, 0x6677),
+            (0x26, 0x11, 0x2233, 0x4455, 0xAA77),
+            (0x2E, 0x11, 0x2233, 0x4455, 0x66AA),
+            (0x3E, 0xAA, 0x2233, 0x4455, 0x6677),
+        ] {
+            let initial = Z80Registers {
+                pc: 0x2000,
+                a: 0x11,
+                bc: 0x2233,
+                de: 0x4455,
+                hl: 0x6677,
+                ..Z80Registers::default()
+            };
+            let mut expected = initial;
+            expected.pc = 0x2002;
+            expected.r = 1;
+            expected.a = expected_a;
+            expected.bc = expected_bc;
+            expected.de = expected_de;
+            expected.hl = expected_hl;
+
+            let mut cpu = Z80::new(initial);
+            let m1_id = cpu.begin_instruction().unwrap();
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+            cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
+                .unwrap();
+            cpu.complete_m1_tstate(opcode(m1_id, opcode_byte)).unwrap();
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+            let Z80Action::MemoryRead(t1) = cpu.next_action().unwrap() else {
+                panic!("expected immediate memory-read T1");
+            };
+            assert_eq!(t1.address, 0x2001);
+            let read_id = t1.transaction_id;
+            let snapshot = cpu.snapshot();
+            let restored = Z80::restore(snapshot).unwrap();
+            assert_eq!(restored.snapshot(), snapshot);
+
+            let mut invalid = snapshot;
+            invalid.registers.pc = invalid.registers.pc.wrapping_add(1);
+            assert_eq!(Z80::restore(invalid), Err(Z80Error::InvalidSnapshot));
+
+            let mut restored = restored;
+            restored
+                .complete_memory_read_tstate(Z80TStateInput::default())
+                .unwrap();
+            restored
+                .complete_memory_read_tstate(wait(read_id, 0, WaitBoundary::T2Falling, false))
+                .unwrap();
+            restored
+                .complete_memory_read_tstate(memory(read_id, 0xAA))
+                .unwrap();
+
+            assert_eq!(restored.registers(), expected);
             assert_eq!(
                 restored.next_action().unwrap(),
                 Z80Action::InstructionBoundary {
