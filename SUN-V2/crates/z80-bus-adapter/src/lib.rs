@@ -1090,6 +1090,10 @@ mod tests {
         });
         let mut adapter = Z80BusAdapter::new(0x81, 5);
         let key = adapter.admit_action(action).unwrap();
+        assert_eq!(
+            adapter.fail_transaction(key, 0x82, 0x8101),
+            Err(AdapterError::Ledger(TransactionError::OwnerMismatch))
+        );
         adapter.fail_transaction(key, 0x81, 0x8101).unwrap();
 
         assert_eq!(adapter.admit_action(action), Ok(key));
