@@ -237,4 +237,3 @@ Este adendo supersede estados operacionais anteriores e referências a baselines
 - PRs revisadas nos HEADs exatos com fmt, Clippy, testes Windows, Release, documentação, R3 package, change-impact, R4 probes e quality/unit meta-gate SUCCESS. SKIPPED não conta como PASS.
 - Main `2c3e922e635cfe86ddcab584b11d8a3ea6c39866`; CI pós-merge #49570510212 SUCCESS no momento do registro.
 - Próxima unidade: `LD r,r'` entre A/B/C/D/E/H/L, sem operandos (HL) e sem HALT 0x76; manter o fetch M1 existente e não inferir estados temporais adicionais.
-
