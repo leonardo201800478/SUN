@@ -144,7 +144,7 @@ components are introduced or distributed.
 
 ## 6. Activation gate (historical; superseded by the activation addendum)
 
-SUN-CNR is **not active** until all of the following are complete:
+The following list records the pre-activation gate. Its historical status is superseded by the activation addendum in Section 9; release-scoped ownership, contributor and third-party checks remain applicable:
 
 1. Qualified legal review of the complete license under Brazilian law and
    relevant distribution jurisdictions.
@@ -186,7 +186,7 @@ authorization from the rights holder.
 It does not make this draft operative, establish copyright ownership, waive
 existing MIT grants, or replace qualified legal review.
 
-**Current result:** NON-COMMERCIAL-USE POLICY RECORDED; DRAFT REVISED; LICENSE NOT ACTIVATED.
+**Result as of 2026-12-14:** NON-COMMERCIAL-USE POLICY RECORDED; DRAFT REVISED; LICENSE NOT YET ACTIVATED. Superseded by the 2026-12-15 activation addendum below.
 
 
 ## 9. Activation addendum — 2026-12-15
