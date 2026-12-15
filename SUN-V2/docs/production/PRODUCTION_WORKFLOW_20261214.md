@@ -226,4 +226,3 @@ Este adendo supersede estados operacionais anteriores e referências a baselines
 - CI da PR #1731: SUN V2 CI #49565054268 SUCCESS; R4 bus adversarial probes #49565054463 SUCCESS. Checks aplicáveis fmt, Clippy, testes Windows, Release, change-impact, documentation hygiene, R3 source package e quality/unit meta-gate SUCCESS. Jobs não aplicáveis SKIPPED.
 - CI pós-merge #49565391727 concluiu SUCCESS no SHA de merge `4a072548576083e8724387de3990eba691e3a389`.
 - Próximo incremento: `LD (HL),n` (0x36), com leitura do imediato seguida de escrita via transação própria; snapshot/restore e fixtures sintéticas.
-
