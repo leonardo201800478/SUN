@@ -2929,6 +2929,7 @@ mod tests {
             restored
                 .complete_memory_write_tstate(Z80TStateInput::default())
                 .unwrap();
+            tstates += 1;
             restored
                 .complete_memory_write_tstate(write_wait(
                     write_id,
@@ -3274,12 +3275,17 @@ mod tests {
                 ..Z80Registers::default()
             };
             let mut cpu = Z80::new(initial);
+            let mut tstates = 0;
             let m1_id = cpu.begin_instruction().unwrap();
             cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+            tstates += 1;
             cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
                 .unwrap();
+            tstates += 1;
             cpu.complete_m1_tstate(opcode(m1_id, opcode_byte)).unwrap();
+            tstates += 1;
             cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+            tstates += 1;
 
             let Z80Action::MemoryWrite(write_t1) = cpu.next_action().unwrap() else {
                 panic!("expected register-to-(HL) write T1");
@@ -3292,9 +3298,12 @@ mod tests {
 
             let mut invalid = snapshot;
             match opcode_byte {
-                0x70 | 0x71 => invalid.registers.bc ^= 0x0100,
-                0x72 | 0x73 => invalid.registers.de ^= 0x0100,
-                0x74 | 0x75 => invalid.registers.hl ^= 0x0100,
+                0x70 => invalid.registers.bc ^= 0x0100,
+                0x71 => invalid.registers.bc ^= 0x0001,
+                0x72 => invalid.registers.de ^= 0x0100,
+                0x73 => invalid.registers.de ^= 0x0001,
+                0x74 => invalid.registers.hl ^= 0x0100,
+                0x75 => invalid.registers.hl ^= 0x0001,
                 _ => unreachable!(),
             }
             assert_eq!(Z80::restore(invalid), Err(Z80Error::InvalidSnapshot));
@@ -3312,6 +3321,7 @@ mod tests {
                     false,
                 ))
                 .unwrap();
+            tstates += 1;
             let Z80Action::MemoryWrite(write_t3) = restored.next_action().unwrap() else {
                 panic!("expected register-to-(HL) write T3");
             };
@@ -3337,7 +3347,9 @@ mod tests {
                     ..Z80TStateInput::default()
                 })
                 .unwrap();
+            tstates += 1;
 
+            assert_eq!(tstates, 7);
             assert_eq!(restored.registers().pc, 0x2401);
             assert_eq!(restored.registers().bc, initial.bc);
             assert_eq!(restored.registers().de, initial.de);
