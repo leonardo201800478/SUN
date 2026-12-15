@@ -1674,14 +1674,12 @@ mod tests {
         let Z80Action::MemoryRead(read_t2) = restored.next_action().unwrap() else {
             panic!("expected restored memory-read T2");
         };
-        assert_eq!((read_t2.phase, read_t2.address), (MemoryReadPhase::T2, 0xC123));
+        assert_eq!(
+            (read_t2.phase, read_t2.address),
+            (MemoryReadPhase::T2, 0xC123)
+        );
         restored
-            .complete_memory_read_tstate(wait(
-                read_id,
-                0,
-                WaitBoundary::T2Falling,
-                false,
-            ))
+            .complete_memory_read_tstate(wait(read_id, 0, WaitBoundary::T2Falling, false))
             .unwrap();
         tstates += 1;
 
