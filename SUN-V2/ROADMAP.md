@@ -1,6 +1,6 @@
 # SUN V2 — roadmap de execução
 
-> **ESTADO OPERACIONAL — 15/12/2026:** main `4a072548576083e8724387de3990eba691e3a389`; CI pós-merge #49565391727 em andamento. PRs #1724–#1731 integradas. BUS-A01/A04 corrigidos (#1724), BUS-A02/A03/A05 implementados (#1725), Z80 ampliado até `LD r,n` (#1731). G0 local-clone UNKNOWN; G1 ROM/gameplay ADIADO até runtime SMS executável; G2 PARCIAL com BUS-A06/A07/A08 pendentes; G3 EM ANDAMENTO por componentes, sem máquina SMS composta; G4–G7 NOT RUN.
+> **ESTADO OPERACIONAL — 15/12/2026:** main `4a072548576083e8724387de3990eba691e3a389`; CI pós-merge #49565391727 SUCCESS. PRs #1724–#1731 integradas. BUS-A01/A04 corrigidos (#1724), BUS-A02/A03/A05 implementados (#1725), Z80 ampliado até `LD r,n` (#1731). G0 local-clone UNKNOWN; G1 ROM/gameplay ADIADO até runtime SMS executável; G2 PARCIAL com BUS-A06/A07/A08 pendentes; G3 EM ANDAMENTO por componentes, sem máquina SMS composta; G4–G7 NOT RUN.
 
 **Sistema inicial:** Sega Master System (SMS)
 
