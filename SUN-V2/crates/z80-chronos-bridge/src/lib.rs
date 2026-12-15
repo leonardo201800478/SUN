@@ -516,8 +516,8 @@ impl Z80ChronosBridge {
             })
     }
 
-    /// Commit a memory write at WR deassertion. The closure must be atomic on
-    /// error; a failed commit poisons this bridge rather than replaying time.
+    /// Commit a caller-owned memory effect at WR deassertion. An Err/panic is
+    /// treated as ambiguous and faults the bridge; automatic replay is blocked.
     /// Capture a read value and any device-side read effect exactly once.
     /// The device closure is invoked only if this transaction marker has not
     /// already been sampled. It must be infallible and atomic with its value.
@@ -548,12 +548,20 @@ impl Z80ChronosBridge {
                 return Err(BridgeError::StaleGrant);
             }
         };
-        self.adapter
-            .sample_read_with(key, 0, boundary, sample_device)
-            .map_err(|error| {
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            self.adapter
+                .sample_read_with(key, 0, boundary, sample_device)
+        })) {
+            Ok(Ok(sample)) => Ok(sample),
+            Ok(Err(error)) => {
                 self.faulted = true;
-                BridgeError::Adapter(error)
-            })
+                Err(BridgeError::Adapter(error))
+            }
+            Err(payload) => {
+                self.faulted = true;
+                std::panic::resume_unwind(payload);
+            }
+        }
     }
 
     /// Stage a side-effectful device read against cloned device state.
@@ -604,17 +612,24 @@ impl Z80ChronosBridge {
                 ));
             }
         };
-        self.adapter
-            .sample_read_staged(
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            self.adapter.sample_read_staged(
                 key,
                 StagedSample::new(0, boundary, failure_code),
                 device_state,
                 sample_device,
             )
-            .map_err(|error| {
+        })) {
+            Ok(Ok(sample)) => Ok(sample),
+            Ok(Err(error)) => {
                 self.faulted = true;
-                error
-            })
+                Err(error)
+            }
+            Err(payload) => {
+                self.faulted = true;
+                std::panic::resume_unwind(payload);
+            }
+        }
     }
 
     pub fn commit_write<E, F>(
@@ -651,17 +666,23 @@ impl Z80ChronosBridge {
                 sun_bus_core::TransactionError::WrongBoundary,
             ));
         }
-        match self.adapter.commit_write(
-            key,
-            0,
-            BusBoundary::MemoryWriteWrDeassert,
-            effect_id,
-            apply_effect,
-        ) {
-            Ok(receipt) => Ok(receipt),
-            Err(error) => {
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            self.adapter.commit_write(
+                key,
+                0,
+                BusBoundary::MemoryWriteWrDeassert,
+                effect_id,
+                apply_effect,
+            )
+        })) {
+            Ok(Ok(receipt)) => Ok(receipt),
+            Ok(Err(error)) => {
                 self.faulted = true;
                 Err(error)
+            }
+            Err(payload) => {
+                self.faulted = true;
+                std::panic::resume_unwind(payload);
             }
         }
     }
@@ -706,21 +727,27 @@ impl Z80ChronosBridge {
                 sun_bus_core::TransactionError::WrongBoundary,
             ));
         }
-        match self.adapter.commit_write_staged(
-            key,
-            StagedCommit::new(
-                0,
-                BusBoundary::MemoryWriteWrDeassert,
-                effect_id,
-                failure_code,
-            ),
-            device_state,
-            apply_effect,
-        ) {
-            Ok(receipt) => Ok(receipt),
-            Err(error) => {
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            self.adapter.commit_write_staged(
+                key,
+                StagedCommit::new(
+                    0,
+                    BusBoundary::MemoryWriteWrDeassert,
+                    effect_id,
+                    failure_code,
+                ),
+                device_state,
+                apply_effect,
+            )
+        })) {
+            Ok(Ok(receipt)) => Ok(receipt),
+            Ok(Err(error)) => {
                 self.faulted = true;
                 Err(error)
+            }
+            Err(payload) => {
+                self.faulted = true;
+                std::panic::resume_unwind(payload);
             }
         }
     }
@@ -799,17 +826,23 @@ impl Z80ChronosBridge {
                 sun_bus_core::TransactionError::WrongBoundary,
             ));
         }
-        match self.adapter.commit_write_infallible(
-            key,
-            0,
-            BusBoundary::MemoryWriteWrDeassert,
-            effect_id,
-            apply_effect,
-        ) {
-            Ok(receipt) => Ok(receipt),
-            Err(error) => {
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            self.adapter.commit_write_infallible(
+                key,
+                0,
+                BusBoundary::MemoryWriteWrDeassert,
+                effect_id,
+                apply_effect,
+            )
+        })) {
+            Ok(Ok(receipt)) => Ok(receipt),
+            Ok(Err(error)) => {
                 self.faulted = true;
                 Err(error)
+            }
+            Err(payload) => {
+                self.faulted = true;
+                std::panic::resume_unwind(payload);
             }
         }
     }
@@ -854,14 +887,18 @@ impl Z80ChronosBridge {
                 sun_bus_core::TransactionError::WrongBoundary,
             ));
         }
-        match self
-            .adapter
-            .commit_write(key, 0, boundary, effect_id, apply_effect)
-        {
-            Ok(receipt) => Ok(receipt),
-            Err(error) => {
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            self.adapter
+                .commit_write(key, 0, boundary, effect_id, apply_effect)
+        })) {
+            Ok(Ok(receipt)) => Ok(receipt),
+            Ok(Err(error)) => {
                 self.faulted = true;
                 Err(error)
+            }
+            Err(payload) => {
+                self.faulted = true;
+                std::panic::resume_unwind(payload);
             }
         }
     }
