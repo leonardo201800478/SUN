@@ -23,6 +23,33 @@ fn read_driven(memory: &SmsMemory, address: u16) -> u8 {
     }
 }
 
+
+fn read_register(registers: Z80Registers, field: u8) -> u8 {
+    match field {
+        0 => (registers.bc >> 8) as u8,
+        1 => registers.bc as u8,
+        2 => (registers.de >> 8) as u8,
+        3 => registers.de as u8,
+        4 => (registers.hl >> 8) as u8,
+        5 => registers.hl as u8,
+        7 => registers.a,
+        _ => panic!("field {field} is not an 8-bit register"),
+    }
+}
+
+fn write_register(registers: &mut Z80Registers, field: u8, value: u8) {
+    match field {
+        0 => registers.bc = (u16::from(value) << 8) | (registers.bc & 0x00FF),
+        1 => registers.bc = (registers.bc & 0xFF00) | u16::from(value),
+        2 => registers.de = (u16::from(value) << 8) | (registers.de & 0x00FF),
+        3 => registers.de = (registers.de & 0xFF00) | u16::from(value),
+        4 => registers.hl = (u16::from(value) << 8) | (registers.hl & 0x00FF),
+        5 => registers.hl = (registers.hl & 0xFF00) | u16::from(value),
+        7 => registers.a = value,
+        _ => panic!("field {field} is not an 8-bit register"),
+    }
+}
+
 fn execute_one_instruction(memory: &mut SmsMemory, bridge: &mut Z80ChronosBridge) -> u8 {
     bridge.begin_instruction().expect("begin instruction");
 
@@ -413,4 +440,87 @@ fn z80_loads_registers_from_hl_indirect_sms_ram() {
         assert_eq!(actual.hl, expected_hl);
         assert_eq!(actual.pc, 1);
     }
+}
+
+#[test]
+fn z80_register_to_register_transfers_fetch_from_sms_cartridge_memory() {
+    // Z80 register fields: B=0, C=1, D=2, E=3, H=4, L=5, A=7.
+    // All 49 register-only opcodes execute through the M1 grant/sample path.
+    let register_fields = [0_u8, 1, 2, 3, 4, 5, 7];
+    let initial = Z80Registers {
+        pc: 0,
+        a: 0x78,
+        bc: 0x1223,
+        de: 0x3445,
+        hl: 0x5667,
+        i: 0x9A,
+        r: 0xFF,
+    };
+
+    for destination in register_fields {
+        for source in register_fields {
+            let opcode = 0x40 | (destination << 3) | source;
+            let cartridge = Cartridge::new_linear(vec![opcode]).unwrap();
+            let mut memory = SmsMemory::new(
+                cartridge,
+                MemoryControl::from_port_value(0),
+                [0; SYSTEM_RAM_BYTES],
+            );
+            let mut cpu = bridge(initial);
+
+            assert_eq!(
+                execute_one_instruction(&mut memory, &mut cpu),
+                opcode,
+                "opcode {opcode:#04X}"
+            );
+
+            let mut expected = initial;
+            let source_value = read_register(initial, source);
+            write_register(&mut expected, destination, source_value);
+            expected.pc = 1;
+            expected.r = 0x80;
+            assert_eq!(cpu.cpu().registers(), expected, "opcode {opcode:#04X}");
+            // M1 is four T-states. This 1:3 grid is a synthetic fixture only.
+            assert_eq!(
+                cpu.current_time(),
+                MachineTime::from_ticks(12),
+                "opcode {opcode:#04X}"
+            );
+            assert_eq!(cpu.clock().total_cycles(), 4, "opcode {opcode:#04X}");
+            assert!(!cpu.adapter().has_pending_transaction());
+            assert_eq!(memory.read(0xC000), BusRead::Driven(0));
+        }
+    }
+}
+
+#[test]
+fn z80_register_to_register_fetches_from_selected_sega_mapper_bank() {
+    let mut rom = vec![0; 4 * 0x4000];
+    rom[0x4000] = 0x78; // LD A,B in cartridge slot 1, selected bank 1.
+    let cartridge = Cartridge::new_sega(rom, [0, 1, 2], 0).unwrap();
+    let mut memory = SmsMemory::new(
+        cartridge,
+        MemoryControl::from_port_value(0),
+        [0; SYSTEM_RAM_BYTES],
+    );
+    let registers = Z80Registers {
+        pc: 0x4000,
+        a: 0x11,
+        bc: 0xA9_33,
+        de: 0x4455,
+        hl: 0x6677,
+        ..Z80Registers::default()
+    };
+    let mut cpu = bridge(registers);
+
+    assert_eq!(execute_one_instruction(&mut memory, &mut cpu), 0x78);
+    let actual = cpu.cpu().registers();
+    assert_eq!(actual.a, 0xA9);
+    assert_eq!(actual.bc, 0xA933);
+    assert_eq!(actual.de, 0x4455);
+    assert_eq!(actual.hl, 0x6677);
+    assert_eq!(actual.pc, 0x4001);
+    assert_eq!(cpu.current_time(), MachineTime::from_ticks(12));
+    assert_eq!(cpu.clock().total_cycles(), 4);
+    assert!(!cpu.adapter().has_pending_transaction());
 }
