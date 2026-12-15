@@ -605,6 +605,23 @@ impl Z80ChronosBridge {
         }
     }
 
+    /// Commit one infallible, indivisible memory effect at WR deassertion.
+    /// A panic is retained as an ambiguous Failed effect by the bus ledger.
+    pub fn commit_write_infallible<F>(
+        &mut self,
+        grant: TStateGrant,
+        effect_id: u64,
+        apply_effect: F,
+    ) -> Result<CommitReceipt, CommitError<core::convert::Infallible>>
+    where
+        F: FnOnce(),
+    {
+        self.commit_write(grant, effect_id, || {
+            apply_effect();
+            Ok(())
+        })
+    }
+
     /// Commit an I/O write at the device-specific boundary represented by
     /// the current T3 grant. The caller must have supplied the matching plan
     /// when granting IoWrite T1. This increment does not model sub-T-state edges.
