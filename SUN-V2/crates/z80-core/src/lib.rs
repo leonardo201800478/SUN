@@ -397,7 +397,8 @@ impl Z80 {
         TransactionKey {
             owner: self.owner,
             id,
-            generation: self.generation,        }
+            generation: self.generation,
+        }
     }
 
     pub const fn registers(&self) -> Z80Registers {
@@ -796,7 +797,8 @@ impl Z80 {
                 let observation = input
                     .wait_observation
                     .ok_or(Z80Error::MissingWaitObservation)?;
-                validate_wait_observation(                    self.transaction_key(read.transaction_id),
+                validate_wait_observation(
+                    self.transaction_key(read.transaction_id),
                     observation,
                     false,
                 )?;
@@ -1195,7 +1197,8 @@ impl Z80 {
                     transaction_id: state.transaction_id,
                     port_address: state.port_address,
                     phase: state.phase,
-                })            }
+                })
+            }
             Z80ExecutionSnapshot::IoWrite(state) => {
                 if state.transaction_id.checked_add(1) != Some(snapshot.next_transaction_id)
                     || (state.port_address >> 8) as u8 != snapshot.registers.a
@@ -1594,7 +1597,8 @@ mod tests {
                 transaction_key,
                 1,
                 WaitSource::Fixture,
-                WaitBoundary::TwFalling,                false,
+                WaitBoundary::TwFalling,
+                false,
             )
             .unwrap();
         let sample = ledger
@@ -2000,7 +2004,8 @@ mod tests {
             WaitBoundary::T2Falling,
             false,
         ))
-        .unwrap();        cpu.complete_memory_read_tstate(memory(operand.transaction_id, 0xBE))
+        .unwrap();
+        cpu.complete_memory_read_tstate(memory(operand.transaction_id, 0xBE))
             .unwrap();
 
         let Z80Action::IoWrite(t1) = cpu.next_action().unwrap() else {
@@ -2399,7 +2404,8 @@ mod tests {
                 0xC123_A500,
                 || {
                     effects.set(effects.get() + 1);
-                    Ok::<(), ()>(())                },
+                    Ok::<(), ()>(())
+                },
             )
             .unwrap();
         assert_eq!(first_receipt, retry_receipt);
