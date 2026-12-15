@@ -405,7 +405,7 @@ impl Z80BusAdapter {
     }
 
     /// Return the retained terminal record for an exact transaction key.
-    pub const fn terminal_snapshot(&self, key: TransactionKey) -> Option<BusTransactionSnapshot> {
+    pub fn terminal_snapshot(&self, key: TransactionKey) -> Option<BusTransactionSnapshot> {
         match self.terminal {
             Some(snapshot) if snapshot.key() == key => Some(snapshot),
             _ => None,
