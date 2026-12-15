@@ -34,9 +34,19 @@
 
 The intended gameplay profile is now fixed at the owner-declared level: **SMS1 / Japan / NTSC / FM active**. The R5 SMS1 NTSC-U/Export diagnostic profile remains a distinct reference profile and must not be conflated with Kenseiden. G1 is still open because the reference execution, exact boot path, inputs, checkpoints and operation map have not been captured.
 
-## 3. Scenario plan — all NOT RUN
+## 3. Scenario plan — dual audio-mode target; all NOT RUN
 
-The scenarios below are inherited from the R5 owner decision record. They are plans, not observations from SUN execution.
+The owner explicitly wants Kenseiden validated in both PSG and FM output modes on the declared SMS1 / Japan / NTSC / FM-active profile. The same gameplay scenarios and frame-indexed input script must be replayed in both modes so video/state behavior can be compared independently from audio output. These are plans, not observations from SUN execution.
+
+### Audio execution matrix
+
+| Mode | YM2413 presence / clock | FM output | Purpose | Status |
+|---|---|---|---|---|
+| PSG reference (primary) | Installed and clocked | Muted at output; chip continues to receive its normal clock and state transitions | Isolate PSG output while retaining the target FM-capable machine profile | PLAN / NOT RUN |
+| FM active (primary) | Installed and clocked | Enabled | Validate combined PSG + YM2413 output on the target profile | PLAN / NOT RUN |
+| No-YM2413 control (optional diagnostic) | Not installed / not clocked | Absent | Distinguish behavior that depends on chip presence from output muting | PLAN / NOT RUN |
+
+**Important:** muting FM output is not equivalent to removing the YM2413 or stopping its clock. Do not silently substitute one condition for another. The two primary runs must use the same ROM SHA, machine profile, boot path, input sequence, checkpoint frames and deterministic settings. Capture PSG/PCM output, YM2413 register writes, underruns and relevant audio digests separately. Compare gameplay state and framebuffer digests across modes; audio digests are expected to differ by mode and must be assessed against their own reference.
 
 | ID | Scenario | Required evidence | Status |
 |---|---|---|---|
@@ -47,7 +57,7 @@ The scenarios below are inherited from the R5 owner decision record. They are pl
 | KEN-TRAIN-01 | Training field | Natural progression, dodge input, projectile timing and result | PLAN / NOT RUN |
 | KEN-BOSS-01 | Boss cycle | Fixed approach/attack/jump script, damage/knockback and transition | PLAN / NOT RUN |
 
-FM-specific plans (KEN-FM-BOOT-01, KEN-FM-MAP-01, KEN-FM-GAME-01, KEN-FM-TRANS-01) are preserved as a separate PLAN / NOT RUN track. Although the owner confirms FM active on the target profile, these scenarios remain unexecuted and do not put YM2413 into the initial G3 vertical slice, which explicitly defers it until PSG/audio stabilization. Any later FM claim requires YM2413 register traces correlated with PCM; subjective listening is insufficient.
+FM-specific plans (KEN-FM-BOOT-01, KEN-FM-MAP-01, KEN-FM-GAME-01, KEN-FM-TRANS-01) are part of the required FM-active validation track and remain PLAN / NOT RUN. The production implementation remains staged: first establish the PSG/audio pipeline and its tests, then integrate and validate YM2413 without changing the single Scheduler authority or serial causal order. This sequencing is an implementation dependency, not a decision to omit FM from the Kenseiden acceptance target. Any FM claim requires YM2413 register traces correlated with PCM; subjective listening is insufficient.
 
 ## 4. Input script and checkpoints — pending capture
 
@@ -82,7 +92,9 @@ Do not promote N02's limited PSG 12T volume-latch/DATA sequence or five VDP read
 - [x] Fix owner-declared effective SMS model (SMS1), console region (Japan), video standard (NTSC) and FM-active profile.
 - [ ] Capture runtime configuration and resolve board revision / VDP variant / boot path where relevant.
 - [ ] Record boot/reset path and exact initial state.
-- [ ] Capture reference execution and freeze frame-indexed inputs without invented offsets.
+- [ ] Capture reference execution in PSG-muted-FM and FM-active modes; freeze one shared frame-indexed input script without invented offsets.
+- [ ] Compare state/framebuffer determinism across both modes and validate each audio stream against its own reference.
+- [ ] Capture YM2413 register-write trace correlated with PCM for the FM-active run.
 - [ ] Define stable checkpoints and deterministic state/framebuffer/audio digests.
 - [ ] Populate the operation × device × profile × boundary map from traces.
 - [ ] Classify each claim FACT / OBSERVATION / HYPOTHESIS / UNKNOWN.
