@@ -1160,5 +1160,4 @@ mod tests {
         ));
         assert_eq!(effects.get(), 1);
     }
-
 }
