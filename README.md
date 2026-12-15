@@ -6,10 +6,10 @@
 
 - **Sistema prioritário:** Sega Master System (SMS). SG-1000 somente após estabilização do SMS.
 - **R0–R5:** aprovados nos respectivos escopos e limitações registrados; R5 publicado pela PR #1711.
-- **Baseline atual de main:** ece8cc1ea43cdef8602fd980f53865e2d9c49cee. Rust 1.100.1 está pinado; SUN-CNR 1.0 foi publicada prospectivamente para materiais cobertos da V2 pela PR #1720.
-- **G0:** IN PROGRESS — falta sincronizar e validar o clone Windows no SHA atual, com árvore limpa e toolchain efetiva.
-- **G1:** NOT RUN — manifesto Kenseiden em preparação na PR Draft #1722; perfil efetivo, captura de referência, inputs por frame, checkpoints e mapa de operações continuam pendentes.
-- **G2:** BLOCKED / NOT RUN — BUS-A01 e BUS-A04 continuam não corrigidos no adapter Rust. Operações dependentes permanecem BlockUnresolved.
+- **Baseline atual de main:** f17b6700e70867c26683955b737ee6727d665776. Rust 1.100.1 está pinado; SUN-CNR 1.0 foi publicada prospectivamente para materiais cobertos da V2 pela PR #1720. PRs #1724–#1729 foram integradas; CI pós-merge #49559621055 SUCCESS.
+- **G0:** estado do clone Windows não verificável remotamente (UNKNOWN); a CI remota valida o SHA publicado, não o filesystem local.
+- **G1:** validação com ROM/gameplay ADIADA até existir runtime SMS executável, conforme diretiva do responsável.
+- **G2:** PARCIAL — BUS-A01/A04 corrigidos (#1724), BUS-A02/A03/A05 implementados (#1725); BUS-A06/A07/A08 permanecem abertos. Operações dependentes continuam BlockUnresolved.
 - **G3–G7:** NOT RUN. Ainda não há alegação de máquina SMS integrada, gameplay validado, snapshot/replay integral ou desempenho integrado.
 - **V1:** congelada como legado e mantida isolada para consulta/evidência; não copiar implementação automaticamente para V2.
 
