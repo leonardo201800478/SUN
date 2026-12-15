@@ -508,6 +508,36 @@ pub struct BusTransactionSnapshot {
 }
 
 impl BusTransactionSnapshot {
+    pub const fn descriptor(&self) -> &TransactionDescriptor {
+        &self.descriptor
+    }
+
+    pub const fn state(&self) -> TransactionState {
+        self.state
+    }
+
+    pub fn sampled_value(&self, marker_id: u8) -> Option<u64> {
+        self.descriptor
+            .sample_plan(marker_id)
+            .and_then(|(index, _)| self.samples[index].map(|record| record.value))
+    }
+
+    pub fn is_committed(&self, marker_id: u8) -> bool {
+        self.descriptor
+            .commit_plan(marker_id)
+            .is_some_and(|(index, _)| self.commits[index].is_some())
+    }
+
+    pub fn commit_effect_id(&self, marker_id: u8) -> Option<u64> {
+        self.descriptor
+            .commit_plan(marker_id)
+            .and_then(|(index, _)| self.commits[index].map(|record| record.effect_id))
+    }
+
+    pub const fn failure_code(&self) -> Option<u16> {
+        self.failure_code
+    }
+
     pub const fn key(&self) -> TransactionKey {
         self.descriptor.key
     }
@@ -546,7 +576,9 @@ pub enum TransactionError {
     UnknownCommitMarker,
     WrongBoundary,
     ConflictingSample,
+    OutOfOrderSampleMarker,
     ConflictingCommit,
+    OutOfOrderCommitMarker,
     InvalidWaitSource,
     InvalidWaitBoundary,
     ConflictingWaitSample,
@@ -817,6 +849,9 @@ impl PendingBusTransaction {
             }
             return Err(TransactionError::ConflictingSample);
         }
+        if self.samples[..index].iter().any(Option::is_none) {
+            return Err(TransactionError::OutOfOrderSampleMarker);
+        }
         if self.wait.asserted || self.wait.external_wait_pending {
             return Err(TransactionError::Blocked);
         }
@@ -883,6 +918,9 @@ impl PendingBusTransaction {
             }
             return Err(TransactionError::ConflictingSample);
         }
+        if self.samples[..index].iter().any(Option::is_none) {
+            return Err(TransactionError::OutOfOrderSampleMarker);
+        }
         if self.wait.asserted || self.wait.external_wait_pending {
             return Err(TransactionError::Blocked);
         }
@@ -948,6 +986,11 @@ impl PendingBusTransaction {
             }
             return Err(CommitError::Transaction(
                 TransactionError::ConflictingCommit,
+            ));
+        }
+        if self.commits[..index].iter().any(Option::is_none) {
+            return Err(CommitError::Transaction(
+                TransactionError::OutOfOrderCommitMarker,
             ));
         }
         if self.wait.asserted || self.wait.external_wait_pending {
@@ -1156,7 +1199,19 @@ fn snapshot_is_valid(snapshot: &BusTransactionSnapshot) -> bool {
         }
     }
 
+    let mut sample_gap = false;
+    let mut commit_gap = false;
     for index in 0..MAX_MARKERS {
+        if snapshot.samples[index].is_none() {
+            sample_gap = true;
+        } else if sample_gap {
+            return false;
+        }
+        if snapshot.commits[index].is_none() {
+            commit_gap = true;
+        } else if commit_gap {
+            return false;
+        }
         match (
             snapshot.descriptor.sample_plans[index],
             snapshot.samples[index],
@@ -1753,6 +1808,243 @@ mod tests {
         assert_eq!(
             transaction.sample(transaction_key, 3, BusBoundary::MemoryWriteWrDeassert, 0),
             Err(TransactionError::UnknownSampleMarker)
+        );
+    }
+
+    #[test]
+    fn sample_markers_accept_only_ordered_prefix_and_retry_without_effect() {
+        let transaction_key = key(91);
+        let descriptor = TransactionDescriptor::new(
+            transaction_key,
+            BusOperation::MemoryRead,
+            0x8000,
+            None,
+            &[
+                SamplePlan {
+                    marker_id: 7,
+                    boundary: BusBoundary::DeviceSpecific(1),
+                    evidence: EvidenceClass::Fact,
+                },
+                SamplePlan {
+                    marker_id: 3,
+                    boundary: BusBoundary::DeviceSpecific(2),
+                    evidence: EvidenceClass::Fact,
+                },
+            ],
+            &[],
+            false,
+        )
+        .unwrap();
+        let mut transaction = PendingBusTransaction::new(descriptor).unwrap();
+        transaction.begin().unwrap();
+        let effects = Cell::new(0_u8);
+
+        assert_eq!(
+            transaction.sample_with(transaction_key, 3, BusBoundary::DeviceSpecific(2), || {
+                effects.set(effects.get() + 1);
+                0x22
+            },),
+            Err(TransactionError::OutOfOrderSampleMarker)
+        );
+        assert_eq!(effects.get(), 0);
+
+        let first = transaction
+            .sample_with(transaction_key, 7, BusBoundary::DeviceSpecific(1), || {
+                effects.set(effects.get() + 1);
+                0x11
+            })
+            .unwrap();
+        let retry = transaction
+            .sample_with(transaction_key, 7, BusBoundary::DeviceSpecific(1), || {
+                effects.set(effects.get() + 1);
+                0xFF
+            })
+            .unwrap();
+        assert_eq!(first, retry);
+        assert_eq!(effects.get(), 1);
+
+        let snapshot = transaction.snapshot();
+        let mut restored = PendingBusTransaction::restore(snapshot).unwrap();
+        let second = restored
+            .sample_with(transaction_key, 3, BusBoundary::DeviceSpecific(2), || {
+                effects.set(effects.get() + 1);
+                0x22
+            })
+            .unwrap();
+        assert_eq!(second.value(), 0x22);
+        assert_eq!(effects.get(), 2);
+    }
+
+    #[test]
+    fn commit_markers_accept_only_ordered_prefix_before_effect() {
+        let transaction_key = key(92);
+        let descriptor = TransactionDescriptor::new(
+            transaction_key,
+            BusOperation::MemoryWrite,
+            0x8000,
+            Some(0xAA),
+            &[],
+            &[
+                CommitPlan {
+                    marker_id: 4,
+                    boundary: BusBoundary::DeviceSpecific(3),
+                    evidence: EvidenceClass::Fact,
+                },
+                CommitPlan {
+                    marker_id: 9,
+                    boundary: BusBoundary::DeviceSpecific(4),
+                    evidence: EvidenceClass::Fact,
+                },
+            ],
+            false,
+        )
+        .unwrap();
+        let mut transaction = PendingBusTransaction::new(descriptor).unwrap();
+        transaction.begin().unwrap();
+        let effects = Cell::new(0_u8);
+
+        assert!(matches!(
+            transaction.commit_with(
+                transaction_key,
+                9,
+                BusBoundary::DeviceSpecific(4),
+                900,
+                || {
+                    effects.set(effects.get() + 1);
+                    Ok::<(), ()>(())
+                },
+            ),
+            Err(CommitError::Transaction(
+                TransactionError::OutOfOrderCommitMarker
+            ))
+        ));
+        assert_eq!(effects.get(), 0);
+
+        let first = transaction
+            .commit_with(
+                transaction_key,
+                4,
+                BusBoundary::DeviceSpecific(3),
+                400,
+                || {
+                    effects.set(effects.get() + 1);
+                    Ok::<(), ()>(())
+                },
+            )
+            .unwrap();
+        let retry = transaction
+            .commit_with(
+                transaction_key,
+                4,
+                BusBoundary::DeviceSpecific(3),
+                400,
+                || {
+                    effects.set(effects.get() + 1);
+                    Ok::<(), ()>(())
+                },
+            )
+            .unwrap();
+        assert_eq!(first, retry);
+        assert_eq!(effects.get(), 1);
+
+        let snapshot = transaction.snapshot();
+        let mut restored = PendingBusTransaction::restore(snapshot).unwrap();
+        restored
+            .commit_with(
+                transaction_key,
+                9,
+                BusBoundary::DeviceSpecific(4),
+                900,
+                || {
+                    effects.set(effects.get() + 1);
+                    Ok::<(), ()>(())
+                },
+            )
+            .unwrap();
+        assert_eq!(effects.get(), 2);
+    }
+
+    #[test]
+    fn snapshot_rejects_sample_or_commit_ledger_with_a_gap() {
+        let transaction_key = key(93);
+        let descriptor = TransactionDescriptor::new(
+            transaction_key,
+            BusOperation::MemoryRead,
+            0x8000,
+            None,
+            &[
+                SamplePlan {
+                    marker_id: 1,
+                    boundary: BusBoundary::DeviceSpecific(1),
+                    evidence: EvidenceClass::Fact,
+                },
+                SamplePlan {
+                    marker_id: 2,
+                    boundary: BusBoundary::DeviceSpecific(2),
+                    evidence: EvidenceClass::Fact,
+                },
+            ],
+            &[],
+            false,
+        )
+        .unwrap();
+        let mut transaction = PendingBusTransaction::new(descriptor).unwrap();
+        transaction.begin().unwrap();
+        transaction
+            .sample(transaction_key, 1, BusBoundary::DeviceSpecific(1), 0x11)
+            .unwrap();
+
+        let mut snapshot = transaction.snapshot();
+        snapshot.samples[0] = None;
+        snapshot.samples[1] = Some(super::SampleRecord {
+            marker_id: 2,
+            boundary: BusBoundary::DeviceSpecific(2),
+            value: 0x22,
+        });
+        assert_eq!(
+            PendingBusTransaction::restore(snapshot),
+            Err(TransactionError::SnapshotIncompatible)
+        );
+
+        let commit_key = key(94);
+        let commit_descriptor = TransactionDescriptor::new(
+            commit_key,
+            BusOperation::MemoryWrite,
+            0x8001,
+            Some(0x33),
+            &[],
+            &[
+                CommitPlan {
+                    marker_id: 5,
+                    boundary: BusBoundary::DeviceSpecific(5),
+                    evidence: EvidenceClass::Fact,
+                },
+                CommitPlan {
+                    marker_id: 6,
+                    boundary: BusBoundary::DeviceSpecific(6),
+                    evidence: EvidenceClass::Fact,
+                },
+            ],
+            false,
+        )
+        .unwrap();
+        let mut commit_transaction = PendingBusTransaction::new(commit_descriptor).unwrap();
+        commit_transaction.begin().unwrap();
+        commit_transaction
+            .commit_with(commit_key, 5, BusBoundary::DeviceSpecific(5), 500, || {
+                Ok::<(), ()>(())
+            })
+            .unwrap();
+        let mut commit_snapshot = commit_transaction.snapshot();
+        commit_snapshot.commits[0] = None;
+        commit_snapshot.commits[1] = Some(super::CommitRecord {
+            marker_id: 6,
+            boundary: BusBoundary::DeviceSpecific(6),
+            effect_id: 600,
+        });
+        assert_eq!(
+            PendingBusTransaction::restore(commit_snapshot),
+            Err(TransactionError::SnapshotIncompatible)
         );
     }
 }

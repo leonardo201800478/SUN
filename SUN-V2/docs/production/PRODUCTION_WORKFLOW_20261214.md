@@ -144,3 +144,26 @@ This addendum supersedes earlier current-baseline and branch statements above.
 - **G3–G7:** NOT RUN. No production implementation or gameplay/performance claim is made by this documentation work.
 
 Next action: complete the Windows local verification and G1 capture; then create the first production implementation branch from current main. Do not version ROM/BIOS.
+
+## 11. Diretivas e estado operacional — 15/12/2026
+
+Este adendo supersede qualquer instrução anterior neste documento que exija manifesto, captura ou teste com ROM para iniciar a implementação do emulador.
+
+### Política de ROM
+
+O responsável determinou que testes com ROM só serão executados depois que o SUN V2 possuir uma implementação SMS funcional e executável, capaz de iniciar e executar jogos. Até lá, não executar compatibilidade/gameplay com ROM, capturas em emuladores externos, campanhas Kenseiden nem preparação de manifests como pré-requisito. Testes permitidos durante a implementação: unitários, integração de subsistemas e fixtures sintéticas. Nenhuma ROM/BIOS será versionada.
+
+Portanto, a parte de ROM do antigo G1 fica **ADIADA** até o runtime SMS estar executável; ela não bloqueia a codificação de produção. UNKNOWNs permanecem UNKNOWN e operações dependentes permanecem `BlockUnresolved`.
+
+### Correção BUS-A01 / BUS-A04
+
+- PR [#1724](https://github.com/leonardo201800478/SUN/pull/1724), branch `production/sms-first-slice-20261215-r1`.
+- Base main: `98723e2db1564de9608ec38a43d0552a951055d2`.
+- Código validado: `631e908d96e963d5e5dadd16122c0877b53ee295`.
+- BUS-A01: prefixos ordenados independentes para SAMPLE e COMMIT; rejeição antes de closure/efeito; restore rejeita lacunas e preserva prefixo/sufixo.
+- BUS-A04: registro terminal limitado à última transação terminal; retry idêntico retorna a identidade e expõe o resultado via `terminal_snapshot`; descritor divergente para o mesmo ID retorna `InvalidInput`; identidade/resultado sobrevivem a snapshot/restore. IDs antigos cobertos pelo watermark continuam bloqueados sem reexecução.
+- R4 bus probes #49529607420: SUCCESS (formatação, probes de conformidade, Clippy e diff-check).
+- SUN V2 CI #49529607137: SUCCESS; no Windows x64, fmt, Clippy, testes do workspace e build release PASS; quality gate PASS. Os jobs não aplicáveis ficaram SKIPPED, não PASS.
+- Nenhum teste com ROM, gameplay, benchmark ou captura externa foi executado.
+
+A correção desses dois findings não fecha G2 inteiro: BUS-A02/A03/A05/A06/A07/A08 e as integrações correspondentes continuam separados e não podem ser marcados PASS por inferência. Não liberar operações que ainda dependam desses contratos.

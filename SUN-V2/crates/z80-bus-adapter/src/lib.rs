@@ -26,6 +26,7 @@ pub enum AdapterError {
     Ledger(TransactionError),
     SnapshotIncompatible,
     TransactionAlreadyTerminal,
+    InvalidInput,
 }
 
 impl From<TransactionError> for AdapterError {
@@ -45,6 +46,9 @@ pub struct Z80BusAdapterSnapshot {
     pub pending: Option<BusTransactionSnapshot>,
     /// Highest Z80 transaction ID already completed or cancelled in this generation.
     pub terminal_through: Option<u64>,
+    /// Full result for the most recently terminal transaction (the only retry
+    /// candidate in this single-in-flight, monotonic-ID adapter).
+    pub terminal: Option<BusTransactionSnapshot>,
 }
 
 /// Owns one in-flight Z80 bus transaction and delegates temporal authority to
@@ -60,6 +64,7 @@ pub struct Z80BusAdapter {
     pending_write_data: Option<u8>,
     pending: Option<PendingBusTransaction>,
     terminal_through: Option<u64>,
+    terminal: Option<BusTransactionSnapshot>,
 }
 
 impl Z80BusAdapter {
@@ -73,6 +78,7 @@ impl Z80BusAdapter {
             pending_write_data: None,
             pending: None,
             terminal_through: None,
+            terminal: None,
         }
     }
 
@@ -145,6 +151,47 @@ impl Z80BusAdapter {
             return Err(AdapterError::UnexpectedIoWriteCommitPlan);
         }
 
+        if let Some(terminal) = self.terminal
+            && terminal.key() == key
+        {
+            if m1_refresh {
+                return if terminal.operation() == BusOperation::OpcodeFetch {
+                    Ok(key)
+                } else {
+                    Err(AdapterError::InvalidInput)
+                };
+            }
+            let descriptor = match operation {
+                BusOperation::OpcodeFetch => TransactionDescriptor::opcode_fetch(key, address),
+                BusOperation::MemoryRead => TransactionDescriptor::memory_read(key, address),
+                BusOperation::MemoryWrite => TransactionDescriptor::memory_write(
+                    key,
+                    address,
+                    write_data.ok_or(AdapterError::WrongOperation)?,
+                ),
+                BusOperation::IoRead => TransactionDescriptor::io_read(key, address),
+                BusOperation::IoWrite => {
+                    let plan =
+                        io_write_commit_plan.ok_or(AdapterError::MissingIoWriteCommitPlan)?;
+                    TransactionDescriptor::io_write(
+                        key,
+                        address,
+                        write_data.ok_or(AdapterError::WrongOperation)?,
+                        plan,
+                    )
+                }
+                BusOperation::Refresh | BusOperation::InterruptAcknowledge => {
+                    return Err(AdapterError::WrongOperation);
+                }
+            }
+            .map_err(AdapterError::Ledger)?;
+            return if terminal.descriptor() == &descriptor {
+                Ok(key)
+            } else {
+                Err(AdapterError::InvalidInput)
+            };
+        }
+
         if let Some(pending) = self.pending {
             if io_write_commit_plan.is_some() {
                 return Err(AdapterError::UnexpectedIoWriteCommitPlan);
@@ -161,14 +208,13 @@ impl Z80BusAdapter {
             return Ok(key);
         }
 
-        if self
-            .terminal_through
-            .is_some_and(|terminal| transaction_id <= terminal)
-        {
-            return Err(AdapterError::TransactionAlreadyTerminal);
-        }
-
         if m1_refresh {
+            if self
+                .terminal_through
+                .is_some_and(|terminal| transaction_id <= terminal)
+            {
+                return Err(AdapterError::TransactionAlreadyTerminal);
+            }
             return Err(AdapterError::NoPendingTransaction);
         }
 
@@ -201,6 +247,13 @@ impl Z80BusAdapter {
             }
         }
         .map_err(AdapterError::Ledger)?;
+
+        if self
+            .terminal_through
+            .is_some_and(|terminal| transaction_id <= terminal)
+        {
+            return Err(AdapterError::TransactionAlreadyTerminal);
+        }
 
         let mut pending = PendingBusTransaction::new(descriptor).map_err(AdapterError::Ledger)?;
         pending.begin().map_err(AdapterError::Ledger)?;
@@ -321,11 +374,15 @@ impl Z80BusAdapter {
     /// Complete the transaction after the CPU has consumed its sample/receipt.
     pub fn complete(&mut self, key: TransactionKey) -> Result<(), AdapterError> {
         self.validate_pending_key(key)?;
-        self.pending
-            .as_mut()
-            .ok_or(AdapterError::NoPendingTransaction)?
-            .complete()
-            .map_err(AdapterError::Ledger)?;
+        let terminal = {
+            let pending = self
+                .pending
+                .as_mut()
+                .ok_or(AdapterError::NoPendingTransaction)?;
+            pending.complete().map_err(AdapterError::Ledger)?;
+            pending.snapshot()
+        };
+        self.terminal = Some(terminal);
         self.terminal_through = Some(key.id);
         self.clear_pending();
         Ok(())
@@ -333,14 +390,26 @@ impl Z80BusAdapter {
 
     pub fn cancel(&mut self, key: TransactionKey) -> Result<(), AdapterError> {
         self.validate_pending_key(key)?;
-        self.pending
-            .as_mut()
-            .ok_or(AdapterError::NoPendingTransaction)?
-            .cancel()
-            .map_err(AdapterError::Ledger)?;
+        let terminal = {
+            let pending = self
+                .pending
+                .as_mut()
+                .ok_or(AdapterError::NoPendingTransaction)?;
+            pending.cancel().map_err(AdapterError::Ledger)?;
+            pending.snapshot()
+        };
+        self.terminal = Some(terminal);
         self.terminal_through = Some(key.id);
         self.clear_pending();
         Ok(())
+    }
+
+    /// Return the retained terminal record for an exact transaction key.
+    pub fn terminal_snapshot(&self, key: TransactionKey) -> Option<BusTransactionSnapshot> {
+        match self.terminal {
+            Some(snapshot) if snapshot.key() == key => Some(snapshot),
+            _ => None,
+        }
     }
 
     pub const fn snapshot(&self) -> Z80BusAdapterSnapshot {
@@ -356,6 +425,7 @@ impl Z80BusAdapter {
                 None => None,
             },
             terminal_through: self.terminal_through,
+            terminal: self.terminal,
         }
     }
 
@@ -385,6 +455,23 @@ impl Z80BusAdapter {
         ) != snapshot.pending_write_data.is_some()
         {
             return Err(AdapterError::SnapshotIncompatible);
+        }
+
+        match snapshot.terminal {
+            Some(terminal)
+                if snapshot.terminal_through == Some(terminal.key().id)
+                    && terminal.key().owner == snapshot.owner
+                    && terminal.key().generation == snapshot.generation
+                    && matches!(
+                        terminal.state(),
+                        sun_bus_core::TransactionState::Completed
+                            | sun_bus_core::TransactionState::Cancelled
+                    ) =>
+            {
+                PendingBusTransaction::restore(terminal).map_err(AdapterError::Ledger)?;
+            }
+            None if snapshot.terminal_through.is_none() => {}
+            _ => return Err(AdapterError::SnapshotIncompatible),
         }
 
         if let Some(ledger_snapshot) = snapshot.pending {
@@ -424,6 +511,7 @@ impl Z80BusAdapter {
             pending_write_data: snapshot.pending_write_data,
             pending,
             terminal_through: snapshot.terminal_through,
+            terminal: snapshot.terminal,
         })
     }
 
@@ -566,6 +654,11 @@ mod tests {
         assert_eq!(receipt, retry);
         assert_eq!(effects.get(), 1);
         restored.complete(key).unwrap();
+        assert_eq!(restored.admit_action(action), Ok(key));
+        let terminal = restored.terminal_snapshot(key).unwrap();
+        assert_eq!(terminal.state(), sun_bus_core::TransactionState::Completed);
+        assert!(terminal.is_committed(0));
+        assert_eq!(terminal.commit_effect_id(0), Some(0xC123_A500));
     }
 
     #[test]
@@ -723,11 +816,46 @@ mod tests {
         adapter.complete(key).unwrap();
 
         let mut restored = Z80BusAdapter::restore(adapter.snapshot()).unwrap();
+        assert_eq!(restored.admit_action(action), Ok(key));
+        let terminal = restored.terminal_snapshot(key).unwrap();
+        assert_eq!(terminal.state(), sun_bus_core::TransactionState::Completed);
+        assert_eq!(terminal.sampled_value(0), Some(0x00));
+
+        let next_action = Z80Action::MemoryRead(sun_z80_core::MemoryReadPins {
+            transaction_id: 22,
+            phase: sun_z80_core::MemoryReadPhase::T1,
+            address: 0x6000,
+            m1_n: true,
+            mreq_n: false,
+            rd_n: false,
+            rfsh_n: true,
+            wait_sample: false,
+            data_sample: false,
+        });
+        let next_key = restored.admit_action(next_action).unwrap();
+        assert_eq!(restored.admit_action(action), Ok(key));
+
+        let conflicting_descriptor = Z80Action::M1(M1Pins {
+            transaction_id: 21,
+            phase: M1Phase::T1,
+            address: 0x5000,
+            m1_n: false,
+            mreq_n: true,
+            rd_n: true,
+            rfsh_n: true,
+            wait_sample: false,
+            opcode_sample: false,
+        });
         assert_eq!(
-            restored.admit_action(action),
-            Err(AdapterError::TransactionAlreadyTerminal)
+            restored.admit_action(conflicting_descriptor),
+            Err(AdapterError::InvalidInput)
         );
-        assert!(!restored.has_pending_transaction());
+        assert_eq!(restored.terminal_snapshot(key), Some(terminal));
+        assert_eq!(restored.pending_key(), Some(next_key));
+
+        let mut restored_again = Z80BusAdapter::restore(restored.snapshot()).unwrap();
+        assert_eq!(restored_again.admit_action(action), Ok(key));
+        assert_eq!(restored_again.pending_key(), Some(next_key));
     }
 
     #[test]
@@ -747,9 +875,10 @@ mod tests {
         let key = adapter.admit_action(action).unwrap();
         adapter.cancel(key).unwrap();
 
+        assert_eq!(adapter.admit_action(action), Ok(key));
         assert_eq!(
-            adapter.admit_action(action),
-            Err(AdapterError::TransactionAlreadyTerminal)
+            adapter.terminal_snapshot(key).unwrap().state(),
+            sun_bus_core::TransactionState::Cancelled
         );
         let different_descriptor = Z80Action::M1(M1Pins {
             transaction_id: 22,
@@ -764,12 +893,13 @@ mod tests {
         });
         assert_eq!(
             adapter.admit_action(different_descriptor),
-            Err(AdapterError::TransactionAlreadyTerminal)
+            Err(AdapterError::InvalidInput)
         );
         let mut restored = Z80BusAdapter::restore(adapter.snapshot()).unwrap();
+        assert_eq!(restored.admit_action(action), Ok(key));
         assert_eq!(
-            restored.admit_action(action),
-            Err(AdapterError::TransactionAlreadyTerminal)
+            restored.terminal_snapshot(key).unwrap().state(),
+            sun_bus_core::TransactionState::Cancelled
         );
         assert!(!restored.has_pending_transaction());
     }

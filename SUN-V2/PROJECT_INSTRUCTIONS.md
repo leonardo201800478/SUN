@@ -394,3 +394,17 @@ O responsável orientou: “correções feitas, finalize a R4 alterando dados se
 BUS-A01 e BUS-A04 continuam reproduzíveis nos probes registrados: o ledger aceita marcador posterior antes do prefixo e o adapter não retorna o resultado terminal idempotente exigido pelo R1. Não há correção de código registrada nesta atualização. Os critérios de correção/validação e as restrições `BlockUnresolved` constam da matriz R5. N02 é aceita somente para a sequência PSG de 12T e os cinco cenários VDP descritos em seu relatório; flags ativos, read-ahead exaustivo, outras operações/perfis, edges físicos, integração de máquina e runtime continuam UNKNOWN/NOT RUN conforme indicado.
 
 Esse parágrafo registrava o estado de abertura de R5 publicado na PR documental #1697, baseado em main `4eb1c6ffa0a1e99ca3aeb0975477550bd3009436`; está supersedido pelo closeout e merge efetivo da PR #1711. O responsável aprovou F e execução serial inicial; a execução atual segue G0–G7, com revisão final e checks aplicáveis exigidos no HEAD exato de cada PR de produção.
+
+## Diretiva operacional do responsável — testes com ROM (15/12/2026)
+
+**Testes com ROM só podem começar depois que o SUN V2 tiver uma implementação SMS funcional e executável, capaz de iniciar e executar jogos.** Esta diretiva supersede qualquer instrução anterior que transforme ROM, gameplay, captura externa ou manifesto de ROM em pré-requisito para iniciar a implementação de produção.
+
+Até esse marco:
+- não executar testes de compatibilidade ou gameplay com ROM;
+- não capturar gameplay/áudio em emuladores externos para validar o SUN;
+- não abrir campanhas de validação de jogos comerciais, incluindo Kenseiden;
+- não preparar manifests ou exigir ROMs como gate de produção;
+- desenvolver e testar somente código do emulador, usando unit tests, integração por subsistema e fixtures sintéticas;
+- manter hardware/edges sem evidência como UNKNOWN e operações dependentes em `BlockUnresolved`.
+
+Quando a primeira versão SMS estiver implementada e executável, a validação com ROM poderá começar como fase posterior. ROMs e BIOS permanecem locais e nunca devem ser versionadas.
