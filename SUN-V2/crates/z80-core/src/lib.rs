@@ -1674,7 +1674,15 @@ mod tests {
         let read_id = read_t1.transaction_id;
         cpu.complete_memory_read_tstate(Z80TStateInput::default()).unwrap();
 
-        let mut restored = Z80::restore(cpu.snapshot()).unwrap();
+        let snapshot = cpu.snapshot();
+        let mut invalid_snapshot = snapshot;
+        invalid_snapshot.registers.bc = 0xC235;
+        assert_eq!(
+            Z80::restore(invalid_snapshot),
+            Err(Z80Error::InvalidSnapshot)
+        );
+
+        let mut restored = Z80::restore(snapshot).unwrap();
         let Z80Action::MemoryRead(read_t2) = restored.next_action().unwrap() else {
             panic!("expected restored memory-read T2");
         };
