@@ -1810,6 +1810,7 @@ mod tests {
             Err(TransactionError::UnknownSampleMarker)
         );
     }
+
     #[test]
     fn sample_markers_accept_only_ordered_prefix_and_retry_without_effect() {
         let transaction_key = key(91);
@@ -2022,6 +2023,51 @@ mod tests {
         });
         assert_eq!(
             PendingBusTransaction::restore(snapshot),
+            Err(TransactionError::SnapshotIncompatible)
+        );
+
+        let commit_key = key(94);
+        let commit_descriptor = TransactionDescriptor::new(
+            commit_key,
+            BusOperation::MemoryWrite,
+            0x8001,
+            Some(0x33),
+            &[],
+            &[
+                CommitPlan {
+                    marker_id: 5,
+                    boundary: BusBoundary::DeviceSpecific(5),
+                    evidence: EvidenceClass::Fact,
+                },
+                CommitPlan {
+                    marker_id: 6,
+                    boundary: BusBoundary::DeviceSpecific(6),
+                    evidence: EvidenceClass::Fact,
+                },
+            ],
+            false,
+        )
+        .unwrap();
+        let mut commit_transaction = PendingBusTransaction::new(commit_descriptor).unwrap();
+        commit_transaction.begin().unwrap();
+        commit_transaction
+            .commit_with(
+                commit_key,
+                5,
+                BusBoundary::DeviceSpecific(5),
+                500,
+                || Ok::<(), ()>(()),
+            )
+            .unwrap();
+        let mut commit_snapshot = commit_transaction.snapshot();
+        commit_snapshot.commits[0] = None;
+        commit_snapshot.commits[1] = Some(super::CommitRecord {
+            marker_id: 6,
+            boundary: BusBoundary::DeviceSpecific(6),
+            effect_id: 600,
+        });
+        assert_eq!(
+            PendingBusTransaction::restore(commit_snapshot),
             Err(TransactionError::SnapshotIncompatible)
         );
     }
