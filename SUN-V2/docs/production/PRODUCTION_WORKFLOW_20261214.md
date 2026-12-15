@@ -1,11 +1,11 @@
 # SUN V2 — production workflow / SMS first vertical slice
 
 **Updated:** 2026-12-15
-**Status:** production preparation authorized by the owner; G0 in progress; G1 not run; no production code changed by this workflow-hygiene pass.
+**Status:** incremental production implementation is active after PRs #1724–#1729. Main `f17b6700e70867c26683955b737ee6727d665776`; post-merge CI #49559621055 SUCCESS. G0 local-clone UNKNOWN; G1 ROM/gameplay deferred until an executable SMS runtime exists; G2 PARTIAL (BUS-A01..A05 implemented in recorded scopes; A06/A07/A08 open); G3 IN PROGRESS at component-increment level only; no composed SMS machine.
 **Canonical tracker:** [Issue #1712](https://github.com/leonardo201800478/SUN/issues/1712)
 **R5 publication:** [PR #1711](https://github.com/leonardo201800478/SUN/pull/1711)
-**Main baseline atual:** `ece8cc1ea43cdef8602fd980f53865e2d9c49cee` (após merge #1721; #1720 publicou a licença e #1714 integrou Rust 1.100.1). **Baseline anterior:** `b70f99139d9afb482537f77b72faca6094d4902a`.
-**Preparation branch:** `production/sms-first-slice-20261215` (criada sobre b70f99139d9afb482537f77b72faca6094d4902a; contém o rascunho G1 da PR #1722). Como a main avançou pela PR #1721, esta branch não será usada como base de código de produção; criar nova branch do main vigente após G0/G1.
+**Main baseline atual:** `f17b6700e70867c26683955b737ee6727d665776` (PR #1729 merge; CI pós-merge #49559621055 SUCCESS).
+**Preparation branch:** `production/sms-first-slice-20261215` é histórica e não deve ser reutilizada; toda nova branch parte do HEAD atual de `main`.
 
 ## 1. Current authorization and boundaries
 
@@ -16,8 +16,9 @@ The owner has now directed repository hygiene and production workflow preparatio
 **Review traceability:** PR #1711 records an independent static review PASS for its reviewed head SHA `5f12c87f7a62a64b395453149304dce2893674b4`, plus the applicable CI checks; the PR was merged as `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`. No formal GitHub review submission was recorded, and the complementary comment is not itself a formal review. This does not block G0 preparation. Because SUN is a solo project, no third-party approval is required. Each production PR receives a documented technical self-review by the owner/assistant and all applicable checks must PASS on its exact HEAD before merge; do not count SKIPPED as PASS.
 
 The following remain binding:
-- BUS-A01/A04 are NOT FIXED in the production adapter. Dependent operations remain `BlockUnresolved` until G2 evidence passes.
-- BUS-A02..A08 require operation-specific integration and validation.
+- BUS-A01/A04 were corrected by PR #1724 in the tested scopes; this does not close G2 globally.
+- BUS-A02/A03/A05 were implemented by PR #1725 in the tested scopes.
+- BUS-A06/A07/A08 remain open; dependent operations remain `BlockUnresolved`.
 - W05 is PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 candidate-local.
 - R2-T11/T12/R2-B and snapshot/replay composition gaps remain open; G5 is separate.
 - P-F was not prototyped/measured. Synthetic C16 is not runtime or performance evidence.
@@ -28,10 +29,10 @@ The following remain binding:
 
 | Gate | State at this update | Work / exit condition |
 |---|---|---|
-| G0 — baseline, branch, rollback | IN PROGRESS | Confirm exact main baseline, dedicated branch, clean tree, toolchain, rollback and feature-disable path. |
-| G1 — gameplay manifest | NOT RUN | Validate local Kenseiden (Japan) ROM identity, profile, initial state, deterministic input script, checkpoints and operation map. |
-| G2 — bus/adapter | BLOCKED / NOT RUN | Fix BUS-A01/A04 in the real Rust adapter; integrate applicable BUS-A02..A08 contracts with adversarial tests. |
-| G3 — vertical SMS slice | NOT RUN | Integrate CHRONOS, Z80, bus/memory, VDP 315-5124 and PSG under one temporal authority, only for operations proven by G1/G2. |
+| G0 — baseline, branch, rollback | UNKNOWN locally | GitHub confirms remote main and CI; local Windows worktree cleanliness/toolchain cannot be verified remotely. |
+| G1 — ROM/gameplay validation | DEFERRED | Per owner directive, do not run ROM/gameplay/captures until an executable SMS runtime exists. Synthetic subsystem tests remain allowed. |
+| G2 — bus/adapter | PARTIAL | BUS-A01/A04 corrected (#1724), BUS-A02/A03/A05 implemented (#1725); BUS-A06/A07/A08 remain open. |
+| G3 — vertical SMS slice | IN PROGRESS (components only) | Z80 and memory/bus increments exist; CHRONOS, Z80, bus/memory, VDP and PSG are not yet composed into an executable SMS machine. |
 | G4 — differential compatibility | NOT RUN | Compare exact pinned software references; no majority voting or extrapolation. |
 | G5 — snapshot/replay | NOT RUN | Compose a real causal cut and prove atomic restore plus continuous-vs-restored equivalence. |
 | G6 — integrated performance | NOT RUN | A/B exact workload/build/environment; p50/p95/p99, allocations, memory, throughput, frame pacing and host/audio metrics separated. |
@@ -39,9 +40,11 @@ The following remain binding:
 
 G2 is an enabling gate for every dependent operation. G3 may be developed incrementally, but no operation may be enabled while its contract remains `BlockUnresolved`. Snapshot/replay is not a prerequisite for ordinary execution unless a chosen scenario requires it; it cannot be advertised as supported before G5.
 
-## 3. G1 — Kenseiden manifest
+## 3. G1 — ROM/gameplay validation (deferred)
 
-The selected gameplay target is Kenseiden (Japan). The local ROM identity recorded in the R5 dossier is:
+Per the owner's 15/12/2026 directive, do not execute ROM/gameplay tests, external captures, or prepare new ROM manifests before the SMS runtime is functional and executable. Existing identity data below is retained as historical planning context only; it is not a current gate or permission to access the ROM.
+
+The selected gameplay target recorded in the R5 dossier is Kenseiden (Japan). The local ROM identity recorded there is:
 - Size: 262,144 bytes.
 - SHA-256: `7a9c056edfb1b973482430a41074b0b0a076ee4591d5df8f19007e7058cadc93`.
 
