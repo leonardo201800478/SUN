@@ -139,3 +139,20 @@ Cada execução deve registrar:
 **Production CHRONOS/V2:** preparação autorizada; implementação e habilitação por operação seguem G0–G7. BUS-A01/A04 continuam NOT FIXED; operações dependentes permanecem `BlockUnresolved` até G2.
 
 > Closeout e limites em `R5_CLOSEOUT_20261214.md`. O workflow operacional é `docs/production/PRODUCTION_WORKFLOW_20261214.md`. Não há exigência de review formal de terceiro no projeto solo; registrar a revisão técnica realizada, seus findings/limitações e os checks aplicáveis no SHA exato.
+
+## 10. Adendo operacional — 15/12/2026
+
+### Diretiva do responsável sobre ROM
+
+Testes com ROM ficam adiados até existir uma implementação SMS funcional e executável, capaz de iniciar e executar jogos. A validação de ROM não é pré-requisito para iniciar produção. Até esse marco, usar apenas testes unitários, integração de subsistemas e fixtures sintéticas; não executar gameplay/capturas em emuladores externos nem campanhas de jogos. Não versionar ROM/BIOS. Esta diretiva supersede qualquer gate anterior que exigia ROM manifest/captura para liberar codificação.
+
+### BUS-A01 e BUS-A04
+
+PR [#1724](https://github.com/leonardo201800478/SUN/pull/1724), branch `production/sms-first-slice-20261215-r1`, código `631e908d96e963d5e5dadd16122c0877b53ee295` implementa:
+- **BUS-A01:** prefixos ordenados para SAMPLE/COMMIT, rejeição antes de closure/efeito, retry idempotente e validação de prefixo em snapshot/restore.
+- **BUS-A04:** registro terminal limitado à última transação, identidade e resultado restauráveis, retry idêntico retornando a mesma chave, descritor conflitante rejeitado como `InvalidInput`.
+
+Evidência: R4 bus probes #49529607420 SUCCESS; SUN V2 CI #49529607137 SUCCESS; Windows x64 fmt, Clippy, testes de workspace e build release PASS; quality gate PASS. Jobs não aplicáveis foram SKIPPED e não contam como PASS.
+
+**Disposição:** BUS-A01 e BUS-A04 estão corrigidos no candidato da PR e validados no SHA indicado. Isso não fecha G2 integralmente. BUS-A02/A03/A05/A06/A07/A08 e as composições de máquina permanecem pendentes; nenhuma operação dependente é liberada por esta PR. `BlockUnresolved` continua obrigatório onde aplicável.
+
