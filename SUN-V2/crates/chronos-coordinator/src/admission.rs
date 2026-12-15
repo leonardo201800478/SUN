@@ -181,11 +181,7 @@ pub fn calculate_admission_frontier(
 
     let mut maximum = None;
     for owner in expected {
-        let Some(participant) = input
-            .participants
-            .iter()
-            .find(|item| item.owner == *owner)
-        else {
+        let Some(participant) = input.participants.iter().find(|item| item.owner == *owner) else {
             return Err(AdmissionError::Blocked);
         };
         let progress = participant.common_progress.map_err(|reason| {
