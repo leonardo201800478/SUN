@@ -430,4 +430,3 @@ fn bus_a05_recovery_is_explicit_owner_authorized_and_preserves_pending_suffix() 
         .unwrap();
     restored.complete(transaction_key).unwrap();
 }
-
