@@ -194,3 +194,40 @@ Exact-SHA workflow [#49194820141](https://github.com/leonardo201800478/SUN/actio
 | BUS-A04 terminal retry | After completion, an identical retry returns `TransactionAlreadyTerminal` rather than the recorded result. A conflicting descriptor with the same transaction identity receives the same watermark rejection. Snapshot/restore preserves this behavior. | CONFIRMED against reviewed adapter SHA in PR #1690 merge test tree. |
 
 These probes do not establish device-effect atomicity, per-marker irreversibility, failure recovery, global A(E), device/profile provenance, or a composite CPU/device/CHRONOS snapshot. BUS-A02/A03/A05/A06/A07/A08 remain source-audit preconditions and require separate discriminants. No production correction is authorized before R5.
+
+## 9. Adendo de implementação de produção — 15/12/2026
+
+O estado reproduzido acima é histórico e foi supersedido pela implementação na PR [#1724](https://github.com/leonardo201800478/SUN/pull/1724), branch `production/sms-first-slice-20261215-r1`, código `631e908d96e963d5e5dadd16122c0877b53ee295`.
+
+### BUS-A01 — corrigido no candidato de produção
+
+- `sample`, `sample_with` e `commit_with` aceitam somente o primeiro marcador pendente de cada stream ordenado.
+- Um marcador posterior é rejeitado antes da closure ou do efeito.
+- Retry de marcador já registrado retorna o registro anterior sem repetir o efeito.
+- Snapshot/restore preserva o prefixo aplicado e rejeita snapshots com lacunas em SAMPLE ou COMMIT.
+- Probes de conformidade e testes unitários cobrem tentativa fora de ordem, retry e restore.
+
+**Status:** implementação corrigida e testes aplicáveis PASS no SHA da PR. Não é evidência de timing físico nem libera boundaries UNKNOWN.
+
+### BUS-A04 — corrigido no candidato de produção
+
+- O adapter retém um registro terminal limitado à última transação concluída/cancelada, incluindo descritor, estado e registros de sample/commit.
+- Retry com a mesma identidade e descritor retorna a mesma `TransactionKey`; o resultado é consultável por `terminal_snapshot(key)`.
+- O mesmo ID com descritor diferente retorna `InvalidInput` antes de qualquer mutação.
+- O registro terminal integra `Z80BusAdapterSnapshot` e é validado no restore.
+- O ledger é de uma entrada: o adapter tem uma única transação em voo e os IDs emitidos pelo Z80 são monotônicos. Ao terminalizar uma transação mais nova, IDs anteriores ficam cobertos pelo watermark e continuam rejeitados, sem reexecução. Essa escolha limita memória e define explicitamente o horizonte de retry do adapter.
+
+**Status:** implementação corrigida e testes aplicáveis PASS no SHA da PR. A semântica de uma entrada não deve ser descrita como histórico ilimitado de todos os resultados terminais.
+
+### Evidência exata
+
+- PR #1724 HEAD: `631e908d96e963d5e5dadd16122c0877b53ee295`.
+- R4 bus adversarial probes run #49529607420: SUCCESS.
+- SUN V2 CI run #49529607137: SUCCESS.
+- Windows x64: `cargo fmt`, `cargo clippy`, testes do workspace e build release: PASS.
+- Quality gate `Rust quality and unit regression`: SUCCESS.
+- Jobs condicionais não aplicáveis foram SKIPPED, não PASS.
+- Nenhuma ROM foi executada; nenhuma captura de gameplay/áudio ou benchmark foi feita.
+
+BUS-A02/A03/A05/A06/A07/A08 continuam fora do escopo desta correção e permanecem abertos conforme suas próprias evidências e gates.
+
