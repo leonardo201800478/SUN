@@ -155,4 +155,3 @@ PR [#1724](https://github.com/leonardo201800478/SUN/pull/1724), branch `producti
 Evidência: R4 bus probes #49529607420 SUCCESS; SUN V2 CI #49529607137 SUCCESS; Windows x64 fmt, Clippy, testes de workspace e build release PASS; quality gate PASS. Jobs não aplicáveis foram SKIPPED e não contam como PASS.
 
 **Disposição:** BUS-A01 e BUS-A04 estão corrigidos no candidato da PR e validados no SHA indicado. Isso não fecha G2 integralmente. BUS-A02/A03/A05/A06/A07/A08 e as composições de máquina permanecem pendentes; nenhuma operação dependente é liberada por esta PR. `BlockUnresolved` continua obrigatório onde aplicável.
-
