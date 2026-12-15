@@ -2242,6 +2242,7 @@ mod tests {
             bc: 0,
             de: 0,
             hl: 0,
+            sp: 0,
             i: 0xAB,
             r: 0xFE,
         });
@@ -2723,6 +2724,7 @@ mod tests {
             bc: 0,
             de: 0,
             hl: 0,
+            sp: 0,
             i: 0x12,
             r: 0xFE,
         });
@@ -2745,6 +2747,7 @@ mod tests {
             bc: 0,
             de: 0,
             hl: 0,
+            sp: 0,
             i: 0x34,
             r: 0x7F,
         });
@@ -2962,6 +2965,7 @@ mod tests {
             bc: 0x1223,
             de: 0x3445,
             hl: 0x5667,
+            sp: 0,
             i: 0x9A,
             r: 0xFF,
         };
