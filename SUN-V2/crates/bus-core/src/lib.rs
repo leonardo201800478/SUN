@@ -1265,6 +1265,25 @@ impl PendingBusTransaction {
         })
     }
 
+    /// Record one infallible, indivisible device effect. Panics are still
+    /// treated as ambiguous and block automatic retry/recovery.
+    pub fn commit_infallible<F>(
+        &mut self,
+        key: TransactionKey,
+        marker_id: u8,
+        boundary: BusBoundary,
+        effect_id: u64,
+        apply: F,
+    ) -> Result<CommitReceipt, CommitError<core::convert::Infallible>>
+    where
+        F: FnOnce(),
+    {
+        self.commit_with(key, marker_id, boundary, effect_id, || {
+            apply();
+            Ok(())
+        })
+    }
+
     /// Stage a write against a cloned device state. The closure must not
     /// mutate captured/external state; it may mutate only the supplied clone.
     /// The original state and COMMIT marker publish only after every subeffect
