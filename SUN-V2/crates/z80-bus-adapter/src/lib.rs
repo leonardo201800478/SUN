@@ -636,7 +636,8 @@ mod tests {
     use super::{AdapterError, Z80BusAdapter};
     use std::cell::Cell;
     use sun_bus_core::{
-        BusBoundary, CommitPlan, EvidenceClass, TransactionKey, WaitBoundary, WaitSource,
+        BusBoundary, CommitError, CommitPlan, EvidenceClass, TransactionError, TransactionKey,
+        WaitBoundary, WaitSource,
     };
     use sun_z80_core::{
         IoCyclePhase, IoReadPins, IoWritePins, M1Phase, M1Pins, MemoryWritePhase, Z80, Z80Action,
@@ -1028,4 +1029,88 @@ mod tests {
             Err(AdapterError::StaleKey)
         );
     }
+    #[test]
+    fn adapter_explicit_failure_recovery_resumes_only_pending_effect() {
+        let action = Z80Action::MemoryWrite(sun_z80_core::MemoryWritePins {
+            transaction_id: 81,
+            phase: MemoryWritePhase::T3,
+            address: 0xC081,
+            data: 0x81,
+            m1_n: true,
+            mreq_n: false,
+            rd_n: true,
+            wr_n: false,
+            rfsh_n: true,
+            wait_sample: false,
+            commit_boundary: true,
+        });
+        let mut adapter = Z80BusAdapter::new(0x81, 5);
+        let key = adapter.admit_action(action).unwrap();
+        adapter.fail_transaction(key, 0x8101).unwrap();
+
+        assert_eq!(adapter.admit_action(action), Ok(key));
+        assert!(matches!(
+            adapter.commit_write(key, 0, BusBoundary::MemoryWriteWrDeassert, 0x8100, || {
+                Ok::<(), ()>(())
+            }),
+            Err(CommitError::Transaction(TransactionError::InvalidState))
+        ));
+        assert_eq!(
+            adapter.recover_transaction(key, 0x82),
+            Err(AdapterError::Ledger(TransactionError::OwnerMismatch))
+        );
+
+        let mut restored = Z80BusAdapter::restore(adapter.snapshot()).unwrap();
+        restored.recover_transaction(key, 0x81).unwrap();
+        restored.commit_write(key, 0, BusBoundary::MemoryWriteWrDeassert, 0x8100, || {
+            Ok::<(), ()>(())
+        }).unwrap();
+        restored.complete(key).unwrap();
+    }
+
+    #[test]
+    fn adapter_ambiguous_effect_failure_blocks_retry_and_recovery_after_restore() {
+        let action = Z80Action::MemoryWrite(sun_z80_core::MemoryWritePins {
+            transaction_id: 82,
+            phase: MemoryWritePhase::T3,
+            address: 0xC082,
+            data: 0x82,
+            m1_n: true,
+            mreq_n: false,
+            rd_n: true,
+            wr_n: false,
+            rfsh_n: true,
+            wait_sample: false,
+            commit_boundary: true,
+        });
+        let mut adapter = Z80BusAdapter::new(0x82, 5);
+        let key = adapter.admit_action(action).unwrap();
+        let effects = Cell::new(0_u8);
+        let failed = adapter.commit_write(
+            key,
+            0,
+            BusBoundary::MemoryWriteWrDeassert,
+            0x8200,
+            || {
+                effects.set(effects.get() + 1);
+                Err("ambiguous device failure")
+            },
+        );
+        assert!(matches!(failed, Err(CommitError::Effect("ambiguous device failure"))));
+
+        let mut restored = Z80BusAdapter::restore(adapter.snapshot()).unwrap();
+        assert_eq!(
+            restored.recover_transaction(key, 0x82),
+            Err(AdapterError::Ledger(TransactionError::AmbiguousEffect))
+        );
+        assert!(matches!(
+            restored.commit_write(key, 0, BusBoundary::MemoryWriteWrDeassert, 0x8200, || {
+                effects.set(effects.get() + 1);
+                Ok::<(), ()>(())
+            }),
+            Err(CommitError::Transaction(TransactionError::InvalidState))
+        ));
+        assert_eq!(effects.get(), 1);
+    }
+
 }
