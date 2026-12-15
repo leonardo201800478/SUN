@@ -3028,17 +3028,26 @@ mod tests {
                 );
                 assert_eq!(boundary_snapshot.next_transaction_id, 2);
 
-                for invalid_opcode in [
+                for memory_opcode in [
                     0x46, 0x4E, 0x56, 0x5E, 0x66, 0x6E, 0x7E, // source (HL)
                     0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x77, // destination (HL)
-                    0x76, // HALT
                 ] {
-                    let mut invalid = boundary_snapshot;
-                    invalid.execution = Z80ExecutionSnapshot::InstructionBoundary {
-                        opcode: invalid_opcode,
+                    assert!(register_transfer_fields(memory_opcode).is_none());
+                    let mut memory_boundary = boundary_snapshot;
+                    memory_boundary.execution = Z80ExecutionSnapshot::InstructionBoundary {
+                        opcode: memory_opcode,
                     };
-                    assert_eq!(Z80::restore(invalid), Err(Z80Error::InvalidSnapshot));
+                    // These opcodes already have independent memory-cycle implementations.
+                    assert_eq!(
+                        Z80::restore(memory_boundary).unwrap().snapshot(),
+                        memory_boundary
+                    );
                 }
+
+                let mut invalid_halt = boundary_snapshot;
+                invalid_halt.execution =
+                    Z80ExecutionSnapshot::InstructionBoundary { opcode: 0x76 };
+                assert_eq!(Z80::restore(invalid_halt), Err(Z80Error::InvalidSnapshot));
 
                 assert_eq!(restored.acknowledge_instruction_boundary(), Ok(opcode_byte));
             }
@@ -3048,10 +3057,9 @@ mod tests {
     #[test]
     fn ld_register_to_register_excludes_hl_memory_encodings_and_halt() {
         for opcode_byte in [
-            0x46, // LD B,(HL)
-            0x70, // LD (HL),B
+            0x46, 0x4E, 0x56, 0x5E, 0x66, 0x6E, 0x7E, // source (HL)
+            0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x77, // destination (HL)
             0x76, // HALT
-            0x7E, // LD A,(HL)
         ] {
             assert!(register_transfer_fields(opcode_byte).is_none());
         }
