@@ -2,7 +2,7 @@
 
 > **R5 APROVADO E PUBLICADO — 14/12/2026:** o responsável aprovou o Modelo F e a execução serial inicial; PR #1711 integrada. O closeout vigente é [R5_CLOSEOUT_20261214.md](docs/temporal-core/R5_CLOSEOUT_20261214.md). Essa aprovação autoriza somente a primeira fatia controlada, não habilita operações cujos contratos permanecem BlockUnresolved.
 
-> **ESTADO OPERACIONAL — 15/12/2026:** main `2c3e922e635cfe86ddcab584b11d8a3ea6c39866`; CI pós-merge #49570510212 em andamento. PRs #1724–#1737 integradas. BUS-A01/A04 corrigidos (#1724), BUS-A02/A03/A05 implementados (#1725), Z80 ampliado até `LD r,(HL)` (#1737). G0 local-clone UNKNOWN; G1 ROM/gameplay adiado até runtime SMS executável; G2 parcial (BUS-A06/A07/A08 pendentes); G3 em andamento apenas por componentes, sem máquina SMS composta; G4–G7 NOT RUN.
+> **ESTADO OPERACIONAL — 15/12/2026:** main `2c3e922e635cfe86ddcab584b11d8a3ea6c39866`; CI pós-merge #49570510212 SUCCESS. PRs #1724–#1737 integradas. BUS-A01/A04 corrigidos (#1724), BUS-A02/A03/A05 implementados (#1725), Z80 ampliado até `LD r,(HL)` (#1737). G0 local-clone UNKNOWN; G1 ROM/gameplay adiado até runtime SMS executável; G2 parcial (BUS-A06/A07/A08 pendentes); G3 em andamento apenas por componentes, sem máquina SMS composta; G4–G7 NOT RUN.
 
 SUN V2 é uma reconstrução independente do emulador SUN, iniciada com o Sega Master System (SMS).
 
