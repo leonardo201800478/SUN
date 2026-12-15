@@ -99,17 +99,17 @@ For every production PR:
 - **Rollback de mudanças futuras:** reverter a PR/merge que introduziu a mudança, em PR própria, preservando histórico. Para merge commit, usar revert com o parent principal correto (`git revert -m 1 <merge_sha>`); para squash/commit simples, `git revert <commit_sha>`. Em sequência de dependências, reverter na ordem inversa. Não usar reset destrutivo nem force-push em `main`.
 - **Disable/fail-closed:** nenhuma operação `BlockUnresolved` pode ser despachada. Enquanto não existir um mecanismo de habilitação/desabilitação por operação implementado e testado, a via de desativação é não expor/não chamar a operação e manter o resultado bloqueado; não presumir feature flag global ou bypass implícito. A PR que habilitar cada operação deverá incluir seu próprio caminho de disable e teste de regressão.
 - **Toolchain em main:** `rust-toolchain.toml` ainda fixa Rust **1.99.1**. A PR #1714 propõe Rust **1.100.1** e tem CI PASS no HEAD `ae602b48552bb20d4888b5c693223513a2a9177b`, mas continua sem merge/review formal. G0 não deve declarar toolchain 1.100.1 ativa antes da integração dessa PR; até lá, a toolchain efetiva de main permanece 1.99.1.
-- **Worktree local:** CLEAN **NOT VERIFIED** por acesso remoto ao GitHub. O estado limpo do clone Windows x64 deve ser confirmado localmente antes de iniciar alterações de produção.
+- **Worktree local:** CLEAN **CONFIRMADO pelo responsável** no clone Windows x64, em `main` no SHA `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`. Esta confirmação é evidência local informada pelo responsável, não uma inspeção remota do filesystem.
 
 ### Estado de saída G0
 
-G0 permanece **IN PROGRESS**. Baseline, existência da branch e estratégia conservadora de rollback/disable estão documentadas. Faltam: confirmação de worktree local limpo e decisão/publicação da toolchain que será usada pela primeira PR de produção. Não iniciar código de produção enquanto esses itens estiverem pendentes.
+G0 permanece **IN PROGRESS**. Baseline, branch, worktree local limpo e estratégia conservadora de rollback/disable estão documentados. A toolchain 1.100.1 foi instalada lado a lado no Windows x64 e os binários `rustc`, `cargo`, `rustfmt` e `clippy` foram verificados; isso não representa execução local de fmt/Clippy/testes/build. A `main` continua fixando 1.99.1 até a integração da PR #1714. Não iniciar código de produção enquanto a decisão/publicação da toolchain e os demais critérios de saída G0 estiverem pendentes.
 
 ## 8. Current handoff
 
 - Production orchestration issue: #1712.
 - Preparation branch: `production/sms-first-slice-20261214`, created from the exact main merge SHA above.
-- G0 remains IN PROGRESS: rollback/disable policy documented; local worktree cleanliness is NOT VERIFIED; toolchain selection is pending PR #1714 review/merge or explicit owner decision.
+- G0 remains IN PROGRESS: rollback/disable policy documented; owner-confirmed clean Windows x64 worktree at the exact main baseline; Rust 1.100.1 binaries installed side-by-side but main still pins 1.99.1; toolchain selection awaits PR #1714 review/merge or explicit owner decision.
 - G1 has not run: local ROM/profile/input manifest is still required.
 - No production Rust implementation was performed during repository hygiene.
 - The user's updated project instructions should be reconciled with this workflow before the first implementation PR.
