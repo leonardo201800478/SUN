@@ -2869,3 +2869,4 @@ mod tests {
             assert_eq!(restored.acknowledge_instruction_boundary(), Ok(opcode_byte));
         }
     }
+}
