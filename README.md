@@ -6,7 +6,7 @@
 
 - **Sistema prioritário:** Sega Master System (SMS). SG-1000 somente após estabilização do SMS.
 - **R0–R5:** aprovados nos respectivos escopos e limitações registrados; R5 publicado pela PR #1711.
-- **Baseline atual de main:** 4a072548576083e8724387de3990eba691e3a389. Rust 1.100.1 está pinado; SUN-CNR 1.0 foi publicada prospectivamente para materiais cobertos da V2 pela PR #1720. PRs #1724–#1731 foram integradas; CI pós-merge #49565391727 SUCCESS.
+- **Baseline atual de main:** 2c3e922e635cfe86ddcab584b11d8a3ea6c39866. Rust 1.100.1 está pinado; SUN-CNR 1.0 foi publicada prospectivamente para materiais cobertos da V2 pela PR #1720. PRs #1724–#1737 foram integradas; CI pós-merge #49570510212 em andamento.
 - **G0:** estado do clone Windows não verificável remotamente (UNKNOWN); a CI remota valida o SHA publicado, não o filesystem local.
 - **G1:** validação com ROM/gameplay ADIADA até existir runtime SMS executável, conforme diretiva do responsável.
 - **G2:** PARCIAL — BUS-A01/A04 corrigidos (#1724), BUS-A02/A03/A05 implementados (#1725); BUS-A06/A07/A08 permanecem abertos. Operações dependentes continuam BlockUnresolved.
