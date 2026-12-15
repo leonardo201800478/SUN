@@ -179,10 +179,14 @@ Windows x64/MSVC é a plataforma primária e exclusiva para testes de runtime, c
 ## Licensing status — proposal only
 
 The current repository and workspace metadata still declare MIT. The proposed
-[SUN-CNR 1.0 draft](LICENSE-SUN-CNR-1.0-DRAFT.md) is not an operative license
-and does not revoke any previously granted MIT permissions.
+[SUN-CNR 1.0 draft](LICENSE-SUN-CNR-1.0-DRAFT.md) permits use, modification,
+forks and free redistribution only for Non-Commercial Use. It prohibits
+Commercial Use even when the software is obtained and used free of charge;
+commercial exceptions require prior, express written authorization from the
+rights holder. This proposal is not operative and does not revoke previously
+granted MIT permissions.
 
-The owner-approved drafting request and activation gates are documented in
+The policy, ownership review and activation gates are documented in
 [the SUN-CNR licensing ADR](docs/legal/SUN_CNR_LICENSE_ADR_20261214.md) and
 [the transition and compatibility note](docs/legal/LICENSING_TRANSITION_AND_COMPATIBILITY.md).
 No license metadata or billing settings are changed by this proposal.
