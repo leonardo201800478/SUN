@@ -47,7 +47,7 @@ The scenarios below are inherited from the R5 owner decision record. They are pl
 | KEN-TRAIN-01 | Training field | Natural progression, dodge input, projectile timing and result | PLAN / NOT RUN |
 | KEN-BOSS-01 | Boss cycle | Fixed approach/attack/jump script, damage/knockback and transition | PLAN / NOT RUN |
 
-FM-specific plans (KEN-FM-BOOT-01, KEN-FM-MAP-01, KEN-FM-GAME-01, KEN-FM-TRANS-01) are preserved as a separate PLAN / NOT RUN track. They do not put YM2413 into the initial G3 vertical slice, which explicitly defers it until PSG/audio stabilization. Any later FM claim requires an explicitly identified FM-capable profile and YM2413 register traces correlated with PCM; subjective listening is insufficient.
+FM-specific plans (KEN-FM-BOOT-01, KEN-FM-MAP-01, KEN-FM-GAME-01, KEN-FM-TRANS-01) are preserved as a separate PLAN / NOT RUN track. Although the owner confirms FM active on the target profile, these scenarios remain unexecuted and do not put YM2413 into the initial G3 vertical slice, which explicitly defers it until PSG/audio stabilization. Any later FM claim requires YM2413 register traces correlated with PCM; subjective listening is insufficient.
 
 ## 4. Input script and checkpoints — pending capture
 
