@@ -11,8 +11,8 @@
 use core::fmt;
 
 use sun_bus_core::{
-    BusBoundary, BusSample, CommitError, CommitPlan, CommitReceipt, EvidenceClass, TransactionKey,
-    WaitBoundary, WaitObservation, WaitSource,
+    BusBoundary, BusSample, CommitError, CommitPlan, CommitReceipt, EvidenceClass, StagedCommit,
+    StagedSample, TransactionKey, WaitBoundary, WaitObservation, WaitSource,
 };
 use sun_chronos_coordinator::{
     AdvanceConstraints, AdvanceOutcome, AdvancePlan, LimitSource, StopReason, plan_advance,
@@ -605,7 +605,12 @@ impl Z80ChronosBridge {
             }
         };
         self.adapter
-            .sample_read_staged(key, 0, boundary, device_state, failure_code, sample_device)
+            .sample_read_staged(
+                key,
+                StagedSample::new(0, boundary, failure_code),
+                device_state,
+                sample_device,
+            )
             .map_err(|error| {
                 self.faulted = true;
                 error
@@ -703,11 +708,13 @@ impl Z80ChronosBridge {
         }
         match self.adapter.commit_write_staged(
             key,
-            0,
-            BusBoundary::MemoryWriteWrDeassert,
-            effect_id,
+            StagedCommit::new(
+                0,
+                BusBoundary::MemoryWriteWrDeassert,
+                effect_id,
+                failure_code,
+            ),
             device_state,
-            failure_code,
             apply_effect,
         ) {
             Ok(receipt) => Ok(receipt),
