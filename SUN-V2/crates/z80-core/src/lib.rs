@@ -3045,8 +3045,7 @@ mod tests {
                 }
 
                 let mut invalid_halt = boundary_snapshot;
-                invalid_halt.execution =
-                    Z80ExecutionSnapshot::InstructionBoundary { opcode: 0x76 };
+                invalid_halt.execution = Z80ExecutionSnapshot::InstructionBoundary { opcode: 0x76 };
                 assert_eq!(Z80::restore(invalid_halt), Err(Z80Error::InvalidSnapshot));
 
                 assert_eq!(restored.acknowledge_instruction_boundary(), Ok(opcode_byte));
