@@ -533,7 +533,9 @@ mod tests {
 
     #[test]
     fn cancellation_at_or_before_frontier_is_late_and_does_not_mutate_book() {
-        use crate::{DeadlineBook, DeadlineRegistration, DeadlineStatus, OwnedDeadline, TemporalIdentity};
+        use crate::{
+            DeadlineBook, DeadlineRegistration, DeadlineStatus, OwnedDeadline, TemporalIdentity,
+        };
 
         let identity = TemporalIdentity {
             owner: 1,
