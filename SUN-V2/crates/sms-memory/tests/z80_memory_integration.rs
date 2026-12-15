@@ -134,6 +134,24 @@ fn z80_loads_accumulator_indirect_bc_from_sms_system_ram() {
     assert_eq!(cpu.current_time(), MachineTime::from_ticks(21));
 }
 
+fn z80_loads_accumulator_indirect_de_from_sms_system_ram() {
+    let cartridge = Cartridge::new_linear(vec![0x1A]).unwrap();
+    let mut ram = [0; SYSTEM_RAM_BYTES];
+    ram[0x0456] = 0x5E;
+    let mut memory = SmsMemory::new(cartridge, MemoryControl::from_port_value(0), ram);
+    let registers = Z80Registers {
+        de: 0xC456,
+        ..Z80Registers::default()
+    };
+    let mut cpu = bridge(registers);
+
+    assert_eq!(execute_one_instruction(&mut memory, &mut cpu), 0x1A);
+    assert_eq!(cpu.cpu().registers().a, 0x5E);
+    assert_eq!(cpu.cpu().registers().pc, 1);
+    // Seven Z80 T-states on the synthetic 1:3 fixture grid; not an SMS profile.
+    assert_eq!(cpu.current_time(), MachineTime::from_ticks(21));
+}
+
 #[test]
 fn z80_loads_accumulator_indirect_hl_from_sms_system_ram() {
     let cartridge = Cartridge::new_linear(vec![0x7E]).unwrap();
