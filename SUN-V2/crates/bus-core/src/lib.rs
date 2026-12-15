@@ -46,11 +46,18 @@ pub enum EvidenceClass {
 
 /// Effect stream to which a declared marker belongs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum EffectKind { Sample, Commit }
+pub enum EffectKind {
+    Sample,
+    Commit,
+}
 
 /// Operation-specific cancellation policy for one marker.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum EffectReversibility { Reversible, Irreversible, Unknown }
+pub enum EffectReversibility {
+    Reversible,
+    Irreversible,
+    Unknown,
+}
 
 /// Reversibility declaration bound to a marker identity.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -223,8 +230,12 @@ impl TransactionDescriptor {
                 return Err(TransactionError::InvalidDescriptor);
             }
         }
-        if samples[..self.sample_count as usize].iter().any(Option::is_none)
-            || commits[..self.commit_count as usize].iter().any(Option::is_none)
+        if samples[..self.sample_count as usize]
+            .iter()
+            .any(Option::is_none)
+            || commits[..self.commit_count as usize]
+                .iter()
+                .any(Option::is_none)
         {
             return Err(TransactionError::InvalidDescriptor);
         }
@@ -233,11 +244,17 @@ impl TransactionDescriptor {
         Ok(self)
     }
 
-    pub fn effect_reversibility(&self, kind: EffectKind, marker_id: u8) -> Option<EffectReversibility> {
+    pub fn effect_reversibility(
+        &self,
+        kind: EffectKind,
+        marker_id: u8,
+    ) -> Option<EffectReversibility> {
         match kind {
-            EffectKind::Sample => self.sample_plan(marker_id)
+            EffectKind::Sample => self
+                .sample_plan(marker_id)
                 .and_then(|(index, _)| self.sample_reversibility[index]),
-            EffectKind::Commit => self.commit_plan(marker_id)
+            EffectKind::Commit => self
+                .commit_plan(marker_id)
                 .and_then(|(index, _)| self.commit_reversibility[index]),
         }
     }
@@ -424,8 +441,7 @@ impl TransactionDescriptor {
             } else if self.commit_plans[index].is_some() {
                 return false;
             }
-            if (index < self.sample_count as usize)
-                != self.sample_reversibility[index].is_some()
+            if (index < self.sample_count as usize) != self.sample_reversibility[index].is_some()
                 || (index < self.commit_count as usize)
                     != self.commit_reversibility[index].is_some()
             {
@@ -1048,7 +1064,10 @@ impl PendingBusTransaction {
             Err(payload) => {
                 self.fail_ambiguous(
                     AMBIGUOUS_EFFECT_FAILURE_CODE,
-                    EffectIdentity { kind: EffectKind::Sample, marker_id },
+                    EffectIdentity {
+                        kind: EffectKind::Sample,
+                        marker_id,
+                    },
                 );
                 std::panic::resume_unwind(payload);
             }
@@ -1084,19 +1103,32 @@ impl PendingBusTransaction {
         F: FnOnce(&mut S) -> Result<u64, E>,
     {
         self.validate_key(key).map_err(CommitError::Transaction)?;
-        let (index, plan) = self.descriptor.sample_plan(marker_id)
-            .ok_or(CommitError::Transaction(TransactionError::UnknownSampleMarker))?;
+        let (index, plan) =
+            self.descriptor
+                .sample_plan(marker_id)
+                .ok_or(CommitError::Transaction(
+                    TransactionError::UnknownSampleMarker,
+                ))?;
         if plan.boundary != boundary {
             return Err(CommitError::Transaction(TransactionError::WrongBoundary));
         }
         if let Some(previous) = self.samples[index] {
             if previous.boundary == boundary {
-                return Ok(BusSample { key, marker_id, boundary, value: previous.value });
+                return Ok(BusSample {
+                    key,
+                    marker_id,
+                    boundary,
+                    value: previous.value,
+                });
             }
-            return Err(CommitError::Transaction(TransactionError::ConflictingSample));
+            return Err(CommitError::Transaction(
+                TransactionError::ConflictingSample,
+            ));
         }
         if self.samples[..index].iter().any(Option::is_none) {
-            return Err(CommitError::Transaction(TransactionError::OutOfOrderSampleMarker));
+            return Err(CommitError::Transaction(
+                TransactionError::OutOfOrderSampleMarker,
+            ));
         }
         if self.wait.asserted || self.wait.external_wait_pending {
             return Err(CommitError::Transaction(TransactionError::Blocked));
@@ -1106,11 +1138,16 @@ impl PendingBusTransaction {
         {
             return Err(CommitError::Transaction(TransactionError::Blocked));
         }
-        if !matches!(self.state, TransactionState::InProgress | TransactionState::Ready) {
+        if !matches!(
+            self.state,
+            TransactionState::InProgress | TransactionState::Ready
+        ) {
             return Err(CommitError::Transaction(TransactionError::InvalidState));
         }
         let mut staged = device_state.clone();
-        let value = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| sample_device(&mut staged))) {
+        let value = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            sample_device(&mut staged)
+        })) {
             Ok(Ok(value)) => value,
             Ok(Err(error)) => {
                 self.fail(failure_code).map_err(CommitError::Transaction)?;
@@ -1121,10 +1158,19 @@ impl PendingBusTransaction {
                 std::panic::resume_unwind(payload);
             }
         };
-        self.samples[index] = Some(SampleRecord { marker_id, boundary, value });
+        self.samples[index] = Some(SampleRecord {
+            marker_id,
+            boundary,
+            value,
+        });
         std::mem::swap(device_state, &mut staged);
         self.refresh_state();
-        Ok(BusSample { key, marker_id, boundary, value })
+        Ok(BusSample {
+            key,
+            marker_id,
+            boundary,
+            value,
+        })
     }
 
     /// Legacy caller-owned effect path. The ledger cannot prove external
@@ -1190,7 +1236,10 @@ impl PendingBusTransaction {
             Ok(Err(error)) => {
                 self.fail_ambiguous(
                     AMBIGUOUS_EFFECT_FAILURE_CODE,
-                    EffectIdentity { kind: EffectKind::Commit, marker_id },
+                    EffectIdentity {
+                        kind: EffectKind::Commit,
+                        marker_id,
+                    },
                 );
                 return Err(CommitError::Effect(error));
             }
@@ -1236,19 +1285,32 @@ impl PendingBusTransaction {
         F: FnOnce(&mut S) -> Result<(), E>,
     {
         self.validate_key(key).map_err(CommitError::Transaction)?;
-        let (index, plan) = self.descriptor.commit_plan(marker_id)
-            .ok_or(CommitError::Transaction(TransactionError::UnknownCommitMarker))?;
+        let (index, plan) =
+            self.descriptor
+                .commit_plan(marker_id)
+                .ok_or(CommitError::Transaction(
+                    TransactionError::UnknownCommitMarker,
+                ))?;
         if plan.boundary != boundary {
             return Err(CommitError::Transaction(TransactionError::WrongBoundary));
         }
         if let Some(previous) = self.commits[index] {
             if previous.boundary == boundary && previous.effect_id == effect_id {
-                return Ok(CommitReceipt { key, marker_id, boundary, effect_id });
+                return Ok(CommitReceipt {
+                    key,
+                    marker_id,
+                    boundary,
+                    effect_id,
+                });
             }
-            return Err(CommitError::Transaction(TransactionError::ConflictingCommit));
+            return Err(CommitError::Transaction(
+                TransactionError::ConflictingCommit,
+            ));
         }
         if self.commits[..index].iter().any(Option::is_none) {
-            return Err(CommitError::Transaction(TransactionError::OutOfOrderCommitMarker));
+            return Err(CommitError::Transaction(
+                TransactionError::OutOfOrderCommitMarker,
+            ));
         }
         if self.wait.asserted || self.wait.external_wait_pending {
             return Err(CommitError::Transaction(TransactionError::Blocked));
@@ -1273,10 +1335,19 @@ impl PendingBusTransaction {
                 std::panic::resume_unwind(payload);
             }
         }
-        self.commits[index] = Some(CommitRecord { marker_id, boundary, effect_id });
+        self.commits[index] = Some(CommitRecord {
+            marker_id,
+            boundary,
+            effect_id,
+        });
         std::mem::swap(device_state, &mut staged);
         self.refresh_state();
-        Ok(CommitReceipt { key, marker_id, boundary, effect_id })
+        Ok(CommitReceipt {
+            key,
+            marker_id,
+            boundary,
+            effect_id,
+        })
     }
 
     pub fn complete(&mut self) -> Result<(), TransactionError> {
@@ -1303,8 +1374,12 @@ impl PendingBusTransaction {
             if self.samples[index].is_some() {
                 match self.descriptor.sample_reversibility[index] {
                     Some(EffectReversibility::Reversible) => {}
-                    Some(EffectReversibility::Irreversible) => return Err(TransactionError::LateInput),
-                    Some(EffectReversibility::Unknown) | None => return Err(TransactionError::Blocked),
+                    Some(EffectReversibility::Irreversible) => {
+                        return Err(TransactionError::LateInput);
+                    }
+                    Some(EffectReversibility::Unknown) | None => {
+                        return Err(TransactionError::Blocked);
+                    }
                 }
             }
             if self.commits[index].is_some() {
@@ -1328,7 +1403,10 @@ impl PendingBusTransaction {
                 Err(TransactionError::InvalidState)
             };
         }
-        if matches!(self.state, TransactionState::Completed | TransactionState::Cancelled) {
+        if matches!(
+            self.state,
+            TransactionState::Completed | TransactionState::Cancelled
+        ) {
             return Err(TransactionError::InvalidState);
         }
         self.failure_code = Some(failure_code);
@@ -1586,15 +1664,26 @@ fn snapshot_is_valid(snapshot: &BusTransactionSnapshot) -> bool {
                 && snapshot.ambiguous_effect.is_none()
         }
         TransactionState::InProgress => {
-            !waiting && !all_complete && snapshot.failure_code.is_none()
+            !waiting
+                && !all_complete
+                && snapshot.failure_code.is_none()
                 && snapshot.ambiguous_effect.is_none()
         }
-        TransactionState::Waiting => waiting && snapshot.failure_code.is_none()
-            && snapshot.ambiguous_effect.is_none(),
-        TransactionState::Ready => !waiting && all_complete && snapshot.failure_code.is_none()
-            && snapshot.ambiguous_effect.is_none(),
-        TransactionState::Completed => !waiting && all_complete && snapshot.failure_code.is_none()
-            && snapshot.ambiguous_effect.is_none(),
+        TransactionState::Waiting => {
+            waiting && snapshot.failure_code.is_none() && snapshot.ambiguous_effect.is_none()
+        },
+        TransactionState::Ready => {
+            !waiting
+                && all_complete
+                && snapshot.failure_code.is_none()
+                && snapshot.ambiguous_effect.is_none()
+        },
+        TransactionState::Completed => {
+            !waiting
+                && all_complete
+                && snapshot.failure_code.is_none()
+                && snapshot.ambiguous_effect.is_none()
+        },
         TransactionState::Cancelled => {
             !waiting
                 && snapshot.failure_code.is_none()
@@ -1823,8 +1912,8 @@ mod tests {
     #[test]
     fn ambiguous_commit_failure_is_failed_and_cannot_be_retried_or_recovered() {
         let transaction_key = key(2);
-        let descriptor = TransactionDescriptor::memory_write(transaction_key, 0xC200, 0x33)
-            .unwrap();
+        let descriptor =
+            TransactionDescriptor::memory_write(transaction_key, 0xC200, 0x33).unwrap();
         let mut transaction = PendingBusTransaction::new(descriptor).unwrap();
         transaction.begin().unwrap();
         let effects = Cell::new(0_u8);
@@ -1839,13 +1928,22 @@ mod tests {
                 Err("device outcome unknown")
             },
         );
-        assert!(matches!(failed, Err(CommitError::Effect("device outcome unknown"))));
+        assert!(matches!(
+            failed,
+            Err(CommitError::Effect("device outcome unknown"))
+        ));
         assert_eq!(transaction.state(), TransactionState::Failed);
         assert_eq!(
             transaction.ambiguous_effect(),
-            Some(EffectIdentity { kind: EffectKind::Commit, marker_id: 0 })
+            Some(EffectIdentity {
+                kind: EffectKind::Commit,
+                marker_id: 0
+            })
         );
-        assert_eq!(transaction.failure_code(), Some(super::AMBIGUOUS_EFFECT_FAILURE_CODE));
+        assert_eq!(
+            transaction.failure_code(),
+            Some(super::AMBIGUOUS_EFFECT_FAILURE_CODE)
+        );
 
         let mut restored = PendingBusTransaction::restore(transaction.snapshot()).unwrap();
         let retry = restored.commit_with(
@@ -1858,9 +1956,15 @@ mod tests {
                 Ok::<(), ()>(())
             },
         );
-        assert!(matches!(retry, Err(CommitError::Transaction(TransactionError::InvalidState))));
+        assert!(matches!(
+            retry,
+            Err(CommitError::Transaction(TransactionError::InvalidState))
+        ));
         assert_eq!(effects.get(), 1);
-        assert_eq!(restored.recover(transaction_key.owner), Err(TransactionError::AmbiguousEffect));
+        assert_eq!(
+            restored.recover(transaction_key.owner),
+            Err(TransactionError::AmbiguousEffect)
+        );
     }
 
     #[test]
