@@ -214,7 +214,7 @@ Este adendo supersede estados operacionais anteriores e referências a baselines
 - **G0:** UNKNOWN para o estado atual do clone Windows; a consulta remota do GitHub não comprova sincronização ou limpeza local.
 - **G1:** testes com ROM, gameplay e capturas externas ficam adiados até existir runtime SMS funcional e executável. Até lá, somente testes unitários, integração de subsistemas e fixtures sintéticas.
 - **G3:** em andamento por componentes; não há máquina SMS integrada nem evidência de gameplay. G4–G7 permanecem NOT RUN.
-- **Próxima unidade:** ampliar a família Z80 de cargas imediatas de 8 bits (`LD r,n`) com atualização arquitetural no ponto de amostragem do operando, snapshot/restore e integração sintética de memória. Preservar flags e os registradores não endereçados; não inferir microtiming adicional.
+- **Próxima unidade naquele snapshot:** `LD r,n`, concluída pela PR #1731; consulte a seção 13 para o estado vigente. Não inferir microtiming adicional.
 
 
 ## 13. Incremento Z80 — PR #1731 (2026-12-15)
