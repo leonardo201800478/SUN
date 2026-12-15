@@ -2019,3 +2019,24 @@ Concluir admissão de publicação de deadlines com as regras de igualdade `D=P_
 
 ### Próxima unidade
 Implementar identidade/proveniência tipada e fonte confiável do conjunto de participantes por classe/perfil/revisão; incluir validação de consistência entre watermark do estado e do DeadlineBook. Só então integrar publication/cancel/replace admission a mutações de runtime. Preservar `BlockUnresolved` e não inferir causalidade por microstep numérico.
+
+
+## Estado operacional vigente — 15/12/2026, após PR #1748
+
+**main:** `430c47373b9fe986f278d88336e00bf948ee59b3`. CI pós-merge #49651669053 SUCCESS.
+
+### Integrações recentes
+- **PR #1745 — MERGED:** Z80 `LD (nn),HL` (0x22), merge SHA `fcfd0dff3c4d5dd96c64f28ebb7a3abc855a56ca`.
+- **PR #1746 — MERGED:** cálculo puro de A(E) com conjunto completo de participantes, progresso convertido e watermark, merge SHA `b7e220039855b63f3a92efe05e3f63d7c25ba962`.
+- **PR #1747 — MERGED:** admission A(E) para cancelamento/substituição; `C <= A(E)` -> `LateInput`; `C=D` permanece `IndeterminateCausalOrder` sem relação causal profile-owned, merge SHA `b2e0fe950f5edc5a14207e8c7417d96bf7d8b895`.
+- **PR #1748 — MERGED:** proof token issuance crate-private; publicação bruta disponível apenas como fixture de teste; merge SHA `430c47373b9fe986f278d88336e00bf948ee59b3`.
+
+### Gates — autoridade vigente
+- **G0 — IN PROGRESS:** o responsável ainda precisa confirmar o clone Windows sincronizado ao main atual, árvore limpa, Rust 1.100.1 efetivo e rollback/disable path reproduzível. Até a saída explícita de G0, não iniciar novo código de produção.
+- **G1 — BLOCKED para gameplay/compatibilidade:** manifesto Kenseiden #1722 continua Draft; captura de referência, inputs/checkpoints e mapa de operações ainda precisam ser fixados.
+- **G2 — PARTIAL/OPEN:** BUS-A06 snapshot composto, BUS-A07 provenance tipada e BUS-A08 integração global completa continuam pendentes; operações dependentes permanecem `BlockUnresolved`.
+- **G3 — em componentes:** CHRONOS, Z80, bus/memória, VDP e PSG ainda não formam máquina SMS executável integrada. G4–G7 NOT RUN.
+- SG-1000 somente após SMS estabilizado. ROM/BIOS nunca versionadas.
+
+### Próxima ação autorizada
+Fechar G0 com confirmação local do responsável; depois concluir G1 (Kenseiden, referência, inputs/checkpoints e mapa de operações). Somente após G0/G1 e os contratos G2 aplicáveis poderá iniciar a próxima fatia de produção SMS. Até lá, limitar trabalho a revisão, documentação, testes de componentes já autorizados e preparação não produtiva.
