@@ -109,7 +109,7 @@ struct CancellationRecord {
     microstep: Option<u32>,
 }
 
-/// Admission proof created only by the coordinator's future A(E)/cancellation
+/// Admission proof created only by the coordinator's A(E)/cancellation
 /// admission layer. A device cannot manufacture an admitted cancellation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AdmittedCancellation {
