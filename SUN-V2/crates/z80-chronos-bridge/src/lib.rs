@@ -1344,21 +1344,53 @@ mod tests {
             GrantDecision::Granted(grant) => grant,
             other => panic!("expected grant, got {other:?}"),
         };
-        let effects = Cell::new(0_u8);
+        let mut device_state = vec![0_u8];
+        let failed = bridge.commit_write_staged(
+            third,
+            0xC123_A500,
+            &mut device_state,
+            0x5101,
+            |state| {
+                state.push(0xA5);
+                Err("staged device failure")
+            },
+        );
+        assert!(matches!(
+            failed,
+            Err(sun_bus_core::CommitError::Effect("staged device failure"))
+        ));
+        assert_eq!(device_state, vec![0]);
+        assert!(bridge.is_faulted());
+
+        bridge
+            .recover_failed_bus_transaction(third, 0x5A)
+            .unwrap();
         let receipt = bridge
-            .commit_write(third, 0xC123_A500, || {
-                effects.set(effects.get() + 1);
-                Ok::<(), ()>(())
-            })
+            .commit_write_staged(
+                third,
+                0xC123_A500,
+                &mut device_state,
+                0x5101,
+                |state| {
+                    state.push(0xA5);
+                    Ok::<(), ()>(())
+                },
+            )
             .unwrap();
         let retry = bridge
-            .commit_write(third, 0xC123_A500, || {
-                effects.set(effects.get() + 1);
-                Ok::<(), ()>(())
-            })
+            .commit_write_staged(
+                third,
+                0xC123_A500,
+                &mut device_state,
+                0x5101,
+                |state| {
+                    state.push(0xFF);
+                    Ok::<(), ()>(())
+                },
+            )
             .unwrap();
         assert_eq!(receipt, retry);
-        assert_eq!(effects.get(), 1);
+        assert_eq!(device_state, vec![0, 0xA5]);
         bridge
             .complete_grant(
                 third,
@@ -1370,7 +1402,7 @@ mod tests {
             .unwrap();
 
         assert_eq!(bridge.acknowledge_instruction_boundary(), Ok(0x77));
-        assert_eq!(effects.get(), 1);
+        assert_eq!(device_state, vec![0, 0xA5]);
         assert!(!bridge.adapter().has_pending_transaction());
     }
 
