@@ -74,6 +74,49 @@ pub struct EffectIdentity {
     pub marker_id: u8,
 }
 
+/// Parameters for a staged SAMPLE effect.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StagedSample {
+    pub marker_id: u8,
+    pub boundary: BusBoundary,
+    pub failure_code: u16,
+}
+
+impl StagedSample {
+    pub const fn new(marker_id: u8, boundary: BusBoundary, failure_code: u16) -> Self {
+        Self {
+            marker_id,
+            boundary,
+            failure_code,
+        }
+    }
+}
+
+/// Parameters for a staged COMMIT effect.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StagedCommit {
+    pub marker_id: u8,
+    pub boundary: BusBoundary,
+    pub effect_id: u64,
+    pub failure_code: u16,
+}
+
+impl StagedCommit {
+    pub const fn new(
+        marker_id: u8,
+        boundary: BusBoundary,
+        effect_id: u64,
+        failure_code: u16,
+    ) -> Self {
+        Self {
+            marker_id,
+            boundary,
+            effect_id,
+            failure_code,
+        }
+    }
+}
+
 /// Reserved failure code for effects whose external outcome is ambiguous.
 pub const AMBIGUOUS_EFFECT_FAILURE_CODE: u16 = u16::MAX;
 
@@ -1092,16 +1135,19 @@ impl PendingBusTransaction {
     pub fn sample_staged<S, E, F>(
         &mut self,
         key: TransactionKey,
-        marker_id: u8,
-        boundary: BusBoundary,
+        staged: StagedSample,
         device_state: &mut S,
-        failure_code: u16,
         sample_device: F,
     ) -> Result<BusSample, CommitError<E>>
     where
         S: Clone,
         F: FnOnce(&mut S) -> Result<u64, E>,
     {
+        let StagedSample {
+            marker_id,
+            boundary,
+            failure_code,
+        } = staged;
         self.validate_key(key).map_err(CommitError::Transaction)?;
         let (index, plan) =
             self.descriptor
@@ -1295,17 +1341,20 @@ impl PendingBusTransaction {
     pub fn commit_staged<S, E, F>(
         &mut self,
         key: TransactionKey,
-        marker_id: u8,
-        boundary: BusBoundary,
-        effect_id: u64,
+        staged: StagedCommit,
         device_state: &mut S,
-        failure_code: u16,
         apply: F,
     ) -> Result<CommitReceipt, CommitError<E>>
     where
         S: Clone,
         F: FnOnce(&mut S) -> Result<(), E>,
     {
+        let StagedCommit {
+            marker_id,
+            boundary,
+            effect_id,
+            failure_code,
+        } = staged;
         self.validate_key(key).map_err(CommitError::Transaction)?;
         let (index, plan) =
             self.descriptor
