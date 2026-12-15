@@ -718,6 +718,25 @@ impl Z80ChronosBridge {
         }
     }
 
+    /// Explicit owner failure command. The adapter retains its applied
+    /// prefix and marks the transaction Failed; no pending effect is executed.
+    pub fn fail_bus_transaction(
+        &mut self,
+        grant: TStateGrant,
+        owner: u64,
+        failure_code: u16,
+    ) -> Result<(), BridgeError> {
+        if self.pending_grant != Some(grant) || self.pending_plan.is_none() {
+            return Err(BridgeError::StaleGrant);
+        }
+        let key = grant.key.ok_or(BridgeError::StaleGrant)?;
+        self.adapter
+            .fail_transaction(key, owner, failure_code)
+            .map_err(BridgeError::Adapter)?;
+        self.faulted = true;
+        Ok(())
+    }
+
     /// Recover a Failed bus transaction through an explicit owner command.
     /// This preserves the current grant/time coordinate; it does not apply the
     /// pending effect. Ambiguous effects remain unrecoverable automatically.
