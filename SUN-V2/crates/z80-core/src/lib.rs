@@ -2942,7 +2942,10 @@ mod tests {
         assert_eq!(read_t1.transaction_id, m1_id + 1);
         let read_id = read_t1.transaction_id;
         let read_snapshot = cpu.snapshot();
-        assert_eq!(Z80::restore(read_snapshot).unwrap().snapshot(), read_snapshot);
+        assert_eq!(
+            Z80::restore(read_snapshot).unwrap().snapshot(),
+            read_snapshot
+        );
 
         let mut invalid_read = read_snapshot;
         invalid_read.registers.pc = invalid_read.registers.pc.wrapping_add(1);
@@ -2951,13 +2954,8 @@ mod tests {
         cpu.complete_memory_read_tstate(Z80TStateInput::default())
             .unwrap();
         tstates += 1;
-        cpu.complete_memory_read_tstate(wait(
-            read_id,
-            0,
-            WaitBoundary::T2Falling,
-            false,
-        ))
-        .unwrap();
+        cpu.complete_memory_read_tstate(wait(read_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
         tstates += 1;
         cpu.complete_memory_read_tstate(memory(read_id, 0xA9))
             .unwrap();
@@ -2971,7 +2969,10 @@ mod tests {
         assert_eq!(write_t1.data, 0xA9);
         let write_id = write_t1.transaction_id;
         let write_snapshot = cpu.snapshot();
-        assert_eq!(Z80::restore(write_snapshot).unwrap().snapshot(), write_snapshot);
+        assert_eq!(
+            Z80::restore(write_snapshot).unwrap().snapshot(),
+            write_snapshot
+        );
 
         let mut invalid_write = write_snapshot;
         invalid_write.registers.hl = invalid_write.registers.hl.wrapping_add(1);
@@ -2983,13 +2984,7 @@ mod tests {
             .unwrap();
         tstates += 1;
         restored
-            .complete_memory_write_tstate(write_wait(
-                write_id,
-                initial.hl,
-                0xA9,
-                0,
-                false,
-            ))
+            .complete_memory_write_tstate(write_wait(write_id, initial.hl, 0xA9, 0, false))
             .unwrap();
         tstates += 1;
 
