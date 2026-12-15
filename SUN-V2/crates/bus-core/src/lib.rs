@@ -1534,10 +1534,20 @@ fn snapshot_is_valid(snapshot: &BusTransactionSnapshot) -> bool {
             return false;
         }
         let pending_marker_exists = match effect.kind {
-            EffectKind::Sample => snapshot.descriptor.sample_plan(effect.marker_id)
-                .is_some_and(|(index, _)| snapshot.samples[index].is_none()),
-            EffectKind::Commit => snapshot.descriptor.commit_plan(effect.marker_id)
-                .is_some_and(|(index, _)| snapshot.commits[index].is_none()),
+            EffectKind::Sample => snapshot
+                .descriptor
+                .sample_plan(effect.marker_id)
+                .is_some_and(|(index, _)| {
+                    snapshot.samples[index].is_none()
+                        && snapshot.samples[..index].iter().all(Option::is_some)
+                }),
+            EffectKind::Commit => snapshot
+                .descriptor
+                .commit_plan(effect.marker_id)
+                .is_some_and(|(index, _)| {
+                    snapshot.commits[index].is_none()
+                        && snapshot.commits[..index].iter().all(Option::is_some)
+                }),
         };
         if !pending_marker_exists {
             return false;
