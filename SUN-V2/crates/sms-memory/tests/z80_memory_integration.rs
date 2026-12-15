@@ -134,6 +134,7 @@ fn z80_loads_accumulator_indirect_bc_from_sms_system_ram() {
     assert_eq!(cpu.current_time(), MachineTime::from_ticks(21));
 }
 
+#[test]
 fn z80_loads_accumulator_indirect_de_from_sms_system_ram() {
     let cartridge = Cartridge::new_linear(vec![0x1A]).unwrap();
     let mut ram = [0; SYSTEM_RAM_BYTES];
