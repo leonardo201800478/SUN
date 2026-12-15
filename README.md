@@ -50,3 +50,16 @@ No Windows, também podem ser usados os wrappers mantidos em `scripts/compile-fa
 ## Legado V1 — preservado e isolado
 
 O código V1 permanece nos caminhos históricos `native/` e `rust/`; testes, ferramentas e documentos antigos continuam consultáveis. Consulte [legacy/v1/README.md](legacy/v1/README.md). Nenhum crate V2 pode depender de código V1 por `path`, import ou cópia automática. Qualquer comportamento reaproveitado deve ser criticado, rastreado e reimplementado de forma independente.
+
+
+## Licensing status
+
+The root `LICENSE` and SUN V2 Cargo metadata currently declare MIT; this PR
+preserves those existing grants. A proposal for future SUN V2 distributions
+under the source-available SUN-CNR 1.0 license, which permits only
+non-commercial use, modification and free redistribution, is under review in
+[`SUN-V2/docs/legal/SUN_CNR_LICENSE_ADR_20261214.md`](SUN-V2/docs/legal/SUN_CNR_LICENSE_ADR_20261214.md).
+Commercial use is prohibited even when SUN is obtained and used free of charge;
+commercial exceptions require prior, express written authorization from the
+rights holder. The proposal is not effective and does not revoke prior MIT
+grants. See the [license transition note](SUN-V2/docs/legal/LICENSING_TRANSITION_AND_COMPATIBILITY.md).

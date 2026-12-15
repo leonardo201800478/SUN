@@ -119,7 +119,7 @@ Audio may be processed in blocks only when timestamped writes and chip state tra
 
 When references disagree, record the exact ROM/hash, region/model, emulator revision, settings, trace/frame/audio artifact and first divergence. Do not choose a winner by popularity. A hardware test or authoritative conformance test may override BlastEm.
 
-BlastEm source is GPL-3.0-or-later. The SUN's current repository license is MIT. Use BlastEm as a behavioral and engineering reference; do not translate/copy its implementation code into SUN. Any proposal to change project licensing requires an explicit owner-approved legal ADR.
+BlastEm source is GPL-3.0-or-later. The SUN's current repository license is MIT. Use BlastEm as a behavioral and engineering reference; do not translate/copy its implementation code into SUN. Any proposal to change project licensing requires an explicit owner-approved legal ADR. The SUN-CNR proposal is recorded in [SUN-V2/docs/legal/SUN_CNR_LICENSE_ADR_20261214.md](../../SUN-V2/docs/legal/SUN_CNR_LICENSE_ADR_20261214.md); owner authorization covers preparation of the draft only, and the license is not active pending rights clearance and legal review.
 
 ## 7. Definition of done for a hardware change
 
