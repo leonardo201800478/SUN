@@ -1,3 +1,5 @@
+> **ESTADO OPERACIONAL ATUALIZADO — 15/12/2026:** main `b7e220039855b63f3a92efe05e3f63d7c25ba962`; CI pós-merge #49648244039 SUCCESS. PR #1745 (`LD (nn),HL`) e PR #1746 (primitivo puro A(E)) estão MERGED. PR #1747 (admissão de cancelamento/substituição com A(E)) está OPEN; merge condicionado à revisão final e aos checks aplicáveis PASS no HEAD exato. G0 local-clone UNKNOWN; G1 ROM/gameplay adiado até runtime SMS executável; G2 PARTIAL (BUS-A06/A07/A08 permanecem abertos); G3 em andamento por componentes, sem máquina SMS integrada; G4–G7 NOT RUN. Esta nota supersede os snapshots operacionais anteriores abaixo.
+
 # SUN V2 — roadmap de execução
 
 > **ESTADO OPERACIONAL — 15/12/2026:** main `2c3e922e635cfe86ddcab584b11d8a3ea6c39866`; CI pós-merge #49570510212 SUCCESS. PRs #1724–#1737 integradas. BUS-A01/A04 corrigidos (#1724), BUS-A02/A03/A05 implementados (#1725), Z80 ampliado até `LD r,(HL)` (#1737). G0 local-clone UNKNOWN; G1 ROM/gameplay ADIADO até runtime SMS executável; G2 PARCIAL com BUS-A06/A07/A08 pendentes; G3 EM ANDAMENTO por componentes, sem máquina SMS composta; G4–G7 NOT RUN.

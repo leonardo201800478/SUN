@@ -1983,3 +1983,25 @@ Base main desta atualização, após PR #1698 e antes da PR #1697: `4eb1c6ffa0a1
 Testes com ROM só começam depois de existir runtime SMS funcional e executável, capaz de iniciar e executar jogos. Até lá, usar exclusivamente testes unitários, integração de subsistemas e fixtures sintéticas. Não executar campanhas de gameplay/capturas externas nem preparar manifests de ROM como pré-requisito. Nunca versionar ROM/BIOS.
 
 Os registros anteriores neste arquivo que afirmam que produção ainda não pode começar ou que ROM/G1 bloqueia a codificação são históricos e estão supersedidos por este estado e pela diretiva do responsável.
+
+
+## Estado operacional vigente — 15/12/2026, após PR #1746
+
+**main:** `b7e220039855b63f3a92efe05e3f63d7c25ba962`. CI pós-merge #49648244039 SUCCESS; Rust quality/unit status SUCCESS.
+
+### Integrações recentes
+- **PR #1745 — MERGED:** `LD (nn),HL` (0x22), merge SHA `fcfd0dff3c4d5dd96c64f28ebb7a3abc855a56ca`. CI aplicável PASS no HEAD validado; integração sintética com SMS RAM, espelhamento e snapshot/restore.
+- **PR #1746 — MERGED:** primitivo puro de cálculo A(E) no `sun-chronos-coordinator`, merge SHA `b7e220039855b63f3a92efe05e3f63d7c25ba962`. Exige conjunto completo por classe, progresso já convertido ao tempo comum e watermark; conjunto incompleto -> `Blocked`; conversão inválida -> `IndeterminateCausalOrder`; nenhum máximo parcial. CI e CI pós-merge PASS.
+- **Relação causal no mesmo instante:** `C=D` continua `IndeterminateCausalOrder`; microstep numérico isolado não é evidência profile-owned e não autoriza cancelamento/substituição. A `DeadlineBook` mantém o estado sem mutação até existir binding tipado válido.
+- **PR #1747 — OPEN:** emissão de `AdmittedCancellation` para `deadline_cancel` e `deadline_replace` após A(E) estrito. O HEAD e o estado dos checks aplicáveis devem ser conferidos diretamente na PR antes do merge.
+
+### G2 / G3 — limites atuais
+- G2 permanece **PARTIAL/OPEN**. BUS-A06 snapshot composto, BUS-A07 provenance tipada e BUS-A08 integração completa da admissão global continuam pendentes.
+- PR #1746 só fornece o cálculo puro da fronteira; não valida profile registry/provenance nem faz mutações.
+- PR #1747 integra A(E) ao proof token de cancelamento/substituição; publicação de deadlines, fechamento do watermark e bindings de evidência permanecem pendentes.
+- Não habilitar operações `BlockUnresolved` nem declarar G2 fechado.
+- G3 continua em componentes: CHRONOS, Z80, bus/memory, VDP e PSG ainda não formam uma máquina SMS executável integrada. Não existe validação de gameplay/ROM; isso permanece adiado até runtime SMS executável.
+- G0 local-clone permanece UNKNOWN até confirmação local pelo responsável. SG-1000 somente após SMS estabilizado.
+
+### Próxima unidade após PR #1747
+Concluir admissão de publicação de deadlines com as regras de igualdade `D=P_owner`, microstep e evidência profile-owned; em paralelo, avançar identidade/proveniência tipada sem transformar UNKNOWN em precedência. Depois, avaliar composição temporal serial da primeira máquina SMS; nenhuma agenda física ou microtiming deve ser inventado.

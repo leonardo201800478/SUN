@@ -5,10 +5,12 @@
 //! values already converted to the active common timeline. No partial maximum
 //! is returned when a participant is absent or a conversion is indeterminate.
 //!
-//! The active profile registry/provenance and mutation-bearing deadline APIs
-//! remain separate integration work; this module does not enable blocked
-//! operations, own a watermark lifecycle, or select an agenda.
+//! Profile registry/provenance, clock conversion, publication admission, and
+//! watermark lifecycle remain separate integration work. Cancellation and
+//! replacement tokens are issued only after the complete-set A(E) preflight;
+//! this module does not select an agenda or enable unrelated blocked operations.
 
+use crate::{AdmittedCancellation, TemporalIdentity};
 use sun_chronos_time::MachineTime;
 
 /// Profile-owned participant class whose complete set is required for A(E).
@@ -68,6 +70,7 @@ impl ParticipantProgress {
 /// the active profile. `participants` contains the observed progress for
 /// those owners. Every progress value must already be converted exactly to
 /// the same common timeline. The optional watermark is also on that timeline.
+#[derive(Debug, Clone, Copy)]
 pub struct AdmissionInput<'a> {
     class: AdmissionClass,
     owner: u64,
@@ -102,6 +105,8 @@ pub enum AdmissionError {
     Blocked,
     /// The declaration or observation contains duplicate/undeclared owners.
     InvalidInput,
+    /// The request is at or behind the complete admission frontier.
+    LateInput,
     /// A required participant cannot be compared on the common timeline.
     IndeterminateCausalOrder {
         owner: u64,
@@ -209,6 +214,60 @@ pub fn calculate_admission_frontier(
         participant_count: expected.len(),
         watermark_contributed,
     })
+}
+
+fn admit_deadline_mutation(
+    input: AdmissionInput<'_>,
+    expected_class: AdmissionClass,
+    identity: TemporalIdentity,
+    at: MachineTime,
+    microstep: Option<u32>,
+) -> Result<AdmittedCancellation, AdmissionError> {
+    if input.class != expected_class || input.owner != identity.owner {
+        return Err(AdmissionError::InvalidInput);
+    }
+
+    let frontier = calculate_admission_frontier(input)?;
+    if at <= frontier.value() {
+        return Err(AdmissionError::LateInput);
+    }
+
+    Ok(AdmittedCancellation::new(identity, at, microstep))
+}
+
+/// Admit a cancellation only when its causal instant is strictly later than
+/// A(E) for the complete profile-declared `deadline_cancel` participant set.
+/// The returned proof can be consumed by `DeadlineBook::request_cancel`.
+pub fn admit_deadline_cancellation(
+    input: AdmissionInput<'_>,
+    identity: TemporalIdentity,
+    at: MachineTime,
+    microstep: Option<u32>,
+) -> Result<AdmittedCancellation, AdmissionError> {
+    admit_deadline_mutation(
+        input,
+        AdmissionClass::DeadlineCancel,
+        identity,
+        at,
+        microstep,
+    )
+}
+
+/// Admit a replacement using the independent profile-declared
+/// `deadline_replace` participant set; it does not compose cancel/publish sets.
+pub fn admit_deadline_replacement(
+    input: AdmissionInput<'_>,
+    identity: TemporalIdentity,
+    at: MachineTime,
+    microstep: Option<u32>,
+) -> Result<AdmittedCancellation, AdmissionError> {
+    admit_deadline_mutation(
+        input,
+        AdmissionClass::DeadlineReplace,
+        identity,
+        at,
+        microstep,
+    )
 }
 
 #[cfg(test)]
@@ -427,6 +486,239 @@ mod tests {
                 &participants,
                 None,
             )),
+            Err(AdmissionError::InvalidInput)
+        );
+    }
+
+    #[test]
+    fn cancellation_admission_uses_all_participants_and_watermark_before_mutation() {
+        use crate::{
+            DeadlineBook, DeadlineRegistration, DeadlineStatus, OwnedDeadline, TemporalIdentity,
+        };
+
+        let identity = TemporalIdentity {
+            owner: 1,
+            id: 7,
+            generation: 1,
+        };
+        let mut book = DeadlineBook::new(4, 4, 4);
+        book.publish(DeadlineRegistration::new(OwnedDeadline {
+            identity,
+            at: time(50),
+        }))
+        .unwrap();
+
+        let expected = [1, 2];
+        let participants = [
+            ParticipantProgress::converted(1, time(10)),
+            ParticipantProgress::converted(2, time(30)),
+        ];
+        let token = admit_deadline_cancellation(
+            input(
+                AdmissionClass::DeadlineCancel,
+                1,
+                &expected,
+                &participants,
+                Some(time(25)),
+            ),
+            identity,
+            time(31),
+            None,
+        )
+        .unwrap();
+
+        book.request_cancel(token).unwrap();
+        assert_eq!(book.status(identity), Some(DeadlineStatus::CancelPending));
+    }
+
+    #[test]
+    fn cancellation_at_or_before_frontier_is_late_and_does_not_mutate_book() {
+        use crate::{
+            DeadlineBook, DeadlineRegistration, DeadlineStatus, OwnedDeadline, TemporalIdentity,
+        };
+
+        let identity = TemporalIdentity {
+            owner: 1,
+            id: 8,
+            generation: 1,
+        };
+        let mut book = DeadlineBook::new(4, 4, 4);
+        book.publish(DeadlineRegistration::new(OwnedDeadline {
+            identity,
+            at: time(60),
+        }))
+        .unwrap();
+
+        let expected = [1, 2];
+        let participants = [
+            ParticipantProgress::converted(1, time(10)),
+            ParticipantProgress::converted(2, time(30)),
+        ];
+        let result = admit_deadline_cancellation(
+            input(
+                AdmissionClass::DeadlineCancel,
+                1,
+                &expected,
+                &participants,
+                Some(time(25)),
+            ),
+            identity,
+            time(30),
+            None,
+        );
+
+        assert_eq!(result, Err(AdmissionError::LateInput));
+        assert_eq!(book.status(identity), Some(DeadlineStatus::Scheduled));
+        assert_eq!(book.pending_cancellations(), 0);
+    }
+
+    #[test]
+    fn cancellation_requires_its_own_complete_class_and_valid_conversions() {
+        let identity = TemporalIdentity {
+            owner: 1,
+            id: 9,
+            generation: 1,
+        };
+        let expected = [1, 2, 3];
+        let incomplete = [
+            ParticipantProgress::converted(1, time(10)),
+            ParticipantProgress::converted(2, time(20)),
+        ];
+        assert_eq!(
+            admit_deadline_cancellation(
+                input(
+                    AdmissionClass::DeadlineCancel,
+                    1,
+                    &expected,
+                    &incomplete,
+                    None,
+                ),
+                identity,
+                time(30),
+                None,
+            ),
+            Err(AdmissionError::Blocked)
+        );
+
+        let unconvertible = [
+            ParticipantProgress::converted(1, time(10)),
+            ParticipantProgress::converted(2, time(20)),
+            ParticipantProgress::unconvertible(3, ProgressConversionError::ProfileMismatch),
+        ];
+        assert_eq!(
+            admit_deadline_cancellation(
+                input(
+                    AdmissionClass::DeadlineCancel,
+                    1,
+                    &expected,
+                    &unconvertible,
+                    None,
+                ),
+                identity,
+                time(30),
+                None,
+            ),
+            Err(AdmissionError::IndeterminateCausalOrder {
+                owner: 3,
+                reason: ProgressConversionError::ProfileMismatch,
+            })
+        );
+    }
+
+    #[test]
+    fn replacement_uses_deadline_replace_class_and_keeps_book_transition_atomic() {
+        use crate::{
+            DeadlineBook, DeadlineRegistration, DeadlineStatus, OwnedDeadline, TemporalIdentity,
+        };
+
+        let identity = TemporalIdentity {
+            owner: 1,
+            id: 10,
+            generation: 1,
+        };
+        let successor = TemporalIdentity {
+            generation: 2,
+            ..identity
+        };
+        let mut book = DeadlineBook::new(4, 4, 4);
+        book.publish(DeadlineRegistration::new(OwnedDeadline {
+            identity,
+            at: time(50),
+        }))
+        .unwrap();
+
+        let expected = [1, 2];
+        let participants = [
+            ParticipantProgress::converted(1, time(10)),
+            ParticipantProgress::converted(2, time(20)),
+        ];
+        let token = admit_deadline_replacement(
+            input(
+                AdmissionClass::DeadlineReplace,
+                1,
+                &expected,
+                &participants,
+                None,
+            ),
+            identity,
+            time(30),
+            None,
+        )
+        .unwrap();
+        book.replace(
+            token,
+            DeadlineRegistration::new(OwnedDeadline {
+                identity: successor,
+                at: time(70),
+            }),
+        )
+        .unwrap();
+
+        assert_eq!(book.status(identity), Some(DeadlineStatus::Superseded));
+        assert_eq!(book.status(successor), Some(DeadlineStatus::Scheduled));
+    }
+
+    #[test]
+    fn mutation_admission_rejects_wrong_class_or_direct_owner() {
+        let identity = TemporalIdentity {
+            owner: 1,
+            id: 11,
+            generation: 1,
+        };
+        let expected = [1, 2];
+        let participants = [
+            ParticipantProgress::converted(1, time(10)),
+            ParticipantProgress::converted(2, time(20)),
+        ];
+
+        assert_eq!(
+            admit_deadline_cancellation(
+                input(
+                    AdmissionClass::DeadlineReplace,
+                    1,
+                    &expected,
+                    &participants,
+                    None,
+                ),
+                identity,
+                time(30),
+                None,
+            ),
+            Err(AdmissionError::InvalidInput)
+        );
+        assert_eq!(
+            admit_deadline_cancellation(
+                input(
+                    AdmissionClass::DeadlineCancel,
+                    2,
+                    &expected,
+                    &participants,
+                    None,
+                ),
+                identity,
+                time(30),
+                None,
+            ),
             Err(AdmissionError::InvalidInput)
         );
     }
