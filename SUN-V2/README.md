@@ -1,4 +1,4 @@
-> **ESTADO OPERACIONAL ATUALIZADO — 15/12/2026:** main `b7e220039855b63f3a92efe05e3f63d7c25ba962`; CI pós-merge #49648244039 SUCCESS. PR #1745 (`LD (nn),HL`) e PR #1746 (cálculo puro A(E)) integradas. PR #1747 integra o proof de admissão A(E) para cancelamento/substituição e aguarda CI/revisão. G2 segue parcial; G3 ainda não tem máquina SMS integrada. G0 local-clone UNKNOWN; ROM/gameplay só após runtime SMS executável; SG-1000 posterior à estabilização do SMS. Esta nota supersede os snapshots de estado anteriores.
+> **ESTADO OPERACIONAL ATUALIZADO — 15/12/2026:** main `b7e220039855b63f3a92efe05e3f63d7c25ba962`; CI pós-merge #49648244039 SUCCESS. PR #1745 (`LD (nn),HL`) e PR #1746 (cálculo puro A(E)) integradas. PR #1747 integra o proof de admissão A(E) para cancelamento/substituição; merge condicionado à revisão final e aos checks aplicáveis PASS no HEAD exato. G2 segue parcial; G3 ainda não tem máquina SMS integrada. G0 local-clone UNKNOWN; ROM/gameplay só após runtime SMS executável; SG-1000 posterior à estabilização do SMS. Esta nota supersede os snapshots de estado anteriores.
 
 # SUN V2
 
