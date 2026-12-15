@@ -4,7 +4,7 @@
 **Status:** incremental production implementation is active after PRs #1724–#1731. Main `4a072548576083e8724387de3990eba691e3a389`; post-merge CI #49565391727 in progress. G0 local-clone UNKNOWN; G1 ROM/gameplay deferred until an executable SMS runtime exists; G2 PARTIAL (BUS-A01..A05 implemented in recorded scopes; A06/A07/A08 open); G3 IN PROGRESS at component-increment level only; no composed SMS machine.
 **Canonical tracker:** [Issue #1712](https://github.com/leonardo201800478/SUN/issues/1712)
 **R5 publication:** [PR #1711](https://github.com/leonardo201800478/SUN/pull/1711)
-**Main baseline atual:** `4a072548576083e8724387de3990eba691e3a389` (PR #1731 merge; CI pós-merge #49565391727 em andamento).
+**Main baseline atual:** `4a072548576083e8724387de3990eba691e3a389` (PR #1731 merge; CI pós-merge #49565391727 SUCCESS).
 **Preparation branch:** `production/sms-first-slice-20261215` é histórica e não deve ser reutilizada; toda nova branch parte do HEAD atual de `main`.
 
 ## 1. Current authorization and boundaries
@@ -224,6 +224,6 @@ Este adendo supersede estados operacionais anteriores e referências a baselines
 - O ciclo imediato usa leitura M1 + leitura padrão de memória existente; commit do destino em T3 do operando. Não foram adicionados ciclos internos.
 - Testes: cobertura unitária dos sete opcodes, snapshot/restore e rejeição de snapshot adulterado; integração com cartucho SMS sintético.
 - CI da PR #1731: SUN V2 CI #49565054268 SUCCESS; R4 bus adversarial probes #49565054463 SUCCESS. Checks aplicáveis fmt, Clippy, testes Windows, Release, change-impact, documentation hygiene, R3 source package e quality/unit meta-gate SUCCESS. Jobs não aplicáveis SKIPPED.
-- CI pós-merge #49565391727 estava em andamento no momento deste adendo; não registrar como PASS antes da conclusão.
+- CI pós-merge #49565391727 SUCCESS no momento deste adendo; não registrar como PASS antes da conclusão.
 - Próximo incremento: `LD (HL),n` (0x36), com leitura do imediato seguida de escrita via transação própria; snapshot/restore e fixtures sintéticas.
 
