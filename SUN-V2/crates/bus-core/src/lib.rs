@@ -1067,8 +1067,9 @@ impl PendingBusTransaction {
         })
     }
 
-    /// Stage a read-side device transformation on a cloned state. The original
-    /// device state and SAMPLE marker are published only after success.
+    /// Stage a read-side device transformation on a cloned state. The closure
+    /// must not mutate captured/external state; it may mutate only the supplied
+    /// clone. The original device state and SAMPLE marker publish only on success.
     pub fn sample_staged<S, E, F>(
         &mut self,
         key: TransactionKey,
@@ -1126,9 +1127,10 @@ impl PendingBusTransaction {
         Ok(BusSample { key, marker_id, boundary, value })
     }
 
-    /// Apply a device effect and record its commit in the same caller-owned
-    /// atomic section. The closure must be atomic: on Err, it must not leave
-    /// a partial device mutation.
+    /// Legacy caller-owned effect path. The ledger cannot prove external
+    /// atomicity: any Err or panic is recorded as an ambiguous Failed effect,
+    /// and automatic retry/recovery is blocked. Prefer commit_staged for
+    /// cloneable device state and pure staged transformations.
     pub fn commit_with<E, F>(
         &mut self,
         key: TransactionKey,
@@ -1214,9 +1216,11 @@ impl PendingBusTransaction {
         })
     }
 
-    /// Stage a write against a cloned device state. The original state and
-    /// COMMIT marker are published only after every subeffect succeeds. An
-    /// error leaves a known-no-effect Failed transaction requiring owner recovery.
+    /// Stage a write against a cloned device state. The closure must not
+    /// mutate captured/external state; it may mutate only the supplied clone.
+    /// The original state and COMMIT marker publish only after every subeffect
+    /// succeeds. An error leaves a known-no-effect Failed transaction requiring
+    /// owner recovery.
     pub fn commit_staged<S, E, F>(
         &mut self,
         key: TransactionKey,
@@ -1446,6 +1450,20 @@ impl PendingBusTransaction {
 fn snapshot_is_valid(snapshot: &BusTransactionSnapshot) -> bool {
     if !snapshot.descriptor.plans_valid() {
         return false;
+    }
+    if let Some(effect) = snapshot.ambiguous_effect {
+        if snapshot.failure_code != Some(AMBIGUOUS_EFFECT_FAILURE_CODE) {
+            return false;
+        }
+        let pending_marker_exists = match effect.kind {
+            EffectKind::Sample => snapshot.descriptor.sample_plan(effect.marker_id)
+                .is_some_and(|(index, _)| snapshot.samples[index].is_none()),
+            EffectKind::Commit => snapshot.descriptor.commit_plan(effect.marker_id)
+                .is_some_and(|(index, _)| snapshot.commits[index].is_none()),
+        };
+        if !pending_marker_exists {
+            return false;
+        }
     }
 
     let io_operation = matches!(
