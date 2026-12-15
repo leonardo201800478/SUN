@@ -7,8 +7,9 @@
 
 use sun_bus_core::{
     BusBoundary, BusOperation, BusSample, BusTransactionSnapshot, CommitError, CommitPlan,
-    CommitReceipt, EvidenceClass, PendingBusTransaction, TransactionDescriptor, TransactionError,
-    TransactionKey, WaitBoundary, WaitObservation, WaitSource,
+    CommitReceipt, EvidenceClass, PendingBusTransaction, StagedCommit, StagedSample,
+    TransactionDescriptor, TransactionError, TransactionKey, WaitBoundary, WaitObservation,
+    WaitSource,
 };
 use sun_z80_core::{M1Phase, Z80Action};
 
@@ -347,10 +348,8 @@ impl Z80BusAdapter {
     pub fn sample_read_staged<S, E, F>(
         &mut self,
         key: TransactionKey,
-        marker_id: u8,
-        boundary: BusBoundary,
+        staged: StagedSample,
         device_state: &mut S,
-        failure_code: u16,
         sample_device: F,
     ) -> Result<BusSample, CommitError<E>>
     where
@@ -369,14 +368,7 @@ impl Z80BusAdapter {
         let Some(pending) = self.pending.as_mut() else {
             return Err(CommitError::Transaction(TransactionError::InvalidState));
         };
-        pending.sample_staged(
-            key,
-            marker_id,
-            boundary,
-            device_state,
-            failure_code,
-            sample_device,
-        )
+        pending.sample_staged(key, staged, device_state, sample_device)
     }
 
     /// Apply a caller-owned device effect at the declared commit edge. An
@@ -442,11 +434,8 @@ impl Z80BusAdapter {
     pub fn commit_write_staged<S, E, F>(
         &mut self,
         key: TransactionKey,
-        marker_id: u8,
-        boundary: BusBoundary,
-        effect_id: u64,
+        staged: StagedCommit,
         device_state: &mut S,
-        failure_code: u16,
         apply_effect: F,
     ) -> Result<CommitReceipt, CommitError<E>>
     where
@@ -465,15 +454,7 @@ impl Z80BusAdapter {
         let Some(pending) = self.pending.as_mut() else {
             return Err(CommitError::Transaction(TransactionError::InvalidState));
         };
-        pending.commit_staged(
-            key,
-            marker_id,
-            boundary,
-            effect_id,
-            device_state,
-            failure_code,
-            apply_effect,
-        )
+        pending.commit_staged(key, staged, device_state, apply_effect)
     }
 
     /// Fail the active transaction without discarding its applied prefix.
