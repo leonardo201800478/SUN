@@ -29,7 +29,7 @@ O crate `sun-z80-bus-adapter` cria e mantém cada `PendingBusTransaction`, regis
 - Opcode amostrado no ponto T3 por token de barramento.
 - NOP (0x00).
 - LD B,n (0x06), LD C,n (0x0E), LD D,n (0x16), LD E,n (0x1E), LD H,n (0x26), LD L,n (0x2E) e LD A,n (0x3E), com ciclo separado de leitura de memória T1/T2/Tw/T3 e commit do registrador de destino somente na amostragem T3.
-- LD (HL),n (0x36), com M1 + leitura do operando + escrita de memória, usando IDs de transação distintos; o byte é capturado na leitura T3 e escrito no ciclo subsequente. A referência Zilog UM008001-1000 especifica 3 M-cycles / 10 T-states (4,3,3), sem WAIT adicional nesta fixture sintética.
+- LD (HL),n (0x36), com M1 + leitura do operando + escrita de memória, usando IDs de transação distintos; o byte é capturado na leitura T3 e escrito no ciclo subsequente. A [referência Zilog UM008001-1000](https://www.zilog.com/docs/z80/z80cpu_um.pdf), seção `LD (HL), n` (p. 89), especifica 3 M-cycles / 10 T-states (4,3,3); a fixture sintética não injeta WAIT.
 - LD (BC),A (0x02), LD (DE),A (0x12) e LD (HL),A (0x77), com ciclo de escrita T1/T2/Tw/T3 e commit exactly-once do ledger em WR deactivation; snapshots validam o par de origem do endereço pendente.
 - IDs M1/operando reservados antes do primeiro grant; WAIT suspensível; snapshot/restore da continuação CPU.
 - Fronteira de instrução explícita após execução.
