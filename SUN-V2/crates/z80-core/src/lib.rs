@@ -2800,46 +2800,39 @@ mod tests {
 
     #[test]
     fn ld_register_immediate_samples_operand_and_restores_pending_read() {
-        for (opcode_byte, register, initial, expected) in [
+        for (opcode_byte, initial, expected) in [
             (
                 0x06,
-                Z80Register8::B,
                 Z80Registers { a: 0x11, bc: 0x2233, de: 0x4455, hl: 0x6677, ..Z80Registers::default() },
                 Z80Registers { a: 0x11, bc: 0xAA33, de: 0x4455, hl: 0x6677, ..Z80Registers::default() },
             ),
             (
                 0x0E,
-                Z80Register8::C,
                 Z80Registers { a: 0x11, bc: 0x2233, de: 0x4455, hl: 0x6677, ..Z80Registers::default() },
                 Z80Registers { a: 0x11, bc: 0x22AA, de: 0x4455, hl: 0x6677, ..Z80Registers::default() },
             ),
             (
                 0x16,
-                Z80Register8::D,
                 Z80Registers { a: 0x11, bc: 0x2233, de: 0x4455, hl: 0x6677, ..Z80Registers::default() },
                 Z80Registers { a: 0x11, bc: 0x2233, de: 0xAA55, hl: 0x6677, ..Z80Registers::default() },
             ),
             (
                 0x1E,
-                Z80Register8::E,
                 Z80Registers { a: 0x11, bc: 0x2233, de: 0x4455, hl: 0x6677, ..Z80Registers::default() },
                 Z80Registers { a: 0x11, bc: 0x2233, de: 0x44AA, hl: 0x6677, ..Z80Registers::default() },
             ),
             (
                 0x26,
-                Z80Register8::H,
                 Z80Registers { a: 0x11, bc: 0x2233, de: 0x4455, hl: 0x6677, ..Z80Registers::default() },
                 Z80Registers { a: 0x11, bc: 0x2233, de: 0x4455, hl: 0xAA77, ..Z80Registers::default() },
             ),
             (
                 0x2E,
-                Z80Register8::L,
                 Z80Registers { a: 0x11, bc: 0x2233, de: 0x4455, hl: 0x6677, ..Z80Registers::default() },
                 Z80Registers { a: 0x11, bc: 0x2233, de: 0x4455, hl: 0x66AA, ..Z80Registers::default() },
             ),
             (
                 0x3E,
-                Z80Register8::A,
                 Z80Registers { a: 0x11, bc: 0x2233, de: 0x4455, hl: 0x6677, ..Z80Registers::default() },
                 Z80Registers { a: 0xAA, bc: 0x2233, de: 0x4455, hl: 0x6677, ..Z80Registers::default() },
             ),
@@ -2877,15 +2870,6 @@ mod tests {
                 Z80Action::InstructionBoundary { opcode: opcode_byte }
             );
             assert_eq!(restored.acknowledge_instruction_boundary(), Ok(opcode_byte));
-            assert_eq!(register, match opcode_byte {
-                0x06 => Z80Register8::B,
-                0x0E => Z80Register8::C,
-                0x16 => Z80Register8::D,
-                0x1E => Z80Register8::E,
-                0x26 => Z80Register8::H,
-                0x2E => Z80Register8::L,
-                _ => Z80Register8::A,
-            });
         }
     }
 
