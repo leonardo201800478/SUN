@@ -1,26 +1,25 @@
 # SUN V2 — Licensing Transition and Compatibility
-**Status:** Proposal only; no operative license change in this PR.
+**Status:** SUN-CNR 1.0 ACTIVE prospectively from 2026-12-15 for Covered Materials; root MIT remains unchanged.
 
 ## Current repository facts
 
 - Repository visibility: public.
 - GitHub plan and billing: unchanged.
 - Root `LICENSE`: MIT.
-- `SUN-V2/Cargo.toml`: `[workspace.package].license = "MIT"`.
+- `SUN-V2/Cargo.toml`: `[workspace.package].license-file = "LICENSE"`; member packages inherit this file.
 - Workspace crate manifests inherit the workspace license.
 - Root MIT notices and historical Git commits must be preserved during the
   transition.
-- This proposal does not change source code, runtime, dependencies or package
-  metadata.
+- Activation changes the SUN V2 license file and Cargo license metadata only; it does not change source code, runtime or dependencies.
 
-## Proposed target
+## Adopted license
 
 Adopt SUN-CNR 1.0 for future SUN V2 distributions only after rights clearance
 and legal approval. Keep legacy V1 and third-party materials under their
 existing licenses. Do not claim that a repository-wide license change can
 retroactively revoke MIT rights already granted.
 
-SUN-CNR is intended to permit use, study, modification, forks and free
+SUN-CNR permits use, study, modification, forks and free
 redistribution **only for Non-Commercial Use**. All Commercial Use is
 prohibited without prior, express written authorization from the rights holder,
 including use that is free of charge and does not involve selling or
@@ -80,8 +79,8 @@ hosting, displaying, archiving, indexing or operating the public repository.
 
 ## Existing MIT grants: non-retroactivity
 
-The existing root MIT license and SUN V2 Cargo metadata have already granted
-MIT permissions for copies distributed under those terms. Changing the license
+The existing root MIT license and earlier SUN V2 Cargo metadata granted MIT
+permissions for copies distributed under those terms. Changing the license
 file cannot revoke those permissions.
 
 Consequently:
@@ -92,14 +91,9 @@ Consequently:
 - any V2 contribution not owned or controlled by the licensor requires
   permission before being relicensed.
 
-## Ownership review
+## Ownership and scope
 
-Before activation, review the chain of title for every covered V2 component.
-Commit authorship alone does not prove copyright ownership. Check all
-contributors, contractors, employment/service agreements, institutional
-policies and external materials. Article 4 of Brazilian Law 9.609/1998 can
-allocate software rights to an employer or contracting party in specified
-circumstances.
+The Licensor named in the operative text is Leonardo da Silva Paiva. Covered Materials remain limited to original materials within `SUN-V2/` that are owned or controlled by the Licensor and expressly distributed under SUN-CNR. Contributions not authorized under the applicable contribution policy and all Third-Party Materials are excluded and retain their applicable rights and licenses. The owner confirms that third-party review under Brazilian law has been completed; this repository does not reproduce the underlying legal opinion.
 
 ## Dependency and packaging review
 
@@ -109,19 +103,26 @@ assets. Record component/version, upstream source, license text, notice
 requirements, redistribution conditions and compatibility with SUN-CNR.
 SUN-CNR cannot replace or narrow third-party licenses.
 
-## Activation checklist
+## Activation record
 
-- [ ] Brazilian legal review completed.
-- [ ] Ownership/control of covered V2 materials confirmed.
-- [ ] Contributor permissions resolved.
-- [ ] Existing MIT grants explicitly grandfathered.
-- [ ] Third-party inventory completed for the release being licensed.
-- [ ] Final SUN-CNR text approved by the owner after legal review.
-- [ ] Effective date and covered release identified.
-- [ ] Separate activation PR reviewed and merged.
-- [ ] Cargo metadata and packaging/license notices validated.
-- [ ] README and release notes accurately identify the operative license.
-- [ ] No GitHub billing or plan changes introduced.
+- [x] Brazilian legal review confirmed by the owner as completed by third parties.
+- [x] Licensor name and venue inserted in the operative text.
+- [x] Existing MIT grants preserved; no retroactive relicensing.
+- [x] Effective date set to 2026-12-15.
+- [x] Operative `SUN-V2/LICENSE` added.
+- [x] Cargo workspace metadata changed to inherited `license-file = "LICENSE"`.
+- [x] README and contribution policy aligned with the active license.
+- [x] Root MIT license and GitHub visibility/billing left unchanged.
 
-Until every required item is complete, the existing MIT notices and metadata
-remain unchanged and this proposal must not be represented as effective.
+Third-party inventory and contributor-rights checks remain release-scoped obligations. Only materials owned or controlled by the Licensor and expressly distributed under SUN-CNR are Covered Materials.
+
+
+## Activation record
+
+- **Licensor:** Leonardo da Silva Paiva.
+- **Venue:** Comarca de Volta Redonda, Estado do Rio de Janeiro, Brasil.
+- **Effective date:** 2026-12-15.
+- **Operative license:** [SUN-V2/LICENSE](../../LICENSE).
+- **Legal review:** the owner confirms third-party review under Brazilian law; the opinion itself is not included in the repository.
+
+The operative license applies prospectively only to Covered Materials. It does not withdraw earlier MIT permissions or alter third-party licenses. The root `LICENSE` remains MIT for legacy and other materials outside the V2 license scope.
