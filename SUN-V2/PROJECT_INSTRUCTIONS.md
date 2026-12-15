@@ -457,3 +457,12 @@ A construção incremental está autorizada pelo responsável e deve continuar e
 - G2 permanece parcial: BUS-A06/A07/A08 não estão fechados. O cálculo puro e o token de cancelamento não equivalem à integração completa de admissão, provenance tipada, publication, watermark ou snapshot composto.
 - G3 permanece em componentes; não há máquina SMS integrada/executável. ROM/gameplay continua adiado até runtime SMS funcional.
 - Próximo passo após PR #1747: admissão de publicação de deadlines com exceção controlada `D=P_owner`, microstep e evidência profile-owned; preservar `BlockUnresolved`, UNKNOWNs e ausência de microtiming presumido.
+
+
+## Atualização operacional — 15/12/2026, após PR #1747
+
+- main: `b2e0fe950f5edc5a14207e8c7417d96bf7d8b895`; CI pós-merge #49650321471 SUCCESS.
+- PR #1747 MERGED: admission A(E) para cancelamento/substituição. `C=D` continua `IndeterminateCausalOrder` sem binding causal profile-owned.
+- PR #1748 OPEN: emissão de tokens crate-private; publicação bruta de deadlines não é mais API pública; helper de publicação direta existe apenas em builds de teste.
+- Não permitir consumidores externos criarem proof tokens nem habilitar operações dependentes antes de BUS-A07 (profile provenance), consistência de watermark e BUS-A06/A08.
+- Próximo passo: identidade/proveniência tipada e fonte confiável do conjunto de participantes por classe/perfil/revisão; manter publicação/cancelamento/substituição em `BlockUnresolved` no runtime até completar a integração.
