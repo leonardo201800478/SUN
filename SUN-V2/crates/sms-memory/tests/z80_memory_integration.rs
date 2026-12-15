@@ -452,6 +452,7 @@ fn z80_register_to_register_transfers_fetch_from_sms_cartridge_memory() {
         bc: 0x1223,
         de: 0x3445,
         hl: 0x5667,
+        sp: 0xF000,
         i: 0x9A,
         r: 0xFF,
     };
@@ -523,4 +524,37 @@ fn z80_register_to_register_fetches_from_selected_sega_mapper_bank() {
     assert_eq!(cpu.current_time(), MachineTime::from_ticks(12));
     assert_eq!(cpu.clock().total_cycles(), 4);
     assert!(!cpu.adapter().has_pending_transaction());
+}
+
+#[test]
+fn z80_loads_stack_pointer_from_little_endian_sms_cartridge_operands() {
+    let cartridge = Cartridge::new_linear(vec![0x31, 0x34, 0x12]).unwrap();
+    let mut memory = SmsMemory::new(
+        cartridge,
+        MemoryControl::from_port_value(0),
+        [0; SYSTEM_RAM_BYTES],
+    );
+    let registers = Z80Registers {
+        a: 0xA5,
+        bc: 0x2233,
+        de: 0x4455,
+        hl: 0x6677,
+        sp: 0xBEEF,
+        ..Z80Registers::default()
+    };
+    let mut cpu = bridge(registers);
+
+    assert_eq!(execute_one_instruction(&mut memory, &mut cpu), 0x31);
+    let actual = cpu.cpu().registers();
+    assert_eq!(actual.sp, 0x1234);
+    assert_eq!(actual.a, 0xA5);
+    assert_eq!(actual.bc, 0x2233);
+    assert_eq!(actual.de, 0x4455);
+    assert_eq!(actual.hl, 0x6677);
+    assert_eq!(actual.pc, 3);
+    // M1 + two operand reads: ten T-states on the synthetic 1:3 fixture grid.
+    assert_eq!(cpu.clock().total_cycles(), 10);
+    assert_eq!(cpu.current_time(), MachineTime::from_ticks(30));
+    assert!(!cpu.adapter().has_pending_transaction());
+    assert_eq!(memory.read(0xC000), BusRead::Driven(0));
 }
