@@ -210,10 +210,7 @@ fn bus_a04_terminal_retry_returns_result_and_rejects_conflicting_descriptor() {
 
     let mut restored = Z80BusAdapter::restore(adapter.snapshot()).unwrap();
     assert_eq!(restored.admit_action(action), Ok(transaction_key));
-    assert_eq!(
-        restored.terminal_snapshot(transaction_key),
-        Some(terminal)
-    );
+    assert_eq!(restored.terminal_snapshot(transaction_key), Some(terminal));
     assert_eq!(
         restored.admit_action(conflicting),
         Err(AdapterError::InvalidInput)
