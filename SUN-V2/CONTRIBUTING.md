@@ -10,7 +10,8 @@ that:
 2. Your contribution does not knowingly include code, assets, ROMs, BIOS files,
    documentation or other material that you are not authorized to contribute.
 3. You agree that the contribution is licensed under the SUN V2 license
-   applicable to the target branch at the time it is submitted.
+   applicable to the target branch at the time it is submitted, including its
+   restriction to Non-Commercial Use and prohibition on Commercial Use.
 4. You retain your copyright ownership unless a separate written agreement
    states otherwise.
 
