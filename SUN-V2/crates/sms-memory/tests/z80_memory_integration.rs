@@ -218,7 +218,6 @@ fn z80_commits_mapper_register_write_at_wr_deassertion() {
     assert_eq!(memory.read(0xFFFD), BusRead::Driven(3));
 }
 
-
 #[test]
 fn z80_stores_accumulator_indirect_bc_to_sms_system_ram() {
     let cartridge = Cartridge::new_linear(vec![0x02]).unwrap();
