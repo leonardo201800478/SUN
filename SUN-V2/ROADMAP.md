@@ -80,11 +80,11 @@ F3 (expansão funcional), F4 (refinamento temporal seletivo), F5 (áudio/YM2413)
 ### Regras de execução
 
 - R1 e R2 estão concluídos e não devem ser reabertos sem defeito, contraexemplo ou evidência material nova.
-- R3 e R4 estão encerrados conforme seus closeouts; R5 foi aprovado e publicado pela PR #1711. A preparação G0/G1 está autorizada; implementar e habilitar operações conforme G2–G7 e review/checks no SHA exato de cada PR de produção.
+- R3 e R4 estão encerrados conforme seus closeouts; R5 foi aprovado e publicado pela PR #1711. A preparação G0/G1 está autorizada; implementar e habilitar operações conforme G2–G7 e revisão técnica registrada/checks no SHA exato de cada PR de produção.
 - Uma PR por fatia coerente, branch derivada da base correta, CI aplicável vinculada ao SHA exato e revisão antes do merge.
 - Aplicar a [governança proporcional ao risco](docs/governance/RISK_PROPORTIONAL_GOVERNANCE.md). Não repetir campanhas integrais sem mudança de contrato, contraexemplo, regressão ou risco material.
 - `SKIPPED`, `NOT RUN`, `BLOCKED`, `NOT COMPARABLE` e `CANDIDATE-LOCAL` mantêm significados distintos; nenhum equivale automaticamente a `PASS`.
-- Toda implementação deve ocorrer em branch/PR própria, com revisão e checks aplicáveis PASS no SHA exato. A ausência de review formal independente no PR #1711 não deve ser ocultada; aplicar a política de review nas PRs de produção. Protótipos descartáveis não podem ser promovidos para runtime.
+- Toda implementação deve ocorrer em branch/PR própria, com revisão técnica registrada e checks aplicáveis PASS no SHA exato. Por ser um projeto solo, não há exigência de review formal de terceiro; registrar findings, limitações e disposição da revisão. Protótipos descartáveis não podem ser promovidos para runtime.
 - Sem datas-limite que incentivem aprovação prematura. O avanço depende de evidência e decisão, não do calendário.
 
 ---
@@ -295,7 +295,7 @@ Somente após SMS estável:
 
 A política de revisão externa, validação sem hardware físico e uso seletivo de emuladores de referência está em [VALIDATION_AND_EXTERNAL_REVIEW_POLICY.md](docs/validation/VALIDATION_AND_EXTERNAL_REVIEW_POLICY.md). O objetivo futuro de compatibilidade inclui homebrew, ports, conversões e hacks recentes, com atenção especial à atividade atual de Mega Drive e 32X. Isso não altera a sequência de gates nem antecipa o desenvolvimento desses sistemas: SMS continua primeiro, seguido do SG-1000 após estabilização.
 
-R5 / Modelo F foi publicado na `main` pela PR #1711 (merge SHA `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`), com revisão estática independente e checks aplicáveis registrados no HEAD da PR. O trabalho ativo segue a sequência G0–G7 da issue #1712: concluir baseline/rollback/toolchain em G0, fixar o manifesto local de gameplay em G1 e corrigir BUS-A01/A04 no adapter Rust em G2 antes de habilitar operações dependentes. Cada PR de produção exige revisão final e checks aplicáveis PASS no HEAD exato; não habilitar operações `BlockUnresolved`.
+R5 / Modelo F foi publicado na `main` pela PR #1711 (merge SHA `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`), com revisão estática independente e checks aplicáveis registrados no HEAD da PR. O trabalho ativo segue a sequência G0–G7 da issue #1712: concluir baseline/rollback/toolchain em G0, fixar o manifesto local de gameplay em G1 e corrigir BUS-A01/A04 no adapter Rust em G2 antes de habilitar operações dependentes. Cada PR de produção exige revisão técnica final registrada e checks aplicáveis PASS no HEAD exato; não habilitar operações `BlockUnresolved`.
 
 Após R5, seguir a ordem operacional da baseline CHRONOS aprovada e dos ADRs:
 
