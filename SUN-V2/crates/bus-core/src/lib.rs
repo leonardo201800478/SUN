@@ -1840,40 +1840,25 @@ mod tests {
         let effects = Cell::new(0_u8);
 
         assert_eq!(
-            transaction.sample_with(
-                transaction_key,
-                3,
-                BusBoundary::DeviceSpecific(2),
-                || {
-                    effects.set(effects.get() + 1);
-                    0x22
-                },
-            ),
+            transaction.sample_with(transaction_key, 3, BusBoundary::DeviceSpecific(2), || {
+                effects.set(effects.get() + 1);
+                0x22
+            },),
             Err(TransactionError::OutOfOrderSampleMarker)
         );
         assert_eq!(effects.get(), 0);
 
         let first = transaction
-            .sample_with(
-                transaction_key,
-                7,
-                BusBoundary::DeviceSpecific(1),
-                || {
-                    effects.set(effects.get() + 1);
-                    0x11
-                },
-            )
+            .sample_with(transaction_key, 7, BusBoundary::DeviceSpecific(1), || {
+                effects.set(effects.get() + 1);
+                0x11
+            })
             .unwrap();
         let retry = transaction
-            .sample_with(
-                transaction_key,
-                7,
-                BusBoundary::DeviceSpecific(1),
-                || {
-                    effects.set(effects.get() + 1);
-                    0xFF
-                },
-            )
+            .sample_with(transaction_key, 7, BusBoundary::DeviceSpecific(1), || {
+                effects.set(effects.get() + 1);
+                0xFF
+            })
             .unwrap();
         assert_eq!(first, retry);
         assert_eq!(effects.get(), 1);
@@ -1881,15 +1866,10 @@ mod tests {
         let snapshot = transaction.snapshot();
         let mut restored = PendingBusTransaction::restore(snapshot).unwrap();
         let second = restored
-            .sample_with(
-                transaction_key,
-                3,
-                BusBoundary::DeviceSpecific(2),
-                || {
-                    effects.set(effects.get() + 1);
-                    0x22
-                },
-            )
+            .sample_with(transaction_key, 3, BusBoundary::DeviceSpecific(2), || {
+                effects.set(effects.get() + 1);
+                0x22
+            })
             .unwrap();
         assert_eq!(second.value(), 0x22);
         assert_eq!(effects.get(), 2);
@@ -2051,13 +2031,9 @@ mod tests {
         let mut commit_transaction = PendingBusTransaction::new(commit_descriptor).unwrap();
         commit_transaction.begin().unwrap();
         commit_transaction
-            .commit_with(
-                commit_key,
-                5,
-                BusBoundary::DeviceSpecific(5),
-                500,
-                || Ok::<(), ()>(()),
-            )
+            .commit_with(commit_key, 5, BusBoundary::DeviceSpecific(5), 500, || {
+                Ok::<(), ()>(())
+            })
             .unwrap();
         let mut commit_snapshot = commit_transaction.snapshot();
         commit_snapshot.commits[0] = None;
@@ -2071,5 +2047,4 @@ mod tests {
             Err(TransactionError::SnapshotIncompatible)
         );
     }
-
 }
