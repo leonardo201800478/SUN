@@ -1003,7 +1003,8 @@ impl Z80 {
                         });
                     }
                     MemoryReadPurpose::LoadRegisterIndirectHl(register) => {
-                        self.registers.write_register8(register, sample.value() as u8);
+                        self.registers
+                            .write_register8(register, sample.value() as u8);
                         self.execution = Execution::InstructionBoundary {
                             opcode: register.indirect_hl_load_opcode(),
                         };
