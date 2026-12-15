@@ -66,6 +66,7 @@ pub enum Z80RegisterPair {
     BC,
     DE,
     HL,
+    SP,
 }
 
 impl Z80RegisterPair {
@@ -74,6 +75,7 @@ impl Z80RegisterPair {
             Self::BC => 0x01,
             Self::DE => 0x11,
             Self::HL => 0x21,
+            Self::SP => 0x31,
         }
     }
 }
@@ -85,6 +87,8 @@ pub struct Z80Registers {
     pub bc: u16,
     pub de: u16,
     pub hl: u16,
+    /// Stack pointer (SP), part of the architectural Z80 register state.
+    pub sp: u16,
     pub i: u8,
     pub r: u8,
 }
@@ -131,6 +135,7 @@ impl Z80Registers {
             Z80RegisterPair::BC => self.bc = value,
             Z80RegisterPair::DE => self.de = value,
             Z80RegisterPair::HL => self.hl = value,
+            Z80RegisterPair::SP => self.sp = value,
         }
     }
 }
@@ -756,6 +761,7 @@ impl Z80 {
                     0x01 => Some(Z80RegisterPair::BC),
                     0x11 => Some(Z80RegisterPair::DE),
                     0x21 => Some(Z80RegisterPair::HL),
+                    0x31 => Some(Z80RegisterPair::SP),
                     _ => None,
                 };
                 if let Some(register) = immediate_pair {
@@ -1568,6 +1574,7 @@ impl Z80 {
                     || opcode == 0x01
                     || opcode == 0x11
                     || opcode == 0x21
+                    || opcode == 0x31
                     || opcode == 0x3E
                     || opcode == 0x0A
                     || opcode == 0x1A
