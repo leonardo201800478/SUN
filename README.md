@@ -54,12 +54,6 @@ O código V1 permanece nos caminhos históricos `native/` e `rust/`; testes, fer
 
 ## Licensing status
 
-The root `LICENSE` and SUN V2 Cargo metadata currently declare MIT; this PR
-preserves those existing grants. A proposal for future SUN V2 distributions
-under the source-available SUN-CNR 1.0 license, which permits only
-non-commercial use, modification and free redistribution, is under review in
-[`SUN-V2/docs/legal/SUN_CNR_LICENSE_ADR_20261214.md`](SUN-V2/docs/legal/SUN_CNR_LICENSE_ADR_20261214.md).
-Commercial use is prohibited even when SUN is obtained and used free of charge;
-commercial exceptions require prior, express written authorization from the
-rights holder. The proposal is not effective and does not revoke prior MIT
-grants. See the [license transition note](SUN-V2/docs/legal/LICENSING_TRANSITION_AND_COMPATIBILITY.md).
+SUN V2 is distributed prospectively under the source-available **SUN Community Non-Commercial Rights License (SUN-CNR) 1.0**, effective 2026-12-15. It permits study, execution, modification, forks and free redistribution only for Non-Commercial Use; all Commercial Use requires prior, express written authorization from the Licensor. See [`SUN-V2/LICENSE`](SUN-V2/LICENSE) and the [licensing transition record](SUN-V2/docs/legal/LICENSING_TRANSITION_AND_COMPATIBILITY.md).
+
+The Licensor named in the operative text is Leonardo da Silva Paiva; the selected venue is Volta Redonda, Rio de Janeiro, Brazil. The owner confirms third-party review under Brazilian law. The root `LICENSE` remains MIT for legacy V1 and other materials outside the SUN V2 Covered Materials. Rights already granted under MIT for earlier releases and copies remain in force; this change is not retroactive. Third-party materials remain governed by their own licenses.
