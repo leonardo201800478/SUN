@@ -1,11 +1,11 @@
 # SUN V2 — roadmap de execução
 
-> **ESTADO OPERACIONAL — 15/12/2026:** main `f17b6700e70867c26683955b737ee6727d665776`; CI pós-merge #49559621055 SUCCESS. PRs #1724–#1729 integradas. BUS-A01/A04 corrigidos (#1724), BUS-A02/A03/A05 implementados (#1725), Z80 ampliado (#1726–#1729). G0 local-clone UNKNOWN; G1 ROM/gameplay ADIADO até runtime SMS executável; G2 PARCIAL com BUS-A06/A07/A08 pendentes; G3 EM ANDAMENTO por componentes, sem máquina SMS composta; G4–G7 NOT RUN.
+> **ESTADO OPERACIONAL — 15/12/2026:** main `4a072548576083e8724387de3990eba691e3a389`; CI pós-merge #49565391727 SUCCESS. PRs #1724–#1731 integradas. BUS-A01/A04 corrigidos (#1724), BUS-A02/A03/A05 implementados (#1725), Z80 ampliado até `LD r,n` (#1731). G0 local-clone UNKNOWN; G1 ROM/gameplay ADIADO até runtime SMS executável; G2 PARCIAL com BUS-A06/A07/A08 pendentes; G3 EM ANDAMENTO por componentes, sem máquina SMS composta; G4–G7 NOT RUN.
 
 **Sistema inicial:** Sega Master System (SMS)
 
 **Arquitetura temporal selecionada:** CHRONOS híbrido mínimo F — avanço limitado, sincronização sob demanda e deadlines seletivos; execução serial na primeira fatia. Tipos concretos e estrutura física de agenda permanecem adiados.
-**Status vigente:** R0–R5 aprovados nos escopos registrados; PR #1711 MERGED. A primeira fatia SMS está em construção incremental. BUS-A01/A04 foram corrigidos (#1724) e BUS-A02/A03/A05 implementados (#1725), mas BUS-A06/A07/A08 continuam abertos. O trabalho Z80 integrado pelas #1726–#1729 permanece subconjunto, sem CPU completa nem máquina SMS composta. G0 local-clone UNKNOWN; G1 ROM/gameplay adiado até runtime SMS executável; G3 em andamento por componentes; G4–G7 NOT RUN. UNKNOWNs e operações sem contrato seguem `BlockUnresolved`.
+**Status vigente:** R0–R5 aprovados nos escopos registrados; PR #1711 MERGED. A primeira fatia SMS está em construção incremental. BUS-A01/A04 foram corrigidos (#1724) e BUS-A02/A03/A05 implementados (#1725), mas BUS-A06/A07/A08 continuam abertos. O trabalho Z80 integrado pelas #1726–#1731 permanece subconjunto, incluindo `LD r,n`, sem CPU completa nem máquina SMS composta. G0 local-clone UNKNOWN; G1 ROM/gameplay adiado até runtime SMS executável; G3 em andamento por componentes; G4–G7 NOT RUN. UNKNOWNs e operações sem contrato seguem `BlockUnresolved`.
 
 **Estratégia:** fechar os gates na ordem mandatória, reutilizando evidência válida e aplicando [governança proporcional ao risco](docs/governance/RISK_PROPORTIONAL_GOVERNANCE.md). Não há calendário artificial; prazo nunca é critério para aprovar gate. Não repetir campanhas exaustivas sem mudança de contrato, contraexemplo, regressão ou risco material novo.
 
