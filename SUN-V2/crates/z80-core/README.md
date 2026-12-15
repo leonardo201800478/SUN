@@ -33,7 +33,7 @@ O crate `sun-z80-bus-adapter` cria e mantém cada `PendingBusTransaction`, regis
 - LD BC,nn (0x01), LD DE,nn (0x11) e LD HL,nn (0x21), com duas leituras de operandos em little-endian; os pares são atualizados somente no sample T3 do byte alto. A [referência Zilog UM008001-1000](https://www.zilog.com/docs/z80/z80cpu_um.pdf), seção `LD dd, nn` (p. 102), especifica 10 T-states (4,3,3). SP (0x31) não é implementado porque o estado arquitetural atual não possui SP.
 - LD (HL),B/C/D/E/H/L (0x70–0x75), com ciclo de escrita T1/T2/Tw/T3, captura do byte fonte antes do ciclo e snapshot validando fonte/endereço.
 - LD B/C/D/E/H/L,(HL) (0x46/0x4E/0x56/0x5E/0x66/0x6E), com o ciclo de leitura de memória já existente; LD A,(HL) (0x7E) permanece no caminho anterior.
-- LD r,r' (42 opcodes válidos entre A/B/C/D/E/H/L, sem operandos (HL) e sem HALT 0x76): reutiliza exclusivamente o fetch M1; 1 M-cycle, 4 T-states, incrementa PC/R e não altera flags. A transferência lê a origem antes de escrever o destino, incluindo H/L que compartilham o par HL. Codificação e temporização conforme ZiLOG UM008001-1000, seção LD r,r' (p. 81).
+
 - A tabela de temporização da seção `LD r,(HL)` (p. 83) na referência Zilog UM008001-1000 contém `7 (4,6)`, cuja soma não corresponde a 7. O total permanece UNKNOWN nesta fatia; não inferir Tw ou estado adicional.
 - LD (BC),A (0x02), LD (DE),A (0x12) e LD (HL),A (0x77), com ciclo de escrita T1/T2/Tw/T3 e commit exactly-once do ledger em WR deactivation; snapshots validam o par de origem do endereço pendente.
 - A [referência Zilog UM008001-1000](https://www.zilog.com/docs/z80/z80cpu_um.pdf), seção `LD (HL), r` (p. 86), especifica 7 T-states (4,3); a fixture sintética não injeta WAIT.
