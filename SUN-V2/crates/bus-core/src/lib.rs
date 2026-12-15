@@ -1246,7 +1246,10 @@ impl PendingBusTransaction {
             Err(payload) => {
                 self.fail_ambiguous(
                     AMBIGUOUS_EFFECT_FAILURE_CODE,
-                    EffectIdentity { kind: EffectKind::Commit, marker_id },
+                    EffectIdentity {
+                        kind: EffectKind::Commit,
+                        marker_id,
+                    },
                 );
                 std::panic::resume_unwind(payload);
             }
