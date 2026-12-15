@@ -1,6 +1,6 @@
 # SUN V2 — Z80 Core
 
-Fatia executável atual: fetch M1, NOP, LD r,n (A/B/C/D/E/H/L), LD A,(BC/DE/HL), LD (BC/DE/HL),A, IN A,(n) e OUT (n),A, como participante temporal conduzido externamente.
+Fatia executável atual: fetch M1, NOP, LD r,n (A/B/C/D/E/H/L), LD (HL),n, LD A,(BC/DE/HL), LD (BC/DE/HL),A, IN A,(n) e OUT (n),A, como participante temporal conduzido externamente.
 
 ## Ownership temporal
 
@@ -29,13 +29,14 @@ O crate `sun-z80-bus-adapter` cria e mantém cada `PendingBusTransaction`, regis
 - Opcode amostrado no ponto T3 por token de barramento.
 - NOP (0x00).
 - LD B,n (0x06), LD C,n (0x0E), LD D,n (0x16), LD E,n (0x1E), LD H,n (0x26), LD L,n (0x2E) e LD A,n (0x3E), com ciclo separado de leitura de memória T1/T2/Tw/T3 e commit do registrador de destino somente na amostragem T3.
+- LD (HL),n (0x36), com M1 + leitura do operando + escrita de memória, usando IDs de transação distintos; o byte é capturado na leitura T3 e escrito no ciclo subsequente. A referência Zilog UM008001-1000 especifica 3 M-cycles / 10 T-states (4,3,3), sem WAIT adicional nesta fixture sintética.
 - LD (BC),A (0x02), LD (DE),A (0x12) e LD (HL),A (0x77), com ciclo de escrita T1/T2/Tw/T3 e commit exactly-once do ledger em WR deactivation; snapshots validam o par de origem do endereço pendente.
 - IDs M1/operando reservados antes do primeiro grant; WAIT suspensível; snapshot/restore da continuação CPU.
 - Fronteira de instrução explícita após execução.
 
 ## Limitações
 
-- Implementa somente os ciclos de escrita necessários a LD (BC/DE/HL),A e o ciclo de I/O para IN A,(n)/OUT (n),A; não implementa outros writes/I/O opcodes, ciclos internos, demais opcodes, HALT, IRQ/NMI ou barramento SMS completo.
+- Implementa somente os ciclos de escrita necessários a LD (BC/DE/HL),A e LD (HL),n, além do ciclo de I/O para IN A,(n)/OUT (n),A; não implementa outros writes/I/O opcodes, ciclos internos, demais opcodes, HALT, IRQ/NMI ou barramento SMS completo.
 - OUT (n),A fica bloqueado antes de T1 quando o periférico não fornece uma fronteira DeviceSpecific suportada. A fronteira atual precisa ser representável no T3 grant; não se inferem fases sub-T-state.
 - IN A,(n) aceita um byte totalmente resolvido; máscara de dados parcialmente dirigidos/open bus ainda não está modelada.
 - A fronteira T3 de leitura padrão não-M1 está classificada como INFERENCE no R1; ainda não declara compatibilidade de perfil SMS.
