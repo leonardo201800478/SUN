@@ -1,6 +1,6 @@
 # SUN V2 — roadmap de execução
 
-> **ESTADO OPERACIONAL — 14/12/2026:** R5 / Modelo F aprovado e publicado pela PR #1711, merge SHA `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`. A preparação da produção SMS segue [PRODUCTION_WORKFLOW_20261214.md](docs/production/PRODUCTION_WORKFLOW_20261214.md) e [issue #1712](https://github.com/leonardo201800478/SUN/issues/1712). G0 IN PROGRESS; G1 NOT RUN; G2 BLOCKED/NOT RUN até correção BUS-A01/A04 no adapter Rust. R3/R4 permanecem aprovados com limitações aceitas.
+> **ESTADO OPERACIONAL — 15/12/2026:** R5 / Modelo F aprovado pela PR #1711; Rust 1.100.1 integrado pela PR #1714; SUN-CNR 1.0 publicada pela PR #1720. Main atual: b70f99139d9afb482537f77b72faca6094d4902a; CI principal e PSG microbenchmarks do push nesse SHA concluíram success. A preparação/execução da primeira fatia SMS segue [PRODUCTION_WORKFLOW_20261214.md](docs/production/PRODUCTION_WORKFLOW_20261214.md) e [issue #1712](https://github.com/leonardo201800478/SUN/issues/1712). Branch de produção atual: production/sms-first-slice-20261215, criada desse HEAD. G0 IN PROGRESS aguardando confirmação local do clone Windows; G1 NOT RUN; G2 BLOCKED/NOT RUN até correção BUS-A01/A04 no adapter Rust; G3–G7 NOT RUN. R3/R4 permanecem aprovados com limitações aceitas.
 
 **Sistema inicial:** Sega Master System (SMS)
 
