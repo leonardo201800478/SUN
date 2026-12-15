@@ -510,8 +510,9 @@ impl Z80BusAdapter {
         Ok(())
     }
 
-    /// Local ledger cancellation only. Kept crate-private until a coordinator
-    /// can supply the global A(E) admission required by BUS-A08.
+    /// Local ledger cancellation test hook. Production cancellation stays
+    /// unavailable until a coordinator supplies the global A(E) admission.
+    #[cfg(test)]
     pub(crate) fn cancel(&mut self, key: TransactionKey) -> Result<(), AdapterError> {
         self.validate_pending_key(key)?;
         let terminal = {
