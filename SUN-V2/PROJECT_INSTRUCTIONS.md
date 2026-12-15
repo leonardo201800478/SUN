@@ -1,6 +1,6 @@
 # SUN V2 — instruções permanentes do projeto
 
-> **ESTADO OPERACIONAL — 15/12/2026:** R5 / Modelo F aprovado pela PR #1711; Rust 1.100.1 integrado pela PR #1714; SUN-CNR 1.0 publicada prospectivamente para os materiais cobertos da V2 pela PR #1720. HEAD atual de main: ece8cc1ea43cdef8602fd980f53865e2d9c49cee. CI pós-merge da PR #1721 (#49445571541) concluiu success. A branch production/sms-first-slice-20261215 contém o manifesto Draft #1722 e deriva da baseline anterior b70f99139d9afb482537f77b72faca6094d4902a; não usar como base de código de produção. G0 IN PROGRESS até sincronização/validação do clone Windows; G1 NOT RUN; G2 BLOCKED/NOT RUN por BUS-A01/A04; G3–G7 NOT RUN. Operações com contratos não resolvidos permanecem BlockUnresolved.
+> **ESTADO OPERACIONAL — 15/12/2026:** main `f17b6700e70867c26683955b737ee6727d665776`; CI pós-merge #49559621055 SUCCESS. R5 / Modelo F e execução serial aprovados. PRs #1724–#1729 integradas: BUS-A01/A04 corrigidos; BUS-A02/A03/A05 implementados; Z80 inclui fetch/NOP, loads/stores indiretos A, `LD A,n`, `IN A,(n)` e `OUT (n),A`. G0 local-clone UNKNOWN; G1 ROM/gameplay adiado até runtime SMS executável; G2 parcial (A06/A07/A08 pendentes); G3 em andamento por componentes, sem máquina composta; G4–G7 NOT RUN. `BlockUnresolved` permanece obrigatório.
 
 **Repositório:** https://github.com/leonardo201800478/SUN
 **Referência primária de hardware:** https://www.smspower.org/
@@ -408,3 +408,20 @@ Até esse marco:
 - manter hardware/edges sem evidência como UNKNOWN e operações dependentes em `BlockUnresolved`.
 
 Quando a primeira versão SMS estiver implementada e executável, a validação com ROM poderá começar como fase posterior. ROMs e BIOS permanecem locais e nunca devem ser versionadas.
+
+
+## Estado de implementação — atualização 15/12/2026 (após PR #1729)
+
+A construção incremental está autorizada pelo responsável e deve continuar em branches/PRs próprias, sem limite artificial de quantidade de PRs. Integrar cada unidade assim que a revisão final e todos os checks aplicáveis PASSarem no HEAD exato. Nunca fazer commit direto na main enquanto a proteção do repositório exigir PR.
+
+- PR #1724: BUS-A01/A04 corrigidos nos escopos registrados.
+- PR #1725: BUS-A02/A03/A05 implementados nos escopos registrados.
+- PR #1726: `LD A,(HL)` (0x7E).
+- PR #1727: `LD A,(BC)` (0x0A).
+- PR #1728: `LD A,(DE)` (0x1A).
+- PR #1729: `LD (BC),A` (0x02) e `LD (DE),A` (0x12).
+- HEAD main: `f17b6700e70867c26683955b737ee6727d665776`; CI pós-merge #49559621055 SUCCESS.
+- G0 local-clone permanece UNKNOWN até verificação local pelo responsável. G1 de ROM/gameplay está adiado até runtime SMS executável; fixtures sintéticas e testes de subsistemas são permitidos.
+- G2 não está fechado: BUS-A06/A07/A08 e integrações associadas permanecem pendentes. Não habilitar operações dependentes sem evidência.
+- G3 está em andamento apenas no nível de componentes; CHRONOS, Z80, bus/memory, VDP e PSG ainda não formam uma máquina SMS integrada.
+- Não declarar Z80 completo, compatibilidade de jogos, precisão elétrica, frame pacing ou gameplay. SG-1000 continua posterior à estabilização do SMS.

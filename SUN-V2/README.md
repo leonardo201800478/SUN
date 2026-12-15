@@ -2,7 +2,7 @@
 
 > **R5 APROVADO E PUBLICADO — 14/12/2026:** o responsável aprovou o Modelo F e a execução serial inicial; PR #1711 integrada. O closeout vigente é [R5_CLOSEOUT_20261214.md](docs/temporal-core/R5_CLOSEOUT_20261214.md). Essa aprovação autoriza somente a primeira fatia controlada, não habilita operações cujos contratos permanecem BlockUnresolved.
 
-> **ESTADO OPERACIONAL — 15/12/2026:** main atual ece8cc1ea43cdef8602fd980f53865e2d9c49cee; Rust 1.100.1 integrado pela PR #1714; SUN-CNR 1.0 publicada pela PR #1720. G0 IN PROGRESS; G1 NOT RUN (manifesto Draft #1722); G2 BLOCKED/NOT RUN por BUS-A01/A04; G3–G7 NOT RUN. A branch de preparação production/sms-first-slice-20261215 foi criada sobre a baseline anterior b70f99139d9afb482537f77b72faca6094d4902a e não deve ser usada como base de código de produção; a próxima branch de implementação será criada a partir do main vigente após G0/G1.
+> **ESTADO OPERACIONAL — 15/12/2026:** main `f17b6700e70867c26683955b737ee6727d665776`; CI pós-merge #49559621055 SUCCESS. PRs #1724–#1729 integradas. BUS-A01/A04 corrigidos (#1724), BUS-A02/A03/A05 implementados (#1725) e Z80 ampliado pelas #1726–#1729. G0 local-clone UNKNOWN (não verificável via GitHub); G1 ROM/gameplay adiado até runtime SMS executável; G2 parcial (BUS-A06/A07/A08 pendentes); G3 em andamento apenas por componentes, sem máquina SMS composta; G4–G7 NOT RUN.
 
 SUN V2 é uma reconstrução independente do emulador SUN, iniciada com o Sega Master System (SMS).
 
@@ -10,7 +10,7 @@ SUN V2 é uma reconstrução independente do emulador SUN, iniciada com o Sega M
 
 **Continuidade operacional:** [WORK_STATE.md](WORK_STATE.md) registra tarefas ativas, SHAs validados, evidências de CI, limites e próximo passo.
 
-**Fase atual:** preparação pós-R5 da primeira fatia vertical SMS. G0 exige confirmar o clone Windows no main atual e a toolchain; G1 exige fixar o perfil efetivo de Kenseiden, captura de referência, inputs/checkpoints e mapa de operações. G2 corrige BUS-A01/A04 no adapter Rust antes de habilitar operações dependentes. R5 não precisa ser reaberto sem evidência material nova.
+**Fase atual:** construção incremental da primeira fatia vertical SMS. G0 local permanece UNKNOWN até confirmação do clone Windows; G1 com ROM/gameplay está adiado até runtime SMS executável; G2 está parcial (BUS-A01..A05 nos escopos implementados; A06/A07/A08 pendentes); G3 avança por componentes, mas CHRONOS, Z80, barramento/memória, VDP e PSG ainda não formam uma máquina SMS integrada.
 
 - **R0:** aprovado no escopo documental em 24/11/2026. Consulte o [parecer R0](docs/temporal-core/R0_CLOSEOUT.md) e a [issue #1267 encerrada](https://github.com/leonardo201800478/SUN/issues/1267).
 - **R1:** **APROVADO — v0.3.22.** Consulte [R1_TEMPORAL_CONTRACTS.md](docs/temporal-core/R1_TEMPORAL_CONTRACTS.md) e [R1_V0_3_22_CLOSEOUT.md](docs/temporal-core/R1_V0_3_22_CLOSEOUT.md).
