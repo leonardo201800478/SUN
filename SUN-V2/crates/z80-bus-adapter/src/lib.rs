@@ -177,7 +177,10 @@ impl Z80BusAdapter {
                     Err(AdapterError::InvalidInput)
                 };
             }
-            if self.terminal_through.is_some_and(|terminal| transaction_id <= terminal) {
+            if self
+                .terminal_through
+                .is_some_and(|terminal| transaction_id <= terminal)
+            {
                 return Err(AdapterError::TransactionAlreadyTerminal);
             }
             return Err(AdapterError::NoPendingTransaction);
@@ -222,7 +225,10 @@ impl Z80BusAdapter {
                 Err(AdapterError::InvalidInput)
             };
         }
-        if self.terminal_through.is_some_and(|terminal| transaction_id <= terminal) {
+        if self
+            .terminal_through
+            .is_some_and(|terminal| transaction_id <= terminal)
+        {
             return Err(AdapterError::TransactionAlreadyTerminal);
         }
 
@@ -346,7 +352,10 @@ impl Z80BusAdapter {
     pub fn complete(&mut self, key: TransactionKey) -> Result<(), AdapterError> {
         self.validate_pending_key(key)?;
         let terminal = {
-            let pending = self.pending.as_mut().ok_or(AdapterError::NoPendingTransaction)?;
+            let pending = self
+                .pending
+                .as_mut()
+                .ok_or(AdapterError::NoPendingTransaction)?;
             pending.complete().map_err(AdapterError::Ledger)?;
             pending.snapshot()
         };
@@ -792,7 +801,10 @@ mod tests {
             wait_sample: false,
             opcode_sample: false,
         });
-        assert_eq!(restored.admit_action(conflicting_descriptor), Err(AdapterError::InvalidInput));
+        assert_eq!(
+            restored.admit_action(conflicting_descriptor),
+            Err(AdapterError::InvalidInput)
+        );
         assert_eq!(restored.terminal_snapshot(key), Some(terminal));
     }
 
@@ -829,7 +841,10 @@ mod tests {
             wait_sample: false,
             opcode_sample: false,
         });
-        assert_eq!(adapter.admit_action(different_descriptor), Err(AdapterError::InvalidInput));
+        assert_eq!(
+            adapter.admit_action(different_descriptor),
+            Err(AdapterError::InvalidInput)
+        );
         let mut restored = Z80BusAdapter::restore(adapter.snapshot()).unwrap();
         assert_eq!(restored.admit_action(action), Ok(key));
         assert_eq!(
