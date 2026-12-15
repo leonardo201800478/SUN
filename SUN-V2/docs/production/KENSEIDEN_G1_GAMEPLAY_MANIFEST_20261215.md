@@ -13,11 +13,15 @@
 | Gameplay target | Kenseiden (Japan) | FACT — owner decision | Accepted as gameplay-first target in R5 decision record. |
 | Local filename | Kenseiden (Japan).sms | OBSERVATION — recorded in R5 decision record | Confirm the same local artifact is present before execution. |
 | Size | 262,144 bytes (256 KiB) | OBSERVATION — recorded in R5 decision record | Recheck locally when running the manifest. |
-| SHA-256 | 7a9c056edfb1b973482430a41074b0b0a076ee4591d5df8f19007e7058cadc93 | OBSERVATION — recorded in R5 decision record | Recheck locally; ROM remains outside Git. |
+| SHA-256 | 7a9c056edfb1b973482430a41074b0b0a076ee4591d5df8f19007e7058cadc93 | **FACT — local SHA-256 rechecked by owner on 2026-12-15** | Exact match; ROM remains outside Git. |
 | Sega header signature | TMR SEGA at offset 0x7FF0 | OBSERVATION — recorded in R5 decision record | Header evidence only; not a hardware model identifier. |
 | Region field | Header declares Japan | FACT about the header field | Does not by itself prove video timing, console model, board revision or FM hardware. |
 | Header size field | Declares 256 KiB | OBSERVATION | Recorded checksum: stored 0xD863; recalculated non-header sum 0xD863 (MATCH). |
 | Dump validity | Confirmed by project owner | FACT — owner confirmation | Commercial revision/provenance not independently catalogued; not a blocker for the selected binary identity. |
+
+### Local identity recheck — 2026-12-15
+
+The owner reran `Get-Item` and `Get-FileHash -Algorithm SHA256` against the local file `Kenseiden (Japan).sms`. Output: 262,144 bytes and SHA-256 `7a9c056edfb1b973482430a41074b0b0a076ee4591d5df8f19007e7058cadc93`; both match the expected identity. **Classification: FACT — local artifact identity verified.** This closes only the ROM-identity checklist item; it does not close G1 or establish gameplay compatibility.
 
 ## 2. Effective machine profile — owner-confirmed baseline; details still pending
 
