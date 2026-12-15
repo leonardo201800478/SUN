@@ -19,19 +19,20 @@
 | Header size field | Declares 256 KiB | OBSERVATION | Recorded checksum: stored 0xD863; recalculated non-header sum 0xD863 (MATCH). |
 | Dump validity | Confirmed by project owner | FACT — owner confirmation | Commercial revision/provenance not independently catalogued; not a blocker for the selected binary identity. |
 
-## 2. Effective machine profile — unresolved
+## 2. Effective machine profile — owner-confirmed baseline; details still pending
 
-| Dimension | Current status | Required evidence |
+| Dimension | Current status | Required evidence / limitation |
 |---|---|---|
-| Market / game region | Japan | ROM header + selected title; does not settle hardware configuration. |
-| SMS model / board revision | UNKNOWN | Explicit local manifest or documented source evidence. Do not infer SMS1 from the title or region. |
-| Video standard / refresh profile | UNKNOWN | Explicit profile selection and runtime configuration evidence. Do not infer NTSC from Japan. |
-| VDP variant / revision | UNKNOWN | Record only if supported by reliable source evidence or explicit configuration. |
-| FM / YM2413 fitted and enabled | UNKNOWN for this G1 gameplay run | If tested later, prove with register-write trace and correlated PCM; do not infer FM from title or region. |
+| Market / game region | Japan | FACT about ROM header field and selected title; does not by itself establish hardware behavior. |
+| SMS model | SMS1 | FACT — explicit owner confirmation for the intended Kenseiden run. |
+| Console region | Japan | FACT — explicit owner confirmation for the intended Kenseiden run. Keep distinct from the ROM header's region field. |
+| Video standard | NTSC | FACT — explicit owner confirmation for the intended Kenseiden run. Runtime timing/configuration capture remains pending. |
+| FM / YM2413 | Fitted/active in the intended profile | FACT — explicit owner confirmation. FM-specific execution evidence remains PLAN / NOT RUN; require YM2413 register trace correlated with PCM before claiming functional compatibility. |
+| Board revision / VDP variant | UNKNOWN | Do not infer from SMS1/Japan; record only with explicit evidence. |
 | BIOS / boot path | UNKNOWN | Record whether cold boot is direct cartridge reset or BIOS-assisted; never include BIOS bytes. |
 | Mapper / cartridge configuration | UNKNOWN | Identify only from verified ROM/header or explicit hardware evidence; map operations required by the chosen scenario. |
 
-**G1 cannot pass until the effective profile is explicitly fixed.** The R5 closeout's SMS1 NTSC-U/Export profile is the reference profile for selected diagnostics only; it must not be silently copied onto Kenseiden's gameplay profile.
+The intended gameplay profile is now fixed at the owner-declared level: **SMS1 / Japan / NTSC / FM active**. The R5 SMS1 NTSC-U/Export diagnostic profile remains a distinct reference profile and must not be conflated with Kenseiden. G1 is still open because the reference execution, exact boot path, inputs, checkpoints and operation map have not been captured.
 
 ## 3. Scenario plan — all NOT RUN
 
@@ -78,7 +79,8 @@ Do not promote N02's limited PSG 12T volume-latch/DATA sequence or five VDP read
 ## 6. G1 exit checklist
 
 - [ ] Confirm local ROM file matches the recorded size and SHA-256.
-- [ ] Fix effective SMS model/board and video profile from explicit evidence.
+- [x] Fix owner-declared effective SMS model (SMS1), console region (Japan), video standard (NTSC) and FM-active profile.
+- [ ] Capture runtime configuration and resolve board revision / VDP variant / boot path where relevant.
 - [ ] Record boot/reset path and exact initial state.
 - [ ] Capture reference execution and freeze frame-indexed inputs without invented offsets.
 - [ ] Define stable checkpoints and deterministic state/framebuffer/audio digests.
