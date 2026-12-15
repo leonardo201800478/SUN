@@ -489,6 +489,7 @@ fn z80_register_to_register_transfers_fetch_from_sms_cartridge_memory() {
             assert_eq!(cpu.clock().total_cycles(), 4, "opcode {opcode:#04X}");
             assert!(!cpu.adapter().has_pending_transaction());
             assert_eq!(memory.read(0xC000), BusRead::Driven(0));
+            assert_eq!(memory.read(0xE000), BusRead::Driven(0));
         }
     }
 }
