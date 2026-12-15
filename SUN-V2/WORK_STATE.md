@@ -1,10 +1,10 @@
 # SUN V2 — estado de trabalho e continuidade
 
-> **ESTADO ATUAL — 15/12/2026:** main `4a072548576083e8724387de3990eba691e3a389`; PRs #1724–#1731 MERGED; CI pós-merge #49565391727 em andamento. R5 / Modelo F e execução serial inicial aprovados. Issue operacional: [#1712](https://github.com/leonardo201800478/SUN/issues/1712).
+> **ESTADO ATUAL — 15/12/2026:** main `4a072548576083e8724387de3990eba691e3a389`; PRs #1724–#1731 MERGED; CI pós-merge #49565391727 SUCCESS. R5 / Modelo F e execução serial inicial aprovados. Issue operacional: [#1712](https://github.com/leonardo201800478/SUN/issues/1712).
 
 > **GATES PÓS-R5:** G0 local-clone UNKNOWN (GitHub não inspeciona o filesystem Windows); G1 ROM/gameplay ADIADO até existir runtime SMS executável; G2 PARCIAL; G3 EM ANDAMENTO por incrementos de componentes, sem máquina SMS composta; G4–G7 NOT RUN. BUS-A01/A04 corrigidos na #1724; BUS-A02/A03/A05 implementados na #1725; BUS-A06/A07/A08 permanecem abertos. Operações dependentes continuam `BlockUnresolved`. Snapshot/replay composto, gameplay e desempenho integrado não foram validados.
 
-> **REVISÃO / CI:** PR #1726–#1731 validadas em seus HEADs exatos com fmt, Clippy, testes Windows e build Release SUCCESS; R4 bus probes SUCCESS. PR #1731 HEAD `59be31e60e552539bf10a3b4909be96fe594ec96`, merge SHA `4a072548576083e8724387de3990eba691e3a389`; CI pós-merge #49565391727 ainda em andamento no momento desta atualização. Jobs SKIPPED não foram contados como PASS.
+> **REVISÃO / CI:** PR #1726–#1731 validadas em seus HEADs exatos com fmt, Clippy, testes Windows e build Release SUCCESS; R4 bus probes SUCCESS. PR #1731 HEAD `59be31e60e552539bf10a3b4909be96fe594ec96`, merge SHA `4a072548576083e8724387de3990eba691e3a389`; CI pós-merge #49565391727 SUCCESS. Jobs SKIPPED não foram contados como PASS.
 
 > **INCREMENTOS Z80 INTEGRADOS:** #1726 `LD A,(HL)` (0x7E); #1727 `LD A,(BC)` (0x0A); #1728 `LD A,(DE)` (0x1A); #1729 `LD (BC),A` (0x02) e `LD (DE),A` (0x12); #1731 `LD r,n` para A/B/C/D/E/H/L (0x3E/0x06/0x0E/0x16/0x1E/0x26/0x2E). O core continua subconjunto, não Z80 completo.
 
