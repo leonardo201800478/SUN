@@ -552,6 +552,10 @@ fn z80_loads_stack_pointer_from_little_endian_sms_cartridge_operands() {
     assert_eq!(actual.de, 0x4455);
     assert_eq!(actual.hl, 0x6677);
     assert_eq!(actual.pc, 3);
+    let cpu_snapshot = cpu.cpu().snapshot();
+    assert_eq!(cpu_snapshot.registers.sp, 0x1234);
+    assert!(Z80::restore(cpu_snapshot).is_ok());
+    // This is a CPU-component snapshot only, not a composed machine snapshot.
     // M1 + two operand reads: ten T-states on the synthetic 1:3 fixture grid.
     assert_eq!(cpu.clock().total_cycles(), 10);
     assert_eq!(cpu.current_time(), MachineTime::from_ticks(30));
