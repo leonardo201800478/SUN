@@ -5,7 +5,7 @@
 **Normative baseline:** R1 v0.3.22 / R2 v0.3.22
 **Related ADR:** ADR-0006 — ACCEPTED BY OWNER; PRODUCTION AUTHORIZATION CONDITIONAL
 
-> R5 / Modelo F foi aprovado e publicado pela PR #1711 (merge SHA `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`). A preparação G0/G1 está autorizada pela instrução do responsável. Este plano não declara review independente de terceiro concluído: o comentário complementar na PR não o substitui. Cada PR de produção deve receber review/checks exigidos no SHA exato. O plano não altera a matriz normativa nem declara operações suportadas.
+> R5 / Modelo F foi aprovado e publicado pela PR #1711 (merge SHA `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`). A preparação G0/G1 está autorizada pela instrução do responsável. Este plano não exige review de terceiro: o projeto é solo. Cada PR de produção deve receber revisão técnica documentada pelo responsável/assistente e checks aplicáveis PASS no SHA exato. O plano não altera a matriz normativa nem declara operações suportadas.
 
 ## 1. Princípios de execução
 
@@ -138,4 +138,4 @@ Cada execução deve registrar:
 **Candidate:** F — híbrido mínimo; execução serial inicial.
 **Production CHRONOS/V2:** preparação autorizada; implementação e habilitação por operação seguem G0–G7. BUS-A01/A04 continuam NOT FIXED; operações dependentes permanecem `BlockUnresolved` até G2.
 
-> Closeout e limites em `R5_CLOSEOUT_20261214.md`. O workflow operacional é `docs/production/PRODUCTION_WORKFLOW_20261214.md`. Review formal de terceiro não é inferido do comentário complementar da PR #1711; cumprir a política de review aplicável nas PRs de produção.
+> Closeout e limites em `R5_CLOSEOUT_20261214.md`. O workflow operacional é `docs/production/PRODUCTION_WORKFLOW_20261214.md`. Não há exigência de review formal de terceiro no projeto solo; registrar a revisão técnica realizada, seus findings/limitações e os checks aplicáveis no SHA exato.
