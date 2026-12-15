@@ -14,10 +14,10 @@
 
 ## Adopted license
 
-Adopt SUN-CNR 1.0 for future SUN V2 distributions only after rights clearance
-and legal approval. Keep legacy V1 and third-party materials under their
-existing licenses. Do not claim that a repository-wide license change can
-retroactively revoke MIT rights already granted.
+SUN-CNR 1.0 is operative prospectively for SUN V2 Covered Materials from
+2026-12-15. Keep legacy V1 and third-party materials under their existing
+licenses. This activation does not revoke or narrow MIT rights already granted
+for earlier releases and copies.
 
 SUN-CNR permits use, study, modification, forks and free
 redistribution **only for Non-Commercial Use**. All Commercial Use is
