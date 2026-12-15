@@ -2040,3 +2040,18 @@ Implementar identidade/proveniência tipada e fonte confiável do conjunto de pa
 
 ### Próxima ação autorizada
 Fechar G0 com confirmação local do responsável; depois concluir G1 (Kenseiden, referência, inputs/checkpoints e mapa de operações). Somente após G0/G1 e os contratos G2 aplicáveis poderá iniciar a próxima fatia de produção SMS. Até lá, limitar trabalho a revisão, documentação, testes de componentes já autorizados e preparação não produtiva.
+
+
+## Estado operacional vigente — 15/12/2026, após PR #1749
+
+**main:** `e3af9d79e885d62379f2edf36a3608ba20e5fc47`. CI pós-merge #49652338187 SUCCESS (classificação, higiene documental, proveniência R3 e quality/unit gate; checks de Rust/ROM/R2/R4/V1 SKIPPED por escopo documental).
+
+- **PR #1749 — MERGED:** reconciliação de README, ROADMAP, PROJECT_INSTRUCTIONS e WORK_STATE; explicitou G0 como bloqueio para novo código de produção até confirmação local do responsável.
+- PRs #1745–#1748 permanecem integradas; seus limites e pendências estão descritos acima.
+- **G0 continua IN PROGRESS:** falta confirmação do clone Windows sincronizado ao main atual, working tree limpa, toolchain Rust 1.100.1 efetiva e rollback/disable path reproduzível.
+- **G1 continua BLOCKED para gameplay/compatibilidade:** manifesto Kenseiden #1722 Draft, captura de referência, inputs/checkpoints e mapa de operações pendentes.
+- **G2 PARTIAL:** BUS-A06/A07/A08 permanecem abertos; nenhuma operação dependente pode sair de `BlockUnresolved`.
+- **G3 em componentes:** ainda não existe máquina SMS executável integrada. G4–G7 NOT RUN.
+
+### Condição de retomada
+O responsável deve confirmar G0 localmente no clone Windows, sem reset/stash forçado e sem alterar branches de trabalho não limpas. Até essa confirmação, trabalho limitado a revisão, documentação e preparação não produtiva. Depois, fechar G1 e validar G2 antes da próxima implementação SMS.
