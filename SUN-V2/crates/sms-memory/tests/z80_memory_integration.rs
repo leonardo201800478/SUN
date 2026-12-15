@@ -115,17 +115,12 @@ fn z80_loads_immediate_operand_from_sms_cartridge_memory() {
     assert_eq!(cpu.cpu().registers().pc, 2);
 }
 
-
 #[test]
 fn z80_loads_accumulator_indirect_hl_from_sms_system_ram() {
     let cartridge = Cartridge::new_linear(vec![0x7E]).unwrap();
     let mut ram = [0; SYSTEM_RAM_BYTES];
     ram[0x0123] = 0xA5;
-    let mut memory = SmsMemory::new(
-        cartridge,
-        MemoryControl::from_port_value(0),
-        ram,
-    );
+    let mut memory = SmsMemory::new(cartridge, MemoryControl::from_port_value(0), ram);
     let registers = Z80Registers {
         hl: 0xC123,
         ..Z80Registers::default()
