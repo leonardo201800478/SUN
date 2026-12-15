@@ -562,3 +562,41 @@ fn z80_loads_stack_pointer_from_little_endian_sms_cartridge_operands() {
     assert!(!cpu.adapter().has_pending_transaction());
     assert_eq!(memory.read(0xC000), BusRead::Driven(0));
 }
+
+#[test]
+fn z80_loads_accumulator_from_absolute_sms_ram_address() {
+    let cartridge = Cartridge::new_linear(vec![0x3A, 0x23, 0xC1]).unwrap();
+    let mut ram = [0; SYSTEM_RAM_BYTES];
+    ram[0x123] = 0xA9;
+    let mut memory = SmsMemory::new(
+        cartridge,
+        MemoryControl::from_port_value(0),
+        ram,
+    );
+    let registers = Z80Registers {
+        a: 0x55,
+        bc: 0x2233,
+        de: 0x4455,
+        hl: 0x6677,
+        sp: 0xBEEF,
+        ..Z80Registers::default()
+    };
+    let mut cpu = bridge(registers);
+
+    assert_eq!(execute_one_instruction(&mut memory, &mut cpu), 0x3A);
+    let actual = cpu.cpu().registers();
+    assert_eq!(actual.a, 0xA9);
+    assert_eq!(actual.bc, 0x2233);
+    assert_eq!(actual.de, 0x4455);
+    assert_eq!(actual.hl, 0x6677);
+    assert_eq!(actual.sp, 0xBEEF);
+    assert_eq!(actual.pc, 3);
+    assert_eq!(cpu.clock().total_cycles(), 13);
+    assert_eq!(cpu.current_time(), MachineTime::from_ticks(39));
+    assert!(!cpu.adapter().has_pending_transaction());
+    assert_eq!(memory.read(0xC123), BusRead::Driven(0xA9));
+
+    let snapshot = cpu.cpu().snapshot();
+    assert_eq!(snapshot.registers.a, 0xA9);
+    assert!(sun_z80_core::Z80::restore(snapshot).is_ok());
+}
