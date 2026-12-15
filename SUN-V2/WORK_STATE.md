@@ -1993,7 +1993,7 @@ Os registros anteriores neste arquivo que afirmam que produção ainda não pode
 - **PR #1745 — MERGED:** `LD (nn),HL` (0x22), merge SHA `fcfd0dff3c4d5dd96c64f28ebb7a3abc855a56ca`. CI aplicável PASS no HEAD validado; integração sintética com SMS RAM, espelhamento e snapshot/restore.
 - **PR #1746 — MERGED:** primitivo puro de cálculo A(E) no `sun-chronos-coordinator`, merge SHA `b7e220039855b63f3a92efe05e3f63d7c25ba962`. Exige conjunto completo por classe, progresso já convertido ao tempo comum e watermark; conjunto incompleto -> `Blocked`; conversão inválida -> `IndeterminateCausalOrder`; nenhum máximo parcial. CI e CI pós-merge PASS.
 - **Relação causal no mesmo instante:** `C=D` continua `IndeterminateCausalOrder`; microstep numérico isolado não é evidência profile-owned e não autoriza cancelamento/substituição. A `DeadlineBook` mantém o estado sem mutação até existir binding tipado válido.
-- **PR #1747 — OPEN:** emissão de `AdmittedCancellation` para `deadline_cancel` e `deadline_replace` após A(E) estrito. CI/revisão ainda pendentes no HEAD atual da PR.
+- **PR #1747 — OPEN:** emissão de `AdmittedCancellation` para `deadline_cancel` e `deadline_replace` após A(E) estrito. O HEAD e o estado dos checks aplicáveis devem ser conferidos diretamente na PR antes do merge.
 
 ### G2 / G3 — limites atuais
 - G2 permanece **PARTIAL/OPEN**. BUS-A06 snapshot composto, BUS-A07 provenance tipada e BUS-A08 integração completa da admissão global continuam pendentes.
