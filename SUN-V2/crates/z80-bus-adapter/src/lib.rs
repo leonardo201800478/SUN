@@ -408,6 +408,34 @@ impl Z80BusAdapter {
         pending.commit_with(key, marker_id, boundary, effect_id, apply_effect)
     }
 
+    /// Commit one infallible, indivisible device effect. Multi-step or
+    /// fallible device updates must use staged state or separate effect markers.
+    pub fn commit_write_infallible<F>(
+        &mut self,
+        key: TransactionKey,
+        marker_id: u8,
+        boundary: BusBoundary,
+        effect_id: u64,
+        apply_effect: F,
+    ) -> Result<CommitReceipt, CommitError<core::convert::Infallible>>
+    where
+        F: FnOnce(),
+    {
+        if self.pending_key != Some(key) {
+            return Err(CommitError::Transaction(TransactionError::StaleTransaction));
+        }
+        if !matches!(
+            self.pending_operation,
+            Some(BusOperation::MemoryWrite | BusOperation::IoWrite)
+        ) {
+            return Err(CommitError::Transaction(TransactionError::InvalidState));
+        }
+        let Some(pending) = self.pending.as_mut() else {
+            return Err(CommitError::Transaction(TransactionError::InvalidState));
+        };
+        pending.commit_infallible(key, marker_id, boundary, effect_id, apply_effect)
+    }
+
     /// Stage a write against cloned device state and publish it with the
     /// COMMIT receipt only after every subeffect succeeds.
     pub fn commit_write_staged<S, E, F>(
