@@ -167,4 +167,3 @@ Portanto, a parte de ROM do antigo G1 fica **ADIADA** até o runtime SMS estar e
 - Nenhum teste com ROM, gameplay, benchmark ou captura externa foi executado.
 
 A correção desses dois findings não fecha G2 inteiro: BUS-A02/A03/A05/A06/A07/A08 e as integrações correspondentes continuam separados e não podem ser marcados PASS por inferência. Não liberar operações que ainda dependam desses contratos.
-
