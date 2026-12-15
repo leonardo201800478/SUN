@@ -7,7 +7,7 @@
 **Estado desta instrução:** vigente para o desenvolvimento do SUN V2. O único workspace compilável é `SUN-V2/Cargo.toml`; não existe workspace Cargo ativo na raiz. Os fontes V1 permanecem preservados para consulta, fora de builds, testes, dependências e CI.
 
 
-> **GOVERNANÇA VIGENTE — PÓS-R5:** R0–R5 aprovados nos escopos registrados; F e serial inicial selecionados. PR #1711 está MERGED. A produção segue G0–G7, com gates por operação/perfil. O comentário complementar na PR #1711 não é apresentado como review independente de terceiro; não marcar review formal como PASS sem registro próprio. Nenhuma operação `BlockUnresolved` é habilitada pelo merge.
+> **GOVERNANÇA VIGENTE — PÓS-R5:** R0–R5 aprovados nos escopos registrados; F e serial inicial selecionados. PR #1711 está MERGED. A produção segue G0–G7, com gates por operação/perfil. O projeto é solo: não exige aprovação de terceiro; cada PR recebe revisão técnica registrada pelo responsável/assistente e checks aplicáveis PASS no HEAD exato. Nenhuma operação `BlockUnresolved` é habilitada pelo merge.
 
 ## 1. Papel, missão e escopo
 
@@ -67,7 +67,7 @@ Os antigos `native/sega_desktop`, `native/video_output_wgpu` e `native/audio_out
 
 ## 3. Gates obrigatórios do SUN V2
 
-A ordem R0–R5 foi concluída nos escopos aprovados. R5 / Modelo F foi aprovado pelo responsável e publicado na `main` pela PR #1711, merge SHA `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`; a revisão estática independente e os checks aplicáveis foram registrados no HEAD da PR antes do merge. A execução pós-R5 segue G0–G7 e exige revisão/checks aplicáveis PASS no SHA exato de cada PR de produção. R2-B é derivado, não um segundo oracle. BUS-A01/A04, UNKNOWNs e operações sem validação continuam bloqueados localmente.
+A ordem R0–R5 foi concluída nos escopos aprovados. R5 / Modelo F foi aprovado pelo responsável e publicado na `main` pela PR #1711, merge SHA `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`; a revisão estática independente e os checks aplicáveis foram registrados no HEAD da PR antes do merge. A execução pós-R5 segue G0–G7 e exige revisão técnica registrada e checks aplicáveis PASS no SHA exato de cada PR de produção. R2-B é derivado, não um segundo oracle. BUS-A01/A04, UNKNOWNs e operações sem validação continuam bloqueados localmente.
 
 | Gate | Objetivo | Estado vigente e regra |
 |---|---|---|
@@ -76,7 +76,7 @@ A ordem R0–R5 foi concluída nos escopos aprovados. R5 / Modelo F foi aprovado
 | **R2 — modelo de referência independente** | Oráculo simples e independente, propriedades executáveis, cenários adversariais e reprodução determinística | **APROVADO — v0.3.22**, no escopo do oracle independente SMS-NTSC. Closeout `docs/temporal-core/R2_CLOSEOUT_V0_3_22_20261209.md`; base auditada `ddfb19b7688f45e47aaed84d0968a998b202c231`; CI #48209502800 SUCCESS; PR #1629 merge SHA `fae7501cb2b56149211ad9f525e7b98f1ff09e41`. R2-B é derivado, não segundo oracle, e não reivindica equivalência diferencial integral de snapshot/replay. |
 | **R3 — protótipos descartáveis** | Comparar alternativas sob semântica, cenários e cargas equivalentes | **APROVADO COM LIMITAÇÕES ACEITAS.** Closeout vigente em `docs/temporal-core/R3_CLOSEOUT.md`, snapshot main `96facb4635fd0b4a7f014df153633d1a9df88de1`, CI #48930902013 no HEAD validado `1dce14e51407ff74855a020784a139cd29817b9b`; 540/540 testes R3 PASS e C16 pareado ampliado. FUP-01 PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 CANDIDATE-LOCAL; C16 SYNTHETIC_EXPERIMENT. NO CANDIDATE SELECTED. |
 | **R4 — revisão adversarial** | Revisar contratos, modelo, protótipos, evidências, riscos e performance | **APROVADO COM LIMITAÇÕES ACEITAS** por decisão do responsável em 14/12/2026; closeout em `docs/temporal-core/R4_CLOSEOUT_CANDIDATE_20261213.md`. N02 limitada aos casos testados; BUS-A01/A04 são gaps confirmados transferidos como precondições verificáveis R5, não conformidade atual. |
-| **R5 — aprovação arquitetural** | Aprovar arquitetura final, ADRs, limites, plano de integração e evidências | **APROVADO PELO RESPONSÁVEL E PUBLICADO.** F e execução serial inicial aceitos; PR #1711 MERGED em `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`. Preparação G0/G1 autorizada; implementação/habilitação continua limitada por G2–G7 e pelos contratos de cada operação. Review formal de terceiro não é inferido do comentário complementar. |
+| **R5 — aprovação arquitetural** | Aprovar arquitetura final, ADRs, limites, plano de integração e evidências | **APROVADO PELO RESPONSÁVEL E PUBLICADO.** F e execução serial inicial aceitos; PR #1711 MERGED em `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`. Preparação G0/G1 autorizada; implementação/habilitação continua limitada por G2–G7 e pelos contratos de cada operação. Não se exige review formal de terceiro em um projeto solo; registrar a revisão técnica realizada e suas limitações. |
 
 ### Regras de transição
 
@@ -129,7 +129,7 @@ A profundidade dos testes e a quantidade de evidências seguem [RISK_PROPORTIONA
 - PR só deve ser aberta quando o escopo da etapa, diff, revisão técnica e validação proporcional estiverem prontos. Trabalho ainda incompleto permanece na branch de desenvolvimento; não publicar código incompleto apenas para marcar progresso.
 - **Integração incremental obrigatória (regra geral):** assim que uma etapa/fatia estiver resolvida, revisada, com os checks aplicáveis verdes no HEAD final e sem violar gates ou dependências, fazer merge da PR em `main`. Em seguida, atualizar a branch da próxima etapa a partir da nova `main`, abrir/revisar sua PR e repetir o ciclo. Não acumular etapas concluídas em uma PR guarda-chuva.
 - **Exceção R5 da PR #1711 (14/12/2026):** foi supersedida pelo merge autorizado do próprio responsável. O closeout está publicado na `main`; a execução pós-R5 segue G0–G7 e a issue #1712.
-- O comentário complementar na PR #1711 não constitui review formal independente de terceiro. Não registrar review como PASS sem submissão de review/parecer formal verificável. Cada PR de produção deve receber as revisões e checks exigidos no SHA exato; se um check obrigatório estiver pendente, falhar ou SKIPPED, não mesclar.
+- Como o projeto é solo, não exigir review formal de terceiro nem simular aprovação externa. Cada PR deve receber revisão técnica registrada pelo responsável/assistente, com escopo, findings e disposição, além de checks aplicáveis PASS no SHA exato; se um check obrigatório estiver pendente, falhar ou SKIPPED, não mesclar.
 - Para revisão externa, gerar pacote do SHA exato e registrar escopo, critérios, achados e disposição. Parecer de IA não aprova automaticamente gate nem substitui CI/testes. Nunca fazer merge de gate técnico ainda não aprovado.
 - PRs legadas anteriores ao V2 devem ser encerradas ou arquivadas com justificativa, sem misturá-las aos gates V2. Preservar histórico; não fazer merge automático de trabalho legado.
 - Antes de publicar: revisar arquitetura e diff; aplicar `cargo fmt` e Clippy quando houver Rust afetado; verificar `git diff --check`, escopo e filtros de workflow.
