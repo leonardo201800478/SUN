@@ -480,9 +480,13 @@ impl Z80BusAdapter {
     pub fn fail_transaction(
         &mut self,
         key: TransactionKey,
+        owner: u64,
         failure_code: u16,
     ) -> Result<(), AdapterError> {
         self.validate_pending_key(key)?;
+        if owner != self.owner {
+            return Err(AdapterError::Ledger(TransactionError::OwnerMismatch));
+        }
         self.pending
             .as_mut()
             .ok_or(AdapterError::NoPendingTransaction)?
@@ -1086,7 +1090,7 @@ mod tests {
         });
         let mut adapter = Z80BusAdapter::new(0x81, 5);
         let key = adapter.admit_action(action).unwrap();
-        adapter.fail_transaction(key, 0x8101).unwrap();
+        adapter.fail_transaction(key, 0x81, 0x8101).unwrap();
 
         assert_eq!(adapter.admit_action(action), Ok(key));
         assert!(matches!(
