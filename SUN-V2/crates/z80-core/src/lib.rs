@@ -2912,4 +2912,122 @@ mod tests {
             assert_eq!(restored.acknowledge_instruction_boundary(), Ok(opcode_byte));
         }
     }
+
+    #[test]
+    fn ld_hl_immediate_reads_operand_then_commits_distinct_memory_write() {
+        let initial = Z80Registers {
+            pc: 0x2200,
+            a: 0x55,
+            hl: 0xC345,
+            ..Z80Registers::default()
+        };
+        let mut cpu = Z80::new(initial);
+        let mut tstates = 0;
+
+        let m1_id = cpu.begin_instruction().unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        tstates += 1;
+        cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
+        tstates += 1;
+        cpu.complete_m1_tstate(opcode(m1_id, 0x36)).unwrap();
+        tstates += 1;
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        tstates += 1;
+
+        let Z80Action::MemoryRead(read_t1) = cpu.next_action().unwrap() else {
+            panic!("expected immediate operand read T1");
+        };
+        assert_eq!(read_t1.address, 0x2201);
+        assert_eq!(read_t1.transaction_id, m1_id + 1);
+        let read_id = read_t1.transaction_id;
+        let read_snapshot = cpu.snapshot();
+        assert_eq!(Z80::restore(read_snapshot).unwrap().snapshot(), read_snapshot);
+
+        let mut invalid_read = read_snapshot;
+        invalid_read.registers.pc = invalid_read.registers.pc.wrapping_add(1);
+        assert_eq!(Z80::restore(invalid_read), Err(Z80Error::InvalidSnapshot));
+
+        cpu.complete_memory_read_tstate(Z80TStateInput::default())
+            .unwrap();
+        tstates += 1;
+        cpu.complete_memory_read_tstate(wait(
+            read_id,
+            0,
+            WaitBoundary::T2Falling,
+            false,
+        ))
+        .unwrap();
+        tstates += 1;
+        cpu.complete_memory_read_tstate(memory(read_id, 0xA9))
+            .unwrap();
+        tstates += 1;
+
+        let Z80Action::MemoryWrite(write_t1) = cpu.next_action().unwrap() else {
+            panic!("expected memory write T1 after immediate sample");
+        };
+        assert_eq!(write_t1.transaction_id, read_id + 1);
+        assert_eq!(write_t1.address, initial.hl);
+        assert_eq!(write_t1.data, 0xA9);
+        let write_id = write_t1.transaction_id;
+        let write_snapshot = cpu.snapshot();
+        assert_eq!(Z80::restore(write_snapshot).unwrap().snapshot(), write_snapshot);
+
+        let mut invalid_write = write_snapshot;
+        invalid_write.registers.hl = invalid_write.registers.hl.wrapping_add(1);
+        assert_eq!(Z80::restore(invalid_write), Err(Z80Error::InvalidSnapshot));
+
+        let mut restored = Z80::restore(write_snapshot).unwrap();
+        restored
+            .complete_memory_write_tstate(Z80TStateInput::default())
+            .unwrap();
+        tstates += 1;
+        restored
+            .complete_memory_write_tstate(write_wait(
+                write_id,
+                initial.hl,
+                0xA9,
+                0,
+                false,
+            ))
+            .unwrap();
+        tstates += 1;
+
+        let Z80Action::MemoryWrite(write_t3) = restored.next_action().unwrap() else {
+            panic!("expected memory write T3");
+        };
+        assert!(write_t3.commit_boundary);
+        let key = restored.transaction_key(write_id);
+        let mut ledger = PendingBusTransaction::new(
+            TransactionDescriptor::memory_write(key, initial.hl, 0xA9).unwrap(),
+        )
+        .unwrap();
+        ledger.begin().unwrap();
+        let receipt = ledger
+            .commit_with(
+                key,
+                0,
+                BusBoundary::MemoryWriteWrDeassert,
+                (u64::from(initial.hl) << 8) | 0xA9,
+                || Ok::<(), ()>(()),
+            )
+            .unwrap();
+        restored
+            .complete_memory_write_tstate(Z80TStateInput {
+                memory_commit: Some(receipt),
+                ..Z80TStateInput::default()
+            })
+            .unwrap();
+        tstates += 1;
+
+        assert_eq!(tstates, 10);
+        assert_eq!(restored.registers().pc, 0x2202);
+        assert_eq!(restored.registers().hl, initial.hl);
+        assert_eq!(restored.registers().a, initial.a);
+        assert_eq!(
+            restored.next_action().unwrap(),
+            Z80Action::InstructionBoundary { opcode: 0x36 }
+        );
+        assert_eq!(restored.acknowledge_instruction_boundary(), Ok(0x36));
+    }
 }
