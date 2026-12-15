@@ -22,6 +22,20 @@ pub enum Z80Register8 {
 }
 
 impl Z80Register8 {
+    const fn from_opcode_field(field: u8) -> Option<Self> {
+        match field {
+            0 => Some(Self::B),
+            1 => Some(Self::C),
+            2 => Some(Self::D),
+            3 => Some(Self::E),
+            4 => Some(Self::H),
+            5 => Some(Self::L),
+            6 => None,
+            7 => Some(Self::A),
+            _ => None,
+        }
+    }
+
     const fn immediate_load_opcode(self) -> u8 {
         match self {
             Self::B => 0x06,
@@ -616,7 +630,8 @@ impl Z80 {
     /// unchanged, but the granted common-time interval has already elapsed: the
     /// coordinator must stop/fault the machine and must not replay that grant.
     /// The opcode is sampled only at T3; PC/R are committed at T4.
-    /// NOP, LD r,n, LD A,(BC/DE/HL), LD (BC/DE/HL),A, IN A,(n), and OUT (n),A are implemented in this slice.
+    /// Register-register LD r,r' commits its transfer at M1 T4 without a memory M-cycle.
+    /// Implemented instructions remain an explicit subset; unsupported opcodes fault.
     pub fn complete_m1_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
         let Execution::M1(mut m1) = self.execution else {
             return Err(Z80Error::NoInstructionActive);
@@ -855,6 +870,15 @@ impl Z80 {
                         phase: MemoryWritePhase::T1,
                         purpose,
                     });
+                    return Ok(());
+                }
+                if let Some((destination, source)) = register_transfer_fields(opcode) {
+                    // Capture the source first: H/L share storage in the HL pair.
+                    let value = self.registers.read_register8(source);
+                    self.registers.write_register8(destination, value);
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::InstructionBoundary { opcode };
                     return Ok(());
                 }
                 self.registers.pc = next_pc;
@@ -1565,7 +1589,8 @@ impl Z80 {
                     || opcode == 0x66
                     || opcode == 0x6E
                     || opcode == 0xDB
-                    || opcode == 0xD3 =>
+                    || opcode == 0xD3
+                    || register_transfer_fields(opcode).is_some() =>
             {
                 Execution::InstructionBoundary { opcode }
             }
@@ -1580,6 +1605,16 @@ impl Z80 {
             execution,
         })
     }
+}
+
+fn register_transfer_fields(opcode: u8) -> Option<(Z80Register8, Z80Register8)> {
+    if opcode & 0xC0 != 0x40 {
+        return None;
+    }
+
+    let destination = Z80Register8::from_opcode_field((opcode >> 3) & 0x07)?;
+    let source = Z80Register8::from_opcode_field(opcode & 0x07)?;
+    Some((destination, source))
 }
 
 fn validate_wait_observation(
@@ -1709,7 +1744,7 @@ fn m1_pins(m1: M1State) -> M1Pins {
 mod tests {
     use super::{
         IoCyclePhase, M1Phase, MemoryReadPhase, MemoryWritePhase, Z80, Z80Action, Z80Error,
-        Z80ExecutionSnapshot, Z80Registers, Z80TStateInput,
+        Z80ExecutionSnapshot, Z80Register8, Z80Registers, Z80TStateInput,
     };
     use std::cell::Cell;
     use sun_bus_core::{
@@ -2900,6 +2935,119 @@ mod tests {
             })
         );
         assert_eq!(cpu.snapshot(), before);
+    }
+
+    #[test]
+    fn ld_register_to_register_covers_all_49_pairs_and_snapshot_boundaries() {
+        let registers = [
+            (Z80Register8::B, 0_u8, 0x12_u8),
+            (Z80Register8::C, 1_u8, 0x23_u8),
+            (Z80Register8::D, 2_u8, 0x34_u8),
+            (Z80Register8::E, 3_u8, 0x45_u8),
+            (Z80Register8::H, 4_u8, 0x56_u8),
+            (Z80Register8::L, 5_u8, 0x67_u8),
+            (Z80Register8::A, 7_u8, 0x78_u8),
+        ];
+
+        let initial = Z80Registers {
+            pc: 0xFFFF,
+            a: 0x78,
+            bc: 0x1223,
+            de: 0x3445,
+            hl: 0x5667,
+            i: 0x9A,
+            r: 0xFF,
+        };
+
+        for (destination, destination_code, _) in registers {
+            for (source, source_code, _) in registers {
+                let opcode_byte = 0x40 | (destination_code << 3) | source_code;
+                let mut expected = initial;
+                let source_value = match source {
+                    Z80Register8::A => initial.a,
+                    Z80Register8::B => (initial.bc >> 8) as u8,
+                    Z80Register8::C => initial.bc as u8,
+                    Z80Register8::D => (initial.de >> 8) as u8,
+                    Z80Register8::E => initial.de as u8,
+                    Z80Register8::H => (initial.hl >> 8) as u8,
+                    Z80Register8::L => initial.hl as u8,
+                };
+                match destination {
+                    Z80Register8::A => expected.a = source_value,
+                    Z80Register8::B => {
+                        expected.bc = (u16::from(source_value) << 8) | (expected.bc & 0x00FF);
+                    }
+                    Z80Register8::C => {
+                        expected.bc = (expected.bc & 0xFF00) | u16::from(source_value);
+                    }
+                    Z80Register8::D => {
+                        expected.de = (u16::from(source_value) << 8) | (expected.de & 0x00FF);
+                    }
+                    Z80Register8::E => {
+                        expected.de = (expected.de & 0xFF00) | u16::from(source_value);
+                    }
+                    Z80Register8::H => {
+                        expected.hl = (u16::from(source_value) << 8) | (expected.hl & 0x00FF);
+                    }
+                    Z80Register8::L => {
+                        expected.hl = (expected.hl & 0xFF00) | u16::from(source_value);
+                    }
+                }
+                expected.pc = initial.pc.wrapping_add(1);
+                expected.r = 0x80;
+
+                let mut cpu = Z80::new(initial);
+                let m1_id = cpu.begin_instruction().unwrap();
+                assert_eq!(m1_id, 0);
+                cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+                cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
+                    .unwrap();
+                cpu.complete_m1_tstate(opcode(m1_id, opcode_byte)).unwrap();
+
+                let m1_t4_snapshot = cpu.snapshot();
+                let restored_before_t4 = Z80::restore(m1_t4_snapshot).unwrap();
+                assert_eq!(restored_before_t4.snapshot(), m1_t4_snapshot);
+                assert_eq!(restored_before_t4.registers(), initial);
+
+                let mut restored = restored_before_t4;
+                restored
+                    .complete_m1_tstate(Z80TStateInput::default())
+                    .unwrap();
+
+                assert_eq!(restored.registers(), expected, "opcode {opcode_byte:#04X}");
+                assert_eq!(
+                    restored.next_action().unwrap(),
+                    Z80Action::InstructionBoundary { opcode: opcode_byte }
+                );
+                let boundary_snapshot = restored.snapshot();
+                assert_eq!(
+                    Z80::restore(boundary_snapshot).unwrap().snapshot(),
+                    boundary_snapshot
+                );
+                assert_eq!(boundary_snapshot.next_transaction_id, 2);
+
+                let mut invalid_halt = boundary_snapshot;
+                invalid_halt.execution = Z80ExecutionSnapshot::InstructionBoundary { opcode: 0x76 };
+                assert_eq!(Z80::restore(invalid_halt), Err(Z80Error::InvalidSnapshot));
+
+                assert_eq!(
+                    restored.acknowledge_instruction_boundary(),
+                    Ok(opcode_byte)
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn ld_register_to_register_excludes_hl_memory_encodings_and_halt() {
+        for opcode_byte in [
+            0x46, // LD B,(HL)
+            0x70, // LD (HL),B
+            0x76, // HALT
+            0x7E, // LD A,(HL)
+        ] {
+            assert!(register_transfer_fields(opcode_byte).is_none());
+        }
     }
 
     #[test]
