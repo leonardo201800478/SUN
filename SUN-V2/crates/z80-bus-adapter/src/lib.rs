@@ -342,6 +342,38 @@ impl Z80BusAdapter {
             .map_err(AdapterError::Ledger)
     }
 
+    /// Stage a device read against a cloned device state. A failed transform
+    /// leaves the device untouched and requires explicit owner recovery.
+    pub fn sample_read_staged<S, E, F>(
+        &mut self,
+        key: TransactionKey,
+        marker_id: u8,
+        boundary: BusBoundary,
+        device_state: &mut S,
+        failure_code: u16,
+        sample_device: F,
+    ) -> Result<BusSample, CommitError<E>>
+    where
+        S: Clone,
+        F: FnOnce(&mut S) -> Result<u64, E>,
+    {
+        if self.pending_key != Some(key) {
+            return Err(CommitError::Transaction(TransactionError::StaleTransaction));
+        }
+        if !matches!(
+            self.pending_operation,
+            Some(BusOperation::OpcodeFetch | BusOperation::MemoryRead | BusOperation::IoRead)
+        ) {
+            return Err(CommitError::Transaction(TransactionError::InvalidState));
+        }
+        let Some(pending) = self.pending.as_mut() else {
+            return Err(CommitError::Transaction(TransactionError::InvalidState));
+        };
+        pending.sample_staged(
+            key, marker_id, boundary, device_state, failure_code, sample_device,
+        )
+    }
+
     /// Apply a device effect at the declared commit edge. The closure must be
     /// atomic on error. The receipt can be consumed by the CPU only after this
     /// method returns successfully.
@@ -369,6 +401,71 @@ impl Z80BusAdapter {
             return Err(CommitError::Transaction(TransactionError::InvalidState));
         };
         pending.commit_with(key, marker_id, boundary, effect_id, apply_effect)
+    }
+
+    /// Stage a write against cloned device state and publish it with the
+    /// COMMIT receipt only after every subeffect succeeds.
+    pub fn commit_write_staged<S, E, F>(
+        &mut self,
+        key: TransactionKey,
+        marker_id: u8,
+        boundary: BusBoundary,
+        effect_id: u64,
+        device_state: &mut S,
+        failure_code: u16,
+        apply_effect: F,
+    ) -> Result<CommitReceipt, CommitError<E>>
+    where
+        S: Clone,
+        F: FnOnce(&mut S) -> Result<(), E>,
+    {
+        if self.pending_key != Some(key) {
+            return Err(CommitError::Transaction(TransactionError::StaleTransaction));
+        }
+        if !matches!(
+            self.pending_operation,
+            Some(BusOperation::MemoryWrite | BusOperation::IoWrite)
+        ) {
+            return Err(CommitError::Transaction(TransactionError::InvalidState));
+        }
+        let Some(pending) = self.pending.as_mut() else {
+            return Err(CommitError::Transaction(TransactionError::InvalidState));
+        };
+        pending.commit_staged(
+            key, marker_id, boundary, effect_id, device_state, failure_code, apply_effect,
+        )
+    }
+
+    /// Fail the active transaction without discarding its applied prefix.
+    pub fn fail_transaction(
+        &mut self,
+        key: TransactionKey,
+        failure_code: u16,
+    ) -> Result<(), AdapterError> {
+        self.validate_pending_key(key)?;
+        self.pending
+            .as_mut()
+            .ok_or(AdapterError::NoPendingTransaction)?
+            .fail(failure_code)
+            .map_err(AdapterError::Ledger)
+    }
+
+    /// Explicit recovery is owner-authorized and resumes only the pending suffix.
+    /// It does not execute an effect; the owner must submit the next marker.
+    pub fn recover_transaction(
+        &mut self,
+        key: TransactionKey,
+        owner: u64,
+    ) -> Result<(), AdapterError> {
+        self.validate_pending_key(key)?;
+        if owner != self.owner {
+            return Err(AdapterError::Ledger(TransactionError::OwnerMismatch));
+        }
+        self.pending
+            .as_mut()
+            .ok_or(AdapterError::NoPendingTransaction)?
+            .recover(owner)
+            .map_err(AdapterError::Ledger)
     }
 
     /// Complete the transaction after the CPU has consumed its sample/receipt.
