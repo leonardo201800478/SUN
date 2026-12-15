@@ -10,7 +10,7 @@
 - **G0:** estado do clone Windows não verificável remotamente (UNKNOWN); a CI remota valida o SHA publicado, não o filesystem local.
 - **G1:** validação com ROM/gameplay ADIADA até existir runtime SMS executável, conforme diretiva do responsável.
 - **G2:** PARCIAL — BUS-A01/A04 corrigidos (#1724), BUS-A02/A03/A05 implementados (#1725); BUS-A06/A07/A08 permanecem abertos. Operações dependentes continuam BlockUnresolved.
-- **G3:** EM ANDAMENTO apenas por incrementos de componentes; não há máquina SMS integrada. O subconjunto Z80 agora inclui a família `LD r,n` (#1731).
+- **G3:** EM ANDAMENTO apenas por incrementos de componentes; não há máquina SMS integrada. O subconjunto Z80 inclui `LD r,n`, `LD rr,nn`, `LD (HL),n`, `LD (HL),r` e `LD r,(HL)` (#1731, #1735–#1737).
 - **G4–G7:** NOT RUN. Não há gameplay validado, snapshot/replay integral ou desempenho integrado.
 - **V1:** congelada como legado e mantida isolada para consulta/evidência; não copiar implementação automaticamente para V2.
 
