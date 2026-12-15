@@ -1890,27 +1890,21 @@ mod tests {
         let effects = Cell::new(0_u8);
 
         let first_receipt = transaction
-            .commit_with(
+            .commit_infallible(
                 transaction_key,
                 0,
                 BusBoundary::MemoryWriteWrDeassert,
                 900,
-                || {
-                    effects.set(effects.get() + 1);
-                    Ok::<(), ()>(())
-                },
+                || effects.set(effects.get() + 1),
             )
             .unwrap();
         let retry_receipt = transaction
-            .commit_with(
+            .commit_infallible(
                 transaction_key,
                 0,
                 BusBoundary::MemoryWriteWrDeassert,
                 900,
-                || {
-                    effects.set(effects.get() + 1);
-                    Ok::<(), ()>(())
-                },
+                || effects.set(effects.get() + 1),
             )
             .unwrap();
         assert_eq!(first_receipt, retry_receipt);
