@@ -616,10 +616,44 @@ impl Z80ChronosBridge {
     where
         F: FnOnce(),
     {
-        self.commit_write(grant, effect_id, || {
-            apply_effect();
-            Ok(())
-        })
+        if self.validate_grant(grant).is_err() {
+            self.faulted = true;
+            return Err(CommitError::Transaction(
+                sun_bus_core::TransactionError::StaleTransaction,
+            ));
+        }
+        let key = match grant.key {
+            Some(key) => key,
+            None => {
+                self.faulted = true;
+                return Err(CommitError::Transaction(
+                    sun_bus_core::TransactionError::StaleTransaction,
+                ));
+            }
+        };
+        if !matches!(
+            grant.action,
+            Z80Action::MemoryWrite(pins)
+                if pins.phase == MemoryWritePhase::T3 && pins.commit_boundary
+        ) {
+            self.faulted = true;
+            return Err(CommitError::Transaction(
+                sun_bus_core::TransactionError::WrongBoundary,
+            ));
+        }
+        match self.adapter.commit_write_infallible(
+            key,
+            0,
+            BusBoundary::MemoryWriteWrDeassert,
+            effect_id,
+            apply_effect,
+        ) {
+            Ok(receipt) => Ok(receipt),
+            Err(error) => {
+                self.faulted = true;
+                Err(error)
+            }
+        }
     }
 
     /// Commit an I/O write at the device-specific boundary represented by
