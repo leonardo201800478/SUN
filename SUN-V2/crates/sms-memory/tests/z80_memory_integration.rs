@@ -348,3 +348,36 @@ fn z80_loads_bc_de_hl_from_little_endian_immediates_in_sms_memory() {
         assert_eq!(actual.pc, 3);
     }
 }
+
+#[test]
+fn z80_stores_register_bytes_through_hl_to_sms_memory() {
+    for (opcode, expected_data) in [
+        (0x70, 0x22),
+        (0x71, 0x33),
+        (0x72, 0x44),
+        (0x73, 0x55),
+        (0x74, 0xC3),
+        (0x75, 0x45),
+    ] {
+        let cartridge = Cartridge::new_linear(vec![opcode]).unwrap();
+        let mut memory = SmsMemory::new(
+            cartridge,
+            MemoryControl::from_port_value(0),
+            [0; SYSTEM_RAM_BYTES],
+        );
+        let registers = Z80Registers {
+            a: 0x5A,
+            bc: 0x2233,
+            de: 0x4455,
+            hl: 0xC345,
+            ..Z80Registers::default()
+        };
+        let mut cpu = bridge(registers);
+
+        assert_eq!(execute_one_instruction(&mut memory, &mut cpu), opcode);
+        assert_eq!(memory.read(0xC345), BusRead::Driven(expected_data));
+        assert_eq!(memory.read(0xE345), BusRead::Driven(expected_data));
+        assert_eq!(cpu.cpu().registers().pc, 1);
+        assert_eq!(cpu.cpu().registers().hl, 0xC345);
+    }
+}
