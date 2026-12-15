@@ -654,6 +654,11 @@ mod tests {
         assert_eq!(receipt, retry);
         assert_eq!(effects.get(), 1);
         restored.complete(key).unwrap();
+        assert_eq!(restored.admit_action(action), Ok(key));
+        let terminal = restored.terminal_snapshot(key).unwrap();
+        assert_eq!(terminal.state(), sun_bus_core::TransactionState::Completed);
+        assert!(terminal.is_committed(0));
+        assert_eq!(terminal.commit_effect_id(0), Some(0xC123_A500));
     }
 
     #[test]
@@ -815,7 +820,21 @@ mod tests {
         let terminal = restored.terminal_snapshot(key).unwrap();
         assert_eq!(terminal.state(), sun_bus_core::TransactionState::Completed);
         assert_eq!(terminal.sampled_value(0), Some(0x00));
-        assert!(!restored.has_pending_transaction());
+
+        let next_action = Z80Action::MemoryRead(sun_z80_core::MemoryReadPins {
+            transaction_id: 22,
+            phase: sun_z80_core::MemoryReadPhase::T1,
+            address: 0x6000,
+            m1_n: true,
+            mreq_n: false,
+            rd_n: false,
+            rfsh_n: true,
+            wait_sample: false,
+            data_sample: false,
+        });
+        let next_key = restored.admit_action(next_action).unwrap();
+        assert_eq!(restored.admit_action(action), Ok(key));
+
         let conflicting_descriptor = Z80Action::M1(M1Pins {
             transaction_id: 21,
             phase: M1Phase::T1,
@@ -832,6 +851,11 @@ mod tests {
             Err(AdapterError::InvalidInput)
         );
         assert_eq!(restored.terminal_snapshot(key), Some(terminal));
+        assert_eq!(restored.pending_key(), Some(next_key));
+
+        let mut restored_again = Z80BusAdapter::restore(restored.snapshot()).unwrap();
+        assert_eq!(restored_again.admit_action(action), Ok(key));
+        assert_eq!(restored_again.pending_key(), Some(next_key));
     }
 
     #[test]
