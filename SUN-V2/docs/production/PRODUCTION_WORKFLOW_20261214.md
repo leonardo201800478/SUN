@@ -1,7 +1,7 @@
 # SUN V2 — production workflow / SMS first vertical slice
 
 **Updated:** 2026-12-15
-**Status:** incremental production implementation is active after PRs #1724–#1731. Main `4a072548576083e8724387de3990eba691e3a389`; post-merge CI #49565391727 in progress. G0 local-clone UNKNOWN; G1 ROM/gameplay deferred until an executable SMS runtime exists; G2 PARTIAL (BUS-A01..A05 implemented in recorded scopes; A06/A07/A08 open); G3 IN PROGRESS at component-increment level only; no composed SMS machine.
+**Status:** incremental production implementation is active after PRs #1724–#1731. Main `4a072548576083e8724387de3990eba691e3a389`; post-merge CI #49565391727 SUCCESS. G0 local-clone UNKNOWN; G1 ROM/gameplay deferred until an executable SMS runtime exists; G2 PARTIAL (BUS-A01..A05 implemented in recorded scopes; A06/A07/A08 open); G3 IN PROGRESS at component-increment level only; no composed SMS machine.
 **Canonical tracker:** [Issue #1712](https://github.com/leonardo201800478/SUN/issues/1712)
 **R5 publication:** [PR #1711](https://github.com/leonardo201800478/SUN/pull/1711)
 **Main baseline atual:** `4a072548576083e8724387de3990eba691e3a389` (PR #1731 merge; CI pós-merge #49565391727 SUCCESS).
