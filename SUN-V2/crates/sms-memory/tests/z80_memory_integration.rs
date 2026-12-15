@@ -316,3 +316,35 @@ fn z80_stores_immediate_operand_to_hl_via_sms_memory() {
     assert_eq!(cpu.cpu().registers().hl, 0xC345);
     assert_eq!(cpu.cpu().registers().a, 0x55);
 }
+
+#[test]
+fn z80_loads_bc_de_hl_from_little_endian_immediates_in_sms_memory() {
+    for (opcode, expected_bc, expected_de, expected_hl) in [
+        (0x01, 0x1234, 0xCCDD, 0xEEFF),
+        (0x11, 0xAABB, 0x1234, 0xEEFF),
+        (0x21, 0xAABB, 0xCCDD, 0x1234),
+    ] {
+        let cartridge = Cartridge::new_linear(vec![opcode, 0x34, 0x12]).unwrap();
+        let mut memory = SmsMemory::new(
+            cartridge,
+            MemoryControl::from_port_value(0),
+            [0; SYSTEM_RAM_BYTES],
+        );
+        let registers = Z80Registers {
+            a: 0x55,
+            bc: 0xAABB,
+            de: 0xCCDD,
+            hl: 0xEEFF,
+            ..Z80Registers::default()
+        };
+        let mut cpu = bridge(registers);
+
+        assert_eq!(execute_one_instruction(&mut memory, &mut cpu), opcode);
+        let actual = cpu.cpu().registers();
+        assert_eq!(actual.a, 0x55);
+        assert_eq!(actual.bc, expected_bc);
+        assert_eq!(actual.de, expected_de);
+        assert_eq!(actual.hl, expected_hl);
+        assert_eq!(actual.pc, 3);
+    }
+}
