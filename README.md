@@ -10,7 +10,8 @@
 - **G0:** estado do clone Windows não verificável remotamente (UNKNOWN); a CI remota valida o SHA publicado, não o filesystem local.
 - **G1:** validação com ROM/gameplay ADIADA até existir runtime SMS executável, conforme diretiva do responsável.
 - **G2:** PARCIAL — BUS-A01/A04 corrigidos (#1724), BUS-A02/A03/A05 implementados (#1725); BUS-A06/A07/A08 permanecem abertos. Operações dependentes continuam BlockUnresolved.
-- **G3–G7:** NOT RUN. Ainda não há alegação de máquina SMS integrada, gameplay validado, snapshot/replay integral ou desempenho integrado.
+- **G3:** EM ANDAMENTO apenas por incrementos de componentes; não há máquina SMS integrada.
+- **G4–G7:** NOT RUN. Não há gameplay validado, snapshot/replay integral ou desempenho integrado.
 - **V1:** congelada como legado e mantida isolada para consulta/evidência; não copiar implementação automaticamente para V2.
 
 O estado técnico detalhado, os closeouts e as limitações estão no **[README da SUN V2](SUN-V2/README.md)**, [WORK_STATE.md](SUN-V2/WORK_STATE.md), [PROJECT_INSTRUCTIONS.md](SUN-V2/PROJECT_INSTRUCTIONS.md) e [ROADMAP.md](SUN-V2/ROADMAP.md).
