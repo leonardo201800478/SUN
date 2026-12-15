@@ -395,11 +395,7 @@ fn z80_loads_registers_from_hl_indirect_sms_ram() {
         let cartridge = Cartridge::new_linear(vec![opcode]).unwrap();
         let mut ram = [0; SYSTEM_RAM_BYTES];
         ram[0x345] = 0xA9;
-        let mut memory = SmsMemory::new(
-            cartridge,
-            MemoryControl::from_port_value(0),
-            ram,
-        );
+        let mut memory = SmsMemory::new(cartridge, MemoryControl::from_port_value(0), ram);
         let registers = Z80Registers {
             a: 0x5A,
             bc: 0x2233,
