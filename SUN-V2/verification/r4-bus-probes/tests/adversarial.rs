@@ -1,8 +1,9 @@
 use std::cell::Cell;
 
 use sun_bus_core::{
-    BusBoundary, BusOperation, CommitError, CommitPlan, EvidenceClass, PendingBusTransaction,
-    SamplePlan, TransactionDescriptor, TransactionError, TransactionKey, TransactionState,
+    BusBoundary, BusOperation, CommitError, CommitPlan, EffectKind, EffectPolicyPlan,
+    EffectReversibility, EvidenceClass, PendingBusTransaction, SamplePlan, TransactionDescriptor,
+    TransactionError, TransactionKey, TransactionState,
 };
 use sun_z80_bus_adapter::{AdapterError, Z80BusAdapter};
 use sun_z80_core::{MemoryWritePhase, MemoryWritePins, Z80Action};
@@ -215,4 +216,213 @@ fn bus_a04_terminal_retry_returns_result_and_rejects_conflicting_descriptor() {
         restored.admit_action(conflicting),
         Err(AdapterError::InvalidInput)
     );
+
+#[test]
+fn bus_a02_staged_failure_is_atomic_and_ambiguous_effect_is_not_replayed() {
+    let transaction_key = key(10);
+    let descriptor = TransactionDescriptor::memory_write(transaction_key, 0xC100, 0x5A).unwrap();
+    let mut transaction = PendingBusTransaction::new(descriptor).unwrap();
+    transaction.begin().unwrap();
+    let mut device_state = vec![0_u8];
+
+    let failed = transaction.commit_staged(
+        transaction_key,
+        0,
+        BusBoundary::MemoryWriteWrDeassert,
+        0xA100,
+        &mut device_state,
+        0xA201,
+        |state| {
+            state.push(0x5A);
+            Err("known staged failure")
+        },
+    );
+    assert!(matches!(failed, Err(CommitError::Effect("known staged failure"))));
+    assert_eq!(device_state, vec![0]);
+    assert_eq!(transaction.state(), TransactionState::Failed);
+
+    let mut restored = PendingBusTransaction::restore(transaction.snapshot()).unwrap();
+    restored.recover(transaction_key.owner).unwrap();
+    restored
+        .commit_staged(
+            transaction_key,
+            0,
+            BusBoundary::MemoryWriteWrDeassert,
+            0xA100,
+            &mut device_state,
+            0xA201,
+            |state| {
+                state.push(0x5A);
+                Ok::<(), ()>(())
+            },
+        )
+        .unwrap();
+    assert_eq!(device_state, vec![0, 0x5A]);
+    restored.complete().unwrap();
+
+    let ambiguous_key = key(11);
+    let ambiguous_descriptor =
+        TransactionDescriptor::memory_write(ambiguous_key, 0xC101, 0xA5).unwrap();
+    let mut ambiguous = PendingBusTransaction::new(ambiguous_descriptor).unwrap();
+    ambiguous.begin().unwrap();
+    let effects = Cell::new(0_u8);
+    assert!(matches!(
+        ambiguous.commit_with(
+            ambiguous_key,
+            0,
+            BusBoundary::MemoryWriteWrDeassert,
+            0xA101,
+            || {
+                effects.set(effects.get() + 1);
+                Err("effect outcome unknown")
+            },
+        ),
+        Err(CommitError::Effect("effect outcome unknown"))
+    ));
+    let mut ambiguous_restored = PendingBusTransaction::restore(ambiguous.snapshot()).unwrap();
+    assert_eq!(
+        ambiguous_restored.recover(ambiguous_key.owner),
+        Err(TransactionError::AmbiguousEffect)
+    );
+    assert!(matches!(
+        ambiguous_restored.commit_with(
+            ambiguous_key,
+            0,
+            BusBoundary::MemoryWriteWrDeassert,
+            0xA101,
+            || {
+                effects.set(effects.get() + 1);
+                Ok::<(), ()>(())
+            },
+        ),
+        Err(CommitError::Transaction(TransactionError::InvalidState))
+    ));
+    assert_eq!(effects.get(), 1);
+}
+
+#[test]
+fn bus_a03_cancellation_uses_per_marker_reversibility() {
+    let reversible_key = key(12);
+    let reversible_descriptor = TransactionDescriptor::new(
+        reversible_key,
+        BusOperation::MemoryWrite,
+        0xC120,
+        Some(0x11),
+        &[],
+        &[CommitPlan {
+            marker_id: 3,
+            boundary: BusBoundary::DeviceSpecific(3),
+            evidence: EvidenceClass::Fact,
+        }],
+        false,
+    )
+    .unwrap()
+    .with_effect_policies(&[EffectPolicyPlan {
+        kind: EffectKind::Commit,
+        marker_id: 3,
+        reversibility: EffectReversibility::Reversible,
+    }])
+    .unwrap();
+    let mut reversible = PendingBusTransaction::new(reversible_descriptor).unwrap();
+    reversible.begin().unwrap();
+    reversible
+        .commit_infallible(
+            reversible_key,
+            3,
+            BusBoundary::DeviceSpecific(3),
+            0xA120,
+            || {},
+        )
+        .unwrap();
+    assert_eq!(reversible.cancel(), Ok(()));
+
+    let irreversible_key = key(13);
+    let irreversible_descriptor = TransactionDescriptor::new(
+        irreversible_key,
+        BusOperation::MemoryWrite,
+        0xC130,
+        Some(0x22),
+        &[],
+        &[CommitPlan {
+            marker_id: 4,
+            boundary: BusBoundary::DeviceSpecific(4),
+            evidence: EvidenceClass::Fact,
+        }],
+        false,
+    )
+    .unwrap()
+    .with_effect_policies(&[EffectPolicyPlan {
+        kind: EffectKind::Commit,
+        marker_id: 4,
+        reversibility: EffectReversibility::Irreversible,
+    }])
+    .unwrap();
+    let mut irreversible = PendingBusTransaction::new(irreversible_descriptor).unwrap();
+    irreversible.begin().unwrap();
+    irreversible
+        .commit_infallible(
+            irreversible_key,
+            4,
+            BusBoundary::DeviceSpecific(4),
+            0xA130,
+            || {},
+        )
+        .unwrap();
+    assert_eq!(irreversible.cancel(), Err(TransactionError::LateInput));
+
+    let unknown_key = key(14);
+    let mut unknown = PendingBusTransaction::new(
+        TransactionDescriptor::memory_write(unknown_key, 0xC140, 0x33).unwrap(),
+    )
+    .unwrap();
+    unknown.begin().unwrap();
+    unknown
+        .commit_infallible(
+            unknown_key,
+            0,
+            BusBoundary::MemoryWriteWrDeassert,
+            0xA140,
+            || {},
+        )
+        .unwrap();
+    assert_eq!(unknown.cancel(), Err(TransactionError::Blocked));
+}
+
+#[test]
+fn bus_a05_recovery_is_explicit_owner_authorized_and_preserves_pending_suffix() {
+    let action = memory_write_action(15, 0xC150, 0x44);
+    let mut adapter = Z80BusAdapter::new(0x5244, 1);
+    let transaction_key = adapter.admit_action(action).unwrap();
+    adapter.fail_transaction(transaction_key, 0xA501).unwrap();
+
+    assert!(matches!(
+        adapter.commit_write_infallible(
+            transaction_key,
+            0,
+            BusBoundary::MemoryWriteWrDeassert,
+            0xA150,
+            || {},
+        ),
+        Err(CommitError::Transaction(TransactionError::InvalidState))
+    ));
+    let mut restored = Z80BusAdapter::restore(adapter.snapshot()).unwrap();
+    assert_eq!(
+        restored.recover_transaction(transaction_key, transaction_key.owner + 1),
+        Err(AdapterError::Ledger(TransactionError::OwnerMismatch))
+    );
+    restored
+        .recover_transaction(transaction_key, transaction_key.owner)
+        .unwrap();
+    restored
+        .commit_write_infallible(
+            transaction_key,
+            0,
+            BusBoundary::MemoryWriteWrDeassert,
+            0xA150,
+            || {},
+        )
+        .unwrap();
+    restored.complete(transaction_key).unwrap();
+}
+
 }
