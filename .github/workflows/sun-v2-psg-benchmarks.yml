@@ -35,7 +35,7 @@ jobs:
           persist-credentials: false
       - name: Install pinned Rust toolchain
         shell: bash
-        run: rustup toolchain install 1.99.1 --profile minimal --component clippy --component rustfmt && rustup default 1.99.1
+        run: rustup toolchain install 1.100.1 --profile minimal --component clippy --component rustfmt && rustup default 1.100.1
       - name: Record runner and toolchain
         shell: pwsh
         run: |
