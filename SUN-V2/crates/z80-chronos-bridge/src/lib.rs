@@ -556,6 +556,62 @@ impl Z80ChronosBridge {
             })
     }
 
+    /// Stage a side-effectful device read against cloned device state.
+    /// On failure, the original device state remains intact and explicit owner
+    /// recovery is required before the pending SAMPLE marker can be retried.
+    pub fn sample_read_staged<S, E, F>(
+        &mut self,
+        grant: TStateGrant,
+        device_state: &mut S,
+        failure_code: u16,
+        sample_device: F,
+    ) -> Result<BusSample, CommitError<E>>
+    where
+        S: Clone,
+        F: FnOnce(&mut S) -> Result<u64, E>,
+    {
+        if self.validate_grant(grant).is_err() {
+            self.faulted = true;
+            return Err(CommitError::Transaction(
+                sun_bus_core::TransactionError::StaleTransaction,
+            ));
+        }
+        let key = match grant.key {
+            Some(key) => key,
+            None => {
+                self.faulted = true;
+                return Err(CommitError::Transaction(
+                    sun_bus_core::TransactionError::StaleTransaction,
+                ));
+            }
+        };
+        let boundary = match grant.action {
+            Z80Action::M1(pins) if pins.phase == M1Phase::T3 && pins.opcode_sample => {
+                BusBoundary::M1OpcodeT3
+            }
+            Z80Action::MemoryRead(pins)
+                if pins.phase == MemoryReadPhase::T3 && pins.data_sample =>
+            {
+                BusBoundary::MemoryReadT3
+            }
+            Z80Action::IoRead(pins) if pins.phase == IoCyclePhase::T3 && pins.data_sample => {
+                BusBoundary::IoReadT3Inference
+            }
+            _ => {
+                self.faulted = true;
+                return Err(CommitError::Transaction(
+                    sun_bus_core::TransactionError::WrongBoundary,
+                ));
+            }
+        };
+        self.adapter
+            .sample_read_staged(key, 0, boundary, device_state, failure_code, sample_device)
+            .map_err(|error| {
+                self.faulted = true;
+                error
+            })
+    }
+
     pub fn commit_write<E, F>(
         &mut self,
         grant: TStateGrant,
