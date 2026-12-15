@@ -108,7 +108,7 @@ G0 permanece **IN PROGRESS**. Baseline, branch e estratégia conservadora de rol
 ## 8. Current handoff
 
 - Production orchestration issue: #1712.
-- Preparation branch: `production/sms-first-slice-20261214`, created from the exact main merge SHA above.
+- Preparation branch: `production/sms-first-slice-20261214`, criada a partir da baseline anterior `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`; não confundir com a nova baseline `main` após #1714.
 - G0 remains IN PROGRESS: rollback/disable policy documented; Rust 1.100.1 merged into main; Windows x64 clone must fast-forward to `27ee346c5182a2f7c5357f76e453c917dfc68a06` and verify the effective toolchain. No third-party review is required for this solo project.
 - G1 has not run: local ROM/profile/input manifest is still required.
 - No production Rust implementation was performed during repository hygiene.
