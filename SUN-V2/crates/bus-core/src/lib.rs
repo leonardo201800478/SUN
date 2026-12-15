@@ -1342,7 +1342,10 @@ impl PendingBusTransaction {
         {
             return Err(CommitError::Transaction(TransactionError::Blocked));
         }
-        if !matches!(self.state, TransactionState::InProgress | TransactionState::Ready) {
+        if !matches!(
+            self.state,
+            TransactionState::InProgress | TransactionState::Ready
+        ) {
             return Err(CommitError::Transaction(TransactionError::InvalidState));
         }
         let mut staged = device_state.clone();
@@ -1407,8 +1410,12 @@ impl PendingBusTransaction {
             if self.commits[index].is_some() {
                 match self.descriptor.commit_reversibility[index] {
                     Some(EffectReversibility::Reversible) => {}
-                    Some(EffectReversibility::Irreversible) => return Err(TransactionError::LateInput),
-                    Some(EffectReversibility::Unknown) | None => return Err(TransactionError::Blocked),
+                    Some(EffectReversibility::Irreversible) => {
+                        return Err(TransactionError::LateInput);
+                    }
+                    Some(EffectReversibility::Unknown) | None => {
+                        return Err(TransactionError::Blocked);
+                    }
                 }
             }
         }
@@ -1703,19 +1710,19 @@ fn snapshot_is_valid(snapshot: &BusTransactionSnapshot) -> bool {
         }
         TransactionState::Waiting => {
             waiting && snapshot.failure_code.is_none() && snapshot.ambiguous_effect.is_none()
-        },
+        }
         TransactionState::Ready => {
             !waiting
                 && all_complete
                 && snapshot.failure_code.is_none()
                 && snapshot.ambiguous_effect.is_none()
-        },
+        }
         TransactionState::Completed => {
             !waiting
                 && all_complete
                 && snapshot.failure_code.is_none()
                 && snapshot.ambiguous_effect.is_none()
-        },
+        }
         TransactionState::Cancelled => {
             !waiting
                 && snapshot.failure_code.is_none()
@@ -2156,9 +2163,14 @@ mod tests {
                 evidence: EvidenceClass::Fact,
             }],
             false,
-        ).unwrap().with_effect_policies(&[
-            EffectPolicyPlan { kind: EffectKind::Commit, marker_id: 3, reversibility: EffectReversibility::Reversible }
-        ]).unwrap();
+        )
+        .unwrap()
+        .with_effect_policies(&[EffectPolicyPlan {
+            kind: EffectKind::Commit,
+            marker_id: 3,
+            reversibility: EffectReversibility::Reversible,
+        }])
+        .unwrap();
         let mut reversible_tx = PendingBusTransaction::new(reversible).unwrap();
         reversible_tx.begin().unwrap();
         reversible_tx
@@ -2185,9 +2197,14 @@ mod tests {
                 evidence: EvidenceClass::Fact,
             }],
             false,
-        ).unwrap().with_effect_policies(&[
-            EffectPolicyPlan { kind: EffectKind::Commit, marker_id: 8, reversibility: EffectReversibility::Irreversible }
-        ]).unwrap();
+        )
+        .unwrap()
+        .with_effect_policies(&[EffectPolicyPlan {
+            kind: EffectKind::Commit,
+            marker_id: 8,
+            reversibility: EffectReversibility::Irreversible,
+        }])
+        .unwrap();
         let mut irreversible_tx = PendingBusTransaction::new(irreversible).unwrap();
         irreversible_tx.begin().unwrap();
         irreversible_tx
