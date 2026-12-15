@@ -354,9 +354,16 @@ pub enum MemoryReadPurpose {
         address: u16,
     },
     LoadHlAbsoluteAddressLow,
-    LoadHlAbsoluteAddressHigh { low_byte: u8 },
-    LoadHlAbsoluteLow { address: u16 },
-    LoadHlAbsoluteHigh { address: u16, low_byte: u8 },
+    LoadHlAbsoluteAddressHigh {
+        low_byte: u8,
+    },
+    LoadHlAbsoluteLow {
+        address: u16,
+    },
+    LoadHlAbsoluteHigh {
+        address: u16,
+        low_byte: u8,
+    },
     IoPortImmediate {
         direction: IoPortDirection,
         high_address: u8,
