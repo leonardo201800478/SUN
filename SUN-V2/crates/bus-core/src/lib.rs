@@ -1795,8 +1795,7 @@ mod tests {
         BusBoundary, BusOperation, CommitError, CommitPlan, EffectIdentity, EffectKind,
         EffectPolicyPlan, EffectReversibility, EvidenceClass, PendingBusTransaction, SamplePlan,
         StagedCommit, StagedSample, TransactionDescriptor, TransactionError, TransactionKey,
-        TransactionState, WaitBoundary,
-        WaitSource,
+        TransactionState, WaitBoundary, WaitSource,
     };
     use std::cell::Cell;
 
