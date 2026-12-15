@@ -238,7 +238,14 @@ fn admit_deadline_mutation(
 /// Admit a cancellation only when its causal instant is strictly later than
 /// A(E) for the complete profile-declared `deadline_cancel` participant set.
 /// The returned proof can be consumed by `DeadlineBook::request_cancel`.
-pub fn admit_deadline_cancellation(
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "token issuance remains internal until BUS-A07 profile provenance is wired"
+    )
+)]
+pub(crate) fn admit_deadline_cancellation(
     input: AdmissionInput<'_>,
     identity: TemporalIdentity,
     at: MachineTime,
@@ -255,7 +262,14 @@ pub fn admit_deadline_cancellation(
 
 /// Admit a replacement using the independent profile-declared
 /// `deadline_replace` participant set; it does not compose cancel/publish sets.
-pub fn admit_deadline_replacement(
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "token issuance remains internal until BUS-A07 profile provenance is wired"
+    )
+)]
+pub(crate) fn admit_deadline_replacement(
     input: AdmissionInput<'_>,
     identity: TemporalIdentity,
     at: MachineTime,
@@ -502,7 +516,7 @@ mod tests {
             generation: 1,
         };
         let mut book = DeadlineBook::new(4, 4, 4);
-        book.publish(DeadlineRegistration::new(OwnedDeadline {
+        book.publish_for_test(DeadlineRegistration::new(OwnedDeadline {
             identity,
             at: time(50),
         }))
@@ -543,7 +557,7 @@ mod tests {
             generation: 1,
         };
         let mut book = DeadlineBook::new(4, 4, 4);
-        book.publish(DeadlineRegistration::new(OwnedDeadline {
+        book.publish_for_test(DeadlineRegistration::new(OwnedDeadline {
             identity,
             at: time(60),
         }))
@@ -641,7 +655,7 @@ mod tests {
             ..identity
         };
         let mut book = DeadlineBook::new(4, 4, 4);
-        book.publish(DeadlineRegistration::new(OwnedDeadline {
+        book.publish_for_test(DeadlineRegistration::new(OwnedDeadline {
             identity,
             at: time(50),
         }))

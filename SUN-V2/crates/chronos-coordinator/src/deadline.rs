@@ -237,7 +237,8 @@ impl DeadlineBook {
         }
     }
 
-    pub fn publish(&mut self, registration: DeadlineRegistration) -> Result<(), DeadlineError> {
+    #[cfg(test)]
+    fn publish(&mut self, registration: DeadlineRegistration) -> Result<(), DeadlineError> {
         let identity = registration.deadline.identity;
         if registration.microstep > self.max_microsteps {
             return Err(DeadlineError::MicrostepLimitExceeded);
@@ -282,6 +283,15 @@ impl DeadlineBook {
             failure_code: None,
         });
         Ok(())
+    }
+
+    /// Test-only fixture path. Production callers must not bypass admission.
+    #[cfg(test)]
+    pub(crate) fn publish_for_test(
+        &mut self,
+        registration: DeadlineRegistration,
+    ) -> Result<(), DeadlineError> {
+        self.publish(registration)
     }
 
     /// Records a cancellation already admitted by the global causal-admission

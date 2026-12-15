@@ -2005,3 +2005,17 @@ Os registros anteriores neste arquivo que afirmam que produção ainda não pode
 
 ### Próxima unidade após PR #1747
 Concluir admissão de publicação de deadlines com as regras de igualdade `D=P_owner`, microstep e evidência profile-owned; em paralelo, avançar identidade/proveniência tipada sem transformar UNKNOWN em precedência. Depois, avaliar composição temporal serial da primeira máquina SMS; nenhuma agenda física ou microtiming deve ser inventado.
+
+
+## Estado operacional vigente — 15/12/2026, após PR #1747
+
+**main:** `b2e0fe950f5edc5a14207e8c7417d96bf7d8b895`. CI pós-merge #49650321471 SUCCESS.
+
+- **PR #1747 — MERGED:** admissão A(E) para cancelamento/substituição; merge SHA `b2e0fe950f5edc5a14207e8c7417d96bf7d8b895`. `C <= A(E)` rejeitado; `C=D` permanece `IndeterminateCausalOrder` sem binding causal profile-owned.
+- **PR #1748 — OPEN:** hardening da fronteira de API: emissão de proof tokens passa a ser crate-private e publicação bruta de deadlines deixa de ser pública; o caminho fixture-only fica disponível apenas em testes.
+- G2 permanece PARTIAL/OPEN. BUS-A06 snapshot composto, BUS-A07 provenance tipada e BUS-A08 integração completa da admissão/watermark continuam pendentes.
+- Nenhum consumidor externo pode fabricar tokens de cancelamento/substituição; a camada interna ainda não deve ser conectada a runtime até existir profile registry e verificação de watermark/progressos confiáveis.
+- G3 continua em componentes; não existe máquina SMS integrada/executável. G0 local-clone UNKNOWN; ROM/gameplay adiado até runtime SMS executável; SG-1000 posterior à estabilização SMS.
+
+### Próxima unidade
+Implementar identidade/proveniência tipada e fonte confiável do conjunto de participantes por classe/perfil/revisão; incluir validação de consistência entre watermark do estado e do DeadlineBook. Só então integrar publication/cancel/replace admission a mutações de runtime. Preservar `BlockUnresolved` e não inferir causalidade por microstep numérico.
