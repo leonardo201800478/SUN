@@ -1,16 +1,16 @@
 # SUN V2 — estado de trabalho e continuidade
 
-> **ESTADO ATUAL — 15/12/2026:** main `f17b6700e70867c26683955b737ee6727d665776`; PRs #1724–#1729 MERGED; CI pós-merge #49559621055 SUCCESS. R5 / Modelo F e execução serial inicial aprovados. Issue operacional: [#1712](https://github.com/leonardo201800478/SUN/issues/1712).
+> **ESTADO ATUAL — 15/12/2026:** main `4a072548576083e8724387de3990eba691e3a389`; PRs #1724–#1731 MERGED; CI pós-merge #49565391727 em andamento. R5 / Modelo F e execução serial inicial aprovados. Issue operacional: [#1712](https://github.com/leonardo201800478/SUN/issues/1712).
 
-> **GATES PÓS-R5:** G0 local-clone UNKNOWN (GitHub não inspeciona o filesystem Windows); G1 ROM/gameplay ADIADO até existir runtime SMS executável por diretiva do responsável; G2 PARCIAL; G3 EM ANDAMENTO por incrementos de componentes, ainda sem máquina SMS composta; G4–G7 NOT RUN. BUS-A01/A04 corrigidos na #1724; BUS-A02/A03/A05 implementados na #1725; BUS-A06/A07/A08 permanecem abertos. Operações dependentes continuam `BlockUnresolved`. Snapshot/replay composto, gameplay e desempenho integrado não foram validados.
+> **GATES PÓS-R5:** G0 local-clone UNKNOWN (GitHub não inspeciona o filesystem Windows); G1 ROM/gameplay ADIADO até existir runtime SMS executável; G2 PARCIAL; G3 EM ANDAMENTO por incrementos de componentes, sem máquina SMS composta; G4–G7 NOT RUN. BUS-A01/A04 corrigidos na #1724; BUS-A02/A03/A05 implementados na #1725; BUS-A06/A07/A08 permanecem abertos. Operações dependentes continuam `BlockUnresolved`. Snapshot/replay composto, gameplay e desempenho integrado não foram validados.
 
-> **REVISÃO / CI:** PR #1726–#1729 validadas em seus HEADs exatos com fmt, Clippy, testes Windows e build Release SUCCESS; R4 bus probes SUCCESS. PR #1729 HEAD `0533a509f2821fae5b81eaab8ed327ace605e48c`, merge SHA `f17b6700e70867c26683955b737ee6727d665776`, CI pós-merge #49559621055 SUCCESS. Jobs SKIPPED não foram contados como PASS.
+> **REVISÃO / CI:** PR #1726–#1731 validadas em seus HEADs exatos com fmt, Clippy, testes Windows e build Release SUCCESS; R4 bus probes SUCCESS. PR #1731 HEAD `59be31e60e552539bf10a3b4909be96fe594ec96`, merge SHA `4a072548576083e8724387de3990eba691e3a389`; CI pós-merge #49565391727 ainda em andamento no momento desta atualização. Jobs SKIPPED não foram contados como PASS.
 
-> **INCREMENTOS Z80 INTEGRADOS:** #1726 `LD A,(HL)` (0x7E); #1727 `LD A,(BC)` (0x0A); #1728 `LD A,(DE)` (0x1A); #1729 `LD (BC),A` (0x02) e `LD (DE),A` (0x12). A fatia Z80 atual também inclui fetch M1, NOP, `LD A,n`, `LD (HL),A`, `IN A,(n)` e `OUT (n),A`. Isso é um subconjunto incremental, não um Z80 completo.
+> **INCREMENTOS Z80 INTEGRADOS:** #1726 `LD A,(HL)` (0x7E); #1727 `LD A,(BC)` (0x0A); #1728 `LD A,(DE)` (0x1A); #1729 `LD (BC),A` (0x02) e `LD (DE),A` (0x12); #1731 `LD r,n` para A/B/C/D/E/H/L (0x3E/0x06/0x0E/0x16/0x1E/0x26/0x2E). O core continua subconjunto, não Z80 completo.
 
 > **ROM / G1:** não executar ROM, gameplay, captura externa ou campanhas Kenseiden antes de runtime SMS funcional e executável. Até lá, usar testes unitários, integração de subsistemas e fixtures sintéticas. ROM/BIOS nunca são versionadas.
 
-> **HIGIENE:** branches antigas de preparação não devem ser reutilizadas como base; toda nova branch parte do HEAD atual de main. Produção segue em PRs pequenas/coerentes, sem limite artificial de quantidade, integradas após revisão final e checks aplicáveis PASS no HEAD exato.
+> **HIGIENE:** toda nova branch parte do HEAD atual de main. Produção segue em PRs coerentes, sem limite artificial de quantidade, integradas após revisão final e checks aplicáveis PASS no HEAD exato.
 
 > **ARQUIVO HISTÓRICO:** todo o conteúdo a partir do próximo bloco preserva snapshots e decisões antigas para rastreabilidade. Não usar status R1–R5, bloqueios de produção ou próximas ações desses snapshots como estado atual; prevalecem exclusivamente o resumo executivo acima, `PROJECT_INSTRUCTIONS.md`, `ROADMAP.md` e `PRODUCTION_WORKFLOW_20261214.md`.
 
