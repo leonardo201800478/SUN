@@ -1794,7 +1794,8 @@ mod tests {
     use super::{
         BusBoundary, BusOperation, CommitError, CommitPlan, EffectIdentity, EffectKind,
         EffectPolicyPlan, EffectReversibility, EvidenceClass, PendingBusTransaction, SamplePlan,
-        TransactionDescriptor, TransactionError, TransactionKey, TransactionState, WaitBoundary,
+        StagedCommit, StagedSample, TransactionDescriptor, TransactionError, TransactionKey,
+        TransactionState, WaitBoundary,
         WaitSource,
     };
     use std::cell::Cell;
@@ -2093,11 +2094,8 @@ mod tests {
         transaction
             .commit_staged(
                 transaction_key,
-                4,
-                BusBoundary::DeviceSpecific(4),
-                400,
+                StagedCommit::new(4, BusBoundary::DeviceSpecific(4), 400, 0x42),
                 &mut device_state,
-                0x42,
                 |state| {
                     state.push(1);
                     Ok::<(), ()>(())
@@ -2106,11 +2104,8 @@ mod tests {
             .unwrap();
         let failed = transaction.commit_staged(
             transaction_key,
-            9,
-            BusBoundary::DeviceSpecific(9),
-            900,
+            StagedCommit::new(9, BusBoundary::DeviceSpecific(9), 900, 0x43),
             &mut device_state,
-            0x43,
             |state| {
                 state.push(2);
                 Err("staged device failure")
@@ -2135,11 +2130,8 @@ mod tests {
         restored
             .commit_staged(
                 transaction_key,
-                9,
-                BusBoundary::DeviceSpecific(9),
-                900,
+                StagedCommit::new(9, BusBoundary::DeviceSpecific(9), 900, 0x43),
                 &mut device_state,
-                0x43,
                 |state| {
                     state.push(2);
                     Ok::<(), ()>(())
@@ -2162,10 +2154,8 @@ mod tests {
 
         let failed = transaction.sample_staged(
             transaction_key,
-            0,
-            BusBoundary::MemoryReadT3,
+            StagedSample::new(0, BusBoundary::MemoryReadT3, 0x51),
             &mut device_state,
-            0x51,
             |state| {
                 state.push(99);
                 Err::<u64, _>("read-side transform failed")
@@ -2182,10 +2172,8 @@ mod tests {
         let sample = restored
             .sample_staged(
                 transaction_key,
-                0,
-                BusBoundary::MemoryReadT3,
+                StagedSample::new(0, BusBoundary::MemoryReadT3, 0x51),
                 &mut device_state,
-                0x51,
                 |state| {
                     state.push(11);
                     Ok::<u64, ()>(0x5A)
