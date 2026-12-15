@@ -568,11 +568,7 @@ fn z80_loads_accumulator_from_absolute_sms_ram_address() {
     let cartridge = Cartridge::new_linear(vec![0x3A, 0x23, 0xC1]).unwrap();
     let mut ram = [0; SYSTEM_RAM_BYTES];
     ram[0x123] = 0xA9;
-    let mut memory = SmsMemory::new(
-        cartridge,
-        MemoryControl::from_port_value(0),
-        ram,
-    );
+    let mut memory = SmsMemory::new(cartridge, MemoryControl::from_port_value(0), ram);
     let registers = Z80Registers {
         a: 0x55,
         bc: 0x2233,
