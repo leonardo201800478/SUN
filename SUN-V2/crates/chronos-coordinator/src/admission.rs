@@ -603,10 +603,7 @@ mod tests {
         let unconvertible = [
             ParticipantProgress::converted(1, time(10)),
             ParticipantProgress::converted(2, time(20)),
-            ParticipantProgress::unconvertible(
-                3,
-                ProgressConversionError::ProfileMismatch,
-            ),
+            ParticipantProgress::unconvertible(3, ProgressConversionError::ProfileMismatch),
         ];
         assert_eq!(
             admit_deadline_cancellation(
