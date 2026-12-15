@@ -379,9 +379,10 @@ impl Z80BusAdapter {
         )
     }
 
-    /// Apply a device effect at the declared commit edge. The closure must be
-    /// atomic on error. The receipt can be consumed by the CPU only after this
-    /// method returns successfully.
+    /// Apply a caller-owned device effect at the declared commit edge. An
+    /// Err or panic is treated as an ambiguous Failed effect; automatic retry
+    /// and recovery are blocked. Prefer commit_write_staged or
+    /// commit_write_infallible where their contracts fit.
     pub fn commit_write<E, F>(
         &mut self,
         key: TransactionKey,
