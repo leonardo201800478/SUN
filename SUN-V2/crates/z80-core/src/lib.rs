@@ -746,9 +746,9 @@ impl Z80 {
     /// Complete one T-state of a standard memory-read M-cycle granted by CHRONOS.
     ///
     /// The data byte is sampled at the T3 boundary. For LD r,n, PC advances and
-    /// the selected register is updated exactly at that sample. As with M1
-    /// completion, an error after
-    /// a grant is terminal to the coordinator; the grant must not be replayed.
+    /// the selected register is updated exactly at that sample.
+    /// An error after a grant is terminal to the coordinator; the grant must not
+    /// be replayed.
     pub fn complete_memory_read_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
         let Execution::MemoryRead(mut read) = self.execution else {
             return Err(Z80Error::NoInstructionActive);
@@ -2869,5 +2869,3 @@ mod tests {
             assert_eq!(restored.acknowledge_instruction_boundary(), Ok(opcode_byte));
         }
     }
-
-}
