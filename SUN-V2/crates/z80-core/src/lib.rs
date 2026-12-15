@@ -1743,8 +1743,8 @@ fn m1_pins(m1: M1State) -> M1Pins {
 #[cfg(test)]
 mod tests {
     use super::{
-        register_transfer_fields, IoCyclePhase, M1Phase, MemoryReadPhase, MemoryWritePhase, Z80,
-        Z80Action, Z80Error, Z80ExecutionSnapshot, Z80Register8, Z80Registers, Z80TStateInput,
+        IoCyclePhase, M1Phase, MemoryReadPhase, MemoryWritePhase, Z80, Z80Action, Z80Error,
+        Z80ExecutionSnapshot, Z80Register8, Z80Registers, Z80TStateInput, register_transfer_fields,
     };
     use std::cell::Cell;
     use sun_bus_core::{
