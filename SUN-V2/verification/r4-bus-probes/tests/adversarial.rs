@@ -3,7 +3,7 @@ use std::cell::Cell;
 use sun_bus_core::{
     BusBoundary, BusOperation, CommitError, CommitPlan, EffectKind, EffectPolicyPlan,
     EffectReversibility, EvidenceClass, PendingBusTransaction, SamplePlan, TransactionDescriptor,
-    TransactionError, TransactionKey, TransactionState,
+    StagedCommit, TransactionError, TransactionKey, TransactionState,
 };
 use sun_z80_bus_adapter::{AdapterError, Z80BusAdapter};
 use sun_z80_core::{MemoryWritePhase, MemoryWritePins, Z80Action};
@@ -228,11 +228,13 @@ fn bus_a02_staged_failure_is_atomic_and_ambiguous_effect_is_not_replayed() {
 
     let failed = transaction.commit_staged(
         transaction_key,
-        0,
-        BusBoundary::MemoryWriteWrDeassert,
-        0xA100,
+        StagedCommit::new(
+            0,
+            BusBoundary::MemoryWriteWrDeassert,
+            0xA100,
+            0xA201,
+        ),
         &mut device_state,
-        0xA201,
         |state| {
             state.push(0x5A);
             Err("known staged failure")
@@ -250,11 +252,13 @@ fn bus_a02_staged_failure_is_atomic_and_ambiguous_effect_is_not_replayed() {
     restored
         .commit_staged(
             transaction_key,
-            0,
-            BusBoundary::MemoryWriteWrDeassert,
-            0xA100,
+            StagedCommit::new(
+                0,
+                BusBoundary::MemoryWriteWrDeassert,
+                0xA100,
+                0xA201,
+            ),
             &mut device_state,
-            0xA201,
             |state| {
                 state.push(0x5A);
                 Ok::<(), ()>(())
