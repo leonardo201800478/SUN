@@ -4,7 +4,7 @@
 **Status:** production preparation authorized by the owner; G0 in progress; G1 not run; no production code changed by this workflow-hygiene pass.
 **Canonical tracker:** [Issue #1712](https://github.com/leonardo201800478/SUN/issues/1712)
 **R5 publication:** [PR #1711](https://github.com/leonardo201800478/SUN/pull/1711)
-**Main baseline:** `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`
+**Main baseline atual:** `27ee346c5182a2f7c5357f76e453c917dfc68a06` (após merge #1714). **Baseline anterior da preparação:** `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`.
 **Preparation branch:** `production/sms-first-slice-20261214`
 
 ## 1. Current authorization and boundaries
@@ -13,7 +13,7 @@ R5 / Model F was approved by the owner and published to `main` by PR #1711. The 
 
 The owner has now directed repository hygiene and production workflow preparation. This document records that direction, not a new hardware finding or an independent review verdict.
 
-**Review traceability:** PR #1711 records an independent static review PASS for its reviewed head SHA `5f12c87f7a62a64b395453149304dce2893674b4`, plus the applicable CI checks; the PR was merged as `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`. No formal GitHub review submission was recorded, and the complementary comment is not itself a formal review. This does not block G0 preparation. Each production PR must satisfy the review policy and all applicable checks on its exact HEAD before merge; do not count SKIPPED as PASS.
+**Review traceability:** PR #1711 records an independent static review PASS for its reviewed head SHA `5f12c87f7a62a64b395453149304dce2893674b4`, plus the applicable CI checks; the PR was merged as `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`. No formal GitHub review submission was recorded, and the complementary comment is not itself a formal review. This does not block G0 preparation. Because SUN is a solo project, no third-party approval is required. Each production PR receives a documented technical self-review by the owner/assistant and all applicable checks must PASS on its exact HEAD before merge; do not count SKIPPED as PASS.
 
 The following remain binding:
 - BUS-A01/A04 are NOT FIXED in the production adapter. Dependent operations remain `BlockUnresolved` until G2 evidence passes.
@@ -86,30 +86,30 @@ For every production PR:
 2. Run `cargo fmt`, `cargo clippy`, `git diff --check` and tests for the affected subsystem.
 3. Validate the exact PR HEAD SHA; record every workflow/job as PASS, FAIL, BLOCKED, NOT RUN or SKIPPED. SKIPPED is never PASS.
 4. Record ROM/fixture SHA, profile, initial state, inputs, environment, toolchain, command, artifacts and limitations.
-5. Merge only after required checks and reviews pass on the exact HEAD. No direct commits to `main`.
+5. Merge only after the documented technical review and all applicable checks pass on the exact HEAD. No direct commits to `main`.
 6. Do not rewrite validated subsystems without a reproducible defect/regression and causal evidence.
 
 ## 7. G0 — baseline, rollback and disable path
 
 ### Evidência já confirmada no GitHub
 
-- **Main baseline:** `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`; a referência `refs/heads/main` foi consultada e apontava para esse SHA.
-- **Preparation branch:** `production/sms-first-slice-20261214`, criada a partir dessa baseline. A branch contém somente a preparação documental desta PR; não é uma branch com código de produção.
+- **Main baseline inicial:** `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`. Após o merge #1714, a main avançou para `27ee346c5182a2f7c5357f76e453c917dfc68a06`.
+- **Preparation branch:** `production/sms-first-slice-20261214`, criada a partir da baseline anterior `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`. Esta PR permanece documental; não contém código de produção.
 - **R5 publication:** PR #1711 merged no SHA acima.
 - **Rollback de mudanças futuras:** reverter a PR/merge que introduziu a mudança, em PR própria, preservando histórico. Para merge commit, usar revert com o parent principal correto (`git revert -m 1 <merge_sha>`); para squash/commit simples, `git revert <commit_sha>`. Em sequência de dependências, reverter na ordem inversa. Não usar reset destrutivo nem force-push em `main`.
 - **Disable/fail-closed:** nenhuma operação `BlockUnresolved` pode ser despachada. Enquanto não existir um mecanismo de habilitação/desabilitação por operação implementado e testado, a via de desativação é não expor/não chamar a operação e manter o resultado bloqueado; não presumir feature flag global ou bypass implícito. A PR que habilitar cada operação deverá incluir seu próprio caminho de disable e teste de regressão.
-- **Toolchain em main:** `rust-toolchain.toml` ainda fixa Rust **1.99.1**. A PR #1714 propõe Rust **1.100.1** e tem CI PASS no HEAD `ae602b48552bb20d4888b5c693223513a2a9177b`, mas continua sem merge/review formal. G0 não deve declarar toolchain 1.100.1 ativa antes da integração dessa PR; até lá, a toolchain efetiva de main permanece 1.99.1.
+- **Toolchain em main:** PR #1714 foi integrada por squash no commit `27ee346c5182a2f7c5357f76e453c917dfc68a06`; `rust-toolchain.toml` e workflows agora fixam Rust **1.100.1**. No HEAD da PR `ae602b48552bb20d4888b5c693223513a2a9177b`, os quatro workflows aplicáveis concluíram `SUCCESS`: SUN V2 CI, R4 bus adversarial probes, PSG microbenchmarks e temporal benchmarks. Sete jobs no CI principal foram SKIPPED por não aplicabilidade; não são PASS.
 - **Worktree local:** CLEAN **CONFIRMADO pelo responsável** no clone Windows x64, em `main` no SHA `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`. Esta confirmação é evidência local informada pelo responsável, não uma inspeção remota do filesystem.
 
 ### Estado de saída G0
 
-G0 permanece **IN PROGRESS**. Baseline, branch, worktree local limpo e estratégia conservadora de rollback/disable estão documentados. A toolchain 1.100.1 foi instalada lado a lado no Windows x64 e os binários `rustc`, `cargo`, `rustfmt` e `clippy` foram verificados; isso não representa execução local de fmt/Clippy/testes/build. A `main` continua fixando 1.99.1 até a integração da PR #1714. Não iniciar código de produção enquanto a decisão/publicação da toolchain e os demais critérios de saída G0 estiverem pendentes.
+G0 permanece **IN PROGRESS**. Baseline, branch e estratégia conservadora de rollback/disable estão documentados. A toolchain 1.100.1 está integrada na `main`; os binários `rustc`, `cargo`, `rustfmt` e `clippy` foram instalados lado a lado no Windows x64 e verificados, mas isso não representa execução local de fmt/Clippy/testes/build. O clone Windows ainda precisa avançar de `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3` para `27ee346c5182a2f7c5357f76e453c917dfc68a06` por fast-forward e confirmar a toolchain efetiva. Não iniciar código de produção antes de fechar esse item e os demais critérios de saída G0.
 
 ## 8. Current handoff
 
 - Production orchestration issue: #1712.
 - Preparation branch: `production/sms-first-slice-20261214`, created from the exact main merge SHA above.
-- G0 remains IN PROGRESS: rollback/disable policy documented; owner-confirmed clean Windows x64 worktree at the exact main baseline; Rust 1.100.1 binaries installed side-by-side but main still pins 1.99.1; toolchain selection awaits PR #1714 review/merge or explicit owner decision.
+- G0 remains IN PROGRESS: rollback/disable policy documented; Rust 1.100.1 merged into main; Windows x64 clone must fast-forward to `27ee346c5182a2f7c5357f76e453c917dfc68a06` and verify the effective toolchain. No third-party review is required for this solo project.
 - G1 has not run: local ROM/profile/input manifest is still required.
 - No production Rust implementation was performed during repository hygiene.
 - The user's updated project instructions should be reconciled with this workflow before the first implementation PR.
