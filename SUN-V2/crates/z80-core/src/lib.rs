@@ -1789,6 +1789,7 @@ mod tests {
         let mut cpu = Z80::new(Z80Registers {
             pc: 0x1234,
             a: 0,
+            bc: 0,
             hl: 0,
             i: 0xAB,
             r: 0xFE,
@@ -2268,6 +2269,7 @@ mod tests {
         let mut cpu = Z80::new(Z80Registers {
             pc: 0x4567,
             a: 0,
+            bc: 0,
             hl: 0,
             i: 0x12,
             r: 0xFE,
@@ -2288,6 +2290,7 @@ mod tests {
         let mut cpu = Z80::new(Z80Registers {
             pc: 0x1000,
             a: 0,
+            bc: 0,
             hl: 0,
             i: 0x34,
             r: 0x7F,
