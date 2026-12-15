@@ -370,7 +370,12 @@ impl Z80BusAdapter {
             return Err(CommitError::Transaction(TransactionError::InvalidState));
         };
         pending.sample_staged(
-            key, marker_id, boundary, device_state, failure_code, sample_device,
+            key,
+            marker_id,
+            boundary,
+            device_state,
+            failure_code,
+            sample_device,
         )
     }
 
@@ -432,7 +437,13 @@ impl Z80BusAdapter {
             return Err(CommitError::Transaction(TransactionError::InvalidState));
         };
         pending.commit_staged(
-            key, marker_id, boundary, effect_id, device_state, failure_code, apply_effect,
+            key,
+            marker_id,
+            boundary,
+            effect_id,
+            device_state,
+            failure_code,
+            apply_effect,
         )
     }
 
@@ -1062,9 +1073,11 @@ mod tests {
 
         let mut restored = Z80BusAdapter::restore(adapter.snapshot()).unwrap();
         restored.recover_transaction(key, 0x81).unwrap();
-        restored.commit_write(key, 0, BusBoundary::MemoryWriteWrDeassert, 0x8100, || {
-            Ok::<(), ()>(())
-        }).unwrap();
+        restored
+            .commit_write(key, 0, BusBoundary::MemoryWriteWrDeassert, 0x8100, || {
+                Ok::<(), ()>(())
+            })
+            .unwrap();
         restored.complete(key).unwrap();
     }
 
@@ -1086,17 +1099,15 @@ mod tests {
         let mut adapter = Z80BusAdapter::new(0x82, 5);
         let key = adapter.admit_action(action).unwrap();
         let effects = Cell::new(0_u8);
-        let failed = adapter.commit_write(
-            key,
-            0,
-            BusBoundary::MemoryWriteWrDeassert,
-            0x8200,
-            || {
+        let failed =
+            adapter.commit_write(key, 0, BusBoundary::MemoryWriteWrDeassert, 0x8200, || {
                 effects.set(effects.get() + 1);
                 Err("ambiguous device failure")
-            },
-        );
-        assert!(matches!(failed, Err(CommitError::Effect("ambiguous device failure"))));
+            });
+        assert!(matches!(
+            failed,
+            Err(CommitError::Effect("ambiguous device failure"))
+        ));
 
         let mut restored = Z80BusAdapter::restore(adapter.snapshot()).unwrap();
         assert_eq!(
