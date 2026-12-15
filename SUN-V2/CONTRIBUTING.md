@@ -1,9 +1,9 @@
-# SUN V2 Contribution Policy — Draft
-**Status:** Proposal only. The existing repository license remains in force until a separate activation PR is approved and merged.
+# SUN V2 Contribution Policy
+**Status:** Effective 2026-12-15. Contributions to SUN V2 are governed by `SUN-V2/LICENSE` when expressly submitted and accepted under this policy.
 
 ## Before submitting
 
-By submitting a pull request after SUN-CNR becomes effective, you must confirm
+By submitting a pull request, you must confirm
 that:
 
 1. You created the contribution or have sufficient rights to submit it.
@@ -35,8 +35,6 @@ Do not submit:
 Preserve upstream copyright and license notices. Ask maintainers before
 introducing a new dependency or vendoring third-party code.
 
-## Current transition
+## Applicable license
 
-Until SUN-CNR is formally activated, the repository's existing MIT license
-notices and package metadata remain applicable. This draft contribution policy
-does not retroactively change the terms governing earlier submissions.
+Contributions expressly submitted and accepted for SUN V2 on or after 2026-12-15 are licensed under `SUN-V2/LICENSE`, subject to the contributor's rights and this policy. Submission does not transfer copyright ownership or grant the Licensor a general right to relicense the contribution. Earlier submissions and copies remain governed by the terms under which they were originally distributed. Third-party materials remain under their own licenses.
