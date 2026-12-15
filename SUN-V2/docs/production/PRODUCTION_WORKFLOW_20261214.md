@@ -200,7 +200,7 @@ PR [#1725](https://github.com/leonardo201800478/SUN/pull/1725), branch `producti
 
 Testes sintéticos unitários, integração da bridge e probes adversariais cobrem atomicidade staged, resultado ambíguo, políticas de reversibilidade, autorização do owner e retomada do sufixo. Nenhum teste com ROM, captura externa, benchmark ou microtiming foi executado.
 
-BUS-A02/A03/A05 são candidatos de implementação nesta PR; a disposição final depende dos checks aplicáveis PASS no HEAD exato. BUS-A06/A07/A08 continuam abertos, portanto G2 permanece aberto e `BlockUnresolved` continua obrigatório onde aplicável.
+BUS-A02/A03/A05 foram implementados e integrados pela PR #1725 nos escopos e contratos descritos acima; os checks aplicáveis passaram no HEAD validado. BUS-A06/A07/A08 continuam abertos, portanto G2 permanece parcial e `BlockUnresolved` continua obrigatório onde aplicável.
 
 
 ## 12. Estado de construção após PR #1729 — 2026-12-15
