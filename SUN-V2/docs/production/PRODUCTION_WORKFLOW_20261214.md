@@ -1,11 +1,11 @@
 # SUN V2 — production workflow / SMS first vertical slice
 
-**Updated:** 2026-12-14
+**Updated:** 2026-12-15
 **Status:** production preparation authorized by the owner; G0 in progress; G1 not run; no production code changed by this workflow-hygiene pass.
 **Canonical tracker:** [Issue #1712](https://github.com/leonardo201800478/SUN/issues/1712)
 **R5 publication:** [PR #1711](https://github.com/leonardo201800478/SUN/pull/1711)
-**Main baseline atual:** `27ee346c5182a2f7c5357f76e453c917dfc68a06` (após merge #1714). **Baseline anterior da preparação:** `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`.
-**Preparation branch:** `production/sms-first-slice-20261214`
+**Main baseline atual:** `b70f99139d9afb482537f77b72faca6094d4902a` (após merge #1720; #1714 já integrou Rust 1.100.1). **Baseline anterior:** `27ee346c5182a2f7c5357f76e453c917dfc68a06`.
+**Production branch atual:** `production/sms-first-slice-20261215` (criada diretamente do HEAD atual de main). A branch `production/sms-first-slice-20261214` é histórica e não deve receber novas alterações.
 
 ## 1. Current authorization and boundaries
 
@@ -113,3 +113,19 @@ G0 permanece **IN PROGRESS**. Baseline, branch e estratégia conservadora de rol
 - G1 has not run: local ROM/profile/input manifest is still required.
 - No production Rust implementation was performed during repository hygiene.
 - The user's updated project instructions should be reconciled with this workflow before the first implementation PR.
+
+
+## 9. Addendum — current baseline and execution handoff (2026-12-15)
+
+This addendum supersedes earlier baseline/branch references above where they conflict.
+
+- **Current main:** b70f99139d9afb482537f77b72faca6094d4902a (PR #1720 merge).
+- **CI on exact main SHA:** SUN V2 CI run #49444331647 = success; PSG microbenchmarks run #49444331797 = success; combined status Rust quality and unit regression = success. These are repository checks, not G0 local-clone evidence or SMS gameplay validation.
+- **Toolchain:** Rust 1.100.1 is pinned in rust-toolchain.toml.
+- **Canonical production branch:** production/sms-first-slice-20261215, created directly from the exact main SHA above. The older production/sms-first-slice-20261214 branch is historical and must not receive new production commits.
+- **G0 remains IN PROGRESS:** remote baseline, branch, rollback and toolchain pin are established. The Windows clone still needs a clean fast-forward to the current main SHA and local verification of rustc, cargo, rustfmt, and clippy. Remote GitHub access cannot prove the local worktree state.
+- **G1 remains NOT RUN:** local Kenseiden ROM identity, effective SMS hardware profile, reset/initial state, frame-indexed input sequence, checkpoints and operation map remain to be confirmed. The recorded ROM size/hash are expected identity values, not a fresh local verification.
+- **G2 remains BLOCKED / NOT RUN:** BUS-A01/A04 are not fixed in the production Rust adapter. Keep dependent operations BlockUnresolved.
+- **G3–G7 remain NOT RUN.** No production emulation code has been added by this documentation update.
+
+Next action: complete the Windows local verification and G1 ROM/profile manifest before enabling implementation work. No ROM/BIOS is to be committed.

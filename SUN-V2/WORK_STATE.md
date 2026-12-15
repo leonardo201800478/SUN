@@ -1,6 +1,6 @@
 # SUN V2 — estado de trabalho e continuidade
 
-> **ESTADO ATUAL — 15/12/2026:** R5 / Modelo F aprovado e publicado na `main` pela PR #1711 (`7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`). PR #1714 foi integrada por squash; novo HEAD de `main`: `27ee346c5182a2f7c5357f76e453c917dfc68a06`, com Rust 1.100.1 pinado. PR #1713 contém a reconciliação documental pós-R5 e segue em validação. Issue operacional: [#1712](https://github.com/leonardo201800478/SUN/issues/1712). Workflow canônico: [PRODUCTION_WORKFLOW_20261214.md](docs/production/PRODUCTION_WORKFLOW_20261214.md).
+> **ESTADO ATUAL — 15/12/2026:** R5 / Modelo F aprovado pela PR #1711; PR #1714 integrou Rust 1.100.1; PR #1720 publicou SUN-CNR 1.0 para materiais cobertos da V2. HEAD atual de main: b70f99139d9afb482537f77b72faca6094d4902a. A CI principal (#49444331647) e o PSG microbenchmarks (#49444331797) do push nesse SHA concluíram success. Issue operacional: [#1712](https://github.com/leonardo201800478/SUN/issues/1712). Branch canônica atual: production/sms-first-slice-20261215, criada diretamente do HEAD atual.
 
 > **GATES PÓS-R5:** G0 IN PROGRESS (baseline/toolchain integradas; clone Windows ainda precisa fast-forward e verificação); G1 NOT RUN; G2 BLOCKED / NOT RUN; G3–G7 NOT RUN. BUS-A01/A04 continuam NOT FIXED no adapter Rust e operações dependentes permanecem `BlockUnresolved`. W05 PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 candidate-local. Snapshot/replay integral NOT IMPLEMENTED / BLOCKED. P-F não prototipado/medido; C16 sintético não demonstra runtime, gameplay ou performance.
 
@@ -9,6 +9,8 @@
 > **HIGIENE:** sete PRs Draft de pesquisa (#1676–#1680, #1682 e #1709) foram fechadas sem merge; branches e evidências preservadas. Nenhuma issue aberta foi fechada em massa. A triagem e o roteamento de backlog estão na issue #1712 e nos comentários de atualização das issues críticas.
 
 > **Baseline de produção:** main `27ee346c5182a2f7c5357f76e453c917dfc68a06`. O clone Windows foi confirmado anteriormente em `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3` e ainda precisa de `git pull --ff-only origin main` e verificação local. Nenhum código de produção CHRONOS/V2 foi alterado nesta etapa documental.
+
+> **ATUALIZAÇÃO DE BASELINE — 15/12/2026:** o estado histórico abaixo que menciona 27ee346c5182a2f7c5357f76e453c917dfc68a06 foi supersedido pelo merge da PR #1720. A baseline atual é b70f99139d9afb482537f77b72faca6094d4902a. A branch anterior production/sms-first-slice-20261214 deriva de uma base anterior e não deve receber novas alterações de produção; usar production/sms-first-slice-20261215. G0 permanece IN PROGRESS até o clone Windows sincronizar por fast-forward e confirmar árvore limpa/toolchain; G1 NOT RUN; G2 BLOCKED por BUS-A01/A04; G3–G7 NOT RUN.
 
 > **ARQUIVO HISTÓRICO:** todo o conteúdo a partir do próximo bloco preserva snapshots e decisões antigas para rastreabilidade. Não usar status R1–R5, bloqueios de produção ou próximas ações desses snapshots como estado atual; prevalecem exclusivamente o resumo executivo acima, `PROJECT_INSTRUCTIONS.md`, `ROADMAP.md` e `PRODUCTION_WORKFLOW_20261214.md`.
 
