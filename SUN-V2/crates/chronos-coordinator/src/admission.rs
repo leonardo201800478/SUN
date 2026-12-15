@@ -181,11 +181,13 @@ pub fn calculate_admission_frontier(
 
     let mut maximum = None;
     for owner in expected {
-        let participant = input
+        let Some(participant) = input
             .participants
             .iter()
             .find(|item| item.owner == *owner)
-            .expect("complete participant set was validated");
+        else {
+            return Err(AdmissionError::Blocked);
+        };
         let progress = participant.common_progress.map_err(|reason| {
             AdmissionError::IndeterminateCausalOrder {
                 owner: *owner,
@@ -195,10 +197,12 @@ pub fn calculate_admission_frontier(
         maximum = Some(maximum.map_or(progress, |current: MachineTime| current.max(progress)));
     }
 
-    let mut value = maximum.expect("non-empty participant set was validated");
+    let Some(mut value) = maximum else {
+        return Err(AdmissionError::Blocked);
+    };
     let mut watermark_contributed = false;
     if let Some(watermark) = input.watermark {
-        if watermark > value {
+        if watermark >= value {
             value = watermark;
             watermark_contributed = true;
         }
