@@ -557,7 +557,7 @@ mod tests {
             generation: 1,
         };
         let mut book = DeadlineBook::new(4, 4, 4);
-        book.publish(DeadlineRegistration::new(OwnedDeadline {
+        book.publish_for_test(DeadlineRegistration::new(OwnedDeadline {
             identity,
             at: time(60),
         }))
@@ -655,7 +655,7 @@ mod tests {
             ..identity
         };
         let mut book = DeadlineBook::new(4, 4, 4);
-        book.publish(DeadlineRegistration::new(OwnedDeadline {
+        book.publish_for_test(DeadlineRegistration::new(OwnedDeadline {
             identity,
             at: time(50),
         }))
