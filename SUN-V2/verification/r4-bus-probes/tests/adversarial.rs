@@ -2,8 +2,8 @@ use std::cell::Cell;
 
 use sun_bus_core::{
     BusBoundary, BusOperation, CommitError, CommitPlan, EffectKind, EffectPolicyPlan,
-    EffectReversibility, EvidenceClass, PendingBusTransaction, SamplePlan, TransactionDescriptor,
-    StagedCommit, TransactionError, TransactionKey, TransactionState,
+    EffectReversibility, EvidenceClass, PendingBusTransaction, SamplePlan, StagedCommit,
+    TransactionDescriptor, TransactionError, TransactionKey, TransactionState,
 };
 use sun_z80_bus_adapter::{AdapterError, Z80BusAdapter};
 use sun_z80_core::{MemoryWritePhase, MemoryWritePins, Z80Action};
@@ -228,12 +228,7 @@ fn bus_a02_staged_failure_is_atomic_and_ambiguous_effect_is_not_replayed() {
 
     let failed = transaction.commit_staged(
         transaction_key,
-        StagedCommit::new(
-            0,
-            BusBoundary::MemoryWriteWrDeassert,
-            0xA100,
-            0xA201,
-        ),
+        StagedCommit::new(0, BusBoundary::MemoryWriteWrDeassert, 0xA100, 0xA201),
         &mut device_state,
         |state| {
             state.push(0x5A);
@@ -252,12 +247,7 @@ fn bus_a02_staged_failure_is_atomic_and_ambiguous_effect_is_not_replayed() {
     restored
         .commit_staged(
             transaction_key,
-            StagedCommit::new(
-                0,
-                BusBoundary::MemoryWriteWrDeassert,
-                0xA100,
-                0xA201,
-            ),
+            StagedCommit::new(0, BusBoundary::MemoryWriteWrDeassert, 0xA100, 0xA201),
             &mut device_state,
             |state| {
                 state.push(0x5A);
