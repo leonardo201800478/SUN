@@ -7,8 +7,9 @@
 
 use sun_bus_core::{
     BusBoundary, BusOperation, BusSample, BusTransactionSnapshot, CommitError, CommitPlan,
-    CommitReceipt, EvidenceClass, PendingBusTransaction, TransactionDescriptor, TransactionError,
-    TransactionKey, WaitBoundary, WaitObservation, WaitSource,
+    CommitReceipt, EvidenceClass, PendingBusTransaction, StagedCommit, StagedSample,
+    TransactionDescriptor, TransactionError, TransactionKey, WaitBoundary, WaitObservation,
+    WaitSource,
 };
 use sun_z80_core::{M1Phase, Z80Action};
 
@@ -342,9 +343,38 @@ impl Z80BusAdapter {
             .map_err(AdapterError::Ledger)
     }
 
-    /// Apply a device effect at the declared commit edge. The closure must be
-    /// atomic on error. The receipt can be consumed by the CPU only after this
-    /// method returns successfully.
+    /// Stage a device read against a cloned device state. A failed transform
+    /// leaves the device untouched and requires explicit owner recovery.
+    pub fn sample_read_staged<S, E, F>(
+        &mut self,
+        key: TransactionKey,
+        staged: StagedSample,
+        device_state: &mut S,
+        sample_device: F,
+    ) -> Result<BusSample, CommitError<E>>
+    where
+        S: Clone,
+        F: FnOnce(&mut S) -> Result<u64, E>,
+    {
+        if self.pending_key != Some(key) {
+            return Err(CommitError::Transaction(TransactionError::StaleTransaction));
+        }
+        if !matches!(
+            self.pending_operation,
+            Some(BusOperation::OpcodeFetch | BusOperation::MemoryRead | BusOperation::IoRead)
+        ) {
+            return Err(CommitError::Transaction(TransactionError::InvalidState));
+        }
+        let Some(pending) = self.pending.as_mut() else {
+            return Err(CommitError::Transaction(TransactionError::InvalidState));
+        };
+        pending.sample_staged(key, staged, device_state, sample_device)
+    }
+
+    /// Apply a caller-owned device effect at the declared commit edge. An
+    /// Err or panic is treated as an ambiguous Failed effect; automatic retry
+    /// and recovery are blocked. Prefer commit_write_staged or
+    /// commit_write_infallible where their contracts fit.
     pub fn commit_write<E, F>(
         &mut self,
         key: TransactionKey,
@@ -371,6 +401,98 @@ impl Z80BusAdapter {
         pending.commit_with(key, marker_id, boundary, effect_id, apply_effect)
     }
 
+    /// Commit one infallible, indivisible device effect. Multi-step or
+    /// fallible device updates must use staged state or separate effect markers.
+    pub fn commit_write_infallible<F>(
+        &mut self,
+        key: TransactionKey,
+        marker_id: u8,
+        boundary: BusBoundary,
+        effect_id: u64,
+        apply_effect: F,
+    ) -> Result<CommitReceipt, CommitError<core::convert::Infallible>>
+    where
+        F: FnOnce(),
+    {
+        if self.pending_key != Some(key) {
+            return Err(CommitError::Transaction(TransactionError::StaleTransaction));
+        }
+        if !matches!(
+            self.pending_operation,
+            Some(BusOperation::MemoryWrite | BusOperation::IoWrite)
+        ) {
+            return Err(CommitError::Transaction(TransactionError::InvalidState));
+        }
+        let Some(pending) = self.pending.as_mut() else {
+            return Err(CommitError::Transaction(TransactionError::InvalidState));
+        };
+        pending.commit_infallible(key, marker_id, boundary, effect_id, apply_effect)
+    }
+
+    /// Stage a write against cloned device state and publish it with the
+    /// COMMIT receipt only after every subeffect succeeds.
+    pub fn commit_write_staged<S, E, F>(
+        &mut self,
+        key: TransactionKey,
+        staged: StagedCommit,
+        device_state: &mut S,
+        apply_effect: F,
+    ) -> Result<CommitReceipt, CommitError<E>>
+    where
+        S: Clone,
+        F: FnOnce(&mut S) -> Result<(), E>,
+    {
+        if self.pending_key != Some(key) {
+            return Err(CommitError::Transaction(TransactionError::StaleTransaction));
+        }
+        if !matches!(
+            self.pending_operation,
+            Some(BusOperation::MemoryWrite | BusOperation::IoWrite)
+        ) {
+            return Err(CommitError::Transaction(TransactionError::InvalidState));
+        }
+        let Some(pending) = self.pending.as_mut() else {
+            return Err(CommitError::Transaction(TransactionError::InvalidState));
+        };
+        pending.commit_staged(key, staged, device_state, apply_effect)
+    }
+
+    /// Fail the active transaction without discarding its applied prefix.
+    pub fn fail_transaction(
+        &mut self,
+        key: TransactionKey,
+        owner: u64,
+        failure_code: u16,
+    ) -> Result<(), AdapterError> {
+        self.validate_pending_key(key)?;
+        if owner != self.owner {
+            return Err(AdapterError::Ledger(TransactionError::OwnerMismatch));
+        }
+        self.pending
+            .as_mut()
+            .ok_or(AdapterError::NoPendingTransaction)?
+            .fail(failure_code)
+            .map_err(AdapterError::Ledger)
+    }
+
+    /// Explicit recovery is owner-authorized and resumes only the pending suffix.
+    /// It does not execute an effect; the owner must submit the next marker.
+    pub fn recover_transaction(
+        &mut self,
+        key: TransactionKey,
+        owner: u64,
+    ) -> Result<(), AdapterError> {
+        self.validate_pending_key(key)?;
+        if owner != self.owner {
+            return Err(AdapterError::Ledger(TransactionError::OwnerMismatch));
+        }
+        self.pending
+            .as_mut()
+            .ok_or(AdapterError::NoPendingTransaction)?
+            .recover(owner)
+            .map_err(AdapterError::Ledger)
+    }
+
     /// Complete the transaction after the CPU has consumed its sample/receipt.
     pub fn complete(&mut self, key: TransactionKey) -> Result<(), AdapterError> {
         self.validate_pending_key(key)?;
@@ -388,7 +510,10 @@ impl Z80BusAdapter {
         Ok(())
     }
 
-    pub fn cancel(&mut self, key: TransactionKey) -> Result<(), AdapterError> {
+    /// Local ledger cancellation test hook. Production cancellation stays
+    /// unavailable until a coordinator supplies the global A(E) admission.
+    #[cfg(test)]
+    pub(crate) fn cancel(&mut self, key: TransactionKey) -> Result<(), AdapterError> {
         self.validate_pending_key(key)?;
         let terminal = {
             let pending = self
@@ -539,7 +664,8 @@ mod tests {
     use super::{AdapterError, Z80BusAdapter};
     use std::cell::Cell;
     use sun_bus_core::{
-        BusBoundary, CommitPlan, EvidenceClass, TransactionKey, WaitBoundary, WaitSource,
+        BusBoundary, CommitError, CommitPlan, EvidenceClass, TransactionError, TransactionKey,
+        WaitBoundary, WaitSource,
     };
     use sun_z80_core::{
         IoCyclePhase, IoReadPins, IoWritePins, M1Phase, M1Pins, MemoryWritePhase, Z80, Z80Action,
@@ -930,5 +1056,92 @@ mod tests {
             ),
             Err(AdapterError::StaleKey)
         );
+    }
+    #[test]
+    fn adapter_explicit_failure_recovery_resumes_only_pending_effect() {
+        let action = Z80Action::MemoryWrite(sun_z80_core::MemoryWritePins {
+            transaction_id: 81,
+            phase: MemoryWritePhase::T3,
+            address: 0xC081,
+            data: 0x81,
+            m1_n: true,
+            mreq_n: false,
+            rd_n: true,
+            wr_n: false,
+            rfsh_n: true,
+            wait_sample: false,
+            commit_boundary: true,
+        });
+        let mut adapter = Z80BusAdapter::new(0x81, 5);
+        let key = adapter.admit_action(action).unwrap();
+        assert_eq!(
+            adapter.fail_transaction(key, 0x82, 0x8101),
+            Err(AdapterError::Ledger(TransactionError::OwnerMismatch))
+        );
+        adapter.fail_transaction(key, 0x81, 0x8101).unwrap();
+
+        assert_eq!(adapter.admit_action(action), Ok(key));
+        assert!(matches!(
+            adapter.commit_write(key, 0, BusBoundary::MemoryWriteWrDeassert, 0x8100, || {
+                Ok::<(), ()>(())
+            }),
+            Err(CommitError::Transaction(TransactionError::InvalidState))
+        ));
+        assert_eq!(
+            adapter.recover_transaction(key, 0x82),
+            Err(AdapterError::Ledger(TransactionError::OwnerMismatch))
+        );
+
+        let mut restored = Z80BusAdapter::restore(adapter.snapshot()).unwrap();
+        restored.recover_transaction(key, 0x81).unwrap();
+        restored
+            .commit_write(key, 0, BusBoundary::MemoryWriteWrDeassert, 0x8100, || {
+                Ok::<(), ()>(())
+            })
+            .unwrap();
+        restored.complete(key).unwrap();
+    }
+
+    #[test]
+    fn adapter_ambiguous_effect_failure_blocks_retry_and_recovery_after_restore() {
+        let action = Z80Action::MemoryWrite(sun_z80_core::MemoryWritePins {
+            transaction_id: 82,
+            phase: MemoryWritePhase::T3,
+            address: 0xC082,
+            data: 0x82,
+            m1_n: true,
+            mreq_n: false,
+            rd_n: true,
+            wr_n: false,
+            rfsh_n: true,
+            wait_sample: false,
+            commit_boundary: true,
+        });
+        let mut adapter = Z80BusAdapter::new(0x82, 5);
+        let key = adapter.admit_action(action).unwrap();
+        let effects = Cell::new(0_u8);
+        let failed =
+            adapter.commit_write(key, 0, BusBoundary::MemoryWriteWrDeassert, 0x8200, || {
+                effects.set(effects.get() + 1);
+                Err("ambiguous device failure")
+            });
+        assert!(matches!(
+            failed,
+            Err(CommitError::Effect("ambiguous device failure"))
+        ));
+
+        let mut restored = Z80BusAdapter::restore(adapter.snapshot()).unwrap();
+        assert_eq!(
+            restored.recover_transaction(key, 0x82),
+            Err(AdapterError::Ledger(TransactionError::AmbiguousEffect))
+        );
+        assert!(matches!(
+            restored.commit_write(key, 0, BusBoundary::MemoryWriteWrDeassert, 0x8200, || {
+                effects.set(effects.get() + 1);
+                Ok::<(), ()>(())
+            }),
+            Err(CommitError::Transaction(TransactionError::InvalidState))
+        ));
+        assert_eq!(effects.get(), 1);
     }
 }

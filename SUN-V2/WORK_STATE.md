@@ -1968,3 +1968,21 @@ Nenhuma alteração Rust, R1/R2 ou produção CHRONOS/V2 nesta atualização doc
 ## Atualização vigente de gates — 14/12/2026
 
 Base main desta atualização, após PR #1698 e antes da PR #1697: `4eb1c6ffa0a1e99ca3aeb0975477550bd3009436`. PR #1697 atualiza o closeout documental. R4 está CLOSED — APPROVED WITH ACCEPTED LIMITATIONS; R5 está IN PROGRESS — NOT APPROVED. N02 é aceita apenas no escopo dos casos PSG/VDP testados. BUS-A01/A04 permanecem gaps reproduzidos e não corrigidos; os critérios R5 e restrições `BlockUnresolved` estão na matriz de precondições. Nenhuma produção CHRONOS/V2 antes da aprovação formal de R5. Os estados mais antigos neste registro são snapshots históricos e ficam supersedidos por este bloco e pelo cabeçalho operacional.
+## Estado operacional vigente — 15/12/2026
+
+**Base main:** `5bacb6014aa3cbe103f96335b3c4486c9caab44e`. R5 está aprovado; Modelo F e execução serial inicial permanecem vigentes. A produção Rust foi iniciada em branch/PR, sem alteração direta em main.
+
+### G2 — estado de implementação
+
+- **BUS-A01 / BUS-A04:** corrigidos e integrados pela PR #1724.
+- **BUS-A02 / BUS-A03 / BUS-A05:** implementação candidata na PR #1725, branch `production/bus-effects-recovery-20261215-r1`.
+  - BUS-A02: APIs staged para SAMPLE/COMMIT publicam estado e marcador somente após sucesso; caminho infallible é explícito para efeito único; erro/panic em caminho caller-owned é tratado como ambíguo e bloqueia replay automático.
+  - BUS-A03: política tipada por marcador Reversible/Irreversible/Unknown. UNKNOWN bloqueia cancelamento. A autorização temporal global A(E) continua necessária e não está implementada por este contrato local.
+  - BUS-A05: fail/recover explícitos e autorizados pelo owner; recovery reabre somente o controle para o próximo marcador pendente; efeito ambíguo não admite recovery automático.
+- **BUS-A06 / BUS-A07 / BUS-A08:** permanecem abertos. G2 não está fechado; snapshot composto, identidade/proveniência tipada e coordenação global A(E) continuam pendentes. Não liberar operações dependentes.
+
+### Regra de validação com ROM
+
+Testes com ROM só começam depois de existir runtime SMS funcional e executável, capaz de iniciar e executar jogos. Até lá, usar exclusivamente testes unitários, integração de subsistemas e fixtures sintéticas. Não executar campanhas de gameplay/capturas externas nem preparar manifests de ROM como pré-requisito. Nunca versionar ROM/BIOS.
+
+Os registros anteriores neste arquivo que afirmam que produção ainda não pode começar ou que ROM/G1 bloqueia a codificação são históricos e estão supersedidos por este estado e pela diretiva do responsável.

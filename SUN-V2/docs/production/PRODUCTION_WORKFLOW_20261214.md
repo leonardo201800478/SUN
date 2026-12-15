@@ -167,3 +167,34 @@ Portanto, a parte de ROM do antigo G1 fica **ADIADA** até o runtime SMS estar e
 - Nenhum teste com ROM, gameplay, benchmark ou captura externa foi executado.
 
 A correção desses dois findings não fecha G2 inteiro: BUS-A02/A03/A05/A06/A07/A08 e as integrações correspondentes continuam separados e não podem ser marcados PASS por inferência. Não liberar operações que ainda dependam desses contratos.
+## 12. Implementação BUS-A02 / BUS-A03 / BUS-A05 — 15/12/2026
+
+PR [#1725](https://github.com/leonardo201800478/SUN/pull/1725), branch `production/bus-effects-recovery-20261215-r1`, avança os contratos de efeitos e recuperação no Rust de produção.
+
+### BUS-A02 — atomicidade e falha ambígua
+
+- `sample_staged` e `commit_staged` transformam clone do estado do dispositivo; o estado original e o registro do marcador são publicados somente após sucesso.
+- Erro/panic durante staging mantém o estado original intacto, registra Failed e exige recuperação explícita do owner.
+- `commit_infallible` / `commit_write_infallible` explicitam o contrato de um efeito único, infalível e indivisível. Panic continua ambíguo.
+- Os caminhos caller-owned genéricos não alegam atomicidade: Err/panic registra efeito ambíguo e bloqueia retry/recovery automático.
+- O caminho de escrita de `sms-memory` usa a API infallible. Dispositivos com múltiplos efeitos ou sem transformação staged segura permanecem `BlockUnresolved` até contrato específico.
+
+### BUS-A03 — política por marcador
+
+- Cada marcador SAMPLE/COMMIT pode declarar `Reversible`, `Irreversible` ou `Unknown`; a configuração deve cobrir exatamente os marcadores do descritor.
+- Cancelamento local após efeitos reversíveis é permitido; efeito irreversível retorna `LateInput`; UNKNOWN retorna `Blocked`.
+- Descritores legados não inferem irreversibilidade de todo COMMIT: commits sem política explícita permanecem UNKNOWN.
+- Esta política é local ao efeito. A(E) global e a composição de participantes ainda são responsabilidade do coordenador; BUS-A08 permanece aberto. Não liberar cancelamento de máquina sem essa autorização.
+
+### BUS-A05 — falha e recovery
+
+- Adapter e bridge expõem comandos distintos de falha e recovery, ambos owner-authorized.
+- Falha conhecida preserva o prefixo aplicado e o sufixo pendente. Retry idêntico não equivale a recovery.
+- Recovery apenas reabre o controle; o owner precisa submeter o próximo marcador pendente.
+- Falha com efeito ambíguo bloqueia recovery automático, inclusive após snapshot/restore.
+
+### Evidência e limites
+
+Testes sintéticos unitários, integração da bridge e probes adversariais cobrem atomicidade staged, resultado ambíguo, políticas de reversibilidade, autorização do owner e retomada do sufixo. Nenhum teste com ROM, captura externa, benchmark ou microtiming foi executado.
+
+BUS-A02/A03/A05 são candidatos de implementação nesta PR; a disposição final depende dos checks aplicáveis PASS no HEAD exato. BUS-A06/A07/A08 continuam abertos, portanto G2 permanece aberto e `BlockUnresolved` continua obrigatório onde aplicável.

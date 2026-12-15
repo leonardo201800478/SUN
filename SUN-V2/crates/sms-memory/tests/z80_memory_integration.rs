@@ -85,9 +85,8 @@ fn execute_one_instruction(memory: &mut SmsMemory, bridge: &mut Z80ChronosBridge
                 let effect_id = (u64::from(pins.address) << 8) | u64::from(pins.data);
                 input.memory_commit = Some(
                     bridge
-                        .commit_write(grant, effect_id, || {
+                        .commit_write_infallible(grant, effect_id, || {
                             memory.write(pins.address, pins.data);
-                            Ok::<(), ()>(())
                         })
                         .expect("exactly-once memory write"),
                 );

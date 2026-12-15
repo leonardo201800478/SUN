@@ -44,6 +44,82 @@ pub enum EvidenceClass {
     Unknown,
 }
 
+/// Effect stream to which a declared marker belongs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EffectKind {
+    Sample,
+    Commit,
+}
+
+/// Operation-specific cancellation policy for one marker.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EffectReversibility {
+    Reversible,
+    Irreversible,
+    Unknown,
+}
+
+/// Reversibility declaration bound to a marker identity.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EffectPolicyPlan {
+    pub kind: EffectKind,
+    pub marker_id: u8,
+    pub reversibility: EffectReversibility,
+}
+
+/// Identifies an effect whose external outcome may be ambiguous.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EffectIdentity {
+    pub kind: EffectKind,
+    pub marker_id: u8,
+}
+
+/// Parameters for a staged SAMPLE effect.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StagedSample {
+    pub marker_id: u8,
+    pub boundary: BusBoundary,
+    pub failure_code: u16,
+}
+
+impl StagedSample {
+    pub const fn new(marker_id: u8, boundary: BusBoundary, failure_code: u16) -> Self {
+        Self {
+            marker_id,
+            boundary,
+            failure_code,
+        }
+    }
+}
+
+/// Parameters for a staged COMMIT effect.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StagedCommit {
+    pub marker_id: u8,
+    pub boundary: BusBoundary,
+    pub effect_id: u64,
+    pub failure_code: u16,
+}
+
+impl StagedCommit {
+    pub const fn new(
+        marker_id: u8,
+        boundary: BusBoundary,
+        effect_id: u64,
+        failure_code: u16,
+    ) -> Self {
+        Self {
+            marker_id,
+            boundary,
+            effect_id,
+            failure_code,
+        }
+    }
+}
+
+/// Reserved failure code for effects whose external outcome is ambiguous.
+pub const AMBIGUOUS_EFFECT_FAILURE_CODE: u16 = u16::MAX;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SamplePlan {
     pub marker_id: u8,
@@ -82,6 +158,8 @@ pub struct TransactionDescriptor {
     sample_count: u8,
     commit_count: u8,
     cancellable_after_sample: bool,
+    sample_reversibility: [Option<EffectReversibility>; MAX_MARKERS],
+    commit_reversibility: [Option<EffectReversibility>; MAX_MARKERS],
 }
 
 impl TransactionDescriptor {
@@ -151,7 +229,81 @@ impl TransactionDescriptor {
             sample_count: sample_plans.len() as u8,
             commit_count: commit_plans.len() as u8,
             cancellable_after_sample,
+            sample_reversibility: std::array::from_fn(|index| {
+                (index < sample_plans.len()).then_some(if cancellable_after_sample {
+                    EffectReversibility::Reversible
+                } else {
+                    EffectReversibility::Unknown
+                })
+            }),
+            commit_reversibility: std::array::from_fn(|index| {
+                (index < commit_plans.len()).then_some(EffectReversibility::Unknown)
+            }),
         })
+    }
+
+    /// Attach a complete per-marker reversibility contract. Every declared
+    /// SAMPLE and COMMIT marker must appear exactly once.
+    pub fn with_effect_policies(
+        mut self,
+        policies: &[EffectPolicyPlan],
+    ) -> Result<Self, TransactionError> {
+        let expected = self.sample_count as usize + self.commit_count as usize;
+        if policies.len() != expected {
+            return Err(TransactionError::InvalidDescriptor);
+        }
+        let mut samples = [None; MAX_MARKERS];
+        let mut commits = [None; MAX_MARKERS];
+        for policy in policies {
+            let target = match policy.kind {
+                EffectKind::Sample => {
+                    let Some((index, _)) = self.sample_plan(policy.marker_id) else {
+                        return Err(TransactionError::InvalidDescriptor);
+                    };
+                    &mut samples[index]
+                }
+                EffectKind::Commit => {
+                    let Some((index, _)) = self.commit_plan(policy.marker_id) else {
+                        return Err(TransactionError::InvalidDescriptor);
+                    };
+                    &mut commits[index]
+                }
+            };
+            if target.replace(policy.reversibility).is_some() {
+                return Err(TransactionError::InvalidDescriptor);
+            }
+        }
+        if samples[..self.sample_count as usize]
+            .iter()
+            .any(Option::is_none)
+            || commits[..self.commit_count as usize]
+                .iter()
+                .any(Option::is_none)
+        {
+            return Err(TransactionError::InvalidDescriptor);
+        }
+        self.sample_reversibility = samples;
+        self.commit_reversibility = commits;
+        Ok(self)
+    }
+
+    pub fn effect_reversibility(
+        &self,
+        kind: EffectKind,
+        marker_id: u8,
+    ) -> Option<EffectReversibility> {
+        match kind {
+            EffectKind::Sample => self
+                .sample_plan(marker_id)
+                .and_then(|(index, _)| self.sample_reversibility[index]),
+            EffectKind::Commit => self
+                .commit_plan(marker_id)
+                .and_then(|(index, _)| self.commit_reversibility[index]),
+        }
+    }
+
+    pub const fn legacy_cancellable_after_sample(&self) -> bool {
+        self.cancellable_after_sample
     }
 
     pub fn opcode_fetch(key: TransactionKey, address: u16) -> Result<Self, TransactionError> {
@@ -332,6 +484,12 @@ impl TransactionDescriptor {
             } else if self.commit_plans[index].is_some() {
                 return false;
             }
+            if (index < self.sample_count as usize) != self.sample_reversibility[index].is_some()
+                || (index < self.commit_count as usize)
+                    != self.commit_reversibility[index].is_some()
+            {
+                return false;
+            }
         }
 
         match self.operation {
@@ -505,6 +663,8 @@ pub struct BusTransactionSnapshot {
     samples: [Option<SampleRecord>; MAX_MARKERS],
     commits: [Option<CommitRecord>; MAX_MARKERS],
     failure_code: Option<u16>,
+    last_failure_code: Option<u16>,
+    ambiguous_effect: Option<EffectIdentity>,
 }
 
 impl BusTransactionSnapshot {
@@ -563,6 +723,8 @@ pub struct PendingBusTransaction {
     samples: [Option<SampleRecord>; MAX_MARKERS],
     commits: [Option<CommitRecord>; MAX_MARKERS],
     failure_code: Option<u16>,
+    last_failure_code: Option<u16>,
+    ambiguous_effect: Option<EffectIdentity>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -588,6 +750,8 @@ pub enum TransactionError {
     AutomaticTwOverflow,
     IncompleteTransaction,
     LateInput,
+    OwnerMismatch,
+    AmbiguousEffect,
     SnapshotIncompatible,
 }
 
@@ -609,6 +773,8 @@ impl PendingBusTransaction {
             samples: [None; MAX_MARKERS],
             commits: [None; MAX_MARKERS],
             failure_code: None,
+            last_failure_code: None,
+            ambiguous_effect: None,
         })
     }
 
@@ -936,7 +1102,19 @@ impl PendingBusTransaction {
             return Err(TransactionError::InvalidState);
         }
 
-        let value = sample_device();
+        let value = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(sample_device)) {
+            Ok(value) => value,
+            Err(payload) => {
+                self.fail_ambiguous(
+                    AMBIGUOUS_EFFECT_FAILURE_CODE,
+                    EffectIdentity {
+                        kind: EffectKind::Sample,
+                        marker_id,
+                    },
+                );
+                std::panic::resume_unwind(payload);
+            }
+        };
         self.samples[index] = Some(SampleRecord {
             marker_id,
             boundary,
@@ -951,9 +1129,100 @@ impl PendingBusTransaction {
         })
     }
 
-    /// Apply a device effect and record its commit in the same caller-owned
-    /// atomic section. The closure must be atomic: on Err, it must not leave
-    /// a partial device mutation.
+    /// Stage a read-side device transformation on a cloned state. The closure
+    /// must not mutate captured/external state; it may mutate only the supplied
+    /// clone. The original device state and SAMPLE marker publish only on success.
+    pub fn sample_staged<S, E, F>(
+        &mut self,
+        key: TransactionKey,
+        staged: StagedSample,
+        device_state: &mut S,
+        sample_device: F,
+    ) -> Result<BusSample, CommitError<E>>
+    where
+        S: Clone,
+        F: FnOnce(&mut S) -> Result<u64, E>,
+    {
+        let StagedSample {
+            marker_id,
+            boundary,
+            failure_code,
+        } = staged;
+        self.validate_key(key).map_err(CommitError::Transaction)?;
+        let (index, plan) =
+            self.descriptor
+                .sample_plan(marker_id)
+                .ok_or(CommitError::Transaction(
+                    TransactionError::UnknownSampleMarker,
+                ))?;
+        if plan.boundary != boundary {
+            return Err(CommitError::Transaction(TransactionError::WrongBoundary));
+        }
+        if let Some(previous) = self.samples[index] {
+            if previous.boundary == boundary {
+                return Ok(BusSample {
+                    key,
+                    marker_id,
+                    boundary,
+                    value: previous.value,
+                });
+            }
+            return Err(CommitError::Transaction(
+                TransactionError::ConflictingSample,
+            ));
+        }
+        if self.samples[..index].iter().any(Option::is_none) {
+            return Err(CommitError::Transaction(
+                TransactionError::OutOfOrderSampleMarker,
+            ));
+        }
+        if self.wait.asserted || self.wait.external_wait_pending {
+            return Err(CommitError::Transaction(TransactionError::Blocked));
+        }
+        if self.descriptor.operation == BusOperation::IoRead
+            && (self.wait.automatic_tw_count != 1 || self.wait.sample_count < 2)
+        {
+            return Err(CommitError::Transaction(TransactionError::Blocked));
+        }
+        if !matches!(
+            self.state,
+            TransactionState::InProgress | TransactionState::Ready
+        ) {
+            return Err(CommitError::Transaction(TransactionError::InvalidState));
+        }
+        let mut staged = device_state.clone();
+        let value = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            sample_device(&mut staged)
+        })) {
+            Ok(Ok(value)) => value,
+            Ok(Err(error)) => {
+                self.fail(failure_code).map_err(CommitError::Transaction)?;
+                return Err(CommitError::Effect(error));
+            }
+            Err(payload) => {
+                self.fail(failure_code).map_err(CommitError::Transaction)?;
+                std::panic::resume_unwind(payload);
+            }
+        };
+        self.samples[index] = Some(SampleRecord {
+            marker_id,
+            boundary,
+            value,
+        });
+        std::mem::swap(device_state, &mut staged);
+        self.refresh_state();
+        Ok(BusSample {
+            key,
+            marker_id,
+            boundary,
+            value,
+        })
+    }
+
+    /// Legacy caller-owned effect path. The ledger cannot prove external
+    /// atomicity: any Err or panic is recorded as an ambiguous Failed effect,
+    /// and automatic retry/recovery is blocked. Prefer commit_staged for
+    /// cloneable device state and pure staged transformations.
     pub fn commit_with<E, F>(
         &mut self,
         key: TransactionKey,
@@ -1008,12 +1277,144 @@ impl PendingBusTransaction {
             return Err(CommitError::Transaction(TransactionError::InvalidState));
         }
 
-        apply().map_err(CommitError::Effect)?;
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(apply)) {
+            Ok(Ok(())) => {}
+            Ok(Err(error)) => {
+                self.fail_ambiguous(
+                    AMBIGUOUS_EFFECT_FAILURE_CODE,
+                    EffectIdentity {
+                        kind: EffectKind::Commit,
+                        marker_id,
+                    },
+                );
+                return Err(CommitError::Effect(error));
+            }
+            Err(payload) => {
+                self.fail_ambiguous(
+                    AMBIGUOUS_EFFECT_FAILURE_CODE,
+                    EffectIdentity {
+                        kind: EffectKind::Commit,
+                        marker_id,
+                    },
+                );
+                std::panic::resume_unwind(payload);
+            }
+        }
         self.commits[index] = Some(CommitRecord {
             marker_id,
             boundary,
             effect_id,
         });
+        self.refresh_state();
+        Ok(CommitReceipt {
+            key,
+            marker_id,
+            boundary,
+            effect_id,
+        })
+    }
+
+    /// Record one infallible, indivisible device effect. Panics are still
+    /// treated as ambiguous and block automatic retry/recovery.
+    pub fn commit_infallible<F>(
+        &mut self,
+        key: TransactionKey,
+        marker_id: u8,
+        boundary: BusBoundary,
+        effect_id: u64,
+        apply: F,
+    ) -> Result<CommitReceipt, CommitError<core::convert::Infallible>>
+    where
+        F: FnOnce(),
+    {
+        self.commit_with(key, marker_id, boundary, effect_id, || {
+            apply();
+            Ok(())
+        })
+    }
+
+    /// Stage a write against a cloned device state. The closure must not
+    /// mutate captured/external state; it may mutate only the supplied clone.
+    /// The original state and COMMIT marker publish only after every subeffect
+    /// succeeds. An error leaves a known-no-effect Failed transaction requiring
+    /// owner recovery.
+    pub fn commit_staged<S, E, F>(
+        &mut self,
+        key: TransactionKey,
+        staged: StagedCommit,
+        device_state: &mut S,
+        apply: F,
+    ) -> Result<CommitReceipt, CommitError<E>>
+    where
+        S: Clone,
+        F: FnOnce(&mut S) -> Result<(), E>,
+    {
+        let StagedCommit {
+            marker_id,
+            boundary,
+            effect_id,
+            failure_code,
+        } = staged;
+        self.validate_key(key).map_err(CommitError::Transaction)?;
+        let (index, plan) =
+            self.descriptor
+                .commit_plan(marker_id)
+                .ok_or(CommitError::Transaction(
+                    TransactionError::UnknownCommitMarker,
+                ))?;
+        if plan.boundary != boundary {
+            return Err(CommitError::Transaction(TransactionError::WrongBoundary));
+        }
+        if let Some(previous) = self.commits[index] {
+            if previous.boundary == boundary && previous.effect_id == effect_id {
+                return Ok(CommitReceipt {
+                    key,
+                    marker_id,
+                    boundary,
+                    effect_id,
+                });
+            }
+            return Err(CommitError::Transaction(
+                TransactionError::ConflictingCommit,
+            ));
+        }
+        if self.commits[..index].iter().any(Option::is_none) {
+            return Err(CommitError::Transaction(
+                TransactionError::OutOfOrderCommitMarker,
+            ));
+        }
+        if self.wait.asserted || self.wait.external_wait_pending {
+            return Err(CommitError::Transaction(TransactionError::Blocked));
+        }
+        if self.descriptor.operation == BusOperation::IoWrite
+            && (self.wait.automatic_tw_count != 1 || self.wait.sample_count < 2)
+        {
+            return Err(CommitError::Transaction(TransactionError::Blocked));
+        }
+        if !matches!(
+            self.state,
+            TransactionState::InProgress | TransactionState::Ready
+        ) {
+            return Err(CommitError::Transaction(TransactionError::InvalidState));
+        }
+        let mut staged = device_state.clone();
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| apply(&mut staged))) {
+            Ok(Ok(())) => {}
+            Ok(Err(error)) => {
+                self.fail(failure_code).map_err(CommitError::Transaction)?;
+                return Err(CommitError::Effect(error));
+            }
+            Err(payload) => {
+                self.fail(failure_code).map_err(CommitError::Transaction)?;
+                std::panic::resume_unwind(payload);
+            }
+        }
+        self.commits[index] = Some(CommitRecord {
+            marker_id,
+            boundary,
+            effect_id,
+        });
+        std::mem::swap(device_state, &mut staged);
         self.refresh_state();
         Ok(CommitReceipt {
             key,
@@ -1035,6 +1436,8 @@ impl PendingBusTransaction {
         }
     }
 
+    /// Local ledger cancellation policy only. Callers must obtain global A(E)
+    /// admission from the machine coordinator before using this transition.
     pub fn cancel(&mut self) -> Result<(), TransactionError> {
         match self.state {
             TransactionState::Cancelled => return Ok(()),
@@ -1043,19 +1446,38 @@ impl PendingBusTransaction {
             }
             _ => {}
         }
-        if self.commits.iter().any(Option::is_some)
-            || (!self.descriptor.cancellable_after_sample
-                && self.samples.iter().any(Option::is_some))
-        {
-            return Err(TransactionError::LateInput);
+        for index in 0..MAX_MARKERS {
+            if self.samples[index].is_some() {
+                match self.descriptor.sample_reversibility[index] {
+                    Some(EffectReversibility::Reversible) => {}
+                    Some(EffectReversibility::Irreversible) => {
+                        return Err(TransactionError::LateInput);
+                    }
+                    Some(EffectReversibility::Unknown) | None => {
+                        return Err(TransactionError::Blocked);
+                    }
+                }
+            }
+            if self.commits[index].is_some() {
+                match self.descriptor.commit_reversibility[index] {
+                    Some(EffectReversibility::Reversible) => {}
+                    Some(EffectReversibility::Irreversible) => {
+                        return Err(TransactionError::LateInput);
+                    }
+                    Some(EffectReversibility::Unknown) | None => {
+                        return Err(TransactionError::Blocked);
+                    }
+                }
+            }
         }
         self.state = TransactionState::Cancelled;
         Ok(())
     }
 
+    /// Record a known failure that did not mutate externally owned device state.
     pub fn fail(&mut self, failure_code: u16) -> Result<(), TransactionError> {
         if self.state == TransactionState::Failed {
-            return if self.failure_code == Some(failure_code) {
+            return if self.failure_code == Some(failure_code) && self.ambiguous_effect.is_none() {
                 Ok(())
             } else {
                 Err(TransactionError::InvalidState)
@@ -1068,8 +1490,42 @@ impl PendingBusTransaction {
             return Err(TransactionError::InvalidState);
         }
         self.failure_code = Some(failure_code);
+        self.ambiguous_effect = None;
         self.state = TransactionState::Failed;
         Ok(())
+    }
+
+    fn fail_ambiguous(&mut self, failure_code: u16, effect: EffectIdentity) {
+        self.failure_code = Some(failure_code);
+        self.ambiguous_effect = Some(effect);
+        self.state = TransactionState::Failed;
+    }
+
+    /// Explicit owner recovery changes control state only. The owner must resume
+    /// the first pending marker; the already-applied prefix is never replayed.
+    pub fn recover(&mut self, owner: u64) -> Result<(), TransactionError> {
+        if owner != self.descriptor.key.owner {
+            return Err(TransactionError::OwnerMismatch);
+        }
+        if self.state != TransactionState::Failed {
+            return Err(TransactionError::InvalidState);
+        }
+        if self.ambiguous_effect.is_some() {
+            return Err(TransactionError::AmbiguousEffect);
+        }
+        self.last_failure_code = self.failure_code;
+        self.failure_code = None;
+        self.state = TransactionState::InProgress;
+        self.refresh_state();
+        Ok(())
+    }
+
+    pub const fn ambiguous_effect(&self) -> Option<EffectIdentity> {
+        self.ambiguous_effect
+    }
+
+    pub const fn last_failure_code(&self) -> Option<u16> {
+        self.last_failure_code
     }
 
     pub const fn failure_code(&self) -> Option<u16> {
@@ -1084,6 +1540,8 @@ impl PendingBusTransaction {
             samples: self.samples,
             commits: self.commits,
             failure_code: self.failure_code,
+            last_failure_code: self.last_failure_code,
+            ambiguous_effect: self.ambiguous_effect,
         }
     }
 
@@ -1098,6 +1556,8 @@ impl PendingBusTransaction {
             samples: snapshot.samples,
             commits: snapshot.commits,
             failure_code: snapshot.failure_code,
+            last_failure_code: snapshot.last_failure_code,
+            ambiguous_effect: snapshot.ambiguous_effect,
         })
     }
 
@@ -1148,6 +1608,30 @@ impl PendingBusTransaction {
 fn snapshot_is_valid(snapshot: &BusTransactionSnapshot) -> bool {
     if !snapshot.descriptor.plans_valid() {
         return false;
+    }
+    if let Some(effect) = snapshot.ambiguous_effect {
+        if snapshot.failure_code != Some(AMBIGUOUS_EFFECT_FAILURE_CODE) {
+            return false;
+        }
+        let pending_marker_exists = match effect.kind {
+            EffectKind::Sample => snapshot
+                .descriptor
+                .sample_plan(effect.marker_id)
+                .is_some_and(|(index, _)| {
+                    snapshot.samples[index].is_none()
+                        && snapshot.samples[..index].iter().all(Option::is_some)
+                }),
+            EffectKind::Commit => snapshot
+                .descriptor
+                .commit_plan(effect.marker_id)
+                .is_some_and(|(index, _)| {
+                    snapshot.commits[index].is_none()
+                        && snapshot.commits[..index].iter().all(Option::is_some)
+                }),
+        };
+        if !pending_marker_exists {
+            return false;
+        }
     }
 
     let io_operation = matches!(
@@ -1266,18 +1750,42 @@ fn snapshot_is_valid(snapshot: &BusTransactionSnapshot) -> bool {
                 && !snapshot.samples.iter().any(Option::is_some)
                 && !snapshot.commits.iter().any(Option::is_some)
                 && snapshot.failure_code.is_none()
+                && snapshot.last_failure_code.is_none()
+                && snapshot.ambiguous_effect.is_none()
         }
         TransactionState::InProgress => {
-            !waiting && !all_complete && snapshot.failure_code.is_none()
-        }
-        TransactionState::Waiting => waiting && snapshot.failure_code.is_none(),
-        TransactionState::Ready => !waiting && all_complete && snapshot.failure_code.is_none(),
-        TransactionState::Completed => !waiting && all_complete && snapshot.failure_code.is_none(),
-        TransactionState::Cancelled => {
-            !snapshot.commits.iter().any(Option::is_some)
-                && (snapshot.descriptor.cancellable_after_sample
-                    || !snapshot.samples.iter().any(Option::is_some))
+            !waiting
+                && !all_complete
                 && snapshot.failure_code.is_none()
+                && snapshot.ambiguous_effect.is_none()
+        }
+        TransactionState::Waiting => {
+            waiting && snapshot.failure_code.is_none() && snapshot.ambiguous_effect.is_none()
+        }
+        TransactionState::Ready => {
+            !waiting
+                && all_complete
+                && snapshot.failure_code.is_none()
+                && snapshot.ambiguous_effect.is_none()
+        }
+        TransactionState::Completed => {
+            !waiting
+                && all_complete
+                && snapshot.failure_code.is_none()
+                && snapshot.ambiguous_effect.is_none()
+        }
+        TransactionState::Cancelled => {
+            !waiting
+                && snapshot.failure_code.is_none()
+                && snapshot.ambiguous_effect.is_none()
+                && (0..MAX_MARKERS).all(|index| {
+                    (snapshot.samples[index].is_none()
+                        || snapshot.descriptor.sample_reversibility[index]
+                            == Some(EffectReversibility::Reversible))
+                        && (snapshot.commits[index].is_none()
+                            || snapshot.descriptor.commit_reversibility[index]
+                                == Some(EffectReversibility::Reversible))
+                })
         }
         TransactionState::Failed => snapshot.failure_code.is_some(),
     }
@@ -1286,9 +1794,10 @@ fn snapshot_is_valid(snapshot: &BusTransactionSnapshot) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{
-        BusBoundary, BusOperation, CommitError, CommitPlan, EvidenceClass, PendingBusTransaction,
-        SamplePlan, TransactionDescriptor, TransactionError, TransactionKey, TransactionState,
-        WaitBoundary, WaitSource,
+        BusBoundary, BusOperation, CommitError, CommitPlan, EffectIdentity, EffectKind,
+        EffectPolicyPlan, EffectReversibility, EvidenceClass, PendingBusTransaction, SamplePlan,
+        StagedCommit, StagedSample, TransactionDescriptor, TransactionError, TransactionKey,
+        TransactionState, WaitBoundary, WaitSource,
     };
     use std::cell::Cell;
 
@@ -1442,27 +1951,21 @@ mod tests {
         let effects = Cell::new(0_u8);
 
         let first_receipt = transaction
-            .commit_with(
+            .commit_infallible(
                 transaction_key,
                 0,
                 BusBoundary::MemoryWriteWrDeassert,
                 900,
-                || {
-                    effects.set(effects.get() + 1);
-                    Ok::<(), ()>(())
-                },
+                || effects.set(effects.get() + 1),
             )
             .unwrap();
         let retry_receipt = transaction
-            .commit_with(
+            .commit_infallible(
                 transaction_key,
                 0,
                 BusBoundary::MemoryWriteWrDeassert,
                 900,
-                || {
-                    effects.set(effects.get() + 1);
-                    Ok::<(), ()>(())
-                },
+                || effects.set(effects.get() + 1),
             )
             .unwrap();
         assert_eq!(first_receipt, retry_receipt);
@@ -1491,34 +1994,282 @@ mod tests {
     }
 
     #[test]
-    fn failed_effect_does_not_record_commit_and_can_be_retried_explicitly() {
+    fn ambiguous_commit_failure_is_failed_and_cannot_be_retried_or_recovered() {
         let transaction_key = key(2);
         let descriptor =
             TransactionDescriptor::memory_write(transaction_key, 0xC200, 0x33).unwrap();
         let mut transaction = PendingBusTransaction::new(descriptor).unwrap();
         transaction.begin().unwrap();
+        let effects = Cell::new(0_u8);
 
         let failed = transaction.commit_with(
             transaction_key,
             0,
             BusBoundary::MemoryWriteWrDeassert,
             901,
-            || Err("device refused"),
+            || {
+                effects.set(effects.get() + 1);
+                Err("device outcome unknown")
+            },
         );
-        assert!(matches!(failed, Err(CommitError::Effect("device refused"))));
-        assert!(!transaction.is_committed(0));
-        assert_eq!(transaction.state(), TransactionState::InProgress);
+        assert!(matches!(
+            failed,
+            Err(CommitError::Effect("device outcome unknown"))
+        ));
+        assert_eq!(transaction.state(), TransactionState::Failed);
+        assert_eq!(
+            transaction.ambiguous_effect(),
+            Some(EffectIdentity {
+                kind: EffectKind::Commit,
+                marker_id: 0
+            })
+        );
+        assert_eq!(
+            transaction.failure_code(),
+            Some(super::AMBIGUOUS_EFFECT_FAILURE_CODE)
+        );
+
+        let mut restored = PendingBusTransaction::restore(transaction.snapshot()).unwrap();
+        let retry = restored.commit_with(
+            transaction_key,
+            0,
+            BusBoundary::MemoryWriteWrDeassert,
+            901,
+            || {
+                effects.set(effects.get() + 1);
+                Ok::<(), ()>(())
+            },
+        );
+        assert!(matches!(
+            retry,
+            Err(CommitError::Transaction(TransactionError::InvalidState))
+        ));
+        assert_eq!(effects.get(), 1);
+        assert_eq!(
+            restored.recover(transaction_key.owner),
+            Err(TransactionError::AmbiguousEffect)
+        );
+    }
+
+    #[test]
+    fn staged_commit_failure_preserves_state_and_owner_recovery_resumes_suffix() {
+        let transaction_key = key(20);
+        let descriptor = TransactionDescriptor::new(
+            transaction_key,
+            BusOperation::MemoryWrite,
+            0xC200,
+            Some(0x33),
+            &[],
+            &[
+                CommitPlan {
+                    marker_id: 4,
+                    boundary: BusBoundary::DeviceSpecific(4),
+                    evidence: EvidenceClass::Fact,
+                },
+                CommitPlan {
+                    marker_id: 9,
+                    boundary: BusBoundary::DeviceSpecific(9),
+                    evidence: EvidenceClass::Fact,
+                },
+            ],
+            false,
+        )
+        .unwrap()
+        .with_effect_policies(&[
+            EffectPolicyPlan {
+                kind: EffectKind::Commit,
+                marker_id: 4,
+                reversibility: EffectReversibility::Reversible,
+            },
+            EffectPolicyPlan {
+                kind: EffectKind::Commit,
+                marker_id: 9,
+                reversibility: EffectReversibility::Irreversible,
+            },
+        ])
+        .unwrap();
+        let mut transaction = PendingBusTransaction::new(descriptor).unwrap();
+        transaction.begin().unwrap();
+        let mut device_state = vec![0_u8];
 
         transaction
-            .commit_with(
+            .commit_staged(
                 transaction_key,
-                0,
-                BusBoundary::MemoryWriteWrDeassert,
-                901,
+                StagedCommit::new(4, BusBoundary::DeviceSpecific(4), 400, 0x42),
+                &mut device_state,
+                |state| {
+                    state.push(1);
+                    Ok::<(), ()>(())
+                },
+            )
+            .unwrap();
+        let failed = transaction.commit_staged(
+            transaction_key,
+            StagedCommit::new(9, BusBoundary::DeviceSpecific(9), 900, 0x43),
+            &mut device_state,
+            |state| {
+                state.push(2);
+                Err("staged device failure")
+            },
+        );
+        assert!(matches!(
+            failed,
+            Err(CommitError::Effect("staged device failure"))
+        ));
+        assert_eq!(device_state, vec![0, 1]);
+        assert!(transaction.is_committed(4));
+        assert!(!transaction.is_committed(9));
+        assert_eq!(transaction.state(), TransactionState::Failed);
+
+        let snapshot = transaction.snapshot();
+        let mut restored = PendingBusTransaction::restore(snapshot).unwrap();
+        assert_eq!(
+            restored.recover(transaction_key.owner + 1),
+            Err(TransactionError::OwnerMismatch)
+        );
+        restored.recover(transaction_key.owner).unwrap();
+        restored
+            .commit_staged(
+                transaction_key,
+                StagedCommit::new(9, BusBoundary::DeviceSpecific(9), 900, 0x43),
+                &mut device_state,
+                |state| {
+                    state.push(2);
+                    Ok::<(), ()>(())
+                },
+            )
+            .unwrap();
+        assert_eq!(device_state, vec![0, 1, 2]);
+        assert!(restored.is_committed(4));
+        assert!(restored.is_committed(9));
+        restored.complete().unwrap();
+    }
+
+    #[test]
+    fn staged_sample_failure_is_atomic_and_requires_owner_recovery() {
+        let transaction_key = key(21);
+        let descriptor = TransactionDescriptor::memory_read(transaction_key, 0xC210).unwrap();
+        let mut transaction = PendingBusTransaction::new(descriptor).unwrap();
+        transaction.begin().unwrap();
+        let mut device_state = vec![10_u8];
+
+        let failed = transaction.sample_staged(
+            transaction_key,
+            StagedSample::new(0, BusBoundary::MemoryReadT3, 0x51),
+            &mut device_state,
+            |state| {
+                state.push(99);
+                Err::<u64, _>("read-side transform failed")
+            },
+        );
+        assert!(matches!(
+            failed,
+            Err(CommitError::Effect("read-side transform failed"))
+        ));
+        assert_eq!(device_state, vec![10]);
+        assert_eq!(transaction.state(), TransactionState::Failed);
+        let mut restored = PendingBusTransaction::restore(transaction.snapshot()).unwrap();
+        restored.recover(transaction_key.owner).unwrap();
+        let sample = restored
+            .sample_staged(
+                transaction_key,
+                StagedSample::new(0, BusBoundary::MemoryReadT3, 0x51),
+                &mut device_state,
+                |state| {
+                    state.push(11);
+                    Ok::<u64, ()>(0x5A)
+                },
+            )
+            .unwrap();
+        assert_eq!(sample.value(), 0x5A);
+        assert_eq!(device_state, vec![10, 11]);
+        assert_eq!(restored.sampled_value(0), Some(0x5A));
+    }
+
+    #[test]
+    fn cancellation_uses_each_effect_reversibility_not_commit_presence() {
+        let reversible_key = key(22);
+        let reversible = TransactionDescriptor::new(
+            reversible_key,
+            BusOperation::MemoryWrite,
+            0xC220,
+            Some(0x44),
+            &[],
+            &[CommitPlan {
+                marker_id: 3,
+                boundary: BusBoundary::DeviceSpecific(3),
+                evidence: EvidenceClass::Fact,
+            }],
+            false,
+        )
+        .unwrap()
+        .with_effect_policies(&[EffectPolicyPlan {
+            kind: EffectKind::Commit,
+            marker_id: 3,
+            reversibility: EffectReversibility::Reversible,
+        }])
+        .unwrap();
+        let mut reversible_tx = PendingBusTransaction::new(reversible).unwrap();
+        reversible_tx.begin().unwrap();
+        reversible_tx
+            .commit_with(
+                reversible_key,
+                3,
+                BusBoundary::DeviceSpecific(3),
+                300,
                 || Ok::<(), ()>(()),
             )
             .unwrap();
-        assert!(transaction.is_committed(0));
+        assert_eq!(reversible_tx.cancel(), Ok(()));
+
+        let irreversible_key = key(23);
+        let irreversible = TransactionDescriptor::new(
+            irreversible_key,
+            BusOperation::MemoryWrite,
+            0xC230,
+            Some(0x55),
+            &[],
+            &[CommitPlan {
+                marker_id: 8,
+                boundary: BusBoundary::DeviceSpecific(8),
+                evidence: EvidenceClass::Fact,
+            }],
+            false,
+        )
+        .unwrap()
+        .with_effect_policies(&[EffectPolicyPlan {
+            kind: EffectKind::Commit,
+            marker_id: 8,
+            reversibility: EffectReversibility::Irreversible,
+        }])
+        .unwrap();
+        let mut irreversible_tx = PendingBusTransaction::new(irreversible).unwrap();
+        irreversible_tx.begin().unwrap();
+        irreversible_tx
+            .commit_with(
+                irreversible_key,
+                8,
+                BusBoundary::DeviceSpecific(8),
+                800,
+                || Ok::<(), ()>(()),
+            )
+            .unwrap();
+        assert_eq!(irreversible_tx.cancel(), Err(TransactionError::LateInput));
+
+        let unknown_key = key(24);
+        let unknown = TransactionDescriptor::memory_write(unknown_key, 0xC240, 0x66).unwrap();
+        let mut unknown_tx = PendingBusTransaction::new(unknown).unwrap();
+        unknown_tx.begin().unwrap();
+        unknown_tx
+            .commit_with(
+                unknown_key,
+                0,
+                BusBoundary::MemoryWriteWrDeassert,
+                900,
+                || Ok::<(), ()>(()),
+            )
+            .unwrap();
+        assert_eq!(unknown_tx.cancel(), Err(TransactionError::Blocked));
     }
 
     #[test]
@@ -1680,7 +2431,14 @@ mod tests {
     #[test]
     fn cancellation_after_irreversible_sample_is_rejected() {
         let transaction_key = key(1);
-        let descriptor = TransactionDescriptor::memory_read(transaction_key, 0xA000).unwrap();
+        let descriptor = TransactionDescriptor::memory_read(transaction_key, 0xA000)
+            .unwrap()
+            .with_effect_policies(&[EffectPolicyPlan {
+                kind: EffectKind::Sample,
+                marker_id: 0,
+                reversibility: EffectReversibility::Irreversible,
+            }])
+            .unwrap();
         let mut transaction = PendingBusTransaction::new(descriptor).unwrap();
         transaction.begin().unwrap();
         transaction

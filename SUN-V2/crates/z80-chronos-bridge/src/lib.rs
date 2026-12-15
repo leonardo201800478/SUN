@@ -11,8 +11,8 @@
 use core::fmt;
 
 use sun_bus_core::{
-    BusBoundary, BusSample, CommitError, CommitPlan, CommitReceipt, EvidenceClass, TransactionKey,
-    WaitBoundary, WaitObservation, WaitSource,
+    BusBoundary, BusSample, CommitError, CommitPlan, CommitReceipt, EvidenceClass, StagedCommit,
+    StagedSample, TransactionKey, WaitBoundary, WaitObservation, WaitSource,
 };
 use sun_chronos_coordinator::{
     AdvanceConstraints, AdvanceOutcome, AdvancePlan, LimitSource, StopReason, plan_advance,
@@ -516,8 +516,8 @@ impl Z80ChronosBridge {
             })
     }
 
-    /// Commit a memory write at WR deassertion. The closure must be atomic on
-    /// error; a failed commit poisons this bridge rather than replaying time.
+    /// Commit a caller-owned memory effect at WR deassertion. An Err/panic is
+    /// treated as ambiguous and faults the bridge; automatic replay is blocked.
     /// Capture a read value and any device-side read effect exactly once.
     /// The device closure is invoked only if this transaction marker has not
     /// already been sampled. It must be infallible and atomic with its value.
@@ -548,12 +548,88 @@ impl Z80ChronosBridge {
                 return Err(BridgeError::StaleGrant);
             }
         };
-        self.adapter
-            .sample_read_with(key, 0, boundary, sample_device)
-            .map_err(|error| {
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            self.adapter
+                .sample_read_with(key, 0, boundary, sample_device)
+        })) {
+            Ok(Ok(sample)) => Ok(sample),
+            Ok(Err(error)) => {
                 self.faulted = true;
-                BridgeError::Adapter(error)
-            })
+                Err(BridgeError::Adapter(error))
+            }
+            Err(payload) => {
+                self.faulted = true;
+                std::panic::resume_unwind(payload);
+            }
+        }
+    }
+
+    /// Stage a side-effectful device read against cloned device state.
+    /// On failure, the original device state remains intact and explicit owner
+    /// recovery is required before the pending SAMPLE marker can be retried.
+    pub fn sample_read_staged<S, E, F>(
+        &mut self,
+        grant: TStateGrant,
+        device_state: &mut S,
+        failure_code: u16,
+        sample_device: F,
+    ) -> Result<BusSample, CommitError<E>>
+    where
+        S: Clone,
+        F: FnOnce(&mut S) -> Result<u64, E>,
+    {
+        if self.validate_grant(grant).is_err() {
+            self.faulted = true;
+            return Err(CommitError::Transaction(
+                sun_bus_core::TransactionError::StaleTransaction,
+            ));
+        }
+        let key = match grant.key {
+            Some(key) => key,
+            None => {
+                self.faulted = true;
+                return Err(CommitError::Transaction(
+                    sun_bus_core::TransactionError::StaleTransaction,
+                ));
+            }
+        };
+        let boundary = match grant.action {
+            Z80Action::M1(pins) if pins.phase == M1Phase::T3 && pins.opcode_sample => {
+                BusBoundary::M1OpcodeT3
+            }
+            Z80Action::MemoryRead(pins)
+                if pins.phase == MemoryReadPhase::T3 && pins.data_sample =>
+            {
+                BusBoundary::MemoryReadT3
+            }
+            Z80Action::IoRead(pins) if pins.phase == IoCyclePhase::T3 && pins.data_sample => {
+                BusBoundary::IoReadT3Inference
+            }
+            _ => {
+                self.faulted = true;
+                return Err(CommitError::Transaction(
+                    sun_bus_core::TransactionError::WrongBoundary,
+                ));
+            }
+        };
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            self.adapter.sample_read_staged(
+                key,
+                StagedSample::new(0, boundary, failure_code),
+                device_state,
+                sample_device,
+            )
+        })) {
+            Ok(Ok(sample)) => Ok(sample),
+            Ok(Err(error)) => {
+                self.faulted = true;
+                Err(error)
+            }
+            Err(payload) => {
+                self.faulted = true;
+                std::panic::resume_unwind(payload);
+            }
+        }
     }
 
     pub fn commit_write<E, F>(
@@ -590,17 +666,183 @@ impl Z80ChronosBridge {
                 sun_bus_core::TransactionError::WrongBoundary,
             ));
         }
-        match self.adapter.commit_write(
-            key,
-            0,
-            BusBoundary::MemoryWriteWrDeassert,
-            effect_id,
-            apply_effect,
-        ) {
-            Ok(receipt) => Ok(receipt),
-            Err(error) => {
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            self.adapter.commit_write(
+                key,
+                0,
+                BusBoundary::MemoryWriteWrDeassert,
+                effect_id,
+                apply_effect,
+            )
+        })) {
+            Ok(Ok(receipt)) => Ok(receipt),
+            Ok(Err(error)) => {
                 self.faulted = true;
                 Err(error)
+            }
+            Err(payload) => {
+                self.faulted = true;
+                std::panic::resume_unwind(payload);
+            }
+        }
+    }
+
+    /// Stage a fallible memory write against cloned device state. A failed
+    /// transform leaves the original state untouched and requires explicit
+    /// owner recovery before the pending marker can be retried.
+    pub fn commit_write_staged<S, E, F>(
+        &mut self,
+        grant: TStateGrant,
+        effect_id: u64,
+        device_state: &mut S,
+        failure_code: u16,
+        apply_effect: F,
+    ) -> Result<CommitReceipt, CommitError<E>>
+    where
+        S: Clone,
+        F: FnOnce(&mut S) -> Result<(), E>,
+    {
+        if self.validate_grant(grant).is_err() {
+            self.faulted = true;
+            return Err(CommitError::Transaction(
+                sun_bus_core::TransactionError::StaleTransaction,
+            ));
+        }
+        let key = match grant.key {
+            Some(key) => key,
+            None => {
+                self.faulted = true;
+                return Err(CommitError::Transaction(
+                    sun_bus_core::TransactionError::StaleTransaction,
+                ));
+            }
+        };
+        if !matches!(
+            grant.action,
+            Z80Action::MemoryWrite(pins)
+                if pins.phase == MemoryWritePhase::T3 && pins.commit_boundary
+        ) {
+            self.faulted = true;
+            return Err(CommitError::Transaction(
+                sun_bus_core::TransactionError::WrongBoundary,
+            ));
+        }
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            self.adapter.commit_write_staged(
+                key,
+                StagedCommit::new(
+                    0,
+                    BusBoundary::MemoryWriteWrDeassert,
+                    effect_id,
+                    failure_code,
+                ),
+                device_state,
+                apply_effect,
+            )
+        })) {
+            Ok(Ok(receipt)) => Ok(receipt),
+            Ok(Err(error)) => {
+                self.faulted = true;
+                Err(error)
+            }
+            Err(payload) => {
+                self.faulted = true;
+                std::panic::resume_unwind(payload);
+            }
+        }
+    }
+
+    /// Explicit owner failure command. The adapter retains its applied
+    /// prefix and marks the transaction Failed; no pending effect is executed.
+    pub fn fail_bus_transaction(
+        &mut self,
+        grant: TStateGrant,
+        owner: u64,
+        failure_code: u16,
+    ) -> Result<(), BridgeError> {
+        if self.pending_grant != Some(grant) || self.pending_plan.is_none() {
+            return Err(BridgeError::StaleGrant);
+        }
+        let key = grant.key.ok_or(BridgeError::StaleGrant)?;
+        self.adapter
+            .fail_transaction(key, owner, failure_code)
+            .map_err(BridgeError::Adapter)?;
+        self.faulted = true;
+        Ok(())
+    }
+
+    /// Recover a Failed bus transaction through an explicit owner command.
+    /// This preserves the current grant/time coordinate; it does not apply the
+    /// pending effect. Ambiguous effects remain unrecoverable automatically.
+    pub fn recover_failed_bus_transaction(
+        &mut self,
+        grant: TStateGrant,
+        owner: u64,
+    ) -> Result<(), BridgeError> {
+        if self.pending_grant != Some(grant) || self.pending_plan.is_none() {
+            return Err(BridgeError::StaleGrant);
+        }
+        let key = grant.key.ok_or(BridgeError::StaleGrant)?;
+        self.adapter
+            .recover_transaction(key, owner)
+            .map_err(BridgeError::Adapter)?;
+        self.faulted = false;
+        Ok(())
+    }
+
+    /// Commit one infallible, indivisible memory effect at WR deassertion.
+    /// A panic is retained as an ambiguous Failed effect by the bus ledger.
+    pub fn commit_write_infallible<F>(
+        &mut self,
+        grant: TStateGrant,
+        effect_id: u64,
+        apply_effect: F,
+    ) -> Result<CommitReceipt, CommitError<core::convert::Infallible>>
+    where
+        F: FnOnce(),
+    {
+        if self.validate_grant(grant).is_err() {
+            self.faulted = true;
+            return Err(CommitError::Transaction(
+                sun_bus_core::TransactionError::StaleTransaction,
+            ));
+        }
+        let key = match grant.key {
+            Some(key) => key,
+            None => {
+                self.faulted = true;
+                return Err(CommitError::Transaction(
+                    sun_bus_core::TransactionError::StaleTransaction,
+                ));
+            }
+        };
+        if !matches!(
+            grant.action,
+            Z80Action::MemoryWrite(pins)
+                if pins.phase == MemoryWritePhase::T3 && pins.commit_boundary
+        ) {
+            self.faulted = true;
+            return Err(CommitError::Transaction(
+                sun_bus_core::TransactionError::WrongBoundary,
+            ));
+        }
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            self.adapter.commit_write_infallible(
+                key,
+                0,
+                BusBoundary::MemoryWriteWrDeassert,
+                effect_id,
+                apply_effect,
+            )
+        })) {
+            Ok(Ok(receipt)) => Ok(receipt),
+            Ok(Err(error)) => {
+                self.faulted = true;
+                Err(error)
+            }
+            Err(payload) => {
+                self.faulted = true;
+                std::panic::resume_unwind(payload);
             }
         }
     }
@@ -645,14 +887,18 @@ impl Z80ChronosBridge {
                 sun_bus_core::TransactionError::WrongBoundary,
             ));
         }
-        match self
-            .adapter
-            .commit_write(key, 0, boundary, effect_id, apply_effect)
-        {
-            Ok(receipt) => Ok(receipt),
-            Err(error) => {
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            self.adapter
+                .commit_write(key, 0, boundary, effect_id, apply_effect)
+        })) {
+            Ok(Ok(receipt)) => Ok(receipt),
+            Ok(Err(error)) => {
                 self.faulted = true;
                 Err(error)
+            }
+            Err(payload) => {
+                self.faulted = true;
+                std::panic::resume_unwind(payload);
             }
         }
     }
@@ -1161,21 +1407,34 @@ mod tests {
             GrantDecision::Granted(grant) => grant,
             other => panic!("expected grant, got {other:?}"),
         };
-        let effects = Cell::new(0_u8);
+        let mut device_state = vec![0_u8];
+        let failed =
+            bridge.commit_write_staged(third, 0xC123_A500, &mut device_state, 0x5101, |state| {
+                state.push(0xA5);
+                Err("staged device failure")
+            });
+        assert!(matches!(
+            failed,
+            Err(sun_bus_core::CommitError::Effect("staged device failure"))
+        ));
+        assert_eq!(device_state, vec![0]);
+        assert!(bridge.is_faulted());
+
+        bridge.recover_failed_bus_transaction(third, 0x5A).unwrap();
         let receipt = bridge
-            .commit_write(third, 0xC123_A500, || {
-                effects.set(effects.get() + 1);
+            .commit_write_staged(third, 0xC123_A500, &mut device_state, 0x5101, |state| {
+                state.push(0xA5);
                 Ok::<(), ()>(())
             })
             .unwrap();
         let retry = bridge
-            .commit_write(third, 0xC123_A500, || {
-                effects.set(effects.get() + 1);
+            .commit_write_staged(third, 0xC123_A500, &mut device_state, 0x5101, |state| {
+                state.push(0xFF);
                 Ok::<(), ()>(())
             })
             .unwrap();
         assert_eq!(receipt, retry);
-        assert_eq!(effects.get(), 1);
+        assert_eq!(device_state, vec![0, 0xA5]);
         bridge
             .complete_grant(
                 third,
@@ -1187,7 +1446,7 @@ mod tests {
             .unwrap();
 
         assert_eq!(bridge.acknowledge_instruction_boundary(), Ok(0x77));
-        assert_eq!(effects.get(), 1);
+        assert_eq!(device_state, vec![0, 0xA5]);
         assert!(!bridge.adapter().has_pending_transaction());
     }
 
