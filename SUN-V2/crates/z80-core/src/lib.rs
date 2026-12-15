@@ -746,7 +746,8 @@ impl Z80 {
     /// Complete one T-state of a standard memory-read M-cycle granted by CHRONOS.
     ///
     /// The data byte is sampled at the T3 boundary. For LD r,n, PC advances and
-    /// the selected register is updated exactly at that sample. As with M1 completion, an error after
+    /// the selected register is updated exactly at that sample. As with M1
+    /// completion, an error after
     /// a grant is terminal to the coordinator; the grant must not be replayed.
     pub fn complete_memory_read_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
         let Execution::MemoryRead(mut read) = self.execution else {
@@ -815,7 +816,8 @@ impl Z80 {
                 }
                 match read.purpose {
                     MemoryReadPurpose::LoadRegisterImmediate(register) => {
-                        self.registers.write_register8(register, sample.value() as u8);
+                        self.registers
+                            .write_register8(register, sample.value() as u8);
                         self.registers.pc = self.registers.pc.wrapping_add(1);
                         self.execution = Execution::InstructionBoundary {
                             opcode: register.immediate_load_opcode(),
@@ -2800,49 +2802,36 @@ mod tests {
 
     #[test]
     fn ld_register_immediate_samples_operand_and_restores_pending_read() {
-        for (opcode_byte, initial, expected) in [
-            (
-                0x06,
-                Z80Registers { a: 0x11, bc: 0x2233, de: 0x4455, hl: 0x6677, ..Z80Registers::default() },
-                Z80Registers { a: 0x11, bc: 0xAA33, de: 0x4455, hl: 0x6677, ..Z80Registers::default() },
-            ),
-            (
-                0x0E,
-                Z80Registers { a: 0x11, bc: 0x2233, de: 0x4455, hl: 0x6677, ..Z80Registers::default() },
-                Z80Registers { a: 0x11, bc: 0x22AA, de: 0x4455, hl: 0x6677, ..Z80Registers::default() },
-            ),
-            (
-                0x16,
-                Z80Registers { a: 0x11, bc: 0x2233, de: 0x4455, hl: 0x6677, ..Z80Registers::default() },
-                Z80Registers { a: 0x11, bc: 0x2233, de: 0xAA55, hl: 0x6677, ..Z80Registers::default() },
-            ),
-            (
-                0x1E,
-                Z80Registers { a: 0x11, bc: 0x2233, de: 0x4455, hl: 0x6677, ..Z80Registers::default() },
-                Z80Registers { a: 0x11, bc: 0x2233, de: 0x44AA, hl: 0x6677, ..Z80Registers::default() },
-            ),
-            (
-                0x26,
-                Z80Registers { a: 0x11, bc: 0x2233, de: 0x4455, hl: 0x6677, ..Z80Registers::default() },
-                Z80Registers { a: 0x11, bc: 0x2233, de: 0x4455, hl: 0xAA77, ..Z80Registers::default() },
-            ),
-            (
-                0x2E,
-                Z80Registers { a: 0x11, bc: 0x2233, de: 0x4455, hl: 0x6677, ..Z80Registers::default() },
-                Z80Registers { a: 0x11, bc: 0x2233, de: 0x4455, hl: 0x66AA, ..Z80Registers::default() },
-            ),
-            (
-                0x3E,
-                Z80Registers { a: 0x11, bc: 0x2233, de: 0x4455, hl: 0x6677, ..Z80Registers::default() },
-                Z80Registers { a: 0xAA, bc: 0x2233, de: 0x4455, hl: 0x6677, ..Z80Registers::default() },
-            ),
+        for (opcode_byte, expected_a, expected_bc, expected_de, expected_hl) in [
+            (0x06, 0x11, 0xAA33, 0x4455, 0x6677),
+            (0x0E, 0x11, 0x22AA, 0x4455, 0x6677),
+            (0x16, 0x11, 0x2233, 0xAA55, 0x6677),
+            (0x1E, 0x11, 0x2233, 0x44AA, 0x6677),
+            (0x26, 0x11, 0x2233, 0x4455, 0xAA77),
+            (0x2E, 0x11, 0x2233, 0x4455, 0x66AA),
+            (0x3E, 0xAA, 0x2233, 0x4455, 0x6677),
         ] {
-            let initial = Z80Registers { pc: 0x2000, ..initial };
-            let expected = Z80Registers { pc: 0x2002, r: 1, ..expected };
+            let initial = Z80Registers {
+                pc: 0x2000,
+                a: 0x11,
+                bc: 0x2233,
+                de: 0x4455,
+                hl: 0x6677,
+                ..Z80Registers::default()
+            };
+            let mut expected = initial;
+            expected.pc = 0x2002;
+            expected.r = 1;
+            expected.a = expected_a;
+            expected.bc = expected_bc;
+            expected.de = expected_de;
+            expected.hl = expected_hl;
+
             let mut cpu = Z80::new(initial);
             let m1_id = cpu.begin_instruction().unwrap();
             cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-            cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false)).unwrap();
+            cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
+                .unwrap();
             cpu.complete_m1_tstate(opcode(m1_id, opcode_byte)).unwrap();
             cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
 
@@ -2860,14 +2849,22 @@ mod tests {
             assert_eq!(Z80::restore(invalid), Err(Z80Error::InvalidSnapshot));
 
             let mut restored = restored;
-            restored.complete_memory_read_tstate(Z80TStateInput::default()).unwrap();
-            restored.complete_memory_read_tstate(wait(read_id, 0, WaitBoundary::T2Falling, false)).unwrap();
-            restored.complete_memory_read_tstate(memory(read_id, 0xAA)).unwrap();
+            restored
+                .complete_memory_read_tstate(Z80TStateInput::default())
+                .unwrap();
+            restored
+                .complete_memory_read_tstate(wait(read_id, 0, WaitBoundary::T2Falling, false))
+                .unwrap();
+            restored
+                .complete_memory_read_tstate(memory(read_id, 0xAA))
+                .unwrap();
 
             assert_eq!(restored.registers(), &expected);
             assert_eq!(
                 restored.next_action().unwrap(),
-                Z80Action::InstructionBoundary { opcode: opcode_byte }
+                Z80Action::InstructionBoundary {
+                    opcode: opcode_byte
+                }
             );
             assert_eq!(restored.acknowledge_instruction_boundary(), Ok(opcode_byte));
         }
