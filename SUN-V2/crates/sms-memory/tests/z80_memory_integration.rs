@@ -293,3 +293,26 @@ fn z80_loads_all_registers_from_immediate_sms_cartridge_bytes() {
         assert_eq!(actual.pc, 2);
     }
 }
+
+#[test]
+fn z80_stores_immediate_operand_to_hl_via_sms_memory() {
+    let cartridge = Cartridge::new_linear(vec![0x36, 0xA9]).unwrap();
+    let mut memory = SmsMemory::new(
+        cartridge,
+        MemoryControl::from_port_value(0),
+        [0; SYSTEM_RAM_BYTES],
+    );
+    let registers = Z80Registers {
+        a: 0x55,
+        hl: 0xC345,
+        ..Z80Registers::default()
+    };
+    let mut cpu = bridge(registers);
+
+    assert_eq!(execute_one_instruction(&mut memory, &mut cpu), 0x36);
+    assert_eq!(memory.read(0xC345), BusRead::Driven(0xA9));
+    assert_eq!(memory.read(0xE345), BusRead::Driven(0xA9));
+    assert_eq!(cpu.cpu().registers().pc, 2);
+    assert_eq!(cpu.cpu().registers().hl, 0xC345);
+    assert_eq!(cpu.cpu().registers().a, 0x55);
+}
