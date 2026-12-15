@@ -2929,7 +2929,6 @@ mod tests {
             restored
                 .complete_memory_write_tstate(Z80TStateInput::default())
                 .unwrap();
-            tstates += 1;
             restored
                 .complete_memory_write_tstate(write_wait(
                     write_id,
@@ -3312,6 +3311,7 @@ mod tests {
             restored
                 .complete_memory_write_tstate(Z80TStateInput::default())
                 .unwrap();
+            tstates += 1;
             restored
                 .complete_memory_write_tstate(write_wait(
                     write_id,
