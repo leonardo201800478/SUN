@@ -1,6 +1,6 @@
 # SUN V2 — roadmap de execução
 
-> **ESTADO OPERACIONAL — 15/12/2026:** R5 / Modelo F aprovado pela PR #1711; Rust 1.100.1 integrado pela PR #1714; SUN-CNR 1.0 publicada pela PR #1720. Main atual: b70f99139d9afb482537f77b72faca6094d4902a; CI principal e PSG microbenchmarks do push nesse SHA concluíram success. A preparação/execução da primeira fatia SMS segue [PRODUCTION_WORKFLOW_20261214.md](docs/production/PRODUCTION_WORKFLOW_20261214.md) e [issue #1712](https://github.com/leonardo201800478/SUN/issues/1712). Branch de produção atual: production/sms-first-slice-20261215, criada desse HEAD. G0 IN PROGRESS aguardando confirmação local do clone Windows; G1 NOT RUN; G2 BLOCKED/NOT RUN até correção BUS-A01/A04 no adapter Rust; G3–G7 NOT RUN. R3/R4 permanecem aprovados com limitações aceitas.
+> **ESTADO OPERACIONAL — 15/12/2026:** R5 / Modelo F aprovado pela PR #1711; Rust 1.100.1 integrado pela PR #1714; SUN-CNR 1.0 publicada pela PR #1720. Main atual: ece8cc1ea43cdef8602fd980f53865e2d9c49cee; CI pós-merge da #1721 (#49445571541) success. G0 IN PROGRESS até sincronização/validação do clone Windows; G1 NOT RUN, com manifesto Draft #1722; G2 BLOCKED/NOT RUN até correção BUS-A01/A04 no adapter Rust; G3–G7 NOT RUN. A branch production/sms-first-slice-20261215 contém preparação documental sobre a baseline anterior e não será usada como base de código de produção.
 
 **Sistema inicial:** Sega Master System (SMS)
 
@@ -370,7 +370,7 @@ Estado atual:
 - **R4 APROVADO COM LIMITAÇÕES ACEITAS** por decisão registrada em 14/12/2026. N02 limitada aos casos testados; BUS-A01/A04 seguem confirmados e não corrigidos, com critérios de fechamento na [matriz R5](docs/temporal-core/R4_R5_PRECONDITIONS_MATRIX_20261214.md).
 - **R5: F e execução serial inicial aprovados e publicados** pela PR #1711 (merge SHA `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`). Operações em `BlockUnresolved` continuam sem habilitação.
 
-**Próxima ação vigente (14/12/2026):** executar G0/G1 pela issue #1712 e branch `production/sms-first-slice-20261214`; registrar rollback, toolchain e manifesto local Kenseiden. BUS-A01/A04 continuam NOT FIXED e devem ser corrigidos/validados em G2 antes de habilitar operações dependentes. Hardware físico não é critério de validação.
+**Próxima ação vigente (15/12/2026):** concluir G0 no clone Windows até main `ece8cc1ea43cdef8602fd980f53865e2d9c49cee`; concluir G1 pelo manifesto Draft #1722, fixando perfil efetivo, referência, inputs por frame, checkpoints e operation map. Depois, criar branch nova de implementação a partir do main vigente. BUS-A01/A04 continuam NOT FIXED e devem ser corrigidos/validados em G2 antes de habilitar operações dependentes. Hardware físico não é critério de validação.
 
 
 ## Addendum de status — PR #1353 publicada em main (30/11/2026)
