@@ -198,3 +198,17 @@ PR [#1725](https://github.com/leonardo201800478/SUN/pull/1725), branch `producti
 Testes sintéticos unitários, integração da bridge e probes adversariais cobrem atomicidade staged, resultado ambíguo, políticas de reversibilidade, autorização do owner e retomada do sufixo. Nenhum teste com ROM, captura externa, benchmark ou microtiming foi executado.
 
 BUS-A02/A03/A05 são candidatos de implementação nesta PR; a disposição final depende dos checks aplicáveis PASS no HEAD exato. BUS-A06/A07/A08 continuam abertos, portanto G2 permanece aberto e `BlockUnresolved` continua obrigatório onde aplicável.
+
+
+## 12. Estado de construção após PR #1729 — 2026-12-15
+
+Este adendo supersede estados operacionais anteriores e referências a baselines antigas neste documento.
+
+- **Main atual:** `f17b6700e70867c26683955b737ee6727d665776`; CI pós-merge #49559621055 SUCCESS.
+- **BUS:** #1724 corrigiu BUS-A01/A04; #1725 implementou BUS-A02/A03/A05. BUS-A06/A07/A08 permanecem abertos; G2 está PARCIAL, não fechado.
+- **Z80:** #1726–#1729 acrescentaram `LD A,(HL)`, `LD A,(BC)`, `LD A,(DE)`, `LD (BC),A` e `LD (DE),A`. O core continua subconjunto e sem CPU completa.
+- **Validação:** nos HEADs exatos, os checks aplicáveis de fmt, Clippy, testes Windows, build Release e R4 bus probes passaram para as PRs de produção citadas. Jobs não aplicáveis ficaram SKIPPED e não contam como PASS.
+- **G0:** UNKNOWN para o estado atual do clone Windows; a consulta remota do GitHub não comprova sincronização ou limpeza local.
+- **G1:** testes com ROM, gameplay e capturas externas ficam adiados até existir runtime SMS funcional e executável. Até lá, somente testes unitários, integração de subsistemas e fixtures sintéticas.
+- **G3:** em andamento por componentes; não há máquina SMS integrada nem evidência de gameplay. G4–G7 permanecem NOT RUN.
+- **Próxima unidade:** ampliar a família Z80 de cargas imediatas de 8 bits (`LD r,n`) com atualização arquitetural no ponto de amostragem do operando, snapshot/restore e integração sintética de memória. Preservar flags e os registradores não endereçados; não inferir microtiming adicional.
