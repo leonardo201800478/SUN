@@ -183,6 +183,7 @@ pub enum MemoryWritePurpose {
     StoreAIndirectBc,
     StoreAIndirectDe,
     StoreAIndirectHl,
+    StoreAAbsolute,
     StoreRegisterIndirectHl(Z80Register8),
     StoreImmediateIndirectHl,
 }
@@ -193,6 +194,7 @@ impl MemoryWritePurpose {
             Self::StoreAIndirectBc => 0x02,
             Self::StoreAIndirectDe => 0x12,
             Self::StoreAIndirectHl => 0x77,
+            Self::StoreAAbsolute => 0x32,
             Self::StoreRegisterIndirectHl(Z80Register8::B) => 0x70,
             Self::StoreRegisterIndirectHl(Z80Register8::C) => 0x71,
             Self::StoreRegisterIndirectHl(Z80Register8::D) => 0x72,
@@ -340,6 +342,11 @@ pub enum MemoryReadPurpose {
     LoadAIndirectDe,
     LoadAIndirectHl,
     LoadAAbsoluteAddressLow,
+    StoreAAbsoluteAddressLow,
+    StoreAAbsoluteAddressHigh {
+        low_byte: u8,
+        data: u8,
+    },
     LoadAAbsoluteAddressHigh {
         low_byte: u8,
     },
@@ -793,6 +800,17 @@ impl Z80 {
                     });
                     return Ok(());
                 }
+                if opcode == 0x32 {
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::MemoryRead(MemoryReadState {
+                        transaction_id: m1.operand_transaction_id,
+                        address: next_pc,
+                        phase: MemoryReadPhase::T1,
+                        purpose: MemoryReadPurpose::StoreAAbsoluteAddressLow,
+                    });
+                    return Ok(());
+                }
                 if opcode == 0x36 {
                     self.registers.pc = next_pc;
                     self.registers.r = m1.refresh_after_m1;
@@ -1069,6 +1087,39 @@ impl Z80 {
                     MemoryReadPurpose::LoadAAbsolute { .. } => {
                         self.registers.a = sample.value() as u8;
                         self.execution = Execution::InstructionBoundary { opcode: 0x3A };
+                    }
+                    MemoryReadPurpose::StoreAAbsoluteAddressLow => {
+                        let high_read_transaction_id = self.next_transaction_id;
+                        let next_transaction_id = high_read_transaction_id
+                            .checked_add(1)
+                            .ok_or(Z80Error::RequestIdExhausted)?;
+                        self.next_transaction_id = next_transaction_id;
+                        self.registers.pc = self.registers.pc.wrapping_add(1);
+                        self.execution = Execution::MemoryRead(MemoryReadState {
+                            transaction_id: high_read_transaction_id,
+                            address: self.registers.pc,
+                            phase: MemoryReadPhase::T1,
+                            purpose: MemoryReadPurpose::StoreAAbsoluteAddressHigh {
+                                low_byte: sample.value() as u8,
+                                data: self.registers.a,
+                            },
+                        });
+                    }
+                    MemoryReadPurpose::StoreAAbsoluteAddressHigh { low_byte, data } => {
+                        let address = u16::from_le_bytes([low_byte, sample.value() as u8]);
+                        let write_transaction_id = self.next_transaction_id;
+                        let next_transaction_id = write_transaction_id
+                            .checked_add(1)
+                            .ok_or(Z80Error::RequestIdExhausted)?;
+                        self.next_transaction_id = next_transaction_id;
+                        self.registers.pc = self.registers.pc.wrapping_add(1);
+                        self.execution = Execution::MemoryWrite(MemoryWriteState {
+                            transaction_id: write_transaction_id,
+                            address,
+                            data,
+                            phase: MemoryWritePhase::T1,
+                            purpose: MemoryWritePurpose::StoreAAbsolute,
+                        });
                     }
                     MemoryReadPurpose::StoreImmediateIndirectHl => {
                         let write_transaction_id = self.next_transaction_id;
@@ -1538,6 +1589,12 @@ impl Z80 {
                     | MemoryReadPurpose::LoadAAbsoluteAddressHigh { .. } => {
                         state.address == snapshot.registers.pc
                     }
+                    MemoryReadPurpose::StoreAAbsoluteAddressLow => {
+                        state.address == snapshot.registers.pc
+                    }
+                    MemoryReadPurpose::StoreAAbsoluteAddressHigh { data, .. } => {
+                        state.address == snapshot.registers.pc && data == snapshot.registers.a
+                    }
                     MemoryReadPurpose::LoadAAbsolute { address } => state.address == address,
                     MemoryReadPurpose::IoPortImmediate {
                         direction: IoPortDirection::InputAccumulator,
@@ -1577,11 +1634,13 @@ impl Z80 {
                     MemoryWritePurpose::StoreAIndirectHl
                     | MemoryWritePurpose::StoreRegisterIndirectHl(_)
                     | MemoryWritePurpose::StoreImmediateIndirectHl => snapshot.registers.hl,
+                    MemoryWritePurpose::StoreAAbsolute => state.address,
                 };
                 let data_valid = match state.purpose {
                     MemoryWritePurpose::StoreAIndirectBc
                     | MemoryWritePurpose::StoreAIndirectDe
-                    | MemoryWritePurpose::StoreAIndirectHl => state.data == snapshot.registers.a,
+                    | MemoryWritePurpose::StoreAIndirectHl
+                    | MemoryWritePurpose::StoreAAbsolute => state.data == snapshot.registers.a,
                     MemoryWritePurpose::StoreRegisterIndirectHl(register) => {
                         state.data == snapshot.registers.read_register8(register)
                     }
@@ -1634,6 +1693,7 @@ impl Z80 {
                     || opcode == 0x21
                     || opcode == 0x31
                     || opcode == 0x3A
+                    || opcode == 0x32
                     || opcode == 0x3E
                     || opcode == 0x0A
                     || opcode == 0x1A
