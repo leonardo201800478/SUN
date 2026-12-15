@@ -420,8 +420,10 @@ mod tests {
     #[test]
     fn undeclared_observation_is_invalid() {
         let expected = [1];
-        let participants = [ParticipantProgress::converted(1, time(10)),
-            ParticipantProgress::converted(2, time(20))];
+        let participants = [
+            ParticipantProgress::converted(1, time(10)),
+            ParticipantProgress::converted(2, time(20)),
+        ];
 
         assert_eq!(
             calculate_admission_frontier(input(
