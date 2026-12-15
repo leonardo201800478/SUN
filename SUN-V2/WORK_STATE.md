@@ -1,12 +1,12 @@
 # SUN V2 — estado de trabalho e continuidade
 
-> **ESTADO ATUAL — 15/12/2026:** main `4a072548576083e8724387de3990eba691e3a389`; PRs #1724–#1731 MERGED; CI pós-merge #49565391727 SUCCESS. R5 / Modelo F e execução serial inicial aprovados. Issue operacional: [#1712](https://github.com/leonardo201800478/SUN/issues/1712).
+> **ESTADO ATUAL — 15/12/2026:** main `2c3e922e635cfe86ddcab584b11d8a3ea6c39866`; PRs #1724–#1737 MERGED; CI pós-merge #49570510212 SUCCESS. R5 / Modelo F e execução serial inicial aprovados. Issue operacional: [#1712](https://github.com/leonardo201800478/SUN/issues/1712).
 
 > **GATES PÓS-R5:** G0 local-clone UNKNOWN (GitHub não inspeciona o filesystem Windows); G1 ROM/gameplay ADIADO até existir runtime SMS executável; G2 PARCIAL; G3 EM ANDAMENTO por incrementos de componentes, sem máquina SMS composta; G4–G7 NOT RUN. BUS-A01/A04 corrigidos na #1724; BUS-A02/A03/A05 implementados na #1725; BUS-A06/A07/A08 permanecem abertos. Operações dependentes continuam `BlockUnresolved`. Snapshot/replay composto, gameplay e desempenho integrado não foram validados.
 
-> **REVISÃO / CI:** PR #1726–#1731 validadas em seus HEADs exatos com fmt, Clippy, testes Windows e build Release SUCCESS; R4 bus probes SUCCESS. PR #1731 HEAD `59be31e60e552539bf10a3b4909be96fe594ec96`, merge SHA `4a072548576083e8724387de3990eba691e3a389`; CI pós-merge #49565391727 SUCCESS. Jobs SKIPPED não foram contados como PASS.
+> **REVISÃO / CI:** PRs #1726–#1737 validadas em seus HEADs exatos com fmt, Clippy, testes Windows e build Release SUCCESS; R4 bus probes SUCCESS. PR #1737 HEAD `f3c9d867ccc299f407f30943bb478251eea37735`, merge SHA `2c3e922e635cfe86ddcab584b11d8a3ea6c39866`; CI pós-merge #49570510212 SUCCESS. Jobs SKIPPED não foram contados como PASS.
 
-> **INCREMENTOS Z80 INTEGRADOS:** #1726 `LD A,(HL)` (0x7E); #1727 `LD A,(BC)` (0x0A); #1728 `LD A,(DE)` (0x1A); #1729 `LD (BC),A` (0x02) e `LD (DE),A` (0x12); #1731 `LD r,n` para A/B/C/D/E/H/L (0x3E/0x06/0x0E/0x16/0x1E/0x26/0x2E). O core continua subconjunto, não Z80 completo.
+> **INCREMENTOS Z80 INTEGRADOS:** #1726 `LD A,(HL)` (0x7E); #1727 `LD A,(BC)` (0x0A); #1728 `LD A,(DE)` (0x1A); #1729 `LD (BC),A` (0x02) e `LD (DE),A` (0x12); #1731 `LD r,n` para A/B/C/D/E/H/L; #1734 `LD (HL),n` (0x36); #1735 `LD rr,nn` para BC/DE/HL; #1736 `LD (HL),r` para B/C/D/E/H/L; #1737 `LD r,(HL)` para B/C/D/E/H/L. Z80 continua subconjunto; a temporização total de `LD r,(HL)` permanece UNKNOWN devido à inconsistência da tabela ZiLOG p.83.
 
 > **ROM / G1:** não executar ROM, gameplay, captura externa ou campanhas Kenseiden antes de runtime SMS funcional e executável. Até lá, usar testes unitários, integração de subsistemas e fixtures sintéticas. ROM/BIOS nunca são versionadas.
 
