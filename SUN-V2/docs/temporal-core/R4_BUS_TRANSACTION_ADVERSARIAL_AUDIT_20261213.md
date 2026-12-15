@@ -230,3 +230,25 @@ O estado reproduzido acima é histórico e foi supersedido pela implementação 
 - Nenhuma ROM foi executada; nenhuma captura de gameplay/áudio ou benchmark foi feita.
 
 BUS-A02/A03/A05/A06/A07/A08 continuam fora do escopo desta correção e permanecem abertos conforme suas próprias evidências e gates.
+## 10. Adendo de implementação BUS-A02 / BUS-A03 / BUS-A05 — 15/12/2026
+
+PR [#1725](https://github.com/leonardo201800478/SUN/pull/1725), branch `production/bus-effects-recovery-20261215-r1`.
+
+### BUS-A02
+- APIs staged de SAMPLE/COMMIT trabalham sobre clone do estado do dispositivo e publicam estado + marcador somente após sucesso.
+- Erro/panic em staging deixa o estado original intacto e registra falha conhecida, recuperável somente por comando explícito do owner.
+- APIs infallible explicitam efeito único sem caminho de erro. Panic é ambíguo.
+- Closure caller-owned genérica que retorna Err ou panica registra Failed + identidade do efeito ambíguo; retry/recovery automáticos são bloqueados.
+- O caminho SMS memory usa o commit infallible; outros dispositivos devem provar staging/atomicidade ou permanecer `BlockUnresolved`.
+
+### BUS-A03
+- Reversibilidade é declarada por marcador, não inferida como propriedade universal de COMMIT.
+- Reversible permite cancelamento local; Irreversible bloqueia com `LateInput`; Unknown bloqueia com `Blocked`.
+- Esta implementação não fornece A(E) nem autorização temporal global. BUS-A08 segue aberto.
+
+### BUS-A05
+- Falha/recovery são operações distintas, owner-authorized e persistidas em snapshot/restore.
+- Recovery não executa efeito; retoma apenas o próximo marcador pendente.
+- Efeito ambíguo permanece Failed e não pode ser recuperado por retry idêntico ou comando de recovery genérico.
+
+A disposição final depende dos checks aplicáveis PASS no HEAD exato da PR. BUS-A06/A07/A08 permanecem pendentes; G2 não pode ser marcado integralmente PASS. Nenhum teste com ROM, gameplay, captura externa ou benchmark foi executado.
