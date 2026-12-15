@@ -33,6 +33,18 @@ impl Z80Register8 {
             Self::A => 0x3E,
         }
     }
+
+    const fn indirect_hl_load_opcode(self) -> u8 {
+        match self {
+            Self::B => 0x46,
+            Self::C => 0x4E,
+            Self::D => 0x56,
+            Self::E => 0x5E,
+            Self::H => 0x66,
+            Self::L => 0x6E,
+            Self::A => 0x7E,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -298,6 +310,7 @@ pub enum IoPortDirection {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MemoryReadPurpose {
     LoadRegisterImmediate(Z80Register8),
+    LoadRegisterIndirectHl(Z80Register8),
     LoadRegisterPairImmediateLow(Z80RegisterPair),
     LoadRegisterPairImmediateHigh {
         register: Z80RegisterPair,
@@ -774,6 +787,26 @@ impl Z80 {
                     });
                     return Ok(());
                 }
+                let load_indirect_hl_register = match opcode {
+                    0x46 => Some(Z80Register8::B),
+                    0x4E => Some(Z80Register8::C),
+                    0x56 => Some(Z80Register8::D),
+                    0x5E => Some(Z80Register8::E),
+                    0x66 => Some(Z80Register8::H),
+                    0x6E => Some(Z80Register8::L),
+                    _ => None,
+                };
+                if let Some(register) = load_indirect_hl_register {
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::MemoryRead(MemoryReadState {
+                        transaction_id: m1.operand_transaction_id,
+                        address: self.registers.hl,
+                        phase: MemoryReadPhase::T1,
+                        purpose: MemoryReadPurpose::LoadRegisterIndirectHl(register),
+                    });
+                    return Ok(());
+                }
                 if opcode == 0x7E {
                     self.registers.pc = next_pc;
                     self.registers.r = m1.refresh_after_m1;
@@ -968,6 +1001,12 @@ impl Z80 {
                             phase: MemoryWritePhase::T1,
                             purpose: MemoryWritePurpose::StoreImmediateIndirectHl,
                         });
+                    }
+                    MemoryReadPurpose::LoadRegisterIndirectHl(register) => {
+                        self.registers.write_register8(register, sample.value() as u8);
+                        self.execution = Execution::InstructionBoundary {
+                            opcode: register.indirect_hl_load_opcode(),
+                        };
                     }
                     MemoryReadPurpose::LoadAIndirectBc => {
                         self.registers.a = sample.value() as u8;
@@ -1405,6 +1444,9 @@ impl Z80 {
                     MemoryReadPurpose::StoreImmediateIndirectHl => {
                         state.address == snapshot.registers.pc
                     }
+                    MemoryReadPurpose::LoadRegisterIndirectHl(_) => {
+                        state.address == snapshot.registers.hl
+                    }
                     MemoryReadPurpose::LoadAIndirectBc => state.address == snapshot.registers.bc,
                     MemoryReadPurpose::LoadAIndirectDe => state.address == snapshot.registers.de,
                     MemoryReadPurpose::LoadAIndirectHl => state.address == snapshot.registers.hl,
@@ -1515,6 +1557,12 @@ impl Z80 {
                     || opcode == 0x75
                     || opcode == 0x77
                     || opcode == 0x36
+                    || opcode == 0x46
+                    || opcode == 0x4E
+                    || opcode == 0x56
+                    || opcode == 0x5E
+                    || opcode == 0x66
+                    || opcode == 0x6E
                     || opcode == 0xDB
                     || opcode == 0xD3 =>
             {
@@ -3354,6 +3402,71 @@ mod tests {
             assert_eq!(restored.registers().bc, initial.bc);
             assert_eq!(restored.registers().de, initial.de);
             assert_eq!(restored.registers().hl, initial.hl);
+            assert_eq!(
+                restored.next_action().unwrap(),
+                Z80Action::InstructionBoundary {
+                    opcode: opcode_byte
+                }
+            );
+            assert_eq!(restored.acknowledge_instruction_boundary(), Ok(opcode_byte));
+        }
+    }
+
+    #[test]
+    fn ld_register_from_hl_indirect_samples_memory_and_restores() {
+        for (opcode_byte, expected_a, expected_bc, expected_de, expected_hl) in [
+            (0x46, 0x5A, 0xA933, 0x4455, 0xC345),
+            (0x4E, 0x5A, 0x22A9, 0x4455, 0xC345),
+            (0x56, 0x5A, 0x2233, 0xA955, 0xC345),
+            (0x5E, 0x5A, 0x2233, 0x44A9, 0xC345),
+            (0x66, 0x5A, 0x2233, 0x4455, 0xA945),
+            (0x6E, 0x5A, 0x2233, 0x4455, 0xC3A9),
+        ] {
+            let initial = Z80Registers {
+                pc: 0x2500,
+                a: 0x5A,
+                bc: 0x2233,
+                de: 0x4455,
+                hl: 0xC345,
+                ..Z80Registers::default()
+            };
+            let mut cpu = Z80::new(initial);
+            let m1_id = cpu.begin_instruction().unwrap();
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+            cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
+                .unwrap();
+            cpu.complete_m1_tstate(opcode(m1_id, opcode_byte)).unwrap();
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+            let Z80Action::MemoryRead(read_t1) = cpu.next_action().unwrap() else {
+                panic!("expected HL-indirect memory read T1");
+            };
+            assert_eq!(read_t1.address, initial.hl);
+            assert_eq!(read_t1.transaction_id, m1_id + 1);
+            let read_id = read_t1.transaction_id;
+            let snapshot = cpu.snapshot();
+            assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
+
+            let mut invalid = snapshot;
+            invalid.registers.hl = invalid.registers.hl.wrapping_add(1);
+            assert_eq!(Z80::restore(invalid), Err(Z80Error::InvalidSnapshot));
+
+            let mut restored = Z80::restore(snapshot).unwrap();
+            restored
+                .complete_memory_read_tstate(Z80TStateInput::default())
+                .unwrap();
+            restored
+                .complete_memory_read_tstate(wait(read_id, 0, WaitBoundary::T2Falling, false))
+                .unwrap();
+            restored
+                .complete_memory_read_tstate(memory(read_id, 0xA9))
+                .unwrap();
+
+            assert_eq!(restored.registers().pc, 0x2501);
+            assert_eq!(restored.registers().a, expected_a);
+            assert_eq!(restored.registers().bc, expected_bc);
+            assert_eq!(restored.registers().de, expected_de);
+            assert_eq!(restored.registers().hl, expected_hl);
             assert_eq!(
                 restored.next_action().unwrap(),
                 Z80Action::InstructionBoundary {
