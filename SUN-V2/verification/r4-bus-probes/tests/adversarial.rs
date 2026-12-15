@@ -217,6 +217,8 @@ fn bus_a04_terminal_retry_returns_result_and_rejects_conflicting_descriptor() {
         Err(AdapterError::InvalidInput)
     );
 
+}
+
 #[test]
 fn bus_a02_staged_failure_is_atomic_and_ambiguous_effect_is_not_replayed() {
     let transaction_key = key(10);
@@ -425,4 +427,3 @@ fn bus_a05_recovery_is_explicit_owner_authorized_and_preserves_pending_suffix() 
     restored.complete(transaction_key).unwrap();
 }
 
-}
