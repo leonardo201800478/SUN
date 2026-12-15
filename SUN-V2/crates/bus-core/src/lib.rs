@@ -1436,6 +1436,8 @@ impl PendingBusTransaction {
         }
     }
 
+    /// Local ledger cancellation policy only. Callers must obtain global A(E)
+    /// admission from the machine coordinator before using this transition.
     pub fn cancel(&mut self) -> Result<(), TransactionError> {
         match self.state {
             TransactionState::Cancelled => return Ok(()),
