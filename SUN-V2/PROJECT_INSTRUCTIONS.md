@@ -408,4 +408,3 @@ Até esse marco:
 - manter hardware/edges sem evidência como UNKNOWN e operações dependentes em `BlockUnresolved`.
 
 Quando a primeira versão SMS estiver implementada e executável, a validação com ROM poderá começar como fase posterior. ROMs e BIOS permanecem locais e nunca devem ser versionadas.
-
