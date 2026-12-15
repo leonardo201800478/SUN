@@ -445,3 +445,14 @@ A construção incremental está autorizada pelo responsável e deve continuar e
 - PR #1737 implementa `LD B/C/D/E/H/L,(HL)` (0x46/4E/56/5E/66/6E); a temporização total permanece UNKNOWN porque a tabela ZiLOG p.83 apresenta `7 (4,6)`, internamente inconsistente. Não inferir estado adicional.
 - HEAD main: `2c3e922e635cfe86ddcab584b11d8a3ea6c39866`; CI pós-merge #49570510212 SUCCESS no momento desta atualização.
 - Próxima unidade planejada: `LD r,r'` entre registradores A/B/C/D/E/H/L, excluindo qualquer transferência que envolva (HL) e HALT (0x76). Usar somente M1 e preservar os UNKNOWNs temporais não pertinentes.
+
+
+## Atualização operacional — 15/12/2026, após PR #1746
+
+- main atual: `b7e220039855b63f3a92efe05e3f63d7c25ba962`; CI pós-merge #49648244039 SUCCESS.
+- PR #1745 MERGED: `LD (nn),HL` (0x22), merge SHA `fcfd0dff3c4d5dd96c64f28ebb7a3abc855a56ca`.
+- PR #1746 MERGED: cálculo puro de A(E) com conjunto completo de participantes, conversões previamente válidas e watermark, merge SHA `b7e220039855b63f3a92efe05e3f63d7c25ba962`.
+- PR #1747 OPEN: proof tokens de cancelamento/substituição só são emitidos após validar A(E) para a classe específica; CI/revisão aguardando.
+- G2 permanece parcial: BUS-A06/A07/A08 não estão fechados. O cálculo puro e o token de cancelamento não equivalem à integração completa de admissão, provenance tipada, publication, watermark ou snapshot composto.
+- G3 permanece em componentes; não há máquina SMS integrada/executável. ROM/gameplay continua adiado até runtime SMS funcional.
+- Próximo passo após PR #1747: admissão de publicação de deadlines com exceção controlada `D=P_owner`, microstep e evidência profile-owned; preservar `BlockUnresolved`, UNKNOWNs e ausência de microtiming presumido.
