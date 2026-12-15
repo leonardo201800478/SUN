@@ -1597,9 +1597,10 @@ fn snapshot_is_valid(snapshot: &BusTransactionSnapshot) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{
-        BusBoundary, BusOperation, CommitError, CommitPlan, EvidenceClass, PendingBusTransaction,
-        SamplePlan, TransactionDescriptor, TransactionError, TransactionKey, TransactionState,
-        WaitBoundary, WaitSource,
+        BusBoundary, BusOperation, CommitError, CommitPlan, EffectIdentity, EffectKind,
+        EffectPolicyPlan, EffectReversibility, EvidenceClass, PendingBusTransaction, SamplePlan,
+        TransactionDescriptor, TransactionError, TransactionKey, TransactionState, WaitBoundary,
+        WaitSource,
     };
     use std::cell::Cell;
 
@@ -1802,34 +1803,192 @@ mod tests {
     }
 
     #[test]
-    fn failed_effect_does_not_record_commit_and_can_be_retried_explicitly() {
+    fn ambiguous_commit_failure_is_failed_and_cannot_be_retried_or_recovered() {
         let transaction_key = key(2);
-        let descriptor =
-            TransactionDescriptor::memory_write(transaction_key, 0xC200, 0x33).unwrap();
+        let descriptor = TransactionDescriptor::memory_write(transaction_key, 0xC200, 0x33)
+            .unwrap();
         let mut transaction = PendingBusTransaction::new(descriptor).unwrap();
         transaction.begin().unwrap();
+        let effects = Cell::new(0_u8);
 
         let failed = transaction.commit_with(
             transaction_key,
             0,
             BusBoundary::MemoryWriteWrDeassert,
             901,
-            || Err("device refused"),
+            || {
+                effects.set(effects.get() + 1);
+                Err("device outcome unknown")
+            },
         );
-        assert!(matches!(failed, Err(CommitError::Effect("device refused"))));
-        assert!(!transaction.is_committed(0));
-        assert_eq!(transaction.state(), TransactionState::InProgress);
+        assert!(matches!(failed, Err(CommitError::Effect("device outcome unknown"))));
+        assert_eq!(transaction.state(), TransactionState::Failed);
+        assert_eq!(
+            transaction.ambiguous_effect(),
+            Some(EffectIdentity { kind: EffectKind::Commit, marker_id: 0 })
+        );
+        assert_eq!(transaction.failure_code(), Some(super::AMBIGUOUS_EFFECT_FAILURE_CODE));
 
-        transaction
-            .commit_with(
-                transaction_key,
-                0,
-                BusBoundary::MemoryWriteWrDeassert,
-                901,
-                || Ok::<(), ()>(()),
-            )
-            .unwrap();
-        assert!(transaction.is_committed(0));
+        let mut restored = PendingBusTransaction::restore(transaction.snapshot()).unwrap();
+        let retry = restored.commit_with(
+            transaction_key,
+            0,
+            BusBoundary::MemoryWriteWrDeassert,
+            901,
+            || {
+                effects.set(effects.get() + 1);
+                Ok::<(), ()>(())
+            },
+        );
+        assert!(matches!(retry, Err(CommitError::Transaction(TransactionError::InvalidState))));
+        assert_eq!(effects.get(), 1);
+        assert_eq!(restored.recover(transaction_key.owner), Err(TransactionError::AmbiguousEffect));
+    }
+
+    #[test]
+    fn staged_commit_failure_preserves_state_and_owner_recovery_resumes_suffix() {
+        let transaction_key = key(20);
+        let descriptor = TransactionDescriptor::new(
+            transaction_key,
+            BusOperation::MemoryWrite,
+            0xC200,
+            Some(0x33),
+            &[],
+            &[
+                CommitPlan {
+                    marker_id: 4,
+                    boundary: BusBoundary::DeviceSpecific(4),
+                    evidence: EvidenceClass::Fact,
+                },
+                CommitPlan {
+                    marker_id: 9,
+                    boundary: BusBoundary::DeviceSpecific(9),
+                    evidence: EvidenceClass::Fact,
+                },
+            ],
+            false,
+        )
+        .unwrap()
+        .with_effect_policies(&[
+            EffectPolicyPlan { kind: EffectKind::Commit, marker_id: 4, reversibility: EffectReversibility::Reversible },
+            EffectPolicyPlan { kind: EffectKind::Commit, marker_id: 9, reversibility: EffectReversibility::Irreversible },
+        ])
+        .unwrap();
+        let mut transaction = PendingBusTransaction::new(descriptor).unwrap();
+        transaction.begin().unwrap();
+        let mut device_state = vec![0_u8];
+
+        transaction.commit_staged(
+            transaction_key, 4, BusBoundary::DeviceSpecific(4), 400,
+            &mut device_state, 0x42, |state| {
+                state.push(1);
+                Ok::<(), ()>(())
+            },
+        ).unwrap();
+        let failed = transaction.commit_staged(
+            transaction_key, 9, BusBoundary::DeviceSpecific(9), 900,
+            &mut device_state, 0x43, |state| {
+                state.push(2);
+                Err("staged device failure")
+            },
+        );
+        assert!(matches!(failed, Err(CommitError::Effect("staged device failure"))));
+        assert_eq!(device_state, vec![0, 1]);
+        assert!(transaction.is_committed(4));
+        assert!(!transaction.is_committed(9));
+        assert_eq!(transaction.state(), TransactionState::Failed);
+
+        let snapshot = transaction.snapshot();
+        let mut restored = PendingBusTransaction::restore(snapshot).unwrap();
+        assert_eq!(restored.recover(transaction_key.owner + 1), Err(TransactionError::OwnerMismatch));
+        restored.recover(transaction_key.owner).unwrap();
+        restored.commit_staged(
+            transaction_key, 9, BusBoundary::DeviceSpecific(9), 900,
+            &mut device_state, 0x43, |state| {
+                state.push(2);
+                Ok::<(), ()>(())
+            },
+        ).unwrap();
+        assert_eq!(device_state, vec![0, 1, 2]);
+        assert!(restored.is_committed(4));
+        assert!(restored.is_committed(9));
+        restored.complete().unwrap();
+    }
+
+    #[test]
+    fn staged_sample_failure_is_atomic_and_requires_owner_recovery() {
+        let transaction_key = key(21);
+        let descriptor = TransactionDescriptor::memory_read(transaction_key, 0xC210).unwrap();
+        let mut transaction = PendingBusTransaction::new(descriptor).unwrap();
+        transaction.begin().unwrap();
+        let mut device_state = vec![10_u8];
+
+        let failed = transaction.sample_staged(
+            transaction_key, 0, BusBoundary::MemoryReadT3, &mut device_state, 0x51,
+            |state| {
+                state.push(99);
+                Err::<u64, _>("read-side transform failed")
+            },
+        );
+        assert!(matches!(failed, Err(CommitError::Effect("read-side transform failed"))));
+        assert_eq!(device_state, vec![10]);
+        assert_eq!(transaction.state(), TransactionState::Failed);
+        let mut restored = PendingBusTransaction::restore(transaction.snapshot()).unwrap();
+        restored.recover(transaction_key.owner).unwrap();
+        let sample = restored.sample_staged(
+            transaction_key, 0, BusBoundary::MemoryReadT3, &mut device_state, 0x51,
+            |state| {
+                state.push(11);
+                Ok::<u64, ()>(0x5A)
+            },
+        ).unwrap();
+        assert_eq!(sample.value(), 0x5A);
+        assert_eq!(device_state, vec![10, 11]);
+        assert_eq!(restored.sampled_value(0), Some(0x5A));
+    }
+
+    #[test]
+    fn cancellation_uses_each_effect_reversibility_not_commit_presence() {
+        let reversible_key = key(22);
+        let reversible = TransactionDescriptor::new(
+            reversible_key,
+            BusOperation::MemoryWrite,
+            0xC220,
+            Some(0x44),
+            &[],
+            &[CommitPlan { marker_id: 3, boundary: BusBoundary::DeviceSpecific(3), evidence: EvidenceClass::Fact }],
+            false,
+        ).unwrap().with_effect_policies(&[
+            EffectPolicyPlan { kind: EffectKind::Commit, marker_id: 3, reversibility: EffectReversibility::Reversible }
+        ]).unwrap();
+        let mut reversible_tx = PendingBusTransaction::new(reversible).unwrap();
+        reversible_tx.begin().unwrap();
+        reversible_tx.commit_with(reversible_key, 3, BusBoundary::DeviceSpecific(3), 300, || Ok::<(), ()>(())).unwrap();
+        assert_eq!(reversible_tx.cancel(), Ok(()));
+
+        let irreversible_key = key(23);
+        let irreversible = TransactionDescriptor::new(
+            irreversible_key,
+            BusOperation::MemoryWrite,
+            0xC230,
+            Some(0x55),
+            &[],
+            &[CommitPlan { marker_id: 8, boundary: BusBoundary::DeviceSpecific(8), evidence: EvidenceClass::Fact }],
+            false,
+        ).unwrap().with_effect_policies(&[
+            EffectPolicyPlan { kind: EffectKind::Commit, marker_id: 8, reversibility: EffectReversibility::Irreversible }
+        ]).unwrap();
+        let mut irreversible_tx = PendingBusTransaction::new(irreversible).unwrap();
+        irreversible_tx.begin().unwrap();
+        irreversible_tx.commit_with(irreversible_key, 8, BusBoundary::DeviceSpecific(8), 800, || Ok::<(), ()>(())).unwrap();
+        assert_eq!(irreversible_tx.cancel(), Err(TransactionError::LateInput));
+
+        let unknown_key = key(24);
+        let unknown = TransactionDescriptor::memory_write(unknown_key, 0xC240, 0x66).unwrap();
+        let mut unknown_tx = PendingBusTransaction::new(unknown).unwrap();
+        unknown_tx.begin().unwrap();
+        unknown_tx.commit_with(unknown_key, 0, BusBoundary::MemoryWriteWrDeassert, 900, || Ok::<(), ()>(())).unwrap();
+        assert_eq!(unknown_tx.cancel(), Err(TransactionError::Blocked));
     }
 
     #[test]
@@ -1991,7 +2150,14 @@ mod tests {
     #[test]
     fn cancellation_after_irreversible_sample_is_rejected() {
         let transaction_key = key(1);
-        let descriptor = TransactionDescriptor::memory_read(transaction_key, 0xA000).unwrap();
+        let descriptor = TransactionDescriptor::memory_read(transaction_key, 0xA000)
+            .unwrap()
+            .with_effect_policies(&[EffectPolicyPlan {
+                kind: EffectKind::Sample,
+                marker_id: 0,
+                reversibility: EffectReversibility::Irreversible,
+            }])
+            .unwrap();
         let mut transaction = PendingBusTransaction::new(descriptor).unwrap();
         transaction.begin().unwrap();
         transaction
@@ -2120,6 +2286,151 @@ mod tests {
             transaction.sample(transaction_key, 3, BusBoundary::MemoryWriteWrDeassert, 0),
             Err(TransactionError::UnknownSampleMarker)
         );
+    }
+
+    #[test]
+    fn ambiguous_commit_failure_is_failed_and_cannot_be_retried_or_recovered() {
+        let transaction_key = key(2);
+        let descriptor = TransactionDescriptor::memory_write(transaction_key, 0xC200, 0x33)
+            .unwrap();
+        let mut transaction = PendingBusTransaction::new(descriptor).unwrap();
+        transaction.begin().unwrap();
+        let effects = Cell::new(0_u8);
+
+        let failed = transaction.commit_with(
+            transaction_key,
+            0,
+            BusBoundary::MemoryWriteWrDeassert,
+            901,
+            || {
+                effects.set(effects.get() + 1);
+                Err("device outcome unknown")
+            },
+        );
+        assert!(matches!(failed, Err(CommitError::Effect("device outcome unknown"))));
+        assert_eq!(transaction.state(), TransactionState::Failed);
+        assert_eq!(
+            transaction.ambiguous_effect(),
+            Some(EffectIdentity { kind: EffectKind::Commit, marker_id: 0 })
+        );
+        assert_eq!(transaction.failure_code(), Some(super::AMBIGUOUS_EFFECT_FAILURE_CODE));
+
+        let mut restored = PendingBusTransaction::restore(transaction.snapshot()).unwrap();
+        let retry = restored.commit_with(
+            transaction_key,
+            0,
+            BusBoundary::MemoryWriteWrDeassert,
+            901,
+            || {
+                effects.set(effects.get() + 1);
+                Ok::<(), ()>(())
+            },
+        );
+        assert!(matches!(retry, Err(CommitError::Transaction(TransactionError::InvalidState))));
+        assert_eq!(effects.get(), 1);
+        assert_eq!(restored.recover(transaction_key.owner), Err(TransactionError::AmbiguousEffect));
+    }
+
+    #[test]
+    fn staged_commit_failure_preserves_state_and_owner_recovery_resumes_suffix() {
+        let transaction_key = key(20);
+        let descriptor = TransactionDescriptor::new(
+            transaction_key,
+            BusOperation::MemoryWrite,
+            0xC200,
+            Some(0x33),
+            &[],
+            &[
+                CommitPlan {
+                    marker_id: 4,
+                    boundary: BusBoundary::DeviceSpecific(4),
+                    evidence: EvidenceClass::Fact,
+                },
+                CommitPlan {
+                    marker_id: 9,
+                    boundary: BusBoundary::DeviceSpecific(9),
+                    evidence: EvidenceClass::Fact,
+                },
+            ],
+            false,
+        )
+        .unwrap()
+        .with_effect_policies(&[
+            EffectPolicyPlan { kind: EffectKind::Commit, marker_id: 4, reversibility: EffectReversibility::Reversible },
+            EffectPolicyPlan { kind: EffectKind::Commit, marker_id: 9, reversibility: EffectReversibility::Irreversible },
+        ])
+        .unwrap();
+        let mut transaction = PendingBusTransaction::new(descriptor).unwrap();
+        transaction.begin().unwrap();
+        let mut device_state = vec![0_u8];
+
+        transaction.commit_staged(
+            transaction_key, 4, BusBoundary::DeviceSpecific(4), 400,
+            &mut device_state, 0x42, |state| {
+                state.push(1);
+                Ok::<(), ()>(())
+            },
+        ).unwrap();
+        let failed = transaction.commit_staged(
+            transaction_key, 9, BusBoundary::DeviceSpecific(9), 900,
+            &mut device_state, 0x43, |state| {
+                state.push(2);
+                Err("staged device failure")
+            },
+        );
+        assert!(matches!(failed, Err(CommitError::Effect("staged device failure"))));
+        assert_eq!(device_state, vec![0, 1]);
+        assert!(transaction.is_committed(4));
+        assert!(!transaction.is_committed(9));
+        assert_eq!(transaction.state(), TransactionState::Failed);
+
+        let snapshot = transaction.snapshot();
+        let mut restored = PendingBusTransaction::restore(snapshot).unwrap();
+        assert_eq!(restored.recover(transaction_key.owner + 1), Err(TransactionError::OwnerMismatch));
+        restored.recover(transaction_key.owner).unwrap();
+        restored.commit_staged(
+            transaction_key, 9, BusBoundary::DeviceSpecific(9), 900,
+            &mut device_state, 0x43, |state| {
+                state.push(2);
+                Ok::<(), ()>(())
+            },
+        ).unwrap();
+        assert_eq!(device_state, vec![0, 1, 2]);
+        assert!(restored.is_committed(4));
+        assert!(restored.is_committed(9));
+        restored.complete().unwrap();
+    }
+
+    #[test]
+    fn staged_sample_failure_is_atomic_and_requires_owner_recovery() {
+        let transaction_key = key(21);
+        let descriptor = TransactionDescriptor::memory_read(transaction_key, 0xC210).unwrap();
+        let mut transaction = PendingBusTransaction::new(descriptor).unwrap();
+        transaction.begin().unwrap();
+        let mut device_state = vec![10_u8];
+
+        let failed = transaction.sample_staged(
+            transaction_key, 0, BusBoundary::MemoryReadT3, &mut device_state, 0x51,
+            |state| {
+                state.push(99);
+                Err::<u64, _>("read-side transform failed")
+            },
+        );
+        assert!(matches!(failed, Err(CommitError::Effect("read-side transform failed"))));
+        assert_eq!(device_state, vec![10]);
+        assert_eq!(transaction.state(), TransactionState::Failed);
+        let mut restored = PendingBusTransaction::restore(transaction.snapshot()).unwrap();
+        restored.recover(transaction_key.owner).unwrap();
+        let sample = restored.sample_staged(
+            transaction_key, 0, BusBoundary::MemoryReadT3, &mut device_state, 0x51,
+            |state| {
+                state.push(11);
+                Ok::<u64, ()>(0x5A)
+            },
+        ).unwrap();
+        assert_eq!(sample.value(), 0x5A);
+        assert_eq!(device_state, vec![10, 11]);
+        assert_eq!(restored.sampled_value(0), Some(0x5A));
     }
 
     #[test]
