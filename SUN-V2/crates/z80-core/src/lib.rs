@@ -3356,7 +3356,9 @@ mod tests {
             assert_eq!(restored.registers().hl, initial.hl);
             assert_eq!(
                 restored.next_action().unwrap(),
-                Z80Action::InstructionBoundary { opcode: opcode_byte }
+                Z80Action::InstructionBoundary {
+                    opcode: opcode_byte
+                }
             );
             assert_eq!(restored.acknowledge_instruction_boundary(), Ok(opcode_byte));
         }
