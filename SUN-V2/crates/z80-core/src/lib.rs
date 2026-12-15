@@ -339,6 +339,13 @@ pub enum MemoryReadPurpose {
     LoadAIndirectBc,
     LoadAIndirectDe,
     LoadAIndirectHl,
+    LoadAAbsoluteAddressLow,
+    LoadAAbsoluteAddressHigh {
+        low_byte: u8,
+    },
+    LoadAAbsolute {
+        address: u16,
+    },
     IoPortImmediate {
         direction: IoPortDirection,
         high_address: u8,
@@ -775,6 +782,17 @@ impl Z80 {
                     });
                     return Ok(());
                 }
+                if opcode == 0x3A {
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::MemoryRead(MemoryReadState {
+                        transaction_id: m1.operand_transaction_id,
+                        address: next_pc,
+                        phase: MemoryReadPhase::T1,
+                        purpose: MemoryReadPurpose::LoadAAbsoluteAddressLow,
+                    });
+                    return Ok(());
+                }
                 if opcode == 0x36 {
                     self.registers.pc = next_pc;
                     self.registers.r = m1.refresh_after_m1;
@@ -1016,6 +1034,41 @@ impl Z80 {
                         self.execution = Execution::InstructionBoundary {
                             opcode: register.immediate_load_opcode(),
                         };
+                    }
+                    MemoryReadPurpose::LoadAAbsoluteAddressLow => {
+                        let high_read_transaction_id = self.next_transaction_id;
+                        let next_transaction_id = high_read_transaction_id
+                            .checked_add(1)
+                            .ok_or(Z80Error::RequestIdExhausted)?;
+                        self.next_transaction_id = next_transaction_id;
+                        self.registers.pc = self.registers.pc.wrapping_add(1);
+                        self.execution = Execution::MemoryRead(MemoryReadState {
+                            transaction_id: high_read_transaction_id,
+                            address: self.registers.pc,
+                            phase: MemoryReadPhase::T1,
+                            purpose: MemoryReadPurpose::LoadAAbsoluteAddressHigh {
+                                low_byte: sample.value() as u8,
+                            },
+                        });
+                    }
+                    MemoryReadPurpose::LoadAAbsoluteAddressHigh { low_byte } => {
+                        let address = u16::from_le_bytes([low_byte, sample.value() as u8]);
+                        let data_read_transaction_id = self.next_transaction_id;
+                        let next_transaction_id = data_read_transaction_id
+                            .checked_add(1)
+                            .ok_or(Z80Error::RequestIdExhausted)?;
+                        self.next_transaction_id = next_transaction_id;
+                        self.registers.pc = self.registers.pc.wrapping_add(1);
+                        self.execution = Execution::MemoryRead(MemoryReadState {
+                            transaction_id: data_read_transaction_id,
+                            address,
+                            phase: MemoryReadPhase::T1,
+                            purpose: MemoryReadPurpose::LoadAAbsolute { address },
+                        });
+                    }
+                    MemoryReadPurpose::LoadAAbsolute { .. } => {
+                        self.registers.a = sample.value() as u8;
+                        self.execution = Execution::InstructionBoundary { opcode: 0x3A };
                     }
                     MemoryReadPurpose::StoreImmediateIndirectHl => {
                         let write_transaction_id = self.next_transaction_id;
@@ -1481,6 +1534,11 @@ impl Z80 {
                     MemoryReadPurpose::LoadAIndirectBc => state.address == snapshot.registers.bc,
                     MemoryReadPurpose::LoadAIndirectDe => state.address == snapshot.registers.de,
                     MemoryReadPurpose::LoadAIndirectHl => state.address == snapshot.registers.hl,
+                    MemoryReadPurpose::LoadAAbsoluteAddressLow
+                    | MemoryReadPurpose::LoadAAbsoluteAddressHigh { .. } => {
+                        state.address == snapshot.registers.pc
+                    }
+                    MemoryReadPurpose::LoadAAbsolute { address } => state.address == address,
                     MemoryReadPurpose::IoPortImmediate {
                         direction: IoPortDirection::InputAccumulator,
                         high_address,
@@ -1575,6 +1633,7 @@ impl Z80 {
                     || opcode == 0x11
                     || opcode == 0x21
                     || opcode == 0x31
+                    || opcode == 0x3A
                     || opcode == 0x3E
                     || opcode == 0x0A
                     || opcode == 0x1A
