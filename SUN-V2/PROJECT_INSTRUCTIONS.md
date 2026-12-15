@@ -1,6 +1,6 @@
 # SUN V2 — instruções permanentes do projeto
 
-> **ESTADO OPERACIONAL — 15/12/2026:** main `4a072548576083e8724387de3990eba691e3a389`; CI pós-merge #49565391727 SUCCESS. R5 / Modelo F e execução serial aprovados. PRs #1724–#1731 integradas: BUS-A01/A04 corrigidos; BUS-A02/A03/A05 implementados; Z80 inclui `LD r,n` além dos incrementos anteriores. G0 local-clone UNKNOWN; G1 ROM/gameplay adiado até runtime SMS executável; G2 parcial (A06/A07/A08 pendentes); G3 em andamento por componentes, sem máquina composta; G4–G7 NOT RUN. `BlockUnresolved` permanece obrigatório.
+> **ESTADO OPERACIONAL — 15/12/2026:** main `2c3e922e635cfe86ddcab584b11d8a3ea6c39866`; CI pós-merge #49570510212 em andamento. R5 / Modelo F e execução serial aprovados. PRs #1724–#1737 integradas: BUS-A01/A04 corrigidos; BUS-A02/A03/A05 implementados; Z80 inclui `LD r,n`, `LD rr,nn`, `LD (HL),n`, `LD (HL),r` e `LD r,(HL)`. G0 local-clone UNKNOWN; G1 ROM/gameplay adiado até runtime SMS executável; G2 parcial (A06/A07/A08 pendentes); G3 em andamento por componentes, sem máquina composta; G4–G7 NOT RUN. `BlockUnresolved` permanece obrigatório.
 
 **Repositório:** https://github.com/leonardo201800478/SUN
 **Referência primária de hardware:** https://www.smspower.org/
@@ -435,3 +435,13 @@ A construção incremental está autorizada pelo responsável e deve continuar e
 - Testes unitários e integração com cartucho sintético cobrem os sete opcodes.
 - HEAD main: `4a072548576083e8724387de3990eba691e3a389`; CI pós-merge #49565391727 SUCCESS no SHA de merge `4a072548576083e8724387de3990eba691e3a389`.
 - Próxima unidade planejada: `LD (HL),n` (0x36), encadeando leitura imediata e escrita de memória com transações distintas, snapshot/restore e integração sintética. Não introduzir novos edges ou microtiming.
+
+
+## Estado de implementação — atualização 15/12/2026 (após PR #1737)
+
+- PR #1734 implementa `LD (HL),n` (0x36), com leitura do imediato e escrita via transação distinta; 10 T-states (4+3+3) conferidos com ZiLOG UM008001-1000 p.89.
+- PR #1735 implementa `LD BC,nn` (0x01), `LD DE,nn` (0x11) e `LD HL,nn` (0x21), little-endian, com commit no sample do byte alto; SP (0x31) não é modelado.
+- PR #1736 implementa `LD (HL),B/C/D/E/H/L` (0x70–0x75), reutilizando o ciclo de escrita existente; 7 T-states (4+3) conforme ZiLOG p.86.
+- PR #1737 implementa `LD B/C/D/E/H/L,(HL)` (0x46/4E/56/5E/66/6E); a temporização total permanece UNKNOWN porque a tabela ZiLOG p.83 apresenta `7 (4,6)`, internamente inconsistente. Não inferir estado adicional.
+- HEAD main: `2c3e922e635cfe86ddcab584b11d8a3ea6c39866`; CI pós-merge #49570510212 em andamento no momento desta atualização.
+- Próxima unidade planejada: `LD r,r'` entre registradores A/B/C/D/E/H/L, excluindo qualquer transferência que envolva (HL) e HALT (0x76). Usar somente M1 e preservar os UNKNOWNs temporais não pertinentes.
