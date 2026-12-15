@@ -1,6 +1,6 @@
 # SUN V2 — Licensing Decision Record: SUN-CNR 1.0
 **Date:** 2026-12-14
-**Status:** PROPOSED — OWNER CONFIRMED NON-COMMERCIAL-USE POLICY; LEGAL REVIEW AND RIGHTS CLEARANCE REQUIRED
+**Status:** APPROVED AND ACTIVATED — 2026-12-15; owner confirms independent review under Brazilian law
 **Scope:** SUN V2 only; no change to legacy V1 or third-party materials
 
 ## 1. Context
@@ -69,7 +69,7 @@ to the extent required by GitHub's Terms of Service. It does not attempt to
 prevent GitHub from exercising the rights granted to it to host, display,
 archive, index and operate a public repository.
 
-## 4. Critical transition constraints
+## 4. Critical transition constraints (pre-activation record)
 
 ### 4.1 Existing MIT grants
 
@@ -142,7 +142,7 @@ components are introduced or distributed.
   methods and concepts that copyright law does not protect.
 - The license cannot restrict third-party components beyond their own terms.
 
-## 6. Activation gate
+## 6. Activation gate (historical; superseded by the activation addendum)
 
 SUN-CNR is **not active** until all of the following are complete:
 
@@ -175,7 +175,7 @@ this gate passes.
 - Brazil, Law 9.610/1998:
   https://www.planalto.gov.br/ccivil_03/leis/l9610.htm
 
-## 8. Approval record
+## 8. Historical approval record
 
 **Owner policy confirmation:** On 2026-12-14, the owner expressly confirmed
 that SUN V2 must not be used commercially even when obtained and used free of
@@ -187,3 +187,17 @@ It does not make this draft operative, establish copyright ownership, waive
 existing MIT grants, or replace qualified legal review.
 
 **Current result:** NON-COMMERCIAL-USE POLICY RECORDED; DRAFT REVISED; LICENSE NOT ACTIVATED.
+
+
+## 9. Activation addendum — 2026-12-15
+
+The owner confirmed that the complete SUN-CNR 1.0 text was reviewed by third parties against applicable Brazilian legal requirements and expressly approved its activation. This record reflects the owner's confirmation; the underlying third-party legal opinion is not reproduced in this repository.
+
+- **Licensor named in the operative text:** Leonardo da Silva Paiva.
+- **Selected venue:** Comarca de Volta Redonda, Estado do Rio de Janeiro, Brasil.
+- **Effective date:** 2026-12-15.
+- **Operative text:** [SUN-V2/LICENSE](../../LICENSE).
+- **Cargo metadata:** V2 workspace packages inherit `license-file = "LICENSE"` from the workspace root, as supported by Cargo workspace package inheritance.
+- **Historical draft:** [LICENSE-SUN-CNR-1.0-DRAFT.md](../../LICENSE-SUN-CNR-1.0-DRAFT.md).
+
+This activation is prospective. The root `LICENSE` remains MIT. Copies and releases distributed under MIT before the effective date retain the rights already granted; no prior MIT grant is revoked or narrowed. Third-party materials remain governed by their own licenses and are excluded from Covered Materials. SUN-CNR applies only to materials owned or controlled by the Licensor and expressly distributed under it.
