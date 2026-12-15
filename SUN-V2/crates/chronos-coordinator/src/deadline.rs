@@ -325,14 +325,16 @@ impl DeadlineBook {
             return Err(DeadlineError::LateCancellation);
         }
         if request.at == deadline_at {
-            match request.microstep {
-                Some(level) if level > self.max_microsteps => {
-                    return Err(DeadlineError::MicrostepLimitExceeded);
-                }
-                Some(level) if level < record.registration.microstep => {}
-                Some(_) => return Err(DeadlineError::LateCancellation),
-                None => return Err(DeadlineError::IndeterminateCausalOrder),
+            if request
+                .microstep
+                .is_some_and(|level| level > self.max_microsteps)
+            {
+                return Err(DeadlineError::MicrostepLimitExceeded);
             }
+            // A numeric microstep alone is not profile-owned causal evidence.
+            // Keep C=D blocked until the admission layer carries a validated
+            // relation binding for the active profile/revision.
+            return Err(DeadlineError::IndeterminateCausalOrder);
         }
 
         if self.cancellations.len() >= self.max_cancellations {
@@ -400,14 +402,15 @@ impl DeadlineBook {
             return Err(DeadlineError::LateCancellation);
         }
         if request.at == old_at {
-            match request.microstep {
-                Some(level) if level > self.max_microsteps => {
-                    return Err(DeadlineError::MicrostepLimitExceeded);
-                }
-                Some(level) if level < old.registration.microstep => {}
-                Some(_) => return Err(DeadlineError::LateCancellation),
-                None => return Err(DeadlineError::IndeterminateCausalOrder),
+            if request
+                .microstep
+                .is_some_and(|level| level > self.max_microsteps)
+            {
+                return Err(DeadlineError::MicrostepLimitExceeded);
             }
+            // Replacement uses its own admission class, but the same-instant
+            // causal relation still requires profile-owned evidence.
+            return Err(DeadlineError::IndeterminateCausalOrder);
         }
         if successor.deadline.at < request.at {
             return Err(DeadlineError::LateInput);
@@ -910,7 +913,7 @@ mod tests {
     }
 
     #[test]
-    fn same_instant_cancellation_requires_an_explicit_earlier_microstep() {
+    fn same_instant_cancellation_requires_profile_owned_relation_evidence() {
         let mut book = DeadlineBook::new(8, 8, 8);
         let item = registration(2, 10, 1, 20).with_microstep(3);
         let identity = item.deadline.identity;
@@ -921,14 +924,14 @@ mod tests {
         );
         assert_eq!(
             book.request_cancel(admitted(identity, 20, Some(3))),
-            Err(DeadlineError::LateCancellation)
+            Err(DeadlineError::IndeterminateCausalOrder)
         );
         assert_eq!(
             book.request_cancel(admitted(identity, 20, Some(2))),
-            Ok(CancellationResult::PendingArbitration)
+            Err(DeadlineError::IndeterminateCausalOrder)
         );
-        book.arbitrate_cancellations().unwrap();
-        assert_eq!(book.status(identity), Some(DeadlineStatus::Cancelled));
+        assert_eq!(book.status(identity), Some(DeadlineStatus::Scheduled));
+        assert_eq!(book.pending_cancellations(), 0);
     }
 
     #[test]
