@@ -14,7 +14,8 @@ This crate provides the first SMS1 memory/cartridge implementation slice.
 - Active-low cartridge and RAM enable state from I/O port 3E.
 - Mapper register writes at FFFC-FFFF and their system-RAM mirror.
 - Unmapped reads remain explicit; no open-bus byte is invented.
-- Z80/CHRONOS integration tests exercise opcode fetch, operand read and WR-deassertion commit.
+- Z80/CHRONOS integration tests exercise opcode fetch, operand read and WR-deassertion commit through the real `Z80ChronosBridge` + `Z80BusAdapter` + memory crate APIs.
+- The integration suite executes all 49 register-only Z80 `LD r,r'` encodings from linear cartridge bytes, plus a mapper-bank fetch case; it checks the M1-only four-T-state path on the explicitly synthetic 1:3 fixture clock. This is component evidence, not a target SMS clock profile or a complete SMS machine.
 
 ## Deliberate exclusions
 
