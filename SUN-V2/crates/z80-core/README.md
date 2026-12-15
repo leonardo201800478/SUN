@@ -1,6 +1,6 @@
 # SUN V2 — Z80 Core
 
-Fatia executável atual: fetch M1, NOP, LD A,n, LD (HL),A, IN A,(n) e OUT (n),A, como participante temporal conduzido externamente.
+Fatia executável atual: fetch M1, NOP, LD A,n, LD A,(BC/DE/HL), LD (BC/DE/HL),A, IN A,(n) e OUT (n),A, como participante temporal conduzido externamente.
 
 ## Ownership temporal
 
@@ -29,7 +29,7 @@ O crate `sun-z80-bus-adapter` cria e mantém cada `PendingBusTransaction`, regis
 - Opcode amostrado no ponto T3 por token de barramento.
 - NOP (0x00).
 - LD A,n (0x3E), com ciclo separado de leitura de memória T1/T2/Tw/T3 e amostragem do imediato em T3.
-- LD (HL),A (0x77), com ciclo de escrita T1/T2/Tw/T3 e commit exactly-once do ledger em WR deactivation.
+- LD (BC),A (0x02), LD (DE),A (0x12) e LD (HL),A (0x77), com ciclo de escrita T1/T2/Tw/T3 e commit exactly-once do ledger em WR deactivation; snapshots validam o par de origem do endereço pendente.
 - IDs M1/operando reservados antes do primeiro grant; WAIT suspensível; snapshot/restore da continuação CPU.
 - Fronteira de instrução explícita após execução.
 

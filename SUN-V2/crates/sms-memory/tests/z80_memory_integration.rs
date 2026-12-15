@@ -217,3 +217,45 @@ fn z80_commits_mapper_register_write_at_wr_deassertion() {
     assert_eq!(memory.read(0x0400), BusRead::Driven(3));
     assert_eq!(memory.read(0xFFFD), BusRead::Driven(3));
 }
+
+#[test]
+fn z80_stores_accumulator_indirect_bc_to_sms_system_ram() {
+    let cartridge = Cartridge::new_linear(vec![0x02]).unwrap();
+    let mut memory = SmsMemory::new(
+        cartridge,
+        MemoryControl::from_port_value(0),
+        [0; SYSTEM_RAM_BYTES],
+    );
+    let registers = Z80Registers {
+        a: 0xA6,
+        bc: 0xC234,
+        de: 0xD345,
+        ..Z80Registers::default()
+    };
+    let mut cpu = bridge(registers);
+
+    assert_eq!(execute_one_instruction(&mut memory, &mut cpu), 0x02);
+    assert_eq!(memory.read(0xC234), BusRead::Driven(0xA6));
+    assert_eq!(memory.read(0xE234), BusRead::Driven(0xA6));
+}
+
+#[test]
+fn z80_stores_accumulator_indirect_de_to_sms_system_ram() {
+    let cartridge = Cartridge::new_linear(vec![0x12]).unwrap();
+    let mut memory = SmsMemory::new(
+        cartridge,
+        MemoryControl::from_port_value(0),
+        [0; SYSTEM_RAM_BYTES],
+    );
+    let registers = Z80Registers {
+        a: 0x5B,
+        bc: 0xC234,
+        de: 0xC456,
+        ..Z80Registers::default()
+    };
+    let mut cpu = bridge(registers);
+
+    assert_eq!(execute_one_instruction(&mut memory, &mut cpu), 0x12);
+    assert_eq!(memory.read(0xC456), BusRead::Driven(0x5B));
+    assert_eq!(memory.read(0xE456), BusRead::Driven(0x5B));
+}
