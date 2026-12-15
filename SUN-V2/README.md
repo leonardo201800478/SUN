@@ -25,7 +25,7 @@ A política de governança proporcional ao risco está em [RISK_PROPORTIONAL_GOV
 
 A baseline V1 foi congelada no commit `207ccc4cebbc4f8c0aed45c68262eae963491689` (23/11/2026). O inventário foi reconfirmado contra código e documentação desse SHA; drift documental, limites e incertezas estão registrados na matriz de evidências.
 
-A arquitetura CHRONOS **híbrida mínima permanece uma proposta histórica em revalidação**, não uma decisão arquitetural vigente após o reset de 04/12/2026. P-F não foi construído/medido; a composição e a arquitetura temporal devem ser reavaliadas nos gates atuais.
+A arquitetura CHRONOS **híbrida mínima F é a decisão vigente aprovada em R5 e publicada pela PR #1711**. P-F não foi prototipado/medido; não há alegação de superioridade de desempenho. A composição integrada será validada na primeira fatia vertical SMS sob G3; tipos concretos e estrutura física de agenda permanecem adiados conforme as ADRs aprovadas.
 
 O benchmark S0 da V1 foi encerrado como **não executado** e está fora dos gates do V2. Não procurar ROM OutRun, executar ou corrigir `perf-baseline-s0.ps1`, repetir medições ou criar benchmarks substitutos para preencher essa lacuna.
 
