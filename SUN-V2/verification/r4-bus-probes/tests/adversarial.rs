@@ -216,7 +216,6 @@ fn bus_a04_terminal_retry_returns_result_and_rejects_conflicting_descriptor() {
         restored.admit_action(conflicting),
         Err(AdapterError::InvalidInput)
     );
-
 }
 
 #[test]
@@ -239,7 +238,10 @@ fn bus_a02_staged_failure_is_atomic_and_ambiguous_effect_is_not_replayed() {
             Err("known staged failure")
         },
     );
-    assert!(matches!(failed, Err(CommitError::Effect("known staged failure"))));
+    assert!(matches!(
+        failed,
+        Err(CommitError::Effect("known staged failure"))
+    ));
     assert_eq!(device_state, vec![0]);
     assert_eq!(transaction.state(), TransactionState::Failed);
 
