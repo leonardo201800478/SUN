@@ -230,4 +230,3 @@ O estado reproduzido acima é histórico e foi supersedido pela implementação 
 - Nenhuma ROM foi executada; nenhuma captura de gameplay/áudio ou benchmark foi feita.
 
 BUS-A02/A03/A05/A06/A07/A08 continuam fora do escopo desta correção e permanecem abertos conforme suas próprias evidências e gates.
-
