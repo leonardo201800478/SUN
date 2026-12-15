@@ -151,6 +151,47 @@ impl Z80BusAdapter {
             return Err(AdapterError::UnexpectedIoWriteCommitPlan);
         }
 
+        if let Some(terminal) = self.terminal
+            && terminal.key() == key
+        {
+            if m1_refresh {
+                return if terminal.operation() == BusOperation::OpcodeFetch {
+                    Ok(key)
+                } else {
+                    Err(AdapterError::InvalidInput)
+                };
+            }
+            let descriptor = match operation {
+                BusOperation::OpcodeFetch => TransactionDescriptor::opcode_fetch(key, address),
+                BusOperation::MemoryRead => TransactionDescriptor::memory_read(key, address),
+                BusOperation::MemoryWrite => TransactionDescriptor::memory_write(
+                    key,
+                    address,
+                    write_data.ok_or(AdapterError::WrongOperation)?,
+                ),
+                BusOperation::IoRead => TransactionDescriptor::io_read(key, address),
+                BusOperation::IoWrite => {
+                    let plan = io_write_commit_plan
+                        .ok_or(AdapterError::MissingIoWriteCommitPlan)?;
+                    TransactionDescriptor::io_write(
+                        key,
+                        address,
+                        write_data.ok_or(AdapterError::WrongOperation)?,
+                        plan,
+                    )
+                }
+                BusOperation::Refresh | BusOperation::InterruptAcknowledge => {
+                    return Err(AdapterError::WrongOperation);
+                }
+            }
+            .map_err(AdapterError::Ledger)?;
+            return if terminal.descriptor() == &descriptor {
+                Ok(key)
+            } else {
+                Err(AdapterError::InvalidInput)
+            };
+        }
+
         if let Some(pending) = self.pending {
             if io_write_commit_plan.is_some() {
                 return Err(AdapterError::UnexpectedIoWriteCommitPlan);
@@ -168,15 +209,6 @@ impl Z80BusAdapter {
         }
 
         if m1_refresh {
-            if let Some(terminal) = self.terminal
-                && terminal.key() == key
-            {
-                return if terminal.operation() == BusOperation::OpcodeFetch {
-                    Ok(key)
-                } else {
-                    Err(AdapterError::InvalidInput)
-                };
-            }
             if self
                 .terminal_through
                 .is_some_and(|terminal| transaction_id <= terminal)
@@ -216,15 +248,6 @@ impl Z80BusAdapter {
         }
         .map_err(AdapterError::Ledger)?;
 
-        if let Some(terminal) = self.terminal
-            && terminal.key() == key
-        {
-            return if terminal.descriptor() == &descriptor {
-                Ok(key)
-            } else {
-                Err(AdapterError::InvalidInput)
-            };
-        }
         if self
             .terminal_through
             .is_some_and(|terminal| transaction_id <= terminal)
@@ -368,7 +391,10 @@ impl Z80BusAdapter {
     pub fn cancel(&mut self, key: TransactionKey) -> Result<(), AdapterError> {
         self.validate_pending_key(key)?;
         let terminal = {
-            let pending = self.pending.as_mut().ok_or(AdapterError::NoPendingTransaction)?;
+            let pending = self
+                .pending
+                .as_mut()
+                .ok_or(AdapterError::NoPendingTransaction)?;
             pending.cancel().map_err(AdapterError::Ledger)?;
             pending.snapshot()
         };
