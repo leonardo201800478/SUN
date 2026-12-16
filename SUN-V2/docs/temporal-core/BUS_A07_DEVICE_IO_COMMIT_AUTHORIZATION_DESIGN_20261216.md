@@ -1,8 +1,8 @@
 # BUS-A07 — autorização tipada de COMMIT para I/O de dispositivos SMS
 
 **Data:** 2026-12-16
-**Status:** PROPOSTA DE CONTRATO — NÃO IMPLEMENTADA; NÃO AUTORIZA OPERAÇÕES
-**Base:** `main` `993235c35cc42e04f2183c48b12a47d9e8fd5753`
+**Status:** IMPLEMENTAÇÃO PARCIAL — fundação neutra em PR #1772; ainda não integrada ao ledger; NÃO AUTORIZA OPERAÇÕES
+**Base histórica da proposta:** `main` `993235c35cc42e04f2183c48b12a47d9e8fd5753`; base da implementação #1772: `fbb811f0bc95570544c8c3c997a346ba68518a0e`
 **Arquitetura:** R5 Modelo F, execução serial inicial
 **Gates:** G2 PARTIAL/OPEN; G3 sem máquina SMS composta
 
@@ -188,3 +188,39 @@ G1 gameplay continua DEFERRED até existir runtime SMS executável. Não version
 **Gaps independentes — fora do escopo BUS-A07 inicial:** a auditoria R4 também registra `MAX_MARKERS=4` sem suficiência demonstrada para o inventário completo; a representação de irreversibilidade ainda não cobre corretamente todos os casos COMMIT/reversibilidade/fronteira posterior; e `InterruptAcknowledge` não exige disposição explícita por perfil para efeito device-side. Manter esses itens separados na matriz G2/N02; não os declarar resolvidos pelo token de autorização I/O.
 
 **Estado:** esta seção refina a proposta a partir da inspeção do código; não habilita operações, não adiciona perfil/participante SMS e não promove G2/G3.
+
+
+## 10. Implementação parcial — crate neutro de contratos (PR #1772)
+
+**Branch:** `feat/sun-v2-device-contracts-bus-a07-20261216`  
+**HEAD inicial da PR:** `f9077d3a502a9463886ab7d4345171764587c876`  
+**Status:** OPEN; validação CI do HEAD exato pendente.  
+**Escopo:** fundação de contrato, sem integração de runtime.
+
+Foi criado o crate `sun-device-contracts` em `crates/device-contracts`, registrado no workspace e no lockfile. Ele não depende de CHRONOS nem de bus-core. O contrato contém:
+
+- `ProfileIdentity`: profile ID, revisão e contract version exatos, sem wildcard;
+- `DeviceIdentity`: família e revisão explícita;
+- `IoOperationId` e `PortMatch`: operação e escopo de porta/demultiplexação explícitos;
+- `EvidenceClass`: FACT, OBSERVATION, HYPOTHESIS e UNKNOWN sem colapso;
+- `CompatibilityBoundary::CompletedIoWriteOperation`: evento software-visible operation-local;
+- `IoCommitRendezvous::CpuBridgeCompletion`: sincronização interna CPU/bridge, sem semântica de edge física;
+- `IoCommitAuthorization`: token Copy/immutable com campos privados e sem construtor público.
+
+A função pública `resolve_io_commit_authorization(selector)` recebe apenas um selector não confiável e consulta um registry privado do crate. O registry de produção é deliberadamente vazio, então selectors válidos retornam BLOCKED. A função interna de construção valida digest não-zero, source locator/revision, owner, revisão exata do device e classificação da evidência. OBSERVATION exige cenário nomeado; HYPOTHESIS e UNKNOWN nunca emitem token.
+
+A feature não-default `test-fixtures` contém a API para tokens sintéticos e não deve entrar no grafo de dependências de produção. Os testes unitários atuais exercitam a validação interna sem inserir registros de produção.
+
+**Limitação intencional desta PR:** o token ainda não é consumido por `TransactionDescriptor`, `CommitPlan`, bus-core, adapter, bridge ou coordinator. Também não atravessa retry, terminal snapshot ou restore nesta etapa. Logo, esta PR não fecha BUS-A07, não altera a execução existente e não autoriza qualquer write VDP/PSG.
+
+### Próximo incremento obrigatório
+
+1. Integrar `IoCommitAuthorization` a `CommitPlan` e `TransactionDescriptor`, exigindo token para `IoWrite` e mantendo as operações sem token em `BlockUnresolved`.
+2. Vincular validação à porta/operação e ao profile/device ativos, sem aceitar selector fornecido como prova.
+3. Preservar o mesmo token no descriptor, igualdade de retry, terminal ledger snapshot e restore.
+4. Adaptar adapter/bridge para usar `CompletedIoWriteOperation` e `CpuBridgeCompletion` sem chamar isso de T3 físico ou WR edge.
+5. Injetar somente fixtures sintéticas nos testes; não adicionar registros de produção.
+6. Validar recusa antes de T1 e sem mutação de CPU, clock, adapter, ledger ou dispositivo.
+7. Só depois avaliar conexão de operações N02 já aceitas; demais operações seguem UNKNOWN/`BlockUnresolved`.
+
+A08-5/A08-6 permanecem independentes enquanto nenhuma operação exigir publicação de W. Os gaps de MAX_MARKERS, irreversibilidade e INT acknowledge permanecem fora desta implementação parcial.
