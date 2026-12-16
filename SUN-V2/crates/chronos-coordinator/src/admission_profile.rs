@@ -141,6 +141,7 @@ pub enum EvidenceClass {
 
 /// Immutable digest and exact scope of evidence supporting a participant binding.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(dead_code)]
 enum EvidenceReviewDisposition {
     Accepted,
     Pending,
@@ -175,7 +176,7 @@ struct ParticipantBinding {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[expect(dead_code, reason = "production class definitions remain unresolved until reviewed evidence is approved")]
+#[allow(dead_code)]
 enum ClassDisposition {
     Unresolved,
     Resolved(&'static [ParticipantBinding]),
