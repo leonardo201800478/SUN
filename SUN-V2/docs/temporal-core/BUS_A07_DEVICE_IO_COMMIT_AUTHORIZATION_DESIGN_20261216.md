@@ -1,7 +1,7 @@
 # BUS-A07 — autorização tipada de COMMIT para I/O de dispositivos SMS
 
 **Data:** 2026-12-16
-**Status:** IMPLEMENTAÇÃO PARCIAL — fundação neutra em PR #1772; ainda não integrada ao ledger; NÃO AUTORIZA OPERAÇÕES
+**Status:** IMPLEMENTAÇÃO PARCIAL — fundação neutra PR #1772 MERGED; integração do token ao ledger/adapter/bridge em PR #1773 OPEN; registry de produção vazio; NÃO AUTORIZA OPERAÇÕES SMS
 **Base histórica da proposta:** `main` `993235c35cc42e04f2183c48b12a47d9e8fd5753`; base da implementação #1772: `fbb811f0bc95570544c8c3c997a346ba68518a0e`
 **Arquitetura:** R5 Modelo F, execução serial inicial
 **Gates:** G2 PARTIAL/OPEN; G3 sem máquina SMS composta
@@ -10,7 +10,7 @@
 
 ## 1. Objetivo e limite
 
-O Z80-IO-001 implementou os M-cycles de `IN A,(n)` e `OUT (n),A`, WAIT/TW e ledger exactly-once. O adapter exige um `DeviceSpecific` plan para I/O write, mas a representação atual não vincula esse token à operação, dispositivo, perfil ou evidência que o justifica.
+O Z80-IO-001 implementou os M-cycles de `IN A,(n)` e `OUT (n),A`, WAIT/TW e ledger exactly-once. Antes da PR #1773, o adapter exigia um `DeviceSpecific` plan para I/O write, sem vincular o token à operação, dispositivo, perfil ou evidência. A PR #1773 substitui esse requisito por autorização opaca no descritor e validação fail-closed; não adiciona registros de produção.
 
 Esta proposta define a fronteira mínima para que uma autorização de COMMIT seja:
 - emitida somente por autoridade interna do coordenador/owner do dispositivo;
@@ -224,3 +224,41 @@ A feature não-default `test-fixtures` contém a API para tokens sintéticos e n
 7. Só depois avaliar conexão de operações N02 já aceitas; demais operações seguem UNKNOWN/`BlockUnresolved`.
 
 A08-5/A08-6 permanecem independentes enquanto nenhuma operação exigir publicação de W. Os gaps de MAX_MARKERS, irreversibilidade e INT acknowledge permanecem fora desta implementação parcial.
+
+
+## 11. Integração ao ledger e ao rendezvous CPU/bridge — PR #1773
+
+**Base:** merge da fundação PR #1772, `797b8b402d0031c3a94b777fd4a0773d846f802f`.
+**Branch:** `feat/sun-v2-bus-a07-io-auth-ledger-20261216`.
+**Status:** OPEN; CI e revisão final pendentes no HEAD exato.
+
+A PR #1773 integra o contrato neutro ao caminho transacional sem adicionar autoridade de produção:
+
+1. `sun-bus-core` depende de `sun-device-contracts`; o crate neutro continua sem dependência de CHRONOS ou bus-core.
+2. `CommitPlan` carrega `Option<IoCommitAuthorization>`. Para `BusOperation::IoWrite`, `TransactionDescriptor::new` exige exatamente um COMMIT marker 0, token válido, owner igual ao da transação, porta coberta pelo port match e classe de evidência consistente.
+3. `BusBoundary::IoWriteOperationCompletion` substitui `DeviceSpecific(u16)` exclusivamente para I/O writes. A boundary numérica permanece disponível para outros contratos que a usam; não autoriza I/O.
+4. `TransactionDescriptor::plans_valid` revalida token/boundary/owner/port. O token participa da igualdade do descritor e é preservado no ledger, retry, terminal snapshot e restore.
+5. `sun-z80-bus-adapter` rejeita token ausente ou divergente antes de admitir a transação.
+6. `sun-z80-chronos-bridge` compara owner e port com a transação antes de chamar plan_advance/avançar MachineTime. Testes verificam que owner/port divergentes não alteram relógio nem CPU.
+7. `sun-z80-core` só consome o `CommitReceipt` com boundary `IoWriteOperationCompletion`.
+8. O rendezvous declarado é `CpuBridgeCompletion`. Não representa T3 físico, WR deassertion, latch edge ou sub-T-state.
+
+A feature `test-fixtures` continua não-default e é ativada somente em dependências de teste. Os fixtures usam tokens sintéticos e owner/port explícitos. O registry de produção permanece vazio; a função pública de resolução continua retornando BLOCKED para qualquer selector válido até que um registro exato e revisado seja adicionado. Portanto, nenhum I/O write de produção, VDP ou PSG está autorizado.
+
+### Validações adicionadas
+
+- Token ausente, boundary numérica `DeviceSpecific`, owner divergente, port divergente e evidence class divergente: rejeição.
+- Rejeição na admissão T1 antes de avanço de MachineTime e sem mutação da CPU.
+- Snapshot/restore do adapter preserva o token; retry terminal com descritor idêntico reutiliza a mesma autorização.
+- Retry de COMMIT continua exactly-once; receipt com boundary operation-local é exigido pelo Z80.
+- Escritas de memória continuam sem autorização I/O; planos com token ou boundary I/O são rejeitados fora de `BusOperation::IoWrite`.
+
+### Limites que permanecem
+
+- O coordinator ainda não oferece um método de resolução vinculado a `VerifiedAdmissionProfile`; o registry de produção vazio impede qualquer emissão runtime.
+- O mapa/decode SMS ainda precisa selecionar o operation ID correto a partir do profile/dispositivo ativo. O token é uma capability exata, mas a máquina SMS composta ainda não existe para validar contexto de perfil em runtime.
+- VDP/PSG continuam sem registros de produção; os escopos N02 aceitos não devem ser ampliados.
+- MAX_MARKERS=4, irreversibilidade por efeito e disposição de INT acknowledge continuam gaps independentes.
+- G2 permanece PARTIAL/OPEN; G3 permanece sem máquina SMS composta.
+
+**Próxima unidade:** integrar a resolução da autorização ao coordinator/owner de perfil sem duplicar registry, e somente então ligar a seleção de operações N02 aceitas. Nenhuma entrada de produção deve ser criada sem revisão de evidência e contexto SMS exato.
