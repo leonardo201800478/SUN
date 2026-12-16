@@ -590,7 +590,6 @@ mod tests {
         );
     }
 
-
     #[test]
     fn unreviewed_or_rejected_evidence_cannot_authorize_a_binding() {
         for review in [
@@ -636,7 +635,6 @@ mod tests {
         );
         assert_eq!(validate_bindings(KEY, &[observation_with_scenario]), Ok(()));
     }
-
 
     #[test]
     fn evidence_device_identity_must_match_the_bound_hardware_revision() {
