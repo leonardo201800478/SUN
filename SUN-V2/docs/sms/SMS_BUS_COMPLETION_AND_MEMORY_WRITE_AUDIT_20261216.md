@@ -1,8 +1,8 @@
 # SMS V2 — auditoria de conclusão de barramento e ciclos de memória
 
-**Data:** 2026-12-16  
-**Escopo:** somente `SUN-V2`; auditoria dos contratos de CPU/barramento/memória após o composition root e o stepping read-only.  
-**Classificação:** fatos do código V2, observações limitadas N02 e UNKNOWNs mantidos.  
+**Data:** 2026-12-16
+**Escopo:** somente `SUN-V2`; auditoria dos contratos de CPU/barramento/memória após o composition root e o stepping read-only.
+**Classificação:** fatos do código V2, observações limitadas N02 e UNKNOWNs mantidos.
 **Não é:** declaração de precisão elétrica, timing físico, runtime SMS completo ou compatibilidade de jogos.
 
 ## 1. Resultado executivo
