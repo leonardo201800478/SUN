@@ -1538,7 +1538,7 @@ impl Z80 {
                     });
                 }
                 if receipt.marker_id() != 0
-                    || !matches!(receipt.boundary(), BusBoundary::DeviceSpecific(_))
+                    || receipt.boundary() != BusBoundary::IoWriteOperationCompletion
                 {
                     return Err(Z80Error::InvalidIoCommit);
                 }
@@ -2055,6 +2055,11 @@ mod tests {
         BusBoundary, BusOperation, CommitPlan, EvidenceClass, PendingBusTransaction,
         TransactionDescriptor, TransactionKey, WaitBoundary, WaitSource,
     };
+    use sun_device_contracts::{
+        DeviceIdentity, DeviceRevision, EvidenceClass as DeviceEvidenceClass, IoCommitAuthorization,
+        IoCommitAuthorizationSelector, IoDirection, IoOperationId, PortMatch, ProfileIdentity,
+        TestEvidence,
+    };
 
     fn key(id: u64) -> TransactionKey {
         TransactionKey {
@@ -2220,10 +2225,29 @@ mod tests {
     }
 
     fn io_write_plan() -> CommitPlan {
+        let authorization = IoCommitAuthorization::test_fixture(
+            IoCommitAuthorizationSelector::new(
+                ProfileIdentity::new("sms1-z80-test", 1, 1).unwrap(),
+                DeviceIdentity::new("sms-vdp-z80-test", DeviceRevision::Exact(1)).unwrap(),
+                IoOperationId::new("vdp-control-write-test").unwrap(),
+                PortMatch::new(0x66BE, u16::MAX).unwrap(),
+                IoDirection::Write,
+            ),
+            TestEvidence {
+                digest: [0xA5; 32],
+                class: DeviceEvidenceClass::Observation,
+                source_locator: "test://z80/io-write",
+                source_revision: "z80-fixture-1",
+                observation_scenario: Some("one-control-write"),
+                owner_id: 0,
+            },
+        )
+        .unwrap();
         CommitPlan {
             marker_id: 0,
-            boundary: BusBoundary::DeviceSpecific(0x1234),
-            evidence: EvidenceClass::Fact,
+            boundary: BusBoundary::IoWriteOperationCompletion,
+            evidence: EvidenceClass::Observation,
+            authorization: Some(authorization),
         }
     }
 
