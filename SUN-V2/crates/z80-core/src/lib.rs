@@ -2056,9 +2056,9 @@ mod tests {
         TransactionDescriptor, TransactionKey, WaitBoundary, WaitSource,
     };
     use sun_device_contracts::{
-        DeviceIdentity, DeviceRevision, EvidenceClass as DeviceEvidenceClass, IoCommitAuthorization,
-        IoCommitAuthorizationSelector, IoDirection, IoOperationId, PortMatch, ProfileIdentity,
-        TestEvidence,
+        DeviceIdentity, DeviceRevision, EvidenceClass as DeviceEvidenceClass,
+        IoCommitAuthorization, IoCommitAuthorizationSelector, IoDirection, IoOperationId,
+        PortMatch, ProfileIdentity, TestEvidence,
     };
 
     fn key(id: u64) -> TransactionKey {
