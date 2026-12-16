@@ -22,7 +22,7 @@ Os commits acima foram resolvidos a partir das tags/releases, não de branches m
 - ares: `CPU::in/out` usa `address & 0xC1` para counters/VDP reads e `address & 0xC0` / `0xC1` para PSG e VDP writes.
 - Mesen2: `ReadSmsPort/WriteSmsPort` usa `port & 0xC1`; 40/41 são counters em leitura e PSG em escrita; 80/81 são VDP data/control.
 
-Os três caminhos classificam os endereços selecionados N02 — 7E/7F e BE/BF — de modo compatível. Isso é OBSERVATION de software. Não fecha os espelhos de todas as portas, o drive mask, a direção de todos os bits ou os overrides por perfil. Em particular, leitura e escrita em 7E/7F não são a mesma operação.
+Os três caminhos classificam os endereços selecionados N02 — 7E/7F e BE/BF — de modo compatível. Isso é OBSERVATION de software. Não fecha os espelhos de todas as portas, o drive mask, a direção de todos os bits ou os overrides por perfil. Em particular, leitura e escrita em 7E/7F não são a mesma operação. O caminho Gearsystem injeta 32 T-states após PSG write somente quando o cartridge está identificado como SG-1000; isso não é comportamento SMS e não deve ser transportado para a primeira fatia SMS.
 
 ## 3. VDP — divergência de aceitação/commit
 
