@@ -7,9 +7,8 @@
 
 use sun_bus_core::{
     BusBoundary, BusOperation, BusSample, BusTransactionSnapshot, CommitError, CommitPlan,
-    CommitReceipt, EvidenceClass, PendingBusTransaction, StagedCommit, StagedSample,
-    TransactionDescriptor, TransactionError, TransactionKey, WaitBoundary, WaitObservation,
-    WaitSource,
+    CommitReceipt, PendingBusTransaction, StagedCommit, StagedSample, TransactionDescriptor,
+    TransactionError, TransactionKey, WaitBoundary, WaitObservation, WaitSource,
 };
 use sun_z80_core::{M1Phase, Z80Action};
 
@@ -233,10 +232,7 @@ impl Z80BusAdapter {
             }
             BusOperation::IoWrite => {
                 let plan = io_write_commit_plan.ok_or(AdapterError::MissingIoWriteCommitPlan)?;
-                if plan.marker_id != 0
-                    || !matches!(plan.boundary, BusBoundary::DeviceSpecific(_))
-                    || plan.evidence == EvidenceClass::Unknown
-                {
+                if !plan.authorizes_io_write(key, address) {
                     return Err(AdapterError::InvalidIoWriteCommitPlan);
                 }
                 TransactionDescriptor::io_write(
@@ -667,10 +663,36 @@ mod tests {
         BusBoundary, CommitError, CommitPlan, EvidenceClass, TransactionError, TransactionKey,
         WaitBoundary, WaitSource,
     };
+    use sun_device_contracts::{
+        DeviceIdentity, DeviceRevision, EvidenceClass as DeviceEvidenceClass,
+        IoCommitAuthorization, IoCommitAuthorizationSelector, IoDirection, IoOperationId,
+        PortMatch, ProfileIdentity, TestEvidence,
+    };
     use sun_z80_core::{
         IoCyclePhase, IoReadPins, IoWritePins, M1Phase, M1Pins, MemoryWritePhase, Z80, Z80Action,
         Z80Registers,
     };
+
+    fn io_write_authorization(owner_id: u64, port_address: u16) -> IoCommitAuthorization {
+        IoCommitAuthorization::test_fixture(
+            IoCommitAuthorizationSelector::new(
+                ProfileIdentity::new("sms1-adapter-test", 1, 1).unwrap(),
+                DeviceIdentity::new("sms-vdp-adapter-test", DeviceRevision::Exact(1)).unwrap(),
+                IoOperationId::new("vdp-control-write-test").unwrap(),
+                PortMatch::new(port_address, u16::MAX).unwrap(),
+                IoDirection::Write,
+            ),
+            TestEvidence {
+                digest: [0xA5; 32],
+                class: DeviceEvidenceClass::Observation,
+                source_locator: "test://adapter/io-write",
+                source_revision: "adapter-fixture-1",
+                observation_scenario: Some("one-control-write"),
+                owner_id,
+            },
+        )
+        .unwrap()
+    }
 
     #[test]
     fn m1_actions_reuse_one_ledger_and_complete_after_opcode_sample() {
@@ -844,7 +866,7 @@ mod tests {
     }
 
     #[test]
-    fn io_write_requires_device_commit_plan_and_commits_exactly_once_after_restore() {
+    fn io_write_requires_typed_authorization_and_commits_exactly_once_after_restore() {
         let action = Z80Action::IoWrite(IoWritePins {
             transaction_id: 32,
             phase: IoCyclePhase::T1,
@@ -863,8 +885,9 @@ mod tests {
 
         let plan = CommitPlan {
             marker_id: 0,
-            boundary: BusBoundary::DeviceSpecific(0x1234),
-            evidence: EvidenceClass::Fact,
+            boundary: BusBoundary::IoWriteOperationCompletion,
+            evidence: EvidenceClass::Observation,
+            authorization: Some(io_write_authorization(0x72, 0x66BE)),
         };
         let key = adapter
             .admit_action_with_io_write_commit_plan(action, Some(plan))
@@ -894,10 +917,16 @@ mod tests {
         assert_eq!(receipt, retry);
         assert_eq!(effects.get(), 1);
         restored.complete(key).unwrap();
+        assert_eq!(
+            restored.admit_action_with_io_write_commit_plan(action, Some(plan)),
+            Ok(key)
+        );
+        let terminal = restored.terminal_snapshot(key).unwrap();
+        assert_eq!(terminal.state(), sun_bus_core::TransactionState::Completed);
     }
 
     #[test]
-    fn io_write_rejects_unresolved_or_non_device_specific_commit_plans() {
+    fn io_write_rejects_missing_or_mismatched_authorization_before_admission() {
         let action = Z80Action::IoWrite(IoWritePins {
             transaction_id: 33,
             phase: IoCyclePhase::T1,
@@ -909,16 +938,57 @@ mod tests {
             device_commit_pending: false,
         });
         let mut adapter = Z80BusAdapter::new(0x73, 4);
-        let invalid = CommitPlan {
-            marker_id: 0,
-            boundary: BusBoundary::MemoryWriteWrDeassert,
-            evidence: EvidenceClass::Fact,
-        };
-        assert_eq!(
-            adapter.admit_action_with_io_write_commit_plan(action, Some(invalid)),
-            Err(AdapterError::InvalidIoWriteCommitPlan)
-        );
-        assert!(!adapter.has_pending_transaction());
+        let invalid_plans = [
+            CommitPlan {
+                marker_id: 0,
+                boundary: BusBoundary::MemoryWriteWrDeassert,
+                evidence: EvidenceClass::Fact,
+                authorization: None,
+            },
+            CommitPlan {
+                marker_id: 0,
+                boundary: BusBoundary::IoWriteOperationCompletion,
+                evidence: EvidenceClass::Observation,
+                authorization: Some(io_write_authorization(0x99, 0x00BE)),
+            },
+            CommitPlan {
+                marker_id: 0,
+                boundary: BusBoundary::IoWriteOperationCompletion,
+                evidence: EvidenceClass::Observation,
+                authorization: Some(io_write_authorization(0x73, 0x00BF)),
+            },
+            CommitPlan {
+                marker_id: 0,
+                boundary: BusBoundary::IoWriteOperationCompletion,
+                evidence: EvidenceClass::Observation,
+                authorization: None,
+            },
+            CommitPlan {
+                marker_id: 0,
+                boundary: BusBoundary::DeviceSpecific(0x1234),
+                evidence: EvidenceClass::Observation,
+                authorization: Some(io_write_authorization(0x73, 0x00BE)),
+            },
+            CommitPlan {
+                marker_id: 1,
+                boundary: BusBoundary::IoWriteOperationCompletion,
+                evidence: EvidenceClass::Observation,
+                authorization: Some(io_write_authorization(0x73, 0x00BE)),
+            },
+            CommitPlan {
+                marker_id: 0,
+                boundary: BusBoundary::IoWriteOperationCompletion,
+                evidence: EvidenceClass::Fact,
+                authorization: Some(io_write_authorization(0x73, 0x00BE)),
+            },
+        ];
+        for invalid in invalid_plans {
+            assert_eq!(
+                adapter.admit_action_with_io_write_commit_plan(action, Some(invalid)),
+                Err(AdapterError::InvalidIoWriteCommitPlan)
+            );
+            assert!(!adapter.has_pending_transaction());
+        }
     }
 
     #[test]

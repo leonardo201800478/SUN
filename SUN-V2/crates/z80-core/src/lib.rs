@@ -1440,11 +1440,11 @@ impl Z80 {
         Ok(())
     }
 
-    /// Complete one I/O-write T-state. The peripheral owns the commit edge.
+    /// Complete one I/O-write T-state using the operation-local completion receipt.
     ///
-    /// This CPU participant accepts a receipt only for a DeviceSpecific boundary;
-    /// the adapter/ledger validates the exact declared boundary. No generic
-    /// WR-deassertion edge is inferred for an I/O peripheral.
+    /// The receipt boundary is a CPU/bridge rendezvous, not a physical device
+    /// edge, T3 latch, or WR-deassertion claim. The adapter/ledger validates the
+    /// opaque authorization and exact transaction descriptor before issuing it.
     pub fn complete_io_write_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
         let Execution::IoWrite(mut write) = self.execution else {
             return Err(Z80Error::NoInstructionActive);
@@ -1538,7 +1538,7 @@ impl Z80 {
                     });
                 }
                 if receipt.marker_id() != 0
-                    || !matches!(receipt.boundary(), BusBoundary::DeviceSpecific(_))
+                    || receipt.boundary() != BusBoundary::IoWriteOperationCompletion
                 {
                     return Err(Z80Error::InvalidIoCommit);
                 }
@@ -2055,6 +2055,11 @@ mod tests {
         BusBoundary, BusOperation, CommitPlan, EvidenceClass, PendingBusTransaction,
         TransactionDescriptor, TransactionKey, WaitBoundary, WaitSource,
     };
+    use sun_device_contracts::{
+        DeviceIdentity, DeviceRevision, EvidenceClass as DeviceEvidenceClass,
+        IoCommitAuthorization, IoCommitAuthorizationSelector, IoDirection, IoOperationId,
+        PortMatch, ProfileIdentity, TestEvidence,
+    };
 
     fn key(id: u64) -> TransactionKey {
         TransactionKey {
@@ -2220,10 +2225,29 @@ mod tests {
     }
 
     fn io_write_plan() -> CommitPlan {
+        let authorization = IoCommitAuthorization::test_fixture(
+            IoCommitAuthorizationSelector::new(
+                ProfileIdentity::new("sms1-z80-test", 1, 1).unwrap(),
+                DeviceIdentity::new("sms-vdp-z80-test", DeviceRevision::Exact(1)).unwrap(),
+                IoOperationId::new("vdp-control-write-test").unwrap(),
+                PortMatch::new(0x66BE, u16::MAX).unwrap(),
+                IoDirection::Write,
+            ),
+            TestEvidence {
+                digest: [0xA5; 32],
+                class: DeviceEvidenceClass::Observation,
+                source_locator: "test://z80/io-write",
+                source_revision: "z80-fixture-1",
+                observation_scenario: Some("one-control-write"),
+                owner_id: 0,
+            },
+        )
+        .unwrap();
         CommitPlan {
             marker_id: 0,
-            boundary: BusBoundary::DeviceSpecific(0x1234),
-            evidence: EvidenceClass::Fact,
+            boundary: BusBoundary::IoWriteOperationCompletion,
+            evidence: EvidenceClass::Observation,
+            authorization: Some(authorization),
         }
     }
 

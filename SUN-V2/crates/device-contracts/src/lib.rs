@@ -403,7 +403,6 @@ fn build_authorization(
         || evidence.digest.iter().all(|byte| *byte == 0)
         || evidence.source_locator.is_empty()
         || evidence.source_revision.is_empty()
-        || owner_id == 0
     {
         return Err(AuthorizationError::EvidenceNotAccepted);
     }

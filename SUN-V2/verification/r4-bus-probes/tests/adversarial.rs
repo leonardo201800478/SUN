@@ -95,11 +95,13 @@ fn bus_a01_rejects_later_commit_before_effect_and_restores_prefix() {
             marker_id: 0,
             boundary: BusBoundary::DeviceSpecific(0x100),
             evidence: EvidenceClass::Fact,
+            authorization: None,
         },
         CommitPlan {
             marker_id: 1,
             boundary: BusBoundary::DeviceSpecific(0x101),
             evidence: EvidenceClass::Fact,
+            authorization: None,
         },
     ];
     let descriptor = TransactionDescriptor::new(
@@ -311,6 +313,7 @@ fn bus_a03_cancellation_uses_per_marker_reversibility() {
             marker_id: 3,
             boundary: BusBoundary::DeviceSpecific(3),
             evidence: EvidenceClass::Fact,
+            authorization: None,
         }],
         false,
     )
@@ -345,6 +348,7 @@ fn bus_a03_cancellation_uses_per_marker_reversibility() {
             marker_id: 4,
             boundary: BusBoundary::DeviceSpecific(4),
             evidence: EvidenceClass::Fact,
+            authorization: None,
         }],
         false,
     )
