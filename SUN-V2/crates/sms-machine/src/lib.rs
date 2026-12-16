@@ -209,8 +209,9 @@ impl SmsMachine {
     ///
     /// M1 opcode fetches and memory reads are sampled from SmsMemory. Writes are
     /// accepted only for enabled system RAM addresses C000-FFFB; mapper/cartridge
-    /// writes and all I/O operations remain BlockUnresolved. Every WAIT sample
-    /// must be supplied explicitly. VDP/PSG clocks are not advanced here.
+    /// writes and all I/O operations remain BlockUnresolved. The memory-write
+    /// ledger keeps reversibility UNKNOWN; this API exposes no cancel/snapshot
+    /// path. Every WAIT sample is explicit; VDP/PSG clocks are not advanced.
     pub fn step_tstate(
         &mut self,
         constraints: AdvanceConstraints,
@@ -415,6 +416,8 @@ impl SmsMachine {
         if let Some((address, value, effect_id)) = memory_write
             && matches!(action, Z80Action::MemoryWrite(pins) if pins.commit_boundary)
         {
+            // Existing software transaction-completion boundary; no physical
+            // WR edge or sub-T-state timing is inferred here.
             let receipt = self
                 .bridge
                 .commit_write_infallible(grant, effect_id, || {
