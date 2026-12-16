@@ -1,3 +1,23 @@
+> **ESTADO OPERACIONAL VIGENTE — 16/12/2026:** `main` = `b898d05922c02f20632847816146d79759a8169f`. PR #1775–#1782 MERGED. PR #1782 (RAM write limitado sob CHRONOS) teve HEAD final `326416b87a7a51733258f526e1df5c8ed27d951e`; CI exata #14660 / run [49906672824](https://github.com/leonardo201800478/SUN/actions/runs/49906672824) SUCCESS no HEAD exato. V2 change impact, Documentation patch hygiene, R3 exact-source package, Windows Rust workspace regression (fmt, Clippy `-D warnings`, workspace tests, Release) e Windows x64 quality/unit aggregate = SUCCESS. PowerShell, V1 isolation, CHRONOS R2/R3/R4 e ROM generator jobs foram SKIPPED, não PASS. CI pós-merge para `b898d05922c02f20632847816146d79759a8169f` ainda não observado.
+>
+> **G3 / estado executável:** `sun-sms-machine` compõe contexto ativo, identidade de modelo/hardware, owner/generation Z80, bridge CHRONOS, memória, VDP e PSG. Há stepping M1/MemoryRead e `step_tstate` permite MemoryWrite somente na RAM espelhada C000–FFFB quando habilitada. Escritas mapper/cartridge, RAM desabilitada, IoRead e IoWrite permanecem `BlockUnresolved` antes do grant. `step_read_only_tstate` continua bloqueando todas as escritas.
+>
+> **Efeitos e evidência:** MemoryReadT3 permanece INFERENCE. MemoryWrite usa o boundary lógico `MemoryWriteWrDeassert` existente, sem modelar edge física. O ledger conserva `EffectReversibility::Unknown`; não existe cancel/snapshot/rewind/rollback. Falhas após commit são terminais. M1OpcodeT3 e MemoryWriteWrDeassert são boundaries do modelo de software, não precisão elétrica.
+>
+> **Contexto:** PR #1781 adicionou `SmsMachineContext::validate_candidate` e testes para contexto ausente, identidade incompatível e geração obsoleta. Essa barreira verifica igualdade de identidade; não é registry de compatibilidade entre modelos distintos.
+>
+> **Auditoria:** `docs/sms/SMS_BUS_COMPLETION_AND_MEMORY_WRITE_AUDIT_20261216.md` registra o fluxo V2, falhas terminais, N02, efeitos VDP/PSG e custo. Não há clone de Z80 por T-state nem alocação por marker no ledger fixo. Consultas repetidas à memória e futuras operações VDP só devem ser otimizadas após benchmark integrado. Nenhum código V1 foi copiado.
+>
+> **I/O e dispositivos:** registry BUS-A07 de produção continua vazio. IoWrite exige `IoCommitAuthorization`; IoRead permanece bloqueado por decode/efeitos. VDP continua limitada às cinco fixtures N02; PSG à sequência de volume-latch/DATA 12T. VDP/PSG ainda não avançam clocks sob CHRONOS; nenhum write de produção foi habilitado.
+>
+> **Gates:** G0 PASS; G1 DEFERRED até runtime SMS funcional/executável (sem ROM/gameplay/capturas); G2 PARTIAL/OPEN; G3 em progresso, sem runtime SMS completo; G4–G7 NOT RUN. SG-1000 somente após estabilização SMS.
+>
+> **Próximo incremento:** integração de uma operação N02 VDP/PSG por vez, com token tipado, identidade/generation validada, efeito específico e teste de ausência/mismatch. Para VDP, não clonar o estado completo de VRAM; preparar efeito pequeno por operação. Definir clock-domain mapping apenas com evidência suficiente. Não inferir ratios, fases, epochs ou microtiming; não versionar ROM/BIOS.
+>
+> **Evidências recentes:** [PR #1779](https://github.com/leonardo201800478/SUN/pull/1779) · [PR #1781](https://github.com/leonardo201800478/SUN/pull/1781) · [PR #1782](https://github.com/leonardo201800478/SUN/pull/1782) · [CI #14660](https://github.com/leonardo201800478/SUN/actions/runs/49906672824).
+>
+> ---
+>
 > **ESTADO OPERACIONAL VIGENTE — 16/12/2026:** baseline main desta PR = `53a7d18ccb2bddf43e422fa9a98e305d4a4f66f5`. PRs #1775–#1781 estão MERGED. PR #1781 adicionou a barreira `SmsMachineContext::validate_candidate` e testes para contexto ausente, incompatível e geração obsoleta; CI exata #14655 / run [49904602440](https://github.com/leonardo201800478/SUN/actions/runs/49904602440) passou V2 change impact, Rust workspace regression (fmt/Clippy/tests/Release) e quality/unit aggregate. Jobs condicionais SKIPPED não foram contados como PASS. CI pós-merge no SHA de merge ainda não observado.
 >
 > **G3 / memória:** `sun-sms-machine` agora tem composition root, stepping M1/MemoryRead e uma janela limitada de escrita RAM via `step_tstate`. Só permite endereços C000–FFFB quando system RAM está habilitada; mapper/cartridge writes, RAM desabilitada e I/O permanecem `BlockUnresolved`. O commit usa o boundary lógico existente do modelo e effect ID determinístico não-zero. O ledger conserva `EffectReversibility::Unknown`; não há cancel/snapshot/rewind nem alegação de reversibilidade. `step_read_only_tstate` continua bloqueando todas as escritas.
