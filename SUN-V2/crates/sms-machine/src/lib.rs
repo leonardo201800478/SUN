@@ -1501,9 +1501,9 @@ mod tests {
             (0x79, "sms1.psg.n02.tone0-volume-data", 0x0A, 10),
         ];
 
-        for low_port in [0x7E, 0x7F] {
+        for low_port in [0x7Eu8, 0x7Fu8] {
             let context = context_with_exact_test_device();
-            let port = 0x9F00 | low_port;
+            let port = 0x9F00u16 | u16::from(low_port);
             let program = vec![
                 0x01, low_port, 0x9F, // LD BC,$9F7E/$9F7F
                 0x11, 0x9F, 0x00, // LD DE,$009F
