@@ -3,10 +3,10 @@
 //! The production registry intentionally contains no SMS entries. A profile
 //! can be resolved only from coordinator-owned definitions; callers can select
 //! a key but cannot provide or mutate trusted participant declarations.
-//! Profile-bound progress verification is separate from A(E) routing and mutation.
+//! Verified A(E) preflight is separate from operation-specific mutation.
 
 use crate::{
-    calculate_admission_frontier, AdmissionClass, AdmissionError, AdmissionFrontier, AdmissionInput,
+    calculate_admission_frontier, AdmissionClass, AdmissionError, AdmissionInput,
     ParticipantProgress, ProgressConversionError,
 };
 use sun_chronos_time::{ClockDomain, ClockDomainSnapshot, ClockError, ClockRatio, MachineTime};
@@ -368,8 +368,8 @@ impl VerifiedParticipantProgress {
 
 /// Opaque result of a successful coordinator-owned registry lookup.
 ///
-/// Its fields and construction remain private. A(E) routing and operation-specific
-/// proof-token issuance through this profile remain separate A07 work.
+/// Its fields and construction remain private. Operation-specific proof-token
+/// issuance and runtime mutation through this profile remain separate A07 work.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct VerifiedAdmissionProfile {
     key: AdmissionProfileKey,
@@ -631,17 +631,30 @@ impl VerifiedWatermark {
         )
     )]
     pub(crate) fn new(
-        profile: AdmissionProfileKey,
+        profile: VerifiedAdmissionProfile,
         timeline: TimelineId,
         value: MachineTime,
         provenance_digest: [u8; 32],
     ) -> Result<Self, AdmissionError> {
+        validate_bindings(profile.key, profile.bindings)?;
         if provenance_digest.iter().all(|byte| *byte == 0) {
             return Err(AdmissionError::InvalidInput);
         }
 
+        for binding in profile.bindings {
+            let conversion = binding
+                .clock_conversion
+                .ok_or(AdmissionError::Blocked)?;
+            if conversion.target_timeline != timeline {
+                return Err(AdmissionError::IndeterminateCausalOrder {
+                    owner: binding.participant.get(),
+                    reason: ProgressConversionError::ProfileMismatch,
+                });
+            }
+        }
+
         Ok(Self {
-            profile,
+            profile: profile.key,
             timeline,
             value,
             provenance_digest,
@@ -751,15 +764,12 @@ pub(crate) fn calculate_verified_admission_frontier(
         let conversion = binding
             .clock_conversion
             .ok_or(AdmissionError::Blocked)?;
-        let Some(ratio) = conversion.ratio else {
+        if conversion.ratio.is_none()
+            || conversion.initial_phase.is_none()
+            || conversion.registration_start.is_none()
+        {
             return Err(AdmissionError::Blocked);
-        };
-        let Some(_initial_phase) = conversion.initial_phase else {
-            return Err(AdmissionError::Blocked);
-        };
-        let Some(_registration_start) = conversion.registration_start else {
-            return Err(AdmissionError::Blocked);
-        };
+        }
 
         if timeline.is_some_and(|expected| expected != conversion.target_timeline) {
             return Err(AdmissionError::IndeterminateCausalOrder {
@@ -790,9 +800,6 @@ pub(crate) fn calculate_verified_admission_frontier(
             });
         }
 
-        // A verified progress token can only originate from the exact conversion
-        // record; ratio and phase are retained by the conversion definition.
-        let _ratio = ratio;
     }
 
     let timeline = timeline.ok_or(AdmissionError::Blocked)?;
