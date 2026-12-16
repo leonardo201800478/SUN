@@ -1,7 +1,7 @@
 # SUN V2 — gates de implementação e habilitação pós-R5
 
 **Date:** 2026-12-14
-**Status:** ADOPTED IMPLEMENTATION PLAN — G0 IN PROGRESS; G1 NOT RUN; G2 BLOCKED
+**Status:** ADOPTED IMPLEMENTATION PLAN — G0 PASS at `86ccc3ecd1964594084d10f91b20df9042517a2d`; G1 DEFERRED; G2 PARTIAL/OPEN
 **Normative baseline:** R1 v0.3.22 / R2 v0.3.22
 **Related ADR:** ADR-0006 — ACCEPTED BY OWNER; PRODUCTION AUTHORIZATION CONDITIONAL
 
@@ -166,3 +166,10 @@ PR [#1725](https://github.com/leonardo201800478/SUN/pull/1725), branch `producti
 Os probes adversariais e testes de workspace desta PR são sintéticos. Nenhuma ROM ou captura externa foi executada.
 
 **Disposição provisória:** implementação candidata de BUS-A02/A03/A05; só marcar PASS após checks aplicáveis PASS no HEAD final. BUS-A06/A07/A08 permanecem pendentes, G2 permanece aberto e operações dependentes continuam `BlockUnresolved`.
+
+
+## 12. G0 closeout and BUS-A08 architectural acceptance — 15/12/2026
+
+G0 was reconfirmed PASS on exact baseline `86ccc3ecd1964594084d10f91b20df9042517a2d`. The owner workstation had a clean synchronized clone, Rust/Cargo 1.100.1, rustfmt 1.11.0, Clippy 0.1.100, fmt PASS, Clippy PASS, 270 workspace tests PASS, Release build PASS and `git diff --check` PASS. Post-merge CI #14541 completed SUCCESS on the same SHA. Full evidence and rollback/disable path: [G0_CLOSEOUT_20261215.md](G0_CLOSEOUT_20261215.md).
+
+The responsible owner explicitly accepted D0–D6 in `ADR_BUS_A08_VERIFIED_WATERMARK_ARCHITECTURE.md`. This authorizes only the incremental A08-1 typed-manifest/structural-validation work in a dedicated PR. The production registry remains empty; no SMS participants or dependency relations are inferred; no closure attestation, global candidate, ledger, digest algorithm, or watermark publisher is introduced by A08-1. BUS-A08 and G2 remain PARTIAL/OPEN; BUS-A06/G5 remains separate; W remains absent/UNKNOWN and dependent operations remain `BlockUnresolved`.
