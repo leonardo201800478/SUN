@@ -4,22 +4,26 @@
 //!
 //! This increment owns immutable machine identity and composes the existing
 //! CHRONOS/Z80 bridge, memory, VDP, and PSG state cores. Its stepping API is
-//! limited to M1 opcode fetches and read-only memory cycles. Memory writes,
-//! SMS I/O, VDP/PSG advancement, and executable/game-compatible runtime claims
-//! remain blocked or deferred until their evidence and operation contracts exist.
+//! limited to M1 opcode fetches, memory reads, and explicitly bounded system
+//! RAM writes. Cartridge/mapper writes, SMS I/O, VDP/PSG advancement, and
+//! executable/game-compatible runtime claims remain blocked or deferred.
 
 use core::fmt;
 
-use sun_bus_core::WaitSource;
+use sun_bus_core::{CommitError, TransactionError, WaitSource};
 use sun_chronos_coordinator::{AdvanceConstraints, AdvancePlan};
 use sun_chronos_time::{ClockDomain, MachineTime};
 use sun_device_contracts::{DeviceIdentity, ProfileIdentity};
-use sun_sms_memory::{BusRead, SmsMemory};
+use sun_sms_memory::{
+    BusRead, SEGA_MAPPER_REGISTER_START, SYSTEM_RAM_MIRROR_END, SYSTEM_RAM_START, SmsMemory,
+};
 use sun_sms_psg::SmsPsg;
 use sun_sms_vdp::SmsVdp;
 use sun_z80_bus_adapter::Z80BusAdapter;
 use sun_z80_chronos_bridge::{BridgeError, GrantDecision, Z80ChronosBridge};
-use sun_z80_core::{M1Phase, MemoryReadPhase, Z80, Z80Action, Z80Registers, Z80TStateInput};
+use sun_z80_core::{
+    M1Phase, MemoryReadPhase, MemoryWritePhase, Z80, Z80Action, Z80Registers, Z80TStateInput,
+};
 
 /// Identity of the implemented software device model, not physical silicon.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -154,8 +158,8 @@ impl SmsMachineContext {
 ///
 /// The supplied clock and all device initial states are explicit inputs. This
 /// constructor does not select a clock ratio, reset profile, mapper, VDP state,
-/// or PSG divider phase. The machine-level stepping API currently permits only
-/// read-only M1/memory-read cycles; memory writes and device I/O remain blocked.
+/// or PSG divider phase. The stepping API permits M1/memory reads and a narrow
+/// system-RAM write window; mapper writes and all device I/O remain blocked.
 #[derive(Debug)]
 pub struct SmsMachine {
     context: SmsMachineContext,
@@ -201,17 +205,34 @@ impl SmsMachine {
             .map_err(SmsMachineError::Bridge)
     }
 
-    /// Execute one read-only Z80 T-state through the existing CHRONOS bridge.
+    /// Execute a supported Z80 T-state through the existing CHRONOS bridge.
     ///
-    /// M1 opcode fetches and memory reads are sampled from SmsMemory. Every
-    /// WAIT sample must be supplied explicitly. Memory writes and all I/O
-    /// operations remain BlockUnresolved until their effect/decode contracts
-    /// and authorization evidence are available. No VDP/PSG clocks are advanced
-    /// by this limited method.
+    /// M1 opcode fetches and memory reads are sampled from SmsMemory. Writes are
+    /// accepted only for enabled system RAM addresses C000-FFFB; mapper/cartridge
+    /// writes and all I/O operations remain BlockUnresolved. Every WAIT sample
+    /// must be supplied explicitly. VDP/PSG clocks are not advanced here.
+    pub fn step_tstate(
+        &mut self,
+        constraints: AdvanceConstraints,
+        wait_input: Option<WaitSampleInput>,
+    ) -> Result<MachineStepOutcome, SmsMachineError> {
+        self.step_tstate_internal(constraints, wait_input, true)
+    }
+
+    /// Read-only variant retained for callers that must not commit RAM writes.
     pub fn step_read_only_tstate(
         &mut self,
         constraints: AdvanceConstraints,
         wait_input: Option<WaitSampleInput>,
+    ) -> Result<MachineStepOutcome, SmsMachineError> {
+        self.step_tstate_internal(constraints, wait_input, false)
+    }
+
+    fn step_tstate_internal(
+        &mut self,
+        constraints: AdvanceConstraints,
+        wait_input: Option<WaitSampleInput>,
+        allow_system_ram_write: bool,
     ) -> Result<MachineStepOutcome, SmsMachineError> {
         let action = self
             .bridge
@@ -226,7 +247,7 @@ impl SmsMachine {
             return Ok(MachineStepOutcome::InstructionBoundary { opcode });
         }
 
-        let (transaction_id, wait_required, sample_value, transaction_complete) = match action {
+        let (transaction_id, wait_required, sample_value, transaction_complete, memory_write) = match action {
             Z80Action::M1(pins) => {
                 let sample_value = if pins.phase == M1Phase::T4 {
                     None
@@ -247,6 +268,7 @@ impl SmsMachine {
                     pins.wait_sample,
                     sample_value.map(|value| (true, value)),
                     pins.phase == M1Phase::T4,
+                    None,
                 )
             }
             Z80Action::MemoryRead(pins) => {
@@ -265,12 +287,31 @@ impl SmsMachine {
                     pins.wait_sample,
                     sample_value.map(|value| (false, value)),
                     pins.phase == MemoryReadPhase::T3 && pins.data_sample,
+                    None,
                 )
             }
-            Z80Action::MemoryWrite(_) => {
-                return Ok(MachineStepOutcome::BlockUnresolved {
-                    reason: MachineStepBlockReason::MemoryWriteEffectUnresolved,
-                });
+            Z80Action::MemoryWrite(pins) => {
+                if !allow_system_ram_write {
+                    return Ok(MachineStepOutcome::BlockUnresolved {
+                        reason: MachineStepBlockReason::MemoryWriteEffectUnresolved,
+                    });
+                }
+                if pins.address < SYSTEM_RAM_START
+                    || pins.address > SYSTEM_RAM_MIRROR_END
+                    || pins.address >= SEGA_MAPPER_REGISTER_START
+                    || !self.memory.memory_control().system_ram_enabled()
+                {
+                    return Ok(MachineStepOutcome::BlockUnresolved {
+                        reason: MachineStepBlockReason::MemoryWriteTargetUnresolved,
+                    });
+                }
+                (
+                    pins.transaction_id,
+                    pins.wait_sample,
+                    None,
+                    pins.phase == MemoryWritePhase::T3,
+                    Some((pins.address, pins.data, pins.transaction_id)),
+                )
             }
             Z80Action::IoRead(_) => {
                 return Ok(MachineStepOutcome::BlockUnresolved {
@@ -364,6 +405,23 @@ impl SmsMachine {
                 input.memory_sample = Some(sample);
             }
         }
+        if let Some((address, value, effect_id)) = memory_write
+            && matches!(action, Z80Action::MemoryWrite(pins) if pins.commit_boundary)
+        {
+            let receipt = self
+                .bridge
+                .commit_write_infallible(grant, effect_id, || {
+                    let outcome = self.memory.write(address, value);
+                    debug_assert!(outcome.system_ram_written);
+                    debug_assert!(!outcome.mapper_register_written);
+                })
+                .map_err(|error| match error {
+                    CommitError::Transaction(error) => SmsMachineError::MemoryCommit(error),
+                    CommitError::Effect(never) => match never {},
+                })?;
+            input.memory_commit = Some(receipt);
+        }
+
         self.bridge
             .complete_grant(grant, input)
             .map_err(SmsMachineError::Bridge)?;
@@ -420,6 +478,7 @@ pub enum MachineStepBlockReason {
     WaitSourceChanged,
     AutomaticTwNotApplicable,
     MemoryWriteEffectUnresolved,
+    MemoryWriteTargetUnresolved,
     IoReadDecodeUnresolved,
     IoWriteAuthorizationMissing,
 }
@@ -440,6 +499,7 @@ pub enum MachineStepOutcome {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SmsMachineError {
     Bridge(BridgeError),
+    MemoryCommit(TransactionError),
     UnexpectedWaitInput,
     WaitSampleCounterOverflow,
 }
