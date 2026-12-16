@@ -1,8 +1,8 @@
 # BUS-A07 — auditoria da ligação entre autorização I/O e contexto SMS ativo
 
-**Data:** 2026-12-16  
-**Baseline:** `main` após PR #1790, merge SHA `3bc3ee4741cde35eee65f003885ee44b063b1061`.  
-**Classificação:** FACT de arquitetura V2, OBSERVATION de implementação e UNKNOWN de autoridade.  
+**Data:** 2026-12-16
+**Baseline:** `main` após PR #1790, merge SHA `3bc3ee4741cde35eee65f003885ee44b063b1061`.
+**Classificação:** FACT de arquitetura V2, OBSERVATION de implementação e UNKNOWN de autoridade.
 **Decisão:** não emitir tokens de produção nem habilitar I/O. A próxima alteração é arquitetural, não um preenchimento especulativo do registry.
 
 ## 1. O que mudou desde a proposta original
