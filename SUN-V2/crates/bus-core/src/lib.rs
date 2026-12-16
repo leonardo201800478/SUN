@@ -167,11 +167,7 @@ impl CommitPlan {
     }
 }
 
-fn io_commit_plan_valid(
-    key: TransactionKey,
-    port_address: u16,
-    plan: CommitPlan,
-) -> bool {
+fn io_commit_plan_valid(key: TransactionKey, port_address: u16, plan: CommitPlan) -> bool {
     let Some(authorization) = plan.authorization else {
         return false;
     };
@@ -231,8 +227,7 @@ impl TransactionDescriptor {
                 return Err(TransactionError::InvalidDescriptor);
             }
         } else if commit_plans.iter().any(|plan| {
-            plan.authorization.is_some()
-                || plan.boundary == BusBoundary::IoWriteOperationCompletion
+            plan.authorization.is_some() || plan.boundary == BusBoundary::IoWriteOperationCompletion
         }) {
             return Err(TransactionError::InvalidDescriptor);
         }
