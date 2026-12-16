@@ -264,3 +264,24 @@ A feature `test-fixtures` continua não-default e é ativada somente em dependê
 - G2 permanece PARTIAL/OPEN; G3 permanece sem máquina SMS composta.
 
 **Próxima unidade:** integrar a resolução da autorização ao coordinator/owner de perfil sem duplicar registry, e somente então ligar a seleção de operações N02 aceitas. Nenhuma entrada de produção deve ser criada sem revisão de evidência e contexto SMS exato.
+
+## 12. Coordinator-bound resolution — design amendment (2026-12-16)
+
+Do not reuse a deadline A(E) class for device I/O. Add a distinct `AdmissionClass::DeviceIoCommit` to the existing coordinator profile registry:
+
+- It is a profile-owned operation class, not a deadline publish/cancel/replace frontier and not a global W.
+- A participant may own multiple exact operations (e.g. PSG volume-latch and volume-data) under the same device identity. Duplicate `(participant, operation)` pairs or conflicting device identities for one participant are invalid.
+- Device-I/O bindings carry no clock conversion. The A(E) frontier calculators explicitly reject `DeviceIoCommit`; no deadline watermark, cross-domain ratio or temporal frontier is inferred.
+
+Expose `resolve_io_commit_authorization(profile, participant, operation, port)` from `sun-chronos-coordinator`. It accepts only an opaque `VerifiedAdmissionProfile` of class `DeviceIoCommit`, derives profile/device/operation/evidence/owner from the verified binding, and accepts only the requested port scope from the caller. It then delegates exact token issuance to the existing private `sun-device-contracts` authorization registry; it does not maintain a second authorization registry.
+
+Before returning a token, the coordinator verifies every claim against the profile binding: profile identity/revision/contract, device family/revision, operation, exact port and Write direction, participant owner ID, evidence class/review/digest/source locator/source revision/scenario, `CompletedIoWriteOperation` boundary and `CpuBridgeCompletion` rendezvous. A mismatch is `InvalidInput`; missing profile/operation/authorization evidence is `Blocked`.
+
+**Fail-closed state:** both coordinator `PRODUCTION_REGISTRY` and device-contracts production authorization registry remain empty. Therefore production resolution returns `Blocked`; no token can be issued and no `SmsMachine` I/O path is enabled by this amendment. Test fixtures may validate the binding algorithm, but `test-fixtures` remains dev-only.
+
+### Implementation and validation sequence
+
+1. Add the DeviceIoCommit profile class and operation-scoped binding validation; permit multiple operations for one participant only when device identity is identical.
+2. Add the coordinator resolver wrapper and token-claim cross-validation; add no production profile or device authorization entries.
+3. Prove that DeviceIoCommit cannot enter A(E), missing registries return Blocked, and mismatched profile/device/operation/port/evidence/owner tokens are rejected.
+4. Keep SMS production IoRead/IoWrite BlockUnresolved until a separately reviewed profile and exact device-contract registry entry are backed by accepted evidence. No VDP/PSG clock mapping or physical edge is inferred.
