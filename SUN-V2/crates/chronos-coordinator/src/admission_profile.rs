@@ -445,16 +445,8 @@ mod tests {
 
     #[test]
     fn unknown_profile_revision_or_contract_is_blocked() {
-        let other_revision = AdmissionProfileKey::new(
-            PROFILE,
-            ProfileRevision(2),
-            CONTRACT,
-        );
-        let other_contract = AdmissionProfileKey::new(
-            PROFILE,
-            REVISION,
-            ContractVersion(2),
-        );
+        let other_revision = AdmissionProfileKey::new(PROFILE, ProfileRevision(2), CONTRACT);
+        let other_contract = AdmissionProfileKey::new(PROFILE, REVISION, ContractVersion(2));
 
         assert_eq!(
             resolve_from_registry(
