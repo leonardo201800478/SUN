@@ -245,7 +245,7 @@ impl SmsMachine {
         self.step_tstate_internal(constraints, wait_input, true, authorization)
     }
 
-    /// Read-only variant retained for callers that must not commit RAM writes.
+    /// Read-only variant retained for callers that must not commit memory or device writes.
     pub fn step_read_only_tstate(
         &mut self,
         constraints: AdvanceConstraints,
@@ -258,7 +258,7 @@ impl SmsMachine {
         &mut self,
         constraints: AdvanceConstraints,
         wait_input: Option<WaitSampleInput>,
-        allow_system_ram_write: bool,
+        allow_writes: bool,
         io_write_authorization: Option<IoCommitAuthorization>,
     ) -> Result<MachineStepOutcome, SmsMachineError> {
         let action = self
@@ -337,7 +337,7 @@ impl SmsMachine {
                     )
                 }
                 Z80Action::MemoryWrite(pins) => {
-                    if !allow_system_ram_write {
+                    if !allow_writes {
                         return Ok(MachineStepOutcome::BlockUnresolved {
                             reason: MachineStepBlockReason::MemoryWriteEffectUnresolved,
                         });
@@ -374,6 +374,11 @@ impl SmsMachine {
                     });
                 }
                 Z80Action::IoWrite(pins) => {
+                    if !allow_writes {
+                        return Ok(MachineStepOutcome::BlockUnresolved {
+                            reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
+                        });
+                    }
                     let pending = match self.pending_psg_write {
                         Some(pending) => {
                             let token_matches = io_write_authorization
@@ -604,8 +609,12 @@ impl SmsMachine {
         data: u8,
     ) -> Result<(SmsPsg, PsgWriteEffect), MachineStepBlockReason> {
         let model = self.context.device_model();
+        let profile = self.context.profile();
         let port = authorization.port();
-        let authorization_matches = model.id() == "sms1-device-model"
+        let authorization_matches = profile.id() == "sms1-japan"
+            && profile.revision() == 1
+            && profile.contract_revision() == 1
+            && model.id() == "sms1-device-model"
             && model.revision() == 1
             && model.contract_revision() == 1
             && authorization.profile() == self.context.profile()
