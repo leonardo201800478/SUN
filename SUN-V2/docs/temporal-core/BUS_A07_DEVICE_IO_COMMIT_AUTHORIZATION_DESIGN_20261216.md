@@ -207,7 +207,7 @@ Foi criado o crate `sun-device-contracts` em `crates/device-contracts`, registra
 - `IoCommitRendezvous::CpuBridgeCompletion`: sincronização interna CPU/bridge, sem semântica de edge física;
 - `IoCommitAuthorization`: token Copy/immutable com campos privados e sem construtor público.
 
-A função pública `resolve_io_commit_authorization(selector)` recebe apenas um selector não confiável e consulta um registry privado do crate. O registry de produção é deliberadamente vazio, então selectors válidos retornam BLOCKED. A função interna de construção valida digest não-zero, source locator/revision, owner, revisão exata do device e classificação da evidência. OBSERVATION exige cenário nomeado; HYPOTHESIS e UNKNOWN nunca emitem token.
+A função pública `resolve_io_commit_authorization(selector)` recebe apenas um selector não confiável e consulta um registry privado do crate. O registry de produção é deliberadamente vazio, então selectors válidos retornam BLOCKED. A função interna de construção valida digest não-zero, source locator/revision, owner, revisão exata do device, disposição de revisão (somente Accepted) e classificação da evidência. Pending/Rejected bloqueiam; OBSERVATION exige cenário nomeado; HYPOTHESIS e UNKNOWN nunca emitem token.
 
 A feature não-default `test-fixtures` contém a API para tokens sintéticos e não deve entrar no grafo de dependências de produção. Os testes unitários atuais exercitam a validação interna sem inserir registros de produção.
 
