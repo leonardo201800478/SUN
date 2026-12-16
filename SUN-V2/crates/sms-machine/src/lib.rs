@@ -676,7 +676,7 @@ mod tests {
             MachineStepOutcome::TStateCompleted { .. }
         ));
 
-        for _ in 0..3 {
+        for _ in 0..2 {
             assert!(matches!(
                 fixture_step(&mut machine),
                 MachineStepOutcome::TStateCompleted { .. }
