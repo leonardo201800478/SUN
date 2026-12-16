@@ -1,14 +1,14 @@
 # ADR — BUS-A08: arquitetura do watermark causal verificado
 
 **Data:** 2026-12-16
-**Status:** PROPOSTA DECISION-READY — AGUARDA REVISÃO/ACEITE DO RESPONSÁVEL
+**Status:** ACCEPTED BY OWNER — D0–D6; implementação incremental condicionada aos gates
 **Gate:** G2 PARTIAL/OPEN
 **Baseline:** R1 v0.3.22 aprovado; R5 / Modelo F aprovado; execução inicial serial
 **Branch:** `docs/bus-a08-verified-watermark-adr-20261216`
 **Base SHA:** `cbe8068f6bce1791165bb249c8eaa3bdd062f7f5`
 **Escopo desta ADR:** decisão arquitetural e contratos; somente documentação. Nenhuma API, estrutura de runtime, participante SMS ou operação é habilitada por este documento.
 
-> **Disposição:** esta ADR propõe decisões de arquitetura para revisão do responsável. Não altera R1, não fecha BUS-A06/BUS-A08, não declara G0 revalidado no HEAD atual e não autoriza implementação de produção. Até o aceite explícito e os gates aplicáveis, watermark global permanece ausente/UNKNOWN e operações dependentes permanecem `BlockUnresolved`.
+> **Disposição:** o responsável aceitou explicitamente D0–D6. Esta ADR não altera R1, não fecha BUS-A06/BUS-A08 e não habilita operações. G0 foi reconfirmado PASS no baseline `86ccc3ecd1964594084d10f91b20df9042517a2d`; somente o incremento A08-1 de estrutura/validação do manifesto pode avançar em PR própria. W de produção permanece ausente/UNKNOWN e operações dependentes permanecem `BlockUnresolved`.
 
 ## 1. Contexto e problema
 
@@ -285,10 +285,18 @@ Esta ADR não:
 
 ## 10. Disposição
 
-**Proposta:** adotar a arquitetura em camadas descrita nesta ADR como direção para fechar BUS-A08, mantendo as decisões que dependem de evidência (participantes SMS, relações de independência, owners concretos, algoritmo/encoding de digest e política de restore) explicitamente abertas.
+**Decisão:** D0–D6 ACEITOS EXPLICITAMENTE PELO RESPONSÁVEL. A decomposição em manifesto global, progresso local, A(E), closure attestation, candidato coordenado e ledger monotônico passa a ser a direção arquitetural aprovada para BUS-A08.
 
-**Estado após merge documental, se aprovado:** ADR publicada; BUS-A08 continua OPEN até implementação e validação. G2 continua PARTIAL/OPEN. G0 precisa ser reconfirmado no SHA-base vigente antes de qualquer novo código de produção. W de produção permanece ausente/UNKNOWN; todas as operações dependentes permanecem `BlockUnresolved`.
+**Limites preservados:** participantes SMS, relações causais/dependências reais, owners concretos, clocks/razões/fases/epochs, algoritmo/encoding final do digest e política concreta de continuidade em restore continuam pendentes de evidência/decisão específica. O `CausalScopeReference` introduzido em A08-1 é somente uma referência tipada; não codifica nem valida relações causais.
 
+**Estado:** G0 PASS no baseline `86ccc3ecd1964594084d10f91b20df9042517a2d`. A implementação A08-1 pode avançar em PR isolada: tipos de manifesto e validação estrutural com fixtures sintéticas. BUS-A08 continua OPEN; G2 continua PARTIAL/OPEN; BUS-A06/G5 permanece independente. W de produção permanece ausente/UNKNOWN e todas as operações dependentes permanecem `BlockUnresolved`.
+
+
+### 10.1 Registro do aceite do responsável
+
+O responsável confirmou: **“Aceito”**, referindo-se às decisões D0–D6 e às ressalvas explicitadas nesta ADR. O aceite cobre a arquitetura e seus limites; não aprova participantes SMS, não resolve o conteúdo do escopo causal, não seleciona hash, não fecha BUS-A06/G5 e não autoriza publicação de W ou operações anteriormente `BlockUnresolved`.
+
+A revisão de consistência desta etapa foi limitada aos contratos R1 v0.3.22 §§16.1, 16.5, 16.10, 16.12 e 16.15, ao plano G0–G7 e aos tipos de proveniência/perfil já existentes no `chronos-coordinator`. O primeiro incremento A08-1 permanece estrutural e não autoriza confiança de produção.
 ---
 
 ## Referências
