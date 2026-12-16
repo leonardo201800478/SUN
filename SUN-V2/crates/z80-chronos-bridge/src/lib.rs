@@ -11,8 +11,8 @@
 use core::fmt;
 
 use sun_bus_core::{
-    BusBoundary, BusSample, CommitError, CommitPlan, CommitReceipt, StagedCommit,
-    StagedSample, TransactionKey, WaitBoundary, WaitObservation, WaitSource,
+    BusBoundary, BusSample, CommitError, CommitPlan, CommitReceipt, StagedCommit, StagedSample,
+    TransactionKey, WaitBoundary, WaitObservation, WaitSource,
 };
 use sun_chronos_coordinator::{
     AdvanceConstraints, AdvanceOutcome, AdvancePlan, LimitSource, StopReason, plan_advance,
@@ -1088,12 +1088,12 @@ mod tests {
         AdvanceConstraints, LimitSource, OwnedBoundary, OwnedDeadline, TemporalIdentity,
     };
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
-    use sun_z80_core::{IoCyclePhase, M1Phase, Z80, Z80Action, Z80Registers, Z80TStateInput};
     use sun_device_contracts::{
-        DeviceIdentity, DeviceRevision, EvidenceClass as DeviceEvidenceClass, IoCommitAuthorization,
-        IoCommitAuthorizationSelector, IoDirection, IoOperationId, PortMatch, ProfileIdentity,
-        TestEvidence,
+        DeviceIdentity, DeviceRevision, EvidenceClass as DeviceEvidenceClass,
+        IoCommitAuthorization, IoCommitAuthorizationSelector, IoDirection, IoOperationId,
+        PortMatch, ProfileIdentity, TestEvidence,
     };
+    use sun_z80_core::{IoCyclePhase, M1Phase, Z80, Z80Action, Z80Registers, Z80TStateInput};
 
     fn io_write_authorization(owner_id: u64, port_address: u16) -> IoCommitAuthorization {
         IoCommitAuthorization::test_fixture(
