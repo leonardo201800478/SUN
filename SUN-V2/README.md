@@ -221,3 +221,8 @@ Windows x64/MSVC é a plataforma primária e exclusiva para testes de runtime, c
 SUN V2 Covered Materials are distributed prospectively under [SUN-CNR 1.0](LICENSE), effective 2026-12-15. The Licensor named in the operative text is Leonardo da Silva Paiva; the selected venue is Volta Redonda, State of Rio de Janeiro, Brazil. The owner confirms that third parties reviewed the text under Brazilian legal requirements.
 
 The license permits non-commercial study, execution, modification, forks and free redistribution. All Commercial Use is prohibited without prior, express written authorization. The root repository `LICENSE` remains MIT for legacy V1 and materials outside the V2 scope. Earlier MIT grants are preserved and are not revoked retroactively. Third-party materials remain under their own terms. See [the licensing ADR](docs/legal/SUN_CNR_LICENSE_ADR_20261214.md) and [transition record](docs/legal/LICENSING_TRANSITION_AND_COMPATIBILITY.md).
+
+
+### Próxima dependência técnica
+
+A08-5/A08-6 não bloqueiam a preparação de componentes que não publiquem W. R4/N02 já delimitou cinco fixtures VDP e a sequência PSG 12T volume-latch/DATA, sem provar edges físicas. A integração de I/O depende agora de autorização tipada BUS-A07; veja [a proposta](docs/temporal-core/BUS_A07_DEVICE_IO_COMMIT_AUTHORIZATION_DESIGN_20261216.md). G2 continua PARTIAL/OPEN; G3 ainda não tem máquina SMS composta. G1 gameplay permanece DEFERRED até runtime executável.
