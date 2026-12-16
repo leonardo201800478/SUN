@@ -12,6 +12,8 @@ pub const SYSTEM_RAM_BYTES: usize = 0x2000;
 pub const ROM_BANK_BYTES: usize = 0x4000;
 pub const CARTRIDGE_ADDRESS_END: u16 = 0xBFFF;
 pub const SYSTEM_RAM_START: u16 = 0xC000;
+pub const SYSTEM_RAM_MIRROR_END: u16 = 0xFFFB;
+pub const SEGA_MAPPER_REGISTER_START: u16 = 0xFFFC;
 
 /// The cartridge mapping hardware selected by the image/board metadata.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -374,7 +376,7 @@ impl SmsMemory {
     /// Commit a memory write. Sega mapper registers are write-only devices
     /// mirrored by the system RAM when that RAM is enabled.
     pub fn write(&mut self, address: u16, value: u8) -> WriteOutcome {
-        let mapper_register_written = address >= 0xFFFC
+        let mapper_register_written = address >= SEGA_MAPPER_REGISTER_START
             && self.memory_control.cartridge_enabled()
             && self.cartridge.write_mapper_register(address, value);
 
