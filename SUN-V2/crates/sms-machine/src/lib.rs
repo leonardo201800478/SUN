@@ -2,11 +2,11 @@
 
 //! SMS machine composition root for SUN V2.
 //!
-//! This first increment owns immutable machine identity and composes the
-//! existing CHRONOS/Z80 bridge, memory, VDP, and PSG state cores. It deliberately
-//! does not route bus operations, decode SMS I/O, advance devices, or claim an
-//! executable/game-compatible SMS runtime. Those behaviors remain separate
-//! increments gated by their own evidence and operation contracts.
+//! This increment owns immutable machine identity and composes the existing
+//! CHRONOS/Z80 bridge, memory, VDP, and PSG state cores. Its stepping API is
+//! limited to M1 opcode fetches and read-only memory cycles. Memory writes,
+//! SMS I/O, VDP/PSG advancement, and executable/game-compatible runtime claims
+//! remain blocked or deferred until their evidence and operation contracts exist.
 
 use core::fmt;
 
@@ -129,8 +129,8 @@ impl SmsMachineContext {
 ///
 /// The supplied clock and all device initial states are explicit inputs. This
 /// constructor does not select a clock ratio, reset profile, mapper, VDP state,
-/// or PSG divider phase. Components are exposed read-only until a machine-level
-/// bus/temporal integration API can preserve their contracts.
+/// or PSG divider phase. The machine-level stepping API currently permits only
+/// read-only M1/memory-read cycles; memory writes and device I/O remain blocked.
 #[derive(Debug)]
 pub struct SmsMachine {
     context: SmsMachineContext,
@@ -747,7 +747,10 @@ mod tests {
         let mut machine = synthetic_machine_with(vec![0x77], 0, registers);
         machine.begin_instruction().unwrap();
         for _ in 0..4 {
-            fixture_step(&mut machine);
+            assert!(matches!(
+                fixture_step(&mut machine),
+                MachineStepOutcome::TStateCompleted { .. }
+            ));
         }
         let before = machine.current_time();
 
@@ -769,7 +772,10 @@ mod tests {
         let mut machine = synthetic_machine_with(vec![0xD3, 0xBE], 0, registers);
         machine.begin_instruction().unwrap();
         for _ in 0..7 {
-            fixture_step(&mut machine);
+            assert!(matches!(
+                fixture_step(&mut machine),
+                MachineStepOutcome::TStateCompleted { .. }
+            ));
         }
         let before = machine.current_time();
 
