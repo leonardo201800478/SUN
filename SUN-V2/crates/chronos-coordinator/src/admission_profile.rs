@@ -431,6 +431,116 @@ pub fn resolve_admission_profile(
     resolve_from_registry(PRODUCTION_REGISTRY, key, class)
 }
 
+/// Resolve one exact device-I/O COMMIT capability from a verified profile.
+///
+/// The profile-owned binding supplies profile, device, operation, evidence and
+/// participant/owner. The caller supplies only the port scope being requested;
+/// the private device-contracts registry must contain the exact matching
+/// record. No authorization record is duplicated in this coordinator registry.
+pub fn resolve_io_commit_authorization(
+    profile: VerifiedAdmissionProfile,
+    participant: ParticipantId,
+    operation: OperationId,
+    port: PortMatch,
+) -> Result<IoCommitAuthorization, AdmissionError> {
+    if profile.class != AdmissionClass::DeviceIoCommit {
+        return Err(AdmissionError::Blocked);
+    }
+    validate_io_commit_bindings(profile.key, profile.bindings)?;
+
+    let mut matching = profile
+        .bindings
+        .iter()
+        .filter(|binding| binding.participant == participant && binding.operation == operation);
+    let binding = matching.next().copied().ok_or(AdmissionError::Blocked)?;
+    if matching.next().is_some() {
+        return Err(AdmissionError::InvalidInput);
+    }
+
+    let selector = io_commit_selector(profile.key, binding, port)?;
+    let authorization = resolve_device_io_commit_authorization(selector).map_err(|error| {
+        match error {
+            DeviceAuthorizationError::InvalidSelector => AdmissionError::InvalidInput,
+            DeviceAuthorizationError::Blocked | DeviceAuthorizationError::EvidenceNotAccepted => {
+                AdmissionError::Blocked
+            }
+        }
+    })?;
+    validate_resolved_io_commit_authorization(
+        profile.key,
+        participant,
+        binding,
+        port,
+        authorization,
+    )?;
+    Ok(authorization)
+}
+
+fn io_commit_selector(
+    key: AdmissionProfileKey,
+    binding: ParticipantBinding,
+    port: PortMatch,
+) -> Result<IoCommitAuthorizationSelector, AdmissionError> {
+    let profile = ContractProfileIdentity::new(
+        key.profile.as_str(),
+        key.revision.get(),
+        key.contract.get(),
+    )
+    .ok_or(AdmissionError::InvalidInput)?;
+    let device_revision = match binding.device.revision {
+        DeviceRevision::Unknown => ContractDeviceRevision::Unknown,
+        DeviceRevision::Exact(revision) => ContractDeviceRevision::Exact(revision),
+    };
+    let device = ContractDeviceIdentity::new(binding.device.family.as_str(), device_revision)
+        .ok_or(AdmissionError::InvalidInput)?;
+    let operation =
+        IoOperationId::new(binding.operation.as_str()).ok_or(AdmissionError::InvalidInput)?;
+    Ok(IoCommitAuthorizationSelector::new(
+        profile,
+        device,
+        operation,
+        port,
+        IoDirection::Write,
+    ))
+}
+
+fn validate_resolved_io_commit_authorization(
+    key: AdmissionProfileKey,
+    participant: ParticipantId,
+    binding: ParticipantBinding,
+    port: PortMatch,
+    authorization: IoCommitAuthorization,
+) -> Result<(), AdmissionError> {
+    let selector = io_commit_selector(key, binding, port)?;
+    let expected_evidence_class = match binding.evidence.class {
+        EvidenceClass::Fact => ContractEvidenceClass::Fact,
+        EvidenceClass::Observation => ContractEvidenceClass::Observation,
+        EvidenceClass::Hypothesis => ContractEvidenceClass::Hypothesis,
+        EvidenceClass::Unknown => ContractEvidenceClass::Unknown,
+    };
+    if authorization.profile() != selector.profile()
+        || authorization.device() != selector.device()
+        || authorization.operation() != selector.operation()
+        || authorization.port() != port
+        || authorization.direction() != IoDirection::Write
+        || authorization.owner_id() != participant.get()
+        || authorization.evidence_class() != expected_evidence_class
+        || authorization.evidence_review_disposition()
+            != ContractEvidenceReviewDisposition::Accepted
+        || authorization.evidence_digest() != binding.evidence.digest
+        || authorization.evidence_source_locator() != binding.evidence.source_locator
+        || authorization.evidence_source_revision() != binding.evidence.source_revision
+        || authorization.observation_scenario() != binding.evidence.observation_scenario
+        || authorization.compatibility_boundary()
+            != CompatibilityBoundary::CompletedIoWriteOperation
+        || authorization.rendezvous() != IoCommitRendezvous::CpuBridgeCompletion
+        || !authorization.authorizes_port_write(port.value())
+    {
+        return Err(AdmissionError::InvalidInput);
+    }
+    Ok(())
+}
+
 fn resolve_from_registry(
     registry: &[ProfileDefinition],
     key: AdmissionProfileKey,
