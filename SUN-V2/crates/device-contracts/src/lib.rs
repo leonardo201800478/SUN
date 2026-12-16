@@ -1,0 +1,466 @@
+#![forbid(unsafe_code)]
+
+//! Neutral, immutable contracts shared by device owners and the bus ledger.
+//!
+//! This crate deliberately depends on neither CHRONOS nor bus-core. Production
+//! authorizations can only be resolved from this crate's private reviewed
+//! registry. That registry is intentionally empty until an exact operation,
+//! profile, device revision, port scope, and evidence record are approved.
+//!
+//! The public selector is untrusted input. It is not an authorization.
+//! IoCommitAuthorization has private fields and no public constructor.
+
+use core::fmt;
+
+/// Exact profile identity. Revision and contract version have no wildcard form.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ProfileIdentity {
+    id: &'static str,
+    revision: u32,
+    contract_version: u32,
+}
+
+impl ProfileIdentity {
+    pub const fn new(id: &'static str, revision: u32, contract_version: u32) -> Option<Self> {
+        if id.is_empty() || revision == 0 || contract_version == 0 {
+            None
+        } else {
+            Some(Self {
+                id,
+                revision,
+                contract_version,
+            })
+        }
+    }
+
+    pub const fn id(self) -> &'static str { self.id }
+    pub const fn revision(self) -> u32 { self.revision }
+    pub const fn contract_version(self) -> u32 { self.contract_version }
+}
+
+/// Explicit hardware revision. UNKNOWN never matches an exact revision.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum DeviceRevision {
+    Unknown,
+    Exact(u32),
+}
+
+/// Hardware family and revision identity.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct DeviceIdentity {
+    family: &'static str,
+    revision: DeviceRevision,
+}
+
+impl DeviceIdentity {
+    pub const fn new(family: &'static str, revision: DeviceRevision) -> Option<Self> {
+        if family.is_empty() { None } else { Some(Self { family, revision }) }
+    }
+
+    pub const fn family(self) -> &'static str { self.family }
+    pub const fn revision(self) -> DeviceRevision { self.revision }
+}
+
+/// Stable identifier for one software-visible I/O operation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct IoOperationId(&'static str);
+
+impl IoOperationId {
+    pub const fn new(value: &'static str) -> Option<Self> {
+        if value.is_empty() { None } else { Some(Self(value)) }
+    }
+
+    pub const fn as_str(self) -> &'static str { self.0 }
+}
+
+/// Port/decode scope represented as an explicit value/mask pair.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct PortMatch {
+    value: u16,
+    mask: u16,
+}
+
+impl PortMatch {
+    pub const fn new(value: u16, mask: u16) -> Option<Self> {
+        if mask == 0 || value & !mask != 0 { None } else { Some(Self { value, mask }) }
+    }
+
+    pub const fn value(self) -> u16 { self.value }
+    pub const fn mask(self) -> u16 { self.mask }
+    pub const fn matches(self, port: u16) -> bool { port & self.mask == self.value }
+}
+
+/// Direction is explicit even though this first contract authorizes writes only.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum IoDirection {
+    Write,
+}
+
+/// Project evidence taxonomy. It is not collapsed into a generic known/unknown bit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum EvidenceClass {
+    Fact,
+    Observation,
+    Hypothesis,
+    Unknown,
+}
+
+/// Compatibility event accepted for the narrow I/O operation.
+///
+/// This is a software-visible operation completion, not a physical T-state,
+/// WR edge, slot, callback, or sub-T-state boundary.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum CompatibilityBoundary {
+    CompletedIoWriteOperation,
+}
+
+/// Internal CPU/bridge rendezvous used to deliver the operation receipt.
+///
+/// This does not assert a physical device acceptance edge.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum IoCommitRendezvous {
+    CpuBridgeCompletion,
+}
+
+/// Untrusted lookup request. Possessing or constructing this value grants nothing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct IoCommitAuthorizationSelector {
+    profile: ProfileIdentity,
+    device: DeviceIdentity,
+    operation: IoOperationId,
+    port: PortMatch,
+    direction: IoDirection,
+}
+
+impl IoCommitAuthorizationSelector {
+    pub const fn new(
+        profile: ProfileIdentity,
+        device: DeviceIdentity,
+        operation: IoOperationId,
+        port: PortMatch,
+        direction: IoDirection,
+    ) -> Self {
+        Self { profile, device, operation, port, direction }
+    }
+
+    pub const fn profile(self) -> ProfileIdentity { self.profile }
+    pub const fn device(self) -> DeviceIdentity { self.device }
+    pub const fn operation(self) -> IoOperationId { self.operation }
+    pub const fn port(self) -> PortMatch { self.port }
+    pub const fn direction(self) -> IoDirection { self.direction }
+}
+
+/// Why an authorization request could not be resolved.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AuthorizationError {
+    InvalidSelector,
+    Blocked,
+    EvidenceNotAccepted,
+}
+
+impl fmt::Display for AuthorizationError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidSelector => f.write_str("invalid I/O authorization selector"),
+            Self::Blocked => f.write_str("I/O authorization is unresolved"),
+            Self::EvidenceNotAccepted => f.write_str("I/O authorization evidence is not accepted"),
+        }
+    }
+}
+
+impl std::error::Error for AuthorizationError {}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct EvidenceIdentity {
+    digest: [u8; 32],
+    class: EvidenceClass,
+    source_locator: &'static str,
+    source_revision: &'static str,
+    observation_scenario: Option<&'static str>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct AuthorizationRecord {
+    selector: IoCommitAuthorizationSelector,
+    evidence: EvidenceIdentity,
+    boundary: CompatibilityBoundary,
+    rendezvous: IoCommitRendezvous,
+    owner_id: u64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct AuthorizationClaims {
+    selector: IoCommitAuthorizationSelector,
+    evidence: EvidenceIdentity,
+    boundary: CompatibilityBoundary,
+    rendezvous: IoCommitRendezvous,
+    owner_id: u64,
+}
+
+/// Opaque proof of one exact, registry-resolved I/O commit authorization.
+///
+/// Its private representation prevents external crates from manufacturing a
+/// token by filling public fields. It is Copy so the exact same identity can be
+/// retained in a descriptor, retry state, and snapshot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct IoCommitAuthorization {
+    claims: AuthorizationClaims,
+}
+
+impl IoCommitAuthorization {
+    pub const fn profile(self) -> ProfileIdentity { self.claims.selector.profile }
+    pub const fn device(self) -> DeviceIdentity { self.claims.selector.device }
+    pub const fn operation(self) -> IoOperationId { self.claims.selector.operation }
+    pub const fn port(self) -> PortMatch { self.claims.selector.port }
+    pub const fn direction(self) -> IoDirection { self.claims.selector.direction }
+    pub const fn evidence_class(self) -> EvidenceClass { self.claims.evidence.class }
+    pub const fn evidence_digest(self) -> [u8; 32] { self.claims.evidence.digest }
+    pub const fn evidence_source_locator(self) -> &'static str { self.claims.evidence.source_locator }
+    pub const fn evidence_source_revision(self) -> &'static str { self.claims.evidence.source_revision }
+    pub const fn observation_scenario(self) -> Option<&'static str> {
+        self.claims.evidence.observation_scenario
+    }
+    pub const fn compatibility_boundary(self) -> CompatibilityBoundary { self.claims.boundary }
+    pub const fn rendezvous(self) -> IoCommitRendezvous { self.claims.rendezvous }
+    pub const fn owner_id(self) -> u64 { self.claims.owner_id }
+
+    /// Check selector dimensions available to a bus transaction. The machine
+    /// owner must separately compare the exact active profile and device.
+    pub const fn authorizes_port_write(self, port_address: u16) -> bool {
+        self.claims.selector.direction == IoDirection::Write
+            && self.claims.selector.port.matches(port_address)
+            && matches!(self.claims.boundary, CompatibilityBoundary::CompletedIoWriteOperation)
+            && matches!(self.claims.rendezvous, IoCommitRendezvous::CpuBridgeCompletion)
+    }
+}
+
+/// Private and intentionally empty: no production SMS operation is authorized.
+const PRODUCTION_REGISTRY: &[AuthorizationRecord] = &[];
+
+/// Resolve a selector only against the immutable, crate-owned production registry.
+///
+/// Callers cannot supply evidence, a boundary, an owner, or a registry entry.
+/// Until a reviewed record is added here, every valid request fails closed.
+pub fn resolve_io_commit_authorization(
+    selector: IoCommitAuthorizationSelector,
+) -> Result<IoCommitAuthorization, AuthorizationError> {
+    validate_selector(selector)?;
+    let record = PRODUCTION_REGISTRY
+        .iter()
+        .find(|record| record.selector == selector)
+        .ok_or(AuthorizationError::Blocked)?;
+    build_authorization(
+        record.selector,
+        record.evidence,
+        record.boundary,
+        record.rendezvous,
+        record.owner_id,
+    )
+}
+
+fn validate_selector(selector: IoCommitAuthorizationSelector) -> Result<(), AuthorizationError> {
+    if selector.profile.id.is_empty()
+        || selector.profile.revision == 0
+        || selector.profile.contract_version == 0
+        || selector.device.family.is_empty()
+        || selector.device.revision == DeviceRevision::Unknown
+        || matches!(selector.device.revision, DeviceRevision::Exact(0))
+        || selector.operation.0.is_empty()
+        || selector.port.mask == 0
+        || selector.port.value & !selector.port.mask != 0
+        || selector.direction != IoDirection::Write
+    {
+        return Err(AuthorizationError::InvalidSelector);
+    }
+    Ok(())
+}
+
+fn build_authorization(
+    selector: IoCommitAuthorizationSelector,
+    evidence: EvidenceIdentity,
+    boundary: CompatibilityBoundary,
+    rendezvous: IoCommitRendezvous,
+    owner_id: u64,
+) -> Result<IoCommitAuthorization, AuthorizationError> {
+    validate_selector(selector)?;
+    if evidence.digest.iter().all(|byte| *byte == 0)
+        || evidence.source_locator.is_empty()
+        || evidence.source_revision.is_empty()
+        || owner_id == 0
+    {
+        return Err(AuthorizationError::EvidenceNotAccepted);
+    }
+    match evidence.class {
+        EvidenceClass::Fact => {}
+        EvidenceClass::Observation => {
+            if evidence.observation_scenario.is_none_or(str::is_empty) {
+                return Err(AuthorizationError::EvidenceNotAccepted);
+            }
+        }
+        EvidenceClass::Hypothesis | EvidenceClass::Unknown => {
+            return Err(AuthorizationError::EvidenceNotAccepted);
+        }
+    }
+    Ok(IoCommitAuthorization {
+        claims: AuthorizationClaims { selector, evidence, boundary, rendezvous, owner_id },
+    })
+}
+
+/// Explicitly test-only evidence input. This type is absent unless the
+/// test-fixtures feature is enabled by a development/test dependency.
+#[cfg(feature = "test-fixtures")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TestEvidence {
+    pub digest: [u8; 32],
+    pub class: EvidenceClass,
+    pub source_locator: &'static str,
+    pub source_revision: &'static str,
+    pub observation_scenario: Option<&'static str>,
+    pub owner_id: u64,
+}
+
+#[cfg(feature = "test-fixtures")]
+impl IoCommitAuthorization {
+    /// Create a synthetic token for unit/integration tests only.
+    /// Do not enable test-fixtures in production dependency graphs.
+    pub fn test_fixture(
+        selector: IoCommitAuthorizationSelector,
+        evidence: TestEvidence,
+    ) -> Result<Self, AuthorizationError> {
+        build_authorization(
+            selector,
+            EvidenceIdentity {
+                digest: evidence.digest,
+                class: evidence.class,
+                source_locator: evidence.source_locator,
+                source_revision: evidence.source_revision,
+                observation_scenario: evidence.observation_scenario,
+            },
+            CompatibilityBoundary::CompletedIoWriteOperation,
+            IoCommitRendezvous::CpuBridgeCompletion,
+            evidence.owner_id,
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn selector() -> IoCommitAuthorizationSelector {
+        IoCommitAuthorizationSelector::new(
+            ProfileIdentity::new("sms1-test-profile", 1, 1).unwrap(),
+            DeviceIdentity::new("sms-vdp-test-double", DeviceRevision::Exact(1)).unwrap(),
+            IoOperationId::new("vdp-control-write-fixture").unwrap(),
+            PortMatch::new(0x00bf, 0xffff).unwrap(),
+            IoDirection::Write,
+        )
+    }
+
+    fn evidence(class: EvidenceClass, scenario: Option<&'static str>) -> EvidenceIdentity {
+        EvidenceIdentity {
+            digest: [0xA5; 32],
+            class,
+            source_locator: "test://fixture/evidence",
+            source_revision: "fixture-rev-1",
+            observation_scenario: scenario,
+        }
+    }
+
+    #[test]
+    fn production_registry_is_fail_closed() {
+        assert_eq!(resolve_io_commit_authorization(selector()), Err(AuthorizationError::Blocked));
+    }
+
+    #[test]
+    fn unknown_revision_is_not_a_wildcard() {
+        let mut request = selector();
+        request.device = DeviceIdentity::new("sms-vdp-test-double", DeviceRevision::Unknown).unwrap();
+        assert_eq!(resolve_io_commit_authorization(request), Err(AuthorizationError::InvalidSelector));
+    }
+
+    #[test]
+    fn malformed_port_mask_is_rejected_at_construction() {
+        assert_eq!(PortMatch::new(0x0100, 0x00ff), None);
+        assert_eq!(PortMatch::new(0x0000, 0x0000), None);
+    }
+
+    #[test]
+    fn hypothesis_and_unknown_evidence_never_issue_a_token() {
+        for class in [EvidenceClass::Hypothesis, EvidenceClass::Unknown] {
+            assert_eq!(
+                build_authorization(
+                    selector(),
+                    evidence(class, None),
+                    CompatibilityBoundary::CompletedIoWriteOperation,
+                    IoCommitRendezvous::CpuBridgeCompletion,
+                    1,
+                ),
+                Err(AuthorizationError::EvidenceNotAccepted)
+            );
+        }
+    }
+
+    #[test]
+    fn observation_requires_a_named_scenario() {
+        assert_eq!(
+            build_authorization(
+                selector(),
+                evidence(EvidenceClass::Observation, None),
+                CompatibilityBoundary::CompletedIoWriteOperation,
+                IoCommitRendezvous::CpuBridgeCompletion,
+                1,
+            ),
+            Err(AuthorizationError::EvidenceNotAccepted)
+        );
+    }
+
+    #[test]
+    fn accepted_observation_is_bound_to_exact_selector_and_rendezvous() {
+        let token = build_authorization(
+            selector(),
+            evidence(EvidenceClass::Observation, Some("single-control-byte-write")),
+            CompatibilityBoundary::CompletedIoWriteOperation,
+            IoCommitRendezvous::CpuBridgeCompletion,
+            7,
+        ).unwrap();
+
+        assert!(token.authorizes_port_write(0x00bf));
+        assert!(!token.authorizes_port_write(0x00be));
+        assert_eq!(token.profile().id(), "sms1-test-profile");
+        assert_eq!(token.device().revision(), DeviceRevision::Exact(1));
+        assert_eq!(token.evidence_class(), EvidenceClass::Observation);
+        assert_eq!(token.compatibility_boundary(), CompatibilityBoundary::CompletedIoWriteOperation);
+        assert_eq!(token.rendezvous(), IoCommitRendezvous::CpuBridgeCompletion);
+        assert_eq!(token.owner_id(), 7);
+    }
+
+    #[test]
+    fn zero_digest_and_missing_source_identity_are_rejected() {
+        let mut invalid = evidence(EvidenceClass::Fact, None);
+        invalid.digest = [0; 32];
+        assert_eq!(
+            build_authorization(
+                selector(),
+                invalid,
+                CompatibilityBoundary::CompletedIoWriteOperation,
+                IoCommitRendezvous::CpuBridgeCompletion,
+                1,
+            ),
+            Err(AuthorizationError::EvidenceNotAccepted)
+        );
+
+        let mut invalid = evidence(EvidenceClass::Fact, None);
+        invalid.source_locator = "";
+        assert_eq!(
+            build_authorization(
+                selector(),
+                invalid,
+                CompatibilityBoundary::CompletedIoWriteOperation,
+                IoCommitRendezvous::CpuBridgeCompletion,
+                1,
+            ),
+            Err(AuthorizationError::EvidenceNotAccepted)
+        );
+    }
+}
