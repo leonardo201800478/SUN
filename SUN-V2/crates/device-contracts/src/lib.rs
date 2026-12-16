@@ -33,9 +33,17 @@ impl ProfileIdentity {
         }
     }
 
-    pub const fn id(self) -> &'static str { self.id }
-    pub const fn revision(self) -> u32 { self.revision }
-    pub const fn contract_version(self) -> u32 { self.contract_version }
+    pub const fn id(self) -> &'static str {
+        self.id
+    }
+
+    pub const fn revision(self) -> u32 {
+        self.revision
+    }
+
+    pub const fn contract_version(self) -> u32 {
+        self.contract_version
+    }
 }
 
 /// Explicit hardware revision. UNKNOWN never matches an exact revision.
@@ -54,11 +62,20 @@ pub struct DeviceIdentity {
 
 impl DeviceIdentity {
     pub const fn new(family: &'static str, revision: DeviceRevision) -> Option<Self> {
-        if family.is_empty() { None } else { Some(Self { family, revision }) }
+        if family.is_empty() {
+            None
+        } else {
+            Some(Self { family, revision })
+        }
     }
 
-    pub const fn family(self) -> &'static str { self.family }
-    pub const fn revision(self) -> DeviceRevision { self.revision }
+    pub const fn family(self) -> &'static str {
+        self.family
+    }
+
+    pub const fn revision(self) -> DeviceRevision {
+        self.revision
+    }
 }
 
 /// Stable identifier for one software-visible I/O operation.
@@ -67,10 +84,16 @@ pub struct IoOperationId(&'static str);
 
 impl IoOperationId {
     pub const fn new(value: &'static str) -> Option<Self> {
-        if value.is_empty() { None } else { Some(Self(value)) }
+        if value.is_empty() {
+            None
+        } else {
+            Some(Self(value))
+        }
     }
 
-    pub const fn as_str(self) -> &'static str { self.0 }
+    pub const fn as_str(self) -> &'static str {
+        self.0
+    }
 }
 
 /// Port/decode scope represented as an explicit value/mask pair.
@@ -82,12 +105,24 @@ pub struct PortMatch {
 
 impl PortMatch {
     pub const fn new(value: u16, mask: u16) -> Option<Self> {
-        if mask == 0 || value & !mask != 0 { None } else { Some(Self { value, mask }) }
+        if mask == 0 || value & !mask != 0 {
+            None
+        } else {
+            Some(Self { value, mask })
+        }
     }
 
-    pub const fn value(self) -> u16 { self.value }
-    pub const fn mask(self) -> u16 { self.mask }
-    pub const fn matches(self, port: u16) -> bool { port & self.mask == self.value }
+    pub const fn value(self) -> u16 {
+        self.value
+    }
+
+    pub const fn mask(self) -> u16 {
+        self.mask
+    }
+
+    pub const fn matches(self, port: u16) -> bool {
+        port & self.mask == self.value
+    }
 }
 
 /// Direction is explicit even though this first contract authorizes writes only.
@@ -140,14 +175,34 @@ impl IoCommitAuthorizationSelector {
         port: PortMatch,
         direction: IoDirection,
     ) -> Self {
-        Self { profile, device, operation, port, direction }
+        Self {
+            profile,
+            device,
+            operation,
+            port,
+            direction,
+        }
     }
 
-    pub const fn profile(self) -> ProfileIdentity { self.profile }
-    pub const fn device(self) -> DeviceIdentity { self.device }
-    pub const fn operation(self) -> IoOperationId { self.operation }
-    pub const fn port(self) -> PortMatch { self.port }
-    pub const fn direction(self) -> IoDirection { self.direction }
+    pub const fn profile(self) -> ProfileIdentity {
+        self.profile
+    }
+
+    pub const fn device(self) -> DeviceIdentity {
+        self.device
+    }
+
+    pub const fn operation(self) -> IoOperationId {
+        self.operation
+    }
+
+    pub const fn port(self) -> PortMatch {
+        self.port
+    }
+
+    pub const fn direction(self) -> IoDirection {
+        self.direction
+    }
 }
 
 /// Why an authorization request could not be resolved.
@@ -223,29 +278,69 @@ pub struct IoCommitAuthorization {
 }
 
 impl IoCommitAuthorization {
-    pub const fn profile(self) -> ProfileIdentity { self.claims.selector.profile }
-    pub const fn device(self) -> DeviceIdentity { self.claims.selector.device }
-    pub const fn operation(self) -> IoOperationId { self.claims.selector.operation }
-    pub const fn port(self) -> PortMatch { self.claims.selector.port }
-    pub const fn direction(self) -> IoDirection { self.claims.selector.direction }
-    pub const fn evidence_class(self) -> EvidenceClass { self.claims.evidence.class }
-    pub const fn evidence_digest(self) -> [u8; 32] { self.claims.evidence.digest }
-    pub const fn evidence_source_locator(self) -> &'static str { self.claims.evidence.source_locator }
-    pub const fn evidence_source_revision(self) -> &'static str { self.claims.evidence.source_revision }
+    pub const fn profile(self) -> ProfileIdentity {
+        self.claims.selector.profile
+    }
+
+    pub const fn device(self) -> DeviceIdentity {
+        self.claims.selector.device
+    }
+
+    pub const fn operation(self) -> IoOperationId {
+        self.claims.selector.operation
+    }
+
+    pub const fn port(self) -> PortMatch {
+        self.claims.selector.port
+    }
+
+    pub const fn direction(self) -> IoDirection {
+        self.claims.selector.direction
+    }
+
+    pub const fn evidence_class(self) -> EvidenceClass {
+        self.claims.evidence.class
+    }
+
+    pub const fn evidence_digest(self) -> [u8; 32] {
+        self.claims.evidence.digest
+    }
+
+    pub const fn evidence_source_locator(self) -> &'static str {
+        self.claims.evidence.source_locator
+    }
+
+    pub const fn evidence_source_revision(self) -> &'static str {
+        self.claims.evidence.source_revision
+    }
     pub const fn observation_scenario(self) -> Option<&'static str> {
         self.claims.evidence.observation_scenario
     }
-    pub const fn compatibility_boundary(self) -> CompatibilityBoundary { self.claims.boundary }
-    pub const fn rendezvous(self) -> IoCommitRendezvous { self.claims.rendezvous }
-    pub const fn owner_id(self) -> u64 { self.claims.owner_id }
+    pub const fn compatibility_boundary(self) -> CompatibilityBoundary {
+        self.claims.boundary
+    }
+
+    pub const fn rendezvous(self) -> IoCommitRendezvous {
+        self.claims.rendezvous
+    }
+
+    pub const fn owner_id(self) -> u64 {
+        self.claims.owner_id
+    }
 
     /// Check selector dimensions available to a bus transaction. The machine
     /// owner must separately compare the exact active profile and device.
     pub const fn authorizes_port_write(self, port_address: u16) -> bool {
         self.claims.selector.direction == IoDirection::Write
             && self.claims.selector.port.matches(port_address)
-            && matches!(self.claims.boundary, CompatibilityBoundary::CompletedIoWriteOperation)
-            && matches!(self.claims.rendezvous, IoCommitRendezvous::CpuBridgeCompletion)
+            && matches!(
+                self.claims.boundary,
+                CompatibilityBoundary::CompletedIoWriteOperation
+            )
+            && matches!(
+                self.claims.rendezvous,
+                IoCommitRendezvous::CpuBridgeCompletion
+            )
     }
 }
 
@@ -318,7 +413,13 @@ fn build_authorization(
         }
     }
     Ok(IoCommitAuthorization {
-        claims: AuthorizationClaims { selector, evidence, boundary, rendezvous, owner_id },
+        claims: AuthorizationClaims {
+            selector,
+            evidence,
+            boundary,
+            rendezvous,
+            owner_id,
+        },
     })
 }
 
@@ -387,14 +488,21 @@ mod tests {
 
     #[test]
     fn production_registry_is_fail_closed() {
-        assert_eq!(resolve_io_commit_authorization(selector()), Err(AuthorizationError::Blocked));
+        assert_eq!(
+            resolve_io_commit_authorization(selector()),
+            Err(AuthorizationError::Blocked)
+        );
     }
 
     #[test]
     fn unknown_revision_is_not_a_wildcard() {
         let mut request = selector();
-        request.device = DeviceIdentity::new("sms-vdp-test-double", DeviceRevision::Unknown).unwrap();
-        assert_eq!(resolve_io_commit_authorization(request), Err(AuthorizationError::InvalidSelector));
+        request.device =
+            DeviceIdentity::new("sms-vdp-test-double", DeviceRevision::Unknown).unwrap();
+        assert_eq!(
+            resolve_io_commit_authorization(request),
+            Err(AuthorizationError::InvalidSelector)
+        );
     }
 
     #[test]
@@ -458,18 +566,25 @@ mod tests {
     fn accepted_observation_is_bound_to_exact_selector_and_rendezvous() {
         let token = build_authorization(
             selector(),
-            evidence(EvidenceClass::Observation, Some("single-control-byte-write")),
+            evidence(
+                EvidenceClass::Observation,
+                Some("single-control-byte-write"),
+            ),
             CompatibilityBoundary::CompletedIoWriteOperation,
             IoCommitRendezvous::CpuBridgeCompletion,
             7,
-        ).unwrap();
+        )
+        .unwrap();
 
         assert!(token.authorizes_port_write(0x00bf));
         assert!(!token.authorizes_port_write(0x00be));
         assert_eq!(token.profile().id(), "sms1-test-profile");
         assert_eq!(token.device().revision(), DeviceRevision::Exact(1));
         assert_eq!(token.evidence_class(), EvidenceClass::Observation);
-        assert_eq!(token.compatibility_boundary(), CompatibilityBoundary::CompletedIoWriteOperation);
+        assert_eq!(
+            token.compatibility_boundary(),
+            CompatibilityBoundary::CompletedIoWriteOperation
+        );
         assert_eq!(token.rendezvous(), IoCommitRendezvous::CpuBridgeCompletion);
         assert_eq!(token.owner_id(), 7);
     }
