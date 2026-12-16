@@ -58,11 +58,9 @@ impl WatermarkClosureCandidate {
                 || closure.through() != target
                 || closure.evidence().as_str().is_empty()
                 || !declared.contains(&closure.participant())
-                || ordered
-                    .iter()
-                    .any(|existing: &VerifiedParticipantClosure| {
-                        existing.participant() == closure.participant()
-                    })
+                || ordered.iter().any(|existing: &VerifiedParticipantClosure| {
+                    existing.participant() == closure.participant()
+                })
             {
                 return Err(WatermarkClosureCandidateError::InvalidInput);
             }
@@ -71,14 +69,11 @@ impl WatermarkClosureCandidate {
         }
 
         // A declared participant without exactly one closure blocks composition.
-        if declared
-            .iter()
-            .any(|participant| {
-                !ordered
-                    .iter()
-                    .any(|closure| closure.participant() == *participant)
-            })
-        {
+        if declared.iter().any(|participant| {
+            !ordered
+                .iter()
+                .any(|closure| closure.participant() == *participant)
+        }) {
             return Err(WatermarkClosureCandidateError::Blocked);
         }
 
@@ -154,9 +149,7 @@ mod tests {
         )
     }
 
-    fn manifest(
-        participants: &[ParticipantId],
-    ) -> StructurallyValidatedWatermarkManifest<'_> {
+    fn manifest(participants: &[ParticipantId]) -> StructurallyValidatedWatermarkManifest<'_> {
         WatermarkManifestDefinition::new(
             profile(),
             timeline(),
@@ -269,13 +262,7 @@ mod tests {
     fn extra_attestation_is_invalid_input() {
         let participants = [ParticipantId::new(11)];
         let closures = [
-            closure(
-                profile(),
-                participants[0],
-                timeline(),
-                123,
-                "fixture:11",
-            ),
+            closure(profile(), participants[0], timeline(), 123, "fixture:11"),
             closure(
                 profile(),
                 ParticipantId::new(29),
@@ -347,7 +334,13 @@ mod tests {
             ProfileRevision::new(8),
             ContractVersion::new(22),
         );
-        let closures = [closure(other, participants[0], timeline(), 123, "fixture:11")];
+        let closures = [closure(
+            other,
+            participants[0],
+            timeline(),
+            123,
+            "fixture:11",
+        )];
         assert_eq!(
             WatermarkClosureCandidate::build(
                 manifest(&participants),
@@ -449,7 +442,10 @@ mod tests {
             &participants,
             scope(),
         );
-        assert_eq!(unresolved.validate(), Err(crate::WatermarkManifestError::Blocked));
+        assert_eq!(
+            unresolved.validate(),
+            Err(crate::WatermarkManifestError::Blocked)
+        );
     }
 
     #[test]
