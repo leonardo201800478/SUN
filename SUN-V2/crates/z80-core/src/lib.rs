@@ -791,11 +791,9 @@ impl Z80 {
                         let Some(register) = Z80Register8::from_opcode_field(register_field) else {
                             self.registers.pc = next_pc;
                             self.registers.r = m1.refresh_after_m1;
-                            self.execution = Execution::Fault {
-                                opcode,
-                                address: m1.address.wrapping_sub(1),
-                            };
-                            return Ok(());
+                            let address = m1.address.wrapping_sub(1);
+                            self.execution = Execution::Fault { opcode, address };
+                            return Err(Z80Error::UnsupportedOpcode { opcode, address });
                         };
                         let data = self.registers.read_register8(register);
                         self.registers.pc = next_pc;
@@ -811,11 +809,9 @@ impl Z80 {
                     }
                     self.registers.pc = next_pc;
                     self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::Fault {
-                        opcode,
-                        address: m1.address.wrapping_sub(1),
-                    };
-                    return Ok(());
+                    let address = m1.address.wrapping_sub(1);
+                    self.execution = Execution::Fault { opcode, address };
+                    return Err(Z80Error::UnsupportedOpcode { opcode, address });
                 }
 
                 if opcode == 0xDB || opcode == 0xD3 {
