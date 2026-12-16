@@ -226,7 +226,10 @@ impl TransactionDescriptor {
             {
                 return Err(TransactionError::InvalidDescriptor);
             }
-        } else if commit_plans.iter().any(|plan| plan.authorization.is_some()) {
+        } else if commit_plans.iter().any(|plan| {
+            plan.authorization.is_some()
+                || plan.boundary == BusBoundary::IoWriteOperationCompletion
+        }) {
             return Err(TransactionError::InvalidDescriptor);
         }
         match operation {
@@ -247,6 +250,7 @@ impl TransactionDescriptor {
         let mut samples = [None; MAX_MARKERS];
         for (index, plan) in sample_plans.iter().copied().enumerate() {
             if !boundary_evidence_valid(plan.boundary, plan.evidence)
+                || plan.boundary == BusBoundary::IoWriteOperationCompletion
                 || sample_plans[..index]
                     .iter()
                     .any(|previous| previous.marker_id == plan.marker_id)
@@ -502,6 +506,7 @@ impl TransactionDescriptor {
                     return false;
                 };
                 if !boundary_evidence_valid(plan.boundary, plan.evidence)
+                    || plan.boundary == BusBoundary::IoWriteOperationCompletion
                     || self.sample_plans[..index]
                         .iter()
                         .flatten()
@@ -525,7 +530,8 @@ impl TransactionDescriptor {
                     || (self.operation == BusOperation::IoWrite
                         && !plan.authorizes_io_write(self.key, self.address))
                     || (self.operation != BusOperation::IoWrite
-                        && plan.authorization.is_some())
+                        && (plan.authorization.is_some()
+                            || plan.boundary == BusBoundary::IoWriteOperationCompletion))
                 {
                     return false;
                 }
