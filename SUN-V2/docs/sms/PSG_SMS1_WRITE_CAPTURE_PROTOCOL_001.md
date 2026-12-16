@@ -6,9 +6,11 @@
 
 ## Current disposition — 2026-12-16
 
+**Machine test status:** PR #1788 implements ED OUT (C),r; PR #1789 replays the six-write N02 sequence under `cfg(test)` for both selected low-byte aliases. Production I/O remains `BlockUnresolved`.
+
 The R4/N02 volume-latch/DATA sequence has already been run against pinned references: Gearsystem 3.9.27 and Mesen2 2.1.1 each produced 12/12 expected Tone-0 volume transitions; ares v148 produced 6/12 because its generic SN76489 writer does not apply DATA continuation after a volume latch. R4 accepted the bounded software-visible behavior for this exact sequence. The selected event is completion of the I/O write operation; `CpuBridgeCompletion` is an internal rendezvous, not a physical latch edge.
 
-Do not repeat this differential without a new discriminating question. This protocol remains applicable to the broader mirror/high-byte matrix, other PSG register classes and future profiles. No physical hardware capture is required to proceed with the test-only N02 integration path; the silicon edge, clock ratio and divider phase remain UNKNOWN.
+Do not repeat this differential without a new discriminating question. This protocol remains applicable to the broader mirror/high-byte matrix, other PSG register classes and future profiles. The test-only N02 machine integration is now implemented by PR #1789; no additional physical hardware capture is required for that bounded software-visible test. This does not resolve the silicon edge, clock ratio or divider phase, which remain UNKNOWN.
 
 Detailed evidence: [PSG_SMS1_SOURCE_COMMIT_AUDIT_20261216.md](PSG_SMS1_SOURCE_COMMIT_AUDIT_20261216.md) and [R4 N02 disposition](../temporal-core/R4_N02_SOFTWARE_COMPATIBILITY_DISPOSITION_20261214.md).
 
