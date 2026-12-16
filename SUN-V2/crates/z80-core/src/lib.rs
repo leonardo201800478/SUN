@@ -2157,7 +2157,7 @@ fn m1_pins(m1: M1State) -> M1Pins {
 #[cfg(test)]
 mod tests {
     use super::{
-        IoCyclePhase, M1Phase, MemoryReadPhase, MemoryWritePhase, Z80, Z80Action, Z80Error,
+        IoCyclePhase, M1Phase, M1Prefix, MemoryReadPhase, MemoryWritePhase, Z80, Z80Action, Z80Error,
         Z80ExecutionSnapshot, Z80Register8, Z80Registers, Z80TStateInput, register_transfer_fields,
     };
     use std::cell::Cell;
@@ -2945,6 +2945,278 @@ mod tests {
             cpu.next_action().unwrap(),
             Z80Action::InstructionBoundary { opcode: 0xD3 }
         );
+    }
+
+    #[test]
+    fn ed_out_c_register_opcodes_use_bc_and_complete_in_twelve_tstates() {
+        for (subopcode, expected_data) in [
+            (0x41, 0x7E), // B
+            (0x49, 0x7F), // C
+            (0x51, 0x56), // D
+            (0x59, 0x78), // E
+            (0x61, 0x9A), // H
+            (0x69, 0xBC), // L
+            (0x79, 0xDE), // A
+        ] {
+            let initial = Z80Registers {
+                pc: 0x7FFE,
+                a: 0xDE,
+                bc: 0x7E7F,
+                de: 0x5678,
+                hl: 0x9ABC,
+                i: 0x12,
+                r: 0xFE,
+                ..Z80Registers::default()
+            };
+            let mut cpu = Z80::new(initial);
+            let mut tstates = 0;
+
+            let first_m1_id = cpu.begin_instruction().unwrap();
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+            tstates += 1;
+            cpu.complete_m1_tstate(wait(
+                first_m1_id,
+                0,
+                WaitBoundary::T2Falling,
+                false,
+            ))
+            .unwrap();
+            tstates += 1;
+            cpu.complete_m1_tstate(opcode(first_m1_id, 0xED)).unwrap();
+            tstates += 1;
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+            tstates += 1;
+
+            let Z80Action::M1(second_m1_t1) = cpu.next_action().unwrap() else {
+                panic!("ED prefix must start a second M1 fetch");
+            };
+            assert_eq!(second_m1_t1.phase, M1Phase::T1);
+            assert_eq!(second_m1_t1.transaction_id, first_m1_id + 1);
+            assert_eq!(second_m1_t1.address, 0x7FFF);
+            let prefix_snapshot = cpu.snapshot();
+            let restored_prefix = Z80::restore(prefix_snapshot).unwrap();
+            assert_eq!(restored_prefix.snapshot(), prefix_snapshot);
+            let Z80ExecutionSnapshot::M1(prefix_state) = prefix_snapshot.execution else {
+                panic!("expected second M1 snapshot");
+            };
+            assert_eq!(prefix_state.prefix, M1Prefix::Ed);
+
+            let second_m1_id = second_m1_t1.transaction_id;
+            let mut cpu = restored_prefix;
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+            tstates += 1;
+            cpu.complete_m1_tstate(wait(
+                second_m1_id,
+                0,
+                WaitBoundary::T2Falling,
+                false,
+            ))
+            .unwrap();
+            tstates += 1;
+            cpu.complete_m1_tstate(opcode(second_m1_id, subopcode))
+                .unwrap();
+            tstates += 1;
+
+            let Z80Action::M1(second_m1_t4) = cpu.next_action().unwrap() else {
+                panic!("expected second M1 refresh T4");
+            };
+            assert_eq!(second_m1_t4.phase, M1Phase::T4);
+            assert_eq!(second_m1_t4.address, 0x1280);
+            let opcode_snapshot = cpu.snapshot();
+            assert_eq!(
+                Z80::restore(opcode_snapshot).unwrap().snapshot(),
+                opcode_snapshot
+            );
+
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+            tstates += 1;
+            assert_eq!(cpu.registers().pc, 0x8000);
+            assert_eq!(cpu.registers().r, 0x80);
+
+            let Z80Action::IoWrite(io_t1) = cpu.next_action().unwrap() else {
+                panic!("ED OUT (C),r must start an I/O write cycle");
+            };
+            assert_eq!(io_t1.phase, IoCyclePhase::T1);
+            assert_eq!(io_t1.transaction_id, first_m1_id + 2);
+            assert_eq!(io_t1.port_address, initial.bc);
+            assert_eq!(io_t1.data, expected_data);
+
+            let io_snapshot = cpu.snapshot();
+            assert_eq!(Z80::restore(io_snapshot).unwrap().snapshot(), io_snapshot);
+            let mut invalid_io_snapshot = io_snapshot;
+            if let Z80ExecutionSnapshot::IoWrite(mut state) = invalid_io_snapshot.execution {
+                state.data ^= 0x80;
+                invalid_io_snapshot.execution = Z80ExecutionSnapshot::IoWrite(state);
+            } else {
+                panic!("expected I/O write snapshot");
+            }
+            assert_eq!(
+                Z80::restore(invalid_io_snapshot),
+                Err(Z80Error::InvalidSnapshot)
+            );
+
+            let io_id = io_t1.transaction_id;
+            cpu.complete_io_write_tstate(Z80TStateInput::default())
+                .unwrap();
+            tstates += 1;
+            cpu.complete_io_write_tstate(io_write_wait_for(
+                io_id,
+                initial.bc,
+                expected_data,
+                0,
+                false,
+            ))
+            .unwrap();
+            tstates += 1;
+            cpu.complete_io_write_tstate(io_write_wait_for(
+                io_id,
+                initial.bc,
+                expected_data,
+                1,
+                false,
+            ))
+            .unwrap();
+            tstates += 1;
+
+            let Z80Action::IoWrite(io_t3) = cpu.next_action().unwrap() else {
+                panic!("expected I/O write T3");
+            };
+            assert_eq!(io_t3.phase, IoCyclePhase::T3);
+            assert_eq!(io_t3.port_address, initial.bc);
+            assert_eq!(io_t3.data, expected_data);
+            assert!(io_t3.device_commit_pending);
+            cpu.complete_io_write_tstate(io_write_commit_for(
+                io_id,
+                initial.bc,
+                expected_data,
+                io_id + 1,
+            ))
+            .unwrap();
+            tstates += 1;
+
+            assert_eq!(tstates, 12);
+            assert_eq!(cpu.registers().pc, 0x8000);
+            assert_eq!(cpu.registers().r, 0x80);
+            assert_eq!(
+                cpu.next_action().unwrap(),
+                Z80Action::InstructionBoundary { opcode: subopcode }
+            );
+            assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(subopcode));
+        }
+    }
+
+    #[test]
+    fn ed_out_c_register_snapshot_restores_wait_extension_without_changing_request() {
+        let initial = Z80Registers {
+            pc: 0x9000,
+            a: 0xA5,
+            bc: 0x7E7F,
+            de: 0x1234,
+            hl: 0x5678,
+            ..Z80Registers::default()
+        };
+        let mut cpu = Z80::new(initial);
+        let first_m1_id = cpu.begin_instruction().unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_m1_tstate(wait(first_m1_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
+        cpu.complete_m1_tstate(opcode(first_m1_id, 0xED)).unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+        let Z80Action::M1(second_m1) = cpu.next_action().unwrap() else {
+            panic!("expected ED second M1");
+        };
+        let second_m1_id = second_m1.transaction_id;
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_m1_tstate(wait(second_m1_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
+        cpu.complete_m1_tstate(opcode(second_m1_id, 0x41)).unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+        let Z80Action::IoWrite(io_t1) = cpu.next_action().unwrap() else {
+            panic!("expected OUT (C),B I/O cycle");
+        };
+        let io_id = io_t1.transaction_id;
+        cpu.complete_io_write_tstate(Z80TStateInput::default())
+            .unwrap();
+        cpu.complete_io_write_tstate(io_write_wait_for(
+            io_id,
+            initial.bc,
+            0x7E,
+            0,
+            true,
+        ))
+        .unwrap();
+
+        let snapshot = cpu.snapshot();
+        let mut restored = Z80::restore(snapshot).unwrap();
+        let Z80Action::IoWrite(tw_automatic) = restored.next_action().unwrap() else {
+            panic!("expected mandatory automatic TW after T2 WAIT");
+        };
+        assert_eq!(tw_automatic.phase, IoCyclePhase::TwAutomatic);
+        assert_eq!(tw_automatic.transaction_id, io_id);
+        assert_eq!(tw_automatic.port_address, initial.bc);
+        assert_eq!(tw_automatic.data, 0x7E);
+
+        restored
+            .complete_io_write_tstate(io_write_wait_for(
+                io_id,
+                initial.bc,
+                0x7E,
+                1,
+                true,
+            ))
+            .unwrap();
+        let Z80Action::IoWrite(tw_external) = restored.next_action().unwrap() else {
+            panic!("expected external WAIT extension");
+        };
+        assert_eq!(tw_external.phase, IoCyclePhase::TwExternal);
+        assert_eq!(tw_external.transaction_id, io_id);
+        assert_eq!(tw_external.port_address, initial.bc);
+        assert_eq!(tw_external.data, 0x7E);
+    }
+
+    #[test]
+    fn ed_out_c_undocumented_zero_source_remains_unsupported() {
+        let mut cpu = Z80::new(Z80Registers {
+            pc: 0xA000,
+            bc: 0x7E7F,
+            ..Z80Registers::default()
+        });
+        let first_m1_id = cpu.begin_instruction().unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_m1_tstate(wait(first_m1_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
+        cpu.complete_m1_tstate(opcode(first_m1_id, 0xED)).unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+        let Z80Action::M1(second_m1) = cpu.next_action().unwrap() else {
+            panic!("expected ED second M1");
+        };
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_m1_tstate(wait(
+            second_m1.transaction_id,
+            0,
+            WaitBoundary::T2Falling,
+            false,
+        ))
+        .unwrap();
+        cpu.complete_m1_tstate(opcode(second_m1.transaction_id, 0x71))
+            .unwrap();
+        assert_eq!(
+            cpu.complete_m1_tstate(Z80TStateInput::default()),
+            Err(Z80Error::UnsupportedOpcode {
+                opcode: 0x71,
+                address: 0xA001,
+            })
+        );
+        assert!(matches!(
+            cpu.snapshot().execution,
+            Z80ExecutionSnapshot::Fault {
+                opcode: 0x71,
+                address: 0xA001
+            }
+        ));
     }
 
     #[test]
