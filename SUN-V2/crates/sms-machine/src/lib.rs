@@ -918,16 +918,22 @@ mod tests {
         let start = machine.current_time();
         let start_pc = machine.bridge().cpu().registers().pc;
         let before_psg = machine.psg().snapshot();
+        assert_eq!(machine.memory().read(start_pc), BusRead::Driven(0xED));
         machine.begin_instruction().unwrap();
 
-        for _ in 0..4 {
-            assert!(matches!(
-                fixture_step_supported(machine),
-                MachineStepOutcome::TStateCompleted {
-                    action: Z80Action::M1(_),
-                    ..
-                }
-            ));
+        for phase in 0..4 {
+            let outcome = fixture_step_supported(machine);
+            assert!(
+                matches!(
+                    outcome,
+                    MachineStepOutcome::TStateCompleted {
+                        action: Z80Action::M1(_),
+                        ..
+                    }
+                ),
+                "first ED M1 phase {phase}, start PC {start_pc:04X}, current PC {:04X}, outcome {outcome:?}",
+                machine.bridge().cpu().registers().pc
+            );
         }
         let sun_z80_core::Z80ExecutionSnapshot::M1(prefix_state) =
             machine.bridge().cpu().snapshot().execution
