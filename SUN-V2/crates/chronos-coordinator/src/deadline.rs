@@ -275,7 +275,10 @@ impl DeadlineBook {
     }
 
     #[cfg(test)]
-    pub(crate) fn publish(&mut self, registration: DeadlineRegistration) -> Result<(), DeadlineError> {
+    pub(crate) fn publish(
+        &mut self,
+        registration: DeadlineRegistration,
+    ) -> Result<(), DeadlineError> {
         let identity = registration.deadline.identity;
         if registration.microstep > self.max_microsteps {
             return Err(DeadlineError::MicrostepLimitExceeded);
