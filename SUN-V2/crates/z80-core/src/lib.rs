@@ -1440,11 +1440,11 @@ impl Z80 {
         Ok(())
     }
 
-    /// Complete one I/O-write T-state. The peripheral owns the commit edge.
+    /// Complete one I/O-write T-state using the operation-local completion receipt.
     ///
-    /// This CPU participant accepts a receipt only for a DeviceSpecific boundary;
-    /// the adapter/ledger validates the exact declared boundary. No generic
-    /// WR-deassertion edge is inferred for an I/O peripheral.
+    /// The receipt boundary is a CPU/bridge rendezvous, not a physical device
+    /// edge, T3 latch, or WR-deassertion claim. The adapter/ledger validates the
+    /// opaque authorization and exact transaction descriptor before issuing it.
     pub fn complete_io_write_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
         let Execution::IoWrite(mut write) = self.execution else {
             return Err(Z80Error::NoInstructionActive);
