@@ -784,6 +784,53 @@ mod tests {
         .unwrap()
     }
 
+    fn psg_fixture_context() -> SmsMachineContext {
+        SmsMachineContext::new(
+            ProfileIdentity::new("sms1-japan", 1, 1).unwrap(),
+            DeviceModelIdentity::new("sms1-device-model", 1, 1).unwrap(),
+            DeviceIdentity::new("sms1-psg-fixture-device", DeviceRevision::Exact(1)).unwrap(),
+            7,
+            3,
+        )
+        .unwrap()
+    }
+
+    fn psg_fixture_authorization(
+        context: SmsMachineContext,
+        port_address: u16,
+        owner_id: u64,
+        profile_id: &'static str,
+        device_family: &'static str,
+        operation_id: &'static str,
+    ) -> IoCommitAuthorization {
+        let profile = ProfileIdentity::new(profile_id, 1, 1).unwrap();
+        let device =
+            DeviceIdentity::new(device_family, DeviceRevision::Exact(1)).unwrap();
+        let selector = IoCommitAuthorizationSelector::new(
+            profile,
+            device,
+            IoOperationId::new(operation_id).unwrap(),
+            PortMatch::new(port_address, u16::MAX).unwrap(),
+            IoDirection::Write,
+        );
+        let evidence = TestEvidence {
+            digest: [
+                0x6c, 0x7d, 0x2c, 0x6f, 0xac, 0xd0, 0xbc, 0xe9, 0xc0, 0xc7, 0x77, 0xca, 0xab,
+                0xd5, 0x88, 0x57, 0xf7, 0xd3, 0xad, 0x7f, 0x64, 0xc3, 0x0f, 0xfb, 0x90, 0x41,
+                0x31, 0xf9, 0xc7, 0xa3, 0x9d, 0x66,
+            ],
+            source_locator:
+                "SUN-V2/docs/temporal-core/R4_N02_SOFTWARE_COMPATIBILITY_DISPOSITION_20261214.md",
+            source_revision: "R4-N02-PSG-12T",
+            observation_scenario: Some("sms1-tone0-volume-latch-data-12t"),
+            owner_id,
+            class: FixtureEvidenceClass::Observation,
+            review: EvidenceReviewDisposition::Accepted,
+        };
+        let _ = context;
+        IoCommitAuthorization::test_fixture(selector, evidence).unwrap()
+    }
+
     fn synthetic_machine_with(
         rom: Vec<u8>,
         memory_control: u8,
