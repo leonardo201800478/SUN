@@ -112,6 +112,27 @@ impl DeviceRevision {
     }
 }
 
+/// Hardware family and revision as one identity value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct DeviceIdentity {
+    family: DeviceFamilyId,
+    revision: DeviceRevision,
+}
+
+impl DeviceIdentity {
+    pub const fn new(family: DeviceFamilyId, revision: DeviceRevision) -> Self {
+        Self { family, revision }
+    }
+
+    pub const fn family(self) -> DeviceFamilyId {
+        self.family
+    }
+
+    pub const fn revision(self) -> DeviceRevision {
+        self.revision
+    }
+}
+
 /// Software-visible operation scope; it is deliberately narrower than a device.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct OperationId(&'static str);
@@ -158,8 +179,7 @@ struct EvidenceRef {
     profile: ProfileId,
     profile_revision: ProfileRevision,
     contract: ContractVersion,
-    device_family: DeviceFamilyId,
-    device_revision: DeviceRevision,
+    device: DeviceIdentity,
     operation: OperationId,
     observation_scenario: Option<&'static str>,
 }
@@ -168,8 +188,7 @@ struct EvidenceRef {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 struct ParticipantBinding {
     participant: ParticipantId,
-    device_family: DeviceFamilyId,
-    device_revision: DeviceRevision,
+    device: DeviceIdentity,
     operation: OperationId,
     profile: ProfileId,
     profile_revision: ProfileRevision,
@@ -238,7 +257,7 @@ impl AdmissionProfileKey {
 pub struct VerifiedAdmissionProfile {
     key: AdmissionProfileKey,
     class: AdmissionClass,
-    participant_count: usize,
+    bindings: &'static [ParticipantBinding],
 }
 
 impl VerifiedAdmissionProfile {
@@ -251,7 +270,7 @@ impl VerifiedAdmissionProfile {
     }
 
     pub const fn participant_count(self) -> usize {
-        self.participant_count
+        self.bindings.len()
     }
 }
 
@@ -308,7 +327,7 @@ fn resolve_from_registry(
     Ok(VerifiedAdmissionProfile {
         key,
         class,
-        participant_count: bindings.len(),
+        bindings,
     })
 }
 
@@ -327,8 +346,9 @@ fn validate_bindings(
         if binding.profile != key.profile
             || binding.profile_revision != key.revision
             || binding.contract != key.contract
-            || binding.device_family.0.is_empty()
+            || binding.device.family.0.is_empty()
             || binding.operation.0.is_empty()
+            || binding.evidence.device != binding.device
             || binding.evidence.profile != key.profile
             || binding.evidence.profile_revision != key.revision
             || binding.evidence.contract != key.contract
@@ -343,7 +363,7 @@ fn validate_bindings(
         }
 
         // UNKNOWN is retained as data, but it cannot authorize a binding.
-        match binding.device_revision {
+        match binding.device.revision {
             DeviceRevision::Unknown => return Err(AdmissionError::Blocked),
             DeviceRevision::Exact(revision) => {
                 let _revision_number = revision.get();
@@ -397,8 +417,7 @@ mod tests {
         profile: PROFILE,
         profile_revision: REVISION,
         contract: CONTRACT,
-        device_family: FAMILY,
-        device_revision: DEVICE_REVISION,
+        device: DeviceIdentity::new(FAMILY, DEVICE_REVISION),
         operation: OPERATION,
         observation_scenario: None,
     };
@@ -509,7 +528,7 @@ mod tests {
     #[test]
     fn unknown_device_revision_cannot_authorize_a_binding() {
         let unknown = ParticipantBinding {
-            device_revision: DeviceRevision::Unknown,
+            device: DeviceIdentity::new(FAMILY, DeviceRevision::Unknown),
             ..BINDING
         };
 
@@ -616,14 +635,20 @@ mod tests {
     fn evidence_device_identity_must_match_the_bound_hardware_revision() {
         let wrong_family = ParticipantBinding {
             evidence: EvidenceRef {
-                device_family: DeviceFamilyId("other-device"),
+                device: DeviceIdentity::new(
+                    DeviceFamilyId("other-device"),
+                    DEVICE_REVISION,
+                ),
                 ..FACT_EVIDENCE
             },
             ..BINDING
         };
         let wrong_revision = ParticipantBinding {
             evidence: EvidenceRef {
-                device_revision: DeviceRevision::exact(2).unwrap(),
+                device: DeviceIdentity::new(
+                    FAMILY,
+                    DeviceRevision::exact(2).unwrap(),
+                ),
                 ..FACT_EVIDENCE
             },
             ..BINDING
