@@ -6,6 +6,10 @@
 //! CHRONOS decides when a declared boundary is reached; the bus adapter records
 //! the transaction observation or commit at that boundary.
 
+use sun_device_contracts::{
+    CompatibilityBoundary, EvidenceClass as DeviceEvidenceClass, IoCommitAuthorization,
+};
+
 pub const MAX_MARKERS: usize = 4;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -33,6 +37,7 @@ pub enum BusBoundary {
     MemoryWriteWrDeassert,
     IoReadT3Inference,
     InterruptSampleInstructionEnd,
+    IoWriteOperationCompletion,
     DeviceSpecific(u16),
     Unresolved,
 }
@@ -40,6 +45,7 @@ pub enum BusBoundary {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EvidenceClass {
     Fact,
+    Observation,
     Inference,
     Unknown,
 }
@@ -132,6 +138,7 @@ pub struct CommitPlan {
     pub marker_id: u8,
     pub boundary: BusBoundary,
     pub evidence: EvidenceClass,
+    pub authorization: Option<IoCommitAuthorization>,
 }
 
 fn boundary_evidence_valid(boundary: BusBoundary, evidence: EvidenceClass) -> bool {
@@ -142,9 +149,35 @@ fn boundary_evidence_valid(boundary: BusBoundary, evidence: EvidenceClass) -> bo
         BusBoundary::MemoryReadT3 | BusBoundary::IoReadT3Inference => {
             evidence == EvidenceClass::Inference
         }
+        BusBoundary::IoWriteOperationCompletion => {
+            matches!(evidence, EvidenceClass::Fact | EvidenceClass::Observation)
+        }
         BusBoundary::DeviceSpecific(_) => evidence != EvidenceClass::Unknown,
         BusBoundary::Unresolved => false,
     }
+}
+
+fn io_commit_plan_valid(
+    key: TransactionKey,
+    port_address: u16,
+    plan: CommitPlan,
+) -> bool {
+    let Some(authorization) = plan.authorization else {
+        return false;
+    };
+    let evidence_matches = matches!(
+        (plan.evidence, authorization.evidence_class()),
+        (EvidenceClass::Fact, DeviceEvidenceClass::Fact)
+            | (EvidenceClass::Observation, DeviceEvidenceClass::Observation)
+    );
+
+    plan.marker_id == 0
+        && plan.boundary == BusBoundary::IoWriteOperationCompletion
+        && authorization.owner_id() == key.owner
+        && authorization.authorizes_port_write(port_address)
+        && authorization.compatibility_boundary()
+            == CompatibilityBoundary::CompletedIoWriteOperation
+        && evidence_matches
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -178,6 +211,15 @@ impl TransactionDescriptor {
         let write_operation =
             matches!(operation, BusOperation::MemoryWrite | BusOperation::IoWrite);
         if write_operation != write_data.is_some() {
+            return Err(TransactionError::InvalidDescriptor);
+        }
+        if operation == BusOperation::IoWrite {
+            if commit_plans.len() != 1
+                || !io_commit_plan_valid(key, address, commit_plans[0])
+            {
+                return Err(TransactionError::InvalidDescriptor);
+            }
+        } else if commit_plans.iter().any(|plan| plan.authorization.is_some()) {
             return Err(TransactionError::InvalidDescriptor);
         }
         match operation {
@@ -380,12 +422,6 @@ impl TransactionDescriptor {
         data: u8,
         commit_plan: CommitPlan,
     ) -> Result<Self, TransactionError> {
-        if commit_plan.marker_id != 0
-            || !matches!(commit_plan.boundary, BusBoundary::DeviceSpecific(_))
-            || commit_plan.evidence == EvidenceClass::Unknown
-        {
-            return Err(TransactionError::InvalidDescriptor);
-        }
         Self::new(
             key,
             BusOperation::IoWrite,
@@ -478,6 +514,10 @@ impl TransactionDescriptor {
                         .iter()
                         .flatten()
                         .any(|previous| previous.marker_id == plan.marker_id)
+                    || (self.operation == BusOperation::IoWrite
+                        && !io_commit_plan_valid(self.key, self.address, plan))
+                    || (self.operation != BusOperation::IoWrite
+                        && plan.authorization.is_some())
                 {
                     return false;
                 }
@@ -506,14 +546,11 @@ impl TransactionDescriptor {
             }
             BusOperation::IoWrite => {
                 self.sample_count == 0
-                    && self.commit_count > 0
+                    && self.commit_count == 1
                     && self.commit_plans[..self.commit_count as usize]
                         .iter()
                         .flatten()
-                        .all(|plan| {
-                            matches!(plan.boundary, BusBoundary::DeviceSpecific(_))
-                                && plan.evidence != EvidenceClass::Unknown
-                        })
+                        .all(|plan| io_commit_plan_valid(self.key, self.address, *plan))
             }
             _ => true,
         }
@@ -2065,11 +2102,13 @@ mod tests {
                     marker_id: 4,
                     boundary: BusBoundary::DeviceSpecific(4),
                     evidence: EvidenceClass::Fact,
+                    authorization: None,
                 },
                 CommitPlan {
                     marker_id: 9,
                     boundary: BusBoundary::DeviceSpecific(9),
                     evidence: EvidenceClass::Fact,
+                    authorization: None,
                 },
             ],
             false,
@@ -2647,11 +2686,13 @@ mod tests {
                     marker_id: 4,
                     boundary: BusBoundary::DeviceSpecific(3),
                     evidence: EvidenceClass::Fact,
+                    authorization: None,
                 },
                 CommitPlan {
                     marker_id: 9,
                     boundary: BusBoundary::DeviceSpecific(4),
                     evidence: EvidenceClass::Fact,
+                    authorization: None,
                 },
             ],
             false,
@@ -2776,11 +2817,13 @@ mod tests {
                     marker_id: 5,
                     boundary: BusBoundary::DeviceSpecific(5),
                     evidence: EvidenceClass::Fact,
+                    authorization: None,
                 },
                 CommitPlan {
                     marker_id: 6,
                     boundary: BusBoundary::DeviceSpecific(6),
                     evidence: EvidenceClass::Fact,
+                    authorization: None,
                 },
             ],
             false,
