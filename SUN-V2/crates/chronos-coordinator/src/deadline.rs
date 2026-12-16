@@ -399,8 +399,8 @@ impl DeadlineBook {
         Ok(CancellationResult::PendingArbitration)
     }
 
-    /// Atomically cancels an admitted predecessor and publishes its successor.
-    /// The admission token must already prove the cancellation is admissible;
+    /// Atomically supersedes an admitted predecessor and publishes its successor.
+    /// The replacement proof must already establish admission against A(E);
     /// this method validates the successor before changing either generation.
     pub fn replace(
         &mut self,
