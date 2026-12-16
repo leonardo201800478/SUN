@@ -1,7 +1,7 @@
 # SMS1 PSG — I/O write acceptance evidence 001
 
 **Date:** 2026-12-03
-**Status:** SILICON EDGE UNKNOWN — emulator differential required before compatibility I/O integration
+**Status:** R4/N02 volume-latch/DATA compatibility event accepted; silicon edge UNKNOWN; test-only machine integration pending
 **Profile:** SMS1 integrated PSG / 315-5124
 **Related:** [SMS_IO_DECODE_EVIDENCE.md](SMS_IO_DECODE_EVIDENCE.md), [PSG_SMS1_CORE_001.md](PSG_SMS1_CORE_001.md), [reference differential protocol](PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md), [Z80 bus adapter contract](../z80/Z80_BUS_ADAPTER_CONTRACT.md), issues [#1506](https://github.com/leonardo201800478/SUN/issues/1506) and [#1509](https://github.com/leonardo201800478/SUN/issues/1509)
 
@@ -118,33 +118,39 @@ The cross-corroborated `$40-$7F` address class identifies the software-visible w
 
 No T-state number, M-cycle phase, T3 grant, `/WR` edge or 32-clock wait is asserted here.
 
-## 8. SUN V2 integration rule
+## 8. R4/N02 bounded compatibility acceptance — 2026-12-16
 
-The PSG core's `write_data(byte)` method is a device-state operation. It must be invoked only after the bus/device owner reports the selected **emulation compatibility commit event**.
+R4/N02 accepted one narrow software-visible operation: the SMS1 volume-latch/DATA sequence. The diagnostic sequence writes `0x9F, 0x00, 0x9F, 0x05, 0x9F, 0x0A` through the selected PSG port, with 12 Z80 T-states between successive OUT starts. Expected Tone-0 attenuation values are 15, 0, 15, 5, 15, 10.
 
-- Do not call `write_data` merely because an `OUT` instruction reached T3 unless the pinned reference comparison specifically supports that boundary.
-- Do not infer a commit edge from the discrete SN76489AN datasheet.
-- Do not use the Bus Signals equation as a production decoder. The `$40-$7F` address class is the preferred OBSERVATION-backed compatibility model.
-- The physical silicon latch edge may remain UNKNOWN. It is not a prerequisite to implement a bounded compatibility model when independent emulator traces/source and observable output agree sufficiently.
-- Select and document the compatibility commit boundary from pinned independent emulator implementations/traces. If they disagree, preserve the alternatives and keep I/O integration blocked; do not invent a compromise edge.
-- Preserve exactly-once semantics across WAIT, suspension, snapshot and restore.
+Pinned runtime differential:
+- Gearsystem 3.9.27: 12/12 expected transitions.
+- Mesen2 2.1.1: 12/12 expected transitions.
+- ares v148: 6/12; latch bytes pass, but DATA continuation bytes after a volume latch do not update the selected volume in its generic SN76489 writer.
 
-The Z80-IO-001 adapter and CHRONOS temporal owner remain responsible for the transaction lifecycle. The PSG must not create its own timing or host callbacks.
+The ares result is an implementation divergence, not evidence of a different SMS1 silicon edge. The R4 owner decision accepts the bounded behavior based on the documented latch/data protocol and the pinned Gearsystem/Mesen2 behavior. This is not majority voting and does not generalize to other PSG registers or profiles. Full source/runtime evidence is in [PSG_SMS1_SOURCE_COMMIT_AUDIT_20261216.md](PSG_SMS1_SOURCE_COMMIT_AUDIT_20261216.md) and [R4 N02 disposition](../temporal-core/R4_N02_SOFTWARE_COMPATIBILITY_DISPOSITION_20261214.md).
 
-## 9. Discriminating validation still required (reference-based)
+**Accepted software-visible event:** completion of the I/O write operation. The adapter compatibility boundary is `CompletedIoWriteOperation`; `CpuBridgeCompletion` is the internal CPU/bridge rendezvous used to deliver the commit receipt. It is not a physical PSG latch edge and must not be renamed T3 or WR deassertion.
 
-1. Run the same deterministic test ROM against at least two independently developed SMS1-capable emulators with pinned release/commit and exact SMS1 profile.
-2. Compare writes to `$7E`, `$7F` and representative mirrors across the 16-bit Z80 I/O address space; vary high byte and data class.
-3. Collect emulator bus/I/O traces and source-level write dispatch/commit points where available. Record each emulator's native clock domain and transaction boundary.
-4. Compare externally visible register/audio effects for latch bytes, tone data, volume and noise-control writes, including consecutive writes.
-5. Preserve test ROM SHA-256, emulator build/configuration, reset/BIOS path, write sequence, virtual-cycle spacing, raw traces and PCM/audio artifacts.
-6. Optionally compare pre-existing real-hardware recordings with provenance. Such recordings are not required and audio-only material cannot reveal hidden bus/latch edges.
-7. If independent implementations agree on the observable write behavior, define a compatibility event with an explicit evidence classification and tests. Keep the exact physical silicon edge UNKNOWN unless direct primary evidence exists.
+## 9. SUN V2 integration rule
 
-The procedure is documented in [PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md](PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md).
+- Invoke `SmsPsg::write_data(byte)` exactly once at the accepted completed-I/O-write operation boundary, after a matching opaque `IoCommitAuthorization` has been validated.
+- The first implementation increment is test-only and may use the non-default `test-fixtures` feature. Missing, mismatched profile/device/owner/port/operation tokens must return `BlockUnresolved` before T1, without advancing MachineTime or mutating PSG state.
+- Limit the fixture path to the N02 Tone-0 volume-latch/DATA sequence and the selected ports 7E/7F. Do not enable general tone, noise, controller, VDP or FM writes.
+- Keep the production BUS-A07 registry empty. Resolving/issuing a production token from the active machine context is a separate reviewed increment.
+- Preserve exactly-once commit and the operation-local receipt to Z80. Effect reversibility remains UNKNOWN; do not add cancel, snapshot, rewind or rollback support.
+- Do not advance PSG clocks or infer input-clock ratio, divider phase, epoch or silicon latch edge in this increment. PSG clock-domain integration is separate.
 
-## 10. Conclusion
+## 10. Remaining UNKNOWNs and exclusions
 
-The software-visible PSG port and the `$40-$7F` PSG write address class are documented/strongly corroborated. The Bus Signals equation conflicts with the address tables from Charles MacDonald and other SMS Power documentation; it remains a source discrepancy and is not used as the decode model. The discrete SN76489AN timing is not sufficient to resolve the Sega integrated PSG's acceptance edge.
+- The physical 315-5124 PSG latch edge, pulse width, setup/hold and relation to Z80 `/WR` remain UNKNOWN.
+- The complete 16-bit I/O mirror matrix and high-byte behavior are not closed by the N02 volume sequence.
+- Other tone-period, noise-control, Tone-2/noise phase and non-N02 writes remain outside this acceptance.
+- The SMS Power Bus Signals equation still conflicts with the cross-corroborated `$40-$7F` write address class; it is not used as a production decoder.
+- No production PSG I/O write is enabled by R4/N02 or this document.
 
-**The physical SMS1 PSG silicon latch edge remains UNKNOWN.** The address class is a provisional SMS1 compatibility observation. Production `$7F` integration is pending the emulator differential needed to select a reproducible compatibility commit event; it does not require new physical hardware or equipment.
+## 11. Next validation
+
+1. Add the test-only PSG operation path with fixture token, exact profile/device/owner/port binding and the accepted completed-operation boundary.
+2. Test token absence, owner/profile/device/port/operation mismatch, stale generation, WAIT continuation, exactly-once commit and no pre-commit mutation.
+3. Assert the PSG register state after each N02 byte and preserve the 12T inter-write spacing.
+4. Keep production token issuance, PSG clock mapping, other registers and physical latch timing as separate gates.
