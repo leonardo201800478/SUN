@@ -402,8 +402,16 @@ impl VerifiedAdmissionProfile {
         self.class
     }
 
-    pub const fn participant_count(self) -> usize {
-        self.bindings.len()
+    pub fn participant_count(self) -> usize {
+        self.bindings
+            .iter()
+            .enumerate()
+            .filter(|(index, binding)| {
+                !self.bindings[..*index]
+                    .iter()
+                    .any(|prior| prior.participant == binding.participant)
+            })
+            .count()
     }
 }
 
