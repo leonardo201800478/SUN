@@ -338,7 +338,8 @@ impl SmsMachine {
                     transaction_id: pins.transaction_id,
                     wait_required: pins.wait_sample,
                     sample_value: None,
-                    transaction_complete: pins.phase == MemoryWritePhase::T3 && pins.commit_boundary,
+                    transaction_complete: pins.phase == MemoryWritePhase::T3
+                        && pins.commit_boundary,
                     memory_write: Some((pins.address, pins.data, effect_id)),
                     io_write: None,
                 }
