@@ -1,8 +1,16 @@
 # SMS1 PSG — write-select and acceptance differential protocol 001
 
-**Status:** REFERENCE-BASED TEST PLAN — emulator differential pending; no physical hardware required
+**Status:** N02 volume-latch/DATA differential complete; full mirror/other operation scans pending; silicon edge UNKNOWN
 **Target:** SMS1 board using VDP 315-5124 and I/O gate array 315-5216/315-5204
 **Related:** `PSG_SMS1_WRITE_ACCEPTANCE_001.md`, `SMS_IO_DECODE_EVIDENCE.md`, issue [#1509](https://github.com/leonardo201800478/SUN/issues/1509)
+
+## Current disposition — 2026-12-16
+
+The R4/N02 volume-latch/DATA sequence has already been run against pinned references: Gearsystem 3.9.27 and Mesen2 2.1.1 each produced 12/12 expected Tone-0 volume transitions; ares v148 produced 6/12 because its generic SN76489 writer does not apply DATA continuation after a volume latch. R4 accepted the bounded software-visible behavior for this exact sequence. The selected event is completion of the I/O write operation; `CpuBridgeCompletion` is an internal rendezvous, not a physical latch edge.
+
+Do not repeat this differential without a new discriminating question. This protocol remains applicable to the broader mirror/high-byte matrix, other PSG register classes and future profiles. No physical hardware capture is required to proceed with the test-only N02 integration path; the silicon edge, clock ratio and divider phase remain UNKNOWN.
+
+Detailed evidence: [PSG_SMS1_SOURCE_COMMIT_AUDIT_20261216.md](PSG_SMS1_SOURCE_COMMIT_AUDIT_20261216.md) and [R4 N02 disposition](../temporal-core/R4_N02_SOFTWARE_COMPATIBILITY_DISPOSITION_20261214.md).
 
 ## 1. Purpose
 
@@ -124,3 +132,14 @@ A reference result is admissible only when accompanied by:
 - Emulator implementation commit points: **NOT COMPARED**.
 - Physical internal PSG latch acceptance edge: **UNKNOWN**; cannot be inferred from software-visible behavior alone.
 - No production Z80 bus commit plan is selected by this protocol. The next implementation decision must be based on a bounded observable compatibility contract, not an invented silicon edge.
+
+
+## Atualização — fonte pinada e sincronização (16/12/2026)
+
+R5 foi aprovado pelo responsável e publicado pela PR #1711; qualquer anotação abaixo que diga “R5 IN PROGRESS / NOT APPROVED” é snapshot histórico, não estado vigente.
+
+A auditoria de Gearsystem 3.9.27 (7babc530c30b5bfd06f300a899e44074f8cadcbc), ares v148 (0aafd85789215e84e1e43415c07d4c88461b7899) e Mesen2 2.1.1 (137ae7ce3bf3f539d007e2c4ef3cb3b6c97672a1) está em [SMS_IO_PINNED_SOURCE_AUDIT_20261216.md](SMS_IO_PINNED_SOURCE_AUDIT_20261216.md).
+
+O source audit pinado está em [SMS_IO_PINNED_SOURCE_AUDIT_20261216.md](SMS_IO_PINNED_SOURCE_AUDIT_20261216.md). O diferencial de runtime N02 já foi concluído: Gearsystem 12/12, Mesen2 12/12 e ares 6/12 para a sequência Tone-0 volume-latch/DATA de 12T nas variantes low-byte 7E/7F. O source explica a divergência do ares: o writer genérico ignora DATA continuation após volume latch; Gearsystem/Mesen2 aplicam o low nibble. Isso é divergência de parser/software, não edge física.
+
+Gearsystem e Mesen2 fazem catch-up do PSG antes da mutação; o método de escrita do ares não explicita catch-up timestamped, embora a thread de áudio sincronize com CPU. Essa diferença não estabelece clock ratio, fase interna ou edge física. R4 aceitou somente o evento software-visible de conclusão da operação para o cenário N02. Não repetir o diferencial sem nova pergunta discriminante; não ampliar a autorização para outros registradores/aliases. A integração de produção continua bloqueada até resolver o token BUS-A07 no contexto ativo e implementar o efeito específico com testes exactly-once.
