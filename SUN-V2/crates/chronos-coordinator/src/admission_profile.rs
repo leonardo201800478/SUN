@@ -433,10 +433,11 @@ pub fn resolve_admission_profile(
 
 /// Resolve one exact device-I/O COMMIT capability from a verified profile.
 ///
-/// The profile-owned binding supplies profile, device, operation, evidence and
-/// participant/owner. The caller supplies only the port scope being requested;
-/// the private device-contracts registry must contain the exact matching
-/// record. No authorization record is duplicated in this coordinator registry.
+/// The caller selects a participant, operation and port. Participant/operation
+/// must match exactly one profile-owned binding; profile, device, evidence and
+/// owner are derived from that binding. The private device-contracts registry
+/// must contain the exact port/direction record. No authorization record is
+/// duplicated in this coordinator registry.
 pub fn resolve_io_commit_authorization(
     profile: VerifiedAdmissionProfile,
     participant: ParticipantId,
@@ -610,6 +611,9 @@ fn validate_io_commit_bindings(
     key: AdmissionProfileKey,
     bindings: &[ParticipantBinding],
 ) -> Result<(), AdmissionError> {
+    if bindings.is_empty() {
+        return Err(AdmissionError::Blocked);
+    }
     for (index, binding) in bindings.iter().enumerate() {
         if bindings[..index].iter().any(|prior| {
             prior.participant == binding.participant
