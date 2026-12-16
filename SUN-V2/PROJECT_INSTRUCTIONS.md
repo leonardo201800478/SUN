@@ -1,14 +1,10 @@
 > **ESTADO OPERACIONAL VIGENTE — 16/12/2026 (America/Sao_Paulo):** `main` = `ff446012289374a9f9a87e977571d4af80557517`. PR #1761 (BUS-A08 A08-1 — manifesto tipado/validação estrutural) está MERGED; CI pós-merge #14548 concluiu SUCCESS nesse SHA. Jobs aplicáveis de classificação, pacote R3, higiene documental, regressão Rust SUN V2 e quality/unit Windows concluíram SUCCESS; jobs condicionais SKIPPED não são PASS.
-
 >
-> **A08-2 em desenvolvimento:** branch `production/bus-a08-2-closure-attestation-20261216`, criada a partir do merge SHA exato acima. O incremento define somente o contrato opaco `VerifiedParticipantClosure`, vinculado a profile/revisão, participante, timeline, target e referência de evidência. O único issuer é privado e compilado em testes; não existe issuer de produção nem emissor SMS. PR, checks do novo HEAD e validação local do responsável ainda estão pendentes.
-
+> **A08-2 em revisão:** PR [#1762](https://github.com/leonardo201800478/SUN/pull/1762), Draft, branch `production/bus-a08-2-closure-attestation-20261216`, criada a partir do merge SHA exato acima. O incremento define somente o contrato opaco `VerifiedParticipantClosure`, vinculado a profile/revisão, participante, timeline, target e referência de evidência. O único issuer é privado e compilado em testes; não existe issuer de produção nem emissor SMS. Checks da PR e validação local do responsável ainda estão pendentes.
 >
 > **ADR BUS-A08:** D0–D6 ACEITOS PELO RESPONSÁVEL. A08-1 integrado; A08-2 limitado ao contrato de attestation e fixtures sintéticas. A08-3 (candidate builder), preflight, canonicalização/digest e ledger não estão autorizados por este incremento.
-
 >
 > **G0:** PASS no baseline `86ccc3ecd1964594084d10f91b20df9042517a2d`; isso não substitui checks locais no HEAD de A08-2. **G1:** DEFERRED até runtime SMS executável. **G2:** PARTIAL/OPEN; BUS-A06/G5 permanece separado. **G3:** sem máquina SMS integrada. **G4–G7:** NOT RUN.
-
 >
 > **Limites:** registry de produção vazio; W de produção ausente/UNKNOWN; participantes/dependências SMS, clocks, razões, fases, epochs, edges e microtiming não inferidos. Nenhum digest ou autoridade de fechamento é emitido. Operações dependentes continuam `BlockUnresolved`.
 
