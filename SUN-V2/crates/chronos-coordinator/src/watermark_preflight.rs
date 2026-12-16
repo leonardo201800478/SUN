@@ -95,12 +95,11 @@ impl std::error::Error for WatermarkClosurePreflightError {}
 mod tests {
     use super::*;
     use crate::{
-        AdmittedCancellation, AdmittedReplacement, ClosureEvidenceId, ContractVersion,
+        AdmittedCancellation, AdmittedReplacement, CausalScopeDisposition, CausalScopeId,
+        CausalScopeReference, CausalScopeRevision, ClosureEvidenceId, ContractVersion,
         DeadlineRegistration, DeadlineStatus, OwnedDeadline, ParticipantId, ProfileId,
         ProfileRevision, SyntheticClosureFixture, TemporalIdentity, WatermarkManifestDefinition,
-        WatermarkManifestDisposition, WatermarkManifestVersion, CausalScopeDisposition,
-        CausalScopeId, CausalScopeReference, CausalScopeRevision,
-        issue_synthetic_closure,
+        WatermarkManifestDisposition, WatermarkManifestVersion, issue_synthetic_closure,
     };
 
     fn profile() -> AdmissionProfileKey {
@@ -150,8 +149,7 @@ mod tests {
                 SyntheticClosureFixture,
             ),
         ];
-        WatermarkClosureCandidate::build(manifest, MachineTime::from_ticks(10), &closures)
-            .unwrap()
+        WatermarkClosureCandidate::build(manifest, MachineTime::from_ticks(10), &closures).unwrap()
     }
 
     fn identity(owner: u64) -> TemporalIdentity {
@@ -312,7 +310,10 @@ mod tests {
 
         let pending = WatermarkClosurePreflightReport::inspect(&target, &book).unwrap();
         assert!(pending.has_deadline_blockers());
-        assert_eq!(pending.deadline_blockers()[0].status, DeadlineStatus::CancelPending);
+        assert_eq!(
+            pending.deadline_blockers()[0].status,
+            DeadlineStatus::CancelPending
+        );
 
         book.arbitrate_cancellations().unwrap();
         let arbitrated = WatermarkClosurePreflightReport::inspect(&target, &book).unwrap();
@@ -335,7 +336,10 @@ mod tests {
 
         let report = WatermarkClosurePreflightReport::inspect(&target, &book).unwrap();
         assert!(report.has_deadline_blockers());
-        assert_eq!(report.deadline_blockers()[0].status, DeadlineStatus::Scheduled);
+        assert_eq!(
+            report.deadline_blockers()[0].status,
+            DeadlineStatus::Scheduled
+        );
     }
 
     #[test]
