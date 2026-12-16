@@ -219,9 +219,10 @@ impl SmsMachine {
     ///
     /// M1 opcode fetches and memory reads are sampled from SmsMemory. Writes are
     /// accepted only for enabled system RAM addresses C000-FFFB; mapper/cartridge
-    /// writes and all I/O operations remain BlockUnresolved. The memory-write
-    /// ledger keeps reversibility UNKNOWN; this API exposes no cancel/snapshot
-    /// path. Every WAIT sample is explicit; VDP/PSG clocks are not advanced.
+    /// writes and production I/O operations remain BlockUnresolved. The
+    /// unit-test-only PSG fixture path is compiled out of normal builds. The
+    /// memory-write ledger keeps reversibility UNKNOWN; no cancel/snapshot path
+    /// is exposed. Every WAIT sample is explicit; VDP/PSG clocks are not advanced.
     pub fn step_tstate(
         &mut self,
         constraints: AdvanceConstraints,
@@ -347,6 +348,8 @@ impl SmsMachine {
                         reason: MachineStepBlockReason::IoReadDecodeUnresolved,
                     });
                 }
+                // This arm exists only in unit-test builds. The current Z80
+                // subset drives OUT (n),A; it does not replay N02 OUT (C),r.
                 #[cfg(test)]
                 Z80Action::IoWrite(pins) => {
                     if !_allow_io_write || !self.test_io_write_is_authorized(pins) {
@@ -1536,6 +1539,7 @@ mod tests {
         ));
         assert_eq!(machine.psg().attenuation()[0], 5);
         assert_eq!(machine.acknowledge_instruction_boundary(), Ok(0xD3));
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(11));
     }
 
     #[test]
