@@ -180,16 +180,45 @@ mod tests {
     }
 
     #[test]
-    fn closure_is_not_derived_from_participant_progress_or_a_digest() {
-        // No conversion/constructor accepts VerifiedParticipantProgress, a
-        // timestamp alone, or a caller-supplied digest. Only the private
-        // test-only synthetic issuer can construct this value in this increment.
-        let closure = closure(
-            ParticipantId::new(11),
-            TimelineId::new("synthetic.common.timeline").unwrap(),
-            123,
-            "fixture:closure:explicit",
+    fn closure_is_bound_to_exact_profile_revision_and_contract() {
+        let participant = ParticipantId::new(11);
+        let timeline = TimelineId::new("synthetic.common.timeline").unwrap();
+        let first = issue_synthetic_closure(
+            profile(),
+            participant,
+            timeline,
+            MachineTime::from_ticks(123),
+            ClosureEvidenceId::new("fixture:closure:profile-7").unwrap(),
+            SyntheticClosureFixture,
         );
-        assert_eq!(closure.through(), MachineTime::from_ticks(123));
+        let other_revision = AdmissionProfileKey::new(
+            ProfileId::new("synthetic.sms.fixture").unwrap(),
+            ProfileRevision::new(8),
+            ContractVersion::new(22),
+        );
+        let other_contract = AdmissionProfileKey::new(
+            ProfileId::new("synthetic.sms.fixture").unwrap(),
+            ProfileRevision::new(7),
+            ContractVersion::new(23),
+        );
+        let revision_mismatch = issue_synthetic_closure(
+            other_revision,
+            participant,
+            timeline,
+            MachineTime::from_ticks(123),
+            ClosureEvidenceId::new("fixture:closure:profile-8").unwrap(),
+            SyntheticClosureFixture,
+        );
+        let contract_mismatch = issue_synthetic_closure(
+            other_contract,
+            participant,
+            timeline,
+            MachineTime::from_ticks(123),
+            ClosureEvidenceId::new("fixture:closure:contract-23").unwrap(),
+            SyntheticClosureFixture,
+        );
+
+        assert_ne!(first, revision_mismatch);
+        assert_ne!(first, contract_mismatch);
     }
 }
