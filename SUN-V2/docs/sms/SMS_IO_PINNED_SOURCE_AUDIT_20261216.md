@@ -1,7 +1,7 @@
 # SMS V2 — auditoria de fontes pinadas para I/O, VDP e PSG
 
 **Data:** 2026-12-16
-**Status:** auditoria de código-fonte concluída; differential de runtime ainda pendente.
+**Status:** source audit concluída; differential N02 de runtime já executado e aceito dentro do escopo descrito.
 **Escopo:** somente comportamento software-visible dos três emuladores pinados abaixo. Não é prova de hardware, esquema elétrico, edge física ou compatibilidade ampla.
 
 ## 1. Baseline reproduzível
@@ -44,37 +44,46 @@ As três fontes retornam o conteúdo do buffer de dados e atualizam buffer/ender
 
 Isso não estabelece um drive mask elétrico. O valor dos bits não dirigidos, keeper/pull-up e ownership por bit permanecem UNKNOWN. `IoRead` continua `BlockUnresolved`; não substituir bits desconhecidos por `0xFF` ou por uma constante observada em uma única implementação.
 
-## 5. PSG — protocolo e sincronização
+## 5. PSG — divergência de parser e caminhos de sincronização
 
-**OBSERVATION — parser latch/data compatível; evento temporal ainda não fechado.**
+**OBSERVATION — o parser não é idêntico entre as três fontes. A divergência N02 do ares já foi reproduzida e explicada.**
 
-- Gearsystem `Sms_Apu::write_data` avança o APU até o timestamp recebido antes de atualizar latch/registrador.
-- Mesen2 `SmsPsg::Write` chama `Run()` antes de processar o byte.
-- ares encaminha a escrita para `SN76489::write`, que atualiza latch/canal/volume/period; o thread PSG avança e sincroniza com CPU em `PSG::step`, mas o método herdado `SN76489::write` não explicita um catch-up síncrono antes da mutação.
+- Gearsystem: `SmsIOPorts::DoOutput` encaminha `0x40–0x7F` para `Audio::WriteAudioRegister`; `Audio::WriteAudioRegister` chama `Sms_Apu::write_data(m_ElapsedCycles, value)`. `Sms_Apu::write_data` executa `run_until(time)` antes de atualizar o registrador. Quando o registrador selecionado é volume, cada byte atualiza volume e `volume_reg` pelo low nibble, inclusive DATA continuation.
+- Mesen2: `SmsMemoryManager::WriteSmsPort` roteia `port & 0xC1` 0x40/0x41 para `SmsPsg::Write`. `SmsPsg::Write` chama `Run()` antes da mutação; com volume selecionado, cada byte atualiza volume pelo low nibble, inclusive DATA continuation.
+- ares: `CPU::out` roteia `address & 0xC0 == 0x40` para `psg.write(data)`. O writer genérico `SN76489::write` atualiza volume no latch byte, mas o caminho DATA só executa quando `!latch.type`; após volume latch (`latch.type == 1`), DATA continuation é ignorado. `PSG::step` sincroniza a thread de áudio com CPU, mas `SN76489::write` não explicita catch-up timestamped antes da mutação.
 
-O protocolo de latch/data é compatível no escopo observado. A sincronização anterior à escrita não está demonstrada de forma idêntica nas três implementações. A fixture N02 de 12T volume-latch/DATA não determina clock ratio, fase interna ou edge física. O core `sun-sms-psg` continua device-local; sem clock-domain mapping aprovado, não integrar a escrita à máquina.
+**Diferencial N02 existente:** ROM SHA-256 `6c7d2c6facd0bce9c0c777caabd58857f7d3ad7f64c30ffb904131f9c7a39d66`; seis OUTs consecutivos por variante low-byte `0x7E` e `0x7F`, 12 Z80 T-states entre OUT starts, bytes `9F,00,9F,05,9F,0A`, estados esperados de volume Tone-0 `15,0,15,5,15,10`.
+- Gearsystem 3.9.27: 12/12 estados esperados; run [#49196280138](https://github.com/leonardo201800478/SUN/actions/runs/49196280138).
+- Mesen2 2.1.1: 12/12; run [#49210458053](https://github.com/leonardo201800478/SUN/actions/runs/49210458053).
+- ares v148: 6/12; os seis latch bytes passam e os seis DATA continuation bytes deixam volume em 15; run [#49196280195](https://github.com/leonardo201800478/SUN/actions/runs/49196280195). O source pinned `SN76489::write` explica exatamente o desvio.
+
+A documentação SMS Power descreve o DATA byte atualizando o volume selecionado. A divergência do ares é um desvio de implementação do writer genérico para esse protocolo SMS1, não evidência de edge física diferente. R4 aceitou o comportamento software-visible somente para esse cenário; não é majority vote.
+
+Gearsystem e Mesen2 fazem catch-up do PSG antes da mutação; ares usa writer síncrono com geração de áudio em thread sincronizada. Essa diferença de organização temporal não fornece clock ratio, fase interna ou edge física comum. Os 12 T-states são a cadência do estímulo N02, não um intervalo mínimo universal nem um divisor de clock.
 
 ## 6. Disposição
 
 | Tema | Classificação | Disposição |
 |---|---|---|
-| Decode 7E/7F e BE/BF nos três softwares | OBSERVATION | Compatível apenas para os ports/escopos selecionados |
-| Decode completo/mirrors A7/A6/A0 | UNKNOWN / OBSERVATION parcial | Issue #1506 continua aberta |
-| VDP data/control state update | OBSERVATION divergente | Sem boundary de commit selecionado |
-| VDP status read drive mask | UNKNOWN | IoRead bloqueado |
-| PSG latch/data parser | OBSERVATION | Não habilita write por si só |
-| PSG write synchronization / 12T internal phase | UNKNOWN | Sem integração até diferencial e clock mapping |
-| VDP physical acceptance edge | UNKNOWN | Não inferir T3, subphase ou WR edge |
+| Decode dos ports N02 7E/7F e BE/BF nas direções testadas | OBSERVATION | Compatível somente no escopo selecionado |
+| Decode completo/mirrors A7/A6/A0 e bus drive | UNKNOWN / OBSERVATION parcial | Issue #1506 continua aberta |
+| Cinco fixtures VDP N02 | OBSERVATION com differential runtime PASS | Resultado software-visible aceito; scheduling interno ainda diverge |
+| VDP status flags ativas/read-ahead exaustivo | UNKNOWN | IoRead bloqueado |
+| PSG Tone-0 volume latch/DATA 12T | OBSERVATION com differential runtime PASS WITH ACCEPTED LIMITATION | Gearsystem/Mesen 12/12; ares 6/12 explicado no source |
+| Outros registradores/aliases PSG e Tone-2 noise | UNKNOWN | BlockUnresolved |
+| PSG catch-up/clock phase e latch edge física | UNKNOWN | Sem inferência de ratio/fase/edge |
+| VDP/PSG physical acceptance edges | UNKNOWN | Não inferir T3, WR edge ou sub-T-state |
 
-**Decisão:** manter `IoRead` e `IoWrite` `BlockUnresolved` na máquina SMS. Não adicionar entradas ao registry BUS-A07. Não integrar VDP/PSG write, não avançar seus clocks e não inferir ratios/fases/epochs.
+**Decisão:** R4/N02 já aceitou o evento software-visible operation completion para os cenários exatos acima, com limitações. Isso não adiciona autorização BUS-A07 nem integra I/O na máquina. A máquina SMS continua mantendo IoRead/IoWrite `BlockUnresolved` enquanto não houver resolução de token vinculada ao contexto ativo e integração de efeito específico. Nenhuma entrada de produção deve ser adicionada por esta auditoria.
 
 ## 7. Próximo trabalho permitido
 
-1. Executar os cinco fixtures VDP e a sequência PSG N02 de 12T contra os três executáveis pinados, ou construir harnesses reproduzíveis para as versões exatas.
-2. Registrar SHA-256 de cada executável e artefato de teste gerado, entradas, boundary de trace, estado antes/depois, output e repetibilidade.
-3. Comparar resultados por fixture, sem majority vote. Se a diferença de VDP write scheduling continuar sem discriminação, manter o efeito/edge UNKNOWN.
-4. Só depois selecionar um evento software-visible limitado para cada operação, com token tipado, profile/device/owner e efeito específico. A edge física pode continuar UNKNOWN.
-5. Manter ROM/BIOS fora do repositório; fixtures diagnósticas podem ser geradas em CI e publicadas como artefatos temporários.
+1. Não repetir os diferenciais N02 já concluídos sem uma nova pergunta discriminante.
+2. Implementar em PR separada um caminho de teste integrado para uma única operação PSG N02, usando token sintético da feature não-default `test-fixtures`; token ausente/mismatched deve bloquear antes de T1 e sem mutação.
+3. Confirmar exactly-once do efeito `SmsPsg::write_data` no `CpuBridgeCompletion` operation-local, com receipt entregue ao Z80. Não chamar isso de edge física ou T3 do PSG.
+4. Não adicionar token sintético nem entrada de produção ao registry. Resolver a autorização a partir do contexto/perfil/dispositivo/owner exige um incremento separado e revisado.
+5. VDP permanece bloqueado até a integração específica considerar o write-pending/slot observado em Mesen2 sem inventar slot/fase no SUN. Não clonar a VRAM integral por operação.
+6. Manter ROM/BIOS fora do repositório; artefatos diagnósticos ficam em CI.
 
 ## 8. Referências pinadas
 
