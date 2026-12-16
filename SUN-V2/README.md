@@ -1,12 +1,16 @@
-> **ESTADO OPERACIONAL VIGENTE — 15/12/2026 (America/Sao_Paulo):** `main` baseline = `86ccc3ecd1964594084d10f91b20df9042517a2d`; PR #1760 está integrada e CI pós-merge #14541 = SUCCESS nesse SHA. A branch `production/bus-a08-1-manifest-20261216` contém o primeiro incremento A08-1 em revisão; ainda não está integrada.
+> **ESTADO OPERACIONAL VIGENTE — 16/12/2026 (America/Sao_Paulo):** `main` = `ff446012289374a9f9a87e977571d4af80557517`. PR #1761 (BUS-A08 A08-1 — manifesto tipado/validação estrutural) está MERGED; CI pós-merge #14548 concluiu SUCCESS nesse SHA. Jobs aplicáveis de classificação, pacote R3, higiene documental, regressão Rust SUN V2 e quality/unit Windows concluíram SUCCESS; jobs condicionais SKIPPED não são PASS.
+
 >
-> **ADR BUS-A08:** D0–D6 ACEITOS PELO RESPONSÁVEL. Permanecem pendentes: algoritmo/encoding final do digest, conteúdo verificável do escopo causal, owners de closure e participantes SMS reais. O aceite não fecha BUS-A08/G2 nem habilita operações.
+> **A08-2 em desenvolvimento:** branch `production/bus-a08-2-closure-attestation-20261216`, criada a partir do merge SHA exato acima. O incremento define somente o contrato opaco `VerifiedParticipantClosure`, vinculado a profile/revisão, participante, timeline, target e referência de evidência. O único issuer é privado e compilado em testes; não existe issuer de produção nem emissor SMS. PR, checks do novo HEAD e validação local do responsável ainda estão pendentes.
+
 >
-> **G0 — PASS no SHA exato `86ccc3ecd1964594084d10f91b20df9042517a2d`:** clone Windows sincronizado, árvore limpa, Rust/Cargo 1.100.1, rustfmt 1.11.0, Clippy 0.1.100, fmt PASS, Clippy PASS, 270 testes PASS, Release build PASS e diff-check PASS. CI pós-merge #14541 SUCCESS. Rollback por PR reversora; disable path por ausência de registro/chamada e `BlockUnresolved`.
+> **ADR BUS-A08:** D0–D6 ACEITOS PELO RESPONSÁVEL. A08-1 integrado; A08-2 limitado ao contrato de attestation e fixtures sintéticas. A08-3 (candidate builder), preflight, canonicalização/digest e ledger não estão autorizados por este incremento.
+
 >
-> **G1:** DEFERRED até runtime SMS executável; sem ROM/gameplay/capturas. **G2:** PARTIAL/OPEN — BUS-A06 permanece separado; A08-1 é somente estrutura/validação sintática do manifesto, sem registry de produção, closure attestation, candidato, ledger ou publicação de W. **G3:** sem máquina SMS integrada. **G4–G7:** NOT RUN.
+> **G0:** PASS no baseline `86ccc3ecd1964594084d10f91b20df9042517a2d`; isso não substitui checks locais no HEAD de A08-2. **G1:** DEFERRED até runtime SMS executável. **G2:** PARTIAL/OPEN; BUS-A06/G5 permanece separado. **G3:** sem máquina SMS integrada. **G4–G7:** NOT RUN.
+
 >
-> **Limites:** W de produção ausente/UNKNOWN; participantes e dependências SMS, clocks, razões, fases, epochs, edges e microtiming não inferidos. Operações dependentes continuam `BlockUnresolved`. Snapshots operacionais anteriores neste documento são históricos e ficam supersedidos por este registro.
+> **Limites:** registry de produção vazio; W de produção ausente/UNKNOWN; participantes/dependências SMS, clocks, razões, fases, epochs, edges e microtiming não inferidos. Nenhum digest ou autoridade de fechamento é emitido. Operações dependentes continuam `BlockUnresolved`.
 
 > **ESTADO OPERACIONAL ATUALIZADO — 15/12/2026:** main `e3af9d79e885d62379f2edf36a3608ba20e5fc47`; CI pós-merge #49652338187 SUCCESS (escopo documental). PR #1749 integrada; PRs #1745–#1748 integradas anteriormente. **G0 permanece IN PROGRESS** e bloqueia novo código de produção até confirmação local do clone Windows, Rust 1.100.1 e rollback/disable path. G1 ainda não libera gameplay; G2 segue parcial; G3 ainda não tem máquina SMS integrada. Esta nota supersede os snapshots de estado anteriores.
 
