@@ -105,20 +105,19 @@ Gearsystem and Mesen2 both perform audio catch-up before applying register state
 7. Keep reversibility, pending-device snapshot/restore, and real cancellation guarantees UNKNOWN unless separately established.
 8. No VDP write, PSG clock mapping, PCM/audio output, FM, controller, or gameplay claim is added by this audit.
 
-## 8. Next implementation gate
+## 8. Current machine integration gate — 2026-12-16
 
-Before production PSG write integration, implement and review a resolver that binds the accepted N02 operation to the active `SmsMachineContext` and owner without exposing a forgeable token or widening the registry. The current `sun-device-contracts` token is persisted by BUS-A07, but the machine/coordinator does not yet resolve it from the active profile and device; the production registry remains empty.
+The former test-harness limitation below is superseded by PRs #1788 and #1789:
 
-The first code PR should be a deliberately narrow integration test path:
-- token absent or mismatched profile/device/owner/port: `BlockUnresolved` before T1 and no time/device mutation;
-- exact synthetic fixture token: complete the bounded PSG operation at `CpuBridgeCompletion`, apply `SmsPsg::write_data` exactly once, pass the receipt to Z80;
-- retry/terminal descriptor preserves token identity;
-- no production registry entry and no non-fixture authorization.
+- PR #1788 implements the seven documented Z80 encodings `ED 41/49/51/59/61/69/79` (`OUT (C),B/C/D/E/H/L/A`) with two M1 fetches, R increment per fetch, full BC port address, captured source byte, resumable I/O cycle, WAIT extension and snapshot/restore.
+- PR #1789 replaces the synthetic `OUT (n),A` test with the exact N02 fast-burst instruction sequence: `LD BC,$9F7E/$9F7F`, `LD DE,$009F`, `LD HL,$059F`, `LD A,$0A`, followed by `OUT (C),B/D/E/H/L/A`.
+- Both selected low-byte aliases are exercised with high byte `$9F`; the six bytes are `9F,00,9F,05,9F,0A`, producing Tone-0 attenuation `15,0,15,5,15,10`. The synthetic 1:1 test clock confirms 12 CPU T-states between OUT starts; this is not a physical clock-ratio or latch-edge claim.
+- Each write requires a one-use test fixture token bound to active profile/device/owner/operation/exact port. Missing/mismatched token, data without a volume latch and read-only stepping block before grant. PSG state changes only at the accepted completed-I/O-write operation; the receipt is handed to Z80 through `CpuBridgeCompletion`. Effect reversibility remains UNKNOWN.
+- The test reproduces the instruction subsequence, not the diagnostic ROM binary, complete machine boot, gameplay or hardware timing. ROM/BIOS remains unversioned.
 
-Only after that path is validated should a separate PR consider a production resolver/record. No operation beyond the N02 fixture is included.
+**Production gate remains closed.** The path is under `cfg(test)`; BUS-A07 production registry remains empty; production `IoRead`/`IoWrite` remain `BlockUnresolved`. No general PSG write, other register class, mirror/high-byte expansion, PSG clock mapping, PCM/audio output, FM, physical latch edge, `/WR` edge, setup/hold or phase is authorized.
 
-
-**Test-harness limitation:** the current Z80 subset implements immediate `OUT (n),A` (`0xD3`), not the N02 diagnostic's `OUT (C),r`. The unit-only integration fixture therefore uses synthetic full port addresses `0x9F7F` for latch byte `0x9F` and `0x057F` for DATA byte `0x05`; only the low byte `0x7F` overlaps the N02-selected port. The high byte is coupled to A by `OUT (n),A` and is **not** evidence for N02 high-byte decode. This validates the machine/bridge/PSG authorization and receipt path for one operation, not the original 12T sequence, `OUT (C),r`, or a production port decoder. The test path is behind Rust `cfg(test)`, and production I/O remains `BlockUnresolved`.
+The next gate is a separately reviewed production-context resolver and device-specific temporal contract. It must bind profile/device/operation/port/evidence/owner in the active machine context without forgeable tokens or broadening this N02 scenario. Do not advance PSG clocks or infer a ratio/phase/edge from the 12T software sequence.
 ## 9. References
 
 - [R4/N02 software compatibility disposition](../temporal-core/R4_N02_SOFTWARE_COMPATIBILITY_DISPOSITION_20261214.md)
