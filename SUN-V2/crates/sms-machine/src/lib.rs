@@ -471,6 +471,50 @@ impl SmsMachine {
         })
     }
 
+    fn stage_n02_psg_write(
+        &self,
+        authorization: IoCommitAuthorization,
+        port_address: u16,
+        data: u8,
+    ) -> Result<(SmsPsg, PsgWriteEffect), MachineStepBlockReason> {
+        let model = self.context.device_model();
+        let port = authorization.port();
+        let authorization_matches = model.id() == "sms1-device-model"
+            && model.revision() == 1
+            && model.contract_revision() == 1
+            && authorization.profile() == self.context.profile()
+            && authorization.device() == self.context.hardware()
+            && authorization.owner_id() == self.context.z80_owner()
+            && authorization.operation().as_str() == "sms1.psg.volume-latch-data.n02"
+            && authorization.direction() == IoDirection::Write
+            && authorization.evidence_class() == DeviceEvidenceClass::Observation
+            && authorization.evidence_review_disposition() == EvidenceReviewDisposition::Accepted
+            && authorization.compatibility_boundary()
+                == CompatibilityBoundary::CompletedIoWriteOperation
+            && authorization.rendezvous() == IoCommitRendezvous::CpuBridgeCompletion
+            && port.value() == port_address
+            && port.mask() == u16::MAX
+            && authorization.authorizes_port_write(port_address)
+            && matches!(port_address, 0x007e | 0x007f);
+
+        if !authorization_matches {
+            return Err(MachineStepBlockReason::IoWriteAuthorizationMismatch);
+        }
+        if !matches!(data, 0x9f | 0x00 | 0x05 | 0x0a) {
+            return Err(MachineStepBlockReason::PsgWriteOutsideN02);
+        }
+
+        let mut staged = self.psg;
+        let effect = staged
+            .write_data(data)
+            .map_err(|_| MachineStepBlockReason::PsgWriteOutsideN02)?;
+        if effect.register != PsgRegister::Volume0 || effect.new_value > 0x0f {
+            return Err(MachineStepBlockReason::PsgWriteOutsideN02);
+        }
+
+        Ok((staged, effect))
+    }
+
     pub const fn context(&self) -> SmsMachineContext {
         self.context
     }
