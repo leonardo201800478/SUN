@@ -1,17 +1,17 @@
 # BUS-A07 — typed profile provenance and trusted admission participants
 
 **Date:** 2026-12-15
-**Status:** APPROVED DESIGN — PARTIAL IMPLEMENTATION MERGED IN PRS #1752–#1753; A(E) ROUTING IN PROGRESS; NOT AN ADMISSION AUTHORITY
+**Status:** APPROVED DESIGN — PRS #1752–#1753 MERGED; VERIFIED A(E) ROUTING IN PR #1754; NOT AN ADMISSION AUTHORITY
 **Base:** `main` `b48432bba7a2665b5d17be2b07b6cb3fffe5f86e`
 **Gate:** G2 PARTIAL/OPEN. BUS-A07 remains BLOCKED until the implementation and its applicable checks pass on the exact PR HEAD.
 
-## Implementation status — PRs #1752–#1753
+## Implementation status — PRs #1752–#1754
 
 The first bounded implementation slice (merged by PR #1752) adds the typed profile/evidence model, private immutable registry lookup, validation of exact provenance scope, and an opaque `VerifiedAdmissionProfile`. The production registry remains empty; all SMS admission classes remain unresolved and return `Blocked`. Test-only fixtures exercise the private registry resolver.
 
 The follow-up increment in PR #1753 adds typed source-clock, target-timeline, and conversion identities plus an opaque `VerifiedParticipantProgress`. Its crate-private verifier requires an exact profile-owned ratio, initial phase, and registration epoch, then validates `ClockDomainSnapshot` history with `ClockDomain::restore`. Synthetic fixtures cover mismatched identities, missing conversion terms, stale ratio/phase/epoch, invalid history, overflow, and permitted chunk invariance. Production conversion definitions remain absent; no SMS ratio, phase, epoch, or participant is selected.
 
-The next bounded increment is A(E) routing through the complete profile binding and verified progress set, with a profile/timeline-bound watermark token. It must preserve the pure raw arithmetic helper as non-authorizing and must not issue operation-specific proof tokens or mutate DeadlineBook. BUS-A07 remains PARTIAL/OPEN; no operation currently marked `BlockUnresolved` is authorized.
+PR #1754 adds `calculate_verified_admission_frontier`, which derives the expected participant set from the verified profile, validates one `VerifiedParticipantProgress` for every declared participant, rejects duplicate/undeclared/stale progress, requires a single target timeline, and accepts only a profile/timeline-bound `VerifiedWatermark`. It delegates the final maximum calculation to the existing pure `calculate_admission_frontier` only after provenance checks succeed. The raw helper remains non-authorizing. PR #1754 does not issue operation-specific proof tokens or mutate `DeadlineBook`; BUS-A07 remains PARTIAL/OPEN and no operation currently marked `BlockUnresolved` is authorized.
 
 ## 1. Purpose and non-goals
 
