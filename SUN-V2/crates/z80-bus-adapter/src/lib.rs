@@ -7,9 +7,8 @@
 
 use sun_bus_core::{
     BusBoundary, BusOperation, BusSample, BusTransactionSnapshot, CommitError, CommitPlan,
-    CommitReceipt, PendingBusTransaction, StagedCommit, StagedSample,
-    TransactionDescriptor, TransactionError, TransactionKey, WaitBoundary, WaitObservation,
-    WaitSource,
+    CommitReceipt, PendingBusTransaction, StagedCommit, StagedSample, TransactionDescriptor,
+    TransactionError, TransactionKey, WaitBoundary, WaitObservation, WaitSource,
 };
 use sun_z80_core::{M1Phase, Z80Action};
 
@@ -664,14 +663,14 @@ mod tests {
         BusBoundary, CommitError, CommitPlan, EvidenceClass, TransactionError, TransactionKey,
         WaitBoundary, WaitSource,
     };
+    use sun_device_contracts::{
+        DeviceIdentity, DeviceRevision, EvidenceClass as DeviceEvidenceClass,
+        IoCommitAuthorization, IoCommitAuthorizationSelector, IoDirection, IoOperationId,
+        PortMatch, ProfileIdentity, TestEvidence,
+    };
     use sun_z80_core::{
         IoCyclePhase, IoReadPins, IoWritePins, M1Phase, M1Pins, MemoryWritePhase, Z80, Z80Action,
         Z80Registers,
-    };
-    use sun_device_contracts::{
-        DeviceIdentity, DeviceRevision, EvidenceClass as DeviceEvidenceClass, IoCommitAuthorization,
-        IoCommitAuthorizationSelector, IoDirection, IoOperationId, PortMatch, ProfileIdentity,
-        TestEvidence,
     };
 
     fn io_write_authorization(owner_id: u64, port_address: u16) -> IoCommitAuthorization {
