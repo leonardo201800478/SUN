@@ -1597,7 +1597,7 @@ mod tests {
     }
 
     #[test]
-    fn out_immediate_a_blocks_without_device_edge_and_commits_fixture_edge_once() {
+    fn out_immediate_a_requires_typed_authorization_before_advancing_time() {
         let initial = Z80Registers {
             pc: 0x5000,
             a: 0x66,
@@ -1622,6 +1622,33 @@ mod tests {
         );
         assert_eq!(bridge.current_time(), before_block);
         assert_eq!(bridge.clock().total_cycles(), 7);
+
+        let invalid_authorizations = [
+            io_write_authorization(0x99, 0x66BE),
+            io_write_authorization(0x5A, 0x66BF),
+        ];
+        for authorization in invalid_authorizations {
+            let invalid = CommitPlan {
+                marker_id: 0,
+                boundary: BusBoundary::IoWriteOperationCompletion,
+                evidence: EvidenceClass::Observation,
+                authorization: Some(authorization),
+            };
+            assert_eq!(
+                bridge.grant_next_tstate_with_io_write_commit_plan(
+                    AdvanceConstraints::new(MachineTime::from_ticks(u128::MAX)),
+                    Some(invalid),
+                ),
+                Err(BridgeError::InvalidIoWriteCommitPlan)
+            );
+            assert_eq!(bridge.current_time(), before_block);
+            assert_eq!(bridge.clock().total_cycles(), 7);
+            assert!(matches!(
+                bridge.cpu().next_action().unwrap(),
+                Z80Action::IoWrite(pins)
+                    if pins.phase == IoCyclePhase::T1 && pins.port_address == 0x66BE
+            ));
+        }
 
         let plan = CommitPlan {
             marker_id: 0,
