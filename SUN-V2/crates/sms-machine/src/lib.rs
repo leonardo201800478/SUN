@@ -120,6 +120,11 @@ impl SmsMachineContext {
         z80_owner: u64,
         generation: u64,
     ) -> Result<Self, ContextError> {
+        if let HardwareRevisionEvidence::Known { family_key, revision_key } = hardware_revision
+            && (family_key == 0 || revision_key == 0)
+        {
+            return Err(ContextError::InvalidHardwareRevisionEvidence);
+        }
         if z80_owner == 0 {
             return Err(ContextError::ZeroZ80Owner);
         }
@@ -267,6 +272,22 @@ mod tests {
         assert_eq!(ctx.hardware_revision(), HardwareRevisionEvidence::Unknown);
         assert_eq!(ctx.z80_owner(), 7);
         assert_eq!(ctx.generation(), 3);
+    }
+
+    #[test]
+    fn context_rejects_zero_hardware_revision_keys() {
+        let profile = MachineProfileIdentity::new(1, 1, 1).unwrap();
+        let device = DeviceModelIdentity::new(2, 1, 1).unwrap();
+        assert_eq!(
+            SmsMachineContext::new(
+                profile,
+                device,
+                HardwareRevisionEvidence::Known { family_key: 1, revision_key: 0 },
+                7,
+                3,
+            ),
+            Err(ContextError::InvalidHardwareRevisionEvidence)
+        );
     }
 
     #[test]
