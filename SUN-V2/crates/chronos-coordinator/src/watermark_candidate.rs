@@ -123,10 +123,9 @@ impl WatermarkClosureCandidate {
 mod tests {
     use super::*;
     use crate::{
-        CausalScopeDisposition, CausalScopeId, CausalScopeReference, CausalScopeRevision,
-        ClosureEvidenceId, ContractVersion, ProfileId, ProfileRevision,
-        SyntheticClosureFixture, WatermarkManifestDefinition, WatermarkManifestDisposition,
-        WatermarkManifestVersion, issue_synthetic_closure,
+        CausalScopeDisposition, CausalScopeId, CausalScopeRevision, ContractVersion, ProfileId,
+        ProfileRevision, SyntheticClosureFixture, WatermarkManifestDefinition,
+        WatermarkManifestDisposition, issue_synthetic_closure,
     };
 
     fn profile() -> AdmissionProfileKey {
