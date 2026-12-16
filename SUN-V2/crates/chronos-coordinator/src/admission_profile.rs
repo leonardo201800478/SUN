@@ -734,7 +734,7 @@ mod tests {
     const NO_EPOCH_BINDINGS: &[ParticipantBinding] = &[NO_EPOCH_BINDING];
     const DIFFERENT_RATIO_BINDINGS: &[ParticipantBinding] = &[DIFFERENT_RATIO_BINDING];
     const OVERFLOW_BINDINGS: &[ParticipantBinding] = &[OVERFLOW_BINDING];
- 
+
     #[test]
     fn verified_progress_preserves_profile_participant_and_conversion_provenance() {
         let snapshot = clock_snapshot(FIXTURE_RATIO, 3);
