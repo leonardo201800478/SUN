@@ -106,6 +106,26 @@ As regras oficiais de arquitetura, escopo, pesquisa, gates, Git/PR, CI, testes, 
 - [Prompt Manus — resolução das lacunas R2](verification/r2_reference/MANUS_R2_GAP_RESOLUTION_PROMPT.md) — instrução operacional para confirmar/refutar R2-RA-001, tratar R2-RA-006 e entregar PR isolada.
 - [Contratos temporais R1](docs/temporal-core/R1_TEMPORAL_CONTRACTS.md) — contrato vigente v0.3.22, aprovado no closeout [R1_V0_3_22_CLOSEOUT.md](docs/temporal-core/R1_V0_3_22_CLOSEOUT.md).
 
+## Localização do código de produção
+
+**O código-fonte Rust do SUN V2 está em `SUN-V2/crates/`.** Esse é o diretório dos crates que compõem a implementação V2; não confundir com o código legado/V1 existente fora de `SUN-V2/`. O workspace Cargo que reúne esses crates está em `SUN-V2/Cargo.toml`.
+
+Crates atualmente presentes no workspace:
+
+- `SUN-V2/crates/chronos-time/`: tipos e operações fundamentais de tempo virtual.
+- `SUN-V2/crates/chronos-coordinator/`: coordenação CHRONOS e contratos de admissão/fechamento temporal.
+- `SUN-V2/crates/z80-core/`: núcleo e estado arquitetural do Z80.
+- `SUN-V2/crates/z80-bus-adapter/` e `SUN-V2/crates/z80-chronos-bridge/`: integração temporal e de barramento do Z80.
+- `SUN-V2/crates/bus-core/`: abstrações do barramento.
+- `SUN-V2/crates/sms-memory/`: memória do Master System.
+- `SUN-V2/crates/sms-vdp/`: Video Display Processor do SMS.
+- `SUN-V2/crates/sms-psg/`: áudio PSG do SMS.
+- `SUN-V2/crates/observability/`: observabilidade e diagnóstico.
+
+O código de cada crate fica em seu subdiretório `src/`; seus testes unitários ficam junto ao código (módulos `#[cfg(test)]`) e/ou nos diretórios de teste definidos pelo próprio crate. A documentação técnica e os registros de decisão ficam em `SUN-V2/docs/`; testes de integração e ferramentas específicas ficam nos diretórios próprios do workspace.
+
+**Estado de integração:** a presença desses crates não significa que exista uma máquina SMS completa ou runtime de gameplay validado. A integração CHRONOS + Z80 + barramento/memória + VDP + PSG continua sujeita aos gates e à validação descritos neste README, no `ROADMAP.md` e no `WORK_STATE.md`. Não trate componentes isolados como emulador SMS pronto.
+
 ## Estrutura
 
 - `docs/architecture/`: princípios, inventário e arquitetura.
