@@ -2095,3 +2095,13 @@ Fechar G0 com confirmação local do responsável; depois concluir G1 (Kenseiden
 
 ### Condição de retomada
 O responsável deve confirmar G0 localmente no clone Windows, sem reset/stash forçado e sem alterar branches de trabalho não limpas. Até essa confirmação, trabalho limitado a revisão, documentação e preparação não produtiva. Depois, fechar G1 e validar G2 antes da próxima implementação SMS.
+
+
+## 14. Reavaliação A08-5/A08-6 e preparação G3 — 16/12/2026
+
+- PR #1768 (reconciliação documental) MERGED; HEAD atual de main após essa PR: `993235c35cc42e04f2183c48b12a47d9e8fd5753`; CI pós-merge #14584 SUCCESS. PR #1767 A08-4 permanece identificada pelo merge SHA `4cf940b6e6abb6ecdf78fb6c32ebb3aa8a0fbe6a` e CI #14582 SUCCESS.
+- A08-5/A08-6 não são pré-requisitos globais para preparação de componentes que não publicam W. A08-5 depende de especificação canônica versionada e de resolver se o digest cobre somente blockers ou a projeção completa de deadlines relevantes. A08-6 depende de A08-5, closures reais de owners e revalidação serial atômica; registry de produção permanece vazio, W ausente/UNKNOWN. Issue #1445 OPEN; BUS-A06/G5 separado.
+- R4/N02 já contém evidência limitada aceita: cinco fixtures VDP readback/control e a sequência PSG 12T volume-latch/DATA. Não repetir sem pergunta discriminante; edge física e operações fora do escopo permanecem UNKNOWN.
+- A reauditoria do código encontrou a lacuna BUS-A07 no I/O COMMIT: `CommitPlan` usa `DeviceSpecific(u16)` e `EvidenceClass` sem binding a operação, dispositivo/revisão, profile/revisão e evidência. Ver proposta [BUS-A07 typed I/O commit authorization](docs/temporal-core/BUS_A07_DEVICE_IO_COMMIT_AUTHORIZATION_DESIGN_20261216.md). Nenhuma operação VDP/PSG foi habilitada.
+- G0 PASS; G1 DEFERRED até runtime SMS executável; G2 PARTIAL/OPEN; G3 sem `sms-machine` composta; G4–G7 NOT RUN. Z80/bridge/adapter/memória têm cobertura sintética com ratio 1:3, que não é profile SMS. CHRONOS coordinator ainda não é agenda/dispatcher global; VDP/PSG continuam cores device-local sem composição temporal.
+- Próximo incremento: revisar/aceitar o contrato tipado; depois implementar em PR de código separada e integrar somente operações N02 delimitadas. Preservar `BlockUnresolved`, UNKNOWNs e não inferir clocks, ratios, fases, epochs ou edge física.
