@@ -1,10 +1,10 @@
 # BUS-A08 A08-4 — deadline/effect preflight implementation decision
 
-**Date:** 2026-12-16  
-**Status:** PROPOSED FOR REVIEW — no production API or watermark authority is authorized by this document  
-**Gate:** G2 PARTIAL/OPEN  
-**Base:** `5979d1df311bbfea3e7e782a9a10ca3f352e8787`  
-**Predecessor:** A08-3 merged by PR #1764; exact PR CI #14571 and post-merge CI #14572 SUCCESS  
+**Date:** 2026-12-16
+**Status:** PROPOSED FOR REVIEW — no production API or watermark authority is authorized by this document
+**Gate:** G2 PARTIAL/OPEN
+**Base:** `5979d1df311bbfea3e7e782a9a10ca3f352e8787`
+**Predecessor:** A08-3 merged by PR #1764; exact PR CI #14571 and post-merge CI #14572 SUCCESS
 **Scope:** read-only preflight of a structurally complete closure candidate against the existing deadline lifecycle. No ledger publication, digest, production participant registry, or SMS operation enablement.
 
 ## 1. Decision boundary
