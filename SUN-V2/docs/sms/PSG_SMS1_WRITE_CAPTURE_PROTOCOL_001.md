@@ -124,3 +124,12 @@ A reference result is admissible only when accompanied by:
 - Emulator implementation commit points: **NOT COMPARED**.
 - Physical internal PSG latch acceptance edge: **UNKNOWN**; cannot be inferred from software-visible behavior alone.
 - No production Z80 bus commit plan is selected by this protocol. The next implementation decision must be based on a bounded observable compatibility contract, not an invented silicon edge.
+
+
+## Atualização — fonte pinada e sincronização (16/12/2026)
+
+R5 foi aprovado pelo responsável e publicado pela PR #1711; qualquer anotação abaixo que diga “R5 IN PROGRESS / NOT APPROVED” é snapshot histórico, não estado vigente.
+
+A auditoria de Gearsystem 3.9.27 (7babc530c30b5bfd06f300a899e44074f8cadcbc), ares v148 (0aafd85789215e84e1e43415c07d4c88461b7899) e Mesen2 2.1.1 (137ae7ce3bf3f539d007e2c4ef3cb3b6c97672a1) está em [SMS_IO_PINNED_SOURCE_AUDIT_20261216.md](SMS_IO_PINNED_SOURCE_AUDIT_20261216.md).
+
+O parser latch/data é compatível no escopo observado; porém, Gearsystem e Mesen2 avançam/sincronizam o PSG até o tempo atual antes da escrita, enquanto o caminho Ares encaminha ao SN76489::write sem catch-up explícito nesse método. A fixture N02 12T volume-latch/DATA não estabelece clock ratio, fase interna ou edge física. O source audit está feito, mas a differential reproduzível de runtime permanece pendente. Não integrar PSG write nem clock mapping; manter operação BlockUnresolved até a evidência fechar.
