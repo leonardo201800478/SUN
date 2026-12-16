@@ -6,7 +6,7 @@
 //! Those responsibilities remain outside A08-3.
 
 use crate::{
-    AdmissionProfileKey, CausalScopeReference, ClosureEvidenceId, ParticipantId,
+    AdmissionProfileKey, CausalScopeReference,
     StructurallyValidatedWatermarkManifest, TimelineId, VerifiedParticipantClosure,
     WatermarkManifestVersion,
 };
