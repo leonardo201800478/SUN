@@ -6,8 +6,9 @@
 //! Those responsibilities remain outside A08-3.
 
 use crate::{
-    AdmissionProfileKey, ClosureEvidenceId, ParticipantId, StructurallyValidatedWatermarkManifest,
-    TimelineId, VerifiedParticipantClosure, WatermarkManifestVersion, CausalScopeReference,
+    AdmissionProfileKey, CausalScopeReference, ClosureEvidenceId, ParticipantId,
+    StructurallyValidatedWatermarkManifest, TimelineId, VerifiedParticipantClosure,
+    WatermarkManifestVersion,
 };
 use sun_chronos_time::MachineTime;
 
@@ -16,7 +17,8 @@ use sun_chronos_time::MachineTime;
 pub enum WatermarkClosureCandidateError {
     /// The validated manifest or one of its required participant closures is incomplete.
     Blocked,
-    /// A closure has invalid evidence identity, is duplicated/undeclared, or has a mismatched binding.
+    /// A closure has invalid evidence identity, is duplicated or undeclared, or has a mismatched
+    /// binding.
     InvalidInput,
 }
 
@@ -71,7 +73,11 @@ impl WatermarkClosureCandidate {
         // A declared participant without exactly one closure blocks composition.
         if declared
             .iter()
-            .any(|participant| !ordered.iter().any(|closure| closure.participant() == *participant))
+            .any(|participant| {
+                !ordered
+                    .iter()
+                    .any(|closure| closure.participant() == *participant)
+            })
         {
             return Err(WatermarkClosureCandidateError::Blocked);
         }
@@ -123,9 +129,9 @@ impl WatermarkClosureCandidate {
 mod tests {
     use super::*;
     use crate::{
-        CausalScopeDisposition, CausalScopeId, CausalScopeRevision, ContractVersion, ProfileId,
-        ProfileRevision, SyntheticClosureFixture, WatermarkManifestDefinition,
-        WatermarkManifestDisposition, issue_synthetic_closure,
+        issue_synthetic_closure, CausalScopeDisposition, CausalScopeId, CausalScopeRevision,
+        ContractVersion, ProfileId, ProfileRevision, SyntheticClosureFixture,
+        WatermarkManifestDefinition, WatermarkManifestDisposition,
     };
 
     fn profile() -> AdmissionProfileKey {
@@ -182,8 +188,20 @@ mod tests {
 
     fn valid_closures() -> [VerifiedParticipantClosure; 2] {
         [
-            closure(profile(), ParticipantId::new(29), timeline(), 123, "fixture:29"),
-            closure(profile(), ParticipantId::new(11), timeline(), 123, "fixture:11"),
+            closure(
+                profile(),
+                ParticipantId::new(29),
+                timeline(),
+                123,
+                "fixture:29",
+            ),
+            closure(
+                profile(),
+                ParticipantId::new(11),
+                timeline(),
+                123,
+                "fixture:11",
+            ),
         ]
     }
 
@@ -202,16 +220,32 @@ mod tests {
         assert_eq!(candidate.timeline(), timeline());
         assert_eq!(candidate.target(), MachineTime::from_ticks(123));
         assert_eq!(candidate.participant_count(), 2);
-        assert_eq!(candidate.closures()[0].participant(), ParticipantId::new(11));
-        assert_eq!(candidate.closures()[1].participant(), ParticipantId::new(29));
+        assert_eq!(
+            candidate.closures()[0].participant(),
+            ParticipantId::new(11)
+        );
+        assert_eq!(
+            candidate.closures()[1].participant(),
+            ParticipantId::new(29)
+        );
     }
 
     #[test]
     fn missing_attestation_is_blocked() {
         let participants = [ParticipantId::new(11), ParticipantId::new(29)];
-        let closures = [closure(profile(), participants[0], timeline(), 123, "fixture:11")];
+        let closures = [closure(
+            profile(),
+            participants[0],
+            timeline(),
+            123,
+            "fixture:11",
+        )];
         assert_eq!(
-            WatermarkClosureCandidate::build(manifest(&participants), MachineTime::from_ticks(123), &closures),
+            WatermarkClosureCandidate::build(
+                manifest(&participants),
+                MachineTime::from_ticks(123),
+                &closures
+            ),
             Err(WatermarkClosureCandidateError::Blocked)
         );
     }
@@ -231,8 +265,20 @@ mod tests {
     fn extra_attestation_is_invalid_input() {
         let participants = [ParticipantId::new(11)];
         let closures = [
-            closure(profile(), participants[0], timeline(), 123, "fixture:11"),
-            closure(profile(), ParticipantId::new(29), timeline(), 123, "fixture:29"),
+            closure(
+                profile(),
+                participants[0],
+                timeline(),
+                123,
+                "fixture:11",
+            ),
+            closure(
+                profile(),
+                ParticipantId::new(29),
+                timeline(),
+                123,
+                "fixture:29",
+            ),
         ];
         assert_eq!(
             WatermarkClosureCandidate::build(manifest(&participants), MachineTime::from_ticks(123), &closures),
@@ -243,7 +289,13 @@ mod tests {
     #[test]
     fn undeclared_participant_is_invalid_input() {
         let participants = [ParticipantId::new(11)];
-        let closures = [closure(profile(), ParticipantId::new(29), timeline(), 123, "fixture:29")];
+        let closures = [closure(
+            profile(),
+            ParticipantId::new(29),
+            timeline(),
+            123,
+            "fixture:29",
+        )];
         assert_eq!(
             WatermarkClosureCandidate::build(manifest(&participants), MachineTime::from_ticks(123), &closures),
             Err(WatermarkClosureCandidateError::InvalidInput)
@@ -258,7 +310,13 @@ mod tests {
             ProfileRevision::new(7),
             ContractVersion::new(22),
         );
-        let closures = [closure(other, participants[0], timeline(), 123, "fixture:11")];
+        let closures = [closure(
+            other,
+            participants[0],
+            timeline(),
+            123,
+            "fixture:11",
+        )];
         assert_eq!(
             WatermarkClosureCandidate::build(manifest(&participants), MachineTime::from_ticks(123), &closures),
             Err(WatermarkClosureCandidateError::InvalidInput)
@@ -299,7 +357,13 @@ mod tests {
     fn timeline_mismatch_is_invalid_input() {
         let participants = [ParticipantId::new(11)];
         let other = TimelineId::new("synthetic.other.timeline").unwrap();
-        let closures = [closure(profile(), participants[0], other, 123, "fixture:11")];
+        let closures = [closure(
+            profile(),
+            participants[0],
+            other,
+            123,
+            "fixture:11",
+        )];
         assert_eq!(
             WatermarkClosureCandidate::build(manifest(&participants), MachineTime::from_ticks(123), &closures),
             Err(WatermarkClosureCandidateError::InvalidInput)
@@ -309,7 +373,13 @@ mod tests {
     #[test]
     fn target_mismatch_is_invalid_input() {
         let participants = [ParticipantId::new(11)];
-        let closures = [closure(profile(), participants[0], timeline(), 124, "fixture:11")];
+        let closures = [closure(
+            profile(),
+            participants[0],
+            timeline(),
+            124,
+            "fixture:11",
+        )];
         assert_eq!(
             WatermarkClosureCandidate::build(manifest(&participants), MachineTime::from_ticks(123), &closures),
             Err(WatermarkClosureCandidateError::InvalidInput)
