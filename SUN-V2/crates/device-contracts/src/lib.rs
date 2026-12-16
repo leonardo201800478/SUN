@@ -209,7 +209,14 @@ struct AuthorizationClaims {
 ///
 /// Its private representation prevents external crates from manufacturing a
 /// token by filling public fields. It is Copy so the exact same identity can be
-/// retained in a descriptor, retry state, and snapshot.\n///\n/// Construction is restricted to the private reviewed registry.\n///\n/// ```compile_fail\n/// use sun_device_contracts::IoCommitAuthorization;\n/// let _forged = IoCommitAuthorization { claims: todo!() };\n/// ```
+/// retained in a descriptor, retry state, and snapshot.
+///
+/// Construction is restricted to the private reviewed registry.
+///
+/// ```compile_fail
+/// use sun_device_contracts::IoCommitAuthorization;
+/// let _forged = IoCommitAuthorization { claims: todo!() };
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct IoCommitAuthorization {
     claims: AuthorizationClaims,
@@ -291,7 +298,8 @@ fn build_authorization(
     owner_id: u64,
 ) -> Result<IoCommitAuthorization, AuthorizationError> {
     validate_selector(selector)?;
-    if evidence.review != EvidenceReviewDisposition::Accepted\n        || evidence.digest.iter().all(|byte| *byte == 0)
+    if evidence.review != EvidenceReviewDisposition::Accepted
+        || evidence.digest.iter().all(|byte| *byte == 0)
         || evidence.source_locator.is_empty()
         || evidence.source_revision.is_empty()
         || owner_id == 0
