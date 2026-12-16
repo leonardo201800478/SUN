@@ -515,8 +515,13 @@ mod tests {
 
     #[test]
     fn unknown_device_revision_cannot_authorize_a_binding() {
+        let unknown_device = DeviceIdentity::new(FAMILY, DeviceRevision::Unknown);
         let unknown = ParticipantBinding {
-            device: DeviceIdentity::new(FAMILY, DeviceRevision::Unknown),
+            device: unknown_device,
+            evidence: EvidenceRef {
+                device: unknown_device,
+                ..FACT_EVIDENCE
+            },
             ..BINDING
         };
 
