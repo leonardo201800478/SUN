@@ -331,7 +331,7 @@ impl IoCommitAuthorization {
     /// Check selector dimensions available to a bus transaction. The machine
     /// owner must separately compare the exact active profile and device.
     pub const fn authorizes_port_write(self, port_address: u16) -> bool {
-        self.claims.selector.direction == IoDirection::Write
+        matches!(self.claims.selector.direction, IoDirection::Write)
             && self.claims.selector.port.matches(port_address)
             && matches!(
                 self.claims.boundary,
