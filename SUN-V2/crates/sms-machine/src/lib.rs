@@ -267,6 +267,13 @@ impl SmsMachine {
             transaction_complete,
             memory_write,
             _io_write,
+        ): (
+            u64,
+            bool,
+            Option<(bool, u8)>,
+            bool,
+            Option<(u16, u8, u64)>,
+            Option<(u8, u64)>,
         ) = match action {
             Z80Action::M1(pins) => {
                 let sample_value = if pins.phase == M1Phase::T4 {
