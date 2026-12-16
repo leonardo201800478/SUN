@@ -99,7 +99,7 @@ mod tests {
         DeadlineRegistration, DeadlineStatus, OwnedDeadline, ParticipantId, ProfileId,
         ProfileRevision, SyntheticClosureFixture, TemporalIdentity, WatermarkManifestDefinition,
         WatermarkManifestDisposition, WatermarkManifestVersion, CausalScopeDisposition,
-        CausalScopeId, CausalScopeReference, CausalScopeRevision, WatermarkManifestVersion,
+        CausalScopeId, CausalScopeReference, CausalScopeRevision,
         issue_synthetic_closure,
     };
 
