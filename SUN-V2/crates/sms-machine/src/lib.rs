@@ -191,11 +191,15 @@ mod tests {
     };
     use sun_sms_vdp::{CRAM_BYTES, REGISTER_COUNT, SmsVdpInitialState, VRAM_BYTES};
 
+    fn hardware() -> DeviceIdentity {
+        DeviceIdentity::new("sms1", DeviceRevision::Unknown).unwrap()
+    }
+
     fn context() -> SmsMachineContext {
         SmsMachineContext::new(
             ProfileIdentity::new("sms1-japan", 1, 1).unwrap(),
             DeviceModelIdentity::new("sms1-device-model", 1, 1).unwrap(),
-            DeviceIdentity::new("sms1", DeviceRevision::Unknown).unwrap(),
+            hardware(),
             7,
             3,
         )
@@ -267,11 +271,11 @@ mod tests {
         let profile = ProfileIdentity::new("sms1-japan", 1, 1).unwrap();
         let device = DeviceModelIdentity::new("sms1-device-model", 1, 1).unwrap();
         assert_eq!(
-            SmsMachineContext::new(profile, device, DeviceIdentity::new("sms1", DeviceRevision::Unknown).unwrap(), 0, 1),
+            SmsMachineContext::new(profile, device, hardware(), 0, 1),
             Err(ContextError::ZeroZ80Owner)
         );
         assert_eq!(
-            SmsMachineContext::new(profile, device, DeviceIdentity::new("sms1", DeviceRevision::Unknown).unwrap(), 1, 0),
+            SmsMachineContext::new(profile, device, hardware(), 1, 0),
             Err(ContextError::ZeroMachineGeneration)
         );
     }
