@@ -340,6 +340,7 @@ impl IoCommitAuthorization {
             EvidenceIdentity {
                 digest: evidence.digest,
                 class: evidence.class,
+                review: EvidenceReviewDisposition::Accepted,
                 source_locator: evidence.source_locator,
                 source_revision: evidence.source_revision,
                 observation_scenario: evidence.observation_scenario,
@@ -369,6 +370,7 @@ mod tests {
         EvidenceIdentity {
             digest: [0xA5; 32],
             class,
+            review: EvidenceReviewDisposition::Accepted,
             source_locator: "test://fixture/evidence",
             source_revision: "fixture-rev-1",
             observation_scenario: scenario,
