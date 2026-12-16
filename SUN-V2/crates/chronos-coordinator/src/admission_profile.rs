@@ -902,7 +902,62 @@ mod tests {
         evidence: FACT_EVIDENCE,
     };
 
+    const PARTICIPANT_TWO: ParticipantId = ParticipantId(2);
+    const SOURCE_DOMAIN_TWO: ClockDomainId = ClockDomainId("fixture-psg-clock");
+    const CONVERSION_TWO: ConversionId = ConversionId("fixture-psg-conversion-v1");
+    const CLOCK_CONVERSION_TWO: ClockConversionDefinition = ClockConversionDefinition {
+        id: CONVERSION_TWO,
+        source_domain: SOURCE_DOMAIN_TWO,
+        target_timeline: TIMELINE,
+        ratio: Some(FIXTURE_RATIO),
+        initial_phase: Some(0),
+        registration_start: Some(MachineTime::ZERO),
+    };
+    const FACT_EVIDENCE_TWO: EvidenceRef = EvidenceRef {
+        digest: [2; 32],
+        class: EvidenceClass::Fact,
+        source_locator: "fixture://reviewed-psg-contract",
+        source_revision: "fixture-revision-1",
+        review: EvidenceReviewDisposition::Accepted,
+        profile: PROFILE,
+        profile_revision: REVISION,
+        contract: CONTRACT,
+        device: DeviceIdentity::new(FAMILY, DEVICE_REVISION),
+        operation: OPERATION,
+        observation_scenario: None,
+        conversion_id: Some(CONVERSION_TWO),
+        source_domain: Some(SOURCE_DOMAIN_TWO),
+        target_timeline: Some(TIMELINE),
+    };
+    const BINDING_TWO: ParticipantBinding = ParticipantBinding {
+        participant: PARTICIPANT_TWO,
+        device: DeviceIdentity::new(FAMILY, DEVICE_REVISION),
+        operation: OPERATION,
+        profile: PROFILE,
+        profile_revision: REVISION,
+        contract: CONTRACT,
+        clock_conversion: Some(CLOCK_CONVERSION_TWO),
+        evidence: FACT_EVIDENCE_TWO,
+    };
+    const OTHER_TIMELINE: TimelineId = TimelineId("fixture-other-timeline");
+    const CLOCK_CONVERSION_TWO_OTHER_TIMELINE: ClockConversionDefinition =
+        ClockConversionDefinition {
+            target_timeline: OTHER_TIMELINE,
+            ..CLOCK_CONVERSION_TWO
+        };
+    const FACT_EVIDENCE_TWO_OTHER_TIMELINE: EvidenceRef = EvidenceRef {
+        target_timeline: Some(OTHER_TIMELINE),
+        ..FACT_EVIDENCE_TWO
+    };
+    const BINDING_TWO_OTHER_TIMELINE: ParticipantBinding = ParticipantBinding {
+        clock_conversion: Some(CLOCK_CONVERSION_TWO_OTHER_TIMELINE),
+        evidence: FACT_EVIDENCE_TWO_OTHER_TIMELINE,
+        ..BINDING_TWO
+    };
     const BINDINGS: &[ParticipantBinding] = &[BINDING];
+    const BINDINGS_TWO: &[ParticipantBinding] = &[BINDING, BINDING_TWO];
+    const BINDINGS_TWO_OTHER_TIMELINE: &[ParticipantBinding] =
+        &[BINDING, BINDING_TWO_OTHER_TIMELINE];
     const CLASSES: &[ClassAdmissionDefinition] = &[ClassAdmissionDefinition {
         class: AdmissionClass::DeadlineCancel,
         disposition: ClassDisposition::Resolved(BINDINGS),
@@ -924,6 +979,33 @@ mod tests {
         let mut clock = ClockDomain::new(ratio, MachineTime::ZERO);
         clock.advance_to(MachineTime::from_ticks(end)).unwrap();
         clock.snapshot()
+    }
+ 
+    fn two_verified_progress(
+        first_end: u128,
+        second_end: u128,
+    ) -> [VerifiedParticipantProgress; 2] {
+        let profile = verified_profile_with(BINDINGS_TWO);
+        [
+            verify_participant_progress(
+                profile,
+                PARTICIPANT,
+                SOURCE_DOMAIN,
+                TIMELINE,
+                CONVERSION,
+                clock_snapshot(FIXTURE_RATIO, first_end),
+            )
+            .unwrap(),
+            verify_participant_progress(
+                profile,
+                PARTICIPANT_TWO,
+                SOURCE_DOMAIN_TWO,
+                TIMELINE,
+                CONVERSION_TWO,
+                clock_snapshot(FIXTURE_RATIO, second_end),
+            )
+            .unwrap(),
+        ]
     }
 
     const NO_RATIO_CONVERSION: ClockConversionDefinition = ClockConversionDefinition {
@@ -980,6 +1062,201 @@ mod tests {
     const NO_EPOCH_BINDINGS: &[ParticipantBinding] = &[NO_EPOCH_BINDING];
     const DIFFERENT_RATIO_BINDINGS: &[ParticipantBinding] = &[DIFFERENT_RATIO_BINDING];
     const OVERFLOW_BINDINGS: &[ParticipantBinding] = &[OVERFLOW_BINDING];
+
+
+    #[test]
+    fn verified_frontier_uses_complete_profile_set_and_profile_timeline_watermark() {
+        let profile = verified_profile_with(BINDINGS_TWO);
+        let progress = two_verified_progress(3, 6);
+        let watermark =
+            VerifiedWatermark::new(profile, TIMELINE, MachineTime::from_ticks(8), [8; 32])
+                .unwrap();
+
+        let frontier =
+            calculate_verified_admission_frontier(profile, PARTICIPANT, &progress, Some(watermark))
+                .unwrap();
+
+        assert_eq!(frontier.profile(), KEY);
+        assert_eq!(frontier.class(), AdmissionClass::DeadlineCancel);
+        assert_eq!(frontier.owner(), PARTICIPANT);
+        assert_eq!(frontier.timeline(), TIMELINE);
+        assert_eq!(frontier.value(), MachineTime::from_ticks(8));
+        assert_eq!(frontier.participant_count(), 2);
+        assert!(frontier.watermark_contributed());
+    }
+
+    #[test]
+    fn verified_frontier_uses_maximum_progress_when_watermark_is_behind() {
+        let profile = verified_profile_with(BINDINGS_TWO);
+        let progress = two_verified_progress(3, 6);
+        let watermark =
+            VerifiedWatermark::new(profile, TIMELINE, MachineTime::from_ticks(4), [4; 32])
+                .unwrap();
+
+        let frontier =
+            calculate_verified_admission_frontier(profile, PARTICIPANT, &progress, Some(watermark))
+                .unwrap();
+
+        assert_eq!(frontier.value(), MachineTime::from_ticks(6));
+        assert!(!frontier.watermark_contributed());
+    }
+
+    #[test]
+    fn verified_frontier_is_invariant_under_participant_permutation() {
+        let profile = verified_profile_with(BINDINGS_TWO);
+        let [first, second] = two_verified_progress(3, 6);
+        let left = [first, second];
+        let right = [second, first];
+
+        let a = calculate_verified_admission_frontier(profile, PARTICIPANT, &left, None).unwrap();
+        let b = calculate_verified_admission_frontier(profile, PARTICIPANT, &right, None).unwrap();
+
+        assert_eq!(a, b);
+    }
+
+    #[test]
+    fn verified_frontier_blocks_missing_progress_and_rejects_duplicates_or_extras() {
+        let profile = verified_profile_with(BINDINGS_TWO);
+        let [first, second] = two_verified_progress(3, 6);
+
+        assert_eq!(
+            calculate_verified_admission_frontier(profile, PARTICIPANT, &[first], None),
+            Err(AdmissionError::Blocked)
+        );
+        assert_eq!(
+            calculate_verified_admission_frontier(profile, PARTICIPANT, &[first, first], None),
+            Err(AdmissionError::InvalidInput)
+        );
+
+        let undeclared = VerifiedParticipantProgress {
+            participant: ParticipantId(99),
+            ..second
+        };
+        assert_eq!(
+            calculate_verified_admission_frontier(
+                profile,
+                PARTICIPANT,
+                &[first, undeclared],
+                None
+            ),
+            Err(AdmissionError::InvalidInput)
+        );
+    }
+
+    #[test]
+    fn verified_frontier_rejects_stale_profile_conversion_and_evidence_provenance() {
+        let profile = verified_profile_with(BINDINGS_TWO);
+        let [first, second] = two_verified_progress(3, 6);
+
+        let stale_profile = VerifiedParticipantProgress {
+            profile: AdmissionProfileKey::new(PROFILE, ProfileRevision(2), CONTRACT),
+            ..second
+        };
+        assert_eq!(
+            calculate_verified_admission_frontier(
+                profile,
+                PARTICIPANT,
+                &[first, stale_profile],
+                None
+            ),
+            Err(AdmissionError::InvalidInput)
+        );
+
+        let stale_conversion = VerifiedParticipantProgress {
+            conversion: ConversionId("stale-conversion"),
+            ..second
+        };
+        assert_eq!(
+            calculate_verified_admission_frontier(
+                profile,
+                PARTICIPANT,
+                &[first, stale_conversion],
+                None
+            ),
+            Err(AdmissionError::IndeterminateCausalOrder {
+                owner: PARTICIPANT_TWO.get(),
+                reason: ProgressConversionError::ProfileMismatch,
+            })
+        );
+
+        let stale_evidence = VerifiedParticipantProgress {
+            provenance_digest: [9; 32],
+            ..second
+        };
+        assert_eq!(
+            calculate_verified_admission_frontier(
+                profile,
+                PARTICIPANT,
+                &[first, stale_evidence],
+                None
+            ),
+            Err(AdmissionError::IndeterminateCausalOrder {
+                owner: PARTICIPANT_TWO.get(),
+                reason: ProgressConversionError::ProfileMismatch,
+            })
+        );
+    }
+
+    #[test]
+    fn verified_frontier_rejects_mixed_timeline_progress_and_watermark() {
+        let mixed_profile = verified_profile_with(BINDINGS_TWO_OTHER_TIMELINE);
+        let [first, second] = two_verified_progress(3, 6);
+        assert_eq!(
+            calculate_verified_admission_frontier(
+                mixed_profile,
+                PARTICIPANT,
+                &[first, second],
+                None
+            ),
+            Err(AdmissionError::IndeterminateCausalOrder {
+                owner: PARTICIPANT_TWO.get(),
+                reason: ProgressConversionError::ProfileMismatch,
+            })
+        );
+
+        let profile = verified_profile_with(BINDINGS_TWO);
+        let progress = two_verified_progress(3, 6);
+        let wrong_timeline_watermark = VerifiedWatermark {
+            profile: KEY,
+            timeline: OTHER_TIMELINE,
+            value: MachineTime::from_ticks(8),
+            provenance_digest: [8; 32],
+        };
+        assert_eq!(
+            calculate_verified_admission_frontier(
+                profile,
+                PARTICIPANT,
+                &progress,
+                Some(wrong_timeline_watermark)
+            ),
+            Err(AdmissionError::IndeterminateCausalOrder {
+                owner: PARTICIPANT.get(),
+                reason: ProgressConversionError::ProfileMismatch,
+            })
+        );
+    }
+
+    #[test]
+    fn verified_watermark_from_another_profile_is_rejected() {
+        let profile = verified_profile_with(BINDINGS_TWO);
+        let progress = two_verified_progress(3, 6);
+        let wrong_profile_watermark = VerifiedWatermark {
+            profile: AdmissionProfileKey::new(PROFILE, ProfileRevision(2), CONTRACT),
+            timeline: TIMELINE,
+            value: MachineTime::from_ticks(8),
+            provenance_digest: [8; 32],
+        };
+
+        assert_eq!(
+            calculate_verified_admission_frontier(
+                profile,
+                PARTICIPANT,
+                &progress,
+                Some(wrong_profile_watermark)
+            ),
+            Err(AdmissionError::InvalidInput)
+        );
+    }
 
     #[test]
     fn verified_progress_preserves_profile_participant_and_conversion_provenance() {
