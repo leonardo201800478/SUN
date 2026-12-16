@@ -410,6 +410,8 @@ pub struct IoWriteSnapshot {
     pub transaction_id: u64,
     pub port_address: u16,
     pub data: u8,
+    /// Full instruction encoding: `0x00D3` for OUT (n),A or `0xEDxx` for OUT (C),r.
+    pub instruction: u16,
     pub phase: IoCyclePhase,
 }
 
@@ -421,6 +423,8 @@ pub struct M1Snapshot {
     pub refresh_address: u16,
     pub refresh_after_m1: u8,
     pub phase: M1Phase,
+    /// Active prefix for a continuation M1 fetch, currently ED only.
+    pub prefix: Option<u8>,
     pub opcode: Option<u8>,
 }
 
@@ -488,6 +492,7 @@ struct IoWriteState {
     transaction_id: u64,
     port_address: u16,
     data: u8,
+    instruction: u16,
     phase: IoCyclePhase,
 }
 
@@ -497,6 +502,7 @@ impl From<IoWriteState> for IoWriteSnapshot {
             transaction_id: value.transaction_id,
             port_address: value.port_address,
             data: value.data,
+            instruction: value.instruction,
             phase: value.phase,
         }
     }
@@ -510,6 +516,7 @@ struct M1State {
     refresh_address: u16,
     refresh_after_m1: u8,
     phase: M1Phase,
+    prefix: Option<u8>,
     opcode: Option<u8>,
 }
 
@@ -522,6 +529,7 @@ impl From<M1State> for M1Snapshot {
             refresh_address: value.refresh_address,
             refresh_after_m1: value.refresh_after_m1,
             phase: value.phase,
+            prefix: value.prefix,
             opcode: value.opcode,
         }
     }
@@ -638,6 +646,7 @@ impl Z80 {
             refresh_address,
             refresh_after_m1,
             phase: M1Phase::T1,
+            prefix: None,
             opcode: None,
         });
         Ok(transaction_id)
