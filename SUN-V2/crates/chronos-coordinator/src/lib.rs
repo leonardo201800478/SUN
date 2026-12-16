@@ -20,6 +20,9 @@ pub use watermark_manifest::*;
 mod watermark_closure;
 pub use watermark_closure::*;
 
+mod watermark_candidate;
+pub use watermark_candidate::*;
+
 mod deadline;
 pub use deadline::*;
 
