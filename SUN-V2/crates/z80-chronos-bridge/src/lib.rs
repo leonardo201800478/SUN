@@ -194,12 +194,12 @@ impl Z80ChronosBridge {
         self.grant_next_tstate_with_io_write_commit_plan(constraints, None)
     }
 
-    /// Grant one T-state, optionally supplying the peripheral-owned I/O-write
-    /// commit plan for an IoWrite T1 action. Without a supported plan, the
+    /// Grant one T-state, optionally supplying the opaque I/O-write
+    /// authorization for an IoWrite T1 action. Without a supported token, the
     /// bridge returns BlockedIoWriteBoundary before advancing virtual time.
     ///
-    /// For this increment, a supplied DeviceSpecific commit boundary must be
-    /// representable at the current T3 grant boundary. Sub-T-state device edges
+    /// The accepted boundary is operation-local completion at the CPU/bridge
+    /// rendezvous. It is not a physical T3 or WR edge; sub-T-state device edges
     /// remain unsupported and must not be approximated.
     pub fn grant_next_tstate_with_io_write_commit_plan(
         &mut self,
@@ -232,7 +232,13 @@ impl Z80ChronosBridge {
                 (Some(stored), _) => Some(stored),
                 (None, provided) => provided,
             };
-            if let Some(port_address) = blocked_io_write_boundary(action, effective_io_plan)? {
+            let adapter_identity = self.adapter.snapshot();
+            if let Some(port_address) = blocked_io_write_boundary(
+                action,
+                effective_io_plan,
+                adapter_identity.owner,
+                adapter_identity.generation,
+            )? {
                 return Ok(GrantDecision::BlockedIoWriteBoundary { port_address });
             }
 
@@ -286,7 +292,13 @@ impl Z80ChronosBridge {
         if matches!(action, Z80Action::InstructionBoundary { .. }) {
             return Err(BridgeError::InstructionBoundaryPending);
         }
-        if let Some(port_address) = blocked_io_write_boundary(action, io_write_commit_plan)? {
+        let adapter_identity = self.adapter.snapshot();
+        if let Some(port_address) = blocked_io_write_boundary(
+            action,
+            io_write_commit_plan,
+            adapter_identity.owner,
+            adapter_identity.generation,
+        )? {
             return Ok(GrantDecision::BlockedIoWriteBoundary { port_address });
         }
 
@@ -847,9 +859,9 @@ impl Z80ChronosBridge {
         }
     }
 
-    /// Commit an I/O write at the device-specific boundary represented by
-    /// the current T3 grant. The caller must have supplied the matching plan
-    /// when granting IoWrite T1. This increment does not model sub-T-state edges.
+    /// Commit an I/O write at the operation-local CPU/bridge completion
+    /// rendezvous. The caller must have supplied the matching opaque plan when
+    /// granting IoWrite T1. This is not a physical edge or sub-T-state model.
     pub fn commit_io_write<E, F>(
         &mut self,
         grant: TStateGrant,
@@ -880,7 +892,7 @@ impl Z80ChronosBridge {
             Z80Action::IoWrite(pins)
                 if pins.phase == IoCyclePhase::T3
                     && pins.device_commit_pending
-                    && matches!(boundary, BusBoundary::DeviceSpecific(_))
+                    && boundary == BusBoundary::IoWriteOperationCompletion
         ) {
             self.faulted = true;
             return Err(CommitError::Transaction(
@@ -1009,16 +1021,20 @@ impl Z80ChronosBridge {
 fn blocked_io_write_boundary(
     action: Z80Action,
     commit_plan: Option<CommitPlan>,
+    owner: u64,
+    generation: u64,
 ) -> Result<Option<u16>, BridgeError> {
     match action {
         Z80Action::IoWrite(pins) if pins.phase == IoCyclePhase::T1 => {
             let Some(plan) = commit_plan else {
                 return Ok(Some(pins.port_address));
             };
-            if plan.marker_id != 0
-                || !matches!(plan.boundary, BusBoundary::DeviceSpecific(_))
-                || plan.evidence == EvidenceClass::Unknown
-            {
+            let key = TransactionKey {
+                owner,
+                id: pins.transaction_id,
+                generation,
+            };
+            if !plan.authorizes_io_write(key, pins.port_address) {
                 return Err(BridgeError::InvalidIoWriteCommitPlan);
             }
             Ok(None)
@@ -1073,6 +1089,32 @@ mod tests {
     };
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
     use sun_z80_core::{IoCyclePhase, M1Phase, Z80, Z80Action, Z80Registers, Z80TStateInput};
+    use sun_device_contracts::{
+        DeviceIdentity, DeviceRevision, EvidenceClass as DeviceEvidenceClass, IoCommitAuthorization,
+        IoCommitAuthorizationSelector, IoDirection, IoOperationId, PortMatch, ProfileIdentity,
+        TestEvidence,
+    };
+
+    fn io_write_authorization(owner_id: u64, port_address: u16) -> IoCommitAuthorization {
+        IoCommitAuthorization::test_fixture(
+            IoCommitAuthorizationSelector::new(
+                ProfileIdentity::new("sms1-bridge-test", 1, 1).unwrap(),
+                DeviceIdentity::new("sms-vdp-bridge-test", DeviceRevision::Exact(1)).unwrap(),
+                IoOperationId::new("vdp-control-write-test").unwrap(),
+                PortMatch::new(port_address, u16::MAX).unwrap(),
+                IoDirection::Write,
+            ),
+            TestEvidence {
+                digest: [0xA5; 32],
+                class: DeviceEvidenceClass::Observation,
+                source_locator: "test://bridge/io-write",
+                source_revision: "bridge-fixture-1",
+                observation_scenario: Some("one-control-write"),
+                owner_id,
+            },
+        )
+        .unwrap()
+    }
 
     fn bridge(numerator: u64, denominator: u64) -> Z80ChronosBridge {
         let ratio = ClockRatio::new(numerator, denominator).unwrap();
@@ -1583,8 +1625,9 @@ mod tests {
 
         let plan = CommitPlan {
             marker_id: 0,
-            boundary: BusBoundary::DeviceSpecific(0xBEEF),
-            evidence: EvidenceClass::Fact,
+            boundary: BusBoundary::IoWriteOperationCompletion,
+            evidence: EvidenceClass::Observation,
+            authorization: Some(io_write_authorization(0x5A, 0x66BE)),
         };
         let t1 = match bridge
             .grant_next_tstate_with_io_write_commit_plan(
