@@ -1516,12 +1516,8 @@ mod tests {
                 0xED, 0x69, // OUT (C),L = $9F
                 0xED, 0x79, // OUT (C),A = $0A
             ];
-            let mut machine = synthetic_machine_with_context(
-                program,
-                0,
-                Z80Registers::default(),
-                context,
-            );
+            let mut machine =
+                synthetic_machine_with_context(program, 0, Z80Registers::default(), context);
 
             assert_eq!(run_fixture_instruction(&mut machine), 0x01);
             assert_eq!(run_fixture_instruction(&mut machine), 0x11);
@@ -1535,12 +1531,8 @@ mod tests {
 
             let mut previous_start = None;
             for (opcode, operation, data, expected_volume) in cases {
-                let authorization = n02_test_authorization(
-                    context,
-                    operation,
-                    port,
-                    context.z80_owner(),
-                );
+                let authorization =
+                    n02_test_authorization(context, operation, port, context.z80_owner());
                 let (start, _transaction_id) = run_authorized_psg_out(
                     &mut machine,
                     authorization,
