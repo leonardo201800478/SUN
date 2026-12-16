@@ -463,7 +463,12 @@ fn resolve_from_registry(
         ClassDisposition::Resolved(bindings) => bindings,
     };
 
-    validate_bindings(key, bindings)?;
+    match class {
+        AdmissionClass::DeviceIoCommit => validate_io_commit_bindings(key, bindings)?,
+        AdmissionClass::DeadlinePublish
+        | AdmissionClass::DeadlineCancel
+        | AdmissionClass::DeadlineReplace => validate_bindings(key, bindings)?,
+    }
 
     Ok(VerifiedAdmissionProfile {
         key,
