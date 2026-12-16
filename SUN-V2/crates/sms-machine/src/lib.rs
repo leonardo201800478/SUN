@@ -939,6 +939,39 @@ mod tests {
             .unwrap()
     }
 
+    fn fixture_step_with_io_authorization(
+        machine: &mut SmsMachine,
+        authorization: IoCommitAuthorization,
+    ) -> MachineStepOutcome {
+        let action = machine.bridge().cpu().next_action().unwrap();
+        let wait_input = match action {
+            Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            }),
+            Z80Action::MemoryRead(pins) if pins.wait_sample => Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            }),
+            Z80Action::MemoryWrite(pins) if pins.wait_sample => Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            }),
+            Z80Action::IoWrite(pins) if pins.wait_sample => Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            }),
+            _ => None,
+        };
+        machine
+            .step_tstate_with_io_commit_authorization(
+                AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                wait_input,
+                Some(authorization),
+            )
+            .unwrap()
+    }
+
     #[test]
     fn context_keeps_physical_revision_unknown_without_inference() {
         let ctx = context();
