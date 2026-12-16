@@ -194,7 +194,7 @@ G1 gameplay continua DEFERRED até existir runtime SMS executável. Não version
 
 **Branch:** `feat/sun-v2-device-contracts-bus-a07-20261216`
 **HEAD inicial da PR:** `f9077d3a502a9463886ab7d4345171764587c876`
-**Status:** OPEN; validação CI do HEAD exato pendente.
+**Status:** CI PR #14609 / run `49886846912` SUCCESS no HEAD `093277849636181b64a73517a544f6a83920616b`; revisão manual registrada nesse SHA; Codex review indisponível por limite de uso.
 **Escopo:** fundação de contrato, sem integração de runtime.
 
 Foi criado o crate `sun-device-contracts` em `crates/device-contracts`, registrado no workspace e no lockfile. Ele não depende de CHRONOS nem de bus-core. O contrato contém:
