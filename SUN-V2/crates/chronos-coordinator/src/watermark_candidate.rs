@@ -359,7 +359,13 @@ mod tests {
             ProfileRevision::new(7),
             ContractVersion::new(23),
         );
-        let closures = [closure(other, participants[0], timeline(), 123, "fixture:11")];
+        let closures = [closure(
+            other,
+            participants[0],
+            timeline(),
+            123,
+            "fixture:11",
+        )];
         assert_eq!(
             WatermarkClosureCandidate::build(
                 manifest(&participants),
