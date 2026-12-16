@@ -793,10 +793,9 @@ impl Z80 {
                     self.next_transaction_id = next_transaction_id;
                     self.registers.pc = next_pc;
                     self.registers.r = m1.refresh_after_m1;
-                    let refresh_after_m1 = (self.registers.r & 0x80)
-                        | (self.registers.r.wrapping_add(1) & 0x7F);
-                    let refresh_address =
-                        u16::from_be_bytes([self.registers.i, refresh_after_m1]);
+                    let refresh_after_m1 =
+                        (self.registers.r & 0x80) | (self.registers.r.wrapping_add(1) & 0x7F);
+                    let refresh_address = u16::from_be_bytes([self.registers.i, refresh_after_m1]);
                     self.execution = Execution::M1(M1State {
                         transaction_id: next_m1_transaction_id,
                         operand_transaction_id,
@@ -2157,8 +2156,9 @@ fn m1_pins(m1: M1State) -> M1Pins {
 #[cfg(test)]
 mod tests {
     use super::{
-        IoCyclePhase, M1Phase, M1Prefix, MemoryReadPhase, MemoryWritePhase, Z80, Z80Action, Z80Error,
-        Z80ExecutionSnapshot, Z80Register8, Z80Registers, Z80TStateInput, register_transfer_fields,
+        IoCyclePhase, M1Phase, M1Prefix, MemoryReadPhase, MemoryWritePhase, Z80, Z80Action,
+        Z80Error, Z80ExecutionSnapshot, Z80Register8, Z80Registers, Z80TStateInput,
+        register_transfer_fields,
     };
     use std::cell::Cell;
     use sun_bus_core::{
@@ -2455,12 +2455,7 @@ mod tests {
         io_write_commit_for(id, 0x66BE, 0x66, effect_id)
     }
 
-    fn io_write_commit_for(
-        id: u64,
-        port_address: u16,
-        data: u8,
-        effect_id: u64,
-    ) -> Z80TStateInput {
+    fn io_write_commit_for(id: u64, port_address: u16, data: u8, effect_id: u64) -> Z80TStateInput {
         let transaction_key = key(id);
         let plan = io_write_plan_for(port_address);
         let descriptor =
@@ -2974,13 +2969,8 @@ mod tests {
             let first_m1_id = cpu.begin_instruction().unwrap();
             cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
             tstates += 1;
-            cpu.complete_m1_tstate(wait(
-                first_m1_id,
-                0,
-                WaitBoundary::T2Falling,
-                false,
-            ))
-            .unwrap();
+            cpu.complete_m1_tstate(wait(first_m1_id, 0, WaitBoundary::T2Falling, false))
+                .unwrap();
             tstates += 1;
             cpu.complete_m1_tstate(opcode(first_m1_id, 0xED)).unwrap();
             tstates += 1;
@@ -3005,13 +2995,8 @@ mod tests {
             let mut cpu = restored_prefix;
             cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
             tstates += 1;
-            cpu.complete_m1_tstate(wait(
-                second_m1_id,
-                0,
-                WaitBoundary::T2Falling,
-                false,
-            ))
-            .unwrap();
+            cpu.complete_m1_tstate(wait(second_m1_id, 0, WaitBoundary::T2Falling, false))
+                .unwrap();
             tstates += 1;
             cpu.complete_m1_tstate(opcode(second_m1_id, subopcode))
                 .unwrap();
@@ -3139,14 +3124,8 @@ mod tests {
         let io_id = io_t1.transaction_id;
         cpu.complete_io_write_tstate(Z80TStateInput::default())
             .unwrap();
-        cpu.complete_io_write_tstate(io_write_wait_for(
-            io_id,
-            initial.bc,
-            0x7E,
-            0,
-            true,
-        ))
-        .unwrap();
+        cpu.complete_io_write_tstate(io_write_wait_for(io_id, initial.bc, 0x7E, 0, true))
+            .unwrap();
 
         let snapshot = cpu.snapshot();
         let mut restored = Z80::restore(snapshot).unwrap();
@@ -3159,13 +3138,7 @@ mod tests {
         assert_eq!(tw_automatic.data, 0x7E);
 
         restored
-            .complete_io_write_tstate(io_write_wait_for(
-                io_id,
-                initial.bc,
-                0x7E,
-                1,
-                true,
-            ))
+            .complete_io_write_tstate(io_write_wait_for(io_id, initial.bc, 0x7E, 1, true))
             .unwrap();
         let Z80Action::IoWrite(tw_external) = restored.next_action().unwrap() else {
             panic!("expected external WAIT extension");
