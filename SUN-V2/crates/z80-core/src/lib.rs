@@ -150,6 +150,12 @@ pub enum M1Phase {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum M1Prefix {
+    Base,
+    Ed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MemoryReadPhase {
     T1,
     T2,
@@ -332,6 +338,27 @@ pub enum IoPortDirection {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IoWriteSource {
+    ImmediateAccumulator,
+    Register(Z80Register8),
+}
+
+impl IoWriteSource {
+    const fn instruction_opcode(self) -> u8 {
+        match self {
+            Self::ImmediateAccumulator => 0xD3,
+            Self::Register(Z80Register8::B) => 0x41,
+            Self::Register(Z80Register8::C) => 0x49,
+            Self::Register(Z80Register8::D) => 0x51,
+            Self::Register(Z80Register8::E) => 0x59,
+            Self::Register(Z80Register8::H) => 0x61,
+            Self::Register(Z80Register8::L) => 0x69,
+            Self::Register(Z80Register8::A) => 0x79,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MemoryReadPurpose {
     LoadRegisterImmediate(Z80Register8),
     LoadRegisterIndirectHl(Z80Register8),
@@ -411,6 +438,7 @@ pub struct IoWriteSnapshot {
     pub port_address: u16,
     pub data: u8,
     pub phase: IoCyclePhase,
+    pub source: IoWriteSource,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -422,6 +450,7 @@ pub struct M1Snapshot {
     pub refresh_after_m1: u8,
     pub phase: M1Phase,
     pub opcode: Option<u8>,
+    pub prefix: M1Prefix,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -489,6 +518,7 @@ struct IoWriteState {
     port_address: u16,
     data: u8,
     phase: IoCyclePhase,
+    source: IoWriteSource,
 }
 
 impl From<IoWriteState> for IoWriteSnapshot {
@@ -498,6 +528,7 @@ impl From<IoWriteState> for IoWriteSnapshot {
             port_address: value.port_address,
             data: value.data,
             phase: value.phase,
+            source: value.source,
         }
     }
 }
@@ -511,6 +542,7 @@ struct M1State {
     refresh_after_m1: u8,
     phase: M1Phase,
     opcode: Option<u8>,
+    prefix: M1Prefix,
 }
 
 impl From<M1State> for M1Snapshot {
@@ -523,6 +555,7 @@ impl From<M1State> for M1Snapshot {
             refresh_after_m1: value.refresh_after_m1,
             phase: value.phase,
             opcode: value.opcode,
+            prefix: value.prefix,
         }
     }
 }
@@ -639,6 +672,7 @@ impl Z80 {
             refresh_after_m1,
             phase: M1Phase::T1,
             opcode: None,
+            prefix: M1Prefix::Base,
         });
         Ok(transaction_id)
     }
@@ -749,6 +783,68 @@ impl Z80 {
                 }
                 let opcode = m1.opcode.ok_or(Z80Error::InvalidSnapshot)?;
                 let next_pc = self.registers.pc.wrapping_add(1);
+
+                if m1.prefix == M1Prefix::Base && opcode == 0xED {
+                    let next_m1_transaction_id = m1.operand_transaction_id;
+                    let operand_transaction_id = self.next_transaction_id;
+                    let next_transaction_id = operand_transaction_id
+                        .checked_add(1)
+                        .ok_or(Z80Error::RequestIdExhausted)?;
+                    self.next_transaction_id = next_transaction_id;
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    let refresh_after_m1 = (self.registers.r & 0x80)
+                        | (self.registers.r.wrapping_add(1) & 0x7F);
+                    let refresh_address =
+                        u16::from_be_bytes([self.registers.i, refresh_after_m1]);
+                    self.execution = Execution::M1(M1State {
+                        transaction_id: next_m1_transaction_id,
+                        operand_transaction_id,
+                        address: next_pc,
+                        refresh_address,
+                        refresh_after_m1,
+                        phase: M1Phase::T1,
+                        opcode: None,
+                        prefix: M1Prefix::Ed,
+                    });
+                    return Ok(());
+                }
+
+                if m1.prefix == M1Prefix::Ed {
+                    let register = match opcode {
+                        0x41 => Some(Z80Register8::B),
+                        0x49 => Some(Z80Register8::C),
+                        0x51 => Some(Z80Register8::D),
+                        0x59 => Some(Z80Register8::E),
+                        0x61 => Some(Z80Register8::H),
+                        0x69 => Some(Z80Register8::L),
+                        0x79 => Some(Z80Register8::A),
+                        _ => None,
+                    };
+                    if let Some(register) = register {
+                        self.registers.pc = next_pc;
+                        self.registers.r = m1.refresh_after_m1;
+                        self.execution = Execution::IoWrite(IoWriteState {
+                            transaction_id: m1.operand_transaction_id,
+                            port_address: self.registers.bc,
+                            data: self.registers.read_register8(register),
+                            phase: IoCyclePhase::T1,
+                            source: IoWriteSource::Register(register),
+                        });
+                        return Ok(());
+                    }
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::Fault {
+                        opcode,
+                        address: m1.address,
+                    };
+                    return Err(Z80Error::UnsupportedOpcode {
+                        opcode,
+                        address: m1.address,
+                    });
+                }
+
                 if opcode == 0xDB || opcode == 0xD3 {
                     let direction = if opcode == 0xDB {
                         IoPortDirection::InputAccumulator
@@ -1313,6 +1409,7 @@ impl Z80 {
                                     port_address,
                                     data,
                                     phase: IoCyclePhase::T1,
+                                    source: IoWriteSource::ImmediateAccumulator,
                                 })
                             }
                             _ => return Err(Z80Error::InvalidSnapshot),
@@ -1542,7 +1639,9 @@ impl Z80 {
                 {
                     return Err(Z80Error::InvalidIoCommit);
                 }
-                self.execution = Execution::InstructionBoundary { opcode: 0xD3 };
+                self.execution = Execution::InstructionBoundary {
+                    opcode: write.source.instruction_opcode(),
+                };
                 return Ok(());
             }
         }
@@ -1717,6 +1816,7 @@ impl Z80 {
                     refresh_after_m1: state.refresh_after_m1,
                     phase: state.phase,
                     opcode: state.opcode,
+                    prefix: state.prefix,
                 })
             }
             Z80ExecutionSnapshot::MemoryRead(state) => {
@@ -1849,9 +1949,18 @@ impl Z80 {
                 })
             }
             Z80ExecutionSnapshot::IoWrite(state) => {
+                let source_valid = match state.source {
+                    IoWriteSource::ImmediateAccumulator => {
+                        (state.port_address >> 8) as u8 == snapshot.registers.a
+                            && state.data == snapshot.registers.a
+                    }
+                    IoWriteSource::Register(register) => {
+                        state.port_address == snapshot.registers.bc
+                            && state.data == snapshot.registers.read_register8(register)
+                    }
+                };
                 if state.transaction_id.checked_add(1) != Some(snapshot.next_transaction_id)
-                    || (state.port_address >> 8) as u8 != snapshot.registers.a
-                    || state.data != snapshot.registers.a
+                    || !source_valid
                 {
                     return Err(Z80Error::InvalidSnapshot);
                 }
@@ -1860,6 +1969,7 @@ impl Z80 {
                     port_address: state.port_address,
                     data: state.data,
                     phase: state.phase,
+                    source: state.source,
                 })
             }
             Z80ExecutionSnapshot::InstructionBoundary { opcode }
