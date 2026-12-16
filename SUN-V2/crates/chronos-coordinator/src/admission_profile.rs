@@ -951,6 +951,9 @@ pub(crate) fn calculate_verified_admission_frontier(
     progress: &[VerifiedParticipantProgress],
     watermark: Option<VerifiedWatermark>,
 ) -> Result<VerifiedAdmissionFrontier, AdmissionError> {
+    if profile.class == AdmissionClass::DeviceIoCommit {
+        return Err(AdmissionError::Blocked);
+    }
     validate_bindings(profile.key, profile.bindings)?;
 
     if !profile
