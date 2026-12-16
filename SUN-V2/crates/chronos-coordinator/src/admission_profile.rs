@@ -10,6 +10,22 @@ use crate::{
     ParticipantProgress, ProgressConversionError, TemporalIdentity, calculate_admission_frontier,
 };
 use sun_chronos_time::{ClockDomain, ClockDomainSnapshot, ClockError, ClockRatio, MachineTime};
+use sun_device_contracts::{
+    AuthorizationError as DeviceAuthorizationError,
+    CompatibilityBoundary,
+    DeviceIdentity as ContractDeviceIdentity,
+    DeviceRevision as ContractDeviceRevision,
+    EvidenceClass as ContractEvidenceClass,
+    EvidenceReviewDisposition as ContractEvidenceReviewDisposition,
+    IoCommitAuthorization,
+    IoCommitAuthorizationSelector,
+    IoDirection,
+    IoOperationId,
+    IoCommitRendezvous,
+    PortMatch,
+    ProfileIdentity as ContractProfileIdentity,
+    resolve_io_commit_authorization as resolve_device_io_commit_authorization,
+};
 
 /// Stable key for a named compatibility profile.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
