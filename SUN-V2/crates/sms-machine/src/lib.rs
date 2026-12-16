@@ -916,46 +916,99 @@ mod tests {
             .set_test_io_commit_authorization(authorization)
             .unwrap();
         let start = machine.current_time();
+        let start_pc = machine.bridge().cpu().registers().pc;
         let before_psg = machine.psg().snapshot();
         machine.begin_instruction().unwrap();
-        let mut transaction_id = None;
 
-        loop {
-            if let Z80Action::IoWrite(pins) = machine.bridge().cpu().next_action().unwrap()
-                && pins.phase == sun_z80_core::IoCyclePhase::T1
-            {
-                assert_eq!(pins.port_address, expected_port);
-                assert_eq!(pins.data, expected_data);
-                transaction_id = Some(pins.transaction_id);
-            }
-
-            match fixture_step_supported(machine) {
+        for _ in 0..4 {
+            assert!(matches!(
+                fixture_step_supported(machine),
                 MachineStepOutcome::TStateCompleted {
-                    action: Z80Action::IoWrite(pins),
+                    action: Z80Action::M1(_),
                     ..
-                } => {
-                    if pins.phase == sun_z80_core::IoCyclePhase::T3 {
-                        assert!(pins.device_commit_pending);
-                        assert_eq!(machine.psg().attenuation()[0], expected_volume);
-                        assert_eq!(machine.psg().latched_register(), 1);
-                    } else {
-                        assert_eq!(machine.psg().snapshot(), before_psg);
-                    }
                 }
-                MachineStepOutcome::TStateCompleted { .. } => {}
-                MachineStepOutcome::InstructionBoundary { opcode } => {
-                    assert_eq!(opcode, expected_opcode);
-                    assert_eq!(
-                        machine.acknowledge_instruction_boundary(),
-                        Ok(expected_opcode)
-                    );
-                    break;
+            ));
+        }
+        let sun_z80_core::Z80ExecutionSnapshot::M1(prefix_state) =
+            machine.bridge().cpu().snapshot().execution
+        else {
+            panic!("ED prefix must leave a second M1 fetch pending");
+        };
+        assert_eq!(prefix_state.prefix, sun_z80_core::M1Prefix::Ed);
+        assert_eq!(prefix_state.address, start_pc.wrapping_add(1));
+
+        for _ in 0..4 {
+            assert!(matches!(
+                fixture_step_supported(machine),
+                MachineStepOutcome::TStateCompleted {
+                    action: Z80Action::M1(_),
+                    ..
                 }
-                other => panic!("authorized PSG OUT did not complete: {other:?}"),
-            }
+            ));
         }
 
-        let transaction_id = transaction_id.expect("I/O T1 must expose transaction ID");
+        let Z80Action::IoWrite(io_t1) = machine.bridge().cpu().next_action().unwrap() else {
+            panic!(
+                "ED {expected_opcode:02X} must start an I/O write after two M1 cycles; PC={:04X}, next={:?}",
+                machine.bridge().cpu().registers().pc,
+                machine.bridge().cpu().next_action()
+            );
+        };
+        assert_eq!(io_t1.phase, sun_z80_core::IoCyclePhase::T1);
+        assert_eq!(io_t1.port_address, expected_port);
+        assert_eq!(io_t1.data, expected_data);
+        let transaction_id = io_t1.transaction_id;
+
+        for expected_phase in [
+            sun_z80_core::IoCyclePhase::T1,
+            sun_z80_core::IoCyclePhase::T2,
+            sun_z80_core::IoCyclePhase::TwAutomatic,
+        ] {
+            let Z80Action::IoWrite(pins) = machine.bridge().cpu().next_action().unwrap() else {
+                panic!("expected I/O write phase {expected_phase:?}");
+            };
+            assert_eq!(pins.phase, expected_phase);
+            assert_eq!(pins.transaction_id, transaction_id);
+            assert_eq!(pins.port_address, expected_port);
+            assert_eq!(pins.data, expected_data);
+            assert!(matches!(
+                fixture_step_supported(machine),
+                MachineStepOutcome::TStateCompleted {
+                    action: Z80Action::IoWrite(_),
+                    ..
+                }
+            ));
+            assert_eq!(machine.psg().snapshot(), before_psg);
+        }
+
+        let Z80Action::IoWrite(io_t3) = machine.bridge().cpu().next_action().unwrap() else {
+            panic!("expected I/O write T3");
+        };
+        assert_eq!(io_t3.phase, sun_z80_core::IoCyclePhase::T3);
+        assert_eq!(io_t3.transaction_id, transaction_id);
+        assert!(io_t3.device_commit_pending);
+        assert_eq!(io_t3.port_address, expected_port);
+        assert_eq!(io_t3.data, expected_data);
+        assert!(matches!(
+            fixture_step_supported(machine),
+            MachineStepOutcome::TStateCompleted {
+                action: Z80Action::IoWrite(_),
+                ..
+            }
+        ));
+        assert_eq!(machine.psg().attenuation()[0], expected_volume);
+        assert_eq!(machine.psg().latched_register(), 1);
+        assert_eq!(
+            machine.bridge().cpu().next_action().unwrap(),
+            Z80Action::InstructionBoundary {
+                opcode: expected_opcode
+            }
+        );
+        assert_eq!(
+            machine.acknowledge_instruction_boundary(),
+            Ok(expected_opcode)
+        );
+
         assert_eq!(
             machine.current_time().checked_duration_since(start),
             Some(12)
