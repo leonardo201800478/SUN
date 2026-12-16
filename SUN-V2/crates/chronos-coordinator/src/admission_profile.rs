@@ -2437,6 +2437,66 @@ mod tests {
             Err(AdmissionError::InvalidInput)
         );
 
+        let wrong_device_selector = IoCommitAuthorizationSelector::new(
+            ContractProfileIdentity::new(IO_PROFILE.as_str(), 1, 1).unwrap(),
+            ContractDeviceIdentity::new("sms1-vdp", ContractDeviceRevision::Exact(1)).unwrap(),
+            IoOperationId::new(IO_LATCH_OPERATION.as_str()).unwrap(),
+            port,
+            IoDirection::Write,
+        );
+        let wrong_device = IoCommitAuthorization::test_fixture(
+            wrong_device_selector,
+            TestEvidence {
+                digest: IO_LATCH_EVIDENCE.digest,
+                class: ContractEvidenceClass::Observation,
+                source_locator: IO_LATCH_EVIDENCE.source_locator,
+                source_revision: IO_LATCH_EVIDENCE.source_revision,
+                observation_scenario: IO_LATCH_EVIDENCE.observation_scenario,
+                owner_id: IO_PARTICIPANT.get(),
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            validate_resolved_io_commit_authorization(
+                IO_KEY,
+                IO_PARTICIPANT,
+                IO_LATCH_BINDING,
+                port,
+                wrong_device
+            ),
+            Err(AdmissionError::InvalidInput)
+        );
+
+        let wrong_operation_selector = IoCommitAuthorizationSelector::new(
+            ContractProfileIdentity::new(IO_PROFILE.as_str(), 1, 1).unwrap(),
+            ContractDeviceIdentity::new("sms1", ContractDeviceRevision::Exact(1)).unwrap(),
+            IoOperationId::new(IO_DATA_OPERATION.as_str()).unwrap(),
+            port,
+            IoDirection::Write,
+        );
+        let wrong_operation_claim = IoCommitAuthorization::test_fixture(
+            wrong_operation_selector,
+            TestEvidence {
+                digest: IO_LATCH_EVIDENCE.digest,
+                class: ContractEvidenceClass::Observation,
+                source_locator: IO_LATCH_EVIDENCE.source_locator,
+                source_revision: IO_LATCH_EVIDENCE.source_revision,
+                observation_scenario: IO_LATCH_EVIDENCE.observation_scenario,
+                owner_id: IO_PARTICIPANT.get(),
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            validate_resolved_io_commit_authorization(
+                IO_KEY,
+                IO_PARTICIPANT,
+                IO_LATCH_BINDING,
+                port,
+                wrong_operation_claim
+            ),
+            Err(AdmissionError::InvalidInput)
+        );
+
         let wrong_profile_selector = IoCommitAuthorizationSelector::new(
             ContractProfileIdentity::new("sms1-export", 1, 1).unwrap(),
             ContractDeviceIdentity::new("sms1", ContractDeviceRevision::Exact(1)).unwrap(),
