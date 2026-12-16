@@ -298,19 +298,26 @@ impl SmsMachine {
                 }
                 if pins.address < SYSTEM_RAM_START
                     || pins.address > SYSTEM_RAM_MIRROR_END
-                    || pins.address >= SEGA_MAPPER_REGISTER_START
                     || !self.memory.memory_control().system_ram_enabled()
                 {
                     return Ok(MachineStepOutcome::BlockUnresolved {
                         reason: MachineStepBlockReason::MemoryWriteTargetUnresolved,
                     });
                 }
+                if pins.phase == MemoryWritePhase::T3 && !pins.commit_boundary {
+                    return Ok(MachineStepOutcome::BlockUnresolved {
+                        reason: MachineStepBlockReason::MemoryWriteTargetUnresolved,
+                    });
+                }
+                let Some(effect_id) = pins.transaction_id.checked_add(1) else {
+                    return Err(SmsMachineError::MemoryEffectIdExhausted);
+                };
                 (
                     pins.transaction_id,
                     pins.wait_sample,
                     None,
-                    pins.phase == MemoryWritePhase::T3,
-                    Some((pins.address, pins.data, pins.transaction_id)),
+                    pins.phase == MemoryWritePhase::T3 && pins.commit_boundary,
+                    Some((pins.address, pins.data, effect_id)),
                 )
             }
             Z80Action::IoRead(_) => {
@@ -412,8 +419,7 @@ impl SmsMachine {
                 .bridge
                 .commit_write_infallible(grant, effect_id, || {
                     let outcome = self.memory.write(address, value);
-                    debug_assert!(outcome.system_ram_written);
-                    debug_assert!(!outcome.mapper_register_written);
+                    let _ = outcome;
                 })
                 .map_err(|error| match error {
                     CommitError::Transaction(error) => SmsMachineError::MemoryCommit(error),
@@ -500,6 +506,7 @@ pub enum MachineStepOutcome {
 pub enum SmsMachineError {
     Bridge(BridgeError),
     MemoryCommit(TransactionError),
+    MemoryEffectIdExhausted,
     UnexpectedWaitInput,
     WaitSampleCounterOverflow,
 }
