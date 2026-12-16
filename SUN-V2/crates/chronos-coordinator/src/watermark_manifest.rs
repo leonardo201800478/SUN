@@ -204,7 +204,7 @@ pub struct StructurallyValidatedWatermarkManifest<'a> {
     causal_scope: CausalScopeReference,
 }
 
-impl StructurallyValidatedWatermarkManifest<'_> {
+impl<'a> StructurallyValidatedWatermarkManifest<'a> {
     pub const fn profile(self) -> AdmissionProfileKey {
         self.profile
     }
@@ -217,7 +217,7 @@ impl StructurallyValidatedWatermarkManifest<'_> {
         self.version
     }
 
-    pub const fn participants(self) -> &[ParticipantId] {
+    pub const fn participants(self) -> &'a [ParticipantId] {
         self.participants
     }
 
@@ -292,7 +292,7 @@ mod tests {
             TimelineId::new("synthetic.common.timeline").unwrap()
         );
         assert_eq!(validated.version().get(), 1);
-        assert_eq!(validated.participants(), &participants);
+        assert_eq!(validated.participants(), participants.as_slice());
         assert_eq!(validated.participant_count(), 2);
         assert_eq!(
             validated.causal_scope().id().as_str(),
