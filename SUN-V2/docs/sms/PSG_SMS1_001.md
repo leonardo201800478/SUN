@@ -197,3 +197,12 @@ This proposed contract does not authorize production implementation until the is
 This document defines a provisional digital-core contract and evidence ledger. A **device-local digital PSG core is implemented** in `SUN-V2/crates/sms-psg` (package `sun-sms-psg`); its implemented subset and limitations are recorded in [PSG_SMS1_CORE_001.md](PSG_SMS1_CORE_001.md) and `WORK_STATE.md` (SMS-PSG-003).
 
 The existing core does **not** establish the complete SMS1 PSG contract or machine integration. In particular, it does not prove electrical output polarity, close Tone 2 noise phase, define a universal reset state, establish the PSG I/O write-acceptance edge, calibrate an analog stage, integrate CPAL, or validate SMS gameplay. The presence of the device-local core is not evidence that it is connected to the SMS I/O decoder, bus lifecycle or CHRONOS authority. Issue #1509 remains OPEN until its acceptance criteria are met; R5 remains IN PROGRESS — NOT APPROVED, and no production expansion/integration is authorized before formal R5 approval.
+
+
+## Atualização — fonte pinada e sincronização (16/12/2026)
+
+R5 foi aprovado pelo responsável e publicado pela PR #1711; qualquer anotação abaixo que diga “R5 IN PROGRESS / NOT APPROVED” é snapshot histórico, não estado vigente.
+
+A auditoria de Gearsystem 3.9.27 (7babc530c30b5bfd06f300a899e44074f8cadcbc), ares v148 (0aafd85789215e84e1e43415c07d4c88461b7899) e Mesen2 2.1.1 (137ae7ce3bf3f539d007e2c4ef3cb3b6c97672a1) está em [SMS_IO_PINNED_SOURCE_AUDIT_20261216.md](SMS_IO_PINNED_SOURCE_AUDIT_20261216.md).
+
+O parser latch/data é compatível no escopo observado; porém, Gearsystem e Mesen2 avançam/sincronizam o PSG até o tempo atual antes da escrita, enquanto o caminho Ares encaminha ao SN76489::write sem catch-up explícito nesse método. A fixture N02 12T volume-latch/DATA não estabelece clock ratio, fase interna ou edge física. O source audit está feito, mas a differential reproduzível de runtime permanece pendente. Não integrar PSG write nem clock mapping; manter operação BlockUnresolved até a evidência fechar.
