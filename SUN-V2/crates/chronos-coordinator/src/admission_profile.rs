@@ -158,6 +158,8 @@ struct EvidenceRef {
     profile: ProfileId,
     profile_revision: ProfileRevision,
     contract: ContractVersion,
+    device_family: DeviceFamilyId,
+    device_revision: DeviceRevision,
     operation: OperationId,
     observation_scenario: Option<&'static str>,
 }
@@ -330,6 +332,8 @@ fn validate_bindings(
             || binding.evidence.profile != key.profile
             || binding.evidence.profile_revision != key.revision
             || binding.evidence.contract != key.contract
+            || binding.evidence.device_family != binding.device_family
+            || binding.evidence.device_revision != binding.device_revision
             || binding.evidence.operation != binding.operation
             || binding.evidence.source_locator.is_empty()
             || binding.evidence.source_revision.is_empty()
@@ -393,6 +397,8 @@ mod tests {
         profile: PROFILE,
         profile_revision: REVISION,
         contract: CONTRACT,
+        device_family: FAMILY,
+        device_revision: DEVICE_REVISION,
         operation: OPERATION,
         observation_scenario: None,
     };
@@ -602,6 +608,34 @@ mod tests {
         assert_eq!(
             validate_bindings(KEY, &[observation_with_scenario]),
             Ok(())
+        );
+    }
+
+
+    #[test]
+    fn evidence_device_identity_must_match_the_bound_hardware_revision() {
+        let wrong_family = ParticipantBinding {
+            evidence: EvidenceRef {
+                device_family: DeviceFamilyId("other-device"),
+                ..FACT_EVIDENCE
+            },
+            ..BINDING
+        };
+        let wrong_revision = ParticipantBinding {
+            evidence: EvidenceRef {
+                device_revision: DeviceRevision::exact(2).unwrap(),
+                ..FACT_EVIDENCE
+            },
+            ..BINDING
+        };
+
+        assert_eq!(
+            validate_bindings(KEY, &[wrong_family]),
+            Err(AdmissionError::InvalidInput)
+        );
+        assert_eq!(
+            validate_bindings(KEY, &[wrong_revision]),
+            Err(AdmissionError::InvalidInput)
         );
     }
 
