@@ -1491,7 +1491,7 @@ mod tests {
     }
 
     #[test]
-    fn psg_n02_latch_write_commits_once_at_cpu_bridge_completion() {
+    fn psg_n02_out_c_r_burst_matches_accepted_six_write_fixture() {
         let cases = [
             (0x41, "sms1.psg.n02.tone0-volume-latch", 0x9F, 15),
             (0x51, "sms1.psg.n02.tone0-volume-data", 0x00, 0),
@@ -1557,6 +1557,49 @@ mod tests {
             assert_eq!(machine.current_time(), MachineTime::from_ticks(109));
             assert_eq!(machine.psg().attenuation()[0], 10);
         }
+    }
+
+    #[test]
+    fn psg_n02_fixture_token_is_consumed_after_one_operation() {
+        let context = context_with_exact_test_device();
+        let mut machine = synthetic_machine_with_context(
+            vec![0xED, 0x41, 0xED, 0x51],
+            0,
+            Z80Registers {
+                bc: 0x9F7F,
+                ..Z80Registers::default()
+            },
+            context,
+        );
+        let authorization = n02_test_authorization(
+            context,
+            "sms1.psg.n02.tone0-volume-latch",
+            0x9F7F,
+            context.z80_owner(),
+        );
+        run_authorized_psg_out(&mut machine, authorization, 0x9F7F, 0x9F, 0x41, 15);
+
+        machine.begin_instruction().unwrap();
+        for _ in 0..8 {
+            fixture_step_supported(&mut machine);
+        }
+        let before_time = machine.current_time();
+        assert!(matches!(
+            machine.bridge().cpu().next_action().unwrap(),
+            Z80Action::IoWrite(pins)
+                if pins.phase == sun_z80_core::IoCyclePhase::T1
+                    && pins.port_address == 0x9F7F
+                    && pins.data == 0x00
+        ));
+        assert_eq!(
+            fixture_step_supported(&mut machine),
+            MachineStepOutcome::BlockUnresolved {
+                reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
+            }
+        );
+        assert_eq!(machine.current_time(), before_time);
+        assert_eq!(machine.psg().latched_register(), 1);
+        assert_eq!(machine.psg().attenuation()[0], 15);
     }
 
     #[test]
