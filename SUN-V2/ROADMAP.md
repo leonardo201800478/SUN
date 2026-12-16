@@ -664,3 +664,12 @@ A08-5/A08-6 permanecem DEFERRED e não bloqueiam preparação de componentes que
 R4/N02 já aceitou somente cinco fixtures VDP readback/control e a sequência PSG 12T volume-latch/DATA. Esses resultados não provam edge física nem autorizam operações fora do escopo. Antes de conectar I/O VDP/PSG, fechar a lacuna de provenance no `CommitPlan` (`DeviceSpecific(u16)` sem binding a operação/dispositivo/profile/evidência). A proposta está em [BUS-A07_DEVICE_IO_COMMIT_AUTHORIZATION_DESIGN_20261216.md](docs/temporal-core/BUS_A07_DEVICE_IO_COMMIT_AUTHORIZATION_DESIGN_20261216.md).
 
 G0 PASS; G1 DEFERRED; G2 PARTIAL/OPEN; G3 sem máquina SMS composta; G4–G7 NOT RUN. Próximo incremento: revisar o contrato tipado e só então implementar em PR de código separada. Nenhuma ROM/gameplay antes de runtime SMS executável; não inferir clocks/ratios/fases/epochs/edges; UNKNOWN continua `BlockUnresolved`.
+
+
+## Reconciliação pós-PR #1775 — fronteira G1/G3 (16/12/2026)
+
+PR #1775 foi integrada por squash: PR HEAD `59de43621f6b3bacbf944b3c6010d6fec4a64eb9`, merge SHA `a6940d4e6f8f874f7eba630a2471071409bfca99`. CI PR #14629 / run `49897313459` concluiu SUCCESS no HEAD exato: classificação V2, higiene documental, pacote R3 exact-source e quality/unit Windows x64 passaram; jobs condicionais SKIPPED não são PASS. O CI pós-merge ainda não foi observado no merge SHA.
+
+**Interpretação normativa:** G1 é a validação ROM/gameplay e permanece DEFERRED até existir runtime SMS funcional/executável. G1 não bloqueia a implementação da primeira fatia G3. Até o runtime existir, limitar validação a testes unitários, integração entre subsistemas e fixtures sintéticas; não executar ROMs, gameplay ou capturas externas.
+
+**Próxima fatia G3:** composição `sun-sms-machine` com contexto ativo imutável e generation, integrando serialmente os crates existentes. G2 permanece PARTIAL/OPEN; nenhum registro de produção nem write VDP/PSG é liberado; UNKNOWN continua `BlockUnresolved`. G4–G7 permanecem NOT RUN. SG-1000 somente após estabilização SMS.
