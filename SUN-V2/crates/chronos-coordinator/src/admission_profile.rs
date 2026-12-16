@@ -1249,19 +1249,13 @@ mod tests {
         );
     }
 
-
     #[test]
     fn verified_frontier_blocks_an_undeclared_direct_owner() {
         let profile = verified_profile_with(BINDINGS_TWO);
         let progress = two_verified_progress(3, 6);
 
         assert_eq!(
-            calculate_verified_admission_frontier(
-                profile,
-                ParticipantId(99),
-                &progress,
-                None
-            ),
+            calculate_verified_admission_frontier(profile, ParticipantId(99), &progress, None),
             Err(AdmissionError::Blocked)
         );
     }
