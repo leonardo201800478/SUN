@@ -316,7 +316,7 @@ fn resolve_from_registry(
 
     let bindings = match definition.disposition {
         ClassDisposition::Unresolved => return Err(AdmissionError::Blocked),
-        ClassDisposition::Resolved(bindings) if bindings.is_empty() => {
+        ClassDisposition::Resolved([]) => {
             return Err(AdmissionError::Blocked);
         }
         ClassDisposition::Resolved(bindings) => bindings,
