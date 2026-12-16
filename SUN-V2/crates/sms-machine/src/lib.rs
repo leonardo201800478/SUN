@@ -789,6 +789,31 @@ mod tests {
     }
 
     #[test]
+    fn io_reads_remain_blocked_before_the_io_cycle_advances() {
+        let registers = Z80Registers {
+            a: 0x66,
+            ..Z80Registers::default()
+        };
+        let mut machine = synthetic_machine_with(vec![0xDB, 0xBE], 0, registers);
+        machine.begin_instruction().unwrap();
+        for _ in 0..7 {
+            assert!(matches!(
+                fixture_step(&mut machine),
+                MachineStepOutcome::TStateCompleted { .. }
+            ));
+        }
+        let before = machine.current_time();
+
+        assert_eq!(
+            fixture_step(&mut machine),
+            MachineStepOutcome::BlockUnresolved {
+                reason: MachineStepBlockReason::IoReadDecodeUnresolved,
+            }
+        );
+        assert_eq!(machine.current_time(), before);
+    }
+
+    #[test]
     fn temporal_horizon_stops_before_granting_the_next_tstate() {
         let mut machine = synthetic_machine();
         machine.begin_instruction().unwrap();
