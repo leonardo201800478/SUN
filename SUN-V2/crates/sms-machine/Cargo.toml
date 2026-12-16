@@ -8,6 +8,7 @@ publish = false
 [dependencies]
 sun-chronos-time = { path = "../chronos-time" }
 sun-z80-core = { path = "../z80-core" }
+sun-z80-bus-adapter = { path = "../z80-bus-adapter" }
 sun-z80-chronos-bridge = { path = "../z80-chronos-bridge" }
 sun-sms-memory = { path = "../sms-memory" }
 sun-sms-vdp = { path = "../sms-vdp" }
