@@ -223,7 +223,7 @@ mod tests {
 
     fn context() -> SmsMachineContext {
         SmsMachineContext::new(
-            ProfileIdentity::new(1, 1, 1).unwrap(),
+            ProfileIdentity::new("sms1-japan", 1, 1).unwrap(),
             DeviceModelIdentity::new("sms1-device-model", 1, 1).unwrap(),
             HardwareRevisionEvidence::Unknown,
             7,
@@ -289,7 +289,7 @@ mod tests {
 
     #[test]
     fn context_rejects_empty_hardware_revision_evidence() {
-        let profile = ProfileIdentity::new(1, 1, 1).unwrap();
+        let profile = ProfileIdentity::new("sms1-japan", 1, 1).unwrap();
         let device = DeviceModelIdentity::new("sms1-device-model", 1, 1).unwrap();
         assert_eq!(
             SmsMachineContext::new(
@@ -308,7 +308,7 @@ mod tests {
 
     #[test]
     fn context_rejects_zero_owner_and_generation() {
-        let profile = ProfileIdentity::new(1, 1, 1).unwrap();
+        let profile = ProfileIdentity::new("sms1-japan", 1, 1).unwrap();
         let device = DeviceModelIdentity::new("sms1-device-model", 1, 1).unwrap();
         assert_eq!(
             SmsMachineContext::new(profile, device, HardwareRevisionEvidence::Unknown, 0, 1),
