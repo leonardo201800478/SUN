@@ -1250,6 +1250,55 @@ mod tests {
     };
     const IO_FIXTURE_REGISTRY: &[ProfileDefinition] = &[IO_PROFILE_DEFINITION];
 
+    const IO_DUP_BINDINGS: &[ParticipantBinding] = &[IO_LATCH_BINDING, IO_LATCH_BINDING];
+    const IO_DUP_CLASSES: &[ClassAdmissionDefinition] = &[ClassAdmissionDefinition {
+        class: AdmissionClass::DeviceIoCommit,
+        disposition: ClassDisposition::Resolved(IO_DUP_BINDINGS),
+    }];
+    const IO_DUP_PROFILE: ProfileDefinition = ProfileDefinition {
+        key: IO_KEY,
+        classes: IO_DUP_CLASSES,
+    };
+    const IO_DUP_REGISTRY: &[ProfileDefinition] = &[IO_DUP_PROFILE];
+
+    const IO_OTHER_DEVICE: DeviceIdentity =
+        DeviceIdentity::new("sms1-vdp", DeviceRevision::Exact(1));
+    const IO_DATA_EVIDENCE_OTHER_DEVICE: EvidenceRef = EvidenceRef {
+        device: IO_OTHER_DEVICE,
+        ..IO_DATA_EVIDENCE
+    };
+    const IO_DATA_BINDING_OTHER_DEVICE: ParticipantBinding = ParticipantBinding {
+        device: IO_OTHER_DEVICE,
+        evidence: IO_DATA_EVIDENCE_OTHER_DEVICE,
+        ..IO_DATA_BINDING
+    };
+    const IO_CONFLICT_BINDINGS: &[ParticipantBinding] =
+        &[IO_LATCH_BINDING, IO_DATA_BINDING_OTHER_DEVICE];
+    const IO_CONFLICT_CLASSES: &[ClassAdmissionDefinition] = &[ClassAdmissionDefinition {
+        class: AdmissionClass::DeviceIoCommit,
+        disposition: ClassDisposition::Resolved(IO_CONFLICT_BINDINGS),
+    }];
+    const IO_CONFLICT_PROFILE: ProfileDefinition = ProfileDefinition {
+        key: IO_KEY,
+        classes: IO_CONFLICT_CLASSES,
+    };
+    const IO_CONFLICT_REGISTRY: &[ProfileDefinition] = &[IO_CONFLICT_PROFILE];
+
+    const IO_CLOCK_BINDING: ParticipantBinding = ParticipantBinding {
+        clock_conversion: Some(CLOCK_CONVERSION),
+        ..IO_LATCH_BINDING
+    };
+    const IO_CLOCK_BINDINGS: &[ParticipantBinding] = &[IO_CLOCK_BINDING];
+    const IO_CLOCK_CLASSES: &[ClassAdmissionDefinition] = &[ClassAdmissionDefinition {
+        class: AdmissionClass::DeviceIoCommit,
+        disposition: ClassDisposition::Resolved(IO_CLOCK_BINDINGS),
+    }];
+    const IO_CLOCK_PROFILE: ProfileDefinition = ProfileDefinition {
+        key: IO_KEY,
+        classes: IO_CLOCK_CLASSES,
+    };
+    const IO_CLOCK_REGISTRY: &[ProfileDefinition] = &[IO_CLOCK_PROFILE];
+
     fn verified_io_profile() -> VerifiedAdmissionProfile {
         resolve_from_registry(IO_FIXTURE_REGISTRY, IO_KEY, AdmissionClass::DeviceIoCommit).unwrap()
     }
