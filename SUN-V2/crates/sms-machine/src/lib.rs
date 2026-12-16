@@ -418,10 +418,10 @@ impl SmsMachine {
         {
             // Existing software transaction-completion boundary; no physical
             // WR edge or sub-T-state timing is inferred here.
-            let receipt = self
-                .bridge
+            let (bridge, memory) = (&mut self.bridge, &mut self.memory);
+            let receipt = bridge
                 .commit_write_infallible(grant, effect_id, || {
-                    let _ = self.memory.write(address, value);
+                    let _ = memory.write(address, value);
                 })
                 .map_err(|error| match error {
                     CommitError::Transaction(error) => SmsMachineError::MemoryCommit(error),
