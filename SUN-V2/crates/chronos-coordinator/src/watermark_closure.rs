@@ -83,10 +83,10 @@ impl VerifiedParticipantClosure {
 
 #[cfg(test)]
 #[derive(Debug, Clone, Copy)]
-struct SyntheticClosureFixture;
+pub(crate) struct SyntheticClosureFixture;
 
 #[cfg(test)]
-fn issue_synthetic_closure(
+pub(crate) fn issue_synthetic_closure(
     profile: AdmissionProfileKey,
     participant: ParticipantId,
     timeline: TimelineId,
