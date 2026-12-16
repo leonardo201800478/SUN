@@ -15,11 +15,7 @@ pub struct WatermarkManifestVersion(u32);
 impl WatermarkManifestVersion {
     /// Creates a non-zero manifest format version.
     pub const fn new(value: u32) -> Option<Self> {
-        if value == 0 {
-            None
-        } else {
-            Some(Self(value))
-        }
+        if value == 0 { None } else { Some(Self(value)) }
     }
 
     pub const fn get(self) -> u32 {
@@ -85,7 +81,11 @@ impl CausalScopeReference {
         revision: CausalScopeRevision,
         disposition: CausalScopeDisposition,
     ) -> Self {
-        Self { id, revision, disposition }
+        Self {
+            id,
+            revision,
+            disposition,
+        }
     }
 
     pub const fn id(self) -> CausalScopeId {
@@ -170,7 +170,9 @@ impl<'a> WatermarkManifestDefinition<'a> {
     }
 
     /// Validates structure without granting trust or production authority.
-    pub fn validate(self) -> Result<StructurallyValidatedWatermarkManifest<'a>, WatermarkManifestError> {
+    pub fn validate(
+        self,
+    ) -> Result<StructurallyValidatedWatermarkManifest<'a>, WatermarkManifestError> {
         if self.disposition == WatermarkManifestDisposition::Unresolved
             || self.participants.is_empty()
             || self.causal_scope.disposition == CausalScopeDisposition::Unresolved
@@ -344,7 +346,11 @@ mod tests {
 
     #[test]
     fn duplicate_participant_identity_is_invalid() {
-        let participants = [ParticipantId::new(11), ParticipantId::new(29), ParticipantId::new(11)];
+        let participants = [
+            ParticipantId::new(11),
+            ParticipantId::new(29),
+            ParticipantId::new(11),
+        ];
         assert_eq!(
             manifest(
                 &participants,
