@@ -226,7 +226,23 @@ impl SmsMachine {
         constraints: AdvanceConstraints,
         wait_input: Option<WaitSampleInput>,
     ) -> Result<MachineStepOutcome, SmsMachineError> {
-        self.step_tstate_internal(constraints, wait_input, true)
+        self.step_tstate_internal(constraints, wait_input, true, None)
+    }
+
+    /// Execute a T-state with an opaque I/O-write authorization.
+    ///
+    /// The only currently accepted operation is the R4/N02 SMS1 Tone-0
+    /// volume-latch/DATA sequence on ports 007E/007F. The token is checked
+    /// against the immutable active profile, hardware identity, software
+    /// model, owner, operation and exact port. The production registry remains
+    /// empty; test fixtures are available only through a non-default dev feature.
+    pub fn step_tstate_with_io_commit_authorization(
+        &mut self,
+        constraints: AdvanceConstraints,
+        wait_input: Option<WaitSampleInput>,
+        authorization: Option<IoCommitAuthorization>,
+    ) -> Result<MachineStepOutcome, SmsMachineError> {
+        self.step_tstate_internal(constraints, wait_input, true, authorization)
     }
 
     /// Read-only variant retained for callers that must not commit RAM writes.
@@ -235,7 +251,7 @@ impl SmsMachine {
         constraints: AdvanceConstraints,
         wait_input: Option<WaitSampleInput>,
     ) -> Result<MachineStepOutcome, SmsMachineError> {
-        self.step_tstate_internal(constraints, wait_input, false)
+        self.step_tstate_internal(constraints, wait_input, false, None)
     }
 
     fn step_tstate_internal(
@@ -243,6 +259,7 @@ impl SmsMachine {
         constraints: AdvanceConstraints,
         wait_input: Option<WaitSampleInput>,
         allow_system_ram_write: bool,
+        io_write_authorization: Option<IoCommitAuthorization>,
     ) -> Result<MachineStepOutcome, SmsMachineError> {
         let action = self
             .bridge
