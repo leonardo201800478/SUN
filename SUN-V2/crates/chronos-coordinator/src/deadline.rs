@@ -1321,7 +1321,6 @@ mod tests {
 
         let mut claimed = DeadlineBook::new(4, 4, 4);
         let claimed_item = registration(1, 3, 1, 10);
-        let claimed_id = claimed_item.deadline.identity;
         claimed.publish(claimed_item).unwrap();
         claimed.claim_at(target, claim_permit(10)).unwrap();
         assert_eq!(
