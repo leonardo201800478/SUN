@@ -21,6 +21,7 @@ name = "sun-chronos-coordinator"
 version = "0.1.0"
 dependencies = [
  "sun-chronos-time",
+ "sun-device-contracts",
 ]
 
 [[package]]
