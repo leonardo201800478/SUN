@@ -3,7 +3,7 @@
 //! The production registry intentionally contains no SMS entries. A profile
 //! can be resolved only from coordinator-owned definitions; callers can select
 //! a key but cannot provide or mutate trusted participant declarations.
-//! Clock conversion and profile-bound progress remain a separate A07 step.
+//! Profile-bound progress verification is separate from A(E) routing and mutation.
 
 use crate::{AdmissionClass, AdmissionError, ProgressConversionError};
 use sun_chronos_time::{ClockDomain, ClockDomainSnapshot, ClockError, ClockRatio, MachineTime};
@@ -365,8 +365,8 @@ impl VerifiedParticipantProgress {
 
 /// Opaque result of a successful coordinator-owned registry lookup.
 ///
-/// Its fields and construction remain private. This type is not yet consumed by
-/// A(E); profile-bound progress/conversion provenance is the next A07 increment.
+/// Its fields and construction remain private. A(E) routing and operation-specific
+/// proof-token issuance through this profile remain separate A07 work.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct VerifiedAdmissionProfile {
     key: AdmissionProfileKey,
@@ -669,6 +669,312 @@ mod tests {
         key: KEY,
         classes: CLASSES,
     }];
+
+    fn verified_profile_with(
+        bindings: &'static [ParticipantBinding],
+    ) -> VerifiedAdmissionProfile {
+        VerifiedAdmissionProfile {
+            key: KEY,
+            class: AdmissionClass::DeadlineCancel,
+            bindings,
+        }
+    }
+
+    fn clock_snapshot(ratio: ClockRatio, end: u128) -> ClockDomainSnapshot {
+        let mut clock = ClockDomain::new(ratio, MachineTime::ZERO);
+        clock.advance_to(MachineTime::from_ticks(end)).unwrap();
+        clock.snapshot()
+    }
+
+    const NO_RATIO_CONVERSION: ClockConversionDefinition = ClockConversionDefinition {
+        ratio: None,
+        ..CLOCK_CONVERSION
+    };
+    const NO_PHASE_CONVERSION: ClockConversionDefinition = ClockConversionDefinition {
+        initial_phase: None,
+        ..CLOCK_CONVERSION
+    };
+    const NO_EPOCH_CONVERSION: ClockConversionDefinition = ClockConversionDefinition {
+        registration_start: None,
+        ..CLOCK_CONVERSION
+    };
+    const DIFFERENT_RATIO: ClockRatio = match ClockRatio::new(3, 2) {
+        Ok(ratio) => ratio,
+        Err(_) => panic!("fixture ratio must be valid"),
+    };
+    const DIFFERENT_RATIO_CONVERSION: ClockConversionDefinition = ClockConversionDefinition {
+        ratio: Some(DIFFERENT_RATIO),
+        ..CLOCK_CONVERSION
+    };
+    const OVERFLOW_RATIO: ClockRatio = match ClockRatio::new(u64::MAX, 1) {
+        Ok(ratio) => ratio,
+        Err(_) => panic!("fixture ratio must be valid"),
+    };
+    const OVERFLOW_CONVERSION: ClockConversionDefinition = ClockConversionDefinition {
+        ratio: Some(OVERFLOW_RATIO),
+        ..CLOCK_CONVERSION
+    };
+
+    const NO_RATIO_BINDING: ParticipantBinding = ParticipantBinding {
+        clock_conversion: Some(NO_RATIO_CONVERSION),
+        ..BINDING
+    };
+    const NO_PHASE_BINDING: ParticipantBinding = ParticipantBinding {
+        clock_conversion: Some(NO_PHASE_CONVERSION),
+        ..BINDING
+    };
+    const NO_EPOCH_BINDING: ParticipantBinding = ParticipantBinding {
+        clock_conversion: Some(NO_EPOCH_CONVERSION),
+        ..BINDING
+    };
+    const DIFFERENT_RATIO_BINDING: ParticipantBinding = ParticipantBinding {
+        clock_conversion: Some(DIFFERENT_RATIO_CONVERSION),
+        ..BINDING
+    };
+    const OVERFLOW_BINDING: ParticipantBinding = ParticipantBinding {
+        clock_conversion: Some(OVERFLOW_CONVERSION),
+        ..BINDING
+    };
+    const NO_RATIO_BINDINGS: &[ParticipantBinding] = &[NO_RATIO_BINDING];
+    const NO_PHASE_BINDINGS: &[ParticipantBinding] = &[NO_PHASE_BINDING];
+    const NO_EPOCH_BINDINGS: &[ParticipantBinding] = &[NO_EPOCH_BINDING];
+    const DIFFERENT_RATIO_BINDINGS: &[ParticipantBinding] = &[DIFFERENT_RATIO_BINDING];
+    const OVERFLOW_BINDINGS: &[ParticipantBinding] = &[OVERFLOW_BINDING];
+
+
+    #[test]
+    fn verified_progress_preserves_profile_participant_and_conversion_provenance() {
+        let snapshot = clock_snapshot(FIXTURE_RATIO, 3);
+        let progress = verify_participant_progress(
+            verified_profile_with(BINDINGS),
+            PARTICIPANT,
+            SOURCE_DOMAIN,
+            TIMELINE,
+            CONVERSION,
+            snapshot,
+        )
+        .unwrap();
+
+        assert_eq!(progress.profile(), KEY);
+        assert_eq!(progress.participant(), PARTICIPANT);
+        assert_eq!(progress.operation(), OPERATION);
+        assert_eq!(progress.conversion(), CONVERSION);
+        assert_eq!(progress.source_domain(), SOURCE_DOMAIN);
+        assert_eq!(progress.target_timeline(), TIMELINE);
+        assert_eq!(progress.local_cycles(), 2);
+        assert_eq!(progress.common_progress(), MachineTime::from_ticks(3));
+        assert_eq!(progress.residual_phase(), 0);
+        assert_eq!(progress.provenance_digest(), FACT_EVIDENCE.digest);
+    }
+
+    #[test]
+    fn progress_from_an_undeclared_participant_is_rejected() {
+        assert_eq!(
+            verify_participant_progress(
+                verified_profile_with(BINDINGS),
+                ParticipantId(99),
+                SOURCE_DOMAIN,
+                TIMELINE,
+                CONVERSION,
+                clock_snapshot(FIXTURE_RATIO, 3),
+            ),
+            Err(AdmissionError::InvalidInput)
+        );
+    }
+
+    #[test]
+    fn progress_rejects_wrong_source_timeline_or_conversion_identity() {
+        let profile = verified_profile_with(BINDINGS);
+        let snapshot = clock_snapshot(FIXTURE_RATIO, 3);
+
+        assert_eq!(
+            verify_participant_progress(
+                profile,
+                PARTICIPANT,
+                ClockDomainId("other-source"),
+                TIMELINE,
+                CONVERSION,
+                snapshot,
+            ),
+            Err(AdmissionError::InvalidInput)
+        );
+        assert_eq!(
+            verify_participant_progress(
+                profile,
+                PARTICIPANT,
+                SOURCE_DOMAIN,
+                TimelineId("other-timeline"),
+                CONVERSION,
+                snapshot,
+            ),
+            Err(AdmissionError::InvalidInput)
+        );
+        assert_eq!(
+            verify_participant_progress(
+                profile,
+                PARTICIPANT,
+                SOURCE_DOMAIN,
+                TIMELINE,
+                ConversionId("other-conversion"),
+                snapshot,
+            ),
+            Err(AdmissionError::InvalidInput)
+        );
+    }
+
+    #[test]
+    fn missing_ratio_phase_or_registration_epoch_blocks_progress() {
+        for bindings in [NO_RATIO_BINDINGS, NO_PHASE_BINDINGS, NO_EPOCH_BINDINGS] {
+            assert_eq!(
+                verify_participant_progress(
+                    verified_profile_with(bindings),
+                    PARTICIPANT,
+                    SOURCE_DOMAIN,
+                    TIMELINE,
+                    CONVERSION,
+                    clock_snapshot(FIXTURE_RATIO, 3),
+                ),
+                Err(AdmissionError::Blocked)
+            );
+        }
+    }
+
+    #[test]
+    fn snapshot_ratio_mismatch_is_indeterminate_not_reinterpreted() {
+        assert_eq!(
+            verify_participant_progress(
+                verified_profile_with(DIFFERENT_RATIO_BINDINGS),
+                PARTICIPANT,
+                SOURCE_DOMAIN,
+                TIMELINE,
+                CONVERSION,
+                clock_snapshot(FIXTURE_RATIO, 3),
+            ),
+            Err(AdmissionError::IndeterminateCausalOrder {
+                owner: PARTICIPANT.get(),
+                reason: ProgressConversionError::ProfileMismatch,
+            })
+        );
+    }
+
+    #[test]
+    fn stale_initial_phase_and_registration_epoch_are_indeterminate() {
+        let phase_snapshot = ClockDomain::with_phase(
+            FIXTURE_RATIO,
+            MachineTime::ZERO,
+            1,
+        )
+        .unwrap()
+        .snapshot();
+        assert_eq!(
+            verify_participant_progress(
+                verified_profile_with(BINDINGS),
+                PARTICIPANT,
+                SOURCE_DOMAIN,
+                TIMELINE,
+                CONVERSION,
+                phase_snapshot,
+            ),
+            Err(AdmissionError::IndeterminateCausalOrder {
+                owner: PARTICIPANT.get(),
+                reason: ProgressConversionError::ProfileMismatch,
+            })
+        );
+
+        let epoch_snapshot = clock_snapshot(FIXTURE_RATIO, 3);
+        let wrong_epoch = ClockDomain::new(FIXTURE_RATIO, MachineTime::from_ticks(1)).snapshot();
+        assert_ne!(epoch_snapshot.registration_start, wrong_epoch.registration_start);
+        assert_eq!(
+            verify_participant_progress(
+                verified_profile_with(BINDINGS),
+                PARTICIPANT,
+                SOURCE_DOMAIN,
+                TIMELINE,
+                CONVERSION,
+                wrong_epoch,
+            ),
+            Err(AdmissionError::IndeterminateCausalOrder {
+                owner: PARTICIPANT.get(),
+                reason: ProgressConversionError::ProfileMismatch,
+            })
+        );
+    }
+
+    #[test]
+    fn inconsistent_clock_history_is_indeterminate() {
+        let mut snapshot = clock_snapshot(FIXTURE_RATIO, 3);
+        snapshot.total_cycles = 99;
+
+        assert_eq!(
+            verify_participant_progress(
+                verified_profile_with(BINDINGS),
+                PARTICIPANT,
+                SOURCE_DOMAIN,
+                TIMELINE,
+                CONVERSION,
+                snapshot,
+            ),
+            Err(AdmissionError::IndeterminateCausalOrder {
+                owner: PARTICIPANT.get(),
+                reason: ProgressConversionError::InvalidClockHistory,
+            })
+        );
+    }
+
+    #[test]
+    fn conversion_overflow_is_indeterminate_and_never_returns_partial_progress() {
+        let mut snapshot = ClockDomain::new(OVERFLOW_RATIO, MachineTime::ZERO).snapshot();
+        snapshot.time = MachineTime::from_ticks(u128::MAX);
+
+        assert_eq!(
+            verify_participant_progress(
+                verified_profile_with(OVERFLOW_BINDINGS),
+                PARTICIPANT,
+                SOURCE_DOMAIN,
+                TIMELINE,
+                CONVERSION,
+                snapshot,
+            ),
+            Err(AdmissionError::IndeterminateCausalOrder {
+                owner: PARTICIPANT.get(),
+                reason: ProgressConversionError::Overflow,
+            })
+        );
+    }
+
+    #[test]
+    fn verified_progress_is_invariant_under_permitted_clock_chunking() {
+        let mut whole = ClockDomain::new(FIXTURE_RATIO, MachineTime::ZERO);
+        whole.advance_to(MachineTime::from_ticks(12)).unwrap();
+
+        let mut chunks = ClockDomain::new(FIXTURE_RATIO, MachineTime::ZERO);
+        chunks.advance_to(MachineTime::from_ticks(4)).unwrap();
+        chunks.advance_to(MachineTime::from_ticks(7)).unwrap();
+        chunks.advance_to(MachineTime::from_ticks(12)).unwrap();
+
+        assert_eq!(whole.snapshot(), chunks.snapshot());
+
+        let whole_progress = verify_participant_progress(
+            verified_profile_with(BINDINGS),
+            PARTICIPANT,
+            SOURCE_DOMAIN,
+            TIMELINE,
+            CONVERSION,
+            whole.snapshot(),
+        )
+        .unwrap();
+        let chunked_progress = verify_participant_progress(
+            verified_profile_with(BINDINGS),
+            PARTICIPANT,
+            SOURCE_DOMAIN,
+            TIMELINE,
+            CONVERSION,
+            chunks.snapshot(),
+        )
+        .unwrap();
+
+        assert_eq!(whole_progress, chunked_progress);
+    }
 
     #[test]
     fn production_registry_has_no_authoritative_sms_profile() {
