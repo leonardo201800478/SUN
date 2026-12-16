@@ -8,19 +8,28 @@
 //! RAM writes. Cartridge/mapper writes, SMS I/O, VDP/PSG advancement, and
 //! executable/game-compatible runtime claims remain blocked or deferred.
 
+use core::convert::Infallible;
 use core::fmt;
 
-use sun_bus_core::{CommitError, TransactionError, WaitSource};
+use sun_bus_core::{
+    BusBoundary, CommitError, CommitPlan, EvidenceClass as BusEvidenceClass, TransactionError,
+    WaitSource,
+};
 use sun_chronos_coordinator::{AdvanceConstraints, AdvancePlan};
 use sun_chronos_time::{ClockDomain, MachineTime};
-use sun_device_contracts::{DeviceIdentity, ProfileIdentity};
+use sun_device_contracts::{
+    CompatibilityBoundary, DeviceIdentity, EvidenceClass as DeviceEvidenceClass,
+    EvidenceReviewDisposition, IoCommitAuthorization, IoCommitRendezvous, IoDirection,
+    ProfileIdentity,
+};
 use sun_sms_memory::{BusRead, SYSTEM_RAM_MIRROR_END, SYSTEM_RAM_START, SmsMemory};
-use sun_sms_psg::SmsPsg;
+use sun_sms_psg::{PsgRegister, PsgWriteEffect, SmsPsg};
 use sun_sms_vdp::SmsVdp;
 use sun_z80_bus_adapter::Z80BusAdapter;
 use sun_z80_chronos_bridge::{BridgeError, GrantDecision, Z80ChronosBridge};
 use sun_z80_core::{
-    M1Phase, MemoryReadPhase, MemoryWritePhase, Z80, Z80Action, Z80Registers, Z80TStateInput,
+    IoCyclePhase, M1Phase, MemoryReadPhase, MemoryWritePhase, Z80, Z80Action, Z80Registers,
+    Z80TStateInput,
 };
 
 /// Identity of the implemented software device model, not physical silicon.
