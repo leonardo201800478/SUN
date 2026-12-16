@@ -17,6 +17,9 @@ pub use admission_profile::*;
 mod watermark_manifest;
 pub use watermark_manifest::*;
 
+mod watermark_closure;
+pub use watermark_closure::*;
+
 mod deadline;
 pub use deadline::*;
 
