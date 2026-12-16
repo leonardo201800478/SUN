@@ -14,9 +14,9 @@ use sun_chronos_time::ClockDomain;
 use sun_sms_memory::SmsMemory;
 use sun_sms_psg::SmsPsg;
 use sun_sms_vdp::SmsVdp;
+use sun_z80_bus_adapter::Z80BusAdapter;
 use sun_z80_chronos_bridge::Z80ChronosBridge;
 use sun_z80_core::{Z80, Z80Registers};
-use sun_z80_bus_adapter::Z80BusAdapter;
 
 /// Stable identity of the selected software compatibility profile.
 ///
@@ -30,16 +30,30 @@ pub struct MachineProfileIdentity {
 }
 
 impl MachineProfileIdentity {
-    pub const fn new(key: u64, revision: u32, contract_revision: u32) -> Result<Self, ContextError> {
+    pub const fn new(
+        key: u64,
+        revision: u32,
+        contract_revision: u32,
+    ) -> Result<Self, ContextError> {
         if key == 0 || revision == 0 || contract_revision == 0 {
             return Err(ContextError::InvalidProfileIdentity);
         }
-        Ok(Self { key, revision, contract_revision })
+        Ok(Self {
+            key,
+            revision,
+            contract_revision,
+        })
     }
 
-    pub const fn key(self) -> u64 { self.key }
-    pub const fn revision(self) -> u32 { self.revision }
-    pub const fn contract_revision(self) -> u32 { self.contract_revision }
+    pub const fn key(self) -> u64 {
+        self.key
+    }
+    pub const fn revision(self) -> u32 {
+        self.revision
+    }
+    pub const fn contract_revision(self) -> u32 {
+        self.contract_revision
+    }
 }
 
 /// Identity of the implemented software device model, not physical silicon.
@@ -77,7 +91,10 @@ impl HardwareRevisionEvidence {
         if family_key == 0 || revision_key == 0 {
             return Err(ContextError::InvalidHardwareRevisionEvidence);
         }
-        Ok(Self::Known { family_key, revision_key })
+        Ok(Self::Known {
+            family_key,
+            revision_key,
+        })
     }
 }
 
@@ -120,7 +137,10 @@ impl SmsMachineContext {
         z80_owner: u64,
         generation: u64,
     ) -> Result<Self, ContextError> {
-        if let HardwareRevisionEvidence::Known { family_key, revision_key } = hardware_revision
+        if let HardwareRevisionEvidence::Known {
+            family_key,
+            revision_key,
+        } = hardware_revision
             && (family_key == 0 || revision_key == 0)
         {
             return Err(ContextError::InvalidHardwareRevisionEvidence);
@@ -131,14 +151,30 @@ impl SmsMachineContext {
         if generation == 0 {
             return Err(ContextError::ZeroMachineGeneration);
         }
-        Ok(Self { profile, device_model, hardware_revision, z80_owner, generation })
+        Ok(Self {
+            profile,
+            device_model,
+            hardware_revision,
+            z80_owner,
+            generation,
+        })
     }
 
-    pub const fn profile(self) -> MachineProfileIdentity { self.profile }
-    pub const fn device_model(self) -> DeviceModelIdentity { self.device_model }
-    pub const fn hardware_revision(self) -> HardwareRevisionEvidence { self.hardware_revision }
-    pub const fn z80_owner(self) -> u64 { self.z80_owner }
-    pub const fn generation(self) -> u64 { self.generation }
+    pub const fn profile(self) -> MachineProfileIdentity {
+        self.profile
+    }
+    pub const fn device_model(self) -> DeviceModelIdentity {
+        self.device_model
+    }
+    pub const fn hardware_revision(self) -> HardwareRevisionEvidence {
+        self.hardware_revision
+    }
+    pub const fn z80_owner(self) -> u64 {
+        self.z80_owner
+    }
+    pub const fn generation(self) -> u64 {
+        self.generation
+    }
 }
 
 /// First composition root for the SMS vertical slice.
@@ -169,17 +205,33 @@ impl SmsMachine {
         let adapter = Z80BusAdapter::new(context.z80_owner, context.generation);
         let bridge = Z80ChronosBridge::new(clock, cpu, adapter);
 
-        Self { context, bridge, memory, vdp, psg }
+        Self {
+            context,
+            bridge,
+            memory,
+            vdp,
+            psg,
+        }
     }
 
-    pub const fn context(&self) -> SmsMachineContext { self.context }
+    pub const fn context(&self) -> SmsMachineContext {
+        self.context
+    }
     pub const fn current_time(&self) -> sun_chronos_time::MachineTime {
         self.bridge.current_time()
     }
-    pub const fn bridge(&self) -> &Z80ChronosBridge { &self.bridge }
-    pub const fn memory(&self) -> &SmsMemory { &self.memory }
-    pub const fn vdp(&self) -> &SmsVdp { &self.vdp }
-    pub const fn psg(&self) -> &SmsPsg { &self.psg }
+    pub const fn bridge(&self) -> &Z80ChronosBridge {
+        &self.bridge
+    }
+    pub const fn memory(&self) -> &SmsMemory {
+        &self.memory
+    }
+    pub const fn vdp(&self) -> &SmsVdp {
+        &self.vdp
+    }
+    pub const fn psg(&self) -> &SmsPsg {
+        &self.psg
+    }
 }
 
 #[cfg(test)]
@@ -188,10 +240,10 @@ mod tests {
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
     use sun_sms_memory::{Cartridge, MemoryControl, SYSTEM_RAM_BYTES};
     use sun_sms_psg::{
-        NoiseClockModel, NoiseDividerWritePolicy, SmsPsgSnapshotV1,
-        Tone2NoiseClockPolicy, ToneCounterWritePolicy,
+        NoiseClockModel, NoiseDividerWritePolicy, SmsPsgSnapshotV1, Tone2NoiseClockPolicy,
+        ToneCounterWritePolicy,
     };
-    use sun_sms_vdp::{SmsVdpInitialState, CRAM_BYTES, REGISTER_COUNT, VRAM_BYTES};
+    use sun_sms_vdp::{CRAM_BYTES, REGISTER_COUNT, SmsVdpInitialState, VRAM_BYTES};
 
     fn context() -> SmsMachineContext {
         SmsMachineContext::new(
@@ -200,7 +252,8 @@ mod tests {
             HardwareRevisionEvidence::Unknown,
             7,
             3,
-        ).unwrap()
+        )
+        .unwrap()
     }
 
     fn synthetic_machine() -> SmsMachine {
@@ -227,7 +280,8 @@ mod tests {
             sprite_overflow: false,
             sprite_collision: false,
             line_counter: 0,
-        }).unwrap();
+        })
+        .unwrap();
         let psg = SmsPsg::new(SmsPsgSnapshotV1 {
             tone_periods: [1; 3],
             attenuation: [15; 4],
@@ -264,7 +318,10 @@ mod tests {
             SmsMachineContext::new(
                 profile,
                 device,
-                HardwareRevisionEvidence::Known { family_key: 1, revision_key: 0 },
+                HardwareRevisionEvidence::Known {
+                    family_key: 1,
+                    revision_key: 0,
+                },
                 7,
                 3,
             ),
