@@ -119,6 +119,13 @@ pub struct AdmittedCancellation {
 }
 
 impl AdmittedCancellation {
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "production construction remains staged until verified operation-specific token issuance"
+        )
+    )]
     pub(crate) const fn new(
         identity: TemporalIdentity,
         at: MachineTime,

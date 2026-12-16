@@ -10,6 +10,7 @@
 //! replacement tokens are issued only after the complete-set A(E) preflight;
 //! this module does not select an agenda or enable unrelated blocked operations.
 
+#[cfg(test)]
 use crate::{AdmittedCancellation, TemporalIdentity};
 use sun_chronos_time::MachineTime;
 
@@ -217,6 +218,7 @@ pub fn calculate_admission_frontier(
     })
 }
 
+#[cfg(test)]
 fn admit_deadline_mutation(
     input: AdmissionInput<'_>,
     expected_class: AdmissionClass,
@@ -239,13 +241,7 @@ fn admit_deadline_mutation(
 /// Admit a cancellation only when its causal instant is strictly later than
 /// A(E) for the complete profile-declared `deadline_cancel` participant set.
 /// The returned proof can be consumed by `DeadlineBook::request_cancel`.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "token issuance remains internal until BUS-A07 profile provenance is wired"
-    )
-)]
+#[cfg(test)]
 pub(crate) fn admit_deadline_cancellation(
     input: AdmissionInput<'_>,
     identity: TemporalIdentity,
@@ -263,13 +259,7 @@ pub(crate) fn admit_deadline_cancellation(
 
 /// Admit a replacement using the independent profile-declared
 /// `deadline_replace` participant set; it does not compose cancel/publish sets.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "token issuance remains internal until BUS-A07 profile provenance is wired"
-    )
-)]
+#[cfg(test)]
 pub(crate) fn admit_deadline_replacement(
     input: AdmissionInput<'_>,
     identity: TemporalIdentity,
