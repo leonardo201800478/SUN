@@ -972,6 +972,36 @@ mod tests {
             .unwrap()
     }
 
+    fn run_next_io_instruction_with_authorization(
+        machine: &mut SmsMachine,
+        authorization: IoCommitAuthorization,
+    ) -> (MachineTime, u64) {
+        machine.begin_instruction().unwrap();
+        let mut io_start = None;
+        let mut transaction_id = None;
+        loop {
+            let action = machine.bridge().cpu().next_action().unwrap();
+            if let Z80Action::IoWrite(pins) = action {
+                if pins.phase == IoCyclePhase::T1 {
+                    io_start = Some(machine.current_time());
+                    transaction_id = Some(pins.transaction_id);
+                }
+            }
+            match fixture_step_with_io_authorization(machine, authorization) {
+                MachineStepOutcome::InstructionBoundary { opcode } => {
+                    machine.acknowledge_instruction_boundary().unwrap();
+                    let _ = opcode;
+                    return (io_start.unwrap(), transaction_id.unwrap());
+                }
+                MachineStepOutcome::BlockUnresolved { reason } => {
+                    panic!("N02 PSG fixture write blocked: {reason:?}");
+                }
+                MachineStepOutcome::TStateCompleted { .. } => {}
+                other => panic!("unexpected N02 PSG step outcome: {other:?}"),
+            }
+        }
+    }
+
     #[test]
     fn context_keeps_physical_revision_unknown_without_inference() {
         let ctx = context();
