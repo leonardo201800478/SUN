@@ -376,7 +376,7 @@ impl SmsMachine {
                 });
             }
             Z80Action::InstructionBoundary { .. } => unreachable!("handled above"),
-            };
+        };
 
         #[cfg(test)]
         let io_write_commit_plan = match action {
