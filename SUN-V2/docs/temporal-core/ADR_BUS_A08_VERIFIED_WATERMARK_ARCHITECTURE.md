@@ -1,11 +1,11 @@
 # ADR — BUS-A08: arquitetura do watermark causal verificado
 
-**Data:** 2026-12-16  
-**Status:** PROPOSTA DECISION-READY — AGUARDA REVISÃO/ACEITE DO RESPONSÁVEL  
-**Gate:** G2 PARTIAL/OPEN  
-**Baseline:** R1 v0.3.22 aprovado; R5 / Modelo F aprovado; execução inicial serial  
-**Branch:** `docs/bus-a08-verified-watermark-adr-20261216`  
-**Base SHA:** `cbe8068f6bce1791165bb249c8eaa3bdd062f7f5`  
+**Data:** 2026-12-16
+**Status:** PROPOSTA DECISION-READY — AGUARDA REVISÃO/ACEITE DO RESPONSÁVEL
+**Gate:** G2 PARTIAL/OPEN
+**Baseline:** R1 v0.3.22 aprovado; R5 / Modelo F aprovado; execução inicial serial
+**Branch:** `docs/bus-a08-verified-watermark-adr-20261216`
+**Base SHA:** `cbe8068f6bce1791165bb249c8eaa3bdd062f7f5`
 **Escopo desta ADR:** decisão arquitetural e contratos; somente documentação. Nenhuma API, estrutura de runtime, participante SMS ou operação é habilitada por este documento.
 
 > **Disposição:** esta ADR propõe decisões de arquitetura para revisão do responsável. Não altera R1, não fecha BUS-A06/BUS-A08, não declara G0 revalidado no HEAD atual e não autoriza implementação de produção. Até o aceite explícito e os gates aplicáveis, watermark global permanece ausente/UNKNOWN e operações dependentes permanecem `BlockUnresolved`.
