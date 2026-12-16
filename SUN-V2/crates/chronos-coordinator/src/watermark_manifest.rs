@@ -15,7 +15,11 @@ pub struct WatermarkManifestVersion(u32);
 impl WatermarkManifestVersion {
     /// Creates a non-zero manifest format version.
     pub const fn new(value: u32) -> Option<Self> {
-        if value == 0 { None } else { Some(Self(value)) }
+        if value == 0 {
+            None
+        } else {
+            Some(Self(value))
+        }
     }
 
     pub const fn get(self) -> u32 {
@@ -32,7 +36,11 @@ pub struct CausalScopeId(&'static str);
 
 impl CausalScopeId {
     pub const fn new(value: &'static str) -> Option<Self> {
-        if value.is_empty() { None } else { Some(Self(value)) }
+        if value.is_empty() {
+            None
+        } else {
+            Some(Self(value))
+        }
     }
 
     pub const fn as_str(self) -> &'static str {
@@ -57,7 +65,7 @@ impl CausalScopeRevision {
 /// Whether the manifest explicitly declares its causal-scope reference.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum CausalScopeDisposition {
-    /// A separately reviewed scope declaration is named by ID and revision.
+    /// A scope declaration is named by ID and revision; its content is not verified here.
     Declared,
     /// The dependency/independence scope is not established.
     Unresolved,
@@ -252,11 +260,11 @@ mod tests {
         )
     }
 
-    fn manifest<'a>(
-        participants: &'a [ParticipantId],
+    fn manifest(
+        participants: &[ParticipantId],
         disposition: WatermarkManifestDisposition,
         scope_disposition: CausalScopeDisposition,
-    ) -> WatermarkManifestDefinition<'a> {
+    ) -> WatermarkManifestDefinition<'_> {
         WatermarkManifestDefinition::new(
             profile(),
             TimelineId::new("synthetic.common.timeline").unwrap(),
@@ -356,7 +364,7 @@ mod tests {
     }
 
     #[test]
-    fn manifest_structure_does_not_create_verified_watermark_or_production_registry_entry() {
+    fn structural_validation_preserves_manifest_identity_without_watermark_authority() {
         let participants = [ParticipantId::new(11)];
         let validated = manifest(
             &participants,
@@ -367,7 +375,6 @@ mod tests {
         .unwrap();
 
         assert_eq!(validated.participant_count(), 1);
-        // The validated structure has no conversion into VerifiedWatermark and
-        // no production registry or watermark publisher is defined in this module.
+        // Structural validation does not issue closure evidence or a watermark.
     }
 }
