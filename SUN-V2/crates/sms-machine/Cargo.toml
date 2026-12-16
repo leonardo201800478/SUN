@@ -6,6 +6,8 @@ license-file.workspace = true
 publish = false
 
 [dependencies]
+sun-bus-core = { path = "../bus-core" }
+sun-chronos-coordinator = { path = "../chronos-coordinator" }
 sun-chronos-time = { path = "../chronos-time" }
 sun-device-contracts = { path = "../device-contracts" }
 sun-z80-core = { path = "../z80-core" }
