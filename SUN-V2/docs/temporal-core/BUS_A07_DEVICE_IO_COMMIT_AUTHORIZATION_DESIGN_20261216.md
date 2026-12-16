@@ -1,9 +1,9 @@
 # BUS-A07 — autorização tipada de COMMIT para I/O de dispositivos SMS
 
-**Data:** 2026-12-16  
-**Status:** PROPOSTA DE CONTRATO — NÃO IMPLEMENTADA; NÃO AUTORIZA OPERAÇÕES  
-**Base:** `main` `993235c35cc42e04f2183c48b12a47d9e8fd5753`  
-**Arquitetura:** R5 Modelo F, execução serial inicial  
+**Data:** 2026-12-16
+**Status:** PROPOSTA DE CONTRATO — NÃO IMPLEMENTADA; NÃO AUTORIZA OPERAÇÕES
+**Base:** `main` `993235c35cc42e04f2183c48b12a47d9e8fd5753`
+**Arquitetura:** R5 Modelo F, execução serial inicial
 **Gates:** G2 PARTIAL/OPEN; G3 sem máquina SMS composta
 
 > Esta proposta fecha uma lacuna de proveniência no caminho `OUT (n),A`. Não seleciona edge físico, não preenche o registry de produção, não cria participante SMS e não habilita VDP/PSG. Qualquer operação sem autorização tipada e evidência exata permanece `BlockUnresolved`.
