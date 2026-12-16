@@ -2334,10 +2334,6 @@ mod tests {
         }
     }
 
-    fn io_write_plan() -> CommitPlan {
-        io_write_plan_for(0x66BE)
-    }
-
     fn io_write_plan_for(port_address: u16) -> CommitPlan {
         let authorization = IoCommitAuthorization::test_fixture(
             IoCommitAuthorizationSelector::new(
