@@ -6,7 +6,7 @@
 //! Verified A(E) preflight is separate from operation-specific mutation.
 
 use crate::{
-    AdmittedCancellation, AdmittedReplacement, AdmissionClass, AdmissionError, AdmissionInput,
+    AdmissionClass, AdmissionError, AdmissionInput, AdmittedCancellation, AdmittedReplacement,
     ParticipantProgress, ProgressConversionError, TemporalIdentity, calculate_admission_frontier,
 };
 use sun_chronos_time::{ClockDomain, ClockDomainSnapshot, ClockError, ClockRatio, MachineTime};
@@ -747,12 +747,7 @@ pub(crate) fn admit_verified_deadline_cancellation(
     at: MachineTime,
     microstep: Option<u32>,
 ) -> Result<AdmittedCancellation, AdmissionError> {
-    validate_verified_deadline_mutation(
-        frontier,
-        AdmissionClass::DeadlineCancel,
-        identity,
-        at,
-    )?;
+    validate_verified_deadline_mutation(frontier, AdmissionClass::DeadlineCancel, identity, at)?;
     Ok(AdmittedCancellation::new(identity, at, microstep))
 }
 
@@ -770,12 +765,7 @@ pub(crate) fn admit_verified_deadline_replacement(
     at: MachineTime,
     microstep: Option<u32>,
 ) -> Result<AdmittedReplacement, AdmissionError> {
-    validate_verified_deadline_mutation(
-        frontier,
-        AdmissionClass::DeadlineReplace,
-        identity,
-        at,
-    )?;
+    validate_verified_deadline_mutation(frontier, AdmissionClass::DeadlineReplace, identity, at)?;
     Ok(AdmittedReplacement::new(identity, at, microstep))
 }
 
@@ -1861,10 +1851,17 @@ mod tests {
             generation: 1,
         };
 
-        let token =
-            admit_verified_deadline_cancellation(frontier, identity, MachineTime::from_ticks(7), None)
-                .unwrap();
-        assert_eq!(token, AdmittedCancellation::new(identity, MachineTime::from_ticks(7), None));
+        let token = admit_verified_deadline_cancellation(
+            frontier,
+            identity,
+            MachineTime::from_ticks(7),
+            None,
+        )
+        .unwrap();
+        assert_eq!(
+            token,
+            AdmittedCancellation::new(identity, MachineTime::from_ticks(7), None)
+        );
         assert_eq!(
             admit_verified_deadline_cancellation(
                 frontier,
@@ -1877,7 +1874,10 @@ mod tests {
         assert_eq!(
             admit_verified_deadline_cancellation(
                 frontier,
-                TemporalIdentity { owner: 99, ..identity },
+                TemporalIdentity {
+                    owner: 99,
+                    ..identity
+                },
                 MachineTime::from_ticks(7),
                 None
             ),
@@ -1897,10 +1897,17 @@ mod tests {
             generation: 1,
         };
 
-        let token =
-            admit_verified_deadline_replacement(frontier, identity, MachineTime::from_ticks(7), None)
-                .unwrap();
-        assert_eq!(token, AdmittedReplacement::new(identity, MachineTime::from_ticks(7), None));
+        let token = admit_verified_deadline_replacement(
+            frontier,
+            identity,
+            MachineTime::from_ticks(7),
+            None,
+        )
+        .unwrap();
+        assert_eq!(
+            token,
+            AdmittedReplacement::new(identity, MachineTime::from_ticks(7), None)
+        );
         assert_eq!(
             admit_verified_deadline_replacement(
                 frontier,
@@ -1911,7 +1918,12 @@ mod tests {
             Err(AdmissionError::LateInput)
         );
         assert_eq!(
-            admit_verified_deadline_cancellation(frontier, identity, MachineTime::from_ticks(7), None),
+            admit_verified_deadline_cancellation(
+                frontier,
+                identity,
+                MachineTime::from_ticks(7),
+                None
+            ),
             Err(AdmissionError::InvalidInput)
         );
     }
