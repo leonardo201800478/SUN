@@ -141,24 +141,6 @@ impl SmsMachineContext {
     pub const fn generation(self) -> u64 { self.generation }
 }
 
-/// Errors returned by the SMS composition root.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SmsMachineError {
-    Context(ContextError),
-}
-
-impl From<ContextError> for SmsMachineError {
-    fn from(value: ContextError) -> Self { Self::Context(value) }
-}
-
-impl fmt::Display for SmsMachineError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{self:?}")
-    }
-}
-
-impl std::error::Error for SmsMachineError {}
-
 /// First composition root for the SMS vertical slice.
 ///
 /// The supplied clock and all device initial states are explicit inputs. This
