@@ -1,8 +1,16 @@
 # SMS1 PSG — write-select and acceptance differential protocol 001
 
-**Status:** REFERENCE-BASED TEST PLAN — emulator differential pending; no physical hardware required
+**Status:** N02 volume-latch/DATA differential complete; full mirror/other operation scans pending; silicon edge UNKNOWN
 **Target:** SMS1 board using VDP 315-5124 and I/O gate array 315-5216/315-5204
 **Related:** `PSG_SMS1_WRITE_ACCEPTANCE_001.md`, `SMS_IO_DECODE_EVIDENCE.md`, issue [#1509](https://github.com/leonardo201800478/SUN/issues/1509)
+
+## Current disposition — 2026-12-16
+
+The R4/N02 volume-latch/DATA sequence has already been run against pinned references: Gearsystem 3.9.27 and Mesen2 2.1.1 each produced 12/12 expected Tone-0 volume transitions; ares v148 produced 6/12 because its generic SN76489 writer does not apply DATA continuation after a volume latch. R4 accepted the bounded software-visible behavior for this exact sequence. The selected event is completion of the I/O write operation; `CpuBridgeCompletion` is an internal rendezvous, not a physical latch edge.
+
+Do not repeat this differential without a new discriminating question. This protocol remains applicable to the broader mirror/high-byte matrix, other PSG register classes and future profiles. No physical hardware capture is required to proceed with the test-only N02 integration path; the silicon edge, clock ratio and divider phase remain UNKNOWN.
+
+Detailed evidence: [PSG_SMS1_SOURCE_COMMIT_AUDIT_20261216.md](PSG_SMS1_SOURCE_COMMIT_AUDIT_20261216.md) and [R4 N02 disposition](../temporal-core/R4_N02_SOFTWARE_COMPATIBILITY_DISPOSITION_20261214.md).
 
 ## 1. Purpose
 
