@@ -970,6 +970,18 @@ mod tests {
                 evidence: EvidenceClass::Observation,
                 authorization: Some(io_write_authorization(0x73, 0x00BE)),
             },
+            CommitPlan {
+                marker_id: 1,
+                boundary: BusBoundary::IoWriteOperationCompletion,
+                evidence: EvidenceClass::Observation,
+                authorization: Some(io_write_authorization(0x73, 0x00BE)),
+            },
+            CommitPlan {
+                marker_id: 0,
+                boundary: BusBoundary::IoWriteOperationCompletion,
+                evidence: EvidenceClass::Fact,
+                authorization: Some(io_write_authorization(0x73, 0x00BE)),
+            },
         ];
         for invalid in invalid_plans {
             assert_eq!(
