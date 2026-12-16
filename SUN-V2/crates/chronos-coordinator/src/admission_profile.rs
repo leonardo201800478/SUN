@@ -530,6 +530,13 @@ fn validate_bindings(
 /// This function is crate-private: only coordinator code may turn a raw clock
 /// snapshot into trusted progress. The conversion ratio, initial phase, and
 /// registration epoch must all be explicitly declared; UNKNOWN remains blocked.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "verified progress remains a staged BUS-A07 primitive until A(E) is routed through it"
+    )
+)]
 pub(crate) fn verify_participant_progress(
     profile: VerifiedAdmissionProfile,
     participant: ParticipantId,
