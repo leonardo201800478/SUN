@@ -150,6 +150,12 @@ pub enum M1Phase {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum M1Prefix {
+    Base,
+    Ed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MemoryReadPhase {
     T1,
     T2,
@@ -332,6 +338,27 @@ pub enum IoPortDirection {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IoWriteSource {
+    ImmediateAccumulator,
+    Register(Z80Register8),
+}
+
+impl IoWriteSource {
+    const fn instruction_opcode(self) -> u8 {
+        match self {
+            Self::ImmediateAccumulator => 0xD3,
+            Self::Register(Z80Register8::B) => 0x41,
+            Self::Register(Z80Register8::C) => 0x49,
+            Self::Register(Z80Register8::D) => 0x51,
+            Self::Register(Z80Register8::E) => 0x59,
+            Self::Register(Z80Register8::H) => 0x61,
+            Self::Register(Z80Register8::L) => 0x69,
+            Self::Register(Z80Register8::A) => 0x79,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MemoryReadPurpose {
     LoadRegisterImmediate(Z80Register8),
     LoadRegisterIndirectHl(Z80Register8),
@@ -411,6 +438,7 @@ pub struct IoWriteSnapshot {
     pub port_address: u16,
     pub data: u8,
     pub phase: IoCyclePhase,
+    pub source: IoWriteSource,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -422,6 +450,7 @@ pub struct M1Snapshot {
     pub refresh_after_m1: u8,
     pub phase: M1Phase,
     pub opcode: Option<u8>,
+    pub prefix: M1Prefix,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -489,6 +518,7 @@ struct IoWriteState {
     port_address: u16,
     data: u8,
     phase: IoCyclePhase,
+    source: IoWriteSource,
 }
 
 impl From<IoWriteState> for IoWriteSnapshot {
@@ -498,6 +528,7 @@ impl From<IoWriteState> for IoWriteSnapshot {
             port_address: value.port_address,
             data: value.data,
             phase: value.phase,
+            source: value.source,
         }
     }
 }
@@ -511,6 +542,7 @@ struct M1State {
     refresh_after_m1: u8,
     phase: M1Phase,
     opcode: Option<u8>,
+    prefix: M1Prefix,
 }
 
 impl From<M1State> for M1Snapshot {
@@ -523,6 +555,7 @@ impl From<M1State> for M1Snapshot {
             refresh_after_m1: value.refresh_after_m1,
             phase: value.phase,
             opcode: value.opcode,
+            prefix: value.prefix,
         }
     }
 }
@@ -639,6 +672,7 @@ impl Z80 {
             refresh_after_m1,
             phase: M1Phase::T1,
             opcode: None,
+            prefix: M1Prefix::Base,
         });
         Ok(transaction_id)
     }
@@ -749,6 +783,67 @@ impl Z80 {
                 }
                 let opcode = m1.opcode.ok_or(Z80Error::InvalidSnapshot)?;
                 let next_pc = self.registers.pc.wrapping_add(1);
+
+                if m1.prefix == M1Prefix::Base && opcode == 0xED {
+                    let next_m1_transaction_id = m1.operand_transaction_id;
+                    let operand_transaction_id = self.next_transaction_id;
+                    let next_transaction_id = operand_transaction_id
+                        .checked_add(1)
+                        .ok_or(Z80Error::RequestIdExhausted)?;
+                    self.next_transaction_id = next_transaction_id;
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    let refresh_after_m1 =
+                        (self.registers.r & 0x80) | (self.registers.r.wrapping_add(1) & 0x7F);
+                    let refresh_address = u16::from_be_bytes([self.registers.i, refresh_after_m1]);
+                    self.execution = Execution::M1(M1State {
+                        transaction_id: next_m1_transaction_id,
+                        operand_transaction_id,
+                        address: next_pc,
+                        refresh_address,
+                        refresh_after_m1,
+                        phase: M1Phase::T1,
+                        opcode: None,
+                        prefix: M1Prefix::Ed,
+                    });
+                    return Ok(());
+                }
+
+                if m1.prefix == M1Prefix::Ed {
+                    let register = match opcode {
+                        0x41 => Some(Z80Register8::B),
+                        0x49 => Some(Z80Register8::C),
+                        0x51 => Some(Z80Register8::D),
+                        0x59 => Some(Z80Register8::E),
+                        0x61 => Some(Z80Register8::H),
+                        0x69 => Some(Z80Register8::L),
+                        0x79 => Some(Z80Register8::A),
+                        _ => None,
+                    };
+                    if let Some(register) = register {
+                        self.registers.pc = next_pc;
+                        self.registers.r = m1.refresh_after_m1;
+                        self.execution = Execution::IoWrite(IoWriteState {
+                            transaction_id: m1.operand_transaction_id,
+                            port_address: self.registers.bc,
+                            data: self.registers.read_register8(register),
+                            phase: IoCyclePhase::T1,
+                            source: IoWriteSource::Register(register),
+                        });
+                        return Ok(());
+                    }
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::Fault {
+                        opcode,
+                        address: m1.address,
+                    };
+                    return Err(Z80Error::UnsupportedOpcode {
+                        opcode,
+                        address: m1.address,
+                    });
+                }
+
                 if opcode == 0xDB || opcode == 0xD3 {
                     let direction = if opcode == 0xDB {
                         IoPortDirection::InputAccumulator
@@ -1313,6 +1408,7 @@ impl Z80 {
                                     port_address,
                                     data,
                                     phase: IoCyclePhase::T1,
+                                    source: IoWriteSource::ImmediateAccumulator,
                                 })
                             }
                             _ => return Err(Z80Error::InvalidSnapshot),
@@ -1542,7 +1638,9 @@ impl Z80 {
                 {
                     return Err(Z80Error::InvalidIoCommit);
                 }
-                self.execution = Execution::InstructionBoundary { opcode: 0xD3 };
+                self.execution = Execution::InstructionBoundary {
+                    opcode: write.source.instruction_opcode(),
+                };
                 return Ok(());
             }
         }
@@ -1717,6 +1815,7 @@ impl Z80 {
                     refresh_after_m1: state.refresh_after_m1,
                     phase: state.phase,
                     opcode: state.opcode,
+                    prefix: state.prefix,
                 })
             }
             Z80ExecutionSnapshot::MemoryRead(state) => {
@@ -1849,9 +1948,18 @@ impl Z80 {
                 })
             }
             Z80ExecutionSnapshot::IoWrite(state) => {
+                let source_valid = match state.source {
+                    IoWriteSource::ImmediateAccumulator => {
+                        (state.port_address >> 8) as u8 == snapshot.registers.a
+                            && state.data == snapshot.registers.a
+                    }
+                    IoWriteSource::Register(register) => {
+                        state.port_address == snapshot.registers.bc
+                            && state.data == snapshot.registers.read_register8(register)
+                    }
+                };
                 if state.transaction_id.checked_add(1) != Some(snapshot.next_transaction_id)
-                    || (state.port_address >> 8) as u8 != snapshot.registers.a
-                    || state.data != snapshot.registers.a
+                    || !source_valid
                 {
                     return Err(Z80Error::InvalidSnapshot);
                 }
@@ -1860,6 +1968,7 @@ impl Z80 {
                     port_address: state.port_address,
                     data: state.data,
                     phase: state.phase,
+                    source: state.source,
                 })
             }
             Z80ExecutionSnapshot::InstructionBoundary { opcode }
@@ -2047,8 +2156,9 @@ fn m1_pins(m1: M1State) -> M1Pins {
 #[cfg(test)]
 mod tests {
     use super::{
-        IoCyclePhase, M1Phase, MemoryReadPhase, MemoryWritePhase, Z80, Z80Action, Z80Error,
-        Z80ExecutionSnapshot, Z80Register8, Z80Registers, Z80TStateInput, register_transfer_fields,
+        IoCyclePhase, M1Phase, M1Prefix, MemoryReadPhase, MemoryWritePhase, Z80, Z80Action,
+        Z80Error, Z80ExecutionSnapshot, Z80Register8, Z80Registers, Z80TStateInput,
+        register_transfer_fields,
     };
     use std::cell::Cell;
     use sun_bus_core::{
@@ -2224,13 +2334,13 @@ mod tests {
         }
     }
 
-    fn io_write_plan() -> CommitPlan {
+    fn io_write_plan_for(port_address: u16) -> CommitPlan {
         let authorization = IoCommitAuthorization::test_fixture(
             IoCommitAuthorizationSelector::new(
                 ProfileIdentity::new("sms1-z80-test", 1, 1).unwrap(),
                 DeviceIdentity::new("sms-vdp-z80-test", DeviceRevision::Exact(1)).unwrap(),
                 IoOperationId::new("vdp-control-write-test").unwrap(),
-                PortMatch::new(0x66BE, u16::MAX).unwrap(),
+                PortMatch::new(port_address, u16::MAX).unwrap(),
                 IoDirection::Write,
             ),
             TestEvidence {
@@ -2252,10 +2362,24 @@ mod tests {
     }
 
     fn io_write_wait(id: u64, sample_id: u32, asserted: bool) -> Z80TStateInput {
+        io_write_wait_for(id, 0x66BE, 0x66, sample_id, asserted)
+    }
+
+    fn io_write_wait_for(
+        id: u64,
+        port_address: u16,
+        data: u8,
+        sample_id: u32,
+        asserted: bool,
+    ) -> Z80TStateInput {
         let transaction_key = key(id);
-        let descriptor =
-            TransactionDescriptor::io_write(transaction_key, 0x66BE, 0x66, io_write_plan())
-                .unwrap();
+        let descriptor = TransactionDescriptor::io_write(
+            transaction_key,
+            port_address,
+            data,
+            io_write_plan_for(port_address),
+        )
+        .unwrap();
         let mut ledger = PendingBusTransaction::new(descriptor).unwrap();
         ledger.begin().unwrap();
         let mut observation = None;
@@ -2324,10 +2448,14 @@ mod tests {
     }
 
     fn io_write_commit(id: u64, effect_id: u64) -> Z80TStateInput {
+        io_write_commit_for(id, 0x66BE, 0x66, effect_id)
+    }
+
+    fn io_write_commit_for(id: u64, port_address: u16, data: u8, effect_id: u64) -> Z80TStateInput {
         let transaction_key = key(id);
-        let plan = io_write_plan();
+        let plan = io_write_plan_for(port_address);
         let descriptor =
-            TransactionDescriptor::io_write(transaction_key, 0x66BE, 0x66, plan).unwrap();
+            TransactionDescriptor::io_write(transaction_key, port_address, data, plan).unwrap();
         let mut ledger = PendingBusTransaction::new(descriptor).unwrap();
         ledger.begin().unwrap();
         ledger
@@ -2787,6 +2915,8 @@ mod tests {
         };
         let io_id = t1.transaction_id;
         assert_eq!((t1.port_address, t1.data), (0x66BE, 0x66));
+        let io_snapshot = cpu.snapshot();
+        assert_eq!(Z80::restore(io_snapshot).unwrap().snapshot(), io_snapshot);
         cpu.complete_io_write_tstate(Z80TStateInput::default())
             .unwrap();
         cpu.complete_io_write_tstate(io_write_wait(io_id, 0, false))
@@ -2808,6 +2938,267 @@ mod tests {
             cpu.next_action().unwrap(),
             Z80Action::InstructionBoundary { opcode: 0xD3 }
         );
+    }
+
+    #[test]
+    fn ed_out_c_register_opcodes_use_bc_and_complete_in_twelve_tstates() {
+        for (subopcode, expected_data) in [
+            (0x41, 0x7E), // B
+            (0x49, 0x7F), // C
+            (0x51, 0x56), // D
+            (0x59, 0x78), // E
+            (0x61, 0x9A), // H
+            (0x69, 0xBC), // L
+            (0x79, 0xDE), // A
+        ] {
+            let initial = Z80Registers {
+                pc: 0x7FFE,
+                a: 0xDE,
+                bc: 0x7E7F,
+                de: 0x5678,
+                hl: 0x9ABC,
+                i: 0x12,
+                r: 0xFE,
+                ..Z80Registers::default()
+            };
+            let mut cpu = Z80::new(initial);
+            let mut tstates = 0;
+
+            let first_m1_id = cpu.begin_instruction().unwrap();
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+            tstates += 1;
+            cpu.complete_m1_tstate(wait(first_m1_id, 0, WaitBoundary::T2Falling, false))
+                .unwrap();
+            tstates += 1;
+            cpu.complete_m1_tstate(opcode(first_m1_id, 0xED)).unwrap();
+            tstates += 1;
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+            tstates += 1;
+
+            let Z80Action::M1(second_m1_t1) = cpu.next_action().unwrap() else {
+                panic!("ED prefix must start a second M1 fetch");
+            };
+            assert_eq!(second_m1_t1.phase, M1Phase::T1);
+            assert_eq!(second_m1_t1.transaction_id, first_m1_id + 1);
+            assert_eq!(second_m1_t1.address, 0x7FFF);
+            let prefix_snapshot = cpu.snapshot();
+            let restored_prefix = Z80::restore(prefix_snapshot).unwrap();
+            assert_eq!(restored_prefix.snapshot(), prefix_snapshot);
+            let Z80ExecutionSnapshot::M1(prefix_state) = prefix_snapshot.execution else {
+                panic!("expected second M1 snapshot");
+            };
+            assert_eq!(prefix_state.prefix, M1Prefix::Ed);
+
+            let second_m1_id = second_m1_t1.transaction_id;
+            let mut cpu = restored_prefix;
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+            tstates += 1;
+            cpu.complete_m1_tstate(wait(second_m1_id, 0, WaitBoundary::T2Falling, false))
+                .unwrap();
+            tstates += 1;
+            cpu.complete_m1_tstate(opcode(second_m1_id, subopcode))
+                .unwrap();
+            tstates += 1;
+
+            let Z80Action::M1(second_m1_t4) = cpu.next_action().unwrap() else {
+                panic!("expected second M1 refresh T4");
+            };
+            assert_eq!(second_m1_t4.phase, M1Phase::T4);
+            assert_eq!(second_m1_t4.address, 0x1280);
+            let opcode_snapshot = cpu.snapshot();
+            assert_eq!(
+                Z80::restore(opcode_snapshot).unwrap().snapshot(),
+                opcode_snapshot
+            );
+
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+            tstates += 1;
+            assert_eq!(cpu.registers().pc, 0x8000);
+            assert_eq!(cpu.registers().r, 0x80);
+
+            let Z80Action::IoWrite(io_t1) = cpu.next_action().unwrap() else {
+                panic!("ED OUT (C),r must start an I/O write cycle");
+            };
+            assert_eq!(io_t1.phase, IoCyclePhase::T1);
+            assert_eq!(io_t1.transaction_id, first_m1_id + 2);
+            assert_eq!(io_t1.port_address, initial.bc);
+            assert_eq!(io_t1.data, expected_data);
+
+            let io_snapshot = cpu.snapshot();
+            assert_eq!(Z80::restore(io_snapshot).unwrap().snapshot(), io_snapshot);
+            let mut invalid_io_snapshot = io_snapshot;
+            if let Z80ExecutionSnapshot::IoWrite(mut state) = invalid_io_snapshot.execution {
+                state.data ^= 0x80;
+                invalid_io_snapshot.execution = Z80ExecutionSnapshot::IoWrite(state);
+            } else {
+                panic!("expected I/O write snapshot");
+            }
+            assert_eq!(
+                Z80::restore(invalid_io_snapshot),
+                Err(Z80Error::InvalidSnapshot)
+            );
+            let mut invalid_port_snapshot = io_snapshot;
+            if let Z80ExecutionSnapshot::IoWrite(mut state) = invalid_port_snapshot.execution {
+                state.port_address ^= 0x0100;
+                invalid_port_snapshot.execution = Z80ExecutionSnapshot::IoWrite(state);
+            } else {
+                panic!("expected I/O write snapshot");
+            }
+            assert_eq!(
+                Z80::restore(invalid_port_snapshot),
+                Err(Z80Error::InvalidSnapshot)
+            );
+
+            let io_id = io_t1.transaction_id;
+            cpu.complete_io_write_tstate(Z80TStateInput::default())
+                .unwrap();
+            tstates += 1;
+            cpu.complete_io_write_tstate(io_write_wait_for(
+                io_id,
+                initial.bc,
+                expected_data,
+                0,
+                false,
+            ))
+            .unwrap();
+            tstates += 1;
+            cpu.complete_io_write_tstate(io_write_wait_for(
+                io_id,
+                initial.bc,
+                expected_data,
+                1,
+                false,
+            ))
+            .unwrap();
+            tstates += 1;
+
+            let Z80Action::IoWrite(io_t3) = cpu.next_action().unwrap() else {
+                panic!("expected I/O write T3");
+            };
+            assert_eq!(io_t3.phase, IoCyclePhase::T3);
+            assert_eq!(io_t3.port_address, initial.bc);
+            assert_eq!(io_t3.data, expected_data);
+            assert!(io_t3.device_commit_pending);
+            cpu.complete_io_write_tstate(io_write_commit_for(
+                io_id,
+                initial.bc,
+                expected_data,
+                io_id + 1,
+            ))
+            .unwrap();
+            tstates += 1;
+
+            assert_eq!(tstates, 12);
+            assert_eq!(cpu.registers().pc, 0x8000);
+            assert_eq!(cpu.registers().r, 0x80);
+            assert_eq!(
+                cpu.next_action().unwrap(),
+                Z80Action::InstructionBoundary { opcode: subopcode }
+            );
+            assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(subopcode));
+        }
+    }
+
+    #[test]
+    fn ed_out_c_register_snapshot_restores_wait_extension_without_changing_request() {
+        let initial = Z80Registers {
+            pc: 0x9000,
+            a: 0xA5,
+            bc: 0x7E7F,
+            de: 0x1234,
+            hl: 0x5678,
+            ..Z80Registers::default()
+        };
+        let mut cpu = Z80::new(initial);
+        let first_m1_id = cpu.begin_instruction().unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_m1_tstate(wait(first_m1_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
+        cpu.complete_m1_tstate(opcode(first_m1_id, 0xED)).unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+        let Z80Action::M1(second_m1) = cpu.next_action().unwrap() else {
+            panic!("expected ED second M1");
+        };
+        let second_m1_id = second_m1.transaction_id;
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_m1_tstate(wait(second_m1_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
+        cpu.complete_m1_tstate(opcode(second_m1_id, 0x41)).unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+        let Z80Action::IoWrite(io_t1) = cpu.next_action().unwrap() else {
+            panic!("expected OUT (C),B I/O cycle");
+        };
+        let io_id = io_t1.transaction_id;
+        cpu.complete_io_write_tstate(Z80TStateInput::default())
+            .unwrap();
+        cpu.complete_io_write_tstate(io_write_wait_for(io_id, initial.bc, 0x7E, 0, true))
+            .unwrap();
+
+        let snapshot = cpu.snapshot();
+        let mut restored = Z80::restore(snapshot).unwrap();
+        let Z80Action::IoWrite(tw_automatic) = restored.next_action().unwrap() else {
+            panic!("expected mandatory automatic TW after T2 WAIT");
+        };
+        assert_eq!(tw_automatic.phase, IoCyclePhase::TwAutomatic);
+        assert_eq!(tw_automatic.transaction_id, io_id);
+        assert_eq!(tw_automatic.port_address, initial.bc);
+        assert_eq!(tw_automatic.data, 0x7E);
+
+        restored
+            .complete_io_write_tstate(io_write_wait_for(io_id, initial.bc, 0x7E, 1, true))
+            .unwrap();
+        let Z80Action::IoWrite(tw_external) = restored.next_action().unwrap() else {
+            panic!("expected external WAIT extension");
+        };
+        assert_eq!(tw_external.phase, IoCyclePhase::TwExternal);
+        assert_eq!(tw_external.transaction_id, io_id);
+        assert_eq!(tw_external.port_address, initial.bc);
+        assert_eq!(tw_external.data, 0x7E);
+    }
+
+    #[test]
+    fn ed_out_c_undocumented_zero_source_remains_unsupported() {
+        let mut cpu = Z80::new(Z80Registers {
+            pc: 0xA000,
+            bc: 0x7E7F,
+            ..Z80Registers::default()
+        });
+        let first_m1_id = cpu.begin_instruction().unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_m1_tstate(wait(first_m1_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
+        cpu.complete_m1_tstate(opcode(first_m1_id, 0xED)).unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+        let Z80Action::M1(second_m1) = cpu.next_action().unwrap() else {
+            panic!("expected ED second M1");
+        };
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_m1_tstate(wait(
+            second_m1.transaction_id,
+            0,
+            WaitBoundary::T2Falling,
+            false,
+        ))
+        .unwrap();
+        cpu.complete_m1_tstate(opcode(second_m1.transaction_id, 0x71))
+            .unwrap();
+        assert_eq!(
+            cpu.complete_m1_tstate(Z80TStateInput::default()),
+            Err(Z80Error::UnsupportedOpcode {
+                opcode: 0x71,
+                address: 0xA001,
+            })
+        );
+        assert!(matches!(
+            cpu.snapshot().execution,
+            Z80ExecutionSnapshot::Fault {
+                opcode: 0x71,
+                address: 0xA001
+            }
+        ));
     }
 
     #[test]

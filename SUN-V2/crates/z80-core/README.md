@@ -1,10 +1,10 @@
 # SUN V2 — Z80 Core
 
-Fatia executável atual: fetch M1, NOP, LD r,r' (49 opcodes válidos entre A/B/C/D/E/H/L, incluindo r=r'; os 15 códigos com campo (HL), inclusive HALT 0x76, permanecem excluídos), LD r,n (A/B/C/D/E/H/L), LD rr,nn (BC/DE/HL/SP), LD (HL),n, LD (HL),r (B/C/D/E/H/L/A), LD r,(HL) (B/C/D/E/H/L/A), LD A,(BC/DE/HL), LD (BC/DE/HL),A, IN A,(n) e OUT (n),A, como participante temporal conduzido externamente.
+Fatia executável atual: fetch M1, NOP, LD r,r' (49 opcodes válidos entre A/B/C/D/E/H/L, incluindo r=r'; os 15 códigos com campo (HL), inclusive HALT 0x76, permanecem excluídos), LD r,n (A/B/C/D/E/H/L), LD rr,nn (BC/DE/HL/SP), LD (HL),n, LD (HL),r (B/C/D/E/H/L/A), LD r,(HL) (B/C/D/E/H/L/A), LD A,(BC/DE/HL), LD (BC/DE/HL),A, IN A,(n), OUT (n),A e OUT (C),r (B/C/D/E/H/L/A), como participante temporal conduzido externamente.
 
 ## Ownership temporal
 
-O crate não possui relógio, scheduler, agenda, domínio de clock nem API para avançar o tempo comum. O coordenador CHRONOS concede um T-state local por chamada a `complete_m1_tstate` ou `complete_memory_read_tstate`. A CPU expõe sua próxima obrigação por `next_action` e só progride após a concessão externa.
+O crate não possui relógio, scheduler, agenda, domínio de clock nem API para avançar o tempo comum. O coordenador CHRONOS concede um T-state local por chamada a `complete_m1_tstate`, `complete_memory_read_tstate` ou `complete_io_write_tstate`. A CPU expõe sua próxima obrigação por `next_action` e só progride após a concessão externa.
 
 A CPU retém a identidade lógica da operação (`transaction_id`) e a fase da microsequência. A chave completa de barramento é `TransactionKey { owner, id, generation }`, obtida por `transaction_key(id)`. O ledger e o adaptador do barramento permanecem fora do estado da CPU.
 
@@ -26,6 +26,7 @@ O crate `sun-z80-bus-adapter` cria e mantém cada `PendingBusTransaction`, regis
 - I/O M-cycle T1/T2/TwAutomatic/TwExternal/T3, com um TW automático obrigatório e WAIT externo amostrado em T2 e no TW automático/externo.
 - IN A,(n) (0xDB): captura A como byte alto do endereço de porto, busca n como byte baixo, amostra a entrada em T3 e atualiza A sem alterar flags.
 - OUT (n),A (0xD3): captura endereço A:n e payload A, exige commit DeviceSpecific do periférico e só conclui T3 após CommitReceipt.
+- OUT (C),r (ED 41/49/51/59/61/69/79): busca o prefixo ED e o subopcode em dois M1 distintos, incrementando R em cada fetch; captura o endereço completo BC e o byte do registrador B/C/D/E/H/L/A, depois executa o ciclo I/O T1/T2/TW automático/T3 com WAIT externo suspensível. Sem WAIT externo, a sequência nominal é 12 T-states (4+4+4). O commit continua exigindo o receipt de `IoWriteOperationCompletion`; esse rendezvous de software não é uma edge física do PSG nem um T3 de latch demonstrado. Snapshot/restore preserva prefixo e fonte do dado e valida endereço BC/payload. `ED 71` (`OUT (C),0`) permanece fora do escopo.
 - Opcode amostrado no ponto T3 por token de barramento.
 - NOP (0x00).
 - LD B,n (0x06), LD C,n (0x0E), LD D,n (0x16), LD E,n (0x1E), LD H,n (0x26), LD L,n (0x2E) e LD A,n (0x3E), com ciclo separado de leitura de memória T1/T2/Tw/T3 e commit do registrador de destino somente na amostragem T3.
@@ -48,6 +49,7 @@ O crate `sun-z80-bus-adapter` cria e mantém cada `PendingBusTransaction`, regis
 
 - Implementa somente os ciclos de escrita necessários a LD (BC/DE/HL),A e LD (HL),n, além do ciclo de I/O para IN A,(n)/OUT (n),A; não implementa outros writes/I/O opcodes, ciclos internos, demais opcodes, HALT, IRQ/NMI ou barramento SMS completo.
 - OUT (n),A fica bloqueado antes de T1 quando o periférico não fornece uma fronteira DeviceSpecific suportada. A fronteira atual precisa ser representável no T3 grant; não se inferem fases sub-T-state.
+- O subconjunto ED implementado cobre somente `OUT (C),B/C/D/E/H/L/A`; outros opcodes ED, prefixos CB/DD/FD, `OUT (C),0`, interrupções e comportamento de HALT permanecem não implementados. A implementação CPU não habilita decode ou commit I/O de produção na máquina SMS; estes continuam sujeitos à autorização e ao gate do dispositivo/perfil.
 - IN A,(n) aceita um byte totalmente resolvido; máscara de dados parcialmente dirigidos/open bus ainda não está modelada.
 - A fronteira T3 de leitura padrão não-M1 está classificada como INFERENCE no R1; ainda não declara compatibilidade de perfil SMS.
 - Não possui coordenador CHRONOS nem agenda; recebe concessões do coordenador futuro.
