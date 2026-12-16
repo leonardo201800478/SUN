@@ -796,7 +796,6 @@ mod tests {
     }
 
     fn psg_fixture_authorization(
-        context: SmsMachineContext,
         port_address: u16,
         owner_id: u64,
         profile_id: &'static str,
@@ -827,7 +826,6 @@ mod tests {
             class: FixtureEvidenceClass::Observation,
             review: EvidenceReviewDisposition::Accepted,
         };
-        let _ = context;
         IoCommitAuthorization::test_fixture(selector, evidence).unwrap()
     }
 
