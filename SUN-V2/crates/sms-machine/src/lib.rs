@@ -256,7 +256,7 @@ mod tests {
     #[test]
     fn context_keeps_physical_revision_unknown_without_inference() {
         let ctx = context();
-        assert_eq!(ctx.hardware(), DeviceIdentity::new("sms1", DeviceRevision::Unknown).unwrap());
+        assert_eq!(ctx.hardware(), hardware());
         assert_eq!(ctx.z80_owner(), 7);
         assert_eq!(ctx.generation(), 3);
     }
