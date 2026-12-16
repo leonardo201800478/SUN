@@ -1,3 +1,5 @@
+> **ATUALIZAÇÃO OPERACIONAL — 16/12/2026 (prevalece sobre snapshots históricos abaixo):** main `50a0a9aace3bc7fe32df5e8fac1d34c698f48c76`; PR #1751 (design BUS-A07) e PR #1750 (baseline documental) MERGED; CI pós-merge #49682482073 SUCCESS. G0 PASS — responsável confirmou no clone Windows: main sincronizada no SHA 50a0a9aace3bc7fe32df5e8fac1d34c698f48c76, worktree limpa, diff --check PASS; rustc/cargo 1.100.1; fmt --check, Clippy workspace/all-targets --locked -D warnings e testes workspace/all-targets --locked PASS. CI pós-merge #49682482073 SUCCESS no mesmo SHA; SKIPPED não contado como PASS. G1 DEFERRED até runtime SMS executável; G2 PARTIAL/OPEN (A06, A07 e A08 abertos); G3 em componentes, sem máquina SMS composta; G4–G7 NOT RUN. A branch de trabalho é `production/bus-a07-provenance-20261216`, criada a partir do SHA acima; BUS-A07 implementation em andamento, ainda não integrada. O registry de produção permanece vazio e todas as classes sem evidência continuam `BlockUnresolved`. Nenhum participante, revisão de hardware, clock, conversão, fase ou edge SMS foi inferido.
+
 # SUN V2 — production workflow / SMS first vertical slice
 
 **Updated:** 2026-12-15
