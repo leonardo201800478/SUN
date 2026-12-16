@@ -82,7 +82,7 @@ Gearsystem e Mesen2 fazem catch-up do PSG antes da mutação; ares usa writer s�
 2. Implementar em PR separada um caminho de teste integrado para uma única operação PSG N02, usando token sintético da feature não-default `test-fixtures`; token ausente/mismatched deve bloquear antes de T1 e sem mutação.
 3. Confirmar exactly-once do efeito `SmsPsg::write_data` no `CpuBridgeCompletion` operation-local, com receipt entregue ao Z80. Não chamar isso de edge física ou T3 do PSG.
 4. Não adicionar token sintético nem entrada de produção ao registry. Resolver a autorização a partir do contexto/perfil/dispositivo/owner exige um incremento separado e revisado.
-5. VDP permanece bloqueado até a integração específica considerar o write-pending/slot observado em Mesen2 sem inventar slot/fase no SUN. Não clonar a VRAM integral por operação.
+5. Para VDP, os cinco fixtures N02 já aceitam completed I/O write operation como evento de compatibilidade software-visible. A futura integração deve aplicar cada efeito N02 específico nesse boundary, sem importar nem inventar slot intermediário; o slot interno observado em Mesen2 não é promovido a edge de hardware. VDP data/status reads exigem plano separado de efeito destrutivo e bus-drive mask; até isso existir, IoRead permanece BlockUnresolved. Não clonar a VRAM integral por operação.
 6. Manter ROM/BIOS fora do repositório; artefatos diagnósticos ficam em CI.
 
 ## 8. Referências pinadas
