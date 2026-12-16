@@ -62,6 +62,9 @@ pub enum ContextError {
     InvalidDeviceModelIdentity,
     ZeroZ80Owner,
     ZeroMachineGeneration,
+    MissingActiveContext,
+    IncompatibleContext,
+    ObsoleteGeneration,
 }
 
 impl fmt::Display for ContextError {
@@ -122,6 +125,28 @@ impl SmsMachineContext {
     }
     pub const fn generation(self) -> u64 {
         self.generation
+    }
+
+    /// Validate that a candidate carries the exact active profile, model,
+    /// hardware identity, owner, and generation. This is an identity fence,
+    /// not a registry that proves compatibility between different profiles.
+    pub fn validate_candidate(&self, candidate: Option<&Self>) -> Result<(), ContextError> {
+        let Some(candidate) = candidate else {
+            return Err(ContextError::MissingActiveContext);
+        };
+
+        if self.profile != candidate.profile
+            || self.device_model != candidate.device_model
+            || self.hardware != candidate.hardware
+        {
+            return Err(ContextError::IncompatibleContext);
+        }
+
+        if self.z80_owner != candidate.z80_owner || self.generation != candidate.generation {
+            return Err(ContextError::ObsoleteGeneration);
+        }
+
+        Ok(())
     }
 }
 
@@ -550,6 +575,50 @@ mod tests {
     }
 
     #[test]
+    fn missing_active_context_is_rejected() {
+        assert_eq!(
+            context().validate_candidate(None),
+            Err(ContextError::MissingActiveContext)
+        );
+    }
+
+    #[test]
+    fn incompatible_profile_or_device_context_is_rejected() {
+        let active = context();
+        let candidate = SmsMachineContext::new(
+            ProfileIdentity::new("sms1-japan", 1, 1).unwrap(),
+            DeviceModelIdentity::new("different-device-model", 1, 1).unwrap(),
+            hardware(),
+            7,
+            3,
+        )
+        .unwrap();
+
+        assert_eq!(
+            active.validate_candidate(Some(&candidate)),
+            Err(ContextError::IncompatibleContext)
+        );
+    }
+
+    #[test]
+    fn obsolete_machine_generation_is_rejected() {
+        let active = context();
+        let candidate = SmsMachineContext::new(
+            ProfileIdentity::new("sms1-japan", 1, 1).unwrap(),
+            DeviceModelIdentity::new("sms1-device-model", 1, 1).unwrap(),
+            hardware(),
+            7,
+            4,
+        )
+        .unwrap();
+
+        assert_eq!(
+            active.validate_candidate(Some(&candidate)),
+            Err(ContextError::ObsoleteGeneration)
+        );
+    }
+
+    #[test]
     fn context_rejects_zero_owner_and_generation() {
         let profile = ProfileIdentity::new("sms1-japan", 1, 1).unwrap();
         let device = DeviceModelIdentity::new("sms1-device-model", 1, 1).unwrap();
@@ -821,6 +890,29 @@ mod tests {
             }
         );
         assert_eq!(machine.current_time(), MachineTime::ZERO);
+    }
+
+    #[test]
+    fn identical_machine_context_and_inputs_produce_identical_results() {
+        fn run(machine: &mut SmsMachine) -> (Vec<MachineStepOutcome>, u8, u16, MachineTime) {
+            machine.begin_instruction().unwrap();
+            let mut outcomes = Vec::new();
+            for _ in 0..4 {
+                outcomes.push(fixture_step(machine));
+            }
+            outcomes.push(fixture_step(machine));
+            let opcode = machine.acknowledge_instruction_boundary().unwrap();
+            (
+                outcomes,
+                opcode,
+                machine.bridge().cpu().registers().pc,
+                machine.current_time(),
+            )
+        }
+
+        let mut left = synthetic_machine();
+        let mut right = synthetic_machine();
+        assert_eq!(run(&mut left), run(&mut right));
     }
 
     #[test]
