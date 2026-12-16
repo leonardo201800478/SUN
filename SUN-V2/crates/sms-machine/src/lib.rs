@@ -130,10 +130,7 @@ impl SmsMachineContext {
     /// Validate that a candidate carries the exact active profile, model,
     /// hardware identity, owner, and generation. This is an identity fence,
     /// not a registry that proves compatibility between different profiles.
-    pub fn validate_candidate(
-        &self,
-        candidate: Option<&Self>,
-    ) -> Result<(), ContextError> {
+    pub fn validate_candidate(&self, candidate: Option<&Self>) -> Result<(), ContextError> {
         let Some(candidate) = candidate else {
             return Err(ContextError::MissingActiveContext);
         };
