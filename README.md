@@ -7,9 +7,9 @@
 - **Sistema prioritário:** Sega Master System (SMS). SG-1000 somente após estabilização do SMS.
 - **R0–R5:** aprovados nos respectivos escopos e limitações registrados; R5 publicado pela PR #1711.
 - **Baseline atual de main:** `86ccc3ecd1964594084d10f91b20df9042517a2d`. PR #1760 (ADR BUS-A08) integrada; CI pós-merge #14541 SUCCESS. O responsável aceitou D0–D6 e G0 foi reconfirmado PASS neste SHA (Rust/Cargo 1.100.1, fmt, Clippy, 270 testes, Release build e diff-check). A08-1 segue em branch/PR própria; G2 permanece PARTIAL/OPEN e W de produção ausente/UNKNOWN.
-- **G0:** validação local PASS no SHA `d23ec37f6e6383f8a4dd80f25a37909fa2e8d20e` (clone limpo/sincronizado, Rust 1.100.1, fmt, Clippy, testes, diff-check e Release build). Rollback por PR reversora e bloqueio fail-closed aceitos. Para novo incremento, sincronizar o clone ao main `f3ad7c09...` e repetir checks G0 aplicáveis.
+- **G0:** PASS no SHA `86ccc3ecd1964594084d10f91b20df9042517a2d`: clone limpo/sincronizado, Rust/Cargo 1.100.1, rustfmt 1.11.0, Clippy 0.1.100, fmt, Clippy, 270 testes, Release build e diff-check PASS; CI pós-merge #14541 SUCCESS. Rollback por PR reversora; disable fail-closed por ausência de registro/chamada e `BlockUnresolved`.
 - **G1:** validação com ROM/gameplay ADIADA até existir runtime SMS executável, conforme diretiva do responsável.
-- **G2:** PARCIAL — BUS-A06 aberto; BUS-A07 com proveniência/progresso/A(E) tipados, registry de produção vazio; BUS-A08 com guard read-only do DeadlineBook apenas. Não há manifest global, attestations, ledger ou watermark de produção. Operações dependentes continuam `BlockUnresolved`.
+- **G2:** PARTIAL/OPEN — BUS-A06 permanece separado; BUS-A08 A08-1 está em PR Draft com tipos de manifesto e validação estrutural. Registry de produção vazio; sem closure attestation, candidate, ledger ou watermark. Operações dependentes continuam `BlockUnresolved`.
 - **G3:** EM ANDAMENTO apenas por incrementos de componentes; não há máquina SMS integrada. O subconjunto Z80 inclui `LD r,n`, `LD rr,nn`, `LD (HL),n`, `LD (HL),r` e `LD r,(HL)` (#1731, #1735–#1737).
 - **G4–G7:** NOT RUN. Não há gameplay validado, snapshot/replay integral ou desempenho integrado.
 - **V1:** congelada como legado e mantida isolada para consulta/evidência; não copiar implementação automaticamente para V2.
