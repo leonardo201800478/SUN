@@ -488,69 +488,96 @@ fn validate_bindings(
         {
             return Err(AdmissionError::InvalidInput);
         }
+        validate_binding(key, binding)?;
+    }
+    Ok(())
+}
 
-        if binding.profile != key.profile
-            || binding.profile_revision != key.revision
-            || binding.contract != key.contract
-            || binding.device.family.0.is_empty()
-            || binding.operation.0.is_empty()
-            || binding.evidence.device != binding.device
-            || binding.evidence.profile != key.profile
-            || binding.evidence.profile_revision != key.revision
-            || binding.evidence.contract != key.contract
-            || binding.evidence.operation != binding.operation
-            || binding.evidence.source_locator.is_empty()
-            || binding.evidence.source_revision.is_empty()
-            || binding.evidence.digest.iter().all(|byte| *byte == 0)
+/// Device-I/O profiles bind one participant to several exact operations.
+/// A participant may repeat only when the operation differs and the device
+/// identity remains identical. These bindings never carry clock conversion.
+fn validate_io_commit_bindings(
+    key: AdmissionProfileKey,
+    bindings: &[ParticipantBinding],
+) -> Result<(), AdmissionError> {
+    for (index, binding) in bindings.iter().enumerate() {
+        if bindings[..index].iter().any(|prior| {
+            prior.participant == binding.participant
+                && (prior.operation == binding.operation || prior.device != binding.device)
+        }) || binding.clock_conversion.is_some()
         {
             return Err(AdmissionError::InvalidInput);
         }
+        validate_binding(key, binding)?;
+    }
+    Ok(())
+}
 
-        match binding.clock_conversion {
-            Some(conversion) => {
-                if binding.evidence.conversion_id != Some(conversion.id)
-                    || binding.evidence.source_domain != Some(conversion.source_domain)
-                    || binding.evidence.target_timeline != Some(conversion.target_timeline)
-                {
-                    return Err(AdmissionError::InvalidInput);
-                }
-            }
-            None => {
-                if binding.evidence.conversion_id.is_some()
-                    || binding.evidence.source_domain.is_some()
-                    || binding.evidence.target_timeline.is_some()
-                {
-                    return Err(AdmissionError::InvalidInput);
-                }
+fn validate_binding(
+    key: AdmissionProfileKey,
+    binding: &ParticipantBinding,
+) -> Result<(), AdmissionError> {
+    if binding.profile != key.profile
+        || binding.profile_revision != key.revision
+        || binding.contract != key.contract
+        || binding.device.family.0.is_empty()
+        || binding.operation.0.is_empty()
+        || binding.evidence.device != binding.device
+        || binding.evidence.profile != key.profile
+        || binding.evidence.profile_revision != key.revision
+        || binding.evidence.contract != key.contract
+        || binding.evidence.operation != binding.operation
+        || binding.evidence.source_locator.is_empty()
+        || binding.evidence.source_revision.is_empty()
+        || binding.evidence.digest.iter().all(|byte| *byte == 0)
+    {
+        return Err(AdmissionError::InvalidInput);
+    }
+
+    match binding.clock_conversion {
+        Some(conversion) => {
+            if binding.evidence.conversion_id != Some(conversion.id)
+                || binding.evidence.source_domain != Some(conversion.source_domain)
+                || binding.evidence.target_timeline != Some(conversion.target_timeline)
+            {
+                return Err(AdmissionError::InvalidInput);
             }
         }
-
-        // UNKNOWN is retained as data, but it cannot authorize a binding.
-        match binding.device.revision {
-            DeviceRevision::Unknown => return Err(AdmissionError::Blocked),
-            DeviceRevision::Exact(revision) => {
-                let _revision_number = revision;
+        None => {
+            if binding.evidence.conversion_id.is_some()
+                || binding.evidence.source_domain.is_some()
+                || binding.evidence.target_timeline.is_some()
+            {
+                return Err(AdmissionError::InvalidInput);
             }
         }
+    }
 
-        if binding.evidence.review != EvidenceReviewDisposition::Accepted {
-            return Err(AdmissionError::Blocked);
+    // UNKNOWN is retained as data, but it cannot authorize a binding.
+    match binding.device.revision {
+        DeviceRevision::Unknown => return Err(AdmissionError::Blocked),
+        DeviceRevision::Exact(revision) => {
+            let _revision_number = revision;
         }
+    }
 
-        match binding.evidence.class {
-            EvidenceClass::Fact => {}
-            EvidenceClass::Observation => {
-                if binding
-                    .evidence
-                    .observation_scenario
-                    .is_none_or(str::is_empty)
-                {
-                    return Err(AdmissionError::Blocked);
-                }
-            }
-            EvidenceClass::Hypothesis | EvidenceClass::Unknown => {
+    if binding.evidence.review != EvidenceReviewDisposition::Accepted {
+        return Err(AdmissionError::Blocked);
+    }
+
+    match binding.evidence.class {
+        EvidenceClass::Fact => {}
+        EvidenceClass::Observation => {
+            if binding
+                .evidence
+                .observation_scenario
+                .is_none_or(str::is_empty)
+            {
                 return Err(AdmissionError::Blocked);
             }
+        }
+        EvidenceClass::Hypothesis | EvidenceClass::Unknown => {
+            return Err(AdmissionError::Blocked);
         }
     }
 
