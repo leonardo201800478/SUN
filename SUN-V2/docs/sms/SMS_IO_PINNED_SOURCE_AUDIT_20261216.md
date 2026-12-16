@@ -18,7 +18,7 @@ Os commits acima foram resolvidos a partir das tags/releases, não de branches m
 
 **OBSERVATION — convergência nos ports N02, não na matriz completa.**
 
-- Gearsystem: `SmsIOPorts::DoInput/DoOutput` separa leitura e escrita por faixas. Leituras em 40–7F retornam V/H counter; escritas nessa faixa chegam ao PSG. Leituras em 80–BF selecionam VDP data/status por bit 0; escritas selecionam VDP data/control.
+- Gearsystem: `SmsIOPorts::ReadPort/WritePort` separa leitura e escrita por faixas. Leituras em 40–7F retornam V/H counter; escritas nessa faixa chegam ao PSG. Leituras em 80–BF selecionam VDP data/status por bit 0; escritas selecionam VDP data/control.
 - ares: `CPU::in/out` usa `address & 0xC1` para counters/VDP reads e `address & 0xC0` / `0xC1` para PSG e VDP writes.
 - Mesen2: `ReadSmsPort/WriteSmsPort` usa `port & 0xC1`; 40/41 são counters em leitura e PSG em escrita; 80/81 são VDP data/control.
 
@@ -78,15 +78,15 @@ O protocolo de latch/data é compatível no escopo observado. A sincronização 
 
 ## 8. Referências pinadas
 
-- [Gearsystem SmsIOPorts.h](https://github.com/drhelius/Gearsystem/blob/7babc530c30b5bfd06f300a899e44074f8cadcbc/src/SmsIOPorts.h#L134-L245)
-- [Gearsystem Video.cpp](https://github.com/drhelius/Gearsystem/blob/7babc530c30b5bfd06f300a899e44074f8cadcbc/src/Video.cpp#L698-L830)
-- [Gearsystem Sms_Apu.cpp](https://github.com/drhelius/Gearsystem/blob/7babc530c30b5bfd06f300a899e44074f8cadcbc/src/audio/Sms_Apu.cpp#L382-L413)
+- [Gearsystem SmsIOPorts.h](https://github.com/drhelius/Gearsystem/blob/7babc530c30b5bfd06f300a899e44074f8cadcbc/src/SmsIOPorts.h#L1-L91)
+- [Gearsystem Video.cpp](https://github.com/drhelius/Gearsystem/blob/7babc530c30b5bfd06f300a899e44074f8cadcbc/src/Video.cpp#L698-L810)
+- [Gearsystem Sms_Apu.cpp](https://github.com/drhelius/Gearsystem/blob/7babc530c30b5bfd06f300a899e44074f8cadcbc/src/audio/Sms_Apu.cpp#L382-L420)
 - [ares CPU I/O](https://github.com/ares-emulator/ares/blob/0aafd85789215e84e1e43415c07d4c88461b7899/ares/ms/cpu/memory.cpp#L28-L270)
 - [ares VDP I/O](https://github.com/ares-emulator/ares/blob/0aafd85789215e84e1e43415c07d4c88461b7899/ares/ms/vdp/io.cpp#L35-L105)
 - [ares SN76489 write](https://github.com/ares-emulator/ares/blob/0aafd85789215e84e1e43415c07d4c88461b7899/ares/component/audio/sn76489/sn76489.cpp#L39-L70)
 - [Mesen2 SMS port map](https://github.com/SourMesen/Mesen2/blob/137ae7ce3bf3f539d007e2c4ef3cb3b6c97672a1/Core/SMS/SmsMemoryManager.cpp#L320-L440)
 - [Mesen2 VDP slots and writes](https://github.com/SourMesen/Mesen2/blob/137ae7ce3bf3f539d007e2c4ef3cb3b6c97672a1/Core/SMS/SmsVdp.cpp#L322-L345)
 - [Mesen2 VDP port handlers](https://github.com/SourMesen/Mesen2/blob/137ae7ce3bf3f539d007e2c4ef3cb3b6c97672a1/Core/SMS/SmsVdp.cpp#L1241-L1360)
-- [Mesen2 PSG write](https://github.com/SourMesen/Mesen2/blob/137ae7ce3bf3f539d007e2c4ef3cb3b6c97672a1/Core/SMS/SmsPsg.cpp#L125-L158)
+- [Mesen2 PSG write](https://github.com/SourMesen/Mesen2/blob/137ae7ce3bf3f539d007e2c4ef3cb3b6c97672a1/Core/SMS/SmsPsg.cpp#L125-L178)
 
 **Gates:** G0 PASS; G1 DEFERRED até runtime SMS executável; G2 PARTIAL/OPEN; G3 sem máquina SMS executável; G4–G7 NOT RUN. SG-1000 permanece posterior à estabilização SMS.
