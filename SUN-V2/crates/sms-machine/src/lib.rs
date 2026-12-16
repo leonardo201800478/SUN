@@ -778,19 +778,10 @@ mod tests {
         .unwrap()
     }
 
-    fn n02_test_authorization(
-        context: SmsMachineContext,
-        operation: &'static str,
-        port: u16,
+    fn fixture_authorization(
+        selector: IoCommitAuthorizationSelector,
         owner_id: u64,
     ) -> IoCommitAuthorization {
-        let selector = IoCommitAuthorizationSelector::new(
-            context.profile(),
-            context.hardware(),
-            IoOperationId::new(operation).unwrap(),
-            PortMatch::new(port, u16::MAX).unwrap(),
-            IoDirection::Write,
-        );
         IoCommitAuthorization::test_fixture(
             selector,
             TestEvidence {
@@ -809,6 +800,22 @@ mod tests {
             },
         )
         .unwrap()
+    }
+
+    fn n02_test_authorization(
+        context: SmsMachineContext,
+        operation: &'static str,
+        port: u16,
+        owner_id: u64,
+    ) -> IoCommitAuthorization {
+        let selector = IoCommitAuthorizationSelector::new(
+            context.profile(),
+            context.hardware(),
+            IoOperationId::new(operation).unwrap(),
+            PortMatch::new(port, u16::MAX).unwrap(),
+            IoDirection::Write,
+        );
+        fixture_authorization(selector, owner_id)
     }
 
     fn synthetic_machine() -> SmsMachine {
@@ -1336,6 +1343,51 @@ mod tests {
             }
         );
         assert_eq!(machine.current_time(), before_time);
+    }
+
+    #[test]
+    fn mismatched_psg_fixture_profile_device_and_port_are_rejected() {
+        let context = context_with_exact_test_device();
+        let mut machine = synthetic_machine_with_context(
+            vec![0xD3, 0x7F],
+            0,
+            Z80Registers {
+                a: 0x9F,
+                ..Z80Registers::default()
+            },
+            context,
+        );
+
+        let wrong_profile = IoCommitAuthorizationSelector::new(
+            ProfileIdentity::new("sms1-export", 1, 1).unwrap(),
+            context.hardware(),
+            IoOperationId::new("sms1.psg.n02.tone0-volume-latch").unwrap(),
+            PortMatch::new(0x9F7F, u16::MAX).unwrap(),
+            IoDirection::Write,
+        );
+        let wrong_device = IoCommitAuthorizationSelector::new(
+            context.profile(),
+            DeviceIdentity::new("sms1-other", DeviceRevision::Exact(1)).unwrap(),
+            IoOperationId::new("sms1.psg.n02.tone0-volume-latch").unwrap(),
+            PortMatch::new(0x9F7F, u16::MAX).unwrap(),
+            IoDirection::Write,
+        );
+        let wrong_port = IoCommitAuthorizationSelector::new(
+            context.profile(),
+            context.hardware(),
+            IoOperationId::new("sms1.psg.n02.tone0-volume-latch").unwrap(),
+            PortMatch::new(0x9F7E, u16::MAX).unwrap(),
+            IoDirection::Write,
+        );
+
+        for selector in [wrong_profile, wrong_device, wrong_port] {
+            let authorization = fixture_authorization(selector, context.z80_owner());
+            assert_eq!(
+                machine.set_test_io_commit_authorization(authorization),
+                Err(SmsMachineError::IoAuthorizationContextMismatch)
+            );
+        }
+        assert_eq!(machine.current_time(), MachineTime::ZERO);
     }
 
     #[test]
