@@ -2335,12 +2335,16 @@ mod tests {
     }
 
     fn io_write_plan() -> CommitPlan {
+        io_write_plan_for(0x66BE)
+    }
+
+    fn io_write_plan_for(port_address: u16) -> CommitPlan {
         let authorization = IoCommitAuthorization::test_fixture(
             IoCommitAuthorizationSelector::new(
                 ProfileIdentity::new("sms1-z80-test", 1, 1).unwrap(),
                 DeviceIdentity::new("sms-vdp-z80-test", DeviceRevision::Exact(1)).unwrap(),
                 IoOperationId::new("vdp-control-write-test").unwrap(),
-                PortMatch::new(0x66BE, u16::MAX).unwrap(),
+                PortMatch::new(port_address, u16::MAX).unwrap(),
                 IoDirection::Write,
             ),
             TestEvidence {
@@ -2362,10 +2366,24 @@ mod tests {
     }
 
     fn io_write_wait(id: u64, sample_id: u32, asserted: bool) -> Z80TStateInput {
+        io_write_wait_for(id, 0x66BE, 0x66, sample_id, asserted)
+    }
+
+    fn io_write_wait_for(
+        id: u64,
+        port_address: u16,
+        data: u8,
+        sample_id: u32,
+        asserted: bool,
+    ) -> Z80TStateInput {
         let transaction_key = key(id);
-        let descriptor =
-            TransactionDescriptor::io_write(transaction_key, 0x66BE, 0x66, io_write_plan())
-                .unwrap();
+        let descriptor = TransactionDescriptor::io_write(
+            transaction_key,
+            port_address,
+            data,
+            io_write_plan_for(port_address),
+        )
+        .unwrap();
         let mut ledger = PendingBusTransaction::new(descriptor).unwrap();
         ledger.begin().unwrap();
         let mut observation = None;
@@ -2434,10 +2452,19 @@ mod tests {
     }
 
     fn io_write_commit(id: u64, effect_id: u64) -> Z80TStateInput {
+        io_write_commit_for(id, 0x66BE, 0x66, effect_id)
+    }
+
+    fn io_write_commit_for(
+        id: u64,
+        port_address: u16,
+        data: u8,
+        effect_id: u64,
+    ) -> Z80TStateInput {
         let transaction_key = key(id);
-        let plan = io_write_plan();
+        let plan = io_write_plan_for(port_address);
         let descriptor =
-            TransactionDescriptor::io_write(transaction_key, 0x66BE, 0x66, plan).unwrap();
+            TransactionDescriptor::io_write(transaction_key, port_address, data, plan).unwrap();
         let mut ledger = PendingBusTransaction::new(descriptor).unwrap();
         ledger.begin().unwrap();
         ledger
