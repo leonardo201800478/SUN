@@ -5,7 +5,10 @@
 //! a key but cannot provide or mutate trusted participant declarations.
 //! Profile-bound progress verification is separate from A(E) routing and mutation.
 
-use crate::{AdmissionClass, AdmissionError, ProgressConversionError};
+use crate::{
+    calculate_admission_frontier, AdmissionClass, AdmissionError, AdmissionFrontier, AdmissionInput,
+    ParticipantProgress, ProgressConversionError,
+};
 use sun_chronos_time::{ClockDomain, ClockDomainSnapshot, ClockError, ClockRatio, MachineTime};
 
 /// Stable key for a named compatibility profile.
@@ -604,6 +607,235 @@ pub(crate) fn verify_participant_progress(
         common_progress: snapshot.time,
         residual_phase: snapshot.phase,
         provenance_digest: binding.evidence.digest,
+    })
+}
+
+/// Coordinator-issued watermark tied to one exact profile and common timeline.
+///
+/// Construction is crate-private; raw MachineTime values cannot cross the
+/// verified A(E) boundary as trusted watermarks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct VerifiedWatermark {
+    profile: AdmissionProfileKey,
+    timeline: TimelineId,
+    value: MachineTime,
+    provenance_digest: [u8; 32],
+}
+
+impl VerifiedWatermark {
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "watermark lifecycle is a subsequent BUS-A08 integration"
+        )
+    )]
+    pub(crate) fn new(
+        profile: AdmissionProfileKey,
+        timeline: TimelineId,
+        value: MachineTime,
+        provenance_digest: [u8; 32],
+    ) -> Result<Self, AdmissionError> {
+        if provenance_digest.iter().all(|byte| *byte == 0) {
+            return Err(AdmissionError::InvalidInput);
+        }
+
+        Ok(Self {
+            profile,
+            timeline,
+            value,
+            provenance_digest,
+        })
+    }
+
+    pub const fn profile(self) -> AdmissionProfileKey {
+        self.profile
+    }
+
+    pub const fn timeline(self) -> TimelineId {
+        self.timeline
+    }
+
+    pub const fn value(self) -> MachineTime {
+        self.value
+    }
+
+    pub const fn provenance_digest(self) -> [u8; 32] {
+        self.provenance_digest
+    }
+}
+
+/// A(E) result that retains the exact profile and timeline identity used.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct VerifiedAdmissionFrontier {
+    profile: AdmissionProfileKey,
+    class: AdmissionClass,
+    owner: ParticipantId,
+    timeline: TimelineId,
+    value: MachineTime,
+    participant_count: usize,
+    watermark_contributed: bool,
+}
+
+impl VerifiedAdmissionFrontier {
+    pub const fn profile(self) -> AdmissionProfileKey {
+        self.profile
+    }
+
+    pub const fn class(self) -> AdmissionClass {
+        self.class
+    }
+
+    pub const fn owner(self) -> ParticipantId {
+        self.owner
+    }
+
+    pub const fn timeline(self) -> TimelineId {
+        self.timeline
+    }
+
+    pub const fn value(self) -> MachineTime {
+        self.value
+    }
+
+    pub const fn participant_count(self) -> usize {
+        self.participant_count
+    }
+
+    pub const fn watermark_contributed(self) -> bool {
+        self.watermark_contributed
+    }
+}
+
+/// Calculate A(E) only from the complete participant set in a verified profile
+/// and coordinator-verified progress. The raw arithmetic helper remains
+/// non-authorizing and is called only after provenance checks succeed.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "operation-specific proof-token integration follows verified A(E)"
+    )
+)]
+pub(crate) fn calculate_verified_admission_frontier(
+    profile: VerifiedAdmissionProfile,
+    owner: ParticipantId,
+    progress: &[VerifiedParticipantProgress],
+    watermark: Option<VerifiedWatermark>,
+) -> Result<VerifiedAdmissionFrontier, AdmissionError> {
+    validate_bindings(profile.key, profile.bindings)?;
+
+    if !profile.bindings.iter().any(|binding| binding.participant == owner) {
+        return Err(AdmissionError::Blocked);
+    }
+
+    for (index, item) in progress.iter().enumerate() {
+        if progress[..index]
+            .iter()
+            .any(|prior| prior.participant == item.participant)
+            || !profile
+                .bindings
+                .iter()
+                .any(|binding| binding.participant == item.participant)
+        {
+            return Err(AdmissionError::InvalidInput);
+        }
+    }
+
+    if progress.len() != profile.bindings.len() {
+        return Err(AdmissionError::Blocked);
+    }
+
+    let mut timeline = None;
+    for binding in profile.bindings {
+        let conversion = binding
+            .clock_conversion
+            .ok_or(AdmissionError::Blocked)?;
+        let Some(ratio) = conversion.ratio else {
+            return Err(AdmissionError::Blocked);
+        };
+        let Some(_initial_phase) = conversion.initial_phase else {
+            return Err(AdmissionError::Blocked);
+        };
+        let Some(_registration_start) = conversion.registration_start else {
+            return Err(AdmissionError::Blocked);
+        };
+
+        if timeline.is_some_and(|expected| expected != conversion.target_timeline) {
+            return Err(AdmissionError::IndeterminateCausalOrder {
+                owner: binding.participant.get(),
+                reason: ProgressConversionError::ProfileMismatch,
+            });
+        }
+        timeline = Some(conversion.target_timeline);
+
+        let item = progress
+            .iter()
+            .find(|item| item.participant == binding.participant)
+            .ok_or(AdmissionError::Blocked)?;
+
+        if item.profile != profile.key {
+            return Err(AdmissionError::InvalidInput);
+        }
+
+        if item.operation != binding.operation
+            || item.conversion != conversion.id
+            || item.source_domain != conversion.source_domain
+            || item.target_timeline != conversion.target_timeline
+            || item.provenance_digest != binding.evidence.digest
+        {
+            return Err(AdmissionError::IndeterminateCausalOrder {
+                owner: binding.participant.get(),
+                reason: ProgressConversionError::ProfileMismatch,
+            });
+        }
+
+        // A verified progress token can only originate from the exact conversion
+        // record; ratio and phase are retained by the conversion definition.
+        let _ratio = ratio;
+    }
+
+    let timeline = timeline.ok_or(AdmissionError::Blocked)?;
+    if let Some(watermark) = watermark {
+        if watermark.profile != profile.key
+            || watermark.provenance_digest.iter().all(|byte| *byte == 0)
+        {
+            return Err(AdmissionError::InvalidInput);
+        }
+        if watermark.timeline != timeline {
+            return Err(AdmissionError::IndeterminateCausalOrder {
+                owner: owner.get(),
+                reason: ProgressConversionError::ProfileMismatch,
+            });
+        }
+    }
+
+    let expected: Vec<u64> = profile
+        .bindings
+        .iter()
+        .map(|binding| binding.participant.get())
+        .collect();
+    let observations: Vec<ParticipantProgress> = progress
+        .iter()
+        .map(|item| ParticipantProgress::converted(item.participant.get(), item.common_progress))
+        .collect();
+
+    let frontier = calculate_admission_frontier(AdmissionInput::new(
+        profile.class,
+        owner.get(),
+        &expected,
+        &observations,
+        watermark.map(|item| item.value),
+    ))?;
+
+    Ok(VerifiedAdmissionFrontier {
+        profile: profile.key,
+        class: profile.class,
+        owner,
+        timeline,
+        value: frontier.value(),
+        participant_count: frontier.participant_count(),
+        watermark_contributed: frontier.watermark_contributed(),
     })
 }
 
