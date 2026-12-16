@@ -156,7 +156,7 @@ O ledger é uma primitiva de estado, não um barramento completo: não possui ma
 - `PendingBusTransaction::sample` retorna um `BusSample` imutável com chave, marker, fronteira e valor capturado; retry idempotente devolve o mesmo resultado registrado.
 - `PendingBusTransaction::commit_with` aplica o efeito do dispositivo no marco declarado e retorna um `CommitReceipt` imutável. Retry com o mesmo effect ID retorna o mesmo receipt sem reaplicar o efeito.
 - Os campos dos tokens são privados e expostos por getters. O Z80 valida owner/ID/generation, origem WAIT permitida, fronteira T2/Tw, marker e fronteira do sample antes de consumir a observação.
-- `Z80TStateInput` não recebe booleano WAIT nem byte cru. Para escrita, recebe somente o `CommitReceipt` do ledger após o efeito ter sido aplicado no limite WR deactivation.
+- `Z80TStateInput` não recebe booleano WAIT nem byte cru. Para escrita de memória, recebe o `CommitReceipt` após o efeito aplicado no limite WR deactivation. Para I/O write, recebe o receipt da fronteira software-visible `IoWriteOperationCompletion` no rendezvous CPU/bridge; isso não declara a edge física do periférico.
 - O Z80 não mantém contador ou histórico de WAIT; o ledger é o proprietário da sequência/origem de WAIT, da amostra capturada e do commit exactly-once.
 - O Z80 mantém somente sua fase de microsequência e a identidade numérica da intenção. `transaction_key(id)` compõe owner/ID/generation para que o adaptador crie o descritor correspondente.
 
@@ -188,8 +188,11 @@ A CI pós-merge #46561137759 no merge SHA `df79727ae3b55ad375567b198df72c950d3e1
 
 ## Addendum Z80-IO-001 — I/O transaction descriptors
 
-The adapter now admits `IoRead` and `IoWrite` actions. IoRead has a single first-slice sample boundary `IoReadT3Inference`; IoWrite requires a non-UNKNOWN `DeviceSpecific` commit plan. The adapter keeps the peripheral effect in the exactly-once ledger and preserves the descriptor/WAIT state in snapshots.
+The adapter admits `IoRead` and `IoWrite` actions. IoRead has the first-slice sample boundary `IoReadT3Inference`; IoWrite requires an opaque `IoCommitAuthorization` in its `CommitPlan`, with marker 0 and `IoWriteOperationCompletion`. The token binds exact profile/device/operation/port/evidence/owner claims and is retained in the transaction descriptor, retry identity, terminal ledger and snapshots. The bridge checks the owner and port before advancing virtual time. The operation-local `CpuBridgeCompletion` rendezvous is not a physical T3 or WR edge. The production registry remains empty, so production SMS writes remain blocked.
 
 Every I/O M-cycle records one mandatory automatic TW separately from external WAIT. The T2 sample and automatic-TW sample are distinct; the automatic TW satisfies a T2 wait request if WAIT is released by the automatic-TW sample. WAIT still asserted at that sample requests an external TW, repeated until release. Sample/commit is rejected until the mandatory TW and its WAIT sample are recorded.
 
 The bridge, not this adapter, blocks an OUT T1 before virtual-time advancement when no supported device commit plan is supplied. This does not provide SMS I/O decode or establish a VDP write edge. See [Z80_IO_001.md](Z80_IO_001.md). R1/R2/R5 are unchanged.
+
+
+Para I/O writes, a fronteira operation-local de conclusão no software não substitui a especificação elétrica do dispositivo. Enquanto a edge física de aceitação do periférico não for FACT/OBSERVATION aceita e vinculada a perfil/dispositivo/operação, ela permanece UNKNOWN; a autorização não habilita o dispositivo por si só.
