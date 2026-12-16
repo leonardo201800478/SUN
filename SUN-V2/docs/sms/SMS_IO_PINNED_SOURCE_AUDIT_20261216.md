@@ -85,6 +85,8 @@ Gearsystem e Mesen2 fazem catch-up do PSG antes da mutação; ares usa writer s�
 5. Para VDP, os cinco fixtures N02 já aceitam completed I/O write operation como evento de compatibilidade software-visible. A futura integração deve aplicar cada efeito N02 específico nesse boundary, sem importar nem inventar slot intermediário; o slot interno observado em Mesen2 não é promovido a edge de hardware. VDP data/status reads exigem plano separado de efeito destrutivo e bus-drive mask; até isso existir, IoRead permanece BlockUnresolved. Não clonar a VRAM integral por operação.
 6. Manter ROM/BIOS fora do repositório; artefatos diagnósticos ficam em CI.
 
+
+**Test-harness limitation:** the current Z80 subset implements immediate `OUT (n),A` (`0xD3`), not the N02 diagnostic's `OUT (C),r`. The unit-only integration fixture therefore uses synthetic full port addresses `0x9F7F` for latch byte `0x9F` and `0x057F` for DATA byte `0x05`; only the low byte `0x7F` overlaps the N02-selected port. The high byte is coupled to A by `OUT (n),A` and is **not** evidence for N02 high-byte decode. This validates the machine/bridge/PSG authorization and receipt path for one operation, not the original 12T sequence, `OUT (C),r`, or a production port decoder. The test path is behind Rust `cfg(test)`, and production I/O remains `BlockUnresolved`.
 ## 8. Referências pinadas
 
 - [Gearsystem SmsIOPorts.h](https://github.com/drhelius/Gearsystem/blob/7babc530c30b5bfd06f300a899e44074f8cadcbc/src/SmsIOPorts.h#L133-L205)

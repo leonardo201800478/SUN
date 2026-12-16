@@ -117,6 +117,8 @@ The first code PR should be a deliberately narrow integration test path:
 
 Only after that path is validated should a separate PR consider a production resolver/record. No operation beyond the N02 fixture is included.
 
+
+**Test-harness limitation:** the current Z80 subset implements immediate `OUT (n),A` (`0xD3`), not the N02 diagnostic's `OUT (C),r`. The unit-only integration fixture therefore uses synthetic full port addresses `0x9F7F` for latch byte `0x9F` and `0x057F` for DATA byte `0x05`; only the low byte `0x7F` overlaps the N02-selected port. The high byte is coupled to A by `OUT (n),A` and is **not** evidence for N02 high-byte decode. This validates the machine/bridge/PSG authorization and receipt path for one operation, not the original 12T sequence, `OUT (C),r`, or a production port decoder. The test path is behind Rust `cfg(test)`, and production I/O remains `BlockUnresolved`.
 ## 9. References
 
 - [R4/N02 software compatibility disposition](../temporal-core/R4_N02_SOFTWARE_COMPATIBILITY_DISPOSITION_20261214.md)
