@@ -1258,6 +1258,74 @@ mod tests {
         );
     }
 
+
+    #[test]
+    fn verified_frontier_blocks_an_undeclared_direct_owner() {
+        let profile = verified_profile_with(BINDINGS_TWO);
+        let progress = two_verified_progress(3, 6);
+
+        assert_eq!(
+            calculate_verified_admission_frontier(
+                profile,
+                ParticipantId(99),
+                &progress,
+                None
+            ),
+            Err(AdmissionError::Blocked)
+        );
+    }
+
+    #[test]
+    fn verified_frontier_blocks_when_profile_conversion_is_unresolved() {
+        let profile = verified_profile_with(NO_RATIO_BINDINGS);
+        let progress = verify_participant_progress(
+            verified_profile_with(BINDINGS),
+            PARTICIPANT,
+            SOURCE_DOMAIN,
+            TIMELINE,
+            CONVERSION,
+            clock_snapshot(FIXTURE_RATIO, 3),
+        )
+        .unwrap();
+
+        assert_eq!(
+            calculate_verified_admission_frontier(profile, PARTICIPANT, &[progress], None),
+            Err(AdmissionError::Blocked)
+        );
+    }
+
+    #[test]
+    fn verified_frontier_rejects_progress_on_a_different_timeline() {
+        let profile = verified_profile_with(BINDINGS_TWO);
+        let [first, second] = two_verified_progress(3, 6);
+        let wrong_timeline = VerifiedParticipantProgress {
+            target_timeline: OTHER_TIMELINE,
+            ..second
+        };
+
+        assert_eq!(
+            calculate_verified_admission_frontier(
+                profile,
+                PARTICIPANT,
+                &[first, wrong_timeline],
+                None
+            ),
+            Err(AdmissionError::IndeterminateCausalOrder {
+                owner: PARTICIPANT_TWO.get(),
+                reason: ProgressConversionError::ProfileMismatch,
+            })
+        );
+    }
+
+    #[test]
+    fn verified_watermark_rejects_missing_provenance_digest() {
+        let profile = verified_profile_with(BINDINGS_TWO);
+        assert_eq!(
+            VerifiedWatermark::new(profile, TIMELINE, MachineTime::from_ticks(8), [0; 32]),
+            Err(AdmissionError::InvalidInput)
+        );
+    }
+
     #[test]
     fn verified_progress_preserves_profile_participant_and_conversion_provenance() {
         let snapshot = clock_snapshot(FIXTURE_RATIO, 3);
