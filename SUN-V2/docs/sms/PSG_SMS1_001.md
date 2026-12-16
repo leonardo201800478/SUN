@@ -4,6 +4,8 @@
 **Status:** EVIDENCE LEDGER — device-local digital PSG core implemented; machine/I/O integration remains blocked
 **Related issue:** [#1509](https://github.com/leonardo201800478/SUN/issues/1509)
 **Capture protocols:** [write acceptance](PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md), [Tone-2 noise phase](PSG_SMS1_NOISE_PHASE_PROTOCOL_001.md)
+
+> **Atualização vigente — 16/12/2026:** R5 foi aprovado/publicado pela PR #1711. R4/N02 concluiu a differential do volume-latch/DATA 12T (Gearsystem 12/12, Mesen2 12/12, ares 6/12); o evento software-visible aceito é a conclusão da operação I/O, com `CpuBridgeCompletion` apenas como rendezvous interno. A edge física, clock ratio e fase continuam UNKNOWN. Próximo incremento: caminho test-only com token fixture; registry de produção vazio e nenhuma escrita PSG de produção habilitada.
 **Scope:** SMS1 integrated PSG in the Sega 315-5124 VDP. SMS2/315-5246, SG-1000 discrete PSG and PAL-M board clocks are not implicitly covered.
 
 ## 1. Purpose and evidence policy
@@ -121,7 +123,7 @@ The following are not closed by the available evidence:
 6. Exact PSG register-latch acceptance edge within the Z80 I/O write cycle.
 7. Whether SMS1 and SMS2 integrated PSG behavior is identical for every item above.
 
-The Z80-IO-001 adapter requires a peripheral-owned `DeviceSpecific` compatibility commit plan. Do not connect PSG writes at T3 merely because the adapter currently supports that grant boundary. The software-visible port and byte protocol do not locate the physical silicon latch edge; select the emulator commit boundary from pinned independent emulator traces/source and observable differential tests. The physical edge may remain UNKNOWN.
+The Z80-IO-001 adapter requires a peripheral-owned `DeviceSpecific` compatibility commit plan. R4/N02 accepts the completed I/O write operation as the bounded software-visible event for the volume-latch/DATA 12T sequence; `CpuBridgeCompletion` is only the internal receipt rendezvous, not T3 or a physical latch edge. Do not generalize this acceptance to other registers or profiles. The physical edge, clock ratio and divider phase remain UNKNOWN.
 
 ## 6. Analog output and DSP are separate, deferred work
 
@@ -196,7 +198,7 @@ This proposed contract does not authorize production implementation until the is
 
 This document defines a provisional digital-core contract and evidence ledger. A **device-local digital PSG core is implemented** in `SUN-V2/crates/sms-psg` (package `sun-sms-psg`); its implemented subset and limitations are recorded in [PSG_SMS1_CORE_001.md](PSG_SMS1_CORE_001.md) and `WORK_STATE.md` (SMS-PSG-003).
 
-The existing core does **not** establish the complete SMS1 PSG contract or machine integration. In particular, it does not prove electrical output polarity, close Tone 2 noise phase, define a universal reset state, establish the PSG I/O write-acceptance edge, calibrate an analog stage, integrate CPAL, or validate SMS gameplay. The presence of the device-local core is not evidence that it is connected to the SMS I/O decoder, bus lifecycle or CHRONOS authority. Issue #1509 remains OPEN until its acceptance criteria are met; R5 remains IN PROGRESS — NOT APPROVED, and no production expansion/integration is authorized before formal R5 approval.
+The existing core does **not** establish the complete SMS1 PSG contract or machine integration. In particular, it does not prove electrical output polarity, close Tone 2 noise phase, define a universal reset state, establish the PSG I/O write-acceptance edge, calibrate an analog stage, integrate CPAL, or validate SMS gameplay. The presence of the device-local core is not evidence that it is connected to the SMS I/O decoder, bus lifecycle or CHRONOS authority. Issue #1509 remains OPEN: the device-local core still lacks the test-only authorized machine path and production-context resolver. R5 is APPROVED/PUBLISHED by PR #1711. No production registry entry or general PSG write is authorized by this evidence.
 
 
 ## Atualização — fonte pinada e sincronização (16/12/2026)
