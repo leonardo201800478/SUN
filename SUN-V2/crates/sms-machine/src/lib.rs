@@ -183,8 +183,8 @@ impl SmsMachine {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sun_device_contracts::DeviceRevision;
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
+    use sun_device_contracts::DeviceRevision;
     use sun_sms_memory::{Cartridge, MemoryControl, SYSTEM_RAM_BYTES};
     use sun_sms_psg::{
         NoiseClockModel, NoiseDividerWritePolicy, SmsPsgSnapshotV1, Tone2NoiseClockPolicy,
