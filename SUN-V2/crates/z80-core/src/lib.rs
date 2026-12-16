@@ -758,6 +758,66 @@ impl Z80 {
                 }
                 let opcode = m1.opcode.ok_or(Z80Error::InvalidSnapshot)?;
                 let next_pc = self.registers.pc.wrapping_add(1);
+
+                if m1.prefix.is_none() && opcode == 0xED {
+                    let transaction_id = m1.operand_transaction_id;
+                    let operand_transaction_id = self.next_transaction_id;
+                    let next_transaction_id = operand_transaction_id
+                        .checked_add(1)
+                        .ok_or(Z80Error::RequestIdExhausted)?;
+                    let refresh_after_m1 = (m1.refresh_after_m1 & 0x80)
+                        | (m1.refresh_after_m1.wrapping_add(1) & 0x7F);
+                    let refresh_address =
+                        u16::from_be_bytes([self.registers.i, refresh_after_m1]);
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.next_transaction_id = next_transaction_id;
+                    self.execution = Execution::M1(M1State {
+                        transaction_id,
+                        operand_transaction_id,
+                        address: next_pc,
+                        refresh_address,
+                        refresh_after_m1,
+                        phase: M1Phase::T1,
+                        prefix: Some(0xED),
+                        opcode: None,
+                    });
+                    return Ok(());
+                }
+
+                if m1.prefix == Some(0xED) {
+                    if opcode & 0xC7 == 0x41 {
+                        let register_field = (opcode >> 3) & 0x07;
+                        let Some(register) = Z80Register8::from_opcode_field(register_field) else {
+                            self.registers.pc = next_pc;
+                            self.registers.r = m1.refresh_after_m1;
+                            self.execution = Execution::Fault {
+                                opcode,
+                                address: m1.address.wrapping_sub(1),
+                            };
+                            return Ok(());
+                        };
+                        let data = self.registers.read_register8(register);
+                        self.registers.pc = next_pc;
+                        self.registers.r = m1.refresh_after_m1;
+                        self.execution = Execution::IoWrite(IoWriteState {
+                            transaction_id: m1.operand_transaction_id,
+                            port_address: self.registers.bc,
+                            data,
+                            instruction: u16::from_be_bytes([0xED, opcode]),
+                            phase: IoCyclePhase::T1,
+                        });
+                        return Ok(());
+                    }
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::Fault {
+                        opcode,
+                        address: m1.address.wrapping_sub(1),
+                    };
+                    return Ok(());
+                }
+
                 if opcode == 0xDB || opcode == 0xD3 {
                     let direction = if opcode == 0xDB {
                         IoPortDirection::InputAccumulator
@@ -1321,6 +1381,7 @@ impl Z80 {
                                     transaction_id: io_transaction_id,
                                     port_address,
                                     data,
+                                    instruction: 0x00D3,
                                     phase: IoCyclePhase::T1,
                                 })
                             }
@@ -1551,7 +1612,14 @@ impl Z80 {
                 {
                     return Err(Z80Error::InvalidIoCommit);
                 }
-                self.execution = Execution::InstructionBoundary { opcode: 0xD3 };
+                let boundary_opcode = if write.instruction >> 8 == 0xED {
+                    0xED
+                } else {
+                    write.instruction as u8
+                };
+                self.execution = Execution::InstructionBoundary {
+                    opcode: boundary_opcode,
+                };
                 return Ok(());
             }
         }
@@ -1700,6 +1768,7 @@ impl Z80 {
                     }
                     M1Phase::T4 => state.opcode.is_some(),
                 };
+                let prefix_valid = state.prefix.is_none() || state.prefix == Some(0xED);
                 let expected_next_transaction_id = state
                     .operand_transaction_id
                     .checked_add(1)
@@ -1715,6 +1784,7 @@ impl Z80 {
                     || state.refresh_after_m1 != expected_r
                     || state.refresh_address != expected_refresh
                     || !phase_valid
+                    || !prefix_valid
                 {
                     return Err(Z80Error::InvalidSnapshot);
                 }
@@ -1725,6 +1795,7 @@ impl Z80 {
                     refresh_address: state.refresh_address,
                     refresh_after_m1: state.refresh_after_m1,
                     phase: state.phase,
+                    prefix: state.prefix,
                     opcode: state.opcode,
                 })
             }
@@ -1858,9 +1929,43 @@ impl Z80 {
                 })
             }
             Z80ExecutionSnapshot::IoWrite(state) => {
+                let io_write_valid = match state.instruction {
+                    0x00D3 => {
+                        (state.port_address >> 8) as u8 == snapshot.registers.a
+                            && state.data == snapshot.registers.a
+                    }
+                    0xED41 => {
+                        state.port_address == snapshot.registers.bc
+                            && state.data == snapshot.registers.read_register8(Z80Register8::B)
+                    }
+                    0xED49 => {
+                        state.port_address == snapshot.registers.bc
+                            && state.data == snapshot.registers.read_register8(Z80Register8::C)
+                    }
+                    0xED51 => {
+                        state.port_address == snapshot.registers.bc
+                            && state.data == snapshot.registers.read_register8(Z80Register8::D)
+                    }
+                    0xED59 => {
+                        state.port_address == snapshot.registers.bc
+                            && state.data == snapshot.registers.read_register8(Z80Register8::E)
+                    }
+                    0xED61 => {
+                        state.port_address == snapshot.registers.bc
+                            && state.data == snapshot.registers.read_register8(Z80Register8::H)
+                    }
+                    0xED69 => {
+                        state.port_address == snapshot.registers.bc
+                            && state.data == snapshot.registers.read_register8(Z80Register8::L)
+                    }
+                    0xED79 => {
+                        state.port_address == snapshot.registers.bc
+                            && state.data == snapshot.registers.a
+                    }
+                    _ => false,
+                };
                 if state.transaction_id.checked_add(1) != Some(snapshot.next_transaction_id)
-                    || (state.port_address >> 8) as u8 != snapshot.registers.a
-                    || state.data != snapshot.registers.a
+                    || !io_write_valid
                 {
                     return Err(Z80Error::InvalidSnapshot);
                 }
@@ -1868,6 +1973,7 @@ impl Z80 {
                     transaction_id: state.transaction_id,
                     port_address: state.port_address,
                     data: state.data,
+                    instruction: state.instruction,
                     phase: state.phase,
                 })
             }
@@ -1903,6 +2009,7 @@ impl Z80 {
                     || opcode == 0x6E
                     || opcode == 0xDB
                     || opcode == 0xD3
+                    || opcode == 0xED
                     || register_transfer_fields(opcode).is_some() =>
             {
                 Execution::InstructionBoundary { opcode }
