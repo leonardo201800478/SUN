@@ -758,7 +758,10 @@ mod tests {
     use super::*;
     use sun_bus_core::{EffectKind, EffectReversibility};
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
-    use sun_device_contracts::DeviceRevision;
+    use sun_device_contracts::{
+        DeviceRevision, EvidenceClass as FixtureEvidenceClass, IoCommitAuthorizationSelector,
+        IoDirection, IoOperationId, PortMatch, TestEvidence,
+    };
     use sun_sms_memory::{Cartridge, MemoryControl, SYSTEM_RAM_BYTES};
     use sun_sms_psg::{
         NoiseClockModel, NoiseDividerWritePolicy, SmsPsgSnapshotV1, Tone2NoiseClockPolicy,
@@ -785,6 +788,15 @@ mod tests {
         rom: Vec<u8>,
         memory_control: u8,
         registers: Z80Registers,
+    ) -> SmsMachine {
+        synthetic_machine_with_context(rom, memory_control, registers, context())
+    }
+
+    fn synthetic_machine_with_context(
+        rom: Vec<u8>,
+        memory_control: u8,
+        registers: Z80Registers,
+        active_context: SmsMachineContext,
     ) -> SmsMachine {
         // 1:1 is an explicit synthetic test ratio, not an SMS hardware claim.
         let ratio = ClockRatio::new(1, 1).unwrap();
@@ -829,7 +841,7 @@ mod tests {
         })
         .unwrap();
 
-        SmsMachine::new(context(), clock, registers, memory, vdp, psg)
+        SmsMachine::new(active_context, clock, registers, memory, vdp, psg)
     }
 
     fn synthetic_machine() -> SmsMachine {
