@@ -149,3 +149,10 @@ The final reviewed PR HEAD for this implementation increment is `3c8ef6d191a13ec
 The synthetic test matrix covers all five blocking lifecycle states at D<T, D=T and D>T; terminal states at/before T; cancellation arbitration and indeterminate same-instant cancellation; deterministic blocker ordering; and input immutability. The test fixture reuses the existing test-only `publish_for_test()` path without widening `publish()` visibility.
 
 This validation does not close G2, create a production registry/issuer, or establish an executable SMS machine. G2 remains PARTIAL/OPEN; production W remains absent/UNKNOWN; dependent operations remain `BlockUnresolved`. A08-5 digest and A08-6 ledger/publication remain separate increments. Issue #1445 remains open.
+
+
+## 12. Integration record
+
+PR [#1767](https://github.com/leonardo201800478/SUN/pull/1767) was merged into `main` at `4cf940b6e6abb6ecdf78fb6c32ebb3aa8a0fbe6a`. The final reviewed PR HEAD was `11ec5c82041b79e3884c0e14163e3f995bc9a90c`; exact-HEAD CI [#14581](https://github.com/leonardo201800478/SUN/actions/runs/49841914860) completed SUCCESS. Post-merge CI [#14582](https://github.com/leonardo201800478/SUN/actions/runs/49842223414) completed SUCCESS on the merge SHA. Applicable change-impact, documentation hygiene (including literal `git diff --check`), R3 exact-source package, Windows Rust workspace format/Clippy/tests/Release build and Windows x64 quality/unit checks passed. Conditional jobs marked SKIPPED remain not applicable and are not counted as PASS.
+
+This merge closes only the A08-4 implementation increment. G2 remains PARTIAL/OPEN; production W remains absent/UNKNOWN; A08-5 digest and A08-6 ledger/publication remain separate deferred increments; issue #1445 remains open. No SMS machine, I/O decoder, VDP/PSG port integration, gameplay or compatibility claim is established by this merge.
