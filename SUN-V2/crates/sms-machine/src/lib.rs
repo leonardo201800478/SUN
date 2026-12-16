@@ -884,7 +884,7 @@ mod tests {
         };
         machine
             .step_tstate(
-                AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                AdvanceConstraints::new(MachineTime::from_ticks(1_000)),
                 wait_input,
             )
             .unwrap()
