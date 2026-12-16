@@ -217,3 +217,12 @@ However, Charles MacDonald's 2012 SMS Power response explicitly maps both `A7:A6
 The TI SN76489AN's discrete `CE/WE/READY` handshake and approximately 32-clock load interval are not imported into the Sega integrated PSG. Game Gear documentation's “immediately latched/no wait” statement is a separate profile comparison, not SMS1 proof.
 
 The exact physical SMS1 internal write-acceptance edge, pulse width and setup/hold remain UNKNOWN. See [PSG_SMS1_WRITE_ACCEPTANCE_001.md](PSG_SMS1_WRITE_ACCEPTANCE_001.md). This physical detail is not a project prerequisite: before `$7F` integration, select a bounded compatibility commit event by comparing pinned independent emulator source/traces and observable behavior. If those references do not discriminate the event, keep integration blocked; do not invent a physical edge. New hardware measurements are not required.
+
+
+## Atualização — auditoria de fontes pinadas (16/12/2026)
+
+A auditoria de fonte dos três releases independentes foi registrada em [SMS_IO_PINNED_SOURCE_AUDIT_20261216.md](SMS_IO_PINNED_SOURCE_AUDIT_20261216.md), com commits exatos Gearsystem 3.9.27, ares v148 e Mesen2 2.1.1.
+
+**Resultado:** os três softwares classificam os ports selecionados N02 7E/7F e BE/BF de modo compatível, mas isso não fecha a matriz completa de mirrors/drive mask. Há divergência de agendamento VDP: Gearsystem/ares aplicam writes no handler do port; Mesen2 registra write pendente e aplica em VDP slot posterior. PSG usa latch/data compatível, mas Gearsystem/Mesen2 sincronizam antes da mutação enquanto ares não explicita catch-up no método SN76489::write. As diferenças são OBSERVATION de software, não prova de hardware.
+
+**Disposição:** binary differential das cinco fixtures VDP e da sequência PSG 12T ainda não executado. Não selecionar commit event, não integrar decoder de produção, não adicionar token ao registry e manter IoRead/IoWrite BlockUnresolved. UNKNOWNs de edge física, clock ratio, fase e bus drive permanecem.
