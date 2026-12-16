@@ -1,7 +1,9 @@
 # BUS-A08 A08-3 — candidate builder implementation record
 
-**Status:** implementation candidate on branch `production/bus-a08-3-watermark-candidate-20261216`; not merged and not a production watermark authority.
-**Base:** `fd872a18b124d71a627054af68ebd2e75a773fd3`.
+**Status:** MERGED in PR #1764; candidate-builder increment accepted, not a production watermark authority.
+**Validated PR HEAD:** `9e9e5bb257c9b0e251b3c22b3f289fccfe4e4daf`.
+**Merge SHA / current main at closeout:** `7912cdb58278d7e62c408dfad15ac8302397a5d2`.
+**CI:** exact PR run #14571 and post-merge run #14572 SUCCESS; applicable Rust, quality/unit, V2 classification, documentation hygiene and R3 exact-source jobs PASS; conditional jobs SKIPPED.
 **Scope:** deterministic composition of a structurally validated manifest and participant closure attestations only.
 
 ## Implemented boundary
@@ -32,4 +34,4 @@ The synthetic issuer remains test-only. No production issuer, registry entry, SM
 
 ## Explicitly deferred
 
-A08-4 deadline/effect preflight; A08-5 canonical encoding and digest algorithm; A08-6 atomic ledger; A08-7 BUS-A06/G5 integration. Production W remains UNKNOWN and dependent operations remain `BlockUnresolved`.
+A08-4 deadline/effect preflight remains DEFERRED until its open API, obligation-coverage, preflight/commit consistency and error/idempotence decisions are resolved in a reviewed design. A08-5 canonical encoding and digest algorithm; A08-6 atomic ledger; A08-7 BUS-A06/G5 integration remain separate deferred increments. Production W remains UNKNOWN and dependent operations remain `BlockUnresolved`.
