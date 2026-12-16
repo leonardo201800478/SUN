@@ -276,7 +276,7 @@ impl SmsMachine {
             Option<(u8, u64)>,
         ) = match action {
             Z80Action::M1(pins) => {
-                let sample_value = if pins.phase == M1Phase::T4 {
+                let sample_value: Option<u8> = if pins.phase == M1Phase::T4 {
                     None
                 } else {
                     match self.memory.read(pins.address) {
