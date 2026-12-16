@@ -177,6 +177,8 @@ G1 gameplay continua DEFERRED até existir runtime SMS executável. Não version
 
 ## 9. Reauditoria do rendezvous T3 e fronteira de dependências — 16/12/2026
 
+> **Nota de baseline:** esta seção registra a reauditoria do código imediatamente anterior à implementação da PR #1773. As referências a DeviceSpecific e ao receipt anterior são históricas e foram substituídas para I/O writes pela integração descrita na Seção 11. Os fatos sobre o rendezvous como sincronização interna, sem edge física, permanecem válidos.
+
 **FACT — caminho atual do Z80/bridge:** `Z80ChronosBridge::commit_io_write()` aceita somente um grant cuja ação é `IoWrite`, fase `IoCyclePhase::T3` e `device_commit_pending=true`. O bridge encaminha o boundary declarado ao adapter/ledger. Em seguida, `Z80::complete_io_write_tstate()` exige o `CommitReceipt` da mesma transação, marker 0 e boundary `DeviceSpecific(_)`, e então encerra a continuação CPU no instruction boundary. O ledger valida a igualdade com o boundary do plano declarado.
 
 **Decisão semântica para a implementação:** o T3 grant pode ser usado apenas como *rendezvous interno CPU/bridge* para entregar o receipt necessário à continuação do Z80. Esse uso não afirma que o dispositivo SMS aceitou eletricamente a escrita em T3, em WR deassertion ou em qualquer sub-T-state. A identidade de autorização deve representar a operação software-visible estreita; o boundary físico permanece UNKNOWN. Não renomear o rendezvous como edge física.
