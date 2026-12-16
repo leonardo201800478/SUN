@@ -6,9 +6,8 @@
 //! Those responsibilities remain outside A08-3.
 
 use crate::{
-    AdmissionProfileKey, CausalScopeReference,
-    StructurallyValidatedWatermarkManifest, TimelineId, VerifiedParticipantClosure,
-    WatermarkManifestVersion,
+    AdmissionProfileKey, CausalScopeReference, StructurallyValidatedWatermarkManifest, TimelineId,
+    VerifiedParticipantClosure, WatermarkManifestVersion,
 };
 use sun_chronos_time::MachineTime;
 
@@ -124,9 +123,9 @@ impl WatermarkClosureCandidate {
 mod tests {
     use super::*;
     use crate::{
-        CausalScopeDisposition, CausalScopeId, CausalScopeRevision, ContractVersion, ProfileId,
-        ProfileRevision, SyntheticClosureFixture, WatermarkManifestDefinition,
-        WatermarkManifestDisposition, issue_synthetic_closure,
+        CausalScopeDisposition, CausalScopeId, CausalScopeRevision, ClosureEvidenceId,
+        ContractVersion, ParticipantId, ProfileId, ProfileRevision, SyntheticClosureFixture,
+        WatermarkManifestDefinition, WatermarkManifestDisposition, issue_synthetic_closure,
     };
 
     fn profile() -> AdmissionProfileKey {
