@@ -7,6 +7,10 @@ publish = false
 
 [dependencies]
 sun-chronos-time = { path = "../chronos-time" }
+sun-device-contracts = { path = "../device-contracts" }
+
+[dev-dependencies]
+sun-device-contracts = { path = "../device-contracts", features = ["test-fixtures"] }
 
 [lib]
 name = "sun_chronos_coordinator"
