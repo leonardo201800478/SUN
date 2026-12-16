@@ -192,9 +192,9 @@ G1 gameplay continua DEFERRED até existir runtime SMS executável. Não version
 
 ## 10. Implementação parcial — crate neutro de contratos (PR #1772)
 
-**Branch:** `feat/sun-v2-device-contracts-bus-a07-20261216`  
-**HEAD inicial da PR:** `f9077d3a502a9463886ab7d4345171764587c876`  
-**Status:** OPEN; validação CI do HEAD exato pendente.  
+**Branch:** `feat/sun-v2-device-contracts-bus-a07-20261216`
+**HEAD inicial da PR:** `f9077d3a502a9463886ab7d4345171764587c876`
+**Status:** OPEN; validação CI do HEAD exato pendente.
 **Escopo:** fundação de contrato, sem integração de runtime.
 
 Foi criado o crate `sun-device-contracts` em `crates/device-contracts`, registrado no workspace e no lockfile. Ele não depende de CHRONOS nem de bus-core. O contrato contém:
