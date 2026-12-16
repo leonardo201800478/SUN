@@ -506,3 +506,6 @@ A construção incremental está autorizada pelo responsável e deve continuar e
 - PR #1748 OPEN: emissão de tokens crate-private; publicação bruta de deadlines não é mais API pública; helper de publicação direta existe apenas em builds de teste.
 - Não permitir consumidores externos criarem proof tokens nem habilitar operações dependentes antes de BUS-A07 (profile provenance), consistência de watermark e BUS-A06/A08.
 - Próximo passo: identidade/proveniência tipada e fonte confiável do conjunto de participantes por classe/perfil/revisão; manter publicação/cancelamento/substituição em `BlockUnresolved` no runtime até completar a integração.
+
+
+> **Atualização operacional — 16/12/2026:** A08-5/A08-6 não são pré-requisitos globais para preparação de componentes que não publiquem W. R4/N02 já delimitou a evidência software-visible de cinco fixtures VDP e da sequência PSG 12T; edges físicas e operações não testadas permanecem UNKNOWN. A integração de I/O depende de fechar a autorização tipada BUS-A07 proposta em [BUS_A07_DEVICE_IO_COMMIT_AUTHORIZATION_DESIGN_20261216.md](docs/temporal-core/BUS_A07_DEVICE_IO_COMMIT_AUTHORIZATION_DESIGN_20261216.md). G2 PARTIAL/OPEN; G3 sem máquina SMS composta; G1 gameplay DEFERRED até runtime executável. Não inferir clocks, fases, epochs ou microtiming; preservar `BlockUnresolved`.
