@@ -139,6 +139,36 @@ impl AdmittedCancellation {
     }
 }
 
+/// Admission proof for replacing one exact deadline generation.
+/// This is deliberately distinct from cancellation authority.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AdmittedReplacement {
+    identity: TemporalIdentity,
+    at: MachineTime,
+    microstep: Option<u32>,
+}
+
+impl AdmittedReplacement {
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "production construction remains staged until verified operation-specific token issuance"
+        )
+    )]
+    pub(crate) const fn new(
+        identity: TemporalIdentity,
+        at: MachineTime,
+        microstep: Option<u32>,
+    ) -> Self {
+        Self {
+            identity,
+            at,
+            microstep,
+        }
+    }
+}
+
 /// Opaque permission from the admission layer to claim one exact causal instant.
 /// It is not a closed watermark: the admission layer may close W only after all
 /// due claims and cancellation arbitrations through its target are complete.
@@ -369,12 +399,12 @@ impl DeadlineBook {
         Ok(CancellationResult::PendingArbitration)
     }
 
-    /// Atomically cancels an admitted predecessor and publishes its successor.
-    /// The admission token must already prove the cancellation is admissible;
+    /// Atomically supersedes an admitted predecessor and publishes its successor.
+    /// The replacement proof must already establish admission against A(E);
     /// this method validates the successor before changing either generation.
     pub fn replace(
         &mut self,
-        request: AdmittedCancellation,
+        request: AdmittedReplacement,
         successor: DeadlineRegistration,
     ) -> Result<(), DeadlineError> {
         let old_index = self
@@ -861,6 +891,14 @@ mod tests {
         AdmittedCancellation::new(identity, time(at), microstep)
     }
 
+    fn admitted_replacement(
+        identity: TemporalIdentity,
+        at: u128,
+        microstep: Option<u32>,
+    ) -> AdmittedReplacement {
+        AdmittedReplacement::new(identity, time(at), microstep)
+    }
+
     #[test]
     fn generation_must_increase_after_a_terminal_generation() {
         let mut book = DeadlineBook::new(8, 8, 8);
@@ -893,14 +931,15 @@ mod tests {
 
         let invalid_successor = registration(1, 12, 2, 9);
         assert_eq!(
-            book.replace(admitted(old_id, 10, None), invalid_successor),
+            book.replace(admitted_replacement(old_id, 10, None), invalid_successor),
             Err(DeadlineError::LateInput)
         );
         assert_eq!(book.status(old_id), Some(DeadlineStatus::Scheduled));
 
         let successor = registration(1, 12, 2, 30);
         let new_id = successor.deadline.identity;
-        book.replace(admitted(old_id, 10, None), successor).unwrap();
+        book.replace(admitted_replacement(old_id, 10, None), successor)
+            .unwrap();
         assert_eq!(book.status(old_id), Some(DeadlineStatus::Superseded));
         assert_eq!(book.status(new_id), Some(DeadlineStatus::Scheduled));
         assert_eq!(book.dispatch(old_id), Ok(DispatchResult::StaleIgnored));
@@ -961,7 +1000,7 @@ mod tests {
         book.publish(old).unwrap();
 
         assert_eq!(
-            book.replace(admitted(old_id, 20, Some(2)), successor),
+            book.replace(admitted_replacement(old_id, 20, Some(2)), successor),
             Err(DeadlineError::IndeterminateCausalOrder)
         );
         assert_eq!(book.status(old_id), Some(DeadlineStatus::Scheduled));
