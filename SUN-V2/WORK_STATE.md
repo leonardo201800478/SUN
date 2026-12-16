@@ -224,7 +224,7 @@
 
 | Área | Estado | Limite explícito |
 |---|---|---|
-| R0–R5 | Estado vigente dos gates | R0/R1 v0.3.22/R2 v0.3.22 APROVADOS; R3 APROVADO COM LIMITAÇÕES ACEITAS; R4 APROVADO COM LIMITAÇÕES ACEITAS; R5 IN PROGRESS — NÃO APROVADO. BUS-A01/A04 confirmados, não corrigidos, precondições R5; ver closeout atual no topo. |
+| R0–R5 | Snapshot histórico de gates (pré-aprovação R5) | R0/R1 v0.3.22/R2 v0.3.22 APROVADOS; R3 e R4 APROVADOS COM LIMITAÇÕES ACEITAS; R5 ainda aparecia IN PROGRESS neste snapshot. **Supersedido:** R5 aprovado/publicado pela PR #1711; ver closeout e estado vigente no topo. BUS-A01/A04 continuam gaps separados. |
 | CHRONOS exact-time | `PASS` na fatia publicada | Representação concreta ainda sujeita a prova/testes |
 | CHRONOS coordinator | `PASS` delimitado; lifecycle de deadlines parcial | Fundação e `DeadlineBook`/lifecycle owner-managed publicados; sem agenda/dispatcher operacional, admission/watermark global ou orquestração integrada de participantes |
 | R2 reference oracle | `APROVADO — v0.3.22` | Oracle independente SMS-NTSC aprovado no closeout `R2_CLOSEOUT_V0_3_22_20261209.md`; R2-B permanece derivado, não segundo oracle. |
@@ -1025,7 +1025,7 @@ For PR HEAD `d71a9b7e1890afe8dbce8ba3731035634b64775a`:
 ### State after the benchmark
 
 - PSG digital state core remains **PASS WITH LIMITATIONS** under the adversarial review; this PR adds performance evidence only.
-- Full PSG machine integration remains **IN PROGRESS / BLOCKED**: the `$40-$7F` write-select class is now cross-corroborated by Charles MacDonald's 2002/2012 SMS Power posts, the 2016 I/O mapping and the SMS I/O Port Map. The Bus Signals equation conflicts with these address tables and is retained as a likely source transcription/polarity discrepancy. The physical internal PSG latch-acceptance edge remains UNKNOWN; no emulator-derived compatibility commit boundary has yet been selected. New physical measurements are not required. Complete the pinned emulator differential described in `PSG_SMS1_WRITE_ACCEPTANCE_001.md` and `PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md` before choosing the V2 compatibility commit event.
+- Full PSG machine integration remains **IN PROGRESS / BLOCKED** in this historical benchmark snapshot. **Superseded by R4/N02:** the pinned Gearsystem/Mesen2/ares differential for the Tone-0 volume-latch/DATA 12T sequence is complete (12/12, 12/12, 6/12); R4 accepted `CompletedIoWriteOperation` only for that exact scenario. The physical internal PSG latch edge remains UNKNOWN. Production integration still requires BUS-A07 resolution and an effect-specific machine path; no broader register/alias behavior is authorized.
 - Tone-2-derived noise remains blocked: SMS Power supports an independent noise countdown whose reload period comes from Tone 2, but active-countdown/phase behavior across Tone-2 writes and noise-control writes remains UNKNOWN. The discriminating procedure is `PSG_SMS1_NOISE_PHASE_PROTOCOL_001.md`. Reset/divider phase and regional profile scope remain explicit, unresolved questions. For TecToy PAL-M, MAME's 10.726833 MHz master / 3.575611 MHz CPU/PSG model is a candidate; a 2016 SMS Power post reports one 10.746168 MHz XTAL marking and suggests 10.726834 MHz. These are reference-model candidates, not a request for physical measurement; PAL-M remains separately UNKNOWN while SMS1 NTSC is the initial target. See `AUDIO_CLOCK_RESEARCH.md`.
 - No PCM output, analog gain, mixer or YM2413 integration was added.
 - The benchmark is not proof of game compatibility, integrated frame pacing, audio quality or target-PC CPU usage.
@@ -2070,7 +2070,7 @@ Documentos publicados:
 
 A validação de R4-N02 usa documentação técnica, auditoria de fonte e diferenciais reproduzíveis entre emuladores de referência com versão/commit fixados. Não inclui comparação com console físico, captura de sinais ou aquisição de instrumentação. Um edge interno não exposto pelos modelos/software permanece UNKNOWN e não é transformado em critério de gate.
 
-N02 permanece OPEN/HIGH porque a divergência PSG 12T ainda precisa do resultado equivalente no Mesen2 e porque os fixtures VDP gerados ainda não foram executados nas referências pinned para resolver as diferenças de scheduling/efeitos observáveis. Não decidir por maioria: reconciliar estados observáveis, documentação e caminhos de implementação.
+**Snapshot histórico anterior aos diferenciais Mesen2/VDP (13/12):** N02 aparecia OPEN/HIGH porque os resultados equivalentes ainda estavam pendentes naquele momento. **Supersedido pela disposição R4/N02 de 14/12:** a sequência PSG 12T e os cinco fixtures VDP foram executados nas referências pinadas e aceitos com limitações explícitas. Não extrapolar para operações/flags/aliases fora do escopo.
 
 ### Próximos passos dentro do R4 existente
 
