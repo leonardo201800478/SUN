@@ -162,7 +162,6 @@ impl CommitPlan {
     pub fn authorizes_io_write(self, key: TransactionKey, port_address: u16) -> bool {
         io_commit_plan_valid(key, port_address, self)
     }
-    authorization: None,
 }
 
 fn io_commit_plan_valid(
