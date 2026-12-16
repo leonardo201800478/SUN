@@ -458,14 +458,18 @@ mod tests {
         .unwrap()
     }
 
-    fn synthetic_machine() -> SmsMachine {
+    fn synthetic_machine_with(
+        rom: Vec<u8>,
+        memory_control: u8,
+        registers: Z80Registers,
+    ) -> SmsMachine {
         // 1:1 is an explicit synthetic test ratio, not an SMS hardware claim.
         let ratio = ClockRatio::new(1, 1).unwrap();
         let clock = ClockDomain::new(ratio, MachineTime::ZERO);
-        let cartridge = Cartridge::new_linear(vec![0; 1]).unwrap();
+        let cartridge = Cartridge::new_linear(rom).unwrap();
         let memory = SmsMemory::new(
             cartridge,
-            MemoryControl::from_port_value(0),
+            MemoryControl::from_port_value(memory_control),
             [0; SYSTEM_RAM_BYTES],
         );
         let vdp = SmsVdp::new(SmsVdpInitialState {
@@ -502,7 +506,32 @@ mod tests {
         })
         .unwrap();
 
-        SmsMachine::new(context(), clock, Z80Registers::default(), memory, vdp, psg)
+        SmsMachine::new(context(), clock, registers, memory, vdp, psg)
+    }
+
+    fn synthetic_machine() -> SmsMachine {
+        synthetic_machine_with(vec![0x00], 0, Z80Registers::default())
+    }
+
+    fn fixture_step(machine: &mut SmsMachine) -> MachineStepOutcome {
+        let action = machine.bridge().cpu().next_action().unwrap();
+        let wait_input = match action {
+            Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            }),
+            Z80Action::MemoryRead(pins) if pins.wait_sample => Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            }),
+            _ => None,
+        };
+        machine
+            .step_read_only_tstate(
+                AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                wait_input,
+            )
+            .unwrap()
     }
 
     #[test]
@@ -543,6 +572,229 @@ mod tests {
         assert_eq!(cpu.generation, context.generation());
         assert_eq!(adapter.owner, context.z80_owner());
         assert_eq!(adapter.generation, context.generation());
+        assert_eq!(machine.current_time(), MachineTime::ZERO);
+    }
+
+    #[test]
+    fn nop_opcode_fetch_runs_through_explicit_chronos_tstates() {
+        let mut machine = synthetic_machine();
+        machine.begin_instruction().unwrap();
+
+        for _ in 0..4 {
+            assert!(matches!(
+                fixture_step(&mut machine),
+                MachineStepOutcome::TStateCompleted { .. }
+            ));
+        }
+        assert_eq!(
+            fixture_step(&mut machine),
+            MachineStepOutcome::InstructionBoundary { opcode: 0x00 }
+        );
+        assert_eq!(machine.acknowledge_instruction_boundary(), Ok(0x00));
+        assert_eq!(machine.bridge().cpu().registers().pc, 1);
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(4));
+    }
+
+    #[test]
+    fn immediate_memory_read_samples_the_supplied_sms_memory_value() {
+        let mut machine = synthetic_machine_with(
+            vec![0x3E, 0x42],
+            0,
+            Z80Registers::default(),
+        );
+        machine.begin_instruction().unwrap();
+
+        for _ in 0..7 {
+            assert!(matches!(
+                fixture_step(&mut machine),
+                MachineStepOutcome::TStateCompleted { .. }
+            ));
+        }
+        assert_eq!(
+            fixture_step(&mut machine),
+            MachineStepOutcome::InstructionBoundary { opcode: 0x3E }
+        );
+        assert_eq!(machine.acknowledge_instruction_boundary(), Ok(0x3E));
+        assert_eq!(machine.bridge().cpu().registers().a, 0x42);
+        assert_eq!(machine.bridge().cpu().registers().pc, 2);
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(7));
+    }
+
+    #[test]
+    fn missing_wait_observation_blocks_before_the_tstate_advances() {
+        let mut machine = synthetic_machine();
+        machine.begin_instruction().unwrap();
+        assert!(matches!(
+            fixture_step(&mut machine),
+            MachineStepOutcome::TStateCompleted { .. }
+        ));
+
+        assert_eq!(
+            machine
+                .step_read_only_tstate(
+                    AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                    None,
+                )
+                .unwrap(),
+            MachineStepOutcome::BlockUnresolved {
+                reason: MachineStepBlockReason::WaitObservationMissing,
+            }
+        );
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(1));
+    }
+
+    #[test]
+    fn repeated_wait_samples_keep_source_and_transaction_identity() {
+        let mut machine = synthetic_machine();
+        machine.begin_instruction().unwrap();
+        assert!(matches!(
+            fixture_step(&mut machine),
+            MachineStepOutcome::TStateCompleted { .. }
+        ));
+        assert!(matches!(
+            machine
+                .step_read_only_tstate(
+                    AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                    Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: true,
+                    }),
+                )
+                .unwrap(),
+            MachineStepOutcome::TStateCompleted { .. }
+        ));
+        assert!(matches!(
+            machine
+                .step_read_only_tstate(
+                    AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                    Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    }),
+                )
+                .unwrap(),
+            MachineStepOutcome::TStateCompleted { .. }
+        ));
+
+        for _ in 0..3 {
+            assert!(matches!(
+                fixture_step(&mut machine),
+                MachineStepOutcome::TStateCompleted { .. }
+            ));
+        }
+        assert_eq!(
+            fixture_step(&mut machine),
+            MachineStepOutcome::InstructionBoundary { opcode: 0x00 }
+        );
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(5));
+    }
+
+    #[test]
+    fn changed_wait_source_blocks_without_advancing_time() {
+        let mut machine = synthetic_machine();
+        machine.begin_instruction().unwrap();
+        fixture_step(&mut machine);
+        machine
+            .step_read_only_tstate(
+                AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                Some(WaitSampleInput {
+                    source: WaitSource::Fixture,
+                    asserted: true,
+                }),
+            )
+            .unwrap();
+        let before = machine.current_time();
+
+        assert_eq!(
+            machine
+                .step_read_only_tstate(
+                    AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                    Some(WaitSampleInput {
+                        source: WaitSource::External,
+                        asserted: false,
+                    }),
+                )
+                .unwrap(),
+            MachineStepOutcome::BlockUnresolved {
+                reason: MachineStepBlockReason::WaitSourceChanged,
+            }
+        );
+        assert_eq!(machine.current_time(), before);
+    }
+
+    #[test]
+    fn unmapped_opcode_fetch_blocks_before_any_time_advance() {
+        let mut machine =
+            synthetic_machine_with(vec![0x00], 0x40, Z80Registers::default());
+        machine.begin_instruction().unwrap();
+
+        assert_eq!(
+            fixture_step(&mut machine),
+            MachineStepOutcome::BlockUnresolved {
+                reason: MachineStepBlockReason::UnmappedMemory { address: 0 },
+            }
+        );
+        assert_eq!(machine.current_time(), MachineTime::ZERO);
+    }
+
+    #[test]
+    fn memory_writes_remain_blocked_before_the_write_cycle_advances() {
+        let registers = Z80Registers {
+            a: 0x5A,
+            hl: 0xC000,
+            ..Z80Registers::default()
+        };
+        let mut machine = synthetic_machine_with(vec![0x77], 0, registers);
+        machine.begin_instruction().unwrap();
+        for _ in 0..4 {
+            fixture_step(&mut machine);
+        }
+        let before = machine.current_time();
+
+        assert_eq!(
+            fixture_step(&mut machine),
+            MachineStepOutcome::BlockUnresolved {
+                reason: MachineStepBlockReason::MemoryWriteEffectUnresolved,
+            }
+        );
+        assert_eq!(machine.current_time(), before);
+    }
+
+    #[test]
+    fn io_writes_remain_blocked_before_the_io_cycle_advances() {
+        let registers = Z80Registers {
+            a: 0x66,
+            ..Z80Registers::default()
+        };
+        let mut machine = synthetic_machine_with(vec![0xD3, 0xBE], 0, registers);
+        machine.begin_instruction().unwrap();
+        for _ in 0..7 {
+            fixture_step(&mut machine);
+        }
+        let before = machine.current_time();
+
+        assert_eq!(
+            fixture_step(&mut machine),
+            MachineStepOutcome::BlockUnresolved {
+                reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
+            }
+        );
+        assert_eq!(machine.current_time(), before);
+    }
+
+    #[test]
+    fn temporal_horizon_stops_before_granting_the_next_tstate() {
+        let mut machine = synthetic_machine();
+        machine.begin_instruction().unwrap();
+
+        assert_eq!(
+            machine
+                .step_read_only_tstate(AdvanceConstraints::new(MachineTime::ZERO), None)
+                .unwrap(),
+            MachineStepOutcome::StoppedAtHorizon {
+                at: MachineTime::ZERO,
+            }
+        );
         assert_eq!(machine.current_time(), MachineTime::ZERO);
     }
 
