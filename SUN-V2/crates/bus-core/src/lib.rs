@@ -157,6 +157,14 @@ fn boundary_evidence_valid(boundary: BusBoundary, evidence: EvidenceClass) -> bo
     }
 }
 
+impl CommitPlan {
+    /// Validate the opaque token against this transaction owner and I/O port.
+    pub fn authorizes_io_write(self, key: TransactionKey, port_address: u16) -> bool {
+        io_commit_plan_valid(key, port_address, self)
+    }
+    authorization: None,
+}
+
 fn io_commit_plan_valid(
     key: TransactionKey,
     port_address: u16,
@@ -215,7 +223,7 @@ impl TransactionDescriptor {
         }
         if operation == BusOperation::IoWrite {
             if commit_plans.len() != 1
-                || !io_commit_plan_valid(key, address, commit_plans[0])
+                || !commit_plans[0].authorizes_io_write(key, address)
             {
                 return Err(TransactionError::InvalidDescriptor);
             }
@@ -395,6 +403,7 @@ impl TransactionDescriptor {
                 marker_id: 0,
                 boundary: BusBoundary::MemoryWriteWrDeassert,
                 evidence: EvidenceClass::Fact,
+                authorization: None,
             }],
             false,
         )
@@ -515,7 +524,7 @@ impl TransactionDescriptor {
                         .flatten()
                         .any(|previous| previous.marker_id == plan.marker_id)
                     || (self.operation == BusOperation::IoWrite
-                        && !io_commit_plan_valid(self.key, self.address, plan))
+                        && !plan.authorizes_io_write(self.key, self.address))
                     || (self.operation != BusOperation::IoWrite
                         && plan.authorization.is_some())
                 {
@@ -2238,6 +2247,7 @@ mod tests {
                 marker_id: 3,
                 boundary: BusBoundary::DeviceSpecific(3),
                 evidence: EvidenceClass::Fact,
+                authorization: None,
             }],
             false,
         )
@@ -2272,6 +2282,7 @@ mod tests {
                 marker_id: 8,
                 boundary: BusBoundary::DeviceSpecific(8),
                 evidence: EvidenceClass::Fact,
+                authorization: None,
             }],
             false,
         )
@@ -2596,6 +2607,7 @@ mod tests {
                 marker_id: 3,
                 boundary: BusBoundary::MemoryWriteWrDeassert,
                 evidence: EvidenceClass::Fact,
+                authorization: None,
             }],
             false,
         )
