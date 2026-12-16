@@ -11,7 +11,7 @@
 use core::fmt;
 
 use sun_bus_core::{
-    BusBoundary, BusSample, CommitError, CommitPlan, CommitReceipt, EvidenceClass, StagedCommit,
+    BusBoundary, BusSample, CommitError, CommitPlan, CommitReceipt, StagedCommit,
     StagedSample, TransactionKey, WaitBoundary, WaitObservation, WaitSource,
 };
 use sun_chronos_coordinator::{
