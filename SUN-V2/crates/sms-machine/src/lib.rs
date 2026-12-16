@@ -14,9 +14,7 @@ use sun_bus_core::{CommitError, TransactionError, WaitSource};
 use sun_chronos_coordinator::{AdvanceConstraints, AdvancePlan};
 use sun_chronos_time::{ClockDomain, MachineTime};
 use sun_device_contracts::{DeviceIdentity, ProfileIdentity};
-use sun_sms_memory::{
-    BusRead, SYSTEM_RAM_MIRROR_END, SYSTEM_RAM_START, SmsMemory,
-};
+use sun_sms_memory::{BusRead, SYSTEM_RAM_MIRROR_END, SYSTEM_RAM_START, SmsMemory};
 use sun_sms_psg::SmsPsg;
 use sun_sms_vdp::SmsVdp;
 use sun_z80_bus_adapter::Z80BusAdapter;
@@ -248,13 +246,34 @@ impl SmsMachine {
             return Ok(MachineStepOutcome::InstructionBoundary { opcode });
         }
 
-        let (transaction_id, wait_required, sample_value, transaction_complete, memory_write) = match action {
-            Z80Action::M1(pins) => {
-                let sample_value = if pins.phase == M1Phase::T4 {
-                    None
-                } else {
-                    match self.memory.read(pins.address) {
-                        BusRead::Driven(value) => pins.opcode_sample.then_some(value),
+        let (transaction_id, wait_required, sample_value, transaction_complete, memory_write) =
+            match action {
+                Z80Action::M1(pins) => {
+                    let sample_value = if pins.phase == M1Phase::T4 {
+                        None
+                    } else {
+                        match self.memory.read(pins.address) {
+                            BusRead::Driven(value) => pins.opcode_sample.then_some(value),
+                            BusRead::Unmapped => {
+                                return Ok(MachineStepOutcome::BlockUnresolved {
+                                    reason: MachineStepBlockReason::UnmappedMemory {
+                                        address: pins.address,
+                                    },
+                                });
+                            }
+                        }
+                    };
+                    (
+                        pins.transaction_id,
+                        pins.wait_sample,
+                        sample_value.map(|value| (true, value)),
+                        pins.phase == M1Phase::T4,
+                        None,
+                    )
+                }
+                Z80Action::MemoryRead(pins) => {
+                    let sample_value = match self.memory.read(pins.address) {
+                        BusRead::Driven(value) => pins.data_sample.then_some(value),
                         BusRead::Unmapped => {
                             return Ok(MachineStepOutcome::BlockUnresolved {
                                 reason: MachineStepBlockReason::UnmappedMemory {
@@ -262,77 +281,57 @@ impl SmsMachine {
                                 },
                             });
                         }
-                    }
-                };
-                (
-                    pins.transaction_id,
-                    pins.wait_sample,
-                    sample_value.map(|value| (true, value)),
-                    pins.phase == M1Phase::T4,
-                    None,
-                )
-            }
-            Z80Action::MemoryRead(pins) => {
-                let sample_value = match self.memory.read(pins.address) {
-                    BusRead::Driven(value) => pins.data_sample.then_some(value),
-                    BusRead::Unmapped => {
+                    };
+                    (
+                        pins.transaction_id,
+                        pins.wait_sample,
+                        sample_value.map(|value| (false, value)),
+                        pins.phase == MemoryReadPhase::T3 && pins.data_sample,
+                        None,
+                    )
+                }
+                Z80Action::MemoryWrite(pins) => {
+                    if !allow_system_ram_write {
                         return Ok(MachineStepOutcome::BlockUnresolved {
-                            reason: MachineStepBlockReason::UnmappedMemory {
-                                address: pins.address,
-                            },
+                            reason: MachineStepBlockReason::MemoryWriteEffectUnresolved,
                         });
                     }
-                };
-                (
-                    pins.transaction_id,
-                    pins.wait_sample,
-                    sample_value.map(|value| (false, value)),
-                    pins.phase == MemoryReadPhase::T3 && pins.data_sample,
-                    None,
-                )
-            }
-            Z80Action::MemoryWrite(pins) => {
-                if !allow_system_ram_write {
+                    if pins.address < SYSTEM_RAM_START
+                        || pins.address > SYSTEM_RAM_MIRROR_END
+                        || !self.memory.memory_control().system_ram_enabled()
+                    {
+                        return Ok(MachineStepOutcome::BlockUnresolved {
+                            reason: MachineStepBlockReason::MemoryWriteTargetUnresolved,
+                        });
+                    }
+                    if pins.phase == MemoryWritePhase::T3 && !pins.commit_boundary {
+                        return Ok(MachineStepOutcome::BlockUnresolved {
+                            reason: MachineStepBlockReason::MemoryWriteTargetUnresolved,
+                        });
+                    }
+                    let Some(effect_id) = pins.transaction_id.checked_add(1) else {
+                        return Err(SmsMachineError::MemoryEffectIdExhausted);
+                    };
+                    (
+                        pins.transaction_id,
+                        pins.wait_sample,
+                        None,
+                        pins.phase == MemoryWritePhase::T3 && pins.commit_boundary,
+                        Some((pins.address, pins.data, effect_id)),
+                    )
+                }
+                Z80Action::IoRead(_) => {
                     return Ok(MachineStepOutcome::BlockUnresolved {
-                        reason: MachineStepBlockReason::MemoryWriteEffectUnresolved,
+                        reason: MachineStepBlockReason::IoReadDecodeUnresolved,
                     });
                 }
-                if pins.address < SYSTEM_RAM_START
-                    || pins.address > SYSTEM_RAM_MIRROR_END
-                    || !self.memory.memory_control().system_ram_enabled()
-                {
+                Z80Action::IoWrite(_) => {
                     return Ok(MachineStepOutcome::BlockUnresolved {
-                        reason: MachineStepBlockReason::MemoryWriteTargetUnresolved,
+                        reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
                     });
                 }
-                if pins.phase == MemoryWritePhase::T3 && !pins.commit_boundary {
-                    return Ok(MachineStepOutcome::BlockUnresolved {
-                        reason: MachineStepBlockReason::MemoryWriteTargetUnresolved,
-                    });
-                }
-                let Some(effect_id) = pins.transaction_id.checked_add(1) else {
-                    return Err(SmsMachineError::MemoryEffectIdExhausted);
-                };
-                (
-                    pins.transaction_id,
-                    pins.wait_sample,
-                    None,
-                    pins.phase == MemoryWritePhase::T3 && pins.commit_boundary,
-                    Some((pins.address, pins.data, effect_id)),
-                )
-            }
-            Z80Action::IoRead(_) => {
-                return Ok(MachineStepOutcome::BlockUnresolved {
-                    reason: MachineStepBlockReason::IoReadDecodeUnresolved,
-                });
-            }
-            Z80Action::IoWrite(_) => {
-                return Ok(MachineStepOutcome::BlockUnresolved {
-                    reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
-                });
-            }
-            Z80Action::InstructionBoundary { .. } => unreachable!("handled above"),
-        };
+                Z80Action::InstructionBoundary { .. } => unreachable!("handled above"),
+            };
 
         let wait_sample = if wait_required {
             let Some(input) = wait_input else {
@@ -530,8 +529,8 @@ impl std::error::Error for SmsMachineError {}
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
     use sun_bus_core::{EffectKind, EffectReversibility};
+    use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
     use sun_device_contracts::DeviceRevision;
     use sun_sms_memory::{Cartridge, MemoryControl, SYSTEM_RAM_BYTES};
     use sun_sms_psg::{
