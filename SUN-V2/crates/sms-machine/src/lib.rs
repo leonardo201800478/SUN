@@ -4,9 +4,11 @@
 //!
 //! This increment owns immutable machine identity and composes the existing
 //! CHRONOS/Z80 bridge, memory, VDP, and PSG state cores. Its stepping API is
-//! limited to M1 opcode fetches, memory reads, and explicitly bounded system
-//! RAM writes. Cartridge/mapper writes, SMS I/O, VDP/PSG advancement, and
-//! executable/game-compatible runtime claims remain blocked or deferred.
+//! limited to M1 opcode fetches, memory reads, explicitly bounded system-RAM
+//! writes, and the exact R4/N02 PSG volume-latch/DATA operation when an opaque
+//! authorization is supplied. General I/O, VDP writes/reads, mapper writes,
+//! VDP/PSG clock advancement, and executable/game-compatible runtime claims
+//! remain blocked or deferred.
 
 use core::convert::Infallible;
 use core::fmt;
@@ -166,7 +168,9 @@ impl SmsMachineContext {
 /// The supplied clock and all device initial states are explicit inputs. This
 /// constructor does not select a clock ratio, reset profile, mapper, VDP state,
 /// or PSG divider phase. The stepping API permits M1/memory reads and a narrow
-/// system-RAM write window; mapper writes and all device I/O remain blocked.
+/// system-RAM write window. The exact N02 PSG volume-latch/DATA operation is
+/// available only through the explicit authorization API; all other device
+/// I/O remains blocked.
 #[derive(Debug)]
 pub struct SmsMachine {
     context: SmsMachineContext,
