@@ -2283,4 +2283,185 @@ mod tests {
             Err(AdmissionError::InvalidInput)
         );
     }
+    #[test]
+    fn device_io_commit_profile_allows_multiple_operations_for_one_owner_without_clock_mapping() {
+        let profile = verified_io_profile();
+
+        assert_eq!(profile.class(), AdmissionClass::DeviceIoCommit);
+        assert_eq!(profile.participant_count(), 1);
+        assert_eq!(profile.bindings.len(), 2);
+        assert!(profile.bindings.iter().all(|binding| binding.clock_conversion.is_none()));
+    }
+
+    #[test]
+    fn device_io_commit_profile_is_not_an_a_e_frontier() {
+        let profile = verified_io_profile();
+
+        assert_eq!(
+            calculate_verified_admission_frontier(profile, IO_PARTICIPANT, &[], None),
+            Err(AdmissionError::Blocked)
+        );
+    }
+
+    #[test]
+    fn device_io_commit_resolution_fails_closed_without_profile_and_device_registry_entries() {
+        let profile = verified_io_profile();
+        let port = PortMatch::new(0x9F7E, 0xFFFF).unwrap();
+
+        assert_eq!(
+            resolve_io_commit_authorization(
+                profile,
+                IO_PARTICIPANT,
+                IO_LATCH_OPERATION,
+                port
+            ),
+            Err(AdmissionError::Blocked)
+        );
+        assert_eq!(
+            resolve_io_commit_authorization(
+                profile,
+                IO_PARTICIPANT,
+                IO_DATA_OPERATION,
+                port
+            ),
+            Err(AdmissionError::Blocked)
+        );
+        assert_eq!(
+            resolve_io_commit_authorization(
+                profile,
+                IO_PARTICIPANT,
+                OperationId::new("sms1.psg.unlisted-operation").unwrap(),
+                port
+            ),
+            Err(AdmissionError::Blocked)
+        );
+        assert_eq!(
+            resolve_admission_profile(IO_KEY, AdmissionClass::DeviceIoCommit),
+            Err(AdmissionError::Blocked)
+        );
+    }
+
+    #[test]
+    fn device_io_commit_profile_rejects_duplicate_operations_conflicting_devices_and_clock_mapping() {
+        assert_eq!(
+            resolve_from_registry(IO_DUP_REGISTRY, IO_KEY, AdmissionClass::DeviceIoCommit),
+            Err(AdmissionError::InvalidInput)
+        );
+        assert_eq!(
+            resolve_from_registry(IO_CONFLICT_REGISTRY, IO_KEY, AdmissionClass::DeviceIoCommit),
+            Err(AdmissionError::InvalidInput)
+        );
+        assert_eq!(
+            resolve_from_registry(IO_CLOCK_REGISTRY, IO_KEY, AdmissionClass::DeviceIoCommit),
+            Err(AdmissionError::InvalidInput)
+        );
+    }
+
+    #[test]
+    fn device_io_authorization_validation_binds_profile_device_operation_port_evidence_and_owner() {
+        let port = PortMatch::new(0x9F7E, 0xFFFF).unwrap();
+        let exact = io_test_token(IO_LATCH_BINDING, port, IO_PARTICIPANT.get());
+        assert_eq!(
+            validate_resolved_io_commit_authorization(
+                IO_KEY,
+                IO_PARTICIPANT,
+                IO_LATCH_BINDING,
+                port,
+                exact
+            ),
+            Ok(())
+        );
+
+        let wrong_owner = io_test_token(IO_LATCH_BINDING, port, IO_PARTICIPANT.get() + 1);
+        assert_eq!(
+            validate_resolved_io_commit_authorization(
+                IO_KEY,
+                IO_PARTICIPANT,
+                IO_LATCH_BINDING,
+                port,
+                wrong_owner
+            ),
+            Err(AdmissionError::InvalidInput)
+        );
+
+        let other_port = PortMatch::new(0x9F7F, 0xFFFF).unwrap();
+        let wrong_port = io_test_token(IO_LATCH_BINDING, other_port, IO_PARTICIPANT.get());
+        assert_eq!(
+            validate_resolved_io_commit_authorization(
+                IO_KEY,
+                IO_PARTICIPANT,
+                IO_LATCH_BINDING,
+                port,
+                wrong_port
+            ),
+            Err(AdmissionError::InvalidInput)
+        );
+
+        let wrong_operation = io_test_token(IO_DATA_BINDING, port, IO_PARTICIPANT.get());
+        assert_eq!(
+            validate_resolved_io_commit_authorization(
+                IO_KEY,
+                IO_PARTICIPANT,
+                IO_LATCH_BINDING,
+                port,
+                wrong_operation
+            ),
+            Err(AdmissionError::InvalidInput)
+        );
+
+        let selector = io_commit_selector(IO_KEY, IO_LATCH_BINDING, port).unwrap();
+        let wrong_digest = IoCommitAuthorization::test_fixture(
+            selector,
+            TestEvidence {
+                digest: [0x11; 32],
+                class: ContractEvidenceClass::Observation,
+                source_locator: IO_LATCH_EVIDENCE.source_locator,
+                source_revision: IO_LATCH_EVIDENCE.source_revision,
+                observation_scenario: IO_LATCH_EVIDENCE.observation_scenario,
+                owner_id: IO_PARTICIPANT.get(),
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            validate_resolved_io_commit_authorization(
+                IO_KEY,
+                IO_PARTICIPANT,
+                IO_LATCH_BINDING,
+                port,
+                wrong_digest
+            ),
+            Err(AdmissionError::InvalidInput)
+        );
+
+        let wrong_profile_selector = IoCommitAuthorizationSelector::new(
+            ContractProfileIdentity::new("sms1-export", 1, 1).unwrap(),
+            ContractDeviceIdentity::new("sms1", ContractDeviceRevision::Exact(1)).unwrap(),
+            IoOperationId::new(IO_LATCH_OPERATION.as_str()).unwrap(),
+            port,
+            IoDirection::Write,
+        );
+        let wrong_profile = IoCommitAuthorization::test_fixture(
+            wrong_profile_selector,
+            TestEvidence {
+                digest: IO_LATCH_EVIDENCE.digest,
+                class: ContractEvidenceClass::Observation,
+                source_locator: IO_LATCH_EVIDENCE.source_locator,
+                source_revision: IO_LATCH_EVIDENCE.source_revision,
+                observation_scenario: IO_LATCH_EVIDENCE.observation_scenario,
+                owner_id: IO_PARTICIPANT.get(),
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            validate_resolved_io_commit_authorization(
+                IO_KEY,
+                IO_PARTICIPANT,
+                IO_LATCH_BINDING,
+                port,
+                wrong_profile
+            ),
+            Err(AdmissionError::InvalidInput)
+        );
+    }
+
 }
