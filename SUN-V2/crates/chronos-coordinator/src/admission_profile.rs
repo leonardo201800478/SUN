@@ -544,9 +544,7 @@ pub(crate) fn verify_participant_progress(
         .find(|binding| binding.participant == participant)
         .ok_or(AdmissionError::InvalidInput)?;
 
-    let conversion = binding
-        .clock_conversion
-        .ok_or(AdmissionError::Blocked)?;
+    let conversion = binding.clock_conversion.ok_or(AdmissionError::Blocked)?;
 
     if conversion.id != conversion_id
         || conversion.source_domain != source_domain
@@ -580,9 +578,7 @@ pub(crate) fn verify_participant_progress(
             | ClockError::StalePreview
             | ClockError::ZeroEdgeIndex
             | ClockError::ZeroClockNumerator
-            | ClockError::ZeroClockDenominator => {
-                ProgressConversionError::InvalidClockHistory
-            }
+            | ClockError::ZeroClockDenominator => ProgressConversionError::InvalidClockHistory,
         };
         AdmissionError::IndeterminateCausalOrder {
             owner: participant.get(),
@@ -670,9 +666,7 @@ mod tests {
         classes: CLASSES,
     }];
 
-    fn verified_profile_with(
-        bindings: &'static [ParticipantBinding],
-    ) -> VerifiedAdmissionProfile {
+    fn verified_profile_with(bindings: &'static [ParticipantBinding]) -> VerifiedAdmissionProfile {
         VerifiedAdmissionProfile {
             key: KEY,
             class: AdmissionClass::DeadlineCancel,
@@ -740,8 +734,7 @@ mod tests {
     const NO_EPOCH_BINDINGS: &[ParticipantBinding] = &[NO_EPOCH_BINDING];
     const DIFFERENT_RATIO_BINDINGS: &[ParticipantBinding] = &[DIFFERENT_RATIO_BINDING];
     const OVERFLOW_BINDINGS: &[ParticipantBinding] = &[OVERFLOW_BINDING];
-
-
+ 
     #[test]
     fn verified_progress_preserves_profile_participant_and_conversion_provenance() {
         let snapshot = clock_snapshot(FIXTURE_RATIO, 3);
@@ -859,13 +852,9 @@ mod tests {
 
     #[test]
     fn stale_initial_phase_and_registration_epoch_are_indeterminate() {
-        let phase_snapshot = ClockDomain::with_phase(
-            FIXTURE_RATIO,
-            MachineTime::ZERO,
-            1,
-        )
-        .unwrap()
-        .snapshot();
+        let phase_snapshot = ClockDomain::with_phase(FIXTURE_RATIO, MachineTime::ZERO, 1)
+            .unwrap()
+            .snapshot();
         assert_eq!(
             verify_participant_progress(
                 verified_profile_with(BINDINGS),
@@ -883,7 +872,10 @@ mod tests {
 
         let epoch_snapshot = clock_snapshot(FIXTURE_RATIO, 3);
         let wrong_epoch = ClockDomain::new(FIXTURE_RATIO, MachineTime::from_ticks(1)).snapshot();
-        assert_ne!(epoch_snapshot.registration_start, wrong_epoch.registration_start);
+        assert_ne!(
+            epoch_snapshot.registration_start,
+            wrong_epoch.registration_start
+        );
         assert_eq!(
             verify_participant_progress(
                 verified_profile_with(BINDINGS),
