@@ -15,7 +15,7 @@ use sun_chronos_coordinator::{AdvanceConstraints, AdvancePlan};
 use sun_chronos_time::{ClockDomain, MachineTime};
 use sun_device_contracts::{DeviceIdentity, ProfileIdentity};
 use sun_sms_memory::{
-    BusRead, SEGA_MAPPER_REGISTER_START, SYSTEM_RAM_MIRROR_END, SYSTEM_RAM_START, SmsMemory,
+    BusRead, SYSTEM_RAM_MIRROR_END, SYSTEM_RAM_START, SmsMemory,
 };
 use sun_sms_psg::SmsPsg;
 use sun_sms_vdp::SmsVdp;
@@ -418,8 +418,7 @@ impl SmsMachine {
             let receipt = self
                 .bridge
                 .commit_write_infallible(grant, effect_id, || {
-                    let outcome = self.memory.write(address, value);
-                    let _ = outcome;
+                    let _ = self.memory.write(address, value);
                 })
                 .map_err(|error| match error {
                     CommitError::Transaction(error) => SmsMachineError::MemoryCommit(error),
