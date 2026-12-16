@@ -259,7 +259,7 @@ pub(crate) fn admit_deadline_replacement(
     identity: TemporalIdentity,
     at: MachineTime,
     microstep: Option<u32>,
-) -> Result<AdmittedCancellation, AdmissionError> {
+) -> Result<AdmittedReplacement, AdmissionError> {
     admit_deadline_mutation(input, AdmissionClass::DeadlineReplace, identity, at)?;
     Ok(AdmittedReplacement::new(identity, at, microstep))
 }
