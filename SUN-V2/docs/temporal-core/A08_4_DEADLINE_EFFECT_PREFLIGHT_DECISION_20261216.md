@@ -1,7 +1,7 @@
 # BUS-A08 A08-4 — deadline/effect preflight implementation decision
 
 **Date:** 2026-12-16
-**Status:** PROPOSED FOR REVIEW — no production API or watermark authority is authorized by this document
+**Status:** APPROVED FOR IMPLEMENTATION — no production API or watermark authority is authorized by this document
 **Gate:** G2 PARTIAL/OPEN
 **Base:** `5979d1df311bbfea3e7e782a9a10ca3f352e8787`
 **Predecessor:** A08-3 merged by PR #1764; exact PR CI #14571 and post-merge CI #14572 SUCCESS
@@ -17,7 +17,7 @@ The global production participant registry remains empty and there is no product
 
 ## 2. Deadline closure guard
 
-**Decision proposed:** use the existing read-only `DeadlineBook::closure_blockers_through(target)` as the deadline portion of A08-4. Do not duplicate its lifecycle rules in a second state machine.
+**Approved decision:** use the existing read-only `DeadlineBook::closure_blockers_through(target)` as the deadline portion of A08-4. Do not duplicate its lifecycle rules in a second state machine.
 
 For a candidate target T, the guard reports every deadline with D <= T in these states:
 
@@ -47,7 +47,7 @@ A cancellation with C > D does not suppress the deadline. Dispatcher delay does 
 
 ## 3. Effect-closure responsibility
 
-**Decision proposed:** do not scan `Z80BusAdapterSnapshot` or infer machine-wide effect closure from the bus transaction's terminal record.
+**Approved decision:** do not scan `Z80BusAdapterSnapshot` or infer machine-wide effect closure from the bus transaction's terminal record.
 
 Reasons:
 
@@ -63,7 +63,7 @@ A deadline in `Failed` remains blocked regardless of a participant attestation. 
 
 ## 4. Preflight API and result semantics
 
-**Decision proposed:** implement a pure read-only report in `chronos-coordinator` that accepts:
+**Approved decision:** implement a pure read-only report in `chronos-coordinator` that accepts:
 
 - an already-built `&WatermarkClosureCandidate`; and
 - an immutable `&DeadlineBook`.
@@ -138,3 +138,14 @@ Synthetic-only tests, with explicit target and lifecycle fixtures:
 A08-4 may be accepted only when the report is demonstrably read-only, deadline blocker classification and ordering are covered by discriminating tests, candidate completeness remains a prerequisite, the implementation does not claim global closure, and exact-HEAD applicable checks pass.
 
 Even after A08-4, production W remains absent/UNKNOWN until the remaining A08 steps and real owner evidence are completed. Operations dependent on W remain `BlockUnresolved`.
+
+
+## 11. Implementation and validation record
+
+The approved read-only preflight was implemented in PR [#1767](https://github.com/leonardo201800478/SUN/pull/1767). The reviewed implementation adds `WatermarkClosurePreflightReport::inspect(&WatermarkClosureCandidate, &DeadlineBook)` and reuses the canonical `DeadlineBook::closure_blockers_through(target)` classification. It remains diagnostic only and does not authenticate evidence locators, establish global causal closure, issue a production participant closure, or authorize watermark publication.
+
+The final reviewed PR HEAD for this implementation increment is `3c8ef6d191a13ec8ddd9cbf99dc572d17fe37e50`. CI [#14580](https://github.com/leonardo201800478/SUN/actions/runs/49840079418) (run `49840079418`) completed SUCCESS on that exact SHA. The applicable V2 change-impact job, Windows Rust workspace regression (format, Clippy, workspace tests and Release build), and Windows x64 quality/unit aggregate all completed successfully. Conditional jobs reported SKIPPED are not counted as PASS.
+
+The synthetic test matrix covers all five blocking lifecycle states at D<T, D=T and D>T; terminal states at/before T; cancellation arbitration and indeterminate same-instant cancellation; deterministic blocker ordering; and input immutability. The test fixture reuses the existing test-only `publish_for_test()` path without widening `publish()` visibility.
+
+This validation does not close G2, create a production registry/issuer, or establish an executable SMS machine. G2 remains PARTIAL/OPEN; production W remains absent/UNKNOWN; dependent operations remain `BlockUnresolved`. A08-5 digest and A08-6 ledger/publication remain separate increments. Issue #1445 remains open.
