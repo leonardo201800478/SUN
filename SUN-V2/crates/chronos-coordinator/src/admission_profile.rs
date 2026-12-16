@@ -141,13 +141,24 @@ pub enum EvidenceClass {
 
 /// Immutable digest and exact scope of evidence supporting a participant binding.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum EvidenceReviewDisposition {
+    Accepted,
+    Pending,
+    Rejected,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 struct EvidenceRef {
     digest: [u8; 32],
     class: EvidenceClass,
     source_locator: &'static str,
+    source_revision: &'static str,
+    review: EvidenceReviewDisposition,
     profile: ProfileId,
     profile_revision: ProfileRevision,
+    contract: ContractVersion,
     operation: OperationId,
+    observation_scenario: Option<&'static str>,
 }
 
 /// Exact participant-to-device/operation binding owned by a profile definition.
@@ -164,6 +175,7 @@ struct ParticipantBinding {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[expect(dead_code, reason = "production class definitions remain unresolved until reviewed evidence is approved")]
 enum ClassDisposition {
     Unresolved,
     Resolved(&'static [ParticipantBinding]),
@@ -316,8 +328,10 @@ fn validate_bindings(
             || binding.operation.0.is_empty()
             || binding.evidence.profile != key.profile
             || binding.evidence.profile_revision != key.revision
+            || binding.evidence.contract != key.contract
             || binding.evidence.operation != binding.operation
             || binding.evidence.source_locator.is_empty()
+            || binding.evidence.source_revision.is_empty()
             || binding.evidence.digest.iter().all(|byte| *byte == 0)
         {
             return Err(AdmissionError::InvalidInput);
@@ -331,8 +345,21 @@ fn validate_bindings(
             }
         }
 
+        if binding.evidence.review != EvidenceReviewDisposition::Accepted {
+            return Err(AdmissionError::Blocked);
+        }
+
         match binding.evidence.class {
-            EvidenceClass::Fact | EvidenceClass::Observation => {}
+            EvidenceClass::Fact => {}
+            EvidenceClass::Observation => {
+                if binding
+                    .evidence
+                    .observation_scenario
+                    .is_none_or(str::is_empty)
+                {
+                    return Err(AdmissionError::Blocked);
+                }
+            }
             EvidenceClass::Hypothesis | EvidenceClass::Unknown => {
                 return Err(AdmissionError::Blocked);
             }
@@ -360,9 +387,13 @@ mod tests {
         digest: [1; 32],
         class: EvidenceClass::Fact,
         source_locator: "fixture://reviewed-contract",
+        source_revision: "fixture-revision-1",
+        review: EvidenceReviewDisposition::Accepted,
         profile: PROFILE,
         profile_revision: REVISION,
+        contract: CONTRACT,
         operation: OPERATION,
+        observation_scenario: None,
     };
 
     const BINDING: ParticipantBinding = ParticipantBinding {
@@ -517,6 +548,72 @@ mod tests {
             validate_bindings(KEY, &[wrong_profile]),
             Err(AdmissionError::InvalidInput)
         );
+        assert_eq!(
+            validate_bindings(KEY, &[wrong_contract]),
+            Err(AdmissionError::InvalidInput)
+        );
+    }
+
+
+    #[test]
+    fn unreviewed_or_rejected_evidence_cannot_authorize_a_binding() {
+        for review in [
+            EvidenceReviewDisposition::Pending,
+            EvidenceReviewDisposition::Rejected,
+        ] {
+            let binding = ParticipantBinding {
+                evidence: EvidenceRef {
+                    review,
+                    ..FACT_EVIDENCE
+                },
+                ..BINDING
+            };
+
+            assert_eq!(
+                validate_bindings(KEY, &[binding]),
+                Err(AdmissionError::Blocked)
+            );
+        }
+    }
+
+    #[test]
+    fn observation_requires_an_exact_named_scenario_scope() {
+        let observation_without_scenario = ParticipantBinding {
+            evidence: EvidenceRef {
+                class: EvidenceClass::Observation,
+                ..FACT_EVIDENCE
+            },
+            ..BINDING
+        };
+        let observation_with_scenario = ParticipantBinding {
+            evidence: EvidenceRef {
+                class: EvidenceClass::Observation,
+                observation_scenario: Some("fixture-scenario-001"),
+                ..FACT_EVIDENCE
+            },
+            ..BINDING
+        };
+
+        assert_eq!(
+            validate_bindings(KEY, &[observation_without_scenario]),
+            Err(AdmissionError::Blocked)
+        );
+        assert_eq!(
+            validate_bindings(KEY, &[observation_with_scenario]),
+            Ok(())
+        );
+    }
+
+    #[test]
+    fn evidence_contract_mismatch_is_invalid() {
+        let wrong_contract = ParticipantBinding {
+            evidence: EvidenceRef {
+                contract: ContractVersion(NonZeroU32::new(2).unwrap()),
+                ..FACT_EVIDENCE
+            },
+            ..BINDING
+        };
+
         assert_eq!(
             validate_bindings(KEY, &[wrong_contract]),
             Err(AdmissionError::InvalidInput)
