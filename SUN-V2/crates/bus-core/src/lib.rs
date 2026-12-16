@@ -37,7 +37,9 @@ pub enum BusBoundary {
     MemoryWriteWrDeassert,
     IoReadT3Inference,
     InterruptSampleInstructionEnd,
+    /// Software-visible completion handoff for an authorized I/O write; not a physical edge.
     IoWriteOperationCompletion,
+    /// Legacy operation-local boundary for non-I/O descriptors; never authorizes IoWrite.
     DeviceSpecific(u16),
     Unresolved,
 }
@@ -138,6 +140,7 @@ pub struct CommitPlan {
     pub marker_id: u8,
     pub boundary: BusBoundary,
     pub evidence: EvidenceClass,
+    /// Required for IoWrite; forbidden for all other bus operations.
     pub authorization: Option<IoCommitAuthorization>,
 }
 
