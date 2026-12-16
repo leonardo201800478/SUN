@@ -1,7 +1,7 @@
 # BUS-A07 — typed profile provenance and trusted admission participants
 
 **Date:** 2026-12-15
-**Status:** APPROVED DESIGN — PARTIAL IMPLEMENTATION MERGED IN PR #1752; NOT AN ADMISSION AUTHORITY
+**Status:** APPROVED DESIGN — PARTIAL IMPLEMENTATION MERGED IN PR #1752; PROGRESS PROVENANCE IN PR #1753; NOT AN ADMISSION AUTHORITY
 **Base:** `main` `b48432bba7a2665b5d17be2b07b6cb3fffe5f86e`
 **Gate:** G2 PARTIAL/OPEN. BUS-A07 remains BLOCKED until the implementation and its applicable checks pass on the exact PR HEAD.
 
@@ -9,7 +9,9 @@
 
 The first bounded implementation slice (merged by PR #1752) adds the typed profile/evidence model, private immutable registry lookup, validation of exact provenance scope, and an opaque `VerifiedAdmissionProfile`. The production registry remains empty; all SMS admission classes remain unresolved and return `Blocked`. Test-only fixtures exercise the private registry resolver.
 
-This slice does **not** implement `VerifiedParticipantProgress`, clock conversion provenance, watermark/timeline provenance, A(E) routing through the registry, or operation-specific proof-token issuance through the verified profile. BUS-A07 therefore remains PARTIAL/OPEN after PR #1752; this PR does not authorize any operation currently marked `BlockUnresolved`.
+The follow-up increment in PR #1753 adds typed source-clock, target-timeline, and conversion identities plus an opaque `VerifiedParticipantProgress`. Its crate-private verifier requires an exact profile-owned ratio, initial phase, and registration epoch, then validates `ClockDomainSnapshot` history with `ClockDomain::restore`. Synthetic fixtures cover mismatched identities, missing conversion terms, stale ratio/phase/epoch, invalid history, overflow, and permitted chunk invariance. Production conversion definitions remain absent; no SMS ratio, phase, epoch, or participant is selected.
+
+PR #1753 does **not** route A(E) through verified progress, validate a profile-bound watermark/timeline, or issue operation-specific proof tokens through the verified profile. BUS-A07 therefore remains PARTIAL/OPEN; no operation currently marked `BlockUnresolved` is authorized.
 
 ## 1. Purpose and non-goals
 
