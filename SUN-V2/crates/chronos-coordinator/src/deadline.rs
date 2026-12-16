@@ -1315,10 +1315,7 @@ mod tests {
             .request_cancel(admitted(cancel_id, 9, None))
             .unwrap();
         assert_eq!(
-            cancel_pending
-                .closure_blockers_through(target)
-                .unwrap()[0]
-                .status,
+            cancel_pending.closure_blockers_through(target).unwrap()[0].status,
             DeadlineStatus::CancelPending
         );
 
@@ -1326,9 +1323,7 @@ mod tests {
         let claimed_item = registration(1, 3, 1, 10);
         let claimed_id = claimed_item.deadline.identity;
         claimed.publish(claimed_item).unwrap();
-        claimed
-            .claim_at(target, claim_permit(10))
-            .unwrap();
+        claimed.claim_at(target, claim_permit(10)).unwrap();
         assert_eq!(
             claimed.closure_blockers_through(target).unwrap()[0].status,
             DeadlineStatus::Claimed
@@ -1338,15 +1333,10 @@ mod tests {
         let dispatched_item = registration(1, 4, 1, 10);
         let dispatched_id = dispatched_item.deadline.identity;
         dispatched.publish(dispatched_item).unwrap();
-        dispatched
-            .claim_at(target, claim_permit(10))
-            .unwrap();
+        dispatched.claim_at(target, claim_permit(10)).unwrap();
         dispatched.dispatch(dispatched_id).unwrap();
         assert_eq!(
-            dispatched
-                .closure_blockers_through(target)
-                .unwrap()[0]
-                .status,
+            dispatched.closure_blockers_through(target).unwrap()[0].status,
             DeadlineStatus::Dispatched
         );
 
@@ -1368,7 +1358,12 @@ mod tests {
         completed.claim_at(target, claim_permit(10)).unwrap();
         completed.dispatch(completed_id).unwrap();
         completed.complete(completed_id).unwrap();
-        assert!(completed.closure_blockers_through(target).unwrap().is_empty());
+        assert!(
+            completed
+                .closure_blockers_through(target)
+                .unwrap()
+                .is_empty()
+        );
 
         let mut cancelled = DeadlineBook::new(4, 4, 4);
         let cancelled_item = registration(1, 7, 1, 10);
@@ -1378,7 +1373,12 @@ mod tests {
             .request_cancel(admitted(cancelled_id, 9, None))
             .unwrap();
         cancelled.arbitrate_cancellations().unwrap();
-        assert!(cancelled.closure_blockers_through(target).unwrap().is_empty());
+        assert!(
+            cancelled
+                .closure_blockers_through(target)
+                .unwrap()
+                .is_empty()
+        );
 
         let mut superseded = DeadlineBook::new(4, 4, 4);
         let superseded_item = registration(1, 8, 1, 10);
@@ -1390,7 +1390,12 @@ mod tests {
                 registration(1, 8, 2, 11),
             )
             .unwrap();
-        assert!(superseded.closure_blockers_through(target).unwrap().is_empty());
+        assert!(
+            superseded
+                .closure_blockers_through(target)
+                .unwrap()
+                .is_empty()
+        );
     }
 
     #[test]
