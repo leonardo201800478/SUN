@@ -1,8 +1,8 @@
 # BUS-A07 — typed profile provenance and trusted admission participants
 
-**Date:** 2026-12-15  
-**Status:** DESIGN PROPOSAL — NOT IMPLEMENTED; NOT AN ADMISSION AUTHORITY  
-**Base:** `main` `b48432bba7a2665b5d17be2b07b6cb3fffe5f86e`  
+**Date:** 2026-12-15
+**Status:** DESIGN PROPOSAL — NOT IMPLEMENTED; NOT AN ADMISSION AUTHORITY
+**Base:** `main` `b48432bba7a2665b5d17be2b07b6cb3fffe5f86e`
 **Gate:** G2 PARTIAL/OPEN. BUS-A07 remains BLOCKED until the implementation and its applicable checks pass on the exact PR HEAD.
 
 ## 1. Purpose and non-goals
