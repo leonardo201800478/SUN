@@ -6,8 +6,8 @@
 //! Verified A(E) preflight is separate from operation-specific mutation.
 
 use crate::{
-    calculate_admission_frontier, AdmissionClass, AdmissionError, AdmissionInput,
-    ParticipantProgress, ProgressConversionError,
+    AdmissionClass, AdmissionError, AdmissionInput, ParticipantProgress, ProgressConversionError,
+    calculate_admission_frontier,
 };
 use sun_chronos_time::{ClockDomain, ClockDomainSnapshot, ClockError, ClockRatio, MachineTime};
 
@@ -642,9 +642,7 @@ impl VerifiedWatermark {
         }
 
         for binding in profile.bindings {
-            let conversion = binding
-                .clock_conversion
-                .ok_or(AdmissionError::Blocked)?;
+            let conversion = binding.clock_conversion.ok_or(AdmissionError::Blocked)?;
             if conversion.target_timeline != timeline {
                 return Err(AdmissionError::IndeterminateCausalOrder {
                     owner: binding.participant.get(),
@@ -738,7 +736,11 @@ pub(crate) fn calculate_verified_admission_frontier(
 ) -> Result<VerifiedAdmissionFrontier, AdmissionError> {
     validate_bindings(profile.key, profile.bindings)?;
 
-    if !profile.bindings.iter().any(|binding| binding.participant == owner) {
+    if !profile
+        .bindings
+        .iter()
+        .any(|binding| binding.participant == owner)
+    {
         return Err(AdmissionError::Blocked);
     }
 
@@ -761,9 +763,7 @@ pub(crate) fn calculate_verified_admission_frontier(
 
     let mut timeline = None;
     for binding in profile.bindings {
-        let conversion = binding
-            .clock_conversion
-            .ok_or(AdmissionError::Blocked)?;
+        let conversion = binding.clock_conversion.ok_or(AdmissionError::Blocked)?;
         if conversion.ratio.is_none()
             || conversion.initial_phase.is_none()
             || conversion.registration_start.is_none()
@@ -799,7 +799,6 @@ pub(crate) fn calculate_verified_admission_frontier(
                 reason: ProgressConversionError::ProfileMismatch,
             });
         }
-
     }
 
     let timeline = timeline.ok_or(AdmissionError::Blocked)?;
@@ -980,7 +979,7 @@ mod tests {
         clock.advance_to(MachineTime::from_ticks(end)).unwrap();
         clock.snapshot()
     }
- 
+
     fn two_verified_progress(
         first_end: u128,
         second_end: u128,
@@ -1063,14 +1062,12 @@ mod tests {
     const DIFFERENT_RATIO_BINDINGS: &[ParticipantBinding] = &[DIFFERENT_RATIO_BINDING];
     const OVERFLOW_BINDINGS: &[ParticipantBinding] = &[OVERFLOW_BINDING];
 
-
     #[test]
     fn verified_frontier_uses_complete_profile_set_and_profile_timeline_watermark() {
         let profile = verified_profile_with(BINDINGS_TWO);
         let progress = two_verified_progress(3, 6);
         let watermark =
-            VerifiedWatermark::new(profile, TIMELINE, MachineTime::from_ticks(8), [8; 32])
-                .unwrap();
+            VerifiedWatermark::new(profile, TIMELINE, MachineTime::from_ticks(8), [8; 32]).unwrap();
 
         let frontier =
             calculate_verified_admission_frontier(profile, PARTICIPANT, &progress, Some(watermark))
@@ -1090,8 +1087,7 @@ mod tests {
         let profile = verified_profile_with(BINDINGS_TWO);
         let progress = two_verified_progress(3, 6);
         let watermark =
-            VerifiedWatermark::new(profile, TIMELINE, MachineTime::from_ticks(4), [4; 32])
-                .unwrap();
+            VerifiedWatermark::new(profile, TIMELINE, MachineTime::from_ticks(4), [4; 32]).unwrap();
 
         let frontier =
             calculate_verified_admission_frontier(profile, PARTICIPANT, &progress, Some(watermark))
@@ -1133,12 +1129,7 @@ mod tests {
             ..second
         };
         assert_eq!(
-            calculate_verified_admission_frontier(
-                profile,
-                PARTICIPANT,
-                &[first, undeclared],
-                None
-            ),
+            calculate_verified_admission_frontier(profile, PARTICIPANT, &[first, undeclared], None),
             Err(AdmissionError::InvalidInput)
         );
     }
