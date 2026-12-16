@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
     "crates/chronos-time",
+    "crates/device-contracts",
     "crates/chronos-coordinator",
     "crates/z80-core",
     "crates/bus-core",
