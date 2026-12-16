@@ -1068,6 +1068,7 @@ pub(crate) fn calculate_verified_admission_frontier(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sun_device_contracts::TestEvidence;
 
     const PROFILE: ProfileId = ProfileId("fixture-profile");
     const REVISION: ProfileRevision = ProfileRevision(1);
@@ -1248,6 +1249,30 @@ mod tests {
         classes: IO_CLASSES,
     };
     const IO_FIXTURE_REGISTRY: &[ProfileDefinition] = &[IO_PROFILE_DEFINITION];
+
+    fn verified_io_profile() -> VerifiedAdmissionProfile {
+        resolve_from_registry(IO_FIXTURE_REGISTRY, IO_KEY, AdmissionClass::DeviceIoCommit).unwrap()
+    }
+
+    fn io_test_token(
+        binding: ParticipantBinding,
+        port: PortMatch,
+        owner_id: u64,
+    ) -> IoCommitAuthorization {
+        let selector = io_commit_selector(IO_KEY, binding, port).unwrap();
+        IoCommitAuthorization::test_fixture(
+            selector,
+            TestEvidence {
+                digest: binding.evidence.digest,
+                class: ContractEvidenceClass::Observation,
+                source_locator: binding.evidence.source_locator,
+                source_revision: binding.evidence.source_revision,
+                observation_scenario: binding.evidence.observation_scenario,
+                owner_id,
+            },
+        )
+        .unwrap()
+    }
 
     fn verified_profile_with(bindings: &'static [ParticipantBinding]) -> VerifiedAdmissionProfile {
         verified_profile_with_class(AdmissionClass::DeadlineCancel, bindings)
