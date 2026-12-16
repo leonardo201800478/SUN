@@ -6,8 +6,8 @@
 //! Verified A(E) preflight is separate from operation-specific mutation.
 
 use crate::{
-    AdmissionClass, AdmissionError, AdmissionInput, ParticipantProgress, ProgressConversionError,
-    calculate_admission_frontier,
+    AdmittedCancellation, AdmittedReplacement, AdmissionClass, AdmissionError, AdmissionInput,
+    ParticipantProgress, ProgressConversionError, TemporalIdentity, calculate_admission_frontier,
 };
 use sun_chronos_time::{ClockDomain, ClockDomainSnapshot, ClockError, ClockRatio, MachineTime};
 
@@ -718,6 +718,67 @@ impl VerifiedAdmissionFrontier {
     }
 }
 
+fn validate_verified_deadline_mutation(
+    frontier: VerifiedAdmissionFrontier,
+    expected_class: AdmissionClass,
+    identity: TemporalIdentity,
+    at: MachineTime,
+) -> Result<(), AdmissionError> {
+    if frontier.class != expected_class || frontier.owner.get() != identity.owner {
+        return Err(AdmissionError::InvalidInput);
+    }
+    if at <= frontier.value {
+        return Err(AdmissionError::LateInput);
+    }
+    Ok(())
+}
+
+/// Issue a cancellation proof only from a complete, provenance-verified A(E).
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "production cancellation issuance remains staged until the SMS coordinator consumes verified A(E)"
+    )
+)]
+pub(crate) fn admit_verified_deadline_cancellation(
+    frontier: VerifiedAdmissionFrontier,
+    identity: TemporalIdentity,
+    at: MachineTime,
+    microstep: Option<u32>,
+) -> Result<AdmittedCancellation, AdmissionError> {
+    validate_verified_deadline_mutation(
+        frontier,
+        AdmissionClass::DeadlineCancel,
+        identity,
+        at,
+    )?;
+    Ok(AdmittedCancellation::new(identity, at, microstep))
+}
+
+/// Issue a replacement proof distinct from cancellation authority.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "production replacement issuance remains staged until the SMS coordinator consumes verified A(E)"
+    )
+)]
+pub(crate) fn admit_verified_deadline_replacement(
+    frontier: VerifiedAdmissionFrontier,
+    identity: TemporalIdentity,
+    at: MachineTime,
+    microstep: Option<u32>,
+) -> Result<AdmittedReplacement, AdmissionError> {
+    validate_verified_deadline_mutation(
+        frontier,
+        AdmissionClass::DeadlineReplace,
+        identity,
+        at,
+    )?;
+    Ok(AdmittedReplacement::new(identity, at, microstep))
+}
+
 /// Calculate A(E) only from the complete participant set in a verified profile
 /// and coordinator-verified progress. The raw arithmetic helper remains
 /// non-authorizing and is called only after provenance checks succeed.
@@ -967,9 +1028,16 @@ mod tests {
     }];
 
     fn verified_profile_with(bindings: &'static [ParticipantBinding]) -> VerifiedAdmissionProfile {
+        verified_profile_with_class(AdmissionClass::DeadlineCancel, bindings)
+    }
+
+    fn verified_profile_with_class(
+        class: AdmissionClass,
+        bindings: &'static [ParticipantBinding],
+    ) -> VerifiedAdmissionProfile {
         VerifiedAdmissionProfile {
             key: KEY,
-            class: AdmissionClass::DeadlineCancel,
+            class,
             bindings,
         }
     }
@@ -1777,6 +1845,96 @@ mod tests {
 
         assert_eq!(
             validate_bindings(KEY, &[wrong_contract]),
+            Err(AdmissionError::InvalidInput)
+        );
+    }
+
+    #[test]
+    fn verified_frontier_issues_only_matching_cancellation_authority_after_a_e() {
+        let profile = verified_profile_with_class(AdmissionClass::DeadlineCancel, BINDINGS_TWO);
+        let progress = two_verified_progress(3, 6);
+        let frontier =
+            calculate_verified_admission_frontier(profile, PARTICIPANT, &progress, None).unwrap();
+        let identity = TemporalIdentity {
+            owner: PARTICIPANT.get(),
+            id: 10,
+            generation: 1,
+        };
+
+        let token =
+            admit_verified_deadline_cancellation(frontier, identity, MachineTime::from_ticks(7), None)
+                .unwrap();
+        assert_eq!(token, AdmittedCancellation::new(identity, MachineTime::from_ticks(7), None));
+        assert_eq!(
+            admit_verified_deadline_cancellation(
+                frontier,
+                identity,
+                MachineTime::from_ticks(6),
+                None
+            ),
+            Err(AdmissionError::LateInput)
+        );
+        assert_eq!(
+            admit_verified_deadline_cancellation(
+                frontier,
+                TemporalIdentity { owner: 99, ..identity },
+                MachineTime::from_ticks(7),
+                None
+            ),
+            Err(AdmissionError::InvalidInput)
+        );
+    }
+
+    #[test]
+    fn verified_frontier_issues_distinct_replacement_authority_only_for_replace_class() {
+        let profile = verified_profile_with_class(AdmissionClass::DeadlineReplace, BINDINGS_TWO);
+        let progress = two_verified_progress(3, 6);
+        let frontier =
+            calculate_verified_admission_frontier(profile, PARTICIPANT, &progress, None).unwrap();
+        let identity = TemporalIdentity {
+            owner: PARTICIPANT.get(),
+            id: 11,
+            generation: 1,
+        };
+
+        let token =
+            admit_verified_deadline_replacement(frontier, identity, MachineTime::from_ticks(7), None)
+                .unwrap();
+        assert_eq!(token, AdmittedReplacement::new(identity, MachineTime::from_ticks(7), None));
+        assert_eq!(
+            admit_verified_deadline_replacement(
+                frontier,
+                identity,
+                MachineTime::from_ticks(6),
+                None
+            ),
+            Err(AdmissionError::LateInput)
+        );
+        assert_eq!(
+            admit_verified_deadline_cancellation(frontier, identity, MachineTime::from_ticks(7), None),
+            Err(AdmissionError::InvalidInput)
+        );
+    }
+
+    #[test]
+    fn verified_token_issuance_rejects_wrong_operation_class() {
+        let profile = verified_profile_with_class(AdmissionClass::DeadlineCancel, BINDINGS_TWO);
+        let progress = two_verified_progress(3, 6);
+        let frontier =
+            calculate_verified_admission_frontier(profile, PARTICIPANT, &progress, None).unwrap();
+        let identity = TemporalIdentity {
+            owner: PARTICIPANT.get(),
+            id: 12,
+            generation: 1,
+        };
+
+        assert_eq!(
+            admit_verified_deadline_replacement(
+                frontier,
+                identity,
+                MachineTime::from_ticks(7),
+                None
+            ),
             Err(AdmissionError::InvalidInput)
         );
     }
