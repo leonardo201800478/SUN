@@ -10,14 +10,16 @@
 
 use core::fmt;
 
-use sun_chronos_time::ClockDomain;
+use sun_bus_core::WaitSource;
+use sun_chronos_coordinator::{AdvanceConstraints, AdvancePlan};
+use sun_chronos_time::{ClockDomain, MachineTime};
 use sun_device_contracts::{DeviceIdentity, ProfileIdentity};
-use sun_sms_memory::SmsMemory;
+use sun_sms_memory::{BusRead, SmsMemory};
 use sun_sms_psg::SmsPsg;
 use sun_sms_vdp::SmsVdp;
 use sun_z80_bus_adapter::Z80BusAdapter;
-use sun_z80_chronos_bridge::Z80ChronosBridge;
-use sun_z80_core::{Z80, Z80Registers};
+use sun_z80_chronos_bridge::{BridgeError, GrantDecision, Z80ChronosBridge};
+use sun_z80_core::{M1Phase, MemoryReadPhase, Z80, Z80Action, Z80Registers, Z80TStateInput};
 
 /// Identity of the implemented software device model, not physical silicon.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -136,6 +138,7 @@ pub struct SmsMachine {
     memory: SmsMemory,
     vdp: SmsVdp,
     psg: SmsPsg,
+    wait_sample_cursor: Option<WaitSampleCursor>,
 }
 
 impl SmsMachine {
@@ -157,7 +160,195 @@ impl SmsMachine {
             memory,
             vdp,
             psg,
+            wait_sample_cursor: None,
         }
+    }
+
+    pub fn begin_instruction(&mut self) -> Result<u64, SmsMachineError> {
+        self.bridge.begin_instruction().map_err(SmsMachineError::Bridge)
+    }
+
+    pub fn acknowledge_instruction_boundary(&mut self) -> Result<u8, SmsMachineError> {
+        self.bridge
+            .acknowledge_instruction_boundary()
+            .map_err(SmsMachineError::Bridge)
+    }
+
+    /// Execute one read-only Z80 T-state through the existing CHRONOS bridge.
+    ///
+    /// M1 opcode fetches and memory reads are sampled from SmsMemory. Every
+    /// WAIT sample must be supplied explicitly. Memory writes and all I/O
+    /// operations remain BlockUnresolved until their effect/decode contracts
+    /// and authorization evidence are available. No VDP/PSG clocks are advanced
+    /// by this limited method.
+    pub fn step_read_only_tstate(
+        &mut self,
+        constraints: AdvanceConstraints,
+        wait_input: Option<WaitSampleInput>,
+    ) -> Result<MachineStepOutcome, SmsMachineError> {
+        let action = self
+            .bridge
+            .cpu()
+            .next_action()
+            .map_err(|error| SmsMachineError::Bridge(BridgeError::Z80(error)))?;
+
+        if let Z80Action::InstructionBoundary { opcode } = action {
+            if wait_input.is_some() {
+                return Err(SmsMachineError::UnexpectedWaitInput);
+            }
+            return Ok(MachineStepOutcome::InstructionBoundary { opcode });
+        }
+
+        let (transaction_id, wait_required, sample_value, transaction_complete) = match action {
+            Z80Action::M1(pins) => {
+                let sample_value = if pins.phase == M1Phase::T4 {
+                    None
+                } else {
+                    match self.memory.read(pins.address) {
+                        BusRead::Driven(value) => pins.opcode_sample.then_some(value),
+                        BusRead::Unmapped => {
+                            return Ok(MachineStepOutcome::BlockUnresolved {
+                                reason: MachineStepBlockReason::UnmappedMemory {
+                                    address: pins.address,
+                                },
+                            });
+                        }
+                    }
+                };
+                (
+                    pins.transaction_id,
+                    pins.wait_sample,
+                    sample_value.map(|value| (true, value)),
+                    pins.phase == M1Phase::T4,
+                )
+            }
+            Z80Action::MemoryRead(pins) => {
+                let sample_value = match self.memory.read(pins.address) {
+                    BusRead::Driven(value) => pins.data_sample.then_some(value),
+                    BusRead::Unmapped => {
+                        return Ok(MachineStepOutcome::BlockUnresolved {
+                            reason: MachineStepBlockReason::UnmappedMemory {
+                                address: pins.address,
+                            },
+                        });
+                    }
+                };
+                (
+                    pins.transaction_id,
+                    pins.wait_sample,
+                    sample_value.map(|value| (false, value)),
+                    pins.phase == MemoryReadPhase::T3 && pins.data_sample,
+                )
+            }
+            Z80Action::MemoryWrite(_) => {
+                return Ok(MachineStepOutcome::BlockUnresolved {
+                    reason: MachineStepBlockReason::MemoryWriteEffectUnresolved,
+                });
+            }
+            Z80Action::IoRead(_) => {
+                return Ok(MachineStepOutcome::BlockUnresolved {
+                    reason: MachineStepBlockReason::IoReadDecodeUnresolved,
+                });
+            }
+            Z80Action::IoWrite(_) => {
+                return Ok(MachineStepOutcome::BlockUnresolved {
+                    reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
+                });
+            }
+            Z80Action::InstructionBoundary { .. } => unreachable!("handled above"),
+        };
+
+        let wait_sample = if wait_required {
+            let Some(input) = wait_input else {
+                return Ok(MachineStepOutcome::BlockUnresolved {
+                    reason: MachineStepBlockReason::WaitObservationMissing,
+                });
+            };
+            if input.source == WaitSource::AutomaticTw {
+                return Ok(MachineStepOutcome::BlockUnresolved {
+                    reason: MachineStepBlockReason::AutomaticTwNotApplicable,
+                });
+            }
+            let (sample_id, next_sample_id) = match self.wait_sample_cursor {
+                Some(cursor) if cursor.transaction_id == transaction_id => {
+                    if cursor.source != input.source {
+                        return Ok(MachineStepOutcome::BlockUnresolved {
+                            reason: MachineStepBlockReason::WaitSourceChanged,
+                        });
+                    }
+                    (cursor.next_sample_id, cursor.next_sample_id.checked_add(1))
+                }
+                _ => (0, Some(1)),
+            };
+            let Some(next_sample_id) = next_sample_id else {
+                return Err(SmsMachineError::WaitSampleCounterOverflow);
+            };
+            Some((sample_id, next_sample_id, input))
+        } else {
+            if wait_input.is_some() {
+                return Err(SmsMachineError::UnexpectedWaitInput);
+            }
+            None
+        };
+
+        let grant = match self
+            .bridge
+            .grant_next_tstate_with_constraints(constraints)
+            .map_err(SmsMachineError::Bridge)?
+        {
+            GrantDecision::Granted(grant) => grant,
+            GrantDecision::StoppedAtHorizon { at } => {
+                return Ok(MachineStepOutcome::StoppedAtHorizon { at });
+            }
+            GrantDecision::StoppedAtBoundary { at, plan } => {
+                return Ok(MachineStepOutcome::StoppedAtBoundary { at, plan });
+            }
+            GrantDecision::StoppedAtEndpoint { at, plan } => {
+                return Ok(MachineStepOutcome::StoppedAtEndpoint { at, plan });
+            }
+            GrantDecision::BlockedIoWriteBoundary { .. } => {
+                return Ok(MachineStepOutcome::BlockUnresolved {
+                    reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
+                });
+            }
+        };
+
+        let mut input = Z80TStateInput::default();
+        if let Some((sample_id, next_sample_id, wait)) = wait_sample {
+            let observation = self
+                .bridge
+                .record_wait_sample(grant, sample_id, wait.source, wait.asserted)
+                .map_err(SmsMachineError::Bridge)?;
+            input.wait_observation = Some(observation);
+            self.wait_sample_cursor = Some(WaitSampleCursor {
+                transaction_id,
+                next_sample_id,
+                source: wait.source,
+            });
+        }
+        if let Some((opcode_sample, value)) = sample_value {
+            let sample = self
+                .bridge
+                .sample_read(grant, value)
+                .map_err(SmsMachineError::Bridge)?;
+            if opcode_sample {
+                input.opcode_sample = Some(sample);
+            } else {
+                input.memory_sample = Some(sample);
+            }
+        }
+        self.bridge
+            .complete_grant(grant, input)
+            .map_err(SmsMachineError::Bridge)?;
+
+        if transaction_complete {
+            self.wait_sample_cursor = None;
+        }
+
+        Ok(MachineStepOutcome::TStateCompleted {
+            action,
+            at: grant.at(),
+        })
     }
 
     pub const fn context(&self) -> SmsMachineContext {
@@ -179,6 +370,66 @@ impl SmsMachine {
         &self.psg
     }
 }
+
+/// Explicit WAIT input for a Z80 T-state that samples the WAIT line.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WaitSampleInput {
+    pub source: WaitSource,
+    pub asserted: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct WaitSampleCursor {
+    transaction_id: u64,
+    next_sample_id: u32,
+    source: WaitSource,
+}
+
+/// Operations deliberately held unresolved by the first machine stepping API.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MachineStepBlockReason {
+    UnmappedMemory { address: u16 },
+    WaitObservationMissing,
+    WaitSourceChanged,
+    AutomaticTwNotApplicable,
+    MemoryWriteEffectUnresolved,
+    IoReadDecodeUnresolved,
+    IoWriteAuthorizationMissing,
+}
+
+/// A machine-level result. Stopped temporal plans are distinct from
+/// BlockUnresolved: CHRONOS may have reached a safe boundary without granting
+/// the pending CPU T-state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MachineStepOutcome {
+    TStateCompleted { action: Z80Action, at: MachineTime },
+    InstructionBoundary { opcode: u8 },
+    StoppedAtHorizon { at: MachineTime },
+    StoppedAtBoundary { at: MachineTime, plan: AdvancePlan },
+    StoppedAtEndpoint { at: MachineTime, plan: AdvancePlan },
+    BlockUnresolved { reason: MachineStepBlockReason },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SmsMachineError {
+    Bridge(BridgeError),
+    UnexpectedWaitInput,
+    WaitSampleCounterOverflow,
+}
+
+impl From<BridgeError> for SmsMachineError {
+    fn from(value: BridgeError) -> Self {
+        Self::Bridge(value)
+    }
+}
+
+impl fmt::Display for SmsMachineError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+
+impl std::error::Error for SmsMachineError {}
 
 #[cfg(test)]
 mod tests {
