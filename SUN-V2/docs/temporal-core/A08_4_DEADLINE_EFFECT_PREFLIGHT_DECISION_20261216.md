@@ -59,7 +59,7 @@ Reasons:
 
 Non-deadline events, transactions and partial effects must be covered by the relevant participant owner's `VerifiedParticipantClosure`. If an owner cannot prove that all effects due through T are applied/resolved and all remaining effects are strictly later than T, it must not issue the closure attestation. Missing or insufficient owner evidence therefore prevents A08-3 candidate construction; A08-4 cannot manufacture it.
 
-A deadline in `Failed` remains blocked regardless of a participant attestation until its owner performs an explicit, contract-valid recovery/completion transition. This is deliberately conservative in the absence of a deadline subeffect ledger.
+A deadline in `Failed` remains blocked regardless of a participant attestation. The current DeadlineBook exposes no recovery transition from `Failed`; therefore it remains a blocker unless a future, separately reviewed lifecycle change introduces explicit recovery while preserving partial-effect identity. This is deliberately conservative in the absence of a deadline subeffect ledger.
 
 ## 4. Preflight API and result semantics
 
