@@ -352,8 +352,6 @@ fn validate_bindings(
             || binding.evidence.profile != key.profile
             || binding.evidence.profile_revision != key.revision
             || binding.evidence.contract != key.contract
-            || binding.evidence.device_family != binding.device_family
-            || binding.evidence.device_revision != binding.device_revision
             || binding.evidence.operation != binding.operation
             || binding.evidence.source_locator.is_empty()
             || binding.evidence.source_revision.is_empty()
@@ -424,8 +422,7 @@ mod tests {
 
     const BINDING: ParticipantBinding = ParticipantBinding {
         participant: PARTICIPANT,
-        device_family: FAMILY,
-        device_revision: DEVICE_REVISION,
+        device: DeviceIdentity::new(FAMILY, DEVICE_REVISION),
         operation: OPERATION,
         profile: PROFILE,
         profile_revision: REVISION,
