@@ -938,7 +938,8 @@ mod tests {
 
         let successor = registration(1, 12, 2, 30);
         let new_id = successor.deadline.identity;
-        book.replace(admitted_replacement(old_id, 10, None), successor).unwrap();
+        book.replace(admitted_replacement(old_id, 10, None), successor)
+            .unwrap();
         assert_eq!(book.status(old_id), Some(DeadlineStatus::Superseded));
         assert_eq!(book.status(new_id), Some(DeadlineStatus::Scheduled));
         assert_eq!(book.dispatch(old_id), Ok(DispatchResult::StaleIgnored));
