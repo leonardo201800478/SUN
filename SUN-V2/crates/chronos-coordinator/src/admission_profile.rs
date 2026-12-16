@@ -2340,6 +2340,26 @@ mod tests {
             Err(AdmissionError::Blocked)
         );
         assert_eq!(
+            resolve_io_commit_authorization(
+                profile,
+                ParticipantId::new(8).unwrap(),
+                IO_LATCH_OPERATION,
+                port
+            ),
+            Err(AdmissionError::Blocked)
+        );
+        let deadline_profile =
+            verified_profile_with_class(AdmissionClass::DeadlineCancel, BINDINGS);
+        assert_eq!(
+            resolve_io_commit_authorization(
+                deadline_profile,
+                PARTICIPANT,
+                OperationId::new("publish").unwrap(),
+                port
+            ),
+            Err(AdmissionError::Blocked)
+        );
+        assert_eq!(
             resolve_admission_profile(IO_KEY, AdmissionClass::DeviceIoCommit),
             Err(AdmissionError::Blocked)
         );
