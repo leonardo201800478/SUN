@@ -112,12 +112,12 @@ Esses resultados não são uma autorização de dispositivo inteira. Um futuro r
 
 ## 8. Ordem de implementação
 
-1. **Pré-condição:** concluir G1 apenas quando existir runtime SMS executável conforme a política vigente; identificar explicitamente o perfil de compatibilidade e o workload. Isso não exige ROM versionada.
+1. **Regra G1 — não é pré-condição para iniciar G3:** G1 de ROM/gameplay permanece DEFERRED até existir runtime SMS funcional e executável. Não executar ROMs, gameplay, capturas externas ou campanhas de compatibilidade antes desse marco. Essa restrição não bloqueia a implementação da composição SMS em G3; durante a construção, usar testes unitários, integração de subsistemas e fixtures sintéticas. Nenhuma ROM/BIOS precisa ser versionada.
 2. Criar a composição `sun-sms-machine` como owner de contexto/generation e integração serial dos componentes existentes; não iniciar SG-1000.
 3. Introduzir tipos de identidade de modelo de software e alvo físico sem colapsar as duas dimensões.
 4. Integrar o decoder como módulo da composição, ativando apenas regras classificadas e aceitas para o perfil selecionado. Regras OBSERVATION continuam explicitamente marcadas; UNKNOWN retorna bloqueio.
 5. Adicionar o caminho de seleção/validação do token entre contexto, decoder e bridge, sem alterar o papel de A(E) no CHRONOS.
-6. Testar primeiro ausência/mismatch/fail-closed e ausência de avanço; somente depois considerar um registro de produção para uma operação N02 exata, mediante revisão explícita do perfil/evidência.
+6. Testar primeiro ausência/mismatch/fail-closed e ausência de avanço; somente depois considerar um registro de produção para uma operação N02 exata, mediante revisão explícita do perfil/evidência. Nenhum registro ou write de produção é habilitado por G3 ou por esta proposta.
 7. Compor snapshot da máquina em gate próprio; esta proposta não fecha BUS-A06/G5.
 
 ## 9. Não objetivos e gates preservados
