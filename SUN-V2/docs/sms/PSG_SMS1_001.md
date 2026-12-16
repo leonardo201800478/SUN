@@ -1,11 +1,11 @@
 # SMS1 PSG — digital-core contract and evidence ledger
 
 **Date:** 2026-12-03
-**Status:** EVIDENCE LEDGER — device-local digital PSG core implemented; machine/I/O integration remains blocked
+**Status:** EVIDENCE LEDGER — device-local digital PSG core and bounded test-only N02 machine path implemented; production machine/I/O integration remains blocked
 **Related issue:** [#1509](https://github.com/leonardo201800478/SUN/issues/1509)
 **Capture protocols:** [write acceptance](PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md), [Tone-2 noise phase](PSG_SMS1_NOISE_PHASE_PROTOCOL_001.md)
 
-> **Atualização vigente — 16/12/2026:** R5 foi aprovado/publicado pela PR #1711. R4/N02 concluiu a differential do volume-latch/DATA 12T (Gearsystem 12/12, Mesen2 12/12, ares 6/12); o evento software-visible aceito é a conclusão da operação I/O, com `CpuBridgeCompletion` apenas como rendezvous interno. A edge física, clock ratio e fase continuam UNKNOWN. Próximo incremento: caminho test-only com token fixture; registry de produção vazio e nenhuma escrita PSG de produção habilitada.
+> **Atualização vigente — 16/12/2026:** R5 foi aprovado/publicado pela PR #1711. R4/N02 concluiu a differential do volume-latch/DATA 12T (Gearsystem 12/12, Mesen2 12/12, ares 6/12). PR #1788 implementou `ED OUT (C),r`; PR #1789 integrou em `cfg(test)` a sequência N02 de seis writes, ambos os aliases e tokens fixture de uso único. `CpuBridgeCompletion` é apenas rendezvous interno. Edge física, clock ratio e fase continuam UNKNOWN. O resolver de produção BUS-A07 continua ausente; registry vazio e nenhuma escrita PSG de produção habilitada.
 **Scope:** SMS1 integrated PSG in the Sega 315-5124 VDP. SMS2/315-5246, SG-1000 discrete PSG and PAL-M board clocks are not implicitly covered.
 
 ## 1. Purpose and evidence policy
@@ -198,7 +198,7 @@ This proposed contract does not authorize production implementation until the is
 
 This document defines a provisional digital-core contract and evidence ledger. A **device-local digital PSG core is implemented** in `SUN-V2/crates/sms-psg` (package `sun-sms-psg`); its implemented subset and limitations are recorded in [PSG_SMS1_CORE_001.md](PSG_SMS1_CORE_001.md) and `WORK_STATE.md` (SMS-PSG-003).
 
-The existing core does **not** establish the complete SMS1 PSG contract or machine integration. In particular, it does not prove electrical output polarity, close Tone 2 noise phase, define a universal reset state, establish the PSG I/O write-acceptance edge, calibrate an analog stage, integrate CPAL, or validate SMS gameplay. The presence of the device-local core is not evidence that it is connected to the SMS I/O decoder, bus lifecycle or CHRONOS authority. Issue #1509 remains OPEN: the device-local core still lacks the test-only authorized machine path and production-context resolver. R5 is APPROVED/PUBLISHED by PR #1711. No production registry entry or general PSG write is authorized by this evidence.
+The existing core and bounded test-only path do **not** establish the complete SMS1 PSG contract or production machine integration. PR #1789 exercises only the accepted six-write N02 instruction subsequence under `cfg(test)`; it does not prove electrical output polarity, close Tone 2 noise phase, define a universal reset state, establish the physical PSG I/O write-acceptance edge, calibrate an analog stage, integrate CPAL, or validate SMS gameplay. The presence of a device-local core and test-only replay is not evidence of a production connection to the SMS I/O decoder, bus lifecycle or CHRONOS authority. Issue #1509 remains OPEN: the production-context resolver and production registry are still absent. R5 is APPROVED/PUBLISHED by PR #1711. No production registry entry or general PSG write is authorized by this evidence.
 
 
 ## Atualização — fonte pinada e sincronização (16/12/2026)
@@ -210,3 +210,10 @@ A auditoria de Gearsystem 3.9.27 (7babc530c30b5bfd06f300a899e44074f8cadcbc), are
 O source audit pinado está em [SMS_IO_PINNED_SOURCE_AUDIT_20261216.md](SMS_IO_PINNED_SOURCE_AUDIT_20261216.md). O diferencial de runtime N02 já foi concluído: Gearsystem 12/12, Mesen2 12/12 e ares 6/12 para a sequência Tone-0 volume-latch/DATA de 12T nas variantes low-byte 7E/7F. O source explica a divergência do ares: o writer genérico ignora DATA continuation após volume latch; Gearsystem/Mesen2 aplicam o low nibble. Isso é divergência de parser/software, não edge física.
 
 Gearsystem e Mesen2 fazem catch-up do PSG antes da mutação; o método de escrita do ares não explicita catch-up timestamped, embora a thread de áudio sincronize com CPU. Essa diferença não estabelece clock ratio, fase interna ou edge física. R4 aceitou somente o evento software-visible de conclusão da operação para o cenário N02. Não repetir o diferencial sem nova pergunta discriminante; não ampliar a autorização para outros registradores/aliases. A integração de produção continua bloqueada até resolver o token BUS-A07 no contexto ativo e implementar o efeito específico com testes exactly-once.
+
+
+## Atualização — replay N02 no SMS machine (16/12/2026)
+
+PR #1788 implementa os sete encodings ED OUT (C),r. PR #1789 executa em teste o trecho fast-burst N02: preloads BC/DE/HL/A, seis OUTs B/D/E/H/L/A, ambos os aliases 7E/7F, payload 9F/00/9F/05/9F/0A e 12 T-states sintéticos entre inícios. Os testes confirmam ausência de mutação antes do completed-I/O-write, token de uso único, exactly-once, receipt e reversibilidade UNKNOWN.
+
+Isso fecha apenas a integração test-only da sequência aceita. Não fecha o resolver BUS-A07, decode de produção, clock PSG sob CHRONOS, edge física, outros registradores, Tone-2/noise, PCM/analógico ou gameplay. Manter `IoRead`/`IoWrite` de produção `BlockUnresolved`.

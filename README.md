@@ -6,12 +6,11 @@
 
 - **Sistema prioritário:** Sega Master System (SMS). SG-1000 somente após estabilização do SMS.
 - **R0–R5:** aprovados nos respectivos escopos e limitações registrados; R5 publicado pela PR #1711.
-- **Baseline atual de main:** `fd872a18b124d71a627054af68ebd2e75a773fd3`. PRs #1761 (A08-1), #1762 (A08-2) e #1763 (sincronização documental) integradas. PR #1764 (A08-3 candidate builder) está aberta, ainda não integrada. CI da PR #1762 #14555 SUCCESS no HEAD `50338af24cb19b78cf6cb88c679b84787435817`; CI pós-merge #14556 SUCCESS no merge SHA atual. Gates aplicáveis de fmt, Clippy, testes do workspace, Release build Windows x64, higiene documental, pacote R3, `git diff --check` e status agregado de qualidade: PASS. Jobs condicionais SKIPPED não são PASS.
-- **G0:** PASS no SHA `86ccc3ecd1964594084d10f91b20df9042517a2d`: clone limpo/sincronizado, Rust/Cargo 1.100.1, rustfmt 1.11.0, Clippy 0.1.100, fmt, Clippy, 270 testes, Release build e diff-check PASS; CI pós-merge #14541 SUCCESS. Rollback por PR reversora; disable fail-closed por ausência de registro/chamada e `BlockUnresolved`.
-- **G1:** validação com ROM/gameplay ADIADA até existir runtime SMS executável, conforme diretiva do responsável.
-- **G2:** PARTIAL/OPEN — BUS-A06 permanece separado; A08-1 e A08-2 estão integrados. O candidate builder A08-3 está implementado somente na branch/PR #1764 e aguarda validação; não está em `main`. Não há issuer de produção, registry populado, ledger ou watermark. W de produção permanece UNKNOWN e operações dependentes continuam `BlockUnresolved`.
-- **G3:** EM ANDAMENTO apenas por incrementos de componentes; não há máquina SMS integrada. O subconjunto Z80 inclui `LD r,n`, `LD rr,nn`, `LD (HL),n`, `LD (HL),r` e `LD r,(HL)` (#1731, #1735–#1737).
-- **G4–G7:** NOT RUN. Não há gameplay validado, snapshot/replay integral ou desempenho integrado.
+- **Baseline de código revisado:** `0c99c1b6b0e29795db175dc63ff3e2d63b4486c4`. PR #1788 (Z80 `ED OUT (C),r`) e #1789 (sequência N02 test-only) integradas. PR #1788 CI #14699 e pós-merge #14700 SUCCESS; PR #1789 CI #14705 e pós-merge #14706 SUCCESS. Jobs condicionais SKIPPED não são PASS.
+- **G0:** PASS; **G1:** DEFERRED até runtime SMS executável; **G2:** PARTIAL/OPEN; **G3:** em andamento, ainda sem runtime SMS executável; **G4–G7:** NOT RUN.
+- **G3 / Z80:** sete encodings `ED 41/49/51/59/61/69/79` (`OUT (C),B/C/D/E/H/L/A`) implementados com dois M1, atualização de R por fetch, BC como endereço e ciclo I/O nominal de 12T sem WAIT externo. `ED 71` não suportado.
+- **PSG N02:** teste `cfg(test)` reproduz a sequência de seis writes `9F,00,9F,05,9F,0A` nos aliases 7E/7F, com 12 T-states sintéticos entre OUTs. Não executa a ROM completa nem demonstra edge física.
+- **Produção:** BUS-A07 registry vazio; `IoRead`/`IoWrite` continuam `BlockUnresolved`; VDP/PSG não avançam clocks sob CHRONOS. Edge física PSG, `/WR`, clock ratio/fase e reversibilidade permanecem UNKNOWN.
 - **V1:** congelada como legado e mantida isolada para consulta/evidência; não copiar implementação automaticamente para V2.
 
 O estado técnico detalhado, os closeouts e as limitações estão no **[README da SUN V2](SUN-V2/README.md)**, [WORK_STATE.md](SUN-V2/WORK_STATE.md), [PROJECT_INSTRUCTIONS.md](SUN-V2/PROJECT_INSTRUCTIONS.md) e [ROADMAP.md](SUN-V2/ROADMAP.md).

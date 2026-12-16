@@ -1,3 +1,17 @@
+> **ESTADO OPERACIONAL VIGENTE — 16/12/2026, baseline de código revisado:** `main` = `0c99c1b6b0e29795db175dc63ff3e2d63b4486c4`. PR #1788 (Z80 `ED OUT (C),r`) e PR #1789 (replay test-only do N02) estão MERGED. PR #1788: HEAD exato `2af01facfeb5e0b10091fd0fb77de20d6ef663ea`, CI #14699 SUCCESS, pós-merge #14700 SUCCESS. PR #1789: HEAD exato `d99d936537a773a654f30226ab30c13b22984655`, CI #14705 SUCCESS, pós-merge #14706 / run [49933790071](https://github.com/leonardo201800478/SUN/actions/runs/49933790071) SUCCESS. SKIPPED nunca é contado como PASS.
+>
+> **Z80:** sete encodings documentados `ED 41/49/51/59/61/69/79` (`OUT (C),B/C/D/E/H/L/A`) implementados. Prefixo e subopcode usam dois M1; R incrementa em cada fetch; BC fornece o endereço I/O completo; payload é capturado do registrador selecionado. Ciclo I/O nominal de 4T, total 12T sem WAIT externo. `ED 71` permanece não suportado.
+>
+> **PSG N02 — integração de máquina somente em testes:** PR #1789 substitui o harness sintético `OUT (n),A` pela sequência de instruções do fast-burst N02: `LD BC,$9F7E/$9F7F`, `LD DE,$009F`, `LD HL,$059F`, `LD A,$0A`, depois `OUT (C),B/D/E/H/L/A`. Exercita ambos os aliases e bytes `9F,00,9F,05,9F,0A`, com atenuações `15,0,15,5,15,10` e 12 T-states sintéticos entre os inícios. Tokens fixture são de uso único; ausência/mismatch, data sem latch e stepper read-only continuam bloqueados. O teste reproduz a sequência de instruções, não a ROM binária completa nem gameplay.
+>
+> **Limites de produção:** o caminho de PSG permanece `cfg(test)`; BUS-A07 production registry segue vazio; `IoRead` e `IoWrite` de produção permanecem `BlockUnresolved`. VDP/PSG não avançam clocks sob CHRONOS. `CpuBridgeCompletion` é somente rendezvous de receipt, não edge física. Latch PSG, `/WR`, clock ratio/fase e scheduling físico VDP continuam UNKNOWN; reversibilidade do efeito continua UNKNOWN. Não generalizar os dois aliases testados para a matriz completa.
+>
+> **Gates:** R5 aprovado/publicado; G0 PASS; G1 DEFERRED até runtime SMS executável; G2 PARTIAL/OPEN; G3 em andamento, ainda sem runtime SMS executável; G4–G7 NOT RUN. SG-1000 somente após estabilização SMS.
+>
+> **Próximo gate:** fechar evidência/contrato do resolver BUS-A07 no contexto ativo e os contratos temporais específicos de dispositivos antes de qualquer I/O de produção. Não inferir edges, ratios, fases, epochs ou microtiming; não versionar ROM/BIOS.
+>
+> ---
+>
 > **ESTADO OPERACIONAL VIGENTE — 16/12/2026:** `main` = `b00e82b70ce9327a5e1d04a7be273f5bf2016c22`. PR #1784 (auditoria de fontes I/O/VDP/PSG e reconciliação N02) MERGED; CI exata #14682 / run [49910479171](https://github.com/leonardo201800478/SUN/actions/runs/49910479171) SUCCESS no HEAD da PR; CI pós-merge #14683 / run [49910702505](https://github.com/leonardo201800478/SUN/actions/runs/49910702505) SUCCESS no merge SHA acima. Jobs condicionais SKIPPED não são PASS.
 >
 > **PSG N02 — incremento em revisão:** PR #1786 adiciona somente um caminho unit-test `cfg(test)`, com token sintético da feature `test-fixtures` como dev-dependency. Ausência/mismatch de profile/device/owner/port bloqueia antes de T1; o efeito PSG ocorre uma vez no `IoWriteOperationCompletion` e o receipt é entregue ao Z80 em `CpuBridgeCompletion`. A reversibilidade do efeito continua UNKNOWN. O caminho é compilado fora de builds normais; registry BUS-A07 de produção permanece vazio e `IoWrite`/`IoRead` de produção seguem `BlockUnresolved`.
@@ -7,6 +21,8 @@
 > **Evidência N02 preservada:** PSG Tone-0 volume-latch/DATA 12T: Gearsystem 12/12, Mesen2 12/12, ares 6/12 (DATA continuation ignorado no writer genérico ares). VDP: cinco fixtures, três cold starts por referência, 30/30 resultados software-visible esperados. R4 aceitou completed I/O write operation somente nesses cenários. Edge física, clock ratio, fase, VDP slot físico, bus-drive mask e outros registradores permanecem UNKNOWN.
 >
 > **Gates:** R5 aprovado/publicado; G0 PASS; G1 DEFERRED até runtime SMS executável; G2 PARTIAL/OPEN; G3 em progresso, sem runtime SMS completo; G4–G7 NOT RUN. VDP/PSG não avançam clocks sob CHRONOS. SG-1000 somente após estabilização SMS.
+>
+> Esta nota supersede os snapshots operacionais anteriores abaixo.
 >
 > ---
 >
