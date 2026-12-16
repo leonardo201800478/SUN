@@ -12,6 +12,7 @@ members = [
     "crates/sms-memory",
     "crates/sms-vdp",
     "crates/sms-psg",
+    "crates/sms-machine",
     "benchmarks/temporal",
 ]
 
