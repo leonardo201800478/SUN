@@ -1,9 +1,9 @@
 # BUS-A08 — verified machine watermark lifecycle
 
-**Date:** 2026-12-16  
-**Status:** DESIGN PROPOSAL — NOT APPROVED FOR PRODUCTION AUTHORITY  
-**Base:** `main` merge SHA `96a5cbc829ecc7b68ebfe59ca9c7e4b72d9924ea`  
-**Work branch:** `production/bus-a08-watermark-lifecycle-20261216`  
+**Date:** 2026-12-16
+**Status:** DESIGN PROPOSAL — NOT APPROVED FOR PRODUCTION AUTHORITY
+**Base:** `main` merge SHA `96a5cbc829ecc7b68ebfe59ca9c7e4b72d9924ea`
+**Work branch:** `production/bus-a08-watermark-lifecycle-20261216`
 **Gate:** G2 PARTIAL/OPEN. BUS-A08 remains OPEN; no production watermark may be advanced by this proposal.
 
 ## 1. Purpose
