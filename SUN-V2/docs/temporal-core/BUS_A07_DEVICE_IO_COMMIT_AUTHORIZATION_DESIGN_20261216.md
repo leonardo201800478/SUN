@@ -173,3 +173,18 @@ Próxima sequência, após revisão/aceite do contrato:
 5. manter todas as demais operações `BlockUnresolved`.
 
 G1 gameplay continua DEFERRED até existir runtime SMS executável. Não versionar ROM/BIOS. Não iniciar SG-1000 antes da estabilização SMS.
+
+
+## 9. Reauditoria do rendezvous T3 e fronteira de dependências — 16/12/2026
+
+**FACT — caminho atual do Z80/bridge:** `Z80ChronosBridge::commit_io_write()` aceita somente um grant cuja ação é `IoWrite`, fase `IoCyclePhase::T3` e `device_commit_pending=true`. O bridge encaminha o boundary declarado ao adapter/ledger. Em seguida, `Z80::complete_io_write_tstate()` exige o `CommitReceipt` da mesma transação, marker 0 e boundary `DeviceSpecific(_)`, e então encerra a continuação CPU no instruction boundary. O ledger valida a igualdade com o boundary do plano declarado.
+
+**Decisão semântica para a implementação:** o T3 grant pode ser usado apenas como *rendezvous interno CPU/bridge* para entregar o receipt necessário à continuação do Z80. Esse uso não afirma que o dispositivo SMS aceitou eletricamente a escrita em T3, em WR deassertion ou em qualquer sub-T-state. A identidade de autorização deve representar a operação software-visible estreita; o boundary físico permanece UNKNOWN. Não renomear o rendezvous como edge física.
+
+**FACT — dependências atuais dos crates:** `sun-bus-core` não declara dependências; `sun-chronos-coordinator` depende somente de `sun-chronos-time`; `sun-z80-bus-adapter` depende de `sun-bus-core` e `sun-z80-core`. `VerifiedAdmissionProfile`, `DeviceIdentity`, `OperationId`, `EvidenceRef`, `ProfileRevision` e `ContractVersion` estão em `chronos-coordinator::admission_profile`; os campos internos do perfil/prova são privados e o registry de produção é vazio.
+
+**Questão arquitetural obrigatória antes do código:** definir onde vive o tipo opaco de autorização e como bus-core/adapter validam e preservam sua identidade sem expor construtor público forjável e sem introduzir dependência circular ou inversão de camadas injustificada. A autorização deve chegar ao `TransactionDescriptor` antes da admissão e permanecer nele através de retry, terminal snapshot e restore. Não basta validar no bridge e descartar o token. Não escolher algoritmo/encoding de digest A08-5 por conveniência.
+
+**Gaps independentes — fora do escopo BUS-A07 inicial:** a auditoria R4 também registra `MAX_MARKERS=4` sem suficiência demonstrada para o inventário completo; a representação de irreversibilidade ainda não cobre corretamente todos os casos COMMIT/reversibilidade/fronteira posterior; e `InterruptAcknowledge` não exige disposição explícita por perfil para efeito device-side. Manter esses itens separados na matriz G2/N02; não os declarar resolvidos pelo token de autorização I/O.
+
+**Estado:** esta seção refina a proposta a partir da inspeção do código; não habilita operações, não adiciona perfil/participante SMS e não promove G2/G3.
