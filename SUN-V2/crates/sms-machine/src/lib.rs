@@ -222,9 +222,11 @@ impl SmsMachine {
     ///
     /// M1 opcode fetches and memory reads are sampled from SmsMemory. Writes are
     /// accepted only for enabled system RAM addresses C000-FFFB; mapper/cartridge
-    /// writes and all I/O operations remain BlockUnresolved. The memory-write
-    /// ledger keeps reversibility UNKNOWN; this API exposes no cancel/snapshot
-    /// path. Every WAIT sample is explicit; VDP/PSG clocks are not advanced.
+    /// writes and all I/O operations remain BlockUnresolved on this no-token
+    /// entry point. The N02 PSG volume-latch/DATA path requires the separate
+    /// explicit authorization method. The memory-write ledger keeps reversibility
+    /// UNKNOWN; this API exposes no cancel/snapshot path. Every WAIT sample is
+    /// explicit; VDP/PSG clocks are not advanced.
     pub fn step_tstate(
         &mut self,
         constraints: AdvanceConstraints,
