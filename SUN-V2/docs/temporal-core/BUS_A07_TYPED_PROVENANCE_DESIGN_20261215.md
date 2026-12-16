@@ -1,9 +1,15 @@
 # BUS-A07 — typed profile provenance and trusted admission participants
 
 **Date:** 2026-12-15
-**Status:** DESIGN PROPOSAL — NOT IMPLEMENTED; NOT AN ADMISSION AUTHORITY
+**Status:** APPROVED DESIGN — PARTIAL IMPLEMENTATION IN PR #1752; NOT AN ADMISSION AUTHORITY
 **Base:** `main` `b48432bba7a2665b5d17be2b07b6cb3fffe5f86e`
 **Gate:** G2 PARTIAL/OPEN. BUS-A07 remains BLOCKED until the implementation and its applicable checks pass on the exact PR HEAD.
+
+## Implementation status — PR #1752
+
+The first bounded implementation slice adds the typed profile/evidence model, private immutable registry lookup, validation of exact provenance scope, and an opaque `VerifiedAdmissionProfile`. The production registry remains empty; all SMS admission classes remain unresolved and return `Blocked`. Test-only fixtures exercise the private registry resolver.
+
+This slice does **not** implement `VerifiedParticipantProgress`, clock conversion provenance, watermark/timeline provenance, A(E) routing through the registry, or operation-specific proof-token issuance through the verified profile. BUS-A07 therefore remains PARTIAL/OPEN after PR #1752; this PR does not authorize any operation currently marked `BlockUnresolved`.
 
 ## 1. Purpose and non-goals
 
