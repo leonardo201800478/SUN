@@ -5,6 +5,9 @@ edition.workspace = true
 license-file.workspace = true
 publish = false
 
+[dependencies]
+sun-device-contracts = { path = "../device-contracts" }
+
 [lib]
 name = "sun_bus_core"
 path = "src/lib.rs"
