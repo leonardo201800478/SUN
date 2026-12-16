@@ -531,6 +531,7 @@ impl std::error::Error for SmsMachineError {}
 mod tests {
     use super::*;
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
+    use sun_bus_core::{EffectKind, EffectReversibility};
     use sun_device_contracts::DeviceRevision;
     use sun_sms_memory::{Cartridge, MemoryControl, SYSTEM_RAM_BYTES};
     use sun_sms_psg::{
@@ -968,6 +969,12 @@ mod tests {
         let terminal = machine.bridge().adapter().snapshot().terminal.unwrap();
         assert!(terminal.is_committed(0));
         assert_eq!(terminal.commit_effect_id(0), Some(transaction_id + 1));
+        assert_eq!(
+            terminal
+                .descriptor()
+                .effect_reversibility(EffectKind::Commit, 0),
+            Some(EffectReversibility::Unknown)
+        );
     }
 
     #[test]
@@ -1026,7 +1033,7 @@ mod tests {
         machine.begin_instruction().unwrap();
         for _ in 0..7 {
             assert!(matches!(
-                fixture_step(&mut machine),
+                fixture_step_supported(&mut machine),
                 MachineStepOutcome::TStateCompleted { .. }
             ));
         }
