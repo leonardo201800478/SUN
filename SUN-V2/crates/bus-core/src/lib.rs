@@ -224,7 +224,8 @@ impl TransactionDescriptor {
             return Err(TransactionError::InvalidDescriptor);
         }
         if operation == BusOperation::IoWrite {
-            if commit_plans.len() != 1
+            if !sample_plans.is_empty()
+                || commit_plans.len() != 1
                 || !commit_plans[0].authorizes_io_write(key, address)
             {
                 return Err(TransactionError::InvalidDescriptor);
