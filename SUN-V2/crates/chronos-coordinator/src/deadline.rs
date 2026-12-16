@@ -119,6 +119,13 @@ pub struct AdmittedCancellation {
 }
 
 impl AdmittedCancellation {
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "production construction remains staged until verified operation-specific token issuance"
+        )
+    )]
     pub(crate) const fn new(
         identity: TemporalIdentity,
         at: MachineTime,
@@ -247,8 +254,7 @@ impl DeadlineBook {
             .records
             .iter()
             .any(|record| record.registration.deadline.identity == identity)
-        {
-            return Err(DeadlineError::InvalidDescriptor);
+        {            return Err(DeadlineError::InvalidDescriptor);
         }
 
         let mut highest_generation = None;
@@ -497,8 +503,7 @@ impl DeadlineBook {
             return Err(DeadlineError::InvalidDescriptor);
         }
         if self.cancellations.iter().any(|cancellation| {
-            self.records.iter().any(|record| {
-                record.registration.deadline.identity == cancellation.identity
+            self.records.iter().any(|record| {                record.registration.deadline.identity == cancellation.identity
                     && record.registration.deadline.at <= permit.at
             })
         }) {
@@ -747,8 +752,7 @@ fn validate_snapshot(snapshot: &DeadlineSnapshot) -> Result<(), DeadlineError> {
     if snapshot.records.len() > snapshot.max_deadlines
         || snapshot.cancellations.len() > snapshot.max_cancellations
     {
-        return Err(DeadlineError::InvalidSnapshot);
-    }
+        return Err(DeadlineError::InvalidSnapshot);    }
     for (index, record) in snapshot.records.iter().enumerate() {
         if record.registration.microstep > snapshot.max_microsteps {
             return Err(DeadlineError::InvalidSnapshot);
@@ -997,7 +1001,6 @@ mod tests {
         let later_id = later.deadline.identity;
         book.publish(later).unwrap();
         book.publish(earlier).unwrap();
-
         assert_eq!(
             book.claim_at(time(20), claim_permit(20)),
             Err(DeadlineError::InvalidTransition)
