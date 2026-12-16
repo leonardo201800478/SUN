@@ -1,3 +1,15 @@
+> **ATUALIZAÇÃO OPERACIONAL — 16/12/2026, pós-PR #1790:** `main` = `3bc3ee4741cde35eee65f003885ee44b063b1061`. PR #1790 MERGED; CI pós-merge #14708 / run [49934765105](https://github.com/leonardo201800478/SUN/actions/runs/49934765105) SUCCESS no SHA exato. V2 change impact, documentação patch hygiene, pacote R3 exact-source e quality/unit aggregate = SUCCESS. Jobs de Windows workspace, V1 isolation, PowerShell, CHRONOS R2/R3/R4, workflow validation e ROM generators = SKIPPED, não PASS.
+>
+> **Z80 / N02:** PR #1788 implementa sete encodings `ED 41/49/51/59/61/69/79` (`OUT (C),B/C/D/E/H/L/A`), dois M1, R incrementado por fetch, endereço BC e ciclo total nominal de 12T sem WAIT externo; `ED 71` segue não suportado. PR #1789 reproduz em `cfg(test)` o fast-burst N02 com os dois aliases completos `0x9F7E/0x9F7F`, bytes `9F,00,9F,05,9F,0A` e 12 T-states sintéticos entre inícios. Não executa a ROM completa nem demonstra timing físico.
+>
+> **Limite de produção:** PSG fixture path somente `cfg(test)`; BUS-A07 production registry vazio; production `IoRead`/`IoWrite` permanecem `BlockUnresolved`. VDP/PSG não avançam clocks sob CHRONOS. Edge física, PSG latch, /WR, clock ratio/fase, VDP scheduling físico e reversibilidade continuam UNKNOWN.
+>
+> **Auditoria BUS-A07:** [BUS_A07_ACTIVE_SMS_CONTEXT_AUTHORITY_AUDIT_20261216.md](docs/temporal-core/BUS_A07_ACTIVE_SMS_CONTEXT_AUTHORITY_AUDIT_20261216.md) registra os bloqueios atuais: contexto SMS é identidade, não prova de admissão; registries de admission e I/O estão vazios; revisão de hardware UNKNOWN não pode ser promovida; owner/generation ainda exigem contrato de autoridade; os dois namespaces de profile não têm ponte autoritativa. A próxima unidade é ADR de autoridade (sem escolher A/B/C implicitamente), antes de qualquer I/O de produção.
+>
+> **Gates:** R5 aprovado; G0 PASS; G1 DEFERRED até runtime SMS executável; G2 PARTIAL/OPEN; G3 em andamento, sem runtime SMS executável; G4–G7 NOT RUN. SG-1000 somente após estabilização SMS.
+>
+> ---
+>
 > **ESTADO OPERACIONAL VIGENTE — 16/12/2026, baseline de código revisado:** `main` = `0c99c1b6b0e29795db175dc63ff3e2d63b4486c4`. PR #1788 (Z80 `ED OUT (C),r`) e PR #1789 (replay test-only do N02) estão MERGED. PR #1788: HEAD exato `2af01facfeb5e0b10091fd0fb77de20d6ef663ea`, CI #14699 SUCCESS, pós-merge #14700 SUCCESS. PR #1789: HEAD exato `d99d936537a773a654f30226ab30c13b22984655`, CI #14705 SUCCESS, pós-merge #14706 / run [49933790071](https://github.com/leonardo201800478/SUN/actions/runs/49933790071) SUCCESS. SKIPPED nunca é contado como PASS.
 >
 > **Z80:** sete encodings documentados `ED 41/49/51/59/61/69/79` (`OUT (C),B/C/D/E/H/L/A`) implementados. Prefixo e subopcode usam dois M1; R incrementa em cada fetch; BC fornece o endereço I/O completo; payload é capturado do registrador selecionado. Ciclo I/O nominal de 4T, total 12T sem WAIT externo. `ED 71` permanece não suportado.
