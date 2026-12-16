@@ -1,7 +1,7 @@
 # SMS V2 — auditoria de fontes pinadas para I/O, VDP e PSG
 
-**Data:** 2026-12-16  
-**Status:** auditoria de código-fonte concluída; differential de runtime ainda pendente.  
+**Data:** 2026-12-16
+**Status:** auditoria de código-fonte concluída; differential de runtime ainda pendente.
 **Escopo:** somente comportamento software-visible dos três emuladores pinados abaixo. Não é prova de hardware, esquema elétrico, edge física ou compatibilidade ampla.
 
 ## 1. Baseline reproduzível
