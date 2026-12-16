@@ -722,6 +722,50 @@ impl DeadlineBook {
         Ok(active)
     }
 
+    /// Returns unresolved deadline records due at or before `target`.
+    ///
+    /// This is a read-only closure preflight, not proof of machine-wide causal
+    /// closure. Participant attestations and the coordinator-owned watermark
+    /// lifecycle remain separate requirements. Failed records conservatively
+    /// block because this book does not own a complete partial-effect ledger.
+    ///
+    /// Results use canonical identity order for deterministic serialization;
+    /// that order does not imply temporal or physical precedence.
+    pub fn closure_blockers_through(
+        &self,
+        target: MachineTime,
+    ) -> Result<Vec<DeadlineView>, DeadlineError> {
+        let mut blockers = Vec::new();
+        blockers
+            .try_reserve(self.records.len())
+            .map_err(|_| DeadlineError::AllocationFailed)?;
+        blockers.extend(
+            self.records
+                .iter()
+                .filter(|record| {
+                    record.registration.deadline.at <= target
+                        && matches!(
+                            record.status,
+                            DeadlineStatus::Scheduled
+                                | DeadlineStatus::CancelPending
+                                | DeadlineStatus::Claimed
+                                | DeadlineStatus::Dispatched
+                                | DeadlineStatus::Failed
+                        )
+                })
+                .map(|record| DeadlineView {
+                    registration: record.registration,
+                    status: record.status,
+                    failure_code: record.failure_code,
+                }),
+        );
+        blockers.sort_by_key(|view| {
+            let identity = view.registration.deadline.identity;
+            (identity.owner, identity.id, identity.generation)
+        });
+        Ok(blockers)
+    }
+
     pub fn try_snapshot(&self) -> Result<DeadlineSnapshot, DeadlineError> {
         let mut records = Vec::new();
         records
@@ -1245,6 +1289,158 @@ mod tests {
             Err(DeadlineError::CapacityExceeded)
         );
         assert_eq!(book.len(), 1);
+    }
+
+    #[test]
+    fn closure_guard_reports_only_unresolved_lifecycle_states() {
+        let target = time(10);
+
+        let mut scheduled = DeadlineBook::new(4, 4, 4);
+        let scheduled_item = registration(1, 1, 1, 10);
+        let scheduled_id = scheduled_item.deadline.identity;
+        scheduled.publish(scheduled_item).unwrap();
+        assert_eq!(
+            scheduled.closure_blockers_through(target).unwrap(),
+            vec![DeadlineView {
+                registration: scheduled_item,
+                status: DeadlineStatus::Scheduled,
+                failure_code: None,
+            }]
+        );
+
+        let mut cancel_pending = DeadlineBook::new(4, 4, 4);
+        let cancel_item = registration(1, 2, 1, 10);
+        let cancel_id = cancel_item.deadline.identity;
+        cancel_pending.publish(cancel_item).unwrap();
+        cancel_pending
+            .request_cancel(admitted(cancel_id, 9, None))
+            .unwrap();
+        assert_eq!(
+            cancel_pending
+                .closure_blockers_through(target)
+                .unwrap()[0]
+                .status,
+            DeadlineStatus::CancelPending
+        );
+
+        let mut claimed = DeadlineBook::new(4, 4, 4);
+        let claimed_item = registration(1, 3, 1, 10);
+        let claimed_id = claimed_item.deadline.identity;
+        claimed.publish(claimed_item).unwrap();
+        claimed
+            .claim_at(target, claim_permit(10))
+            .unwrap();
+        assert_eq!(
+            claimed.closure_blockers_through(target).unwrap()[0].status,
+            DeadlineStatus::Claimed
+        );
+
+        let mut dispatched = DeadlineBook::new(4, 4, 4);
+        let dispatched_item = registration(1, 4, 1, 10);
+        let dispatched_id = dispatched_item.deadline.identity;
+        dispatched.publish(dispatched_item).unwrap();
+        dispatched
+            .claim_at(target, claim_permit(10))
+            .unwrap();
+        dispatched.dispatch(dispatched_id).unwrap();
+        assert_eq!(
+            dispatched
+                .closure_blockers_through(target)
+                .unwrap()[0]
+                .status,
+            DeadlineStatus::Dispatched
+        );
+
+        let mut failed = DeadlineBook::new(4, 4, 4);
+        let failed_item = registration(1, 5, 1, 10);
+        let failed_id = failed_item.deadline.identity;
+        failed.publish(failed_item).unwrap();
+        failed.claim_at(target, claim_permit(10)).unwrap();
+        failed.fail(failed_id, 0x21).unwrap();
+        assert_eq!(
+            failed.closure_blockers_through(target).unwrap()[0].status,
+            DeadlineStatus::Failed
+        );
+
+        let mut completed = DeadlineBook::new(4, 4, 4);
+        let completed_item = registration(1, 6, 1, 10);
+        let completed_id = completed_item.deadline.identity;
+        completed.publish(completed_item).unwrap();
+        completed.claim_at(target, claim_permit(10)).unwrap();
+        completed.dispatch(completed_id).unwrap();
+        completed.complete(completed_id).unwrap();
+        assert!(completed.closure_blockers_through(target).unwrap().is_empty());
+
+        let mut cancelled = DeadlineBook::new(4, 4, 4);
+        let cancelled_item = registration(1, 7, 1, 10);
+        let cancelled_id = cancelled_item.deadline.identity;
+        cancelled.publish(cancelled_item).unwrap();
+        cancelled
+            .request_cancel(admitted(cancelled_id, 9, None))
+            .unwrap();
+        cancelled.arbitrate_cancellations().unwrap();
+        assert!(cancelled.closure_blockers_through(target).unwrap().is_empty());
+
+        let mut superseded = DeadlineBook::new(4, 4, 4);
+        let superseded_item = registration(1, 8, 1, 10);
+        let superseded_id = superseded_item.deadline.identity;
+        superseded.publish(superseded_item).unwrap();
+        superseded
+            .replace(
+                admitted_replacement(superseded_id, 9, None),
+                registration(1, 8, 2, 11),
+            )
+            .unwrap();
+        assert!(superseded.closure_blockers_through(target).unwrap().is_empty());
+    }
+
+    #[test]
+    fn closure_guard_uses_inclusive_target_and_excludes_future_deadlines() {
+        let mut book = DeadlineBook::new(4, 4, 4);
+        let at_target = registration(2, 1, 1, 10);
+        let after_target = registration(2, 2, 1, 11);
+        book.publish(after_target).unwrap();
+        book.publish(at_target).unwrap();
+
+        let blockers = book.closure_blockers_through(time(10)).unwrap();
+        assert_eq!(blockers.len(), 1);
+        assert_eq!(
+            blockers[0].registration.deadline.identity,
+            at_target.deadline.identity
+        );
+    }
+
+    #[test]
+    fn closure_guard_is_canonical_and_does_not_mutate_deadline_state() {
+        let entries = [
+            registration(3, 9, 1, 30),
+            registration(1, 7, 1, 10),
+            registration(2, 8, 1, 20),
+        ];
+        let mut left = DeadlineBook::new(8, 8, 8);
+        let mut right = DeadlineBook::new(8, 8, 8);
+        for entry in entries {
+            left.publish(entry).unwrap();
+        }
+        for entry in entries.into_iter().rev() {
+            right.publish(entry).unwrap();
+        }
+
+        let left_before = left.try_snapshot().unwrap();
+        let right_before = right.try_snapshot().unwrap();
+        let left_blockers = left.closure_blockers_through(time(30)).unwrap();
+        let right_blockers = right.closure_blockers_through(time(30)).unwrap();
+
+        assert_eq!(left_blockers, right_blockers);
+        assert_eq!(left.try_snapshot().unwrap(), left_before);
+        assert_eq!(right.try_snapshot().unwrap(), right_before);
+        assert_eq!(
+            left_blockers
+                .iter()
+                .map(|view| view.registration.deadline.identity.owner)
+                .collect::<Vec<_>>(),
+            vec![1, 2, 3]
+        );
     }
 
     #[test]
