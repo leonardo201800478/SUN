@@ -1297,7 +1297,6 @@ mod tests {
 
         let mut scheduled = DeadlineBook::new(4, 4, 4);
         let scheduled_item = registration(1, 1, 1, 10);
-        let scheduled_id = scheduled_item.deadline.identity;
         scheduled.publish(scheduled_item).unwrap();
         assert_eq!(
             scheduled.closure_blockers_through(target).unwrap(),
