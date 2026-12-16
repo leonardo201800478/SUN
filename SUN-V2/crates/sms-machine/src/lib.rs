@@ -627,6 +627,31 @@ mod tests {
             .unwrap()
     }
 
+    fn fixture_step_supported(machine: &mut SmsMachine) -> MachineStepOutcome {
+        let action = machine.bridge().cpu().next_action().unwrap();
+        let wait_input = match action {
+            Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            }),
+            Z80Action::MemoryRead(pins) if pins.wait_sample => Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            }),
+            Z80Action::MemoryWrite(pins) if pins.wait_sample => Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            }),
+            _ => None,
+        };
+        machine
+            .step_tstate(
+                AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                wait_input,
+            )
+            .unwrap()
+    }
+
     #[test]
     fn context_keeps_physical_revision_unknown_without_inference() {
         let ctx = context();
@@ -887,6 +912,98 @@ mod tests {
             fixture_step(&mut machine),
             MachineStepOutcome::BlockUnresolved {
                 reason: MachineStepBlockReason::MemoryWriteEffectUnresolved,
+            }
+        );
+        assert_eq!(machine.current_time(), before);
+    }
+
+    #[test]
+    fn system_ram_write_commits_at_t3_with_nonzero_effect_identity() {
+        let registers = Z80Registers {
+            a: 0x5A,
+            hl: 0xC000,
+            ..Z80Registers::default()
+        };
+        let mut machine = synthetic_machine_with(vec![0x77], 0, registers);
+        machine.begin_instruction().unwrap();
+
+        for _ in 0..4 {
+            assert!(matches!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::TStateCompleted { .. }
+            ));
+        }
+        let transaction_id = match machine.bridge().cpu().next_action().unwrap() {
+            Z80Action::MemoryWrite(pins) => pins.transaction_id,
+            other => panic!("expected memory write, got {other:?}"),
+        };
+        assert!(matches!(
+            fixture_step_supported(&mut machine),
+            MachineStepOutcome::TStateCompleted { .. }
+        ));
+        assert_eq!(machine.memory().read(0xC000), BusRead::Driven(0));
+        assert!(matches!(
+            fixture_step_supported(&mut machine),
+            MachineStepOutcome::TStateCompleted { .. }
+        ));
+        assert_eq!(machine.memory().read(0xC000), BusRead::Driven(0));
+        assert!(matches!(
+            fixture_step_supported(&mut machine),
+            MachineStepOutcome::TStateCompleted { .. }
+        ));
+        assert_eq!(
+            fixture_step_supported(&mut machine),
+            MachineStepOutcome::InstructionBoundary { opcode: 0x77 }
+        );
+        assert_eq!(machine.acknowledge_instruction_boundary(), Ok(0x77));
+        assert_eq!(machine.memory().read(0xC000), BusRead::Driven(0x5A));
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(7));
+
+        let terminal = machine.bridge().adapter().snapshot().terminal.unwrap();
+        assert_eq!(terminal.commit_effect_id(0), Some(transaction_id + 1));
+    }
+
+    #[test]
+    fn mapper_register_write_is_blocked_before_time_advance() {
+        let registers = Z80Registers {
+            a: 0x5A,
+            hl: 0xFFFC,
+            ..Z80Registers::default()
+        };
+        let mut machine = synthetic_machine_with(vec![0x77], 0, registers);
+        machine.begin_instruction().unwrap();
+        for _ in 0..4 {
+            fixture_step_supported(&mut machine);
+        }
+        let before = machine.current_time();
+
+        assert_eq!(
+            fixture_step_supported(&mut machine),
+            MachineStepOutcome::BlockUnresolved {
+                reason: MachineStepBlockReason::MemoryWriteTargetUnresolved,
+            }
+        );
+        assert_eq!(machine.current_time(), before);
+    }
+
+    #[test]
+    fn disabled_system_ram_write_is_blocked_before_time_advance() {
+        let registers = Z80Registers {
+            a: 0x5A,
+            hl: 0xC000,
+            ..Z80Registers::default()
+        };
+        let mut machine = synthetic_machine_with(vec![0x77], 0x10, registers);
+        machine.begin_instruction().unwrap();
+        for _ in 0..4 {
+            fixture_step_supported(&mut machine);
+        }
+        let before = machine.current_time();
+
+        assert_eq!(
+            fixture_step_supported(&mut machine),
+            MachineStepOutcome::BlockUnresolved {
+                reason: MachineStepBlockReason::MemoryWriteTargetUnresolved,
             }
         );
         assert_eq!(machine.current_time(), before);
