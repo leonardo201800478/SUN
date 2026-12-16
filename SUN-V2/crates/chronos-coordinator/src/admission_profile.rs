@@ -401,8 +401,7 @@ mod tests {
     const CONTRACT: ContractVersion = ContractVersion(NonZeroU32::MIN);
     const PARTICIPANT: ParticipantId = ParticipantId(NonZeroU64::MIN);
     const FAMILY: DeviceFamilyId = DeviceFamilyId("fixture-device");
-    const DEVICE_REVISION: DeviceRevision =
-        DeviceRevision::Exact(NonZeroU32::MIN);
+    const DEVICE_REVISION: DeviceRevision = DeviceRevision::Exact(NonZeroU32::MIN);
     const OPERATION: OperationId = OperationId("fixture-deadline-cancel");
     const KEY: AdmissionProfileKey = AdmissionProfileKey::new(PROFILE, REVISION, CONTRACT);
 
@@ -460,17 +459,31 @@ mod tests {
 
     #[test]
     fn unknown_profile_revision_or_contract_is_blocked() {
-        let other_revision =
-            AdmissionProfileKey::new(PROFILE, ProfileRevision(NonZeroU32::new(2).unwrap()), CONTRACT);
-        let other_contract =
-            AdmissionProfileKey::new(PROFILE, REVISION, ContractVersion(NonZeroU32::new(2).unwrap()));
+        let other_revision = AdmissionProfileKey::new(
+            PROFILE,
+            ProfileRevision(NonZeroU32::new(2).unwrap()),
+            CONTRACT,
+        );
+        let other_contract = AdmissionProfileKey::new(
+            PROFILE,
+            REVISION,
+            ContractVersion(NonZeroU32::new(2).unwrap()),
+        );
 
         assert_eq!(
-            resolve_from_registry(FIXTURE_REGISTRY, other_revision, AdmissionClass::DeadlineCancel),
+            resolve_from_registry(
+                FIXTURE_REGISTRY,
+                other_revision,
+                AdmissionClass::DeadlineCancel
+            ),
             Err(AdmissionError::Blocked)
         );
         assert_eq!(
-            resolve_from_registry(FIXTURE_REGISTRY, other_contract, AdmissionClass::DeadlineCancel),
+            resolve_from_registry(
+                FIXTURE_REGISTRY,
+                other_contract,
+                AdmissionClass::DeadlineCancel
+            ),
             Err(AdmissionError::Blocked)
         );
     }
@@ -621,10 +634,7 @@ mod tests {
             validate_bindings(KEY, &[observation_without_scenario]),
             Err(AdmissionError::Blocked)
         );
-        assert_eq!(
-            validate_bindings(KEY, &[observation_with_scenario]),
-            Ok(())
-        );
+        assert_eq!(validate_bindings(KEY, &[observation_with_scenario]), Ok(()));
     }
 
 
@@ -632,20 +642,14 @@ mod tests {
     fn evidence_device_identity_must_match_the_bound_hardware_revision() {
         let wrong_family = ParticipantBinding {
             evidence: EvidenceRef {
-                device: DeviceIdentity::new(
-                    DeviceFamilyId("other-device"),
-                    DEVICE_REVISION,
-                ),
+                device: DeviceIdentity::new(DeviceFamilyId("other-device"), DEVICE_REVISION),
                 ..FACT_EVIDENCE
             },
             ..BINDING
         };
         let wrong_revision = ParticipantBinding {
             evidence: EvidenceRef {
-                device: DeviceIdentity::new(
-                    FAMILY,
-                    DeviceRevision::exact(2).unwrap(),
-                ),
+                device: DeviceIdentity::new(FAMILY, DeviceRevision::exact(2).unwrap()),
                 ..FACT_EVIDENCE
             },
             ..BINDING
