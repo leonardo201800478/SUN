@@ -7,7 +7,7 @@
 
 use sun_bus_core::{
     BusBoundary, BusOperation, BusSample, BusTransactionSnapshot, CommitError, CommitPlan,
-    CommitReceipt, EvidenceClass, PendingBusTransaction, StagedCommit, StagedSample,
+    CommitReceipt, PendingBusTransaction, StagedCommit, StagedSample,
     TransactionDescriptor, TransactionError, TransactionKey, WaitBoundary, WaitObservation,
     WaitSource,
 };
