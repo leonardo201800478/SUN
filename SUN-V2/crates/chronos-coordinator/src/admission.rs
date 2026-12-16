@@ -14,12 +14,14 @@
 use crate::{AdmittedCancellation, AdmittedReplacement, TemporalIdentity};
 use sun_chronos_time::MachineTime;
 
-/// Profile-owned participant class whose complete set is required for A(E).
+/// Profile-owned operation class. Only deadline classes participate in A(E);
+/// DeviceIoCommit binds operation-specific device writes without a global W.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AdmissionClass {
     DeadlinePublish,
     DeadlineCancel,
     DeadlineReplace,
+    DeviceIoCommit,
 }
 
 /// Why a participant's local progress could not be converted exactly.
@@ -157,6 +159,10 @@ impl AdmissionFrontier {
 pub fn calculate_admission_frontier(
     input: AdmissionInput<'_>,
 ) -> Result<AdmissionFrontier, AdmissionError> {
+    if input.class == AdmissionClass::DeviceIoCommit {
+        return Err(AdmissionError::Blocked);
+    }
+
     let expected = input.expected_participants;
 
     if expected.is_empty() || !expected.contains(&input.owner) {
