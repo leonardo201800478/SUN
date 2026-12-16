@@ -11,7 +11,7 @@
 //! this module does not select an agenda or enable unrelated blocked operations.
 
 #[cfg(test)]
-use crate::{AdmittedCancellation, TemporalIdentity};
+use crate::{AdmittedCancellation, AdmittedReplacement, TemporalIdentity};
 use sun_chronos_time::MachineTime;
 
 /// Profile-owned participant class whose complete set is required for A(E).
@@ -224,8 +224,7 @@ fn admit_deadline_mutation(
     expected_class: AdmissionClass,
     identity: TemporalIdentity,
     at: MachineTime,
-    microstep: Option<u32>,
-) -> Result<AdmittedCancellation, AdmissionError> {
+) -> Result<(), AdmissionError> {
     if input.class != expected_class || input.owner != identity.owner {
         return Err(AdmissionError::InvalidInput);
     }
@@ -235,7 +234,7 @@ fn admit_deadline_mutation(
         return Err(AdmissionError::LateInput);
     }
 
-    Ok(AdmittedCancellation::new(identity, at, microstep))
+    Ok(())
 }
 
 /// Admit a cancellation only when its causal instant is strictly later than
@@ -248,13 +247,8 @@ pub(crate) fn admit_deadline_cancellation(
     at: MachineTime,
     microstep: Option<u32>,
 ) -> Result<AdmittedCancellation, AdmissionError> {
-    admit_deadline_mutation(
-        input,
-        AdmissionClass::DeadlineCancel,
-        identity,
-        at,
-        microstep,
-    )
+    admit_deadline_mutation(input, AdmissionClass::DeadlineCancel, identity, at)?;
+    Ok(AdmittedCancellation::new(identity, at, microstep))
 }
 
 /// Admit a replacement using the independent profile-declared
@@ -266,13 +260,8 @@ pub(crate) fn admit_deadline_replacement(
     at: MachineTime,
     microstep: Option<u32>,
 ) -> Result<AdmittedCancellation, AdmissionError> {
-    admit_deadline_mutation(
-        input,
-        AdmissionClass::DeadlineReplace,
-        identity,
-        at,
-        microstep,
-    )
+    admit_deadline_mutation(input, AdmissionClass::DeadlineReplace, identity, at)?;
+    Ok(AdmittedReplacement::new(identity, at, microstep))
 }
 
 #[cfg(test)]
