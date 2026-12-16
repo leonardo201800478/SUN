@@ -5,8 +5,6 @@
 //! a key but cannot provide or mutate trusted participant declarations.
 //! Clock conversion and profile-bound progress remain a separate A07 step.
 
-use core::num::{NonZeroU32, NonZeroU64};
-
 use crate::{AdmissionClass, AdmissionError};
 
 /// Stable key for a named compatibility profile.
@@ -29,52 +27,43 @@ impl ProfileId {
 
 /// Monotonic revision of a profile definition.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct ProfileRevision(NonZeroU32);
+pub struct ProfileRevision(u32);
 
 impl ProfileRevision {
-    pub const fn new(value: u32) -> Option<Self> {
-        match NonZeroU32::new(value) {
-            Some(value) => Some(Self(value)),
-            None => None,
-        }
+    pub const fn new(value: u32) -> Self {
+        Self(value)
     }
 
     pub const fn get(self) -> u32 {
-        self.0.get()
+        self.0
     }
 }
 
 /// Exact version of the temporal contract used by a profile definition.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct ContractVersion(NonZeroU32);
+pub struct ContractVersion(u32);
 
 impl ContractVersion {
-    pub const fn new(value: u32) -> Option<Self> {
-        match NonZeroU32::new(value) {
-            Some(value) => Some(Self(value)),
-            None => None,
-        }
+    pub const fn new(value: u32) -> Self {
+        Self(value)
     }
 
     pub const fn get(self) -> u32 {
-        self.0.get()
+        self.0
     }
 }
 
 /// Stable CHRONOS participant identity; not a device enum or display label.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct ParticipantId(NonZeroU64);
+pub struct ParticipantId(u64);
 
 impl ParticipantId {
-    pub const fn new(value: u64) -> Option<Self> {
-        match NonZeroU64::new(value) {
-            Some(value) => Some(Self(value)),
-            None => None,
-        }
+    pub const fn new(value: u64) -> Self {
+        Self(value)
     }
 
     pub const fn get(self) -> u64 {
-        self.0.get()
+        self.0
     }
 }
 
@@ -100,15 +89,12 @@ impl DeviceFamilyId {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum DeviceRevision {
     Unknown,
-    Exact(NonZeroU32),
+    Exact(u32),
 }
 
 impl DeviceRevision {
-    pub const fn exact(value: u32) -> Option<Self> {
-        match NonZeroU32::new(value) {
-            Some(value) => Some(Self::Exact(value)),
-            None => None,
-        }
+    pub const fn exact(value: u32) -> Self {
+        Self::Exact(value)
     }
 }
 
@@ -364,7 +350,7 @@ fn validate_bindings(
         match binding.device.revision {
             DeviceRevision::Unknown => return Err(AdmissionError::Blocked),
             DeviceRevision::Exact(revision) => {
-                let _revision_number = revision.get();
+                let _revision_number = revision;
             }
         }
 
@@ -397,11 +383,11 @@ mod tests {
     use super::*;
 
     const PROFILE: ProfileId = ProfileId("fixture-profile");
-    const REVISION: ProfileRevision = ProfileRevision(NonZeroU32::MIN);
-    const CONTRACT: ContractVersion = ContractVersion(NonZeroU32::MIN);
-    const PARTICIPANT: ParticipantId = ParticipantId(NonZeroU64::MIN);
+    const REVISION: ProfileRevision = ProfileRevision(1);
+    const CONTRACT: ContractVersion = ContractVersion(1);
+    const PARTICIPANT: ParticipantId = ParticipantId(1);
     const FAMILY: DeviceFamilyId = DeviceFamilyId("fixture-device");
-    const DEVICE_REVISION: DeviceRevision = DeviceRevision::Exact(NonZeroU32::MIN);
+    const DEVICE_REVISION: DeviceRevision = DeviceRevision::Exact(1);
     const OPERATION: OperationId = OperationId("fixture-deadline-cancel");
     const KEY: AdmissionProfileKey = AdmissionProfileKey::new(PROFILE, REVISION, CONTRACT);
 
@@ -461,13 +447,13 @@ mod tests {
     fn unknown_profile_revision_or_contract_is_blocked() {
         let other_revision = AdmissionProfileKey::new(
             PROFILE,
-            ProfileRevision(NonZeroU32::new(2).unwrap()),
+            ProfileRevision(2),
             CONTRACT,
         );
         let other_contract = AdmissionProfileKey::new(
             PROFILE,
             REVISION,
-            ContractVersion(NonZeroU32::new(2).unwrap()),
+            ContractVersion(2),
         );
 
         assert_eq!(
@@ -576,7 +562,7 @@ mod tests {
             ..BINDING
         };
         let wrong_contract = ParticipantBinding {
-            contract: ContractVersion(NonZeroU32::new(2).unwrap()),
+            contract: ContractVersion(2),
             ..BINDING
         };
 
@@ -647,7 +633,7 @@ mod tests {
         };
         let wrong_revision = ParticipantBinding {
             evidence: EvidenceRef {
-                device: DeviceIdentity::new(FAMILY, DeviceRevision::exact(2).unwrap()),
+                device: DeviceIdentity::new(FAMILY, DeviceRevision::exact(2)),
                 ..FACT_EVIDENCE
             },
             ..BINDING
@@ -667,7 +653,7 @@ mod tests {
     fn evidence_contract_mismatch_is_invalid() {
         let wrong_contract = ParticipantBinding {
             evidence: EvidenceRef {
-                contract: ContractVersion(NonZeroU32::new(2).unwrap()),
+                contract: ContractVersion(2),
                 ..FACT_EVIDENCE
             },
             ..BINDING
