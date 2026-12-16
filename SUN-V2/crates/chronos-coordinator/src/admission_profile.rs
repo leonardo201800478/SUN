@@ -1185,6 +1185,69 @@ mod tests {
         key: KEY,
         classes: CLASSES,
     }];
+ 
+    const IO_PROFILE: ProfileId = ProfileId("sms1-japan");
+    const IO_REVISION: ProfileRevision = ProfileRevision(1);
+    const IO_CONTRACT: ContractVersion = ContractVersion(1);
+    const IO_KEY: AdmissionProfileKey = AdmissionProfileKey {
+        profile: IO_PROFILE,
+        revision: IO_REVISION,
+        contract: IO_CONTRACT,
+    };
+    const IO_PARTICIPANT: ParticipantId = ParticipantId(7);
+    const IO_DEVICE: DeviceIdentity =
+        DeviceIdentity::new("sms1", DeviceRevision::Exact(1));
+    const IO_LATCH_OPERATION: OperationId =
+        OperationId::new("sms1.psg.n02.tone0-volume-latch").unwrap();
+    const IO_DATA_OPERATION: OperationId =
+        OperationId::new("sms1.psg.n02.tone0-volume-data").unwrap();
+    const IO_LATCH_EVIDENCE: EvidenceRef = EvidenceRef {
+        digest: [0xA5; 32],
+        class: EvidenceClass::Observation,
+        source_locator: "test://sms1/n02/psg-volume-latch",
+        source_revision: "n02-fixture-r1",
+        review: EvidenceReviewDisposition::Accepted,
+        profile: IO_PROFILE,
+        profile_revision: IO_REVISION,
+        contract: IO_CONTRACT,
+        device: IO_DEVICE,
+        operation: IO_LATCH_OPERATION,
+        observation_scenario: Some("N02 PSG Tone-0 volume-latch/DATA 12T"),
+        conversion_id: None,
+        source_domain: None,
+        target_timeline: None,
+    };
+    const IO_DATA_EVIDENCE: EvidenceRef = EvidenceRef {
+        digest: [0x5A; 32],
+        operation: IO_DATA_OPERATION,
+        source_locator: "test://sms1/n02/psg-volume-data",
+        ..IO_LATCH_EVIDENCE
+    };
+    const IO_LATCH_BINDING: ParticipantBinding = ParticipantBinding {
+        participant: IO_PARTICIPANT,
+        device: IO_DEVICE,
+        operation: IO_LATCH_OPERATION,
+        profile: IO_PROFILE,
+        profile_revision: IO_REVISION,
+        contract: IO_CONTRACT,
+        clock_conversion: None,
+        evidence: IO_LATCH_EVIDENCE,
+    };
+    const IO_DATA_BINDING: ParticipantBinding = ParticipantBinding {
+        operation: IO_DATA_OPERATION,
+        evidence: IO_DATA_EVIDENCE,
+        ..IO_LATCH_BINDING
+    };
+    const IO_BINDINGS: &[ParticipantBinding] = &[IO_LATCH_BINDING, IO_DATA_BINDING];
+    const IO_CLASSES: &[ClassAdmissionDefinition] = &[ClassAdmissionDefinition {
+        class: AdmissionClass::DeviceIoCommit,
+        disposition: ClassDisposition::Resolved(IO_BINDINGS),
+    }];
+    const IO_PROFILE_DEFINITION: ProfileDefinition = ProfileDefinition {
+        key: IO_KEY,
+        classes: IO_CLASSES,
+    };
+    const IO_FIXTURE_REGISTRY: &[ProfileDefinition] = &[IO_PROFILE_DEFINITION];
 
     fn verified_profile_with(bindings: &'static [ParticipantBinding]) -> VerifiedAdmissionProfile {
         verified_profile_with_class(AdmissionClass::DeadlineCancel, bindings)
