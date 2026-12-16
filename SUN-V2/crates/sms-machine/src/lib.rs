@@ -165,7 +165,9 @@ impl SmsMachine {
     }
 
     pub fn begin_instruction(&mut self) -> Result<u64, SmsMachineError> {
-        self.bridge.begin_instruction().map_err(SmsMachineError::Bridge)
+        self.bridge
+            .begin_instruction()
+            .map_err(SmsMachineError::Bridge)
     }
 
     pub fn acknowledge_instruction_boundary(&mut self) -> Result<u8, SmsMachineError> {
@@ -597,11 +599,7 @@ mod tests {
 
     #[test]
     fn immediate_memory_read_samples_the_supplied_sms_memory_value() {
-        let mut machine = synthetic_machine_with(
-            vec![0x3E, 0x42],
-            0,
-            Z80Registers::default(),
-        );
+        let mut machine = synthetic_machine_with(vec![0x3E, 0x42], 0, Z80Registers::default());
         machine.begin_instruction().unwrap();
 
         for _ in 0..7 {
@@ -631,10 +629,7 @@ mod tests {
 
         assert_eq!(
             machine
-                .step_read_only_tstate(
-                    AdvanceConstraints::new(MachineTime::from_ticks(100)),
-                    None,
-                )
+                .step_read_only_tstate(AdvanceConstraints::new(MachineTime::from_ticks(100)), None)
                 .unwrap(),
             MachineStepOutcome::BlockUnresolved {
                 reason: MachineStepBlockReason::WaitObservationMissing,
@@ -724,8 +719,7 @@ mod tests {
 
     #[test]
     fn unmapped_opcode_fetch_blocks_before_any_time_advance() {
-        let mut machine =
-            synthetic_machine_with(vec![0x00], 0x40, Z80Registers::default());
+        let mut machine = synthetic_machine_with(vec![0x00], 0x40, Z80Registers::default());
         machine.begin_instruction().unwrap();
 
         assert_eq!(
