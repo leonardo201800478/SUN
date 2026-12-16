@@ -11,7 +11,7 @@
 use core::fmt;
 
 use sun_chronos_time::ClockDomain;
-use sun_device_contracts::ProfileIdentity;
+use sun_device_contracts::{DeviceIdentity, DeviceRevision, ProfileIdentity};
 use sun_sms_memory::SmsMemory;
 use sun_sms_psg::SmsPsg;
 use sun_sms_vdp::SmsVdp;
@@ -54,35 +54,10 @@ impl DeviceModelIdentity {
     }
 }
 
-/// Physical target evidence is kept distinct from the software model identity.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum HardwareRevisionEvidence {
-    /// No exact board/silicon revision has been established.
-    Unknown,
-    /// Opaque identifiers supplied from accepted project evidence.
-    Known {
-        family: &'static str,
-        revision: &'static str,
-    },
-}
-
-impl HardwareRevisionEvidence {
-    pub const fn known(
-        family: &'static str,
-        revision: &'static str,
-    ) -> Result<Self, ContextError> {
-        if family.is_empty() || revision.is_empty() {
-            return Err(ContextError::InvalidHardwareRevisionEvidence);
-        }
-        Ok(Self::Known { family, revision })
-    }
-}
-
 /// Errors constructing an active machine context.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ContextError {
     InvalidDeviceModelIdentity,
-    InvalidHardwareRevisionEvidence,
     ZeroZ80Owner,
     ZeroMachineGeneration,
 }
@@ -103,7 +78,7 @@ impl std::error::Error for ContextError {}
 pub struct SmsMachineContext {
     profile: ProfileIdentity,
     device_model: DeviceModelIdentity,
-    hardware_revision: HardwareRevisionEvidence,
+    hardware: DeviceIdentity,
     z80_owner: u64,
     generation: u64,
 }
@@ -112,15 +87,10 @@ impl SmsMachineContext {
     pub const fn new(
         profile: ProfileIdentity,
         device_model: DeviceModelIdentity,
-        hardware_revision: HardwareRevisionEvidence,
+        hardware: DeviceIdentity,
         z80_owner: u64,
         generation: u64,
     ) -> Result<Self, ContextError> {
-        if let HardwareRevisionEvidence::Known { family, revision } = hardware_revision
-            && (family.is_empty() || revision.is_empty())
-        {
-            return Err(ContextError::InvalidHardwareRevisionEvidence);
-        }
         if z80_owner == 0 {
             return Err(ContextError::ZeroZ80Owner);
         }
@@ -130,7 +100,7 @@ impl SmsMachineContext {
         Ok(Self {
             profile,
             device_model,
-            hardware_revision,
+            hardware,
             z80_owner,
             generation,
         })
@@ -142,8 +112,8 @@ impl SmsMachineContext {
     pub const fn device_model(self) -> DeviceModelIdentity {
         self.device_model
     }
-    pub const fn hardware_revision(self) -> HardwareRevisionEvidence {
-        self.hardware_revision
+    pub const fn hardware(self) -> DeviceIdentity {
+        self.hardware
     }
     pub const fn z80_owner(self) -> u64 {
         self.z80_owner
@@ -225,7 +195,7 @@ mod tests {
         SmsMachineContext::new(
             ProfileIdentity::new("sms1-japan", 1, 1).unwrap(),
             DeviceModelIdentity::new("sms1-device-model", 1, 1).unwrap(),
-            HardwareRevisionEvidence::Unknown,
+            DeviceIdentity::new("sms1", DeviceRevision::Unknown).unwrap(),
             7,
             3,
         )
@@ -282,28 +252,14 @@ mod tests {
     #[test]
     fn context_keeps_physical_revision_unknown_without_inference() {
         let ctx = context();
-        assert_eq!(ctx.hardware_revision(), HardwareRevisionEvidence::Unknown);
+        assert_eq!(ctx.hardware(), DeviceIdentity::new("sms1", DeviceRevision::Unknown).unwrap());
         assert_eq!(ctx.z80_owner(), 7);
         assert_eq!(ctx.generation(), 3);
     }
 
     #[test]
-    fn context_rejects_empty_hardware_revision_evidence() {
-        let profile = ProfileIdentity::new("sms1-japan", 1, 1).unwrap();
-        let device = DeviceModelIdentity::new("sms1-device-model", 1, 1).unwrap();
-        assert_eq!(
-            SmsMachineContext::new(
-                profile,
-                device,
-                HardwareRevisionEvidence::Known {
-                    family: "sms1",
-                    revision: "",
-                },
-                7,
-                3,
-            ),
-            Err(ContextError::InvalidHardwareRevisionEvidence)
-        );
+    fn hardware_identity_contract_rejects_empty_family() {
+        assert_eq!(DeviceIdentity::new("", DeviceRevision::Unknown), None);
     }
 
     #[test]
@@ -311,11 +267,11 @@ mod tests {
         let profile = ProfileIdentity::new("sms1-japan", 1, 1).unwrap();
         let device = DeviceModelIdentity::new("sms1-device-model", 1, 1).unwrap();
         assert_eq!(
-            SmsMachineContext::new(profile, device, HardwareRevisionEvidence::Unknown, 0, 1),
+            SmsMachineContext::new(profile, device, DeviceIdentity::new("sms1", DeviceRevision::Unknown).unwrap(), 0, 1),
             Err(ContextError::ZeroZ80Owner)
         );
         assert_eq!(
-            SmsMachineContext::new(profile, device, HardwareRevisionEvidence::Unknown, 1, 0),
+            SmsMachineContext::new(profile, device, DeviceIdentity::new("sms1", DeviceRevision::Unknown).unwrap(), 1, 0),
             Err(ContextError::ZeroMachineGeneration)
         );
     }
