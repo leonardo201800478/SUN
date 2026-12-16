@@ -654,3 +654,12 @@ Na data deste addendum, o responsável orientou: “correções feitas, finalize
 A aprovação limitada cobre a disposição N02 no escopo exato do diagnóstico PSG 12T e dos cinco fixtures VDP. Não abrange as operações/perfis UNKNOWN, estado ativo de flags VDP, read-ahead exaustivo, edges físicos, runtime Rust, integração da máquina ou desempenho. BUS-A01/A04 continuam reproduzidos e não corrigidos; a matriz R5 registra os bloqueios `BlockUnresolved` e testes de aceitação.
 
 Naquele momento, R5 podia avançar em arquitetura, ADRs, interfaces e plano de validação, enquanto produção permanecia bloqueada até o closeout e a aprovação formal. Esse status foi supersedido. A main-base daquela revisão documental era `4eb1c6ffa0a1e99ca3aeb0975477550bd3009436`; a CI final daquela etapa deveria ser vinculada ao HEAD da PR #1697.
+
+
+## Atualização operacional — A08-5/A08-6 e G3 (16/12/2026)
+
+A08-5/A08-6 permanecem DEFERRED e não bloqueiam preparação de componentes que não publiquem W. A08-5 exige decisão de encoding canônico e projeção completa das obrigações de deadline relevantes; A08-6 exige A08-5, closures reais de owners e publicação serial atômica. W de produção não existe; registry SMS de produção vazio; issue #1445 OPEN; BUS-A06/G5 independente.
+
+R4/N02 já aceitou somente cinco fixtures VDP readback/control e a sequência PSG 12T volume-latch/DATA. Esses resultados não provam edge física nem autorizam operações fora do escopo. Antes de conectar I/O VDP/PSG, fechar a lacuna de provenance no `CommitPlan` (`DeviceSpecific(u16)` sem binding a operação/dispositivo/profile/evidência). A proposta está em [BUS-A07_DEVICE_IO_COMMIT_AUTHORIZATION_DESIGN_20261216.md](docs/temporal-core/BUS_A07_DEVICE_IO_COMMIT_AUTHORIZATION_DESIGN_20261216.md).
+
+G0 PASS; G1 DEFERRED; G2 PARTIAL/OPEN; G3 sem máquina SMS composta; G4–G7 NOT RUN. Próximo incremento: revisar o contrato tipado e só então implementar em PR de código separada. Nenhuma ROM/gameplay antes de runtime SMS executável; não inferir clocks/ratios/fases/epochs/edges; UNKNOWN continua `BlockUnresolved`.
