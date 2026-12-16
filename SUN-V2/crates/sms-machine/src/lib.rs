@@ -576,6 +576,8 @@ pub enum MachineStepBlockReason {
     MemoryWriteTargetUnresolved,
     IoReadDecodeUnresolved,
     IoWriteAuthorizationMissing,
+    IoWriteAuthorizationMismatch,
+    PsgWriteOutsideN02,
 }
 
 /// A machine-level result. Stopped temporal plans are distinct from
@@ -595,7 +597,9 @@ pub enum MachineStepOutcome {
 pub enum SmsMachineError {
     Bridge(BridgeError),
     MemoryCommit(TransactionError),
+    IoCommit(TransactionError),
     MemoryEffectIdExhausted,
+    IoEffectIdExhausted,
     UnexpectedWaitInput,
     WaitSampleCounterOverflow,
 }
