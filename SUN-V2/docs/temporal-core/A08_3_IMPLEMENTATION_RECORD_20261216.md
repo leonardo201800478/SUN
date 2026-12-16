@@ -1,7 +1,7 @@
 # BUS-A08 A08-3 — candidate builder implementation record
 
-**Status:** implementation candidate on branch `production/bus-a08-3-watermark-candidate-20261216`; not merged and not a production watermark authority.  
-**Base:** `fd872a18b124d71a627054af68ebd2e75a773fd3`.  
+**Status:** implementation candidate on branch `production/bus-a08-3-watermark-candidate-20261216`; not merged and not a production watermark authority.
+**Base:** `fd872a18b124d71a627054af68ebd2e75a773fd3`.
 **Scope:** deterministic composition of a structurally validated manifest and participant closure attestations only.
 
 ## Implemented boundary
