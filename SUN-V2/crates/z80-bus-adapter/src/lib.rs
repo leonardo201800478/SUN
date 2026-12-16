@@ -964,6 +964,12 @@ mod tests {
                 evidence: EvidenceClass::Observation,
                 authorization: None,
             },
+            CommitPlan {
+                marker_id: 0,
+                boundary: BusBoundary::DeviceSpecific(0x1234),
+                evidence: EvidenceClass::Observation,
+                authorization: Some(io_write_authorization(0x73, 0x00BE)),
+            },
         ];
         for invalid in invalid_plans {
             assert_eq!(
