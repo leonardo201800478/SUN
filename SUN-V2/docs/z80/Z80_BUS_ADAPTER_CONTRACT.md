@@ -192,7 +192,7 @@ The adapter admits `IoRead` and `IoWrite` actions. IoRead has the first-slice sa
 
 Every I/O M-cycle records one mandatory automatic TW separately from external WAIT. The T2 sample and automatic-TW sample are distinct; the automatic TW satisfies a T2 wait request if WAIT is released by the automatic-TW sample. WAIT still asserted at that sample requests an external TW, repeated until release. Sample/commit is rejected until the mandatory TW and its WAIT sample are recorded.
 
-The bridge, not this adapter, blocks an OUT T1 before virtual-time advancement when no supported device commit plan is supplied. This does not provide SMS I/O decode or establish a VDP write edge. See [Z80_IO_001.md](Z80_IO_001.md). R1/R2/R5 are unchanged.
+The bridge, not this adapter, blocks an OUT T1 before virtual-time advancement when the opaque I/O authorization is absent or its owner/port binding does not match. The ledger independently requires the same token in the transaction descriptor. This does not provide SMS I/O decode or establish a VDP physical write edge. See [Z80_IO_001.md](Z80_IO_001.md). R1/R2/R5 are unchanged.
 
 
 Para I/O writes, a fronteira operation-local de conclusão no software não substitui a especificação elétrica do dispositivo. Enquanto a edge física de aceitação do periférico não for FACT/OBSERVATION aceita e vinculada a perfil/dispositivo/operação, ela permanece UNKNOWN; a autorização não habilita o dispositivo por si só.
