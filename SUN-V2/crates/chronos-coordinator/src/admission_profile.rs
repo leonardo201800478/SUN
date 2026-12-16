@@ -5,7 +5,8 @@
 //! a key but cannot provide or mutate trusted participant declarations.
 //! Clock conversion and profile-bound progress remain a separate A07 step.
 
-use crate::{AdmissionClass, AdmissionError};
+use crate::{AdmissionClass, AdmissionError, ProgressConversionError};
+use sun_chronos_time::{ClockDomain, ClockDomainSnapshot, ClockError, ClockRatio, MachineTime};
 
 /// Stable key for a named compatibility profile.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -137,6 +138,72 @@ impl OperationId {
     }
 }
 
+/// Stable identity for a participant's source clock domain.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ClockDomainId(&'static str);
+
+impl ClockDomainId {
+    pub const fn new(value: &'static str) -> Option<Self> {
+        if value.is_empty() {
+            None
+        } else {
+            Some(Self(value))
+        }
+    }
+
+    pub const fn as_str(self) -> &'static str {
+        self.0
+    }
+}
+
+/// Identity of the profile's common virtual-time coordinate system.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct TimelineId(&'static str);
+
+impl TimelineId {
+    pub const fn new(value: &'static str) -> Option<Self> {
+        if value.is_empty() {
+            None
+        } else {
+            Some(Self(value))
+        }
+    }
+
+    pub const fn as_str(self) -> &'static str {
+        self.0
+    }
+}
+
+/// Stable identity of one reviewed clock conversion definition.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ConversionId(&'static str);
+
+impl ConversionId {
+    pub const fn new(value: &'static str) -> Option<Self> {
+        if value.is_empty() {
+            None
+        } else {
+            Some(Self(value))
+        }
+    }
+
+    pub const fn as_str(self) -> &'static str {
+        self.0
+    }
+}
+
+/// A profile-owned conversion declaration. Missing ratio, phase, or epoch
+/// remains UNKNOWN and cannot produce verified progress.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct ClockConversionDefinition {
+    id: ConversionId,
+    source_domain: ClockDomainId,
+    target_timeline: TimelineId,
+    ratio: Option<ClockRatio>,
+    initial_phase: Option<u128>,
+    registration_start: Option<MachineTime>,
+}
+
 /// Evidence classification used by the admission trust boundary.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum EvidenceClass {
@@ -168,6 +235,9 @@ struct EvidenceRef {
     device: DeviceIdentity,
     operation: OperationId,
     observation_scenario: Option<&'static str>,
+    conversion_id: Option<ConversionId>,
+    source_domain: Option<ClockDomainId>,
+    target_timeline: Option<TimelineId>,
 }
 
 /// Exact participant-to-device/operation binding owned by a profile definition.
@@ -179,6 +249,7 @@ struct ParticipantBinding {
     profile: ProfileId,
     profile_revision: ProfileRevision,
     contract: ContractVersion,
+    clock_conversion: Option<ClockConversionDefinition>,
     evidence: EvidenceRef,
 }
 
@@ -232,6 +303,63 @@ impl AdmissionProfileKey {
 
     pub const fn contract(self) -> ContractVersion {
         self.contract
+    }
+}
+
+/// Opaque progress value verified against one profile-owned conversion record.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct VerifiedParticipantProgress {
+    profile: AdmissionProfileKey,
+    participant: ParticipantId,
+    operation: OperationId,
+    conversion: ConversionId,
+    source_domain: ClockDomainId,
+    target_timeline: TimelineId,
+    local_cycles: u128,
+    common_progress: MachineTime,
+    residual_phase: u128,
+    provenance_digest: [u8; 32],
+}
+
+impl VerifiedParticipantProgress {
+    pub const fn profile(self) -> AdmissionProfileKey {
+        self.profile
+    }
+
+    pub const fn participant(self) -> ParticipantId {
+        self.participant
+    }
+
+    pub const fn operation(self) -> OperationId {
+        self.operation
+    }
+
+    pub const fn conversion(self) -> ConversionId {
+        self.conversion
+    }
+
+    pub const fn source_domain(self) -> ClockDomainId {
+        self.source_domain
+    }
+
+    pub const fn target_timeline(self) -> TimelineId {
+        self.target_timeline
+    }
+
+    pub const fn local_cycles(self) -> u128 {
+        self.local_cycles
+    }
+
+    pub const fn common_progress(self) -> MachineTime {
+        self.common_progress
+    }
+
+    pub const fn residual_phase(self) -> u128 {
+        self.residual_phase
+    }
+
+    pub const fn provenance_digest(self) -> [u8; 32] {
+        self.provenance_digest
     }
 }
 
@@ -346,6 +474,25 @@ fn validate_bindings(
             return Err(AdmissionError::InvalidInput);
         }
 
+        match binding.clock_conversion {
+            Some(conversion) => {
+                if binding.evidence.conversion_id != Some(conversion.id)
+                    || binding.evidence.source_domain != Some(conversion.source_domain)
+                    || binding.evidence.target_timeline != Some(conversion.target_timeline)
+                {
+                    return Err(AdmissionError::InvalidInput);
+                }
+            }
+            None => {
+                if binding.evidence.conversion_id.is_some()
+                    || binding.evidence.source_domain.is_some()
+                    || binding.evidence.target_timeline.is_some()
+                {
+                    return Err(AdmissionError::InvalidInput);
+                }
+            }
+        }
+
         // UNKNOWN is retained as data, but it cannot authorize a binding.
         match binding.device.revision {
             DeviceRevision::Unknown => return Err(AdmissionError::Blocked),
@@ -378,6 +525,85 @@ fn validate_bindings(
     Ok(())
 }
 
+/// Verify one participant snapshot against the profile-owned conversion declaration.
+///
+/// This function is crate-private: only coordinator code may turn a raw clock
+/// snapshot into trusted progress. The conversion ratio, initial phase, and
+/// registration epoch must all be explicitly declared; UNKNOWN remains blocked.
+pub(crate) fn verify_participant_progress(
+    profile: VerifiedAdmissionProfile,
+    participant: ParticipantId,
+    source_domain: ClockDomainId,
+    target_timeline: TimelineId,
+    conversion_id: ConversionId,
+    snapshot: ClockDomainSnapshot,
+) -> Result<VerifiedParticipantProgress, AdmissionError> {
+    let binding = profile
+        .bindings
+        .iter()
+        .find(|binding| binding.participant == participant)
+        .ok_or(AdmissionError::InvalidInput)?;
+
+    let conversion = binding
+        .clock_conversion
+        .ok_or(AdmissionError::Blocked)?;
+
+    if conversion.id != conversion_id
+        || conversion.source_domain != source_domain
+        || conversion.target_timeline != target_timeline
+    {
+        return Err(AdmissionError::InvalidInput);
+    }
+
+    let ratio = conversion.ratio.ok_or(AdmissionError::Blocked)?;
+    let initial_phase = conversion.initial_phase.ok_or(AdmissionError::Blocked)?;
+    let registration_start = conversion
+        .registration_start
+        .ok_or(AdmissionError::Blocked)?;
+
+    if snapshot.ratio != ratio
+        || snapshot.initial_phase != initial_phase
+        || snapshot.registration_start != registration_start
+    {
+        return Err(AdmissionError::IndeterminateCausalOrder {
+            owner: participant.get(),
+            reason: ProgressConversionError::ProfileMismatch,
+        });
+    }
+
+    ClockDomain::restore(snapshot).map_err(|error| {
+        let reason = match error {
+            ClockError::ArithmeticOverflow => ProgressConversionError::Overflow,
+            ClockError::PhaseOutOfRange => ProgressConversionError::PhaseUnavailable,
+            ClockError::InvalidClockHistory
+            | ClockError::TimeWentBackwards
+            | ClockError::StalePreview
+            | ClockError::ZeroEdgeIndex
+            | ClockError::ZeroClockNumerator
+            | ClockError::ZeroClockDenominator => {
+                ProgressConversionError::InvalidClockHistory
+            }
+        };
+        AdmissionError::IndeterminateCausalOrder {
+            owner: participant.get(),
+            reason,
+        }
+    })?;
+
+    Ok(VerifiedParticipantProgress {
+        profile: profile.key,
+        participant,
+        operation: binding.operation,
+        conversion: conversion.id,
+        source_domain,
+        target_timeline,
+        local_cycles: snapshot.total_cycles,
+        common_progress: snapshot.time,
+        residual_phase: snapshot.phase,
+        provenance_digest: binding.evidence.digest,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -389,7 +615,22 @@ mod tests {
     const FAMILY: DeviceFamilyId = DeviceFamilyId("fixture-device");
     const DEVICE_REVISION: DeviceRevision = DeviceRevision::Exact(1);
     const OPERATION: OperationId = OperationId("fixture-deadline-cancel");
+    const SOURCE_DOMAIN: ClockDomainId = ClockDomainId("fixture-z80-clock");
+    const TIMELINE: TimelineId = TimelineId("fixture-master-timeline");
+    const CONVERSION: ConversionId = ConversionId("fixture-conversion-v1");
+    const FIXTURE_RATIO: ClockRatio = match ClockRatio::new(2, 3) {
+        Ok(ratio) => ratio,
+        Err(_) => panic!("fixture ratio must be valid"),
+    };
     const KEY: AdmissionProfileKey = AdmissionProfileKey::new(PROFILE, REVISION, CONTRACT);
+    const CLOCK_CONVERSION: ClockConversionDefinition = ClockConversionDefinition {
+        id: CONVERSION,
+        source_domain: SOURCE_DOMAIN,
+        target_timeline: TIMELINE,
+        ratio: Some(FIXTURE_RATIO),
+        initial_phase: Some(0),
+        registration_start: Some(MachineTime::ZERO),
+    };
 
     const FACT_EVIDENCE: EvidenceRef = EvidenceRef {
         digest: [1; 32],
@@ -403,6 +644,9 @@ mod tests {
         device: DeviceIdentity::new(FAMILY, DEVICE_REVISION),
         operation: OPERATION,
         observation_scenario: None,
+        conversion_id: Some(CONVERSION),
+        source_domain: Some(SOURCE_DOMAIN),
+        target_timeline: Some(TIMELINE),
     };
 
     const BINDING: ParticipantBinding = ParticipantBinding {
@@ -412,6 +656,7 @@ mod tests {
         profile: PROFILE,
         profile_revision: REVISION,
         contract: CONTRACT,
+        clock_conversion: Some(CLOCK_CONVERSION),
         evidence: FACT_EVIDENCE,
     };
 
