@@ -162,7 +162,7 @@ impl<'a> WatermarkManifestDefinition<'a> {
     }
 
     /// Validates structure without granting trust or production authority.
-    pub fn validate(self) -> Result<ValidatedWatermarkManifest<'a>, WatermarkManifestError> {
+    pub fn validate(self) -> Result<StructurallyValidatedWatermarkManifest<'a>, WatermarkManifestError> {
         if self.disposition == WatermarkManifestDisposition::Unresolved
             || self.participants.is_empty()
             || self.causal_scope.disposition == CausalScopeDisposition::Unresolved
@@ -176,7 +176,7 @@ impl<'a> WatermarkManifestDefinition<'a> {
             }
         }
 
-        Ok(ValidatedWatermarkManifest {
+        Ok(StructurallyValidatedWatermarkManifest {
             profile: self.profile,
             timeline: self.timeline,
             version: self.version,
@@ -186,9 +186,9 @@ impl<'a> WatermarkManifestDefinition<'a> {
     }
 }
 
-/// Result of structural manifest validation; it is not closure evidence.
+/// Result of structural manifest validation; it is not a trusted profile entry or closure evidence.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ValidatedWatermarkManifest<'a> {
+pub struct StructurallyValidatedWatermarkManifest<'a> {
     profile: AdmissionProfileKey,
     timeline: TimelineId,
     version: WatermarkManifestVersion,
@@ -196,7 +196,7 @@ pub struct ValidatedWatermarkManifest<'a> {
     causal_scope: CausalScopeReference,
 }
 
-impl ValidatedWatermarkManifest<'_> {
+impl StructurallyValidatedWatermarkManifest<'_> {
     pub const fn profile(self) -> AdmissionProfileKey {
         self.profile
     }
