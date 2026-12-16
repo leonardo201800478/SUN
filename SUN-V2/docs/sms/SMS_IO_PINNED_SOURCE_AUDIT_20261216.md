@@ -18,7 +18,7 @@ Os commits acima foram resolvidos a partir das tags/releases, não de branches m
 
 **OBSERVATION — convergência nos ports N02, não na matriz completa.**
 
-- Gearsystem: `SmsIOPorts::ReadPort/WritePort` separa leitura e escrita por faixas. Leituras em 40–7F retornam V/H counter; escritas nessa faixa chegam ao PSG. Leituras em 80–BF selecionam VDP data/status por bit 0; escritas selecionam VDP data/control.
+- Gearsystem: `SmsIOPorts::DoInput/DoOutput` separa leitura e escrita por faixas. Leituras em 40–7F retornam V/H counter; escritas nessa faixa chegam ao PSG. Leituras em 80–BF selecionam VDP data/status por bit 0; escritas selecionam VDP data/control.
 - ares: `CPU::in/out` usa `address & 0xC1` para counters/VDP reads e `address & 0xC0` / `0xC1` para PSG e VDP writes.
 - Mesen2: `ReadSmsPort/WriteSmsPort` usa `port & 0xC1`; 40/41 são counters em leitura e PSG em escrita; 80/81 são VDP data/control.
 
@@ -78,7 +78,7 @@ O protocolo de latch/data é compatível no escopo observado. A sincronização 
 
 ## 8. Referências pinadas
 
-- [Gearsystem SmsIOPorts.h](https://github.com/drhelius/Gearsystem/blob/7babc530c30b5bfd06f300a899e44074f8cadcbc/src/SmsIOPorts.h#L1-L91)
+- [Gearsystem SmsIOPorts.h](https://github.com/drhelius/Gearsystem/blob/7babc530c30b5bfd06f300a899e44074f8cadcbc/src/SmsIOPorts.h#L133-L205)
 - [Gearsystem Video.cpp](https://github.com/drhelius/Gearsystem/blob/7babc530c30b5bfd06f300a899e44074f8cadcbc/src/Video.cpp#L698-L810)
 - [Gearsystem Sms_Apu.cpp](https://github.com/drhelius/Gearsystem/blob/7babc530c30b5bfd06f300a899e44074f8cadcbc/src/audio/Sms_Apu.cpp#L382-L420)
 - [ares CPU I/O](https://github.com/ares-emulator/ares/blob/0aafd85789215e84e1e43415c07d4c88461b7899/ares/ms/cpu/memory.cpp#L28-L270)
