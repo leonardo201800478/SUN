@@ -129,9 +129,9 @@ impl WatermarkClosureCandidate {
 mod tests {
     use super::*;
     use crate::{
-        issue_synthetic_closure, CausalScopeDisposition, CausalScopeId, CausalScopeRevision,
-        ContractVersion, ProfileId, ProfileRevision, SyntheticClosureFixture,
-        WatermarkManifestDefinition, WatermarkManifestDisposition,
+        CausalScopeDisposition, CausalScopeId, CausalScopeRevision, ContractVersion, ProfileId,
+        ProfileRevision, SyntheticClosureFixture, WatermarkManifestDefinition,
+        WatermarkManifestDisposition, issue_synthetic_closure,
     };
 
     fn profile() -> AdmissionProfileKey {
@@ -256,7 +256,11 @@ mod tests {
         let duplicate = closure(profile(), participants[0], timeline(), 123, "fixture:11");
         let closures = [duplicate, duplicate];
         assert_eq!(
-            WatermarkClosureCandidate::build(manifest(&participants), MachineTime::from_ticks(123), &closures),
+            WatermarkClosureCandidate::build(
+                manifest(&participants),
+                MachineTime::from_ticks(123),
+                &closures
+            ),
             Err(WatermarkClosureCandidateError::InvalidInput)
         );
     }
@@ -281,7 +285,11 @@ mod tests {
             ),
         ];
         assert_eq!(
-            WatermarkClosureCandidate::build(manifest(&participants), MachineTime::from_ticks(123), &closures),
+            WatermarkClosureCandidate::build(
+                manifest(&participants),
+                MachineTime::from_ticks(123),
+                &closures
+            ),
             Err(WatermarkClosureCandidateError::InvalidInput)
         );
     }
@@ -297,7 +305,11 @@ mod tests {
             "fixture:29",
         )];
         assert_eq!(
-            WatermarkClosureCandidate::build(manifest(&participants), MachineTime::from_ticks(123), &closures),
+            WatermarkClosureCandidate::build(
+                manifest(&participants),
+                MachineTime::from_ticks(123),
+                &closures
+            ),
             Err(WatermarkClosureCandidateError::InvalidInput)
         );
     }
@@ -318,7 +330,11 @@ mod tests {
             "fixture:11",
         )];
         assert_eq!(
-            WatermarkClosureCandidate::build(manifest(&participants), MachineTime::from_ticks(123), &closures),
+            WatermarkClosureCandidate::build(
+                manifest(&participants),
+                MachineTime::from_ticks(123),
+                &closures
+            ),
             Err(WatermarkClosureCandidateError::InvalidInput)
         );
     }
@@ -333,7 +349,11 @@ mod tests {
         );
         let closures = [closure(other, participants[0], timeline(), 123, "fixture:11")];
         assert_eq!(
-            WatermarkClosureCandidate::build(manifest(&participants), MachineTime::from_ticks(123), &closures),
+            WatermarkClosureCandidate::build(
+                manifest(&participants),
+                MachineTime::from_ticks(123),
+                &closures
+            ),
             Err(WatermarkClosureCandidateError::InvalidInput)
         );
     }
@@ -348,7 +368,11 @@ mod tests {
         );
         let closures = [closure(other, participants[0], timeline(), 123, "fixture:11")];
         assert_eq!(
-            WatermarkClosureCandidate::build(manifest(&participants), MachineTime::from_ticks(123), &closures),
+            WatermarkClosureCandidate::build(
+                manifest(&participants),
+                MachineTime::from_ticks(123),
+                &closures
+            ),
             Err(WatermarkClosureCandidateError::InvalidInput)
         );
     }
@@ -365,7 +389,11 @@ mod tests {
             "fixture:11",
         )];
         assert_eq!(
-            WatermarkClosureCandidate::build(manifest(&participants), MachineTime::from_ticks(123), &closures),
+            WatermarkClosureCandidate::build(
+                manifest(&participants),
+                MachineTime::from_ticks(123),
+                &closures
+            ),
             Err(WatermarkClosureCandidateError::InvalidInput)
         );
     }
@@ -381,7 +409,11 @@ mod tests {
             "fixture:11",
         )];
         assert_eq!(
-            WatermarkClosureCandidate::build(manifest(&participants), MachineTime::from_ticks(123), &closures),
+            WatermarkClosureCandidate::build(
+                manifest(&participants),
+                MachineTime::from_ticks(123),
+                &closures
+            ),
             Err(WatermarkClosureCandidateError::InvalidInput)
         );
     }
