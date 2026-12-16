@@ -6,10 +6,10 @@
 
 - **Sistema prioritário:** Sega Master System (SMS). SG-1000 somente após estabilização do SMS.
 - **R0–R5:** aprovados nos respectivos escopos e limitações registrados; R5 publicado pela PR #1711.
-- **Baseline atual de main:** 2c3e922e635cfe86ddcab584b11d8a3ea6c39866. Rust 1.100.1 está pinado; SUN-CNR 1.0 foi publicada prospectivamente para materiais cobertos da V2 pela PR #1720. PRs #1724–#1737 foram integradas; CI pós-merge #49570510212 SUCCESS.
-- **G0:** estado do clone Windows não verificável remotamente (UNKNOWN); a CI remota valida o SHA publicado, não o filesystem local.
+- **Baseline atual de main:** `f3ad7c09f08197873b18d10f183a5566d547c352`. PRs #1754–#1758 integradas; PR #1758 implementou o guard read-only BUS-A08. CI pós-merge #14535 SUCCESS; Rust 1.100.1 permanece pinado.
+- **G0:** validação local PASS no SHA `d23ec37f6e6383f8a4dd80f25a37909fa2e8d20e` (clone limpo/sincronizado, Rust 1.100.1, fmt, Clippy, testes, diff-check e Release build). Rollback por PR reversora e bloqueio fail-closed aceitos. Para novo incremento, sincronizar o clone ao main `f3ad7c09...` e repetir checks G0 aplicáveis.
 - **G1:** validação com ROM/gameplay ADIADA até existir runtime SMS executável, conforme diretiva do responsável.
-- **G2:** PARCIAL — BUS-A01/A04 corrigidos (#1724), BUS-A02/A03/A05 implementados (#1725); BUS-A06/A07/A08 permanecem abertos. Operações dependentes continuam BlockUnresolved.
+- **G2:** PARCIAL — BUS-A06 aberto; BUS-A07 com proveniência/progresso/A(E) tipados, registry de produção vazio; BUS-A08 com guard read-only do DeadlineBook apenas. Não há manifest global, attestations, ledger ou watermark de produção. Operações dependentes continuam `BlockUnresolved`.
 - **G3:** EM ANDAMENTO apenas por incrementos de componentes; não há máquina SMS integrada. O subconjunto Z80 inclui `LD r,n`, `LD rr,nn`, `LD (HL),n`, `LD (HL),r` e `LD r,(HL)` (#1731, #1735–#1737).
 - **G4–G7:** NOT RUN. Não há gameplay validado, snapshot/replay integral ou desempenho integrado.
 - **V1:** congelada como legado e mantida isolada para consulta/evidência; não copiar implementação automaticamente para V2.
