@@ -1,8 +1,8 @@
 # SMS — contexto ativo de máquina e fronteira de decode I/O
 
-**Data:** 2026-12-16  
-**Status:** PROPOSTA DE ARQUITETURA — documentação; sem código, decoder ou autorização de produção  
-**Baseline:** `main` = `34b38d8c0b11250195078dea93834c28418aa108`  
+**Data:** 2026-12-16
+**Status:** PROPOSTA DE ARQUITETURA — documentação; sem código, decoder ou autorização de produção
+**Baseline:** `main` = `34b38d8c0b11250195078dea93834c28418aa108`
 **Relações:** BUS-A07; [issue operacional #1712](https://github.com/leonardo201800478/SUN/issues/1712); [I/O evidence #1506](https://github.com/leonardo201800478/SUN/issues/1506); [PSG evidence #1509](https://github.com/leonardo201800478/SUN/issues/1509)
 
 ## 1. Decisão arquitetural
