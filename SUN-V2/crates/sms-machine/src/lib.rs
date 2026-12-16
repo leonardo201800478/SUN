@@ -175,6 +175,7 @@ pub struct SmsMachine {
     vdp: SmsVdp,
     psg: SmsPsg,
     wait_sample_cursor: Option<WaitSampleCursor>,
+    pending_psg_write: Option<PendingPsgWrite>,
 }
 
 impl SmsMachine {
@@ -197,6 +198,7 @@ impl SmsMachine {
             vdp,
             psg,
             wait_sample_cursor: None,
+            pending_psg_write: None,
         }
     }
 
@@ -484,6 +486,22 @@ struct WaitSampleCursor {
     transaction_id: u64,
     next_sample_id: u32,
     source: WaitSource,
+}
+
+/// Prepared PSG state for one exact N02 volume-latch/DATA I/O write.
+///
+/// The copy is staged before T1 and installed only after the authorized
+/// completed-I/O-operation receipt is created at the CPU/bridge rendezvous.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct PendingPsgWrite {
+    transaction_id: u64,
+    port_address: u16,
+    data: u8,
+    effect_id: u64,
+    generation: u64,
+    authorization: IoCommitAuthorization,
+    staged_psg: SmsPsg,
+    effect: PsgWriteEffect,
 }
 
 /// Operations deliberately held unresolved by the first machine stepping API.
