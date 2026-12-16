@@ -2915,6 +2915,8 @@ mod tests {
         };
         let io_id = t1.transaction_id;
         assert_eq!((t1.port_address, t1.data), (0x66BE, 0x66));
+        let io_snapshot = cpu.snapshot();
+        assert_eq!(Z80::restore(io_snapshot).unwrap().snapshot(), io_snapshot);
         cpu.complete_io_write_tstate(Z80TStateInput::default())
             .unwrap();
         cpu.complete_io_write_tstate(io_write_wait(io_id, 0, false))
@@ -3033,6 +3035,17 @@ mod tests {
             }
             assert_eq!(
                 Z80::restore(invalid_io_snapshot),
+                Err(Z80Error::InvalidSnapshot)
+            );
+            let mut invalid_port_snapshot = io_snapshot;
+            if let Z80ExecutionSnapshot::IoWrite(mut state) = invalid_port_snapshot.execution {
+                state.port_address ^= 0x0100;
+                invalid_port_snapshot.execution = Z80ExecutionSnapshot::IoWrite(state);
+            } else {
+                panic!("expected I/O write snapshot");
+            }
+            assert_eq!(
+                Z80::restore(invalid_port_snapshot),
                 Err(Z80Error::InvalidSnapshot)
             );
 
