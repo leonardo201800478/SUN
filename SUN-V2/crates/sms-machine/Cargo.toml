@@ -16,3 +16,6 @@ sun-z80-chronos-bridge = { path = "../z80-chronos-bridge" }
 sun-sms-memory = { path = "../sms-memory" }
 sun-sms-vdp = { path = "../sms-vdp" }
 sun-sms-psg = { path = "../sms-psg" }
+
+[dev-dependencies]
+sun-device-contracts = { path = "../device-contracts", features = ["test-fixtures"] }
