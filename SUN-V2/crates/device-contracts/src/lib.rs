@@ -442,7 +442,7 @@ pub struct TestEvidence {
     pub owner_id: u64,
 }
 
-#[cfg(feature = "test-fixtures")]
+#[cfg(any(test, feature = "test-fixtures"))]
 impl IoCommitAuthorization {
     /// Create a synthetic token for unit/integration tests only.
     /// Do not enable test-fixtures in production dependency graphs.
