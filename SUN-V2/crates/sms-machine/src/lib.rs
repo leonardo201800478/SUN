@@ -65,16 +65,30 @@ pub struct DeviceModelIdentity {
 }
 
 impl DeviceModelIdentity {
-    pub const fn new(key: u64, revision: u32, contract_revision: u32) -> Result<Self, ContextError> {
+    pub const fn new(
+        key: u64,
+        revision: u32,
+        contract_revision: u32,
+    ) -> Result<Self, ContextError> {
         if key == 0 || revision == 0 || contract_revision == 0 {
             return Err(ContextError::InvalidDeviceModelIdentity);
         }
-        Ok(Self { key, revision, contract_revision })
+        Ok(Self {
+            key,
+            revision,
+            contract_revision,
+        })
     }
 
-    pub const fn key(self) -> u64 { self.key }
-    pub const fn revision(self) -> u32 { self.revision }
-    pub const fn contract_revision(self) -> u32 { self.contract_revision }
+    pub const fn key(self) -> u64 {
+        self.key
+    }
+    pub const fn revision(self) -> u32 {
+        self.revision
+    }
+    pub const fn contract_revision(self) -> u32 {
+        self.contract_revision
+    }
 }
 
 /// Physical target evidence is kept distinct from the software model identity.
@@ -297,7 +311,8 @@ mod tests {
             tone_counter_write_policy: ToneCounterWritePolicy::PreserveCurrentCounter,
             noise_divider_write_policy: NoiseDividerWritePolicy::PreserveCurrentPhase,
             tone2_noise_clock_policy: Tone2NoiseClockPolicy::BlockUnresolved,
-        }).unwrap();
+        })
+        .unwrap();
 
         SmsMachine::new(context(), clock, Z80Registers::default(), memory, vdp, psg)
     }
