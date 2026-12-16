@@ -1,8 +1,8 @@
-> **ESTADO OPERACIONAL VIGENTE — 16/12/2026 (America/Sao_Paulo):** `main` = `99071301fd178efa25e688d856727c7515807f94`. PR #1761 (A08-1) e PR #1762 (A08-2) estão MERGED. CI da PR #1762 #14555 SUCCESS no HEAD `50338af24cb19b78cf6cb88c679b84787435817`; CI pós-merge #14556 SUCCESS no merge SHA acima. Gates aplicáveis de classificação, higiene documental, regressão Rust Windows SUN V2, pacote R3 e quality/unit concluíram SUCCESS; jobs condicionais SKIPPED não são PASS.
+> **ESTADO OPERACIONAL VIGENTE — 16/12/2026 (America/Sao_Paulo):** `main` = `fd872a18b124d71a627054af68ebd2e75a773fd3`. PRs #1761 (A08-1), #1762 (A08-2) e #1763 (sincronização documental) estão MERGED. PR #1764 (A08-3 candidate builder) está aberta e ainda não integrada. CI da PR #1762 #14555 SUCCESS no HEAD `50338af24cb19b78cf6cb88c679b84787435817`; CI pós-merge #14556 SUCCESS no merge SHA acima. Gates aplicáveis de classificação, higiene documental, regressão Rust Windows SUN V2, pacote R3 e quality/unit concluíram SUCCESS; jobs condicionais SKIPPED não são PASS.
 >
 > **BUS-A08 A08-1 + A08-2 integrados:** manifesto tipado/validação estrutural e contrato opaco `VerifiedParticipantClosure` com binding exato de profile/revisão/contrato, participante, timeline, target e referência de evidência. O issuer permanece exclusivo de fixture sintética em testes; não existe issuer de produção, owner real conectado ou emissor SMS. A08-2 não prova sozinho as condições locais de fechamento.
 >
-> **ADR BUS-A08:** D0–D6 ACEITOS PELO RESPONSÁVEL. A08-3 (candidate builder), A08-4 (deadline/effect preflight), A08-5 (canonicalização/digest) e A08-6 (ledger) permanecem etapas separadas, não implementadas por A08-2. BUS-A06/G5 permanece independente.
+> **ADR BUS-A08:** D0–D6 ACEITOS PELO RESPONSÁVEL. A08-3 (candidate builder) está implementado na branch/PR #1764, pendente de CI/revisão e integração; não está em `main`. A08-4 (deadline/effect preflight), A08-5 (canonicalização/digest) e A08-6 (ledger) continuam etapas separadas e não iniciadas. BUS-A06/G5 permanece independente.
 >
 > **G0:** PASS histórico no baseline `86ccc3ecd1964594084d10f91b20df9042517a2d`. Para A08-2, CI Windows x64 executou fmt, Clippy, testes do workspace e Release build no HEAD exato; higiene documental, pacote R3, `git diff --check` e status agregado também PASS. Não exigir repetição local sem dependência ambiental ou lacuna de cobertura. **G1:** DEFERRED até runtime SMS executável. **G2:** PARTIAL/OPEN. **G3:** sem máquina SMS integrada. **G4–G7:** NOT RUN.
 >
@@ -105,6 +105,26 @@ As regras oficiais de arquitetura, escopo, pesquisa, gates, Git/PR, CI, testes, 
 - [Brief de auditoria independente R2](verification/r2_reference/ANTIGRAVITY_AUDIT_BRIEF.md) — escopo e método de revisão adversarial.
 - [Prompt Manus — resolução das lacunas R2](verification/r2_reference/MANUS_R2_GAP_RESOLUTION_PROMPT.md) — instrução operacional para confirmar/refutar R2-RA-001, tratar R2-RA-006 e entregar PR isolada.
 - [Contratos temporais R1](docs/temporal-core/R1_TEMPORAL_CONTRACTS.md) — contrato vigente v0.3.22, aprovado no closeout [R1_V0_3_22_CLOSEOUT.md](docs/temporal-core/R1_V0_3_22_CLOSEOUT.md).
+
+## Localização do código de produção
+
+**O código-fonte Rust do SUN V2 está em `SUN-V2/crates/`.** Esse é o diretório dos crates que compõem a implementação V2; não confundir com o código legado/V1 existente fora de `SUN-V2/`. O workspace Cargo que reúne esses crates está em `SUN-V2/Cargo.toml`.
+
+Crates atualmente presentes no workspace:
+
+- `SUN-V2/crates/chronos-time/`: tipos e operações fundamentais de tempo virtual.
+- `SUN-V2/crates/chronos-coordinator/`: coordenação CHRONOS e contratos de admissão/fechamento temporal.
+- `SUN-V2/crates/z80-core/`: núcleo e estado arquitetural do Z80.
+- `SUN-V2/crates/z80-bus-adapter/` e `SUN-V2/crates/z80-chronos-bridge/`: integração temporal e de barramento do Z80.
+- `SUN-V2/crates/bus-core/`: abstrações do barramento.
+- `SUN-V2/crates/sms-memory/`: memória do Master System.
+- `SUN-V2/crates/sms-vdp/`: Video Display Processor do SMS.
+- `SUN-V2/crates/sms-psg/`: áudio PSG do SMS.
+- `SUN-V2/crates/observability/`: observabilidade e diagnóstico.
+
+O código de cada crate fica em seu subdiretório `src/`; seus testes unitários ficam junto ao código (módulos `#[cfg(test)]`) e/ou nos diretórios de teste definidos pelo próprio crate. A documentação técnica e os registros de decisão ficam em `SUN-V2/docs/`; testes de integração e ferramentas específicas ficam nos diretórios próprios do workspace.
+
+**Estado de integração:** a presença desses crates não significa que exista uma máquina SMS completa ou runtime de gameplay validado. A integração CHRONOS + Z80 + barramento/memória + VDP + PSG continua sujeita aos gates e à validação descritos neste README, no `ROADMAP.md` e no `WORK_STATE.md`. Não trate componentes isolados como emulador SMS pronto.
 
 ## Estrutura
 

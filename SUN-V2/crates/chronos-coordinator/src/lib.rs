@@ -20,6 +20,12 @@ pub use watermark_manifest::*;
 mod watermark_closure;
 pub use watermark_closure::*;
 
+#[cfg(test)]
+pub(crate) use watermark_closure::{SyntheticClosureFixture, issue_synthetic_closure};
+
+mod watermark_candidate;
+pub use watermark_candidate::*;
+
 mod deadline;
 pub use deadline::*;
 

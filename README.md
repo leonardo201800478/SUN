@@ -6,10 +6,10 @@
 
 - **Sistema prioritário:** Sega Master System (SMS). SG-1000 somente após estabilização do SMS.
 - **R0–R5:** aprovados nos respectivos escopos e limitações registrados; R5 publicado pela PR #1711.
-- **Baseline atual de main:** `99071301fd178efa25e688d856727c7515807f94`. PR #1761 (A08-1) e PR #1762 (A08-2) integradas. CI da PR #1762 #14555 SUCCESS no HEAD `50338af24cb19b78cf6cb88c679b84787435817`; CI pós-merge #14556 SUCCESS no merge SHA atual. Gates aplicáveis de fmt, Clippy, testes do workspace, Release build Windows x64, higiene documental, pacote R3, `git diff --check` e status agregado de qualidade: PASS. Jobs condicionais SKIPPED não são PASS.
+- **Baseline atual de main:** `fd872a18b124d71a627054af68ebd2e75a773fd3`. PRs #1761 (A08-1), #1762 (A08-2) e #1763 (sincronização documental) integradas. PR #1764 (A08-3 candidate builder) está aberta, ainda não integrada. CI da PR #1762 #14555 SUCCESS no HEAD `50338af24cb19b78cf6cb88c679b84787435817`; CI pós-merge #14556 SUCCESS no merge SHA atual. Gates aplicáveis de fmt, Clippy, testes do workspace, Release build Windows x64, higiene documental, pacote R3, `git diff --check` e status agregado de qualidade: PASS. Jobs condicionais SKIPPED não são PASS.
 - **G0:** PASS no SHA `86ccc3ecd1964594084d10f91b20df9042517a2d`: clone limpo/sincronizado, Rust/Cargo 1.100.1, rustfmt 1.11.0, Clippy 0.1.100, fmt, Clippy, 270 testes, Release build e diff-check PASS; CI pós-merge #14541 SUCCESS. Rollback por PR reversora; disable fail-closed por ausência de registro/chamada e `BlockUnresolved`.
 - **G1:** validação com ROM/gameplay ADIADA até existir runtime SMS executável, conforme diretiva do responsável.
-- **G2:** PARTIAL/OPEN — BUS-A06 permanece separado; A08-1 está integrado e A08-2 define o contrato opaco de closure attestation, ainda sem issuer de produção. Registry de produção vazio; sem candidate builder, ledger ou watermark. Operações dependentes continuam `BlockUnresolved`.
+- **G2:** PARTIAL/OPEN — BUS-A06 permanece separado; A08-1 e A08-2 estão integrados. O candidate builder A08-3 está implementado somente na branch/PR #1764 e aguarda validação; não está em `main`. Não há issuer de produção, registry populado, ledger ou watermark. W de produção permanece UNKNOWN e operações dependentes continuam `BlockUnresolved`.
 - **G3:** EM ANDAMENTO apenas por incrementos de componentes; não há máquina SMS integrada. O subconjunto Z80 inclui `LD r,n`, `LD rr,nn`, `LD (HL),n`, `LD (HL),r` e `LD r,(HL)` (#1731, #1735–#1737).
 - **G4–G7:** NOT RUN. Não há gameplay validado, snapshot/replay integral ou desempenho integrado.
 - **V1:** congelada como legado e mantida isolada para consulta/evidência; não copiar implementação automaticamente para V2.
@@ -49,6 +49,25 @@ cargo build --manifest-path SUN-V2/Cargo.toml --release --workspace --locked
 ```
 
 No Windows, também podem ser usados os wrappers mantidos em `scripts/compile-fast.ps1` e `scripts/project.ps1`. A execução desses comandos valida o workspace aplicável, mas não substitui os gates de compatibilidade, integração ou frame pacing.
+
+## Código-fonte da produção SUN V2
+
+**A implementação Rust do SUN V2 está em `SUN-V2/crates/`, dentro do workspace `SUN-V2/Cargo.toml`.** Esse é o local do código-fonte dos componentes V2; a raiz `native/` e `rust/` contém o legado V1 e não é o runtime de produção V2.
+
+Navegação direta:
+- [Todos os crates V2](SUN-V2/crates/)
+- [CHRONOS — coordenador](SUN-V2/crates/chronos-coordinator/)
+- [CHRONOS — tempo](SUN-V2/crates/chronos-time/)
+- [CPU Z80](SUN-V2/crates/z80-core/)
+- [Adaptador Z80/barramento](SUN-V2/crates/z80-bus-adapter/)
+- [Ponte Z80/CHRONOS](SUN-V2/crates/z80-chronos-bridge/)
+- [Barramento](SUN-V2/crates/bus-core/)
+- [Memória SMS](SUN-V2/crates/sms-memory/)
+- [VDP SMS](SUN-V2/crates/sms-vdp/)
+- [PSG SMS](SUN-V2/crates/sms-psg/)
+- [Observabilidade](SUN-V2/crates/observability/)
+
+O código Rust de cada componente fica em seu respectivo `src/`. **Localizar o código de produção não significa que a máquina SMS esteja integrada ou liberada para gameplay:** a composição CHRONOS + Z80 + barramento/memória + VDP + PSG e os gates de execução continuam sendo acompanhados no [README técnico da SUN V2](SUN-V2/README.md), no [ROADMAP](SUN-V2/ROADMAP.md) e no [estado operacional](SUN-V2/WORK_STATE.md).
 
 ## Legado V1 — preservado e isolado
 
