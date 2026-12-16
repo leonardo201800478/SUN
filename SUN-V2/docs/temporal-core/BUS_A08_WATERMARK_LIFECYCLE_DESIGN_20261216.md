@@ -84,7 +84,7 @@ A bounded implementation may introduce the following opaque concepts:
 
 The candidate must be validated in full before the ledger changes. The provenance digest must be bound to the canonical profile, target, complete ordered participant closure evidence and relevant deadline-closure state. The canonical encoding/digest contract must be specified before implementation; this document does not invent one.
 
-The initial implementation should be conservative. It may refuse to advance W when evidence is missing or ambiguous; it must not claim that W is maximal or compute it as `minP_d` unless a later profile-specific decision and evidence justify that algorithm.
+The initial implementation should be conservative. It may refuse to advance W when evidence is missing or ambiguous; it must not claim that W is maximal or compute it as `min(P_d)` unless a later profile-specific decision and evidence justify that algorithm.
 
 ## 6. Required failure behavior
 
