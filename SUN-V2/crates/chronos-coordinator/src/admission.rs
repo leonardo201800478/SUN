@@ -28,6 +28,7 @@ pub enum ProgressConversionError {
     ProfileMismatch,
     Overflow,
     PhaseUnavailable,
+    InvalidClockHistory,
 }
 
 /// One participant's progress, already converted to common virtual time.
