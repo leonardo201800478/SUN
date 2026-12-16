@@ -312,6 +312,8 @@ fn validate_bindings(
         if binding.profile != key.profile
             || binding.profile_revision != key.revision
             || binding.contract != key.contract
+            || binding.device_family.0.is_empty()
+            || binding.operation.0.is_empty()
             || binding.evidence.profile != key.profile
             || binding.evidence.profile_revision != key.revision
             || binding.evidence.operation != binding.operation
@@ -322,13 +324,18 @@ fn validate_bindings(
         }
 
         // UNKNOWN is retained as data, but it cannot authorize a binding.
-        if binding.device_revision == DeviceRevision::Unknown
-            || matches!(
-                binding.evidence.class,
-                EvidenceClass::Hypothesis | EvidenceClass::Unknown
-            )
-        {
-            return Err(AdmissionError::Blocked);
+        match binding.device_revision {
+            DeviceRevision::Unknown => return Err(AdmissionError::Blocked),
+            DeviceRevision::Exact(revision) => {
+                let _revision_number = revision.get();
+            }
+        }
+
+        match binding.evidence.class {
+            EvidenceClass::Fact | EvidenceClass::Observation => {}
+            EvidenceClass::Hypothesis | EvidenceClass::Unknown => {
+                return Err(AdmissionError::Blocked);
+            }
         }
     }
 
