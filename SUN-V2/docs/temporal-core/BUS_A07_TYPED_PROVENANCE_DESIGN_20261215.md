@@ -3,7 +3,7 @@
 **Date:** 2026-12-15
 **Status:** APPROVED DESIGN — PRS #1752–#1755 MERGED; VERIFIED A(E) AND OPERATION-SPECIFIC PROOF ISSUANCE IMPLEMENTED; PRODUCTION REGISTRY EMPTY; NOT AN ADMISSION AUTHORITY
 **Base:** `main` `b48432bba7a2665b5d17be2b07b6cb3fffe5f86e`
-**Gate:** G2 PARTIAL/OPEN. BUS-A07 remains BLOCKED until the implementation and its applicable checks pass on the exact PR HEAD.
+**Gate:** G2 PARTIAL/OPEN. PRs #1752–#1755 complete the typed provenance, verified progress, A(E) routing and operation-specific proof-issuance slices. BUS-A07 is not an end-to-end production authority: the registry remains empty, no SMS class has a reviewed production participant/conversion manifest, and no `BlockUnresolved` operation is enabled.
 
 ## Implementation status — PRs #1752–#1755
 
