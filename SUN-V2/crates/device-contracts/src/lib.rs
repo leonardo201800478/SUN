@@ -171,9 +171,17 @@ impl fmt::Display for AuthorizationError {
 impl std::error::Error for AuthorizationError {}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum EvidenceReviewDisposition {
+    Accepted,
+    Pending,
+    Rejected,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 struct EvidenceIdentity {
     digest: [u8; 32],
     class: EvidenceClass,
+    review: EvidenceReviewDisposition,
     source_locator: &'static str,
     source_revision: &'static str,
     observation_scenario: Option<&'static str>,
@@ -201,7 +209,7 @@ struct AuthorizationClaims {
 ///
 /// Its private representation prevents external crates from manufacturing a
 /// token by filling public fields. It is Copy so the exact same identity can be
-/// retained in a descriptor, retry state, and snapshot.
+/// retained in a descriptor, retry state, and snapshot.\n///\n/// Construction is restricted to the private reviewed registry.\n///\n/// ```compile_fail\n/// use sun_device_contracts::IoCommitAuthorization;\n/// let _forged = IoCommitAuthorization { claims: todo!() };\n/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct IoCommitAuthorization {
     claims: AuthorizationClaims,
@@ -283,7 +291,7 @@ fn build_authorization(
     owner_id: u64,
 ) -> Result<IoCommitAuthorization, AuthorizationError> {
     validate_selector(selector)?;
-    if evidence.digest.iter().all(|byte| *byte == 0)
+    if evidence.review != EvidenceReviewDisposition::Accepted\n        || evidence.digest.iter().all(|byte| *byte == 0)
         || evidence.source_locator.is_empty()
         || evidence.source_revision.is_empty()
         || owner_id == 0
@@ -392,6 +400,27 @@ mod tests {
                 build_authorization(
                     selector(),
                     evidence(class, None),
+                    CompatibilityBoundary::CompletedIoWriteOperation,
+                    IoCommitRendezvous::CpuBridgeCompletion,
+                    1,
+                ),
+                Err(AuthorizationError::EvidenceNotAccepted)
+            );
+        }
+    }
+
+    #[test]
+    fn pending_or_rejected_review_never_issues_a_token() {
+        for review in [
+            EvidenceReviewDisposition::Pending,
+            EvidenceReviewDisposition::Rejected,
+        ] {
+            let mut evidence = evidence(EvidenceClass::Fact, None);
+            evidence.review = review;
+            assert_eq!(
+                build_authorization(
+                    selector(),
+                    evidence,
                     CompatibilityBoundary::CompletedIoWriteOperation,
                     IoCommitRendezvous::CpuBridgeCompletion,
                     1,
