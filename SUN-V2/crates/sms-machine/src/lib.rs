@@ -986,7 +986,10 @@ mod tests {
         let mut machine = synthetic_machine_with(vec![0x77], 0, registers);
         machine.begin_instruction().unwrap();
         for _ in 0..4 {
-            fixture_step_supported(&mut machine);
+            assert!(matches!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::TStateCompleted { .. }
+            ));
         }
         let before = machine.current_time();
 
@@ -1009,7 +1012,10 @@ mod tests {
         let mut machine = synthetic_machine_with(vec![0x77], 0x10, registers);
         machine.begin_instruction().unwrap();
         for _ in 0..4 {
-            fixture_step_supported(&mut machine);
+            assert!(matches!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::TStateCompleted { .. }
+            ));
         }
         let before = machine.current_time();
 
@@ -1039,7 +1045,7 @@ mod tests {
         let before = machine.current_time();
 
         assert_eq!(
-            fixture_step(&mut machine),
+            fixture_step_supported(&mut machine),
             MachineStepOutcome::BlockUnresolved {
                 reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
             }
@@ -1057,7 +1063,7 @@ mod tests {
         machine.begin_instruction().unwrap();
         for _ in 0..7 {
             assert!(matches!(
-                fixture_step(&mut machine),
+                fixture_step_supported(&mut machine),
                 MachineStepOutcome::TStateCompleted { .. }
             ));
         }
