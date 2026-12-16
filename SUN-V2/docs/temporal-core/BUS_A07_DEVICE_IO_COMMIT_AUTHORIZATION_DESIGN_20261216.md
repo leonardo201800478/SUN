@@ -1,7 +1,7 @@
 # BUS-A07 — autorização tipada de COMMIT para I/O de dispositivos SMS
 
 **Data:** 2026-12-16
-**Status:** IMPLEMENTAÇÃO PARCIAL — fundação neutra PR #1772 MERGED; integração do token ao ledger/adapter/bridge em PR #1773 OPEN; registry de produção vazio; NÃO AUTORIZA OPERAÇÕES SMS
+**Status:** IMPLEMENTAÇÃO PARCIAL — fundação neutra PR #1772 MERGED e integração ao ledger/adapter/bridge PR #1773 MERGED; registry de produção vazio; NÃO AUTORIZA OPERAÇÕES SMS
 **Base histórica da proposta:** `main` `993235c35cc42e04f2183c48b12a47d9e8fd5753`; base da implementação #1772: `fbb811f0bc95570544c8c3c997a346ba68518a0e`
 **Arquitetura:** R5 Modelo F, execução serial inicial
 **Gates:** G2 PARTIAL/OPEN; G3 sem máquina SMS composta
@@ -232,7 +232,7 @@ A08-5/A08-6 permanecem independentes enquanto nenhuma operação exigir publica�
 
 **Base:** merge da fundação PR #1772, `797b8b402d0031c3a94b777fd4a0773d846f802f`.
 **Branch:** `feat/sun-v2-bus-a07-io-auth-ledger-20261216`.
-**Status:** OPEN; CI e revisão final pendentes no HEAD exato.
+**Status:** MERGED por squash; HEAD revisado `1e87198e839459aa66b7a9e973e71ad69cda48a8`; merge SHA `59f0f84fdc7bb5f0d20a70b8d30b2bb0ae4b0d4d`; CI PR #14621 / run `49890309497` SUCCESS; revisão manual final registrada na PR #1773.
 
 A PR #1773 integra o contrato neutro ao caminho transacional sem adicionar autoridade de produção:
 
