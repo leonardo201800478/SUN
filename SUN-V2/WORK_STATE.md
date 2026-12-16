@@ -22,6 +22,8 @@
 >
 > **Gates:** R5 aprovado/publicado; G0 PASS; G1 DEFERRED até runtime SMS executável; G2 PARTIAL/OPEN; G3 em progresso, sem runtime SMS completo; G4–G7 NOT RUN. VDP/PSG não avançam clocks sob CHRONOS. SG-1000 somente após estabilização SMS.
 >
+> Esta nota supersede os snapshots operacionais anteriores abaixo.
+>
 > ---
 >
 > **ESTADO OPERACIONAL VIGENTE — 16/12/2026:** `main` = `f23ea5563b37a9c3e139b47588e55a9e4960afb9`. PR #1775–#1783 MERGED. PR #1782 CI exata #14660 SUCCESS no HEAD `326416b87a7a51733258f526e1df5c8ed27d951e`; CI pós-merge #14661 / run [49907333028](https://github.com/leonardo201800478/SUN/actions/runs/49907333028) SUCCESS no merge SHA `b898d05922c02f20632847816146d79759a8169f`. PR #1783 CI pós-merge #14663 / run [49907763710](https://github.com/leonardo201800478/SUN/actions/runs/49907763710) SUCCESS no merge SHA `f23ea5563b37a9c3e139b47588e55a9e4960afb9`. Checks SKIPPED não são PASS.
