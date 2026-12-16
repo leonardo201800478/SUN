@@ -225,8 +225,10 @@ impl fmt::Display for AuthorizationError {
 
 impl std::error::Error for AuthorizationError {}
 
+/// Review state attached to a registry-owned evidence record.
+/// Only Accepted evidence can produce an authorization token.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-enum EvidenceReviewDisposition {
+pub enum EvidenceReviewDisposition {
     Accepted,
     Pending,
     Rejected,
@@ -300,6 +302,10 @@ impl IoCommitAuthorization {
 
     pub const fn evidence_class(self) -> EvidenceClass {
         self.claims.evidence.class
+    }
+
+    pub const fn evidence_review_disposition(self) -> EvidenceReviewDisposition {
+        self.claims.evidence.review
     }
 
     pub const fn evidence_digest(self) -> [u8; 32] {
@@ -425,7 +431,7 @@ fn build_authorization(
 
 /// Explicitly test-only evidence input. This type is absent unless the
 /// test-fixtures feature is enabled by a development/test dependency.
-#[cfg(feature = "test-fixtures")]
+#[cfg(any(test, feature = "test-fixtures"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TestEvidence {
     pub digest: [u8; 32],
@@ -484,6 +490,28 @@ mod tests {
             source_revision: "fixture-rev-1",
             observation_scenario: scenario,
         }
+    }
+
+    #[test]
+    fn test_fixture_constructor_uses_the_same_evidence_validation() {
+        let token = IoCommitAuthorization::test_fixture(
+            selector(),
+            TestEvidence {
+                digest: [0x5A; 32],
+                class: EvidenceClass::Observation,
+                source_locator: "test://fixture/api",
+                source_revision: "fixture-api-rev-1",
+                observation_scenario: Some("fixture-api-scenario"),
+                owner_id: 9,
+            },
+        )
+        .unwrap();
+
+        assert!(token.authorizes_port_write(0x00bf));
+        assert_eq!(
+            token.evidence_review_disposition(),
+            EvidenceReviewDisposition::Accepted
+        );
     }
 
     #[test]
