@@ -162,7 +162,7 @@ mod tests {
 
     fn publish(book: &mut DeadlineBook, owner: u64, at: u128) -> TemporalIdentity {
         let identity = identity(owner);
-        book.publish(DeadlineRegistration::new(OwnedDeadline {
+        book.publish_for_test(DeadlineRegistration::new(OwnedDeadline {
             identity,
             at: MachineTime::from_ticks(at),
         }))
@@ -170,19 +170,16 @@ mod tests {
         identity
     }
 
-    fn book_in_state(status: DeadlineStatus, owner: u64) -> DeadlineBook {
+    fn book_in_state(status: DeadlineStatus, owner: u64, deadline_at: u128) -> DeadlineBook {
         let mut book = DeadlineBook::new(8, 8, 8);
-        let deadline = publish(&mut book, owner, 10);
-        let at = MachineTime::from_ticks(10);
+        let deadline = publish(&mut book, owner, deadline_at);
+        let at = MachineTime::from_ticks(deadline_at);
+        let before_deadline = MachineTime::from_ticks(deadline_at.saturating_sub(1));
         match status {
             DeadlineStatus::Scheduled => {}
             DeadlineStatus::CancelPending => {
-                book.request_cancel(AdmittedCancellation::new(
-                    deadline,
-                    MachineTime::from_ticks(9),
-                    None,
-                ))
-                .unwrap();
+                book.request_cancel(AdmittedCancellation::new(deadline, before_deadline, None))
+                    .unwrap();
             }
             DeadlineStatus::Claimed => {
                 book.claim_at(at, crate::ClaimPermit::new(at)).unwrap();
@@ -201,23 +198,19 @@ mod tests {
                 book.complete(deadline).unwrap();
             }
             DeadlineStatus::Cancelled => {
-                book.request_cancel(AdmittedCancellation::new(
-                    deadline,
-                    MachineTime::from_ticks(9),
-                    None,
-                ))
-                .unwrap();
+                book.request_cancel(AdmittedCancellation::new(deadline, before_deadline, None))
+                    .unwrap();
                 book.arbitrate_cancellations().unwrap();
             }
             DeadlineStatus::Superseded => {
                 book.replace(
-                    AdmittedReplacement::new(deadline, MachineTime::from_ticks(9), None),
+                    AdmittedReplacement::new(deadline, before_deadline, None),
                     DeadlineRegistration::new(OwnedDeadline {
                         identity: TemporalIdentity {
                             generation: 2,
                             ..deadline
                         },
-                        at: MachineTime::from_ticks(11),
+                        at: MachineTime::from_ticks(100),
                     }),
                 )
                 .unwrap();
@@ -227,7 +220,7 @@ mod tests {
     }
 
     #[test]
-    fn unresolved_lifecycle_states_block_and_terminal_states_do_not() {
+    fn every_blocking_lifecycle_state_obeys_the_inclusive_target_boundary() {
         let target = candidate();
         for (index, status) in [
             DeadlineStatus::Scheduled,
@@ -239,11 +232,21 @@ mod tests {
         .into_iter()
         .enumerate()
         {
-            let book = book_in_state(status, index as u64 + 1);
-            let report = WatermarkClosurePreflightReport::inspect(&target, &book).unwrap();
-            assert!(report.has_deadline_blockers(), "{status:?}");
-            assert_eq!(report.deadline_blockers().len(), 1);
-            assert_eq!(report.deadline_blockers()[0].status, status);
+            for (deadline_at, expected) in [(9, true), (10, true), (11, false)] {
+                let book = book_in_state(status, index as u64 + 1, deadline_at);
+                let report = WatermarkClosurePreflightReport::inspect(&target, &book).unwrap();
+                assert_eq!(
+                    report.has_deadline_blockers(),
+                    expected,
+                    "{status:?} at D={deadline_at}"
+                );
+                if expected {
+                    assert_eq!(report.deadline_blockers().len(), 1);
+                    assert_eq!(report.deadline_blockers()[0].status, status);
+                } else {
+                    assert!(report.deadline_blockers().is_empty());
+                }
+            }
         }
 
         for (index, status) in [
@@ -254,9 +257,14 @@ mod tests {
         .into_iter()
         .enumerate()
         {
-            let book = book_in_state(status, index as u64 + 10);
-            let report = WatermarkClosurePreflightReport::inspect(&target, &book).unwrap();
-            assert!(!report.has_deadline_blockers(), "{status:?}");
+            for deadline_at in [9, 10] {
+                let book = book_in_state(status, index as u64 + 10, deadline_at);
+                let report = WatermarkClosurePreflightReport::inspect(&target, &book).unwrap();
+                assert!(
+                    !report.has_deadline_blockers(),
+                    "{status:?} at D={deadline_at}"
+                );
+            }
         }
     }
 
@@ -362,10 +370,15 @@ mod tests {
     #[test]
     fn clear_deadline_guard_is_only_a_diagnostic_report() {
         let target = candidate();
+        let candidate_before = target.clone();
         let book = DeadlineBook::new(4, 4, 4);
+        let book_before = book.try_snapshot().unwrap();
+
         let report = WatermarkClosurePreflightReport::inspect(&target, &book).unwrap();
         assert!(!report.has_deadline_blockers());
         assert!(report.deadline_blockers().is_empty());
+        assert_eq!(target, candidate_before);
+        assert_eq!(book.try_snapshot().unwrap(), book_before);
         // The report exposes no verification, publication, token, digest or ledger API.
     }
 }
