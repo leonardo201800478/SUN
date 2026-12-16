@@ -173,3 +173,12 @@ Os probes adversariais e testes de workspace desta PR são sintéticos. Nenhuma 
 G0 was reconfirmed PASS on exact baseline `86ccc3ecd1964594084d10f91b20df9042517a2d`. The owner workstation had a clean synchronized clone, Rust/Cargo 1.100.1, rustfmt 1.11.0, Clippy 0.1.100, fmt PASS, Clippy PASS, 270 workspace tests PASS, Release build PASS and `git diff --check` PASS. Post-merge CI #14541 completed SUCCESS on the same SHA. Full evidence and rollback/disable path: [G0_CLOSEOUT_20261215.md](G0_CLOSEOUT_20261215.md).
 
 The responsible owner explicitly accepted D0–D6 in `ADR_BUS_A08_VERIFIED_WATERMARK_ARCHITECTURE.md`. This authorizes only the incremental A08-1 typed-manifest/structural-validation work in a dedicated PR. The production registry remains empty; no SMS participants or dependency relations are inferred; no closure attestation, global candidate, ledger, digest algorithm, or watermark publisher is introduced by A08-1. BUS-A08 and G2 remain PARTIAL/OPEN; BUS-A06/G5 remains separate; W remains absent/UNKNOWN and dependent operations remain `BlockUnresolved`.
+
+
+## 13. A08-3 merge closeout — 16/12/2026
+
+PR #1764 is MERGED. The validated PR HEAD is `9e9e5bb257c9b0e251b3c22b3f289fccfe4e4daf`; merge SHA and resulting `main` HEAD are `7912cdb58278d7e62c408dfad15ac8302397a5d2`. Exact PR CI #14571 and post-merge CI #14572 completed SUCCESS. Applicable V2 change-impact classification, documentation hygiene, R3 exact-source package, Windows Rust workspace regression and Windows x64 quality/unit regression jobs were SUCCESS. Conditional jobs were SKIPPED and are not counted as PASS.
+
+A08-3 closes only deterministic composition of the structurally validated manifest and opaque participant closure attestations. It does not authenticate evidence locators, establish causal independence, populate a production profile registry, issue real participant closures, define a canonical digest, create a ledger/publisher, or establish production W. W remains absent/UNKNOWN and dependent operations remain `BlockUnresolved`.
+
+**Next increment boundary:** A08-4 is not started by this closeout. Before implementation, resolve the lifecycle design's open decisions for the deadline/effect preflight API, complete obligation coverage beyond DeadlineBook, consistency between preflight and publication under serial execution, and equal-W/new-obligation idempotence. Do not begin A08-5/A08-6 in parallel or treat this closeout as BUS-A06/G5 evidence. SMS G2 remains PARTIAL/OPEN; G3–G7 are not promoted.
