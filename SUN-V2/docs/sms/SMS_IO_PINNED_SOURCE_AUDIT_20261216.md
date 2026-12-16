@@ -76,17 +76,18 @@ Gearsystem e Mesen2 fazem catch-up do PSG antes da mutação; ares usa writer s�
 
 **Decisão:** R4/N02 já aceitou o evento software-visible operation completion para os cenários exatos acima, com limitações. Isso não adiciona autorização BUS-A07 nem integra I/O na máquina. A máquina SMS continua mantendo IoRead/IoWrite `BlockUnresolved` enquanto não houver resolução de token vinculada ao contexto ativo e integração de efeito específico. Nenhuma entrada de produção deve ser adicionada por esta auditoria.
 
-## 7. Próximo trabalho permitido
+## 7. Status after N02 differential and machine test integration — 2026-12-16
 
-1. Não repetir os diferenciais N02 já concluídos sem uma nova pergunta discriminante.
-2. Implementar em PR separada um caminho de teste integrado para uma única operação PSG N02, usando token sintético da feature não-default `test-fixtures`; token ausente/mismatched deve bloquear antes de T1 e sem mutação.
-3. Confirmar exactly-once do efeito `SmsPsg::write_data` no `CpuBridgeCompletion` operation-local, com receipt entregue ao Z80. Não chamar isso de edge física ou T3 do PSG.
-4. Não adicionar token sintético nem entrada de produção ao registry. Resolver a autorização a partir do contexto/perfil/dispositivo/owner exige um incremento separado e revisado.
-5. Para VDP, os cinco fixtures N02 já aceitam completed I/O write operation como evento de compatibilidade software-visible. A futura integração deve aplicar cada efeito N02 específico nesse boundary, sem importar nem inventar slot intermediário; o slot interno observado em Mesen2 não é promovido a edge de hardware. VDP data/status reads exigem plano separado de efeito destrutivo e bus-drive mask; até isso existir, IoRead permanece BlockUnresolved. Não clonar a VRAM integral por operação.
-6. Manter ROM/BIOS fora do repositório; artefatos diagnósticos ficam em CI.
+The N02 runtime differentials referenced by the source audit are complete; do not repeat them without a new discriminating question:
+- PSG Tone-0 volume-latch/DATA 12T: Gearsystem 3.9.27 12/12, Mesen2 2.1.1 12/12, ares v148 6/12. The ares mismatch is the pinned generic-writer DATA-continuation behavior described in `PSG_SMS1_SOURCE_COMMIT_AUDIT_20261216.md`.
+- VDP: five accepted fixtures, three cold starts per reference, 30/30 expected software-visible results across ares v148 and Mesen2 2.1.1, as recorded by the R4/N02 disposition.
 
+PR #1788 adds the seven Z80 `ED OUT (C),r` encodings. PR #1789 replaces the synthetic PSG machine harness with the six-write N02 fast-burst instruction subsequence, both low-byte aliases `$7E/$7F` at high byte `$9F`, one-use test-fixture tokens and 12 synthetic CPU T-states between OUT starts. This is instruction-level test coverage, not execution of the diagnostic ROM binary or gameplay.
 
-**Test-harness limitation:** the current Z80 subset implements immediate `OUT (n),A` (`0xD3`), not the N02 diagnostic's `OUT (C),r`. The unit-only integration fixture therefore uses synthetic full port addresses `0x9F7F` for latch byte `0x9F` and `0x057F` for DATA byte `0x05`; only the low byte `0x7F` overlaps the N02-selected port. The high byte is coupled to A by `OUT (n),A` and is **not** evidence for N02 high-byte decode. This validates the machine/bridge/PSG authorization and receipt path for one operation, not the original 12T sequence, `OUT (C),r`, or a production port decoder. The test path is behind Rust `cfg(test)`, and production I/O remains `BlockUnresolved`.
+**Production remains blocked:** the test-only path is `cfg(test)`; BUS-A07 production registry remains empty; production `IoRead` and `IoWrite` remain `BlockUnresolved`. The accepted completed-I/O-write event is limited to the exact N02 scenarios. `CpuBridgeCompletion` is a receipt rendezvous, not a physical latch edge. VDP internal slot scheduling, PSG latch edge, `/WR`, setup/hold, bus-drive mask, clock ratios and phases remain UNKNOWN.
+
+**Next gate:** separately review a production-context authorization resolver and the device-specific temporal contract before enabling any production I/O. Do not generalize the N02 port aliases, data sequence, 12T spacing or event boundary to other ports/registers/profiles. Keep VDP reads blocked until destructive read effects and per-bit bus drive are specified. Do not infer physical edges or microtiming; do not version ROM/BIOS.
+
 ## 8. Referências pinadas
 
 - [Gearsystem SmsIOPorts.h](https://github.com/drhelius/Gearsystem/blob/7babc530c30b5bfd06f300a899e44074f8cadcbc/src/SmsIOPorts.h#L133-L205)
