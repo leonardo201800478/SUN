@@ -4,9 +4,11 @@
 //!
 //! This crate selects a conservative advance limit from already-converted common
 //! timestamps. It owns an agenda-independent deadline lifecycle ledger, but no
-//! production agenda or global dispatcher. It does not choose physical event
-//! precedence, advance devices, or assign physical phases. Those responsibilities
-//! remain separate until their semantics and implementation costs are validated.
+//! production agenda or global dispatcher. It can resolve a profile-bound device
+//! I/O commit capability through the neutral device-contracts registry, but it
+//! does not perform I/O, choose physical event precedence, advance devices, or
+//! assign physical phases. Those responsibilities remain separate until their
+//! semantics and implementation costs are validated.
 
 mod admission;
 pub use admission::*;
