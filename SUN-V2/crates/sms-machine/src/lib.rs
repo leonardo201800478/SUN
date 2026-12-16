@@ -4,22 +4,24 @@
 //!
 //! This increment owns immutable machine identity and composes the existing
 //! CHRONOS/Z80 bridge, memory, VDP, and PSG state cores. Its stepping API is
-//! limited to M1 opcode fetches and read-only memory cycles. Memory writes,
-//! SMS I/O, VDP/PSG advancement, and executable/game-compatible runtime claims
-//! remain blocked or deferred until their evidence and operation contracts exist.
+//! limited to M1 opcode fetches, memory reads, and explicitly bounded system
+//! RAM writes. Cartridge/mapper writes, SMS I/O, VDP/PSG advancement, and
+//! executable/game-compatible runtime claims remain blocked or deferred.
 
 use core::fmt;
 
-use sun_bus_core::WaitSource;
+use sun_bus_core::{CommitError, TransactionError, WaitSource};
 use sun_chronos_coordinator::{AdvanceConstraints, AdvancePlan};
 use sun_chronos_time::{ClockDomain, MachineTime};
 use sun_device_contracts::{DeviceIdentity, ProfileIdentity};
-use sun_sms_memory::{BusRead, SmsMemory};
+use sun_sms_memory::{BusRead, SYSTEM_RAM_MIRROR_END, SYSTEM_RAM_START, SmsMemory};
 use sun_sms_psg::SmsPsg;
 use sun_sms_vdp::SmsVdp;
 use sun_z80_bus_adapter::Z80BusAdapter;
 use sun_z80_chronos_bridge::{BridgeError, GrantDecision, Z80ChronosBridge};
-use sun_z80_core::{M1Phase, MemoryReadPhase, Z80, Z80Action, Z80Registers, Z80TStateInput};
+use sun_z80_core::{
+    M1Phase, MemoryReadPhase, MemoryWritePhase, Z80, Z80Action, Z80Registers, Z80TStateInput,
+};
 
 /// Identity of the implemented software device model, not physical silicon.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -154,8 +156,8 @@ impl SmsMachineContext {
 ///
 /// The supplied clock and all device initial states are explicit inputs. This
 /// constructor does not select a clock ratio, reset profile, mapper, VDP state,
-/// or PSG divider phase. The machine-level stepping API currently permits only
-/// read-only M1/memory-read cycles; memory writes and device I/O remain blocked.
+/// or PSG divider phase. The stepping API permits M1/memory reads and a narrow
+/// system-RAM write window; mapper writes and all device I/O remain blocked.
 #[derive(Debug)]
 pub struct SmsMachine {
     context: SmsMachineContext,
@@ -201,17 +203,35 @@ impl SmsMachine {
             .map_err(SmsMachineError::Bridge)
     }
 
-    /// Execute one read-only Z80 T-state through the existing CHRONOS bridge.
+    /// Execute a supported Z80 T-state through the existing CHRONOS bridge.
     ///
-    /// M1 opcode fetches and memory reads are sampled from SmsMemory. Every
-    /// WAIT sample must be supplied explicitly. Memory writes and all I/O
-    /// operations remain BlockUnresolved until their effect/decode contracts
-    /// and authorization evidence are available. No VDP/PSG clocks are advanced
-    /// by this limited method.
+    /// M1 opcode fetches and memory reads are sampled from SmsMemory. Writes are
+    /// accepted only for enabled system RAM addresses C000-FFFB; mapper/cartridge
+    /// writes and all I/O operations remain BlockUnresolved. The memory-write
+    /// ledger keeps reversibility UNKNOWN; this API exposes no cancel/snapshot
+    /// path. Every WAIT sample is explicit; VDP/PSG clocks are not advanced.
+    pub fn step_tstate(
+        &mut self,
+        constraints: AdvanceConstraints,
+        wait_input: Option<WaitSampleInput>,
+    ) -> Result<MachineStepOutcome, SmsMachineError> {
+        self.step_tstate_internal(constraints, wait_input, true)
+    }
+
+    /// Read-only variant retained for callers that must not commit RAM writes.
     pub fn step_read_only_tstate(
         &mut self,
         constraints: AdvanceConstraints,
         wait_input: Option<WaitSampleInput>,
+    ) -> Result<MachineStepOutcome, SmsMachineError> {
+        self.step_tstate_internal(constraints, wait_input, false)
+    }
+
+    fn step_tstate_internal(
+        &mut self,
+        constraints: AdvanceConstraints,
+        wait_input: Option<WaitSampleInput>,
+        allow_system_ram_write: bool,
     ) -> Result<MachineStepOutcome, SmsMachineError> {
         let action = self
             .bridge
@@ -226,13 +246,34 @@ impl SmsMachine {
             return Ok(MachineStepOutcome::InstructionBoundary { opcode });
         }
 
-        let (transaction_id, wait_required, sample_value, transaction_complete) = match action {
-            Z80Action::M1(pins) => {
-                let sample_value = if pins.phase == M1Phase::T4 {
-                    None
-                } else {
-                    match self.memory.read(pins.address) {
-                        BusRead::Driven(value) => pins.opcode_sample.then_some(value),
+        let (transaction_id, wait_required, sample_value, transaction_complete, memory_write) =
+            match action {
+                Z80Action::M1(pins) => {
+                    let sample_value = if pins.phase == M1Phase::T4 {
+                        None
+                    } else {
+                        match self.memory.read(pins.address) {
+                            BusRead::Driven(value) => pins.opcode_sample.then_some(value),
+                            BusRead::Unmapped => {
+                                return Ok(MachineStepOutcome::BlockUnresolved {
+                                    reason: MachineStepBlockReason::UnmappedMemory {
+                                        address: pins.address,
+                                    },
+                                });
+                            }
+                        }
+                    };
+                    (
+                        pins.transaction_id,
+                        pins.wait_sample,
+                        sample_value.map(|value| (true, value)),
+                        pins.phase == M1Phase::T4,
+                        None,
+                    )
+                }
+                Z80Action::MemoryRead(pins) => {
+                    let sample_value = match self.memory.read(pins.address) {
+                        BusRead::Driven(value) => pins.data_sample.then_some(value),
                         BusRead::Unmapped => {
                             return Ok(MachineStepOutcome::BlockUnresolved {
                                 reason: MachineStepBlockReason::UnmappedMemory {
@@ -240,50 +281,57 @@ impl SmsMachine {
                                 },
                             });
                         }
-                    }
-                };
-                (
-                    pins.transaction_id,
-                    pins.wait_sample,
-                    sample_value.map(|value| (true, value)),
-                    pins.phase == M1Phase::T4,
-                )
-            }
-            Z80Action::MemoryRead(pins) => {
-                let sample_value = match self.memory.read(pins.address) {
-                    BusRead::Driven(value) => pins.data_sample.then_some(value),
-                    BusRead::Unmapped => {
+                    };
+                    (
+                        pins.transaction_id,
+                        pins.wait_sample,
+                        sample_value.map(|value| (false, value)),
+                        pins.phase == MemoryReadPhase::T3 && pins.data_sample,
+                        None,
+                    )
+                }
+                Z80Action::MemoryWrite(pins) => {
+                    if !allow_system_ram_write {
                         return Ok(MachineStepOutcome::BlockUnresolved {
-                            reason: MachineStepBlockReason::UnmappedMemory {
-                                address: pins.address,
-                            },
+                            reason: MachineStepBlockReason::MemoryWriteEffectUnresolved,
                         });
                     }
-                };
-                (
-                    pins.transaction_id,
-                    pins.wait_sample,
-                    sample_value.map(|value| (false, value)),
-                    pins.phase == MemoryReadPhase::T3 && pins.data_sample,
-                )
-            }
-            Z80Action::MemoryWrite(_) => {
-                return Ok(MachineStepOutcome::BlockUnresolved {
-                    reason: MachineStepBlockReason::MemoryWriteEffectUnresolved,
-                });
-            }
-            Z80Action::IoRead(_) => {
-                return Ok(MachineStepOutcome::BlockUnresolved {
-                    reason: MachineStepBlockReason::IoReadDecodeUnresolved,
-                });
-            }
-            Z80Action::IoWrite(_) => {
-                return Ok(MachineStepOutcome::BlockUnresolved {
-                    reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
-                });
-            }
-            Z80Action::InstructionBoundary { .. } => unreachable!("handled above"),
-        };
+                    if pins.address < SYSTEM_RAM_START
+                        || pins.address > SYSTEM_RAM_MIRROR_END
+                        || !self.memory.memory_control().system_ram_enabled()
+                    {
+                        return Ok(MachineStepOutcome::BlockUnresolved {
+                            reason: MachineStepBlockReason::MemoryWriteTargetUnresolved,
+                        });
+                    }
+                    if pins.phase == MemoryWritePhase::T3 && !pins.commit_boundary {
+                        return Ok(MachineStepOutcome::BlockUnresolved {
+                            reason: MachineStepBlockReason::MemoryWriteTargetUnresolved,
+                        });
+                    }
+                    let Some(effect_id) = pins.transaction_id.checked_add(1) else {
+                        return Err(SmsMachineError::MemoryEffectIdExhausted);
+                    };
+                    (
+                        pins.transaction_id,
+                        pins.wait_sample,
+                        None,
+                        pins.phase == MemoryWritePhase::T3 && pins.commit_boundary,
+                        Some((pins.address, pins.data, effect_id)),
+                    )
+                }
+                Z80Action::IoRead(_) => {
+                    return Ok(MachineStepOutcome::BlockUnresolved {
+                        reason: MachineStepBlockReason::IoReadDecodeUnresolved,
+                    });
+                }
+                Z80Action::IoWrite(_) => {
+                    return Ok(MachineStepOutcome::BlockUnresolved {
+                        reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
+                    });
+                }
+                Z80Action::InstructionBoundary { .. } => unreachable!("handled above"),
+            };
 
         let wait_sample = if wait_required {
             let Some(input) = wait_input else {
@@ -364,6 +412,23 @@ impl SmsMachine {
                 input.memory_sample = Some(sample);
             }
         }
+        if let Some((address, value, effect_id)) = memory_write
+            && matches!(action, Z80Action::MemoryWrite(pins) if pins.commit_boundary)
+        {
+            // Existing software transaction-completion boundary; no physical
+            // WR edge or sub-T-state timing is inferred here.
+            let (bridge, memory) = (&mut self.bridge, &mut self.memory);
+            let receipt = bridge
+                .commit_write_infallible(grant, effect_id, || {
+                    let _ = memory.write(address, value);
+                })
+                .map_err(|error| match error {
+                    CommitError::Transaction(error) => SmsMachineError::MemoryCommit(error),
+                    CommitError::Effect(never) => match never {},
+                })?;
+            input.memory_commit = Some(receipt);
+        }
+
         self.bridge
             .complete_grant(grant, input)
             .map_err(SmsMachineError::Bridge)?;
@@ -420,6 +485,7 @@ pub enum MachineStepBlockReason {
     WaitSourceChanged,
     AutomaticTwNotApplicable,
     MemoryWriteEffectUnresolved,
+    MemoryWriteTargetUnresolved,
     IoReadDecodeUnresolved,
     IoWriteAuthorizationMissing,
 }
@@ -440,6 +506,8 @@ pub enum MachineStepOutcome {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SmsMachineError {
     Bridge(BridgeError),
+    MemoryCommit(TransactionError),
+    MemoryEffectIdExhausted,
     UnexpectedWaitInput,
     WaitSampleCounterOverflow,
 }
@@ -461,6 +529,7 @@ impl std::error::Error for SmsMachineError {}
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sun_bus_core::{EffectKind, EffectReversibility};
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
     use sun_device_contracts::DeviceRevision;
     use sun_sms_memory::{Cartridge, MemoryControl, SYSTEM_RAM_BYTES};
@@ -555,6 +624,31 @@ mod tests {
         };
         machine
             .step_read_only_tstate(
+                AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                wait_input,
+            )
+            .unwrap()
+    }
+
+    fn fixture_step_supported(machine: &mut SmsMachine) -> MachineStepOutcome {
+        let action = machine.bridge().cpu().next_action().unwrap();
+        let wait_input = match action {
+            Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            }),
+            Z80Action::MemoryRead(pins) if pins.wait_sample => Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            }),
+            Z80Action::MemoryWrite(pins) if pins.wait_sample => Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            }),
+            _ => None,
+        };
+        machine
+            .step_tstate(
                 AdvanceConstraints::new(MachineTime::from_ticks(100)),
                 wait_input,
             )
@@ -827,6 +921,114 @@ mod tests {
     }
 
     #[test]
+    fn system_ram_write_commits_only_at_the_memory_write_boundary() {
+        let registers = Z80Registers {
+            a: 0x5A,
+            hl: 0xC000,
+            ..Z80Registers::default()
+        };
+        let mut machine = synthetic_machine_with(vec![0x77], 0, registers);
+        machine.begin_instruction().unwrap();
+
+        for _ in 0..4 {
+            assert!(matches!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::TStateCompleted { .. }
+            ));
+        }
+        let transaction_id = match machine.bridge().cpu().next_action().unwrap() {
+            Z80Action::MemoryWrite(pins) => pins.transaction_id,
+            other => panic!("expected memory write, got {other:?}"),
+        };
+
+        assert!(matches!(
+            fixture_step_supported(&mut machine),
+            MachineStepOutcome::TStateCompleted { .. }
+        ));
+        assert_eq!(machine.memory().read(0xC000), BusRead::Driven(0));
+
+        assert!(matches!(
+            fixture_step_supported(&mut machine),
+            MachineStepOutcome::TStateCompleted { .. }
+        ));
+        assert_eq!(machine.memory().read(0xC000), BusRead::Driven(0));
+
+        assert!(matches!(
+            fixture_step_supported(&mut machine),
+            MachineStepOutcome::TStateCompleted { .. }
+        ));
+        assert_eq!(
+            fixture_step_supported(&mut machine),
+            MachineStepOutcome::InstructionBoundary { opcode: 0x77 }
+        );
+        assert_eq!(machine.acknowledge_instruction_boundary(), Ok(0x77));
+        assert_eq!(machine.memory().read(0xC000), BusRead::Driven(0x5A));
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(7));
+
+        let terminal = machine.bridge().adapter().snapshot().terminal.unwrap();
+        assert!(terminal.is_committed(0));
+        assert_eq!(terminal.commit_effect_id(0), Some(transaction_id + 1));
+        assert_eq!(
+            terminal
+                .descriptor()
+                .effect_reversibility(EffectKind::Commit, 0),
+            Some(EffectReversibility::Unknown)
+        );
+    }
+
+    #[test]
+    fn mapper_register_write_is_blocked_before_time_advance() {
+        let registers = Z80Registers {
+            a: 0x5A,
+            hl: 0xFFFC,
+            ..Z80Registers::default()
+        };
+        let mut machine = synthetic_machine_with(vec![0x77], 0, registers);
+        machine.begin_instruction().unwrap();
+        for _ in 0..4 {
+            assert!(matches!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::TStateCompleted { .. }
+            ));
+        }
+        let before = machine.current_time();
+
+        assert_eq!(
+            fixture_step_supported(&mut machine),
+            MachineStepOutcome::BlockUnresolved {
+                reason: MachineStepBlockReason::MemoryWriteTargetUnresolved,
+            }
+        );
+        assert_eq!(machine.current_time(), before);
+    }
+
+    #[test]
+    fn disabled_system_ram_write_is_blocked_before_time_advance() {
+        let registers = Z80Registers {
+            a: 0x5A,
+            hl: 0xC000,
+            ..Z80Registers::default()
+        };
+        let mut machine = synthetic_machine_with(vec![0x77], 0x10, registers);
+        machine.begin_instruction().unwrap();
+        for _ in 0..4 {
+            assert!(matches!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::TStateCompleted { .. }
+            ));
+        }
+        let before = machine.current_time();
+
+        assert_eq!(
+            fixture_step_supported(&mut machine),
+            MachineStepOutcome::BlockUnresolved {
+                reason: MachineStepBlockReason::MemoryWriteTargetUnresolved,
+            }
+        );
+        assert_eq!(machine.current_time(), before);
+    }
+
+    #[test]
     fn io_writes_remain_blocked_before_the_io_cycle_advances() {
         let registers = Z80Registers {
             a: 0x66,
@@ -836,14 +1038,14 @@ mod tests {
         machine.begin_instruction().unwrap();
         for _ in 0..7 {
             assert!(matches!(
-                fixture_step(&mut machine),
+                fixture_step_supported(&mut machine),
                 MachineStepOutcome::TStateCompleted { .. }
             ));
         }
         let before = machine.current_time();
 
         assert_eq!(
-            fixture_step(&mut machine),
+            fixture_step_supported(&mut machine),
             MachineStepOutcome::BlockUnresolved {
                 reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
             }
@@ -861,7 +1063,7 @@ mod tests {
         machine.begin_instruction().unwrap();
         for _ in 0..7 {
             assert!(matches!(
-                fixture_step(&mut machine),
+                fixture_step_supported(&mut machine),
                 MachineStepOutcome::TStateCompleted { .. }
             ));
         }
