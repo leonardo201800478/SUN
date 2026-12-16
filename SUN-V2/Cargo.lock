@@ -25,6 +25,10 @@ name = "sun-chronos-time"
 version = "0.1.0"
 
 [[package]]
+name = "sun-device-contracts"
+version = "0.1.0"
+
+[[package]]
 name = "sun-observability"
 version = "0.1.0"
 
