@@ -26,6 +26,9 @@ pub(crate) use watermark_closure::{SyntheticClosureFixture, issue_synthetic_clos
 mod watermark_candidate;
 pub use watermark_candidate::*;
 
+mod watermark_preflight;
+pub use watermark_preflight::*;
+
 mod deadline;
 pub use deadline::*;
 
