@@ -20,7 +20,7 @@ use sun_device_contracts::{DeviceIdentity, ProfileIdentity};
 #[cfg(test)]
 use sun_device_contracts::{
     CompatibilityBoundary, EvidenceClass as DeviceEvidenceClass, IoCommitAuthorization,
-    IoCommitRendezvous, IoDirection, IoOperationId, PortMatch,
+    IoCommitRendezvous, IoDirection, PortMatch,
 };
 use sun_sms_memory::{BusRead, SYSTEM_RAM_MIRROR_END, SYSTEM_RAM_START, SmsMemory};
 use sun_sms_psg::SmsPsg;
@@ -307,6 +307,7 @@ impl SmsMachine {
                         pins.wait_sample,
                         sample_value.map(|value| (false, value)),
                         pins.phase == MemoryReadPhase::T3 && pins.data_sample,
+                        None,
                         None,
                     )
                 }
@@ -709,6 +710,15 @@ mod tests {
         memory_control: u8,
         registers: Z80Registers,
     ) -> SmsMachine {
+        synthetic_machine_with_context(rom, memory_control, registers, context())
+    }
+
+    fn synthetic_machine_with_context(
+        rom: Vec<u8>,
+        memory_control: u8,
+        registers: Z80Registers,
+        machine_context: SmsMachineContext,
+    ) -> SmsMachine {
         // 1:1 is an explicit synthetic test ratio, not an SMS hardware claim.
         let ratio = ClockRatio::new(1, 1).unwrap();
         let clock = ClockDomain::new(ratio, MachineTime::ZERO);
@@ -752,7 +762,53 @@ mod tests {
         })
         .unwrap();
 
-        SmsMachine::new(context(), clock, registers, memory, vdp, psg)
+        SmsMachine::new(machine_context, clock, registers, memory, vdp, psg)
+    }
+
+    fn context_with_exact_test_device() -> SmsMachineContext {
+        // Exact(1) is a synthetic contract identity required by the test token;
+        // it does not identify or claim a physical 315-5124 silicon revision.
+        SmsMachineContext::new(
+            ProfileIdentity::new("sms1-japan", 1, 1).unwrap(),
+            DeviceModelIdentity::new("sms1-device-model", 1, 1).unwrap(),
+            DeviceIdentity::new("sms1", DeviceRevision::Exact(1)).unwrap(),
+            7,
+            3,
+        )
+        .unwrap()
+    }
+
+    fn n02_test_authorization(
+        context: SmsMachineContext,
+        operation: &'static str,
+        port: u16,
+        owner_id: u64,
+    ) -> IoCommitAuthorization {
+        let selector = IoCommitAuthorizationSelector::new(
+            context.profile(),
+            context.hardware(),
+            IoOperationId::new(operation).unwrap(),
+            PortMatch::new(port, u16::MAX).unwrap(),
+            IoDirection::Write,
+        );
+        IoCommitAuthorization::test_fixture(
+            selector,
+            TestEvidence {
+                digest: [
+                    0x6c, 0x7d, 0x2c, 0x6f, 0xac, 0xd0, 0xbc, 0xe9, 0xc0, 0xc7, 0x77, 0xca,
+                    0xab, 0xd5, 0x88, 0x57, 0xf7, 0xd3, 0xad, 0x7f, 0x64, 0xc3, 0x0f, 0xfb,
+                    0x90, 0x41, 0x31, 0xf9, 0xc7, 0xa3, 0x9d, 0x66,
+                ],
+                class: DeviceEvidenceClass::Observation,
+                source_locator:
+                    "SUN-V2/docs/temporal-core/R4_N02_SOFTWARE_COMPATIBILITY_DISPOSITION_20261214.md",
+                source_revision: "R4-N02; Gearsystem 3.9.27; Mesen2 2.1.1; ares v148",
+                observation_scenario:
+                    Some("N02 SMS1 Tone-0 volume-latch/DATA 12T; exact byte and port fixture"),
+                owner_id,
+            },
+        )
+        .unwrap()
     }
 
     fn synthetic_machine() -> SmsMachine {
@@ -792,6 +848,10 @@ mod tests {
                 asserted: false,
             }),
             Z80Action::MemoryWrite(pins) if pins.wait_sample => Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            }),
+            Z80Action::IoWrite(pins) if pins.wait_sample => Some(WaitSampleInput {
                 source: WaitSource::Fixture,
                 asserted: false,
             }),
@@ -1201,6 +1261,271 @@ mod tests {
             }
         );
         assert_eq!(machine.current_time(), before);
+    }
+
+    #[test]
+    fn psg_io_write_without_fixture_authorization_blocks_before_t1() {
+        let context = context_with_exact_test_device();
+        let mut machine = synthetic_machine_with_context(
+            vec![0xD3, 0x7F],
+            0,
+            Z80Registers {
+                a: 0x9F,
+                ..Z80Registers::default()
+            },
+            context,
+        );
+        machine.begin_instruction().unwrap();
+        for _ in 0..7 {
+            assert!(matches!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::TStateCompleted { .. }
+            ));
+        }
+        let before_time = machine.current_time();
+        let before_psg = machine.psg().snapshot();
+        assert!(matches!(
+            machine.bridge().cpu().next_action().unwrap(),
+            Z80Action::IoWrite(pins)
+                if pins.phase == sun_z80_core::IoCyclePhase::T1
+                    && pins.port_address == 0x9F7F
+                    && pins.data == 0x9F
+        ));
+
+        assert_eq!(
+            fixture_step_supported(&mut machine),
+            MachineStepOutcome::BlockUnresolved {
+                reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
+            }
+        );
+        assert_eq!(machine.current_time(), before_time);
+        assert_eq!(machine.psg().snapshot(), before_psg);
+    }
+
+    #[test]
+    fn mismatched_psg_fixture_authorization_is_rejected_before_t1() {
+        let context = context_with_exact_test_device();
+        let mut machine = synthetic_machine_with_context(
+            vec![0xD3, 0x7F],
+            0,
+            Z80Registers {
+                a: 0x9F,
+                ..Z80Registers::default()
+            },
+            context,
+        );
+        let authorization = n02_test_authorization(
+            context,
+            "sms1.psg.n02.tone0-volume-latch",
+            0x9F7F,
+            context.z80_owner() + 1,
+        );
+        assert_eq!(
+            machine.set_test_io_commit_authorization(authorization),
+            Err(SmsMachineError::IoAuthorizationContextMismatch)
+        );
+        machine.begin_instruction().unwrap();
+        for _ in 0..7 {
+            fixture_step_supported(&mut machine);
+        }
+        let before_time = machine.current_time();
+        assert_eq!(
+            fixture_step_supported(&mut machine),
+            MachineStepOutcome::BlockUnresolved {
+                reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
+            }
+        );
+        assert_eq!(machine.current_time(), before_time);
+    }
+
+    #[test]
+    fn psg_n02_latch_write_commits_once_at_cpu_bridge_completion() {
+        let context = context_with_exact_test_device();
+        let mut machine = synthetic_machine_with_context(
+            vec![0xD3, 0x7F, 0xD3, 0x7F],
+            0,
+            Z80Registers {
+                a: 0x9F,
+                ..Z80Registers::default()
+            },
+            context,
+        );
+        let authorization = n02_test_authorization(
+            context,
+            "sms1.psg.n02.tone0-volume-latch",
+            0x9F7F,
+            context.z80_owner(),
+        );
+        machine
+            .set_test_io_commit_authorization(authorization)
+            .unwrap();
+        machine.begin_instruction().unwrap();
+
+        for _ in 0..7 {
+            assert!(matches!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::TStateCompleted { .. }
+            ));
+        }
+        let transaction_id = match machine.bridge().cpu().next_action().unwrap() {
+            Z80Action::IoWrite(pins)
+                if pins.phase == sun_z80_core::IoCyclePhase::T1
+                    && pins.port_address == 0x9F7F
+                    && pins.data == 0x9F =>
+            {
+                pins.transaction_id
+            }
+            other => panic!("expected authorized PSG I/O write T1, got {other:?}"),
+        };
+
+        for _ in 0..3 {
+            assert!(matches!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::TStateCompleted {
+                    action: Z80Action::IoWrite(_),
+                    ..
+                }
+            ));
+            assert_eq!(machine.psg().latched_register(), 0);
+        }
+        assert!(matches!(
+            machine.bridge().cpu().next_action().unwrap(),
+            Z80Action::IoWrite(pins)
+                if pins.phase == sun_z80_core::IoCyclePhase::T3
+                    && pins.device_commit_pending
+        ));
+        assert!(matches!(
+            fixture_step_supported(&mut machine),
+            MachineStepOutcome::TStateCompleted {
+                action: Z80Action::IoWrite(_),
+                ..
+            }
+        ));
+        assert_eq!(machine.psg().latched_register(), 1);
+        assert_eq!(
+            machine.acknowledge_instruction_boundary(),
+            Ok(0xD3)
+        );
+
+        let terminal = machine.bridge().adapter().snapshot().terminal.unwrap();
+        assert!(terminal.is_committed(0));
+        assert_eq!(terminal.commit_effect_id(0), Some(transaction_id + 1));
+        assert_eq!(
+            terminal
+                .descriptor()
+                .effect_reversibility(EffectKind::Commit, 0),
+            Some(EffectReversibility::Unknown)
+        );
+
+        machine.begin_instruction().unwrap();
+        for _ in 0..7 {
+            assert!(matches!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::TStateCompleted { .. }
+            ));
+        }
+        let before_second_write = machine.current_time();
+        assert_eq!(
+            fixture_step_supported(&mut machine),
+            MachineStepOutcome::BlockUnresolved {
+                reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
+            }
+        );
+        assert_eq!(machine.current_time(), before_second_write);
+        assert_eq!(machine.psg().latched_register(), 1);
+    }
+
+    #[test]
+    fn psg_n02_data_continuation_requires_volume_latch_and_exact_byte_port() {
+        let context = context_with_exact_test_device();
+        let mut machine = synthetic_machine_with_context(
+            vec![0xD3, 0x7F],
+            0,
+            Z80Registers {
+                a: 0x05,
+                ..Z80Registers::default()
+            },
+            context,
+        );
+        let mut psg_state = machine.psg().snapshot();
+        psg_state.latched_register = 1;
+        machine.psg.restore(psg_state).unwrap();
+
+        let authorization = n02_test_authorization(
+            context,
+            "sms1.psg.n02.tone0-volume-data",
+            0x057F,
+            context.z80_owner(),
+        );
+        machine
+            .set_test_io_commit_authorization(authorization)
+            .unwrap();
+        machine.begin_instruction().unwrap();
+        for _ in 0..7 {
+            fixture_step_supported(&mut machine);
+        }
+
+        for _ in 0..3 {
+            assert!(matches!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::TStateCompleted {
+                    action: Z80Action::IoWrite(_),
+                    ..
+                }
+            ));
+            assert_eq!(machine.psg().attenuation()[0], 15);
+        }
+        assert!(matches!(
+            fixture_step_supported(&mut machine),
+            MachineStepOutcome::TStateCompleted {
+                action: Z80Action::IoWrite(_),
+                ..
+            }
+        ));
+        assert_eq!(machine.psg().attenuation()[0], 5);
+        assert_eq!(machine.acknowledge_instruction_boundary(), Ok(0xD3));
+    }
+
+    #[test]
+    fn read_only_stepper_keeps_psg_io_write_blocked_even_with_fixture_token() {
+        let context = context_with_exact_test_device();
+        let mut machine = synthetic_machine_with_context(
+            vec![0xD3, 0x7F],
+            0,
+            Z80Registers {
+                a: 0x9F,
+                ..Z80Registers::default()
+            },
+            context,
+        );
+        let authorization = n02_test_authorization(
+            context,
+            "sms1.psg.n02.tone0-volume-latch",
+            0x9F7F,
+            context.z80_owner(),
+        );
+        machine
+            .set_test_io_commit_authorization(authorization)
+            .unwrap();
+        machine.begin_instruction().unwrap();
+        for _ in 0..7 {
+            fixture_step_supported(&mut machine);
+        }
+        let before_time = machine.current_time();
+
+        assert_eq!(
+            machine
+                .step_read_only_tstate(
+                    AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                    None,
+                )
+                .unwrap(),
+            MachineStepOutcome::BlockUnresolved {
+                reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
+            }
+        );
+        assert_eq!(machine.current_time(), before_time);
+        assert_eq!(machine.psg().latched_register(), 0);
     }
 
     #[test]
