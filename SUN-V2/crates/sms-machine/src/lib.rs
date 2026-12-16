@@ -260,23 +260,16 @@ impl SmsMachine {
             return Ok(MachineStepOutcome::InstructionBoundary { opcode });
         }
 
-        let (
+        let StepActionPlan {
             transaction_id,
             wait_required,
             sample_value,
             transaction_complete,
             memory_write,
-            _io_write,
-        ): (
-            u64,
-            bool,
-            Option<(bool, u8)>,
-            bool,
-            Option<(u16, u8, u64)>,
-            Option<(u8, u64)>,
-        ) = match action {
+            io_write: _io_write,
+        } = match action {
             Z80Action::M1(pins) => {
-                let sample_value: Option<u8> = if pins.phase == M1Phase::T4 {
+                let sample_value = if pins.phase == M1Phase::T4 {
                     None
                 } else {
                     match self.memory.read(pins.address) {
@@ -290,14 +283,14 @@ impl SmsMachine {
                         }
                     }
                 };
-                (
-                    pins.transaction_id,
-                    pins.wait_sample,
-                    sample_value.map(|value| (true, value)),
-                    pins.phase == M1Phase::T4,
-                    None,
-                    None,
-                )
+                StepActionPlan {
+                    transaction_id: pins.transaction_id,
+                    wait_required: pins.wait_sample,
+                    sample_value: sample_value.map(|value| (true, value)),
+                    transaction_complete: pins.phase == M1Phase::T4,
+                    memory_write: None,
+                    io_write: None,
+                }
             }
             Z80Action::MemoryRead(pins) => {
                 let sample_value = match self.memory.read(pins.address) {
@@ -310,14 +303,14 @@ impl SmsMachine {
                         });
                     }
                 };
-                (
-                    pins.transaction_id,
-                    pins.wait_sample,
-                    sample_value.map(|value| (false, value)),
-                    pins.phase == MemoryReadPhase::T3 && pins.data_sample,
-                    None,
-                    None,
-                )
+                StepActionPlan {
+                    transaction_id: pins.transaction_id,
+                    wait_required: pins.wait_sample,
+                    sample_value: sample_value.map(|value| (false, value)),
+                    transaction_complete: pins.phase == MemoryReadPhase::T3 && pins.data_sample,
+                    memory_write: None,
+                    io_write: None,
+                }
             }
             Z80Action::MemoryWrite(pins) => {
                 if !allow_system_ram_write {
@@ -341,22 +334,22 @@ impl SmsMachine {
                 let Some(effect_id) = pins.transaction_id.checked_add(1) else {
                     return Err(SmsMachineError::MemoryEffectIdExhausted);
                 };
-                (
-                    pins.transaction_id,
-                    pins.wait_sample,
-                    None,
-                    pins.phase == MemoryWritePhase::T3 && pins.commit_boundary,
-                    Some((pins.address, pins.data, effect_id)),
-                    None,
-                )
+                StepActionPlan {
+                    transaction_id: pins.transaction_id,
+                    wait_required: pins.wait_sample,
+                    sample_value: None,
+                    transaction_complete: pins.phase == MemoryWritePhase::T3 && pins.commit_boundary,
+                    memory_write: Some((pins.address, pins.data, effect_id)),
+                    io_write: None,
+                }
             }
             Z80Action::IoRead(_) => {
                 return Ok(MachineStepOutcome::BlockUnresolved {
                     reason: MachineStepBlockReason::IoReadDecodeUnresolved,
                 });
             }
-            // This arm exists only in unit-test builds. The current Z80
-            // subset drives OUT (n),A; it does not replay N02 OUT (C),r.
+            // This arm exists only in unit-test builds. The current Z80 subset
+            // drives OUT (n),A; it does not replay N02 OUT (C),r.
             #[cfg(test)]
             Z80Action::IoWrite(pins) => {
                 if !_allow_io_write || !self.test_io_write_is_authorized(pins) {
@@ -367,14 +360,14 @@ impl SmsMachine {
                 let Some(effect_id) = pins.transaction_id.checked_add(1) else {
                     return Err(SmsMachineError::PsgEffectIdExhausted);
                 };
-                (
-                    pins.transaction_id,
-                    pins.wait_sample,
-                    None,
-                    pins.device_commit_pending,
-                    None,
-                    Some((pins.data, effect_id)),
-                )
+                StepActionPlan {
+                    transaction_id: pins.transaction_id,
+                    wait_required: pins.wait_sample,
+                    sample_value: None,
+                    transaction_complete: pins.device_commit_pending,
+                    memory_write: None,
+                    io_write: Some((pins.data, effect_id)),
+                }
             }
             #[cfg(not(test))]
             Z80Action::IoWrite(_) => {
@@ -614,6 +607,16 @@ impl SmsMachine {
 pub struct WaitSampleInput {
     pub source: WaitSource,
     pub asserted: bool,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct StepActionPlan {
+    transaction_id: u64,
+    wait_required: bool,
+    sample_value: Option<(bool, u8)>,
+    transaction_complete: bool,
+    memory_write: Option<(u16, u8, u64)>,
+    io_write: Option<(u8, u64)>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
