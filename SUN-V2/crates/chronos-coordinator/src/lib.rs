@@ -11,6 +11,9 @@
 mod admission;
 pub use admission::*;
 
+mod admission_profile;
+pub use admission_profile::*;
+
 mod deadline;
 pub use deadline::*;
 
