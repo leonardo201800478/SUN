@@ -50,6 +50,8 @@ dependencies = [
 name = "sun-sms-machine"
 version = "0.1.0"
 dependencies = [
+ "sun-chronos-coordinator",
+ "sun-bus-core",
  "sun-chronos-time",
  "sun-device-contracts",
  "sun-sms-memory",
