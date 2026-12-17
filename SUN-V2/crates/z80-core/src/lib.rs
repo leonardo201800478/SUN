@@ -4590,6 +4590,63 @@ mod tests {
     }
 
     #[test]
+    fn architectural_extension_survives_mid_wait_restore_with_identical_continuation() {
+        let architectural_state = architectural_state_fixture();
+        let mut uninterrupted = Z80::new_with_identity_and_architectural_state(
+            Z80Registers {
+                pc: 0x4567,
+                i: 0x12,
+                r: 0xFE,
+                ..Z80Registers::default()
+            },
+            architectural_state,
+            1,
+            1,
+        );
+
+        let id = uninterrupted.begin_instruction().unwrap();
+        uninterrupted
+            .complete_m1_tstate(Z80TStateInput::default())
+            .unwrap();
+        uninterrupted
+            .complete_m1_tstate(wait(id, 0, WaitBoundary::T2Falling, true))
+            .unwrap();
+        uninterrupted
+            .complete_m1_tstate(wait(id, 1, WaitBoundary::TwFalling, true))
+            .unwrap();
+
+        let mut resumed = Z80::restore(uninterrupted.snapshot()).unwrap();
+        assert_eq!(resumed.architectural_state(), architectural_state);
+        assert_eq!(resumed.snapshot(), uninterrupted.snapshot());
+        assert_eq!(resumed.next_action(), uninterrupted.next_action());
+
+        uninterrupted
+            .complete_m1_tstate(wait(id, 2, WaitBoundary::TwFalling, false))
+            .unwrap();
+        resumed
+            .complete_m1_tstate(wait(id, 2, WaitBoundary::TwFalling, false))
+            .unwrap();
+        assert_eq!(resumed.snapshot(), uninterrupted.snapshot());
+        assert_eq!(resumed.next_action(), uninterrupted.next_action());
+
+        uninterrupted.complete_m1_tstate(opcode(id, 0x00)).unwrap();
+        resumed.complete_m1_tstate(opcode(id, 0x00)).unwrap();
+        assert_eq!(resumed.snapshot(), uninterrupted.snapshot());
+        assert_eq!(resumed.next_action(), uninterrupted.next_action());
+
+        uninterrupted
+            .complete_m1_tstate(Z80TStateInput::default())
+            .unwrap();
+        resumed
+            .complete_m1_tstate(Z80TStateInput::default())
+            .unwrap();
+
+        assert_eq!(resumed.snapshot(), uninterrupted.snapshot());
+        assert_eq!(resumed.registers(), uninterrupted.registers());
+        assert_eq!(resumed.architectural_state(), architectural_state);
+    }
+
+    #[test]
     fn restore_rejects_unsupported_z80_snapshot_version() {
         let mut snapshot = Z80::new(Z80Registers::default()).snapshot();
         snapshot.version = Z80_SNAPSHOT_VERSION + 1;
