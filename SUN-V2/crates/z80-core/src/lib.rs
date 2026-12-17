@@ -750,7 +750,7 @@ impl Z80 {
     /// unchanged, but the granted common-time interval has already elapsed: the
     /// coordinator must stop/fault the machine and must not replay that grant.
     /// The opcode is sampled only at T3; PC/R are committed at T4.
-    /// Register-register LD r,r' commits its transfer at M1 T4 without a memory M-cycle.
+    /// Register-register LD, documented ALU register-source, and INC/DEC register forms commit at M1 T4 without an additional memory M-cycle.
     /// Implemented instructions remain an explicit subset; unsupported opcodes fault.
     pub fn complete_m1_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
         let Execution::M1(mut m1) = self.execution else {
