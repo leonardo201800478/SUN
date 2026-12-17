@@ -714,8 +714,7 @@ mod tests {
         IoCommitAuthorization, IoCommitAuthorizationSelector, IoCommitRuntimeIdentity, IoDirection,
         IoOperationId, IoReadAuthorization, IoReadAuthorizationSelector, IoReadDriveDisposition,
         IoReadEffectDisposition, IoReadEffectId, IoReadOperationContract, IoReadSampleBoundary,
-        PortMatch,
-        ProfileIdentity, SoftwareDeviceModelIdentity, TestEvidence,
+        PortMatch, ProfileIdentity, SoftwareDeviceModelIdentity, TestEvidence,
     };
     use sun_z80_core::{
         IoCyclePhase, IoReadPins, IoWritePins, M1Phase, M1Pins, MemoryWritePhase, Z80, Z80Action,
@@ -924,12 +923,8 @@ mod tests {
             data_sample: false,
         });
         let mut adapter = Z80BusAdapter::new(0x71, 4);
-        let authorization = io_read_authorization(
-            0x71,
-            4,
-            0xA5BE,
-            IoReadEffectDisposition::NoStateMutation,
-        );
+        let authorization =
+            io_read_authorization(0x71, 4, 0xA5BE, IoReadEffectDisposition::NoStateMutation);
         let key = adapter
             .admit_action_with_io_read_authorization(action, Some(authorization))
             .unwrap();
