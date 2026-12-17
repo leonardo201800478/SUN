@@ -847,7 +847,7 @@ A árvore já contém:
 Limites que continuam bloqueando uma máquina executável:
 - o Z80 implementa um subconjunto explícito de instruções; opcodes não suportados faultam;
 - estado arquitetural Z80 ainda não é completo (incluindo F/AF, bancos alternativos, IX/IY e estado de interrupções);
-- `SmsMachine` não oferece ainda execução integrada de programa/cartucho: mapper writes, I/O de produção e operações VDP/PSG continuam bloqueados;
+- ainda não existe runtime capaz de executar jogos: há fetch/leitura de memória no stepping, mas a CPU suporta apenas um subconjunto explícito; mapper writes, I/O de produção e operações VDP/PSG continuam bloqueados;
 - o registry de produção para autorizações I/O permanece vazio; `IoRead` e `IoWrite` sem capability exata permanecem `BlockUnresolved`;
 - VDP e PSG ainda não avançam sob CHRONOS na composição SMS; nenhum ratio/fase deve ser escolhido por conveniência;
 - snapshot/replay composto, diferencial de gameplay, performance integrada e host lifecycle ainda não foram aprovados.
