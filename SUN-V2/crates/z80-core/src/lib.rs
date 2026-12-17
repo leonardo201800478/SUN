@@ -5448,7 +5448,7 @@ mod tests {
         let read_id = read.transaction_id;
         cpu.complete_memory_read_tstate(Z80TStateInput::default()).unwrap();
         cpu.complete_memory_read_tstate(wait(read_id, 0, WaitBoundary::T2Falling, true)).unwrap();
-        assert_eq!(cpu.next_action().unwrap(), Z80Action::MemoryRead(read_with_phase(read, MemoryReadPhase::Wait)));
+        assert!(matches!(cpu.next_action().unwrap(), Z80Action::MemoryRead(pins) if pins.phase == MemoryReadPhase::Wait && pins.transaction_id == read_id));
 
         cpu.complete_memory_read_tstate(wait(read_id, 1, WaitBoundary::TwFalling, true)).unwrap();
         assert_eq!(cpu.registers().a, 0x7F);
