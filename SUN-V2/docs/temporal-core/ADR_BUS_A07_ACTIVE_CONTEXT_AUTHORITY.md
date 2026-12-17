@@ -173,9 +173,9 @@ Se a implementação exigir que bus-core conheça tipos do coordinator ou que co
 ## 9. Critérios de aceitação da ADR e da implementação subsequente
 
 ### Aceitação arquitetural
-- [ ] Responsável aceita explicitamente a alternativa C e as definições de owner/generation.
-- [ ] Revisão técnica final registra dependências, superfície pública e limites de UNKNOWN.
-- [ ] PR #1792 é reconciliada com a decisão; nenhuma implementação concorrente de autoridade é integrada.
+- [x] Responsável aceita explicitamente a alternativa C e as definições de owner/generation — aceite registrado na seção 10 e integrado pela PR #1793 (merge SHA `5489cec7abb0e5e76dda0e3a0d78ed734c2ff420`).
+- [x] Revisão técnica final registra dependências, superfície pública e limites de UNKNOWN — revisão técnica do assistente/responsável registrada nesta reconciliação em 17/12/2026, confrontando a ADR com o código de `device-contracts`, `sms-machine`, `bus-core`, adapter e bridge na baseline `3119520f5a31c0fe47e6e2a498af004e8ed0e3bd` e PR #1794 HEAD `0f4424ed139bb54818208cfb949dc1af9b45bf49`. O projeto é solo e a política vigente permite revisão responsável/assistente; isto não é uma revisão independente de terceiro.
+- [x] PR #1792 é reconciliada com a decisão; nenhuma implementação concorrente de autoridade é integrada — PR #1792 foi encerrada como supersedida, sem merge; a alternativa C foi integrada pela PR #1793.
 
 ### Resolver/contexto — incremento posterior e separado
 - [ ] Ausência de contexto/admission, profile mismatch, model mismatch e hardware mismatch bloqueiam antes de T1.
