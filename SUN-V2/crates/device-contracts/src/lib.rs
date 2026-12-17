@@ -661,6 +661,16 @@ impl IoCommitAuthorization {
         self.claims.selector.software_model
     }
 
+    /// Structured physical identity carried by this exact authorization.
+    pub const fn sms_hardware_profile(self) -> Option<SmsHardwareProfileIdentity> {
+        self.claims.selector.sms_hardware_profile
+    }
+
+    /// Operation-local physical identity requirements carried by this authorization.
+    pub const fn hardware_requirements(self) -> Option<HardwareIdentityRequirements> {
+        self.claims.selector.hardware_requirements
+    }
+
     /// Check selector dimensions available to a bus transaction. The machine
     /// owner must separately compare the exact active profile and device.
     pub const fn authorizes_port_write(self, port_address: u16) -> bool {
