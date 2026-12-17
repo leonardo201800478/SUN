@@ -571,6 +571,11 @@ impl SmsMachine {
                     reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
                 });
             }
+            GrantDecision::BlockedIoReadAuthorization { .. } => {
+                return Ok(MachineStepOutcome::BlockUnresolved {
+                    reason: MachineStepBlockReason::IoReadAuthorizationMissing,
+                });
+            }
         };
 
         let mut input = Z80TStateInput::default();
@@ -770,6 +775,7 @@ pub enum MachineStepBlockReason {
     MemoryWriteEffectUnresolved,
     MemoryWriteTargetUnresolved,
     IoReadDecodeUnresolved,
+    IoReadAuthorizationMissing,
     IoWriteAuthorizationMissing,
 }
 
