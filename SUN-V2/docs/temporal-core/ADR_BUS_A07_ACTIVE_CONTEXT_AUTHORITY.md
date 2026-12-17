@@ -178,17 +178,17 @@ Se a implementação exigir que bus-core conheça tipos do coordinator ou que co
 - [x] PR #1792 é reconciliada com a decisão; nenhuma implementação concorrente de autoridade é integrada — PR #1792 foi encerrada como supersedida, sem merge; a alternativa C foi integrada pela PR #1793.
 
 ### Resolver/contexto — incremento posterior e separado
-- [ ] Ausência de contexto/admission, profile mismatch, model mismatch e hardware mismatch bloqueiam antes de T1.
-- [ ] Hardware revision UNKNOWN bloqueia; nenhuma revisão sintética chega ao registry de produção.
-- [ ] Operation ID, port, direção ou evidence digest fora do escopo bloqueiam.
-- [ ] Owner divergente e generation obsoleta bloqueiam antes de avanço temporal e sem mutação de CPU, adapter, ledger ou dispositivo.
-- [ ] Token ausente/mismatched permanece `BlockUnresolved`.
-- [ ] Retry idêntico preserva token/owner/generation e não reaplica o efeito; descritor divergente é conflito não-mutante.
-- [ ] Capability e generation são preservadas pela identidade transacional e por snapshots já suportados.
-- [ ] DeviceIoCommit não entra em A(E) e não cria W ou clock mapping.
-- [ ] Fixtures test-only permanecem não-default; registry de produção permanece vazio nesta etapa.
-- [ ] Somente as duas operações PSG N02 podem ser consideradas no primeiro incremento; VDP permanece etapa separada.
-- [ ] `cargo fmt`, Clippy `-D warnings`, testes do workspace, Release, `git diff --check`, revisão técnica e checks aplicáveis passam no HEAD exato. SKIPPED não é PASS.
+- [x] Ausência de contexto/admission, profile mismatch, model mismatch e hardware mismatch bloqueiam antes de T1 — `missing_active_context_is_rejected`, `incompatible_profile_or_device_context_is_rejected` e resolver contextual.
+- [x] Hardware revision UNKNOWN bloqueia; nenhuma revisão sintética chega ao registry de produção — `structured_unknown_hardware_identity_blocks_io_authorization`; registry de produção continua vazio.
+- [x] Operation ID, port, direção ou evidence digest fora do escopo bloqueiam — selector exato, validação de direção e resolução exclusivamente por igualdade com registro imutável; sem registro aceito, retorna `Blocked`.
+- [x] Owner divergente e generation obsoleta bloqueiam antes de avanço temporal e sem mutação de CPU, adapter, ledger ou dispositivo — validação no `bus-core` e testes de mismatch de owner/generation antes de T1.
+- [x] Token ausente/mismatched permanece `BlockUnresolved` — `io_writes_remain_blocked_before_the_io_cycle_advances`, `psg_io_write_without_fixture_authorization_blocks_before_t1` e testes do adapter.
+- [x] Retry idêntico preserva token/owner/generation e não reaplica o efeito; descritor divergente é conflito não-mutante — testes de exactly-once, descriptor/retry e restore no `bus-core`/adapter.
+- [x] Capability e generation são preservadas pela identidade transacional e por snapshots já suportados — `io_write_requires_typed_authorization_and_commits_exactly_once_after_restore` e snapshots terminais.
+- [x] DeviceIoCommit não entra em A(E) e não cria W ou clock mapping — separação explícita entre autoridade I/O de `sun-device-contracts` e autoridade temporal CHRONOS.
+- [x] Fixtures test-only permanecem não-default; registry de produção permanece vazio nesta etapa — feature `test-fixtures` não-default e `PRODUCTION_REGISTRY` vazio.
+- [x] Somente as duas operações PSG N02 podem ser consideradas no primeiro incremento; VDP permanece etapa separada — sem entrada de produção; PSG N02 segue test-only e VDP separado.
+- [x] `cargo fmt`, Clippy `-D warnings`, testes do workspace, Release, `git diff --check`, revisão técnica e checks aplicáveis passaram no HEAD exato da PR #1794. CI #14738 / run [49942249042](https://github.com/leonardo201800478/SUN/actions/runs/49942249042) SUCCESS; pós-merge [#49942457339](https://github.com/leonardo201800478/SUN/actions/runs/49942457339) SUCCESS. SKIPPED não é PASS.
 
 ## 10. Aceitação do responsável
 
