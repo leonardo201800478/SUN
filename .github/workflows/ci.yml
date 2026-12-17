@@ -864,14 +864,32 @@ jobs:
           [[ "$CHANGES" == "success" ]] || { echo "Change classification: $CHANGES"; exit 1; }
           echo "Validated HEAD SHA: $HEAD_SHA"
           echo "Rust path classification: $RUST_CLASSIFICATION"
+          {
+            echo "## SUN V2 validation summary"
+            echo "- HEAD SHA: $HEAD_SHA"
+            echo "- Rust path classification: $RUST_CLASSIFICATION"
+            echo ""
+            echo "| Validation | Applicability | Result |"
+            echo "|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
           check_conditional() {
             local name="$1" expected="$2" actual="$3"
             if [[ "$expected" == "true" ]]; then
-              [[ "$actual" == "success" ]] || { echo "$name expected success, got $actual"; exit 1; }
+              if [[ "$actual" != "success" ]]; then
+                printf '| %s | Required | FAIL (%s) |\n' "$name" "$actual" >> "$GITHUB_STEP_SUMMARY"
+                echo "$name expected success, got $actual"
+                exit 1
+              fi
               echo "PASS $name"
+              printf '| %s | Required | PASS |\n' "$name" >> "$GITHUB_STEP_SUMMARY"
             else
-              [[ "$actual" == "skipped" ]] || { echo "$name should be skipped when not applicable, got $actual"; exit 1; }
+              if [[ "$actual" != "skipped" ]]; then
+                printf '| %s | Not applicable | FAIL (%s) |\n' "$name" "$actual" >> "$GITHUB_STEP_SUMMARY"
+                echo "$name should be skipped when not applicable, got $actual"
+                exit 1
+              fi
               echo "SKIPPED (not applicable; not counted as PASS): $name"
+              printf '| %s | Not applicable | SKIPPED (not PASS) |\n' "$name" >> "$GITHUB_STEP_SUMMARY"
             fi
           }
           check_conditional "SUN V2 Windows Rust workspace" "$RUST_EXPECTED" "$WINDOWS_RUST"
