@@ -2822,7 +2822,11 @@ mod tests {
         let descriptor = TransactionDescriptor::io_read_authorized(
             transaction_key,
             0x00BE,
-            io_read_authorization(transaction_key.generation, 0x00BE, IoReadEffectDisposition::NoStateMutation),
+            io_read_authorization(
+                transaction_key.generation,
+                0x00BE,
+                IoReadEffectDisposition::NoStateMutation,
+            ),
         )
         .unwrap();
         let mut transaction = PendingBusTransaction::new(descriptor).unwrap();
