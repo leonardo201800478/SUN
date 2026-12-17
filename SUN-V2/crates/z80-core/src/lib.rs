@@ -5,6 +5,13 @@
 //! The CPU never advances machine time. CHRONOS grants local T-states and the
 //! bus adapter supplies typed WAIT observations and sampled bus values at declared edges.
 
+mod architectural_state;
+
+pub use architectural_state::{
+    Z80_SNAPSHOT_VERSION, Z80AlternateRegisters, Z80ArchitecturalState, Z80InterruptLines,
+    Z80InterruptMode,
+};
+
 use sun_bus_core::{
     BusBoundary, BusSample, CommitReceipt, TransactionKey, WaitBoundary, WaitObservation,
     WaitSource,
@@ -467,7 +474,9 @@ pub enum Z80ExecutionSnapshot {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Z80Snapshot {
+    pub version: u16,
     pub registers: Z80Registers,
+    pub architectural_state: Z80ArchitecturalState,
     pub owner: u64,
     pub generation: u64,
     pub next_transaction_id: u64,
@@ -598,6 +607,7 @@ enum Execution {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Z80 {
     registers: Z80Registers,
+    architectural_state: Z80ArchitecturalState,
     owner: u64,
     generation: u64,
     next_transaction_id: u64,
@@ -605,18 +615,47 @@ pub struct Z80 {
 }
 
 impl Z80 {
+    /// Construct a CPU with an explicit synthetic or externally restored architectural state.
+    ///
+    /// This constructor does not apply a hardware reset profile. Callers must
+    /// supply the state appropriate to their selected machine/profile.
+    pub fn new_with_architectural_state(
+        registers: Z80Registers,
+        architectural_state: Z80ArchitecturalState,
+    ) -> Self {
+        Self::new_with_identity_and_architectural_state(registers, architectural_state, 0, 0)
+    }
+
     pub fn new(registers: Z80Registers) -> Self {
         Self::new_with_identity(registers, 0, 0)
     }
 
-    pub fn new_with_identity(registers: Z80Registers, owner: u64, generation: u64) -> Self {
+    /// Construct a CPU bound to one owner/generation with an explicit full state.
+    pub fn new_with_identity_and_architectural_state(
+        registers: Z80Registers,
+        architectural_state: Z80ArchitecturalState,
+        owner: u64,
+        generation: u64,
+    ) -> Self {
         Self {
             registers,
+            architectural_state,
             owner,
             generation,
             next_transaction_id: 0,
             execution: Execution::Ready,
         }
+    }
+
+    /// Compatibility constructor using deterministic synthetic extension state.
+    /// The default is not a physical Z80/SMS power-on or reset value.
+    pub fn new_with_identity(registers: Z80Registers, owner: u64, generation: u64) -> Self {
+        Self::new_with_identity_and_architectural_state(
+            registers,
+            Z80ArchitecturalState::synthetic_zeroed(),
+            owner,
+            generation,
+        )
     }
 
     pub const fn transaction_key(&self, id: u64) -> TransactionKey {
@@ -629,6 +668,11 @@ impl Z80 {
 
     pub const fn registers(&self) -> Z80Registers {
         self.registers
+    }
+
+    /// Return the explicit architectural extension and interrupt input state.
+    pub const fn architectural_state(&self) -> Z80ArchitecturalState {
+        self.architectural_state
     }
 
     /// Begin the next opcode fetch. The previous boundary must be acknowledged.
@@ -1768,7 +1812,9 @@ impl Z80 {
             Execution::Fault { opcode, address } => Z80ExecutionSnapshot::Fault { opcode, address },
         };
         Z80Snapshot {
+            version: Z80_SNAPSHOT_VERSION,
             registers: self.registers,
+            architectural_state: self.architectural_state,
             owner: self.owner,
             generation: self.generation,
             next_transaction_id: self.next_transaction_id,
@@ -1777,6 +1823,10 @@ impl Z80 {
     }
 
     pub fn restore(snapshot: Z80Snapshot) -> Result<Self, Z80Error> {
+        if snapshot.version != Z80_SNAPSHOT_VERSION {
+            return Err(Z80Error::InvalidSnapshot);
+        }
+
         let execution = match snapshot.execution {
             Z80ExecutionSnapshot::Ready => Execution::Ready,
             Z80ExecutionSnapshot::M1(state) => {
@@ -2012,6 +2062,7 @@ impl Z80 {
         };
         Ok(Self {
             registers: snapshot.registers,
+            architectural_state: snapshot.architectural_state,
             owner: snapshot.owner,
             generation: snapshot.generation,
             next_transaction_id: snapshot.next_transaction_id,
@@ -2156,9 +2207,10 @@ fn m1_pins(m1: M1State) -> M1Pins {
 #[cfg(test)]
 mod tests {
     use super::{
-        IoCyclePhase, M1Phase, M1Prefix, MemoryReadPhase, MemoryWritePhase, Z80, Z80Action,
-        Z80Error, Z80ExecutionSnapshot, Z80Register8, Z80Registers, Z80TStateInput,
-        register_transfer_fields,
+        IoCyclePhase, M1Phase, M1Prefix, MemoryReadPhase, MemoryWritePhase, Z80,
+        Z80_SNAPSHOT_VERSION, Z80Action, Z80AlternateRegisters, Z80ArchitecturalState, Z80Error,
+        Z80ExecutionSnapshot, Z80InterruptLines, Z80InterruptMode, Z80Register8, Z80Registers,
+        Z80TStateInput, register_transfer_fields,
     };
     use std::cell::Cell;
     use sun_bus_core::{
@@ -3583,7 +3635,9 @@ mod tests {
     #[test]
     fn transaction_id_exhaustion_is_rejected_before_instruction_starts() {
         let snapshot = super::Z80Snapshot {
+            version: Z80_SNAPSHOT_VERSION,
             registers: Z80Registers::default(),
+            architectural_state: Z80ArchitecturalState::synthetic_zeroed(),
             owner: 0,
             generation: 0,
             next_transaction_id: u64::MAX - 1,
@@ -4457,5 +4511,89 @@ mod tests {
             );
             assert_eq!(restored.acknowledge_instruction_boundary(), Ok(opcode_byte));
         }
+    }
+
+    fn architectural_state_fixture() -> Z80ArchitecturalState {
+        Z80ArchitecturalState {
+            f: 0xD7,
+            alternate: Z80AlternateRegisters {
+                a: 0xA5,
+                f: 0xB6,
+                bc: 0x1234,
+                de: 0x5678,
+                hl: 0x9ABC,
+            },
+            ix: 0x1357,
+            iy: 0x2468,
+            iff1: true,
+            iff2: false,
+            interrupt_mode: Z80InterruptMode::Mode2,
+            halted: true,
+            ei_delay: true,
+            interrupt_lines: Z80InterruptLines {
+                int_level: true,
+                nmi_level: false,
+                nmi_edge_pending: true,
+            },
+        }
+    }
+
+    #[test]
+    fn architectural_extension_is_preserved_by_versioned_ready_snapshot() {
+        let architectural_state = architectural_state_fixture();
+        let cpu = Z80::new_with_identity_and_architectural_state(
+            Z80Registers {
+                pc: 0x2345,
+                a: 0x67,
+                bc: 0x89AB,
+                de: 0xCDEF,
+                hl: 0x0123,
+                sp: 0xFEDC,
+                i: 0x42,
+                r: 0x81,
+            },
+            architectural_state,
+            0x51,
+            0x17,
+        );
+
+        let snapshot = cpu.snapshot();
+        assert_eq!(snapshot.version, Z80_SNAPSHOT_VERSION);
+        assert_eq!(snapshot.architectural_state, architectural_state);
+
+        let restored = Z80::restore(snapshot).unwrap();
+        assert_eq!(restored.architectural_state(), architectural_state);
+        assert_eq!(restored.snapshot(), snapshot);
+    }
+
+    #[test]
+    fn architectural_extension_survives_active_m1_snapshot_restore() {
+        let architectural_state = architectural_state_fixture();
+        let mut cpu = Z80::new_with_identity_and_architectural_state(
+            Z80Registers {
+                pc: 0x4567,
+                i: 0x89,
+                r: 0xFE,
+                ..Z80Registers::default()
+            },
+            architectural_state,
+            0x61,
+            0x19,
+        );
+        cpu.begin_instruction().unwrap();
+
+        let snapshot = cpu.snapshot();
+        assert_eq!(snapshot.architectural_state, architectural_state);
+        let restored = Z80::restore(snapshot).unwrap();
+        assert_eq!(restored.architectural_state(), architectural_state);
+        assert_eq!(restored.snapshot(), snapshot);
+    }
+
+    #[test]
+    fn restore_rejects_unsupported_z80_snapshot_version() {
+        let mut snapshot = Z80::new(Z80Registers::default()).snapshot();
+        snapshot.version = Z80_SNAPSHOT_VERSION + 1;
+
+        assert_eq!(Z80::restore(snapshot), Err(Z80Error::InvalidSnapshot));
     }
 }

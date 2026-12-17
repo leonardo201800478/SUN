@@ -66,3 +66,23 @@ O contrato de ownership, WAIT, amostragem, commit e snapshot está em [Z80_BUS_A
 ## Incremento Z80-IO-001
 
 A semântica e os limites do primeiro suporte a I/O estão registrados em [Z80_IO_001.md](../../docs/z80/Z80_IO_001.md). O incremento não implementa decode SMS nem habilita escrita no VDP: o commit edge do periférico permanece UNKNOWN até evidência específica.
+
+## Z80-ARCH-001 — estado arquitetural e snapshot
+
+O estado-base existente (Z80Registers) é complementado por Z80ArchitecturalState, que preserva:
+
+- F primário e banco alternativo AF'/BC'/DE'/HL';
+- IX e IY;
+- IFF1/IFF2 e IM 0/1/2;
+- estado HALT e indicador explícito de EI inhibition para a instrução seguinte;
+- níveis INT/NMI e borda NMI pendente.
+
+Z80Snapshot agora inclui version (Z80_SNAPSHOT_VERSION) e o estado arquitetural complementar. Restore rejeita versões desconhecidas e preserva o estado junto com a microsequência suspensa. Os testes cobrem round-trip em estado Ready e durante M1 ativo.
+
+**Limites deliberados desta entrega:**
+
+- Esta PR adiciona armazenamento, construção explícita e snapshot; não implementa ainda semântica de ALU/flags, HALT, EI/DI ou aceitação/acknowledge de interrupções.
+- Z80ArchitecturalState::synthetic_zeroed() e os construtores de compatibilidade fornecem apenas um estado determinístico de fixture. Não representam valores físicos de power-on/reset do Z80/SMS.
+- A máquina SMS oferece new_with_architectural_state para receber o estado completo sem inferir inicialização.
+- WZ/MEMPTR, Q, estados internos não documentados e comportamento dependente de revisão física continuam fora do contrato/UNKNOWN. Não são inicializados artificialmente.
+- Nenhuma instrução nova, ciclo, T-state, WAIT ou fronteira de barramento foi alterada nesta etapa.
