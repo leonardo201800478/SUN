@@ -1605,8 +1605,8 @@ mod tests {
             ..Z80Registers::default()
         };
         let clock = ClockDomain::new(ClockRatio::new(1, 3).unwrap(), MachineTime::ZERO);
-        let cpu = Z80::new_with_identity(initial, 0x5A, 0);
-        let adapter = sun_z80_bus_adapter::Z80BusAdapter::new(0x5A, 0);
+        let cpu = Z80::new_with_identity(initial, 0x5A, 1);
+        let adapter = sun_z80_bus_adapter::Z80BusAdapter::new(0x5A, 1);
         let mut bridge = Z80ChronosBridge::new(clock, cpu, adapter);
         bridge.begin_instruction().unwrap();
 
