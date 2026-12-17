@@ -100,7 +100,7 @@ Unknown or unspecified read effects cannot produce a production capability.
 
 For `StatefulSample`, the owner must use the staged/atomic sample path so that the device state and bus-ledger sample publish as one logical operation. The effect must execute exactly once; retries and restore must return the recorded sample and must not repeat the device effect. The machine owner must include the affected device state and the ledger in the same composite snapshot cut.
 
-A raw value-only sample path must not be usable for a capability that declares `StatefulSample`. Conversely, a pure read may use the non-mutating sample path only when its capability explicitly declares `NoStateMutation`.
+For `IoRead`, `sample_read_with` is prohibited for both dispositions: its `FnOnce() -> u64` closure can capture mutable state, so the API cannot establish `NoStateMutation`. `NoStateMutation` may use only value-only `sample_read`, after the trusted SMS device owner has obtained the value through a non-mutating read. `StatefulSample` may use only `sample_read_staged`; it must not be accepted by `sample_read` or `sample_read_with`. `sample_read_with` remains available for existing non-`IoRead` operations only. Tests must prove that the IoRead path rejects `sample_read_with` before invoking the closure and rejects non-staged sampling for `StatefulSample`.
 
 Cancellation/recovery remains governed by the existing sample effect policy. `Reversible` is permitted only when demonstrated; `Irreversible` blocks cancellation; `Unknown` blocks cancellation/recovery. This ADR does not make a destructive read reversible merely because the sample value is recorded.
 
@@ -117,7 +117,8 @@ The following invariants are required:
 - The generic `Z80BusAdapter::admit_action` path must reject `IoRead` when no read capability is supplied. Add an explicit typed admission path (or one unified typed-disposition admission API) and reject unexpected, mismatched or duplicate dispositions.
 - Descriptor equality, pending/terminal snapshots, restore and idempotent retry must preserve the exact opaque read capability. A capability from another owner/generation or a changed operation/port must fail closed.
 - `sample_read`, `sample_read_with` and `sample_read_staged` must validate the descriptor's read capability and the allowed sampling/effect path before accepting a sample or invoking a closure.
-- All missing/mismatched-capability failures must occur before `plan_advance`, MachineTime mutation, CPU mutation, device mutation or callback invocation.
+- The bridge must run an explicit IoRead admission preflight (analogous to the existing write-boundary preflight) before calling `plan_advance`. Adapter-only validation is insufficient because the current bridge plans the next T-state before adapter admission.
+- The preflight validates the current `IoRead` action and the capability's active context, owner, generation, operation, full port, sample boundary, effect disposition and electrical-drive disposition. Missing or mismatched capability returns blocked before `plan_advance`, clock preview/commit, grant-ID allocation, pending endpoint/plan publication, CPU mutation, adapter mutation, device mutation or callback invocation. Only after successful preflight may the normal CHRONOS planning/grant path proceed.
 
 The existing SMS machine-level `BlockUnresolved` remains in place as an additional guard; it is not replaced by the lower-level checks.
 
@@ -165,7 +166,8 @@ This table is a disposition of current evidence, not an implementation plan that
 
 ### Temporal and composition boundaries
 
-- Missing/mismatched capability blocks before `plan_advance` and leaves MachineTime, CPU snapshot, adapter snapshot and device snapshot unchanged.
+- Missing/mismatched capability is rejected by bridge preflight before `plan_advance` (not merely before clock commit); tests verify no grant/plan publication and unchanged MachineTime, CPU, adapter/ledger and device snapshots.
+- `sample_read_with` is rejected for every `IoRead` disposition before its closure can run; `StatefulSample` cannot use the non-staged value-only path.
 - Direct bus-core use cannot bypass the read capability.
 - Alternative adapter/bridge compositions receive the same fail-closed behavior.
 - Production SMS remains blocked while the production registry is empty.
