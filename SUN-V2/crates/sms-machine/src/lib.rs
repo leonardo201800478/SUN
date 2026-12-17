@@ -83,6 +83,7 @@ pub enum ContextError {
     MissingActiveContext,
     IncompatibleContext,
     ObsoleteGeneration,
+    GenerationExhausted,
 }
 
 impl fmt::Display for ContextError {
@@ -107,7 +108,7 @@ pub struct SmsMachineContext {
 }
 
 impl SmsMachineContext {
-    pub const fn new(
+    pub(crate) const fn new(
         profile: ProfileIdentity,
         device_model: DeviceModelIdentity,
         hardware: DeviceIdentity,
@@ -129,6 +130,54 @@ impl SmsMachineContext {
         })
     }
 
+/// Stateful generation allocator owned by one SMS composition lineage.
+/// A replacement context always receives a strictly newer generation; the
+/// allocator never wraps. The caller must allocate a distinct owner ID for a
+/// new lineage (including a fresh process lifetime if old tokens may survive).
+pub struct SmsMachineContextAuthority {
+    z80_owner: u64,
+    next_generation: Option<u64>,
+}
+
+impl SmsMachineContextAuthority {
+    pub fn new(z80_owner: u64) -> Result<Self, ContextError> {
+        if z80_owner == 0 {
+            return Err(ContextError::ZeroZ80Owner);
+        }
+        Ok(Self {
+            z80_owner,
+            next_generation: Some(1),
+        })
+    }
+
+    pub const fn z80_owner(&self) -> u64 {
+        self.z80_owner
+    }
+
+    /// Allocate the next immutable context for this owner. A failed allocation
+    /// never wraps or reuses a generation.
+    pub fn next_context(
+        &mut self,
+        profile: ProfileIdentity,
+        device_model: DeviceModelIdentity,
+        hardware: DeviceIdentity,
+    ) -> Result<SmsMachineContext, ContextError> {
+        let generation = self
+            .next_generation
+            .ok_or(ContextError::GenerationExhausted)?;
+        let context = SmsMachineContext::new(
+            profile,
+            device_model,
+            hardware,
+            self.z80_owner,
+            generation,
+        )?;
+        self.next_generation = generation.checked_add(1);
+        Ok(context)
+    }
+}
+
+impl SmsMachineContext {
     pub const fn profile(self) -> ProfileIdentity {
         self.profile
     }
@@ -1138,6 +1187,29 @@ mod tests {
         assert_eq!(
             active.validate_candidate(Some(&candidate)),
             Err(ContextError::ObsoleteGeneration)
+        );
+    }
+
+    #[test]
+    fn context_authority_allocates_monotonic_non_reused_generations() {
+        let mut authority = SmsMachineContextAuthority::new(0x51).unwrap();
+        let profile = ProfileIdentity::new("sms1-japan", 1, 1).unwrap();
+        let device = DeviceModelIdentity::new("sms1-device-model", 1, 1).unwrap();
+        let first = authority.next_context(profile, device, hardware()).unwrap();
+        let second = authority.next_context(profile, device, hardware()).unwrap();
+
+        assert_eq!(authority.z80_owner(), 0x51);
+        assert_eq!(first.z80_owner(), 0x51);
+        assert_eq!(second.z80_owner(), 0x51);
+        assert_eq!(first.generation(), 1);
+        assert_eq!(second.generation(), 2);
+    }
+
+    #[test]
+    fn context_authority_rejects_zero_owner() {
+        assert_eq!(
+            SmsMachineContextAuthority::new(0).err(),
+            Some(ContextError::ZeroZ80Owner)
         );
     }
 
