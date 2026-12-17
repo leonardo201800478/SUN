@@ -5116,10 +5116,12 @@ mod tests {
     }
 
     #[test]
-    fn restore_rejects_unsupported_z80_snapshot_version() {
-        let mut snapshot = Z80::new(Z80Registers::default()).snapshot();
-        snapshot.version = Z80_SNAPSHOT_VERSION + 1;
+    fn restore_rejects_previous_and_unknown_z80_snapshot_versions() {
+        for version in [1, Z80_SNAPSHOT_VERSION + 1] {
+            let mut snapshot = Z80::new(Z80Registers::default()).snapshot();
+            snapshot.version = version;
 
-        assert_eq!(Z80::restore(snapshot), Err(Z80Error::InvalidSnapshot));
+            assert_eq!(Z80::restore(snapshot), Err(Z80Error::InvalidSnapshot));
+        }
     }
 }
