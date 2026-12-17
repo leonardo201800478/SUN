@@ -4600,8 +4600,8 @@ mod tests {
                 ..Z80Registers::default()
             },
             architectural_state,
-            1,
-            1,
+            0,
+            0,
         );
 
         let id = uninterrupted.begin_instruction().unwrap();
