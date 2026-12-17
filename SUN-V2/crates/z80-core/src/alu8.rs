@@ -186,6 +186,13 @@ mod tests {
     }
 
     #[test]
+    fn add_sets_zero_half_carry_and_carry_on_unsigned_wrap() {
+        let result = apply_accumulator(Alu8Operation::Add, 0xFF, 0x28, 0x01);
+        assert_eq!(result.accumulator, Some(0x00));
+        assert_eq!(result.flags, 0x79);
+    }
+
+    #[test]
     fn adc_consumes_carry_in_and_preserves_unused_flag_bits() {
         let result = apply_accumulator(Alu8Operation::Adc, 0x7F, 0x29, 0x00);
         assert_eq!(result.accumulator, Some(0x80));
@@ -204,6 +211,13 @@ mod tests {
         let result = apply_accumulator(Alu8Operation::Sbc, 0x00, 0x29, 0x00);
         assert_eq!(result.accumulator, Some(0xFF));
         assert_eq!(result.flags, 0xBB);
+    }
+
+    #[test]
+    fn sbc_detects_signed_overflow_with_borrow_in() {
+        let result = apply_accumulator(Alu8Operation::Sbc, 0x80, 0x29, 0x7F);
+        assert_eq!(result.accumulator, Some(0x00));
+        assert_eq!(result.flags, 0x7E);
     }
 
     #[test]
