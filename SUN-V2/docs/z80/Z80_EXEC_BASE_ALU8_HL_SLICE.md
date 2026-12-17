@@ -62,10 +62,11 @@ The same ALU primitive used by register-source and immediate forms is reused:
 
 ## Required tests
 
-- All eight (HL) ALU opcodes with discriminating flag vectors.
+- All eight (HL) ALU opcodes with discriminating flag vectors, including explicit carry/borrow, half-carry/half-borrow, overflow, zero, parity-even/parity-odd and CP-no-write cases.
+- F3/F5 preservation for all eight operations with all four combinations of the two bits.
 - Memory read address equals the pre-sample HL value.
 - M1 + memory-read path, PC/R updates and nominal seven T-state boundary.
-- WAIT assert/release and snapshot/restore with continuation identical to uninterrupted execution.
+- WAIT assert/release, multiple consecutive Tw samples, and snapshot/restore with continuation identical to uninterrupted execution.
 - Invalid snapshots with mismatched HL address or unsupported ALU opcode are rejected.
 - INC/DEC (HL) remains explicitly unsupported.
 - Workspace debug/release tests, fmt, Clippy, diff hygiene, exact-HEAD CI and R4 bus probes.
