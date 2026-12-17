@@ -1701,8 +1701,14 @@ mod tests {
             Z80Action::IoRead(pins) if pins.phase == IoCyclePhase::T3 && pins.data_sample
         ));
         let sample = bridge.sample_read(t3, 0x5A).unwrap();
-        let retry = bridge.sample_read(t3, 0xEE).unwrap();
+        let retry = bridge.sample_read(t3, 0x5A).unwrap();
         assert_eq!(sample, retry);
+        assert!(matches!(
+            bridge.sample_read(t3, 0xEE),
+            Err(BridgeError::Adapter(AdapterError::Ledger(
+                TransactionError::ConflictingSample
+            )))
+        ));
         assert_eq!(sample.value(), 0x5A);
         bridge
             .complete_grant(
