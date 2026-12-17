@@ -2,7 +2,9 @@
 >
 > **PRs recentes:** #1793 (ADR BUS-A07) e #1794 (vínculo contextual owner/generation) estão MERGED, assim como #1798–#1801. PR #1801 registra inventário candidato do Japanese MK-2000; marcações de placa/chips são OBSERVATION pendente, revisão interna de silício permanece UNKNOWN e o candidato não é perfil aprovado nem entrada de registry. PR #1802 permanece OPEN como PROPOSTA DOCUMENTAL operation-local PSG N02, sem efeito no código. PR #1803 é esta reconciliação documental; PR #1804 corrige a classificação fail-closed do CI e permanece OPEN, com CI #14789 SUCCESS no HEAD `f7d608fa0bcc78f5d6b41e50ba195c6942b6c9eb`.
 >
-> **CI de #1802:** run #14780 SUCCESS no HEAD exato. V2 change impact, documentation patch hygiene, R3 exact-source package e Windows x64 quality/unit regression = PASS. CHRONOS R4-N02, R2/R3, workflow validation, V1 isolation, PowerShell, Windows Rust workspace e ROM generators = SKIPPED quando condicionais; SKIPPED não é PASS.
+**CI de #1802:** run #14780 SUCCESS no HEAD exato. V2 change impact, documentation patch hygiene, R3 exact-source package e Windows x64 quality/unit regression = PASS. CHRONOS R4-N02, R2/R3, workflow validation, V1 isolation, PowerShell, Windows Rust workspace e ROM generators = SKIPPED quando condicionais; SKIPPED não é PASS.
+>
+> **CI de #1804:** run #14789 SUCCESS no HEAD `f7d608fa0bcc78f5d6b41e50ba195c6942b6c9eb`; o classificador fail-closed marcou os paths `.github/scripts/**` e `.github/workflows/ci.yml` como RUST_REQUIRED embora o filtro allowlist legado não os reconhecesse como `rust_workspace`. Windows Rust workspace, workflow lint, V1 isolation, R3 package, patch hygiene e quality aggregate PASS. SKIPPED não é PASS.
 >
 > **Limites de produção:** a máscara efetiva continua exigindo as nove dimensões; o PSG N02 permanece somente no caminho de testes; BUS-A07 production registry permanece vazio; production `IoRead`/`IoWrite` continuam `BlockUnresolved`. Nenhuma edge física, fase, clock ratio ou microtiming foi inferida.
 >
