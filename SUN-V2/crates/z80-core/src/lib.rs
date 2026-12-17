@@ -5349,4 +5349,120 @@ mod tests {
             assert_eq!(Z80::restore(snapshot), Err(Z80Error::InvalidSnapshot));
         }
     }
+
+
+    #[test]
+    fn indirect_hl_alu_flag_matrix_covers_arithmetic_logic_and_compare_edges() {
+        // Expected bytes are explicit test oracles, not computed through apply_accumulator.
+        let cases: [(u8, u8, u8, u8, u8, u8); 15] = [
+            (0x86, 0xFF, 0x01, 0x28, 0x00, 0x79), // ADD: zero, H and C
+            (0x8E, 0x7F, 0x00, 0x29, 0x80, 0xBC), // ADC: signed overflow, carry-in
+            (0x8E, 0xFF, 0x00, 0x29, 0x00, 0x79), // ADC: carry-in, half-carry and carry-out
+            (0x96, 0x80, 0x01, 0x28, 0x7F, 0x3E), // SUB: half-borrow and signed overflow
+            (0x96, 0x10, 0x10, 0x28, 0x00, 0x6A), // SUB: equality / zero
+            (0x9E, 0x00, 0x00, 0x29, 0xFF, 0xBB), // SBC: borrow-in and wrapping
+            (0x9E, 0x80, 0x7F, 0x29, 0x00, 0x7E), // SBC: half-borrow and signed overflow
+            (0xA6, 0xF0, 0x0F, 0x28, 0x00, 0x7C), // AND: zero, H and even parity
+            (0xA6, 0x0F, 0x03, 0x28, 0x03, 0x3C), // AND: nonzero, H and even parity
+            (0xAE, 0x0F, 0x03, 0x28, 0x0C, 0x2C), // XOR: even parity
+            (0xAE, 0x01, 0x00, 0x28, 0x01, 0x28), // XOR: odd parity
+            (0xB6, 0x01, 0x02, 0x28, 0x03, 0x2C), // OR: even parity
+            (0xB6, 0x01, 0x00, 0x28, 0x01, 0x28), // OR: odd parity
+            (0xBE, 0x10, 0x20, 0x28, 0x10, 0xAB), // CP: borrow, A unchanged
+            (0xBE, 0x20, 0x20, 0x28, 0x20, 0x6A), // CP: equality, A unchanged
+        ];
+
+        for (opcode_byte, accumulator, operand, initial_flags, expected_a, expected_f) in cases {
+            let mut cpu = Z80::new_with_architectural_state(
+                Z80Registers {
+                    a: accumulator,
+                    hl: 0xA55A,
+                    ..Z80Registers::default()
+                },
+                Z80ArchitecturalState {
+                    f: initial_flags,
+                    ..Z80ArchitecturalState::synthetic_zeroed()
+                },
+            );
+
+            execute_single_m1_alu_hl_instruction(&mut cpu, opcode_byte, operand);
+            assert_eq!(cpu.registers().a, expected_a, "A for opcode {opcode_byte:02X}");
+            assert_eq!(
+                cpu.architectural_state().f,
+                expected_f,
+                "F for opcode {opcode_byte:02X}"
+            );
+        }
+    }
+
+    #[test]
+    fn indirect_hl_alu_preserves_f3_f5_for_all_operations() {
+        for opcode_byte in [0x86, 0x8E, 0x96, 0x9E, 0xA6, 0xAE, 0xB6, 0xBE] {
+            for undefined_bits in [0x00, 0x08, 0x20, 0x28] {
+                let carry_in = matches!(opcode_byte, 0x8E | 0x9E);
+                let initial_flags = undefined_bits | u8::from(carry_in);
+                let mut cpu = Z80::new_with_architectural_state(
+                    Z80Registers {
+                        a: 0x55,
+                        hl: 0xC123,
+                        ..Z80Registers::default()
+                    },
+                    Z80ArchitecturalState {
+                        f: initial_flags,
+                        ..Z80ArchitecturalState::synthetic_zeroed()
+                    },
+                );
+
+                execute_single_m1_alu_hl_instruction(&mut cpu, opcode_byte, 0x0F);
+                assert_eq!(
+                    cpu.architectural_state().f & 0x28,
+                    undefined_bits,
+                    "F3/F5 preservation for opcode {opcode_byte:02X}, initial {undefined_bits:02X}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn indirect_hl_alu_wait_can_remain_asserted_for_multiple_tw_samples() {
+        let mut cpu = Z80::new_with_architectural_state(
+            Z80Registers {
+                a: 0x7F,
+                hl: 0x4567,
+                ..Z80Registers::default()
+            },
+            Z80ArchitecturalState {
+                f: 0x29,
+                ..Z80ArchitecturalState::synthetic_zeroed()
+            },
+        );
+        let m1_id = cpu.begin_instruction().unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false)).unwrap();
+        cpu.complete_m1_tstate(opcode(m1_id, 0x8E)).unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+        let Z80Action::MemoryRead(read) = cpu.next_action().unwrap() else {
+            panic!("expected ALU (HL) memory read");
+        };
+        let read_id = read.transaction_id;
+        cpu.complete_memory_read_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_memory_read_tstate(wait(read_id, 0, WaitBoundary::T2Falling, true)).unwrap();
+        assert_eq!(cpu.next_action().unwrap(), Z80Action::MemoryRead(read_with_phase(read, MemoryReadPhase::Wait)));
+
+        cpu.complete_memory_read_tstate(wait(read_id, 1, WaitBoundary::TwFalling, true)).unwrap();
+        assert_eq!(cpu.registers().a, 0x7F);
+        assert_eq!(cpu.architectural_state().f, 0x29);
+
+        cpu.complete_memory_read_tstate(wait(read_id, 2, WaitBoundary::TwFalling, false)).unwrap();
+        assert_eq!(cpu.registers().a, 0x7F);
+        assert_eq!(cpu.architectural_state().f, 0x29);
+        assert!(matches!(
+            cpu.next_action().unwrap(),
+            Z80Action::MemoryRead(pins) if pins.phase == MemoryReadPhase::T3 && pins.transaction_id == read_id
+        ));
+        cpu.complete_memory_read_tstate(memory(read_id, 0x00)).unwrap();
+        assert_eq!(cpu.registers().a, 0x80);
+        assert_eq!(cpu.architectural_state().f, 0xBC);
+    }
 }
