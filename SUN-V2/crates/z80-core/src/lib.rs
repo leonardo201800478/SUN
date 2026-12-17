@@ -5447,6 +5447,16 @@ mod tests {
         };
         let read_id = read.transaction_id;
         cpu.complete_memory_read_tstate(Z80TStateInput::default()).unwrap();
+        let foreign_key = TransactionKey {
+            owner: 9,
+            id: read_id,
+            generation: 0,
+        };
+        let foreign_wait = wait_for_key(foreign_key, 0, WaitBoundary::T2Falling, true);
+        assert!(matches!(
+            cpu.complete_memory_read_tstate(foreign_wait),
+            Err(super::Z80Error::WrongTransactionKey { .. })
+        ));
         cpu.complete_memory_read_tstate(wait(read_id, 0, WaitBoundary::T2Falling, true)).unwrap();
         assert!(matches!(cpu.next_action().unwrap(), Z80Action::MemoryRead(pins) if pins.phase == MemoryReadPhase::Wait && pins.transaction_id == read_id));
 
