@@ -2917,7 +2917,7 @@ mod tests {
         };
         cpu.complete_memory_read_tstate(Z80TStateInput::default())
             .unwrap();
-        cpu.complete_memory_read_tstate(wait(
+        cpu.complete_memory_read_tstate(io_wait(
             operand.transaction_id,
             0,
             WaitBoundary::T2Falling,
@@ -3316,7 +3316,7 @@ mod tests {
         };
         cpu.complete_memory_read_tstate(Z80TStateInput::default())
             .unwrap();
-        cpu.complete_memory_read_tstate(wait(
+        cpu.complete_memory_read_tstate(io_wait(
             operand.transaction_id,
             0,
             WaitBoundary::T2Falling,
