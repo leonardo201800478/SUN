@@ -1947,7 +1947,7 @@ mod tests {
         DeviceIdentity, DeviceRevision, EvidenceClass as DeviceEvidenceClass,
         IoCommitAuthorization, IoCommitAuthorizationSelector, IoCommitRuntimeIdentity, IoDirection,
         IoOperationId, IoReadAuthorization, IoReadAuthorizationSelector, IoReadDriveDisposition,
-        IoReadEffectDisposition, IoReadOperationContract, IoReadSampleBoundary, PortMatch,
+        IoReadEffectDisposition, IoReadEffectId, IoReadOperationContract, IoReadSampleBoundary, PortMatch,
         ProfileIdentity, SoftwareDeviceModelIdentity, TestEvidence,
     };
 
@@ -2144,6 +2144,178 @@ mod tests {
                 .value(),
             0x5A
         );
+    }
+
+    #[test]
+    fn io_read_descriptor_requires_matching_owner_generation_and_port() {
+        let transaction_key = key(3);
+        assert_eq!(
+            TransactionDescriptor::io_read(transaction_key, 0x00BE),
+            Err(TransactionError::Blocked)
+        );
+        assert_eq!(
+            TransactionDescriptor::io_read_authorized(
+                transaction_key,
+                0x00BE,
+                io_read_authorization(4, 0x00BE, IoReadEffectDisposition::NoStateMutation),
+            ),
+            Err(TransactionError::Blocked)
+        );
+        assert_eq!(
+            TransactionDescriptor::io_read_authorized(
+                transaction_key,
+                0x00BF,
+                io_read_authorization(3, 0x00BE, IoReadEffectDisposition::NoStateMutation),
+            ),
+            Err(TransactionError::Blocked)
+        );
+        let wrong_owner_token = IoReadAuthorization::test_fixture(
+            IoReadAuthorizationSelector::new(
+                ProfileIdentity::new("sms1-read-test-profile", 1, 1).unwrap(),
+                SoftwareDeviceModelIdentity::new("sms1-read-test-model", 1, 1).unwrap(),
+                DeviceIdentity::new("sms-vdp-read-test", DeviceRevision::Exact(1)).unwrap(),
+                IoOperationId::new("sms1.vdp.read-data-test").unwrap(),
+                PortMatch::new(0x00BE, u16::MAX).unwrap(),
+                IoReadOperationContract::new(
+                    IoReadSampleBoundary::T3Inference,
+                    IoReadEffectDisposition::NoStateMutation,
+                    IoReadDriveDisposition::FullByteDriven,
+                ),
+            ),
+            TestEvidence {
+                digest: [0x6B; 32],
+                class: DeviceEvidenceClass::Observation,
+                source_locator: "test://bus-core/io-read",
+                source_revision: "fixture-read-v1",
+                observation_scenario: Some("exact-port-read"),
+            },
+            IoCommitRuntimeIdentity::new(8, 3).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            TransactionDescriptor::io_read_authorized(transaction_key, 0x00BE, wrong_owner_token),
+            Err(TransactionError::Blocked)
+        );
+    }
+
+    #[test]
+    fn io_read_stateful_effect_requires_staged_sampling_and_retries_once() {
+        let transaction_key = key(9);
+        let port = 0x00BF;
+        let authorization = io_read_authorization(
+            9,
+            port,
+            IoReadEffectDisposition::StatefulSample {
+                effect: IoReadEffectId::new("vdp-read-status-ack").unwrap(),
+            },
+        );
+        let descriptor =
+            TransactionDescriptor::io_read_authorized(transaction_key, port, authorization)
+                .unwrap();
+        let mut transaction = PendingBusTransaction::new(descriptor).unwrap();
+        transaction.begin().unwrap();
+        transaction
+            .record_wait_sample(
+                transaction_key,
+                0,
+                WaitSource::Fixture,
+                WaitBoundary::T2Falling,
+                false,
+            )
+            .unwrap();
+        transaction.record_automatic_tw(transaction_key, 0).unwrap();
+        transaction
+            .record_wait_sample(
+                transaction_key,
+                1,
+                WaitSource::Fixture,
+                WaitBoundary::TwFalling,
+                false,
+            )
+            .unwrap();
+
+        assert_eq!(
+            transaction.sample(transaction_key, 0, BusBoundary::IoReadT3Inference, 0xE0),
+            Err(TransactionError::Blocked)
+        );
+        let mut device_state = 0_u8;
+        let first = transaction
+            .sample_staged(
+                transaction_key,
+                StagedSample::new(0, BusBoundary::IoReadT3Inference, 0x3001),
+                &mut device_state,
+                |staged| {
+                    *staged += 1;
+                    Ok::<u64, ()>(0xE0)
+                },
+            )
+            .unwrap();
+        let retry = transaction
+            .sample_staged(
+                transaction_key,
+                StagedSample::new(0, BusBoundary::IoReadT3Inference, 0x3001),
+                &mut device_state,
+                |staged| {
+                    *staged += 1;
+                    Ok::<u64, ()>(0x00)
+                },
+            )
+            .unwrap();
+
+        assert_eq!(first, retry);
+        assert_eq!(first.value(), 0xE0);
+        assert_eq!(device_state, 1);
+        assert_eq!(transaction.sampled_value(0), Some(0xE0));
+    }
+
+    #[test]
+    fn io_read_stateless_contract_rejects_staged_sample_without_mutation() {
+        let transaction_key = key(10);
+        let port = 0x00BE;
+        let descriptor = TransactionDescriptor::io_read_authorized(
+            transaction_key,
+            port,
+            io_read_authorization(10, port, IoReadEffectDisposition::NoStateMutation),
+        )
+        .unwrap();
+        let mut transaction = PendingBusTransaction::new(descriptor).unwrap();
+        transaction.begin().unwrap();
+        transaction
+            .record_wait_sample(
+                transaction_key,
+                0,
+                WaitSource::Fixture,
+                WaitBoundary::T2Falling,
+                false,
+            )
+            .unwrap();
+        transaction.record_automatic_tw(transaction_key, 0).unwrap();
+        transaction
+            .record_wait_sample(
+                transaction_key,
+                1,
+                WaitSource::Fixture,
+                WaitBoundary::TwFalling,
+                false,
+            )
+            .unwrap();
+
+        let mut device_state = 7_u8;
+        let result = transaction.sample_staged(
+            transaction_key,
+            StagedSample::new(0, BusBoundary::IoReadT3Inference, 0x3002),
+            &mut device_state,
+            |staged| {
+                *staged += 1;
+                Ok::<u64, ()>(0x55)
+            },
+        );
+        assert!(matches!(
+            result,
+            Err(CommitError::Transaction(TransactionError::Blocked))
+        ));
+        assert_eq!(device_state, 7);
+        assert_eq!(transaction.sampled_value(0), None);
     }
 
     #[test]
