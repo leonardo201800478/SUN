@@ -2434,6 +2434,4 @@ mod tests {
 
         assert_eq!(machine.bridge().cpu().architectural_state(), state);
     }
-
-
 }
