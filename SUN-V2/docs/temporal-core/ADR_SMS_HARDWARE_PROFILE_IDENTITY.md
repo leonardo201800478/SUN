@@ -1,9 +1,9 @@
 # ADR — identidade física estruturada do hardware SMS
 
-**Status:** PROPOSED — requer aceitação explícita do responsável  
-**Data:** 2026-12-17 UTC  
-**Baseline:** `main` em `2712fd95dee0e5778efab73a9c4242a08306dcd4`  
-**Escopo:** identidade de placa, ASIC de I/O, VDP e perfil de vídeo para admissão BUS-A07  
+**Status:** PROPOSED — requer aceitação explícita do responsável
+**Data:** 2026-12-17 UTC
+**Baseline:** `main` em `2712fd95dee0e5778efab73a9c4242a08306dcd4`
+**Escopo:** identidade de placa, ASIC de I/O, VDP e perfil de vídeo para admissão BUS-A07
 **Relacionados:** ADR BUS-A07 Active Context Authority; R4 SMS1 Operation Boundary Evidence Matrix; R5 SMS1 Supported Scope; BUS-A07 active SMS context authority audit
 
 > Esta ADR não cria registros de produção e não libera `IoRead`/`IoWrite`. Até decisão e implementação, `DeviceRevision::Unknown` continua bloqueando e o registry BUS-A07 de produção permanece vazio.
