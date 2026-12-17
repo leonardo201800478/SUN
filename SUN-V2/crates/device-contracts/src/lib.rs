@@ -757,20 +757,16 @@ impl IoReadOperationContract {
         }
     }
 
-    pub const fn operation_contract(self) -> IoReadOperationContract {
-        self.contract
-    }
-
     pub const fn sample_boundary(self) -> IoReadSampleBoundary {
-        self.contract.sample_boundary()
+        self.sample_boundary
     }
 
     pub const fn effect_disposition(self) -> IoReadEffectDisposition {
-        self.contract.effect_disposition()
+        self.effect_disposition
     }
 
     pub const fn drive_disposition(self) -> IoReadDriveDisposition {
-        self.contract.drive_disposition()
+        self.drive_disposition
     }
 }
 
@@ -851,16 +847,20 @@ impl IoReadAuthorizationSelector {
         self.port
     }
 
+    pub const fn operation_contract(self) -> IoReadOperationContract {
+        self.contract
+    }
+
     pub const fn sample_boundary(self) -> IoReadSampleBoundary {
-        self.sample_boundary
+        self.contract.sample_boundary()
     }
 
     pub const fn effect_disposition(self) -> IoReadEffectDisposition {
-        self.effect_disposition
+        self.contract.effect_disposition()
     }
 
     pub const fn drive_disposition(self) -> IoReadDriveDisposition {
-        self.drive_disposition
+        self.contract.drive_disposition()
     }
 }
 
