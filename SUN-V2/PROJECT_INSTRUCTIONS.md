@@ -637,3 +637,6 @@ A ADR `ADR_BUS_A07_ACTIVE_CONTEXT_AUTHORITY.md` foi aceita pelo responsável e i
 A PR #1794 implementa o vínculo de software model/profile/hardware/operação/porta/evidência com owner/generation e validação no bus-core. A geração é alocada por `SmsMachineContextAuthority`; a unicidade do owner entre lifetimes/processos permanece responsabilidade do composition root. Esta PR não adiciona registros de produção nem habilita I/O.
 
 G0 PASS; G1 ROM/gameplay DEFERRED até runtime SMS executável; G2 PARTIAL/OPEN; G3 em andamento (composition root presente, runtime ainda não executável); G4–G7 NOT RUN. Production `IoRead`/`IoWrite` continuam `BlockUnresolved`; registry BUS-A07 vazio; PSG N02 test-only; VDP separado. Nenhum ROM/gameplay/captura externa antes do runtime executável. Não promover UNKNOWNs nem inferir edges, clocks, ratios, fases, epochs ou microtiming.
+
+
+**Closeout da implementação BUS-A07 (17/12/2026):** PR #1794 MERGED em `008d05f97e0582dff84cb5329dc7371fbe156c17`. Checks aplicáveis no HEAD da PR, R4 bus probes #49942249053 e CI pós-merge #49942457339 concluíram PASS. SKIPPED permanece não-PASS. A implementação continua fail-closed: registry de produção vazio; `IoRead`/`IoWrite` permanecem `BlockUnresolved`; PSG N02 test-only; VDP separado.

@@ -283,4 +283,4 @@ A implementação candidata executa o seguinte incremento, sem registrar operaç
 
 **Limites:** production registry vazio; production `IoRead`/`IoWrite` continuam `BlockUnresolved`; PSG N02 permanece fixture test-only; VDP N02 permanece separado; nenhum clock VDP/PSG, ratio, phase, epoch, edge física ou microtiming foi habilitado. G2 permanece PARTIAL/OPEN e G3 não é promovido por este incremento.
 
-**Validação:** aguardar checks aplicáveis PASS no HEAD exato da PR #1794; SKIPPED não conta como PASS. Revisar diff completo, `cargo fmt`, Clippy `-D warnings`, testes do workspace, Release e `git diff --check` antes de integração.
+**Validação/closeout:** PR #1794 MERGED em `008d05f97e0582dff84cb5329dc7371fbe156c17`. No HEAD exato da PR, fmt, Clippy `-D warnings`, workspace tests, Release, `git diff --check`, R4 bus probes, Windows PowerShell tooling, V1 isolation, R3 source package, documentation hygiene e quality/unit aggregate PASS. CI pós-merge #49942457339 PASS. Jobs SKIPPED não foram contabilizados como PASS.
