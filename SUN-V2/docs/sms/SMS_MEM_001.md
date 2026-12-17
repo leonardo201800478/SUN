@@ -49,7 +49,7 @@ The memory component owns no clock and advances no time. Reads are sampled by th
 - **Workspace tests:** PASS.
 - **SMS memory unit tests:** 16/16 PASS in `sms-memory/src/lib.rs`.
 - **Z80/CHRONOS integration tests at original PR #1500 acceptance:** 3/3 PASS on that historical candidate.
-- **Current Z80/CHRONOS integration inventory:** 20/20 `#[test]` cases in `sms-memory/tests/z80_memory_integration.rs`; the current workspace regression passed on Windows x64 in CI #14789 at PR #1804 HEAD `f7d608fa0bcc78f5d6b41e50ba195c6942b6c9eb`. The historical 3/3 count is not the current suite size.
+- **Current Z80/CHRONOS integration inventory:** 20/20 `#[test]` cases in `sms-memory/tests/z80_memory_integration.rs`; the current workspace regression passed on Windows x64 in CI #14806 at PR #1807 HEAD `b9575e07f9061c4ef9868b655424c4363baa23d8`. The historical 3/3 count is not the current suite size.
 - **Release build:** PASS.
 - **V1 isolation, PowerShell tooling, change impact classification and documentation hygiene:** PASS.
 - **R2, R3 and workflow validation:** SKIPPED; not counted as PASS.
