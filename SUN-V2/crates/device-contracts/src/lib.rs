@@ -1475,7 +1475,9 @@ mod tests {
         assert!(PRODUCTION_READ_REGISTRY.is_empty());
         let request = read_selector().with_sms_hardware_profile(
             hardware_profile(),
-            HardwareIdentityRequirements::new([true, true, false, true, true, false, true, false, false]),
+            HardwareIdentityRequirements::new([
+                true, true, false, true, true, false, true, false, false,
+            ]),
         );
         assert_eq!(
             resolve_io_read_authorization(request, IoCommitRuntimeIdentity::new(1, 1).unwrap()),
