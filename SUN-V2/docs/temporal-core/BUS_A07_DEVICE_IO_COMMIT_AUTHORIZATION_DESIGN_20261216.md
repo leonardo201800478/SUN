@@ -279,7 +279,7 @@ A implementação candidata executa o seguinte incremento, sem registrar operaç
 5. `sun-bus-core` valida tanto owner quanto generation contra o `TransactionKey`; a capability completa continua compondo a igualdade do descriptor/retry/terminal snapshot/restore já existente.
 6. A máquina valida profile, software model, hardware, owner, generation, operação, porta, direção, evidence class, boundary e rendezvous antes de aceitar fixture test-only.
 7. Testes sintéticos cobrem mismatch de modelo, owner, generation, porta e fail-closed do resolver. Nenhuma ROM foi executada.
-8. `SmsMachineContextAuthority` aloca generations estritamente crescentes e sem wrap dentro de uma linhagem de owner; `SmsMachineContext::new` deixa de ser público e a composição recebe contexto pelo authority. A unicidade do owner entre lifetimes/processos permanece responsabilidade do composition root; não existe persistência de generation entre processos nesta unidade.
+8. `SmsMachineContextAuthority` aloca generations estritamente crescentes e sem wrap dentro de uma linhagem de owner; `SmsMachineContext::new` deixa de ser público e o contexto é move-only (não implementa `Clone`/`Copy`), sendo consumido por uma única instância `SmsMachine`. A unicidade do owner entre lifetimes/processos permanece responsabilidade do composition root; não existe persistência de generation entre processos nesta unidade.
 
 **Limites:** production registry vazio; production `IoRead`/`IoWrite` continuam `BlockUnresolved`; PSG N02 permanece fixture test-only; VDP N02 permanece separado; nenhum clock VDP/PSG, ratio, phase, epoch, edge física ou microtiming foi habilitado. G2 permanece PARTIAL/OPEN e G3 não é promovido por este incremento.
 
