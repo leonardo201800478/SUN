@@ -1825,6 +1825,43 @@ mod tests {
     }
 
     #[test]
+    fn mismatched_hardware_requirements_are_rejected_for_psg_fixture() {
+        let context = context_with_exact_test_device();
+        let mut machine = synthetic_machine_with_context(
+            vec![0xED, 0x41],
+            0,
+            Z80Registers {
+                bc: 0x9F7F,
+                ..Z80Registers::default()
+            },
+            context,
+        );
+        let selector = IoCommitAuthorizationSelector::new(
+            machine.context().profile(),
+            machine.context().device_model().contract_identity().unwrap(),
+            machine.context().hardware(),
+            IoOperationId::new("sms1.psg.n02.tone0-volume-latch").unwrap(),
+            PortMatch::new(0x9F7F, u16::MAX).unwrap(),
+            IoDirection::Write,
+        )
+        .with_sms_hardware_profile(
+            machine.context().sms_hardware_profile().unwrap(),
+            HardwareIdentityRequirements::new([true, true, true, true, true, true, true, true, false]),
+        );
+        let authorization = fixture_authorization(
+            selector,
+            machine.context().z80_owner(),
+            machine.context().generation(),
+        );
+
+        assert_eq!(
+            machine.set_test_io_commit_authorization(authorization),
+            Err(SmsMachineError::IoAuthorizationContextMismatch)
+        );
+        assert_eq!(machine.current_time(), MachineTime::ZERO);
+    }
+
+    #[test]
     fn missing_structured_hardware_identity_is_rejected_for_psg_fixture() {
         let context = context_with_exact_test_device();
         let mut machine = synthetic_machine_with_context(
