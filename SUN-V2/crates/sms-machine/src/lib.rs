@@ -98,7 +98,7 @@ impl std::error::Error for ContextError {}
 ///
 /// A new profile/device selection must create a new context and generation;
 /// an existing bridge/adapter is never silently rebound to new identity.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, PartialEq, Eq, Hash)]
 pub struct SmsMachineContext {
     profile: ProfileIdentity,
     device_model: DeviceModelIdentity,
@@ -174,19 +174,19 @@ impl SmsMachineContextAuthority {
 }
 
 impl SmsMachineContext {
-    pub const fn profile(self) -> ProfileIdentity {
+    pub const fn profile(&self) -> ProfileIdentity {
         self.profile
     }
-    pub const fn device_model(self) -> DeviceModelIdentity {
+    pub const fn device_model(&self) -> DeviceModelIdentity {
         self.device_model
     }
-    pub const fn hardware(self) -> DeviceIdentity {
+    pub const fn hardware(&self) -> DeviceIdentity {
         self.hardware
     }
-    pub const fn z80_owner(self) -> u64 {
+    pub const fn z80_owner(&self) -> u64 {
         self.z80_owner
     }
-    pub const fn generation(self) -> u64 {
+    pub const fn generation(&self) -> u64 {
         self.generation
     }
 
@@ -673,8 +673,8 @@ impl SmsMachine {
         }
     }
 
-    pub const fn context(&self) -> SmsMachineContext {
-        self.context
+    pub const fn context(&self) -> &SmsMachineContext {
+        &self.context
     }
     pub const fn current_time(&self) -> sun_chronos_time::MachineTime {
         self.bridge.current_time()
@@ -903,7 +903,7 @@ mod tests {
     }
 
     fn n02_test_authorization(
-        context: SmsMachineContext,
+        context: &SmsMachineContext,
         operation: &'static str,
         port: u16,
         owner_id: u64,
@@ -912,7 +912,7 @@ mod tests {
     }
 
     fn n02_test_authorization_for_runtime(
-        context: SmsMachineContext,
+        context: &SmsMachineContext,
         operation: &'static str,
         port: u16,
         owner_id: u64,
@@ -1624,10 +1624,10 @@ mod tests {
             context,
         );
         let authorization = n02_test_authorization(
-            context,
+            machine.context(),
             "sms1.psg.n02.tone0-volume-latch",
             0x9F7F,
-            context.z80_owner() + 1,
+            machine.context().z80_owner() + 1,
         );
         assert_eq!(
             machine.set_test_io_commit_authorization(authorization),
@@ -1660,11 +1660,11 @@ mod tests {
             context,
         );
         let authorization = n02_test_authorization_for_runtime(
-            context,
+            machine.context(),
             "sms1.psg.n02.tone0-volume-latch",
             0x9F7F,
-            context.z80_owner(),
-            context.generation() + 1,
+            machine.context().z80_owner(),
+            machine.context().generation() + 1,
         );
         assert_eq!(
             machine.set_test_io_commit_authorization(authorization),
@@ -1687,15 +1687,15 @@ mod tests {
         );
 
         let model = SoftwareDeviceModelIdentity::new(
-            context.device_model().id(),
-            context.device_model().revision(),
-            context.device_model().contract_revision(),
+            machine.context().device_model().id(),
+            machine.context().device_model().revision(),
+            machine.context().device_model().contract_revision(),
         )
         .unwrap();
         let wrong_profile = IoCommitAuthorizationSelector::new(
             ProfileIdentity::new("sms1-export", 1, 1).unwrap(),
             model,
-            context.hardware(),
+            machine.context().hardware(),
             IoOperationId::new("sms1.psg.n02.tone0-volume-latch").unwrap(),
             PortMatch::new(0x9F7F, u16::MAX).unwrap(),
             IoDirection::Write,
@@ -1703,7 +1703,7 @@ mod tests {
         let wrong_model = IoCommitAuthorizationSelector::new(
             context.profile(),
             SoftwareDeviceModelIdentity::new("sms1-other-model", 1, 1).unwrap(),
-            context.hardware(),
+            machine.context().hardware(),
             IoOperationId::new("sms1.psg.n02.tone0-volume-latch").unwrap(),
             PortMatch::new(0x9F7F, u16::MAX).unwrap(),
             IoDirection::Write,
@@ -1719,7 +1719,7 @@ mod tests {
         let wrong_port = IoCommitAuthorizationSelector::new(
             context.profile(),
             model,
-            context.hardware(),
+            machine.context().hardware(),
             IoOperationId::new("sms1.psg.n02.tone0-volume-latch").unwrap(),
             PortMatch::new(0x057F, u16::MAX).unwrap(),
             IoDirection::Write,
@@ -1727,7 +1727,7 @@ mod tests {
 
         for selector in [wrong_profile, wrong_model, wrong_device, wrong_port] {
             let authorization =
-                fixture_authorization(selector, context.z80_owner(), context.generation());
+                fixture_authorization(selector, machine.context().z80_owner(), machine.context().generation());
             assert_eq!(
                 machine.set_test_io_commit_authorization(authorization),
                 Err(SmsMachineError::IoAuthorizationContextMismatch)
@@ -1810,10 +1810,10 @@ mod tests {
             context,
         );
         let authorization = n02_test_authorization(
-            context,
+            machine.context(),
             "sms1.psg.n02.tone0-volume-latch",
             0x9F7F,
-            context.z80_owner(),
+            machine.context().z80_owner(),
         );
         run_authorized_psg_out(&mut machine, authorization, 0x9F7F, 0x9F, 0x41, 15);
 
@@ -1854,10 +1854,10 @@ mod tests {
             context,
         );
         let authorization = n02_test_authorization(
-            context,
+            machine.context(),
             "sms1.psg.n02.tone0-volume-data",
             0x9F7F,
-            context.z80_owner(),
+            machine.context().z80_owner(),
         );
         machine
             .set_test_io_commit_authorization(authorization)
@@ -1899,10 +1899,10 @@ mod tests {
             context,
         );
         let authorization = n02_test_authorization(
-            context,
+            machine.context(),
             "sms1.psg.n02.tone0-volume-latch",
             0x9F7F,
-            context.z80_owner(),
+            machine.context().z80_owner(),
         );
         machine
             .set_test_io_commit_authorization(authorization)
