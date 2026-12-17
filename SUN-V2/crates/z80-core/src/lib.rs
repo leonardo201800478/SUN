@@ -370,7 +370,9 @@ impl IoWriteSource {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MemoryReadPurpose {
     LoadRegisterImmediate(Z80Register8),
-    Alu8Immediate { opcode: u8 },
+    Alu8Immediate {
+        opcode: u8,
+    },
     LoadRegisterIndirectHl(Z80Register8),
     LoadRegisterPairImmediateLow(Z80RegisterPair),
     LoadRegisterPairImmediateHigh {
