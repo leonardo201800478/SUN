@@ -164,7 +164,7 @@ fn compose_flags(
 }
 
 fn parity_even(value: u8) -> bool {
-    value.count_ones() % 2 == 0
+    value.count_ones().is_multiple_of(2)
 }
 
 #[cfg(test)]
