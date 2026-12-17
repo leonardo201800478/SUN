@@ -736,6 +736,44 @@ pub enum IoReadDriveDisposition {
     PartialDriveUnresolved { driven_mask: u8 },
 }
 
+/// Operation-local read semantics bound into one authorization selector.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct IoReadOperationContract {
+    sample_boundary: IoReadSampleBoundary,
+    effect_disposition: IoReadEffectDisposition,
+    drive_disposition: IoReadDriveDisposition,
+}
+
+impl IoReadOperationContract {
+    pub const fn new(
+        sample_boundary: IoReadSampleBoundary,
+        effect_disposition: IoReadEffectDisposition,
+        drive_disposition: IoReadDriveDisposition,
+    ) -> Self {
+        Self {
+            sample_boundary,
+            effect_disposition,
+            drive_disposition,
+        }
+    }
+
+    pub const fn operation_contract(self) -> IoReadOperationContract {
+        self.contract
+    }
+
+    pub const fn sample_boundary(self) -> IoReadSampleBoundary {
+        self.contract.sample_boundary()
+    }
+
+    pub const fn effect_disposition(self) -> IoReadEffectDisposition {
+        self.contract.effect_disposition()
+    }
+
+    pub const fn drive_disposition(self) -> IoReadDriveDisposition {
+        self.contract.drive_disposition()
+    }
+}
+
 /// Untrusted lookup request for one exact I/O read operation.
 ///
 /// This selector is not an authorization. Production admission requires a
@@ -749,9 +787,7 @@ pub struct IoReadAuthorizationSelector {
     hardware_requirements: Option<HardwareIdentityRequirements>,
     operation: IoOperationId,
     port: PortMatch,
-    sample_boundary: IoReadSampleBoundary,
-    effect_disposition: IoReadEffectDisposition,
-    drive_disposition: IoReadDriveDisposition,
+    contract: IoReadOperationContract,
 }
 
 impl IoReadAuthorizationSelector {
@@ -761,9 +797,7 @@ impl IoReadAuthorizationSelector {
         device: DeviceIdentity,
         operation: IoOperationId,
         port: PortMatch,
-        sample_boundary: IoReadSampleBoundary,
-        effect_disposition: IoReadEffectDisposition,
-        drive_disposition: IoReadDriveDisposition,
+        contract: IoReadOperationContract,
     ) -> Self {
         Self {
             profile,
@@ -773,9 +807,7 @@ impl IoReadAuthorizationSelector {
             hardware_requirements: None,
             operation,
             port,
-            sample_boundary,
-            effect_disposition,
-            drive_disposition,
+            contract,
         }
     }
 
@@ -884,15 +916,15 @@ impl IoReadAuthorization {
     }
 
     pub const fn sample_boundary(self) -> IoReadSampleBoundary {
-        self.claims.selector.sample_boundary
+        self.claims.selector.contract.sample_boundary()
     }
 
     pub const fn effect_disposition(self) -> IoReadEffectDisposition {
-        self.claims.selector.effect_disposition
+        self.claims.selector.contract.effect_disposition()
     }
 
     pub const fn drive_disposition(self) -> IoReadDriveDisposition {
-        self.claims.selector.drive_disposition
+        self.claims.selector.contract.drive_disposition()
     }
 
     pub const fn evidence_class(self) -> EvidenceClass {
@@ -932,11 +964,11 @@ impl IoReadAuthorization {
     pub const fn authorizes_port_read(self, port_address: u16) -> bool {
         self.claims.selector.port.matches(port_address)
             && matches!(
-                self.claims.selector.sample_boundary,
+                self.claims.selector.contract.sample_boundary,
                 IoReadSampleBoundary::T3Inference
             )
             && matches!(
-                self.claims.selector.drive_disposition,
+                self.claims.selector.contract.drive_disposition,
                 IoReadDriveDisposition::FullByteDriven
             )
     }
@@ -1032,14 +1064,14 @@ fn validate_io_read_selector(
         || selector.port.mask == 0
         || selector.port.value & !selector.port.mask != 0
         || matches!(
-            selector.effect_disposition,
+            selector.contract.effect_disposition(),
             IoReadEffectDisposition::StatefulSample { effect } if effect.0.is_empty()
         )
     {
         return Err(AuthorizationError::InvalidSelector);
     }
 
-    match selector.drive_disposition {
+    match selector.contract.drive_disposition() {
         IoReadDriveDisposition::FullByteDriven => Ok(()),
         IoReadDriveDisposition::PartialDriveUnresolved { driven_mask } => {
             if driven_mask == 0 || driven_mask == u8::MAX {
@@ -1385,9 +1417,11 @@ mod tests {
             DeviceIdentity::new("sms-vdp-read-test-double", DeviceRevision::Exact(1)).unwrap(),
             IoOperationId::new("vdp-read-test-operation").unwrap(),
             PortMatch::new(0x00bf, 0xffff).unwrap(),
-            IoReadSampleBoundary::T3Inference,
-            IoReadEffectDisposition::NoStateMutation,
-            IoReadDriveDisposition::FullByteDriven,
+            IoReadOperationContract::new(
+                IoReadSampleBoundary::T3Inference,
+                IoReadEffectDisposition::NoStateMutation,
+                IoReadDriveDisposition::FullByteDriven,
+            ),
         )
     }
 
@@ -1470,7 +1504,7 @@ mod tests {
     fn stateful_read_requires_a_named_effect() {
         assert!(IoReadEffectId::new("").is_none());
         let mut request = read_selector();
-        request.effect_disposition = IoReadEffectDisposition::StatefulSample {
+        request.contract.effect_disposition = IoReadEffectDisposition::StatefulSample {
             effect: IoReadEffectId::new("status-read-ack-fixture").unwrap(),
         };
         assert_eq!(validate_io_read_selector(request), Ok(()));
