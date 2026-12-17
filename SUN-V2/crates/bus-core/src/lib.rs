@@ -8,6 +8,7 @@
 
 use sun_device_contracts::{
     CompatibilityBoundary, EvidenceClass as DeviceEvidenceClass, IoCommitAuthorization,
+    IoReadAuthorization, IoReadDriveDisposition, IoReadEffectDisposition, IoReadSampleBoundary,
 };
 
 pub const MAX_MARKERS: usize = 4;
@@ -187,12 +188,28 @@ fn io_commit_plan_valid(key: TransactionKey, port_address: u16, plan: CommitPlan
         && evidence_matches
 }
 
+
+/// Validate the read capability against the transaction identity, complete port,
+/// inferred software boundary, and full-byte electrical drive contract.
+fn io_read_authorization_valid(
+    key: TransactionKey,
+    port_address: u16,
+    authorization: IoReadAuthorization,
+) -> bool {
+    authorization.owner_id() == key.owner
+        && authorization.generation() == key.generation
+        && authorization.authorizes_port_read(port_address)
+        && authorization.sample_boundary() == IoReadSampleBoundary::T3Inference
+        && authorization.drive_disposition() == IoReadDriveDisposition::FullByteDriven
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TransactionDescriptor {
     key: TransactionKey,
     operation: BusOperation,
     address: u16,
     write_data: Option<u8>,
+    io_read_authorization: Option<IoReadAuthorization>,
     sample_plans: [Option<SamplePlan>; MAX_MARKERS],
     commit_plans: [Option<CommitPlan>; MAX_MARKERS],
     sample_count: u8,
@@ -212,6 +229,28 @@ impl TransactionDescriptor {
         commit_plans: &[CommitPlan],
         cancellable_after_sample: bool,
     ) -> Result<Self, TransactionError> {
+        Self::new_with_io_read_authorization(
+            key,
+            operation,
+            address,
+            write_data,
+            sample_plans,
+            commit_plans,
+            cancellable_after_sample,
+            None,
+        )
+    }
+
+    fn new_with_io_read_authorization(
+        key: TransactionKey,
+        operation: BusOperation,
+        address: u16,
+        write_data: Option<u8>,
+        sample_plans: &[SamplePlan],
+        commit_plans: &[CommitPlan],
+        cancellable_after_sample: bool,
+        io_read_authorization: Option<IoReadAuthorization>,
+    ) -> Result<Self, TransactionError> {
         if sample_plans.len() > MAX_MARKERS || commit_plans.len() > MAX_MARKERS {
             return Err(TransactionError::TooManyMarkers);
         }
@@ -219,6 +258,22 @@ impl TransactionDescriptor {
             matches!(operation, BusOperation::MemoryWrite | BusOperation::IoWrite);
         if write_operation != write_data.is_some() {
             return Err(TransactionError::InvalidDescriptor);
+        }
+        match (operation, io_read_authorization) {
+            (BusOperation::IoRead, Some(authorization)) => {
+                if !io_read_authorization_valid(key, address, authorization)
+                    || sample_plans.len() != 1
+                    || !commit_plans.is_empty()
+                    || sample_plans[0].marker_id != 0
+                    || sample_plans[0].boundary != BusBoundary::IoReadT3Inference
+                    || sample_plans[0].evidence != EvidenceClass::Inference
+                {
+                    return Err(TransactionError::Blocked);
+                }
+            }
+            (BusOperation::IoRead, None) => return Err(TransactionError::Blocked),
+            (_, Some(_)) => return Err(TransactionError::InvalidDescriptor),
+            (_, None) => {}
         }
         if operation == BusOperation::IoWrite {
             if !sample_plans.is_empty()
@@ -277,6 +332,7 @@ impl TransactionDescriptor {
             operation,
             address,
             write_data,
+            io_read_authorization,
             sample_plans: samples,
             commit_plans: commits,
             sample_count: sample_plans.len() as u8,
@@ -412,8 +468,19 @@ impl TransactionDescriptor {
         )
     }
 
-    pub fn io_read(key: TransactionKey, port_address: u16) -> Result<Self, TransactionError> {
-        Self::new(
+    /// Legacy unauthenticated read constructor. It deliberately fails closed;
+    /// use io_read_authorized with a registry-issued IoReadAuthorization.
+    pub fn io_read(_key: TransactionKey, _port_address: u16) -> Result<Self, TransactionError> {
+        Err(TransactionError::Blocked)
+    }
+
+    /// Build an I/O read descriptor bound to one opaque, operation-local capability.
+    pub fn io_read_authorized(
+        key: TransactionKey,
+        port_address: u16,
+        authorization: IoReadAuthorization,
+    ) -> Result<Self, TransactionError> {
+        Self::new_with_io_read_authorization(
             key,
             BusOperation::IoRead,
             port_address,
@@ -425,6 +492,7 @@ impl TransactionDescriptor {
             }],
             &[],
             false,
+            Some(authorization),
         )
     }
 
@@ -548,15 +616,17 @@ impl TransactionDescriptor {
 
         match self.operation {
             BusOperation::IoRead => {
-                self.sample_count > 0
+                let Some(authorization) = self.io_read_authorization else {
+                    return false;
+                };
+                io_read_authorization_valid(self.key, self.address, authorization)
+                    && self.sample_count == 1
                     && self.commit_count == 0
-                    && self.sample_plans[..self.sample_count as usize]
-                        .iter()
-                        .flatten()
-                        .all(|plan| {
-                            plan.boundary == BusBoundary::IoReadT3Inference
-                                && plan.evidence == EvidenceClass::Inference
-                        })
+                    && self.sample_plans[0].is_some_and(|plan| {
+                        plan.marker_id == 0
+                            && plan.boundary == BusBoundary::IoReadT3Inference
+                            && plan.evidence == EvidenceClass::Inference
+                    })
             }
             BusOperation::IoWrite => {
                 self.sample_count == 0
@@ -1048,6 +1118,13 @@ impl PendingBusTransaction {
         value: u64,
     ) -> Result<BusSample, TransactionError> {
         self.validate_key(key)?;
+        if self.descriptor.operation == BusOperation::IoRead
+            && !self.descriptor.io_read_authorization.is_some_and(|authorization| {
+                authorization.effect_disposition() == IoReadEffectDisposition::NoStateMutation
+            })
+        {
+            return Err(TransactionError::Blocked);
+        }
         let (index, plan) = self
             .descriptor
             .sample_plan(marker_id)
@@ -1117,6 +1194,11 @@ impl PendingBusTransaction {
         F: FnOnce() -> u64,
     {
         self.validate_key(key)?;
+        // IoRead must never use an arbitrary closure: it may capture and mutate
+        // external state even when the caller labels the operation pure.
+        if self.descriptor.operation == BusOperation::IoRead {
+            return Err(TransactionError::Blocked);
+        }
         let (index, plan) = self
             .descriptor
             .sample_plan(marker_id)
@@ -1200,6 +1282,16 @@ impl PendingBusTransaction {
             failure_code,
         } = staged;
         self.validate_key(key).map_err(CommitError::Transaction)?;
+        if self.descriptor.operation == BusOperation::IoRead
+            && !self.descriptor.io_read_authorization.is_some_and(|authorization| {
+                matches!(
+                    authorization.effect_disposition(),
+                    IoReadEffectDisposition::StatefulSample { .. }
+                )
+            })
+        {
+            return Err(CommitError::Transaction(TransactionError::Blocked));
+        }
         let (index, plan) =
             self.descriptor
                 .sample_plan(marker_id)
