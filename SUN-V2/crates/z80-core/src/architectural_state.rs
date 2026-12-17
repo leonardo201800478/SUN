@@ -6,7 +6,7 @@
 //! The deterministic defaults are synthetic fixture values, not a claim about
 //! physical Z80 or SMS power-on/reset contents.
 
-/// Version of the serialized-in-memory Z80 CPU snapshot contract.
+/// Version of the Z80 CPU snapshot data contract.
 pub const Z80_SNAPSHOT_VERSION: u16 = 1;
 
 /// The three documented Z80 interrupt modes.
