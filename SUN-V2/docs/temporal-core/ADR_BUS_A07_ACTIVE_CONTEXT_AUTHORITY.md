@@ -196,7 +196,7 @@ Em 2026-12-17, após a apresentação explícita das alternativas A/B/C e da rec
 
 ## 11. Estado após a aceitação
 
-**Esta ADR foi aceita pelo responsável em 17/12/2026.** Até que a implementação contextual seja validada e uma operação específica receba registro de produção revisado, permanecem os seguintes limites:
+**Esta ADR foi aceita pelo responsável em 17/12/2026 e a implementação contextual foi validada e integrada pela PR #1794 (HEAD `0f4424ed139bb54818208cfb949dc1af9b45bf49`, merge SHA `008d05f97e0582dff84cb5329dc7371fbe156c17`; CI #14738 e pós-merge #49942457339 SUCCESS). Ainda assim, até que uma operação específica receba registro de produção revisado, permanecem os seguintes limites:
 - production BUS-A07 registry permanece vazio;
 - production `IoRead` e `IoWrite` permanecem `BlockUnresolved`;
 - PSG N02 continua apenas como replay/test fixture;
