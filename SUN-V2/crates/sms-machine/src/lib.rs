@@ -1628,6 +1628,14 @@ mod tests {
             PortMatch::new(0x9F7F, u16::MAX).unwrap(),
             IoDirection::Write,
         );
+        let wrong_model = IoCommitAuthorizationSelector::new(
+            context.profile(),
+            SoftwareDeviceModelIdentity::new("sms1-other-model", 1, 1).unwrap(),
+            context.hardware(),
+            IoOperationId::new("sms1.psg.n02.tone0-volume-latch").unwrap(),
+            PortMatch::new(0x9F7F, u16::MAX).unwrap(),
+            IoDirection::Write,
+        );
         let wrong_device = IoCommitAuthorizationSelector::new(
             context.profile(),
             model,
@@ -1645,7 +1653,7 @@ mod tests {
             IoDirection::Write,
         );
 
-        for selector in [wrong_profile, wrong_device, wrong_port] {
+        for selector in [wrong_profile, wrong_model, wrong_device, wrong_port] {
             let authorization = fixture_authorization(
                 selector,
                 context.z80_owner(),
