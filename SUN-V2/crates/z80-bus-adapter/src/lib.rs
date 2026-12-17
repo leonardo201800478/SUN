@@ -952,8 +952,12 @@ mod tests {
             .sample_read(key, 0, BusBoundary::IoReadT3Inference, 0x5A)
             .unwrap();
         let retry = adapter
-            .sample_read(key, 0, BusBoundary::IoReadT3Inference, 0xEE)
+            .sample_read(key, 0, BusBoundary::IoReadT3Inference, 0x5A)
             .unwrap();
+        assert_eq!(
+            adapter.sample_read(key, 0, BusBoundary::IoReadT3Inference, 0xEE),
+            Err(AdapterError::Ledger(TransactionError::ConflictingSample))
+        );
         assert_eq!(sample, retry);
         assert_eq!(sample.value(), 0x5A);
         adapter.complete(key).unwrap();
