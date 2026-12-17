@@ -2168,7 +2168,9 @@ mod tests {
     use sun_device_contracts::{
         DeviceIdentity, DeviceRevision, EvidenceClass as DeviceEvidenceClass,
         IoCommitAuthorization, IoCommitAuthorizationSelector, IoCommitRuntimeIdentity, IoDirection,
-        IoOperationId, PortMatch, ProfileIdentity, SoftwareDeviceModelIdentity, TestEvidence,
+        IoOperationId, IoReadAuthorization, IoReadAuthorizationSelector, IoReadDriveDisposition,
+        IoReadEffectDisposition, IoReadOperationContract, IoReadSampleBoundary, PortMatch,
+        ProfileIdentity, SoftwareDeviceModelIdentity, TestEvidence,
     };
 
     fn key(id: u64) -> TransactionKey {
@@ -2336,9 +2338,44 @@ mod tests {
         }
     }
 
+    fn io_read_authorization(
+        owner_id: u64,
+        generation: u64,
+        port_address: u16,
+    ) -> IoReadAuthorization {
+        IoReadAuthorization::test_fixture(
+            IoReadAuthorizationSelector::new(
+                ProfileIdentity::new("sms1-z80-read-test", 1, 1).unwrap(),
+                SoftwareDeviceModelIdentity::new("sms1-z80-read-model", 1, 1).unwrap(),
+                DeviceIdentity::new("sms-vdp-z80-read-test", DeviceRevision::Exact(1)).unwrap(),
+                IoOperationId::new("sms1.vdp.read-data-test").unwrap(),
+                PortMatch::new(port_address, u16::MAX).unwrap(),
+                IoReadOperationContract::new(
+                    IoReadSampleBoundary::T3Inference,
+                    IoReadEffectDisposition::NoStateMutation,
+                    IoReadDriveDisposition::FullByteDriven,
+                ),
+            ),
+            TestEvidence {
+                digest: [0x6B; 32],
+                class: DeviceEvidenceClass::Observation,
+                source_locator: "test://z80/io-read",
+                source_revision: "z80-read-fixture-1",
+                observation_scenario: Some("exact-port-read"),
+            },
+            IoCommitRuntimeIdentity::new(owner_id, generation).unwrap(),
+        )
+        .unwrap()
+    }
+
     fn io_read_wait(id: u64, sample_id: u32, asserted: bool) -> Z80TStateInput {
-        let transaction_key = key(id);
-        let descriptor = TransactionDescriptor::io_read(transaction_key, 0xA5BE).unwrap();
+        let transaction_key = io_key(id);
+        let descriptor = TransactionDescriptor::io_read_authorized(
+            transaction_key,
+            0xA5BE,
+            io_read_authorization(transaction_key.owner, transaction_key.generation, 0xA5BE),
+        )
+        .unwrap();
         let mut ledger = PendingBusTransaction::new(descriptor).unwrap();
         ledger.begin().unwrap();
         let mut observation = None;
@@ -2445,8 +2482,13 @@ mod tests {
     }
 
     fn io_read_sample(id: u64, value: u8) -> Z80TStateInput {
-        let transaction_key = key(id);
-        let descriptor = TransactionDescriptor::io_read(transaction_key, 0xA5BE).unwrap();
+        let transaction_key = io_key(id);
+        let descriptor = TransactionDescriptor::io_read_authorized(
+            transaction_key,
+            0xA5BE,
+            io_read_authorization(transaction_key.owner, transaction_key.generation, 0xA5BE),
+        )
+        .unwrap();
         let mut ledger = PendingBusTransaction::new(descriptor).unwrap();
         ledger.begin().unwrap();
         ledger
@@ -2768,20 +2810,24 @@ mod tests {
 
     #[test]
     fn in_a_immediate_runs_three_m_cycles_and_samples_at_io_t3() {
-        let mut cpu = Z80::new(Z80Registers {
-            pc: 0x4000,
-            a: 0xA5,
-            ..Z80Registers::default()
-        });
+        let mut cpu = Z80::new_with_identity(
+            Z80Registers {
+                pc: 0x4000,
+                a: 0xA5,
+                ..Z80Registers::default()
+            },
+            1,
+            1,
+        );
         let m1_id = cpu.begin_instruction().unwrap();
         let mut cycles = 0;
 
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
         cycles += 1;
-        cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
+        cpu.complete_m1_tstate(io_wait(m1_id, 0, WaitBoundary::T2Falling, false))
             .unwrap();
         cycles += 1;
-        cpu.complete_m1_tstate(opcode(m1_id, 0xDB)).unwrap();
+        cpu.complete_m1_tstate(opcode_io(m1_id, 0xDB)).unwrap();
         cycles += 1;
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
         cycles += 1;
@@ -2793,10 +2839,10 @@ mod tests {
         cpu.complete_memory_read_tstate(Z80TStateInput::default())
             .unwrap();
         cycles += 1;
-        cpu.complete_memory_read_tstate(wait(operand_id, 0, WaitBoundary::T2Falling, false))
+        cpu.complete_memory_read_tstate(io_wait(operand_id, 0, WaitBoundary::T2Falling, false))
             .unwrap();
         cycles += 1;
-        cpu.complete_memory_read_tstate(memory(operand_id, 0xBE))
+        cpu.complete_memory_read_tstate(memory_io(operand_id, 0xBE))
             .unwrap();
         cycles += 1;
 
@@ -2850,16 +2896,20 @@ mod tests {
 
     #[test]
     fn io_wait_sampling_distinguishes_automatic_and_external_tw_states() {
-        let mut cpu = Z80::new(Z80Registers {
-            pc: 0x4100,
-            a: 0xA5,
-            ..Z80Registers::default()
-        });
+        let mut cpu = Z80::new_with_identity(
+            Z80Registers {
+                pc: 0x4100,
+                a: 0xA5,
+                ..Z80Registers::default()
+            },
+            1,
+            1,
+        );
         let m1_id = cpu.begin_instruction().unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-        cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
+        cpu.complete_m1_tstate(io_wait(m1_id, 0, WaitBoundary::T2Falling, false))
             .unwrap();
-        cpu.complete_m1_tstate(opcode(m1_id, 0xDB)).unwrap();
+        cpu.complete_m1_tstate(opcode_io(m1_id, 0xDB)).unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
 
         let Z80Action::MemoryRead(operand) = cpu.next_action().unwrap() else {
@@ -2867,14 +2917,14 @@ mod tests {
         };
         cpu.complete_memory_read_tstate(Z80TStateInput::default())
             .unwrap();
-        cpu.complete_memory_read_tstate(wait(
+        cpu.complete_memory_read_tstate(io_wait(
             operand.transaction_id,
             0,
             WaitBoundary::T2Falling,
             false,
         ))
         .unwrap();
-        cpu.complete_memory_read_tstate(memory(operand.transaction_id, 0xBE))
+        cpu.complete_memory_read_tstate(memory_io(operand.transaction_id, 0xBE))
             .unwrap();
 
         let Z80Action::IoRead(t1) = cpu.next_action().unwrap() else {
@@ -3245,16 +3295,20 @@ mod tests {
 
     #[test]
     fn io_snapshot_preserves_automatic_tw_phase_after_t2() {
-        let mut cpu = Z80::new(Z80Registers {
-            pc: 0x6000,
-            a: 0xA5,
-            ..Z80Registers::default()
-        });
+        let mut cpu = Z80::new_with_identity(
+            Z80Registers {
+                pc: 0x6000,
+                a: 0xA5,
+                ..Z80Registers::default()
+            },
+            1,
+            1,
+        );
         let m1_id = cpu.begin_instruction().unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-        cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
+        cpu.complete_m1_tstate(io_wait(m1_id, 0, WaitBoundary::T2Falling, false))
             .unwrap();
-        cpu.complete_m1_tstate(opcode(m1_id, 0xDB)).unwrap();
+        cpu.complete_m1_tstate(opcode_io(m1_id, 0xDB)).unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
 
         let Z80Action::MemoryRead(operand) = cpu.next_action().unwrap() else {
@@ -3262,14 +3316,14 @@ mod tests {
         };
         cpu.complete_memory_read_tstate(Z80TStateInput::default())
             .unwrap();
-        cpu.complete_memory_read_tstate(wait(
+        cpu.complete_memory_read_tstate(io_wait(
             operand.transaction_id,
             0,
             WaitBoundary::T2Falling,
             false,
         ))
         .unwrap();
-        cpu.complete_memory_read_tstate(memory(operand.transaction_id, 0xBE))
+        cpu.complete_memory_read_tstate(memory_io(operand.transaction_id, 0xBE))
             .unwrap();
 
         let Z80Action::IoRead(t1) = cpu.next_action().unwrap() else {
