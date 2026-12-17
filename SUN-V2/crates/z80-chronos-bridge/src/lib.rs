@@ -1176,7 +1176,9 @@ mod tests {
     use sun_device_contracts::{
         DeviceIdentity, DeviceRevision, EvidenceClass as DeviceEvidenceClass,
         IoCommitAuthorization, IoCommitAuthorizationSelector, IoCommitRuntimeIdentity, IoDirection,
-        IoOperationId, PortMatch, ProfileIdentity, SoftwareDeviceModelIdentity, TestEvidence,
+        IoOperationId, IoReadAuthorization, IoReadAuthorizationSelector, IoReadDriveDisposition,
+        IoReadEffectDisposition, IoReadOperationContract, IoReadSampleBoundary, PortMatch,
+        ProfileIdentity, SoftwareDeviceModelIdentity, TestEvidence,
     };
     use sun_z80_core::{IoCyclePhase, M1Phase, Z80, Z80Action, Z80Registers, Z80TStateInput};
 
@@ -1198,6 +1200,37 @@ mod tests {
                 observation_scenario: Some("one-control-write"),
             },
             IoCommitRuntimeIdentity::new(owner_id, 1).unwrap(),
+        )
+        .unwrap()
+    }
+
+    fn io_read_authorization(
+        owner_id: u64,
+        generation: u64,
+        port_address: u16,
+        effect: IoReadEffectDisposition,
+    ) -> IoReadAuthorization {
+        IoReadAuthorization::test_fixture(
+            IoReadAuthorizationSelector::new(
+                ProfileIdentity::new("sms1-bridge-read-test", 1, 1).unwrap(),
+                SoftwareDeviceModelIdentity::new("sms1-bridge-read-model", 1, 1).unwrap(),
+                DeviceIdentity::new("sms-vdp-bridge-read-test", DeviceRevision::Exact(1)).unwrap(),
+                IoOperationId::new("sms1.vdp.read-data-test").unwrap(),
+                PortMatch::new(port_address, u16::MAX).unwrap(),
+                IoReadOperationContract::new(
+                    IoReadSampleBoundary::T3Inference,
+                    effect,
+                    IoReadDriveDisposition::FullByteDriven,
+                ),
+            ),
+            TestEvidence {
+                digest: [0x6B; 32],
+                class: DeviceEvidenceClass::Observation,
+                source_locator: "test://bridge/io-read",
+                source_revision: "bridge-read-fixture-1",
+                observation_scenario: Some("exact-port-read"),
+            },
+            IoCommitRuntimeIdentity::new(owner_id, generation).unwrap(),
         )
         .unwrap()
     }
@@ -1239,10 +1272,27 @@ mod tests {
     }
 
     fn grant_unconstrained(bridge: &mut Z80ChronosBridge) -> super::TStateGrant {
-        match bridge
-            .grant_next_tstate(MachineTime::from_ticks(u128::MAX))
-            .unwrap()
-        {
+        let action = bridge.cpu().next_action().unwrap();
+        let decision = match action {
+            Z80Action::IoRead(pins) => {
+                let identity = bridge.adapter().snapshot();
+                bridge
+                    .grant_next_tstate_with_io_read_authorization(
+                        AdvanceConstraints::new(MachineTime::from_ticks(u128::MAX)),
+                        Some(io_read_authorization(
+                            identity.owner,
+                            identity.generation,
+                            pins.port_address,
+                            IoReadEffectDisposition::NoStateMutation,
+                        )),
+                    )
+                    .unwrap()
+            }
+            _ => bridge
+                .grant_next_tstate(MachineTime::from_ticks(u128::MAX))
+                .unwrap(),
+        };
+        match decision {
             GrantDecision::Granted(grant) => grant,
             other => panic!("expected grant, got {other:?}"),
         }
