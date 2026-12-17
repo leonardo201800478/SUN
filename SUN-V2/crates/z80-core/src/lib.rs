@@ -2918,11 +2918,15 @@ mod tests {
 
     #[test]
     fn out_immediate_a_preserves_port_and_data_until_device_commit() {
-        let mut cpu = Z80::new_with_identity(Z80Registers {
-            pc: 0x5000,
-            a: 0x66,
-            ..Z80Registers::default()
-        }, 1, 1);
+        let mut cpu = Z80::new_with_identity(
+            Z80Registers {
+                pc: 0x5000,
+                a: 0x66,
+                ..Z80Registers::default()
+            },
+            1,
+            1,
+        );
         let m1_id = cpu.begin_instruction().unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
         cpu.complete_m1_tstate(io_wait(m1_id, 0, WaitBoundary::T2Falling, false))
@@ -3005,7 +3009,8 @@ mod tests {
             cpu.complete_m1_tstate(io_wait(first_m1_id, 0, WaitBoundary::T2Falling, false))
                 .unwrap();
             tstates += 1;
-            cpu.complete_m1_tstate(opcode_io(first_m1_id, 0xED)).unwrap();
+            cpu.complete_m1_tstate(opcode_io(first_m1_id, 0xED))
+                .unwrap();
             tstates += 1;
             cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
             tstates += 1;
@@ -3149,7 +3154,8 @@ mod tests {
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
         cpu.complete_m1_tstate(io_wait(first_m1_id, 0, WaitBoundary::T2Falling, false))
             .unwrap();
-        cpu.complete_m1_tstate(opcode_io(first_m1_id, 0xED)).unwrap();
+        cpu.complete_m1_tstate(opcode_io(first_m1_id, 0xED))
+            .unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
 
         let Z80Action::M1(second_m1) = cpu.next_action().unwrap() else {
@@ -3159,7 +3165,8 @@ mod tests {
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
         cpu.complete_m1_tstate(io_wait(second_m1_id, 0, WaitBoundary::T2Falling, false))
             .unwrap();
-        cpu.complete_m1_tstate(opcode_io(second_m1_id, 0x41)).unwrap();
+        cpu.complete_m1_tstate(opcode_io(second_m1_id, 0x41))
+            .unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
 
         let Z80Action::IoWrite(io_t1) = cpu.next_action().unwrap() else {
