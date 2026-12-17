@@ -673,12 +673,19 @@ impl SmsMachine {
             PortMatch::new(0x9F7F, u16::MAX).unwrap(),
         ]
         .contains(&authorization.port());
+        let Some(hardware_profile) = self.context.sms_hardware_profile() else {
+            return false;
+        };
+        let expected_requirements = HardwareIdentityRequirements::new([true; 9]);
         operation_supported
             && selected_port
             && authorization.profile() == self.context.profile()
             && authorization.software_model()
                 == self.context.device_model.contract_identity().unwrap()
             && authorization.device() == self.context.hardware()
+            && authorization.sms_hardware_profile() == Some(hardware_profile)
+            && authorization.hardware_requirements() == Some(expected_requirements)
+            && expected_requirements.is_satisfied_by(hardware_profile)
             && authorization.owner_id() == self.context.z80_owner()
             && authorization.generation() == self.context.generation()
             && authorization.direction() == IoDirection::Write
@@ -816,7 +823,8 @@ mod tests {
     use sun_bus_core::{EffectKind, EffectReversibility};
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
     use sun_device_contracts::{
-        DeviceRevision, EvidenceClass as DeviceEvidenceClass, TestEvidence,
+        DeviceRevision, EvidenceClass as DeviceEvidenceClass, EvidenceReviewDisposition,
+        HardwareFieldEvidence, HardwareFieldValue, TestEvidence,
     };
     use sun_sms_memory::{Cartridge, MemoryControl, SYSTEM_RAM_BYTES};
     use sun_sms_psg::{
@@ -842,15 +850,42 @@ mod tests {
 
     fn unknown_sms_hardware_profile() -> SmsHardwareProfileIdentity {
         SmsHardwareProfileIdentity::new(
-            sun_device_contracts::HardwareFieldValue::unknown(),
-            sun_device_contracts::HardwareFieldValue::unknown(),
-            sun_device_contracts::HardwareFieldValue::unknown(),
-            sun_device_contracts::HardwareFieldValue::unknown(),
-            sun_device_contracts::HardwareFieldValue::unknown(),
-            sun_device_contracts::HardwareFieldValue::unknown(),
-            sun_device_contracts::HardwareFieldValue::unknown(),
-            sun_device_contracts::HardwareFieldValue::unknown(),
-            sun_device_contracts::HardwareFieldValue::unknown(),
+            HardwareFieldValue::unknown(),
+            HardwareFieldValue::unknown(),
+            HardwareFieldValue::unknown(),
+            HardwareFieldValue::unknown(),
+            HardwareFieldValue::unknown(),
+            HardwareFieldValue::unknown(),
+            HardwareFieldValue::unknown(),
+            HardwareFieldValue::unknown(),
+            HardwareFieldValue::unknown(),
+        )
+    }
+
+    fn test_hardware_field(value: &'static str) -> HardwareFieldValue {
+        let evidence = HardwareFieldEvidence::new(
+            DeviceEvidenceClass::Fact,
+            EvidenceReviewDisposition::Accepted,
+            "test://sms-machine/structured-hardware-profile",
+            "sms-machine-test-fixture-v1",
+            None,
+        )
+        .unwrap();
+        HardwareFieldValue::known(value, evidence).unwrap()
+    }
+
+    /// Synthetic test identity only; it makes no claim about a physical SMS board.
+    fn test_sms_hardware_profile(vdp_part_number: &'static str) -> SmsHardwareProfileIdentity {
+        SmsHardwareProfileIdentity::new(
+            test_hardware_field("test-board-part"),
+            test_hardware_field("test-board-revision"),
+            test_hardware_field("test-silicon-revision"),
+            test_hardware_field("test-io-asic"),
+            test_hardware_field(vdp_part_number),
+            test_hardware_field("test-cpu"),
+            test_hardware_field("test-region-video"),
+            test_hardware_field("test-clock-profile"),
+            test_hardware_field("test-bios-state"),
         )
     }
 
@@ -964,16 +999,18 @@ mod tests {
     }
 
     fn context_with_exact_test_device() -> SmsMachineContext {
-        // Exact(1) is a synthetic contract identity required by the test token;
-        // it does not identify or claim a physical 315-5124 silicon revision.
-        SmsMachineContext::new(
+        // Exact(1) and the structured field values below are synthetic test
+        // identities only; none identifies a physical 315-5124 silicon revision.
+        let mut context = SmsMachineContext::new(
             ProfileIdentity::new("sms1-japan", 1, 1).unwrap(),
             DeviceModelIdentity::new("sms1-device-model", 1, 1).unwrap(),
             DeviceIdentity::new("sms1", DeviceRevision::Exact(1)).unwrap(),
             7,
             3,
         )
-        .unwrap()
+        .unwrap();
+        context.sms_hardware_profile = Some(test_sms_hardware_profile("test-vdp"));
+        context
     }
 
     fn fixture_authorization(
@@ -1017,6 +1054,8 @@ mod tests {
         owner_id: u64,
         generation: u64,
     ) -> IoCommitAuthorization {
+        let hardware_profile = context.sms_hardware_profile().unwrap();
+        let requirements = HardwareIdentityRequirements::new([true; 9]);
         let selector = IoCommitAuthorizationSelector::new(
             context.profile(),
             SoftwareDeviceModelIdentity::new(
@@ -1029,7 +1068,8 @@ mod tests {
             IoOperationId::new(operation).unwrap(),
             PortMatch::new(port, u16::MAX).unwrap(),
             IoDirection::Write,
-        );
+        )
+        .with_sms_hardware_profile(hardware_profile, requirements);
         fixture_authorization(selector, owner_id, generation)
     }
 
@@ -1747,6 +1787,163 @@ mod tests {
     }
 
     #[test]
+    fn unknown_structured_hardware_identity_blocks_psg_fixture_before_t1() {
+        let mut authority = SmsMachineContextAuthority::new(23).unwrap();
+        let context = authority
+            .next_context_with_sms_hardware_profile(
+                ProfileIdentity::new("sms1-japan", 1, 1).unwrap(),
+                DeviceModelIdentity::new("sms1-device-model", 1, 1).unwrap(),
+                DeviceIdentity::new("sms1", DeviceRevision::Exact(1)).unwrap(),
+                unknown_sms_hardware_profile(),
+            )
+            .unwrap();
+        let mut machine = synthetic_machine_with_context(
+            vec![0xED, 0x41],
+            0,
+            Z80Registers {
+                bc: 0x9F7F,
+                ..Z80Registers::default()
+            },
+            context,
+        );
+        let authorization = n02_test_authorization(
+            machine.context(),
+            "sms1.psg.n02.tone0-volume-latch",
+            0x9F7F,
+            machine.context().z80_owner(),
+        );
+
+        assert_eq!(
+            machine.set_test_io_commit_authorization(authorization),
+            Err(SmsMachineError::IoAuthorizationContextMismatch)
+        );
+        assert_eq!(machine.current_time(), MachineTime::ZERO);
+    }
+
+    #[test]
+    fn mismatched_psg_fixture_structured_hardware_identity_is_rejected_before_t1() {
+        let context = context_with_exact_test_device();
+        let mut machine = synthetic_machine_with_context(
+            vec![0xED, 0x41],
+            0,
+            Z80Registers {
+                bc: 0x9F7F,
+                ..Z80Registers::default()
+            },
+            context,
+        );
+        let model = machine
+            .context()
+            .device_model()
+            .contract_identity()
+            .unwrap();
+        let alternate_profile = test_sms_hardware_profile("test-vdp-other");
+        let selector = IoCommitAuthorizationSelector::new(
+            machine.context().profile(),
+            model,
+            machine.context().hardware(),
+            IoOperationId::new("sms1.psg.n02.tone0-volume-latch").unwrap(),
+            PortMatch::new(0x9F7F, u16::MAX).unwrap(),
+            IoDirection::Write,
+        )
+        .with_sms_hardware_profile(
+            alternate_profile,
+            HardwareIdentityRequirements::new([true; 9]),
+        );
+        let authorization = fixture_authorization(
+            selector,
+            machine.context().z80_owner(),
+            machine.context().generation(),
+        );
+
+        assert_eq!(
+            machine.set_test_io_commit_authorization(authorization),
+            Err(SmsMachineError::IoAuthorizationContextMismatch)
+        );
+        assert_eq!(machine.current_time(), MachineTime::ZERO);
+    }
+
+    #[test]
+    fn mismatched_hardware_requirements_are_rejected_for_psg_fixture() {
+        let context = context_with_exact_test_device();
+        let mut machine = synthetic_machine_with_context(
+            vec![0xED, 0x41],
+            0,
+            Z80Registers {
+                bc: 0x9F7F,
+                ..Z80Registers::default()
+            },
+            context,
+        );
+        let selector = IoCommitAuthorizationSelector::new(
+            machine.context().profile(),
+            machine
+                .context()
+                .device_model()
+                .contract_identity()
+                .unwrap(),
+            machine.context().hardware(),
+            IoOperationId::new("sms1.psg.n02.tone0-volume-latch").unwrap(),
+            PortMatch::new(0x9F7F, u16::MAX).unwrap(),
+            IoDirection::Write,
+        )
+        .with_sms_hardware_profile(
+            machine.context().sms_hardware_profile().unwrap(),
+            HardwareIdentityRequirements::new([
+                true, true, true, true, true, true, true, true, false,
+            ]),
+        );
+        let authorization = fixture_authorization(
+            selector,
+            machine.context().z80_owner(),
+            machine.context().generation(),
+        );
+
+        assert_eq!(
+            machine.set_test_io_commit_authorization(authorization),
+            Err(SmsMachineError::IoAuthorizationContextMismatch)
+        );
+        assert_eq!(machine.current_time(), MachineTime::ZERO);
+    }
+
+    #[test]
+    fn missing_structured_hardware_identity_is_rejected_for_psg_fixture() {
+        let context = context_with_exact_test_device();
+        let mut machine = synthetic_machine_with_context(
+            vec![0xED, 0x41],
+            0,
+            Z80Registers {
+                bc: 0x9F7F,
+                ..Z80Registers::default()
+            },
+            context,
+        );
+        let selector = IoCommitAuthorizationSelector::new(
+            machine.context().profile(),
+            machine
+                .context()
+                .device_model()
+                .contract_identity()
+                .unwrap(),
+            machine.context().hardware(),
+            IoOperationId::new("sms1.psg.n02.tone0-volume-latch").unwrap(),
+            PortMatch::new(0x9F7F, u16::MAX).unwrap(),
+            IoDirection::Write,
+        );
+        let authorization = fixture_authorization(
+            selector,
+            machine.context().z80_owner(),
+            machine.context().generation(),
+        );
+
+        assert_eq!(
+            machine.set_test_io_commit_authorization(authorization),
+            Err(SmsMachineError::IoAuthorizationContextMismatch)
+        );
+        assert_eq!(machine.current_time(), MachineTime::ZERO);
+    }
+
+    #[test]
     fn mismatched_psg_fixture_generation_is_rejected_before_t1() {
         let context = context_with_exact_test_device();
         let mut machine = synthetic_machine_with_context(
@@ -1791,38 +1988,45 @@ mod tests {
             machine.context().device_model().contract_revision(),
         )
         .unwrap();
+        let hardware_profile = machine.context().sms_hardware_profile().unwrap();
+        let requirements = HardwareIdentityRequirements::new([true; 9]);
+        let operation = IoOperationId::new("sms1.psg.n02.tone0-volume-latch").unwrap();
         let wrong_profile = IoCommitAuthorizationSelector::new(
             ProfileIdentity::new("sms1-export", 1, 1).unwrap(),
             model,
             machine.context().hardware(),
-            IoOperationId::new("sms1.psg.n02.tone0-volume-latch").unwrap(),
+            operation,
             PortMatch::new(0x9F7F, u16::MAX).unwrap(),
             IoDirection::Write,
-        );
+        )
+        .with_sms_hardware_profile(hardware_profile, requirements);
         let wrong_model = IoCommitAuthorizationSelector::new(
             machine.context().profile(),
             SoftwareDeviceModelIdentity::new("sms1-other-model", 1, 1).unwrap(),
             machine.context().hardware(),
-            IoOperationId::new("sms1.psg.n02.tone0-volume-latch").unwrap(),
+            operation,
             PortMatch::new(0x9F7F, u16::MAX).unwrap(),
             IoDirection::Write,
-        );
+        )
+        .with_sms_hardware_profile(hardware_profile, requirements);
         let wrong_device = IoCommitAuthorizationSelector::new(
             machine.context().profile(),
             model,
             DeviceIdentity::new("sms1-other", DeviceRevision::Exact(1)).unwrap(),
-            IoOperationId::new("sms1.psg.n02.tone0-volume-latch").unwrap(),
+            operation,
             PortMatch::new(0x9F7F, u16::MAX).unwrap(),
             IoDirection::Write,
-        );
+        )
+        .with_sms_hardware_profile(hardware_profile, requirements);
         let wrong_port = IoCommitAuthorizationSelector::new(
             machine.context().profile(),
             model,
             machine.context().hardware(),
-            IoOperationId::new("sms1.psg.n02.tone0-volume-latch").unwrap(),
+            operation,
             PortMatch::new(0x057F, u16::MAX).unwrap(),
             IoDirection::Write,
-        );
+        )
+        .with_sms_hardware_profile(hardware_profile, requirements);
 
         for selector in [wrong_profile, wrong_model, wrong_device, wrong_port] {
             let authorization = fixture_authorization(
