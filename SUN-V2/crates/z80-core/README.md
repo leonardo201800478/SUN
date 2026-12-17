@@ -1,6 +1,6 @@
 # SUN V2 — Z80 Core
 
-Fatia executável atual: fetch M1, NOP, LD r,r' (49 opcodes válidos entre A/B/C/D/E/H/L, incluindo r=r'; os 15 códigos com campo (HL), inclusive HALT 0x76, permanecem excluídos), LD r,n (A/B/C/D/E/H/L), LD rr,nn (BC/DE/HL/SP), LD (HL),n, LD (HL),r (B/C/D/E/H/L/A), LD r,(HL) (B/C/D/E/H/L/A), LD A,(BC/DE/HL), LD (BC/DE/HL),A, IN A,(n), OUT (n),A e OUT (C),r (B/C/D/E/H/L/A), ALU-8 register-source e immediate (ADD/ADC/SUB/SBC/AND/XOR/OR/CP), INC/DEC de registrador, como participante temporal conduzido externamente.
+Fatia executável atual: fetch M1, NOP, LD r,r' (49 opcodes entre A/B/C/D/E/H/L, incluindo r=r'), LD r,n (A/B/C/D/E/H/L), LD rr,nn (BC/DE/HL/SP), LD (HL),n, LD (HL),r (B/C/D/E/H/L/A), LD r,(HL) (B/C/D/E/H/L/A), LD A,(BC/DE/HL), LD (BC/DE/HL),A, IN A,(n), OUT (n),A e OUT (C),r (B/C/D/E/H/L/A), ALU-8 register-source, immediate e fonte (HL) (ADD/ADC/SUB/SBC/AND/XOR/OR/CP), INC/DEC somente em registradores. HALT 0x76, INC/DEC (HL), IX/IY indexados e demais famílias ainda não implementadas continuam fora da cobertura.
 
 ## Ownership temporal
 
@@ -29,7 +29,7 @@ O crate `sun-z80-bus-adapter` cria e mantém cada `PendingBusTransaction`, regis
 - OUT (C),r (ED 41/49/51/59/61/69/79): busca o prefixo ED e o subopcode em dois M1 distintos, incrementando R em cada fetch; captura o endereço completo BC e o byte do registrador B/C/D/E/H/L/A, depois executa o ciclo I/O T1/T2/TW automático/T3 com WAIT externo suspensível. Sem WAIT externo, a sequência nominal é 12 T-states (4+4+4). O commit continua exigindo o receipt de `IoWriteOperationCompletion`; esse rendezvous de software não é uma edge física do PSG nem um T3 de latch demonstrado. Snapshot/restore preserva prefixo e fonte do dado e valida endereço BC/payload. `ED 71` (`OUT (C),0`) permanece fora do escopo.
 - Opcode amostrado no ponto T3 por token de barramento.
 - NOP (0x00).
-- ALU-8 register-source e immediate: ADD/ADC/SUB/SBC/AND/XOR/OR/CP; INC/DEC em registradores B/C/D/E/H/L/A. Formas imediatas usam M1 + leitura do operando em M2; flags S/Z/H/PV/N/C são atualizadas e F3/F5 permanecem preservados como UNKNOWN.
+- ALU-8 register-source, immediate e fonte (HL): ADD/ADC/SUB/SBC/AND/XOR/OR/CP. Formas register-source concluem no M1 T4; immediate e (HL) usam M1 + uma leitura de memória T1/T2/T3 (7 T-states nominais), com atualização de A/F somente no sample T3. WAIT externo suspende a leitura existente. INC/DEC continuam limitados aos registradores B/C/D/E/H/L/A. Flags S/Z/H/PV/N/C são atualizadas e F3/F5 permanecem preservados como UNKNOWN.
 - LD B,n (0x06), LD C,n (0x0E), LD D,n (0x16), LD E,n (0x1E), LD H,n (0x26), LD L,n (0x2E) e LD A,n (0x3E), com ciclo separado de leitura de memória T1/T2/Tw/T3 e commit do registrador de destino somente na amostragem T3.
 - LD (HL),n (0x36), com M1 + leitura do operando + escrita de memória, usando IDs de transação distintos; o byte é capturado na leitura T3 e escrito no ciclo subsequente. A [referência Zilog UM008001-1000](https://www.zilog.com/docs/z80/z80cpu_um.pdf), seção `LD (HL), n` (p. 89), especifica 10 T-states (4,3,3); a fixture sintética não injeta WAIT.
 - LD BC,nn (0x01), LD DE,nn (0x11), LD HL,nn (0x21) e LD SP,nn (0x31), com duas leituras de operandos em little-endian; cada par é atualizado somente no sample T3 do byte alto. SP agora integra o estado arquitetural e o snapshot da CPU. A [referência Zilog UM008001-1000](https://www.zilog.com/docs/z80/z80cpu_um.pdf), seção `LD dd, nn` (p. 102), especifica 10 T-states (4,3,3).
@@ -94,5 +94,15 @@ Z80Snapshot agora inclui version (Z80_SNAPSHOT_VERSION) e o estado arquitetural 
 - Formas register-source concluem no M1 T4 (4 T-states). Formas imediatas executam M1 + uma leitura de operando em memória (4+3 = 7 T-states nominais); WAIT externo suspende a leitura sem criar um novo contrato de barramento.
 - O snapshot v2 preserva a finalidade/opcode da leitura imediata e a fase WAIT; restore foi testado durante WAIT e após InstructionBoundary. Snapshots v1 são rejeitados; não há migração entre versões nem contrato de persistência G5.
 - Somente S/Z/H/PV/N/C são atualizadas. F bits 3 e 5 são preservados verbatim como UNKNOWN; isso não afirma comportamento de silício não documentado. CP não grava A; ADC/SBC consomem C; INC/DEC preservam C.
-- Permanecem fora do escopo: operandos (HL), IX/IY indexados, DAA/NEG, aritmética de 16 bits, rotate/shift, IRQ/NMI e HALT/EI/DI. A família ALU-8 ainda não está completa enquanto (HL) não for implementado.
-- Evidência: ZiLOG UM008001-1000, seção 8-Bit Arithmetic Group (pp. 140–160), flags (pp. 76–78). Ver também [Z80_EXEC_BASE_ALU8_REGISTER_SLICE.md](../../docs/z80/Z80_EXEC_BASE_ALU8_REGISTER_SLICE.md) e [Z80_EXEC_BASE_ALU8_IMMEDIATE_SLICE.md](../../docs/z80/Z80_EXEC_BASE_ALU8_IMMEDIATE_SLICE.md).
+- Permanecem fora do escopo: INC/DEC (HL), IX/IY indexados, DAA/NEG, aritmética de 16 bits, rotate/shift, IRQ/NMI e HALT/EI/DI. A família ALU-8 segue parcial até a cobertura de read-modify-write e demais formas documentadas.
+- Evidência: ZiLOG UM008001-1000, seção 8-Bit Arithmetic Group (pp. 140–160), flags (pp. 76–78). Ver também [Z80_EXEC_BASE_ALU8_REGISTER_SLICE.md](../../docs/z80/Z80_EXEC_BASE_ALU8_REGISTER_SLICE.md), [Z80_EXEC_BASE_ALU8_IMMEDIATE_SLICE.md](../../docs/z80/Z80_EXEC_BASE_ALU8_IMMEDIATE_SLICE.md) e [Z80_EXEC_BASE_ALU8_HL_SLICE.md](../../docs/z80/Z80_EXEC_BASE_ALU8_HL_SLICE.md).
+
+
+## Z80-EXEC-BASE — ALU-8 (HL) source slice
+
+- Implemented: ADD/ADC/SUB/SBC/AND/XOR/OR/CP with the memory byte at the address held in HL (opcodes 86/8E/96/9E/A6/AE/B6/BE).
+- Execution is M1 T1/T2/T3/T4 followed by the existing MemoryRead T1/T2/T3 path. The read address is captured from HL at M1 T4; A/F change only at the MemoryRead T3 sample. Nominal total: 7 T-states (4+3), excluding externally asserted WAIT extension.
+- Snapshot v3 adds the Alu8IndirectHl pending purpose and validates opcode/address against the captured architectural state. Versions 1 and 2 are rejected; no cross-version migration or G5 persistence contract is implied.
+- The shared ALU primitive preserves CP/ADC/SBC and documented flag behavior; F3/F5 remain preserved as UNKNOWN.
+- INC/DEC (HL) remains unsupported because it requires a separate read-modify-write microsequence and commit/receipt lifecycle. No write was added by this slice.
+- Evidence and boundaries: [Z80_EXEC_BASE_ALU8_HL_SLICE.md](../../docs/z80/Z80_EXEC_BASE_ALU8_HL_SLICE.md).
