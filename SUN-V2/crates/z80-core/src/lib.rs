@@ -2187,8 +2187,20 @@ mod tests {
         }
     }
 
-    fn wait(id: u64, sample_id: u32, _boundary: WaitBoundary, asserted: bool) -> Z80TStateInput {
-        let transaction_key = key(id);
+    fn wait(id: u64, sample_id: u32, boundary: WaitBoundary, asserted: bool) -> Z80TStateInput {
+        wait_for_key(key(id), sample_id, boundary, asserted)
+    }
+
+    fn io_wait(id: u64, sample_id: u32, boundary: WaitBoundary, asserted: bool) -> Z80TStateInput {
+        wait_for_key(io_key(id), sample_id, boundary, asserted)
+    }
+
+    fn wait_for_key(
+        transaction_key: TransactionKey,
+        sample_id: u32,
+        _boundary: WaitBoundary,
+        asserted: bool,
+    ) -> Z80TStateInput {
         let descriptor = TransactionDescriptor::new(
             transaction_key,
             BusOperation::MemoryRead,
@@ -2271,7 +2283,14 @@ mod tests {
     }
 
     fn memory(transaction_id: u64, data: u8) -> Z80TStateInput {
-        let transaction_key = key(transaction_id);
+        memory_for_key(key(transaction_id), data)
+    }
+
+    fn memory_io(transaction_id: u64, data: u8) -> Z80TStateInput {
+        memory_for_key(io_key(transaction_id), data)
+    }
+
+    fn memory_for_key(transaction_key: TransactionKey, data: u8) -> Z80TStateInput {
         let mut ledger = PendingBusTransaction::new(
             TransactionDescriptor::memory_read(transaction_key, 0).unwrap(),
         )
@@ -2291,7 +2310,14 @@ mod tests {
     }
 
     fn opcode(transaction_id: u64, data: u8) -> Z80TStateInput {
-        let transaction_key = key(transaction_id);
+        opcode_for_key(key(transaction_id), data)
+    }
+
+    fn opcode_io(transaction_id: u64, data: u8) -> Z80TStateInput {
+        opcode_for_key(io_key(transaction_id), data)
+    }
+
+    fn opcode_for_key(transaction_key: TransactionKey, data: u8) -> Z80TStateInput {
         let mut ledger = PendingBusTransaction::new(
             TransactionDescriptor::opcode_fetch(transaction_key, 0).unwrap(),
         )
@@ -2899,9 +2925,9 @@ mod tests {
         }, 1, 1);
         let m1_id = cpu.begin_instruction().unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-        cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
+        cpu.complete_m1_tstate(io_wait(m1_id, 0, WaitBoundary::T2Falling, false))
             .unwrap();
-        cpu.complete_m1_tstate(opcode(m1_id, 0xD3)).unwrap();
+        cpu.complete_m1_tstate(opcode_io(m1_id, 0xD3)).unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
 
         let Z80Action::MemoryRead(operand) = cpu.next_action().unwrap() else {
@@ -2909,14 +2935,14 @@ mod tests {
         };
         cpu.complete_memory_read_tstate(Z80TStateInput::default())
             .unwrap();
-        cpu.complete_memory_read_tstate(wait(
+        cpu.complete_memory_read_tstate(io_wait(
             operand.transaction_id,
             0,
             WaitBoundary::T2Falling,
             false,
         ))
         .unwrap();
-        cpu.complete_memory_read_tstate(memory(operand.transaction_id, 0xBE))
+        cpu.complete_memory_read_tstate(memory_io(operand.transaction_id, 0xBE))
             .unwrap();
 
         let Z80Action::IoWrite(t1) = cpu.next_action().unwrap() else {
@@ -2976,10 +3002,10 @@ mod tests {
             let first_m1_id = cpu.begin_instruction().unwrap();
             cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
             tstates += 1;
-            cpu.complete_m1_tstate(wait(first_m1_id, 0, WaitBoundary::T2Falling, false))
+            cpu.complete_m1_tstate(io_wait(first_m1_id, 0, WaitBoundary::T2Falling, false))
                 .unwrap();
             tstates += 1;
-            cpu.complete_m1_tstate(opcode(first_m1_id, 0xED)).unwrap();
+            cpu.complete_m1_tstate(opcode_io(first_m1_id, 0xED)).unwrap();
             tstates += 1;
             cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
             tstates += 1;
@@ -3002,10 +3028,10 @@ mod tests {
             let mut cpu = restored_prefix;
             cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
             tstates += 1;
-            cpu.complete_m1_tstate(wait(second_m1_id, 0, WaitBoundary::T2Falling, false))
+            cpu.complete_m1_tstate(io_wait(second_m1_id, 0, WaitBoundary::T2Falling, false))
                 .unwrap();
             tstates += 1;
-            cpu.complete_m1_tstate(opcode(second_m1_id, subopcode))
+            cpu.complete_m1_tstate(opcode_io(second_m1_id, subopcode))
                 .unwrap();
             tstates += 1;
 
@@ -3121,9 +3147,9 @@ mod tests {
         let mut cpu = Z80::new_with_identity(initial, 1, 1);
         let first_m1_id = cpu.begin_instruction().unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-        cpu.complete_m1_tstate(wait(first_m1_id, 0, WaitBoundary::T2Falling, false))
+        cpu.complete_m1_tstate(io_wait(first_m1_id, 0, WaitBoundary::T2Falling, false))
             .unwrap();
-        cpu.complete_m1_tstate(opcode(first_m1_id, 0xED)).unwrap();
+        cpu.complete_m1_tstate(opcode_io(first_m1_id, 0xED)).unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
 
         let Z80Action::M1(second_m1) = cpu.next_action().unwrap() else {
@@ -3131,9 +3157,9 @@ mod tests {
         };
         let second_m1_id = second_m1.transaction_id;
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-        cpu.complete_m1_tstate(wait(second_m1_id, 0, WaitBoundary::T2Falling, false))
+        cpu.complete_m1_tstate(io_wait(second_m1_id, 0, WaitBoundary::T2Falling, false))
             .unwrap();
-        cpu.complete_m1_tstate(opcode(second_m1_id, 0x41)).unwrap();
+        cpu.complete_m1_tstate(opcode_io(second_m1_id, 0x41)).unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
 
         let Z80Action::IoWrite(io_t1) = cpu.next_action().unwrap() else {
