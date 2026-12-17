@@ -131,9 +131,9 @@ Cada execução deve registrar:
 - Rollback de release deve restaurar build/configuração anterior sem alterar ROMs/BIOS locais nem estado de usuário não relacionado.
 - CI de produção só pode executar após G0; antes disso, este documento permanece plano documental.
 
-## 9. Estado
+## 9. Estado do snapshot inicial — 14/12/2026 (histórico, supersedido)
 
-**Gates pós-R5:** G0 IN PROGRESS; G1 NOT RUN; G2 BLOCKED / NOT RUN; G3–G7 NOT RUN. Estado detalhado e backlog em [issue #1712](https://github.com/leonardo201800478/SUN/issues/1712).
+**Estado naquele snapshot:** G0 IN PROGRESS; G1 NOT RUN; G2 BLOCKED / NOT RUN; G3–G7 NOT RUN. Esse estado foi supersedido pelo closeout G0 de 15/12 e pela atualização BUS-A07 de 17/12: G0 PASS; G1 DEFERRED; G2 PARTIAL/OPEN; G3 em andamento, ainda sem runtime SMS executável; G4–G7 NOT RUN. Estado detalhado e backlog em [issue #1712](https://github.com/leonardo201800478/SUN/issues/1712).
 **R5:** APROVADO PELO RESPONSÁVEL E PUBLICADO na `main` pela PR #1711, merge SHA `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`.
 **Candidate:** F — híbrido mínimo; execução serial inicial.
 **Production CHRONOS/V2:** preparação autorizada; implementação e habilitação por operação seguem G0–G7. BUS-A01/A04 continuam NOT FIXED; operações dependentes permanecem `BlockUnresolved` até G2.
