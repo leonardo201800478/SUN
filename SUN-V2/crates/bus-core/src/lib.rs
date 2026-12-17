@@ -1120,9 +1120,9 @@ impl PendingBusTransaction {
     ) -> Result<BusSample, TransactionError> {
         self.validate_key(key)?;
         if self.descriptor.operation == BusOperation::IoRead
-            && !self.descriptor.io_read_authorization.is_some_and(|authorization| {
+            && (!self.descriptor.io_read_authorization.is_some_and(|authorization| {
                 authorization.effect_disposition() == IoReadEffectDisposition::NoStateMutation
-            })
+            }) || value > u8::MAX as u64)
         {
             return Err(TransactionError::Blocked);
         }
@@ -1348,6 +1348,9 @@ impl PendingBusTransaction {
                 std::panic::resume_unwind(payload);
             }
         };
+        if self.descriptor.operation == BusOperation::IoRead && value > u8::MAX as u64 {
+            return Err(CommitError::Transaction(TransactionError::Blocked));
+        }
         self.samples[index] = Some(SampleRecord {
             marker_id,
             boundary,
