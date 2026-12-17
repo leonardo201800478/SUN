@@ -235,15 +235,15 @@ impl Z80BusAdapter {
             if io_write_commit_plan.is_some() {
                 return Err(AdapterError::UnexpectedIoWriteCommitPlan);
             }
+            if pending.descriptor().key() != key {
+                return Err(AdapterError::PendingTransactionActive);
+            }
             if let Some(expected) = io_read_descriptor {
                 return if pending.descriptor() == &expected {
                     Ok(key)
                 } else {
                     Err(AdapterError::DescriptorMismatch)
                 };
-            }
-            if pending.descriptor().key() != key {
-                return Err(AdapterError::PendingTransactionActive);
             }
             if pending.descriptor().operation() != operation
                 || (!m1_refresh && pending.descriptor().address() != address)
