@@ -2277,7 +2277,10 @@ mod tests {
         // The writable stepping entry point must enforce the same read fence.
         assert_eq!(
             machine
-                .step_tstate(AdvanceConstraints::new(MachineTime::from_ticks(1_000)), None)
+                .step_tstate(
+                    AdvanceConstraints::new(MachineTime::from_ticks(1_000)),
+                    None
+                )
                 .unwrap(),
             expected
         );
