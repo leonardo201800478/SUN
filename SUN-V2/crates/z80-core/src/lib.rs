@@ -370,6 +370,7 @@ impl IoWriteSource {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MemoryReadPurpose {
     LoadRegisterImmediate(Z80Register8),
+    Alu8Immediate { opcode: u8 },
     LoadRegisterIndirectHl(Z80Register8),
     LoadRegisterPairImmediateLow(Z80RegisterPair),
     LoadRegisterPairImmediateHigh {
@@ -923,6 +924,18 @@ impl Z80 {
                     return Ok(());
                 }
 
+                if alu8_immediate_operation(opcode).is_some() {
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::MemoryRead(MemoryReadState {
+                        transaction_id: m1.operand_transaction_id,
+                        address: next_pc,
+                        phase: MemoryReadPhase::T1,
+                        purpose: MemoryReadPurpose::Alu8Immediate { opcode },
+                    });
+                    return Ok(());
+                }
+
                 if opcode == 0xDB || opcode == 0xD3 {
                     let direction = if opcode == 0xDB {
                         IoPortDirection::InputAccumulator
@@ -1245,6 +1258,22 @@ impl Z80 {
                         self.execution = Execution::InstructionBoundary {
                             opcode: register.immediate_load_opcode(),
                         };
+                    }
+                    MemoryReadPurpose::Alu8Immediate { opcode } => {
+                        let operation =
+                            alu8_immediate_operation(opcode).ok_or(Z80Error::InvalidSnapshot)?;
+                        let result = apply_accumulator(
+                            operation,
+                            self.registers.a,
+                            self.architectural_state.f,
+                            sample.value() as u8,
+                        );
+                        if let Some(accumulator) = result.accumulator {
+                            self.registers.a = accumulator;
+                        }
+                        self.architectural_state.f = result.flags;
+                        self.registers.pc = self.registers.pc.wrapping_add(1);
+                        self.execution = Execution::InstructionBoundary { opcode };
                     }
                     MemoryReadPurpose::LoadRegisterPairImmediateLow(register) => {
                         let high_read_transaction_id = self.next_transaction_id;
@@ -1908,6 +1937,10 @@ impl Z80 {
                     MemoryReadPurpose::LoadRegisterImmediate(_) => {
                         state.address == snapshot.registers.pc
                     }
+                    MemoryReadPurpose::Alu8Immediate { opcode } => {
+                        state.address == snapshot.registers.pc
+                            && alu8_immediate_operation(opcode).is_some()
+                    }
                     MemoryReadPurpose::LoadRegisterPairImmediateLow(_)
                     | MemoryReadPurpose::LoadRegisterPairImmediateHigh { .. } => {
                         state.address == snapshot.registers.pc
@@ -2090,7 +2123,8 @@ impl Z80 {
                     || opcode == 0xD3
                     || register_transfer_fields(opcode).is_some()
                     || alu8_register_operation(opcode).is_some()
-                    || inc_dec_register_operation(opcode).is_some() =>
+                    || inc_dec_register_operation(opcode).is_some()
+                    || alu8_immediate_operation(opcode).is_some() =>
             {
                 Execution::InstructionBoundary { opcode }
             }
@@ -2105,6 +2139,20 @@ impl Z80 {
             next_transaction_id: snapshot.next_transaction_id,
             execution,
         })
+    }
+}
+
+fn alu8_immediate_operation(opcode: u8) -> Option<Alu8Operation> {
+    match opcode {
+        0xC6 => Some(Alu8Operation::Add),
+        0xCE => Some(Alu8Operation::Adc),
+        0xD6 => Some(Alu8Operation::Sub),
+        0xDE => Some(Alu8Operation::Sbc),
+        0xE6 => Some(Alu8Operation::And),
+        0xEE => Some(Alu8Operation::Xor),
+        0xF6 => Some(Alu8Operation::Or),
+        0xFE => Some(Alu8Operation::Compare),
+        _ => None,
     }
 }
 
