@@ -3635,7 +3635,9 @@ mod tests {
     #[test]
     fn transaction_id_exhaustion_is_rejected_before_instruction_starts() {
         let snapshot = super::Z80Snapshot {
+            version: Z80_SNAPSHOT_VERSION,
             registers: Z80Registers::default(),
+            architectural_state: Z80ArchitecturalState::synthetic_zeroed(),
             owner: 0,
             generation: 0,
             next_transaction_id: u64::MAX - 1,
