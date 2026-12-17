@@ -1920,7 +1920,11 @@ mod tests {
         );
         let selector = IoCommitAuthorizationSelector::new(
             machine.context().profile(),
-            machine.context().device_model().contract_identity().unwrap(),
+            machine
+                .context()
+                .device_model()
+                .contract_identity()
+                .unwrap(),
             machine.context().hardware(),
             IoOperationId::new("sms1.psg.n02.tone0-volume-latch").unwrap(),
             PortMatch::new(0x9F7F, u16::MAX).unwrap(),
