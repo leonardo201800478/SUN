@@ -325,6 +325,18 @@ impl HardwareIdentityRequirements {
         }
     }
 
+    const fn has_any_requirement(self) -> bool {
+        self.board_part_number
+            || self.board_revision
+            || self.silicon_revision
+            || self.io_asic_part_number
+            || self.vdp_part_number
+            || self.cpu_part_number
+            || self.region_video_standard
+            || self.clock_profile
+            || self.bios_state
+    }
+
     pub const fn is_satisfied_by(self, identity: SmsHardwareProfileIdentity) -> bool {
         (!self.board_part_number || identity.board_part_number.is_admissible())
             && (!self.board_revision || identity.board_revision.is_admissible())
@@ -1060,6 +1072,10 @@ fn validate_io_read_selector(
         || selector.port.mask == 0
         || selector.port.value & !selector.port.mask != 0
         || matches!(
+            selector.hardware_requirements,
+            Some(requirements) if !requirements.has_any_requirement()
+        )
+        || matches!(
             selector.contract.effect_disposition(),
             IoReadEffectDisposition::StatefulSample { effect } if effect.0.is_empty()
         )
@@ -1459,11 +1475,23 @@ mod tests {
         assert!(PRODUCTION_READ_REGISTRY.is_empty());
         let request = read_selector().with_sms_hardware_profile(
             hardware_profile(),
-            HardwareIdentityRequirements::new([false; 9]),
+            HardwareIdentityRequirements::new([true, true, false, true, true, false, true, false, false]),
         );
         assert_eq!(
             resolve_io_read_authorization(request, IoCommitRuntimeIdentity::new(1, 1).unwrap()),
             Err(AuthorizationError::Blocked)
+        );
+    }
+
+    #[test]
+    fn empty_hardware_requirements_are_invalid_for_read() {
+        let request = read_selector().with_sms_hardware_profile(
+            hardware_profile(),
+            HardwareIdentityRequirements::new([false; 9]),
+        );
+        assert_eq!(
+            validate_io_read_selector(request),
+            Err(AuthorizationError::InvalidSelector)
         );
     }
 
