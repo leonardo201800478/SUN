@@ -1,8 +1,8 @@
 # SMS1 japonês — candidato de identidade física MK-2000
 
-**Data:** 17/12/2026  
-**Estado:** EVIDENCE INVENTORY — NÃO APROVADO PARA REGISTRY  
-**Escopo:** perfil físico candidato para o alvo japonês SMS1 / MK-2000; não representa captura de uma unidade física do responsável.  
+**Data:** 17/12/2026
+**Estado:** EVIDENCE INVENTORY — NÃO APROVADO PARA REGISTRY
+**Escopo:** perfil físico candidato para o alvo japonês SMS1 / MK-2000; não representa captura de uma unidade física do responsável.
 **Gate:** BUS-A07 permanece fechado para I/O de produção.
 
 ## 1. Decisão de escopo
