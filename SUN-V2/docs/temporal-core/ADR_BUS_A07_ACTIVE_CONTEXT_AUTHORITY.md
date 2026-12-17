@@ -26,7 +26,7 @@ O projeto precisa de uma única autoridade para cada domínio, sem:
 - promover revisão de hardware `UNKNOWN` para uma revisão exata;
 - inferir clocks, ratios, fases, epochs, WAIT interno, edges ou microtiming.
 
-## 2. Decisão proposta
+## 2. Decisão aceita
 
 ### 2.1 Alternativa escolhida: C — autoridade de operação em `sun-device-contracts`
 
