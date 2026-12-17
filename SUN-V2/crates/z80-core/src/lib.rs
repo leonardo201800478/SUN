@@ -8,8 +8,8 @@
 mod architectural_state;
 
 pub use architectural_state::{
-    Z80AlternateRegisters, Z80ArchitecturalState, Z80InterruptLines, Z80InterruptMode,
-    Z80_SNAPSHOT_VERSION,
+    Z80_SNAPSHOT_VERSION, Z80AlternateRegisters, Z80ArchitecturalState, Z80InterruptLines,
+    Z80InterruptMode,
 };
 
 use sun_bus_core::{
@@ -2207,10 +2207,10 @@ fn m1_pins(m1: M1State) -> M1Pins {
 #[cfg(test)]
 mod tests {
     use super::{
-        IoCyclePhase, M1Phase, M1Prefix, MemoryReadPhase, MemoryWritePhase, Z80, Z80Action,
-        Z80AlternateRegisters, Z80ArchitecturalState, Z80Error, Z80ExecutionSnapshot,
-        Z80InterruptLines, Z80InterruptMode, Z80Register8, Z80Registers, Z80TStateInput,
-        Z80_SNAPSHOT_VERSION, register_transfer_fields,
+        IoCyclePhase, M1Phase, M1Prefix, MemoryReadPhase, MemoryWritePhase, Z80,
+        Z80_SNAPSHOT_VERSION, Z80Action, Z80AlternateRegisters, Z80ArchitecturalState, Z80Error,
+        Z80ExecutionSnapshot, Z80InterruptLines, Z80InterruptMode, Z80Register8, Z80Registers,
+        Z80TStateInput, register_transfer_fields,
     };
     use std::cell::Cell;
     use sun_bus_core::{
@@ -4594,5 +4594,4 @@ mod tests {
 
         assert_eq!(Z80::restore(snapshot), Err(Z80Error::InvalidSnapshot));
     }
-
 }
