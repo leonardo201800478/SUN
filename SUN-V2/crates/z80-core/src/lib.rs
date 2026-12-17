@@ -2539,10 +2539,7 @@ mod tests {
         let Z80Action::MemoryRead(read_t1) = cpu.next_action().unwrap() else {
             panic!("expected immediate ALU operand memory-read T1");
         };
-        assert_eq!(
-            (read_t1.phase, read_t1.address),
-            (MemoryReadPhase::T1, 1)
-        );
+        assert_eq!((read_t1.phase, read_t1.address), (MemoryReadPhase::T1, 1));
         let read_id = read_t1.transaction_id;
         cpu.complete_memory_read_tstate(Z80TStateInput::default())
             .unwrap();
