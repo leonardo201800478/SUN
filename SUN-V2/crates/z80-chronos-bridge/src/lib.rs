@@ -24,6 +24,7 @@ use sun_z80_core::{
     IoCyclePhase, M1Phase, MemoryReadPhase, MemoryWritePhase, Z80, Z80Action, Z80Error,
     Z80TStateInput,
 };
+use sun_device_contracts::{IoReadAuthorization, IoReadDriveDisposition, IoReadSampleBoundary};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BridgeError {
@@ -49,6 +50,8 @@ pub enum BridgeError {
     IdentityMismatch,
     UnexpectedIoWriteCommitPlan,
     InvalidIoWriteCommitPlan,
+    UnexpectedIoReadAuthorization,
+    InvalidIoReadAuthorization,
 }
 
 impl fmt::Display for BridgeError {
@@ -106,6 +109,11 @@ pub enum GrantDecision {
     BlockedIoWriteBoundary {
         port_address: u16,
     },
+    /// An I/O read lacks an exact operation-local capability; no planning or
+    /// clock preview/commit has occurred.
+    BlockedIoReadAuthorization {
+        port_address: u16,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -113,6 +121,7 @@ struct PendingEndpoint {
     at: MachineTime,
     action: Z80Action,
     io_write_commit_plan: Option<CommitPlan>,
+    io_read_authorization: Option<IoReadAuthorization>,
 }
 
 /// Owns the common-time clock, CPU continuation and the single pending bus
@@ -206,6 +215,23 @@ impl Z80ChronosBridge {
         constraints: AdvanceConstraints,
         io_write_commit_plan: Option<CommitPlan>,
     ) -> Result<GrantDecision, BridgeError> {
+        self.grant_next_tstate_with_io_authorizations(constraints, io_write_commit_plan, None)
+    }
+
+    pub fn grant_next_tstate_with_io_read_authorization(
+        &mut self,
+        constraints: AdvanceConstraints,
+        io_read_authorization: Option<IoReadAuthorization>,
+    ) -> Result<GrantDecision, BridgeError> {
+        self.grant_next_tstate_with_io_authorizations(constraints, None, io_read_authorization)
+    }
+
+    pub fn grant_next_tstate_with_io_authorizations(
+        &mut self,
+        constraints: AdvanceConstraints,
+        io_write_commit_plan: Option<CommitPlan>,
+        io_read_authorization: Option<IoReadAuthorization>,
+    ) -> Result<GrantDecision, BridgeError> {
         self.ensure_operational()?;
         if self.pending_grant.is_some() || self.pending_plan.is_some() {
             return Err(BridgeError::GrantAlreadyPending);
@@ -232,6 +258,14 @@ impl Z80ChronosBridge {
                 (Some(stored), _) => Some(stored),
                 (None, provided) => provided,
             };
+            let effective_read_authorization =
+                match (pending.io_read_authorization, io_read_authorization) {
+                    (Some(stored), Some(provided)) if stored != provided => {
+                        return Err(BridgeError::InvalidIoReadAuthorization);
+                    }
+                    (Some(stored), _) => Some(stored),
+                    (None, provided) => provided,
+                };
             let adapter_identity = self.adapter.snapshot();
             if let Some(port_address) = blocked_io_write_boundary(
                 action,
@@ -240,6 +274,14 @@ impl Z80ChronosBridge {
                 adapter_identity.generation,
             )? {
                 return Ok(GrantDecision::BlockedIoWriteBoundary { port_address });
+            }
+            if let Some(port_address) = blocked_io_read_authorization(
+                action,
+                effective_read_authorization,
+                adapter_identity.owner,
+                adapter_identity.generation,
+            )? {
+                return Ok(GrantDecision::BlockedIoReadAuthorization { port_address });
             }
 
             let plan =
@@ -266,7 +308,11 @@ impl Z80ChronosBridge {
             let next_grant_id = id.checked_add(1).ok_or(BridgeError::GrantIdExhausted)?;
             let key = match self
                 .adapter
-                .admit_action_with_io_write_commit_plan(action, effective_io_plan)
+                .admit_action_with_io_authorizations(
+                    action,
+                    effective_io_plan,
+                    effective_read_authorization,
+                )
             {
                 Ok(key) => Some(key),
                 Err(error) => {
@@ -300,6 +346,14 @@ impl Z80ChronosBridge {
             adapter_identity.generation,
         )? {
             return Ok(GrantDecision::BlockedIoWriteBoundary { port_address });
+        }
+        if let Some(port_address) = blocked_io_read_authorization(
+            action,
+            io_read_authorization,
+            adapter_identity.owner,
+            adapter_identity.generation,
+        )? {
+            return Ok(GrantDecision::BlockedIoReadAuthorization { port_address });
         }
 
         let edge = self.clock.edge_time_after(1).map_err(BridgeError::Clock)?;
@@ -380,6 +434,7 @@ impl Z80ChronosBridge {
                 at: target,
                 action,
                 io_write_commit_plan,
+                io_read_authorization,
             });
             return Ok(GrantDecision::StoppedAtEndpoint { at: target, plan });
         }
@@ -403,7 +458,11 @@ impl Z80ChronosBridge {
         self.next_grant_id = next_grant_id;
         let key = match self
             .adapter
-            .admit_action_with_io_write_commit_plan(action, io_write_commit_plan)
+            .admit_action_with_io_authorizations(
+                action,
+                io_write_commit_plan,
+                io_read_authorization,
+            )
         {
             Ok(key) => Some(key),
             Err(error) => {
@@ -1040,6 +1099,32 @@ fn blocked_io_write_boundary(
             Ok(None)
         }
         _ if commit_plan.is_some() => Err(BridgeError::UnexpectedIoWriteCommitPlan),
+        _ => Ok(None),
+    }
+}
+
+fn blocked_io_read_authorization(
+    action: Z80Action,
+    authorization: Option<IoReadAuthorization>,
+    owner: u64,
+    generation: u64,
+) -> Result<Option<u16>, BridgeError> {
+    match action {
+        Z80Action::IoRead(pins) => {
+            let Some(authorization) = authorization else {
+                return Ok(Some(pins.port_address));
+            };
+            if authorization.owner_id() != owner
+                || authorization.generation() != generation
+                || !authorization.authorizes_port_read(pins.port_address)
+                || authorization.sample_boundary() != IoReadSampleBoundary::T3Inference
+                || authorization.drive_disposition() != IoReadDriveDisposition::FullByteDriven
+            {
+                return Ok(Some(pins.port_address));
+            }
+            Ok(None)
+        }
+        _ if authorization.is_some() => Err(BridgeError::UnexpectedIoReadAuthorization),
         _ => Ok(None),
     }
 }
