@@ -5350,7 +5350,6 @@ mod tests {
         }
     }
 
-
     #[test]
     fn indirect_hl_alu_flag_matrix_covers_arithmetic_logic_and_compare_edges() {
         // Expected bytes are explicit test oracles, not computed through apply_accumulator.
@@ -5386,7 +5385,11 @@ mod tests {
             );
 
             execute_single_m1_alu_hl_instruction(&mut cpu, opcode_byte, operand);
-            assert_eq!(cpu.registers().a, expected_a, "A for opcode {opcode_byte:02X}");
+            assert_eq!(
+                cpu.registers().a,
+                expected_a,
+                "A for opcode {opcode_byte:02X}"
+            );
             assert_eq!(
                 cpu.architectural_state().f,
                 expected_f,
@@ -5438,7 +5441,8 @@ mod tests {
         );
         let m1_id = cpu.begin_instruction().unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-        cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false)).unwrap();
+        cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
         cpu.complete_m1_tstate(opcode(m1_id, 0x8E)).unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
 
@@ -5446,7 +5450,8 @@ mod tests {
             panic!("expected ALU (HL) memory read");
         };
         let read_id = read.transaction_id;
-        cpu.complete_memory_read_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_memory_read_tstate(Z80TStateInput::default())
+            .unwrap();
         let foreign_key = TransactionKey {
             owner: 9,
             id: read_id,
@@ -5457,21 +5462,27 @@ mod tests {
             cpu.complete_memory_read_tstate(foreign_wait),
             Err(super::Z80Error::WrongTransactionKey { .. })
         ));
-        cpu.complete_memory_read_tstate(wait(read_id, 0, WaitBoundary::T2Falling, true)).unwrap();
-        assert!(matches!(cpu.next_action().unwrap(), Z80Action::MemoryRead(pins) if pins.phase == MemoryReadPhase::Wait && pins.transaction_id == read_id));
+        cpu.complete_memory_read_tstate(wait(read_id, 0, WaitBoundary::T2Falling, true))
+            .unwrap();
+        assert!(
+            matches!(cpu.next_action().unwrap(), Z80Action::MemoryRead(pins) if pins.phase == MemoryReadPhase::Wait && pins.transaction_id == read_id)
+        );
 
-        cpu.complete_memory_read_tstate(wait(read_id, 1, WaitBoundary::TwFalling, true)).unwrap();
+        cpu.complete_memory_read_tstate(wait(read_id, 1, WaitBoundary::TwFalling, true))
+            .unwrap();
         assert_eq!(cpu.registers().a, 0x7F);
         assert_eq!(cpu.architectural_state().f, 0x29);
 
-        cpu.complete_memory_read_tstate(wait(read_id, 2, WaitBoundary::TwFalling, false)).unwrap();
+        cpu.complete_memory_read_tstate(wait(read_id, 2, WaitBoundary::TwFalling, false))
+            .unwrap();
         assert_eq!(cpu.registers().a, 0x7F);
         assert_eq!(cpu.architectural_state().f, 0x29);
         assert!(matches!(
             cpu.next_action().unwrap(),
             Z80Action::MemoryRead(pins) if pins.phase == MemoryReadPhase::T3 && pins.transaction_id == read_id
         ));
-        cpu.complete_memory_read_tstate(memory(read_id, 0x00)).unwrap();
+        cpu.complete_memory_read_tstate(memory(read_id, 0x00))
+            .unwrap();
         assert_eq!(cpu.registers().a, 0x80);
         assert_eq!(cpu.architectural_state().f, 0xBC);
     }
