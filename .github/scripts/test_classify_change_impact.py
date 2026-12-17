@@ -43,6 +43,11 @@ class ChangeImpactClassificationTests(unittest.TestCase):
         result = classify_paths(["docs/ADR/Decision.MD"])
         self.assertTrue(result["docs_only"])
 
+    def test_path_with_trailing_space_is_not_silently_normalized(self):
+        result = classify_paths(["README.md "])
+        self.assertFalse(result["docs_only"])
+        self.assertTrue(result["rust_workspace"])
+
     def test_empty_path_set_fails_closed(self):
         with self.assertRaises(ValueError):
             classify_paths([])
