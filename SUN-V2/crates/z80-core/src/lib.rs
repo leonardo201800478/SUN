@@ -1,5 +1,12 @@
 #![forbid(unsafe_code)]
 
+mod architectural_state;
+
+pub use architectural_state::{
+    Z80AlternateRegisters, Z80ArchitecturalState, Z80InterruptLines, Z80InterruptMode,
+    Z80_SNAPSHOT_VERSION,
+};
+
 //! Minimal temporal Z80 participant for SUN V2.
 //!
 //! The CPU never advances machine time. CHRONOS grants local T-states and the
@@ -467,7 +474,9 @@ pub enum Z80ExecutionSnapshot {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Z80Snapshot {
+    pub version: u16,
     pub registers: Z80Registers,
+    pub architectural_state: Z80ArchitecturalState,
     pub owner: u64,
     pub generation: u64,
     pub next_transaction_id: u64,
@@ -598,6 +607,7 @@ enum Execution {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Z80 {
     registers: Z80Registers,
+    architectural_state: Z80ArchitecturalState,
     owner: u64,
     generation: u64,
     next_transaction_id: u64,
@@ -605,18 +615,47 @@ pub struct Z80 {
 }
 
 impl Z80 {
+    /// Construct a CPU with an explicit synthetic or externally restored architectural state.
+    ///
+    /// This constructor does not apply a hardware reset profile. Callers must
+    /// supply the state appropriate to their selected machine/profile.
+    pub fn new_with_architectural_state(
+        registers: Z80Registers,
+        architectural_state: Z80ArchitecturalState,
+    ) -> Self {
+        Self::new_with_identity_and_architectural_state(registers, architectural_state, 0, 0)
+    }
+
     pub fn new(registers: Z80Registers) -> Self {
         Self::new_with_identity(registers, 0, 0)
     }
 
-    pub fn new_with_identity(registers: Z80Registers, owner: u64, generation: u64) -> Self {
+    /// Construct a CPU bound to one owner/generation with an explicit full state.
+    pub fn new_with_identity_and_architectural_state(
+        registers: Z80Registers,
+        architectural_state: Z80ArchitecturalState,
+        owner: u64,
+        generation: u64,
+    ) -> Self {
         Self {
             registers,
+            architectural_state,
             owner,
             generation,
             next_transaction_id: 0,
             execution: Execution::Ready,
         }
+    }
+
+    /// Compatibility constructor using deterministic synthetic extension state.
+    /// The default is not a physical Z80/SMS power-on or reset value.
+    pub fn new_with_identity(registers: Z80Registers, owner: u64, generation: u64) -> Self {
+        Self::new_with_identity_and_architectural_state(
+            registers,
+            Z80ArchitecturalState::synthetic_zeroed(),
+            owner,
+            generation,
+        )
     }
 
     pub const fn transaction_key(&self, id: u64) -> TransactionKey {
@@ -629,6 +668,11 @@ impl Z80 {
 
     pub const fn registers(&self) -> Z80Registers {
         self.registers
+    }
+
+    /// Return the explicit architectural extension and interrupt input state.
+    pub const fn architectural_state(&self) -> Z80ArchitecturalState {
+        self.architectural_state
     }
 
     /// Begin the next opcode fetch. The previous boundary must be acknowledged.
@@ -1768,7 +1812,9 @@ impl Z80 {
             Execution::Fault { opcode, address } => Z80ExecutionSnapshot::Fault { opcode, address },
         };
         Z80Snapshot {
+            version: Z80_SNAPSHOT_VERSION,
             registers: self.registers,
+            architectural_state: self.architectural_state,
             owner: self.owner,
             generation: self.generation,
             next_transaction_id: self.next_transaction_id,
@@ -1777,6 +1823,10 @@ impl Z80 {
     }
 
     pub fn restore(snapshot: Z80Snapshot) -> Result<Self, Z80Error> {
+        if snapshot.version != Z80_SNAPSHOT_VERSION {
+            return Err(Z80Error::InvalidSnapshot);
+        }
+
         let execution = match snapshot.execution {
             Z80ExecutionSnapshot::Ready => Execution::Ready,
             Z80ExecutionSnapshot::M1(state) => {
@@ -2012,6 +2062,7 @@ impl Z80 {
         };
         Ok(Self {
             registers: snapshot.registers,
+            architectural_state: snapshot.architectural_state,
             owner: snapshot.owner,
             generation: snapshot.generation,
             next_transaction_id: snapshot.next_transaction_id,
