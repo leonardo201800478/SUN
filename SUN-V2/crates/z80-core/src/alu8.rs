@@ -41,19 +41,15 @@ pub(crate) fn apply_accumulator(
 ) -> Alu8Result {
     match operation {
         Alu8Operation::Add | Alu8Operation::Adc => {
-            let carry_in = if operation == Alu8Operation::Adc
-                && previous_flags & FLAG_C != 0
-            {
+            let carry_in = if operation == Alu8Operation::Adc && previous_flags & FLAG_C != 0 {
                 1_u16
             } else {
                 0_u16
             };
             let sum = u16::from(accumulator) + u16::from(operand) + carry_in;
             let result = sum as u8;
-            let half_carry = u16::from(accumulator & 0x0F)
-                + u16::from(operand & 0x0F)
-                + carry_in
-                > 0x0F;
+            let half_carry =
+                u16::from(accumulator & 0x0F) + u16::from(operand & 0x0F) + carry_in > 0x0F;
             let overflow = (!(accumulator ^ operand) & (accumulator ^ result) & FLAG_S) != 0;
             Alu8Result {
                 accumulator: Some(result),
@@ -68,17 +64,14 @@ pub(crate) fn apply_accumulator(
             }
         }
         Alu8Operation::Sub | Alu8Operation::Sbc | Alu8Operation::Compare => {
-            let borrow_in = if operation == Alu8Operation::Sbc
-                && previous_flags & FLAG_C != 0
-            {
+            let borrow_in = if operation == Alu8Operation::Sbc && previous_flags & FLAG_C != 0 {
                 1_u16
             } else {
                 0_u16
             };
             let subtrahend = u16::from(operand) + borrow_in;
             let result = u16::from(accumulator).wrapping_sub(subtrahend) as u8;
-            let half_borrow = u16::from(accumulator & 0x0F)
-                < u16::from(operand & 0x0F) + borrow_in;
+            let half_borrow = u16::from(accumulator & 0x0F) < u16::from(operand & 0x0F) + borrow_in;
             let overflow = ((accumulator ^ operand) & (accumulator ^ result) & FLAG_S) != 0;
             Alu8Result {
                 accumulator: (operation != Alu8Operation::Compare).then_some(result),
