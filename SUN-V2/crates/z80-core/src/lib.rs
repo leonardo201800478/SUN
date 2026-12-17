@@ -2892,11 +2892,11 @@ mod tests {
 
     #[test]
     fn out_immediate_a_preserves_port_and_data_until_device_commit() {
-        let mut cpu = Z80::new(Z80Registers {
+        let mut cpu = Z80::new_with_identity(Z80Registers {
             pc: 0x5000,
             a: 0x66,
             ..Z80Registers::default()
-        });
+        }, 1, 1);
         let m1_id = cpu.begin_instruction().unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
         cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
@@ -2970,7 +2970,7 @@ mod tests {
                 r: 0xFE,
                 ..Z80Registers::default()
             };
-            let mut cpu = Z80::new(initial);
+            let mut cpu = Z80::new_with_identity(initial, 1, 1);
             let mut tstates = 0;
 
             let first_m1_id = cpu.begin_instruction().unwrap();
@@ -3118,7 +3118,7 @@ mod tests {
             hl: 0x5678,
             ..Z80Registers::default()
         };
-        let mut cpu = Z80::new(initial);
+        let mut cpu = Z80::new_with_identity(initial, 1, 1);
         let first_m1_id = cpu.begin_instruction().unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
         cpu.complete_m1_tstate(wait(first_m1_id, 0, WaitBoundary::T2Falling, false))
