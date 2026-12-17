@@ -712,7 +712,9 @@ mod tests {
     use sun_device_contracts::{
         DeviceIdentity, DeviceRevision, EvidenceClass as DeviceEvidenceClass,
         IoCommitAuthorization, IoCommitAuthorizationSelector, IoCommitRuntimeIdentity, IoDirection,
-        IoOperationId, PortMatch, ProfileIdentity, SoftwareDeviceModelIdentity, TestEvidence,
+        IoOperationId, IoReadAuthorization, IoReadAuthorizationSelector, IoReadDriveDisposition,
+        IoReadEffectDisposition, IoReadOperationContract, IoReadSampleBoundary, PortMatch,
+        ProfileIdentity, SoftwareDeviceModelIdentity, TestEvidence,
     };
     use sun_z80_core::{
         IoCyclePhase, IoReadPins, IoWritePins, M1Phase, M1Pins, MemoryWritePhase, Z80, Z80Action,
@@ -737,6 +739,37 @@ mod tests {
                 observation_scenario: Some("one-control-write"),
             },
             IoCommitRuntimeIdentity::new(owner_id, 4).unwrap(),
+        )
+        .unwrap()
+    }
+
+    fn io_read_authorization(
+        owner_id: u64,
+        generation: u64,
+        port_address: u16,
+        effect: IoReadEffectDisposition,
+    ) -> IoReadAuthorization {
+        IoReadAuthorization::test_fixture(
+            IoReadAuthorizationSelector::new(
+                ProfileIdentity::new("sms1-adapter-read-test", 1, 1).unwrap(),
+                SoftwareDeviceModelIdentity::new("sms1-adapter-read-model", 1, 1).unwrap(),
+                DeviceIdentity::new("sms-vdp-adapter-read-test", DeviceRevision::Exact(1)).unwrap(),
+                IoOperationId::new("sms1.vdp.read-data-test").unwrap(),
+                PortMatch::new(port_address, u16::MAX).unwrap(),
+                IoReadOperationContract::new(
+                    IoReadSampleBoundary::T3Inference,
+                    effect,
+                    IoReadDriveDisposition::FullByteDriven,
+                ),
+            ),
+            TestEvidence {
+                digest: [0x6B; 32],
+                class: DeviceEvidenceClass::Observation,
+                source_locator: "test://adapter/io-read",
+                source_revision: "adapter-read-fixture-1",
+                observation_scenario: Some("exact-port-read"),
+            },
+            IoCommitRuntimeIdentity::new(owner_id, generation).unwrap(),
         )
         .unwrap()
     }
@@ -872,9 +905,62 @@ mod tests {
 
         assert_eq!(
             adapter.admit_action(action),
-            Err(AdapterError::Ledger(TransactionError::Blocked))
+            Err(AdapterError::MissingIoReadAuthorization)
         );
         assert_eq!(adapter.snapshot(), before);
+        assert!(!adapter.has_pending_transaction());
+    }
+
+    #[test]
+    fn authorized_io_read_uses_value_only_sample_and_rejects_closure_sampling() {
+        let action = Z80Action::IoRead(IoReadPins {
+            transaction_id: 33,
+            phase: IoCyclePhase::T1,
+            port_address: 0xA5BE,
+            iorq_n: true,
+            rd_n: true,
+            wait_sample: false,
+            data_sample: false,
+        });
+        let mut adapter = Z80BusAdapter::new(0x71, 4);
+        let authorization = io_read_authorization(
+            0x71,
+            4,
+            0xA5BE,
+            IoReadEffectDisposition::NoStateMutation,
+        );
+        let key = adapter
+            .admit_action_with_io_read_authorization(action, Some(authorization))
+            .unwrap();
+        adapter
+            .record_wait_sample(key, 0, WaitSource::Fixture, WaitBoundary::T2Falling, false)
+            .unwrap();
+        adapter.record_automatic_tw(key, 0).unwrap();
+        adapter
+            .record_wait_sample(key, 1, WaitSource::Fixture, WaitBoundary::TwFalling, false)
+            .unwrap();
+
+        let effects = Cell::new(0_u8);
+        let before = adapter.snapshot();
+        assert!(matches!(
+            adapter.sample_read_with(key, 0, BusBoundary::IoReadT3Inference, || {
+                effects.set(effects.get() + 1);
+                0x5A
+            }),
+            Err(AdapterError::Ledger(TransactionError::Blocked))
+        ));
+        assert_eq!(effects.get(), 0);
+        assert_eq!(adapter.snapshot(), before);
+
+        let sample = adapter
+            .sample_read(key, 0, BusBoundary::IoReadT3Inference, 0x5A)
+            .unwrap();
+        let retry = adapter
+            .sample_read(key, 0, BusBoundary::IoReadT3Inference, 0xEE)
+            .unwrap();
+        assert_eq!(sample, retry);
+        assert_eq!(sample.value(), 0x5A);
+        adapter.complete(key).unwrap();
         assert!(!adapter.has_pending_transaction());
     }
 
