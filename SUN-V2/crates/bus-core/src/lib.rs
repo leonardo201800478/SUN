@@ -2133,6 +2133,11 @@ mod tests {
         );
         assert_eq!(effects.get(), 0);
         assert_eq!(transaction.snapshot(), before);
+        assert_eq!(
+            transaction.sample(transaction_key, 0, BusBoundary::IoReadT3Inference, 0x100),
+            Err(TransactionError::Blocked)
+        );
+        assert_eq!(transaction.snapshot(), before);
 
         assert_eq!(
             transaction
@@ -2243,6 +2248,21 @@ mod tests {
             Err(TransactionError::Blocked)
         );
         let mut device_state = 0_u8;
+        assert!(matches!(
+            transaction.sample_staged(
+                transaction_key,
+                StagedSample::new(0, BusBoundary::IoReadT3Inference, 0x3001),
+                &mut device_state,
+                |staged| {
+                    *staged += 1;
+                    Ok::<u64, ()>(0x100)
+                },
+            ),
+            Err(CommitError::Transaction(TransactionError::Blocked))
+        ));
+        assert_eq!(device_state, 0);
+        assert_eq!(transaction.sampled_value(0), None);
+
         let first = transaction
             .sample_staged(
                 transaction_key,
