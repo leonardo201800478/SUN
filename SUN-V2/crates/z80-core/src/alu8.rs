@@ -228,7 +228,7 @@ mod tests {
 
         let or = apply_accumulator(Alu8Operation::Or, 0x01, 0x28, 0x02);
         assert_eq!(or.accumulator, Some(0x03));
-        assert_eq!(or.flags, 0x28);
+        assert_eq!(or.flags, 0x2C);
     }
 
     #[test]
