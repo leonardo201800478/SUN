@@ -685,6 +685,7 @@ impl SmsMachine {
             && authorization.device() == self.context.hardware()
             && authorization.sms_hardware_profile() == Some(hardware_profile)
             && authorization.hardware_requirements() == Some(expected_requirements)
+            && expected_requirements.is_satisfied_by(hardware_profile)
             && authorization.owner_id() == self.context.z80_owner()
             && authorization.generation() == self.context.generation()
             && authorization.direction() == IoDirection::Write
@@ -1783,6 +1784,40 @@ mod tests {
             }
         );
         assert_eq!(machine.current_time(), before_time);
+    }
+
+    #[test]
+    fn unknown_structured_hardware_identity_blocks_psg_fixture_before_t1() {
+        let mut authority = SmsMachineContextAuthority::new(23).unwrap();
+        let context = authority
+            .next_context_with_sms_hardware_profile(
+                ProfileIdentity::new("sms1-japan", 1, 1).unwrap(),
+                DeviceModelIdentity::new("sms1-device-model", 1, 1).unwrap(),
+                DeviceIdentity::new("sms1", DeviceRevision::Exact(1)).unwrap(),
+                unknown_sms_hardware_profile(),
+            )
+            .unwrap();
+        let mut machine = synthetic_machine_with_context(
+            vec![0xED, 0x41],
+            0,
+            Z80Registers {
+                bc: 0x9F7F,
+                ..Z80Registers::default()
+            },
+            context,
+        );
+        let authorization = n02_test_authorization(
+            machine.context(),
+            "sms1.psg.n02.tone0-volume-latch",
+            0x9F7F,
+            machine.context().z80_owner(),
+        );
+
+        assert_eq!(
+            machine.set_test_io_commit_authorization(authorization),
+            Err(SmsMachineError::IoAuthorizationContextMismatch)
+        );
+        assert_eq!(machine.current_time(), MachineTime::ZERO);
     }
 
     #[test]
