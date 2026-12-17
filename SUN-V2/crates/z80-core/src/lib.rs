@@ -2575,7 +2575,7 @@ mod tests {
         });
         let m1_id = cpu.begin_instruction().unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-        cpu.complete_m1_tstate(io_wait(m1_id, 0, WaitBoundary::T2Falling, false))
+        cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
             .unwrap();
         cpu.complete_m1_tstate(opcode(m1_id, 0x0A)).unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
@@ -2638,7 +2638,7 @@ mod tests {
         });
         let m1_id = cpu.begin_instruction().unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-        cpu.complete_m1_tstate(io_wait(m1_id, 0, WaitBoundary::T2Falling, false))
+        cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
             .unwrap();
         cpu.complete_m1_tstate(opcode(m1_id, 0x1A)).unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
@@ -2704,7 +2704,7 @@ mod tests {
 
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
         tstates += 1;
-        cpu.complete_m1_tstate(io_wait(m1_id, 0, WaitBoundary::T2Falling, false))
+        cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
             .unwrap();
         tstates += 1;
         cpu.complete_m1_tstate(opcode(m1_id, 0x7E)).unwrap();
@@ -2979,7 +2979,7 @@ mod tests {
         );
         let m1_id = cpu.begin_instruction().unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-        cpu.complete_m1_tstate(io_io_wait(m1_id, 0, WaitBoundary::T2Falling, false))
+        cpu.complete_m1_tstate(io_wait(m1_id, 0, WaitBoundary::T2Falling, false))
             .unwrap();
         cpu.complete_m1_tstate(opcode_io(m1_id, 0xD3)).unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
@@ -3358,7 +3358,7 @@ mod tests {
         });
         let m1_id = cpu.begin_instruction().unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-        cpu.complete_m1_tstate(io_wait(m1_id, 0, WaitBoundary::T2Falling, false))
+        cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
             .unwrap();
         cpu.complete_m1_tstate(opcode(m1_id, 0x3E)).unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
@@ -3407,7 +3407,7 @@ mod tests {
         });
         let m1_id = cpu.begin_instruction().unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-        cpu.complete_m1_tstate(io_wait(m1_id, 0, WaitBoundary::T2Falling, false))
+        cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
             .unwrap();
         cpu.complete_m1_tstate(opcode(m1_id, 0x3E)).unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
@@ -3441,7 +3441,7 @@ mod tests {
         });
         let m1_id = cpu.begin_instruction().unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-        cpu.complete_m1_tstate(io_wait(m1_id, 0, WaitBoundary::T2Falling, false))
+        cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
             .unwrap();
         cpu.complete_m1_tstate(opcode(m1_id, 0x3E)).unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
@@ -3605,7 +3605,7 @@ mod tests {
         });
         let m1_id = cpu.begin_instruction().unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-        cpu.complete_m1_tstate(io_wait(m1_id, 0, WaitBoundary::T2Falling, false))
+        cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
             .unwrap();
         cpu.complete_m1_tstate(opcode(m1_id, 0x77)).unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
@@ -3819,7 +3819,7 @@ mod tests {
                 let m1_id = cpu.begin_instruction().unwrap();
                 assert_eq!(m1_id, 0);
                 cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-                cpu.complete_m1_tstate(io_wait(m1_id, 0, WaitBoundary::T2Falling, false))
+                cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
                     .unwrap();
                 cpu.complete_m1_tstate(opcode(m1_id, opcode_byte)).unwrap();
 
@@ -3936,7 +3936,7 @@ mod tests {
             let mut cpu = Z80::new(registers);
             let m1_id = cpu.begin_instruction().unwrap();
             cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-            cpu.complete_m1_tstate(io_wait(m1_id, 0, WaitBoundary::T2Falling, false))
+            cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
                 .unwrap();
             cpu.complete_m1_tstate(opcode(m1_id, opcode_byte)).unwrap();
             cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
@@ -4034,7 +4034,7 @@ mod tests {
             let mut cpu = Z80::new(initial);
             let m1_id = cpu.begin_instruction().unwrap();
             cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-            cpu.complete_m1_tstate(io_wait(m1_id, 0, WaitBoundary::T2Falling, false))
+            cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
                 .unwrap();
             cpu.complete_m1_tstate(opcode(m1_id, opcode_byte)).unwrap();
             cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
@@ -4088,7 +4088,7 @@ mod tests {
         let m1_id = cpu.begin_instruction().unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
         tstates += 1;
-        cpu.complete_m1_tstate(io_wait(m1_id, 0, WaitBoundary::T2Falling, false))
+        cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
             .unwrap();
         tstates += 1;
         cpu.complete_m1_tstate(opcode(m1_id, 0x36)).unwrap();
@@ -4208,7 +4208,7 @@ mod tests {
             let m1_id = cpu.begin_instruction().unwrap();
             cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
             tstates += 1;
-            cpu.complete_m1_tstate(io_wait(m1_id, 0, WaitBoundary::T2Falling, false))
+            cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
                 .unwrap();
             tstates += 1;
             cpu.complete_m1_tstate(opcode(m1_id, opcode_byte)).unwrap();
@@ -4308,7 +4308,7 @@ mod tests {
             let m1_id = cpu.begin_instruction().unwrap();
             cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
             tstates += 1;
-            cpu.complete_m1_tstate(io_wait(m1_id, 0, WaitBoundary::T2Falling, false))
+            cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
                 .unwrap();
             tstates += 1;
             cpu.complete_m1_tstate(opcode(m1_id, opcode_byte)).unwrap();
@@ -4415,7 +4415,7 @@ mod tests {
             let mut cpu = Z80::new(initial);
             let m1_id = cpu.begin_instruction().unwrap();
             cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-            cpu.complete_m1_tstate(io_wait(m1_id, 0, WaitBoundary::T2Falling, false))
+            cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
                 .unwrap();
             cpu.complete_m1_tstate(opcode(m1_id, opcode_byte)).unwrap();
             cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
