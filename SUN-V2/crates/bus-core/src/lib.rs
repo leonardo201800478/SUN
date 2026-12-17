@@ -1946,7 +1946,9 @@ mod tests {
     use sun_device_contracts::{
         DeviceIdentity, DeviceRevision, EvidenceClass as DeviceEvidenceClass,
         IoCommitAuthorization, IoCommitAuthorizationSelector, IoCommitRuntimeIdentity, IoDirection,
-        IoOperationId, PortMatch, ProfileIdentity, SoftwareDeviceModelIdentity, TestEvidence,
+        IoOperationId, IoReadAuthorization, IoReadAuthorizationSelector, IoReadDriveDisposition,
+        IoReadEffectDisposition, IoReadOperationContract, IoReadSampleBoundary, PortMatch,
+        ProfileIdentity, SoftwareDeviceModelIdentity, TestEvidence,
     };
 
     fn key(generation: u64) -> TransactionKey {
@@ -1974,6 +1976,37 @@ mod tests {
                 source_locator: "test://bus-core/bus-a07",
                 source_revision: "fixture-v1",
                 observation_scenario: Some("exact-port-write"),
+            },
+            IoCommitRuntimeIdentity::new(7, generation).unwrap(),
+        )
+        .unwrap()
+    }
+
+    fn io_read_authorization(
+        generation: u64,
+        port_address: u16,
+        effect: IoReadEffectDisposition,
+    ) -> IoReadAuthorization {
+        let selector = IoReadAuthorizationSelector::new(
+            ProfileIdentity::new("sms1-read-test-profile", 1, 1).unwrap(),
+            SoftwareDeviceModelIdentity::new("sms1-read-test-model", 1, 1).unwrap(),
+            DeviceIdentity::new("sms-vdp-read-test", DeviceRevision::Exact(1)).unwrap(),
+            IoOperationId::new("sms1.vdp.read-data-test").unwrap(),
+            PortMatch::new(port_address, u16::MAX).unwrap(),
+            IoReadOperationContract::new(
+                IoReadSampleBoundary::T3Inference,
+                effect,
+                IoReadDriveDisposition::FullByteDriven,
+            ),
+        );
+        IoReadAuthorization::test_fixture(
+            selector,
+            TestEvidence {
+                digest: [0x6B; 32],
+                class: DeviceEvidenceClass::Observation,
+                source_locator: "test://bus-core/io-read",
+                source_revision: "fixture-read-v1",
+                observation_scenario: Some("exact-port-read"),
             },
             IoCommitRuntimeIdentity::new(7, generation).unwrap(),
         )
@@ -2048,9 +2081,14 @@ mod tests {
     }
 
     #[test]
-    fn sample_with_applies_side_effectful_device_read_once() {
+    fn io_read_sample_with_is_rejected_without_invoking_closure() {
         let transaction_key = key(8);
-        let descriptor = TransactionDescriptor::io_read(transaction_key, 0xA5BE).unwrap();
+        let descriptor = TransactionDescriptor::io_read_authorized(
+            transaction_key,
+            0xA5BE,
+            io_read_authorization(8, 0xA5BE, IoReadEffectDisposition::NoStateMutation),
+        )
+        .unwrap();
         let mut transaction = PendingBusTransaction::new(descriptor).unwrap();
         transaction.begin().unwrap();
         transaction
@@ -2074,28 +2112,49 @@ mod tests {
             .unwrap();
 
         let effects = Cell::new(0_u8);
-        let first = transaction
-            .sample_with(transaction_key, 0, BusBoundary::IoReadT3Inference, || {
+        let before = transaction.snapshot();
+        assert_eq!(
+            transaction.sample_with(transaction_key, 0, BusBoundary::IoReadT3Inference, || {
                 effects.set(effects.get() + 1);
                 0x5A
-            })
-            .unwrap();
-        let retry = transaction
-            .sample_with(transaction_key, 0, BusBoundary::IoReadT3Inference, || {
+            }),
+            Err(TransactionError::Blocked)
+        );
+        assert_eq!(
+            transaction.sample_with(transaction_key, 0, BusBoundary::IoReadT3Inference, || {
                 effects.set(effects.get() + 1);
                 0xEE
-            })
-            .unwrap();
+            }),
+            Err(TransactionError::Blocked)
+        );
+        assert_eq!(effects.get(), 0);
+        assert_eq!(transaction.snapshot(), before);
 
-        assert_eq!(first, retry);
-        assert_eq!(first.value(), 0x5A);
-        assert_eq!(effects.get(), 1);
+        assert_eq!(
+            transaction
+                .sample(transaction_key, 0, BusBoundary::IoReadT3Inference, 0x5A)
+                .unwrap()
+                .value(),
+            0x5A
+        );
+        assert_eq!(
+            transaction
+                .sample(transaction_key, 0, BusBoundary::IoReadT3Inference, 0xEE)
+                .unwrap()
+                .value(),
+            0x5A
+        );
     }
 
     #[test]
     fn terminal_transactions_reject_wait_samples_without_mutation() {
         let cancelled_key = key(81);
-        let cancelled_descriptor = TransactionDescriptor::io_read(cancelled_key, 0x00BE).unwrap();
+        let cancelled_descriptor = TransactionDescriptor::io_read_authorized(
+            cancelled_key,
+            0x00BE,
+            io_read_authorization(81, 0x00BE, IoReadEffectDisposition::NoStateMutation),
+        )
+        .unwrap();
         let mut cancelled = PendingBusTransaction::new(cancelled_descriptor).unwrap();
         cancelled.begin().unwrap();
         cancelled.cancel().unwrap();
@@ -2113,7 +2172,12 @@ mod tests {
         assert_eq!(cancelled.snapshot(), cancelled_before);
 
         let failed_key = key(82);
-        let failed_descriptor = TransactionDescriptor::io_read(failed_key, 0x00BE).unwrap();
+        let failed_descriptor = TransactionDescriptor::io_read_authorized(
+            failed_key,
+            0x00BE,
+            io_read_authorization(82, 0x00BE, IoReadEffectDisposition::NoStateMutation),
+        )
+        .unwrap();
         let mut failed = PendingBusTransaction::new(failed_descriptor).unwrap();
         failed.begin().unwrap();
         failed.fail(0x1001).unwrap();
@@ -2471,7 +2535,12 @@ mod tests {
     #[test]
     fn external_fixture_wait_and_automatic_tw_remain_distinct() {
         let transaction_key = key(1);
-        let descriptor = TransactionDescriptor::io_read(transaction_key, 0x00BE).unwrap();
+        let descriptor = TransactionDescriptor::io_read_authorized(
+            transaction_key,
+            0x00BE,
+            io_read_authorization(transaction_key.generation, 0x00BE, IoReadEffectDisposition::NoStateMutation),
+        )
+        .unwrap();
         let mut transaction = PendingBusTransaction::new(descriptor).unwrap();
         transaction.begin().unwrap();
 
@@ -2544,7 +2613,12 @@ mod tests {
     #[test]
     fn wait_asserted_during_automatic_io_tw_requests_external_tw() {
         let transaction_key = key(4);
-        let descriptor = TransactionDescriptor::io_read(transaction_key, 0x00BE).unwrap();
+        let descriptor = TransactionDescriptor::io_read_authorized(
+            transaction_key,
+            0x00BE,
+            io_read_authorization(transaction_key.generation, 0x00BE, IoReadEffectDisposition::NoStateMutation),
+        )
+        .unwrap();
         let mut transaction = PendingBusTransaction::new(descriptor).unwrap();
         transaction.begin().unwrap();
         transaction
