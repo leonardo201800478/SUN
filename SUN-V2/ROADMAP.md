@@ -365,7 +365,7 @@ Protótipos R3 são descartáveis: não são a primeira fatia integrada, não vi
 
 ### Fase 5 — primeira fatia vertical mínima de produção (pós-R5)
 
-**Estado de governança: PREPARAÇÃO EM ANDAMENTO.** G0 IN PROGRESS; G1 NOT RUN; G2 BLOCKED/NOT RUN até correção e validação BUS-A01/A04 no adapter Rust. Os merges #1368/#1371/#1372 e demais componentes já existentes permanecem preservados como histórico de implementação e baseline para auditoria. O reset não os remove nem os declara retroativamente inexistentes. A máquina SMS integrada continua incompleta e F2 permanece NOT RUN/BLOCKED.
+**Snapshot histórico supersedido — 07/12/2026:** naquele momento a preparação estava em andamento, G0 IN PROGRESS e G2 BLOCKED/NOT RUN até correção BUS-A01/A04. O estado operacional vigente em 17/12/2026 está no cabeçalho deste documento e em `WORK_STATE.md`: G0 PASS, G1 DEFERRED, G2 PARTIAL/OPEN e G3 em andamento sem runtime SMS executável.
 
 A primeira fatia completa será pequena, mas conterá os quatro elementos conectados:
 
