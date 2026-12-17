@@ -2167,8 +2167,8 @@ mod tests {
     };
     use sun_device_contracts::{
         DeviceIdentity, DeviceRevision, EvidenceClass as DeviceEvidenceClass,
-        IoCommitAuthorization, IoCommitAuthorizationSelector, IoDirection, IoOperationId,
-        PortMatch, ProfileIdentity, TestEvidence,
+        IoCommitAuthorization, IoCommitAuthorizationSelector, IoCommitRuntimeIdentity, IoDirection,
+        IoOperationId, PortMatch, ProfileIdentity, SoftwareDeviceModelIdentity, TestEvidence,
     };
 
     fn key(id: u64) -> TransactionKey {
@@ -2176,6 +2176,14 @@ mod tests {
             owner: 0,
             id,
             generation: 0,
+        }
+    }
+
+    fn io_key(id: u64) -> TransactionKey {
+        TransactionKey {
+            owner: 1,
+            id,
+            generation: 1,
         }
     }
 
@@ -2338,6 +2346,7 @@ mod tests {
         let authorization = IoCommitAuthorization::test_fixture(
             IoCommitAuthorizationSelector::new(
                 ProfileIdentity::new("sms1-z80-test", 1, 1).unwrap(),
+                SoftwareDeviceModelIdentity::new("sms1-z80-model", 1, 1).unwrap(),
                 DeviceIdentity::new("sms-vdp-z80-test", DeviceRevision::Exact(1)).unwrap(),
                 IoOperationId::new("vdp-control-write-test").unwrap(),
                 PortMatch::new(port_address, u16::MAX).unwrap(),
@@ -2349,8 +2358,8 @@ mod tests {
                 source_locator: "test://z80/io-write",
                 source_revision: "z80-fixture-1",
                 observation_scenario: Some("one-control-write"),
-                owner_id: 0,
             },
+            IoCommitRuntimeIdentity::new(1, 1).unwrap(),
         )
         .unwrap();
         CommitPlan {
@@ -2372,7 +2381,7 @@ mod tests {
         sample_id: u32,
         asserted: bool,
     ) -> Z80TStateInput {
-        let transaction_key = key(id);
+        let transaction_key = io_key(id);
         let descriptor = TransactionDescriptor::io_write(
             transaction_key,
             port_address,
@@ -2452,7 +2461,7 @@ mod tests {
     }
 
     fn io_write_commit_for(id: u64, port_address: u16, data: u8, effect_id: u64) -> Z80TStateInput {
-        let transaction_key = key(id);
+        let transaction_key = io_key(id);
         let plan = io_write_plan_for(port_address);
         let descriptor =
             TransactionDescriptor::io_write(transaction_key, port_address, data, plan).unwrap();
