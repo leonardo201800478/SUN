@@ -1090,8 +1090,8 @@ mod tests {
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
     use sun_device_contracts::{
         DeviceIdentity, DeviceRevision, EvidenceClass as DeviceEvidenceClass,
-        IoCommitAuthorization, IoCommitAuthorizationSelector, IoDirection, IoOperationId,
-        PortMatch, ProfileIdentity, TestEvidence,
+        IoCommitAuthorization, IoCommitAuthorizationSelector, IoCommitRuntimeIdentity, IoDirection,
+        IoOperationId, PortMatch, ProfileIdentity, SoftwareDeviceModelIdentity, TestEvidence,
     };
     use sun_z80_core::{IoCyclePhase, M1Phase, Z80, Z80Action, Z80Registers, Z80TStateInput};
 
@@ -1099,6 +1099,7 @@ mod tests {
         IoCommitAuthorization::test_fixture(
             IoCommitAuthorizationSelector::new(
                 ProfileIdentity::new("sms1-bridge-test", 1, 1).unwrap(),
+                SoftwareDeviceModelIdentity::new("sms1-bridge-model", 1, 1).unwrap(),
                 DeviceIdentity::new("sms-vdp-bridge-test", DeviceRevision::Exact(1)).unwrap(),
                 IoOperationId::new("vdp-control-write-test").unwrap(),
                 PortMatch::new(port_address, u16::MAX).unwrap(),
@@ -1110,8 +1111,8 @@ mod tests {
                 source_locator: "test://bridge/io-write",
                 source_revision: "bridge-fixture-1",
                 observation_scenario: Some("one-control-write"),
-                owner_id,
             },
+            IoCommitRuntimeIdentity::new(owner_id, 1).unwrap(),
         )
         .unwrap()
     }
@@ -1381,8 +1382,8 @@ mod tests {
         };
         let ratio = ClockRatio::new(1, 3).unwrap();
         let clock = ClockDomain::new(ratio, MachineTime::ZERO);
-        let cpu = Z80::new_with_identity(initial, 0x5A, 0);
-        let adapter = sun_z80_bus_adapter::Z80BusAdapter::new(0x5A, 0);
+        let cpu = Z80::new_with_identity(initial, 0x5A, 1);
+        let adapter = sun_z80_bus_adapter::Z80BusAdapter::new(0x5A, 1);
         let mut bridge = Z80ChronosBridge::new(clock, cpu, adapter);
         bridge.begin_instruction().unwrap();
 
