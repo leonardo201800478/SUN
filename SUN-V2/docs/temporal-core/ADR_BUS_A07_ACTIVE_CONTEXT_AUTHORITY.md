@@ -26,7 +26,7 @@ O projeto precisa de uma única autoridade para cada domínio, sem:
 - promover revisão de hardware `UNKNOWN` para uma revisão exata;
 - inferir clocks, ratios, fases, epochs, WAIT interno, edges ou microtiming.
 
-## 2. Decisão proposta
+## 2. Decisão aceita
 
 ### 2.1 Alternativa escolhida: C — autoridade de operação em `sun-device-contracts`
 
@@ -173,22 +173,22 @@ Se a implementação exigir que bus-core conheça tipos do coordinator ou que co
 ## 9. Critérios de aceitação da ADR e da implementação subsequente
 
 ### Aceitação arquitetural
-- [ ] Responsável aceita explicitamente a alternativa C e as definições de owner/generation.
-- [ ] Revisão técnica final registra dependências, superfície pública e limites de UNKNOWN.
-- [ ] PR #1792 é reconciliada com a decisão; nenhuma implementação concorrente de autoridade é integrada.
+- [x] Responsável aceita explicitamente a alternativa C e as definições de owner/generation — aceite registrado na seção 10 e integrado pela PR #1793 (merge SHA `5489cec7abb0e5e76dda0e3a0d78ed734c2ff420`).
+- [x] Revisão técnica final registra dependências, superfície pública e limites de UNKNOWN — revisão técnica do assistente/responsável registrada nesta reconciliação em 17/12/2026, confrontando a ADR com o código de `device-contracts`, `sms-machine`, `bus-core`, adapter e bridge na baseline `3119520f5a31c0fe47e6e2a498af004e8ed0e3bd` e PR #1794 HEAD `0f4424ed139bb54818208cfb949dc1af9b45bf49`. O projeto é solo e a política vigente permite revisão responsável/assistente; isto não é uma revisão independente de terceiro.
+- [x] PR #1792 é reconciliada com a decisão; nenhuma implementação concorrente de autoridade é integrada — PR #1792 foi encerrada como supersedida, sem merge; a alternativa C foi integrada pela PR #1793.
 
 ### Resolver/contexto — incremento posterior e separado
-- [ ] Ausência de contexto/admission, profile mismatch, model mismatch e hardware mismatch bloqueiam antes de T1.
-- [ ] Hardware revision UNKNOWN bloqueia; nenhuma revisão sintética chega ao registry de produção.
-- [ ] Operation ID, port, direção ou evidence digest fora do escopo bloqueiam.
-- [ ] Owner divergente e generation obsoleta bloqueiam antes de avanço temporal e sem mutação de CPU, adapter, ledger ou dispositivo.
-- [ ] Token ausente/mismatched permanece `BlockUnresolved`.
-- [ ] Retry idêntico preserva token/owner/generation e não reaplica o efeito; descritor divergente é conflito não-mutante.
-- [ ] Capability e generation são preservadas pela identidade transacional e por snapshots já suportados.
-- [ ] DeviceIoCommit não entra em A(E) e não cria W ou clock mapping.
-- [ ] Fixtures test-only permanecem não-default; registry de produção permanece vazio nesta etapa.
-- [ ] Somente as duas operações PSG N02 podem ser consideradas no primeiro incremento; VDP permanece etapa separada.
-- [ ] `cargo fmt`, Clippy `-D warnings`, testes do workspace, Release, `git diff --check`, revisão técnica e checks aplicáveis passam no HEAD exato. SKIPPED não é PASS.
+- [x] Ausência de contexto/admission, profile mismatch, model mismatch e hardware mismatch bloqueiam antes de T1 — `missing_active_context_is_rejected`, `incompatible_profile_or_device_context_is_rejected` e resolver contextual.
+- [x] Hardware revision UNKNOWN bloqueia; nenhuma revisão sintética chega ao registry de produção — `structured_unknown_hardware_identity_blocks_io_authorization`; registry de produção continua vazio.
+- [x] Operation ID, port, direção ou evidence digest fora do escopo bloqueiam — selector exato, validação de direção e resolução exclusivamente por igualdade com registro imutável; sem registro aceito, retorna `Blocked`.
+- [x] Owner divergente e generation obsoleta bloqueiam antes de avanço temporal e sem mutação de CPU, adapter, ledger ou dispositivo — validação no `bus-core` e testes de mismatch de owner/generation antes de T1.
+- [x] Token ausente/mismatched permanece `BlockUnresolved` — `io_writes_remain_blocked_before_the_io_cycle_advances`, `psg_io_write_without_fixture_authorization_blocks_before_t1` e testes do adapter.
+- [x] Retry idêntico preserva token/owner/generation e não reaplica o efeito; descritor divergente é conflito não-mutante — testes de exactly-once, descriptor/retry e restore no `bus-core`/adapter.
+- [x] Capability e generation são preservadas pela identidade transacional e por snapshots já suportados — `io_write_requires_typed_authorization_and_commits_exactly_once_after_restore` e snapshots terminais.
+- [x] DeviceIoCommit não entra em A(E) e não cria W ou clock mapping — separação explícita entre autoridade I/O de `sun-device-contracts` e autoridade temporal CHRONOS.
+- [x] Fixtures test-only permanecem não-default; registry de produção permanece vazio nesta etapa — feature `test-fixtures` não-default e `PRODUCTION_REGISTRY` vazio.
+- [x] Somente as duas operações PSG N02 podem ser consideradas no primeiro incremento; VDP permanece etapa separada — sem entrada de produção; PSG N02 segue test-only e VDP separado.
+- [x] `cargo fmt`, Clippy `-D warnings`, testes do workspace, Release, `git diff --check`, revisão técnica e checks aplicáveis passaram no HEAD exato da PR #1794. CI #14738 / run [49942249042](https://github.com/leonardo201800478/SUN/actions/runs/49942249042) SUCCESS; pós-merge [#49942457339](https://github.com/leonardo201800478/SUN/actions/runs/49942457339) SUCCESS. SKIPPED não é PASS.
 
 ## 10. Aceitação do responsável
 
@@ -196,7 +196,7 @@ Em 2026-12-17, após a apresentação explícita das alternativas A/B/C e da rec
 
 ## 11. Estado após a aceitação
 
-**Esta ADR foi aceita pelo responsável em 17/12/2026.** Até que a implementação contextual seja validada e uma operação específica receba registro de produção revisado, permanecem os seguintes limites:
+**Esta ADR foi aceita pelo responsável em 17/12/2026 e a implementação contextual foi validada e integrada pela PR #1794 (HEAD `0f4424ed139bb54818208cfb949dc1af9b45bf49`, merge SHA `008d05f97e0582dff84cb5329dc7371fbe156c17`; CI #14738 e pós-merge #49942457339 SUCCESS). Ainda assim, até que uma operação específica receba registro de produção revisado, permanecem os seguintes limites:
 - production BUS-A07 registry permanece vazio;
 - production `IoRead` e `IoWrite` permanecem `BlockUnresolved`;
 - PSG N02 continua apenas como replay/test fixture;
