@@ -811,7 +811,7 @@ mod tests {
     }
 
     #[test]
-    fn io_read_records_mandatory_automatic_tw_before_t3_sample() {
+    fn io_read_admission_without_authorization_is_blocked_before_ledger_mutation() {
         let action = Z80Action::IoRead(IoReadPins {
             transaction_id: 31,
             phase: IoCyclePhase::T1,
@@ -822,48 +822,14 @@ mod tests {
             data_sample: false,
         });
         let mut adapter = Z80BusAdapter::new(0x71, 4);
-        let key = adapter.admit_action(action).unwrap();
-        adapter
-            .record_wait_sample(key, 0, WaitSource::Fixture, WaitBoundary::T2Falling, false)
-            .unwrap();
-        adapter.record_automatic_tw(key, 0).unwrap();
-        adapter
-            .record_wait_sample(key, 1, WaitSource::Fixture, WaitBoundary::TwFalling, false)
-            .unwrap();
+        let before = adapter.snapshot();
 
-        let snapshot = adapter.snapshot();
-        let mut restored = Z80BusAdapter::restore(snapshot).unwrap();
-        let effects = Cell::new(0_u8);
-        let sample = restored
-            .sample_read_with(key, 0, BusBoundary::IoReadT3Inference, || {
-                effects.set(effects.get() + 1);
-                0x5A
-            })
-            .unwrap();
-        let retry = restored
-            .sample_read_with(key, 0, BusBoundary::IoReadT3Inference, || {
-                effects.set(effects.get() + 1);
-                0xEE
-            })
-            .unwrap();
-        assert_eq!(sample, retry);
-        assert_eq!(sample.value(), 0x5A);
-        assert_eq!(effects.get(), 1);
-
-        // Snapshot after the side effect: restore must retain the sample marker
-        // and must not execute the device closure again on retry.
-        let sampled_snapshot = restored.snapshot();
-        let mut restored_after_sample = Z80BusAdapter::restore(sampled_snapshot).unwrap();
-        let retry_after_restore = restored_after_sample
-            .sample_read_with(key, 0, BusBoundary::IoReadT3Inference, || {
-                effects.set(effects.get() + 1);
-                0xEE
-            })
-            .unwrap();
-        assert_eq!(sample, retry_after_restore);
-        assert_eq!(effects.get(), 1);
-        restored_after_sample.complete(key).unwrap();
-        assert!(!restored_after_sample.has_pending_transaction());
+        assert_eq!(
+            adapter.admit_action(action),
+            Err(AdapterError::Ledger(TransactionError::Blocked))
+        );
+        assert_eq!(adapter.snapshot(), before);
+        assert!(!adapter.has_pending_transaction());
     }
 
     #[test]
