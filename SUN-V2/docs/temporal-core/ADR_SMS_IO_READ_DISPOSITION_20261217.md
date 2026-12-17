@@ -1,6 +1,6 @@
 # ADR — SMS I/O read authorization and disposition
 
-**Status:** PROPOSED — architecture review required; no production read is authorized
+**Status:** ACCEPTED FOR IMPLEMENTATION — no production read is authorized
 **Date:** 2026-12-17
 **Baseline inspected:** `main` = `3119520f5a31c0fe47e6e2a498af004e8ed0e3bd`
 **Related work:** SUN-04; BUS-A07; `SMS_IO_DECODE_EVIDENCE.md`; `SMS_IO_PINNED_SOURCE_AUDIT_20261216.md`; `SMS_MACHINE_IO_CONTEXT_AND_DECODE_BOUNDARY_20261216.md`
@@ -205,6 +205,18 @@ Each implementation increment is a separate branch/PR, with exact-HEAD CI, adver
 - Stateful read effects and snapshot/retry semantics are explicit.
 - No UNKNOWN is promoted and no production operation is authorized.
 - The implementation sequence and test matrix are accepted before code changes begin.
+
+## 8.1 Technical review and acceptance record — 17/12/2026
+
+**Review result:** ACCEPTED FOR IMPLEMENTATION, in serial increments 1–5 below. This is a technical review by the responsible assistant/collaborator under the project's solo-maintainer review policy; it is not represented as an independent third-party review.
+
+The review inspected the production contracts at baseline `3119520f5a31c0fe47e6e2a498af004e8ed0e3bd`. The subsequent merges #1804 and #1807 changed CI classification and a test in `sun-sms-machine`, not the reviewed `device-contracts`, `bus-core`, adapter or bridge API surfaces. Current `main` at review time is `14fa2550af5512098e05889204f4e17da749632d`.
+
+Two review findings were resolved in this ADR:
+1. `sample_read_with(FnOnce() -> u64)` is not a purity boundary because the closure may capture mutable state. It is therefore prohibited for every `IoRead`; `NoStateMutation` uses value-only `sample_read`, and `StatefulSample` uses only `sample_read_staged`.
+2. Adapter-only validation is too late to satisfy pre-planning rejection. The bridge must preflight the read capability before `plan_advance`, clock preview, grant allocation or pending-plan publication.
+
+The accepted implementation sequence establishes only structural authorization and fail-closed invariants. It does **not** authorize any production read, add a production registry record, establish a decoder, resolve undriven bits, or promote any UNKNOWN. Production `IoRead` remains `BlockUnresolved` until separate operation/profile evidence, electrical drive/resolution, state-effect, snapshot and applicable gate requirements are satisfied.
 
 ## 9. References
 
