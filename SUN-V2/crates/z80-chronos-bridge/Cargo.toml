@@ -11,6 +11,7 @@ sun-chronos-coordinator = { path = "../chronos-coordinator" }
 sun-bus-core = { path = "../bus-core" }
 sun-z80-core = { path = "../z80-core" }
 sun-z80-bus-adapter = { path = "../z80-bus-adapter" }
+sun-device-contracts = { path = "../device-contracts" }
 
 [dev-dependencies]
 sun-device-contracts = { path = "../device-contracts", features = ["test-fixtures"] }
