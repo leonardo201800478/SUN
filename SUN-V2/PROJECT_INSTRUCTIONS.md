@@ -472,7 +472,7 @@ Este registro descreve o estado declarado em 01/12/2026 e é preservado apenas p
 - **Limite:** #1368 não entrega a máquina SMS integrada nem conclui F2. Não declara precisão elétrica, compatibilidade de ROM, IRQ/NMI, VDP/PSG, frame pacing ou performance.
 - **Próxima atividade:** coordenador CHRONOS e integração da máquina SMS, incluindo mapa/decode, memória/cartucho e snapshot composto; depois VDP SMS1 e PSG SN76489. SG-1000, YM2413 e otimizações continuam fora desta etapa.
 
-**Regra vigente:** o registro histórico de R5 fechado não autoriza novas implementações de produção CHRONOS/V2. R5 NÃO está aprovado no estado atual do projeto. Nenhum código de produção CHRONOS/V2 pode ser iniciado até aprovação formal do R5 vigente.
+**Regra daquele snapshot (01/12/2026):** naquele momento R5 ainda não estava aprovado, e a restrição de não iniciar código de produção CHRONOS/V2 era válida para o estado então vigente. Essa condição foi supersedida pela aprovação formal de R5/Modelo F publicada pela PR #1711 em 14/12/2026. No estado atual, a produção segue os gates pós-R5 G0–G7; a aprovação de R5 não habilita operações que permaneçam `BlockUnresolved`.
 
 ## Fechamento da consolidação GitHub — pós-merge
 
