@@ -2471,6 +2471,8 @@ mod tests {
                 opcode: opcode_byte
             }
         );
+        assert_eq!(cpu.registers().pc, 1);
+        assert_eq!(cpu.registers().r, 1);
         assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
     }
 
