@@ -5460,7 +5460,7 @@ mod tests {
         let foreign_wait = wait_for_key(foreign_key, 0, WaitBoundary::T2Falling, true);
         assert!(matches!(
             cpu.complete_memory_read_tstate(foreign_wait),
-            Err(super::Z80Error::WrongTransactionKey { .. })
+            Err(super::Z80Error::InvalidWaitObservation)
         ));
         cpu.complete_memory_read_tstate(wait(read_id, 0, WaitBoundary::T2Falling, true))
             .unwrap();
