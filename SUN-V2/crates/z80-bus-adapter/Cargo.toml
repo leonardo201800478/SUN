@@ -8,6 +8,7 @@ publish.workspace = true
 [dependencies]
 sun-bus-core = { path = "../bus-core" }
 sun-z80-core = { path = "../z80-core" }
+sun-device-contracts = { path = "../device-contracts" }
 
 [dev-dependencies]
 sun-device-contracts = { path = "../device-contracts", features = ["test-fixtures"] }
