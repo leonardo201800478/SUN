@@ -4892,7 +4892,7 @@ mod tests {
         else {
             panic!("expected immediate ALU memory-read snapshot");
         };
-        read_state.purpose = MemoryReadPurpose::Alu8Immediate { opcode: 0x00 };
+        read_state.purpose = super::MemoryReadPurpose::Alu8Immediate { opcode: 0x00 };
         assert_eq!(
             Z80::restore(invalid_purpose_snapshot),
             Err(Z80Error::InvalidSnapshot)
