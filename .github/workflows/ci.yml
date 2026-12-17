@@ -58,7 +58,7 @@ jobs:
         id: filter
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3 (Node.js 24)
         with:
-          base: ${{ github.event_name == 'pull_request' && '' || github.ref }}
+          base: ${{ github.event_name == 'pull_request' && '' || github.event.before }}
           predicate-quantifier: some
           filters: |
             docs:
