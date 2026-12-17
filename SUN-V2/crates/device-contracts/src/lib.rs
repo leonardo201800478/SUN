@@ -110,6 +110,234 @@ impl DeviceIdentity {
     }
 }
 
+/// Evidence attached to one physical hardware identity field.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct HardwareFieldEvidence {
+    class: EvidenceClass,
+    review: EvidenceReviewDisposition,
+    source_locator: &'static str,
+    source_revision: &'static str,
+    observation_scenario: Option<&'static str>,
+}
+
+impl HardwareFieldEvidence {
+    pub const fn new(
+        class: EvidenceClass,
+        review: EvidenceReviewDisposition,
+        source_locator: &'static str,
+        source_revision: &'static str,
+        observation_scenario: Option<&'static str>,
+    ) -> Option<Self> {
+        if source_locator.is_empty() || source_revision.is_empty() {
+            return None;
+        }
+        if matches!(class, EvidenceClass::Observation) {
+            match observation_scenario {
+                Some(scenario) if !scenario.is_empty() => {}
+                _ => return None,
+            }
+        }
+        Some(Self {
+            class,
+            review,
+            source_locator,
+            source_revision,
+            observation_scenario,
+        })
+    }
+
+    pub const fn unknown() -> Self {
+        Self {
+            class: EvidenceClass::Unknown,
+            review: EvidenceReviewDisposition::Pending,
+            source_locator: "UNKNOWN",
+            source_revision: "UNKNOWN",
+            observation_scenario: None,
+        }
+    }
+
+    pub const fn class(self) -> EvidenceClass {
+        self.class
+    }
+    pub const fn review(self) -> EvidenceReviewDisposition {
+        self.review
+    }
+    pub const fn source_locator(self) -> &'static str {
+        self.source_locator
+    }
+    pub const fn source_revision(self) -> &'static str {
+        self.source_revision
+    }
+    pub const fn observation_scenario(self) -> Option<&'static str> {
+        self.observation_scenario
+    }
+
+    const fn accepted_for_admission(self) -> bool {
+        if !matches!(self.review, EvidenceReviewDisposition::Accepted) {
+            return false;
+        }
+        match self.class {
+            EvidenceClass::Fact => true,
+            EvidenceClass::Observation => self.observation_scenario.is_some(),
+            EvidenceClass::Hypothesis | EvidenceClass::Unknown => false,
+        }
+    }
+}
+
+/// One independently evidenced physical hardware field. None is UNKNOWN;
+/// it is never treated as a wildcard or inferred from another field.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct HardwareFieldValue {
+    value: Option<&'static str>,
+    evidence: HardwareFieldEvidence,
+}
+
+impl HardwareFieldValue {
+    pub const fn known(value: &'static str, evidence: HardwareFieldEvidence) -> Option<Self> {
+        if value.is_empty() {
+            None
+        } else {
+            Some(Self {
+                value: Some(value),
+                evidence,
+            })
+        }
+    }
+
+    pub const fn unknown() -> Self {
+        Self {
+            value: None,
+            evidence: HardwareFieldEvidence::unknown(),
+        }
+    }
+
+    pub const fn value(self) -> Option<&'static str> {
+        self.value
+    }
+    pub const fn evidence(self) -> HardwareFieldEvidence {
+        self.evidence
+    }
+
+    const fn is_admissible(self) -> bool {
+        self.value.is_some() && self.evidence.accepted_for_admission()
+    }
+}
+
+/// Structured physical SMS identity. Part numbers, board revision, region,
+/// clock and BIOS state remain independent fields with independent evidence.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct SmsHardwareProfileIdentity {
+    board_part_number: HardwareFieldValue,
+    board_revision: HardwareFieldValue,
+    silicon_revision: HardwareFieldValue,
+    io_asic_part_number: HardwareFieldValue,
+    vdp_part_number: HardwareFieldValue,
+    cpu_part_number: HardwareFieldValue,
+    region_video_standard: HardwareFieldValue,
+    clock_profile: HardwareFieldValue,
+    bios_state: HardwareFieldValue,
+}
+
+impl SmsHardwareProfileIdentity {
+    #[allow(clippy::too_many_arguments)]
+    pub const fn new(
+        board_part_number: HardwareFieldValue,
+        board_revision: HardwareFieldValue,
+        silicon_revision: HardwareFieldValue,
+        io_asic_part_number: HardwareFieldValue,
+        vdp_part_number: HardwareFieldValue,
+        cpu_part_number: HardwareFieldValue,
+        region_video_standard: HardwareFieldValue,
+        clock_profile: HardwareFieldValue,
+        bios_state: HardwareFieldValue,
+    ) -> Self {
+        Self {
+            board_part_number,
+            board_revision,
+            silicon_revision,
+            io_asic_part_number,
+            vdp_part_number,
+            cpu_part_number,
+            region_video_standard,
+            clock_profile,
+            bios_state,
+        }
+    }
+
+    pub const fn board_part_number(self) -> HardwareFieldValue {
+        self.board_part_number
+    }
+    pub const fn board_revision(self) -> HardwareFieldValue {
+        self.board_revision
+    }
+    pub const fn silicon_revision(self) -> HardwareFieldValue {
+        self.silicon_revision
+    }
+    pub const fn io_asic_part_number(self) -> HardwareFieldValue {
+        self.io_asic_part_number
+    }
+    pub const fn vdp_part_number(self) -> HardwareFieldValue {
+        self.vdp_part_number
+    }
+    pub const fn cpu_part_number(self) -> HardwareFieldValue {
+        self.cpu_part_number
+    }
+    pub const fn region_video_standard(self) -> HardwareFieldValue {
+        self.region_video_standard
+    }
+    pub const fn clock_profile(self) -> HardwareFieldValue {
+        self.clock_profile
+    }
+    pub const fn bios_state(self) -> HardwareFieldValue {
+        self.bios_state
+    }
+}
+
+/// Operation-local dimensions required for exact hardware admission.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct HardwareIdentityRequirements {
+    pub board_part_number: bool,
+    pub board_revision: bool,
+    pub silicon_revision: bool,
+    pub io_asic_part_number: bool,
+    pub vdp_part_number: bool,
+    pub cpu_part_number: bool,
+    pub region_video_standard: bool,
+    pub clock_profile: bool,
+    pub bios_state: bool,
+}
+
+impl HardwareIdentityRequirements {
+    /// Build an operation-local requirement mask in this stable field order:
+    /// board part, board revision, silicon revision, I/O ASIC, VDP, CPU,
+    /// region/video, clock profile, BIOS state.
+    pub const fn new(required: [bool; 9]) -> Self {
+        Self {
+            board_part_number: required[0],
+            board_revision: required[1],
+            silicon_revision: required[2],
+            io_asic_part_number: required[3],
+            vdp_part_number: required[4],
+            cpu_part_number: required[5],
+            region_video_standard: required[6],
+            clock_profile: required[7],
+            bios_state: required[8],
+        }
+    }
+
+    pub const fn is_satisfied_by(self, identity: SmsHardwareProfileIdentity) -> bool {
+        (!self.board_part_number || identity.board_part_number.is_admissible())
+            && (!self.board_revision || identity.board_revision.is_admissible())
+            && (!self.silicon_revision || identity.silicon_revision.is_admissible())
+            && (!self.io_asic_part_number || identity.io_asic_part_number.is_admissible())
+            && (!self.vdp_part_number || identity.vdp_part_number.is_admissible())
+            && (!self.cpu_part_number || identity.cpu_part_number.is_admissible())
+            && (!self.region_video_standard || identity.region_video_standard.is_admissible())
+            && (!self.clock_profile || identity.clock_profile.is_admissible())
+            && (!self.bios_state || identity.bios_state.is_admissible())
+    }
+}
+
 /// Stable identifier for one software-visible I/O operation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct IoOperationId(&'static str);
@@ -195,6 +423,8 @@ pub struct IoCommitAuthorizationSelector {
     profile: ProfileIdentity,
     software_model: SoftwareDeviceModelIdentity,
     device: DeviceIdentity,
+    sms_hardware_profile: Option<SmsHardwareProfileIdentity>,
+    hardware_requirements: Option<HardwareIdentityRequirements>,
     operation: IoOperationId,
     port: PortMatch,
     direction: IoDirection,
@@ -213,10 +443,32 @@ impl IoCommitAuthorizationSelector {
             profile,
             software_model,
             device,
+            sms_hardware_profile: None,
+            hardware_requirements: None,
             operation,
             port,
             direction,
         }
+    }
+
+    /// Attach a structured physical identity and the exact dimensions required
+    /// by this operation. Missing required fields and unaccepted evidence block.
+    pub const fn with_sms_hardware_profile(
+        mut self,
+        identity: SmsHardwareProfileIdentity,
+        requirements: HardwareIdentityRequirements,
+    ) -> Self {
+        self.sms_hardware_profile = Some(identity);
+        self.hardware_requirements = Some(requirements);
+        self
+    }
+
+    pub const fn sms_hardware_profile(self) -> Option<SmsHardwareProfileIdentity> {
+        self.sms_hardware_profile
+    }
+
+    pub const fn hardware_requirements(self) -> Option<HardwareIdentityRequirements> {
+        self.hardware_requirements
     }
 
     pub const fn profile(self) -> ProfileIdentity {
@@ -244,6 +496,14 @@ impl IoCommitAuthorizationSelector {
     }
 }
 
+/// Review state attached to a field-level evidence record.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum EvidenceReviewDisposition {
+    Accepted,
+    Pending,
+    Rejected,
+}
+
 /// Why an authorization request could not be resolved.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AuthorizationError {
@@ -263,15 +523,6 @@ impl fmt::Display for AuthorizationError {
 }
 
 impl std::error::Error for AuthorizationError {}
-
-/// Review state attached to a registry-owned evidence record.
-/// Only Accepted evidence can produce an authorization token.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum EvidenceReviewDisposition {
-    Accepted,
-    Pending,
-    Rejected,
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 struct EvidenceIdentity {
@@ -440,6 +691,15 @@ pub fn resolve_io_commit_authorization(
     runtime: IoCommitRuntimeIdentity,
 ) -> Result<IoCommitAuthorization, AuthorizationError> {
     validate_selector(selector)?;
+    let (Some(hardware), Some(requirements)) = (
+        selector.sms_hardware_profile,
+        selector.hardware_requirements,
+    ) else {
+        return Err(AuthorizationError::Blocked);
+    };
+    if !requirements.is_satisfied_by(hardware) {
+        return Err(AuthorizationError::Blocked);
+    }
     let record = PRODUCTION_REGISTRY
         .iter()
         .find(|record| record.selector == selector)
@@ -731,6 +991,178 @@ mod tests {
                 IoCommitRuntimeIdentity::new(1, 1).unwrap(),
             ),
             Err(AuthorizationError::EvidenceNotAccepted)
+        );
+    }
+    fn field(value: &'static str) -> HardwareFieldValue {
+        HardwareFieldValue::known(
+            value,
+            HardwareFieldEvidence::new(
+                EvidenceClass::Fact,
+                EvidenceReviewDisposition::Accepted,
+                "test://service-manual",
+                "fixture-rev-1",
+                None,
+            )
+            .unwrap(),
+        )
+        .unwrap()
+    }
+
+    fn hardware_profile() -> SmsHardwareProfileIdentity {
+        SmsHardwareProfileIdentity::new(
+            field("171-5534"),
+            field("VA1"),
+            HardwareFieldValue::unknown(),
+            field("315-5216"),
+            field("315-5124"),
+            HardwareFieldValue::unknown(),
+            field("Export/PAL"),
+            HardwareFieldValue::unknown(),
+            HardwareFieldValue::unknown(),
+        )
+    }
+
+    #[test]
+    fn observation_field_evidence_requires_nonempty_scenario() {
+        assert!(
+            HardwareFieldEvidence::new(
+                EvidenceClass::Observation,
+                EvidenceReviewDisposition::Accepted,
+                "test://observation",
+                "rev-1",
+                None,
+            )
+            .is_none()
+        );
+        assert!(
+            HardwareFieldEvidence::new(
+                EvidenceClass::Observation,
+                EvidenceReviewDisposition::Accepted,
+                "test://observation",
+                "rev-1",
+                Some(""),
+            )
+            .is_none()
+        );
+        assert!(
+            HardwareFieldEvidence::new(
+                EvidenceClass::Observation,
+                EvidenceReviewDisposition::Accepted,
+                "test://observation",
+                "rev-1",
+                Some("n02-fixture"),
+            )
+            .is_some()
+        );
+    }
+
+    #[test]
+    fn operation_requirements_are_field_specific_and_unknown_fails_closed() {
+        let requirements = HardwareIdentityRequirements::new([
+            true, true, false, true, true, false, true, false, false,
+        ]);
+        assert!(requirements.is_satisfied_by(hardware_profile()));
+
+        let incomplete = SmsHardwareProfileIdentity::new(
+            field("171-5534"),
+            field("VA1"),
+            HardwareFieldValue::unknown(),
+            HardwareFieldValue::unknown(),
+            field("315-5124"),
+            HardwareFieldValue::unknown(),
+            field("Export/PAL"),
+            HardwareFieldValue::unknown(),
+            HardwareFieldValue::unknown(),
+        );
+        assert!(!requirements.is_satisfied_by(incomplete));
+    }
+
+    #[test]
+    fn part_numbers_and_board_revision_are_distinct_exact_values() {
+        let profile = hardware_profile();
+        assert_eq!(profile.board_part_number().value(), Some("171-5534"));
+        assert_eq!(profile.board_revision().value(), Some("VA1"));
+        assert_eq!(profile.io_asic_part_number().value(), Some("315-5216"));
+        assert_eq!(profile.vdp_part_number().value(), Some("315-5124"));
+
+        let alternate_asic = SmsHardwareProfileIdentity::new(
+            field("171-5534"),
+            field("VA1"),
+            HardwareFieldValue::unknown(),
+            field("315-5204"),
+            field("315-5124"),
+            HardwareFieldValue::unknown(),
+            field("Export/PAL"),
+            HardwareFieldValue::unknown(),
+            HardwareFieldValue::unknown(),
+        );
+        assert_ne!(profile, alternate_asic);
+    }
+
+    #[test]
+    fn silicon_revision_is_independent_and_unknown_is_not_inferred() {
+        let profile = hardware_profile();
+        assert_eq!(profile.silicon_revision().value(), None);
+        let requires_silicon = HardwareIdentityRequirements::new([
+            false, false, true, false, false, false, false, false, false,
+        ]);
+        assert!(!requires_silicon.is_satisfied_by(profile));
+    }
+
+    #[test]
+    fn hypothesis_unknown_or_unreviewed_field_evidence_cannot_satisfy_requirement() {
+        let hypothesis = HardwareFieldValue::known(
+            "315-5124",
+            HardwareFieldEvidence::new(
+                EvidenceClass::Hypothesis,
+                EvidenceReviewDisposition::Accepted,
+                "test://hypothesis",
+                "rev-1",
+                None,
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let profile = SmsHardwareProfileIdentity::new(
+            field("171-5534"),
+            field("VA1"),
+            HardwareFieldValue::unknown(),
+            field("315-5216"),
+            hypothesis,
+            HardwareFieldValue::unknown(),
+            field("Export/PAL"),
+            HardwareFieldValue::unknown(),
+            HardwareFieldValue::unknown(),
+        );
+        let requirements = HardwareIdentityRequirements::new([
+            false, false, false, false, true, false, false, false, false,
+        ]);
+        assert!(!requirements.is_satisfied_by(profile));
+    }
+
+    #[test]
+    fn selector_without_structured_identity_remains_blocked() {
+        assert_eq!(
+            resolve_io_commit_authorization(
+                selector(),
+                IoCommitRuntimeIdentity::new(1, 1).unwrap()
+            ),
+            Err(AuthorizationError::Blocked)
+        );
+    }
+
+    #[test]
+    fn structured_identity_is_preserved_in_selector_but_empty_registry_still_blocks() {
+        let request = selector().with_sms_hardware_profile(
+            hardware_profile(),
+            HardwareIdentityRequirements::new([
+                true, true, false, true, true, false, true, false, false,
+            ]),
+        );
+        assert_eq!(request.sms_hardware_profile(), Some(hardware_profile()));
+        assert_eq!(
+            resolve_io_commit_authorization(request, IoCommitRuntimeIdentity::new(1, 1).unwrap()),
+            Err(AuthorizationError::Blocked)
         );
     }
 }
