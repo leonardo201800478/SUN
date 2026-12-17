@@ -18,9 +18,10 @@ use sun_bus_core::{CommitError, TransactionError, WaitSource};
 use sun_chronos_coordinator::{AdvanceConstraints, AdvancePlan};
 use sun_chronos_time::{ClockDomain, MachineTime};
 use sun_device_contracts::{
-    AuthorizationError, DeviceIdentity, IoCommitAuthorization, IoCommitAuthorizationSelector,
-    IoCommitRuntimeIdentity, IoDirection, IoOperationId, PortMatch, ProfileIdentity,
-    SoftwareDeviceModelIdentity, resolve_io_commit_authorization,
+    AuthorizationError, DeviceIdentity, HardwareIdentityRequirements, IoCommitAuthorization,
+    IoCommitAuthorizationSelector, IoCommitRuntimeIdentity, IoDirection, IoOperationId, PortMatch,
+    ProfileIdentity, SmsHardwareProfileIdentity, SoftwareDeviceModelIdentity,
+    resolve_io_commit_authorization,
 };
 #[cfg(test)]
 use sun_device_contracts::{
@@ -103,6 +104,7 @@ pub struct SmsMachineContext {
     profile: ProfileIdentity,
     device_model: DeviceModelIdentity,
     hardware: DeviceIdentity,
+    sms_hardware_profile: Option<SmsHardwareProfileIdentity>,
     z80_owner: u64,
     generation: u64,
 }
@@ -125,6 +127,7 @@ impl SmsMachineContext {
             profile,
             device_model,
             hardware,
+            sms_hardware_profile: None,
             z80_owner,
             generation,
         })
@@ -155,6 +158,26 @@ impl SmsMachineContextAuthority {
         self.z80_owner
     }
 
+    /// Allocate a context with an explicit structured physical SMS identity.
+    /// The legacy DeviceIdentity remains a coarse family/revision fence; it is
+    /// not used as a substitute for any structured field.
+    pub fn next_context_with_sms_hardware_profile(
+        &mut self,
+        profile: ProfileIdentity,
+        device_model: DeviceModelIdentity,
+        hardware: DeviceIdentity,
+        sms_hardware_profile: SmsHardwareProfileIdentity,
+    ) -> Result<SmsMachineContext, ContextError> {
+        let generation = self
+            .next_generation
+            .ok_or(ContextError::GenerationExhausted)?;
+        let mut context =
+            SmsMachineContext::new(profile, device_model, hardware, self.z80_owner, generation)?;
+        context.sms_hardware_profile = Some(sms_hardware_profile);
+        self.next_generation = generation.checked_add(1);
+        Ok(context)
+    }
+
     /// Allocate the next immutable context for this owner. A failed allocation
     /// never wraps or reuses a generation.
     pub fn next_context(
@@ -183,6 +206,9 @@ impl SmsMachineContext {
     pub const fn hardware(&self) -> DeviceIdentity {
         self.hardware
     }
+    pub const fn sms_hardware_profile(&self) -> Option<SmsHardwareProfileIdentity> {
+        self.sms_hardware_profile
+    }
     pub const fn z80_owner(&self) -> u64 {
         self.z80_owner
     }
@@ -201,6 +227,7 @@ impl SmsMachineContext {
         if self.profile != candidate.profile
             || self.device_model != candidate.device_model
             || self.hardware != candidate.hardware
+            || self.sms_hardware_profile != candidate.sms_hardware_profile
         {
             return Err(ContextError::IncompatibleContext);
         }
@@ -272,6 +299,14 @@ impl SmsMachine {
             .ok_or(AuthorizationError::InvalidSelector)?;
         let runtime = IoCommitRuntimeIdentity::new(self.context.z80_owner, self.context.generation)
             .ok_or(AuthorizationError::InvalidSelector)?;
+        let Some(hardware_profile) = self.context.sms_hardware_profile else {
+            return Err(AuthorizationError::Blocked);
+        };
+        // Conservative until each N02 operation has an accepted, operation-local
+        // requirement record. No dimension is silently treated as irrelevant.
+        let requirements = HardwareIdentityRequirements::new([
+            true, true, true, true, true, true, true, true, true,
+        ]);
         let selector = IoCommitAuthorizationSelector::new(
             self.context.profile,
             software_model,
@@ -279,7 +314,8 @@ impl SmsMachine {
             operation,
             port,
             IoDirection::Write,
-        );
+        )
+        .with_sms_hardware_profile(hardware_profile, requirements);
         resolve_io_commit_authorization(selector, runtime)
     }
 
@@ -802,6 +838,69 @@ mod tests {
             3,
         )
         .unwrap()
+    }
+
+    fn unknown_sms_hardware_profile() -> SmsHardwareProfileIdentity {
+        SmsHardwareProfileIdentity::new(
+            sun_device_contracts::HardwareFieldValue::unknown(),
+            sun_device_contracts::HardwareFieldValue::unknown(),
+            sun_device_contracts::HardwareFieldValue::unknown(),
+            sun_device_contracts::HardwareFieldValue::unknown(),
+            sun_device_contracts::HardwareFieldValue::unknown(),
+            sun_device_contracts::HardwareFieldValue::unknown(),
+            sun_device_contracts::HardwareFieldValue::unknown(),
+            sun_device_contracts::HardwareFieldValue::unknown(),
+            sun_device_contracts::HardwareFieldValue::unknown(),
+        )
+    }
+
+    #[test]
+    fn structured_sms_hardware_identity_is_immutable_context_state() {
+        let mut authority = SmsMachineContextAuthority::new(19).unwrap();
+        let profile = unknown_sms_hardware_profile();
+        let context = authority
+            .next_context_with_sms_hardware_profile(
+                ProfileIdentity::new("sms1-japan", 1, 1).unwrap(),
+                DeviceModelIdentity::new("sms1-device-model", 1, 1).unwrap(),
+                hardware(),
+                profile,
+            )
+            .unwrap();
+        assert_eq!(context.sms_hardware_profile(), Some(profile));
+
+        let replacement = authority
+            .next_context_with_sms_hardware_profile(
+                ProfileIdentity::new("sms1-japan", 1, 1).unwrap(),
+                DeviceModelIdentity::new("sms1-device-model", 1, 1).unwrap(),
+                hardware(),
+                profile,
+            )
+            .unwrap();
+        assert_eq!(
+            context.validate_candidate(Some(&replacement)),
+            Err(ContextError::ObsoleteGeneration)
+        );
+    }
+
+    #[test]
+    fn structured_unknown_hardware_identity_blocks_io_authorization() {
+        let mut authority = SmsMachineContextAuthority::new(23).unwrap();
+        let context = authority
+            .next_context_with_sms_hardware_profile(
+                ProfileIdentity::new("sms1-japan", 1, 1).unwrap(),
+                DeviceModelIdentity::new("sms1-device-model", 1, 1).unwrap(),
+                DeviceIdentity::new("sms1", DeviceRevision::Exact(1)).unwrap(),
+                unknown_sms_hardware_profile(),
+            )
+            .unwrap();
+        let machine = synthetic_machine_with_context(vec![0], 0, Z80Registers::default(), context);
+        assert_eq!(
+            machine.resolve_io_write_authorization(
+                IoOperationId::new("sms1.psg.n02.tone0-volume-latch").unwrap(),
+                PortMatch::new(0x9F7F, u16::MAX).unwrap(),
+            ),
+            Err(AuthorizationError::Blocked)
+        );
     }
 
     fn synthetic_machine_with(
@@ -1608,7 +1707,7 @@ mod tests {
             IoOperationId::new("sms1.psg.n02.tone0-volume-latch").unwrap(),
             PortMatch::new(0x9F7F, u16::MAX).unwrap(),
         );
-        assert_eq!(unknown_result, Err(AuthorizationError::InvalidSelector));
+        assert_eq!(unknown_result, Err(AuthorizationError::Blocked));
     }
 
     #[test]
