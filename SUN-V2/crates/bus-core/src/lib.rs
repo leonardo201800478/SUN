@@ -1853,9 +1853,8 @@ mod tests {
     use std::cell::Cell;
     use sun_device_contracts::{
         DeviceIdentity, DeviceRevision, EvidenceClass as DeviceEvidenceClass,
-        IoCommitAuthorization, IoCommitAuthorizationSelector, IoCommitRuntimeIdentity,
-        IoDirection, IoOperationId, PortMatch, ProfileIdentity, SoftwareDeviceModelIdentity,
-        TestEvidence,
+        IoCommitAuthorization, IoCommitAuthorizationSelector, IoCommitRuntimeIdentity, IoDirection,
+        IoOperationId, PortMatch, ProfileIdentity, SoftwareDeviceModelIdentity, TestEvidence,
     };
 
     fn key(generation: u64) -> TransactionKey {
@@ -1900,7 +1899,11 @@ mod tests {
         assert!(plan.authorizes_io_write(key(3), 0x9F7F));
         assert!(!plan.authorizes_io_write(key(4), 0x9F7F));
         assert!(!plan.authorizes_io_write(
-            TransactionKey { owner: 8, id: 42, generation: 3 },
+            TransactionKey {
+                owner: 8,
+                id: 42,
+                generation: 3
+            },
             0x9F7F,
         ));
         assert!(!plan.authorizes_io_write(key(3), 0x9F7E));
