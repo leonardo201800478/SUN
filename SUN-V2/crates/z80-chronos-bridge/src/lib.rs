@@ -1162,10 +1162,7 @@ fn exact_machine_time(edge: RationalInstant) -> Result<MachineTime, BridgeError>
 mod tests {
     use super::{BridgeError, GrantDecision, Z80ChronosBridge};
     use std::cell::Cell;
-    use sun_bus_core::{
-        BusBoundary, CommitError, CommitPlan, EvidenceClass, StagedSample, TransactionError,
-        WaitBoundary, WaitSource,
-    };
+    use sun_bus_core::{BusBoundary, CommitPlan, EvidenceClass, TransactionError, WaitSource};
     use sun_z80_bus_adapter::AdapterError;
     use sun_chronos_coordinator::{
         AdvanceConstraints, LimitSource, OwnedBoundary, OwnedDeadline, TemporalIdentity,
