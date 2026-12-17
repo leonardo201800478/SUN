@@ -1778,7 +1778,7 @@ mod tests {
             let mut previous_start = None;
             for (opcode, operation, data, expected_volume) in cases {
                 let authorization =
-                    n02_test_authorization(context, operation, port, context.z80_owner());
+                    n02_test_authorization(machine.context(), operation, port, machine.context().z80_owner());
                 let (start, _transaction_id) = run_authorized_psg_out(
                     &mut machine,
                     authorization,
