@@ -241,6 +241,7 @@ impl TransactionDescriptor {
         )
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn new_with_io_read_authorization(
         key: TransactionKey,
         operation: BusOperation,
