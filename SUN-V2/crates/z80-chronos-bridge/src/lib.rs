@@ -19,6 +19,7 @@ use sun_chronos_coordinator::{
     validate_outcome,
 };
 use sun_chronos_time::{ClockDomain, ClockError, MachineTime, RationalInstant};
+use sun_device_contracts::{IoReadAuthorization, IoReadDriveDisposition, IoReadSampleBoundary};
 use sun_z80_bus_adapter::{AdapterError, Z80BusAdapter};
 use sun_z80_core::{
     IoCyclePhase, M1Phase, MemoryReadPhase, MemoryWritePhase, Z80, Z80Action, Z80Error,
@@ -49,6 +50,8 @@ pub enum BridgeError {
     IdentityMismatch,
     UnexpectedIoWriteCommitPlan,
     InvalidIoWriteCommitPlan,
+    UnexpectedIoReadAuthorization,
+    InvalidIoReadAuthorization,
 }
 
 impl fmt::Display for BridgeError {
@@ -106,6 +109,11 @@ pub enum GrantDecision {
     BlockedIoWriteBoundary {
         port_address: u16,
     },
+    /// An I/O read lacks an exact operation-local capability; no planning or
+    /// clock preview/commit has occurred.
+    BlockedIoReadAuthorization {
+        port_address: u16,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -113,6 +121,7 @@ struct PendingEndpoint {
     at: MachineTime,
     action: Z80Action,
     io_write_commit_plan: Option<CommitPlan>,
+    io_read_authorization: Option<IoReadAuthorization>,
 }
 
 /// Owns the common-time clock, CPU continuation and the single pending bus
@@ -206,6 +215,23 @@ impl Z80ChronosBridge {
         constraints: AdvanceConstraints,
         io_write_commit_plan: Option<CommitPlan>,
     ) -> Result<GrantDecision, BridgeError> {
+        self.grant_next_tstate_with_io_authorizations(constraints, io_write_commit_plan, None)
+    }
+
+    pub fn grant_next_tstate_with_io_read_authorization(
+        &mut self,
+        constraints: AdvanceConstraints,
+        io_read_authorization: Option<IoReadAuthorization>,
+    ) -> Result<GrantDecision, BridgeError> {
+        self.grant_next_tstate_with_io_authorizations(constraints, None, io_read_authorization)
+    }
+
+    pub fn grant_next_tstate_with_io_authorizations(
+        &mut self,
+        constraints: AdvanceConstraints,
+        io_write_commit_plan: Option<CommitPlan>,
+        io_read_authorization: Option<IoReadAuthorization>,
+    ) -> Result<GrantDecision, BridgeError> {
         self.ensure_operational()?;
         if self.pending_grant.is_some() || self.pending_plan.is_some() {
             return Err(BridgeError::GrantAlreadyPending);
@@ -232,6 +258,14 @@ impl Z80ChronosBridge {
                 (Some(stored), _) => Some(stored),
                 (None, provided) => provided,
             };
+            let effective_read_authorization =
+                match (pending.io_read_authorization, io_read_authorization) {
+                    (Some(stored), Some(provided)) if stored != provided => {
+                        return Err(BridgeError::InvalidIoReadAuthorization);
+                    }
+                    (Some(stored), _) => Some(stored),
+                    (None, provided) => provided,
+                };
             let adapter_identity = self.adapter.snapshot();
             if let Some(port_address) = blocked_io_write_boundary(
                 action,
@@ -240,6 +274,14 @@ impl Z80ChronosBridge {
                 adapter_identity.generation,
             )? {
                 return Ok(GrantDecision::BlockedIoWriteBoundary { port_address });
+            }
+            if let Some(port_address) = blocked_io_read_authorization(
+                action,
+                effective_read_authorization,
+                adapter_identity.owner,
+                adapter_identity.generation,
+            )? {
+                return Ok(GrantDecision::BlockedIoReadAuthorization { port_address });
             }
 
             let plan =
@@ -264,10 +306,11 @@ impl Z80ChronosBridge {
 
             let id = self.next_grant_id;
             let next_grant_id = id.checked_add(1).ok_or(BridgeError::GrantIdExhausted)?;
-            let key = match self
-                .adapter
-                .admit_action_with_io_write_commit_plan(action, effective_io_plan)
-            {
+            let key = match self.adapter.admit_action_with_io_authorizations(
+                action,
+                effective_io_plan,
+                effective_read_authorization,
+            ) {
                 Ok(key) => Some(key),
                 Err(error) => {
                     self.faulted = true;
@@ -300,6 +343,14 @@ impl Z80ChronosBridge {
             adapter_identity.generation,
         )? {
             return Ok(GrantDecision::BlockedIoWriteBoundary { port_address });
+        }
+        if let Some(port_address) = blocked_io_read_authorization(
+            action,
+            io_read_authorization,
+            adapter_identity.owner,
+            adapter_identity.generation,
+        )? {
+            return Ok(GrantDecision::BlockedIoReadAuthorization { port_address });
         }
 
         let edge = self.clock.edge_time_after(1).map_err(BridgeError::Clock)?;
@@ -380,6 +431,7 @@ impl Z80ChronosBridge {
                 at: target,
                 action,
                 io_write_commit_plan,
+                io_read_authorization,
             });
             return Ok(GrantDecision::StoppedAtEndpoint { at: target, plan });
         }
@@ -401,10 +453,11 @@ impl Z80ChronosBridge {
             .commit_advance(preview)
             .map_err(BridgeError::Clock)?;
         self.next_grant_id = next_grant_id;
-        let key = match self
-            .adapter
-            .admit_action_with_io_write_commit_plan(action, io_write_commit_plan)
-        {
+        let key = match self.adapter.admit_action_with_io_authorizations(
+            action,
+            io_write_commit_plan,
+            io_read_authorization,
+        ) {
             Ok(key) => Some(key),
             Err(error) => {
                 self.faulted = true;
@@ -1044,6 +1097,32 @@ fn blocked_io_write_boundary(
     }
 }
 
+fn blocked_io_read_authorization(
+    action: Z80Action,
+    authorization: Option<IoReadAuthorization>,
+    owner: u64,
+    generation: u64,
+) -> Result<Option<u16>, BridgeError> {
+    match action {
+        Z80Action::IoRead(pins) => {
+            let Some(authorization) = authorization else {
+                return Ok(Some(pins.port_address));
+            };
+            if authorization.owner_id() != owner
+                || authorization.generation() != generation
+                || !authorization.authorizes_port_read(pins.port_address)
+                || authorization.sample_boundary() != IoReadSampleBoundary::T3Inference
+                || authorization.drive_disposition() != IoReadDriveDisposition::FullByteDriven
+            {
+                return Ok(Some(pins.port_address));
+            }
+            Ok(None)
+        }
+        _ if authorization.is_some() => Err(BridgeError::UnexpectedIoReadAuthorization),
+        _ => Ok(None),
+    }
+}
+
 fn has_endpoint_obligation(plan: AdvancePlan) -> bool {
     plan.limiting_deadline().is_some()
         || plan.limiting_external_boundary().is_some()
@@ -1083,7 +1162,7 @@ fn exact_machine_time(edge: RationalInstant) -> Result<MachineTime, BridgeError>
 mod tests {
     use super::{BridgeError, GrantDecision, Z80ChronosBridge};
     use std::cell::Cell;
-    use sun_bus_core::{BusBoundary, CommitPlan, EvidenceClass, WaitSource};
+    use sun_bus_core::{BusBoundary, CommitPlan, EvidenceClass, TransactionError, WaitSource};
     use sun_chronos_coordinator::{
         AdvanceConstraints, LimitSource, OwnedBoundary, OwnedDeadline, TemporalIdentity,
     };
@@ -1091,8 +1170,11 @@ mod tests {
     use sun_device_contracts::{
         DeviceIdentity, DeviceRevision, EvidenceClass as DeviceEvidenceClass,
         IoCommitAuthorization, IoCommitAuthorizationSelector, IoCommitRuntimeIdentity, IoDirection,
-        IoOperationId, PortMatch, ProfileIdentity, SoftwareDeviceModelIdentity, TestEvidence,
+        IoOperationId, IoReadAuthorization, IoReadAuthorizationSelector, IoReadDriveDisposition,
+        IoReadEffectDisposition, IoReadEffectId, IoReadOperationContract, IoReadSampleBoundary,
+        PortMatch, ProfileIdentity, SoftwareDeviceModelIdentity, TestEvidence,
     };
+    use sun_z80_bus_adapter::AdapterError;
     use sun_z80_core::{IoCyclePhase, M1Phase, Z80, Z80Action, Z80Registers, Z80TStateInput};
 
     fn io_write_authorization(owner_id: u64, port_address: u16) -> IoCommitAuthorization {
@@ -1117,11 +1199,42 @@ mod tests {
         .unwrap()
     }
 
+    fn io_read_authorization(
+        owner_id: u64,
+        generation: u64,
+        port_address: u16,
+        effect: IoReadEffectDisposition,
+    ) -> IoReadAuthorization {
+        IoReadAuthorization::test_fixture(
+            IoReadAuthorizationSelector::new(
+                ProfileIdentity::new("sms1-bridge-read-test", 1, 1).unwrap(),
+                SoftwareDeviceModelIdentity::new("sms1-bridge-read-model", 1, 1).unwrap(),
+                DeviceIdentity::new("sms-vdp-bridge-read-test", DeviceRevision::Exact(1)).unwrap(),
+                IoOperationId::new("sms1.vdp.read-data-test").unwrap(),
+                PortMatch::new(port_address, u16::MAX).unwrap(),
+                IoReadOperationContract::new(
+                    IoReadSampleBoundary::T3Inference,
+                    effect,
+                    IoReadDriveDisposition::FullByteDriven,
+                ),
+            ),
+            TestEvidence {
+                digest: [0x6B; 32],
+                class: DeviceEvidenceClass::Observation,
+                source_locator: "test://bridge/io-read",
+                source_revision: "bridge-read-fixture-1",
+                observation_scenario: Some("exact-port-read"),
+            },
+            IoCommitRuntimeIdentity::new(owner_id, generation).unwrap(),
+        )
+        .unwrap()
+    }
+
     fn bridge(numerator: u64, denominator: u64) -> Z80ChronosBridge {
         let ratio = ClockRatio::new(numerator, denominator).unwrap();
         let clock = ClockDomain::new(ratio, MachineTime::ZERO);
-        let cpu = Z80::new_with_identity(Z80Registers::default(), 0x5A, 0);
-        let adapter = sun_z80_bus_adapter::Z80BusAdapter::new(0x5A, 0);
+        let cpu = Z80::new_with_identity(Z80Registers::default(), 0x5A, 1);
+        let adapter = sun_z80_bus_adapter::Z80BusAdapter::new(0x5A, 1);
         Z80ChronosBridge::new(clock, cpu, adapter)
     }
 
@@ -1154,10 +1267,34 @@ mod tests {
     }
 
     fn grant_unconstrained(bridge: &mut Z80ChronosBridge) -> super::TStateGrant {
-        match bridge
-            .grant_next_tstate(MachineTime::from_ticks(u128::MAX))
-            .unwrap()
-        {
+        grant_unconstrained_with_read_effect(bridge, IoReadEffectDisposition::NoStateMutation)
+    }
+
+    fn grant_unconstrained_with_read_effect(
+        bridge: &mut Z80ChronosBridge,
+        effect: IoReadEffectDisposition,
+    ) -> super::TStateGrant {
+        let action = bridge.cpu().next_action().unwrap();
+        let decision = match action {
+            Z80Action::IoRead(pins) => {
+                let identity = bridge.adapter().snapshot();
+                bridge
+                    .grant_next_tstate_with_io_read_authorization(
+                        AdvanceConstraints::new(MachineTime::from_ticks(u128::MAX)),
+                        Some(io_read_authorization(
+                            identity.owner,
+                            identity.generation,
+                            pins.port_address,
+                            effect,
+                        )),
+                    )
+                    .unwrap()
+            }
+            _ => bridge
+                .grant_next_tstate(MachineTime::from_ticks(u128::MAX))
+                .unwrap(),
+        };
+        match decision {
             GrantDecision::Granted(grant) => grant,
             other => panic!("expected grant, got {other:?}"),
         }
@@ -1501,8 +1638,8 @@ mod tests {
             ..Z80Registers::default()
         };
         let clock = ClockDomain::new(ClockRatio::new(1, 3).unwrap(), MachineTime::ZERO);
-        let cpu = Z80::new_with_identity(initial, 0x5A, 0);
-        let adapter = sun_z80_bus_adapter::Z80BusAdapter::new(0x5A, 0);
+        let cpu = Z80::new_with_identity(initial, 0x5A, 1);
+        let adapter = sun_z80_bus_adapter::Z80BusAdapter::new(0x5A, 1);
         let mut bridge = Z80ChronosBridge::new(clock, cpu, adapter);
         bridge.begin_instruction().unwrap();
 
@@ -1564,21 +1701,16 @@ mod tests {
             t3.action(),
             Z80Action::IoRead(pins) if pins.phase == IoCyclePhase::T3 && pins.data_sample
         ));
-        let effects = Cell::new(0_u8);
-        let sample = bridge
-            .sample_read_with(t3, || {
-                effects.set(effects.get() + 1);
-                0x5A
-            })
-            .unwrap();
-        let retry = bridge
-            .sample_read_with(t3, || {
-                effects.set(effects.get() + 1);
-                0xEE
-            })
-            .unwrap();
+        let sample = bridge.sample_read(t3, 0x5A).unwrap();
+        let retry = bridge.sample_read(t3, 0x5A).unwrap();
         assert_eq!(sample, retry);
-        assert_eq!(effects.get(), 1);
+        assert!(matches!(
+            bridge.sample_read(t3, 0xEE),
+            Err(BridgeError::Adapter(AdapterError::Ledger(
+                TransactionError::ConflictingSample
+            )))
+        ));
+        assert_eq!(sample.value(), 0x5A);
         bridge
             .complete_grant(
                 t3,
@@ -1595,6 +1727,129 @@ mod tests {
         assert_eq!(bridge.clock().total_cycles(), 11);
         assert_eq!(bridge.current_time(), MachineTime::from_ticks(33));
         assert!(!bridge.adapter().has_pending_transaction());
+    }
+
+    #[test]
+    fn bridge_routes_stateful_io_read_through_staged_sample() {
+        let mut bridge = bridge(1, 3);
+        bridge.begin_instruction().unwrap();
+        execute_m1(&mut bridge, 0xDB);
+        execute_immediate_operand(&mut bridge, 0xBE);
+
+        let effect = IoReadEffectDisposition::StatefulSample {
+            effect: IoReadEffectId::new("vdp-read-status-ack").unwrap(),
+        };
+        let t1 = grant_unconstrained_with_read_effect(&mut bridge, effect);
+        assert!(matches!(
+            t1.action(),
+            Z80Action::IoRead(pins) if pins.phase == IoCyclePhase::T1
+        ));
+        bridge
+            .complete_grant(t1, Z80TStateInput::default())
+            .unwrap();
+
+        let t2 = grant_unconstrained_with_read_effect(&mut bridge, effect);
+        let wait_t2 = bridge
+            .record_wait_sample(t2, 0, WaitSource::Fixture, false)
+            .unwrap();
+        bridge
+            .complete_grant(
+                t2,
+                Z80TStateInput {
+                    wait_observation: Some(wait_t2),
+                    ..Z80TStateInput::default()
+                },
+            )
+            .unwrap();
+
+        let tw = grant_unconstrained_with_read_effect(&mut bridge, effect);
+        let wait_tw = bridge
+            .record_wait_sample(tw, 1, WaitSource::Fixture, false)
+            .unwrap();
+        bridge
+            .complete_grant(
+                tw,
+                Z80TStateInput {
+                    wait_observation: Some(wait_tw),
+                    ..Z80TStateInput::default()
+                },
+            )
+            .unwrap();
+
+        let t3 = grant_unconstrained_with_read_effect(&mut bridge, effect);
+        let mut device_state = 0_u8;
+        let sample = bridge
+            .sample_read_staged(t3, &mut device_state, 0x5001, |staged| {
+                *staged += 1;
+                Ok::<u64, ()>(0xE0)
+            })
+            .unwrap();
+        let retry = bridge
+            .sample_read_staged(t3, &mut device_state, 0x5001, |staged| {
+                *staged += 1;
+                Ok::<u64, ()>(0x00)
+            })
+            .unwrap();
+        assert_eq!(sample, retry);
+        assert_eq!(sample.value(), 0xE0);
+        assert_eq!(device_state, 1);
+        bridge
+            .complete_grant(
+                t3,
+                Z80TStateInput {
+                    io_sample: Some(sample),
+                    ..Z80TStateInput::default()
+                },
+            )
+            .unwrap();
+        assert_eq!(bridge.cpu().registers().a, 0xE0);
+        assert_eq!(bridge.acknowledge_instruction_boundary(), Ok(0xDB));
+    }
+
+    #[test]
+    fn io_read_without_matching_capability_blocks_before_plan_or_clock_mutation() {
+        let mut bridge = bridge(1, 3);
+        bridge.begin_instruction().unwrap();
+        execute_m1(&mut bridge, 0xDB);
+        execute_immediate_operand(&mut bridge, 0xBE);
+        let action = bridge.cpu().next_action().unwrap();
+        let port_address = match action {
+            Z80Action::IoRead(pins) if pins.phase == IoCyclePhase::T1 => pins.port_address,
+            other => panic!("expected IoRead T1, got {other:?}"),
+        };
+        let before_time = bridge.current_time();
+        let before_cycles = bridge.clock().total_cycles();
+        let before_adapter = bridge.adapter().snapshot();
+
+        assert_eq!(
+            bridge.grant_next_tstate(MachineTime::from_ticks(u128::MAX)),
+            Ok(GrantDecision::BlockedIoReadAuthorization { port_address })
+        );
+        assert_eq!(bridge.current_time(), before_time);
+        assert_eq!(bridge.clock().total_cycles(), before_cycles);
+        assert_eq!(bridge.adapter().snapshot(), before_adapter);
+        assert_eq!(bridge.cpu().next_action().unwrap(), action);
+        assert!(!bridge.is_faulted());
+
+        let identity = bridge.adapter().snapshot();
+        let mismatched = io_read_authorization(
+            identity.owner,
+            identity.generation,
+            port_address ^ 1,
+            IoReadEffectDisposition::NoStateMutation,
+        );
+        assert_eq!(
+            bridge.grant_next_tstate_with_io_read_authorization(
+                AdvanceConstraints::new(MachineTime::from_ticks(u128::MAX)),
+                Some(mismatched),
+            ),
+            Ok(GrantDecision::BlockedIoReadAuthorization { port_address })
+        );
+        assert_eq!(bridge.current_time(), before_time);
+        assert_eq!(bridge.clock().total_cycles(), before_cycles);
+        assert_eq!(bridge.adapter().snapshot(), before_adapter);
+        assert_eq!(bridge.cpu().next_action().unwrap(), action);
+        assert!(!bridge.is_faulted());
     }
 
     #[test]
