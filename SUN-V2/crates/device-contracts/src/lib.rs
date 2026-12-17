@@ -686,7 +686,6 @@ impl IoCommitAuthorization {
             )
     }
 }
-
 /// Software-model sample boundary for an I/O read.
 ///
 /// T3Inference is an inferred compatibility boundary only. It does not assert a
@@ -1019,7 +1018,6 @@ pub fn resolve_io_commit_authorization(
         runtime,
     )
 }
-
 /// Resolve a read selector only against the immutable, crate-owned production registry.
 ///
 /// Callers cannot supply evidence or registry records. The runtime identity only
@@ -1170,7 +1168,6 @@ pub struct TestEvidence {
     pub source_revision: &'static str,
     pub observation_scenario: Option<&'static str>,
 }
-
 #[cfg(any(test, feature = "test-fixtures"))]
 impl IoCommitAuthorization {
     /// Create a synthetic token for unit/integration tests only.
