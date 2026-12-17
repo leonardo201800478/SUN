@@ -1482,7 +1482,7 @@ mod tests {
     fn malformed_partial_drive_masks_are_invalid() {
         for driven_mask in [0, u8::MAX] {
             let mut request = read_selector();
-            request.drive_disposition =
+            request.contract.drive_disposition =
                 IoReadDriveDisposition::PartialDriveUnresolved { driven_mask };
             assert_eq!(
                 validate_io_read_selector(request),
