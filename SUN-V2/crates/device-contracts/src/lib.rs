@@ -687,7 +687,6 @@ impl IoCommitAuthorization {
     }
 }
 
-
 /// Software-model sample boundary for an I/O read.
 ///
 /// T3Inference is an inferred compatibility boundary only. It does not assert a
@@ -1021,7 +1020,6 @@ pub fn resolve_io_commit_authorization(
     )
 }
 
-
 /// Resolve a read selector only against the immutable, crate-owned production registry.
 ///
 /// Callers cannot supply evidence or registry records. The runtime identity only
@@ -1198,7 +1196,6 @@ impl IoCommitAuthorization {
         )
     }
 }
-
 
 #[cfg(any(test, feature = "test-fixtures"))]
 impl IoReadAuthorization {
@@ -1468,10 +1465,7 @@ mod tests {
             HardwareIdentityRequirements::new([false; 9]),
         );
         assert_eq!(
-            resolve_io_read_authorization(
-                request,
-                IoCommitRuntimeIdentity::new(1, 1).unwrap()
-            ),
+            resolve_io_read_authorization(request, IoCommitRuntimeIdentity::new(1, 1).unwrap()),
             Err(AuthorizationError::Blocked)
         );
     }
