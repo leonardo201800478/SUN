@@ -33,7 +33,8 @@ use sun_sms_vdp::SmsVdp;
 use sun_z80_bus_adapter::Z80BusAdapter;
 use sun_z80_chronos_bridge::{BridgeError, GrantDecision, Z80ChronosBridge};
 use sun_z80_core::{
-    M1Phase, MemoryReadPhase, MemoryWritePhase, Z80, Z80Action, Z80Registers, Z80TStateInput,
+    M1Phase, MemoryReadPhase, MemoryWritePhase, Z80, Z80Action, Z80ArchitecturalState,
+    Z80Registers, Z80TStateInput,
 };
 
 /// Identity of the implemented software device model, not physical silicon.
@@ -259,6 +260,11 @@ pub struct SmsMachine {
 }
 
 impl SmsMachine {
+    /// Compatibility constructor using deterministic synthetic extension state.
+    ///
+    /// The default extension values are not physical Z80/SMS power-on or reset
+    /// values. Hardware/profile owners should use
+    /// [`new_with_architectural_state`] with an explicit initial state.
     pub fn new(
         context: SmsMachineContext,
         clock: ClockDomain,
@@ -267,7 +273,36 @@ impl SmsMachine {
         vdp: SmsVdp,
         psg: SmsPsg,
     ) -> Self {
-        let cpu = Z80::new_with_identity(registers, context.z80_owner, context.generation);
+        Self::new_with_architectural_state(
+            context,
+            clock,
+            registers,
+            Z80ArchitecturalState::synthetic_zeroed(),
+            memory,
+            vdp,
+            psg,
+        )
+    }
+
+    /// Compose the SMS machine with an explicit full Z80 architectural state.
+    ///
+    /// This constructor does not apply a hardware reset profile or infer
+    /// unspecified register contents.
+    pub fn new_with_architectural_state(
+        context: SmsMachineContext,
+        clock: ClockDomain,
+        registers: Z80Registers,
+        architectural_state: Z80ArchitecturalState,
+        memory: SmsMemory,
+        vdp: SmsVdp,
+        psg: SmsPsg,
+    ) -> Self {
+        let cpu = Z80::new_with_identity_and_architectural_state(
+            registers,
+            architectural_state,
+            context.z80_owner,
+            context.generation,
+        );
         let adapter = Z80BusAdapter::new(context.z80_owner, context.generation);
         let bridge = Z80ChronosBridge::new(clock, cpu, adapter);
 
@@ -958,6 +993,22 @@ mod tests {
         registers: Z80Registers,
         machine_context: SmsMachineContext,
     ) -> SmsMachine {
+        synthetic_machine_with_context_and_architectural_state(
+            rom,
+            memory_control,
+            registers,
+            machine_context,
+            Z80ArchitecturalState::synthetic_zeroed(),
+        )
+    }
+
+    fn synthetic_machine_with_context_and_architectural_state(
+        rom: Vec<u8>,
+        memory_control: u8,
+        registers: Z80Registers,
+        machine_context: SmsMachineContext,
+        architectural_state: Z80ArchitecturalState,
+    ) -> SmsMachine {
         // 1:1 is an explicit synthetic test ratio, not an SMS hardware claim.
         let ratio = ClockRatio::new(1, 1).unwrap();
         let clock = ClockDomain::new(ratio, MachineTime::ZERO);
@@ -1001,7 +1052,15 @@ mod tests {
         })
         .unwrap();
 
-        SmsMachine::new(machine_context, clock, registers, memory, vdp, psg)
+        SmsMachine::new_with_architectural_state(
+            machine_context,
+            clock,
+            registers,
+            architectural_state,
+            memory,
+            vdp,
+            psg,
+        )
     }
 
     fn context_with_exact_test_device() -> SmsMachineContext {
@@ -2341,4 +2400,40 @@ mod tests {
         assert_eq!(machine.psg().input_divider_phase(), 0);
         assert_eq!(machine.memory().memory_control().port_value(), 0);
     }
+    #[test]
+    fn composition_preserves_explicit_z80_architectural_state() {
+        let state = Z80ArchitecturalState {
+            f: 0xA5,
+            alternate: sun_z80_core::Z80AlternateRegisters {
+                a: 0x12,
+                f: 0x34,
+                bc: 0x5678,
+                de: 0x9ABC,
+                hl: 0xDEF0,
+            },
+            ix: 0x1357,
+            iy: 0x2468,
+            iff1: true,
+            iff2: true,
+            interrupt_mode: sun_z80_core::Z80InterruptMode::Mode1,
+            halted: false,
+            ei_delay: true,
+            interrupt_lines: sun_z80_core::Z80InterruptLines {
+                int_level: true,
+                nmi_level: true,
+                nmi_edge_pending: true,
+            },
+        };
+        let machine = synthetic_machine_with_context_and_architectural_state(
+            vec![0x00],
+            0,
+            Z80Registers::default(),
+            context(),
+            state,
+        );
+
+        assert_eq!(machine.bridge().cpu().architectural_state(), state);
+    }
+
+
 }
