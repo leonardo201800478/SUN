@@ -17,14 +17,14 @@ use sun_bus_core::{BusBoundary, CommitPlan, EvidenceClass as BusEvidenceClass};
 use sun_bus_core::{CommitError, TransactionError, WaitSource};
 use sun_chronos_coordinator::{AdvanceConstraints, AdvancePlan};
 use sun_chronos_time::{ClockDomain, MachineTime};
-#[cfg(test)]
-use sun_device_contracts::{
-    CompatibilityBoundary, EvidenceClass as DeviceEvidenceClass, IoCommitRendezvous,
-};
 use sun_device_contracts::{
     AuthorizationError, DeviceIdentity, IoCommitAuthorization, IoCommitAuthorizationSelector,
     IoCommitRuntimeIdentity, IoDirection, IoOperationId, PortMatch, ProfileIdentity,
     SoftwareDeviceModelIdentity, resolve_io_commit_authorization,
+};
+#[cfg(test)]
+use sun_device_contracts::{
+    CompatibilityBoundary, EvidenceClass as DeviceEvidenceClass, IoCommitRendezvous,
 };
 use sun_sms_memory::{BusRead, SYSTEM_RAM_MIRROR_END, SYSTEM_RAM_START, SmsMemory};
 use sun_sms_psg::SmsPsg;
@@ -225,11 +225,8 @@ impl SmsMachine {
             .device_model
             .contract_identity()
             .ok_or(AuthorizationError::InvalidSelector)?;
-        let runtime = IoCommitRuntimeIdentity::new(
-            self.context.z80_owner,
-            self.context.generation,
-        )
-        .ok_or(AuthorizationError::InvalidSelector)?;
+        let runtime = IoCommitRuntimeIdentity::new(self.context.z80_owner, self.context.generation)
+            .ok_or(AuthorizationError::InvalidSelector)?;
         let selector = IoCommitAuthorizationSelector::new(
             self.context.profile,
             software_model,
@@ -598,7 +595,8 @@ impl SmsMachine {
         operation_supported
             && selected_port
             && authorization.profile() == self.context.profile()
-            && authorization.software_model() == self.context.device_model.contract_identity().unwrap()
+            && authorization.software_model()
+                == self.context.device_model.contract_identity().unwrap()
             && authorization.device() == self.context.hardware()
             && authorization.owner_id() == self.context.z80_owner()
             && authorization.generation() == self.context.generation()
@@ -736,7 +734,9 @@ mod tests {
     use super::*;
     use sun_bus_core::{EffectKind, EffectReversibility};
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
-    use sun_device_contracts::{DeviceRevision, EvidenceClass as DeviceEvidenceClass, TestEvidence};
+    use sun_device_contracts::{
+        DeviceRevision, EvidenceClass as DeviceEvidenceClass, TestEvidence,
+    };
     use sun_sms_memory::{Cartridge, MemoryControl, SYSTEM_RAM_BYTES};
     use sun_sms_psg::{
         NoiseClockModel, NoiseDividerWritePolicy, SmsPsgSnapshotV1, Tone2NoiseClockPolicy,
@@ -879,7 +879,8 @@ mod tests {
                 context.device_model().id(),
                 context.device_model().revision(),
                 context.device_model().contract_revision(),
-            ).unwrap(),
+            )
+            .unwrap(),
             context.hardware(),
             IoOperationId::new(operation).unwrap(),
             PortMatch::new(port, u16::MAX).unwrap(),
@@ -1584,7 +1585,10 @@ mod tests {
         let mut machine = synthetic_machine_with_context(
             vec![0xED, 0x41],
             0,
-            Z80Registers { bc: 0x9F7F, ..Z80Registers::default() },
+            Z80Registers {
+                bc: 0x9F7F,
+                ..Z80Registers::default()
+            },
             context,
         );
         let authorization = n02_test_authorization_for_runtime(
@@ -1618,7 +1622,8 @@ mod tests {
             context.device_model().id(),
             context.device_model().revision(),
             context.device_model().contract_revision(),
-        ).unwrap();
+        )
+        .unwrap();
         let wrong_profile = IoCommitAuthorizationSelector::new(
             ProfileIdentity::new("sms1-export", 1, 1).unwrap(),
             model,
@@ -1653,11 +1658,8 @@ mod tests {
         );
 
         for selector in [wrong_profile, wrong_model, wrong_device, wrong_port] {
-            let authorization = fixture_authorization(
-                selector,
-                context.z80_owner(),
-                context.generation(),
-            );
+            let authorization =
+                fixture_authorization(selector, context.z80_owner(), context.generation());
             assert_eq!(
                 machine.set_test_io_commit_authorization(authorization),
                 Err(SmsMachineError::IoAuthorizationContextMismatch)
