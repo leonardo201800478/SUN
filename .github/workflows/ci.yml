@@ -45,6 +45,14 @@ jobs:
       - name: Test fail-closed path classifier
         if: github.event_name != 'workflow_dispatch'
         run: python3 .github/scripts/test_classify_change_impact.py
+      - name: Check patch whitespace
+        if: github.event_name != 'workflow_dispatch'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          git diff --check "$BASE_SHA...$HEAD_SHA"
       - name: Classify V2 paths
         if: github.event_name != 'workflow_dispatch'
         id: filter
