@@ -1470,7 +1470,7 @@ mod tests {
     #[test]
     fn unresolved_partial_drive_cannot_issue_read_authorization() {
         let mut request = read_selector();
-        request.drive_disposition =
+        request.contract.drive_disposition =
             IoReadDriveDisposition::PartialDriveUnresolved { driven_mask: 0xe0 };
         assert_eq!(
             validate_io_read_selector(request),
