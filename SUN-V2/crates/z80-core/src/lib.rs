@@ -2168,7 +2168,9 @@ mod tests {
     use sun_device_contracts::{
         DeviceIdentity, DeviceRevision, EvidenceClass as DeviceEvidenceClass,
         IoCommitAuthorization, IoCommitAuthorizationSelector, IoCommitRuntimeIdentity, IoDirection,
-        IoOperationId, PortMatch, ProfileIdentity, SoftwareDeviceModelIdentity, TestEvidence,
+        IoOperationId, IoReadAuthorization, IoReadAuthorizationSelector, IoReadDriveDisposition,
+        IoReadEffectDisposition, IoReadOperationContract, IoReadSampleBoundary, PortMatch,
+        ProfileIdentity, SoftwareDeviceModelIdentity, TestEvidence,
     };
 
     fn key(id: u64) -> TransactionKey {
@@ -2336,9 +2338,44 @@ mod tests {
         }
     }
 
+    fn io_read_authorization(
+        owner_id: u64,
+        generation: u64,
+        port_address: u16,
+    ) -> IoReadAuthorization {
+        IoReadAuthorization::test_fixture(
+            IoReadAuthorizationSelector::new(
+                ProfileIdentity::new("sms1-z80-read-test", 1, 1).unwrap(),
+                SoftwareDeviceModelIdentity::new("sms1-z80-read-model", 1, 1).unwrap(),
+                DeviceIdentity::new("sms-vdp-z80-read-test", DeviceRevision::Exact(1)).unwrap(),
+                IoOperationId::new("sms1.vdp.read-data-test").unwrap(),
+                PortMatch::new(port_address, u16::MAX).unwrap(),
+                IoReadOperationContract::new(
+                    IoReadSampleBoundary::T3Inference,
+                    IoReadEffectDisposition::NoStateMutation,
+                    IoReadDriveDisposition::FullByteDriven,
+                ),
+            ),
+            TestEvidence {
+                digest: [0x6B; 32],
+                class: DeviceEvidenceClass::Observation,
+                source_locator: "test://z80/io-read",
+                source_revision: "z80-read-fixture-1",
+                observation_scenario: Some("exact-port-read"),
+            },
+            IoCommitRuntimeIdentity::new(owner_id, generation).unwrap(),
+        )
+        .unwrap()
+    }
+
     fn io_read_wait(id: u64, sample_id: u32, asserted: bool) -> Z80TStateInput {
         let transaction_key = key(id);
-        let descriptor = TransactionDescriptor::io_read(transaction_key, 0xA5BE).unwrap();
+        let descriptor = TransactionDescriptor::io_read_authorized(
+            transaction_key,
+            0xA5BE,
+            io_read_authorization(transaction_key.owner, transaction_key.generation, 0xA5BE),
+        )
+        .unwrap();
         let mut ledger = PendingBusTransaction::new(descriptor).unwrap();
         ledger.begin().unwrap();
         let mut observation = None;
@@ -2446,7 +2483,12 @@ mod tests {
 
     fn io_read_sample(id: u64, value: u8) -> Z80TStateInput {
         let transaction_key = key(id);
-        let descriptor = TransactionDescriptor::io_read(transaction_key, 0xA5BE).unwrap();
+        let descriptor = TransactionDescriptor::io_read_authorized(
+            transaction_key,
+            0xA5BE,
+            io_read_authorization(transaction_key.owner, transaction_key.generation, 0xA5BE),
+        )
+        .unwrap();
         let mut ledger = PendingBusTransaction::new(descriptor).unwrap();
         ledger.begin().unwrap();
         ledger
