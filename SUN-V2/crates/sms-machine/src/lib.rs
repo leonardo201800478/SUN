@@ -1832,7 +1832,11 @@ mod tests {
             },
             context,
         );
-        let model = machine.context().device_model().contract_identity().unwrap();
+        let model = machine
+            .context()
+            .device_model()
+            .contract_identity()
+            .unwrap();
         let alternate_profile = test_sms_hardware_profile("test-vdp-other");
         let selector = IoCommitAuthorizationSelector::new(
             machine.context().profile(),
@@ -1873,7 +1877,11 @@ mod tests {
         );
         let selector = IoCommitAuthorizationSelector::new(
             machine.context().profile(),
-            machine.context().device_model().contract_identity().unwrap(),
+            machine
+                .context()
+                .device_model()
+                .contract_identity()
+                .unwrap(),
             machine.context().hardware(),
             IoOperationId::new("sms1.psg.n02.tone0-volume-latch").unwrap(),
             PortMatch::new(0x9F7F, u16::MAX).unwrap(),
@@ -1881,7 +1889,9 @@ mod tests {
         )
         .with_sms_hardware_profile(
             machine.context().sms_hardware_profile().unwrap(),
-            HardwareIdentityRequirements::new([true, true, true, true, true, true, true, true, false]),
+            HardwareIdentityRequirements::new([
+                true, true, true, true, true, true, true, true, false,
+            ]),
         );
         let authorization = fixture_authorization(
             selector,
