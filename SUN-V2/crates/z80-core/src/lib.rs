@@ -4968,7 +4968,9 @@ mod tests {
         uninterrupted
             .complete_m1_tstate(opcode(m1_id, 0x8E))
             .unwrap();
-        uninterrupted.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        uninterrupted
+            .complete_m1_tstate(Z80TStateInput::default())
+            .unwrap();
 
         let Z80Action::MemoryRead(read_t1) = uninterrupted.next_action().unwrap() else {
             panic!("expected ALU (HL) operand read");
