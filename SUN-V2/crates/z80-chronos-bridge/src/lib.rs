@@ -1238,8 +1238,8 @@ mod tests {
     fn bridge(numerator: u64, denominator: u64) -> Z80ChronosBridge {
         let ratio = ClockRatio::new(numerator, denominator).unwrap();
         let clock = ClockDomain::new(ratio, MachineTime::ZERO);
-        let cpu = Z80::new_with_identity(Z80Registers::default(), 0x5A, 0);
-        let adapter = sun_z80_bus_adapter::Z80BusAdapter::new(0x5A, 0);
+        let cpu = Z80::new_with_identity(Z80Registers::default(), 0x5A, 1);
+        let adapter = sun_z80_bus_adapter::Z80BusAdapter::new(0x5A, 1);
         Z80ChronosBridge::new(clock, cpu, adapter)
     }
 
