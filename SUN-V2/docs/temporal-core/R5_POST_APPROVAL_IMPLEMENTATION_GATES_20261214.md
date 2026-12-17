@@ -21,7 +21,7 @@
 
 | Gate | Escopo | Critério mínimo de saída | Se não passar |
 |---|---|---|---|
-| G0 — autorização e baseline | R5 aprovado, ADRs aceitos, branch/SHA de base, plano e rollback | Registro explícito do responsável; baseline e artefatos imutáveis; branch dedicada, toolchain e rollback/disable path reproduzíveis | IN PROGRESS; não iniciar código de produção até cumprir a saída de G0 |
+| G0 — autorização e baseline | R5 aprovado, ADRs aceitos, branch/SHA de base, plano e rollback | Registro explícito do responsável; baseline e artefatos imutáveis; branch dedicada, toolchain e rollback/disable path reproduzíveis | PASS — evidência local e rollback/disable path registrados em `G0_CLOSEOUT_20261215.md`; baseline histórica `86ccc3ecd1964594084d10f91b20df9042517a2d` |
 | G1 — alvo de gameplay | Kenseiden (Japan), dump local e perfil | Título selecionado; ainda exige arquivo/revisão exatos, SHA-256, perfil, cenários automatizados, inputs, legitimidade de uso e operações mapeadas; ROM permanece local | BLOCKED para alegação de gameplay/compatibilidade até fixar o artefato |
 | G2 — bus/adapter | BUS-A01/A04 e BUS-A02..A08 aplicáveis | Prefixo SAMPLE/COMMIT, retry idempotente, atomicidade ou ledger parcial, irreversibilidade por efeito, fail/recover explícito, A(E) global antes da mutação, provenance tipada e testes adversariais | Operações dependentes ficam BlockUnresolved |
 | G3 — fatia vertical integrada | Z80, bus/memória, VDP 315-5124, PSG SN76489 e coordenação CHRONOS | Jogo-alvo executa cenário fixado; traces causais reproduzíveis; IRQ/WAIT e fronteiras necessárias mapeadas; estado/saídas determinísticos; nenhum suporte extrapolado | Bloquear apenas operações/perfil não demonstrados; corrigir antes de habilitar |
@@ -131,9 +131,9 @@ Cada execução deve registrar:
 - Rollback de release deve restaurar build/configuração anterior sem alterar ROMs/BIOS locais nem estado de usuário não relacionado.
 - CI de produção só pode executar após G0; antes disso, este documento permanece plano documental.
 
-## 9. Estado
+## 9. Estado do snapshot inicial — 14/12/2026 (histórico, supersedido)
 
-**Gates pós-R5:** G0 IN PROGRESS; G1 NOT RUN; G2 BLOCKED / NOT RUN; G3–G7 NOT RUN. Estado detalhado e backlog em [issue #1712](https://github.com/leonardo201800478/SUN/issues/1712).
+**Estado naquele snapshot:** G0 IN PROGRESS; G1 NOT RUN; G2 BLOCKED / NOT RUN; G3–G7 NOT RUN. Esse estado foi supersedido pelo closeout G0 de 15/12 e pela atualização BUS-A07 de 17/12: G0 PASS; G1 DEFERRED; G2 PARTIAL/OPEN; G3 em andamento, ainda sem runtime SMS executável; G4–G7 NOT RUN. Estado detalhado e backlog em [issue #1712](https://github.com/leonardo201800478/SUN/issues/1712).
 **R5:** APROVADO PELO RESPONSÁVEL E PUBLICADO na `main` pela PR #1711, merge SHA `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`.
 **Candidate:** F — híbrido mínimo; execução serial inicial.
 **Production CHRONOS/V2:** preparação autorizada; implementação e habilitação por operação seguem G0–G7. BUS-A01/A04 continuam NOT FIXED; operações dependentes permanecem `BlockUnresolved` até G2.
@@ -170,7 +170,7 @@ Os probes adversariais e testes de workspace desta PR são sintéticos. Nenhuma 
 
 ## 12. G0 closeout and BUS-A08 architectural acceptance — 15/12/2026
 
-G0 was reconfirmed PASS on exact baseline `86ccc3ecd1964594084d10f91b20df9042517a2d`. The owner workstation had a clean synchronized clone, Rust/Cargo 1.100.1, rustfmt 1.11.0, Clippy 0.1.100, fmt PASS, Clippy PASS, 270 workspace tests PASS, Release build PASS and `git diff --check` PASS. Post-merge CI #14541 completed SUCCESS on the same SHA. Full evidence and rollback/disable path: [G0_CLOSEOUT_20261215.md](G0_CLOSEOUT_20261215.md).
+G0 was reconfirmed PASS on exact baseline `86ccc3ecd1964594084d10f91b20df9042517a2d`. The owner workstation had a clean synchronized clone, Rust/Cargo 1.100.1, rustfmt 1.11.0, Clippy 0.1.100, fmt PASS, Clippy PASS, 270 workspace tests PASS, Release build PASS and `git diff --check` PASS. Post-merge CI #14541 completed workflow-level SUCCESS on the same SHA, but the run was documentation-only: Rust workspace/Windows validation jobs were SKIPPED and are not PASS. G0 PASS is grounded in the owner workstation evidence recorded in G0_CLOSEOUT_20261215.md, not in treating that docs-only CI run as Rust test evidence. Full evidence and rollback/disable path: [G0_CLOSEOUT_20261215.md](G0_CLOSEOUT_20261215.md).
 
 The responsible owner explicitly accepted D0–D6 in `ADR_BUS_A08_VERIFIED_WATERMARK_ARCHITECTURE.md`. This authorizes only the incremental A08-1 typed-manifest/structural-validation work in a dedicated PR. The production registry remains empty; no SMS participants or dependency relations are inferred; no closure attestation, global candidate, ledger, digest algorithm, or watermark publisher is introduced by A08-1. BUS-A08 and G2 remain PARTIAL/OPEN; BUS-A06/G5 remains separate; W remains absent/UNKNOWN and dependent operations remain `BlockUnresolved`.
 
