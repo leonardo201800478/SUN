@@ -4892,6 +4892,18 @@ mod tests {
             Err(Z80Error::InvalidSnapshot)
         );
 
+        let mut invalid_purpose_snapshot = snapshot;
+        let Z80ExecutionSnapshot::MemoryRead(read_state) =
+            &mut invalid_purpose_snapshot.execution
+        else {
+            panic!("expected immediate ALU memory-read snapshot");
+        };
+        read_state.purpose = MemoryReadPurpose::Alu8Immediate { opcode: 0x00 };
+        assert_eq!(
+            Z80::restore(invalid_purpose_snapshot),
+            Err(Z80Error::InvalidSnapshot)
+        );
+
         let mut restored = Z80::restore(snapshot).unwrap();
         assert_eq!(restored.snapshot(), uninterrupted.snapshot());
         assert_eq!(restored.next_action(), uninterrupted.next_action());
