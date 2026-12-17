@@ -40,6 +40,7 @@ https://www.zilog.com/docs/z80/z80cpu_um.pdf
 - The operand is sampled only at the existing MemoryRead T3 boundary; A/F are updated at that sample.
 - Nominal path is M1 (4 T) + operand read (3 T) = 7 T-states. External WAIT extends the existing read cycle; no new WAIT phase or bus timing is invented.
 - Snapshot/restore during asserted WAIT resumes with the same release observation and operand sample as uninterrupted execution.
+- Snapshot contract advances to version 2 because the pending execution state adds the Alu8Immediate purpose; version 1 snapshots are rejected and no cross-version migration is defined.
 - Snapshot restore validates both the immediate opcode and the pending operand address.
 - InstructionBoundary restore accepts the completed immediate ALU opcode.
 
