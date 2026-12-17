@@ -180,6 +180,7 @@ fn io_commit_plan_valid(key: TransactionKey, port_address: u16, plan: CommitPlan
     plan.marker_id == 0
         && plan.boundary == BusBoundary::IoWriteOperationCompletion
         && authorization.owner_id() == key.owner
+        && authorization.generation() == key.generation
         && authorization.authorizes_port_write(port_address)
         && authorization.compatibility_boundary()
             == CompatibilityBoundary::CompletedIoWriteOperation
