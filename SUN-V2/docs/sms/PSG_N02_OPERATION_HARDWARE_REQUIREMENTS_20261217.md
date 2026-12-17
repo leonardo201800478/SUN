@@ -1,8 +1,8 @@
 # BUS-A07 — operation-local hardware identity requirements for PSG N02
 
-**Date:** 2026-12-17  
-**Status:** PROPOSED MATRIX — NOT ACCEPTED FOR PRODUCTION  
-**Scope:** only the SMS1 integrated PSG Tone-0 volume-latch/DATA behavior exercised by R4/N02.  
+**Date:** 2026-12-17
+**Status:** PROPOSED MATRIX — NOT ACCEPTED FOR PRODUCTION
+**Scope:** only the SMS1 integrated PSG Tone-0 volume-latch/DATA behavior exercised by R4/N02.
 **Baseline:** `main` merge SHA `3119520f5a31c0fe47e6e2a498af004e8ed0e3bd`.
 
 ## 1. Decision boundary
