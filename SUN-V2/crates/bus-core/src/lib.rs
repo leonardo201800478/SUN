@@ -2153,8 +2153,12 @@ mod tests {
             0x5A
         );
         assert_eq!(
+            transaction.sample(transaction_key, 0, BusBoundary::IoReadT3Inference, 0xEE),
+            Err(TransactionError::ConflictingSample)
+        );
+        assert_eq!(
             transaction
-                .sample(transaction_key, 0, BusBoundary::IoReadT3Inference, 0xEE)
+                .sample(transaction_key, 0, BusBoundary::IoReadT3Inference, 0x5A)
                 .unwrap()
                 .value(),
             0x5A
