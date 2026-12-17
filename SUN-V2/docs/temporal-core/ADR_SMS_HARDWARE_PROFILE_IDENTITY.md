@@ -1,12 +1,12 @@
 # ADR — identidade física estruturada do hardware SMS
 
-**Status:** PROPOSED — requer aceitação explícita do responsável
+**Status:** ACCEPTED BY OWNER — alternativa C aprovada em 2026-12-16; implementação condicionada aos gates aplicáveis
 **Data:** 2026-12-17 UTC
 **Baseline:** `main` em `2712fd95dee0e5778efab73a9c4242a08306dcd4`
 **Escopo:** identidade de placa, ASIC de I/O, VDP e perfil de vídeo para admissão BUS-A07
 **Relacionados:** ADR BUS-A07 Active Context Authority; R4 SMS1 Operation Boundary Evidence Matrix; R5 SMS1 Supported Scope; BUS-A07 active SMS context authority audit
 
-> Esta ADR não cria registros de produção e não libera `IoRead`/`IoWrite`. Até decisão e implementação, `DeviceRevision::Unknown` continua bloqueando e o registry BUS-A07 de produção permanece vazio.
+> Esta ADR não cria registros de produção e não libera `IoRead`/`IoWrite`. Até implementação, `DeviceRevision::Unknown` continua bloqueando e o registry BUS-A07 de produção permanece vazio.
 
 ## 1. Contexto
 
@@ -132,7 +132,7 @@ Os campos podem usar tipos genéricos reutilizáveis em vez de strings livres, d
 
 ## 7. Critérios de aceitação
 
-- [ ] Responsável aceita explicitamente a alternativa C.
+- [x] Responsável aceita explicitamente a alternativa C (aprovação explícita em 2026-12-16).
 - [ ] `sun-device-contracts` representa part number, board revision e silicon revision separadamente.
 - [ ] O selector BUS-A07 preserva a identidade estruturada e a evidência por campo.
 - [ ] Contexto SMS é construído a partir de um perfil estruturado imutável.
@@ -144,7 +144,7 @@ Os campos podem usar tipos genéricos reutilizáveis em vez de strings livres, d
 
 ## 8. Estado após esta proposta
 
-**Esta ADR é PROPOSTA, não aceita.** Até decisão explícita e implementação validada:
+**Esta ADR foi ACEITA pelo responsável (alternativa C).** A aceitação autoriza a implementação do modelo estruturado, mas não libera operações de I/O. Até implementação validada e revisão operation-local:
 - `DeviceRevision::Unknown` continua bloqueando;
 - registry BUS-A07 de produção permanece vazio;
 - production `IoRead`/`IoWrite` continuam `BlockUnresolved`;
