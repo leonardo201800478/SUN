@@ -2524,11 +2524,7 @@ mod tests {
         assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
     }
 
-    fn execute_single_m1_immediate_alu_instruction(
-        cpu: &mut Z80,
-        opcode_byte: u8,
-        operand: u8,
-    ) {
+    fn execute_single_m1_immediate_alu_instruction(cpu: &mut Z80, opcode_byte: u8, operand: u8) {
         let m1_id = cpu.begin_instruction().unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
         cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
