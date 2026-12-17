@@ -1177,7 +1177,8 @@ mod tests {
         DeviceIdentity, DeviceRevision, EvidenceClass as DeviceEvidenceClass,
         IoCommitAuthorization, IoCommitAuthorizationSelector, IoCommitRuntimeIdentity, IoDirection,
         IoOperationId, IoReadAuthorization, IoReadAuthorizationSelector, IoReadDriveDisposition,
-        IoReadEffectDisposition, IoReadOperationContract, IoReadSampleBoundary, PortMatch,
+        IoReadEffectDisposition, IoReadEffectId, IoReadOperationContract, IoReadSampleBoundary,
+        PortMatch,
         ProfileIdentity, SoftwareDeviceModelIdentity, TestEvidence,
     };
     use sun_z80_core::{IoCyclePhase, M1Phase, Z80, Z80Action, Z80Registers, Z80TStateInput};
@@ -1272,6 +1273,13 @@ mod tests {
     }
 
     fn grant_unconstrained(bridge: &mut Z80ChronosBridge) -> super::TStateGrant {
+        grant_unconstrained_with_read_effect(bridge, IoReadEffectDisposition::NoStateMutation)
+    }
+
+    fn grant_unconstrained_with_read_effect(
+        bridge: &mut Z80ChronosBridge,
+        effect: IoReadEffectDisposition,
+    ) -> super::TStateGrant {
         let action = bridge.cpu().next_action().unwrap();
         let decision = match action {
             Z80Action::IoRead(pins) => {
@@ -1283,7 +1291,7 @@ mod tests {
                             identity.owner,
                             identity.generation,
                             pins.port_address,
-                            IoReadEffectDisposition::NoStateMutation,
+                            effect,
                         )),
                     )
                     .unwrap()
@@ -1719,6 +1727,83 @@ mod tests {
         assert_eq!(bridge.clock().total_cycles(), 11);
         assert_eq!(bridge.current_time(), MachineTime::from_ticks(33));
         assert!(!bridge.adapter().has_pending_transaction());
+    }
+
+    #[test]
+    fn bridge_routes_stateful_io_read_through_staged_sample() {
+        let mut bridge = bridge(1, 3);
+        bridge.begin_instruction().unwrap();
+        execute_m1(&mut bridge, 0xDB);
+        execute_immediate_operand(&mut bridge, 0xBE);
+
+        let effect = IoReadEffectDisposition::StatefulSample {
+            effect: IoReadEffectId::new("vdp-read-status-ack").unwrap(),
+        };
+        let t1 = grant_unconstrained_with_read_effect(&mut bridge, effect);
+        assert!(matches!(
+            t1.action(),
+            Z80Action::IoRead(pins) if pins.phase == IoCyclePhase::T1
+        ));
+        bridge
+            .complete_grant(t1, Z80TStateInput::default())
+            .unwrap();
+
+        let t2 = grant_unconstrained_with_read_effect(&mut bridge, effect);
+        let wait_t2 = bridge
+            .record_wait_sample(t2, 0, WaitSource::Fixture, false)
+            .unwrap();
+        bridge
+            .complete_grant(
+                t2,
+                Z80TStateInput {
+                    wait_observation: Some(wait_t2),
+                    ..Z80TStateInput::default()
+                },
+            )
+            .unwrap();
+
+        let tw = grant_unconstrained_with_read_effect(&mut bridge, effect);
+        let wait_tw = bridge
+            .record_wait_sample(tw, 1, WaitSource::Fixture, false)
+            .unwrap();
+        bridge
+            .complete_grant(
+                tw,
+                Z80TStateInput {
+                    wait_observation: Some(wait_tw),
+                    ..Z80TStateInput::default()
+                },
+            )
+            .unwrap();
+
+        let t3 = grant_unconstrained_with_read_effect(&mut bridge, effect);
+        let mut device_state = 0_u8;
+        let sample = bridge
+            .sample_read_staged(t3, &mut device_state, 0x5001, |staged| {
+                *staged += 1;
+                Ok::<u64, ()>(0xE0)
+            })
+            .unwrap();
+        let retry = bridge
+            .sample_read_staged(t3, &mut device_state, 0x5001, |staged| {
+                *staged += 1;
+                Ok::<u64, ()>(0x00)
+            })
+            .unwrap();
+        assert_eq!(sample, retry);
+        assert_eq!(sample.value(), 0xE0);
+        assert_eq!(device_state, 1);
+        bridge
+            .complete_grant(
+                t3,
+                Z80TStateInput {
+                    io_sample: Some(sample),
+                    ..Z80TStateInput::default()
+                },
+            )
+            .unwrap();
+        assert_eq!(bridge.cpu().registers().a, 0xE0);
+        assert_eq!(bridge.acknowledge_instruction_boundary(), Ok(0xDB));
     }
 
     #[test]
