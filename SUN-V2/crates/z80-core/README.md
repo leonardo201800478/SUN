@@ -92,7 +92,7 @@ Z80Snapshot agora inclui version (Z80_SNAPSHOT_VERSION) e o estado arquitetural 
 
 - Implementados: ADD/ADC/SUB/SBC/AND/XOR/OR/CP com fonte em B/C/D/E/H/L/A; INC/DEC nesses registradores; e as oito formas imediatas (C6/CE/D6/DE/E6/EE/F6/FE).
 - Formas register-source concluem no M1 T4 (4 T-states). Formas imediatas executam M1 + uma leitura de operando em memória (4+3 = 7 T-states nominais); WAIT externo suspende a leitura sem criar um novo contrato de barramento.
-- O snapshot preserva a finalidade/opcode da leitura imediata e a fase WAIT; restore foi testado durante WAIT e após InstructionBoundary.
+- O snapshot v2 preserva a finalidade/opcode da leitura imediata e a fase WAIT; restore foi testado durante WAIT e após InstructionBoundary. Snapshots v1 são rejeitados; não há migração entre versões nem contrato de persistência G5.
 - Somente S/Z/H/PV/N/C são atualizadas. F bits 3 e 5 são preservados verbatim como UNKNOWN; isso não afirma comportamento de silício não documentado. CP não grava A; ADC/SBC consomem C; INC/DEC preservam C.
 - Permanecem fora do escopo: operandos (HL), IX/IY indexados, DAA/NEG, aritmética de 16 bits, rotate/shift, IRQ/NMI e HALT/EI/DI. A família ALU-8 ainda não está completa enquanto (HL) não for implementado.
 - Evidência: ZiLOG UM008001-1000, seção 8-Bit Arithmetic Group (pp. 140–160), flags (pp. 76–78). Ver também [Z80_EXEC_BASE_ALU8_REGISTER_SLICE.md](../../docs/z80/Z80_EXEC_BASE_ALU8_REGISTER_SLICE.md) e [Z80_EXEC_BASE_ALU8_IMMEDIATE_SLICE.md](../../docs/z80/Z80_EXEC_BASE_ALU8_IMMEDIATE_SLICE.md).
