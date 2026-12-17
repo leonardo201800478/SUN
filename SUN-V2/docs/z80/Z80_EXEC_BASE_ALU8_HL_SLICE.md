@@ -37,6 +37,7 @@ https://www.zilog.com/docs/z80/z80cpu_um.pdf
 - M1 T4 advances PC past the opcode, captures the current HL address into a pending MemoryRead and records the exact opcode in Alu8IndirectHl.
 - The memory byte is sampled only at MemoryRead T3; A/F are updated at that sample.
 - The memory-read path preserves the existing WAIT observation and transaction identity contract. WAIT extends the existing read cycle; no new WAIT phase or bus boundary is invented.
+- `MemoryReadT3` remains the existing software sample boundary and retains its prior INFERENCE classification; this slice does not promote it to a physical FACT or infer an electrical sampling edge.
 - Snapshot v3 preserves the pending purpose, opcode, address, transaction identity and phase. Restore validates that the opcode belongs to the supported (HL) ALU set and that the pending address equals the snapshot's HL register.
 - Versions 1 and 2 are rejected. No cross-version migration or composite SMS snapshot/G5 support is claimed.
 - The instruction completes after M1 (4 T) + memory read (3 T) = 7 nominal T-states, excluding externally asserted WAIT extension.
