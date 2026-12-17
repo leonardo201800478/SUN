@@ -74,6 +74,7 @@ O tipo deverá representar, no mínimo:
 |---|---|---|
 | `board_part_number` | número de peça da placa | `171-5534` |
 | `board_revision` | revisão impressa/identificada da placa | `VA1` |
+| `silicon_revision` | revisão interna do silício, independente do part number | UNKNOWN até evidência específica |
 | `io_asic_part_number` | ASIC/gate array de decode de I/O | `315-5216`, `315-5204`, `315-5297` |
 | `vdp_part_number` | variante física do VDP | `315-5124`, `315-5246` |
 | `cpu_part_number` | identidade da CPU, quando relevante | `Z80A` |
