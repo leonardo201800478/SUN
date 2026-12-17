@@ -628,3 +628,12 @@ A construção incremental está autorizada pelo responsável e deve continuar e
 
 
 > **Atualização operacional — 16/12/2026:** A08-5/A08-6 não são pré-requisitos globais para preparação de componentes que não publiquem W. R4/N02 já delimitou a evidência software-visible de cinco fixtures VDP e da sequência PSG 12T; edges físicas e operações não testadas permanecem UNKNOWN. A integração de I/O depende de fechar a autorização tipada BUS-A07 proposta em [BUS_A07_DEVICE_IO_COMMIT_AUTHORIZATION_DESIGN_20261216.md](docs/temporal-core/BUS_A07_DEVICE_IO_COMMIT_AUTHORIZATION_DESIGN_20261216.md). G2 PARTIAL/OPEN; G3 sem máquina SMS composta; G1 gameplay DEFERRED até runtime executável. Não inferir clocks, fases, epochs ou microtiming; preservar `BlockUnresolved`.
+
+
+## Atualização operacional — autoridade BUS-A07 aceita (17/12/2026)
+
+A ADR `ADR_BUS_A07_ACTIVE_CONTEXT_AUTHORITY.md` foi aceita pelo responsável e integrada pela PR #1793. A autoridade I/O pertence a `sun-device-contracts`; CHRONOS continua autoridade temporal; `sun-sms-machine` deve resolver capabilities somente a partir do contexto ativo. Owner Z80 e generation são identidades distintas; generation é monotônica por linhagem e não pode sofrer wrap.
+
+A PR #1794 implementa o vínculo de software model/profile/hardware/operação/porta/evidência com owner/generation e validação no bus-core. A geração é alocada por `SmsMachineContextAuthority`; a unicidade do owner entre lifetimes/processos permanece responsabilidade do composition root. Esta PR não adiciona registros de produção nem habilita I/O.
+
+G0 PASS; G1 ROM/gameplay DEFERRED até runtime SMS executável; G2 PARTIAL/OPEN; G3 em andamento (composition root presente, runtime ainda não executável); G4–G7 NOT RUN. Production `IoRead`/`IoWrite` continuam `BlockUnresolved`; registry BUS-A07 vazio; PSG N02 test-only; VDP separado. Nenhum ROM/gameplay/captura externa antes do runtime executável. Não promover UNKNOWNs nem inferir edges, clocks, ratios, fases, epochs ou microtiming.

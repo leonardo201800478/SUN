@@ -791,3 +791,12 @@ PR #1775 foi integrada por squash: PR HEAD `59de43621f6b3bacbf944b3c6010d6fec4a6
 **Interpretação normativa:** G1 é a validação ROM/gameplay e permanece DEFERRED até existir runtime SMS funcional/executável. G1 não bloqueia a implementação da primeira fatia G3. Até o runtime existir, limitar validação a testes unitários, integração entre subsistemas e fixtures sintéticas; não executar ROMs, gameplay ou capturas externas.
 
 **Próxima fatia G3:** composição `sun-sms-machine` com contexto ativo imutável e generation, integrando serialmente os crates existentes. G2 permanece PARTIAL/OPEN; nenhum registro de produção nem write VDP/PSG é liberado; UNKNOWN continua `BlockUnresolved`. G4–G7 permanecem NOT RUN. SG-1000 somente após estabilização SMS.
+
+
+## Atualização operacional — BUS-A07 e contexto SMS (17/12/2026)
+
+A ADR `ADR_BUS_A07_ACTIVE_CONTEXT_AUTHORITY.md` foi aceita pelo responsável e integrada pela PR #1793 (merge SHA `5489cec7abb0e5e76dda0e3a0d78ed734c2ff420`). Alternativa C: `sun-device-contracts` é autoridade única da admissão I/O; CHRONOS permanece autoridade temporal; `sun-sms-machine` medeia a resolução a partir do contexto ativo. A PR #1792 foi fechada como supersedida, sem merge.
+
+PR #1794 implementa a primeira unidade contextual: software model separado do hardware físico; capability vinculada a owner/generation; alocador monotônico de generation por linhagem; validação de owner/generation no bus-core; testes sintéticos para mismatches e fail-closed. A PR permanece aberta até CI completa e revisão final no HEAD exato.
+
+**Gates vigentes:** G0 PASS; G1 DEFERRED até runtime SMS executável; G2 PARTIAL/OPEN; G3 em andamento (composition root existe, runtime SMS ainda não executável); G4–G7 NOT RUN. Registry BUS-A07 de produção vazio; `IoRead`/`IoWrite` continuam `BlockUnresolved`. PSG N02 permanece test-only; VDP separado. Não executar ROM/gameplay/capturas externas até existir runtime SMS executável. Não inferir hardware revision, edges, clocks, ratios, fases, epochs ou microtiming. SG-1000 somente após estabilização SMS.

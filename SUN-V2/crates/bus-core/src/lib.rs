@@ -180,6 +180,7 @@ fn io_commit_plan_valid(key: TransactionKey, port_address: u16, plan: CommitPlan
     plan.marker_id == 0
         && plan.boundary == BusBoundary::IoWriteOperationCompletion
         && authorization.owner_id() == key.owner
+        && authorization.generation() == key.generation
         && authorization.authorizes_port_write(port_address)
         && authorization.compatibility_boundary()
             == CompatibilityBoundary::CompletedIoWriteOperation
@@ -1850,6 +1851,11 @@ mod tests {
         TransactionState, WaitBoundary, WaitSource,
     };
     use std::cell::Cell;
+    use sun_device_contracts::{
+        DeviceIdentity, DeviceRevision, EvidenceClass as DeviceEvidenceClass,
+        IoCommitAuthorization, IoCommitAuthorizationSelector, IoCommitRuntimeIdentity, IoDirection,
+        IoOperationId, PortMatch, ProfileIdentity, SoftwareDeviceModelIdentity, TestEvidence,
+    };
 
     fn key(generation: u64) -> TransactionKey {
         TransactionKey {
@@ -1857,6 +1863,50 @@ mod tests {
             id: 42,
             generation,
         }
+    }
+
+    fn io_authorization(generation: u64) -> IoCommitAuthorization {
+        let selector = IoCommitAuthorizationSelector::new(
+            ProfileIdentity::new("sms1-test-profile", 1, 1).unwrap(),
+            SoftwareDeviceModelIdentity::new("sms1-test-model", 1, 1).unwrap(),
+            DeviceIdentity::new("sms1-test-hardware", DeviceRevision::Exact(1)).unwrap(),
+            IoOperationId::new("sms1.psg.n02.tone0-volume-latch").unwrap(),
+            PortMatch::new(0x9F7F, u16::MAX).unwrap(),
+            IoDirection::Write,
+        );
+        IoCommitAuthorization::test_fixture(
+            selector,
+            TestEvidence {
+                digest: [0xA5; 32],
+                class: DeviceEvidenceClass::Observation,
+                source_locator: "test://bus-core/bus-a07",
+                source_revision: "fixture-v1",
+                observation_scenario: Some("exact-port-write"),
+            },
+            IoCommitRuntimeIdentity::new(7, generation).unwrap(),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn io_write_authorization_is_bound_to_owner_and_generation() {
+        let plan = CommitPlan {
+            marker_id: 0,
+            boundary: BusBoundary::IoWriteOperationCompletion,
+            evidence: EvidenceClass::Observation,
+            authorization: Some(io_authorization(3)),
+        };
+        assert!(plan.authorizes_io_write(key(3), 0x9F7F));
+        assert!(!plan.authorizes_io_write(key(4), 0x9F7F));
+        assert!(!plan.authorizes_io_write(
+            TransactionKey {
+                owner: 8,
+                id: 42,
+                generation: 3
+            },
+            0x9F7F,
+        ));
+        assert!(!plan.authorizes_io_write(key(3), 0x9F7E));
     }
 
     #[test]

@@ -2235,3 +2235,13 @@ O responsável deve confirmar G0 localmente no clone Windows, sem reset/stash fo
 - A revisão pós-merge identificou uma ambiguidade normativa no §8 do documento: a redação anterior tratava concluir G1 como pré-condição para criar `sun-sms-machine`, embora PROJECT_INSTRUCTIONS determine que G1 ROM/gameplay é adiado até o runtime executável e não bloqueia a implementação de produção. A correção está sendo proposta em PR documental separada; até sua integração, não interpretar G1 como gate para iniciar G3.
 - **Gates preservados:** G0 PASS; G1 DEFERRED (sem ROM/gameplay); G2 PARTIAL/OPEN; G3 ainda sem máquina SMS composta; G4–G7 NOT RUN. Registry de produção vazio; nenhum write VDP/PSG liberado; UNKNOWN permanece `BlockUnresolved`.
 - **Próxima fatia G3, após a reconciliação documental:** PR de código `sun-sms-machine` para contexto imutável/generation e composição serial dos crates existentes, com testes sintéticos e fail-closed. Não inventar decoder/mapeamentos não comprovados, clocks, fases, edges ou microtiming; não declarar G1 concluído por compilar a máquina.
+
+
+## Estado operacional vigente — 17/12/2026 — BUS-A07 contextual
+
+- ADR `ADR_BUS_A07_ACTIVE_CONTEXT_AUTHORITY.md` aceita e MERGED pela PR #1793; merge SHA `5489cec7abb0e5e76dda0e3a0d78ed734c2ff420`. Alternativa C é normativa: `sun-device-contracts` é a autoridade I/O; CHRONOS permanece autoridade temporal; a composição SMS medeia a resolução.
+- PR #1792 foi encerrada como supersedida; nenhum código daquela branch foi integrado.
+- PR #1794 está OPEN: software-model identity exata; capability inclui owner/generation; `SmsMachineContextAuthority` aloca generations crescentes sem wrap por linhagem; bus-core compara owner e generation com `TransactionKey`; fixtures de sms-machine, z80-core e adapter foram migradas. Aguarda CI e revisão final no HEAD exato.
+- **Limite importante:** a unicidade do owner entre lifetimes/processos continua responsabilidade do composition root; não há persistência de generation entre processos. A PR não adiciona registros de produção nem liga a rota de I/O em runtime.
+- **Gates:** G0 PASS; G1 DEFERRED até runtime SMS executável; G2 PARTIAL/OPEN; G3 em andamento — existe composition root `sun-sms-machine`, mas não runtime SMS executável; G4–G7 NOT RUN.
+- Registry BUS-A07 de produção vazio; production `IoRead`/`IoWrite` permanecem `BlockUnresolved`; PSG N02 permanece test-only; VDP separado. Nenhuma ROM/gameplay/captura externa foi executada. SG-1000 permanece posterior à estabilização SMS.

@@ -17,12 +17,15 @@ use sun_bus_core::{BusBoundary, CommitPlan, EvidenceClass as BusEvidenceClass};
 use sun_bus_core::{CommitError, TransactionError, WaitSource};
 use sun_chronos_coordinator::{AdvanceConstraints, AdvancePlan};
 use sun_chronos_time::{ClockDomain, MachineTime};
+use sun_device_contracts::{
+    AuthorizationError, DeviceIdentity, IoCommitAuthorization, IoCommitAuthorizationSelector,
+    IoCommitRuntimeIdentity, IoDirection, IoOperationId, PortMatch, ProfileIdentity,
+    SoftwareDeviceModelIdentity, resolve_io_commit_authorization,
+};
 #[cfg(test)]
 use sun_device_contracts::{
-    CompatibilityBoundary, EvidenceClass as DeviceEvidenceClass, IoCommitAuthorization,
-    IoCommitRendezvous, IoDirection, PortMatch,
+    CompatibilityBoundary, EvidenceClass as DeviceEvidenceClass, IoCommitRendezvous,
 };
-use sun_device_contracts::{DeviceIdentity, ProfileIdentity};
 use sun_sms_memory::{BusRead, SYSTEM_RAM_MIRROR_END, SYSTEM_RAM_START, SmsMemory};
 use sun_sms_psg::SmsPsg;
 use sun_sms_vdp::SmsVdp;
@@ -65,6 +68,10 @@ impl DeviceModelIdentity {
     pub const fn contract_revision(self) -> u32 {
         self.contract_revision
     }
+
+    fn contract_identity(self) -> Option<SoftwareDeviceModelIdentity> {
+        SoftwareDeviceModelIdentity::new(self.id, self.revision, self.contract_revision)
+    }
 }
 
 /// Errors constructing an active machine context.
@@ -76,6 +83,7 @@ pub enum ContextError {
     MissingActiveContext,
     IncompatibleContext,
     ObsoleteGeneration,
+    GenerationExhausted,
 }
 
 impl fmt::Display for ContextError {
@@ -90,7 +98,7 @@ impl std::error::Error for ContextError {}
 ///
 /// A new profile/device selection must create a new context and generation;
 /// an existing bridge/adapter is never silently rebound to new identity.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, PartialEq, Eq, Hash)]
 pub struct SmsMachineContext {
     profile: ProfileIdentity,
     device_model: DeviceModelIdentity,
@@ -100,7 +108,7 @@ pub struct SmsMachineContext {
 }
 
 impl SmsMachineContext {
-    pub const fn new(
+    pub(crate) const fn new(
         profile: ProfileIdentity,
         device_model: DeviceModelIdentity,
         hardware: DeviceIdentity,
@@ -121,20 +129,64 @@ impl SmsMachineContext {
             generation,
         })
     }
+}
 
-    pub const fn profile(self) -> ProfileIdentity {
-        self.profile
+/// Stateful generation allocator owned by one SMS composition lineage.
+/// A replacement context always receives a strictly newer generation; the
+/// allocator never wraps. The caller must allocate a distinct owner ID for a
+/// new lineage (including a fresh process lifetime if old tokens may survive).
+pub struct SmsMachineContextAuthority {
+    z80_owner: u64,
+    next_generation: Option<u64>,
+}
+
+impl SmsMachineContextAuthority {
+    pub fn new(z80_owner: u64) -> Result<Self, ContextError> {
+        if z80_owner == 0 {
+            return Err(ContextError::ZeroZ80Owner);
+        }
+        Ok(Self {
+            z80_owner,
+            next_generation: Some(1),
+        })
     }
-    pub const fn device_model(self) -> DeviceModelIdentity {
-        self.device_model
-    }
-    pub const fn hardware(self) -> DeviceIdentity {
-        self.hardware
-    }
-    pub const fn z80_owner(self) -> u64 {
+
+    pub const fn z80_owner(&self) -> u64 {
         self.z80_owner
     }
-    pub const fn generation(self) -> u64 {
+
+    /// Allocate the next immutable context for this owner. A failed allocation
+    /// never wraps or reuses a generation.
+    pub fn next_context(
+        &mut self,
+        profile: ProfileIdentity,
+        device_model: DeviceModelIdentity,
+        hardware: DeviceIdentity,
+    ) -> Result<SmsMachineContext, ContextError> {
+        let generation = self
+            .next_generation
+            .ok_or(ContextError::GenerationExhausted)?;
+        let context =
+            SmsMachineContext::new(profile, device_model, hardware, self.z80_owner, generation)?;
+        self.next_generation = generation.checked_add(1);
+        Ok(context)
+    }
+}
+
+impl SmsMachineContext {
+    pub const fn profile(&self) -> ProfileIdentity {
+        self.profile
+    }
+    pub const fn device_model(&self) -> DeviceModelIdentity {
+        self.device_model
+    }
+    pub const fn hardware(&self) -> DeviceIdentity {
+        self.hardware
+    }
+    pub const fn z80_owner(&self) -> u64 {
+        self.z80_owner
+    }
+    pub const fn generation(&self) -> u64 {
         self.generation
     }
 
@@ -202,6 +254,33 @@ impl SmsMachine {
             #[cfg(test)]
             io_commit_authorization: None,
         }
+    }
+
+    /// Resolve an exact operation capability using this machine's immutable active context.
+    /// The caller supplies only the operation and port; profile, software model, hardware,
+    /// owner and generation are taken from the composed machine itself. The production
+    /// registry is currently empty, so this remains fail-closed until reviewed records exist.
+    pub fn resolve_io_write_authorization(
+        &self,
+        operation: IoOperationId,
+        port: PortMatch,
+    ) -> Result<IoCommitAuthorization, AuthorizationError> {
+        let software_model = self
+            .context
+            .device_model
+            .contract_identity()
+            .ok_or(AuthorizationError::InvalidSelector)?;
+        let runtime = IoCommitRuntimeIdentity::new(self.context.z80_owner, self.context.generation)
+            .ok_or(AuthorizationError::InvalidSelector)?;
+        let selector = IoCommitAuthorizationSelector::new(
+            self.context.profile,
+            software_model,
+            self.context.hardware,
+            operation,
+            port,
+            IoDirection::Write,
+        );
+        resolve_io_commit_authorization(selector, runtime)
     }
 
     pub fn begin_instruction(&mut self) -> Result<u64, SmsMachineError> {
@@ -561,8 +640,11 @@ impl SmsMachine {
         operation_supported
             && selected_port
             && authorization.profile() == self.context.profile()
+            && authorization.software_model()
+                == self.context.device_model.contract_identity().unwrap()
             && authorization.device() == self.context.hardware()
             && authorization.owner_id() == self.context.z80_owner()
+            && authorization.generation() == self.context.generation()
             && authorization.direction() == IoDirection::Write
             && authorization.evidence_class() == DeviceEvidenceClass::Observation
             && authorization.compatibility_boundary()
@@ -591,8 +673,8 @@ impl SmsMachine {
         }
     }
 
-    pub const fn context(&self) -> SmsMachineContext {
-        self.context
+    pub const fn context(&self) -> &SmsMachineContext {
+        &self.context
     }
     pub const fn current_time(&self) -> sun_chronos_time::MachineTime {
         self.bridge.current_time()
@@ -698,8 +780,7 @@ mod tests {
     use sun_bus_core::{EffectKind, EffectReversibility};
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
     use sun_device_contracts::{
-        DeviceRevision, EvidenceClass as DeviceEvidenceClass, IoCommitAuthorization,
-        IoCommitAuthorizationSelector, IoDirection, IoOperationId, PortMatch, TestEvidence,
+        DeviceRevision, EvidenceClass as DeviceEvidenceClass, TestEvidence,
     };
     use sun_sms_memory::{Cartridge, MemoryControl, SYSTEM_RAM_BYTES};
     use sun_sms_psg::{
@@ -799,6 +880,7 @@ mod tests {
     fn fixture_authorization(
         selector: IoCommitAuthorizationSelector,
         owner_id: u64,
+        generation: u64,
     ) -> IoCommitAuthorization {
         IoCommitAuthorization::test_fixture(
             selector,
@@ -814,26 +896,42 @@ mod tests {
                 source_revision: "R4-N02; Gearsystem 3.9.27; Mesen2 2.1.1; ares v148",
                 observation_scenario:
                     Some("N02 SMS1 Tone-0 volume-latch/DATA 12T; exact byte and port fixture"),
-                owner_id,
             },
+            IoCommitRuntimeIdentity::new(owner_id, generation).unwrap(),
         )
         .unwrap()
     }
 
     fn n02_test_authorization(
-        context: SmsMachineContext,
+        context: &SmsMachineContext,
         operation: &'static str,
         port: u16,
         owner_id: u64,
     ) -> IoCommitAuthorization {
+        n02_test_authorization_for_runtime(context, operation, port, owner_id, context.generation())
+    }
+
+    fn n02_test_authorization_for_runtime(
+        context: &SmsMachineContext,
+        operation: &'static str,
+        port: u16,
+        owner_id: u64,
+        generation: u64,
+    ) -> IoCommitAuthorization {
         let selector = IoCommitAuthorizationSelector::new(
             context.profile(),
+            SoftwareDeviceModelIdentity::new(
+                context.device_model().id(),
+                context.device_model().revision(),
+                context.device_model().contract_revision(),
+            )
+            .unwrap(),
             context.hardware(),
             IoOperationId::new(operation).unwrap(),
             PortMatch::new(port, u16::MAX).unwrap(),
             IoDirection::Write,
         );
-        fixture_authorization(selector, owner_id)
+        fixture_authorization(selector, owner_id, generation)
     }
 
     fn synthetic_machine() -> SmsMachine {
@@ -1085,6 +1183,29 @@ mod tests {
         assert_eq!(
             active.validate_candidate(Some(&candidate)),
             Err(ContextError::ObsoleteGeneration)
+        );
+    }
+
+    #[test]
+    fn context_authority_allocates_monotonic_non_reused_generations() {
+        let mut authority = SmsMachineContextAuthority::new(0x51).unwrap();
+        let profile = ProfileIdentity::new("sms1-japan", 1, 1).unwrap();
+        let device = DeviceModelIdentity::new("sms1-device-model", 1, 1).unwrap();
+        let first = authority.next_context(profile, device, hardware()).unwrap();
+        let second = authority.next_context(profile, device, hardware()).unwrap();
+
+        assert_eq!(authority.z80_owner(), 0x51);
+        assert_eq!(first.z80_owner(), 0x51);
+        assert_eq!(second.z80_owner(), 0x51);
+        assert_eq!(first.generation(), 1);
+        assert_eq!(second.generation(), 2);
+    }
+
+    #[test]
+    fn context_authority_rejects_zero_owner() {
+        assert_eq!(
+            SmsMachineContextAuthority::new(0).err(),
+            Some(ContextError::ZeroZ80Owner)
         );
     }
 
@@ -1469,6 +1590,28 @@ mod tests {
     }
 
     #[test]
+    fn production_resolver_uses_context_and_remains_fail_closed() {
+        let machine = synthetic_machine_with_context(
+            vec![0x00],
+            0,
+            Z80Registers::default(),
+            context_with_exact_test_device(),
+        );
+        let result = machine.resolve_io_write_authorization(
+            IoOperationId::new("sms1.psg.n02.tone0-volume-latch").unwrap(),
+            PortMatch::new(0x9F7F, u16::MAX).unwrap(),
+        );
+        assert_eq!(result, Err(AuthorizationError::Blocked));
+
+        let unknown_hardware_machine = synthetic_machine();
+        let unknown_result = unknown_hardware_machine.resolve_io_write_authorization(
+            IoOperationId::new("sms1.psg.n02.tone0-volume-latch").unwrap(),
+            PortMatch::new(0x9F7F, u16::MAX).unwrap(),
+        );
+        assert_eq!(unknown_result, Err(AuthorizationError::InvalidSelector));
+    }
+
+    #[test]
     fn mismatched_psg_fixture_authorization_is_rejected_before_t1() {
         let context = context_with_exact_test_device();
         let mut machine = synthetic_machine_with_context(
@@ -1481,10 +1624,10 @@ mod tests {
             context,
         );
         let authorization = n02_test_authorization(
-            context,
+            machine.context(),
             "sms1.psg.n02.tone0-volume-latch",
             0x9F7F,
-            context.z80_owner() + 1,
+            machine.context().z80_owner() + 1,
         );
         assert_eq!(
             machine.set_test_io_commit_authorization(authorization),
@@ -1505,6 +1648,32 @@ mod tests {
     }
 
     #[test]
+    fn mismatched_psg_fixture_generation_is_rejected_before_t1() {
+        let context = context_with_exact_test_device();
+        let mut machine = synthetic_machine_with_context(
+            vec![0xED, 0x41],
+            0,
+            Z80Registers {
+                bc: 0x9F7F,
+                ..Z80Registers::default()
+            },
+            context,
+        );
+        let authorization = n02_test_authorization_for_runtime(
+            machine.context(),
+            "sms1.psg.n02.tone0-volume-latch",
+            0x9F7F,
+            machine.context().z80_owner(),
+            machine.context().generation() + 1,
+        );
+        assert_eq!(
+            machine.set_test_io_commit_authorization(authorization),
+            Err(SmsMachineError::IoAuthorizationContextMismatch)
+        );
+        assert_eq!(machine.current_time(), MachineTime::ZERO);
+    }
+
+    #[test]
     fn mismatched_psg_fixture_profile_device_and_port_are_rejected() {
         let context = context_with_exact_test_device();
         let mut machine = synthetic_machine_with_context(
@@ -1517,30 +1686,51 @@ mod tests {
             context,
         );
 
+        let model = SoftwareDeviceModelIdentity::new(
+            machine.context().device_model().id(),
+            machine.context().device_model().revision(),
+            machine.context().device_model().contract_revision(),
+        )
+        .unwrap();
         let wrong_profile = IoCommitAuthorizationSelector::new(
             ProfileIdentity::new("sms1-export", 1, 1).unwrap(),
-            context.hardware(),
+            model,
+            machine.context().hardware(),
+            IoOperationId::new("sms1.psg.n02.tone0-volume-latch").unwrap(),
+            PortMatch::new(0x9F7F, u16::MAX).unwrap(),
+            IoDirection::Write,
+        );
+        let wrong_model = IoCommitAuthorizationSelector::new(
+            machine.context().profile(),
+            SoftwareDeviceModelIdentity::new("sms1-other-model", 1, 1).unwrap(),
+            machine.context().hardware(),
             IoOperationId::new("sms1.psg.n02.tone0-volume-latch").unwrap(),
             PortMatch::new(0x9F7F, u16::MAX).unwrap(),
             IoDirection::Write,
         );
         let wrong_device = IoCommitAuthorizationSelector::new(
-            context.profile(),
+            machine.context().profile(),
+            model,
             DeviceIdentity::new("sms1-other", DeviceRevision::Exact(1)).unwrap(),
             IoOperationId::new("sms1.psg.n02.tone0-volume-latch").unwrap(),
             PortMatch::new(0x9F7F, u16::MAX).unwrap(),
             IoDirection::Write,
         );
         let wrong_port = IoCommitAuthorizationSelector::new(
-            context.profile(),
-            context.hardware(),
+            machine.context().profile(),
+            model,
+            machine.context().hardware(),
             IoOperationId::new("sms1.psg.n02.tone0-volume-latch").unwrap(),
             PortMatch::new(0x057F, u16::MAX).unwrap(),
             IoDirection::Write,
         );
 
-        for selector in [wrong_profile, wrong_device, wrong_port] {
-            let authorization = fixture_authorization(selector, context.z80_owner());
+        for selector in [wrong_profile, wrong_model, wrong_device, wrong_port] {
+            let authorization = fixture_authorization(
+                selector,
+                machine.context().z80_owner(),
+                machine.context().generation(),
+            );
             assert_eq!(
                 machine.set_test_io_commit_authorization(authorization),
                 Err(SmsMachineError::IoAuthorizationContextMismatch)
@@ -1590,8 +1780,12 @@ mod tests {
 
             let mut previous_start = None;
             for (opcode, operation, data, expected_volume) in cases {
-                let authorization =
-                    n02_test_authorization(context, operation, port, context.z80_owner());
+                let authorization = n02_test_authorization(
+                    machine.context(),
+                    operation,
+                    port,
+                    machine.context().z80_owner(),
+                );
                 let (start, _transaction_id) = run_authorized_psg_out(
                     &mut machine,
                     authorization,
@@ -1623,10 +1817,10 @@ mod tests {
             context,
         );
         let authorization = n02_test_authorization(
-            context,
+            machine.context(),
             "sms1.psg.n02.tone0-volume-latch",
             0x9F7F,
-            context.z80_owner(),
+            machine.context().z80_owner(),
         );
         run_authorized_psg_out(&mut machine, authorization, 0x9F7F, 0x9F, 0x41, 15);
 
@@ -1667,10 +1861,10 @@ mod tests {
             context,
         );
         let authorization = n02_test_authorization(
-            context,
+            machine.context(),
             "sms1.psg.n02.tone0-volume-data",
             0x9F7F,
-            context.z80_owner(),
+            machine.context().z80_owner(),
         );
         machine
             .set_test_io_commit_authorization(authorization)
@@ -1712,10 +1906,10 @@ mod tests {
             context,
         );
         let authorization = n02_test_authorization(
-            context,
+            machine.context(),
             "sms1.psg.n02.tone0-volume-latch",
             0x9F7F,
-            context.z80_owner(),
+            machine.context().z80_owner(),
         );
         machine
             .set_test_io_commit_authorization(authorization)

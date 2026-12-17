@@ -665,8 +665,8 @@ mod tests {
     };
     use sun_device_contracts::{
         DeviceIdentity, DeviceRevision, EvidenceClass as DeviceEvidenceClass,
-        IoCommitAuthorization, IoCommitAuthorizationSelector, IoDirection, IoOperationId,
-        PortMatch, ProfileIdentity, TestEvidence,
+        IoCommitAuthorization, IoCommitAuthorizationSelector, IoCommitRuntimeIdentity, IoDirection,
+        IoOperationId, PortMatch, ProfileIdentity, SoftwareDeviceModelIdentity, TestEvidence,
     };
     use sun_z80_core::{
         IoCyclePhase, IoReadPins, IoWritePins, M1Phase, M1Pins, MemoryWritePhase, Z80, Z80Action,
@@ -677,6 +677,7 @@ mod tests {
         IoCommitAuthorization::test_fixture(
             IoCommitAuthorizationSelector::new(
                 ProfileIdentity::new("sms1-adapter-test", 1, 1).unwrap(),
+                SoftwareDeviceModelIdentity::new("sms1-adapter-model", 1, 1).unwrap(),
                 DeviceIdentity::new("sms-vdp-adapter-test", DeviceRevision::Exact(1)).unwrap(),
                 IoOperationId::new("vdp-control-write-test").unwrap(),
                 PortMatch::new(port_address, u16::MAX).unwrap(),
@@ -688,8 +689,8 @@ mod tests {
                 source_locator: "test://adapter/io-write",
                 source_revision: "adapter-fixture-1",
                 observation_scenario: Some("one-control-write"),
-                owner_id,
             },
+            IoCommitRuntimeIdentity::new(owner_id, 4).unwrap(),
         )
         .unwrap()
     }

@@ -185,7 +185,7 @@ G1 gameplay continua DEFERRED até existir runtime SMS executável. Não version
 
 **FACT — dependências atuais dos crates:** `sun-bus-core` não declara dependências; `sun-chronos-coordinator` depende somente de `sun-chronos-time`; `sun-z80-bus-adapter` depende de `sun-bus-core` e `sun-z80-core`. `VerifiedAdmissionProfile`, `DeviceIdentity`, `OperationId`, `EvidenceRef`, `ProfileRevision` e `ContractVersion` estão em `chronos-coordinator::admission_profile`; os campos internos do perfil/prova são privados e o registry de produção é vazio.
 
-**Questão arquitetural obrigatória antes do código:** definir onde vive o tipo opaco de autorização e como bus-core/adapter validam e preservam sua identidade sem expor construtor público forjável e sem introduzir dependência circular ou inversão de camadas injustificada. A autorização deve chegar ao `TransactionDescriptor` antes da admissão e permanecer nele através de retry, terminal snapshot e restore. Não basta validar no bridge e descartar o token. Não escolher algoritmo/encoding de digest A08-5 por conveniência.
+**Disposição arquitetural atual (17/12/2026): RESOLVIDO pela ADR `ADR_BUS_A07_ACTIVE_CONTEXT_AUTHORITY.md`, aceita pelo responsável e publicada via PR #1793 (merge SHA `5489cec7abb0e5e76dda0e3a0d78ed734c2ff420`).** `sun-device-contracts` é a autoridade única do contrato I/O; CHRONOS mantém somente autoridade temporal; `sun-sms-machine` medeia a resolução usando profile, software model, hardware, owner e generation do contexto ativo. A capability permanece no `TransactionDescriptor`/`CommitPlan` e no ledger. Owner e generation são identidades distintas. A implementação incremental está na PR #1794; a aceitação da ADR não cria registros de produção nem libera operações. Não escolher algoritmo/encoding de digest A08-5 por conveniência.
 
 **Gaps independentes — fora do escopo BUS-A07 inicial:** a auditoria R4 também registra `MAX_MARKERS=4` sem suficiência demonstrada para o inventário completo; a representação de irreversibilidade ainda não cobre corretamente todos os casos COMMIT/reversibilidade/fronteira posterior; e `InterruptAcknowledge` não exige disposição explícita por perfil para efeito device-side. Manter esses itens separados na matriz G2/N02; não os declarar resolvidos pelo token de autorização I/O.
 
@@ -258,9 +258,29 @@ A feature `test-fixtures` continua não-default e é ativada somente em dependê
 ### Limites que permanecem
 
 - O coordinator ainda não oferece um método de resolução vinculado a `VerifiedAdmissionProfile`; o registry de produção vazio impede qualquer emissão runtime.
-- O mapa/decode SMS ainda precisa selecionar o operation ID correto a partir do profile/dispositivo ativo. O token é uma capability exata, mas a máquina SMS composta ainda não existe para validar contexto de perfil em runtime.
+- A composição `sun-sms-machine` já mantém contexto imutável de profile/modelo/hardware/owner/generation. A PR #1794 adiciona a mediação de resolução por esse contexto; o mapa/decode SMS e a seleção de operação por evidência permanecem pendentes.
 - VDP/PSG continuam sem registros de produção; os escopos N02 aceitos não devem ser ampliados.
 - MAX_MARKERS=4, irreversibilidade por efeito e disposição de INT acknowledge continuam gaps independentes.
-- G2 permanece PARTIAL/OPEN; G3 permanece sem máquina SMS composta.
+- G2 permanece PARTIAL/OPEN; G3 permanece NOT CLOSED: a composição `sun-sms-machine` existe, mas ainda não há runtime SMS executável nem habilitação de I/O de produção.
 
-**Próxima unidade:** integrar a resolução da autorização ao coordinator/owner de perfil sem duplicar registry, e somente então ligar a seleção de operações N02 aceitas. Nenhuma entrada de produção deve ser criada sem revisão de evidência e contexto SMS exato.
+**Próxima unidade histórica substituída:** a resolução não será integrada ao coordinator. A ADR BUS-A07 selecionou `sun-device-contracts` como autoridade de operação e `sun-sms-machine` como composition root contextual. Nenhuma entrada de produção deve ser criada sem revisão de evidência e contexto SMS exato.
+
+
+## 12. Implementação do vínculo ao contexto SMS ativo — PR #1794 (17/12/2026)
+
+**Branch:** `feat/bus-a07-active-sms-context-binding-20261217`.
+
+A implementação candidata executa o seguinte incremento, sem registrar operação de produção:
+
+1. `sun-device-contracts` passa a representar a identidade exata do software model separadamente da revisão física do hardware.
+2. `IoCommitRuntimeIdentity` carrega `owner_id` e `generation` não-zero, distintos e vinculados ao token opaco. Essa identidade runtime não é evidência de compatibilidade; somente associa uma operação já autorizada à instância ativa.
+3. O selector exato inclui profile/revision/contract, software model/revision/contract, hardware/revision, operation, port e direction.
+4. `SmsMachine::resolve_io_write_authorization` constrói selector e runtime identity exclusivamente a partir do seu `SmsMachineContext`; o chamador fornece somente operation e port. Hardware UNKNOWN é rejeitado; o registry de produção vazio retorna BLOCKED.
+5. `sun-bus-core` valida tanto owner quanto generation contra o `TransactionKey`; a capability completa continua compondo a igualdade do descriptor/retry/terminal snapshot/restore já existente.
+6. A máquina valida profile, software model, hardware, owner, generation, operação, porta, direção, evidence class, boundary e rendezvous antes de aceitar fixture test-only.
+7. Testes sintéticos cobrem mismatch de modelo, owner, generation, porta e fail-closed do resolver. Nenhuma ROM foi executada.
+8. `SmsMachineContextAuthority` aloca generations estritamente crescentes e sem wrap dentro de uma linhagem de owner; `SmsMachineContext::new` deixa de ser público e o contexto é move-only (não implementa `Clone`/`Copy`), sendo consumido por uma única instância `SmsMachine`. A unicidade do owner entre lifetimes/processos permanece responsabilidade do composition root; não existe persistência de generation entre processos nesta unidade.
+
+**Limites:** production registry vazio; production `IoRead`/`IoWrite` continuam `BlockUnresolved`; PSG N02 permanece fixture test-only; VDP N02 permanece separado; nenhum clock VDP/PSG, ratio, phase, epoch, edge física ou microtiming foi habilitado. G2 permanece PARTIAL/OPEN e G3 não é promovido por este incremento.
+
+**Validação:** aguardar checks aplicáveis PASS no HEAD exato da PR #1794; SKIPPED não conta como PASS. Revisar diff completo, `cargo fmt`, Clippy `-D warnings`, testes do workspace, Release e `git diff --check` antes de integração.

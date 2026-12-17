@@ -46,6 +46,38 @@ impl ProfileIdentity {
     }
 }
 
+/// Exact software model identity, distinct from physical hardware revision.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct SoftwareDeviceModelIdentity {
+    id: &'static str,
+    revision: u32,
+    contract_revision: u32,
+}
+
+impl SoftwareDeviceModelIdentity {
+    pub const fn new(id: &'static str, revision: u32, contract_revision: u32) -> Option<Self> {
+        if id.is_empty() || revision == 0 || contract_revision == 0 {
+            None
+        } else {
+            Some(Self {
+                id,
+                revision,
+                contract_revision,
+            })
+        }
+    }
+
+    pub const fn id(self) -> &'static str {
+        self.id
+    }
+    pub const fn revision(self) -> u32 {
+        self.revision
+    }
+    pub const fn contract_revision(self) -> u32 {
+        self.contract_revision
+    }
+}
+
 /// Explicit hardware revision. UNKNOWN never matches an exact revision.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum DeviceRevision {
@@ -161,6 +193,7 @@ pub enum IoCommitRendezvous {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct IoCommitAuthorizationSelector {
     profile: ProfileIdentity,
+    software_model: SoftwareDeviceModelIdentity,
     device: DeviceIdentity,
     operation: IoOperationId,
     port: PortMatch,
@@ -170,6 +203,7 @@ pub struct IoCommitAuthorizationSelector {
 impl IoCommitAuthorizationSelector {
     pub const fn new(
         profile: ProfileIdentity,
+        software_model: SoftwareDeviceModelIdentity,
         device: DeviceIdentity,
         operation: IoOperationId,
         port: PortMatch,
@@ -177,6 +211,7 @@ impl IoCommitAuthorizationSelector {
     ) -> Self {
         Self {
             profile,
+            software_model,
             device,
             operation,
             port,
@@ -186,6 +221,10 @@ impl IoCommitAuthorizationSelector {
 
     pub const fn profile(self) -> ProfileIdentity {
         self.profile
+    }
+
+    pub const fn software_model(self) -> SoftwareDeviceModelIdentity {
+        self.software_model
     }
 
     pub const fn device(self) -> DeviceIdentity {
@@ -244,13 +283,40 @@ struct EvidenceIdentity {
     observation_scenario: Option<&'static str>,
 }
 
+/// Runtime identity of the active SMS machine instance. It binds an otherwise
+/// valid operation capability to one owner/generation pair; it is not evidence
+/// of hardware compatibility or operation admission.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct IoCommitRuntimeIdentity {
+    owner_id: u64,
+    generation: u64,
+}
+
+impl IoCommitRuntimeIdentity {
+    pub const fn new(owner_id: u64, generation: u64) -> Option<Self> {
+        if owner_id == 0 || generation == 0 {
+            None
+        } else {
+            Some(Self {
+                owner_id,
+                generation,
+            })
+        }
+    }
+    pub const fn owner_id(self) -> u64 {
+        self.owner_id
+    }
+    pub const fn generation(self) -> u64 {
+        self.generation
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 struct AuthorizationRecord {
     selector: IoCommitAuthorizationSelector,
     evidence: EvidenceIdentity,
     boundary: CompatibilityBoundary,
     rendezvous: IoCommitRendezvous,
-    owner_id: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -259,7 +325,7 @@ struct AuthorizationClaims {
     evidence: EvidenceIdentity,
     boundary: CompatibilityBoundary,
     rendezvous: IoCommitRendezvous,
-    owner_id: u64,
+    runtime: IoCommitRuntimeIdentity,
 }
 
 /// Opaque proof of one exact, registry-resolved I/O commit authorization.
@@ -268,7 +334,9 @@ struct AuthorizationClaims {
 /// token by filling public fields. It is Copy so the exact same identity can be
 /// retained in a descriptor, retry state, and snapshot.
 ///
-/// Construction is restricted to the private reviewed registry.
+/// Construction is restricted to this crate's reviewed registry path. The
+/// supplied runtime identity is copied into the resulting capability only after
+/// the selector has matched a registry-owned operation/evidence record.
 ///
 /// ```compile_fail
 /// use sun_device_contracts::IoCommitAuthorization;
@@ -331,7 +399,15 @@ impl IoCommitAuthorization {
     }
 
     pub const fn owner_id(self) -> u64 {
-        self.claims.owner_id
+        self.claims.runtime.owner_id()
+    }
+
+    pub const fn generation(self) -> u64 {
+        self.claims.runtime.generation()
+    }
+
+    pub const fn software_model(self) -> SoftwareDeviceModelIdentity {
+        self.claims.selector.software_model
     }
 
     /// Check selector dimensions available to a bus transaction. The machine
@@ -355,10 +431,13 @@ const PRODUCTION_REGISTRY: &[AuthorizationRecord] = &[];
 
 /// Resolve a selector only against the immutable, crate-owned production registry.
 ///
-/// Callers cannot supply evidence, a boundary, an owner, or a registry entry.
-/// Until a reviewed record is added here, every valid request fails closed.
+/// Callers cannot supply evidence, a boundary, or a registry entry. The runtime
+/// identity only binds a registry-authorized operation to the active machine;
+/// it is not compatibility evidence. Until a reviewed record is added here,
+/// every valid request fails closed.
 pub fn resolve_io_commit_authorization(
     selector: IoCommitAuthorizationSelector,
+    runtime: IoCommitRuntimeIdentity,
 ) -> Result<IoCommitAuthorization, AuthorizationError> {
     validate_selector(selector)?;
     let record = PRODUCTION_REGISTRY
@@ -370,7 +449,7 @@ pub fn resolve_io_commit_authorization(
         record.evidence,
         record.boundary,
         record.rendezvous,
-        record.owner_id,
+        runtime,
     )
 }
 
@@ -378,6 +457,9 @@ fn validate_selector(selector: IoCommitAuthorizationSelector) -> Result<(), Auth
     if selector.profile.id.is_empty()
         || selector.profile.revision == 0
         || selector.profile.contract_version == 0
+        || selector.software_model.id.is_empty()
+        || selector.software_model.revision == 0
+        || selector.software_model.contract_revision == 0
         || selector.device.family.is_empty()
         || selector.device.revision == DeviceRevision::Unknown
         || matches!(selector.device.revision, DeviceRevision::Exact(0))
@@ -396,7 +478,7 @@ fn build_authorization(
     evidence: EvidenceIdentity,
     boundary: CompatibilityBoundary,
     rendezvous: IoCommitRendezvous,
-    owner_id: u64,
+    runtime: IoCommitRuntimeIdentity,
 ) -> Result<IoCommitAuthorization, AuthorizationError> {
     validate_selector(selector)?;
     if evidence.review != EvidenceReviewDisposition::Accepted
@@ -423,7 +505,7 @@ fn build_authorization(
             evidence,
             boundary,
             rendezvous,
-            owner_id,
+            runtime,
         },
     })
 }
@@ -438,7 +520,6 @@ pub struct TestEvidence {
     pub source_locator: &'static str,
     pub source_revision: &'static str,
     pub observation_scenario: Option<&'static str>,
-    pub owner_id: u64,
 }
 
 #[cfg(any(test, feature = "test-fixtures"))]
@@ -448,6 +529,7 @@ impl IoCommitAuthorization {
     pub fn test_fixture(
         selector: IoCommitAuthorizationSelector,
         evidence: TestEvidence,
+        runtime: IoCommitRuntimeIdentity,
     ) -> Result<Self, AuthorizationError> {
         build_authorization(
             selector,
@@ -461,7 +543,7 @@ impl IoCommitAuthorization {
             },
             CompatibilityBoundary::CompletedIoWriteOperation,
             IoCommitRendezvous::CpuBridgeCompletion,
-            evidence.owner_id,
+            runtime,
         )
     }
 }
@@ -473,6 +555,7 @@ mod tests {
     fn selector() -> IoCommitAuthorizationSelector {
         IoCommitAuthorizationSelector::new(
             ProfileIdentity::new("sms1-test-profile", 1, 1).unwrap(),
+            SoftwareDeviceModelIdentity::new("sms1-vdp-test-model", 1, 1).unwrap(),
             DeviceIdentity::new("sms-vdp-test-double", DeviceRevision::Exact(1)).unwrap(),
             IoOperationId::new("vdp-control-write-fixture").unwrap(),
             PortMatch::new(0x00bf, 0xffff).unwrap(),
@@ -501,8 +584,8 @@ mod tests {
                 source_locator: "test://fixture/api",
                 source_revision: "fixture-api-rev-1",
                 observation_scenario: Some("fixture-api-scenario"),
-                owner_id: 9,
             },
+            IoCommitRuntimeIdentity::new(9, 4).unwrap(),
         )
         .unwrap();
 
@@ -511,12 +594,18 @@ mod tests {
             token.evidence_review_disposition(),
             EvidenceReviewDisposition::Accepted
         );
+        assert_eq!(token.owner_id(), 9);
+        assert_eq!(token.generation(), 4);
+        assert_eq!(token.software_model(), selector().software_model());
     }
 
     #[test]
     fn production_registry_is_fail_closed() {
         assert_eq!(
-            resolve_io_commit_authorization(selector()),
+            resolve_io_commit_authorization(
+                selector(),
+                IoCommitRuntimeIdentity::new(1, 1).unwrap()
+            ),
             Err(AuthorizationError::Blocked)
         );
     }
@@ -527,7 +616,7 @@ mod tests {
         request.device =
             DeviceIdentity::new("sms-vdp-test-double", DeviceRevision::Unknown).unwrap();
         assert_eq!(
-            resolve_io_commit_authorization(request),
+            resolve_io_commit_authorization(request, IoCommitRuntimeIdentity::new(1, 1).unwrap()),
             Err(AuthorizationError::InvalidSelector)
         );
     }
@@ -547,7 +636,7 @@ mod tests {
                     evidence(class, None),
                     CompatibilityBoundary::CompletedIoWriteOperation,
                     IoCommitRendezvous::CpuBridgeCompletion,
-                    1,
+                    IoCommitRuntimeIdentity::new(1, 1).unwrap(),
                 ),
                 Err(AuthorizationError::EvidenceNotAccepted)
             );
@@ -568,7 +657,7 @@ mod tests {
                     evidence,
                     CompatibilityBoundary::CompletedIoWriteOperation,
                     IoCommitRendezvous::CpuBridgeCompletion,
-                    1,
+                    IoCommitRuntimeIdentity::new(1, 1).unwrap(),
                 ),
                 Err(AuthorizationError::EvidenceNotAccepted)
             );
@@ -583,7 +672,7 @@ mod tests {
                 evidence(EvidenceClass::Observation, None),
                 CompatibilityBoundary::CompletedIoWriteOperation,
                 IoCommitRendezvous::CpuBridgeCompletion,
-                1,
+                IoCommitRuntimeIdentity::new(1, 1).unwrap(),
             ),
             Err(AuthorizationError::EvidenceNotAccepted)
         );
@@ -599,7 +688,7 @@ mod tests {
             ),
             CompatibilityBoundary::CompletedIoWriteOperation,
             IoCommitRendezvous::CpuBridgeCompletion,
-            7,
+            IoCommitRuntimeIdentity::new(7, 2).unwrap(),
         )
         .unwrap();
 
@@ -626,7 +715,7 @@ mod tests {
                 invalid,
                 CompatibilityBoundary::CompletedIoWriteOperation,
                 IoCommitRendezvous::CpuBridgeCompletion,
-                1,
+                IoCommitRuntimeIdentity::new(1, 1).unwrap(),
             ),
             Err(AuthorizationError::EvidenceNotAccepted)
         );
@@ -639,7 +728,7 @@ mod tests {
                 invalid,
                 CompatibilityBoundary::CompletedIoWriteOperation,
                 IoCommitRendezvous::CpuBridgeCompletion,
-                1,
+                IoCommitRuntimeIdentity::new(1, 1).unwrap(),
             ),
             Err(AuthorizationError::EvidenceNotAccepted)
         );

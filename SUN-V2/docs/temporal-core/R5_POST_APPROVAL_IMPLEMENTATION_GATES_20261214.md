@@ -182,3 +182,14 @@ PR #1764 is MERGED. The validated PR HEAD is `9e9e5bb257c9b0e251b3c22b3f289fccfe
 A08-3 closes only deterministic composition of the structurally validated manifest and opaque participant closure attestations. It does not authenticate evidence locators, establish causal independence, populate a production profile registry, issue real participant closures, define a canonical digest, create a ledger/publisher, or establish production W. W remains absent/UNKNOWN and dependent operations remain `BlockUnresolved`.
 
 **Next increment boundary:** A08-4 is not started by this closeout. Before implementation, resolve the lifecycle design's open decisions for the deadline/effect preflight API, complete obligation coverage beyond DeadlineBook, consistency between preflight and publication under serial execution, and equal-W/new-obligation idempotence. Do not begin A08-5/A08-6 in parallel or treat this closeout as BUS-A06/G5 evidence. SMS G2 remains PARTIAL/OPEN; G3–G7 are not promoted.
+
+
+## 14. BUS-A07 authority decision and contextual implementation — 17/12/2026
+
+A ADR `ADR_BUS_A07_ACTIVE_CONTEXT_AUTHORITY.md` foi aceita pelo responsável e integrada pela PR #1793 (merge SHA `5489cec7abb0e5e76dda0e3a0d78ed734c2ff420`). Alternativa C: `sun-device-contracts` é a autoridade única de admissão I/O por operação; `sun-chronos-coordinator` permanece autoridade temporal; `sun-sms-machine` medeia a resolução a partir do contexto ativo. `z80_owner` é owner runtime da transação; `ParticipantId` temporal não é intercambiável; generation é identidade independente da instância.
+
+PR #1792 foi encerrada como supersedida, sem merge. PR #1794 implementa o vínculo contextual: software-model identity exata separada da revisão física, capability com owner/generation, `SmsMachineContextAuthority` para alocação crescente sem wrap por linhagem e comparação de owner/generation no bus-core. Fixtures sintéticas em sms-machine, z80-core e adapter foram atualizadas. A PR #1794 permanece sujeita a todos os checks aplicáveis PASS no HEAD final e revisão técnica; execuções anteriores com falha/cancelamento não contam como validação do HEAD atual.
+
+**Disposição de gates:** G0 PASS; G1 DEFERRED até runtime SMS executável; G2 PARTIAL/OPEN; G3 em andamento — existe composition root `sun-sms-machine`, mas ainda não existe runtime SMS executável; G4–G7 NOT RUN. A unicidade do owner entre lifetimes/processos permanece responsabilidade do composition root; não há persistência de generation entre processos nesta unidade.
+
+**Limites obrigatórios:** registry BUS-A07 de produção permanece vazio; production `IoRead`/`IoWrite` continuam `BlockUnresolved`; PSG N02 permanece test-only; VDP continua em etapa separada. Não habilitar clocks de VDP/PSG, ratios, fases, epochs, edges físicas, bus-drive masks, WAIT interno ou microtiming por inferência. Nenhuma ROM/gameplay/captura externa até runtime SMS executável. SG-1000 somente após estabilização do SMS.

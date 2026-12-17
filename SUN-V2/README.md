@@ -238,6 +238,8 @@ SUN V2 Covered Materials are distributed prospectively under [SUN-CNR 1.0](LICEN
 The license permits non-commercial study, execution, modification, forks and free redistribution. All Commercial Use is prohibited without prior, express written authorization. The root repository `LICENSE` remains MIT for legacy V1 and materials outside the V2 scope. Earlier MIT grants are preserved and are not revoked retroactively. Third-party materials remain under their own terms. See [the licensing ADR](docs/legal/SUN_CNR_LICENSE_ADR_20261214.md) and [transition record](docs/legal/LICENSING_TRANSITION_AND_COMPATIBILITY.md).
 
 
-### Próxima dependência técnica
+### Estado atual da integração SMS — 17/12/2026
 
-A08-5/A08-6 não bloqueiam a preparação de componentes que não publiquem W. R4/N02 já delimitou cinco fixtures VDP e a sequência PSG 12T volume-latch/DATA, sem provar edges físicas. A integração de I/O depende agora de autorização tipada BUS-A07; veja [a proposta](docs/temporal-core/BUS_A07_DEVICE_IO_COMMIT_AUTHORIZATION_DESIGN_20261216.md). G2 continua PARTIAL/OPEN; G3 ainda não tem máquina SMS composta. G1 gameplay permanece DEFERRED até runtime executável.
+A08-5/A08-6 continuam DEFERRED e não bloqueiam componentes que não publiquem W. A ADR BUS-A07 de autoridade contextual foi aceita e integrada pela PR #1793; `sun-device-contracts` é a autoridade única de admissão I/O e `sun-sms-machine` vincula a capability ao contexto ativo. A implementação incremental está em [PR #1794](https://github.com/leonardo201800478/SUN/pull/1794), ainda sujeita aos checks aplicáveis no HEAD exato.
+
+G0 PASS; G1 DEFERRED até runtime SMS executável; G2 PARTIAL/OPEN; G3 em andamento: existe composition root `sun-sms-machine`, mas ainda não há runtime SMS executável; G4–G7 NOT RUN. O registry de produção BUS-A07 permanece vazio e production `IoRead`/`IoWrite` continuam `BlockUnresolved`. PSG N02 permanece test-only; VDP separado. UNKNOWNs de hardware, edges físicas, clocks, ratios, fases, epochs e microtiming não são promovidos. ROMs/BIOS permanecem locais; SG-1000 somente após estabilização SMS.

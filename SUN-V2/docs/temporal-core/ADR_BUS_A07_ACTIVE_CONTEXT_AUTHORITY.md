@@ -194,9 +194,9 @@ Se a implementação exigir que bus-core conheça tipos do coordinator ou que co
 
 Em 2026-12-17, após a apresentação explícita das alternativas A/B/C e da recomendação C, o responsável instruiu **“prossiga”**. Esta instrução é registrada como aceitação da alternativa C e das definições de owner/generation desta ADR. A aceitação autoriza continuar o trabalho de implementação em branches/PRs; não autoriza merge sem checks PASS, criação de entradas no registry de produção, nem habilitação de I/O. Os limites fail-closed e os critérios de aceitação da seção 9 permanecem normativos.
 
-## 11. Estado após esta proposta
+## 11. Estado após a aceitação
 
-**Esta ADR é PROPOSTA, não aceita.** Até aceitação explícita e implementação validada:
+**Esta ADR foi aceita pelo responsável em 17/12/2026.** Até que a implementação contextual seja validada e uma operação específica receba registro de produção revisado, permanecem os seguintes limites:
 - production BUS-A07 registry permanece vazio;
 - production `IoRead` e `IoWrite` permanecem `BlockUnresolved`;
 - PSG N02 continua apenas como replay/test fixture;

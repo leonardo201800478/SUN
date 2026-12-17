@@ -8,6 +8,9 @@ publish = false
 [dependencies]
 sun-device-contracts = { path = "../device-contracts" }
 
+[dev-dependencies]
+sun-device-contracts = { path = "../device-contracts", features = ["test-fixtures"] }
+
 [lib]
 name = "sun_bus_core"
 path = "src/lib.rs"
