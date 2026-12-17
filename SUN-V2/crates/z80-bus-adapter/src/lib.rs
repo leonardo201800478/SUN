@@ -10,6 +10,7 @@ use sun_bus_core::{
     CommitReceipt, PendingBusTransaction, StagedCommit, StagedSample, TransactionDescriptor,
     TransactionError, TransactionKey, WaitBoundary, WaitObservation, WaitSource,
 };
+use sun_device_contracts::IoReadAuthorization;
 use sun_z80_core::{M1Phase, Z80Action};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -23,6 +24,8 @@ pub enum AdapterError {
     MissingIoWriteCommitPlan,
     UnexpectedIoWriteCommitPlan,
     InvalidIoWriteCommitPlan,
+    MissingIoReadAuthorization,
+    UnexpectedIoReadAuthorization,
     Ledger(TransactionError),
     SnapshotIncompatible,
     TransactionAlreadyTerminal,
@@ -94,13 +97,30 @@ impl Z80BusAdapter {
     /// actions in the same M-cycle are idempotent; a different operation is
     /// rejected until the current ledger is completed or cancelled.
     pub fn admit_action(&mut self, action: Z80Action) -> Result<TransactionKey, AdapterError> {
-        self.admit_action_with_io_write_commit_plan(action, None)
+        self.admit_action_with_io_authorizations(action, None, None)
     }
 
     pub fn admit_action_with_io_write_commit_plan(
         &mut self,
         action: Z80Action,
         io_write_commit_plan: Option<CommitPlan>,
+    ) -> Result<TransactionKey, AdapterError> {
+        self.admit_action_with_io_authorizations(action, io_write_commit_plan, None)
+    }
+
+    pub fn admit_action_with_io_read_authorization(
+        &mut self,
+        action: Z80Action,
+        io_read_authorization: Option<IoReadAuthorization>,
+    ) -> Result<TransactionKey, AdapterError> {
+        self.admit_action_with_io_authorizations(action, None, io_read_authorization)
+    }
+
+    pub fn admit_action_with_io_authorizations(
+        &mut self,
+        action: Z80Action,
+        io_write_commit_plan: Option<CommitPlan>,
+        io_read_authorization: Option<IoReadAuthorization>,
     ) -> Result<TransactionKey, AdapterError> {
         let (transaction_id, operation, address, write_data, m1_refresh) = match action {
             Z80Action::M1(pins) => (
@@ -150,6 +170,25 @@ impl Z80BusAdapter {
         if io_write_commit_plan.is_some() && operation != BusOperation::IoWrite {
             return Err(AdapterError::UnexpectedIoWriteCommitPlan);
         }
+        if operation == BusOperation::IoRead && io_read_authorization.is_none() {
+            return Err(AdapterError::MissingIoReadAuthorization);
+        }
+        if operation != BusOperation::IoRead && io_read_authorization.is_some() {
+            return Err(AdapterError::UnexpectedIoReadAuthorization);
+        }
+
+        let io_read_descriptor = if operation == BusOperation::IoRead {
+            Some(
+                TransactionDescriptor::io_read_authorized(
+                    key,
+                    address,
+                    io_read_authorization.ok_or(AdapterError::MissingIoReadAuthorization)?,
+                )
+                .map_err(AdapterError::Ledger)?,
+            )
+        } else {
+            None
+        };
 
         if let Some(terminal) = self.terminal
             && terminal.key() == key
@@ -169,7 +208,7 @@ impl Z80BusAdapter {
                     address,
                     write_data.ok_or(AdapterError::WrongOperation)?,
                 ),
-                BusOperation::IoRead => TransactionDescriptor::io_read(key, address),
+                BusOperation::IoRead => io_read_descriptor.ok_or(AdapterError::MissingIoReadAuthorization)?,
                 BusOperation::IoWrite => {
                     let plan =
                         io_write_commit_plan.ok_or(AdapterError::MissingIoWriteCommitPlan)?;
@@ -226,7 +265,7 @@ impl Z80BusAdapter {
                 address,
                 write_data.ok_or(AdapterError::WrongOperation)?,
             ),
-            BusOperation::IoRead => TransactionDescriptor::io_read(key, address),
+            BusOperation::IoRead => io_read_descriptor.ok_or(AdapterError::MissingIoReadAuthorization)?,
             BusOperation::Refresh | BusOperation::InterruptAcknowledge => {
                 return Err(AdapterError::WrongOperation);
             }
