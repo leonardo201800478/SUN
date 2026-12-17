@@ -188,7 +188,6 @@ fn io_commit_plan_valid(key: TransactionKey, port_address: u16, plan: CommitPlan
         && evidence_matches
 }
 
-
 /// Validate the read capability against the transaction identity, complete port,
 /// inferred software boundary, and full-byte electrical drive contract.
 fn io_read_authorization_valid(
@@ -1120,9 +1119,13 @@ impl PendingBusTransaction {
     ) -> Result<BusSample, TransactionError> {
         self.validate_key(key)?;
         if self.descriptor.operation == BusOperation::IoRead
-            && (!self.descriptor.io_read_authorization.is_some_and(|authorization| {
-                authorization.effect_disposition() == IoReadEffectDisposition::NoStateMutation
-            }) || value > u8::MAX as u64)
+            && (!self
+                .descriptor
+                .io_read_authorization
+                .is_some_and(|authorization| {
+                    authorization.effect_disposition() == IoReadEffectDisposition::NoStateMutation
+                })
+                || value > u8::MAX as u64)
         {
             return Err(TransactionError::Blocked);
         }
@@ -1284,12 +1287,15 @@ impl PendingBusTransaction {
         } = staged;
         self.validate_key(key).map_err(CommitError::Transaction)?;
         if self.descriptor.operation == BusOperation::IoRead
-            && !self.descriptor.io_read_authorization.is_some_and(|authorization| {
-                matches!(
-                    authorization.effect_disposition(),
-                    IoReadEffectDisposition::StatefulSample { .. }
-                )
-            })
+            && !self
+                .descriptor
+                .io_read_authorization
+                .is_some_and(|authorization| {
+                    matches!(
+                        authorization.effect_disposition(),
+                        IoReadEffectDisposition::StatefulSample { .. }
+                    )
+                })
         {
             return Err(CommitError::Transaction(TransactionError::Blocked));
         }
@@ -1951,8 +1957,8 @@ mod tests {
         DeviceIdentity, DeviceRevision, EvidenceClass as DeviceEvidenceClass,
         IoCommitAuthorization, IoCommitAuthorizationSelector, IoCommitRuntimeIdentity, IoDirection,
         IoOperationId, IoReadAuthorization, IoReadAuthorizationSelector, IoReadDriveDisposition,
-        IoReadEffectDisposition, IoReadEffectId, IoReadOperationContract, IoReadSampleBoundary, PortMatch,
-        ProfileIdentity, SoftwareDeviceModelIdentity, TestEvidence,
+        IoReadEffectDisposition, IoReadEffectId, IoReadOperationContract, IoReadSampleBoundary,
+        PortMatch, ProfileIdentity, SoftwareDeviceModelIdentity, TestEvidence,
     };
 
     fn key(generation: u64) -> TransactionKey {
@@ -2734,7 +2740,11 @@ mod tests {
         let descriptor = TransactionDescriptor::io_read_authorized(
             transaction_key,
             0x00BE,
-            io_read_authorization(transaction_key.generation, 0x00BE, IoReadEffectDisposition::NoStateMutation),
+            io_read_authorization(
+                transaction_key.generation,
+                0x00BE,
+                IoReadEffectDisposition::NoStateMutation,
+            ),
         )
         .unwrap();
         let mut transaction = PendingBusTransaction::new(descriptor).unwrap();
