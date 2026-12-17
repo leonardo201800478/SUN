@@ -2589,7 +2589,10 @@ mod tests {
         let Z80Action::MemoryRead(read_t1) = cpu.next_action().unwrap() else {
             panic!("expected ALU (HL) memory-read T1");
         };
-        assert_eq!((read_t1.phase, read_t1.address), (MemoryReadPhase::T1, address));
+        assert_eq!(
+            (read_t1.phase, read_t1.address),
+            (MemoryReadPhase::T1, address)
+        );
         let read_id = read_t1.transaction_id;
         cpu.complete_memory_read_tstate(Z80TStateInput::default())
             .unwrap();
@@ -2616,7 +2619,9 @@ mod tests {
         assert_eq!(cpu.registers().r, 1);
         assert_eq!(
             cpu.next_action().unwrap(),
-            Z80Action::InstructionBoundary { opcode: opcode_byte }
+            Z80Action::InstructionBoundary {
+                opcode: opcode_byte
+            }
         );
         let boundary_restored = Z80::restore(cpu.snapshot()).unwrap();
         assert_eq!(boundary_restored.snapshot(), cpu.snapshot());
@@ -4954,17 +4959,24 @@ mod tests {
             },
         );
         let m1_id = uninterrupted.begin_instruction().unwrap();
-        uninterrupted.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        uninterrupted
+            .complete_m1_tstate(Z80TStateInput::default())
+            .unwrap();
         uninterrupted
             .complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
             .unwrap();
-        uninterrupted.complete_m1_tstate(opcode(m1_id, 0x8E)).unwrap();
+        uninterrupted
+            .complete_m1_tstate(opcode(m1_id, 0x8E))
+            .unwrap();
         uninterrupted.complete_m1_tstate(Z80TStateInput::default()).unwrap();
 
         let Z80Action::MemoryRead(read_t1) = uninterrupted.next_action().unwrap() else {
             panic!("expected ALU (HL) operand read");
         };
-        assert_eq!((read_t1.phase, read_t1.address), (MemoryReadPhase::T1, 0x4567));
+        assert_eq!(
+            (read_t1.phase, read_t1.address),
+            (MemoryReadPhase::T1, 0x4567)
+        );
         let read_id = read_t1.transaction_id;
         uninterrupted
             .complete_memory_read_tstate(Z80TStateInput::default())
@@ -4997,7 +5009,9 @@ mod tests {
         assert_eq!(restored.next_action(), uninterrupted.next_action());
 
         let release_wait = wait(read_id, 1, WaitBoundary::TwFalling, false);
-        uninterrupted.complete_memory_read_tstate(release_wait).unwrap();
+        uninterrupted
+            .complete_memory_read_tstate(release_wait)
+            .unwrap();
         restored.complete_memory_read_tstate(release_wait).unwrap();
         assert_eq!(restored.snapshot(), uninterrupted.snapshot());
         assert_eq!(restored.next_action(), uninterrupted.next_action());
@@ -5006,7 +5020,9 @@ mod tests {
         uninterrupted
             .complete_memory_read_tstate(operand_sample)
             .unwrap();
-        restored.complete_memory_read_tstate(operand_sample).unwrap();
+        restored
+            .complete_memory_read_tstate(operand_sample)
+            .unwrap();
 
         assert_eq!(restored.snapshot(), uninterrupted.snapshot());
         assert_eq!(restored.registers().a, 0x80);
