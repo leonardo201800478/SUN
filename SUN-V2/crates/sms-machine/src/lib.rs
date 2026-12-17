@@ -18,9 +18,9 @@ use sun_bus_core::{CommitError, TransactionError, WaitSource};
 use sun_chronos_coordinator::{AdvanceConstraints, AdvancePlan};
 use sun_chronos_time::{ClockDomain, MachineTime};
 #[cfg(test)]
+#[cfg(test)]
 use sun_device_contracts::{
-    CompatibilityBoundary, EvidenceClass as DeviceEvidenceClass, IoCommitAuthorization,
-    IoCommitRendezvous, IoDirection, PortMatch,
+    CompatibilityBoundary, EvidenceClass as DeviceEvidenceClass, IoCommitRendezvous,
 };
 use sun_device_contracts::{
     AuthorizationError, DeviceIdentity, IoCommitAuthorization, IoCommitAuthorizationSelector,
@@ -737,11 +737,7 @@ mod tests {
     use super::*;
     use sun_bus_core::{EffectKind, EffectReversibility};
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
-    use sun_device_contracts::{
-        DeviceRevision, EvidenceClass as DeviceEvidenceClass, IoCommitAuthorization,
-        IoCommitAuthorizationSelector, IoCommitRuntimeIdentity, IoDirection, IoOperationId,
-        PortMatch, SoftwareDeviceModelIdentity, TestEvidence,
-    };
+    use sun_device_contracts::{DeviceRevision, EvidenceClass as DeviceEvidenceClass, TestEvidence};
     use sun_sms_memory::{Cartridge, MemoryControl, SYSTEM_RAM_BYTES};
     use sun_sms_psg::{
         NoiseClockModel, NoiseDividerWritePolicy, SmsPsgSnapshotV1, Tone2NoiseClockPolicy,
@@ -868,6 +864,16 @@ mod tests {
         port: u16,
         owner_id: u64,
     ) -> IoCommitAuthorization {
+        n02_test_authorization_for_runtime(context, operation, port, owner_id, context.generation())
+    }
+
+    fn n02_test_authorization_for_runtime(
+        context: SmsMachineContext,
+        operation: &'static str,
+        port: u16,
+        owner_id: u64,
+        generation: u64,
+    ) -> IoCommitAuthorization {
         let selector = IoCommitAuthorizationSelector::new(
             context.profile(),
             SoftwareDeviceModelIdentity::new(
@@ -880,7 +886,7 @@ mod tests {
             PortMatch::new(port, u16::MAX).unwrap(),
             IoDirection::Write,
         );
-        fixture_authorization(selector, owner_id, context.generation())
+        fixture_authorization(selector, owner_id, generation)
     }
 
     fn synthetic_machine() -> SmsMachine {
@@ -1516,6 +1522,28 @@ mod tests {
     }
 
     #[test]
+    fn production_resolver_uses_context_and_remains_fail_closed() {
+        let machine = synthetic_machine_with_context(
+            vec![0x00],
+            0,
+            Z80Registers::default(),
+            context_with_exact_test_device(),
+        );
+        let result = machine.resolve_io_write_authorization(
+            IoOperationId::new("sms1.psg.n02.tone0-volume-latch").unwrap(),
+            PortMatch::new(0x9F7F, u16::MAX).unwrap(),
+        );
+        assert_eq!(result, Err(AuthorizationError::Blocked));
+
+        let unknown_hardware_machine = synthetic_machine();
+        let unknown_result = unknown_hardware_machine.resolve_io_write_authorization(
+            IoOperationId::new("sms1.psg.n02.tone0-volume-latch").unwrap(),
+            PortMatch::new(0x9F7F, u16::MAX).unwrap(),
+        );
+        assert_eq!(unknown_result, Err(AuthorizationError::InvalidSelector));
+    }
+
+    #[test]
     fn mismatched_psg_fixture_authorization_is_rejected_before_t1() {
         let context = context_with_exact_test_device();
         let mut machine = synthetic_machine_with_context(
@@ -1549,6 +1577,29 @@ mod tests {
             }
         );
         assert_eq!(machine.current_time(), before_time);
+    }
+
+    #[test]
+    fn mismatched_psg_fixture_generation_is_rejected_before_t1() {
+        let context = context_with_exact_test_device();
+        let mut machine = synthetic_machine_with_context(
+            vec![0xED, 0x41],
+            0,
+            Z80Registers { bc: 0x9F7F, ..Z80Registers::default() },
+            context,
+        );
+        let authorization = n02_test_authorization_for_runtime(
+            context,
+            "sms1.psg.n02.tone0-volume-latch",
+            0x9F7F,
+            context.z80_owner(),
+            context.generation() + 1,
+        );
+        assert_eq!(
+            machine.set_test_io_commit_authorization(authorization),
+            Err(SmsMachineError::IoAuthorizationContextMismatch)
+        );
+        assert_eq!(machine.current_time(), MachineTime::ZERO);
     }
 
     #[test]
