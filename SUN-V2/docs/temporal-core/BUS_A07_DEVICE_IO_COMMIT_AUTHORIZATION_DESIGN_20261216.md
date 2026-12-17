@@ -261,7 +261,7 @@ A feature `test-fixtures` continua não-default e é ativada somente em dependê
 - A composição `sun-sms-machine` já mantém contexto imutável de profile/modelo/hardware/owner/generation. A PR #1794 adiciona a mediação de resolução por esse contexto; o mapa/decode SMS e a seleção de operação por evidência permanecem pendentes.
 - VDP/PSG continuam sem registros de produção; os escopos N02 aceitos não devem ser ampliados.
 - MAX_MARKERS=4, irreversibilidade por efeito e disposição de INT acknowledge continuam gaps independentes.
-- G2 permanece PARTIAL/OPEN; G3 permanece sem máquina SMS composta.
+- G2 permanece PARTIAL/OPEN; G3 permanece NOT CLOSED: a composição `sun-sms-machine` existe, mas ainda não há runtime SMS executável nem habilitação de I/O de produção.
 
 **Próxima unidade histórica substituída:** a resolução não será integrada ao coordinator. A ADR BUS-A07 selecionou `sun-device-contracts` como autoridade de operação e `sun-sms-machine` como composition root contextual. Nenhuma entrada de produção deve ser criada sem revisão de evidência e contexto SMS exato.
 
