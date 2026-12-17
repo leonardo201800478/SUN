@@ -1701,7 +1701,7 @@ mod tests {
             IoDirection::Write,
         );
         let wrong_model = IoCommitAuthorizationSelector::new(
-            context.profile(),
+            machine.context().profile(),
             SoftwareDeviceModelIdentity::new("sms1-other-model", 1, 1).unwrap(),
             machine.context().hardware(),
             IoOperationId::new("sms1.psg.n02.tone0-volume-latch").unwrap(),
@@ -1709,7 +1709,7 @@ mod tests {
             IoDirection::Write,
         );
         let wrong_device = IoCommitAuthorizationSelector::new(
-            context.profile(),
+            machine.context().profile(),
             model,
             DeviceIdentity::new("sms1-other", DeviceRevision::Exact(1)).unwrap(),
             IoOperationId::new("sms1.psg.n02.tone0-volume-latch").unwrap(),
@@ -1717,7 +1717,7 @@ mod tests {
             IoDirection::Write,
         );
         let wrong_port = IoCommitAuthorizationSelector::new(
-            context.profile(),
+            machine.context().profile(),
             model,
             machine.context().hardware(),
             IoOperationId::new("sms1.psg.n02.tone0-volume-latch").unwrap(),
