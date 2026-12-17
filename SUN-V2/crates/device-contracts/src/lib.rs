@@ -313,7 +313,9 @@ struct AuthorizationClaims {
 /// token by filling public fields. It is Copy so the exact same identity can be
 /// retained in a descriptor, retry state, and snapshot.
 ///
-/// Construction is restricted to the private reviewed registry.
+/// Construction is restricted to this crate's reviewed registry path. The
+/// supplied runtime identity is copied into the resulting capability only after
+/// the selector has matched a registry-owned operation/evidence record.
 ///
 /// ```compile_fail
 /// use sun_device_contracts::IoCommitAuthorization;
@@ -408,8 +410,10 @@ const PRODUCTION_REGISTRY: &[AuthorizationRecord] = &[];
 
 /// Resolve a selector only against the immutable, crate-owned production registry.
 ///
-/// Callers cannot supply evidence, a boundary, an owner, or a registry entry.
-/// Until a reviewed record is added here, every valid request fails closed.
+/// Callers cannot supply evidence, a boundary, or a registry entry. The runtime
+/// identity only binds a registry-authorized operation to the active machine;
+/// it is not compatibility evidence. Until a reviewed record is added here,
+/// every valid request fails closed.
 pub fn resolve_io_commit_authorization(
     selector: IoCommitAuthorizationSelector,
     runtime: IoCommitRuntimeIdentity,
@@ -432,6 +436,9 @@ fn validate_selector(selector: IoCommitAuthorizationSelector) -> Result<(), Auth
     if selector.profile.id.is_empty()
         || selector.profile.revision == 0
         || selector.profile.contract_version == 0
+        || selector.software_model.id.is_empty()
+        || selector.software_model.revision == 0
+        || selector.software_model.contract_revision == 0
         || selector.device.family.is_empty()
         || selector.device.revision == DeviceRevision::Unknown
         || matches!(selector.device.revision, DeviceRevision::Exact(0))
