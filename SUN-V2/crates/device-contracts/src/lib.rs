@@ -8,7 +8,7 @@
 //! profile, device revision, port scope, and evidence record are approved.
 //!
 //! The public selector is untrusted input. It is not an authorization.
-//! IoCommitAuthorization has private fields and no public constructor.
+//! IoCommitAuthorization and IoReadAuthorization have private fields and no public production constructors.
 
 use core::fmt;
 
@@ -323,6 +323,18 @@ impl HardwareIdentityRequirements {
             clock_profile: required[7],
             bios_state: required[8],
         }
+    }
+
+    const fn has_any_requirement(self) -> bool {
+        self.board_part_number
+            || self.board_revision
+            || self.silicon_revision
+            || self.io_asic_part_number
+            || self.vdp_part_number
+            || self.cpu_part_number
+            || self.region_video_standard
+            || self.clock_profile
+            || self.bios_state
     }
 
     pub const fn is_satisfied_by(self, identity: SmsHardwareProfileIdentity) -> bool {
@@ -686,9 +698,305 @@ impl IoCommitAuthorization {
             )
     }
 }
+/// Software-model sample boundary for an I/O read.
+///
+/// T3Inference is an inferred compatibility boundary only. It does not assert a
+/// physical T3 edge, /RD transition, device latch edge, or sub-T-state timing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum IoReadSampleBoundary {
+    T3Inference,
+}
+
+/// Stable identifier for one device-side effect caused by sampling an I/O read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct IoReadEffectId(&'static str);
+
+impl IoReadEffectId {
+    pub const fn new(value: &'static str) -> Option<Self> {
+        if value.is_empty() {
+            None
+        } else {
+            Some(Self(value))
+        }
+    }
+
+    pub const fn as_str(self) -> &'static str {
+        self.0
+    }
+}
+
+/// Device-state effect associated with the exact read operation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum IoReadEffectDisposition {
+    /// Sampling returns a value without mutating device state.
+    NoStateMutation,
+    /// Sampling performs this named effect and therefore requires staged commit.
+    StatefulSample { effect: IoReadEffectId },
+}
+
+/// Electrical bus-drive disposition, distinct from semantic known-bit masks.
+///
+/// The first implementation can authorize only a fully driven byte. A partial
+/// drive without a separately reviewed bus-resolution contract remains blocked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum IoReadDriveDisposition {
+    /// The device electrically drives all eight data bits for this operation.
+    FullByteDriven,
+    /// Some bits are undriven and no accepted resolver is bound to the contract.
+    PartialDriveUnresolved { driven_mask: u8 },
+}
+
+/// Operation-local read semantics bound into one authorization selector.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct IoReadOperationContract {
+    sample_boundary: IoReadSampleBoundary,
+    effect_disposition: IoReadEffectDisposition,
+    drive_disposition: IoReadDriveDisposition,
+}
+
+impl IoReadOperationContract {
+    pub const fn new(
+        sample_boundary: IoReadSampleBoundary,
+        effect_disposition: IoReadEffectDisposition,
+        drive_disposition: IoReadDriveDisposition,
+    ) -> Self {
+        Self {
+            sample_boundary,
+            effect_disposition,
+            drive_disposition,
+        }
+    }
+
+    pub const fn sample_boundary(self) -> IoReadSampleBoundary {
+        self.sample_boundary
+    }
+
+    pub const fn effect_disposition(self) -> IoReadEffectDisposition {
+        self.effect_disposition
+    }
+
+    pub const fn drive_disposition(self) -> IoReadDriveDisposition {
+        self.drive_disposition
+    }
+}
+
+/// Untrusted lookup request for one exact I/O read operation.
+///
+/// This selector is not an authorization. Production admission requires a
+/// matching record in this crate's private read registry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct IoReadAuthorizationSelector {
+    profile: ProfileIdentity,
+    software_model: SoftwareDeviceModelIdentity,
+    device: DeviceIdentity,
+    sms_hardware_profile: Option<SmsHardwareProfileIdentity>,
+    hardware_requirements: Option<HardwareIdentityRequirements>,
+    operation: IoOperationId,
+    port: PortMatch,
+    contract: IoReadOperationContract,
+}
+
+impl IoReadAuthorizationSelector {
+    pub const fn new(
+        profile: ProfileIdentity,
+        software_model: SoftwareDeviceModelIdentity,
+        device: DeviceIdentity,
+        operation: IoOperationId,
+        port: PortMatch,
+        contract: IoReadOperationContract,
+    ) -> Self {
+        Self {
+            profile,
+            software_model,
+            device,
+            sms_hardware_profile: None,
+            hardware_requirements: None,
+            operation,
+            port,
+            contract,
+        }
+    }
+
+    /// Attach the structured physical identity and exact fields required by
+    /// this operation. Missing required fields remain inadmissible.
+    pub const fn with_sms_hardware_profile(
+        mut self,
+        identity: SmsHardwareProfileIdentity,
+        requirements: HardwareIdentityRequirements,
+    ) -> Self {
+        self.sms_hardware_profile = Some(identity);
+        self.hardware_requirements = Some(requirements);
+        self
+    }
+
+    pub const fn profile(self) -> ProfileIdentity {
+        self.profile
+    }
+
+    pub const fn software_model(self) -> SoftwareDeviceModelIdentity {
+        self.software_model
+    }
+
+    pub const fn device(self) -> DeviceIdentity {
+        self.device
+    }
+
+    pub const fn sms_hardware_profile(self) -> Option<SmsHardwareProfileIdentity> {
+        self.sms_hardware_profile
+    }
+
+    pub const fn hardware_requirements(self) -> Option<HardwareIdentityRequirements> {
+        self.hardware_requirements
+    }
+
+    pub const fn operation(self) -> IoOperationId {
+        self.operation
+    }
+
+    pub const fn port(self) -> PortMatch {
+        self.port
+    }
+
+    pub const fn operation_contract(self) -> IoReadOperationContract {
+        self.contract
+    }
+
+    pub const fn sample_boundary(self) -> IoReadSampleBoundary {
+        self.contract.sample_boundary()
+    }
+
+    pub const fn effect_disposition(self) -> IoReadEffectDisposition {
+        self.contract.effect_disposition()
+    }
+
+    pub const fn drive_disposition(self) -> IoReadDriveDisposition {
+        self.contract.drive_disposition()
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct IoReadAuthorizationRecord {
+    selector: IoReadAuthorizationSelector,
+    evidence: EvidenceIdentity,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct IoReadAuthorizationClaims {
+    selector: IoReadAuthorizationSelector,
+    evidence: EvidenceIdentity,
+    runtime: IoCommitRuntimeIdentity,
+}
+
+/// Opaque proof of one exact, registry-resolved I/O read authorization.
+///
+/// It is Copy so the same identity can be retained in a transaction descriptor,
+/// retry state, and snapshot. It is distinct from IoCommitAuthorization and
+/// cannot authorize a write.
+///
+/// Construction is restricted to this crate's reviewed registry path.
+///
+/// ```compile_fail
+/// use sun_device_contracts::IoReadAuthorization;
+/// let _forged = IoReadAuthorization { claims: todo!() };
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct IoReadAuthorization {
+    claims: IoReadAuthorizationClaims,
+}
+
+impl IoReadAuthorization {
+    pub const fn profile(self) -> ProfileIdentity {
+        self.claims.selector.profile
+    }
+
+    pub const fn software_model(self) -> SoftwareDeviceModelIdentity {
+        self.claims.selector.software_model
+    }
+
+    pub const fn device(self) -> DeviceIdentity {
+        self.claims.selector.device
+    }
+
+    pub const fn operation(self) -> IoOperationId {
+        self.claims.selector.operation
+    }
+
+    pub const fn port(self) -> PortMatch {
+        self.claims.selector.port
+    }
+
+    pub const fn sample_boundary(self) -> IoReadSampleBoundary {
+        self.claims.selector.contract.sample_boundary()
+    }
+
+    pub const fn effect_disposition(self) -> IoReadEffectDisposition {
+        self.claims.selector.contract.effect_disposition()
+    }
+
+    pub const fn drive_disposition(self) -> IoReadDriveDisposition {
+        self.claims.selector.contract.drive_disposition()
+    }
+
+    pub const fn evidence_class(self) -> EvidenceClass {
+        self.claims.evidence.class
+    }
+
+    pub const fn evidence_review_disposition(self) -> EvidenceReviewDisposition {
+        self.claims.evidence.review
+    }
+
+    pub const fn evidence_digest(self) -> [u8; 32] {
+        self.claims.evidence.digest
+    }
+
+    pub const fn evidence_source_locator(self) -> &'static str {
+        self.claims.evidence.source_locator
+    }
+
+    pub const fn evidence_source_revision(self) -> &'static str {
+        self.claims.evidence.source_revision
+    }
+
+    pub const fn observation_scenario(self) -> Option<&'static str> {
+        self.claims.evidence.observation_scenario
+    }
+
+    pub const fn owner_id(self) -> u64 {
+        self.claims.runtime.owner_id()
+    }
+
+    pub const fn generation(self) -> u64 {
+        self.claims.runtime.generation()
+    }
+
+    /// Check the exact port and the only currently representable sample
+    /// boundary/drive combination that can authorize a byte read.
+    pub const fn authorizes_port_read(self, port_address: u16) -> bool {
+        self.claims.selector.port.matches(port_address)
+            && matches!(
+                self.claims.selector.contract.sample_boundary,
+                IoReadSampleBoundary::T3Inference
+            )
+            && matches!(
+                self.claims.selector.contract.drive_disposition,
+                IoReadDriveDisposition::FullByteDriven
+            )
+    }
+
+    pub const fn sms_hardware_profile(self) -> Option<SmsHardwareProfileIdentity> {
+        self.claims.selector.sms_hardware_profile
+    }
+
+    pub const fn hardware_requirements(self) -> Option<HardwareIdentityRequirements> {
+        self.claims.selector.hardware_requirements
+    }
+}
 
 /// Private and intentionally empty: no production SMS operation is authorized.
 const PRODUCTION_REGISTRY: &[AuthorizationRecord] = &[];
+
+/// Private and intentionally empty: no production SMS I/O read is authorized.
+const PRODUCTION_READ_REGISTRY: &[IoReadAuthorizationRecord] = &[];
 
 /// Resolve a selector only against the immutable, crate-owned production registry.
 ///
@@ -722,6 +1030,86 @@ pub fn resolve_io_commit_authorization(
         runtime,
     )
 }
+/// Resolve a read selector only against the immutable, crate-owned production registry.
+///
+/// Callers cannot supply evidence or registry records. The runtime identity only
+/// binds an already reviewed operation to the active machine instance. Until a
+/// reviewed read record exists, every valid request fails closed.
+pub fn resolve_io_read_authorization(
+    selector: IoReadAuthorizationSelector,
+    runtime: IoCommitRuntimeIdentity,
+) -> Result<IoReadAuthorization, AuthorizationError> {
+    validate_io_read_selector(selector)?;
+    let (Some(hardware), Some(requirements)) = (
+        selector.sms_hardware_profile,
+        selector.hardware_requirements,
+    ) else {
+        return Err(AuthorizationError::Blocked);
+    };
+    if !requirements.is_satisfied_by(hardware) {
+        return Err(AuthorizationError::Blocked);
+    }
+    let record = PRODUCTION_READ_REGISTRY
+        .iter()
+        .find(|record| record.selector == selector)
+        .ok_or(AuthorizationError::Blocked)?;
+    build_io_read_authorization(record.selector, record.evidence, runtime)
+}
+
+fn validate_io_read_selector(
+    selector: IoReadAuthorizationSelector,
+) -> Result<(), AuthorizationError> {
+    if selector.profile.id.is_empty()
+        || selector.profile.revision == 0
+        || selector.profile.contract_version == 0
+        || selector.software_model.id.is_empty()
+        || selector.software_model.revision == 0
+        || selector.software_model.contract_revision == 0
+        || selector.device.family.is_empty()
+        || selector.device.revision == DeviceRevision::Unknown
+        || matches!(selector.device.revision, DeviceRevision::Exact(0))
+        || selector.operation.0.is_empty()
+        || selector.port.mask == 0
+        || selector.port.value & !selector.port.mask != 0
+        || matches!(
+            selector.hardware_requirements,
+            Some(requirements) if !requirements.has_any_requirement()
+        )
+        || matches!(
+            selector.contract.effect_disposition(),
+            IoReadEffectDisposition::StatefulSample { effect } if effect.0.is_empty()
+        )
+    {
+        return Err(AuthorizationError::InvalidSelector);
+    }
+
+    match selector.contract.drive_disposition() {
+        IoReadDriveDisposition::FullByteDriven => Ok(()),
+        IoReadDriveDisposition::PartialDriveUnresolved { driven_mask } => {
+            if driven_mask == 0 || driven_mask == u8::MAX {
+                Err(AuthorizationError::InvalidSelector)
+            } else {
+                Err(AuthorizationError::Blocked)
+            }
+        }
+    }
+}
+
+fn build_io_read_authorization(
+    selector: IoReadAuthorizationSelector,
+    evidence: EvidenceIdentity,
+    runtime: IoCommitRuntimeIdentity,
+) -> Result<IoReadAuthorization, AuthorizationError> {
+    validate_io_read_selector(selector)?;
+    validate_evidence_identity(evidence)?;
+    Ok(IoReadAuthorization {
+        claims: IoReadAuthorizationClaims {
+            selector,
+            evidence,
+            runtime,
+        },
+    })
+}
 
 fn validate_selector(selector: IoCommitAuthorizationSelector) -> Result<(), AuthorizationError> {
     if selector.profile.id.is_empty()
@@ -743,14 +1131,7 @@ fn validate_selector(selector: IoCommitAuthorizationSelector) -> Result<(), Auth
     Ok(())
 }
 
-fn build_authorization(
-    selector: IoCommitAuthorizationSelector,
-    evidence: EvidenceIdentity,
-    boundary: CompatibilityBoundary,
-    rendezvous: IoCommitRendezvous,
-    runtime: IoCommitRuntimeIdentity,
-) -> Result<IoCommitAuthorization, AuthorizationError> {
-    validate_selector(selector)?;
+fn validate_evidence_identity(evidence: EvidenceIdentity) -> Result<(), AuthorizationError> {
     if evidence.review != EvidenceReviewDisposition::Accepted
         || evidence.digest.iter().all(|byte| *byte == 0)
         || evidence.source_locator.is_empty()
@@ -769,6 +1150,18 @@ fn build_authorization(
             return Err(AuthorizationError::EvidenceNotAccepted);
         }
     }
+    Ok(())
+}
+
+fn build_authorization(
+    selector: IoCommitAuthorizationSelector,
+    evidence: EvidenceIdentity,
+    boundary: CompatibilityBoundary,
+    rendezvous: IoCommitRendezvous,
+    runtime: IoCommitRuntimeIdentity,
+) -> Result<IoCommitAuthorization, AuthorizationError> {
+    validate_selector(selector)?;
+    validate_evidence_identity(evidence)?;
     Ok(IoCommitAuthorization {
         claims: AuthorizationClaims {
             selector,
@@ -791,7 +1184,6 @@ pub struct TestEvidence {
     pub source_revision: &'static str,
     pub observation_scenario: Option<&'static str>,
 }
-
 #[cfg(any(test, feature = "test-fixtures"))]
 impl IoCommitAuthorization {
     /// Create a synthetic token for unit/integration tests only.
@@ -813,6 +1205,30 @@ impl IoCommitAuthorization {
             },
             CompatibilityBoundary::CompletedIoWriteOperation,
             IoCommitRendezvous::CpuBridgeCompletion,
+            runtime,
+        )
+    }
+}
+
+#[cfg(any(test, feature = "test-fixtures"))]
+impl IoReadAuthorization {
+    /// Create a synthetic read token for tests only.
+    /// Do not enable test-fixtures in production dependency graphs.
+    pub fn test_fixture(
+        selector: IoReadAuthorizationSelector,
+        evidence: TestEvidence,
+        runtime: IoCommitRuntimeIdentity,
+    ) -> Result<Self, AuthorizationError> {
+        build_io_read_authorization(
+            selector,
+            EvidenceIdentity {
+                digest: evidence.digest,
+                class: evidence.class,
+                review: EvidenceReviewDisposition::Accepted,
+                source_locator: evidence.source_locator,
+                source_revision: evidence.source_revision,
+                observation_scenario: evidence.observation_scenario,
+            },
             runtime,
         )
     }
@@ -1003,6 +1419,172 @@ mod tests {
             Err(AuthorizationError::EvidenceNotAccepted)
         );
     }
+
+    fn read_selector() -> IoReadAuthorizationSelector {
+        IoReadAuthorizationSelector::new(
+            ProfileIdentity::new("sms1-read-test-profile", 1, 1).unwrap(),
+            SoftwareDeviceModelIdentity::new("sms1-read-test-model", 1, 1).unwrap(),
+            DeviceIdentity::new("sms-vdp-read-test-double", DeviceRevision::Exact(1)).unwrap(),
+            IoOperationId::new("vdp-read-test-operation").unwrap(),
+            PortMatch::new(0x00bf, 0xffff).unwrap(),
+            IoReadOperationContract::new(
+                IoReadSampleBoundary::T3Inference,
+                IoReadEffectDisposition::NoStateMutation,
+                IoReadDriveDisposition::FullByteDriven,
+            ),
+        )
+    }
+
+    #[test]
+    fn io_read_fixture_binds_exact_port_boundary_drive_and_runtime() {
+        let token = IoReadAuthorization::test_fixture(
+            read_selector(),
+            TestEvidence {
+                digest: [0x6B; 32],
+                class: EvidenceClass::Observation,
+                source_locator: "test://fixture/io-read",
+                source_revision: "fixture-read-rev-1",
+                observation_scenario: Some("single-byte-read"),
+            },
+            IoCommitRuntimeIdentity::new(12, 3).unwrap(),
+        )
+        .unwrap();
+
+        assert!(token.authorizes_port_read(0x00bf));
+        assert!(!token.authorizes_port_read(0x00be));
+        assert_eq!(token.sample_boundary(), IoReadSampleBoundary::T3Inference);
+        assert_eq!(
+            token.effect_disposition(),
+            IoReadEffectDisposition::NoStateMutation
+        );
+        assert_eq!(
+            token.drive_disposition(),
+            IoReadDriveDisposition::FullByteDriven
+        );
+        assert_eq!(token.owner_id(), 12);
+        assert_eq!(token.generation(), 3);
+        assert_eq!(token.evidence_class(), EvidenceClass::Observation);
+        assert_eq!(
+            token.evidence_review_disposition(),
+            EvidenceReviewDisposition::Accepted
+        );
+    }
+
+    #[test]
+    fn production_read_registry_is_empty_and_fails_closed() {
+        assert!(PRODUCTION_READ_REGISTRY.is_empty());
+        let request = read_selector().with_sms_hardware_profile(
+            hardware_profile(),
+            HardwareIdentityRequirements::new([
+                true, true, false, true, true, false, true, false, false,
+            ]),
+        );
+        assert_eq!(
+            resolve_io_read_authorization(request, IoCommitRuntimeIdentity::new(1, 1).unwrap()),
+            Err(AuthorizationError::Blocked)
+        );
+    }
+
+    #[test]
+    fn empty_hardware_requirements_are_invalid_for_read() {
+        let request = read_selector().with_sms_hardware_profile(
+            hardware_profile(),
+            HardwareIdentityRequirements::new([false; 9]),
+        );
+        assert_eq!(
+            validate_io_read_selector(request),
+            Err(AuthorizationError::InvalidSelector)
+        );
+    }
+
+    #[test]
+    fn unresolved_partial_drive_cannot_issue_read_authorization() {
+        let mut request = read_selector();
+        request.contract.drive_disposition =
+            IoReadDriveDisposition::PartialDriveUnresolved { driven_mask: 0xe0 };
+        assert_eq!(
+            validate_io_read_selector(request),
+            Err(AuthorizationError::Blocked)
+        );
+    }
+
+    #[test]
+    fn malformed_partial_drive_masks_are_invalid() {
+        for driven_mask in [0, u8::MAX] {
+            let mut request = read_selector();
+            request.contract.drive_disposition =
+                IoReadDriveDisposition::PartialDriveUnresolved { driven_mask };
+            assert_eq!(
+                validate_io_read_selector(request),
+                Err(AuthorizationError::InvalidSelector)
+            );
+        }
+    }
+
+    #[test]
+    fn stateful_read_requires_a_named_effect() {
+        assert!(IoReadEffectId::new("").is_none());
+        let mut request = read_selector();
+        request.contract.effect_disposition = IoReadEffectDisposition::StatefulSample {
+            effect: IoReadEffectId::new("status-read-ack-fixture").unwrap(),
+        };
+        assert_eq!(validate_io_read_selector(request), Ok(()));
+        assert_eq!(
+            request.effect_disposition(),
+            IoReadEffectDisposition::StatefulSample {
+                effect: IoReadEffectId::new("status-read-ack-fixture").unwrap()
+            }
+        );
+    }
+
+    #[test]
+    fn unknown_read_device_revision_is_not_a_wildcard() {
+        let mut request = read_selector();
+        request.device =
+            DeviceIdentity::new("sms-vdp-read-test-double", DeviceRevision::Unknown).unwrap();
+        assert_eq!(
+            validate_io_read_selector(request),
+            Err(AuthorizationError::InvalidSelector)
+        );
+    }
+
+    #[test]
+    fn read_authorization_rejects_hypothesis_unknown_and_unreviewed_evidence() {
+        for class in [EvidenceClass::Hypothesis, EvidenceClass::Unknown] {
+            assert_eq!(
+                build_io_read_authorization(
+                    read_selector(),
+                    evidence(class, None),
+                    IoCommitRuntimeIdentity::new(1, 1).unwrap()
+                ),
+                Err(AuthorizationError::EvidenceNotAccepted)
+            );
+        }
+
+        let mut pending = evidence(EvidenceClass::Fact, None);
+        pending.review = EvidenceReviewDisposition::Pending;
+        assert_eq!(
+            build_io_read_authorization(
+                read_selector(),
+                pending,
+                IoCommitRuntimeIdentity::new(1, 1).unwrap()
+            ),
+            Err(AuthorizationError::EvidenceNotAccepted)
+        );
+    }
+
+    #[test]
+    fn read_observation_requires_a_named_scenario() {
+        assert_eq!(
+            build_io_read_authorization(
+                read_selector(),
+                evidence(EvidenceClass::Observation, None),
+                IoCommitRuntimeIdentity::new(1, 1).unwrap()
+            ),
+            Err(AuthorizationError::EvidenceNotAccepted)
+        );
+    }
+
     fn field(value: &'static str) -> HardwareFieldValue {
         HardwareFieldValue::known(
             value,
