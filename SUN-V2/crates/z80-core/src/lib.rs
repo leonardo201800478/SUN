@@ -4753,6 +4753,13 @@ mod tests {
             restored.next_action(),
             Ok(Z80Action::InstructionBoundary { opcode: 0x88 })
         );
+
+        let mut boundary_restored = Z80::restore(restored.snapshot()).unwrap();
+        assert_eq!(boundary_restored.snapshot(), restored.snapshot());
+        assert_eq!(
+            boundary_restored.acknowledge_instruction_boundary(),
+            Ok(0x88)
+        );
     }
 
     fn architectural_state_fixture() -> Z80ArchitecturalState {
