@@ -166,13 +166,8 @@ impl SmsMachineContextAuthority {
         let generation = self
             .next_generation
             .ok_or(ContextError::GenerationExhausted)?;
-        let context = SmsMachineContext::new(
-            profile,
-            device_model,
-            hardware,
-            self.z80_owner,
-            generation,
-        )?;
+        let context =
+            SmsMachineContext::new(profile, device_model, hardware, self.z80_owner, generation)?;
         self.next_generation = generation.checked_add(1);
         Ok(context)
     }
