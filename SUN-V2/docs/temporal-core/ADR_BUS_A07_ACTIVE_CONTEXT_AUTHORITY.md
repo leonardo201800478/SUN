@@ -1,9 +1,9 @@
 # ADR BUS-A07 — autoridade de admissão I/O vinculada ao contexto SMS ativo
 
-**Status:** PROPOSED — requer aceitação explícita do responsável  
-**Data:** 2026-12-16  
-**Baseline:** `main` em `3d31e40b0ddc4ea98f0fe6476d0d13be2a805321`  
-**Escopo:** autoridade, identidade do owner, generation e admissão de operações I/O software-visible do SMS  
+**Status:** ACCEPTED BY OWNER — implementation remains gated
+**Data:** 2026-12-16
+**Baseline:** `main` em `3d31e40b0ddc4ea98f0fe6476d0d13be2a805321`
+**Escopo:** autoridade, identidade do owner, generation e admissão de operações I/O software-visible do SMS
 **Relacionados:** BUS-A07; R5 Modelo F; execução serial; `BUS_A07_ACTIVE_SMS_CONTEXT_AUTHORITY_AUDIT_20261216.md`; `BUS_A07_DEVICE_IO_COMMIT_AUTHORIZATION_DESIGN_20261216.md`
 
 > Esta ADR decide a propriedade da autorização de I/O. Ela não aprova entradas de produção, não habilita decoder SMS, não seleciona edge física e não altera os UNKNOWNs de hardware. Até a implementação e validação dos gates posteriores, production `IoRead` e `IoWrite` permanecem `BlockUnresolved`.
@@ -190,7 +190,11 @@ Se a implementação exigir que bus-core conheça tipos do coordinator ou que co
 - [ ] Somente as duas operações PSG N02 podem ser consideradas no primeiro incremento; VDP permanece etapa separada.
 - [ ] `cargo fmt`, Clippy `-D warnings`, testes do workspace, Release, `git diff --check`, revisão técnica e checks aplicáveis passam no HEAD exato. SKIPPED não é PASS.
 
-## 10. Estado após esta proposta
+## 10. Aceitação do responsável
+
+Em 2026-12-17, após a apresentação explícita das alternativas A/B/C e da recomendação C, o responsável instruiu **“prossiga”**. Esta instrução é registrada como aceitação da alternativa C e das definições de owner/generation desta ADR. A aceitação autoriza continuar o trabalho de implementação em branches/PRs; não autoriza merge sem checks PASS, criação de entradas no registry de produção, nem habilitação de I/O. Os limites fail-closed e os critérios de aceitação da seção 9 permanecem normativos.
+
+## 11. Estado após esta proposta
 
 **Esta ADR é PROPOSTA, não aceita.** Até aceitação explícita e implementação validada:
 - production BUS-A07 registry permanece vazio;
