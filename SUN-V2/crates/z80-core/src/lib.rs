@@ -4893,8 +4893,7 @@ mod tests {
         );
 
         let mut invalid_purpose_snapshot = snapshot;
-        let Z80ExecutionSnapshot::MemoryRead(read_state) =
-            &mut invalid_purpose_snapshot.execution
+        let Z80ExecutionSnapshot::MemoryRead(read_state) = &mut invalid_purpose_snapshot.execution
         else {
             panic!("expected immediate ALU memory-read snapshot");
         };
