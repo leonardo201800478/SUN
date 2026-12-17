@@ -4912,9 +4912,7 @@ mod tests {
         uninterrupted
             .complete_memory_read_tstate(release_wait)
             .unwrap();
-        restored
-            .complete_memory_read_tstate(release_wait)
-            .unwrap();
+        restored.complete_memory_read_tstate(release_wait).unwrap();
         assert_eq!(restored.snapshot(), uninterrupted.snapshot());
         assert_eq!(restored.next_action(), uninterrupted.next_action());
 
