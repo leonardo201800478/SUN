@@ -1,3 +1,13 @@
+> **ATUALIZAÇÃO OPERACIONAL — 17/12/2026, pós-PR #1829:** `main` = `50c420e3aa7ade81f05adec865241bde15ed183c` (merge squash de #1829). A PR #1829 implementou ALU-8 imediato C6/CE/D6/DE/E6/EE/F6/FE e snapshot v2; CI da PR #14880 e R4 bus probes #180 SUCCESS no HEAD exato `508baaa1a28f79c7649c4f476f114f87772c867d`. A consulta não encontrou workflow pós-merge `push` para o merge SHA; não declarar CI pós-merge PASS.
+>
+> **PR #1830 — ALU-8 fonte (HL):** OPEN, branch `feat/z80-alu8-hl-source-20261217`, último HEAD observado `6a6f927289d90a66d87ade689a25d2c1c0784df2`. Implementa somente ADD/ADC/SUB/SBC/AND/XOR/OR/CP com fonte `(HL)` (`86/8E/96/9E/A6/AE/B6/BE`) usando M1 + MemoryRead existente; A/F mudam somente no sample T3. Caminho nominal 7T; WAIT reutiliza o contrato atual. Snapshot passa a v3 e rejeita v1/v2. `MemoryReadT3` permanece INFERENCE. INC/DEC `(HL)` continua bloqueado e será outra fatia read-modify-write.
+>
+> **Validação #1830:** revisão técnica manual registrada como COMMENT, sem finding bloqueador; não é aprovação independente. A automação Codex review falhou por limite de uso. Até a última consulta, não havia runs/status checks associados ao HEAD #1830; portanto CI, fmt, Clippy, testes, Release e probes ainda NÃO estão validados neste HEAD. Não fazer merge até checks aplicáveis PASS no SHA exato e revisão formal disponível. Ausência de check e SKIPPED não são PASS.
+>
+> **Limites e gates preservados:** nenhum código CHRONOS, adapter, SMS machine, VDP, PSG ou I/O de produção alterado; `BlockUnresolved` intacto; UNKNOWNs não promovidos; ROM/BIOS não versionadas. R5 / Modelo F aprovado; G0 PASS; G1 DEFERRED; G2 PARTIAL/OPEN; G3 em andamento, sem runtime SMS jogável; G4–G7 NOT RUN. SG-1000 somente após estabilização SMS.
+>
+> ---
+>
 > **ATUALIZAÇÃO OPERACIONAL — 17/12/2026, pós-PR #1825, #1827 e #1828:** baseline funcional de `main` após #1828 e antes desta atualização documental = `fe90448609ef1925ee4ac505b4d7c8fadf585da4`.
 >
 > **PR #1825 — Z80-ARCH-001:** MERGED por squash em `c3204e3a1b0b0e42b3ed590ee6fbfc33a3640e61`; HEAD validado `7ae45771678ee5496720d4364a43eb40c1e2ca19`. CI pós-merge [#14851](https://github.com/leonardo201800478/SUN/actions/runs/50105101023) SUCCESS no merge SHA exato. Formatação, Clippy `-D warnings`, testes workspace, Release, change impact, documentação, pacote R3 e quality aggregate = PASS. V1 isolation e suites CHRONOS/ROM não relacionadas foram SKIPPED por não aplicabilidade; não são PASS.
