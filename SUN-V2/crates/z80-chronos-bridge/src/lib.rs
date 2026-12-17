@@ -1699,21 +1699,10 @@ mod tests {
             t3.action(),
             Z80Action::IoRead(pins) if pins.phase == IoCyclePhase::T3 && pins.data_sample
         ));
-        let effects = Cell::new(0_u8);
-        let sample = bridge
-            .sample_read_with(t3, || {
-                effects.set(effects.get() + 1);
-                0x5A
-            })
-            .unwrap();
-        let retry = bridge
-            .sample_read_with(t3, || {
-                effects.set(effects.get() + 1);
-                0xEE
-            })
-            .unwrap();
+        let sample = bridge.sample_read(t3, 0x5A).unwrap();
+        let retry = bridge.sample_read(t3, 0xEE).unwrap();
         assert_eq!(sample, retry);
-        assert_eq!(effects.get(), 1);
+        assert_eq!(sample.value(), 0x5A);
         bridge
             .complete_grant(
                 t3,
@@ -1730,6 +1719,52 @@ mod tests {
         assert_eq!(bridge.clock().total_cycles(), 11);
         assert_eq!(bridge.current_time(), MachineTime::from_ticks(33));
         assert!(!bridge.adapter().has_pending_transaction());
+    }
+
+    #[test]
+    fn io_read_without_matching_capability_blocks_before_plan_or_clock_mutation() {
+        let mut bridge = bridge(1, 3);
+        bridge.begin_instruction().unwrap();
+        execute_m1(&mut bridge, 0xDB);
+        execute_immediate_operand(&mut bridge, 0xBE);
+        let action = bridge.cpu().next_action().unwrap();
+        let port_address = match action {
+            Z80Action::IoRead(pins) if pins.phase == IoCyclePhase::T1 => pins.port_address,
+            other => panic!("expected IoRead T1, got {other:?}"),
+        };
+        let before_time = bridge.current_time();
+        let before_cycles = bridge.clock().total_cycles();
+        let before_adapter = bridge.adapter().snapshot();
+
+        assert_eq!(
+            bridge.grant_next_tstate(MachineTime::from_ticks(u128::MAX)),
+            Ok(GrantDecision::BlockedIoReadAuthorization { port_address })
+        );
+        assert_eq!(bridge.current_time(), before_time);
+        assert_eq!(bridge.clock().total_cycles(), before_cycles);
+        assert_eq!(bridge.adapter().snapshot(), before_adapter);
+        assert_eq!(bridge.cpu().next_action().unwrap(), action);
+        assert!(!bridge.is_faulted());
+
+        let identity = bridge.adapter().snapshot();
+        let mismatched = io_read_authorization(
+            identity.owner,
+            identity.generation,
+            port_address ^ 1,
+            IoReadEffectDisposition::NoStateMutation,
+        );
+        assert_eq!(
+            bridge.grant_next_tstate_with_io_read_authorization(
+                AdvanceConstraints::new(MachineTime::from_ticks(u128::MAX)),
+                Some(mismatched),
+            ),
+            Ok(GrantDecision::BlockedIoReadAuthorization { port_address })
+        );
+        assert_eq!(bridge.current_time(), before_time);
+        assert_eq!(bridge.clock().total_cycles(), before_cycles);
+        assert_eq!(bridge.adapter().snapshot(), before_adapter);
+        assert_eq!(bridge.cpu().next_action().unwrap(), action);
+        assert!(!bridge.is_faulted());
     }
 
     #[test]
