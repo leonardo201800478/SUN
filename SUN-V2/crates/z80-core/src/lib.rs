@@ -5,6 +5,7 @@
 //! The CPU never advances machine time. CHRONOS grants local T-states and the
 //! bus adapter supplies typed WAIT observations and sampled bus values at declared edges.
 
+mod alu8;
 mod architectural_state;
 
 pub use architectural_state::{
@@ -12,6 +13,7 @@ pub use architectural_state::{
     Z80InterruptMode,
 };
 
+use alu8::{Alu8Operation, apply_accumulator, decrement, increment};
 use sun_bus_core::{
     BusBoundary, BusSample, CommitReceipt, TransactionKey, WaitBoundary, WaitObservation,
     WaitSource,
@@ -748,7 +750,7 @@ impl Z80 {
     /// unchanged, but the granted common-time interval has already elapsed: the
     /// coordinator must stop/fault the machine and must not replay that grant.
     /// The opcode is sampled only at T3; PC/R are committed at T4.
-    /// Register-register LD r,r' commits its transfer at M1 T4 without a memory M-cycle.
+    /// Register-register LD, documented ALU register-source, and INC/DEC register forms commit at M1 T4 without an additional memory M-cycle.
     /// Implemented instructions remain an explicit subset; unsupported opcodes fault.
     pub fn complete_m1_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
         let Execution::M1(mut m1) = self.execution else {
@@ -886,6 +888,39 @@ impl Z80 {
                         opcode,
                         address: m1.address,
                     });
+                }
+
+                if let Some((operation, source)) = alu8_register_operation(opcode) {
+                    let operand = self.registers.read_register8(source);
+                    let result = apply_accumulator(
+                        operation,
+                        self.registers.a,
+                        self.architectural_state.f,
+                        operand,
+                    );
+                    if let Some(accumulator) = result.accumulator {
+                        self.registers.a = accumulator;
+                    }
+                    self.architectural_state.f = result.flags;
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::InstructionBoundary { opcode };
+                    return Ok(());
+                }
+
+                if let Some((register, is_increment)) = inc_dec_register_operation(opcode) {
+                    let value = self.registers.read_register8(register);
+                    let (result, flags) = if is_increment {
+                        increment(value, self.architectural_state.f)
+                    } else {
+                        decrement(value, self.architectural_state.f)
+                    };
+                    self.registers.write_register8(register, result);
+                    self.architectural_state.f = flags;
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::InstructionBoundary { opcode };
+                    return Ok(());
                 }
 
                 if opcode == 0xDB || opcode == 0xD3 {
@@ -2053,7 +2088,9 @@ impl Z80 {
                     || opcode == 0x6E
                     || opcode == 0xDB
                     || opcode == 0xD3
-                    || register_transfer_fields(opcode).is_some() =>
+                    || register_transfer_fields(opcode).is_some()
+                    || alu8_register_operation(opcode).is_some()
+                    || inc_dec_register_operation(opcode).is_some() =>
             {
                 Execution::InstructionBoundary { opcode }
             }
@@ -2069,6 +2106,37 @@ impl Z80 {
             execution,
         })
     }
+}
+
+fn alu8_register_operation(opcode: u8) -> Option<(Alu8Operation, Z80Register8)> {
+    if !(0x80..=0xBF).contains(&opcode) {
+        return None;
+    }
+
+    let operation = match (opcode >> 3) & 0x07 {
+        0 => Alu8Operation::Add,
+        1 => Alu8Operation::Adc,
+        2 => Alu8Operation::Sub,
+        3 => Alu8Operation::Sbc,
+        4 => Alu8Operation::And,
+        5 => Alu8Operation::Xor,
+        6 => Alu8Operation::Or,
+        7 => Alu8Operation::Compare,
+        _ => return None,
+    };
+    let source = Z80Register8::from_opcode_field(opcode & 0x07)?;
+    Some((operation, source))
+}
+
+fn inc_dec_register_operation(opcode: u8) -> Option<(Z80Register8, bool)> {
+    let is_increment = opcode & 0xC7 == 0x04;
+    let is_decrement = opcode & 0xC7 == 0x05;
+    if !is_increment && !is_decrement {
+        return None;
+    }
+
+    let register = Z80Register8::from_opcode_field((opcode >> 3) & 0x07)?;
+    Some((register, is_increment))
 }
 
 fn register_transfer_fields(opcode: u8) -> Option<(Z80Register8, Z80Register8)> {
@@ -2388,6 +2456,24 @@ mod tests {
             io_sample: None,
             io_commit: None,
         }
+    }
+
+    fn execute_single_m1_register_instruction(cpu: &mut Z80, opcode_byte: u8) {
+        let id = cpu.begin_instruction().unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_m1_tstate(wait(id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
+        cpu.complete_m1_tstate(opcode(id, opcode_byte)).unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        assert_eq!(
+            cpu.next_action().unwrap(),
+            Z80Action::InstructionBoundary {
+                opcode: opcode_byte
+            }
+        );
+        assert_eq!(cpu.registers().pc, 1);
+        assert_eq!(cpu.registers().r, 1);
+        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
     }
 
     fn io_read_authorization(
@@ -4511,6 +4597,169 @@ mod tests {
             );
             assert_eq!(restored.acknowledge_instruction_boundary(), Ok(opcode_byte));
         }
+    }
+
+    #[test]
+    fn register_alu_families_update_accumulator_and_documented_flags() {
+        let cases: [(u8, u8, u8, u8, u8, u8); 8] = [
+            (0x80, 0x7F, 0x01, 0x28, 0x80, 0xBC),
+            (0x88, 0x7F, 0x00, 0x29, 0x80, 0xBC),
+            (0x90, 0x80, 0x01, 0x28, 0x7F, 0x3E),
+            (0x98, 0x00, 0x00, 0x29, 0xFF, 0xBB),
+            (0xA0, 0xF0, 0x0F, 0x28, 0x00, 0x7C),
+            (0xA8, 0x0F, 0x03, 0x28, 0x0C, 0x2C),
+            (0xB0, 0x01, 0x02, 0x28, 0x03, 0x2C),
+            (0xB8, 0x10, 0x20, 0x28, 0x10, 0xAB),
+        ];
+
+        for (opcode_byte, accumulator, operand, initial_flags, expected_a, expected_f) in cases {
+            let mut cpu = Z80::new_with_architectural_state(
+                Z80Registers {
+                    a: accumulator,
+                    bc: u16::from(operand) << 8,
+                    ..Z80Registers::default()
+                },
+                Z80ArchitecturalState {
+                    f: initial_flags,
+                    ..Z80ArchitecturalState::synthetic_zeroed()
+                },
+            );
+
+            execute_single_m1_register_instruction(&mut cpu, opcode_byte);
+            assert_eq!(cpu.registers().a, expected_a, "opcode {opcode_byte:02X}");
+            assert_eq!(
+                cpu.architectural_state().f,
+                expected_f,
+                "opcode {opcode_byte:02X}"
+            );
+        }
+    }
+
+    #[test]
+    fn inc_dec_register_families_preserve_carry_and_unused_flag_bits() {
+        let mut increment_cpu = Z80::new_with_architectural_state(
+            Z80Registers {
+                bc: 0x7F00,
+                ..Z80Registers::default()
+            },
+            Z80ArchitecturalState {
+                f: 0x29,
+                ..Z80ArchitecturalState::synthetic_zeroed()
+            },
+        );
+        execute_single_m1_register_instruction(&mut increment_cpu, 0x04);
+        assert_eq!(increment_cpu.registers().bc >> 8, 0x80);
+        assert_eq!(increment_cpu.architectural_state().f, 0xBD);
+
+        let mut decrement_cpu = Z80::new_with_architectural_state(
+            Z80Registers {
+                bc: 0x8000,
+                ..Z80Registers::default()
+            },
+            Z80ArchitecturalState {
+                f: 0x29,
+                ..Z80ArchitecturalState::synthetic_zeroed()
+            },
+        );
+        execute_single_m1_register_instruction(&mut decrement_cpu, 0x05);
+        assert_eq!(decrement_cpu.registers().bc >> 8, 0x7F);
+        assert_eq!(decrement_cpu.architectural_state().f, 0x3F);
+    }
+
+    #[test]
+    fn register_alu_opcode_matrix_accepts_only_register_sources() {
+        for base in [0x80, 0x88, 0x90, 0x98, 0xA0, 0xA8, 0xB0, 0xB8] {
+            for source in [0_u8, 1, 2, 3, 4, 5, 7] {
+                let mut cpu = Z80::new(Z80Registers {
+                    a: 0x31,
+                    bc: 0x4253,
+                    de: 0x6475,
+                    hl: 0x8697,
+                    ..Z80Registers::default()
+                });
+                execute_single_m1_register_instruction(&mut cpu, base | source);
+            }
+        }
+
+        for base in [0x04, 0x05] {
+            for register in [0_u8, 1, 2, 3, 4, 5, 7] {
+                let mut cpu = Z80::new(Z80Registers {
+                    bc: 0x4253,
+                    de: 0x6475,
+                    hl: 0x8697,
+                    ..Z80Registers::default()
+                });
+                execute_single_m1_register_instruction(&mut cpu, base | (register << 3));
+            }
+        }
+    }
+
+    #[test]
+    fn unsupported_alu_immediate_and_memory_forms_still_fault() {
+        for opcode_byte in [0x86, 0x8E, 0xC6, 0xCE, 0xA6, 0xE6, 0x34, 0x35] {
+            let mut cpu = Z80::new(Z80Registers::default());
+            let id = cpu.begin_instruction().unwrap();
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+            cpu.complete_m1_tstate(wait(id, 0, WaitBoundary::T2Falling, false))
+                .unwrap();
+            cpu.complete_m1_tstate(opcode(id, opcode_byte)).unwrap();
+            assert_eq!(
+                cpu.complete_m1_tstate(Z80TStateInput::default()),
+                Err(Z80Error::UnsupportedOpcode {
+                    opcode: opcode_byte,
+                    address: 0
+                }),
+                "opcode {opcode_byte:02X}"
+            );
+        }
+    }
+
+    #[test]
+    fn register_alu_snapshot_at_m1_t4_restores_identical_result() {
+        let mut uninterrupted = Z80::new_with_architectural_state(
+            Z80Registers {
+                a: 0x7F,
+                bc: 0x0000,
+                ..Z80Registers::default()
+            },
+            Z80ArchitecturalState {
+                f: 0x29,
+                ..Z80ArchitecturalState::synthetic_zeroed()
+            },
+        );
+        let id = uninterrupted.begin_instruction().unwrap();
+        uninterrupted
+            .complete_m1_tstate(Z80TStateInput::default())
+            .unwrap();
+        uninterrupted
+            .complete_m1_tstate(wait(id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
+        uninterrupted.complete_m1_tstate(opcode(id, 0x88)).unwrap();
+
+        let mut restored = Z80::restore(uninterrupted.snapshot()).unwrap();
+        assert_eq!(restored.snapshot(), uninterrupted.snapshot());
+
+        uninterrupted
+            .complete_m1_tstate(Z80TStateInput::default())
+            .unwrap();
+        restored
+            .complete_m1_tstate(Z80TStateInput::default())
+            .unwrap();
+
+        assert_eq!(restored.snapshot(), uninterrupted.snapshot());
+        assert_eq!(restored.registers().a, 0x80);
+        assert_eq!(restored.architectural_state().f, 0xBC);
+        assert_eq!(
+            restored.next_action(),
+            Ok(Z80Action::InstructionBoundary { opcode: 0x88 })
+        );
+
+        let mut boundary_restored = Z80::restore(restored.snapshot()).unwrap();
+        assert_eq!(boundary_restored.snapshot(), restored.snapshot());
+        assert_eq!(
+            boundary_restored.acknowledge_instruction_boundary(),
+            Ok(0x88)
+        );
     }
 
     fn architectural_state_fixture() -> Z80ArchitecturalState {
