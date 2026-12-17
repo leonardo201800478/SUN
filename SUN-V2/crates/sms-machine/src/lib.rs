@@ -129,6 +129,7 @@ impl SmsMachineContext {
             generation,
         })
     }
+}
 
 /// Stateful generation allocator owned by one SMS composition lineage.
 /// A replacement context always receives a strictly newer generation; the
