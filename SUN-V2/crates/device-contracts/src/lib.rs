@@ -59,13 +59,23 @@ impl SoftwareDeviceModelIdentity {
         if id.is_empty() || revision == 0 || contract_revision == 0 {
             None
         } else {
-            Some(Self { id, revision, contract_revision })
+            Some(Self {
+                id,
+                revision,
+                contract_revision,
+            })
         }
     }
 
-    pub const fn id(self) -> &'static str { self.id }
-    pub const fn revision(self) -> u32 { self.revision }
-    pub const fn contract_revision(self) -> u32 { self.contract_revision }
+    pub const fn id(self) -> &'static str {
+        self.id
+    }
+    pub const fn revision(self) -> u32 {
+        self.revision
+    }
+    pub const fn contract_revision(self) -> u32 {
+        self.contract_revision
+    }
 }
 
 /// Explicit hardware revision. UNKNOWN never matches an exact revision.
@@ -284,10 +294,21 @@ pub struct IoCommitRuntimeIdentity {
 
 impl IoCommitRuntimeIdentity {
     pub const fn new(owner_id: u64, generation: u64) -> Option<Self> {
-        if owner_id == 0 || generation == 0 { None } else { Some(Self { owner_id, generation }) }
+        if owner_id == 0 || generation == 0 {
+            None
+        } else {
+            Some(Self {
+                owner_id,
+                generation,
+            })
+        }
     }
-    pub const fn owner_id(self) -> u64 { self.owner_id }
-    pub const fn generation(self) -> u64 { self.generation }
+    pub const fn owner_id(self) -> u64 {
+        self.owner_id
+    }
+    pub const fn generation(self) -> u64 {
+        self.generation
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -581,7 +602,10 @@ mod tests {
     #[test]
     fn production_registry_is_fail_closed() {
         assert_eq!(
-            resolve_io_commit_authorization(selector(), IoCommitRuntimeIdentity::new(1, 1).unwrap()),
+            resolve_io_commit_authorization(
+                selector(),
+                IoCommitRuntimeIdentity::new(1, 1).unwrap()
+            ),
             Err(AuthorizationError::Blocked)
         );
     }
