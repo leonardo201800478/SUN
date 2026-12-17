@@ -815,3 +815,161 @@ A ADR `ADR_BUS_A07_ACTIVE_CONTEXT_AUTHORITY.md` foi aceita pelo responsável e i
 PR #1794 implementa a primeira unidade contextual: software model separado do hardware físico; capability vinculada a owner/generation; alocador monotônico de generation por linhagem; validação de owner/generation no bus-core; testes sintéticos para mismatches e fail-closed. A PR #1794 foi MERGED em `008d05f97e0582dff84cb5329dc7371fbe156c17`; checks aplicáveis no HEAD da PR e CI pós-merge #49942457339 PASS. R4 bus probes #49942249053 PASS. Jobs SKIPPED não foram contabilizados como PASS.
 
 **Gates vigentes:** G0 PASS; G1 DEFERRED até runtime SMS executável; G2 PARTIAL/OPEN; G3 em andamento (composition root existe, runtime SMS ainda não executável); G4–G7 NOT RUN. Registry BUS-A07 de produção vazio; `IoRead`/`IoWrite` continuam `BlockUnresolved`. PSG N02 permanece test-only; VDP separado. Não executar ROM/gameplay/capturas externas até existir runtime SMS executável. Não inferir hardware revision, edges, clocks, ratios, fases, epochs ou microtiming. SG-1000 somente após estabilização SMS.
+
+
+---
+
+# SMS V2 — Roadmap de execução vertical (adendo operacional 17/12/2026)
+
+**Escopo:** primeira máquina de produção SUN V2: Sega Master System. Este adendo organiza a sequência de engenharia após a aprovação R5/Modelo F e após a integração da PR #1823. Ele supersede qualquer sequência histórica que trate a conclusão isolada de todo o Z80 como pré-condição para iniciar VDP, PSG ou a composição SMS.
+
+## 1. Decisão de arquitetura e desenvolvimento
+
+- **Modelo de execução:** manter Modelo F e execução serial. CHRONOS é a única autoridade temporal; CPU, barramento, memória, VDP e PSG nunca avançam relógio por conta própria.
+- **Estratégia de desenvolvimento:** completar o Z80 por famílias de instruções e contratos, mas integrar cada fatia à máquina SMS assim que houver uma fronteira demonstrável. Não criar um projeto de CPU isolado que bloqueie os demais subsistemas.
+- **Ordem de produção:** uma PR funcional por vez, branch própria baseada no `main` atual, revisão e checks aplicáveis PASS no HEAD exato. `SKIPPED` não é `PASS`.
+- **Precisão:** não inferir clocks, ratios, fases, edges, WAIT/TW, reset values ou microtiming ausentes. Preservar `BlockUnresolved` e estados `UNKNOWN`.
+- **Evidência:** cada regra deve ser rotulada `FACT`, `OBSERVATION`, `HYPOTHESIS` ou `UNKNOWN`, com origem, perfil, revisão e escopo.
+- **Produto:** priorizar runtime jogável e determinístico. A meta de 60 FPS só passa a ser critério após existir workload integrado mensurável; otimização vem depois da correção funcional.
+- **Fora da primeira fatia:** YM2413/FM, SG-1000, Mega Drive, RetroAchievements e otimizações especulativas.
+
+## 2. Baseline técnico observado
+
+PR #1823 foi integrada em `fe4f962cc06b2fca1e9356f4c11857863b271215`. No workflow pós-merge #50077305154, os jobs de classificação V2, regressão Windows Rust workspace, isolamento V1, PowerShell tooling e quality/unit regression concluíram SUCCESS. Os jobs condicionais SKIPPED não foram contabilizados como PASS.
+
+A árvore já contém:
+- `sun-sms-machine` como composition root com contexto imutável, owner/generation e stepping serial por T-state;
+- bridge Z80–CHRONOS, adapter e ledger transacional;
+- leitura de opcode e memória via `SmsMemory`, WAIT explícito e escrita limitada à RAM de sistema habilitada;
+- cores device-local de VDP e PSG com APIs e testes próprios;
+- capability opaca `IoReadAuthorization` propagada por `device-contracts`, `bus-core`, adapter e bridge, com preflight antes de avanço temporal.
+
+Limites que continuam bloqueando uma máquina executável:
+- o Z80 implementa um subconjunto explícito de instruções; opcodes não suportados faultam;
+- estado arquitetural Z80 ainda não é completo (incluindo F/AF, bancos alternativos, IX/IY e estado de interrupções);
+- ainda não existe runtime capaz de executar jogos: há fetch/leitura de memória no stepping, mas a CPU suporta apenas um subconjunto explícito; mapper writes, I/O de produção e operações VDP/PSG continuam bloqueados;
+- o registry de produção para autorizações I/O permanece vazio; `IoRead` e `IoWrite` sem capability exata permanecem `BlockUnresolved`;
+- VDP e PSG ainda não avançam sob CHRONOS na composição SMS; nenhum ratio/fase deve ser escolhido por conveniência;
+- snapshot/replay composto, diferencial de gameplay, performance integrada e host lifecycle ainda não foram aprovados.
+
+A PR #1823 fecha a propagação estrutural da capability de leitura, **não** a semântica de leitura dos dispositivos nem a autorização de qualquer operação de produção.
+
+## 3. Sequência de entregas
+
+### SMS-R0 — Reconciliar baseline e contratos (documentação / gate contínuo)
+- Atualizar README, PROJECT_INSTRUCTIONS, ROADMAP e WORK_STATE com os SHAs/PRs integrados após o último closeout documental.
+- Manter #1712 como índice G0–G7; não duplicar gates em novas issues.
+- Reconciliar PRs/issues ainda abertas com a matriz de operações realmente necessária ao primeiro runtime.
+- Aceite: documentação aponta para o mesmo baseline e não contém status contraditórios. Nenhuma permissão de hardware é ampliada por esta etapa.
+
+### Z80-ARCH-001 — Estado arquitetural e snapshot da CPU
+- Modelar F/AF, registradores alternativos AF'/BC'/DE'/HL', IX/IY, I/R, IFF1/IFF2, IM, HALT, EI inhibition/delay e estados de IRQ/NMI.
+- Distinguir estado definido por RESET, estado não especificado pelo hardware e valor determinístico escolhido pelo perfil SUN. Não preencher UNKNOWN com zero por conveniência.
+- Tornar snapshots completos para o estado efetivamente modelado, versionados e validados atomicamente no restore.
+- Preservar a microsequência pendente: M1, refresh, memória, I/O, WAIT/TW, receipts e identidade da transação.
+- WZ/MEMPTR, Q e outros estados internos só entram quando houver evidência e necessidade demonstradas; caso contrário ficam explicitamente fora do contrato/UNKNOWN.
+- Aceite: testes de round-trip e restore em cada fase suspensível, rejeição de snapshots inconsistentes sem mutação e nenhuma alteração de timing/opcode behavior nesta PR.
+
+### Z80-EXEC-BASE — Caminho executável de CPU, em incrementos pequenos
+Implementar em sequência, sem saltar famílias e com matriz de cobertura por opcode:
+1. ALU de 8 bits e flags: ADD/ADC/SUB/SBC/AND/XOR/OR/CP; INC/DEC; lógica de half-carry, overflow e carry.
+2. Operações de 16 bits e flags correspondentes: ADD HL,rr; ADC/SBC HL,rr e incrementos/decrementos de pares.
+3. Fluxo de controle: JP/JR/DJNZ, condições, CALL/RET/RST.
+4. Pilha e transferências: PUSH/POP, EX/EXX, LD SP,HL, operações indiretas e absolute load/store restantes.
+5. CB: rotações, shifts, BIT/RES/SET, incluindo variantes (HL).
+6. ED: I/O, aritmética de 16 bits, transferências e blocos; aliases e encodings sem efeito tratados conforme evidência.
+7. DD/FD e DDCB/FDCB: IX/IY e deslocamentos indexados.
+- Cada grupo deve manter microsequência retomável, ciclos de barramento, WAIT e snapshots em qualquer fronteira permitida.
+- Não implementar um decoder monolítico que esconda ciclos; decompor semanticamente sem fragmentar prematuramente em novos crates.
+- Aceite por grupo: matriz explícita de opcodes suportados/não suportados, testes de flags e estados, testes temporais por ciclo, snapshots intermediários e diferenciais contra referências pinadas quando comparáveis.
+- A ordem interna poderá ser ajustada somente por evidência do workload; não declarar cobertura total antes de cobrir os encodings documentados.
+
+### SMS-MEM-002 — Caminho de memória e cartucho
+- Conectar leituras ROM/cartucho e mapeamento efetivo ao stepping da máquina.
+- Integrar writes de mapper, memory control e SRAM apenas quando identidade de hardware, mapper, endereço, boundary, efeito e reversibilidade estiverem definidos.
+- Preservar as janelas RAM/ROM e o comportamento de mapeadores já testados em `sun-sms-memory`.
+- Aceite: testes de integração CPU–bus–memory para cada operação liberada; endereço/valor/boundary/WAIT determinísticos; operação não caracterizada continua bloqueada antes de mutação.
+
+### SMS-IRQ-001 — Interrupções e fronteiras de instrução
+- Integrar o estado arquitetural de IRQ/NMI ao Z80 e ao contrato de acknowledge do barramento.
+- Implementar HALT, DI/EI, EI delay e modos de interrupção em etapas verificáveis.
+- Conectar fontes VDP somente após a fronteira temporal e a disposição por perfil estarem caracterizadas.
+- Não inferir vetor, prioridade, latência ou edge de interrupção a partir de uma implementação de referência isolada.
+- Aceite: testes de aceitação, acknowledge, WAIT, cancelamento/bloqueio e retomada com ordem causal preservada.
+
+### SMS-IO-001 — Autorizações operation-local de I/O
+- Revisar independentemente a proposta documental #1802 antes de qualquer alteração de máscara PSG.
+- Autorizar somente operações com identidade física/software, perfil, endereço completo, payload, boundary, efeito, disposição elétrica e evidência compatíveis.
+- PSG N02 é o único candidato inicial com evidência de software já aceita no escopo limitado; não generalizar aliases, portas, payloads ou timing.
+- Para VDP, separar data read/write, control write, status read e demais operações. Bits semanticamente conhecidos não equivalem a drive mask elétrica.
+- `PartialDriveUnresolved`, hardware UNKNOWN e `IoReadT3Inference` fora de um contrato aprovado permanecem bloqueados.
+- Aceite: registry de produção continua vazio até aprovação explícita de cada registro; testes provam autorização exata e rejeição pré-grant de mismatch.
+
+### SMS-TIME-001 — Composição temporal de VDP e PSG
+- Integrar VDP e PSG como participantes de CHRONOS, sem clocks locais autônomos.
+- Definir domínios, razões, fases, deadlines e boundaries somente a partir de fontes aceitas para o perfil SMS selecionado.
+- Avançar estado de VDP/PSG em ordem serial e causal, preservando eventos simultâneos sem precedência inventada.
+- Separar a geração de áudio do host: CPAL não determina o tempo virtual.
+- Aceite: testes de chunk-invariance, replay temporal, frame/scanline boundaries, IRQ e sequência PCM; qualquer domínio sem ratio/fase comprovados permanece não habilitado.
+
+### SMS-VS-01 — Primeiro runtime SMS executável
+- Compor CPU, CHRONOS, bus, memória/cartucho, VDP, PSG, interrupções e entrada em um único ciclo de máquina.
+- Fornecer configuração explícita de perfil, hardware, reset/initial state e clock domains; não presumir BIOS, variante de placa ou valores de power-on.
+- Executar inicialmente fixtures sintéticas e programas pequenos versionados como fonte, nunca ROM/BIOS proprietária.
+- O runtime deve iniciar, avançar frames, receber input, produzir framebuffer e áudio e parar/reiniciar sem alterar o tempo virtual.
+- Aceite: execução determinística repetível, traces causais, nenhum `BlockUnresolved` no cenário sintético aprovado e bloqueios explícitos fora dele. Isso fecha a condição para iniciar G1 com ROM local; não fecha G1 automaticamente.
+
+### G1 — Manifesto Kenseiden (somente após runtime executável)
+- Reabrir o manifesto #1722 quando o runtime SMS conseguir executar software.
+- Fixar ROM local por tamanho/hash, perfil e hardware efetivo owner-confirmed, estado inicial, inputs por frame, checkpoints e captura de referências.
+- Criar operation map a partir da execução observada; classificar cada requisito FACT/OBSERVATION/HYPOTHESIS/UNKNOWN.
+- ROM/BIOS não entram no Git. Não antecipar campanha de gameplay enquanto não houver runtime executável.
+
+### G4 — Diferencial de compatibilidade
+- Comparar apenas operações e cenários efetivamente exercitados, com referências, versões/commits, executáveis, perfil, estado inicial e inputs pinados.
+- Não usar maioria de emuladores como prova; divergências ficam registradas.
+- Preservar UNKNOWN quando o comportamento não for observável no software ou nas fontes aceitas.
+
+### G5 — Snapshot e replay composto
+- Compor CPU/microsequência, bus/transactions/receipts, WAIT/TW, IRQ/NMI, VDP, PSG, CHRONOS deadlines/watermarks e input cursor.
+- Restore atômico; comparar execução contínua com snapshot/restore/replay em múltiplas fronteiras.
+- Até aprovação, não anunciar save state, rewind ou replay integral como suportados.
+
+### G6 — Performance integrada
+- Medir workload determinístico no mesmo SHA, perfil e ambiente; registrar p50/p95/p99, throughput, alocações, memória e custos por subsistema.
+- Separar headless throughput, frame pacing, renderização, input-to-photon e underruns/overruns de áudio.
+- Meta de 60 FPS só é declarada após medição integrada. Otimizações exigem baseline A/B e equivalência funcional/temporal.
+
+### G7 — Host e release
+- Slint/WGPU/CPAL/SDL3 permanecem host; não executam instruções nem controlam ciclos.
+- Validar start/pause/stop/reset/load_rom/step_frame, input, áudio/vídeo, rollback e release.
+- O host nunca altera o tempo virtual; lifecycle e erro precisam ser determinísticos e observáveis.
+
+## 4. Ordem operacional imediata
+
+Executar serialmente, nesta ordem, sem abrir múltiplas PRs funcionais concorrentes:
+
+1. **Fechar SMS-R0 documental:** reconciliar o estado pós-#1823 e confirmar que o baseline operacional do roadmap corresponde ao `main`.
+2. **Z80-ARCH-001:** completar o contrato de estado/snapshot sem inventar valores de reset ou microtiming.
+3. **Z80-EXEC-BASE / ALU-8:** primeira família de execução além dos LOADs, com flags e T-states testados.
+4. **Z80-EXEC-BASE / controle e pilha:** permitir loops, branches, chamadas e retornos com snapshots e WAIT.
+5. **SMS-MEM-002:** ligar o caminho de cartucho/mapper somente com operações demonstradas.
+6. **SMS-IRQ-001:** integrar HALT/DI/EI/IRQ/NMI e acknowledge conforme contratos comprovados.
+7. **SMS-IO-001 e SMS-TIME-001:** liberar PSG/VDP por operação e compor seus domínios temporais sem defaults especulativos.
+8. **SMS-VS-01:** fechar a máquina executável sintética; então iniciar G1/Kenseiden e seguir G4–G7.
+
+A sequência acima não exige concluir todos os opcodes Z80 antes de iniciar as integrações SMS. Cada família da CPU deve ser integrada ao barramento e exercitada pela máquina assim que seu contrato estiver estável. A execução do hardware continua serial sob CHRONOS em todos os momentos.
+
+## 5. Gate de conclusão por PR
+
+Toda PR funcional deve:
+- declarar objetivo, operações afetadas, evidências e UNKNOWNs;
+- listar opcode/boundary/operation coverage e casos negativos;
+- preservar atomicidade, receipts, WAIT/TW, identidade owner/generation e retomada;
+- incluir testes unitários, integração do subsistema e testes temporais pertinentes;
+- executar fmt, Clippy `-D warnings`, testes/doctests e Release Windows x64 aplicáveis;
+- executar `git diff --check`;
+- registrar SHA exato da PR e status de cada job; SKIPPED permanece SKIPPED;
+- não incluir ROM/BIOS, dumps proprietários ou artefatos não redistribuíveis.
+
+**Estado de gates após #1823:** G0 PASS; G1 DEFERRED até runtime executável; G2 PARTIAL/OPEN (capability de IoRead propagada, registry vazio e operações de produção bloqueadas); G3 composição existente, ainda sem runtime SMS executável e sem avanço CHRONOS integrado de VDP/PSG; G4–G7 NOT RUN. SG-1000 continua condicionado à estabilização SMS.
