@@ -706,14 +706,15 @@ mod tests {
     use super::{AdapterError, Z80BusAdapter};
     use std::cell::Cell;
     use sun_bus_core::{
-        BusBoundary, CommitError, CommitPlan, EvidenceClass, TransactionError, TransactionKey,
-        WaitBoundary, WaitSource,
+        BusBoundary, CommitError, CommitPlan, EvidenceClass, StagedSample, TransactionError,
+        TransactionKey, WaitBoundary, WaitSource,
     };
     use sun_device_contracts::{
         DeviceIdentity, DeviceRevision, EvidenceClass as DeviceEvidenceClass,
         IoCommitAuthorization, IoCommitAuthorizationSelector, IoCommitRuntimeIdentity, IoDirection,
         IoOperationId, IoReadAuthorization, IoReadAuthorizationSelector, IoReadDriveDisposition,
-        IoReadEffectDisposition, IoReadOperationContract, IoReadSampleBoundary, PortMatch,
+        IoReadEffectDisposition, IoReadEffectId, IoReadOperationContract, IoReadSampleBoundary,
+        PortMatch,
         ProfileIdentity, SoftwareDeviceModelIdentity, TestEvidence,
     };
     use sun_z80_core::{
@@ -962,6 +963,67 @@ mod tests {
         assert_eq!(sample.value(), 0x5A);
         adapter.complete(key).unwrap();
         assert!(!adapter.has_pending_transaction());
+    }
+
+    #[test]
+    fn stateful_io_read_uses_staged_device_state_and_retries_once() {
+        let action = Z80Action::IoRead(IoReadPins {
+            transaction_id: 34,
+            phase: IoCyclePhase::T1,
+            port_address: 0x00BF,
+            iorq_n: true,
+            rd_n: true,
+            wait_sample: false,
+            data_sample: false,
+        });
+        let mut adapter = Z80BusAdapter::new(0x71, 4);
+        let authorization = io_read_authorization(
+            0x71,
+            4,
+            0x00BF,
+            IoReadEffectDisposition::StatefulSample {
+                effect: IoReadEffectId::new("vdp-read-status-ack").unwrap(),
+            },
+        );
+        let key = adapter
+            .admit_action_with_io_read_authorization(action, Some(authorization))
+            .unwrap();
+        adapter
+            .record_wait_sample(key, 0, WaitSource::Fixture, WaitBoundary::T2Falling, false)
+            .unwrap();
+        adapter.record_automatic_tw(key, 0).unwrap();
+        adapter
+            .record_wait_sample(key, 1, WaitSource::Fixture, WaitBoundary::TwFalling, false)
+            .unwrap();
+
+        let mut device_state = 0_u8;
+        let first = adapter
+            .sample_read_staged(
+                key,
+                StagedSample::new(0, BusBoundary::IoReadT3Inference, 0x4001),
+                &mut device_state,
+                |staged| {
+                    *staged += 1;
+                    Ok::<u64, ()>(0xE0)
+                },
+            )
+            .unwrap();
+        let retry = adapter
+            .sample_read_staged(
+                key,
+                StagedSample::new(0, BusBoundary::IoReadT3Inference, 0x4001),
+                &mut device_state,
+                |staged| {
+                    *staged += 1;
+                    Ok::<u64, ()>(0x00)
+                },
+            )
+            .unwrap();
+
+        assert_eq!(first, retry);
+        assert_eq!(first.value(), 0xE0);
+        assert_eq!(device_state, 1);
+        adapter.complete(key).unwrap();
     }
 
     #[test]
