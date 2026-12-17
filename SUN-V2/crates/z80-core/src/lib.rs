@@ -1,16 +1,16 @@
 #![forbid(unsafe_code)]
 
+//! Minimal temporal Z80 participant for SUN V2.
+//!
+//! The CPU never advances machine time. CHRONOS grants local T-states and the
+//! bus adapter supplies typed WAIT observations and sampled bus values at declared edges.
+
 mod architectural_state;
 
 pub use architectural_state::{
     Z80AlternateRegisters, Z80ArchitecturalState, Z80InterruptLines, Z80InterruptMode,
     Z80_SNAPSHOT_VERSION,
 };
-
-//! Minimal temporal Z80 participant for SUN V2.
-//!
-//! The CPU never advances machine time. CHRONOS grants local T-states and the
-//! bus adapter supplies typed WAIT observations and sampled bus values at declared edges.
 
 use sun_bus_core::{
     BusBoundary, BusSample, CommitReceipt, TransactionKey, WaitBoundary, WaitObservation,
