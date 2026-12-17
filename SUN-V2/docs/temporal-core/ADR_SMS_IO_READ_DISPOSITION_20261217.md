@@ -1,9 +1,9 @@
 # ADR — SMS I/O read authorization and disposition
 
-**Status:** PROPOSED — architecture review required; no production read is authorized  
-**Date:** 2026-12-17  
-**Baseline inspected:** `main` = `3119520f5a31c0fe47e6e2a498af004e8ed0e3bd`  
-**Related work:** SUN-04; BUS-A07; `SMS_IO_DECODE_EVIDENCE.md`; `SMS_IO_PINNED_SOURCE_AUDIT_20261216.md`; `SMS_MACHINE_IO_CONTEXT_AND_DECODE_BOUNDARY_20261216.md`  
+**Status:** PROPOSED — architecture review required; no production read is authorized
+**Date:** 2026-12-17
+**Baseline inspected:** `main` = `3119520f5a31c0fe47e6e2a498af004e8ed0e3bd`
+**Related work:** SUN-04; BUS-A07; `SMS_IO_DECODE_EVIDENCE.md`; `SMS_IO_PINNED_SOURCE_AUDIT_20261216.md`; `SMS_MACHINE_IO_CONTEXT_AND_DECODE_BOUNDARY_20261216.md`
 **Scope:** structural authorization and disposition of Z80 `IoRead` transactions only. This ADR does not implement a decoder, authorize a device operation, or establish electrical/timing behavior.
 
 ---
