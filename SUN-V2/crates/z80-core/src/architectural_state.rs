@@ -6,8 +6,9 @@
 //! The deterministic defaults are synthetic fixture values, not a claim about
 //! physical Z80 or SMS power-on/reset contents.
 
-/// Version of the Z80 CPU snapshot data contract.
-pub const Z80_SNAPSHOT_VERSION: u16 = 1;
+/// Version 2 adds the immediate-ALU pending memory-read purpose to snapshots.
+/// Version 1 snapshots are rejected; no cross-version migration is defined.
+pub const Z80_SNAPSHOT_VERSION: u16 = 2;
 
 /// The three documented Z80 interrupt modes.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

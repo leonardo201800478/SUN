@@ -1,6 +1,6 @@
 # SUN V2 — Z80 Core
 
-Fatia executável atual: fetch M1, NOP, LD r,r' (49 opcodes válidos entre A/B/C/D/E/H/L, incluindo r=r'; os 15 códigos com campo (HL), inclusive HALT 0x76, permanecem excluídos), LD r,n (A/B/C/D/E/H/L), LD rr,nn (BC/DE/HL/SP), LD (HL),n, LD (HL),r (B/C/D/E/H/L/A), LD r,(HL) (B/C/D/E/H/L/A), LD A,(BC/DE/HL), LD (BC/DE/HL),A, IN A,(n), OUT (n),A e OUT (C),r (B/C/D/E/H/L/A), como participante temporal conduzido externamente.
+Fatia executável atual: fetch M1, NOP, LD r,r' (49 opcodes válidos entre A/B/C/D/E/H/L, incluindo r=r'; os 15 códigos com campo (HL), inclusive HALT 0x76, permanecem excluídos), LD r,n (A/B/C/D/E/H/L), LD rr,nn (BC/DE/HL/SP), LD (HL),n, LD (HL),r (B/C/D/E/H/L/A), LD r,(HL) (B/C/D/E/H/L/A), LD A,(BC/DE/HL), LD (BC/DE/HL),A, IN A,(n), OUT (n),A e OUT (C),r (B/C/D/E/H/L/A), ALU-8 register-source e immediate (ADD/ADC/SUB/SBC/AND/XOR/OR/CP), INC/DEC de registrador, como participante temporal conduzido externamente.
 
 ## Ownership temporal
 
@@ -29,6 +29,7 @@ O crate `sun-z80-bus-adapter` cria e mantém cada `PendingBusTransaction`, regis
 - OUT (C),r (ED 41/49/51/59/61/69/79): busca o prefixo ED e o subopcode em dois M1 distintos, incrementando R em cada fetch; captura o endereço completo BC e o byte do registrador B/C/D/E/H/L/A, depois executa o ciclo I/O T1/T2/TW automático/T3 com WAIT externo suspensível. Sem WAIT externo, a sequência nominal é 12 T-states (4+4+4). O commit continua exigindo o receipt de `IoWriteOperationCompletion`; esse rendezvous de software não é uma edge física do PSG nem um T3 de latch demonstrado. Snapshot/restore preserva prefixo e fonte do dado e valida endereço BC/payload. `ED 71` (`OUT (C),0`) permanece fora do escopo.
 - Opcode amostrado no ponto T3 por token de barramento.
 - NOP (0x00).
+- ALU-8 register-source e immediate: ADD/ADC/SUB/SBC/AND/XOR/OR/CP; INC/DEC em registradores B/C/D/E/H/L/A. Formas imediatas usam M1 + leitura do operando em M2; flags S/Z/H/PV/N/C são atualizadas e F3/F5 permanecem preservados como UNKNOWN.
 - LD B,n (0x06), LD C,n (0x0E), LD D,n (0x16), LD E,n (0x1E), LD H,n (0x26), LD L,n (0x2E) e LD A,n (0x3E), com ciclo separado de leitura de memória T1/T2/Tw/T3 e commit do registrador de destino somente na amostragem T3.
 - LD (HL),n (0x36), com M1 + leitura do operando + escrita de memória, usando IDs de transação distintos; o byte é capturado na leitura T3 e escrito no ciclo subsequente. A [referência Zilog UM008001-1000](https://www.zilog.com/docs/z80/z80cpu_um.pdf), seção `LD (HL), n` (p. 89), especifica 10 T-states (4,3,3); a fixture sintética não injeta WAIT.
 - LD BC,nn (0x01), LD DE,nn (0x11), LD HL,nn (0x21) e LD SP,nn (0x31), com duas leituras de operandos em little-endian; cada par é atualizado somente no sample T3 do byte alto. SP agora integra o estado arquitetural e o snapshot da CPU. A [referência Zilog UM008001-1000](https://www.zilog.com/docs/z80/z80cpu_um.pdf), seção `LD dd, nn` (p. 102), especifica 10 T-states (4,3,3).
@@ -86,3 +87,12 @@ Z80Snapshot agora inclui version (Z80_SNAPSHOT_VERSION) e o estado arquitetural 
 - A máquina SMS oferece new_with_architectural_state para receber o estado completo sem inferir inicialização.
 - WZ/MEMPTR, Q, estados internos não documentados e comportamento dependente de revisão física continuam fora do contrato/UNKNOWN. Não são inicializados artificialmente.
 - Nenhuma instrução nova, ciclo, T-state, WAIT ou fronteira de barramento foi alterada nesta etapa.
+
+## Z80-EXEC-BASE — ALU-8 (register-source e immediate)
+
+- Implementados: ADD/ADC/SUB/SBC/AND/XOR/OR/CP com fonte em B/C/D/E/H/L/A; INC/DEC nesses registradores; e as oito formas imediatas (C6/CE/D6/DE/E6/EE/F6/FE).
+- Formas register-source concluem no M1 T4 (4 T-states). Formas imediatas executam M1 + uma leitura de operando em memória (4+3 = 7 T-states nominais); WAIT externo suspende a leitura sem criar um novo contrato de barramento.
+- O snapshot v2 preserva a finalidade/opcode da leitura imediata e a fase WAIT; restore foi testado durante WAIT e após InstructionBoundary. Snapshots v1 são rejeitados; não há migração entre versões nem contrato de persistência G5.
+- Somente S/Z/H/PV/N/C são atualizadas. F bits 3 e 5 são preservados verbatim como UNKNOWN; isso não afirma comportamento de silício não documentado. CP não grava A; ADC/SBC consomem C; INC/DEC preservam C.
+- Permanecem fora do escopo: operandos (HL), IX/IY indexados, DAA/NEG, aritmética de 16 bits, rotate/shift, IRQ/NMI e HALT/EI/DI. A família ALU-8 ainda não está completa enquanto (HL) não for implementado.
+- Evidência: ZiLOG UM008001-1000, seção 8-Bit Arithmetic Group (pp. 140–160), flags (pp. 76–78). Ver também [Z80_EXEC_BASE_ALU8_REGISTER_SLICE.md](../../docs/z80/Z80_EXEC_BASE_ALU8_REGISTER_SLICE.md) e [Z80_EXEC_BASE_ALU8_IMMEDIATE_SLICE.md](../../docs/z80/Z80_EXEC_BASE_ALU8_IMMEDIATE_SLICE.md).

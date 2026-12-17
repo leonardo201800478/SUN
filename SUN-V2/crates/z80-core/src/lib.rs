@@ -370,6 +370,9 @@ impl IoWriteSource {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MemoryReadPurpose {
     LoadRegisterImmediate(Z80Register8),
+    Alu8Immediate {
+        opcode: u8,
+    },
     LoadRegisterIndirectHl(Z80Register8),
     LoadRegisterPairImmediateLow(Z80RegisterPair),
     LoadRegisterPairImmediateHigh {
@@ -923,6 +926,18 @@ impl Z80 {
                     return Ok(());
                 }
 
+                if alu8_immediate_operation(opcode).is_some() {
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::MemoryRead(MemoryReadState {
+                        transaction_id: m1.operand_transaction_id,
+                        address: next_pc,
+                        phase: MemoryReadPhase::T1,
+                        purpose: MemoryReadPurpose::Alu8Immediate { opcode },
+                    });
+                    return Ok(());
+                }
+
                 if opcode == 0xDB || opcode == 0xD3 {
                     let direction = if opcode == 0xDB {
                         IoPortDirection::InputAccumulator
@@ -1245,6 +1260,22 @@ impl Z80 {
                         self.execution = Execution::InstructionBoundary {
                             opcode: register.immediate_load_opcode(),
                         };
+                    }
+                    MemoryReadPurpose::Alu8Immediate { opcode } => {
+                        let operation =
+                            alu8_immediate_operation(opcode).ok_or(Z80Error::InvalidSnapshot)?;
+                        let result = apply_accumulator(
+                            operation,
+                            self.registers.a,
+                            self.architectural_state.f,
+                            sample.value() as u8,
+                        );
+                        if let Some(accumulator) = result.accumulator {
+                            self.registers.a = accumulator;
+                        }
+                        self.architectural_state.f = result.flags;
+                        self.registers.pc = self.registers.pc.wrapping_add(1);
+                        self.execution = Execution::InstructionBoundary { opcode };
                     }
                     MemoryReadPurpose::LoadRegisterPairImmediateLow(register) => {
                         let high_read_transaction_id = self.next_transaction_id;
@@ -1908,6 +1939,10 @@ impl Z80 {
                     MemoryReadPurpose::LoadRegisterImmediate(_) => {
                         state.address == snapshot.registers.pc
                     }
+                    MemoryReadPurpose::Alu8Immediate { opcode } => {
+                        state.address == snapshot.registers.pc
+                            && alu8_immediate_operation(opcode).is_some()
+                    }
                     MemoryReadPurpose::LoadRegisterPairImmediateLow(_)
                     | MemoryReadPurpose::LoadRegisterPairImmediateHigh { .. } => {
                         state.address == snapshot.registers.pc
@@ -2090,7 +2125,8 @@ impl Z80 {
                     || opcode == 0xD3
                     || register_transfer_fields(opcode).is_some()
                     || alu8_register_operation(opcode).is_some()
-                    || inc_dec_register_operation(opcode).is_some() =>
+                    || inc_dec_register_operation(opcode).is_some()
+                    || alu8_immediate_operation(opcode).is_some() =>
             {
                 Execution::InstructionBoundary { opcode }
             }
@@ -2105,6 +2141,20 @@ impl Z80 {
             next_transaction_id: snapshot.next_transaction_id,
             execution,
         })
+    }
+}
+
+fn alu8_immediate_operation(opcode: u8) -> Option<Alu8Operation> {
+    match opcode {
+        0xC6 => Some(Alu8Operation::Add),
+        0xCE => Some(Alu8Operation::Adc),
+        0xD6 => Some(Alu8Operation::Sub),
+        0xDE => Some(Alu8Operation::Sbc),
+        0xE6 => Some(Alu8Operation::And),
+        0xEE => Some(Alu8Operation::Xor),
+        0xF6 => Some(Alu8Operation::Or),
+        0xFE => Some(Alu8Operation::Compare),
+        _ => None,
     }
 }
 
@@ -2473,6 +2523,49 @@ mod tests {
         );
         assert_eq!(cpu.registers().pc, 1);
         assert_eq!(cpu.registers().r, 1);
+        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
+    }
+
+    fn execute_single_m1_immediate_alu_instruction(cpu: &mut Z80, opcode_byte: u8, operand: u8) {
+        let m1_id = cpu.begin_instruction().unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
+        cpu.complete_m1_tstate(opcode(m1_id, opcode_byte)).unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+        let Z80Action::MemoryRead(read_t1) = cpu.next_action().unwrap() else {
+            panic!("expected immediate ALU operand memory-read T1");
+        };
+        assert_eq!((read_t1.phase, read_t1.address), (MemoryReadPhase::T1, 1));
+        let read_id = read_t1.transaction_id;
+        cpu.complete_memory_read_tstate(Z80TStateInput::default())
+            .unwrap();
+
+        let Z80Action::MemoryRead(read_t2) = cpu.next_action().unwrap() else {
+            panic!("expected immediate ALU operand memory-read T2");
+        };
+        assert_eq!(read_t2.phase, MemoryReadPhase::T2);
+        cpu.complete_memory_read_tstate(wait(read_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
+
+        let Z80Action::MemoryRead(read_t3) = cpu.next_action().unwrap() else {
+            panic!("expected immediate ALU operand memory-read T3");
+        };
+        assert!(read_t3.data_sample);
+        cpu.complete_memory_read_tstate(memory(read_id, operand))
+            .unwrap();
+
+        assert_eq!(cpu.registers().pc, 2);
+        assert_eq!(cpu.registers().r, 1);
+        assert_eq!(
+            cpu.next_action().unwrap(),
+            Z80Action::InstructionBoundary {
+                opcode: opcode_byte
+            }
+        );
+        let boundary_restored = Z80::restore(cpu.snapshot()).unwrap();
+        assert_eq!(boundary_restored.snapshot(), cpu.snapshot());
         assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
     }
 
@@ -4695,8 +4788,8 @@ mod tests {
     }
 
     #[test]
-    fn unsupported_alu_immediate_and_memory_forms_still_fault() {
-        for opcode_byte in [0x86, 0x8E, 0xC6, 0xCE, 0xA6, 0xE6, 0x34, 0x35] {
+    fn unsupported_alu_memory_forms_still_fault() {
+        for opcode_byte in [0x86, 0x8E, 0xA6, 0x34, 0x35] {
             let mut cpu = Z80::new(Z80Registers::default());
             let id = cpu.begin_instruction().unwrap();
             cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
@@ -4712,6 +4805,128 @@ mod tests {
                 "opcode {opcode_byte:02X}"
             );
         }
+    }
+
+    #[test]
+    fn immediate_alu_families_execute_with_documented_flags_and_seven_tstates() {
+        let cases: [(u8, u8, u8, u8, u8, u8); 8] = [
+            (0xC6, 0x7F, 0x01, 0x28, 0x80, 0xBC),
+            (0xCE, 0x7F, 0x00, 0x29, 0x80, 0xBC),
+            (0xD6, 0x80, 0x01, 0x28, 0x7F, 0x3E),
+            (0xDE, 0x00, 0x00, 0x29, 0xFF, 0xBB),
+            (0xE6, 0xF0, 0x0F, 0x28, 0x00, 0x7C),
+            (0xEE, 0x0F, 0x03, 0x28, 0x0C, 0x2C),
+            (0xF6, 0x01, 0x02, 0x28, 0x03, 0x2C),
+            (0xFE, 0x10, 0x20, 0x28, 0x10, 0xAB),
+        ];
+
+        for (opcode_byte, accumulator, operand, initial_flags, expected_a, expected_f) in cases {
+            let mut cpu = Z80::new_with_architectural_state(
+                Z80Registers {
+                    a: accumulator,
+                    ..Z80Registers::default()
+                },
+                Z80ArchitecturalState {
+                    f: initial_flags,
+                    ..Z80ArchitecturalState::synthetic_zeroed()
+                },
+            );
+
+            execute_single_m1_immediate_alu_instruction(&mut cpu, opcode_byte, operand);
+            assert_eq!(cpu.registers().a, expected_a, "opcode {opcode_byte:02X}");
+            assert_eq!(
+                cpu.architectural_state().f,
+                expected_f,
+                "opcode {opcode_byte:02X}"
+            );
+        }
+    }
+
+    #[test]
+    fn immediate_alu_wait_snapshot_restore_has_identical_continuation() {
+        let mut uninterrupted = Z80::new_with_architectural_state(
+            Z80Registers {
+                a: 0x7F,
+                ..Z80Registers::default()
+            },
+            Z80ArchitecturalState {
+                f: 0x29,
+                ..Z80ArchitecturalState::synthetic_zeroed()
+            },
+        );
+        let m1_id = uninterrupted.begin_instruction().unwrap();
+        uninterrupted
+            .complete_m1_tstate(Z80TStateInput::default())
+            .unwrap();
+        uninterrupted
+            .complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
+        uninterrupted
+            .complete_m1_tstate(opcode(m1_id, 0xCE))
+            .unwrap();
+        uninterrupted
+            .complete_m1_tstate(Z80TStateInput::default())
+            .unwrap();
+
+        let Z80Action::MemoryRead(read_t1) = uninterrupted.next_action().unwrap() else {
+            panic!("expected immediate ADC operand read");
+        };
+        let read_id = read_t1.transaction_id;
+        uninterrupted
+            .complete_memory_read_tstate(Z80TStateInput::default())
+            .unwrap();
+        uninterrupted
+            .complete_memory_read_tstate(wait(read_id, 0, WaitBoundary::T2Falling, true))
+            .unwrap();
+
+        let snapshot = uninterrupted.snapshot();
+        let mut invalid_snapshot = snapshot;
+        invalid_snapshot.registers.pc = invalid_snapshot.registers.pc.wrapping_add(1);
+        assert_eq!(
+            Z80::restore(invalid_snapshot),
+            Err(Z80Error::InvalidSnapshot)
+        );
+
+        let mut invalid_purpose_snapshot = snapshot;
+        let Z80ExecutionSnapshot::MemoryRead(read_state) = &mut invalid_purpose_snapshot.execution
+        else {
+            panic!("expected immediate ALU memory-read snapshot");
+        };
+        read_state.purpose = super::MemoryReadPurpose::Alu8Immediate { opcode: 0x00 };
+        assert_eq!(
+            Z80::restore(invalid_purpose_snapshot),
+            Err(Z80Error::InvalidSnapshot)
+        );
+
+        let mut restored = Z80::restore(snapshot).unwrap();
+        assert_eq!(restored.snapshot(), uninterrupted.snapshot());
+        assert_eq!(restored.next_action(), uninterrupted.next_action());
+
+        let release_wait = wait(read_id, 1, WaitBoundary::TwFalling, false);
+        uninterrupted
+            .complete_memory_read_tstate(release_wait)
+            .unwrap();
+        restored.complete_memory_read_tstate(release_wait).unwrap();
+        assert_eq!(restored.snapshot(), uninterrupted.snapshot());
+        assert_eq!(restored.next_action(), uninterrupted.next_action());
+
+        let operand_sample = memory(read_id, 0x00);
+        uninterrupted
+            .complete_memory_read_tstate(operand_sample)
+            .unwrap();
+        restored
+            .complete_memory_read_tstate(operand_sample)
+            .unwrap();
+
+        assert_eq!(restored.snapshot(), uninterrupted.snapshot());
+        assert_eq!(restored.registers().a, 0x80);
+        assert_eq!(restored.architectural_state().f, 0xBC);
+        assert_eq!(restored.registers().pc, 2);
+        assert_eq!(restored.registers().r, 1);
+        assert_eq!(
+            restored.next_action(),
+            Ok(Z80Action::InstructionBoundary { opcode: 0xCE })
+        );
     }
 
     #[test]
@@ -4896,10 +5111,12 @@ mod tests {
     }
 
     #[test]
-    fn restore_rejects_unsupported_z80_snapshot_version() {
-        let mut snapshot = Z80::new(Z80Registers::default()).snapshot();
-        snapshot.version = Z80_SNAPSHOT_VERSION + 1;
+    fn restore_rejects_previous_and_unknown_z80_snapshot_versions() {
+        for version in [1, Z80_SNAPSHOT_VERSION + 1] {
+            let mut snapshot = Z80::new(Z80Registers::default()).snapshot();
+            snapshot.version = version;
 
-        assert_eq!(Z80::restore(snapshot), Err(Z80Error::InvalidSnapshot));
+            assert_eq!(Z80::restore(snapshot), Err(Z80Error::InvalidSnapshot));
+        }
     }
 }
