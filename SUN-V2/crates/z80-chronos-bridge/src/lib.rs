@@ -1162,7 +1162,7 @@ fn exact_machine_time(edge: RationalInstant) -> Result<MachineTime, BridgeError>
 mod tests {
     use super::{BridgeError, GrantDecision, Z80ChronosBridge};
     use std::cell::Cell;
-    use sun_bus_core::{BusBoundary, CommitPlan, EvidenceClass, TransactionError, WaitSource};
+    use sun_bus_core::{BusBoundary, CommitPlan, EvidenceClass, WaitSource};
     use sun_chronos_coordinator::{
         AdvanceConstraints, LimitSource, OwnedBoundary, OwnedDeadline, TemporalIdentity,
     };
@@ -1174,7 +1174,6 @@ mod tests {
         IoReadEffectDisposition, IoReadEffectId, IoReadOperationContract, IoReadSampleBoundary,
         PortMatch, ProfileIdentity, SoftwareDeviceModelIdentity, TestEvidence,
     };
-    use sun_z80_bus_adapter::AdapterError;
     use sun_z80_core::{IoCyclePhase, M1Phase, Z80, Z80Action, Z80Registers, Z80TStateInput};
 
     fn io_write_authorization(owner_id: u64, port_address: u16) -> IoCommitAuthorization {
