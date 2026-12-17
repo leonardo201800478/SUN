@@ -1,3 +1,15 @@
+> **BASELINE OPERACIONAL VIGENTE — 17/12/2026 (reconciliação documental):** `main` = `3119520f5a31c0fe47e6e2a498af004e8ed0e3bd`. Esta nota supersede snapshots operacionais anteriores abaixo; registros antigos permanecem como histórico, não como estado atual. A fonte operacional detalhada é [WORK_STATE.md](WORK_STATE.md).
+>
+> **PRs recentes:** #1798, #1799, #1800 e #1801 estão MERGED. PR #1801 registra inventário candidato do Japanese MK-2000; marcações de placa/chips são OBSERVATION pendente, revisão interna de silício permanece UNKNOWN e o candidato não é perfil aprovado nem entrada de registry. PR #1802 está OPEN, pronta para revisão, no HEAD `5f1c829b2131962747a57a2922856d3ce2e53141`; sua matriz operation-local PSG N02 é PROPOSTA DOCUMENTAL, ainda sem review independente e sem efeito no código.
+>
+> **CI de #1802:** run #14780 SUCCESS no HEAD exato. V2 change impact, documentation patch hygiene, R3 exact-source package e Windows x64 quality/unit regression = PASS. CHRONOS R4-N02, R2/R3, workflow validation, V1 isolation, PowerShell, Windows Rust workspace e ROM generators = SKIPPED quando condicionais; SKIPPED não é PASS.
+>
+> **Limites de produção:** a máscara efetiva continua exigindo as nove dimensões; o PSG N02 permanece somente no caminho de testes; BUS-A07 production registry permanece vazio; production `IoRead`/`IoWrite` continuam `BlockUnresolved`. Nenhuma edge física, fase, clock ratio ou microtiming foi inferida.
+>
+> **Gates:** R5 / Modelo F aprovado; G0 PASS; G1 DEFERRED até runtime SMS executável; G2 PARTIAL/OPEN; G3 em andamento, ainda sem runtime SMS executável; G4–G7 NOT RUN. A primeira fatia continua SMS; SG-1000 somente após estabilização SMS.
+>
+> ---
+>
 > **ESTADO OPERACIONAL VIGENTE — 16/12/2026, baseline de código revisado:** `main` = `0c99c1b6b0e29795db175dc63ff3e2d63b4486c4`. PR #1788 (Z80 `ED OUT (C),r`) e PR #1789 (replay test-only do N02) estão MERGED. PR #1788: HEAD exato `2af01facfeb5e0b10091fd0fb77de20d6ef663ea`, CI #14699 SUCCESS, pós-merge #14700 SUCCESS. PR #1789: HEAD exato `d99d936537a773a654f30226ab30c13b22984655`, CI #14705 SUCCESS, pós-merge #14706 / run [49933790071](https://github.com/leonardo201800478/SUN/actions/runs/49933790071) SUCCESS. SKIPPED nunca é contado como PASS.
 >
 > **Z80:** sete encodings documentados `ED 41/49/51/59/61/69/79` (`OUT (C),B/C/D/E/H/L/A`) implementados. Prefixo e subopcode usam dois M1; R incrementa em cada fetch; BC fornece o endereço I/O completo; payload é capturado do registrador selecionado. Ciclo I/O nominal de 4T, total 12T sem WAIT externo. `ED 71` permanece não suportado.
