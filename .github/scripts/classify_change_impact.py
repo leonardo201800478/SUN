@@ -29,7 +29,7 @@ def is_documentation_path(path: str) -> bool:
 
 def classify_paths(paths: Iterable[str]) -> dict[str, bool]:
     """Classify a changed-path set; unknown/mixed paths require Rust validation."""
-    normalized = [path.strip() for path in paths if path.strip()]
+    normalized = [path for path in paths if path != ""]
     if not normalized:
         raise ValueError("changed-path set is empty; refusing a permissive classification")
     docs_only = all(is_documentation_path(path) for path in normalized)
