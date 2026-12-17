@@ -1726,8 +1726,11 @@ mod tests {
         );
 
         for selector in [wrong_profile, wrong_model, wrong_device, wrong_port] {
-            let authorization =
-                fixture_authorization(selector, machine.context().z80_owner(), machine.context().generation());
+            let authorization = fixture_authorization(
+                selector,
+                machine.context().z80_owner(),
+                machine.context().generation(),
+            );
             assert_eq!(
                 machine.set_test_io_commit_authorization(authorization),
                 Err(SmsMachineError::IoAuthorizationContextMismatch)
@@ -1777,8 +1780,12 @@ mod tests {
 
             let mut previous_start = None;
             for (opcode, operation, data, expected_volume) in cases {
-                let authorization =
-                    n02_test_authorization(machine.context(), operation, port, machine.context().z80_owner());
+                let authorization = n02_test_authorization(
+                    machine.context(),
+                    operation,
+                    port,
+                    machine.context().z80_owner(),
+                );
                 let (start, _transaction_id) = run_authorized_psg_out(
                     &mut machine,
                     authorization,
