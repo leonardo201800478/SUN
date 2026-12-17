@@ -306,14 +306,11 @@ impl Z80ChronosBridge {
 
             let id = self.next_grant_id;
             let next_grant_id = id.checked_add(1).ok_or(BridgeError::GrantIdExhausted)?;
-            let key = match self
-                .adapter
-                .admit_action_with_io_authorizations(
-                    action,
-                    effective_io_plan,
-                    effective_read_authorization,
-                )
-            {
+            let key = match self.adapter.admit_action_with_io_authorizations(
+                action,
+                effective_io_plan,
+                effective_read_authorization,
+            ) {
                 Ok(key) => Some(key),
                 Err(error) => {
                     self.faulted = true;
@@ -456,14 +453,11 @@ impl Z80ChronosBridge {
             .commit_advance(preview)
             .map_err(BridgeError::Clock)?;
         self.next_grant_id = next_grant_id;
-        let key = match self
-            .adapter
-            .admit_action_with_io_authorizations(
-                action,
-                io_write_commit_plan,
-                io_read_authorization,
-            )
-        {
+        let key = match self.adapter.admit_action_with_io_authorizations(
+            action,
+            io_write_commit_plan,
+            io_read_authorization,
+        ) {
             Ok(key) => Some(key),
             Err(error) => {
                 self.faulted = true;
@@ -1178,8 +1172,7 @@ mod tests {
         IoCommitAuthorization, IoCommitAuthorizationSelector, IoCommitRuntimeIdentity, IoDirection,
         IoOperationId, IoReadAuthorization, IoReadAuthorizationSelector, IoReadDriveDisposition,
         IoReadEffectDisposition, IoReadEffectId, IoReadOperationContract, IoReadSampleBoundary,
-        PortMatch,
-        ProfileIdentity, SoftwareDeviceModelIdentity, TestEvidence,
+        PortMatch, ProfileIdentity, SoftwareDeviceModelIdentity, TestEvidence,
     };
     use sun_z80_core::{IoCyclePhase, M1Phase, Z80, Z80Action, Z80Registers, Z80TStateInput};
 
