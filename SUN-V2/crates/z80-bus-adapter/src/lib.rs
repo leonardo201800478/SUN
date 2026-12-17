@@ -208,7 +208,7 @@ impl Z80BusAdapter {
                     address,
                     write_data.ok_or(AdapterError::WrongOperation)?,
                 ),
-                BusOperation::IoRead => io_read_descriptor.ok_or(AdapterError::MissingIoReadAuthorization)?,
+                BusOperation::IoRead => io_read_descriptor.ok_or(TransactionError::Blocked),
                 BusOperation::IoWrite => {
                     let plan =
                         io_write_commit_plan.ok_or(AdapterError::MissingIoWriteCommitPlan)?;
@@ -234,6 +234,13 @@ impl Z80BusAdapter {
         if let Some(pending) = self.pending {
             if io_write_commit_plan.is_some() {
                 return Err(AdapterError::UnexpectedIoWriteCommitPlan);
+            }
+            if let Some(expected) = io_read_descriptor {
+                return if pending.descriptor() == &expected {
+                    Ok(key)
+                } else {
+                    Err(AdapterError::DescriptorMismatch)
+                };
             }
             if pending.descriptor().key() != key {
                 return Err(AdapterError::PendingTransactionActive);
@@ -265,7 +272,7 @@ impl Z80BusAdapter {
                 address,
                 write_data.ok_or(AdapterError::WrongOperation)?,
             ),
-            BusOperation::IoRead => io_read_descriptor.ok_or(AdapterError::MissingIoReadAuthorization)?,
+            BusOperation::IoRead => io_read_descriptor.ok_or(TransactionError::Blocked),
             BusOperation::Refresh | BusOperation::InterruptAcknowledge => {
                 return Err(AdapterError::WrongOperation);
             }
