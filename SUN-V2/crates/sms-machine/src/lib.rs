@@ -2236,7 +2236,7 @@ mod tests {
     }
 
     #[test]
-    fn io_reads_remain_blocked_before_the_io_cycle_advances() {
+    fn io_reads_remain_blocked_before_grant_without_mutating_cpu_or_bus() {
         let registers = Z80Registers {
             a: 0x66,
             ..Z80Registers::default()
@@ -2249,15 +2249,44 @@ mod tests {
                 MachineStepOutcome::TStateCompleted { .. }
             ));
         }
-        let before = machine.current_time();
 
+        let before_time = machine.current_time();
+        let before_cpu = machine.bridge().cpu().snapshot();
+        let before_adapter = machine.bridge().adapter().snapshot();
+        let before_psg = machine.psg().snapshot();
+        let before_vdp_address = machine.vdp().address();
+        assert_eq!(before_adapter.pending_key, None);
+        assert!(matches!(
+            machine.bridge().cpu().next_action().unwrap(),
+            Z80Action::IoRead(pins)
+                if pins.phase == sun_z80_core::IoCyclePhase::T1
+                    && pins.port_address == 0x66BE
+                    && !pins.data_sample
+        ));
+
+        let expected = MachineStepOutcome::BlockUnresolved {
+            reason: MachineStepBlockReason::IoReadDecodeUnresolved,
+        };
+        assert_eq!(fixture_step(&mut machine), expected);
+        assert_eq!(machine.current_time(), before_time);
+        assert_eq!(machine.bridge().cpu().snapshot(), before_cpu);
+        assert_eq!(machine.bridge().adapter().snapshot(), before_adapter);
+        assert_eq!(machine.psg().snapshot(), before_psg);
+        assert_eq!(machine.vdp().address(), before_vdp_address);
+
+        // The writable stepping entry point must enforce the same read fence.
         assert_eq!(
-            fixture_step(&mut machine),
-            MachineStepOutcome::BlockUnresolved {
-                reason: MachineStepBlockReason::IoReadDecodeUnresolved,
-            }
+            machine
+                .step_tstate(
+                    AdvanceConstraints::new(MachineTime::from_ticks(1_000)),
+                    None
+                )
+                .unwrap(),
+            expected
         );
-        assert_eq!(machine.current_time(), before);
+        assert_eq!(machine.current_time(), before_time);
+        assert_eq!(machine.bridge().cpu().snapshot(), before_cpu);
+        assert_eq!(machine.bridge().adapter().snapshot(), before_adapter);
     }
 
     #[test]
