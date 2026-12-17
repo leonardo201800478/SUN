@@ -27,7 +27,7 @@ jobs:
     outputs:
       docs: ${{ steps.filter.outputs.docs }}
       ci: ${{ steps.filter.outputs.ci }}
-      rust_workspace: ${{ steps.filter.outputs.rust_workspace }}
+      rust_workspace: ${{ steps.fail_closed.outputs.rust_workspace }}
       windows_tooling: ${{ steps.filter.outputs.windows_tooling }}
       legacy_isolation: ${{ steps.filter.outputs.legacy_isolation }}
       r2_reference: ${{ steps.filter.outputs.r2_reference }}
@@ -36,12 +36,15 @@ jobs:
       vdp_tools: ${{ steps.filter.outputs.vdp_tools }}
       r4_n02: ${{ steps.filter.outputs.r4_n02 }}
     steps:
-      - name: Checkout history for push path classification
-        if: github.event_name == 'push'
+      - name: Checkout history for path classification
+        if: github.event_name != 'workflow_dispatch'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Test fail-closed path classifier
+        if: github.event_name != 'workflow_dispatch'
+        run: python3 .github/scripts/test_classify_change_impact.py
       - name: Classify V2 paths
         if: github.event_name != 'workflow_dispatch'
         id: filter
@@ -107,6 +110,16 @@ jobs:
               - '.github/actions/**'
               - '.github/scripts/**'
               - '.actionlint*'
+
+      - name: Fail closed for unclassified paths
+        if: github.event_name != 'workflow_dispatch'
+        id: fail_closed
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/classify_change_impact.py --base-sha "$BASE_SHA" --head-sha "$HEAD_SHA" --output "$GITHUB_OUTPUT"
 
   windows-rust-workspace:
     name: Windows Rust workspace regression — SUN V2 only
@@ -813,6 +826,8 @@ jobs:
         shell: bash
         env:
           CHANGES: ${{ needs.changes.result }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          RUST_CLASSIFICATION: ${{ needs.changes.outputs.rust_workspace == 'true' && 'RUST_REQUIRED' || 'DOCS_ONLY' }}
           RUST_EXPECTED: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.rust_workspace == 'true' }}
           WINDOWS_RUST: ${{ needs.windows-rust-workspace.result }}
           TOOLING_EXPECTED: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.windows_tooling == 'true' }}
@@ -839,6 +854,8 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$CHANGES" == "success" ]] || { echo "Change classification: $CHANGES"; exit 1; }
+          echo "Validated HEAD SHA: $HEAD_SHA"
+          echo "Rust path classification: $RUST_CLASSIFICATION"
           check_conditional() {
             local name="$1" expected="$2" actual="$3"
             if [[ "$expected" == "true" ]]; then
@@ -868,13 +885,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           QUALITY_GATE_RESULT: ${{ job.status }}
+          RUST_EXPECTED: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.rust_workspace == 'true' }}
+          WINDOWS_RUST: ${{ needs.windows-rust-workspace.result }}
         run: |
           set -euo pipefail
           state="success"
-          description="All applicable SUN V2 validations passed"
           if [[ "$QUALITY_GATE_RESULT" != "success" ]]; then
             state="failure"
-            description="One or more applicable SUN V2 validations failed or were cancelled"
+            description="Required validation failed, was cancelled, or was unexpectedly skipped; SHA ${COMMIT_SHA:0:12}"
+          elif [[ "$RUST_EXPECTED" == "true" ]]; then
+            description="Applicable checks passed; Windows Rust workspace PASS; SHA ${COMMIT_SHA:0:12}"
+          else
+            description="Docs-only: Rust NOT APPLICABLE; applicable checks PASS; SHA ${COMMIT_SHA:0:12}"
           fi
           export STATE="$state" DESCRIPTION="$description"
           payload="$(python -c 'import json,os; print(json.dumps({"state":os.environ["STATE"],"context":"Rust quality and unit regression","description":os.environ["DESCRIPTION"]}))')"
