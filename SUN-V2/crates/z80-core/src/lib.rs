@@ -2577,6 +2577,8 @@ mod tests {
 
     fn execute_single_m1_alu_hl_instruction(cpu: &mut Z80, opcode_byte: u8, operand: u8) {
         let address = cpu.registers().hl;
+        let original_a = cpu.registers().a;
+        let original_f = cpu.architectural_state().f;
         let m1_id = cpu.begin_instruction().unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
         cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
@@ -2591,6 +2593,8 @@ mod tests {
         let read_id = read_t1.transaction_id;
         cpu.complete_memory_read_tstate(Z80TStateInput::default())
             .unwrap();
+        assert_eq!(cpu.registers().a, original_a);
+        assert_eq!(cpu.architectural_state().f, original_f);
 
         let Z80Action::MemoryRead(read_t2) = cpu.next_action().unwrap() else {
             panic!("expected ALU (HL) memory-read T2");
@@ -2598,6 +2602,8 @@ mod tests {
         assert_eq!(read_t2.phase, MemoryReadPhase::T2);
         cpu.complete_memory_read_tstate(wait(read_id, 0, WaitBoundary::T2Falling, false))
             .unwrap();
+        assert_eq!(cpu.registers().a, original_a);
+        assert_eq!(cpu.architectural_state().f, original_f);
 
         let Z80Action::MemoryRead(read_t3) = cpu.next_action().unwrap() else {
             panic!("expected ALU (HL) memory-read T3");
