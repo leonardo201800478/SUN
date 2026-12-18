@@ -250,10 +250,11 @@ fn put_option_u16(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sun_chronos_time::MachineTime;
     use crate::{
-        AdmittedCancellation, AdmissionProfileKey, CausalScopeDisposition, CausalScopeId,
+        AdmissionProfileKey, CausalScopeDisposition, CausalScopeId,
         CausalScopeReference, CausalScopeRevision, ClaimPermit, ClosureEvidenceId,
-        ContractVersion, DeadlineBook, DeadlineRegistration, MachineTime, OwnedDeadline,
+        ContractVersion, DeadlineBook, DeadlineRegistration, OwnedDeadline,
         ParticipantId, ProfileId, ProfileRevision, SyntheticClosureFixture, TemporalIdentity,
         TimelineId, WatermarkClosureCandidate, WatermarkManifestDefinition,
         WatermarkManifestDisposition, WatermarkManifestVersion, issue_synthetic_closure,
