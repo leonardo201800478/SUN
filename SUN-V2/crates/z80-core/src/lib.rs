@@ -5869,9 +5869,7 @@ mod tests {
         uninterrupted
             .complete_memory_write_tstate(wait_write)
             .unwrap();
-        restored
-            .complete_memory_write_tstate(wait_write)
-            .unwrap();
+        restored.complete_memory_write_tstate(wait_write).unwrap();
         let hold_write_wait = write_wait(write_id, address, 0x80, 1, true);
         uninterrupted
             .complete_memory_write_tstate(hold_write_wait)
