@@ -1689,6 +1689,88 @@ mod tests {
     }
 
     #[test]
+    fn inc_dec_register_pairs_advance_chronos_without_opening_bus_transactions() {
+        let cases = [
+            (0x03, Z80Registers { bc: 0xFFFF, ..Z80Registers::default() }, 0x0000),
+            (0x13, Z80Registers { de: 0x0000, ..Z80Registers::default() }, 0xFFFF),
+            (0x23, Z80Registers { hl: 0x8000, ..Z80Registers::default() }, 0x8001),
+            (0x33, Z80Registers { sp: 0x1234, ..Z80Registers::default() }, 0x1235),
+            (0x0B, Z80Registers { bc: 0x0000, ..Z80Registers::default() }, 0xFFFF),
+            (0x1B, Z80Registers { de: 0x0100, ..Z80Registers::default() }, 0x00FF),
+            (0x2B, Z80Registers { hl: 0x0001, ..Z80Registers::default() }, 0x0000),
+            (0x3B, Z80Registers { sp: 0x0000, ..Z80Registers::default() }, 0xFFFF),
+        ];
+
+        for (opcode, registers, expected) in cases {
+            let mut machine = synthetic_machine_with_context_and_architectural_state(
+                vec![opcode],
+                0,
+                registers,
+                context(),
+                Z80ArchitecturalState {
+                    f: 0xD7,
+                    ..Z80ArchitecturalState::synthetic_zeroed()
+                },
+            );
+            machine.begin_instruction().unwrap();
+
+            for _ in 0..4 {
+                assert!(matches!(
+                    fixture_step_supported(&mut machine),
+                    MachineStepOutcome::TStateCompleted { .. }
+                ));
+            }
+            assert_eq!(machine.bridge().adapter().snapshot().pending_key, None);
+            let terminal_before_internal = machine.bridge().adapter().snapshot().terminal_through;
+            assert_eq!(
+                machine.bridge().cpu().next_action().unwrap(),
+                Z80Action::InternalTState {
+                    opcode,
+                    phase: sun_z80_core::InternalTStatePhase::T5,
+                }
+            );
+
+            assert!(matches!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::TStateCompleted {
+                    action: Z80Action::InternalTState { phase: sun_z80_core::InternalTStatePhase::T5, .. },
+                    ..
+                }
+            ));
+            assert!(matches!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::TStateCompleted {
+                    action: Z80Action::InternalTState { phase: sun_z80_core::InternalTStatePhase::T6, .. },
+                    ..
+                }
+            ));
+            assert_eq!(machine.bridge().adapter().snapshot().pending_key, None);
+            assert_eq!(
+                machine.bridge().adapter().snapshot().terminal_through,
+                terminal_before_internal
+            );
+            assert_eq!(machine.current_time(), MachineTime::from_ticks(6));
+            assert_eq!(machine.bridge().cpu().registers().pc, 1);
+            assert_eq!(machine.bridge().cpu().registers().r, 1);
+            assert_eq!(machine.bridge().cpu().architectural_state().f, 0xD7);
+
+            let actual = match opcode {
+                0x03 | 0x0B => machine.bridge().cpu().registers().bc,
+                0x13 | 0x1B => machine.bridge().cpu().registers().de,
+                0x23 | 0x2B => machine.bridge().cpu().registers().hl,
+                0x33 | 0x3B => machine.bridge().cpu().registers().sp,
+                _ => unreachable!(),
+            };
+            assert_eq!(actual, expected, "opcode {opcode:02X}");
+            assert_eq!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::InstructionBoundary { opcode }
+            );
+            assert_eq!(machine.acknowledge_instruction_boundary(), Ok(opcode));
+        }
+    }
+
+    #[test]
     fn inc_dec_hl_commit_through_the_existing_system_ram_write_receipt() {
         for (opcode, initial_flags, expected_data, expected_flags) in
             [(0x34, 0x29, 0x01, 0x29), (0x35, 0x28, 0xFF, 0xBA)]
