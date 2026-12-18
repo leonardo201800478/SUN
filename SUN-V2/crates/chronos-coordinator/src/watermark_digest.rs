@@ -267,6 +267,8 @@ mod tests {
     };
     use sun_chronos_time::MachineTime;
 
+    // Keeps every canonical candidate field independently mutable in the sensitivity tests.
+    #[allow(clippy::too_many_arguments)]
     fn candidate(
         profile_id: &'static str,
         profile_revision: u32,
@@ -562,7 +564,7 @@ mod tests {
     fn collection_count_overflow_fails_closed() {
         let mut output = Vec::new();
         assert_eq!(
-            put_count(&mut output, usize::from(u32::MAX) + 1),
+            put_count(&mut output, usize::try_from(u64::from(u32::MAX) + 1).unwrap_or(0)),
             Err(WatermarkClosureEncodingError::LengthOverflow)
         );
         assert!(output.is_empty());
