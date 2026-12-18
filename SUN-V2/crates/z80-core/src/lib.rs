@@ -1013,6 +1013,13 @@ impl Z80 {
                     });
                 }
 
+                if opcode == 0xE9 {
+                    self.registers.pc = self.registers.hl;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::InstructionBoundary { opcode };
+                    return Ok(());
+                }
+
                 if let Some((operation, source)) = alu8_register_operation(opcode) {
                     let operand = self.registers.read_register8(source);
                     let result = apply_accumulator(
@@ -2631,6 +2638,7 @@ impl Z80 {
                     || opcode == 0x2A
                     || opcode == 0x3A
                     || opcode == 0xC3
+                    || opcode == 0xE9
                     || (opcode & 0xC7) == 0xC2
                     || opcode == 0x32
                     || opcode == 0x3E
@@ -5360,6 +5368,64 @@ mod tests {
             Ok(Z80Action::InstructionBoundary { opcode: 0xC2 })
         );
         assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0xC2));
+    }
+
+    #[test]
+    fn jp_hl_loads_pc_from_hl_in_one_m1_without_changing_flags() {
+        let initial_flags = 0xD7;
+        for target in [0x0000, 0x1234, 0xFFFF] {
+            let initial = Z80Registers {
+                pc: 0xFFFF,
+                hl: target,
+                r: 0x80,
+                a: 0x5A,
+                ..Z80Registers::default()
+            };
+            let mut uninterrupted = Z80::new_with_architectural_state(
+                initial,
+                Z80ArchitecturalState {
+                    f: initial_flags,
+                    ..Z80ArchitecturalState::synthetic_zeroed()
+                },
+            );
+            let m1_id = uninterrupted.begin_instruction().unwrap();
+            uninterrupted
+                .complete_m1_tstate(Z80TStateInput::default())
+                .unwrap();
+            uninterrupted
+                .complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
+                .unwrap();
+            uninterrupted
+                .complete_m1_tstate(opcode(m1_id, 0xE9))
+                .unwrap();
+
+            let t4_snapshot = uninterrupted.snapshot();
+            let mut restored = Z80::restore(t4_snapshot).unwrap();
+            assert_eq!(restored.snapshot(), t4_snapshot);
+
+            uninterrupted
+                .complete_m1_tstate(Z80TStateInput::default())
+                .unwrap();
+            restored
+                .complete_m1_tstate(Z80TStateInput::default())
+                .unwrap();
+
+            assert_eq!(uninterrupted.snapshot(), restored.snapshot());
+            assert_eq!(uninterrupted.registers().pc, target);
+            assert_eq!(uninterrupted.registers().hl, target);
+            assert_eq!(uninterrupted.registers().r, 0x81);
+            assert_eq!(uninterrupted.registers().a, initial.a);
+            assert_eq!(uninterrupted.architectural_state().f, initial_flags);
+            assert_eq!(
+                uninterrupted.next_action(),
+                Ok(Z80Action::InstructionBoundary { opcode: 0xE9 })
+            );
+            assert_eq!(
+                Z80::restore(uninterrupted.snapshot()).unwrap().snapshot(),
+                uninterrupted.snapshot()
+            );
+            assert_eq!(uninterrupted.acknowledge_instruction_boundary(), Ok(0xE9));
+        }
     }
 
     #[test]
