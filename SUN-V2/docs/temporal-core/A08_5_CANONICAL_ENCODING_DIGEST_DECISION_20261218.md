@@ -245,6 +245,6 @@ Implementation PR #1850 uses the pinned RustCrypto dependency and Cargo-generate
 - **FACT (code):** A08-4 report binds candidate profile/timeline/target/participant count and returns stable-identity-ordered deadline blockers.
 - **FACT (code):** `ClosureEvidenceId` is a non-empty locator only; it is not an authenticated digest or signature.
 - **FACT (code):** the project toolchain is pinned to Rust 1.100.1.
-- **OBSERVATION (reference generation):** the two fixture preimages and SHA-256 values above were generated independently using Python `hashlib`; the Rust implementation reproduced both vectors on Windows x64 and Linux x64 in CI #50341881497 at exact HEAD `ecb1d7824a6a65857eb947c94371f1be8d591865`.
+- **OBSERVATION (initial reference generation):** the two fixture preimages and SHA-256 values above were generated independently using Python `hashlib`; the initial Rust reproduction passed on Windows x64 and Linux x64 in CI #50341881497 at exact HEAD `ecb1d7824a6a65857eb947c94371f1be8d591865`. That earlier run is superseded by the final Windows/Linux and aggregate quality-gate validation in CI #50359795808 at exact HEAD `bcb65cfe8aac189b27960c73cc738dfe5e7a703d`.
 - **FACT (owner decision, 2026-12-18):** SHA-256 and the v1 canonical field layout were accepted by the responsible owner.
 - **UNKNOWN:** real SMS participant set, causal-scope contents, production closure issuers, all external obligations and BUS-A06 snapshot continuity remain unresolved.
