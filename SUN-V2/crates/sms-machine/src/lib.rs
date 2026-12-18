@@ -1731,7 +1731,7 @@ mod tests {
                     ..Z80Registers::default()
                 },
                 0x1334,
-                0x1B,
+                0x13,
                 0x00,
             ),
         ];
