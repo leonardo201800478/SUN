@@ -78,8 +78,18 @@ fn drive_memory_read(cpu: &mut Z80, adapter: &mut Z80BusAdapter, value: u8) {
                     ..Z80TStateInput::default()
                 })
                 .unwrap();
-                adapter.complete(key).unwrap();
-                break;
+                if pins.transaction_complete {
+                    adapter.complete(key).unwrap();
+                    break;
+                }
+            }
+            MemoryReadPhase::T4 => {
+                cpu.complete_memory_read_tstate(Z80TStateInput::default())
+                    .unwrap();
+                if pins.transaction_complete {
+                    adapter.complete(key).unwrap();
+                    break;
+                }
             }
         }
     }

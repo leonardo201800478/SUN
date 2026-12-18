@@ -1187,6 +1187,7 @@ mod tests {
             rfsh_n: true,
             wait_sample: false,
             data_sample: false,
+            transaction_complete: false,
         });
         let next_key = restored.admit_action(next_action).unwrap();
         assert_eq!(restored.admit_action(action), Ok(key));

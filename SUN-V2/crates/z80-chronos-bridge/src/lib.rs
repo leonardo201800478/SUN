@@ -999,7 +999,7 @@ impl Z80ChronosBridge {
 
         let transaction_complete = match grant.action {
             Z80Action::M1(pins) => pins.phase == M1Phase::T4,
-            Z80Action::MemoryRead(pins) => pins.phase == MemoryReadPhase::T3,
+            Z80Action::MemoryRead(pins) => pins.transaction_complete,
             Z80Action::MemoryWrite(pins) => pins.phase == MemoryWritePhase::T3,
             Z80Action::IoRead(pins) => pins.phase == IoCyclePhase::T3,
             Z80Action::IoWrite(pins) => pins.phase == IoCyclePhase::T3,

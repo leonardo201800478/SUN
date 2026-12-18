@@ -33,8 +33,7 @@ use sun_sms_vdp::SmsVdp;
 use sun_z80_bus_adapter::Z80BusAdapter;
 use sun_z80_chronos_bridge::{BridgeError, GrantDecision, Z80ChronosBridge};
 use sun_z80_core::{
-    M1Phase, MemoryReadPhase, MemoryWritePhase, Z80, Z80Action, Z80ArchitecturalState,
-    Z80Registers, Z80TStateInput,
+    M1Phase, MemoryWritePhase, Z80, Z80Action, Z80ArchitecturalState, Z80Registers, Z80TStateInput,
 };
 
 /// Identity of the implemented software device model, not physical silicon.
@@ -458,7 +457,7 @@ impl SmsMachine {
                     transaction_id: pins.transaction_id,
                     wait_required: pins.wait_sample,
                     sample_value: sample_value.map(|value| (false, value)),
-                    transaction_complete: pins.phase == MemoryReadPhase::T3 && pins.data_sample,
+                    transaction_complete: pins.transaction_complete,
                     memory_write: None,
                     io_write: None,
                 }
@@ -1675,6 +1674,82 @@ mod tests {
                 .effect_reversibility(EffectKind::Commit, 0),
             Some(EffectReversibility::Unknown)
         );
+    }
+
+    #[test]
+    fn inc_dec_hl_commit_through_the_existing_system_ram_write_receipt() {
+        for (opcode, initial_flags, expected_data, expected_flags) in
+            [(0x34, 0x29, 0x01, 0x29), (0x35, 0x28, 0xFF, 0xBA)]
+        {
+            let registers = Z80Registers {
+                hl: 0xC000,
+                ..Z80Registers::default()
+            };
+            let mut machine = synthetic_machine_with_context_and_architectural_state(
+                vec![opcode],
+                0,
+                registers,
+                context(),
+                Z80ArchitecturalState {
+                    f: initial_flags,
+                    ..Z80ArchitecturalState::synthetic_zeroed()
+                },
+            );
+            machine.begin_instruction().unwrap();
+
+            for _ in 0..4 {
+                assert!(matches!(
+                    fixture_step_supported(&mut machine),
+                    MachineStepOutcome::TStateCompleted { .. }
+                ));
+            }
+            let read_id = match machine.bridge().cpu().next_action().unwrap() {
+                Z80Action::MemoryRead(pins) if pins.phase == sun_z80_core::MemoryReadPhase::T1 => {
+                    pins.transaction_id
+                }
+                other => panic!("expected INC/DEC (HL) read T1, got {other:?}"),
+            };
+
+            for _ in 0..4 {
+                assert!(matches!(
+                    fixture_step_supported(&mut machine),
+                    MachineStepOutcome::TStateCompleted { .. }
+                ));
+            }
+            assert_eq!(
+                machine.bridge().cpu().architectural_state().f,
+                expected_flags
+            );
+            let write_id = match machine.bridge().cpu().next_action().unwrap() {
+                Z80Action::MemoryWrite(pins) if pins.phase == MemoryWritePhase::T1 => {
+                    pins.transaction_id
+                }
+                other => panic!("expected INC/DEC (HL) write T1, got {other:?}"),
+            };
+            assert_eq!(write_id, read_id + 1);
+            assert_eq!(machine.memory().read(0xC000), BusRead::Driven(0));
+
+            for _ in 0..3 {
+                assert!(matches!(
+                    fixture_step_supported(&mut machine),
+                    MachineStepOutcome::TStateCompleted { .. }
+                ));
+            }
+            assert_eq!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::InstructionBoundary { opcode }
+            );
+            assert_eq!(machine.acknowledge_instruction_boundary(), Ok(opcode));
+            assert_eq!(
+                machine.memory().read(0xC000),
+                BusRead::Driven(expected_data)
+            );
+            assert_eq!(machine.current_time(), MachineTime::from_ticks(11));
+
+            let terminal = machine.bridge().adapter().snapshot().terminal.unwrap();
+            assert!(terminal.is_committed(0));
+            assert_eq!(terminal.commit_effect_id(0), Some(write_id + 1));
+        }
     }
 
     #[test]
