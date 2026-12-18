@@ -118,24 +118,20 @@ A validação e a publicação devem ocorrer sob uma única autoridade serial do
 
 ### D4 — Canonicalização e digest de proveniência
 
-**Decisão proposta: canonicalização versionada, determinística, com domínio separado; algoritmo criptográfico fica pendente de decisão técnica específica.**
+**Decisão aceita pelo responsável em 2026-12-18:** encoding binário canônico v1, determinístico e com domain separation, com SHA-256 (256 bits / 32 bytes).
 
-Antes de selecionar hash, deve existir uma especificação binária/canônica que defina sem ambiguidade:
+A especificação normativa detalhada e os vetores de referência estão em [A08-5 canonical encoding and digest decision](A08_5_CANONICAL_ENCODING_DIGEST_DECISION_20261218.md). A implementação deve seguir esse documento byte a byte; não usar serialização derivada de structs, discriminants Rust, Debug, Hash, locale, endereços, ordem de alocação, relógio de parede ou threads.
 
-- versão do formato e domínio/propósito do digest;
-- identidade do profile, revisão e versão contratual;
-- timeline e target exatos;
-- conjunto completo de participantes e suas attestations;
-- proveniência estável das attestations;
-- estado/identidade das obrigações de deadline relevantes ao corte;
-- ordenação determinística de cada coleção por identidade tipada estável;
-- representação explícita de enumerações, opcionais, comprimentos e versões.
+O formato v1 fixa:
+- prefixo de domain separation `SUN\0BUS-A08\0WATERMARK-CLOSURE\0`, versão `u16` big-endian e ID do algoritmo SHA-256;
+- profile ID, revisão, contrato, timeline, versão/disposição do manifesto, causal-scope ID/revisão/disposição e target;
+- closures em ordem numérica estrita de ParticipantId, incluindo locator UTF-8 exato;
+- bloqueadores A08-4 em ordem estrita `(owner,id,generation)`, incluindo coordenada, microstep, comutatividade, estado e failure code opcional;
+- inteiros big-endian de largura fixa, strings UTF-8 com comprimento em bytes `u32`, coleções com contagem `u32`, tags explícitas de enum/option/bool.
 
-A permutação da ordem de entrada das attestations não pode alterar candidato canônico nem digest. Encoding não pode depender de hash-map iteration, endereço, ordem de alocação, locale, relógio de parede, thread ou serialização não versionada.
+O digest é apenas fingerprint determinístico do candidate A08-3 mais o report A08-4 exato. Ele não autentica locators, não prova identidade do owner, não estabelece fechamento causal global e não é capability ou autorização para publicar W. Um report limpo significa somente que o guard de deadlines A08-4 não encontrou bloqueadores.
 
-O digest é identificador determinístico de conteúdo/proveniência; isoladamente não é autorização, assinatura, prova de identidade do owner nem prova de fechamento. A autoridade continua sendo a construção opaca e a validação do coordenador.
-
-**Não decidido aqui:** algoritmo (por exemplo SHA-256 ou BLAKE3), formato final, domain tag literal ou versão do encoding. Uma ADR/decisão técnica curta deve fechar esses pontos antes da implementação. Não selecionar algoritmo por conveniência nem alegar segurança criptográfica sem análise própria.
+A implementação A08-5 deve rejeitar mismatch entre candidate/report, duplicatas ou ordenação não canônica, status fora do conjunto encodável e overflow/falha de reserva. A08-6, quando autorizado separadamente, deverá rerodar o preflight autoritativo e recomputar o digest antes de qualquer publicação.
 
 ### D5 — Fronteira com BUS-A06, snapshot/restore e replay
 
