@@ -6,9 +6,9 @@
 
 - **Sistema prioritário:** Sega Master System (SMS). SG-1000 somente após estabilização do SMS.
 - **R0–R5:** aprovados nos respectivos escopos e limitações registrados; R5 publicado pela PR #1711.
-- **Baseline de código revisado:** `938ac7cb9e7ea673368953d8932d0a51d131b628` (main, 18/12/2026). PR #1832 (INC/DEC (HL)), #1833 (INC/DEC ss) e #1834 (ADD HL,ss) estão MERGED; checks aplicáveis PASS nos HEADs exatos e CI pós-merge #1834 PASS. Próxima fatia serial: JP nn. Production `IoRead`/`IoWrite` seguem `BlockUnresolved`; G2/G3 não estão fechados.
+- **Baseline de código revisado:** `a0c8097580a54530fc715082afbc982816933e1b` (main, 18/12/2026). PR #1837 (JP cc,nn) MERGED; PR #1838 reconciliação documental MERGED. Para #1837: CI #50314247027, R4 #50314246909 e CI pós-merge #50314577703 SUCCESS nos SHAs exatos. Próxima fatia serial proposta: JP (HL), opcode E9. Production `IoRead`/`IoWrite` seguem `BlockUnresolved`; G2/G3 não estão fechados.
 - **G0:** PASS; **G1:** DEFERRED até runtime SMS executável; **G2:** PARTIAL/OPEN; **G3:** em andamento, ainda sem runtime SMS executável; **G4–G7:** NOT RUN.
-- **G3 / Z80:** fatias base incrementais implementam ALU-8, INC/DEC (HL), INC/DEC ss e ADD HL,ss. `OUT (C),B/C/D/E/H/L/A` também está implementado em seu escopo limitado; `ED 71` não suportado. Próxima fatia: JP nn. Nenhuma dessas fatias declara CPU completa ou runtime SMS executável.
+- **G3 / Z80:** fatias base incrementais implementam ALU-8, INC/DEC (HL), INC/DEC ss, ADD HL,ss, JP nn e JP cc,nn. `OUT (C),B/C/D/E/H/L/A` também está implementado em seu escopo limitado; `ED 71` não suportado. Próxima fatia proposta: JP (HL) (E9). Nenhuma dessas fatias declara CPU completa ou runtime SMS executável.
 - **PSG N02:** teste `cfg(test)` reproduz a sequência de seis writes `9F,00,9F,05,9F,0A` nos aliases 7E/7F, com 12 T-states sintéticos entre OUTs. Não executa a ROM completa nem demonstra edge física.
 - **Produção:** BUS-A07 registry vazio; `IoRead`/`IoWrite` continuam `BlockUnresolved`; VDP/PSG não avançam clocks sob CHRONOS. Edge física PSG, `/WR`, clock ratio/fase e reversibilidade permanecem UNKNOWN.
 - **V1:** congelada como legado e mantida isolada para consulta/evidência; não copiar implementação automaticamente para V2.
