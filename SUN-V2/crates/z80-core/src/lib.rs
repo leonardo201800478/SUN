@@ -5853,10 +5853,7 @@ mod tests {
             panic!("expected pending INC (HL) write data");
         };
         *result ^= 1;
-        assert_eq!(
-            Z80::restore(invalid_result),
-            Err(Z80Error::InvalidSnapshot)
-        );
+        assert_eq!(Z80::restore(invalid_result), Err(Z80Error::InvalidSnapshot));
 
         let mut restored = Z80::restore(pending_internal).unwrap();
         uninterrupted
