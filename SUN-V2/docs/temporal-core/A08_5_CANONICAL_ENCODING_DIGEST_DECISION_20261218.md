@@ -1,7 +1,7 @@
 # BUS-A08 A08-5 — canonical encoding and digest decision
 
 **Date:** 2026-12-18
-**Status:** ACCEPTED BY OWNER — IMPLEMENTED; CI PASS ON PR HEAD `9e8113e3e9e675134b50dc16155e7f1321f5a1d7`; PR #1850 OPEN, SOLO SELF-REVIEW ONLY
+**Status:** ACCEPTED BY OWNER — IMPLEMENTED; CI PASS ON PR HEAD `bcb65cfe8aac189b27960c73cc738dfe5e7a703d`; PR #1850 OPEN, SOLO SELF-REVIEW ONLY
 **Gate:** G2 PARTIAL/OPEN
 **Base SHA:** `a97015be39181652b39b723e68967bc09a0cdc2e`
 **Predecessors:** A08-1, A08-2, A08-3 and A08-4 merged; see the BUS-A08 architecture ADR and A08-4 implementation decision.
@@ -157,7 +157,7 @@ Common candidate fields:
 - target 123 ticks;
 - closures `(participant 11, evidence fixture:closure:11)` and `(participant 29, evidence fixture:closure:29)`.
 
-The vectors were independently generated with Python standard-library `hashlib.sha256`. The Rust implementation and Windows/Linux CI test jobs in PR #1850 PASS on exact HEAD `9e8113e3e9e675134b50dc16155e7f1321f5a1d7`; CI #50359293435 also verifies that the Linux A08-5 job is a required dependency of the aggregate quality gate.
+The vectors were independently generated with Python standard-library `hashlib.sha256`. The Rust implementation and Windows/Linux CI test jobs in PR #1850 PASS on exact HEAD `bcb65cfe8aac189b27960c73cc738dfe5e7a703d`; CI #50359795808 also verifies that the Linux A08-5 job is a required dependency of the aggregate quality gate.
 
 ### 5.1 Clear deadline guard
 
@@ -200,7 +200,7 @@ This checks the primitive separately from the SUN-specific canonical encoder.
 
 ## 6. Implemented tests and cross-platform verification
 
-Implementation PR #1850 adds Rust tests for the following requirements; Windows x64 and Linux x64 execution PASS on exact HEAD `9e8113e3e9e675134b50dc16155e7f1321f5a1d7` in CI #50359293435:
+Implementation PR #1850 adds Rust tests for the following requirements; Windows x64 and Linux x64 execution PASS on exact HEAD `bcb65cfe8aac189b27960c73cc738dfe5e7a703d` in CI #50359795808:
 
 1. Exact byte-for-byte equality with both canonical reference vectors above.
 2. Exact 32-byte SHA-256 equality with both reference digests above.
@@ -235,7 +235,7 @@ Owner acceptance record (2026-12-18): the responsible owner instructed “prossi
 2. Binary canonical encoding v1 field order, tags, widths, UTF-8 treatment and exclusions are accepted.
 3. The digest identifies only the A08-3 candidate plus its A08-4 report; it is not evidence authentication or closure authority.
 
-Implementation PR #1850 uses the pinned RustCrypto dependency and Cargo-generated `SUN-V2/Cargo.lock`, and includes the required vectors/tests. [SUN V2 CI #50359293435](https://github.com/leonardo201800478/SUN/actions/runs/50359293435) PASS on exact HEAD `9e8113e3e9e675134b50dc16155e7f1321f5a1d7`: Windows x64 fmt, Clippy `-D warnings`, workspace tests and Release; Linux x64 CHRONOS coordinator canonical tests; change-impact, workflow validation, V1 isolation, documentation hygiene, R3 exact-source and quality/unit aggregate. The `quality-gate` explicitly depends on the Linux A08-5 job and publishes PASS only when both Windows workspace and Linux determinism succeed. Unrelated SMS/CHRONOS/R4 diagnostic jobs were SKIPPED and not counted as PASS. PR #1850 remains open for SOLO self-review/validation, without third-party review.
+Implementation PR #1850 uses the pinned RustCrypto dependency and Cargo-generated `SUN-V2/Cargo.lock`, and includes the required vectors/tests. [SUN V2 CI #50359795808](https://github.com/leonardo201800478/SUN/actions/runs/50359795808) PASS on exact HEAD `bcb65cfe8aac189b27960c73cc738dfe5e7a703d`: Windows x64 fmt, Clippy `-D warnings`, workspace tests and Release; Linux x64 CHRONOS coordinator canonical tests; change-impact, workflow validation, V1 isolation, documentation hygiene, R3 exact-source and quality/unit aggregate. The `quality-gate` explicitly depends on the Linux A08-5 job and publishes PASS only when both Windows workspace and Linux determinism succeed. Unrelated SMS/CHRONOS/R4 diagnostic jobs were SKIPPED and not counted as PASS. PR #1850 remains open for SOLO self-review/validation, without third-party review.
 
 **Current boundary:** A08-5 implementation and applicable CI are complete, but PR #1850 is not merged. Work is SOLO: no third-party reviewer, approval or agent is requested or required. A08-6 is not authorized to consume a digest until its own design/implementation gates are met; W remains absent/UNKNOWN; production I/O remains `BlockUnresolved`; G2 remains PARTIAL/OPEN.
 
