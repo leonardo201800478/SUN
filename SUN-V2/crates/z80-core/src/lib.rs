@@ -171,8 +171,18 @@ pub enum M1Phase {
 pub enum InternalTStatePhase {
     /// First modeled internal T-state after the four-T M1 fetch.
     T5,
-    /// Second modeled internal T-state; the pair result commits at its end.
+    /// Second modeled internal T-state.
     T6,
+    /// Third modeled internal T-state in the eleven-T ADD HL,ss sequence.
+    T7,
+    /// Fourth modeled internal T-state in the eleven-T ADD HL,ss sequence.
+    T8,
+    /// Fifth modeled internal T-state in the eleven-T ADD HL,ss sequence.
+    T9,
+    /// Sixth modeled internal T-state in the eleven-T ADD HL,ss sequence.
+    T10,
+    /// Final modeled internal T-state in the eleven-T ADD HL,ss sequence.
+    T11,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -532,8 +542,10 @@ pub struct InternalTStateSnapshot {
     pub opcode: u8,
     pub register_pair: Z80RegisterPair,
     pub original_value: u16,
+    pub source_value: Option<u16>,
     pub result: u16,
     pub previous_flags: u8,
+    pub result_flags: u8,
     pub refresh_after_m1: u8,
     pub phase: InternalTStatePhase,
 }
@@ -616,8 +628,10 @@ struct InternalTStateState {
     opcode: u8,
     register_pair: Z80RegisterPair,
     original_value: u16,
+    source_value: Option<u16>,
     result: u16,
     previous_flags: u8,
+    result_flags: u8,
     refresh_after_m1: u8,
     phase: InternalTStatePhase,
 }
@@ -1040,6 +1054,7 @@ impl Z80 {
                     } else {
                         original_value.wrapping_sub(1)
                     };
+                    let previous_flags = self.architectural_state.f;
                     self.registers.pc = next_pc;
                     self.registers.r = m1.refresh_after_m1;
                     self.execution = Execution::InternalTState(InternalTStateState {
@@ -1048,8 +1063,34 @@ impl Z80 {
                         opcode,
                         register_pair,
                         original_value,
+                        source_value: None,
                         result,
-                        previous_flags: self.architectural_state.f,
+                        previous_flags,
+                        result_flags: previous_flags,
+                        refresh_after_m1: m1.refresh_after_m1,
+                        phase: InternalTStatePhase::T5,
+                    });
+                    return Ok(());
+                }
+
+                if let Some(register_pair) = add_hl_register_pair_operation(opcode) {
+                    let original_value = self.registers.hl;
+                    let source_value = self.registers.read_register_pair(register_pair);
+                    let result = original_value.wrapping_add(source_value);
+                    let previous_flags = self.architectural_state.f;
+                    let result_flags = add_hl_flags(previous_flags, original_value, source_value);
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::InternalTState(InternalTStateState {
+                        transaction_id: m1.transaction_id,
+                        instruction_address: m1.address,
+                        opcode,
+                        register_pair,
+                        original_value,
+                        source_value: Some(source_value),
+                        result,
+                        previous_flags,
+                        result_flags,
                         refresh_after_m1: m1.refresh_after_m1,
                         phase: InternalTStatePhase::T5,
                     });
@@ -2080,23 +2121,39 @@ impl Z80 {
         if input != Z80TStateInput::default() {
             return Err(Z80Error::UnexpectedInput);
         }
-        match state.phase {
-            InternalTStatePhase::T5 => {
-                state.phase = InternalTStatePhase::T6;
-                self.execution = Execution::InternalTState(state);
+        let final_phase = if state.source_value.is_some() {
+            InternalTStatePhase::T11
+        } else {
+            InternalTStatePhase::T6
+        };
+        if state.phase == final_phase {
+            let destination_value = if state.source_value.is_some() {
+                self.registers.hl
+            } else {
+                self.registers.read_register_pair(state.register_pair)
+            };
+            if destination_value != state.original_value
+                || self.architectural_state.f != state.previous_flags
+                || state.source_value.is_some_and(|source| {
+                    self.registers.read_register_pair(state.register_pair) != source
+                })
+            {
+                return Err(Z80Error::InvalidSnapshot);
             }
-            InternalTStatePhase::T6 => {
-                if self.registers.read_register_pair(state.register_pair) != state.original_value
-                    || self.architectural_state.f != state.previous_flags
-                {
-                    return Err(Z80Error::InvalidSnapshot);
-                }
+            if state.source_value.is_some() {
+                self.registers.hl = state.result;
+            } else {
                 self.registers
                     .write_register_pair(state.register_pair, state.result);
-                self.execution = Execution::InstructionBoundary {
-                    opcode: state.opcode,
-                };
             }
+            self.architectural_state.f = state.result_flags;
+            self.execution = Execution::InstructionBoundary {
+                opcode: state.opcode,
+            };
+        } else {
+            state.phase =
+                next_internal_tstate_phase(state.phase).ok_or(Z80Error::InvalidSnapshot)?;
+            self.execution = Execution::InternalTState(state);
         }
         Ok(())
     }
@@ -2127,8 +2184,10 @@ impl Z80 {
                     opcode: state.opcode,
                     register_pair: state.register_pair,
                     original_value: state.original_value,
+                    source_value: state.source_value,
                     result: state.result,
                     previous_flags: state.previous_flags,
+                    result_flags: state.result_flags,
                     refresh_after_m1: state.refresh_after_m1,
                     phase: state.phase,
                 })
@@ -2393,24 +2452,61 @@ impl Z80 {
                 })
             }
             Z80ExecutionSnapshot::InternalTState(state) => {
-                let Some((expected_pair, is_increment)) =
+                let inc_dec_valid = if let Some((expected_pair, is_increment)) =
                     inc_dec_register_pair_operation(state.opcode)
-                else {
-                    return Err(Z80Error::InvalidSnapshot);
-                };
-                let expected_result = if is_increment {
-                    state.original_value.wrapping_add(1)
+                {
+                    let expected_result = if is_increment {
+                        state.original_value.wrapping_add(1)
+                    } else {
+                        state.original_value.wrapping_sub(1)
+                    };
+                    state.source_value.is_none()
+                        && matches!(
+                            state.phase,
+                            InternalTStatePhase::T5 | InternalTStatePhase::T6
+                        )
+                        && state.register_pair == expected_pair
+                        && snapshot.registers.read_register_pair(state.register_pair)
+                            == state.original_value
+                        && state.result == expected_result
+                        && state.result_flags == state.previous_flags
                 } else {
-                    state.original_value.wrapping_sub(1)
+                    false
+                };
+                let add_hl_valid = if let Some(expected_pair) =
+                    add_hl_register_pair_operation(state.opcode)
+                {
+                    if let Some(source_value) = state.source_value {
+                        matches!(
+                            state.phase,
+                            InternalTStatePhase::T5
+                                | InternalTStatePhase::T6
+                                | InternalTStatePhase::T7
+                                | InternalTStatePhase::T8
+                                | InternalTStatePhase::T9
+                                | InternalTStatePhase::T10
+                                | InternalTStatePhase::T11
+                        ) && state.register_pair == expected_pair
+                            && snapshot.registers.hl == state.original_value
+                            && snapshot.registers.read_register_pair(expected_pair) == source_value
+                            && state.result == state.original_value.wrapping_add(source_value)
+                            && state.result_flags
+                                == add_hl_flags(
+                                    state.previous_flags,
+                                    state.original_value,
+                                    source_value,
+                                )
+                    } else {
+                        false
+                    }
+                } else {
+                    false
                 };
                 if state.transaction_id.checked_add(2) != Some(snapshot.next_transaction_id)
                     || state.instruction_address.wrapping_add(1) != snapshot.registers.pc
-                    || state.register_pair != expected_pair
-                    || snapshot.registers.read_register_pair(state.register_pair)
-                        != state.original_value
-                    || state.result != expected_result
                     || snapshot.architectural_state.f != state.previous_flags
                     || snapshot.registers.r != state.refresh_after_m1
+                    || (!inc_dec_valid && !add_hl_valid)
                 {
                     return Err(Z80Error::InvalidSnapshot);
                 }
@@ -2420,8 +2516,10 @@ impl Z80 {
                     opcode: state.opcode,
                     register_pair: state.register_pair,
                     original_value: state.original_value,
+                    source_value: state.source_value,
                     result: state.result,
                     previous_flags: state.previous_flags,
+                    result_flags: state.result_flags,
                     refresh_after_m1: state.refresh_after_m1,
                     phase: state.phase,
                 })
@@ -2462,6 +2560,7 @@ impl Z80 {
                     || alu8_register_operation(opcode).is_some()
                     || inc_dec_register_operation(opcode).is_some()
                     || inc_dec_register_pair_operation(opcode).is_some()
+                    || add_hl_register_pair_operation(opcode).is_some()
                     || alu8_immediate_operation(opcode).is_some()
                     || alu8_indirect_hl_operation(opcode).is_some() =>
             {
@@ -2540,6 +2639,36 @@ fn inc_dec_register_pair_operation(opcode: u8) -> Option<(Z80RegisterPair, bool)
         0x2B => Some((Z80RegisterPair::HL, false)),
         0x3B => Some((Z80RegisterPair::SP, false)),
         _ => None,
+    }
+}
+
+fn add_hl_register_pair_operation(opcode: u8) -> Option<Z80RegisterPair> {
+    match opcode {
+        0x09 => Some(Z80RegisterPair::BC),
+        0x19 => Some(Z80RegisterPair::DE),
+        0x29 => Some(Z80RegisterPair::HL),
+        0x39 => Some(Z80RegisterPair::SP),
+        _ => None,
+    }
+}
+
+fn add_hl_flags(previous_flags: u8, lhs: u16, rhs: u16) -> u8 {
+    let sum = u32::from(lhs) + u32::from(rhs);
+    let half_carry = (lhs & 0x0FFF) + (rhs & 0x0FFF) > 0x0FFF;
+    (previous_flags & 0xEC)
+        | if half_carry { 0x10 } else { 0 }
+        | if sum > 0xFFFF { 0x01 } else { 0 }
+}
+
+fn next_internal_tstate_phase(phase: InternalTStatePhase) -> Option<InternalTStatePhase> {
+    match phase {
+        InternalTStatePhase::T5 => Some(InternalTStatePhase::T6),
+        InternalTStatePhase::T6 => Some(InternalTStatePhase::T7),
+        InternalTStatePhase::T7 => Some(InternalTStatePhase::T8),
+        InternalTStatePhase::T8 => Some(InternalTStatePhase::T9),
+        InternalTStatePhase::T9 => Some(InternalTStatePhase::T10),
+        InternalTStatePhase::T10 => Some(InternalTStatePhase::T11),
+        InternalTStatePhase::T11 => None,
     }
 }
 
@@ -5186,6 +5315,164 @@ mod tests {
     }
 
     #[test]
+    fn add_hl_register_pairs_take_eleven_tstates_update_flags_and_resume_snapshots() {
+        let cases = [
+            (
+                0x09,
+                super::Z80RegisterPair::BC,
+                0x0FFF,
+                0x0001,
+                0x1000,
+                0xFF,
+                0xFC,
+            ),
+            (
+                0x19,
+                super::Z80RegisterPair::DE,
+                0xFFFF,
+                0x0001,
+                0x0000,
+                0xFF,
+                0xFD,
+            ),
+            (
+                0x29,
+                super::Z80RegisterPair::HL,
+                0x8000,
+                0x8000,
+                0x0000,
+                0xFF,
+                0xED,
+            ),
+            (
+                0x39,
+                super::Z80RegisterPair::SP,
+                0x1234,
+                0x0100,
+                0x1334,
+                0x13,
+                0x00,
+            ),
+        ];
+
+        for (
+            opcode_byte,
+            source_pair,
+            original_hl,
+            source_value,
+            expected_hl,
+            initial_flags,
+            expected_flags,
+        ) in cases
+        {
+            let mut registers = Z80Registers {
+                pc: 0x2100,
+                hl: original_hl,
+                ..Z80Registers::default()
+            };
+            if source_pair != super::Z80RegisterPair::HL {
+                registers.write_register_pair(source_pair, source_value);
+            }
+            let mut uninterrupted = Z80::new_with_architectural_state(
+                registers,
+                Z80ArchitecturalState {
+                    f: initial_flags,
+                    ..Z80ArchitecturalState::synthetic_zeroed()
+                },
+            );
+            let m1_id = uninterrupted.begin_instruction().unwrap();
+            let mut t_states = 0;
+            uninterrupted
+                .complete_m1_tstate(Z80TStateInput::default())
+                .unwrap();
+            t_states += 1;
+            uninterrupted
+                .complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
+                .unwrap();
+            t_states += 1;
+            uninterrupted
+                .complete_m1_tstate(opcode(m1_id, opcode_byte))
+                .unwrap();
+            t_states += 1;
+            uninterrupted
+                .complete_m1_tstate(Z80TStateInput::default())
+                .unwrap();
+            t_states += 1;
+
+            assert_eq!(uninterrupted.registers().hl, original_hl);
+            assert_eq!(uninterrupted.architectural_state().f, initial_flags);
+            let phases = [
+                super::InternalTStatePhase::T5,
+                super::InternalTStatePhase::T6,
+                super::InternalTStatePhase::T7,
+                super::InternalTStatePhase::T8,
+                super::InternalTStatePhase::T9,
+                super::InternalTStatePhase::T10,
+                super::InternalTStatePhase::T11,
+            ];
+            for (index, phase) in phases.into_iter().enumerate() {
+                assert_eq!(
+                    uninterrupted.next_action().unwrap(),
+                    Z80Action::InternalTState {
+                        opcode: opcode_byte,
+                        phase,
+                    }
+                );
+                let snapshot = uninterrupted.snapshot();
+                let mut resumed = Z80::restore(snapshot).unwrap();
+                assert_eq!(resumed.snapshot(), uninterrupted.snapshot());
+                if index == 0 {
+                    let mut invalid = snapshot;
+                    let Z80ExecutionSnapshot::InternalTState(ref mut state) = invalid.execution
+                    else {
+                        panic!("expected ADD HL internal snapshot");
+                    };
+                    state.result ^= 1;
+                    assert_eq!(Z80::restore(invalid), Err(Z80Error::InvalidSnapshot));
+                    let mut invalid_source = snapshot;
+                    let Z80ExecutionSnapshot::InternalTState(ref mut state) =
+                        invalid_source.execution
+                    else {
+                        panic!("expected ADD HL internal snapshot");
+                    };
+                    state.source_value = Some(state.source_value.unwrap() ^ 1);
+                    assert_eq!(Z80::restore(invalid_source), Err(Z80Error::InvalidSnapshot));
+                    let before_invalid = uninterrupted.snapshot();
+                    assert_eq!(
+                        uninterrupted.complete_internal_tstate(memory(2, 0xAA)),
+                        Err(Z80Error::UnexpectedInput)
+                    );
+                    assert_eq!(uninterrupted.snapshot(), before_invalid);
+                }
+                uninterrupted
+                    .complete_internal_tstate(Z80TStateInput::default())
+                    .unwrap();
+                resumed
+                    .complete_internal_tstate(Z80TStateInput::default())
+                    .unwrap();
+                t_states += 1;
+                assert_eq!(resumed.snapshot(), uninterrupted.snapshot());
+            }
+
+            assert_eq!(t_states, 11, "opcode {opcode_byte:02X}");
+            assert_eq!(uninterrupted.registers().hl, expected_hl);
+            assert_eq!(uninterrupted.architectural_state().f, expected_flags);
+            assert_eq!(uninterrupted.registers().pc, 0x2101);
+            assert_eq!(uninterrupted.registers().r, 1);
+            assert_eq!(
+                uninterrupted.next_action().unwrap(),
+                Z80Action::InstructionBoundary {
+                    opcode: opcode_byte
+                }
+            );
+            assert_eq!(
+                uninterrupted.acknowledge_instruction_boundary(),
+                Ok(opcode_byte)
+            );
+        }
+    }
+
+    #[test]
     fn inc_dec_register_pairs_take_six_tstates_preserve_flags_and_resume_snapshots() {
         let cases = [
             (0x03, super::Z80RegisterPair::BC, 0xFFFF, 0x0000),
@@ -5765,7 +6052,7 @@ mod tests {
 
     #[test]
     fn restore_rejects_previous_and_unknown_z80_snapshot_versions() {
-        for version in [1, 2, 3, 4, Z80_SNAPSHOT_VERSION + 1] {
+        for version in [1, 2, 3, 4, 5, Z80_SNAPSHOT_VERSION + 1] {
             let mut snapshot = Z80::new(Z80Registers::default()).snapshot();
             snapshot.version = version;
 

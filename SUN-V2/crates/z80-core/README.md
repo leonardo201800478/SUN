@@ -111,8 +111,10 @@ Z80Snapshot agora inclui version (Z80_SNAPSHOT_VERSION) e o estado arquitetural 
 ## Z80-EXEC-BASE — INC/DEC 16-bit register pairs
 
 - Implemented unprefixed `INC ss` / `DEC ss` for BC, DE, HL and SP (03/13/23/33 and 0B/1B/2B/3B).
-- ZiLOG 1982/83 Data Book specifies one M-cycle and six T-states for both families. The model retains the existing four-T M1 bus transaction, then exposes two CPU-local internal T-state actions. Their 4+2 decomposition is a software inference; no external pins, bus transaction, physical edge or silicon register-write timing is claimed.
-- The CHRONOS bridge grants the two internal T-states without opening a bus-adapter transaction. SMS machine stepping advances common time without memory or I/O effects.
-- S/Z/PV/C are documented as unaffected; H/N are undefined in the source table. The model preserves the stored F byte deterministically, without claiming physical H/N behavior. F3/F5 remain UNKNOWN.
-- Snapshot v5 records and validates the pending pair operation and internal phase; versions 1–4 are rejected.
-- Scope, evidence classification and validation boundaries: [Z80_EXEC_BASE_INC_DEC_RR_SLICE.md](../../docs/z80/Z80_EXEC_BASE_INC_DEC_RR_SLICE.md).
+- Implemented unprefixed `ADD HL,ss` for BC, DE, HL and SP (09/19/29/39).
+- INC/DEC ss remains 6 T-states; ADD HL,ss is 11 T-states in three M-cycles (4,4,3). After the existing four-T M1 fetch, the model schedules CPU-local internal T-state actions. For ADD HL,ss, the seven-T local continuation reflects the documented remaining 4+3 T-state lengths; it does not assert physical bus pins or a silicon register-write edge.
+- The CHRONOS bridge grants CPU-local internal T-states without opening a bus-adapter transaction. SMS machine stepping advances common time without memory or I/O effects.
+- ADD HL,ss updates H from carry out of bit 11, resets N and updates C from carry out of bit 15; S/Z/PV are unaffected. F3/F5 remain UNKNOWN and are preserved deterministically, not claimed as silicon behavior.
+- INC/DEC ss leaves documented S/Z/PV/C unchanged; H/N are undefined in the source table. The model preserves the stored F byte deterministically, without claiming physical H/N behavior.
+- Snapshot v6 records and validates both continuations; versions 1–5 are rejected.
+- Scope, evidence classification and validation boundaries: [Z80_EXEC_BASE_ADD_HL_SS_SLICE.md](../../docs/z80/Z80_EXEC_BASE_ADD_HL_SS_SLICE.md) and [Z80_EXEC_BASE_INC_DEC_RR_SLICE.md](../../docs/z80/Z80_EXEC_BASE_INC_DEC_RR_SLICE.md).

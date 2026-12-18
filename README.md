@@ -6,9 +6,9 @@
 
 - **Sistema prioritário:** Sega Master System (SMS). SG-1000 somente após estabilização do SMS.
 - **R0–R5:** aprovados nos respectivos escopos e limitações registrados; R5 publicado pela PR #1711.
-- **Baseline de código revisado:** `14fa2550af5512098e05889204f4e17da749632d` (main, 17/12/2026). PR #1804 (CI fail-closed) e #1807 (teste estrutural IoRead) estão MERGED; checks aplicáveis PASS nos HEADs exatos. PR #1805 foi supersedida por #1807. PR #1806 permanece OPEN com ADR de autorização de leitura em revisão; PR #1802 permanece OPEN como proposta documental PSG N02; PR #1808 reconcilia a documentação. Production `IoRead`/`IoWrite` seguem `BlockUnresolved`; G2/G3 não estão fechados.
+- **Baseline de código revisado:** `6432e6f6ae57ab5f250e2df5d85e9d02d24bbcf3` (main, 18/12/2026). PR #1832 (INC/DEC (HL)) e #1833 (INC/DEC ss) estão MERGED, com CI aplicável e R4 probes PASS nos HEADs exatos; CI pós-merge #1833 PASS. PR #1834 (ADD HL,ss) está OPEN/DRAFT e aguarda validação. Production `IoRead`/`IoWrite` seguem `BlockUnresolved`; G2/G3 não estão fechados.
 - **G0:** PASS; **G1:** DEFERRED até runtime SMS executável; **G2:** PARTIAL/OPEN; **G3:** em andamento, ainda sem runtime SMS executável; **G4–G7:** NOT RUN.
-- **G3 / Z80:** sete encodings `ED 41/49/51/59/61/69/79` (`OUT (C),B/C/D/E/H/L/A`) implementados com dois M1, atualização de R por fetch, BC como endereço e ciclo I/O nominal de 12T sem WAIT externo. `ED 71` não suportado.
+- **G3 / Z80:** fatias base incrementais implementam ALU-8, INC/DEC (HL), INC/DEC ss e ADD HL,ss (esta última em PR #1834, ainda não integrada). `OUT (C),B/C/D/E/H/L/A` também está implementado em seu escopo limitado; `ED 71` não suportado. Nenhuma dessas fatias declara CPU completa ou runtime SMS executável.
 - **PSG N02:** teste `cfg(test)` reproduz a sequência de seis writes `9F,00,9F,05,9F,0A` nos aliases 7E/7F, com 12 T-states sintéticos entre OUTs. Não executa a ROM completa nem demonstra edge física.
 - **Produção:** BUS-A07 registry vazio; `IoRead`/`IoWrite` continuam `BlockUnresolved`; VDP/PSG não avançam clocks sob CHRONOS. Edge física PSG, `/WR`, clock ratio/fase e reversibilidade permanecem UNKNOWN.
 - **V1:** congelada como legado e mantida isolada para consulta/evidência; não copiar implementação automaticamente para V2.
