@@ -844,7 +844,9 @@ impl Z80 {
     /// unchanged, but the granted common-time interval has already elapsed: the
     /// coordinator must stop/fault the machine and must not replay that grant.
     /// The opcode is sampled only at T3; PC/R are committed at T4.
-    /// Register-register LD, documented ALU register-source, and INC/DEC register forms commit at M1 T4 without an additional memory M-cycle.
+    /// Register-register LD, ALU register-source, and 8-bit INC/DEC register forms
+    /// commit at M1 T4. INC/DEC 16-bit register pairs continue through two
+    /// CPU-local internal T-states; memory INC/DEC uses its separate RMW path.
     /// Implemented instructions remain an explicit subset; unsupported opcodes fault.
     pub fn complete_m1_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
         let Execution::M1(mut m1) = self.execution else {
@@ -5762,7 +5764,7 @@ mod tests {
 
     #[test]
     fn restore_rejects_previous_and_unknown_z80_snapshot_versions() {
-        for version in [1, 2, 3, Z80_SNAPSHOT_VERSION + 1] {
+        for version in [1, 2, 3, 4, Z80_SNAPSHOT_VERSION + 1] {
             let mut snapshot = Z80::new(Z80Registers::default()).snapshot();
             snapshot.version = version;
 
