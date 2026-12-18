@@ -1676,13 +1676,11 @@ mod tests {
         );
     }
 
-
     #[test]
     fn inc_dec_hl_commit_through_the_existing_system_ram_write_receipt() {
-        for (opcode, initial_flags, expected_data, expected_flags) in [
-            (0x34, 0x29, 0x01, 0x29),
-            (0x35, 0x28, 0xFF, 0xBA),
-        ] {
+        for (opcode, initial_flags, expected_data, expected_flags) in
+            [(0x34, 0x29, 0x01, 0x29), (0x35, 0x28, 0xFF, 0xBA)]
+        {
             let registers = Z80Registers {
                 hl: 0xC000,
                 ..Z80Registers::default()
