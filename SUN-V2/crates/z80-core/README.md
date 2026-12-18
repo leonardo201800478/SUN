@@ -1,6 +1,6 @@
 # SUN V2 — Z80 Core
 
-Fatia executável atual: fetch M1, NOP, LD r,r' (49 opcodes entre A/B/C/D/E/H/L, incluindo r=r'), LD r,n (A/B/C/D/E/H/L), LD rr,nn (BC/DE/HL/SP), LD (HL),n, LD (HL),r (B/C/D/E/H/L/A), LD r,(HL) (B/C/D/E/H/L/A), LD A,(BC/DE/HL), LD (BC/DE/HL),A, LD HL,(nn), LD (nn),HL, LD A,(nn), LD (nn),A, JP nn, IN A,(n), OUT (n),A e OUT (C),r (B/C/D/E/H/L/A), ALU-8 register-source, immediate e fonte (HL) (ADD/ADC/SUB/SBC/AND/XOR/OR/CP), INC/DEC em registradores de 8 bits, (HL) e pares BC/DE/HL/SP, e ADD HL,ss. Oito opcodes INC/DEC ss usam duas obrigações internas após M1, totalizando seis T-states. HALT 0x76, JP cc,nn, JP (HL), JR, CALL/RET, stack, IX/IY indexados e demais famílias ainda não implementadas continuam fora da cobertura.
+Fatia executável atual: fetch M1, NOP, LD r,r' (49 opcodes entre A/B/C/D/E/H/L, incluindo r=r'), LD r,n (A/B/C/D/E/H/L), LD rr,nn (BC/DE/HL/SP), LD (HL),n, LD (HL),r (B/C/D/E/H/L/A), LD r,(HL) (B/C/D/E/H/L/A), LD A,(BC/DE/HL), LD (BC/DE/HL),A, LD HL,(nn), LD (nn),HL, LD A,(nn), LD (nn),A, JP nn and JP cc,nn, IN A,(n), OUT (n),A e OUT (C),r (B/C/D/E/H/L/A), ALU-8 register-source, immediate e fonte (HL) (ADD/ADC/SUB/SBC/AND/XOR/OR/CP), INC/DEC em registradores de 8 bits, (HL) e pares BC/DE/HL/SP, e ADD HL,ss. Oito opcodes INC/DEC ss usam duas obrigações internas após M1, totalizando seis T-states. HALT 0x76, JP (HL), JR, CALL/RET, stack, IX/IY indexados e demais famílias ainda não implementadas continuam fora da cobertura.
 
 ## Ownership temporal
 
@@ -36,7 +36,7 @@ O crate `sun-z80-bus-adapter` cria e mantém cada `PendingBusTransaction`, regis
 - LD HL,(nn) (0x2A), com leitura dos dois bytes do endereço em little-endian e duas leituras consecutivas de dados; HL só é atualizado após a amostragem T3 do byte alto. O incremento do endereço de dados usa wrapping de 16 bits. A referência Zilog UM008001-1000, seção `LD HL,(nn)`, especifica 16 T-states (4,3,3,3,3); a fixture sintética não injeta WAIT.
 - LD (nn),HL (0x22), captura HL antes dos operandos, lê o endereço em little-endian e realiza duas escritas consecutivas (byte baixo no endereço e byte alto no endereço+1, com wrapping de 16 bits). Cada escrita possui transação/commit próprio; a instrução termina somente após o segundo receipt WR deactivation. A referência Zilog UM008001-1000, seção `LD (nn),HL`, especifica 16 T-states (4,3,3,3,3); a fixture sintética não injeta WAIT.
 - LD A,(nn) (0x3A), com leitura dos dois bytes do endereço em little-endian e uma terceira transação de leitura para o dado; A só é atualizado no sample T3 do acesso final. A referência Zilog UM008001-1000, seção `LD A,(nn)`, especifica 13 T-states (4,3,3,3); a fixture sintética não injeta WAIT.
-- JP nn (0xC3), com duas leituras de operandos little-endian em transações distintas; PC recebe o endereço somente após o sample T3 do byte alto. 10 T-states nominais (4,3,3), WAIT e snapshot/restore preservados.
+- JP nn (0xC3) e JP cc,nn (C2/CA/D2/DA/E2/EA/F2/FA), com duas leituras de operandos little-endian em transações distintas; JP cc avalia NZ/Z/NC/C/PO/PE/P/M sem alterar flags e consome os operandos nos dois resultados. PC recebe o alvo se tomado; caso contrário segue após o byte alto. Ambos totalizam 10 T-states nominais (4,3,3), com WAIT e snapshot/restore preservados.
 - LD (nn),A (0x32), com leitura dos dois bytes do endereço em little-endian seguida de ciclo de escrita; o valor de A é capturado antes dos operandos e o efeito é aplicado exactly-once pelo ledger em WR deactivation. A referência Zilog UM008001-1000, seção `LD (nn),A`, especifica 13 T-states (4,3,3,3); a fixture sintética não injeta WAIT.
 - LD (HL),B/C/D/E/H/L (0x70–0x75), com ciclo de escrita T1/T2/Tw/T3, captura do byte fonte antes do ciclo e snapshot validando fonte/endereço.
 - LD B/C/D/E/H/L,(HL) (0x46/0x4E/0x56/0x5E/0x66/0x6E), com o ciclo de leitura de memória já existente; LD A,(HL) (0x7E) permanece no caminho anterior.
@@ -109,12 +109,12 @@ Z80Snapshot agora inclui version (Z80_SNAPSHOT_VERSION) e o estado arquitetural 
 - Evidence and boundaries: [Z80_EXEC_BASE_ALU8_HL_SLICE.md](../../docs/z80/Z80_EXEC_BASE_ALU8_HL_SLICE.md).
 
 
-## Z80-EXEC-BASE — JP nn
+## Z80-EXEC-BASE — JP nn / JP cc,nn
 
-- Implemented unprefixed JP nn (C3). The address bytes are fetched low then high; PC is loaded only after the high-byte sample.
-- Timing is 10 T-states in three M-cycles (4,3,3). The two operand reads use separate transaction IDs, the standard memory-read T1/T2/T3 path and WAIT suspension; each sample advances PC with 16-bit wrapping.
-- No condition flag is affected. Snapshot v7 validates the low/high continuation; versions 1–6 are rejected without migration.
-- Scope, evidence classification and validation boundaries: [Z80_EXEC_BASE_JP_NN_SLICE.md](../../docs/z80/Z80_EXEC_BASE_JP_NN_SLICE.md).
+- Implemented unprefixed JP nn (C3) and JP cc,nn (C2/CA/D2/DA/E2/EA/F2/FA). Operand bytes are fetched low then high; PC changes to the target only after the high-byte sample when the condition is true. A false condition continues at the byte after the high operand.
+- Timing is 10 T-states in three M-cycles (4,3,3) for both outcomes. The two operand reads use separate transaction IDs, the standard memory-read T1/T2/T3 path and WAIT suspension; each sample advances PC with 16-bit wrapping.
+- Conditions NZ/Z/NC/C/PO/PE/P/M inspect Z/C/PV/S respectively. Flags remain unchanged. Snapshot v8 validates opcode, condition result and low/high continuation; versions 1–7 are rejected without migration.
+- Scope, evidence classification and validation boundaries: [Z80_EXEC_BASE_JP_CC_NN_SLICE.md](../../docs/z80/Z80_EXEC_BASE_JP_CC_NN_SLICE.md).
 
 ## Z80-EXEC-BASE — INC/DEC 16-bit register pairs
 
