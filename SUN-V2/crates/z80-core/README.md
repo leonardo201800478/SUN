@@ -1,6 +1,6 @@
 # SUN V2 — Z80 Core
 
-Fatia executável atual: fetch M1, NOP, LD r,r' (49 opcodes entre A/B/C/D/E/H/L, incluindo r=r'), LD r,n (A/B/C/D/E/H/L), LD rr,nn (BC/DE/HL/SP), LD (HL),n, LD (HL),r (B/C/D/E/H/L/A), LD r,(HL) (B/C/D/E/H/L/A), LD A,(BC/DE/HL), LD (BC/DE/HL),A, LD HL,(nn), LD (nn),HL, LD A,(nn), LD (nn),A, JP nn, JP cc,nn e JP (HL), IN A,(n), OUT (n),A e OUT (C),r (B/C/D/E/H/L/A), ALU-8 register-source, immediate e fonte (HL) (ADD/ADC/SUB/SBC/AND/XOR/OR/CP), INC/DEC em registradores de 8 bits, (HL) e pares BC/DE/HL/SP, e ADD HL,ss. Oito opcodes INC/DEC ss usam duas obrigações internas após M1, totalizando seis T-states. HALT 0x76, JR, CALL/RET, stack, IX/IY indexados e demais famílias ainda não implementadas continuam fora da cobertura.
+Fatia executável atual: fetch M1, NOP, LD r,r' (49 opcodes entre A/B/C/D/E/H/L, incluindo r=r'), LD r,n (A/B/C/D/E/H/L), LD rr,nn (BC/DE/HL/SP), LD (HL),n, LD (HL),r (B/C/D/E/H/L/A), LD r,(HL) (B/C/D/E/H/L/A), LD A,(BC/DE/HL), LD (BC/DE/HL),A, LD HL,(nn), LD (nn),HL, LD A,(nn), LD (nn),A, JP nn, JP cc,nn, JP (HL) e JR e, IN A,(n), OUT (n),A e OUT (C),r (B/C/D/E/H/L/A), ALU-8 register-source, immediate e fonte (HL) (ADD/ADC/SUB/SBC/AND/XOR/OR/CP), INC/DEC em registradores de 8 bits, (HL) e pares BC/DE/HL/SP, e ADD HL,ss. Oito opcodes INC/DEC ss usam duas obrigações internas após M1, totalizando seis T-states. HALT 0x76, JR cc, DJNZ, CALL/RET, stack, IX/IY indexados e demais famílias ainda não implementadas continuam fora da cobertura.
 
 ## Ownership temporal
 
@@ -49,7 +49,7 @@ O crate `sun-z80-bus-adapter` cria e mantém cada `PendingBusTransaction`, regis
 
 ## Limitações
 
-- Implementa somente os ciclos de escrita necessários a LD (BC/DE/HL),A, LD (HL),n e INC/DEC (HL), além do ciclo de I/O para IN A,(n)/OUT (n),A. Os ciclos CPU-locais explícitos cobrem INC/DEC ss (dois T-states) e ADD HL,ss (sete T-states após M1); JP nn usa duas leituras de operando. Outros opcodes, HALT, IRQ/NMI e barramento SMS completo permanecem fora do escopo.
+- Implementa somente os ciclos de escrita necessários a LD (BC/DE/HL),A, LD (HL),n e INC/DEC (HL), além do ciclo de I/O para IN A,(n)/OUT (n),A. Os ciclos CPU-locais explícitos cobrem INC/DEC ss (dois T-states), ADD HL,ss (sete T-states após M1) e JR e (cinco T-states após a leitura do displacement); JP nn usa duas leituras de operando. JR cc, DJNZ, outros opcodes, HALT, IRQ/NMI e barramento SMS completo permanecem fora do escopo.
 - OUT (n),A fica bloqueado antes de T1 quando o periférico não fornece uma fronteira DeviceSpecific suportada. A fronteira atual precisa ser representável no T3 grant; não se inferem fases sub-T-state.
 - O subconjunto ED implementado cobre somente `OUT (C),B/C/D/E/H/L/A`; outros opcodes ED, prefixos CB/DD/FD, `OUT (C),0`, interrupções e comportamento de HALT permanecem não implementados. A implementação CPU não habilita decode ou commit I/O de produção na máquina SMS; estes continuam sujeitos à autorização e ao gate do dispositivo/perfil.
 - IN A,(n) aceita um byte totalmente resolvido; máscara de dados parcialmente dirigidos/open bus ainda não está modelada.
@@ -115,6 +115,14 @@ Z80Snapshot agora inclui version (Z80_SNAPSHOT_VERSION) e o estado arquitetural 
 - Timing is 10 T-states in three M-cycles (4,3,3) for both outcomes. The two operand reads use separate transaction IDs, the standard memory-read T1/T2/T3 path and WAIT suspension; each sample advances PC with 16-bit wrapping.
 - Conditions NZ/Z/NC/C/PO/PE/P/M inspect Z/C/PV/S respectively. Flags remain unchanged. Snapshot v8 validates opcode, condition result and low/high continuation; versions 1–7 are rejected without migration.
 - Scope, evidence classification and validation boundaries: [Z80_EXEC_BASE_JP_CC_NN_SLICE.md](../../docs/z80/Z80_EXEC_BASE_JP_CC_NN_SLICE.md).
+
+## Z80-EXEC-BASE — JR e
+
+- Implementado somente o opcode não prefixado `JR e` (`0x18`). O byte de deslocamento é lido como `i8` em complemento de dois; o destino é `PC_after_operand + displacement`, com wrapping de 16 bits.
+- A referência ZiLOG UM008011-0816 documenta 3 M-cycles / 12 T-states (`4,3,5`) e nenhuma flag afetada. O modelo executa M1 (4T), MemoryRead do displacement (3T) e cinco obrigações CPU-locais (5T). O ciclo interno é representação de software; não afirma pinos ou edges físicas.
+- WAIT externo e snapshot/restore são preservados na leitura do displacement. Snapshot da CPU passa a v9 e registra a continuação relativa; versões 1–8 são rejeitadas sem migração.
+- A atualização de PC para o destino ocorre ao completar a última obrigação interna T12 como fronteira determinística do modelo, não como afirmação de edge física de latch. R avança uma vez no M1; flags permanecem inalteradas.
+- Evidência, classificação FACT/INFERENCE/UNKNOWN e limites: [Z80_EXEC_BASE_JR_E_SLICE.md](../../docs/z80/Z80_EXEC_BASE_JR_E_SLICE.md).
 
 ## Z80-EXEC-BASE — INC/DEC 16-bit register pairs
 
