@@ -25,7 +25,7 @@ https://www.zilog.com/docs/z80/z80cpu_um.pdf
 ### OBSERVATION — SUN V2 implementation
 
 - M1 is followed by a 4-T memory-read M-cycle and a 3-T memory-write M-cycle.
-- The existing read sample remains at software boundary `MemoryReadT3`. For this instruction, the read transaction remains open through a post-sample internal T4 and closes before the write transaction begins.
+- The existing read sample remains at software boundary `MemoryReadT3`. For this instruction, the read transaction remains open through a post-sample internal T4 and closes before the write transaction begins. `Z80ChronosBridge` uses the explicit `MemoryReadPins.transaction_complete` signal rather than assuming every read completes at T3; the bus-adapter integration driver follows the same boundary.
 - The CPU updates F at the end of that modeled internal T4, then emits a distinct memory-write transaction with the computed byte.
 - Read and write WAIT observations use the existing typed WAIT contract. External Tw states extend the corresponding bus M-cycle; no new WAIT source or sample boundary is introduced.
 - The write effect is consumed only through the existing `MemoryWriteWrDeassert` receipt boundary.
