@@ -252,7 +252,7 @@ mod tests {
     use super::*;
     use sun_chronos_time::MachineTime;
     use crate::{
-        AdmissionProfileKey, CausalScopeDisposition, CausalScopeId,
+        AdmittedCancellation, AdmissionProfileKey, CausalScopeDisposition, CausalScopeId,
         CausalScopeReference, CausalScopeRevision, ClaimPermit, ClosureEvidenceId,
         ContractVersion, DeadlineBook, DeadlineRegistration, OwnedDeadline,
         ParticipantId, ProfileId, ProfileRevision, SyntheticClosureFixture, TemporalIdentity,
@@ -313,6 +313,87 @@ mod tests {
             ),
         ];
         WatermarkClosureCandidate::build(manifest, MachineTime::from_ticks(target), &closures)
+            .unwrap()
+    }
+
+    fn candidate_with_participants(first: u64, second: u64) -> WatermarkClosureCandidate {
+        let profile = AdmissionProfileKey::new(
+            ProfileId::new("fixture.sms").unwrap(),
+            ProfileRevision::new(7),
+            ContractVersion::new(22),
+        );
+        let timeline = TimelineId::new("fixture.timeline").unwrap();
+        let participants = [ParticipantId::new(first), ParticipantId::new(second)];
+        let scope = CausalScopeReference::new(
+            CausalScopeId::new("fixture.scope").unwrap(),
+            CausalScopeRevision::new(3).unwrap(),
+            CausalScopeDisposition::Declared,
+        );
+        let manifest = WatermarkManifestDefinition::new(
+            profile,
+            timeline,
+            WatermarkManifestVersion::new(1).unwrap(),
+            WatermarkManifestDisposition::Complete,
+            &participants,
+            scope,
+        )
+        .validate()
+        .unwrap();
+        let evidence_first = if first == 12 { "fixture:closure:12" } else { "fixture:closure:11" };
+        let closures = [
+            issue_synthetic_closure(
+                profile,
+                participants[1],
+                timeline,
+                MachineTime::from_ticks(123),
+                ClosureEvidenceId::new("fixture:closure:29").unwrap(),
+                SyntheticClosureFixture,
+            ),
+            issue_synthetic_closure(
+                profile,
+                participants[0],
+                timeline,
+                MachineTime::from_ticks(123),
+                ClosureEvidenceId::new(evidence_first).unwrap(),
+                SyntheticClosureFixture,
+            ),
+        ];
+        WatermarkClosureCandidate::build(manifest, MachineTime::from_ticks(123), &closures)
+            .unwrap()
+    }
+
+    fn one_participant_candidate() -> WatermarkClosureCandidate {
+        let profile = AdmissionProfileKey::new(
+            ProfileId::new("fixture.sms").unwrap(),
+            ProfileRevision::new(7),
+            ContractVersion::new(22),
+        );
+        let timeline = TimelineId::new("fixture.timeline").unwrap();
+        let participant = ParticipantId::new(11);
+        let scope = CausalScopeReference::new(
+            CausalScopeId::new("fixture.scope").unwrap(),
+            CausalScopeRevision::new(3).unwrap(),
+            CausalScopeDisposition::Declared,
+        );
+        let manifest = WatermarkManifestDefinition::new(
+            profile,
+            timeline,
+            WatermarkManifestVersion::new(1).unwrap(),
+            WatermarkManifestDisposition::Complete,
+            &[participant],
+            scope,
+        )
+        .validate()
+        .unwrap();
+        let closure = issue_synthetic_closure(
+            profile,
+            participant,
+            timeline,
+            MachineTime::from_ticks(123),
+            ClosureEvidenceId::new("fixture:closure:11").unwrap(),
+            SyntheticClosureFixture,
+        );
+        WatermarkClosureCandidate::build(manifest, MachineTime::from_ticks(123), &[closure])
             .unwrap()
     }
 
@@ -478,6 +559,22 @@ mod tests {
             WatermarkClosureDigest::compute(&different_profile, &report),
             Err(WatermarkClosureEncodingError::MetadataMismatch)
         );
+
+        let different_timeline = candidate(
+            "fixture.sms", 7, 22, "fixture.other.timeline", 1, "fixture.scope", 3, 123,
+            "fixture:closure:11", "fixture:closure:29",
+        );
+        let different_target = candidate(
+            "fixture.sms", 7, 22, "fixture.timeline", 1, "fixture.scope", 3, 124,
+            "fixture:closure:11", "fixture:closure:29",
+        );
+        let different_count = one_participant_candidate();
+        for mismatch in [different_timeline, different_target, different_count] {
+            assert_eq!(
+                canonical_watermark_closure_bytes(&mismatch, &report),
+                Err(WatermarkClosureEncodingError::MetadataMismatch)
+            );
+        }
     }
 
     #[test]
@@ -500,6 +597,11 @@ mod tests {
             let bytes = canonical_watermark_closure_bytes(&variant, &clear_report(&variant)).unwrap();
             assert_ne!(bytes, baseline_bytes);
         }
+        let changed_participant = candidate_with_participants(12, 29);
+        assert_ne!(
+            canonical_watermark_closure_bytes(&changed_participant, &clear_report(&changed_participant)).unwrap(),
+            baseline_bytes
+        );
     }
 
     #[test]
@@ -546,6 +648,17 @@ mod tests {
         let scheduled_report = WatermarkClosurePreflightReport::inspect(&candidate, &scheduled).unwrap();
         let scheduled_bytes = canonical_watermark_closure_bytes(&candidate, &scheduled_report).unwrap();
 
+        let mut cancel_pending = DeadlineBook::new(8, 8, 8);
+        cancel_pending.publish_for_test(DeadlineRegistration::new(OwnedDeadline {
+            identity: id,
+            at: MachineTime::from_ticks(120),
+        })).unwrap();
+        cancel_pending.request_cancel(AdmittedCancellation::new(
+            id, MachineTime::from_ticks(119), None,
+        )).unwrap();
+        let cancel_report = WatermarkClosurePreflightReport::inspect(&candidate, &cancel_pending).unwrap();
+        assert_ne!(scheduled_bytes, canonical_watermark_closure_bytes(&candidate, &cancel_report).unwrap());
+
         let mut claimed = DeadlineBook::new(8, 8, 8);
         claimed.publish_for_test(DeadlineRegistration::new(OwnedDeadline {
             identity: id,
@@ -554,6 +667,16 @@ mod tests {
         claimed.claim_at(MachineTime::from_ticks(120), ClaimPermit::new(MachineTime::from_ticks(120))).unwrap();
         let claimed_report = WatermarkClosurePreflightReport::inspect(&candidate, &claimed).unwrap();
         assert_ne!(scheduled_bytes, canonical_watermark_closure_bytes(&candidate, &claimed_report).unwrap());
+
+        let mut dispatched = DeadlineBook::new(8, 8, 8);
+        dispatched.publish_for_test(DeadlineRegistration::new(OwnedDeadline {
+            identity: id,
+            at: MachineTime::from_ticks(120),
+        })).unwrap();
+        dispatched.claim_at(MachineTime::from_ticks(120), ClaimPermit::new(MachineTime::from_ticks(120))).unwrap();
+        dispatched.dispatch(id).unwrap();
+        let dispatched_report = WatermarkClosurePreflightReport::inspect(&candidate, &dispatched).unwrap();
+        assert_ne!(scheduled_bytes, canonical_watermark_closure_bytes(&candidate, &dispatched_report).unwrap());
 
         let mut failed = DeadlineBook::new(8, 8, 8);
         failed.publish_for_test(DeadlineRegistration::new(OwnedDeadline {
@@ -568,6 +691,19 @@ mod tests {
         assert_ne!(
             canonical_watermark_closure_bytes(&candidate, &claimed_report).unwrap(),
             failed_bytes
+        );
+
+        let mut different_failure = DeadlineBook::new(8, 8, 8);
+        different_failure.publish_for_test(DeadlineRegistration::new(OwnedDeadline {
+            identity: id,
+            at: MachineTime::from_ticks(120),
+        })).unwrap();
+        different_failure.claim_at(MachineTime::from_ticks(120), ClaimPermit::new(MachineTime::from_ticks(120))).unwrap();
+        different_failure.fail(id, 0x22).unwrap();
+        let different_failure_report = WatermarkClosurePreflightReport::inspect(&candidate, &different_failure).unwrap();
+        assert_ne!(
+            failed_bytes,
+            canonical_watermark_closure_bytes(&candidate, &different_failure_report).unwrap()
         );
     }
 
