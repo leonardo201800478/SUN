@@ -1068,7 +1068,9 @@ impl Z80 {
                     });
                 }
 
-                if opcode == 0x18 || relative_jump_condition(opcode, self.architectural_state.f).is_some() {
+                if opcode == 0x18
+                    || relative_jump_condition(opcode, self.architectural_state.f).is_some()
+                {
                     self.registers.pc = next_pc;
                     self.registers.r = m1.refresh_after_m1;
                     self.execution = Execution::MemoryRead(MemoryReadState {
@@ -1716,15 +1718,15 @@ impl Z80 {
                         m1_transaction_id,
                         refresh_after_m1,
                     } => {
-                        let displacement = sample.value() as u8 as i8;
-                        let sequential_pc = self.registers.pc.wrapping_add(1);
-                        let target_pc = sequential_pc.wrapping_add(displacement as i16 as u16);
-                        self.registers.pc = sequential_pc;
                         if self.architectural_state.f != previous_flags {
                             return Err(Z80Error::InvalidSnapshot);
                         }
+                        let displacement = sample.value() as u8 as i8;
+                        let sequential_pc = self.registers.pc.wrapping_add(1);
+                        let target_pc = sequential_pc.wrapping_add(displacement as i16 as u16);
                         let condition_taken = opcode == 0x18
                             || relative_jump_condition(opcode, previous_flags) == Some(true);
+                        self.registers.pc = sequential_pc;
                         if condition_taken {
                             self.execution = Execution::RelativeJump(RelativeJumpState {
                                 transaction_id: m1_transaction_id,
