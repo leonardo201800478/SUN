@@ -1689,6 +1689,82 @@ mod tests {
     }
 
     #[test]
+    fn jp_nn_reads_little_endian_target_through_chronos_in_ten_tstates() {
+        let initial_flags = 0xA5;
+        let mut machine = synthetic_machine_with_context_and_architectural_state(
+            vec![0xC3, 0x34, 0x12],
+            0,
+            Z80Registers {
+                pc: 0,
+                a: 0x5A,
+                ..Z80Registers::default()
+            },
+            context(),
+            Z80ArchitecturalState {
+                f: initial_flags,
+                ..Z80ArchitecturalState::synthetic_zeroed()
+            },
+        );
+        machine.begin_instruction().unwrap();
+
+        for _ in 0..4 {
+            assert!(matches!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::TStateCompleted {
+                    action: Z80Action::M1(_),
+                    ..
+                }
+            ));
+        }
+        let Z80Action::MemoryRead(low_t1) = machine.bridge().cpu().next_action().unwrap() else {
+            panic!("expected JP nn low-byte read");
+        };
+        assert_eq!(low_t1.address, 1);
+        let low_id = low_t1.transaction_id;
+        for _ in 0..3 {
+            assert!(matches!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::TStateCompleted {
+                    action: Z80Action::MemoryRead(_),
+                    ..
+                }
+            ));
+        }
+
+        let Z80Action::MemoryRead(high_t1) = machine.bridge().cpu().next_action().unwrap() else {
+            panic!("expected JP nn high-byte read");
+        };
+        assert_eq!(high_t1.address, 2);
+        assert_eq!(high_t1.transaction_id, low_id + 1);
+        for _ in 0..3 {
+            assert!(matches!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::TStateCompleted {
+                    action: Z80Action::MemoryRead(_),
+                    ..
+                }
+            ));
+        }
+
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(10));
+        assert_eq!(machine.bridge().cpu().registers().pc, 0x1234);
+        assert_eq!(machine.bridge().cpu().registers().r, 1);
+        assert_eq!(machine.bridge().cpu().registers().a, 0x5A);
+        assert_eq!(
+            machine.bridge().cpu().architectural_state().f,
+            initial_flags
+        );
+        assert_eq!(
+            fixture_step_supported(&mut machine),
+            MachineStepOutcome::InstructionBoundary { opcode: 0xC3 }
+        );
+        assert_eq!(machine.acknowledge_instruction_boundary(), Ok(0xC3));
+        let adapter = machine.bridge().adapter().snapshot();
+        assert_eq!(adapter.pending_key, None);
+        assert_eq!(adapter.terminal_through, Some(2));
+    }
+
+    #[test]
     fn add_hl_register_pairs_advance_chronos_without_opening_bus_transactions() {
         let cases = [
             (
