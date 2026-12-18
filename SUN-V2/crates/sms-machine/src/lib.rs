@@ -33,8 +33,7 @@ use sun_sms_vdp::SmsVdp;
 use sun_z80_bus_adapter::Z80BusAdapter;
 use sun_z80_chronos_bridge::{BridgeError, GrantDecision, Z80ChronosBridge};
 use sun_z80_core::{
-    M1Phase, MemoryWritePhase, Z80, Z80Action, Z80ArchitecturalState,
-    Z80Registers, Z80TStateInput,
+    M1Phase, MemoryWritePhase, Z80, Z80Action, Z80ArchitecturalState, Z80Registers, Z80TStateInput,
 };
 
 /// Identity of the implemented software device model, not physical silicon.
@@ -1719,7 +1718,10 @@ mod tests {
                     MachineStepOutcome::TStateCompleted { .. }
                 ));
             }
-            assert_eq!(machine.bridge().cpu().architectural_state().f, expected_flags);
+            assert_eq!(
+                machine.bridge().cpu().architectural_state().f,
+                expected_flags
+            );
             let write_id = match machine.bridge().cpu().next_action().unwrap() {
                 Z80Action::MemoryWrite(pins) if pins.phase == MemoryWritePhase::T1 => {
                     pins.transaction_id
@@ -1740,7 +1742,10 @@ mod tests {
                 MachineStepOutcome::InstructionBoundary { opcode }
             );
             assert_eq!(machine.acknowledge_instruction_boundary(), Ok(opcode));
-            assert_eq!(machine.memory().read(0xC000), BusRead::Driven(expected_data));
+            assert_eq!(
+                machine.memory().read(0xC000),
+                BusRead::Driven(expected_data)
+            );
             assert_eq!(machine.current_time(), MachineTime::from_ticks(11));
 
             let terminal = machine.bridge().adapter().snapshot().terminal.unwrap();
