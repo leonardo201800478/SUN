@@ -2306,7 +2306,8 @@ impl Z80 {
                 || self.registers.pc != sequential_pc
                 || state.target_pc != expected_target
                 || !(state.opcode == 0x18
-                    || relative_jump_condition(state.opcode, state.previous_flags) == Some(true))
+                    || relative_jump_condition(state.opcode, state.previous_flags)
+                            == Some(true))
                 || self.architectural_state.f != state.previous_flags
                 || self.registers.r != state.refresh_after_m1
                 || !matches!(
@@ -2322,7 +2323,9 @@ impl Z80 {
             }
             if state.phase == InternalTStatePhase::T12 {
                 self.registers.pc = state.target_pc;
-                self.execution = Execution::InstructionBoundary { opcode: state.opcode };
+                self.execution = Execution::InstructionBoundary {
+                    opcode: state.opcode,
+                };
             } else {
                 state.phase =
                     next_internal_tstate_phase(state.phase).ok_or(Z80Error::InvalidSnapshot)?;
@@ -2795,7 +2798,8 @@ impl Z80 {
                     || snapshot.registers.pc != sequential_pc
                     || state.target_pc != expected_target
                     || !(state.opcode == 0x18
-                        || relative_jump_condition(state.opcode, state.previous_flags) == Some(true))
+                        || relative_jump_condition(state.opcode, state.previous_flags)
+                            == Some(true))
                     || snapshot.architectural_state.f != state.previous_flags
                     || snapshot.registers.r != state.refresh_after_m1
                     || !matches!(
@@ -5674,13 +5678,8 @@ mod tests {
                 let mut elapsed_tstates = 0;
                 cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
                 elapsed_tstates += 1;
-                cpu.complete_m1_tstate(wait(
-                    m1_id,
-                    0,
-                    WaitBoundary::T2Falling,
-                    false,
-                ))
-                .unwrap();
+                cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
+                    .unwrap();
                 elapsed_tstates += 1;
                 cpu.complete_m1_tstate(opcode(m1_id, opcode_byte)).unwrap();
                 elapsed_tstates += 1;
@@ -5756,10 +5755,7 @@ mod tests {
                 );
                 let boundary = cpu.snapshot();
                 assert_eq!(Z80::restore(boundary).unwrap().snapshot(), boundary);
-                assert_eq!(
-                    cpu.acknowledge_instruction_boundary(),
-                    Ok(opcode_byte)
-                );
+                assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
             }
         }
     }
