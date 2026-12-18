@@ -434,7 +434,7 @@ impl SmsMachine {
                     }
                 };
                 StepActionPlan {
-                    transaction_id: pins.transaction_id,
+                    transaction_id: Some(pins.transaction_id),
                     wait_required: pins.wait_sample,
                     sample_value: sample_value.map(|value| (true, value)),
                     transaction_complete: pins.phase == M1Phase::T4,
@@ -454,7 +454,7 @@ impl SmsMachine {
                     }
                 };
                 StepActionPlan {
-                    transaction_id: pins.transaction_id,
+                    transaction_id: Some(pins.transaction_id),
                     wait_required: pins.wait_sample,
                     sample_value: sample_value.map(|value| (false, value)),
                     transaction_complete: pins.transaction_complete,
@@ -485,7 +485,7 @@ impl SmsMachine {
                     return Err(SmsMachineError::MemoryEffectIdExhausted);
                 };
                 StepActionPlan {
-                    transaction_id: pins.transaction_id,
+                    transaction_id: Some(pins.transaction_id),
                     wait_required: pins.wait_sample,
                     sample_value: None,
                     transaction_complete: pins.phase == MemoryWritePhase::T3
@@ -494,6 +494,14 @@ impl SmsMachine {
                     io_write: None,
                 }
             }
+            Z80Action::InternalTState { .. } => StepActionPlan {
+                transaction_id: None,
+                wait_required: false,
+                sample_value: None,
+                transaction_complete: false,
+                memory_write: None,
+                io_write: None,
+            },
             Z80Action::IoRead(_) => {
                 return Ok(MachineStepOutcome::BlockUnresolved {
                     reason: MachineStepBlockReason::IoReadDecodeUnresolved,
@@ -512,7 +520,7 @@ impl SmsMachine {
                     return Err(SmsMachineError::PsgEffectIdExhausted);
                 };
                 StepActionPlan {
-                    transaction_id: pins.transaction_id,
+                    transaction_id: Some(pins.transaction_id),
                     wait_required: pins.wait_sample,
                     sample_value: None,
                     transaction_complete: pins.device_commit_pending,
@@ -556,6 +564,9 @@ impl SmsMachine {
                     reason: MachineStepBlockReason::AutomaticTwNotApplicable,
                 });
             }
+            let Some(transaction_id) = transaction_id else {
+                return Err(SmsMachineError::MissingWaitTransactionId);
+            };
             let (sample_id, next_sample_id) = match self.wait_sample_cursor {
                 Some(cursor) if cursor.transaction_id == transaction_id => {
                     if cursor.source != input.source {
@@ -784,7 +795,7 @@ pub struct WaitSampleInput {
 
 #[derive(Debug, Clone, Copy)]
 struct StepActionPlan {
-    transaction_id: u64,
+    transaction_id: Option<u64>,
     wait_required: bool,
     sample_value: Option<(bool, u8)>,
     transaction_complete: bool,
@@ -840,6 +851,7 @@ pub enum SmsMachineError {
     #[cfg(test)]
     PsgEffectIdExhausted,
     UnexpectedWaitInput,
+    MissingWaitTransactionId,
     WaitSampleCounterOverflow,
 }
 
