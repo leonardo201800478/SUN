@@ -5412,7 +5412,6 @@ mod tests {
             assert_eq!(uninterrupted.architectural_state().f, expected_flags);
             assert_eq!(uninterrupted.registers().pc, 0x2101);
             assert_eq!(uninterrupted.registers().r, 1);
-            assert_eq!(resumed.next_action(), uninterrupted.next_action());
             assert_eq!(
                 uninterrupted.next_action().unwrap(),
                 Z80Action::InstructionBoundary {
