@@ -1,7 +1,7 @@
 name: SUN V2 CI
 
-# Linux runners are limited to path classification, documentation hygiene, workflow lint and status aggregation.
-# All executable Rust/Python tests and benchmarks run on Windows x64.
+# Linux runners handle path classification, documentation hygiene, workflow lint and the A08-5 canonical byte/digest regression.
+# The remaining executable Rust/Python suites and benchmarks run on Windows x64.
 
 on:
   pull_request:
@@ -161,6 +161,28 @@ jobs:
         run: cargo test --manifest-path SUN-V2/Cargo.toml --workspace --all-targets --locked --target x86_64-pc-windows-msvc
       - name: Build SUN V2 release workspace on Windows x64
         run: cargo build --manifest-path SUN-V2/Cargo.toml --release --workspace --locked --target x86_64-pc-windows-msvc
+
+  linux-a08-5-determinism:
+    name: Linux A08-5 canonical byte/digest regression
+    needs: [changes]
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.rust_workspace == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Install pinned Rust toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.100.1 --profile minimal
+          rustup default 1.100.1
+      - name: Run CHRONOS coordinator tests on Linux x64
+        run: cargo test --manifest-path SUN-V2/Cargo.toml -p sun-chronos-coordinator --all-targets --locked
 
   windows-tooling:
     name: Windows PowerShell tooling — SUN V2 only
