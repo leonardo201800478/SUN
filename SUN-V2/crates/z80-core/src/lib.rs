@@ -183,6 +183,8 @@ pub enum InternalTStatePhase {
     T10,
     /// Final modeled internal T-state in the eleven-T ADD HL,ss sequence.
     T11,
+    /// Fifth CPU-local T-state in the twelve-T JR e sequence.
+    T12,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -460,6 +462,10 @@ pub enum MemoryReadPurpose {
         condition_taken: bool,
         low_byte: u8,
     },
+    RelativeJumpDisplacement {
+        instruction_address: u16,
+        m1_transaction_id: u64,
+    },
     StoreImmediateIndirectHl,
     LoadAIndirectBc,
     LoadAIndirectDe,
@@ -562,6 +568,17 @@ pub struct InternalTStateSnapshot {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RelativeJumpSnapshot {
+    pub transaction_id: u64,
+    pub instruction_address: u16,
+    pub displacement: i8,
+    pub target_pc: u16,
+    pub previous_flags: u8,
+    pub refresh_after_m1: u8,
+    pub phase: InternalTStatePhase,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Z80ExecutionSnapshot {
     Ready,
     M1(M1Snapshot),
@@ -570,6 +587,7 @@ pub enum Z80ExecutionSnapshot {
     IoRead(IoReadSnapshot),
     IoWrite(IoWriteSnapshot),
     InternalTState(InternalTStateSnapshot),
+    RelativeJump(RelativeJumpSnapshot),
     InstructionBoundary { opcode: u8 },
     Fault { opcode: u8, address: u16 },
 }
@@ -647,6 +665,31 @@ struct InternalTStateState {
     phase: InternalTStatePhase,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct RelativeJumpState {
+    transaction_id: u64,
+    instruction_address: u16,
+    displacement: i8,
+    target_pc: u16,
+    previous_flags: u8,
+    refresh_after_m1: u8,
+    phase: InternalTStatePhase,
+}
+
+impl From<RelativeJumpState> for RelativeJumpSnapshot {
+    fn from(value: RelativeJumpState) -> Self {
+        Self {
+            transaction_id: value.transaction_id,
+            instruction_address: value.instruction_address,
+            displacement: value.displacement,
+            target_pc: value.target_pc,
+            previous_flags: value.previous_flags,
+            refresh_after_m1: value.refresh_after_m1,
+            phase: value.phase,
+        }
+    }
+}
+
 impl From<IoWriteState> for IoWriteSnapshot {
     fn from(value: IoWriteState) -> Self {
         Self {
@@ -714,6 +757,7 @@ enum Execution {
     IoRead(IoReadState),
     IoWrite(IoWriteState),
     InternalTState(InternalTStateState),
+    RelativeJump(RelativeJumpState),
     InstructionBoundary { opcode: u8 },
     Fault { opcode: u8, address: u16 },
 }
