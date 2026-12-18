@@ -192,10 +192,17 @@ fn encode_deadline_status(status: DeadlineStatus) -> Result<u8, WatermarkClosure
     }
 }
 
-fn append(output: &mut Vec<u8>, bytes: &[u8]) -> Result<(), WatermarkClosureEncodingError> {
+fn reserve_output(
+    output: &mut Vec<u8>,
+    additional: usize,
+) -> Result<(), WatermarkClosureEncodingError> {
     output
-        .try_reserve(bytes.len())
-        .map_err(|_| WatermarkClosureEncodingError::AllocationFailed)?;
+        .try_reserve(additional)
+        .map_err(|_| WatermarkClosureEncodingError::AllocationFailed)
+}
+
+fn append(output: &mut Vec<u8>, bytes: &[u8]) -> Result<(), WatermarkClosureEncodingError> {
+    reserve_output(output, bytes.len())?;
     output.extend_from_slice(bytes);
     Ok(())
 }
@@ -373,6 +380,7 @@ mod tests {
         );
         let timeline = TimelineId::new("fixture.timeline").unwrap();
         let participant = ParticipantId::new(11);
+        let participants = [participant];
         let scope = CausalScopeReference::new(
             CausalScopeId::new("fixture.scope").unwrap(),
             CausalScopeRevision::new(3).unwrap(),
@@ -383,7 +391,7 @@ mod tests {
             timeline,
             WatermarkManifestVersion::new(1).unwrap(),
             WatermarkManifestDisposition::Complete,
-            &[participant],
+            &participants,
             scope,
         )
         .validate()
@@ -536,6 +544,17 @@ mod tests {
                 Err(WatermarkClosureEncodingError::UnsupportedDeadlineStatus)
             );
         }
+    }
+
+    #[cfg(target_pointer_width = "64")]
+    #[test]
+    fn output_reservation_failure_fails_closed() {
+        let mut output = Vec::new();
+        assert_eq!(
+            reserve_output(&mut output, usize::MAX),
+            Err(WatermarkClosureEncodingError::AllocationFailed)
+        );
+        assert!(output.is_empty());
     }
 
     #[cfg(target_pointer_width = "64")]
