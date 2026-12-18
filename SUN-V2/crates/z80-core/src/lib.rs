@@ -203,8 +203,14 @@ pub enum MemoryWritePurpose {
     StoreAIndirectDe,
     StoreAIndirectHl,
     StoreAAbsolute,
-    StoreHlAbsoluteLow { address: u16, high_byte: u8 },
-    StoreHlAbsoluteHigh { address: u16, low_byte: u8 },
+    StoreHlAbsoluteLow {
+        address: u16,
+        high_byte: u8,
+    },
+    StoreHlAbsoluteHigh {
+        address: u16,
+        low_byte: u8,
+    },
     StoreRegisterIndirectHl(Z80Register8),
     StoreImmediateIndirectHl,
     IncDecIndirectHl {
@@ -231,8 +237,13 @@ impl MemoryWritePurpose {
             Self::StoreRegisterIndirectHl(Z80Register8::L) => 0x75,
             Self::StoreRegisterIndirectHl(Z80Register8::A) => 0x77,
             Self::StoreImmediateIndirectHl => 0x36,
-            Self::IncDecIndirectHl { is_increment: true, .. } => 0x34,
-            Self::IncDecIndirectHl { is_increment: false, .. } => 0x35,
+            Self::IncDecIndirectHl {
+                is_increment: true, ..
+            } => 0x34,
+            Self::IncDecIndirectHl {
+                is_increment: false,
+                ..
+            } => 0x35,
         }
     }
 }
@@ -5685,7 +5696,10 @@ mod tests {
             let Z80Action::MemoryRead(read_t1) = cpu.next_action().unwrap() else {
                 panic!("expected INC/DEC (HL) memory-read T1");
             };
-            assert_eq!((read_t1.phase, read_t1.address), (MemoryReadPhase::T1, address));
+            assert_eq!(
+                (read_t1.phase, read_t1.address),
+                (MemoryReadPhase::T1, address)
+            );
             let read_id = read_t1.transaction_id;
             cpu.complete_memory_read_tstate(Z80TStateInput::default())
                 .unwrap();
@@ -5760,7 +5774,9 @@ mod tests {
             assert_eq!(cpu.architectural_state().f, expected_flags);
             assert_eq!(
                 cpu.next_action().unwrap(),
-                Z80Action::InstructionBoundary { opcode: opcode_byte }
+                Z80Action::InstructionBoundary {
+                    opcode: opcode_byte
+                }
             );
             assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
         }
@@ -5781,18 +5797,26 @@ mod tests {
             },
         );
         let m1_id = uninterrupted.begin_instruction().unwrap();
-        uninterrupted.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        uninterrupted
+            .complete_m1_tstate(Z80TStateInput::default())
+            .unwrap();
         uninterrupted
             .complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
             .unwrap();
-        uninterrupted.complete_m1_tstate(opcode(m1_id, 0x34)).unwrap();
-        uninterrupted.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        uninterrupted
+            .complete_m1_tstate(opcode(m1_id, 0x34))
+            .unwrap();
+        uninterrupted
+            .complete_m1_tstate(Z80TStateInput::default())
+            .unwrap();
 
         let Z80Action::MemoryRead(read_t1) = uninterrupted.next_action().unwrap() else {
             panic!("expected INC (HL) read");
         };
         let read_id = read_t1.transaction_id;
-        uninterrupted.complete_memory_read_tstate(Z80TStateInput::default()).unwrap();
+        uninterrupted
+            .complete_memory_read_tstate(Z80TStateInput::default())
+            .unwrap();
         uninterrupted
             .complete_memory_read_tstate(wait(read_id, 0, WaitBoundary::T2Falling, true))
             .unwrap();
@@ -5801,8 +5825,12 @@ mod tests {
         let mut restored = Z80::restore(read_wait_snapshot).unwrap();
         assert_eq!(restored.next_action(), uninterrupted.next_action());
         let release_read_wait = wait(read_id, 1, WaitBoundary::TwFalling, false);
-        uninterrupted.complete_memory_read_tstate(release_read_wait).unwrap();
-        restored.complete_memory_read_tstate(release_read_wait).unwrap();
+        uninterrupted
+            .complete_memory_read_tstate(release_read_wait)
+            .unwrap();
+        restored
+            .complete_memory_read_tstate(release_read_wait)
+            .unwrap();
         assert_eq!(restored.snapshot(), uninterrupted.snapshot());
 
         let sample = memory(read_id, 0x7F);
@@ -5825,11 +5853,18 @@ mod tests {
             panic!("expected pending INC (HL) write data");
         };
         *result ^= 1;
-        assert_eq!(Z80::restore(invalid_result), Err(Z80Error::InvalidSnapshot));
+        assert_eq!(
+            Z80::restore(invalid_result),
+            Err(Z80Error::InvalidSnapshot)
+        );
 
         let mut restored = Z80::restore(pending_internal).unwrap();
-        uninterrupted.complete_memory_read_tstate(Z80TStateInput::default()).unwrap();
-        restored.complete_memory_read_tstate(Z80TStateInput::default()).unwrap();
+        uninterrupted
+            .complete_memory_read_tstate(Z80TStateInput::default())
+            .unwrap();
+        restored
+            .complete_memory_read_tstate(Z80TStateInput::default())
+            .unwrap();
         assert_eq!(restored.snapshot(), uninterrupted.snapshot());
         assert_eq!(restored.architectural_state().f, 0xBD);
 
@@ -5837,20 +5872,33 @@ mod tests {
             panic!("expected INC (HL) write");
         };
         let write_id = write_t1.transaction_id;
-        uninterrupted.complete_memory_write_tstate(Z80TStateInput::default()).unwrap();
-        restored.complete_memory_write_tstate(Z80TStateInput::default()).unwrap();
+        uninterrupted
+            .complete_memory_write_tstate(Z80TStateInput::default())
+            .unwrap();
+        restored
+            .complete_memory_write_tstate(Z80TStateInput::default())
+            .unwrap();
         let wait_write = write_wait(write_id, address, 0x80, 0, true);
-        uninterrupted.complete_memory_write_tstate(wait_write).unwrap();
+        uninterrupted
+            .complete_memory_write_tstate(wait_write)
+            .unwrap();
         restored.complete_memory_write_tstate(wait_write).unwrap();
 
         let pending_write_wait = uninterrupted.snapshot();
         let mut invalid_write_hl = pending_write_wait;
         invalid_write_hl.registers.hl ^= 1;
-        assert_eq!(Z80::restore(invalid_write_hl), Err(Z80Error::InvalidSnapshot));
+        assert_eq!(
+            Z80::restore(invalid_write_hl),
+            Err(Z80Error::InvalidSnapshot)
+        );
         let mut restored = Z80::restore(pending_write_wait).unwrap();
         let release_write_wait = write_wait(write_id, address, 0x80, 1, false);
-        uninterrupted.complete_memory_write_tstate(release_write_wait).unwrap();
-        restored.complete_memory_write_tstate(release_write_wait).unwrap();
+        uninterrupted
+            .complete_memory_write_tstate(release_write_wait)
+            .unwrap();
+        restored
+            .complete_memory_write_tstate(release_write_wait)
+            .unwrap();
         assert_eq!(restored.snapshot(), uninterrupted.snapshot());
 
         let receipt = memory_write_receipt(write_id, address, 0x80);
@@ -5863,5 +5911,4 @@ mod tests {
         );
         assert_eq!(restored.acknowledge_instruction_boundary(), Ok(0x34));
     }
-
 }
