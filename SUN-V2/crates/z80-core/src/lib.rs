@@ -5604,6 +5604,7 @@ mod tests {
             (0x1000, 0x7F_u8, 0x1081), // maximum positive displacement.
             (0x1000, 0x80_u8, 0x0F82), // minimum negative displacement.
             (0xFFFE, 0xFE_u8, 0xFFFE), // operand fetch and target wrap at 16 bits.
+            (0xFFFD, 0x02_u8, 0x0001), // positive target wraps after the operand fetch.
         ];
 
         for (instruction_address, displacement, expected_target) in cases {
@@ -5668,12 +5669,20 @@ mod tests {
                 let snapshot = cpu.snapshot();
                 assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
                 if phase == InternalTStatePhase::T8 {
-                    let mut invalid = snapshot;
-                    let Z80ExecutionSnapshot::RelativeJump(ref mut state) = invalid.execution else {
-                        panic!("expected relative-jump snapshot");
-                    };
-                    state.target_pc ^= 1;
-                    assert_eq!(Z80::restore(invalid), Err(Z80Error::InvalidSnapshot));
+                    for mutate in [
+                        |state: &mut RelativeJumpSnapshot| state.target_pc ^= 1,
+                        |state: &mut RelativeJumpSnapshot| state.displacement ^= 1,
+                        |state: &mut RelativeJumpSnapshot| state.previous_flags ^= 1,
+                        |state: &mut RelativeJumpSnapshot| state.refresh_after_m1 ^= 1,
+                        |state: &mut RelativeJumpSnapshot| state.phase = InternalTStatePhase::T5,
+                    ] {
+                        let mut invalid = snapshot;
+                        let Z80ExecutionSnapshot::RelativeJump(ref mut state) = invalid.execution else {
+                            panic!("expected relative-jump snapshot");
+                        };
+                        mutate(state);
+                        assert_eq!(Z80::restore(invalid), Err(Z80Error::InvalidSnapshot));
+                    }
                 }
 
                 assert_eq!(
@@ -5726,8 +5735,12 @@ mod tests {
             Z80Action::MemoryRead(pins) => pins.transaction_id,
             other => panic!("expected JR e operand read, got {other:?}"),
         };
+        let operand_t1 = cpu.snapshot();
+        assert_eq!(Z80::restore(operand_t1).unwrap().snapshot(), operand_t1);
         cpu.complete_memory_read_tstate(Z80TStateInput::default())
             .unwrap();
+        let operand_t2 = cpu.snapshot();
+        assert_eq!(Z80::restore(operand_t2).unwrap().snapshot(), operand_t2);
         cpu.complete_memory_read_tstate(wait(operand_id, 0, WaitBoundary::T2Falling, true))
             .unwrap();
         let waiting = cpu.snapshot();
