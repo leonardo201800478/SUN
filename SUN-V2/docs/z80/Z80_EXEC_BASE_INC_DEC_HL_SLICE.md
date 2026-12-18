@@ -19,8 +19,8 @@ Source: ZiLOG, *Z80 CPU User's Manual*, UM008001-1000:
 https://www.zilog.com/docs/z80/z80cpu_um.pdf
 
 - Both instructions use 3 M-cycles and 11 T-states: `(4, 4, 3)`.
-- `INC (HL)` sets S/Z/H from the result, sets P/V when the original byte is `7F`, resets N, and preserves C.
-- `DEC (HL)` sets S/Z/H from the result, sets P/V when the original byte is `80`, sets N, and preserves C.
+- `INC (HL)` derives S/Z from the result, sets H on low-nibble carry (`xF → (x+1)0`), sets P/V when the original byte is `7F`, resets N, and preserves C.
+- `DEC (HL)` derives S/Z from the result, sets H on low-nibble borrow (`x0 → (x-1)F`), sets P/V when the original byte is `80`, sets N, and preserves C.
 
 ### OBSERVATION — SUN V2 implementation
 
@@ -37,6 +37,7 @@ https://www.zilog.com/docs/z80/z80cpu_um.pdf
 - `MemoryReadT3` remains INFERENCE; this slice does not promote it to a physical sampling FACT.
 - The internal T4 representation does not establish a physical sub-edge or a silicon-specific flag-update edge.
 - F3/F5 are preserved verbatim by the existing ALU helper; no undocumented silicon behavior is claimed.
+- IX/IY are not yet represented in the current `Z80Registers`; WZ/MEMPTR and Q are deliberately not represented by the current architectural-state contract. This slice does not fabricate them or claim Z80-ARCH-001 complete. Their explicit known/unknown provenance, reset policy, and snapshot representation remain the next architectural task.
 - The existing `MemoryWriteWrDeassert` receipt remains a software commit boundary, not a claim about a newly measured electrical WR edge.
 - No mapper, cartridge, I/O, VDP, or PSG operation is enabled by this instruction implementation.
 
@@ -44,7 +45,7 @@ https://www.zilog.com/docs/z80/z80cpu_um.pdf
 
 - Directed INC/DEC vectors cover overflow, half-carry/borrow, zero, sign, carry preservation, and preserved F3/F5.
 - The core test counts exactly 11 T-states and checks M1 + read (including internal T4) + write sequencing.
-- WAIT tests cover read and write extension with snapshot/restore continuation equivalence.
+- WAIT tests cover read and write extension with multiple Tw states and snapshot/restore continuation equivalence.
 - Invalid snapshots with mismatched HL or computed result are rejected.
 - The existing SMS machine system-RAM window and `BlockUnresolved` behavior remain the only production write path.
 - Exact-HEAD CI, workspace fmt, Clippy, tests, Release, documentation hygiene, change-impact classification, and applicable R4 probes are required before merge.
