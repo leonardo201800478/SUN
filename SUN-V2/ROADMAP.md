@@ -6,11 +6,12 @@
 >
 > **PR #1802 — PSG N02 operation-local matrix:** OPEN, documental e PROPOSED / NOT ACCEPTED. Revisão técnica COMMENT no HEAD `5f1c829b2131962747a57a2922856d3ce2e53141`: sem blocker para manter a matriz como proposta, mas não é aceitação do responsável nem autorização de código. A máscara efetiva não mudou. A branch continua baseada na baseline antiga `3119520f...` e não está mergeable; precisa ser recriada/retargeted para o main atual e passar os checks documentais no HEAD final. Qualquer mudança de máscara exige decisão explícita do responsável.
 >
-> **Gates:** R5 / Modelo F aprovado; G0 PASS; G1 DEFERRED até runtime SMS executável; G2 PARTIAL/OPEN. BUS-A07 authority/capability e enforcement fail-closed foram implementados (#1793/#1794/#1812/#1823), mas o registry de produção continua vazio. BUS-A08 lifecycle/A(E) ainda tem decisões abertas e A08-4 não foi iniciado. BUS-A06/G5 (snapshot composto) permanece separado. G3 em andamento, sem runtime SMS executável; G4–G7 NOT RUN. SG-1000 somente após estabilização SMS; YM2413 depois da estabilização do PSG.
+> **Gates:** R5 / Modelo F aprovado; G0 PASS; G1 DEFERRED até runtime SMS executável; G2 PARTIAL/OPEN. BUS-A07 authority/capability e enforcement fail-closed foram implementados (#1793/#1794/#1812/#1823), mas o registry de produção continua vazio. BUS-A08 A08-1 a A08-4 estão integrados; A08-4 é somente preflight read-only/diagnóstico sobre DeadlineBook, sem issuer real, verificação causal global, token, digest, ledger ou publicação de W. A08-5 (canonical encoding/digest) e A08-6 (ledger/publication) permanecem DEFERRED. BUS-A06/G5 (snapshot composto) permanece separado; gaps de marker capacity, irreversibilidade e INT acknowledge continuam independentes. G3 em andamento, sem runtime SMS executável; G4–G7 NOT RUN.
 >
-> **Próximo trabalho permitido:** auditar e resolver o desenho pendente de BUS-A08/A(E) antes de A08-4: cobertura de obrigações além de DeadlineBook, consistência entre preflight e publicação sob execução serial e idempotência de nova obrigação em W igual. Em paralelo, recriar a PR #1802 somente como proposta documental atualizada; manter a máscara NOT ACCEPTED até decisão explícita. A próxima fatia Z80 não está pré-selecionada; escolher por workload/contrato documentado. Não habilitar I/O, decoder, clocks ou gameplay por inferência.
+> **Próximo trabalho permitido:** auditar A08-5 (especificação canônica versionada e escopo do digest) sem escolher algoritmo ou publicar W por conveniência; A08-6 depende de A08-5 e de closures reais. Manter PR #1802 como proposta não aceita até decisão explícita do responsável; sua branch precisa ser recriada/retargeted antes de merge. A próxima fatia Z80 não está pré-selecionada; escolher por workload/contrato documentado. Não habilitar I/O, decoder, clocks ou gameplay por inferência.
 >
 > ---
+>
 >
 >
 >
