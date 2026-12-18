@@ -2151,8 +2151,8 @@ impl Z80 {
                 opcode: state.opcode,
             };
         } else {
-            state.phase = next_internal_tstate_phase(state.phase)
-                .ok_or(Z80Error::InvalidSnapshot)?;
+            state.phase =
+                next_internal_tstate_phase(state.phase).ok_or(Z80Error::InvalidSnapshot)?;
             self.execution = Execution::InternalTState(state);
         }
         Ok(())
@@ -5317,10 +5317,42 @@ mod tests {
     #[test]
     fn add_hl_register_pairs_take_eleven_tstates_update_flags_and_resume_snapshots() {
         let cases = [
-            (0x09, super::Z80RegisterPair::BC, 0x0FFF, 0x0001, 0x1000, 0xFF, 0xFC),
-            (0x19, super::Z80RegisterPair::DE, 0xFFFF, 0x0001, 0x0000, 0xFF, 0xFD),
-            (0x29, super::Z80RegisterPair::HL, 0x8000, 0x8000, 0x0000, 0xFF, 0xED),
-            (0x39, super::Z80RegisterPair::SP, 0x1234, 0x0100, 0x1334, 0x13, 0x00),
+            (
+                0x09,
+                super::Z80RegisterPair::BC,
+                0x0FFF,
+                0x0001,
+                0x1000,
+                0xFF,
+                0xFC,
+            ),
+            (
+                0x19,
+                super::Z80RegisterPair::DE,
+                0xFFFF,
+                0x0001,
+                0x0000,
+                0xFF,
+                0xFD,
+            ),
+            (
+                0x29,
+                super::Z80RegisterPair::HL,
+                0x8000,
+                0x8000,
+                0x0000,
+                0xFF,
+                0xED,
+            ),
+            (
+                0x39,
+                super::Z80RegisterPair::SP,
+                0x1234,
+                0x0100,
+                0x1334,
+                0x13,
+                0x00,
+            ),
         ];
 
         for (
@@ -5404,10 +5436,7 @@ mod tests {
                         panic!("expected ADD HL internal snapshot");
                     };
                     state.source_value = Some(state.source_value.unwrap() ^ 1);
-                    assert_eq!(
-                        Z80::restore(invalid_source),
-                        Err(Z80Error::InvalidSnapshot)
-                    );
+                    assert_eq!(Z80::restore(invalid_source), Err(Z80Error::InvalidSnapshot));
                     let before_invalid = uninterrupted.snapshot();
                     assert_eq!(
                         uninterrupted.complete_internal_tstate(memory(2, 0xAA)),
