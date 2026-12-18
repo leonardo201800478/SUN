@@ -183,7 +183,7 @@ pub enum InternalTStatePhase {
     T10,
     /// Final modeled internal T-state in the eleven-T ADD HL,ss sequence.
     T11,
-    /// Fifth CPU-local T-state in the twelve-T JR e sequence.
+    /// Fifth CPU-local T-state in the twelve-T JR e / taken JR cc sequence.
     T12,
 }
 
@@ -464,6 +464,7 @@ pub enum MemoryReadPurpose {
     },
     RelativeJumpDisplacement {
         instruction_address: u16,
+        opcode: u8,
         m1_transaction_id: u64,
         refresh_after_m1: u8,
     },
@@ -572,6 +573,7 @@ pub struct InternalTStateSnapshot {
 pub struct RelativeJumpSnapshot {
     pub transaction_id: u64,
     pub instruction_address: u16,
+    pub opcode: u8,
     pub displacement: i8,
     pub target_pc: u16,
     pub previous_flags: u8,
@@ -670,6 +672,7 @@ struct InternalTStateState {
 struct RelativeJumpState {
     transaction_id: u64,
     instruction_address: u16,
+    opcode: u8,
     displacement: i8,
     target_pc: u16,
     previous_flags: u8,
@@ -682,6 +685,7 @@ impl From<RelativeJumpState> for RelativeJumpSnapshot {
         Self {
             transaction_id: value.transaction_id,
             instruction_address: value.instruction_address,
+            opcode: value.opcode,
             displacement: value.displacement,
             target_pc: value.target_pc,
             previous_flags: value.previous_flags,
@@ -902,7 +906,7 @@ impl Z80 {
                 phase: state.phase,
             }),
             Execution::RelativeJump(state) => Ok(Z80Action::InternalTState {
-                opcode: 0x18,
+                opcode: state.opcode,
                 phase: state.phase,
             }),
             Execution::InstructionBoundary { opcode } => {
@@ -1063,7 +1067,7 @@ impl Z80 {
                     });
                 }
 
-                if opcode == 0x18 {
+                if opcode == 0x18 || relative_jump_condition(opcode, self.architectural_state.f).is_some() {
                     self.registers.pc = next_pc;
                     self.registers.r = m1.refresh_after_m1;
                     self.execution = Execution::MemoryRead(MemoryReadState {
@@ -1072,6 +1076,7 @@ impl Z80 {
                         phase: MemoryReadPhase::T1,
                         purpose: MemoryReadPurpose::RelativeJumpDisplacement {
                             instruction_address: m1.address,
+                            opcode,
                             m1_transaction_id: m1.transaction_id,
                             refresh_after_m1: m1.refresh_after_m1,
                         },
@@ -1704,6 +1709,7 @@ impl Z80 {
                     }
                     MemoryReadPurpose::RelativeJumpDisplacement {
                         instruction_address,
+                        opcode,
                         m1_transaction_id,
                         refresh_after_m1,
                     } => {
@@ -1711,15 +1717,23 @@ impl Z80 {
                         let sequential_pc = self.registers.pc.wrapping_add(1);
                         let target_pc = sequential_pc.wrapping_add(displacement as i16 as u16);
                         self.registers.pc = sequential_pc;
-                        self.execution = Execution::RelativeJump(RelativeJumpState {
-                            transaction_id: m1_transaction_id,
-                            instruction_address,
-                            displacement,
-                            target_pc,
-                            previous_flags: self.architectural_state.f,
-                            refresh_after_m1,
-                            phase: InternalTStatePhase::T8,
-                        });
+                        let condition_taken = opcode == 0x18
+                            || relative_jump_condition(opcode, self.architectural_state.f)
+                                == Some(true);
+                        if condition_taken {
+                            self.execution = Execution::RelativeJump(RelativeJumpState {
+                                transaction_id: m1_transaction_id,
+                                instruction_address,
+                                opcode,
+                                displacement,
+                                target_pc,
+                                previous_flags: self.architectural_state.f,
+                                refresh_after_m1,
+                                phase: InternalTStatePhase::T8,
+                            });
+                        } else {
+                            self.execution = Execution::InstructionBoundary { opcode };
+                        }
                     }
                     MemoryReadPurpose::LoadAAbsoluteAddressLow => {
                         let high_read_transaction_id = self.next_transaction_id;
@@ -2284,6 +2298,8 @@ impl Z80 {
             if state.transaction_id.checked_add(2) != Some(self.next_transaction_id)
                 || self.registers.pc != sequential_pc
                 || state.target_pc != expected_target
+                || !(state.opcode == 0x18
+                    || relative_jump_condition(state.opcode, state.previous_flags) == Some(true))
                 || self.architectural_state.f != state.previous_flags
                 || self.registers.r != state.refresh_after_m1
                 || !matches!(
@@ -2299,7 +2315,7 @@ impl Z80 {
             }
             if state.phase == InternalTStatePhase::T12 {
                 self.registers.pc = state.target_pc;
-                self.execution = Execution::InstructionBoundary { opcode: 0x18 };
+                self.execution = Execution::InstructionBoundary { opcode: state.opcode };
             } else {
                 state.phase =
                     next_internal_tstate_phase(state.phase).ok_or(Z80Error::InvalidSnapshot)?;
@@ -2766,6 +2782,8 @@ impl Z80 {
                 if state.transaction_id.checked_add(2) != Some(snapshot.next_transaction_id)
                     || snapshot.registers.pc != sequential_pc
                     || state.target_pc != expected_target
+                    || !(state.opcode == 0x18
+                        || relative_jump_condition(state.opcode, state.previous_flags) == Some(true))
                     || snapshot.architectural_state.f != state.previous_flags
                     || snapshot.registers.r != state.refresh_after_m1
                     || !matches!(
@@ -2782,6 +2800,7 @@ impl Z80 {
                 Execution::RelativeJump(RelativeJumpState {
                     transaction_id: state.transaction_id,
                     instruction_address: state.instruction_address,
+                    opcode: state.opcode,
                     displacement: state.displacement,
                     target_pc: state.target_pc,
                     previous_flags: state.previous_flags,
@@ -2792,6 +2811,7 @@ impl Z80 {
             Z80ExecutionSnapshot::InstructionBoundary { opcode }
                 if opcode == 0x00
                     || opcode == 0x18
+                    || relative_jump_condition(opcode, 0).is_some()
                     || opcode == 0x01
                     || opcode == 0x11
                     || opcode == 0x21
@@ -2855,6 +2875,20 @@ fn jump_condition_matches(opcode: u8, flags: u8, condition_taken: bool) -> bool 
     } else {
         jump_condition(opcode, flags) == Some(condition_taken)
     }
+}
+
+fn relative_jump_condition(opcode: u8, flags: u8) -> Option<bool> {
+    if opcode & 0xE7 != 0x20 {
+        return None;
+    }
+    let (mask, set_means_true) = match (opcode >> 3) & 0x03 {
+        0 => (0x40, false), // NZ
+        1 => (0x40, true),  // Z
+        2 => (0x01, false), // NC
+        3 => (0x01, true),  // C
+        _ => return None,
+    };
+    Some(((flags & mask) != 0) == set_means_true)
 }
 
 fn jump_condition(opcode: u8, flags: u8) -> Option<bool> {
