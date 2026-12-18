@@ -1,14 +1,14 @@
 //! Explicit Z80 architectural state that is not part of the currently
 //! implemented base-register subset.
 //!
-//! This module describes state storage only. It does not implement opcode
-//! semantics, interrupt acceptance, reset behavior, or additional T-states.
+//! This module describes architectural state storage only. It does not implement
+//! interrupt acceptance or physical reset behavior.
 //! The deterministic defaults are synthetic fixture values, not a claim about
 //! physical Z80 or SMS power-on/reset contents.
 
-/// Version 4 adds the INC/DEC `(HL)` read-modify-write continuation.
-/// Versions 1 through 3 are rejected; no cross-version migration is defined.
-pub const Z80_SNAPSHOT_VERSION: u16 = 4;
+/// Version 5 adds the resumable INC/DEC 16-bit register-pair internal-T-state
+/// continuation. Versions 1 through 4 are rejected; no migration is defined.
+pub const Z80_SNAPSHOT_VERSION: u16 = 5;
 
 /// The three documented Z80 interrupt modes.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

@@ -306,15 +306,19 @@ impl Z80ChronosBridge {
 
             let id = self.next_grant_id;
             let next_grant_id = id.checked_add(1).ok_or(BridgeError::GrantIdExhausted)?;
-            let key = match self.adapter.admit_action_with_io_authorizations(
-                action,
-                effective_io_plan,
-                effective_read_authorization,
-            ) {
-                Ok(key) => Some(key),
-                Err(error) => {
-                    self.faulted = true;
-                    return Err(BridgeError::Adapter(error));
+            let key = if matches!(action, Z80Action::InternalTState { .. }) {
+                None
+            } else {
+                match self.adapter.admit_action_with_io_authorizations(
+                    action,
+                    effective_io_plan,
+                    effective_read_authorization,
+                ) {
+                    Ok(key) => Some(key),
+                    Err(error) => {
+                        self.faulted = true;
+                        return Err(BridgeError::Adapter(error));
+                    }
                 }
             };
             let grant = TStateGrant {
@@ -453,15 +457,19 @@ impl Z80ChronosBridge {
             .commit_advance(preview)
             .map_err(BridgeError::Clock)?;
         self.next_grant_id = next_grant_id;
-        let key = match self.adapter.admit_action_with_io_authorizations(
-            action,
-            io_write_commit_plan,
-            io_read_authorization,
-        ) {
-            Ok(key) => Some(key),
-            Err(error) => {
-                self.faulted = true;
-                return Err(BridgeError::Adapter(error));
+        let key = if matches!(action, Z80Action::InternalTState { .. }) {
+            None
+        } else {
+            match self.adapter.admit_action_with_io_authorizations(
+                action,
+                io_write_commit_plan,
+                io_read_authorization,
+            ) {
+                Ok(key) => Some(key),
+                Err(error) => {
+                    self.faulted = true;
+                    return Err(BridgeError::Adapter(error));
+                }
             }
         };
         let grant = TStateGrant {
@@ -527,7 +535,7 @@ impl Z80ChronosBridge {
                     return Err(BridgeError::StaleGrant);
                 }
             },
-            Z80Action::InstructionBoundary { .. } => {
+            Z80Action::InternalTState { .. } | Z80Action::InstructionBoundary { .. } => {
                 self.faulted = true;
                 return Err(BridgeError::StaleGrant);
             }
@@ -986,6 +994,7 @@ impl Z80ChronosBridge {
             Z80Action::MemoryWrite(_) => self.cpu.complete_memory_write_tstate(input),
             Z80Action::IoRead(_) => self.cpu.complete_io_read_tstate(input),
             Z80Action::IoWrite(_) => self.cpu.complete_io_write_tstate(input),
+            Z80Action::InternalTState { .. } => self.cpu.complete_internal_tstate(input),
             Z80Action::InstructionBoundary { .. } => {
                 return Err(BridgeError::InstructionBoundaryPending);
             }
@@ -1003,7 +1012,7 @@ impl Z80ChronosBridge {
             Z80Action::MemoryWrite(pins) => pins.phase == MemoryWritePhase::T3,
             Z80Action::IoRead(pins) => pins.phase == IoCyclePhase::T3,
             Z80Action::IoWrite(pins) => pins.phase == IoCyclePhase::T3,
-            Z80Action::InstructionBoundary { .. } => false,
+            Z80Action::InternalTState { .. } | Z80Action::InstructionBoundary { .. } => false,
         };
         if transaction_complete
             && let Some(key) = grant.key

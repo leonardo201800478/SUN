@@ -434,7 +434,7 @@ impl SmsMachine {
                     }
                 };
                 StepActionPlan {
-                    transaction_id: pins.transaction_id,
+                    transaction_id: Some(pins.transaction_id),
                     wait_required: pins.wait_sample,
                     sample_value: sample_value.map(|value| (true, value)),
                     transaction_complete: pins.phase == M1Phase::T4,
@@ -454,7 +454,7 @@ impl SmsMachine {
                     }
                 };
                 StepActionPlan {
-                    transaction_id: pins.transaction_id,
+                    transaction_id: Some(pins.transaction_id),
                     wait_required: pins.wait_sample,
                     sample_value: sample_value.map(|value| (false, value)),
                     transaction_complete: pins.transaction_complete,
@@ -485,7 +485,7 @@ impl SmsMachine {
                     return Err(SmsMachineError::MemoryEffectIdExhausted);
                 };
                 StepActionPlan {
-                    transaction_id: pins.transaction_id,
+                    transaction_id: Some(pins.transaction_id),
                     wait_required: pins.wait_sample,
                     sample_value: None,
                     transaction_complete: pins.phase == MemoryWritePhase::T3
@@ -494,6 +494,14 @@ impl SmsMachine {
                     io_write: None,
                 }
             }
+            Z80Action::InternalTState { .. } => StepActionPlan {
+                transaction_id: None,
+                wait_required: false,
+                sample_value: None,
+                transaction_complete: false,
+                memory_write: None,
+                io_write: None,
+            },
             Z80Action::IoRead(_) => {
                 return Ok(MachineStepOutcome::BlockUnresolved {
                     reason: MachineStepBlockReason::IoReadDecodeUnresolved,
@@ -512,7 +520,7 @@ impl SmsMachine {
                     return Err(SmsMachineError::PsgEffectIdExhausted);
                 };
                 StepActionPlan {
-                    transaction_id: pins.transaction_id,
+                    transaction_id: Some(pins.transaction_id),
                     wait_required: pins.wait_sample,
                     sample_value: None,
                     transaction_complete: pins.device_commit_pending,
@@ -556,6 +564,9 @@ impl SmsMachine {
                     reason: MachineStepBlockReason::AutomaticTwNotApplicable,
                 });
             }
+            let Some(transaction_id) = transaction_id else {
+                return Err(SmsMachineError::MissingWaitTransactionId);
+            };
             let (sample_id, next_sample_id) = match self.wait_sample_cursor {
                 Some(cursor) if cursor.transaction_id == transaction_id => {
                     if cursor.source != input.source {
@@ -620,7 +631,7 @@ impl SmsMachine {
                 .map_err(SmsMachineError::Bridge)?;
             input.wait_observation = Some(observation);
             self.wait_sample_cursor = Some(WaitSampleCursor {
-                transaction_id,
+                transaction_id: transaction_id.ok_or(SmsMachineError::MissingWaitTransactionId)?,
                 next_sample_id,
                 source: wait.source,
             });
@@ -784,7 +795,7 @@ pub struct WaitSampleInput {
 
 #[derive(Debug, Clone, Copy)]
 struct StepActionPlan {
-    transaction_id: u64,
+    transaction_id: Option<u64>,
     wait_required: bool,
     sample_value: Option<(bool, u8)>,
     transaction_complete: bool,
@@ -840,6 +851,7 @@ pub enum SmsMachineError {
     #[cfg(test)]
     PsgEffectIdExhausted,
     UnexpectedWaitInput,
+    MissingWaitTransactionId,
     WaitSampleCounterOverflow,
 }
 
@@ -1674,6 +1686,150 @@ mod tests {
                 .effect_reversibility(EffectKind::Commit, 0),
             Some(EffectReversibility::Unknown)
         );
+    }
+
+    #[test]
+    fn inc_dec_register_pairs_advance_chronos_without_opening_bus_transactions() {
+        let cases = [
+            (
+                0x03,
+                Z80Registers {
+                    bc: 0xFFFF,
+                    ..Z80Registers::default()
+                },
+                0x0000,
+            ),
+            (
+                0x13,
+                Z80Registers {
+                    de: 0x0000,
+                    ..Z80Registers::default()
+                },
+                0x0001,
+            ),
+            (
+                0x23,
+                Z80Registers {
+                    hl: 0x8000,
+                    ..Z80Registers::default()
+                },
+                0x8001,
+            ),
+            (
+                0x33,
+                Z80Registers {
+                    sp: 0x1234,
+                    ..Z80Registers::default()
+                },
+                0x1235,
+            ),
+            (
+                0x0B,
+                Z80Registers {
+                    bc: 0x0000,
+                    ..Z80Registers::default()
+                },
+                0xFFFF,
+            ),
+            (
+                0x1B,
+                Z80Registers {
+                    de: 0x0100,
+                    ..Z80Registers::default()
+                },
+                0x00FF,
+            ),
+            (
+                0x2B,
+                Z80Registers {
+                    hl: 0x0001,
+                    ..Z80Registers::default()
+                },
+                0x0000,
+            ),
+            (
+                0x3B,
+                Z80Registers {
+                    sp: 0x0000,
+                    ..Z80Registers::default()
+                },
+                0xFFFF,
+            ),
+        ];
+
+        for (opcode, registers, expected) in cases {
+            let mut machine = synthetic_machine_with_context_and_architectural_state(
+                vec![opcode],
+                0,
+                registers,
+                context(),
+                Z80ArchitecturalState {
+                    f: 0xD7,
+                    ..Z80ArchitecturalState::synthetic_zeroed()
+                },
+            );
+            machine.begin_instruction().unwrap();
+
+            for _ in 0..4 {
+                assert!(matches!(
+                    fixture_step_supported(&mut machine),
+                    MachineStepOutcome::TStateCompleted { .. }
+                ));
+            }
+            assert_eq!(machine.bridge().adapter().snapshot().pending_key, None);
+            let terminal_before_internal = machine.bridge().adapter().snapshot().terminal_through;
+            assert_eq!(
+                machine.bridge().cpu().next_action().unwrap(),
+                Z80Action::InternalTState {
+                    opcode,
+                    phase: sun_z80_core::InternalTStatePhase::T5,
+                }
+            );
+
+            assert!(matches!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::TStateCompleted {
+                    action: Z80Action::InternalTState {
+                        phase: sun_z80_core::InternalTStatePhase::T5,
+                        ..
+                    },
+                    ..
+                }
+            ));
+            assert!(matches!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::TStateCompleted {
+                    action: Z80Action::InternalTState {
+                        phase: sun_z80_core::InternalTStatePhase::T6,
+                        ..
+                    },
+                    ..
+                }
+            ));
+            assert_eq!(machine.bridge().adapter().snapshot().pending_key, None);
+            assert_eq!(
+                machine.bridge().adapter().snapshot().terminal_through,
+                terminal_before_internal
+            );
+            assert_eq!(machine.current_time(), MachineTime::from_ticks(6));
+            assert_eq!(machine.bridge().cpu().registers().pc, 1);
+            assert_eq!(machine.bridge().cpu().registers().r, 1);
+            assert_eq!(machine.bridge().cpu().architectural_state().f, 0xD7);
+
+            let actual = match opcode {
+                0x03 | 0x0B => machine.bridge().cpu().registers().bc,
+                0x13 | 0x1B => machine.bridge().cpu().registers().de,
+                0x23 | 0x2B => machine.bridge().cpu().registers().hl,
+                0x33 | 0x3B => machine.bridge().cpu().registers().sp,
+                _ => unreachable!(),
+            };
+            assert_eq!(actual, expected, "opcode {opcode:02X}");
+            assert_eq!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::InstructionBoundary { opcode }
+            );
+            assert_eq!(machine.acknowledge_instruction_boundary(), Ok(opcode));
+        }
     }
 
     #[test]

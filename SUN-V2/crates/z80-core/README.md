@@ -1,10 +1,10 @@
 # SUN V2 — Z80 Core
 
-Fatia executável atual: fetch M1, NOP, LD r,r' (49 opcodes entre A/B/C/D/E/H/L, incluindo r=r'), LD r,n (A/B/C/D/E/H/L), LD rr,nn (BC/DE/HL/SP), LD (HL),n, LD (HL),r (B/C/D/E/H/L/A), LD r,(HL) (B/C/D/E/H/L/A), LD A,(BC/DE/HL), LD (BC/DE/HL),A, IN A,(n), OUT (n),A e OUT (C),r (B/C/D/E/H/L/A), ALU-8 register-source, immediate e fonte (HL) (ADD/ADC/SUB/SBC/AND/XOR/OR/CP), INC/DEC somente em registradores. HALT 0x76, INC/DEC (HL), IX/IY indexados e demais famílias ainda não implementadas continuam fora da cobertura.
+Fatia executável atual: fetch M1, NOP, LD r,r' (49 opcodes entre A/B/C/D/E/H/L, incluindo r=r'), LD r,n (A/B/C/D/E/H/L), LD rr,nn (BC/DE/HL/SP), LD (HL),n, LD (HL),r (B/C/D/E/H/L/A), LD r,(HL) (B/C/D/E/H/L/A), LD A,(BC/DE/HL), LD (BC/DE/HL),A, IN A,(n), OUT (n),A e OUT (C),r (B/C/D/E/H/L/A), ALU-8 register-source, immediate e fonte (HL) (ADD/ADC/SUB/SBC/AND/XOR/OR/CP), INC/DEC em registradores de 8 bits, (HL) e pares BC/DE/HL/SP. Oito opcodes INC/DEC ss usam duas obrigações internas após M1, totalizando seis T-states. HALT 0x76, ADD HL,ss, IX/IY indexados e demais famílias ainda não implementadas continuam fora da cobertura.
 
 ## Ownership temporal
 
-O crate não possui relógio, scheduler, agenda, domínio de clock nem API para avançar o tempo comum. O coordenador CHRONOS concede um T-state local por chamada a `complete_m1_tstate`, `complete_memory_read_tstate` ou `complete_io_write_tstate`. A CPU expõe sua próxima obrigação por `next_action` e só progride após a concessão externa.
+O crate não possui relógio, scheduler, agenda, domínio de clock nem API para avançar o tempo comum. O coordenador CHRONOS concede um T-state local por chamada a `complete_m1_tstate`, `complete_memory_read_tstate`, `complete_io_write_tstate` ou `complete_internal_tstate`. A CPU expõe sua próxima obrigação por `next_action` e só progride após a concessão externa.
 
 A CPU retém a identidade lógica da operação (`transaction_id`) e a fase da microsequência. A chave completa de barramento é `TransactionKey { owner, id, generation }`, obtida por `transaction_key(id)`. O ledger e o adaptador do barramento permanecem fora do estado da CPU.
 
@@ -29,7 +29,7 @@ O crate `sun-z80-bus-adapter` cria e mantém cada `PendingBusTransaction`, regis
 - OUT (C),r (ED 41/49/51/59/61/69/79): busca o prefixo ED e o subopcode em dois M1 distintos, incrementando R em cada fetch; captura o endereço completo BC e o byte do registrador B/C/D/E/H/L/A, depois executa o ciclo I/O T1/T2/TW automático/T3 com WAIT externo suspensível. Sem WAIT externo, a sequência nominal é 12 T-states (4+4+4). O commit continua exigindo o receipt de `IoWriteOperationCompletion`; esse rendezvous de software não é uma edge física do PSG nem um T3 de latch demonstrado. Snapshot/restore preserva prefixo e fonte do dado e valida endereço BC/payload. `ED 71` (`OUT (C),0`) permanece fora do escopo.
 - Opcode amostrado no ponto T3 por token de barramento.
 - NOP (0x00).
-- ALU-8 register-source, immediate e fonte (HL): ADD/ADC/SUB/SBC/AND/XOR/OR/CP. Formas register-source concluem no M1 T4; immediate e (HL) usam M1 + uma leitura de memória T1/T2/T3 (7 T-states nominais), com atualização de A/F somente no sample T3. WAIT externo suspende a leitura existente. INC/DEC continuam limitados aos registradores B/C/D/E/H/L/A. Flags S/Z/H/PV/N/C são atualizadas e F3/F5 permanecem preservados como UNKNOWN.
+- ALU-8 register-source, immediate e fonte (HL): ADD/ADC/SUB/SBC/AND/XOR/OR/CP. Formas register-source concluem no M1 T4; immediate e (HL) usam M1 + uma leitura de memória T1/T2/T3 (7 T-states nominais), com atualização de A/F somente no sample T3. WAIT externo suspende a leitura existente. INC/DEC de 8 bits cobre B/C/D/E/H/L/A e (HL); INC/DEC de pares cobre BC/DE/HL/SP. Para INC/DEC ss, S/Z/PV/C são documentados como não afetados; H/N são undefined no Data Book e o modelo preserva o byte F por política determinística sem alegar estado físico. F3/F5 permanecem UNKNOWN.
 - LD B,n (0x06), LD C,n (0x0E), LD D,n (0x16), LD E,n (0x1E), LD H,n (0x26), LD L,n (0x2E) e LD A,n (0x3E), com ciclo separado de leitura de memória T1/T2/Tw/T3 e commit do registrador de destino somente na amostragem T3.
 - LD (HL),n (0x36), com M1 + leitura do operando + escrita de memória, usando IDs de transação distintos; o byte é capturado na leitura T3 e escrito no ciclo subsequente. A [referência Zilog UM008001-1000](https://www.zilog.com/docs/z80/z80cpu_um.pdf), seção `LD (HL), n` (p. 89), especifica 10 T-states (4,3,3); a fixture sintética não injeta WAIT.
 - LD BC,nn (0x01), LD DE,nn (0x11), LD HL,nn (0x21) e LD SP,nn (0x31), com duas leituras de operandos em little-endian; cada par é atualizado somente no sample T3 do byte alto. SP agora integra o estado arquitetural e o snapshot da CPU. A [referência Zilog UM008001-1000](https://www.zilog.com/docs/z80/z80cpu_um.pdf), seção `LD dd, nn` (p. 102), especifica 10 T-states (4,3,3).
@@ -48,7 +48,7 @@ O crate `sun-z80-bus-adapter` cria e mantém cada `PendingBusTransaction`, regis
 
 ## Limitações
 
-- Implementa somente os ciclos de escrita necessários a LD (BC/DE/HL),A e LD (HL),n, além do ciclo de I/O para IN A,(n)/OUT (n),A; não implementa outros writes/I/O opcodes, ciclos internos, demais opcodes, HALT, IRQ/NMI ou barramento SMS completo.
+- Implementa somente os ciclos de escrita necessários a LD (BC/DE/HL),A, LD (HL),n e INC/DEC (HL), além do ciclo de I/O para IN A,(n)/OUT (n),A. Os únicos ciclos internos explícitos são os dois T-states de INC/DEC ss; outros ciclos internos, demais opcodes, HALT, IRQ/NMI e barramento SMS completo permanecem fora do escopo.
 - OUT (n),A fica bloqueado antes de T1 quando o periférico não fornece uma fronteira DeviceSpecific suportada. A fronteira atual precisa ser representável no T3 grant; não se inferem fases sub-T-state.
 - O subconjunto ED implementado cobre somente `OUT (C),B/C/D/E/H/L/A`; outros opcodes ED, prefixos CB/DD/FD, `OUT (C),0`, interrupções e comportamento de HALT permanecem não implementados. A implementação CPU não habilita decode ou commit I/O de produção na máquina SMS; estes continuam sujeitos à autorização e ao gate do dispositivo/perfil.
 - IN A,(n) aceita um byte totalmente resolvido; máscara de dados parcialmente dirigidos/open bus ainda não está modelada.
@@ -106,3 +106,13 @@ Z80Snapshot agora inclui version (Z80_SNAPSHOT_VERSION) e o estado arquitetural 
 - The shared ALU primitive preserves CP/ADC/SBC and documented flag behavior; F3/F5 remain preserved as UNKNOWN.
 - INC/DEC (HL) remains unsupported because it requires a separate read-modify-write microsequence and commit/receipt lifecycle. No write was added by this slice.
 - Evidence and boundaries: [Z80_EXEC_BASE_ALU8_HL_SLICE.md](../../docs/z80/Z80_EXEC_BASE_ALU8_HL_SLICE.md).
+
+
+## Z80-EXEC-BASE — INC/DEC 16-bit register pairs
+
+- Implemented unprefixed `INC ss` / `DEC ss` for BC, DE, HL and SP (03/13/23/33 and 0B/1B/2B/3B).
+- ZiLOG 1982/83 Data Book specifies one M-cycle and six T-states for both families. The model retains the existing four-T M1 bus transaction, then exposes two CPU-local internal T-state actions. Their 4+2 decomposition is a software inference; no external pins, bus transaction, physical edge or silicon register-write timing is claimed.
+- The CHRONOS bridge grants the two internal T-states without opening a bus-adapter transaction. SMS machine stepping advances common time without memory or I/O effects.
+- S/Z/PV/C are documented as unaffected; H/N are undefined in the source table. The model preserves the stored F byte deterministically, without claiming physical H/N behavior. F3/F5 remain UNKNOWN.
+- Snapshot v5 records and validates the pending pair operation and internal phase; versions 1–4 are rejected.
+- Scope, evidence classification and validation boundaries: [Z80_EXEC_BASE_INC_DEC_RR_SLICE.md](../../docs/z80/Z80_EXEC_BASE_INC_DEC_RR_SLICE.md).

@@ -158,7 +158,9 @@ impl Z80BusAdapter {
                 Some(pins.data),
                 false,
             ),
-            Z80Action::InstructionBoundary { .. } => return Err(AdapterError::WrongOperation),
+            Z80Action::InternalTState { .. } | Z80Action::InstructionBoundary { .. } => {
+                return Err(AdapterError::WrongOperation);
+            }
         };
 
         let key = TransactionKey {
