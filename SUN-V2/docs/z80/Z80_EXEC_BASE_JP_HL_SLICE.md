@@ -1,6 +1,6 @@
 # Z80-EXEC-BASE — JP (HL)
 
-**Status:** implementation candidate on branch `feat/z80-jp-hl-20261218`.  
+**Status:** implementation candidate on branch `feat/z80-jp-hl-20261218`.
 **Scope:** base, unprefixed opcode E9 only.
 
 ## Documented instruction
