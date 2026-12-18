@@ -1699,6 +1699,7 @@ mod tests {
                     ..Z80Registers::default()
                 },
                 0x1000,
+                0xFF,
                 0xFC,
             ),
             (
@@ -1709,6 +1710,7 @@ mod tests {
                     ..Z80Registers::default()
                 },
                 0x0000,
+                0xFF,
                 0xFD,
             ),
             (
@@ -1718,6 +1720,7 @@ mod tests {
                     ..Z80Registers::default()
                 },
                 0x0000,
+                0xFF,
                 0xED,
             ),
             (
@@ -1728,18 +1731,19 @@ mod tests {
                     ..Z80Registers::default()
                 },
                 0x1334,
-                0xEC,
+                0x1B,
+                0x00,
             ),
         ];
 
-        for (opcode, registers, expected_hl, expected_flags) in cases {
+        for (opcode, registers, expected_hl, initial_flags, expected_flags) in cases {
             let mut machine = synthetic_machine_with_context_and_architectural_state(
                 vec![opcode],
                 0,
                 registers,
                 context(),
                 Z80ArchitecturalState {
-                    f: 0xFF,
+                    f: initial_flags,
                     ..Z80ArchitecturalState::synthetic_zeroed()
                 },
             );

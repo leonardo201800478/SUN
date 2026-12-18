@@ -5317,14 +5317,21 @@ mod tests {
     #[test]
     fn add_hl_register_pairs_take_eleven_tstates_update_flags_and_resume_snapshots() {
         let cases = [
-            (0x09, super::Z80RegisterPair::BC, 0x0FFF, 0x0001, 0x1000, 0xFC),
-            (0x19, super::Z80RegisterPair::DE, 0xFFFF, 0x0001, 0x0000, 0xFD),
-            (0x29, super::Z80RegisterPair::HL, 0x8000, 0x8000, 0x0000, 0xED),
-            (0x39, super::Z80RegisterPair::SP, 0x1234, 0x0100, 0x1334, 0xEC),
+            (0x09, super::Z80RegisterPair::BC, 0x0FFF, 0x0001, 0x1000, 0xFF, 0xFC),
+            (0x19, super::Z80RegisterPair::DE, 0xFFFF, 0x0001, 0x0000, 0xFF, 0xFD),
+            (0x29, super::Z80RegisterPair::HL, 0x8000, 0x8000, 0x0000, 0xFF, 0xED),
+            (0x39, super::Z80RegisterPair::SP, 0x1234, 0x0100, 0x1334, 0x1B, 0x00),
         ];
 
-        for (opcode_byte, source_pair, original_hl, source_value, expected_hl, expected_flags) in
-            cases
+        for (
+            opcode_byte,
+            source_pair,
+            original_hl,
+            source_value,
+            expected_hl,
+            initial_flags,
+            expected_flags,
+        ) in cases
         {
             let mut registers = Z80Registers {
                 pc: 0x2100,
@@ -5337,7 +5344,7 @@ mod tests {
             let mut uninterrupted = Z80::new_with_architectural_state(
                 registers,
                 Z80ArchitecturalState {
-                    f: 0xFF,
+                    f: initial_flags,
                     ..Z80ArchitecturalState::synthetic_zeroed()
                 },
             );
@@ -5361,7 +5368,7 @@ mod tests {
             t_states += 1;
 
             assert_eq!(uninterrupted.registers().hl, original_hl);
-            assert_eq!(uninterrupted.architectural_state().f, 0xFF);
+            assert_eq!(uninterrupted.architectural_state().f, initial_flags);
             let phases = [
                 super::InternalTStatePhase::T5,
                 super::InternalTStatePhase::T6,
@@ -5390,6 +5397,17 @@ mod tests {
                     };
                     state.result ^= 1;
                     assert_eq!(Z80::restore(invalid), Err(Z80Error::InvalidSnapshot));
+                    let mut invalid_source = snapshot;
+                    let Z80ExecutionSnapshot::InternalTState(ref mut state) =
+                        invalid_source.execution
+                    else {
+                        panic!("expected ADD HL internal snapshot");
+                    };
+                    state.source_value = Some(state.source_value.unwrap() ^ 1);
+                    assert_eq!(
+                        Z80::restore(invalid_source),
+                        Err(Z80Error::InvalidSnapshot)
+                    );
                     let before_invalid = uninterrupted.snapshot();
                     assert_eq!(
                         uninterrupted.complete_internal_tstate(memory(2, 0xAA)),
