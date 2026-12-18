@@ -1689,6 +1689,116 @@ mod tests {
     }
 
     #[test]
+    fn add_hl_register_pairs_advance_chronos_without_opening_bus_transactions() {
+        let cases = [
+            (
+                0x09,
+                Z80Registers {
+                    hl: 0x0FFF,
+                    bc: 0x0001,
+                    ..Z80Registers::default()
+                },
+                0x1000,
+                0xFC,
+            ),
+            (
+                0x19,
+                Z80Registers {
+                    hl: 0xFFFF,
+                    de: 0x0001,
+                    ..Z80Registers::default()
+                },
+                0x0000,
+                0xFD,
+            ),
+            (
+                0x29,
+                Z80Registers {
+                    hl: 0x8000,
+                    ..Z80Registers::default()
+                },
+                0x0000,
+                0xED,
+            ),
+            (
+                0x39,
+                Z80Registers {
+                    hl: 0x1234,
+                    sp: 0x0100,
+                    ..Z80Registers::default()
+                },
+                0x1334,
+                0xEC,
+            ),
+        ];
+
+        for (opcode, registers, expected_hl, expected_flags) in cases {
+            let mut machine = synthetic_machine_with_context_and_architectural_state(
+                vec![opcode],
+                0,
+                registers,
+                context(),
+                Z80ArchitecturalState {
+                    f: 0xFF,
+                    ..Z80ArchitecturalState::synthetic_zeroed()
+                },
+            );
+            machine.begin_instruction().unwrap();
+
+            for _ in 0..4 {
+                assert!(matches!(
+                    fixture_step_supported(&mut machine),
+                    MachineStepOutcome::TStateCompleted { .. }
+                ));
+            }
+            assert_eq!(machine.bridge().adapter().snapshot().pending_key, None);
+            let terminal_before_internal = machine.bridge().adapter().snapshot().terminal_through;
+            for phase in [
+                sun_z80_core::InternalTStatePhase::T5,
+                sun_z80_core::InternalTStatePhase::T6,
+                sun_z80_core::InternalTStatePhase::T7,
+                sun_z80_core::InternalTStatePhase::T8,
+                sun_z80_core::InternalTStatePhase::T9,
+                sun_z80_core::InternalTStatePhase::T10,
+                sun_z80_core::InternalTStatePhase::T11,
+            ] {
+                assert_eq!(
+                    machine.bridge().cpu().next_action().unwrap(),
+                    Z80Action::InternalTState { opcode, phase }
+                );
+                assert!(matches!(
+                    fixture_step_supported(&mut machine),
+                    MachineStepOutcome::TStateCompleted {
+                        action: Z80Action::InternalTState {
+                            opcode: action_opcode,
+                            phase: action_phase
+                        },
+                        ..
+                    } if action_opcode == opcode && action_phase == phase
+                ));
+                assert_eq!(machine.bridge().adapter().snapshot().pending_key, None);
+                assert_eq!(
+                    machine.bridge().adapter().snapshot().terminal_through,
+                    terminal_before_internal
+                );
+            }
+            assert_eq!(machine.current_time(), MachineTime::from_ticks(11));
+            assert_eq!(machine.bridge().cpu().registers().hl, expected_hl);
+            assert_eq!(machine.bridge().cpu().registers().pc, 1);
+            assert_eq!(machine.bridge().cpu().registers().r, 1);
+            assert_eq!(
+                machine.bridge().cpu().architectural_state().f,
+                expected_flags
+            );
+            assert_eq!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::InstructionBoundary { opcode }
+            );
+            assert_eq!(machine.acknowledge_instruction_boundary(), Ok(opcode));
+        }
+    }
+
+    #[test]
     fn inc_dec_register_pairs_advance_chronos_without_opening_bus_transactions() {
         let cases = [
             (
