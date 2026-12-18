@@ -5247,7 +5247,6 @@ mod tests {
             state.result ^= 1;
             assert_eq!(Z80::restore(invalid), Err(Z80Error::InvalidSnapshot));
 
-            let mut unexpected = memory(2, 0xAA);
             uninterrupted
                 .complete_internal_tstate(Z80TStateInput::default())
                 .unwrap();
@@ -5267,16 +5266,8 @@ mod tests {
             resumed = Z80::restore(t6_snapshot).unwrap();
             assert_eq!(resumed.next_action(), uninterrupted.next_action());
 
-            unexpected.memory_sample = None;
-            unexpected.io_sample = None;
-            unexpected.io_commit = None;
             let before_invalid = uninterrupted.snapshot();
-            let mut bad_input = Z80TStateInput::default();
-            bad_input.wait_observation = Some(
-                wait(m1_id, 0, WaitBoundary::T2Falling, false)
-                    .wait_observation
-                    .unwrap(),
-            );
+            let bad_input = memory(2, 0xAA);
             assert_eq!(
                 uninterrupted.complete_internal_tstate(bad_input),
                 Err(Z80Error::UnexpectedInput)
