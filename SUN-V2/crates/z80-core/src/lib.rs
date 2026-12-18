@@ -851,7 +851,8 @@ impl Z80 {
             | Execution::MemoryWrite(_)
             | Execution::IoRead(_)
             | Execution::IoWrite(_)
-            | Execution::InternalTState(_) => {
+            | Execution::InternalTState(_)
+            | Execution::RelativeJump(_) => {
                 return Err(Z80Error::InstructionAlreadyActive);
             }
             Execution::InstructionBoundary { .. } => {
@@ -897,6 +898,10 @@ impl Z80 {
             Execution::IoWrite(write) => Ok(Z80Action::IoWrite(io_write_pins(write))),
             Execution::InternalTState(state) => Ok(Z80Action::InternalTState {
                 opcode: state.opcode,
+                phase: state.phase,
+            }),
+            Execution::RelativeJump(state) => Ok(Z80Action::InternalTState {
+                opcode: 0x18,
                 phase: state.phase,
             }),
             Execution::InstructionBoundary { opcode } => {
@@ -1055,6 +1060,21 @@ impl Z80 {
                         opcode,
                         address: m1.address,
                     });
+                }
+
+                if opcode == 0x18 {
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::MemoryRead(MemoryReadState {
+                        transaction_id: m1.operand_transaction_id,
+                        address: next_pc,
+                        phase: MemoryReadPhase::T1,
+                        purpose: MemoryReadPurpose::RelativeJumpDisplacement {
+                            instruction_address: m1.address,
+                            m1_transaction_id: m1.transaction_id,
+                        },
+                    });
+                    return Ok(());
                 }
 
                 if opcode == 0xE9 {
@@ -1680,6 +1700,25 @@ impl Z80 {
                         }
                         self.execution = Execution::InstructionBoundary { opcode };
                     }
+                    MemoryReadPurpose::RelativeJumpDisplacement {
+                        instruction_address,
+                        m1_transaction_id,
+                    } => {
+                        let displacement = sample.value() as u8 as i8;
+                        let sequential_pc = self.registers.pc.wrapping_add(1);
+                        let target_pc = sequential_pc
+                            .wrapping_add(displacement as i16 as u16);
+                        self.registers.pc = sequential_pc;
+                        self.execution = Execution::RelativeJump(RelativeJumpState {
+                            transaction_id: m1_transaction_id,
+                            instruction_address,
+                            displacement,
+                            target_pc,
+                            previous_flags: self.architectural_state.f,
+                            refresh_after_m1: self.registers.r,
+                            phase: InternalTStatePhase::T8,
+                        });
+                    }
                     MemoryReadPurpose::LoadAAbsoluteAddressLow => {
                         let high_read_transaction_id = self.next_transaction_id;
                         let next_transaction_id = high_read_transaction_id
@@ -2234,6 +2273,40 @@ impl Z80 {
     /// Complete one CPU-local internal T-state. No bus token, WAIT sample, or
     /// device transaction is accepted for this obligation.
     pub fn complete_internal_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
+        if let Execution::RelativeJump(mut state) = self.execution {
+            if input != Z80TStateInput::default() {
+                return Err(Z80Error::UnexpectedInput);
+            }
+            let sequential_pc = state.instruction_address.wrapping_add(2);
+            let expected_target =
+                sequential_pc.wrapping_add(state.displacement as i16 as u16);
+            if state.transaction_id.checked_add(2) != Some(self.next_transaction_id)
+                || self.registers.pc != sequential_pc
+                || state.target_pc != expected_target
+                || self.architectural_state.f != state.previous_flags
+                || self.registers.r != state.refresh_after_m1
+                || !matches!(
+                    state.phase,
+                    InternalTStatePhase::T8
+                        | InternalTStatePhase::T9
+                        | InternalTStatePhase::T10
+                        | InternalTStatePhase::T11
+                        | InternalTStatePhase::T12
+                )
+            {
+                return Err(Z80Error::InvalidSnapshot);
+            }
+            if state.phase == InternalTStatePhase::T12 {
+                self.registers.pc = state.target_pc;
+                self.execution = Execution::InstructionBoundary { opcode: 0x18 };
+            } else {
+                state.phase =
+                    next_internal_tstate_phase(state.phase).ok_or(Z80Error::InvalidSnapshot)?;
+                self.execution = Execution::RelativeJump(state);
+            }
+            return Ok(());
+        }
+
         let Execution::InternalTState(mut state) = self.execution else {
             return Err(Z80Error::NoInstructionActive);
         };
@@ -2310,6 +2383,9 @@ impl Z80 {
                     refresh_after_m1: state.refresh_after_m1,
                     phase: state.phase,
                 })
+            }
+            Execution::RelativeJump(state) => {
+                Z80ExecutionSnapshot::RelativeJump(state.into())
             }
             Execution::InstructionBoundary { opcode } => {
                 Z80ExecutionSnapshot::InstructionBoundary { opcode }
@@ -2414,6 +2490,17 @@ impl Z80 {
                                 snapshot.architectural_state.f,
                                 condition_taken,
                             )
+                    }
+                    MemoryReadPurpose::RelativeJumpDisplacement {
+                        instruction_address,
+                        m1_transaction_id,
+                    } => {
+                        state.address == snapshot.registers.pc
+                            && state.address == instruction_address.wrapping_add(1)
+                            && state.phase != MemoryReadPhase::T4
+                            && m1_transaction_id.checked_add(1) == Some(state.transaction_id)
+                            && m1_transaction_id.checked_add(2)
+                                == Some(snapshot.next_transaction_id)
                     }
                     MemoryReadPurpose::StoreImmediateIndirectHl => {
                         state.address == snapshot.registers.pc
@@ -2672,8 +2759,39 @@ impl Z80 {
                     phase: state.phase,
                 })
             }
+            Z80ExecutionSnapshot::RelativeJump(state) => {
+                let sequential_pc = state.instruction_address.wrapping_add(2);
+                let expected_target =
+                    sequential_pc.wrapping_add(state.displacement as i16 as u16);
+                if state.transaction_id.checked_add(2) != Some(snapshot.next_transaction_id)
+                    || snapshot.registers.pc != sequential_pc
+                    || state.target_pc != expected_target
+                    || snapshot.architectural_state.f != state.previous_flags
+                    || snapshot.registers.r != state.refresh_after_m1
+                    || !matches!(
+                        state.phase,
+                        InternalTStatePhase::T8
+                            | InternalTStatePhase::T9
+                            | InternalTStatePhase::T10
+                            | InternalTStatePhase::T11
+                            | InternalTStatePhase::T12
+                    )
+                {
+                    return Err(Z80Error::InvalidSnapshot);
+                }
+                Execution::RelativeJump(RelativeJumpState {
+                    transaction_id: state.transaction_id,
+                    instruction_address: state.instruction_address,
+                    displacement: state.displacement,
+                    target_pc: state.target_pc,
+                    previous_flags: state.previous_flags,
+                    refresh_after_m1: state.refresh_after_m1,
+                    phase: state.phase,
+                })
+            }
             Z80ExecutionSnapshot::InstructionBoundary { opcode }
                 if opcode == 0x00
+                    || opcode == 0x18
                     || opcode == 0x01
                     || opcode == 0x11
                     || opcode == 0x21
@@ -2847,7 +2965,8 @@ fn next_internal_tstate_phase(phase: InternalTStatePhase) -> Option<InternalTSta
         InternalTStatePhase::T8 => Some(InternalTStatePhase::T9),
         InternalTStatePhase::T9 => Some(InternalTStatePhase::T10),
         InternalTStatePhase::T10 => Some(InternalTStatePhase::T11),
-        InternalTStatePhase::T11 => None,
+        InternalTStatePhase::T11 => Some(InternalTStatePhase::T12),
+        InternalTStatePhase::T12 => None,
     }
 }
 
