@@ -248,3 +248,30 @@ Implementation PR #1850 uses the pinned RustCrypto dependency and Cargo-generate
 - **OBSERVATION (initial reference generation):** the two fixture preimages and SHA-256 values above were generated independently using Python `hashlib`; the initial Rust reproduction passed on Windows x64 and Linux x64 in CI #50341881497 at exact HEAD `ecb1d7824a6a65857eb947c94371f1be8d591865`. That earlier run was superseded by the intermediate candidate validation in CI #50359795808 at `bcb65cfe8aac189b27960c73cc738dfe5e7a703d`, which was itself superseded by final PR HEAD `acea5947454a1dbadc5d2034b75ece6ba2f20286` and CI #50360413064.
 - **FACT (owner decision, 2026-12-18):** SHA-256 and the v1 canonical field layout were accepted by the responsible owner.
 - **UNKNOWN:** real SMS participant set, causal-scope contents, production closure issuers, all external obligations and BUS-A06 snapshot continuity remain unresolved.
+
+
+## 10. Post-merge technical closeout
+
+**Disposition (2026-12-18): A08-5 IMPLEMENTATION ACCEPTED AND INTEGRATED.** PR #1850 is MERGED; this closeout records the technical review and exact validation evidence, not an authorization for A08-6.
+
+### Review scope and findings
+
+The final PR diff was reviewed across the canonical encoder, candidate/report binding, deadline blocker projection, public digest API, tests/reference vectors, pinned dependency and lockfile, CI workflow/quality-gate dependency, and normative documentation.
+
+**Finding disposition:** no blocking functional defect was identified in the A08-5 implementation. The encoder follows the accepted v1 layout: exact domain separation, explicit version/algorithm identifiers, fixed-width big-endian integers, UTF-8 byte-length prefixes, explicit collection counts/tags, strict stable identity ordering, and fail-closed handling of metadata mismatch, duplicates/order violations, unsupported statuses, length overflow and allocation failure. The digest API exposes the computed 32-byte value without a public arbitrary-byte constructor and does not confer authority.
+
+The clear and blocked byte/digest reference vectors, SHA-256 known-answer test for `abc`, closure/deadline permutation tests, metadata mismatch tests, and field-sensitivity/status tests are present. `DeadlineBook::closure_blockers_through()` supplies deterministic identity-ordered blocker views; that ordering is serialization order only, not causal precedence.
+
+### Exact validation record
+
+- Final PR HEAD: `acea5947454a1dbadc5d2034b75ece6ba2f20286`.
+- PR CI: [#50360413064](https://github.com/leonardo201800478/SUN/actions/runs/50360413064) — SUCCESS; Windows x64 formatting, Clippy `-D warnings`, workspace tests and Release; Linux x64 A08-5 coordinator tests; applicable workflow, documentation, V1 isolation, source-package, change-impact and aggregate quality checks PASS.
+- Merge commit: `92e51f470a5d2ce82a0978e66c5b13ebd9956dd6`.
+- Post-merge CI: [#50360827491](https://github.com/leonardo201800478/SUN/actions/runs/50360827491) — SUCCESS on the merge SHA.
+- Conditional SMS/CHRONOS R2/R3/R4 jobs reported SKIPPED and are not counted as PASS.
+
+The repository uses the SOLO governance model. The implementer performed the technical self-review; third-party approval is not a required gate.
+
+### Explicit non-approval boundaries
+
+This closeout does not approve A08-6, create an issuer, populate a production registry, establish machine-wide closure, create a ledger, publish W, close G2, or resolve BUS-A06/G5. Production W remains absent/UNKNOWN and dependent I/O remains `BlockUnresolved`.
