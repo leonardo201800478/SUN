@@ -153,17 +153,6 @@ jobs:
           if (Test-Path Cargo.lock -PathType Leaf) { throw "Root Cargo.lock must not exist." }
           if (-not (Test-Path SUN-V2/Cargo.toml -PathType Leaf)) { throw "SUN-V2 manifest missing." }
           if (-not (Test-Path SUN-V2/Cargo.lock -PathType Leaf)) { throw "SUN-V2 lockfile missing." }
-      - name: Generate A08-5 lockfile with pinned Cargo
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feat/bus-a08-5-canonical-digest-20261218'
-        run: cargo generate-lockfile --manifest-path SUN-V2/Cargo.toml
-      - name: Upload generated A08-5 Cargo.lock for exact commit
-        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feat/bus-a08-5-canonical-digest-20261218'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: a08-5-cargo-lock-${{ github.event.pull_request.head.sha }}
-          path: SUN-V2/Cargo.lock
-          if-no-files-found: error
-          retention-days: 7
       - name: Format SUN V2 workspace
         run: cargo fmt --manifest-path SUN-V2/Cargo.toml --all -- --check
       - name: Clippy SUN V2 workspace on Windows x64
