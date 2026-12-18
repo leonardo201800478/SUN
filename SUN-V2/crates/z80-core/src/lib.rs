@@ -2358,9 +2358,11 @@ impl Z80 {
                         state.address == snapshot.registers.pc
                             && state.address == instruction_address.wrapping_add(2)
                             && state.phase != MemoryReadPhase::T4
-                            && (opcode == 0xC3
-                                || jump_condition(opcode, snapshot.architectural_state.f)
-                                    == Some(condition_taken))
+                            && jump_condition_matches(
+                                opcode,
+                                snapshot.architectural_state.f,
+                                condition_taken,
+                            )
                     }
                     MemoryReadPurpose::StoreImmediateIndirectHl => {
                         state.address == snapshot.registers.pc
