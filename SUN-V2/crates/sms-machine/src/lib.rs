@@ -1780,7 +1780,11 @@ mod tests {
         for (opcode, condition_mask, set_means_taken) in cases {
             for taken in [false, true] {
                 let initial_flags = (0xA5 & !condition_mask)
-                    | if taken == set_means_taken { condition_mask } else { 0 };
+                    | if taken == set_means_taken {
+                        condition_mask
+                    } else {
+                        0
+                    };
                 let mut machine = synthetic_machine_with_context_and_architectural_state(
                     vec![opcode, 0x34, 0x12],
                     0,
@@ -1797,10 +1801,13 @@ mod tests {
                 machine.begin_instruction().unwrap();
 
                 for _ in 0..10 {
-                    assert!(matches!(
-                        fixture_step_supported(&mut machine),
-                        MachineStepOutcome::TStateCompleted { .. }
-                    ), "opcode={opcode:#04X}, taken={taken}");
+                    assert!(
+                        matches!(
+                            fixture_step_supported(&mut machine),
+                            MachineStepOutcome::TStateCompleted { .. }
+                        ),
+                        "opcode={opcode:#04X}, taken={taken}"
+                    );
                 }
 
                 assert_eq!(machine.current_time(), MachineTime::from_ticks(10));
