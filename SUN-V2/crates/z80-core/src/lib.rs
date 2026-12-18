@@ -5596,6 +5596,167 @@ mod tests {
     }
 
     #[test]
+    fn jr_e_signed_displacement_uses_five_internal_tstates_and_wraps_pc() {
+        let cases = [
+            (0x1000, 0x03_u8, 0x1005), // +3 from the PC after the displacement.
+            (0x1000, 0xFE_u8, 0x1000), // -2 returns to the opcode.
+            (0x1000, 0x7F_u8, 0x1081), // maximum positive displacement.
+            (0x1000, 0x80_u8, 0x0F82), // minimum negative displacement.
+            (0xFFFE, 0xFE_u8, 0xFFFE), // operand fetch and target wrap at 16 bits.
+        ];
+
+        for (instruction_address, displacement, expected_target) in cases {
+            let initial_flags = 0xD7;
+            let initial = Z80Registers {
+                pc: instruction_address,
+                r: 0x80,
+                a: 0x5A,
+                hl: 0xBEEF,
+                ..Z80Registers::default()
+            };
+            let mut cpu = Z80::new_with_architectural_state(
+                initial,
+                Z80ArchitecturalState {
+                    f: initial_flags,
+                    ..Z80ArchitecturalState::synthetic_zeroed()
+                },
+            );
+            let m1_id = cpu.begin_instruction().unwrap();
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+            cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
+                .unwrap();
+            cpu.complete_m1_tstate(opcode(m1_id, 0x18)).unwrap();
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+            let Z80Action::MemoryRead(operand_t1) = cpu.next_action().unwrap() else {
+                panic!("expected JR e displacement read");
+            };
+            assert_eq!(operand_t1.address, instruction_address.wrapping_add(1));
+            let operand_id = operand_t1.transaction_id;
+            assert_eq!(operand_id, m1_id + 1);
+            cpu.complete_memory_read_tstate(Z80TStateInput::default())
+                .unwrap();
+            cpu.complete_memory_read_tstate(wait(
+                operand_id,
+                0,
+                WaitBoundary::T2Falling,
+                false,
+            ))
+            .unwrap();
+            cpu.complete_memory_read_tstate(memory(operand_id, u64::from(displacement)))
+                .unwrap();
+
+            let sequential_pc = instruction_address.wrapping_add(2);
+            assert_eq!(cpu.registers().pc, sequential_pc);
+            assert_eq!(
+                cpu.next_action(),
+                Ok(Z80Action::InternalTState {
+                    opcode: 0x18,
+                    phase: InternalTStatePhase::T8
+                })
+            );
+
+            let mut internal_tstates = 0;
+            for phase in [
+                InternalTStatePhase::T8,
+                InternalTStatePhase::T9,
+                InternalTStatePhase::T10,
+                InternalTStatePhase::T11,
+                InternalTStatePhase::T12,
+            ] {
+                let snapshot = cpu.snapshot();
+                assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
+                if phase == InternalTStatePhase::T8 {
+                    let mut invalid = snapshot;
+                    let Z80ExecutionSnapshot::RelativeJump(ref mut state) = invalid.execution else {
+                        panic!("expected relative-jump snapshot");
+                    };
+                    state.target_pc ^= 1;
+                    assert_eq!(Z80::restore(invalid), Err(Z80Error::InvalidSnapshot));
+                }
+
+                assert_eq!(
+                    cpu.next_action(),
+                    Ok(Z80Action::InternalTState { opcode: 0x18, phase })
+                );
+                cpu.complete_internal_tstate(Z80TStateInput::default())
+                    .unwrap();
+                internal_tstates += 1;
+            }
+
+            assert_eq!(internal_tstates, 5);
+            assert_eq!(cpu.registers().pc, expected_target);
+            assert_eq!(cpu.registers().r, 0x81);
+            assert_eq!(cpu.registers().a, initial.a);
+            assert_eq!(cpu.registers().hl, initial.hl);
+            assert_eq!(cpu.architectural_state().f, initial_flags);
+            assert_eq!(
+                cpu.next_action(),
+                Ok(Z80Action::InstructionBoundary { opcode: 0x18 })
+            );
+            let boundary = cpu.snapshot();
+            assert_eq!(Z80::restore(boundary).unwrap().snapshot(), boundary);
+            assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0x18));
+        }
+    }
+
+    #[test]
+    fn jr_e_operand_wait_and_snapshot_restore_preserve_relative_continuation() {
+        let initial_flags = 0xA5;
+        let mut cpu = Z80::new_with_architectural_state(
+            Z80Registers {
+                pc: 0x2200,
+                r: 0x80,
+                ..Z80Registers::default()
+            },
+            Z80ArchitecturalState {
+                f: initial_flags,
+                ..Z80ArchitecturalState::synthetic_zeroed()
+            },
+        );
+        let m1_id = cpu.begin_instruction().unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
+        cpu.complete_m1_tstate(opcode(m1_id, 0x18)).unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+        let operand_id = match cpu.next_action().unwrap() {
+            Z80Action::MemoryRead(pins) => pins.transaction_id,
+            other => panic!("expected JR e operand read, got {other:?}"),
+        };
+        cpu.complete_memory_read_tstate(Z80TStateInput::default())
+            .unwrap();
+        cpu.complete_memory_read_tstate(wait(operand_id, 0, WaitBoundary::T2Falling, true))
+            .unwrap();
+        let waiting = cpu.snapshot();
+        assert_eq!(Z80::restore(waiting).unwrap().snapshot(), waiting);
+
+        cpu.complete_memory_read_tstate(wait(operand_id, 1, WaitBoundary::TwFalling, false))
+            .unwrap();
+        cpu.complete_memory_read_tstate(memory(operand_id, 0x03)).unwrap();
+        let internal = cpu.snapshot();
+        let mut resumed = Z80::restore(internal).unwrap();
+        assert_eq!(resumed.snapshot(), internal);
+
+        for _ in 0..5 {
+            cpu.complete_internal_tstate(Z80TStateInput::default())
+                .unwrap();
+            resumed
+                .complete_internal_tstate(Z80TStateInput::default())
+                .unwrap();
+            assert_eq!(resumed.snapshot(), cpu.snapshot());
+        }
+
+        assert_eq!(cpu.registers().pc, 0x2205);
+        assert_eq!(cpu.architectural_state().f, initial_flags);
+        assert_eq!(
+            cpu.next_action(),
+            Ok(Z80Action::InstructionBoundary { opcode: 0x18 })
+        );
+    }
+
+    #[test]
     fn jp_cc_nn_waits_and_snapshot_restore_preserve_both_operand_reads() {
         let mut cpu = Z80::new(Z80Registers {
             pc: 0x2400,
