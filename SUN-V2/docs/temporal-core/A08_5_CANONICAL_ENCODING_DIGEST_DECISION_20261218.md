@@ -1,7 +1,7 @@
 # BUS-A08 A08-5 — canonical encoding and digest decision
 
 **Date:** 2026-12-18
-**Status:** ACCEPTED BY OWNER — IMPLEMENTED; CI PASS ON PR HEAD `bcb65cfe8aac189b27960c73cc738dfe5e7a703d`; PR #1850 OPEN, SOLO SELF-REVIEW ONLY
+**Status:** ACCEPTED BY OWNER — IMPLEMENTED AND MERGED via PR #1850; merge SHA `92e51f470a5d2ce82a0978e66c5b13ebd9956dd6`; SOLO SELF-REVIEW ONLY
 **Gate:** G2 PARTIAL/OPEN
 **Base SHA:** `a97015be39181652b39b723e68967bc09a0cdc2e`
 **Predecessors:** A08-1, A08-2, A08-3 and A08-4 merged; see the BUS-A08 architecture ADR and A08-4 implementation decision.
@@ -235,9 +235,9 @@ Owner acceptance record (2026-12-18): the responsible owner instructed “prossi
 2. Binary canonical encoding v1 field order, tags, widths, UTF-8 treatment and exclusions are accepted.
 3. The digest identifies only the A08-3 candidate plus its A08-4 report; it is not evidence authentication or closure authority.
 
-Implementation PR #1850 uses the pinned RustCrypto dependency and Cargo-generated `SUN-V2/Cargo.lock`, and includes the required vectors/tests. [SUN V2 CI #50359795808](https://github.com/leonardo201800478/SUN/actions/runs/50359795808) PASS on exact HEAD `bcb65cfe8aac189b27960c73cc738dfe5e7a703d`: Windows x64 fmt, Clippy `-D warnings`, workspace tests and Release; Linux x64 CHRONOS coordinator canonical tests; change-impact, workflow validation, V1 isolation, documentation hygiene, R3 exact-source and quality/unit aggregate. The `quality-gate` explicitly depends on the Linux A08-5 job and publishes PASS only when both Windows workspace and Linux determinism succeed. Unrelated SMS/CHRONOS/R4 diagnostic jobs were SKIPPED and not counted as PASS. PR #1850 remains open for SOLO self-review/validation, without third-party review.
+Implementation PR #1850 uses the pinned RustCrypto dependency and Cargo-generated `SUN-V2/Cargo.lock`, and includes the required vectors/tests. [SUN V2 CI #50359795808](https://github.com/leonardo201800478/SUN/actions/runs/50359795808) PASS on exact HEAD `bcb65cfe8aac189b27960c73cc738dfe5e7a703d`: Windows x64 fmt, Clippy `-D warnings`, workspace tests and Release; Linux x64 CHRONOS coordinator canonical tests; change-impact, workflow validation, V1 isolation, documentation hygiene, R3 exact-source and quality/unit aggregate. The `quality-gate` explicitly depends on the Linux A08-5 job and publishes PASS only when both Windows workspace and Linux determinism succeed. Unrelated SMS/CHRONOS/R4 diagnostic jobs were SKIPPED and not counted as PASS. PR #1850 was squash-merged as `92e51f470a5d2ce82a0978e66c5b13ebd9956dd6` after SOLO self-review and exact-HEAD CI success; no third-party review was requested or required. The merge commit tree is identical to validated PR HEAD `acea5947454a1dbadc5d2034b75ece6ba2f20286`. No post-merge `push` workflow was observed; do not claim post-merge CI.
 
-**Current boundary:** A08-5 implementation and applicable CI are complete, but PR #1850 is not merged. Work is SOLO: no third-party reviewer, approval or agent is requested or required. A08-6 is not authorized to consume a digest until its own design/implementation gates are met; W remains absent/UNKNOWN; production I/O remains `BlockUnresolved`; G2 remains PARTIAL/OPEN.
+**Current boundary:** A08-5 implementation and applicable CI are complete and merged. Work is SOLO: no third-party reviewer, approval or agent was requested or required. A08-6 is not authorized to consume a digest until its own design/implementation gates are met; W remains absent/UNKNOWN; production I/O remains `BlockUnresolved`; G2 remains PARTIAL/OPEN.
 
 ## 9. Evidence classification
 
