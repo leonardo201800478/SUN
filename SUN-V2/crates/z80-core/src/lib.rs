@@ -1032,7 +1032,8 @@ impl Z80 {
                     return Ok(());
                 }
 
-                if let Some((register_pair, is_increment)) = inc_dec_register_pair_operation(opcode) {
+                if let Some((register_pair, is_increment)) = inc_dec_register_pair_operation(opcode)
+                {
                     let original_value = self.registers.read_register_pair(register_pair);
                     let result = if is_increment {
                         original_value.wrapping_add(1)
