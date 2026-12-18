@@ -373,6 +373,7 @@ mod tests {
         );
         let timeline = TimelineId::new("fixture.timeline").unwrap();
         let participant = ParticipantId::new(11);
+        let participants = [participant];
         let scope = CausalScopeReference::new(
             CausalScopeId::new("fixture.scope").unwrap(),
             CausalScopeRevision::new(3).unwrap(),
@@ -383,7 +384,7 @@ mod tests {
             timeline,
             WatermarkManifestVersion::new(1).unwrap(),
             WatermarkManifestDisposition::Complete,
-            &[participant],
+            &participants,
             scope,
         )
         .validate()
