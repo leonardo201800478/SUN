@@ -2343,9 +2343,11 @@ impl Z80 {
                         state.address == snapshot.registers.pc
                             && state.address == instruction_address.wrapping_add(1)
                             && state.phase != MemoryReadPhase::T4
-                            && (opcode == 0xC3
-                                || jump_condition(opcode, snapshot.architectural_state.f)
-                                    == Some(condition_taken))
+                            && jump_condition_matches(
+                                opcode,
+                                snapshot.architectural_state.f,
+                                condition_taken,
+                            )
                     }
                     MemoryReadPurpose::JumpImmediateHigh {
                         instruction_address,
@@ -2672,6 +2674,14 @@ impl Z80 {
             next_transaction_id: snapshot.next_transaction_id,
             execution,
         })
+    }
+}
+
+fn jump_condition_matches(opcode: u8, flags: u8, condition_taken: bool) -> bool {
+    if opcode == 0xC3 {
+        condition_taken
+    } else {
+        jump_condition(opcode, flags) == Some(condition_taken)
     }
 }
 
@@ -5278,7 +5288,7 @@ mod tests {
     }
 
     #[test]
-    fn jp_nn_waits_and_snapshot_restore_preserve_both_operand_reads() {
+    fn jp_cc_nn_waits_and_snapshot_restore_preserve_both_operand_reads() {
         let mut cpu = Z80::new(Z80Registers {
             pc: 0x2400,
             ..Z80Registers::default()
@@ -5287,7 +5297,7 @@ mod tests {
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
         cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
             .unwrap();
-        cpu.complete_m1_tstate(opcode(m1_id, 0xC3)).unwrap();
+        cpu.complete_m1_tstate(opcode(m1_id, 0xC2)).unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
 
         let low_id = match cpu.next_action().unwrap() {
@@ -5330,9 +5340,9 @@ mod tests {
         assert_eq!(cpu.registers().pc, 0x5678);
         assert_eq!(
             cpu.next_action(),
-            Ok(Z80Action::InstructionBoundary { opcode: 0xC3 })
+            Ok(Z80Action::InstructionBoundary { opcode: 0xC2 })
         );
-        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0xC3));
+        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0xC2));
     }
 
     #[test]
