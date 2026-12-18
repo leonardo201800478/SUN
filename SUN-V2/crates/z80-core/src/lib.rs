@@ -1709,8 +1709,7 @@ impl Z80 {
                     } => {
                         let displacement = sample.value() as u8 as i8;
                         let sequential_pc = self.registers.pc.wrapping_add(1);
-                        let target_pc = sequential_pc
-                            .wrapping_add(displacement as i16 as u16);
+                        let target_pc = sequential_pc.wrapping_add(displacement as i16 as u16);
                         self.registers.pc = sequential_pc;
                         self.execution = Execution::RelativeJump(RelativeJumpState {
                             transaction_id: m1_transaction_id,
@@ -2281,8 +2280,7 @@ impl Z80 {
                 return Err(Z80Error::UnexpectedInput);
             }
             let sequential_pc = state.instruction_address.wrapping_add(2);
-            let expected_target =
-                sequential_pc.wrapping_add(state.displacement as i16 as u16);
+            let expected_target = sequential_pc.wrapping_add(state.displacement as i16 as u16);
             if state.transaction_id.checked_add(2) != Some(self.next_transaction_id)
                 || self.registers.pc != sequential_pc
                 || state.target_pc != expected_target
@@ -2387,9 +2385,7 @@ impl Z80 {
                     phase: state.phase,
                 })
             }
-            Execution::RelativeJump(state) => {
-                Z80ExecutionSnapshot::RelativeJump(state.into())
-            }
+            Execution::RelativeJump(state) => Z80ExecutionSnapshot::RelativeJump(state.into()),
             Execution::InstructionBoundary { opcode } => {
                 Z80ExecutionSnapshot::InstructionBoundary { opcode }
             }
@@ -2766,8 +2762,7 @@ impl Z80 {
             }
             Z80ExecutionSnapshot::RelativeJump(state) => {
                 let sequential_pc = state.instruction_address.wrapping_add(2);
-                let expected_target =
-                    sequential_pc.wrapping_add(state.displacement as i16 as u16);
+                let expected_target = sequential_pc.wrapping_add(state.displacement as i16 as u16);
                 if state.transaction_id.checked_add(2) != Some(snapshot.next_transaction_id)
                     || snapshot.registers.pc != sequential_pc
                     || state.target_pc != expected_target
@@ -5638,13 +5633,8 @@ mod tests {
             assert_eq!(operand_id, m1_id + 1);
             cpu.complete_memory_read_tstate(Z80TStateInput::default())
                 .unwrap();
-            cpu.complete_memory_read_tstate(wait(
-                operand_id,
-                0,
-                WaitBoundary::T2Falling,
-                false,
-            ))
-            .unwrap();
+            cpu.complete_memory_read_tstate(wait(operand_id, 0, WaitBoundary::T2Falling, false))
+                .unwrap();
             cpu.complete_memory_read_tstate(memory(operand_id, displacement))
                 .unwrap();
 
@@ -5678,7 +5668,8 @@ mod tests {
                     ];
                     for mutate in mutations {
                         let mut invalid = snapshot;
-                        let Z80ExecutionSnapshot::RelativeJump(ref mut state) = invalid.execution else {
+                        let Z80ExecutionSnapshot::RelativeJump(ref mut state) = invalid.execution
+                        else {
                             panic!("expected relative-jump snapshot");
                         };
                         mutate(state);
@@ -5688,7 +5679,10 @@ mod tests {
 
                 assert_eq!(
                     cpu.next_action(),
-                    Ok(Z80Action::InternalTState { opcode: 0x18, phase })
+                    Ok(Z80Action::InternalTState {
+                        opcode: 0x18,
+                        phase
+                    })
                 );
                 cpu.complete_internal_tstate(Z80TStateInput::default())
                     .unwrap();
@@ -5749,7 +5743,8 @@ mod tests {
 
         cpu.complete_memory_read_tstate(wait(operand_id, 1, WaitBoundary::TwFalling, false))
             .unwrap();
-        cpu.complete_memory_read_tstate(memory(operand_id, 0x03)).unwrap();
+        cpu.complete_memory_read_tstate(memory(operand_id, 0x03))
+            .unwrap();
         let internal = cpu.snapshot();
         let mut resumed = Z80::restore(internal).unwrap();
         assert_eq!(resumed.snapshot(), internal);
