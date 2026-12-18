@@ -1,56 +1,47 @@
-# SUN V2 — política de validação e revisão externa
+# SUN V2 — política de validação e auto-revisão (modelo SOLO)
 
 **Estado:** diretriz permanente do projeto
 **Escopo:** SUN V2, gates CHRONOS, subsistemas de emulação e compatibilidade de jogos
-**Revisor externo padrão:** Gemini
+**Modelo de execução e revisão:** SOLO — único implementador, auto-revisão técnica interna
+**Revisões de terceiros:** não solicitar, não exigir e não incorporar como etapa de PR ou gate
 **Restrição de validação:** não há orçamento ou infraestrutura para testes comparativos em consoles físicos
 
 ## 1. Objetivo
 
-Definir como o SUN V2 obtém revisão técnica externa e evidência de compatibilidade sem depender de revisores humanos, consoles físicos ou equipamentos especializados de coleta.
+Definir como o SUN V2 valida mudanças por contratos, testes reproduzíveis, CI vinculada ao SHA exato, rastreabilidade e auto-revisão adversarial pelo único implementador.
+
+O modelo SOLO é uma decisão explícita de governança. PRs são usadas para isolamento, histórico, CI e rastreabilidade; não representam solicitação de revisão externa. Não atribuir reviewers, solicitar aprovações, importar pareceres de terceiros nem bloquear integração aguardando revisão externa.
 
 A ausência de hardware físico é uma restrição operacional assumida, não uma alegação de que testes de software provam fidelidade elétrica. Toda conclusão deve declarar a classe e os limites da evidência.
 
-## 2. Revisão externa por IA
+## 2. Auto-revisão técnica obrigatória
 
-### 2.1 Gemini como revisor padrão
+### 2.1 Responsabilidade única
 
-- Não haverá requisito de revisor humano para PRs, mudanças arquiteturais ou gates.
-- Quando for solicitada revisão externa, o **Gemini será o revisor técnico padrão**.
-- Outras IAs poderão ser acionadas quando houver disponibilidade de créditos/tokens e benefício técnico claro.
-- A revisão externa não precisa ocorrer em toda alteração documental ou correção trivial; será usada conforme risco, complexidade e exigência do gate.
+- O mesmo implementador executa a implementação, a revisão adversarial do diff e a disposição dos findings.
+- Não há requisito de aprovação humana ou de IA de terceiros.
+- Não solicitar Gemini, Claude, Codex Review, consultores ou outros terceiros como revisores do projeto.
+- Ferramentas automatizadas de lint, análise estática, compilação, testes e CI são validações técnicas, não revisores.
+- Emuladores de referência são fontes de observação comparativa sob demanda; não são revisores, aprovadores nem autoridade absoluta.
 
-### 2.2 Momento e necessidade da revisão externa
+### 2.2 Procedimento de auto-revisão
 
-**Regra vigente:** revisão externa é opcional, ocorre somente ao final de uma fase e só deve ser solicitada quando houver questão técnica material cuja avaliação independente possa alterar a decisão do gate ou reduzir risco que CI, testes, rastreabilidade e revisão adversarial interna não cubram adequadamente.
+Antes de considerar uma PR pronta:
 
-- Não solicitar revisão externa no meio da fase, para substituir trabalho interno incompleto ou por rotina a cada PR.
-- Primeiro concluir internamente o escopo permitido, executar testes discriminantes e CI proporcional ao risco, reconciliar evidências e registrar findings/limitações.
-- Ao final, identificar a questão exata que exige independência externa, qual evidência falta e como o parecer poderia mudar a decisão.
-- Se não houver benefício material, registrar `EXTERNAL REVIEW NOT REQUIRED` no closeout, com justificativa. Não manter a fase bloqueada esperando uma revisão externa redundante.
-- Se a revisão for necessária, Gemini é o revisor externo padrão; outras IAs podem complementar quando houver benefício e disponibilidade.
+1. Ler o diff completo contra a base da PR e verificar todos os arquivos alterados, inclusive workflows, documentação, fixtures e scripts.
+2. Conferir contratos, invariantes, ownership, causalidade, determinismo, tratamento de erros, compatibilidade e superfícies públicas.
+3. Buscar efeitos colaterais, caminhos de bypass, estados não cobertos, ordenação não determinística, overflow, falhas parciais e divergências entre documentação e implementação.
+4. Executar `git diff --check`, formatador, Clippy com `-D warnings`, testes pertinentes por subsistema, testes do workspace e Release conforme a classificação de impacto.
+5. Conferir os resultados de CI no SHA exato da PR. Um run de outro SHA não valida o HEAD atual; ausência de check e `SKIPPED` nunca são `PASS`.
+6. Confirmar que o `quality-gate` agrega todos os jobs obrigatórios para a classificação de impacto da PR, incluindo testes multiplataforma quando aplicáveis.
+7. Registrar findings como corrigidos, não reproduzidos, falso positivo ou limitação aceita, sempre com justificativa e evidência.
+8. Registrar explicitamente o SHA revisado, os checks PASS, os SKIPPED não aplicáveis e os limites que permanecem.
+9. Se uma correção alterar o HEAD, repetir os checks aplicáveis no novo SHA; não transportar aprovação de um SHA anterior.
+10. Não fazer merge enquanto houver check aplicável falho, ausente ou SKIPPED.
 
-#### Preflight obrigatório quando a revisão externa for necessária
+### 2.3 Critério de encerramento
 
-1. Elaborar uma lista de escopo: código, testes, fixtures, corpora, runners/scripts, benchmarks, workflows, documentação normativa, matrizes, relatórios, logs e manifestos.
-2. Concluir as alterações em branches/PRs e fazer merge em `main`. Executar auto-revisão, `git diff --check` e checks/testes proporcionais; não integrar com check obrigatório pendente, falho ou SKIPPED.
-3. Congelar um único SHA completo de `main`. Todos os arquivos e resultados citados devem pertencer a esse snapshot; não misturar SHAs.
-4. Conferir mecanicamente caminhos, links e acessibilidade integral. Gerar ZIP completo do SHA quando o revisor não puder navegar pelo GitHub.
-5. Excluir ROMs, BIOS, credenciais, segredos e artefatos privados; registrar exclusões e seus impactos.
-6. Entregar URL, SHA, caminhos, escopo, perguntas, critérios, comandos de reprodução e limitações.
-7. Exigir que o auditor declare o SHA examinado, arquivos realmente lidos, itens inacessíveis, testes/workflows verificados e limites. Índice/manifesto não equivale a leitura.
-8. Se houver acesso insuficiente, classificar como `BLOCKED` ou `INCONCLUSIVE — INSUFFICIENT ACCESS/EVIDENCE`; não inferir defeito técnico ou aprovação.
-9. Manter o SHA imutável durante a rodada. Correções posteriores entram por PR e, se materiais, exigem novo snapshot.
-10. Parecer externo não substitui CI/testes nem aprova gate; a decisão continua explícita no closeout da fase.
-
-### 2.3 Autoridade e tratamento dos pareceres
-
-- Gemini é o revisor externo técnico principal, não uma autoridade infalível.
-- Um parecer favorável não substitui CI, testes, benchmarks, contratos aprovados ou critérios de saída do gate.
-- Achados do Gemini não são automaticamente verdadeiros: devem ser classificados, analisados e reproduzidos quando possível.
-- A disposição final de cada finding deve ser registrada: corrigido, confirmado sem correção, não reproduzido, falso positivo ou aceito como limitação, com justificativa e evidência.
-- A aprovação de gate permanece uma decisão explícita do responsável pelo projeto, baseada no conjunto de evidências; não é concedida automaticamente pela IA.
-- Revisões humanas não são requisito de passagem. Outras IAs são complementares e condicionadas a disponibilidade.
+A auto-revisão é concluída quando o diff integral foi examinado pelo implementador, os findings foram dispostos, os checks aplicáveis estão PASS no HEAD exato e a documentação normativa corresponde ao estado real. Nenhuma aprovação de terceiro é necessária ou permitida como requisito do fluxo SOLO.
 
 ## 3. Validação sem consoles físicos
 
@@ -132,11 +123,11 @@ A ausência de consoles físicos não reduz os critérios de desempenho do SUN:
 
 ## 8. Relação com gates e documentos de autoridade
 
-Esta política não altera retroativamente gates aprovados nem relaxa seus critérios técnicos. Ela define o método viável de revisão externa e obtenção de evidências:
+Esta política não altera retroativamente gates aprovados nem relaxa seus critérios técnicos. Ela define o método SOLO de auto-revisão e obtenção de evidências:
 
 - R0/R1/R2 preservam seus registros e resultados originais.
-- R3/R4 podem usar revisão externa Gemini somente ao final da fase e se uma questão material exigir independência; não é requisito automático. A ausência de revisão externa deve ser justificada no closeout quando não for necessária.
-- R5 exige aprovação arquitetural explícita do responsável, com CI, testes, evidências e findings devidamente dispostos; revisão externa só é solicitada se materialmente necessária ao final da fase.
+- R3/R4 são avaliados por auto-revisão adversarial interna, testes e evidência reproduzível; revisão de terceiros não faz parte do processo SOLO.
+- R5 exige decisão arquitetural explícita do responsável, com CI, testes, evidências e findings devidamente dispostos; não há revisão externa nem aprovação de terceiros.
 - Nenhum código de produção CHRONOS/V2 antes da aprovação R5.
 - Testes de console físico não são exigidos para R4, R5 ou para os gates posteriores; UNKNOWNs físicos permanecem documentados e são tratados conforme impacto em jogos.
 
