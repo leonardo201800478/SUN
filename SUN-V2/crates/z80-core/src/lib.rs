@@ -5262,6 +5262,7 @@ mod tests {
                 };
                 assert_eq!(high_t1.address, 0x2302);
                 let high_id = high_t1.transaction_id;
+                assert_eq!(high_id, low_id + 1);
                 let high_snapshot = cpu.snapshot();
                 assert_eq!(Z80::restore(high_snapshot).unwrap().snapshot(), high_snapshot);
 
@@ -5287,6 +5288,62 @@ mod tests {
                 assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
             }
         }
+    }
+
+    #[test]
+    fn jp_cc_nn_not_taken_wraps_operand_fetch_and_sequential_pc() {
+        let initial_flags = 0x40; // Z set: NZ is false.
+        let mut cpu = Z80::new_with_architectural_state(
+            Z80Registers {
+                pc: 0xFFFE,
+                ..Z80Registers::default()
+            },
+            Z80ArchitecturalState {
+                f: initial_flags,
+                ..Z80ArchitecturalState::synthetic_zeroed()
+            },
+        );
+        let m1_id = cpu.begin_instruction().unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
+        cpu.complete_m1_tstate(opcode(m1_id, 0xC2)).unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+        let low_id = match cpu.next_action().unwrap() {
+            Z80Action::MemoryRead(pins) => {
+                assert_eq!(pins.address, 0xFFFF);
+                pins.transaction_id
+            }
+            other => panic!("expected JP NZ low-byte read, got {other:?}"),
+        };
+        cpu.complete_memory_read_tstate(Z80TStateInput::default())
+            .unwrap();
+        cpu.complete_memory_read_tstate(wait(low_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
+        cpu.complete_memory_read_tstate(memory(low_id, 0x34)).unwrap();
+
+        let high_id = match cpu.next_action().unwrap() {
+            Z80Action::MemoryRead(pins) => {
+                assert_eq!(pins.address, 0x0000);
+                pins.transaction_id
+            }
+            other => panic!("expected JP NZ high-byte read, got {other:?}"),
+        };
+        assert_eq!(high_id, low_id + 1);
+        cpu.complete_memory_read_tstate(Z80TStateInput::default())
+            .unwrap();
+        cpu.complete_memory_read_tstate(wait(high_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
+        cpu.complete_memory_read_tstate(memory(high_id, 0x12)).unwrap();
+
+        assert_eq!(cpu.registers().pc, 0x0001);
+        assert_eq!(cpu.architectural_state().f, initial_flags);
+        assert_eq!(
+            cpu.next_action(),
+            Ok(Z80Action::InstructionBoundary { opcode: 0xC2 })
+        );
+        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0xC2));
     }
 
     #[test]
