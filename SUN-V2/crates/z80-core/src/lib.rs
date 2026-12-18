@@ -139,6 +139,15 @@ impl Z80Registers {
         }
     }
 
+    fn read_register_pair(&self, register: Z80RegisterPair) -> u16 {
+        match register {
+            Z80RegisterPair::BC => self.bc,
+            Z80RegisterPair::DE => self.de,
+            Z80RegisterPair::HL => self.hl,
+            Z80RegisterPair::SP => self.sp,
+        }
+    }
+
     fn write_register_pair(&mut self, register: Z80RegisterPair, value: u16) {
         match register {
             Z80RegisterPair::BC => self.bc = value,
@@ -156,6 +165,14 @@ pub enum M1Phase {
     Wait,
     T3,
     T4,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InternalTStatePhase {
+    /// First modeled internal T-state after the four-T M1 fetch.
+    T5,
+    /// Second modeled internal T-state; the pair result commits at its end.
+    T6,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -315,6 +332,11 @@ pub enum Z80Action {
     MemoryWrite(MemoryWritePins),
     IoRead(IoReadPins),
     IoWrite(IoWritePins),
+    /// A CPU-local T-state with no external bus transaction or sampled pins.
+    InternalTState {
+        opcode: u8,
+        phase: InternalTStatePhase,
+    },
     InstructionBoundary { opcode: u8 },
 }
 
@@ -502,6 +524,19 @@ pub struct M1Snapshot {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InternalTStateSnapshot {
+    pub transaction_id: u64,
+    pub instruction_address: u16,
+    pub opcode: u8,
+    pub register_pair: Z80RegisterPair,
+    pub original_value: u16,
+    pub result: u16,
+    pub previous_flags: u8,
+    pub refresh_after_m1: u8,
+    pub phase: InternalTStatePhase,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Z80ExecutionSnapshot {
     Ready,
     M1(M1Snapshot),
@@ -509,6 +544,7 @@ pub enum Z80ExecutionSnapshot {
     MemoryWrite(MemoryWriteSnapshot),
     IoRead(IoReadSnapshot),
     IoWrite(IoWriteSnapshot),
+    InternalTState(InternalTStateSnapshot),
     InstructionBoundary { opcode: u8 },
     Fault { opcode: u8, address: u16 },
 }
@@ -569,6 +605,19 @@ struct IoWriteState {
     data: u8,
     phase: IoCyclePhase,
     source: IoWriteSource,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct InternalTStateState {
+    transaction_id: u64,
+    instruction_address: u16,
+    opcode: u8,
+    register_pair: Z80RegisterPair,
+    original_value: u16,
+    result: u16,
+    previous_flags: u8,
+    refresh_after_m1: u8,
+    phase: InternalTStatePhase,
 }
 
 impl From<IoWriteState> for IoWriteSnapshot {
@@ -637,6 +686,7 @@ enum Execution {
     MemoryWrite(MemoryWriteState),
     IoRead(IoReadState),
     IoWrite(IoWriteState),
+    InternalTState(InternalTStateState),
     InstructionBoundary { opcode: u8 },
     Fault { opcode: u8, address: u16 },
 }
@@ -729,7 +779,8 @@ impl Z80 {
             | Execution::MemoryRead(_)
             | Execution::MemoryWrite(_)
             | Execution::IoRead(_)
-            | Execution::IoWrite(_) => {
+            | Execution::IoWrite(_)
+            | Execution::InternalTState(_) => {
                 return Err(Z80Error::InstructionAlreadyActive);
             }
             Execution::InstructionBoundary { .. } => {
@@ -773,6 +824,10 @@ impl Z80 {
             Execution::MemoryWrite(write) => Ok(Z80Action::MemoryWrite(memory_write_pins(write))),
             Execution::IoRead(read) => Ok(Z80Action::IoRead(io_read_pins(read))),
             Execution::IoWrite(write) => Ok(Z80Action::IoWrite(io_write_pins(write))),
+            Execution::InternalTState(state) => Ok(Z80Action::InternalTState {
+                opcode: state.opcode,
+                phase: state.phase,
+            }),
             Execution::InstructionBoundary { opcode } => {
                 Ok(Z80Action::InstructionBoundary { opcode })
             }
@@ -969,6 +1024,31 @@ impl Z80 {
                         purpose: MemoryReadPurpose::IncDecIndirectHl {
                             is_increment: opcode == 0x34,
                         },
+                    });
+                    return Ok(());
+                }
+
+                if let Some((register_pair, is_increment)) =
+                    inc_dec_register_pair_operation(opcode)
+                {
+                    let original_value = self.registers.read_register_pair(register_pair);
+                    let result = if is_increment {
+                        original_value.wrapping_add(1)
+                    } else {
+                        original_value.wrapping_sub(1)
+                    };
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::InternalTState(InternalTStateState {
+                        transaction_id: m1.transaction_id,
+                        instruction_address: m1.address,
+                        opcode,
+                        register_pair,
+                        original_value,
+                        result,
+                        previous_flags: self.architectural_state.f,
+                        refresh_after_m1: m1.refresh_after_m1,
+                        phase: InternalTStatePhase::T5,
                     });
                     return Ok(());
                 }
@@ -1988,6 +2068,36 @@ impl Z80 {
         Ok(())
     }
 
+    /// Complete one CPU-local internal T-state. No bus token, WAIT sample, or
+    /// device transaction is accepted for this obligation.
+    pub fn complete_internal_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
+        let Execution::InternalTState(mut state) = self.execution else {
+            return Err(Z80Error::NoInstructionActive);
+        };
+        if input != Z80TStateInput::default() {
+            return Err(Z80Error::UnexpectedInput);
+        }
+        match state.phase {
+            InternalTStatePhase::T5 => {
+                state.phase = InternalTStatePhase::T6;
+                self.execution = Execution::InternalTState(state);
+            }
+            InternalTStatePhase::T6 => {
+                if self.registers.read_register_pair(state.register_pair) != state.original_value
+                    || self.architectural_state.f != state.previous_flags
+                {
+                    return Err(Z80Error::InvalidSnapshot);
+                }
+                self.registers
+                    .write_register_pair(state.register_pair, state.result);
+                self.execution = Execution::InstructionBoundary {
+                    opcode: state.opcode,
+                };
+            }
+        }
+        Ok(())
+    }
+
     /// Consume the boundary after CHRONOS performs the required observation.
     pub fn acknowledge_instruction_boundary(&mut self) -> Result<u8, Z80Error> {
         match self.execution {
@@ -2007,6 +2117,19 @@ impl Z80 {
             Execution::MemoryWrite(write) => Z80ExecutionSnapshot::MemoryWrite(write.into()),
             Execution::IoRead(read) => Z80ExecutionSnapshot::IoRead(read.into()),
             Execution::IoWrite(write) => Z80ExecutionSnapshot::IoWrite(write.into()),
+            Execution::InternalTState(state) => {
+                Z80ExecutionSnapshot::InternalTState(InternalTStateSnapshot {
+                    transaction_id: state.transaction_id,
+                    instruction_address: state.instruction_address,
+                    opcode: state.opcode,
+                    register_pair: state.register_pair,
+                    original_value: state.original_value,
+                    result: state.result,
+                    previous_flags: state.previous_flags,
+                    refresh_after_m1: state.refresh_after_m1,
+                    phase: state.phase,
+                })
+            }
             Execution::InstructionBoundary { opcode } => {
                 Z80ExecutionSnapshot::InstructionBoundary { opcode }
             }
@@ -2266,6 +2389,40 @@ impl Z80 {
                     source: state.source,
                 })
             }
+            Z80ExecutionSnapshot::InternalTState(state) => {
+                let Some((expected_pair, is_increment)) =
+                    inc_dec_register_pair_operation(state.opcode)
+                else {
+                    return Err(Z80Error::InvalidSnapshot);
+                };
+                let expected_result = if is_increment {
+                    state.original_value.wrapping_add(1)
+                } else {
+                    state.original_value.wrapping_sub(1)
+                };
+                if state.transaction_id.checked_add(2) != Some(snapshot.next_transaction_id)
+                    || state.instruction_address.wrapping_add(1) != snapshot.registers.pc
+                    || state.register_pair != expected_pair
+                    || snapshot.registers.read_register_pair(state.register_pair)
+                        != state.original_value
+                    || state.result != expected_result
+                    || snapshot.architectural_state.f != state.previous_flags
+                    || snapshot.registers.r != state.refresh_after_m1
+                {
+                    return Err(Z80Error::InvalidSnapshot);
+                }
+                Execution::InternalTState(InternalTStateState {
+                    transaction_id: state.transaction_id,
+                    instruction_address: state.instruction_address,
+                    opcode: state.opcode,
+                    register_pair: state.register_pair,
+                    original_value: state.original_value,
+                    result: state.result,
+                    previous_flags: state.previous_flags,
+                    refresh_after_m1: state.refresh_after_m1,
+                    phase: state.phase,
+                })
+            }
             Z80ExecutionSnapshot::InstructionBoundary { opcode }
                 if opcode == 0x00
                     || opcode == 0x01
@@ -2301,6 +2458,7 @@ impl Z80 {
                     || register_transfer_fields(opcode).is_some()
                     || alu8_register_operation(opcode).is_some()
                     || inc_dec_register_operation(opcode).is_some()
+                    || inc_dec_register_pair_operation(opcode).is_some()
                     || alu8_immediate_operation(opcode).is_some()
                     || alu8_indirect_hl_operation(opcode).is_some() =>
             {
@@ -2366,6 +2524,20 @@ fn alu8_register_operation(opcode: u8) -> Option<(Alu8Operation, Z80Register8)> 
     };
     let source = Z80Register8::from_opcode_field(opcode & 0x07)?;
     Some((operation, source))
+}
+
+fn inc_dec_register_pair_operation(opcode: u8) -> Option<(Z80RegisterPair, bool)> {
+    match opcode {
+        0x03 => Some((Z80RegisterPair::BC, true)),
+        0x13 => Some((Z80RegisterPair::DE, true)),
+        0x23 => Some((Z80RegisterPair::HL, true)),
+        0x33 => Some((Z80RegisterPair::SP, true)),
+        0x0B => Some((Z80RegisterPair::BC, false)),
+        0x1B => Some((Z80RegisterPair::DE, false)),
+        0x2B => Some((Z80RegisterPair::HL, false)),
+        0x3B => Some((Z80RegisterPair::SP, false)),
+        _ => None,
+    }
 }
 
 fn inc_dec_register_operation(opcode: u8) -> Option<(Z80Register8, bool)> {
