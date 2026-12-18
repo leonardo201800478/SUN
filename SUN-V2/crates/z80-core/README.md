@@ -1,6 +1,6 @@
 # SUN V2 — Z80 Core
 
-Fatia executável atual: fetch M1, NOP, LD r,r' (49 opcodes entre A/B/C/D/E/H/L, incluindo r=r'), LD r,n (A/B/C/D/E/H/L), LD rr,nn (BC/DE/HL/SP), LD (HL),n, LD (HL),r (B/C/D/E/H/L/A), LD r,(HL) (B/C/D/E/H/L/A), LD A,(BC/DE/HL), LD (BC/DE/HL),A, LD HL,(nn), LD (nn),HL, LD A,(nn), LD (nn),A, JP nn and JP cc,nn, IN A,(n), OUT (n),A e OUT (C),r (B/C/D/E/H/L/A), ALU-8 register-source, immediate e fonte (HL) (ADD/ADC/SUB/SBC/AND/XOR/OR/CP), INC/DEC em registradores de 8 bits, (HL) e pares BC/DE/HL/SP, e ADD HL,ss. Oito opcodes INC/DEC ss usam duas obrigações internas após M1, totalizando seis T-states. HALT 0x76, JP (HL), JR, CALL/RET, stack, IX/IY indexados e demais famílias ainda não implementadas continuam fora da cobertura.
+Fatia executável atual: fetch M1, NOP, LD r,r' (49 opcodes entre A/B/C/D/E/H/L, incluindo r=r'), LD r,n (A/B/C/D/E/H/L), LD rr,nn (BC/DE/HL/SP), LD (HL),n, LD (HL),r (B/C/D/E/H/L/A), LD r,(HL) (B/C/D/E/H/L/A), LD A,(BC/DE/HL), LD (BC/DE/HL),A, LD HL,(nn), LD (nn),HL, LD A,(nn), LD (nn),A, JP nn, JP cc,nn e JP (HL), IN A,(n), OUT (n),A e OUT (C),r (B/C/D/E/H/L/A), ALU-8 register-source, immediate e fonte (HL) (ADD/ADC/SUB/SBC/AND/XOR/OR/CP), INC/DEC em registradores de 8 bits, (HL) e pares BC/DE/HL/SP, e ADD HL,ss. Oito opcodes INC/DEC ss usam duas obrigações internas após M1, totalizando seis T-states. HALT 0x76, JR, CALL/RET, stack, IX/IY indexados e demais famílias ainda não implementadas continuam fora da cobertura.
 
 ## Ownership temporal
 

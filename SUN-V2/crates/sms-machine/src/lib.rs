@@ -1765,6 +1765,53 @@ mod tests {
     }
 
     #[test]
+    fn jp_hl_completes_one_m1_through_chronos_without_operand_bus_cycle() {
+        let initial_flags = 0xD7;
+        for target in [0x0000, 0x1234, 0xFFFF] {
+            let mut machine = synthetic_machine_with_context_and_architectural_state(
+                vec![0xE9],
+                0,
+                Z80Registers {
+                    pc: 0,
+                    hl: target,
+                    r: 0x80,
+                    ..Z80Registers::default()
+                },
+                context(),
+                Z80ArchitecturalState {
+                    f: initial_flags,
+                    ..Z80ArchitecturalState::synthetic_zeroed()
+                },
+            );
+            machine.begin_instruction().unwrap();
+
+            for _ in 0..4 {
+                assert!(matches!(
+                    fixture_step_supported(&mut machine),
+                    MachineStepOutcome::TStateCompleted { .. }
+                ));
+            }
+
+            assert_eq!(machine.current_time(), MachineTime::from_ticks(4));
+            assert_eq!(machine.bridge().cpu().registers().pc, target);
+            assert_eq!(machine.bridge().cpu().registers().hl, target);
+            assert_eq!(machine.bridge().cpu().registers().r, 0x81);
+            assert_eq!(
+                machine.bridge().cpu().architectural_state().f,
+                initial_flags
+            );
+            assert_eq!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::InstructionBoundary { opcode: 0xE9 }
+            );
+            assert_eq!(machine.acknowledge_instruction_boundary(), Ok(0xE9));
+            let adapter = machine.bridge().adapter().snapshot();
+            assert_eq!(adapter.pending_key, None);
+            assert_eq!(adapter.terminal_through, Some(0));
+        }
+    }
+
+    #[test]
     fn jp_cc_nn_all_conditions_run_taken_and_not_taken_through_chronos() {
         let cases = [
             (0xC2, 0x40, false), // NZ
