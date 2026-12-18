@@ -6,9 +6,9 @@
 //! The deterministic defaults are synthetic fixture values, not a claim about
 //! physical Z80 or SMS power-on/reset contents.
 
-/// Version 3 adds the ALU `(HL)` pending memory-read purpose to snapshots.
-/// Versions 1 and 2 are rejected; no cross-version migration is defined.
-pub const Z80_SNAPSHOT_VERSION: u16 = 3;
+/// Version 4 adds the INC/DEC `(HL)` read-modify-write continuation.
+/// Versions 1 through 3 are rejected; no cross-version migration is defined.
+pub const Z80_SNAPSHOT_VERSION: u16 = 4;
 
 /// The three documented Z80 interrupt modes.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
