@@ -1,10 +1,10 @@
 # BUS-A08 A08-5 — canonical encoding and digest decision
 
-**Date:** 2026-12-18  
-**Status:** TECHNICAL PROPOSAL — OWNER ACCEPTANCE REQUIRED  
-**Gate:** G2 PARTIAL/OPEN  
-**Base SHA:** `a97015be39181652b39b723e68967bc09a0cdc2e`  
-**Predecessors:** A08-1, A08-2, A08-3 and A08-4 merged; see the BUS-A08 architecture ADR and A08-4 implementation decision.  
+**Date:** 2026-12-18
+**Status:** TECHNICAL PROPOSAL — OWNER ACCEPTANCE REQUIRED
+**Gate:** G2 PARTIAL/OPEN
+**Base SHA:** `a97015be39181652b39b723e68967bc09a0cdc2e`
+**Predecessors:** A08-1, A08-2, A08-3 and A08-4 merged; see the BUS-A08 architecture ADR and A08-4 implementation decision.
 **Scope:** specify a versioned, deterministic byte representation for an A08-3 candidate plus its A08-4 deadline-preflight report, and propose a digest algorithm. This document adds no Rust API, dependency, digest issuer, ledger, or watermark publication.
 
 ## 1. Decision boundary
