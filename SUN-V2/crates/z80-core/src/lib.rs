@@ -449,8 +449,11 @@ pub enum MemoryReadPurpose {
         register: Z80RegisterPair,
         low_byte: u8,
     },
-    JumpImmediateLow,
+    JumpImmediateLow {
+        instruction_address: u16,
+    },
     JumpImmediateHigh {
+        instruction_address: u16,
         low_byte: u8,
     },
     StoreImmediateIndirectHl,
@@ -1196,7 +1199,9 @@ impl Z80 {
                         transaction_id: m1.operand_transaction_id,
                         address: next_pc,
                         phase: MemoryReadPhase::T1,
-                        purpose: MemoryReadPurpose::JumpImmediateLow,
+                        purpose: MemoryReadPurpose::JumpImmediateLow {
+                            instruction_address: m1.address,
+                        },
                     });
                     return Ok(());
                 }
@@ -1576,7 +1581,7 @@ impl Z80 {
                             opcode: register.immediate_load_opcode(),
                         };
                     }
-                    MemoryReadPurpose::JumpImmediateLow => {
+                    MemoryReadPurpose::JumpImmediateLow { instruction_address } => {
                         let high_read_transaction_id = self.next_transaction_id;
                         let next_transaction_id = high_read_transaction_id
                             .checked_add(1)
@@ -1588,11 +1593,14 @@ impl Z80 {
                             address: self.registers.pc,
                             phase: MemoryReadPhase::T1,
                             purpose: MemoryReadPurpose::JumpImmediateHigh {
+                                instruction_address,
                                 low_byte: sample.value() as u8,
                             },
                         });
                     }
-                    MemoryReadPurpose::JumpImmediateHigh { low_byte } => {
+                    MemoryReadPurpose::JumpImmediateHigh {
+                        low_byte, ..
+                    } => {
                         self.registers.pc = u16::from_le_bytes([low_byte, sample.value() as u8]);
                         self.execution = Execution::InstructionBoundary { opcode: 0xC3 };
                     }
@@ -2299,10 +2307,21 @@ impl Z80 {
                             && alu8_immediate_operation(opcode).is_some()
                     }
                     MemoryReadPurpose::LoadRegisterPairImmediateLow(_)
-                    | MemoryReadPurpose::LoadRegisterPairImmediateHigh { .. }
-                    | MemoryReadPurpose::JumpImmediateLow
-                    | MemoryReadPurpose::JumpImmediateHigh { .. } => {
+                    | MemoryReadPurpose::LoadRegisterPairImmediateHigh { .. } => {
                         state.address == snapshot.registers.pc
+                    }
+                    MemoryReadPurpose::JumpImmediateLow { instruction_address } => {
+                        state.address == snapshot.registers.pc
+                            && state.address == instruction_address.wrapping_add(1)
+                            && state.phase != MemoryReadPhase::T4
+                    }
+                    MemoryReadPurpose::JumpImmediateHigh {
+                        instruction_address,
+                        ..
+                    } => {
+                        state.address == snapshot.registers.pc
+                            && state.address == instruction_address.wrapping_add(2)
+                            && state.phase != MemoryReadPhase::T4
                     }
                     MemoryReadPurpose::StoreImmediateIndirectHl => {
                         state.address == snapshot.registers.pc
