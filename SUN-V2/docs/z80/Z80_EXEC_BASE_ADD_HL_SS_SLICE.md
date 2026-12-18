@@ -1,6 +1,6 @@
 # Z80 EXEC BASE — ADD HL,ss
 
-**Status:** implementado em PR #1834; integração condicionada à revisão e aos gates no HEAD final.
+**Status:** MERGED na PR #1834 por Squash. HEAD revisado e validado: `832fec02d7caea40c781fc1fcc75868410e55cea`.
 
 ## Escopo
 
@@ -50,14 +50,17 @@ O novo F é calculado sem alterar S/Z/PV, com H e C derivados da soma e N reseta
 - Snapshots v1–v5 são rejeitados; não existe migração implícita.
 - WAIT continua aplicável ao M1 por meio do contrato existente; não é inventada amostragem WAIT para as obrigações CPU-locais.
 
-## Validação prevista
+## Validação realizada
 
 - Matriz dos quatro opcodes e pares BC/DE/HL/SP.
 - Half-carry no bit 11, carry no bit 15, wraparound e operandos ss=HL.
 - Preservação de S/Z/PV/F3/F5 e reset de N.
 - Snapshot/restore em cada fase T5–T11 e rejeição de snapshot adulterado.
 - Teste integrado SMS/CHRONOS: 11 ticks, PC/R corretos, HL/F finais e nenhuma transação pendente/terminal no bus adapter durante T5–T11.
-- fmt, Clippy com `-D warnings`, testes workspace, Release Windows x64, change-impact, higiene documental, pacote R3 e R4 bus probes no SHA final.
+- SUN V2 CI [#50307100560](https://github.com/leonardo201800478/SUN/actions/runs/50307100560): fmt, Clippy `-D warnings`, testes workspace, Release Windows x64, change-impact, higiene documental, pacote R3 e quality aggregate = PASS no HEAD exato.
+- R4 bus probes [#50307100585](https://github.com/leonardo201800478/SUN/actions/runs/50307100585): probes descartáveis, Clippy do harness, formatação e diff whitespace = PASS no HEAD exato.
+- CI pós-merge [#50307590612](https://github.com/leonardo201800478/SUN/actions/runs/50307590612): SUCCESS no merge SHA `938ac7cb9e7ea673368953d8932d0a51d131b628`.
+- Jobs condicionais SKIPPED não foram contados como PASS.
 
 ## Fora de escopo
 
