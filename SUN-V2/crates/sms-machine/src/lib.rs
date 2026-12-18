@@ -1705,7 +1705,7 @@ mod tests {
                     de: 0x0000,
                     ..Z80Registers::default()
                 },
-                0xFFFF,
+                0x0001,
             ),
             (
                 0x23,
