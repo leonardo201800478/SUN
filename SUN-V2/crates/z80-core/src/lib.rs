@@ -2797,7 +2797,8 @@ impl Z80 {
                     || snapshot.registers.pc != sequential_pc
                     || state.target_pc != expected_target
                     || !(state.opcode == 0x18
-                        || relative_jump_condition(state.opcode, state.previous_flags) == Some(true))
+                        || relative_jump_condition(state.opcode, state.previous_flags)
+                            == Some(true))
                     || snapshot.architectural_state.f != state.previous_flags
                     || snapshot.registers.r != state.refresh_after_m1
                     || !matches!(
