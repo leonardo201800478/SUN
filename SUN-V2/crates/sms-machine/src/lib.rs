@@ -631,7 +631,7 @@ impl SmsMachine {
                 .map_err(SmsMachineError::Bridge)?;
             input.wait_observation = Some(observation);
             self.wait_sample_cursor = Some(WaitSampleCursor {
-                transaction_id,
+                transaction_id: transaction_id.ok_or(SmsMachineError::MissingWaitTransactionId)?,
                 next_sample_id,
                 source: wait.source,
             });
