@@ -940,7 +940,6 @@ jobs:
           RUST_EXPECTED: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.rust_workspace == 'true' }}
           WINDOWS_RUST: ${{ needs.windows-rust-workspace.result }}
           LINUX_A08_5: ${{ needs.linux-a08-5-determinism.result }}
-          RUST_EXPECTED: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.rust_workspace == 'true' }}
         run: |
           set -euo pipefail
           state="success"
