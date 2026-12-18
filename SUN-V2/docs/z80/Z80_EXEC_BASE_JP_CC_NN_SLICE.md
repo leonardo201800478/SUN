@@ -1,6 +1,6 @@
 # Z80-EXEC-BASE — JP cc,nn
 
-**Status:** implementation candidate on branch `feat/z80-jp-cc-nn-20261218`.
+**Status:** MERGED via PR #1837.
 **Scope:** only the eight unprefixed conditional absolute-jump opcodes. No other control-flow family is included.
 
 ## Implemented opcodes
@@ -55,4 +55,13 @@ Snapshot version 8 records the opcode, condition result, instruction address, an
 
 No `JP (HL)`, `JR`, `DJNZ`, `CALL`, `RET`, `RST`, stack behavior, interrupt acceptance, HALT, DD/FD semantics, WZ/MEMPTR state, or SMS I/O authorization is implemented here. `BlockUnresolved`, UNKNOWN classifications, and all existing production device restrictions remain unchanged.
 
-Validation is not complete until the final PR HEAD has all applicable Windows x64 workspace format, Clippy, tests, Release, documentation hygiene, change-impact classification, R3 source package, quality aggregate, and R4 bus probes PASS. SKIPPED is not PASS.
+## Final validation and integration
+
+- PR #1837 HEAD: `704e90942144de16e6313603ca373c8f7bdcae68`.
+- Squash merge SHA: `59c170609584ffce63c5f881f5fb9e40b2a01ed5`.
+- SUN V2 CI [#50314247027](https://github.com/leonardo201800478/SUN/actions/runs/50314247027): SUCCESS — Windows x64 format, Clippy, workspace tests, Release build, documentation hygiene, change-impact classification, R3 source package and quality/unit aggregate PASS.
+- R4 bus adversarial probes [#50314246909](https://github.com/leonardo201800478/SUN/actions/runs/50314246909): SUCCESS.
+- Post-merge SUN V2 CI [#50314577703](https://github.com/leonardo201800478/SUN/actions/runs/50314577703): SUCCESS on merge SHA.
+- CHRONOS/R2 and unrelated ROM-generator jobs reported SKIPPED; they are not counted as PASS.
+
+SKIPPED is not PASS. No gate outside the named CI jobs is promoted by this instruction slice.
