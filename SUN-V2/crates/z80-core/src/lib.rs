@@ -5763,7 +5763,7 @@ mod tests {
     }
 
     #[test]
-    fn inc_dec_hl_wait_and_snapshot_restore_preserve_read_modify_write_continuation() {
+    fn inc_dec_hl_multi_tw_wait_and_snapshot_restore_preserve_read_modify_write_continuation() {
         let address = 0xC234;
         let mut uninterrupted = Z80::new_with_architectural_state(
             Z80Registers {
@@ -5804,7 +5804,17 @@ mod tests {
         let read_wait_snapshot = uninterrupted.snapshot();
         let mut restored = Z80::restore(read_wait_snapshot).unwrap();
         assert_eq!(restored.next_action(), uninterrupted.next_action());
-        let release_read_wait = wait(read_id, 1, WaitBoundary::TwFalling, false);
+        let hold_read_wait = wait(read_id, 1, WaitBoundary::TwFalling, true);
+        uninterrupted
+            .complete_memory_read_tstate(hold_read_wait)
+            .unwrap();
+        restored
+            .complete_memory_read_tstate(hold_read_wait)
+            .unwrap();
+        let held_read_snapshot = uninterrupted.snapshot();
+        restored = Z80::restore(held_read_snapshot).unwrap();
+        assert_eq!(restored.next_action(), uninterrupted.next_action());
+        let release_read_wait = wait(read_id, 2, WaitBoundary::TwFalling, false);
         uninterrupted
             .complete_memory_read_tstate(release_read_wait)
             .unwrap();
@@ -5859,7 +5869,16 @@ mod tests {
         uninterrupted
             .complete_memory_write_tstate(wait_write)
             .unwrap();
-        restored.complete_memory_write_tstate(wait_write).unwrap();
+        restored
+            .complete_memory_write_tstate(wait_write)
+            .unwrap();
+        let hold_write_wait = write_wait(write_id, address, 0x80, 1, true);
+        uninterrupted
+            .complete_memory_write_tstate(hold_write_wait)
+            .unwrap();
+        restored
+            .complete_memory_write_tstate(hold_write_wait)
+            .unwrap();
 
         let pending_write_wait = uninterrupted.snapshot();
         let mut invalid_write_hl = pending_write_wait;
@@ -5869,7 +5888,7 @@ mod tests {
             Err(Z80Error::InvalidSnapshot)
         );
         let mut restored = Z80::restore(pending_write_wait).unwrap();
-        let release_write_wait = write_wait(write_id, address, 0x80, 1, false);
+        let release_write_wait = write_wait(write_id, address, 0x80, 2, false);
         uninterrupted
             .complete_memory_write_tstate(release_write_wait)
             .unwrap();
