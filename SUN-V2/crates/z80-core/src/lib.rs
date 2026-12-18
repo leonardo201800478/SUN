@@ -465,6 +465,7 @@ pub enum MemoryReadPurpose {
     RelativeJumpDisplacement {
         instruction_address: u16,
         m1_transaction_id: u64,
+        refresh_after_m1: u8,
     },
     StoreImmediateIndirectHl,
     LoadAIndirectBc,
@@ -1072,6 +1073,7 @@ impl Z80 {
                         purpose: MemoryReadPurpose::RelativeJumpDisplacement {
                             instruction_address: m1.address,
                             m1_transaction_id: m1.transaction_id,
+                            refresh_after_m1: m1.refresh_after_m1,
                         },
                     });
                     return Ok(());
@@ -1715,7 +1717,7 @@ impl Z80 {
                             displacement,
                             target_pc,
                             previous_flags: self.architectural_state.f,
-                            refresh_after_m1: self.registers.r,
+                            refresh_after_m1,
                             phase: InternalTStatePhase::T8,
                         });
                     }
@@ -2494,6 +2496,7 @@ impl Z80 {
                     MemoryReadPurpose::RelativeJumpDisplacement {
                         instruction_address,
                         m1_transaction_id,
+                        refresh_after_m1,
                     } => {
                         state.address == snapshot.registers.pc
                             && state.address == instruction_address.wrapping_add(1)
@@ -2501,6 +2504,7 @@ impl Z80 {
                             && m1_transaction_id.checked_add(1) == Some(state.transaction_id)
                             && m1_transaction_id.checked_add(2)
                                 == Some(snapshot.next_transaction_id)
+                            && snapshot.registers.r == refresh_after_m1
                     }
                     MemoryReadPurpose::StoreImmediateIndirectHl => {
                         state.address == snapshot.registers.pc
@@ -6771,7 +6775,7 @@ mod tests {
 
     #[test]
     fn restore_rejects_previous_and_unknown_z80_snapshot_versions() {
-        for version in [1, 2, 3, 4, 5, 6, 7, Z80_SNAPSHOT_VERSION + 1] {
+        for version in [1, 2, 3, 4, 5, 6, 7, 8, Z80_SNAPSHOT_VERSION + 1] {
             let mut snapshot = Z80::new(Z80Registers::default()).snapshot();
             snapshot.version = version;
 
