@@ -5669,13 +5669,14 @@ mod tests {
                 let snapshot = cpu.snapshot();
                 assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
                 if phase == InternalTStatePhase::T8 {
-                    for mutate in [
-                        |state: &mut RelativeJumpSnapshot| state.target_pc ^= 1,
-                        |state: &mut RelativeJumpSnapshot| state.displacement ^= 1,
-                        |state: &mut RelativeJumpSnapshot| state.previous_flags ^= 1,
-                        |state: &mut RelativeJumpSnapshot| state.refresh_after_m1 ^= 1,
-                        |state: &mut RelativeJumpSnapshot| state.phase = InternalTStatePhase::T5,
-                    ] {
+                    let mutations: [fn(&mut RelativeJumpSnapshot); 5] = [
+                        |state| state.target_pc ^= 1,
+                        |state| state.displacement ^= 1,
+                        |state| state.previous_flags ^= 1,
+                        |state| state.refresh_after_m1 ^= 1,
+                        |state| state.phase = InternalTStatePhase::T5,
+                    ];
+                    for mutate in mutations {
                         let mut invalid = snapshot;
                         let Z80ExecutionSnapshot::RelativeJump(ref mut state) = invalid.execution else {
                             panic!("expected relative-jump snapshot");
