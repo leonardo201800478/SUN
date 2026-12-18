@@ -6,9 +6,9 @@
 //! The deterministic defaults are synthetic fixture values, not a claim about
 //! physical Z80 or SMS power-on/reset contents.
 
-/// Version 6 adds the resumable ADD HL,ss internal-T-state continuation.
-/// Versions 1 through 5 are rejected; no migration is defined.
-pub const Z80_SNAPSHOT_VERSION: u16 = 6;
+/// Version 7 adds the resumable JP nn two-operand memory-read continuation.
+/// Versions 1 through 6 are rejected; no migration is defined.
+pub const Z80_SNAPSHOT_VERSION: u16 = 7;
 
 /// The three documented Z80 interrupt modes.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
