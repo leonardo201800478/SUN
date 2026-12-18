@@ -1688,7 +1688,6 @@ mod tests {
         );
     }
 
-
     #[test]
     fn jp_nn_reads_little_endian_target_through_chronos_in_ten_tstates() {
         let initial_flags = 0xA5;
