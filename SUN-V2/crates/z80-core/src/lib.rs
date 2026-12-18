@@ -5051,6 +5051,9 @@ mod tests {
         let low_id = low_t1.transaction_id;
         let low_snapshot = cpu.snapshot();
         assert_eq!(Z80::restore(low_snapshot).unwrap().snapshot(), low_snapshot);
+        let mut invalid_low = low_snapshot;
+        invalid_low.registers.pc = invalid_low.registers.pc.wrapping_add(1);
+        assert_eq!(Z80::restore(invalid_low), Err(Z80Error::InvalidSnapshot));
 
         cpu.complete_memory_read_tstate(Z80TStateInput::default())
             .unwrap();
@@ -5083,6 +5086,9 @@ mod tests {
             Z80::restore(high_snapshot).unwrap().snapshot(),
             high_snapshot
         );
+        let mut invalid_high = high_snapshot;
+        invalid_high.registers.pc = invalid_high.registers.pc.wrapping_add(1);
+        assert_eq!(Z80::restore(invalid_high), Err(Z80Error::InvalidSnapshot));
 
         cpu.complete_memory_read_tstate(Z80TStateInput::default())
             .unwrap();

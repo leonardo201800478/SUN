@@ -1762,7 +1762,7 @@ mod tests {
         assert_eq!(machine.acknowledge_instruction_boundary(), Ok(0xC3));
         let adapter = machine.bridge().adapter().snapshot();
         assert_eq!(adapter.pending_key, None);
-        assert_eq!(adapter.terminal_through, 3);
+        assert_eq!(adapter.terminal_through, Some(2));
     }
 
     #[test]
