@@ -1,7 +1,7 @@
 name: SUN V2 CI
 
-# Linux runners are limited to path classification, documentation hygiene, workflow lint and status aggregation.
-# All executable Rust/Python tests and benchmarks run on Windows x64.
+# Linux runners handle path classification, documentation hygiene, workflow lint and the A08-5 canonical byte/digest regression.
+# The remaining executable Rust/Python suites and benchmarks run on Windows x64.
 
 on:
   pull_request:
@@ -161,6 +161,28 @@ jobs:
         run: cargo test --manifest-path SUN-V2/Cargo.toml --workspace --all-targets --locked --target x86_64-pc-windows-msvc
       - name: Build SUN V2 release workspace on Windows x64
         run: cargo build --manifest-path SUN-V2/Cargo.toml --release --workspace --locked --target x86_64-pc-windows-msvc
+
+  linux-a08-5-determinism:
+    name: Linux A08-5 canonical byte/digest regression
+    needs: [changes]
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.rust_workspace == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Install pinned Rust toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.100.1 --profile minimal
+          rustup default 1.100.1
+      - name: Run CHRONOS coordinator tests on Linux x64
+        run: cargo test --manifest-path SUN-V2/Cargo.toml -p sun-chronos-coordinator --all-targets --locked
 
   windows-tooling:
     name: Windows PowerShell tooling — SUN V2 only
@@ -825,6 +847,7 @@ jobs:
       - windows-r2-reference
       - windows-r4-n02-composition
       - linux-r4-n02-composition
+      - linux-a08-5-determinism
       - windows-r3-prototype-tests
       - r3-audit-source-package
     if: always()
@@ -855,6 +878,8 @@ jobs:
           R4_N02_EXPECTED: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.r4_n02 == 'true' }}
           R4_N02_WINDOWS: ${{ needs.windows-r4-n02-composition.result }}
           R4_N02_LINUX: ${{ needs.linux-r4-n02-composition.result }}
+          LINUX_A08_5_EXPECTED: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.rust_workspace == 'true' }}
+          LINUX_A08_5: ${{ needs.linux-a08-5-determinism.result }}
           R3_EXPECTED: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.r3_benchmarks == 'true' }}
           R3_WINDOWS: ${{ needs.windows-r3-prototype-tests.result }}
           PACKAGE_EXPECTED: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.docs == 'true' || needs.changes.outputs.ci == 'true' }}
@@ -902,6 +927,7 @@ jobs:
           check_conditional "R2 Windows x64" "$R2_EXPECTED" "$R2_WINDOWS"
           check_conditional "R4-N02 A(E)/local-boundary composition Windows" "$R4_N02_EXPECTED" "$R4_N02_WINDOWS"
           check_conditional "R4-N02 A(E)/local-boundary composition Linux" "$R4_N02_EXPECTED" "$R4_N02_LINUX"
+          check_conditional "A08-5 canonical byte/digest regression Linux x64" "$LINUX_A08_5_EXPECTED" "$LINUX_A08_5"
           check_conditional "R3 Windows x64" "$R3_EXPECTED" "$R3_WINDOWS"
           check_conditional "R3 exact-SHA source package" "$PACKAGE_EXPECTED" "$PACKAGE"
       - name: Publish required commit status
@@ -913,14 +939,18 @@ jobs:
           QUALITY_GATE_RESULT: ${{ job.status }}
           RUST_EXPECTED: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.rust_workspace == 'true' }}
           WINDOWS_RUST: ${{ needs.windows-rust-workspace.result }}
+          LINUX_A08_5: ${{ needs.linux-a08-5-determinism.result }}
         run: |
           set -euo pipefail
           state="success"
           if [[ "$QUALITY_GATE_RESULT" != "success" ]]; then
             state="failure"
             description="Required validation failed, was cancelled, or was unexpectedly skipped; SHA ${COMMIT_SHA:0:12}"
+          elif [[ "$RUST_EXPECTED" == "true" && "$LINUX_A08_5" == "success" ]]; then
+            description="Applicable checks passed; Windows Rust workspace and Linux A08-5 determinism PASS; SHA ${COMMIT_SHA:0:12}"
           elif [[ "$RUST_EXPECTED" == "true" ]]; then
-            description="Applicable checks passed; Windows Rust workspace PASS; SHA ${COMMIT_SHA:0:12}"
+            state="failure"
+            description="Linux A08-5 determinism was not successful; SHA ${COMMIT_SHA:0:12}"
           else
             description="Docs-only: Rust NOT APPLICABLE; applicable checks PASS; SHA ${COMMIT_SHA:0:12}"
           fi
