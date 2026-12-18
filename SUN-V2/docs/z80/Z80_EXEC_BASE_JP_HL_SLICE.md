@@ -1,6 +1,6 @@
 # Z80-EXEC-BASE — JP (HL)
 
-**Status:** implementation candidate on branch `feat/z80-jp-hl-20261218`.
+**Status:** MERGED via PR #1840.
 **Scope:** base, unprefixed opcode E9 only.
 
 ## Documented instruction
@@ -46,3 +46,14 @@ No `JP (IX)` / `JP (IY)`; DD/FD prefix semantics remain unsupported. No `JR`, `D
 ## Validation
 
 Do not merge until the final PR HEAD has applicable Windows x64 workspace format, Clippy `-D warnings`, workspace tests, Release build, documentation patch hygiene, change-impact classification, R3 exact-source package, quality/unit aggregate and R4 bus adversarial probes PASS. SKIPPED is not PASS. Review and CI must reference the exact final PR HEAD.
+
+## Final validation and integration
+
+- PR #1840 HEAD: `6f56f1076fa1e001eb17e9329b850e7594e4dd4e`.
+- Squash merge SHA: `caa0e28c9df9affedb335a607e7fbf51a6df189a`.
+- SUN V2 CI [#50315888766](https://github.com/leonardo201800478/SUN/actions/runs/50315888766): SUCCESS — Windows x64 format, Clippy, workspace tests, Release build, documentation hygiene, change-impact classification, R3 source package and quality/unit aggregate PASS.
+- R4 bus adversarial probes [#50315888965](https://github.com/leonardo201800478/SUN/actions/runs/50315888965): SUCCESS.
+- Post-merge SUN V2 CI [#50316313333](https://github.com/leonardo201800478/SUN/actions/runs/50316313333): SUCCESS on merge SHA.
+- CHRONOS/R2, diagnostic ROM generator, V1 legacy and unrelated workflow checks reported SKIPPED; they are not counted as PASS.
+
+SKIPPED is not PASS. No gate outside the named CI jobs is promoted by this instruction slice.
