@@ -1705,6 +1705,7 @@ impl Z80 {
                     MemoryReadPurpose::RelativeJumpDisplacement {
                         instruction_address,
                         m1_transaction_id,
+                        refresh_after_m1,
                     } => {
                         let displacement = sample.value() as u8 as i8;
                         let sequential_pc = self.registers.pc.wrapping_add(1);
