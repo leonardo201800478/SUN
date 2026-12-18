@@ -5222,7 +5222,11 @@ mod tests {
         for (opcode_byte, condition_mask, set_means_taken) in cases {
             for taken in [false, true] {
                 let initial_flags = (0xA5 & !condition_mask)
-                    | if taken == set_means_taken { condition_mask } else { 0 };
+                    | if taken == set_means_taken {
+                        condition_mask
+                    } else {
+                        0
+                    };
                 let initial = Z80Registers {
                     pc: 0x2300,
                     a: 0x5A,
@@ -5255,7 +5259,8 @@ mod tests {
                     .unwrap();
                 cpu.complete_memory_read_tstate(wait(low_id, 0, WaitBoundary::T2Falling, false))
                     .unwrap();
-                cpu.complete_memory_read_tstate(memory(low_id, 0x34)).unwrap();
+                cpu.complete_memory_read_tstate(memory(low_id, 0x34))
+                    .unwrap();
 
                 let Z80Action::MemoryRead(high_t1) = cpu.next_action().unwrap() else {
                     panic!("expected JP cc,nn high-byte read");
@@ -5264,17 +5269,24 @@ mod tests {
                 let high_id = high_t1.transaction_id;
                 assert_eq!(high_id, low_id + 1);
                 let high_snapshot = cpu.snapshot();
-                assert_eq!(Z80::restore(high_snapshot).unwrap().snapshot(), high_snapshot);
+                assert_eq!(
+                    Z80::restore(high_snapshot).unwrap().snapshot(),
+                    high_snapshot
+                );
 
                 let mut invalid_condition = high_snapshot;
                 invalid_condition.architectural_state.f ^= condition_mask;
-                assert_eq!(Z80::restore(invalid_condition), Err(Z80Error::InvalidSnapshot));
+                assert_eq!(
+                    Z80::restore(invalid_condition),
+                    Err(Z80Error::InvalidSnapshot)
+                );
 
                 cpu.complete_memory_read_tstate(Z80TStateInput::default())
                     .unwrap();
                 cpu.complete_memory_read_tstate(wait(high_id, 0, WaitBoundary::T2Falling, false))
                     .unwrap();
-                cpu.complete_memory_read_tstate(memory(high_id, 0x12)).unwrap();
+                cpu.complete_memory_read_tstate(memory(high_id, 0x12))
+                    .unwrap();
 
                 assert_eq!(cpu.registers().pc, if taken { 0x1234 } else { 0x2303 });
                 assert_eq!(cpu.registers().r, 1);
@@ -5283,7 +5295,9 @@ mod tests {
                 assert_eq!(cpu.architectural_state().f, initial_flags);
                 assert_eq!(
                     cpu.next_action().unwrap(),
-                    Z80Action::InstructionBoundary { opcode: opcode_byte }
+                    Z80Action::InstructionBoundary {
+                        opcode: opcode_byte
+                    }
                 );
                 assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
             }
@@ -5321,7 +5335,8 @@ mod tests {
             .unwrap();
         cpu.complete_memory_read_tstate(wait(low_id, 0, WaitBoundary::T2Falling, false))
             .unwrap();
-        cpu.complete_memory_read_tstate(memory(low_id, 0x34)).unwrap();
+        cpu.complete_memory_read_tstate(memory(low_id, 0x34))
+            .unwrap();
 
         let high_id = match cpu.next_action().unwrap() {
             Z80Action::MemoryRead(pins) => {
@@ -5335,7 +5350,8 @@ mod tests {
             .unwrap();
         cpu.complete_memory_read_tstate(wait(high_id, 0, WaitBoundary::T2Falling, false))
             .unwrap();
-        cpu.complete_memory_read_tstate(memory(high_id, 0x12)).unwrap();
+        cpu.complete_memory_read_tstate(memory(high_id, 0x12))
+            .unwrap();
 
         assert_eq!(cpu.registers().pc, 0x0001);
         assert_eq!(cpu.architectural_state().f, initial_flags);
