@@ -6,9 +6,9 @@
 //! The deterministic defaults are synthetic fixture values, not a claim about
 //! physical Z80 or SMS power-on/reset contents.
 
-/// Version 8 adds resumable JP cc,nn condition and two-operand continuation state.
-/// Versions 1 through 7 are rejected; no migration is defined.
-pub const Z80_SNAPSHOT_VERSION: u16 = 8;
+/// Version 9 adds resumable JR e displacement and five-T internal continuation state.
+/// Versions 1 through 8 are rejected; no migration is defined.
+pub const Z80_SNAPSHOT_VERSION: u16 = 9;
 
 /// The three documented Z80 interrupt modes.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

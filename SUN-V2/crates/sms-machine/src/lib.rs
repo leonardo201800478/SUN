@@ -1765,6 +1765,51 @@ mod tests {
     }
 
     #[test]
+    fn jr_e_runs_three_m_cycles_and_twelve_tstates_through_chronos() {
+        let initial_flags = 0xA5;
+        for (displacement, expected_target) in [(0x03, 0x0005), (0xFE, 0x0000)] {
+            let mut machine = synthetic_machine_with_context_and_architectural_state(
+                vec![0x18, displacement],
+                0,
+                Z80Registers {
+                    pc: 0,
+                    r: 0x80,
+                    ..Z80Registers::default()
+                },
+                context(),
+                Z80ArchitecturalState {
+                    f: initial_flags,
+                    ..Z80ArchitecturalState::synthetic_zeroed()
+                },
+            );
+            machine.begin_instruction().unwrap();
+
+            for _ in 0..12 {
+                assert!(matches!(
+                    fixture_step_supported(&mut machine),
+                    MachineStepOutcome::TStateCompleted { .. }
+                ));
+            }
+
+            assert_eq!(machine.current_time(), MachineTime::from_ticks(12));
+            assert_eq!(machine.bridge().cpu().registers().pc, expected_target);
+            assert_eq!(machine.bridge().cpu().registers().r, 0x81);
+            assert_eq!(
+                machine.bridge().cpu().architectural_state().f,
+                initial_flags
+            );
+            assert_eq!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::InstructionBoundary { opcode: 0x18 }
+            );
+            assert_eq!(machine.acknowledge_instruction_boundary(), Ok(0x18));
+            let adapter = machine.bridge().adapter().snapshot();
+            assert_eq!(adapter.pending_key, None);
+            assert_eq!(adapter.terminal_through, Some(1));
+        }
+    }
+
+    #[test]
     fn jp_hl_completes_one_m1_through_chronos_without_operand_bus_cycle() {
         let initial_flags = 0xD7;
         for target in [0x0000, 0x1234, 0xFFFF] {
