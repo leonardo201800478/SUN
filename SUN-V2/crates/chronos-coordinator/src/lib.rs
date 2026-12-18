@@ -29,6 +29,9 @@ pub use watermark_candidate::*;
 mod watermark_preflight;
 pub use watermark_preflight::*;
 
+mod watermark_digest;
+pub use watermark_digest::*;
+
 mod deadline;
 pub use deadline::*;
 
