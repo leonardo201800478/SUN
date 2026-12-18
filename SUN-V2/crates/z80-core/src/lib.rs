@@ -5655,7 +5655,7 @@ mod tests {
 
         for (opcode_byte, initial_flags, taken) in cases {
             for displacement in [0x02_u8, 0xFE_u8] {
-                let instruction_address = 0xFFFE;
+                let instruction_address = 0xFFFE_u16;
                 let sequential_pc = instruction_address.wrapping_add(2);
                 let expected_target =
                     sequential_pc.wrapping_add((displacement as i8) as i16 as u16);
