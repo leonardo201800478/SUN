@@ -3127,8 +3127,8 @@ mod tests {
     use super::{
         InternalTStatePhase, IoCyclePhase, M1Phase, M1Prefix, MemoryReadPhase, MemoryWritePhase,
         RelativeJumpSnapshot, Z80, Z80_SNAPSHOT_VERSION, Z80Action, Z80AlternateRegisters,
-        Z80ArchitecturalState, Z80Error, Z80ExecutionSnapshot, Z80InterruptLines,
-        Z80InterruptMode, Z80Register8, Z80Registers, Z80TStateInput, register_transfer_fields,
+        Z80ArchitecturalState, Z80Error, Z80ExecutionSnapshot, Z80InterruptLines, Z80InterruptMode,
+        Z80Register8, Z80Registers, Z80TStateInput, register_transfer_fields,
     };
     use std::cell::Cell;
     use sun_bus_core::{
