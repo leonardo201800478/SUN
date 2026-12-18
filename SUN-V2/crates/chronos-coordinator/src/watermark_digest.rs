@@ -125,14 +125,12 @@ pub fn canonical_watermark_closure_bytes(
     let mut previous_participant = None;
     for closure in closures {
         let participant = closure.participant().get();
-        if let Some(previous) = previous_participant {
-            if participant == previous {
-                return Err(WatermarkClosureEncodingError::DuplicateClosureIdentity);
-            }
-            if participant < previous {
-                return Err(WatermarkClosureEncodingError::NonCanonicalClosureOrder);
-            }
-        }
+        validate_strict_order(
+            previous_participant,
+            participant,
+            WatermarkClosureEncodingError::DuplicateClosureIdentity,
+            WatermarkClosureEncodingError::NonCanonicalClosureOrder,
+        )?;
         previous_participant = Some(participant);
 
         put_u64(&mut output, participant)?;
@@ -145,14 +143,12 @@ pub fn canonical_watermark_closure_bytes(
     for blocker in blockers {
         let identity = blocker.registration.deadline.identity;
         let key = (identity.owner, identity.id, identity.generation);
-        if let Some(previous) = previous_identity {
-            if key == previous {
-                return Err(WatermarkClosureEncodingError::DuplicateDeadlineIdentity);
-            }
-            if key < previous {
-                return Err(WatermarkClosureEncodingError::NonCanonicalDeadlineOrder);
-            }
-        }
+        validate_strict_order(
+            previous_identity,
+            key,
+            WatermarkClosureEncodingError::DuplicateDeadlineIdentity,
+            WatermarkClosureEncodingError::NonCanonicalDeadlineOrder,
+        )?;
         previous_identity = Some(key);
 
         put_u64(&mut output, identity.owner)?;
@@ -161,23 +157,43 @@ pub fn canonical_watermark_closure_bytes(
         put_u128(&mut output, blocker.registration.deadline.at.ticks())?;
         put_u32(&mut output, blocker.registration.microstep)?;
         put_bool(&mut output, blocker.registration.commutative)?;
-        let status = match blocker.status {
-            DeadlineStatus::Scheduled => 0x01,
-            DeadlineStatus::CancelPending => 0x02,
-            DeadlineStatus::Claimed => 0x03,
-            DeadlineStatus::Dispatched => 0x04,
-            DeadlineStatus::Failed => 0x05,
-            DeadlineStatus::Completed
-            | DeadlineStatus::Cancelled
-            | DeadlineStatus::Superseded => {
-                return Err(WatermarkClosureEncodingError::UnsupportedDeadlineStatus);
-            }
-        };
+        let status = encode_deadline_status(blocker.status)?;
         put_u8(&mut output, status)?;
         put_option_u16(&mut output, blocker.failure_code)?;
     }
 
     Ok(output)
+}
+
+fn validate_strict_order<T: Ord>(
+    previous: Option<T>,
+    current: T,
+    duplicate_error: WatermarkClosureEncodingError,
+    order_error: WatermarkClosureEncodingError,
+) -> Result<(), WatermarkClosureEncodingError> {
+    if let Some(previous) = previous {
+        match current.cmp(&previous) {
+            core::cmp::Ordering::Less => return Err(order_error),
+            core::cmp::Ordering::Equal => return Err(duplicate_error),
+            core::cmp::Ordering::Greater => {}
+        }
+    }
+    Ok(())
+}
+
+fn encode_deadline_status(
+    status: DeadlineStatus,
+) -> Result<u8, WatermarkClosureEncodingError> {
+    match status {
+        DeadlineStatus::Scheduled => Ok(0x01),
+        DeadlineStatus::CancelPending => Ok(0x02),
+        DeadlineStatus::Claimed => Ok(0x03),
+        DeadlineStatus::Dispatched => Ok(0x04),
+        DeadlineStatus::Failed => Ok(0x05),
+        DeadlineStatus::Completed | DeadlineStatus::Cancelled | DeadlineStatus::Superseded => {
+            Err(WatermarkClosureEncodingError::UnsupportedDeadlineStatus)
+        }
+    }
 }
 
 fn append(
@@ -476,6 +492,67 @@ mod tests {
             digest.to_hex(),
             "04083ce430f7c9575bb054c2865b37f05986e80a29b518b171403a6b7e450b4d"
         );
+    }
+
+    #[test]
+    fn strict_order_validation_rejects_duplicate_and_descending_ids() {
+        assert_eq!(
+            validate_strict_order(
+                Some(11_u64),
+                11_u64,
+                WatermarkClosureEncodingError::DuplicateClosureIdentity,
+                WatermarkClosureEncodingError::NonCanonicalClosureOrder,
+            ),
+            Err(WatermarkClosureEncodingError::DuplicateClosureIdentity)
+        );
+        assert_eq!(
+            validate_strict_order(
+                Some(29_u64),
+                11_u64,
+                WatermarkClosureEncodingError::DuplicateDeadlineIdentity,
+                WatermarkClosureEncodingError::NonCanonicalDeadlineOrder,
+            ),
+            Err(WatermarkClosureEncodingError::NonCanonicalDeadlineOrder)
+        );
+        assert_eq!(
+            validate_strict_order(
+                Some(11_u64),
+                29_u64,
+                WatermarkClosureEncodingError::DuplicateClosureIdentity,
+                WatermarkClosureEncodingError::NonCanonicalClosureOrder,
+            ),
+            Ok(())
+        );
+    }
+
+    #[test]
+    fn deadline_status_tags_are_explicit_and_terminal_states_are_rejected() {
+        assert_eq!(encode_deadline_status(DeadlineStatus::Scheduled), Ok(0x01));
+        assert_eq!(encode_deadline_status(DeadlineStatus::CancelPending), Ok(0x02));
+        assert_eq!(encode_deadline_status(DeadlineStatus::Claimed), Ok(0x03));
+        assert_eq!(encode_deadline_status(DeadlineStatus::Dispatched), Ok(0x04));
+        assert_eq!(encode_deadline_status(DeadlineStatus::Failed), Ok(0x05));
+        for terminal in [
+            DeadlineStatus::Completed,
+            DeadlineStatus::Cancelled,
+            DeadlineStatus::Superseded,
+        ] {
+            assert_eq!(
+                encode_deadline_status(terminal),
+                Err(WatermarkClosureEncodingError::UnsupportedDeadlineStatus)
+            );
+        }
+    }
+
+    #[cfg(target_pointer_width = "64")]
+    #[test]
+    fn collection_count_overflow_fails_closed() {
+        let mut output = Vec::new();
+        assert_eq!(
+            put_count(&mut output, usize::from(u32::MAX) + 1),
+            Err(WatermarkClosureEncodingError::LengthOverflow)
+        );
+        assert!(output.is_empty());
     }
 
     #[test]
