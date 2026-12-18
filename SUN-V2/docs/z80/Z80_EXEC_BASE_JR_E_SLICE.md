@@ -1,6 +1,6 @@
 # Z80-EXEC-BASE — JR e
 
-**Status:** candidato de implementação na branch `feat/z80-jr-e-20261218`; validação CI e revisão ainda pendentes.
+**Status:** MERGED via PR #1842; merge SHA `49642c229a9d491113b249c4f0c95170ceb428e7`; HEAD validado `72b9edaa5cc97c054a1e917ba53c6a53a2543e6d`.
 **Scope:** somente o opcode base, não prefixado, `JR e` (`0x18`).
 
 ## Contrato documentado
@@ -61,4 +61,8 @@ Esta fatia não declara CPU completa, runtime SMS jogável, fechamento de G1–G
 
 ## Validação
 
-**Pendente no momento da abertura da PR.** Não declarar compilação, fmt, Clippy, testes, Release, probes ou revisão como PASS sem evidência associada ao HEAD exato. A aceitação exige todos os checks aplicáveis Windows x64 workspace format, Clippy `-D warnings`, testes workspace, Release, documentação patch hygiene, change-impact classification, R3 exact-source package, quality/unit aggregate e R4 bus adversarial probes PASS. SKIPPED/NOT RUN não é PASS.
+- **SUN V2 CI PR #50320437420 — SUCCESS** no HEAD exato `72b9edaa5cc97c054a1e917ba53c6a53a2543e6d`: Windows x64 format, Clippy `-D warnings`, testes completos do workspace, Release, documentation patch hygiene, change-impact classification, R3 exact-source package e quality/unit aggregate PASS.
+- **R4 bus adversarial probes #50320437433 — SUCCESS** no HEAD da PR.
+- **CI pós-merge #50320822937 — SUCCESS** no merge SHA `49642c229a9d491113b249c4f0c95170ceb428e7`.
+- Revisão técnica COMMENT vinculada ao HEAD da PR, sem findings bloqueantes; não é revisão humana independente.
+- Jobs condicionais SKIPPED permanecem SKIPPED e não são contados como PASS. Nenhum desses resultados promove G1/G2/G3 nem substitui validação física ou gameplay.
