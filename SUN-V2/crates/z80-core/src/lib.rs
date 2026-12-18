@@ -170,6 +170,8 @@ pub enum MemoryReadPhase {
     T2,
     Wait,
     T3,
+    /// The fourth T-state in the documented INC/DEC (HL) read M-cycle.
+    T4,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -183,6 +185,8 @@ pub struct MemoryReadPins {
     pub rfsh_n: bool,
     pub wait_sample: bool,
     pub data_sample: bool,
+    /// True when this T-state closes the current memory-read transaction.
+    pub transaction_complete: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -203,6 +207,12 @@ pub enum MemoryWritePurpose {
     StoreHlAbsoluteHigh { address: u16, low_byte: u8 },
     StoreRegisterIndirectHl(Z80Register8),
     StoreImmediateIndirectHl,
+    IncDecIndirectHl {
+        is_increment: bool,
+        original_data: u8,
+        previous_flags: u8,
+        flags: u8,
+    },
 }
 
 impl MemoryWritePurpose {
@@ -221,6 +231,8 @@ impl MemoryWritePurpose {
             Self::StoreRegisterIndirectHl(Z80Register8::L) => 0x75,
             Self::StoreRegisterIndirectHl(Z80Register8::A) => 0x77,
             Self::StoreImmediateIndirectHl => 0x36,
+            Self::IncDecIndirectHl { is_increment: true, .. } => 0x34,
+            Self::IncDecIndirectHl { is_increment: false, .. } => 0x35,
         }
     }
 }
@@ -375,6 +387,16 @@ pub enum MemoryReadPurpose {
     },
     Alu8IndirectHl {
         opcode: u8,
+    },
+    IncDecIndirectHl {
+        is_increment: bool,
+    },
+    IncDecIndirectHlPendingWrite {
+        is_increment: bool,
+        original_data: u8,
+        previous_flags: u8,
+        result: u8,
+        flags: u8,
     },
     LoadRegisterIndirectHl(Z80Register8),
     LoadRegisterPairImmediateLow(Z80RegisterPair),
@@ -926,6 +948,20 @@ impl Z80 {
                     return Ok(());
                 }
 
+                if opcode == 0x34 || opcode == 0x35 {
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::MemoryRead(MemoryReadState {
+                        transaction_id: m1.operand_transaction_id,
+                        address: self.registers.hl,
+                        phase: MemoryReadPhase::T1,
+                        purpose: MemoryReadPurpose::IncDecIndirectHl {
+                            is_increment: opcode == 0x34,
+                        },
+                    });
+                    return Ok(());
+                }
+
                 if let Some((register, is_increment)) = inc_dec_register_operation(opcode) {
                     let value = self.registers.read_register8(register);
                     let (result, flags) = if is_increment {
@@ -1244,6 +1280,40 @@ impl Z80 {
                     }
                 }
             }
+            MemoryReadPhase::T4 => {
+                if input != Z80TStateInput::default() {
+                    return Err(Z80Error::UnexpectedInput);
+                }
+                let MemoryReadPurpose::IncDecIndirectHlPendingWrite {
+                    is_increment,
+                    original_data,
+                    previous_flags,
+                    result,
+                    flags,
+                } = read.purpose
+                else {
+                    return Err(Z80Error::InvalidSnapshot);
+                };
+                let write_transaction_id = self.next_transaction_id;
+                let next_transaction_id = write_transaction_id
+                    .checked_add(1)
+                    .ok_or(Z80Error::RequestIdExhausted)?;
+                self.next_transaction_id = next_transaction_id;
+                self.architectural_state.f = flags;
+                self.execution = Execution::MemoryWrite(MemoryWriteState {
+                    transaction_id: write_transaction_id,
+                    address: read.address,
+                    data: result,
+                    phase: MemoryWritePhase::T1,
+                    purpose: MemoryWritePurpose::IncDecIndirectHl {
+                        is_increment,
+                        original_data,
+                        previous_flags,
+                        flags,
+                    },
+                });
+                return Ok(());
+            }
             MemoryReadPhase::T3 => {
                 if input.wait_observation.is_some()
                     || input.opcode_sample.is_some()
@@ -1306,6 +1376,27 @@ impl Z80 {
                         }
                         self.architectural_state.f = result.flags;
                         self.execution = Execution::InstructionBoundary { opcode };
+                    }
+                    MemoryReadPurpose::IncDecIndirectHl { is_increment } => {
+                        let original_data = sample.value() as u8;
+                        let previous_flags = self.architectural_state.f;
+                        let (result, flags) = if is_increment {
+                            increment(original_data, previous_flags)
+                        } else {
+                            decrement(original_data, previous_flags)
+                        };
+                        self.execution = Execution::MemoryRead(MemoryReadState {
+                            transaction_id: read.transaction_id,
+                            address: read.address,
+                            phase: MemoryReadPhase::T4,
+                            purpose: MemoryReadPurpose::IncDecIndirectHlPendingWrite {
+                                is_increment,
+                                original_data,
+                                previous_flags,
+                                result,
+                                flags,
+                            },
+                        });
                     }
                     MemoryReadPurpose::LoadRegisterPairImmediateLow(register) => {
                         let high_read_transaction_id = self.next_transaction_id;
@@ -1987,6 +2078,26 @@ impl Z80 {
                         state.address == snapshot.registers.hl
                             && alu8_indirect_hl_operation(opcode).is_some()
                     }
+                    MemoryReadPurpose::IncDecIndirectHl { .. } => {
+                        state.address == snapshot.registers.hl && state.phase != MemoryReadPhase::T4
+                    }
+                    MemoryReadPurpose::IncDecIndirectHlPendingWrite {
+                        is_increment,
+                        original_data,
+                        previous_flags,
+                        result,
+                        flags,
+                    } => {
+                        let expected = if is_increment {
+                            increment(original_data, previous_flags)
+                        } else {
+                            decrement(original_data, previous_flags)
+                        };
+                        state.address == snapshot.registers.hl
+                            && state.phase == MemoryReadPhase::T4
+                            && snapshot.architectural_state.f == previous_flags
+                            && expected == (result, flags)
+                    }
                     MemoryReadPurpose::LoadAIndirectBc => state.address == snapshot.registers.bc,
                     MemoryReadPurpose::LoadAIndirectDe => state.address == snapshot.registers.de,
                     MemoryReadPurpose::LoadAIndirectHl => state.address == snapshot.registers.hl,
@@ -2055,6 +2166,7 @@ impl Z80 {
                     MemoryWritePurpose::StoreHlAbsoluteHigh { address, .. } => {
                         address.wrapping_add(1)
                     }
+                    MemoryWritePurpose::IncDecIndirectHl { .. } => snapshot.registers.hl,
                     MemoryWritePurpose::StoreAAbsolute => state.address,
                 };
                 let data_valid = match state.purpose {
@@ -2066,6 +2178,21 @@ impl Z80 {
                         state.data == snapshot.registers.read_register8(register)
                     }
                     MemoryWritePurpose::StoreImmediateIndirectHl => true,
+                    MemoryWritePurpose::IncDecIndirectHl {
+                        is_increment,
+                        original_data,
+                        previous_flags,
+                        flags,
+                    } => {
+                        let (expected_data, expected_flags) = if is_increment {
+                            increment(original_data, previous_flags)
+                        } else {
+                            decrement(original_data, previous_flags)
+                        };
+                        state.data == expected_data
+                            && flags == expected_flags
+                            && snapshot.architectural_state.f == flags
+                    }
                     MemoryWritePurpose::StoreHlAbsoluteLow { high_byte, .. } => {
                         state.data == snapshot.registers.hl as u8
                             && high_byte == (snapshot.registers.hl >> 8) as u8
@@ -2291,10 +2418,17 @@ fn memory_write_pins(write: MemoryWriteState) -> MemoryWritePins {
 }
 
 fn memory_read_pins(read: MemoryReadState) -> MemoryReadPins {
-    let (mreq_n, rd_n, wait_sample, data_sample) = match read.phase {
-        MemoryReadPhase::T1 => (true, true, false, false),
-        MemoryReadPhase::T2 | MemoryReadPhase::Wait => (false, false, true, false),
-        MemoryReadPhase::T3 => (false, false, false, true),
+    let (mreq_n, rd_n, wait_sample, data_sample, transaction_complete) = match read.phase {
+        MemoryReadPhase::T1 => (true, true, false, false, false),
+        MemoryReadPhase::T2 | MemoryReadPhase::Wait => (false, false, true, false, false),
+        MemoryReadPhase::T3 => (
+            false,
+            false,
+            false,
+            true,
+            !matches!(read.purpose, MemoryReadPurpose::IncDecIndirectHl { .. }),
+        ),
+        MemoryReadPhase::T4 => (true, true, false, false, true),
     };
     MemoryReadPins {
         transaction_id: read.transaction_id,
@@ -2306,6 +2440,7 @@ fn memory_read_pins(read: MemoryReadState) -> MemoryReadPins {
         rfsh_n: true,
         wait_sample,
         data_sample,
+        transaction_complete,
     }
 }
 
@@ -5486,4 +5621,244 @@ mod tests {
         assert_eq!(cpu.registers().a, 0x80);
         assert_eq!(cpu.architectural_state().f, 0xBC);
     }
+    fn memory_write_receipt(transaction_id: u64, address: u16, data: u8) -> Z80TStateInput {
+        let transaction_key = key(transaction_id);
+        let mut ledger = PendingBusTransaction::new(
+            TransactionDescriptor::memory_write(transaction_key, address, data).unwrap(),
+        )
+        .unwrap();
+        ledger.begin().unwrap();
+        let receipt = ledger
+            .commit_with(
+                transaction_key,
+                0,
+                BusBoundary::MemoryWriteWrDeassert,
+                (u64::from(address) << 8) | u64::from(data),
+                || Ok::<(), ()>(()),
+            )
+            .unwrap();
+        Z80TStateInput {
+            memory_commit: Some(receipt),
+            ..Z80TStateInput::default()
+        }
+    }
+
+    #[test]
+    fn inc_dec_hl_use_three_mcycles_and_eleven_tstates() {
+        let cases = [
+            (0x34, 0x7F, 0x29, 0x80, 0xBD),
+            (0x35, 0x80, 0x29, 0x7F, 0x3F),
+            (0x34, 0xFF, 0x01, 0x00, 0x51),
+            (0x35, 0x00, 0x28, 0xFF, 0xBA),
+        ];
+
+        for (opcode_byte, original, initial_flags, expected_data, expected_flags) in cases {
+            let address = 0xC123;
+            let mut cpu = Z80::new_with_architectural_state(
+                Z80Registers {
+                    hl: address,
+                    a: 0xA5,
+                    pc: 0x4000,
+                    ..Z80Registers::default()
+                },
+                Z80ArchitecturalState {
+                    f: initial_flags,
+                    ..Z80ArchitecturalState::synthetic_zeroed()
+                },
+            );
+            let mut t_states = 0;
+            let m1_id = cpu.begin_instruction().unwrap();
+
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+            t_states += 1;
+            cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
+                .unwrap();
+            t_states += 1;
+            cpu.complete_m1_tstate(opcode(m1_id, opcode_byte)).unwrap();
+            t_states += 1;
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+            t_states += 1;
+
+            let Z80Action::MemoryRead(read_t1) = cpu.next_action().unwrap() else {
+                panic!("expected INC/DEC (HL) memory-read T1");
+            };
+            assert_eq!((read_t1.phase, read_t1.address), (MemoryReadPhase::T1, address));
+            let read_id = read_t1.transaction_id;
+            cpu.complete_memory_read_tstate(Z80TStateInput::default())
+                .unwrap();
+            t_states += 1;
+
+            let Z80Action::MemoryRead(read_t2) = cpu.next_action().unwrap() else {
+                panic!("expected INC/DEC (HL) memory-read T2");
+            };
+            assert!(read_t2.wait_sample);
+            cpu.complete_memory_read_tstate(wait(read_id, 0, WaitBoundary::T2Falling, false))
+                .unwrap();
+            t_states += 1;
+
+            let Z80Action::MemoryRead(read_t3) = cpu.next_action().unwrap() else {
+                panic!("expected INC/DEC (HL) memory-read T3");
+            };
+            assert!(read_t3.data_sample);
+            assert!(!read_t3.transaction_complete);
+            assert_eq!(cpu.architectural_state().f, initial_flags);
+            cpu.complete_memory_read_tstate(memory(read_id, original))
+                .unwrap();
+            t_states += 1;
+
+            let Z80Action::MemoryRead(read_t4) = cpu.next_action().unwrap() else {
+                panic!("expected INC/DEC (HL) internal T4");
+            };
+            assert_eq!(read_t4.phase, MemoryReadPhase::T4);
+            assert!(read_t4.transaction_complete);
+            assert!(!read_t4.data_sample && !read_t4.wait_sample);
+            assert!(read_t4.mreq_n && read_t4.rd_n);
+            assert_eq!(cpu.architectural_state().f, initial_flags);
+            cpu.complete_memory_read_tstate(Z80TStateInput::default())
+                .unwrap();
+            t_states += 1;
+
+            assert_eq!(cpu.architectural_state().f, expected_flags);
+            let Z80Action::MemoryWrite(write_t1) = cpu.next_action().unwrap() else {
+                panic!("expected INC/DEC (HL) memory-write T1");
+            };
+            assert_eq!((write_t1.address, write_t1.data), (address, expected_data));
+            let write_id = write_t1.transaction_id;
+            cpu.complete_memory_write_tstate(Z80TStateInput::default())
+                .unwrap();
+            t_states += 1;
+            cpu.complete_memory_write_tstate(write_wait(
+                write_id,
+                address,
+                expected_data,
+                0,
+                false,
+            ))
+            .unwrap();
+            t_states += 1;
+
+            let Z80Action::MemoryWrite(write_t3) = cpu.next_action().unwrap() else {
+                panic!("expected INC/DEC (HL) memory-write T3");
+            };
+            assert!(write_t3.commit_boundary);
+            cpu.complete_memory_write_tstate(memory_write_receipt(
+                write_id,
+                address,
+                expected_data,
+            ))
+            .unwrap();
+            t_states += 1;
+
+            assert_eq!(t_states, 11);
+            assert_eq!(cpu.registers().hl, address);
+            assert_eq!(cpu.registers().a, 0xA5);
+            assert_eq!(cpu.registers().pc, 0x4001);
+            assert_eq!(cpu.registers().r, 1);
+            assert_eq!(cpu.architectural_state().f, expected_flags);
+            assert_eq!(
+                cpu.next_action().unwrap(),
+                Z80Action::InstructionBoundary { opcode: opcode_byte }
+            );
+            assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
+        }
+    }
+
+    #[test]
+    fn inc_dec_hl_wait_and_snapshot_restore_preserve_read_modify_write_continuation() {
+        let address = 0xC234;
+        let mut uninterrupted = Z80::new_with_architectural_state(
+            Z80Registers {
+                hl: address,
+                pc: 0x4100,
+                ..Z80Registers::default()
+            },
+            Z80ArchitecturalState {
+                f: 0x29,
+                ..Z80ArchitecturalState::synthetic_zeroed()
+            },
+        );
+        let m1_id = uninterrupted.begin_instruction().unwrap();
+        uninterrupted.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        uninterrupted
+            .complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
+        uninterrupted.complete_m1_tstate(opcode(m1_id, 0x34)).unwrap();
+        uninterrupted.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+        let Z80Action::MemoryRead(read_t1) = uninterrupted.next_action().unwrap() else {
+            panic!("expected INC (HL) read");
+        };
+        let read_id = read_t1.transaction_id;
+        uninterrupted.complete_memory_read_tstate(Z80TStateInput::default()).unwrap();
+        uninterrupted
+            .complete_memory_read_tstate(wait(read_id, 0, WaitBoundary::T2Falling, true))
+            .unwrap();
+
+        let read_wait_snapshot = uninterrupted.snapshot();
+        let mut restored = Z80::restore(read_wait_snapshot).unwrap();
+        assert_eq!(restored.next_action(), uninterrupted.next_action());
+        let release_read_wait = wait(read_id, 1, WaitBoundary::TwFalling, false);
+        uninterrupted.complete_memory_read_tstate(release_read_wait).unwrap();
+        restored.complete_memory_read_tstate(release_read_wait).unwrap();
+        assert_eq!(restored.snapshot(), uninterrupted.snapshot());
+
+        let sample = memory(read_id, 0x7F);
+        uninterrupted.complete_memory_read_tstate(sample).unwrap();
+        restored.complete_memory_read_tstate(sample).unwrap();
+        assert_eq!(restored.snapshot(), uninterrupted.snapshot());
+        assert_eq!(restored.architectural_state().f, 0x29);
+
+        let pending_internal = uninterrupted.snapshot();
+        let mut invalid_hl = pending_internal;
+        invalid_hl.registers.hl ^= 1;
+        assert_eq!(Z80::restore(invalid_hl), Err(Z80Error::InvalidSnapshot));
+        let mut invalid_result = pending_internal;
+        let Z80ExecutionSnapshot::MemoryRead(ref mut state) = invalid_result.execution else {
+            panic!("expected pending INC (HL) internal T4");
+        };
+        let super::MemoryReadPurpose::IncDecIndirectHlPendingWrite { ref mut result, .. } =
+            state.purpose
+        else {
+            panic!("expected pending INC (HL) write data");
+        };
+        *result ^= 1;
+        assert_eq!(Z80::restore(invalid_result), Err(Z80Error::InvalidSnapshot));
+
+        let mut restored = Z80::restore(pending_internal).unwrap();
+        uninterrupted.complete_memory_read_tstate(Z80TStateInput::default()).unwrap();
+        restored.complete_memory_read_tstate(Z80TStateInput::default()).unwrap();
+        assert_eq!(restored.snapshot(), uninterrupted.snapshot());
+        assert_eq!(restored.architectural_state().f, 0xBD);
+
+        let Z80Action::MemoryWrite(write_t1) = uninterrupted.next_action().unwrap() else {
+            panic!("expected INC (HL) write");
+        };
+        let write_id = write_t1.transaction_id;
+        uninterrupted.complete_memory_write_tstate(Z80TStateInput::default()).unwrap();
+        restored.complete_memory_write_tstate(Z80TStateInput::default()).unwrap();
+        let wait_write = write_wait(write_id, address, 0x80, 0, true);
+        uninterrupted.complete_memory_write_tstate(wait_write).unwrap();
+        restored.complete_memory_write_tstate(wait_write).unwrap();
+
+        let pending_write_wait = uninterrupted.snapshot();
+        let mut invalid_write_hl = pending_write_wait;
+        invalid_write_hl.registers.hl ^= 1;
+        assert_eq!(Z80::restore(invalid_write_hl), Err(Z80Error::InvalidSnapshot));
+        let mut restored = Z80::restore(pending_write_wait).unwrap();
+        let release_write_wait = write_wait(write_id, address, 0x80, 1, false);
+        uninterrupted.complete_memory_write_tstate(release_write_wait).unwrap();
+        restored.complete_memory_write_tstate(release_write_wait).unwrap();
+        assert_eq!(restored.snapshot(), uninterrupted.snapshot());
+
+        let receipt = memory_write_receipt(write_id, address, 0x80);
+        uninterrupted.complete_memory_write_tstate(receipt).unwrap();
+        restored.complete_memory_write_tstate(receipt).unwrap();
+        assert_eq!(restored.snapshot(), uninterrupted.snapshot());
+        assert_eq!(
+            restored.next_action(),
+            Ok(Z80Action::InstructionBoundary { opcode: 0x34 })
+        );
+        assert_eq!(restored.acknowledge_instruction_boundary(), Ok(0x34));
+    }
+
 }
