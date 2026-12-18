@@ -1,6 +1,6 @@
 # Z80-EXEC-BASE — ALU-8 memory source through (HL)
 
-Status: implementation candidate in PR; extends the register-source and immediate ALU-8 slices.
+Status: merged in PR #1830; coverage follow-up PR #1831 is also merged. This document records only the eight ALU operations with memory source (HL).
 
 ## Scope
 
@@ -19,7 +19,7 @@ Implemented opcodes:
 
 The byte is read from the 16-bit address held in HL. M1 completes first; the existing memory-read T1/T2/T3 state machine then performs the operand read. No memory write is part of this slice.
 
-Not implemented here: INC (HL), DEC (HL), indexed IX/IY operands, DAA/NEG, 16-bit arithmetic, rotate/shift, IRQ/NMI, HALT/EI/DI.
+INC/DEC (HL) is implemented separately in [Z80_EXEC_BASE_INC_DEC_HL_SLICE.md](Z80_EXEC_BASE_INC_DEC_HL_SLICE.md). Indexed IX/IY operands, DAA/NEG, 16-bit arithmetic, rotate/shift, IRQ/NMI, HALT/EI/DI remain outside this slice.
 
 ## Evidence classification
 
