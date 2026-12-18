@@ -458,7 +458,7 @@ impl SmsMachine {
                     transaction_id: pins.transaction_id,
                     wait_required: pins.wait_sample,
                     sample_value: sample_value.map(|value| (false, value)),
-                    transaction_complete: pins.phase == MemoryReadPhase::T3 && pins.data_sample,
+                    transaction_complete: pins.transaction_complete,
                     memory_write: None,
                     io_write: None,
                 }
