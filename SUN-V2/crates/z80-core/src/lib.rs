@@ -1398,6 +1398,9 @@ impl Z80 {
                             },
                         });
                     }
+                    MemoryReadPurpose::IncDecIndirectHlPendingWrite { .. } => {
+                        return Err(Z80Error::InvalidSnapshot);
+                    }
                     MemoryReadPurpose::LoadRegisterPairImmediateLow(register) => {
                         let high_read_transaction_id = self.next_transaction_id;
                         let next_transaction_id = high_read_transaction_id
