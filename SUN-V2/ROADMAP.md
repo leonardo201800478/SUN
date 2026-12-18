@@ -496,7 +496,7 @@ Somente após SMS estável:
 
 ## 5. Ordem prática de implementação após R5
 
-A política de revisão externa, validação sem hardware físico e uso seletivo de emuladores de referência está em [VALIDATION_AND_EXTERNAL_REVIEW_POLICY.md](docs/validation/VALIDATION_AND_EXTERNAL_REVIEW_POLICY.md). O objetivo futuro de compatibilidade inclui homebrew, ports, conversões e hacks recentes, com atenção especial à atividade atual de Mega Drive e 32X. Isso não altera a sequência de gates nem antecipa o desenvolvimento desses sistemas: SMS continua primeiro, seguido do SG-1000 após estabilização.
+A política de validação e auto-revisão SOLO, validação sem hardware físico e uso seletivo de emuladores de referência está em [VALIDATION_AND_EXTERNAL_REVIEW_POLICY.md](docs/validation/VALIDATION_AND_EXTERNAL_REVIEW_POLICY.md). O objetivo futuro de compatibilidade inclui homebrew, ports, conversões e hacks recentes, com atenção especial à atividade atual de Mega Drive e 32X. Isso não altera a sequência de gates nem antecipa o desenvolvimento desses sistemas: SMS continua primeiro, seguido do SG-1000 após estabilização.
 
 R5 / Modelo F foi publicado na `main` pela PR #1711 (merge SHA `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`), com revisão estática independente e checks aplicáveis registrados no HEAD da PR. O trabalho ativo segue a sequência G0–G7 da issue #1712: concluir baseline/rollback/toolchain em G0, fixar o manifesto local de gameplay em G1 e corrigir BUS-A01/A04 no adapter Rust em G2 antes de habilitar operações dependentes. Cada PR de produção exige revisão técnica final registrada e checks aplicáveis PASS no HEAD exato; não habilitar operações `BlockUnresolved`.
 
