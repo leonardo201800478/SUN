@@ -1,6 +1,6 @@
 # Z80-EXEC-BASE — JP cc,nn
 
-**Status:** implementation candidate on branch `feat/z80-jp-cc-nn-20261218`.  
+**Status:** implementation candidate on branch `feat/z80-jp-cc-nn-20261218`.
 **Scope:** only the eight unprefixed conditional absolute-jump opcodes. No other control-flow family is included.
 
 ## Implemented opcodes
