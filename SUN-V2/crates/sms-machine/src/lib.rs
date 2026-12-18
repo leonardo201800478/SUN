@@ -1691,14 +1691,70 @@ mod tests {
     #[test]
     fn inc_dec_register_pairs_advance_chronos_without_opening_bus_transactions() {
         let cases = [
-            (0x03, Z80Registers { bc: 0xFFFF, ..Z80Registers::default() }, 0x0000),
-            (0x13, Z80Registers { de: 0x0000, ..Z80Registers::default() }, 0xFFFF),
-            (0x23, Z80Registers { hl: 0x8000, ..Z80Registers::default() }, 0x8001),
-            (0x33, Z80Registers { sp: 0x1234, ..Z80Registers::default() }, 0x1235),
-            (0x0B, Z80Registers { bc: 0x0000, ..Z80Registers::default() }, 0xFFFF),
-            (0x1B, Z80Registers { de: 0x0100, ..Z80Registers::default() }, 0x00FF),
-            (0x2B, Z80Registers { hl: 0x0001, ..Z80Registers::default() }, 0x0000),
-            (0x3B, Z80Registers { sp: 0x0000, ..Z80Registers::default() }, 0xFFFF),
+            (
+                0x03,
+                Z80Registers {
+                    bc: 0xFFFF,
+                    ..Z80Registers::default()
+                },
+                0x0000,
+            ),
+            (
+                0x13,
+                Z80Registers {
+                    de: 0x0000,
+                    ..Z80Registers::default()
+                },
+                0xFFFF,
+            ),
+            (
+                0x23,
+                Z80Registers {
+                    hl: 0x8000,
+                    ..Z80Registers::default()
+                },
+                0x8001,
+            ),
+            (
+                0x33,
+                Z80Registers {
+                    sp: 0x1234,
+                    ..Z80Registers::default()
+                },
+                0x1235,
+            ),
+            (
+                0x0B,
+                Z80Registers {
+                    bc: 0x0000,
+                    ..Z80Registers::default()
+                },
+                0xFFFF,
+            ),
+            (
+                0x1B,
+                Z80Registers {
+                    de: 0x0100,
+                    ..Z80Registers::default()
+                },
+                0x00FF,
+            ),
+            (
+                0x2B,
+                Z80Registers {
+                    hl: 0x0001,
+                    ..Z80Registers::default()
+                },
+                0x0000,
+            ),
+            (
+                0x3B,
+                Z80Registers {
+                    sp: 0x0000,
+                    ..Z80Registers::default()
+                },
+                0xFFFF,
+            ),
         ];
 
         for (opcode, registers, expected) in cases {
@@ -1733,14 +1789,20 @@ mod tests {
             assert!(matches!(
                 fixture_step_supported(&mut machine),
                 MachineStepOutcome::TStateCompleted {
-                    action: Z80Action::InternalTState { phase: sun_z80_core::InternalTStatePhase::T5, .. },
+                    action: Z80Action::InternalTState {
+                        phase: sun_z80_core::InternalTStatePhase::T5,
+                        ..
+                    },
                     ..
                 }
             ));
             assert!(matches!(
                 fixture_step_supported(&mut machine),
                 MachineStepOutcome::TStateCompleted {
-                    action: Z80Action::InternalTState { phase: sun_z80_core::InternalTStatePhase::T6, .. },
+                    action: Z80Action::InternalTState {
+                        phase: sun_z80_core::InternalTStatePhase::T6,
+                        ..
+                    },
                     ..
                 }
             ));
