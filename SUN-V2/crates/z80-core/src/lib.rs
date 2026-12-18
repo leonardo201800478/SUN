@@ -451,9 +451,13 @@ pub enum MemoryReadPurpose {
     },
     JumpImmediateLow {
         instruction_address: u16,
+        opcode: u8,
+        condition_taken: bool,
     },
     JumpImmediateHigh {
         instruction_address: u16,
+        opcode: u8,
+        condition_taken: bool,
         low_byte: u8,
     },
     StoreImmediateIndirectHl,
@@ -1192,7 +1196,12 @@ impl Z80 {
                     });
                     return Ok(());
                 }
-                if opcode == 0xC3 {
+                let jump_taken = if opcode == 0xC3 {
+                    Some(true)
+                } else {
+                    jump_condition(opcode, self.architectural_state.f)
+                };
+                if let Some(condition_taken) = jump_taken {
                     self.registers.pc = next_pc;
                     self.registers.r = m1.refresh_after_m1;
                     self.execution = Execution::MemoryRead(MemoryReadState {
@@ -1201,6 +1210,8 @@ impl Z80 {
                         phase: MemoryReadPhase::T1,
                         purpose: MemoryReadPurpose::JumpImmediateLow {
                             instruction_address: m1.address,
+                            opcode,
+                            condition_taken,
                         },
                     });
                     return Ok(());
@@ -1583,6 +1594,8 @@ impl Z80 {
                     }
                     MemoryReadPurpose::JumpImmediateLow {
                         instruction_address,
+                        opcode,
+                        condition_taken,
                     } => {
                         let high_read_transaction_id = self.next_transaction_id;
                         let next_transaction_id = high_read_transaction_id
@@ -1596,13 +1609,25 @@ impl Z80 {
                             phase: MemoryReadPhase::T1,
                             purpose: MemoryReadPurpose::JumpImmediateHigh {
                                 instruction_address,
+                                opcode,
+                                condition_taken,
                                 low_byte: sample.value() as u8,
                             },
                         });
                     }
-                    MemoryReadPurpose::JumpImmediateHigh { low_byte, .. } => {
-                        self.registers.pc = u16::from_le_bytes([low_byte, sample.value() as u8]);
-                        self.execution = Execution::InstructionBoundary { opcode: 0xC3 };
+                    MemoryReadPurpose::JumpImmediateHigh {
+                        opcode,
+                        condition_taken,
+                        low_byte,
+                        ..
+                    } => {
+                        let target = u16::from_le_bytes([low_byte, sample.value() as u8]);
+                        if condition_taken {
+                            self.registers.pc = target;
+                        } else {
+                            self.registers.pc = self.registers.pc.wrapping_add(1);
+                        }
+                        self.execution = Execution::InstructionBoundary { opcode };
                     }
                     MemoryReadPurpose::LoadAAbsoluteAddressLow => {
                         let high_read_transaction_id = self.next_transaction_id;
@@ -2312,18 +2337,28 @@ impl Z80 {
                     }
                     MemoryReadPurpose::JumpImmediateLow {
                         instruction_address,
+                        opcode,
+                        condition_taken,
                     } => {
                         state.address == snapshot.registers.pc
                             && state.address == instruction_address.wrapping_add(1)
                             && state.phase != MemoryReadPhase::T4
+                            && (opcode == 0xC3
+                                || jump_condition(opcode, snapshot.architectural_state.f)
+                                    == Some(condition_taken))
                     }
                     MemoryReadPurpose::JumpImmediateHigh {
                         instruction_address,
+                        opcode,
+                        condition_taken,
                         ..
                     } => {
                         state.address == snapshot.registers.pc
                             && state.address == instruction_address.wrapping_add(2)
                             && state.phase != MemoryReadPhase::T4
+                            && (opcode == 0xC3
+                                || jump_condition(opcode, snapshot.architectural_state.f)
+                                    == Some(condition_taken))
                     }
                     MemoryReadPurpose::StoreImmediateIndirectHl => {
                         state.address == snapshot.registers.pc
@@ -2592,6 +2627,7 @@ impl Z80 {
                     || opcode == 0x2A
                     || opcode == 0x3A
                     || opcode == 0xC3
+                    || (opcode & 0xC7) == 0xC2
                     || opcode == 0x32
                     || opcode == 0x3E
                     || opcode == 0x0A
@@ -2637,6 +2673,26 @@ impl Z80 {
             execution,
         })
     }
+}
+
+fn jump_condition(opcode: u8, flags: u8) -> Option<bool> {
+    if opcode & 0xC7 != 0xC2 {
+        return None;
+    }
+
+    let condition = (opcode >> 3) & 0x07;
+    let (mask, set_means_true) = match condition {
+        0 => (0x40, false), // NZ
+        1 => (0x40, true),  // Z
+        2 => (0x01, false), // NC
+        3 => (0x01, true),  // C
+        4 => (0x04, false), // PO
+        5 => (0x04, true),  // PE
+        6 => (0x80, false), // P
+        7 => (0x80, true),  // M
+        _ => return None,
+    };
+    Some(((flags & mask) != 0) == set_means_true)
 }
 
 fn alu8_immediate_operation(opcode: u8) -> Option<Alu8Operation> {
@@ -5139,6 +5195,89 @@ mod tests {
     }
 
     #[test]
+    fn jp_cc_nn_covers_all_conditions_taken_and_not_taken_without_changing_flags() {
+        let cases = [
+            (0xC2, 0x40, false), // NZ
+            (0xCA, 0x40, true),  // Z
+            (0xD2, 0x01, false), // NC
+            (0xDA, 0x01, true),  // C
+            (0xE2, 0x04, false), // PO
+            (0xEA, 0x04, true),  // PE
+            (0xF2, 0x80, false), // P
+            (0xFA, 0x80, true),  // M
+        ];
+
+        for (opcode_byte, condition_mask, set_means_taken) in cases {
+            for taken in [false, true] {
+                let initial_flags = (0xA5 & !condition_mask)
+                    | if taken == set_means_taken { condition_mask } else { 0 };
+                let initial = Z80Registers {
+                    pc: 0x2300,
+                    a: 0x5A,
+                    hl: 0xC345,
+                    ..Z80Registers::default()
+                };
+                let mut cpu = Z80::new_with_architectural_state(
+                    initial,
+                    Z80ArchitecturalState {
+                        f: initial_flags,
+                        ..Z80ArchitecturalState::synthetic_zeroed()
+                    },
+                );
+                let m1_id = cpu.begin_instruction().unwrap();
+                cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+                cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
+                    .unwrap();
+                cpu.complete_m1_tstate(opcode(m1_id, opcode_byte)).unwrap();
+                cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+                let Z80Action::MemoryRead(low_t1) = cpu.next_action().unwrap() else {
+                    panic!("expected JP cc,nn low-byte read");
+                };
+                assert_eq!(low_t1.address, 0x2301);
+                let low_id = low_t1.transaction_id;
+                let low_snapshot = cpu.snapshot();
+                assert_eq!(Z80::restore(low_snapshot).unwrap().snapshot(), low_snapshot);
+
+                cpu.complete_memory_read_tstate(Z80TStateInput::default())
+                    .unwrap();
+                cpu.complete_memory_read_tstate(wait(low_id, 0, WaitBoundary::T2Falling, false))
+                    .unwrap();
+                cpu.complete_memory_read_tstate(memory(low_id, 0x34)).unwrap();
+
+                let Z80Action::MemoryRead(high_t1) = cpu.next_action().unwrap() else {
+                    panic!("expected JP cc,nn high-byte read");
+                };
+                assert_eq!(high_t1.address, 0x2302);
+                let high_id = high_t1.transaction_id;
+                let high_snapshot = cpu.snapshot();
+                assert_eq!(Z80::restore(high_snapshot).unwrap().snapshot(), high_snapshot);
+
+                let mut invalid_condition = high_snapshot;
+                invalid_condition.architectural_state.f ^= condition_mask;
+                assert_eq!(Z80::restore(invalid_condition), Err(Z80Error::InvalidSnapshot));
+
+                cpu.complete_memory_read_tstate(Z80TStateInput::default())
+                    .unwrap();
+                cpu.complete_memory_read_tstate(wait(high_id, 0, WaitBoundary::T2Falling, false))
+                    .unwrap();
+                cpu.complete_memory_read_tstate(memory(high_id, 0x12)).unwrap();
+
+                assert_eq!(cpu.registers().pc, if taken { 0x1234 } else { 0x2303 });
+                assert_eq!(cpu.registers().r, 1);
+                assert_eq!(cpu.registers().a, initial.a);
+                assert_eq!(cpu.registers().hl, initial.hl);
+                assert_eq!(cpu.architectural_state().f, initial_flags);
+                assert_eq!(
+                    cpu.next_action().unwrap(),
+                    Z80Action::InstructionBoundary { opcode: opcode_byte }
+                );
+                assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
+            }
+        }
+    }
+
+    #[test]
     fn jp_nn_waits_and_snapshot_restore_preserve_both_operand_reads() {
         let mut cpu = Z80::new(Z80Registers {
             pc: 0x2400,
@@ -6318,7 +6457,7 @@ mod tests {
 
     #[test]
     fn restore_rejects_previous_and_unknown_z80_snapshot_versions() {
-        for version in [1, 2, 3, 4, 5, 6, Z80_SNAPSHOT_VERSION + 1] {
+        for version in [1, 2, 3, 4, 5, 6, 7, Z80_SNAPSHOT_VERSION + 1] {
             let mut snapshot = Z80::new(Z80Registers::default()).snapshot();
             snapshot.version = version;
 
