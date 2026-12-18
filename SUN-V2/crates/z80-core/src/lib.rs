@@ -5643,7 +5643,7 @@ mod tests {
                 false,
             ))
             .unwrap();
-            cpu.complete_memory_read_tstate(memory(operand_id, u64::from(displacement)))
+            cpu.complete_memory_read_tstate(memory(operand_id, displacement))
                 .unwrap();
 
             let sequential_pc = instruction_address.wrapping_add(2);
