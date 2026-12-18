@@ -1,11 +1,11 @@
 # BUS-A08 A08-5 — canonical encoding and digest decision
 
 **Date:** 2026-12-18
-**Status:** ACCEPTED BY OWNER — IMPLEMENTATION IN PROGRESS
+**Status:** ACCEPTED BY OWNER — IMPLEMENTED; CI PASS ON PR HEAD `ecb1d7824a6a65857eb947c94371f1be8d591865`; PR #1850 OPEN FOR REVIEW
 **Gate:** G2 PARTIAL/OPEN
 **Base SHA:** `a97015be39181652b39b723e68967bc09a0cdc2e`
 **Predecessors:** A08-1, A08-2, A08-3 and A08-4 merged; see the BUS-A08 architecture ADR and A08-4 implementation decision.
-**Scope:** specify a versioned, deterministic byte representation for an A08-3 candidate plus its A08-4 deadline-preflight report, and propose a digest algorithm. This document adds no Rust API, dependency, digest issuer, ledger, or watermark publication.
+**Scope:** record the accepted versioned, deterministic byte representation and SHA-256 decision for an A08-3 candidate plus its A08-4 deadline-preflight report, and track the implementation. The Rust API and pinned dependency are implemented in PR #1850. No digest issuer, ledger, or watermark publication is introduced.
 
 ## 1. Decision boundary
 
@@ -157,7 +157,7 @@ Common candidate fields:
 - target 123 ticks;
 - closures `(participant 11, evidence fixture:closure:11)` and `(participant 29, evidence fixture:closure:29)`.
 
-The vectors were independently generated with Python standard-library `hashlib.sha256`. The Rust implementation and the Windows/Linux CI test jobs are included in PR #1850; final CI results are pending on the exact PR HEAD.
+The vectors were independently generated with Python standard-library `hashlib.sha256`. The Rust implementation and Windows/Linux CI test jobs in PR #1850 PASS on exact HEAD `ecb1d7824a6a65857eb947c94371f1be8d591865`.
 
 ### 5.1 Clear deadline guard
 
@@ -198,9 +198,9 @@ The SHA-256 implementation must also pass the standard known-answer test:
 
 This checks the primitive separately from the SUN-specific canonical encoder.
 
-## 6. Required implementation and cross-platform tests
+## 6. Implemented tests and cross-platform verification
 
-Implementation PR #1850 adds Rust tests for the following requirements; final execution remains subject to the exact-HEAD CI results:
+Implementation PR #1850 adds Rust tests for the following requirements; Windows x64 and Linux x64 execution PASS on the exact HEAD recorded above:
 
 1. Exact byte-for-byte equality with both canonical reference vectors above.
 2. Exact 32-byte SHA-256 equality with both reference digests above.
@@ -227,7 +227,7 @@ A08-6 must not treat a stored digest or an earlier A08-4 report as reusable auth
 
 Any failure preserves the prior W and all lifecycle state. Equal numeric W with newly admitted obligations must still be revalidated. BUS-A06/G5 snapshot/restore remains a separate gate.
 
-## 8. Acceptance and implementation sequence
+## 8. Acceptance and implementation status
 
 Owner acceptance record (2026-12-18): the responsible owner instructed “prossiga com a A08-5” immediately after being asked to accept SHA-256 and the exact binary v1 format. This is recorded as acceptance of all three decision points:
 
@@ -235,9 +235,9 @@ Owner acceptance record (2026-12-18): the responsible owner instructed “prossi
 2. Binary canonical encoding v1 field order, tags, widths, UTF-8 treatment and exclusions are accepted.
 3. The digest identifies only the A08-3 candidate plus its A08-4 report; it is not evidence authentication or closure authority.
 
-Implementation PR #1850 uses the pinned RustCrypto dependency and Cargo-generated `SUN-V2/Cargo.lock`, and includes the required vectors/tests. Its CI runs the full SUN-V2 Rust workspace on Windows x64 and the CHRONOS coordinator canonical tests on Linux x64, so both platforms execute the same fixed byte/digest vectors. Do not merge unless fmt, Clippy `-D warnings`, applicable workspace/release tests, Linux determinism, change-impact, documentation hygiene and R3 exact-source checks are PASS on the exact HEAD. SKIPPED is not PASS.
+Implementation PR #1850 uses the pinned RustCrypto dependency and Cargo-generated `SUN-V2/Cargo.lock`, and includes the required vectors/tests. SUN V2 CI #50341881497 PASS on exact HEAD `ecb1d7824a6a65857eb947c94371f1be8d591865`: Windows x64 fmt, Clippy `-D warnings`, workspace tests and Release; Linux x64 CHRONOS coordinator tests; change-impact, workflow validation, V1 isolation, documentation hygiene, R3 exact-source and quality/unit aggregate. The unrelated SMS/CHRONOS diagnostic and R4 jobs were SKIPPED, not counted as PASS. PR #1850 remains open and unmerged pending review.
 
-**Until implementation is validated and merged:** A08-5 is ACCEPTED BY OWNER but its runtime implementation remains IN PROGRESS; A08-6 is not authorized to consume a digest; W remains absent/UNKNOWN; production I/O remains `BlockUnresolved`; G2 remains PARTIAL/OPEN.
+**Current boundary:** A08-5 implementation and applicable CI are complete, but PR #1850 is not merged. A08-6 is not authorized to consume a digest until its own design/implementation gates are met; W remains absent/UNKNOWN; production I/O remains `BlockUnresolved`; G2 remains PARTIAL/OPEN.
 
 ## 9. Evidence classification
 
@@ -245,6 +245,6 @@ Implementation PR #1850 uses the pinned RustCrypto dependency and Cargo-generate
 - **FACT (code):** A08-4 report binds candidate profile/timeline/target/participant count and returns stable-identity-ordered deadline blockers.
 - **FACT (code):** `ClosureEvidenceId` is a non-empty locator only; it is not an authenticated digest or signature.
 - **FACT (code):** the project toolchain is pinned to Rust 1.100.1.
-- **OBSERVATION (reference generation):** the two fixture preimages and SHA-256 values above were generated independently using Python `hashlib`; Rust/Windows/Linux equivalence remains unproven until PR #1850 CI passes on its exact HEAD.
+- **OBSERVATION (reference generation):** the two fixture preimages and SHA-256 values above were generated independently using Python `hashlib`; the Rust implementation reproduced both vectors on Windows x64 and Linux x64 in CI #50341881497 at exact HEAD `ecb1d7824a6a65857eb947c94371f1be8d591865`.
 - **FACT (owner decision, 2026-12-18):** SHA-256 and the v1 canonical field layout were accepted by the responsible owner.
 - **UNKNOWN:** real SMS participant set, causal-scope contents, production closure issuers, all external obligations and BUS-A06 snapshot continuity remain unresolved.
