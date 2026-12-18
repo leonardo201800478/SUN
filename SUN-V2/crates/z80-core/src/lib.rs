@@ -5039,26 +5039,6 @@ mod tests {
     }
 
     #[test]
-    fn inc_dec_hl_memory_forms_remain_unsupported() {
-        for opcode_byte in [0x34, 0x35] {
-            let mut cpu = Z80::new(Z80Registers::default());
-            let id = cpu.begin_instruction().unwrap();
-            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-            cpu.complete_m1_tstate(wait(id, 0, WaitBoundary::T2Falling, false))
-                .unwrap();
-            cpu.complete_m1_tstate(opcode(id, opcode_byte)).unwrap();
-            assert_eq!(
-                cpu.complete_m1_tstate(Z80TStateInput::default()),
-                Err(Z80Error::UnsupportedOpcode {
-                    opcode: opcode_byte,
-                    address: 0
-                }),
-                "opcode {opcode_byte:02X}"
-            );
-        }
-    }
-
-    #[test]
     fn indirect_hl_alu_families_execute_with_documented_flags_and_seven_tstates() {
         let cases: [(u8, u8, u8, u8, u8, u8); 8] = [
             (0x86, 0x7F, 0x01, 0x28, 0x80, 0xBC),
