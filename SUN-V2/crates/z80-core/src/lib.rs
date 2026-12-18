@@ -6005,7 +6005,7 @@ mod tests {
 
     #[test]
     fn restore_rejects_previous_and_unknown_z80_snapshot_versions() {
-        for version in [1, 2, 3, 4, Z80_SNAPSHOT_VERSION + 1] {
+        for version in [1, 2, 3, 4, 5, Z80_SNAPSHOT_VERSION + 1] {
             let mut snapshot = Z80::new(Z80Registers::default()).snapshot();
             snapshot.version = version;
 
