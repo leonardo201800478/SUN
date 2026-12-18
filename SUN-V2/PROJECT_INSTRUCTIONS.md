@@ -6,7 +6,7 @@
 >
 > **PR #1802 — PSG N02 operation-local matrix:** OPEN, documental e PROPOSED / NOT ACCEPTED. Revisão técnica COMMENT no HEAD `5f1c829b2131962747a57a2922856d3ce2e53141`: sem blocker para manter a matriz como proposta, mas não é aceitação do responsável nem autorização de código. A máscara efetiva não mudou. A branch continua baseada na baseline antiga `3119520f...` e não está mergeable; precisa ser recriada/retargeted para o main atual e passar os checks documentais no HEAD final. Qualquer mudança de máscara exige decisão explícita do responsável.
 >
-> **Gates:** R5 / Modelo F aprovado; G0 PASS; G1 DEFERRED até runtime SMS executável; G2 PARTIAL/OPEN. BUS-A07 authority/capability e enforcement fail-closed foram implementados (#1793/#1794/#1812/#1823), mas o registry de produção continua vazio. BUS-A08 A08-1 a A08-4 estão integrados; A08-4 permanece preflight read-only/diagnóstico sobre DeadlineBook. A08-5 foi aceita e implementada na PR #1850 (encoder canônico v1 + SHA-256); SUN V2 CI #50342399223 PASS no HEAD exato `8a1a35ed5861aa8e94743f0ca41dacea0471976d` (Windows x64 fmt/Clippy/workspace tests/Release, Linux x64 canonical tests, workflow lint, V1 isolation, docs hygiene, R3 exact-source, change-impact e quality aggregate). PR permanece aberta para revisão, não mergeada; A08-6 (ledger/publication) permanece DEFERRED. Não existe issuer real, digest de produção, ledger ou publicação de W. BUS-A06/G5 (snapshot composto) permanece separado; gaps de marker capacity, irreversibilidade e INT acknowledge continuam independentes. G3 em andamento, sem runtime SMS executável; G4–G7 NOT RUN.
+> **Gates:** R5 / Modelo F aprovado; G0 PASS; G1 DEFERRED até runtime SMS executável; G2 PARTIAL/OPEN. BUS-A07 authority/capability e enforcement fail-closed foram implementados (#1793/#1794/#1812/#1823), mas o registry de produção continua vazio. BUS-A08 A08-1 a A08-4 estão integrados; A08-4 permanece preflight read-only/diagnóstico sobre DeadlineBook. A08-5 foi aceita e implementada na PR #1850 (encoder canônico v1 + SHA-256); SUN V2 CI #50342399223 PASS no HEAD exato `8a1a35ed5861aa8e94743f0ca41dacea0471976d` (Windows x64 fmt/Clippy/workspace tests/Release, Linux x64 canonical tests, workflow lint, V1 isolation, docs hygiene, R3 exact-source, change-impact e quality aggregate). PR permanece aberta para auto-revisão/validação, não mergeada; sem reviewers de terceiros. A08-6 (ledger/publication) permanece DEFERRED. Não existe issuer real, digest de produção, ledger ou publicação de W. BUS-A06/G5 (snapshot composto) permanece separado; gaps de marker capacity, irreversibilidade e INT acknowledge continuam independentes. G3 em andamento, sem runtime SMS executável; G4–G7 NOT RUN.
 >
 > **Próximo trabalho permitido:** concluir auto-revisão técnica e checks no HEAD exato da PR #1850; o modelo é SOLO, sem solicitar, exigir ou incorporar revisão de terceiros. A08-6 não será iniciada até A08-5 integrada e closures reais. W permanece ausente/UNKNOWN; não publicar W. Manter PR #1802 como proposta não aceita até decisão explícita do responsável; sua branch precisa ser recriada/retargeted antes de merge. A próxima fatia Z80 não está pré-selecionada; escolher por workload/contrato documentado. Não habilitar I/O, decoder, clocks ou gameplay por inferência.
 >
@@ -349,7 +349,7 @@ A profundidade dos testes e a quantidade de evidências seguem [RISK_PROPORTIONA
 - **Integração incremental obrigatória (regra geral):** assim que uma etapa/fatia estiver resolvida, revisada, com os checks aplicáveis verdes no HEAD final e sem violar gates ou dependências, fazer merge da PR em `main`. Em seguida, atualizar a branch da próxima etapa a partir da nova `main`, abrir/revisar sua PR e repetir o ciclo. Não acumular etapas concluídas em uma PR guarda-chuva.
 - **Exceção R5 da PR #1711 (14/12/2026):** foi supersedida pelo merge autorizado do próprio responsável. O closeout está publicado na `main`; a execução pós-R5 segue G0–G7 e a issue #1712.
 - Como o projeto é solo, não exigir review formal de terceiro nem simular aprovação externa. Cada PR deve receber revisão técnica registrada pelo responsável/assistente, com escopo, findings e disposição, além de checks aplicáveis PASS no SHA exato; se um check obrigatório estiver pendente, falhar ou SKIPPED, não mesclar.
-- Para revisão externa, gerar pacote do SHA exato e registrar escopo, critérios, achados e disposição. Parecer de IA não aprova automaticamente gate nem substitui CI/testes. Nunca fazer merge de gate técnico ainda não aprovado.
+- Revisão externa/terceiros não fazem parte do modelo SOLO: não gerar pacote para auditor externo, não solicitar pareceres, não atribuir reviewers e não aguardar aprovações externas. Emuladores de referência podem ser usados somente como fontes de observação comparativa, conforme evidência necessária.
 - PRs legadas anteriores ao V2 devem ser encerradas ou arquivadas com justificativa, sem misturá-las aos gates V2. Preservar histórico; não fazer merge automático de trabalho legado.
 - Antes de publicar: revisar arquitetura e diff; aplicar `cargo fmt` e Clippy quando houver Rust afetado; verificar `git diff --check`, escopo e filtros de workflow.
 - Vincular resultados ao SHA exato. Classificar PASS, FAIL, BLOCKED ou NOT RUN; SKIPPED não é PASS.
@@ -360,17 +360,13 @@ A profundidade dos testes e a quantidade de evidências seguem [RISK_PROPORTIONA
 - Mudança temporal: invariantes, causalidade, simultaneidade, determinismo e snapshot/restore/replay.
 - Mudança de host: build/testes do host afetado e validação integrada sem contaminar o core.
 - Atualizar filtros de paths dos workflows para executar somente os jobs pertinentes ao conteúdo alterado; não executar testes cruzados sem motivo.
-- Revisão por outras IAs é opcional e depende de disponibilidade de créditos/tokens. Gemini é o padrão para revisões externas solicitadas; não é necessário contratar ou aguardar revisor humano.
+- Revisão por outras IAs, serviços de review e agentes externos é proibida no fluxo operacional SOLO. A auto-revisão técnica é executada pelo único implementador.
 
-## 7. Agentes e paralelização
+## 7. Execução serial SOLO
 
-Em tarefas complexas — refatorações multi-crate, integração de subsistemas, mudanças arquiteturais ou otimização estrutural — usar pelo menos três agentes com escopos independentes, por exemplo:
-1. Core/Backend e contratos;
-2. Frontend/integração ou pesquisa de hardware;
-3. Testes, validação e performance.
+Todo o trabalho do SUN V2 é executado por um único implementador, em sequência serial. Não iniciar subagentes, equipes paralelas, revisores externos ou delegação a terceiros. Separar tarefas por branch/PR e por incrementos técnicos, mas manter autoria, implementação, auto-revisão, testes e disposição dos findings sob a mesma responsabilidade.
 
-Definir interfaces e arquivos de propriedade antes da paralelização. Evitar agentes editando os mesmos arquivos simultaneamente. Consolidar resultados e fazer revisão cruzada. Não criar agentes para mudanças simples ou documentais.
-
+Automação de CI, linters, compiladores, testes e emuladores de referência não são participantes humanos nem revisores; são instrumentos de validação e fontes de evidência.
 ## 8. Performance e qualidade
 
 - Hot paths devem evitar alocações por T-state/instrução/evento sem necessidade demonstrada; otimizações precisam de benchmark A/B válido e equivalência funcional/temporal.
@@ -408,7 +404,7 @@ As ROMs permanecem locais e não devem ser copiadas ou versionadas no repositór
 - **R1 v0.3.22 — APROVADO. R2 v0.3.22 — APROVADO no escopo do oracle independente.** O closeout `docs/temporal-core/R1_V0_3_22_CLOSEOUT.md` registra a revisão do objeto exato, EXIT-01/02/03 = PASS e a resolução de C16. Consulte `docs/temporal-core/R1_TEMPORAL_CONTRACTS.md` para o contrato vigente. R3–R5 e a produção CHRONOS/V2 permanecem sujeitos aos seus gates.
 - `SUN-V2/docs/architecture/V1_BASELINE_EVIDENCE_MATRIX.md` — evidências e limites da baseline.
 - `SUN-V2/docs/architecture/V1_TO_V2_INVENTORY.md` — inventário e política de independência.
-- `SUN-V2/docs/validation/VALIDATION_AND_EXTERNAL_REVIEW_POLICY.md` — política de validação sem hardware físico, uso seletivo de emuladores-oráculo, revisão Gemini e suporte futuro a ports/homebrew/hacks.
+- `SUN-V2/docs/validation/VALIDATION_AND_EXTERNAL_REVIEW_POLICY.md` — política de auto-revisão SOLO, validação sem hardware físico e uso seletivo de emuladores-oráculo.
 - `SUN-V2/docs/architecture/VDP_OBSERVABLE_BOUNDARIES.md` — fronteiras observáveis VDP.
 - `https://www.smspower.org/` — referência técnica central para SMS/SG-1000.
 
@@ -576,24 +572,20 @@ A interface desktop V2 permanece em **Slint**. Login, conta e configurações RA
 
 Referência normativa do escopo: `SUN-V2/docs/integrations/RETROACHIEVEMENTS.md`; acompanhamento: Issue #1619. Esta preparação não altera R0–R5; a implementação de RetroAchievements permanece fora da primeira fatia SMS e deve respeitar a sequência pós-R5, sem liberar operações `BlockUnresolved`.
 
-## 13. Política de revisão externa por fase
+## 13. Auto-revisão e encerramento de fase — modelo SOLO
 
-**Regra mandatória:** inspeção externa não é automática nem requisito padrão de cada gate. Só pode ser considerada **ao final da fase**, depois da conclusão interna, e somente quando houver necessidade técnica material de independência que possa alterar a decisão ou reduzir risco não coberto adequadamente por CI, testes, rastreabilidade e revisão adversarial interna. Não solicitar inspeção externa durante a execução de uma fase nem para substituir trabalho interno incompleto.
+**Regra mandatória:** não existe revisão de terceiros no processo SUN V2. O único implementador executa a revisão adversarial interna, validação, classificação de findings e fechamento da fase. Não solicitar Gemini, Claude, Codex Review, consultores ou qualquer terceiro; não exigir aprovação externa nem manter gates bloqueados aguardando parecer.
 
-1. **Concluir internamente primeiro:** implementar e documentar o escopo permitido da fase; executar revisão adversarial interna, testes discriminantes, CI, benchmarks e rastreabilidade proporcionais ao risco.
-2. **Publicar o resultado da fase:** integrar os artefatos aprovados em `main`, validar os checks obrigatórios e registrar o SHA exato. Não pedir revisão externa de branches temporárias, diffs incompletos ou artefatos não publicados.
-3. **Decidir se a inspeção é necessária:** identificar a questão material específica, a evidência independente que falta e como um parecer poderia mudar a decisão. Se não houver benefício técnico claro, registrar `EXTERNAL REVIEW NOT REQUIRED` e a justificativa no closeout.
-4. **Somente se necessária, preparar o pacote:** listar código, testes, fixtures, corpora, runners, benchmarks, workflows, documentação normativa, matrizes, relatórios e manifestos. Congelar um único SHA e conferir existência, links e acessibilidade. Gerar ZIP completo desse SHA quando a plataforma/revisor não puder navegar no repositório.
-5. **Proteger informações:** excluir ROMs, BIOS, credenciais, segredos e artefatos privados; registrar as exclusões e seus impactos. Não declarar o pacote completo quanto aos itens excluídos.
-6. **Entregar o escopo:** fornecer URL do repositório, SHA completo, caminhos, perguntas, critérios, comandos de reprodução e limitações. Gemini é a opção externa padrão quando a inspeção for necessária; outras IAs podem complementar se houver benefício e disponibilidade.
-7. **Exigir transparência:** o parecer deve declarar SHA efetivamente examinado, arquivos efetivamente lidos, itens inacessíveis, testes/workflows verificados, limites e conclusões sustentadas. Manifesto ou índice não equivale à leitura dos arquivos.
-8. **Classificar acesso incompleto:** se material obrigatório não for recebido/lido, registrar `BLOCKED` ou `INCONCLUSIVE — INSUFFICIENT ACCESS/EVIDENCE`. Ausência de acesso não é defeito técnico nem prova de aprovação/reprovação.
-9. **Manter imutabilidade:** não alterar o SHA auditado durante a rodada. Correções posteriores entram por branch/PR; se afetarem o escopo, publicar novo SHA e reavaliar somente o que mudou materialmente.
-10. **Separar parecer e autoridade:** parecer externo não substitui CI/testes nem aprova gate. A decisão permanece explícita e vinculada ao closeout da fase.
+1. Concluir internamente o escopo autorizado e ler o diff completo contra a base da PR.
+2. Conferir contratos, invariantes, ownership, causalidade, determinismo, superfícies públicas, erros, overflow, falhas parciais e caminhos de bypass.
+3. Executar `git diff --check`, fmt, Clippy `-D warnings`, testes de subsistema/workspace, Release e checks de CI aplicáveis.
+4. Confirmar que cada job obrigatório está agregado ao `quality-gate`; job obrigatório isolado não basta para o status agregado.
+5. Vincular revisão e resultados ao SHA exato. Se o HEAD mudar, repetir checks aplicáveis.
+6. Classificar e dispor cada finding com justificativa e evidência; registrar os limites remanescentes.
+7. Tratar `SKIPPED`, ausente ou pendente como diferente de `PASS`; não integrar com check obrigatório falho, ausente ou SKIPPED.
+8. Registrar `SOLO SELF-REVIEW COMPLETE` somente quando o diff integral foi examinado e os checks aplicáveis PASS no HEAD exato.
 
-**Critério de saída:** a fase pode ser fechada sem revisão externa quando a evidência interna for suficiente e os riscos residuais estiverem explícitos e aceitos. Quando uma inspeção externa for necessária, ela ocorre apenas depois da conclusão interna e publicação do pacote exato. Nunca atrasar a execução de uma fase aguardando uma revisão externa não justificada.
-
-
+Emuladores de referência podem ser executados seletivamente para produzir observações comparativas de comportamento. Eles não revisam a PR, não aprovam decisões e não substituem fontes primárias ou testes.
 ## 14. Estratégia de produto, compatibilidade e emuladores de referência
 
 A estratégia normativa de produto e compatibilidade está em [PRODUCT_AND_COMPATIBILITY_STRATEGY.md](docs/product/PRODUCT_AND_COMPATIBILITY_STRATEGY.md). A pesquisa comparativa deve seguir [REFERENCE_EMULATOR_RESEARCH_POLICY.md](docs/research/REFERENCE_EMULATOR_RESEARCH_POLICY.md), incluindo pinagem de SHA, proveniência, independência e licenças. A primeira auditoria detalhada é [GENESIS_PLUS_GX_TECHNICAL_AUDIT.md](docs/research/GENESIS_PLUS_GX_TECHNICAL_AUDIT.md). A seleção e os resultados de jogos devem ser registrados em [GAME_COMPATIBILITY_MATRIX.md](docs/testing/GAME_COMPATIBILITY_MATRIX.md).
