@@ -5183,6 +5183,134 @@ mod tests {
     }
 
     #[test]
+    fn inc_dec_register_pairs_take_six_tstates_preserve_flags_and_resume_snapshots() {
+        let cases = [
+            (0x03, super::Z80RegisterPair::BC, 0xFFFF, 0x0000),
+            (0x13, super::Z80RegisterPair::DE, 0x00FF, 0x0100),
+            (0x23, super::Z80RegisterPair::HL, 0x8000, 0x8001),
+            (0x33, super::Z80RegisterPair::SP, 0x1234, 0x1235),
+            (0x0B, super::Z80RegisterPair::BC, 0x0000, 0xFFFF),
+            (0x1B, super::Z80RegisterPair::DE, 0x0100, 0x00FF),
+            (0x2B, super::Z80RegisterPair::HL, 0x0001, 0x0000),
+            (0x3B, super::Z80RegisterPair::SP, 0x0000, 0xFFFF),
+        ];
+
+        for (opcode_byte, pair, original, expected) in cases {
+            let mut registers = Z80Registers {
+                pc: 0x2000,
+                ..Z80Registers::default()
+            };
+            registers.write_register_pair(pair, original);
+            let mut uninterrupted = Z80::new_with_architectural_state(
+                registers,
+                Z80ArchitecturalState {
+                    f: 0xD7,
+                    ..Z80ArchitecturalState::synthetic_zeroed()
+                },
+            );
+            let m1_id = uninterrupted.begin_instruction().unwrap();
+            let mut t_states = 0;
+            uninterrupted
+                .complete_m1_tstate(Z80TStateInput::default())
+                .unwrap();
+            t_states += 1;
+            uninterrupted
+                .complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
+                .unwrap();
+            t_states += 1;
+            uninterrupted
+                .complete_m1_tstate(opcode(m1_id, opcode_byte))
+                .unwrap();
+            t_states += 1;
+            uninterrupted
+                .complete_m1_tstate(Z80TStateInput::default())
+                .unwrap();
+            t_states += 1;
+
+            assert_eq!(uninterrupted.registers().read_register_pair(pair), original);
+            assert_eq!(uninterrupted.architectural_state().f, 0xD7);
+            assert_eq!(
+                uninterrupted.next_action().unwrap(),
+                Z80Action::InternalTState {
+                    opcode: opcode_byte,
+                    phase: super::InternalTStatePhase::T5,
+                }
+            );
+
+            let t5_snapshot = uninterrupted.snapshot();
+            let mut resumed = Z80::restore(t5_snapshot).unwrap();
+            assert_eq!(resumed.snapshot(), uninterrupted.snapshot());
+            let mut invalid = t5_snapshot;
+            let Z80ExecutionSnapshot::InternalTState(ref mut state) = invalid.execution else {
+                panic!("expected internal T5 snapshot");
+            };
+            state.result ^= 1;
+            assert_eq!(Z80::restore(invalid), Err(Z80Error::InvalidSnapshot));
+
+            let mut unexpected = memory(2, 0xAA);
+            uninterrupted
+                .complete_internal_tstate(Z80TStateInput::default())
+                .unwrap();
+            t_states += 1;
+            resumed
+                .complete_internal_tstate(Z80TStateInput::default())
+                .unwrap();
+            assert_eq!(resumed.snapshot(), uninterrupted.snapshot());
+            assert_eq!(
+                resumed.next_action().unwrap(),
+                Z80Action::InternalTState {
+                    opcode: opcode_byte,
+                    phase: super::InternalTStatePhase::T6,
+                }
+            );
+            let t6_snapshot = uninterrupted.snapshot();
+            resumed = Z80::restore(t6_snapshot).unwrap();
+            assert_eq!(resumed.next_action(), uninterrupted.next_action());
+
+            unexpected.memory_sample = None;
+            unexpected.io_sample = None;
+            unexpected.io_commit = None;
+            let before_invalid = uninterrupted.snapshot();
+            let mut bad_input = Z80TStateInput::default();
+            bad_input.wait_observation = Some(
+                wait(m1_id, 0, WaitBoundary::T2Falling, false)
+                    .wait_observation
+                    .unwrap(),
+            );
+            assert_eq!(
+                uninterrupted.complete_internal_tstate(bad_input),
+                Err(Z80Error::UnexpectedInput)
+            );
+            assert_eq!(uninterrupted.snapshot(), before_invalid);
+
+            uninterrupted
+                .complete_internal_tstate(Z80TStateInput::default())
+                .unwrap();
+            resumed
+                .complete_internal_tstate(Z80TStateInput::default())
+                .unwrap();
+            t_states += 1;
+
+            assert_eq!(t_states, 6, "opcode {opcode_byte:02X}");
+            assert_eq!(uninterrupted.registers().read_register_pair(pair), expected);
+            assert_eq!(uninterrupted.architectural_state().f, 0xD7);
+            assert_eq!(uninterrupted.registers().pc, 0x2001);
+            assert_eq!(uninterrupted.registers().r, 1);
+            assert_eq!(resumed.snapshot(), uninterrupted.snapshot());
+            assert_eq!(
+                uninterrupted.next_action().unwrap(),
+                Z80Action::InstructionBoundary {
+                    opcode: opcode_byte
+                }
+            );
+            assert_eq!(
+                uninterrupted.acknowledge_instruction_boundary(),
+                Ok(opcode_byte)
+            );
+        }
+    }
+
+    #[test]
     fn register_alu_opcode_matrix_accepts_only_register_sources() {
         for base in [0x80, 0x88, 0x90, 0x98, 0xA0, 0xA8, 0xB0, 0xB8] {
             for source in [0_u8, 1, 2, 3, 4, 5, 7] {
