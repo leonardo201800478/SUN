@@ -564,6 +564,20 @@ impl SmsMachine {
         self.step_tstate_internal(constraints, wait_input, false, false)
     }
 
+    /// Execute the remainder of one already-started instruction through CHRONOS.
+    ///
+    /// Call `begin_instruction` first. This method owns the T-state loop and
+    /// acknowledges the completed instruction boundary. WAIT observations are
+    /// consumed only when the current M1/memory phase explicitly requests one.
+    ///
+    /// A `Stopped` result preserves the CPU continuation. Call this method
+    /// again with updated temporal constraints or additional WAIT observations
+    /// to resume the same instruction. `BlockUnresolved` is returned as a
+    /// stop result; it is never converted into a grant or a fabricated value.
+    ///
+    /// This is a CPU/bus/memory execution helper, not a complete SMS runtime:
+    /// VDP/PSG clocks, production I/O, interrupt delivery and frame generation
+    /// remain outside this method.
     pub fn step_instruction(
         &mut self,
         constraints: AdvanceConstraints,
@@ -1107,6 +1121,7 @@ pub struct SmsCpuRunReport {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Result of the coarse-grained instruction driver.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MachineInstructionOutcome {
     Completed {
