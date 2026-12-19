@@ -74,7 +74,9 @@ Inspection of the decision baseline established:
 - The structured hardware identity carries all nine fields independently.
 - The PSG N02 fixture path is test-only; it is not a production authorization.
 
-Therefore this decision requires **no relaxation or runtime code change**. Do not introduce the seven-field mask into the N02 production resolver, a registry record, a fixture promoted to production, or a default profile. The generic requirement-mask type remains an untrusted selector description; only a reviewed crate-owned record can authorize an operation, and no N02 production record is approved here.
+This PR hardens the central `sun-device-contracts` production resolvers: both production write and read resolution now reject any requirement mask that does not require all nine dimensions, before registry lookup. A focused unit test distinguishes the accepted all-nine requirement from the rejected seven-field proposal. Partial masks remain representable for test fixtures and untrusted selector values, but cannot authorize production I/O.
+
+No production registry entry is added. The generic requirement-mask type remains a selector description, not evidence or authority; only a reviewed crate-owned record can authorize an operation, and no N02 production record is approved here.
 
 Preserve:
 - production `IoRead` and `IoWrite` as `BlockUnresolved`;
