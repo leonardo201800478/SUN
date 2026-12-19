@@ -2038,6 +2038,84 @@ mod tests {
     }
 
     #[test]
+    fn call_ret_round_trip_uses_sms_system_ram_stack_through_chronos() {
+        let mut rom = vec![0; 0x2000];
+        rom[0] = 0xCD;
+        rom[1] = 0x34;
+        rom[2] = 0x12;
+        rom[0x1234] = 0xC9;
+        let initial_flags = 0xA5;
+        let mut machine = synthetic_machine_with_context_and_architectural_state(
+            rom,
+            0,
+            Z80Registers {
+                pc: 0,
+                r: 0x80,
+                a: 0x5A,
+                bc: 0x1234,
+                de: 0x5678,
+                hl: 0x9ABC,
+                sp: 0xD000,
+                ..Z80Registers::default()
+            },
+            context(),
+            Z80ArchitecturalState {
+                f: initial_flags,
+                ..Z80ArchitecturalState::synthetic_zeroed()
+            },
+        );
+
+        machine.begin_instruction().unwrap();
+        for _ in 0..17 {
+            assert!(matches!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::TStateCompleted { .. }
+            ));
+        }
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(17));
+        assert_eq!(machine.bridge().cpu().registers().pc, 0x1234);
+        assert_eq!(machine.bridge().cpu().registers().sp, 0xCFFE);
+        assert_eq!(
+            machine.bridge().cpu().architectural_state().f,
+            initial_flags
+        );
+        assert_eq!(
+            fixture_step_supported(&mut machine),
+            MachineStepOutcome::InstructionBoundary { opcode: 0xCD }
+        );
+        assert_eq!(machine.acknowledge_instruction_boundary(), Ok(0xCD));
+
+        machine.begin_instruction().unwrap();
+        for _ in 0..10 {
+            assert!(matches!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::TStateCompleted { .. }
+            ));
+        }
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(27));
+        assert_eq!(machine.bridge().cpu().registers().pc, 0x0003);
+        assert_eq!(machine.bridge().cpu().registers().sp, 0xD000);
+        assert_eq!(machine.bridge().cpu().registers().a, 0x5A);
+        assert_eq!(machine.bridge().cpu().registers().bc, 0x1234);
+        assert_eq!(machine.bridge().cpu().registers().de, 0x5678);
+        assert_eq!(machine.bridge().cpu().registers().hl, 0x9ABC);
+        assert_eq!(machine.bridge().cpu().registers().r, 0x82);
+        assert_eq!(
+            machine.bridge().cpu().architectural_state().f,
+            initial_flags
+        );
+        assert_eq!(
+            fixture_step_supported(&mut machine),
+            MachineStepOutcome::InstructionBoundary { opcode: 0xC9 }
+        );
+        assert_eq!(machine.acknowledge_instruction_boundary(), Ok(0xC9));
+
+        let adapter = machine.bridge().adapter().snapshot();
+        assert_eq!(adapter.pending_key, None);
+        assert_eq!(adapter.terminal_through, Some(7));
+    }
+
+    #[test]
     fn jp_hl_completes_one_m1_through_chronos_without_operand_bus_cycle() {
         let initial_flags = 0xD7;
         for target in [0x0000, 0x1234, 0xFFFF] {
