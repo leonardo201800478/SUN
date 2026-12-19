@@ -4226,7 +4226,10 @@ mod tests {
                 asserted: false,
             })
         };
-        assert_eq!(first.bridge().cpu().snapshot(), replay.bridge().cpu().snapshot());
+        assert_eq!(
+            first.bridge().cpu().snapshot(),
+            replay.bridge().cpu().snapshot()
+        );
         assert_eq!(
             first.bridge().adapter().snapshot(),
             replay.bridge().adapter().snapshot()
@@ -4234,7 +4237,9 @@ mod tests {
         let constraints = AdvanceConstraints::new(MachineTime::from_ticks(64));
 
         let first_report = first.run_cpu_until(constraints, 128, wait_fixture).unwrap();
-        let replay_report = replay.run_cpu_until(constraints, 128, wait_fixture).unwrap();
+        let replay_report = replay
+            .run_cpu_until(constraints, 128, wait_fixture)
+            .unwrap();
 
         assert_eq!(first_report, replay_report);
         assert_eq!(first_report.start_time, MachineTime::ZERO);
@@ -4265,5 +4270,4 @@ mod tests {
         assert_eq!(first.vdp().snapshot(), replay.vdp().snapshot());
         assert_eq!(first.psg().snapshot(), replay.psg().snapshot());
     }
-
 }
