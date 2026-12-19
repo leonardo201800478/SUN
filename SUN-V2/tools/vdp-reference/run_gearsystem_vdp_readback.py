@@ -244,7 +244,7 @@ def capture_trace(client: McpStdio):
     if "start" in props:
         args["start"] = -5000
     if "count" in props:
-        args["count"] = 5000
+        args["count"] = 1000
     try:
         return unpack_result(client.call("get_trace_log", args))
     except Exception as exc:
