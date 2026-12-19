@@ -4441,4 +4441,103 @@ mod tests {
         assert_eq!(machine.vdp().snapshot(), vdp_before);
         assert_eq!(machine.psg().snapshot(), psg_before);
     }
+
+    #[test]
+    fn swl_04_jp_cc_waits_at_both_operand_reads_through_chronos() {
+        let initial_flags = 0xA5; // Z clear: JP NZ is taken.
+        let mut machine = synthetic_machine_with_context_and_architectural_state(
+            vec![0xC2, 0x78, 0x56], // JP NZ,5678
+            0,
+            Z80Registers {
+                pc: 0,
+                r: 0x80,
+                ..Z80Registers::default()
+            },
+            context(),
+            Z80ArchitecturalState {
+                f: initial_flags,
+                ..Z80ArchitecturalState::synthetic_zeroed()
+            },
+        );
+        let vdp_before = machine.vdp().snapshot();
+        let psg_before = machine.psg().snapshot();
+        machine.begin_instruction().unwrap();
+
+        let mut read_ids = [None, None];
+        let mut wait_asserted_for = None;
+        let mut wait_assertions = 0;
+        let mut completed = false;
+
+        for _ in 0..32 {
+            let action = machine.bridge().cpu().next_action().unwrap();
+            let wait_input = match action {
+                Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+                    source: WaitSource::Fixture,
+                    asserted: false,
+                }),
+                Z80Action::MemoryRead(pins) => {
+                    if read_ids[0].is_none() {
+                        read_ids[0] = Some(pins.transaction_id);
+                    } else if read_ids[0] != Some(pins.transaction_id)
+                        && read_ids[1].is_none()
+                    {
+                        read_ids[1] = Some(pins.transaction_id);
+                    }
+
+                    if pins.wait_sample {
+                        if wait_asserted_for == Some(pins.transaction_id) {
+                            wait_asserted_for = None;
+                            Some(WaitSampleInput {
+                                source: WaitSource::Fixture,
+                                asserted: false,
+                            })
+                        } else {
+                            wait_asserted_for = Some(pins.transaction_id);
+                            wait_assertions += 1;
+                            Some(WaitSampleInput {
+                                source: WaitSource::Fixture,
+                                asserted: true,
+                            })
+                        }
+                    } else {
+                        None
+                    }
+                }
+                _ => None,
+            };
+
+            match machine
+                .step_tstate(
+                    AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                    wait_input,
+                )
+                .unwrap()
+            {
+                MachineStepOutcome::TStateCompleted { .. } => {}
+                MachineStepOutcome::InstructionBoundary { opcode } => {
+                    assert_eq!(opcode, 0xC2);
+                    assert_eq!(machine.acknowledge_instruction_boundary(), Ok(0xC2));
+                    completed = true;
+                    break;
+                }
+                other => panic!("JP NZ WAIT integration stopped unexpectedly: {other:?}"),
+            }
+        }
+
+        assert!(completed, "JP NZ did not reach its instruction boundary");
+        assert_eq!(read_ids[0].is_some(), true);
+        assert_eq!(read_ids[1].is_some(), true);
+        assert_ne!(read_ids[0], read_ids[1]);
+        assert_eq!(wait_assertions, 2);
+        assert_eq!(wait_asserted_for, None);
+
+        let registers = machine.bridge().cpu().registers();
+        assert_eq!(registers.pc, 0x5678);
+        assert_eq!(registers.r, 0x81);
+        assert_eq!(machine.bridge().cpu().architectural_state().f, initial_flags);
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(12));
+        assert_eq!(machine.vdp().snapshot(), vdp_before);
+        assert_eq!(machine.psg().snapshot(), psg_before);
+    }
+
 }
