@@ -6,9 +6,9 @@
 //! The deterministic defaults are synthetic fixture values, not a claim about
 //! physical Z80 or SMS power-on/reset contents.
 
-/// Version 10 adds conditional relative-jump continuation state and opcode identity.
-/// Versions 1 through 9 are rejected; no migration is defined.
-pub const Z80_SNAPSHOT_VERSION: u16 = 10;
+/// Version 11 adds resumable DJNZ pre-displacement and taken-branch continuations.
+/// Versions 1 through 10 are rejected; no migration is defined.
+pub const Z80_SNAPSHOT_VERSION: u16 = 11;
 
 /// The three documented Z80 interrupt modes.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
