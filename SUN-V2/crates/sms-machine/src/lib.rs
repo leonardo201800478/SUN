@@ -3896,6 +3896,4 @@ mod tests {
                 asserted: false,
             })
         );
-    }
-
-}
+  }
