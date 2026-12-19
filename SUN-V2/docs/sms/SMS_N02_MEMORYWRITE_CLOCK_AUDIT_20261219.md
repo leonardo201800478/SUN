@@ -63,7 +63,7 @@ The rendezvous is not a physical edge. Do not rename it T3, /WR deassertion, lat
 - ADR #1793 accepted Option C: sun-device-contracts owns I/O operation contracts/admission; CHRONOS remains temporal authority; sun-sms-machine resolves against its active context.
 - PR #1794 implemented exact profile/software-model/hardware selector binding and runtime owner_id + generation identity. Owner and generation are distinct; the context is move-only and consumed by one machine instance.
 - SmsMachine::resolve_io_write_authorization currently requires all nine hardware identity dimensions.
-- PRODUCTION_READ_REGISTRY and PRODUCTION_WRITE_REGISTRY remain empty.
+- PRODUCTION_READ_REGISTRY and PRODUCTION_REGISTRY remain empty.
 - Production IoRead and IoWrite remain BlockUnresolved.
 
 PR #1802 (HEAD 5f1c829b2131962747a57a2922856d3ce2e53141) proposes, but does not implement or accept, the operation-local mask:
