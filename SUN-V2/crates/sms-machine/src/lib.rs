@@ -2153,6 +2153,93 @@ mod tests {
     }
 
     #[test]
+    fn adc_sbc_hl_register_pairs_advance_chronos_without_opening_bus_transactions() {
+        let cases = [
+            (0x4A, Z80Registers { hl: 0x0FFF, bc: 0x0000, ..Z80Registers::default() }, 0x1000, 0x29, 0x38),
+            (0x5A, Z80Registers { hl: 0x7FFF, de: 0x0000, ..Z80Registers::default() }, 0x8000, 0x29, 0xBC),
+            (0x6A, Z80Registers { hl: 0xFFFF, ..Z80Registers::default() }, 0xFFFF, 0x29, 0xB9),
+            (0x7A, Z80Registers { hl: 0x0000, sp: 0xFFFF, ..Z80Registers::default() }, 0xFFFF, 0x28, 0xA8),
+            (0x42, Z80Registers { hl: 0x1000, bc: 0x0000, ..Z80Registers::default() }, 0x0FFF, 0x29, 0x3A),
+            (0x52, Z80Registers { hl: 0x8000, de: 0x7FFF, ..Z80Registers::default() }, 0x0000, 0x29, 0x7E),
+            (0x62, Z80Registers { hl: 0x0000, ..Z80Registers::default() }, 0xFFFF, 0x29, 0xBB),
+            (0x72, Z80Registers { hl: 0x7FFF, sp: 0xFFFF, ..Z80Registers::default() }, 0x8000, 0x28, 0xAF),
+        ];
+
+        for (opcode, registers, expected_hl, initial_flags, expected_flags) in cases {
+            let mut machine = synthetic_machine_with_context_and_architectural_state(
+                vec![0xED, opcode],
+                0,
+                registers,
+                context(),
+                Z80ArchitecturalState {
+                    f: initial_flags,
+                    ..Z80ArchitecturalState::synthetic_zeroed()
+                },
+            );
+            machine.begin_instruction().unwrap();
+
+            for _ in 0..8 {
+                assert!(matches!(
+                    fixture_step_supported(&mut machine),
+                    MachineStepOutcome::TStateCompleted { .. }
+                ), "opcode={opcode:#04X}");
+            }
+
+            assert_eq!(machine.current_time(), MachineTime::from_ticks(8));
+            assert_eq!(machine.bridge().cpu().registers().hl, registers.hl);
+            assert_eq!(machine.bridge().cpu().architectural_state().f, initial_flags);
+            assert_eq!(machine.bridge().adapter().snapshot().pending_key, None);
+            let terminal_before_internal = machine.bridge().adapter().snapshot().terminal_through;
+
+            for phase in [
+                sun_z80_core::InternalTStatePhase::T5,
+                sun_z80_core::InternalTStatePhase::T6,
+                sun_z80_core::InternalTStatePhase::T7,
+                sun_z80_core::InternalTStatePhase::T8,
+                sun_z80_core::InternalTStatePhase::T9,
+                sun_z80_core::InternalTStatePhase::T10,
+                sun_z80_core::InternalTStatePhase::T11,
+            ] {
+                assert_eq!(
+                    machine.bridge().cpu().next_action().unwrap(),
+                    Z80Action::InternalTState { opcode, phase }
+                );
+                assert!(matches!(
+                    fixture_step_supported(&mut machine),
+                    MachineStepOutcome::TStateCompleted {
+                        action: Z80Action::InternalTState {
+                            opcode: action_opcode,
+                            phase: action_phase
+                        },
+                        ..
+                    } if action_opcode == opcode && action_phase == phase
+                ));
+                assert_eq!(machine.bridge().adapter().snapshot().pending_key, None);
+                assert_eq!(
+                    machine.bridge().adapter().snapshot().terminal_through,
+                    terminal_before_internal
+                );
+            }
+
+            assert_eq!(machine.current_time(), MachineTime::from_ticks(15));
+            assert_eq!(machine.bridge().cpu().registers().hl, expected_hl);
+            assert_eq!(machine.bridge().cpu().registers().pc, 2);
+            assert_eq!(machine.bridge().cpu().registers().r, 2);
+            assert_eq!(
+                machine.bridge().cpu().architectural_state().f,
+                expected_flags,
+                "opcode={opcode:#04X}"
+            );
+            assert_eq!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::InstructionBoundary { opcode }
+            );
+            assert_eq!(machine.acknowledge_instruction_boundary(), Ok(opcode));
+            assert_eq!(machine.bridge().adapter().snapshot().pending_key, None);
+        }
+    }
+
+    #[test]
     fn add_hl_register_pairs_advance_chronos_without_opening_bus_transactions() {
         let cases = [
             (
