@@ -1,7 +1,7 @@
 # VDP-W03/W04/W05 — pinned internal trace protocol
 
 **Date:** 2026-12-19
-**Status:** Mesen2 and ares runtime PASS in PR workflow; MAME instrumented runtime build/execution added and pending CI
+**Status:** Mesen2 and ares runtime previously PASS on the earlier PR HEAD; Gearsystem 3.9.28 prebuilt runtime replaces the MAME build after that SMS-only compile exceeded the bounded attempt. Gearsystem CI result is pending on the updated PR HEAD.
 **Baseline:** SUN `main` = `29d35ccc954a792c5cc99c3ec109efb8fec1a68d`
 **Scope:** disposable reference instrumentation only. No SUN production VDP, bus, CHRONOS, registry, clock, renderer or gate changes.
 
@@ -24,8 +24,8 @@ These are implementation traces. They do not identify a physical 315-5124 SAMPLE
 | Reference | Revision | Instrumentation target | Status |
 |---|---|---|---|
 | Mesen2 2.1.1 | `SourMesen/Mesen2@b9fa69ddc6d0a331fb103fdb5eef6904305703c2` | `Core/SMS/SmsVdp.cpp` | Exact-anchor instrumenter added; workflow builds and executes the instrumented binary |
-| MAME | `mamedev/mame@20d278a27f121c8ef0ca561622267775fa9cab9d` | `src/devices/video/315_5124.cpp` | Exact-anchor instrumenter plus SMS1-only runtime build/runner added; results pending CI |
-| ares v148 | `ares-emulator/ares@0aafd85789215e84e1e43415c07d4c88461b7899` | Existing I/O callback trace | Existing third-reference callback/readback harness; not a substitute for MAME internal-state tracing |
+| ares v148 | `ares-emulator/ares@0aafd85789215e84e1e43415c07d4c88461b7899` | Existing I/O callback trace | Pinned callback/readback harness |
+| Gearsystem 3.9.28 | `drhelius/Gearsystem@7191b4357f31cc113c3a898c6880e65e04ce9cd8` | Native MCP trace filters and memory inspection | Prebuilt Ubuntu 26.04 x64 binary; no local source build required |
 
 Instrumenters require the exact checked-out commit and fail if any expected source anchor is absent or ambiguous. All modifications occur in disposable CI checkouts and must never be copied into SUN production source.
 
@@ -53,17 +53,9 @@ The instrumenter emits CSV rows for:
 
 Coordinates are Mesen2's internal VDP cycle and scanline. The pinned source initializes scanline from a pseudo-random value in its SMS initialization path when the no-BIOS path is used; therefore raw cycle/scanline equality across cold starts is not a valid universal acceptance condition. The runner records each raw trace hash and separately reports whether the event/state structure matches after excluding those coordinates. Neither coordinate is converted into SUN machine time or physical chip phases.
 
-### MAME
+### Gearsystem
 
-The instrumenter emits CSV rows for:
-
-- `control_write.enter` / `control_write.exit`;
-- `data_write.enter`, `data_write.memory_return`, `data_write.address_incremented`;
-- `write_memory.enter`, `memory.vram.applied`, `memory.cram.applied`, `write_memory.buffer_loaded`;
-- `data_read.enter` / `data_read.exit`;
-- `status_read.sampled` / `status_read.cleared`.
-
-Coordinates are MAME screen frame/vertical/horizontal positions. They are implementation scheduling coordinates, not measured hardware timing.
+The runner starts the pinned prebuilt executable with headless MCP stdio, loads each generated diagnostic ROM paused, enables native trace capture, steps two complete frames, reads the RAM window containing the ROM's IN results, and retrieves VDP/I/O trace entries. The trace filters are limited to software-visible/internal-model streams such as `io.control`, `io.counters`, `vdp.registers`, `vdp.status`, `vdp.data` and `vdp.state`. The runner records the binary SHA-256 and actual media/VDP status returned by the tool interface. These are Gearsystem observations, not physical timing.
 
 ## 5. Evidence handling
 
@@ -86,6 +78,6 @@ A runtime result is eligible for review only when its artifact records:
 - complete raw trace and readback, without dropping or reordering events;
 - per-run reproducibility checks and explicit error status.
 
-The PR workflow now builds a disposable SMS1-only MAME binary from the pinned source with the VDP instrumented, then runs the same generated ROM fixtures using MAME's Lua autoboot/readback interface. This is a software-model run, not a physical hardware oracle. Until the new job and three-reference comparison pass on the final PR HEAD, MAME runtime status remains PENDING. The previous Mesen2 and ares runs passed their applicable runtime steps on HEAD `3d7f96028298569e35f6171d5d4b5cd21babd2f6`; the ares build steps were skipped due to a validated cached binary, but its fixture runtime step executed.
+The SMS-only MAME build remained IN_PROGRESS beyond the bounded compile window and was removed from the critical path; it is not counted as PASS or as a reference result. The updated workflow downloads the official Gearsystem 3.9.28 Ubuntu 26.04 x64 release and uses its headless MCP interface instead of compiling another emulator. Mesen2 and ares previously passed their applicable runtime steps on an earlier PR HEAD; those results do not transfer to the updated HEAD. The updated three-reference workflow must complete on the exact new HEAD before any reference-harness PASS is claimed.
 
 No result from this protocol authorizes production VDP I/O, clock composition, display-phase assumptions, physical edges, or gate promotion. VDP-SNAP01 external differential and composed exactly-once replay remain NOT IMPLEMENTED.
