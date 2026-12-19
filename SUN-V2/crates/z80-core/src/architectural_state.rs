@@ -6,9 +6,9 @@
 //! The deterministic defaults are synthetic fixture values, not a claim about
 //! physical Z80 or SMS power-on/reset contents.
 
-/// Version 11 adds resumable DJNZ pre-displacement and taken-branch continuations.
-/// Versions 1 through 10 are rejected; no migration is defined.
-pub const Z80_SNAPSHOT_VERSION: u16 = 11;
+/// Version 12 adds resumable ADC/SBC HL,ss arithmetic continuations.
+/// Versions 1 through 11 are rejected; no migration is defined.
+pub const Z80_SNAPSHOT_VERSION: u16 = 12;
 
 /// The three documented Z80 interrupt modes.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
