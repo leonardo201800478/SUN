@@ -63,6 +63,8 @@ The tests validate the SMS header/checksum, deterministic ROM bytes, manifest ha
 The current `vram-back-to-back` fixture reloads BC (10T), loads A (7T), then executes OUT (C),A (12T). Its OUT start-to-start interval is 29 T-states; 17 T-states separate the previous OUT end from the next OUT start. It is not a minimum-possible Z80 OUT cadence and does not synchronize to active display. Keep this baseline unchanged. Follow-up cadence variants must separately identify the Sega Mark III manual's 16T blanking / 29T active-video intervals and any below-limit stress stimulus, with controlled VDP display state and phase. Do not infer a physical 315-5124 COMMIT edge from access-rate success or corruption.
 
 
+See [VDP-W03/W04/W05 internal trace protocol](../../docs/sms/VDP_W03_W04_W05_INTERNAL_TRACE_PROTOCOL_20261219.md) for the event contract, pinned revisions and current runtime limitations.
+
 ## Disposable reference instrumentation
 
 The pinned-source instrumenters are intentionally separate from SUN production code:
