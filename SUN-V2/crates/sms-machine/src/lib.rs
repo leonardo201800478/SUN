@@ -254,6 +254,7 @@ pub struct SmsMachine {
     memory: SmsMemory,
     vdp: SmsVdp,
     psg: SmsPsg,
+    active_instruction_id: Option<u64>,
     wait_sample_cursor: Option<WaitSampleCursor>,
     #[cfg(test)]
     io_commit_authorization: Option<IoCommitAuthorization>,
@@ -312,6 +313,7 @@ impl SmsMachine {
             memory,
             vdp,
             psg,
+            active_instruction_id: None,
             wait_sample_cursor: None,
             #[cfg(test)]
             io_commit_authorization: None,
@@ -355,15 +357,174 @@ impl SmsMachine {
     }
 
     pub fn begin_instruction(&mut self) -> Result<u64, SmsMachineError> {
-        self.bridge
+        let instruction_id = self
+            .bridge
             .begin_instruction()
-            .map_err(SmsMachineError::Bridge)
+            .map_err(SmsMachineError::Bridge)?;
+        self.active_instruction_id = Some(instruction_id);
+        Ok(instruction_id)
     }
 
     pub fn acknowledge_instruction_boundary(&mut self) -> Result<u8, SmsMachineError> {
-        self.bridge
+        let opcode = self
+            .bridge
             .acknowledge_instruction_boundary()
-            .map_err(SmsMachineError::Bridge)
+            .map_err(SmsMachineError::Bridge)?;
+        self.active_instruction_id = None;
+        Ok(opcode)
+    }
+
+    /// Run the supported CPU/bus/memory path up to a CHRONOS constraint or a
+    /// caller-supplied T-state safety budget.
+    ///
+    /// This is a backend execution primitive, not a GUI timing API. It owns
+    /// instruction begin/boundary acknowledgement and can resume an instruction
+    /// left open by a prior horizon, budget, or BlockUnresolved stop. WAIT samples
+    /// are supplied explicitly by the caller; missing samples remain unresolved.
+    ///
+    /// This method advances only the Z80 through CHRONOS and the currently
+    /// authorized memory path. It does not decode production I/O, advance VDP/PSG
+    /// clocks, produce a frame or PCM, or establish gameplay compatibility.
+    pub fn run_cpu_until<F>(
+        &mut self,
+        constraints: AdvanceConstraints,
+        max_tstates: u64,
+        mut wait_sample_provider: F,
+    ) -> Result<SmsCpuRunReport, SmsMachineError>
+    where
+        F: FnMut(Z80Action) -> Option<WaitSampleInput>,
+    {
+        let start_time = self.current_time();
+        let mut tstates_completed = 0_u64;
+        let mut instructions_completed = 0_u64;
+        let finish = |machine: &Self,
+                      tstates_completed,
+                      instructions_completed,
+                      stop_reason| SmsCpuRunReport {
+            start_time,
+            end_time: machine.current_time(),
+            tstates_completed,
+            instructions_completed,
+            active_instruction_id: machine.active_instruction_id,
+            stop_reason,
+        };
+
+        if max_tstates == 0 {
+            return Ok(finish(
+                self,
+                tstates_completed,
+                instructions_completed,
+                SmsCpuRunStopReason::TStateBudgetExhausted {
+                    at: self.current_time(),
+                },
+            ));
+        }
+
+        if self.active_instruction_id.is_none() {
+            self.begin_instruction()?;
+        }
+
+        loop {
+            let action = self
+                .bridge
+                .cpu()
+                .next_action()
+                .map_err(|error| SmsMachineError::Bridge(BridgeError::Z80(error)))?;
+
+            if matches!(action, Z80Action::InstructionBoundary { .. }) {
+                self.acknowledge_instruction_boundary()?;
+                instructions_completed = instructions_completed.saturating_add(1);
+                if tstates_completed >= max_tstates {
+                    return Ok(finish(
+                        self,
+                        tstates_completed,
+                        instructions_completed,
+                        SmsCpuRunStopReason::TStateBudgetExhausted {
+                            at: self.current_time(),
+                        },
+                    ));
+                }
+                self.begin_instruction()?;
+                continue;
+            }
+
+            if tstates_completed >= max_tstates {
+                return Ok(finish(
+                    self,
+                    tstates_completed,
+                    instructions_completed,
+                    SmsCpuRunStopReason::TStateBudgetExhausted {
+                        at: self.current_time(),
+                    },
+                ));
+            }
+
+            let wait_input = match action {
+                Z80Action::M1(pins) if pins.wait_sample => wait_sample_provider(action),
+                Z80Action::MemoryRead(pins) if pins.wait_sample => {
+                    wait_sample_provider(action)
+                }
+                Z80Action::MemoryWrite(pins) if pins.wait_sample => {
+                    wait_sample_provider(action)
+                }
+                // Production I/O remains BlockUnresolved before any WAIT sample
+                // or device grant is accepted.
+                _ => None,
+            };
+
+            match self.step_tstate(constraints, wait_input)? {
+                MachineStepOutcome::TStateCompleted { .. } => {
+                    tstates_completed = tstates_completed.saturating_add(1);
+                }
+                MachineStepOutcome::InstructionBoundary { .. } => {
+                    self.acknowledge_instruction_boundary()?;
+                    instructions_completed = instructions_completed.saturating_add(1);
+                    if tstates_completed >= max_tstates {
+                        return Ok(finish(
+                            self,
+                            tstates_completed,
+                            instructions_completed,
+                            SmsCpuRunStopReason::TStateBudgetExhausted {
+                                at: self.current_time(),
+                            },
+                        ));
+                    }
+                    self.begin_instruction()?;
+                }
+                MachineStepOutcome::StoppedAtHorizon { at } => {
+                    return Ok(finish(
+                        self,
+                        tstates_completed,
+                        instructions_completed,
+                        SmsCpuRunStopReason::SafeHorizonReached { at },
+                    ));
+                }
+                MachineStepOutcome::StoppedAtBoundary { at, plan } => {
+                    return Ok(finish(
+                        self,
+                        tstates_completed,
+                        instructions_completed,
+                        SmsCpuRunStopReason::TemporalBoundary { at, plan },
+                    ));
+                }
+                MachineStepOutcome::StoppedAtEndpoint { at, plan } => {
+                    return Ok(finish(
+                        self,
+                        tstates_completed,
+                        instructions_completed,
+                        SmsCpuRunStopReason::TemporalEndpoint { at, plan },
+                    ));
+                }
+                MachineStepOutcome::BlockUnresolved { reason } => {
+                    return Ok(finish(
+                        self,
+                        tstates_completed,
+                        instructions_completed,
+                        SmsCpuRunStopReason::BlockUnresolved { reason },
+                    ));
+                }
+            }
+        }
     }
 
     /// Execute a supported Z80 T-state through the existing CHRONOS bridge.
@@ -837,6 +998,28 @@ pub enum MachineStepOutcome {
     StoppedAtBoundary { at: MachineTime, plan: AdvancePlan },
     StoppedAtEndpoint { at: MachineTime, plan: AdvancePlan },
     BlockUnresolved { reason: MachineStepBlockReason },
+}
+
+/// Stop reason for the bounded CPU-only execution loop.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SmsCpuRunStopReason {
+    SafeHorizonReached { at: MachineTime },
+    TemporalBoundary { at: MachineTime, plan: AdvancePlan },
+    TemporalEndpoint { at: MachineTime, plan: AdvancePlan },
+    BlockUnresolved { reason: MachineStepBlockReason },
+    TStateBudgetExhausted { at: MachineTime },
+}
+
+/// Result of one bounded CPU-only run. T-state counts are grants actually
+/// completed by CHRONOS, not predicted instruction timings.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SmsCpuRunReport {
+    pub start_time: MachineTime,
+    pub end_time: MachineTime,
+    pub tstates_completed: u64,
+    pub instructions_completed: u64,
+    pub active_instruction_id: Option<u64>,
+    pub stop_reason: SmsCpuRunStopReason,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -3467,4 +3650,159 @@ mod tests {
 
         assert_eq!(machine.bridge().cpu().architectural_state(), state);
     }
+
+    #[test]
+    fn cpu_run_loop_executes_supported_program_and_is_chunk_invariant() {
+        fn diagnostic_rom() -> Vec<u8> {
+            let mut rom = vec![0; 0x2000];
+            rom[0x0000..0x0003].copy_from_slice(&[0xCD, 0x10, 0x00]); // CALL 0010
+            rom[0x0003..0x0005].copy_from_slice(&[0x18, 0xFE]); // JR -2
+            rom[0x0010..0x0012].copy_from_slice(&[0x77, 0xC9]); // LD (HL),A; RET
+            rom
+        }
+
+        fn machine() -> SmsMachine {
+            synthetic_machine_with(
+                diagnostic_rom(),
+                0,
+                Z80Registers {
+                    a: 0xA5,
+                    h: 0xC0,
+                    l: 0x00,
+                    sp: 0xD000,
+                    ..Z80Registers::default()
+                },
+            )
+        }
+
+        let mut single = machine();
+        let mut chunked = machine();
+        let single_vdp = single.vdp().snapshot();
+        let single_psg = single.psg().snapshot();
+        let wait_fixture = |_: Z80Action| {
+            Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            })
+        };
+
+        let single_report = single
+            .run_cpu_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(64)),
+                128,
+                wait_fixture,
+            )
+            .unwrap();
+
+        let first_chunk = chunked
+            .run_cpu_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(32)),
+                128,
+                wait_fixture,
+            )
+            .unwrap();
+        let second_chunk = chunked
+            .run_cpu_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(64)),
+                128,
+                wait_fixture,
+            )
+            .unwrap();
+
+        assert_eq!(single_report.start_time, MachineTime::ZERO);
+        assert_eq!(single_report.end_time, MachineTime::from_ticks(64));
+        assert_eq!(single_report.tstates_completed, 64);
+        assert!(single_report.instructions_completed >= 5);
+        assert!(matches!(
+            single_report.stop_reason,
+            SmsCpuRunStopReason::SafeHorizonReached { at }
+                if at == MachineTime::from_ticks(64)
+        ));
+
+        assert_eq!(first_chunk.end_time, MachineTime::from_ticks(32));
+        assert_eq!(second_chunk.end_time, MachineTime::from_ticks(64));
+        assert_eq!(
+            first_chunk.tstates_completed + second_chunk.tstates_completed,
+            single_report.tstates_completed
+        );
+        assert_eq!(
+            first_chunk.instructions_completed + second_chunk.instructions_completed,
+            single_report.instructions_completed
+        );
+
+        assert_eq!(
+            single.bridge().cpu().snapshot(),
+            chunked.bridge().cpu().snapshot()
+        );
+        assert_eq!(
+            single.bridge().adapter().snapshot(),
+            chunked.bridge().adapter().snapshot()
+        );
+        assert_eq!(single.current_time(), chunked.current_time());
+        for address in [0xC000, 0xCFFE, 0xCFFF] {
+            assert_eq!(single.memory().read(address), chunked.memory().read(address));
+        }
+        assert_eq!(single.memory().read(0xC000), BusRead::Driven(0xA5));
+        assert_eq!(single.memory().read(0xCFFE), BusRead::Driven(0x03));
+        assert_eq!(single.memory().read(0xCFFF), BusRead::Driven(0x00));
+        assert_eq!(single.bridge().cpu().registers().sp, 0xD000);
+
+        // The CPU-only runner must not silently advance device clocks.
+        assert_eq!(single.vdp().snapshot(), single_vdp);
+        assert_eq!(single.psg().snapshot(), single_psg);
+        assert_eq!(single.vdp().snapshot(), chunked.vdp().snapshot());
+        assert_eq!(single.psg().snapshot(), chunked.psg().snapshot());
+    }
+
+    #[test]
+    fn cpu_run_loop_preserves_block_unresolved_for_production_io() {
+        let mut rom = vec![0; 0x2000];
+        rom[0x0000..0x0002].copy_from_slice(&[0xED, 0x41]); // OUT (C),B
+        let mut machine = synthetic_machine_with(
+            rom,
+            0,
+            Z80Registers {
+                a: 0x90,
+                b: 0x9F,
+                c: 0x7E,
+                sp: 0xD000,
+                ..Z80Registers::default()
+            },
+        );
+        let before_vdp = machine.vdp().snapshot();
+        let before_psg = machine.psg().snapshot();
+
+        let report = machine
+            .run_cpu_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                64,
+                |action| match action {
+                    Z80Action::M1(_) => Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    }),
+                    _ => None,
+                },
+            )
+            .unwrap();
+
+        assert_eq!(report.tstates_completed, 8);
+        assert_eq!(report.instructions_completed, 0);
+        assert_eq!(report.end_time, MachineTime::from_ticks(8));
+        assert!(matches!(
+            report.stop_reason,
+            SmsCpuRunStopReason::BlockUnresolved {
+                reason: MachineStepBlockReason::IoWriteAuthorizationMissing
+            }
+        ));
+        assert!(report.active_instruction_id.is_some());
+        assert!(matches!(
+            machine.bridge().cpu().next_action().unwrap(),
+            Z80Action::IoWrite(pins)
+                if pins.port_address == 0x9F7E && pins.data == 0x9F
+        ));
+        assert_eq!(machine.vdp().snapshot(), before_vdp);
+        assert_eq!(machine.psg().snapshot(), before_psg);
+    }
+
 }
