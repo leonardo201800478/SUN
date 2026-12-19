@@ -3011,6 +3011,46 @@ impl Z80 {
     /// Complete one CPU-local internal T-state. No bus token, WAIT sample, or
     /// device transaction is accepted for this obligation.
     pub fn complete_internal_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
+        if let Execution::PushPreWrite(state) = self.execution {
+            if input != Z80TStateInput::default() {
+                return Err(Z80Error::UnexpectedInput);
+            }
+            let write_transaction_id = state
+                .transaction_id
+                .checked_add(1)
+                .ok_or(Z80Error::RequestIdExhausted)?;
+            if state.transaction_id.checked_add(2) != Some(self.next_transaction_id)
+                || write_transaction_id.checked_add(1) != Some(self.next_transaction_id)
+                || state.opcode != state.pair.push_opcode()
+                || self.registers.pc != state.instruction_address.wrapping_add(1)
+                || self.registers.sp != state.original_sp
+                || read_stack_pair(&self.registers, &self.architectural_state, state.pair)
+                    != state.pair_value
+                || self.architectural_state.f != state.previous_flags
+                || self.registers.r != state.refresh_after_m1
+            {
+                return Err(Z80Error::InvalidSnapshot);
+            }
+            let stack_address = state.original_sp.wrapping_sub(1);
+            self.registers.sp = stack_address;
+            self.execution = Execution::MemoryWrite(MemoryWriteState {
+                transaction_id: write_transaction_id,
+                address: stack_address,
+                data: (state.pair_value >> 8) as u8,
+                phase: MemoryWritePhase::T1,
+                purpose: MemoryWritePurpose::PushHigh {
+                    instruction_address: state.instruction_address,
+                    original_sp: state.original_sp,
+                    pair: state.pair,
+                    pair_value: state.pair_value,
+                    previous_flags: state.previous_flags,
+                    m1_transaction_id: state.transaction_id,
+                    refresh_after_m1: state.refresh_after_m1,
+                },
+            });
+            return Ok(());
+        }
+
         if let Execution::DjnzPreRead(state) = self.execution {
             if input != Z80TStateInput::default() {
                 return Err(Z80Error::UnexpectedInput);
