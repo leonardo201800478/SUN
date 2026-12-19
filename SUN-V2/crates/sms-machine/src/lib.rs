@@ -3815,7 +3815,8 @@ mod tests {
         ));
         assert_eq!(machine.vdp().snapshot(), before_vdp);
         assert_eq!(machine.psg().snapshot(), before_psg);
-    }    
+    }
+
     #[test]
     fn cpu_run_loop_preserves_wait_sample_when_horizon_stops_at_m1_t2() {
         use std::cell::Cell;
