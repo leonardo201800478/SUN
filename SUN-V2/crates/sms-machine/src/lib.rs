@@ -4383,5 +4383,4 @@ mod tests {
         assert_eq!(machine.vdp().snapshot(), vdp_before);
         assert_eq!(machine.psg().snapshot(), psg_before);
     }
-
 }
