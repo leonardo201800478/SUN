@@ -2480,7 +2480,9 @@ mod tests {
 
         let adapter = machine.bridge().adapter().snapshot();
         assert_eq!(adapter.pending_key, None);
-        assert_eq!(adapter.terminal_through, Some(7));
+        // The monotonic bus-transaction IDs cover four M1 fetches and the four
+        // immediate-byte reads performed by the two absolute JP instructions.
+        assert_eq!(adapter.terminal_through, Some(8));
     }
 
     #[test]
