@@ -3622,6 +3622,8 @@ impl Z80 {
             }
             Z80ExecutionSnapshot::InstructionBoundary { opcode }
                 if opcode == 0x00
+                    || opcode == 0xC9
+                    || opcode == 0xCD
                     || opcode == 0x10
                     || opcode == 0x18
                     || relative_jump_condition(opcode, 0).is_some()
