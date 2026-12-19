@@ -3999,8 +3999,7 @@ mod tests {
     fn instruction_and_cpu_run_drivers_share_resumable_machine_state() {
         use std::cell::Cell;
 
-        let mut machine =
-            synthetic_machine_with(vec![0x00; 0x2000], 0, Z80Registers::default());
+        let mut machine = synthetic_machine_with(vec![0x00; 0x2000], 0, Z80Registers::default());
         machine.begin_instruction().unwrap();
 
         let supplied = Cell::new(0usize);
