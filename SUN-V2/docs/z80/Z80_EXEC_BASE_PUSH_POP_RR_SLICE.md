@@ -57,7 +57,7 @@ References:
 - POP reads low from original SP and high from original SP+1; final SP is original SP+2.
 - PUSH AF serializes A as the high byte and the full F byte as the low byte.
 - POP AF restores A and all eight stored F bits. This preserves F3/F5 as stored state; it does not assert undocumented flag-generation behavior.
-- Neither PUSH nor POP changes flags.
+- PUSH leaves F unchanged; POP BC/DE/HL leaves F unchanged; POP AF restores the stored F byte without computing new flags.
 - All address arithmetic wraps at 16 bits.
 
 ## Temporal, bus and snapshot contract
