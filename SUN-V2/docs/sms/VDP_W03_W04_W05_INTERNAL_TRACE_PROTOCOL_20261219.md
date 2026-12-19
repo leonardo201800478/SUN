@@ -51,7 +51,7 @@ The instrumenter emits CSV rows for:
 - `data_read.enter` / `data_read.exit`;
 - `status_read.enter` / `status_read.cleared`.
 
-Coordinates are Mesen2's internal VDP cycle and scanline. They are not converted into SUN machine time or physical chip phases.
+Coordinates are Mesen2's internal VDP cycle and scanline. The pinned source initializes scanline from a pseudo-random value in its SMS initialization path when the no-BIOS path is used; therefore raw cycle/scanline equality across cold starts is not a valid universal acceptance condition. The runner records each raw trace hash and separately reports whether the event/state structure matches after excluding those coordinates. Neither coordinate is converted into SUN machine time or physical chip phases.
 
 ### MAME
 
@@ -82,7 +82,7 @@ A runtime result is eligible for review only when its artifact records:
 - exact ROM and manifest SHA-256;
 - exact emulator source commit and built executable SHA-256;
 - profile/region and BIOS mode actually selected by the runner;
-- three independent cold starts per scenario;
+- three independent cold starts per scenario, with raw trace hashes and structural repeatability reported separately (not by forcing randomized VDP coordinates to match);
 - complete raw trace and readback, without dropping or reordering events;
 - per-run reproducibility checks and explicit error status.
 
