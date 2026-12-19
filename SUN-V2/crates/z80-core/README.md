@@ -51,7 +51,7 @@ O crate `sun-z80-bus-adapter` cria e mantém cada `PendingBusTransaction`, regis
 
 PR #1858 integrou JR cc (0x20/0x28/0x30/0x38). Condição avaliada sobre Z/C sem alterar F; displacement é lido em ciclo de memória próprio; 7T nominal quando não tomado e 12T quando tomado. Snapshot v10 preserva opcode e flags da continuação.
 
-DJNZ (0x10) decrementa B em ambos os caminhos e preserva F. Conforme ZiLOG UM008011-0816, M1=5T e M2=3T totalizam 8T; quando B!=0, M3 acrescenta 5T (13T). A implementação representa o quinto T-state de M1 como obrigação interna T5, a leitura do displacement como M2 e o caminho tomado como T9–T13. O commit de B no fim de T5 é uma fronteira determinística do modelo, não uma afirmação sobre edge física de latch. Snapshot v11 preserva as continuações suspensas.
+DJNZ (0x10) decrementa B em ambos os caminhos e preserva F. Conforme ZiLOG UM008011-0816, M1=5T e M2=3T totalizam 8T; quando B!=0, M3 acrescenta 5T (13T). A implementação representa o quinto T-state de M1 como obrigação interna T5, a leitura do displacement como M2 e o caminho tomado como T9–T13. B é decrementado na conclusão de M2 T1, antes da amostragem do displacement; essa fronteira reproduz a observação do traço de netlist citado na slice, sem afirmar uma edge elétrica física. Snapshot v11 preserva as continuações suspensas.
 
 ## Limitações
 
