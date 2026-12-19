@@ -1120,7 +1120,6 @@ pub struct SmsCpuRunReport {
     pub stop_reason: SmsCpuRunStopReason,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 /// Result of the coarse-grained instruction driver.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MachineInstructionOutcome {
@@ -1131,6 +1130,7 @@ pub enum MachineInstructionOutcome {
     Stopped(MachineStepOutcome),
 }
 
+#[derive(Debug)]
 pub enum SmsMachineError {
     Bridge(BridgeError),
     MemoryCommit(TransactionError),
