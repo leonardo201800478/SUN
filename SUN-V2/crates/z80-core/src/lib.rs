@@ -8947,6 +8947,34 @@ mod tests {
     }
 
     #[test]
+    fn push_stack_pointer_wraps_at_zero_without_changing_byte_order() {
+        let mut cpu = Z80::new(Z80Registers {
+            pc: 0x4000,
+            bc: 0x1234,
+            sp: 0x0000,
+            ..Z80Registers::default()
+        });
+        complete_instruction_m1(&mut cpu, 0xC5);
+        cpu.complete_internal_tstate(Z80TStateInput::default()).unwrap();
+        let high = match cpu.next_action().unwrap() {
+            Z80Action::MemoryWrite(pins) => pins,
+            other => panic!("expected wrapped PUSH high write, got {other:?}"),
+        };
+        assert_eq!(high.address, 0xFFFF);
+        assert_eq!(high.data, 0x12);
+        complete_memory_write_cycle(&mut cpu, high.transaction_id, high.address, high.data);
+        let low = match cpu.next_action().unwrap() {
+            Z80Action::MemoryWrite(pins) => pins,
+            other => panic!("expected wrapped PUSH low write, got {other:?}"),
+        };
+        assert_eq!(low.address, 0xFFFE);
+        assert_eq!(low.data, 0x34);
+        complete_memory_write_cycle(&mut cpu, low.transaction_id, low.address, low.data);
+        assert_eq!(cpu.registers().sp, 0xFFFE);
+        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0xC5));
+    }
+
+    #[test]
     fn pop_register_pairs_read_low_then_high_and_use_ten_tstates() {
         let initial_flags = 0x5A;
         let cases = [
