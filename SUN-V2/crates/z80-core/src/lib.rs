@@ -9118,7 +9118,7 @@ mod tests {
             WaitBoundary::TwFalling,
             false,
         )).unwrap();
-        cpu.complete_memory_read_tstate(memory_read_sample(high.transaction_id, high.address, 0x12)).unwrap();
+        cpu.complete_memory_read_tstate(memory(high.transaction_id, 0x12)).unwrap();
         assert_eq!(cpu.registers().sp, 0xD000);
         assert_eq!(cpu.registers().bc, 0x1234);
     }
