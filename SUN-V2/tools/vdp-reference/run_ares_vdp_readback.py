@@ -130,6 +130,7 @@ def run_scenario_once(binary: Path, working_dir: Path, output_dir: Path, builder
         "profile": manifest["profile"],
         "scenario": scenario,
         "rom_sha256": rom_sha,
+        "binary_sha256": hashlib.sha256(binary.read_bytes()).hexdigest(),
         "manifest_events": expected_events,
         "io_trace": trace,
         "read_values_all": read_values,
