@@ -33,6 +33,7 @@ The crate owns no time. The machine/temporal owner supplies explicit initial sta
 | 32-byte SMS CRAM and six-bit color storage | OBSERVATION | SMS VDP documentation and SMS Power development material. |
 | Status bits 7/6/5 and status-read side effects | OBSERVATION | SMS VDP documentation; lower status bits remain UNKNOWN. |
 | R0/R1 interrupt-enable bits and line-counter reload behavior | OBSERVATION | SMS VDP documentation; for 192/224/240-line modes frame IRQ is reported at lines C1/E1/F1 respectively; exact within-scanline phase remains UNKNOWN. |
+| Typed `SmsVdpSnapshotV1` capture/restore | FACT (code) | Captures all mutable state owned by this crate and validates schema/address/code before mutation; in-memory device-local only, not a serialized or machine-wide snapshot. |
 | HCounter/VCounter sampling phase, HBlank sub-phase, VDP fetch arbitration and sprite evaluation timing | UNKNOWN / NOT IMPLEMENTED | The reference documentation warns that H-counter timing derives from TMS9918/NTSC Genesis observations, may differ on real SMS, and does not identify exact within-scanline event points. |
 | Physical VDP I/O write capture edge | UNKNOWN | Approved R1 v0.3.18 requires a peripheral-defined commit edge. No source inspected here establishes the 315-5124 capture edge. |
 
