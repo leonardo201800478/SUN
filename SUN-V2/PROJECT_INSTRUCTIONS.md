@@ -278,6 +278,7 @@ A stack-alvo do desktop é:
 - **WGPU 30.x:** renderização; **Vulkan** como backend gráfico inicial no Windows x64.
 - **CPAL 0.18.2:** saída física de áudio.
 - **SDL3:** entrada de teclado/gamepads, somente após auditoria e gate próprio.
+  - Auditoria de versões e decisão de adoção: [SDL3_DEPENDENCY_REVIEW_20261214.md](docs/architecture/SDL3_DEPENDENCY_REVIEW_20261214.md). SDL3 ainda não é dependência do workspace V2; a auditoria não autoriza integração.
 - **egui/eframe:** descontinuados; não introduzir novos usos.
 
 A GUI/host cuida de launcher, biblioteca, configurações, logs, telemetria, input e integração com o SO. É proibido implementar CPU, hardware, ciclos ou avanço de clock na GUI. A integração deve ser coarse-grained (por exemplo start, pause, stop, reset, load_rom e step_frame), nunca callback por instrução.
