@@ -397,16 +397,15 @@ impl SmsMachine {
         let start_time = self.current_time();
         let mut tstates_completed = 0_u64;
         let mut instructions_completed = 0_u64;
-        let finish = |machine: &Self,
-                      tstates_completed,
-                      instructions_completed,
-                      stop_reason| SmsCpuRunReport {
-            start_time,
-            end_time: machine.current_time(),
-            tstates_completed,
-            instructions_completed,
-            active_instruction_id: machine.active_instruction_id,
-            stop_reason,
+        let finish = |machine: &Self, tstates_completed, instructions_completed, stop_reason| {
+            SmsCpuRunReport {
+                start_time,
+                end_time: machine.current_time(),
+                tstates_completed,
+                instructions_completed,
+                active_instruction_id: machine.active_instruction_id,
+                stop_reason,
+            }
         };
 
         if max_tstates == 0 {
@@ -461,12 +460,8 @@ impl SmsMachine {
 
             let wait_input = match action {
                 Z80Action::M1(pins) if pins.wait_sample => wait_sample_provider(action),
-                Z80Action::MemoryRead(pins) if pins.wait_sample => {
-                    wait_sample_provider(action)
-                }
-                Z80Action::MemoryWrite(pins) if pins.wait_sample => {
-                    wait_sample_provider(action)
-                }
+                Z80Action::MemoryRead(pins) if pins.wait_sample => wait_sample_provider(action),
+                Z80Action::MemoryWrite(pins) if pins.wait_sample => wait_sample_provider(action),
                 // Production I/O remains BlockUnresolved before any WAIT sample
                 // or device grant is accepted.
                 _ => None,
@@ -3740,7 +3735,10 @@ mod tests {
         );
         assert_eq!(single.current_time(), chunked.current_time());
         for address in [0xC000, 0xCFFE, 0xCFFF] {
-            assert_eq!(single.memory().read(address), chunked.memory().read(address));
+            assert_eq!(
+                single.memory().read(address),
+                chunked.memory().read(address)
+            );
         }
         assert_eq!(single.memory().read(0xC000), BusRead::Driven(0xA5));
         assert_eq!(single.memory().read(0xCFFE), BusRead::Driven(0x03));
@@ -3804,5 +3802,4 @@ mod tests {
         assert_eq!(machine.vdp().snapshot(), before_vdp);
         assert_eq!(machine.psg().snapshot(), before_psg);
     }
-
 }
