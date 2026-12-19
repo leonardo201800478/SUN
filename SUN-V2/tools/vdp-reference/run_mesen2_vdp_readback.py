@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
 import importlib.util
 import json
@@ -62,15 +63,25 @@ end, emu.eventType.endFrame)
         temp_path = Path(temp)
         rom_path = temp_path / f"{scenario}.sms"
         lua_path = temp_path / "readback.lua"
+        trace_path = temp_path / "mesen2-vdp-state.csv"
         rom_path.write_bytes(rom)
         lua_path.write_text(lua, encoding="utf-8")
+        env = os.environ.copy()
+        env["SUN_VDP_STATE_TRACE_FILE"] = str(trace_path)
         completed = subprocess.run(
             [str(binary), "--testRunner", str(lua_path), str(rom_path)],
-            env=os.environ.copy(),
+            env=env,
             text=True,
             capture_output=True,
             timeout=180,
         )
+        if not trace_path.is_file():
+            raise RuntimeError(f"Mesen2 {scenario}: missing internal VDP state trace")
+        with trace_path.open(encoding="utf-8", newline="") as trace_file:
+            state_trace = list(csv.DictReader(trace_file))
+        if not state_trace or not any(row["event"] == "io_write.enter" for row in state_trace):
+            raise RuntimeError(f"Mesen2 {scenario}: internal trace has no VDP I/O callback")
+        state_trace_sha256 = hashlib.sha256(trace_path.read_bytes()).hexdigest()
     if completed.returncode != 0:
         raise RuntimeError(
             f"Mesen2 {scenario} failed ({completed.returncode})\\n"
@@ -101,6 +112,10 @@ end, emu.eventType.endFrame)
         "scenario": scenario,
         "rom_sha256": rom_sha,
         "manifest_events": events,
+        "state_trace": state_trace,
+        "state_trace_event_count": len(state_trace),
+        "state_trace_sha256": state_trace_sha256,
+        "binary_sha256": hashlib.sha256(binary.read_bytes()).hexdigest(),
         "read_values_all": read_values,
         "expected_readback_stages": manifest["expected_readback_stages"],
         "expected_readback": manifest["expected_readback"],
@@ -126,6 +141,8 @@ def run_scenario(binary: Path, output_dir: Path, builder, scenario: str) -> dict
             raise RuntimeError(f"{scenario}: Mesen2 readback changed on cold start {index}")
         if current["observed_readback"] != baseline["observed_readback"]:
             raise RuntimeError(f"{scenario}: Mesen2 selected readback changed on cold start {index}")
+        if current["state_trace"] != baseline["state_trace"]:
+            raise RuntimeError(f"{scenario}: Mesen2 internal state trace changed on cold start {index}")
     summary = {
         **baseline,
         "status": "PASS",
