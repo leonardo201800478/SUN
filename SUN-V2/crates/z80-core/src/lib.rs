@@ -3334,6 +3334,12 @@ impl Z80 {
                         address.wrapping_add(1)
                     }
                     MemoryWritePurpose::IncDecIndirectHl { .. } => snapshot.registers.hl,
+                    MemoryWritePurpose::CallReturnHigh { original_sp, .. } => {
+                        original_sp.wrapping_sub(1)
+                    }
+                    MemoryWritePurpose::CallReturnLow { original_sp, .. } => {
+                        original_sp.wrapping_sub(2)
+                    }
                     MemoryWritePurpose::StoreAAbsolute => state.address,
                 };
                 let data_valid = match state.purpose {
@@ -3367,6 +3373,44 @@ impl Z80 {
                     MemoryWritePurpose::StoreHlAbsoluteHigh { low_byte, .. } => {
                         state.data == (snapshot.registers.hl >> 8) as u8
                             && low_byte == snapshot.registers.hl as u8
+                    }
+                    MemoryWritePurpose::CallReturnHigh {
+                        instruction_address,
+                        original_sp,
+                        return_pc,
+                        previous_flags,
+                        m1_transaction_id,
+                        refresh_after_m1,
+                        ..
+                    } => {
+                        state.data == (return_pc >> 8) as u8
+                            && return_pc == instruction_address.wrapping_add(3)
+                            && snapshot.registers.pc == return_pc
+                            && snapshot.registers.sp == original_sp.wrapping_sub(1)
+                            && snapshot.architectural_state.f == previous_flags
+                            && snapshot.registers.r == refresh_after_m1
+                            && m1_transaction_id.checked_add(3) == Some(state.transaction_id)
+                            && m1_transaction_id.checked_add(4)
+                                == Some(snapshot.next_transaction_id)
+                    }
+                    MemoryWritePurpose::CallReturnLow {
+                        instruction_address,
+                        original_sp,
+                        return_pc,
+                        previous_flags,
+                        m1_transaction_id,
+                        refresh_after_m1,
+                        ..
+                    } => {
+                        state.data == return_pc as u8
+                            && return_pc == instruction_address.wrapping_add(3)
+                            && snapshot.registers.pc == return_pc
+                            && snapshot.registers.sp == original_sp.wrapping_sub(2)
+                            && snapshot.architectural_state.f == previous_flags
+                            && snapshot.registers.r == refresh_after_m1
+                            && m1_transaction_id.checked_add(4) == Some(state.transaction_id)
+                            && m1_transaction_id.checked_add(5)
+                                == Some(snapshot.next_transaction_id)
                     }
                 };
                 if state.transaction_id.checked_add(1) != Some(snapshot.next_transaction_id)
