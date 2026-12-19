@@ -3381,8 +3381,12 @@ impl Z80 {
                 opcode: state.opcode,
             };
         } else {
-            state.phase =
-                next_internal_tstate_phase(state.phase).ok_or(Z80Error::InvalidSnapshot)?;
+            state.phase = if adc_sbc_hl_operation(state.opcode).is_some() {
+                next_adc_sbc_hl_tstate_phase(state.phase)
+            } else {
+                next_internal_tstate_phase(state.phase)
+            }
+            .ok_or(Z80Error::InvalidSnapshot)?;
             self.execution = Execution::InternalTState(state);
         }
         Ok(())
@@ -4467,9 +4471,21 @@ fn next_internal_tstate_phase(phase: InternalTStatePhase) -> Option<InternalTSta
         InternalTStatePhase::T10 => Some(InternalTStatePhase::T11),
         InternalTStatePhase::T11 => Some(InternalTStatePhase::T12),
         InternalTStatePhase::T12 => Some(InternalTStatePhase::T13),
+        InternalTStatePhase::T13 => None,
+        InternalTStatePhase::T14 | InternalTStatePhase::T15 => None,
+    }
+}
+
+fn next_adc_sbc_hl_tstate_phase(phase: InternalTStatePhase) -> Option<InternalTStatePhase> {
+    match phase {
+        InternalTStatePhase::T9 => Some(InternalTStatePhase::T10),
+        InternalTStatePhase::T10 => Some(InternalTStatePhase::T11),
+        InternalTStatePhase::T11 => Some(InternalTStatePhase::T12),
+        InternalTStatePhase::T12 => Some(InternalTStatePhase::T13),
         InternalTStatePhase::T13 => Some(InternalTStatePhase::T14),
         InternalTStatePhase::T14 => Some(InternalTStatePhase::T15),
         InternalTStatePhase::T15 => None,
+        _ => None,
     }
 }
 
