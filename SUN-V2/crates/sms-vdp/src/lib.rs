@@ -527,8 +527,7 @@ mod tests {
     use super::{
         CRAM_BYTES, DisplayHeight, REGISTER_COUNT, STATUS_KNOWN_MASK, SmsVdp, SmsVdpInitialState,
         SmsVdpSnapshotV1, VDP_SNAPSHOT_VERSION, VRAM_BYTES, VdpControlEffect, VdpDataTarget,
-        VdpPort, VdpReadValue, VdpWriteEffect,
-        decode_vdp_port,
+        VdpPort, VdpReadValue, VdpWriteEffect, decode_vdp_port,
     };
 
     fn initial_state() -> SmsVdpInitialState {
@@ -844,7 +843,9 @@ mod tests {
     #[test]
     fn snapshot_round_trip_preserves_every_vdp_owned_state_field() {
         let mut state = initial_state();
-        state.registers = [0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x70, 0x80, 0x90, 0xA0, 0xB0];
+        state.registers = [
+            0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x70, 0x80, 0x90, 0xA0, 0xB0,
+        ];
         state.vram[0x0000] = 0x12;
         state.vram[0x1234] = 0xA5;
         state.vram[0x3FFF] = 0xFE;
