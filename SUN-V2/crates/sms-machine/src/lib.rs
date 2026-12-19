@@ -4429,7 +4429,10 @@ mod tests {
         assert_eq!(registers.pc, 0x0011);
         assert_eq!(registers.hl, 0x0010);
         assert_eq!(registers.r, 0x84);
-        assert_eq!(machine.bridge().cpu().architectural_state().f, initial_flags);
+        assert_eq!(
+            machine.bridge().cpu().architectural_state().f,
+            initial_flags
+        );
 
         let adapter = machine.bridge().adapter().snapshot();
         assert_eq!(adapter.pending_key, None);
