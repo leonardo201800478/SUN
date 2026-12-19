@@ -16,11 +16,13 @@ pub const SMS_VDP_PORT_MASK: u8 = 0xC0;
 /// Logical mask of status bits whose meanings are defined by the SMS1 VDP documentation.
 /// This is not an electrical data-bus drive mask; bus ownership for bits 4-0 remains UNKNOWN.
 pub const STATUS_KNOWN_MASK: u8 = 0xE0;
+pub const VDP_SNAPSHOT_VERSION: u16 = 1;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VdpError {
     InvalidAddress(u16),
     InvalidCode(u8),
+    InvalidSnapshotVersion(u16),
 }
 
 impl fmt::Display for VdpError {
@@ -72,6 +74,29 @@ pub const fn decode_vdp_port(port_address: u16) -> Option<VdpPort> {
 /// Explicit initial device state. No hardware power-on defaults are inferred.
 #[derive(Debug)]
 pub struct SmsVdpInitialState {
+    pub registers: [u8; REGISTER_COUNT],
+    pub vram: Box<[u8; VRAM_BYTES]>,
+    pub cram: [u8; CRAM_BYTES],
+    pub address: u16,
+    pub code: u8,
+    pub read_buffer: u8,
+    pub control_pending: bool,
+    pub first_control_byte: u8,
+    pub frame_interrupt_pending: bool,
+    pub line_interrupt_pending: bool,
+    pub sprite_overflow: bool,
+    pub sprite_collision: bool,
+    pub line_counter: u8,
+}
+
+/// Complete in-memory SMS1 VDP device-state snapshot.
+///
+/// This typed snapshot is local to the VDP core. It is not a serialized byte
+/// codec, machine-wide snapshot, bus-effect ledger, or guarantee that external
+/// side effects can be rolled back.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SmsVdpSnapshotV1 {
+    pub schema_version: u16,
     pub registers: [u8; REGISTER_COUNT],
     pub vram: Box<[u8; VRAM_BYTES]>,
     pub cram: [u8; CRAM_BYTES],
@@ -179,12 +204,7 @@ pub struct SmsVdp {
 
 impl SmsVdp {
     pub fn new(initial: SmsVdpInitialState) -> Result<Self, VdpError> {
-        if initial.address > VRAM_ADDRESS_MASK {
-            return Err(VdpError::InvalidAddress(initial.address));
-        }
-        if initial.code > 0x03 {
-            return Err(VdpError::InvalidCode(initial.code));
-        }
+        validate_address_and_code(initial.address, initial.code)?;
 
         Ok(Self {
             registers: initial.registers,
@@ -201,6 +221,55 @@ impl SmsVdp {
             sprite_collision: initial.sprite_collision,
             line_counter: initial.line_counter,
         })
+    }
+
+    /// Capture every mutable field owned by this VDP device core.
+    ///
+    /// The snapshot is an in-memory value. No clock, scheduler, renderer,
+    /// external bus effect, or machine-level transaction state is included.
+    pub fn snapshot(&self) -> SmsVdpSnapshotV1 {
+        SmsVdpSnapshotV1 {
+            schema_version: VDP_SNAPSHOT_VERSION,
+            registers: self.registers,
+            vram: self.vram.clone(),
+            cram: self.cram,
+            address: self.address,
+            code: self.code,
+            read_buffer: self.read_buffer,
+            control_pending: self.control_pending,
+            first_control_byte: self.first_control_byte,
+            frame_interrupt_pending: self.frame_interrupt_pending,
+            line_interrupt_pending: self.line_interrupt_pending,
+            sprite_overflow: self.sprite_overflow,
+            sprite_collision: self.sprite_collision,
+            line_counter: self.line_counter,
+        }
+    }
+
+    /// Restore a complete local VDP snapshot.
+    ///
+    /// Validation is performed before mutation, so an invalid version/address/
+    /// command code leaves the current device state unchanged.
+    pub fn restore(&mut self, snapshot: SmsVdpSnapshotV1) -> Result<(), VdpError> {
+        if snapshot.schema_version != VDP_SNAPSHOT_VERSION {
+            return Err(VdpError::InvalidSnapshotVersion(snapshot.schema_version));
+        }
+        validate_address_and_code(snapshot.address, snapshot.code)?;
+
+        self.registers = snapshot.registers;
+        self.vram = snapshot.vram;
+        self.cram = snapshot.cram;
+        self.address = snapshot.address;
+        self.code = snapshot.code;
+        self.read_buffer = snapshot.read_buffer;
+        self.control_pending = snapshot.control_pending;
+        self.first_control_byte = snapshot.first_control_byte;
+        self.frame_interrupt_pending = snapshot.frame_interrupt_pending;
+        self.line_interrupt_pending = snapshot.line_interrupt_pending;
+        self.sprite_overflow = snapshot.sprite_overflow;
+        self.sprite_collision = snapshot.sprite_collision;
+        self.line_counter = snapshot.line_counter;
+        Ok(())
     }
 
     pub const fn address(&self) -> u16 {
@@ -439,6 +508,16 @@ impl SmsVdp {
     }
 }
 
+fn validate_address_and_code(address: u16, code: u8) -> Result<(), VdpError> {
+    if address > VRAM_ADDRESS_MASK {
+        return Err(VdpError::InvalidAddress(address));
+    }
+    if code > 0x03 {
+        return Err(VdpError::InvalidCode(code));
+    }
+    Ok(())
+}
+
 const fn increment_vram_address(address: u16) -> u16 {
     address.wrapping_add(1) & VRAM_ADDRESS_MASK
 }
@@ -447,8 +526,8 @@ const fn increment_vram_address(address: u16) -> u16 {
 mod tests {
     use super::{
         CRAM_BYTES, DisplayHeight, REGISTER_COUNT, STATUS_KNOWN_MASK, SmsVdp, SmsVdpInitialState,
-        VRAM_BYTES, VdpControlEffect, VdpDataTarget, VdpPort, VdpReadValue, VdpWriteEffect,
-        decode_vdp_port,
+        SmsVdpSnapshotV1, VDP_SNAPSHOT_VERSION, VRAM_BYTES, VdpControlEffect, VdpDataTarget,
+        VdpPort, VdpReadValue, VdpWriteEffect, decode_vdp_port,
     };
 
     fn initial_state() -> SmsVdpInitialState {
@@ -759,6 +838,92 @@ mod tests {
         let status = vdp.read_status_port();
         assert_eq!(status.value & 0xE0, 0);
         assert!(!vdp.irq_line_asserted());
+    }
+
+    #[test]
+    fn snapshot_round_trip_preserves_every_vdp_owned_state_field() {
+        let mut state = initial_state();
+        state.registers = [
+            0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x70, 0x80, 0x90, 0xA0, 0xB0,
+        ];
+        state.vram[0x0000] = 0x12;
+        state.vram[0x1234] = 0xA5;
+        state.vram[0x3FFF] = 0xFE;
+        state.cram[0] = 0x01;
+        state.cram[31] = 0x3F;
+        state.address = 0x1234;
+        state.code = 3;
+        state.read_buffer = 0x5A;
+        state.control_pending = true;
+        state.first_control_byte = 0xA5;
+        state.frame_interrupt_pending = true;
+        state.line_interrupt_pending = true;
+        state.sprite_overflow = true;
+        state.sprite_collision = true;
+        state.line_counter = 0xD7;
+        let source = SmsVdp::new(state).unwrap();
+        let snapshot: SmsVdpSnapshotV1 = source.snapshot();
+
+        assert_eq!(snapshot.schema_version, VDP_SNAPSHOT_VERSION);
+        let mut restored = vdp();
+        restored.restore(snapshot.clone()).unwrap();
+
+        assert_eq!(restored.snapshot(), snapshot);
+    }
+
+    #[test]
+    fn snapshot_restore_resumes_pending_control_byte_identically() {
+        let mut source = vdp();
+        let first = source.write_control_port(0xA5);
+        assert!(matches!(first, VdpControlEffect::FirstByteLatched { .. }));
+        let checkpoint = source.snapshot();
+
+        let mut restored = vdp();
+        restored.restore(checkpoint).unwrap();
+
+        let source_effect = source.write_control_port(0x83);
+        let restored_effect = restored.write_control_port(0x83);
+        let expected = VdpControlEffect::RegisterWritten {
+            index: 3,
+            value: 0xA5,
+            address: 0x03A5,
+        };
+        assert_eq!(source_effect, expected);
+        assert_eq!(restored_effect, expected);
+        assert_eq!(restored.snapshot(), source.snapshot());
+    }
+
+    #[test]
+    fn invalid_snapshot_restore_is_atomic() {
+        let mut target = vdp();
+        target.write_control_port(0x34);
+        let before = target.snapshot();
+
+        let mut invalid_version = before.clone();
+        invalid_version.schema_version = VDP_SNAPSHOT_VERSION + 1;
+        assert_eq!(
+            target.restore(invalid_version),
+            Err(super::VdpError::InvalidSnapshotVersion(
+                VDP_SNAPSHOT_VERSION + 1
+            ))
+        );
+        assert_eq!(target.snapshot(), before);
+
+        let mut invalid_address = before.clone();
+        invalid_address.address = 0x4000;
+        assert_eq!(
+            target.restore(invalid_address),
+            Err(super::VdpError::InvalidAddress(0x4000))
+        );
+        assert_eq!(target.snapshot(), before);
+
+        let mut invalid_code = before.clone();
+        invalid_code.code = 4;
+        assert_eq!(
+            target.restore(invalid_code),
+            Err(super::VdpError::InvalidCode(4))
+        );
+        assert_eq!(target.snapshot(), before);
     }
 
     #[test]

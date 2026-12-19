@@ -21,6 +21,12 @@ This crate has no clock, scheduler, renderer, host dependency or Z80 dependency.
 - Z80 I/O M-cycles or bridge integration.
 - A physical I/O-write commit edge for the 315-5124 VDP; this remains UNKNOWN under approved R1.
 - H/V counter ports, dot timing, fetch pipeline, renderer, sprites, collision/overflow detection, or frame pacing.
-- Power-on defaults, BIOS behavior, snapshot codec, or SMS2/GG variants.
+- Power-on defaults, BIOS behavior, serialized snapshot codec, or SMS2/GG variants.
+
+## Local state snapshots
+
+- `SmsVdpSnapshotV1` captures every mutable field owned by this device core, including VRAM, CRAM, command latch, read buffer, interrupt flags and line counter.
+- `SmsVdp::restore` validates schema version, address and command code before mutating the device.
+- This is an in-memory device-local snapshot only. It is not a serialized codec, machine-wide snapshot, bus-effect ledger, external side-effect rollback, or proof of exactly-once replay.
 
 All initial VRAM, CRAM, registers, address, code, buffer, status and line-counter state are caller-supplied. Zero-filled arrays are fixture policy, not hardware reset facts.

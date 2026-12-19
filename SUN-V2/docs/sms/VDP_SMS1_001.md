@@ -22,6 +22,7 @@ The crate owns no time. The machine/temporal owner supplies explicit initial sta
 - Clear frame/line interrupt flags, sprite status flags and the pending control-byte flag on status read.
 - Gate the INT output using R0 bit 4 (line interrupt enable) and R1 bit 5 (frame interrupt enable).
 - Model the line-counter reload/decrement state transition when the caller supplies an abstract scanline boundary and an explicit display-height mode.
+- Capture and restore all VDP-owned mutable state through typed in-memory `SmsVdpSnapshotV1` (schema version 1), with validation-before-mutation.
 
 ## Evidence classification
 
@@ -32,6 +33,7 @@ The crate owns no time. The machine/temporal owner supplies explicit initial sta
 | 32-byte SMS CRAM and six-bit color storage | OBSERVATION | SMS VDP documentation and SMS Power development material. |
 | Status bits 7/6/5 and status-read side effects | OBSERVATION | SMS VDP documentation; lower status bits remain UNKNOWN. |
 | R0/R1 interrupt-enable bits and line-counter reload behavior | OBSERVATION | SMS VDP documentation; for 192/224/240-line modes frame IRQ is reported at lines C1/E1/F1 respectively; exact within-scanline phase remains UNKNOWN. |
+| Typed `SmsVdpSnapshotV1` capture/restore | FACT (code) | Captures all mutable state owned by this crate and validates schema/address/code before mutation; in-memory device-local only, not a serialized or machine-wide snapshot. |
 | HCounter/VCounter sampling phase, HBlank sub-phase, VDP fetch arbitration and sprite evaluation timing | UNKNOWN / NOT IMPLEMENTED | The reference documentation warns that H-counter timing derives from TMS9918/NTSC Genesis observations, may differ on real SMS, and does not identify exact within-scanline event points. |
 | Physical VDP I/O write capture edge | UNKNOWN | Approved R1 v0.3.18 requires a peripheral-defined commit edge. No source inspected here establishes the 315-5124 capture edge. |
 
@@ -52,7 +54,7 @@ The primary implementation reference for this increment is Charles MacDonald's u
 - SMS I/O bus composition, VDP port transactions through CHRONOS, and IRQ sampling by the CPU.
 - H/V counter ports, pixel/dot timing, fetch pipeline, tile/sprite rendering, collision/overflow detection.
 - Physical timing, PAL-M claims, SMS2/315-5246, Game Gear, BIOS/card/expansion arbitration.
-- Snapshot/restore, audio, PSG and gameplay validation.
+- Serialized snapshot codec, machine-wide snapshot/replay, external side-effect rollback, audio, PSG and gameplay validation.
 
 ## Acceptance criteria
 
@@ -63,8 +65,9 @@ The primary implementation reference for this increment is Charles MacDonald's u
 5. Status tests prove the logical known-bit mask, flag clearing and IRQ gating; they do not prove electrical bus ownership.
 6. Line-counter tests prove decrement/reload state transitions without assigning a horizontal phase.
 7. All initial state is caller-supplied; no universal power-on state is inferred.
-8. Rustfmt, Clippy, workspace tests and Release build pass on Windows x64 at the exact PR head.
-9. R1 v0.3.18, R2, R5 and canonical temporal documents remain unchanged.
+8. Local `SmsVdpSnapshotV1` round-trip preserves every VDP-owned field; pending control-byte continuation is identical after restore; invalid version/address/code rejection is atomic.
+9. Rustfmt, Clippy, workspace tests and Release build pass on Windows x64 at the exact PR head.
+10. R1 v0.3.18, R2, R5 and canonical temporal documents remain unchanged.
 
 ## References
 

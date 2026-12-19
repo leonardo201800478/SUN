@@ -29,7 +29,7 @@ The generator is original SUN-authored stimulus and uses only the Python standar
 | VDP-C01 | First control byte, status read, second byte | Control-byte toggle reset/command interpretation | Base stimulus |
 | VDP-WRAP01 | Write at $3FFF followed by another byte | Address wrap at 14-bit boundary | Base stimulus |
 | VDP-S01 | Two consecutive status reads | Destructive status-read behavior | Base stimulus only; flags are not independently raised by this ROM |
-| VDP-SNAP01 | Snapshot before/after pending/applied operation states | Exactly-once restore/replay | NOT IMPLEMENTED; external harness required |
+| VDP-SNAP01 | Snapshot before/after pending/applied operation states | Exactly-once restore/replay | Local typed `SmsVdpSnapshotV1` v1 round-trip and pending-control continuation implemented; external reference harness and exactly-once machine/bus replay NOT IMPLEMENTED |
 
 The fixture IDs map to the requirements in the VDP source audit. They do not claim those requirements have passed.
 
@@ -79,7 +79,7 @@ The next runtime increment must be performed only in disposable, pinned referenc
 5. Repeat each fixture at least three cold starts to distinguish deterministic behavior from harness noise.
 6. Run VDP-W03/W04/W05 as first priority because the source audit found a pending-write model in Mesen2 and a synchronous handler in MAME.
 7. Use VDP-R01/C01/S01 as separate read-side discriminants; do not combine them into a generic port test.
-8. Snapshot/restore cases require a reference harness that can stop at named internal states and compare uninterrupted versus restored traces. Until that harness exists, VDP-SNAP01 remains NOT IMPLEMENTED.
+8. The V2 VDP core now has an in-memory device-local `SmsVdpSnapshotV1` with atomic validation-before-restore. The external reference harness must still stop at named internal states and compare uninterrupted versus restored traces; until that exists, VDP-SNAP01's differential/exactly-once replay acceptance remains NOT IMPLEMENTED.
 
 The base ROMs are not phase-sweep fixtures. A separate, controlled delay/phase generator should be added only after the first callback-level traces identify useful discriminating intervals. Do not assume a VDP free slot or display phase before the evidence defines it.
 
