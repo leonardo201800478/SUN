@@ -4190,7 +4190,7 @@ mod tests {
     }
 
     #[test]
-    fn swl_00_identical_inputs_produce_identical_sms_execution_trace() {
+    fn swl_00_identical_inputs_produce_identical_execution_state() {
         fn diagnostic_rom() -> Vec<u8> {
             let mut rom = vec![0; 0x2000];
             rom[0x0000..0x0003].copy_from_slice(&[0xCD, 0x10, 0x00]); // CALL 0010
