@@ -1,8 +1,8 @@
 # SUN V2 — N02, MemoryWrite and device-clock audit
 
-**Date:** 2026-12-19  
-**Baseline:** main `087cff9c6f42f9a13ce212f868407ba30cff2da1`  
-**Scope:** SMS1 N02 acceptance boundary, Z80 MemoryWrite effects after CALL/RET and PUSH/POP integration, and current VDP/PSG clock evidence.  
+**Date:** 2026-12-19
+**Baseline:** main `087cff9c6f42f9a13ce212f868407ba30cff2da1`
+**Scope:** SMS1 N02 acceptance boundary, Z80 MemoryWrite effects after CALL/RET and PUSH/POP integration, and current VDP/PSG clock evidence.
 **Disposition:** evidence audit only; no runtime code, registry entry, clock mapping, ROM or BIOS change.
 
 ## 1. Executive disposition
