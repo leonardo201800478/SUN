@@ -38,9 +38,13 @@ def load_builder():
 
 
 class McpStdio:
-    def __init__(self, binary: Path):
+    def __init__(self, binary: Path, isolated_home: Path):
+        env = os.environ.copy()
+        env["HOME"] = str(isolated_home)
+        env["XDG_CONFIG_HOME"] = str(isolated_home / ".config")
         self.process = subprocess.Popen(
             [str(binary), "--mcp-stdio", "--headless"],
+            env=env,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -273,7 +277,7 @@ def read_memory(client: McpStdio, addresses: list[int]) -> list[int]:
     if address_key and props[address_key].get("type") == "string":
         args[address_key] = f"0x{start:04X}"
     bank_key = pick_property(schema, ("bank", "rom_bank"))
-    if bank_key and bank_key in schema.get("required", []):
+    if bank_key:
         args[bank_key] = 0
     format_key = pick_property(schema, ("format", "display_format"))
     if format_key and "hex" in props[format_key].get("enum", ["hex"]):
@@ -300,7 +304,7 @@ def run_once(binary: Path, output_dir: Path, builder, scenario: str, run_index: 
         temp_path = Path(temp)
         rom_path = temp_path / f"{scenario}.sms"
         rom_path.write_bytes(rom)
-        client = McpStdio(binary)
+        client = McpStdio(binary, temp_path)
         try:
             media = invoke_load_media(client, rom_path)
             trace_start = start_trace(client)
