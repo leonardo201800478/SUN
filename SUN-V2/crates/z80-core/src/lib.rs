@@ -6075,6 +6075,7 @@ mod tests {
                     .unwrap();
                 elapsed_tstates += 1;
                 assert_eq!(cpu.registers().bc >> 8, u16::from(decremented_b));
+                assert_eq!(cpu.registers().pc, instruction_address.wrapping_add(2));
                 let after_m2_t1 = cpu.snapshot();
                 assert_eq!(Z80::restore(after_m2_t1).unwrap().snapshot(), after_m2_t1);
                 cpu.complete_memory_read_tstate(wait(
@@ -6188,6 +6189,7 @@ mod tests {
         cpu.complete_memory_read_tstate(Z80TStateInput::default())
             .unwrap();
         assert_eq!(cpu.registers().bc >> 8, 1);
+        assert_eq!(cpu.registers().pc, 0x2002);
         let after_m2_t1 = cpu.snapshot();
         assert_eq!(Z80::restore(after_m2_t1).unwrap().snapshot(), after_m2_t1);
         cpu.complete_memory_read_tstate(wait(
