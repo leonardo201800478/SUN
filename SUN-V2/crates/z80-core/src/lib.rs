@@ -2120,6 +2120,9 @@ impl Z80 {
                         self.registers.pc = u16::from_le_bytes([low_byte, high_byte]);
                         self.execution = Execution::InstructionBoundary { opcode: 0xC9 };
                     }
+                    MemoryReadPurpose::CallAddressHighPending { .. } => {
+                        return Err(Z80Error::InvalidSnapshot);
+                    }
                     MemoryReadPurpose::DjnzDisplacement {
                         instruction_address,
                         original_b,
