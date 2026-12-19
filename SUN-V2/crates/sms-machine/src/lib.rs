@@ -4214,6 +4214,10 @@ mod tests {
 
         let mut first = machine();
         let mut replay = machine();
+        let first_vdp_before = first.vdp().snapshot();
+        let first_psg_before = first.psg().snapshot();
+        let replay_vdp_before = replay.vdp().snapshot();
+        let replay_psg_before = replay.psg().snapshot();
         let wait_fixture = |_: Z80Action| {
             Some(WaitSampleInput {
                 source: WaitSource::Fixture,
@@ -4252,6 +4256,10 @@ mod tests {
         assert_eq!(first.memory().read(0xC000), BusRead::Driven(0xA5));
         assert_eq!(first.memory().read(0xCFFE), BusRead::Driven(0x03));
         assert_eq!(first.memory().read(0xCFFF), BusRead::Driven(0x00));
+        assert_eq!(first.vdp().snapshot(), first_vdp_before);
+        assert_eq!(first.psg().snapshot(), first_psg_before);
+        assert_eq!(replay.vdp().snapshot(), replay_vdp_before);
+        assert_eq!(replay.psg().snapshot(), replay_psg_before);
         assert_eq!(first.vdp().snapshot(), replay.vdp().snapshot());
         assert_eq!(first.psg().snapshot(), replay.psg().snapshot());
     }
