@@ -395,10 +395,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # Build a custom MAME subtarget containing only the SMS system driver.
+          # The 315-5124 VDP is a device dependency pulled in by sms.cpp; it is
+          # deliberately NOT listed as a system-driver source in SOURCES.
+          # Disable the optional Qt debugger so this headless reference build
+          # does not require qmake6/moc.
           make -C "$RUNNER_TEMP/mame" -j2 \
-            SUBTARGET=sun_sms \
-            SOURCES=src/mame/sega/sms.cpp,src/devices/video/315_5124.cpp \
-            REGENIE=1 NO_OPENGL=1 NO_USE_PORTAUDIO=1 NO_USE_PULSEAUDIO=1
+            TARGET=mame SUBTARGET=sun_sms \
+            SOURCES=src/mame/sega/sms.cpp \
+            REGENIE=1 EMULATOR=1 TOOLS=0 USE_QTDEBUG=0 \
+            NO_OPENGL=1 NO_USE_PORTAUDIO=1 NO_USE_PULSEAUDIO=1
           binary="$(find "$RUNNER_TEMP/mame/build" -type f -name mame_sun_sms -perm -111 -print -quit)"
           test -n "$binary"
           mkdir -p "$RUNNER_TEMP/mame-runtime"
