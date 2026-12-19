@@ -3597,8 +3597,7 @@ mod tests {
     fn instruction_driver_preserves_wait_sample_when_horizon_stops_at_m1_t2() {
         use std::cell::Cell;
 
-        let mut machine =
-            synthetic_machine_with(vec![0x00, 0x00], 0, Z80Registers::default());
+        let mut machine = synthetic_machine_with(vec![0x00, 0x00], 0, Z80Registers::default());
         let supplied = Cell::new(0usize);
         let mut waits = std::iter::from_fn(|| {
             let index = supplied.get();
@@ -3626,10 +3625,13 @@ mod tests {
             Z80Action::M1(pins) if pins.phase == M1Phase::T2 && pins.wait_sample
         ));
         assert_eq!(supplied.get(), 1);
-        assert_eq!(machine.pending_wait_sample, Some(WaitSampleInput {
-            source: WaitSource::Fixture,
-            asserted: false,
-        }));
+        assert_eq!(
+            machine.pending_wait_sample,
+            Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            })
+        );
 
         // Resume the same instruction: the already supplied sample must be
         // used for the pending M1 T2 grant, not replaced by the next iterator item.
