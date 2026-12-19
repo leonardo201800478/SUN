@@ -4,9 +4,10 @@
 //!
 //! This increment owns immutable machine identity and composes the existing
 //! CHRONOS/Z80 bridge, memory, VDP, and PSG state cores. Its stepping API is
-//! limited to M1 opcode fetches, memory reads, and explicitly bounded system
-//! RAM writes. Production SMS I/O, VDP/PSG advancement, and executable/game-
-//! compatible runtime claims remain blocked or deferred. Unit tests exercise
+//! limited to M1 opcode fetches, memory reads, CPU-local internal T-states,
+//! and explicitly bounded system-RAM writes. Production SMS I/O, VDP/PSG
+//! advancement, and executable/game-compatible runtime claims remain blocked
+//! or deferred. Unit tests exercise
 //! the bounded six-write N02 OUT (C),r fixture with one-use tokens; it is
 //! compiled out of production builds.
 
@@ -367,8 +368,9 @@ impl SmsMachine {
 
     /// Execute a supported Z80 T-state through the existing CHRONOS bridge.
     ///
-    /// M1 opcode fetches and memory reads are sampled from SmsMemory. Writes are
-    /// accepted only for enabled system RAM addresses C000-FFFB; mapper/cartridge
+    /// M1 opcode fetches and memory reads are sampled from SmsMemory; CPU-local
+    /// internal T-states advance through CHRONOS without a bus transaction. Writes
+    /// are accepted only for enabled system RAM addresses C000-FFFB; mapper/cartridge
     /// writes and production I/O operations remain BlockUnresolved. The
     /// unit-test-only PSG fixture path is compiled out of normal builds. The
     /// memory-write ledger keeps reversibility UNKNOWN; no cancel/snapshot path
@@ -1807,6 +1809,232 @@ mod tests {
             assert_eq!(adapter.pending_key, None);
             assert_eq!(adapter.terminal_through, Some(1));
         }
+    }
+
+    #[test]
+    fn jr_cc_all_conditions_run_taken_and_not_taken_through_chronos() {
+        let cases = [
+            (0x20, 0x40, false), // NZ
+            (0x28, 0x40, true),  // Z
+            (0x30, 0x01, false), // NC
+            (0x38, 0x01, true),  // C
+        ];
+
+        for (opcode, condition_mask, set_means_taken) in cases {
+            for taken in [false, true] {
+                let initial_flags = (0xA5 & !condition_mask)
+                    | if taken == set_means_taken {
+                        condition_mask
+                    } else {
+                        0
+                    };
+                let mut machine = synthetic_machine_with_context_and_architectural_state(
+                    vec![opcode, 0xFE],
+                    0,
+                    Z80Registers {
+                        pc: 0,
+                        r: 0x80,
+                        a: 0x5A,
+                        ..Z80Registers::default()
+                    },
+                    context(),
+                    Z80ArchitecturalState {
+                        f: initial_flags,
+                        ..Z80ArchitecturalState::synthetic_zeroed()
+                    },
+                );
+                machine.begin_instruction().unwrap();
+
+                let expected_tstates = if taken { 12 } else { 7 };
+                for _ in 0..expected_tstates {
+                    assert!(
+                        matches!(
+                            fixture_step_supported(&mut machine),
+                            MachineStepOutcome::TStateCompleted { .. }
+                        ),
+                        "opcode={opcode:#04X}, taken={taken}"
+                    );
+                }
+
+                assert_eq!(
+                    machine.current_time(),
+                    MachineTime::from_ticks(expected_tstates)
+                );
+                assert_eq!(
+                    machine.bridge().cpu().registers().pc,
+                    if taken { 0x0000 } else { 0x0002 },
+                    "opcode={opcode:#04X}, taken={taken}"
+                );
+                assert_eq!(machine.bridge().cpu().registers().r, 0x81);
+                assert_eq!(machine.bridge().cpu().registers().a, 0x5A);
+                assert_eq!(
+                    machine.bridge().cpu().architectural_state().f,
+                    initial_flags
+                );
+                assert_eq!(
+                    fixture_step_supported(&mut machine),
+                    MachineStepOutcome::InstructionBoundary { opcode }
+                );
+                assert_eq!(machine.acknowledge_instruction_boundary(), Ok(opcode));
+                let adapter = machine.bridge().adapter().snapshot();
+                assert_eq!(adapter.pending_key, None);
+                assert_eq!(adapter.terminal_through, Some(1));
+            }
+        }
+    }
+
+    #[test]
+    fn djnz_taken_and_not_taken_paths_run_through_chronos() {
+        for original_b in [0x00_u8, 0x01, 0x02, 0xFF] {
+            for displacement in [0xFE_u8, 0x02] {
+                let initial_flags = 0xA5;
+                let initial_c = 0x34;
+                let mut machine = synthetic_machine_with_context_and_architectural_state(
+                    vec![0x10, displacement],
+                    0,
+                    Z80Registers {
+                        pc: 0,
+                        r: 0x80,
+                        a: 0x5A,
+                        bc: (u16::from(original_b) << 8) | u16::from(initial_c),
+                        de: 0x1234,
+                        hl: 0xBEEF,
+                        sp: 0xD000,
+                        ..Z80Registers::default()
+                    },
+                    context(),
+                    Z80ArchitecturalState {
+                        f: initial_flags,
+                        ..Z80ArchitecturalState::synthetic_zeroed()
+                    },
+                );
+                machine.begin_instruction().unwrap();
+
+                let decremented_b = original_b.wrapping_sub(1);
+                let taken = decremented_b != 0;
+                let expected_tstates = if taken { 13 } else { 8 };
+                let sequential_pc = 2_u16;
+                let expected_pc = if taken {
+                    sequential_pc.wrapping_add((displacement as i8) as i16 as u16)
+                } else {
+                    sequential_pc
+                };
+                for _ in 0..expected_tstates {
+                    assert!(
+                        matches!(
+                            fixture_step_supported(&mut machine),
+                            MachineStepOutcome::TStateCompleted { .. }
+                        ),
+                        "B={original_b:#04X}, displacement={displacement:#04X}"
+                    );
+                }
+
+                assert_eq!(
+                    machine.current_time(),
+                    MachineTime::from_ticks(expected_tstates)
+                );
+                let registers = machine.bridge().cpu().registers();
+                assert_eq!(registers.pc, expected_pc);
+                assert_eq!(registers.bc >> 8, u16::from(decremented_b));
+                assert_eq!(registers.bc as u8, initial_c);
+                assert_eq!(registers.r, 0x81);
+                assert_eq!(registers.a, 0x5A);
+                assert_eq!(registers.de, 0x1234);
+                assert_eq!(registers.hl, 0xBEEF);
+                assert_eq!(registers.sp, 0xD000);
+                assert_eq!(
+                    machine.bridge().cpu().architectural_state().f,
+                    initial_flags
+                );
+                assert_eq!(
+                    fixture_step_supported(&mut machine),
+                    MachineStepOutcome::InstructionBoundary { opcode: 0x10 }
+                );
+                assert_eq!(machine.acknowledge_instruction_boundary(), Ok(0x10));
+                let adapter = machine.bridge().adapter().snapshot();
+                assert_eq!(adapter.pending_key, None);
+                assert_eq!(adapter.terminal_through, Some(1));
+            }
+        }
+    }
+
+    #[test]
+    fn djnz_m2_wait_resumes_without_repeating_counter_or_pc_commit() {
+        let initial_flags = 0xA5;
+        let mut machine = synthetic_machine_with_context_and_architectural_state(
+            vec![0x10, 0xFC],
+            0,
+            Z80Registers {
+                pc: 0,
+                r: 0x80,
+                bc: 0x0207,
+                ..Z80Registers::default()
+            },
+            context(),
+            Z80ArchitecturalState {
+                f: initial_flags,
+                ..Z80ArchitecturalState::synthetic_zeroed()
+            },
+        );
+        machine.begin_instruction().unwrap();
+
+        for _ in 0..6 {
+            assert!(matches!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::TStateCompleted { .. }
+            ));
+        }
+        assert_eq!(machine.bridge().cpu().registers().bc >> 8, 1);
+        assert_eq!(machine.bridge().cpu().registers().pc, 2);
+
+        assert!(matches!(
+            machine.step_tstate(
+                AdvanceConstraints::new(MachineTime::from_ticks(1_000)),
+                Some(WaitSampleInput {
+                    source: WaitSource::Fixture,
+                    asserted: true,
+                }),
+            ),
+            Ok(MachineStepOutcome::TStateCompleted {
+                action: Z80Action::MemoryRead(_),
+                ..
+            })
+        ));
+        assert_eq!(machine.bridge().cpu().registers().bc >> 8, 1);
+        assert_eq!(machine.bridge().cpu().registers().pc, 2);
+
+        assert!(matches!(
+            fixture_step_supported(&mut machine),
+            MachineStepOutcome::TStateCompleted {
+                action: Z80Action::MemoryRead(_),
+                ..
+            }
+        ));
+        assert_eq!(machine.bridge().cpu().registers().bc >> 8, 1);
+        assert_eq!(machine.bridge().cpu().registers().pc, 2);
+
+        for _ in 0..6 {
+            assert!(matches!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::TStateCompleted { .. }
+            ));
+        }
+
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(14));
+        assert_eq!(machine.bridge().cpu().registers().pc, 0xFFFE);
+        assert_eq!(machine.bridge().cpu().registers().bc >> 8, 1);
+        assert_eq!(
+            machine.bridge().cpu().architectural_state().f,
+            initial_flags
+        );
+        assert_eq!(
+            fixture_step_supported(&mut machine),
+            MachineStepOutcome::InstructionBoundary { opcode: 0x10 }
+        );
+        assert_eq!(machine.acknowledge_instruction_boundary(), Ok(0x10));
+        let adapter = machine.bridge().adapter().snapshot();
+        assert_eq!(adapter.pending_key, None);
+        assert_eq!(adapter.terminal_through, Some(1));
     }
 
     #[test]
