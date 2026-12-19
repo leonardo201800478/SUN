@@ -1,8 +1,8 @@
 # VDP-W03/W04/W05 — pinned internal trace protocol
 
-**Date:** 2026-12-19  
-**Status:** INSTRUMENTATION PREPARED; Mesen2 runtime pending CI; MAME runtime NOT RUN  
-**Baseline:** SUN `main` = `29d35ccc954a792c5cc99c3ec109efb8fec1a68d`  
+**Date:** 2026-12-19
+**Status:** INSTRUMENTATION PREPARED; Mesen2 runtime pending CI; MAME runtime NOT RUN
+**Baseline:** SUN `main` = `29d35ccc954a792c5cc99c3ec109efb8fec1a68d`
 **Scope:** disposable reference instrumentation only. No SUN production VDP, bus, CHRONOS, registry, clock, renderer or gate changes.
 
 ## 1. Purpose
