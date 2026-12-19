@@ -337,6 +337,21 @@ impl HardwareIdentityRequirements {
             || self.bios_state
     }
 
+    /// Production SMS I/O admission requires every physical identity dimension.
+    /// Partial masks remain representable for test fixtures and untrusted
+    /// selectors, but cannot authorize production reads or writes.
+    const fn requires_all_dimensions(self) -> bool {
+        self.board_part_number
+            && self.board_revision
+            && self.silicon_revision
+            && self.io_asic_part_number
+            && self.vdp_part_number
+            && self.cpu_part_number
+            && self.region_video_standard
+            && self.clock_profile
+            && self.bios_state
+    }
+
     pub const fn is_satisfied_by(self, identity: SmsHardwareProfileIdentity) -> bool {
         (!self.board_part_number || identity.board_part_number.is_admissible())
             && (!self.board_revision || identity.board_revision.is_admissible())
@@ -992,6 +1007,16 @@ impl IoReadAuthorization {
     }
 }
 
+fn validate_production_hardware_requirements(
+    requirements: HardwareIdentityRequirements,
+) -> Result<(), AuthorizationError> {
+    if requirements.requires_all_dimensions() {
+        Ok(())
+    } else {
+        Err(AuthorizationError::Blocked)
+    }
+}
+
 /// Private and intentionally empty: no production SMS operation is authorized.
 const PRODUCTION_REGISTRY: &[AuthorizationRecord] = &[];
 
@@ -1015,6 +1040,7 @@ pub fn resolve_io_commit_authorization(
     ) else {
         return Err(AuthorizationError::Blocked);
     };
+    validate_production_hardware_requirements(requirements)?;
     if !requirements.is_satisfied_by(hardware) {
         return Err(AuthorizationError::Blocked);
     }
@@ -1046,6 +1072,7 @@ pub fn resolve_io_read_authorization(
     ) else {
         return Err(AuthorizationError::Blocked);
     };
+    validate_production_hardware_requirements(requirements)?;
     if !requirements.is_satisfied_by(hardware) {
         return Err(AuthorizationError::Blocked);
     }
@@ -1667,6 +1694,25 @@ mod tests {
             HardwareFieldValue::unknown(),
         );
         assert!(!requirements.is_satisfied_by(incomplete));
+    }
+
+    #[test]
+    fn production_sms_io_requires_all_nine_hardware_identity_dimensions() {
+        let all_nine = HardwareIdentityRequirements::new([true; 9]);
+        let proposed_seven = HardwareIdentityRequirements::new([
+            true, true, true, true, true, true, true, false, false,
+        ]);
+
+        assert!(all_nine.requires_all_dimensions());
+        assert!(!proposed_seven.requires_all_dimensions());
+        assert_eq!(
+            validate_production_hardware_requirements(all_nine),
+            Ok(())
+        );
+        assert_eq!(
+            validate_production_hardware_requirements(proposed_seven),
+            Err(AuthorizationError::Blocked)
+        );
     }
 
     #[test]
