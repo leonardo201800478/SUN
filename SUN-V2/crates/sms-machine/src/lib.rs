@@ -255,6 +255,9 @@ pub struct SmsMachine {
     vdp: SmsVdp,
     psg: SmsPsg,
     wait_sample_cursor: Option<WaitSampleCursor>,
+    // A WAIT observation remains owned by the machine until CHRONOS grants
+    // the T-state that samples it. This survives instruction-driver resumes.
+    pending_wait_sample: Option<WaitSampleInput>,
     #[cfg(test)]
     io_commit_authorization: Option<IoCommitAuthorization>,
 }
@@ -313,6 +316,7 @@ impl SmsMachine {
             vdp,
             psg,
             wait_sample_cursor: None,
+            pending_wait_sample: None,
             #[cfg(test)]
             io_commit_authorization: None,
         }
@@ -426,15 +430,33 @@ impl SmsMachine {
                 });
             }
 
-            let wait_input = match action {
-                Z80Action::M1(pins) if pins.wait_sample => wait_samples.next(),
-                Z80Action::MemoryRead(pins) if pins.wait_sample => wait_samples.next(),
-                Z80Action::MemoryWrite(pins) if pins.wait_sample => wait_samples.next(),
-                _ => None,
+            let wait_required = matches!(
+                action,
+                Z80Action::M1(pins) if pins.wait_sample
+            ) || matches!(
+                action,
+                Z80Action::MemoryRead(pins) if pins.wait_sample
+            ) || matches!(
+                action,
+                Z80Action::MemoryWrite(pins) if pins.wait_sample
+            );
+            if wait_required && self.pending_wait_sample.is_none() {
+                self.pending_wait_sample = wait_samples.next();
+            }
+            let wait_input = if wait_required {
+                self.pending_wait_sample
+            } else {
+                None
             };
 
             match self.step_tstate(constraints, wait_input)? {
-                MachineStepOutcome::TStateCompleted { .. } => {}
+                MachineStepOutcome::TStateCompleted { .. } => {
+                    // The observation is consumed only after the grant and
+                    // completion of the T-state that sampled it.
+                    if wait_required {
+                        self.pending_wait_sample = None;
+                    }
+                }
                 MachineStepOutcome::InstructionBoundary { opcode } => {
                     let acknowledged = self.acknowledge_instruction_boundary()?;
                     debug_assert_eq!(acknowledged, opcode);
@@ -442,7 +464,21 @@ impl SmsMachine {
                         opcode: acknowledged,
                     });
                 }
-                stopped => return Ok(MachineInstructionOutcome::Stopped(stopped)),
+                stopped @ (MachineStepOutcome::StoppedAtHorizon { .. }
+                | MachineStepOutcome::StoppedAtBoundary { .. }
+                | MachineStepOutcome::StoppedAtEndpoint { .. }) => {
+                    // CHRONOS did not grant the T-state: retain the exact sample
+                    // for the next call, even if the caller's iterator is finite.
+                    return Ok(MachineInstructionOutcome::Stopped(stopped));
+                }
+                stopped => {
+                    // Fail-closed outcomes retain their existing semantics:
+                    // an invalid/unusable observation is not silently retried.
+                    if wait_required {
+                        self.pending_wait_sample = None;
+                    }
+                    return Ok(MachineInstructionOutcome::Stopped(stopped));
+                }
             }
         }
     }
@@ -3555,6 +3591,68 @@ mod tests {
         assert_eq!(machine.bridge().cpu().registers().a, 0x42);
         assert_eq!(machine.bridge().cpu().registers().pc, 2);
         assert_eq!(machine.current_time(), MachineTime::from_ticks(7));
+    }
+
+    #[test]
+    fn instruction_driver_preserves_wait_sample_when_horizon_stops_at_m1_t2() {
+        use std::cell::Cell;
+
+        let mut machine =
+            synthetic_machine_with(vec![0x00, 0x00], 0, Z80Registers::default());
+        let supplied = Cell::new(0usize);
+        let mut waits = std::iter::from_fn(|| {
+            let index = supplied.get();
+            supplied.set(index + 1);
+            Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: index % 2 == 1,
+            })
+        });
+
+        machine.begin_instruction().unwrap();
+        assert_eq!(
+            machine.step_instruction(
+                AdvanceConstraints::new(MachineTime::from_ticks(1)),
+                &mut waits,
+            ),
+            Ok(MachineInstructionOutcome::Stopped(
+                MachineStepOutcome::StoppedAtHorizon {
+                    at: MachineTime::from_ticks(1),
+                }
+            ))
+        );
+        assert!(matches!(
+            machine.bridge().cpu().next_action().unwrap(),
+            Z80Action::M1(pins) if pins.phase == M1Phase::T2 && pins.wait_sample
+        ));
+        assert_eq!(supplied.get(), 1);
+        assert_eq!(machine.pending_wait_sample, Some(WaitSampleInput {
+            source: WaitSource::Fixture,
+            asserted: false,
+        }));
+
+        // Resume the same instruction: the already supplied sample must be
+        // used for the pending M1 T2 grant, not replaced by the next iterator item.
+        assert_eq!(
+            machine.step_instruction(
+                AdvanceConstraints::new(MachineTime::from_ticks(10)),
+                &mut waits,
+            ),
+            Ok(MachineInstructionOutcome::Completed { opcode: 0x00 })
+        );
+        assert_eq!(supplied.get(), 1);
+        assert_eq!(machine.pending_wait_sample, None);
+
+        // The following instruction receives the next observation exactly once.
+        machine.begin_instruction().unwrap();
+        assert_eq!(
+            machine.step_instruction(
+                AdvanceConstraints::new(MachineTime::from_ticks(20)),
+                &mut waits,
+            ),
+            Ok(MachineInstructionOutcome::Completed { opcode: 0x00 })
+        );
+        assert_eq!(supplied.get(), 2);
     }
 
     #[test]
