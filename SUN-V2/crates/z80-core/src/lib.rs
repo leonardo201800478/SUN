@@ -1130,6 +1130,34 @@ impl Z80 {
                 }
 
                 if m1.prefix == M1Prefix::Ed {
+                    if let Some((register_pair, is_add)) = adc_sbc_hl_operation(opcode) {
+                        let original_value = self.registers.hl;
+                        let source_value = self.registers.read_register_pair(register_pair);
+                        let previous_flags = self.architectural_state.f;
+                        let (result, result_flags) = adc_sbc_hl_result_flags(
+                            previous_flags,
+                            original_value,
+                            source_value,
+                            is_add,
+                        );
+                        self.registers.pc = next_pc;
+                        self.registers.r = m1.refresh_after_m1;
+                        self.execution = Execution::InternalTState(InternalTStateState {
+                            transaction_id: m1.transaction_id,
+                            instruction_address: m1.address,
+                            opcode,
+                            register_pair,
+                            original_value,
+                            source_value: Some(source_value),
+                            result,
+                            previous_flags,
+                            result_flags,
+                            refresh_after_m1: m1.refresh_after_m1,
+                            phase: InternalTStatePhase::T5,
+                        });
+                        return Ok(());
+                    }
+
                     let register = match opcode {
                         0x41 => Some(Z80Register8::B),
                         0x49 => Some(Z80Register8::C),
@@ -3033,11 +3061,41 @@ impl Z80 {
                 } else {
                     false
                 };
+                let adc_sbc_hl_valid = if let Some((expected_pair, is_add)) =
+                    adc_sbc_hl_operation(state.opcode)
+                {
+                    if let Some(source_value) = state.source_value {
+                        let (expected_result, expected_flags) = adc_sbc_hl_result_flags(
+                            state.previous_flags,
+                            state.original_value,
+                            source_value,
+                            is_add,
+                        );
+                        matches!(
+                            state.phase,
+                            InternalTStatePhase::T5
+                                | InternalTStatePhase::T6
+                                | InternalTStatePhase::T7
+                                | InternalTStatePhase::T8
+                                | InternalTStatePhase::T9
+                                | InternalTStatePhase::T10
+                                | InternalTStatePhase::T11
+                        ) && state.register_pair == expected_pair
+                            && snapshot.registers.hl == state.original_value
+                            && snapshot.registers.read_register_pair(expected_pair) == source_value
+                            && state.result == expected_result
+                            && state.result_flags == expected_flags
+                    } else {
+                        false
+                    }
+                } else {
+                    false
+                };
                 if state.transaction_id.checked_add(2) != Some(snapshot.next_transaction_id)
                     || state.instruction_address.wrapping_add(1) != snapshot.registers.pc
                     || snapshot.architectural_state.f != state.previous_flags
                     || snapshot.registers.r != state.refresh_after_m1
-                    || (!inc_dec_valid && !add_hl_valid)
+                    || (!inc_dec_valid && !add_hl_valid && !adc_sbc_hl_valid)
                 {
                     return Err(Z80Error::InvalidSnapshot);
                 }
@@ -3177,6 +3235,7 @@ impl Z80 {
                     || opcode == 0x6E
                     || opcode == 0xDB
                     || opcode == 0xD3
+                    || matches!(opcode, 0x42 | 0x4A | 0x52 | 0x5A | 0x62 | 0x6A | 0x72 | 0x7A)
                     || register_transfer_fields(opcode).is_some()
                     || alu8_register_operation(opcode).is_some()
                     || inc_dec_register_operation(opcode).is_some()
@@ -3321,6 +3380,77 @@ fn add_hl_flags(previous_flags: u8, lhs: u16, rhs: u16) -> u8 {
     (previous_flags & 0xEC)
         | if half_carry { 0x10 } else { 0 }
         | if sum > 0xFFFF { 0x01 } else { 0 }
+}
+
+fn adc_sbc_hl_operation(opcode: u8) -> Option<(Z80RegisterPair, bool)> {
+    match opcode {
+        0x4A => Some((Z80RegisterPair::BC, true)),
+        0x5A => Some((Z80RegisterPair::DE, true)),
+        0x6A => Some((Z80RegisterPair::HL, true)),
+        0x7A => Some((Z80RegisterPair::SP, true)),
+        0x42 => Some((Z80RegisterPair::BC, false)),
+        0x52 => Some((Z80RegisterPair::DE, false)),
+        0x62 => Some((Z80RegisterPair::HL, false)),
+        0x72 => Some((Z80RegisterPair::SP, false)),
+        _ => None,
+    }
+}
+
+fn adc_sbc_hl_result_flags(
+    previous_flags: u8,
+    lhs: u16,
+    rhs: u16,
+    is_add: bool,
+) -> (u16, u8) {
+    let carry_in = u32::from(previous_flags & 0x01 != 0);
+    let mut flags = previous_flags & 0x28;
+
+    if is_add {
+        let sum = u32::from(lhs) + u32::from(rhs) + carry_in;
+        let result = sum as u16;
+        let half_carry =
+            u32::from(lhs & 0x0FFF) + u32::from(rhs & 0x0FFF) + carry_in > 0x0FFF;
+        let overflow = (!(lhs ^ rhs) & (lhs ^ result) & 0x8000) != 0;
+        if result & 0x8000 != 0 {
+            flags |= 0x80;
+        }
+        if result == 0 {
+            flags |= 0x40;
+        }
+        if half_carry {
+            flags |= 0x10;
+        }
+        if overflow {
+            flags |= 0x04;
+        }
+        if sum > 0xFFFF {
+            flags |= 0x01;
+        }
+        (result, flags)
+    } else {
+        let subtrahend = u32::from(rhs) + carry_in;
+        let result = u32::from(lhs).wrapping_sub(subtrahend) as u16;
+        let half_borrow =
+            u32::from(lhs & 0x0FFF) < u32::from(rhs & 0x0FFF) + carry_in;
+        let overflow = ((lhs ^ rhs) & (lhs ^ result) & 0x8000) != 0;
+        flags |= 0x02;
+        if result & 0x8000 != 0 {
+            flags |= 0x80;
+        }
+        if result == 0 {
+            flags |= 0x40;
+        }
+        if half_borrow {
+            flags |= 0x10;
+        }
+        if overflow {
+            flags |= 0x04;
+        }
+        if u32::from(lhs) < subtrahend {
+            flags |= 0x01;
+        }
+        (result, flags)
+    }
 }
 
 fn next_internal_tstate_phase(phase: InternalTStatePhase) -> Option<InternalTStatePhase> {
@@ -6921,6 +7051,110 @@ mod tests {
         execute_single_m1_register_instruction(&mut decrement_cpu, 0x05);
         assert_eq!(decrement_cpu.registers().bc >> 8, 0x7F);
         assert_eq!(decrement_cpu.architectural_state().f, 0x3F);
+    }
+
+    #[test]
+    fn adc_sbc_hl_register_pairs_take_fifteen_tstates_update_flags_and_resume_snapshots() {
+        let cases = [
+            (0x4A, super::Z80RegisterPair::BC, 0x0FFF, 0x0000, 0x29, 0x1000, 0x38),
+            (0x5A, super::Z80RegisterPair::DE, 0x7FFF, 0x0000, 0x29, 0x8000, 0xBC),
+            (0x6A, super::Z80RegisterPair::HL, 0xFFFF, 0xFFFF, 0x29, 0xFFFF, 0xB9),
+            (0x7A, super::Z80RegisterPair::SP, 0x0000, 0xFFFF, 0x28, 0xFFFF, 0xA8),
+            (0x42, super::Z80RegisterPair::BC, 0x1000, 0x0000, 0x29, 0x0FFF, 0x3A),
+            (0x52, super::Z80RegisterPair::DE, 0x8000, 0x7FFF, 0x29, 0x0000, 0x7E),
+            (0x62, super::Z80RegisterPair::HL, 0x0000, 0x0000, 0x29, 0xFFFF, 0xBB),
+            (0x72, super::Z80RegisterPair::SP, 0x7FFF, 0xFFFF, 0x28, 0x8000, 0xAF),
+        ];
+
+        for (opcode_byte, source_pair, original_hl, source_value, initial_flags, expected_hl, expected_flags) in cases {
+            let mut registers = Z80Registers {
+                pc: 0x2100,
+                hl: original_hl,
+                ..Z80Registers::default()
+            };
+            if source_pair != super::Z80RegisterPair::HL {
+                registers.write_register_pair(source_pair, source_value);
+            } else {
+                assert_eq!(original_hl, source_value);
+            }
+            if source_pair == super::Z80RegisterPair::SP {
+                registers.sp = source_value;
+            }
+
+            let mut cpu = Z80::new_with_architectural_state(
+                registers,
+                Z80ArchitecturalState {
+                    f: initial_flags,
+                    ..Z80ArchitecturalState::synthetic_zeroed()
+                },
+            );
+            let prefix_id = cpu.begin_instruction().unwrap();
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+            cpu.complete_m1_tstate(wait(prefix_id, 0, WaitBoundary::T2Falling, false)).unwrap();
+            cpu.complete_m1_tstate(opcode(prefix_id, 0xED)).unwrap();
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+            let opcode_id = prefix_id + 1;
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+            cpu.complete_m1_tstate(wait(opcode_id, 0, WaitBoundary::T2Falling, false)).unwrap();
+            cpu.complete_m1_tstate(opcode(opcode_id, opcode_byte)).unwrap();
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+            assert_eq!(cpu.registers().hl, original_hl);
+            assert_eq!(cpu.architectural_state().f, initial_flags);
+            let phases = [
+                super::InternalTStatePhase::T5,
+                super::InternalTStatePhase::T6,
+                super::InternalTStatePhase::T7,
+                super::InternalTStatePhase::T8,
+                super::InternalTStatePhase::T9,
+                super::InternalTStatePhase::T10,
+                super::InternalTStatePhase::T11,
+            ];
+            for (index, phase) in phases.into_iter().enumerate() {
+                assert_eq!(
+                    cpu.next_action().unwrap(),
+                    Z80Action::InternalTState {
+                        opcode: opcode_byte,
+                        phase,
+                    }
+                );
+                let snapshot = cpu.snapshot();
+                let mut resumed = Z80::restore(snapshot).unwrap();
+                assert_eq!(resumed.snapshot(), cpu.snapshot());
+                if index == 0 {
+                    let mut invalid_result = snapshot;
+                    let Z80ExecutionSnapshot::InternalTState(ref mut state) = invalid_result.execution else {
+                        panic!("expected ADC/SBC HL internal snapshot");
+                    };
+                    state.result ^= 1;
+                    assert_eq!(Z80::restore(invalid_result), Err(Z80Error::InvalidSnapshot));
+
+                    let mut invalid_flags = snapshot;
+                    let Z80ExecutionSnapshot::InternalTState(ref mut state) = invalid_flags.execution else {
+                        panic!("expected ADC/SBC HL internal snapshot");
+                    };
+                    state.result_flags ^= 0x01;
+                    assert_eq!(Z80::restore(invalid_flags), Err(Z80Error::InvalidSnapshot));
+
+                    let mut invalid_source = snapshot;
+                    let Z80ExecutionSnapshot::InternalTState(ref mut state) = invalid_source.execution else {
+                        panic!("expected ADC/SBC HL internal snapshot");
+                    };
+                    state.source_value = Some(state.source_value.unwrap() ^ 1);
+                    assert_eq!(Z80::restore(invalid_source), Err(Z80Error::InvalidSnapshot));
+                }
+                cpu.complete_internal_tstate(Z80TStateInput::default()).unwrap();
+                resumed.complete_internal_tstate(Z80TStateInput::default()).unwrap();
+                assert_eq!(resumed.snapshot(), cpu.snapshot());
+            }
+
+            assert_eq!(cpu.registers().hl, expected_hl, "opcode {opcode_byte:02X}");
+            assert_eq!(cpu.architectural_state().f, expected_flags, "opcode {opcode_byte:02X}");
+            assert_eq!(cpu.registers().pc, 0x2102);
+            assert_eq!(cpu.registers().r, 2);
+            assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
+        }
     }
 
     #[test]
