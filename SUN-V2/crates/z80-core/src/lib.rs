@@ -1995,7 +1995,8 @@ impl Z80 {
                         m1_transaction_id,
                         refresh_after_m1,
                     } => {
-                        if self.registers.pc != instruction_address.wrapping_add(1)
+                        if read.address != instruction_address.wrapping_add(1)
+                            || self.registers.pc != instruction_address.wrapping_add(1)
                             || self.registers.sp != original_sp
                             || self.architectural_state.f != previous_flags
                             || self.registers.r != refresh_after_m1
@@ -2033,7 +2034,8 @@ impl Z80 {
                         m1_transaction_id,
                         refresh_after_m1,
                     } => {
-                        if self.registers.pc != instruction_address.wrapping_add(2)
+                        if read.address != instruction_address.wrapping_add(2)
+                            || self.registers.pc != instruction_address.wrapping_add(2)
                             || self.registers.sp != original_sp
                             || self.architectural_state.f != previous_flags
                             || self.registers.r != refresh_after_m1
