@@ -149,9 +149,7 @@ fn read_stack_pair(
         Z80StackRegisterPair::BC => registers.bc,
         Z80StackRegisterPair::DE => registers.de,
         Z80StackRegisterPair::HL => registers.hl,
-        Z80StackRegisterPair::AF => {
-            u16::from_be_bytes([registers.a, architectural_state.f])
-        }
+        Z80StackRegisterPair::AF => u16::from_be_bytes([registers.a, architectural_state.f]),
     }
 }
 
@@ -1391,7 +1389,8 @@ impl Z80 {
                 }
 
                 if let Some(pair) = push_stack_pair_opcode(opcode) {
-                    let pair_value = read_stack_pair(&self.registers, &self.architectural_state, pair);
+                    let pair_value =
+                        read_stack_pair(&self.registers, &self.architectural_state, pair);
                     self.registers.pc = next_pc;
                     self.registers.r = m1.refresh_after_m1;
                     self.execution = Execution::PushPreWrite(PushPreWriteState {
@@ -4119,7 +4118,10 @@ impl Z80 {
                 if opcode == 0x00
                     || opcode == 0xC9
                     || opcode == 0xCD
-                    || matches!(opcode, 0xC1 | 0xD1 | 0xE1 | 0xF1 | 0xC5 | 0xD5 | 0xE5 | 0xF5)
+                    || matches!(
+                        opcode,
+                        0xC1 | 0xD1 | 0xE1 | 0xF1 | 0xC5 | 0xD5 | 0xE5 | 0xF5
+                    )
                     || opcode == 0x10
                     || opcode == 0x18
                     || relative_jump_condition(opcode, 0).is_some()
@@ -8884,7 +8886,8 @@ mod tests {
             };
             state.pair_value ^= 1;
             assert_eq!(Z80::restore(malformed), Err(Z80Error::InvalidSnapshot));
-            cpu.complete_internal_tstate(Z80TStateInput::default()).unwrap();
+            cpu.complete_internal_tstate(Z80TStateInput::default())
+                .unwrap();
             elapsed_tstates += 1;
 
             let high_write = match cpu.next_action().unwrap() {
@@ -8895,7 +8898,10 @@ mod tests {
             assert_eq!(high_write.data, (pair_value >> 8) as u8);
             assert_eq!(cpu.registers().sp, 0xCFFF);
             let high_snapshot = cpu.snapshot();
-            assert_eq!(Z80::restore(high_snapshot).unwrap().snapshot(), high_snapshot);
+            assert_eq!(
+                Z80::restore(high_snapshot).unwrap().snapshot(),
+                high_snapshot
+            );
             let mut malformed = high_snapshot;
             let Z80ExecutionSnapshot::MemoryWrite(ref mut state) = malformed.execution else {
                 panic!("expected PUSH high write snapshot");
@@ -8938,7 +8944,9 @@ mod tests {
             assert_eq!(cpu.architectural_state().f, initial_flags);
             assert_eq!(
                 cpu.next_action(),
-                Ok(Z80Action::InstructionBoundary { opcode: opcode_byte })
+                Ok(Z80Action::InstructionBoundary {
+                    opcode: opcode_byte
+                })
             );
             let boundary = cpu.snapshot();
             assert_eq!(Z80::restore(boundary).unwrap().snapshot(), boundary);
@@ -8955,7 +8963,8 @@ mod tests {
             ..Z80Registers::default()
         });
         complete_instruction_m1(&mut cpu, 0xC5);
-        cpu.complete_internal_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_internal_tstate(Z80TStateInput::default())
+            .unwrap();
         let high = match cpu.next_action().unwrap() {
             Z80Action::MemoryWrite(pins) => pins,
             other => panic!("expected wrapped PUSH high write, got {other:?}"),
@@ -9022,7 +9031,10 @@ mod tests {
             };
             assert_eq!(high_read.address, 0x0000);
             let high_snapshot = cpu.snapshot();
-            assert_eq!(Z80::restore(high_snapshot).unwrap().snapshot(), high_snapshot);
+            assert_eq!(
+                Z80::restore(high_snapshot).unwrap().snapshot(),
+                high_snapshot
+            );
             let mut malformed = high_snapshot;
             let Z80ExecutionSnapshot::MemoryRead(ref mut state) = malformed.execution else {
                 panic!("expected POP high read snapshot");
@@ -9057,7 +9069,9 @@ mod tests {
             }
             assert_eq!(
                 cpu.next_action(),
-                Ok(Z80Action::InstructionBoundary { opcode: opcode_byte })
+                Ok(Z80Action::InstructionBoundary {
+                    opcode: opcode_byte
+                })
             );
             let boundary = cpu.snapshot();
             assert_eq!(Z80::restore(boundary).unwrap().snapshot(), boundary);
@@ -9074,20 +9088,23 @@ mod tests {
             ..Z80Registers::default()
         });
         complete_instruction_m1(&mut cpu, 0xC5);
-        cpu.complete_internal_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_internal_tstate(Z80TStateInput::default())
+            .unwrap();
         let write = match cpu.next_action().unwrap() {
             Z80Action::MemoryWrite(pins) => pins,
             other => panic!("expected PUSH high stack write, got {other:?}"),
         };
         assert_eq!(cpu.registers().sp, 0xCFFF);
-        cpu.complete_memory_write_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_memory_write_tstate(Z80TStateInput::default())
+            .unwrap();
         cpu.complete_memory_write_tstate(write_wait(
             write.transaction_id,
             write.address,
             write.data,
             0,
             true,
-        )).unwrap();
+        ))
+        .unwrap();
         let waiting = cpu.snapshot();
         assert_eq!(Z80::restore(waiting).unwrap().snapshot(), waiting);
         cpu = Z80::restore(waiting).unwrap();
@@ -9098,12 +9115,14 @@ mod tests {
             write.data,
             1,
             false,
-        )).unwrap();
+        ))
+        .unwrap();
         cpu.complete_memory_write_tstate(memory_write_receipt(
             write.transaction_id,
             write.address,
             write.data,
-        )).unwrap();
+        ))
+        .unwrap();
         assert_eq!(cpu.registers().sp, 0xCFFE);
         assert!(matches!(
             cpu.next_action(),
@@ -9129,13 +9148,15 @@ mod tests {
             Z80Action::MemoryRead(pins) => pins,
             other => panic!("expected POP high stack read, got {other:?}"),
         };
-        cpu.complete_memory_read_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_memory_read_tstate(Z80TStateInput::default())
+            .unwrap();
         cpu.complete_memory_read_tstate(wait(
             high.transaction_id,
             0,
             WaitBoundary::T2Falling,
             true,
-        )).unwrap();
+        ))
+        .unwrap();
         let waiting = cpu.snapshot();
         assert_eq!(Z80::restore(waiting).unwrap().snapshot(), waiting);
         cpu = Z80::restore(waiting).unwrap();
@@ -9145,8 +9166,10 @@ mod tests {
             1,
             WaitBoundary::TwFalling,
             false,
-        )).unwrap();
-        cpu.complete_memory_read_tstate(memory(high.transaction_id, 0x12)).unwrap();
+        ))
+        .unwrap();
+        cpu.complete_memory_read_tstate(memory(high.transaction_id, 0x12))
+            .unwrap();
         assert_eq!(cpu.registers().sp, 0xD000);
         assert_eq!(cpu.registers().bc, 0x1234);
     }
