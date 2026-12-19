@@ -621,6 +621,7 @@ pub enum MemoryReadPurpose {
         instruction_address: u16,
         original_sp: u16,
         pair: Z80StackRegisterPair,
+        original_pair_value: u16,
         previous_flags: u8,
         m1_transaction_id: u64,
         refresh_after_m1: u8,
@@ -629,6 +630,7 @@ pub enum MemoryReadPurpose {
         instruction_address: u16,
         original_sp: u16,
         pair: Z80StackRegisterPair,
+        original_pair_value: u16,
         low_byte: u8,
         previous_flags: u8,
         m1_transaction_id: u64,
@@ -1400,6 +1402,8 @@ impl Z80 {
 
                 if let Some(pair) = pop_stack_pair_opcode(opcode) {
                     let original_sp = self.registers.sp;
+                    let original_pair_value =
+                        read_stack_pair(&self.registers, &self.architectural_state, pair);
                     self.registers.pc = next_pc;
                     self.registers.r = m1.refresh_after_m1;
                     self.execution = Execution::MemoryRead(MemoryReadState {
@@ -1410,6 +1414,7 @@ impl Z80 {
                             instruction_address: m1.address,
                             original_sp,
                             pair,
+                            original_pair_value,
                             previous_flags: self.architectural_state.f,
                             m1_transaction_id: m1.transaction_id,
                             refresh_after_m1: m1.refresh_after_m1,
@@ -2314,6 +2319,7 @@ impl Z80 {
                         instruction_address,
                         original_sp,
                         pair,
+                        original_pair_value,
                         previous_flags,
                         m1_transaction_id,
                         refresh_after_m1,
@@ -2321,6 +2327,8 @@ impl Z80 {
                         if read.address != original_sp
                             || self.registers.pc != instruction_address.wrapping_add(1)
                             || self.registers.sp != original_sp
+                            || read_stack_pair(&self.registers, &self.architectural_state, pair)
+                                != original_pair_value
                             || self.architectural_state.f != previous_flags
                             || self.registers.r != refresh_after_m1
                             || m1_transaction_id.checked_add(1) != Some(read.transaction_id)
@@ -2343,6 +2351,7 @@ impl Z80 {
                                 instruction_address,
                                 original_sp,
                                 pair,
+                                original_pair_value,
                                 low_byte,
                                 previous_flags,
                                 m1_transaction_id,
@@ -2354,6 +2363,7 @@ impl Z80 {
                         instruction_address,
                         original_sp,
                         pair,
+                        original_pair_value,
                         low_byte,
                         previous_flags,
                         m1_transaction_id,
@@ -2362,6 +2372,8 @@ impl Z80 {
                         if read.address != original_sp.wrapping_add(1)
                             || self.registers.pc != instruction_address.wrapping_add(1)
                             || self.registers.sp != original_sp.wrapping_add(1)
+                            || read_stack_pair(&self.registers, &self.architectural_state, pair)
+                                != original_pair_value
                             || self.architectural_state.f != previous_flags
                             || self.registers.r != refresh_after_m1
                             || m1_transaction_id.checked_add(2) != Some(read.transaction_id)
@@ -3565,6 +3577,8 @@ impl Z80 {
                     MemoryReadPurpose::PopLow {
                         instruction_address,
                         original_sp,
+                        pair,
+                        original_pair_value,
                         previous_flags,
                         m1_transaction_id,
                         refresh_after_m1,
@@ -3573,6 +3587,11 @@ impl Z80 {
                         state.address == original_sp
                             && snapshot.registers.pc == instruction_address.wrapping_add(1)
                             && snapshot.registers.sp == original_sp
+                            && read_stack_pair(
+                                &snapshot.registers,
+                                &snapshot.architectural_state,
+                                pair,
+                            ) == original_pair_value
                             && state.phase != MemoryReadPhase::T4
                             && snapshot.architectural_state.f == previous_flags
                             && snapshot.registers.r == refresh_after_m1
@@ -3583,6 +3602,8 @@ impl Z80 {
                     MemoryReadPurpose::PopHigh {
                         instruction_address,
                         original_sp,
+                        pair,
+                        original_pair_value,
                         previous_flags,
                         m1_transaction_id,
                         refresh_after_m1,
@@ -3591,6 +3612,11 @@ impl Z80 {
                         state.address == original_sp.wrapping_add(1)
                             && snapshot.registers.pc == instruction_address.wrapping_add(1)
                             && snapshot.registers.sp == original_sp.wrapping_add(1)
+                            && read_stack_pair(
+                                &snapshot.registers,
+                                &snapshot.architectural_state,
+                                pair,
+                            ) == original_pair_value
                             && state.phase != MemoryReadPhase::T4
                             && snapshot.architectural_state.f == previous_flags
                             && snapshot.registers.r == refresh_after_m1
