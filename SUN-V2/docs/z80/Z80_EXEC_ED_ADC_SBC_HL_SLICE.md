@@ -40,7 +40,7 @@ Reference: https://www.zilog.com/docs/z80/z80cpu_um.pdf
 
 - The existing prefix state machine performs two M1 fetches: `ED` followed by the arithmetic subopcode.
 - The remaining seven T-states are represented as CPU-local `InternalTState` obligations T9–T15, granted one at a time by CHRONOS.
-- The arithmetic result and F are committed at completion of modeled T11.
+- The arithmetic result and F are committed at completion of modeled T15.
 - These internal actions do not create bus-adapter transactions, device effects, or WAIT samples in this software model.
 
 This decomposition is an executable representation of the documented total duration. It does **not** assert physical pin levels, external-bus inactivity, a sub-T-state latch edge, or a silicon-specific commit edge for T9–T15.
