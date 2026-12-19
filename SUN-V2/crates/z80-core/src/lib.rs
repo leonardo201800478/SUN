@@ -110,14 +110,6 @@ impl Z80StackRegisterPair {
         }
     }
 
-    const fn pop_opcode(self) -> u8 {
-        match self {
-            Self::BC => 0xC1,
-            Self::DE => 0xD1,
-            Self::HL => 0xE1,
-            Self::AF => 0xF1,
-        }
-    }
 }
 
 fn push_stack_pair_opcode(opcode: u8) -> Option<Z80StackRegisterPair> {
