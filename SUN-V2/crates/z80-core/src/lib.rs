@@ -3079,11 +3079,7 @@ impl Z80 {
                         );
                         matches!(
                             state.phase,
-                            InternalTStatePhase::T5
-                                | InternalTStatePhase::T6
-                                | InternalTStatePhase::T7
-                                | InternalTStatePhase::T8
-                                | InternalTStatePhase::T9
+                            InternalTStatePhase::T9
                                 | InternalTStatePhase::T10
                                 | InternalTStatePhase::T11
                                 | InternalTStatePhase::T12
