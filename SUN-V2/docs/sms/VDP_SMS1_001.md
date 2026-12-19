@@ -53,7 +53,7 @@ The primary implementation reference for this increment is Charles MacDonald's u
 - SMS I/O bus composition, VDP port transactions through CHRONOS, and IRQ sampling by the CPU.
 - H/V counter ports, pixel/dot timing, fetch pipeline, tile/sprite rendering, collision/overflow detection.
 - Physical timing, PAL-M claims, SMS2/315-5246, Game Gear, BIOS/card/expansion arbitration.
-- Snapshot/restore, audio, PSG and gameplay validation.
+- Serialized snapshot codec, machine-wide snapshot/replay, external side-effect rollback, audio, PSG and gameplay validation.
 
 ## Acceptance criteria
 
@@ -64,8 +64,9 @@ The primary implementation reference for this increment is Charles MacDonald's u
 5. Status tests prove the logical known-bit mask, flag clearing and IRQ gating; they do not prove electrical bus ownership.
 6. Line-counter tests prove decrement/reload state transitions without assigning a horizontal phase.
 7. All initial state is caller-supplied; no universal power-on state is inferred.
-8. Rustfmt, Clippy, workspace tests and Release build pass on Windows x64 at the exact PR head.
-9. R1 v0.3.18, R2, R5 and canonical temporal documents remain unchanged.
+8. Local `SmsVdpSnapshotV1` round-trip preserves every VDP-owned field; pending control-byte continuation is identical after restore; invalid version/address/code rejection is atomic.
+9. Rustfmt, Clippy, workspace tests and Release build pass on Windows x64 at the exact PR head.
+10. R1 v0.3.18, R2, R5 and canonical temporal documents remain unchanged.
 
 ## References
 
