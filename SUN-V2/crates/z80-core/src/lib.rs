@@ -6033,6 +6033,7 @@ mod tests {
                 );
                 let pre_read = cpu.snapshot();
                 assert_eq!(Z80::restore(pre_read).unwrap().snapshot(), pre_read);
+                cpu = Z80::restore(pre_read).unwrap();
                 let mut malformed_pre_read = pre_read;
                 if let Z80ExecutionSnapshot::DjnzPreRead(mut state) =
                     malformed_pre_read.execution
@@ -6064,6 +6065,7 @@ mod tests {
                     Z80::restore(pending_operand).unwrap().snapshot(),
                     pending_operand
                 );
+                cpu = Z80::restore(pending_operand).unwrap();
                 let mut malformed_operand = pending_operand;
                 malformed_operand.registers.bc ^= 0x0100;
                 assert_eq!(
@@ -6078,6 +6080,7 @@ mod tests {
                 assert_eq!(cpu.registers().pc, instruction_address.wrapping_add(2));
                 let after_m2_t1 = cpu.snapshot();
                 assert_eq!(Z80::restore(after_m2_t1).unwrap().snapshot(), after_m2_t1);
+                cpu = Z80::restore(after_m2_t1).unwrap();
                 cpu.complete_memory_read_tstate(wait(
                     operand_id,
                     0,
@@ -6104,6 +6107,7 @@ mod tests {
                     ] {
                         let snapshot = cpu.snapshot();
                         assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
+                        cpu = Z80::restore(snapshot).unwrap();
                         assert_eq!(
                             cpu.next_action(),
                             Ok(Z80Action::InternalTState {
@@ -6201,6 +6205,7 @@ mod tests {
         .unwrap();
         let waiting = cpu.snapshot();
         assert_eq!(Z80::restore(waiting).unwrap().snapshot(), waiting);
+        cpu = Z80::restore(waiting).unwrap();
         cpu.complete_memory_read_tstate(wait(
             operand_id,
             1,
