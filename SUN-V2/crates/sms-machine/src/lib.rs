@@ -2199,7 +2199,7 @@ mod tests {
                 sun_z80_core::InternalTStatePhase::T13,
                 sun_z80_core::InternalTStatePhase::T14,
                 sun_z80_core::InternalTStatePhase::T15,
-            ] {{
+            ] {
                 assert_eq!(
                     machine.bridge().cpu().next_action().unwrap(),
                     Z80Action::InternalTState { opcode, phase }
