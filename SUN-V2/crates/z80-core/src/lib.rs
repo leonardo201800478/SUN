@@ -2461,8 +2461,10 @@ impl Z80 {
     /// device transaction is accepted for this obligation.
     pub fn complete_internal_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
         if let Execution::DjnzPreRead(state) = self.execution {
-            if input != Z80TStateInput::default()
-                || state.transaction_id.checked_add(2) != Some(self.next_transaction_id)
+            if input != Z80TStateInput::default() {
+                return Err(Z80Error::UnexpectedInput);
+            }
+            if state.transaction_id.checked_add(2) != Some(self.next_transaction_id)
                 || self.registers.pc != state.instruction_address.wrapping_add(1)
                 || self.registers.read_register8(Z80Register8::B) != state.original_b
                 || state.decremented_b != state.original_b.wrapping_sub(1)
@@ -2490,8 +2492,10 @@ impl Z80 {
         }
 
         if let Execution::DjnzTaken(mut state) = self.execution {
-            if input != Z80TStateInput::default()
-                || state.transaction_id.checked_add(2) != Some(self.next_transaction_id)
+            if input != Z80TStateInput::default() {
+                return Err(Z80Error::UnexpectedInput);
+            }
+            if state.transaction_id.checked_add(2) != Some(self.next_transaction_id)
                 || self.registers.pc != state.instruction_address.wrapping_add(2)
                 || state.target_pc
                     != self.registers.pc.wrapping_add(state.displacement as i16 as u16)
