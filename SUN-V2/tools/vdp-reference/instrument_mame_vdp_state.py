@@ -68,6 +68,28 @@ void sunVdpTrace(
 '''
     replace_once(
         source,
+        "void sega315_5124_device::control_write(u8 data)\n{\n",
+        """void sega315_5124_device::control_write(u8 data)
+{
+    sunVdpTrace("control_write.enter", screen().frame_number(),
+        screen().vpos(), screen_hpos(), m_addr, m_addrmode, m_buffer,
+        m_pending_control_write, data, 0);
+""",
+    )
+    replace_once(
+        source,
+        "\t}\n}\n\n\nvoid sega315_5124_device::draw_leftmost_pixels_mode4",
+        """\t}
+    sunVdpTrace("control_write.exit", screen().frame_number(),
+        screen().vpos(), screen_hpos(), m_addr, m_addrmode, m_buffer,
+        m_pending_control_write, data, 0);
+}
+
+
+void sega315_5124_device::draw_leftmost_pixels_mode4""",
+    )
+    replace_once(
+        source,
         "void sega315_5124_device::data_write(u8 data)\n{\n",
         helper
         + """void sega315_5124_device::data_write(u8 data)
