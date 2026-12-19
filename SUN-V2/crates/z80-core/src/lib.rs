@@ -8824,6 +8824,7 @@ mod tests {
             elapsed += 3;
             assert_eq!(elapsed, 11);
             assert_eq!(cpu.registers().sp, 0xCFFE);
+            assert_eq!(cpu.architectural_state().f, initial_flags);
             assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(push_opcode));
 
             let mut pop_registers = cpu.registers();
@@ -8865,8 +8866,60 @@ mod tests {
             assert_eq!(stack_pair_value(pop_cpu.registers(), pop_cpu.architectural_state().f, pair), value);
             assert_eq!(pop_cpu.registers().pc, 0x4101);
             assert_eq!(pop_cpu.registers().r, 0x82);
+            assert_eq!(pop_cpu.architectural_state().f, initial_flags);
             assert_eq!(pop_cpu.acknowledge_instruction_boundary(), Ok(pop_opcode));
         }
+    }
+
+    #[test]
+    fn push_pop_register_pair_wraps_stack_pointer_at_sixteen_bits() {
+        let mut cpu = Z80::new_with_architectural_state(
+            Z80Registers {
+                pc: 0x5000,
+                sp: 0,
+                bc: 0xBEEF,
+                ..Z80Registers::default()
+            },
+            Z80ArchitecturalState::synthetic_zeroed(),
+        );
+        complete_instruction_m1(&mut cpu, 0xC5);
+        cpu.complete_internal_tstate(Z80TStateInput::default()).unwrap();
+        let high = match cpu.next_action().unwrap() {
+            Z80Action::MemoryWrite(pins) => pins,
+            other => panic!("expected wrapped PUSH high write, got {other:?}"),
+        };
+        assert_eq!((high.address, high.data), (0xFFFF, 0xBE));
+        complete_memory_write_cycle(&mut cpu, high.transaction_id, high.address, high.data);
+        let low = match cpu.next_action().unwrap() {
+            Z80Action::MemoryWrite(pins) => pins,
+            other => panic!("expected wrapped PUSH low write, got {other:?}"),
+        };
+        assert_eq!((low.address, low.data), (0xFFFE, 0xEF));
+        complete_memory_write_cycle(&mut cpu, low.transaction_id, low.address, low.data);
+        assert_eq!(cpu.registers().sp, 0xFFFE);
+        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0xC5));
+
+        let mut pop_cpu = Z80::new(Z80Registers {
+            pc: 0x5100,
+            sp: 0xFFFE,
+            ..Z80Registers::default()
+        });
+        complete_instruction_m1(&mut pop_cpu, 0xC1);
+        let low_read = match pop_cpu.next_action().unwrap() {
+            Z80Action::MemoryRead(pins) => pins,
+            other => panic!("expected wrapped POP low read, got {other:?}"),
+        };
+        assert_eq!(low_read.address, 0xFFFE);
+        complete_memory_read_cycle(&mut pop_cpu, low_read.transaction_id, 0xEF);
+        let high_read = match pop_cpu.next_action().unwrap() {
+            Z80Action::MemoryRead(pins) => pins,
+            other => panic!("expected wrapped POP high read, got {other:?}"),
+        };
+        assert_eq!(high_read.address, 0xFFFF);
+        complete_memory_read_cycle(&mut pop_cpu, high_read.transaction_id, 0xBE);
+        assert_eq!(pop_cpu.registers().bc, 0xBEEF);
+        assert_eq!(pop_cpu.registers().sp, 0);
+        assert_eq!(pop_cpu.acknowledge_instruction_boundary(), Ok(0xC1));
     }
 
     #[test]
