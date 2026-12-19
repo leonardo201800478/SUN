@@ -340,6 +340,7 @@ jobs:
           curl --fail --location --retry 3 --retry-delay 2 \
             "https://github.com/drhelius/Gearsystem/releases/download/3.9.28/Gearsystem-3.9.28-desktop-ubuntu26.04-x64.zip" \
             --output "$archive"
+          echo "ac25efa19ee70f2420cbcb5e8ec42a64509519a0ea2239cdba68c3b374341471  $archive" | sha256sum --check -
           mkdir -p "$RUNNER_TEMP/gearsystem"
           unzip -q "$archive" -d "$RUNNER_TEMP/gearsystem"
           binary="$(find "$RUNNER_TEMP/gearsystem" -type f -iname gearsystem -print -quit)"
@@ -354,7 +355,7 @@ jobs:
             exit 1
           fi
           sha256sum "$binary" | tee "$RUNNER_TEMP/gearsystem-binary-sha256.txt"
-          printf 'version=3.9.28\nsource_commit=7191b4357f31cc113c3a898c6880e65e04ce9cd8\n' \
+          printf 'version=3.9.28\nsource_commit=7191b4357f31cc113c3a898c6880e65e04ce9cd8\nasset_sha256=ac25efa19ee70f2420cbcb5e8ec42a64509519a0ea2239cdba68c3b374341471\n' \
             > "$RUNNER_TEMP/gearsystem-build-identity.txt"
           echo "GEARSYSTEM_BIN=$binary" >> "$GITHUB_ENV"
 
