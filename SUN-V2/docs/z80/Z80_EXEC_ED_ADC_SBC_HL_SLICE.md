@@ -39,11 +39,11 @@ Reference: https://www.zilog.com/docs/z80/z80cpu_um.pdf
 ### INFERENCE — executable software decomposition
 
 - The existing prefix state machine performs two M1 fetches: `ED` followed by the arithmetic subopcode.
-- The remaining seven T-states are represented as CPU-local `InternalTState` obligations T5–T11, granted one at a time by CHRONOS.
+- The remaining seven T-states are represented as CPU-local `InternalTState` obligations T9–T15, granted one at a time by CHRONOS.
 - The arithmetic result and F are committed at completion of modeled T11.
 - These internal actions do not create bus-adapter transactions, device effects, or WAIT samples in this software model.
 
-This decomposition is an executable representation of the documented total duration. It does **not** assert physical pin levels, external-bus inactivity, a sub-T-state latch edge, or a silicon-specific commit edge for T5–T11.
+This decomposition is an executable representation of the documented total duration. It does **not** assert physical pin levels, external-bus inactivity, a sub-T-state latch edge, or a silicon-specific commit edge for T9–T15.
 
 ### UNKNOWN — deliberately preserved
 
@@ -63,7 +63,7 @@ Only the documented S/Z/H/PV/N/C bits are calculated. F3/F5 are preserved verbat
 ## Temporal and snapshot contract
 
 - Both opcode fetches use the existing M1/typed WAIT path; R increments once per M1 and PC advances over the two-byte instruction.
-- Seven CPU-local obligations T5–T11 use the existing CHRONOS grant path. No subsystem advances time independently.
+- Seven CPU-local obligations T9–T15 use the existing CHRONOS grant path. No subsystem advances time independently.
 - Snapshot version advances to v12. The continuation records the subopcode, selected source pair, captured HL/source operands, result, previous/result flags, refresh state and current internal phase.
 - Restore validates the operation, source pair, captured operands, computed result/flags, PC/R and phase. Versions 1–11 are rejected; no migration is defined.
 - `ss=HL` is validated with both operands captured before HL is updated.
@@ -75,7 +75,7 @@ The implementation adds:
 - Carry-in and borrow-in cases, bit-11 half-carry/half-borrow, signed overflow, sign, zero, bit-15 carry/borrow and 16-bit wraparound.
 - Preservation of F3/F5 and the documented N behavior.
 - Exactly 15 T-states: two M1 fetches plus seven CPU-local obligations.
-- Snapshot/restore continuation at every internal phase T5–T11 and rejection of corrupted result, flags or source snapshots.
+- Snapshot/restore continuation at every internal phase T9–T15 and rejection of corrupted result, flags or source snapshots.
 - SMS machine/CHRONOS integration proving the 15-tick duration and no bus-adapter transaction during the seven internal obligations.
 
 ## Explicitly out of scope
