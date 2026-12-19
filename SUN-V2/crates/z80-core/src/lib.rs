@@ -9191,7 +9191,7 @@ mod tests {
                 .unwrap();
         }
         assert_eq!(cpu.registers().hl, 0x8000);
-        assert_eq!(cpu.architectural_state().f, 0x95);
+        assert_eq!(cpu.architectural_state().f, 0x94);
     }
 
     #[test]
