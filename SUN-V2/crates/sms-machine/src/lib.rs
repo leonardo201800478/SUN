@@ -4539,6 +4539,4 @@ mod tests {
         assert_eq!(machine.current_time(), MachineTime::from_ticks(12));
         assert_eq!(machine.vdp().snapshot(), vdp_before);
         assert_eq!(machine.psg().snapshot(), psg_before);
-    }
-
-}
+    }}
