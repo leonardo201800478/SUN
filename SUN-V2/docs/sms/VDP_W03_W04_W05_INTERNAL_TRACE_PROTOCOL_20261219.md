@@ -1,7 +1,7 @@
 # VDP-W03/W04/W05 — pinned internal trace protocol
 
 **Date:** 2026-12-19
-**Status:** Mesen2 and ares runtime previously PASS on the earlier PR HEAD; Gearsystem 3.9.28 prebuilt runtime replaces the MAME build after that SMS-only compile exceeded the bounded attempt. Gearsystem CI result is pending on the updated PR HEAD.
+**Status:** On PR HEAD `47356250c4d43bb1c3efc71ddd53fe370d71be96`, Mesen2, ares, Gearsystem and the three-reference comparator all completed PASS (workflow run `50504851952`). This is a reference-only OBSERVATION; the current PR HEAD has subsequent workflow/configuration changes and must be revalidated.
 **Baseline:** SUN `main` = `29d35ccc954a792c5cc99c3ec109efb8fec1a68d`
 **Scope:** disposable reference instrumentation only. No SUN production VDP, bus, CHRONOS, registry, clock, renderer or gate changes.
 
