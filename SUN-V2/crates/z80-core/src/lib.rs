@@ -1809,7 +1809,6 @@ impl Z80 {
                         {
                             return Err(Z80Error::InvalidSnapshot);
                         }
-                        let target_pc = u16::from_le_bytes([low_byte, high_byte]);
                         let write_transaction_id = self.next_transaction_id;
                         let next_transaction_id = write_transaction_id
                             .checked_add(1)
