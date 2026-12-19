@@ -3758,7 +3758,11 @@ fn memory_read_pins(read: MemoryReadState) -> MemoryReadPins {
             false,
             false,
             true,
-            !matches!(read.purpose, MemoryReadPurpose::IncDecIndirectHl { .. }),
+            !matches!(
+                read.purpose,
+                MemoryReadPurpose::IncDecIndirectHl { .. }
+                    | MemoryReadPurpose::CallAddressHigh { .. }
+            ),
         ),
         MemoryReadPhase::T4 => (true, true, false, false, true),
     };
