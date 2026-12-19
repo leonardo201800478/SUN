@@ -3996,6 +3996,136 @@ mod tests {
     }
 
     #[test]
+    fn synthetic_program_executes_multiple_instructions_through_machine_driver() {
+        let program = vec![
+            0x3E, 0x42, // LD A,42
+            0x21, 0x00, 0xC0, // LD HL,C000
+            0x77, // LD (HL),A
+            0x7E, // LD A,(HL)
+        ];
+        let mut machine = synthetic_machine_with(program, 0, Z80Registers::default());
+        let mut waits = std::iter::repeat(WaitSampleInput {
+            source: WaitSource::Fixture,
+            asserted: false,
+        });
+
+        for opcode in [0x3E, 0x21, 0x77, 0x7E] {
+            machine.begin_instruction().unwrap();
+            assert_eq!(
+                machine.step_instruction(
+                    AdvanceConstraints::new(MachineTime::from_ticks(1_000)),
+                    &mut waits,
+                ),
+                Ok(MachineInstructionOutcome::Completed { opcode })
+            );
+        }
+
+        assert_eq!(machine.memory().read(0xC000), BusRead::Driven(0x42));
+        assert_eq!(machine.bridge().cpu().registers().a, 0x42);
+        assert_eq!(machine.bridge().cpu().registers().hl, 0xC000);
+        assert_eq!(machine.bridge().cpu().registers().pc, 7);
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(31));
+    }
+
+    #[test]
+    fn instruction_driver_resumes_after_temporal_horizon_without_restarting() {
+        let mut machine = synthetic_machine_with(vec![0x3E, 0x42], 0, Z80Registers::default());
+        let mut waits = std::iter::repeat(WaitSampleInput {
+            source: WaitSource::Fixture,
+            asserted: false,
+        });
+        machine.begin_instruction().unwrap();
+
+        assert_eq!(
+            machine.step_instruction(
+                AdvanceConstraints::new(MachineTime::from_ticks(3)),
+                &mut waits,
+            ),
+            Ok(MachineInstructionOutcome::Stopped(
+                MachineStepOutcome::StoppedAtHorizon {
+                    at: MachineTime::from_ticks(3),
+                }
+            ))
+        );
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(3));
+
+        assert_eq!(
+            machine.step_instruction(
+                AdvanceConstraints::new(MachineTime::from_ticks(7)),
+                &mut waits,
+            ),
+            Ok(MachineInstructionOutcome::Completed { opcode: 0x3E })
+        );
+        assert_eq!(machine.bridge().cpu().registers().a, 0x42);
+        assert_eq!(machine.bridge().cpu().registers().pc, 2);
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(7));
+    }
+
+    #[test]
+    fn instruction_driver_preserves_wait_sample_when_horizon_stops_at_m1_t2() {
+        use std::cell::Cell;
+
+        let mut machine = synthetic_machine_with(vec![0x00, 0x00], 0, Z80Registers::default());
+        let supplied = Cell::new(0usize);
+        let mut waits = std::iter::from_fn(|| {
+            let index = supplied.get();
+            supplied.set(index + 1);
+            Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            })
+        });
+
+        machine.begin_instruction().unwrap();
+        assert_eq!(
+            machine.step_instruction(
+                AdvanceConstraints::new(MachineTime::from_ticks(1)),
+                &mut waits,
+            ),
+            Ok(MachineInstructionOutcome::Stopped(
+                MachineStepOutcome::StoppedAtHorizon {
+                    at: MachineTime::from_ticks(1),
+                }
+            ))
+        );
+        assert!(matches!(
+            machine.bridge().cpu().next_action().unwrap(),
+            Z80Action::M1(pins) if pins.phase == M1Phase::T2 && pins.wait_sample
+        ));
+        assert_eq!(supplied.get(), 1);
+        assert_eq!(
+            machine.pending_wait_sample,
+            Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            })
+        );
+
+        // Resume the same instruction: the already supplied sample must be
+        // used for the pending M1 T2 grant, not replaced by the next iterator item.
+        assert_eq!(
+            machine.step_instruction(
+                AdvanceConstraints::new(MachineTime::from_ticks(10)),
+                &mut waits,
+            ),
+            Ok(MachineInstructionOutcome::Completed { opcode: 0x00 })
+        );
+        assert_eq!(supplied.get(), 1);
+        assert_eq!(machine.pending_wait_sample, None);
+
+        // The following instruction receives the next observation exactly once.
+        machine.begin_instruction().unwrap();
+        assert_eq!(
+            machine.step_instruction(
+                AdvanceConstraints::new(MachineTime::from_ticks(20)),
+                &mut waits,
+            ),
+            Ok(MachineInstructionOutcome::Completed { opcode: 0x00 })
+        );
+        assert_eq!(supplied.get(), 2);
+    }
+
+    #[test]
     fn instruction_and_cpu_run_drivers_share_resumable_machine_state() {
         use std::cell::Cell;
 
