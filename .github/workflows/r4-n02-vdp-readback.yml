@@ -307,7 +307,9 @@ jobs:
 
   gearsystem:
     name: Gearsystem 3.9.28 SMS VDP readback fixtures
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
+    container:
+      image: ubuntu:26.04
     timeout-minutes: 25
     steps:
       - name: Checkout SUN harness at exact PR SHA
