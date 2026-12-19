@@ -4273,4 +4273,75 @@ mod tests {
         assert_eq!(first.vdp().snapshot(), replay.vdp().snapshot());
         assert_eq!(first.psg().snapshot(), replay.psg().snapshot());
     }
+
+    #[test]
+    fn swl_01_register_and_immediate_data_path_runs_through_chronos() {
+        let mut rom = vec![0; 0x2000];
+        rom[0x0000..0x0012].copy_from_slice(&[
+            0x3E, 0x12, // LD A,12
+            0x06, 0x03, // LD B,03
+            0x48, // LD C,B
+            0x21, 0x00, 0xC1, // LD HL,C100
+            0x11, 0x01, 0x00, // LD DE,0001
+            0x80, // ADD A,B
+            0x91, // SUB C
+            0xC6, 0x05, // ADD A,05
+            0x04, // INC B
+            0x0D, // DEC C
+            0x19, // ADD HL,DE
+        ]);
+
+        let mut machine = synthetic_machine_with_context_and_architectural_state(
+            rom,
+            0,
+            Z80Registers::default(),
+            context(),
+            Z80ArchitecturalState {
+                f: 0x28,
+                ..Z80ArchitecturalState::synthetic_zeroed()
+            },
+        );
+        let vdp_before = machine.vdp().snapshot();
+        let psg_before = machine.psg().snapshot();
+        let wait_fixture = |_: Z80Action| {
+            Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            })
+        };
+
+        let report = machine
+            .run_cpu_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(72)),
+                128,
+                wait_fixture,
+            )
+            .unwrap();
+
+        assert_eq!(report.start_time, MachineTime::ZERO);
+        assert_eq!(report.end_time, MachineTime::from_ticks(72));
+        assert_eq!(report.tstates_completed, 72);
+        assert_eq!(report.instructions_completed, 11);
+        assert!(matches!(
+            report.stop_reason,
+            SmsCpuRunStopReason::SafeHorizonReached { at }
+                if at == MachineTime::from_ticks(72)
+        ));
+
+        let registers = machine.bridge().cpu().registers();
+        assert_eq!(registers.a, 0x17);
+        assert_eq!(registers.bc, 0x0402);
+        assert_eq!(registers.de, 0x0001);
+        assert_eq!(registers.hl, 0xC101);
+        assert_eq!(registers.pc, 0x0012);
+        assert_eq!(registers.r, 11);
+        assert_eq!(machine.bridge().cpu().architectural_state().f, 0x28);
+
+        // The workload only reads its instruction stream; it must not write
+        // the selected scratch addresses or access production SMS I/O.
+        assert_eq!(machine.memory().read(0xC100), BusRead::Driven(0));
+        assert_eq!(machine.memory().read(0xC101), BusRead::Driven(0));
+        assert_eq!(machine.vdp().snapshot(), vdp_before);
+        assert_eq!(machine.psg().snapshot(), psg_before);
+    }
 }
