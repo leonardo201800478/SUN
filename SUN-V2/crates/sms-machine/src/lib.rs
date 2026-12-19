@@ -897,7 +897,9 @@ pub enum MachineStepOutcome {
 /// Result of the coarse-grained instruction driver.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MachineInstructionOutcome {
-    Completed { opcode: u8 },
+    Completed {
+        opcode: u8,
+    },
     /// The instruction continuation is preserved for a later resume.
     Stopped(MachineStepOutcome),
 }
@@ -3497,8 +3499,7 @@ mod tests {
             0x77, // LD (HL),A
             0x7E, // LD A,(HL)
         ];
-        let mut machine =
-            synthetic_machine_with(program, 0, Z80Registers::default());
+        let mut machine = synthetic_machine_with(program, 0, Z80Registers::default());
         let mut waits = std::iter::repeat(WaitSampleInput {
             source: WaitSource::Fixture,
             asserted: false,
@@ -3524,8 +3525,7 @@ mod tests {
 
     #[test]
     fn instruction_driver_resumes_after_temporal_horizon_without_restarting() {
-        let mut machine =
-            synthetic_machine_with(vec![0x3E, 0x42], 0, Z80Registers::default());
+        let mut machine = synthetic_machine_with(vec![0x3E, 0x42], 0, Z80Registers::default());
         let mut waits = std::iter::repeat(WaitSampleInput {
             source: WaitSource::Fixture,
             asserted: false,
