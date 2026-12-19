@@ -2100,7 +2100,10 @@ mod tests {
         assert_eq!(machine.bridge().cpu().registers().de, 0x5678);
         assert_eq!(machine.bridge().cpu().registers().hl, 0x9ABC);
         assert_eq!(machine.bridge().cpu().registers().r, 0x82);
-        assert_eq!(machine.bridge().cpu().architectural_state().f, initial_flags);
+        assert_eq!(
+            machine.bridge().cpu().architectural_state().f,
+            initial_flags
+        );
         assert_eq!(
             fixture_step_supported(&mut machine),
             MachineStepOutcome::InstructionBoundary { opcode: 0xC9 }
