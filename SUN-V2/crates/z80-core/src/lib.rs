@@ -8317,6 +8317,297 @@ mod tests {
         }
     }
 
+    fn complete_instruction_m1(cpu: &mut Z80, opcode_byte: u8) {
+        let transaction_id = cpu.begin_instruction().unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_m1_tstate(wait(
+            transaction_id,
+            0,
+            WaitBoundary::T2Falling,
+            false,
+        ))
+        .unwrap();
+        cpu.complete_m1_tstate(opcode(transaction_id, opcode_byte))
+            .unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    }
+
+    fn complete_memory_read_cycle(cpu: &mut Z80, transaction_id: u64, data: u8) {
+        cpu.complete_memory_read_tstate(Z80TStateInput::default())
+            .unwrap();
+        cpu.complete_memory_read_tstate(wait(
+            transaction_id,
+            0,
+            WaitBoundary::T2Falling,
+            false,
+        ))
+        .unwrap();
+        cpu.complete_memory_read_tstate(memory(transaction_id, data))
+            .unwrap();
+    }
+
+    fn complete_memory_write_cycle(
+        cpu: &mut Z80,
+        transaction_id: u64,
+        address: u16,
+        data: u8,
+    ) {
+        cpu.complete_memory_write_tstate(Z80TStateInput::default())
+            .unwrap();
+        cpu.complete_memory_write_tstate(write_wait(
+            transaction_id,
+            address,
+            data,
+            0,
+            false,
+        ))
+        .unwrap();
+        cpu.complete_memory_write_tstate(memory_write_receipt(transaction_id, address, data))
+            .unwrap();
+    }
+
+    #[test]
+    fn call_nn_pushes_return_pc_high_then_low_and_uses_seventeen_tstates() {
+        let initial_flags = 0xA5;
+        let mut cpu = Z80::new_with_architectural_state(
+            Z80Registers {
+                pc: 0x4000,
+                r: 0x80,
+                a: 0x5A,
+                bc: 0x1234,
+                de: 0x5678,
+                hl: 0x9ABC,
+                sp: 0xD000,
+                ..Z80Registers::default()
+            },
+            Z80ArchitecturalState {
+                f: initial_flags,
+                ..Z80ArchitecturalState::synthetic_zeroed()
+            },
+        );
+        let mut elapsed_tstates = 0;
+        complete_instruction_m1(&mut cpu, 0xCD);
+        elapsed_tstates += 4;
+
+        let low_id = match cpu.next_action().unwrap() {
+            Z80Action::MemoryRead(pins) => {
+                assert_eq!(pins.address, 0x4001);
+                pins.transaction_id
+            }
+            other => panic!("expected CALL low-address read, got {other:?}"),
+        };
+        complete_memory_read_cycle(&mut cpu, low_id, 0x34);
+        elapsed_tstates += 3;
+
+        let high_id = match cpu.next_action().unwrap() {
+            Z80Action::MemoryRead(pins) => {
+                assert_eq!(pins.address, 0x4002);
+                pins.transaction_id
+            }
+            other => panic!("expected CALL high-address read, got {other:?}"),
+        };
+        complete_memory_read_cycle(&mut cpu, high_id, 0x12);
+        elapsed_tstates += 3;
+
+        let m3_t4 = cpu.snapshot();
+        assert_eq!(Z80::restore(m3_t4).unwrap().snapshot(), m3_t4);
+        assert!(matches!(
+            cpu.next_action(),
+            Ok(Z80Action::MemoryRead(pins)) if pins.phase == MemoryReadPhase::T4
+        ));
+        cpu = Z80::restore(m3_t4).unwrap();
+        cpu.complete_memory_read_tstate(Z80TStateInput::default())
+            .unwrap();
+        elapsed_tstates += 1;
+
+        let high_write = match cpu.next_action().unwrap() {
+            Z80Action::MemoryWrite(pins) => pins,
+            other => panic!("expected CALL high stack write, got {other:?}"),
+        };
+        assert_eq!(high_write.address, 0xCFFF);
+        assert_eq!(high_write.data, 0x40);
+        assert_eq!(cpu.registers().sp, 0xCFFF);
+        let high_write_snapshot = cpu.snapshot();
+        assert_eq!(
+            Z80::restore(high_write_snapshot).unwrap().snapshot(),
+            high_write_snapshot
+        );
+        cpu = Z80::restore(high_write_snapshot).unwrap();
+        complete_memory_write_cycle(
+            &mut cpu,
+            high_write.transaction_id,
+            high_write.address,
+            high_write.data,
+        );
+        elapsed_tstates += 3;
+
+        let low_write = match cpu.next_action().unwrap() {
+            Z80Action::MemoryWrite(pins) => pins,
+            other => panic!("expected CALL low stack write, got {other:?}"),
+        };
+        assert_eq!(low_write.address, 0xCFFE);
+        assert_eq!(low_write.data, 0x03);
+        assert_eq!(cpu.registers().sp, 0xCFFE);
+        let low_write_snapshot = cpu.snapshot();
+        assert_eq!(
+            Z80::restore(low_write_snapshot).unwrap().snapshot(),
+            low_write_snapshot
+        );
+        cpu = Z80::restore(low_write_snapshot).unwrap();
+        complete_memory_write_cycle(
+            &mut cpu,
+            low_write.transaction_id,
+            low_write.address,
+            low_write.data,
+        );
+        elapsed_tstates += 3;
+
+        assert_eq!(elapsed_tstates, 17);
+        assert_eq!(cpu.registers().pc, 0x1234);
+        assert_eq!(cpu.registers().sp, 0xCFFE);
+        assert_eq!(cpu.registers().bc, 0x1234);
+        assert_eq!(cpu.registers().de, 0x5678);
+        assert_eq!(cpu.registers().hl, 0x9ABC);
+        assert_eq!(cpu.registers().a, 0x5A);
+        assert_eq!(cpu.registers().r, 0x81);
+        assert_eq!(cpu.architectural_state().f, initial_flags);
+        assert_eq!(
+            cpu.next_action(),
+            Ok(Z80Action::InstructionBoundary { opcode: 0xCD })
+        );
+        let boundary = cpu.snapshot();
+        assert_eq!(Z80::restore(boundary).unwrap().snapshot(), boundary);
+        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0xCD));
+    }
+
+    #[test]
+    fn ret_pops_stack_low_then_high_and_uses_ten_tstates() {
+        let initial_flags = 0x5A;
+        let mut cpu = Z80::new_with_architectural_state(
+            Z80Registers {
+                pc: 0x1234,
+                r: 0x80,
+                a: 0xA5,
+                bc: 0x2345,
+                de: 0x6789,
+                hl: 0xABCD,
+                sp: 0xCFFE,
+                ..Z80Registers::default()
+            },
+            Z80ArchitecturalState {
+                f: initial_flags,
+                ..Z80ArchitecturalState::synthetic_zeroed()
+            },
+        );
+        let mut elapsed_tstates = 0;
+        complete_instruction_m1(&mut cpu, 0xC9);
+        elapsed_tstates += 4;
+
+        let low_id = match cpu.next_action().unwrap() {
+            Z80Action::MemoryRead(pins) => {
+                assert_eq!(pins.address, 0xCFFE);
+                pins.transaction_id
+            }
+            other => panic!("expected RET low stack read, got {other:?}"),
+        };
+        complete_memory_read_cycle(&mut cpu, low_id, 0x03);
+        elapsed_tstates += 3;
+        assert_eq!(cpu.registers().sp, 0xCFFF);
+
+        let high_id = match cpu.next_action().unwrap() {
+            Z80Action::MemoryRead(pins) => {
+                assert_eq!(pins.address, 0xCFFF);
+                pins.transaction_id
+            }
+            other => panic!("expected RET high stack read, got {other:?}"),
+        };
+        let high_read_snapshot = cpu.snapshot();
+        assert_eq!(
+            Z80::restore(high_read_snapshot).unwrap().snapshot(),
+            high_read_snapshot
+        );
+        cpu = Z80::restore(high_read_snapshot).unwrap();
+        complete_memory_read_cycle(&mut cpu, high_id, 0x40);
+        elapsed_tstates += 3;
+
+        assert_eq!(elapsed_tstates, 10);
+        assert_eq!(cpu.registers().pc, 0x4003);
+        assert_eq!(cpu.registers().sp, 0xD000);
+        assert_eq!(cpu.registers().bc, 0x2345);
+        assert_eq!(cpu.registers().de, 0x6789);
+        assert_eq!(cpu.registers().hl, 0xABCD);
+        assert_eq!(cpu.registers().a, 0xA5);
+        assert_eq!(cpu.registers().r, 0x81);
+        assert_eq!(cpu.architectural_state().f, initial_flags);
+        assert_eq!(
+            cpu.next_action(),
+            Ok(Z80Action::InstructionBoundary { opcode: 0xC9 })
+        );
+        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0xC9));
+    }
+
+    #[test]
+    fn call_high_stack_write_wait_is_resumable_without_repeating_sp_decrement() {
+        let mut cpu = Z80::new(Z80Registers {
+            pc: 0x4000,
+            sp: 0xD000,
+            ..Z80Registers::default()
+        });
+        complete_instruction_m1(&mut cpu, 0xCD);
+        let low_id = match cpu.next_action().unwrap() {
+            Z80Action::MemoryRead(pins) => pins.transaction_id,
+            other => panic!("expected CALL low-address read, got {other:?}"),
+        };
+        complete_memory_read_cycle(&mut cpu, low_id, 0x34);
+        let high_id = match cpu.next_action().unwrap() {
+            Z80Action::MemoryRead(pins) => pins.transaction_id,
+            other => panic!("expected CALL high-address read, got {other:?}"),
+        };
+        complete_memory_read_cycle(&mut cpu, high_id, 0x12);
+        cpu.complete_memory_read_tstate(Z80TStateInput::default())
+            .unwrap();
+
+        let write = match cpu.next_action().unwrap() {
+            Z80Action::MemoryWrite(pins) => pins,
+            other => panic!("expected CALL high stack write, got {other:?}"),
+        };
+        assert_eq!(cpu.registers().sp, 0xCFFF);
+        cpu.complete_memory_write_tstate(Z80TStateInput::default())
+            .unwrap();
+        cpu.complete_memory_write_tstate(write_wait(
+            write.transaction_id,
+            write.address,
+            write.data,
+            0,
+            true,
+        ))
+        .unwrap();
+        let waiting = cpu.snapshot();
+        assert_eq!(Z80::restore(waiting).unwrap().snapshot(), waiting);
+        cpu = Z80::restore(waiting).unwrap();
+        assert_eq!(cpu.registers().sp, 0xCFFF);
+        cpu.complete_memory_write_tstate(write_wait(
+            write.transaction_id,
+            write.address,
+            write.data,
+            1,
+            false,
+        ))
+        .unwrap();
+        cpu.complete_memory_write_tstate(memory_write_receipt(
+            write.transaction_id,
+            write.address,
+            write.data,
+        ))
+        .unwrap();
+        assert_eq!(cpu.registers().sp, 0xCFFE);
+        assert!(matches!(
+            cpu.next_action(),
+            Ok(Z80Action::MemoryWrite(pins))
+                if pins.address == 0xCFFE && pins.data == 0x03
+        ));
+    }
+
     #[test]
     fn inc_dec_hl_use_three_mcycles_and_eleven_tstates() {
         let cases = [
