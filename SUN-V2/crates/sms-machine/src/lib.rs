@@ -433,7 +433,7 @@ impl SmsMachine {
 
             if matches!(action, Z80Action::InstructionBoundary { .. }) {
                 self.acknowledge_instruction_boundary()?;
-                instructions_completed = instructions_completed.saturating_add(1);
+                instructions_completed += 1;
                 if tstates_completed >= max_tstates {
                     return Ok(finish(
                         self,
@@ -474,11 +474,11 @@ impl SmsMachine {
 
             match self.step_tstate(constraints, wait_input)? {
                 MachineStepOutcome::TStateCompleted { .. } => {
-                    tstates_completed = tstates_completed.saturating_add(1);
+                    tstates_completed += 1;
                 }
                 MachineStepOutcome::InstructionBoundary { .. } => {
                     self.acknowledge_instruction_boundary()?;
-                    instructions_completed = instructions_completed.saturating_add(1);
+                    instructions_completed += 1;
                     if tstates_completed >= max_tstates {
                         return Ok(finish(
                             self,
