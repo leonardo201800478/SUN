@@ -365,6 +365,13 @@ jobs:
             --binary "$GEARSYSTEM_BIN" \
             --output-dir "$RUNNER_TEMP/gearsystem-vdp"
 
+      - name: Stage Gearsystem identity files with fixture output
+        if: always()
+        run: |
+          cp "$RUNNER_TEMP/gearsystem-binary-sha256.txt" "$RUNNER_TEMP/gearsystem-vdp/" 2>/dev/null || true
+          cp "$RUNNER_TEMP/gearsystem-build-identity.txt" "$RUNNER_TEMP/gearsystem-vdp/" 2>/dev/null || true
+          cp "$RUNNER_TEMP/gearsystem-ldd.txt" "$RUNNER_TEMP/gearsystem-vdp/" 2>/dev/null || true
+
       - name: Upload Gearsystem VDP readback and traces
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -372,9 +379,6 @@ jobs:
           name: r4-n02-gearsystem-vdp-${{ github.event.pull_request.head.sha || github.sha }}
           path: |
             ${{ runner.temp }}/gearsystem-vdp/*
-            ${{ runner.temp }}/gearsystem-binary-sha256.txt
-            ${{ runner.temp }}/gearsystem-build-identity.txt
-            ${{ runner.temp }}/gearsystem-ldd.txt
           if-no-files-found: error
           retention-days: 30
 
