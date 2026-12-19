@@ -61,3 +61,15 @@ The tests validate the SMS header/checksum, deterministic ROM bytes, manifest ha
 ## Access-rate caveat
 
 The current `vram-back-to-back` fixture reloads BC (10T), loads A (7T), then executes OUT (C),A (12T). Its OUT start-to-start interval is 29 T-states; 17 T-states separate the previous OUT end from the next OUT start. It is not a minimum-possible Z80 OUT cadence and does not synchronize to active display. Keep this baseline unchanged. Follow-up cadence variants must separately identify the Sega Mark III manual's 16T blanking / 29T active-video intervals and any below-limit stress stimulus, with controlled VDP display state and phase. Do not infer a physical 315-5124 COMMIT edge from access-rate success or corruption.
+
+
+## Disposable reference instrumentation
+
+The pinned-source instrumenters are intentionally separate from SUN production code:
+
+- `instrument_mesen2_vdp_state.py` requires Mesen2 commit `b9fa69ddc6d0a331fb103fdb5eef6904305703c2`. It records CPU I/O callback entry, queued writes, pending VDP slot entry/exit, memory application, address increment, buffered data reads and status-read clearing.
+- `instrument_mame_vdp_state.py` requires MAME commit `20d278a27f121c8ef0ca561622267775fa9cab9d`. It records data-write handler entry/return, VRAM/CRAM handler mutation, buffer load, address increment, data read and status sample/clear.
+- Both scripts require an exact HEAD match and exact source anchors. They modify only disposable reference checkouts; never copy instrumented emulator source into SUN.
+- Set `SUN_VDP_STATE_TRACE_FILE` to a writable CSV path when running the instrumented executable. The trace records each emulator's internal software model and must be classified as OBSERVATION.
+- The Mesen2 runner in `r4-n02-vdp-readback.yml` archives internal traces for the selected W03/W04/W05-corresponding scenarios. MAME source instrumentation is prepared separately; no MAME runtime PASS is implied until a pinned build and repeatable ROM execution produce artifacts.
+- A Mesen2 pending-slot callback, a MAME synchronous handler, or any trace timestamp is not a physical 315-5124 SAMPLE/COMMIT edge. Do not use these traces to enable production VDP I/O, clocks, phases, or microtiming.
