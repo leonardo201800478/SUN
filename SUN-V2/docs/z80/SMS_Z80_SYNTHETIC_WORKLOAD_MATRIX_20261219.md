@@ -1,0 +1,169 @@
+# SUN V2 — SMS Z80 deterministic synthetic workload and coverage matrix
+
+**Status:** DOCUMENTARY BASELINE — no production code or hardware behavior changed.  
+**Baseline:** `main` at `413997dfc6e7f9e813fde88a519197e83245b33f` (19/12/2026).  
+**Purpose:** define a deterministic, ROM-free workload for regression and coverage analysis of the currently implemented SMS CPU path. This document does not select or authorize the next Z80 implementation slice.
+
+## 1. Scope and non-goals
+
+The workload is a set of synthetic in-memory instruction fixtures, executed by the existing Z80 core and, where an integration fixture already exists, by `SmsMachine` through CHRONOS. It is intended to:
+
+- make the already implemented instruction families traceable to deterministic inputs and expected architectural outcomes;
+- identify where coverage is core-only versus integrated through SMS machine/CHRONOS;
+- exercise instruction continuation, WAIT, snapshot/restore, and the two CPU execution drivers without introducing new timing assumptions;
+- provide a repeatable baseline against which a later, separately authorized instruction slice can be selected.
+
+It is **not** a game workload, a BIOS boot, a ROM compatibility test, a physical hardware trace, a clock-profile measurement, or evidence of gameplay. Synthetic opcode counts must never be presented as real-game instruction frequencies.
+
+No ROM or BIOS bytes are stored or required. Fixtures are constructed in test memory. Production SMS I/O remains fail-closed: `IoRead` and `IoWrite` stay `BlockUnresolved`; no decoder, mapper, IRQ runtime, VDP/PSG clock advancement, frame, or PCM path is enabled.
+
+## 2. Evidence vocabulary
+
+Each statement in this matrix uses the project vocabulary:
+
+- **FACT** — directly stated by an authoritative instruction contract or confirmed repository state.
+- **OBSERVATION** — behavior asserted by an existing test or visible in the implementation at the baseline SHA.
+- **HYPOTHESIS** — a proposal to be tested; never treated as implemented behavior.
+- **UNKNOWN** — evidence is insufficient; preserve it as unresolved.
+
+A software boundary such as a sample/commit point is not automatically a physical pin edge. Nominal instruction T-states do not include externally asserted WAIT extension unless explicitly stated.
+
+## 3. Existing implementation inventory at the baseline
+
+The following inventory is grounded in the current `z80-core` tests, `sms-machine` integration tests, and the current operational state. “Core” means CPU-level tests; “SMS integration” means a test explicitly drives the machine/CHRONOS path. It does not imply a complete Z80 or executable SMS runtime.
+
+| Family / operation | Current coverage | Evidence / existing test anchor | Known boundary |
+|---|---|---|---|
+| LD r,r | Core | `ld_register_to_register_covers_all_49_pairs_and_snapshot_boundaries` | HALT encoding is explicitly excluded. |
+| LD r,n; LD rr,nn | Core | `ld_register_immediate_samples_operand_and_restores_pending_read`; `ld_register_pair_immediate_reads_little_endian_bytes_and_restores` | Operand reads use the existing memory-read/WAIT contract. |
+| LD A,(BC/DE); LD (BC/DE),A | Core | `ld_a_indirect_bc_reads_at_bc_in_seven_tstates_and_restores_pending_read`; `ld_indirect_bc_and_de_a_write_selected_pair_and_validate_snapshot` | Not a general memory-map or mapper claim. |
+| LD r,(HL); LD (HL),r; LD (HL),n | Core | `ld_register_from_hl_indirect_samples_memory_and_restores`; `ld_indirect_hl_register_writes_selected_byte_and_restores`; `ld_hl_immediate_reads_operand_then_commits_distinct_memory_write` | Destination acceptance remains governed by SMS memory policy. |
+| JP nn; JP cc,nn; JP (HL) | Core | `jp_nn_reads_little_endian_target_in_ten_tstates_and_restores`; `jp_cc_nn_covers_all_conditions_taken_and_not_taken_without_changing_flags`; `jp_hl_loads_pc_from_hl_in_one_m1_without_changing_flags` | Does not imply CALL/RST or interrupt vectors. |
+| JR e; JR cc; DJNZ e | Core + SMS integration | Core: `jr_e_signed_displacement_uses_five_internal_tstates_and_wraps_pc`, `jr_cc_uses_z_and_c_flags_with_taken_and_not_taken_timing_and_restore`, `djnz_decrements_b_preserves_flags_and_uses_documented_m_cycle_timing`. SMS: `jr_e_runs_three_m_cycles_and_twelve_tstates_through_chronos`, `jr_cc_all_conditions_run_taken_and_not_taken_through_chronos`, `djnz_taken_and_not_taken_paths_run_through_chronos` | DJNZ commit boundary is a deterministic model convention; it is not promoted to a universal physical latch edge. |
+| ALU-8 register, immediate, (HL) | Core | `register_alu_families_update_accumulator_and_documented_flags`; `immediate_alu_families_execute_with_documented_flags_and_seven_tstates`; `indirect_hl_alu_families_execute_with_documented_flags_and_seven_tstates` | F3/F5 remain preserved/UNKNOWN where documented by the current contract; no undocumented flag behavior inferred. |
+| INC/DEC 8-bit and 16-bit; ADD HL,rr | Core | `inc_dec_register_families_preserve_carry_and_unused_flag_bits`; `add_hl_register_pairs_take_eleven_tstates_update_flags_and_resume_snapshots`; `inc_dec_register_pairs_take_six_tstates_preserve_flags_and_resume_snapshots` | Do not infer ADC/SBC HL,rr support; the explicitly restricted prior slice remains unauthorized. |
+| INC/DEC (HL) | Core | `inc_dec_hl_use_three_mcycles_and_eleven_tstates`; `inc_dec_hl_multi_tw_wait_and_snapshot_restore_preserve_read_modify_write_continuation` | Memory read-modify-write contract only; not a general write authorization. |
+| PUSH/POP BC/DE/HL/AF | Core + SMS integration | Core: `push_register_pairs_store_high_then_low_and_use_eleven_tstates`, `pop_register_pairs_read_low_then_high_and_use_ten_tstates`. SMS: `push_pop_register_pairs_round_trip_through_sms_system_ram_and_chronos` | SMS integration is limited to enabled system RAM; stack wrap is covered at core level. |
+| CALL nn / RET | Core + SMS integration | Core: `call_nn_pushes_return_pc_high_then_low_and_uses_seventeen_tstates`, `ret_pops_stack_low_then_high_and_uses_ten_tstates`. SMS: `call_ret_round_trip_uses_sms_system_ram_stack_through_chronos` | Partial stack effects can remain committed if a later write is unresolved; no two-byte atomicity or rollback claim. |
+| M1 / unsupported opcode | Core | `unsupported_opcode_faults_explicitly_after_m1` | Unsupported instructions remain explicit faults; do not silently map them to NOP. |
+| WAIT / snapshot / restore | Core + SMS integration | Core: `snapshot_restore_preserves_mid_wait_continuation`, plus family-specific WAIT tests. SMS: `missing_wait_observation_blocks_before_the_tstate_advances`, `cpu_run_loop_preserves_wait_sample_when_horizon_stops_at_m1_t2` | WAIT sample is consumed only after the corresponding T-state completes. |
+| Bounded execution drivers | SMS integration | `synthetic_program_executes_multiple_instructions_through_machine_driver`; `instruction_driver_resumes_after_temporal_horizon_without_restarting`; `instruction_and_cpu_run_drivers_share_resumable_machine_state` | CPU + CHRONOS + currently authorized memory only; no VDP/PSG clocking or gameplay. |
+
+The implementation's versioned Z80 snapshot is currently v13. This is a CPU-local snapshot contract; it is not a composite machine snapshot or G5 closure.
+
+## 4. Deterministic workload specification
+
+### 4.1 Fixture construction
+
+Each fixture MUST define all inputs explicitly:
+
+1. Initial `Z80Registers` and `Z80ArchitecturalState`; do not rely on physical reset defaults.
+2. Initial PC, SP, flags, general registers, alternate registers, IX/IY, I/R, interrupt state and every extension field used by the fixture.
+3. A byte array representing the synthetic program and a separate explicit memory image for operands/stack.
+4. A fixed owner and generation for the machine context.
+5. A deterministic WAIT observation provider. “No WAIT” must be an explicit fixture choice, not a missing observation.
+6. A finite T-state budget and explicit CHRONOS constraints.
+7. Expected final architectural state, memory writes, instruction boundaries, completed T-states, stop reason, and unresolved result (if any).
+
+Fixture initialization is test-only. It does not define a production SMS reset profile or claim physical power-on values.
+
+### 4.2 Workload cases
+
+| ID | Workload | Synthetic operation sequence | Required assertions | Status |
+|---|---|---|---|---|
+| SWL-00 | Baseline / deterministic replay | Explicit initial state; execute a bounded sequence of supported instructions twice from identical inputs. | Byte-identical architectural snapshots and identical ordered observable event summaries. | Proposed harness case; not yet implemented as a dedicated aggregate fixture. |
+| SWL-01 | Register and immediate data path | LD r,r; LD r,n; LD rr,nn; ALU register/immediate; INC/DEC register; ADD HL,rr. | Exact registers/flags/PC/R, documented nominal T-states, no unintended memory or I/O effects. | Constituent core tests exist; aggregate fixture proposed. |
+| SWL-02 | Indirect memory path | LD r,(HL); LD (HL),r; ALU (HL); INC/DEC (HL), using explicit addresses. | Correct address and data; sample/commit once; WAIT extension and snapshot continuation; memory side effects confined to fixture memory / authorized SMS RAM. | Core tests exist; SMS integration coverage varies by operation. |
+| SWL-03 | Relative control flow | JR e positive/negative; JR cc taken/not-taken for each condition; DJNZ with B=0, 1, 2 and 0xFF. | Signed displacement, 16-bit PC wrap, condition/flags preservation, B wrapping/decrement, branch and fall-through paths, nominal totals. | Core and SMS integration tests exist for JR/JR cc/DJNZ. |
+| SWL-04 | Absolute control flow | JP nn; JP cc taken/not-taken for each condition; JP (HL). | Little-endian target, operand fetch order, branch/fall-through PC, unchanged flags, WAIT and snapshot at both operand reads. | Core tests exist; aggregate SMS integration fixture not established by this audit. |
+| SWL-05 | Stack and subroutine | PUSH/POP pairs; CALL nn followed by RET; valid stack entirely within enabled system RAM for SMS integration. | High-byte/low-byte order, SP update/wrap, return address, PC, partial-commit behavior on an unresolved second write, no false atomicity claim. | Core and SMS integration tests exist for current PUSH/POP and CALL/RET subset. |
+| SWL-06 | WAIT and resumability | Repeat selected SWL-02..05 cases with WAIT at opcode fetch, operand read, stack read/write, and multi-TW paths where supported. | Same transaction identity; no duplicated architectural commit; exact retained sample; resumed result equals uninterrupted execution. | Family-specific tests exist; full cross-family Cartesian matrix remains proposed. |
+| SWL-07 | Snapshot equivalence | Snapshot/restore at every exposed phase of selected instruction cases, including active M1, operand cycle, WAIT, internal T-state and instruction boundary. | Restored continuation and final state equal uninterrupted execution; malformed or incompatible snapshots rejected before mutation. | Family-specific coverage exists; exhaustive aggregate phase enumeration remains proposed. |
+| SWL-08 | Driver equivalence | Execute the same synthetic program with `step_instruction` and `run_cpu_until`, including budget and temporal-horizon stops. | Same final state, instruction count, completed T-states and ordered effects when both runs reach the same boundary; pause/resume must not restart an instruction or consume WAIT early. | Existing integration tests establish shared resumable state; broader corpus parity remains proposed. |
+| SWL-09 | Fail-closed boundary | Synthetic program reaches an unsupported opcode or an unresolved memory/I/O target. | Explicit unsupported/error or `BlockUnresolved`; no time, grant, or side effect beyond the documented stopping boundary; no fallback decode. | Existing unsupported-opcode and unresolved-memory tests cover selected cases; no I/O is authorized. |
+
+### 4.3 Deterministic program shape
+
+The aggregate fixture should be assembled from the currently supported instruction bytes, not from a new decoder or a handwritten approximation of instruction semantics. A recommended logical layout is:
+
+- **Entry/setup:** explicit loads establish registers, flags, stack pointer and scratch values.
+- **Data path:** register ALU and memory-indirect cases operate on fixed scratch addresses.
+- **Control path:** separate branch fixtures cover taken and not-taken outcomes; do not make one path depend on an unverified flag side effect from a previous case.
+- **Subroutine path:** CALL targets a fixed in-memory routine that returns with RET; stack bytes are checked before and after.
+- **Resume path:** rerun selected cases with a bounded T-state budget/horizon that stops mid-instruction, then resume the same machine instance.
+- **Negative path:** separate fixture ends at an intentionally unsupported opcode or unresolved target. Do not combine a negative terminal case with a fixture expected to complete.
+
+The exact byte sequence and expected state vector must be checked into the test source only when the aggregate harness is implemented in a separately authorized code PR. This document does not claim that such an aggregate program already exists.
+
+## 5. Required trace record
+
+A future harness should emit a deterministic, machine-readable trace with at least:
+
+- fixture ID and fixture schema version;
+- baseline source SHA and test binary/build profile;
+- initial-state digest and synthetic program digest;
+- instruction address, opcode bytes, decoded operation family;
+- per-instruction nominal T-state count and actual completed T-state count;
+- M-cycle/phase identifiers already exposed by the model (without inventing pin-level edges);
+- memory transaction identity, address, direction, sample/commit outcome;
+- WAIT source, observation identity, asserted/released state, and Tw count;
+- snapshot phase/version and restore result;
+- instruction-boundary state digest;
+- final registers, architectural extension, relevant memory bytes and terminal/stop reason.
+
+Canonical trace encoding, hash publication, or a new ledger are not part of this documentary task. Do not claim BUS-A08 A08-6 or G5 support from this trace proposal.
+
+## 6. Selection rule for the next Z80 production slice
+
+This workload is a **regression and coverage instrument**, not a representative game profile. It cannot rank opcode frequency in actual SMS software. Therefore it does not by itself authorize selecting CALL cc, RET cc, RST, HALT, EI/DI, interrupt handling, indexed instructions, or any other family.
+
+A later candidate must pass all of the following:
+
+1. **Demand evidence:** a named, permitted workload or accepted trace demonstrates the missing operation is exercised; synthetic test counts are not demand evidence.
+2. **Contract completeness:** primary instruction semantics, flags, M-cycles/T-states, operand order, memory/bus actions, WAIT applicability, snapshot continuation, and unsupported variants are specified.
+3. **Boundary discipline:** every modeled commit boundary is classified FACT/OBSERVATION/INFERENCE/UNKNOWN; no undocumented physical latch edge or microtiming is invented.
+4. **Integration feasibility:** the operation fits the currently authorized SMS memory path and CHRONOS execution contract without requiring production I/O, mapper, IRQ, or device-clock assumptions.
+5. **Isolation:** the proposed change is one instruction family or one explicitly bounded operation, with dedicated unit and SMS integration tests, including taken/not-taken or success/failure paths where applicable.
+6. **Governance:** one active production PR; review and every applicable check PASS on the exact PR HEAD; merge only after that; then post-merge CI SUCCESS on the exact merge SHA before opening another PR.
+
+If any criterion is missing, the decision is **NOT SELECTED / BLOCKED**, not a reason to guess.
+
+### Current decision
+
+**No next instruction family is selected by this document.** The current source and tests establish meaningful existing coverage, but no accepted real-software workload trace has been provided to rank the remaining families. ADC/SBC HL,ss remains explicitly unauthorized for resumption. CALL cc/RET cc, RST, HALT, EI/DI, IRQ/NMI and indexed forms remain candidates only after demand and contract evidence are supplied.
+
+## 7. Evidence classification and unresolved items
+
+| Statement | Classification | Reason / treatment |
+|---|---|---|
+| ZiLOG documents the instruction semantics and nominal cycle totals for the implemented slices. | FACT | Use the specific manual edition and instruction section cited by each slice document. |
+| Existing named tests exercise the operations listed in §3. | OBSERVATION | Test names and source at baseline SHA; not a claim that all instruction families are implemented. |
+| The SMS integration tests demonstrate the listed CPU operations through the current machine/CHRONOS path. | OBSERVATION | Limited to the named fixtures and enabled memory path. |
+| A synthetic aggregate workload will identify real-game instruction frequency. | HYPOTHESIS — REJECTED | Synthetic frequencies are fixture design choices, not software demand evidence. |
+| A particular physical Z80 revision shares every observed model commit boundary. | UNKNOWN | No universal physical-edge claim. |
+| Exact physical clock ratio/phase, silicon-specific behavior, reset state and device timing are established by this workload. | UNKNOWN | This workload has no physical hardware acquisition or clock-profile evidence. |
+| Production I/O, mapper writes, VDP/PSG clocks, interrupts, frame/PCM and gameplay are enabled. | FALSE / OUT OF SCOPE | They remain blocked, deferred, or unimplemented at this baseline. |
+
+## 8. References
+
+### Repository sources at baseline
+
+- `SUN-V2/WORK_STATE.md` — current coverage, G0–G7 state, hardware evidence boundary, and serial production constraints.
+- `SUN-V2/ROADMAP.md` — current Z80 coverage and prohibition on selecting another family without workload/contract.
+- `SUN-V2/crates/z80-core/src/lib.rs` — CPU implementation and unit tests.
+- `SUN-V2/crates/sms-machine/src/lib.rs` — SMS integration tests and bounded CPU drivers.
+- `SUN-V2/docs/z80/Z80_EXEC_BASE_DJNZ_SLICE.md`
+- `SUN-V2/docs/z80/Z80_EXEC_BASE_JR_E_SLICE.md`
+- `SUN-V2/docs/z80/Z80_EXEC_BASE_JP_NN_SLICE.md`
+- `SUN-V2/docs/z80/Z80_EXEC_BASE_ALU8_HL_SLICE.md`
+
+### Primary instruction reference
+
+- ZiLOG, *Z80 CPU User Manual*, UM008001-1000: https://www.zilog.com/docs/z80/z80cpu_um.pdf
+- ZiLOG, *Z80 CPU User Manual*, UM008011-0816: https://www.zilog.com/docs/z80/um0080.pdf
+
+Use the edition and page/section cited in the specific implementation slice. A manual citation establishes the documented contract, not a physical measurement of the user's SMS unit.
+
+---
+
+**Closeout:** documentary workload and coverage baseline only. No source code, Cargo manifest, ROM, BIOS, hardware identity, timing profile, registry, authorization, or gate was changed or promoted.
