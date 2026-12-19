@@ -1021,6 +1021,8 @@ Implementar em sequência, sem saltar famílias e com matriz de cobertura por op
 - Não usar maioria de emuladores como prova; divergências ficam registradas.
 - Preservar UNKNOWN quando o comportamento não for observável no software ou nas fontes aceitas.
 
+**Protocolo operacional obrigatório:** [SMS_DIFFERENTIAL_VALIDATION_PROTOCOL.md](verification/SMS_DIFFERENTIAL_VALIDATION_PROTOCOL.md). Ele define níveis L0–L4, matriz de cobertura, pinagem de referências, fixtures, captura/normalização, triagem, critérios de aceite e limite de compilação. PR #1878 é referência-only e não constitui comparação SUN-vs-oracle.
+
 ### G5 — Snapshot e replay composto
 - Compor CPU/microsequência, bus/transactions/receipts, WAIT/TW, IRQ/NMI, VDP, PSG, CHRONOS deadlines/watermarks e input cursor.
 - Restore atômico; comparar execução contínua com snapshot/restore/replay em múltiplas fronteiras.
