@@ -1,0 +1,6 @@
+# actionlint 1.7.12 predates the GitHub-hosted ubuntu-26.04 runner label.
+# The workflow has already executed successfully on this hosted runner.
+paths:
+  .github/workflows/r4-n02-vdp-readback.yml:
+    ignore:
+      - 'label "ubuntu-26.04" is unknown\\. available labels are .+'
