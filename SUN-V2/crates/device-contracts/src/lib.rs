@@ -1705,10 +1705,7 @@ mod tests {
 
         assert!(all_nine.requires_all_dimensions());
         assert!(!proposed_seven.requires_all_dimensions());
-        assert_eq!(
-            validate_production_hardware_requirements(all_nine),
-            Ok(())
-        );
+        assert_eq!(validate_production_hardware_requirements(all_nine), Ok(()));
         assert_eq!(
             validate_production_hardware_requirements(proposed_seven),
             Err(AuthorizationError::Blocked)
