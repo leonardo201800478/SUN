@@ -261,8 +261,16 @@ def read_memory(client: McpStdio, addresses: list[int]) -> list[int]:
     if area_key:
         area_schema = props[area_key]
         choices = area_schema.get("enum", [])
-        ram_choice = next((item for item in choices if "ram" in str(item).lower()), None)
-        args[area_key] = ram_choice or "ram"
+        preferred = ("rom_ram", "ram", "system_ram")
+        selected = next((item for name in preferred for item in choices if str(item).lower() == name), None)
+        if selected is None:
+            selected = next((item for item in choices if "ram" in str(item).lower()), None)
+        args[area_key] = selected or "rom_ram"
+    if address_key and props[address_key].get("type") == "string":
+        args[address_key] = f"0x{start:04X}"
+    bank_key = pick_property(schema, ("bank", "rom_bank"))
+    if bank_key and bank_key in schema.get("required", []):
+        args[bank_key] = 0
     format_key = pick_property(schema, ("format", "display_format"))
     if format_key and "hex" in props[format_key].get("enum", ["hex"]):
         args[format_key] = "hex"
@@ -315,9 +323,7 @@ def run_once(binary: Path, output_dir: Path, builder, scenario: str, run_index: 
                 "expected_readback_stages": manifest["expected_readback_stages"],
                 "expected_readback": manifest["expected_readback"],
                 "observed_readback": [
-                    values[[int(event["store_address"]) for event in read_events].index(
-                        int(next(item["store_address"] for item in read_events if item["stage"] == stage))
-                    )]
+                    values[{event["stage"]: index for index, event in enumerate(read_events)}[stage]]
                     for stage in manifest["expected_readback_stages"]
                 ] if manifest["expected_readback_stages"] else [],
                 "state_trace_structure_reproducible": bool(trace_lines),
