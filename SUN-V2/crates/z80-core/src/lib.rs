@@ -281,6 +281,7 @@ pub enum MemoryWritePurpose {
     PushHigh {
         opcode: u8,
         pair: Z80StackRegisterPair,
+        instruction_address: u16,
         original_sp: u16,
         value: u16,
         previous_flags: u8,
@@ -290,6 +291,7 @@ pub enum MemoryWritePurpose {
     PushLow {
         opcode: u8,
         pair: Z80StackRegisterPair,
+        instruction_address: u16,
         original_sp: u16,
         value: u16,
         previous_flags: u8,
