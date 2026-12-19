@@ -254,6 +254,9 @@ pub struct SmsMachine {
     memory: SmsMemory,
     vdp: SmsVdp,
     psg: SmsPsg,
+    active_instruction_id: Option<u64>,
+    // Keep the exact WAIT observation until CHRONOS grants its sampling T-state.
+    pending_wait_sample: Option<WaitSampleInput>,
     wait_sample_cursor: Option<WaitSampleCursor>,
     #[cfg(test)]
     io_commit_authorization: Option<IoCommitAuthorization>,
@@ -312,6 +315,8 @@ impl SmsMachine {
             memory,
             vdp,
             psg,
+            active_instruction_id: None,
+            pending_wait_sample: None,
             wait_sample_cursor: None,
             #[cfg(test)]
             io_commit_authorization: None,
@@ -355,15 +360,182 @@ impl SmsMachine {
     }
 
     pub fn begin_instruction(&mut self) -> Result<u64, SmsMachineError> {
-        self.bridge
+        let instruction_id = self
+            .bridge
             .begin_instruction()
-            .map_err(SmsMachineError::Bridge)
+            .map_err(SmsMachineError::Bridge)?;
+        self.active_instruction_id = Some(instruction_id);
+        Ok(instruction_id)
     }
 
     pub fn acknowledge_instruction_boundary(&mut self) -> Result<u8, SmsMachineError> {
-        self.bridge
+        let opcode = self
+            .bridge
             .acknowledge_instruction_boundary()
-            .map_err(SmsMachineError::Bridge)
+            .map_err(SmsMachineError::Bridge)?;
+        self.active_instruction_id = None;
+        Ok(opcode)
+    }
+
+    /// Run the supported CPU/bus/memory path up to a CHRONOS constraint or a
+    /// caller-supplied T-state safety budget.
+    ///
+    /// This is a backend execution primitive, not a GUI timing API. It owns
+    /// instruction begin/boundary acknowledgement and can resume an instruction
+    /// left open by a prior horizon, budget, or BlockUnresolved stop. WAIT samples
+    /// are supplied explicitly by the caller; missing samples remain unresolved.
+    ///
+    /// This method advances only the Z80 through CHRONOS and the currently
+    /// authorized memory path. It does not decode production I/O, advance VDP/PSG
+    /// clocks, produce a frame or PCM, or establish gameplay compatibility.
+    pub fn run_cpu_until<F>(
+        &mut self,
+        constraints: AdvanceConstraints,
+        max_tstates: u64,
+        mut wait_sample_provider: F,
+    ) -> Result<SmsCpuRunReport, SmsMachineError>
+    where
+        F: FnMut(Z80Action) -> Option<WaitSampleInput>,
+    {
+        let start_time = self.current_time();
+        let mut tstates_completed = 0_u64;
+        let mut instructions_completed = 0_u64;
+        let finish = |machine: &Self, tstates_completed, instructions_completed, stop_reason| {
+            SmsCpuRunReport {
+                start_time,
+                end_time: machine.current_time(),
+                tstates_completed,
+                instructions_completed,
+                active_instruction_id: machine.active_instruction_id,
+                stop_reason,
+            }
+        };
+
+        if max_tstates == 0 {
+            return Ok(finish(
+                self,
+                tstates_completed,
+                instructions_completed,
+                SmsCpuRunStopReason::TStateBudgetExhausted {
+                    at: self.current_time(),
+                },
+            ));
+        }
+
+        if self.active_instruction_id.is_none() {
+            self.begin_instruction()?;
+        }
+
+        loop {
+            let action = self
+                .bridge
+                .cpu()
+                .next_action()
+                .map_err(|error| SmsMachineError::Bridge(BridgeError::Z80(error)))?;
+
+            if matches!(action, Z80Action::InstructionBoundary { .. }) {
+                self.acknowledge_instruction_boundary()?;
+                instructions_completed += 1;
+                if tstates_completed >= max_tstates {
+                    return Ok(finish(
+                        self,
+                        tstates_completed,
+                        instructions_completed,
+                        SmsCpuRunStopReason::TStateBudgetExhausted {
+                            at: self.current_time(),
+                        },
+                    ));
+                }
+                self.begin_instruction()?;
+                continue;
+            }
+
+            if tstates_completed >= max_tstates {
+                return Ok(finish(
+                    self,
+                    tstates_completed,
+                    instructions_completed,
+                    SmsCpuRunStopReason::TStateBudgetExhausted {
+                        at: self.current_time(),
+                    },
+                ));
+            }
+
+            let wait_required = matches!(action, Z80Action::M1(pins) if pins.wait_sample)
+                || matches!(action, Z80Action::MemoryRead(pins) if pins.wait_sample)
+                || matches!(action, Z80Action::MemoryWrite(pins) if pins.wait_sample);
+            if wait_required && self.pending_wait_sample.is_none() {
+                self.pending_wait_sample = wait_sample_provider(action);
+            }
+            let wait_input = if wait_required {
+                self.pending_wait_sample
+            } else {
+                None
+            };
+
+            match self.step_tstate(constraints, wait_input)? {
+                MachineStepOutcome::TStateCompleted { .. } => {
+                    // Consume the sample only after the corresponding T-state
+                    // has actually completed under CHRONOS.
+                    if wait_required {
+                        self.pending_wait_sample = None;
+                    }
+                    tstates_completed += 1;
+                }
+                MachineStepOutcome::InstructionBoundary { .. } => {
+                    self.acknowledge_instruction_boundary()?;
+                    instructions_completed += 1;
+                    if tstates_completed >= max_tstates {
+                        return Ok(finish(
+                            self,
+                            tstates_completed,
+                            instructions_completed,
+                            SmsCpuRunStopReason::TStateBudgetExhausted {
+                                at: self.current_time(),
+                            },
+                        ));
+                    }
+                    self.begin_instruction()?;
+                }
+                MachineStepOutcome::StoppedAtHorizon { at } => {
+                    return Ok(finish(
+                        self,
+                        tstates_completed,
+                        instructions_completed,
+                        SmsCpuRunStopReason::SafeHorizonReached { at },
+                    ));
+                }
+                MachineStepOutcome::StoppedAtBoundary { at, plan } => {
+                    return Ok(finish(
+                        self,
+                        tstates_completed,
+                        instructions_completed,
+                        SmsCpuRunStopReason::TemporalBoundary { at, plan },
+                    ));
+                }
+                MachineStepOutcome::StoppedAtEndpoint { at, plan } => {
+                    return Ok(finish(
+                        self,
+                        tstates_completed,
+                        instructions_completed,
+                        SmsCpuRunStopReason::TemporalEndpoint { at, plan },
+                    ));
+                }
+                MachineStepOutcome::BlockUnresolved { reason } => {
+                    // A fail-closed result is terminal for this attempt; do not
+                    // silently retry an invalid or unusable WAIT observation.
+                    if wait_required {
+                        self.pending_wait_sample = None;
+                    }
+                    return Ok(finish(
+                        self,
+                        tstates_completed,
+                        instructions_completed,
+                        SmsCpuRunStopReason::BlockUnresolved { reason },
+                    ));
+                }
+            }
+        }
     }
 
     /// Execute a supported Z80 T-state through the existing CHRONOS bridge.
@@ -390,6 +562,93 @@ impl SmsMachine {
         wait_input: Option<WaitSampleInput>,
     ) -> Result<MachineStepOutcome, SmsMachineError> {
         self.step_tstate_internal(constraints, wait_input, false, false)
+    }
+
+    /// Execute the remainder of one already-started instruction through CHRONOS.
+    ///
+    /// Call `begin_instruction` first. This method owns the T-state loop and
+    /// acknowledges the completed instruction boundary. WAIT observations are
+    /// consumed only when the current M1/memory phase explicitly requests one.
+    ///
+    /// A `Stopped` result preserves the CPU continuation. Call this method
+    /// again with updated temporal constraints or additional WAIT observations
+    /// to resume the same instruction. `BlockUnresolved` is returned as a
+    /// stop result; it is never converted into a grant or a fabricated value.
+    ///
+    /// This is a CPU/bus/memory execution helper, not a complete SMS runtime:
+    /// VDP/PSG clocks, production I/O, interrupt delivery and frame generation
+    /// remain outside this method.
+    pub fn step_instruction(
+        &mut self,
+        constraints: AdvanceConstraints,
+        wait_samples: &mut impl Iterator<Item = WaitSampleInput>,
+    ) -> Result<MachineInstructionOutcome, SmsMachineError> {
+        loop {
+            let action = self
+                .bridge
+                .cpu()
+                .next_action()
+                .map_err(|error| SmsMachineError::Bridge(BridgeError::Z80(error)))?;
+
+            if let Z80Action::InstructionBoundary { opcode } = action {
+                let acknowledged = self.acknowledge_instruction_boundary()?;
+                debug_assert_eq!(acknowledged, opcode);
+                return Ok(MachineInstructionOutcome::Completed {
+                    opcode: acknowledged,
+                });
+            }
+
+            let wait_required = matches!(
+                action,
+                Z80Action::M1(pins) if pins.wait_sample
+            ) || matches!(
+                action,
+                Z80Action::MemoryRead(pins) if pins.wait_sample
+            ) || matches!(
+                action,
+                Z80Action::MemoryWrite(pins) if pins.wait_sample
+            );
+            if wait_required && self.pending_wait_sample.is_none() {
+                self.pending_wait_sample = wait_samples.next();
+            }
+            let wait_input = if wait_required {
+                self.pending_wait_sample
+            } else {
+                None
+            };
+
+            match self.step_tstate(constraints, wait_input)? {
+                MachineStepOutcome::TStateCompleted { .. } => {
+                    // The observation is consumed only after the grant and
+                    // completion of the T-state that sampled it.
+                    if wait_required {
+                        self.pending_wait_sample = None;
+                    }
+                }
+                MachineStepOutcome::InstructionBoundary { opcode } => {
+                    let acknowledged = self.acknowledge_instruction_boundary()?;
+                    debug_assert_eq!(acknowledged, opcode);
+                    return Ok(MachineInstructionOutcome::Completed {
+                        opcode: acknowledged,
+                    });
+                }
+                stopped @ (MachineStepOutcome::StoppedAtHorizon { .. }
+                | MachineStepOutcome::StoppedAtBoundary { .. }
+                | MachineStepOutcome::StoppedAtEndpoint { .. }) => {
+                    // CHRONOS did not grant the T-state: retain the exact sample
+                    // for the next call, even if the caller's iterator is finite.
+                    return Ok(MachineInstructionOutcome::Stopped(stopped));
+                }
+                stopped => {
+                    // Fail-closed outcomes retain their existing semantics:
+                    // an invalid/unusable observation is not silently retried.
+                    if wait_required {
+                        self.pending_wait_sample = None;
+                    }
+                    return Ok(MachineInstructionOutcome::Stopped(stopped));
+                }
+            }
+        }
     }
 
     fn step_tstate_internal(
@@ -837,6 +1096,38 @@ pub enum MachineStepOutcome {
     StoppedAtBoundary { at: MachineTime, plan: AdvancePlan },
     StoppedAtEndpoint { at: MachineTime, plan: AdvancePlan },
     BlockUnresolved { reason: MachineStepBlockReason },
+}
+
+/// Stop reason for the bounded CPU-only execution loop.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SmsCpuRunStopReason {
+    SafeHorizonReached { at: MachineTime },
+    TemporalBoundary { at: MachineTime, plan: AdvancePlan },
+    TemporalEndpoint { at: MachineTime, plan: AdvancePlan },
+    BlockUnresolved { reason: MachineStepBlockReason },
+    TStateBudgetExhausted { at: MachineTime },
+}
+
+/// Result of one bounded CPU-only run. T-state counts are grants actually
+/// completed by CHRONOS, not predicted instruction timings.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SmsCpuRunReport {
+    pub start_time: MachineTime,
+    pub end_time: MachineTime,
+    pub tstates_completed: u64,
+    pub instructions_completed: u64,
+    pub active_instruction_id: Option<u64>,
+    pub stop_reason: SmsCpuRunStopReason,
+}
+
+/// Result of the coarse-grained instruction driver.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MachineInstructionOutcome {
+    Completed {
+        opcode: u8,
+    },
+    /// The instruction continuation is preserved for a later resume.
+    Stopped(MachineStepOutcome),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -3466,5 +3757,435 @@ mod tests {
         );
 
         assert_eq!(machine.bridge().cpu().architectural_state(), state);
+    }
+
+    #[test]
+    fn cpu_run_loop_executes_supported_program_and_is_chunk_invariant() {
+        fn diagnostic_rom() -> Vec<u8> {
+            let mut rom = vec![0; 0x2000];
+            rom[0x0000..0x0003].copy_from_slice(&[0xCD, 0x10, 0x00]); // CALL 0010
+            rom[0x0003..0x0005].copy_from_slice(&[0x18, 0xFE]); // JR -2
+            rom[0x0010..0x0012].copy_from_slice(&[0x77, 0xC9]); // LD (HL),A; RET
+            rom
+        }
+
+        fn machine() -> SmsMachine {
+            synthetic_machine_with(
+                diagnostic_rom(),
+                0,
+                Z80Registers {
+                    a: 0xA5,
+                    hl: 0xC000,
+                    sp: 0xD000,
+                    ..Z80Registers::default()
+                },
+            )
+        }
+
+        let mut single = machine();
+        let mut chunked = machine();
+        let single_vdp = single.vdp().snapshot();
+        let single_psg = single.psg().snapshot();
+        let wait_fixture = |_: Z80Action| {
+            Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            })
+        };
+
+        let single_report = single
+            .run_cpu_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(64)),
+                128,
+                wait_fixture,
+            )
+            .unwrap();
+
+        let first_chunk = chunked
+            .run_cpu_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(32)),
+                128,
+                wait_fixture,
+            )
+            .unwrap();
+        let second_chunk = chunked
+            .run_cpu_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(64)),
+                128,
+                wait_fixture,
+            )
+            .unwrap();
+
+        assert_eq!(single_report.start_time, MachineTime::ZERO);
+        assert_eq!(single_report.end_time, MachineTime::from_ticks(64));
+        assert_eq!(single_report.tstates_completed, 64);
+        assert!(single_report.instructions_completed >= 5);
+        assert!(matches!(
+            single_report.stop_reason,
+            SmsCpuRunStopReason::SafeHorizonReached { at }
+                if at == MachineTime::from_ticks(64)
+        ));
+
+        assert_eq!(first_chunk.end_time, MachineTime::from_ticks(32));
+        assert_eq!(second_chunk.end_time, MachineTime::from_ticks(64));
+        assert_eq!(
+            first_chunk.tstates_completed + second_chunk.tstates_completed,
+            single_report.tstates_completed
+        );
+        assert_eq!(
+            first_chunk.instructions_completed + second_chunk.instructions_completed,
+            single_report.instructions_completed
+        );
+
+        assert_eq!(
+            single.bridge().cpu().snapshot(),
+            chunked.bridge().cpu().snapshot()
+        );
+        assert_eq!(
+            single.bridge().adapter().snapshot(),
+            chunked.bridge().adapter().snapshot()
+        );
+        assert_eq!(single.current_time(), chunked.current_time());
+        for address in [0xC000, 0xCFFE, 0xCFFF] {
+            assert_eq!(
+                single.memory().read(address),
+                chunked.memory().read(address)
+            );
+        }
+        assert_eq!(single.memory().read(0xC000), BusRead::Driven(0xA5));
+        assert_eq!(single.memory().read(0xCFFE), BusRead::Driven(0x03));
+        assert_eq!(single.memory().read(0xCFFF), BusRead::Driven(0x00));
+        assert_eq!(single.bridge().cpu().registers().sp, 0xD000);
+
+        // The CPU-only runner must not silently advance device clocks.
+        assert_eq!(single.vdp().snapshot(), single_vdp);
+        assert_eq!(single.psg().snapshot(), single_psg);
+        assert_eq!(single.vdp().snapshot(), chunked.vdp().snapshot());
+        assert_eq!(single.psg().snapshot(), chunked.psg().snapshot());
+    }
+
+    #[test]
+    fn cpu_run_loop_preserves_block_unresolved_for_production_io() {
+        let mut rom = vec![0; 0x2000];
+        rom[0x0000..0x0002].copy_from_slice(&[0xED, 0x41]); // OUT (C),B
+        let mut machine = synthetic_machine_with(
+            rom,
+            0,
+            Z80Registers {
+                a: 0x90,
+                bc: 0x9F7E,
+                sp: 0xD000,
+                ..Z80Registers::default()
+            },
+        );
+        let before_vdp = machine.vdp().snapshot();
+        let before_psg = machine.psg().snapshot();
+
+        let report = machine
+            .run_cpu_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                64,
+                |action| match action {
+                    Z80Action::M1(_) => Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    }),
+                    _ => None,
+                },
+            )
+            .unwrap();
+
+        assert_eq!(report.tstates_completed, 8);
+        assert_eq!(report.instructions_completed, 0);
+        assert_eq!(report.end_time, MachineTime::from_ticks(8));
+        assert!(matches!(
+            report.stop_reason,
+            SmsCpuRunStopReason::BlockUnresolved {
+                reason: MachineStepBlockReason::IoWriteAuthorizationMissing
+            }
+        ));
+        assert!(report.active_instruction_id.is_some());
+        assert!(matches!(
+            machine.bridge().cpu().next_action().unwrap(),
+            Z80Action::IoWrite(pins)
+                if pins.port_address == 0x9F7E && pins.data == 0x9F
+        ));
+        assert_eq!(machine.vdp().snapshot(), before_vdp);
+        assert_eq!(machine.psg().snapshot(), before_psg);
+    }
+
+    #[test]
+    fn cpu_run_loop_preserves_wait_sample_when_horizon_stops_at_m1_t2() {
+        use std::cell::Cell;
+
+        let rom = vec![0x00; 0x2000];
+        let mut machine = synthetic_machine_with(rom, 0, Z80Registers::default());
+        let supplied = Cell::new(0usize);
+        let wait_sample_provider = |_: Z80Action| {
+            let index = supplied.get();
+            supplied.set(index + 1);
+            Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            })
+        };
+
+        let first = machine
+            .run_cpu_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(1)),
+                64,
+                wait_sample_provider,
+            )
+            .unwrap();
+        assert!(matches!(
+            first.stop_reason,
+            SmsCpuRunStopReason::SafeHorizonReached { at }
+                if at == MachineTime::from_ticks(1)
+        ));
+        assert!(matches!(
+            machine.bridge().cpu().next_action().unwrap(),
+            Z80Action::M1(pins) if pins.phase == M1Phase::T2 && pins.wait_sample
+        ));
+        assert_eq!(supplied.get(), 1);
+        assert_eq!(
+            machine.pending_wait_sample,
+            Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            })
+        );
+
+        // Resume through the pending sample: the callback must not be invoked
+        // again for the same M1 T2 observation.
+        let second = machine
+            .run_cpu_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(2)),
+                64,
+                wait_sample_provider,
+            )
+            .unwrap();
+        assert!(matches!(
+            second.stop_reason,
+            SmsCpuRunStopReason::SafeHorizonReached { at }
+                if at == MachineTime::from_ticks(2)
+        ));
+        assert_eq!(supplied.get(), 1);
+        assert_eq!(machine.pending_wait_sample, None);
+
+        // The next instruction obtains a fresh observation, exactly once.
+        let third = machine
+            .run_cpu_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(5)),
+                64,
+                wait_sample_provider,
+            )
+            .unwrap();
+        assert!(matches!(
+            third.stop_reason,
+            SmsCpuRunStopReason::SafeHorizonReached { at }
+                if at == MachineTime::from_ticks(5)
+        ));
+        assert_eq!(supplied.get(), 2);
+        assert_eq!(
+            machine.pending_wait_sample,
+            Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            })
+        );
+    }
+
+    #[test]
+    fn synthetic_program_executes_multiple_instructions_through_machine_driver() {
+        let program = vec![
+            0x3E, 0x42, // LD A,42
+            0x21, 0x00, 0xC0, // LD HL,C000
+            0x77, // LD (HL),A
+            0x7E, // LD A,(HL)
+        ];
+        let mut machine = synthetic_machine_with(program, 0, Z80Registers::default());
+        let mut waits = std::iter::repeat(WaitSampleInput {
+            source: WaitSource::Fixture,
+            asserted: false,
+        });
+
+        for opcode in [0x3E, 0x21, 0x77, 0x7E] {
+            machine.begin_instruction().unwrap();
+            assert_eq!(
+                machine.step_instruction(
+                    AdvanceConstraints::new(MachineTime::from_ticks(1_000)),
+                    &mut waits,
+                ),
+                Ok(MachineInstructionOutcome::Completed { opcode })
+            );
+        }
+
+        assert_eq!(machine.memory().read(0xC000), BusRead::Driven(0x42));
+        assert_eq!(machine.bridge().cpu().registers().a, 0x42);
+        assert_eq!(machine.bridge().cpu().registers().hl, 0xC000);
+        assert_eq!(machine.bridge().cpu().registers().pc, 7);
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(31));
+    }
+
+    #[test]
+    fn instruction_driver_resumes_after_temporal_horizon_without_restarting() {
+        let mut machine = synthetic_machine_with(vec![0x3E, 0x42], 0, Z80Registers::default());
+        let mut waits = std::iter::repeat(WaitSampleInput {
+            source: WaitSource::Fixture,
+            asserted: false,
+        });
+        machine.begin_instruction().unwrap();
+
+        assert_eq!(
+            machine.step_instruction(
+                AdvanceConstraints::new(MachineTime::from_ticks(3)),
+                &mut waits,
+            ),
+            Ok(MachineInstructionOutcome::Stopped(
+                MachineStepOutcome::StoppedAtHorizon {
+                    at: MachineTime::from_ticks(3),
+                }
+            ))
+        );
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(3));
+
+        assert_eq!(
+            machine.step_instruction(
+                AdvanceConstraints::new(MachineTime::from_ticks(7)),
+                &mut waits,
+            ),
+            Ok(MachineInstructionOutcome::Completed { opcode: 0x3E })
+        );
+        assert_eq!(machine.bridge().cpu().registers().a, 0x42);
+        assert_eq!(machine.bridge().cpu().registers().pc, 2);
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(7));
+    }
+
+    #[test]
+    fn instruction_driver_preserves_wait_sample_when_horizon_stops_at_m1_t2() {
+        use std::cell::Cell;
+
+        let mut machine = synthetic_machine_with(vec![0x00, 0x00], 0, Z80Registers::default());
+        let supplied = Cell::new(0usize);
+        let mut waits = std::iter::from_fn(|| {
+            let index = supplied.get();
+            supplied.set(index + 1);
+            Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            })
+        });
+
+        machine.begin_instruction().unwrap();
+        assert_eq!(
+            machine.step_instruction(
+                AdvanceConstraints::new(MachineTime::from_ticks(1)),
+                &mut waits,
+            ),
+            Ok(MachineInstructionOutcome::Stopped(
+                MachineStepOutcome::StoppedAtHorizon {
+                    at: MachineTime::from_ticks(1),
+                }
+            ))
+        );
+        assert!(matches!(
+            machine.bridge().cpu().next_action().unwrap(),
+            Z80Action::M1(pins) if pins.phase == M1Phase::T2 && pins.wait_sample
+        ));
+        assert_eq!(supplied.get(), 1);
+        assert_eq!(
+            machine.pending_wait_sample,
+            Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            })
+        );
+
+        // Resume the same instruction: the already supplied sample must be
+        // used for the pending M1 T2 grant, not replaced by the next iterator item.
+        assert_eq!(
+            machine.step_instruction(
+                AdvanceConstraints::new(MachineTime::from_ticks(10)),
+                &mut waits,
+            ),
+            Ok(MachineInstructionOutcome::Completed { opcode: 0x00 })
+        );
+        assert_eq!(supplied.get(), 1);
+        assert_eq!(machine.pending_wait_sample, None);
+
+        // The following instruction receives the next observation exactly once.
+        machine.begin_instruction().unwrap();
+        assert_eq!(
+            machine.step_instruction(
+                AdvanceConstraints::new(MachineTime::from_ticks(20)),
+                &mut waits,
+            ),
+            Ok(MachineInstructionOutcome::Completed { opcode: 0x00 })
+        );
+        assert_eq!(supplied.get(), 2);
+    }
+
+    #[test]
+    fn instruction_and_cpu_run_drivers_share_resumable_machine_state() {
+        use std::cell::Cell;
+
+        let mut machine = synthetic_machine_with(vec![0x00; 0x2000], 0, Z80Registers::default());
+        machine.begin_instruction().unwrap();
+
+        let supplied = Cell::new(0usize);
+        let mut waits = std::iter::from_fn(|| {
+            supplied.set(supplied.get() + 1);
+            Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            })
+        });
+
+        let first = machine
+            .step_instruction(
+                AdvanceConstraints::new(MachineTime::from_ticks(1)),
+                &mut waits,
+            )
+            .unwrap();
+        assert!(matches!(
+            first,
+            MachineInstructionOutcome::Stopped(MachineStepOutcome::StoppedAtHorizon { at })
+                if at == MachineTime::from_ticks(1)
+        ));
+        assert_eq!(supplied.get(), 1);
+        assert!(machine.active_instruction_id.is_some());
+
+        // Switch drivers while the same M1 T2 WAIT sample is pending.
+        let second = machine
+            .run_cpu_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(2)),
+                64,
+                |_| {
+                    supplied.set(supplied.get() + 1);
+                    Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    })
+                },
+            )
+            .unwrap();
+        assert_eq!(second.tstates_completed, 1);
+        assert_eq!(second.instructions_completed, 0);
+        assert_eq!(second.end_time, MachineTime::from_ticks(2));
+        assert_eq!(supplied.get(), 1);
+        assert_eq!(machine.pending_wait_sample, None);
+        assert!(machine.active_instruction_id.is_some());
+
+        // Switch back: the instruction continues and is acknowledged once.
+        assert_eq!(
+            machine.step_instruction(
+                AdvanceConstraints::new(MachineTime::from_ticks(4)),
+                &mut waits,
+            ),
+            Ok(MachineInstructionOutcome::Completed { opcode: 0x00 })
+        );
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(4));
+        assert_eq!(supplied.get(), 1);
+        assert_eq!(machine.active_instruction_id, None);
     }
 }
