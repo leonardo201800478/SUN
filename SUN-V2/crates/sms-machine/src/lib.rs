@@ -4383,4 +4383,62 @@ mod tests {
         assert_eq!(machine.vdp().snapshot(), vdp_before);
         assert_eq!(machine.psg().snapshot(), psg_before);
     }
+
+    #[test]
+    fn swl_04_absolute_control_flow_sequence_runs_through_chronos() {
+        let mut rom = vec![0; 0x2000];
+        rom[0x0000..0x0003].copy_from_slice(&[0xC3, 0x06, 0x00]); // JP 0006
+        rom[0x0006..0x0009].copy_from_slice(&[0xC2, 0x0C, 0x00]); // JP NZ,000C
+        rom[0x000C] = 0xE9; // JP (HL)
+        rom[0x0010] = 0x00; // NOP at the indirect target
+
+        let initial_flags = 0xA5; // Z clear: JP NZ is taken.
+        let mut machine = synthetic_machine_with_context_and_architectural_state(
+            rom,
+            0,
+            Z80Registers {
+                pc: 0,
+                hl: 0x0010,
+                r: 0x80,
+                ..Z80Registers::default()
+            },
+            context(),
+            Z80ArchitecturalState {
+                f: initial_flags,
+                ..Z80ArchitecturalState::synthetic_zeroed()
+            },
+        );
+        let vdp_before = machine.vdp().snapshot();
+        let psg_before = machine.psg().snapshot();
+
+        assert_eq!(run_fixture_instruction(&mut machine), 0xC3);
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(10));
+        assert_eq!(machine.bridge().cpu().registers().pc, 0x0006);
+
+        assert_eq!(run_fixture_instruction(&mut machine), 0xC2);
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(20));
+        assert_eq!(machine.bridge().cpu().registers().pc, 0x000C);
+
+        assert_eq!(run_fixture_instruction(&mut machine), 0xE9);
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(24));
+        assert_eq!(machine.bridge().cpu().registers().pc, 0x0010);
+
+        assert_eq!(run_fixture_instruction(&mut machine), 0x00);
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(28));
+        let registers = machine.bridge().cpu().registers();
+        assert_eq!(registers.pc, 0x0011);
+        assert_eq!(registers.hl, 0x0010);
+        assert_eq!(registers.r, 0x84);
+        assert_eq!(
+            machine.bridge().cpu().architectural_state().f,
+            initial_flags
+        );
+
+        let adapter = machine.bridge().adapter().snapshot();
+        assert_eq!(adapter.pending_key, None);
+        // Four M1 fetches plus four immediate-byte reads consume transaction IDs 1..=8.
+        assert_eq!(adapter.terminal_through, Some(8));
+        assert_eq!(machine.vdp().snapshot(), vdp_before);
+        assert_eq!(machine.psg().snapshot(), psg_before);
+    }
 }
