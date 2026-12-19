@@ -1942,7 +1942,10 @@ mod tests {
                 assert_eq!(registers.de, 0x1234);
                 assert_eq!(registers.hl, 0xBEEF);
                 assert_eq!(registers.sp, 0xD000);
-                assert_eq!(machine.bridge().cpu().architectural_state().f, initial_flags);
+                assert_eq!(
+                    machine.bridge().cpu().architectural_state().f,
+                    initial_flags
+                );
                 assert_eq!(
                     fixture_step_supported(&mut machine),
                     MachineStepOutcome::InstructionBoundary { opcode: 0x10 }
@@ -2020,7 +2023,10 @@ mod tests {
         assert_eq!(machine.current_time(), MachineTime::from_ticks(14));
         assert_eq!(machine.bridge().cpu().registers().pc, 0xFFFE);
         assert_eq!(machine.bridge().cpu().registers().bc >> 8, 1);
-        assert_eq!(machine.bridge().cpu().architectural_state().f, initial_flags);
+        assert_eq!(
+            machine.bridge().cpu().architectural_state().f,
+            initial_flags
+        );
         assert_eq!(
             fixture_step_supported(&mut machine),
             MachineStepOutcome::InstructionBoundary { opcode: 0x10 }
