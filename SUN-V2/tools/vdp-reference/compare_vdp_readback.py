@@ -57,8 +57,10 @@ def main() -> int:
                 raise RuntimeError(f"{scenario}: references did not execute identical ROM bytes")
             if reference["manifest_events"] != mesen["manifest_events"]:
                 raise RuntimeError(f"{scenario}: ROM event manifests differ")
-            if not reference.get("reference", {}).get("binary_sha256"):
-                raise RuntimeError(f"{scenario}: {name} binary SHA-256 is missing")
+            if name == "Mesen2" and not reference.get("binary_sha256"):
+                raise RuntimeError(f"{scenario}: Mesen2 binary SHA-256 is missing")
+            if name == "Gearsystem" and not reference.get("reference", {}).get("binary_sha256"):
+                raise RuntimeError(f"{scenario}: Gearsystem binary SHA-256 is missing")
 
         if mesen.get("state_trace_structure_reproducible") is not True:
             raise RuntimeError(f"{scenario}: Mesen2 internal state trace structure is not reproducible")
