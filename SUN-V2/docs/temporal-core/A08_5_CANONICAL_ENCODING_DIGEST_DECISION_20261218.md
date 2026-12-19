@@ -1,7 +1,7 @@
 # BUS-A08 A08-5 — canonical encoding and digest decision
 
 **Date:** 2026-12-18
-**Status:** ACCEPTED BY OWNER — IMPLEMENTED; CI PASS ON PR HEAD `bcb65cfe8aac189b27960c73cc738dfe5e7a703d`; PR #1850 OPEN, SOLO SELF-REVIEW ONLY
+**Status:** ACCEPTED BY OWNER — IMPLEMENTED AND MERGED. PR #1850 merge SHA `92e51f470a5d2ce82a0978e66c5b13ebd9956dd6`; final PR CI #50360413064 SUCCESS on HEAD `acea5947454a1dbadc5d2034b75ece6ba2f20286`; post-merge CI #50360827491 SUCCESS on the merge SHA. SOLO self-review completed.
 **Gate:** G2 PARTIAL/OPEN
 **Base SHA:** `a97015be39181652b39b723e68967bc09a0cdc2e`
 **Predecessors:** A08-1, A08-2, A08-3 and A08-4 merged; see the BUS-A08 architecture ADR and A08-4 implementation decision.
@@ -235,9 +235,9 @@ Owner acceptance record (2026-12-18): the responsible owner instructed “prossi
 2. Binary canonical encoding v1 field order, tags, widths, UTF-8 treatment and exclusions are accepted.
 3. The digest identifies only the A08-3 candidate plus its A08-4 report; it is not evidence authentication or closure authority.
 
-Implementation PR #1850 uses the pinned RustCrypto dependency and Cargo-generated `SUN-V2/Cargo.lock`, and includes the required vectors/tests. [SUN V2 CI #50359795808](https://github.com/leonardo201800478/SUN/actions/runs/50359795808) PASS on exact HEAD `bcb65cfe8aac189b27960c73cc738dfe5e7a703d`: Windows x64 fmt, Clippy `-D warnings`, workspace tests and Release; Linux x64 CHRONOS coordinator canonical tests; change-impact, workflow validation, V1 isolation, documentation hygiene, R3 exact-source and quality/unit aggregate. The `quality-gate` explicitly depends on the Linux A08-5 job and publishes PASS only when both Windows workspace and Linux determinism succeed. Unrelated SMS/CHRONOS/R4 diagnostic jobs were SKIPPED and not counted as PASS. PR #1850 remains open for SOLO self-review/validation, without third-party review.
+Implementation PR #1850 uses the pinned RustCrypto dependency and Cargo-generated `SUN-V2/Cargo.lock`, and includes the required vectors/tests. [SUN V2 CI #50360413064](https://github.com/leonardo201800478/SUN/actions/runs/50360413064) SUCCESS on final PR HEAD `acea5947454a1dbadc5d2034b75ece6ba2f20286`: Windows x64 fmt, Clippy `-D warnings`, workspace tests and Release; Linux x64 CHRONOS coordinator canonical tests; change-impact, workflow validation, V1 isolation, documentation hygiene, R3 exact-source and quality/unit aggregate. The `quality-gate` explicitly depends on the Linux A08-5 job and publishes PASS only when both Windows workspace and Linux determinism succeed. Unrelated SMS/CHRONOS/R4 diagnostic jobs were SKIPPED and not counted as PASS. PR #1850 merged as `92e51f470a5d2ce82a0978e66c5b13ebd9956dd6`; post-merge CI #50360827491 SUCCESS on that merge SHA.
 
-**Current boundary:** A08-5 implementation and applicable CI are complete, but PR #1850 is not merged. Work is SOLO: no third-party reviewer, approval or agent is requested or required. A08-6 is not authorized to consume a digest until its own design/implementation gates are met; W remains absent/UNKNOWN; production I/O remains `BlockUnresolved`; G2 remains PARTIAL/OPEN.
+**Current boundary:** A08-5 implementation and applicable CI are complete and integrated. The final PR HEAD and merge SHA are recorded above. Work is SOLO; third-party review is not a required gate. A08-6 is not authorized to consume a digest until its own design/implementation gates are met; W remains absent/UNKNOWN; production I/O remains `BlockUnresolved`; G2 remains PARTIAL/OPEN.
 
 ## 9. Evidence classification
 
@@ -245,6 +245,6 @@ Implementation PR #1850 uses the pinned RustCrypto dependency and Cargo-generate
 - **FACT (code):** A08-4 report binds candidate profile/timeline/target/participant count and returns stable-identity-ordered deadline blockers.
 - **FACT (code):** `ClosureEvidenceId` is a non-empty locator only; it is not an authenticated digest or signature.
 - **FACT (code):** the project toolchain is pinned to Rust 1.100.1.
-- **OBSERVATION (initial reference generation):** the two fixture preimages and SHA-256 values above were generated independently using Python `hashlib`; the initial Rust reproduction passed on Windows x64 and Linux x64 in CI #50341881497 at exact HEAD `ecb1d7824a6a65857eb947c94371f1be8d591865`. That earlier run is superseded by the final Windows/Linux and aggregate quality-gate validation in CI #50359795808 at exact HEAD `bcb65cfe8aac189b27960c73cc738dfe5e7a703d`.
+- **OBSERVATION (initial reference generation):** the two fixture preimages and SHA-256 values above were generated independently using Python `hashlib`; the initial Rust reproduction passed on Windows x64 and Linux x64 in CI #50341881497 at exact HEAD `ecb1d7824a6a65857eb947c94371f1be8d591865`. That earlier run was superseded by the intermediate candidate validation in CI #50359795808 at `bcb65cfe8aac189b27960c73cc738dfe5e7a703d`, which was itself superseded by final PR HEAD `acea5947454a1dbadc5d2034b75ece6ba2f20286` and CI #50360413064.
 - **FACT (owner decision, 2026-12-18):** SHA-256 and the v1 canonical field layout were accepted by the responsible owner.
 - **UNKNOWN:** real SMS participant set, causal-scope contents, production closure issuers, all external obligations and BUS-A06 snapshot continuity remain unresolved.
