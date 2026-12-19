@@ -89,6 +89,90 @@ impl Z80RegisterPair {
     }
 }
 
+/// Register pairs accepted by the base Z80 PUSH/POP instructions.
+/// AF is intentionally separate from Z80RegisterPair because F is stored
+/// in Z80ArchitecturalState rather than Z80Registers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Z80StackRegisterPair {
+    BC,
+    DE,
+    HL,
+    AF,
+}
+
+impl Z80StackRegisterPair {
+    const fn push_opcode(self) -> u8 {
+        match self {
+            Self::BC => 0xC5,
+            Self::DE => 0xD5,
+            Self::HL => 0xE5,
+            Self::AF => 0xF5,
+        }
+    }
+
+    const fn pop_opcode(self) -> u8 {
+        match self {
+            Self::BC => 0xC1,
+            Self::DE => 0xD1,
+            Self::HL => 0xE1,
+            Self::AF => 0xF1,
+        }
+    }
+}
+
+fn push_stack_pair_opcode(opcode: u8) -> Option<Z80StackRegisterPair> {
+    match opcode {
+        0xC5 => Some(Z80StackRegisterPair::BC),
+        0xD5 => Some(Z80StackRegisterPair::DE),
+        0xE5 => Some(Z80StackRegisterPair::HL),
+        0xF5 => Some(Z80StackRegisterPair::AF),
+        _ => None,
+    }
+}
+
+fn pop_stack_pair_opcode(opcode: u8) -> Option<Z80StackRegisterPair> {
+    match opcode {
+        0xC1 => Some(Z80StackRegisterPair::BC),
+        0xD1 => Some(Z80StackRegisterPair::DE),
+        0xE1 => Some(Z80StackRegisterPair::HL),
+        0xF1 => Some(Z80StackRegisterPair::AF),
+        _ => None,
+    }
+}
+
+fn read_stack_pair(
+    registers: &Z80Registers,
+    architectural_state: &Z80ArchitecturalState,
+    pair: Z80StackRegisterPair,
+) -> u16 {
+    match pair {
+        Z80StackRegisterPair::BC => registers.bc,
+        Z80StackRegisterPair::DE => registers.de,
+        Z80StackRegisterPair::HL => registers.hl,
+        Z80StackRegisterPair::AF => {
+            u16::from_be_bytes([registers.a, architectural_state.f])
+        }
+    }
+}
+
+fn write_stack_pair(
+    registers: &mut Z80Registers,
+    architectural_state: &mut Z80ArchitecturalState,
+    pair: Z80StackRegisterPair,
+    value: u16,
+) {
+    let [high, low] = value.to_be_bytes();
+    match pair {
+        Z80StackRegisterPair::BC => registers.bc = value,
+        Z80StackRegisterPair::DE => registers.de = value,
+        Z80StackRegisterPair::HL => registers.hl = value,
+        Z80StackRegisterPair::AF => {
+            registers.a = high;
+            architectural_state.f = low;
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Z80Registers {
     pub pc: u16,
@@ -270,6 +354,24 @@ pub enum MemoryWritePurpose {
         m1_transaction_id: u64,
         refresh_after_m1: u8,
     },
+    PushHigh {
+        instruction_address: u16,
+        original_sp: u16,
+        pair: Z80StackRegisterPair,
+        pair_value: u16,
+        previous_flags: u8,
+        m1_transaction_id: u64,
+        refresh_after_m1: u8,
+    },
+    PushLow {
+        instruction_address: u16,
+        original_sp: u16,
+        pair: Z80StackRegisterPair,
+        pair_value: u16,
+        previous_flags: u8,
+        m1_transaction_id: u64,
+        refresh_after_m1: u8,
+    },
 }
 
 impl MemoryWritePurpose {
@@ -296,6 +398,7 @@ impl MemoryWritePurpose {
                 ..
             } => 0x35,
             Self::CallReturnHigh { .. } | Self::CallReturnLow { .. } => 0xCD,
+            Self::PushHigh { pair, .. } | Self::PushLow { pair, .. } => pair.push_opcode(),
         }
     }
 }
@@ -524,6 +627,23 @@ pub enum MemoryReadPurpose {
         m1_transaction_id: u64,
         refresh_after_m1: u8,
     },
+    PopLow {
+        instruction_address: u16,
+        original_sp: u16,
+        pair: Z80StackRegisterPair,
+        previous_flags: u8,
+        m1_transaction_id: u64,
+        refresh_after_m1: u8,
+    },
+    PopHigh {
+        instruction_address: u16,
+        original_sp: u16,
+        pair: Z80StackRegisterPair,
+        low_byte: u8,
+        previous_flags: u8,
+        m1_transaction_id: u64,
+        refresh_after_m1: u8,
+    },
     RelativeJumpDisplacement {
         instruction_address: u16,
         opcode: u8,
@@ -663,6 +783,18 @@ pub struct DjnzPreReadSnapshot {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PushPreWriteSnapshot {
+    pub transaction_id: u64,
+    pub instruction_address: u16,
+    pub opcode: u8,
+    pub pair: Z80StackRegisterPair,
+    pub original_sp: u16,
+    pub pair_value: u16,
+    pub previous_flags: u8,
+    pub refresh_after_m1: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DjnzTakenSnapshot {
     pub transaction_id: u64,
     pub instruction_address: u16,
@@ -685,6 +817,7 @@ pub enum Z80ExecutionSnapshot {
     InternalTState(InternalTStateSnapshot),
     RelativeJump(RelativeJumpSnapshot),
     DjnzPreRead(DjnzPreReadSnapshot),
+    PushPreWrite(PushPreWriteSnapshot),
     DjnzTaken(DjnzTakenSnapshot),
     InstructionBoundary { opcode: u8 },
     Fault { opcode: u8, address: u16 },
@@ -783,6 +916,33 @@ struct DjnzPreReadState {
     decremented_b: u8,
     previous_flags: u8,
     refresh_after_m1: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct PushPreWriteState {
+    transaction_id: u64,
+    instruction_address: u16,
+    opcode: u8,
+    pair: Z80StackRegisterPair,
+    original_sp: u16,
+    pair_value: u16,
+    previous_flags: u8,
+    refresh_after_m1: u8,
+}
+
+impl From<PushPreWriteState> for PushPreWriteSnapshot {
+    fn from(value: PushPreWriteState) -> Self {
+        Self {
+            transaction_id: value.transaction_id,
+            instruction_address: value.instruction_address,
+            opcode: value.opcode,
+            pair: value.pair,
+            original_sp: value.original_sp,
+            pair_value: value.pair_value,
+            previous_flags: value.previous_flags,
+            refresh_after_m1: value.refresh_after_m1,
+        }
+    }
 }
 
 impl From<DjnzPreReadState> for DjnzPreReadSnapshot {
@@ -909,6 +1069,7 @@ enum Execution {
     InternalTState(InternalTStateState),
     RelativeJump(RelativeJumpState),
     DjnzPreRead(DjnzPreReadState),
+    PushPreWrite(PushPreWriteState),
     DjnzTaken(DjnzTakenState),
     InstructionBoundary { opcode: u8 },
     Fault { opcode: u8, address: u16 },
