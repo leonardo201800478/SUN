@@ -65,7 +65,7 @@ The order above is an execution preference for this harness, not a universal har
 - A cache is an optimization, never a PASS or a substitute for fixture execution.
 - Prefer official prebuilt releases when they are pinned, hash-identified and expose the required deterministic/headless observables; do not compile a reference emulator merely to obtain a binary if a suitable official build exists.
 - MAME SMS-only was attempted for this harness; the build ran for approximately 24 minutes and then failed because the generic OSD SDL font module could not find SDL2/SDL_ttf.h. It also compiled unrelated device/CPU sources despite the SMS-only system target. MAME was removed from the critical path; no MAME build/runtime PASS is claimed. Do not resume MAME build troubleshooting for these fixtures unless a future mismatch requires it and the bounded build can be completed promptly.
-- Gearsystem 3.9.28 is downloaded from its official Ubuntu 26.04 x64 release URL, not compiled. The runner verifies the executable exists, records its SHA-256 and checks dynamic library resolution.
+- Gearsystem 3.9.28 is downloaded from its official Ubuntu 26.04 x64 release URL, not compiled. The release tag points to signed commit 7191b4357f31cc113c3a898c6880e65e04ce9cd8. The Ubuntu 26.04 x64 asset archive SHA-256 is pinned as ac25efa19ee70f2420cbcb5e8ec42a64509519a0ea2239cdba68c3b374341471; the runner verifies the archive, executable version, executable SHA-256 and dynamic library resolution.
 - If the Gearsystem binary or MCP runner is unavailable, continue with ares + Mesen2 and explicitly mark the third reference unavailable. Two independent references are sufficient to proceed with diagnostic analysis; they do not create a hardware truth oracle.
 
 ### 4.3 Pinning
