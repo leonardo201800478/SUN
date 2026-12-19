@@ -1607,6 +1607,28 @@ impl Z80 {
                 if input != Z80TStateInput::default() {
                     return Err(Z80Error::UnexpectedInput);
                 }
+                if let MemoryReadPurpose::DjnzDisplacement {
+                    instruction_address,
+                    original_b,
+                    decremented_b,
+                    previous_flags,
+                    m1_transaction_id,
+                    refresh_after_m1,
+                } = read.purpose
+                {
+                    if self.registers.pc != instruction_address.wrapping_add(1)
+                        || self.registers.read_register8(Z80Register8::B) != original_b
+                        || decremented_b != original_b.wrapping_sub(1)
+                        || self.architectural_state.f != previous_flags
+                        || self.registers.r != refresh_after_m1
+                        || m1_transaction_id.checked_add(1) != Some(read.transaction_id)
+                        || m1_transaction_id.checked_add(2) != Some(self.next_transaction_id)
+                    {
+                        return Err(Z80Error::InvalidSnapshot);
+                    }
+                    self.registers
+                        .write_register8(Z80Register8::B, decremented_b);
+                }
                 read.phase = MemoryReadPhase::T2;
             }
             MemoryReadPhase::T2 | MemoryReadPhase::Wait => {
@@ -2485,8 +2507,6 @@ impl Z80 {
             {
                 return Err(Z80Error::InvalidSnapshot);
             }
-            self.registers
-                .write_register8(Z80Register8::B, state.decremented_b);
             self.execution = Execution::MemoryRead(MemoryReadState {
                 transaction_id: state.transaction_id + 1,
                 address: self.registers.pc,
@@ -2768,9 +2788,18 @@ impl Z80 {
                     } => {
                         state.address == snapshot.registers.pc
                             && state.address == instruction_address.wrapping_add(1)
-                            && state.phase != MemoryReadPhase::T4
                             && decremented_b == original_b.wrapping_sub(1)
-                            && snapshot.registers.read_register8(Z80Register8::B) == decremented_b
+                            && match state.phase {
+                                MemoryReadPhase::T1 => {
+                                    snapshot.registers.read_register8(Z80Register8::B) == original_b
+                                }
+                                MemoryReadPhase::T2
+                                | MemoryReadPhase::Wait
+                                | MemoryReadPhase::T3 => {
+                                    snapshot.registers.read_register8(Z80Register8::B) == decremented_b
+                                }
+                                MemoryReadPhase::T4 => false,
+                            }
                             && snapshot.architectural_state.f == previous_flags
                             && m1_transaction_id.checked_add(1) == Some(state.transaction_id)
                             && m1_transaction_id.checked_add(2)
