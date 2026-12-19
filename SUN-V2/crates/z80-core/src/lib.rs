@@ -266,9 +266,15 @@ pub enum InternalTStatePhase {
     /// Final modeled internal T-state in the eleven-T ADD HL,ss sequence.
     T11,
     /// Fifth CPU-local T-state in the twelve-T JR e / taken JR cc sequence.
+    /// Also a later internal T-state in ED 16-bit arithmetic.
     T12,
     /// Fifth CPU-local T-state in the thirteen-T taken DJNZ sequence.
+    /// Also a later internal T-state in ED 16-bit arithmetic.
     T13,
+    /// Sixth internal T-state in the fifteen-T ADC/SBC HL,ss sequence.
+    T14,
+    /// Seventh and final internal T-state in the fifteen-T ADC/SBC HL,ss sequence.
+    T15,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1356,6 +1362,34 @@ impl Z80 {
                 }
 
                 if m1.prefix == M1Prefix::Ed {
+                    if let Some((pair, is_add)) = adc_sbc_hl_operation(opcode) {
+                        let original_value = self.registers.hl;
+                        let source_value = self.registers.read_register_pair(pair);
+                        let previous_flags = self.architectural_state.f;
+                        let (result, result_flags) = adc_sbc_hl_result_and_flags(
+                            previous_flags,
+                            original_value,
+                            source_value,
+                            is_add,
+                        );
+                        self.registers.pc = next_pc;
+                        self.registers.r = m1.refresh_after_m1;
+                        self.execution = Execution::InternalTState(InternalTStateState {
+                            transaction_id: m1.transaction_id,
+                            instruction_address: m1.address,
+                            opcode,
+                            register_pair: pair,
+                            original_value,
+                            source_value: Some(source_value),
+                            result,
+                            previous_flags,
+                            result_flags,
+                            refresh_after_m1: m1.refresh_after_m1,
+                            phase: InternalTStatePhase::T9,
+                        });
+                        return Ok(());
+                    }
+
                     let register = match opcode {
                         0x41 => Some(Z80Register8::B),
                         0x49 => Some(Z80Register8::C),
@@ -3315,7 +3349,9 @@ impl Z80 {
         if input != Z80TStateInput::default() {
             return Err(Z80Error::UnexpectedInput);
         }
-        let final_phase = if state.source_value.is_some() {
+        let final_phase = if adc_sbc_hl_operation(state.opcode).is_some() {
+            InternalTStatePhase::T15
+        } else if state.source_value.is_some() {
             InternalTStatePhase::T11
         } else {
             InternalTStatePhase::T6
@@ -4008,11 +4044,41 @@ impl Z80 {
                 } else {
                     false
                 };
+                let adc_sbc_hl_valid = if let Some((expected_pair, is_add)) =
+                    adc_sbc_hl_operation(state.opcode)
+                {
+                    if let Some(source_value) = state.source_value {
+                        let (expected_result, expected_flags) = adc_sbc_hl_result_and_flags(
+                            state.previous_flags,
+                            state.original_value,
+                            source_value,
+                            is_add,
+                        );
+                        matches!(
+                            state.phase,
+                            InternalTStatePhase::T9
+                                | InternalTStatePhase::T10
+                                | InternalTStatePhase::T11
+                                | InternalTStatePhase::T12
+                                | InternalTStatePhase::T13
+                                | InternalTStatePhase::T14
+                                | InternalTStatePhase::T15
+                        ) && state.register_pair == expected_pair
+                            && snapshot.registers.hl == state.original_value
+                            && snapshot.registers.read_register_pair(expected_pair) == source_value
+                            && state.result == expected_result
+                            && state.result_flags == expected_flags
+                    } else {
+                        false
+                    }
+                } else {
+                    false
+                };
                 if state.transaction_id.checked_add(2) != Some(snapshot.next_transaction_id)
                     || state.instruction_address.wrapping_add(1) != snapshot.registers.pc
                     || snapshot.architectural_state.f != state.previous_flags
                     || snapshot.registers.r != state.refresh_after_m1
-                    || (!inc_dec_valid && !add_hl_valid)
+                    || (!inc_dec_valid && !add_hl_valid && !adc_sbc_hl_valid)
                 {
                     return Err(Z80Error::InvalidSnapshot);
                 }
@@ -4189,6 +4255,7 @@ impl Z80 {
                     || inc_dec_register_operation(opcode).is_some()
                     || inc_dec_register_pair_operation(opcode).is_some()
                     || add_hl_register_pair_operation(opcode).is_some()
+                    || adc_sbc_hl_operation(opcode).is_some()
                     || alu8_immediate_operation(opcode).is_some()
                     || alu8_indirect_hl_operation(opcode).is_some() =>
             {
@@ -4330,6 +4397,66 @@ fn add_hl_flags(previous_flags: u8, lhs: u16, rhs: u16) -> u8 {
         | if sum > 0xFFFF { 0x01 } else { 0 }
 }
 
+fn adc_sbc_hl_operation(opcode: u8) -> Option<(Z80RegisterPair, bool)> {
+    match opcode {
+        0x4A => Some((Z80RegisterPair::BC, true)),
+        0x5A => Some((Z80RegisterPair::DE, true)),
+        0x6A => Some((Z80RegisterPair::HL, true)),
+        0x7A => Some((Z80RegisterPair::SP, true)),
+        0x42 => Some((Z80RegisterPair::BC, false)),
+        0x52 => Some((Z80RegisterPair::DE, false)),
+        0x62 => Some((Z80RegisterPair::HL, false)),
+        0x72 => Some((Z80RegisterPair::SP, false)),
+        _ => None,
+    }
+}
+
+/// Computes documented 16-bit ADC/SBC flags. Undocumented F3/F5 bits are
+/// preserved from the prior flags state; no physical behavior is inferred.
+fn adc_sbc_hl_result_and_flags(
+    previous_flags: u8,
+    lhs: u16,
+    rhs: u16,
+    is_add: bool,
+) -> (u16, u8) {
+    let carry_in = u32::from(previous_flags & 0x01 != 0);
+    let (result, half_carry, overflow, carry) = if is_add {
+        let sum = u32::from(lhs) + u32::from(rhs) + carry_in;
+        let result = sum as u16;
+        let half_carry =
+            u32::from(lhs & 0x0FFF) + u32::from(rhs & 0x0FFF) + carry_in > 0x0FFF;
+        let overflow = (!(lhs ^ rhs) & (lhs ^ result) & 0x8000) != 0;
+        (result, half_carry, overflow, sum > 0xFFFF)
+    } else {
+        let subtrahend = u32::from(rhs) + carry_in;
+        let result = u32::from(lhs).wrapping_sub(subtrahend) as u16;
+        let half_carry = u32::from(lhs & 0x0FFF) < u32::from(rhs & 0x0FFF) + carry_in;
+        let overflow = ((lhs ^ rhs) & (lhs ^ result) & 0x8000) != 0;
+        (result, half_carry, overflow, u32::from(lhs) < subtrahend)
+    };
+
+    let mut flags = previous_flags & 0x28;
+    if result & 0x8000 != 0 {
+        flags |= 0x80;
+    }
+    if result == 0 {
+        flags |= 0x40;
+    }
+    if half_carry {
+        flags |= 0x10;
+    }
+    if overflow {
+        flags |= 0x04;
+    }
+    if !is_add {
+        flags |= 0x02;
+    }
+    if carry {
+        flags |= 0x01;
+    }
+    (result, flags)
+}
+
 fn next_internal_tstate_phase(phase: InternalTStatePhase) -> Option<InternalTStatePhase> {
     match phase {
         InternalTStatePhase::T5 => Some(InternalTStatePhase::T6),
@@ -4340,7 +4467,9 @@ fn next_internal_tstate_phase(phase: InternalTStatePhase) -> Option<InternalTSta
         InternalTStatePhase::T10 => Some(InternalTStatePhase::T11),
         InternalTStatePhase::T11 => Some(InternalTStatePhase::T12),
         InternalTStatePhase::T12 => Some(InternalTStatePhase::T13),
-        InternalTStatePhase::T13 => None,
+        InternalTStatePhase::T13 => Some(InternalTStatePhase::T14),
+        InternalTStatePhase::T14 => Some(InternalTStatePhase::T15),
+        InternalTStatePhase::T15 => None,
     }
 }
 
