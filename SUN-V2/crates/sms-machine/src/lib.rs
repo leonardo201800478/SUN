@@ -4371,7 +4371,7 @@ mod tests {
 
         let final_registers = machine.bridge().cpu().registers();
         assert_eq!(final_registers.a, 0x0C);
-        assert_eq!(final_registers.b, 0x07);
+        assert_eq!(final_registers.bc >> 8, 0x07);
         assert_eq!(final_registers.hl, 0xC000);
         assert_eq!(final_registers.pc, 0x0007);
         assert_eq!(final_registers.r, 6);
