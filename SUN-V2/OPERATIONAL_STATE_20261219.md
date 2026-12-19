@@ -1,8 +1,8 @@
 # SUN V2 — Estado operacional consolidado
 
 **Atualizado em:** 2026-12-19
-**Baseline exato de `main`:** `c5f5615e14ae3d6bdb9191fe913cef2308f8821b`
-**PRs integradas nesta sequência:** #1884 (matriz SWL-00..SWL-09) e #1885 (fixture SWL-00).
+**Baseline exato de `main`:** `b8f110bec8616088736389d3d27c36ac4888cf41`
+**PRs integradas nesta sequência:** #1884 (matriz SWL-00..SWL-09), #1885 (fixture SWL-00), #1890 (SWL-04 absolute control flow), #1891 (reconciliação da matriz SWL) e #1892 (WAIT nas duas leituras de operandos JP cc).
 **Regra de precedência:** este documento é o índice operacional vigente a partir do baseline acima. Banners anteriores que apontem para baselines anteriores ou descrevam decisões posteriormente rejeitadas são snapshots históricos, não instruções atuais. Não apagar histórico técnico; corrigir referências por meio deste estado e de futuras reconciliações dos cabeçalhos.
 
 ## Evidência de integração
@@ -19,6 +19,14 @@
 - CI pós-merge #15207 / run `50533333860`: SUCCESS no merge SHA exato.
 - Checks aplicáveis do pós-merge: classificação de impacto V2, regressão CHRONOS A08-5 Linux, workspace Rust Windows x64 (fmt, Clippy, testes e build Release), higiene documental, pacote R3 exact-source e quality/unit aggregate = SUCCESS.
 - Jobs condicionais ficaram SKIPPED; não foram considerados PASS nem necessários para a conclusão dos checks aplicáveis.
+
+## Atualização após PR #1885 — SWL-01..SWL-04 (19/12/2026)
+
+- **PR #1890** MERGED por squash. Teste integrado SMS/CHRONOS `swl_04_absolute_control_flow_sequence_runs_through_chronos` cobre JP nn, JP NZ tomado, JP (HL) e NOP; 28 T-states sintéticos, estado final PC/HL/R/F, terminal-through do adapter e snapshots VDP/PSG preservados. CI pré-merge #50546723605 SUCCESS no HEAD validado; CI pós-merge #50546723605 SUCCESS no merge SHA `b650728d9015cf2dbf3c268d4cd21a13fb0e663d`.
+- **PR #1891** MERGED por squash. Reconciliou a matriz SWL com o merge SHA #1890 e seu CI pós-merge. CI pós-merge #50548047487 SUCCESS no merge SHA `9dbc62ac0f103f06698433bbe0cc538b9fd81e06`.
+- **PR #1892** MERGED por squash. Adicionou `swl_04_jp_cc_waits_at_both_operand_reads_through_chronos`: WAIT assert/release em duas transações distintas de leitura de operandos de JP NZ, com verificação de alvo, flags, R, 12 T-states sintéticos e snapshots VDP/PSG inalterados. CI pré-merge #50552849622 SUCCESS no HEAD `d3105dc67203322f0700a4749d31fdd961675488`; CI pós-merge #50552996570 SUCCESS no merge SHA `b8f110bec8616088736389d3d27c36ac4888cf41`.
+- Os checks aplicáveis de PR #1892 foram: classificação V2, Linux A08-5, workspace Rust Windows (fmt, Clippy, testes e Release) e quality aggregate; todos SUCCESS. Jobs condicionais SKIPPED não foram contados como PASS.
+- **Limite:** a integração de WAIT em ambos os operand reads agora existe; snapshot/restore integrado SMS/CHRONOS durante WAIT continua ausente. Nenhum snapshot composto da máquina foi implementado. Nenhum gate foi promovido; `BlockUnresolved`, nove dimensões BUS-A07/N02 e UNKNOWNs permanecem intactos.
 
 ## Estado técnico confirmado
 
