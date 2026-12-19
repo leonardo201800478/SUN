@@ -21,7 +21,7 @@ permissions:
 
 concurrency:
   group: r4-n02-vdp-readback-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   mesen2:
