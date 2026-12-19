@@ -229,7 +229,7 @@ pub enum MemoryWritePhase {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum StackRegisterPair {
+pub enum Z80StackRegisterPair {
     BC,
     DE,
     HL,
@@ -280,7 +280,7 @@ pub enum MemoryWritePurpose {
     },
     PushHigh {
         opcode: u8,
-        pair: StackRegisterPair,
+        pair: Z80StackRegisterPair,
         original_sp: u16,
         value: u16,
         previous_flags: u8,
@@ -289,7 +289,7 @@ pub enum MemoryWritePurpose {
     },
     PushLow {
         opcode: u8,
-        pair: StackRegisterPair,
+        pair: Z80StackRegisterPair,
         original_sp: u16,
         value: u16,
         previous_flags: u8,
@@ -553,7 +553,7 @@ pub enum MemoryReadPurpose {
     },
     PopLow {
         opcode: u8,
-        pair: StackRegisterPair,
+        pair: Z80StackRegisterPair,
         instruction_address: u16,
         original_sp: u16,
         previous_flags: u8,
@@ -562,7 +562,7 @@ pub enum MemoryReadPurpose {
     },
     PopHigh {
         opcode: u8,
-        pair: StackRegisterPair,
+        pair: Z80StackRegisterPair,
         instruction_address: u16,
         original_sp: u16,
         low_byte: u8,
@@ -4173,26 +4173,26 @@ fn inc_dec_register_operation(opcode: u8) -> Option<(Z80Register8, bool)> {
     Some((register, is_increment))
 }
 
-fn stack_push_pair(opcode: u8) -> Option<StackRegisterPair> {
+fn stack_push_pair(opcode: u8) -> Option<Z80StackRegisterPair> {
     if opcode & 0xCF != 0xC5 {
         return None;
     }
     stack_register_pair((opcode >> 4) & 0x03)
 }
 
-fn stack_pop_pair(opcode: u8) -> Option<StackRegisterPair> {
+fn stack_pop_pair(opcode: u8) -> Option<Z80StackRegisterPair> {
     if opcode & 0xCF != 0xC1 {
         return None;
     }
     stack_register_pair((opcode >> 4) & 0x03)
 }
 
-fn stack_register_pair(field: u8) -> Option<StackRegisterPair> {
+fn stack_register_pair(field: u8) -> Option<Z80StackRegisterPair> {
     match field {
-        0 => Some(StackRegisterPair::BC),
-        1 => Some(StackRegisterPair::DE),
-        2 => Some(StackRegisterPair::HL),
-        3 => Some(StackRegisterPair::AF),
+        0 => Some(Z80StackRegisterPair::BC),
+        1 => Some(Z80StackRegisterPair::DE),
+        2 => Some(Z80StackRegisterPair::HL),
+        3 => Some(Z80StackRegisterPair::AF),
         _ => None,
     }
 }
@@ -4200,27 +4200,27 @@ fn stack_register_pair(field: u8) -> Option<StackRegisterPair> {
 fn stack_pair_value(
     registers: Z80Registers,
     flags: u8,
-    pair: StackRegisterPair,
+    pair: Z80StackRegisterPair,
 ) -> u16 {
     match pair {
-        StackRegisterPair::BC => registers.bc,
-        StackRegisterPair::DE => registers.de,
-        StackRegisterPair::HL => registers.hl,
-        StackRegisterPair::AF => u16::from_be_bytes([registers.a, flags]),
+        Z80StackRegisterPair::BC => registers.bc,
+        Z80StackRegisterPair::DE => registers.de,
+        Z80StackRegisterPair::HL => registers.hl,
+        Z80StackRegisterPair::AF => u16::from_be_bytes([registers.a, flags]),
     }
 }
 
 fn write_stack_pair(
     registers: &mut Z80Registers,
     flags: &mut u8,
-    pair: StackRegisterPair,
+    pair: Z80StackRegisterPair,
     value: u16,
 ) {
     match pair {
-        StackRegisterPair::BC => registers.bc = value,
-        StackRegisterPair::DE => registers.de = value,
-        StackRegisterPair::HL => registers.hl = value,
-        StackRegisterPair::AF => {
+        Z80StackRegisterPair::BC => registers.bc = value,
+        Z80StackRegisterPair::DE => registers.de = value,
+        Z80StackRegisterPair::HL => registers.hl = value,
+        Z80StackRegisterPair::AF => {
             registers.a = (value >> 8) as u8;
             *flags = value as u8;
         }
@@ -8741,10 +8741,10 @@ mod tests {
     #[test]
     fn push_pop_register_pairs_use_documented_order_timing_and_resume_snapshots() {
         let cases = [
-            (0xC5, 0xC1, StackRegisterPair::BC, 0x1234),
-            (0xD5, 0xD1, StackRegisterPair::DE, 0x5678),
-            (0xE5, 0xE1, StackRegisterPair::HL, 0x9ABC),
-            (0xF5, 0xF1, StackRegisterPair::AF, 0x5AA5),
+            (0xC5, 0xC1, Z80StackRegisterPair::BC, 0x1234),
+            (0xD5, 0xD1, Z80StackRegisterPair::DE, 0x5678),
+            (0xE5, 0xE1, Z80StackRegisterPair::HL, 0x9ABC),
+            (0xF5, 0xF1, Z80StackRegisterPair::AF, 0x5AA5),
         ];
         for (push_opcode, pop_opcode, pair, value) in cases {
             let mut registers = Z80Registers {
@@ -8757,12 +8757,12 @@ mod tests {
                 r: 0x80,
                 ..Z80Registers::default()
             };
-            let initial_flags = if pair == StackRegisterPair::AF {
+            let initial_flags = if pair == Z80StackRegisterPair::AF {
                 value as u8
             } else {
                 0xA5
             };
-            if pair == StackRegisterPair::AF {
+            if pair == Z80StackRegisterPair::AF {
                 registers.a = (value >> 8) as u8;
             }
             let mut cpu = Z80::new_with_architectural_state(
