@@ -48,7 +48,7 @@ def main() -> int:
         """void sega315_5124_device::control_write(u8 data)
 {
     sunVdpTrace("control_write.enter", screen().frame_number(),
-        screen().vpos(), screen().hpos(), m_addr, m_addrmode, m_buffer,
+        screen().vpos(), screen_hpos(), m_addr, m_addrmode, m_buffer,
         m_pending_control_write, data, 0);
 """,
     )
@@ -57,7 +57,7 @@ def main() -> int:
         "\t}\n}\n\n\nvoid sega315_5124_device::draw_leftmost_pixels_mode4",
         """\t}
     sunVdpTrace("control_write.exit", screen().frame_number(),
-        screen().vpos(), screen().hpos(), m_addr, m_addrmode, m_buffer,
+        screen().vpos(), screen_hpos(), m_addr, m_addrmode, m_buffer,
         m_pending_control_write, data, 0);
 }
 
@@ -70,7 +70,7 @@ void sega315_5124_device::draw_leftmost_pixels_mode4""",
         """void sega315_5124_device::data_write(u8 data)
 {
     sunVdpTrace("data_write.enter", screen().frame_number(), screen().vpos(),
-        screen().hpos(), m_addr, m_addrmode, m_buffer, m_pending_control_write,
+        screen_hpos(), m_addr, m_addrmode, m_buffer, m_pending_control_write,
         data, 0);
 """,
     )
@@ -79,11 +79,11 @@ void sega315_5124_device::draw_leftmost_pixels_mode4""",
         "\twrite_memory(data);\n\tm_addr += 1;\n}\n\n\nvoid sega315_5124_device::load_vram_addr",
         """\twrite_memory(data);
     sunVdpTrace("data_write.memory_return", screen().frame_number(),
-        screen().vpos(), screen().hpos(), m_addr, m_addrmode, m_buffer,
+        screen().vpos(), screen_hpos(), m_addr, m_addrmode, m_buffer,
         m_pending_control_write, data, 0);
 \tm_addr += 1;
     sunVdpTrace("data_write.address_incremented", screen().frame_number(),
-        screen().vpos(), screen().hpos(), m_addr, m_addrmode, m_buffer,
+        screen().vpos(), screen_hpos(), m_addr, m_addrmode, m_buffer,
         m_pending_control_write, data, 0);
 }
 
@@ -96,7 +96,7 @@ void sega315_5124_device::load_vram_addr""",
         """void sega315_5124_device::write_memory(u8 data)
 {
     sunVdpTrace("write_memory.enter", screen().frame_number(), screen().vpos(),
-        screen().hpos(), m_addr, m_addrmode, m_buffer, m_pending_control_write,
+        screen_hpos(), m_addr, m_addrmode, m_buffer, m_pending_control_write,
         data, 0);
 """,
     )
@@ -105,14 +105,14 @@ void sega315_5124_device::load_vram_addr""",
         "\t\tthis->space().write_byte(m_addr & 0x3fff, data);\n\t\tbreak;\n\n\tcase 0x03:\n\t\tcram_write(data);\n\t\tbreak;",
         """\t\tthis->space().write_byte(m_addr & 0x3fff, data);
         sunVdpTrace("memory.vram.applied", screen().frame_number(),
-            screen().vpos(), screen().hpos(), m_addr, m_addrmode, m_buffer,
+            screen().vpos(), screen_hpos(), m_addr, m_addrmode, m_buffer,
             m_pending_control_write, data, 0);
 \t\tbreak;
 
 \tcase 0x03:
 \t\tcram_write(data);
         sunVdpTrace("memory.cram.applied", screen().frame_number(),
-            screen().vpos(), screen().hpos(), m_addr, m_addrmode, m_buffer,
+            screen().vpos(), screen_hpos(), m_addr, m_addrmode, m_buffer,
             m_pending_control_write, data, 0);
 \t\tbreak;""",
     )
@@ -121,7 +121,7 @@ void sega315_5124_device::load_vram_addr""",
         "\tm_buffer = data;\n}\n\n\nvoid sega315_5313_mode4_device::write_memory",
         """\tm_buffer = data;
     sunVdpTrace("write_memory.buffer_loaded", screen().frame_number(),
-        screen().vpos(), screen().hpos(), m_addr, m_addrmode, m_buffer,
+        screen().vpos(), screen_hpos(), m_addr, m_addrmode, m_buffer,
         m_pending_control_write, data, 0);
 }
 
@@ -134,7 +134,7 @@ void sega315_5313_mode4_device::write_memory""",
         """u8 sega315_5124_device::data_read()
 {
     sunVdpTrace("data_read.enter", screen().frame_number(), screen().vpos(),
-        screen().hpos(), m_addr, m_addrmode, m_buffer, m_pending_control_write,
+        screen_hpos(), m_addr, m_addrmode, m_buffer, m_pending_control_write,
         0, 0);
 """,
     )
@@ -143,7 +143,7 @@ void sega315_5313_mode4_device::write_memory""",
         "\t}\n\treturn temp;\n}\n\n\nvoid sega315_5124_device::check_pending_flags",
         """\t}
     sunVdpTrace("data_read.exit", screen().frame_number(), screen().vpos(),
-        screen().hpos(), m_addr, m_addrmode, m_buffer, m_pending_control_write,
+        screen_hpos(), m_addr, m_addrmode, m_buffer, m_pending_control_write,
         temp, 0);
 \treturn temp;
 }
@@ -159,7 +159,7 @@ void sega315_5124_device::check_pending_flags""",
 \tcheck_pending_flags();
 \tconst u8 result = m_status;
     sunVdpTrace("status_read.sampled", screen().frame_number(),
-        screen().vpos(), screen().hpos(), m_addr, m_addrmode, m_buffer,
+        screen().vpos(), screen_hpos(), m_addr, m_addrmode, m_buffer,
         m_pending_control_write, result, m_status);
 """,
     )
@@ -168,7 +168,7 @@ void sega315_5124_device::check_pending_flags""",
         "\t\tm_status = u8(~(STATUS_VINT | STATUS_SPROVR | STATUS_SPRCOL));\n\n\t\tif (m_n_int_state == 0)",
         """\t\tm_status = u8(~(STATUS_VINT | STATUS_SPROVR | STATUS_SPRCOL));
         sunVdpTrace("status_read.cleared", screen().frame_number(),
-            screen().vpos(), screen().hpos(), m_addr, m_addrmode, m_buffer,
+            screen().vpos(), screen_hpos(), m_addr, m_addrmode, m_buffer,
             m_pending_control_write, result, m_status);
 
 \t\tif (m_n_int_state == 0)""",
