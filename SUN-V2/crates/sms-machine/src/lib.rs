@@ -4523,8 +4523,8 @@ mod tests {
         }
 
         assert!(completed, "JP NZ did not reach its instruction boundary");
-        assert_eq!(read_ids[0].is_some(), true);
-        assert_eq!(read_ids[1].is_some(), true);
+        assert!(read_ids[0].is_some());
+        assert!(read_ids[1].is_some());
         assert_ne!(read_ids[0], read_ids[1]);
         assert_eq!(wait_assertions, 2);
         assert_eq!(wait_asserted_for, None);
