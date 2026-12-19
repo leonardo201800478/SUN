@@ -251,6 +251,42 @@ def capture_trace(client: McpStdio):
         return {"capture_error": str(exc)}
 
 
+def find_system_ram_area(client: McpStdio) -> tuple[int, Any]:
+    if "list_memory_areas" not in client.tool_map:
+        raise RuntimeError("Gearsystem MCP does not expose list_memory_areas")
+    raw = unpack_result(client.call("list_memory_areas", {}))
+
+    def walk(value: Any, fallback_index: int | None = None):
+        if isinstance(value, dict):
+            label = str(value.get("name", value.get("label", value.get("description", "")))).lower()
+            normalized = label.replace("vram", "").replace("cram", "")
+            if "ram" in normalized or "system memory" in normalized:
+                for key in ("id", "index", "area"):
+                    if isinstance(value.get(key), int):
+                        return value[key]
+                if fallback_index is not None:
+                    return fallback_index
+            for key, child in value.items():
+                result = walk(child, fallback_index)
+                if result is not None:
+                    return result
+        elif isinstance(value, list):
+            for index, item in enumerate(value):
+                result = walk(item, index)
+                if result is not None:
+                    return result
+        elif isinstance(value, str):
+            match = re.search(r"(?im)^\\s*(\\d+)\\s*[:.)-]\\s*([^\\n]*ram[^\\n]*)", value)
+            if match:
+                return int(match.group(1))
+        return None
+
+    area_id = walk(raw)
+    if area_id is None:
+        raise RuntimeError(f"cannot identify Gearsystem ROM/RAM memory area from list_memory_areas: {raw!r}")
+    return area_id, raw
+
+
 def read_memory(client: McpStdio, addresses: list[int]) -> list[int]:
     if "read_memory" not in client.tool_map:
         raise RuntimeError("Gearsystem MCP does not expose read_memory")
@@ -266,14 +302,18 @@ def read_memory(client: McpStdio, addresses: list[int]) -> list[int]:
     if length_key:
         args[length_key] = length
     area_key = pick_property(schema, ("area", "memory_area", "region", "memory"))
+    memory_areas = None
     if area_key:
         area_schema = props[area_key]
-        choices = area_schema.get("enum", [])
-        preferred = ("rom_ram", "ram", "system_ram")
-        selected = next((item for name in preferred for item in choices if str(item).lower() == name), None)
-        if selected is None:
-            selected = next((item for item in choices if "ram" in str(item).lower()), None)
-        args[area_key] = selected or "rom_ram"
+        if area_schema.get("type") == "integer":
+            args[area_key], memory_areas = find_system_ram_area(client)
+        else:
+            choices = area_schema.get("enum", [])
+            preferred = ("rom_ram", "ram", "system_ram")
+            selected = next((item for name in preferred for item in choices if str(item).lower() == name), None)
+            if selected is None:
+                selected = next((item for item in choices if "ram" in str(item).lower()), None)
+            args[area_key] = selected or "rom_ram"
     if address_key and props[address_key].get("type") == "string":
         args[address_key] = f"0x{start:04X}"
     bank_key = pick_property(schema, ("bank", "rom_bank"))
