@@ -3571,6 +3571,42 @@ impl Z80 {
                             && m1_transaction_id.checked_add(3)
                                 == Some(snapshot.next_transaction_id)
                     }
+                    MemoryReadPurpose::PopLow {
+                        instruction_address,
+                        original_sp,
+                        previous_flags,
+                        m1_transaction_id,
+                        refresh_after_m1,
+                        ..
+                    } => {
+                        state.address == original_sp
+                            && snapshot.registers.pc == instruction_address.wrapping_add(1)
+                            && snapshot.registers.sp == original_sp
+                            && state.phase != MemoryReadPhase::T4
+                            && snapshot.architectural_state.f == previous_flags
+                            && snapshot.registers.r == refresh_after_m1
+                            && m1_transaction_id.checked_add(1) == Some(state.transaction_id)
+                            && m1_transaction_id.checked_add(2)
+                                == Some(snapshot.next_transaction_id)
+                    }
+                    MemoryReadPurpose::PopHigh {
+                        instruction_address,
+                        original_sp,
+                        previous_flags,
+                        m1_transaction_id,
+                        refresh_after_m1,
+                        ..
+                    } => {
+                        state.address == original_sp.wrapping_add(1)
+                            && snapshot.registers.pc == instruction_address.wrapping_add(1)
+                            && snapshot.registers.sp == original_sp.wrapping_add(1)
+                            && state.phase != MemoryReadPhase::T4
+                            && snapshot.architectural_state.f == previous_flags
+                            && snapshot.registers.r == refresh_after_m1
+                            && m1_transaction_id.checked_add(2) == Some(state.transaction_id)
+                            && m1_transaction_id.checked_add(3)
+                                == Some(snapshot.next_transaction_id)
+                    }
                     MemoryReadPurpose::DjnzDisplacement {
                         instruction_address,
                         original_b,
@@ -3719,10 +3755,12 @@ impl Z80 {
                         address.wrapping_add(1)
                     }
                     MemoryWritePurpose::IncDecIndirectHl { .. } => snapshot.registers.hl,
-                    MemoryWritePurpose::CallReturnHigh { original_sp, .. } => {
+                    MemoryWritePurpose::CallReturnHigh { original_sp, .. }
+                    | MemoryWritePurpose::PushHigh { original_sp, .. } => {
                         original_sp.wrapping_sub(1)
                     }
-                    MemoryWritePurpose::CallReturnLow { original_sp, .. } => {
+                    MemoryWritePurpose::CallReturnLow { original_sp, .. }
+                    | MemoryWritePurpose::PushLow { original_sp, .. } => {
                         original_sp.wrapping_sub(2)
                     }
                     MemoryWritePurpose::StoreAAbsolute => state.address,
@@ -3795,6 +3833,52 @@ impl Z80 {
                             && snapshot.registers.r == refresh_after_m1
                             && m1_transaction_id.checked_add(4) == Some(state.transaction_id)
                             && m1_transaction_id.checked_add(5)
+                                == Some(snapshot.next_transaction_id)
+                    }
+                    MemoryWritePurpose::PushHigh {
+                        instruction_address,
+                        original_sp,
+                        pair,
+                        pair_value,
+                        previous_flags,
+                        m1_transaction_id,
+                        refresh_after_m1,
+                    } => {
+                        state.data == (pair_value >> 8) as u8
+                            && snapshot.registers.pc == instruction_address.wrapping_add(1)
+                            && snapshot.registers.sp == original_sp.wrapping_sub(1)
+                            && read_stack_pair(
+                                &snapshot.registers,
+                                &snapshot.architectural_state,
+                                pair,
+                            ) == pair_value
+                            && snapshot.architectural_state.f == previous_flags
+                            && snapshot.registers.r == refresh_after_m1
+                            && m1_transaction_id.checked_add(1) == Some(state.transaction_id)
+                            && m1_transaction_id.checked_add(2)
+                                == Some(snapshot.next_transaction_id)
+                    }
+                    MemoryWritePurpose::PushLow {
+                        instruction_address,
+                        original_sp,
+                        pair,
+                        pair_value,
+                        previous_flags,
+                        m1_transaction_id,
+                        refresh_after_m1,
+                    } => {
+                        state.data == pair_value as u8
+                            && snapshot.registers.pc == instruction_address.wrapping_add(1)
+                            && snapshot.registers.sp == original_sp.wrapping_sub(2)
+                            && read_stack_pair(
+                                &snapshot.registers,
+                                &snapshot.architectural_state,
+                                pair,
+                            ) == pair_value
+                            && snapshot.architectural_state.f == previous_flags
+                            && snapshot.registers.r == refresh_after_m1
+                            && m1_transaction_id.checked_add(2) == Some(state.transaction_id)
+                            && m1_transaction_id.checked_add(3)
                                 == Some(snapshot.next_transaction_id)
                     }
                 };
@@ -3921,6 +4005,32 @@ impl Z80 {
                     phase: state.phase,
                 })
             }
+            Z80ExecutionSnapshot::PushPreWrite(state) => {
+                if state.transaction_id.checked_add(2) != Some(snapshot.next_transaction_id)
+                    || state.opcode != state.pair.push_opcode()
+                    || snapshot.registers.pc != state.instruction_address.wrapping_add(1)
+                    || snapshot.registers.sp != state.original_sp
+                    || read_stack_pair(
+                        &snapshot.registers,
+                        &snapshot.architectural_state,
+                        state.pair,
+                    ) != state.pair_value
+                    || snapshot.architectural_state.f != state.previous_flags
+                    || snapshot.registers.r != state.refresh_after_m1
+                {
+                    return Err(Z80Error::InvalidSnapshot);
+                }
+                Execution::PushPreWrite(PushPreWriteState {
+                    transaction_id: state.transaction_id,
+                    instruction_address: state.instruction_address,
+                    opcode: state.opcode,
+                    pair: state.pair,
+                    original_sp: state.original_sp,
+                    pair_value: state.pair_value,
+                    previous_flags: state.previous_flags,
+                    refresh_after_m1: state.refresh_after_m1,
+                })
+            }
             Z80ExecutionSnapshot::DjnzPreRead(state) => {
                 if state.transaction_id.checked_add(2) != Some(snapshot.next_transaction_id)
                     || snapshot.registers.pc != state.instruction_address.wrapping_add(1)
@@ -4009,6 +4119,7 @@ impl Z80 {
                 if opcode == 0x00
                     || opcode == 0xC9
                     || opcode == 0xCD
+                    || matches!(opcode, 0xC1 | 0xD1 | 0xE1 | 0xF1 | 0xC5 | 0xD5 | 0xE5 | 0xF5)
                     || opcode == 0x10
                     || opcode == 0x18
                     || relative_jump_condition(opcode, 0).is_some()
