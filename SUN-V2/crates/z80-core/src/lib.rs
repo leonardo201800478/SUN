@@ -1856,24 +1856,36 @@ impl Z80 {
                             });
                         }
                     }
-                    MemoryReadPurpose::DjnzDisplacement {
+                    MemoryReadPurpose::RelativeJumpDisplacement {
                         instruction_address,
-                        original_b,
-                        decremented_b,
+                        opcode,
                         previous_flags,
                         m1_transaction_id,
                         refresh_after_m1,
                     } => {
-                        state.address == snapshot.registers.pc
-                            && state.address == instruction_address.wrapping_add(1)
-                            && state.phase != MemoryReadPhase::T4
-                            && decremented_b == original_b.wrapping_sub(1)
-                            && snapshot.registers.read_register8(Z80Register8::B) == decremented_b
-                            && snapshot.architectural_state.f == previous_flags
-                            && m1_transaction_id.checked_add(1) == Some(state.transaction_id)
-                            && m1_transaction_id.checked_add(2)
-                                == Some(snapshot.next_transaction_id)
-                            && snapshot.registers.r == refresh_after_m1
+                        if self.architectural_state.f != previous_flags {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        let displacement = sample.value() as u8 as i8;
+                        let sequential_pc = self.registers.pc.wrapping_add(1);
+                        let target_pc = sequential_pc.wrapping_add(displacement as i16 as u16);
+                        let condition_taken = opcode == 0x18
+                            || relative_jump_condition(opcode, previous_flags) == Some(true);
+                        self.registers.pc = sequential_pc;
+                        if condition_taken {
+                            self.execution = Execution::RelativeJump(RelativeJumpState {
+                                transaction_id: m1_transaction_id,
+                                instruction_address,
+                                opcode,
+                                displacement,
+                                target_pc,
+                                previous_flags: self.architectural_state.f,
+                                refresh_after_m1,
+                                phase: InternalTStatePhase::T8,
+                            });
+                        } else {
+                            self.execution = Execution::InstructionBoundary { opcode };
+                        }
                     }
                     MemoryReadPurpose::RelativeJumpDisplacement {
                         instruction_address,
@@ -2745,6 +2757,25 @@ impl Z80 {
                                 snapshot.architectural_state.f,
                                 condition_taken,
                             )
+                    }
+                    MemoryReadPurpose::DjnzDisplacement {
+                        instruction_address,
+                        original_b,
+                        decremented_b,
+                        previous_flags,
+                        m1_transaction_id,
+                        refresh_after_m1,
+                    } => {
+                        state.address == snapshot.registers.pc
+                            && state.address == instruction_address.wrapping_add(1)
+                            && state.phase != MemoryReadPhase::T4
+                            && decremented_b == original_b.wrapping_sub(1)
+                            && snapshot.registers.read_register8(Z80Register8::B) == decremented_b
+                            && snapshot.architectural_state.f == previous_flags
+                            && m1_transaction_id.checked_add(1) == Some(state.transaction_id)
+                            && m1_transaction_id.checked_add(2)
+                                == Some(snapshot.next_transaction_id)
+                            && snapshot.registers.r == refresh_after_m1
                     }
                     MemoryReadPurpose::RelativeJumpDisplacement {
                         instruction_address,
