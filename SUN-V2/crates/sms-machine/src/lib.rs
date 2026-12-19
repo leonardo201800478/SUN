@@ -2193,6 +2193,75 @@ mod tests {
     }
 
     #[test]
+    fn call_keeps_committed_high_stack_write_when_low_target_is_unresolved() {
+        let mut rom = vec![0; 0x2000];
+        rom[0x0100] = 0xCD;
+        rom[0x0101] = 0x34;
+        rom[0x0102] = 0x12;
+        let mut machine = synthetic_machine_with_context_and_architectural_state(
+            rom,
+            0,
+            Z80Registers {
+                pc: 0x0100,
+                r: 0x80,
+                sp: 0xC001,
+                ..Z80Registers::default()
+            },
+            context(),
+            Z80ArchitecturalState::synthetic_zeroed(),
+        );
+        machine.begin_instruction().unwrap();
+
+        for _ in 0..14 {
+            assert!(matches!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::TStateCompleted { .. }
+            ));
+        }
+
+        let before_block = machine.current_time();
+        assert_eq!(before_block, MachineTime::from_ticks(14));
+        assert_eq!(machine.memory().read(0xC000), BusRead::Driven(0x01));
+        assert_eq!(machine.bridge().cpu().registers().pc, 0x0103);
+        assert_eq!(machine.bridge().cpu().registers().sp, 0xBFFF);
+        let adapter_before = machine.bridge().adapter().snapshot();
+        assert_eq!(adapter_before.pending_key, None);
+        assert_eq!(adapter_before.terminal_through, Some(3));
+        let terminal_before = adapter_before.terminal.unwrap();
+        assert!(terminal_before.is_committed(0));
+        assert_eq!(terminal_before.commit_effect_id(0), Some(4));
+        assert_eq!(
+            terminal_before
+                .descriptor()
+                .effect_reversibility(EffectKind::Commit, 0),
+            Some(EffectReversibility::Unknown)
+        );
+
+        assert_eq!(
+            fixture_step_supported(&mut machine),
+            MachineStepOutcome::BlockUnresolved {
+                reason: MachineStepBlockReason::MemoryWriteTargetUnresolved,
+            }
+        );
+
+        assert_eq!(machine.current_time(), before_block);
+        assert_eq!(machine.memory().read(0xC000), BusRead::Driven(0x01));
+        assert_eq!(machine.bridge().cpu().registers().pc, 0x0103);
+        assert_eq!(machine.bridge().cpu().registers().sp, 0xBFFF);
+        assert!(matches!(
+            machine.bridge().cpu().next_action(),
+            Ok(Z80Action::MemoryWrite(pins))
+                if pins.phase == MemoryWritePhase::T1
+                    && pins.address == 0xBFFF
+                    && pins.data == 0x03
+        ));
+        let adapter_after = machine.bridge().adapter().snapshot();
+        assert_eq!(adapter_after.pending_key, None);
+        assert_eq!(adapter_after.terminal_through, Some(3));
+        assert_eq!(adapter_after.terminal.unwrap().commit_effect_id(0), Some(4));
+    }
+
+    #[test]
     fn jp_hl_completes_one_m1_through_chronos_without_operand_bus_cycle() {
         let initial_flags = 0xD7;
         for target in [0x0000, 0x1234, 0xFFFF] {
