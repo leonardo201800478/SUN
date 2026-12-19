@@ -52,9 +52,9 @@ The tests validate the SMS header/checksum, deterministic ROM bytes, manifest ha
 - The timestamps are CPU instruction-boundary coordinates only. They do not identify the physical SAMPLE point, the 315-5124 write-capture edge, a VDP slot, or the device's irreversible boundary.
 - The base fixtures do not perform a display-phase sweep. Their consecutive operations are useful for finding implementation divergences, not for inferring silicon timing.
 - IN results are stored sequentially at RAM `$C000..`; a reference harness must capture those bytes or instrument the emulator's I/O callback.
-- VRAM/CRAM mutations, pending write state, read-buffer transitions, address increments and status flags require disposable instrumentation in the reference emulator. Record each separately from CPU I/O timestamps.
+- VRAM/CRAM mutations, pending write state, read-buffer transitions, address increments and status flags require native trace capture or disposable instrumentation in the reference emulator. Record each separately from CPU I/O timestamps.
 - Snapshot/restore is an external harness operation. The ROM does not trigger or validate save states.
-- The CI harness executes the generated fixtures in pinned Mesen2, ares and Gearsystem builds. A PASS applies only to the exact software-visible cases and HEAD recorded in its artifacts; it is not a physical SMS1 result and does not mean SUN V2 was executed.
+- The CI harness is configured to execute the generated fixtures in pinned Mesen2, ares and Gearsystem builds; do not claim a run PASS until the exact-HEAD workflow artifacts exist. A PASS applies only to the exact software-visible cases and HEAD recorded in its artifacts; it is not a physical SMS1 result and does not mean SUN V2 was executed.
 - Emulator source/runtime observations are not hardware facts. Preserve disagreements as observations and leave the physical acceptance boundary UNKNOWN unless independent evidence closes it.
 
 
