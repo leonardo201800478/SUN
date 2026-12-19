@@ -8868,7 +8868,7 @@ mod tests {
                 },
             );
             assert_eq!(
-                super::read_stack_pair(cpu.registers(), cpu.architectural_state(), pair),
+                super::read_stack_pair(&cpu.registers(), &cpu.architectural_state(), pair),
                 pair_value
             );
             let mut elapsed_tstates = 0;
