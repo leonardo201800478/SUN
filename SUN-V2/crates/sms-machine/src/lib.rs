@@ -3662,8 +3662,7 @@ mod tests {
                 0,
                 Z80Registers {
                     a: 0xA5,
-                    h: 0xC0,
-                    l: 0x00,
+                    hl: 0xC000,
                     sp: 0xD000,
                     ..Z80Registers::default()
                 },
@@ -3761,8 +3760,7 @@ mod tests {
             0,
             Z80Registers {
                 a: 0x90,
-                b: 0x9F,
-                c: 0x7E,
+                bc: 0x9F7E,
                 sp: 0xD000,
                 ..Z80Registers::default()
             },
