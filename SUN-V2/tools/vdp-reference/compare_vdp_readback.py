@@ -22,18 +22,19 @@ def read_result(root: Path, scenario: str, name: str) -> dict[str, object]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def validate_cold_starts(scenario: str, name: str, result: dict[str, object]) -> None:
+def cold_start_problem(name: str, result: dict[str, object]) -> str | None:
     runs = result.get("runs")
     if result.get("cold_start_runs") != 3 or not isinstance(runs, list) or len(runs) != 3:
-        raise RuntimeError(f"{scenario}: {name} must contain three cold-start runs")
+        return f"{name}: expected three cold-start runs"
     baseline = runs[0]
     for index, run in enumerate(runs[1:], start=2):
         if run.get("rom_sha256") != result.get("rom_sha256"):
-            raise RuntimeError(f"{scenario}: {name} ROM identity changed on cold start {index}")
+            return f"{name}: ROM identity changed on cold start {index}"
         if run.get("read_values_all") != baseline.get("read_values_all"):
-            raise RuntimeError(f"{scenario}: {name} readback changed on cold start {index}")
+            return f"{name}: readback changed on cold start {index}"
         if run.get("reference") != result.get("reference"):
-            raise RuntimeError(f"{scenario}: {name} binary identity changed on cold start {index}")
+            return f"{name}: binary identity changed on cold start {index}"
+    return None
 
 
 def main() -> int:
@@ -45,68 +46,83 @@ def main() -> int:
     args = parser.parse_args()
 
     results = []
+    overall = "PASS"
     for scenario in SCENARIOS:
         mesen = read_result(args.mesen2_dir, scenario, "mesen2")
         ares = read_result(args.ares_dir, scenario, "ares")
         gearsystem = read_result(args.gearsystem_dir, scenario, "gearsystem")
         references = (("Mesen2", mesen), ("ares", ares), ("Gearsystem", gearsystem))
+        issues: list[str] = []
 
         for name, reference in references:
-            validate_cold_starts(scenario, name, reference)
-            if reference["rom_sha256"] != mesen["rom_sha256"]:
-                raise RuntimeError(f"{scenario}: references did not execute identical ROM bytes")
-            if reference["manifest_events"] != mesen["manifest_events"]:
-                raise RuntimeError(f"{scenario}: ROM event manifests differ")
+            problem = cold_start_problem(name, reference)
+            if problem:
+                issues.append(problem)
+            if reference.get("rom_sha256") != mesen.get("rom_sha256"):
+                issues.append(f"{name}: ROM SHA differs from Mesen2")
+            if reference.get("manifest_events") != mesen.get("manifest_events"):
+                issues.append(f"{name}: ROM event manifest differs from Mesen2")
             if name == "Mesen2" and not reference.get("binary_sha256"):
-                raise RuntimeError(f"{scenario}: Mesen2 binary SHA-256 is missing")
+                issues.append("Mesen2: executable SHA-256 is missing")
             if name == "Gearsystem" and not reference.get("reference", {}).get("binary_sha256"):
-                raise RuntimeError(f"{scenario}: Gearsystem binary SHA-256 is missing")
+                issues.append("Gearsystem: executable SHA-256 is missing")
 
         if mesen.get("state_trace_structure_reproducible") is not True:
-            raise RuntimeError(f"{scenario}: Mesen2 internal state trace structure is not reproducible")
+            issues.append("Mesen2: internal state trace structure is not reproducible")
         if gearsystem.get("state_trace_structure_reproducible") is not True:
-            raise RuntimeError(f"{scenario}: Gearsystem VDP trace capture is unavailable or empty")
+            issues.append("Gearsystem: native VDP trace capture is unavailable or empty")
 
-        events = mesen["manifest_events"]
-        read_events = [event for event in events if event["kind"] == "IN"]
+        events = mesen.get("manifest_events", [])
+        read_events = [event for event in events if event.get("kind") == "IN"]
         stage_index = {event["stage"]: index for index, event in enumerate(read_events)}
-        stages = mesen["expected_readback_stages"]
-        expected = mesen["expected_readback"]
+        stages = mesen.get("expected_readback_stages", [])
+        expected = mesen.get("expected_readback", [])
         selected: dict[str, list[int]] = {}
         for name, reference in references:
-            if reference["expected_readback_stages"] != stages:
-                raise RuntimeError(f"{scenario}: {name} readback stage selection differs")
-            if reference["expected_readback"] != expected:
-                raise RuntimeError(f"{scenario}: {name} expected readback metadata differs")
-            values = reference["read_values_all"]
+            if reference.get("expected_readback_stages") != stages:
+                issues.append(f"{name}: readback stage selection differs")
+                continue
+            if reference.get("expected_readback") != expected:
+                issues.append(f"{name}: expected readback metadata differs")
+                continue
+            values = reference.get("read_values_all", [])
             if len(values) != len(read_events):
-                raise RuntimeError(f"{scenario}: {name} read count differs from ROM manifest")
-            selected[name] = [values[stage_index[stage]] for stage in stages]
+                issues.append(f"{name}: read count differs from ROM manifest")
+                continue
+            try:
+                selected[name] = [values[stage_index[stage]] for stage in stages]
+            except (KeyError, IndexError, TypeError):
+                issues.append(f"{name}: selected readback stage is missing")
 
-        if selected["Mesen2"] != selected["ares"] or selected["Mesen2"] != selected["Gearsystem"]:
-            raise RuntimeError(
-                f"{scenario}: cross-reference readback differs: "
-                f"Mesen2={selected['Mesen2']}, ares={selected['ares']}, "
-                f"Gearsystem={selected['Gearsystem']}"
-            )
-        if selected["Mesen2"] != expected:
-            raise RuntimeError(
-                f"{scenario}: observed readback {selected['Mesen2']} differs from fixture bytes {expected}"
-            )
+        if len(selected) != 3:
+            case_status = "INCONCLUSIVE"
+        elif issues:
+            case_status = "INCONCLUSIVE"
+        elif selected["Mesen2"] != selected["ares"] or selected["Mesen2"] != selected["Gearsystem"]:
+            case_status = "DIVERGENCE"
+            issues.append("pinned references returned different software-visible readback values")
+        elif selected["Mesen2"] != expected:
+            case_status = "DIVERGENCE"
+            issues.append("all-reference readback differs from the diagnostic fixture's expected bytes")
+        else:
+            case_status = "PASS"
 
+        if case_status != "PASS":
+            overall = "DIVERGENCE" if case_status == "DIVERGENCE" and overall != "INCONCLUSIVE" else "INCONCLUSIVE"
         results.append({
             "scenario": scenario,
-            "rom_sha256": mesen["rom_sha256"],
+            "rom_sha256": mesen.get("rom_sha256"),
             "readback_stages": stages,
             "expected": expected,
-            "mesen2": selected["Mesen2"],
-            "ares": selected["ares"],
-            "gearsystem": selected["Gearsystem"],
-            "status": "PASS",
+            "mesen2": selected.get("Mesen2"),
+            "ares": selected.get("ares"),
+            "gearsystem": selected.get("Gearsystem"),
+            "status": case_status,
+            "issues": issues,
         })
 
     output = {
-        "status": "PASS",
+        "status": overall,
         "classification": "OBSERVATION — cross-emulator software-visible compatibility",
         "references": {
             "mesen2": f'{mesen["reference"]["version"]} / {mesen["reference"]["commit"]}',
@@ -119,12 +135,13 @@ def main() -> int:
             "The result does not identify an internal VDP acceptance edge or prove physical hardware behavior.",
             "Different internal scheduling models may be compatible when their observable results match.",
             "This workflow compares reference emulators only; it does not execute SUN V2.",
+            "Divergence and inconclusive results are preserved in this report and require triage; they are not resolved by majority vote.",
         ],
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(output, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps(output, indent=2, sort_keys=True))
-    return 0
+    return 0 if overall == "PASS" else 1
 
 
 if __name__ == "__main__":
