@@ -22,6 +22,7 @@ The crate owns no time. The machine/temporal owner supplies explicit initial sta
 - Clear frame/line interrupt flags, sprite status flags and the pending control-byte flag on status read.
 - Gate the INT output using R0 bit 4 (line interrupt enable) and R1 bit 5 (frame interrupt enable).
 - Model the line-counter reload/decrement state transition when the caller supplies an abstract scanline boundary and an explicit display-height mode.
+- Capture and restore all VDP-owned mutable state through typed in-memory `SmsVdpSnapshotV1` (schema version 1), with validation-before-mutation.
 
 ## Evidence classification
 
