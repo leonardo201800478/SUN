@@ -2146,27 +2146,41 @@ mod tests {
 
             machine.begin_instruction().unwrap();
             for _ in 0..11 {
-                assert!(matches!(
-                    fixture_step_supported(&mut machine),
-                    MachineStepOutcome::TStateCompleted { .. }
-                ), "PUSH {pair}");
+                assert!(
+                    matches!(
+                        fixture_step_supported(&mut machine),
+                        MachineStepOutcome::TStateCompleted { .. }
+                    ),
+                    "PUSH {pair}"
+                );
             }
             assert_eq!(machine.current_time(), MachineTime::from_ticks(11));
             assert_eq!(machine.bridge().cpu().registers().sp, 0xCFFE);
-            assert_eq!(machine.memory().read(0xCFFF), BusRead::Driven((expected >> 8) as u8));
-            assert_eq!(machine.memory().read(0xCFFE), BusRead::Driven(expected as u8));
+            assert_eq!(
+                machine.memory().read(0xCFFF),
+                BusRead::Driven((expected >> 8) as u8)
+            );
+            assert_eq!(
+                machine.memory().read(0xCFFE),
+                BusRead::Driven(expected as u8)
+            );
             assert_eq!(
                 fixture_step_supported(&mut machine),
-                MachineStepOutcome::InstructionBoundary { opcode: push_opcode }
+                MachineStepOutcome::InstructionBoundary {
+                    opcode: push_opcode
+                }
             );
             assert_eq!(machine.acknowledge_instruction_boundary(), Ok(push_opcode));
 
             machine.begin_instruction().unwrap();
             for _ in 0..10 {
-                assert!(matches!(
-                    fixture_step_supported(&mut machine),
-                    MachineStepOutcome::TStateCompleted { .. }
-                ), "POP {pair}");
+                assert!(
+                    matches!(
+                        fixture_step_supported(&mut machine),
+                        MachineStepOutcome::TStateCompleted { .. }
+                    ),
+                    "POP {pair}"
+                );
             }
             assert_eq!(machine.current_time(), MachineTime::from_ticks(21));
             let registers = machine.bridge().cpu().registers();
