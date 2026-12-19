@@ -38,34 +38,10 @@ def main() -> int:
     replace_once(
         source,
         '#include "emu.h"\n',
-        '#include "emu.h"\n#include <cstdio>\n#include <cstdlib>\n',
+        '#include "emu.h"\n#include <cstdio>\n#include <cstdlib>\n' + "namespace {\nvoid sunVdpTrace(\n    const char* event, unsigned frame, unsigned vpos, unsigned hpos,\n    unsigned address, unsigned mode, unsigned buffer, unsigned pendingControl,\n    unsigned value, unsigned extra)\n{\n    static std::FILE* file = []() -> std::FILE* {\n        const char* path = std::getenv(\"SUN_VDP_STATE_TRACE_FILE\");\n        if(!path || !*path) return nullptr;\n        auto* output = std::fopen(path, \"wb\");\n        if(!output) std::abort();\n        std::fputs(\n            \"event,frame,vpos,hpos,address,mode,buffer,pending_control,value,extra\\n\",\n            output);\n        return output;\n    }();\n    if(!file) return;\n    std::fprintf(file, \"%s,%u,%u,%u,%04X,%u,%02X,%u,%02X,%u\\n\",\n        event, frame, vpos, hpos, address, mode, buffer, pendingControl,\n        value, extra);\n    std::fflush(file);\n}\n} // namespace\n\n",
     )
 
-    helper = r'''namespace {
-void sunVdpTrace(
-    const char* event, unsigned frame, unsigned vpos, unsigned hpos,
-    unsigned address, unsigned mode, unsigned buffer, unsigned pendingControl,
-    unsigned value, unsigned extra)
-{
-    static std::FILE* file = []() -> std::FILE* {
-        const char* path = std::getenv("SUN_VDP_STATE_TRACE_FILE");
-        if(!path || !*path) return nullptr;
-        auto* output = std::fopen(path, "wb");
-        if(!output) std::abort();
-        std::fputs(
-            "event,frame,vpos,hpos,address,mode,buffer,pending_control,value,extra\n",
-            output);
-        return output;
-    }();
-    if(!file) return;
-    std::fprintf(file, "%s,%u,%u,%u,%04X,%u,%02X,%u,%02X,%u\n",
-        event, frame, vpos, hpos, address, mode, buffer, pendingControl,
-        value, extra);
-    std::fflush(file);
-}
-} // namespace
 
-'''
     replace_once(
         source,
         "void sega315_5124_device::control_write(u8 data)\n{\n",
@@ -91,8 +67,7 @@ void sega315_5124_device::draw_leftmost_pixels_mode4""",
     replace_once(
         source,
         "void sega315_5124_device::data_write(u8 data)\n{\n",
-        helper
-        + """void sega315_5124_device::data_write(u8 data)
+        """void sega315_5124_device::data_write(u8 data)
 {
     sunVdpTrace("data_write.enter", screen().frame_number(), screen().vpos(),
         screen_hpos(), m_addr, m_addrmode, m_buffer, m_pending_control_write,
