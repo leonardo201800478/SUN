@@ -92,6 +92,10 @@ Preserve:
 
 PR #1802 is rejected as an authorization proposal and must remain unmerged. Its seven-field matrix is not adopted as policy or implementation. This ADR supersedes the proposal's pending decision status. The proposal may be retained in GitHub history for traceability, but it must not be merged as a normative requirement.
 
+## 6A. Documentary evidence dossier
+
+The revision-level documentary investigation is consolidated in [SMS_MK2000_NINE_FIELD_EVIDENCE_DOSSIER_20261219.md](../sms/SMS_MK2000_NINE_FIELD_EVIDENCE_DOSSIER_20261219.md). It corroborates the MK-2000 / M4J MAIN / 837-6418 candidate profile from public board catalogs and source references, but accepts **zero of nine fields for a concrete physical unit**. Internal silicon revision and unit-specific clock profile remain UNKNOWN; active BIOS state remains unverified. The documentary research stage is complete, while physical evidence acquisition and production admission remain BLOCKED. This does not authorize N02 or change the nine-field rule.
+
 ## 7. Gates
 
 This decision does not promote any gate:
