@@ -1,8 +1,8 @@
 # SUN V2 — Estado operacional consolidado
 
-**Atualizado em:** 2026-12-19  
-**Baseline exato de `main`:** `c5f5615e14ae3d6bdb9191fe913cef2308f8821b`  
-**PRs integradas nesta sequência:** #1884 (matriz SWL-00..SWL-09) e #1885 (fixture SWL-00).  
+**Atualizado em:** 2026-12-19
+**Baseline exato de `main`:** `c5f5615e14ae3d6bdb9191fe913cef2308f8821b`
+**PRs integradas nesta sequência:** #1884 (matriz SWL-00..SWL-09) e #1885 (fixture SWL-00).
 **Regra de precedência:** este documento é o índice operacional vigente a partir do baseline acima. Banners anteriores que apontem para baselines anteriores ou descrevam decisões posteriormente rejeitadas são snapshots históricos, não instruções atuais. Não apagar histórico técnico; corrigir referências por meio deste estado e de futuras reconciliações dos cabeçalhos.
 
 ## Evidência de integração
