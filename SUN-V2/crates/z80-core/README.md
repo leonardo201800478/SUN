@@ -1,6 +1,6 @@
 # SUN V2 — Z80 Core
 
-Fatia executável atual: fetch M1, NOP, LD r,r' (49 opcodes entre A/B/C/D/E/H/L, incluindo r=r'), LD r,n (A/B/C/D/E/H/L), LD rr,nn (BC/DE/HL/SP), LD (HL),n, LD (HL),r (B/C/D/E/H/L/A), LD r,(HL) (B/C/D/E/H/L/A), LD A,(BC/DE/HL), LD (BC/DE/HL),A, LD HL,(nn), LD (nn),HL, LD A,(nn), LD (nn),A, JP nn, JP cc,nn, JP (HL) e JR e, JR cc (NZ/Z/NC/C), DJNZ, IN A,(n), OUT (n),A e OUT (C),r (B/C/D/E/H/L/A), ALU-8 register-source, immediate e fonte (HL) (ADD/ADC/SUB/SBC/AND/XOR/OR/CP), INC/DEC em registradores de 8 bits, (HL) e pares BC/DE/HL/SP, e ADD HL,ss. Oito opcodes INC/DEC ss usam duas obrigações internas após M1, totalizando seis T-states. HALT 0x76, CALL/RET, stack, IX/IY indexados e demais famílias ainda não implementadas continuam fora da cobertura.
+Fatia executável atual: fetch M1, NOP, LD r,r' (49 opcodes entre A/B/C/D/E/H/L, incluindo r=r'), LD r,n (A/B/C/D/E/H/L), LD rr,nn (BC/DE/HL/SP), LD (HL),n, LD (HL),r (B/C/D/E/H/L/A), LD r,(HL) (B/C/D/E/H/L/A), LD A,(BC/DE/HL), LD (BC/DE/HL),A, LD HL,(nn), LD (nn),HL, LD A,(nn), LD (nn),A, JP nn, JP cc,nn, JP (HL), JR e, JR cc (NZ/Z/NC/C), DJNZ, CALL nn, RET, IN A,(n), OUT (n),A e OUT (C),r (B/C/D/E/H/L/A), ALU-8 register-source, immediate e fonte (HL) (ADD/ADC/SUB/SBC/AND/XOR/OR/CP), INC/DEC em registradores de 8 bits, (HL) e pares BC/DE/HL/SP, e ADD HL,ss. Oito opcodes INC/DEC ss usam duas obrigações internas após M1, totalizando seis T-states. HALT 0x76, CALL cc/RET cc, PUSH/POP, RST, IX/IY indexados e demais famílias ainda não implementadas continuam fora da cobertura.
 
 ## Ownership temporal
 
@@ -52,6 +52,17 @@ O crate `sun-z80-bus-adapter` cria e mantém cada `PendingBusTransaction`, regis
 PR #1858 integrou JR cc (0x20/0x28/0x30/0x38). Condição avaliada sobre Z/C sem alterar F; displacement é lido em ciclo de memória próprio; 7T nominal quando não tomado e 12T quando tomado. Snapshot v10 preserva opcode e flags da continuação.
 
 DJNZ (0x10) decrementa B em ambos os caminhos e preserva F. Conforme ZiLOG UM008001-1000, M1=5T e M2=3T totalizam 8T; quando B!=0, M3 acrescenta 5T (13T). A implementação representa o quinto T-state de M1 como obrigação interna T5, a leitura do displacement como M2 e o caminho tomado como T9–T13. B é decrementado e PC avança para o endereço sequencial na conclusão de M2 T1, antes da amostragem do displacement; essa fronteira reproduz a observação do traço de netlist citado na slice, sem afirmar uma edge elétrica física. Snapshot v11 preserva as continuações suspensas.
+
+## Z80-EXEC-BASE — CALL nn / RET
+
+- Implementados somente CALL nn (0xCD) e RET (0xC9), sem as formas condicionais.
+- CALL nn executa cinco M-cycles / 17 T-states: M1=4, leitura do endereço baixo=3, leitura do endereço alto=4, escrita do byte alto do PC de retorno=3 e escrita do byte baixo=3. O quarto T-state da leitura do endereço alto é representado como continuação sem transação de barramento; não afirma pinos ativos nesse T-state.
+- CALL lê o destino em little-endian e empilha o PC sequencial (endereço da instrução + 3), primeiro byte alto em SP-1 e depois byte baixo em SP-2. SP é decrementado nas fronteiras de transação que iniciam cada escrita; isso é a fronteira determinística do modelo, não uma edge elétrica alegada.
+- RET executa três M-cycles / 10 T-states (4,3,3), lê byte baixo em [SP], byte alto em [SP+1], incrementa SP após cada amostragem T3 e forma PC em little-endian.
+- CALL/RET preservam F e incrementam R somente no M1. WAIT nas leituras/escritas permanece suspensível; snapshots v12 validam endereço, payload, SP, PC, flags, R e IDs das continuações. Versões 1–11 são rejeitadas sem migração.
+- A integração `sms-machine` executa CALL→RET sobre RAM de sistema (`CFFF/CFFE`) através do bridge CHRONOS e do adapter; não habilita mapper writes ou I/O.
+- Evidência de temporização e semântica: ZiLOG UM008001-1000, seções `CALL nn` e `RET` ([manual oficial](https://www.zilog.com/docs/z80/z80cpu_um.pdf)). A fronteira SP/commit usada pelo modelo é explicitamente uma convenção de software compatível com a ordem documentada, não uma afirmação de edge física.
+- WZ/MEMPTR e comportamento de interrupção entre ciclos permanecem UNKNOWN / fora de escopo. CALL cc, RET cc, PUSH, POP, RST e HALT não são implementados.
 
 ## Limitações
 
