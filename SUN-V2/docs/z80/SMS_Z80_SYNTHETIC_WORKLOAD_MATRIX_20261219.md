@@ -1,7 +1,7 @@
 # SUN V2 — SMS Z80 deterministic synthetic workload and coverage matrix
 
-**Status:** DOCUMENTARY BASELINE — no production code or hardware behavior changed.  
-**Baseline:** `main` at `413997dfc6e7f9e813fde88a519197e83245b33f` (19/12/2026).  
+**Status:** DOCUMENTARY BASELINE — no production code or hardware behavior changed.
+**Baseline:** `main` at `413997dfc6e7f9e813fde88a519197e83245b33f` (19/12/2026).
 **Purpose:** define a deterministic, ROM-free workload for regression and coverage analysis of the currently implemented SMS CPU path. This document does not select or authorize the next Z80 implementation slice.
 
 ## 1. Scope and non-goals
