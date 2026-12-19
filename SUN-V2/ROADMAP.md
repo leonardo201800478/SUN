@@ -1,4 +1,6 @@
 > **VDP SMS1 — estado pós-PR #1876 — 19/12/2026:** PR #1876 MERGED no merge SHA `cdfb5d8a20a9f0909ea9395ef54a878f5d925512`; código validado no HEAD `1bfa6de05d2bc233236f0b90696acd404f170db5`. `SmsVdpSnapshotV1` v1 captura todos os campos mutáveis do core VDP local e `restore` valida versão/endereço/código antes de qualquer mutação. CI da PR #50494024431 SUCCESS no HEAD exato: Windows Rust workspace (fmt, Clippy, testes e Release), Linux A08-5, classificação, higiene documental, R3 exact-source e quality aggregate PASS. Jobs condicionais SKIPPED não foram contados como PASS. CI pós-merge #50494163783 SUCCESS no merge SHA `cdfb5d8a20a9f0909ea9395ef54a878f5d925512`: change-impact, Windows Rust workspace, Linux A08-5, R3 exact-source, documentation hygiene e quality aggregate PASS; jobs SKIPPED não foram contados como PASS.
+
+> **Validação diferencial SMS (19/12/2026):** protocolo operacional em [SMS_DIFFERENTIAL_VALIDATION_PROTOCOL.md](verification/SMS_DIFFERENTIAL_VALIDATION_PROTOCOL.md). A PR #1878 executa Mesen2, ares e Gearsystem 3.9.28 (não executa SUN); MAME foi retirado do caminho crítico após a compilação SMS-only exceder o limite operacional. Nenhum gate ou autorização de hardware é promovido.
 >
 > **Limite do snapshot VDP:** é um objeto tipado in-memory e device-local. Não é codec serializado, snapshot composto da máquina, ledger de efeitos, rollback externo ou prova de replay exactly-once. VDP-SNAP01 diferencial externo e replay composto máquina/barramento permanecem NOT IMPLEMENTED. Nenhum gate foi promovido; VDP I/O, commit edge 315-5124, clocks, renderer, H/V counters e gameplay continuam fora desta alteração.
 >
@@ -1021,7 +1023,7 @@ Implementar em sequência, sem saltar famílias e com matriz de cobertura por op
 - Não usar maioria de emuladores como prova; divergências ficam registradas.
 - Preservar UNKNOWN quando o comportamento não for observável no software ou nas fontes aceitas.
 
-**Protocolo operacional obrigatório:** [SMS_DIFFERENTIAL_VALIDATION_PROTOCOL.md](verification/SMS_DIFFERENTIAL_VALIDATION_PROTOCOL.md). Ele define níveis L0–L4, matriz de cobertura, pinagem de referências, fixtures, captura/normalização, triagem, critérios de aceite e limite de compilação. PR #1878 é referência-only e não constitui comparação SUN-vs-oracle.
+**Protocolo operacional obrigatório:** [SMS_DIFFERENTIAL_VALIDATION_PROTOCOL.md](verification/SMS_DIFFERENTIAL_VALIDATION_PROTOCOL.md). Ele define níveis L0–L4, matriz de cobertura, pinagem de referências, fixtures, captura/normalização, triagem e critérios de aceite. PR #1878 executa Mesen2/ares/Gearsystem, mas é referência-only e não constitui comparação SUN-vs-oracle.
 
 ### G5 — Snapshot e replay composto
 - Compor CPU/microsequência, bus/transactions/receipts, WAIT/TW, IRQ/NMI, VDP, PSG, CHRONOS deadlines/watermarks e input cursor.
