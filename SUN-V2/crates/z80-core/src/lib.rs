@@ -1861,8 +1861,7 @@ impl Z80 {
                         }
                         let displacement = sample.value() as u8 as i8;
                         let sequential_pc = self.registers.pc;
-                        let target_pc =
-                            sequential_pc.wrapping_add(displacement as i16 as u16);
+                        let target_pc = sequential_pc.wrapping_add(displacement as i16 as u16);
                         if decremented_b == 0 {
                             self.execution = Execution::InstructionBoundary { opcode: 0x10 };
                         } else {
@@ -2530,7 +2529,10 @@ impl Z80 {
             if state.transaction_id.checked_add(2) != Some(self.next_transaction_id)
                 || self.registers.pc != state.instruction_address.wrapping_add(2)
                 || state.target_pc
-                    != self.registers.pc.wrapping_add(state.displacement as i16 as u16)
+                    != self
+                        .registers
+                        .pc
+                        .wrapping_add(state.displacement as i16 as u16)
                 || self.registers.read_register8(Z80Register8::B) != state.decremented_b
                 || state.decremented_b == 0
                 || self.architectural_state.f != state.previous_flags
@@ -3105,8 +3107,7 @@ impl Z80 {
             }
             Z80ExecutionSnapshot::DjnzTaken(state) => {
                 let sequential_pc = state.instruction_address.wrapping_add(2);
-                let expected_target =
-                    sequential_pc.wrapping_add(state.displacement as i16 as u16);
+                let expected_target = sequential_pc.wrapping_add(state.displacement as i16 as u16);
                 if state.transaction_id.checked_add(2) != Some(snapshot.next_transaction_id)
                     || snapshot.registers.pc != sequential_pc
                     || state.target_pc != expected_target
@@ -6035,9 +6036,7 @@ mod tests {
                 assert_eq!(Z80::restore(pre_read).unwrap().snapshot(), pre_read);
                 cpu = Z80::restore(pre_read).unwrap();
                 let mut malformed_pre_read = pre_read;
-                if let Z80ExecutionSnapshot::DjnzPreRead(mut state) =
-                    malformed_pre_read.execution
-                {
+                if let Z80ExecutionSnapshot::DjnzPreRead(mut state) = malformed_pre_read.execution {
                     state.decremented_b ^= 1;
                     malformed_pre_read.execution = Z80ExecutionSnapshot::DjnzPreRead(state);
                 } else {
@@ -6121,8 +6120,7 @@ mod tests {
                                 malformed_taken.execution
                             {
                                 state.target_pc ^= 1;
-                                malformed_taken.execution =
-                                    Z80ExecutionSnapshot::DjnzTaken(state);
+                                malformed_taken.execution = Z80ExecutionSnapshot::DjnzTaken(state);
                             } else {
                                 panic!("expected DJNZ taken snapshot");
                             }
@@ -6196,24 +6194,15 @@ mod tests {
         assert_eq!(cpu.registers().pc, 0x2002);
         let after_m2_t1 = cpu.snapshot();
         assert_eq!(Z80::restore(after_m2_t1).unwrap().snapshot(), after_m2_t1);
-        cpu.complete_memory_read_tstate(wait(
-            operand_id,
-            0,
-            WaitBoundary::T2Falling,
-            true,
-        ))
-        .unwrap();
+        cpu.complete_memory_read_tstate(wait(operand_id, 0, WaitBoundary::T2Falling, true))
+            .unwrap();
         let waiting = cpu.snapshot();
         assert_eq!(Z80::restore(waiting).unwrap().snapshot(), waiting);
         cpu = Z80::restore(waiting).unwrap();
-        cpu.complete_memory_read_tstate(wait(
-            operand_id,
-            1,
-            WaitBoundary::TwFalling,
-            false,
-        ))
-        .unwrap();
-        cpu.complete_memory_read_tstate(memory(operand_id, 0xFC)).unwrap();
+        cpu.complete_memory_read_tstate(wait(operand_id, 1, WaitBoundary::TwFalling, false))
+            .unwrap();
+        cpu.complete_memory_read_tstate(memory(operand_id, 0xFC))
+            .unwrap();
         assert_eq!(cpu.registers().bc >> 8, 1);
         assert_eq!(cpu.architectural_state().f, initial_flags);
         assert_eq!(
