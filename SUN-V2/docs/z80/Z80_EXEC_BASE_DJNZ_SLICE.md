@@ -28,12 +28,13 @@ The displacement is relative to the PC after the opcode and displacement have be
 CHRONOS remains the only authority that grants local T-states. The Z80 exposes obligations; it does not advance common machine time.
 
 - M1 T1–T4: opcode fetch, existing M1 protocol and WAIT handling.
-- M1 T5: one CPU-local obligation represented as `InternalTStatePhase::T5`. At its completion, the participant commits the modeled 8-bit decrement of B and opens the displacement M2 read.
-- M2: normal memory-read T1/T2/TW/T3 path. WAIT observations and the sampled displacement use the existing typed bus contract.
+- M1 T5: one CPU-local obligation represented as `InternalTStatePhase::T5`; it completes the documented five-T M1 before M2 begins.
+- M2 T1: at its completion, the participant commits the modeled 8-bit decrement of B. This boundary matches the **OBSERVATION** in the Z80 netlist trace below; it is not promoted to an independently verified physical latch edge.
+- M2 T2/TW/T3: normal memory-read WAIT and sample path using the existing typed bus contract.
 - If decremented B is zero, instruction boundary follows M2: 8 nominal T-states.
 - If decremented B is nonzero, M3 is represented by five CPU-local obligations T9–T13; PC is committed to the branch target at completion of T13: 13 nominal T-states.
 
-The end of T5 is the deterministic architectural commit boundary used by this model. The manual establishes cycle totals and operation semantics, but does not provide evidence for a finer electrical latch edge here. No sub-T-state edge is claimed.
+The primary ZiLOG manual establishes the operation and cycle totals, but does not specify the exact B latch edge. The netlist simulation trace shows B changing at the end of M2 T1 (trace rows T6/0–T6/1); this is classified as OBSERVATION, not a FACT about every physical Z80 revision. The implementation uses the M2 T1 completion as its deterministic architectural commit boundary and makes no sub-T-state claim. Source: [floooh, Z80 instruction timing — DJNZ](https://floooh.github.io/2021/12/06/z80-instruction-timing.html#djnz-d).
 
 ## 3. Suspended state and snapshots
 
@@ -44,7 +45,7 @@ Snapshot version is v11; v1–v10 are rejected because no migration is defined.
 - `DjnzTaken`: preserves signed displacement, computed target, decremented B, flags, refresh state and T9–T13 phase.
 - Restore validates PC/address relationships, transaction IDs, B decrement, unchanged flags, refresh state, branch target and allowed phase.
 
-The decrement is committed once, at T5 completion. Resuming an M2 WAIT or a taken M3 continuation must not repeat it.
+The decrement is committed once, at M2 T1 completion. A snapshot during M2 T1 retains original B; snapshots at T2/TW/T3 retain decremented B. Resuming an M2 WAIT or a taken M3 continuation must not repeat it.
 
 ## 4. Regression coverage
 
