@@ -392,6 +392,61 @@ impl SmsMachine {
         self.step_tstate_internal(constraints, wait_input, false, false)
     }
 
+    /// Execute the remainder of one already-started instruction through CHRONOS.
+    ///
+    /// Call `begin_instruction` first. This method owns the T-state loop and
+    /// acknowledges the completed instruction boundary. WAIT observations are
+    /// consumed only when the current M1/memory phase explicitly requests one.
+    ///
+    /// A `Stopped` result preserves the CPU continuation. Call this method
+    /// again with updated temporal constraints or additional WAIT observations
+    /// to resume the same instruction. `BlockUnresolved` is returned as a
+    /// stop result; it is never converted into a grant or a fabricated value.
+    ///
+    /// This is a CPU/bus/memory execution helper, not a complete SMS runtime:
+    /// VDP/PSG clocks, production I/O, interrupt delivery and frame generation
+    /// remain outside this method.
+    pub fn step_instruction(
+        &mut self,
+        constraints: AdvanceConstraints,
+        wait_samples: &mut impl Iterator<Item = WaitSampleInput>,
+    ) -> Result<MachineInstructionOutcome, SmsMachineError> {
+        loop {
+            let action = self
+                .bridge
+                .cpu()
+                .next_action()
+                .map_err(|error| SmsMachineError::Bridge(BridgeError::Z80(error)))?;
+
+            if let Z80Action::InstructionBoundary { opcode } = action {
+                let acknowledged = self.acknowledge_instruction_boundary()?;
+                debug_assert_eq!(acknowledged, opcode);
+                return Ok(MachineInstructionOutcome::Completed {
+                    opcode: acknowledged,
+                });
+            }
+
+            let wait_input = match action {
+                Z80Action::M1(pins) if pins.wait_sample => wait_samples.next(),
+                Z80Action::MemoryRead(pins) if pins.wait_sample => wait_samples.next(),
+                Z80Action::MemoryWrite(pins) if pins.wait_sample => wait_samples.next(),
+                _ => None,
+            };
+
+            match self.step_tstate(constraints, wait_input)? {
+                MachineStepOutcome::TStateCompleted { .. } => {}
+                MachineStepOutcome::InstructionBoundary { opcode } => {
+                    let acknowledged = self.acknowledge_instruction_boundary()?;
+                    debug_assert_eq!(acknowledged, opcode);
+                    return Ok(MachineInstructionOutcome::Completed {
+                        opcode: acknowledged,
+                    });
+                }
+                stopped => return Ok(MachineInstructionOutcome::Stopped(stopped)),
+            }
+        }
+    }
+
     fn step_tstate_internal(
         &mut self,
         constraints: AdvanceConstraints,
@@ -837,6 +892,14 @@ pub enum MachineStepOutcome {
     StoppedAtBoundary { at: MachineTime, plan: AdvancePlan },
     StoppedAtEndpoint { at: MachineTime, plan: AdvancePlan },
     BlockUnresolved { reason: MachineStepBlockReason },
+}
+
+/// Result of the coarse-grained instruction driver.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MachineInstructionOutcome {
+    Completed { opcode: u8 },
+    /// The instruction continuation is preserved for a later resume.
+    Stopped(MachineStepOutcome),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -3424,6 +3487,74 @@ mod tests {
         let mut left = synthetic_machine();
         let mut right = synthetic_machine();
         assert_eq!(run(&mut left), run(&mut right));
+    }
+
+    #[test]
+    fn synthetic_program_executes_multiple_instructions_through_machine_driver() {
+        let program = vec![
+            0x3E, 0x42, // LD A,42
+            0x21, 0x00, 0xC0, // LD HL,C000
+            0x77, // LD (HL),A
+            0x7E, // LD A,(HL)
+        ];
+        let mut machine =
+            synthetic_machine_with(program, 0, Z80Registers::default());
+        let mut waits = std::iter::repeat(WaitSampleInput {
+            source: WaitSource::Fixture,
+            asserted: false,
+        });
+
+        for opcode in [0x3E, 0x21, 0x77, 0x7E] {
+            machine.begin_instruction().unwrap();
+            assert_eq!(
+                machine.step_instruction(
+                    AdvanceConstraints::new(MachineTime::from_ticks(1_000)),
+                    &mut waits,
+                ),
+                Ok(MachineInstructionOutcome::Completed { opcode })
+            );
+        }
+
+        assert_eq!(machine.memory().read(0xC000), BusRead::Driven(0x42));
+        assert_eq!(machine.bridge().cpu().registers().a, 0x42);
+        assert_eq!(machine.bridge().cpu().registers().hl, 0xC000);
+        assert_eq!(machine.bridge().cpu().registers().pc, 7);
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(31));
+    }
+
+    #[test]
+    fn instruction_driver_resumes_after_temporal_horizon_without_restarting() {
+        let mut machine =
+            synthetic_machine_with(vec![0x3E, 0x42], 0, Z80Registers::default());
+        let mut waits = std::iter::repeat(WaitSampleInput {
+            source: WaitSource::Fixture,
+            asserted: false,
+        });
+        machine.begin_instruction().unwrap();
+
+        assert_eq!(
+            machine.step_instruction(
+                AdvanceConstraints::new(MachineTime::from_ticks(3)),
+                &mut waits,
+            ),
+            Ok(MachineInstructionOutcome::Stopped(
+                MachineStepOutcome::StoppedAtHorizon {
+                    at: MachineTime::from_ticks(3),
+                }
+            ))
+        );
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(3));
+
+        assert_eq!(
+            machine.step_instruction(
+                AdvanceConstraints::new(MachineTime::from_ticks(7)),
+                &mut waits,
+            ),
+            Ok(MachineInstructionOutcome::Completed { opcode: 0x3E })
+        );
+        assert_eq!(machine.bridge().cpu().registers().a, 0x42);
+        assert_eq!(machine.bridge().cpu().registers().pc, 2);
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(7));
     }
 
     #[test]
