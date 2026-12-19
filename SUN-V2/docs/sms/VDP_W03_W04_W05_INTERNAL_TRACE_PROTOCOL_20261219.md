@@ -64,7 +64,7 @@ The runner starts the pinned prebuilt executable with headless MCP stdio, loads 
 - **HYPOTHESIS:** any interpretation that attempts to relate a software callback/slot/handler to device-side acceptance.
 - **UNKNOWN:** physical VDP write acceptance edge, physical status/data sample and clear edges, actual 315-5124 internal arbitration, and any universal CPU/VDP phase relation.
 
-Do not use majority voting between Mesen2, MAME and ares as hardware proof. Preserve disagreements. A Mesen2 free-slot event and MAME synchronous handler are different software abstractions; neither is the production COMMIT boundary.
+Do not use majority voting between Mesen2, ares and Gearsystem as hardware proof. Preserve disagreements. A Mesen2 pending-slot event and Gearsystem native VDP trace are different software abstractions; neither is the production COMMIT boundary.
 
 ## 6. Acceptance and current limitations
 
@@ -72,12 +72,12 @@ A runtime result is eligible for review only when its artifact records:
 
 - exact SUN HEAD/PR HEAD;
 - exact ROM and manifest SHA-256;
-- exact emulator source commit, instrumenter SHA-256 and built executable SHA-256;
+- exact emulator source commit/release identity, executable SHA-256, and instrumenter SHA-256 where source instrumentation applies;
 - profile/region and BIOS mode actually selected by the runner;
 - three independent cold starts per scenario, with raw trace hashes and structural repeatability reported separately (not by forcing randomized VDP coordinates to match);
 - complete raw trace and readback, without dropping or reordering events;
 - per-run reproducibility checks and explicit error status.
 
-The SMS-only MAME build remained IN_PROGRESS beyond the bounded compile window and was removed from the critical path; it is not counted as PASS or as a reference result. The updated workflow downloads the official Gearsystem 3.9.28 Ubuntu 26.04 x64 release and uses its headless MCP interface instead of compiling another emulator. Mesen2 and ares previously passed their applicable runtime steps on an earlier PR HEAD; those results do not transfer to the updated HEAD. The updated three-reference workflow must complete on the exact new HEAD before any reference-harness PASS is claimed.
+The SMS-only MAME build ran for approximately 24 minutes and then failed because the generic OSD SDL font module could not find SDL2/SDL_ttf.h. The build also compiled unrelated device/CPU sources despite the SMS-only system target. It was removed from the critical path; it is not counted as PASS or as a reference result. The updated workflow downloads the official Gearsystem 3.9.28 Ubuntu 26.04 x64 release and uses its headless MCP interface instead of compiling another emulator. Mesen2 and ares previously passed their applicable runtime steps on an earlier PR HEAD; those results do not transfer to the updated HEAD. The updated three-reference workflow must complete on the exact new HEAD before any reference-harness PASS is claimed.
 
 No result from this protocol authorizes production VDP I/O, clock composition, display-phase assumptions, physical edges, or gate promotion. VDP-SNAP01 external differential and composed exactly-once replay remain NOT IMPLEMENTED.
