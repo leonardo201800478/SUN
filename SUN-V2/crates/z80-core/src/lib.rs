@@ -1167,6 +1167,7 @@ impl Z80 {
             | Execution::InternalTState(_)
             | Execution::RelativeJump(_)
             | Execution::DjnzPreRead(_)
+            | Execution::PushPreWrite(_)
             | Execution::DjnzTaken(_) => {
                 return Err(Z80Error::InstructionAlreadyActive);
             }
@@ -1221,6 +1222,10 @@ impl Z80 {
             }),
             Execution::DjnzPreRead(_) => Ok(Z80Action::InternalTState {
                 opcode: 0x10,
+                phase: InternalTStatePhase::T5,
+            }),
+            Execution::PushPreWrite(state) => Ok(Z80Action::InternalTState {
+                opcode: state.opcode,
                 phase: InternalTStatePhase::T5,
             }),
             Execution::DjnzTaken(state) => Ok(Z80Action::InternalTState {
@@ -1383,6 +1388,43 @@ impl Z80 {
                         opcode,
                         address: m1.address,
                     });
+                }
+
+                if let Some(pair) = push_stack_pair_opcode(opcode) {
+                    let pair_value = read_stack_pair(&self.registers, &self.architectural_state, pair);
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::PushPreWrite(PushPreWriteState {
+                        transaction_id: m1.transaction_id,
+                        instruction_address: m1.address,
+                        opcode,
+                        pair,
+                        original_sp: self.registers.sp,
+                        pair_value,
+                        previous_flags: self.architectural_state.f,
+                        refresh_after_m1: m1.refresh_after_m1,
+                    });
+                    return Ok(());
+                }
+
+                if let Some(pair) = pop_stack_pair_opcode(opcode) {
+                    let original_sp = self.registers.sp;
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::MemoryRead(MemoryReadState {
+                        transaction_id: m1.operand_transaction_id,
+                        address: original_sp,
+                        phase: MemoryReadPhase::T1,
+                        purpose: MemoryReadPurpose::PopLow {
+                            instruction_address: m1.address,
+                            original_sp,
+                            pair,
+                            previous_flags: self.architectural_state.f,
+                            m1_transaction_id: m1.transaction_id,
+                            refresh_after_m1: m1.refresh_after_m1,
+                        },
+                    });
+                    return Ok(());
                 }
 
                 if opcode == 0xCD {
@@ -3151,6 +3193,7 @@ impl Z80 {
             }
             Execution::RelativeJump(state) => Z80ExecutionSnapshot::RelativeJump(state.into()),
             Execution::DjnzPreRead(state) => Z80ExecutionSnapshot::DjnzPreRead(state.into()),
+            Execution::PushPreWrite(state) => Z80ExecutionSnapshot::PushPreWrite(state.into()),
             Execution::DjnzTaken(state) => Z80ExecutionSnapshot::DjnzTaken(state.into()),
             Execution::InstructionBoundary { opcode } => {
                 Z80ExecutionSnapshot::InstructionBoundary { opcode }
