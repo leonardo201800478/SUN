@@ -1,6 +1,6 @@
 # SMS Differential Validation Protocol
 
-**Status:** normative execution protocol for G4 preparation; it does not approve G4 or any production hardware operation.  
+**Status:** normative execution protocol for G4 preparation; it does not approve G4 or any production hardware operation.
 **Scope:** SUN V2, first vertical slice Sega Master System (SMS). SG-1000 remains deferred until SMS is stable.
 
 ## 1. Purpose and evidence boundary
