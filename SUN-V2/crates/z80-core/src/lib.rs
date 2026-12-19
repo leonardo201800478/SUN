@@ -8611,6 +8611,144 @@ mod tests {
     }
 
     #[test]
+    fn call_ret_snapshots_reject_mutated_operands_stack_addresses_and_ids() {
+        let mut cpu = Z80::new(Z80Registers {
+            pc: 0x4000,
+            sp: 0xD000,
+            ..Z80Registers::default()
+        });
+        complete_instruction_m1(&mut cpu, 0xCD);
+
+        let mut malformed = cpu.snapshot();
+        let Z80ExecutionSnapshot::MemoryRead(mut read) = malformed.execution else {
+            panic!("expected CALL low operand continuation");
+        };
+        read.address = read.address.wrapping_add(1);
+        malformed.execution = Z80ExecutionSnapshot::MemoryRead(read);
+        assert!(matches!(
+            Z80::restore(malformed),
+            Err(Z80Error::InvalidSnapshot)
+        ));
+
+        let low_id = match cpu.next_action().unwrap() {
+            Z80Action::MemoryRead(pins) => pins.transaction_id,
+            other => panic!("expected CALL low operand read, got {other:?}"),
+        };
+        complete_memory_read_cycle(&mut cpu, low_id, 0x34);
+        let mut malformed = cpu.snapshot();
+        let Z80ExecutionSnapshot::MemoryRead(mut read) = malformed.execution else {
+            panic!("expected CALL high operand continuation");
+        };
+        read.address = read.address.wrapping_add(1);
+        malformed.execution = Z80ExecutionSnapshot::MemoryRead(read);
+        assert!(matches!(
+            Z80::restore(malformed),
+            Err(Z80Error::InvalidSnapshot)
+        ));
+
+        let high_id = match cpu.next_action().unwrap() {
+            Z80Action::MemoryRead(pins) => pins.transaction_id,
+            other => panic!("expected CALL high operand read, got {other:?}"),
+        };
+        complete_memory_read_cycle(&mut cpu, high_id, 0x12);
+        let mut malformed = cpu.snapshot();
+        let Z80ExecutionSnapshot::MemoryRead(mut read) = malformed.execution else {
+            panic!("expected CALL M3 T4 continuation");
+        };
+        read.phase = MemoryReadPhase::T3;
+        malformed.execution = Z80ExecutionSnapshot::MemoryRead(read);
+        assert!(matches!(
+            Z80::restore(malformed),
+            Err(Z80Error::InvalidSnapshot)
+        ));
+
+        cpu.complete_memory_read_tstate(Z80TStateInput::default())
+            .unwrap();
+        let high_write = match cpu.next_action().unwrap() {
+            Z80Action::MemoryWrite(pins) => pins,
+            other => panic!("expected CALL high stack write, got {other:?}"),
+        };
+        let mut malformed = cpu.snapshot();
+        let Z80ExecutionSnapshot::MemoryWrite(mut write) = malformed.execution else {
+            panic!("expected CALL high stack-write continuation");
+        };
+        write.data ^= 0x01;
+        malformed.execution = Z80ExecutionSnapshot::MemoryWrite(write);
+        assert!(matches!(
+            Z80::restore(malformed),
+            Err(Z80Error::InvalidSnapshot)
+        ));
+
+        complete_memory_write_cycle(
+            &mut cpu,
+            high_write.transaction_id,
+            high_write.address,
+            high_write.data,
+        );
+        let mut malformed = cpu.snapshot();
+        let Z80ExecutionSnapshot::MemoryWrite(mut write) = malformed.execution else {
+            panic!("expected CALL low stack-write continuation");
+        };
+        write.address = write.address.wrapping_add(1);
+        malformed.execution = Z80ExecutionSnapshot::MemoryWrite(write);
+        assert!(matches!(
+            Z80::restore(malformed),
+            Err(Z80Error::InvalidSnapshot)
+        ));
+
+        let low_write = match cpu.next_action().unwrap() {
+            Z80Action::MemoryWrite(pins) => pins,
+            other => panic!("expected CALL low stack write, got {other:?}"),
+        };
+        complete_memory_write_cycle(
+            &mut cpu,
+            low_write.transaction_id,
+            low_write.address,
+            low_write.data,
+        );
+        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0xCD));
+
+        cpu.begin_instruction().unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        let ret_m1_id = match cpu.snapshot().execution {
+            Z80ExecutionSnapshot::M1(m1) => m1.transaction_id,
+            other => panic!("expected RET M1, got {other:?}"),
+        };
+        cpu.complete_m1_tstate(wait(
+            ret_m1_id,
+            0,
+            WaitBoundary::T2Falling,
+            false,
+        ))
+        .unwrap();
+        cpu.complete_m1_tstate(opcode(ret_m1_id, 0xC9)).unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+        let mut malformed = cpu.snapshot();
+        let Z80ExecutionSnapshot::MemoryRead(mut read) = malformed.execution else {
+            panic!("expected RET low stack-read continuation");
+        };
+        read.address = read.address.wrapping_add(1);
+        malformed.execution = Z80ExecutionSnapshot::MemoryRead(read);
+        assert!(matches!(
+            Z80::restore(malformed),
+            Err(Z80Error::InvalidSnapshot)
+        ));
+
+        let ret_low_id = match cpu.next_action().unwrap() {
+            Z80Action::MemoryRead(pins) => pins.transaction_id,
+            other => panic!("expected RET low stack read, got {other:?}"),
+        };
+        complete_memory_read_cycle(&mut cpu, ret_low_id, 0x03);
+        let mut malformed = cpu.snapshot();
+        malformed.registers.sp = malformed.registers.sp.wrapping_add(1);
+        assert!(matches!(
+            Z80::restore(malformed),
+            Err(Z80Error::InvalidSnapshot)
+        ));
+    }
+
+    #[test]
     fn inc_dec_hl_use_three_mcycles_and_eleven_tstates() {
         let cases = [
             (0x34, 0x7F, 0x29, 0x80, 0xBD),
