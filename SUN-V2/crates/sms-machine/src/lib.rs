@@ -4251,7 +4251,10 @@ mod tests {
             SmsCpuRunStopReason::SafeHorizonReached { at }
                 if at == MachineTime::from_ticks(64)
         ));
-        assert_eq!(first.bridge().cpu().snapshot(), replay.bridge().cpu().snapshot());
+        assert_eq!(
+            first.bridge().cpu().snapshot(),
+            replay.bridge().cpu().snapshot()
+        );
         assert_eq!(
             first.bridge().adapter().snapshot(),
             replay.bridge().adapter().snapshot()
