@@ -20,6 +20,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--mesen2-dir", required=True, type=Path)
     parser.add_argument("--ares-dir", required=True, type=Path)
+    parser.add_argument("--mame-dir", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
 
@@ -27,13 +28,20 @@ def main() -> int:
     for scenario in SCENARIOS:
         mesen = read_result(args.mesen2_dir, scenario, "mesen2")
         ares = read_result(args.ares_dir, scenario, "ares")
-        if mesen["rom_sha256"] != ares["rom_sha256"]:
+        mame = read_result(args.mame_dir, scenario, "mame")
+        if mesen["rom_sha256"] != ares["rom_sha256"] or mesen["rom_sha256"] != mame["rom_sha256"]:
             raise RuntimeError(f"{scenario}: references did not execute identical ROM bytes")
-        if mesen["manifest_events"] != ares["manifest_events"]:
+        if mesen["manifest_events"] != ares["manifest_events"] or mesen["manifest_events"] != mame["manifest_events"]:
             raise RuntimeError(f"{scenario}: ROM event manifests differ")
-        if mesen["cold_start_runs"] != 3 or ares["cold_start_runs"] != 3:
+        if mesen["cold_start_runs"] != 3 or ares["cold_start_runs"] != 3 or mame["cold_start_runs"] != 3:
             raise RuntimeError(f"{scenario}: expected three cold starts per reference")
-        for reference_name, reference in (("Mesen2", mesen), ("ares", ares)):
+        if mesen.get("state_trace_structure_reproducible") is not True:
+            raise RuntimeError(f"{scenario}: Mesen2 internal state trace structure is not reproducible")
+        if mame.get("state_trace_structure_reproducible") is not True:
+            raise RuntimeError(f"{scenario}: MAME internal state trace structure is not reproducible")
+        if not mesen.get("binary_sha256") or not mame.get("binary_sha256"):
+            raise RuntimeError(f"{scenario}: missing instrumented executable SHA-256")
+        for reference_name, reference in (("Mesen2", mesen), ("ares", ares), ("MAME", mame)):
             baseline_run = reference["runs"][0]
             for run_index, current_run in enumerate(reference["runs"][1:], start=2):
                 if current_run["reference"] != baseline_run["reference"]:
@@ -44,7 +52,8 @@ def main() -> int:
         read_events = [event for event in events if event["kind"] == "IN"]
         mesen_values = mesen["read_values_all"]
         ares_values = ares["read_values_all"]
-        if len(mesen_values) != len(read_events) or len(ares_values) != len(read_events):
+        mame_values = mame["read_values_all"]
+        if len(mesen_values) != len(read_events) or len(ares_values) != len(read_events) or len(mame_values) != len(read_events):
             raise RuntimeError(f"{scenario}: read count differs from ROM manifest")
         stage_index = {event["stage"]: index for index, event in enumerate(read_events)}
         stages = mesen["expected_readback_stages"]
@@ -52,12 +61,14 @@ def main() -> int:
             raise RuntimeError(f"{scenario}: readback stage selection differs")
         mesen_selected = [mesen_values[stage_index[stage]] for stage in stages]
         ares_selected = [ares_values[stage_index[stage]] for stage in stages]
+        mame_selected = [mame_values[stage_index[stage]] for stage in stages]
         expected = mesen["expected_readback"]
         if expected != ares["expected_readback"]:
             raise RuntimeError(f"{scenario}: expected readback metadata differs")
-        if mesen_selected != ares_selected:
+        if mesen_selected != ares_selected or mesen_selected != mame_selected:
             raise RuntimeError(
-                f"{scenario}: Mesen2/ares readback differs: {mesen_selected} vs {ares_selected}"
+                f"{scenario}: cross-reference readback differs: "
+                f"Mesen2={mesen_selected}, ares={ares_selected}, MAME={mame_selected}"
             )
         if mesen_selected != expected:
             raise RuntimeError(
@@ -70,6 +81,7 @@ def main() -> int:
             "expected": expected,
             "mesen2": mesen_selected,
             "ares": ares_selected,
+            "mame": mame_selected,
             "status": "PASS",
         })
 
@@ -79,6 +91,7 @@ def main() -> int:
         "references": {
             "mesen2": f'{mesen["reference"]["version"]} / {mesen["reference"]["commit"]}',
             "ares": f'{ares["reference"]["version"]} / {ares["reference"]["commit"]}',
+            "mame": f'{mame["reference"]["version"]} / {mame["reference"]["commit"]}',
         },
         "cases": results,
         "limitations": [
