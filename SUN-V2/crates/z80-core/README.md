@@ -1,6 +1,6 @@
 # SUN V2 — Z80 Core
 
-Fatia executável atual: fetch M1, NOP, LD r,r' (49 opcodes entre A/B/C/D/E/H/L, incluindo r=r'), LD r,n (A/B/C/D/E/H/L), LD rr,nn (BC/DE/HL/SP), LD (HL),n, LD (HL),r (B/C/D/E/H/L/A), LD r,(HL) (B/C/D/E/H/L/A), LD A,(BC/DE/HL), LD (BC/DE/HL),A, LD HL,(nn), LD (nn),HL, LD A,(nn), LD (nn),A, JP nn, JP cc,nn, JP (HL) e JR e, JR cc (NZ/Z/NC/C), IN A,(n), OUT (n),A e OUT (C),r (B/C/D/E/H/L/A), ALU-8 register-source, immediate e fonte (HL) (ADD/ADC/SUB/SBC/AND/XOR/OR/CP), INC/DEC em registradores de 8 bits, (HL) e pares BC/DE/HL/SP, e ADD HL,ss. Oito opcodes INC/DEC ss usam duas obrigações internas após M1, totalizando seis T-states. HALT 0x76, DJNZ, CALL/RET, stack, IX/IY indexados e demais famílias ainda não implementadas continuam fora da cobertura.
+Fatia executável atual: fetch M1, NOP, LD r,r' (49 opcodes entre A/B/C/D/E/H/L, incluindo r=r'), LD r,n (A/B/C/D/E/H/L), LD rr,nn (BC/DE/HL/SP), LD (HL),n, LD (HL),r (B/C/D/E/H/L/A), LD r,(HL) (B/C/D/E/H/L/A), LD A,(BC/DE/HL), LD (BC/DE/HL),A, LD HL,(nn), LD (nn),HL, LD A,(nn), LD (nn),A, JP nn, JP cc,nn, JP (HL) e JR e, JR cc (NZ/Z/NC/C), DJNZ, IN A,(n), OUT (n),A e OUT (C),r (B/C/D/E/H/L/A), ALU-8 register-source, immediate e fonte (HL) (ADD/ADC/SUB/SBC/AND/XOR/OR/CP), INC/DEC em registradores de 8 bits, (HL) e pares BC/DE/HL/SP, e ADD HL,ss. Oito opcodes INC/DEC ss usam duas obrigações internas após M1, totalizando seis T-states. HALT 0x76, CALL/RET, stack, IX/IY indexados e demais famílias ainda não implementadas continuam fora da cobertura.
 
 ## Ownership temporal
 
@@ -49,11 +49,11 @@ O crate `sun-z80-bus-adapter` cria e mantém cada `PendingBusTransaction`, regis
 
 ## Atualização de cobertura — 19/12/2026
 
-PR #1858 integrou JR cc (0x20/0x28/0x30/0x38). Condição avaliada sobre Z/C sem alterar F; displacement é lido em ciclo de memória próprio; 7T nominal quando não tomado e 12T quando tomado. Snapshot v10 preserva opcode e flags da continuação. DJNZ (0x10) continua não implementado; a referência define M1=5T, M2=3T e M3=5T no caminho tomado.
+PR #1858 integrou JR cc (0x20/0x28/0x30/0x38). Condição avaliada sobre Z/C sem alterar F; displacement é lido em ciclo de memória próprio; 7T nominal quando não tomado e 12T quando tomado. Snapshot v10 preserva opcode e flags da continuação.\n\nDJNZ (0x10) decrementa B em ambos os caminhos e preserva F. Conforme ZiLOG UM008011-0816, M1=5T e M2=3T totalizam 8T; quando B!=0, M3 acrescenta 5T (13T). A implementação representa o quinto T-state de M1 como obrigação interna T5, a leitura do displacement como M2 e o caminho tomado como T9–T13. O commit de B no fim de T5 é uma fronteira determinística do modelo, não uma afirmação sobre edge física de latch. Snapshot v11 preserva as continuações suspensas.
 
 ## Limitações
 
-- Implementa somente os ciclos de escrita necessários a LD (BC/DE/HL),A, LD (HL),n e INC/DEC (HL), além do ciclo de I/O para IN A,(n)/OUT (n),A. Os ciclos CPU-locais explícitos cobrem INC/DEC ss (dois T-states), ADD HL,ss (sete T-states após M1) e JR e (cinco T-states após a leitura do displacement); JP nn usa duas leituras de operando. DJNZ, outros opcodes, HALT, IRQ/NMI e barramento SMS completo permanecem fora do escopo.
+- Implementa somente os ciclos de escrita necessários a LD (BC/DE/HL),A, LD (HL),n e INC/DEC (HL), além do ciclo de I/O para IN A,(n)/OUT (n),A. Os ciclos CPU-locais explícitos cobrem INC/DEC ss (dois T-states), ADD HL,ss (sete T-states após M1) e JR e (cinco T-states após a leitura do displacement), DJNZ (T5 + M2 e M3 condicional); JP nn usa duas leituras de operando. Outros opcodes, HALT, IRQ/NMI e barramento SMS completo permanecem fora do escopo.
 - OUT (n),A fica bloqueado antes de T1 quando o periférico não fornece uma fronteira DeviceSpecific suportada. A fronteira atual precisa ser representável no T3 grant; não se inferem fases sub-T-state.
 - O subconjunto ED implementado cobre somente `OUT (C),B/C/D/E/H/L/A`; outros opcodes ED, prefixos CB/DD/FD, `OUT (C),0`, interrupções e comportamento de HALT permanecem não implementados. A implementação CPU não habilita decode ou commit I/O de produção na máquina SMS; estes continuam sujeitos à autorização e ao gate do dispositivo/perfil.
 - IN A,(n) aceita um byte totalmente resolvido; máscara de dados parcialmente dirigidos/open bus ainda não está modelada.
