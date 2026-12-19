@@ -2720,6 +2720,83 @@ impl Z80 {
                             },
                         });
                     }
+                    MemoryWritePurpose::CallReturnHigh {
+                        instruction_address,
+                        original_sp,
+                        return_pc,
+                        target_low,
+                        target_high,
+                        previous_flags,
+                        m1_transaction_id,
+                        refresh_after_m1,
+                    } => {
+                        if self.registers.sp != original_sp.wrapping_sub(1)
+                            || write.address != self.registers.sp
+                            || write.data != (return_pc >> 8) as u8
+                            || return_pc != instruction_address.wrapping_add(3)
+                            || self.registers.pc != return_pc
+                            || self.architectural_state.f != previous_flags
+                            || self.registers.r != refresh_after_m1
+                            || u16::from_le_bytes([target_low, target_high])
+                                == return_pc
+                            || m1_transaction_id.checked_add(3) != Some(write.transaction_id)
+                            || m1_transaction_id.checked_add(4)
+                                != Some(self.next_transaction_id)
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        let next_stack_pointer = self.registers.sp.wrapping_sub(1);
+                        let next_transaction_id = self.next_transaction_id;
+                        let following_transaction_id = next_transaction_id
+                            .checked_add(1)
+                            .ok_or(Z80Error::RequestIdExhausted)?;
+                        self.next_transaction_id = following_transaction_id;
+                        self.registers.sp = next_stack_pointer;
+                        self.execution = Execution::MemoryWrite(MemoryWriteState {
+                            transaction_id: next_transaction_id,
+                            address: next_stack_pointer,
+                            data: return_pc as u8,
+                            phase: MemoryWritePhase::T1,
+                            purpose: MemoryWritePurpose::CallReturnLow {
+                                instruction_address,
+                                original_sp,
+                                return_pc,
+                                target_low,
+                                target_high,
+                                previous_flags,
+                                m1_transaction_id,
+                                refresh_after_m1,
+                            },
+                        });
+                    }
+                    MemoryWritePurpose::CallReturnLow {
+                        instruction_address,
+                        original_sp,
+                        return_pc,
+                        target_low,
+                        target_high,
+                        previous_flags,
+                        m1_transaction_id,
+                        refresh_after_m1,
+                    } => {
+                        let target_pc = u16::from_le_bytes([target_low, target_high]);
+                        if self.registers.sp != original_sp.wrapping_sub(2)
+                            || write.address != self.registers.sp
+                            || write.data != return_pc as u8
+                            || return_pc != instruction_address.wrapping_add(3)
+                            || self.registers.pc != return_pc
+                            || self.architectural_state.f != previous_flags
+                            || self.registers.r != refresh_after_m1
+                            || target_pc == return_pc
+                            || m1_transaction_id.checked_add(4) != Some(write.transaction_id)
+                            || m1_transaction_id.checked_add(5)
+                                != Some(self.next_transaction_id)
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        self.registers.pc = target_pc;
+                        self.execution = Execution::InstructionBoundary { opcode: 0xCD };
+                    }
                     _ => {
                         self.execution = Execution::InstructionBoundary {
                             opcode: write.purpose.opcode(),
