@@ -59,7 +59,7 @@ DJNZ (0x10) decrementa B em ambos os caminhos e preserva F. Conforme ZiLOG UM008
 - CALL nn executa cinco M-cycles / 17 T-states: M1=4, leitura do endereço baixo=3, leitura do endereço alto=4, escrita do byte alto do PC de retorno=3 e escrita do byte baixo=3. O quarto T-state da leitura do endereço alto é representado como continuação sem transação de barramento; não afirma pinos ativos nesse T-state.
 - CALL lê o destino em little-endian e empilha o PC sequencial (endereço da instrução + 3), primeiro byte alto em SP-1 e depois byte baixo em SP-2. SP é decrementado nas fronteiras de transação que iniciam cada escrita; isso é a fronteira determinística do modelo, não uma edge elétrica alegada.
 - RET executa três M-cycles / 10 T-states (4,3,3), lê byte baixo em [SP], byte alto em [SP+1], incrementa SP após cada amostragem T3 e forma PC em little-endian.
-- CALL/RET preservam F e incrementam R somente no M1. WAIT nas leituras/escritas permanece suspensível; snapshots v13 validam endereço, payload, SP, PC, flags, R e IDs das continuações. Versões 1–13 são rejeitadas sem migração.
+- CALL/RET preservam F e incrementam R somente no M1. WAIT nas leituras/escritas permanece suspensível; snapshots v14 validam endereço, payload, SP, PC, flags, R e IDs das continuações. Versões 1–13 são rejeitadas sem migração.
 - A integração `sms-machine` executa CALL→RET sobre RAM de sistema (`CFFF/CFFE`) através do bridge CHRONOS e do adapter; não habilita mapper writes ou I/O.
 - Evidência de temporização e semântica: ZiLOG UM008001-1000, seções `CALL nn` e `RET` ([manual oficial](https://www.zilog.com/docs/z80/z80cpu_um.pdf)). A fronteira SP/commit usada pelo modelo é explicitamente uma convenção de software compatível com a ordem documentada, não uma afirmação de edge física.
 - WZ/MEMPTR e comportamento de interrupção entre ciclos permanecem UNKNOWN / fora de escopo. CALL cc, RET cc, RST e HALT não são implementados.
@@ -71,7 +71,7 @@ DJNZ (0x10) decrementa B em ambos os caminhos e preserva F. Conforme ZiLOG UM008
 - PUSH usa 11 T-states em três M-cycles (5,3,3); o modelo representa o quinto T do primeiro M-cycle como uma obrigação CPU-local T5 após o fetch M1 de quatro T. Em seguida grava high em SP-1 e low em SP-2, cada escrita com seu próprio transaction ID e receipt.
 - POP usa 10 T-states em três M-cycles (4,3,3); lê low em [SP] e high em [SP+1], incrementando SP após cada amostragem T3.
 - AF é A no byte alto e F no byte baixo. PUSH AF preserva F; POP AF restaura F do byte baixo. POP BC/DE/HL não altera flags.
-- SP usa wrapping de 16 bits. WAIT e snapshot/restore são preservados em T5, ambas as escritas e ambas as leituras; snapshots v13 validam par, payload, SP, endereço, PC/R, flags e IDs. Versões 1–12 são rejeitadas sem migração.
+- SP usa wrapping de 16 bits. WAIT e snapshot/restore são preservados em T5, ambas as escritas e ambas as leituras; snapshots v14 validam par, payload, SP, endereço, PC/R, flags e IDs. Versões 1–13 são rejeitadas sem migração.
 - A integração SMS exercita PUSH BC seguido de POP DE pela RAM de sistema e CHRONOS, sem habilitar I/O ou mapper.
 - Evidência e limites: [Z80_EXEC_BASE_PUSH_POP_SLICE.md](../../docs/z80/Z80_EXEC_BASE_PUSH_POP_SLICE.md). O T5 de PUSH é decomposição de software, não afirmação de pinagem/edge física.
 
@@ -95,14 +95,14 @@ DJNZ (0x10) decrementa B em ambos os caminhos e preserva F. Conforme ZiLOG UM008
 - A fronteira T3 de leitura padrão não-M1 está classificada como INFERENCE no R1; ainda não declara compatibilidade de perfil SMS.
 - Não possui coordenador CHRONOS nem agenda; recebe concessões do coordenador futuro.
 - O conjunto LD r,r' cobre somente registradores A/B/C/D/E/H/L; os 15 códigos com campo (HL) e HALT permanecem sujeitos aos caminhos existentes ou não suportados. Não declara CPU completa.
-- O adapter transacional existe, mas ainda não há mapa/decode SMS, integração com dispositivos nem snapshot composto CPU+adapter.
+- O adapter transacional está integrado à `sms-machine` para os caminhos atuais de ROM/RAM de sistema e concessões CHRONOS. O mapa completo de cartucho, VDP/PSG e dispositivos ainda não está integrado; não há alegação de persistência de snapshot composto.
 - Não declara compatibilidade geral Z80/SMS, precisão elétrica, performance ou frame pacing.
 
 Este é um corte incremental da primeira fatia vertical, não uma CPU completa.
 
 ## Contrato do adaptador
 
-O contrato de ownership, WAIT, amostragem, commit e snapshot está em [Z80_BUS_ADAPTER_CONTRACT.md](../../docs/z80/Z80_BUS_ADAPTER_CONTRACT.md). O próximo incremento é integrar `sun-z80-bus-adapter` à SMS temporal machine, implementar decode de endereço e compor snapshots CPU+adapter.
+O contrato de ownership, WAIT, amostragem, commit e snapshot está em [Z80_BUS_ADAPTER_CONTRACT.md](../../docs/z80/Z80_BUS_ADAPTER_CONTRACT.md). Próximos passos do adapter dependem do decode SMS autorizado e dos contratos de dispositivos; não habilitar VDP/PSG/I/O enquanto as matrizes operacionais e gates correspondentes não forem aceitos.
 
 ## Incremento Z80-IO-001
 
