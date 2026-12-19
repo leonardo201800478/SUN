@@ -2319,6 +2319,77 @@ impl Z80 {
                         self.registers.pc = u16::from_le_bytes([low_byte, high_byte]);
                         self.execution = Execution::InstructionBoundary { opcode: 0xC9 };
                     }
+                    MemoryReadPurpose::PopLow {
+                        instruction_address,
+                        original_sp,
+                        pair,
+                        previous_flags,
+                        m1_transaction_id,
+                        refresh_after_m1,
+                    } => {
+                        if read.address != original_sp
+                            || self.registers.pc != instruction_address.wrapping_add(1)
+                            || self.registers.sp != original_sp
+                            || self.architectural_state.f != previous_flags
+                            || self.registers.r != refresh_after_m1
+                            || m1_transaction_id.checked_add(1) != Some(read.transaction_id)
+                            || m1_transaction_id.checked_add(2) != Some(self.next_transaction_id)
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        let low_byte = sample.value() as u8;
+                        let high_read_transaction_id = self.next_transaction_id;
+                        let next_transaction_id = high_read_transaction_id
+                            .checked_add(1)
+                            .ok_or(Z80Error::RequestIdExhausted)?;
+                        self.next_transaction_id = next_transaction_id;
+                        self.registers.sp = original_sp.wrapping_add(1);
+                        self.execution = Execution::MemoryRead(MemoryReadState {
+                            transaction_id: high_read_transaction_id,
+                            address: self.registers.sp,
+                            phase: MemoryReadPhase::T1,
+                            purpose: MemoryReadPurpose::PopHigh {
+                                instruction_address,
+                                original_sp,
+                                pair,
+                                low_byte,
+                                previous_flags,
+                                m1_transaction_id,
+                                refresh_after_m1,
+                            },
+                        });
+                    }
+                    MemoryReadPurpose::PopHigh {
+                        instruction_address,
+                        original_sp,
+                        pair,
+                        low_byte,
+                        previous_flags,
+                        m1_transaction_id,
+                        refresh_after_m1,
+                    } => {
+                        if read.address != original_sp.wrapping_add(1)
+                            || self.registers.pc != instruction_address.wrapping_add(1)
+                            || self.registers.sp != original_sp.wrapping_add(1)
+                            || self.architectural_state.f != previous_flags
+                            || self.registers.r != refresh_after_m1
+                            || m1_transaction_id.checked_add(2) != Some(read.transaction_id)
+                            || m1_transaction_id.checked_add(3) != Some(self.next_transaction_id)
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        let high_byte = sample.value() as u8;
+                        self.registers.sp = original_sp.wrapping_add(2);
+                        write_stack_pair(
+                            &mut self.registers,
+                            &mut self.architectural_state,
+                            pair,
+                            u16::from_le_bytes([low_byte, high_byte]),
+                        );
+                        self.execution = Execution::InstructionBoundary {
+                            opcode: pair.pop_opcode(),
+                        };
+                    }
                     MemoryReadPurpose::CallAddressHighPending { .. } => {
                         return Err(Z80Error::InvalidSnapshot);
                     }
