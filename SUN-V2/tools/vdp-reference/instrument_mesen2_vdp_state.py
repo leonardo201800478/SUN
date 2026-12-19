@@ -108,7 +108,9 @@ void sunVdpTrace(
         "void SmsVdp::ProcessVramAccess()\n{\n",
         """void SmsVdp::ProcessVramAccess()
 {
-    if(_writePending != SmsVdpWriteType::None || _readPending) {
+    const bool sunTracePending =
+        _writePending != SmsVdpWriteType::None || _readPending;
+    if(sunTracePending) {
         sunVdpTrace("vram_slot.enter", _state.Cycle, _state.Scanline,
             _state.AddressReg, _state.CodeReg, _state.VramBuffer,
             static_cast<unsigned>(_writePending), _readPending, 0, 0, 0);
@@ -123,7 +125,7 @@ void sunVdpTrace(
 \t\t_state.VramBuffer = _videoRam[_state.AddressReg];
 \t\t_state.AddressReg = (_state.AddressReg + 1) & 0x3FFF;
 \t}
-    if(_writePending != SmsVdpWriteType::None || _readPending) {
+    if(sunTracePending) {
         sunVdpTrace("vram_slot.exit", _state.Cycle, _state.Scanline,
             _state.AddressReg, _state.CodeReg, _state.VramBuffer,
             static_cast<unsigned>(_writePending), _readPending, 0, 0, 0);
