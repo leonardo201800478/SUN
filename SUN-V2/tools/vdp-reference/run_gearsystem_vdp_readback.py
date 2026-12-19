@@ -175,6 +175,10 @@ def read_values_from_result(value: Any, expected_count: int) -> list[int]:
         for item in value:
             if isinstance(item, int):
                 flattened.append(item & 0xFF)
+            elif isinstance(item, dict):
+                byte_value = item.get("value", item.get("byte"))
+                if isinstance(byte_value, int):
+                    flattened.append(byte_value & 0xFF)
             elif isinstance(item, str):
                 flattened.extend(int(token, 16) for token in re.findall(r"(?i)(?<![0-9a-f])[0-9a-f]{2}(?![0-9a-f])", item))
         if len(flattened) >= expected_count:
@@ -305,7 +309,11 @@ def run_once(binary: Path, output_dir: Path, builder, scenario: str, run_index: 
             trace = capture_trace(client)
             media_info = unpack_result(client.call("get_media_info", {})) if "get_media_info" in client.tool_map else media
             vdp_status = unpack_result(client.call("get_vdp_status", {})) if "get_vdp_status" in client.tool_map else None
-            trace_lines = trace.get("lines", []) if isinstance(trace, dict) else []
+            trace_lines = trace.get("lines", []) if isinstance(trace, dict) else trace if isinstance(trace, list) else []
+            trace_available = bool(
+                trace_lines
+                or (isinstance(trace, dict) and (trace.get("count", 0) or trace.get("total_logged", 0)))
+            )
             result = {
                 "status": "CAPTURED",
                 "classification": "OBSERVATION — Gearsystem software-visible readback",
@@ -326,7 +334,7 @@ def run_once(binary: Path, output_dir: Path, builder, scenario: str, run_index: 
                     values[{event["stage"]: index for index, event in enumerate(read_events)}[stage]]
                     for stage in manifest["expected_readback_stages"]
                 ] if manifest["expected_readback_stages"] else [],
-                "state_trace_structure_reproducible": bool(trace_lines),
+                "state_trace_structure_reproducible": trace_available,
                 "trace_capture": {
                     "start": trace_start,
                     "result": trace,
