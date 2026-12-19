@@ -5,7 +5,7 @@
 
 ## 1. Authoritative behavior
 
-Primary source: [ZiLOG UM008011-0816, Z80 CPU User Manual, “DJNZ,e”](https://www.zilog.com/docs/z80/um0080.pdf#page=292).
+Primary source: [ZiLOG UM008001-1000, Z80 CPU User Manual, “DJNZ,e”](https://www.zilog.com/docs/z80/z80cpu_um.pdf).
 
 The instruction operation is:
 
