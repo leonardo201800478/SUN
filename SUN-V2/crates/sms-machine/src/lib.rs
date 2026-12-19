@@ -3605,7 +3605,7 @@ mod tests {
             supplied.set(index + 1);
             Some(WaitSampleInput {
                 source: WaitSource::Fixture,
-                asserted: index % 2 == 1,
+                asserted: false,
             })
         });
 
