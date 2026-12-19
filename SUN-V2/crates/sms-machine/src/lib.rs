@@ -2116,6 +2116,84 @@ mod tests {
     }
 
     #[test]
+    fn push_pop_register_pairs_round_trip_through_sms_ram_and_chronos() {
+        let cases = [
+            (0xC5, 0xC1, 0x1234, "BC"),
+            (0xD5, 0xD1, 0x5678, "DE"),
+            (0xE5, 0xE1, 0x9ABC, "HL"),
+            (0xF5, 0xF1, 0x5AA5, "AF"),
+        ];
+        for (push_opcode, pop_opcode, expected, pair) in cases {
+            let mut machine = synthetic_machine_with_context_and_architectural_state(
+                vec![push_opcode, pop_opcode],
+                0,
+                Z80Registers {
+                    pc: 0,
+                    r: 0x80,
+                    a: 0x5A,
+                    bc: 0x1234,
+                    de: 0x5678,
+                    hl: 0x9ABC,
+                    sp: 0xD000,
+                    ..Z80Registers::default()
+                },
+                context(),
+                Z80ArchitecturalState {
+                    f: 0xA5,
+                    ..Z80ArchitecturalState::synthetic_zeroed()
+                },
+            );
+
+            machine.begin_instruction().unwrap();
+            for _ in 0..11 {
+                assert!(matches!(
+                    fixture_step_supported(&mut machine),
+                    MachineStepOutcome::TStateCompleted { .. }
+                ), "PUSH {pair}");
+            }
+            assert_eq!(machine.current_time(), MachineTime::from_ticks(11));
+            assert_eq!(machine.bridge().cpu().registers().sp, 0xCFFE);
+            assert_eq!(machine.memory().read(0xCFFF), BusRead::Driven((expected >> 8) as u8));
+            assert_eq!(machine.memory().read(0xCFFE), BusRead::Driven(expected as u8));
+            assert_eq!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::InstructionBoundary { opcode: push_opcode }
+            );
+            assert_eq!(machine.acknowledge_instruction_boundary(), Ok(push_opcode));
+
+            machine.begin_instruction().unwrap();
+            for _ in 0..10 {
+                assert!(matches!(
+                    fixture_step_supported(&mut machine),
+                    MachineStepOutcome::TStateCompleted { .. }
+                ), "POP {pair}");
+            }
+            assert_eq!(machine.current_time(), MachineTime::from_ticks(21));
+            let registers = machine.bridge().cpu().registers();
+            let restored = match pair {
+                "BC" => registers.bc,
+                "DE" => registers.de,
+                "HL" => registers.hl,
+                "AF" => u16::from_be_bytes([
+                    registers.a,
+                    machine.bridge().cpu().architectural_state().f,
+                ]),
+                _ => unreachable!(),
+            };
+            assert_eq!(restored, expected, "POP {pair}");
+            assert_eq!(registers.sp, 0xD000);
+            assert_eq!(registers.pc, 2);
+            assert_eq!(registers.r, 0x82);
+            assert_eq!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::InstructionBoundary { opcode: pop_opcode }
+            );
+            assert_eq!(machine.acknowledge_instruction_boundary(), Ok(pop_opcode));
+            assert_eq!(machine.bridge().adapter().snapshot().pending_key, None);
+        }
+    }
+
+    #[test]
     fn jp_hl_completes_one_m1_through_chronos_without_operand_bus_cycle() {
         let initial_flags = 0xD7;
         for target in [0x0000, 0x1234, 0xFFFF] {
