@@ -45,7 +45,7 @@ The fixture ROM bytes and manifest schedule remain unchanged. Each reference run
 
 The instrumenter emits CSV rows for:
 
-- `io_write.enter` and `io_write.queued`;
+- `io_write.enter`, `io_write.queued` and `io_write.exit` (including control-command state transitions);
 - `vram_slot.enter` / `vram_slot.exit` only when a write or read is pending;
 - `write.apply.enter`, `write.memory_applied`, `write.apply.exit`;
 - `data_read.enter` / `data_read.exit`;
@@ -57,6 +57,7 @@ Coordinates are Mesen2's internal VDP cycle and scanline. They are not converted
 
 The instrumenter emits CSV rows for:
 
+- `control_write.enter` / `control_write.exit`;
 - `data_write.enter`, `data_write.memory_return`, `data_write.address_incremented`;
 - `write_memory.enter`, `memory.vram.applied`, `memory.cram.applied`, `write_memory.buffer_loaded`;
 - `data_read.enter` / `data_read.exit`;
