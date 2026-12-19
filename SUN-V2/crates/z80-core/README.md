@@ -47,7 +47,11 @@ O crate `sun-z80-bus-adapter` cria e mantém cada `PendingBusTransaction`, regis
 - IDs M1/primeiro operando reservados antes do primeiro grant; ciclos posteriores alocam IDs monotônicos no sample do operando precedente. WAIT suspensível; snapshot/restore da continuação CPU.
 - Fronteira de instrução explícita após execução.
 
-## Atualização de cobertura — 19/12/2026\n\nPR #1858 integrou JR cc (0x20/0x28/0x30/0x38). Condição avaliada sobre Z/C sem alterar F; displacement é lido em ciclo de memória próprio; 7T nominal quando não tomado e 12T quando tomado. Snapshot v10 preserva opcode e flags da continuação. DJNZ (0x10) continua não implementado e não deve herdar essa temporização.\n\n## Limitações
+## Atualização de cobertura — 19/12/2026
+
+PR #1858 integrou JR cc (0x20/0x28/0x30/0x38). Condição avaliada sobre Z/C sem alterar F; displacement é lido em ciclo de memória próprio; 7T nominal quando não tomado e 12T quando tomado. Snapshot v10 preserva opcode e flags da continuação. DJNZ (0x10) continua não implementado e não deve herdar essa temporização.
+
+## Limitações
 
 - Implementa somente os ciclos de escrita necessários a LD (BC/DE/HL),A, LD (HL),n e INC/DEC (HL), além do ciclo de I/O para IN A,(n)/OUT (n),A. Os ciclos CPU-locais explícitos cobrem INC/DEC ss (dois T-states), ADD HL,ss (sete T-states após M1) e JR e (cinco T-states após a leitura do displacement); JP nn usa duas leituras de operando. DJNZ, outros opcodes, HALT, IRQ/NMI e barramento SMS completo permanecem fora do escopo.
 - OUT (n),A fica bloqueado antes de T1 quando o periférico não fornece uma fronteira DeviceSpecific suportada. A fronteira atual precisa ser representável no T3 grant; não se inferem fases sub-T-state.
