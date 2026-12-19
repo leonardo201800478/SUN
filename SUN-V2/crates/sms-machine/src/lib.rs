@@ -2075,7 +2075,10 @@ mod tests {
         assert_eq!(machine.current_time(), MachineTime::from_ticks(17));
         assert_eq!(machine.bridge().cpu().registers().pc, 0x1234);
         assert_eq!(machine.bridge().cpu().registers().sp, 0xCFFE);
-        assert_eq!(machine.bridge().cpu().architectural_state().f, initial_flags);
+        assert_eq!(
+            machine.bridge().cpu().architectural_state().f,
+            initial_flags
+        );
         assert_eq!(
             fixture_step_supported(&mut machine),
             MachineStepOutcome::InstructionBoundary { opcode: 0xCD }
