@@ -1,29 +1,16 @@
-> **ATUALIZAÇÃO OPERACIONAL — 19/12/2026 — pós-PR #1869:** baseline de `main` = `3ead7195daae08c4c99923a7840a1850dafb71bd`. PR #1869 foi integrada (merge SHA acima); HEAD validado da PR `4ad7c16931d01b627f5df4e02bee41fbcc954879`, CI #50479180839 SUCCESS. CI pós-merge #50479388438 também SUCCESS no SHA de `main`.
+> **ESTADO OPERACIONAL VIGENTE — 19/12/2026:** baseline de `main` = `c5f5615e14ae3d6bdb9191fe913cef2308f8821b`. PR #1884 (matriz SWL-00..SWL-09) e PR #1885 (fixture SWL-00) foram integradas por squash. PR #1885: HEAD validado `50aace381b7a71b08119ec9c704346870fd10753`; CI #15206 SUCCESS no HEAD exato; CI pós-merge #15207 / run `50533333860` SUCCESS no merge SHA exato. Checks aplicáveis: V2 classification, Linux A08-5, Windows Rust workspace (fmt/Clippy/testes/Release), documentação, R3 exact-source e quality aggregate SUCCESS. Jobs condicionais SKIPPED não são PASS.
 >
-> **MemoryWrite — regressão de efeito parcial integrada:** o teste `call_keeps_committed_high_stack_write_when_low_target_is_unresolved` executa CALL com `SP=C001`. Após 14 T-states, o byte alto `0x01` já foi committed em RAM `C000`; o byte baixo seguinte teria destino `BFFF` e retorna `BlockUnresolved(MemoryWriteTargetUnresolved)` antes de outro T-state. PC, SP, tempo e efeito anterior permanecem; terminal-through = 3, effect ID = 4 e `EffectReversibility::Unknown`. É evidência do contrato software/ledger, não edge física, rollback ou transação atômica de dois bytes.
+> **SWL-00:** `swl_00_identical_inputs_produce_identical_execution_state` compara duas instâncias sintéticas independentes de `SmsMachine`, relatórios, snapshots CPU/adapter, tempo, RAM e snapshots VDP/PSG até horizonte sintético de 64 ticks. É evidência de replay determinístico apenas para o cenário coberto; não demonstra gameplay, ROM comercial, compatibilidade geral nem clocks VDP/PSG.
 >
-> **N02:** permanece aceita somente a operação software-visible Tone-0 volume-latch/DATA, sequência `9F,00,9F,05,9F,0A`, endereços completos `0x9F7E/0x9F7F`, com 12 T-states entre OUT starts. `CompletedIoWriteOperation` é o evento de compatibilidade; não é edge física. A equação conflitante de Bus Signals continua registrada.
+> **Limites atuais:** CHRONOS continua autoridade temporal única e a execução é serial. Production `IoRead`/`IoWrite` continuam `BlockUnresolved`; registries BUS-A07 vazios; nove dimensões de identidade obrigatórias; máscara de sete dimensões da PR #1802 rejeitada. N02 mantém somente a sequência software-visible `9F,00,9F,05,9F,0A` nos aliases completos `0x9F7E/0x9F7F`, com 12 T-states sintéticos entre OUT starts; `CompletedIoWriteOperation` não é edge física. VDP/PSG não avançam clocks na composição SMS.
 >
-> **BUS-A07:** Option C está aceita na ADR #1793 e implementada pela PR #1794: `sun-device-contracts` é a autoridade do contrato I/O e `sun-sms-machine` resolve pelo contexto ativo, owner e generation. O resolver ainda exige as nove dimensões; o registry de produção permanece vazio.
+> **Gates:** G0 PASS; G1 DEFERRED até runtime SMS executável; G2 PARTIAL/OPEN; G3 IN PROGRESS, sem runtime SMS executável; G4–G7 NOT RUN. Nenhum dos merges #1884/#1885 promoveu gate. SG-1000 somente após estabilização SMS; ROM/BIOS nunca versionadas.
 >
-> **Escopo preservado:** a mudança da PR #1869 é test-only. RAM habilitada `C000–FFFB` continua sendo o único destino de MemoryWrite aceito. Mapper/cartridge e I/O permanecem bloqueados. CHRONOS continua autoridade temporal única; execução serial; VDP/PSG não avançam clocks sob o stepper SMS.
+> Estado operacional consolidado, evidências, restrições e sequência SWL-01: [SUN V2 — Operational State 2026-12-19](SUN-V2/OPERATIONAL_STATE_20261219.md).
 >
-> **BUS-A07 / N02:** PR #1802 continua PROPOSED / NOT ACCEPTED. A máscara operation-local candidata é `[true,true,true,true,true,true,true,false,false]`; silicon revision continua UNKNOWN e os demais campos requeridos ainda são OBSERVATION pendente. Não criar registry de produção nem habilitar `IoRead`/`IoWrite` por inferência. A próxima etapa depende de decisão explícita do responsável sobre aceitar ou rejeitar a máscara.
+> **REGISTRO HISTÓRICO — snapshots anteriores:** os banners e estados abaixo foram mantidos como histórico. Seus baselines e decisões antigas estão supersedidos pelo estado operacional vigente acima. Em particular, qualquer texto abaixo que descreva PR #1802 como proposta pendente está obsoleto: a máscara de sete dimensões foi rejeitada; nove dimensões permanecem obrigatórias.
 >
-> **Gates:** G0 PASS; G1 DEFERRED até runtime SMS executável; G2 PARTIAL/OPEN; G3 não fechado (sem runtime SMS integrado/executável); G4–G7 NOT RUN. Não selecionar outra família Z80 sem workload/contrato documentado. Não inferir edge, clock, fase, epoch ou microtiming. SG-1000 somente após estabilização SMS; ROM/BIOS nunca versionadas.
 > ---
->
----
-
-> **ATUALIZAÇÃO OPERACIONAL — 19/12/2026, pós-PR #1858:** baseline de `main` = `e1de84635271dc811e20330915ef2abb22022f4a`. PR #1858 (`JR cc`: JR NZ/Z/NC/C, opcodes 20/28/30/38) MERGED por squash nesse SHA. CI pós-merge #50390339398 = SUCCESS no SHA exato; status agregado `success`. Windows x64 quality/workspace (fmt, Clippy `-D warnings`, testes e Release), Linux A08-5 canonical tests e change-impact classification PASS. Jobs condicionais SKIPPED não foram contados como PASS. Auto-revisão técnica SOLO registrada na PR.
->
-> **Z80 — cobertura atualizada:** `JR e` (0x18) e `JR cc` (0x20/0x28/0x30/0x38) implementados no `z80-core`, com displacement assinado, PC com wrapping, flags preservadas, WAIT na leitura do operando e continuação/snapshot/restore. `JR cc` não tomado termina após M1 + leitura do displacement (7T nominais); tomado mantém cinco T-states internos adicionais (12T nominais). Isso não declara CPU completa nem compatibilidade de gameplay.
->
-> **Próxima fatia em avaliação:** `DJNZ e` (0x10), ainda NÃO implementado. Referência [ZiLOG UM008001-1000, seção DJNZ,e](https://www.zilog.com/docs/z80/z80cpu_um.pdf): B decrementa em ambos os resultados, flags não são afetadas; 8T quando B=0 e 13T quando B!=0. A implementação deve modelar a microsequência específica documentada: M1 de 5T + M2 de leitura do displacement (3T) totalizam 8T; quando B!=0, M3 acrescenta 5T, totalizando 13T. O decremento de B e a decisão de branch devem ser posicionados no modelo sem inventar uma edge física de latch. Snapshot, WAIT, wraparound e restore exigem testes dedicados.
->
-> **Limites e gates preservados:** R5/Modelo F; execução serial; CHRONOS como única autoridade temporal; `BlockUnresolved` e UNKNOWNs intactos; nenhuma autorização nova de I/O, decode SMS ou gameplay. G0 PASS; G1 DEFERRED até runtime SMS executável; G2 PARTIAL/OPEN; G3 em andamento sem runtime SMS integrado/executável; G4–G7 NOT RUN. SG-1000 permanece posterior à estabilização SMS. Não versionar ROM/BIOS. Esta atualização supersede os snapshots operacionais anteriores neste arquivo; os registros abaixo permanecem como histórico.
->
----
 
 # SUN — Strife Uranus Neptune
 
@@ -32,15 +19,14 @@
 ## Estado atual do projeto
 
 - **Sistema prioritário:** Sega Master System (SMS). SG-1000 somente após estabilização do SMS.
-- **R0–R5:** aprovados nos respectivos escopos e limitações registrados; R5 publicado pela PR #1711.
-- **Baseline de código revisado:** `3ead7195daae08c4c99923a7840a1850dafb71bd` (PR #1869, 19/12/2026). PR #1869 adicionou a regressão adversarial de MemoryWrite parcial; CI da PR #50479180839 e pós-merge #50479388438 SUCCESS. PRs #1862 (JR cc/DJNZ), #1863 (CALL/RET), #1866 (PUSH/POP) e #1870 (auditoria N02/clocks/MemoryWrite) estão integradas. `IoRead`/`IoWrite` de produção seguem `BlockUnresolved`; G2/G3 não estão fechados.
-- **G0:** PASS; **G1:** DEFERRED até runtime SMS executável; **G2:** PARTIAL/OPEN; **G3:** em andamento, ainda sem runtime SMS executável; **G4–G7:** NOT RUN.
-- **G3 / Z80:** além das fatias ALU-8, INC/DEC, ADD HL,ss, JP e OUT já integradas, estão implementados `JR e`, `JR cc`, `DJNZ e`, `CALL nn`, `RET`, `PUSH qq` e `POP qq` para BC/DE/HL/AF. `OUT (C),B/C/D/E/H/L/A` mantém escopo limitado; `ED 71` não suportado. WZ/MEMPTR, Q e estados dependentes da revisão de silício permanecem UNKNOWN/não modelados; CALL cc/RET cc, RST, HALT e demais famílias não estão cobertos. Não há alegação de CPU completa, runtime SMS executável ou gameplay.
-- **PSG N02:** teste `cfg(test)` reproduz a sequência de seis writes `9F,00,9F,05,9F,0A` nos aliases 7E/7F, com 12 T-states sintéticos entre OUTs. Não executa a ROM completa nem demonstra edge física.
-- **Produção:** BUS-A07 authority/capability e enforcement fail-closed estão implementados (#1793/#1794/#1812/#1823), mas os registries de produção permanecem vazios; `IoRead`/`IoWrite` seguem `BlockUnresolved`. MemoryWrite de produção permanece restrito a RAM habilitada `C000–FFFB`; a PR #1869 valida o caso parcial sem rollback inventado. BUS-A08 A08-1..A08-5 integrados; A08-6 ledger/publication DEFERRED. W de produção ausente/UNKNOWN; BUS-A06/G5 snapshot composto separado. VDP/PSG não avançam clocks sob CHRONOS. Edge física PSG, `/WR`, clock ratio/fase, reversibilidade e gameplay continuam UNKNOWN/não demonstrados.
+- **Baseline de código revisado:** `c5f5615e14ae3d6bdb9191fe913cef2308f8821b` (PR #1885). PRs #1884 e #1885 estão integradas; SWL-00 é a primeira fixture determinística da matriz SWL-00..SWL-09.
+- **G0:** PASS; **G1:** DEFERRED até runtime SMS executável; **G2:** PARTIAL/OPEN; **G3:** IN PROGRESS, ainda sem runtime SMS executável; **G4–G7:** NOT RUN.
+- **Z80/SMS:** manter cobertura documentada por workload. SWL-00 não declara CPU completa, runtime SMS executável nem compatibilidade de gameplay. SWL-01 é o próximo workload a revisar, não uma autorização automática de implementação.
+- **BUS-A07/N02:** nove dimensões de `SmsHardwareProfileIdentity` obrigatórias; registries de produção vazios; `IoRead`/`IoWrite` permanecem `BlockUnresolved`. PR #1802 foi rejeitada.
+- **VDP/PSG:** cores locais existem, mas não avançam clocks sob a composição SMS. Não presumir clock ratio, fase, epoch, edge ou microtiming.
 - **V1:** congelada como legado e mantida isolada para consulta/evidência; não copiar implementação automaticamente para V2.
 
-O estado técnico detalhado, os closeouts e as limitações estão no **[README da SUN V2](SUN-V2/README.md)**, [WORK_STATE.md](SUN-V2/WORK_STATE.md), [PROJECT_INSTRUCTIONS.md](SUN-V2/PROJECT_INSTRUCTIONS.md) e [ROADMAP.md](SUN-V2/ROADMAP.md).
+O estado técnico detalhado, os closeouts e as limitações estão no **[README da SUN V2](SUN-V2/README.md)**, [estado operacional consolidado](SUN-V2/OPERATIONAL_STATE_20261219.md), [WORK_STATE.md](SUN-V2/WORK_STATE.md), [PROJECT_INSTRUCTIONS.md](SUN-V2/PROJECT_INSTRUCTIONS.md) e [ROADMAP.md](SUN-V2/ROADMAP.md).
 
 ## Arquitetura e princípios
 
@@ -56,6 +42,7 @@ O estado técnico detalhado, os closeouts e as limitações estão no **[README 
 ## Documentação oficial
 
 - **[SUN V2 — estado técnico e governança](SUN-V2/README.md)**
+- **[Estado operacional consolidado — baseline pós-SWL-00](SUN-V2/OPERATIONAL_STATE_20261219.md)**
 - [Instruções permanentes de arquitetura e processo](SUN-V2/PROJECT_INSTRUCTIONS.md)
 - [Roadmap e gates R0–R5](SUN-V2/ROADMAP.md)
 - [Estado operacional, tarefas e SHAs](SUN-V2/WORK_STATE.md)
@@ -98,7 +85,6 @@ O código Rust de cada componente fica em seu respectivo `src/`. **Localizar o c
 ## Legado V1 — preservado e isolado
 
 O código V1 permanece nos caminhos históricos `native/` e `rust/`; testes, ferramentas e documentos antigos continuam consultáveis. Consulte [legacy/v1/README.md](legacy/v1/README.md). Nenhum crate V2 pode depender de código V1 por `path`, import ou cópia automática. Qualquer comportamento reaproveitado deve ser criticado, rastreado e reimplementado de forma independente.
-
 
 ## Licensing status
 
