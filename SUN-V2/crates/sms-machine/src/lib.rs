@@ -3979,4 +3979,69 @@ mod tests {
             })
         );
     }
+
+    #[test]
+    fn instruction_and_cpu_run_drivers_share_resumable_machine_state() {
+        use std::cell::Cell;
+
+        let mut machine =
+            synthetic_machine_with(vec![0x00; 0x2000], 0, Z80Registers::default());
+        machine.begin_instruction().unwrap();
+
+        let supplied = Cell::new(0usize);
+        let mut waits = std::iter::from_fn(|| {
+            supplied.set(supplied.get() + 1);
+            Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            })
+        });
+
+        let first = machine
+            .step_instruction(
+                AdvanceConstraints::new(MachineTime::from_ticks(1)),
+                &mut waits,
+            )
+            .unwrap();
+        assert!(matches!(
+            first,
+            MachineInstructionOutcome::Stopped(MachineStepOutcome::StoppedAtHorizon { at })
+                if at == MachineTime::from_ticks(1)
+        ));
+        assert_eq!(supplied.get(), 1);
+        assert!(machine.active_instruction_id.is_some());
+
+        // Switch drivers while the same M1 T2 WAIT sample is pending.
+        let second = machine
+            .run_cpu_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(2)),
+                64,
+                |_| {
+                    supplied.set(supplied.get() + 1);
+                    Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    })
+                },
+            )
+            .unwrap();
+        assert_eq!(second.tstates_completed, 1);
+        assert_eq!(second.instructions_completed, 0);
+        assert_eq!(second.end_time, MachineTime::from_ticks(2));
+        assert_eq!(supplied.get(), 1);
+        assert_eq!(machine.pending_wait_sample, None);
+        assert!(machine.active_instruction_id.is_some());
+
+        // Switch back: the instruction continues and is acknowledged once.
+        assert_eq!(
+            machine.step_instruction(
+                AdvanceConstraints::new(MachineTime::from_ticks(4)),
+                &mut waits,
+            ),
+            Ok(MachineInstructionOutcome::Completed { opcode: 0x00 })
+        );
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(4));
+        assert_eq!(supplied.get(), 1);
+        assert_eq!(machine.active_instruction_id, None);
+    }
 }
