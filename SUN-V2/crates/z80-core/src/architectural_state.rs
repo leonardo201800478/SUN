@@ -6,9 +6,9 @@
 //! The deterministic defaults are synthetic fixture values, not a claim about
 //! physical Z80 or SMS power-on/reset contents.
 
-/// Version 12 adds resumable CALL/RET operand, stack-read and stack-write continuations.
-/// Versions 1 through 11 are rejected; no migration is defined.
-pub const Z80_SNAPSHOT_VERSION: u16 = 12;
+/// Version 13 adds resumable PUSH/POP register-pair stack continuations.
+/// Versions 1 through 12 are rejected; no migration is defined.
+pub const Z80_SNAPSHOT_VERSION: u16 = 13;
 
 /// The three documented Z80 interrupt modes.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
