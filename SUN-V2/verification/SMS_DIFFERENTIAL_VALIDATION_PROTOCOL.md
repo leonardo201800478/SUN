@@ -55,8 +55,7 @@ Do not claim one emulator is globally “most accurate.” Choose the reference 
 
 1. **ares v148** — primary reference already used by the existing readback harness.
 2. **Mesen2 2.1.1** — independent reference and internal-state instrumentation.
-3. **Gearsystem** — fallback/third implementation when another reference is unavailable or too expensive to build.
-4. **MAME SMS-only subtarget** — optional corroborating reference only when its bounded build succeeds promptly.
+3. **Gearsystem 3.9.28** — third implementation, pinned to source commit `7191b4357f31cc113c3a898c6880e65e04ce9cd8`; use the official Ubuntu 26.04 x64 prebuilt release and its headless MCP interface. The upstream documents ZEXALL and SMS VDP Test coverage, plus VDP/I/O trace, RAM inspection and hardware-status tools.
 
 The order above is an execution preference for this harness, not a universal hardware-accuracy ranking. The existing comparison report demonstrates why: ares and the prior Sega Emulator disagree on VDP data, sprite, HCounter and scroll-latch tests; neither implementation wins every category. Keep per-test results and disagreements, not a majority vote.
 
@@ -64,10 +63,10 @@ The order above is an execution preference for this harness, not a universal har
 
 - Reuse pinned binaries/build caches when their source commit, instrumentation hash, toolchain identity, configuration and binary digest are verified.
 - A cache is an optimization, never a PASS or a substitute for fixture execution.
-- MAME must build only the SMS driver/subtarget. Do not build the complete MAME catalog for this task.
-- If the SMS-only MAME build fails, requires unavailable optional tooling, or exceeds **10 minutes of active compile time after dependencies and cache restore**, stop investing in that attempt. Record the failed/abandoned attempt and switch the third reference to Gearsystem.
-- Do not spend another cycle repeatedly repairing optional Qt, debugger, audio, graphics, or unrelated MAME build dependencies. Do not silently mark MAME skipped as passed.
-- If Gearsystem also cannot be built within the same bound, continue with ares + Mesen2 and explicitly mark the third reference unavailable. Two independent references are sufficient to proceed with diagnostic analysis; they do not create a hardware truth oracle.
+- Prefer official prebuilt releases when they are pinned, hash-identified and expose the required deterministic/headless observables; do not compile a reference emulator merely to obtain a binary if a suitable official build exists.
+- MAME SMS-only was attempted for this harness but remained in progress beyond the bounded compile window. It was removed from the critical path; no MAME build/runtime PASS is claimed. Do not resume MAME build troubleshooting for these fixtures unless a future mismatch requires it and the bounded build can be completed promptly.
+- Gearsystem 3.9.28 is downloaded from its official Ubuntu 26.04 x64 release URL, not compiled. The runner verifies the executable exists, records its SHA-256 and checks dynamic library resolution.
+- If the Gearsystem binary or MCP runner is unavailable, continue with ares + Mesen2 and explicitly mark the third reference unavailable. Two independent references are sufficient to proceed with diagnostic analysis; they do not create a hardware truth oracle.
 
 ### 4.3 Pinning
 
@@ -160,11 +159,11 @@ Required checks before merge remain the repository's applicable Rust/workspace, 
 - **F4 / G4** is where subsystem traces and software-visible compatibility comparisons become product evidence. It requires the SUN runtime for SUN-vs-reference comparisons.
 - **F6** adds long-run, restore/replay and diagnostic/game workload hardening after the integrated runtime exists.
 - **G1** remains deferred until the SMS runtime is executable. Do not run gameplay ROMs or declare game compatibility before that point.
-- **PR #1878** is reference-harness preparation only: it executes Mesen2/ares/MAME and does not execute SUN. Its success cannot be counted as G4 acceptance.
+- **PR #1878** is reference-harness preparation only: it executes Mesen2/ares/Gearsystem and does not execute SUN. Its success cannot be counted as G4 acceptance.
 
 ## 10. Immediate execution sequence
 
-1. Finish or bound PR #1878's reference-only VDP fixtures. If the MAME SMS-only build crosses the 10-minute active-compile bound or fails, switch to Gearsystem; do not keep debugging MAME.
+1. Finish PR #1878's reference-only VDP fixtures using pinned Mesen2, ares and Gearsystem 3.9.28. MAME is no longer in the critical path after its SMS-only build exceeded the bounded attempt.
 2. Publish this protocol and link it from the roadmap and operational project instructions.
 3. Build the first executable SMS vertical slice in SUN: Z80/CHRONOS, bus/memory and explicit machine context. Keep unimplemented operations fail-closed.
 4. Add VDP/PSG only through contracts with accepted identity and temporal evidence; never invent a clock map or phase.
