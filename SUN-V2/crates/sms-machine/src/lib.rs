@@ -4478,9 +4478,7 @@ mod tests {
                 Z80Action::MemoryRead(pins) => {
                     if read_ids[0].is_none() {
                         read_ids[0] = Some(pins.transaction_id);
-                    } else if read_ids[0] != Some(pins.transaction_id)
-                        && read_ids[1].is_none()
-                    {
+                    } else if read_ids[0] != Some(pins.transaction_id) && read_ids[1].is_none() {
                         read_ids[1] = Some(pins.transaction_id);
                     }
 
@@ -4534,7 +4532,10 @@ mod tests {
         let registers = machine.bridge().cpu().registers();
         assert_eq!(registers.pc, 0x5678);
         assert_eq!(registers.r, 0x81);
-        assert_eq!(machine.bridge().cpu().architectural_state().f, initial_flags);
+        assert_eq!(
+            machine.bridge().cpu().architectural_state().f,
+            initial_flags
+        );
         assert_eq!(machine.current_time(), MachineTime::from_ticks(12));
         assert_eq!(machine.vdp().snapshot(), vdp_before);
         assert_eq!(machine.psg().snapshot(), psg_before);
