@@ -2038,6 +2038,55 @@ mod tests {
     }
 
     #[test]
+    fn adc_hl_bc_runs_through_chronos_with_two_m1_fetches_and_seven_internal_tstates() {
+        let mut rom = vec![0; 0x2000];
+        rom[0] = 0xED;
+        rom[1] = 0x4A; // ADC HL,BC
+        let mut machine = synthetic_machine_with_context_and_architectural_state(
+            rom,
+            0,
+            Z80Registers {
+                pc: 0,
+                r: 0x80,
+                bc: 0,
+                hl: 0x7FFF,
+                sp: 0xD000,
+                ..Z80Registers::default()
+            },
+            context(),
+            Z80ArchitecturalState {
+                f: 0x29, // F3/F5 preserved; carry-in set
+                ..Z80ArchitecturalState::synthetic_zeroed()
+            },
+        );
+
+        machine.begin_instruction().unwrap();
+        for _ in 0..15 {
+            assert!(matches!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::TStateCompleted { .. }
+            ));
+        }
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(15));
+        assert_eq!(machine.bridge().cpu().registers().pc, 2);
+        assert_eq!(machine.bridge().cpu().registers().r, 0x82);
+        assert_eq!(machine.bridge().cpu().registers().hl, 0x8000);
+        assert_eq!(
+            machine.bridge().cpu().architectural_state().f,
+            0xBC
+        );
+        assert_eq!(
+            fixture_step_supported(&mut machine),
+            MachineStepOutcome::InstructionBoundary { opcode: 0x4A }
+        );
+        assert_eq!(machine.acknowledge_instruction_boundary(), Ok(0x4A));
+
+        let adapter = machine.bridge().adapter().snapshot();
+        assert_eq!(adapter.pending_key, None);
+        assert_eq!(adapter.terminal_through, Some(1));
+    }
+
+    #[test]
     fn push_pop_register_pairs_round_trip_through_sms_system_ram_and_chronos() {
         let mut rom = vec![0; 0x2000];
         rom[0] = 0xC5; // PUSH BC
