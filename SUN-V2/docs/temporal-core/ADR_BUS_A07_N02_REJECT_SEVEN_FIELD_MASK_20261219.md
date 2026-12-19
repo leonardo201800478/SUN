@@ -1,9 +1,9 @@
 # ADR BUS-A07-N02 — rejeição da máscara de sete dimensões
 
-**Status:** ACCEPTED BY OWNER — SEVEN-FIELD MASK REJECTED; NINE DIMENSIONS REQUIRED  
-**Date:** 2026-12-19  
-**Decision baseline:** `main` `90f29bc5fb07f506cb97278e5824a78bd6fae05f`  
-**Scope:** hardware identity admission for PSG N02 and any production SMS I/O authorization governed by the current nine-field identity contract.  
+**Status:** ACCEPTED BY OWNER — SEVEN-FIELD MASK REJECTED; NINE DIMENSIONS REQUIRED
+**Date:** 2026-12-19
+**Decision baseline:** `main` `90f29bc5fb07f506cb97278e5824a78bd6fae05f`
+**Scope:** hardware identity admission for PSG N02 and any production SMS I/O authorization governed by the current nine-field identity contract.
 **Related:** PR #1802; ADR `ADR_BUS_A07_ACTIVE_CONTEXT_AUTHORITY.md`; audit `SMS_N02_MEMORYWRITE_CLOCK_AUDIT_20261219.md`.
 
 ## 1. Decision
