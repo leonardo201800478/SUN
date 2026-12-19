@@ -110,6 +110,8 @@ No global fast-math, clock approximation, frame skipping, reduced hardware seman
 
 Audio may be processed in blocks only when timestamped writes and chip state transitions remain equivalent. Do not replace chip clocks with arbitrary sample-rate updates. Preserve serial dependencies in FM operator pipelines.
 
+**SMS VDP / YM2413 direction (owner decision, 2026-12-19):** preserve the VDP and evolve it only for demonstrated accuracy defects or measured performance problems; independently implement the V2 YM2413 with performance as a primary constraint, without wholesale porting V1. The owner-reported V1 FM cost is an OBSERVATION, not a profiler measurement. The complete rationale, prerequisites and acceptance evidence are recorded in [ADR — SMS VDP preservation and independent YM2413 V2 implementation](../../SUN-V2/docs/architecture/ADR_SMS_VDP_PRESERVATION_YM2413_V2_REWRITE_20261219.md).
+
 ## 6. Oracle and evidence hierarchy
 
 1. **Primary behavioral oracle:** BlastEm, pinned to a specific source revision/build configuration for every campaign.
