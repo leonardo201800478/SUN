@@ -54,7 +54,7 @@ The tests validate the SMS header/checksum, deterministic ROM bytes, manifest ha
 - IN results are stored sequentially at RAM `$C000..`; a reference harness must capture those bytes or instrument the emulator's I/O callback.
 - VRAM/CRAM mutations, pending write state, read-buffer transitions, address increments and status flags require disposable instrumentation in the reference emulator. Record each separately from CPU I/O timestamps.
 - Snapshot/restore is an external harness operation. The ROM does not trigger or validate save states.
-- No generated ROM has been executed against Mesen2, MAME, ares, physical SMS1 hardware, or SUN V2 as part of creating these fixtures.
+- The CI harness executes the generated fixtures in pinned Mesen2, ares and Gearsystem builds. A PASS applies only to the exact software-visible cases and HEAD recorded in its artifacts; it is not a physical SMS1 result and does not mean SUN V2 was executed.
 - Emulator source/runtime observations are not hardware facts. Preserve disagreements as observations and leave the physical acceptance boundary UNKNOWN unless independent evidence closes it.
 
 
@@ -70,8 +70,9 @@ See [VDP-W03/W04/W05 internal trace protocol](../../docs/sms/VDP_W03_W04_W05_INT
 The pinned-source instrumenters are intentionally separate from SUN production code:
 
 - `instrument_mesen2_vdp_state.py` requires Mesen2 commit `b9fa69ddc6d0a331fb103fdb5eef6904305703c2`. It records CPU I/O callback entry, queued writes, pending VDP slot entry/exit, memory application, address increment, buffered data reads and status-read clearing.
-- `instrument_mame_vdp_state.py` requires MAME commit `20d278a27f121c8ef0ca561622267775fa9cab9d`. It records control/data handler entry/return, VRAM/CRAM handler mutation, buffer load, address increment, data read and status sample/clear. `run_mame_vdp_readback.py` builds no ROM/BIOS assets into the repository; it runs the generated homebrew diagnostic ROM through an SMS1 MAME build and captures Lua RAM readback plus the internal trace.
-- Both scripts require an exact HEAD match and exact source anchors. They modify only disposable reference checkouts; never copy instrumented emulator source into SUN.
-- Set `SUN_VDP_STATE_TRACE_FILE` to a writable CSV path when running the instrumented executable. The trace records each emulator's internal software model and must be classified as OBSERVATION.
-- The Mesen2 runner in `r4-n02-vdp-readback.yml` archives internal traces for the selected W03/W04/W05-corresponding scenarios. MAME source instrumentation is prepared separately; no MAME runtime PASS is implied until a pinned build and repeatable ROM execution produce artifacts.
-- A Mesen2 pending-slot callback, a MAME synchronous handler, or any trace timestamp is not a physical 315-5124 SAMPLE/COMMIT edge. Do not use these traces to enable production VDP I/O, clocks, phases, or microtiming.
+- `run_gearsystem_vdp_readback.py` uses the pinned Gearsystem 3.9.28 release (source commit `7191b4357f31cc113c3a898c6880e65e04ce9cd8`) through its documented headless MCP stdio interface. It captures RAM readback and native VDP trace events; the downloaded executable SHA-256 is recorded per run.
+- Mesen2 uses disposable source instrumentation at exact commit `b9fa69ddc6d0a331fb103fdb5eef6904305703c2`; ares v148 uses its pinned I/O callback instrumentation at exact commit `0aafd85789215e84e1e43415c07d4c88461b7899`. All three source/runtime identities are pinned.
+- Gearsystem was selected as the third reference after the MAME SMS-only build remained in progress beyond the bounded compile window. The workflow downloads the official Ubuntu 26.04 x64 release instead of compiling Gearsystem.
+- The runner uses the MCP tools `load_media`, `debug_step_frame`, `read_memory`, `set_trace_log` and `get_trace_log` when exposed by the pinned release. Each fixture starts a fresh process and runs three cold starts.
+- Trace timestamps and state are each emulator's internal software model and must be classified as OBSERVATION. They are not physical VDP timing.
+- A Mesen2 pending-slot callback or Gearsystem VDP trace event is not a physical 315-5124 SAMPLE/COMMIT edge. Do not use these traces to enable production VDP I/O, clocks, phases, or microtiming.
