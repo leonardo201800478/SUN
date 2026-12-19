@@ -1805,8 +1805,7 @@ impl Z80 {
                             || self.architectural_state.f != previous_flags
                             || self.registers.r != refresh_after_m1
                             || m1_transaction_id.checked_add(2) != Some(read.transaction_id)
-                            || m1_transaction_id.checked_add(3)
-                                != Some(self.next_transaction_id)
+                            || m1_transaction_id.checked_add(3) != Some(self.next_transaction_id)
                         {
                             return Err(Z80Error::InvalidSnapshot);
                         }
@@ -2001,8 +2000,7 @@ impl Z80 {
                             || self.architectural_state.f != previous_flags
                             || self.registers.r != refresh_after_m1
                             || m1_transaction_id.checked_add(1) != Some(read.transaction_id)
-                            || m1_transaction_id.checked_add(2)
-                                != Some(self.next_transaction_id)
+                            || m1_transaction_id.checked_add(2) != Some(self.next_transaction_id)
                         {
                             return Err(Z80Error::InvalidSnapshot);
                         }
@@ -2040,8 +2038,7 @@ impl Z80 {
                             || self.architectural_state.f != previous_flags
                             || self.registers.r != refresh_after_m1
                             || m1_transaction_id.checked_add(2) != Some(read.transaction_id)
-                            || m1_transaction_id.checked_add(3)
-                                != Some(self.next_transaction_id)
+                            || m1_transaction_id.checked_add(3) != Some(self.next_transaction_id)
                         {
                             return Err(Z80Error::InvalidSnapshot);
                         }
@@ -2072,8 +2069,7 @@ impl Z80 {
                             || self.architectural_state.f != previous_flags
                             || self.registers.r != refresh_after_m1
                             || m1_transaction_id.checked_add(1) != Some(read.transaction_id)
-                            || m1_transaction_id.checked_add(2)
-                                != Some(self.next_transaction_id)
+                            || m1_transaction_id.checked_add(2) != Some(self.next_transaction_id)
                         {
                             return Err(Z80Error::InvalidSnapshot);
                         }
@@ -2112,8 +2108,7 @@ impl Z80 {
                             || self.architectural_state.f != previous_flags
                             || self.registers.r != refresh_after_m1
                             || m1_transaction_id.checked_add(2) != Some(read.transaction_id)
-                            || m1_transaction_id.checked_add(3)
-                                != Some(self.next_transaction_id)
+                            || m1_transaction_id.checked_add(3) != Some(self.next_transaction_id)
                         {
                             return Err(Z80Error::InvalidSnapshot);
                         }
@@ -2743,8 +2738,7 @@ impl Z80 {
                             || self.architectural_state.f != previous_flags
                             || self.registers.r != refresh_after_m1
                             || m1_transaction_id.checked_add(3) != Some(write.transaction_id)
-                            || m1_transaction_id.checked_add(4)
-                                != Some(self.next_transaction_id)
+                            || m1_transaction_id.checked_add(4) != Some(self.next_transaction_id)
                         {
                             return Err(Z80Error::InvalidSnapshot);
                         }
@@ -2791,8 +2785,7 @@ impl Z80 {
                             || self.architectural_state.f != previous_flags
                             || self.registers.r != refresh_after_m1
                             || m1_transaction_id.checked_add(4) != Some(write.transaction_id)
-                            || m1_transaction_id.checked_add(5)
-                                != Some(self.next_transaction_id)
+                            || m1_transaction_id.checked_add(5) != Some(self.next_transaction_id)
                         {
                             return Err(Z80Error::InvalidSnapshot);
                         }
@@ -8322,13 +8315,8 @@ mod tests {
     fn complete_instruction_m1(cpu: &mut Z80, opcode_byte: u8) {
         let transaction_id = cpu.begin_instruction().unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-        cpu.complete_m1_tstate(wait(
-            transaction_id,
-            0,
-            WaitBoundary::T2Falling,
-            false,
-        ))
-        .unwrap();
+        cpu.complete_m1_tstate(wait(transaction_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
         cpu.complete_m1_tstate(opcode(transaction_id, opcode_byte))
             .unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
@@ -8337,33 +8325,17 @@ mod tests {
     fn complete_memory_read_cycle(cpu: &mut Z80, transaction_id: u64, data: u8) {
         cpu.complete_memory_read_tstate(Z80TStateInput::default())
             .unwrap();
-        cpu.complete_memory_read_tstate(wait(
-            transaction_id,
-            0,
-            WaitBoundary::T2Falling,
-            false,
-        ))
-        .unwrap();
+        cpu.complete_memory_read_tstate(wait(transaction_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
         cpu.complete_memory_read_tstate(memory(transaction_id, data))
             .unwrap();
     }
 
-    fn complete_memory_write_cycle(
-        cpu: &mut Z80,
-        transaction_id: u64,
-        address: u16,
-        data: u8,
-    ) {
+    fn complete_memory_write_cycle(cpu: &mut Z80, transaction_id: u64, address: u16, data: u8) {
         cpu.complete_memory_write_tstate(Z80TStateInput::default())
             .unwrap();
-        cpu.complete_memory_write_tstate(write_wait(
-            transaction_id,
-            address,
-            data,
-            0,
-            false,
-        ))
-        .unwrap();
+        cpu.complete_memory_write_tstate(write_wait(transaction_id, address, data, 0, false))
+            .unwrap();
         cpu.complete_memory_write_tstate(memory_write_receipt(transaction_id, address, data))
             .unwrap();
     }
@@ -8714,13 +8686,8 @@ mod tests {
             Z80ExecutionSnapshot::M1(m1) => m1.transaction_id,
             other => panic!("expected RET M1, got {other:?}"),
         };
-        cpu.complete_m1_tstate(wait(
-            ret_m1_id,
-            0,
-            WaitBoundary::T2Falling,
-            false,
-        ))
-        .unwrap();
+        cpu.complete_m1_tstate(wait(ret_m1_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
         cpu.complete_m1_tstate(opcode(ret_m1_id, 0xC9)).unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
 
