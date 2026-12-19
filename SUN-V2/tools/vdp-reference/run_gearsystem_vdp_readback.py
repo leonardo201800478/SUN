@@ -300,8 +300,13 @@ def read_memory(client: McpStdio, addresses: list[int]) -> list[int]:
         raise RuntimeError("Gearsystem MCP does not expose read_memory")
     schema = tool_schema(client, "read_memory")
     props = schema.get("properties", {})
-    start = min(addresses)
-    length = max(addresses) - start + 1
+    # The ROM stores IN results at Z80 $C000.. in system WRAM. Gearsystem's
+    # read_memory API uses the physical 0-based WRAM offset, not the Z80 address.
+    offsets = [address - 0xC000 for address in addresses]
+    if any(offset < 0 or offset >= 0x2000 for offset in offsets):
+        raise ValueError(f"fixture readback address is outside the SMS WRAM window: {addresses}")
+    start = min(offsets)
+    length = max(offsets) - start + 1
     args: dict[str, Any] = {}
     address_key = pick_property(schema, ("address", "start_address", "start", "offset"))
     length_key = pick_property(schema, ("length", "size", "count", "bytes", "byte_count"))
@@ -323,7 +328,7 @@ def read_memory(client: McpStdio, addresses: list[int]) -> list[int]:
                 selected = next((item for item in choices if "ram" in str(item).lower()), None)
             args[area_key] = selected or "rom_ram"
     if address_key and props[address_key].get("type") == "string":
-        args[address_key] = f"0x{start:04X}"
+        args[address_key] = f"{start:04X}"
     bank_key = pick_property(schema, ("bank", "rom_bank"))
     if bank_key:
         args[bank_key] = 0
@@ -336,7 +341,7 @@ def read_memory(client: McpStdio, addresses: list[int]) -> list[int]:
         raise RuntimeError(f"unsupported required read_memory arguments {missing}; schema={schema}")
     raw = unpack_result(client.call("read_memory", args))
     all_values = read_values_from_result(raw, length)
-    return [all_values[address - start] for address in addresses]
+    return [all_values[offset - start] for offset in offsets]
 
 
 def run_once(binary: Path, output_dir: Path, builder, scenario: str, run_index: int) -> dict[str, Any]:
