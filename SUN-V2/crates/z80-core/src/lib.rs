@@ -2965,6 +2965,8 @@ impl Z80 {
                             || self.registers.sp != original_sp.wrapping_sub(1)
                             || write.address != self.registers.sp
                             || write.data != (value >> 8) as u8
+                            || stack_pair_value(self.registers, self.architectural_state.f, pair)
+                                != value
                             || self.registers.pc != instruction_address.wrapping_add(1)
                             || self.architectural_state.f != previous_flags
                             || self.registers.r != refresh_after_m1
@@ -3011,6 +3013,8 @@ impl Z80 {
                             || self.registers.sp != original_sp.wrapping_sub(2)
                             || write.address != self.registers.sp
                             || write.data != value as u8
+                            || stack_pair_value(self.registers, self.architectural_state.f, pair)
+                                != value
                             || self.registers.pc != instruction_address.wrapping_add(1)
                             || self.architectural_state.f != previous_flags
                             || self.registers.r != refresh_after_m1
@@ -3722,6 +3726,8 @@ impl Z80 {
                     } => {
                         stack_push_pair(opcode) == Some(pair)
                             && state.data == (value >> 8) as u8
+                            && stack_pair_value(snapshot.registers, snapshot.architectural_state.f, pair)
+                                == value
                             && snapshot.registers.pc == instruction_address.wrapping_add(1)
                             && snapshot.registers.sp == original_sp.wrapping_sub(1)
                             && snapshot.architectural_state.f == previous_flags
@@ -3735,6 +3741,8 @@ impl Z80 {
                     } => {
                         stack_push_pair(opcode) == Some(pair)
                             && state.data == value as u8
+                            && stack_pair_value(snapshot.registers, snapshot.architectural_state.f, pair)
+                                == value
                             && snapshot.registers.pc == instruction_address.wrapping_add(1)
                             && snapshot.registers.sp == original_sp.wrapping_sub(2)
                             && snapshot.architectural_state.f == previous_flags
@@ -8807,6 +8815,8 @@ mod tests {
             };
             assert_eq!(low.address, 0xCFFE);
             assert_eq!(low.data, value as u8);
+            let low_snapshot = cpu.snapshot();
+            cpu = Z80::restore(low_snapshot).unwrap();
             complete_memory_write_cycle(&mut cpu, low.transaction_id, low.address, low.data);
             elapsed += 3;
             assert_eq!(elapsed, 11);
