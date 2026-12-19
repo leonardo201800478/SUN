@@ -3,4 +3,4 @@
 paths:
   .github/workflows/r4-n02-vdp-readback.yml:
     ignore:
-      - 'label "ubuntu-26.04" is unknown\\. available labels are .+'
+      - 'label "ubuntu-26.04" is unknown.*'
