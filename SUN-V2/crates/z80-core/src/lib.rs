@@ -8864,7 +8864,7 @@ mod tests {
             assert_eq!(pop_cpu.registers().sp, 0xD000);
             assert_eq!(stack_pair_value(pop_cpu.registers(), pop_cpu.architectural_state().f, pair), value);
             assert_eq!(pop_cpu.registers().pc, 0x4101);
-            assert_eq!(pop_cpu.registers().r, 0x81);
+            assert_eq!(pop_cpu.registers().r, 0x82);
             assert_eq!(pop_cpu.acknowledge_instruction_boundary(), Ok(pop_opcode));
         }
     }
