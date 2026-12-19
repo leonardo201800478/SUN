@@ -4188,4 +4188,89 @@ mod tests {
         assert_eq!(supplied.get(), 1);
         assert_eq!(machine.active_instruction_id, None);
     }
+
+    #[test]
+    fn swl_00_identical_inputs_produce_identical_execution_state() {
+        fn diagnostic_rom() -> Vec<u8> {
+            let mut rom = vec![0; 0x2000];
+            rom[0x0000..0x0003].copy_from_slice(&[0xCD, 0x10, 0x00]); // CALL 0010
+            rom[0x0003..0x0005].copy_from_slice(&[0x18, 0xFE]); // JR -2
+            rom[0x0010..0x0012].copy_from_slice(&[0x77, 0xC9]); // LD (HL),A; RET
+            rom
+        }
+
+        fn machine() -> SmsMachine {
+            synthetic_machine_with_context_and_architectural_state(
+                diagnostic_rom(),
+                0,
+                Z80Registers {
+                    a: 0xA5,
+                    hl: 0xC000,
+                    sp: 0xD000,
+                    ..Z80Registers::default()
+                },
+                context(),
+                Z80ArchitecturalState::synthetic_zeroed(),
+            )
+        }
+
+        let mut first = machine();
+        let mut replay = machine();
+        let first_vdp_before = first.vdp().snapshot();
+        let first_psg_before = first.psg().snapshot();
+        let replay_vdp_before = replay.vdp().snapshot();
+        let replay_psg_before = replay.psg().snapshot();
+        let wait_fixture = |_: Z80Action| {
+            Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            })
+        };
+        assert_eq!(
+            first.bridge().cpu().snapshot(),
+            replay.bridge().cpu().snapshot()
+        );
+        assert_eq!(
+            first.bridge().adapter().snapshot(),
+            replay.bridge().adapter().snapshot()
+        );
+        let constraints = AdvanceConstraints::new(MachineTime::from_ticks(64));
+
+        let first_report = first.run_cpu_until(constraints, 128, wait_fixture).unwrap();
+        let replay_report = replay
+            .run_cpu_until(constraints, 128, wait_fixture)
+            .unwrap();
+
+        assert_eq!(first_report, replay_report);
+        assert_eq!(first_report.start_time, MachineTime::ZERO);
+        assert_eq!(first_report.end_time, MachineTime::from_ticks(64));
+        assert_eq!(first_report.tstates_completed, 64);
+        assert!(first_report.instructions_completed >= 5);
+        assert!(matches!(
+            first_report.stop_reason,
+            SmsCpuRunStopReason::SafeHorizonReached { at }
+                if at == MachineTime::from_ticks(64)
+        ));
+        assert_eq!(
+            first.bridge().cpu().snapshot(),
+            replay.bridge().cpu().snapshot()
+        );
+        assert_eq!(
+            first.bridge().adapter().snapshot(),
+            replay.bridge().adapter().snapshot()
+        );
+        assert_eq!(first.current_time(), replay.current_time());
+        for address in [0xC000, 0xCFFE, 0xCFFF] {
+            assert_eq!(first.memory().read(address), replay.memory().read(address));
+        }
+        assert_eq!(first.memory().read(0xC000), BusRead::Driven(0xA5));
+        assert_eq!(first.memory().read(0xCFFE), BusRead::Driven(0x03));
+        assert_eq!(first.memory().read(0xCFFF), BusRead::Driven(0x00));
+        assert_eq!(first.vdp().snapshot(), first_vdp_before);
+        assert_eq!(first.psg().snapshot(), first_psg_before);
+        assert_eq!(replay.vdp().snapshot(), replay_vdp_before);
+        assert_eq!(replay.psg().snapshot(), replay_psg_before);
+        assert_eq!(first.vdp().snapshot(), replay.vdp().snapshot());
+        assert_eq!(first.psg().snapshot(), replay.psg().snapshot());
+    }
 }
