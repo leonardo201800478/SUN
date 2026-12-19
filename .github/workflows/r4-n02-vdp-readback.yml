@@ -391,16 +391,30 @@ jobs:
           python SUN-V2/tools/vdp-reference/instrument_mame_vdp_state.py --source-root "$RUNNER_TEMP/mame"
           git -C "$RUNNER_TEMP/mame" diff --check
 
+      - name: Fingerprint MAME build toolchain
+        id: mame-toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          fingerprint="$(
+            {
+              gcc --version | head -n1
+              g++ --version | head -n1
+              make --version | head -n1
+            } | sha256sum | awk '{print $1}'
+          )"
+          echo "fingerprint=$fingerprint" >> "$GITHUB_OUTPUT"
+
       # Preserve MAME's object/generated build tree between workflow runs.
-      # The exact key binds the cache to the pinned source, instrumentation,
-      # toolchain family and SMS-only build configuration. A cache hit still
-      # runs make, which performs an incremental dependency check.
+      # The key binds the cache to pinned source, instrumentation, compiler
+      # identity and SMS-only build configuration. A cache hit still runs
+      # make, which performs the incremental dependency check.
       - name: Restore SMS-only MAME build tree
         id: mame-build-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/mame/build
-          key: mame-sms1-vdp-linux-x64-ubuntu24-gcc-sms-only-20d278a27f121c8ef0ca561622267775fa9cab9d-${{ hashFiles('SUN-V2/tools/vdp-reference/instrument_mame_vdp_state.py') }}-emulator1-tools0-qtdebug0-nogl-nopulse-v2
+          key: mame-sms1-vdp-linux-x64-20d278a27f121c8ef0ca561622267775fa9cab9d-${{ hashFiles('SUN-V2/tools/vdp-reference/instrument_mame_vdp_state.py') }}-${{ steps.mame-toolchain.outputs.fingerprint }}-emulator1-tools0-qtdebug0-nogl-nopulse-v2
 
       - name: Build only the pinned SMS1 driver and 315-5124 VDP
         shell: bash
