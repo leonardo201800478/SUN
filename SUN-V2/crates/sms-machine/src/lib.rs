@@ -3770,7 +3770,7 @@ mod tests {
         }
 
         fn machine() -> SmsMachine {
-            synthetic_machine_with_context_and_architectural_state(
+            synthetic_machine_with(
                 diagnostic_rom(),
                 0,
                 Z80Registers {
@@ -3779,8 +3779,6 @@ mod tests {
                     sp: 0xD000,
                     ..Z80Registers::default()
                 },
-                context(),
-                Z80ArchitecturalState::synthetic_zeroed(),
             )
         }
 
@@ -4202,7 +4200,7 @@ mod tests {
         }
 
         fn machine() -> SmsMachine {
-            synthetic_machine_with(
+            synthetic_machine_with_context_and_architectural_state(
                 diagnostic_rom(),
                 0,
                 Z80Registers {
@@ -4211,6 +4209,8 @@ mod tests {
                     sp: 0xD000,
                     ..Z80Registers::default()
                 },
+                context(),
+                Z80ArchitecturalState::synthetic_zeroed(),
             )
         }
 
