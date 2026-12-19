@@ -7,11 +7,10 @@ on:
       - "SUN-V2/tools/vdp-reference/build_sms1_vdp_diag.py"
       - "SUN-V2/tools/vdp-reference/test_build_sms1_vdp_diag.py"
       - "SUN-V2/tools/vdp-reference/run_mesen2_vdp_readback.py"
-      - "SUN-V2/tools/vdp-reference/run_mame_vdp_readback.py"
       - "SUN-V2/tools/vdp-reference/instrument_ares_vdp_io.py"
       - "SUN-V2/tools/vdp-reference/instrument_mesen2_vdp_state.py"
-      - "SUN-V2/tools/vdp-reference/instrument_mame_vdp_state.py"
       - "SUN-V2/tools/vdp-reference/run_ares_vdp_readback.py"
+      - "SUN-V2/tools/vdp-reference/run_gearsystem_vdp_readback.py"
       - "SUN-V2/tools/vdp-reference/compare_vdp_readback.py"
       - "SUN-V2/tools/vdp-reference/README.md"
       - "SUN-V2/docs/sms/VDP_W03_W04_W05_INTERNAL_TRACE_PROTOCOL_20261219.md"
@@ -46,9 +45,8 @@ jobs:
           python -m unittest discover -s SUN-V2/tools/vdp-reference -p "test_build_sms1_vdp_diag.py" -v
           python -m py_compile \
             SUN-V2/tools/vdp-reference/run_mesen2_vdp_readback.py \
-            SUN-V2/tools/vdp-reference/run_mame_vdp_readback.py \
             SUN-V2/tools/vdp-reference/instrument_mesen2_vdp_state.py \
-            SUN-V2/tools/vdp-reference/instrument_mame_vdp_state.py
+            SUN-V2/tools/vdp-reference/run_gearsystem_vdp_readback.py
 
       - name: Install Mesen2 runtime dependencies
         run: |
@@ -302,10 +300,10 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  mame-source-instrumentation:
-    name: Validate pinned MAME 315-5124 instrumentation anchors
-    runs-on: ubuntu-22.04
-    timeout-minutes: 20
+  gearsystem:
+    name: Gearsystem 3.9.28 SMS VDP readback fixtures
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
     steps:
       - name: Checkout SUN harness at exact PR SHA
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -318,159 +316,64 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Checkout exact MAME source
-        shell: bash
-        run: |
-          set -euo pipefail
-          git clone --filter=blob:none --no-checkout https://github.com/mamedev/mame.git "$RUNNER_TEMP/mame"
-          git -C "$RUNNER_TEMP/mame" fetch --filter=blob:none origin 20d278a27f121c8ef0ca561622267775fa9cab9d
-          git -C "$RUNNER_TEMP/mame" checkout --detach 20d278a27f121c8ef0ca561622267775fa9cab9d
-          test "$(git -C "$RUNNER_TEMP/mame" rev-parse HEAD)" = "20d278a27f121c8ef0ca561622267775fa9cab9d"
-
-      - name: Apply and validate disposable MAME instrumentation
-        shell: bash
-        run: |
-          set -euo pipefail
-          python SUN-V2/tools/vdp-reference/instrument_mame_vdp_state.py --source-root "$RUNNER_TEMP/mame"
-          git -C "$RUNNER_TEMP/mame" diff --check
-          git -C "$RUNNER_TEMP/mame" diff -- src/devices/video/315_5124.cpp > "$RUNNER_TEMP/mame-vdp-state-instrumentation.patch"
-          test -s "$RUNNER_TEMP/mame-vdp-state-instrumentation.patch"
-
-      - name: Upload disposable MAME instrumentation patch
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: mame-315-5124-instrumentation-source-patch-20d278a27f121c8ef0ca561622267775fa9cab9d
-          path: ${{ runner.temp }}/mame-vdp-state-instrumentation.patch
-          if-no-files-found: error
-          retention-days: 30
-
-  mame-runtime:
-    name: Pinned MAME SMS1 instrumented VDP runtime
-    runs-on: ubuntu-24.04
-    timeout-minutes: 150
-    steps:
-      - name: Checkout SUN harness at exact PR SHA
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          persist-credentials: false
-
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.12"
-
-      - name: Validate MAME runner and fixture generator
+      - name: Validate Gearsystem runner and diagnostic fixtures
         run: |
           python -m unittest discover -s SUN-V2/tools/vdp-reference -p "test_build_sms1_vdp_diag.py" -v
-          python -m py_compile \
-            SUN-V2/tools/vdp-reference/run_mame_vdp_readback.py \
-            SUN-V2/tools/vdp-reference/instrument_mame_vdp_state.py
+          python -m py_compile SUN-V2/tools/vdp-reference/run_gearsystem_vdp_readback.py
 
-      - name: Install pinned MAME build and runtime dependencies
+      - name: Download pinned Gearsystem 3.9.28 prebuilt Linux runtime
+        shell: bash
         run: |
+          set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            build-essential pkg-config python3 \
-            libsdl2-dev libfontconfig1-dev libpulse-dev libasound2-dev \
-            libx11-dev libxinerama-dev libxcursor-dev libxi-dev libxrandr-dev \
-            libxext-dev libxrender-dev libxfixes-dev libxkbcommon-dev \
-            libwayland-dev libgbm-dev libdrm-dev libgl-dev libegl-dev \
-            libexpat1-dev libflac-dev libvorbis-dev libjpeg-dev libzstd-dev \
-            liblzma-dev libsqlite3-dev libportmidi-dev libpugixml-dev \
-            libutf8proc-dev
-
-      - name: Checkout exact MAME source and instrument SMS1 VDP
-        shell: bash
-        run: |
-          set -euo pipefail
-          git clone --filter=blob:none --no-checkout https://github.com/mamedev/mame.git "$RUNNER_TEMP/mame"
-          git -C "$RUNNER_TEMP/mame" fetch --filter=blob:none origin 20d278a27f121c8ef0ca561622267775fa9cab9d
-          git -C "$RUNNER_TEMP/mame" checkout --detach 20d278a27f121c8ef0ca561622267775fa9cab9d
-          test "$(git -C "$RUNNER_TEMP/mame" rev-parse HEAD)" = "20d278a27f121c8ef0ca561622267775fa9cab9d"
-          python SUN-V2/tools/vdp-reference/instrument_mame_vdp_state.py --source-root "$RUNNER_TEMP/mame"
-          git -C "$RUNNER_TEMP/mame" diff --check
-
-      - name: Fingerprint MAME build toolchain
-        id: mame-toolchain
-        shell: bash
-        run: |
-          set -euo pipefail
-          fingerprint="$(
-            {
-              gcc --version | head -n1
-              g++ --version | head -n1
-              make --version | head -n1
-            } | sha256sum | awk '{print $1}'
-          )"
-          echo "fingerprint=$fingerprint" >> "$GITHUB_OUTPUT"
-
-      # Preserve MAME's object/generated build tree between workflow runs.
-      # The key binds the cache to pinned source, instrumentation, compiler
-      # identity and SMS-only build configuration. A cache hit still runs
-      # make, which performs the incremental dependency check.
-      - name: Restore SMS-only MAME build tree
-        id: mame-build-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/mame/build
-          key: mame-sms1-vdp-linux-x64-20d278a27f121c8ef0ca561622267775fa9cab9d-${{ hashFiles('SUN-V2/tools/vdp-reference/instrument_mame_vdp_state.py') }}-${{ steps.mame-toolchain.outputs.fingerprint }}-emulator1-tools0-qtdebug0-nogl-nopulse-v2
-
-      - name: Build only the pinned SMS1 driver and 315-5124 VDP
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Build a custom MAME subtarget containing only the SMS system driver.
-          # The 315-5124 VDP is a device dependency pulled in by sms.cpp; it is
-          # deliberately NOT listed as a system-driver source in SOURCES.
-          # Disable the optional Qt debugger so this headless reference build
-          # does not require qmake6/moc.
-          make -C "$RUNNER_TEMP/mame" -j2 \
-            TARGET=mame SUBTARGET=sun_sms \
-            SOURCES=src/mame/sega/sms.cpp \
-            REGENIE=1 EMULATOR=1 TOOLS=0 USE_QTDEBUG=0 \
-            NO_OPENGL=1 NO_USE_PORTAUDIO=1 NO_USE_PULSEAUDIO=1
-          binary="$(find "$RUNNER_TEMP/mame/build" -type f -name mame_sun_sms -perm -111 -print -quit)"
+          sudo apt-get install -y --no-install-recommends unzip libgl1 libegl1 libx11-6
+          sdl_pkg="$(apt-cache pkgnames | grep -E '^libsdl3-0(t64)?$' | head -n1 || true)"
+          if [[ -n "$sdl_pkg" ]]; then
+            sudo apt-get install -y --no-install-recommends "$sdl_pkg"
+          fi
+          archive="$RUNNER_TEMP/gearsystem-3.9.28-ubuntu26.04-x64.zip"
+          curl --fail --location --retry 3 --retry-delay 2 \
+            "https://github.com/drhelius/Gearsystem/releases/download/3.9.28/Gearsystem-3.9.28-desktop-ubuntu26.04-x64.zip" \
+            --output "$archive"
+          mkdir -p "$RUNNER_TEMP/gearsystem"
+          unzip -q "$archive" -d "$RUNNER_TEMP/gearsystem"
+          binary="$(find "$RUNNER_TEMP/gearsystem" -type f -iname gearsystem -print -quit)"
           test -n "$binary"
-          mkdir -p "$RUNNER_TEMP/mame-runtime"
-          cp "$binary" "$RUNNER_TEMP/mame-runtime/mame_sun_sms"
-          chmod +x "$RUNNER_TEMP/mame-runtime/mame_sun_sms"
-          "$RUNNER_TEMP/mame-runtime/mame_sun_sms" -version
-          sha256sum "$RUNNER_TEMP/mame-runtime/mame_sun_sms" | tee "$RUNNER_TEMP/mame-runtime/BINARY_SHA256.txt"
-          printf 'source_commit=20d278a27f121c8ef0ca561622267775fa9cab9d\ninstrument_script_sha256=%s\n' \
-            "$(sha256sum SUN-V2/tools/vdp-reference/instrument_mame_vdp_state.py | awk '{print $1}')" \
-            > "$RUNNER_TEMP/mame-runtime/BUILD_IDENTITY.txt"
+          chmod +x "$binary"
+          "$binary" --version
+          ldd "$binary" | tee "$RUNNER_TEMP/gearsystem-ldd.txt"
+          if grep -q 'not found' "$RUNNER_TEMP/gearsystem-ldd.txt"; then
+            echo "Gearsystem runtime has unresolved shared libraries" >&2
+            exit 1
+          fi
+          sha256sum "$binary" | tee "$RUNNER_TEMP/gearsystem-binary-sha256.txt"
+          printf 'version=3.9.28\nsource_commit=7191b4357f31cc113c3a898c6880e65e04ce9cd8\n' \
+            > "$RUNNER_TEMP/gearsystem-build-identity.txt"
+          echo "GEARSYSTEM_BIN=$binary" >> "$GITHUB_ENV"
 
-      - name: Run W03/W04/W05-corresponding SMS1 VDP fixtures
-        shell: bash
+      - name: Run five VDP readback fixtures in three cold starts
         run: |
-          set -euo pipefail
-          python -u SUN-V2/tools/vdp-reference/run_mame_vdp_readback.py \
-            --binary "$RUNNER_TEMP/mame-runtime/mame_sun_sms" \
-            --output-dir "$RUNNER_TEMP/mame-vdp"
+          python -u SUN-V2/tools/vdp-reference/run_gearsystem_vdp_readback.py \
+            --binary "$GEARSYSTEM_BIN" \
+            --output-dir "$RUNNER_TEMP/gearsystem-vdp"
 
-      - name: Upload instrumented MAME SMS1 binary identity
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: reference-mame-sms1-instrumented-linux-x64-20d278a27f121c8ef0ca561622267775fa9cab9d
-          path: |
-            ${{ runner.temp }}/mame-runtime/*
-          if-no-files-found: error
-          retention-days: 30
-
-      - name: Upload MAME VDP readback and internal traces
+      - name: Upload Gearsystem VDP readback and traces
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: r4-n02-mame-vdp-${{ github.event.pull_request.head.sha || github.sha }}
-          path: ${{ runner.temp }}/mame-vdp/*
+          name: r4-n02-gearsystem-vdp-${{ github.event.pull_request.head.sha || github.sha }}
+          path: |
+            ${{ runner.temp }}/gearsystem-vdp/*
+            ${{ runner.temp }}/gearsystem-binary-sha256.txt
+            ${{ runner.temp }}/gearsystem-build-identity.txt
+            ${{ runner.temp }}/gearsystem-ldd.txt
           if-no-files-found: error
           retention-days: 30
 
   compare:
     name: Compare exact-ROM software-visible VDP readback
     runs-on: ubuntu-22.04
-    needs: [mesen2, ares, mame-source-instrumentation, mame-runtime]
+    needs: [mesen2, ares, gearsystem]
     steps:
       - name: Checkout SUN harness
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -479,7 +382,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        uses: actions/setup-python@v4
         with:
           python-version: "3.12"
 
@@ -495,18 +398,18 @@ jobs:
           name: r4-n02-ares-vdp-${{ github.event.pull_request.head.sha || github.sha }}
           path: ${{ runner.temp }}/ares-vdp
 
-      - name: Download MAME readback
+      - name: Download Gearsystem readback
         uses: actions/download-artifact@v4
         with:
-          name: r4-n02-mame-vdp-${{ github.event.pull_request.head.sha || github.sha }}
-          path: ${{ runner.temp }}/mame-vdp
+          name: r4-n02-gearsystem-vdp-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ${{ runner.temp }}/gearsystem-vdp
 
       - name: Compare exact-ROM readback values
         run: |
           python SUN-V2/tools/vdp-reference/compare_vdp_readback.py \
             --mesen2-dir "$RUNNER_TEMP/mesen2-vdp" \
             --ares-dir "$RUNNER_TEMP/ares-vdp" \
-            --mame-dir "$RUNNER_TEMP/mame-vdp" \
+            --gearsystem-dir "$RUNNER_TEMP/gearsystem-vdp" \
             --output "$RUNNER_TEMP/vdp-readback-comparison.json"
 
       - name: Upload VDP comparison report
