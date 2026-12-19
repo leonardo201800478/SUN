@@ -4220,12 +4220,26 @@ mod tests {
                 asserted: false,
             })
         };
+        assert_eq!(first.bridge().cpu().snapshot(), replay.bridge().cpu().snapshot());
+        assert_eq!(
+            first.bridge().adapter().snapshot(),
+            replay.bridge().adapter().snapshot()
+        );
         let constraints = AdvanceConstraints::new(MachineTime::from_ticks(64));
 
         let first_report = first.run_cpu_until(constraints, 128, wait_fixture).unwrap();
         let replay_report = replay.run_cpu_until(constraints, 128, wait_fixture).unwrap();
 
         assert_eq!(first_report, replay_report);
+        assert_eq!(first_report.start_time, MachineTime::ZERO);
+        assert_eq!(first_report.end_time, MachineTime::from_ticks(64));
+        assert_eq!(first_report.tstates_completed, 64);
+        assert!(first_report.instructions_completed >= 5);
+        assert!(matches!(
+            first_report.stop_reason,
+            SmsCpuRunStopReason::SafeHorizonReached { at }
+                if at == MachineTime::from_ticks(64)
+        ));
         assert_eq!(first.bridge().cpu().snapshot(), replay.bridge().cpu().snapshot());
         assert_eq!(
             first.bridge().adapter().snapshot(),
