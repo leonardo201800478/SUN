@@ -51,7 +51,7 @@ O crate `sun-z80-bus-adapter` cria e mantém cada `PendingBusTransaction`, regis
 
 PR #1858 integrou JR cc (0x20/0x28/0x30/0x38). Condição avaliada sobre Z/C sem alterar F; displacement é lido em ciclo de memória próprio; 7T nominal quando não tomado e 12T quando tomado. Snapshot v10 preserva opcode e flags da continuação.
 
-DJNZ (0x10) decrementa B em ambos os caminhos e preserva F. Conforme ZiLOG UM008011-0816, M1=5T e M2=3T totalizam 8T; quando B!=0, M3 acrescenta 5T (13T). A implementação representa o quinto T-state de M1 como obrigação interna T5, a leitura do displacement como M2 e o caminho tomado como T9–T13. B é decrementado na conclusão de M2 T1, antes da amostragem do displacement; essa fronteira reproduz a observação do traço de netlist citado na slice, sem afirmar uma edge elétrica física. Snapshot v11 preserva as continuações suspensas.
+DJNZ (0x10) decrementa B em ambos os caminhos e preserva F. Conforme ZiLOG UM008001-1000, M1=5T e M2=3T totalizam 8T; quando B!=0, M3 acrescenta 5T (13T). A implementação representa o quinto T-state de M1 como obrigação interna T5, a leitura do displacement como M2 e o caminho tomado como T9–T13. B é decrementado na conclusão de M2 T1, antes da amostragem do displacement; essa fronteira reproduz a observação do traço de netlist citado na slice, sem afirmar uma edge elétrica física. Snapshot v11 preserva as continuações suspensas.
 
 ## Limitações
 
@@ -125,7 +125,7 @@ Z80Snapshot agora inclui version (Z80_SNAPSHOT_VERSION) e o estado arquitetural 
 ## Z80-EXEC-BASE — JR e
 
 - Implementado somente o opcode não prefixado `JR e` (`0x18`). O byte de deslocamento é lido como `i8` em complemento de dois; o destino é `PC_after_operand + displacement`, com wrapping de 16 bits.
-- A referência ZiLOG UM008011-0816 documenta 3 M-cycles / 12 T-states (`4,3,5`) e nenhuma flag afetada. O modelo executa M1 (4T), MemoryRead do displacement (3T) e cinco obrigações CPU-locais (5T). O ciclo interno é representação de software; não afirma pinos ou edges físicas.
+- A referência ZiLOG UM008001-1000 documenta 3 M-cycles / 12 T-states (`4,3,5`) e nenhuma flag afetada. O modelo executa M1 (4T), MemoryRead do displacement (3T) e cinco obrigações CPU-locais (5T). O ciclo interno é representação de software; não afirma pinos ou edges físicas.
 - WAIT externo e snapshot/restore são preservados na leitura do displacement. Snapshot da CPU passa a v9 e registra a continuação relativa; versões 1–8 são rejeitadas sem migração.
 - A atualização de PC para o destino ocorre ao completar a última obrigação interna T12 como fronteira determinística do modelo, não como afirmação de edge física de latch. R avança uma vez no M1; flags permanecem inalteradas.
 - Evidência, classificação FACT/INFERENCE/UNKNOWN e limites: [Z80_EXEC_BASE_JR_E_SLICE.md](../../docs/z80/Z80_EXEC_BASE_JR_E_SLICE.md).
