@@ -49,7 +49,7 @@ O crate `sun-z80-bus-adapter` cria e mantém cada `PendingBusTransaction`, regis
 
 ## Atualização de cobertura — 19/12/2026
 
-PR #1858 integrou JR cc (0x20/0x28/0x30/0x38). Condição avaliada sobre Z/C sem alterar F; displacement é lido em ciclo de memória próprio; 7T nominal quando não tomado e 12T quando tomado. Snapshot v10 preserva opcode e flags da continuação. DJNZ (0x10) continua não implementado e não deve herdar essa temporização.
+PR #1858 integrou JR cc (0x20/0x28/0x30/0x38). Condição avaliada sobre Z/C sem alterar F; displacement é lido em ciclo de memória próprio; 7T nominal quando não tomado e 12T quando tomado. Snapshot v10 preserva opcode e flags da continuação. DJNZ (0x10) continua não implementado; a referência define M1=5T, M2=3T e M3=5T no caminho tomado.
 
 ## Limitações
 
