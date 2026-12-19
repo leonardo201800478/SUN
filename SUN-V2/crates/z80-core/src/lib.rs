@@ -3381,11 +3381,11 @@ impl Z80 {
                 opcode: state.opcode,
             };
         } else {
-            state.phase = if adc_sbc_hl_operation(state.opcode).is_some() {
+            state.phase = (if adc_sbc_hl_operation(state.opcode).is_some() {
                 next_adc_sbc_hl_tstate_phase(state.phase)
             } else {
                 next_internal_tstate_phase(state.phase)
-            }
+            })
             .ok_or(Z80Error::InvalidSnapshot)?;
             self.execution = Execution::InternalTState(state);
         }
@@ -4423,7 +4423,7 @@ fn adc_sbc_hl_result_and_flags(
     rhs: u16,
     is_add: bool,
 ) -> (u16, u8) {
-    let carry_in = u32::from(previous_flags & 0x01 != 0);
+    let carry_in = if previous_flags & 0x01 != 0 { 1 } else { 0 };
     let (result, half_carry, overflow, carry) = if is_add {
         let sum = u32::from(lhs) + u32::from(rhs) + carry_in;
         let result = sum as u16;
