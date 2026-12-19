@@ -29,12 +29,12 @@ CHRONOS remains the only authority that grants local T-states. The Z80 exposes o
 
 - M1 T1–T4: opcode fetch, existing M1 protocol and WAIT handling.
 - M1 T5: one CPU-local obligation represented as `InternalTStatePhase::T5`; it completes the documented five-T M1 before M2 begins.
-- M2 T1: at its completion, the participant commits the modeled 8-bit decrement of B. This boundary matches the **OBSERVATION** in the Z80 netlist trace below; it is not promoted to an independently verified physical latch edge.
+- M2 T1: at its completion, the participant commits the modeled 8-bit decrement of B and advances PC to the sequential operand-complete address. This boundary matches the **OBSERVATION** in the Z80 netlist trace below; it is not promoted to an independently verified physical latch edge.
 - M2 T2/TW/T3: normal memory-read WAIT and sample path using the existing typed bus contract.
 - If decremented B is zero, instruction boundary follows M2: 8 nominal T-states.
 - If decremented B is nonzero, M3 is represented by five CPU-local obligations T9–T13; PC is committed to the branch target at completion of T13: 13 nominal T-states.
 
-The primary ZiLOG manual establishes the operation and cycle totals, but does not specify the exact B latch edge. The netlist simulation trace shows B changing at the end of M2 T1 (trace rows T6/0–T6/1); this is classified as OBSERVATION, not a FACT about every physical Z80 revision. The implementation uses the M2 T1 completion as its deterministic architectural commit boundary and makes no sub-T-state claim. Source: [floooh, Z80 instruction timing — DJNZ](https://floooh.github.io/2021/12/06/z80-instruction-timing.html#djnz-d).
+The primary ZiLOG manual establishes the operation and cycle totals, but does not specify the exact B latch edge. The netlist simulation trace shows B changing at the end of M2 T1 (trace rows T6/0–T6/1); this is classified as OBSERVATION, not a FACT about every physical Z80 revision. The implementation uses the M2 T1 completion as its deterministic architectural commit boundary for both B decrement and sequential PC and makes no sub-T-state claim. Source: [floooh, Z80 instruction timing — DJNZ](https://floooh.github.io/2021/12/06/z80-instruction-timing.html#djnz-d).
 
 ## 3. Suspended state and snapshots
 
