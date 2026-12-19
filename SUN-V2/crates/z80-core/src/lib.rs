@@ -1628,6 +1628,7 @@ impl Z80 {
                     }
                     self.registers
                         .write_register8(Z80Register8::B, decremented_b);
+                    self.registers.pc = self.registers.pc.wrapping_add(1);
                 }
                 read.phase = MemoryReadPhase::T2;
             }
@@ -1859,10 +1860,9 @@ impl Z80 {
                             return Err(Z80Error::InvalidSnapshot);
                         }
                         let displacement = sample.value() as u8 as i8;
-                        let sequential_pc = self.registers.pc.wrapping_add(1);
+                        let sequential_pc = self.registers.pc;
                         let target_pc =
                             sequential_pc.wrapping_add(displacement as i16 as u16);
-                        self.registers.pc = sequential_pc;
                         if decremented_b == 0 {
                             self.execution = Execution::InstructionBoundary { opcode: 0x10 };
                         } else {
@@ -2786,17 +2786,20 @@ impl Z80 {
                         m1_transaction_id,
                         refresh_after_m1,
                     } => {
-                        state.address == snapshot.registers.pc
-                            && state.address == instruction_address.wrapping_add(1)
+                        state.address == instruction_address.wrapping_add(1)
                             && decremented_b == original_b.wrapping_sub(1)
                             && match state.phase {
                                 MemoryReadPhase::T1 => {
-                                    snapshot.registers.read_register8(Z80Register8::B) == original_b
+                                    snapshot.registers.pc == instruction_address.wrapping_add(1)
+                                        && snapshot.registers.read_register8(Z80Register8::B)
+                                            == original_b
                                 }
                                 MemoryReadPhase::T2
                                 | MemoryReadPhase::Wait
                                 | MemoryReadPhase::T3 => {
-                                    snapshot.registers.read_register8(Z80Register8::B) == decremented_b
+                                    snapshot.registers.pc == instruction_address.wrapping_add(2)
+                                        && snapshot.registers.read_register8(Z80Register8::B)
+                                            == decremented_b
                                 }
                                 MemoryReadPhase::T4 => false,
                             }
