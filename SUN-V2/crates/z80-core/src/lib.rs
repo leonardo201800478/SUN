@@ -9065,6 +9065,17 @@ mod tests {
                 Z80::restore(high_snapshot).unwrap().snapshot(),
                 high_snapshot
             );
+            let mut mutated_destination = high_snapshot;
+            match pair {
+                super::Z80StackRegisterPair::BC => mutated_destination.registers.bc ^= 1,
+                super::Z80StackRegisterPair::DE => mutated_destination.registers.de ^= 1,
+                super::Z80StackRegisterPair::HL => mutated_destination.registers.hl ^= 1,
+                super::Z80StackRegisterPair::AF => mutated_destination.registers.a ^= 1,
+            }
+            assert_eq!(
+                Z80::restore(mutated_destination),
+                Err(Z80Error::InvalidSnapshot)
+            );
             let mut malformed = high_snapshot;
             let Z80ExecutionSnapshot::MemoryRead(ref mut state) = malformed.execution else {
                 panic!("expected POP high read snapshot");
