@@ -2192,14 +2192,14 @@ mod tests {
             let terminal_before_internal = machine.bridge().adapter().snapshot().terminal_through;
 
             for phase in [
-                sun_z80_core::InternalTStatePhase::T5,
-                sun_z80_core::InternalTStatePhase::T6,
-                sun_z80_core::InternalTStatePhase::T7,
-                sun_z80_core::InternalTStatePhase::T8,
                 sun_z80_core::InternalTStatePhase::T9,
                 sun_z80_core::InternalTStatePhase::T10,
                 sun_z80_core::InternalTStatePhase::T11,
-            ] {
+                sun_z80_core::InternalTStatePhase::T12,
+                sun_z80_core::InternalTStatePhase::T13,
+                sun_z80_core::InternalTStatePhase::T14,
+                sun_z80_core::InternalTStatePhase::T15,
+            ] {{
                 assert_eq!(
                     machine.bridge().cpu().next_action().unwrap(),
                     Z80Action::InternalTState { opcode, phase }
