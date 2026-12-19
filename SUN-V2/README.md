@@ -1,3 +1,11 @@
+> **ATUALIZAÇÃO OPERACIONAL — 19/12/2026, após PR #1859:** PR #1859 reconciliou a documentação da baseline JR cc e foi MERGED no SHA `cc564a4779f2c259d576adbdd144eafa91ed5ba4`. CI pós-merge #50441577092 = SUCCESS nesse SHA; change-impact, documentation patch hygiene, R3 exact-source package e quality/unit aggregate = PASS. Jobs não aplicáveis ficaram SKIPPED e não foram contabilizados como PASS.
+>
+> **Z80 — PR #1860 OPEN, NÃO MERGED:** branch `feat/z80-djnz-20261219` propõe DJNZ (0x10), com M1=5T, M2=3T e M3=5T no caminho tomado, conforme ZiLOG UM008011-0816. Implementação candidata usa T5 para o quinto T de M1, M2 com WAIT normal e T9–T13 para M3. B decrementa uma vez em ambos os caminhos; F permanece inalterado. Snapshot v11. Nenhuma compatibilidade de gameplay ou conclusão de CPU é declarada. A mudança só será aceita após checks aplicáveis PASS no HEAD final da PR e validação pós-merge.
+>
+> **Base da PR #1860:** `main` = `cc564a4779f2c259d576adbdd144eafa91ed5ba4`. R5/Modelo F, execução serial, CHRONOS como autoridade temporal única, `BlockUnresolved`, UNKNOWNs e gates G0–G7 permanecem preservados. Nenhuma autorização nova de I/O ou decode SMS. SG-1000 continua posterior à estabilização SMS; ROM/BIOS não são versionadas. Esta nota registra o estado da PR, não sua integração.
+>
+---
+
 > **ATUALIZAÇÃO OPERACIONAL — 19/12/2026, pós-PR #1858:** baseline de `main` = `e1de84635271dc811e20330915ef2abb22022f4a`. PR #1858 (`JR cc`: JR NZ/Z/NC/C, opcodes 20/28/30/38) MERGED por squash nesse SHA. CI pós-merge #50390339398 = SUCCESS no SHA exato; status agregado `success`. Windows x64 quality/workspace (fmt, Clippy `-D warnings`, testes e Release), Linux A08-5 canonical tests e change-impact classification PASS. Jobs condicionais SKIPPED não foram contados como PASS. Auto-revisão técnica SOLO registrada na PR.
 >
 > **Z80 — cobertura atualizada:** `JR e` (0x18) e `JR cc` (0x20/0x28/0x30/0x38) implementados no `z80-core`, com displacement assinado, PC com wrapping, flags preservadas, WAIT na leitura do operando e continuação/snapshot/restore. `JR cc` não tomado termina após M1 + leitura do displacement (7T nominais); tomado mantém cinco T-states internos adicionais (12T nominais). Isso não declara CPU completa nem compatibilidade de gameplay.
