@@ -564,6 +564,79 @@ impl SmsMachine {
         self.step_tstate_internal(constraints, wait_input, false, false)
     }
 
+    pub fn step_instruction(
+        &mut self,
+        constraints: AdvanceConstraints,
+        wait_samples: &mut impl Iterator<Item = WaitSampleInput>,
+    ) -> Result<MachineInstructionOutcome, SmsMachineError> {
+        loop {
+            let action = self
+                .bridge
+                .cpu()
+                .next_action()
+                .map_err(|error| SmsMachineError::Bridge(BridgeError::Z80(error)))?;
+
+            if let Z80Action::InstructionBoundary { opcode } = action {
+                let acknowledged = self.acknowledge_instruction_boundary()?;
+                debug_assert_eq!(acknowledged, opcode);
+                return Ok(MachineInstructionOutcome::Completed {
+                    opcode: acknowledged,
+                });
+            }
+
+            let wait_required = matches!(
+                action,
+                Z80Action::M1(pins) if pins.wait_sample
+            ) || matches!(
+                action,
+                Z80Action::MemoryRead(pins) if pins.wait_sample
+            ) || matches!(
+                action,
+                Z80Action::MemoryWrite(pins) if pins.wait_sample
+            );
+            if wait_required && self.pending_wait_sample.is_none() {
+                self.pending_wait_sample = wait_samples.next();
+            }
+            let wait_input = if wait_required {
+                self.pending_wait_sample
+            } else {
+                None
+            };
+
+            match self.step_tstate(constraints, wait_input)? {
+                MachineStepOutcome::TStateCompleted { .. } => {
+                    // The observation is consumed only after the grant and
+                    // completion of the T-state that sampled it.
+                    if wait_required {
+                        self.pending_wait_sample = None;
+                    }
+                }
+                MachineStepOutcome::InstructionBoundary { opcode } => {
+                    let acknowledged = self.acknowledge_instruction_boundary()?;
+                    debug_assert_eq!(acknowledged, opcode);
+                    return Ok(MachineInstructionOutcome::Completed {
+                        opcode: acknowledged,
+                    });
+                }
+                stopped @ (MachineStepOutcome::StoppedAtHorizon { .. }
+                | MachineStepOutcome::StoppedAtBoundary { .. }
+                | MachineStepOutcome::StoppedAtEndpoint { .. }) => {
+                    // CHRONOS did not grant the T-state: retain the exact sample
+                    // for the next call, even if the caller's iterator is finite.
+                    return Ok(MachineInstructionOutcome::Stopped(stopped));
+                }
+                stopped => {
+                    // Fail-closed outcomes retain their existing semantics:
+                    // an invalid/unusable observation is not silently retried.
+                    if wait_required {
+                        self.pending_wait_sample = None;
+                    }
+                    return Ok(MachineInstructionOutcome::Stopped(stopped));
+                }
+            }
+        }
+    }
+
     fn step_tstate_internal(
         &mut self,
         constraints: AdvanceConstraints,
@@ -1034,6 +1107,15 @@ pub struct SmsCpuRunReport {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MachineInstructionOutcome {
+    Completed {
+        opcode: u8,
+    },
+    /// The instruction continuation is preserved for a later resume.
+    Stopped(MachineStepOutcome),
+}
+
 pub enum SmsMachineError {
     Bridge(BridgeError),
     MemoryCommit(TransactionError),
