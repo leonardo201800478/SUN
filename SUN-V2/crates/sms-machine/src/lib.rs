@@ -1130,7 +1130,7 @@ pub enum MachineInstructionOutcome {
     Stopped(MachineStepOutcome),
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SmsMachineError {
     Bridge(BridgeError),
     MemoryCommit(TransactionError),
