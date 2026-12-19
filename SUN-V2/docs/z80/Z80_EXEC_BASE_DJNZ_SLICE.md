@@ -1,6 +1,6 @@
 # Z80 base execution slice — DJNZ e (0x10)
 
-**Status:** implementation candidate on branch `feat/z80-djnz-20261219`; not merged.
+**Status:** MERGED via PR #1860 at `8debd398806d441474eba1053991b24af64159ca`; post-merge SUN V2 CI #50442908147 SUCCESS.
 **Scope:** only the unprefixed DJNZ opcode. No other relative-control-flow family or SMS I/O authorization is changed.
 
 ## 1. Authoritative behavior
