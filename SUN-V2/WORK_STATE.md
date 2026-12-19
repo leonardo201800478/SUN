@@ -2,7 +2,7 @@
 
 > **Validação diferencial SMS (19/12/2026):** protocolo operacional em [SMS_DIFFERENTIAL_VALIDATION_PROTOCOL.md](verification/SMS_DIFFERENTIAL_VALIDATION_PROTOCOL.md). A PR #1878 executa Mesen2, ares e Gearsystem 3.9.28 (não executa SUN); MAME foi retirado do caminho crítico após a compilação SMS-only exceder o limite operacional. Nenhum gate ou autorização de hardware é promovido.
 
-> **Validação diferencial SMS (19/12/2026):** protocolo operacional em [SMS_DIFFERENTIAL_VALIDATION_PROTOCOL.md](verification/SMS_DIFFERENTIAL_VALIDATION_PROTOCOL.md). A PR #1878 é preparação de referências, não validação do SUN; Gearsystem 3.9.28 é o terceiro oráculo via binário oficial pré-compilado; MAME foi retirado do caminho crítico após exceder o limite de compilação. Nenhum gate ou autorização de hardware é promovido.
+
 >
 > **Limite do snapshot VDP:** é um objeto tipado in-memory e device-local. Não é codec serializado, snapshot composto da máquina, ledger de efeitos, rollback externo ou prova de replay exactly-once. VDP-SNAP01 diferencial externo e replay composto máquina/barramento permanecem NOT IMPLEMENTED. Nenhum gate foi promovido; VDP I/O, commit edge 315-5124, clocks, renderer, H/V counters e gameplay continuam fora desta alteração.
 >
