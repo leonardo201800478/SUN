@@ -3,7 +3,8 @@
 **Date:** 2026-12-19
 **Baseline:** main `087cff9c6f42f9a13ce212f868407ba30cff2da1`
 **Scope:** SMS1 N02 acceptance boundary, Z80 MemoryWrite effects after CALL/RET and PUSH/POP integration, and current VDP/PSG clock evidence.
-**Disposition:** evidence audit only; no runtime code, registry entry, clock mapping, ROM or BIOS change.
+**Disposition:** evidence audit plus the test-only partial-effect regression integrated by PR #1869; no runtime behavior, registry entry, clock mapping, ROM or BIOS change.
+**Follow-up implementation baseline:** PR #1869 HEAD `4ad7c16931d01b627f5df4e02bee41fbcc954879`, merge SHA `3ead7195daae08c4c99923a7840a1850dafb71bd`; PR CI #50479180839 and post-merge CI #50479388438 SUCCESS.
 
 ## 1. Executive disposition
 
@@ -98,7 +99,7 @@ The SMS memory model declares:
 
 The writable path is limited to enabled system RAM addresses 0xC000–0xFFFB. Mapper/cartridge writes, ROM writes, disabled RAM and out-of-window writes remain blocked before grant. The read-only stepping API blocks writes.
 
-### 3.3 New stack-write coverage after PR #1866
+### 3.3 Stack-write coverage after PR #1866
 
 PR #1863 integrated CALL nn/RET. PR #1866 then integrated PUSH/POP BC/DE/HL/AF:
 
@@ -110,7 +111,19 @@ PR #1863 integrated CALL nn/RET. PR #1866 then integrated PUSH/POP BC/DE/HL/AF:
 
 This strengthens evidence for the existing RAM MemoryWrite/MemoryRead path. It does not authorize mapper/cartridge writes, VDP/PSG I/O, arbitrary memory targets or full-game execution.
 
-### 3.4 Remaining MemoryWrite UNKNOWNs
+### 3.4 FACT — adversarial partial-effect regression (PR #1869)
+
+PR #1869 added `call_keeps_committed_high_stack_write_when_low_target_is_unresolved` to `sun-sms-machine`. The test starts CALL `0x1234` with `SP=C001` under the explicit synthetic 1:1 test clock:
+
+- After 14 granted T-states, the high return byte `0x01` is committed to enabled system RAM at `C000`.
+- SP is now `BFFF`; the next low-byte write targets `BFFF`, outside the supported system-RAM window.
+- The next machine step returns `BlockUnresolved(MemoryWriteTargetUnresolved)` before another T-state is granted.
+- The committed `C000` value, PC, SP and machine time remain unchanged after the block.
+- The adapter has no pending key, terminal-through remains 3, the committed effect ID remains 4, and reversibility remains `EffectReversibility::Unknown`.
+
+The test is test-only and changes no production semantics. It establishes the current software-visible partial-progress behavior; it does not establish a physical RAM acceptance edge, rollback semantics, a two-byte atomic stack transaction, or gameplay compatibility. PR #1869 HEAD `4ad7c16931d01b627f5df4e02bee41fbcc954879` passed SUN V2 CI #50479180839; merge SHA `3ead7195daae08c4c99923a7840a1850dafb71bd` passed post-merge CI #50479388438.
+
+### 3.5 Remaining MemoryWrite UNKNOWNs
 
 - Physical RAM acceptance edge and electrical WR timing are not inferred from the software boundary.
 - Reversibility/rollback remains UNKNOWN.
