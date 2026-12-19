@@ -7,6 +7,7 @@ on:
       - "SUN-V2/tools/vdp-reference/build_sms1_vdp_diag.py"
       - "SUN-V2/tools/vdp-reference/test_build_sms1_vdp_diag.py"
       - "SUN-V2/tools/vdp-reference/run_mesen2_vdp_readback.py"
+      - "SUN-V2/tools/vdp-reference/run_mame_vdp_readback.py"
       - "SUN-V2/tools/vdp-reference/instrument_ares_vdp_io.py"
       - "SUN-V2/tools/vdp-reference/instrument_mesen2_vdp_state.py"
       - "SUN-V2/tools/vdp-reference/instrument_mame_vdp_state.py"
@@ -43,6 +44,7 @@ jobs:
           python -m unittest discover -s SUN-V2/tools/vdp-reference -p "test_build_sms1_vdp_diag.py" -v
           python -m py_compile \
             SUN-V2/tools/vdp-reference/run_mesen2_vdp_readback.py \
+            SUN-V2/tools/vdp-reference/run_mame_vdp_readback.py \
             SUN-V2/tools/vdp-reference/instrument_mesen2_vdp_state.py \
             SUN-V2/tools/vdp-reference/instrument_mame_vdp_state.py
 
@@ -340,10 +342,102 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  mame-runtime:
+    name: Pinned MAME SMS1 instrumented VDP runtime
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - name: Checkout SUN harness at exact PR SHA
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Validate MAME runner and fixture generator
+        run: |
+          python -m unittest discover -s SUN-V2/tools/vdp-reference -p "test_build_sms1_vdp_diag.py" -v
+          python -m py_compile \
+            SUN-V2/tools/vdp-reference/run_mame_vdp_readback.py \
+            SUN-V2/tools/vdp-reference/instrument_mame_vdp_state.py
+
+      - name: Install pinned MAME build and runtime dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config python3 \
+            libsdl2-dev libfontconfig1-dev libpulse-dev libasound2-dev \
+            libx11-dev libxinerama-dev libxcursor-dev libxi-dev libxrandr-dev \
+            libxext-dev libxrender-dev libxfixes-dev libxkbcommon-dev \
+            libwayland-dev libgbm-dev libdrm-dev libgl-dev libegl-dev \
+            libexpat1-dev libflac-dev libvorbis-dev libjpeg-dev libzstd-dev \
+            liblzma-dev libsqlite3-dev libportmidi-dev libpugixml-dev \
+            libutf8proc-dev
+
+      - name: Checkout exact MAME source and instrument SMS1 VDP
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --filter=blob:none --no-checkout https://github.com/mamedev/mame.git "$RUNNER_TEMP/mame"
+          git -C "$RUNNER_TEMP/mame" fetch --filter=blob:none origin 20d278a27f121c8ef0ca561622267775fa9cab9d
+          git -C "$RUNNER_TEMP/mame" checkout --detach 20d278a27f121c8ef0ca561622267775fa9cab9d
+          test "$(git -C "$RUNNER_TEMP/mame" rev-parse HEAD)" = "20d278a27f121c8ef0ca561622267775fa9cab9d"
+          python SUN-V2/tools/vdp-reference/instrument_mame_vdp_state.py --source-root "$RUNNER_TEMP/mame"
+          git -C "$RUNNER_TEMP/mame" diff --check
+
+      - name: Build only the pinned SMS1 driver and 315-5124 VDP
+        shell: bash
+        run: |
+          set -euo pipefail
+          make -C "$RUNNER_TEMP/mame" -j2 \
+            SUBTARGET=sun_sms \
+            SOURCES=src/mame/sega/sms.cpp,src/devices/video/315_5124.cpp \
+            REGENIE=1 NO_OPENGL=1 NO_USE_PORTAUDIO=1 NO_USE_PULSEAUDIO=1
+          binary="$(find "$RUNNER_TEMP/mame/build" -type f -name mame_sun_sms -perm -111 -print -quit)"
+          test -n "$binary"
+          mkdir -p "$RUNNER_TEMP/mame-runtime"
+          cp "$binary" "$RUNNER_TEMP/mame-runtime/mame_sun_sms"
+          chmod +x "$RUNNER_TEMP/mame-runtime/mame_sun_sms"
+          "$RUNNER_TEMP/mame-runtime/mame_sun_sms" -version
+          sha256sum "$RUNNER_TEMP/mame-runtime/mame_sun_sms" | tee "$RUNNER_TEMP/mame-runtime/BINARY_SHA256.txt"
+          printf 'source_commit=20d278a27f121c8ef0ca561622267775fa9cab9d\ninstrument_script_sha256=%s\n' \
+            "$(sha256sum SUN-V2/tools/vdp-reference/instrument_mame_vdp_state.py | awk '{print $1}')" \
+            > "$RUNNER_TEMP/mame-runtime/BUILD_IDENTITY.txt"
+
+      - name: Run W03/W04/W05-corresponding SMS1 VDP fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -u SUN-V2/tools/vdp-reference/run_mame_vdp_readback.py \
+            --binary "$RUNNER_TEMP/mame-runtime/mame_sun_sms" \
+            --output-dir "$RUNNER_TEMP/mame-vdp"
+
+      - name: Upload instrumented MAME SMS1 binary identity
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reference-mame-sms1-instrumented-linux-x64-20d278a27f121c8ef0ca561622267775fa9cab9d
+          path: |
+            ${{ runner.temp }}/mame-runtime/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload MAME VDP readback and internal traces
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: r4-n02-mame-vdp-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ${{ runner.temp }}/mame-vdp/*
+          if-no-files-found: error
+          retention-days: 30
+
   compare:
     name: Compare exact-ROM software-visible VDP readback
     runs-on: ubuntu-22.04
-    needs: [mesen2, ares, mame-source-instrumentation]
+    needs: [mesen2, ares, mame-source-instrumentation, mame-runtime]
     steps:
       - name: Checkout SUN harness
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -368,11 +462,18 @@ jobs:
           name: r4-n02-ares-vdp-${{ github.event.pull_request.head.sha || github.sha }}
           path: ${{ runner.temp }}/ares-vdp
 
+      - name: Download MAME readback
+        uses: actions/download-artifact@v4
+        with:
+          name: r4-n02-mame-vdp-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ${{ runner.temp }}/mame-vdp
+
       - name: Compare exact-ROM readback values
         run: |
           python SUN-V2/tools/vdp-reference/compare_vdp_readback.py \
             --mesen2-dir "$RUNNER_TEMP/mesen2-vdp" \
             --ares-dir "$RUNNER_TEMP/ares-vdp" \
+            --mame-dir "$RUNNER_TEMP/mame-vdp" \
             --output "$RUNNER_TEMP/vdp-readback-comparison.json"
 
       - name: Upload VDP comparison report
