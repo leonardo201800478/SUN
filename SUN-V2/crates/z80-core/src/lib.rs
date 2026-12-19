@@ -5922,6 +5922,233 @@ mod tests {
     }
 
     #[test]
+    fn djnz_decrements_b_preserves_flags_and_uses_documented_m_cycle_timing() {
+        for original_b in [0x00_u8, 0x01, 0x02, 0xFF] {
+            for (instruction_address, displacement) in
+                [(0x1000_u16, 0xFE_u8), (0xFFFE_u16, 0x02_u8)]
+            {
+                let initial_flags = 0xD7;
+                let initial = Z80Registers {
+                    pc: instruction_address,
+                    r: 0x80,
+                    a: 0x5A,
+                    bc: (u16::from(original_b) << 8) | 0x34,
+                    de: 0x1234,
+                    hl: 0xBEEF,
+                    sp: 0xD000,
+                    ..Z80Registers::default()
+                };
+                let mut cpu = Z80::new_with_architectural_state(
+                    initial,
+                    Z80ArchitecturalState {
+                        f: initial_flags,
+                        ..Z80ArchitecturalState::synthetic_zeroed()
+                    },
+                );
+                let m1_id = cpu.begin_instruction().unwrap();
+                let mut elapsed_tstates = 0;
+                cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+                elapsed_tstates += 1;
+                cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
+                    .unwrap();
+                elapsed_tstates += 1;
+                cpu.complete_m1_tstate(opcode(m1_id, 0x10)).unwrap();
+                elapsed_tstates += 1;
+                cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+                elapsed_tstates += 1;
+
+                assert_eq!(
+                    cpu.next_action(),
+                    Ok(Z80Action::InternalTState {
+                        opcode: 0x10,
+                        phase: InternalTStatePhase::T5,
+                    })
+                );
+                let pre_read = cpu.snapshot();
+                assert_eq!(Z80::restore(pre_read).unwrap().snapshot(), pre_read);
+                let mut malformed_pre_read = pre_read;
+                if let Z80ExecutionSnapshot::DjnzPreRead(mut state) =
+                    malformed_pre_read.execution
+                {
+                    state.decremented_b ^= 1;
+                    malformed_pre_read.execution = Z80ExecutionSnapshot::DjnzPreRead(state);
+                } else {
+                    panic!("expected DJNZ pre-read snapshot");
+                }
+                assert_eq!(
+                    Z80::restore(malformed_pre_read),
+                    Err(Z80Error::InvalidSnapshot)
+                );
+
+                cpu.complete_internal_tstate(Z80TStateInput::default())
+                    .unwrap();
+                elapsed_tstates += 1;
+                let decremented_b = original_b.wrapping_sub(1);
+                assert_eq!(cpu.registers().bc >> 8, u16::from(decremented_b));
+                let operand_id = match cpu.next_action().unwrap() {
+                    Z80Action::MemoryRead(pins) => {
+                        assert_eq!(pins.address, instruction_address.wrapping_add(1));
+                        pins.transaction_id
+                    }
+                    other => panic!("expected DJNZ displacement read, got {other:?}"),
+                };
+                let pending_operand = cpu.snapshot();
+                assert_eq!(
+                    Z80::restore(pending_operand).unwrap().snapshot(),
+                    pending_operand
+                );
+                let mut malformed_operand = pending_operand;
+                malformed_operand.registers.bc ^= 0x0100;
+                assert_eq!(
+                    Z80::restore(malformed_operand),
+                    Err(Z80Error::InvalidSnapshot)
+                );
+
+                cpu.complete_memory_read_tstate(Z80TStateInput::default())
+                    .unwrap();
+                elapsed_tstates += 1;
+                cpu.complete_memory_read_tstate(wait(
+                    operand_id,
+                    0,
+                    WaitBoundary::T2Falling,
+                    false,
+                ))
+                .unwrap();
+                elapsed_tstates += 1;
+                cpu.complete_memory_read_tstate(memory(operand_id, displacement))
+                    .unwrap();
+                elapsed_tstates += 1;
+
+                let sequential_pc = instruction_address.wrapping_add(2);
+                let expected_target =
+                    sequential_pc.wrapping_add((displacement as i8) as i16 as u16);
+                let taken = decremented_b != 0;
+                if taken {
+                    for phase in [
+                        InternalTStatePhase::T9,
+                        InternalTStatePhase::T10,
+                        InternalTStatePhase::T11,
+                        InternalTStatePhase::T12,
+                        InternalTStatePhase::T13,
+                    ] {
+                        let snapshot = cpu.snapshot();
+                        assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
+                        assert_eq!(
+                            cpu.next_action(),
+                            Ok(Z80Action::InternalTState {
+                                opcode: 0x10,
+                                phase,
+                            })
+                        );
+                        if phase == InternalTStatePhase::T9 {
+                            let mut malformed_taken = snapshot;
+                            if let Z80ExecutionSnapshot::DjnzTaken(mut state) =
+                                malformed_taken.execution
+                            {
+                                state.target_pc ^= 1;
+                                malformed_taken.execution =
+                                    Z80ExecutionSnapshot::DjnzTaken(state);
+                            } else {
+                                panic!("expected DJNZ taken snapshot");
+                            }
+                            assert_eq!(
+                                Z80::restore(malformed_taken),
+                                Err(Z80Error::InvalidSnapshot)
+                            );
+                        }
+                        cpu.complete_internal_tstate(Z80TStateInput::default())
+                            .unwrap();
+                        elapsed_tstates += 1;
+                    }
+                    assert_eq!(cpu.registers().pc, expected_target);
+                    assert_eq!(elapsed_tstates, 13);
+                } else {
+                    assert_eq!(cpu.registers().pc, sequential_pc);
+                    assert_eq!(elapsed_tstates, 8);
+                }
+
+                assert_eq!(cpu.registers().bc >> 8, u16::from(decremented_b));
+                assert_eq!(cpu.registers().bc as u8, initial.bc as u8);
+                assert_eq!(cpu.registers().a, initial.a);
+                assert_eq!(cpu.registers().de, initial.de);
+                assert_eq!(cpu.registers().hl, initial.hl);
+                assert_eq!(cpu.registers().sp, initial.sp);
+                assert_eq!(cpu.registers().r, 0x81);
+                assert_eq!(cpu.architectural_state().f, initial_flags);
+                assert_eq!(
+                    cpu.next_action(),
+                    Ok(Z80Action::InstructionBoundary { opcode: 0x10 })
+                );
+                let boundary = cpu.snapshot();
+                assert_eq!(Z80::restore(boundary).unwrap().snapshot(), boundary);
+                assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0x10));
+            }
+        }
+    }
+
+    #[test]
+    fn djnz_displacement_wait_is_resumable_without_repeating_b_decrement() {
+        let initial_flags = 0xA5;
+        let mut cpu = Z80::new_with_architectural_state(
+            Z80Registers {
+                pc: 0x2000,
+                r: 0x80,
+                bc: 0x0207,
+                ..Z80Registers::default()
+            },
+            Z80ArchitecturalState {
+                f: initial_flags,
+                ..Z80ArchitecturalState::synthetic_zeroed()
+            },
+        );
+        let m1_id = cpu.begin_instruction().unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
+        cpu.complete_m1_tstate(opcode(m1_id, 0x10)).unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        let pre_read = cpu.snapshot();
+        cpu.complete_internal_tstate(Z80TStateInput::default())
+            .unwrap();
+        let operand_id = match cpu.next_action().unwrap() {
+            Z80Action::MemoryRead(pins) => pins.transaction_id,
+            other => panic!("expected DJNZ displacement read, got {other:?}"),
+        };
+        assert_eq!(cpu.registers().bc >> 8, 1);
+        cpu.complete_memory_read_tstate(Z80TStateInput::default())
+            .unwrap();
+        cpu.complete_memory_read_tstate(wait(
+            operand_id,
+            0,
+            WaitBoundary::T2Falling,
+            true,
+        ))
+        .unwrap();
+        let waiting = cpu.snapshot();
+        assert_eq!(Z80::restore(waiting).unwrap().snapshot(), waiting);
+        cpu.complete_memory_read_tstate(wait(
+            operand_id,
+            1,
+            WaitBoundary::TwFalling,
+            false,
+        ))
+        .unwrap();
+        cpu.complete_memory_read_tstate(memory(operand_id, 0xFC)).unwrap();
+        assert_eq!(cpu.registers().bc >> 8, 1);
+        assert_eq!(cpu.architectural_state().f, initial_flags);
+        assert_eq!(
+            cpu.next_action(),
+            Ok(Z80Action::InternalTState {
+                opcode: 0x10,
+                phase: InternalTStatePhase::T9,
+            })
+        );
+        let resumed = Z80::restore(cpu.snapshot()).unwrap();
+        assert_eq!(resumed.snapshot(), cpu.snapshot());
+        assert_eq!(Z80::restore(pre_read).unwrap().snapshot(), pre_read);
+    }
+
+    #[test]
     fn jr_cc_uses_z_and_c_flags_with_taken_and_not_taken_timing_and_restore() {
         let cases = [
             (0x20, 0x00, true),  // JR NZ, Z clear
