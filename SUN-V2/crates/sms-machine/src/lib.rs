@@ -255,6 +255,8 @@ pub struct SmsMachine {
     vdp: SmsVdp,
     psg: SmsPsg,
     active_instruction_id: Option<u64>,
+    // Keep the exact WAIT observation until CHRONOS grants its sampling T-state.
+    pending_wait_sample: Option<WaitSampleInput>,
     wait_sample_cursor: Option<WaitSampleCursor>,
     #[cfg(test)]
     io_commit_authorization: Option<IoCommitAuthorization>,
@@ -314,6 +316,7 @@ impl SmsMachine {
             vdp,
             psg,
             active_instruction_id: None,
+            pending_wait_sample: None,
             wait_sample_cursor: None,
             #[cfg(test)]
             io_commit_authorization: None,
@@ -458,17 +461,25 @@ impl SmsMachine {
                 ));
             }
 
-            let wait_input = match action {
-                Z80Action::M1(pins) if pins.wait_sample => wait_sample_provider(action),
-                Z80Action::MemoryRead(pins) if pins.wait_sample => wait_sample_provider(action),
-                Z80Action::MemoryWrite(pins) if pins.wait_sample => wait_sample_provider(action),
-                // Production I/O remains BlockUnresolved before any WAIT sample
-                // or device grant is accepted.
-                _ => None,
+            let wait_required = matches!(action, Z80Action::M1(pins) if pins.wait_sample)
+                || matches!(action, Z80Action::MemoryRead(pins) if pins.wait_sample)
+                || matches!(action, Z80Action::MemoryWrite(pins) if pins.wait_sample);
+            if wait_required && self.pending_wait_sample.is_none() {
+                self.pending_wait_sample = wait_sample_provider(action);
+            }
+            let wait_input = if wait_required {
+                self.pending_wait_sample
+            } else {
+                None
             };
 
             match self.step_tstate(constraints, wait_input)? {
                 MachineStepOutcome::TStateCompleted { .. } => {
+                    // Consume the sample only after the corresponding T-state
+                    // has actually completed under CHRONOS.
+                    if wait_required {
+                        self.pending_wait_sample = None;
+                    }
                     tstates_completed += 1;
                 }
                 MachineStepOutcome::InstructionBoundary { .. } => {
@@ -511,6 +522,11 @@ impl SmsMachine {
                     ));
                 }
                 MachineStepOutcome::BlockUnresolved { reason } => {
+                    // A fail-closed result is terminal for this attempt; do not
+                    // silently retry an invalid or unusable WAIT observation.
+                    if wait_required {
+                        self.pending_wait_sample = None;
+                    }
                     return Ok(finish(
                         self,
                         tstates_completed,
@@ -3799,5 +3815,86 @@ mod tests {
         ));
         assert_eq!(machine.vdp().snapshot(), before_vdp);
         assert_eq!(machine.psg().snapshot(), before_psg);
+    }    
+    #[test]
+    fn cpu_run_loop_preserves_wait_sample_when_horizon_stops_at_m1_t2() {
+        use std::cell::Cell;
+
+        let rom = vec![0x00; 0x2000];
+        let mut machine = synthetic_machine_with(rom, 0, Z80Registers::default());
+        let supplied = Cell::new(0usize);
+        let wait_sample_provider = |_: Z80Action| {
+            let index = supplied.get();
+            supplied.set(index + 1);
+            Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            })
+        };
+
+        let first = machine
+            .run_cpu_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(1)),
+                64,
+                wait_sample_provider,
+            )
+            .unwrap();
+        assert!(matches!(
+            first.stop_reason,
+            SmsCpuRunStopReason::SafeHorizonReached { at }
+                if at == MachineTime::from_ticks(1)
+        ));
+        assert!(matches!(
+            machine.bridge().cpu().next_action().unwrap(),
+            Z80Action::M1(pins) if pins.phase == M1Phase::T2 && pins.wait_sample
+        ));
+        assert_eq!(supplied.get(), 1);
+        assert_eq!(
+            machine.pending_wait_sample,
+            Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            })
+        );
+
+        // Resume through the pending sample: the callback must not be invoked
+        // again for the same M1 T2 observation.
+        let second = machine
+            .run_cpu_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(2)),
+                64,
+                wait_sample_provider,
+            )
+            .unwrap();
+        assert!(matches!(
+            second.stop_reason,
+            SmsCpuRunStopReason::SafeHorizonReached { at }
+                if at == MachineTime::from_ticks(2)
+        ));
+        assert_eq!(supplied.get(), 1);
+        assert_eq!(machine.pending_wait_sample, None);
+
+        // The next instruction obtains a fresh observation, exactly once.
+        let third = machine
+            .run_cpu_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(5)),
+                64,
+                wait_sample_provider,
+            )
+            .unwrap();
+        assert!(matches!(
+            third.stop_reason,
+            SmsCpuRunStopReason::SafeHorizonReached { at }
+                if at == MachineTime::from_ticks(5)
+        ));
+        assert_eq!(supplied.get(), 2);
+        assert_eq!(
+            machine.pending_wait_sample,
+            Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            })
+        );
     }
+
 }
