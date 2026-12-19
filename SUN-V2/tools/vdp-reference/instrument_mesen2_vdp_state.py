@@ -96,6 +96,9 @@ void sunVdpTrace(
             _state.AddressReg, _state.CodeReg, _state.VramBuffer,
             static_cast<unsigned>(_writePending), _readPending, port, value, 0);
 \t}
+    sunVdpTrace("io_write.exit", _state.Cycle, _state.Scanline,
+        _state.AddressReg, _state.CodeReg, _state.VramBuffer,
+        static_cast<unsigned>(_writePending), _readPending, port, value, 0);
 }
 """,
     )
