@@ -4,9 +4,10 @@
 //!
 //! This increment owns immutable machine identity and composes the existing
 //! CHRONOS/Z80 bridge, memory, VDP, and PSG state cores. Its stepping API is
-//! limited to M1 opcode fetches, memory reads, and explicitly bounded system
-//! RAM writes. Production SMS I/O, VDP/PSG advancement, and executable/game-
-//! compatible runtime claims remain blocked or deferred. Unit tests exercise
+//! limited to M1 opcode fetches, memory reads, CPU-local internal T-states,
+//! and explicitly bounded system-RAM writes. Production SMS I/O, VDP/PSG
+//! advancement, and executable/game-compatible runtime claims remain blocked
+//! or deferred. Unit tests exercise
 //! the bounded six-write N02 OUT (C),r fixture with one-use tokens; it is
 //! compiled out of production builds.
 
@@ -367,8 +368,9 @@ impl SmsMachine {
 
     /// Execute a supported Z80 T-state through the existing CHRONOS bridge.
     ///
-    /// M1 opcode fetches and memory reads are sampled from SmsMemory. Writes are
-    /// accepted only for enabled system RAM addresses C000-FFFB; mapper/cartridge
+    /// M1 opcode fetches and memory reads are sampled from SmsMemory; CPU-local
+    /// internal T-states advance through CHRONOS without a bus transaction. Writes
+    /// are accepted only for enabled system RAM addresses C000-FFFB; mapper/cartridge
     /// writes and production I/O operations remain BlockUnresolved. The
     /// unit-test-only PSG fixture path is compiled out of normal builds. The
     /// memory-write ledger keeps reversibility UNKNOWN; no cancel/snapshot path
