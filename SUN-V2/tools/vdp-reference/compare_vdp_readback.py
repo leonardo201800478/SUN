@@ -62,8 +62,8 @@ def main() -> int:
                 issues.append(f"{name}: ROM SHA differs from Mesen2")
             if reference.get("manifest_events") != mesen.get("manifest_events"):
                 issues.append(f"{name}: ROM event manifest differs from Mesen2")
-            if name == "Mesen2" and not reference.get("binary_sha256"):
-                issues.append("Mesen2: executable SHA-256 is missing")
+            if name in ("Mesen2", "ares") and not reference.get("binary_sha256"):
+                issues.append(f"{name}: executable SHA-256 is missing")
             if name == "Gearsystem" and not reference.get("reference", {}).get("binary_sha256"):
                 issues.append("Gearsystem: executable SHA-256 is missing")
 
