@@ -1336,7 +1336,7 @@ impl Z80 {
                         transaction_id: m1.transaction_id,
                         instruction_address: m1.address,
                         opcode,
-                        register_pair: Z80RegisterPair::BC,
+                        register_pair: Z80RegisterPair::SP,
                         original_value: self.registers.sp,
                         source_value: None,
                         result: value,
@@ -3053,7 +3053,7 @@ impl Z80 {
                     || state.transaction_id.checked_add(2) != Some(self.next_transaction_id)
                     || self.registers.pc != state.instruction_address.wrapping_add(1)
                     || self.registers.sp != state.original_value
-                    || state.register_pair != Z80RegisterPair::BC
+                    || state.register_pair != Z80RegisterPair::SP
                     || state.source_value.is_some()
                     || state.result
                         != stack_pair_value(self.registers, self.architectural_state.f, pair)
@@ -3856,7 +3856,7 @@ impl Z80 {
                 };
                 let push_valid = if let Some(pair) = stack_push_pair(state.opcode) {
                     state.phase == InternalTStatePhase::T5
-                        && state.register_pair == Z80RegisterPair::BC
+                        && state.register_pair == Z80RegisterPair::SP
                         && state.original_value == snapshot.registers.sp
                         && state.source_value.is_none()
                         && state.result
