@@ -2737,8 +2737,6 @@ impl Z80 {
                             || self.registers.pc != return_pc
                             || self.architectural_state.f != previous_flags
                             || self.registers.r != refresh_after_m1
-                            || u16::from_le_bytes([target_low, target_high])
-                                == return_pc
                             || m1_transaction_id.checked_add(3) != Some(write.transaction_id)
                             || m1_transaction_id.checked_add(4)
                                 != Some(self.next_transaction_id)
@@ -2787,7 +2785,6 @@ impl Z80 {
                             || self.registers.pc != return_pc
                             || self.architectural_state.f != previous_flags
                             || self.registers.r != refresh_after_m1
-                            || target_pc == return_pc
                             || m1_transaction_id.checked_add(4) != Some(write.transaction_id)
                             || m1_transaction_id.checked_add(5)
                                 != Some(self.next_transaction_id)
