@@ -1,6 +1,6 @@
 # SUN V2 — Z80 Core
 
-Fatia executável atual: fetch M1, NOP, LD r,r' (49 opcodes entre A/B/C/D/E/H/L, incluindo r=r'), LD r,n (A/B/C/D/E/H/L), LD rr,nn (BC/DE/HL/SP), LD (HL),n, LD (HL),r (B/C/D/E/H/L/A), LD r,(HL) (B/C/D/E/H/L/A), LD A,(BC/DE/HL), LD (BC/DE/HL),A, LD HL,(nn), LD (nn),HL, LD A,(nn), LD (nn),A, JP nn, JP cc,nn, JP (HL), JR e, JR cc (NZ/Z/NC/C), DJNZ, CALL nn, RET, PUSH/POP BC/DE/HL/AF, IN A,(n), OUT (n),A e OUT (C),r (B/C/D/E/H/L/A), ALU-8 register-source, immediate e fonte (HL) (ADD/ADC/SUB/SBC/AND/XOR/OR/CP), INC/DEC em registradores de 8 bits, (HL) e pares BC/DE/HL/SP, e ADD HL,ss. Oito opcodes INC/DEC ss usam duas obrigações internas após M1, totalizando seis T-states. HALT 0x76, CALL cc/RET cc, RST, IX/IY indexados e demais famílias ainda não implementadas continuam fora da cobertura.
+Fatia executável atual: fetch M1, NOP, LD r,r' (49 opcodes entre A/B/C/D/E/H/L, incluindo r=r'), LD r,n (A/B/C/D/E/H/L), LD rr,nn (BC/DE/HL/SP), LD (HL),n, LD (HL),r (B/C/D/E/H/L/A), LD r,(HL) (B/C/D/E/H/L/A), LD A,(BC/DE/HL), LD (BC/DE/HL),A, LD HL,(nn), LD (nn),HL, LD A,(nn), LD (nn),A, JP nn, JP cc,nn, JP (HL), JR e, JR cc (NZ/Z/NC/C), DJNZ, CALL nn, RET, PUSH/POP BC/DE/HL/AF, ADC/SBC HL,ss, IN A,(n), OUT (n),A e OUT (C),r (B/C/D/E/H/L/A), ALU-8 register-source, immediate e fonte (HL) (ADD/ADC/SUB/SBC/AND/XOR/OR/CP), INC/DEC em registradores de 8 bits, (HL) e pares BC/DE/HL/SP, e ADD HL,ss. Oito opcodes INC/DEC ss usam duas obrigações internas após M1, totalizando seis T-states. HALT 0x76, CALL cc/RET cc, RST, IX/IY indexados e demais famílias ainda não implementadas continuam fora da cobertura.
 
 ## Ownership temporal
 
@@ -59,7 +59,7 @@ DJNZ (0x10) decrementa B em ambos os caminhos e preserva F. Conforme ZiLOG UM008
 - CALL nn executa cinco M-cycles / 17 T-states: M1=4, leitura do endereço baixo=3, leitura do endereço alto=4, escrita do byte alto do PC de retorno=3 e escrita do byte baixo=3. O quarto T-state da leitura do endereço alto é representado como continuação sem transação de barramento; não afirma pinos ativos nesse T-state.
 - CALL lê o destino em little-endian e empilha o PC sequencial (endereço da instrução + 3), primeiro byte alto em SP-1 e depois byte baixo em SP-2. SP é decrementado nas fronteiras de transação que iniciam cada escrita; isso é a fronteira determinística do modelo, não uma edge elétrica alegada.
 - RET executa três M-cycles / 10 T-states (4,3,3), lê byte baixo em [SP], byte alto em [SP+1], incrementa SP após cada amostragem T3 e forma PC em little-endian.
-- CALL/RET preservam F e incrementam R somente no M1. WAIT nas leituras/escritas permanece suspensível; snapshots v13 validam endereço, payload, SP, PC, flags, R e IDs das continuações. Versões 1–12 são rejeitadas sem migração.
+- CALL/RET preservam F e incrementam R somente no M1. WAIT nas leituras/escritas permanece suspensível; snapshots v13 validam endereço, payload, SP, PC, flags, R e IDs das continuações. Versões 1–13 são rejeitadas sem migração.
 - A integração `sms-machine` executa CALL→RET sobre RAM de sistema (`CFFF/CFFE`) através do bridge CHRONOS e do adapter; não habilita mapper writes ou I/O.
 - Evidência de temporização e semântica: ZiLOG UM008001-1000, seções `CALL nn` e `RET` ([manual oficial](https://www.zilog.com/docs/z80/z80cpu_um.pdf)). A fronteira SP/commit usada pelo modelo é explicitamente uma convenção de software compatível com a ordem documentada, não uma afirmação de edge física.
 - WZ/MEMPTR e comportamento de interrupção entre ciclos permanecem UNKNOWN / fora de escopo. CALL cc, RET cc, RST e HALT não são implementados.
@@ -74,6 +74,17 @@ DJNZ (0x10) decrementa B em ambos os caminhos e preserva F. Conforme ZiLOG UM008
 - SP usa wrapping de 16 bits. WAIT e snapshot/restore são preservados em T5, ambas as escritas e ambas as leituras; snapshots v13 validam par, payload, SP, endereço, PC/R, flags e IDs. Versões 1–12 são rejeitadas sem migração.
 - A integração SMS exercita PUSH BC seguido de POP DE pela RAM de sistema e CHRONOS, sem habilitar I/O ou mapper.
 - Evidência e limites: [Z80_EXEC_BASE_PUSH_POP_SLICE.md](../../docs/z80/Z80_EXEC_BASE_PUSH_POP_SLICE.md). O T5 de PUSH é decomposição de software, não afirmação de pinagem/edge física.
+
+
+## Z80-EXEC-ED — ADC/SBC HL,ss
+
+- Implementados ED 4A/5A/6A/7A (ADC HL,BC/DE/HL/SP) e ED 42/52/62/72 (SBC HL,BC/DE/HL/SP).
+- FACT: 15 T-states, quatro M-cycles (4,4,4,3); flags documentadas S/Z/H/PV/N/C.
+- Modelo: dois M1 (8T) mais sete T-states internos T9–T15; HL e flags são publicados na fronteira final T15.
+- F3/F5 são preservados deterministicamente; comportamento físico permanece UNKNOWN. WZ/MEMPTR e edge físico de commit não são inferidos.
+- Snapshot v14 valida pair/source, HL original, resultado, flags, PC/R e transaction IDs em todas as fases internas. Versões 1–13 são rejeitadas sem migração.
+- WAIT nos M1 usa o caminho existente. Integração SMS/CHRONOS valida 15T, dois fetches e terminalidade do adapter.
+- Evidência e limites: [Z80_EXEC_ED_ADC_SBC_HL_SLICE.md](../../docs/z80/Z80_EXEC_ED_ADC_SBC_HL_SLICE.md).
 
 ## Limitações
 
