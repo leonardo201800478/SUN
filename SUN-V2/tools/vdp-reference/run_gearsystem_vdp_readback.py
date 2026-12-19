@@ -367,10 +367,14 @@ def run_once(binary: Path, output_dir: Path, builder, scenario: str, run_index: 
             media_info = unpack_result(client.call("get_media_info", {})) if "get_media_info" in client.tool_map else media
             vdp_status = unpack_result(client.call("get_vdp_status", {})) if "get_vdp_status" in client.tool_map else None
             trace_lines = trace.get("lines", []) if isinstance(trace, dict) else trace if isinstance(trace, list) else []
-            trace_available = bool(
-                trace_lines
-                or (isinstance(trace, dict) and (trace.get("count", 0) or trace.get("total_logged", 0)))
+            trace_count = (
+                int(trace.get("count", len(trace_lines)))
+                if isinstance(trace, dict)
+                else len(trace_lines)
             )
+            trace_available = bool(trace_count > 0 and not (
+                isinstance(trace, dict) and trace.get("capture_error")
+            ))
             result = {
                 "status": "CAPTURED",
                 "classification": "OBSERVATION — Gearsystem software-visible readback",
@@ -393,6 +397,7 @@ def run_once(binary: Path, output_dir: Path, builder, scenario: str, run_index: 
                     for stage in manifest["expected_readback_stages"]
                 ] if manifest["expected_readback_stages"] else [],
                 "state_trace_structure_reproducible": trace_available,
+                "trace_entry_count": trace_count,
                 "trace_capture": {
                     "start": trace_start,
                     "result": trace,
@@ -414,11 +419,15 @@ def run_once(binary: Path, output_dir: Path, builder, scenario: str, run_index: 
 def run_scenario(binary: Path, output_dir: Path, builder, scenario: str) -> dict[str, Any]:
     runs = [run_once(binary, output_dir, builder, scenario, index) for index in range(1, 4)]
     baseline = runs[0]
+    if not baseline["state_trace_structure_reproducible"]:
+        raise RuntimeError(f"{scenario}: Gearsystem native VDP trace returned no entries")
     for index, current in enumerate(runs[1:], start=2):
         if current["rom_sha256"] != baseline["rom_sha256"]:
             raise RuntimeError(f"{scenario}: ROM SHA changed on cold start {index}")
         if current["read_values_all"] != baseline["read_values_all"]:
             raise RuntimeError(f"{scenario}: Gearsystem readback changed on cold start {index}")
+        if current["trace_entry_count"] != baseline["trace_entry_count"]:
+            raise RuntimeError(f"{scenario}: Gearsystem trace structure changed on cold start {index}")
         if current["reference"] != baseline["reference"]:
             raise RuntimeError(f"{scenario}: Gearsystem binary identity changed on cold start {index}")
     summary = {
