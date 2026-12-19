@@ -187,6 +187,10 @@ pub enum InternalTStatePhase {
     T12,
     /// Fifth CPU-local T-state in the thirteen-T taken DJNZ sequence.
     T13,
+    /// Sixth CPU-local T-state after the two M1 fetches of ADC/SBC HL,ss.
+    T14,
+    /// Seventh and final CPU-local T-state of the fifteen-T ADC/SBC HL,ss sequence.
+    T15,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -2599,7 +2603,9 @@ impl Z80 {
         if input != Z80TStateInput::default() {
             return Err(Z80Error::UnexpectedInput);
         }
-        let final_phase = if state.source_value.is_some() {
+        let final_phase = if adc_sbc_hl_operation(state.opcode).is_some() {
+            InternalTStatePhase::T15
+        } else if state.source_value.is_some() {
             InternalTStatePhase::T11
         } else {
             InternalTStatePhase::T6
@@ -3080,6 +3086,10 @@ impl Z80 {
                                 | InternalTStatePhase::T9
                                 | InternalTStatePhase::T10
                                 | InternalTStatePhase::T11
+                                | InternalTStatePhase::T12
+                                | InternalTStatePhase::T13
+                                | InternalTStatePhase::T14
+                                | InternalTStatePhase::T15
                         ) && state.register_pair == expected_pair
                             && snapshot.registers.hl == state.original_value
                             && snapshot.registers.read_register_pair(expected_pair) == source_value
@@ -3463,7 +3473,9 @@ fn next_internal_tstate_phase(phase: InternalTStatePhase) -> Option<InternalTSta
         InternalTStatePhase::T10 => Some(InternalTStatePhase::T11),
         InternalTStatePhase::T11 => Some(InternalTStatePhase::T12),
         InternalTStatePhase::T12 => Some(InternalTStatePhase::T13),
-        InternalTStatePhase::T13 => None,
+        InternalTStatePhase::T13 => Some(InternalTStatePhase::T14),
+        InternalTStatePhase::T14 => Some(InternalTStatePhase::T15),
+        InternalTStatePhase::T15 => None,
     }
 }
 
@@ -7103,13 +7115,13 @@ mod tests {
             assert_eq!(cpu.registers().hl, original_hl);
             assert_eq!(cpu.architectural_state().f, initial_flags);
             let phases = [
-                super::InternalTStatePhase::T5,
-                super::InternalTStatePhase::T6,
-                super::InternalTStatePhase::T7,
-                super::InternalTStatePhase::T8,
                 super::InternalTStatePhase::T9,
                 super::InternalTStatePhase::T10,
                 super::InternalTStatePhase::T11,
+                super::InternalTStatePhase::T12,
+                super::InternalTStatePhase::T13,
+                super::InternalTStatePhase::T14,
+                super::InternalTStatePhase::T15,
             ];
             for (index, phase) in phases.into_iter().enumerate() {
                 assert_eq!(
