@@ -13,6 +13,8 @@ on:
       - "SUN-V2/tools/vdp-reference/instrument_mame_vdp_state.py"
       - "SUN-V2/tools/vdp-reference/run_ares_vdp_readback.py"
       - "SUN-V2/tools/vdp-reference/compare_vdp_readback.py"
+      - "SUN-V2/tools/vdp-reference/README.md"
+      - "SUN-V2/docs/sms/VDP_W03_W04_W05_INTERNAL_TRACE_PROTOCOL_20261219.md"
   workflow_dispatch:
 
 permissions:
