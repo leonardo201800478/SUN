@@ -43,7 +43,7 @@ class McpStdio:
         env["HOME"] = str(isolated_home)
         env["XDG_CONFIG_HOME"] = str(isolated_home / ".config")
         self.process = subprocess.Popen(
-            [str(binary), "--mcp-stdio", "--headless"],
+            [str(binary), "--headless", "--mcp-stdio"],
             env=env,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
@@ -242,7 +242,7 @@ def capture_trace(client: McpStdio):
     props = schema.get("properties", {})
     args = {}
     if "start" in props:
-        args["start"] = -5000
+        args["start"] = -1000
     if "count" in props:
         args["count"] = 1000
     try:
