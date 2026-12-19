@@ -4344,4 +4344,43 @@ mod tests {
         assert_eq!(machine.vdp().snapshot(), vdp_before);
         assert_eq!(machine.psg().snapshot(), psg_before);
     }
+
+    #[test]
+    fn swl_02_indirect_memory_path_runs_through_chronos() {
+        let registers = Z80Registers {
+            a: 0x05,
+            hl: 0xC000,
+            ..Z80Registers::default()
+        };
+        let mut machine = synthetic_machine_with_context_and_architectural_state(
+            vec![0x77, 0x36, 0x07, 0x46, 0x86, 0x34, 0x35],
+            0,
+            registers,
+            context(),
+            Z80ArchitecturalState {
+                f: 0x28,
+                ..Z80ArchitecturalState::synthetic_zeroed()
+            },
+        );
+        let vdp_before = machine.vdp().snapshot();
+        let psg_before = machine.psg().snapshot();
+
+        for opcode in [0x77, 0x36, 0x46, 0x86, 0x34, 0x35] {
+            assert_eq!(run_fixture_instruction(&mut machine), opcode);
+        }
+
+        let final_registers = machine.bridge().cpu().registers();
+        assert_eq!(final_registers.a, 0x0C);
+        assert_eq!(final_registers.bc >> 8, 0x07);
+        assert_eq!(final_registers.hl, 0xC000);
+        assert_eq!(final_registers.pc, 0x0007);
+        assert_eq!(final_registers.r, 6);
+        assert_eq!(machine.memory().read(0xC000), BusRead::Driven(0x07));
+        assert!(machine.current_time() > MachineTime::ZERO);
+
+        let terminal = machine.bridge().adapter().snapshot().terminal.unwrap();
+        assert!(terminal.is_committed(0));
+        assert_eq!(machine.vdp().snapshot(), vdp_before);
+        assert_eq!(machine.psg().snapshot(), psg_before);
+    }
 }
