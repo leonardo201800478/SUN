@@ -276,14 +276,22 @@ def find_system_ram_area(client: McpStdio) -> tuple[int, Any]:
                 if result is not None:
                     return result
         elif isinstance(value, str):
+            normalized = value.lower().replace("vram", "").replace("cram", "")
+            if "ram" in normalized and fallback_index is not None:
+                return fallback_index
             match = re.search(r"(?im)^\\s*(\\d+)\\s*[:.)-]\\s*([^\\n]*ram[^\\n]*)", value)
             if match:
                 return int(match.group(1))
+            reverse_match = re.search(r"(?im)^[^\\n]*ram[^\\n]*[:=]\\s*(\\d+)", value)
+            if reverse_match:
+                return int(reverse_match.group(1))
         return None
 
     area_id = walk(raw)
     if area_id is None:
         raise RuntimeError(f"cannot identify Gearsystem ROM/RAM memory area from list_memory_areas: {raw!r}")
+    client.memory_area_catalog = raw
+    client.system_ram_area_id = area_id
     return area_id, raw
 
 
@@ -386,6 +394,8 @@ def run_once(binary: Path, output_dir: Path, builder, scenario: str, run_index: 
                 },
                 "media_info": media_info,
                 "vdp_status_after_fixture": vdp_status,
+                "memory_area_catalog": getattr(client, "memory_area_catalog", None),
+                "system_ram_area_id": getattr(client, "system_ram_area_id", None),
                 "runner": {"step_result": step},
             }
         finally:
