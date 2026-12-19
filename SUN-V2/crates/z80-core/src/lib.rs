@@ -3039,6 +3039,79 @@ impl Z80 {
                             },
                         });
                     }
+                    MemoryWritePurpose::PushHigh {
+                        instruction_address,
+                        original_sp,
+                        pair,
+                        pair_value,
+                        previous_flags,
+                        m1_transaction_id,
+                        refresh_after_m1,
+                    } => {
+                        let expected_address = original_sp.wrapping_sub(1);
+                        if self.registers.sp != expected_address
+                            || write.address != expected_address
+                            || write.data != (pair_value >> 8) as u8
+                            || self.registers.pc != instruction_address.wrapping_add(1)
+                            || read_stack_pair(&self.registers, &self.architectural_state, pair)
+                                != pair_value
+                            || self.architectural_state.f != previous_flags
+                            || self.registers.r != refresh_after_m1
+                            || m1_transaction_id.checked_add(1) != Some(write.transaction_id)
+                            || m1_transaction_id.checked_add(2) != Some(self.next_transaction_id)
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        let low_write_transaction_id = self.next_transaction_id;
+                        let next_transaction_id = low_write_transaction_id
+                            .checked_add(1)
+                            .ok_or(Z80Error::RequestIdExhausted)?;
+                        self.next_transaction_id = next_transaction_id;
+                        let stack_address = expected_address.wrapping_sub(1);
+                        self.registers.sp = stack_address;
+                        self.execution = Execution::MemoryWrite(MemoryWriteState {
+                            transaction_id: low_write_transaction_id,
+                            address: stack_address,
+                            data: pair_value as u8,
+                            phase: MemoryWritePhase::T1,
+                            purpose: MemoryWritePurpose::PushLow {
+                                instruction_address,
+                                original_sp,
+                                pair,
+                                pair_value,
+                                previous_flags,
+                                m1_transaction_id,
+                                refresh_after_m1,
+                            },
+                        });
+                    }
+                    MemoryWritePurpose::PushLow {
+                        instruction_address,
+                        original_sp,
+                        pair,
+                        pair_value,
+                        previous_flags,
+                        m1_transaction_id,
+                        refresh_after_m1,
+                    } => {
+                        let expected_address = original_sp.wrapping_sub(2);
+                        if self.registers.sp != expected_address
+                            || write.address != expected_address
+                            || write.data != pair_value as u8
+                            || self.registers.pc != instruction_address.wrapping_add(1)
+                            || read_stack_pair(&self.registers, &self.architectural_state, pair)
+                                != pair_value
+                            || self.architectural_state.f != previous_flags
+                            || self.registers.r != refresh_after_m1
+                            || m1_transaction_id.checked_add(2) != Some(write.transaction_id)
+                            || m1_transaction_id.checked_add(3) != Some(self.next_transaction_id)
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        self.execution = Execution::InstructionBoundary {
+                            opcode: pair.push_opcode(),
+                        };
+                    }
                     MemoryWritePurpose::CallReturnLow {
                         instruction_address,
                         original_sp,
