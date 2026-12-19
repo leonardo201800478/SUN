@@ -70,7 +70,7 @@ See [VDP-W03/W04/W05 internal trace protocol](../../docs/sms/VDP_W03_W04_W05_INT
 The pinned-source instrumenters are intentionally separate from SUN production code:
 
 - `instrument_mesen2_vdp_state.py` requires Mesen2 commit `b9fa69ddc6d0a331fb103fdb5eef6904305703c2`. It records CPU I/O callback entry, queued writes, pending VDP slot entry/exit, memory application, address increment, buffered data reads and status-read clearing.
-- `instrument_mame_vdp_state.py` requires MAME commit `20d278a27f121c8ef0ca561622267775fa9cab9d`. It records data-write handler entry/return, VRAM/CRAM handler mutation, buffer load, address increment, data read and status sample/clear.
+- `instrument_mame_vdp_state.py` requires MAME commit `20d278a27f121c8ef0ca561622267775fa9cab9d`. It records control/data handler entry/return, VRAM/CRAM handler mutation, buffer load, address increment, data read and status sample/clear. `run_mame_vdp_readback.py` builds no ROM/BIOS assets into the repository; it runs the generated homebrew diagnostic ROM through an SMS1 MAME build and captures Lua RAM readback plus the internal trace.
 - Both scripts require an exact HEAD match and exact source anchors. They modify only disposable reference checkouts; never copy instrumented emulator source into SUN.
 - Set `SUN_VDP_STATE_TRACE_FILE` to a writable CSV path when running the instrumented executable. The trace records each emulator's internal software model and must be classified as OBSERVATION.
 - The Mesen2 runner in `r4-n02-vdp-readback.yml` archives internal traces for the selected W03/W04/W05-corresponding scenarios. MAME source instrumentation is prepared separately; no MAME runtime PASS is implied until a pinned build and repeatable ROM execution produce artifacts.
