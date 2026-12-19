@@ -872,7 +872,7 @@ mod tests {
     }
 
     #[test]
-    fn snapshot_restore_resumes_pending_control_byte_once() {
+    fn snapshot_restore_resumes_pending_control_byte_identically() {
         let mut source = vdp();
         let first = source.write_control_port(0xA5);
         assert!(matches!(first, VdpControlEffect::FirstByteLatched { .. }));
