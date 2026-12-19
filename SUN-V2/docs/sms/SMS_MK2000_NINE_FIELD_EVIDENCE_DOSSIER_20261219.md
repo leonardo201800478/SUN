@@ -1,9 +1,9 @@
 # SMS MK-2000 — nine-field hardware identity evidence dossier
 
-**Date:** 2026-12-19  
-**Disposition:** DOCUMENTARY RESEARCH COMPLETE; PHYSICAL-UNIT ADMISSION BLOCKED  
-**Target profile under investigation:** Japanese Master System MK-2000, PCB marking `SEGA IC BOARD M4J MAIN / 837-6418`, board number `171-5541`.  
-**Decision authority:** `ADR_BUS_A07_N02_REJECT_SEVEN_FIELD_MASK_20261219.md`.  
+**Date:** 2026-12-19
+**Disposition:** DOCUMENTARY RESEARCH COMPLETE; PHYSICAL-UNIT ADMISSION BLOCKED
+**Target profile under investigation:** Japanese Master System MK-2000, PCB marking `SEGA IC BOARD M4J MAIN / 837-6418`, board number `171-5541`.
+**Decision authority:** `ADR_BUS_A07_N02_REJECT_SEVEN_FIELD_MASK_20261219.md`.
 **Purpose:** consolidate public revision-level evidence without representing it as inspection of a particular console.
 
 ## 1. Evidence rules
