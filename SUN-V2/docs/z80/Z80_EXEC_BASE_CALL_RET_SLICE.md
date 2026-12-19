@@ -22,7 +22,9 @@ Reference: [ZiLOG Z80 CPU User Manual](https://www.zilog.com/docs/z80/z80cpu_um.
 
 **FACT — architectural result:** CALL reads the 16-bit target little-endian, pushes the PC following the operand bytes, and transfers PC to the target. RET pops the little-endian return address and advances SP by two.
 
-**OBSERVATION — existing core contract:** memory read phase T4 already represents a no-bus fourth T-state after a sampled read. This slice uses that representation for CALL's 4T high-address operand M-cycle. It does not claim physical pin levels during that T-state.
+**OBSERVATION — existing core contract:** the core already represents a no-bus T4 continuation for the INC/DEC (HL) read/modify/write path.
+
+**HYPOTHESIS / MODEL CONVENTION — CALL M3 T4:** this slice reuses that continuation for the fourth T-state in CALL's 4T high-address operand M-cycle. The manual establishes the M-cycle length, but this slice does not establish the physical pin state or a silicon bus-completion edge during T4. The no-bus representation is deterministic software behavior, not a FACT about the die.
 
 ## 3. Deterministic model boundaries
 
