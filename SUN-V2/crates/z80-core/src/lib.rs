@@ -201,7 +201,7 @@ pub enum MemoryReadPhase {
     T2,
     Wait,
     T3,
-    /// The fourth T-state in the documented INC/DEC (HL) read M-cycle.
+    /// The fourth T-state in documented read M-cycles that complete after the T3 sample.
     T4,
 }
 
@@ -250,6 +250,26 @@ pub enum MemoryWritePurpose {
         previous_flags: u8,
         flags: u8,
     },
+    CallReturnHigh {
+        instruction_address: u16,
+        original_sp: u16,
+        return_pc: u16,
+        target_low: u8,
+        target_high: u8,
+        previous_flags: u8,
+        m1_transaction_id: u64,
+        refresh_after_m1: u8,
+    },
+    CallReturnLow {
+        instruction_address: u16,
+        original_sp: u16,
+        return_pc: u16,
+        target_low: u8,
+        target_high: u8,
+        previous_flags: u8,
+        m1_transaction_id: u64,
+        refresh_after_m1: u8,
+    },
 }
 
 impl MemoryWritePurpose {
@@ -275,6 +295,7 @@ impl MemoryWritePurpose {
                 is_increment: false,
                 ..
             } => 0x35,
+            Self::CallReturnHigh { .. } | Self::CallReturnLow { .. } => 0xCD,
         }
     }
 }
@@ -463,6 +484,45 @@ pub enum MemoryReadPurpose {
         opcode: u8,
         condition_taken: bool,
         low_byte: u8,
+    },
+    CallAddressLow {
+        instruction_address: u16,
+        original_sp: u16,
+        previous_flags: u8,
+        m1_transaction_id: u64,
+        refresh_after_m1: u8,
+    },
+    CallAddressHigh {
+        instruction_address: u16,
+        original_sp: u16,
+        low_byte: u8,
+        previous_flags: u8,
+        m1_transaction_id: u64,
+        refresh_after_m1: u8,
+    },
+    CallAddressHighPending {
+        instruction_address: u16,
+        original_sp: u16,
+        low_byte: u8,
+        high_byte: u8,
+        previous_flags: u8,
+        m1_transaction_id: u64,
+        refresh_after_m1: u8,
+    },
+    ReturnLow {
+        instruction_address: u16,
+        original_sp: u16,
+        previous_flags: u8,
+        m1_transaction_id: u64,
+        refresh_after_m1: u8,
+    },
+    ReturnHigh {
+        instruction_address: u16,
+        original_sp: u16,
+        low_byte: u8,
+        previous_flags: u8,
+        m1_transaction_id: u64,
+        refresh_after_m1: u8,
     },
     RelativeJumpDisplacement {
         instruction_address: u16,
