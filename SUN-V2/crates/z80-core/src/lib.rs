@@ -8993,6 +8993,37 @@ mod tests {
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
     }
 
+    fn complete_ed_instruction_m1(cpu: &mut Z80, opcode_byte: u8) {
+        let prefix_transaction_id = cpu.begin_instruction().unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_m1_tstate(wait(
+            prefix_transaction_id,
+            0,
+            WaitBoundary::T2Falling,
+            false,
+        ))
+        .unwrap();
+        cpu.complete_m1_tstate(opcode(prefix_transaction_id, 0xED))
+            .unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+        let opcode_transaction_id = match cpu.next_action().unwrap() {
+            Z80Action::M1(pins) => pins.transaction_id,
+            other => panic!("expected ED opcode M1 fetch, got {other:?}"),
+        };
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_m1_tstate(wait(
+            opcode_transaction_id,
+            0,
+            WaitBoundary::T2Falling,
+            false,
+        ))
+        .unwrap();
+        cpu.complete_m1_tstate(opcode(opcode_transaction_id, opcode_byte))
+            .unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    }
+
     fn complete_memory_read_cycle(cpu: &mut Z80, transaction_id: u64, data: u8) {
         cpu.complete_memory_read_tstate(Z80TStateInput::default())
             .unwrap();
@@ -9009,6 +9040,158 @@ mod tests {
             .unwrap();
         cpu.complete_memory_write_tstate(memory_write_receipt(transaction_id, address, data))
             .unwrap();
+    }
+
+    #[test]
+    fn adc_sbc_hl_register_pairs_use_fifteen_tstates_and_validate_all_internal_snapshots() {
+        let cases = [
+            (0x4A, super::Z80RegisterPair::BC, 0x7FFF, 0x0000, 0x29, 0x8000, 0xBC),
+            (0x5A, super::Z80RegisterPair::DE, 0xFFFF, 0x0000, 0x01, 0x0000, 0x51),
+            (0x6A, super::Z80RegisterPair::HL, 0x4000, 0x4000, 0x00, 0x8000, 0x84),
+            (0x7A, super::Z80RegisterPair::SP, 0x0000, 0x0000, 0x28, 0x0000, 0x68),
+            (0x42, super::Z80RegisterPair::BC, 0x8000, 0x0000, 0x29, 0x7FFF, 0x3E),
+            (0x52, super::Z80RegisterPair::DE, 0x0000, 0x0000, 0x01, 0xFFFF, 0x93),
+            (0x62, super::Z80RegisterPair::HL, 0x1234, 0x1234, 0x28, 0x0000, 0x6A),
+            (0x72, super::Z80RegisterPair::SP, 0x0000, 0xFFFF, 0x00, 0x0001, 0x13),
+        ];
+
+        for (opcode_byte, pair, lhs, rhs, previous_flags, expected_result, expected_flags) in cases
+        {
+            let mut registers = Z80Registers {
+                pc: 0x4000,
+                r: 0x80,
+                hl: lhs,
+                sp: 0xD000,
+                ..Z80Registers::default()
+            };
+            match pair {
+                super::Z80RegisterPair::BC => registers.bc = rhs,
+                super::Z80RegisterPair::DE => registers.de = rhs,
+                super::Z80RegisterPair::HL => assert_eq!(lhs, rhs),
+                super::Z80RegisterPair::SP => registers.sp = rhs,
+            }
+            let original_sp = registers.sp;
+            let mut cpu = Z80::new_with_architectural_state(
+                registers,
+                Z80ArchitecturalState {
+                    f: previous_flags,
+                    ..Z80ArchitecturalState::synthetic_zeroed()
+                },
+            );
+
+            complete_ed_instruction_m1(&mut cpu, opcode_byte);
+            let mut elapsed_tstates = 8;
+            for phase in [
+                InternalTStatePhase::T9,
+                InternalTStatePhase::T10,
+                InternalTStatePhase::T11,
+                InternalTStatePhase::T12,
+                InternalTStatePhase::T13,
+                InternalTStatePhase::T14,
+                InternalTStatePhase::T15,
+            ] {
+                assert_eq!(
+                    cpu.next_action(),
+                    Ok(Z80Action::InternalTState {
+                        opcode: opcode_byte,
+                        phase,
+                    })
+                );
+                let snapshot = cpu.snapshot();
+                assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
+                let mut malformed = snapshot;
+                let Z80ExecutionSnapshot::InternalTState(ref mut state) = malformed.execution else {
+                    panic!("expected ADC/SBC internal continuation");
+                };
+                state.result ^= 1;
+                assert_eq!(Z80::restore(malformed), Err(Z80Error::InvalidSnapshot));
+                cpu.complete_internal_tstate(Z80TStateInput::default())
+                    .unwrap();
+                elapsed_tstates += 1;
+            }
+
+            assert_eq!(elapsed_tstates, 15);
+            assert_eq!(cpu.registers().hl, expected_result);
+            assert_eq!(cpu.registers().sp, original_sp);
+            assert_eq!(cpu.registers().pc, 0x4002);
+            assert_eq!(cpu.registers().r, 0x82);
+            assert_eq!(cpu.architectural_state().f, expected_flags);
+            assert_eq!(
+                cpu.next_action(),
+                Ok(Z80Action::InstructionBoundary {
+                    opcode: opcode_byte
+                })
+            );
+            let boundary = cpu.snapshot();
+            assert_eq!(Z80::restore(boundary).unwrap().snapshot(), boundary);
+            assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
+        }
+    }
+
+    #[test]
+    fn adc_sbc_second_m1_wait_is_resumable_without_restarting_prefix() {
+        let mut cpu = Z80::new_with_architectural_state(
+            Z80Registers {
+                pc: 0x4000,
+                r: 0x80,
+                hl: 0x7FFF,
+                bc: 0,
+                ..Z80Registers::default()
+            },
+            Z80ArchitecturalState {
+                f: 0x01,
+                ..Z80ArchitecturalState::synthetic_zeroed()
+            },
+        );
+        let prefix_transaction_id = cpu.begin_instruction().unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_m1_tstate(wait(
+            prefix_transaction_id,
+            0,
+            WaitBoundary::T2Falling,
+            false,
+        ))
+        .unwrap();
+        cpu.complete_m1_tstate(opcode(prefix_transaction_id, 0xED))
+            .unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+        let opcode_transaction_id = match cpu.next_action().unwrap() {
+            Z80Action::M1(pins) => pins.transaction_id,
+            other => panic!("expected ED opcode M1 fetch, got {other:?}"),
+        };
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_m1_tstate(wait(
+            opcode_transaction_id,
+            0,
+            WaitBoundary::T2Falling,
+            true,
+        ))
+        .unwrap();
+        let waiting = cpu.snapshot();
+        assert_eq!(Z80::restore(waiting).unwrap().snapshot(), waiting);
+        cpu = Z80::restore(waiting).unwrap();
+        assert_eq!(cpu.registers().pc, 0x4001);
+        assert_eq!(cpu.registers().r, 0x81);
+
+        cpu.complete_m1_tstate(wait(
+            opcode_transaction_id,
+            1,
+            WaitBoundary::TwFalling,
+            false,
+        ))
+        .unwrap();
+        cpu.complete_m1_tstate(opcode(opcode_transaction_id, 0x4A))
+            .unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        assert_eq!(cpu.registers().pc, 0x4002);
+        assert_eq!(cpu.registers().r, 0x82);
+        for _ in 0..7 {
+            cpu.complete_internal_tstate(Z80TStateInput::default())
+                .unwrap();
+        }
+        assert_eq!(cpu.registers().hl, 0x8000);
+        assert_eq!(cpu.architectural_state().f, 0x95);
     }
 
     #[test]
