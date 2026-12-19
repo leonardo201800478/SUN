@@ -198,7 +198,7 @@ Esta ADR não autoriza execução imediata. Após aceite explícito do responsá
 2. **A08-2 — Closure attestation:** contrato opaco e issuer privado de teste/owner, sem issuer SMS de produção enquanto não houver prova local real.
 3. **A08-3 — Candidate builder:** composição exata, validação de ausentes/duplicados/extras/mismatch e ordenação determinística.
 4. **A08-4 — Deadline/effect preflight:** integrar o guard existente e representar bloqueadores não cobertos pelo DeadlineBook; nenhuma mutação no preflight.
-5. **A08-5 — Canonicalização:** especificar e testar encoding versionado; selecionar hash somente após revisão.
+5. **A08-5 — Canonicalização:** encoding binário v1 e SHA-256 aceitos e implementados pela PR #1850, MERGED em `92e51f470a5d2ce82a0978e66c5b13ebd9956dd6`; o digest permanece fingerprint de conteúdo, não autorização.
 6. **A08-6 — Ledger atômico:** monotonicidade, igualdade/idempotência condicionada e rejeição sem mutação.
 7. **A08-7 — Integração BUS-A06:** somente em incremento próprio, quando o contrato de snapshot/restore puder ser demonstrado.
 
