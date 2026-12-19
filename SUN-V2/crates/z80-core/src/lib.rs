@@ -1224,6 +1224,42 @@ impl Z80 {
                     });
                 }
 
+                if opcode == 0xCD {
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::MemoryRead(MemoryReadState {
+                        transaction_id: m1.operand_transaction_id,
+                        address: next_pc,
+                        phase: MemoryReadPhase::T1,
+                        purpose: MemoryReadPurpose::CallAddressLow {
+                            instruction_address: m1.address,
+                            original_sp: self.registers.sp,
+                            previous_flags: self.architectural_state.f,
+                            m1_transaction_id: m1.transaction_id,
+                            refresh_after_m1: m1.refresh_after_m1,
+                        },
+                    });
+                    return Ok(());
+                }
+
+                if opcode == 0xC9 {
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::MemoryRead(MemoryReadState {
+                        transaction_id: m1.operand_transaction_id,
+                        address: self.registers.sp,
+                        phase: MemoryReadPhase::T1,
+                        purpose: MemoryReadPurpose::ReturnLow {
+                            instruction_address: m1.address,
+                            original_sp: self.registers.sp,
+                            previous_flags: self.architectural_state.f,
+                            m1_transaction_id: m1.transaction_id,
+                            refresh_after_m1: m1.refresh_after_m1,
+                        },
+                    });
+                    return Ok(());
+                }
+
                 if opcode == 0x10 {
                     let original_b = self.registers.read_register8(Z80Register8::B);
                     self.registers.pc = next_pc;
