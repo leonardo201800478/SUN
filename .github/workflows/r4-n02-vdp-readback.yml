@@ -8,6 +8,8 @@ on:
       - "SUN-V2/tools/vdp-reference/test_build_sms1_vdp_diag.py"
       - "SUN-V2/tools/vdp-reference/run_mesen2_vdp_readback.py"
       - "SUN-V2/tools/vdp-reference/instrument_ares_vdp_io.py"
+      - "SUN-V2/tools/vdp-reference/instrument_mesen2_vdp_state.py"
+      - "SUN-V2/tools/vdp-reference/instrument_mame_vdp_state.py"
       - "SUN-V2/tools/vdp-reference/run_ares_vdp_readback.py"
       - "SUN-V2/tools/vdp-reference/compare_vdp_readback.py"
   workflow_dispatch:
@@ -39,7 +41,10 @@ jobs:
       - name: Validate VDP fixture generator and runner syntax
         run: |
           python -m unittest discover -s SUN-V2/tools/vdp-reference -p "test_build_sms1_vdp_diag.py" -v
-          python -m py_compile SUN-V2/tools/vdp-reference/run_mesen2_vdp_readback.py
+          python -m py_compile \
+            SUN-V2/tools/vdp-reference/run_mesen2_vdp_readback.py \
+            SUN-V2/tools/vdp-reference/instrument_mesen2_vdp_state.py \
+            SUN-V2/tools/vdp-reference/instrument_mame_vdp_state.py
 
       - name: Install Mesen2 runtime dependencies
         run: |
@@ -51,7 +56,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: mesen2/bin/linux-x64/Release/linux-x64/publish
-          key: mesen2-sms-vdp-linux-x64-b9fa69ddc6d0a331fb103fdb5eef6904305703c2-gcc-lto0-static0-singlefile1-v1
+          key: mesen2-sms-vdp-state-trace-linux-x64-b9fa69ddc6d0a331fb103fdb5eef6904305703c2-${{ hashFiles('SUN-V2/tools/vdp-reference/instrument_mesen2_vdp_state.py') }}-gcc-lto0-static0-singlefile1-v1
 
       - name: Install Mesen2 build dependencies
         if: steps.mesen2-cache.outputs.cache-hit != 'true'
@@ -73,6 +78,12 @@ jobs:
           path: mesen2
           fetch-depth: 1
           persist-credentials: false
+
+      - name: Instrument pinned Mesen2 VDP state
+        if: steps.mesen2-cache.outputs.cache-hit != 'true'
+        run: |
+          python SUN-V2/tools/vdp-reference/instrument_mesen2_vdp_state.py --source-root mesen2
+          git -C mesen2 diff --check
 
       - name: Build pinned Mesen2 Linux x64
         if: steps.mesen2-cache.outputs.cache-hit != 'true'
