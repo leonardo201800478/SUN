@@ -9,16 +9,16 @@
 
 The new WatermarkLedger is permanently scoped to one exact AdmissionProfileKey and TimelineId. It starts with current=None; no initial zero watermark is invented.
 
-WatermarkLedger::publish accepts only a WatermarkClosureCandidate and the current DeadlineBook. It does not accept a cached preflight report, a caller-supplied digest, or a raw MachineTime target. Every call:
+WatermarkLedger::publish requires an existing VerifiedAdmissionProfile whose profile key, timeline and exact participant set match the WatermarkClosureCandidate, plus the current DeadlineBook. It does not accept a cached preflight report, a caller-supplied digest, or a raw MachineTime target. Every call:
 
-1. rejects profile or timeline mismatch as InvalidInput;
+1. rejects profile, timeline or participant-set mismatch as InvalidInput and validates the profile's exact timeline conversions;
 2. reruns WatermarkClosurePreflightReport::inspect against the current DeadlineBook;
 3. returns Blocked with the exact read-only preflight report if any deadline through the candidate target remains unresolved;
 4. recomputes WatermarkClosureDigest from the exact candidate/report pair;
 5. rejects a target below current W as InvariantViolation;
 6. updates the ledger only after all preceding steps succeed.
 
-The mutation is a single final assignment of a fixed-size VerifiedWatermark value. The candidate, DeadlineBook and participant closures are read-only. Any error leaves the prior ledger value unchanged.
+The mutation is a single final assignment of the existing coordinator VerifiedWatermark value plus its A08-5 digest. The candidate, verified profile, DeadlineBook and participant closures are read-only. Any error leaves the prior ledger value unchanged.
 
 ## 2. Equality and idempotence
 
@@ -33,7 +33,7 @@ The caller must serialize publication with all causal admissions and participant
 
 ## 3. Tests
 
-Twelve synthetic unit tests cover:
+Thirteen synthetic unit tests cover:
 
 - absent W remains None;
 - successful first publication and exact digest binding;
@@ -43,13 +43,13 @@ Twelve synthetic unit tests cover:
 - revalidation of a new deadline obligation at equal W;
 - target regression and precedence of closure blockers over regression;
 - forward advancement;
-- profile revision, contract and timeline mismatch rejection.
+- profile revision, contract, timeline and participant-set mismatch rejection.
 
 All fixtures use the cfg(test)-only synthetic closure issuer. They are not evidence about SMS hardware or production participants.
 
 ## 4. Explicit limits
 
-- No production participant registry or owner closure issuer exists. The only issuer remains compiled under cfg(test); production callers cannot construct VerifiedParticipantClosure through this increment.
+- No production participant registry or owner closure issuer exists. The synthetic closure issuer and verified-profile fixture remain under cfg(test); production callers cannot construct a candidate/profile pair or publish a production W through this increment.
 - ClosureEvidenceId remains an opaque locator, not a signature, digest or proof of source authenticity.
 - CausalScopeReference names a versioned declaration but does not validate its dependency/independence contents.
 - A08-4 covers the existing DeadlineBook only. Non-deadline effects remain the responsibility of truthful owner closures.
