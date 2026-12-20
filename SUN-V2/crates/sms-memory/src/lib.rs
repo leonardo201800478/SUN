@@ -392,7 +392,7 @@ impl SmsMemory {
 
         address >= SEGA_MAPPER_REGISTER_START
             && self.memory_control.cartridge_enabled()
-            && matches!(self.cartridge.mapper, CartridgeMapper::Sega(_))
+            && matches!(&self.cartridge.mapper, CartridgeMapper::Sega(_))
     }
 
     /// Commit a memory write. Sega mapper registers are write-only devices
