@@ -1,13 +1,13 @@
 # SMS1 Mode 4 sprite scanline renderer 001
 
-**Status:** IMPLEMENTED ON PR BRANCH — pure sprite-line evaluation and background/sprite composition; not a complete VDP timing model.
+**Status:** IMPLEMENTED — pure sprite-line evaluation and background/sprite composition; SMS1 horizontal zoom slot selection remains UNKNOWN/BLOCKED.
 
 ## Scope
 
 Add a read-only SMS1 Mode 4 sprite layer and a scanline compositor:
 
 - Reads the SMS1 SAT and sprite pattern data for one explicitly supplied 192-line scanline.
-- Supports 8x8 and 8x16 sprites, including the documented SMS1 zoom quirk.
+- Supports 8x8 and 8x16 sprites. The conflicting SMS1 horizontal zoom slot-selection rule is fail-closed as UNKNOWN/BLOCKED (issue #898).
 - Returns sprite palette indices, opacity, winning SAT index, collision and overflow observations.
 - Composes the sprite layer with the background line produced by `render_background_scanline`.
 - Returns palette indices and metadata, not RGB.
@@ -22,7 +22,7 @@ Add a read-only SMS1 Mode 4 sprite layer and a scanline compositor:
 - The line buffer accepts up to eight sprites in SAT order. A ninth intersecting sprite sets the overflow observation; off-screen X and transparent pattern data do not remove a sprite from line evaluation.
 - R0 bit 3 shifts sprite X left by eight pixels. R0 bit 5 masks the leftmost eight output pixels, including sprite pixels.
 - R1 bit 1 selects 8x16 sprites; the low pattern-index bit is ignored and the second tile follows the first.
-- R1 bit 0 enables SMS1 zoom. All sprites are vertically doubled; only the first `N - 4` sprites on a line are horizontally doubled, where `N` is the number accepted into the eight-entry line buffer.
+- R1 bit 0 enables SMS1 zoom. Vertical doubling is documented, but horizontal slot selection is unresolved: available descriptions and software-visible reports conflict. When zoom is enabled and at least one sprite intersects the requested line, this renderer returns `BlockUnresolved(Sms1HorizontalSpriteZoomSelectionUnresolved)`; it does not choose `N - 4` or first-four behavior.
 - R6 bit 2 selects the sprite pattern bank; R6 bits 1/0 mask pattern address bits 12/11.
 - Sprite color 0 is transparent. Overlapping opaque sprite pixels set collision; the earlier SAT entry wins the output pixel.
 - Background priority hides sprites only for nonzero background tile colors. Background color 0 and backdrop remain behind sprites.
@@ -40,6 +40,7 @@ References:
 ## Fail-closed behavior and UNKNOWNs
 
 - Only SMS1 Mode 4 at 192 visible lines is accepted. Other modes/heights return `BlockUnresolved`.
+- SMS1 horizontal zoom slot selection remains `UNKNOWN/BLOCKED` under [issue #898](https://github.com/leonardo201800478/SUN/issues/898); zoom-enabled lines containing sprites return `BlockUnresolved` without mutating VDP state.
 - The renderer evaluates a stable SAT/VRAM state for the requested line. Mid-line SAT/VRAM writes, sprite fetch phases, HCounter timing and pixel-clock behavior remain UNKNOWN.
 - Collision/overflow are returned as line-local observations; the renderer does not mutate sticky VDP status. The caller must latch them at an explicitly chosen boundary.
 - The lower status-register index field on overflow is not implemented or inferred.
@@ -56,7 +57,7 @@ Synthetic ROM-free tests cover:
 - `$D0` SAT terminator and wrapped Y coordinates;
 - R0 X shift and left-column output mask;
 - SMS1 R5 SAT-table mask and R6 pattern bank/address masks;
-- SMS1 zoom rule for the first `N - 4` sprites;
+- SMS1 zoom-enabled sprite lines fail closed while horizontal slot selection remains unresolved;
 - background priority versus nonzero tile pixels, color 0 and backdrop;
 - composed-line output and VDP snapshot non-mutation.
 

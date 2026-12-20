@@ -23,6 +23,7 @@ pub enum VdpRenderBlockReason {
     Mode4NotEnabled,
     UnsupportedDisplayHeight,
     HorizontalScrollArtifactUnresolved,
+    Sms1HorizontalSpriteZoomSelectionUnresolved,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
