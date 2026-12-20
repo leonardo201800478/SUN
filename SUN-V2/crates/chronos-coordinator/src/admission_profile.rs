@@ -1050,6 +1050,13 @@ pub(crate) mod tests {
         verified_profile_with(BINDINGS)
     }
 
+    pub(crate) fn watermark_profile_wrong_timeline() -> VerifiedAdmissionProfile {
+        verified_profile_with_class(
+            AdmissionClass::DeadlineCancel,
+            BINDINGS_TWO_OTHER_TIMELINE,
+        )
+    }
+
     pub(crate) fn watermark_participants() -> [ParticipantId; 2] {
         [PARTICIPANT, PARTICIPANT_TWO]
     }
