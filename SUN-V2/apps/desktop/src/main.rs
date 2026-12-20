@@ -82,7 +82,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
             CommandId::Quit => slint::quit_event_loop().unwrap_or(()),
-            CommandId::CloseMenu => window.set_current_page(window.get_current_page()),
+            CommandId::CloseMenu => window.set_active_menu("none".into()),
             CommandId::SelectSms1 => {
                 window.set_selected_system("Master System · SMS1".into());
                 window.set_status_text("Perfil SMS1 selecionado; runtime ainda indisponível.".into());
