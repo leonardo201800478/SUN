@@ -1,6 +1,6 @@
 # VDP-SMS1-001 — SMS1 VDP device-state core
 
-**Status:** IMPLEMENTED — device-state core acceptance PASS. Not integrated with Z80 I/O or CHRONOS.
+**Status:** IMPLEMENTED — device-state core and pure VCounter sequence mapping. Not integrated with Z80 I/O or CHRONOS.
 
 ## Scope
 
@@ -22,6 +22,7 @@ The crate owns no time. The machine/temporal owner supplies explicit initial sta
 - Clear frame/line interrupt flags, sprite status flags and the pending control-byte flag on status read.
 - Gate the INT output using R0 bit 4 (line interrupt enable) and R1 bit 5 (frame interrupt enable).
 - Model the line-counter reload/decrement state transition when the caller supplies an abstract scanline boundary and an explicit display-height mode.
+- Map the documented VCounter sequence from an explicit display-line index for NTSC 192/224 and PAL 192/224/240 modes. NTSC 240 is rejected as unsupported; PAL-M is not represented. This pure function does not track a live line or provide a VDP port read.
 - Capture and restore all VDP-owned mutable state through typed in-memory `SmsVdpSnapshotV1` (schema version 1), with validation-before-mutation.
 
 ## Evidence classification
@@ -34,7 +35,8 @@ The crate owns no time. The machine/temporal owner supplies explicit initial sta
 | Status bits 7/6/5 and status-read side effects | OBSERVATION | SMS VDP documentation; lower status bits remain UNKNOWN. |
 | R0/R1 interrupt-enable bits and line-counter reload behavior | OBSERVATION | SMS VDP documentation; for 192/224/240-line modes frame IRQ is reported at lines C1/E1/F1 respectively; exact within-scanline phase remains UNKNOWN. |
 | Typed `SmsVdpSnapshotV1` capture/restore | FACT (code) | Captures all mutable state owned by this crate and validates schema/address/code before mutation; in-memory device-local only, not a serialized or machine-wide snapshot. |
-| HCounter/VCounter sampling phase, HBlank sub-phase, VDP fetch arbitration and sprite evaluation timing | UNKNOWN / NOT IMPLEMENTED | The reference documentation warns that H-counter timing derives from TMS9918/NTSC Genesis observations, may differ on real SMS, and does not identify exact within-scanline event points. |
+| VCounter per-line value sequence | OBSERVATION (pure mapping implemented) | SMS Power Scanline Counter table; caller supplies the display-line index. No live VCounter read or raster clock is provided. |
+| HCounter sampling/TH latch phase, HBlank sub-phase, VDP fetch arbitration and sprite evaluation timing | UNKNOWN / NOT IMPLEMENTED | The reference documentation warns that H-counter timing derives from TMS9918/NTSC Genesis observations, may differ on real SMS, and does not identify exact within-scanline event points. |
 | Physical VDP I/O write capture edge | UNKNOWN | Approved R1 v0.3.18 requires a peripheral-defined commit edge. No source inspected here establishes the 315-5124 capture edge. |
 
 The primary implementation reference for this increment is Charles MacDonald's unpublished EmulationResources document, revision 04/14, repository commit b7615f379f6685788a42100d71ba9474e82f783e. It is reverse-engineering documentation, not a Sega chip datasheet or physical trace. Its own timing caveats are retained. The historical V1-versus-ares VDP comparison is retained as OBSERVATION only. Ares or V1 behavior is not treated as independent proof of hardware. The 240-line mode is represented as an explicit state input but is not asserted valid on NTSC; the source says it does not work on NTSC machines.
@@ -52,7 +54,7 @@ The primary implementation reference for this increment is Charles MacDonald's u
 
 - Z80 IN/OUT instruction semantics and I/O M-cycle timing.
 - SMS I/O bus composition, VDP port transactions through CHRONOS, and IRQ sampling by the CPU.
-- H/V counter ports, pixel/dot timing, fetch pipeline, tile/sprite rendering, collision/overflow detection.
+- Live H/V counter ports, HCounter TH latch, pixel/dot timing, fetch pipeline, tile/sprite rendering, collision/overflow detection. The pure VCounter mapping is not a live read port.
 - Physical timing, PAL-M claims, SMS2/315-5246, Game Gear, BIOS/card/expansion arbitration.
 - Serialized snapshot codec, machine-wide snapshot/replay, external side-effect rollback, audio, PSG and gameplay validation.
 
@@ -64,10 +66,11 @@ The primary implementation reference for this increment is Charles MacDonald's u
 4. CRAM tests prove the 32-byte window and six-bit stored values.
 5. Status tests prove the logical known-bit mask, flag clearing and IRQ gating; they do not prove electrical bus ownership.
 6. Line-counter tests prove decrement/reload state transitions without assigning a horizontal phase.
-7. All initial state is caller-supplied; no universal power-on state is inferred.
-8. Local `SmsVdpSnapshotV1` round-trip preserves every VDP-owned field; pending control-byte continuation is identical after restore; invalid version/address/code rejection is atomic.
-9. Rustfmt, Clippy, workspace tests and Release build pass on Windows x64 at the exact PR head.
-10. R1 v0.3.18, R2, R5 and canonical temporal documents remain unchanged.
+7. Pure VCounter mapping matches the cited NTSC 192/224 and PAL 192/224/240 sequences; NTSC 240 and out-of-range indices are rejected. No live read or phase is claimed.
+8. All initial state is caller-supplied; no universal power-on state is inferred.
+9. Local `SmsVdpSnapshotV1` round-trip preserves every VDP-owned field; pending control-byte continuation is identical after restore; invalid version/address/code rejection is atomic.
+10. Rustfmt, Clippy, workspace tests and Release build pass on Windows x64 at the exact PR head.
+11. R1 v0.3.18, R2, R5 and canonical temporal documents remain unchanged.
 
 ## References
 
@@ -75,6 +78,7 @@ The primary implementation reference for this increment is Charles MacDonald's u
 - [SMS Power — Data Port](https://www.smspower.org/Development/DataPort)
 - [SMS Power — VDP Registers](https://www.smspower.org/Development/VDPRegisters)
 - [SMS Power — Interrupts](https://www.smspower.org/Development/Interrupts)
+- [SMS Power — Scanline Counter](https://www.smspower.org/Development/ScanlineCounter)
 - [SMS Power — Official Docs](https://www.smspower.org/Development/SMSOfficialDocs)
 - [EmulationResources — Sega Master System VDP documentation](https://github.com/franckverrot/EmulationResources/blob/master/consoles/sms-gg/Sega%20Master%20System%20VDP%20documentation.txt)
 - [Zilog Z80 CPU User Manual UM008011-0816](https://www.zilog.com/docs/z80/um008011-0816.pdf)

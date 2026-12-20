@@ -56,6 +56,115 @@ impl DisplayHeight {
     }
 }
 
+/// Television standard used by the documented SMS VCounter sequence.
+///
+/// PAL-M is intentionally not represented: its board-specific timing profile
+/// remains UNKNOWN in SUN V2.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VdpRegion {
+    Ntsc,
+    Pal,
+}
+
+impl VdpRegion {
+    pub const fn frame_lines(self) -> u16 {
+        match self {
+            Self::Ntsc => 262,
+            Self::Pal => 313,
+        }
+    }
+}
+
+/// Failure to map an explicitly supplied display-line index to the documented
+/// SMS VCounter sequence.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VdpCounterError {
+    UnsupportedRegionMode {
+        region: VdpRegion,
+        display_height: DisplayHeight,
+    },
+    ScanlineOutOfRange {
+        display_line_index: u16,
+        frame_lines: u16,
+    },
+}
+
+impl fmt::Display for VdpCounterError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+
+impl std::error::Error for VdpCounterError {}
+
+/// Return the documented SMS VCounter value for a caller-supplied display line.
+///
+/// `display_line_index` is counted from the first displayed line (index 0)
+/// through the complete frame, including vertical blanking. This is a pure
+/// sequence mapping: it does not advance time, establish the current line,
+/// model HCounter/TH latching, or infer a reset phase. The caller must provide
+/// the line index and region explicitly.
+///
+/// The sequence is based on the SMS Power Scanline Counter reference and is
+/// classified as OBSERVATION. NTSC 240-line mode is rejected because the
+/// reference says it does not produce valid output and its listed sequence is
+/// not a 262-line frame. PAL-M is not represented.
+pub fn v_counter_value_for_scanline(
+    region: VdpRegion,
+    display_height: DisplayHeight,
+    display_line_index: u16,
+) -> Result<u8, VdpCounterError> {
+    let frame_lines = region.frame_lines();
+    if display_line_index >= frame_lines {
+        return Err(VdpCounterError::ScanlineOutOfRange {
+            display_line_index,
+            frame_lines,
+        });
+    }
+
+    let value = match (region, display_height) {
+        (VdpRegion::Ntsc, DisplayHeight::Lines192) => {
+            if display_line_index <= 218 {
+                display_line_index
+            } else {
+                0xD5 + (display_line_index - 219)
+            }
+        }
+        (VdpRegion::Ntsc, DisplayHeight::Lines224) => {
+            if display_line_index <= 234 {
+                display_line_index
+            } else {
+                0xE5 + (display_line_index - 235)
+            }
+        }
+        (VdpRegion::Ntsc, DisplayHeight::Lines240) => {
+            return Err(VdpCounterError::UnsupportedRegionMode {
+                region,
+                display_height,
+            });
+        }
+        (VdpRegion::Pal, DisplayHeight::Lines192) => {
+            if display_line_index <= 242 {
+                display_line_index
+            } else {
+                0xBA + (display_line_index - 243)
+            }
+        }
+        (VdpRegion::Pal, DisplayHeight::Lines224) => match display_line_index {
+            0..=255 => display_line_index,
+            256..=258 => display_line_index - 256,
+            _ => 0xCA + (display_line_index - 259),
+        },
+        (VdpRegion::Pal, DisplayHeight::Lines240) => match display_line_index {
+            0..=255 => display_line_index,
+            256..=266 => display_line_index - 256,
+            _ => 0xD2 + (display_line_index - 267),
+        },
+    };
+
+    Ok(value as u8)
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VdpPort {
     Data,
@@ -532,8 +641,9 @@ const fn increment_vram_address(address: u16) -> u16 {
 mod tests {
     use super::{
         CRAM_BYTES, DisplayHeight, REGISTER_COUNT, STATUS_KNOWN_MASK, SmsVdp, SmsVdpInitialState,
-        SmsVdpSnapshotV1, VDP_SNAPSHOT_VERSION, VRAM_BYTES, VdpControlEffect, VdpDataTarget,
-        VdpPort, VdpReadValue, VdpWriteEffect, decode_vdp_port,
+        SmsVdpSnapshotV1, VDP_SNAPSHOT_VERSION, VRAM_BYTES, VdpControlEffect, VdpCounterError,
+        VdpDataTarget, VdpPort, VdpReadValue, VdpWriteEffect, decode_vdp_port,
+        v_counter_value_for_scanline,
     };
 
     fn initial_state() -> SmsVdpInitialState {
@@ -947,5 +1057,144 @@ mod tests {
             SmsVdp::new(state).err(),
             Some(super::VdpError::InvalidCode(4))
         );
+    }
+
+    #[test]
+    fn ntsc_vcounter_sequences_match_documented_192_and_224_boundaries() {
+        use super::VdpRegion::Ntsc;
+
+        assert_eq!(
+            v_counter_value_for_scanline(Ntsc, DisplayHeight::Lines192, 0),
+            Ok(0x00)
+        );
+        assert_eq!(
+            v_counter_value_for_scanline(Ntsc, DisplayHeight::Lines192, 218),
+            Ok(0xDA)
+        );
+        assert_eq!(
+            v_counter_value_for_scanline(Ntsc, DisplayHeight::Lines192, 219),
+            Ok(0xD5)
+        );
+        assert_eq!(
+            v_counter_value_for_scanline(Ntsc, DisplayHeight::Lines192, 261),
+            Ok(0xFF)
+        );
+
+        assert_eq!(
+            v_counter_value_for_scanline(Ntsc, DisplayHeight::Lines224, 234),
+            Ok(0xEA)
+        );
+        assert_eq!(
+            v_counter_value_for_scanline(Ntsc, DisplayHeight::Lines224, 235),
+            Ok(0xE5)
+        );
+        assert_eq!(
+            v_counter_value_for_scanline(Ntsc, DisplayHeight::Lines224, 261),
+            Ok(0xFF)
+        );
+    }
+
+    #[test]
+    fn pal_vcounter_sequences_match_documented_192_224_and_240_boundaries() {
+        use super::VdpRegion::Pal;
+
+        assert_eq!(
+            v_counter_value_for_scanline(Pal, DisplayHeight::Lines192, 242),
+            Ok(0xF2)
+        );
+        assert_eq!(
+            v_counter_value_for_scanline(Pal, DisplayHeight::Lines192, 243),
+            Ok(0xBA)
+        );
+        assert_eq!(
+            v_counter_value_for_scanline(Pal, DisplayHeight::Lines192, 312),
+            Ok(0xFF)
+        );
+
+        assert_eq!(
+            v_counter_value_for_scanline(Pal, DisplayHeight::Lines224, 255),
+            Ok(0xFF)
+        );
+        assert_eq!(
+            v_counter_value_for_scanline(Pal, DisplayHeight::Lines224, 256),
+            Ok(0x00)
+        );
+        assert_eq!(
+            v_counter_value_for_scanline(Pal, DisplayHeight::Lines224, 258),
+            Ok(0x02)
+        );
+        assert_eq!(
+            v_counter_value_for_scanline(Pal, DisplayHeight::Lines224, 259),
+            Ok(0xCA)
+        );
+        assert_eq!(
+            v_counter_value_for_scanline(Pal, DisplayHeight::Lines224, 312),
+            Ok(0xFF)
+        );
+
+        assert_eq!(
+            v_counter_value_for_scanline(Pal, DisplayHeight::Lines240, 255),
+            Ok(0xFF)
+        );
+        assert_eq!(
+            v_counter_value_for_scanline(Pal, DisplayHeight::Lines240, 256),
+            Ok(0x00)
+        );
+        assert_eq!(
+            v_counter_value_for_scanline(Pal, DisplayHeight::Lines240, 266),
+            Ok(0x0A)
+        );
+        assert_eq!(
+            v_counter_value_for_scanline(Pal, DisplayHeight::Lines240, 267),
+            Ok(0xD2)
+        );
+        assert_eq!(
+            v_counter_value_for_scanline(Pal, DisplayHeight::Lines240, 312),
+            Ok(0xFF)
+        );
+    }
+
+    #[test]
+    fn vcounter_mapping_rejects_unsupported_ntsc_240_and_out_of_range_lines() {
+        use super::VdpRegion::{Ntsc, Pal};
+
+        assert_eq!(
+            v_counter_value_for_scanline(Ntsc, DisplayHeight::Lines240, 0),
+            Err(VdpCounterError::UnsupportedRegionMode {
+                region: Ntsc,
+                display_height: DisplayHeight::Lines240,
+            })
+        );
+        assert_eq!(
+            v_counter_value_for_scanline(Ntsc, DisplayHeight::Lines192, 262),
+            Err(VdpCounterError::ScanlineOutOfRange {
+                display_line_index: 262,
+                frame_lines: 262,
+            })
+        );
+        assert_eq!(
+            v_counter_value_for_scanline(Pal, DisplayHeight::Lines240, 313),
+            Err(VdpCounterError::ScanlineOutOfRange {
+                display_line_index: 313,
+                frame_lines: 313,
+            })
+        );
+    }
+
+    #[test]
+    fn every_supported_vcounter_line_maps_inside_the_frame() {
+        use super::VdpRegion::{Ntsc, Pal};
+
+        for (region, height) in [
+            (Ntsc, DisplayHeight::Lines192),
+            (Ntsc, DisplayHeight::Lines224),
+            (Pal, DisplayHeight::Lines192),
+            (Pal, DisplayHeight::Lines224),
+            (Pal, DisplayHeight::Lines240),
+        ] {
+            for line in 0..region.frame_lines() {
+                assert!(v_counter_value_for_scanline(region, height, line).is_ok());
+            }
+        }
     }
 }
