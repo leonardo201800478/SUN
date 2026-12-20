@@ -567,11 +567,12 @@ mod tests {
         set_name_entry(&mut state, 0, 0, 0);
         set_pattern_byte(&mut state, 0, 0, 0, 0x80);
         set_pattern_byte(&mut state, 0, 1, 0, 0x00);
-        set_pattern_byte(&mut state, 0, 2, 0, 0x80);
+        set_pattern_byte(&mut state, 0, 2, 0, 0x00);
+        set_pattern_byte(&mut state, 0, 3, 0, 0x80);
         let vdp = SmsVdp::new(state).unwrap();
         let mut scroll = [0; 192];
         scroll[1] = 1;
-        scroll[2] = 2;
+        scroll[2] = 1;
 
         let frame = vdp.render_mode4_static_frame(&scroll).unwrap();
 
@@ -584,8 +585,10 @@ mod tests {
     fn static_frame_fails_closed_if_any_line_has_unresolved_rendering() {
         let mut state = initial_state();
         state.registers[1] |= 0x01;
-        set_sprite(&mut state, 0, 0xFF, 10, 0);
-        set_pattern_byte(&mut state, 0, 0, 0, 0x80);
+        state.vram[0x3F00] = 0xFF; // Sprite Y intersects line zero.
+        state.vram[0x3F80] = 10; // Sprite X.
+        state.vram[0x3F81] = 0; // Sprite pattern index.
+        state.vram[0] = 0x80; // One opaque sprite pixel.
         let vdp = SmsVdp::new(state).unwrap();
         let before = vdp.snapshot();
 
