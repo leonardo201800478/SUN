@@ -8,7 +8,7 @@
 
 mod rom_header;
 pub use rom_header::{
-    SmsHeaderRegion, SmsHeaderRomSize, SmsRomHeader, SMS_HEADER_MAGIC, SMS_HEADER_OFFSETS,
+    SMS_HEADER_MAGIC, SMS_HEADER_OFFSETS, SmsHeaderRegion, SmsHeaderRomSize, SmsRomHeader,
 };
 
 use core::fmt;
