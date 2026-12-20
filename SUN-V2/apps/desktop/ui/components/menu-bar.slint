@@ -2,6 +2,7 @@ import { Button } from "std-widgets.slint";
 
 export component MenuBar inherits Rectangle {
     in property <string> selected-system: "Master System · SMS1";
+    in property <bool> has-media: false;
     in-out property <string> open-menu: "none";
     callback command-requested(string);
 
@@ -75,7 +76,7 @@ export component MenuBar inherits Rectangle {
             padding: 8px;
             spacing: 5px;
             Button { text: "Abrir ROM…"; clicked => { root.command-requested("media.open"); root.open-menu = "none"; } }
-            Button { text: "Fechar mídia"; enabled: false; }
+            Button { text: "Fechar mídia"; enabled: root.has-media; clicked => { root.command-requested("media.close"); root.open-menu = "none"; } }
             Button { text: "Sair"; clicked => { root.command-requested("app.quit"); root.open-menu = "none"; } }
         }
         if root.open-menu == "system": VerticalLayout {
