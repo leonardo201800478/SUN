@@ -300,7 +300,7 @@ pub fn compose_mode4_scanline(
 #[cfg(test)]
 mod tests {
     use super::{VdpComposedScanline, VdpSpriteScanline, compose_mode4_scanline};
-    use crate::{DisplayHeight, SmsVdp, SmsVdpInitialState, VdpBackgroundScanline, VRAM_BYTES};
+    use crate::{DisplayHeight, SmsVdp, SmsVdpInitialState, VRAM_BYTES, VdpBackgroundScanline};
 
     const SAT_BASE: usize = 0x3F00;
 
