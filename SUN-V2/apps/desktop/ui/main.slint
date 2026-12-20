@@ -43,7 +43,6 @@ export component MainWindow inherits Window {
     in-out property <string> active-menu: "none";
 
     callback command-requested(string);
-    callback page-requested(string);
     callback recent-rom-selected(string);
     callback capture-key-requested(string);
     callback restore-keyboard-defaults-requested();
@@ -126,7 +125,7 @@ export component MainWindow inherits Window {
 
                 Sidebar {
                     selected-page: root.current-page;
-                    page-requested(page) => { root.page-requested(page); }
+                    command-requested(command) => { root.command-requested(command); }
                 }
 
                 Rectangle {
