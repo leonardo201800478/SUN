@@ -270,8 +270,8 @@ mod tests {
         Tone2NoiseClockPolicy, ToneCounterWritePolicy,
     };
     use sun_sms_vdp::{
-        CRAM_BYTES, DisplayHeight, REGISTER_COUNT, SmsVdp, SmsVdpInitialState, VDP_SCANLINE_WIDTH,
-        VRAM_BYTES, VdpRegion,
+        CRAM_BYTES, DisplayHeight, REGISTER_COUNT, SmsVdp, SmsVdpInitialState, VRAM_BYTES,
+        VdpRegion,
     };
     use sun_z80_core::Z80Registers;
 
@@ -299,7 +299,7 @@ mod tests {
             [0; SYSTEM_RAM_BYTES],
         );
         let vdp = SmsVdp::new(SmsVdpInitialState {
-            registers: [0; REGISTER_COUNT],
+            registers: [0x10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             vram: Box::new([0; VRAM_BYTES]),
             cram: [0; CRAM_BYTES],
             address: 0,
