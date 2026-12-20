@@ -942,7 +942,7 @@ impl SmsMachine {
         };
 
         let z80_cycles_before = self.bridge.clock().total_cycles();
-        let psg_after_tstate = if advance_psg_clock {
+        let mut psg_after_tstate = if advance_psg_clock {
             match self.prepare_psg_clock_candidate() {
                 Ok(candidate) => candidate,
                 Err(SmsMachineError::PsgClockUnresolved) => {
