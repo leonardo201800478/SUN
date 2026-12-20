@@ -4373,12 +4373,20 @@ mod tests {
         );
         let waited_adapter = waited.bridge().adapter().snapshot();
         let uninterrupted_adapter = uninterrupted.bridge().adapter().snapshot();
-        assert_eq!(waited_adapter.terminal_through, uninterrupted_adapter.terminal_through);
-        let waited_terminal = waited_adapter.terminal.expect("completed stack read transaction");
+        assert_eq!(
+            waited_adapter.terminal_through,
+            uninterrupted_adapter.terminal_through
+        );
+        let waited_terminal = waited_adapter
+            .terminal
+            .expect("completed stack read transaction");
         let uninterrupted_terminal = uninterrupted_adapter
             .terminal
             .expect("completed uninterrupted stack read transaction");
-        assert_eq!(waited_terminal.descriptor.key, uninterrupted_terminal.descriptor.key);
+        assert_eq!(
+            waited_terminal.descriptor.key,
+            uninterrupted_terminal.descriptor.key
+        );
         assert_eq!(
             waited_terminal.descriptor.operation,
             uninterrupted_terminal.descriptor.operation
