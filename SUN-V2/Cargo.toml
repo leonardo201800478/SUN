@@ -14,6 +14,7 @@ members = [
     "crates/sms-psg",
     "crates/sms-machine",
     "benchmarks/temporal",
+    "benchmarks/vdp",
     "apps/desktop",
 ]
 
