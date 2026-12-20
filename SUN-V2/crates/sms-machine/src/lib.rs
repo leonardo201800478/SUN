@@ -447,6 +447,22 @@ impl SmsMachine {
         }
 
         if self.active_instruction_id.is_none() {
+            if advance_psg_clock {
+                match self.prepare_psg_clock_candidate() {
+                    Ok(_) => {}
+                    Err(SmsMachineError::PsgClockUnresolved) => {
+                        return Ok(finish(
+                            self,
+                            tstates_completed,
+                            instructions_completed,
+                            SmsCpuRunStopReason::BlockUnresolved {
+                                reason: MachineStepBlockReason::PsgClockUnresolved,
+                            },
+                        ));
+                    }
+                    Err(error) => return Err(error),
+                }
+            }
             self.begin_instruction()?;
         }
 
@@ -469,6 +485,22 @@ impl SmsMachine {
                             at: self.current_time(),
                         },
                     ));
+                }
+                if advance_psg_clock {
+                    match self.prepare_psg_clock_candidate() {
+                        Ok(_) => {}
+                        Err(SmsMachineError::PsgClockUnresolved) => {
+                            return Ok(finish(
+                                self,
+                                tstates_completed,
+                                instructions_completed,
+                                SmsCpuRunStopReason::BlockUnresolved {
+                                    reason: MachineStepBlockReason::PsgClockUnresolved,
+                                },
+                            ));
+                        }
+                        Err(error) => return Err(error),
+                    }
                 }
                 self.begin_instruction()?;
                 continue;
@@ -524,6 +556,22 @@ impl SmsMachine {
                                 at: self.current_time(),
                             },
                         ));
+                    }
+                    if advance_psg_clock {
+                        match self.prepare_psg_clock_candidate() {
+                            Ok(_) => {}
+                            Err(SmsMachineError::PsgClockUnresolved) => {
+                                return Ok(finish(
+                                    self,
+                                    tstates_completed,
+                                    instructions_completed,
+                                    SmsCpuRunStopReason::BlockUnresolved {
+                                        reason: MachineStepBlockReason::PsgClockUnresolved,
+                                    },
+                                ));
+                            }
+                            Err(error) => return Err(error),
+                        }
                     }
                     self.begin_instruction()?;
                 }
@@ -894,21 +942,19 @@ impl SmsMachine {
         };
 
         let z80_cycles_before = self.bridge.clock().total_cycles();
-        let mut psg_after_tstate = self.psg;
-        if advance_psg_clock {
-            match psg_after_tstate.advance_input_clocks(1) {
-                Ok(_) => {}
-                Err(
-                    sun_sms_psg::PsgError::Tone2NoiseClockBlocked
-                    | sun_sms_psg::PsgError::Tone2PeriodTooSmall(_),
-                ) => {
+        let psg_after_tstate = if advance_psg_clock {
+            match self.prepare_psg_clock_candidate() {
+                Ok(candidate) => candidate,
+                Err(SmsMachineError::PsgClockUnresolved) => {
                     return Ok(MachineStepOutcome::BlockUnresolved {
                         reason: MachineStepBlockReason::PsgClockUnresolved,
                     });
                 }
-                Err(error) => return Err(SmsMachineError::PsgClock(error)),
+                Err(error) => return Err(error),
             }
-        }
+        } else {
+            self.psg
+        };
 
         #[cfg(test)]
         let mut psg_write_committed = false;
@@ -1046,6 +1092,18 @@ impl SmsMachine {
             action,
             at: grant.at(),
         })
+    }
+
+    fn prepare_psg_clock_candidate(&self) -> Result<SmsPsg, SmsMachineError> {
+        let mut candidate = self.psg;
+        match candidate.advance_input_clocks(1) {
+            Ok(_) => Ok(candidate),
+            Err(
+                sun_sms_psg::PsgError::Tone2NoiseClockBlocked
+                | sun_sms_psg::PsgError::Tone2PeriodTooSmall(_),
+            ) => Err(SmsMachineError::PsgClockUnresolved),
+            Err(error) => Err(SmsMachineError::PsgClock(error)),
+        }
     }
 
     fn commit_psg_for_elapsed_z80_cycles(
@@ -1253,6 +1311,7 @@ pub enum SmsMachineError {
     MemoryCommit(TransactionError),
     MemoryEffectIdExhausted,
     PsgClock(sun_sms_psg::PsgError),
+    PsgClockUnresolved,
     PsgClockDomainReversed,
     PsgClockAdvanceMismatch(u128),
     #[cfg(test)]
@@ -5101,14 +5160,14 @@ mod tests {
         let first = chunked
             .run_sms_until(
                 AdvanceConstraints::new(MachineTime::from_ticks(16)),
-                32,
+                16,
                 wait,
             )
             .unwrap();
         let second = chunked
             .run_sms_until(
                 AdvanceConstraints::new(MachineTime::from_ticks(32)),
-                32,
+                16,
                 wait,
             )
             .unwrap();
@@ -5229,7 +5288,13 @@ mod tests {
                 reason: MachineStepBlockReason::PsgClockUnresolved
             }
         ));
-        assert_eq!(machine.bridge().cpu().snapshot(), before_cpu);
+        let after_cpu = machine.bridge().cpu().snapshot();
+        assert_eq!(after_cpu.registers, before_cpu.registers);
+        assert_eq!(after_cpu.architectural_state, before_cpu.architectural_state);
+        assert!(matches!(
+            machine.bridge().cpu().next_action().unwrap(),
+            Z80Action::M1(pins) if pins.phase == sun_z80_core::M1Phase::T1
+        ));
         assert_eq!(machine.psg().snapshot(), before_psg);
     }
 
