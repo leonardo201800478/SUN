@@ -65,6 +65,14 @@
 - Fase VDP/Z80, pixel phase, line-start epoch, reset alignment, clock específico da placa MK-2000, revisão interna de silício e PAL/PAL-M continuam UNKNOWN. Não alterar runtime nem criar default de fase.
 - **Decisão:** próximo incremento temporal depende de evidência específica do profile para phase/epoch/reset e ordenação causal; sem isso, VDP stepping permanece bloqueado. Nenhum gate promovido.
 
+### PR #1910 — pure VCounter sequence mapping (MERGED)
+- PR HEAD validado: `572d6b8e4b088f45d1fc38255b9067d27c1274e5`; squash merge SHA: `5b5d6de74d80343622f59eaf61bdd8f5c0639943`.
+- CI #15340 / run `50643284230` SUCCESS no HEAD exato: Windows x64 fmt, Clippy `-D warnings`, workspace tests e Release; V2 change-impact, documentation patch hygiene, R3 exact-source e quality aggregate PASS. Jobs condicionais SKIPPED permanecem não executados.
+- Adicionado `VdpRegion::{Ntsc, Pal}` e `v_counter_value_for_scanline(region, display_height, display_line_index)`, função pura baseada na tabela SMS Power Scanline Counter.
+- Cobertura: NTSC 192/224 e PAL 192/224/240; NTSC 240 retorna UnsupportedRegionMode; PAL-M não é representado; índices fora de 262/313 linhas são rejeitados. Quatro novos testes.
+- Não adiciona scanline/frame state, live VCounter port read, HCounter/TH latch, clock, raster stepping ou integração com `SmsMachine`/CHRONOS. A linha atual e o instante de leitura permanecem UNKNOWN.
+- Classificação da sequência: OBSERVATION. Nenhum gate promovido; `BlockUnresolved` preservado.
+
 ## 2. Z80-T1 — cobertura integrada
 
 **FACT:** os quatro opcodes abaixo já existiam no `z80-core`; esta fatia não alterou decoder nem semântica:
