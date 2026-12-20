@@ -59,7 +59,7 @@ export component MenuBar inherits Rectangle {
     }
 
     if root.open-menu != "none": Rectangle {
-        x: 8px;
+        x: root.open-menu == "file" ? 78px : root.open-menu == "system" ? 148px : root.open-menu == "view" ? 224px : 296px;
         y: 48px;
         z: 100;
         width: 224px;
