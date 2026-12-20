@@ -6,7 +6,7 @@
 
 Add a read-only, line-level renderer to the SMS1 VDP subsystem:
 
-- Input: the current `SmsVdp` state, an explicit scanline index and an explicit `DisplayHeight`.
+- Input: the current `SmsVdp` state, an explicit scanline index, an explicit `DisplayHeight`, and the vertical-scroll value already latched for the active display. The renderer does not infer when R9 becomes effective.
 - Output: 256 CRAM palette indices, the per-pixel tile-priority bit and a backdrop mask.
 - The output is palette indices, not RGB. CRAM conversion and WGPU/GUI presentation remain separate.
 - The renderer does not mutate VDP registers, VRAM, CRAM, status flags, line counter or snapshot state.
@@ -23,7 +23,7 @@ The implementation is intentionally restricted to SMS1 Mode 4 at 192 visible lin
 - R2 selects the name-table base. Its bit 0 masks the high bit of the row address on SMS1, reproducing the documented lower-row mirroring behavior.
 - Name-table entries decode the 9-bit tile index, horizontal/vertical flips, palette select and priority bit.
 - Pattern bytes are addressed as tile index, row and bitplane. SMS1 R3/R4 address-mask behavior is applied separately for planes 0/1 and 2/3.
-- R8/R9 supply horizontal/vertical scroll. The 192-line tilemap wraps vertically over 28 rows (224 pixels).
+- R8 supplies the per-line horizontal scroll. The caller supplies the vertical-scroll value latched for the active display; the renderer does not read live R9 as if it took effect immediately. The 192-line tilemap wraps vertically over 28 rows (224 pixels).
 
 These are source-documented observations, not a claim of independent physical measurement. References: [SMS Power — VDP Registers](https://www.smspower.org/Development/VDPRegisters), [Tilemap](https://www.smspower.org/Development/Tilemap), [Modes](https://www.smspower.org/Development/Modes), [VRAM Memory Map](https://www.smspower.org/Development/VRAMMemoryMap), and [Sprites](https://www.smspower.org/Development/Sprites).
 
