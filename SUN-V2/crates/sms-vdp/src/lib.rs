@@ -114,13 +114,6 @@ pub fn v_counter_value_for_scanline(
     display_height: DisplayHeight,
     display_line_index: u16,
 ) -> Result<u8, VdpCounterError> {
-    if matches!((region, display_height), (VdpRegion::Ntsc, DisplayHeight::Lines240)) {
-        return Err(VdpCounterError::UnsupportedRegionMode {
-            region,
-            display_height,
-        });
-    }
-
     let frame_lines = region.frame_lines();
     if display_line_index >= frame_lines {
         return Err(VdpCounterError::ScanlineOutOfRange {
@@ -144,7 +137,12 @@ pub fn v_counter_value_for_scanline(
                 0xE5 + (display_line_index - 235)
             }
         }
-        (VdpRegion::Ntsc, DisplayHeight::Lines240) => unreachable!("rejected above"),
+        (VdpRegion::Ntsc, DisplayHeight::Lines240) => {
+            return Err(VdpCounterError::UnsupportedRegionMode {
+                region,
+                display_height,
+            });
+        }
         (VdpRegion::Pal, DisplayHeight::Lines192) => {
             if display_line_index <= 242 {
                 display_line_index
