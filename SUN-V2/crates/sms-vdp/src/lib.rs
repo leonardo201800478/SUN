@@ -641,9 +641,9 @@ const fn increment_vram_address(address: u16) -> u16 {
 mod tests {
     use super::{
         CRAM_BYTES, DisplayHeight, REGISTER_COUNT, STATUS_KNOWN_MASK, SmsVdp, SmsVdpInitialState,
-        SmsVdpSnapshotV1, VDP_SNAPSHOT_VERSION, VRAM_BYTES, VdpControlEffect, VdpDataTarget,
-        VdpPort, VdpReadValue, VdpWriteEffect, VdpRegion, VdpCounterError,
-        decode_vdp_port, v_counter_value_for_scanline,
+        SmsVdpSnapshotV1, VDP_SNAPSHOT_VERSION, VRAM_BYTES, VdpControlEffect, VdpCounterError,
+        VdpDataTarget, VdpPort, VdpReadValue, VdpRegion, VdpWriteEffect, decode_vdp_port,
+        v_counter_value_for_scanline,
     };
 
     fn initial_state() -> SmsVdpInitialState {
@@ -1197,5 +1197,4 @@ mod tests {
             }
         }
     }
-
 }
