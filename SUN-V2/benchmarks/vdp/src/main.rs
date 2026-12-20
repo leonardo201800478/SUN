@@ -2,7 +2,7 @@ use std::hint::black_box;
 use std::time::Instant;
 
 use sun_sms_vdp::{
-    CRAM_BYTES, DisplayHeight, SmsVdp, SmsVdpInitialState, VDP_MODE4_STATIC_FRAME_LINES,
+    CRAM_BYTES, SmsVdp, SmsVdpInitialState, VDP_MODE4_STATIC_FRAME_LINES,
     VdpMode4StaticFrame, VdpRgbStaticFrame, VRAM_BYTES,
 };
 
