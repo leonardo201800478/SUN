@@ -181,11 +181,7 @@ impl SmsVdp {
 
         // Earlier SAT entries have visual priority. Collision is still
         // detected for later opaque pixels even when they lose that priority.
-        for (position, sprite) in selected
-            .iter()
-            .take(usize::from(output.sprites_on_line))
-            .enumerate()
-        {
+        for sprite in selected.iter().take(usize::from(output.sprites_on_line)) {
             let sprite_width = 8i16;
             let source_x_scale = 1u8;
             let source_row = sprite.source_row;
