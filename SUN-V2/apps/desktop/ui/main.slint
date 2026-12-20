@@ -22,7 +22,10 @@ export component MainWindow inherits Window {
     in-out property <string> backend-status: "Backend SMS não conectado";
     in-out property <string> input-status: "Teclado aguardando entrada";
     in-out property <string> rom-path: "";
-    in-out property <string> recent-roms-text: "Nenhuma ROM recente";
+    in-out property <string> media-size-text: "";
+    in-out property <string> gamepad-status: "Inicializando SDL3…";
+    in-out property <string> fps-text: "FPS --";
+    in-out property <[string]> recent-roms: [];
     in-out property <string> aspect-ratio: "4:3";
     in-out property <string> selected-system: "Master System · SMS1";
     in-out property <bool> show-fps: true;
@@ -34,6 +37,7 @@ export component MainWindow inherits Window {
 
     callback command-requested(string);
     callback page-requested(string);
+    callback recent-rom-selected(string);
     callback key-pressed(string);
     callback key-released(string);
     callback focus-lost();
@@ -66,6 +70,10 @@ export component MainWindow inherits Window {
             activated => { root.command-requested("view.fullscreen"); }
         }
         KeyBinding {
+            keys: @keys(Ctrl+O);
+            activated => { root.command-requested("media.open"); }
+        }
+        KeyBinding {
             keys: @keys(Escape);
             activated => { root.command-requested("menu.close"); }
         }
@@ -79,6 +87,7 @@ export component MainWindow inherits Window {
             MenuBar {
                 width: 100%;
                 selected-system: root.selected-system;
+                has-media: root.has-media;
                 open-menu <=> root.active-menu;
                 command-requested(command) => { root.command-requested(command); }
             }
@@ -104,13 +113,17 @@ export component MainWindow inherits Window {
                         width: 100%;
                         height: 100%;
                         rom-path: root.rom-path;
-                        recent-roms-text: root.recent-roms-text;
+                        media-size-text: root.media-size-text;
+                        recent-roms: root.recent-roms;
+                        fps-text: root.fps-text;
+                        show-fps: root.show-fps;
                         backend-status: root.backend-status;
                         has-media: root.has-media;
                         frame-image: root.frame-image;
                         has-frame: root.has-frame;
                         aspect-ratio: root.aspect-ratio;
                         command-requested(command) => { root.command-requested(command); }
+                        recent-rom-selected(path) => { root.recent-rom-selected(path); }
                     }
                     if root.current-page == "settings": SettingsPage {
                         width: 100%;
@@ -123,12 +136,14 @@ export component MainWindow inherits Window {
                         width: 100%;
                         height: 100%;
                         input-status: root.input-status;
+                        gamepad-status: root.gamepad-status;
                     }
                     if root.current-page == "diagnostics": DiagnosticsPage {
                         width: 100%;
                         height: 100%;
                         backend-status: root.backend-status;
                         input-status: root.input-status;
+                        gamepad-status: root.gamepad-status;
                         rom-path: root.rom-path;
                     }
                 }
