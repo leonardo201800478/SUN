@@ -71,30 +71,34 @@ export component MenuBar inherits Rectangle {
         border-radius: 8px;
         border-width: 1px;
         border-color: #3b5064;
-        VerticalLayout {
+        if root.open-menu == "file": VerticalLayout {
             padding: 8px;
             spacing: 5px;
-            if root.open-menu == "file": {
-                Button { text: "Abrir ROM…"; clicked => { root.command-requested("media.open"); root.open-menu = "none"; } }
-                Button { text: "Fechar mídia"; enabled: false; }
-                Button { text: "Sair"; clicked => { root.command-requested("app.quit"); root.open-menu = "none"; } }
-            }
-            if root.open-menu == "system": {
-                Button { text: "Master System · SMS1"; clicked => { root.command-requested("system.sms1"); root.open-menu = "none"; } }
-                Button { text: "Master System II"; enabled: false; }
-                Button { text: "SG-1000 · após SMS"; enabled: false; }
-            }
-            if root.open-menu == "view": {
-                Button { text: "Proporção 4:3"; clicked => { root.command-requested("view.aspect.4:3"); root.open-menu = "none"; } }
-                Button { text: "Proporção 1:1"; clicked => { root.command-requested("view.aspect.1:1"); root.open-menu = "none"; } }
-                Button { text: "Proporção 16:9"; clicked => { root.command-requested("view.aspect.16:9"); root.open-menu = "none"; } }
-                Button { text: "Tela cheia · F11"; clicked => { root.command-requested("view.fullscreen"); root.open-menu = "none"; } }
-                Button { text: "Mostrar/ocultar FPS"; clicked => { root.command-requested("view.fps.toggle"); root.open-menu = "none"; } }
-            }
-            if root.open-menu == "help": {
-                Text { text: "SUN Emulator V2"; color: #e7eef6; font-weight: 700; }
-                Text { text: "Interface nativa em desenvolvimento."; color: #9aabba; wrap: word-wrap; }
-            }
+            Button { text: "Abrir ROM…"; clicked => { root.command-requested("media.open"); root.open-menu = "none"; } }
+            Button { text: "Fechar mídia"; enabled: false; }
+            Button { text: "Sair"; clicked => { root.command-requested("app.quit"); root.open-menu = "none"; } }
+        }
+        if root.open-menu == "system": VerticalLayout {
+            padding: 8px;
+            spacing: 5px;
+            Button { text: "Master System · SMS1"; clicked => { root.command-requested("system.sms1"); root.open-menu = "none"; } }
+            Button { text: "Master System II"; enabled: false; }
+            Button { text: "SG-1000 · após SMS"; enabled: false; }
+        }
+        if root.open-menu == "view": VerticalLayout {
+            padding: 8px;
+            spacing: 5px;
+            Button { text: "Proporção 4:3"; clicked => { root.command-requested("view.aspect.4:3"); root.open-menu = "none"; } }
+            Button { text: "Proporção 1:1"; clicked => { root.command-requested("view.aspect.1:1"); root.open-menu = "none"; } }
+            Button { text: "Proporção 16:9"; clicked => { root.command-requested("view.aspect.16:9"); root.open-menu = "none"; } }
+            Button { text: "Tela cheia · F11"; clicked => { root.command-requested("view.fullscreen"); root.open-menu = "none"; } }
+            Button { text: "Mostrar/ocultar FPS"; clicked => { root.command-requested("view.fps.toggle"); root.open-menu = "none"; } }
+        }
+        if root.open-menu == "help": VerticalLayout {
+            padding: 8px;
+            spacing: 5px;
+            Text { text: "SUN Emulator V2"; color: #e7eef6; font-weight: 700; }
+            Text { text: "Interface nativa em desenvolvimento."; color: #9aabba; wrap: word-wrap; }
         }
     }
 }
