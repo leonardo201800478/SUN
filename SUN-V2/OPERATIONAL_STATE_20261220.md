@@ -1,7 +1,7 @@
 # SUN V2 — Estado operacional consolidado
 
-**Atualizado em:** 2026-12-20  
-**Baseline exato de `main`:** `46320d7b106accf15fd7f473ea8d6eac4d09d730`  
+**Atualizado em:** 2026-12-20
+**Baseline exato de `main`:** `46320d7b106accf15fd7f473ea8d6eac4d09d730`
 **Modelo:** R5 aprovado — Modelo F, execução serial, CHRONOS como autoridade temporal única.
 
 ## 1. Merges e validação
