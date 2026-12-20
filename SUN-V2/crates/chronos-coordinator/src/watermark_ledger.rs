@@ -241,7 +241,7 @@ mod tests {
     use sun_chronos_time::MachineTime;
 
     fn profile() -> VerifiedAdmissionProfile {
-        crate::admission_profile::tests::watermark_profile()
+        crate::admission_profile::watermark_profile()
     }
 
     fn profile_key() -> AdmissionProfileKey {
@@ -249,11 +249,11 @@ mod tests {
     }
 
     fn timeline() -> TimelineId {
-        crate::admission_profile::tests::watermark_timeline()
+        crate::admission_profile::watermark_timeline()
     }
 
     fn participants() -> [ParticipantId; 2] {
-        crate::admission_profile::tests::watermark_participants()
+        crate::admission_profile::watermark_participants()
     }
 
     fn candidate(
@@ -533,7 +533,7 @@ mod tests {
 
         assert!(matches!(
             ledger.publish(
-                crate::admission_profile::tests::watermark_profile_wrong_timeline(),
+                crate::admission_profile::watermark_profile_wrong_timeline(),
                 &candidate,
                 &book,
             ),
@@ -552,7 +552,7 @@ mod tests {
 
         assert_eq!(
             ledger.publish(
-                crate::admission_profile::tests::watermark_profile_single(),
+                crate::admission_profile::watermark_profile_single(),
                 &candidate,
                 &book,
             ),
