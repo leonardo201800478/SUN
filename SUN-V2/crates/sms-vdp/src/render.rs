@@ -325,7 +325,7 @@ mod tests {
         state.registers[0] |= 0x20;
         state.registers[8] = 8;
         set_name_entry(&mut state, 0, 0, 0);
-        set_pattern_byte(&mut state, 0, 0, 0, 0x01);
+        set_pattern_byte(&mut state, 0, 0, 0, 0x80);
 
         let line = render(state, 0, 0);
 
