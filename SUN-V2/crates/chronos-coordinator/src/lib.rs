@@ -32,6 +32,9 @@ pub use watermark_preflight::*;
 mod watermark_digest;
 pub use watermark_digest::*;
 
+mod watermark_ledger;
+pub use watermark_ledger::*;
+
 mod deadline;
 pub use deadline::*;
 
