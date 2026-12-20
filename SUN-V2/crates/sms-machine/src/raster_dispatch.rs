@@ -1,0 +1,520 @@
+//! CHRONOS-authorized serial dispatch of SMS VDP line-boundary events.
+//!
+//! The event timestamp is supplied by the profile/runtime owner and must be
+//! admitted as the selected external boundary by CHRONOS. This module does not
+//! derive a VDP/Z80 clock ratio, raster phase, epoch, reset position, or HPos.
+//! It only commits a line transition at an already-reached common-time boundary.
+
+use core::fmt;
+
+use sun_chronos_coordinator::{AdvancePlan, LimitSource, TemporalIdentity};
+use sun_chronos_time::MachineTime;
+use sun_sms_vdp::{DisplayHeight, VdpLineEvent, VdpRegion};
+
+use crate::SmsMachine;
+
+/// Explicit serial position in a caller-scheduled VDP line stream.
+///
+/// The first frame/line is supplied by the owner. It is not inferred from
+/// machine time or from an assumed hardware reset phase.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SmsVdpRasterCursor {
+    identity: TemporalIdentity,
+    region: VdpRegion,
+    display_height: DisplayHeight,
+    frame_index: u64,
+    next_scanline_index: u16,
+}
+
+impl SmsVdpRasterCursor {
+    pub fn new(
+        identity: TemporalIdentity,
+        region: VdpRegion,
+        display_height: DisplayHeight,
+        frame_index: u64,
+        next_scanline_index: u16,
+    ) -> Result<Self, VdpRasterDispatchError> {
+        validate_identity(identity)?;
+        if next_scanline_index >= region.frame_lines() {
+            return Err(VdpRasterDispatchError::OutOfOrderBoundary {
+                expected_frame: frame_index,
+                expected_scanline: 0,
+                actual_frame: frame_index,
+                actual_scanline: next_scanline_index,
+            });
+        }
+        Ok(Self {
+            identity,
+            region,
+            display_height,
+            frame_index,
+            next_scanline_index,
+        })
+    }
+
+    pub const fn identity(self) -> TemporalIdentity {
+        self.identity
+    }
+
+    pub const fn region(self) -> VdpRegion {
+        self.region
+    }
+
+    pub const fn display_height(self) -> DisplayHeight {
+        self.display_height
+    }
+
+    pub const fn next_position(self) -> (u64, u16) {
+        (self.frame_index, self.next_scanline_index)
+    }
+}
+
+/// A VDP line event already placed on the active CHRONOS common timeline.
+///
+/// A producer must publish this as an `OwnedBoundary` in
+/// `AdvanceConstraints::next_external_boundary`. The scheduler then advances
+/// the machine to the boundary; only afterward may the device event be applied.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SmsVdpLineBoundary {
+    identity: TemporalIdentity,
+    at: MachineTime,
+    frame_index: u64,
+    scanline_index: u16,
+}
+
+impl SmsVdpLineBoundary {
+    pub fn new(
+        identity: TemporalIdentity,
+        at: MachineTime,
+        frame_index: u64,
+        scanline_index: u16,
+    ) -> Result<Self, VdpRasterDispatchError> {
+        validate_identity(identity)?;
+        Ok(Self {
+            identity,
+            at,
+            frame_index,
+            scanline_index,
+        })
+    }
+
+    pub const fn identity(self) -> TemporalIdentity {
+        self.identity
+    }
+
+    pub const fn at(self) -> MachineTime {
+        self.at
+    }
+
+    pub const fn position(self) -> (u64, u16) {
+        (self.frame_index, self.scanline_index)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VdpRasterDispatchError {
+    InvalidIdentity,
+    AlreadyConfigured,
+    NotConfigured,
+    IdentityMismatch,
+    BoundaryNotAtCurrentTime {
+        current: MachineTime,
+        boundary: MachineTime,
+    },
+    BoundaryNotSelectedByChronos,
+    SimultaneousCausalTieUnresolved,
+    OutOfOrderBoundary {
+        expected_frame: u64,
+        expected_scanline: u16,
+        actual_frame: u64,
+        actual_scanline: u16,
+    },
+    FrameIndexOverflow,
+}
+
+impl fmt::Display for VdpRasterDispatchError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+
+impl std::error::Error for VdpRasterDispatchError {}
+
+fn validate_identity(identity: TemporalIdentity) -> Result<(), VdpRasterDispatchError> {
+    if identity.owner == 0 || identity.id == 0 || identity.generation == 0 {
+        return Err(VdpRasterDispatchError::InvalidIdentity);
+    }
+    Ok(())
+}
+
+impl SmsMachine {
+    /// Attach an explicitly positioned VDP line stream to this machine.
+    ///
+    /// This registers no clock and schedules no events. The caller remains
+    /// responsible for producing common-time boundaries from accepted profile
+    /// evidence. A second cursor cannot silently replace the active generation.
+    pub fn configure_vdp_raster(
+        &mut self,
+        cursor: SmsVdpRasterCursor,
+    ) -> Result<(), VdpRasterDispatchError> {
+        if self.vdp_raster_cursor.is_some() {
+            return Err(VdpRasterDispatchError::AlreadyConfigured);
+        }
+        self.vdp_raster_cursor = Some(cursor);
+        Ok(())
+    }
+
+    pub const fn vdp_raster_cursor(&self) -> Option<SmsVdpRasterCursor> {
+        self.vdp_raster_cursor
+    }
+
+    /// Apply one VDP scanline transition after CHRONOS selected and reached its
+    /// exact external boundary.
+    ///
+    /// Simultaneous autonomous deadlines or causal limits are rejected. Their
+    /// relationship to this VDP event is not inferred from insertion order,
+    /// owner number, or the canonical serialization order.
+    pub fn dispatch_vdp_line_boundary(
+        &mut self,
+        boundary: SmsVdpLineBoundary,
+        plan: AdvancePlan,
+    ) -> Result<VdpLineEvent, VdpRasterDispatchError> {
+        let cursor = self
+            .vdp_raster_cursor
+            .ok_or(VdpRasterDispatchError::NotConfigured)?;
+
+        if boundary.identity != cursor.identity {
+            return Err(VdpRasterDispatchError::IdentityMismatch);
+        }
+
+        let current = self.current_time();
+        if current != boundary.at {
+            return Err(VdpRasterDispatchError::BoundaryNotAtCurrentTime {
+                current,
+                boundary: boundary.at,
+            });
+        }
+
+        if plan.limit() != boundary.at
+            || plan.limiting_external_boundary() != Some(boundary.identity)
+            || !plan
+                .limiting_sources()
+                .contains(LimitSource::ExternalBoundary)
+        {
+            return Err(VdpRasterDispatchError::BoundaryNotSelectedByChronos);
+        }
+
+        if plan
+            .limiting_sources()
+            .contains(LimitSource::AutonomousDeadline)
+            || plan.limiting_sources().contains(LimitSource::CausalLimit)
+        {
+            return Err(VdpRasterDispatchError::SimultaneousCausalTieUnresolved);
+        }
+
+        if (boundary.frame_index, boundary.scanline_index)
+            != (cursor.frame_index, cursor.next_scanline_index)
+        {
+            return Err(VdpRasterDispatchError::OutOfOrderBoundary {
+                expected_frame: cursor.frame_index,
+                expected_scanline: cursor.next_scanline_index,
+                actual_frame: boundary.frame_index,
+                actual_scanline: boundary.scanline_index,
+            });
+        }
+
+        let frame_lines = cursor.region.frame_lines();
+        let (next_frame, next_scanline) =
+            if boundary.scanline_index + 1 == frame_lines {
+                (
+                    cursor
+                        .frame_index
+                        .checked_add(1)
+                        .ok_or(VdpRasterDispatchError::FrameIndexOverflow)?,
+                    0,
+                )
+            } else {
+                (cursor.frame_index, boundary.scanline_index + 1)
+            };
+
+        // All validation and next-position arithmetic complete before the VDP
+        // mutates. The line transition itself has no fallible operation.
+        let event = self
+            .vdp
+            .on_scanline_boundary(boundary.scanline_index, cursor.display_height);
+        self.vdp_raster_cursor = Some(SmsVdpRasterCursor {
+            frame_index: next_frame,
+            next_scanline_index: next_scanline,
+            ..cursor
+        });
+        Ok(event)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        SmsVdpLineBoundary, SmsVdpRasterCursor, VdpRasterDispatchError,
+    };
+    use crate::{
+        DeviceModelIdentity, SmsMachine, SmsMachineContext, SmsMachineContextAuthority,
+    };
+    use sun_chronos_coordinator::{
+        AdvanceConstraints, LimitSource, OwnedBoundary, TemporalIdentity, plan_advance,
+    };
+    use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
+    use sun_device_contracts::{DeviceIdentity, DeviceRevision, ProfileIdentity};
+    use sun_sms_memory::{Cartridge, MemoryControl, SmsMemory, SYSTEM_RAM_BYTES};
+    use sun_sms_psg::{
+        NoiseClockModel, NoiseDividerWritePolicy, SmsPsg, SmsPsgSnapshotV1,
+        Tone2NoiseClockPolicy, ToneCounterWritePolicy,
+    };
+    use sun_sms_vdp::{
+        CRAM_BYTES, DisplayHeight, REGISTER_COUNT, SmsVdp, SmsVdpInitialState, VDP_SCANLINE_WIDTH,
+        VRAM_BYTES, VdpRegion,
+    };
+    use sun_z80_core::Z80Registers;
+
+    fn identity() -> TemporalIdentity {
+        TemporalIdentity {
+            owner: 41,
+            id: 7,
+            generation: 2,
+        }
+    }
+
+    fn machine() -> SmsMachine {
+        let mut authority = SmsMachineContextAuthority::new(9).unwrap();
+        let context = authority
+            .next_context(
+                ProfileIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+                DeviceModelIdentity::new("sms1-device-model", 1, 1).unwrap(),
+                DeviceIdentity::new("sms1", DeviceRevision::Exact(1)).unwrap(),
+            )
+            .unwrap();
+        let clock = ClockDomain::new(ClockRatio::new(1, 1).unwrap(), MachineTime::ZERO);
+        let memory = SmsMemory::new(
+            Cartridge::new_linear(vec![0; 0x4000]).unwrap(),
+            MemoryControl::from_port_value(0),
+            [0; SYSTEM_RAM_BYTES],
+        );
+        let vdp = SmsVdp::new(SmsVdpInitialState {
+            registers: [0; REGISTER_COUNT],
+            vram: Box::new([0; VRAM_BYTES]),
+            cram: [0; CRAM_BYTES],
+            address: 0,
+            code: 0,
+            read_buffer: 0,
+            control_pending: false,
+            first_control_byte: 0,
+            frame_interrupt_pending: false,
+            line_interrupt_pending: false,
+            sprite_overflow: false,
+            sprite_collision: false,
+            line_counter: 0,
+        })
+        .unwrap();
+        let psg = SmsPsg::new(SmsPsgSnapshotV1 {
+            tone_periods: [1; 3],
+            attenuation: [15; 4],
+            noise_control: 0,
+            latched_register: 0,
+            input_divider_phase: 0,
+            tone_counters: [1; 3],
+            tone_outputs: [false; 3],
+            noise_counter: 1,
+            noise_counter_output: false,
+            lfsr: 0x8000,
+            noise_clock_model: NoiseClockModel::SmsPowerCounterObservation,
+            tone_counter_write_policy: ToneCounterWritePolicy::PreserveCurrentCounter,
+            noise_divider_write_policy: NoiseDividerWritePolicy::PreserveCurrentPhase,
+            tone2_noise_clock_policy: Tone2NoiseClockPolicy::BlockUnresolved,
+        })
+        .unwrap();
+        SmsMachine::new(context, clock, Z80Registers::default(), memory, vdp, psg)
+    }
+
+    fn cursor() -> SmsVdpRasterCursor {
+        SmsVdpRasterCursor::new(identity(), VdpRegion::Ntsc, DisplayHeight::Lines192, 0, 0)
+            .unwrap()
+    }
+
+    fn plan(boundary: SmsVdpLineBoundary) -> sun_chronos_coordinator::AdvancePlan {
+        plan_advance(
+            MachineTime::ZERO,
+            boundary.at(),
+            AdvanceConstraints::new(boundary.at()).with_external_boundary(OwnedBoundary {
+                identity: boundary.identity(),
+                at: boundary.at(),
+            }),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn line_event_requires_exact_chronos_boundary_and_advances_one_line() {
+        let mut machine = machine();
+        machine.configure_vdp_raster(cursor()).unwrap();
+        let boundary = SmsVdpLineBoundary::new(identity(), MachineTime::ZERO, 0, 0).unwrap();
+        let plan = plan(boundary);
+
+        let event = machine.dispatch_vdp_line_boundary(boundary, plan).unwrap();
+        assert!(event.line_interrupt_raised);
+        assert!(!event.frame_interrupt_raised);
+        assert!(event.irq_line_asserted);
+        assert_eq!(machine.vdp_raster_cursor().unwrap().next_position(), (0, 1));
+    }
+
+    #[test]
+    fn line_event_is_rejected_when_chronos_did_not_select_its_identity() {
+        let mut machine = machine();
+        machine.configure_vdp_raster(cursor()).unwrap();
+        let boundary = SmsVdpLineBoundary::new(identity(), MachineTime::ZERO, 0, 0).unwrap();
+        let wrong_plan = plan_advance(
+            MachineTime::ZERO,
+            MachineTime::ZERO,
+            AdvanceConstraints::new(MachineTime::ZERO),
+        )
+        .unwrap();
+
+        assert_eq!(
+            machine.dispatch_vdp_line_boundary(boundary, wrong_plan),
+            Err(VdpRasterDispatchError::BoundaryNotSelectedByChronos)
+        );
+        assert_eq!(machine.vdp_raster_cursor().unwrap().next_position(), (0, 0));
+        assert!(!machine.vdp().irq_line_asserted());
+    }
+
+    #[test]
+    fn simultaneous_autonomous_or_causal_limit_blocks_without_mutation() {
+        let mut machine = machine();
+        machine.configure_vdp_raster(cursor()).unwrap();
+        let boundary = SmsVdpLineBoundary::new(identity(), MachineTime::ZERO, 0, 0).unwrap();
+        let constraints = AdvanceConstraints::new(MachineTime::ZERO)
+            .with_external_boundary(OwnedBoundary {
+                identity: boundary.identity(),
+                at: boundary.at(),
+            })
+            .with_causal_limit(OwnedBoundary {
+                identity: TemporalIdentity { owner: 52, id: 1, generation: 1 },
+                at: MachineTime::ZERO,
+            });
+        let plan = plan_advance(MachineTime::ZERO, MachineTime::ZERO, constraints).unwrap();
+
+        assert!(plan.limiting_sources().contains(LimitSource::CausalLimit));
+        assert_eq!(
+            machine.dispatch_vdp_line_boundary(boundary, plan),
+            Err(VdpRasterDispatchError::SimultaneousCausalTieUnresolved)
+        );
+        assert_eq!(machine.vdp_raster_cursor().unwrap().next_position(), (0, 0));
+        assert!(!machine.vdp().irq_line_asserted());
+    }
+
+    #[test]
+    fn stale_owner_or_generation_cannot_advance_the_raster_cursor() {
+        let mut machine = machine();
+        machine.configure_vdp_raster(cursor()).unwrap();
+        let stale = TemporalIdentity { owner: 41, id: 7, generation: 1 };
+        let boundary = SmsVdpLineBoundary::new(stale, MachineTime::ZERO, 0, 0).unwrap();
+        let plan = plan_advance(
+            MachineTime::ZERO,
+            MachineTime::ZERO,
+            AdvanceConstraints::new(MachineTime::ZERO).with_external_boundary(OwnedBoundary {
+                identity: stale,
+                at: MachineTime::ZERO,
+            }),
+        )
+        .unwrap();
+
+        assert_eq!(
+            machine.dispatch_vdp_line_boundary(boundary, plan),
+            Err(VdpRasterDispatchError::IdentityMismatch)
+        );
+        assert_eq!(machine.vdp_raster_cursor().unwrap().next_position(), (0, 0));
+    }
+
+    #[test]
+    fn out_of_order_line_is_rejected_and_frame_rollover_is_checked() {
+        let mut machine = machine();
+        machine.configure_vdp_raster(cursor()).unwrap();
+        let out_of_order = SmsVdpLineBoundary::new(identity(), MachineTime::ZERO, 0, 1).unwrap();
+        assert!(matches!(
+            machine.dispatch_vdp_line_boundary(out_of_order, plan(out_of_order)),
+            Err(VdpRasterDispatchError::OutOfOrderBoundary { .. })
+        ));
+        assert_eq!(machine.vdp_raster_cursor().unwrap().next_position(), (0, 0));
+
+        let last_line = SmsVdpRasterCursor::new(
+            identity(),
+            VdpRegion::Ntsc,
+            DisplayHeight::Lines192,
+            u64::MAX,
+            261,
+        )
+        .unwrap();
+        let mut machine = machine();
+        machine.configure_vdp_raster(last_line).unwrap();
+        let last = SmsVdpLineBoundary::new(identity(), MachineTime::ZERO, u64::MAX, 261).unwrap();
+        assert_eq!(
+            machine.dispatch_vdp_line_boundary(last, plan(last)),
+            Err(VdpRasterDispatchError::FrameIndexOverflow)
+        );
+        assert_eq!(machine.vdp_raster_cursor().unwrap().next_position(), (u64::MAX, 261));
+    }
+
+    #[test]
+    fn duplicate_configuration_is_rejected() {
+        let mut machine = machine();
+        machine.configure_vdp_raster(cursor()).unwrap();
+        assert_eq!(
+            machine.configure_vdp_raster(cursor()),
+            Err(VdpRasterDispatchError::AlreadyConfigured)
+        );
+    }
+
+    #[test]
+    fn invalid_boundary_identity_is_rejected() {
+        let invalid = TemporalIdentity { owner: 0, id: 1, generation: 1 };
+        assert_eq!(
+            SmsVdpLineBoundary::new(invalid, MachineTime::ZERO, 0, 0),
+            Err(VdpRasterDispatchError::InvalidIdentity)
+        );
+    }
+
+    #[test]
+    fn endpoint_line_dispatch_does_not_consume_the_pending_cpu_tstate() {
+        let mut machine = machine();
+        machine.configure_vdp_raster(cursor()).unwrap();
+        machine.begin_instruction().unwrap();
+        let boundary = SmsVdpLineBoundary::new(identity(), MachineTime::from_ticks(1), 0, 0).unwrap();
+        let constraints = AdvanceConstraints::new(MachineTime::from_ticks(10))
+            .with_external_boundary(OwnedBoundary {
+                identity: identity(),
+                at: MachineTime::from_ticks(1),
+            });
+        let outcome = machine.step_read_only_tstate(constraints, None).unwrap();
+        let plan = match outcome {
+            crate::MachineStepOutcome::StoppedAtEndpoint { at, plan } => {
+                assert_eq!(at, boundary.at());
+                plan
+            }
+            other => panic!("expected CHRONOS endpoint stop, got {other:?}"),
+        };
+
+        machine.dispatch_vdp_line_boundary(boundary, plan).unwrap();
+        assert_eq!(machine.vdp_raster_cursor().unwrap().next_position(), (0, 1));
+        assert_eq!(machine.current_time(), boundary.at());
+
+        let released = machine
+            .step_read_only_tstate(
+                AdvanceConstraints::new(MachineTime::from_ticks(10)),
+                None,
+            )
+            .unwrap();
+        assert!(matches!(
+            released,
+            crate::MachineStepOutcome::TStateCompleted { .. }
+        ));
+        assert_eq!(machine.current_time(), boundary.at());
+    }
+}
