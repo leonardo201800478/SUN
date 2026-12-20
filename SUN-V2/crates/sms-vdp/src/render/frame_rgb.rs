@@ -3,7 +3,7 @@
 //! This is a pure presentation conversion. It does not sample or mutate VDP
 //! state, publish a host framebuffer, advance CHRONOS, or infer raster timing.
 
-use super::{VdpComposedScanline, VdpMode4StaticFrame, VDP_MODE4_STATIC_FRAME_LINES};
+use super::{VDP_MODE4_STATIC_FRAME_LINES, VdpComposedScanline, VdpMode4StaticFrame};
 use crate::{CRAM_BYTES, Sms1RgbColor, sms1_cram_palette_to_rgb};
 
 /// One RGB8 scanline with the VDP composition metadata retained.
@@ -23,9 +23,7 @@ pub struct VdpRgbScanline {
 impl VdpRgbScanline {
     fn from_composed(scanline: &VdpComposedScanline, palette: &[Sms1RgbColor; CRAM_BYTES]) -> Self {
         Self {
-            pixels: core::array::from_fn(|x| {
-                palette[usize::from(scanline.palette_indices[x])]
-            }),
+            pixels: core::array::from_fn(|x| palette[usize::from(scanline.palette_indices[x])]),
             backdrop: scanline.backdrop,
             sprite_indices: scanline.sprite_indices,
             sprite_collision: scanline.sprite_collision,
@@ -75,8 +73,8 @@ impl VdpMode4StaticFrame {
 
 #[cfg(test)]
 mod tests {
-    use super::{VdpRgbStaticFrame, VdpRgbScanline, VDP_MODE4_STATIC_FRAME_LINES};
-    use crate::{Sms1RgbColor, VdpComposedScanline, VdpMode4StaticFrame, CRAM_BYTES};
+    use super::{VDP_MODE4_STATIC_FRAME_LINES, VdpRgbScanline, VdpRgbStaticFrame};
+    use crate::{CRAM_BYTES, Sms1RgbColor, VdpComposedScanline, VdpMode4StaticFrame};
 
     fn composed_scanline(palette_index: u8) -> VdpComposedScanline {
         VdpComposedScanline {
@@ -92,8 +90,7 @@ mod tests {
     #[test]
     fn converts_all_static_frame_pixels_using_the_supplied_cram_snapshot() {
         let source = VdpMode4StaticFrame {
-            scanlines: vec![composed_scanline(20); VDP_MODE4_STATIC_FRAME_LINES]
-                .into_boxed_slice(),
+            scanlines: vec![composed_scanline(20); VDP_MODE4_STATIC_FRAME_LINES].into_boxed_slice(),
         };
         let mut cram = [0; CRAM_BYTES];
         cram[20] = 0b10_01_11; // R=3, G=1, B=2.
@@ -114,8 +111,7 @@ mod tests {
     #[test]
     fn retains_scanline_composition_metadata() {
         let source = VdpMode4StaticFrame {
-            scanlines: vec![composed_scanline(0); VDP_MODE4_STATIC_FRAME_LINES]
-                .into_boxed_slice(),
+            scanlines: vec![composed_scanline(0); VDP_MODE4_STATIC_FRAME_LINES].into_boxed_slice(),
         };
 
         let frame = source.convert_to_rgb8(&[0; CRAM_BYTES]);
@@ -131,8 +127,7 @@ mod tests {
     #[test]
     fn conversion_does_not_mutate_the_source_frame_or_cram() {
         let source = VdpMode4StaticFrame {
-            scanlines: vec![composed_scanline(31); VDP_MODE4_STATIC_FRAME_LINES]
-                .into_boxed_slice(),
+            scanlines: vec![composed_scanline(31); VDP_MODE4_STATIC_FRAME_LINES].into_boxed_slice(),
         };
         let original_source = source.clone();
         let cram = [0x3F; CRAM_BYTES];
@@ -160,11 +155,19 @@ mod tests {
 
         assert_eq!(
             line.pixels[0],
-            Sms1RgbColor { red: 255, green: 0, blue: 0 }
+            Sms1RgbColor {
+                red: 255,
+                green: 0,
+                blue: 0
+            }
         );
         assert_eq!(
             line.pixels[255],
-            Sms1RgbColor { red: 255, green: 255, blue: 255 }
+            Sms1RgbColor {
+                red: 255,
+                green: 255,
+                blue: 255
+            }
         );
     }
 
