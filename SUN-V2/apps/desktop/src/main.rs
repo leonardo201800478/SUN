@@ -6,10 +6,7 @@ mod input;
 mod media;
 mod preferences;
 
-use std::{
-    cell::RefCell,
-    rc::Rc,
-};
+use std::{cell::RefCell, rc::Rc};
 
 use backend::BackendCapabilities;
 use commands::CommandId;
