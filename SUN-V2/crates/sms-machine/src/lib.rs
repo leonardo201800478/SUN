@@ -5,7 +5,7 @@
 //! This increment owns immutable machine identity and composes the existing
 //! CHRONOS/Z80 bridge, memory, VDP, and PSG state cores. Its stepping API is
 //! limited to M1 opcode fetches, memory reads, CPU-local internal T-states,
-//! and explicitly bounded system-RAM writes. Production SMS I/O, VDP/PSG
+//! and decoded system-RAM/Sega-mapper writes. Production SMS I/O, VDP/PSG
 //! advancement, and executable/game-compatible runtime claims remain blocked
 //! or deferred. Unit tests exercise
 //! the bounded six-write N02 OUT (C),r fixture with one-use tokens; it is
@@ -248,8 +248,9 @@ impl SmsMachineContext {
 ///
 /// The supplied clock and all device initial states are explicit inputs. This
 /// constructor does not select a clock ratio, reset profile, mapper, VDP state,
-/// or PSG divider phase. The stepping API permits M1/memory reads and decoded system-RAM/Sega-mapper
-/// writes at the existing transaction-completion boundary; device I/O remains blocked.
+/// or PSG divider phase. The stepping API permits M1/memory reads and decoded
+/// system-RAM/Sega-mapper writes at the existing transaction-completion boundary;
+/// device I/O remains blocked.
 #[derive(Debug)]
 pub struct SmsMachine {
     context: SmsMachineContext,
@@ -813,7 +814,7 @@ impl SmsMachine {
                 }
             }
             Z80Action::MemoryWrite(pins) => {
-                if !allow_system_ram_write {
+                if !allow_memory_write {
                     return Ok(MachineStepOutcome::BlockUnresolved {
                         reason: MachineStepBlockReason::MemoryWriteEffectUnresolved,
                     });
