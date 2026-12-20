@@ -1,12 +1,15 @@
 $ErrorActionPreference = "Stop"
+param([switch]$SkipBuild, [switch]$BuildOnly)
 
 $workspaceRoot = (Resolve-Path (Join-Path $PSScriptRoot "../../../../")).Path
 $manifest = Join-Path $workspaceRoot "SUN-V2/apps/desktop/Cargo.toml"
 $targetRelease = Join-Path $workspaceRoot "SUN-V2/target/release"
 $executable = Join-Path $targetRelease "sun-desktop.exe"
 
-cargo build --release --locked --manifest-path $manifest
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+if (-not $SkipBuild) {
+    cargo build --release --locked --manifest-path $manifest
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
 
 $dll = Get-ChildItem -Path (Join-Path $workspaceRoot "SUN-V2/target/release/build") -Filter "SDL3.dll" -File -Recurse |
     Select-Object -First 1
@@ -20,6 +23,11 @@ Copy-Item -LiteralPath $dll.FullName -Destination (Join-Path $targetRelease "SDL
 
 if (-not (Test-Path -LiteralPath $executable -PathType Leaf)) {
     throw "Executável não encontrado: $executable"
+}
+
+if ($BuildOnly) {
+    Write-Host "Desktop package is ready at $targetRelease"
+    exit 0
 }
 
 & $executable
