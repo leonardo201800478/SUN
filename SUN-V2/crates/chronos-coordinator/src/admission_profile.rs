@@ -906,6 +906,12 @@ pub(crate) fn calculate_verified_admission_frontier(
 }
 
 #[cfg(test)]
+pub(crate) use tests::{
+    watermark_participants, watermark_profile, watermark_profile_single,
+    watermark_profile_wrong_timeline, watermark_timeline,
+};
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -2008,8 +2014,3 @@ mod tests {
     }
 }
 
-#[cfg(test)]
-pub(crate) use tests::{
-    watermark_participants, watermark_profile, watermark_profile_single,
-    watermark_profile_wrong_timeline, watermark_timeline,
-};
