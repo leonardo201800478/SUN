@@ -1163,7 +1163,7 @@ pub enum MachineStepOutcome {
     BlockUnresolved { reason: MachineStepBlockReason },
 }
 
-/// Stop reason for the bounded CPU-only execution loop.
+/// Stop reason for a bounded CPU-only or integrated SMS execution loop.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SmsCpuRunStopReason {
     SafeHorizonReached { at: MachineTime },
@@ -1173,7 +1173,7 @@ pub enum SmsCpuRunStopReason {
     TStateBudgetExhausted { at: MachineTime },
 }
 
-/// Result of one bounded CPU-only run. T-state counts are grants actually
+/// Result of one bounded CPU-only or integrated SMS run. T-state counts are grants actually
 /// completed by CHRONOS, not predicted instruction timings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SmsCpuRunReport {
@@ -5016,7 +5016,10 @@ mod tests {
 
         assert_eq!(report.tstates_completed, 4);
         assert_eq!(report.end_time, MachineTime::from_ticks(4));
-        assert_eq!(machine.psg().input_divider_phase(), (initial_psg.input_divider_phase + 4) % 16);
+        assert_eq!(
+            machine.psg().input_divider_phase(),
+            (initial_psg.input_divider_phase + 4) % 16
+        );
         assert_eq!(machine.vdp().snapshot(), initial_vdp);
     }
 
@@ -5045,8 +5048,14 @@ mod tests {
 
         assert_eq!(whole_report.tstates_completed, 32);
         assert_eq!(first.tstates_completed + second.tstates_completed, 32);
-        assert_eq!(whole.bridge().cpu().snapshot(), chunked.bridge().cpu().snapshot());
-        assert_eq!(whole.bridge().adapter().snapshot(), chunked.bridge().adapter().snapshot());
+        assert_eq!(
+            whole.bridge().cpu().snapshot(),
+            chunked.bridge().cpu().snapshot()
+        );
+        assert_eq!(
+            whole.bridge().adapter().snapshot(),
+            chunked.bridge().adapter().snapshot()
+        );
         assert_eq!(whole.psg().snapshot(), chunked.psg().snapshot());
         assert_eq!(whole.current_time(), chunked.current_time());
     }
