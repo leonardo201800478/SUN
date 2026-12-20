@@ -289,7 +289,7 @@ ROMs, BIOS e firmware não entram no Git. Caminhos locais e histórico permanece
 
 ---
 
-**Próxima unidade permitida:** UI-0, começando por inventário completo e estabelecimento do manifesto/build do pacote SUN V2 desktop. Não integrar o runtime antigo e não criar adapter de emulação fictício.
+**Estado após UI-0 a UI-3:** pacote desktop, shell, mídia e input host estão implementados na seção 12. A próxima unidade permitida é o aceite físico UI-5 e a correção dos defeitos observados. UI-4 (adapter SUN V2) permanece bloqueada até existir contrato real e testado de sessão SMS, frames e input; não integrar runtimes V1 nem criar adapter fictício.
 
 
 ## 12. Estado da implementação desktop — 20/12/2026
