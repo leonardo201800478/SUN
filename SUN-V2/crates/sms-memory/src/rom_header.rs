@@ -135,9 +135,7 @@ impl SmsRomHeader {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        SmsHeaderRegion, SmsHeaderRomSize, SmsRomHeader, SMS_HEADER_MAGIC,
-    };
+    use super::{SmsHeaderRegion, SmsHeaderRomSize, SmsRomHeader, SMS_HEADER_MAGIC};
 
     fn image_with_header(offset: usize, region_and_size: u8) -> Vec<u8> {
         let mut image = vec![0; offset + 16];
