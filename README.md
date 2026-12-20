@@ -33,11 +33,11 @@
 ## Estado atual do projeto
 
 - **Sistema prioritário:** Sega Master System (SMS). SG-1000 somente após estabilização do SMS.
-- **Baseline de código revisado:** `46320d7b106accf15fd7f473ea8d6eac4d09d730` (pós-PR #1898). PRs #1897 e #1898 estão integradas; a matriz cobre SWL-00..SWL-10, com Z80-T1 como integração sintética dos quatro caminhos absolutos já existentes.
+- **HEAD de `main` após PR #1903:** `a80212e7540c6bcd86ee596c33898b92b3590d3a`. **Baseline de código Z80-T1:** `46320d7b106accf15fd7f473ea8d6eac4d09d730` (PR #1898). PRs #1897–#1903 estão integradas; a matriz cobre SWL-00..SWL-10, com Z80-T1 como integração sintética dos quatro caminhos absolutos já existentes.
 - **G0:** PASS; **G1:** DEFERRED até runtime SMS executável; **G2:** PARTIAL/OPEN; **G3:** IN PROGRESS, ainda sem runtime SMS executável; **G4–G7:** NOT RUN.
 - **Z80/SMS:** SWL-01 e SWL-10 estão integrados em testes sintéticos. Z80-T1 não declara CPU completa, runtime SMS executável nem compatibilidade de gameplay. Nenhuma próxima família Z80 foi selecionada; exige workload de software permitido/trace aceito e contrato completo.
 - **BUS-A07/N02:** nove dimensões de `SmsHardwareProfileIdentity` obrigatórias; registries de produção vazios; `IoRead`/`IoWrite` permanecem `BlockUnresolved`. PR #1802 foi rejeitada.
-- **VDP/PSG:** cores locais existem, mas não avançam clocks sob a composição SMS. Não presumir clock ratio, fase, epoch, edge ou microtiming.
+- **VDP/PSG:** VDP tem renderer puro de background SMS1 Mode 4/192 linhas, sem avanço de clocks sob CHRONOS; sprites, raster timing e composição ainda estão em evolução. PSG avança digitalmente apenas pelo caminho parcial explícito `step_sms_tstate`/`run_sms_until`. Não presumir clock ratio, fase, epoch, edge ou microtiming.
 - **V1:** congelada como legado e mantida isolada para consulta/evidência; não copiar implementação automaticamente para V2.
 
 O estado técnico detalhado, os closeouts e as limitações estão no **[README da SUN V2](SUN-V2/README.md)**, [estado operacional consolidado](SUN-V2/OPERATIONAL_STATE_20261220.md), [WORK_STATE.md](SUN-V2/WORK_STATE.md), [PROJECT_INSTRUCTIONS.md](SUN-V2/PROJECT_INSTRUCTIONS.md) e [ROADMAP.md](SUN-V2/ROADMAP.md).
