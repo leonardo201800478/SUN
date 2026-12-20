@@ -6,7 +6,6 @@
 >
 > **Próxima seleção:** NOT SELECTED. SWL-10 fecha a integração de caminhos absolutos existentes, não seleciona nova família. Exigir workload de software permitido/trace aceito e contrato completo conforme seção 6 da matriz. Não retomar ADC/SBC HL,ss sem autorização expressa.
 >
->
 > **PR #1899 — reconciliação final dos cabeçalhos operacionais:** MERGED por squash no SHA `79df4b2811dac77ab87744ab68b69e3617cfa53e`; CI pós-merge #15260 / run `50585757792` SUCCESS no merge SHA. Alteração exclusivamente documental.
 >
 ---
