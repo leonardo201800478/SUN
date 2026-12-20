@@ -5092,13 +5092,25 @@ mod tests {
         };
 
         let whole_report = whole
-            .run_sms_until(AdvanceConstraints::new(MachineTime::from_ticks(32)), 32, wait)
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(32)),
+                32,
+                wait,
+            )
             .unwrap();
         let first = chunked
-            .run_sms_until(AdvanceConstraints::new(MachineTime::from_ticks(16)), 32, wait)
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(16)),
+                32,
+                wait,
+            )
             .unwrap();
         let second = chunked
-            .run_sms_until(AdvanceConstraints::new(MachineTime::from_ticks(32)), 32, wait)
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(32)),
+                32,
+                wait,
+            )
             .unwrap();
 
         assert_eq!(whole_report.tstates_completed, 32);
@@ -5163,20 +5175,17 @@ mod tests {
     fn sms_runtime_driver_advances_psg_when_chronos_reaches_an_endpoint_without_cpu_grant() {
         let mut machine = synthetic_machine_with(vec![0x00; 0x2000], 0, Z80Registers::default());
         let before_phase = machine.psg().input_divider_phase();
-        let constraints = AdvanceConstraints::new(MachineTime::from_ticks(10)).with_deadline(
-            OwnedDeadline {
+        let constraints =
+            AdvanceConstraints::new(MachineTime::from_ticks(10)).with_deadline(OwnedDeadline {
                 identity: TemporalIdentity {
                     owner: 7,
                     id: 1,
                     generation: 3,
                 },
                 at: MachineTime::from_ticks(1),
-            },
-        );
+            });
 
-        let report = machine
-            .run_sms_until(constraints, 1, |_| None)
-            .unwrap();
+        let report = machine.run_sms_until(constraints, 1, |_| None).unwrap();
 
         assert_eq!(report.tstates_completed, 0);
         assert_eq!(report.end_time, MachineTime::from_ticks(1));
