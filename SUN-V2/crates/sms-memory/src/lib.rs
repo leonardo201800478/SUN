@@ -383,8 +383,7 @@ impl SmsMemory {
     /// This is a decode query only. The write's effects are still committed by
     /// the machine at its existing bus transaction-completion boundary.
     pub fn supports_write_target(&self, address: u16) -> bool {
-        if address >= SYSTEM_RAM_START
-            && address <= SYSTEM_RAM_MIRROR_END
+        if (SYSTEM_RAM_START..=SYSTEM_RAM_MIRROR_END).contains(&address)
             && self.memory_control.system_ram_enabled()
         {
             return true;
