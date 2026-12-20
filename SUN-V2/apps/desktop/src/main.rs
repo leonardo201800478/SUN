@@ -163,7 +163,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let key_preferences = Rc::clone(&preferences);
     window.on_key_pressed(move |raw_key| {
         let key = raw_key.to_string();
-        if let Some(action) = capture_state.borrow().clone() {
+        let pending_action = capture_state.borrow().clone();
+        if let Some(action) = pending_action {
             if key.eq_ignore_ascii_case("Escape") {
                 *capture_state.borrow_mut() = None;
                 if let Some(window) = weak_window.upgrade() {
