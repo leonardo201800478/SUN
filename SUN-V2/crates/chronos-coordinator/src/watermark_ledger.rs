@@ -5,54 +5,23 @@
 //! candidate supplied to this call. It never accepts a caller-supplied digest or
 //! a previously computed preflight report.
 //!
-//! This component does not create participant closures, authenticate evidence,
-//! resolve causal-scope contents, or provide a production participant registry.
-//! The only closure issuer currently exists under cfg(test), so no production
-//! SMS caller can construct a candidate or publish a production W through this
-//! increment. A caller that eventually owns production integration must invoke
-//! this synchronous method under the single serial coordinator authority and
-//! serialize it with all causal admissions.
+//! Publication requires the coordinator-verified DeadlinePublish profile and
+//! exactly the same participant set as the closure candidate. The production
+//! admission registry and participant-closure issuer remain empty; synthetic
+//! profile and closure issuers exist only under cfg(test). This component does
+//! not authenticate evidence locators, resolve causal-scope contents, or provide
+//! a global dispatcher. Its caller must serialize publication with all causal
+//! admissions and participant-owner closure issuance.
 
 use core::fmt;
 
 use crate::{
-    AdmissionProfileKey, DeadlineBook, TimelineId, WatermarkClosureCandidate,
+    AdmissionClass, AdmissionError, AdmissionProfileKey, DeadlineBook, TimelineId,
+    VerifiedAdmissionProfile, VerifiedWatermark, WatermarkClosureCandidate,
     WatermarkClosureDigest, WatermarkClosureEncodingError, WatermarkClosurePreflightError,
     WatermarkClosurePreflightReport,
 };
 use sun_chronos_time::MachineTime;
-
-/// A watermark value emitted only after the A08-6 ledger validates and commits
-/// a complete candidate.
-///
-/// This is a typed record of the ledger's current value, not a capability,
-/// authentication proof, or authorization to advance any device.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct VerifiedWatermark {
-    profile: AdmissionProfileKey,
-    timeline: TimelineId,
-    target: MachineTime,
-    digest: WatermarkClosureDigest,
-}
-
-impl VerifiedWatermark {
-    pub const fn profile(self) -> AdmissionProfileKey {
-        self.profile
-    }
-
-    pub const fn timeline(self) -> TimelineId {
-        self.timeline
-    }
-
-    pub const fn target(self) -> MachineTime {
-        self.target
-    }
-
-    /// Returns the A08-5 content fingerprint; it is not evidence authentication.
-    pub const fn digest(self) -> WatermarkClosureDigest {
-        self.digest
-    }
-}
 
 /// Describes how a successful A08-6 call affected the ledger.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -69,12 +38,18 @@ pub enum WatermarkPublicationDisposition {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct WatermarkPublication {
     watermark: VerifiedWatermark,
+    digest: WatermarkClosureDigest,
     disposition: WatermarkPublicationDisposition,
 }
 
 impl WatermarkPublication {
     pub const fn watermark(self) -> VerifiedWatermark {
         self.watermark
+    }
+
+    /// Returns the A08-5 content fingerprint; it is not evidence authentication.
+    pub const fn digest(self) -> WatermarkClosureDigest {
+        self.digest
     }
 
     pub const fn disposition(self) -> WatermarkPublicationDisposition {
@@ -85,12 +60,14 @@ impl WatermarkPublication {
 /// Failure while validating or committing a BUS-A08 watermark.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WatermarkLedgerError {
-    /// Candidate profile or timeline does not match this ledger's fixed scope.
+    /// Candidate, verified profile, or fixed ledger scope does not match.
     InvalidInput,
     /// The current A08-4 preflight reports one or more blocking deadlines.
     Blocked(WatermarkClosurePreflightReport),
     /// The requested target regresses the already published watermark.
     InvariantViolation,
+    /// Verified profile or watermark construction failed.
+    Admission(AdmissionError),
     /// The current deadline lifecycle could not be inspected.
     Preflight(WatermarkClosurePreflightError),
     /// The exact A08-5 candidate/report pair could not be encoded and hashed.
@@ -103,6 +80,7 @@ impl fmt::Display for WatermarkLedgerError {
             Self::InvalidInput => f.write_str("watermark candidate does not match ledger scope"),
             Self::Blocked(_) => f.write_str("watermark closure preflight is blocked"),
             Self::InvariantViolation => f.write_str("watermark target regresses the ledger"),
+            Self::Admission(error) => write!(f, "watermark admission validation failed: {error}"),
             Self::Preflight(error) => write!(f, "watermark preflight failed: {error}"),
             Self::Encoding(error) => write!(f, "watermark digest failed: {error}"),
         }
@@ -110,6 +88,12 @@ impl fmt::Display for WatermarkLedgerError {
 }
 
 impl std::error::Error for WatermarkLedgerError {}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct WatermarkLedgerEntry {
+    watermark: VerifiedWatermark,
+    digest: WatermarkClosureDigest,
+}
 
 /// One serial watermark ledger, permanently scoped to an exact profile and timeline.
 ///
@@ -119,7 +103,7 @@ impl std::error::Error for WatermarkLedgerError {}
 pub struct WatermarkLedger {
     profile: AdmissionProfileKey,
     timeline: TimelineId,
-    current: Option<VerifiedWatermark>,
+    current: Option<WatermarkLedgerEntry>,
 }
 
 impl WatermarkLedger {
@@ -140,16 +124,29 @@ impl WatermarkLedger {
         self.timeline
     }
 
-    /// Returns the current committed watermark, or None while W is UNKNOWN.
+    /// Returns the current coordinator-verified watermark, or None while W is UNKNOWN.
     pub const fn current(&self) -> Option<VerifiedWatermark> {
-        self.current
+        match self.current {
+            Some(entry) => Some(entry.watermark),
+            None => None,
+        }
+    }
+
+    /// Returns the current A08-5 digest, or None while W is UNKNOWN.
+    pub const fn current_digest(&self) -> Option<WatermarkClosureDigest> {
+        match self.current {
+            Some(entry) => Some(entry.digest),
+            None => None,
+        }
     }
 
     /// Revalidates and atomically publishes the exact candidate target.
     ///
-    /// The method does not accept a cached preflight report or caller-supplied
-    /// digest. It inspects the current DeadlineBook, rejects blockers, recomputes
-    /// the A08-5 digest, checks monotonicity, and only then mutates this ledger.
+    /// The method requires a coordinator-verified DeadlinePublish profile whose
+    /// participant set exactly matches the candidate. It does not accept a cached
+    /// preflight report or caller-supplied digest. It inspects the current
+    /// DeadlineBook, rejects blockers, recomputes the A08-5 digest, checks
+    /// monotonicity, and only then mutates this ledger.
     ///
     /// The caller must serialize this operation with causal admission and all
     /// participant-owner closure issuance. This method itself does not provide a
@@ -157,12 +154,27 @@ impl WatermarkLedger {
     /// obligations; those must be represented by truthful owner closures.
     pub fn publish(
         &mut self,
+        profile: VerifiedAdmissionProfile,
         candidate: &WatermarkClosureCandidate,
         deadlines: &DeadlineBook,
     ) -> Result<WatermarkPublication, WatermarkLedgerError> {
-        if candidate.profile() != self.profile || candidate.timeline() != self.timeline {
+        if profile.key() != self.profile
+            || profile.class() != AdmissionClass::DeadlinePublish
+            || candidate.profile() != self.profile
+            || candidate.timeline() != self.timeline
+            || !profile.matches_participant_ids(
+                candidate
+                    .closures()
+                    .iter()
+                    .map(|closure| closure.participant()),
+            )
+        {
             return Err(WatermarkLedgerError::InvalidInput);
         }
+
+        profile
+            .validate_timeline(self.timeline)
+            .map_err(WatermarkLedgerError::Admission)?;
 
         // Re-run A08-4 on every call, including equal-target retries. A prior
         // clear report is never reused as publication authority.
@@ -175,10 +187,15 @@ impl WatermarkLedger {
         // Recompute A08-5 from the exact candidate and the report just obtained.
         let digest = WatermarkClosureDigest::compute(candidate, &report)
             .map_err(WatermarkLedgerError::Encoding)?;
-        let next = VerifiedWatermark {
-            profile: self.profile,
-            timeline: self.timeline,
-            target: candidate.target(),
+        let next_watermark = VerifiedWatermark::new(
+            profile,
+            self.timeline,
+            candidate.target(),
+            *digest.as_bytes(),
+        )
+        .map_err(WatermarkLedgerError::Admission)?;
+        let next = WatermarkLedgerEntry {
+            watermark: next_watermark,
             digest,
         };
 
@@ -187,13 +204,16 @@ impl WatermarkLedger {
         // publication; it is not silently treated as an idempotent retry.
         let disposition = match self.current {
             None => WatermarkPublicationDisposition::Advanced,
-            Some(current) if next.target < current.target => {
+            Some(current) if next.watermark.value() < current.watermark.value() => {
                 return Err(WatermarkLedgerError::InvariantViolation);
             }
-            Some(current) if next.target == current.target && next.digest == current.digest => {
+            Some(current)
+                if next.watermark.value() == current.watermark.value()
+                    && next.digest == current.digest =>
+            {
                 WatermarkPublicationDisposition::Idempotent
             }
-            Some(current) if next.target == current.target => {
+            Some(current) if next.watermark.value() == current.watermark.value() => {
                 WatermarkPublicationDisposition::EqualTargetRefreshed
             }
             Some(_) => WatermarkPublicationDisposition::Advanced,
@@ -203,8 +223,10 @@ impl WatermarkLedger {
             self.current = Some(next);
         }
 
+        let committed = self.current.unwrap_or(next);
         Ok(WatermarkPublication {
-            watermark: self.current.unwrap_or(next),
+            watermark: committed.watermark,
+            digest: committed.digest,
             disposition,
         })
     }
@@ -215,36 +237,35 @@ mod tests {
     use super::*;
     use crate::{
         CausalScopeDisposition, CausalScopeId, CausalScopeReference, CausalScopeRevision,
-        ClosureEvidenceId, ContractVersion, DeadlineRegistration, OwnedDeadline, ParticipantId,
-        ProfileId, ProfileRevision, SyntheticClosureFixture, TemporalIdentity,
-        WatermarkManifestDefinition, WatermarkManifestDisposition, WatermarkManifestVersion,
-        issue_synthetic_closure,
+        ClosureEvidenceId, DeadlineRegistration, OwnedDeadline, ParticipantId, SyntheticClosureFixture,
+        TemporalIdentity, WatermarkManifestDefinition, WatermarkManifestDisposition,
+        WatermarkManifestVersion, issue_synthetic_closure,
     };
 
-    fn profile(revision: u32) -> AdmissionProfileKey {
-        profile_with_contract(revision, 22)
+    fn profile() -> VerifiedAdmissionProfile {
+        crate::admission_profile::tests::watermark_profile()
     }
 
-    fn profile_with_contract(revision: u32, contract: u32) -> AdmissionProfileKey {
-        AdmissionProfileKey::new(
-            ProfileId::new("synthetic.sms.fixture").unwrap(),
-            ProfileRevision::new(revision),
-            ContractVersion::new(contract),
-        )
+    fn profile_key() -> AdmissionProfileKey {
+        profile().key()
     }
 
-    fn timeline(name: &'static str) -> TimelineId {
-        TimelineId::new(name).unwrap()
+    fn timeline() -> TimelineId {
+        crate::admission_profile::tests::watermark_timeline()
+    }
+
+    fn participants() -> [ParticipantId; 2] {
+        crate::admission_profile::tests::watermark_participants()
     }
 
     fn candidate(
         target: u128,
-        evidence_11: &'static str,
-        evidence_29: &'static str,
+        evidence_1: &'static str,
+        evidence_2: &'static str,
     ) -> WatermarkClosureCandidate {
-        let profile = profile(7);
-        let timeline = timeline("synthetic.common.timeline");
-        let participants = [ParticipantId::new(11), ParticipantId::new(29)];
+        let profile = profile_key();
+        let timeline = timeline();
+        let participants = participants();
         let scope = CausalScopeReference::new(
             CausalScopeId::new("synthetic.causal.scope").unwrap(),
             CausalScopeRevision::new(3).unwrap(),
@@ -266,7 +287,7 @@ mod tests {
                 participants[0],
                 timeline,
                 MachineTime::from_ticks(target),
-                ClosureEvidenceId::new(evidence_11).unwrap(),
+                ClosureEvidenceId::new(evidence_1).unwrap(),
                 SyntheticClosureFixture,
             ),
             issue_synthetic_closure(
@@ -274,7 +295,7 @@ mod tests {
                 participants[1],
                 timeline,
                 MachineTime::from_ticks(target),
-                ClosureEvidenceId::new(evidence_29).unwrap(),
+                ClosureEvidenceId::new(evidence_2).unwrap(),
                 SyntheticClosureFixture,
             ),
         ];
@@ -299,42 +320,52 @@ mod tests {
     }
 
     fn ledger() -> WatermarkLedger {
-        WatermarkLedger::new(profile(7), timeline("synthetic.common.timeline"))
+        WatermarkLedger::new(profile_key(), timeline())
+    }
+
+    fn publish(
+        ledger: &mut WatermarkLedger,
+        candidate: &WatermarkClosureCandidate,
+        book: &DeadlineBook,
+    ) -> Result<WatermarkPublication, WatermarkLedgerError> {
+        ledger.publish(profile(), candidate, book)
     }
 
     #[test]
     fn new_ledger_has_no_invented_initial_watermark() {
         assert_eq!(ledger().current(), None);
+        assert_eq!(ledger().current_digest(), None);
     }
 
     #[test]
     fn clear_candidate_publishes_only_after_preflight_and_digest() {
-        let candidate = candidate(10, "fixture:closure:11:v1", "fixture:closure:29:v1");
+        let candidate = candidate(10, "fixture:closure:1:v1", "fixture:closure:2:v1");
         let book = empty_book();
         let report = WatermarkClosurePreflightReport::inspect(&candidate, &book).unwrap();
         let expected_digest = WatermarkClosureDigest::compute(&candidate, &report).unwrap();
         let mut ledger = ledger();
 
-        let result = ledger.publish(&candidate, &book).unwrap();
+        let result = publish(&mut ledger, &candidate, &book).unwrap();
 
         assert_eq!(
             result.disposition(),
             WatermarkPublicationDisposition::Advanced
         );
-        assert_eq!(result.watermark().target(), MachineTime::from_ticks(10));
-        assert_eq!(result.watermark().digest(), expected_digest);
+        assert_eq!(result.watermark().value(), MachineTime::from_ticks(10));
+        assert_eq!(result.digest(), expected_digest);
         assert_eq!(ledger.current(), Some(result.watermark()));
+        assert_eq!(ledger.current_digest(), Some(expected_digest));
     }
 
     #[test]
     fn blocking_deadline_prevents_initial_publication_without_mutation() {
-        let candidate = candidate(10, "fixture:closure:11:v1", "fixture:closure:29:v1");
+        let candidate = candidate(10, "fixture:closure:1:v1", "fixture:closure:2:v1");
         let mut book = empty_book();
         publish_deadline(&mut book, 7, 10);
         let mut ledger = ledger();
 
         assert!(matches!(
-            ledger.publish(&candidate, &book),
+            publish(&mut ledger, &candidate, &book),
             Err(WatermarkLedgerError::Blocked(report)) if report.has_deadline_blockers()
         ));
         assert_eq!(ledger.current(), None);
@@ -342,51 +373,52 @@ mod tests {
 
     #[test]
     fn identical_equal_target_retry_is_idempotent_and_does_not_mutate() {
-        let candidate = candidate(10, "fixture:closure:11:v1", "fixture:closure:29:v1");
+        let candidate = candidate(10, "fixture:closure:1:v1", "fixture:closure:2:v1");
         let book = empty_book();
         let mut ledger = ledger();
-        let first = ledger.publish(&candidate, &book).unwrap();
+        let first = publish(&mut ledger, &candidate, &book).unwrap();
         let before = ledger.current();
 
-        let retry = ledger.publish(&candidate, &book).unwrap();
+        let retry = publish(&mut ledger, &candidate, &book).unwrap();
 
         assert_eq!(
             retry.disposition(),
             WatermarkPublicationDisposition::Idempotent
         );
         assert_eq!(retry.watermark(), first.watermark());
+        assert_eq!(retry.digest(), first.digest());
         assert_eq!(ledger.current(), before);
     }
 
     #[test]
     fn equal_target_with_new_validated_content_refreshes_digest_not_watermark() {
-        let first_candidate = candidate(10, "fixture:closure:11:v1", "fixture:closure:29:v1");
-        let refreshed_candidate = candidate(10, "fixture:closure:11:v2", "fixture:closure:29:v2");
+        let first_candidate = candidate(10, "fixture:closure:1:v1", "fixture:closure:2:v1");
+        let refreshed_candidate = candidate(10, "fixture:closure:1:v2", "fixture:closure:2:v2");
         let book = empty_book();
         let mut ledger = ledger();
-        let first = ledger.publish(&first_candidate, &book).unwrap();
+        let first = publish(&mut ledger, &first_candidate, &book).unwrap();
 
-        let refreshed = ledger.publish(&refreshed_candidate, &book).unwrap();
+        let refreshed = publish(&mut ledger, &refreshed_candidate, &book).unwrap();
 
         assert_eq!(
             refreshed.disposition(),
             WatermarkPublicationDisposition::EqualTargetRefreshed
         );
-        assert_eq!(refreshed.watermark().target(), first.watermark().target());
-        assert_ne!(refreshed.watermark().digest(), first.watermark().digest());
+        assert_eq!(refreshed.watermark().value(), first.watermark().value());
+        assert_ne!(refreshed.digest(), first.digest());
         assert_eq!(ledger.current(), Some(refreshed.watermark()));
     }
 
     #[test]
     fn equal_target_revalidates_new_deadline_obligations_and_preserves_prior_watermark() {
-        let candidate = candidate(10, "fixture:closure:11:v1", "fixture:closure:29:v1");
+        let candidate = candidate(10, "fixture:closure:1:v1", "fixture:closure:2:v1");
         let mut book = empty_book();
         let mut ledger = ledger();
-        let first = ledger.publish(&candidate, &book).unwrap();
+        let first = publish(&mut ledger, &candidate, &book).unwrap();
         publish_deadline(&mut book, 8, 10);
 
         assert!(matches!(
-            ledger.publish(&candidate, &book),
+            publish(&mut ledger, &candidate, &book),
             Err(WatermarkLedgerError::Blocked(report)) if report.has_deadline_blockers()
         ));
         assert_eq!(ledger.current(), Some(first.watermark()));
@@ -394,14 +426,14 @@ mod tests {
 
     #[test]
     fn lower_target_is_invariant_violation_and_preserves_prior_watermark() {
-        let first_candidate = candidate(10, "fixture:closure:11:v1", "fixture:closure:29:v1");
-        let lower_candidate = candidate(9, "fixture:closure:11:v2", "fixture:closure:29:v2");
+        let first_candidate = candidate(10, "fixture:closure:1:v1", "fixture:closure:2:v1");
+        let lower_candidate = candidate(9, "fixture:closure:1:v2", "fixture:closure:2:v2");
         let book = empty_book();
         let mut ledger = ledger();
-        let first = ledger.publish(&first_candidate, &book).unwrap();
+        let first = publish(&mut ledger, &first_candidate, &book).unwrap();
 
         assert_eq!(
-            ledger.publish(&lower_candidate, &book),
+            publish(&mut ledger, &lower_candidate, &book),
             Err(WatermarkLedgerError::InvariantViolation)
         );
         assert_eq!(ledger.current(), Some(first.watermark()));
@@ -409,15 +441,15 @@ mod tests {
 
     #[test]
     fn blocker_precedence_is_preserved_before_watermark_regression() {
-        let first_candidate = candidate(10, "fixture:closure:11:v1", "fixture:closure:29:v1");
-        let lower_candidate = candidate(9, "fixture:closure:11:v2", "fixture:closure:29:v2");
+        let first_candidate = candidate(10, "fixture:closure:1:v1", "fixture:closure:2:v1");
+        let lower_candidate = candidate(9, "fixture:closure:1:v2", "fixture:closure:2:v2");
         let mut book = empty_book();
         let mut ledger = ledger();
-        let first = ledger.publish(&first_candidate, &book).unwrap();
+        let first = publish(&mut ledger, &first_candidate, &book).unwrap();
         publish_deadline(&mut book, 9, 9);
 
         assert!(matches!(
-            ledger.publish(&lower_candidate, &book),
+            publish(&mut ledger, &lower_candidate, &book),
             Err(WatermarkLedgerError::Blocked(report)) if report.has_deadline_blockers()
         ));
         assert_eq!(ledger.current(), Some(first.watermark()));
@@ -425,30 +457,35 @@ mod tests {
 
     #[test]
     fn greater_target_advances_the_ledger() {
-        let first_candidate = candidate(10, "fixture:closure:11:v1", "fixture:closure:29:v1");
-        let next_candidate = candidate(11, "fixture:closure:11:v2", "fixture:closure:29:v2");
+        let first_candidate = candidate(10, "fixture:closure:1:v1", "fixture:closure:2:v1");
+        let next_candidate = candidate(11, "fixture:closure:1:v2", "fixture:closure:2:v2");
         let book = empty_book();
         let mut ledger = ledger();
-        ledger.publish(&first_candidate, &book).unwrap();
+        publish(&mut ledger, &first_candidate, &book).unwrap();
 
-        let next = ledger.publish(&next_candidate, &book).unwrap();
+        let next = publish(&mut ledger, &next_candidate, &book).unwrap();
 
         assert_eq!(
             next.disposition(),
             WatermarkPublicationDisposition::Advanced
         );
-        assert_eq!(next.watermark().target(), MachineTime::from_ticks(11));
+        assert_eq!(next.watermark().value(), MachineTime::from_ticks(11));
         assert_eq!(ledger.current(), Some(next.watermark()));
     }
 
     #[test]
     fn profile_revision_mismatch_is_invalid_input_without_mutation() {
-        let candidate = candidate(10, "fixture:closure:11:v1", "fixture:closure:29:v1");
+        let candidate = candidate(10, "fixture:closure:1:v1", "fixture:closure:2:v1");
         let book = empty_book();
-        let mut ledger = WatermarkLedger::new(profile(8), timeline("synthetic.common.timeline"));
+        let wrong_profile = AdmissionProfileKey::new(
+            crate::ProfileId::new("fixture-profile").unwrap(),
+            crate::ProfileRevision::new(2),
+            crate::ContractVersion::new(1),
+        );
+        let mut ledger = WatermarkLedger::new(wrong_profile, timeline());
 
         assert_eq!(
-            ledger.publish(&candidate, &book),
+            publish(&mut ledger, &candidate, &book),
             Err(WatermarkLedgerError::InvalidInput)
         );
         assert_eq!(ledger.current(), None);
@@ -456,15 +493,17 @@ mod tests {
 
     #[test]
     fn contract_mismatch_is_invalid_input_without_mutation() {
-        let candidate = candidate(10, "fixture:closure:11:v1", "fixture:closure:29:v1");
+        let candidate = candidate(10, "fixture:closure:1:v1", "fixture:closure:2:v1");
         let book = empty_book();
-        let mut ledger = WatermarkLedger::new(
-            profile_with_contract(7, 23),
-            timeline("synthetic.common.timeline"),
+        let wrong_profile = AdmissionProfileKey::new(
+            crate::ProfileId::new("fixture-profile").unwrap(),
+            crate::ProfileRevision::new(1),
+            crate::ContractVersion::new(2),
         );
+        let mut ledger = WatermarkLedger::new(wrong_profile, timeline());
 
         assert_eq!(
-            ledger.publish(&candidate, &book),
+            publish(&mut ledger, &candidate, &book),
             Err(WatermarkLedgerError::InvalidInput)
         );
         assert_eq!(ledger.current(), None);
@@ -472,12 +511,46 @@ mod tests {
 
     #[test]
     fn timeline_mismatch_is_invalid_input_without_mutation() {
-        let candidate = candidate(10, "fixture:closure:11:v1", "fixture:closure:29:v1");
+        let candidate = candidate(10, "fixture:closure:1:v1", "fixture:closure:2:v1");
         let book = empty_book();
-        let mut ledger = WatermarkLedger::new(profile(7), timeline("other.timeline"));
+        let mut ledger = WatermarkLedger::new(profile_key(), timeline("other.timeline"));
 
         assert_eq!(
-            ledger.publish(&candidate, &book),
+            publish(&mut ledger, &candidate, &book),
+            Err(WatermarkLedgerError::InvalidInput)
+        );
+        assert_eq!(ledger.current(), None);
+    }
+
+    #[test]
+    fn admission_profile_participant_set_must_match_candidate() {
+        let candidate = candidate(10, "fixture:closure:1:v1", "fixture:closure:2:v1");
+        let book = empty_book();
+        let mut ledger = ledger();
+
+        assert_eq!(
+            ledger.publish(
+                crate::admission_profile::tests::watermark_profile_single(),
+                &candidate,
+                &book,
+            ),
+            Err(WatermarkLedgerError::InvalidInput)
+        );
+        assert_eq!(ledger.current(), None);
+    }
+
+    #[test]
+    fn only_deadline_publish_profile_can_publish_watermark() {
+        let candidate = candidate(10, "fixture:closure:1:v1", "fixture:closure:2:v1");
+        let book = empty_book();
+        let mut ledger = ledger();
+
+        assert_eq!(
+            ledger.publish(
+                crate::admission_profile::tests::watermark_profile_wrong_class(),
+                &candidate,
+                &book,
+            ),
             Err(WatermarkLedgerError::InvalidInput)
         );
         assert_eq!(ledger.current(), None);
