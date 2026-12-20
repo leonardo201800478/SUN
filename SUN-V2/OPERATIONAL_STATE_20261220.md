@@ -28,7 +28,7 @@
 - Código da fatia validado no SHA `b4e60b710f565eb84939016dee3712fcd575f660`; CI #50629123114 SUCCESS nesse SHA.
 - Windows Rust workspace: fmt, Clippy `-D warnings`, 481 testes e Release PASS.
 - Linux A08-5, change-impact, documentação e R3 exact-source PASS. Jobs condicionais SKIPPED não foram contados como PASS.
-- Commits documentais de reconciliação foram adicionados depois desse SHA; a validação final do HEAD atualizado ainda precisa ser confirmada.
+- Commits documentais posteriores a esse SHA não alteraram o código Rust da fatia; a CI de código permanece registrada no SHA exato `b4e60b710f565eb84939016dee3712fcd575f660`.
 - `SmsMachine::step_sms_tstate` e `run_sms_until` avançam o PSG um input clock por ciclo Z80 efetivamente transcorrido sob CHRONOS, incluindo uma borda alcançada com grant da CPU retido por endpoint. A fase inicial permanece explícita.
 - Isso é avanço digital parcial, não runtime SMS completo. VDP, production I/O, PCM, frame, mapper, IRQ runtime, gameplay e snapshot/replay composto permanecem fora de escopo. Nenhum gate foi promovido.
 
