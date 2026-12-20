@@ -132,8 +132,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
 
     let weak_window = window.as_weak();
+    let page_capture = Rc::clone(&capture_action);
     window.on_page_requested(move |page| {
+        let capture_cancelled = page_capture.borrow_mut().take().is_some();
         if let Some(window) = weak_window.upgrade() {
+            if capture_cancelled {
+                window.set_capture_prompt("Captura cancelada ao sair da página de controles.".into());
+            }
             let page = match page.as_str() {
                 "library" => "library",
                 "settings" => "settings",
