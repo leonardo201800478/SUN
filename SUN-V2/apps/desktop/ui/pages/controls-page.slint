@@ -40,8 +40,10 @@ export component ControlsPage inherits Rectangle {
         Rectangle {
             background: #1b2937;
             border-radius: 8px;
-            padding: 10px;
-            Text { text: "Snapshots permanecem no host até existir uma API de entrada segura e documentada no runtime SMS."; color: #e7b66d; font-size: 11px; wrap: word-wrap; }
+            VerticalLayout {
+                padding: 10px;
+                Text { text: "Snapshots permanecem no host até existir uma API de entrada segura e documentada no runtime SMS."; color: #e7b66d; font-size: 11px; wrap: word-wrap; }
+            }
         }
     }
 }
