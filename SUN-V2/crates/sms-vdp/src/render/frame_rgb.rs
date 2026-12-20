@@ -3,7 +3,7 @@
 //! This is a pure presentation conversion. It does not sample or mutate VDP
 //! state, publish a host framebuffer, advance CHRONOS, or infer raster timing.
 
-use super::{VDP_MODE4_STATIC_FRAME_LINES, VdpComposedScanline, VdpMode4StaticFrame};
+use super::{VdpComposedScanline, VdpMode4StaticFrame};
 use crate::{CRAM_BYTES, Sms1RgbColor, sms1_cram_palette_to_rgb};
 
 /// One RGB8 scanline with the VDP composition metadata retained.
