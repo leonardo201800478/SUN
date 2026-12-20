@@ -1039,15 +1039,11 @@ pub(crate) mod tests {
     }
 
     pub(crate) fn watermark_profile() -> VerifiedAdmissionProfile {
-        verified_profile_with_class(AdmissionClass::DeadlinePublish, BINDINGS_TWO)
+        verified_profile_with(BINDINGS_TWO)
     }
 
     pub(crate) fn watermark_profile_single() -> VerifiedAdmissionProfile {
-        verified_profile_with_class(AdmissionClass::DeadlinePublish, BINDINGS)
-    }
-
-    pub(crate) fn watermark_profile_wrong_class() -> VerifiedAdmissionProfile {
-        verified_profile_with_class(AdmissionClass::DeadlineCancel, BINDINGS_TWO)
+        verified_profile_with(BINDINGS)
     }
 
     pub(crate) fn watermark_participants() -> [ParticipantId; 2] {
