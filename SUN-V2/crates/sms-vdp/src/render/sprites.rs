@@ -153,12 +153,9 @@ impl SmsVdp {
                 break;
             }
 
-            let xy_address = (sat_base
-                + xy_table_offset
-                + u16::from(sprite_index) * 2)
-                & VRAM_ADDRESS_MASK;
-            let x = i16::from(self.vram[xy_address as usize])
-                - if r0 & 0x08 != 0 { 8 } else { 0 };
+            let xy_address =
+                (sat_base + xy_table_offset + u16::from(sprite_index) * 2) & VRAM_ADDRESS_MASK;
+            let x = i16::from(self.vram[xy_address as usize]) - if r0 & 0x08 != 0 { 8 } else { 0 };
             let pattern_address = (xy_address + 1) & VRAM_ADDRESS_MASK;
             let pattern = self.vram[pattern_address as usize];
             let source_row = if zoomed {
@@ -256,10 +253,7 @@ impl SmsVdp {
         let mut color = 0u8;
 
         for plane in 0..4u8 {
-            let raw_address = pattern_base
-                | (tile << 5)
-                | (u16::from(row) << 2)
-                | u16::from(plane);
+            let raw_address = pattern_base | (tile << 5) | (u16::from(row) << 2) | u16::from(plane);
             let address = raw_address & address_mask & VRAM_ADDRESS_MASK;
             let bit = (self.vram[address as usize] >> (7 - x)) & 0x01;
             color |= bit << plane;
@@ -305,9 +299,7 @@ pub fn compose_mode4_scanline(
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        compose_mode4_scanline, VdpComposedScanline, VdpSpriteScanline,
-    };
+    use super::{VdpComposedScanline, VdpSpriteScanline, compose_mode4_scanline};
     use crate::{DisplayHeight, SmsVdp, SmsVdpInitialState, VRAM_BYTES};
 
     const SAT_BASE: usize = 0x3F00;
@@ -340,13 +332,7 @@ mod tests {
         }
     }
 
-    fn set_sprite(
-        state: &mut SmsVdpInitialState,
-        index: usize,
-        y: u8,
-        x: u8,
-        pattern: u8,
-    ) {
+    fn set_sprite(state: &mut SmsVdpInitialState, index: usize, y: u8, x: u8, pattern: u8) {
         state.vram[SAT_BASE + index] = y;
         state.vram[SAT_BASE + 0x80 + index * 2] = x;
         state.vram[SAT_BASE + 0x81 + index * 2] = pattern;
@@ -362,10 +348,7 @@ mod tests {
         state.vram[tile * 32 + row * 4 + plane] = value;
     }
 
-    fn render_sprites(
-        state: SmsVdpInitialState,
-        scanline: u16,
-    ) -> VdpSpriteScanline {
+    fn render_sprites(state: SmsVdpInitialState, scanline: u16) -> VdpSpriteScanline {
         SmsVdp::new(state)
             .unwrap()
             .render_sprites_scanline(scanline, DisplayHeight::Lines192)
