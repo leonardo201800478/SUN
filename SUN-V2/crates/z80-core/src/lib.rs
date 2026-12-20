@@ -9858,4 +9858,124 @@ mod tests {
         );
         assert_eq!(restored.acknowledge_instruction_boundary(), Ok(0x34));
     }
+
+    #[test]
+    fn absolute_data_transfer_requests_round_trip_snapshots() {
+        let initial_flags = 0xA5;
+
+        for opcode_byte in [0x22, 0x2A, 0x32, 0x3A] {
+            let mut cpu = Z80::new_with_architectural_state(
+                Z80Registers {
+                    pc: 0x2000,
+                    a: 0x56,
+                    hl: 0x1234,
+                    ..Z80Registers::default()
+                },
+                Z80ArchitecturalState {
+                    f: initial_flags,
+                    ..Z80ArchitecturalState::synthetic_zeroed()
+                },
+            );
+
+            let m1_id = cpu.begin_instruction().unwrap();
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+            cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
+                .unwrap();
+            cpu.complete_m1_tstate(opcode(m1_id, opcode_byte)).unwrap();
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+            // Both address bytes are separate memory transactions and each
+            // pending request must survive a CPU-local snapshot round trip.
+            for (address, value) in [(0x2001, 0x00), (0x2002, 0xC0)] {
+                let pins = match cpu.next_action().unwrap() {
+                    Z80Action::MemoryRead(pins) => pins,
+                    other => panic!("expected absolute address read, got {other:?}"),
+                };
+                assert_eq!(pins.address, address);
+                let snapshot = cpu.snapshot();
+                assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
+                complete_memory_read_cycle(&mut cpu, pins.transaction_id, value);
+            }
+
+            match opcode_byte {
+                0x22 => {
+                    // LD (nn),HL captures HL before fetching nn and writes low/high.
+                    for (address, data) in [(0xC000, 0x34), (0xC001, 0x12)] {
+                        let pins = match cpu.next_action().unwrap() {
+                            Z80Action::MemoryWrite(pins) => pins,
+                            other => panic!("expected absolute HL write, got {other:?}"),
+                        };
+                        assert_eq!((pins.address, pins.data), (address, data));
+                        let snapshot = cpu.snapshot();
+                        assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
+                        complete_memory_write_cycle(
+                            &mut cpu,
+                            pins.transaction_id,
+                            pins.address,
+                            pins.data,
+                        );
+                    }
+                    assert_eq!(cpu.registers().hl, 0x1234);
+                    assert_eq!(cpu.registers().a, 0x56);
+                }
+                0x2A => {
+                    // LD HL,(nn) reads low/high and commits HL after the high sample.
+                    for (address, value) in [(0xC000, 0xAB), (0xC001, 0xCD)] {
+                        let pins = match cpu.next_action().unwrap() {
+                            Z80Action::MemoryRead(pins) => pins,
+                            other => panic!("expected absolute HL data read, got {other:?}"),
+                        };
+                        assert_eq!(pins.address, address);
+                        let snapshot = cpu.snapshot();
+                        assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
+                        complete_memory_read_cycle(&mut cpu, pins.transaction_id, value);
+                    }
+                    assert_eq!(cpu.registers().hl, 0xCDAB);
+                    assert_eq!(cpu.registers().a, 0x56);
+                }
+                0x32 => {
+                    let pins = match cpu.next_action().unwrap() {
+                        Z80Action::MemoryWrite(pins) => pins,
+                        other => panic!("expected absolute A write, got {other:?}"),
+                    };
+                    assert_eq!((pins.address, pins.data), (0xC000, 0x56));
+                    let snapshot = cpu.snapshot();
+                    assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
+                    complete_memory_write_cycle(
+                        &mut cpu,
+                        pins.transaction_id,
+                        pins.address,
+                        pins.data,
+                    );
+                    assert_eq!(cpu.registers().hl, 0x1234);
+                    assert_eq!(cpu.registers().a, 0x56);
+                }
+                0x3A => {
+                    let pins = match cpu.next_action().unwrap() {
+                        Z80Action::MemoryRead(pins) => pins,
+                        other => panic!("expected absolute A data read, got {other:?}"),
+                    };
+                    assert_eq!(pins.address, 0xC000);
+                    let snapshot = cpu.snapshot();
+                    assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
+                    complete_memory_read_cycle(&mut cpu, pins.transaction_id, 0xAB);
+                    assert_eq!(cpu.registers().hl, 0x1234);
+                    assert_eq!(cpu.registers().a, 0xAB);
+                }
+                _ => unreachable!(),
+            }
+
+            assert_eq!(cpu.registers().pc, 0x2003);
+            assert_eq!(cpu.registers().r, 1);
+            assert_eq!(cpu.architectural_state().f, initial_flags);
+            assert_eq!(
+                cpu.next_action(),
+                Ok(Z80Action::InstructionBoundary {
+                    opcode: opcode_byte
+                })
+            );
+            assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
+        }
+    }
+
 }
