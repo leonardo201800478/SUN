@@ -9977,5 +9977,4 @@ mod tests {
             assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
         }
     }
-
 }
