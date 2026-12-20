@@ -33,7 +33,8 @@ Não adotar Qt, PyO3, Python ou runtimes de V1 como ponte para SUN V2. Não mant
 - A coleta física acontece na fronteira do host; não deve ser movida para instruções ou Scheduler.
 
 **FACT — árvore Git no SHA-base:**
-- `native/sega_desktop/Cargo.toml` não está presente na árvore versionada, embora o README antigo documente comandos que o referenciam.
+- `native/sega_desktop/Cargo.toml` não está presente na árvore ativa, embora o README antigo documente comandos que o referenciam. O manifesto foi arquivado em `legacy/v1/manifests/native/sega_desktop/Cargo.toml.legacy`.
+- O manifesto arquivado depende explicitamente de `sega-sms-runtime`, `sega-sg1000-runtime`, `sega-sms-core` e outros crates V1; não pode ser reativado ou copiado sem substituir essas dependências.
 - O workspace `SUN-V2/Cargo.toml` não contém um crate de aplicação desktop nem dependência Slint.
 - Portanto, o desktop antigo não pode ser tratado como um pacote pronto e comprovadamente buildável a partir deste HEAD. A primeira implementação precisa estabelecer um pacote reproduzível e validável.
 
@@ -281,7 +282,7 @@ ROMs, BIOS e firmware não entram no Git. Caminhos locais e histórico permanece
 
 ## 11. Classificação da evidência
 
-- **FACT:** Slint UI e host existem no código antigo; UI está inline em `main.rs`; o desktop session atual usa runtimes antigos; a árvore auditada não contém `native/sega_desktop/Cargo.toml`; SUN V2 ainda não tem crate desktop.
+- **FACT:** Slint UI e host existem no código antigo; UI está inline em `main.rs`; o desktop session atual usa runtimes antigos; o manifesto ativo `native/sega_desktop/Cargo.toml` foi arquivado em `legacy/v1/manifests/native/sega_desktop/Cargo.toml.legacy` e referencia crates V1; SUN V2 ainda não tem crate desktop.
 - **OBSERVATION:** a UI atual tem funcionalidades úteis, mas a concentração de propriedades/callbacks em `MainWindow` e o arquivo de 319 kB tornam a cópia integral um risco de perpetuar acoplamento e duplicidades.
 - **HYPOTHESIS:** separar apresentação, serviços de aplicação e adapter em um pacote Slint próprio reduzirá regressões e permitirá evoluir a GUI antes do runtime completo. Validar por testes e revisão incremental.
 - **UNKNOWN:** quais componentes Slint podem ser extraídos sem alterações; se o manifesto desktop antigo existe em algum artefato externo não versionado; quais APIs de vídeo/input/áudio serão expostas pelo runtime SUN V2 final.
