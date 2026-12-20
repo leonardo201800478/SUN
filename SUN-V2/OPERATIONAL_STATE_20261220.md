@@ -1,7 +1,7 @@
 # SUN V2 — Estado operacional consolidado
 
 **Atualizado em:** 2026-12-20
-**HEAD atual de `main` após PR #1901:** `5d2d117a0ad731d398630fc547b7587e92e61b3e`
+**HEAD atual de `main` após PR #1903:** `a80212e7540c6bcd86ee596c33898b92b3590d3a`
 **Baseline de código integrado pela PR #1898:** `46320d7b106accf15fd7f473ea8d6eac4d09d730`
 **Modelo:** R5 aprovado — Modelo F, execução serial, CHRONOS como autoridade temporal única.
 
@@ -31,6 +31,14 @@
 - Windows Rust workspace: fmt, Clippy `-D warnings`, 481 testes e Release PASS. Linux A08-5, R3 exact-source, higiene documental, change-impact e quality aggregate PASS. Jobs condicionais SKIPPED não foram contados como PASS.
 - `SmsMachine::step_sms_tstate` e `run_sms_until` avançam o PSG um input clock por ciclo Z80 efetivamente transcorrido sob CHRONOS, incluindo uma borda alcançada com grant da CPU retido por endpoint. A fase inicial permanece explícita.
 - Isso é avanço digital parcial, não runtime SMS completo. VDP, production I/O, PCM, frame, mapper, IRQ runtime, gameplay e snapshot/replay composto permanecem fora de escopo. Nenhum gate foi promovido.
+
+### PR #1903 — SMS1 Mode 4 background scanline renderer (MERGED)
+- PR HEAD: `f04afec5bed5992e5c6b04fb9a9aab42438217de`; squash merge SHA: `a80212e7540c6bcd86ee596c33898b92b3590d3a`.
+- CI pré-merge #50632526431 SUCCESS no HEAD exato; CI pós-merge #50632787558 SUCCESS no merge SHA exato.
+- Windows Rust workspace: fmt, Clippy `-D warnings`, 495 testes e Release PASS. Linux A08-5, V2 change-impact, `git diff --check`, higiene documental, R3 exact-source e quality aggregate PASS. Jobs condicionais SKIPPED não foram contados como PASS.
+- Adiciona renderer puro de background SMS1 Mode 4 para 192 linhas: 256 pixels, tilemap/bitplanes, palette, flips, prioridade, R2 row mask, R3/R4 address masks, scroll e locks.
+- VScroll já latched é fornecido explicitamente; o renderer não avança clocks nem modifica VDP/snapshot/status. Output é CRAM index, não RGB.
+- Sprites, composição, raster timing, writes mid-scanline, H/V counters, frame publication e gameplay permanecem fora desta PR. Nenhum gate foi promovido.
 
 ## 2. Z80-T1 — cobertura integrada
 
@@ -63,7 +71,7 @@
 - N02 mantém apenas o contrato software-visible aceito; `CompletedIoWriteOperation` não é edge física.
 
 ### VDP, PSG e snapshot
-- O VDP local ainda não avança clocks sob CHRONOS.
+- O VDP possui renderer puro de background SMS1 Mode 4/192 linhas, sem avanço de clocks sob CHRONOS; sprite evaluation/composição e raster timing permanecem fora da integração.
 - O PSG possui avanço digital parcial somente pelo caminho explícito `step_sms_tstate`/`run_sms_until`, um input clock por ciclo Z80 efetivamente transcorrido. A relação 1:1 é OBSERVATION; frequência regional, reset físico e fase inicial não são inferidos.
 - `step_tstate`/`run_cpu_until` permanecem drivers CPU-only; o caminho PSG integrado não habilita writes de produção.
 - `BlockUnresolved` permanece para Tone-2-derived noise e para production IoRead/IoWrite; a ordem write-versus-PSG-clock continua UNKNOWN.
@@ -80,7 +88,7 @@
 | G3 | IN PROGRESS | Ainda não há runtime SMS integrado e executável. |
 | G4–G7 | NOT RUN | Não promover por compilação ou testes sintéticos. |
 
-Nenhuma das PRs #1897/#1898 promoveu gate.
+Nenhuma das PRs #1897–#1903 promoveu gate.
 
 ## 5. Próxima seleção
 
