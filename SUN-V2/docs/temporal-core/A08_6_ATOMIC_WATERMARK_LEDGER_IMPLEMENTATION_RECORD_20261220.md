@@ -1,9 +1,13 @@
 # BUS-A08 A08-6 — atomic watermark ledger implementation record
 
-**Status:** IMPLEMENTATION CANDIDATE — branch/PR validation pending.
+**Status:** MERGED — PR #1907; post-merge CI PASS.
 **Gate:** G2 PARTIAL/OPEN.
 **Predecessors:** A08-1 through A08-5 are integrated; see ADR_BUS_A08_VERIFIED_WATERMARK_ARCHITECTURE.md and A08_5_CANONICAL_ENCODING_DIGEST_DECISION_20261218.md.
 **Scope:** profile/timeline-scoped serial ledger; rerun A08-4 preflight; recompute A08-5 digest; atomic W state update.
+
+**PR HEAD:** `1005c50f0b2b30c1557871e49ca6c54cad05fab4`.
+**Merge SHA:** `87151b528b5c1d4e366e75a8755384535a832557`.
+**CI:** PR #15330 / run `50640644532` SUCCESS; post-merge #15331 / run `50640814898` SUCCESS. Applicable Windows x64 fmt, Clippy `-D warnings`, workspace tests and Release; Linux A08-5 byte/digest; V2 change-impact, documentation patch hygiene, R3 exact-source and quality aggregate PASS. Conditional SKIPPED jobs are not PASS.
 
 ## 1. Implemented boundary
 
