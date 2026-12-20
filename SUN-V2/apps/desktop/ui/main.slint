@@ -46,6 +46,7 @@ export component MainWindow inherits Window {
     callback page-requested(string);
     callback recent-rom-selected(string);
     callback capture-key-requested(string);
+    callback restore-keyboard-defaults-requested();
     callback key-pressed(string);
     callback key-released(string);
     callback focus-lost();
@@ -171,6 +172,7 @@ export component MainWindow inherits Window {
                         key-button-2: root.key-button-2;
                         capture-prompt: root.capture-prompt;
                         capture-key-requested(action) => { root.capture-key-requested(action); }
+                        restore-keyboard-defaults-requested() => { root.restore-keyboard-defaults-requested(); }
                     }
                     if root.current-page == "diagnostics": DiagnosticsPage {
                         width: 100%;
