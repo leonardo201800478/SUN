@@ -8,7 +8,7 @@
 use core::fmt;
 
 mod render;
-pub use render::{VDP_SCANLINE_WIDTH, VdpBackgroundScanline, VdpRenderBlockReason, VdpRenderError};
+pub use render::{compose_mode4_scanline, VdpComposedScanline, VdpSpriteScanline, VDP_SCANLINE_WIDTH, VdpBackgroundScanline, VdpRenderBlockReason, VdpRenderError};
 
 pub const VRAM_BYTES: usize = 0x4000;
 pub const CRAM_BYTES: usize = 32;
