@@ -1,0 +1,483 @@
+//! Pure, line-level SMS1 Mode 4 background rendering.
+//!
+//! This module reads the current VDP state but never advances time, mutates
+//! registers/status, evaluates sprites, or models writes during a scanline.
+//! It returns palette indices rather than RGB so CRAM conversion and host
+//! presentation remain separate from the VDP device model.
+
+use core::fmt;
+
+use super::{DisplayHeight, SmsVdp, VRAM_ADDRESS_MASK};
+
+pub const VDP_SCANLINE_WIDTH: usize = 256;
+const SMS1_MODE4_NAME_TABLE_BASE_MASK: u8 = 0x0E;
+const SMS1_MODE4_NAME_TABLE_ROW_BYTES: u16 = 64;
+const SMS1_MODE4_NAME_TABLE_ROWS: u16 = 28;
+const SMS1_MODE4_BACKDROP_PALETTE_BASE: u8 = 16;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VdpRenderBlockReason {
+    Mode4NotEnabled,
+    UnsupportedDisplayHeight,
+    HorizontalScrollArtifactUnresolved,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VdpRenderError {
+    BlockUnresolved(VdpRenderBlockReason),
+    InvalidScanline {
+        scanline: u16,
+        display_height: DisplayHeight,
+    },
+}
+
+impl fmt::Display for VdpRenderError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+
+impl std::error::Error for VdpRenderError {}
+
+/// Background-only scanline output. Values are CRAM indices, not RGB colors.
+///
+/// `priority` carries the tile priority bit for a future sprite compositor.
+/// `backdrop` distinguishes border/backdrop pixels from actual tile pixels.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VdpBackgroundScanline {
+    pub palette_indices: [u8; VDP_SCANLINE_WIDTH],
+    pub priority: [bool; VDP_SCANLINE_WIDTH],
+    pub backdrop: [bool; VDP_SCANLINE_WIDTH],
+}
+
+impl SmsVdp {
+    /// Render one 256-pixel SMS1 Mode 4 background scanline from the current
+    /// register/VRAM state.
+    ///
+    /// The caller supplies the logical display height and the vertical-scroll
+    /// value latched for this active display. This SMS1 implementation supports
+    /// only 192-line Mode 4. 224/240-line modes belong to later VDP variants and
+    /// remain unresolved here. The renderer does not infer when R9 becomes active.
+    ///
+    /// Horizontal scrolling with the left-column mask disabled is blocked:
+    /// SMS1 documents invalid pixels in the leftmost column under scroll, and
+    /// this renderer does not invent their fetch behavior.
+    ///
+    /// This is a stable-state pixel calculation, not a raster scheduler. It
+    /// does not model mid-scanline register/CRAM writes, sprite composition,
+    /// collision/overflow, horizontal timing, or frame publication.
+    pub fn render_background_scanline(
+        &self,
+        scanline: u16,
+        display_height: DisplayHeight,
+        latched_vertical_scroll: u8,
+    ) -> Result<VdpBackgroundScanline, VdpRenderError> {
+        if display_height != DisplayHeight::Lines192 {
+            return Err(VdpRenderError::BlockUnresolved(
+                VdpRenderBlockReason::UnsupportedDisplayHeight,
+            ));
+        }
+        if scanline >= display_height.lines() {
+            return Err(VdpRenderError::InvalidScanline {
+                scanline,
+                display_height,
+            });
+        }
+
+        let r0 = self.registers[0];
+        let r1 = self.registers[1];
+        if r0 & 0x06 != 0x06 {
+            return Err(VdpRenderError::BlockUnresolved(
+                VdpRenderBlockReason::Mode4NotEnabled,
+            ));
+        }
+        if r1 & 0x18 != 0 {
+            return Err(VdpRenderError::BlockUnresolved(
+                VdpRenderBlockReason::UnsupportedDisplayHeight,
+            ));
+        }
+
+        let backdrop_index = SMS1_MODE4_BACKDROP_PALETTE_BASE + (self.registers[7] & 0x0F);
+        let mut output = VdpBackgroundScanline {
+            palette_indices: [backdrop_index; VDP_SCANLINE_WIDTH],
+            priority: [false; VDP_SCANLINE_WIDTH],
+            backdrop: [true; VDP_SCANLINE_WIDTH],
+        };
+
+        if r1 & 0x40 == 0 {
+            return Ok(output);
+        }
+
+        let left_column_blank = r0 & 0x20 != 0;
+        let horizontal_scroll = if r0 & 0x40 != 0 && scanline < 16 {
+            0
+        } else {
+            self.registers[8]
+        };
+        if horizontal_scroll != 0 && !left_column_blank {
+            return Err(VdpRenderError::BlockUnresolved(
+                VdpRenderBlockReason::HorizontalScrollArtifactUnresolved,
+            ));
+        }
+
+        let name_table_base = u16::from(self.registers[2] & SMS1_MODE4_NAME_TABLE_BASE_MASK) << 10;
+        for x in 0..VDP_SCANLINE_WIDTH {
+            if left_column_blank && x < 8 {
+                continue;
+            }
+
+            let source_x = (x as u16).wrapping_sub(u16::from(horizontal_scroll)) & 0x00FF;
+            let effective_vertical_scroll = if r0 & 0x80 != 0 && x >= 192 {
+                0
+            } else {
+                latched_vertical_scroll
+            };
+            let source_y = (scanline + u16::from(effective_vertical_scroll))
+                % (SMS1_MODE4_NAME_TABLE_ROWS * 8);
+
+            let tile_row = source_y / 8;
+            let tile_column = source_x / 8;
+            // On the SMS1 VDP, R2 bit 0 masks the high bit of the name-table
+            // row address. Clearing it mirrors rows 16-27 onto rows 0-11.
+            let masked_tile_row = if self.registers[2] & 0x01 == 0 {
+                tile_row & 0x0F
+            } else {
+                tile_row
+            };
+            let name_address = (name_table_base
+                + masked_tile_row * SMS1_MODE4_NAME_TABLE_ROW_BYTES
+                + tile_column * 2)
+                & VRAM_ADDRESS_MASK;
+            let name_word = u16::from_le_bytes([
+                self.vram[name_address as usize],
+                self.vram[((name_address + 1) & VRAM_ADDRESS_MASK) as usize],
+            ]);
+
+            let tile_index = name_word & 0x01FF;
+            let tile_pixel_x = (source_x & 0x07) as u8;
+            let tile_pixel_y = (source_y & 0x07) as u8;
+            let pattern_x = if name_word & 0x0200 != 0 {
+                7 - tile_pixel_x
+            } else {
+                tile_pixel_x
+            };
+            let pattern_y = if name_word & 0x0400 != 0 {
+                7 - tile_pixel_y
+            } else {
+                tile_pixel_y
+            };
+
+            let mut color = 0u8;
+            for plane in 0..4u8 {
+                let raw_pattern_address =
+                    (tile_index << 5) | (u16::from(pattern_y) << 2) | u16::from(plane);
+                let address_mask = if plane < 2 {
+                    (u16::from(self.registers[3]) << 6) | 0x003F
+                } else {
+                    (u16::from(self.registers[4] & 0x07) << 11) | 0x07FF
+                };
+                let pattern_address = raw_pattern_address & address_mask & VRAM_ADDRESS_MASK;
+                let bit = (self.vram[pattern_address as usize] >> (7 - pattern_x)) & 0x01;
+                color |= bit << plane;
+            }
+
+            let palette_base = if name_word & 0x0800 != 0 { 16 } else { 0 };
+            output.palette_indices[x] = palette_base + color;
+            output.priority[x] = name_word & 0x1000 != 0;
+            output.backdrop[x] = false;
+        }
+
+        Ok(output)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{VDP_SCANLINE_WIDTH, VdpBackgroundScanline, VdpRenderBlockReason, VdpRenderError};
+    use crate::{DisplayHeight, SmsVdp, SmsVdpInitialState, VRAM_BYTES};
+
+    const NAME_TABLE_BASE: usize = 0x3800;
+
+    fn initial_state() -> SmsVdpInitialState {
+        let mut registers = [0; 11];
+        registers[0] = 0x06; // Mode 4 enable plus the documented R0 bit-1 setting.
+        registers[1] = 0x40; // Display enabled; 192-line mode.
+        registers[2] = 0xFF; // Name table at $3800; SMS1 row mask enabled.
+        registers[3] = 0xFF;
+        registers[4] = 0x07;
+        registers[7] = 0x03;
+
+        SmsVdpInitialState {
+            registers,
+            vram: Box::new([0; VRAM_BYTES]),
+            cram: [0; 32],
+            address: 0,
+            code: 0,
+            read_buffer: 0,
+            control_pending: false,
+            first_control_byte: 0,
+            frame_interrupt_pending: false,
+            line_interrupt_pending: false,
+            sprite_overflow: false,
+            sprite_collision: false,
+            line_counter: 0,
+        }
+    }
+
+    fn set_name_entry(state: &mut SmsVdpInitialState, row: usize, column: usize, word: u16) {
+        let address = NAME_TABLE_BASE + row * 64 + column * 2;
+        let [low, high] = word.to_le_bytes();
+        state.vram[address] = low;
+        state.vram[address + 1] = high;
+    }
+
+    fn set_pattern_byte(
+        state: &mut SmsVdpInitialState,
+        tile: usize,
+        row: usize,
+        plane: usize,
+        value: u8,
+    ) {
+        state.vram[tile * 32 + row * 4 + plane] = value;
+    }
+
+    fn render(
+        state: SmsVdpInitialState,
+        scanline: u16,
+        latched_vertical_scroll: u8,
+    ) -> VdpBackgroundScanline {
+        SmsVdp::new(state)
+            .unwrap()
+            .render_background_scanline(scanline, DisplayHeight::Lines192, latched_vertical_scroll)
+            .unwrap()
+    }
+
+    #[test]
+    fn renders_planar_background_pixels_to_cram_indices() {
+        let mut state = initial_state();
+        set_name_entry(&mut state, 0, 0, 0);
+        set_pattern_byte(&mut state, 0, 0, 0, 0b1000_0001);
+
+        let line = render(state, 0, 0);
+
+        assert_eq!(line.palette_indices[0], 1);
+        assert_eq!(line.palette_indices[1], 0);
+        assert_eq!(line.palette_indices[7], 1);
+        assert!(!line.backdrop[0]);
+        assert!(!line.priority[0]);
+    }
+
+    #[test]
+    fn applies_tile_palette_and_priority_attributes() {
+        let mut state = initial_state();
+        set_name_entry(&mut state, 0, 0, 0x1800);
+        set_pattern_byte(&mut state, 0, 0, 1, 0x80);
+
+        let line = render(state, 0, 0);
+
+        assert_eq!(line.palette_indices[0], 18);
+        assert!(line.priority[0]);
+        assert!(!line.backdrop[0]);
+    }
+
+    #[test]
+    fn applies_horizontal_and_vertical_tile_flips() {
+        let mut state = initial_state();
+        set_name_entry(&mut state, 0, 0, 0x0600);
+        set_pattern_byte(&mut state, 0, 7, 0, 0x80);
+
+        let line = render(state, 0, 0);
+
+        assert_eq!(line.palette_indices[7], 1);
+        assert_eq!(line.palette_indices[0], 0);
+    }
+
+    #[test]
+    fn blanks_left_column_and_uses_backdrop_palette_bank() {
+        let mut state = initial_state();
+        state.registers[0] |= 0x20;
+        state.registers[7] = 0x0B;
+        set_name_entry(&mut state, 0, 0, 0);
+        set_pattern_byte(&mut state, 0, 0, 0, 0xFF);
+
+        let line = render(state, 0, 0);
+
+        for x in 0..8 {
+            assert_eq!(line.palette_indices[x], 27);
+            assert!(line.backdrop[x]);
+        }
+        assert_eq!(line.palette_indices[8], 1);
+        assert!(!line.backdrop[8]);
+    }
+
+    #[test]
+    fn horizontal_scroll_wraps_when_left_column_is_masked() {
+        let mut state = initial_state();
+        state.registers[0] |= 0x20;
+        state.registers[8] = 8;
+        set_name_entry(&mut state, 0, 0, 0);
+        set_pattern_byte(&mut state, 0, 0, 0, 0x80);
+
+        let line = render(state, 0, 0);
+
+        // Output pixel 8 samples source pixel 0 after an eight-pixel scroll.
+        assert_eq!(line.palette_indices[8], 1);
+        assert!(!line.backdrop[8]);
+    }
+
+    #[test]
+    fn fine_scroll_leading_pixels_are_backdrop_when_left_column_is_masked() {
+        let mut state = initial_state();
+        state.registers[0] |= 0x20;
+        state.registers[7] = 2;
+        state.registers[8] = 1;
+        set_name_entry(&mut state, 0, 0, 0);
+        set_pattern_byte(&mut state, 0, 0, 0, 0x01);
+
+        let line = render(state, 0, 0);
+
+        for x in 0..8 {
+            assert_eq!(line.palette_indices[x], 18);
+            assert!(line.backdrop[x]);
+        }
+        assert_eq!(line.palette_indices[8], 1);
+        assert!(!line.backdrop[8]);
+    }
+
+    #[test]
+    fn blocks_horizontal_scroll_when_left_column_artifact_is_not_hidden() {
+        let mut state = initial_state();
+        state.registers[8] = 1;
+
+        assert_eq!(
+            SmsVdp::new(state)
+                .unwrap()
+                .render_background_scanline(0, DisplayHeight::Lines192, 0),
+            Err(VdpRenderError::BlockUnresolved(
+                VdpRenderBlockReason::HorizontalScrollArtifactUnresolved
+            ))
+        );
+    }
+
+    #[test]
+    fn horizontal_scroll_inhibit_keeps_top_two_rows_fixed() {
+        let mut state = initial_state();
+        state.registers[0] |= 0x40;
+        state.registers[8] = 8;
+        set_name_entry(&mut state, 0, 0, 0);
+        set_pattern_byte(&mut state, 0, 0, 0, 0x80);
+
+        let line = render(state, 0, 0);
+
+        assert_eq!(line.palette_indices[0], 1);
+    }
+
+    #[test]
+    fn vertical_scroll_inhibit_keeps_rightmost_eight_columns_fixed() {
+        let mut state = initial_state();
+        state.registers[0] |= 0x80;
+        state.registers[9] = 0; // Live R9 is not treated as an already-latched value.
+        set_name_entry(&mut state, 0, 0, 0);
+        set_name_entry(&mut state, 1, 0, 0);
+        set_pattern_byte(&mut state, 0, 0, 0, 0x80);
+        set_pattern_byte(&mut state, 0, 1, 0, 0x00);
+
+        let line = render(state, 0, 1);
+
+        assert_eq!(line.palette_indices[0], 0);
+        assert_eq!(line.palette_indices[192], 1);
+    }
+
+    #[test]
+    fn sms1_name_table_mask_mirrors_rows_when_r2_bit_zero_is_clear() {
+        let mut state = initial_state();
+        state.registers[2] = 0xFE; // Base $3800, SMS1 row mask disabled.
+        set_name_entry(&mut state, 0, 0, 0);
+        set_name_entry(&mut state, 16, 0, 1);
+        set_pattern_byte(&mut state, 0, 0, 0, 0x80);
+        set_pattern_byte(&mut state, 1, 0, 0, 0x00);
+
+        let line = render(state, 128, 0);
+
+        assert_eq!(line.palette_indices[0], 1);
+    }
+
+    #[test]
+    fn applies_register_three_and_four_pattern_address_masks() {
+        let mut state = initial_state();
+        set_name_entry(&mut state, 0, 0, 64);
+        // R3 bit 5 masks pattern address bit 11 for planes 0 and 1.
+        state.registers[3] = 0xDF;
+        set_pattern_byte(&mut state, 0, 0, 0, 0x80);
+        set_pattern_byte(&mut state, 64, 0, 0, 0x00);
+
+        let line = render(state, 0, 0);
+
+        assert_eq!(line.palette_indices[0], 1);
+
+        let mut state = initial_state();
+        set_name_entry(&mut state, 0, 0, 64);
+        // R4 bit 0 masks pattern address bit 11 for planes 2 and 3.
+        state.registers[4] = 0x06;
+        set_pattern_byte(&mut state, 0, 0, 2, 0x80);
+        set_pattern_byte(&mut state, 64, 0, 2, 0x00);
+
+        let line = render(state, 0, 0);
+
+        assert_eq!(line.palette_indices[0], 4);
+    }
+
+    #[test]
+    fn unsupported_modes_and_heights_remain_blocked() {
+        let mut state = initial_state();
+        state.registers[0] = 0;
+        assert_eq!(
+            SmsVdp::new(state)
+                .unwrap()
+                .render_background_scanline(0, DisplayHeight::Lines192, 0),
+            Err(VdpRenderError::BlockUnresolved(
+                VdpRenderBlockReason::Mode4NotEnabled
+            ))
+        );
+
+        let state = initial_state();
+        assert_eq!(
+            SmsVdp::new(state)
+                .unwrap()
+                .render_background_scanline(0, DisplayHeight::Lines224, 0),
+            Err(VdpRenderError::BlockUnresolved(
+                VdpRenderBlockReason::UnsupportedDisplayHeight
+            ))
+        );
+    }
+
+    #[test]
+    fn blank_display_outputs_backdrop_without_mutating_vdp_state() {
+        let mut state = initial_state();
+        state.registers[1] &= !0x40;
+        state.registers[7] = 5;
+        let vdp = SmsVdp::new(state).unwrap();
+        let before = vdp.snapshot();
+
+        let line = vdp
+            .render_background_scanline(10, DisplayHeight::Lines192, 0)
+            .unwrap();
+
+        assert_eq!(line.palette_indices, [21; VDP_SCANLINE_WIDTH]);
+        assert!(line.backdrop.into_iter().all(|pixel| pixel));
+        assert_eq!(vdp.snapshot(), before);
+    }
+
+    #[test]
+    fn rejects_scanlines_outside_the_explicit_display_height() {
+        assert_eq!(
+            SmsVdp::new(initial_state())
+                .unwrap()
+                .render_background_scanline(192, DisplayHeight::Lines192, 0),
+            Err(VdpRenderError::InvalidScanline {
+                scanline: 192,
+                display_height: DisplayHeight::Lines192
+            })
+        );
+    }
+}
