@@ -24,6 +24,14 @@
 - CI pós-merge #15260 / run `50585757792`: SUCCESS no merge SHA.
 - Alteração exclusivamente documental; não mudou o baseline de código da PR #1898.
 
+### PR #1901 — avanço digital PSG/CHRONOS (OPEN)
+- Código da fatia validado no SHA `b4e60b710f565eb84939016dee3712fcd575f660`; CI #50629123114 SUCCESS nesse SHA.
+- Windows Rust workspace: fmt, Clippy `-D warnings`, 481 testes e Release PASS.
+- Linux A08-5, change-impact, documentação e R3 exact-source PASS. Jobs condicionais SKIPPED não foram contados como PASS.
+- Commits documentais posteriores a esse SHA não alteraram o código Rust da fatia; a CI de código permanece registrada no SHA exato `b4e60b710f565eb84939016dee3712fcd575f660`.
+- `SmsMachine::step_sms_tstate` e `run_sms_until` avançam o PSG um input clock por ciclo Z80 efetivamente transcorrido sob CHRONOS, incluindo uma borda alcançada com grant da CPU retido por endpoint. A fase inicial permanece explícita.
+- Isso é avanço digital parcial, não runtime SMS completo. VDP, production I/O, PCM, frame, mapper, IRQ runtime, gameplay e snapshot/replay composto permanecem fora de escopo. Nenhum gate foi promovido.
+
 ## 2. Z80-T1 — cobertura integrada
 
 **FACT:** os quatro opcodes abaixo já existiam no `z80-core`; esta fatia não alterou decoder nem semântica:
@@ -55,10 +63,12 @@
 - N02 mantém apenas o contrato software-visible aceito; `CompletedIoWriteOperation` não é edge física.
 
 ### VDP, PSG e snapshot
-- Cores locais VDP/PSG existem, mas não avançam clocks sob a composição SMS atual.
-- Não inferir clock ratio, fase, epoch, reset semantics, edge ou microtiming.
+- O VDP local ainda não avança clocks sob CHRONOS.
+- O PSG possui avanço digital parcial somente pelo caminho explícito `step_sms_tstate`/`run_sms_until`, um input clock por ciclo Z80 efetivamente transcorrido. A relação 1:1 é OBSERVATION; frequência regional, reset físico e fase inicial não são inferidos.
+- `step_tstate`/`run_cpu_until` permanecem drivers CPU-only; o caminho PSG integrado não habilita writes de produção.
+- `BlockUnresolved` permanece para Tone-2-derived noise e para production IoRead/IoWrite; a ordem write-versus-PSG-clock continua UNKNOWN.
 - Snapshot VDP é device-local; não equivale a snapshot/replay composto da máquina.
-- Mapper, IRQ runtime, frame/PCM e gameplay não estão habilitados.
+- Não há PCM, mixer, frame publication, mapper, IRQ runtime ou gameplay.
 
 ## 4. Gates
 
@@ -91,7 +101,7 @@ A evidência física do candidato MK-2000 continua insuficiente: zero dos nove c
 ## 7. Vocabulário de evidência
 
 - **FACT:** estado do repositório e contratos documentados dos quatro opcodes já existentes.
-- **OBSERVATION:** resultados dos testes SWL-10 no código integrado.
+- **OBSERVATION:** resultados dos testes SWL-10 e do avanço digital parcial PSG/CHRONOS na PR #1901; não demonstram timing físico nem compatibilidade de jogos.
 - **HYPOTHESIS:** qualquer extrapolação dos fixtures para distribuição de opcodes em jogos — não aceita como demanda.
 - **UNKNOWN:** timing físico, perfil de clock, edge/fase/epoch e compatibilidade geral ainda não demonstrados.
 

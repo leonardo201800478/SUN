@@ -2,7 +2,9 @@
 >
 > **PR #1899 — reconciliação final dos cabeçalhos operacionais:** MERGED por squash no SHA `79df4b2811dac77ab87744ab68b69e3617cfa53e`; CI pós-merge #15260 / run `50585757792` SUCCESS no merge SHA. Alteração exclusivamente documental.
 >
-> **Limites:** esta fatia não altera decoder/semântica dos opcodes, não cria snapshot/replay composto da máquina, não habilita I/O, mapper, clocks VDP/PSG, IRQ runtime, frame/PCM ou gameplay. `BlockUnresolved`, UNKNOWNs e gates permanecem: G0 PASS; G1 DEFERRED; G2 PARTIAL/OPEN; G3 IN PROGRESS; G4–G7 NOT RUN. Nenhuma próxima família Z80 está selecionada; a matriz exige evidência de workload/trace permitido e contrato completo. SG-1000 permanece posterior à estabilização SMS; ROM/BIOS nunca versionadas.
+> **PR #1901 — avanço digital PSG/CHRONOS — OPEN:** HEAD validado `b4e60b710f565eb84939016dee3712fcd575f660`; CI #50629123114 SUCCESS no HEAD exato: fmt, Clippy `-D warnings`, 481 testes workspace, Release, Linux A08-5, change-impact, higiene documental e R3 exact-source PASS. `step_sms_tstate`/`run_sms_until` avançam o PSG um input clock por ciclo Z80 efetivamente transcorrido, com fase inicial explícita. PR ainda não integrada; nenhum gate promovido.
+>
+> **Limites:** a PR #1901 não altera decoder/semântica Z80 nem cria snapshot/replay composto. O VDP ainda não avança clocks; o PSG tem avanço digital parcial apenas pelo caminho explícito `step_sms_tstate`/`run_sms_until`. Production I/O, mapper, IRQ runtime, frame/PCM e gameplay continuam bloqueados. `BlockUnresolved` e UNKNOWNs permanecem. G0 PASS; G1 DEFERRED; G2 PARTIAL/OPEN; G3 IN PROGRESS; G4–G7 NOT RUN. Nenhuma próxima família Z80 está selecionada; workload/trace permitido e contrato completo continuam exigidos. SG-1000 permanece posterior à estabilização SMS; ROM/BIOS nunca versionadas.
 >
 ---
 

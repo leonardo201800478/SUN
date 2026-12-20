@@ -377,22 +377,46 @@ impl SmsMachine {
         Ok(opcode)
     }
 
-    /// Run the supported CPU/bus/memory path up to a CHRONOS constraint or a
-    /// caller-supplied T-state safety budget.
-    ///
-    /// This is a backend execution primitive, not a GUI timing API. It owns
-    /// instruction begin/boundary acknowledgement and can resume an instruction
-    /// left open by a prior horizon, budget, or BlockUnresolved stop. WAIT samples
-    /// are supplied explicitly by the caller; missing samples remain unresolved.
-    ///
-    /// This method advances only the Z80 through CHRONOS and the currently
-    /// authorized memory path. It does not decode production I/O, advance VDP/PSG
-    /// clocks, produce a frame or PCM, or establish gameplay compatibility.
+    /// Run only the supported CPU/bus/memory path. This diagnostic driver does
+    /// not advance the PSG; use [`run_sms_until`] for the integrated CPU/PSG path.
     pub fn run_cpu_until<F>(
         &mut self,
         constraints: AdvanceConstraints,
         max_tstates: u64,
+        wait_sample_provider: F,
+    ) -> Result<SmsCpuRunReport, SmsMachineError>
+    where
+        F: FnMut(Z80Action) -> Option<WaitSampleInput>,
+    {
+        self.run_until_internal(constraints, max_tstates, wait_sample_provider, false)
+    }
+
+    /// Run the currently integrated SMS CPU/PSG path under CHRONOS.
+    ///
+    /// Each elapsed Z80 clock cycle advances the PSG by one input clock. A cycle
+    /// reached by CHRONOS is consumed even if an endpoint obligation holds the CPU
+    /// grant; no cycle is consumed when CHRONOS stops before that edge. This 1:1
+    /// relationship is an OBSERVATION, not a physical phase/reset claim. The caller supplies the
+    /// complete initial PSG state, including divider phase. VDP clocks, production
+    /// I/O, frame/PCM output, mapper and interrupt delivery remain out of scope.
+    pub fn run_sms_until<F>(
+        &mut self,
+        constraints: AdvanceConstraints,
+        max_tstates: u64,
+        wait_sample_provider: F,
+    ) -> Result<SmsCpuRunReport, SmsMachineError>
+    where
+        F: FnMut(Z80Action) -> Option<WaitSampleInput>,
+    {
+        self.run_until_internal(constraints, max_tstates, wait_sample_provider, true)
+    }
+
+    fn run_until_internal<F>(
+        &mut self,
+        constraints: AdvanceConstraints,
+        max_tstates: u64,
         mut wait_sample_provider: F,
+        advance_psg_clock: bool,
     ) -> Result<SmsCpuRunReport, SmsMachineError>
     where
         F: FnMut(Z80Action) -> Option<WaitSampleInput>,
@@ -423,6 +447,22 @@ impl SmsMachine {
         }
 
         if self.active_instruction_id.is_none() {
+            if advance_psg_clock {
+                match self.prepare_psg_clock_candidate() {
+                    Ok(_) => {}
+                    Err(SmsMachineError::PsgClockUnresolved) => {
+                        return Ok(finish(
+                            self,
+                            tstates_completed,
+                            instructions_completed,
+                            SmsCpuRunStopReason::BlockUnresolved {
+                                reason: MachineStepBlockReason::PsgClockUnresolved,
+                            },
+                        ));
+                    }
+                    Err(error) => return Err(error),
+                }
+            }
             self.begin_instruction()?;
         }
 
@@ -445,6 +485,22 @@ impl SmsMachine {
                             at: self.current_time(),
                         },
                     ));
+                }
+                if advance_psg_clock {
+                    match self.prepare_psg_clock_candidate() {
+                        Ok(_) => {}
+                        Err(SmsMachineError::PsgClockUnresolved) => {
+                            return Ok(finish(
+                                self,
+                                tstates_completed,
+                                instructions_completed,
+                                SmsCpuRunStopReason::BlockUnresolved {
+                                    reason: MachineStepBlockReason::PsgClockUnresolved,
+                                },
+                            ));
+                        }
+                        Err(error) => return Err(error),
+                    }
                 }
                 self.begin_instruction()?;
                 continue;
@@ -473,7 +529,13 @@ impl SmsMachine {
                 None
             };
 
-            match self.step_tstate(constraints, wait_input)? {
+            match self.step_tstate_internal(
+                constraints,
+                wait_input,
+                true,
+                true,
+                advance_psg_clock,
+            )? {
                 MachineStepOutcome::TStateCompleted { .. } => {
                     // Consume the sample only after the corresponding T-state
                     // has actually completed under CHRONOS.
@@ -494,6 +556,22 @@ impl SmsMachine {
                                 at: self.current_time(),
                             },
                         ));
+                    }
+                    if advance_psg_clock {
+                        match self.prepare_psg_clock_candidate() {
+                            Ok(_) => {}
+                            Err(SmsMachineError::PsgClockUnresolved) => {
+                                return Ok(finish(
+                                    self,
+                                    tstates_completed,
+                                    instructions_completed,
+                                    SmsCpuRunStopReason::BlockUnresolved {
+                                        reason: MachineStepBlockReason::PsgClockUnresolved,
+                                    },
+                                ));
+                            }
+                            Err(error) => return Err(error),
+                        }
                     }
                     self.begin_instruction()?;
                 }
@@ -538,30 +616,37 @@ impl SmsMachine {
         }
     }
 
-    /// Execute a supported Z80 T-state through the existing CHRONOS bridge.
-    ///
-    /// M1 opcode fetches and memory reads are sampled from SmsMemory; CPU-local
-    /// internal T-states advance through CHRONOS without a bus transaction. Writes
-    /// are accepted only for enabled system RAM addresses C000-FFFB; mapper/cartridge
-    /// writes and production I/O operations remain BlockUnresolved. The
-    /// unit-test-only PSG fixture path is compiled out of normal builds. The
-    /// memory-write ledger keeps reversibility UNKNOWN; no cancel/snapshot path
-    /// is exposed. Every WAIT sample is explicit; VDP/PSG clocks are not advanced.
+    /// Execute a supported CPU T-state without advancing peripheral clocks.
+    /// This diagnostic primitive preserves the original CPU-only stepping contract.
     pub fn step_tstate(
         &mut self,
         constraints: AdvanceConstraints,
         wait_input: Option<WaitSampleInput>,
     ) -> Result<MachineStepOutcome, SmsMachineError> {
-        self.step_tstate_internal(constraints, wait_input, true, true)
+        self.step_tstate_internal(constraints, wait_input, true, true, false)
     }
 
-    /// Read-only variant retained for callers that must not commit RAM writes.
+    /// Execute one T-state of the currently integrated SMS CPU/PSG path.
+    ///
+    /// The PSG receives one input clock when CHRONOS advances the Z80 clock
+    /// domain to the corresponding edge, including an endpoint edge where the
+    /// CPU grant remains pending. An unresolved Tone-2 noise mode blocks before
+    /// temporal advancement, leaving CPU, PSG and virtual time unchanged.
+    pub fn step_sms_tstate(
+        &mut self,
+        constraints: AdvanceConstraints,
+        wait_input: Option<WaitSampleInput>,
+    ) -> Result<MachineStepOutcome, SmsMachineError> {
+        self.step_tstate_internal(constraints, wait_input, true, true, true)
+    }
+
+    /// Read-only diagnostic variant; it neither commits RAM writes nor advances PSG.
     pub fn step_read_only_tstate(
         &mut self,
         constraints: AdvanceConstraints,
         wait_input: Option<WaitSampleInput>,
     ) -> Result<MachineStepOutcome, SmsMachineError> {
-        self.step_tstate_internal(constraints, wait_input, false, false)
+        self.step_tstate_internal(constraints, wait_input, false, false, false)
     }
 
     /// Execute the remainder of one already-started instruction through CHRONOS.
@@ -657,6 +742,7 @@ impl SmsMachine {
         wait_input: Option<WaitSampleInput>,
         allow_system_ram_write: bool,
         _allow_io_write: bool,
+        advance_psg_clock: bool,
     ) -> Result<MachineStepOutcome, SmsMachineError> {
         let action = self
             .bridge
@@ -777,6 +863,11 @@ impl SmsMachine {
                         reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
                     });
                 }
+                if advance_psg_clock {
+                    return Ok(MachineStepOutcome::BlockUnresolved {
+                        reason: MachineStepBlockReason::PsgWriteOrderingUnresolved,
+                    });
+                }
                 let Some(effect_id) = pins.transaction_id.checked_add(1) else {
                     return Err(SmsMachineError::PsgEffectIdExhausted);
                 };
@@ -850,6 +941,27 @@ impl SmsMachine {
             None
         };
 
+        let z80_cycles_before = self.bridge.clock().total_cycles();
+        let psg_after_tstate = if advance_psg_clock {
+            match self.prepare_psg_clock_candidate() {
+                Ok(candidate) => candidate,
+                Err(SmsMachineError::PsgClockUnresolved) => {
+                    return Ok(MachineStepOutcome::BlockUnresolved {
+                        reason: MachineStepBlockReason::PsgClockUnresolved,
+                    });
+                }
+                Err(error) => return Err(error),
+            }
+        } else {
+            self.psg
+        };
+
+        #[cfg(test)]
+        let mut psg_after_tstate = psg_after_tstate;
+
+        #[cfg(test)]
+        let mut psg_write_committed = false;
+
         #[cfg(test)]
         let grant_decision = self
             .bridge
@@ -864,12 +976,27 @@ impl SmsMachine {
         let grant = match grant_decision {
             GrantDecision::Granted(grant) => grant,
             GrantDecision::StoppedAtHorizon { at } => {
+                self.commit_psg_for_elapsed_z80_cycles(
+                    z80_cycles_before,
+                    psg_after_tstate,
+                    advance_psg_clock,
+                )?;
                 return Ok(MachineStepOutcome::StoppedAtHorizon { at });
             }
             GrantDecision::StoppedAtBoundary { at, plan } => {
+                self.commit_psg_for_elapsed_z80_cycles(
+                    z80_cycles_before,
+                    psg_after_tstate,
+                    advance_psg_clock,
+                )?;
                 return Ok(MachineStepOutcome::StoppedAtBoundary { at, plan });
             }
             GrantDecision::StoppedAtEndpoint { at, plan } => {
+                self.commit_psg_for_elapsed_z80_cycles(
+                    z80_cycles_before,
+                    psg_after_tstate,
+                    advance_psg_clock,
+                )?;
                 return Ok(MachineStepOutcome::StoppedAtEndpoint { at, plan });
             }
             GrantDecision::BlockedIoWriteBoundary { .. } => {
@@ -929,7 +1056,7 @@ impl SmsMachine {
         if let Some((data, effect_id)) = _io_write
             && matches!(action, Z80Action::IoWrite(pins) if pins.device_commit_pending)
         {
-            let (bridge, psg) = (&mut self.bridge, &mut self.psg);
+            let (bridge, psg) = (&mut self.bridge, &mut psg_after_tstate);
             let receipt = bridge
                 .commit_io_write(
                     grant,
@@ -943,11 +1070,22 @@ impl SmsMachine {
                 })?;
             input.io_commit = Some(receipt);
             self.io_commit_authorization = None;
+            psg_write_committed = true;
         }
 
         self.bridge
             .complete_grant(grant, input)
             .map_err(SmsMachineError::Bridge)?;
+
+        self.commit_psg_for_elapsed_z80_cycles(
+            z80_cycles_before,
+            psg_after_tstate,
+            advance_psg_clock,
+        )?;
+        #[cfg(test)]
+        if psg_write_committed {
+            self.psg = psg_after_tstate;
+        }
 
         if transaction_complete {
             self.wait_sample_cursor = None;
@@ -957,6 +1095,44 @@ impl SmsMachine {
             action,
             at: grant.at(),
         })
+    }
+
+    fn prepare_psg_clock_candidate(&self) -> Result<SmsPsg, SmsMachineError> {
+        let mut candidate = self.psg;
+        match candidate.advance_input_clocks(1) {
+            Ok(_) => Ok(candidate),
+            Err(
+                sun_sms_psg::PsgError::Tone2NoiseClockBlocked
+                | sun_sms_psg::PsgError::Tone2PeriodTooSmall(_),
+            ) => Err(SmsMachineError::PsgClockUnresolved),
+            Err(error) => Err(SmsMachineError::PsgClock(error)),
+        }
+    }
+
+    fn commit_psg_for_elapsed_z80_cycles(
+        &mut self,
+        cycles_before: u128,
+        candidate: SmsPsg,
+        enabled: bool,
+    ) -> Result<(), SmsMachineError> {
+        if !enabled {
+            return Ok(());
+        }
+
+        let elapsed = self
+            .bridge
+            .clock()
+            .total_cycles()
+            .checked_sub(cycles_before)
+            .ok_or(SmsMachineError::PsgClockDomainReversed)?;
+        match elapsed {
+            0 => Ok(()),
+            1 => {
+                self.psg = candidate;
+                Ok(())
+            }
+            unexpected => Err(SmsMachineError::PsgClockAdvanceMismatch(unexpected)),
+        }
     }
 
     #[cfg(test)]
@@ -1083,6 +1259,8 @@ pub enum MachineStepBlockReason {
     IoReadDecodeUnresolved,
     IoReadAuthorizationMissing,
     IoWriteAuthorizationMissing,
+    PsgClockUnresolved,
+    PsgWriteOrderingUnresolved,
 }
 
 /// A machine-level result. Stopped temporal plans are distinct from
@@ -1098,7 +1276,7 @@ pub enum MachineStepOutcome {
     BlockUnresolved { reason: MachineStepBlockReason },
 }
 
-/// Stop reason for the bounded CPU-only execution loop.
+/// Stop reason for a bounded CPU-only or integrated SMS execution loop.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SmsCpuRunStopReason {
     SafeHorizonReached { at: MachineTime },
@@ -1108,7 +1286,7 @@ pub enum SmsCpuRunStopReason {
     TStateBudgetExhausted { at: MachineTime },
 }
 
-/// Result of one bounded CPU-only run. T-state counts are grants actually
+/// Result of one bounded CPU-only or integrated SMS run. T-state counts are grants actually
 /// completed by CHRONOS, not predicted instruction timings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SmsCpuRunReport {
@@ -1135,6 +1313,10 @@ pub enum SmsMachineError {
     Bridge(BridgeError),
     MemoryCommit(TransactionError),
     MemoryEffectIdExhausted,
+    PsgClock(sun_sms_psg::PsgError),
+    PsgClockUnresolved,
+    PsgClockDomainReversed,
+    PsgClockAdvanceMismatch(u128),
     #[cfg(test)]
     IoAuthorizationContextMismatch,
     #[cfg(test)]
@@ -1166,6 +1348,7 @@ impl std::error::Error for SmsMachineError {}
 mod tests {
     use super::*;
     use sun_bus_core::{EffectKind, EffectReversibility};
+    use sun_chronos_coordinator::{OwnedDeadline, TemporalIdentity};
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
     use sun_device_contracts::{
         DeviceRevision, EvidenceClass as DeviceEvidenceClass, EvidenceReviewDisposition,
@@ -4926,6 +5109,203 @@ mod tests {
         assert_eq!(machine.current_time(), MachineTime::from_ticks(12));
         assert_eq!(machine.vdp().snapshot(), vdp_before);
         assert_eq!(machine.psg().snapshot(), psg_before);
+    }
+
+    #[test]
+    fn sms_runtime_driver_advances_psg_for_each_completed_z80_tstate() {
+        let mut machine = synthetic_machine_with(vec![0x00; 0x2000], 0, Z80Registers::default());
+        let initial_psg = machine.psg().snapshot();
+        let initial_vdp = machine.vdp().snapshot();
+
+        let report = machine
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(4)),
+                4,
+                |action| match action {
+                    Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    }),
+                    _ => None,
+                },
+            )
+            .unwrap();
+
+        assert_eq!(report.tstates_completed, 4);
+        assert_eq!(report.end_time, MachineTime::from_ticks(4));
+        assert_eq!(
+            machine.psg().input_divider_phase(),
+            (initial_psg.input_divider_phase + 4) % 16
+        );
+        assert_eq!(machine.vdp().snapshot(), initial_vdp);
+    }
+
+    #[test]
+    fn sms_runtime_driver_is_chunk_invariant_for_psg_state() {
+        let rom = vec![0x00; 0x2000];
+        let mut whole = synthetic_machine_with(rom.clone(), 0, Z80Registers::default());
+        let mut chunked = synthetic_machine_with(rom, 0, Z80Registers::default());
+        let wait = |action| match action {
+            Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            }),
+            _ => None,
+        };
+
+        let whole_report = whole
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(32)),
+                32,
+                wait,
+            )
+            .unwrap();
+        let first = chunked
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(16)),
+                16,
+                wait,
+            )
+            .unwrap();
+        let second = chunked
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(32)),
+                16,
+                wait,
+            )
+            .unwrap();
+
+        assert_eq!(whole_report.tstates_completed, 32);
+        assert_eq!(first.tstates_completed + second.tstates_completed, 32);
+        assert_eq!(
+            whole.bridge().cpu().snapshot(),
+            chunked.bridge().cpu().snapshot()
+        );
+        assert_eq!(
+            whole.bridge().adapter().snapshot(),
+            chunked.bridge().adapter().snapshot()
+        );
+        assert_eq!(whole.psg().snapshot(), chunked.psg().snapshot());
+        assert_eq!(whole.current_time(), chunked.current_time());
+    }
+
+    #[test]
+    fn sms_runtime_driver_does_not_clock_a_production_io_tstate_that_is_blocked() {
+        let mut rom = vec![0; 0x2000];
+        rom[0..2].copy_from_slice(&[0xED, 0x41]); // OUT (C),B
+        let mut machine = synthetic_machine_with(
+            rom,
+            0,
+            Z80Registers {
+                bc: 0x9F7E,
+                ..Z80Registers::default()
+            },
+        );
+
+        let report = machine
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                64,
+                |action| match action {
+                    Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    }),
+                    _ => None,
+                },
+            )
+            .unwrap();
+
+        assert_eq!(report.tstates_completed, 8);
+        assert_eq!(report.end_time, MachineTime::from_ticks(8));
+        assert!(matches!(
+            report.stop_reason,
+            SmsCpuRunStopReason::BlockUnresolved {
+                reason: MachineStepBlockReason::IoWriteAuthorizationMissing
+            }
+        ));
+        assert_eq!(machine.psg().input_divider_phase(), 8);
+        assert!(matches!(
+            machine.bridge().cpu().next_action().unwrap(),
+            Z80Action::IoWrite(pins)
+                if pins.phase == sun_z80_core::IoCyclePhase::T1
+                    && pins.port_address == 0x9F7E
+        ));
+    }
+
+    #[test]
+    fn sms_runtime_driver_advances_psg_when_chronos_reaches_an_endpoint_without_cpu_grant() {
+        let mut machine = synthetic_machine_with(vec![0x00; 0x2000], 0, Z80Registers::default());
+        let before_phase = machine.psg().input_divider_phase();
+        let constraints =
+            AdvanceConstraints::new(MachineTime::from_ticks(10)).with_deadline(OwnedDeadline {
+                identity: TemporalIdentity {
+                    owner: 7,
+                    id: 1,
+                    generation: 3,
+                },
+                at: MachineTime::from_ticks(1),
+            });
+
+        let report = machine.run_sms_until(constraints, 1, |_| None).unwrap();
+
+        assert_eq!(report.tstates_completed, 0);
+        assert_eq!(report.end_time, MachineTime::from_ticks(1));
+        assert!(matches!(
+            report.stop_reason,
+            SmsCpuRunStopReason::TemporalEndpoint { at, .. }
+                if at == MachineTime::from_ticks(1)
+        ));
+        assert_eq!(machine.psg().input_divider_phase(), (before_phase + 1) % 16);
+    }
+
+    #[test]
+    fn sms_runtime_driver_blocks_unresolved_tone2_clock_before_chronos_grant() {
+        let mut machine = synthetic_machine_with(vec![0x00; 0x2000], 0, Z80Registers::default());
+        let mut unresolved = machine.psg().snapshot();
+        unresolved.noise_control = 0x03;
+        unresolved.tone2_noise_clock_policy = Tone2NoiseClockPolicy::BlockUnresolved;
+        machine.psg = SmsPsg::new(unresolved).unwrap();
+        let before_cpu = machine.bridge().cpu().snapshot();
+        let before_psg = machine.psg().snapshot();
+
+        let report = machine
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(8)),
+                8,
+                |action| match action {
+                    Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    }),
+                    _ => None,
+                },
+            )
+            .unwrap();
+
+        assert_eq!(report.tstates_completed, 0);
+        assert_eq!(report.end_time, MachineTime::ZERO);
+        assert!(matches!(
+            report.stop_reason,
+            SmsCpuRunStopReason::BlockUnresolved {
+                reason: MachineStepBlockReason::PsgClockUnresolved
+            }
+        ));
+        assert_eq!(machine.bridge().cpu().snapshot(), before_cpu);
+        assert_eq!(machine.psg().snapshot(), before_psg);
+    }
+
+    #[test]
+    fn sms_runtime_driver_does_not_clock_psg_when_chronos_withholds_grant() {
+        let mut machine = synthetic_machine_with(vec![0x00; 0x2000], 0, Z80Registers::default());
+        let before = machine.psg().snapshot();
+        let report = machine
+            .run_sms_until(AdvanceConstraints::new(MachineTime::ZERO), 1, |_| None)
+            .unwrap();
+
+        assert_eq!(report.tstates_completed, 0);
+        assert_eq!(report.end_time, MachineTime::ZERO);
+        assert_eq!(machine.psg().snapshot(), before);
     }
 
     #[test]

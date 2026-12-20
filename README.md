@@ -6,11 +6,13 @@
 >
 > **PR #1899 — reconciliação final dos cabeçalhos operacionais:** MERGED por squash no SHA `79df4b2811dac77ab87744ab68b69e3617cfa53e`; CI pós-merge #15260 / run `50585757792` SUCCESS no merge SHA. Alteração exclusivamente documental.
 >
+> **PR #1901 — avanço digital PSG/CHRONOS — OPEN:** HEAD validado `b4e60b710f565eb84939016dee3712fcd575f660`; CI #50629123114 SUCCESS nesse SHA: fmt, Clippy `-D warnings`, workspace tests (481 passed), Release, Linux A08-5, change-impact, documentação e R3 exact-source PASS. A PR adiciona `step_sms_tstate`/`run_sms_until` com um PSG input clock por ciclo Z80 efetivamente transcorrido, mantendo fase inicial explícita. Ainda não está MERGED e não promove gate.
+>
 > **Z80-T1 — integração do caminho de dados absoluto:** os quatro opcodes `LD (nn),HL` (0x22), `LD HL,(nn)` (0x2A), `LD A,(nn)` (0x3A) e `LD (nn),A` (0x32) já existiam no `z80-core`; a PR não duplicou decoder nem alterou semântica. Os testes percorrem esses caminhos por `SmsMachine`/CHRONOS com alvos C000–C002 na RAM de sistema habilitada, validam ordem little-endian, estado CPU/memória, WAIT/identidade da transação e snapshots CPU-local. O fixture agregado soma 68 T-states sintéticos em clock 1:1; isso é OBSERVATION de software, não timing físico, perfil de clock, compatibilidade de jogos ou gameplay. Não existe snapshot/replay composto da máquina.
 >
-> **Limites preservados:** CHRONOS continua autoridade temporal única e execução serial. Production `IoRead`/`IoWrite` permanecem `BlockUnresolved`; registries BUS-A07 vazios; nove dimensões de identidade obrigatórias; VDP/PSG não avançam clocks na composição SMS; mapper, IRQ runtime, frame/PCM e gameplay não estão habilitados. SG-1000 somente após estabilização SMS. ROM/BIOS nunca versionadas.
+> **Limites preservados:** CHRONOS continua autoridade temporal única e execução serial. Production `IoRead`/`IoWrite` permanecem `BlockUnresolved`; registries BUS-A07 vazios; nove dimensões de identidade obrigatórias. O VDP ainda não avança clocks sob CHRONOS; o PSG avança digitalmente apenas pelo caminho parcial explícito `step_sms_tstate`/`run_sms_until`, sem I/O de produção. `step_tstate`/`run_cpu_until` permanecem CPU-only. Mapper, IRQ runtime, frame/PCM e gameplay não estão habilitados. SG-1000 somente após estabilização SMS. ROM/BIOS nunca versionadas.
 >
-> **Gates:** G0 PASS; G1 DEFERRED até runtime SMS executável; G2 PARTIAL/OPEN; G3 IN PROGRESS, ainda sem runtime SMS executável; G4–G7 NOT RUN. Nenhuma das PRs #1897–#1899 promoveu gate.
+> **Gates:** G0 PASS; G1 DEFERRED até runtime SMS executável; G2 PARTIAL/OPEN; G3 IN PROGRESS, ainda sem runtime SMS executável; G4–G7 NOT RUN. Nenhuma das PRs #1897–#1901 promoveu gate.
 >
 > **Próxima seleção Z80:** NOT SELECTED. SWL-10 fecha apenas a integração dos quatro caminhos absolutos existentes. A matriz não fornece demanda real de software; não selecionar outra família/instrução até existir workload permitido/trace aceito e contrato completo. Critérios na seção 6 da [matriz SWL](SUN-V2/docs/z80/SMS_Z80_SYNTHETIC_WORKLOAD_MATRIX_20261219.md).
 >
