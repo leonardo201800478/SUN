@@ -1,11 +1,12 @@
 export component ControlsPage inherits Rectangle {
     in property <string> input-status: "";
+    in property <string> gamepad-status: "";
     background: transparent;
     VerticalLayout {
         padding: 22px;
         spacing: 16px;
         Text { text: "Controles"; color: #edf3f8; font-size: 25px; font-weight: 700; }
-        Text { text: "Mapeamento inicial do teclado"; color: #92a5b7; font-size: 12px; }
+        Text { text: "Entradas normalizadas no host. Nenhum ciclo de emulação é controlado pela interface."; color: #92a5b7; font-size: 12px; wrap: word-wrap; }
         Rectangle {
             background: #151f2b;
             border-radius: 10px;
@@ -20,7 +21,7 @@ export component ControlsPage inherits Rectangle {
                 Text { text: "Botão 2: X"; color: #edf3f8; }
                 Text { text: "F11: tela cheia"; color: #edf3f8; }
                 Rectangle { height: 1px; background: #2a3948; }
-                Text { text: "Estado do teclado: " + root.input-status; color: #a8b7c5; wrap: word-wrap; }
+                Text { text: "Snapshot combinado: " + root.input-status; color: #a8b7c5; wrap: word-wrap; }
             }
         }
         Rectangle {
@@ -31,9 +32,16 @@ export component ControlsPage inherits Rectangle {
             VerticalLayout {
                 padding: 16px;
                 spacing: 8px;
-                Text { text: "GAMEPADS"; color: #8bd5ca; font-size: 11px; font-weight: 800; }
-                Text { text: "O host SDL3 e a associação P1/P2 serão adicionados após a base visual. Nenhum dispositivo é anunciado como conectado nesta etapa."; color: #e7b66d; font-size: 12px; wrap: word-wrap; }
+                Text { text: "GAMEPADS SDL3"; color: #8bd5ca; font-size: 11px; font-weight: 800; }
+                Text { text: root.gamepad-status; color: #edf3f8; font-size: 12px; wrap: word-wrap; }
+                Text { text: "P1 combina teclado e o primeiro gamepad reconhecido. P2 recebe o segundo. Hotplug é consultado pelo host; dispositivos não reconhecidos pelo mapeamento SDL não aparecem nesta lista."; color: #8ea2b5; font-size: 11px; wrap: word-wrap; }
             }
+        }
+        Rectangle {
+            background: #1b2937;
+            border-radius: 8px;
+            padding: 10px;
+            Text { text: "Snapshots permanecem no host até existir uma API de entrada segura e documentada no runtime SMS."; color: #e7b66d; font-size: 11px; wrap: word-wrap; }
         }
     }
 }
