@@ -450,7 +450,10 @@ mod tests {
         let candidate = candidate(10, "fixture:closure:11:v1", "fixture:closure:29:v1");
         let book = empty_book();
         let mut ledger =
-            WatermarkLedger::new(profile_with_contract(7, 23), timeline("synthetic.common.timeline"));
+            WatermarkLedger::new(
+                profile_with_contract(7, 23),
+                timeline("synthetic.common.timeline"),
+            );
 
         assert_eq!(
             ledger.publish(&candidate, &book),
