@@ -6,9 +6,11 @@
 >
 > **PR #1899 — reconciliação final dos cabeçalhos operacionais:** MERGED por squash no SHA `79df4b2811dac77ab87744ab68b69e3617cfa53e`; CI pós-merge #15260 / run `50585757792` SUCCESS no merge SHA. Alteração exclusivamente documental.
 >
+> **PR #1901 — avanço digital PSG/CHRONOS — OPEN:** HEAD `b4e60b710f565eb84939016dee3712fcd575f660`; CI #50629123114 SUCCESS: fmt, Clippy, 481 testes workspace, Release, Linux A08-5, change-impact, docs e R3. `run_sms_until`/`step_sms_tstate` fornece avanço digital PSG por ciclos Z80 efetivamente transcorridos, com fase inicial explícita. VDP, I/O de produção, PCM, frame e gameplay continuam não habilitados. Nenhum gate promovido.
+>
 > **Z80-T1 — integração do caminho de dados absoluto:** `LD (nn),HL` (0x22), `LD HL,(nn)` (0x2A), `LD A,(nn)` (0x3A) e `LD (nn),A` (0x32) já existiam no `z80-core`; a PR não duplicou decoder nem alterou semântica. Os testes novos percorrem esses caminhos por `SmsMachine`/CHRONOS com alvos C000–C002 na RAM de sistema habilitada, validam ordem little-endian, estado CPU/memória, WAIT/identidade da transação e snapshots CPU-local. O fixture agregado soma 68 T-states sintéticos em clock 1:1; isso é OBSERVATION de software, não timing físico, perfil de clock, compatibilidade de jogos ou gameplay. Não existe snapshot/replay composto da máquina.
 >
-> **Limites preservados:** CHRONOS continua autoridade temporal única e execução serial. Production `IoRead`/`IoWrite` permanecem `BlockUnresolved`; registries BUS-A07 vazios; nove dimensões de identidade obrigatórias; VDP/PSG não avançam clocks na composição SMS; mapper, IRQ runtime, frame/PCM e gameplay não estão habilitados. SG-1000 somente após estabilização SMS. ROM/BIOS nunca versionadas.
+> **Limites preservados:** CHRONOS continua autoridade temporal única e execução serial. Production `IoRead`/`IoWrite` permanecem `BlockUnresolved`; registries BUS-A07 vazios; nove dimensões de identidade obrigatórias. VDP não avança clocks; PSG avança digitalmente apenas pelo driver parcial explícito `run_sms_until`/`step_sms_tstate`, sem I/O de produção. `run_cpu_until` e `step_tstate` permanecem CPU-only. Mapper, IRQ runtime, frame/PCM e gameplay não estão habilitados. SG-1000 somente após estabilização SMS. ROM/BIOS nunca versionadas.
 >
 > **Gates:** G0 PASS; G1 DEFERRED até runtime SMS executável; G2 PARTIAL/OPEN; G3 IN PROGRESS, ainda sem runtime SMS executável; G4–G7 NOT RUN. Nenhuma das PRs #1897–#1899 promoveu gate.
 >
