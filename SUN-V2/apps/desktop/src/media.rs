@@ -234,7 +234,7 @@ fn read_zip_rom<R: Read + Seek>(reader: R) -> Result<Arc<[u8]>, MediaError> {
 
 fn is_supported_rom_name(name: &str) -> bool {
     let file_name = name
-        .rsplit(|character| character == '/' || character == '\\')
+        .rsplit(['/', '\\'])
         .next()
         .unwrap_or(name);
     file_name
@@ -258,7 +258,7 @@ mod tests {
         let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
 
         for (name, bytes) in entries {
-            writer.start_file(*name, options.clone()).unwrap();
+            writer.start_file(*name, options).unwrap();
             writer.write_all(bytes).unwrap();
         }
 
