@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
-    [string]$OutputDirectory = (Join-Path $env:TEMP "sun-vdp-benchmark")
+    [string]$OutputDirectory = (Join-Path $env:TEMP "sun-vdp-benchmark"),
+    [switch]$NativeCpu
 )
 
 $ErrorActionPreference = "Stop"
@@ -27,6 +28,11 @@ try {
 
     $env:SUN_BENCH_COMMIT = $commit
     $env:RUSTC_VERSION = $rustVersion
+    if ($NativeCpu) {
+        $env:RUSTFLAGS = "-C target-cpu=native"
+        "rustflags=$env:RUSTFLAGS" | Add-Content -Encoding utf8 (Join-Path $OutputDirectory "environment.txt")
+        Write-Host "Native CPU optimization enabled (host-specific benchmark build)."
+    }
 
     for ($run = 1; $run -le 3; $run++) {
         $output = Join-Path $OutputDirectory ("vdp-benchmark-run-{0:D2}.txt" -f $run)
