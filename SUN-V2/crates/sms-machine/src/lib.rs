@@ -1585,6 +1585,40 @@ mod tests {
         assert_eq!(machine.current_time(), time_before);
     }
 
+    #[test]
+    fn static_rgb_frame_rendering_returns_pixels_without_advancing_machine_time() {
+        let mut machine = synthetic_machine_with(vec![0], 0, Z80Registers::default());
+        let mut vdp_state = machine.vdp().snapshot();
+        vdp_state.registers[0] = 0x06;
+        vdp_state.registers[1] = 0x40;
+        vdp_state.registers[2] = 0xFF;
+        vdp_state.registers[3] = 0xFF;
+        vdp_state.registers[4] = 0x07;
+        vdp_state.vram[0x3800] = 0;
+        vdp_state.vram[0x3801] = 0;
+        vdp_state.vram[0] = 0x80;
+        vdp_state.cram[1] = 0x03;
+        machine.vdp.restore(vdp_state).unwrap();
+
+        let vdp_before = machine.vdp().snapshot();
+        let time_before = machine.current_time();
+        let scroll = [0; sun_sms_vdp::VDP_MODE4_STATIC_FRAME_LINES];
+
+        let frame = machine.render_mode4_static_frame_rgb8(&scroll).unwrap();
+
+        assert_eq!(frame.scanlines().len(), sun_sms_vdp::VDP_MODE4_STATIC_FRAME_LINES);
+        assert_eq!(
+            frame.scanline(0).unwrap().pixels[0],
+            sun_sms_vdp::Sms1RgbColor {
+                red: 255,
+                green: 0,
+                blue: 0,
+            }
+        );
+        assert_eq!(machine.vdp().snapshot(), vdp_before);
+        assert_eq!(machine.current_time(), time_before);
+    }
+
     fn context_with_exact_test_device() -> SmsMachineContext {
         // Exact(1) and the structured field values below are synthetic test
         // identities only; none identifies a physical 315-5124 silicon revision.
