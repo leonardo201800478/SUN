@@ -642,7 +642,7 @@ mod tests {
     use super::{
         CRAM_BYTES, DisplayHeight, REGISTER_COUNT, STATUS_KNOWN_MASK, SmsVdp, SmsVdpInitialState,
         SmsVdpSnapshotV1, VDP_SNAPSHOT_VERSION, VRAM_BYTES, VdpControlEffect, VdpCounterError,
-        VdpDataTarget, VdpPort, VdpReadValue, VdpRegion, VdpWriteEffect, decode_vdp_port,
+        VdpDataTarget, VdpPort, VdpReadValue, VdpWriteEffect, decode_vdp_port,
         v_counter_value_for_scanline,
     };
 
