@@ -300,7 +300,7 @@ pub fn compose_mode4_scanline(
 #[cfg(test)]
 mod tests {
     use super::{VdpComposedScanline, VdpSpriteScanline, compose_mode4_scanline};
-    use crate::{DisplayHeight, SmsVdp, SmsVdpInitialState, VRAM_BYTES};
+    use crate::{DisplayHeight, SmsVdp, SmsVdpInitialState, VdpBackgroundScanline, VRAM_BYTES};
 
     const SAT_BASE: usize = 0x3F00;
 
@@ -469,14 +469,17 @@ mod tests {
 
     #[test]
     fn renders_8x16_sprite_using_even_tile_index_and_sequential_lower_tile() {
-        let mut state = initial_state();
-        state.registers[1] |= 0x02;
-        set_sprite(&mut state, 0, 0xFF, 10, 3);
-        set_pattern_byte(&mut state, 2, 0, 0, 0x80);
-        set_pattern_byte(&mut state, 3, 0, 1, 0x80);
+        let build_state = || {
+            let mut state = initial_state();
+            state.registers[1] |= 0x02;
+            set_sprite(&mut state, 0, 0xFF, 10, 3);
+            set_pattern_byte(&mut state, 2, 0, 0, 0x80);
+            set_pattern_byte(&mut state, 3, 0, 1, 0x80);
+            state
+        };
 
-        let top = render_sprites(state.clone(), 0);
-        let bottom = render_sprites(state, 8);
+        let top = render_sprites(build_state(), 0);
+        let bottom = render_sprites(build_state(), 8);
 
         assert_eq!(top.palette_indices[10], 17);
         assert_eq!(bottom.palette_indices[10], 18);
@@ -523,22 +526,25 @@ mod tests {
 
     #[test]
     fn sms1_zoom_doubles_all_verticals_but_only_first_n_minus_four_widths() {
-        let mut state = initial_state();
-        state.registers[1] |= 0x01;
-        for index in 0..6 {
-            set_sprite(
-                &mut state,
-                index,
-                0xFF,
-                10 + (index as u8 * 20),
-                if index < 2 { 0 } else { 1 },
-            );
-        }
-        set_pattern_byte(&mut state, 0, 0, 0, 0x80);
-        set_pattern_byte(&mut state, 1, 0, 0, 0x80);
+        let build_state = || {
+            let mut state = initial_state();
+            state.registers[1] |= 0x01;
+            for index in 0..6 {
+                set_sprite(
+                    &mut state,
+                    index,
+                    0xFF,
+                    10 + (index as u8 * 20),
+                    if index < 2 { 0 } else { 1 },
+                );
+            }
+            set_pattern_byte(&mut state, 0, 0, 0, 0x80);
+            set_pattern_byte(&mut state, 1, 0, 0, 0x80);
+            state
+        };
 
-        let line0 = render_sprites(state.clone(), 0);
-        let line1 = render_sprites(state, 1);
+        let line0 = render_sprites(build_state(), 0);
+        let line1 = render_sprites(build_state(), 1);
 
         // N=6: the first two sprites are double-width; the remaining four
         // receive vertical doubling only.
@@ -592,7 +598,7 @@ mod tests {
         assert_eq!(composed.palette_indices[0], 1);
         assert_eq!(composed.palette_indices[1], 17);
         assert_eq!(composed.palette_indices[2], 17);
-        assert_eq!(composed.sprite_indices[0], NO_SPRITE);
+        assert_eq!(composed.sprite_indices[0], u8::MAX);
         assert_eq!(composed.sprite_indices[1], 0);
         assert_eq!(composed.sprite_indices[2], 0);
     }
