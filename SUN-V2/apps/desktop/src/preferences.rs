@@ -40,6 +40,12 @@ impl Preferences {
                     preferences.aspect_ratio = value.to_owned();
                 }
                 "show_fps" => preferences.show_fps = value == "true",
+                "key_up" => preferences.keyboard_bindings.set_from_config("up", value),
+                "key_down" => preferences.keyboard_bindings.set_from_config("down", value),
+                "key_left" => preferences.keyboard_bindings.set_from_config("left", value),
+                "key_right" => preferences.keyboard_bindings.set_from_config("right", value),
+                "key_button_1" => preferences.keyboard_bindings.set_from_config("button1", value),
+                "key_button_2" => preferences.keyboard_bindings.set_from_config("button2", value),
                 "recent" if !value.is_empty() => preferences.recent_roms.push(value.to_owned()),
                 _ => {}
             }
@@ -63,9 +69,17 @@ impl Preferences {
         };
         fs::create_dir_all(parent)?;
 
+        let bindings = &self.keyboard_bindings;
         let mut contents = format!(
-            "aspect_ratio={}\nshow_fps={}\n",
-            self.aspect_ratio, self.show_fps
+            "aspect_ratio={}\nshow_fps={}\nkey_up={}\nkey_down={}\nkey_left={}\nkey_right={}\nkey_button_1={}\nkey_button_2={}\n",
+            self.aspect_ratio,
+            self.show_fps,
+            bindings.up,
+            bindings.down,
+            bindings.left,
+            bindings.right,
+            bindings.button_1,
+            bindings.button_2
         );
         for recent in &self.recent_roms {
             if !recent.contains('\n') && !recent.contains('\r') {
@@ -122,5 +136,7 @@ mod tests {
         assert_eq!(preferences.aspect_ratio, "4:3");
         assert!(preferences.show_fps);
         assert!(preferences.recent_roms.is_empty());
+        assert_eq!(preferences.keyboard_bindings.up, "ArrowUp");
+        assert_eq!(preferences.keyboard_bindings.button_1, "Z");
     }
 }
