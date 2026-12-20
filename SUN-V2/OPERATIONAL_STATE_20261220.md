@@ -1,7 +1,7 @@
 # SUN V2 — Estado operacional consolidado
 
 **Atualizado em:** 2026-12-20
-**HEAD atual de `main` após PR #1904:** `4f3ef234c05038fcb9df8c52fe6295b6f4e27a06`
+**HEAD atual de `main` após PR #1907:** `87151b528b5c1d4e366e75a8755384535a832557`
 **Baseline de código integrado pela PR #1898:** `46320d7b106accf15fd7f473ea8d6eac4d09d730`
 **Modelo:** R5 aprovado — Modelo F, execução serial, CHRONOS como autoridade temporal única.
 
@@ -47,6 +47,15 @@
 - Adiciona renderer puro de sprites SMS1 Mode 4/192 linhas e compositor com o background; 16 testes sintéticos cobrem 8x8/8x16, transparência, prioridade SAT, collision/overflow, terminador/wrap Y, shift/mask, R5/R6, zoom e composição.
 - Retorna flags collision/overflow e palette indices sem mutar status, snapshot ou tempo. Não implementa avaliação temporal do próximo scanline, fetch phases, H/V timing, writes mid-scanline, frame, RGB, I/O ou gameplay.
 - Nenhum gate foi promovido. G0 PASS; G1 DEFERRED; G2 PARTIAL/OPEN; G3 IN PROGRESS; G4–G7 NOT RUN.
+
+### PR #1907 — BUS-A08 A08-6: atomic watermark ledger (MERGED)
+- PR HEAD final revisado: `1005c50f0b2b30c1557871e49ca6c54cad05fab4`; squash merge SHA: `87151b528b5c1d4e366e75a8755384535a832557`.
+- CI pré-merge #15330 / run `50640644532` SUCCESS no HEAD exato; CI pós-merge #15331 / run `50640814898` SUCCESS no merge SHA.
+- Windows x64 fmt, Clippy `-D warnings`, testes workspace e Release; Linux A08-5 canonical byte/digest; V2 change-impact, documentation patch hygiene, R3 exact-source e quality aggregate PASS. Jobs condicionais SKIPPED não foram contados como PASS.
+- A08-6 exige `VerifiedAdmissionProfile` com profile key, timeline e conjunto exato de participantes compatíveis com o candidate; valida conversões de timeline; reexecuta o preflight A08-4 em toda publicação; recalcula o digest A08-5; aplica monotonicidade e só então faz uma atribuição final no ledger.
+- Reutiliza o `VerifiedWatermark` existente; o digest A08-5 fica vinculado ao campo de provenance. 14 testes sintéticos cobrem W ausente, publicação válida, bloqueios, idempotência, refresh em target igual, regressão, precedência, avanço e mismatches.
+- O issuer de closure e o admission registry de produção continuam vazios. Nenhum W de produção é publicado/consumido; nenhum dispositivo ou operação é desbloqueado. Não há dispatcher global nem integração SMS.
+- A08-1..A08-6 integrados. A08-7 permanece DEFERRED até BUS-A06/G5; snapshot/replay composto não é reivindicado. G2 continua PARTIAL/OPEN; G3 IN PROGRESS; nenhum gate promovido.
 
 ## 2. Z80-T1 — cobertura integrada
 

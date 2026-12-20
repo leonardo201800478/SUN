@@ -8,7 +8,7 @@
 **Base SHA:** `cbe8068f6bce1791165bb249c8eaa3bdd062f7f5`
 **Escopo desta ADR:** decisão arquitetural e contratos; somente documentação. Nenhuma API, estrutura de runtime, participante SMS ou operação é habilitada por este documento.
 
-> **Disposição:** o responsável aceitou explicitamente D0–D6. Esta ADR não altera R1, não fecha BUS-A06/BUS-A08 e não habilita operações. G0 foi reconfirmado PASS no baseline `86ccc3ecd1964594084d10f91b20df9042517a2d`; somente o incremento A08-1 de estrutura/validação do manifesto pode avançar em PR própria. W de produção permanece ausente/UNKNOWN e operações dependentes permanecem `BlockUnresolved`.
+> **Disposição vigente em 20/12/2026:** D0–D6 aceitos; G0 PASS. A08-1 até A08-6 foram implementados em PRs isoladas, incluindo o ledger atômico A08-6 na PR #1907 (MERGED, HEAD `1005c50f0b2b30c1557871e49ca6c54cad05fab4`, merge `87151b528b5c1d4e366e75a8755384535a832557`). Esta ADR não altera R1, não fecha BUS-A06/BUS-A08 nem habilita operações. O registry e issuer de closures de produção continuam ausentes; W de produção permanece UNKNOWN e operações dependentes permanecem `BlockUnresolved`. A08-7 permanece DEFERRED até BUS-A06/G5.
 
 ## 1. Contexto e problema
 
@@ -192,15 +192,17 @@ A tabela não substitui a taxonomia R1; se houver ambiguidade de precedência, R
 
 ## 6. Sequência de implementação autorizável após aceite e G0
 
-Esta ADR não autoriza execução imediata. Após aceite explícito do responsável e reconfirmação de G0 no HEAD-base de implementação, a sequência proposta é:
+D0–D6 foram aceitos e G0 permanece PASS. A implementação é incremental, em PRs isoladas, com os limites e gates desta ADR; a sequência e o estado em 20/12/2026 são:
 
 1. **A08-1 — Manifesto tipado:** tipos e validação estrutural para manifesto global; registry de produção continua vazio; fixtures sintéticas.
 2. **A08-2 — Closure attestation:** contrato opaco e issuer privado de teste/owner, sem issuer SMS de produção enquanto não houver prova local real.
 3. **A08-3 — Candidate builder:** composição exata, validação de ausentes/duplicados/extras/mismatch e ordenação determinística.
-4. **A08-4 — Deadline/effect preflight:** integrar o guard existente e representar bloqueadores não cobertos pelo DeadlineBook; nenhuma mutação no preflight.
+4. **A08-4 — Deadline preflight:** inspeção read-only do DeadlineBook para bloqueadores até o target; obrigações não-deadline devem estar cobertas por closures verdadeiras dos owners, sem inferência a partir do DeadlineBook.
 5. **A08-5 — Canonicalização:** encoding binário v1 e SHA-256 aceitos e implementados pela PR #1850, MERGED em `92e51f470a5d2ce82a0978e66c5b13ebd9956dd6`; o digest permanece fingerprint de conteúdo, não autorização.
-6. **A08-6 — Ledger atômico:** monotonicidade, igualdade/idempotência condicionada e rejeição sem mutação.
-7. **A08-7 — Integração BUS-A06:** somente em incremento próprio, quando o contrato de snapshot/restore puder ser demonstrado.
+6. **A08-6 — Ledger atômico (INTEGRADO):** PR #1907 MERGED; exige VerifiedAdmissionProfile e conjunto exato de participantes; reexecuta A08-4, recalcula A08-5, aplica monotonicidade e publica o VerifiedWatermark existente em uma única atribuição final. 14 testes sintéticos; sem issuer/registry de produção e sem W de produção.
+7. **A08-7 — Integração BUS-A06 (DEFERRED):** somente em incremento próprio, quando o contrato de snapshot/restore BUS-A06/G5 puder ser demonstrado.
+
+**Estado de implementação em 20/12/2026:** A08-1..A08-5 já integrados; A08-6 foi integrado pela PR #1907. CI da PR #15330 / run `50640644532` e pós-merge #15331 / run `50640814898` SUCCESS nos SHAs exatos. fmt, Clippy `-D warnings`, testes workspace, Release, Linux A08-5, V2 change-impact, documentação, R3 exact-source e quality aggregate PASS. Jobs condicionais SKIPPED permanecem não executados. G2 continua PARTIAL/OPEN; nenhum gate foi promovido.
 
 Cada incremento deve ser PR isolada, com revisão, testes do subsistema, fmt, Clippy, diff-check e demais checks aplicáveis PASS no HEAD exato. SKIPPED não é PASS. Não integrar diretamente em main.
 
