@@ -1,6 +1,6 @@
 # SMS1 Mode 4 sprite scanline renderer 001
 
-**Status:** IMPLEMENTED ON PR BRANCH — pure sprite-line evaluation and background/sprite composition; not a complete VDP timing model.
+**Status:** IMPLEMENTED — pure sprite-line evaluation and background/sprite composition; SMS1 horizontal zoom slot selection remains UNKNOWN/BLOCKED.
 
 ## Scope
 
