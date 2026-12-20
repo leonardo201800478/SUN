@@ -21,7 +21,6 @@ use crate::{
     WatermarkClosureDigest, WatermarkClosureEncodingError, WatermarkClosurePreflightError,
     WatermarkClosurePreflightReport,
 };
-use sun_chronos_time::MachineTime;
 
 /// Describes how a successful A08-6 call affected the ledger.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -80,7 +79,7 @@ impl fmt::Display for WatermarkLedgerError {
             Self::InvalidInput => f.write_str("watermark candidate does not match ledger scope"),
             Self::Blocked(_) => f.write_str("watermark closure preflight is blocked"),
             Self::InvariantViolation => f.write_str("watermark target regresses the ledger"),
-            Self::Admission(error) => write!(f, "watermark admission validation failed: {error}"),
+            Self::Admission(error) => write!(f, "watermark admission validation failed: {error:?}"),
             Self::Preflight(error) => write!(f, "watermark preflight failed: {error}"),
             Self::Encoding(error) => write!(f, "watermark digest failed: {error}"),
         }
@@ -234,6 +233,7 @@ impl WatermarkLedger {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sun_chronos_time::MachineTime;
     use crate::{
         CausalScopeDisposition, CausalScopeId, CausalScopeReference, CausalScopeRevision,
         ClosureEvidenceId, DeadlineRegistration, OwnedDeadline, ParticipantId,
@@ -514,7 +514,7 @@ mod tests {
     fn timeline_mismatch_is_invalid_input_without_mutation() {
         let candidate = candidate(10, "fixture:closure:1:v1", "fixture:closure:2:v1");
         let book = empty_book();
-        let mut ledger = WatermarkLedger::new(profile_key(), timeline("other.timeline"));
+        let mut ledger = WatermarkLedger::new(profile_key(), TimelineId::new("other.timeline").unwrap());
 
         assert_eq!(
             publish(&mut ledger, &candidate, &book),
