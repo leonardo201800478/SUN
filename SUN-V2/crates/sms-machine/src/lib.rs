@@ -4190,6 +4190,166 @@ mod tests {
     }
 
     #[test]
+    fn swl_08_execution_drivers_and_bounded_partitions_are_equivalent() {
+        use std::cell::Cell;
+
+        let program = vec![
+            0x3E, 0x42, // LD A,42
+            0x21, 0x00, 0xC0, // LD HL,C000
+            0x77, // LD (HL),A
+            0x7E, // LD A,(HL)
+        ];
+        let make_machine = || synthetic_machine_with(program.clone(), 0, Z80Registers::default());
+
+        let instruction_waits_supplied = Cell::new(0usize);
+        let mut instruction_waits = std::iter::repeat_with(|| {
+            instruction_waits_supplied.set(instruction_waits_supplied.get() + 1);
+            WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            }
+        });
+        let mut instruction_driver = make_machine();
+        for opcode in [0x3E, 0x21, 0x77, 0x7E] {
+            instruction_driver.begin_instruction().unwrap();
+            assert_eq!(
+                instruction_driver.step_instruction(
+                    AdvanceConstraints::new(MachineTime::from_ticks(1_000)),
+                    &mut instruction_waits,
+                ),
+                Ok(MachineInstructionOutcome::Completed { opcode })
+            );
+        }
+
+        let whole_waits_supplied = Cell::new(0usize);
+        let mut cpu_driver = make_machine();
+        let whole = cpu_driver
+            .run_cpu_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(1_000)),
+                31,
+                |_| {
+                    whole_waits_supplied.set(whole_waits_supplied.get() + 1);
+                    Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    })
+                },
+            )
+            .unwrap();
+        assert_eq!(whole.tstates_completed, 31);
+        assert_eq!(whole.instructions_completed, 4);
+        assert_eq!(whole.end_time, MachineTime::from_ticks(31));
+
+        let partitioned_waits_supplied = Cell::new(0usize);
+        let mut partitioned_driver = make_machine();
+        let first = partitioned_driver
+            .run_cpu_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(1)),
+                64,
+                |_| {
+                    partitioned_waits_supplied.set(partitioned_waits_supplied.get() + 1);
+                    Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    })
+                },
+            )
+            .unwrap();
+        assert_eq!(first.tstates_completed, 1);
+        assert_eq!(first.end_time, MachineTime::from_ticks(1));
+        assert!(matches!(
+            first.stop_reason,
+            SmsCpuRunStopReason::SafeHorizonReached { at }
+                if at == MachineTime::from_ticks(1)
+        ));
+        assert_eq!(partitioned_waits_supplied.get(), 1);
+        assert_eq!(
+            partitioned_driver.pending_wait_sample,
+            Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            })
+        );
+
+        let second = partitioned_driver
+            .run_cpu_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(17)),
+                64,
+                |_| {
+                    partitioned_waits_supplied.set(partitioned_waits_supplied.get() + 1);
+                    Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    })
+                },
+            )
+            .unwrap();
+        assert_eq!(second.tstates_completed, 16);
+        assert_eq!(second.end_time, MachineTime::from_ticks(17));
+        assert!(matches!(
+            second.stop_reason,
+            SmsCpuRunStopReason::SafeHorizonReached { at }
+                if at == MachineTime::from_ticks(17)
+        ));
+        assert_eq!(partitioned_driver.pending_wait_sample, None);
+
+        let third = partitioned_driver
+            .run_cpu_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(1_000)),
+                14,
+                |_| {
+                    partitioned_waits_supplied.set(partitioned_waits_supplied.get() + 1);
+                    Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    })
+                },
+            )
+            .unwrap();
+        assert_eq!(third.tstates_completed, 14);
+        assert_eq!(third.instructions_completed, 2);
+        assert_eq!(third.end_time, MachineTime::from_ticks(31));
+        assert!(matches!(
+            third.stop_reason,
+            SmsCpuRunStopReason::TStateBudgetExhausted { at }
+                if at == MachineTime::from_ticks(31)
+        ));
+
+        assert_eq!(instruction_waits_supplied.get(), whole_waits_supplied.get());
+        assert_eq!(
+            instruction_waits_supplied.get(),
+            partitioned_waits_supplied.get()
+        );
+
+        let assert_equivalent = |left: &SmsMachine, right: &SmsMachine| {
+            assert_eq!(left.current_time(), right.current_time());
+            assert_eq!(
+                left.bridge().cpu().snapshot(),
+                right.bridge().cpu().snapshot()
+            );
+            assert_eq!(
+                left.bridge().adapter().snapshot(),
+                right.bridge().adapter().snapshot()
+            );
+            assert_eq!(left.memory().read(0xC000), right.memory().read(0xC000));
+            assert_eq!(left.vdp().snapshot(), right.vdp().snapshot());
+            assert_eq!(left.psg().snapshot(), right.psg().snapshot());
+            assert_eq!(left.active_instruction_id, right.active_instruction_id);
+            assert_eq!(left.pending_wait_sample, right.pending_wait_sample);
+        };
+
+        assert_equivalent(&instruction_driver, &cpu_driver);
+        assert_equivalent(&instruction_driver, &partitioned_driver);
+        assert_eq!(
+            instruction_driver.memory().read(0xC000),
+            BusRead::Driven(0x42)
+        );
+        assert_eq!(instruction_driver.bridge().cpu().registers().a, 0x42);
+        assert_eq!(instruction_driver.bridge().cpu().registers().hl, 0xC000);
+        assert_eq!(instruction_driver.bridge().cpu().registers().pc, 7);
+    }
+
+    #[test]
     fn swl_00_identical_inputs_produce_identical_execution_state() {
         fn diagnostic_rom() -> Vec<u8> {
             let mut rom = vec![0; 0x2000];
