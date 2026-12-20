@@ -4190,6 +4190,200 @@ mod tests {
     }
 
     #[test]
+    fn swl_06_stack_wait_resumes_without_repeating_transaction_or_sp_commit() {
+        let make_machine = || {
+            let mut rom = vec![0; 0x2000];
+            rom[0] = 0xC5; // PUSH BC
+            rom[1] = 0xD1; // POP DE
+            synthetic_machine_with_context_and_architectural_state(
+                rom,
+                0,
+                Z80Registers {
+                    pc: 0,
+                    r: 0x80,
+                    bc: 0x1234,
+                    de: 0x5678,
+                    sp: 0xD000,
+                    ..Z80Registers::default()
+                },
+                context(),
+                Z80ArchitecturalState {
+                    f: 0xA5,
+                    ..Z80ArchitecturalState::synthetic_zeroed()
+                },
+            )
+        };
+
+        let mut uninterrupted = make_machine();
+        assert_eq!(run_fixture_instruction(&mut uninterrupted), 0xC5);
+        assert_eq!(run_fixture_instruction(&mut uninterrupted), 0xD1);
+        assert_eq!(uninterrupted.current_time(), MachineTime::from_ticks(21));
+
+        let mut waited = make_machine();
+        for (opcode, wait_on_write) in [(0xC5, true), (0xD1, false)] {
+            waited.begin_instruction().unwrap();
+            let mut target_transaction_id = None;
+            let mut wait_asserted = false;
+            let mut wait_released = false;
+
+            loop {
+                let action = waited.bridge().cpu().next_action().unwrap();
+                let (wait_input, wait_stage) = match action {
+                    Z80Action::M1(pins) if pins.wait_sample => (
+                        Some(WaitSampleInput {
+                            source: WaitSource::Fixture,
+                            asserted: false,
+                        }),
+                        0,
+                    ),
+                    Z80Action::MemoryRead(pins) if pins.wait_sample => {
+                        if !wait_on_write && pins.address == 0xCFFF {
+                            if let Some(transaction_id) = target_transaction_id {
+                                assert_eq!(transaction_id, pins.transaction_id);
+                                if !wait_released {
+                                    wait_released = true;
+                                    (
+                                        Some(WaitSampleInput {
+                                            source: WaitSource::Fixture,
+                                            asserted: false,
+                                        }),
+                                        2,
+                                    )
+                                } else {
+                                    (
+                                        Some(WaitSampleInput {
+                                            source: WaitSource::Fixture,
+                                            asserted: false,
+                                        }),
+                                        0,
+                                    )
+                                }
+                            } else {
+                                target_transaction_id = Some(pins.transaction_id);
+                                wait_asserted = true;
+                                (
+                                    Some(WaitSampleInput {
+                                        source: WaitSource::Fixture,
+                                        asserted: true,
+                                    }),
+                                    1,
+                                )
+                            }
+                        } else {
+                            (
+                                Some(WaitSampleInput {
+                                    source: WaitSource::Fixture,
+                                    asserted: false,
+                                }),
+                                0,
+                            )
+                        }
+                    }
+                    Z80Action::MemoryWrite(pins) if pins.wait_sample => {
+                        if wait_on_write && pins.address == 0xCFFF {
+                            if let Some(transaction_id) = target_transaction_id {
+                                assert_eq!(transaction_id, pins.transaction_id);
+                                if !wait_released {
+                                    wait_released = true;
+                                    (
+                                        Some(WaitSampleInput {
+                                            source: WaitSource::Fixture,
+                                            asserted: false,
+                                        }),
+                                        2,
+                                    )
+                                } else {
+                                    (
+                                        Some(WaitSampleInput {
+                                            source: WaitSource::Fixture,
+                                            asserted: false,
+                                        }),
+                                        0,
+                                    )
+                                }
+                            } else {
+                                target_transaction_id = Some(pins.transaction_id);
+                                wait_asserted = true;
+                                (
+                                    Some(WaitSampleInput {
+                                        source: WaitSource::Fixture,
+                                        asserted: true,
+                                    }),
+                                    1,
+                                )
+                            }
+                        } else {
+                            (
+                                Some(WaitSampleInput {
+                                    source: WaitSource::Fixture,
+                                    asserted: false,
+                                }),
+                                0,
+                            )
+                        }
+                    }
+                    _ => (None, 0),
+                };
+
+                let outcome = waited
+                    .step_tstate(
+                        AdvanceConstraints::new(MachineTime::from_ticks(1_000)),
+                        wait_input,
+                    )
+                    .unwrap();
+
+                if wait_stage != 0 {
+                    // Both the PUSH high-byte write and POP high-byte read
+                    // must retain SP=CFFF throughout the WAIT assertion/release.
+                    assert_eq!(waited.bridge().cpu().registers().sp, 0xCFFF);
+                }
+
+                match outcome {
+                    MachineStepOutcome::TStateCompleted { .. } => {}
+                    MachineStepOutcome::InstructionBoundary { opcode: completed } => {
+                        assert_eq!(completed, opcode);
+                        assert_eq!(waited.acknowledge_instruction_boundary(), Ok(opcode));
+                        break;
+                    }
+                    other => panic!("unexpected SWL-06 outcome: {other:?}"),
+                }
+            }
+
+            assert!(wait_asserted, "WAIT was not asserted for opcode {opcode:02X}");
+            assert!(wait_released, "WAIT was not released for opcode {opcode:02X}");
+            assert!(target_transaction_id.is_some());
+            let expected_sp = if opcode == 0xC5 { 0xCFFE } else { 0xD000 };
+            assert_eq!(waited.bridge().cpu().registers().sp, expected_sp);
+        }
+
+        assert_eq!(waited.current_time(), MachineTime::from_ticks(23));
+        assert_eq!(
+            waited.bridge().cpu().registers(),
+            uninterrupted.bridge().cpu().registers()
+        );
+        assert_eq!(
+            waited.bridge().cpu().architectural_state(),
+            uninterrupted.bridge().cpu().architectural_state()
+        );
+        assert_eq!(
+            waited.bridge().adapter().snapshot(),
+            uninterrupted.bridge().adapter().snapshot()
+        );
+        assert_eq!(waited.memory().read(0xCFFE), BusRead::Driven(0x34));
+        assert_eq!(waited.memory().read(0xCFFF), BusRead::Driven(0x12));
+        assert_eq!(waited.memory().read(0xCFFE), uninterrupted.memory().read(0xCFFE));
+        assert_eq!(waited.memory().read(0xCFFF), uninterrupted.memory().read(0xCFFF));
+        assert_eq!(waited.bridge().cpu().registers().de, 0x1234);
+        assert_eq!(waited.bridge().cpu().registers().sp, 0xD000);
+        assert_eq!(
+            waited.bridge().adapter().snapshot().terminal_through,
+            Some(6)
+        );
+        assert_eq!(waited.vdp().snapshot(), uninterrupted.vdp().snapshot());
+        assert_eq!(waited.psg().snapshot(), uninterrupted.psg().snapshot());
+    }
+
+    #[test]
     fn swl_08_execution_drivers_and_bounded_partitions_are_equivalent() {
         use std::cell::Cell;
 
