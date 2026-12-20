@@ -278,4 +278,3 @@ For the Japanese MK-2000 candidate (M4J MAIN 837-6418), the following remain UNK
 - SMS Power, SMS Display Timing hardware discussion: https://www.smspower.org/forums/8161-SMSDisplayTiming
 - MAME SMS1 NTSC configuration (secondary emulator corroboration): https://github.com/mamedev/mame/blob/master/src/mame/sega/sms.cpp
 - Current code cross-check: `SUN-V2/crates/sms-machine/src/lib.rs`, `SUN-V2/crates/sms-psg/src/lib.rs`, `SUN-V2/crates/sms-vdp/src/lib.rs`.
-
