@@ -1,0 +1,36 @@
+name: SUN V2 desktop lockfile bootstrap
+
+on:
+  pull_request:
+    paths:
+      - "SUN-V2/Cargo.toml"
+      - "SUN-V2/apps/desktop/**"
+      - ".github/workflows/desktop-lockfile-bootstrap.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  generate-lockfile:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Install pinned Rust toolchain
+        shell: pwsh
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustup default 1.100.1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Resolve the SUN V2 workspace lockfile
+        run: cargo generate-lockfile --manifest-path SUN-V2/Cargo.toml
+      - name: Upload resolved lockfile for exact-SHA review
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sun-v2-desktop-cargo-lock-${{ github.event.pull_request.head.sha }}
+          path: SUN-V2/Cargo.lock
+          if-no-files-found: error
+          retention-days: 3
