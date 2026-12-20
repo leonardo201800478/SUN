@@ -1,14 +1,16 @@
-> **ESTADO OPERACIONAL VIGENTE — 20/12/2026:** baseline exato de `main` = `46320d7b106accf15fd7f473ea8d6eac4d09d730`.
+> **ESTADO OPERACIONAL VIGENTE — 20/12/2026:** baseline de código integrado pela PR #1898 = `46320d7b106accf15fd7f473ea8d6eac4d09d730`.
 >
 > **PR #1897 — reconciliação documental:** MERGED por squash no SHA `6a9f1151ceaa30b0f3a45187a85fbd47a38ccdc8`; CI pós-merge #15253 / run `50584688299` SUCCESS no merge SHA.
 >
-> **PR #1898 — Z80-T1:** MERGED por squash no SHA atual `46320d7b106accf15fd7f473ea8d6eac4d09d730`; HEAD final revisado `fe376465d254187fd12ce747f4c679512e06dc25`. CI pré-merge #15256 / run `50585129905` SUCCESS; R4 bus adversarial probes #300 / run `50585129897` SUCCESS; CI pós-merge #15257 / run `50585281383` SUCCESS no merge SHA exato. Checks aplicáveis PASS; jobs condicionais SKIPPED não foram contados como PASS.
+> **PR #1898 — Z80-T1:** MERGED por squash no merge SHA `46320d7b106accf15fd7f473ea8d6eac4d09d730`; HEAD final revisado `fe376465d254187fd12ce747f4c679512e06dc25`. CI pré-merge #15256 / run `50585129905` SUCCESS; R4 bus adversarial probes #300 / run `50585129897` SUCCESS; CI pós-merge #15257 / run `50585281383` SUCCESS no merge SHA exato. Checks aplicáveis PASS; jobs condicionais SKIPPED não foram contados como PASS.
+>
+> **PR #1899 — reconciliação final dos cabeçalhos operacionais:** MERGED por squash no SHA `79df4b2811dac77ab87744ab68b69e3617cfa53e`; CI pós-merge #15260 / run `50585757792` SUCCESS no merge SHA. Alteração exclusivamente documental.
 >
 > **Z80-T1 — integração do caminho de dados absoluto:** `LD (nn),HL` (0x22), `LD HL,(nn)` (0x2A), `LD A,(nn)` (0x3A) e `LD (nn),A` (0x32) já existiam no `z80-core`; a PR não duplicou decoder nem alterou semântica. Os testes novos percorrem esses caminhos por `SmsMachine`/CHRONOS com alvos C000–C002 na RAM de sistema habilitada, validam ordem little-endian, estado CPU/memória, WAIT/identidade da transação e snapshots CPU-local. O fixture agregado soma 68 T-states sintéticos em clock 1:1; isso é OBSERVATION de software, não timing físico, perfil de clock, compatibilidade de jogos ou gameplay. Não existe snapshot/replay composto da máquina.
 >
 > **Limites preservados:** CHRONOS continua autoridade temporal única e execução serial. Production `IoRead`/`IoWrite` permanecem `BlockUnresolved`; registries BUS-A07 vazios; nove dimensões de identidade obrigatórias; VDP/PSG não avançam clocks na composição SMS; mapper, IRQ runtime, frame/PCM e gameplay não estão habilitados. SG-1000 somente após estabilização SMS. ROM/BIOS nunca versionadas.
 >
-> **Gates:** G0 PASS; G1 DEFERRED até runtime SMS executável; G2 PARTIAL/OPEN; G3 IN PROGRESS, ainda sem runtime SMS executável; G4–G7 NOT RUN. Nenhum dos merges #1897/#1898 promoveu gate.
+> **Gates:** G0 PASS; G1 DEFERRED até runtime SMS executável; G2 PARTIAL/OPEN; G3 IN PROGRESS, ainda sem runtime SMS executável; G4–G7 NOT RUN. Nenhuma das PRs #1897–#1899 promoveu gate.
 >
 > **Próxima seleção Z80:** NOT SELECTED. SWL-10 fecha apenas a integração dos quatro caminhos absolutos existentes. A matriz não fornece demanda real de software; não selecionar outra família/instrução até existir workload permitido/trace aceito e contrato completo. Critérios na seção 6 de [SMS Z80 synthetic workload matrix](docs/z80/SMS_Z80_SYNTHETIC_WORKLOAD_MATRIX_20261219.md).
 >

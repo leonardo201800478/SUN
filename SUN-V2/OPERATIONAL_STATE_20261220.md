@@ -1,7 +1,7 @@
 # SUN V2 — Estado operacional consolidado
 
 **Atualizado em:** 2026-12-20
-**Baseline exato de `main`:** `46320d7b106accf15fd7f473ea8d6eac4d09d730`
+**Baseline de código integrado pela PR #1898:** `46320d7b106accf15fd7f473ea8d6eac4d09d730`
 **Modelo:** R5 aprovado — Modelo F, execução serial, CHRONOS como autoridade temporal única.
 
 ## 1. Merges e validação
@@ -18,6 +18,11 @@
 - R4 bus adversarial probes #300 / run `50585129897`: SUCCESS.
 - CI pós-merge #15257 / run `50585281383`: SUCCESS no merge SHA exato.
 - Jobs aplicáveis PASS: V2 change-impact classification; Windows Rust workspace (fmt, Clippy, testes e Release); Linux A08-5; documentação; R3 exact-source; quality aggregate. Jobs condicionais SKIPPED não foram contados como PASS.
+
+### PR #1899 — reconciliação dos cabeçalhos operacionais
+- Merge SHA: `79df4b2811dac77ab87744ab68b69e3617cfa53e`.
+- CI pós-merge #15260 / run `50585757792`: SUCCESS no merge SHA.
+- Alteração exclusivamente documental; não mudou o baseline de código da PR #1898.
 
 ## 2. Z80-T1 — cobertura integrada
 

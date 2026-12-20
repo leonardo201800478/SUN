@@ -1,7 +1,7 @@
 # SUN V2 — SMS Z80 deterministic synthetic workload and coverage matrix
 
 **Status:** CURRENT COVERAGE MATRIX — SWL-10/Z80-T1 is integrated; no new opcode semantics, hardware behavior, or production I/O authorization.
-**Baseline:** `main` after PR #1898, merge SHA `46320d7b106accf15fd7f473ea8d6eac4d09d730`.
+**Code baseline:** after PR #1898, merge SHA `46320d7b106accf15fd7f473ea8d6eac4d09d730`.
 **Purpose:** define a deterministic, ROM-free workload for regression and coverage analysis of the currently implemented SMS CPU path. This document does not select or authorize the next Z80 implementation slice.
 
 ## 1. Scope and non-goals
