@@ -1,7 +1,7 @@
 # SUN V2 — Estado operacional consolidado
 
 **Atualizado em:** 2026-12-20
-**HEAD atual de `main` após PR #1908:** `7a05f94b06dff795d879dba30ae98d2ec8f65ddb`
+**Baseline de `main` para este addendum (após PR #1908):** `7a05f94b06dff795d879dba30ae98d2ec8f65ddb`
 **Baseline de código integrado pela PR #1898:** `46320d7b106accf15fd7f473ea8d6eac4d09d730`
 **Modelo:** R5 aprovado — Modelo F, execução serial, CHRONOS como autoridade temporal única.
 
