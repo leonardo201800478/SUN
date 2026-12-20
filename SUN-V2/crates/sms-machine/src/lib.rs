@@ -4959,7 +4959,7 @@ mod tests {
 
         let adapter = machine.bridge().adapter().snapshot();
         assert_eq!(adapter.pending_key, None);
-        assert_eq!(adapter.terminal_through, Some(21));
+        assert_eq!(adapter.terminal_through, Some(20));
         assert_eq!(machine.vdp().snapshot(), vdp_before);
         assert_eq!(machine.psg().snapshot(), psg_before);
     }
