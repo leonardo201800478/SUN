@@ -32,7 +32,7 @@ export component SettingsPage inherits Rectangle {
                 CheckBox {
                     text: "Exibir FPS";
                     checked: root.show-fps;
-                    toggled(value) => { root.command-requested(value ? "view.fps.on" : "view.fps.off"); }
+                    toggled() => { root.command-requested(self.checked ? "view.fps.on" : "view.fps.off"); }
                 }
             }
         }
