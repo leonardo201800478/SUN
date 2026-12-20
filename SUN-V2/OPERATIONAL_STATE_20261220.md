@@ -1,7 +1,7 @@
 # SUN V2 — Estado operacional consolidado
 
 **Atualizado em:** 2026-12-20
-**HEAD atual de `main` após PR #1907:** `87151b528b5c1d4e366e75a8755384535a832557`
+**Baseline de `main` para este addendum (após PR #1908):** `7a05f94b06dff795d879dba30ae98d2ec8f65ddb`
 **Baseline de código integrado pela PR #1898:** `46320d7b106accf15fd7f473ea8d6eac4d09d730`
 **Modelo:** R5 aprovado — Modelo F, execução serial, CHRONOS como autoridade temporal única.
 
@@ -56,6 +56,14 @@
 - Reutiliza o `VerifiedWatermark` existente; o digest A08-5 fica vinculado ao campo de provenance. 14 testes sintéticos cobrem W ausente, publicação válida, bloqueios, idempotência, refresh em target igual, regressão, precedência, avanço e mismatches.
 - O issuer de closure e o admission registry de produção continuam vazios. Nenhum W de produção é publicado/consumido; nenhum dispositivo ou operação é desbloqueado. Não há dispatcher global nem integração SMS.
 - A08-1..A08-6 integrados. A08-7 permanece DEFERRED até BUS-A06/G5; snapshot/replay composto não é reivindicado. G2 continua PARTIAL/OPEN; G3 IN PROGRESS; nenhum gate promovido.
+
+### Clock profile evidence addendum — 20/12/2026
+- O service manual citado no audit registra VDP input em 10.738635 MHz ±100 Hz e Z80 em 3.579545 MHz ±30 Hz; a relação nominal VDP-input/Z80 é 3:1 somente para aquele perfil/revisão.
+- A discussão de medição de hardware do SMS Power reporta pixel clock do VDP em metade do input, 342 pixels/linha, 684 ciclos do clock mestre/linha e 228 Z80 T-states/linha. A relação pixel/Z80 resultante é 3:2. Classificação: OBSERVATION, não medição da unidade MK-2000 candidata.
+- SMS Power documenta PSG input nominal igual ao Z80 e divisor interno /16. O código atual `SmsMachine::run_sms_until`/`step_sms_tstate` avança um PSG input clock por Z80 edge concedida; `SmsPsg` mantém o remainder /16. Isso é o modelo de software atual, não prova de fase/reset física.
+- `SmsMachine` não avança VDP; `SmsVdp::on_scanline_boundary` continua caller-owned e lógico. Não há VDP raster clock, H-counter sampling phase ou tie-order contract instalado.
+- Fase VDP/Z80, pixel phase, line-start epoch, reset alignment, clock específico da placa MK-2000, revisão interna de silício e PAL/PAL-M continuam UNKNOWN. Não alterar runtime nem criar default de fase.
+- **Decisão:** próximo incremento temporal depende de evidência específica do profile para phase/epoch/reset e ordenação causal; sem isso, VDP stepping permanece bloqueado. Nenhum gate promovido.
 
 ## 2. Z80-T1 — cobertura integrada
 

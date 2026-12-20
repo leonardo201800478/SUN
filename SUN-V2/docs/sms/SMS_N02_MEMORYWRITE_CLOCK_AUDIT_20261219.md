@@ -214,3 +214,67 @@ The uploaded Sega Emulator vs ares VDP comparison is an **OBSERVATION/test-scena
 - crates/sms-machine/src/lib.rs
 
 **Audit SHA:** 087cff9c6f42f9a13ce212f868407ba30cff2da1. No runtime implementation is authorized by this report.
+
+
+---
+
+## 8. Addendum — clock-ratio reconciliation and current SMS code (20/12/2026)
+
+This addendum supersedes the current-code statements in Section 1 item 3 and Section 4.1 lines concerning PSG advancement. The original 19/12/2026 audit baseline and its conclusions remain historical.
+
+### 8.1 Clock domains must not be conflated
+
+| Signal/domain | Value or relationship | Classification | Limit |
+|---|---|---|---|
+| NTSC VDP input clock | 10.738635 MHz ±100 Hz at VDP pin 30 | FACT | Only for the cited service-manual profile/revision |
+| NTSC Z80 clock | 3.579545 MHz ±30 Hz at Z80 pin 34 | FACT | Only for the cited service-manual profile/revision |
+| VDP input / Z80 | Nominal 3:1 | Derived FACT within the same cited manual profile | Does not define phase, epoch, reset or event ordering |
+| VDP pixel clock | Approximately half the VDP input clock | OBSERVATION | SMS Power hardware-timing discussion; not a board-specific measurement of the MK-2000 candidate |
+| VDP pixels / Z80 T-state | Approximately 3:2 | Derived OBSERVATION | Do not confuse the VDP chip input ratio (3:1) with the pixel ratio (3:2) |
+| NTSC line timing | 684 VDP-input/master cycles, 342 pixels and 228 Z80 T-states per line; 262 lines/frame | OBSERVATION | Community hardware measurement; useful for discriminating tests, not an accepted physical profile |
+| PSG external input | Nominally equal to Z80 clock; internal divider /16 | OBSERVATION/documented SN76489 model | Does not establish board-specific divider phase or reset alignment |
+| PSG internal tick rate | Arithmetic result of input /16 (approximately 223.72 kHz) | Derived from the documented model | Not an independently measured oscillator or phase |
+| PAL / PAL-M | Candidate emulator/source values disagree | UNKNOWN for the target board | No fixed production profile |
+
+The service-manual VDP input clock and Z80 clock are separate from the VDP pixel clock. MAME's SMS1 NTSC configuration corroborates the model by configuring the Z80 at XTAL/3, the 315-5124 input at XTAL, and the screen pixel clock at XTAL/2; this is emulator configuration evidence, not independent silicon proof.
+
+The SMS Power display-timing discussion reports a measured NTSC relationship of half-rate VDP pixels, one-third-rate Z80/PSG clocks, 684 master cycles per line, 342 pixels per line, 228 Z80 T-states per line and 262 lines per frame. Treat these as OBSERVATION, not FACT for the specific MK-2000 board.
+
+### 8.2 Current code cross-check
+
+- `SmsMachine::run_sms_until` and `step_sms_tstate` advance the PSG by one external input clock for each Z80 clock edge granted by CHRONOS. The caller supplies the complete initial PSG state, including `input_divider_phase`.
+- `SmsPsg::advance_input_clocks` preserves the /16 remainder and advances internal PSG ticks. A Tone-2 noise mode classified `BlockUnresolved` stops before mutation.
+- This is the current software integration model and remains an OBSERVATION, not a physical phase/reset claim. The diagnostic `step_tstate` path remains CPU-only.
+- `SmsMachine` does not advance the VDP. `SmsVdp::on_scanline_boundary` remains a caller-owned logical transition; it does not establish a physical H-counter, dot phase, line-start epoch or sub-line ordering.
+- The machine's supplied Z80 `ClockDomain` is not, by itself, a complete multi-device SMS clock profile. No VDP clock domain or cross-device phase/order contract is installed.
+
+### 8.3 Profile-specific UNKNOWNs retained
+
+For the Japanese MK-2000 candidate (M4J MAIN 837-6418), the following remain UNKNOWN or not accepted:
+
+- Internal silicon revision of the VDP and I/O ASIC.
+- Board-specific oscillator value/tolerance and distribution.
+- VDP-to-Z80 phase, pixel phase, first line boundary and epoch.
+- Reset alignment of VDP counters, PSG /16 divider and LFSR.
+- Ordering of VDP line/pixel events against CPU bus completion at equal timestamps.
+- H-counter sampling phase, H/V latch timing, scroll latch timing and WAIT interaction.
+- PAL/PAL-M target-board clock profile and YM2413 phase/clock profile.
+- Whether the reported board inventory and software test fixtures correspond to one physical MK-2000 unit.
+
+### 8.4 Production decision
+
+1. The nominal NTSC ratios are now better documented, but they do not close the target profile's phase/epoch/reset requirements.
+2. Do not add VDP raster stepping, H/V counters, a production VDP clock domain or a default phase based on the 3:1 VDP-input ratio or 3:2 pixel ratio.
+3. Do not reinterpret the PSG input-clock integration as proof of a physical divider phase. Preserve the explicit caller-supplied initial divider state.
+4. Keep the MK-2000 candidate ineligible for production admission while silicon revision and board-specific clock profile remain UNKNOWN. The production registry remains empty; production `IoRead`/`IoWrite` and unresolved temporal operations remain `BlockUnresolved`.
+5. The next clock-related increment is profile-specific phase/epoch/reset evidence and a reviewed event-order contract. Only after that may a separate CHRONOS-owned VDP clock integration be proposed.
+
+**Current gate state:** G0 PASS; G1 DEFERRED; G2 PARTIAL/OPEN; G3 IN PROGRESS; G4–G7 NOT RUN. This addendum promotes no gate and authorizes no runtime clock change.
+
+### 8.5 Additional source traceability
+
+- SMS Power, Clock Rate: https://www.smspower.org/Development/ClockRate
+- SMS Power, SN76489 clock/divider model: https://www.smspower.org/Development/SN76489
+- SMS Power, SMS Display Timing hardware discussion: https://www.smspower.org/forums/8161-SMSDisplayTiming
+- MAME SMS1 NTSC configuration (secondary emulator corroboration): https://github.com/mamedev/mame/blob/master/src/mame/sega/sms.cpp
+- Current code cross-check: `SUN-V2/crates/sms-machine/src/lib.rs`, `SUN-V2/crates/sms-psg/src/lib.rs`, `SUN-V2/crates/sms-vdp/src/lib.rs`.

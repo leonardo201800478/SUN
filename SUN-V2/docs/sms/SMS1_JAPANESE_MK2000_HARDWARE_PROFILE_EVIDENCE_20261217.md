@@ -70,6 +70,7 @@ As famílias/associações acima são OBSERVATIONS de inventários de placas e r
 5. O registry de produção permanece vazio; production `IoRead`/`IoWrite` continuam `BlockUnresolved`.
 6. A sequência PSG N02 aceita continua limitada a volume-latch/DATA, aos ports/cenários e à cadência registrados. Não autoriza todos os registradores PSG, aliases ou FM.
 7. Não inferir T-state, clock ratio, fase, epoch, WAIT, edge física, reversibilidade ou microtiming a partir deste inventário.
+8. O addendum de clock evidence em `SMS_N02_MEMORYWRITE_CLOCK_AUDIT_20261219.md` §8 reconcilia frequências nominais e ratios gerais; não fornece fase/epoch/reset nem medição específica da placa 837-6418 e, portanto, não altera a elegibilidade do candidato.
 
 ## 5. Fontes rastreáveis
 
@@ -78,6 +79,7 @@ As famílias/associações acima são OBSERVATIONS de inventários de placas e r
 - SMS Power, distinção entre controladores I/O japoneses/export/SMS2: https://www.smspower.org/Development/SMSIOControllerChips
 - SMS Power, distinção entre VDP 315-5124 e 315-5246: https://www.smspower.org/Development/SMS1SMS2VDPs
 - SMS Power, clock rate NTSC/PAL geral: https://www.smspower.org/Development/ClockRate
+- SUN V2, clock evidence addendum (20/12/2026): `docs/sms/SMS_N02_MEMORYWRITE_CLOCK_AUDIT_20261219.md` §8
 - MAME, driver SMS e identificação da placa/BIOS japonesa (referência de implementação, não oracle de hardware): https://github.com/mamedev/mame/blob/master/src/mame/sega/sms.cpp
 - ConsoleMods, comparação de revisões/modelos Master System e identificação 837-6418/171-5541: https://consolemods.org/wiki/Master_System:Master_System_Model_Differences
 
