@@ -813,6 +813,11 @@ impl SmsMachine {
                         reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
                     });
                 }
+                if advance_psg_clock {
+                    return Ok(MachineStepOutcome::BlockUnresolved {
+                        reason: MachineStepBlockReason::PsgWriteOrderingUnresolved,
+                    });
+                }
                 let Some(effect_id) = pins.transaction_id.checked_add(1) else {
                     return Err(SmsMachineError::PsgEffectIdExhausted);
                 };
@@ -1148,6 +1153,7 @@ pub enum MachineStepBlockReason {
     IoReadAuthorizationMissing,
     IoWriteAuthorizationMissing,
     PsgClockUnresolved,
+    PsgWriteOrderingUnresolved,
 }
 
 /// A machine-level result. Stopped temporal plans are distinct from
