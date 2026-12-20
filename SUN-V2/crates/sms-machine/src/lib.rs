@@ -30,7 +30,7 @@ use sun_device_contracts::{
 };
 use sun_sms_memory::{BusRead, SYSTEM_RAM_MIRROR_END, SYSTEM_RAM_START, SmsMemory};
 use sun_sms_psg::SmsPsg;
-use sun_sms_vdp::SmsVdp;
+use sun_sms_vdp::{SmsVdp, VdpRenderError, VdpRgbStaticFrame};
 use sun_z80_bus_adapter::Z80BusAdapter;
 use sun_z80_chronos_bridge::{BridgeError, GrantDecision, Z80ChronosBridge};
 use sun_z80_core::{
@@ -1220,6 +1220,22 @@ impl SmsMachine {
     }
     pub const fn psg(&self) -> &SmsPsg {
         &self.psg
+    }
+
+    /// Render the current stable VDP state as a static SMS1 Mode 4 RGB8 frame.
+    ///
+    /// Per-line vertical-scroll latches are explicit caller input. The method
+    /// snapshots CRAM by borrowing the current device state and performs only
+    /// pure rendering/conversion: it does not advance CHRONOS, mutate devices,
+    /// publish a host framebuffer, or represent mid-frame writes.
+    pub fn render_mode4_static_frame_rgb8(
+        &self,
+        latched_vertical_scroll_by_line: &[u8; sun_sms_vdp::VDP_MODE4_STATIC_FRAME_LINES],
+    ) -> Result<VdpRgbStaticFrame, VdpRenderError> {
+        let indexed_frame = self
+            .vdp
+            .render_mode4_static_frame(latched_vertical_scroll_by_line)?;
+        Ok(indexed_frame.convert_to_rgb8(self.vdp.cram()))
     }
 }
 
