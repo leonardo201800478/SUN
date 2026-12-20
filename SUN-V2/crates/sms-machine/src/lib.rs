@@ -5061,6 +5061,50 @@ mod tests {
     }
 
     #[test]
+    fn sms_runtime_driver_does_not_clock_a_production_io_tstate_that_is_blocked() {
+        let mut rom = vec![0; 0x2000];
+        rom[0..2].copy_from_slice(&[0xED, 0x41]); // OUT (C),B
+        let mut machine = synthetic_machine_with(
+            rom,
+            0,
+            Z80Registers {
+                bc: 0x9F7E,
+                ..Z80Registers::default()
+            },
+        );
+
+        let report = machine
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                64,
+                |action| match action {
+                    Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    }),
+                    _ => None,
+                },
+            )
+            .unwrap();
+
+        assert_eq!(report.tstates_completed, 8);
+        assert_eq!(report.end_time, MachineTime::from_ticks(8));
+        assert!(matches!(
+            report.stop_reason,
+            SmsCpuRunStopReason::BlockUnresolved {
+                reason: MachineStepBlockReason::IoWriteAuthorizationMissing
+            }
+        ));
+        assert_eq!(machine.psg().input_divider_phase(), 8);
+        assert!(matches!(
+            machine.bridge().cpu().next_action().unwrap(),
+            Z80Action::IoWrite(pins)
+                if pins.phase == sun_z80_core::IoCyclePhase::T1
+                    && pins.port_address == 0x9F7E
+        ));
+    }
+
+    #[test]
     fn sms_runtime_driver_blocks_unresolved_tone2_clock_before_chronos_grant() {
         let mut machine = synthetic_machine_with(vec![0x00; 0x2000], 0, Z80Registers::default());
         let mut unresolved = machine.psg().snapshot();
