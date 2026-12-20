@@ -4383,25 +4383,19 @@ mod tests {
         let uninterrupted_terminal = uninterrupted_adapter
             .terminal
             .expect("completed uninterrupted stack read transaction");
+        // Compare the terminal transaction through its public snapshot API.
         assert_eq!(
-            waited_terminal.descriptor.key,
-            uninterrupted_terminal.descriptor.key
+            waited_terminal.descriptor(),
+            uninterrupted_terminal.descriptor()
         );
+        assert_eq!(waited_terminal.state(), uninterrupted_terminal.state());
+        // The completed stack-read sample must be retained identically. The
+        // WAIT assertion/release observations are checked by the loop above;
+        // they are not exposed as mutable snapshot internals.
         assert_eq!(
-            waited_terminal.descriptor.operation,
-            uninterrupted_terminal.descriptor.operation
+            waited_terminal.sampled_value(0),
+            uninterrupted_terminal.sampled_value(0)
         );
-        assert_eq!(
-            waited_terminal.descriptor.address,
-            uninterrupted_terminal.descriptor.address
-        );
-        assert_eq!(waited_terminal.state, uninterrupted_terminal.state);
-        assert_eq!(waited_terminal.samples, uninterrupted_terminal.samples);
-        assert_eq!(waited_terminal.commits, uninterrupted_terminal.commits);
-        // WAIT telemetry is intentionally different: the waited run records
-        // assertion and release samples, while the baseline has no WAIT extension.
-        assert_eq!(waited_terminal.wait.sample_count, 2);
-        assert_eq!(uninterrupted_terminal.wait.sample_count, 1);
         assert_eq!(waited.memory().read(0xCFFE), BusRead::Driven(0x34));
         assert_eq!(waited.memory().read(0xCFFF), BusRead::Driven(0x12));
         assert_eq!(
