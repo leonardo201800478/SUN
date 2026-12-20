@@ -342,7 +342,7 @@ mod tests {
         assert_eq!(
             SmsVdp::new(state)
                 .unwrap()
-                .render_background_scanline(0, DisplayHeight::Lines192),
+                .render_background_scanline(0, DisplayHeight::Lines192, 0),
             Err(VdpRenderError::BlockUnresolved(
                 VdpRenderBlockReason::HorizontalScrollArtifactUnresolved
             ))
@@ -424,7 +424,7 @@ mod tests {
         assert_eq!(
             SmsVdp::new(state)
                 .unwrap()
-                .render_background_scanline(0, DisplayHeight::Lines192),
+                .render_background_scanline(0, DisplayHeight::Lines192, 0),
             Err(VdpRenderError::BlockUnresolved(
                 VdpRenderBlockReason::Mode4NotEnabled
             ))
@@ -434,7 +434,7 @@ mod tests {
         assert_eq!(
             SmsVdp::new(state)
                 .unwrap()
-                .render_background_scanline(0, DisplayHeight::Lines224),
+                .render_background_scanline(0, DisplayHeight::Lines224, 0),
             Err(VdpRenderError::BlockUnresolved(
                 VdpRenderBlockReason::UnsupportedDisplayHeight
             ))
@@ -463,7 +463,7 @@ mod tests {
         assert_eq!(
             SmsVdp::new(initial_state())
                 .unwrap()
-                .render_background_scanline(192, DisplayHeight::Lines192),
+                .render_background_scanline(192, DisplayHeight::Lines192, 0),
             Err(VdpRenderError::InvalidScanline {
                 scanline: 192,
                 display_height: DisplayHeight::Lines192
