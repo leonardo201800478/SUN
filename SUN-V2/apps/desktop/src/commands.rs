@@ -60,6 +60,13 @@ mod tests {
     fn command_ids_are_stable_and_unknown_commands_fail_closed() {
         assert_eq!(CommandId::parse("media.open"), Some(CommandId::OpenMedia));
         assert_eq!(CommandId::parse("media.close"), Some(CommandId::CloseMedia));
+        assert_eq!(CommandId::parse("page.library"), Some(CommandId::OpenLibrary));
+        assert_eq!(CommandId::parse("page.settings"), Some(CommandId::OpenSettings));
+        assert_eq!(CommandId::parse("page.controls"), Some(CommandId::OpenControls));
+        assert_eq!(
+            CommandId::parse("page.diagnostics"),
+            Some(CommandId::OpenDiagnostics)
+        );
         assert_eq!(
             CommandId::parse("session.step-frame"),
             Some(CommandId::StepFrame)
