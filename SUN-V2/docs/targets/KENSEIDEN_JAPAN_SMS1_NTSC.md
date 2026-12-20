@@ -13,10 +13,15 @@
 | Perfil SUN | `sms1-ntsc-japan` |
 | Altura de exibição inicial | 192 linhas |
 | Tamanho do dump de referência | 256 KiB |
-| SHA-256 do dump de referência | `7a9c056edfb1b973482430a41074b0b0a076ee4591d5df8f19007e7058cadc93` |
+| CRC32 do dump MAME | `05EA5353` |
+| SHA-1 do dump MAME | `cd349833ff41821635c6242a0b8cef7e071103d5` |
+| Placa do cartucho (MAME, nota baseada em SMS Power) | `171-5564` |
+| ROM IC do cartucho | `MPR-11488` |
+| Serial comercial | `G-1358` |
+| Data de lançamento registrada | `1988-06-02` |
 | Campo de região do cabeçalho | UNKNOWN — não confirmado no dump de referência |
 
-O tamanho e o SHA-256 acima são a identificação externa de referência registrada no histórico do projeto; a ROM não está presente neste branch e não foi revalidada nesta execução. O campo `0x7FFF` não foi confirmado. Importante: no cabeçalho TMR SEGA, `0x3` significa SMS Japão e `0x4` significa SMS Exportação; portanto, um valor `0x4` não pode ser usado como evidência de mercado japonês. O padrão NTSC também não é codificado por esse campo. **O arquivo ROM não deve ser adicionado ao repositório, a fixtures, a artefatos de CI ou a pacotes do SUN.**
+A base de software-list do MAME identifica a variante japonesa com 262.144 bytes, CRC32 `05EA5353`, SHA-1 `cd349833ff41821635c6242a0b8cef7e071103d5`, serial `G-1358`, placa de cartucho `171-5564` e ROM IC `MPR-11488`. Esses dados identificam o dump publicado no catálogo; não provam que o arquivo local do projeto tenha esse conteúdo. A ROM não está presente neste branch e seu SHA-256 local permanece UNKNOWN. O campo `0x7FFF` não foi confirmado. Importante: no cabeçalho TMR SEGA, `0x3` significa SMS Japão e `0x4` significa SMS Exportação; portanto, um valor `0x4` não pode ser usado como evidência de mercado japonês. O padrão NTSC também não é codificado por esse campo. **O arquivo ROM não deve ser adicionado ao repositório, a fixtures, a artefatos de CI ou a pacotes do SUN.**
 
 ## Escopo do perfil
 
@@ -42,11 +47,13 @@ Ele não identifica nem presume revisão de placa, revisão de silício, ASIC de
 ## Evidência e limites atuais
 
 - **FACT:** o projeto selecionou SMS1 antes de SG-1000; a GUI não controla ciclos; CHRONOS é a autoridade temporal.
-- **OBSERVATION:** o histórico do projeto registra dump de referência de 256 KiB e o SHA-256 acima; o artefato não foi revalidado nesta execução.
+- **FACT (catálogo MAME):** variante japonesa de 262.144 bytes, CRC32 `05EA5353`, SHA-1 `cd349833ff41821635c6242a0b8cef7e071103d5`, placa `171-5564`, IC `MPR-11488`, serial `G-1358`.
+- **UNKNOWN:** SHA-256 do arquivo ROM local; a cópia não foi disponibilizada para cálculo nesta execução.
 - **UNKNOWN:** conteúdo efetivo do cabeçalho da cópia externa de Kenseiden. `0x3` é SMS Japão; `0x4` é SMS Exportação. O cabeçalho não identifica NTSC/PAL.
+- **OBSERVATION (catálogo MAME):** Kenseiden está marcado com suporte a FM; a implementação de YM2413 permanece necessária para fidelidade de áudio quando o jogo usa esse recurso.
 - **UNKNOWN:** revisão física exata do hardware e phase/epoch/reset do VDP no alvo físico.
 - **BLOCKED:** o estado atual do repositório ainda não constitui runtime SMS executável. I/O de produção permanece fail-closed; os renderers VDP atuais são funções puras por scanline e o avanço PSG é parcial.
 
-O crate `sun-sms-memory` agora fornece inspeção somente leitura do cabeçalho TMR SEGA nos offsets documentados, com códigos de região separados e sem inferir mapper ou clock. A ausência de cabeçalho é permitida e não invalida automaticamente ROMs japonesas.
+O crate `sun-sms-memory` agora fornece inspeção somente leitura do cabeçalho TMR SEGA nos offsets documentados, com códigos de região separados e sem inferir mapper ou clock. A ausência de cabeçalho é permitida e não invalida automaticamente ROMs japonesas. O catálogo MAME registra o suporte FM de Kenseiden, mas isso não substitui a validação do dump local nem define, por si só, o estado físico do chip FM.
 
 Este documento fixa o alvo de software e organiza a implementação. Não altera gates nem converte SKIPPED em PASS.
