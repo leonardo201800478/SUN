@@ -160,14 +160,6 @@ fn read_zip_rom<R: Read + Seek>(reader: R) -> Result<Arc<[u8]>, MediaError> {
             "nomes de entrada duplicados".to_owned(),
         ));
     }
-    if archive
-        .has_overlapping_entries()
-        .map_err(|error| MediaError::InvalidArchive(error.to_string()))?
-    {
-        return Err(MediaError::InvalidArchive(
-            "entradas sobrepostas".to_owned(),
-        ));
-    }
     archive
         .validate_header_consistency()
         .map_err(|error| MediaError::InvalidArchive(error.to_string()))?;
@@ -249,8 +241,8 @@ fn is_supported_rom_name(name: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{MediaError, is_supported_rom_name, read_zip_rom};
-    use std::io::{Cursor, Write};
+    use super::{MediaError, inspect_rom, is_supported_rom_name, read_zip_rom};
+    use std::{io::{Cursor, Write}, path::Path};
     use zip::{CompressionMethod, write::SimpleFileOptions, write::ZipWriter};
 
     fn make_zip(entries: &[(&str, &[u8])]) -> Vec<u8> {
@@ -274,6 +266,14 @@ mod tests {
         }
         assert!(!is_supported_rom_name("readme.txt"));
         assert!(!is_supported_rom_name("folder/"));
+    }
+
+    #[test]
+    fn unsupported_extension_is_rejected_before_opening_the_path() {
+        assert_eq!(
+            inspect_rom(Path::new("file-does-not-exist.iso")),
+            Err(MediaError::UnsupportedExtension)
+        );
     }
 
     #[test]
