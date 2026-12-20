@@ -410,7 +410,11 @@ impl VerifiedAdmissionProfile {
     {
         participant_ids.len() == self.bindings.len()
             && participant_ids
-                .all(|participant| self.bindings.iter().any(|binding| binding.participant == participant))
+                .all(|participant| {
+                    self.bindings
+                        .iter()
+                        .any(|binding| binding.participant == participant)
+                })
     }
 }
 
