@@ -8,7 +8,7 @@
 >
 > **PR #1899 — reconciliação final dos cabeçalhos operacionais:** MERGED por squash no SHA `79df4b2811dac77ab87744ab68b69e3617cfa53e`; CI pós-merge #15260 / run `50585757792` SUCCESS no merge SHA. Alteração exclusivamente documental.
 >
-> **PR #1901 — PSG/CHRONOS partial clock path — OPEN:** HEAD `b4e60b710f565eb84939016dee3712fcd575f660`; CI #50629123114 SUCCESS (fmt, Clippy, 481 testes workspace, Release, Linux A08-5, change-impact, docs e R3). `run_sms_until`/`step_sms_tstate` avança o estado digital PSG pelo número de ciclos Z80 efetivamente transcorridos; fase inicial permanece explícita. VDP e I/O de produção seguem bloqueados. Nenhum gate promovido.
+> > **PR #1901 — PSG/CHRONOS partial clock path — MERGED:** squash merge SHA `5d2d117a0ad731d398630fc547b7587e92e61b3e`; PR HEAD `22ccd7c46eae11f0fc60e2e9ccd22f8f07c966da`. CI pré-merge #50629725074 e pós-merge #50629978561 SUCCESS nos SHAs exatos. fmt, Clippy, 481 testes, Release, Linux A08-5, docs, change-impact, R3 e quality aggregate PASS. `run_sms_until`/`step_sms_tstate` avança estado digital PSG por ciclos Z80 efetivamente transcorridos; fase inicial explícita. VDP e I/O de produção seguem bloqueados. Nenhum gate promovido.
 >
 ---
 

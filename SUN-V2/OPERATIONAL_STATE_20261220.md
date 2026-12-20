@@ -1,6 +1,7 @@
 # SUN V2 — Estado operacional consolidado
 
 **Atualizado em:** 2026-12-20
+**HEAD atual de `main` após PR #1901:** `5d2d117a0ad731d398630fc547b7587e92e61b3e`
 **Baseline de código integrado pela PR #1898:** `46320d7b106accf15fd7f473ea8d6eac4d09d730`
 **Modelo:** R5 aprovado — Modelo F, execução serial, CHRONOS como autoridade temporal única.
 
@@ -24,11 +25,10 @@
 - CI pós-merge #15260 / run `50585757792`: SUCCESS no merge SHA.
 - Alteração exclusivamente documental; não mudou o baseline de código da PR #1898.
 
-### PR #1901 — avanço digital PSG/CHRONOS (OPEN)
-- Código da fatia validado no SHA `b4e60b710f565eb84939016dee3712fcd575f660`; CI #50629123114 SUCCESS nesse SHA.
-- Windows Rust workspace: fmt, Clippy `-D warnings`, 481 testes e Release PASS.
-- Linux A08-5, change-impact, documentação e R3 exact-source PASS. Jobs condicionais SKIPPED não foram contados como PASS.
-- Commits documentais posteriores a esse SHA não alteraram o código Rust da fatia; a CI de código permanece registrada no SHA exato `b4e60b710f565eb84939016dee3712fcd575f660`.
+### PR #1901 — avanço digital PSG/CHRONOS (MERGED)
+- PR HEAD: `22ccd7c46eae11f0fc60e2e9ccd22f8f07c966da`; squash merge SHA: `5d2d117a0ad731d398630fc547b7587e92e61b3e`.
+- CI pré-merge #50629725074 SUCCESS no HEAD exato; CI pós-merge #50629978561 SUCCESS no merge SHA exato.
+- Windows Rust workspace: fmt, Clippy `-D warnings`, 481 testes e Release PASS. Linux A08-5, R3 exact-source, higiene documental, change-impact e quality aggregate PASS. Jobs condicionais SKIPPED não foram contados como PASS.
 - `SmsMachine::step_sms_tstate` e `run_sms_until` avançam o PSG um input clock por ciclo Z80 efetivamente transcorrido sob CHRONOS, incluindo uma borda alcançada com grant da CPU retido por endpoint. A fase inicial permanece explícita.
 - Isso é avanço digital parcial, não runtime SMS completo. VDP, production I/O, PCM, frame, mapper, IRQ runtime, gameplay e snapshot/replay composto permanecem fora de escopo. Nenhum gate foi promovido.
 
