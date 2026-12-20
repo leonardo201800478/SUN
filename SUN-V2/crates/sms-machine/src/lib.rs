@@ -11,6 +11,9 @@
 //! the bounded six-write N02 OUT (C),r fixture with one-use tokens; it is
 //! compiled out of production builds.
 
+mod software_profile;
+pub use software_profile::{SMS1_NTSC_JAPAN, SmsConsoleModel, SmsMarket, SmsSoftwareProfile};
+
 use core::fmt;
 
 #[cfg(test)]
