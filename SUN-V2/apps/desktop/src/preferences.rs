@@ -30,6 +30,10 @@ impl Preferences {
             return Self::default();
         };
 
+        Self::parse(&contents)
+    }
+
+    fn parse(contents: &str) -> Self {
         let mut preferences = Self::default();
         for line in contents.lines() {
             let Some((key, value)) = line.split_once('=') else {
@@ -138,5 +142,17 @@ mod tests {
         assert!(preferences.recent_roms.is_empty());
         assert_eq!(preferences.keyboard_bindings.up, "ArrowUp");
         assert_eq!(preferences.keyboard_bindings.button_1, "Z");
+    }
+
+    #[test]
+    fn keyboard_bindings_are_loaded_from_preferences() {
+        let preferences = Preferences::parse(
+            "aspect_ratio=16:9\\nshow_fps=false\\nkey_up=W\\nkey_down=S\\nkey_left=A\\nkey_right=D\\nkey_button_1=J\\nkey_button_2=K\\n",
+        );
+        assert_eq!(preferences.aspect_ratio, "16:9");
+        assert!(!preferences.show_fps);
+        assert_eq!(preferences.keyboard_bindings.up, "W");
+        assert_eq!(preferences.keyboard_bindings.button_1, "J");
+        assert_eq!(preferences.keyboard_bindings.button_2, "K");
     }
 }
