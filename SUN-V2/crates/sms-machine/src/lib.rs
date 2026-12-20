@@ -5288,13 +5288,7 @@ mod tests {
                 reason: MachineStepBlockReason::PsgClockUnresolved
             }
         ));
-        let after_cpu = machine.bridge().cpu().snapshot();
-        assert_eq!(after_cpu.registers, before_cpu.registers);
-        assert_eq!(after_cpu.architectural_state, before_cpu.architectural_state);
-        assert!(matches!(
-            machine.bridge().cpu().next_action().unwrap(),
-            Z80Action::M1(pins) if pins.phase == sun_z80_core::M1Phase::T1
-        ));
+        assert_eq!(machine.bridge().cpu().snapshot(), before_cpu);
         assert_eq!(machine.psg().snapshot(), before_psg);
     }
 
