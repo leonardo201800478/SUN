@@ -14,9 +14,9 @@
 | Altura de exibição inicial | 192 linhas |
 | Tamanho do dump de referência | 256 KiB |
 | SHA-256 do dump de referência | `7a9c056edfb1b973482430a41074b0b0a076ee4591d5df8f19007e7058cadc93` |
-| Campo de região do cabeçalho | `0x4` — compatível com Japão |
+| Campo de região do cabeçalho | UNKNOWN — não confirmado no dump de referência |
 
-O dump de referência foi identificado e conferido anteriormente. O hash identifica o artefato externo de teste; **o arquivo ROM não deve ser adicionado ao repositório, a fixtures, a artefatos de CI ou a pacotes do SUN**.
+O tamanho e o SHA-256 acima são a identificação externa de referência registrada no histórico do projeto; a ROM não está presente neste branch e não foi revalidada nesta execução. O campo `0x7FFF` não foi confirmado. Importante: no cabeçalho TMR SEGA, `0x3` significa SMS Japão e `0x4` significa SMS Exportação; portanto, um valor `0x4` não pode ser usado como evidência de mercado japonês. O padrão NTSC também não é codificado por esse campo. **O arquivo ROM não deve ser adicionado ao repositório, a fixtures, a artefatos de CI ou a pacotes do SUN.**
 
 ## Escopo do perfil
 
@@ -42,8 +42,11 @@ Ele não identifica nem presume revisão de placa, revisão de silício, ASIC de
 ## Evidência e limites atuais
 
 - **FACT:** o projeto selecionou SMS1 antes de SG-1000; a GUI não controla ciclos; CHRONOS é a autoridade temporal.
-- **OBSERVATION:** o dump de referência previamente conferido tem 256 KiB, hash acima e cabeçalho compatível com Japão (`0x4`).
+- **OBSERVATION:** o histórico do projeto registra dump de referência de 256 KiB e o SHA-256 acima; o artefato não foi revalidado nesta execução.
+- **UNKNOWN:** conteúdo efetivo do cabeçalho da cópia externa de Kenseiden. `0x3` é SMS Japão; `0x4` é SMS Exportação. O cabeçalho não identifica NTSC/PAL.
 - **UNKNOWN:** revisão física exata do hardware e phase/epoch/reset do VDP no alvo físico.
 - **BLOCKED:** o estado atual do repositório ainda não constitui runtime SMS executável. I/O de produção permanece fail-closed; os renderers VDP atuais são funções puras por scanline e o avanço PSG é parcial.
+
+O crate `sun-sms-memory` agora fornece inspeção somente leitura do cabeçalho TMR SEGA nos offsets documentados, com códigos de região separados e sem inferir mapper ou clock. A ausência de cabeçalho é permitida e não invalida automaticamente ROMs japonesas.
 
 Este documento fixa o alvo de software e organiza a implementação. Não altera gates nem converte SKIPPED em PASS.
