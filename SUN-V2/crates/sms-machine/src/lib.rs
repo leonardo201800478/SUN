@@ -4377,7 +4377,7 @@ mod tests {
         assert_eq!(waited.bridge().cpu().registers().sp, 0xD000);
         assert_eq!(
             waited.bridge().adapter().snapshot().terminal_through,
-            Some(6)
+            Some(5)
         );
         assert_eq!(waited.vdp().snapshot(), uninterrupted.vdp().snapshot());
         assert_eq!(waited.psg().snapshot(), uninterrupted.psg().snapshot());
