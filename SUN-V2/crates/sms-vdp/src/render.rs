@@ -568,6 +568,9 @@ mod tests {
         set_pattern_byte(&mut state, 0, 1, 0, 0x00);
         set_pattern_byte(&mut state, 0, 2, 0, 0x00);
         set_pattern_byte(&mut state, 0, 3, 0, 0x80);
+        // Terminate the default SAT entries so sprite palette pixels cannot
+        // obscure the background-only vertical-scroll assertion.
+        state.vram[0x3F00] = 0xD0;
         let vdp = SmsVdp::new(state).unwrap();
         let mut scroll = [0; 192];
         scroll[1] = 1;
