@@ -4197,9 +4197,8 @@ mod tests {
             0x77, // LD (HL),A
             0x7E, // LD A,(HL)
         ];
-        let make_machine = || {
-            synthetic_machine_with(program.clone(), 0, Z80Registers::default())
-        };
+        let make_machine =
+            || synthetic_machine_with(program.clone(), 0, Z80Registers::default());
         let wait_sample = || {
             Some(WaitSampleInput {
                 source: WaitSource::Fixture,
