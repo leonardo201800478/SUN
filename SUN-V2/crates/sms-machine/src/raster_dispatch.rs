@@ -11,7 +11,8 @@ use sun_chronos_coordinator::{AdvancePlan, LimitSource, TemporalIdentity};
 use sun_chronos_time::MachineTime;
 use sun_sms_vdp::{DisplayHeight, VdpLineEvent, VdpRegion};
 
-use crate::SmsMachine;
+use crate::{SmsCpuRunReport, SmsCpuRunStopReason, SmsMachine, SmsMachineError, WaitSampleInput};
+use sun_z80_core::Z80Action;
 
 /// Explicit serial position in a caller-scheduled VDP line stream.
 ///
@@ -251,10 +252,92 @@ impl SmsMachine {
     }
 }
 
+
+/// Result of one serial CPU/PSG advance ending at a CHRONOS-owned VDP line event.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SmsVdpBoundaryRunOutcome {
+    Dispatched {
+        cpu: SmsCpuRunReport,
+        vdp: VdpLineEvent,
+    },
+    /// The CPU/PSG participant stopped for another valid reason before the
+    /// requested VDP boundary. The exact stop state is retained in the report.
+    StoppedBeforeBoundary {
+        cpu: SmsCpuRunReport,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SmsVdpBoundaryRunError {
+    Machine(SmsMachineError),
+    Raster(VdpRasterDispatchError),
+}
+
+impl fmt::Display for SmsVdpBoundaryRunError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+
+impl std::error::Error for SmsVdpBoundaryRunError {}
+
+impl SmsMachine {
+    /// Run the serial CPU/PSG path up to one externally scheduled VDP line
+    /// boundary, then dispatch that VDP event at the exact CHRONOS coordinate.
+    ///
+    /// CPU bus micro-operations and PSG input clocks advance only through
+    /// CHRONOS grants. The VDP line transition is committed only after CHRONOS
+    /// selects and reaches its owned external boundary. This method does not
+    /// invent a VDP clock ratio, line period, raster phase, or reset epoch.
+    ///
+    /// If a safe horizon or T-state budget stops execution before the line
+    /// event, the caller receives the partial CPU report and can resume with
+    /// the same boundary. Simultaneous unresolved causal/deadline ties fail
+    /// closed in dispatch_vdp_line_boundary.
+    pub fn run_until_vdp_line_boundary<F>(
+        &mut self,
+        boundary: SmsVdpLineBoundary,
+        safe_horizon: MachineTime,
+        max_tstates: u64,
+        wait_sample_provider: F,
+    ) -> Result<SmsVdpBoundaryRunOutcome, SmsVdpBoundaryRunError>
+    where
+        F: FnMut(Z80Action) -> Option<WaitSampleInput>,
+    {
+        let constraints = AdvanceConstraints::new(safe_horizon).with_external_boundary(
+            sun_chronos_coordinator::OwnedBoundary {
+                identity: boundary.identity(),
+                at: boundary.at(),
+            },
+        );
+        let cpu = self
+            .run_sms_until(constraints, max_tstates, wait_sample_provider)
+            .map_err(SmsVdpBoundaryRunError::Machine)?;
+
+        let plan = match cpu.stop_reason {
+            SmsCpuRunStopReason::TemporalBoundary { at, plan }
+            | SmsCpuRunStopReason::TemporalEndpoint { at, plan }
+                if at == boundary.at() =>
+            {
+                plan
+            }
+            _ => {
+                return Ok(SmsVdpBoundaryRunOutcome::StoppedBeforeBoundary { cpu });
+            }
+        };
+
+        let vdp = self
+            .dispatch_vdp_line_boundary(boundary, plan)
+            .map_err(SmsVdpBoundaryRunError::Raster)?;
+        Ok(SmsVdpBoundaryRunOutcome::Dispatched { cpu, vdp })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
-        SmsVdpLineBoundary, SmsVdpRasterCursor, VdpRasterDispatchError,
+        SmsVdpBoundaryRunOutcome, SmsVdpLineBoundary, SmsVdpRasterCursor,
+        VdpRasterDispatchError,
     };
     use crate::{
         DeviceModelIdentity, SmsMachine, SmsMachineContext, SmsMachineContextAuthority,
@@ -470,6 +553,80 @@ mod tests {
             machine.configure_vdp_raster(cursor()),
             Err(VdpRasterDispatchError::AlreadyConfigured)
         );
+    }
+
+
+    #[test]
+    fn serial_runtime_runs_cpu_to_line_boundary_then_dispatches_vdp() {
+        let mut machine = machine();
+        machine.configure_vdp_raster(cursor()).unwrap();
+        let boundary = SmsVdpLineBoundary::new(identity(), MachineTime::from_ticks(1), 0, 0)
+            .unwrap();
+
+        let outcome = machine
+            .run_until_vdp_line_boundary(
+                boundary,
+                MachineTime::from_ticks(10),
+                8,
+                |_| None,
+            )
+            .unwrap();
+
+        match outcome {
+            SmsVdpBoundaryRunOutcome::Dispatched { cpu, vdp } => {
+                assert_eq!(cpu.end_time, boundary.at());
+                assert_eq!(cpu.tstates_completed, 0);
+                assert!(matches!(
+                    cpu.stop_reason,
+                    crate::SmsCpuRunStopReason::TemporalEndpoint { .. }
+                ));
+                assert!(vdp.line_interrupt_raised);
+            }
+            other => panic!("expected VDP line dispatch, got {other:?}"),
+        }
+        assert_eq!(machine.current_time(), boundary.at());
+        assert_eq!(machine.vdp_raster_cursor().unwrap().next_position(), (0, 1));
+
+        let next = machine
+            .step_read_only_tstate(
+                AdvanceConstraints::new(MachineTime::from_ticks(10)),
+                None,
+            )
+            .unwrap();
+        assert!(matches!(
+            next,
+            crate::MachineStepOutcome::TStateCompleted { .. }
+        ));
+        assert_eq!(machine.current_time(), boundary.at());
+    }
+
+    #[test]
+    fn serial_runtime_retains_boundary_when_safe_horizon_precedes_it() {
+        let mut machine = machine();
+        machine.configure_vdp_raster(cursor()).unwrap();
+        let boundary = SmsVdpLineBoundary::new(identity(), MachineTime::from_ticks(5), 0, 0)
+            .unwrap();
+
+        let outcome = machine
+            .run_until_vdp_line_boundary(
+                boundary,
+                MachineTime::from_ticks(2),
+                8,
+                |_| None,
+            )
+            .unwrap();
+
+        let SmsVdpBoundaryRunOutcome::StoppedBeforeBoundary { cpu } = outcome else {
+            panic!("the safe horizon must stop before the VDP line event");
+        };
+        assert_eq!(cpu.end_time, MachineTime::from_ticks(2));
+        assert_eq!(
+            cpu.stop_reason,
+            crate::SmsCpuRunStopReason::SafeHorizonReached {
+                at: MachineTime::from_ticks(2)
+            }
+        );
+        assert_eq!(machine.vdp_raster_cursor().unwrap().next_position(), (0, 0));
     }
 
     #[test]
