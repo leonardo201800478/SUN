@@ -1,7 +1,7 @@
 # SUN V2 Desktop — plano de migração da interface Slint
 
-**Estado:** FOUNDATION / proposta de implementação serial.  
-**Base auditada:** `main` em `3527b90e7ec5693dc2097737ffa65fc0b7c4cc69` (20/12/2026).  
+**Estado:** FOUNDATION / proposta de implementação serial.
+**Base auditada:** `main` em `3527b90e7ec5693dc2097737ffa65fc0b7c4cc69` (20/12/2026).
 **Objetivo:** reaproveitar a experiência útil do desktop Slint existente, mas reconstruir sua composição e fronteiras para SUN V2. Este documento não declara a GUI migrada nem o runtime SMS executável.
 
 ## 1. Decisão
