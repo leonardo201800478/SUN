@@ -35,13 +35,14 @@ impl KeyboardInput {
     }
 
     pub fn status_line(self) -> String {
+        let snapshot = self.snapshot();
         let active = [
-            (self.snapshot.up, "Cima"),
-            (self.snapshot.down, "Baixo"),
-            (self.snapshot.left, "Esquerda"),
-            (self.snapshot.right, "Direita"),
-            (self.snapshot.button_1, "Botão 1"),
-            (self.snapshot.button_2, "Botão 2"),
+            (snapshot.up, "Cima"),
+            (snapshot.down, "Baixo"),
+            (snapshot.left, "Esquerda"),
+            (snapshot.right, "Direita"),
+            (snapshot.button_1, "Botão 1"),
+            (snapshot.button_2, "Botão 2"),
         ]
         .into_iter()
         .filter_map(|(pressed, label)| pressed.then_some(label))
