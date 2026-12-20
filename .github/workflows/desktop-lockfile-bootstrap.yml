@@ -27,14 +27,16 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Resolve the SUN V2 workspace lockfile
         run: cargo generate-lockfile --manifest-path SUN-V2/Cargo.toml
-      - name: Commit resolved workspace lockfile to the feature branch
+      - name: Format SUN V2 workspace
+        run: cargo fmt --manifest-path SUN-V2/Cargo.toml --all
+      - name: Commit lockfile and formatted desktop source to the feature branch
         shell: pwsh
         env:
           HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add SUN-V2/Cargo.lock
+          git add SUN-V2/Cargo.lock SUN-V2/apps/desktop
           git diff --cached --quiet
           if ($LASTEXITCODE -eq 0) {
             Write-Host "Cargo.lock is already current."
