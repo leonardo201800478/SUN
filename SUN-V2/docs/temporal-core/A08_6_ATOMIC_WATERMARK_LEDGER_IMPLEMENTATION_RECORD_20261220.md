@@ -13,7 +13,7 @@ WatermarkLedger::publish accepts only a WatermarkClosureCandidate and the curren
 
 1. rejects profile or timeline mismatch as InvalidInput;
 2. reruns WatermarkClosurePreflightReport::inspect against the current DeadlineBook;
-3. returns Blocked if any deadline through the candidate target remains unresolved;
+3. returns Blocked with the exact read-only preflight report if any deadline through the candidate target remains unresolved;
 4. recomputes WatermarkClosureDigest from the exact candidate/report pair;
 5. rejects a target below current W as InvariantViolation;
 6. updates the ledger only after all preceding steps succeed.
