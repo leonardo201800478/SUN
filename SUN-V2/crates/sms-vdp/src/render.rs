@@ -469,7 +469,7 @@ mod tests {
         let before = vdp.snapshot();
 
         let line = vdp
-            .render_background_scanline(10, DisplayHeight::Lines192)
+            .render_background_scanline(10, DisplayHeight::Lines192, 0)
             .unwrap();
 
         assert_eq!(line.palette_indices, [21; VDP_SCANLINE_WIDTH]);
