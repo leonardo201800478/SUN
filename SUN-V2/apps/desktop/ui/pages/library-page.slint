@@ -1,4 +1,5 @@
 import { Button } from "std-widgets.slint";
+import { VideoSurface } from "../components/video-surface.slint";
 
 export component LibraryPage inherits Rectangle {
     in property <string> rom-path: "";
@@ -6,6 +7,8 @@ export component LibraryPage inherits Rectangle {
     in property <string> backend-status: "";
     in property <string> aspect-ratio: "4:3";
     in property <bool> has-media: false;
+    in property <image> frame-image;
+    in property <bool> has-frame: false;
     callback command-requested(string);
 
     background: transparent;
@@ -28,23 +31,12 @@ export component LibraryPage inherits Rectangle {
             vertical-stretch: 1;
             spacing: 14px;
 
-            Rectangle {
+            VideoSurface {
                 horizontal-stretch: 1;
                 vertical-stretch: 1;
-                background: #080d13;
-                border-radius: 10px;
-                border-width: 1px;
-                border-color: #263646;
-                VerticalLayout {
-                    alignment: center;
-                    padding: 24px;
-                    spacing: 10px;
-                    Text { text: "SUN V2"; color: #83a0ba; font-size: 13px; font-weight: 800; horizontal-alignment: center; }
-                    Text { text: root.has-media ? "ROM selecionada" : "Nenhuma ROM selecionada"; color: #edf3f8; font-size: 22px; font-weight: 700; horizontal-alignment: center; }
-                    Text { text: root.has-media ? root.rom-path : "Abra um arquivo .sms ou .bin para começar."; color: #8ea2b5; font-size: 11px; horizontal-alignment: center; wrap: word-wrap; }
-                    Rectangle { height: 1px; width: 80%; background: #263646; }
-                    Text { text: "A apresentação de frames será habilitada quando o runtime SMS publicar frames imutáveis."; color: #71869a; font-size: 11px; horizontal-alignment: center; wrap: word-wrap; }
-                }
+                frame-image: root.frame-image;
+                has-frame: root.has-frame;
+                aspect-ratio: root.aspect-ratio;
             }
 
             Rectangle {
@@ -60,9 +52,8 @@ export component LibraryPage inherits Rectangle {
                     Text { text: "Master System · SMS1"; color: #edf3f8; font-size: 15px; font-weight: 700; }
                     Text { text: root.backend-status; color: #e7b66d; font-size: 11px; wrap: word-wrap; }
                     Rectangle { height: 1px; background: #2a3948; }
-                    Text { text: "PROPORÇÃO"; color: #8ea2b5; font-size: 10px; font-weight: 800; }
-                    Text { text: root.aspect-ratio; color: #edf3f8; font-size: 15px; }
-                    Button { text: "Configurar vídeo"; clicked => { root.command-requested("page.settings"); } }
+                    Text { text: "MÍDIA"; color: #8ea2b5; font-size: 10px; font-weight: 800; }
+                    Text { text: root.has-media ? root.rom-path : "Nenhuma ROM selecionada"; color: #a8b7c5; font-size: 10px; wrap: word-wrap; }
                     Rectangle { height: 1px; background: #2a3948; }
                     Text { text: "ROMs recentes"; color: #8ea2b5; font-size: 10px; font-weight: 800; }
                     Text { text: root.recent-roms-text; color: #a8b7c5; font-size: 10px; wrap: word-wrap; }
