@@ -4349,8 +4349,14 @@ mod tests {
                 }
             }
 
-            assert!(wait_asserted, "WAIT was not asserted for opcode {opcode:02X}");
-            assert!(wait_released, "WAIT was not released for opcode {opcode:02X}");
+            assert!(
+                wait_asserted,
+                "WAIT was not asserted for opcode {opcode:02X}"
+            );
+            assert!(
+                wait_released,
+                "WAIT was not released for opcode {opcode:02X}"
+            );
             assert!(target_transaction_id.is_some());
             let expected_sp = if opcode == 0xC5 { 0xCFFE } else { 0xD000 };
             assert_eq!(waited.bridge().cpu().registers().sp, expected_sp);
@@ -4371,8 +4377,14 @@ mod tests {
         );
         assert_eq!(waited.memory().read(0xCFFE), BusRead::Driven(0x34));
         assert_eq!(waited.memory().read(0xCFFF), BusRead::Driven(0x12));
-        assert_eq!(waited.memory().read(0xCFFE), uninterrupted.memory().read(0xCFFE));
-        assert_eq!(waited.memory().read(0xCFFF), uninterrupted.memory().read(0xCFFF));
+        assert_eq!(
+            waited.memory().read(0xCFFE),
+            uninterrupted.memory().read(0xCFFE)
+        );
+        assert_eq!(
+            waited.memory().read(0xCFFF),
+            uninterrupted.memory().read(0xCFFF)
+        );
         assert_eq!(waited.bridge().cpu().registers().de, 0x1234);
         assert_eq!(waited.bridge().cpu().registers().sp, 0xD000);
         assert_eq!(
