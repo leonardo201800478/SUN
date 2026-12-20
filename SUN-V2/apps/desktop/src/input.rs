@@ -186,6 +186,19 @@ mod tests {
     }
 
     #[test]
+    fn focus_loss_clears_keyboard_but_preserves_gamepad_state() {
+        let mut input = InputState::default();
+        input.set_keyboard("up", true);
+        let gamepad = ControllerSnapshot {
+            button_1: true,
+            ..ControllerSnapshot::default()
+        };
+        input.set_gamepads([gamepad, ControllerSnapshot::default()]);
+        input.release_keyboard();
+        assert_eq!(input.player_1(), gamepad);
+    }
+
+    #[test]
     fn gamepad_update_reports_only_changes() {
         let mut input = InputState::default();
         let neutral = [ControllerSnapshot::default(); 2];
