@@ -891,6 +891,7 @@ impl SmsMachine {
             None
         };
 
+        let z80_cycles_before = self.bridge.clock().total_cycles();
         let mut psg_after_tstate = self.psg;
         if advance_psg_clock {
             match psg_after_tstate.advance_input_clocks(1) {
@@ -924,12 +925,27 @@ impl SmsMachine {
         let grant = match grant_decision {
             GrantDecision::Granted(grant) => grant,
             GrantDecision::StoppedAtHorizon { at } => {
+                self.commit_psg_for_elapsed_z80_cycles(
+                    z80_cycles_before,
+                    psg_after_tstate,
+                    advance_psg_clock,
+                )?;
                 return Ok(MachineStepOutcome::StoppedAtHorizon { at });
             }
             GrantDecision::StoppedAtBoundary { at, plan } => {
+                self.commit_psg_for_elapsed_z80_cycles(
+                    z80_cycles_before,
+                    psg_after_tstate,
+                    advance_psg_clock,
+                )?;
                 return Ok(MachineStepOutcome::StoppedAtBoundary { at, plan });
             }
             GrantDecision::StoppedAtEndpoint { at, plan } => {
+                self.commit_psg_for_elapsed_z80_cycles(
+                    z80_cycles_before,
+                    psg_after_tstate,
+                    advance_psg_clock,
+                )?;
                 return Ok(MachineStepOutcome::StoppedAtEndpoint { at, plan });
             }
             GrantDecision::BlockedIoWriteBoundary { .. } => {
@@ -1010,9 +1026,11 @@ impl SmsMachine {
             .complete_grant(grant, input)
             .map_err(SmsMachineError::Bridge)?;
 
-        if advance_psg_clock {
-            self.psg = psg_after_tstate;
-        }
+        self.commit_psg_for_elapsed_z80_cycles(
+            z80_cycles_before,
+            psg_after_tstate,
+            advance_psg_clock,
+        )?;
         #[cfg(test)]
         if psg_write_committed {
             self.psg = psg_after_tstate;
@@ -1026,6 +1044,32 @@ impl SmsMachine {
             action,
             at: grant.at(),
         })
+    }
+
+    fn commit_psg_for_elapsed_z80_cycles(
+        &mut self,
+        cycles_before: u128,
+        candidate: SmsPsg,
+        enabled: bool,
+    ) -> Result<(), SmsMachineError> {
+        if !enabled {
+            return Ok(());
+        }
+
+        let elapsed = self
+            .bridge
+            .clock()
+            .total_cycles()
+            .checked_sub(cycles_before)
+            .ok_or(SmsMachineError::PsgClockAdvanceMismatch(0))?;
+        match elapsed {
+            0 => Ok(()),
+            1 => {
+                self.psg = candidate;
+                Ok(())
+            }
+            unexpected => Err(SmsMachineError::PsgClockAdvanceMismatch(unexpected)),
+        }
     }
 
     #[cfg(test)]
@@ -1207,6 +1251,7 @@ pub enum SmsMachineError {
     MemoryCommit(TransactionError),
     MemoryEffectIdExhausted,
     PsgClock(sun_sms_psg::PsgError),
+    PsgClockAdvanceMismatch(u128),
     #[cfg(test)]
     IoAuthorizationContextMismatch,
     #[cfg(test)]
@@ -1238,6 +1283,7 @@ impl std::error::Error for SmsMachineError {}
 mod tests {
     use super::*;
     use sun_bus_core::{EffectKind, EffectReversibility};
+    use sun_chronos_coordinator::{OwnedDeadline, TemporalIdentity};
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
     use sun_device_contracts::{
         DeviceRevision, EvidenceClass as DeviceEvidenceClass, EvidenceReviewDisposition,
@@ -5108,6 +5154,35 @@ mod tests {
                 if pins.phase == sun_z80_core::IoCyclePhase::T1
                     && pins.port_address == 0x9F7E
         ));
+    }
+
+    #[test]
+    fn sms_runtime_driver_advances_psg_when_chronos_reaches_an_endpoint_without_cpu_grant() {
+        let mut machine = synthetic_machine_with(vec![0x00; 0x2000], 0, Z80Registers::default());
+        let before_phase = machine.psg().input_divider_phase();
+        let constraints = AdvanceConstraints::new(MachineTime::from_ticks(10)).with_deadline(
+            OwnedDeadline {
+                identity: TemporalIdentity {
+                    owner: 7,
+                    id: 1,
+                    generation: 3,
+                },
+                at: MachineTime::from_ticks(1),
+            },
+        );
+
+        let report = machine
+            .run_sms_until(constraints, 1, |_| None)
+            .unwrap();
+
+        assert_eq!(report.tstates_completed, 0);
+        assert_eq!(report.end_time, MachineTime::from_ticks(1));
+        assert!(matches!(
+            report.stop_reason,
+            SmsCpuRunStopReason::TemporalEndpoint { at, .. }
+                if at == MachineTime::from_ticks(1)
+        ));
+        assert_eq!(machine.psg().input_divider_phase(), (before_phase + 1) % 16);
     }
 
     #[test]
