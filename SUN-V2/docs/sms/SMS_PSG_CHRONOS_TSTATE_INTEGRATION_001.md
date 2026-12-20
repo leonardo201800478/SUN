@@ -28,7 +28,8 @@ This is a digital clock-count relationship only. It does not select an absolute 
 3. If CHRONOS withholds the T-state at a horizon, boundary or endpoint, the candidate PSG state is discarded. No PSG clock is consumed.
 4. After a successful grant and CPU T-state completion, the candidate PSG state becomes current.
 5. A production I/O action still returns its existing `BlockUnresolved` result before a grant. Therefore the blocked T-state does not clock the PSG; earlier completed T-states remain committed.
-6. WAIT-extended T-states clock the PSG only when those T-states actually complete. Missing or invalid WAIT observations continue to block before a grant.
+6. The existing `cfg(test)` PSG I/O fixture is also blocked by the integrated driver because the write-versus-PSG-clock ordering is UNKNOWN. The legacy CPU-only test path remains available for the bounded N02 fixture.
+7. WAIT-extended T-states clock the PSG only when those T-states actually complete. Missing or invalid WAIT observations continue to block before a grant.
 
 The implementation uses the existing `SmsPsg::advance_input_clocks(1)` contract. It does not duplicate the /16 divider, use host time/sample rate, or introduce another clock domain.
 
