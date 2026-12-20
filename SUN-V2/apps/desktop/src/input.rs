@@ -228,6 +228,13 @@ impl InputState {
         &self.keyboard.bindings
     }
 
+    pub fn set_keyboard_bindings(&mut self, bindings: KeyboardBindings) {
+        self.keyboard = KeyboardInput {
+            bindings,
+            pressed: HashSet::new(),
+        };
+    }
+
     pub fn set_gamepads(&mut self, gamepads: [ControllerSnapshot; 2]) -> bool {
         if self.gamepads == gamepads {
             return false;
