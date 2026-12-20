@@ -195,7 +195,6 @@ impl SmsVdp {
     }
 }
 
-
 /// Number of active SMS1 Mode 4 display lines supported by the static renderer.
 pub const VDP_MODE4_STATIC_FRAME_LINES: usize = 192;
 
