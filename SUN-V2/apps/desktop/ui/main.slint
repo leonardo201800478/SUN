@@ -163,6 +163,14 @@ export component MainWindow inherits Window {
                         height: 100%;
                         input-status: root.input-status;
                         gamepad-status: root.gamepad-status;
+                        key-up: root.key-up;
+                        key-down: root.key-down;
+                        key-left: root.key-left;
+                        key-right: root.key-right;
+                        key-button-1: root.key-button-1;
+                        key-button-2: root.key-button-2;
+                        capture-prompt: root.capture-prompt;
+                        capture-key-requested(action) => { root.capture-key-requested(action); }
                     }
                     if root.current-page == "diagnostics": DiagnosticsPage {
                         width: 100%;
