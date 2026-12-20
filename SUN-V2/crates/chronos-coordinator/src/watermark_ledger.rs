@@ -222,10 +222,14 @@ mod tests {
     };
 
     fn profile(revision: u32) -> AdmissionProfileKey {
+        profile_with_contract(revision, 22)
+    }
+
+    fn profile_with_contract(revision: u32, contract: u32) -> AdmissionProfileKey {
         AdmissionProfileKey::new(
             ProfileId::new("synthetic.sms.fixture").unwrap(),
             ProfileRevision::new(revision),
-            ContractVersion::new(22),
+            ContractVersion::new(contract),
         )
     }
 
@@ -398,6 +402,22 @@ mod tests {
     }
 
     #[test]
+    fn blocker_precedence_is_preserved_before_watermark_regression() {
+        let first_candidate = candidate(10, "fixture:closure:11:v1", "fixture:closure:29:v1");
+        let lower_candidate = candidate(9, "fixture:closure:11:v2", "fixture:closure:29:v2");
+        let mut book = empty_book();
+        let mut ledger = ledger();
+        let first = ledger.publish(&first_candidate, &book).unwrap();
+        publish_deadline(&mut book, 9, 9);
+
+        assert_eq!(
+            ledger.publish(&lower_candidate, &book),
+            Err(WatermarkLedgerError::Blocked)
+        );
+        assert_eq!(ledger.current(), Some(first.watermark()));
+    }
+
+    #[test]
     fn greater_target_advances_the_ledger() {
         let first_candidate = candidate(10, "fixture:closure:11:v1", "fixture:closure:29:v1");
         let next_candidate = candidate(11, "fixture:closure:11:v2", "fixture:closure:29:v2");
@@ -417,6 +437,20 @@ mod tests {
         let candidate = candidate(10, "fixture:closure:11:v1", "fixture:closure:29:v1");
         let book = empty_book();
         let mut ledger = WatermarkLedger::new(profile(8), timeline("synthetic.common.timeline"));
+
+        assert_eq!(
+            ledger.publish(&candidate, &book),
+            Err(WatermarkLedgerError::InvalidInput)
+        );
+        assert_eq!(ledger.current(), None);
+    }
+
+    #[test]
+    fn contract_mismatch_is_invalid_input_without_mutation() {
+        let candidate = candidate(10, "fixture:closure:11:v1", "fixture:closure:29:v1");
+        let book = empty_book();
+        let mut ledger =
+            WatermarkLedger::new(profile_with_contract(7, 23), timeline("synthetic.common.timeline"));
 
         assert_eq!(
             ledger.publish(&candidate, &book),
