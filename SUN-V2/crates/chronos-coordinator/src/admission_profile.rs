@@ -906,7 +906,7 @@ pub(crate) fn calculate_verified_admission_frontier(
 }
 
 #[cfg(test)]
-pub(crate) mod tests {
+mod tests {
     use super::*;
 
     const PROFILE: ProfileId = ProfileId("fixture-profile");
@@ -1041,23 +1041,23 @@ pub(crate) mod tests {
         }
     }
 
-    pub(crate) fn watermark_profile() -> VerifiedAdmissionProfile {
+    pub(super) fn watermark_profile() -> VerifiedAdmissionProfile {
         verified_profile_with(BINDINGS_TWO)
     }
 
-    pub(crate) fn watermark_profile_single() -> VerifiedAdmissionProfile {
+    pub(super) fn watermark_profile_single() -> VerifiedAdmissionProfile {
         verified_profile_with(BINDINGS)
     }
 
-    pub(crate) fn watermark_profile_wrong_timeline() -> VerifiedAdmissionProfile {
+    pub(super) fn watermark_profile_wrong_timeline() -> VerifiedAdmissionProfile {
         verified_profile_with_class(AdmissionClass::DeadlineCancel, BINDINGS_TWO_OTHER_TIMELINE)
     }
 
-    pub(crate) fn watermark_participants() -> [ParticipantId; 2] {
+    pub(super) fn watermark_participants() -> [ParticipantId; 2] {
         [PARTICIPANT, PARTICIPANT_TWO]
     }
 
-    pub(crate) fn watermark_timeline() -> TimelineId {
+    pub(super) fn watermark_timeline() -> TimelineId {
         TIMELINE
     }
 
@@ -2007,3 +2007,9 @@ pub(crate) mod tests {
         );
     }
 }
+
+#[cfg(test)]
+pub(crate) use tests::{
+    watermark_participants, watermark_profile, watermark_profile_single,
+    watermark_profile_wrong_timeline, watermark_timeline,
+};
