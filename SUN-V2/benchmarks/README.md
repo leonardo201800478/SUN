@@ -44,3 +44,14 @@ Cada resultado deve registrar, além dos metadados gerais acima:
 9. Escala de domínios e crescimento do conjunto de participantes.
 
 Não misturar resultado de microbenchmark com gameplay, latência de host ou frame pacing. R3 mede custo de mecanismos temporais abstratos e registra o que ainda precisará de integração F6. Nenhuma variante se torna implementação de produção por vencer microbenchmark.
+
+## SMS1 VDP isolated throughput benchmark
+
+The VDP-only benchmark is in `benchmarks/vdp`. It measures the stable-state
+192-line Mode 4 renderer with a deterministic 64-sprite workload and no audio
+or frontend dependencies. Indexed composition and RGB8 conversion are reported
+separately. Its 800 FPS target is a p95 throughput target, not a claim about
+integrated gameplay or raster-timed emulation.
+
+See [VDP benchmark README](vdp/README.md) for workload details and the Windows
+three-process runner.
