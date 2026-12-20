@@ -5061,34 +5061,51 @@ mod tests {
             }
         }
 
-        assert!(completed, "LD (nn),HL did not reach its instruction boundary");
+        assert!(
+            completed,
+            "LD (nn),HL did not reach its instruction boundary"
+        );
         assert!(wait_asserted);
         assert!(wait_released);
         assert!(target_transaction_id.is_some());
         assert_eq!(target_commit_boundaries, 1);
         assert_eq!(waited.current_time(), MachineTime::from_ticks(17));
-        assert_eq!(waited.bridge().cpu().registers(), uninterrupted.bridge().cpu().registers());
+        assert_eq!(
+            waited.bridge().cpu().registers(),
+            uninterrupted.bridge().cpu().registers()
+        );
         assert_eq!(
             waited.bridge().cpu().architectural_state(),
             uninterrupted.bridge().cpu().architectural_state()
         );
         assert_eq!(waited.memory().read(0xC000), BusRead::Driven(0x34));
         assert_eq!(waited.memory().read(0xC001), BusRead::Driven(0x12));
-        assert_eq!(waited.memory().read(0xC000), uninterrupted.memory().read(0xC000));
-        assert_eq!(waited.memory().read(0xC001), uninterrupted.memory().read(0xC001));
+        assert_eq!(
+            waited.memory().read(0xC000),
+            uninterrupted.memory().read(0xC000)
+        );
+        assert_eq!(
+            waited.memory().read(0xC001),
+            uninterrupted.memory().read(0xC001)
+        );
 
         let waited_adapter = waited.bridge().adapter().snapshot();
         let uninterrupted_adapter = uninterrupted.bridge().adapter().snapshot();
         assert_eq!(waited_adapter.pending_key, None);
-        assert_eq!(waited_adapter.terminal_through, uninterrupted_adapter.terminal_through);
+        assert_eq!(
+            waited_adapter.terminal_through,
+            uninterrupted_adapter.terminal_through
+        );
         let waited_terminal = waited_adapter.terminal.expect("completed high-byte write");
         let uninterrupted_terminal = uninterrupted_adapter
             .terminal
             .expect("uninterrupted high-byte write");
-        assert_eq!(waited_terminal.descriptor(), uninterrupted_terminal.descriptor());
+        assert_eq!(
+            waited_terminal.descriptor(),
+            uninterrupted_terminal.descriptor()
+        );
         assert_eq!(waited_terminal.state(), uninterrupted_terminal.state());
         assert_eq!(waited.vdp().snapshot(), vdp_before);
         assert_eq!(waited.psg().snapshot(), psg_before);
     }
-
 }
