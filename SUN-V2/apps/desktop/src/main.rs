@@ -113,7 +113,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             CommandId::OpenLibrary => navigate_to_page(&window, &command_capture, "library"),
             CommandId::OpenSettings => navigate_to_page(&window, &command_capture, "settings"),
             CommandId::OpenControls => navigate_to_page(&window, &command_capture, "controls"),
-            CommandId::OpenDiagnostics => navigate_to_page(&window, &command_capture, "diagnostics"),
+            CommandId::OpenDiagnostics => {
+                navigate_to_page(&window, &command_capture, "diagnostics")
+            },
         }
     });
 
@@ -261,9 +263,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if let Some(window) = weak_window.upgrade() {
             window.set_input_status(focus_input.borrow().status_line().into());
             if capture_cancelled {
-                window.set_capture_prompt(
-                    "Captura cancelada porque a janela perdeu o foco.".into(),
-                );
+                window
+                    .set_capture_prompt("Captura cancelada porque a janela perdeu o foco.".into());
                 window.set_status_text("Remapeamento cancelado: janela perdeu o foco.".into());
             }
         }
@@ -316,11 +317,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-fn navigate_to_page(
-    window: &MainWindow,
-    capture_action: &Rc<RefCell<Option<String>>>,
-    page: &str,
-) {
+fn navigate_to_page(window: &MainWindow, capture_action: &Rc<RefCell<Option<String>>>, page: &str) {
     if capture_action.borrow_mut().take().is_some() {
         window.set_capture_prompt("Captura cancelada ao navegar para outra página.".into());
     }
