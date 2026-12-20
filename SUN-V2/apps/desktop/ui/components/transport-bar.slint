@@ -1,0 +1,32 @@
+import { Button } from "std-widgets.slint";
+
+export component TransportBar inherits Rectangle {
+    in property <bool> session-ready: false;
+    callback command-requested(string);
+
+    height: 58px;
+    background: #151f2b;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: #253342;
+
+    HorizontalLayout {
+        padding: 10px;
+        spacing: 8px;
+        alignment: center;
+        Text { text: "SESSÃO"; color: #7f93a8; font-size: 10px; font-weight: 700; vertical-alignment: center; }
+        Button { text: "▶ Iniciar"; enabled: root.session-ready; clicked => { root.command-requested("session.start"); } }
+        Button { text: "Ⅱ Pausar"; enabled: root.session-ready; clicked => { root.command-requested("session.pause"); } }
+        Button { text: "■ Parar"; enabled: root.session-ready; clicked => { root.command-requested("session.stop"); } }
+        Button { text: "↻ Reset"; enabled: root.session-ready; clicked => { root.command-requested("session.reset"); } }
+        Button { text: "▸| Avançar quadro"; enabled: root.session-ready; clicked => { root.command-requested("session.step-frame"); } }
+        Rectangle { horizontal-stretch: 1; }
+        Text {
+            text: root.session-ready ? "BACKEND PRONTO" : "BACKEND NÃO CONECTADO";
+            color: root.session-ready ? #8bd5ca : #e7b66d;
+            font-size: 10px;
+            font-weight: 700;
+            vertical-alignment: center;
+        }
+    }
+}

@@ -1,0 +1,28 @@
+export component VideoSurface inherits Rectangle {
+    in property <image> frame-image;
+    in property <bool> has-frame: false;
+    in property <string> aspect-ratio: "4:3";
+
+    background: #080d13;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: #263646;
+
+    if root.has-frame: Image {
+        source: root.frame-image;
+        image-fit: contain;
+        width: 100%;
+        height: 100%;
+    }
+
+    if !root.has-frame: VerticalLayout {
+        alignment: center;
+        padding: 24px;
+        spacing: 10px;
+        Text { text: "SUN V2"; color: #83a0ba; font-size: 13px; font-weight: 800; horizontal-alignment: center; }
+        Text { text: "Superfície de vídeo"; color: #edf3f8; font-size: 22px; font-weight: 700; horizontal-alignment: center; }
+        Text { text: "Aguardando frames imutáveis do runtime SMS."; color: #8ea2b5; font-size: 11px; horizontal-alignment: center; wrap: word-wrap; }
+        Rectangle { height: 1px; width: 80%; background: #263646; }
+        Text { text: "Proporção selecionada: " + root.aspect-ratio; color: #71869a; font-size: 11px; horizontal-alignment: center; }
+    }
+}

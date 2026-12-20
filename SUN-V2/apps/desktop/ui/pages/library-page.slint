@@ -1,0 +1,64 @@
+import { Button } from "std-widgets.slint";
+import { VideoSurface } from "../components/video-surface.slint";
+
+export component LibraryPage inherits Rectangle {
+    in property <string> rom-path: "";
+    in property <string> recent-roms-text: "";
+    in property <string> backend-status: "";
+    in property <string> aspect-ratio: "4:3";
+    in property <bool> has-media: false;
+    in property <image> frame-image;
+    in property <bool> has-frame: false;
+    callback command-requested(string);
+
+    background: transparent;
+    VerticalLayout {
+        padding: 22px;
+        spacing: 16px;
+
+        HorizontalLayout {
+            spacing: 12px;
+            VerticalLayout {
+                spacing: 4px;
+                Text { text: "Biblioteca"; color: #edf3f8; font-size: 25px; font-weight: 700; }
+                Text { text: "Selecione uma imagem de cartucho para preparar uma sessão."; color: #92a5b7; font-size: 12px; }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            Button { text: "＋ Abrir ROM"; clicked => { root.command-requested("media.open"); } }
+        }
+
+        HorizontalLayout {
+            vertical-stretch: 1;
+            spacing: 14px;
+
+            VideoSurface {
+                horizontal-stretch: 1;
+                vertical-stretch: 1;
+                frame-image: root.frame-image;
+                has-frame: root.has-frame;
+                aspect-ratio: root.aspect-ratio;
+            }
+
+            Rectangle {
+                width: 250px;
+                background: #151f2b;
+                border-radius: 10px;
+                border-width: 1px;
+                border-color: #263646;
+                VerticalLayout {
+                    padding: 14px;
+                    spacing: 10px;
+                    Text { text: "SESSÃO"; color: #8ea2b5; font-size: 10px; font-weight: 800; }
+                    Text { text: "Master System · SMS1"; color: #edf3f8; font-size: 15px; font-weight: 700; }
+                    Text { text: root.backend-status; color: #e7b66d; font-size: 11px; wrap: word-wrap; }
+                    Rectangle { height: 1px; background: #2a3948; }
+                    Text { text: "MÍDIA"; color: #8ea2b5; font-size: 10px; font-weight: 800; }
+                    Text { text: root.has-media ? root.rom-path : "Nenhuma ROM selecionada"; color: #a8b7c5; font-size: 10px; wrap: word-wrap; }
+                    Rectangle { height: 1px; background: #2a3948; }
+                    Text { text: "ROMs recentes"; color: #8ea2b5; font-size: 10px; font-weight: 800; }
+                    Text { text: root.recent-roms-text; color: #a8b7c5; font-size: 10px; wrap: word-wrap; }
+                }
+            }
+        }
+    }
+}

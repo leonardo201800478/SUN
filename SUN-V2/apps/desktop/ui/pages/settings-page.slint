@@ -1,0 +1,55 @@
+import { Button, CheckBox, Slider } from "std-widgets.slint";
+
+export component SettingsPage inherits Rectangle {
+    in property <string> aspect-ratio: "4:3";
+    in-out property <bool> show-fps: true;
+    callback command-requested(string);
+
+    background: transparent;
+    VerticalLayout {
+        padding: 22px;
+        spacing: 16px;
+        Text { text: "Configurações"; color: #edf3f8; font-size: 25px; font-weight: 700; }
+        Text { text: "Preferências de apresentação e interface. Opções de hardware aparecem somente quando suportadas pelo backend."; color: #92a5b7; font-size: 12px; wrap: word-wrap; }
+
+        Rectangle {
+            background: #151f2b;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: #2a3948;
+            VerticalLayout {
+                padding: 16px;
+                spacing: 10px;
+                Text { text: "VÍDEO"; color: #8bd5ca; font-size: 11px; font-weight: 800; }
+                Text { text: "Proporção da área de apresentação"; color: #edf3f8; font-size: 13px; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Button { text: "4:3"; clicked => { root.command-requested("view.aspect.4:3"); } }
+                    Button { text: "1:1"; clicked => { root.command-requested("view.aspect.1:1"); } }
+                    Button { text: "16:9"; clicked => { root.command-requested("view.aspect.16:9"); } }
+                    Text { text: "Atual: " + root.aspect-ratio; color: #a8b7c5; vertical-alignment: center; }
+                }
+                CheckBox {
+                    text: "Exibir FPS";
+                    checked <=> root.show-fps;
+                    toggled() => { root.command-requested(self.checked ? "view.fps.on" : "view.fps.off"); }
+                }
+            }
+        }
+
+        Rectangle {
+            background: #151f2b;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: #2a3948;
+            VerticalLayout {
+                padding: 16px;
+                spacing: 8px;
+                Text { text: "ÁUDIO"; color: #8bd5ca; font-size: 11px; font-weight: 800; }
+                Text { text: "Saída de áudio indisponível: o backend SUN V2 ainda não publica PCM."; color: #e7b66d; font-size: 12px; wrap: word-wrap; }
+                Text { text: "Volume"; color: #a8b7c5; }
+                Slider { minimum: 0; maximum: 100; value: 70; enabled: false; }
+            }
+        }
+    }
+}

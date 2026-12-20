@@ -1,0 +1,20 @@
+[package]
+name = "sun-desktop"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+build = "build.rs"
+
+[dependencies]
+rfd = { version = "=0.18.0" }
+slint = { version = "=1.19.1" }
+
+[build-dependencies]
+slint-build = { version = "=1.19.1" }
+
+[lints.rust]
+unsafe_code = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+all = "warn"

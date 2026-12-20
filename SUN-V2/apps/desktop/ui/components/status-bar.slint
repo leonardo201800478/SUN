@@ -1,0 +1,14 @@
+export component StatusBar inherits Rectangle {
+    in property <string> status-text: "";
+    in property <string> backend-status: "";
+    height: 30px;
+    background: transparent;
+
+    HorizontalLayout {
+        padding-left: 4px;
+        padding-right: 4px;
+        spacing: 12px;
+        Text { text: root.status-text; color: #a8b7c5; font-size: 10px; vertical-alignment: center; horizontal-stretch: 1; }
+        Text { text: root.backend-status; color: #73899e; font-size: 10px; vertical-alignment: center; }
+    }
+}
