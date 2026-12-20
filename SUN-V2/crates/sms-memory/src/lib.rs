@@ -1,5 +1,8 @@
 #![forbid(unsafe_code)]
 
+mod rom_header;
+pub use rom_header::{SmsHeaderRegion, SmsHeaderRomSize, SmsRomHeader, SMS_HEADER_MAGIC, SMS_HEADER_OFFSETS};
+
 //! Sega Master System memory and Sega cartridge mapping primitives.
 //!
 //! This crate deliberately owns no clock, CPU execution, VDP, PSG, I/O
