@@ -73,8 +73,11 @@ impl VdpMode4StaticFrame {
 
 #[cfg(test)]
 mod tests {
-    use super::{VDP_MODE4_STATIC_FRAME_LINES, VdpRgbScanline, VdpRgbStaticFrame};
-    use crate::{CRAM_BYTES, Sms1RgbColor, VdpComposedScanline, VdpMode4StaticFrame};
+    use super::{VdpRgbScanline, VdpRgbStaticFrame};
+    use crate::{
+        CRAM_BYTES, Sms1RgbColor, VDP_MODE4_STATIC_FRAME_LINES, VdpComposedScanline,
+        VdpMode4StaticFrame,
+    };
 
     fn composed_scanline(palette_index: u8) -> VdpComposedScanline {
         VdpComposedScanline {
