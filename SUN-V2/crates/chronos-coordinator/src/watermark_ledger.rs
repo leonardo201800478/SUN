@@ -353,6 +353,7 @@ mod tests {
         );
         assert_eq!(result.watermark().value(), MachineTime::from_ticks(10));
         assert_eq!(result.digest(), expected_digest);
+        assert_eq!(result.watermark().provenance_digest(), *expected_digest.as_bytes());
         assert_eq!(ledger.current(), Some(result.watermark()));
         assert_eq!(ledger.current_digest(), Some(expected_digest));
     }
