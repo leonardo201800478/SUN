@@ -31,7 +31,7 @@ use sun_device_contracts::{
 use sun_device_contracts::{
     CompatibilityBoundary, EvidenceClass as DeviceEvidenceClass, IoCommitRendezvous,
 };
-use sun_sms_memory::{BusRead, SYSTEM_RAM_MIRROR_END, SYSTEM_RAM_START, SmsMemory};
+use sun_sms_memory::{BusRead, SmsMemory};
 use sun_sms_psg::SmsPsg;
 use sun_sms_vdp::SmsVdp;
 use sun_z80_bus_adapter::Z80BusAdapter;
@@ -248,8 +248,8 @@ impl SmsMachineContext {
 ///
 /// The supplied clock and all device initial states are explicit inputs. This
 /// constructor does not select a clock ratio, reset profile, mapper, VDP state,
-/// or PSG divider phase. The stepping API permits M1/memory reads and a narrow
-/// system-RAM write window; mapper writes and all device I/O remain blocked.
+/// or PSG divider phase. The stepping API permits M1/memory reads and decoded system-RAM/Sega-mapper
+/// writes at the existing transaction-completion boundary; device I/O remains blocked.
 #[derive(Debug)]
 pub struct SmsMachine {
     context: SmsMachineContext,
@@ -743,7 +743,7 @@ impl SmsMachine {
         &mut self,
         constraints: AdvanceConstraints,
         wait_input: Option<WaitSampleInput>,
-        allow_system_ram_write: bool,
+        allow_memory_write: bool,
         _allow_io_write: bool,
         advance_psg_clock: bool,
     ) -> Result<MachineStepOutcome, SmsMachineError> {
@@ -818,10 +818,7 @@ impl SmsMachine {
                         reason: MachineStepBlockReason::MemoryWriteEffectUnresolved,
                     });
                 }
-                if pins.address < SYSTEM_RAM_START
-                    || pins.address > SYSTEM_RAM_MIRROR_END
-                    || !self.memory.memory_control().system_ram_enabled()
-                {
+                if !self.memory.supports_write_target(pins.address) {
                     return Ok(MachineStepOutcome::BlockUnresolved {
                         reason: MachineStepBlockReason::MemoryWriteTargetUnresolved,
                     });
