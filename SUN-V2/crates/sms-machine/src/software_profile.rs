@@ -96,12 +96,11 @@ mod tests {
         assert_eq!(SMS1_NTSC_JAPAN.console(), SmsConsoleModel::MasterSystem1);
         assert_eq!(SMS1_NTSC_JAPAN.market(), SmsMarket::Japan);
         assert_eq!(SMS1_NTSC_JAPAN.video_region(), VdpRegion::Ntsc);
+        assert_eq!(SMS1_NTSC_JAPAN.display_height(), DisplayHeight::Lines192);
         assert_eq!(
-            SMS1_NTSC_JAPAN.display_height(),
-            DisplayHeight::Lines192
-        );
-        assert_eq!(
-            SMS1_NTSC_JAPAN.profile_identity().map(|identity| identity.id()),
+            SMS1_NTSC_JAPAN
+                .profile_identity()
+                .map(|identity| identity.id()),
             Some("sms1-ntsc-japan")
         );
     }
