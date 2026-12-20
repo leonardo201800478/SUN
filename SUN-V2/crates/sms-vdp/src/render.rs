@@ -54,9 +54,10 @@ impl SmsVdp {
     /// Render one 256-pixel SMS1 Mode 4 background scanline from the current
     /// register/VRAM state.
     ///
-    /// The caller supplies the logical display height explicitly. This SMS1
-    /// implementation supports only 192-line Mode 4. 224/240-line modes belong
-    /// to later VDP variants and remain unresolved here.
+    /// The caller supplies the logical display height and the vertical-scroll
+    /// value latched for this active display. This SMS1 implementation supports
+    /// only 192-line Mode 4. 224/240-line modes belong to later VDP variants and
+    /// remain unresolved here. The renderer does not infer when R9 becomes active.
     ///
     /// Horizontal scrolling with the left-column mask disabled is blocked:
     /// SMS1 documents invalid pixels in the leftmost column under scroll, and
@@ -69,6 +70,7 @@ impl SmsVdp {
         &self,
         scanline: u16,
         display_height: DisplayHeight,
+        latched_vertical_scroll: u8,
     ) -> Result<VdpBackgroundScanline, VdpRenderError> {
         if display_height != DisplayHeight::Lines192 {
             return Err(VdpRenderError::BlockUnresolved(
@@ -121,8 +123,6 @@ impl SmsVdp {
 
         let name_table_base =
             u16::from(self.registers[2] & SMS1_MODE4_NAME_TABLE_BASE_MASK) << 10;
-        let vertical_scroll = self.registers[9];
-
         for x in 0..VDP_SCANLINE_WIDTH {
             if left_column_blank && x < 8 {
                 continue;
@@ -132,7 +132,7 @@ impl SmsVdp {
             let effective_vertical_scroll = if r0 & 0x80 != 0 && x >= 192 {
                 0
             } else {
-                vertical_scroll
+                latched_vertical_scroll
             };
             let source_y = (scanline + u16::from(effective_vertical_scroll))
                 % (SMS1_MODE4_NAME_TABLE_ROWS * 8);
@@ -205,7 +205,7 @@ mod tests {
 
     fn initial_state() -> SmsVdpInitialState {
         let mut registers = [0; 11];
-        registers[0] = 0x06; // SMS1 Mode 4 + documented M3 setting.
+        registers[0] = 0x06; // Mode 4 enable plus the documented R0 bit-1 setting.
         registers[1] = 0x40; // Display enabled; 192-line mode.
         registers[2] = 0xFF; // Name table at $3800; SMS1 row mask enabled.
         registers[3] = 0xFF;
@@ -246,10 +246,18 @@ mod tests {
         state.vram[tile * 32 + row * 4 + plane] = value;
     }
 
-    fn render(state: SmsVdpInitialState, scanline: u16) -> VdpBackgroundScanline {
+    fn render(
+        state: SmsVdpInitialState,
+        scanline: u16,
+        latched_vertical_scroll: u8,
+    ) -> VdpBackgroundScanline {
         SmsVdp::new(state)
             .unwrap()
-            .render_background_scanline(scanline, DisplayHeight::Lines192)
+            .render_background_scanline(
+                scanline,
+                DisplayHeight::Lines192,
+                latched_vertical_scroll,
+            )
             .unwrap()
     }
 
@@ -259,7 +267,7 @@ mod tests {
         set_name_entry(&mut state, 0, 0, 0);
         set_pattern_byte(&mut state, 0, 0, 0, 0b1000_0001);
 
-        let line = render(state, 0);
+        let line = render(state, 0, 0);
 
         assert_eq!(line.palette_indices[0], 1);
         assert_eq!(line.palette_indices[1], 0);
@@ -274,7 +282,7 @@ mod tests {
         set_name_entry(&mut state, 0, 0, 0x1800);
         set_pattern_byte(&mut state, 0, 0, 1, 0x80);
 
-        let line = render(state, 0);
+        let line = render(state, 0, 0);
 
         assert_eq!(line.palette_indices[0], 18);
         assert!(line.priority[0]);
@@ -287,7 +295,7 @@ mod tests {
         set_name_entry(&mut state, 0, 0, 0x0600);
         set_pattern_byte(&mut state, 0, 7, 0, 0x80);
 
-        let line = render(state, 0);
+        let line = render(state, 0, 0);
 
         assert_eq!(line.palette_indices[7], 1);
         assert_eq!(line.palette_indices[0], 0);
@@ -301,7 +309,7 @@ mod tests {
         set_name_entry(&mut state, 0, 0, 0);
         set_pattern_byte(&mut state, 0, 0, 0, 0xFF);
 
-        let line = render(state, 0);
+        let line = render(state, 0, 0);
 
         for x in 0..8 {
             assert_eq!(line.palette_indices[x], 27);
@@ -319,7 +327,7 @@ mod tests {
         set_name_entry(&mut state, 0, 2, 0);
         set_pattern_byte(&mut state, 0, 0, 0, 0x80);
 
-        let line = render(state, 0);
+        let line = render(state, 0, 0);
 
         // Output pixel 8 samples source pixel 16 after an eight-pixel scroll.
         assert_eq!(line.palette_indices[8], 1);
@@ -349,7 +357,7 @@ mod tests {
         set_name_entry(&mut state, 0, 0, 0);
         set_pattern_byte(&mut state, 0, 0, 0, 0x80);
 
-        let line = render(state, 0);
+        let line = render(state, 0, 0);
 
         assert_eq!(line.palette_indices[0], 1);
     }
@@ -358,13 +366,13 @@ mod tests {
     fn vertical_scroll_inhibit_keeps_rightmost_eight_columns_fixed() {
         let mut state = initial_state();
         state.registers[0] |= 0x80;
-        state.registers[9] = 1;
+        state.registers[9] = 0; // Live R9 is not treated as an already-latched value.
         set_name_entry(&mut state, 0, 0, 0);
         set_name_entry(&mut state, 1, 0, 0);
         set_pattern_byte(&mut state, 0, 0, 0, 0x80);
         set_pattern_byte(&mut state, 0, 1, 0, 0x00);
 
-        let line = render(state, 0);
+        let line = render(state, 0, 1);
 
         assert_eq!(line.palette_indices[0], 0);
         assert_eq!(line.palette_indices[192], 1);
@@ -379,7 +387,7 @@ mod tests {
         set_pattern_byte(&mut state, 0, 0, 0, 0x80);
         set_pattern_byte(&mut state, 1, 0, 0, 0x00);
 
-        let line = render(state, 128);
+        let line = render(state, 128, 0);
 
         assert_eq!(line.palette_indices[0], 1);
     }
@@ -393,7 +401,7 @@ mod tests {
         set_pattern_byte(&mut state, 0, 0, 0, 0x80);
         set_pattern_byte(&mut state, 64, 0, 0, 0x00);
 
-        let line = render(state, 0);
+        let line = render(state, 0, 0);
 
         assert_eq!(line.palette_indices[0], 1);
 
@@ -404,7 +412,7 @@ mod tests {
         set_pattern_byte(&mut state, 0, 0, 2, 0x80);
         set_pattern_byte(&mut state, 64, 0, 2, 0x00);
 
-        let line = render(state, 0);
+        let line = render(state, 0, 0);
 
         assert_eq!(line.palette_indices[0], 4);
     }
