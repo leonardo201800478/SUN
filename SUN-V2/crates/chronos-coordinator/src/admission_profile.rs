@@ -404,7 +404,7 @@ impl VerifiedAdmissionProfile {
         Ok(())
     }
 
-    pub(crate) fn matches_participant_ids<I>(self, participant_ids: I) -> bool
+    pub(crate) fn matches_participant_ids<I>(self, mut participant_ids: I) -> bool
     where
         I: ExactSizeIterator<Item = ParticipantId>,
     {
