@@ -1,5 +1,6 @@
-$ErrorActionPreference = "Stop"
 param([switch]$SkipBuild, [switch]$BuildOnly)
+
+$ErrorActionPreference = "Stop"
 
 $workspaceRoot = (Resolve-Path (Join-Path $PSScriptRoot "../../../../")).Path
 $manifest = Join-Path $workspaceRoot "SUN-V2/apps/desktop/Cargo.toml"
