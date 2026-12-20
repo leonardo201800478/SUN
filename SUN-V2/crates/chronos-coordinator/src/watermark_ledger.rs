@@ -449,11 +449,10 @@ mod tests {
     fn contract_mismatch_is_invalid_input_without_mutation() {
         let candidate = candidate(10, "fixture:closure:11:v1", "fixture:closure:29:v1");
         let book = empty_book();
-        let mut ledger =
-            WatermarkLedger::new(
-                profile_with_contract(7, 23),
-                timeline("synthetic.common.timeline"),
-            );
+        let mut ledger = WatermarkLedger::new(
+            profile_with_contract(7, 23),
+            timeline("synthetic.common.timeline"),
+        );
 
         assert_eq!(
             ledger.publish(&candidate, &book),
