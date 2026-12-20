@@ -315,8 +315,8 @@ ROMs, BIOS e firmware não entram no Git. Caminhos locais e histórico permanece
 - ZIP com entradas duplicadas/sobrepostas, cabeçalhos inconsistentes, caminho inseguro, criptografia ou múltiplas ROMs candidatas é rejeitado.
 - Histórico recente, proporção, FPS e bindings de teclado são persistidos. Remapeamento rejeita conflitos e reserva Escape/F11; restauração dos padrões está disponível.
 - SDL3 0.23.0 é isolado em `src/gamepad.rs`; polling de host a cada 16 ms, consulta de hotplug, D-pad/eixos analógicos e face buttons South/East. P1 combina teclado e primeiro gamepad; P2 recebe o segundo.
-- SDL3 usa DLL compartilhada gerada no build Windows; a DLL é empacotada junto ao executável como artefato de CI e não é versionada.
-- A superfície aplica proporção de viewport 4:3/1:1/16:9 e possui overlay FPS somente quando houver frame e métrica reais.
+- SDL3 usa DLL compartilhada gerada no build Windows; a etapa de CI foi preparada para empacotar executável + DLL, ainda pendente de validação, e a DLL não é versionada.
+- A superfície aplica proporção de viewport 4:3/1:1/16:9 e possui overlay FPS condicionado a frame; o valor permanece `FPS --` até o backend publicar uma métrica real.
 
 ### 12.2 Limites de integração
 
