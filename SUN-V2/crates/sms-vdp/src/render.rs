@@ -568,8 +568,9 @@ mod tests {
         set_pattern_byte(&mut state, 0, 1, 0, 0x00);
         set_pattern_byte(&mut state, 0, 2, 0, 0x00);
         set_pattern_byte(&mut state, 0, 3, 0, 0x80);
-        // Terminate the default SAT entries so sprite palette pixels cannot
-        // obscure the background-only vertical-scroll assertion.
+        // Place the SAT at $3F00 so its terminator does not overlap the
+        // background pattern bytes used by this fixture (R5 defaults to zero).
+        state.registers[5] = 0xFF;
         state.vram[0x3F00] = 0xD0;
         let vdp = SmsVdp::new(state).unwrap();
         let mut scroll = [0; 192];
