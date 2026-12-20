@@ -378,6 +378,20 @@ impl SmsMemory {
         BusRead::Driven(self.system_ram[index])
     }
 
+    /// Report whether the selected memory model has a defined target for a write.
+    ///
+    /// This is a decode query only. The write's effects are still committed by
+    /// the machine at its existing bus transaction-completion boundary.
+    pub fn supports_write_target(&self, address: u16) -> bool {
+        if address >= SYSTEM_RAM_START && self.memory_control.system_ram_enabled() {
+            return true;
+        }
+
+        address >= SEGA_MAPPER_REGISTER_START
+            && self.memory_control.cartridge_enabled()
+            && matches!(self.cartridge.mapper, CartridgeMapper::Sega(_))
+    }
+
     /// Commit a memory write. Sega mapper registers are write-only devices
     /// mirrored by the system RAM when that RAM is enabled.
     pub fn write(&mut self, address: u16, value: u8) -> WriteOutcome {
@@ -414,6 +428,25 @@ mod tests {
             MemoryControl::from_port_value(0x00),
             [0; SYSTEM_RAM_BYTES],
         )
+    }
+
+    #[test]
+    fn write_target_decode_distinguishes_ram_mapper_and_unmapped_targets() {
+        let linear = enabled_memory(Cartridge::new_linear(vec![0; 0x4000]).unwrap());
+        assert!(linear.supports_write_target(0xC000));
+        assert!(!linear.supports_write_target(0xFFFC));
+        assert!(!linear.supports_write_target(0x8000));
+
+        let sega = enabled_memory(Cartridge::new_sega(vec![0; 0x10000], [0, 1, 2], 0).unwrap());
+        assert!(sega.supports_write_target(0xC000));
+        assert!(sega.supports_write_target(0xFFFC));
+        assert!(sega.supports_write_target(0xFFFF));
+        assert!(!sega.supports_write_target(0x8000));
+
+        let mut disabled = sega;
+        disabled.write_memory_control_port(0x50);
+        assert!(!disabled.supports_write_target(0xC000));
+        assert!(!disabled.supports_write_target(0xFFFC));
     }
 
     #[test]
