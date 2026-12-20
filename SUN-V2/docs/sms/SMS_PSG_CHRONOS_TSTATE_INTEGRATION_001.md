@@ -6,8 +6,8 @@
 
 This increment adds an explicit machine execution path that advances the existing digital PSG state from completed Z80 T-states under CHRONOS:
 
-- `SmsMachine::step_sms_tstate` advances one PSG input clock only after the corresponding Z80 T-state is granted and completed.
-- `SmsMachine::run_sms_until` applies the same rule to bounded, resumable execution.
+- `SmsMachine::step_sms_tstate` advances the PSG by the number of Z80 clock cycles actually elapsed under CHRONOS.
+- `SmsMachine::run_sms_until` applies the same rule to bounded, resumable execution, including a clock edge reached when CHRONOS withholds the CPU grant for an endpoint obligation.
 - The existing `step_tstate`, `step_read_only_tstate`, and `run_cpu_until` remain CPU-only diagnostic paths and do not advance the PSG.
 - The PSG's initial registers, counters and divider phase remain explicit constructor inputs. No power-on state or phase is inferred.
 
