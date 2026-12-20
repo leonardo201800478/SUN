@@ -14,6 +14,11 @@
 mod software_profile;
 pub use software_profile::{SMS1_NTSC_JAPAN, SmsConsoleModel, SmsMarket, SmsSoftwareProfile};
 
+mod raster_dispatch;
+pub use raster_dispatch::{
+    SmsVdpLineBoundary, SmsVdpRasterCursor, VdpRasterDispatchError,
+};
+
 use core::fmt;
 
 #[cfg(test)]
@@ -262,6 +267,7 @@ pub struct SmsMachine {
     // Keep the exact WAIT observation until CHRONOS grants its sampling T-state.
     pending_wait_sample: Option<WaitSampleInput>,
     wait_sample_cursor: Option<WaitSampleCursor>,
+    vdp_raster_cursor: Option<SmsVdpRasterCursor>,
     #[cfg(test)]
     io_commit_authorization: Option<IoCommitAuthorization>,
 }
@@ -322,6 +328,7 @@ impl SmsMachine {
             active_instruction_id: None,
             pending_wait_sample: None,
             wait_sample_cursor: None,
+            vdp_raster_cursor: None,
             #[cfg(test)]
             io_commit_authorization: None,
         }
