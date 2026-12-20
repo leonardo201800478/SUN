@@ -6,7 +6,8 @@ use sdl3::{
 
 use crate::input::ControllerSnapshot;
 
-// Host-side analog deadzone; this value does not represent emulated hardware timing.\nconst STICK_DEADZONE: i16 = 8_000;
+// Host-side analog deadzone; this value does not represent emulated hardware timing.
+const STICK_DEADZONE: i16 = 8_000;
 
 struct OpenedGamepad {
     id: JoystickId,
