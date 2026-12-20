@@ -811,6 +811,64 @@ mod tests {
     }
 
     #[test]
+    fn single_control_byte_updates_low_address_before_read_data_access() {
+        let mut state = initial_state();
+        state.address = 0x1200;
+        state.code = 0;
+        state.read_buffer = 0x77;
+        state.vram[0x12A5] = 0x42;
+        state.vram[0x12A6] = 0x99;
+        let mut vdp = SmsVdp::new(state).unwrap();
+
+        // SMS VDP control-port semantics: the first byte updates A7..A0
+        // immediately; only the second byte updates the code/high address.
+        let effect = vdp.write_control_port(0xA5);
+        assert_eq!(
+            effect,
+            VdpControlEffect::FirstByteLatched { address: 0x12A5 }
+        );
+        assert_eq!(vdp.address(), 0x12A5);
+        assert_eq!(vdp.code(), 0);
+        assert_eq!(vdp.read_buffer(), 0x77);
+        assert!(vdp.control_pending());
+
+        // A data-port read cancels the pending control byte, returns the old
+        // buffer, then prefetches from the address selected by the first byte.
+        assert_eq!(vdp.read_data_port(), 0x77);
+        assert_eq!(vdp.read_buffer(), 0x42);
+        assert_eq!(vdp.address(), 0x12A6);
+        assert!(!vdp.control_pending());
+    }
+
+    #[test]
+    fn single_control_byte_updates_low_address_before_write_data_access() {
+        let mut state = initial_state();
+        state.address = 0x1200;
+        state.code = 1;
+        let mut vdp = SmsVdp::new(state).unwrap();
+
+        let effect = vdp.write_control_port(0xA5);
+        assert_eq!(
+            effect,
+            VdpControlEffect::FirstByteLatched { address: 0x12A5 }
+        );
+        assert_eq!(vdp.address(), 0x12A5);
+        assert_eq!(vdp.code(), 1);
+        assert!(vdp.control_pending());
+
+        // A data-port write uses the updated low address and existing code;
+        // it does not wait for a second control byte.
+        let write = vdp.write_data_port(0x5A);
+        assert_eq!(write.target, VdpDataTarget::Vram);
+        assert_eq!(write.address, 0x12A5);
+        assert_eq!(write.stored_value, 0x5A);
+        assert_eq!(write.next_address, 0x12A6);
+        assert_eq!(vdp.vram()[0x12A5], 0x5A);
+        assert_eq!(vdp.read_buffer(), 0x5A);
+        assert!(!vdp.control_pending());
+    }
+
+    #[test]
     fn register_indices_eleven_through_fifteen_are_ignored() {
         let mut vdp = vdp();
         vdp.write_control_port(0xA5);
