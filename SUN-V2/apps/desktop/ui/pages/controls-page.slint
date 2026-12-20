@@ -1,12 +1,24 @@
+import { Button } from "std-widgets.slint";
+
 export component ControlsPage inherits Rectangle {
     in property <string> input-status: "";
     in property <string> gamepad-status: "";
+    in property <string> key-up: "ArrowUp";
+    in property <string> key-down: "ArrowDown";
+    in property <string> key-left: "ArrowLeft";
+    in property <string> key-right: "ArrowRight";
+    in property <string> key-button-1: "Z";
+    in property <string> key-button-2: "X";
+    in property <string> capture-prompt: "Selecione uma ação para remapear.";
+    callback capture-key-requested(string);
     background: transparent;
+
     VerticalLayout {
         padding: 22px;
         spacing: 16px;
         Text { text: "Controles"; color: #edf3f8; font-size: 25px; font-weight: 700; }
         Text { text: "Entradas normalizadas no host. Nenhum ciclo de emulação é controlado pela interface."; color: #92a5b7; font-size: 12px; wrap: word-wrap; }
+
         Rectangle {
             background: #151f2b;
             border-radius: 10px;
@@ -16,14 +28,42 @@ export component ControlsPage inherits Rectangle {
                 padding: 16px;
                 spacing: 9px;
                 Text { text: "JOGADOR 1 · TECLADO"; color: #8bd5ca; font-size: 11px; font-weight: 800; }
-                Text { text: "Direções: Setas"; color: #edf3f8; }
-                Text { text: "Botão 1: Z"; color: #edf3f8; }
-                Text { text: "Botão 2: X"; color: #edf3f8; }
-                Text { text: "F11: tela cheia"; color: #edf3f8; }
+                HorizontalLayout {
+                    Text { text: "Cima"; color: #edf3f8; vertical-alignment: center; }
+                    Rectangle { horizontal-stretch: 1; }
+                    Button { text: root.key-up; clicked => { root.capture-key-requested("up"); } }
+                }
+                HorizontalLayout {
+                    Text { text: "Baixo"; color: #edf3f8; vertical-alignment: center; }
+                    Rectangle { horizontal-stretch: 1; }
+                    Button { text: root.key-down; clicked => { root.capture-key-requested("down"); } }
+                }
+                HorizontalLayout {
+                    Text { text: "Esquerda"; color: #edf3f8; vertical-alignment: center; }
+                    Rectangle { horizontal-stretch: 1; }
+                    Button { text: root.key-left; clicked => { root.capture-key-requested("left"); } }
+                }
+                HorizontalLayout {
+                    Text { text: "Direita"; color: #edf3f8; vertical-alignment: center; }
+                    Rectangle { horizontal-stretch: 1; }
+                    Button { text: root.key-right; clicked => { root.capture-key-requested("right"); } }
+                }
+                HorizontalLayout {
+                    Text { text: "Botão 1"; color: #edf3f8; vertical-alignment: center; }
+                    Rectangle { horizontal-stretch: 1; }
+                    Button { text: root.key-button-1; clicked => { root.capture-key-requested("button1"); } }
+                }
+                HorizontalLayout {
+                    Text { text: "Botão 2"; color: #edf3f8; vertical-alignment: center; }
+                    Rectangle { horizontal-stretch: 1; }
+                    Button { text: root.key-button-2; clicked => { root.capture-key-requested("button2"); } }
+                }
                 Rectangle { height: 1px; background: #2a3948; }
+                Text { text: root.capture-prompt; color: #e7b66d; font-size: 11px; wrap: word-wrap; }
                 Text { text: "Snapshot combinado: " + root.input-status; color: #a8b7c5; wrap: word-wrap; }
             }
         }
+
         Rectangle {
             background: #151f2b;
             border-radius: 10px;
@@ -34,7 +74,8 @@ export component ControlsPage inherits Rectangle {
                 spacing: 8px;
                 Text { text: "GAMEPADS SDL3"; color: #8bd5ca; font-size: 11px; font-weight: 800; }
                 Text { text: root.gamepad-status; color: #edf3f8; font-size: 12px; wrap: word-wrap; }
-                Text { text: "P1 combina teclado e o primeiro gamepad reconhecido. P2 recebe o segundo. Hotplug é consultado pelo host; dispositivos não reconhecidos pelo mapeamento SDL não aparecem nesta lista."; color: #8ea2b5; font-size: 11px; wrap: word-wrap; }
+                Text { text: "P1 combina teclado e o primeiro gamepad reconhecido. P2 recebe o segundo. D-pad e analógico esquerdo controlam direções; South/East são Botão 1/2. Hotplug é consultado pelo host."; color: #8ea2b5; font-size: 11px; wrap: word-wrap; }
+                Text { text: "Atribuição automática: primeiros dois gamepads reconhecidos. Joysticks genéricos sem mapeamento SDL não são aceitos nesta fatia."; color: #8ea2b5; font-size: 11px; wrap: word-wrap; }
             }
         }
         Rectangle {
