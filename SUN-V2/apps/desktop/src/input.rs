@@ -1,3 +1,101 @@
+use std::collections::HashSet;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeyboardBindings {
+    pub up: String,
+    pub down: String,
+    pub left: String,
+    pub right: String,
+    pub button_1: String,
+    pub button_2: String,
+}
+
+impl Default for KeyboardBindings {
+    fn default() -> Self {
+        Self {
+            up: "ArrowUp".to_owned(),
+            down: "ArrowDown".to_owned(),
+            left: "ArrowLeft".to_owned(),
+            right: "ArrowRight".to_owned(),
+            button_1: "Z".to_owned(),
+            button_2: "X".to_owned(),
+        }
+    }
+}
+
+impl KeyboardBindings {
+    pub fn key_for(&self, action: &str) -> Option<&str> {
+        match action {
+            "up" => Some(&self.up),
+            "down" => Some(&self.down),
+            "left" => Some(&self.left),
+            "right" => Some(&self.right),
+            "button1" => Some(&self.button_1),
+            "button2" => Some(&self.button_2),
+            _ => None,
+        }
+    }
+
+    pub fn set(&mut self, action: &str, raw_key: &str) -> Result<(), String> {
+        let key = canonical_key(raw_key)?;
+        for other_action in ["up", "down", "left", "right", "button1", "button2"] {
+            if other_action != action
+                && self
+                    .key_for(other_action)
+                    .is_some_and(|existing| existing.eq_ignore_ascii_case(&key))
+            {
+                return Err(format!("A tecla {key} já está atribuída a outra ação."));
+            }
+        }
+
+        match action {
+            "up" => self.up = key,
+            "down" => self.down = key,
+            "left" => self.left = key,
+            "right" => self.right = key,
+            "button1" => self.button_1 = key,
+            "button2" => self.button_2 = key,
+            _ => return Err(format!("Ação de teclado desconhecida: {action}")),
+        }
+        Ok(())
+    }
+}
+
+fn canonical_key(raw_key: &str) -> Result<String, String> {
+    let trimmed = if raw_key == " " {
+        "Space"
+    } else {
+        raw_key.trim()
+    };
+    if trimmed.is_empty()
+        || trimmed.len() > 24
+        || trimmed.contains(['\n', '\r', '='])
+    {
+        return Err("Tecla inválida para remapeamento.".to_owned());
+    }
+
+    let lower = trimmed.to_ascii_lowercase();
+    let canonical = match lower.as_str() {
+        "arrowup" => "ArrowUp".to_owned(),
+        "arrowdown" => "ArrowDown".to_owned(),
+        "arrowleft" => "ArrowLeft".to_owned(),
+        "arrowright" => "ArrowRight".to_owned(),
+        "space" => "Space".to_owned(),
+        _ if lower.len() == 1 && lower.as_bytes()[0].is_ascii_alphanumeric() => {
+            lower.to_ascii_uppercase()
+        }
+        _ if lower.starts_with('f')
+            && lower[1..]
+                .parse::<u8>()
+                .is_ok_and(|number| (1..=12).contains(&number)) =>
+        {
+            lower.to_ascii_uppercase()
+        }
+        _ => return Err("Use uma letra, número, seta, Espaço ou tecla F1–F12.".to_owned()),
+    };
+    Ok(canonical)
+}
+
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct ControllerSnapshot {
     pub up: bool,
@@ -41,46 +139,84 @@ impl ControllerSnapshot {
     }
 }
 
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
-pub struct KeyboardInput {
-    snapshot: ControllerSnapshot,
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+struct KeyboardInput {
+    bindings: KeyboardBindings,
+    pressed: HashSet<String>,
 }
 
 impl KeyboardInput {
-    pub fn set(&mut self, action: &str, pressed: bool) {
-        match action {
-            "up" => self.snapshot.up = pressed,
-            "down" => self.snapshot.down = pressed,
-            "left" => self.snapshot.left = pressed,
-            "right" => self.snapshot.right = pressed,
-            "button1" => self.snapshot.button_1 = pressed,
-            "button2" => self.snapshot.button_2 = pressed,
-            _ => {}
+    fn set_key(&mut self, raw_key: &str, pressed: bool) {
+        let Ok(key) = canonical_key(raw_key) else {
+            return;
+        };
+        let key = key.to_ascii_lowercase();
+        if pressed {
+            self.pressed.insert(key);
+        } else {
+            self.pressed.remove(&key);
         }
     }
 
-    pub fn release_all(&mut self) {
-        self.snapshot = ControllerSnapshot::default();
+    fn release_all(&mut self) {
+        self.pressed.clear();
     }
 
-    pub fn snapshot(self) -> ControllerSnapshot {
-        self.snapshot
+    fn rebind(&mut self, action: &str, key: &str) -> Result<(), String> {
+        self.bindings.set(action, key)?;
+        self.release_all();
+        Ok(())
+    }
+
+    fn snapshot(&self) -> ControllerSnapshot {
+        let is_pressed = |action: &str| {
+            self.bindings
+                .key_for(action)
+                .is_some_and(|key| self.pressed.contains(&key.to_ascii_lowercase()))
+        };
+
+        ControllerSnapshot {
+            up: is_pressed("up"),
+            down: is_pressed("down"),
+            left: is_pressed("left"),
+            right: is_pressed("right"),
+            button_1: is_pressed("button1"),
+            button_2: is_pressed("button2"),
+        }
     }
 }
 
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct InputState {
     keyboard: KeyboardInput,
     gamepads: [ControllerSnapshot; 2],
 }
 
 impl InputState {
-    pub fn set_keyboard(&mut self, action: &str, pressed: bool) {
-        self.keyboard.set(action, pressed);
+    pub fn with_bindings(bindings: KeyboardBindings) -> Self {
+        Self {
+            keyboard: KeyboardInput {
+                bindings,
+                pressed: HashSet::new(),
+            },
+            gamepads: [ControllerSnapshot::default(); 2],
+        }
+    }
+
+    pub fn set_key(&mut self, key: &str, pressed: bool) {
+        self.keyboard.set_key(key, pressed);
     }
 
     pub fn release_keyboard(&mut self) {
         self.keyboard.release_all();
+    }
+
+    pub fn rebind(&mut self, action: &str, key: &str) -> Result<(), String> {
+        self.keyboard.rebind(action, key)
+    }
+
+    pub fn keyboard_bindings(&self) -> &KeyboardBindings {
+        &self.keyboard.bindings
     }
 
     pub fn set_gamepads(&mut self, gamepads: [ControllerSnapshot; 2]) -> bool {
@@ -110,16 +246,16 @@ impl InputState {
 
 #[cfg(test)]
 mod tests {
-    use super::{ControllerSnapshot, InputState, KeyboardInput};
+    use super::{ControllerSnapshot, InputState, KeyboardBindings};
 
     #[test]
     fn simultaneous_keyboard_directions_and_buttons_are_preserved() {
-        let mut input = KeyboardInput::default();
-        input.set("up", true);
-        input.set("right", true);
-        input.set("button1", true);
+        let mut input = InputState::default();
+        input.set_key("ArrowUp", true);
+        input.set_key("ArrowRight", true);
+        input.set_key("z", true);
         assert_eq!(
-            input.snapshot(),
+            input.player_1(),
             ControllerSnapshot {
                 up: true,
                 right: true,
@@ -131,17 +267,17 @@ mod tests {
 
     #[test]
     fn focus_loss_clears_all_keyboard_keys() {
-        let mut input = KeyboardInput::default();
-        input.set("left", true);
-        input.set("button2", true);
-        input.release_all();
-        assert_eq!(input.snapshot(), ControllerSnapshot::default());
+        let mut input = InputState::default();
+        input.set_key("ArrowLeft", true);
+        input.set_key("x", true);
+        input.release_keyboard();
+        assert_eq!(input.player_1(), ControllerSnapshot::default());
     }
 
     #[test]
     fn keyboard_and_player_one_gamepad_are_or_composed() {
         let mut input = InputState::default();
-        input.set_keyboard("up", true);
+        input.set_key("ArrowUp", true);
         input.set_gamepads([
             ControllerSnapshot {
                 right: true,
@@ -188,7 +324,7 @@ mod tests {
     #[test]
     fn focus_loss_clears_keyboard_but_preserves_gamepad_state() {
         let mut input = InputState::default();
-        input.set_keyboard("up", true);
+        input.set_key("ArrowUp", true);
         let gamepad = ControllerSnapshot {
             button_1: true,
             ..ControllerSnapshot::default()
@@ -210,5 +346,21 @@ mod tests {
             },
             ControllerSnapshot::default(),
         ]));
+    }
+
+    #[test]
+    fn keyboard_bindings_can_be_changed_and_are_case_insensitive() {
+        let mut input = InputState::default();
+        input.rebind("button1", "a").unwrap();
+        input.set_key("A", true);
+        assert!(input.player_1().button_1);
+        assert_eq!(input.keyboard_bindings().button_1, "A");
+    }
+
+    #[test]
+    fn duplicate_keyboard_bindings_are_rejected() {
+        let mut bindings = KeyboardBindings::default();
+        assert!(bindings.set("button1", "ArrowUp").is_err());
+        assert_eq!(bindings.button_1, "Z");
     }
 }
