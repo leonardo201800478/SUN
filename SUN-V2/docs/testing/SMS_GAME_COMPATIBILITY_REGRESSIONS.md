@@ -113,6 +113,49 @@ Instrumentation must not add callbacks per instruction or advance virtual time. 
 - The V1 Pause/NMI implementation is a behavioral reference only; V2 must implement the contract independently in Rust/CHRONOS.
 - Do not claim this regression fixed until all three scenarios pass in the integrated SMS V2 machine.
 
+## 5.1 First-write implementation contract — VDP temporal foundation
+
+This section is normative for the **first production VDP implementation**, not a later compatibility patch. The Road Rash regression must shape the initial device/time interface so that the known failure class cannot be reintroduced by a frame-driven or input-driven shortcut.
+
+### Required invariants from the first production commit
+
+1. **Independent raster progression:** VDP raster/line-counter state progresses from elapsed virtual machine time under CHRONOS, not as a side effect of CPU instruction completion, frame presentation, Pause/NMI delivery, frontend callbacks, or user input.
+2. **Single temporal authority:** the VDP never owns or advances a second free-running machine clock. It participates in CHRONOS using the approved time representation, conversion, phase/epoch and reset semantics for the selected hardware profile. If any required clock/phase evidence is missing, retain UNKNOWN and block the affected integration; do not invent a ratio, phase, epoch, HPos or reset value.
+3. **Explicit temporal boundaries:** line transitions, line-counter reload, display callbacks, VBlank/HBlank and interrupt-related transitions must be represented as observable device events/boundaries where the accepted evidence requires them. Do not collapse a line into one opaque frame update when that loses an observable boundary.
+4. **CPU/VDP causality:** CPU bus operations that can observe or modify VDP state must synchronize through the approved CHRONOS/bus contract at the required sample/commit boundaries. Instruction duration alone is not a substitute for VDP progression, and host call order is not physical event precedence.
+5. **Pause/NMI orthogonality:** console Pause/NMI is an input/interrupt path. It may affect CPU execution according to its own contract but must neither advance, pause, reset, reload nor repair the VDP raster/line counter. Frontend F5 pause/resume is host control and must not alter virtual time.
+6. **Simultaneous events:** preserve all causes that share a timestamp. Apply precedence only where supported by accepted evidence; otherwise preserve the tie/UNKNOWN rather than selecting an arbitrary order.
+7. **Deterministic continuation:** any pending VDP deadline/callback, line-counter state, phase and generation needed to resume execution must be represented in the device snapshot/restore contract from the first implementation. A device-local snapshot is not proof of composite machine replay.
+8. **Passive observability:** traces expose already-scheduled/committed CHRONOS and VDP events without adding per-instruction callbacks, advancing time, or changing execution behavior.
+
+### Minimum tests before the first VDP integration is accepted
+
+- **VDP-TIME-01 — autonomous raster:** advance CHRONOS with no CPU instructions and no input; verify that VDP time/raster advances according to the accepted profile contract. Do not assume a numeric frequency/ratio until its evidence is accepted.
+- **VDP-TIME-02 — CPU-independent progression:** compare equal virtual-time intervals reached through different legal CPU execution chunkings; VDP state and event sequence must agree.
+- **VDP-TIME-03 — Pause/NMI isolation:** compare runs with no Pause and with isolated Pause rising/held/release edges; at equal virtual timestamps the VDP line-counter/raster progression must be identical unless an independently evidenced CPU-visible VDP write differs.
+- **VDP-TIME-04 — line-counter reload:** test reload before/at/after the candidate boundary using a synthetic fixture and explicit event trace. Keep the exact physical boundary UNKNOWN until evidence establishes it. MAME HPos 12 is a comparison probe only, not an expected constant.
+- **VDP-TIME-05 — simultaneous boundary:** create a deterministic tie between a VDP line/reload event and a CPU/NMI observation; assert preservation of tied causes and no undocumented precedence.
+- **VDP-TIME-06 — snapshot continuation:** snapshot with a pending line/reload event, restore, and verify deterministic continuation, exactly-once event effects and no lost/duplicated callback. Keep device-local and composite-machine claims distinct.
+- **VDP-TIME-07 — partition invariance:** reach the same endpoint using one advance and multiple bounded advances; compare VDP state, pending obligations and event trace.
+- **RR-SMS-01/02/03:** retain the game-level acceptance scenarios above. Synthetic tests are necessary for early development but do not replace the commercial-game regression once the complete SMS machine and locally held ROM are available.
+
+These tests must be added alongside the first relevant VDP/CHRONOS integration code, not deferred until gameplay testing. Where a test depends on an unaccepted physical boundary or unavailable game ROM, mark it BLOCKED/NOT RUN with the missing evidence identified; never weaken the invariant or mark SKIPPED as PASS.
+
+### Implementation review checklist
+
+Before accepting the first production VDP integration, review the diff for these failure patterns:
+
+- VDP advances only from `step_frame`, CPU instructions, render calls, or Pause/NMI;
+- VDP state is recomputed from frame number rather than elapsed CHRONOS time and retained phase;
+- line-counter reload is hard-coded to MAME HPos 12 or copied from V1 without accepted evidence;
+- a CPU instruction boundary is treated as the VDP boundary without a causal contract;
+- Pause/F5 is used as a workaround to force raster progress;
+- simultaneous VDP/CPU/NMI events are ordered by insertion order or host call order;
+- pending callbacks/deadlines or their generations are omitted from snapshots;
+- diagnostic tracing itself changes scheduling or time.
+
+Any such pattern is a blocker, not a follow-up optimization. This contract is about architecture and testability; it does not prescribe an unsupported microtiming value.
+
 ## 6. Gate and current status
 
 | Item | Status |
