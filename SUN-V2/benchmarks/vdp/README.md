@@ -46,6 +46,10 @@ For three independent process runs on Windows:
 
 The script records CPU, Windows, Rust/Cargo versions, commit SHA, and each
 process output. It does not change power plan, affinity, or process priority.
+Add `-NativeCpu` to run a host-specific Release build with
+`RUSTFLAGS=-C target-cpu=native`; this is an experimental upper-bound
+measurement and must not be treated as a portable distribution build. Compare
+default and native runs separately on the same machine.
 
 ## Interpretation and limitations
 
