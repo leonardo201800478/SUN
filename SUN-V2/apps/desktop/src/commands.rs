@@ -57,7 +57,10 @@ mod tests {
     #[test]
     fn command_ids_are_stable_and_unknown_commands_fail_closed() {
         assert_eq!(CommandId::parse("media.open"), Some(CommandId::OpenMedia));
-        assert_eq!(CommandId::parse("session.step-frame"), Some(CommandId::StepFrame));
+        assert_eq!(
+            CommandId::parse("session.step-frame"),
+            Some(CommandId::StepFrame)
+        );
         assert_eq!(CommandId::parse("system.sg1000"), None);
         assert_eq!(CommandId::parse("unknown"), None);
     }
