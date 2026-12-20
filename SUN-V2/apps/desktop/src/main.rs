@@ -158,6 +158,32 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
 
     let weak_window = window.as_weak();
+    let reset_capture = Rc::clone(&capture_action);
+    let reset_input = Rc::clone(&input);
+    let reset_preferences = Rc::clone(&preferences);
+    window.on_restore_keyboard_defaults_requested(move || {
+        *reset_capture.borrow_mut() = None;
+        let bindings = KeyboardBindings::default();
+        reset_input
+            .borrow_mut()
+            .set_keyboard_bindings(bindings.clone());
+        let mut preferences = reset_preferences.borrow_mut();
+        preferences.keyboard_bindings = bindings.clone();
+        let save_result = preferences.save();
+
+        if let Some(window) = weak_window.upgrade() {
+            set_keyboard_labels(&window, &bindings);
+            window.set_capture_prompt("Padrões restaurados. Selecione uma ação para remapear.".into());
+            window.set_input_status(reset_input.borrow().status_line().into());
+            let status = match save_result {
+                Ok(()) => "Mapeamento padrão restaurado e salvo.",
+                Err(_) => "Mapeamento padrão restaurado em memória, mas não foi possível salvar.",
+            };
+            window.set_status_text(status.into());
+        }
+    });
+
+    let weak_window = window.as_weak();
     let input_state = Rc::clone(&input);
     let capture_state = Rc::clone(&capture_action);
     let key_preferences = Rc::clone(&preferences);
