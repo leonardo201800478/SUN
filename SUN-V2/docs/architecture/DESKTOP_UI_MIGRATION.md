@@ -314,7 +314,7 @@ ROMs, BIOS e firmware não entram no Git. Caminhos locais e histórico permanece
 - Limites de segurança do host: ROM expandida 32 MiB, ZIP 64 MiB, 1024 entradas e 128 MiB de expansão declarada. São limites de leitura local, não características do hardware.
 - ZIP com entradas duplicadas/sobrepostas, cabeçalhos inconsistentes, caminho inseguro, criptografia ou múltiplas ROMs candidatas é rejeitado.
 - Histórico recente, proporção, FPS e bindings de teclado são persistidos. Remapeamento rejeita conflitos e reserva Escape/F11; restauração dos padrões está disponível.
-- SDL3 0.23.0 é isolado em `src/gamepad.rs`; polling de host a cada 16 ms, consulta de hotplug, D-pad/eixos analógicos e face buttons South/East. P1 combina teclado e primeiro gamepad; P2 recebe o segundo. Perda de foco limpa snapshots e suspende polling até a janela recuperar foco.
+- SDL3 0.23.0 é isolado em `src/gamepad.rs`; polling de host a cada 16 ms, consulta de hotplug, D-pad/eixos analógicos e face buttons South/East. P1 combina teclado e primeiro gamepad; P2 recebe o segundo. Perda de foco limpa teclas pressionadas; polling SDL3 permanece restrito ao host e não está conectado ao runtime.
 - SDL3 usa DLL compartilhada gerada no build Windows; a etapa de CI foi preparada para empacotar executável + DLL, ainda pendente de validação, e a DLL não é versionada.
 - A superfície aplica proporção de viewport 4:3/1:1/16:9 e possui overlay FPS condicionado a frame; o valor permanece `FPS --` até o backend publicar uma métrica real.
 
