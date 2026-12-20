@@ -1606,7 +1606,10 @@ mod tests {
 
         let frame = machine.render_mode4_static_frame_rgb8(&scroll).unwrap();
 
-        assert_eq!(frame.scanlines().len(), sun_sms_vdp::VDP_MODE4_STATIC_FRAME_LINES);
+        assert_eq!(
+            frame.scanlines().len(),
+            sun_sms_vdp::VDP_MODE4_STATIC_FRAME_LINES
+        );
         assert_eq!(
             frame.scanline(0).unwrap().pixels[0],
             sun_sms_vdp::Sms1RgbColor {
