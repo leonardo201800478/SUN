@@ -243,10 +243,6 @@ impl InputState {
         true
     }
 
-    pub fn clear_gamepads(&mut self) -> bool {
-        self.set_gamepads([ControllerSnapshot::default(); 2])
-    }
-
     pub fn player_1(&self) -> ControllerSnapshot {
         self.keyboard.snapshot().combine(self.gamepads[0])
     }
