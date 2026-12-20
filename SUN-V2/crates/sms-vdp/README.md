@@ -15,12 +15,13 @@ This crate has no clock, scheduler, renderer, host dependency or Z80 dependency.
 - Status bits 7/6/5 with an explicit logical known-bit mask; lower bits remain unknown. This mask does not claim electrical bus drive or open-bus behavior.
 - Frame/line interrupt pending flags and register-gated INT output.
 - Explicit line-counter transition input for 192/224/240-line display modes.
+- Pure VCounter sequence mapping for explicit NTSC/PAL region, display-height mode and display-line index; no live counter port or clock.
 
 ## Explicitly not implemented
 
 - Z80 I/O M-cycles or bridge integration.
 - A physical I/O-write commit edge for the 315-5124 VDP; this remains UNKNOWN under approved R1.
-- H/V counter ports, dot timing, fetch pipeline, renderer, sprites, collision/overflow detection, or frame pacing.
+- Live H/V counter ports, HCounter TH latch, dot timing, fetch pipeline, renderer, sprites, collision/overflow detection, or frame pacing. The pure VCounter mapping does not track a live line.
 - Power-on defaults, BIOS behavior, serialized snapshot codec, or SMS2/GG variants.
 
 ## Local state snapshots
