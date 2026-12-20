@@ -69,7 +69,7 @@ impl Preferences {
             self.aspect_ratio, self.show_fps
         );
         for recent in &self.recent_roms {
-            if !recent.contains(['\n', '\r']) {
+            if !recent.contains('\n') && !recent.contains('\r') {
                 contents.push_str("recent=");
                 contents.push_str(recent);
                 contents.push('\n');
