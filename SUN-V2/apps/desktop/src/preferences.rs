@@ -47,9 +47,15 @@ impl Preferences {
                 "key_up" => preferences.keyboard_bindings.set_from_config("up", value),
                 "key_down" => preferences.keyboard_bindings.set_from_config("down", value),
                 "key_left" => preferences.keyboard_bindings.set_from_config("left", value),
-                "key_right" => preferences.keyboard_bindings.set_from_config("right", value),
-                "key_button_1" => preferences.keyboard_bindings.set_from_config("button1", value),
-                "key_button_2" => preferences.keyboard_bindings.set_from_config("button2", value),
+                "key_right" => preferences
+                    .keyboard_bindings
+                    .set_from_config("right", value),
+                "key_button_1" => preferences
+                    .keyboard_bindings
+                    .set_from_config("button1", value),
+                "key_button_2" => preferences
+                    .keyboard_bindings
+                    .set_from_config("button2", value),
                 "recent" if !value.is_empty() => preferences.recent_roms.push(value.to_owned()),
                 _ => {}
             }

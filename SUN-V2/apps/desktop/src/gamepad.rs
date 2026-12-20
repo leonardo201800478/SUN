@@ -61,9 +61,9 @@ impl GamepadHost {
                 continue;
             }
 
-            let Some(player) = (0..2).find(|slot| {
-                !self.devices.iter().any(|device| device.player == *slot)
-            }) else {
+            let Some(player) =
+                (0..2).find(|slot| !self.devices.iter().any(|device| device.player == *slot))
+            else {
                 continue;
             };
 
@@ -89,7 +89,10 @@ impl GamepadHost {
 
     fn current_sample(&self) -> GamepadPoll {
         let mut players = [ControllerSnapshot::default(); 2];
-        let mut labels = ["P1: não conectado".to_owned(), "P2: não conectado".to_owned()];
+        let mut labels = [
+            "P1: não conectado".to_owned(),
+            "P2: não conectado".to_owned(),
+        ];
 
         for device in &self.devices {
             players[device.player] = read_gamepad(&device.gamepad);
@@ -169,10 +172,17 @@ mod tests {
 
     #[test]
     fn analog_stick_uses_host_deadzone() {
-        let inside = normalize_gamepad_state([false; 4], STICK_DEADZONE, -STICK_DEADZONE, false, false);
+        let inside =
+            normalize_gamepad_state([false; 4], STICK_DEADZONE, -STICK_DEADZONE, false, false);
         assert_eq!(inside, ControllerSnapshot::default());
 
-        let outside = normalize_gamepad_state([false; 4], STICK_DEADZONE + 1, -STICK_DEADZONE - 1, false, false);
+        let outside = normalize_gamepad_state(
+            [false; 4],
+            STICK_DEADZONE + 1,
+            -STICK_DEADZONE - 1,
+            false,
+            false,
+        );
         assert!(outside.right);
         assert!(outside.up);
     }

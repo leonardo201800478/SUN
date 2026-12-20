@@ -48,7 +48,9 @@ impl std::fmt::Display for MediaError {
             Self::UnsupportedExtension => {
                 formatter.write_str("Formato não suportado. Selecione .sms, .bin ou .zip.")
             }
-            Self::NotAFile => formatter.write_str("O caminho selecionado não é um arquivo regular."),
+            Self::NotAFile => {
+                formatter.write_str("O caminho selecionado não é um arquivo regular.")
+            }
             Self::EmptyFile => formatter.write_str("O arquivo selecionado está vazio."),
             Self::RomTooLarge => formatter.write_str("A imagem excede o limite local de 32 MiB."),
             Self::ArchiveTooLarge => {
@@ -60,9 +62,9 @@ impl std::fmt::Display for MediaError {
             Self::NoSupportedRom => {
                 formatter.write_str("O ZIP não contém uma entrada .sms ou .bin.")
             }
-            Self::AmbiguousRom => {
-                formatter.write_str("O ZIP contém mais de uma ROM compatível; selecione um arquivo sem ambiguidade.")
-            }
+            Self::AmbiguousRom => formatter.write_str(
+                "O ZIP contém mais de uma ROM compatível; selecione um arquivo sem ambiguidade.",
+            ),
             Self::InvalidEntryPath => {
                 formatter.write_str("O ZIP contém um caminho de entrada inválido ou inseguro.")
             }
@@ -72,8 +74,12 @@ impl std::fmt::Display for MediaError {
             Self::FileChanged => {
                 formatter.write_str("O arquivo mudou durante a leitura; selecione-o novamente.")
             }
-            Self::Metadata(message) => write!(formatter, "Não foi possível consultar o arquivo: {message}"),
-            Self::InvalidArchive(message) => write!(formatter, "ZIP inválido ou inconsistente: {message}"),
+            Self::Metadata(message) => {
+                write!(formatter, "Não foi possível consultar o arquivo: {message}")
+            }
+            Self::InvalidArchive(message) => {
+                write!(formatter, "ZIP inválido ou inconsistente: {message}")
+            }
             Self::Read(message) => write!(formatter, "Falha ao ler a ROM: {message}"),
         }
     }
@@ -146,8 +152,8 @@ fn read_raw_rom(file: File, expected_size: u64) -> Result<Arc<[u8]>, MediaError>
 }
 
 fn read_zip_rom<R: Read + Seek>(reader: R) -> Result<Arc<[u8]>, MediaError> {
-    let mut archive = ZipArchive::new(reader)
-        .map_err(|error| MediaError::InvalidArchive(error.to_string()))?;
+    let mut archive =
+        ZipArchive::new(reader).map_err(|error| MediaError::InvalidArchive(error.to_string()))?;
 
     if archive.is_empty() {
         return Err(MediaError::NoSupportedRom);
@@ -233,23 +239,23 @@ fn is_supported_rom_name(name: &str) -> bool {
         .unwrap_or(name);
     file_name
         .rsplit_once('.')
-        .map(|(_, extension)| {
-            matches!(extension.to_ascii_lowercase().as_str(), "sms" | "bin")
-        })
+        .map(|(_, extension)| matches!(extension.to_ascii_lowercase().as_str(), "sms" | "bin"))
         .unwrap_or(false)
 }
 
 #[cfg(test)]
 mod tests {
     use super::{MediaError, inspect_rom, is_supported_rom_name, read_zip_rom};
-    use std::{io::{Cursor, Write}, path::Path};
+    use std::{
+        io::{Cursor, Write},
+        path::Path,
+    };
     use zip::{CompressionMethod, write::SimpleFileOptions, write::ZipWriter};
 
     fn make_zip(entries: &[(&str, &[u8])]) -> Vec<u8> {
         let cursor = Cursor::new(Vec::new());
         let mut writer = ZipWriter::new(cursor);
-        let options = SimpleFileOptions::default()
-            .compression_method(CompressionMethod::Deflated);
+        let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
 
         for (name, bytes) in entries {
             writer.start_file(*name, options.clone()).unwrap();
@@ -261,7 +267,13 @@ mod tests {
 
     #[test]
     fn supported_extensions_are_case_insensitive() {
-        for name in ["game.sms", "GAME.SMS", "game.bin", "GAME.BIN", "folder/game.sms"] {
+        for name in [
+            "game.sms",
+            "GAME.SMS",
+            "game.bin",
+            "GAME.BIN",
+            "folder/game.sms",
+        ] {
             assert!(is_supported_rom_name(name));
         }
         assert!(!is_supported_rom_name("readme.txt"));
@@ -289,10 +301,7 @@ mod tests {
 
     #[test]
     fn archives_with_multiple_rom_candidates_fail_closed() {
-        let archive = make_zip(&[
-            ("one.sms", b"first"),
-            ("two.bin", b"second"),
-        ]);
+        let archive = make_zip(&[("one.sms", b"first"), ("two.bin", b"second")]);
 
         assert_eq!(
             read_zip_rom(Cursor::new(archive)),

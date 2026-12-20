@@ -8,11 +8,7 @@ mod input;
 mod media;
 mod preferences;
 
-use std::{
-    cell::RefCell,
-    path::PathBuf,
-    rc::Rc,
-};
+use std::{cell::RefCell, path::PathBuf, rc::Rc};
 
 use backend::BackendCapabilities;
 use commands::CommandId;
@@ -23,9 +19,9 @@ use rfd::FileDialog;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 #[cfg(windows)]
-use std::time::Duration;
-#[cfg(windows)]
 use slint::{Timer, TimerMode};
+#[cfg(windows)]
+use std::time::Duration;
 
 #[cfg(windows)]
 use gamepad::GamepadHost;
@@ -36,7 +32,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let window = MainWindow::new()?;
     let preferences = Rc::new(RefCell::new(Preferences::load()));
     let initial_bindings = preferences.borrow().keyboard_bindings.clone();
-    let input = Rc::new(RefCell::new(InputState::with_bindings(initial_bindings.clone())));
+    let input = Rc::new(RefCell::new(InputState::with_bindings(
+        initial_bindings.clone(),
+    )));
     let capture_action = Rc::new(RefCell::new(None::<String>));
     let current_media = Rc::new(RefCell::new(None::<RomSelection>));
     let backend = BackendCapabilities::unavailable();
@@ -83,7 +81,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             CommandId::CloseMenu => window.set_active_menu("none".into()),
             CommandId::SelectSms1 => {
                 window.set_selected_system("Master System · SMS1".into());
-                window.set_status_text("Perfil SMS1 selecionado; runtime ainda indisponível.".into());
+                window
+                    .set_status_text("Perfil SMS1 selecionado; runtime ainda indisponível.".into());
             }
             CommandId::Aspect4x3 => update_aspect(&window, &command_preferences, "4:3"),
             CommandId::Aspect1x1 => update_aspect(&window, &command_preferences, "1:1"),
@@ -137,7 +136,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let capture_cancelled = page_capture.borrow_mut().take().is_some();
         if let Some(window) = weak_window.upgrade() {
             if capture_cancelled {
-                window.set_capture_prompt("Captura cancelada ao sair da página de controles.".into());
+                window
+                    .set_capture_prompt("Captura cancelada ao sair da página de controles.".into());
             }
             let page = match page.as_str() {
                 "library" => "library",
@@ -178,7 +178,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
         if let Some(window) = weak_window.upgrade() {
             set_keyboard_labels(&window, &bindings);
-            window.set_capture_prompt("Padrões restaurados. Selecione uma ação para remapear.".into());
+            window.set_capture_prompt(
+                "Padrões restaurados. Selecione uma ação para remapear.".into(),
+            );
             window.set_input_status(reset_input.borrow().status_line().into());
             let status = match save_result {
                 Ok(()) => "Mapeamento padrão restaurado e salvo.",
@@ -199,7 +201,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if key.eq_ignore_ascii_case("Escape") {
                 *capture_state.borrow_mut() = None;
                 if let Some(window) = weak_window.upgrade() {
-                    window.set_capture_prompt("Captura cancelada. Selecione outra ação para remapear.".into());
+                    window.set_capture_prompt(
+                        "Captura cancelada. Selecione outra ação para remapear.".into(),
+                    );
                     window.set_status_text("Remapeamento cancelado.".into());
                 }
                 return;
@@ -216,18 +220,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
                     if let Some(window) = weak_window.upgrade() {
                         set_keyboard_labels(&window, &bindings);
-                        window.set_capture_prompt("Remapeamento salvo. Selecione outra ação para alterar.".into());
+                        window.set_capture_prompt(
+                            "Remapeamento salvo. Selecione outra ação para alterar.".into(),
+                        );
                         window.set_input_status(input_state.borrow().status_line().into());
                         let status = match save_result {
                             Ok(()) => format!("{action} agora usa {key}."),
-                            Err(error) => format!("{action} usa {key}, mas a preferência não foi salva: {error}"),
+                            Err(error) => format!(
+                                "{action} usa {key}, mas a preferência não foi salva: {error}"
+                            ),
                         };
                         window.set_status_text(status.into());
                     }
                 }
                 Err(error) => {
                     if let Some(window) = weak_window.upgrade() {
-                        window.set_capture_prompt(format!("{error} Tente outra tecla; Esc cancela.").into());
+                        window.set_capture_prompt(
+                            format!("{error} Tente outra tecla; Esc cancela.").into(),
+                        );
                         window.set_status_text(error.into());
                     }
                 }
@@ -279,32 +289,28 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let weak_window = window.as_weak();
                 let input_state = Rc::clone(&input);
                 let last_status = Rc::new(RefCell::new(String::new()));
-                timer.start(
-                    TimerMode::Repeated,
-                    Duration::from_millis(16),
-                    move || {
-                        let sample = host.borrow_mut().poll();
-                        let input_changed = input_state.borrow_mut().set_gamepads(sample.players);
-                        let status_changed = {
-                            let mut previous = last_status.borrow_mut();
-                            if *previous == sample.status {
-                                false
-                            } else {
-                                *previous = sample.status.clone();
-                                true
-                            }
-                        };
-
-                        if let Some(window) = weak_window.upgrade() {
-                            if status_changed {
-                                window.set_gamepad_status(sample.status.into());
-                            }
-                            if input_changed {
-                                window.set_input_status(input_state.borrow().status_line().into());
-                            }
+                timer.start(TimerMode::Repeated, Duration::from_millis(16), move || {
+                    let sample = host.borrow_mut().poll();
+                    let input_changed = input_state.borrow_mut().set_gamepads(sample.players);
+                    let status_changed = {
+                        let mut previous = last_status.borrow_mut();
+                        if *previous == sample.status {
+                            false
+                        } else {
+                            *previous = sample.status.clone();
+                            true
                         }
-                    },
-                );
+                    };
+
+                    if let Some(window) = weak_window.upgrade() {
+                        if status_changed {
+                            window.set_gamepad_status(sample.status.into());
+                        }
+                        if input_changed {
+                            window.set_input_status(input_state.borrow().status_line().into());
+                        }
+                    }
+                });
             }
             Err(error) => {
                 window.set_gamepad_status(format!("SDL3 indisponível: {error}").into());
@@ -314,7 +320,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
 
     #[cfg(not(windows))]
-    window.set_gamepad_status("Gamepad SDL3 habilitado somente no host Windows nesta versão.".into());
+    window
+        .set_gamepad_status("Gamepad SDL3 habilitado somente no host Windows nesta versão.".into());
 
     window.run()?;
     Ok(())
