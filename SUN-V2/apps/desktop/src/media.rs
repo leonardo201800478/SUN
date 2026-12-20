@@ -233,10 +233,7 @@ fn read_zip_rom<R: Read + Seek>(reader: R) -> Result<Arc<[u8]>, MediaError> {
 }
 
 fn is_supported_rom_name(name: &str) -> bool {
-    let file_name = name
-        .rsplit(['/', '\\'])
-        .next()
-        .unwrap_or(name);
+    let file_name = name.rsplit(['/', '\\']).next().unwrap_or(name);
     file_name
         .rsplit_once('.')
         .map(|(_, extension)| matches!(extension.to_ascii_lowercase().as_str(), "sms" | "bin"))
