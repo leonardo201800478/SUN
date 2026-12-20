@@ -195,6 +195,65 @@ impl SmsVdp {
     }
 }
 
+
+/// Number of active SMS1 Mode 4 display lines supported by the static renderer.
+pub const VDP_MODE4_STATIC_FRAME_LINES: usize = 192;
+
+/// A pure composition of 192 scanlines rendered from one stable VDP state.
+///
+/// This is deliberately not a temporally produced video frame: all register,
+/// VRAM and CRAM reads come from the same current VDP state. The caller supplies
+/// the already-latched vertical-scroll value for each line. No clocks, raster
+/// phase, register latches, interrupts, or frame publication are advanced.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VdpMode4StaticFrame {
+    scanlines: Box<[VdpComposedScanline]>,
+}
+
+impl VdpMode4StaticFrame {
+    /// Return the complete ordered scanline slice.
+    pub fn scanlines(&self) -> &[VdpComposedScanline] {
+        &self.scanlines
+    }
+
+    /// Return one composed scanline, or no value outside the 192-line display.
+    pub fn scanline(&self, index: usize) -> Option<&VdpComposedScanline> {
+        self.scanlines.get(index)
+    }
+}
+
+impl SmsVdp {
+    /// Render a static 192-line SMS1 Mode 4 image from the current VDP state.
+    ///
+    /// The per-line vertical-scroll values are explicit input because this pure
+    /// renderer does not model the time at which R9 is sampled. All other VDP
+    /// state is read unchanged for every line; mid-frame register, VRAM and
+    /// CRAM writes therefore cannot be represented by this API.
+    ///
+    /// The method is all-or-error: if any scanline is unresolved, no partial
+    /// frame is returned. It does not advance CHRONOS or mutate the VDP.
+    pub fn render_mode4_static_frame(
+        &self,
+        latched_vertical_scroll_by_line: &[u8; VDP_MODE4_STATIC_FRAME_LINES],
+    ) -> Result<VdpMode4StaticFrame, VdpRenderError> {
+        let mut scanlines = Vec::with_capacity(VDP_MODE4_STATIC_FRAME_LINES);
+        for (scanline, &latched_vertical_scroll) in
+            latched_vertical_scroll_by_line.iter().enumerate()
+        {
+            let composed = self.render_mode4_scanline(
+                scanline as u16,
+                DisplayHeight::Lines192,
+                latched_vertical_scroll,
+            )?;
+            scanlines.push(composed);
+        }
+
+        Ok(VdpMode4StaticFrame {
+            scanlines: scanlines.into_boxed_slice(),
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{VDP_SCANLINE_WIDTH, VdpBackgroundScanline, VdpRenderBlockReason, VdpRenderError};
@@ -483,5 +542,59 @@ mod tests {
                 display_height: DisplayHeight::Lines192
             })
         );
+    }
+
+    #[test]
+    fn static_frame_contains_all_192_composed_scanlines_without_mutating_vdp() {
+        let mut state = initial_state();
+        state.registers[1] &= !0x40;
+        state.registers[7] = 4;
+        let vdp = SmsVdp::new(state).unwrap();
+        let before = vdp.snapshot();
+
+        let frame = vdp.render_mode4_static_frame(&[0; 192]).unwrap();
+
+        assert_eq!(frame.scanlines().len(), 192);
+        assert_eq!(frame.scanline(0).unwrap().palette_indices, [20; 256]);
+        assert_eq!(frame.scanline(191).unwrap().palette_indices, [20; 256]);
+        assert!(frame.scanline(192).is_none());
+        assert_eq!(vdp.snapshot(), before);
+    }
+
+    #[test]
+    fn static_frame_uses_the_explicit_scroll_value_for_each_line() {
+        let mut state = initial_state();
+        set_name_entry(&mut state, 0, 0, 0);
+        set_pattern_byte(&mut state, 0, 0, 0, 0x80);
+        set_pattern_byte(&mut state, 0, 1, 0, 0x00);
+        set_pattern_byte(&mut state, 0, 2, 0, 0x80);
+        let vdp = SmsVdp::new(state).unwrap();
+        let mut scroll = [0; 192];
+        scroll[1] = 1;
+        scroll[2] = 2;
+
+        let frame = vdp.render_mode4_static_frame(&scroll).unwrap();
+
+        assert_eq!(frame.scanline(0).unwrap().palette_indices[0], 1);
+        assert_eq!(frame.scanline(1).unwrap().palette_indices[0], 0);
+        assert_eq!(frame.scanline(2).unwrap().palette_indices[0], 1);
+    }
+
+    #[test]
+    fn static_frame_fails_closed_if_any_line_has_unresolved_rendering() {
+        let mut state = initial_state();
+        state.registers[1] |= 0x01;
+        set_sprite(&mut state, 0, 0xFF, 10, 0);
+        set_pattern_byte(&mut state, 0, 0, 0, 0x80);
+        let vdp = SmsVdp::new(state).unwrap();
+        let before = vdp.snapshot();
+
+        assert_eq!(
+            vdp.render_mode4_static_frame(&[0; 192]),
+            Err(VdpRenderError::BlockUnresolved(
+                VdpRenderBlockReason::Sms1HorizontalSpriteZoomSelectionUnresolved,
+            )),
+        );
+        assert_eq!(vdp.snapshot(), before);
     }
 }
