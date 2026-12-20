@@ -18,8 +18,7 @@ use core::fmt;
 use crate::{
     AdmissionError, AdmissionProfileKey, DeadlineBook, TimelineId, VerifiedAdmissionProfile,
     VerifiedWatermark, WatermarkClosureCandidate, WatermarkClosureDigest,
-    WatermarkClosureEncodingError, WatermarkClosurePreflightError,
-    WatermarkClosurePreflightReport,
+    WatermarkClosureEncodingError, WatermarkClosurePreflightError, WatermarkClosurePreflightReport,
 };
 
 /// Describes how a successful A08-6 call affected the ledger.
