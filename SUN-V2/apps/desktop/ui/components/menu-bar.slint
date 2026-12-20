@@ -56,10 +56,6 @@ export component MenuBar inherits Rectangle {
             font-size: 11px;
             vertical-alignment: center;
         }
-        Button {
-            text: "Abrir ROM";
-            clicked => { root.open-menu = "none"; root.command-requested("media.open"); }
-        }
     }
 
     if root.open-menu != "none": Rectangle {
