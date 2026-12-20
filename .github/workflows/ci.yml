@@ -161,6 +161,44 @@ jobs:
         run: cargo test --manifest-path SUN-V2/Cargo.toml --workspace --all-targets --locked --target x86_64-pc-windows-msvc
       - name: Build SUN V2 release workspace on Windows x64
         run: cargo build --manifest-path SUN-V2/Cargo.toml --release --workspace --locked --target x86_64-pc-windows-msvc
+      - name: Package SUN V2 desktop and verify SDL3 runtime
+        shell: pwsh
+        run: |
+          $release = Join-Path $PWD "SUN-V2/target/x86_64-pc-windows-msvc/release"
+          $executable = Join-Path $release "sun-desktop.exe"
+          $buildOutput = Join-Path $PWD "SUN-V2/target/x86_64-pc-windows-msvc/release/build"
+          if (-not (Test-Path -LiteralPath $executable -PathType Leaf)) {
+            throw "SUN V2 desktop executable is missing: $executable"
+          }
+          $sdlDll = Get-ChildItem -Path $buildOutput -Filter "SDL3.dll" -File -Recurse |
+            Select-Object -First 1
+          if (-not $sdlDll) {
+            throw "SDL3.dll was not produced by the SDL3 build-from-source step."
+          }
+          $package = Join-Path $env:RUNNER_TEMP "sun-v2-desktop-win-x64"
+          New-Item -ItemType Directory -Path $package -Force | Out-Null
+          Copy-Item -LiteralPath $executable -Destination $package
+          Copy-Item -LiteralPath $sdlDll.FullName -Destination (Join-Path $package "SDL3.dll")
+          Copy-Item -LiteralPath "SUN-V2/apps/desktop/README.md" -Destination $package
+          @"
+          SUN Emulator V2 Desktop — Windows x64
+
+          This package contains the native UI shell only. It does not contain ROMs or BIOS files.
+          The SMS runtime is not yet executable; transport controls remain disabled.
+          Keep SDL3.dll beside sun-desktop.exe.
+          "@ | Set-Content -LiteralPath (Join-Path $package "RUNME.txt") -Encoding utf8
+          $archive = Join-Path $env:RUNNER_TEMP "sun-v2-desktop-win-x64.zip"
+          Compress-Archive -Path (Join-Path $package "*") -DestinationPath $archive -Force
+          if (-not (Test-Path -LiteralPath $archive -PathType Leaf)) {
+            throw "Windows desktop package archive was not created."
+          }
+      - name: Upload SUN V2 desktop Windows x64 package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sun-v2-desktop-win-x64-${{ github.sha }}
+          path: ${{ runner.temp }}/sun-v2-desktop-win-x64.zip
+          if-no-files-found: error
+          retention-days: 7
 
   linux-a08-5-determinism:
     name: Linux A08-5 canonical byte/digest regression
@@ -207,7 +245,8 @@ jobs:
           $paths = @(
             "scripts/common.ps1",
             "scripts/compile-fast.ps1",
-            "scripts/project.ps1"
+            "scripts/project.ps1",
+            "SUN-V2/apps/desktop/scripts/run-desktop.ps1"
           )
           foreach ($path in $paths) {
             $tokens = $null
