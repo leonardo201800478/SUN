@@ -290,3 +290,52 @@ ROMs, BIOS e firmware não entram no Git. Caminhos locais e histórico permanece
 ---
 
 **Próxima unidade permitida:** UI-0, começando por inventário completo e estabelecimento do manifesto/build do pacote SUN V2 desktop. Não integrar o runtime antigo e não criar adapter de emulação fictício.
+
+
+## 12. Estado da implementação desktop — 20/12/2026
+
+**Branch de implementação:** `feat/desktop-media-gamepad-20261220`. O código abaixo é uma fatia de host/UI e não altera o estado de nenhum gate de emulação. A aceitação CI e a validação física permanecem condicionais aos checks da PR e ao teste em Windows.
+
+| Fatia | Estado | Entrega / limite |
+|---|---|---|
+| UI-0 — pacote | Implementado; CI pendente | `SUN-V2/apps/desktop`, Slint 1.19.1, manifesto próprio, dependências fixadas e runner Windows |
+| UI-1 — shell | Implementado; CI pendente | MainWindow, MenuBar, Sidebar, TransportBar, StatusBar e páginas com dispatcher central |
+| UI-2 — mídia | Implementado; CI pendente | Abrir/fechar ROM, recentes reabríveis, leitura ZIP sem extração, limites e validação fail-closed |
+| UI-3 — input | Implementado; CI pendente | Teclado remapeável/persistente, reset de padrões, SDL3 gamepad, hotplug e snapshots P1/P2 |
+| UI-4 — adapter SUN V2 | Bloqueado por contrato/runtime | Não conectar ao runtime legado; não criar API fictícia de carregamento ou execução |
+| UI-5 — aceite físico | Pendente | Abrir pacote Windows, testar menus, proporções, fullscreen, ROMs, remapeamento e gamepads reais |
+
+### 12.1 Capacidades implementadas no host
+
+- Menus, página de biblioteca, configurações, controles e diagnóstico têm componentes separados.
+- Menus, botões de página e atalhos encaminham o mesmo identificador de comando; não existem handlers paralelos para uma mesma operação.
+- Ctrl+O abre a seleção de mídia; F11 alterna fullscreen; Escape fecha menu ou cancela captura de tecla.
+- ROM `.sms`/`.bin` é mantida em memória; ZIP é lido sem extração e precisa conter exatamente uma entrada compatível.
+- Limites de segurança do host: ROM expandida 32 MiB, ZIP 64 MiB, 1024 entradas e 128 MiB de expansão declarada. São limites de leitura local, não características do hardware.
+- ZIP com entradas duplicadas/sobrepostas, cabeçalhos inconsistentes, caminho inseguro, criptografia ou múltiplas ROMs candidatas é rejeitado.
+- Histórico recente, proporção, FPS e bindings de teclado são persistidos. Remapeamento rejeita conflitos e reserva Escape/F11; restauração dos padrões está disponível.
+- SDL3 0.23.0 é isolado em `src/gamepad.rs`; polling de host a cada 16 ms, consulta de hotplug, D-pad/eixos analógicos e face buttons South/East. P1 combina teclado e primeiro gamepad; P2 recebe o segundo.
+- SDL3 usa DLL compartilhada gerada no build Windows; a DLL é empacotada junto ao executável como artefato de CI e não é versionada.
+- A superfície aplica proporção de viewport 4:3/1:1/16:9 e possui overlay FPS somente quando houver frame e métrica reais.
+
+### 12.2 Limites de integração
+
+**FACT:** abrir uma ROM apenas valida e mantém os bytes no host. Os snapshots de teclado/gamepad são normalizados no host. O backend SMS ainda não publica uma sessão executável nem uma API de input/frame/PCM apropriada; portanto os snapshots não são enviados ao Scheduler e não avançam ciclos. Os comandos de transporte permanecem desabilitados.
+
+**FACT:** não há saída de vídeo real, áudio PCM, save states, mapper operacional, IRQ runtime ou gameplay nesta entrega. SG-1000 permanece desabilitado.
+
+**OBSERVATION:** o desktop é agora uma aplicação SUN V2 independente do manifesto e dos runtimes V1, com estado de mídia/input separado da apresentação e um dispatcher de comandos único.
+
+**HYPOTHESIS:** o host modular permite validar ergonomia, seleção de mídia e dispositivos físicos antes do runtime, sem contaminar a autoridade temporal. Essa hipótese será avaliada no aceite Windows.
+
+**UNKNOWN:** comportamento de gamepads reais, hotplug em diferentes controladores, captura de teclas em todos os layouts regionais, localização exata da DLL SDL3 no pacote final e comportamento visual em múltiplos DPI/monitores aguardam execução física. A CI de compilação não substitui esse aceite.
+
+### 12.3 Critério de conclusão da interface
+
+A interface host será considerada concluída após:
+1. checks aplicáveis PASS no HEAD exato da PR e pós-merge;
+2. artefato Windows x64 contendo apenas executável, SDL3.dll e documentação, sem ROM/BIOS;
+3. teste físico dos menus, fullscreen, proporções, abertura/fechamento/reabertura de ROM, ZIP, remapeamento, perda de foco, hotplug e P1/P2;
+4. correção dos defeitos encontrados e novo aceite no SHA final.
+
+A conclusão do host **não** promove G1/G2/G3 e não declara o emulador capaz de executar jogos. A integração do runtime continua condicionada aos contratos reais do SUN V2.
