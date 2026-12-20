@@ -193,9 +193,7 @@ impl SmsVdp {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        VDP_SCANLINE_WIDTH, VdpBackgroundScanline, VdpRenderBlockReason, VdpRenderError,
-    };
+    use super::{VDP_SCANLINE_WIDTH, VdpBackgroundScanline, VdpRenderBlockReason, VdpRenderError};
     use crate::{DisplayHeight, SmsVdp, SmsVdpInitialState, VRAM_BYTES};
 
     const NAME_TABLE_BASE: usize = 0x3800;
