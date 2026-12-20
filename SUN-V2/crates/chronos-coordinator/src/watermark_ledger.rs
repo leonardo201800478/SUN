@@ -5,7 +5,7 @@
 //! candidate supplied to this call. It never accepts a caller-supplied digest or
 //! a previously computed preflight report.
 //!
-//! Publication requires the coordinator-verified DeadlinePublish profile and
+//! Publication requires a coordinator-verified profile and
 //! exactly the same participant set as the closure candidate. The production
 //! admission registry and participant-closure issuer remain empty; synthetic
 //! profile and closure issuers exist only under cfg(test). This component does
@@ -236,7 +236,8 @@ mod tests {
     use super::*;
     use crate::{
         CausalScopeDisposition, CausalScopeId, CausalScopeReference, CausalScopeRevision,
-        ClosureEvidenceId, DeadlineRegistration, OwnedDeadline, ParticipantId, SyntheticClosureFixture,
+        ClosureEvidenceId, DeadlineRegistration, OwnedDeadline, ParticipantId,
+        SyntheticClosureFixture,
         TemporalIdentity, WatermarkManifestDefinition, WatermarkManifestDisposition,
         WatermarkManifestVersion, issue_synthetic_closure,
     };
