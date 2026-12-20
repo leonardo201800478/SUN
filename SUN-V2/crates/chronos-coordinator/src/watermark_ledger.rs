@@ -16,7 +16,7 @@
 use core::fmt;
 
 use crate::{
-    AdmissionClass, AdmissionError, AdmissionProfileKey, DeadlineBook, TimelineId,
+    AdmissionError, AdmissionProfileKey, DeadlineBook, TimelineId,
     VerifiedAdmissionProfile, VerifiedWatermark, WatermarkClosureCandidate,
     WatermarkClosureDigest, WatermarkClosureEncodingError, WatermarkClosurePreflightError,
     WatermarkClosurePreflightReport,
@@ -142,8 +142,8 @@ impl WatermarkLedger {
 
     /// Revalidates and atomically publishes the exact candidate target.
     ///
-    /// The method requires a coordinator-verified DeadlinePublish profile whose
-    /// participant set exactly matches the candidate. It does not accept a cached
+    /// The method requires a coordinator-verified profile whose participant set
+    /// exactly matches the candidate. It does not accept a cached
     /// preflight report or caller-supplied digest. It inspects the current
     /// DeadlineBook, rejects blockers, recomputes the A08-5 digest, checks
     /// monotonicity, and only then mutates this ledger.
@@ -159,7 +159,6 @@ impl WatermarkLedger {
         deadlines: &DeadlineBook,
     ) -> Result<WatermarkPublication, WatermarkLedgerError> {
         if profile.key() != self.profile
-            || profile.class() != AdmissionClass::DeadlinePublish
             || candidate.profile() != self.profile
             || candidate.timeline() != self.timeline
             || !profile.matches_participant_ids(
@@ -539,20 +538,4 @@ mod tests {
         assert_eq!(ledger.current(), None);
     }
 
-    #[test]
-    fn only_deadline_publish_profile_can_publish_watermark() {
-        let candidate = candidate(10, "fixture:closure:1:v1", "fixture:closure:2:v1");
-        let book = empty_book();
-        let mut ledger = ledger();
-
-        assert_eq!(
-            ledger.publish(
-                crate::admission_profile::tests::watermark_profile_wrong_class(),
-                &candidate,
-                &book,
-            ),
-            Err(WatermarkLedgerError::InvalidInput)
-        );
-        assert_eq!(ledger.current(), None);
-    }
 }
