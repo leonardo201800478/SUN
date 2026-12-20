@@ -393,9 +393,10 @@ impl SmsMachine {
 
     /// Run the currently integrated SMS CPU/PSG path under CHRONOS.
     ///
-    /// Each successfully completed Z80 T-state advances the PSG by one input
-    /// clock. This 1:1 relationship is an OBSERVATION documented for the SMS
-    /// integrated PSG, not a physical phase/reset claim. The caller supplies the
+    /// Each elapsed Z80 clock cycle advances the PSG by one input clock. A cycle
+    /// reached by CHRONOS is consumed even if an endpoint obligation holds the CPU
+    /// grant; no cycle is consumed when CHRONOS stops before that edge. This 1:1
+    /// relationship is an OBSERVATION, not a physical phase/reset claim. The caller supplies the
     /// complete initial PSG state, including divider phase. VDP clocks, production
     /// I/O, frame/PCM output, mapper and interrupt delivery remain out of scope.
     pub fn run_sms_until<F>(
@@ -579,9 +580,10 @@ impl SmsMachine {
 
     /// Execute one T-state of the currently integrated SMS CPU/PSG path.
     ///
-    /// The PSG receives one input clock only after CHRONOS grants and completes
-    /// the corresponding Z80 T-state. An unresolved Tone-2 noise mode blocks
-    /// before the grant, leaving CPU, PSG and virtual time unchanged.
+    /// The PSG receives one input clock when CHRONOS advances the Z80 clock
+    /// domain to the corresponding edge, including an endpoint edge where the
+    /// CPU grant remains pending. An unresolved Tone-2 noise mode blocks before
+    /// temporal advancement, leaving CPU, PSG and virtual time unchanged.
     pub fn step_sms_tstate(
         &mut self,
         constraints: AdvanceConstraints,
@@ -1061,7 +1063,7 @@ impl SmsMachine {
             .clock()
             .total_cycles()
             .checked_sub(cycles_before)
-            .ok_or(SmsMachineError::PsgClockAdvanceMismatch(0))?;
+            .ok_or(SmsMachineError::PsgClockDomainReversed)?;
         match elapsed {
             0 => Ok(()),
             1 => {
@@ -1251,6 +1253,7 @@ pub enum SmsMachineError {
     MemoryCommit(TransactionError),
     MemoryEffectIdExhausted,
     PsgClock(sun_sms_psg::PsgError),
+    PsgClockDomainReversed,
     PsgClockAdvanceMismatch(u128),
     #[cfg(test)]
     IoAuthorizationContextMismatch,
