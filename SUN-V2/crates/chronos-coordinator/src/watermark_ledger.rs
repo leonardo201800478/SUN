@@ -16,9 +16,9 @@
 use core::fmt;
 
 use crate::{
-    AdmissionError, AdmissionProfileKey, DeadlineBook, TimelineId,
-    VerifiedAdmissionProfile, VerifiedWatermark, WatermarkClosureCandidate,
-    WatermarkClosureDigest, WatermarkClosureEncodingError, WatermarkClosurePreflightError,
+    AdmissionError, AdmissionProfileKey, DeadlineBook, TimelineId, VerifiedAdmissionProfile,
+    VerifiedWatermark, WatermarkClosureCandidate, WatermarkClosureDigest,
+    WatermarkClosureEncodingError, WatermarkClosurePreflightError,
     WatermarkClosurePreflightReport,
 };
 
@@ -233,14 +233,13 @@ impl WatermarkLedger {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sun_chronos_time::MachineTime;
     use crate::{
         CausalScopeDisposition, CausalScopeId, CausalScopeReference, CausalScopeRevision,
         ClosureEvidenceId, DeadlineRegistration, OwnedDeadline, ParticipantId,
-        SyntheticClosureFixture,
-        TemporalIdentity, WatermarkManifestDefinition, WatermarkManifestDisposition,
-        WatermarkManifestVersion, issue_synthetic_closure,
+        SyntheticClosureFixture, TemporalIdentity, WatermarkManifestDefinition,
+        WatermarkManifestDisposition, WatermarkManifestVersion, issue_synthetic_closure,
     };
+    use sun_chronos_time::MachineTime;
 
     fn profile() -> VerifiedAdmissionProfile {
         crate::admission_profile::tests::watermark_profile()
@@ -353,7 +352,10 @@ mod tests {
         );
         assert_eq!(result.watermark().value(), MachineTime::from_ticks(10));
         assert_eq!(result.digest(), expected_digest);
-        assert_eq!(result.watermark().provenance_digest(), *expected_digest.as_bytes());
+        assert_eq!(
+            result.watermark().provenance_digest(),
+            *expected_digest.as_bytes()
+        );
         assert_eq!(ledger.current(), Some(result.watermark()));
         assert_eq!(ledger.current_digest(), Some(expected_digest));
     }
@@ -514,10 +516,8 @@ mod tests {
     fn timeline_mismatch_is_invalid_input_without_mutation() {
         let candidate = candidate(10, "fixture:closure:1:v1", "fixture:closure:2:v1");
         let book = empty_book();
-        let mut ledger = WatermarkLedger::new(
-            profile_key(),
-            TimelineId::new("other.timeline").unwrap(),
-        );
+        let mut ledger =
+            WatermarkLedger::new(profile_key(), TimelineId::new("other.timeline").unwrap());
 
         assert_eq!(
             publish(&mut ledger, &candidate, &book),
@@ -561,5 +561,4 @@ mod tests {
         );
         assert_eq!(ledger.current(), None);
     }
-
 }
