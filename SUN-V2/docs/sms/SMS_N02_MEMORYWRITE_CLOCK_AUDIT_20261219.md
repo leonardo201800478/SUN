@@ -246,6 +246,7 @@ The SMS Power display-timing discussion reports a measured NTSC relationship of 
 - `SmsPsg::advance_input_clocks` preserves the /16 remainder and advances internal PSG ticks. A Tone-2 noise mode classified `BlockUnresolved` stops before mutation.
 - This is the current software integration model and remains an OBSERVATION, not a physical phase/reset claim. The diagnostic `step_tstate` path remains CPU-only.
 - `SmsMachine` does not advance the VDP. `SmsVdp::on_scanline_boundary` remains a caller-owned logical transition; it does not establish a physical H-counter, dot phase, line-start epoch or sub-line ordering.
+- The VDP core now exposes a pure VCounter sequence mapping from an explicit region, display height and display-line index. It is not a live port read and does not establish the current line index or sampling instant.
 - The machine's supplied Z80 `ClockDomain` is not, by itself, a complete multi-device SMS clock profile. No VDP clock domain or cross-device phase/order contract is installed.
 
 ### 8.3 Profile-specific UNKNOWNs retained
@@ -257,7 +258,7 @@ For the Japanese MK-2000 candidate (M4J MAIN 837-6418), the following remain UNK
 - VDP-to-Z80 phase, pixel phase, first line boundary and epoch.
 - Reset alignment of VDP counters, PSG /16 divider and LFSR.
 - Ordering of VDP line/pixel events against CPU bus completion at equal timestamps.
-- H-counter sampling phase, H/V latch timing, scroll latch timing and WAIT interaction.
+- H-counter sampling phase, VCounter read sampling instant, H/V latch timing, scroll latch timing and WAIT interaction. The documented per-line VCounter sequence is mapped as OBSERVATION, but current line/phase remains UNKNOWN.
 - PAL/PAL-M target-board clock profile and YM2413 phase/clock profile.
 - Whether the reported board inventory and software test fixtures correspond to one physical MK-2000 unit.
 
@@ -275,6 +276,7 @@ For the Japanese MK-2000 candidate (M4J MAIN 837-6418), the following remain UNK
 
 - SMS Power, Clock Rate: https://www.smspower.org/Development/ClockRate
 - SMS Power, SN76489 clock/divider model: https://www.smspower.org/Development/SN76489
+- SMS Power, VCounter per-line sequence: https://www.smspower.org/Development/ScanlineCounter
 - SMS Power, SMS Display Timing hardware discussion: https://www.smspower.org/forums/8161-SMSDisplayTiming
 - MAME SMS1 NTSC configuration (secondary emulator corroboration): https://github.com/mamedev/mame/blob/master/src/mame/sega/sms.cpp
 - Current code cross-check: `SUN-V2/crates/sms-machine/src/lib.rs`, `SUN-V2/crates/sms-psg/src/lib.rs`, `SUN-V2/crates/sms-vdp/src/lib.rs`.
