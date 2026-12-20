@@ -147,7 +147,7 @@ mod tests {
     #[test]
     fn keyboard_bindings_are_loaded_from_preferences() {
         let preferences = Preferences::parse(
-            "aspect_ratio=16:9\\nshow_fps=false\\nkey_up=W\\nkey_down=S\\nkey_left=A\\nkey_right=D\\nkey_button_1=J\\nkey_button_2=K\\n",
+            "aspect_ratio=16:9\nshow_fps=false\nkey_up=W\nkey_down=S\nkey_left=A\nkey_right=D\nkey_button_1=J\nkey_button_2=K\n",
         );
         assert_eq!(preferences.aspect_ratio, "16:9");
         assert!(!preferences.show_fps);
