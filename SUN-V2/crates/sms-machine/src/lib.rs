@@ -4927,4 +4927,185 @@ mod tests {
         assert_eq!(machine.vdp().snapshot(), vdp_before);
         assert_eq!(machine.psg().snapshot(), psg_before);
     }
+
+    #[test]
+    fn swl_10_absolute_data_path_runs_through_chronos() {
+        // All absolute data targets are inside explicitly enabled SMS system RAM.
+        // The 1:1 clock is a synthetic fixture ratio, not an SMS hardware profile.
+        let program = vec![
+            0x21, 0x34, 0x12, // LD HL,1234
+            0x22, 0x00, 0xC0, // LD (C000),HL
+            0x2A, 0x00, 0xC0, // LD HL,(C000)
+            0x3A, 0x01, 0xC0, // LD A,(C001)
+            0x32, 0x02, 0xC0, // LD (C002),A
+        ];
+        let mut machine = synthetic_machine_with(program, 0, Z80Registers::default());
+        let vdp_before = machine.vdp().snapshot();
+        let psg_before = machine.psg().snapshot();
+
+        for opcode in [0x21, 0x22, 0x2A, 0x3A, 0x32] {
+            assert_eq!(run_fixture_instruction(&mut machine), opcode);
+        }
+
+        let registers = machine.bridge().cpu().registers();
+        assert_eq!(registers.hl, 0x1234);
+        assert_eq!(registers.a, 0x12);
+        assert_eq!(registers.pc, 0x000F);
+        assert_eq!(registers.r, 5);
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(68));
+        assert_eq!(machine.memory().read(0xC000), BusRead::Driven(0x34));
+        assert_eq!(machine.memory().read(0xC001), BusRead::Driven(0x12));
+        assert_eq!(machine.memory().read(0xC002), BusRead::Driven(0x12));
+
+        let adapter = machine.bridge().adapter().snapshot();
+        assert_eq!(adapter.pending_key, None);
+        assert_eq!(adapter.terminal_through, Some(20));
+        assert_eq!(machine.vdp().snapshot(), vdp_before);
+        assert_eq!(machine.psg().snapshot(), psg_before);
+    }
+
+    #[test]
+    fn swl_10_absolute_word_store_wait_resumes_same_write_once() {
+        let make_machine = || {
+            synthetic_machine_with(
+                vec![0x22, 0x00, 0xC0], // LD (C000),HL
+                0,
+                Z80Registers {
+                    hl: 0x1234,
+                    ..Z80Registers::default()
+                },
+            )
+        };
+
+        let mut uninterrupted = make_machine();
+        assert_eq!(run_fixture_instruction(&mut uninterrupted), 0x22);
+        assert_eq!(uninterrupted.current_time(), MachineTime::from_ticks(16));
+
+        let mut waited = make_machine();
+        let vdp_before = waited.vdp().snapshot();
+        let psg_before = waited.psg().snapshot();
+        waited.begin_instruction().unwrap();
+
+        let mut target_transaction_id = None;
+        let mut wait_asserted = false;
+        let mut wait_released = false;
+        let mut target_commit_boundaries = 0;
+        let mut completed = false;
+
+        for _ in 0..64 {
+            let action = waited.bridge().cpu().next_action().unwrap();
+            let mut asserted_now = false;
+            let wait_input = match action {
+                Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+                    source: WaitSource::Fixture,
+                    asserted: false,
+                }),
+                Z80Action::MemoryRead(pins) if pins.wait_sample => Some(WaitSampleInput {
+                    source: WaitSource::Fixture,
+                    asserted: false,
+                }),
+                Z80Action::MemoryWrite(pins) => {
+                    if pins.address == 0xC000 && pins.commit_boundary {
+                        target_commit_boundaries += 1;
+                    }
+                    if !pins.wait_sample {
+                        None
+                    } else if pins.address != 0xC000 {
+                        Some(WaitSampleInput {
+                            source: WaitSource::Fixture,
+                            asserted: false,
+                        })
+                    } else if let Some(transaction_id) = target_transaction_id {
+                        assert_eq!(transaction_id, pins.transaction_id);
+                        if !wait_released {
+                            wait_released = true;
+                        }
+                        Some(WaitSampleInput {
+                            source: WaitSource::Fixture,
+                            asserted: false,
+                        })
+                    } else {
+                        target_transaction_id = Some(pins.transaction_id);
+                        wait_asserted = true;
+                        asserted_now = true;
+                        Some(WaitSampleInput {
+                            source: WaitSource::Fixture,
+                            asserted: true,
+                        })
+                    }
+                }
+                _ => None,
+            };
+
+            let outcome = waited
+                .step_tstate(
+                    AdvanceConstraints::new(MachineTime::from_ticks(1_000)),
+                    wait_input,
+                )
+                .unwrap();
+
+            if asserted_now {
+                // WAIT must not commit the low byte before the release/sample path.
+                assert_eq!(waited.memory().read(0xC000), BusRead::Driven(0));
+            }
+
+            match outcome {
+                MachineStepOutcome::TStateCompleted { .. } => {}
+                MachineStepOutcome::InstructionBoundary { opcode } => {
+                    assert_eq!(opcode, 0x22);
+                    assert_eq!(waited.acknowledge_instruction_boundary(), Ok(0x22));
+                    completed = true;
+                    break;
+                }
+                other => panic!("absolute HL store stopped unexpectedly: {other:?}"),
+            }
+        }
+
+        assert!(
+            completed,
+            "LD (nn),HL did not reach its instruction boundary"
+        );
+        assert!(wait_asserted);
+        assert!(wait_released);
+        assert!(target_transaction_id.is_some());
+        assert_eq!(target_commit_boundaries, 1);
+        assert_eq!(waited.current_time(), MachineTime::from_ticks(17));
+        assert_eq!(
+            waited.bridge().cpu().registers(),
+            uninterrupted.bridge().cpu().registers()
+        );
+        assert_eq!(
+            waited.bridge().cpu().architectural_state(),
+            uninterrupted.bridge().cpu().architectural_state()
+        );
+        assert_eq!(waited.memory().read(0xC000), BusRead::Driven(0x34));
+        assert_eq!(waited.memory().read(0xC001), BusRead::Driven(0x12));
+        assert_eq!(
+            waited.memory().read(0xC000),
+            uninterrupted.memory().read(0xC000)
+        );
+        assert_eq!(
+            waited.memory().read(0xC001),
+            uninterrupted.memory().read(0xC001)
+        );
+
+        let waited_adapter = waited.bridge().adapter().snapshot();
+        let uninterrupted_adapter = uninterrupted.bridge().adapter().snapshot();
+        assert_eq!(waited_adapter.pending_key, None);
+        assert_eq!(
+            waited_adapter.terminal_through,
+            uninterrupted_adapter.terminal_through
+        );
+        let waited_terminal = waited_adapter.terminal.expect("completed high-byte write");
+        let uninterrupted_terminal = uninterrupted_adapter
+            .terminal
+            .expect("uninterrupted high-byte write");
+        assert_eq!(
+            waited_terminal.descriptor(),
+            uninterrupted_terminal.descriptor()
+        );
+        assert_eq!(waited_terminal.state(), uninterrupted_terminal.state());
+        assert_eq!(waited.vdp().snapshot(), vdp_before);
+        assert_eq!(waited.psg().snapshot(), psg_before);
+    }
 }
