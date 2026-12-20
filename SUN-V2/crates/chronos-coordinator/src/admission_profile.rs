@@ -409,12 +409,11 @@ impl VerifiedAdmissionProfile {
         I: ExactSizeIterator<Item = ParticipantId>,
     {
         participant_ids.len() == self.bindings.len()
-            && participant_ids
-                .all(|participant| {
-                    self.bindings
-                        .iter()
-                        .any(|binding| binding.participant == participant)
-                })
+            && participant_ids.all(|participant| {
+                self.bindings
+                    .iter()
+                    .any(|binding| binding.participant == participant)
+            })
     }
 }
 
