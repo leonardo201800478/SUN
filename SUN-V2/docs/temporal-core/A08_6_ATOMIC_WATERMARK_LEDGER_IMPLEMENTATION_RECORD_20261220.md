@@ -33,7 +33,7 @@ The caller must serialize publication with all causal admissions and participant
 
 ## 3. Tests
 
-Thirteen synthetic unit tests cover:
+Fourteen synthetic unit tests cover:
 
 - absent W remains None;
 - successful first publication and exact digest binding;
@@ -43,7 +43,8 @@ Thirteen synthetic unit tests cover:
 - revalidation of a new deadline obligation at equal W;
 - target regression and precedence of closure blockers over regression;
 - forward advancement;
-- profile revision, contract, timeline and participant-set mismatch rejection.
+- profile revision, contract, timeline and participant-set mismatch rejection;
+- verified profile timeline-conversion mismatch classified as IndeterminateCausalOrder.
 
 All fixtures use the cfg(test)-only synthetic closure issuer. They are not evidence about SMS hardware or production participants.
 
