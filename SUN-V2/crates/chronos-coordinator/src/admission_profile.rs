@@ -389,6 +389,32 @@ impl VerifiedAdmissionProfile {
     pub const fn participant_count(self) -> usize {
         self.bindings.len()
     }
+
+    pub(crate) fn validate_timeline(self, timeline: TimelineId) -> Result<(), AdmissionError> {
+        validate_bindings(self.key, self.bindings)?;
+        for binding in self.bindings {
+            let conversion = binding.clock_conversion.ok_or(AdmissionError::Blocked)?;
+            if conversion.target_timeline != timeline {
+                return Err(AdmissionError::IndeterminateCausalOrder {
+                    owner: binding.participant.get(),
+                    reason: ProgressConversionError::ProfileMismatch,
+                });
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn matches_participant_ids<I>(self, mut participant_ids: I) -> bool
+    where
+        I: ExactSizeIterator<Item = ParticipantId>,
+    {
+        participant_ids.len() == self.bindings.len()
+            && participant_ids.all(|participant| {
+                self.bindings
+                    .iter()
+                    .any(|binding| binding.participant == participant)
+            })
+    }
 }
 
 // Deliberately empty: no reviewed SMS participant sets or exact production
@@ -623,32 +649,15 @@ pub struct VerifiedWatermark {
 }
 
 impl VerifiedWatermark {
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "watermark lifecycle is a subsequent BUS-A08 integration"
-        )
-    )]
     pub(crate) fn new(
         profile: VerifiedAdmissionProfile,
         timeline: TimelineId,
         value: MachineTime,
         provenance_digest: [u8; 32],
     ) -> Result<Self, AdmissionError> {
-        validate_bindings(profile.key, profile.bindings)?;
+        profile.validate_timeline(timeline)?;
         if provenance_digest.iter().all(|byte| *byte == 0) {
             return Err(AdmissionError::InvalidInput);
-        }
-
-        for binding in profile.bindings {
-            let conversion = binding.clock_conversion.ok_or(AdmissionError::Blocked)?;
-            if conversion.target_timeline != timeline {
-                return Err(AdmissionError::IndeterminateCausalOrder {
-                    owner: binding.participant.get(),
-                    reason: ProgressConversionError::ProfileMismatch,
-                });
-            }
         }
 
         Ok(Self {
@@ -897,6 +906,12 @@ pub(crate) fn calculate_verified_admission_frontier(
 }
 
 #[cfg(test)]
+pub(crate) use tests::{
+    watermark_participants, watermark_profile, watermark_profile_single,
+    watermark_profile_wrong_timeline, watermark_timeline,
+};
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -1030,6 +1045,26 @@ mod tests {
             class,
             bindings,
         }
+    }
+
+    pub(crate) fn watermark_profile() -> VerifiedAdmissionProfile {
+        verified_profile_with(BINDINGS_TWO)
+    }
+
+    pub(crate) fn watermark_profile_single() -> VerifiedAdmissionProfile {
+        verified_profile_with(BINDINGS)
+    }
+
+    pub(crate) fn watermark_profile_wrong_timeline() -> VerifiedAdmissionProfile {
+        verified_profile_with_class(AdmissionClass::DeadlineCancel, BINDINGS_TWO_OTHER_TIMELINE)
+    }
+
+    pub(crate) fn watermark_participants() -> [ParticipantId; 2] {
+        [PARTICIPANT, PARTICIPANT_TWO]
+    }
+
+    pub(crate) fn watermark_timeline() -> TimelineId {
+        TIMELINE
     }
 
     fn clock_snapshot(ratio: ClockRatio, end: u128) -> ClockDomainSnapshot {
