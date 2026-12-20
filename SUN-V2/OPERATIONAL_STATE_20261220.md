@@ -1,0 +1,93 @@
+# SUN V2 — Estado operacional consolidado
+
+**Atualizado em:** 2026-12-20
+**Baseline exato de `main`:** `46320d7b106accf15fd7f473ea8d6eac4d09d730`
+**Modelo:** R5 aprovado — Modelo F, execução serial, CHRONOS como autoridade temporal única.
+
+## 1. Merges e validação
+
+### PR #1897 — reconciliação pós-merge
+- Merge SHA: `6a9f1151ceaa30b0f3a45187a85fbd47a38ccdc8`.
+- CI pós-merge #15253 / run `50584688299`: SUCCESS no merge SHA.
+- Atualizou `PROJECT_INSTRUCTIONS.md`, `ROADMAP.md` e `WORK_STATE.md` para refletir PRs #1894–#1896.
+
+### PR #1898 — Z80-T1: caminhos de dados absolutos
+- HEAD final validado: `fe376465d254187fd12ce747f4c679512e06dc25`.
+- Merge por squash: `46320d7b106accf15fd7f473ea8d6eac4d09d730`.
+- CI pré-merge #15256 / run `50585129905`: SUCCESS no HEAD exato.
+- R4 bus adversarial probes #300 / run `50585129897`: SUCCESS.
+- CI pós-merge #15257 / run `50585281383`: SUCCESS no merge SHA exato.
+- Jobs aplicáveis PASS: V2 change-impact classification; Windows Rust workspace (fmt, Clippy, testes e Release); Linux A08-5; documentação; R3 exact-source; quality aggregate. Jobs condicionais SKIPPED não foram contados como PASS.
+
+## 2. Z80-T1 — cobertura integrada
+
+**FACT:** os quatro opcodes abaixo já existiam no `z80-core`; esta fatia não alterou decoder nem semântica:
+- `LD (nn),HL` (0x22)
+- `LD HL,(nn)` (0x2A)
+- `LD A,(nn)` (0x3A)
+- `LD (nn),A` (0x32)
+
+**OBSERVATION:** a PR #1898 adicionou:
+- `swl_10_absolute_data_path_runs_through_chronos`: sequência sintética `LD HL,nn` + os quatro opcodes absolutos, endereços C000–C002 na RAM de sistema SMS habilitada, ordem little-endian, estado CPU/memória, adapter sem request pendente e snapshots VDP/PSG inalterados. Total de 68 T-states no clock sintético 1:1.
+- `swl_10_absolute_word_store_wait_resumes_same_write_once`: WAIT na escrita baixa de `LD (nn),HL`; identidade de transação preservada, memória sem alteração antes da liberação, uma fronteira de commit para C000 e estado final CPU/RAM/terminal igual ao caminho sem WAIT (17T contra 16T).
+- `absolute_data_transfer_requests_round_trip_snapshots`: round-trip de snapshots CPU-local em cada request absoluto pendente para as quatro instruções.
+- Matriz SWL-10 e registros de WORK_STATE/ROADMAP atualizados.
+
+**Limites da evidência:** são testes sintéticos de software. Não representam timing físico, clock profile, microtiming, compatibilidade de ROM comercial, gameplay nem snapshot/replay composto SmsMachine+adapter. Nenhuma ROM/BIOS foi adicionada.
+
+## 3. Estado técnico vigente
+
+### Execução e memória
+- CHRONOS permanece a autoridade temporal única; execução serial.
+- `SmsMachine::step_instruction` e `run_cpu_until` compartilham continuação e retenção de WAIT já integradas.
+- O caminho CPU/CHRONOS pode usar a memória SMS explicitamente habilitada, conforme os testes por workload.
+- Não declarar runtime SMS executável ou gameplay compatibility com base na cobertura sintética.
+
+### I/O, mapper e identidade de hardware
+- Production `IoRead`/`IoWrite` permanecem `BlockUnresolved`.
+- Registries BUS-A07 de produção permanecem vazios.
+- Nove dimensões de `SmsHardwareProfileIdentity` são obrigatórias; máscara de sete dimensões rejeitada.
+- N02 mantém apenas o contrato software-visible aceito; `CompletedIoWriteOperation` não é edge física.
+
+### VDP, PSG e snapshot
+- Cores locais VDP/PSG existem, mas não avançam clocks sob a composição SMS atual.
+- Não inferir clock ratio, fase, epoch, reset semantics, edge ou microtiming.
+- Snapshot VDP é device-local; não equivale a snapshot/replay composto da máquina.
+- Mapper, IRQ runtime, frame/PCM e gameplay não estão habilitados.
+
+## 4. Gates
+
+| Gate | Estado | Nota |
+|---|---|---|
+| G0 | PASS | Governança/arquitetura aprovada. |
+| G1 | DEFERRED | Aguarda runtime SMS executável. |
+| G2 | PARTIAL / OPEN | Cobertura e integração ainda parciais. |
+| G3 | IN PROGRESS | Ainda não há runtime SMS integrado e executável. |
+| G4–G7 | NOT RUN | Não promover por compilação ou testes sintéticos. |
+
+Nenhuma das PRs #1897/#1898 promoveu gate.
+
+## 5. Próxima seleção
+
+**Nenhuma próxima família Z80 está selecionada.** SWL-10 conclui a integração dos caminhos absolutos que já existiam; não é evidência de demanda real por outra família. A matriz SWL é um instrumento de regressão, não um perfil representativo de jogos. A seleção seguinte exige:
+1. workload de software permitido ou trace aceito demonstrando demanda real;
+2. contrato completo de semântica, flags, M-cycles/T-states, operandos, bus actions, WAIT e snapshot;
+3. classificação FACT/OBSERVATION/HYPOTHESIS/UNKNOWN dos boundaries;
+4. integração possível sem I/O, mapper, IRQ ou clocks de dispositivos ainda bloqueados;
+5. slice isolada com testes por subsistema e negativos;
+6. PR serial, checks aplicáveis PASS no HEAD, revisão técnica e CI pós-merge SUCCESS no merge SHA antes da PR seguinte.
+
+ADC/SBC HL,ss permanece sem autorização para retomada. Não selecionar CALL cc/RET cc, RST, HALT, EI/DI, IRQ/NMI ou indexed forms por conveniência. Se faltar qualquer critério, manter NOT SELECTED / BLOCKED.
+
+## 6. Próximos limites de hardware
+
+A evidência física do candidato MK-2000 continua insuficiente: zero dos nove campos de identidade foram aceitos para uma unidade física; silicon revision, clock profile e active BIOS state permanecem UNKNOWN. Não criar `SMS-TIME-001` nem integrar clocks VDP/PSG com parâmetros presumidos. SG-1000 somente após estabilização SMS.
+
+## 7. Vocabulário de evidência
+
+- **FACT:** estado do repositório e contratos documentados dos quatro opcodes já existentes.
+- **OBSERVATION:** resultados dos testes SWL-10 no código integrado.
+- **HYPOTHESIS:** qualquer extrapolação dos fixtures para distribuição de opcodes em jogos — não aceita como demanda.
+- **UNKNOWN:** timing físico, perfil de clock, edge/fase/epoch e compatibilidade geral ainda não demonstrados.
+
+Preservar UNKNOWNs e `BlockUnresolved`; nunca versionar ROMs ou BIOS.
