@@ -12,7 +12,8 @@ mod render;
 pub use palette::{Sms1RgbColor, sms1_cram_color_to_rgb, sms1_cram_palette_to_rgb};
 pub use render::{
     VDP_MODE4_STATIC_FRAME_LINES, VDP_SCANLINE_WIDTH, VdpBackgroundScanline, VdpComposedScanline,
-    VdpMode4StaticFrame, VdpRenderBlockReason, VdpRenderError, VdpSpriteScanline,
+    VdpMode4StaticFrame, VdpRenderBlockReason, VdpRenderError, VdpRgbScanline,
+    VdpRgbStaticFrame, VdpSpriteScanline,
     compose_mode4_scanline,
 };
 
