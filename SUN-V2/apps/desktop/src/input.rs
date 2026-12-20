@@ -100,7 +100,7 @@ fn canonical_key(raw_key: &str) -> Result<String, String> {
         {
             lower.to_ascii_uppercase()
         }
-        _ => return Err("Use uma letra, número, seta, Espaço ou tecla F1–F12.".to_owned()),
+        _ => return Err("Use uma letra, número, seta, Espaço ou tecla F1–F10/F12; F11 é reservado para tela cheia.".to_owned()),
     };
     Ok(canonical)
 }
