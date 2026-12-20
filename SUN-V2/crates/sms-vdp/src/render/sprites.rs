@@ -192,6 +192,11 @@ impl SmsVdp {
             };
             let pattern_row = source_row & 0x07;
 
+            // Fully clipped sprites do not need pattern data to be fetched.
+            if sprite.x >= 256 || sprite.x + sprite_width <= 0 {
+                continue;
+            }
+
             // A planar sprite row is four bytes. Fetch each plane once per
             // sprite row, then expand the eight pixels from those cached bytes.
             // This preserves the pixel result while avoiding 32 VRAM reads and
