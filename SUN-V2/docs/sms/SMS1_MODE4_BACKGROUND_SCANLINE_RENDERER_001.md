@@ -23,7 +23,7 @@ The implementation is intentionally restricted to SMS1 Mode 4 at 192 visible lin
 - R2 selects the name-table base. Its bit 0 masks the high bit of the row address on SMS1, reproducing the documented lower-row mirroring behavior.
 - Name-table entries decode the 9-bit tile index, horizontal/vertical flips, palette select and priority bit.
 - Pattern bytes are addressed as tile index, row and bitplane. SMS1 R3/R4 address-mask behavior is applied separately for planes 0/1 and 2/3.
-- R8 supplies the per-line horizontal scroll. The caller supplies the vertical-scroll value latched for the active display; the renderer does not read live R9 as if it took effect immediately. The 192-line tilemap wraps vertically over 28 rows (224 pixels).
+- R8 supplies the per-line horizontal scroll; the source coordinate is `(x - R8) mod 256`. The leading fine-scroll pixels are backdrop when the R0 left-column mask is enabled. Without that mask, scrolling returns `BlockUnresolved` rather than inventing the invalid left-column fetch behavior. The caller supplies the vertical-scroll value latched for the active display; the renderer does not read live R9 as if it took effect immediately. The 192-line tilemap wraps vertically over 28 rows (224 pixels).
 
 These are source-documented observations, not a claim of independent physical measurement. References: [SMS Power — VDP Registers](https://www.smspower.org/Development/VDPRegisters), [Tilemap](https://www.smspower.org/Development/Tilemap), [Modes](https://www.smspower.org/Development/Modes), [VRAM Memory Map](https://www.smspower.org/Development/VRAMMemoryMap), and [Sprites](https://www.smspower.org/Development/Sprites).
 
