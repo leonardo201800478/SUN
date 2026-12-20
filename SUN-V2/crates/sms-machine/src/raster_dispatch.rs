@@ -7,7 +7,7 @@
 
 use core::fmt;
 
-use sun_chronos_coordinator::{AdvancePlan, LimitSource, TemporalIdentity};
+use sun_chronos_coordinator::{AdvanceConstraints, AdvancePlan, LimitSource, TemporalIdentity};
 use sun_chronos_time::MachineTime;
 use sun_sms_vdp::{DisplayHeight, VdpLineEvent, VdpRegion};
 
