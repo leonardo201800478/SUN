@@ -514,7 +514,10 @@ mod tests {
     fn timeline_mismatch_is_invalid_input_without_mutation() {
         let candidate = candidate(10, "fixture:closure:1:v1", "fixture:closure:2:v1");
         let book = empty_book();
-        let mut ledger = WatermarkLedger::new(profile_key(), TimelineId::new("other.timeline").unwrap());
+        let mut ledger = WatermarkLedger::new(
+            profile_key(),
+            TimelineId::new("other.timeline").unwrap(),
+        );
 
         assert_eq!(
             publish(&mut ledger, &candidate, &book),
