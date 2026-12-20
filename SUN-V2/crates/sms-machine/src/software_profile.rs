@@ -21,7 +21,7 @@ pub enum SmsMarket {
 /// Software compatibility profile. Physical hardware identity is deliberately
 /// kept outside this type and remains subject to the nine-field admission
 /// contract in `device-contracts`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SmsSoftwareProfile {
     id: &'static str,
     revision: u32,
@@ -86,6 +86,7 @@ pub const SMS1_NTSC_JAPAN: SmsSoftwareProfile = SmsSoftwareProfile {
 #[cfg(test)]
 mod tests {
     use super::{SMS1_NTSC_JAPAN, SmsConsoleModel, SmsMarket};
+    use sun_device_contracts::ProfileIdentity;
     use sun_sms_vdp::{DisplayHeight, VdpRegion};
 
     #[test]
@@ -101,16 +102,8 @@ mod tests {
             DisplayHeight::Lines192
         );
         assert_eq!(
-            SMS1_NTSC_JAPAN.profile_identity().map(ProfileIdentityView::id),
+            SMS1_NTSC_JAPAN.profile_identity().map(|identity| identity.id()),
             Some("sms1-ntsc-japan")
         );
-    }
-
-    struct ProfileIdentityView;
-
-    impl ProfileIdentityView {
-        fn id(identity: sun_device_contracts::ProfileIdentity) -> &'static str {
-            identity.id()
-        }
     }
 }
