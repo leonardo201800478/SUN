@@ -304,6 +304,35 @@ impl SmsMachine {
     where
         F: FnMut(Z80Action) -> Option<WaitSampleInput>,
     {
+        let cursor = self
+            .vdp_raster_cursor
+            .ok_or(SmsVdpBoundaryRunError::Raster(
+                VdpRasterDispatchError::NotConfigured,
+            ))?;
+        if boundary.identity() != cursor.identity {
+            return Err(SmsVdpBoundaryRunError::Raster(
+                VdpRasterDispatchError::IdentityMismatch,
+            ));
+        }
+        if boundary.position() != (cursor.frame_index, cursor.next_scanline_index) {
+            return Err(SmsVdpBoundaryRunError::Raster(
+                VdpRasterDispatchError::OutOfOrderBoundary {
+                    expected_frame: cursor.frame_index,
+                    expected_scanline: cursor.next_scanline_index,
+                    actual_frame: boundary.position().0,
+                    actual_scanline: boundary.position().1,
+                },
+            ));
+        }
+        if boundary.at() < self.current_time() {
+            return Err(SmsVdpBoundaryRunError::Raster(
+                VdpRasterDispatchError::BoundaryNotAtCurrentTime {
+                    current: self.current_time(),
+                    boundary: boundary.at(),
+                },
+            ));
+        }
+
         let constraints = AdvanceConstraints::new(safe_horizon).with_external_boundary(
             sun_chronos_coordinator::OwnedBoundary {
                 identity: boundary.identity(),
@@ -340,7 +369,7 @@ mod tests {
         VdpRasterDispatchError,
     };
     use crate::{
-        DeviceModelIdentity, SmsMachine, SmsMachineContext, SmsMachineContextAuthority,
+        DeviceModelIdentity, SmsMachine, SmsMachineContextAuthority,
     };
     use sun_chronos_coordinator::{
         AdvanceConstraints, LimitSource, OwnedBoundary, TemporalIdentity, plan_advance,
