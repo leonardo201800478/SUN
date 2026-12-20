@@ -2,11 +2,13 @@
 >
 > **FACT:** os quatro opcodes absolutos `LD (nn),HL`, `LD HL,(nn)`, `LD A,(nn)` e `LD (nn),A` já existiam no `z80-core`; T1 não reimplementa decoder nem semântica. **OBSERVATION:** testes SMS/CHRONOS usam RAM C000–C002 habilitada; fixture composta = 68 T-states sintéticos; WAIT na escrita baixa preserva transaction ID, não escreve antes da liberação e tem uma fronteira de commit; snapshots CPU-local são round-tripped em cada request absoluto pendente. Não existe snapshot/replay composto SmsMachine. Não é timing físico, clock profile, compatibilidade de jogos nem gameplay.
 >
-> **Limites e gates:** CHRONOS autoridade temporal, execução serial, `BlockUnresolved` e UNKNOWNs preservados. Production I/O segue bloqueado; registries BUS-A07 vazios; VDP/PSG não avançam clocks; mapper/IRQ runtime/frame/PCM/gameplay não habilitados. G0 PASS; G1 DEFERRED; G2 PARTIAL/OPEN; G3 IN PROGRESS; G4–G7 NOT RUN. Nenhum gate promovido.
+> **Limites e gates:** CHRONOS autoridade temporal, execução serial, `BlockUnresolved` e UNKNOWNs preservados. Production I/O segue bloqueado; registries BUS-A07 vazios. VDP não avança clocks; PSG possui avanço digital parcial somente pelo driver explícito `run_sms_until`/`step_sms_tstate`. Mapper/IRQ runtime/frame/PCM/gameplay não habilitados. G0 PASS; G1 DEFERRED; G2 PARTIAL/OPEN; G3 IN PROGRESS; G4–G7 NOT RUN. Nenhum gate promovido.
 >
 > **Próxima seleção:** NOT SELECTED. SWL-10 fecha a integração de caminhos absolutos existentes, não seleciona nova família. Exigir workload de software permitido/trace aceito e contrato completo conforme seção 6 da matriz. Não retomar ADC/SBC HL,ss sem autorização expressa.
 >
 > **PR #1899 — reconciliação final dos cabeçalhos operacionais:** MERGED por squash no SHA `79df4b2811dac77ab87744ab68b69e3617cfa53e`; CI pós-merge #15260 / run `50585757792` SUCCESS no merge SHA. Alteração exclusivamente documental.
+>
+> **PR #1901 — PSG/CHRONOS partial clock path — OPEN:** HEAD `b4e60b710f565eb84939016dee3712fcd575f660`; CI #50629123114 SUCCESS (fmt, Clippy, 481 testes workspace, Release, Linux A08-5, change-impact, docs e R3). `run_sms_until`/`step_sms_tstate` avança o estado digital PSG pelo número de ciclos Z80 efetivamente transcorridos; fase inicial permanece explícita. VDP e I/O de produção seguem bloqueados. Nenhum gate promovido.
 >
 ---
 
