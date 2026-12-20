@@ -53,6 +53,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let weak_window = window.as_weak();
     let command_preferences = Rc::clone(&preferences);
     let command_media = Rc::clone(&current_media);
+    let command_capture = Rc::clone(&capture_action);
     window.on_command_requested(move |raw_command| {
         let Some(window) = weak_window.upgrade() else {
             return;
@@ -109,10 +110,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 };
                 window.set_status_text(message.into());
             }
-            CommandId::OpenLibrary => window.set_current_page("library".into()),
-            CommandId::OpenSettings => window.set_current_page("settings".into()),
-            CommandId::OpenControls => window.set_current_page("controls".into()),
-            CommandId::OpenDiagnostics => window.set_current_page("diagnostics".into()),
+            CommandId::OpenLibrary => navigate_to_page(&window, &command_capture, "library"),
+            CommandId::OpenSettings => navigate_to_page(&window, &command_capture, "settings"),
+            CommandId::OpenControls => navigate_to_page(&window, &command_capture, "controls"),
+            CommandId::OpenDiagnostics => navigate_to_page(&window, &command_capture, "diagnostics"),
         }
     });
 
@@ -127,26 +128,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 &recent_media,
                 PathBuf::from(path.as_str()),
             );
-        }
-    });
-
-    let weak_window = window.as_weak();
-    let page_capture = Rc::clone(&capture_action);
-    window.on_page_requested(move |page| {
-        let capture_cancelled = page_capture.borrow_mut().take().is_some();
-        if let Some(window) = weak_window.upgrade() {
-            if capture_cancelled {
-                window
-                    .set_capture_prompt("Captura cancelada ao sair da página de controles.".into());
-            }
-            let page = match page.as_str() {
-                "library" => "library",
-                "settings" => "settings",
-                "controls" => "controls",
-                "diagnostics" => "diagnostics",
-                _ => "library",
-            };
-            window.set_current_page(page.into());
         }
     });
 
@@ -333,6 +314,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     window.run()?;
     Ok(())
+}
+
+fn navigate_to_page(
+    window: &MainWindow,
+    capture_action: &Rc<RefCell<Option<String>>>,
+    page: &str,
+) {
+    if capture_action.borrow_mut().take().is_some() {
+        window.set_capture_prompt("Captura cancelada ao navegar para outra página.".into());
+    }
+    window.set_current_page(page.into());
 }
 
 fn set_keyboard_labels(window: &MainWindow, bindings: &KeyboardBindings) {
