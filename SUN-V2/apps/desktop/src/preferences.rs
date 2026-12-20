@@ -1,9 +1,4 @@
-use std::{
-    env,
-    fs,
-    io,
-    path::PathBuf,
-};
+use std::{env, fs, io, path::PathBuf};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Preferences {
@@ -81,10 +76,18 @@ impl Preferences {
 
 fn settings_path() -> Option<PathBuf> {
     if let Some(app_data) = env::var_os("APPDATA") {
-        return Some(PathBuf::from(app_data).join("SUN Emulator V2").join("preferences.ini"));
+        return Some(
+            PathBuf::from(app_data)
+                .join("SUN Emulator V2")
+                .join("preferences.ini"),
+        );
     }
     if let Some(config_home) = env::var_os("XDG_CONFIG_HOME") {
-        return Some(PathBuf::from(config_home).join("sun-emulator-v2").join("preferences.ini"));
+        return Some(
+            PathBuf::from(config_home)
+                .join("sun-emulator-v2")
+                .join("preferences.ini"),
+        );
     }
     env::var_os("HOME").map(|home| {
         PathBuf::from(home)
