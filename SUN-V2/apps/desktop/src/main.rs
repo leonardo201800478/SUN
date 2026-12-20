@@ -16,7 +16,7 @@ use std::{
 
 use backend::BackendCapabilities;
 use commands::CommandId;
-use input::InputState;
+use input::{InputState, KeyboardBindings};
 use media::{RomSelection, inspect_rom};
 use preferences::Preferences;
 use rfd::FileDialog;
@@ -35,7 +35,9 @@ slint::include_modules!();
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let window = MainWindow::new()?;
     let preferences = Rc::new(RefCell::new(Preferences::load()));
-    let input = Rc::new(RefCell::new(InputState::default()));
+    let initial_bindings = preferences.borrow().keyboard_bindings.clone();
+    let input = Rc::new(RefCell::new(InputState::with_bindings(initial_bindings.clone())));
+    let capture_action = Rc::new(RefCell::new(None::<String>));
     let current_media = Rc::new(RefCell::new(None::<RomSelection>));
     let backend = BackendCapabilities::unavailable();
 
@@ -46,6 +48,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     window.set_session_ready(backend.sms_session);
     window.set_status_text("Interface pronta. O runtime SMS ainda não está conectado.".into());
     window.set_input_status(input.borrow().status_line().into());
+    set_keyboard_labels(&window, &initial_bindings);
+    window.set_capture_prompt("Selecione uma ação e pressione a nova tecla. Esc cancela.".into());
     window.set_gamepad_status("Inicializando SDL3…".into());
 
     let weak_window = window.as_weak();
@@ -142,9 +146,71 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
 
     let weak_window = window.as_weak();
+    let capture_state = Rc::clone(&capture_action);
+    window.on_capture_key_requested(move |action| {
+        *capture_state.borrow_mut() = Some(action.to_string());
+        if let Some(window) = weak_window.upgrade() {
+            window.set_capture_prompt(
+                format!("Pressione a nova tecla para {action}. Esc cancela.").into(),
+            );
+            window.set_status_text(format!("Aguardando tecla para {action}.").into());
+        }
+    });
+
+    let weak_window = window.as_weak();
     let input_state = Rc::clone(&input);
-    window.on_key_pressed(move |action| {
-        input_state.borrow_mut().set_keyboard(action.as_str(), true);
+    let capture_state = Rc::clone(&capture_action);
+    let key_preferences = Rc::clone(&preferences);
+    window.on_key_pressed(move |raw_key| {
+        let key = raw_key.to_string();
+        if let Some(action) = capture_state.borrow().clone() {
+            if key.eq_ignore_ascii_case("Escape") {
+                *capture_state.borrow_mut() = None;
+                if let Some(window) = weak_window.upgrade() {
+                    window.set_capture_prompt("Captura cancelada. Selecione outra ação para remapear.".into());
+                    window.set_status_text("Remapeamento cancelado.".into());
+                }
+                return;
+            }
+
+            let result = input_state.borrow_mut().rebind(&action, &key);
+            match result {
+                Ok(()) => {
+                    *capture_state.borrow_mut() = None;
+                    let bindings = input_state.borrow().keyboard_bindings().clone();
+                    let mut preferences = key_preferences.borrow_mut();
+                    preferences.keyboard_bindings = bindings.clone();
+                    let save_result = preferences.save();
+
+                    if let Some(window) = weak_window.upgrade() {
+                        set_keyboard_labels(&window, &bindings);
+                        window.set_capture_prompt("Remapeamento salvo. Selecione outra ação para alterar.".into());
+                        window.set_input_status(input_state.borrow().status_line().into());
+                        let status = match save_result {
+                            Ok(()) => format!("{action} agora usa {key}."),
+                            Err(error) => format!("{action} usa {key}, mas a preferência não foi salva: {error}"),
+                        };
+                        window.set_status_text(status.into());
+                    }
+                }
+                Err(error) => {
+                    if let Some(window) = weak_window.upgrade() {
+                        window.set_capture_prompt(format!("{error} Tente outra tecla; Esc cancela.").into());
+                        window.set_status_text(error.into());
+                    }
+                }
+            }
+            return;
+        }
+
+        if key.eq_ignore_ascii_case("Escape") {
+            if let Some(window) = weak_window.upgrade() {
+                window.set_active_menu("none".into());
+            }
+            return;
+        }
+
+        input_state.borrow_mut().set_key(&key, true);
         if let Some(window) = weak_window.upgrade() {
             window.set_input_status(input_state.borrow().status_line().into());
         }
@@ -152,8 +218,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let weak_window = window.as_weak();
     let input_state = Rc::clone(&input);
-    window.on_key_released(move |action| {
-        input_state.borrow_mut().set_keyboard(action.as_str(), false);
+    let capture_state = Rc::clone(&capture_action);
+    window.on_key_released(move |raw_key| {
+        if capture_state.borrow().is_some() {
+            return;
+        }
+        input_state.borrow_mut().set_key(raw_key.as_str(), false);
         if let Some(window) = weak_window.upgrade() {
             window.set_input_status(input_state.borrow().status_line().into());
         }
@@ -161,9 +231,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let weak_window = window.as_weak();
     let focus_input = Rc::clone(&input);
+    let focus_capture = Rc::clone(&capture_action);
     window.on_focus_lost(move || {
         focus_input.borrow_mut().release_keyboard();
+        let was_capturing = focus_capture.borrow_mut().take().is_some();
         if let Some(window) = weak_window.upgrade() {
+            if was_capturing {
+                window.set_capture_prompt("Captura cancelada após perda de foco.".into());
+            }
             window.set_input_status(focus_input.borrow().status_line().into());
         }
     });
@@ -216,6 +291,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     window.run()?;
     Ok(())
+}
+
+fn set_keyboard_labels(window: &MainWindow, bindings: &KeyboardBindings) {
+    window.set_key_up(bindings.up.clone().into());
+    window.set_key_down(bindings.down.clone().into());
+    window.set_key_left(bindings.left.clone().into());
+    window.set_key_right(bindings.right.clone().into());
+    window.set_key_button_1(bindings.button_1.clone().into());
+    window.set_key_button_2(bindings.button_2.clone().into());
 }
 
 fn recent_roms_model(preferences: &Preferences) -> ModelRc<SharedString> {
