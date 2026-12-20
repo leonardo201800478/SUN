@@ -523,6 +523,25 @@ mod tests {
     }
 
     #[test]
+    fn admission_profile_timeline_mismatch_is_indeterminate_and_non_mutating() {
+        let candidate = candidate(10, "fixture:closure:1:v1", "fixture:closure:2:v1");
+        let book = empty_book();
+        let mut ledger = ledger();
+
+        assert!(matches!(
+            ledger.publish(
+                crate::admission_profile::tests::watermark_profile_wrong_timeline(),
+                &candidate,
+                &book,
+            ),
+            Err(WatermarkLedgerError::Admission(
+                AdmissionError::IndeterminateCausalOrder { .. }
+            ))
+        ));
+        assert_eq!(ledger.current(), None);
+    }
+
+    #[test]
     fn admission_profile_participant_set_must_match_candidate() {
         let candidate = candidate(10, "fixture:closure:1:v1", "fixture:closure:2:v1");
         let book = empty_book();
