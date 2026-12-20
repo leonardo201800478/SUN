@@ -1,6 +1,7 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CommandId {
     OpenMedia,
+    CloseMedia,
     Quit,
     CloseMenu,
     SelectSms1,
@@ -26,6 +27,7 @@ impl CommandId {
     pub fn parse(value: &str) -> Option<Self> {
         Some(match value {
             "media.open" => Self::OpenMedia,
+            "media.close" => Self::CloseMedia,
             "app.quit" => Self::Quit,
             "menu.close" => Self::CloseMenu,
             "system.sms1" => Self::SelectSms1,
@@ -57,6 +59,7 @@ mod tests {
     #[test]
     fn command_ids_are_stable_and_unknown_commands_fail_closed() {
         assert_eq!(CommandId::parse("media.open"), Some(CommandId::OpenMedia));
+        assert_eq!(CommandId::parse("media.close"), Some(CommandId::CloseMedia));
         assert_eq!(
             CommandId::parse("session.step-frame"),
             Some(CommandId::StepFrame)
