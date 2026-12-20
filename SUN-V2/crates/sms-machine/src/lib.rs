@@ -4199,8 +4199,7 @@ mod tests {
             0x77, // LD (HL),A
             0x7E, // LD A,(HL)
         ];
-        let make_machine =
-            || synthetic_machine_with(program.clone(), 0, Z80Registers::default());
+        let make_machine = || synthetic_machine_with(program.clone(), 0, Z80Registers::default());
 
         let instruction_waits_supplied = Cell::new(0usize);
         let mut instruction_waits = std::iter::repeat_with(|| {
@@ -4324,7 +4323,10 @@ mod tests {
 
         let assert_equivalent = |left: &SmsMachine, right: &SmsMachine| {
             assert_eq!(left.current_time(), right.current_time());
-            assert_eq!(left.bridge().cpu().snapshot(), right.bridge().cpu().snapshot());
+            assert_eq!(
+                left.bridge().cpu().snapshot(),
+                right.bridge().cpu().snapshot()
+            );
             assert_eq!(
                 left.bridge().adapter().snapshot(),
                 right.bridge().adapter().snapshot()
@@ -4338,7 +4340,10 @@ mod tests {
 
         assert_equivalent(&instruction_driver, &cpu_driver);
         assert_equivalent(&instruction_driver, &partitioned_driver);
-        assert_eq!(instruction_driver.memory().read(0xC000), BusRead::Driven(0x42));
+        assert_eq!(
+            instruction_driver.memory().read(0xC000),
+            BusRead::Driven(0x42)
+        );
         assert_eq!(instruction_driver.bridge().cpu().registers().a, 0x42);
         assert_eq!(instruction_driver.bridge().cpu().registers().hl, 0xC000);
         assert_eq!(instruction_driver.bridge().cpu().registers().pc, 7);
