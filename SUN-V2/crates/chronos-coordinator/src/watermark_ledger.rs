@@ -317,7 +317,10 @@ mod tests {
 
         let result = ledger.publish(&candidate, &book).unwrap();
 
-        assert_eq!(result.disposition(), WatermarkPublicationDisposition::Advanced);
+        assert_eq!(
+            result.disposition(),
+            WatermarkPublicationDisposition::Advanced
+        );
         assert_eq!(result.watermark().target(), MachineTime::from_ticks(10));
         assert_eq!(result.watermark().digest(), expected_digest);
         assert_eq!(ledger.current(), Some(result.watermark()));
@@ -347,7 +350,10 @@ mod tests {
 
         let retry = ledger.publish(&candidate, &book).unwrap();
 
-        assert_eq!(retry.disposition(), WatermarkPublicationDisposition::Idempotent);
+        assert_eq!(
+            retry.disposition(),
+            WatermarkPublicationDisposition::Idempotent
+        );
         assert_eq!(retry.watermark(), first.watermark());
         assert_eq!(ledger.current(), before);
     }
@@ -427,7 +433,10 @@ mod tests {
 
         let next = ledger.publish(&next_candidate, &book).unwrap();
 
-        assert_eq!(next.disposition(), WatermarkPublicationDisposition::Advanced);
+        assert_eq!(
+            next.disposition(),
+            WatermarkPublicationDisposition::Advanced
+        );
         assert_eq!(next.watermark().target(), MachineTime::from_ticks(11));
         assert_eq!(ledger.current(), Some(next.watermark()));
     }
