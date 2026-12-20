@@ -1041,23 +1041,23 @@ mod tests {
         }
     }
 
-    pub(super) fn watermark_profile() -> VerifiedAdmissionProfile {
+    pub(crate) fn watermark_profile() -> VerifiedAdmissionProfile {
         verified_profile_with(BINDINGS_TWO)
     }
 
-    pub(super) fn watermark_profile_single() -> VerifiedAdmissionProfile {
+    pub(crate) fn watermark_profile_single() -> VerifiedAdmissionProfile {
         verified_profile_with(BINDINGS)
     }
 
-    pub(super) fn watermark_profile_wrong_timeline() -> VerifiedAdmissionProfile {
+    pub(crate) fn watermark_profile_wrong_timeline() -> VerifiedAdmissionProfile {
         verified_profile_with_class(AdmissionClass::DeadlineCancel, BINDINGS_TWO_OTHER_TIMELINE)
     }
 
-    pub(super) fn watermark_participants() -> [ParticipantId; 2] {
+    pub(crate) fn watermark_participants() -> [ParticipantId; 2] {
         [PARTICIPANT, PARTICIPANT_TWO]
     }
 
-    pub(super) fn watermark_timeline() -> TimelineId {
+    pub(crate) fn watermark_timeline() -> TimelineId {
         TIMELINE
     }
 
