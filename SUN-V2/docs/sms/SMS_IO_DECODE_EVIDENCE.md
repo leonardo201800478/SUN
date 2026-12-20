@@ -234,3 +234,75 @@ A auditoria de fonte dos três releases independentes foi registrada em [SMS_IO_
 - **Integration gate:** the test-only PSG volume-latch/DATA path is now integrated by PR #1789. It uses one-use fixture tokens with exact profile/device/owner/operation/port binding, applies the six-write N02 subsequence once at the completed-I/O-write operation, and delivers the receipt through `CpuBridgeCompletion`. The rendezvous is internal, not a physical edge. Production `IoRead`/`IoWrite` remain `BlockUnresolved`; BUS-A07 production registry remains empty.
 - **Reads:** VDP data/status reads remain destructive operations and require a separate read-effect plan and per-bit bus-drive policy. They remain `BlockUnresolved`.
 - **Source audit:** see [SMS_IO_PINNED_SOURCE_AUDIT_20261216.md](SMS_IO_PINNED_SOURCE_AUDIT_20261216.md) and [PSG_SMS1_SOURCE_COMMIT_AUDIT_20261216.md](PSG_SMS1_SOURCE_COMMIT_AUDIT_20261216.md).
+
+
+## 14. I/O decode matrix consolidation — 2026-12-20
+
+**Disposition:** the documented software-visible port functions and the provisional SMS1 mirror model are now consolidated below. This closes the *documentation/triage pass* for the currently supported evidence. It does **not** promote the reverse-engineered mirror model to a Sega hardware FACT, close issue #1506, or authorize a production decoder.
+
+### 14.1 Canonical direction matrix
+
+| Decode key A7:A6:A0 | Candidate low-byte family | Canonical port | Read operation | Write operation | Evidence / boundary |
+|---|---|---|---|---|---|
+| `000` | even `$00-$3E` | `$3E` | Readback UNKNOWN / profile-dependent | Memory-enable register | Port purpose and bit meanings FACT from Mark III manual; mirror family OBSERVATION |
+| `001` | odd `$01-$3F` | `$3F` | Readback UNKNOWN / profile-dependent | Controller direction/output/strobe control | Port purpose FACT; full bit-level electrical behavior OBSERVATION/UNKNOWN |
+| `010` | even `$40-$7E` | `$7E` | V counter / vertical gun position | PSG write (alias) | Canonical counter function FACT; mirrored read and PSG write family OBSERVATION |
+| `011` | odd `$41-$7F` | `$7F` | H counter / horizontal gun position | PSG write | Canonical counter function and PSG port FACT; broader write aliases OBSERVATION |
+| `100` | even `$80-$BE` | `$BE` | VDP data-buffer read | VDP data write | Canonical port/direction FACT; address family OBSERVATION |
+| `101` | odd `$81-$BF` | `$BF` | VDP status read (side effects) | VDP command/control write | Canonical port/direction and status acknowledgement FACT; address family OBSERVATION |
+| `110` | even `$C0-$DE` | `$DC` | Controller port A/B input register | No effect reported; exact write decode/gating UNKNOWN | Canonical `$DC` read FACT; family and no-write behavior OBSERVATION |
+| `111` | odd `$C1-$DF` | `$DD` | Controller port B/misc input register | No effect reported; exact write decode/gating UNKNOWN | Canonical `$DD` read FACT; family and no-write behavior OBSERVATION |
+
+The family ranges are the low-byte result of the candidate `low_port & 0xC1` model: A7/A6 select one of four 64-byte regions and A0 separates even/odd functions. The candidate also treats A1-A5 as ignored. The reverse-engineering notes report the high byte as ignored. Both are **OBSERVATION**, not a Sega-published internal logic specification.
+
+The canonical functions above are grounded in Sega's *Software Reference Manual for the SEGA Mark III Console*, Rev. 1, Appendix B (printed pp. 22-25), with VDP details on pp. 12-14 and memory-control bits on p. 19. The mirror model is cross-described by Charles MacDonald's hardware notes and the cited SMS Power discussions. The exhaustive 65,536-address VDP regression proves that SUN's VDP helper follows its selected model; it does not independently prove the physical 315-5216/315-5124 decode.
+
+### 14.2 Directional and profile qualifications
+
+- `$3E`: manual-defined memory-enable bits are FACT for the Mark III software interface: bit 7 external slot, bit 6 cartridge ROM, bit 5 card ROM, bit 4 internal 8K RAM, bit 3 base-unit 8K ROM, bit 2 joystick enable, bits 1-0 don't-care. Reverse-engineered controller-data gating and FM interactions are OBSERVATION and profile-dependent; do not reduce the register to a universal controller-enable flag.
+- `$3F`: FACT is limited to controller direction control and Sports Pad strobe use described by the manual. The detailed TH/TR bit assignment and Japanese/domestic versus export readback differences are OBSERVATION from Charles MacDonald's notes/SMS Power reports. Exact behavior by board and I/O ASIC revision remains unclosed.
+- `$7E/$7F`: read direction is counter/gun-position input; write direction is PSG. The cross-corroborated SMS1 write alias family is `$40-$7F`, but the Bus Signals equation remains a contradictory source record under its published notation. Keep the equation discrepancy explicit; do not turn the preferred OBSERVATION into a physical decode FACT.
+- `$BE/$BF`: data/control direction is unambiguous in the Sega manual. Status reads acknowledge/clear VDP interrupt state and reset the two-byte command phase; data reads/writes also cancel the pending control-byte phase according to the Control Port documentation. These are destructive state transitions, not passive peeks.
+- `$DC/$DD`: the manual documents controller reads and their relationship with `$3F`. The 315-5216 reports add controller-data gating and regional TH behavior, but exact per-bit ownership and all write-side behavior remain profile-specific.
+- FM `$F0-$F2`: do not add as ordinary rows to the generic decoder. The reported YM2413 decode overlaps the candidate `$C0-$DF` controller region and depends on additional address/profile gating, including reported `$3E` bit-2 behavior. This remains OBSERVATION/HYPOTHESIS pending identified-profile evidence; YM2413 integration is out of scope.
+
+### 14.3 Electrical bus ownership matrix
+
+| Read source | Software-visible data meaning | Semantic knowledge | Electrical drive mask | Undriven-bit resolution |
+|---|---|---|---|---|
+| `$3E/$3F` | Register readback | UNKNOWN / profile-dependent | UNKNOWN | UNKNOWN |
+| `$7E` family | V counter / vertical gun position | Function documented; full bit encoding/profile behavior not fully established here | UNKNOWN | UNKNOWN |
+| `$7F` family | H counter / horizontal gun position | Function documented; full bit encoding/profile behavior not fully established here | UNKNOWN | UNKNOWN |
+| `$BE` family | VDP data buffer | 8-bit data operation documented | UNKNOWN | UNKNOWN |
+| `$BF` family | VDP status | Bits 7/6/5 have documented semantic meanings; bits 4-0 are X/unspecified | UNKNOWN for every bit | UNKNOWN |
+| `$DC/$DD` family | Controller input registers | Port-level function documented; exact profile/line mapping incomplete | UNKNOWN per bit | UNKNOWN |
+
+**Important distinction:** VDP `known_mask = 0xE0` is a semantic mask for documented status flags, not an electrical drive mask. The manual's X bits and reverse-engineered “garbage” wording do not prove tri-state behavior, pull-ups, keepers, contention, or open-bus values. No row above authorizes filling undriven bits with `0xFF`, zero, or a value borrowed from one emulator.
+
+### 14.4 What is closed, and what remains blocked
+
+| Work package | Result at this checkpoint |
+|---|---|
+| Canonical documented ports and read/write asymmetry | **DOCUMENTED** for the Mark III software-visible interface |
+| Provisional A7/A6/A0 mirror families and high-byte behavior | **OBSERVATION CONSOLIDATED**; not hardware FACT |
+| Legacy 2000 mirror-thread transposed row | **RECONCILED**; row labels are transposed, while its parenthetical examples agree with the canonical even=data / odd=control mapping |
+| `$3E/$3F` detailed controller and regional behavior | **PARTIAL**; board/profile-specific behavior remains UNKNOWN |
+| `$7E/$7F` counter/PSG direction | **DOCUMENTED + OBSERVATION**; PSG Bus Signals equation discrepancy remains unresolved |
+| `$BE/$BF` command/data/status software effects | **DOCUMENTED**; five N02 VDP fixtures passed against pinned ares/Mesen2 references, but not exhaustive read semantics |
+| FM `$F0-$F2` overlap | **UNKNOWN / profile-dependent** |
+| Per-bit bus ownership, drive masks and bus hold/resolution | **UNKNOWN** |
+| Physical VDP/PSG acceptance edge, pulse width and setup/hold | **UNKNOWN** |
+| Production decoder and production I/O registry | **BLOCKED**; production `IoRead`/`IoWrite` remain `BlockUnresolved` |
+
+The pinned source audit dated 2026-12-16 is the bounded software differential record: Gearsystem 3.9.27, ares v148 and Mesen2 2.1.1. The five VDP fixtures passed 30/30 expected software-visible results across ares/Mesen2 (three cold starts per reference); the PSG Tone-0 volume-latch/DATA sequence passed 12/12 in Gearsystem and Mesen2 and 6/12 in ares, with the ares DATA-continuation divergence explained by its pinned generic writer. These results are OBSERVATION for those exact scenarios, not a vote on silicon timing or a complete I/O oracle. Do not repeat those differentials without a new discriminating scenario.
+
+### 14.5 Required disposition for implementation
+
+1. Keep the candidate mirror table as a research/compatibility model only; do not create a general production decoder from it.
+2. Keep production `IoRead` and `IoWrite` as `BlockUnresolved`; the BUS-A07 production registry remains empty.
+3. The R4/N02 `CompletedIoWriteOperation` acceptance boundary applies only to the five named VDP fixtures and the exact PSG Tone-0 volume-latch/DATA 12T sequence. It is not a physical latch edge and must not be generalized to other ports, registers, profiles or reads.
+4. Keep VDP data/status reads blocked until destructive read effects, status flag combinations and electrical per-bit drive/resolution are specified.
+5. Do not infer a VDP slot, T-state, T3, `/WR` edge, clock phase, setup/hold or sub-T-state from emulator implementation differences or the manual's 16/29T access interval.
+6. Do not enable FM, controller, PSG-general or VDP-general production I/O in this documentation increment.
+
+**Issue #1506 remains OPEN.** This update closes the evidence-ledger consolidation for the current software-visible port map, not the remaining hardware/profile questions or the production integration gate.
