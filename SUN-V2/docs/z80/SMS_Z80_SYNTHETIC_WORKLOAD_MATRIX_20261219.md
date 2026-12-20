@@ -1,7 +1,7 @@
 # SUN V2 — SMS Z80 deterministic synthetic workload and coverage matrix
 
-**Status:** COVERAGE MATRIX UPDATE — Z80-T1 adds tests for existing absolute data opcodes; no new opcode semantics, hardware behavior, or production I/O authorization.
-**Baseline:** `main` at `6a9f1151ceaa30b0f3a45187a85fbd47a38ccdc8` before the Z80-T1 branch.
+**Status:** CURRENT COVERAGE MATRIX — SWL-10/Z80-T1 is integrated; no new opcode semantics, hardware behavior, or production I/O authorization.
+**Baseline:** `main` after PR #1898, merge SHA `46320d7b106accf15fd7f473ea8d6eac4d09d730`.
 **Purpose:** define a deterministic, ROM-free workload for regression and coverage analysis of the currently implemented SMS CPU path. This document does not select or authorize the next Z80 implementation slice.
 
 ## 1. Scope and non-goals
@@ -28,7 +28,7 @@ Each statement in this matrix uses the project vocabulary:
 
 A software boundary such as a sample/commit point is not automatically a physical pin edge. Nominal instruction T-states do not include externally asserted WAIT extension unless explicitly stated.
 
-## 3. Existing implementation inventory at the baseline
+## 3. Existing implementation inventory at the current baseline
 
 The following inventory is grounded in the current `z80-core` tests, `sms-machine` integration tests, and the current operational state. “Core” means CPU-level tests; “SMS integration” means a test explicitly drives the machine/CHRONOS path. It does not imply a complete Z80 or executable SMS runtime.
 
