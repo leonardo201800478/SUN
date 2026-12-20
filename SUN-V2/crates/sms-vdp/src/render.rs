@@ -335,6 +335,25 @@ mod tests {
     }
 
     #[test]
+    fn fine_scroll_leading_pixels_are_backdrop_when_left_column_is_masked() {
+        let mut state = initial_state();
+        state.registers[0] |= 0x20;
+        state.registers[7] = 2;
+        state.registers[8] = 1;
+        set_name_entry(&mut state, 0, 0, 0);
+        set_pattern_byte(&mut state, 0, 0, 0, 0x01);
+
+        let line = render(state, 0, 0);
+
+        for x in 0..8 {
+            assert_eq!(line.palette_indices[x], 18);
+            assert!(line.backdrop[x]);
+        }
+        assert_eq!(line.palette_indices[8], 1);
+        assert!(!line.backdrop[8]);
+    }
+
+    #[test]
     fn blocks_horizontal_scroll_when_left_column_artifact_is_not_hidden() {
         let mut state = initial_state();
         state.registers[8] = 1;
