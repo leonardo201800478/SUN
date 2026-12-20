@@ -36,6 +36,12 @@ impl KeyboardBindings {
         }
     }
 
+    pub fn set_from_config(&mut self, action: &str, raw_key: &str) {
+        if self.set(action, raw_key).is_err() {
+            *self = Self::default();
+        }
+    }
+
     pub fn set(&mut self, action: &str, raw_key: &str) -> Result<(), String> {
         let key = canonical_key(raw_key)?;
         for other_action in ["up", "down", "left", "right", "button1", "button2"] {
@@ -69,7 +75,9 @@ fn canonical_key(raw_key: &str) -> Result<String, String> {
     };
     if trimmed.is_empty()
         || trimmed.len() > 24
-        || trimmed.contains(['\n', '\r', '='])
+        || trimmed.contains('\n')
+        || trimmed.contains('\r')
+        || trimmed.contains('=')
     {
         return Err("Tecla inválida para remapeamento.".to_owned());
     }
@@ -85,6 +93,7 @@ fn canonical_key(raw_key: &str) -> Result<String, String> {
             lower.to_ascii_uppercase()
         }
         _ if lower.starts_with('f')
+            && lower != "f11"
             && lower[1..]
                 .parse::<u8>()
                 .is_ok_and(|number| (1..=12).contains(&number)) =>
