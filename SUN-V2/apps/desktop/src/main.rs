@@ -273,10 +273,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let weak_window = window.as_weak();
     let focus_input = Rc::clone(&input);
+    let focus_capture = Rc::clone(&capture_action);
     window.on_focus_lost(move || {
         focus_input.borrow_mut().release_keyboard();
+        let capture_cancelled = focus_capture.borrow_mut().take().is_some();
         if let Some(window) = weak_window.upgrade() {
             window.set_input_status(focus_input.borrow().status_line().into());
+            if capture_cancelled {
+                window.set_capture_prompt(
+                    "Captura cancelada porque a janela perdeu o foco.".into(),
+                );
+                window.set_status_text("Remapeamento cancelado: janela perdeu o foco.".into());
+            }
         }
     });
 
