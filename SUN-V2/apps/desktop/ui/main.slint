@@ -26,6 +26,13 @@ export component MainWindow inherits Window {
     in-out property <string> gamepad-status: "Inicializando SDL3…";
     in-out property <string> fps-text: "FPS --";
     in-out property <[string]> recent-roms: [];
+    in-out property <string> key-up: "ArrowUp";
+    in-out property <string> key-down: "ArrowDown";
+    in-out property <string> key-left: "ArrowLeft";
+    in-out property <string> key-right: "ArrowRight";
+    in-out property <string> key-button-1: "Z";
+    in-out property <string> key-button-2: "X";
+    in-out property <string> capture-prompt: "Selecione uma ação para remapear.";
     in-out property <string> aspect-ratio: "4:3";
     in-out property <string> selected-system: "Master System · SMS1";
     in-out property <bool> show-fps: true;
@@ -38,6 +45,7 @@ export component MainWindow inherits Window {
     callback command-requested(string);
     callback page-requested(string);
     callback recent-rom-selected(string);
+    callback capture-key-requested(string);
     callback key-pressed(string);
     callback key-released(string);
     callback focus-lost();
@@ -46,37 +54,55 @@ export component MainWindow inherits Window {
         width: 100%;
         height: 100%;
         key-pressed(event) => {
-            if (event.text == Key.UpArrow) { root.key-pressed("up"); accept; }
-            else if (event.text == Key.DownArrow) { root.key-pressed("down"); accept; }
-            else if (event.text == Key.LeftArrow) { root.key-pressed("left"); accept; }
-            else if (event.text == Key.RightArrow) { root.key-pressed("right"); accept; }
-            else if (event.text == Key.Z) { root.key-pressed("button1"); accept; }
-            else if (event.text == Key.X) { root.key-pressed("button2"); accept; }
-            else { reject; }
+            if (event.modifiers.control && event.text == Key.O) {
+                root.command-requested("media.open");
+                accept;
+            } else if (event.text == Key.Escape) {
+                root.key-pressed("Escape");
+                accept;
+            } else if (event.text == Key.F11) {
+                root.command-requested("view.fullscreen");
+                accept;
+            } else if (event.text == Key.UpArrow) {
+                root.key-pressed("ArrowUp");
+                accept;
+            } else if (event.text == Key.DownArrow) {
+                root.key-pressed("ArrowDown");
+                accept;
+            } else if (event.text == Key.LeftArrow) {
+                root.key-pressed("ArrowLeft");
+                accept;
+            } else if (event.text == Key.RightArrow) {
+                root.key-pressed("ArrowRight");
+                accept;
+            } else if (event.text != "" && !event.modifiers.control && !event.modifiers.alt && !event.modifiers.meta) {
+                root.key-pressed(event.text);
+                accept;
+            } else {
+                reject;
+            }
         }
         key-released(event) => {
-            if (event.text == Key.UpArrow) { root.key-released("up"); accept; }
-            else if (event.text == Key.DownArrow) { root.key-released("down"); accept; }
-            else if (event.text == Key.LeftArrow) { root.key-released("left"); accept; }
-            else if (event.text == Key.RightArrow) { root.key-released("right"); accept; }
-            else if (event.text == Key.Z) { root.key-released("button1"); accept; }
-            else if (event.text == Key.X) { root.key-released("button2"); accept; }
-            else { reject; }
+            if (event.text == Key.UpArrow) {
+                root.key-released("ArrowUp");
+                accept;
+            } else if (event.text == Key.DownArrow) {
+                root.key-released("ArrowDown");
+                accept;
+            } else if (event.text == Key.LeftArrow) {
+                root.key-released("ArrowLeft");
+                accept;
+            } else if (event.text == Key.RightArrow) {
+                root.key-released("ArrowRight");
+                accept;
+            } else if (event.text != "" && !event.modifiers.control && !event.modifiers.alt && !event.modifiers.meta) {
+                root.key-released(event.text);
+                accept;
+            } else {
+                reject;
+            }
         }
         focus-lost(_reason) => { root.focus-lost(); }
-
-        KeyBinding {
-            keys: @keys(F11);
-            activated => { root.command-requested("view.fullscreen"); }
-        }
-        KeyBinding {
-            keys: @keys(Ctrl+O);
-            activated => { root.command-requested("media.open"); }
-        }
-        KeyBinding {
-            keys: @keys(Escape);
-            activated => { root.command-requested("menu.close"); }
-        }
 
         VerticalLayout {
             width: 100%;
