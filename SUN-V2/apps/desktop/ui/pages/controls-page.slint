@@ -11,6 +11,7 @@ export component ControlsPage inherits Rectangle {
     in property <string> key-button-2: "X";
     in property <string> capture-prompt: "Selecione uma ação para remapear.";
     callback capture-key-requested(string);
+    callback restore-keyboard-defaults-requested();
     background: transparent;
 
     VerticalLayout {
@@ -60,7 +61,10 @@ export component ControlsPage inherits Rectangle {
                 }
                 Rectangle { height: 1px; background: #2a3948; }
                 Text { text: root.capture-prompt; color: #e7b66d; font-size: 11px; wrap: word-wrap; }
-                Text { text: "Snapshot combinado: " + root.input-status; color: #a8b7c5; wrap: word-wrap; }
+                HorizontalLayout {
+                    Text { text: "Snapshot combinado: " + root.input-status; color: #a8b7c5; wrap: word-wrap; horizontal-stretch: 1; }
+                    Button { text: "Restaurar padrões"; clicked => { root.restore-keyboard-defaults-requested(); } }
+                }
             }
         }
 
