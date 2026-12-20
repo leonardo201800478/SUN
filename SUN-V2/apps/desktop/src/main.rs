@@ -115,7 +115,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             CommandId::OpenControls => navigate_to_page(&window, &command_capture, "controls"),
             CommandId::OpenDiagnostics => {
                 navigate_to_page(&window, &command_capture, "diagnostics")
-            },
+            }
         }
     });
 
