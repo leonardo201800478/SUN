@@ -1,7 +1,7 @@
 # SUN V2 — Estado operacional consolidado
 
 **Atualizado em:** 2026-12-20
-**HEAD atual de `main` após PR #1903:** `a80212e7540c6bcd86ee596c33898b92b3590d3a`
+**HEAD atual de `main` após PR #1904:** `4f3ef234c05038fcb9df8c52fe6295b6f4e27a06`
 **Baseline de código integrado pela PR #1898:** `46320d7b106accf15fd7f473ea8d6eac4d09d730`
 **Modelo:** R5 aprovado — Modelo F, execução serial, CHRONOS como autoridade temporal única.
 
@@ -40,6 +40,14 @@
 - VScroll já latched é fornecido explicitamente; o renderer não avança clocks nem modifica VDP/snapshot/status. Output é CRAM index, não RGB.
 - Sprites, composição, raster timing, writes mid-scanline, H/V counters, frame publication e gameplay permanecem fora desta PR. Nenhum gate foi promovido.
 
+### PR #1904 — SMS1 Mode 4 sprite scanline renderer (MERGED)
+- PR HEAD: `d9c127186a41f698b3433429c4c17f8c4017fa09`; squash merge SHA: `4f3ef234c05038fcb9df8c52fe6295b6f4e27a06`.
+- CI pré-merge #15305 / run `50636803215` SUCCESS no HEAD exato; CI pós-merge #15306 / run `50637002665` SUCCESS no merge SHA exato.
+- fmt, Clippy `-D warnings`, testes workspace, Release, Linux A08-5, V2 change-impact, higiene documental, R3 exact-source e quality aggregate PASS. Jobs condicionais SKIPPED não foram contados como PASS.
+- Adiciona renderer puro de sprites SMS1 Mode 4/192 linhas e compositor com o background; 16 testes sintéticos cobrem 8x8/8x16, transparência, prioridade SAT, collision/overflow, terminador/wrap Y, shift/mask, R5/R6, zoom e composição.
+- Retorna flags collision/overflow e palette indices sem mutar status, snapshot ou tempo. Não implementa avaliação temporal do próximo scanline, fetch phases, H/V timing, writes mid-scanline, frame, RGB, I/O ou gameplay.
+- Nenhum gate foi promovido. G0 PASS; G1 DEFERRED; G2 PARTIAL/OPEN; G3 IN PROGRESS; G4–G7 NOT RUN.
+
 ## 2. Z80-T1 — cobertura integrada
 
 **FACT:** os quatro opcodes abaixo já existiam no `z80-core`; esta fatia não alterou decoder nem semântica:
@@ -71,7 +79,7 @@
 - N02 mantém apenas o contrato software-visible aceito; `CompletedIoWriteOperation` não é edge física.
 
 ### VDP, PSG e snapshot
-- O VDP possui renderer puro de background SMS1 Mode 4/192 linhas, sem avanço de clocks sob CHRONOS; sprite evaluation/composição e raster timing permanecem fora da integração.
+- O VDP possui renderers puros de background e sprites SMS1 Mode 4/192 linhas, com compositor por scanline, sem avanço de clocks sob CHRONOS; avaliação temporal do próximo scanline, raster timing, H/V counters e writes mid-scanline permanecem UNKNOWN/não implementados.
 - O PSG possui avanço digital parcial somente pelo caminho explícito `step_sms_tstate`/`run_sms_until`, um input clock por ciclo Z80 efetivamente transcorrido. A relação 1:1 é OBSERVATION; frequência regional, reset físico e fase inicial não são inferidos.
 - `step_tstate`/`run_cpu_until` permanecem drivers CPU-only; o caminho PSG integrado não habilita writes de produção.
 - `BlockUnresolved` permanece para Tone-2-derived noise e para production IoRead/IoWrite; a ordem write-versus-PSG-clock continua UNKNOWN.
