@@ -2,6 +2,7 @@ import { MenuBar } from "components/menu-bar.slint";
 import { Sidebar } from "components/sidebar.slint";
 import { TransportBar } from "components/transport-bar.slint";
 import { StatusBar } from "components/status-bar.slint";
+
 import { LibraryPage } from "pages/library-page.slint";
 import { SettingsPage } from "pages/settings-page.slint";
 import { ControlsPage } from "pages/controls-page.slint";
@@ -26,6 +27,8 @@ export component MainWindow inherits Window {
     in-out property <string> selected-system: "Master System · SMS1";
     in-out property <bool> show-fps: true;
     in-out property <bool> has-media: false;
+    in-out property <image> frame-image;
+    in-out property <bool> has-frame: false;
     in-out property <bool> session-ready: false;
     in-out property <string> active-menu: "none";
 
@@ -104,6 +107,8 @@ export component MainWindow inherits Window {
                         recent-roms-text: root.recent-roms-text;
                         backend-status: root.backend-status;
                         has-media: root.has-media;
+                        frame-image: root.frame-image;
+                        has-frame: root.has-frame;
                         aspect-ratio: root.aspect-ratio;
                         command-requested(command) => { root.command-requested(command); }
                     }
