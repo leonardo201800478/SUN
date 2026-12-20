@@ -118,12 +118,62 @@ fn read_gamepad(gamepad: &Gamepad) -> ControllerSnapshot {
         0
     };
 
+    normalize_gamepad_state(
+        [
+            gamepad.button(Button::DPadUp),
+            gamepad.button(Button::DPadDown),
+            gamepad.button(Button::DPadLeft),
+            gamepad.button(Button::DPadRight),
+        ],
+        axis_x,
+        axis_y,
+        gamepad.button(Button::South),
+        gamepad.button(Button::East),
+    )
+}
+
+fn normalize_gamepad_state(
+    dpad: [bool; 4],
+    axis_x: i16,
+    axis_y: i16,
+    south: bool,
+    east: bool,
+) -> ControllerSnapshot {
     ControllerSnapshot {
-        up: gamepad.button(Button::DPadUp) || axis_y < -STICK_DEADZONE,
-        down: gamepad.button(Button::DPadDown) || axis_y > STICK_DEADZONE,
-        left: gamepad.button(Button::DPadLeft) || axis_x < -STICK_DEADZONE,
-        right: gamepad.button(Button::DPadRight) || axis_x > STICK_DEADZONE,
-        button_1: gamepad.button(Button::South),
-        button_2: gamepad.button(Button::East),
+        up: dpad[0] || axis_y < -STICK_DEADZONE,
+        down: dpad[1] || axis_y > STICK_DEADZONE,
+        left: dpad[2] || axis_x < -STICK_DEADZONE,
+        right: dpad[3] || axis_x > STICK_DEADZONE,
+        button_1: south,
+        button_2: east,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{STICK_DEADZONE, normalize_gamepad_state};
+    use crate::input::ControllerSnapshot;
+
+    #[test]
+    fn dpad_and_face_buttons_map_to_sms_controls() {
+        assert_eq!(
+            normalize_gamepad_state([true, false, true, false], 0, 0, true, false),
+            ControllerSnapshot {
+                up: true,
+                left: true,
+                button_1: true,
+                ..ControllerSnapshot::default()
+            }
+        );
+    }
+
+    #[test]
+    fn analog_stick_uses_host_deadzone() {
+        let inside = normalize_gamepad_state([false; 4], STICK_DEADZONE, -STICK_DEADZONE, false, false);
+        assert_eq!(inside, ControllerSnapshot::default());
+
+        let outside = normalize_gamepad_state([false; 4], STICK_DEADZONE + 1, -STICK_DEADZONE - 1, false, false);
+        assert!(outside.right);
+        assert!(outside.up);
     }
 }
