@@ -5,11 +5,7 @@ use std::{
     sync::Arc,
 };
 
-use zip::{
-    CompressionMethod,
-    ZipArchive,
-    write::{SimpleFileOptions, ZipWriter},
-};
+use zip::ZipArchive;
 
 const MAX_ROM_BYTES: u64 = 32 * 1024 * 1024;
 const MAX_ARCHIVE_BYTES: u64 = 64 * 1024 * 1024;
@@ -91,6 +87,12 @@ pub fn inspect_rom(path: &Path) -> Result<RomSelection, MediaError> {
         .and_then(|value| value.to_str())
         .map(str::to_ascii_lowercase);
 
+    let media_kind = match extension.as_deref() {
+        Some("sms" | "bin") => "raw",
+        Some("zip") => "zip",
+        _ => return Err(MediaError::UnsupportedExtension),
+    };
+
     let file = File::open(path).map_err(|error| MediaError::Metadata(error.to_string()))?;
     let metadata = file
         .metadata()
@@ -103,9 +105,9 @@ pub fn inspect_rom(path: &Path) -> Result<RomSelection, MediaError> {
         return Err(MediaError::EmptyFile);
     }
 
-    let bytes = match extension.as_deref() {
-        Some("sms" | "bin") => read_raw_rom(file, metadata.len())?,
-        Some("zip") => {
+    let bytes = match media_kind {
+        "raw" => read_raw_rom(file, metadata.len())?,
+        "zip" => {
             if metadata.len() > MAX_ARCHIVE_BYTES {
                 return Err(MediaError::ArchiveTooLarge);
             }
@@ -233,7 +235,10 @@ fn read_zip_rom<R: Read + Seek>(reader: R) -> Result<Arc<[u8]>, MediaError> {
 }
 
 fn is_supported_rom_name(name: &str) -> bool {
-    let file_name = name.rsplit(['/', '\\']).next().unwrap_or(name);
+    let file_name = name
+        .rsplit(|character| character == '/' || character == '\\')
+        .next()
+        .unwrap_or(name);
     file_name
         .rsplit_once('.')
         .map(|(_, extension)| {
@@ -255,7 +260,7 @@ mod tests {
             .compression_method(CompressionMethod::Deflated);
 
         for (name, bytes) in entries {
-            writer.start_file(*name, options).unwrap();
+            writer.start_file(*name, options.clone()).unwrap();
             writer.write_all(bytes).unwrap();
         }
 
