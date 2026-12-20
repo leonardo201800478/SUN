@@ -83,12 +83,12 @@ impl WatermarkPublication {
 }
 
 /// Failure while validating or committing a BUS-A08 watermark.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WatermarkLedgerError {
     /// Candidate profile or timeline does not match this ledger's fixed scope.
     InvalidInput,
     /// The current A08-4 preflight reports one or more blocking deadlines.
-    Blocked,
+    Blocked(WatermarkClosurePreflightReport),
     /// The requested target regresses the already published watermark.
     InvariantViolation,
     /// The current deadline lifecycle could not be inspected.
@@ -101,7 +101,7 @@ impl fmt::Display for WatermarkLedgerError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidInput => f.write_str("watermark candidate does not match ledger scope"),
-            Self::Blocked => f.write_str("watermark closure preflight is blocked"),
+            Self::Blocked(_) => f.write_str("watermark closure preflight is blocked"),
             Self::InvariantViolation => f.write_str("watermark target regresses the ledger"),
             Self::Preflight(error) => write!(f, "watermark preflight failed: {error}"),
             Self::Encoding(error) => write!(f, "watermark digest failed: {error}"),
@@ -169,7 +169,7 @@ impl WatermarkLedger {
         let report = WatermarkClosurePreflightReport::inspect(candidate, deadlines)
             .map_err(WatermarkLedgerError::Preflight)?;
         if report.has_deadline_blockers() {
-            return Err(WatermarkLedgerError::Blocked);
+            return Err(WatermarkLedgerError::Blocked(report));
         }
 
         // Recompute A08-5 from the exact candidate and the report just obtained.
@@ -330,10 +330,10 @@ mod tests {
         publish_deadline(&mut book, 7, 10);
         let mut ledger = ledger();
 
-        assert_eq!(
+        assert!(matches!(
             ledger.publish(&candidate, &book),
-            Err(WatermarkLedgerError::Blocked)
-        );
+            Err(WatermarkLedgerError::Blocked(report)) if report.has_deadline_blockers()
+        ));
         assert_eq!(ledger.current(), None);
     }
 
@@ -379,10 +379,10 @@ mod tests {
         let first = ledger.publish(&candidate, &book).unwrap();
         publish_deadline(&mut book, 8, 10);
 
-        assert_eq!(
+        assert!(matches!(
             ledger.publish(&candidate, &book),
-            Err(WatermarkLedgerError::Blocked)
-        );
+            Err(WatermarkLedgerError::Blocked(report)) if report.has_deadline_blockers()
+        ));
         assert_eq!(ledger.current(), Some(first.watermark()));
     }
 
@@ -410,10 +410,10 @@ mod tests {
         let first = ledger.publish(&first_candidate, &book).unwrap();
         publish_deadline(&mut book, 9, 9);
 
-        assert_eq!(
+        assert!(matches!(
             ledger.publish(&lower_candidate, &book),
-            Err(WatermarkLedgerError::Blocked)
-        );
+            Err(WatermarkLedgerError::Blocked(report)) if report.has_deadline_blockers()
+        ));
         assert_eq!(ledger.current(), Some(first.watermark()));
     }
 
