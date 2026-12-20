@@ -11,7 +11,7 @@ Aplicação desktop nativa em Rust + Slint. Este pacote é o host de apresentaç
 - ZIP é lido em memória, sem extração: exige exatamente uma entrada `.sms`/`.bin`, rejeita entradas duplicadas/sobrepostas, criptografia e caminhos inseguros.
 - Limites locais de segurança: ROM descompactada até 32 MiB, arquivo ZIP até 64 MiB, no máximo 1024 entradas e até 128 MiB de tamanho expandido declarado. Esses limites são políticas do host, não limites físicos do console.
 - Histórico recente e preferências de proporção/FPS persistidos localmente.
-- Entrada de teclado: setas, Z e X por padrão; remapeamento por captura de tecla, validação de duplicidade e persistência local. Perda de foco limpa todas as teclas.
+- Entrada de teclado: setas, Z e X por padrão; remapeamento por captura de tecla, validação de duplicidade, restauração dos padrões e persistência local. Perda de foco limpa todas as teclas.
 - SDL3 compartilhado no Windows: gamepads mapeados, hotplug, D-pad/eixos analógicos e dois slots P1/P2. P1 combina teclado e gamepad; P2 usa o segundo gamepad.
 - Proporções reais de viewport 4:3, 1:1 e 16:9; overlay FPS preparado para métricas reais; tela cheia por F11 e abrir ROM por Ctrl+O.
 - Comandos de transporte desabilitados enquanto o backend SMS não declarar uma sessão executável.
