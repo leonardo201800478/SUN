@@ -8,7 +8,7 @@
 >
 > **PR #1899 — reconciliação final dos cabeçalhos operacionais:** MERGED por squash no SHA `79df4b2811dac77ab87744ab68b69e3617cfa53e`; CI pós-merge #15260 / run `50585757792` SUCCESS no merge SHA. Alteração exclusivamente documental.
 >
-> **PR #1901 — avanço digital PSG/CHRONOS — OPEN:** HEAD validado `b4e60b710f565eb84939016dee3712fcd575f660`; CI #50629123114 SUCCESS no HEAD exato: fmt, Clippy `-D warnings`, 481 testes workspace, Release, Linux A08-5, change-impact, higiene documental e R3 exact-source PASS. O caminho explícito `run_sms_until`/`step_sms_tstate` avança o PSG um input clock por ciclo Z80 efetivamente transcorrido, incluindo borda alcançada com grant da CPU retido por endpoint. Não promove gate.
+> > **PR #1901 — avanço digital PSG/CHRONOS — MERGED:** squash merge SHA `5d2d117a0ad731d398630fc547b7587e92e61b3e`; PR HEAD `22ccd7c46eae11f0fc60e2e9ccd22f8f07c966da`. CI pré-merge #50629725074 SUCCESS no HEAD exato e CI pós-merge #50629978561 SUCCESS no merge SHA. fmt, Clippy `-D warnings`, 481 testes workspace, Release, Linux A08-5, change-impact, higiene documental, R3 exact-source e quality aggregate PASS. Jobs condicionais SKIPPED não contados como PASS. `run_sms_until`/`step_sms_tstate` avança o PSG por ciclos Z80 efetivamente transcorridos, com fase inicial explícita. Nenhum gate promovido.
 >
 ---
 
