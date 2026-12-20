@@ -4208,7 +4208,10 @@ mod tests {
         };
 
         let mut instruction_driver = make_machine();
-        let mut instruction_waits = std::iter::repeat_with(wait_sample);
+        let mut instruction_waits = std::iter::repeat_with(|| WaitSampleInput {
+            source: WaitSource::Fixture,
+            asserted: false,
+        });
         for opcode in [0x3E, 0x21, 0x77, 0x7E] {
             instruction_driver.begin_instruction().unwrap();
             assert_eq!(
