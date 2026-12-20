@@ -368,6 +368,24 @@ mod tests {
     }
 
     #[test]
+    fn decodes_all_four_sprite_pattern_planes_in_left_to_right_pixel_order() {
+        let mut state = initial_state();
+        set_sprite(&mut state, 0, 0xFF, 20, 0);
+        set_pattern_byte(&mut state, 0, 0, 0, 0b1010_1010);
+        set_pattern_byte(&mut state, 0, 0, 1, 0b1100_1100);
+        set_pattern_byte(&mut state, 0, 0, 2, 0b1111_0000);
+        set_pattern_byte(&mut state, 0, 0, 3, 0b1000_0001);
+
+        let line = render_sprites(state, 0);
+
+        assert_eq!(
+            &line.palette_indices[20..28],
+            &[31, 22, 21, 20, 19, 18, 17, 24]
+        );
+        assert!(line.opaque[20..28].iter().all(|pixel| *pixel));
+    }
+
+    #[test]
     fn renders_8x8_sprite_pixels_from_sat_and_pattern_table() {
         let mut state = initial_state();
         set_sprite(&mut state, 0, 0xFF, 10, 0);
