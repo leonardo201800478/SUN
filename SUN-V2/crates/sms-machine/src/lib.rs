@@ -4371,10 +4371,29 @@ mod tests {
             waited.bridge().cpu().architectural_state(),
             uninterrupted.bridge().cpu().architectural_state()
         );
+        let waited_adapter = waited.bridge().adapter().snapshot();
+        let uninterrupted_adapter = uninterrupted.bridge().adapter().snapshot();
+        assert_eq!(waited_adapter.terminal_through, uninterrupted_adapter.terminal_through);
+        let waited_terminal = waited_adapter.terminal.expect("completed stack read transaction");
+        let uninterrupted_terminal = uninterrupted_adapter
+            .terminal
+            .expect("completed uninterrupted stack read transaction");
+        assert_eq!(waited_terminal.descriptor.key, uninterrupted_terminal.descriptor.key);
         assert_eq!(
-            waited.bridge().adapter().snapshot(),
-            uninterrupted.bridge().adapter().snapshot()
+            waited_terminal.descriptor.operation,
+            uninterrupted_terminal.descriptor.operation
         );
+        assert_eq!(
+            waited_terminal.descriptor.address,
+            uninterrupted_terminal.descriptor.address
+        );
+        assert_eq!(waited_terminal.state, uninterrupted_terminal.state);
+        assert_eq!(waited_terminal.samples, uninterrupted_terminal.samples);
+        assert_eq!(waited_terminal.commits, uninterrupted_terminal.commits);
+        // WAIT telemetry is intentionally different: the waited run records
+        // assertion and release samples, while the baseline has no WAIT extension.
+        assert_eq!(waited_terminal.wait.sample_count, 2);
+        assert_eq!(uninterrupted_terminal.wait.sample_count, 1);
         assert_eq!(waited.memory().read(0xCFFE), BusRead::Driven(0x34));
         assert_eq!(waited.memory().read(0xCFFF), BusRead::Driven(0x12));
         assert_eq!(
