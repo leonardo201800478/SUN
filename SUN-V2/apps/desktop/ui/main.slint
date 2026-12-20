@@ -50,8 +50,10 @@ export component MainWindow inherits Window {
     callback key-pressed(string);
     callback key-released(string);
     callback focus-lost();
+    callback focus-gained();
 
-    FocusScope {
+    forward-focus: input-scope;
+    input-scope := FocusScope {
         width: 100%;
         height: 100%;
         key-pressed(event) => {
@@ -104,6 +106,7 @@ export component MainWindow inherits Window {
             }
         }
         focus-lost(_reason) => { root.focus-lost(); }
+        focus-gained(_reason) => { root.focus-gained(); }
 
         VerticalLayout {
             width: 100%;
