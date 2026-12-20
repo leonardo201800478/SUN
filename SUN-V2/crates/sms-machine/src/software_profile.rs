@@ -86,7 +86,6 @@ pub const SMS1_NTSC_JAPAN: SmsSoftwareProfile = SmsSoftwareProfile {
 #[cfg(test)]
 mod tests {
     use super::{SMS1_NTSC_JAPAN, SmsConsoleModel, SmsMarket};
-    use sun_device_contracts::ProfileIdentity;
     use sun_sms_vdp::{DisplayHeight, VdpRegion};
 
     #[test]
