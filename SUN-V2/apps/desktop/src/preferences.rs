@@ -1,10 +1,13 @@
 use std::{env, fs, io, path::PathBuf};
 
+use crate::input::KeyboardBindings;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Preferences {
     pub aspect_ratio: String,
     pub show_fps: bool,
     pub recent_roms: Vec<String>,
+    pub keyboard_bindings: KeyboardBindings,
 }
 
 impl Default for Preferences {
@@ -13,6 +16,7 @@ impl Default for Preferences {
             aspect_ratio: "4:3".to_owned(),
             show_fps: true,
             recent_roms: Vec::new(),
+            keyboard_bindings: KeyboardBindings::default(),
         }
     }
 }
