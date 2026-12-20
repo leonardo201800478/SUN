@@ -97,8 +97,7 @@ impl SmsVdp {
             ));
         }
 
-        let backdrop_index =
-            SMS1_MODE4_BACKDROP_PALETTE_BASE + (self.registers[7] & 0x0F);
+        let backdrop_index = SMS1_MODE4_BACKDROP_PALETTE_BASE + (self.registers[7] & 0x0F);
         let mut output = VdpBackgroundScanline {
             palette_indices: [backdrop_index; VDP_SCANLINE_WIDTH],
             priority: [false; VDP_SCANLINE_WIDTH],
@@ -121,8 +120,7 @@ impl SmsVdp {
             ));
         }
 
-        let name_table_base =
-            u16::from(self.registers[2] & SMS1_MODE4_NAME_TABLE_BASE_MASK) << 10;
+        let name_table_base = u16::from(self.registers[2] & SMS1_MODE4_NAME_TABLE_BASE_MASK) << 10;
         for x in 0..VDP_SCANLINE_WIDTH {
             if left_column_blank && x < 8 {
                 continue;
@@ -171,9 +169,8 @@ impl SmsVdp {
 
             let mut color = 0u8;
             for plane in 0..4u8 {
-                let raw_pattern_address = (tile_index << 5)
-                    | (u16::from(pattern_y) << 2)
-                    | u16::from(plane);
+                let raw_pattern_address =
+                    (tile_index << 5) | (u16::from(pattern_y) << 2) | u16::from(plane);
                 let address_mask = if plane < 2 {
                     (u16::from(self.registers[3]) << 6) | 0x003F
                 } else {
@@ -253,11 +250,7 @@ mod tests {
     ) -> VdpBackgroundScanline {
         SmsVdp::new(state)
             .unwrap()
-            .render_background_scanline(
-                scanline,
-                DisplayHeight::Lines192,
-                latched_vertical_scroll,
-            )
+            .render_background_scanline(scanline, DisplayHeight::Lines192, latched_vertical_scroll)
             .unwrap()
     }
 
