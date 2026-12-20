@@ -65,17 +65,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             let display_path = selection.path.to_string_lossy().into_owned();
                             let mut preferences = command_preferences.borrow_mut();
                             preferences.add_recent(display_path.clone());
-                            let _ = preferences.save();
+                            let save_result = preferences.save();
                             window.set_rom_path(display_path.clone().into());
                             window.set_has_media(true);
                             window.set_recent_roms_text(preferences.recent_roms.join("\n").into());
-                            window.set_status_text(
-                                format!(
+                            let status = match save_result {
+                                Ok(()) => format!(
                                     "ROM selecionada ({} bytes). Execução indisponível até integração do runtime SMS.",
                                     selection.size_bytes
-                                )
-                                .into(),
-                            );
+                                ),
+                                Err(error) => format!(
+                                    "ROM selecionada ({} bytes), mas o histórico não foi salvo: {error}",
+                                    selection.size_bytes
+                                ),
+                            };
+                            window.set_status_text(status.into());
                         }
                         Err(error) => window.set_status_text(error.to_string().into()),
                     }
