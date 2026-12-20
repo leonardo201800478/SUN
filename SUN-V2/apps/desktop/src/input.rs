@@ -381,6 +381,20 @@ mod tests {
     }
 
     #[test]
+    fn restoring_keyboard_defaults_preserves_gamepad_snapshot() {
+        let mut input = InputState::default();
+        let gamepad = ControllerSnapshot {
+            right: true,
+            ..ControllerSnapshot::default()
+        };
+        input.set_gamepads([gamepad, ControllerSnapshot::default()]);
+        input.rebind("button1", "A").unwrap();
+        input.set_keyboard_bindings(KeyboardBindings::default());
+        assert_eq!(input.player_1(), gamepad);
+        assert_eq!(input.keyboard_bindings(), &KeyboardBindings::default());
+    }
+
+    #[test]
     fn reserved_fullscreen_key_cannot_be_assigned() {
         let mut bindings = KeyboardBindings::default();
         assert!(bindings.set("button1", "F11").is_err());
