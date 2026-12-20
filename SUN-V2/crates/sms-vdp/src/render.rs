@@ -128,7 +128,7 @@ impl SmsVdp {
                 continue;
             }
 
-            let source_x = (x as u16 + u16::from(horizontal_scroll)) & 0x00FF;
+            let source_x = (x as u16).wrapping_sub(u16::from(horizontal_scroll)) & 0x00FF;
             let effective_vertical_scroll = if r0 & 0x80 != 0 && x >= 192 {
                 0
             } else {
@@ -324,12 +324,12 @@ mod tests {
         let mut state = initial_state();
         state.registers[0] |= 0x20;
         state.registers[8] = 8;
-        set_name_entry(&mut state, 0, 2, 0);
-        set_pattern_byte(&mut state, 0, 0, 0, 0x80);
+        set_name_entry(&mut state, 0, 0, 0);
+        set_pattern_byte(&mut state, 0, 0, 0, 0x01);
 
         let line = render(state, 0, 0);
 
-        // Output pixel 8 samples source pixel 16 after an eight-pixel scroll.
+        // Output pixel 8 samples source pixel 0 after an eight-pixel scroll.
         assert_eq!(line.palette_indices[8], 1);
         assert!(!line.backdrop[8]);
     }
