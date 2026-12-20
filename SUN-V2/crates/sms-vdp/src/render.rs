@@ -10,7 +10,7 @@ use core::fmt;
 use super::{DisplayHeight, SmsVdp, VRAM_ADDRESS_MASK};
 
 mod sprites;
-pub use sprites::{compose_mode4_scanline, VdpComposedScanline, VdpSpriteScanline};
+pub use sprites::{VdpComposedScanline, VdpSpriteScanline, compose_mode4_scanline};
 
 pub const VDP_SCANLINE_WIDTH: usize = 256;
 const SMS1_MODE4_NAME_TABLE_BASE_MASK: u8 = 0x0E;
