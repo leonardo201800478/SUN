@@ -180,13 +180,14 @@ jobs:
           Copy-Item -LiteralPath $executable -Destination $package
           Copy-Item -LiteralPath $sdlDll.FullName -Destination (Join-Path $package "SDL3.dll")
           Copy-Item -LiteralPath "SUN-V2/apps/desktop/README.md" -Destination $package
-          @"
+          $runme = @"
           SUN Emulator V2 Desktop — Windows x64
 
           This package contains the native UI shell only. It does not contain ROMs or BIOS files.
           The SMS runtime is not yet executable; transport controls remain disabled.
           Keep SDL3.dll beside sun-desktop.exe.
-          "@ | Set-Content -LiteralPath (Join-Path $package "RUNME.txt") -Encoding utf8
+          "@
+          $runme | Set-Content -LiteralPath (Join-Path $package "RUNME.txt") -Encoding utf8
           $archive = Join-Path $env:RUNNER_TEMP "sun-v2-desktop-win-x64.zip"
           Compress-Archive -Path (Join-Path $package "*") -DestinationPath $archive -Force
           if (-not (Test-Path -LiteralPath $archive -PathType Leaf)) {
