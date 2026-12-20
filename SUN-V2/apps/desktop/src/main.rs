@@ -9,7 +9,7 @@ mod media;
 mod preferences;
 
 use std::{
-    cell::{Cell, RefCell},
+    cell::RefCell,
     path::PathBuf,
     rc::Rc,
 };
@@ -38,7 +38,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let initial_bindings = preferences.borrow().keyboard_bindings.clone();
     let input = Rc::new(RefCell::new(InputState::with_bindings(initial_bindings.clone())));
     let capture_action = Rc::new(RefCell::new(None::<String>));
-    let window_focused = Rc::new(Cell::new(false));
     let current_media = Rc::new(RefCell::new(None::<RomSelection>));
     let backend = BackendCapabilities::unavailable();
 
@@ -264,25 +263,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let weak_window = window.as_weak();
     let focus_input = Rc::clone(&input);
-    let focus_capture = Rc::clone(&capture_action);
-    let focus_state = Rc::clone(&window_focused);
     window.on_focus_lost(move || {
-        focus_state.set(false);
         focus_input.borrow_mut().release_keyboard();
-        focus_input.borrow_mut().clear_gamepads();
-        let was_capturing = focus_capture.borrow_mut().take().is_some();
         if let Some(window) = weak_window.upgrade() {
-            if was_capturing {
-                window.set_capture_prompt("Captura cancelada após perda de foco.".into());
-            }
             window.set_input_status(focus_input.borrow().status_line().into());
-            window.set_gamepad_status("Entradas suspensas enquanto a janela está sem foco.".into());
         }
-    });
-
-    let focus_state = Rc::clone(&window_focused);
-    window.on_focus_gained(move || {
-        focus_state.set(true);
     });
 
     #[cfg(windows)]
@@ -293,21 +278,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let host = Rc::new(RefCell::new(host));
                 let weak_window = window.as_weak();
                 let input_state = Rc::clone(&input);
-                let window_focused = Rc::clone(&window_focused);
                 let last_status = Rc::new(RefCell::new(String::new()));
                 timer.start(
                     TimerMode::Repeated,
                     Duration::from_millis(16),
                     move || {
-                        if !window_focused.get() {
-                            let input_changed = input_state.borrow_mut().clear_gamepads();
-                            if input_changed {
-                                if let Some(window) = weak_window.upgrade() {
-                                    window.set_input_status(input_state.borrow().status_line().into());
-                                }
-                            }
-                            return;
-                        }
                         let sample = host.borrow_mut().poll();
                         let input_changed = input_state.borrow_mut().set_gamepads(sample.players);
                         let status_changed = {
