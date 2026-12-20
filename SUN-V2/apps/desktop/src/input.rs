@@ -379,4 +379,25 @@ mod tests {
         assert!(bindings.set("button1", "ArrowUp").is_err());
         assert_eq!(bindings.button_1, "Z");
     }
+
+    #[test]
+    fn reserved_fullscreen_key_cannot_be_assigned() {
+        let mut bindings = KeyboardBindings::default();
+        assert!(bindings.set("button1", "F11").is_err());
+        assert_eq!(bindings.button_1, "Z");
+    }
+
+    #[test]
+    fn space_can_be_used_as_a_binding() {
+        let mut bindings = KeyboardBindings::default();
+        bindings.set("button1", " ").unwrap();
+        assert_eq!(bindings.button_1, "Space");
+    }
+
+    #[test]
+    fn invalid_persisted_binding_resets_to_safe_defaults() {
+        let mut bindings = KeyboardBindings::default();
+        bindings.set_from_config("button1", "ArrowUp");
+        assert_eq!(bindings, KeyboardBindings::default());
+    }
 }
