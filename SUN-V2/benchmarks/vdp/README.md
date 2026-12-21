@@ -7,8 +7,9 @@ no sound device, audio mixer, host audio callback, GUI, GPU presentation, or
 frame pacing in the dependency graph.
 
 The target is **800 complete frames per second** (1.25 ms/frame). The benchmark
-reports p50, p95, p99 and mean frame time/throughput. The p95 throughput is the
-primary target gate: p95 frame time must be at most 1.25 ms.
+reports p50, p95, p99 and mean frame time. The primary target gate is the
+throughput implied by p95 frame latency: p95 frame time must be at most 1.25 ms
+(equivalent to at least 800 frames/s at that latency percentile).
 
 ## Workload
 
