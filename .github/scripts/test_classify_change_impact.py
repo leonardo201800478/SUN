@@ -37,6 +37,11 @@ class ChangeImpactClassificationTests(unittest.TestCase):
             "docs_only": False,
             "ci_only": True,
             "rust_workspace": False,
+            "z80_core": False,
+            "vdp_core": False,
+            "psg_core": False,
+            "fm_core": False,
+            "sms_integration": False,
         })
 
     def test_docs_mixed_with_ci_remains_non_rust(self):
