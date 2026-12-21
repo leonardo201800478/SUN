@@ -1,6 +1,6 @@
 # Z80-ARCH-001 — Optional WZ/Q state preservation
 
-**Status:** CANDIDATE IMPLEMENTATION; CI PENDING; INSTRUCTION SEMANTICS UNKNOWN
+**Status:** IMPLEMENTED IN PR #1956; INSTRUCTION SEMANTICS UNKNOWN
 **Scope:** SUN V2 Rust Z80 core and SMS composition DTO
 **Snapshot:** version 14; versions 1–13 rejected; no migration.
 
