@@ -31,7 +31,7 @@ const fn build_planar_row_lut() -> [[u64; 256]; 4] {
             let mut pixel = 0;
             while pixel < 8 {
                 let bit = (value >> (7 - pixel)) & 1;
-                packed |= (bit as u64) << (plane * 8 + pixel * 8);
+                packed |= (bit as u64) << (pixel * 8 + plane);
                 pixel += 1;
             }
             table[plane][value] = packed;
