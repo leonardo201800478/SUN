@@ -752,7 +752,7 @@ mod tests {
                 let expanded = super::SMS1_PLANAR_ROW_LUT[plane][value];
                 for pixel in 0..8usize {
                     let actual = ((expanded >> (pixel * 8)) & 0xFF) as u8;
-                    let expected = ((value >> (7 - pixel)) & 1) << plane;
+                    let expected = (((value >> (7 - pixel)) & 1) << plane) as u8;
                     assert_eq!(
                         actual, expected,
                         "plane={plane}, value={value}, pixel={pixel}"
