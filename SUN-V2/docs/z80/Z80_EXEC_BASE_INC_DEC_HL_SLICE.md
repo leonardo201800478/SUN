@@ -37,7 +37,7 @@ https://www.zilog.com/docs/z80/z80cpu_um.pdf
 - `MemoryReadT3` remains INFERENCE; this slice does not promote it to a physical sampling FACT.
 - The internal T4 representation does not establish a physical sub-edge or a silicon-specific flag-update edge.
 - F3/F5 are preserved verbatim by the existing ALU helper; no undocumented silicon behavior is claimed.
-- IX/IY storage is already represented in `Z80ArchitecturalState` by merged Z80-ARCH-001 (PR #1825); DD/FD instruction semantics remain unimplemented. WZ/MEMPTR and Q remain deliberately unrepresented/UNKNOWN. This slice does not fabricate their values or claim undocumented silicon behavior. Any future representation requires explicit evidence/provenance and snapshot policy.
+- IX/IY storage is already represented in `Z80ArchitecturalState` by merged Z80-ARCH-001 (PR #1825); DD/FD instruction semantics remain unimplemented. The follow-up Z80-ARCH-001 state-carrier change represents WZ/MEMPTR, Q and previous-Q as optional snapshot fields: `None` remains UNKNOWN, no instruction semantics update them, and no reset value is inferred. Per-opcode behavior still requires explicit evidence/provenance and discriminating tests. This slice does not claim undocumented silicon behavior.
 - The existing `MemoryWriteWrDeassert` receipt remains a software commit boundary, not a claim about a newly measured electrical WR edge.
 - No mapper, cartridge, I/O, VDP, or PSG operation is enabled by this instruction implementation.
 

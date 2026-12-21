@@ -71,7 +71,7 @@
 >
 > **Z80 — estado de código confirmado no HEAD atual:** `DJNZ e` (opcode `0x10`) já está implementado pela PR #1860 e integrado ao stepper SMS/CHRONOS pela PR #1862. Semântica documentada: decremento wrapping de B em ambos os caminhos, flags preservadas, 8T não tomado e 13T tomado; M1=5T, M2=3T e M3=5T quando tomado. B e PC sequencial são commitados no boundary modelado M2 T1; essa escolha é OBSERVATION/model convention, não edge física universal. WAIT, snapshot/restore, wraparound e testes de integração estão cobertos. PR #1860 CI #50442753726 + R4 #50442753186 PASS; PR #1862 CI #50443761630 e pós-merge #50443937277 PASS. PR #1861 reconciliou a documentação, com CI #50443181560 e pós-merge #50443301280 PASS. Jobs SKIPPED não são PASS.
 >
-> **Cobertura Z80 atual:** além de `DJNZ`, `JR e`, `JR cc`, `CALL nn`, `RET` e `PUSH/POP BC/DE/HL/AF` estão integrados conforme suas slices. `Z80_SNAPSHOT_VERSION = 13` no código atual. Isso não significa CPU completa nem gameplay compatibility. Não reimplementar DJNZ. Não retomar PR #1871/#1864 (ADC/SBC HL,ss) sem autorização expressa. Não selecionar outra família/instrução sem workload e contrato documentados. G1 continua DEFERRED, G2 PARTIAL/OPEN, G3 não fechado; G4–G7 NOT RUN.
+> **Cobertura Z80 atual:** além de `DJNZ`, `JR e`, `JR cc`, `CALL nn`, `RET` e `PUSH/POP BC/DE/HL/AF` estão integrados conforme suas slices. `Z80_SNAPSHOT_VERSION = 14` no candidato Z80-ARCH-001; WZ/MEMPTR, Q e previous-Q são carriers opcionais, `None = UNKNOWN`, sem atualização por instruções. Isso não significa CPU completa nem gameplay compatibility. Não reimplementar DJNZ. Não retomar PR #1871/#1864 (ADC/SBC HL,ss) sem autorização expressa. Não selecionar outra família/instrução sem workload e contrato documentados. G1 continua DEFERRED, G2 PARTIAL/OPEN, G3 não fechado; G4–G7 NOT RUN.
 >
 > **Continuidade imediata:** revisar o próximo incremento a partir de workload/contrato existente e das pendências reais da fatia vertical SMS. Não habilitar I/O, decoder, clocks VDP/PSG, mapper ou gameplay por inferência; CHRONOS permanece autoridade temporal, execução serial, UNKNOWNs e `BlockUnresolved` preservados. SG-1000 somente após SMS estabilizado. Nunca versionar ROM/BIOS.
 >
@@ -805,7 +805,7 @@ G0 PASS; G1 ROM/gameplay DEFERRED até runtime SMS executável; G2 PARTIAL/OPEN;
 
 ## Estado de implementação — atualização 21/12/2026 (após PR #1954)
 
-- Main HEAD: `1575bd16118a9fd7e814f677a8241f120de74c54`; runtime baseline funcional: `ce683394acbb908a0e53d7742a6b01200a915e58`.
+- Último merge com alteração de runtime após PR #1954: `1575bd16118a9fd7e814f677a8241f120de74c54`; PR #1955 foi documental e atualizou a base main para `404971dbabf006d7c77c38125fb1add0cce68c12`. Runtime baseline funcional: `ce683394acbb908a0e53d7742a6b01200a915e58`.
 - PRs #1951–#1953 concluíram catálogo de firmware e documentação associada; PR #1954 integrou teste de leitura de ROM/cartucho via Z80/CHRONOS.
 - PR #1954 cobre a região fixa `0000–03FF` e os três slots ROM com bancos sintéticos explícitos `[5, 7, 9]`; não alterou comportamento de produção, mapper writes ou reset.
 - CI pré-merge #50836936642 e pós-merge #50837447345 SUCCESS nos SHAs correspondentes. fmt, Clippy `-D warnings`, testes direcionados e quality aggregate PASS. Jobs não aplicáveis permaneceram SKIPPED, não PASS.

@@ -6,9 +6,9 @@
 //! The deterministic defaults are synthetic fixture values, not a claim about
 //! physical Z80 or SMS power-on/reset contents.
 
-/// Version 13 adds resumable PUSH/POP register-pair stack continuations.
-/// Versions 1 through 12 are rejected; no migration is defined.
-pub const Z80_SNAPSHOT_VERSION: u16 = 13;
+/// Version 14 adds optional WZ/MEMPTR and Q/previous-Q state carriers.
+/// Versions 1 through 13 are rejected; no migration is defined.
+pub const Z80_SNAPSHOT_VERSION: u16 = 14;
 
 /// The three documented Z80 interrupt modes.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -50,8 +50,9 @@ pub struct Z80InterruptLines {
 ///
 /// Together, this value and Z80Registers hold the primary F flag register,
 /// alternate AF'/BC'/DE'/HL' bank, IX/IY, IFF1/IFF2, interrupt mode, HALT,
-/// EI inhibition and the sampled INT/NMI input state. WZ/MEMPTR, Q and
-/// undocumented silicon-dependent state are deliberately not fabricated here.
+/// EI inhibition and the sampled INT/NMI input state. WZ/MEMPTR and Q are
+/// represented as optional state carriers: None means UNKNOWN. The current
+/// instruction model does not update these fields or claim their semantics.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Z80ArchitecturalState {
     /// Primary flag register F.
@@ -75,6 +76,13 @@ pub struct Z80ArchitecturalState {
     pub ei_delay: bool,
     /// Current external interrupt levels and pending NMI edge.
     pub interrupt_lines: Z80InterruptLines,
+    /// Optional WZ/MEMPTR latch. None means UNKNOWN, not zero.
+    pub wz: Option<u16>,
+    /// Optional Q flag-update latch. None means UNKNOWN, not zero.
+    pub q: Option<u8>,
+    /// Optional previous-Q context used by some prefix/flag models.
+    /// None means UNKNOWN, not zero.
+    pub q_previous: Option<u8>,
 }
 
 impl Z80ArchitecturalState {
@@ -104,6 +112,9 @@ impl Z80ArchitecturalState {
                 nmi_level: false,
                 nmi_edge_pending: false,
             },
+            wz: None,
+            q: None,
+            q_previous: None,
         }
     }
 }

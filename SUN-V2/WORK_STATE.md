@@ -1,6 +1,6 @@
-## Estado confirmado — 21/12/2026 (após PR #1954)
+## Estado confirmado — 21/12/2026 (snapshot após PR #1954, antes da sincronização documental #1955)
 
-Main HEAD: `1575bd16118a9fd7e814f677a8241f120de74c54`.
+Main HEAD no snapshot após PR #1954: `1575bd16118a9fd7e814f677a8241f120de74c54`. PR #1955 foi documental e está integrada no SHA base atual `404971dbabf006d7c77c38125fb1add0cce68c12`.
 Runtime baseline: `ce683394acbb908a0e53d7742a6b01200a915e58`.
 
 - #1936 MERGED: CI direcionado por pacote, classificador fail-closed e cache Rust.
@@ -12,6 +12,7 @@ Runtime baseline: `ce683394acbb908a0e53d7742a6b01200a915e58`.
 - #1952 MERGED: documentação operacional da sessão de firmware; merge SHA `7602c7d24a90184bb16c396116736a4aebea32ea`.
 - #1953 MERGED: correção da referência ao baseline do catálogo; merge SHA `a326026b915ee1bc6cd09b9f496b8a9cb8009584`.
 - #1954 MERGED: teste integrado de leitura ROM/cartucho via Z80/CHRONOS; merge SHA `1575bd16118a9fd7e814f677a8241f120de74c54`. Cobertura da região fixa `0000–03FF` e dos slots `0400–3FFF`, `4000–7FFF`, `8000–BFFF`, com bancos sintéticos explícitos `[5, 7, 9]`. Nenhum comportamento de produção ou mapper write foi habilitado.
+- #1955 MERGED (documentação apenas): reconciliação de README/ROADMAP/WORK_STATE/OPERATIONAL_STATE/PROJECT_INSTRUCTIONS; merge SHA `404971dbabf006d7c77c38125fb1add0cce68c12`; CI pré-merge #50838612471 SUCCESS e pós-merge #50839044773 SUCCESS.
 - A08-6 ledger/publication integrada na PR #1907; A08-7 permanece DEFERRED até o contrato BUS-A06/G5.
 - CI #1951: pré-merge #50825654477 PASS; pós-merge #50826073594 SUCCESS.
 - CI #1952: pré-merge #50826540671 SUCCESS; pós-merge #50826801179 SUCCESS.
@@ -90,7 +91,7 @@ Ver [OPERATIONAL_STATE_20261221.md](OPERATIONAL_STATE_20261221.md) para limites,
 >
 > **Z80 — estado de código confirmado no HEAD atual:** `DJNZ e` (opcode `0x10`) já está implementado pela PR #1860 e integrado ao stepper SMS/CHRONOS pela PR #1862. Semântica documentada: decremento wrapping de B em ambos os caminhos, flags preservadas, 8T não tomado e 13T tomado; M1=5T, M2=3T e M3=5T quando tomado. B e PC sequencial são commitados no boundary modelado M2 T1; essa escolha é OBSERVATION/model convention, não edge física universal. WAIT, snapshot/restore, wraparound e testes de integração estão cobertos. PR #1860 CI #50442753726 + R4 #50442753186 PASS; PR #1862 CI #50443761630 e pós-merge #50443937277 PASS. PR #1861 reconciliou a documentação, com CI #50443181560 e pós-merge #50443301280 PASS. Jobs SKIPPED não são PASS.
 >
-> **Cobertura Z80 atual:** além de `DJNZ`, `JR e`, `JR cc`, `CALL nn`, `RET` e `PUSH/POP BC/DE/HL/AF` estão integrados conforme suas slices. `Z80_SNAPSHOT_VERSION = 13` no código atual. Isso não significa CPU completa nem gameplay compatibility. Não reimplementar DJNZ. Não retomar PR #1871/#1864 (ADC/SBC HL,ss) sem autorização expressa. Não selecionar outra família/instrução sem workload e contrato documentados. G1 continua DEFERRED, G2 PARTIAL/OPEN, G3 não fechado; G4–G7 NOT RUN.
+> **Cobertura Z80 atual:** além de `DJNZ`, `JR e`, `JR cc`, `CALL nn`, `RET` e `PUSH/POP BC/DE/HL/AF` estão integrados conforme suas slices. `Z80_SNAPSHOT_VERSION = 14` no candidato Z80-ARCH-001; WZ/MEMPTR, Q e previous-Q são carriers opcionais, `None = UNKNOWN`, sem atualização por instruções. Isso não significa CPU completa nem gameplay compatibility. Não reimplementar DJNZ. Não retomar PR #1871/#1864 (ADC/SBC HL,ss) sem autorização expressa. Não selecionar outra família/instrução sem workload e contrato documentados. G1 continua DEFERRED, G2 PARTIAL/OPEN, G3 não fechado; G4–G7 NOT RUN.
 >
 > **Continuidade imediata:** revisar o próximo incremento a partir de workload/contrato existente e das pendências reais da fatia vertical SMS. Não habilitar I/O, decoder, clocks VDP/PSG, mapper ou gameplay por inferência; CHRONOS permanece autoridade temporal, execução serial, UNKNOWNs e `BlockUnresolved` preservados. SG-1000 somente após SMS estabilizado. Nunca versionar ROM/BIOS.
 

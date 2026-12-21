@@ -2,7 +2,9 @@
 
 **Data:** 21/12/2026
 **Repositório:** `leonardo201800478/SUN`
-**Main HEAD após PR #1954:** `1575bd16118a9fd7e814f677a8241f120de74c54`
+**Main HEAD no snapshot após PR #1954:** `1575bd16118a9fd7e814f677a8241f120de74c54`
+
+**PR #1955 documental:** merge SHA `404971dbabf006d7c77c38125fb1add0cce68c12`; CI pré/pós-merge #50838612471 / #50839044773 SUCCESS.
 **Runtime baseline (último merge funcional):** `ce683394acbb908a0e53d7742a6b01200a915e58`
 **Firmware catalogue baseline (PR #1951):** `29a878d651d3764cfbcc77fef39bc822302f6219`
 
@@ -20,10 +22,11 @@
 | #1952 | `7602c7d24a90184bb16c396116736a4aebea32ea` | documentação operacional da sessão de firmware SMS |
 | #1953 | `a326026b915ee1bc6cd09b9f496b8a9cb8009584` | correção da referência ao baseline do catálogo |
 | #1954 | `1575bd16118a9fd7e814f677a8241f120de74c54` | cobertura integrada de leitura ROM/cartucho via Z80/CHRONOS, com bancos iniciais sintéticos explícitos; somente testes |
+| #1955 | `404971dbabf006d7c77c38125fb1add0cce68c12` | reconciliação documental do estado, limites e próxima sequência Z80-ARCH-001 |
 
 CI pós-merge #15497 / run `50730168527`: **SUCCESS** no SHA `1d33029260009c9bc9d18d348edf5088fae55a5c`. PR #1951 HEAD `e6cac995b60630198dc7b1d96575f1cc01a056da`, CI pré-merge #50825654477: **SUCCESS**, 7 PASS e 10 SKIPPED; merge SHA `29a878d651d3764cfbcc77fef39bc822302f6219`, CI pós-merge #50826073594: **SUCCESS**, 7 PASS e 10 SKIPPED. Ambos sem falhas. SKIPPED não é PASS. PR #1942 HEAD `230eae9d9ab73f16ef5edc9908061ce561ba575b`, CI #50792217447: 6 PASS, 11 SKIPPED; merge SHA `885b979483d407f331cda0be6f0f01b787a0dd7b`, CI pós-merge #50798937387: 7 PASS, 10 SKIPPED. PR #1943 HEAD `2e401b3f9530a7779b5d153cb760d5fbb66e1959`, CI #50817712480: 7 PASS, 10 SKIPPED; merge SHA `ce683394acbb908a0e53d7742a6b01200a915e58`, CI pós-merge #50819053634: 7 PASS, 10 SKIPPED, zero failures/pending. SKIPPED não é PASS.
 
-PR #1952 HEAD `9f5453df6a82526c51d950333e2ef64416193953`, CI pré-merge #50826540671 **SUCCESS**; merge SHA `7602c7d24a90184bb16c396116736a4aebea32ea`, CI pós-merge #50826801179 **SUCCESS**. PR #1953 HEAD `49129cdc0e156e666e55f50e9f44712a4f4d63c3`, CI pré-merge #50827053811 **SUCCESS**; merge SHA `a326026b915ee1bc6cd09b9f496b8a9cb8009584`, CI pós-merge #50827289835 **SUCCESS**. PR #1954 HEAD `8dcecdca8148718679464f170a354f5d9a197488`, CI pré-merge #50836936642 **SUCCESS**; merge SHA `1575bd16118a9fd7e814f677a8241f120de74c54`, CI pós-merge #50837447345 **SUCCESS**. Na #1954, fmt/Clippy/testes direcionados e quality aggregate passaram; workspace completo, Release e jobs não relacionados ficaram SKIPPED. SKIPPED não é PASS.
+PR #1952 HEAD `9f5453df6a82526c51d950333e2ef64416193953`, CI pré-merge #50826540671 **SUCCESS**; merge SHA `7602c7d24a90184bb16c396116736a4aebea32ea`, CI pós-merge #50826801179 **SUCCESS**. PR #1953 HEAD `49129cdc0e156e666e55f50e9f44712a4f4d63c3`, CI pré-merge #50827053811 **SUCCESS**; merge SHA `a326026b915ee1bc6cd09b9f496b8a9cb8009584`, CI pós-merge #50827289835 **SUCCESS**. PR #1954 HEAD `8dcecdca8148718679464f170a354f5d9a197488`, CI pré-merge #50836936642 **SUCCESS**; merge SHA `1575bd16118a9fd7e814f677a8241f120de74c54`, CI pós-merge #50837447345 **SUCCESS**. Na #1954, fmt/Clippy/testes direcionados e quality aggregate passaram; workspace completo, Release e jobs não relacionados ficaram SKIPPED. SKIPPED não é PASS. PR #1955 HEAD `ca796433d11297f56664b5ecdf4ee468632d86d2`, CI pré-merge #50838612471 **SUCCESS**; merge SHA `404971dbabf006d7c77c38125fb1add0cce68c12`, CI pós-merge #50839044773 **SUCCESS**. Documentação patch hygiene, R3 source package e quality aggregate PASS; jobs de código SKIPPED por escopo documental.
 
 ## Firmware-first boot — estado integrado
 

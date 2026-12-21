@@ -4075,6 +4075,11 @@ mod tests {
         assert_eq!(machine.vdp().address(), 0);
         assert_eq!(machine.psg().input_divider_phase(), 0);
         assert_eq!(machine.memory().memory_control().port_value(), 0);
+
+        let state = machine.bridge().cpu().architectural_state();
+        assert_eq!(state.wz, None);
+        assert_eq!(state.q, None);
+        assert_eq!(state.q_previous, None);
     }
     #[test]
     fn composition_preserves_explicit_z80_architectural_state() {
@@ -4099,6 +4104,9 @@ mod tests {
                 nmi_level: true,
                 nmi_edge_pending: true,
             },
+            wz: Some(0xBEEF),
+            q: Some(0x5A),
+            q_previous: Some(0xA5),
         };
         let machine = synthetic_machine_with_context_and_architectural_state(
             vec![0x00],

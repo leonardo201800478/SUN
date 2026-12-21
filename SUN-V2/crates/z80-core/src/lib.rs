@@ -8559,6 +8559,9 @@ mod tests {
                 nmi_level: false,
                 nmi_edge_pending: true,
             },
+            wz: Some(0xBEEF),
+            q: Some(0x5A),
+            q_previous: Some(0xA5),
         }
     }
 
@@ -8671,13 +8674,32 @@ mod tests {
     }
 
     #[test]
+    fn synthetic_zeroed_keeps_wz_and_q_unknown() {
+        let state = Z80ArchitecturalState::synthetic_zeroed();
+        assert_eq!(state.wz, None);
+        assert_eq!(state.q, None);
+        assert_eq!(state.q_previous, None);
+
+        let cpu = Z80::new_with_architectural_state(Z80Registers::default(), state);
+        let restored = Z80::restore(cpu.snapshot()).unwrap();
+        assert_eq!(restored.architectural_state(), state);
+    }
+
+    #[test]
     fn restore_rejects_previous_and_unknown_z80_snapshot_versions() {
-        for version in [1, 2, 3, 4, 5, 6, 7, 8, Z80_SNAPSHOT_VERSION + 1] {
+        for version in 1..Z80_SNAPSHOT_VERSION {
             let mut snapshot = Z80::new(Z80Registers::default()).snapshot();
             snapshot.version = version;
 
             assert_eq!(Z80::restore(snapshot), Err(Z80Error::InvalidSnapshot));
         }
+
+        let mut future_snapshot = Z80::new(Z80Registers::default()).snapshot();
+        future_snapshot.version = Z80_SNAPSHOT_VERSION + 1;
+        assert_eq!(
+            Z80::restore(future_snapshot),
+            Err(Z80Error::InvalidSnapshot)
+        );
     }
 
     #[test]

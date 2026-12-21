@@ -107,15 +107,16 @@ O estado-base existente (Z80Registers) é complementado por Z80ArchitecturalStat
 - estado HALT e indicador explícito de EI inhibition para a instrução seguinte;
 - níveis INT/NMI e borda NMI pendente.
 
-Z80Snapshot agora inclui version (Z80_SNAPSHOT_VERSION) e o estado arquitetural complementar. Restore rejeita versões desconhecidas e preserva o estado junto com a microsequência suspensa. Os testes cobrem round-trip em estado Ready e durante M1 ativo.
+Z80Snapshot inclui version (Z80_SNAPSHOT_VERSION) e o estado arquitetural complementar. A versão 14 preserva também os carriers opcionais WZ/MEMPTR, Q e previous-Q. Restore rejeita versões 1–13 e versões desconhecidas; não há migração. Os testes cobrem round-trip em estado Ready, M1 ativo e WAIT.
 
 **Limites deliberados desta entrega:**
 
-- Esta PR adiciona armazenamento, construção explícita e snapshot; não implementa ainda semântica de ALU/flags, HALT, EI/DI ou aceitação/acknowledge de interrupções.
-- Z80ArchitecturalState::synthetic_zeroed() e os construtores de compatibilidade fornecem apenas um estado determinístico de fixture. Não representam valores físicos de power-on/reset do Z80/SMS.
-- A máquina SMS oferece new_with_architectural_state para receber o estado completo sem inferir inicialização.
-- WZ/MEMPTR, Q, estados internos não documentados e comportamento dependente de revisão física continuam fora do contrato/UNKNOWN. Não são inicializados artificialmente.
-- Nenhuma instrução nova, ciclo, T-state, WAIT ou fronteira de barramento foi alterada nesta etapa.
+- Esta PR adiciona somente armazenamento opcional e snapshot: `wz: Option<u16>`, `q: Option<u8>` e `q_previous: Option<u8>`. `None` significa UNKNOWN, não zero. `Some` é preservado sem inferir semântica.
+- O modelo atual de instruções não atualiza WZ/Q/previous-Q. Não há alegação de comportamento por opcode, reset físico ou equivalência NMOS/CMOS.
+- Z80ArchitecturalState::synthetic_zeroed() deixa WZ/Q/previous-Q em `None`; os construtores de fixture não representam power-on/reset físico do Z80/SMS.
+- A máquina SMS recebe e preserva o DTO completo via new_with_architectural_state; não calcula WZ/Q.
+- ALU/flags, HALT, EI/DI e aceitação/acknowledge de interrupções continuam fora do escopo desta unidade.
+- Nenhuma instrução, ciclo, T-state, WAIT ou fronteira de barramento foi alterada.
 
 ## Z80-EXEC-BASE — ALU-8 (register-source e immediate)
 
