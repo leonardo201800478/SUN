@@ -15,6 +15,7 @@ const DIGEST_PRIME: u64 = 0x0000_0100_0000_01b3;
 
 #[derive(Clone, Copy)]
 enum OutputMode {
+    Sprites,
     Indexed,
     Rgb8,
 }
@@ -22,6 +23,7 @@ enum OutputMode {
 impl OutputMode {
     fn label(self) -> &'static str {
         match self {
+            Self::Sprites => "sprites",
             Self::Indexed => "indexed",
             Self::Rgb8 => "rgb8",
         }
@@ -38,6 +40,18 @@ struct Stats {
 
 fn mix(digest: u64, value: u8) -> u64 {
     (digest ^ u64::from(value)).wrapping_mul(DIGEST_PRIME)
+}
+
+fn digest_sprites(frame: &VdpSpriteScanline) -> u64 {
+    let mut digest = DIGEST_OFFSET;
+    for &x in &[0usize, 1, 7, 8, 31, 63, 127, 128, 191, 223, 247, 255] {
+        digest = mix(digest, frame.palette_indices[x]);
+        digest = mix(digest, u8::from(frame.opaque[x]));
+        digest = mix(digest, frame.sprite_indices[x]);
+    }
+    digest = mix(digest, u8::from(frame.collision));
+    digest = mix(digest, u8::from(frame.overflow));
+    mix(digest, frame.sprites_on_line)
 }
 
 fn digest_indexed(frame: &VdpMode4StaticFrame) -> u64 {
@@ -139,8 +153,8 @@ fn make_vdp() -> SmsVdp {
         }
     }
 
-    // Sprite pattern table at $2000. All generated sprite pixels are opaque
-    // and use varying four-plane data; no audio device or audio crate exists
+    // Sprite pattern table at $2000. Patterns use varying four-plane data;
+    // no audio device or audio crate exists
     // in this benchmark's dependency graph.
     for tile in 0..64usize {
         for row in 0..8usize {
@@ -182,12 +196,27 @@ fn make_vdp() -> SmsVdp {
 fn run_batch(vdp: &SmsVdp, mode: OutputMode, scroll: &[u8; VDP_MODE4_STATIC_FRAME_LINES]) -> u64 {
     let mut digest = DIGEST_OFFSET;
     for _ in 0..FRAMES_PER_SAMPLE {
-        let indexed = vdp
-            .render_mode4_static_frame(scroll)
-            .expect("benchmark Mode 4 frame must render");
         let frame_digest = match mode {
-            OutputMode::Indexed => digest_indexed(black_box(&indexed)),
+            OutputMode::Sprites => {
+                let mut frame_digest = DIGEST_OFFSET;
+                for scanline in 0..VDP_MODE4_STATIC_FRAME_LINES as u16 {
+                    let sprites = vdp
+                        .render_sprites_scanline(scanline, DisplayHeight::Lines192)
+                        .expect("benchmark sprite scanline must render");
+                    frame_digest = frame_digest.rotate_left(7) ^ digest_sprites(black_box(&sprites));
+                }
+                frame_digest
+            }
+            OutputMode::Indexed => {
+                let indexed = vdp
+                    .render_mode4_static_frame(scroll)
+                    .expect("benchmark Mode 4 frame must render");
+                digest_indexed(black_box(&indexed))
+            }
             OutputMode::Rgb8 => {
+                let indexed = vdp
+                    .render_mode4_static_frame(scroll)
+                    .expect("benchmark Mode 4 frame must render");
                 let rgb = indexed.convert_to_rgb8(vdp.cram());
                 digest_rgb8(black_box(&rgb))
             }
@@ -285,6 +314,7 @@ fn main() {
         "mode,p50_fps,p95_fps,p99_fps,p50_ns_per_frame,p95_ns_per_frame,p99_ns_per_frame,mean_fps,digest"
     );
 
+    print_result(OutputMode::Sprites, &measure(OutputMode::Sprites));
     print_result(OutputMode::Indexed, &measure(OutputMode::Indexed));
     print_result(OutputMode::Rgb8, &measure(OutputMode::Rgb8));
 }
