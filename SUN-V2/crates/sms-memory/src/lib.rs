@@ -6,12 +6,16 @@
 //! dispatcher, BIOS, or host resources. Reads that have no modeled bus driver
 //! are reported as Unmapped instead of inventing an open-bus value.
 
+mod cartridge_image;
+pub use cartridge_image::{CartridgeImage, CartridgeImageError, CartridgeImageLoadError};
+
 mod rom_header;
 pub use rom_header::{
     SMS_HEADER_MAGIC, SMS_HEADER_OFFSETS, SmsHeaderRegion, SmsHeaderRomSize, SmsRomHeader,
 };
 
 use core::fmt;
+use std::path::Path;
 
 pub const SYSTEM_RAM_BYTES: usize = 0x2000;
 pub const ROM_BANK_BYTES: usize = 0x4000;
@@ -145,11 +149,36 @@ impl SegaMapper {
 /// Mapper reset values are caller-supplied. This is intentional: SMS Power
 /// documents reset differences between mapper revisions, so this type does
 /// not claim one universal physical power-on bank configuration.
-#[derive(Debug)]
 pub struct Cartridge {
     rom: Box<[u8]>,
+    rom_sha256: [u8; 32],
     mapper: CartridgeMapper,
 }
+
+impl fmt::Debug for Cartridge {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Cartridge")
+            .field("rom_len", &self.rom.len())
+            .field("rom_sha256", &self.rom_sha256_hex())
+            .field("mapper", &self.mapper)
+            .finish()
+    }
+}
+
+#[derive(Debug)]
+pub enum CartridgeFileError {
+    Load(CartridgeImageLoadError),
+    Mapping(CartridgeError),
+}
+impl fmt::Display for CartridgeFileError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Load(error) => write!(f, "{error}"),
+            Self::Mapping(error) => write!(f, "cartridge mapping rejected: {error}"),
+        }
+    }
+}
+impl std::error::Error for CartridgeFileError {}
 
 #[derive(Debug)]
 enum CartridgeMapper {
@@ -158,64 +187,79 @@ enum CartridgeMapper {
 }
 
 impl Cartridge {
-    /// Construct a linear cartridge. The image may occupy at most the
-    /// 48 KiB cartridge window; bytes beyond its actual length are unmapped.
+    /// Construct a linear cartridge from bytes already loaded into host memory.
     pub fn new_linear(rom: Vec<u8>) -> Result<Self, CartridgeError> {
-        if rom.is_empty() {
-            return Err(CartridgeError::EmptyRom);
-        }
-        if rom.len() > 0xC000 {
-            return Err(CartridgeError::LinearRomExceedsCartridgeWindow);
-        }
-        Ok(Self {
-            rom: rom.into_boxed_slice(),
-            mapper: CartridgeMapper::Linear,
-        })
+        let image = CartridgeImage::from_bytes(rom).map_err(|_| CartridgeError::EmptyRom)?;
+        Self::new_linear_image(image)
     }
 
-    /// Construct a standard Sega-mapper cartridge with explicit initial control
-    /// and effective bank selections. The optional bank-shift revision is not inferred.
+    /// Construct a linear cartridge from an immutable, SHA-256 identified image.
+    pub fn new_linear_image(image: CartridgeImage) -> Result<Self, CartridgeError> {
+        if image.as_bytes().len() > 0xC000 {
+            return Err(CartridgeError::LinearRomExceedsCartridgeWindow);
+        }
+        let (rom, rom_sha256) = image.into_parts();
+        Ok(Self { rom, rom_sha256, mapper: CartridgeMapper::Linear })
+    }
+
+    /// Explicit host-side file load. Call before creating/running the machine.
+    pub fn new_linear_from_file(path: impl AsRef<Path>) -> Result<Self, CartridgeFileError> {
+        let image = CartridgeImage::read_file(path).map_err(CartridgeFileError::Load)?;
+        Self::new_linear_image(image).map_err(CartridgeFileError::Mapping)
+    }
+
+    /// Construct a standard Sega-mapper cartridge with explicit initial state.
     pub fn new_sega(
         rom: Vec<u8>,
         initial_banks: [u8; 3],
         initial_control: u8,
     ) -> Result<Self, CartridgeError> {
-        Self::new_sega_with_revision(
-            rom,
-            initial_banks,
-            initial_control,
-            SegaMapperRevision::Standard,
-        )
+        Self::new_sega_with_revision(rom, initial_banks, initial_control, SegaMapperRevision::Standard)
     }
 
     /// Construct a Sega-mapper cartridge with an explicitly identified board revision.
-    ///
-    /// Initial bank values are effective slot selections, not a reconstructed
-    /// register-write history. BankShift512K must only be selected when board
-    /// metadata identifies that mapper revision and the image is exactly 512 KiB.
     pub fn new_sega_with_revision(
         rom: Vec<u8>,
         initial_banks: [u8; 3],
         initial_control: u8,
         revision: SegaMapperRevision,
     ) -> Result<Self, CartridgeError> {
-        if rom.is_empty() {
-            return Err(CartridgeError::EmptyRom);
-        }
-        if rom.len() > 0x10_0000 {
+        let image = CartridgeImage::from_bytes(rom).map_err(|_| CartridgeError::EmptyRom)?;
+        Self::new_sega_image(image, initial_banks, initial_control, revision)
+    }
+
+    /// Construct a mapper-backed cartridge from immutable identified media.
+    pub fn new_sega_image(
+        image: CartridgeImage,
+        initial_banks: [u8; 3],
+        initial_control: u8,
+        revision: SegaMapperRevision,
+    ) -> Result<Self, CartridgeError> {
+        let length = image.as_bytes().len();
+        if length > 0x10_0000 {
             return Err(CartridgeError::SegaRomExceedsSupportedWindow);
         }
-        if revision == SegaMapperRevision::BankShift512K && rom.len() != 0x08_0000 {
+        if revision == SegaMapperRevision::BankShift512K && length != 0x08_0000 {
             return Err(CartridgeError::BankShiftRevisionRequires512KiBImage);
         }
+        let (rom, rom_sha256) = image.into_parts();
         Ok(Self {
-            rom: rom.into_boxed_slice(),
-            mapper: CartridgeMapper::Sega(SegaMapper::new(
-                initial_banks,
-                initial_control,
-                revision,
-            )),
+            rom,
+            rom_sha256,
+            mapper: CartridgeMapper::Sega(SegaMapper::new(initial_banks, initial_control, revision)),
         })
+    }
+
+    /// Explicit host-side file load with caller-supplied mapper identity/state.
+    pub fn new_sega_from_file(
+        path: impl AsRef<Path>,
+        initial_banks: [u8; 3],
+        initial_control: u8,
+        revision: SegaMapperRevision,
+    ) -> Result<Self, CartridgeFileError> {
+        let image = CartridgeImage::read_file(path).map_err(CartridgeFileError::Load)?;
+        Self::new_sega_image(image, initial_banks, initial_control, revision)
+            .map_err(CartridgeFileError::Mapping)
     }
 
     pub fn mapper_kind(&self) -> MapperKind {
@@ -225,8 +269,20 @@ impl Cartridge {
         }
     }
 
-    pub fn rom_len(&self) -> usize {
-        self.rom.len()
+    pub fn rom_len(&self) -> usize { self.rom.len() }
+
+    /// Return the immutable image identity used when this cartridge was loaded.
+    pub const fn rom_sha256(&self) -> &[u8; 32] { &self.rom_sha256 }
+
+    /// Return the ROM identity as lowercase hexadecimal.
+    pub fn rom_sha256_hex(&self) -> String {
+        const HEX: &[u8; 16] = b"0123456789abcdef";
+        let mut output = String::with_capacity(64);
+        for byte in self.rom_sha256 {
+            output.push(char::from(HEX[usize::from(byte >> 4)]));
+            output.push(char::from(HEX[usize::from(byte & 0x0f)]));
+        }
+        output
     }
 
     /// Returns the effective selected bank for a Sega mapper slot.
