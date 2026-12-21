@@ -197,7 +197,7 @@ pub enum BootPlan {
     NativeFirmwareless {
         profile_id: &'static str,
     },
-    ExplicitCompatibilityDirectBoot {
+    ExplicitCompatibilityFirmwareBypass {
         profile_id: &'static str,
     },
     Blocked {
@@ -253,7 +253,7 @@ pub fn resolve_boot_plan(
         }
         FirmwarePresence::Required => {
             if policy == SmsBootPolicy::ExplicitCompatibilityBypass {
-                return BootPlan::ExplicitCompatibilityDirectBoot {
+                return BootPlan::ExplicitCompatibilityFirmwareBypass {
                     profile_id: profile.profile_id,
                 };
             }
@@ -590,7 +590,7 @@ mod tests {
 
         assert_eq!(
             resolve_boot_plan(&profile, None, SmsBootPolicy::ExplicitCompatibilityBypass),
-            BootPlan::ExplicitCompatibilityDirectBoot {
+            BootPlan::ExplicitCompatibilityFirmwareBypass {
                 profile_id: "synthetic.sms.profile",
             }
         );
