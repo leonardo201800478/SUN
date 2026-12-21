@@ -594,12 +594,9 @@ mod tests {
         )
         .unwrap();
         let image = FirmwareImage::from_bytes(bytes.clone(), descriptor).unwrap();
-        let accepted = AcceptedFirmwareIdentity::new(
-            "sms-store-display-unit-usa",
-            bytes.len(),
-            digest,
-        )
-        .unwrap();
+        let accepted =
+            AcceptedFirmwareIdentity::new("sms-store-display-unit-usa", bytes.len(), digest)
+                .unwrap();
         let profile = profile_with_metadata(
             ProfileAcceptance::Accepted,
             MASTER_SYSTEM,
