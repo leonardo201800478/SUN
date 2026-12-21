@@ -87,7 +87,7 @@ The caller must construct FirmwareImage through the existing size + SHA-256 vali
 
 Synthetic tests cover:
 - exact allowlisted firmware ID + size + SHA-256 identity;
-- same descriptor ID with a different SHA-256 is rejected;
+- same descriptor ID with a different SHA-256 or expected size is rejected;
 - unresolved profile;
 - unknown physical model;
 - unknown firmware presence;
