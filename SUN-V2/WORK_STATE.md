@@ -1,14 +1,23 @@
-## Estado confirmado — 21/12/2026
+## Estado confirmado — 21/12/2026 (após PR #1954)
 
-Main HEAD: `1d33029260009c9bc9d18d348edf5088fae55a5c`.
+Main HEAD: `1575bd16118a9fd7e814f677a8241f120de74c54`.
+Runtime baseline: `ce683394acbb908a0e53d7742a6b01200a915e58`.
 
-- #1936 MERGED: CI direcionado por pacote, classificador fail-closed, cache Rust.
+- #1936 MERGED: CI direcionado por pacote, classificador fail-closed e cache Rust.
 - #1934 MERGED: latch sticky de sprite collision/overflow a partir de observação explícita.
-- #1921 MERGED: perfil de software SMS1 Japan NTSC, parser read-only TMR SEGA e dispatch externo VDP/CHRONOS.
-- #1937 MERGED: mapper/cartridge writes bloqueados em `SmsMachine` até SMS-MEM-002 evidência/reversibilidade.
-- CI pós-merge #15497 / run `50730168527`: SUCCESS no SHA exato.
-- CI direcionado: Z80, VDP, PSG; SMS memory e SMS machine para integração. FM não tem crate e permanece SKIPPED.
-- Sem VDP raster clock/fase, IRQ runtime, production I/O, frame output, PCM ou gameplay comercial. Nenhum gate promovido.
+- #1921 MERGED: perfil SMS1 Japan NTSC, parser read-only TMR SEGA e dispatch externo VDP/CHRONOS.
+- #1937 MERGED: mapper/cartridge writes bloqueados em `SmsMachine` até autorização de SMS-MEM-002.
+- #1942/#1943 MERGED: BOOT-PROFILE-001 fail-closed e identidades de firmware protótipo identity-only.
+- #1951 MERGED: catálogo de 13 identidades de firmware SMS; merge SHA `29a878d651d3764cfbcc77fef39bc822302f6219`.
+- #1952 MERGED: documentação operacional da sessão de firmware; merge SHA `7602c7d24a90184bb16c396116736a4aebea32ea`.
+- #1953 MERGED: correção da referência ao baseline do catálogo; merge SHA `a326026b915ee1bc6cd09b9f496b8a9cb8009584`.
+- #1954 MERGED: teste integrado de leitura ROM/cartucho via Z80/CHRONOS; merge SHA `1575bd16118a9fd7e814f677a8241f120de74c54`. Cobertura da região fixa `0000–03FF` e dos slots `0400–3FFF`, `4000–7FFF`, `8000–BFFF`, com bancos sintéticos explícitos `[5, 7, 9]`. Nenhum comportamento de produção ou mapper write foi habilitado.
+- CI #1951: pré-merge #50825654477 PASS; pós-merge #50826073594 SUCCESS.
+- CI #1952: pré-merge #50826540671 SUCCESS; pós-merge #50826801179 SUCCESS.
+- CI #1953: pré-merge #50827053811 SUCCESS; pós-merge #50827289835 SUCCESS.
+- CI #1954: PR HEAD `8dcecdca8148718679464f170a354f5d9a197488`, run #50836936642 SUCCESS; pós-merge no SHA `1575bd16118a9fd7e814f677a8241f120de74c54`, run #50837447345 SUCCESS. fmt, Clippy `-D warnings`, testes direcionados e quality aggregate PASS; jobs condicionais SKIPPED não foram contados como PASS.
+- G0 PASS; G1 DEFERRED; G2 PARTIAL/OPEN; G3 IN PROGRESS; G4–G7 NOT RUN.
+- Sem boot real de BIOS, execução de ROM comercial, gameplay, IRQ VDP→Z80, VDP raster clock ou PCM. Mapper writes, memory-control e production I/O permanecem `BlockUnresolved`.
 
 Ver [OPERATIONAL_STATE_20261221.md](OPERATIONAL_STATE_20261221.md) para limites, evidências e próximas ações.
 
