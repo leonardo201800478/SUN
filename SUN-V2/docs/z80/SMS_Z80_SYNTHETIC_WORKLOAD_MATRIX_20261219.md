@@ -1,7 +1,7 @@
 # SUN V2 — SMS Z80 deterministic synthetic workload and coverage matrix
 
 **Status:** CURRENT COVERAGE MATRIX — SWL-10/Z80-T1 is integrated; no new opcode semantics, hardware behavior, or production I/O authorization.
-**Code baseline:** after PR #1898, merge SHA `46320d7b106accf15fd7f473ea8d6eac4d09d730`.
+**Code baseline:** Z80 execution/integration coverage after PR #1898 (`46320d7b106accf15fd7f473ea8d6eac4d09d730`), with architectural snapshot carriers updated by PR #1956 (merge SHA `b58aa80187878ee3701298c4c5b16db92c80c515`) and operational status recorded by PR #1957 (main SHA `0cda9eb2a6893a733945e88dda8d79debb255748`).
 **Purpose:** define a deterministic, ROM-free workload for regression and coverage analysis of the currently implemented SMS CPU path. This document does not select or authorize the next Z80 implementation slice.
 
 ## 1. Scope and non-goals
@@ -49,8 +49,9 @@ The following inventory is grounded in the current `z80-core` tests, `sms-machin
 | M1 / unsupported opcode | Core | `unsupported_opcode_faults_explicitly_after_m1` | Unsupported instructions remain explicit faults; do not silently map them to NOP. |
 | WAIT / snapshot / restore | Core + SMS integration | Core: `snapshot_restore_preserves_mid_wait_continuation`, plus family-specific WAIT tests. SMS: `missing_wait_observation_blocks_before_the_tstate_advances`, `cpu_run_loop_preserves_wait_sample_when_horizon_stops_at_m1_t2` | WAIT sample is consumed only after the corresponding T-state completes. |
 | Bounded execution drivers | SMS integration | `synthetic_program_executes_multiple_instructions_through_machine_driver`; `instruction_driver_resumes_after_temporal_horizon_without_restarting`; `instruction_and_cpu_run_drivers_share_resumable_machine_state` | CPU + CHRONOS + currently authorized memory only; no VDP/PSG clocking or gameplay. |
+| Optional WZ/Q architectural carriers | Core + SMS composition | PR #1956: Ready/M1/WAIT snapshot round-trips and preservation through `SmsMachine` composition | Snapshot v14 preserves explicit `Some` values; `None` remains UNKNOWN. No per-opcode WZ/Q transition, reset value or silicon behavior is implemented. |
 
-The implementation's versioned Z80 snapshot is currently v13. This is a CPU-local snapshot contract; it is not a composite machine snapshot or G5 closure.
+The implementation's versioned Z80 snapshot is currently **v14**. PR #1956 added optional `wz: Option<u16>`, `q: Option<u8>` and `q_previous: Option<u8>` carriers; `None` remains UNKNOWN, and the current instruction model does not update these fields. This is a CPU-local snapshot contract; it is not a composite machine snapshot or G5 closure.
 
 ## 4. Deterministic workload specification
 
