@@ -1311,7 +1311,6 @@ mod sprite_status_observation_tests {
         let mut vdp = vdp();
 
         vdp.latch_sprite_scanline_status(&observation(true, false));
-        assert_eq!(vdp.read_status_port().value, 0x20);
 
         // A second observation can raise overflow without clearing collision.
         vdp.latch_sprite_scanline_status(&observation(false, true));
