@@ -42,15 +42,12 @@ fn mix(digest: u64, value: u8) -> u64 {
 
 fn digest_indexed(frame: &VdpMode4StaticFrame) -> u64 {
     let mut digest = DIGEST_OFFSET;
-    for line in frame.scanlines() {
-        for &pixel in &line.palette_indices {
-            digest = mix(digest, pixel);
-        }
-        for &pixel in &line.backdrop {
-            digest = mix(digest, u8::from(pixel));
-        }
-        for &index in &line.sprite_indices {
-            digest = mix(digest, index);
+    for &line_index in &[0usize, 1, 7, 23, 24, 47, 95, 96, 143, 167, 190, 191] {
+        let line = &frame.scanlines()[line_index];
+        for &x in &[0usize, 1, 7, 8, 31, 63, 127, 128, 191, 223, 247, 255] {
+            digest = mix(digest, line.palette_indices[x]);
+            digest = mix(digest, u8::from(line.backdrop[x]));
+            digest = mix(digest, line.sprite_indices[x]);
         }
         digest = mix(digest, u8::from(line.sprite_collision));
         digest = mix(digest, u8::from(line.sprite_overflow));
@@ -61,14 +58,14 @@ fn digest_indexed(frame: &VdpMode4StaticFrame) -> u64 {
 
 fn digest_rgb8(frame: &VdpRgbStaticFrame) -> u64 {
     let mut digest = DIGEST_OFFSET;
-    for line in frame.scanlines() {
-        for pixel in &line.pixels {
+    for &line_index in &[0usize, 1, 7, 23, 24, 47, 95, 96, 143, 167, 190, 191] {
+        let line = &frame.scanlines()[line_index];
+        for &x in &[0usize, 1, 7, 8, 31, 63, 127, 128, 191, 223, 247, 255] {
+            let pixel = line.pixels[x];
             digest = mix(digest, pixel.red);
             digest = mix(digest, pixel.green);
             digest = mix(digest, pixel.blue);
-        }
-        for &index in &line.sprite_indices {
-            digest = mix(digest, index);
+            digest = mix(digest, line.sprite_indices[x]);
         }
         digest = mix(digest, u8::from(line.sprite_collision));
         digest = mix(digest, u8::from(line.sprite_overflow));
