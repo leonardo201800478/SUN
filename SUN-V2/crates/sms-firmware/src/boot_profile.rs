@@ -602,6 +602,30 @@ mod tests {
     }
 
     #[test]
+    fn same_firmware_id_and_digest_with_different_size_is_rejected() {
+        let image = synthetic_image();
+        let profile = profile(
+            ProfileAcceptance::Accepted,
+            MASTER_SYSTEM,
+            FirmwarePresence::Required,
+            vec![AcceptedFirmwareIdentity::new(
+                "synthetic.sms.firmware",
+                image.descriptor().expected_size() + 1,
+                *image.descriptor().expected_sha256(),
+            )
+            .unwrap()],
+        );
+
+        assert_eq!(
+            resolve_boot_plan(&profile, Some(&image), SmsBootPolicy::Fidelity),
+            BootPlan::Blocked {
+                profile_id: "synthetic.sms.profile",
+                reason: BootBlockReason::FirmwareIdentityNotAccepted,
+            }
+        );
+    }
+
+    #[test]
     fn empty_allowlist_does_not_authorize_any_firmware() {
         let image = synthetic_image();
         let profile = profile(
