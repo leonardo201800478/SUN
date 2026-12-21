@@ -191,7 +191,7 @@ The following implementation is present in the PR branch; it is not yet wired in
 ### Boundaries that remain open
 
 - The migrated nine-entry catalog is a content-identification catalog, not proof that every firmware variant boots on a given physical board. Mapping metadata is not a runtime grant.
-- The No-Intro DAT parser/ROM-name lookup in legacy native/media_runtime has not been transplanted into V2 in this increment. Cartridge files are currently identified by SHA-256 and the existing read-only TMR SEGA header parser; a V2 No-Intro DAT adapter remains separate work.
+- sun-sms-memory::NoIntroDat parses the repository-pinned SMS No-Intro DAT (version 20261013-064924) and also accepts an externally supplied DAT string. It matches ROM entries by exact size + CRC-32 + SHA-1; ambiguous multi-entry matches are rejected rather than selecting the first DAT row. CartridgeImage retains SHA-256 as the primary session identity and SHA-1/CRC-32 only for No-Intro interoperability. The DAT is data-only and contains no ROM bytes.
 - BootProfile, profile-compatible firmware selection, MemoryMap composition and BootOutcome are not integrated into SmsMachine.
 - BIOS visibility, slot precedence, reset state and internal-ROM mapping remain profile-specific. No firmware bytes are mapped into address space by this PR.
 - SmsMachine still receives preconstructed SmsMemory; mapper writes and production I/O remain blocked by the current gates. BlockUnresolved is preserved.
