@@ -237,10 +237,7 @@ pub fn resolve_boot_plan(
                 return blocked(BootBlockReason::RequiredFirmwareAllowlistEmpty);
             }
 
-            if !matches!(
-                profile.model,
-                ProfileEvidence::Known(SmsPhysicalModel::MasterSystem)
-            ) || image.descriptor().model() != SmsFirmwareModel::MasterSystem
+            if image.descriptor().model() != SmsFirmwareModel::MasterSystem
                 || !profile
                     .accepted_firmware_ids
                     .contains(&image.descriptor().id())
