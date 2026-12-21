@@ -12,7 +12,7 @@ use sun_sms_machine::{
     SmsMachine, SmsVdpBoundaryRunError, SmsVdpBoundaryRunOutcome, SmsVdpLineBoundary,
     SmsVdpRasterCursor, VdpRasterDispatchError, WaitSampleInput,
 };
-use sun_sms_vdp::{VdpRenderError, VdpRgbStaticFrame, VDP_MODE4_STATIC_FRAME_LINES};
+use sun_sms_vdp::{VDP_MODE4_STATIC_FRAME_LINES, VdpRenderError, VdpRgbStaticFrame};
 use sun_z80_core::Z80Action;
 
 /// One SMS runtime session. The machine remains the sole owner of CPU, memory,
@@ -104,10 +104,10 @@ mod tests {
     use sun_sms_machine::{
         DeviceModelIdentity, SmsMachine, SmsMachineContextAuthority, SmsVdpRasterCursor,
     };
-    use sun_sms_memory::{Cartridge, MemoryControl, SmsMemory, SYSTEM_RAM_BYTES};
+    use sun_sms_memory::{Cartridge, MemoryControl, SYSTEM_RAM_BYTES, SmsMemory};
     use sun_sms_psg::{
-        NoiseClockModel, NoiseDividerWritePolicy, SmsPsg, SmsPsgSnapshotV1,
-        Tone2NoiseClockPolicy, ToneCounterWritePolicy,
+        NoiseClockModel, NoiseDividerWritePolicy, SmsPsg, SmsPsgSnapshotV1, Tone2NoiseClockPolicy,
+        ToneCounterWritePolicy,
     };
     use sun_sms_vdp::{
         CRAM_BYTES, DisplayHeight, SmsVdp, SmsVdpInitialState, VRAM_BYTES, VdpRegion,
@@ -189,13 +189,8 @@ mod tests {
             id: 7,
             generation: 2,
         };
-        let unsupported = SmsVdpRasterCursor::new(
-            identity,
-            VdpRegion::Ntsc,
-            DisplayHeight::Lines240,
-            3,
-            0,
-        );
+        let unsupported =
+            SmsVdpRasterCursor::new(identity, VdpRegion::Ntsc, DisplayHeight::Lines240, 3, 0);
         assert!(unsupported.is_err());
     }
 }
