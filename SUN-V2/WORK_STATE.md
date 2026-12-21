@@ -13,6 +13,7 @@ Runtime baseline: `ce683394acbb908a0e53d7742a6b01200a915e58`.
 - #1953 MERGED: correção da referência ao baseline do catálogo; merge SHA `a326026b915ee1bc6cd09b9f496b8a9cb8009584`.
 - #1954 MERGED: teste integrado de leitura ROM/cartucho via Z80/CHRONOS; merge SHA `1575bd16118a9fd7e814f677a8241f120de74c54`. Cobertura da região fixa `0000–03FF` e dos slots `0400–3FFF`, `4000–7FFF`, `8000–BFFF`, com bancos sintéticos explícitos `[5, 7, 9]`. Nenhum comportamento de produção ou mapper write foi habilitado.
 - #1955 MERGED (documentação apenas): reconciliação de README/ROADMAP/WORK_STATE/OPERATIONAL_STATE/PROJECT_INSTRUCTIONS; merge SHA `404971dbabf006d7c77c38125fb1add0cce68c12`; CI pré-merge #50838612471 SUCCESS e pós-merge #50839044773 SUCCESS.
+- #1956 MERGED: carriers opcionais WZ/MEMPTR, Q e previous-Q em `Z80ArchitecturalState`; snapshot v14, `None = UNKNOWN`, sem semântica por opcode; merge SHA `b58aa80187878ee3701298c4c5b16db92c80c515`. CI pré-merge #50842253905 SUCCESS e pós-merge #50842756756 SUCCESS; 314 testes direcionados PASS; Release/workspace completo SKIPPED.
 - A08-6 ledger/publication integrada na PR #1907; A08-7 permanece DEFERRED até o contrato BUS-A06/G5.
 - CI #1951: pré-merge #50825654477 PASS; pós-merge #50826073594 SUCCESS.
 - CI #1952: pré-merge #50826540671 SUCCESS; pós-merge #50826801179 SUCCESS.
