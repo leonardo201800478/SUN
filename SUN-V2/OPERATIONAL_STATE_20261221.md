@@ -1,7 +1,7 @@
 # SUN V2 — estado operacional
 
-**Data:** 21/12/2026  
-**Repositório:** `leonardo201800478/SUN`  
+**Data:** 21/12/2026
+**Repositório:** `leonardo201800478/SUN`
 **Main HEAD:** `1d33029260009c9bc9d18d348edf5088fae55a5c`
 
 ## Integrações recentes
