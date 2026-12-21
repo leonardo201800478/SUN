@@ -30,7 +30,7 @@ BootProfile keeps these dimensions separate:
 | market | Physical market classification, or UNKNOWN |
 | video_standard | NTSC, PAL, PAL-M, or UNKNOWN |
 | firmware_presence | Required, Absent, or UNKNOWN for this exact profile |
-| accepted_firmware_ids | Explicit firmware descriptor IDs accepted for this profile |
+| accepted_firmware | Exact accepted firmware descriptor ID + size + SHA-256 identities |
 | evidence_reference | Provenance reference supporting the profile record |
 
 Unknown fields remain UNKNOWN. A fidelity plan requires known physical model, board revision, market, video standard and firmware-presence status; `FirmwareMarket::Unknown` is also blocking. An accepted label does not override missing profile dimensions. No field is inferred from filenames, cartridge headers, DAT names, software market labels, image size, or a neighboring console revision.
@@ -99,7 +99,7 @@ Synthetic tests cover:
 - accepted profile with unknown board revision, market, or video standard remains blocked;
 - unexpected firmware on a firmware-less profile;
 - explicit compatibility bypass;
-- empty board revision and empty firmware IDs are rejected as malformed profile metadata.
+- empty board revision, empty firmware IDs and zero-sized firmware identities are rejected as malformed profile metadata.
 
 These tests validate host-side policy only. They do not validate a physical console, BIOS mapping, reset, memory arbitration, bus effects, timing, or gameplay.
 
