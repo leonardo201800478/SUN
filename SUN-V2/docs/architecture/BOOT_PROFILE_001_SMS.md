@@ -55,11 +55,11 @@ resolve_boot_plan accepts a profile, an optional already validated FirmwareImage
 | Firmware required, empty allowlist | Valid image | Fidelity | Blocked: RequiredFirmwareAllowlistEmpty |
 | Firmware required, image not allowlisted | Valid image | Fidelity | Blocked: FirmwareIdentityNotAccepted |
 | Firmware required, exact allowlisted Master System image | Valid image | Fidelity | FirmwareFirst plan |
-| Firmware required | None or any image | Explicit compatibility bypass | ExplicitCompatibilityDirectBoot plan |
+| Firmware required | None or any image | Explicit compatibility bypass | ExplicitCompatibilityFirmwareBypass plan |
 | Firmware absent | None | Fidelity or compatibility | NativeFirmwareless plan |
 | Firmware absent | Any firmware image | Any | Blocked: FirmwareUnexpectedForFirmwarelessProfile |
 
-The compatibility bypass is a deliberate non-fidelity policy. It is not selected automatically and does not claim BIOS execution.
+The compatibility bypass is a deliberate non-fidelity policy. It is not selected automatically and means only that native firmware is bypassed; this resolver has no cartridge argument and does not select a game or claim that a direct game boot is executable.
 
 A firmware-less profile cannot carry a firmware allowlist. Per the accepted FIRMWARE-001 / BOOT-001 decision, Mark III is a BIOS-less physical model and cannot declare native firmware as Required. A profile with unknown physical model or unknown firmware presence remains blocked. Other model/profile declarations must follow the accepted physical evidence; no BIOS presence is inferred from software headers or market labels.
 
