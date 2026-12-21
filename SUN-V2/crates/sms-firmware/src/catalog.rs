@@ -772,12 +772,7 @@ mod tests {
         assert_eq!(catalog.entries().len(), 13);
         assert!(catalog.entries().iter().all(|entry| {
             entry.boot_evidence != SmsFirmwareBootEvidence::IdentityOnly
-                || matches!(
-                    entry.kind,
-                    SmsFirmwareKind::ConventionalBios
-                        | SmsFirmwareKind::DedicatedHardwareFirmware
-                        | SmsFirmwareKind::UnclassifiedFirmware
-                )
+                || entry.kind != SmsFirmwareKind::BuiltInGameFirmware
         }));
         let v20 = catalog
             .descriptor(SmsFirmwareId::EuropeV20RegionUnknown)
@@ -818,7 +813,10 @@ mod tests {
             .descriptor(SmsFirmwareId::StoreDisplayUnitUsa)
             .unwrap();
         assert_eq!(store_display.descriptor.expected_size(), BIOS_16K);
-        assert_eq!(store_display.descriptor.market(), FirmwareMarket::StoreDisplay);
+        assert_eq!(
+            store_display.descriptor.market(),
+            FirmwareMarket::StoreDisplay
+        );
         assert_eq!(
             store_display.descriptor.expected_sha256(),
             &decode_sha256("6f4e6de10f1d07bda695c629c67457bb0248eeb8ffa0c61a2742b8529274de30")
@@ -828,10 +826,7 @@ mod tests {
             store_display.sha1,
             Some("fc465122134d95363112eb51b9ab71db3576cefd")
         );
-        assert_eq!(
-            store_display.md5,
-            Some("b264bef9bda264ffe83afcebac21b81f")
-        );
+        assert_eq!(store_display.md5, Some("b264bef9bda264ffe83afcebac21b81f"));
         assert_eq!(
             store_display.kind,
             SmsFirmwareKind::DedicatedHardwareFirmware
