@@ -6,6 +6,7 @@ license-file.workspace = true
 publish.workspace = true
 
 [dependencies]
+sha2 = { version = "=0.11.3", default-features = false }
 
 [dev-dependencies]
 sun-bus-core = { path = "../bus-core" }
