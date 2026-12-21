@@ -5,11 +5,21 @@
 //! This increment owns immutable machine identity and composes the existing
 //! CHRONOS/Z80 bridge, memory, VDP, and PSG state cores. Its stepping API is
 //! limited to M1 opcode fetches, memory reads, CPU-local internal T-states,
-//! and explicitly bounded system-RAM writes. Production SMS I/O, VDP/PSG
-//! advancement, and executable/game-compatible runtime claims remain blocked
-//! or deferred. Unit tests exercise
+//! and decoded system-RAM/Sega-mapper writes. CHRONOS-owned VDP line-boundary
+//! dispatch and the partial PSG input-clock path are integrated. Production
+//! SMS I/O, autonomous raster timing, IRQ delivery, frame output and commercial
+//! gameplay claims remain blocked or deferred. Unit tests exercise
 //! the bounded six-write N02 OUT (C),r fixture with one-use tokens; it is
 //! compiled out of production builds.
+
+mod software_profile;
+pub use software_profile::{SMS1_NTSC_JAPAN, SmsConsoleModel, SmsMarket, SmsSoftwareProfile};
+
+mod raster_dispatch;
+pub use raster_dispatch::{
+    SmsVdpBoundaryRunError, SmsVdpBoundaryRunOutcome, SmsVdpLineBoundary, SmsVdpRasterCursor,
+    VdpRasterDispatchError,
+};
 
 use core::fmt;
 
@@ -28,7 +38,7 @@ use sun_device_contracts::{
 use sun_device_contracts::{
     CompatibilityBoundary, EvidenceClass as DeviceEvidenceClass, IoCommitRendezvous,
 };
-use sun_sms_memory::{BusRead, SYSTEM_RAM_MIRROR_END, SYSTEM_RAM_START, SmsMemory};
+use sun_sms_memory::{BusRead, SmsMemory};
 use sun_sms_psg::SmsPsg;
 use sun_sms_vdp::{SmsVdp, VdpRenderError, VdpRgbStaticFrame};
 use sun_z80_bus_adapter::Z80BusAdapter;
@@ -245,8 +255,9 @@ impl SmsMachineContext {
 ///
 /// The supplied clock and all device initial states are explicit inputs. This
 /// constructor does not select a clock ratio, reset profile, mapper, VDP state,
-/// or PSG divider phase. The stepping API permits M1/memory reads and a narrow
-/// system-RAM write window; mapper writes and all device I/O remain blocked.
+/// or PSG divider phase. The stepping API permits M1/memory reads and decoded
+/// system-RAM/Sega-mapper writes at the existing transaction-completion boundary;
+/// device I/O remains blocked.
 #[derive(Debug)]
 pub struct SmsMachine {
     context: SmsMachineContext,
@@ -258,6 +269,7 @@ pub struct SmsMachine {
     // Keep the exact WAIT observation until CHRONOS grants its sampling T-state.
     pending_wait_sample: Option<WaitSampleInput>,
     wait_sample_cursor: Option<WaitSampleCursor>,
+    vdp_raster_cursor: Option<SmsVdpRasterCursor>,
     #[cfg(test)]
     io_commit_authorization: Option<IoCommitAuthorization>,
 }
@@ -318,6 +330,7 @@ impl SmsMachine {
             active_instruction_id: None,
             pending_wait_sample: None,
             wait_sample_cursor: None,
+            vdp_raster_cursor: None,
             #[cfg(test)]
             io_commit_authorization: None,
         }
@@ -397,8 +410,11 @@ impl SmsMachine {
     /// reached by CHRONOS is consumed even if an endpoint obligation holds the CPU
     /// grant; no cycle is consumed when CHRONOS stops before that edge. This 1:1
     /// relationship is an OBSERVATION, not a physical phase/reset claim. The caller supplies the
-    /// complete initial PSG state, including divider phase. VDP clocks, production
-    /// I/O, frame/PCM output, mapper and interrupt delivery remain out of scope.
+    /// complete initial PSG state, including divider phase. Sega mapper register
+    /// writes are accepted only for a decoded Sega-mapper target and commit at the
+    /// existing bus transaction boundary. Mapper reset-bank selection, memory-control
+    /// port I/O, VDP clocks, production I/O, interrupt delivery and frame/PCM output
+    /// remain outside this stepping path.
     pub fn run_sms_until<F>(
         &mut self,
         constraints: AdvanceConstraints,
@@ -740,7 +756,7 @@ impl SmsMachine {
         &mut self,
         constraints: AdvanceConstraints,
         wait_input: Option<WaitSampleInput>,
-        allow_system_ram_write: bool,
+        allow_memory_write: bool,
         _allow_io_write: bool,
         advance_psg_clock: bool,
     ) -> Result<MachineStepOutcome, SmsMachineError> {
@@ -810,15 +826,12 @@ impl SmsMachine {
                 }
             }
             Z80Action::MemoryWrite(pins) => {
-                if !allow_system_ram_write {
+                if !allow_memory_write {
                     return Ok(MachineStepOutcome::BlockUnresolved {
                         reason: MachineStepBlockReason::MemoryWriteEffectUnresolved,
                     });
                 }
-                if pins.address < SYSTEM_RAM_START
-                    || pins.address > SYSTEM_RAM_MIRROR_END
-                    || !self.memory.memory_control().system_ram_enabled()
-                {
+                if !self.memory.supports_write_target(pins.address) {
                     return Ok(MachineStepOutcome::BlockUnresolved {
                         reason: MachineStepBlockReason::MemoryWriteTargetUnresolved,
                     });
@@ -3257,13 +3270,25 @@ mod tests {
     }
 
     #[test]
-    fn mapper_register_write_is_blocked_before_time_advance() {
+    fn sega_mapper_register_write_commits_at_bus_transaction_completion() {
         let registers = Z80Registers {
-            a: 0x5A,
-            hl: 0xFFFC,
+            a: 3,
+            hl: 0xFFFD,
             ..Z80Registers::default()
         };
         let mut machine = synthetic_machine_with(vec![0x77], 0, registers);
+
+        let mut rom = vec![0; 4 * 0x4000];
+        for (bank, bytes) in rom.chunks_mut(0x4000).enumerate() {
+            bytes.fill(bank as u8);
+        }
+        rom[0] = 0x77;
+        machine.memory = SmsMemory::new(
+            Cartridge::new_sega(rom, [0, 1, 2], 0).unwrap(),
+            MemoryControl::from_port_value(0),
+            [0; SYSTEM_RAM_BYTES],
+        );
+
         machine.begin_instruction().unwrap();
         for _ in 0..4 {
             assert!(matches!(
@@ -3271,15 +3296,29 @@ mod tests {
                 MachineStepOutcome::TStateCompleted { .. }
             ));
         }
-        let before = machine.current_time();
+        assert!(matches!(
+            machine.bridge().cpu().next_action(),
+            Ok(Z80Action::MemoryWrite(pins))
+                if pins.phase == MemoryWritePhase::T1
+                    && pins.address == 0xFFFD
+                    && pins.data == 3
+        ));
 
+        for _ in 0..3 {
+            assert!(matches!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::TStateCompleted { .. }
+            ));
+        }
         assert_eq!(
             fixture_step_supported(&mut machine),
-            MachineStepOutcome::BlockUnresolved {
-                reason: MachineStepBlockReason::MemoryWriteTargetUnresolved,
-            }
+            MachineStepOutcome::InstructionBoundary { opcode: 0x77 }
         );
-        assert_eq!(machine.current_time(), before);
+        assert_eq!(machine.acknowledge_instruction_boundary(), Ok(0x77));
+        assert_eq!(machine.memory().cartridge().sega_bank(0), Some(3));
+        assert_eq!(machine.memory().read(0x0400), BusRead::Driven(3));
+        assert_eq!(machine.memory().read(0xFFFD), BusRead::Driven(3));
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(7));
     }
 
     #[test]
