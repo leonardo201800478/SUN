@@ -720,6 +720,14 @@ mod tests {
     }
 
     #[test]
+    fn zero_firmware_size_is_rejected() {
+        assert_eq!(
+            AcceptedFirmwareIdentity::new("synthetic.sms.firmware", 0, [0; 32]).unwrap_err(),
+            BootProfileError::ZeroFirmwareSize
+        );
+    }
+
+    #[test]
     fn firmwareless_profile_cannot_claim_a_firmware_allowlist() {
         assert_eq!(
             BootProfile::new(
