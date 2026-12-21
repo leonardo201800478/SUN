@@ -1,0 +1,76 @@
+# SUN V2 — estado operacional
+
+**Data:** 21/12/2026  
+**Repositório:** `leonardo201800478/SUN`  
+**Main HEAD:** `1d33029260009c9bc9d18d348edf5088fae55a5c`
+
+## Integrações recentes
+
+| PR | Merge SHA | Resultado |
+|---|---|---|
+| #1936 | `9beba7437f1dec6b11962889fa2828359ddf3650` | CI direcionado por pacote, classificador fail-closed e cache Rust |
+| #1934 | `ff1cca2e667b0940e242dfef298a4be4fc898ca3` | latch explícito de colisão/overflow de sprite a partir de observação de scanline |
+| #1921 | `b7bb2e68aa664898d3ed232b93f1a66a0bc7c6c3` | perfil de software SMS1 Japan NTSC, parser read-only de cabeçalho TMR SEGA e dispatch externo VDP/CHRONOS |
+| #1937 | `1d33029260009c9bc9d18d348edf5088fae55a5c` | restaura bloqueio de mapper writes em `SmsMachine` até SMS-MEM-002 ser autorizado |
+
+CI pós-merge #15497 / run `50730168527`: **SUCCESS** no main HEAD acima. A validação executou os pacotes direcionados e gates aplicáveis. Workspace completo, Release e A08-5 foram SKIPPED por não serem aplicáveis a esta alteração SMS-only; SKIPPED não é PASS.
+
+## Estado da fatia SMS
+
+### FACT
+
+- `SmsMachine` compõe CHRONOS/Z80, memória SMS, VDP e PSG.
+- `SmsSoftwareProfile::SMS1_NTSC_JAPAN` é identidade de software/mercado/região de vídeo; não identifica placa, ASIC, revisão física ou BIOS.
+- `SmsRomHeader` inspeciona cabeçalhos TMR SEGA em modo read-only. Não infere mapper, clock, reset ou hardware físico.
+- `SmsVdpRasterCursor` e `SmsVdpLineBoundary` aceitam identidade owner/id/generation e timestamp fornecidos externamente. O dispatch exige que CHRONOS selecione a fronteira exata.
+- `SmsVdp::latch_sprite_scanline_status` acumula flags sticky de colisão/overflow a partir de uma observação de scanline fornecida pelo caller; não escolhe a fronteira de visibilidade.
+- `SmsMachine` aceita writes na system RAM habilitada. Mapper/cartridge writes em FFFC–FFFF retornam `BlockUnresolved` antes de grant/avanço temporal.
+- O crate `sun-sms-memory` mantém seu modelo de mapper unit-level conforme SMS-MEM-001; isso não autoriza a integração desse efeito pelo composition root.
+
+### OBSERVATION
+
+- A fronteira VDP é um evento externo serializado por CHRONOS. O código não gera eventos raster nem avança um clock VDP autônomo.
+- A integração não calcula razão/fase VDP/Z80, HPos, fetch arbitration ou writes mid-scanline.
+- O caminho PSG permanece parcial: input-clock advancement é uma relação de software explícita usada pelo modelo atual, não uma caracterização física universal.
+- O CI direcionado usa `cargo -p`, executando fmt, Clippy e testes de Z80, VDP, PSG e, em alterações de integração, SMS memory e SMS machine. Cargo compila os pacotes selecionados e suas dependências transitivas, não o workspace inteiro.
+- O cache Rust teve hit completo observado em execuções Windows subsequentes. Toolchain permanece fixado em Rust 1.100.1; runners Windows efêmeros ainda instalam os componentes da toolchain.
+
+### HYPOTHESIS
+
+- O catálogo MAME lista Kenseiden Japan como ROM de 256 KiB, PCB 171-5564 e ROM IC MPR-11488, mas não identifica diretamente o mapper IC nessa entrada.
+- SMS Power descreve o Sega mapper padrão em FFFC–FFFF e informa que há revisões com capacidades e estados de reset distintos. A hipótese de que um título específico use uma revisão particular não pode ser promovida a FACT sem evidência específica.
+
+### UNKNOWN / BLOCKED
+
+- Mapper/revisão efetiva do cartucho Kenseiden, estado de reset dos registradores, efeito completo e reversibilidade no contrato SMS-MEM-002.
+- Phase/epoch/reset do VDP, clock de pixel e ordenação causal com outras fronteiras.
+- FM/YM2413: não existe crate `sun-sms-fm` no workspace; os passos de FM no CI são preparados, mas SKIPPED enquanto o pacote não existir.
+- IRQ VDP→Z80 em runtime, produção I/O, frame output, PCM e gameplay comercial.
+
+## Gates e restrições
+
+- G0: PASS conforme baseline vigente.
+- G1: DEFERRED até runtime SMS executável.
+- G2: PARTIAL/OPEN.
+- G3: IN PROGRESS; ainda não existe runtime SMS completo.
+- G4–G7: NOT RUN.
+- SMS-MEM-002 permanece OPEN/BLOCKED até identidade/profile, mapper, endereço, boundary, efeito e reversibilidade serem aceitos.
+- SMS-TIME-001 permanece BLOCKED para clock/phase VDP até evidência de phase/epoch/reset e causal ordering.
+- SMS-IRQ-001 e SMS-IO-001 permanecem pendentes; production I/O segue `BlockUnresolved`.
+- Não iniciar E8 (ZEXDOC/ZEXALL/differential formal) antes de fechar E7.
+- Não selecionar nova família Z80 por conveniência: exige workload/trace e contrato aceitos.
+- SMS antes de SG-1000. Não versionar ROM/BIOS. Determinismo, `BlockUnresolved` e UNKNOWNs são preservados. 60 FPS é meta, não justificativa para inventar timing.
+
+## Próximas ações permitidas
+
+1. Fechar a evidência de SMS-MEM-002 sem habilitar mapper writes enquanto reversibilidade/profile permanecerem UNKNOWN.
+2. Continuar a investigação documental de phase/epoch/reset VDP; não introduzir clock raster presumido.
+3. Definir o contrato de FM antes de criar o crate e seus testes.
+4. Priorizar a composição jogável somente quando memória, IRQ, I/O e vídeo tiverem contratos aceitos.
+
+## Referências normativas e técnicas
+
+- [SMS-MEM-002 e sequência operacional](ROADMAP.md)
+- [Auditoria N02 de MemoryWrite](docs/sms/SMS_N02_MEMORYWRITE_CLOCK_AUDIT_20261219.md)
+- [SMS Power — Sega mappers](https://www.smspower.org/Development/Mappers)
+- [MAME — SMS software list](https://github.com/mamedev/mame/blob/master/hash/sms.xml)
