@@ -8919,10 +8919,8 @@ mod tests {
         architectural_state.iff2 = true;
         architectural_state.ei_delay = true;
         architectural_state.f = 0xA5;
-        let mut cpu = Z80::new_with_architectural_state(
-            Z80Registers::default(),
-            architectural_state,
-        );
+        let mut cpu =
+            Z80::new_with_architectural_state(Z80Registers::default(), architectural_state);
 
         complete_instruction_m1(&mut cpu, 0xF3);
 
