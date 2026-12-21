@@ -182,14 +182,12 @@ impl SmsVdp {
                 } else {
                     tile_pixel_y
                 };
-                let raw_pattern_base =
-                    (tile_index << 5) | (u16::from(pattern_y) << 2);
+                let raw_pattern_base = (tile_index << 5) | (u16::from(pattern_y) << 2);
                 cached_pattern_planes = [
-                    self.vram[(raw_pattern_base & pattern_mask_low_planes & VRAM_ADDRESS_MASK)
+                    self.vram
+                        [(raw_pattern_base & pattern_mask_low_planes & VRAM_ADDRESS_MASK) as usize],
+                    self.vram[((raw_pattern_base | 1) & pattern_mask_low_planes & VRAM_ADDRESS_MASK)
                         as usize],
-                    self.vram[((raw_pattern_base | 1)
-                        & pattern_mask_low_planes
-                        & VRAM_ADDRESS_MASK) as usize],
                     self.vram[((raw_pattern_base | 2)
                         & pattern_mask_high_planes
                         & VRAM_ADDRESS_MASK) as usize],
@@ -705,8 +703,7 @@ mod tests {
                 } else {
                     (u16::from(vdp.registers[4] & 0x07) << 11) | 0x07FF
                 };
-                let pattern_address =
-                    raw_pattern_address & address_mask & crate::VRAM_ADDRESS_MASK;
+                let pattern_address = raw_pattern_address & address_mask & crate::VRAM_ADDRESS_MASK;
                 let bit = (vdp.vram[pattern_address as usize] >> (7 - pattern_x)) & 1;
                 color |= bit << plane;
             }
@@ -749,11 +746,7 @@ mod tests {
             for &scanline in &[0u16, 1, 15, 16, 63, 127, 191] {
                 for &scroll in &[0u8, 1, 7, 15, 127, 255] {
                     let actual = vdp
-                        .render_background_scanline(
-                            scanline,
-                            DisplayHeight::Lines192,
-                            scroll,
-                        )
+                        .render_background_scanline(scanline, DisplayHeight::Lines192, scroll)
                         .unwrap();
                     let expected = reference_background_scanline(&vdp, scanline, scroll);
                     assert_eq!(
@@ -764,5 +757,4 @@ mod tests {
             }
         }
     }
-
 }
