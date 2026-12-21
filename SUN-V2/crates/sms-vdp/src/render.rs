@@ -7,6 +7,9 @@
 
 use core::fmt;
 
+mod frame_rgb;
+pub use frame_rgb::{VdpRgbScanline, VdpRgbStaticFrame};
+
 use super::{DisplayHeight, SmsVdp, VRAM_ADDRESS_MASK};
 
 mod sprites;

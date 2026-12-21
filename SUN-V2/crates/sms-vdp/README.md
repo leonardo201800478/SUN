@@ -34,7 +34,8 @@ The static-frame method is a bulk pixel calculation, **not** a temporally produc
 - Horizontal scroll with the left-column mask disabled remains `BlockUnresolved`.
 - 224/240-line Mode 4 rendering is not supported by the current SMS1 renderer.
 - Pure SMS1 CRAM-to-RGB8 conversion. The documented `--BBGGRR` component layout is expanded with the deterministic levels 0, 85, 170 and 255; this is a software presentation mapping, not a measured analogue DAC transfer function.
-- Host presentation and framebuffer publication; renderer output remains CRAM palette indices.
+- Pure conversion of a completed static 192-line frame from palette indices to RGB8 using an explicitly supplied 32-byte CRAM snapshot. Scanline composition metadata is retained.
+- Host presentation and framebuffer publication; these remain outside the VDP crate.
 - Power-on defaults, BIOS behavior, serialized snapshot codec, or SMS2/GG variants.
 
 ## Local state snapshots
