@@ -11,7 +11,7 @@ mod cartridge_image;
 pub use cartridge_image::{CartridgeImage, CartridgeImageError, CartridgeImageLoadError};
 
 mod no_intro_dat;
-pub use no_intro_dat::{DatGameEntry, DatParseError, DatRomEntry, NoIntroDat, SMS_DAT_VERSION};
+pub use no_intro_dat::{DatGameEntry, DatIdentifyError, DatParseError, DatRomEntry, NoIntroDat, SMS_DAT_VERSION};
 
 mod rom_header;
 pub use rom_header::{
@@ -501,6 +501,8 @@ mod tests {
     fn immutable_cartridge_image_identity_survives_mapping_and_debug_hides_bytes() {
         let image = super::CartridgeImage::from_bytes(b"abc".to_vec()).unwrap();
         let cartridge = Cartridge::new_linear_image(image).unwrap();
+        assert_eq!(cartridge.rom_sha1_hex(), "a9993e364706816aba3e25717850c26c9cd0d89d");
+        assert_eq!(cartridge.rom_crc32(), 0x3524_41C2);
         assert_eq!(
             cartridge.rom_sha256_hex(),
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
