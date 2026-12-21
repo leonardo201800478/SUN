@@ -138,6 +138,49 @@ impl fmt::Display for SmsFirmwareLoadError {
 }
 impl std::error::Error for SmsFirmwareLoadError {}
 
+
+struct SmsFirmwareEntrySpec {
+    id: SmsFirmwareId,
+    descriptor_id: &'static str,
+    name: &'static str,
+    market: FirmwareMarket,
+    revision: &'static str,
+    content: BuiltInContent,
+    size: usize,
+    hash: &'static str,
+    fingerprints: Option<(u32, &'static str, &'static str)>,
+    kind: SmsFirmwareKind,
+    console: SmsFirmwareConsoleVariant,
+    mapping: SmsFirmwareMapping,
+    boot_evidence: SmsFirmwareBootEvidence,
+    evidence: &'static [&'static str],
+}
+
+macro_rules! entry {
+    (
+        $id:expr, $descriptor_id:expr, $name:expr, $market:expr, $revision:expr,
+        $content:expr, $size:expr, $hash:expr, $fingerprints:expr, $kind:expr,
+        $console:expr, $mapping:expr, $boot_evidence:expr, $evidence:expr $(,)?
+    ) => {
+        build_entry(SmsFirmwareEntrySpec {
+            id: $id,
+            descriptor_id: $descriptor_id,
+            name: $name,
+            market: $market,
+            revision: $revision,
+            content: $content,
+            size: $size,
+            hash: $hash,
+            fingerprints: $fingerprints,
+            kind: $kind,
+            console: $console,
+            mapping: $mapping,
+            boot_evidence: $boot_evidence,
+            evidence: $evidence,
+        })
+    };
+}
+
 impl SmsFirmwareCatalog {
     /// Return the catalog derived from the previously audited project fingerprints.
     /// These nine records are identification records, not boot-compatibility claims.
@@ -151,7 +194,7 @@ impl SmsFirmwareCatalog {
         use SmsFirmwareMapping as Mapping;
 
         let entries = vec![
-            entry(
+            entry!(
                 Id::JapanV21,
                 "sms-japan-v2.1",
                 "Master System Japan v2.1",
@@ -493,49 +536,34 @@ impl SmsFirmwareCatalog {
     }
 }
 
-fn entry(
-    id: SmsFirmwareId,
-    descriptor_id: &'static str,
-    name: &'static str,
-    market: FirmwareMarket,
-    revision: &'static str,
-    content: BuiltInContent,
-    size: usize,
-    hash: &str,
-    fingerprints: Option<(u32, &'static str, &'static str)>,
-    kind: SmsFirmwareKind,
-    console: SmsFirmwareConsoleVariant,
-    mapping: SmsFirmwareMapping,
-    boot_evidence: SmsFirmwareBootEvidence,
-    evidence: &'static [&'static str],
-) -> SmsFirmwareCatalogEntry {
-    let digest = decode_sha256(hash);
+fn build_entry(spec: SmsFirmwareEntrySpec) -> SmsFirmwareCatalogEntry {
+    let digest = decode_sha256(spec.hash);
     let descriptor = FirmwareDescriptor::new(
-        descriptor_id,
+        spec.descriptor_id,
         SmsFirmwareModel::MasterSystem,
-        market,
-        revision,
-        content,
-        size,
+        spec.market,
+        spec.revision,
+        spec.content,
+        spec.size,
         digest,
         "Migrated exact fingerprint from audited SUN catalog; sources listed per entry",
     )
     .expect("static firmware catalog descriptor is valid");
-    let (crc32, sha1, md5) = fingerprints.map_or((None, None, None), |(crc32, sha1, md5)| {
+    let (crc32, sha1, md5) = spec.fingerprints.map_or((None, None, None), |(crc32, sha1, md5)| {
         (Some(crc32), Some(sha1), Some(md5))
     });
     SmsFirmwareCatalogEntry {
-        id,
-        name,
+        id: spec.id,
+        name: spec.name,
         descriptor,
         crc32,
         sha1,
         md5,
-        kind,
-        console,
-        mapping,
-        boot_evidence,
-        evidence,
+        kind: spec.kind,
+        console: spec.console,
+        mapping: spec.mapping,
+        boot_evidence: spec.boot_evidence,
+        evidence: spec.evidence,
     }
 }
 
@@ -751,7 +779,11 @@ mod tests {
         let catalog = SmsFirmwareCatalog {
             entries: vec![SmsFirmwareCatalogEntry {
                 id: SmsFirmwareId::JapanV21,
+                name: "synthetic",
                 descriptor: desc,
+                crc32: None,
+                sha1: None,
+                md5: None,
                 kind: SmsFirmwareKind::ConventionalBios,
                 console: SmsFirmwareConsoleVariant::Sms1,
                 mapping: SmsFirmwareMapping::Unresolved,
