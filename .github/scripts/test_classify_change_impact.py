@@ -49,11 +49,9 @@ class ChangeImpactClassificationTests(unittest.TestCase):
             "README.md",
             ".github/workflows/ci.yml",
         ])
-        self.assertEqual(result, {
-            "docs_only": False,
-            "ci_only": True,
-            "rust_workspace": False,
-        })
+        self.assertFalse(result["docs_only"])
+        self.assertTrue(result["ci_only"])
+        self.assertFalse(result["rust_workspace"])
 
     def test_mixed_documentation_and_rust_requires_workspace(self):
         result = classify_paths([
