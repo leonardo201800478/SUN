@@ -1,6 +1,6 @@
 # FIRMWARE-001 / BOOT-001 — SMS firmware-first boot contract
 
-**Status:** architectural decision accepted; production implementation not yet started
+**Status:** decision accepted; immutable firmware image identity/validation foundation is implemented in PR #1941; firmware-first machine boot integration remains pending
 **Date:** 2026-12-21
 **Scope:** SUN V2, Sega Master System (SMS)
 **Branch baseline:** 75c8cf7d5a68ac27977feca57715d215d0dd8ab3
