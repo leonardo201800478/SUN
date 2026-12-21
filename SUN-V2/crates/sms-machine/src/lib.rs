@@ -2092,7 +2092,8 @@ mod tests {
             (0x8000, 0x49),
         ] {
             let mut rom = vec![0; ROM_BANK_BYTES * ROM_BANK_COUNT];
-            for (bank, bytes) in rom.chunks_exact_mut(ROM_BANK_BYTES).enumerate() {
+            let (banks, _) = rom.as_mut_slice().as_chunks_mut::<ROM_BANK_BYTES>();
+            for (bank, bytes) in banks.iter_mut().enumerate() {
                 bytes.fill(0x40 + u8::try_from(bank).unwrap());
             }
             let [address_low, address_high] = address.to_le_bytes();
