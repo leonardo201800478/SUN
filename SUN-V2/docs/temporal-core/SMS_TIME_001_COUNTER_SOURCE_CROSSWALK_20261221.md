@@ -1,9 +1,9 @@
 # SMS-TIME-001 — VDP H/V counter and IRQ source crosswalk
 
-**Audit date:** 21/12/2026  
-**Main HEAD audited:** f91e10c75a62fa88eb5c32029a9ff246b7b52cd1 (merge PR #1960)  
-**Status:** SOURCE CROSSWALK PARTIAL — runtime differential NOT RUN  
-**Scope:** software-visible SMS VDP counter reads, TH-triggered HCounter latch, line IRQ and frame IRQ. No physical timing claim.
+- **Audit date:** 21/12/2026
+- **Main HEAD audited:** f91e10c75a62fa88eb5c32029a9ff246b7b52cd1 (merge PR #1960)
+- **Status:** SOURCE CROSSWALK PARTIAL — runtime differential NOT RUN
+- **Scope:** software-visible SMS VDP counter reads, TH-triggered HCounter latch, line IRQ and frame IRQ. No physical timing claim.
 
 ## 1. Evidence classification
 
