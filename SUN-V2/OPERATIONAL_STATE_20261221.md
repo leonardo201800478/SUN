@@ -2,7 +2,7 @@
 
 **Data:** 21/12/2026
 **Repositório:** `leonardo201800478/SUN`
-**Runtime baseline (último merge funcional):** `ce683394acbb908a0e53d7742a6b01200a915e58`
+**Runtime/documentation baseline (último merge):** `29a878d651d3764cfbcc77fef39bc822302f6219`
 
 ## Integrações recentes
 
@@ -14,8 +14,9 @@
 | #1937 | `1d33029260009c9bc9d18d348edf5088fae55a5c` | restaura bloqueio de mapper writes em `SmsMachine` até SMS-MEM-002 ser autorizado |
 | #1942 | `885b979483d407f331cda0be6f0f01b787a0dd7b` | contrato fail-closed de BOOT-PROFILE-001, identidade exata de firmware e compatibilidade por perfil |
 | #1943 | `ce683394acbb908a0e53d7742a6b01200a915e58` | catálogo de identidades BIOS protótipo M404/v1.0, somente metadados e fingerprints |
+| #1951 | `29a878d651d3764cfbcc77fef39bc822302f6219` | 12 hashes MesenCE + M404 adicional; Store Display isolado como hardware dedicado; scanner e testes sintéticos; correção de classificação CI para SMS firmware |
 
-CI pós-merge #15497 / run `50730168527`: **SUCCESS** no SHA `1d33029260009c9bc9d18d348edf5088fae55a5c`. PR #1942 HEAD `230eae9d9ab73f16ef5edc9908061ce561ba575b`, CI #50792217447: 6 PASS, 11 SKIPPED; merge SHA `885b979483d407f331cda0be6f0f01b787a0dd7b`, CI pós-merge #50798937387: 7 PASS, 10 SKIPPED. PR #1943 HEAD `2e401b3f9530a7779b5d153cb760d5fbb66e1959`, CI #50817712480: 7 PASS, 10 SKIPPED; merge SHA `ce683394acbb908a0e53d7742a6b01200a915e58`, CI pós-merge #50819053634: 7 PASS, 10 SKIPPED, zero failures/pending. SKIPPED não é PASS.
+CI pós-merge #15497 / run `50730168527`: **SUCCESS** no SHA `1d33029260009c9bc9d18d348edf5088fae55a5c`. PR #1951 HEAD `e6cac995b60630198dc7b1d96575f1cc01a056da`, CI pré-merge #50825654477: **SUCCESS**, 7 PASS e 10 SKIPPED; merge SHA `29a878d651d3764cfbcc77fef39bc822302f6219`, CI pós-merge #50826073594: **SUCCESS**, 7 PASS e 10 SKIPPED. Ambos sem falhas. SKIPPED não é PASS. PR #1942 HEAD `230eae9d9ab73f16ef5edc9908061ce561ba575b`, CI #50792217447: 6 PASS, 11 SKIPPED; merge SHA `885b979483d407f331cda0be6f0f01b787a0dd7b`, CI pós-merge #50798937387: 7 PASS, 10 SKIPPED. PR #1943 HEAD `2e401b3f9530a7779b5d153cb760d5fbb66e1959`, CI #50817712480: 7 PASS, 10 SKIPPED; merge SHA `ce683394acbb908a0e53d7742a6b01200a915e58`, CI pós-merge #50819053634: 7 PASS, 10 SKIPPED, zero failures/pending. SKIPPED não é PASS.
 
 ## Firmware-first boot — estado integrado
 
@@ -23,6 +24,15 @@ CI pós-merge #15497 / run `50730168527`: **SUCCESS** no SHA `1d33029260009c9bc9
 - PR #1943 integrou somente identidades externas dos protótipos M404 e v1.0 (1986), ambas 8 KiB, `IdentityOnly` e `Mapping::Unresolved`. Fingerprints constam no ROADMAP; SHA-256 ainda não foi recomputado a partir dos bytes locais.
 - Nenhuma ROM/BIOS foi versionada. Nenhum protótipo foi executado pelo SUN. BIOS visibility, slot precedence, reset e firmware handoff continuam condicionados ao SMS-MEM-002.
 - Nenhum perfil físico/allowlist foi admitido; não promover gates.
+
+## Catálogo de firmware SMS — PR #1951
+
+- **FACT:** o catálogo host-side contém 13 registros: os 12 SHA-256 da allowlist de firmware SMS do MesenCE 2.2.1 e o M404 como identidade adicional de protótipo. Os 12 hashes de referência são testados individualmente por tabela; fingerprints CRC-32/SHA-1/MD5 são mantidos para os registros em que as fontes os publicam.
+- **FACT:** Store Display Unit USA tem 16 KiB, CRC-32 `EE2C29BA`, SHA-1 `fc465122134d95363112eb51b9ab71db3576cefd`, MD5 `b264bef9bda264ffe83afcebac21b81f` e SHA-256 `6f4e6de10f1d07bda695c629c67457bb0248eeb8ffa0c61a2742b8529274de30`. É firmware de hardware dedicado de exibição de loja, não BIOS de console SMS padrão. Recebe `SmsFirmwareModel::StoreDisplayUnit`; `BootProfile` de console Master System rejeita esse modelo mesmo com allowlist sintética explícita.
+- **FACT:** a identidade 128 KiB SHA-256 `aaf39841be10f9cd6908a95a7451c3a0c8ac77125eb412b7a41cad260c888ab5` consta na allowlist MesenCE. **UNKNOWN:** nome, revisão, mercado, jogo interno, CRC-32, SHA-1, MD5 e mapeamento não são fornecidos pela fonte consultada; permanecem desconhecidos.
+- **OBSERVATION:** scanner recursivo faz matching por tamanho + SHA-256, não por nome/extensão. Testes sintéticos cobrem os tamanhos 8/16/128 KiB, arquivos desconhecidos, nomes/extensões arbitrários, duplicatas e os doze hashes de referência.
+- **Limite deliberado:** nenhuma BIOS/firmware real foi carregada ou executada. O runtime SMS ainda não executa ROMs completas; portanto não houve teste real de boot, jogo interno, handoff de cartucho ou saída de frame. Não alegar compatibilidade de boot. Nenhum binário BIOS/ROM foi versionado.
+- **Gates:** G1 continua DEFERRED; G2 PARTIAL/OPEN; G3 IN PROGRESS; G4–G7 NOT RUN. PR #1951 não promoveu gate nem alterou reset, timing ou o mapa de memória de produção.
 
 ## Estado da fatia SMS
 
