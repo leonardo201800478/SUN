@@ -1273,7 +1273,7 @@ mod tests {
 #[cfg(test)]
 mod sprite_status_observation_tests {
     use super::{
-        CRAM_BYTES, DisplayHeight, REGISTER_COUNT, SmsVdp, SmsVdpInitialState, VRAM_BYTES,
+        CRAM_BYTES, REGISTER_COUNT, SmsVdp, SmsVdpInitialState, VRAM_BYTES,
         VdpComposedScanline, STATUS_KNOWN_MASK,
     };
 
@@ -1340,6 +1340,5 @@ mod sprite_status_observation_tests {
         assert_eq!(registers_after, registers_before);
         assert_eq!(vdp.line_counter(), line_counter_before);
         assert!(!vdp.irq_line_asserted());
-        let _ = DisplayHeight::Lines192;
     }
 }
