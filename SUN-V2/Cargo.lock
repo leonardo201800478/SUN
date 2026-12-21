@@ -4336,6 +4336,13 @@ name = "sun-observability"
 version = "0.1.0"
 
 [[package]]
+name = "sun-sms-firmware"
+version = "0.1.0"
+dependencies = [
+ "sha2",
+]
+
+[[package]]
 name = "sun-sms-machine"
 version = "0.1.0"
 dependencies = [
