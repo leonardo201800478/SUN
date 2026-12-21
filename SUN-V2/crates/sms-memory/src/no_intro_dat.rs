@@ -265,6 +265,10 @@ mod tests {
         assert_eq!(game.name, "Example Game");
         assert_eq!(rom.size_bytes, 3);
         assert_eq!(image.sha1_hex(), "a9993e364706816aba3e25717850c26c9cd0d89d");
+        let cartridge = Cartridge::new_linear(b"abc".to_vec()).unwrap();
+        let (mapped_game, mapped_rom) = dat.identify_cartridge(&cartridge).unwrap().unwrap();
+        assert_eq!(mapped_game.name, game.name);
+        assert_eq!(mapped_rom.name, rom.name);
     }
 
     #[test]
