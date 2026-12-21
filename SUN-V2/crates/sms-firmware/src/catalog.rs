@@ -139,7 +139,6 @@ impl fmt::Display for SmsFirmwareLoadError {
 }
 impl std::error::Error for SmsFirmwareLoadError {}
 
-
 struct SmsFirmwareEntrySpec {
     id: SmsFirmwareId,
     descriptor_id: &'static str,
@@ -550,9 +549,11 @@ fn build_entry(spec: SmsFirmwareEntrySpec) -> SmsFirmwareCatalogEntry {
         "Migrated exact fingerprint from audited SUN catalog; sources listed per entry",
     )
     .expect("static firmware catalog descriptor is valid");
-    let (crc32, sha1, md5) = spec.fingerprints.map_or((None, None, None), |(crc32, sha1, md5)| {
-        (Some(crc32), Some(sha1), Some(md5))
-    });
+    let (crc32, sha1, md5) = spec
+        .fingerprints
+        .map_or((None, None, None), |(crc32, sha1, md5)| {
+            (Some(crc32), Some(sha1), Some(md5))
+        });
     SmsFirmwareCatalogEntry {
         id: spec.id,
         name: spec.name,
