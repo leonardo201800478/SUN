@@ -33,7 +33,17 @@ pub enum FirmwareMarket {
     Prototype,
     /// Firmware used by a store display unit.
     StoreDisplay,
+    /// The market classification is not established by accepted evidence.
+    Unknown,
 }
+
+mod catalog;
+pub use catalog::{
+    SmsFirmwareBootEvidence, SmsFirmwareCatalog, SmsFirmwareCatalogEntry,
+    SmsFirmwareConsoleVariant, SmsFirmwareId, SmsFirmwareIdentifyError,
+    SmsFirmwareKind, SmsFirmwareLoadError, SmsFirmwareMapping,
+    SmsFirmwareScanEntry, SmsFirmwareScanStatus,
+};
 
 /// Known built-in content associated with a firmware image.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
