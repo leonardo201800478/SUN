@@ -1,7 +1,7 @@
 //! Curated SMS firmware identities migrated as metadata, not as V1 runtime code.
 //!
 //! Hashes identify exact byte images. Catalog construction is data-driven and does not
-//! prove boot behavior and do not authorize a hardware mapping. In particular, the market for the historical v2.0 image
+//! prove boot behavior or authorize a hardware mapping. In particular, the market for the historical v2.0 image
 //! remains UNKNOWN because the available primary-source classification conflicts.
 
 use crate::{
@@ -185,7 +185,7 @@ macro_rules! entry {
 
 impl SmsFirmwareCatalog {
     /// Return the catalog derived from the previously audited project fingerprints.
-    /// These nine records are identification records, not boot-compatibility claims.
+    /// These eleven records are identification records, not boot-compatibility claims.
     pub fn sms_default() -> Self {
         use BuiltInContent as Game;
         use FirmwareMarket as Market;
@@ -424,7 +424,7 @@ impl SmsFirmwareCatalog {
                 Boot::IdentityOnly,
                 &[
                     "SMS Power BIOSes and system ROM catalogue: M404 prototype, 8 KiB, CRC-32 1A15DFCC",
-                    "RetroBIOS exact-file record: SHA-256 2a4371fadb9da65037ccd622adb77fc4c6e9a993ed2034e0e08bc320b4e9b41f",
+                    "RetroBIOS exact-file record: SHA-1, MD5, CRC-32 and SHA-256 fingerprints (SHA-256 2a4371fadb9da65037ccd622adb77fc4c6e9a993ed2034e0e08bc320b4e9b41f)",
                     "MAME SMS machine definition: matching CRC-32 and SHA-1",
                 ],
             ),
@@ -448,7 +448,7 @@ impl SmsFirmwareCatalog {
                 Boot::IdentityOnly,
                 &[
                     "SMS Power BIOSes and system ROM catalogue: v1.0 prototype, 8 KiB, CRC-32 72BEC693",
-                    "RetroBIOS exact-file record: SHA-256 cb01de3464797a77b52e82f5f9b05398540df8c1151d31128d49584028589062",
+                    "RetroBIOS exact-file record: SHA-1, MD5, CRC-32 and SHA-256 fingerprints (SHA-256 cb01de3464797a77b52e82f5f9b05398540df8c1151d31128d49584028589062)",
                     "MAME SMS machine definition: matching CRC-32 and SHA-1",
                 ],
             ),
