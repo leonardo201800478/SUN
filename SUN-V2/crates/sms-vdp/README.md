@@ -1,10 +1,8 @@
 # sun-sms-vdp
 
-SMS1 VDP device-state core for SUN V2.
+SMS1 VDP device-state core for SUN V2. The crate does not own virtual time and has no scheduler, host or Z80 dependency. The machine owner supplies initial state and explicit line-boundary notifications; this crate never advances CHRONOS.
 
-This crate has no clock, scheduler, renderer, host dependency or Z80 dependency. It models the two-port command/data state and explicit line-boundary transitions. The machine owner supplies initial state and boundary notifications; this crate never advances virtual time.
-
-## Implemented
+## Implemented device state
 
 - SMS VDP port decode using the current A7/A6/A0 mirror model (OBSERVATION; regression-tested across the 16-bit I/O address space, not a physical measurement).
 - Two-byte control command state.
@@ -17,11 +15,25 @@ This crate has no clock, scheduler, renderer, host dependency or Z80 dependency.
 - Explicit line-counter transition input for 192/224/240-line display modes.
 - Pure VCounter sequence mapping for explicit NTSC/PAL region, display-height mode and display-line index; no live counter port or clock.
 
-## Explicitly not implemented
+## Implemented pure rendering
+
+- SMS1 Mode 4 background scanline rendering for 192-line mode.
+- SMS1 Mode 4 sprite scanline evaluation, including 8x16 sprites, line capacity, collision and overflow observations.
+- Background/sprite priority composition into one 256-pixel scanline.
+- `SmsVdp::render_mode4_static_frame` composes 192 scanlines from one stable VDP state. The caller supplies the per-line latched vertical-scroll values.
+
+The static-frame method is a bulk pixel calculation, **not** a temporally produced video frame. It does not advance clocks, generate raster events, model mid-frame register/VRAM/CRAM writes, latch sprite status into VDP status registers, deliver IRQs or publish a host framebuffer. If any line encounters unresolved rendering behavior, the complete call returns `BlockUnresolved` and no partial frame is returned.
+
+## Explicitly unresolved / not implemented
 
 - Z80 I/O M-cycles or bridge integration.
 - A physical I/O-write commit edge for the 315-5124 VDP; this remains UNKNOWN under approved R1.
-- Live H/V counter ports, HCounter TH latch, dot timing, fetch pipeline, renderer, sprites, collision/overflow detection, or frame pacing. The pure VCounter mapping does not track a live line.
+- Live H/V counter ports, HCounter TH latch, dot timing, fetch pipeline, VDP clock/phase/epoch/reset alignment and autonomous raster event generation.
+- Temporal line-by-line register/VRAM/CRAM effects, frame pacing and host frame publication.
+- SMS1 horizontal sprite zoom slot-selection remains `BlockUnresolved`.
+- Horizontal scroll with the left-column mask disabled remains `BlockUnresolved`.
+- 224/240-line Mode 4 rendering is not supported by the current SMS1 renderer.
+- RGB conversion and host presentation; renderer output remains CRAM palette indices.
 - Power-on defaults, BIOS behavior, serialized snapshot codec, or SMS2/GG variants.
 
 ## Local state snapshots
@@ -31,3 +43,7 @@ This crate has no clock, scheduler, renderer, host dependency or Z80 dependency.
 - This is an in-memory device-local snapshot only. It is not a serialized codec, machine-wide snapshot, bus-effect ledger, external side-effect rollback, or proof of exactly-once replay.
 
 All initial VRAM, CRAM, registers, address, code, buffer, status and line-counter state are caller-supplied. Zero-filled arrays are fixture policy, not hardware reset facts.
+
+## Evidence boundary
+
+Pure rendering validates deterministic pixel composition from explicitly supplied state. It does not establish hardware timing accuracy, commercial-game compatibility or gameplay readiness.

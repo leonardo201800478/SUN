@@ -9,8 +9,9 @@ use core::fmt;
 
 mod render;
 pub use render::{
-    VDP_SCANLINE_WIDTH, VdpBackgroundScanline, VdpComposedScanline, VdpRenderBlockReason,
-    VdpRenderError, VdpSpriteScanline, compose_mode4_scanline,
+    VDP_MODE4_STATIC_FRAME_LINES, VDP_SCANLINE_WIDTH, VdpBackgroundScanline, VdpComposedScanline,
+    VdpMode4StaticFrame, VdpRenderBlockReason, VdpRenderError, VdpSpriteScanline,
+    compose_mode4_scanline,
 };
 
 pub const VRAM_BYTES: usize = 0x4000;
