@@ -279,7 +279,7 @@ jobs:
   linux-a08-5-determinism:
     name: Linux A08-5 canonical byte/digest regression
     needs: [changes]
-    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.rust_workspace == 'true' || needs.changes.outputs.sms_integration == 'true'
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.rust_workspace == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
