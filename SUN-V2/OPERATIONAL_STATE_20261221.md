@@ -120,7 +120,7 @@ PR #1952 HEAD `9f5453df6a82526c51d950333e2ef64416193953`, CI pré-merge #5082654
 
 ### S01-0 — fila de PRs
 - **#1958 HOLD:** HEAD validado de53495b6fd40c7215b8a455ea8c47a61332ba77; A/B artifact #17465610350 com digests idênticos e ganho mediano ~17–21% nos modos indexed/RGB8. A PR é baseada em bench/sms-vdp-800fps, divergente de main (24 commits ahead / 65 behind), e depende do tile-row cache integrado somente nessa branch. Não retarget/merge direto.
-- **#1959 HOLD de merge:** documentação revisada; novo HEAD adf89e14667de379ce2873d2dd7637a41a177ee2 adiciona apenas Rustdoc de fronteira caller-owned. CI não foi disparado para esse SHA; o required status Rust quality and unit regression precisa ser publicado no HEAD exato antes do merge.
+- **#1959 HOLD de merge:** documentação revisada; novo HEAD f7e1ec3c848382c756a1045058ad78afcede180e consolida VDP status, source crosswalk H/V/TH/IRQ, README/ROADMAP/OPERATIONAL_STATE e Rustdoc de fronteira caller-owned, sem alteração de runtime. CI ainda não foi disparado para esse SHA; o required status Rust quality and unit regression precisa ser publicado no HEAD exato antes do merge.
 - **#1961 HOLD:** DI/EI segue Draft até workload/trace e contrato autorizarem a família.
 - Nenhum merge foi feito nesta execução.
 
