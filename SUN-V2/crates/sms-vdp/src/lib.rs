@@ -1269,12 +1269,11 @@ mod tests {
     }
 }
 
-
 #[cfg(test)]
 mod sprite_status_observation_tests {
     use super::{
-        CRAM_BYTES, REGISTER_COUNT, SmsVdp, SmsVdpInitialState, VRAM_BYTES,
-        VdpComposedScanline, STATUS_KNOWN_MASK,
+        CRAM_BYTES, REGISTER_COUNT, STATUS_KNOWN_MASK, SmsVdp, SmsVdpInitialState, VRAM_BYTES,
+        VdpComposedScanline,
     };
 
     fn vdp() -> SmsVdp {
