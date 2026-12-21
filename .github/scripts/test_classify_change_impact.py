@@ -24,6 +24,7 @@ class ChangeImpactClassificationTests(unittest.TestCase):
             "psg_core": False,
             "fm_core": False,
             "sms_integration": False,
+            "sms_firmware": False,
         })
 
     def test_ci_control_plane_only_does_not_require_rust_workspace(self):
@@ -92,6 +93,7 @@ class ChangeImpactClassificationTests(unittest.TestCase):
             "SUN-V2/crates/sms-vdp/src/lib.rs": "vdp_core",
             "SUN-V2/crates/sms-psg/src/lib.rs": "psg_core",
             "SUN-V2/crates/sms-fm/src/lib.rs": "fm_core",
+            "SUN-V2/crates/sms-firmware/src/catalog.rs": "sms_firmware",
         }
         for path, key in cases.items():
             with self.subTest(path=path):
