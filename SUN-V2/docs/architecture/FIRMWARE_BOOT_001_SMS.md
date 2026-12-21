@@ -177,3 +177,24 @@ No gate is promoted by this decision. G0/G1–G7 retain their currently recorded
 - MAME SMS software and machine definitions: https://github.com/mamedev/mame
 
 These references are research entry points. Each implementation claim still requires a pinned source revision, exact profile and evidence classification.
+
+## 10. Implemented host-side media foundation (PR #1941)
+
+The following implementation is present in the PR branch; it is not yet wired into SmsMachine:
+
+- sun-sms-firmware::SmsFirmwareCatalog::sms_default() carries nine exact SHA-256/size identities migrated from the audited legacy catalog as metadata only. It separates conventional BIOS from firmware images containing built-in games. The historical v2.0 image is explicitly market = UNKNOWN; the Samsung built-in-game mapping remains Unresolved.
+- SmsFirmwareCatalog::scan_directory() recursively scans local regular files, ignores names/extensions, sorts paths for deterministic output, skips unsupported sizes before reading, identifies by exact size+SHA-256, and reports duplicates, unknown content and read errors.
+- SmsFirmwareCatalog::load_validated() rereads the selected file and returns FirmwareImage only after exact size+SHA-256 validation. The image owns an immutable process buffer; Debug exposes metadata/digest, never bytes.
+- sun-sms-memory::CartridgeImage owns a complete immutable cartridge image and its SHA-256. read_file() performs explicit host-side loading; Cartridge::new_linear_from_file() and new_sega_from_file() build the existing memory primitives from that image. The ROM bytes remain resident in the process-owned cartridge backing for the cartridge lifetime. Cartridge diagnostics expose size and digest, not ROM contents.
+- Existing SmsMemory still owns the 8 KiB system RAM and current bounded cartridge mapping primitives. This work does not infer power-on RAM values or mapper register state.
+
+### Boundaries that remain open
+
+- The migrated nine-entry catalog is a content-identification catalog, not proof that every firmware variant boots on a given physical board. Mapping metadata is not a runtime grant.
+- The No-Intro DAT parser/ROM-name lookup in legacy native/media_runtime has not been transplanted into V2 in this increment. Cartridge files are currently identified by SHA-256 and the existing read-only TMR SEGA header parser; a V2 No-Intro DAT adapter remains separate work.
+- BootProfile, profile-compatible firmware selection, MemoryMap composition and BootOutcome are not integrated into SmsMachine.
+- BIOS visibility, slot precedence, reset state and internal-ROM mapping remain profile-specific. No firmware bytes are mapped into address space by this PR.
+- SmsMachine still receives preconstructed SmsMemory; mapper writes and production I/O remain blocked by the current gates. BlockUnresolved is preserved.
+- No commercial ROM or BIOS bytes are committed or uploaded as CI fixtures.
+
+The distinction is deliberate: media acquisition, immutable ownership and content validation are now implemented host-side; physical address-space behavior and firmware execution remain blocked until their evidence contracts are accepted.
