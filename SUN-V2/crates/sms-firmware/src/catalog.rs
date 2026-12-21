@@ -1,6 +1,7 @@
 //! Curated SMS firmware identities migrated as metadata, not as V1 runtime code.
 //!
-//! Hashes identify exact byte images. They do not prove boot behavior or authorize
+//! Hashes identify exact byte images. Catalog construction is data-driven and does not
+//! prove boot behavior or authorize
 //! a hardware mapping. In particular, the market for the historical v2.0 image
 //! remains UNKNOWN because the available primary-source classification conflicts.
 
