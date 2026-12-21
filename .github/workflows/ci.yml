@@ -140,7 +140,7 @@ jobs:
   windows-sms-component-regression:
     name: Windows SMS component regression — targeted Cargo packages
     needs: [changes]
-    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.z80_core == 'true' || needs.changes.outputs.vdp_core == 'true' || needs.changes.outputs.psg_core == 'true' || needs.changes.outputs.fm_core == 'true' || needs.changes.outputs.sms_integration == 'true'
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.ci == 'true' || needs.changes.outputs.z80_core == 'true' || needs.changes.outputs.vdp_core == 'true' || needs.changes.outputs.psg_core == 'true' || needs.changes.outputs.fm_core == 'true' || needs.changes.outputs.sms_integration == 'true'
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
@@ -160,31 +160,31 @@ jobs:
           workspaces: SUN-V2 -> target
           shared-key: sun-v2-windows-x64
       - name: Format Z80 package
-        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.z80_core == 'true' || needs.changes.outputs.sms_integration == 'true'
+        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.ci == 'true' || needs.changes.outputs.z80_core == 'true' || needs.changes.outputs.sms_integration == 'true'
         run: cargo fmt --manifest-path SUN-V2/Cargo.toml -p sun-z80-core -- --check
       - name: Clippy Z80 package and tests
-        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.z80_core == 'true' || needs.changes.outputs.sms_integration == 'true'
+        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.ci == 'true' || needs.changes.outputs.z80_core == 'true' || needs.changes.outputs.sms_integration == 'true'
         run: cargo clippy --manifest-path SUN-V2/Cargo.toml -p sun-z80-core --lib --tests --locked --target x86_64-pc-windows-msvc -- -D warnings
       - name: Test Z80 package
-        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.z80_core == 'true' || needs.changes.outputs.sms_integration == 'true'
+        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.ci == 'true' || needs.changes.outputs.z80_core == 'true' || needs.changes.outputs.sms_integration == 'true'
         run: cargo test --manifest-path SUN-V2/Cargo.toml -p sun-z80-core --locked --target x86_64-pc-windows-msvc
       - name: Format VDP package
-        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.vdp_core == 'true' || needs.changes.outputs.sms_integration == 'true'
+        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.ci == 'true' || needs.changes.outputs.vdp_core == 'true' || needs.changes.outputs.sms_integration == 'true'
         run: cargo fmt --manifest-path SUN-V2/Cargo.toml -p sun-sms-vdp -- --check
       - name: Clippy VDP package and tests
-        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.vdp_core == 'true' || needs.changes.outputs.sms_integration == 'true'
+        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.ci == 'true' || needs.changes.outputs.vdp_core == 'true' || needs.changes.outputs.sms_integration == 'true'
         run: cargo clippy --manifest-path SUN-V2/Cargo.toml -p sun-sms-vdp --lib --tests --locked --target x86_64-pc-windows-msvc -- -D warnings
       - name: Test VDP package
-        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.vdp_core == 'true' || needs.changes.outputs.sms_integration == 'true'
+        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.ci == 'true' || needs.changes.outputs.vdp_core == 'true' || needs.changes.outputs.sms_integration == 'true'
         run: cargo test --manifest-path SUN-V2/Cargo.toml -p sun-sms-vdp --locked --target x86_64-pc-windows-msvc
       - name: Format PSG package
-        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.psg_core == 'true' || needs.changes.outputs.sms_integration == 'true'
+        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.ci == 'true' || needs.changes.outputs.psg_core == 'true' || needs.changes.outputs.sms_integration == 'true'
         run: cargo fmt --manifest-path SUN-V2/Cargo.toml -p sun-sms-psg -- --check
       - name: Clippy PSG package and tests
-        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.psg_core == 'true' || needs.changes.outputs.sms_integration == 'true'
+        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.ci == 'true' || needs.changes.outputs.psg_core == 'true' || needs.changes.outputs.sms_integration == 'true'
         run: cargo clippy --manifest-path SUN-V2/Cargo.toml -p sun-sms-psg --lib --tests --locked --target x86_64-pc-windows-msvc -- -D warnings
       - name: Test PSG package
-        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.psg_core == 'true' || needs.changes.outputs.sms_integration == 'true'
+        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.ci == 'true' || needs.changes.outputs.psg_core == 'true' || needs.changes.outputs.sms_integration == 'true'
         run: cargo test --manifest-path SUN-V2/Cargo.toml -p sun-sms-psg --locked --target x86_64-pc-windows-msvc
       - name: Format FM package
         if: needs.changes.outputs.fm_core == 'true'
@@ -965,7 +965,7 @@ jobs:
           RUST_CLASSIFICATION: ${{ github.event_name == 'workflow_dispatch' && 'WORKFLOW_DISPATCH_FULL' || (needs.changes.outputs.rust_workspace == 'true' && 'RUST_REQUIRED' || (needs.changes.outputs.ci == 'true' && 'CI_ONLY' || ((needs.changes.outputs.z80_core == 'true' || needs.changes.outputs.vdp_core == 'true' || needs.changes.outputs.psg_core == 'true' || needs.changes.outputs.fm_core == 'true' || needs.changes.outputs.sms_integration == 'true') && 'SMS_TARGETED' || 'DOCS_ONLY'))) }}
           RUST_EXPECTED: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.rust_workspace == 'true' }}
           WINDOWS_RUST: ${{ needs.windows-rust-workspace.result }}
-          COMPONENT_EXPECTED: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.z80_core == 'true' || needs.changes.outputs.vdp_core == 'true' || needs.changes.outputs.psg_core == 'true' || needs.changes.outputs.fm_core == 'true' || needs.changes.outputs.sms_integration == 'true' }}
+          COMPONENT_EXPECTED: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.ci == 'true' || needs.changes.outputs.z80_core == 'true' || needs.changes.outputs.vdp_core == 'true' || needs.changes.outputs.psg_core == 'true' || needs.changes.outputs.fm_core == 'true' || needs.changes.outputs.sms_integration == 'true' }}
           COMPONENTS: ${{ needs.windows-sms-component-regression.result }}
           RELEASE_EXPECTED: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.desktop == 'true' || (github.event_name == 'push' && needs.changes.outputs.rust_workspace == 'true') }}
           RELEASE_BUILD: ${{ needs.windows-release-build.result }}
