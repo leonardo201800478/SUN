@@ -1,3 +1,12 @@
+## SMS prototype BIOS research inputs — 21/12/2026
+
+- **Catalog extension in PR candidate:** M404 and v1.0 (1986) prototype BIOS identities are added as external metadata only. Both are 8 KiB, market `Prototype`, `IdentityOnly`, and `Mapping::Unresolved`; neither creates a physical profile, production allowlist, or runtime mapping grant.
+- **Fingerprints:** M404 CRC-32 `1A15DFCC`, SHA-1 `4a06c8e66261611dce0305217c42138b71331701`, SHA-256 `2a4371fadb9da65037ccd622adb77fc4c6e9a993ed2034e0e08bc320b4e9b41f`; v1.0 CRC-32 `72BEC693`, SHA-1 `29091ff60ef4c22b1ee17aa21e0e75bac6b36474`, SHA-256 `cb01de3464797a77b52e82f5f9b05398540df8c1151d31128d49584028589062`. CRC/SHA-1 cross-listed by SMS Power and MAME; SHA-256 from RetroBIOS records. Hashes have not yet been recomputed from downloaded bytes.
+- **Local test protocol:** `docs/sms/SMS_PROTOTYPE_BIOS_LOCAL_TEST_MATRIX_20261221.md` defines content revalidation and future execution cases. Firmware bytes stay local and are excluded from Git/CI artifacts.
+- **Execution status:** no BIOS prototype has been executed by SUN. BIOS visibility, reset, slot precedence and firmware handoff remain blocked by SMS-MEM-002 and the runtime prerequisites. Do not claim boot validation or promote gates.
+
+---
+
 ## Decisão arquitetural — SMS firmware-first boot (21/12/2026)
 
 - **FIRMWARE-001 / BOOT-001 / MEDIA-001:** decisão normativa registrada em [FIRMWARE_BOOT_001_SMS.md](docs/architecture/FIRMWARE_BOOT_001_SMS.md).

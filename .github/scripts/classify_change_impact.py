@@ -47,6 +47,7 @@ COMPONENT_PREFIXES = {
     "vdp_core": ("SUN-V2/crates/sms-vdp/",),
     "psg_core": ("SUN-V2/crates/sms-psg/",),
     "fm_core": ("SUN-V2/crates/sms-fm/",),
+    "sms_firmware": ("SUN-V2/crates/sms-firmware/",),
 }
 SMS_INTEGRATION_PREFIXES = (
     "SUN-V2/crates/chronos-time/",
@@ -143,7 +144,7 @@ def main() -> int:
             output.write(f"rust_workspace={'true' if result['rust_workspace'] else 'false'}\n")
             output.write(f"docs_only={'true' if result['docs_only'] else 'false'}\n")
             output.write(f"ci_only={'true' if result['ci_only'] else 'false'}\n")
-            for key in ("z80_core", "vdp_core", "psg_core", "fm_core", "sms_integration"):
+            for key in ("z80_core", "vdp_core", "psg_core", "fm_core", "sms_integration", "sms_firmware"):
                 output.write(f"{key}={'true' if result[key] else 'false'}\n")
     return 0
 

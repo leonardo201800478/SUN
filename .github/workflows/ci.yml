@@ -33,6 +33,7 @@ jobs:
       psg_core: ${{ steps.fail_closed.outputs.psg_core }}
       fm_core: ${{ steps.fail_closed.outputs.fm_core }}
       sms_integration: ${{ steps.fail_closed.outputs.sms_integration }}
+      sms_firmware: ${{ steps.fail_closed.outputs.sms_firmware }}
       windows_tooling: ${{ steps.filter.outputs.windows_tooling }}
       legacy_isolation: ${{ steps.filter.outputs.legacy_isolation }}
       r2_reference: ${{ steps.filter.outputs.r2_reference }}
@@ -140,7 +141,7 @@ jobs:
   windows-sms-component-regression:
     name: Windows SMS component regression — targeted Cargo packages
     needs: [changes]
-    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.ci == 'true' || needs.changes.outputs.z80_core == 'true' || needs.changes.outputs.vdp_core == 'true' || needs.changes.outputs.psg_core == 'true' || needs.changes.outputs.fm_core == 'true' || needs.changes.outputs.sms_integration == 'true'
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.ci == 'true' || needs.changes.outputs.z80_core == 'true' || needs.changes.outputs.vdp_core == 'true' || needs.changes.outputs.psg_core == 'true' || needs.changes.outputs.fm_core == 'true' || needs.changes.outputs.sms_integration == 'true' || needs.changes.outputs.sms_firmware == 'true'
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
@@ -204,6 +205,16 @@ jobs:
       - name: Test SMS memory package
         if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_integration == 'true'
         run: cargo test --manifest-path SUN-V2/Cargo.toml -p sun-sms-memory --locked --target x86_64-pc-windows-msvc
+
+      - name: Format SMS firmware package
+        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_firmware == 'true'
+        run: cargo fmt --manifest-path SUN-V2/Cargo.toml -p sun-sms-firmware -- --check
+      - name: Clippy SMS firmware package and tests
+        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_firmware == 'true'
+        run: cargo clippy --manifest-path SUN-V2/Cargo.toml -p sun-sms-firmware --lib --tests --locked --target x86_64-pc-windows-msvc -- -D warnings
+      - name: Test SMS firmware package
+        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_firmware == 'true'
+        run: cargo test --manifest-path SUN-V2/Cargo.toml -p sun-sms-firmware --locked --target x86_64-pc-windows-msvc
 
       - name: Format SMS integration package
         if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_integration == 'true'

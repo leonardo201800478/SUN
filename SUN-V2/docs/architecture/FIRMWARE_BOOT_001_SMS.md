@@ -182,15 +182,41 @@ These references are research entry points. Each implementation claim still requ
 
 The following implementation is present in the PR branch; it is not yet wired into SmsMachine:
 
-- sun-sms-firmware::SmsFirmwareCatalog::sms_default() carries nine exact SHA-256/size identities migrated from the audited legacy catalog as metadata only. It separates conventional BIOS from firmware images containing built-in games. The historical v2.0 image is explicitly market = UNKNOWN; the Samsung built-in-game mapping remains Unresolved.
+- sun-sms-firmware::SmsFirmwareCatalog::sms_default() carries eleven exact SHA-256/size identities as metadata only: the original nine records plus the M404 and v1.0 prototype BIOS identities. It separates conventional BIOS from firmware images containing built-in games. The historical v2.0 image is explicitly market = UNKNOWN; the Samsung built-in-game mapping remains Unresolved.
 - SmsFirmwareCatalog::scan_directory() recursively scans local regular files, ignores names/extensions, sorts paths for deterministic output, skips unsupported sizes before reading, identifies by exact size+SHA-256, and reports duplicates, unknown content and read errors.
 - SmsFirmwareCatalog::load_validated() rereads the selected file and returns FirmwareImage only after exact size+SHA-256 validation. The image owns an immutable process buffer; Debug exposes metadata/digest, never bytes.
 - sun-sms-memory::CartridgeImage owns a complete immutable cartridge image and its SHA-256. read_file() performs explicit host-side loading; Cartridge::new_linear_from_file() and new_sega_from_file() build the existing memory primitives from that image. The ROM bytes remain resident in the process-owned cartridge backing for the cartridge lifetime. Cartridge diagnostics expose size and digest, not ROM contents.
 - Existing SmsMemory still owns the 8 KiB system RAM and current bounded cartridge mapping primitives. This work does not infer power-on RAM values or mapper register state.
 
+
+### Prototype BIOS research records (21/12/2026)
+
+Two SMS Power prototype BIOS images are now represented as **identity-only catalogue records** for local research and later testing:
+
+| Record | Size | CRC-32 | SHA-1 | SHA-256 | Classification |
+|---|---:|---|---|---|---|
+| M404 prototype | 8 KiB | `1A15DFCC` | `4a06c8e66261611dce0305217c42138b71331701` | `2a4371fadb9da65037ccd622adb77fc4c6e9a993ed2034e0e08bc320b4e9b41f` | Prototype / identity-only / mapping unresolved |
+| v1.0 prototype (1986) | 8 KiB | `72BEC693` | `29091ff60ef4c22b1ee17aa21e0e75bac6b36474` | `cb01de3464797a77b52e82f5f9b05398540df8c1151d31128d49584028589062` | Prototype / identity-only / mapping unresolved |
+
+The CRC-32 and SHA-1 values are cross-listed by SMS Power and MAME; the SHA-256 values are published in the RetroBIOS exact-file records. The bytes have **not** been downloaded or re-hashed by this PR, so these are externally sourced fingerprints, not a SUN execution-test result. The local scanner can identify the exact images when present; CI must continue using synthetic bytes and must not download, package, or upload BIOS files.
+
+Behavioral notes are deliberately not promoted to machine facts:
+- SMS Power describes M404's distinctive media checks at offset `$7FE0`, its check for `JP $00C8` at `$0038`, and its card/cartridge/expansion search. Its behavior differs from retail BIOS and only a small set of early software is documented as booting.
+- SMS Power describes v1.0 as related to v1.3 but without the animated bumper, called sound engine, Snail Maze game, instruction screen, reset-button handler, or enabled frame interrupt; its ROM-detection delay varies with detected image size.
+- These observations are useful to design discriminating traces, but they do not establish BIOS mapping, reset state, timing on a specific board, or production compatibility.
+
+Sources:
+- SMS Power BIOS behavior: https://www.smspower.org/Development/BIOSes
+- SMS Power system ROM catalogue: https://www.smspower.org/Games/SegaMasterSystemRom-SMS
+- SMS Power M404 release notes: https://www.smspower.org/forums/6480-ReleaseSMSPrototypeM404BIOSSMSStoreDisplayUnitBIOS
+- RetroBIOS M404 record: https://abdess.github.io/retrobios/files/?sha1=4a06c8e66261611dce0305217c42138b71331701
+- RetroBIOS v1.0 record: https://abdess.github.io/retrobios/files/?sha1=29091ff60ef4c22b1ee17aa21e0e75bac6b36474
+- MAME SMS BIOS definitions: https://github.com/mamedev/mame/blob/master/src/mame/sega/sms.cpp
+
+
 ### Boundaries that remain open
 
-- The migrated nine-entry catalog is a content-identification catalog, not proof that every firmware variant boots on a given physical board. Mapping metadata is not a runtime grant.
+- The eleven-entry catalog is a content-identification catalog, not proof that every firmware variant boots on a given physical board. The M404 and v1.0 prototype records are classified as `Prototype`, `IdentityOnly`, and `Mapping::Unresolved`; they do not create a production profile or firmware allowlist. Mapping metadata is not a runtime grant.
 - sun-sms-memory::NoIntroDat parses the repository-pinned SMS No-Intro DAT (version 20261013-064924) and also accepts an externally supplied DAT string. It matches ROM entries by exact size + CRC-32 + SHA-1; ambiguous multi-entry matches are rejected rather than selecting the first DAT row. CartridgeImage retains SHA-256 as the primary session identity and SHA-1/CRC-32 only for No-Intro interoperability. The DAT is data-only and contains no ROM bytes.
 - BootProfile, profile-compatible firmware selection, MemoryMap composition and BootOutcome are not integrated into SmsMachine.
 - BIOS visibility, slot precedence, reset state and internal-ROM mapping remain profile-specific. No firmware bytes are mapped into address space by this PR.

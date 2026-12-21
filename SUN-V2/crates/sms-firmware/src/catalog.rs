@@ -1,7 +1,7 @@
 //! Curated SMS firmware identities migrated as metadata, not as V1 runtime code.
 //!
 //! Hashes identify exact byte images. Catalog construction is data-driven and does not
-//! prove boot behavior and do not authorize a hardware mapping. In particular, the market for the historical v2.0 image
+//! prove boot behavior or authorize a hardware mapping. In particular, the market for the historical v2.0 image
 //! remains UNKNOWN because the available primary-source classification conflicts.
 
 use crate::{
@@ -22,6 +22,8 @@ const FIRMWARE_256K: usize = 256 * 1024;
 pub enum SmsFirmwareId {
     JapanV21,
     ExportUsEuV13,
+    PrototypeM404,
+    PrototypeV10,
     EuropeV20RegionUnknown,
     AlexKiddUsEuBrazil1990,
     HangOnUsEuV34,
@@ -43,6 +45,7 @@ pub enum SmsFirmwareConsoleVariant {
     Sms2,
     Sms1AndSms2,
     SamsungGamBoyIi,
+    Prototype,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -182,7 +185,7 @@ macro_rules! entry {
 
 impl SmsFirmwareCatalog {
     /// Return the catalog derived from the previously audited project fingerprints.
-    /// These nine records are identification records, not boot-compatibility claims.
+    /// These eleven records are identification records, not boot-compatibility claims.
     pub fn sms_default() -> Self {
         use BuiltInContent as Game;
         use FirmwareMarket as Market;
@@ -399,6 +402,54 @@ impl SmsFirmwareCatalog {
                 &[
                     "User-supplied dump fingerprint recorded by existing SUN catalog",
                     "SMS Power documents 256 KiB and slot 1+2 mapping",
+                ],
+            ),
+            entry!(
+                Id::PrototypeM404,
+                "sms-prototype-m404",
+                "Master System M404 prototype BIOS",
+                Market::Prototype,
+                "M404 prototype",
+                Game::None,
+                BIOS_8K,
+                "2a4371fadb9da65037ccd622adb77fc4c6e9a993ed2034e0e08bc320b4e9b41f",
+                Some((
+                    0x1A15_DFCC,
+                    "4a06c8e66261611dce0305217c42138b71331701",
+                    "3153447d155fb8bfc66a4d1c41e399b9",
+                )),
+                Kind::ConventionalBios,
+                Console::Prototype,
+                Mapping::Unresolved,
+                Boot::IdentityOnly,
+                &[
+                    "SMS Power BIOSes and system ROM catalogue: M404 prototype, 8 KiB, CRC-32 1A15DFCC",
+                    "RetroBIOS exact-file record: SHA-1, MD5, CRC-32 and SHA-256 fingerprints (SHA-256 2a4371fadb9da65037ccd622adb77fc4c6e9a993ed2034e0e08bc320b4e9b41f)",
+                    "MAME SMS machine definition: matching CRC-32 and SHA-1",
+                ],
+            ),
+            entry!(
+                Id::PrototypeV10,
+                "sms-prototype-v1.0",
+                "Master System v1.0 (1986) prototype BIOS",
+                Market::Prototype,
+                "1.0 prototype (1986)",
+                Game::None,
+                BIOS_8K,
+                "cb01de3464797a77b52e82f5f9b05398540df8c1151d31128d49584028589062",
+                Some((
+                    0x72BE_C693,
+                    "29091ff60ef4c22b1ee17aa21e0e75bac6b36474",
+                    "626b3453613e43d5a47908a8944ba583",
+                )),
+                Kind::ConventionalBios,
+                Console::Prototype,
+                Mapping::Unresolved,
+                Boot::IdentityOnly,
+                &[
+                    "SMS Power BIOSes and system ROM catalogue: v1.0 prototype, 8 KiB, CRC-32 72BEC693",
+                    "RetroBIOS exact-file record: SHA-1, MD5, CRC-32 and SHA-256 fingerprints (SHA-256 cb01de3464797a77b52e82f5f9b05398540df8c1151d31128d49584028589062)",
+                    "MAME SMS machine definition: matching CRC-32 and SHA-1",
                 ],
             ),
         ];
@@ -666,9 +717,9 @@ mod tests {
     }
 
     #[test]
-    fn catalog_preserves_nine_exact_identities_without_claiming_boot_support() {
+    fn catalog_preserves_exact_identities_without_claiming_boot_support() {
         let catalog = SmsFirmwareCatalog::sms_default();
-        assert_eq!(catalog.entries().len(), 9);
+        assert_eq!(catalog.entries().len(), 11);
         assert!(catalog.entries().iter().all(|entry| entry.boot_evidence
             != SmsFirmwareBootEvidence::IdentityOnly
             || entry.kind == SmsFirmwareKind::ConventionalBios));
@@ -706,6 +757,37 @@ mod tests {
             catalog.descriptor(SmsFirmwareId::SonicEurope).unwrap().sha1,
             Some("6aca0e3dffe461ba1cb11a86cd4caf5b97e1b8df")
         );
+    }
+
+    #[test]
+    fn prototype_bios_entries_are_identity_only_and_do_not_authorize_mapping() {
+        let catalog = SmsFirmwareCatalog::sms_default();
+
+        let m404 = catalog.descriptor(SmsFirmwareId::PrototypeM404).unwrap();
+        assert_eq!(m404.descriptor.expected_size(), BIOS_8K);
+        assert_eq!(m404.descriptor.market(), FirmwareMarket::Prototype);
+        assert_eq!(
+            m404.descriptor.expected_sha256(),
+            &decode_sha256("2a4371fadb9da65037ccd622adb77fc4c6e9a993ed2034e0e08bc320b4e9b41f")
+        );
+        assert_eq!(m404.crc32, Some(0x1A15_DFCC));
+        assert_eq!(m404.sha1, Some("4a06c8e66261611dce0305217c42138b71331701"));
+        assert_eq!(m404.console, SmsFirmwareConsoleVariant::Prototype);
+        assert_eq!(m404.mapping, SmsFirmwareMapping::Unresolved);
+        assert_eq!(m404.boot_evidence, SmsFirmwareBootEvidence::IdentityOnly);
+
+        let v10 = catalog.descriptor(SmsFirmwareId::PrototypeV10).unwrap();
+        assert_eq!(v10.descriptor.expected_size(), BIOS_8K);
+        assert_eq!(v10.descriptor.market(), FirmwareMarket::Prototype);
+        assert_eq!(
+            v10.descriptor.expected_sha256(),
+            &decode_sha256("cb01de3464797a77b52e82f5f9b05398540df8c1151d31128d49584028589062")
+        );
+        assert_eq!(v10.crc32, Some(0x72BE_C693));
+        assert_eq!(v10.sha1, Some("29091ff60ef4c22b1ee17aa21e0e75bac6b36474"));
+        assert_eq!(v10.console, SmsFirmwareConsoleVariant::Prototype);
+        assert_eq!(v10.mapping, SmsFirmwareMapping::Unresolved);
+        assert_eq!(v10.boot_evidence, SmsFirmwareBootEvidence::IdentityOnly);
     }
 
     #[test]
