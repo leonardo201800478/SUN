@@ -69,7 +69,7 @@ def changed_paths(base_sha: str, head_sha: str) -> list[str]:
     completed = subprocess.run(command, check=True, capture_output=True)
     return [
         item.decode("utf-8", errors="surrogateescape")
-        for item in completed.stdout.split(b"\\0")
+        for item in completed.stdout.split(b"\0")
         if item
     ]
 
@@ -98,9 +98,9 @@ def main() -> int:
 
     if args.output:
         with open(args.output, "a", encoding="utf-8") as output:
-            output.write(f"rust_workspace={'true' if result['rust_workspace'] else 'false'}\\n")
-            output.write(f"docs_only={'true' if result['docs_only'] else 'false'}\\n")
-            output.write(f"ci_only={'true' if result['ci_only'] else 'false'}\\n")
+            output.write(f"rust_workspace={'true' if result['rust_workspace'] else 'false'}\n")
+            output.write(f"docs_only={'true' if result['docs_only'] else 'false'}\n")
+            output.write(f"ci_only={'true' if result['ci_only'] else 'false'}\n")
     return 0
 
 
