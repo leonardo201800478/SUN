@@ -1323,6 +1323,20 @@ mod sprite_status_observation_tests {
     }
 
     #[test]
+    fn sprite_status_latches_survive_vdp_snapshot_restore() {
+        let mut source = vdp();
+        source.latch_sprite_scanline_status(&observation(true, true));
+        let snapshot = source.snapshot();
+
+        let mut restored = vdp();
+        restored.restore(snapshot).unwrap();
+
+        let status = restored.read_status_port();
+        assert_eq!(status.value, 0x60);
+        assert_eq!(status.known_mask, STATUS_KNOWN_MASK);
+    }
+
+    #[test]
     fn sprite_status_latching_does_not_change_registers_or_line_counter() {
         let mut vdp = vdp();
         let registers_before = (0..REGISTER_COUNT)
