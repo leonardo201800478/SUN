@@ -42,17 +42,57 @@ def is_ci_path(path: str) -> bool:
     )
 
 
+COMPONENT_PREFIXES = {
+    "z80_core": ("SUN-V2/crates/z80-core/",),
+    "vdp_core": ("SUN-V2/crates/sms-vdp/",),
+    "psg_core": ("SUN-V2/crates/sms-psg/",),
+    "fm_core": ("SUN-V2/crates/sms-fm/",),
+}
+SMS_INTEGRATION_PREFIXES = (
+    "SUN-V2/crates/chronos-time/",
+    "SUN-V2/crates/device-contracts/",
+    "SUN-V2/crates/chronos-coordinator/",
+    "SUN-V2/crates/bus-core/",
+    "SUN-V2/crates/z80-bus-adapter/",
+    "SUN-V2/crates/z80-chronos-bridge/",
+    "SUN-V2/crates/observability/",
+    "SUN-V2/crates/sms-memory/",
+    "SUN-V2/crates/sms-machine/",
+)
+
+
 def classify_paths(paths: Iterable[str]) -> dict[str, bool]:
-    """Classify docs/CI-only changes separately; unknown and mixed code paths fail closed."""
-    normalized = [path for path in paths if path != ""]
+    """Route isolated SMS component changes to targeted tests; unknown paths fail closed."""
+    normalized = [path.replace("\\\\", "/") for path in paths if path != ""]
     if not normalized:
         raise ValueError("changed-path set is empty; refusing a permissive classification")
+
+    component_flags = {
+        name: any(path.startswith(prefixes) for path in normalized)
+        for name, prefixes in COMPONENT_PREFIXES.items()
+    }
+    sms_integration = any(path.startswith(SMS_INTEGRATION_PREFIXES) for path in normalized)
+
+    recognized = []
+    for path in normalized:
+        is_component = any(path.startswith(prefixes) for prefixes in COMPONENT_PREFIXES.values())
+        is_integration = path.startswith(SMS_INTEGRATION_PREFIXES)
+        is_control_plane = is_documentation_path(path) or is_ci_path(path)
+        is_non_rust_tool = path.startswith((
+            "SUN-V2/tools/psg-reference/",
+            "SUN-V2/tools/vdp-reference/",
+        ))
+        recognized.append(is_component or is_integration or is_control_plane or is_non_rust_tool)
+
     docs_only = all(is_documentation_path(path) for path in normalized)
     ci_only = all(is_documentation_path(path) or is_ci_path(path) for path in normalized)
+    targeted_only = all(recognized)
     return {
         "docs_only": docs_only,
         "ci_only": ci_only and not docs_only,
-        "rust_workspace": not ci_only,
+        **component_flags,
+        "sms_integration": sms_integration,
+        "rust_workspace": not targeted_only,
     }
 
 
@@ -87,7 +127,8 @@ def main() -> int:
     classification = (
         "DOCS_ONLY" if result["docs_only"]
         else "CI_ONLY" if result["ci_only"]
-        else "RUST_REQUIRED"
+        else "SMS_TARGETED" if not result["rust_workspace"]
+        else "RUST_WORKSPACE_REQUIRED"
     )
 
     print(f"HEAD SHA: {args.head_sha}")
