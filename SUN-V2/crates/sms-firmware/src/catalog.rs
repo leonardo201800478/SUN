@@ -948,9 +948,9 @@ mod tests {
     #[test]
     fn unsupported_size_is_not_hashed_and_unknown_content_is_reported() {
         let dir = TempDir::new();
-        fs::write(dir.0.join("small"), [0_u8; 12]).unwrap();
-        fs::write(dir.0.join("renamed-without-extension"), [0xA5_u8; BIOS_8K]).unwrap();
-        fs::write(dir.0.join("arbitrary-name.data"), [0x5A_u8; BIOS_16K]).unwrap();
+        fs::write(dir.0.join("00-small"), [0_u8; 12]).unwrap();
+        fs::write(dir.0.join("10-renamed-without-extension"), [0xA5_u8; BIOS_8K]).unwrap();
+        fs::write(dir.0.join("20-arbitrary-name.data"), [0x5A_u8; BIOS_16K]).unwrap();
         let result = SmsFirmwareCatalog::sms_default()
             .scan_directory(&dir.0)
             .unwrap();
