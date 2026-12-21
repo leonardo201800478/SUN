@@ -12,6 +12,7 @@ Runtime baseline: `ce683394acbb908a0e53d7742a6b01200a915e58`.
 - #1952 MERGED: documentação operacional da sessão de firmware; merge SHA `7602c7d24a90184bb16c396116736a4aebea32ea`.
 - #1953 MERGED: correção da referência ao baseline do catálogo; merge SHA `a326026b915ee1bc6cd09b9f496b8a9cb8009584`.
 - #1954 MERGED: teste integrado de leitura ROM/cartucho via Z80/CHRONOS; merge SHA `1575bd16118a9fd7e814f677a8241f120de74c54`. Cobertura da região fixa `0000–03FF` e dos slots `0400–3FFF`, `4000–7FFF`, `8000–BFFF`, com bancos sintéticos explícitos `[5, 7, 9]`. Nenhum comportamento de produção ou mapper write foi habilitado.
+- A08-6 ledger/publication integrada na PR #1907; A08-7 permanece DEFERRED até o contrato BUS-A06/G5.
 - CI #1951: pré-merge #50825654477 PASS; pós-merge #50826073594 SUCCESS.
 - CI #1952: pré-merge #50826540671 SUCCESS; pós-merge #50826801179 SUCCESS.
 - CI #1953: pré-merge #50827053811 SUCCESS; pós-merge #50827289835 SUCCESS.
