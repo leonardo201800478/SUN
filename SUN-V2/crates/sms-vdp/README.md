@@ -2,7 +2,7 @@
 
 SMS1 VDP device-state core for SUN V2.
 
-This crate has no clock, scheduler, renderer, host dependency or Z80 dependency. It models the two-port command/data state and explicit line-boundary transitions. The machine owner supplies initial state and boundary notifications; this crate never advances virtual time.
+This crate has no clock, scheduler, host dependency or Z80 dependency. Its pure Mode 4 scanline renderers are stable-state calculations: they do not advance virtual time or mutate device state. The device core models the two-port command/data state and explicit line-boundary transitions; the machine owner supplies initial state and boundary notifications.
 
 ## Implemented
 
@@ -22,7 +22,7 @@ This crate has no clock, scheduler, renderer, host dependency or Z80 dependency.
 
 - Z80 I/O M-cycles or bridge integration.
 - A physical I/O-write commit edge for the 315-5124 VDP; this remains UNKNOWN under approved R1.
-- Live H/V counter ports, HCounter TH latch, dot timing, fetch pipeline, renderer, sprites, collision/overflow detection, or frame pacing. The pure VCounter mapping does not track a live line.
+- Live H/V counter ports, HCounter TH latch, dot timing, fetch pipeline, mid-scanline register/CRAM writes, or frame pacing. Background/sprite composition and collision/overflow observations are static per-scanline calculations; they do not model pixel-clock timing or determine when status becomes visible. The pure VCounter mapping does not track a live line.
 - Power-on defaults, BIOS behavior, serialized snapshot codec, or SMS2/GG variants.
 
 ## Local state snapshots
