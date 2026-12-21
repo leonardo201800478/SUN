@@ -459,7 +459,7 @@ mod tests {
         let image = synthetic_image();
         let profile = profile(
             ProfileAcceptance::Accepted,
-            MASTER_SYSTEM,
+            ProfileEvidence::Known(SmsPhysicalModel::MarkIII),
             FirmwarePresence::Absent,
             Vec::new(),
         );
