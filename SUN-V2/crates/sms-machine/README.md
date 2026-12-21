@@ -43,6 +43,8 @@ is never used as a tie-breaker.
 
 - Production SMS I/O remains BlockUnresolved unless an exact operation-local
   authorization exists.
+- Mapper/cartridge writes remain BlockUnresolved in SmsMachine; SMS-MEM-002
+  requires explicit mapper/profile evidence and an accepted effect/reversibility contract.
 - VDP line events can update line/frame interrupt flags, but runtime CPU IRQ
   delivery is not implemented here.
 - Raster timing generation, H/V counter live reads, mid-scanline writes,
