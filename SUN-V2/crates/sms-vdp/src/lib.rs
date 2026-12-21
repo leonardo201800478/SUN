@@ -1272,7 +1272,6 @@ mod tests {
     }
 }
 
-
 #[cfg(test)]
 mod sprite_status_observation_tests {
     use super::{
