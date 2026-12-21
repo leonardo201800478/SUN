@@ -73,3 +73,8 @@ The benchmark does not freeze or validate hardware accuracy. Its synthetic
 state is a performance workload, not a conformance fixture. Changes made in
 response to this benchmark still require the relevant correctness tests and
 must preserve the renderer's documented unresolved cases.
+
+
+## Baseline and regression protocol
+
+For the recorded A/B results, interpretation, acceptance criteria, and mandatory comparison procedure for future VDP changes, see [VDP performance baseline and regression protocol](../../docs/VDP_PERFORMANCE_BASELINE_AND_REGRESSION_PROTOCOL.md). Every PR that changes VDP behavior or its hot paths should reference that protocol and attach relevant correctness and A/B evidence.
