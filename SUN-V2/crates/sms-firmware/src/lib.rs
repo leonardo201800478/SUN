@@ -40,9 +40,8 @@ pub enum FirmwareMarket {
 mod catalog;
 pub use catalog::{
     SmsFirmwareBootEvidence, SmsFirmwareCatalog, SmsFirmwareCatalogEntry,
-    SmsFirmwareConsoleVariant, SmsFirmwareId, SmsFirmwareIdentifyError,
-    SmsFirmwareKind, SmsFirmwareLoadError, SmsFirmwareMapping,
-    SmsFirmwareScanEntry, SmsFirmwareScanStatus,
+    SmsFirmwareConsoleVariant, SmsFirmwareId, SmsFirmwareIdentifyError, SmsFirmwareKind,
+    SmsFirmwareLoadError, SmsFirmwareMapping, SmsFirmwareScanEntry, SmsFirmwareScanStatus,
 };
 
 /// Known built-in content associated with a firmware image.

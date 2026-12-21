@@ -5,9 +5,9 @@
 //! Host file reads are size-bounded and use a single open handle.
 
 use core::fmt;
+use crc32fast::hash as crc32_hash;
 use sha1::Sha1;
 use sha2::{Digest, Sha256};
-use crc32fast::hash as crc32_hash;
 use std::fs;
 use std::io::{self, Read};
 use std::path::Path;
@@ -35,8 +35,14 @@ impl fmt::Display for CartridgeImageLoadError {
         match self {
             Self::Io(error) => write!(f, "could not load cartridge image: {error}"),
             Self::Invalid(error) => write!(f, "invalid cartridge image: {error}"),
-            Self::TooLarge { maximum, actual } => write!(f, "cartridge image is too large: maximum {maximum} bytes, got {actual}"),
-            Self::SizeChanged { expected, actual } => write!(f, "cartridge file changed while loading: expected {expected} bytes, got {actual}"),
+            Self::TooLarge { maximum, actual } => write!(
+                f,
+                "cartridge image is too large: maximum {maximum} bytes, got {actual}"
+            ),
+            Self::SizeChanged { expected, actual } => write!(
+                f,
+                "cartridge file changed while loading: expected {expected} bytes, got {actual}"
+            ),
         }
     }
 }
@@ -51,7 +57,12 @@ pub struct CartridgeImage {
 }
 impl core::fmt::Debug for CartridgeImage {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("CartridgeImage").field("byte_len", &self.bytes.len()).field("sha256", &self.sha256_hex()).field("sha1", &self.sha1_hex()).field("crc32", &format_args!("{:08x}", self.crc32)).finish()
+        f.debug_struct("CartridgeImage")
+            .field("byte_len", &self.bytes.len())
+            .field("sha256", &self.sha256_hex())
+            .field("sha1", &self.sha1_hex())
+            .field("crc32", &format_args!("{:08x}", self.crc32))
+            .finish()
     }
 }
 
@@ -64,7 +75,12 @@ impl CartridgeImage {
         let sha256: [u8; 32] = Sha256::digest(&bytes).into();
         let sha1: [u8; 20] = Sha1::digest(&bytes).into();
         let crc32 = crc32_hash(&bytes);
-        Ok(Self { bytes: bytes.into_boxed_slice(), sha256, sha1, crc32 })
+        Ok(Self {
+            bytes: bytes.into_boxed_slice(),
+            sha256,
+            sha1,
+            crc32,
+        })
     }
 
     /// Read a complete file into process-owned memory. This is a host lifecycle
@@ -75,29 +91,43 @@ impl CartridgeImage {
         let mut file = fs::File::open(path).map_err(CartridgeImageLoadError::Io)?;
         let expected = file.metadata().map_err(CartridgeImageLoadError::Io)?.len();
         if expected > MAX_SMS_CARTRIDGE_BYTES {
-            return Err(CartridgeImageLoadError::TooLarge { maximum: MAX_SMS_CARTRIDGE_BYTES, actual: expected });
+            return Err(CartridgeImageLoadError::TooLarge {
+                maximum: MAX_SMS_CARTRIDGE_BYTES,
+                actual: expected,
+            });
         }
-        let expected_len = usize::try_from(expected).map_err(|_| CartridgeImageLoadError::TooLarge {
-            maximum: MAX_SMS_CARTRIDGE_BYTES,
-            actual: expected,
-        })?;
+        let expected_len =
+            usize::try_from(expected).map_err(|_| CartridgeImageLoadError::TooLarge {
+                maximum: MAX_SMS_CARTRIDGE_BYTES,
+                actual: expected,
+            })?;
         let mut bytes = vec![0; expected_len];
-        file.read_exact(&mut bytes).map_err(CartridgeImageLoadError::Io)?;
+        file.read_exact(&mut bytes)
+            .map_err(CartridgeImageLoadError::Io)?;
         let mut extra = [0_u8; 1];
         if file.read(&mut extra).map_err(CartridgeImageLoadError::Io)? != 0 {
-            return Err(CartridgeImageLoadError::SizeChanged { expected, actual: expected_len.saturating_add(1) });
+            return Err(CartridgeImageLoadError::SizeChanged {
+                expected,
+                actual: expected_len.saturating_add(1),
+            });
         }
         Self::from_bytes(bytes).map_err(CartridgeImageLoadError::Invalid)
     }
 
     /// Borrow the immutable bytes without copying.
-    pub fn as_bytes(&self) -> &[u8] { &self.bytes }
+    pub fn as_bytes(&self) -> &[u8] {
+        &self.bytes
+    }
 
     /// Return the content identity calculated from the owned bytes.
-    pub const fn sha256(&self) -> &[u8; 32] { &self.sha256 }
+    pub const fn sha256(&self) -> &[u8; 32] {
+        &self.sha256
+    }
 
     /// Return the No-Intro interoperability SHA-1 fingerprint.
-    pub const fn sha1(&self) -> &[u8; 20] { &self.sha1 }
+    pub const fn sha1(&self) -> &[u8; 20] {
+        &self.sha1
+    }
 
     /// Return the No-Intro interoperability SHA-1 fingerprint as lowercase hexadecimal.
     pub fn sha1_hex(&self) -> String {
@@ -111,7 +141,9 @@ impl CartridgeImage {
     }
 
     /// Return the CRC-32 used by legacy ROM catalog formats.
-    pub const fn crc32(&self) -> u32 { self.crc32 }
+    pub const fn crc32(&self) -> u32 {
+        self.crc32
+    }
 
     /// Return the SHA-256 as lowercase hexadecimal.
     pub fn sha256_hex(&self) -> String {
@@ -136,10 +168,16 @@ mod tests {
     fn owns_exact_bytes_and_known_sha256() {
         let image = CartridgeImage::from_bytes(b"abc".to_vec()).unwrap();
         assert_eq!(image.as_bytes(), b"abc");
-        assert_eq!(image.sha256_hex(), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+        assert_eq!(
+            image.sha256_hex(),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
     }
     #[test]
     fn rejects_empty_images() {
-        assert_eq!(CartridgeImage::from_bytes(Vec::new()).err(), Some(CartridgeImageError::EmptyImage));
+        assert_eq!(
+            CartridgeImage::from_bytes(Vec::new()).err(),
+            Some(CartridgeImageError::EmptyImage)
+        );
     }
 }
