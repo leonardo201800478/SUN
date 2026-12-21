@@ -579,6 +579,47 @@ mod tests {
     }
 
     #[test]
+    fn dedicated_store_display_firmware_is_not_accepted_by_sms_console_profile() {
+        let bytes = b"synthetic dedicated Store Display Unit firmware".to_vec();
+        let digest: [u8; 32] = Sha256::digest(&bytes).into();
+        let descriptor = FirmwareDescriptor::new(
+            "sms-store-display-unit-usa",
+            SmsFirmwareModel::StoreDisplayUnit,
+            FirmwareMarket::StoreDisplay,
+            "Store Display Unit",
+            BuiltInContent::Unknown,
+            bytes.len(),
+            digest,
+            "synthetic Store Display Unit policy fixture",
+        )
+        .unwrap();
+        let image = FirmwareImage::from_bytes(bytes.clone(), descriptor).unwrap();
+        let accepted = AcceptedFirmwareIdentity::new(
+            "sms-store-display-unit-usa",
+            bytes.len(),
+            digest,
+        )
+        .unwrap();
+        let profile = profile_with_metadata(
+            ProfileAcceptance::Accepted,
+            MASTER_SYSTEM,
+            ProfileEvidence::Known("synthetic-sms-console-profile"),
+            ProfileEvidence::Known(FirmwareMarket::StoreDisplay),
+            ProfileEvidence::Known(SmsVideoStandard::Ntsc),
+            FirmwarePresence::Required,
+            vec![accepted],
+        );
+
+        assert_eq!(
+            resolve_boot_plan(&profile, Some(&image), SmsBootPolicy::Fidelity),
+            BootPlan::Blocked {
+                profile_id: "synthetic.sms.profile",
+                reason: BootBlockReason::FirmwareIdentityNotAccepted,
+            }
+        );
+    }
+
+    #[test]
     fn same_firmware_id_with_different_sha256_is_rejected() {
         let image = synthetic_image();
         let profile = profile(
