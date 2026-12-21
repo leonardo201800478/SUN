@@ -11,7 +11,7 @@ use crate::{
 use core::fmt;
 use std::collections::HashSet;
 use std::fs;
-use std::io;
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
 const BIOS_8K: usize = 8 * 1024;
@@ -244,17 +244,13 @@ impl SmsFirmwareCatalog {
                 results.push(unsupported(path, size));
                 continue;
             }
-            let bytes = match fs::read(&path) {
+            let bytes = match read_exact_file(&path, size_usize) {
                 Ok(value) => value,
                 Err(error) => {
                     results.push(scan_error(path, size, error));
                     continue;
                 }
             };
-            if bytes.len() != size_usize {
-                results.push(scan_error(path, size, io::Error::new(io::ErrorKind::InvalidData, "file size changed during scan")));
-                continue;
-            }
             match self.identify(&bytes) {
                 Ok((entry, digest)) => {
                     let status = if seen.insert(digest) { SmsFirmwareScanStatus::Identified } else { SmsFirmwareScanStatus::DuplicateHash };
@@ -278,12 +274,7 @@ impl SmsFirmwareCatalog {
         if actual != expected as u64 {
             return Err(SmsFirmwareLoadError::SizeMismatch { expected, actual });
         }
-        let bytes = fs::read(path).map_err(SmsFirmwareLoadError::Io)?;
-        if bytes.len() != expected {
-            return Err(SmsFirmwareLoadError::Validation(FirmwareValidationError::SizeMismatch {
-                expected, actual: bytes.len(),
-            }));
-        }
+        let bytes = read_exact_file(path, expected).map_err(SmsFirmwareLoadError::Io)?;
         FirmwareImage::from_bytes(bytes, entry.descriptor).map_err(SmsFirmwareLoadError::Validation)
     }
 }
@@ -335,6 +326,22 @@ fn collect_files(directory: &Path, output: &mut Vec<PathBuf>) -> io::Result<()> 
     }
     Ok(())
 }
+
+fn read_exact_file(path: &Path, expected_size: usize) -> io::Result<Vec<u8>> {
+    let mut file = fs::File::open(path)?;
+    let actual_size = file.metadata()?.len();
+    if actual_size != expected_size as u64 {
+        return Err(io::Error::new(io::ErrorKind::InvalidData, "file size changed before read"));
+    }
+    let mut bytes = vec![0; expected_size];
+    file.read_exact(&mut bytes)?;
+    let mut extra = [0_u8; 1];
+    if file.read(&mut extra)? != 0 {
+        return Err(io::Error::new(io::ErrorKind::InvalidData, "file grew during read"));
+    }
+    Ok(bytes)
+}
+
 fn unsupported(path: PathBuf, size_bytes: u64) -> SmsFirmwareScanEntry {
     SmsFirmwareScanEntry { path, size_bytes, sha256: None, firmware_id: None, status: SmsFirmwareScanStatus::UnsupportedSize }
 }
