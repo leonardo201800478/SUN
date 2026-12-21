@@ -35,6 +35,7 @@ jobs:
       psg_tools: ${{ steps.filter.outputs.psg_tools }}
       vdp_tools: ${{ steps.filter.outputs.vdp_tools }}
       r4_n02: ${{ steps.filter.outputs.r4_n02 }}
+      desktop: ${{ steps.filter.outputs.desktop }}
     steps:
       - name: Checkout history for path classification
         if: github.event_name != 'workflow_dispatch'
@@ -118,6 +119,8 @@ jobs:
               - '.github/actions/**'
               - '.github/scripts/**'
               - '.actionlint*'
+            desktop:
+              - 'SUN-V2/apps/desktop/**'
 
       - name: Fail closed for unclassified paths
         if: github.event_name != 'workflow_dispatch'
@@ -153,12 +156,40 @@ jobs:
           if (Test-Path Cargo.lock -PathType Leaf) { throw "Root Cargo.lock must not exist." }
           if (-not (Test-Path SUN-V2/Cargo.toml -PathType Leaf)) { throw "SUN-V2 manifest missing." }
           if (-not (Test-Path SUN-V2/Cargo.lock -PathType Leaf)) { throw "SUN-V2 lockfile missing." }
+      - name: Cache Rust dependencies and build artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: SUN-V2 -> target
+          shared-key: sun-v2-windows-x64
       - name: Format SUN V2 workspace
         run: cargo fmt --manifest-path SUN-V2/Cargo.toml --all -- --check
       - name: Clippy SUN V2 workspace on Windows x64
         run: cargo clippy --manifest-path SUN-V2/Cargo.toml --workspace --all-targets --locked --target x86_64-pc-windows-msvc -- -D warnings
       - name: Test SUN V2 workspace unit and integration targets on Windows x64
         run: cargo test --manifest-path SUN-V2/Cargo.toml --workspace --locked --target x86_64-pc-windows-msvc
+  windows-release-build:
+    name: Windows Rust release build — SUN V2 only
+    needs: [changes]
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.desktop == 'true' || (github.event_name == 'push' && needs.changes.outputs.rust_workspace == 'true')
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Install pinned Rust toolchain for Windows x64
+        shell: pwsh
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustup default 1.100.1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Cache Rust release dependencies
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: SUN-V2 -> target
+          shared-key: sun-v2-windows-release
       - name: Build SUN V2 release workspace on Windows x64
         run: cargo build --manifest-path SUN-V2/Cargo.toml --release --workspace --locked --target x86_64-pc-windows-msvc
 
@@ -836,6 +867,7 @@ jobs:
     needs:
       - changes
       - windows-rust-workspace
+      - windows-release-build
       - windows-tooling
       - windows-psg-diagnostic-tests
       - windows-vdp-diagnostic-tests
@@ -859,6 +891,8 @@ jobs:
           RUST_CLASSIFICATION: ${{ github.event_name == 'workflow_dispatch' && 'WORKFLOW_DISPATCH_FULL' || (needs.changes.outputs.rust_workspace == 'true' && 'RUST_REQUIRED' || (needs.changes.outputs.ci == 'true' && 'CI_ONLY' || 'DOCS_ONLY')) }}
           RUST_EXPECTED: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.rust_workspace == 'true' }}
           WINDOWS_RUST: ${{ needs.windows-rust-workspace.result }}
+          RELEASE_EXPECTED: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.desktop == 'true' || (github.event_name == 'push' && needs.changes.outputs.rust_workspace == 'true') }}
+          RELEASE_BUILD: ${{ needs.windows-release-build.result }}
           TOOLING_EXPECTED: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.windows_tooling == 'true' }}
           WINDOWS_TOOLING: ${{ needs.windows-tooling.result }}
           PSG_EXPECTED: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.psg_tools == 'true' }}
@@ -916,6 +950,7 @@ jobs:
             fi
           }
           check_conditional "SUN V2 Windows Rust workspace" "$RUST_EXPECTED" "$WINDOWS_RUST"
+          check_conditional "SUN V2 Windows release build" "$RELEASE_EXPECTED" "$RELEASE_BUILD"
           check_conditional "Windows PowerShell tooling" "$TOOLING_EXPECTED" "$WINDOWS_TOOLING"
           check_conditional "V1 legacy isolation" "$LEGACY_EXPECTED" "$LEGACY"
           check_conditional "SMS1 PSG diagnostic ROM generator" "$PSG_EXPECTED" "$PSG_WINDOWS"
