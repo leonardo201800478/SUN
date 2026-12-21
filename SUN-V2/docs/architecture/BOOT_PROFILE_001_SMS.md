@@ -107,7 +107,7 @@ These tests validate host-side policy only. They do not validate a physical cons
 - FACT: PR #1941 integrated immutable firmware and cartridge host-side image acquisition and identity validation.
 - FACT: current SmsMachine is not wired to BootProfile, FirmwareImage, BootPlan, or a BIOS-first reset path.
 - FACT: the accepted FIRMWARE-001 / BOOT-001 decision identifies Mark III as BIOS-less; the contract rejects a Mark III profile that requires native firmware.
-- OBSERVATION: all profiles in this module's tests are synthetic and use synthetic firmware bytes.
-- UNKNOWN: no exact physical SMS board profile, board revision, BIOS-presence matrix for BIOS-equipped SMS board revisions, per-board firmware allowlist, reset state, BIOS slot precedence, or BIOS memory mapping is approved here.
+- OBSERVATION: all profiles in this module's tests are synthetic and use synthetic firmware bytes. The Japanese MK-2000 / M4J MAIN 837-6418 is documented as a revision-level candidate (board 171-5541, I/O 315-5297, VDP 315-5124, BIOS association MPR-11124 v2.1), but its dossier reports 0/9 fields admitted for a concrete physical unit; it is not a production profile.
+- UNKNOWN: concrete-unit identity/admission for the MK-2000 candidate, internal silicon revision, board-specific clock profile, active BIOS state in a concrete session, BIOS-presence matrix for other BIOS-equipped SMS board revisions, per-board firmware allowlists, reset state, BIOS slot precedence, and BIOS memory mapping remain unapproved.
 
 No gate is promoted. BlockUnresolved, serial CHRONOS authority, and all UNKNOWNs remain mandatory. SMS-MEM-002 remains the blocker for firmware/cartridge visibility and mapper effects; SMS-IO-001, SMS-IRQ-001, and SMS-TIME-001 remain separate blockers for their respective behavior.
