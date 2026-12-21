@@ -4099,6 +4099,9 @@ mod tests {
                 nmi_level: true,
                 nmi_edge_pending: true,
             },
+            wz: Some(0xBEEF),
+            q: Some(0x5A),
+            q_previous: Some(0xA5),
         };
         let machine = synthetic_machine_with_context_and_architectural_state(
             vec![0x00],
