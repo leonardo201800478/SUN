@@ -894,7 +894,7 @@ jobs:
         env:
           CHANGES: ${{ needs.changes.result }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          RUST_CLASSIFICATION: ${{ github.event_name == 'workflow_dispatch' && 'WORKFLOW_DISPATCH_FULL' || (needs.changes.outputs.rust_workspace == 'true' && 'RUST_REQUIRED' || (needs.changes.outputs.ci == 'true' && 'CI_ONLY' || 'DOCS_ONLY')) }}
+          RUST_CLASSIFICATION: ${{ github.event_name == 'workflow_dispatch' && 'WORKFLOW_DISPATCH_FULL' || (needs.changes.outputs.rust_workspace == 'true' && 'RUST_REQUIRED' || (needs.changes.outputs.ci == 'true' && 'CI_ONLY' || ((needs.changes.outputs.z80_core == 'true' || needs.changes.outputs.vdp_core == 'true' || needs.changes.outputs.psg_core == 'true' || needs.changes.outputs.fm_core == 'true' || needs.changes.outputs.sms_integration == 'true') && 'SMS_TARGETED' || 'DOCS_ONLY'))) }}
           RUST_EXPECTED: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.rust_workspace == 'true' }}
           WINDOWS_RUST: ${{ needs.windows-rust-workspace.result }}
           COMPONENT_EXPECTED: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.z80_core == 'true' || needs.changes.outputs.vdp_core == 'true' || needs.changes.outputs.psg_core == 'true' || needs.changes.outputs.fm_core == 'true' || needs.changes.outputs.sms_integration == 'true' }}
