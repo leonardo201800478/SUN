@@ -21,6 +21,31 @@ const SMS1_MODE4_NAME_TABLE_ROW_BYTES: u16 = 64;
 const SMS1_MODE4_NAME_TABLE_ROWS: u16 = 28;
 const SMS1_MODE4_BACKDROP_PALETTE_BASE: u8 = 16;
 
+const fn build_planar_row_lut() -> [[u64; 256]; 4] {
+    let mut table = [[0u64; 256]; 4];
+    let mut plane = 0;
+    while plane < 4 {
+        let mut value = 0;
+        while value < 256 {
+            let mut packed = 0u64;
+            let mut pixel = 0;
+            while pixel < 8 {
+                let bit = (value >> (7 - pixel)) & 1;
+                packed |= u64::from(bit) << (plane * 8 + pixel * 8);
+                pixel += 1;
+            }
+            table[plane][value] = packed;
+            value += 1;
+        }
+        plane += 1;
+    }
+    table
+}
+
+// Each entry expands one planar byte into eight byte-wide pixel contributions.
+// Combining four entries produces eight complete 4-bit palette indices.
+const SMS1_PLANAR_ROW_LUT: [[u64; 256]; 4] = build_planar_row_lut();
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VdpRenderBlockReason {
     Mode4NotEnabled,
@@ -134,7 +159,7 @@ impl SmsVdp {
         // A tile row contributes eight adjacent output pixels. Cache its
         // name-table word and four planar pattern bytes instead of fetching
         // the same six bytes again for every pixel in that tile.
-        let mut cached_tile: Option<(u16, u16, [u8; 4])> = None;
+        let mut cached_tile: Option<(u16, u16, u64)> = None;
 
         for x in 0..VDP_SCANLINE_WIDTH {
             if left_column_blank && x < 8 {
@@ -155,8 +180,10 @@ impl SmsVdp {
             // Include the pixel row: vertical-scroll lock can change source_y
             // at x=192 while remaining inside the same name-table tile row.
             let tile_key = source_y * 32 + tile_column;
-            let (cached_name_word, cached_pattern_planes) = match cached_tile {
-                Some((key, name_word, planes)) if key == tile_key => (name_word, planes),
+            let (cached_name_word, cached_expanded_pixels) = match cached_tile {
+                Some((key, name_word, expanded_pixels)) if key == tile_key => {
+                    (name_word, expanded_pixels)
+                },
                 _ => {
                     // On the SMS1 VDP, R2 bit 0 masks the high bit of the
                     // name-table row address. Clearing it mirrors rows 16-27
@@ -196,8 +223,12 @@ impl SmsVdp {
                             & pattern_mask_high_planes
                             & VRAM_ADDRESS_MASK) as usize],
                     ];
-                    cached_tile = Some((tile_key, name_word, planes));
-                    (name_word, planes)
+                    let expanded_pixels = SMS1_PLANAR_ROW_LUT[0][usize::from(planes[0])]
+                        | SMS1_PLANAR_ROW_LUT[1][usize::from(planes[1])]
+                        | SMS1_PLANAR_ROW_LUT[2][usize::from(planes[2])]
+                        | SMS1_PLANAR_ROW_LUT[3][usize::from(planes[3])];
+                    cached_tile = Some((tile_key, name_word, expanded_pixels));
+                    (name_word, expanded_pixels)
                 }
             };
 
@@ -207,11 +238,7 @@ impl SmsVdp {
             } else {
                 tile_pixel_x
             };
-            let bit = 7 - pattern_x;
-            let color = ((cached_pattern_planes[0] >> bit) & 1)
-                | (((cached_pattern_planes[1] >> bit) & 1) << 1)
-                | (((cached_pattern_planes[2] >> bit) & 1) << 2)
-                | (((cached_pattern_planes[3] >> bit) & 1) << 3);
+            let color = (cached_expanded_pixels >> (u32::from(pattern_x) * 8)) as u8;
 
             let palette_base = if cached_name_word & 0x0800 != 0 {
                 16
@@ -716,6 +743,20 @@ mod tests {
             output.backdrop[x] = false;
         }
         output
+    }
+
+    #[test]
+    fn planar_row_lut_expands_all_byte_values_in_msb_first_pixel_order() {
+        for plane in 0..4usize {
+            for value in 0..=255usize {
+                let expanded = super::SMS1_PLANAR_ROW_LUT[plane][value];
+                for pixel in 0..8usize {
+                    let actual = ((expanded >> (pixel * 8)) & 0xFF) as u8;
+                    let expected = ((value >> (7 - pixel)) & 1) << plane;
+                    assert_eq!(actual, expected, "plane={plane}, value={value}, pixel={pixel}");
+                }
+            }
+        }
     }
 
     #[test]
