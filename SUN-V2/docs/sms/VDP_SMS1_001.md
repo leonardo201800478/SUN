@@ -1,106 +1,177 @@
-# VDP-SMS1-001 — SMS1 VDP device-state core
+# VDP-SMS1-001 — SMS1 VDP implementation status and acceptance boundaries
 
-**Status:** IMPLEMENTED — device-state core and pure VCounter sequence mapping. Not integrated with Z80 I/O or CHRONOS.
+**Target:** SMS1 / Sega 315-5124, first software profile SMS1 NTSC Japan  
+**Repository baseline audited:** `main` at `0cda9eb2a6893a733945e88dda8d79debb255748`  
+**Architecture:** R5 / Model F approved; initial execution is serial and CHRONOS-owned  
+**Status:** **PARTIALLY IMPLEMENTED — NOT COMPLETE / NOT GAMEPLAY-READY**
 
-## Scope
+This document supersedes the original scope-only status below. It distinguishes the implemented device-state and static-rendering capabilities from the missing production I/O, autonomous raster progression, interrupt delivery, and composed frame pipeline. An implemented API or passing unit test is not evidence of hardware-level timing.
 
-This increment creates sun-sms-vdp, a deterministic device-state model for the SMS1 / 315-5124 two-port VDP interface. It does not create a machine clock, scheduler, renderer, host interface or Z80 dependency.
+## 1. Executive disposition
 
-The crate owns no time. The machine/temporal owner supplies explicit initial state and abstract scanline-boundary notifications.
+The SUN V2 SMS1 VDP is not an empty stub. The current code contains:
 
-## Implemented behavior
+- a deterministic SMS1 device-state core for registers, VRAM, CRAM, control/data ports, read buffer, status flags, and line-counter state;
+- a pure VCounter sequence mapping for explicit region, display mode, and line index;
+- pure SMS1 Mode 4 background and sprite scanline renderers, a scanline compositor, static 192-line frame composition, and RGB8 conversion;
+- a CHRONOS-authorized external scanline-boundary dispatch path in `sun-sms-machine`;
+- a typed, device-local, in-memory VDP snapshot.
 
-- Decode the VDP port window using A7=1, A6=0 and A0 to distinguish data/control. High address bits and A5-A1 are ignored by this decode.
-- Preserve the two-byte control-command state and pending-first-byte flag.
-- Update the low address byte on the first control write; update address bits 8-13 and command code on the second.
-- Support command codes 0-3: VRAM read, VRAM write, register write, and CRAM write.
-- Implement read-buffer prefetch and data-port read sequencing.
-- Implement VRAM writes and 14-bit address wrap.
-- Implement the 32-byte SMS CRAM window and six-bit stored color value.
-- Implement VDP registers 0-10; indices 11-15 are ignored.
-- Return status bits 7/6/5 with a logical known-bit mask of 0xE0. Bits 4-0 remain UNKNOWN rather than being forced to zero; this mask does not describe electrical bus drive.
-- Clear frame/line interrupt flags, sprite status flags and the pending control-byte flag on status read.
-- Gate the INT output using R0 bit 4 (line interrupt enable) and R1 bit 5 (frame interrupt enable).
-- Model the line-counter reload/decrement state transition when the caller supplies an abstract scanline boundary and an explicit display-height mode.
-- Map the documented VCounter sequence from an explicit display-line index for NTSC 192/224 and PAL 192/224/240 modes. NTSC 240 is rejected as unsupported; PAL-M is not represented. This pure function does not track a live line or provide a VDP port read.
-- Capture and restore all VDP-owned mutable state through typed in-memory `SmsVdpSnapshotV1` (schema version 1), with validation-before-mutation.
+However, the VDP does **not** autonomously advance from elapsed CHRONOS time. The machine does not generate raster events, does not have an accepted VDP clock ratio/phase/epoch/reset alignment, and does not integrate production Z80 I/O or deliver VDP IRQ to the CPU. Static rendering is not a temporally produced frame and cannot represent mid-frame writes.
 
-## Evidence classification
+**Acceptance decision:** keep the VDP open. Do not label it complete, do not enable uncharacterized production operations, and do not infer timing. Preserve `BlockUnresolved` and every UNKNOWN.
 
-| Behavior | Classification | Source / limitation |
+## 2. Implemented capabilities
+
+| Area | Current implementation | Status and boundary |
 |---|---|---|
-| SMS VDP data/control port window and A7/A6/A0 decode | OBSERVATION | Charles MacDonald's SMS VDP notes and the 315-5216 forum discussion report A7/A6/A0 decode; Sega's software manual confirms canonical $BE/$BF function. The service schematic shows 315-5216 address/control connections but cannot expose its internal decode logic. |
-| Two-byte control command, command code, register index, VRAM address and read-buffer behavior | OBSERVATION | SMS VDP documentation; software-visible behavior only, not a chip-level timing trace. |
-| 32-byte SMS CRAM and six-bit color storage | OBSERVATION | SMS VDP documentation and SMS Power development material. |
-| Status bits 7/6/5 and status-read side effects | OBSERVATION | SMS VDP documentation; lower status bits remain UNKNOWN. |
-| R0/R1 interrupt-enable bits and line-counter reload behavior | OBSERVATION | SMS VDP documentation; for 192/224/240-line modes frame IRQ is reported at lines C1/E1/F1 respectively; exact within-scanline phase remains UNKNOWN. |
-| Typed `SmsVdpSnapshotV1` capture/restore | FACT (code) | Captures all mutable state owned by this crate and validates schema/address/code before mutation; in-memory device-local only, not a serialized or machine-wide snapshot. |
-| VCounter per-line value sequence | OBSERVATION (pure mapping implemented) | SMS Power Scanline Counter table; caller supplies the display-line index. No live VCounter read or raster clock is provided. |
-| HCounter sampling/TH latch phase, HBlank sub-phase, VDP fetch arbitration and sprite evaluation timing | UNKNOWN / NOT IMPLEMENTED | The reference documentation warns that H-counter timing derives from TMS9918/NTSC Genesis observations, may differ on real SMS, and does not identify exact within-scanline event points. |
-| Physical VDP I/O write capture edge | UNKNOWN | Approved R1 v0.3.18 requires a peripheral-defined commit edge. No source inspected here establishes the 315-5124 capture edge. |
+| SMS1 port decode | A7/A6/A0 decode with mirrored data/control ports | IMPLEMENTED in device core; not a production Z80 I/O route |
+| Control command | First-byte latch, second-byte address/code, commands 0–3 | IMPLEMENTED as an operation-local state transition |
+| VRAM data path | Buffered reads, read-ahead, writes, 14-bit wrap | IMPLEMENTED in device core |
+| CRAM data path | 32-byte SMS CRAM window and six-bit stored values | IMPLEMENTED in device core |
+| Registers | R0–R10 storage and register-write command | IMPLEMENTED as register state; not all raster-visible latch behavior is modeled |
+| Status | Frame, overflow and collision bits; destructive status read; lower bits unknown | IMPLEMENTED for documented logical flags; bits 4–0 and electrical bus drive remain UNKNOWN |
+| IRQ source state | VINT/HINT pending flags and R0/R1 enable gating | IMPLEMENTED inside VDP state; not delivered to Z80 in production |
+| Line counter | Caller-supplied logical scanline transition, decrement/reload and frame flag | IMPLEMENTED as line-level transition; no HPos/sub-line phase |
+| VCounter | Pure sequence mapping for NTSC 192/224 and PAL 192/224/240 | IMPLEMENTED as a pure mapping; no live port read or current-line authority |
+| Background | SMS1 Mode 4, 256 pixels × 192 lines, tile planes, palette selection, flips, priority, scroll and backdrop | IMPLEMENTED as stable-state scanline rendering |
+| Sprites | SMS1 Mode 4 SAT selection and scanline pixel composition, 8×8 and 8×16 | IMPLEMENTED as stable-state scanline rendering; horizontal zoom selection remains BlockUnresolved |
+| Composition | Background/sprite priority and per-line palette-index output | IMPLEMENTED |
+| RGB conversion | SMS1 CRAM palette conversion and static RGB8 frame result | IMPLEMENTED as pure conversion |
+| Raster dispatch | Caller supplies identity, frame/line and MachineTime; CHRONOS must select and reach the exact external boundary before dispatch | PARTIAL integration; no autonomous event producer or profile-derived schedule |
+| Snapshot | `SmsVdpSnapshotV1` captures VDP-owned mutable state and validates before restore | IMPLEMENTED in memory, device-local only |
 
-The primary implementation reference for this increment is Charles MacDonald's unpublished EmulationResources document, revision 04/14, repository commit b7615f379f6685788a42100d71ba9474e82f783e. It is reverse-engineering documentation, not a Sega chip datasheet or physical trace. Its own timing caveats are retained. The historical V1-versus-ares VDP comparison is retained as OBSERVATION only. Ares or V1 behavior is not treated as independent proof of hardware. The 240-line mode is represented as an explicit state input but is not asserted valid on NTSC; the source says it does not work on NTSC machines.
+Relevant code:
+- [VDP device-state core](../../crates/sms-vdp/src/lib.rs)
+- [Background/static frame renderer](../../crates/sms-vdp/src/render.rs)
+- [Sprite renderer/compositor](../../crates/sms-vdp/src/render/sprites.rs)
+- [CHRONOS raster dispatch](../../crates/sms-machine/src/raster_dispatch.rs)
+- [SMS machine composition root](../../crates/sms-machine/src/lib.rs)
 
-## Temporal and integration boundary
+## 3. Temporal and bus integration gaps
 
-- No ClockDomain, MachineTime, scheduler, deadline or event queue exists in this crate.
-- on_scanline_boundary is a logical state-transition input. The caller supplies one notification per line in increasing index order; the method does not validate frame progression. It carries no timestamp or H-counter phase and does not prove a physical edge.
-- VdpStatusRead preserves a logical known-bit mask only. It is not a per-bit electrical drive mask. A future system-bus resolver must independently model which device drives each bit and how undriven bits resolve; those properties remain UNKNOWN.
-- sun-z80-core currently has no I/O M-cycle actions; sun-z80-bus-adapter and sun-z80-chronos-bridge do not yet admit I/O transactions.
-- R1 permits I/O-read sampling at T3 after the automatic TW as a bounded inference. I/O-write commit remains peripheral-specific. The VDP write API in this crate is a device-state function, not a production bus commit.
-- Do not wire VDP writes to the Z80 bridge until the VDP commit edge is evidenced or a formal, reviewed contract amendment resolves it.
+### 3.1 Raster clock and phase — NOT IMPLEMENTED / BLOCKED
 
-## Explicitly out of scope
+`SmsMachine::run_until_vdp_line_boundary` can run the currently supported CPU/PSG path up to a line boundary that an external owner has already placed on the CHRONOS timeline. Dispatch checks identity, generation, exact current time, CHRONOS selection, causal ties, and frame/line order before mutating VDP line state.
 
-- Z80 IN/OUT instruction semantics and I/O M-cycle timing.
-- SMS I/O bus composition, VDP port transactions through CHRONOS, and IRQ sampling by the CPU.
-- Live H/V counter ports, HCounter TH latch, pixel/dot timing, fetch pipeline, tile/sprite rendering, collision/overflow detection. The pure VCounter mapping is not a live read port.
-- Physical timing, PAL-M claims, SMS2/315-5246, Game Gear, BIOS/card/expansion arbitration.
-- Serialized snapshot codec, machine-wide snapshot/replay, external side-effect rollback, audio, PSG and gameplay validation.
+This is a guarded dispatch mechanism, not an autonomous raster clock. The VDP does not currently:
 
-## Acceptance criteria
+- derive or schedule line boundaries from elapsed virtual time;
+- establish VDP input/pixel clock domains or a rational VDP/Z80 relationship for the selected physical profile;
+- establish line-start epoch, phase, reset alignment, or the relation between pixel phase and Z80 T-states;
+- model HPos or sub-line event ordering;
+- perform dot-level fetch arbitration for tile, bitplane, SAT, sprite pattern, VRAM or CRAM;
+- autonomously publish frames or status changes independent of CPU execution.
 
-1. Port decode tests cover mirrored data/control ports and non-VDP ports.
-2. Control command tests cover read/write/register/CRAM command codes and command-pending cancellation.
-3. Buffer tests prove prefetch, old-buffer return, next-byte prefetch and 14-bit wrap.
-4. CRAM tests prove the 32-byte window and six-bit stored values.
-5. Status tests prove the logical known-bit mask, flag clearing and IRQ gating; they do not prove electrical bus ownership.
-6. Line-counter tests prove decrement/reload state transitions without assigning a horizontal phase.
-7. Pure VCounter mapping matches the cited NTSC 192/224 and PAL 192/224/240 sequences; NTSC 240 and out-of-range indices are rejected. No live read or phase is claimed.
-8. All initial state is caller-supplied; no universal power-on state is inferred.
-9. Local `SmsVdpSnapshotV1` round-trip preserves every VDP-owned field; pending control-byte continuation is identical after restore; invalid version/address/code rejection is atomic.
-10. Rustfmt, Clippy, workspace tests and Release build pass on Windows x64 at the exact PR head.
-11. R1 v0.3.18, R2, R5 and canonical temporal documents remain unchanged.
+The operational record keeps the VDP/Z80 phase, pixel phase, line-start epoch, reset alignment, candidate board clock and ASIC revision UNKNOWN. A nominal ratio reported for another documented profile is not sufficient to configure the candidate board. Do not add a guessed 228-T-state line scheduler or import a reference emulator's HPos as physical truth.
+
+### 3.2 Production I/O and operation-local boundaries
+
+R5 Model F approves an operation-local software compatibility event for the bounded VDP operations accepted by R4-N02. For the tested scope, a completed I/O write can be treated as one atomic compatibility operation without claiming a physical 315-5124 WR acceptance edge.
+
+This architectural decision does **not** mean production I/O is enabled. The current production authorization registry is empty; `SmsMachine` keeps production `IoRead`/`IoWrite` blocked. The VDP's `read_port`/`write_port` APIs are device-state methods called only after a caller-established sample/commit boundary. The production Z80 I/O path and its exact bus integration remain pending the applicable G2/SMS-IO-001 work.
+
+Do not:
+- infer a generic Z80 memory-write boundary for VDP I/O;
+- treat Mesen2's pending slot, MAME's callback, or ares's handler as a physical ASIC edge;
+- silently enable untested operations or aliases;
+- replace `BlockUnresolved` with a guessed callback timestamp.
+
+### 3.3 Interrupts and counters
+
+The VDP can maintain frame/line pending flags and expose an IRQ-line predicate. The line event returns whether the VDP's logical IRQ output is asserted after the transition. This does not implement the complete CPU-side interrupt path.
+
+Production VDP-to-Z80 INT delivery, CPU sampling, device-side acknowledge semantics and end-to-end interrupt service remain unimplemented or blocked in the SMS runtime. The pure VCounter function is not a live VCounter port. HCounter sampling, TH latch phase, HBlank sub-phase and CPU-visible HCounter behavior are not established by this V2 implementation.
+
+### 3.4 Sprite status and raster visibility
+
+The static sprite renderer computes line-local collision and overflow observations. The VDP exposes an explicit latch method to transfer those observations into sticky status flags, but the caller must choose the visibility boundary. The static renderer itself does not advance time or mutate status.
+
+Consequently, the current implementation does not establish a dot-accurate collision pipeline, physical overflow-flag phase, or sprite pattern fetch schedule. SMS1 horizontal sprite zoom selection explicitly returns `BlockUnresolved` when an intersecting sprite makes that unresolved rule relevant.
+
+### 3.5 Snapshot and frame publication
+
+The VDP snapshot preserves the fields owned by the VDP crate. It is not a serialized codec, a composite `SmsMachine` snapshot, a bus transaction/effect ledger, or an exactly-once machine replay guarantee. The raster cursor and external boundary producer are not a complete persisted raster schedule.
+
+The static RGB8 frame API returns a pure result from one stable VDP state. It does not publish a host framebuffer, establish frame pacing, represent mid-frame writes, or demonstrate a working game session.
+
+## 4. Evidence already available
+
+### 4.1 Production-code evidence
+
+- PR #1903 integrated the SMS1 Mode 4 background scanline renderer. Its validated CI included the workspace and Release checks and 14 new VDP tests.
+- PR #1904 integrated the SMS1 Mode 4 sprite renderer and background/sprite compositor, with 16 synthetic tests and applicable CI checks.
+- The current source exposes the static frame and RGB conversion path, plus the guarded CHRONOS line-boundary dispatch described above.
+- The VDP device-state snapshot is typed and validates schema/address/command code before restore mutation.
+
+These results prove the named software implementations and tests, not autonomous raster accuracy, full ROM compatibility, or physical hardware timing.
+
+### 4.2 R4-N02 VDP software-visible differential
+
+R4-N02 was owner-accepted as **PASS WITH ACCEPTED LIMITATION** for its exact tested software-visible scope. Five generated SMS1 diagnostic fixtures were run against pinned Mesen2 2.1.1 and ares v148, three cold starts per scenario, with both references matching the expected results:
+
+- VRAM back-to-back readback;
+- write/status/write/readback;
+- one-byte control/read-address;
+- one-byte control/write-address;
+- write-then-read.
+
+The portable reference run is workflow [#49218763768](https://github.com/leonardo201800478/SUN/actions/runs/49218763768), at the exact SUN HEAD recorded in the R4 disposition. This is emulator software-visible evidence for those exact fixtures. It is not a physical 315-5124 trace, not an exhaustive read-ahead test, and not evidence that the SUN production Z80 I/O path is enabled.
+
+Still not covered by that differential: exhaustive multi-byte read-ahead, wrap, CRAM write, active-flag destructive status read, and external snapshot/restore/exactly-once replay. The baseline diagnostic cadence was 29 T-states OUT-start-to-OUT-start and did not perform a controlled active-display phase sweep.
+
+See [R4-N02 software compatibility disposition](../temporal-core/R4_N02_SOFTWARE_COMPATIBILITY_DISPOSITION_20261214.md) and [VDP diagnostic fixture set](../temporal-core/R4_VDP_DIAGNOSTIC_FIXTURES_20261213.md).
+
+### 4.3 Performance evidence is separate
+
+PR #1958's interleaved A/B and throughput workflows passed at candidate SHA `de53495b6fd40c7215b8a455ea8c47a61332ba77`. It measured a static renderer path and preserved output digests. Its CI #50863777070 later completed SUCCESS, including Windows workspace fmt, Clippy, tests and Release build. VDP diagnostic ROM generator tests were SKIPPED in that run.
+
+This performance result does not establish raster timing, production I/O, IRQ delivery, frame publication or gameplay. PR #1958 is a separate benchmark-branch change and is not part of the audited `main` baseline above. Do not use its throughput numbers as a claim of 60 FPS gameplay.
+
+## 5. Acceptance matrix for completion
+
+| ID | Required capability | Current disposition | Evidence needed to close |
+|---|---|---|---|
+| VDP-DEV-01 | Device registers, ports, VRAM/CRAM and read buffer | IMPLEMENTED, bounded | Maintain unit/regression tests; expand only for evidenced cases |
+| VDP-RENDER-01 | Mode 4 background/sprite/static RGB output | IMPLEMENTED, bounded | Pixel-level regression corpus and supported-mode tests |
+| VDP-RENDER-02 | All relevant scroll, zoom and display modes | PARTIAL / BLOCKED | Resolve each `BlockUnresolved` only with discriminating specification/test evidence |
+| VDP-IO-01 | Production Z80 I/O transaction path | BLOCKED | Close G2 bus/authorization requirements and SMS-IO-001; verify sample/commit exactly once |
+| VDP-TIME-01 | Autonomous CHRONOS raster progression | BLOCKED | Accepted profile-specific clock, ratio, phase, epoch, reset and causal ordering evidence |
+| VDP-RASTER-01 | Mid-line register/VRAM/CRAM visibility | PARTIAL / NOT IMPLEMENTED | Operation-specific boundaries and deterministic tests; no invented fetch/latch timing |
+| VDP-COUNTER-01 | CPU-visible H/V counters and TH interaction | PARTIAL / BLOCKED | Live counter state and sampling contracts with full-machine discriminating fixtures |
+| VDP-IRQ-01 | VDP INT delivery and Z80 service | NOT INTEGRATED | End-to-end source, sampling, acknowledge and status-clear tests |
+| VDP-SPRITE-01 | Timed sprite evaluation/collision/overflow | PARTIAL | Visibility phase and fetch/commit behavior established for the selected profile |
+| VDP-SNAP-01 | Composite snapshot/restore/replay | NOT IMPLEMENTED | Causal machine cut including VDP cursor/deadlines, bus pending effects and exactly-once replay |
+| VDP-FRAME-01 | Autonomous frame generation/publication | NOT IMPLEMENTED | Raster-produced frame, mailbox/publication and deterministic chunk-invariance tests |
+| VDP-GAME-01 | Real SMS software compatibility | NOT DEMONSTRATED | Authorized local ROM workload, deterministic trace and gameplay regression evidence |
+
+## 6. Recommended execution order
+
+Do not attempt to close all VDP areas in one change. Keep the serial project sequence and the G0–G7 gate rules.
+
+1. **Preserve current implementation and close the documentation drift.** The original VDP-SMS1-001 description was written for the initial device-state crate and predates the renderer and guarded line-boundary dispatch. This status record is the reconciliation; it must remain explicit that the newer APIs do not complete timing or production I/O.
+2. **Complete the applicable G2 bus/authorization work before production VDP I/O.** R5 approved Model F; it did not authorize operations whose production bus contracts and authorization are still blocked.
+3. **Keep the VDP raster clock blocked until profile evidence is accepted.** Do not synthesize a frequency/phase/epoch/reset from a different board, ASIC revision or emulator.
+4. **After G2, integrate only the bounded R4-N02 VDP operation subset** through the approved operation-local event, with tests for sample/commit exactly-once, status side effects and blocked unsupported cases.
+5. **Then establish the frame-producing path** using accepted CHRONOS boundaries, preserving deterministic event order and snapshot requirements. Expand sub-line effects only when a supported software workload demonstrates that they are required.
+6. **Validate end-to-end with an authorized local homebrew/diagnostic workload** and trace the first divergence. Never commit ROM/BIOS binaries.
+7. **Only declare VDP complete** after all required rows for the selected SMS1 profile are implemented, reproducibly tested, and the applicable checks pass on the exact PR HEAD. Unsupported profiles and unproven behavior must remain explicitly blocked.
+
+## 7. Evidence and source policy
+
+- `FACT`: directly established by current code, an accepted contract, or a reproducible test within its stated scope.
+- `OBSERVATION`: behavior seen in a pinned emulator implementation or test result.
+- `HYPOTHESIS`: bounded interpretation awaiting evidence.
+- `UNKNOWN`: not established; preserve it and block dependent behavior.
+
+Mesen2, ares and MAME are comparison sources, not votes and not physical hardware oracles. No source-code copying from V1 or third-party emulators is authorized. Do not version ROM/BIOS files. A successful compile, benchmark, static image or unit test is not by itself a VDP completion criterion.
 
 ## References
 
-- [SMS Power — Control Port](https://www.smspower.org/Development/ControlPort)
-- [SMS Power — Data Port](https://www.smspower.org/Development/DataPort)
-- [SMS Power — VDP Registers](https://www.smspower.org/Development/VDPRegisters)
-- [SMS Power — Interrupts](https://www.smspower.org/Development/Interrupts)
-- [SMS Power — Scanline Counter](https://www.smspower.org/Development/ScanlineCounter)
-- [SMS Power — Official Docs](https://www.smspower.org/Development/SMSOfficialDocs)
-- [EmulationResources — Sega Master System VDP documentation](https://github.com/franckverrot/EmulationResources/blob/master/consoles/sms-gg/Sega%20Master%20System%20VDP%20documentation.txt)
-- [Zilog Z80 CPU User Manual UM008011-0816](https://www.zilog.com/docs/z80/um008011-0816.pdf)
-- [SUN V2 VDP observable boundaries](../architecture/VDP_OBSERVABLE_BOUNDARIES.md)
-- [SUN V2 approved R1 temporal contracts](../temporal-core/R1_TEMPORAL_CONTRACTS.md)
-
-
-## Validation record
-
-- **PR:** #1502 — MERGED by squash.
-- **Validated code HEAD:** ed09a087b48ca5c779fd554f1c3951ab8d55427b.
-- **Merge SHA:** 826610e144c2cbc367305c5d80a7b26e02993d5f.
-- **Windows x64 CI:** run #47143509617 SUCCESS.
-- **Rustfmt:** PASS.
-- **Clippy:** PASS.
-- **Workspace tests:** PASS.
-- **sun-sms-vdp unit tests:** 16/16 PASS.
-- **Release build:** PASS.
-- **V1 isolation, PowerShell tooling, change impact classification, documentation hygiene and quality/unit regression:** PASS.
-- **R2, R3 and workflow validation:** SKIPPED; not counted as PASS.
-- **Local Rust tests:** NOT RUN.
-- **Z80 I/O integration, VDP rendering, physical timing and gameplay:** NOT RUN.
-- **F2-SMS-001:** BLOCKED / NOT RUN.
-
-This validation accepts only the device-state core. It does not accept a complete SMS VDP or a machine-integrated VDP.
+- [R5 formal closeout](../temporal-core/R5_CLOSEOUT_20261214.md)
+- [R4-N02 software compatibility disposition](../temporal-core/R4_N02_SOFTWARE_COMPATIBILITY_DISPOSITION_20261214.md)
+- [R4 VDP operation-boundary audit](../temporal-core/R4_VDP_OPERATION_BOUNDARY_AUDIT_20261213.md)
+- [R4 VDP diagnostic fixtures](../temporal-core/R4_VDP_DIAGNOSTIC_FIXTURES_20261213.md)
+- [VDP observable boundaries](../architecture/VDP_OBSERVABLE_BOUNDARIES.md)
+- [SMS machine raster dispatch](../../crates/sms-machine/src/raster_dispatch.rs)
+- [SMS VDP core](../../crates/sms-vdp/src/lib.rs)
