@@ -30,7 +30,7 @@ use sun_device_contracts::{
 };
 use sun_sms_memory::{BusRead, SYSTEM_RAM_MIRROR_END, SYSTEM_RAM_START, SmsMemory};
 use sun_sms_psg::SmsPsg;
-use sun_sms_vdp::SmsVdp;
+use sun_sms_vdp::{SmsVdp, VdpRenderError, VdpRgbStaticFrame};
 use sun_z80_bus_adapter::Z80BusAdapter;
 use sun_z80_chronos_bridge::{BridgeError, GrantDecision, Z80ChronosBridge};
 use sun_z80_core::{
@@ -1221,6 +1221,22 @@ impl SmsMachine {
     pub const fn psg(&self) -> &SmsPsg {
         &self.psg
     }
+
+    /// Render the current stable VDP state as a static SMS1 Mode 4 RGB8 frame.
+    ///
+    /// Per-line vertical-scroll latches are explicit caller input. The method
+    /// snapshots CRAM by borrowing the current device state and performs only
+    /// pure rendering/conversion: it does not advance CHRONOS, mutate devices,
+    /// publish a host framebuffer, or represent mid-frame writes.
+    pub fn render_mode4_static_frame_rgb8(
+        &self,
+        latched_vertical_scroll_by_line: &[u8; sun_sms_vdp::VDP_MODE4_STATIC_FRAME_LINES],
+    ) -> Result<VdpRgbStaticFrame, VdpRenderError> {
+        let indexed_frame = self
+            .vdp
+            .render_mode4_static_frame(latched_vertical_scroll_by_line)?;
+        Ok(indexed_frame.convert_to_rgb8(self.vdp.cram()))
+    }
 }
 
 /// Explicit WAIT input for a Z80 T-state that samples the WAIT line.
@@ -1548,6 +1564,62 @@ mod tests {
             vdp,
             psg,
         )
+    }
+
+    #[test]
+    fn static_rgb_frame_rendering_propagates_unresolved_vdp_without_mutation() {
+        let machine = synthetic_machine_with(vec![0], 0, Z80Registers::default());
+        let vdp_before = machine.vdp().snapshot();
+        let time_before = machine.current_time();
+        let scroll = [0; sun_sms_vdp::VDP_MODE4_STATIC_FRAME_LINES];
+
+        let result = machine.render_mode4_static_frame_rgb8(&scroll);
+
+        assert_eq!(
+            result,
+            Err(VdpRenderError::BlockUnresolved(
+                sun_sms_vdp::VdpRenderBlockReason::Mode4NotEnabled,
+            ))
+        );
+        assert_eq!(machine.vdp().snapshot(), vdp_before);
+        assert_eq!(machine.current_time(), time_before);
+    }
+
+    #[test]
+    fn static_rgb_frame_rendering_returns_pixels_without_advancing_machine_time() {
+        let mut machine = synthetic_machine_with(vec![0], 0, Z80Registers::default());
+        let mut vdp_state = machine.vdp().snapshot();
+        vdp_state.registers[0] = 0x06;
+        vdp_state.registers[1] = 0x40;
+        vdp_state.registers[2] = 0xFF;
+        vdp_state.registers[3] = 0xFF;
+        vdp_state.registers[4] = 0x07;
+        vdp_state.vram[0x3800] = 0;
+        vdp_state.vram[0x3801] = 0;
+        vdp_state.vram[0] = 0x80;
+        vdp_state.cram[1] = 0x03;
+        machine.vdp.restore(vdp_state).unwrap();
+
+        let vdp_before = machine.vdp().snapshot();
+        let time_before = machine.current_time();
+        let scroll = [0; sun_sms_vdp::VDP_MODE4_STATIC_FRAME_LINES];
+
+        let frame = machine.render_mode4_static_frame_rgb8(&scroll).unwrap();
+
+        assert_eq!(
+            frame.scanlines().len(),
+            sun_sms_vdp::VDP_MODE4_STATIC_FRAME_LINES
+        );
+        assert_eq!(
+            frame.scanline(0).unwrap().pixels[0],
+            sun_sms_vdp::Sms1RgbColor {
+                red: 255,
+                green: 0,
+                blue: 0,
+            }
+        );
+        assert_eq!(machine.vdp().snapshot(), vdp_before);
+        assert_eq!(machine.current_time(), time_before);
     }
 
     fn context_with_exact_test_device() -> SmsMachineContext {
