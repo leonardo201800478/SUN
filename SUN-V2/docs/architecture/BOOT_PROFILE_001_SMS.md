@@ -92,9 +92,11 @@ Synthetic tests cover:
 - incompatible firmware identity;
 - explicitly declared firmware-less profile native path (synthetic test only);
 - Mark III profile with UNKNOWN firmware presence remains blocked;
+- Mark III firmware is selectable only when an exact profile allowlist explicitly accepts the image;
 - unexpected firmware on a firmware-less profile;
 - explicit compatibility bypass;
-- invalid firmware-less allowlist and Mark III/required-firmware contradiction.
+- Mark III firmware presence UNKNOWN remains blocked unless the profile is explicitly evidence-backed;
+- Mark III firmware selection requires an explicit exact firmware allowlist.
 
 These tests validate host-side policy only. They do not validate a physical console, BIOS mapping, reset, memory arbitration, bus effects, timing, or gameplay.
 
