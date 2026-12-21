@@ -1,9 +1,9 @@
 # FIRMWARE-001 / BOOT-001 — SMS firmware-first boot contract
 
-**Status:** architectural decision accepted; production implementation not yet started  
-**Date:** 2026-12-21  
-**Scope:** SUN V2, Sega Master System (SMS)  
-**Branch baseline:** 75c8cf7d5a68ac27977feca57715d215d0dd8ab3  
+**Status:** architectural decision accepted; production implementation not yet started
+**Date:** 2026-12-21
+**Scope:** SUN V2, Sega Master System (SMS)
+**Branch baseline:** 75c8cf7d5a68ac27977feca57715d215d0dd8ab3
 **Related requirements:** MEDIA-001, SMS-MEM-002, SMS-IO-001, SMS-IRQ-001, SMS-TIME-001, SMS-VS-01
 
 ## 1. Decision
