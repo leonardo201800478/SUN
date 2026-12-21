@@ -6,7 +6,6 @@
 use crate::{Cartridge, CartridgeImage};
 use quick_xml::events::{BytesStart, Event};
 use quick_xml::{Reader, XmlVersion, escape};
-use sha1::{Digest, Sha1};
 use std::error::Error;
 use std::fmt::{Display, Formatter};
 
@@ -181,15 +180,13 @@ impl NoIntroDat {
                     && rom.sha1.eq_ignore_ascii_case(sha1)
             }).map(move |rom| (game, rom))
         });
-        let first = matches.next();
-        let mut count = usize::from(first.is_some());
-        if first.is_some() {
-            count += matches.count();
-        }
+        let Some(first) = matches.next() else { return Ok(None); };
+        let mut count = 1;
+        for _ in matches { count += 1; }
         if count > 1 {
             return Err(DatIdentifyError::AmbiguousIdentity { matches: count });
         }
-        Ok(first)
+        Ok(Some(first))
     }
 }
 
