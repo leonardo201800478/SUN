@@ -6,4 +6,4 @@ license-file.workspace = true
 publish = false
 
 [dependencies]
-sha2 = "0.11.3"
+sha2 = { version = "=0.11.3", default-features = false }
