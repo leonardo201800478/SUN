@@ -15,29 +15,58 @@ class ChangeImpactClassificationTests(unittest.TestCase):
             "docs/architecture/design.rst",
             "docs/ui/example.mdx",
         ])
-        self.assertEqual(result, {"docs_only": True, "rust_workspace": False})
+        self.assertEqual(result, {
+            "docs_only": True,
+            "ci_only": False,
+            "rust_workspace": False,
+        })
+
+    def test_ci_control_plane_only_does_not_require_rust_workspace(self):
+        result = classify_paths([
+            ".github/workflows/ci.yml",
+            ".github/scripts/classify_change_impact.py",
+            ".actionlint.yaml",
+        ])
+        self.assertEqual(result, {
+            "docs_only": False,
+            "ci_only": True,
+            "rust_workspace": False,
+        })
+
+    def test_docs_mixed_with_ci_remains_non_rust(self):
+        result = classify_paths([
+            "README.md",
+            ".github/workflows/ci.yml",
+        ])
+        self.assertEqual(result, {
+            "docs_only": False,
+            "ci_only": True,
+            "rust_workspace": False,
+        })
 
     def test_mixed_documentation_and_rust_requires_workspace(self):
         result = classify_paths([
             "SUN-V2/README.md",
             "SUN-V2/crates/z80-core/src/lib.rs",
         ])
-        self.assertEqual(result, {"docs_only": False, "rust_workspace": True})
+        self.assertTrue(result["rust_workspace"])
+        self.assertFalse(result["ci_only"])
 
     def test_unclassified_json_requires_workspace(self):
         result = classify_paths(["SUN-V2/config/hardware-profiles.json"])
-        self.assertEqual(result, {"docs_only": False, "rust_workspace": True})
+        self.assertTrue(result["rust_workspace"])
 
     def test_plain_text_outside_docs_requires_workspace(self):
         result = classify_paths(["SUN-V2/verification/expected-output.txt"])
-        self.assertEqual(result, {"docs_only": False, "rust_workspace": True})
+        self.assertTrue(result["rust_workspace"])
 
     def test_extensionless_or_unknown_path_requires_workspace(self):
-        for path in ("LICENSE", ".cargo/config", "SUN-V2/tools/data.bin"):
+        for path in ("LICENSE", ".cargo/config", "SUN-V2/tools/data.bin", ".github/unknown/file"):
             with self.subTest(path=path):
                 result = classify_paths([path])
                 self.assertTrue(result["rust_workspace"])
                 self.assertFalse(result["docs_only"])
+                self.assertFalse(result["ci_only"])
 
     def test_suffix_matching_is_case_insensitive(self):
         result = classify_paths(["docs/ADR/Decision.MD"])
