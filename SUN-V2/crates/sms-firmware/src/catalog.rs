@@ -149,6 +149,7 @@ impl fmt::Display for SmsFirmwareLoadError {
 impl std::error::Error for SmsFirmwareLoadError {}
 
 struct SmsFirmwareEntrySpec {
+    model: SmsFirmwareModel,
     id: SmsFirmwareId,
     descriptor_id: &'static str,
     name: &'static str,
@@ -165,13 +166,14 @@ struct SmsFirmwareEntrySpec {
     evidence: &'static [&'static str],
 }
 
-macro_rules! entry {
+macro_rules! entry_with_model {
     (
-        $id:expr, $descriptor_id:expr, $name:expr, $market:expr, $revision:expr,
-        $content:expr, $size:expr, $hash:expr, $fingerprints:expr, $kind:expr,
-        $console:expr, $mapping:expr, $boot_evidence:expr, $evidence:expr $(,)?
+        $model:expr, $id:expr, $descriptor_id:expr, $name:expr, $market:expr,
+        $revision:expr, $content:expr, $size:expr, $hash:expr, $fingerprints:expr,
+        $kind:expr, $console:expr, $mapping:expr, $boot_evidence:expr, $evidence:expr $(,)?
     ) => {
         build_entry(SmsFirmwareEntrySpec {
+            model: $model,
             id: $id,
             descriptor_id: $descriptor_id,
             name: $name,
@@ -187,6 +189,12 @@ macro_rules! entry {
             boot_evidence: $boot_evidence,
             evidence: $evidence,
         })
+    };
+}
+
+macro_rules! entry {
+    ($($arguments:tt)*) => {
+        entry_with_model!(SmsFirmwareModel::MasterSystem, $($arguments)*)
     };
 }
 
@@ -459,7 +467,8 @@ impl SmsFirmwareCatalog {
                     "MAME SMS machine definition: matching CRC-32 and SHA-1",
                 ],
             ),
-            entry!(
+            entry_with_model!(
+                SmsFirmwareModel::StoreDisplayUnit,
                 Id::StoreDisplayUnitUsa,
                 "sms-store-display-unit-usa",
                 "Master System USA Store Display Unit firmware",
@@ -874,6 +883,10 @@ mod tests {
             .descriptor(SmsFirmwareId::StoreDisplayUnitUsa)
             .unwrap();
         assert_eq!(store_display.descriptor.expected_size(), BIOS_16K);
+        assert_eq!(
+            store_display.descriptor.model(),
+            SmsFirmwareModel::StoreDisplayUnit
+        );
         assert_eq!(
             store_display.descriptor.market(),
             FirmwareMarket::StoreDisplay
