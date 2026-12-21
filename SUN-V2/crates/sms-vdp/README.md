@@ -12,6 +12,7 @@ SMS1 VDP device-state core for SUN V2. The crate does not own virtual time and h
 - VDP registers 0-10.
 - Status bits 7/6/5 with an explicit logical known-bit mask; lower bits remain unknown. This mask does not claim electrical bus drive or open-bus behavior.
 - Frame/line interrupt pending flags and register-gated INT output.
+- Explicit latching of completed sprite-scanline collision/overflow observations into sticky status flags; caller owns the observation boundary.
 - Explicit line-counter transition input for 192/224/240-line display modes.
 - Pure VCounter sequence mapping for explicit NTSC/PAL region, display-height mode and display-line index; no live counter port or clock.
 
@@ -22,7 +23,7 @@ SMS1 VDP device-state core for SUN V2. The crate does not own virtual time and h
 - Background/sprite priority composition into one 256-pixel scanline.
 - `SmsVdp::render_mode4_static_frame` composes 192 scanlines from one stable VDP state. The caller supplies the per-line latched vertical-scroll values.
 
-The static-frame method is a bulk pixel calculation, **not** a temporally produced video frame. It does not advance clocks, generate raster events, model mid-frame register/VRAM/CRAM writes, latch sprite status into VDP status registers, deliver IRQs or publish a host framebuffer. If any line encounters unresolved rendering behavior, the complete call returns `BlockUnresolved` and no partial frame is returned.
+The static-frame method is a bulk pixel calculation, **not** a temporally produced video frame. It does not advance clocks, generate raster events, model mid-frame register/VRAM/CRAM writes, automatically latch sprite status, deliver IRQs or publish a host framebuffer. The caller may explicitly latch a completed scanline observation only after establishing its visibility boundary. If any line encounters unresolved rendering behavior, the complete call returns `BlockUnresolved` and no partial frame is returned.
 
 ## Explicitly unresolved / not implemented
 
