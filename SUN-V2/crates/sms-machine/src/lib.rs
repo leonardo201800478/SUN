@@ -1385,7 +1385,7 @@ mod tests {
         DeviceRevision, EvidenceClass as DeviceEvidenceClass, EvidenceReviewDisposition,
         HardwareFieldEvidence, HardwareFieldValue, TestEvidence,
     };
-    use sun_sms_memory::{Cartridge, MemoryControl, SmsMemory, SYSTEM_RAM_BYTES};
+    use sun_sms_memory::{Cartridge, MemoryControl, SYSTEM_RAM_BYTES, SmsMemory};
     use sun_sms_psg::{
         NoiseClockModel, NoiseDividerWritePolicy, SmsPsgSnapshotV1, Tone2NoiseClockPolicy,
         ToneCounterWritePolicy,
@@ -1541,10 +1541,7 @@ mod tests {
         )
     }
 
-    fn synthetic_machine_with_memory(
-        memory: SmsMemory,
-        registers: Z80Registers,
-    ) -> SmsMachine {
+    fn synthetic_machine_with_memory(memory: SmsMemory, registers: Z80Registers) -> SmsMachine {
         synthetic_machine_with_memory_and_context_and_architectural_state(
             memory,
             registers,
@@ -2099,8 +2096,11 @@ mod tests {
                 bytes.fill(0x40 + u8::try_from(bank).unwrap());
             }
             let [address_low, address_high] = address.to_le_bytes();
-            rom[PROGRAM_ADDRESS..PROGRAM_ADDRESS + 3]
-                .copy_from_slice(&[0x3A, address_low, address_high]);
+            rom[PROGRAM_ADDRESS..PROGRAM_ADDRESS + 3].copy_from_slice(&[
+                0x3A,
+                address_low,
+                address_high,
+            ]);
 
             let cartridge = Cartridge::new_sega(rom, [5, 7, 9], 0).unwrap();
             assert_eq!(cartridge.sega_bank(0), Some(5));
