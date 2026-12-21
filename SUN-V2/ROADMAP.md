@@ -1,3 +1,18 @@
+## Atualização operacional — 21/12/2026
+
+- **Integrado:** CI direcionado por pacote/cache (#1936); VDP sprite status latch explícito (#1934); perfil SMS1 Japan NTSC, parser read-only de cabeçalho e dispatch de fronteira VDP/CHRONOS externa (#1921).
+- **Correção normativa integrada:** #1937 restaura o bloqueio de mapper/cartridge writes em `SmsMachine`. O modelo unit-level de `sun-sms-memory` não autoriza efeito integrado.
+- **SMS-MEM-002:** OPEN/BLOCKED até identity/profile, mapper/revisão, endereço, boundary, efeito e reversibilidade estarem aceitos.
+- **SMS-TIME-001:** BLOCKED para VDP clock/phase até phase/epoch/reset e causal ordering serem demonstrados. Fronteiras externas não são gerador raster.
+- **SMS-IRQ-001 / SMS-IO-001:** pendentes; production I/O permanece `BlockUnresolved`.
+- **FM:** crate `sun-sms-fm` ainda não existe; CI preparado, sem cobertura executável.
+- **Gates:** nenhum gate foi promovido; G1 DEFERRED, G2 PARTIAL/OPEN, G3 IN PROGRESS, G4–G7 NOT RUN. E8 não começa antes de E7.
+- **CI:** Windows targeted testa Z80, VDP, PSG e, em integração SMS, memory/machine. Workspace completo, Release e A08-5 não executam em SMS-only quando não aplicáveis. `SKIPPED != PASS`.
+
+Estado detalhado e SHAs: [OPERATIONAL_STATE_20261221.md](OPERATIONAL_STATE_20261221.md).
+
+---
+
 > **VDP control-port first-byte latch regression — integrated — 20/12/2026:** PR [#1912](https://github.com/leonardo201800478/SUN/pull/1912) MERGED por squash. HEAD revisado e validado: `badd9bd1bd93b39a4601a41c80be1dd2dc248c76`; merge SHA / main HEAD: `4c848c7a891faa3eb2896203d2a3c3b762616875`. CI pré-merge #15344 / run `50646536068` e CI pós-merge #15345 / run `50648076521` SUCCESS nos SHAs exatos. A PR adiciona somente dois testes em `sms-vdp/src/lib.rs`: latch imediato de A7..A0 no primeiro byte de controle e uso do endereço atualizado no acesso seguinte ao data port, preservando o code existente. A implementação de produção já possuía esse comportamento; nenhum código de produção foi alterado. Change-impact, Windows Rust workspace (fmt, Clippy, testes e Release) e Linux A08-5 PASS. Jobs condicionais SKIPPED não foram contados como PASS. Nenhum clock, raster, I/O ou gate foi habilitado/promovido.
 >
 > **Continuidade após #1912:** não há outra unidade de produção selecionada que possa ser implementada sem uma decisão/evidência adicional. VDP raster stepping continua bloqueado por phase/epoch/reset e ordenação causal UNKNOWN; I/O de produção permanece `BlockUnresolved` com registries vazios; A08-7 depende do contrato BUS-A06/G5; nova família Z80 exige workload/trace e contrato aceitos. Não fabricar microtiming nem promover UNKNOWNs. Manter execução serial, SMS antes de SG-1000 e ROM/BIOS fora do Git.

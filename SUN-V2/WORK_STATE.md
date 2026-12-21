@@ -1,3 +1,19 @@
+## Estado confirmado — 21/12/2026
+
+Main HEAD: `1d33029260009c9bc9d18d348edf5088fae55a5c`.
+
+- #1936 MERGED: CI direcionado por pacote, classificador fail-closed, cache Rust.
+- #1934 MERGED: latch sticky de sprite collision/overflow a partir de observação explícita.
+- #1921 MERGED: perfil de software SMS1 Japan NTSC, parser read-only TMR SEGA e dispatch externo VDP/CHRONOS.
+- #1937 MERGED: mapper/cartridge writes bloqueados em `SmsMachine` até SMS-MEM-002 evidência/reversibilidade.
+- CI pós-merge #15497 / run `50730168527`: SUCCESS no SHA exato.
+- CI direcionado: Z80, VDP, PSG; SMS memory e SMS machine para integração. FM não tem crate e permanece SKIPPED.
+- Sem VDP raster clock/fase, IRQ runtime, production I/O, frame output, PCM ou gameplay comercial. Nenhum gate promovido.
+
+Ver [OPERATIONAL_STATE_20261221.md](OPERATIONAL_STATE_20261221.md) para limites, evidências e próximas ações.
+
+---
+
 > **VDP control-port first-byte latch regression — integrated — 20/12/2026:** PR [#1912](https://github.com/leonardo201800478/SUN/pull/1912) MERGED por squash. HEAD revisado e validado: `badd9bd1bd93b39a4601a41c80be1dd2dc248c76`; merge SHA / main HEAD: `4c848c7a891faa3eb2896203d2a3c3b762616875`. CI pré-merge #15344 / run `50646536068` e CI pós-merge #15345 / run `50648076521` SUCCESS nos SHAs exatos. A PR adiciona somente dois testes em `sms-vdp/src/lib.rs`: latch imediato de A7..A0 no primeiro byte de controle e uso do endereço atualizado no acesso seguinte ao data port, preservando o code existente. A implementação de produção já possuía esse comportamento; nenhum código de produção foi alterado. Change-impact, Windows Rust workspace (fmt, Clippy, testes e Release) e Linux A08-5 PASS. Jobs condicionais SKIPPED não foram contados como PASS. Nenhum clock, raster, I/O ou gate foi habilitado/promovido.
 >
 > **Continuidade após #1912:** não há outra unidade de produção selecionada que possa ser implementada sem uma decisão/evidência adicional. VDP raster stepping continua bloqueado por phase/epoch/reset e ordenação causal UNKNOWN; I/O de produção permanece `BlockUnresolved` com registries vazios; A08-7 depende do contrato BUS-A06/G5; nova família Z80 exige workload/trace e contrato aceitos. Não fabricar microtiming nem promover UNKNOWNs. Manter execução serial, SMS antes de SG-1000 e ROM/BIOS fora do Git.
