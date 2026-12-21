@@ -355,7 +355,7 @@ mod tests {
         market: ProfileEvidence<FirmwareMarket>,
         video_standard: ProfileEvidence<SmsVideoStandard>,
         presence: FirmwarePresence,
-        accepted_firmware_ids: Vec<&'static str>,
+        accepted_firmware: Vec<AcceptedFirmwareIdentity>,
     ) -> BootProfile {
         BootProfile::new(
             "synthetic.sms.profile",
@@ -365,7 +365,7 @@ mod tests {
             market,
             video_standard,
             presence,
-            accepted_firmware_ids,
+            accepted_firmware,
             "synthetic unit-test evidence",
         )
         .unwrap()
@@ -427,7 +427,7 @@ mod tests {
             ProfileAcceptance::Unresolved,
             MASTER_SYSTEM,
             FirmwarePresence::Required,
-            vec!["synthetic.sms.firmware"],
+            vec![accepted_synthetic_firmware()],
         );
 
         assert_eq!(
@@ -578,6 +578,30 @@ mod tests {
     }
 
     #[test]
+    fn same_firmware_id_with_different_sha256_is_rejected() {
+        let image = synthetic_image();
+        let profile = profile(
+            ProfileAcceptance::Accepted,
+            MASTER_SYSTEM,
+            FirmwarePresence::Required,
+            vec![AcceptedFirmwareIdentity::new(
+                "synthetic.sms.firmware",
+                image.descriptor().expected_size(),
+                [0xA5; 32],
+            )
+            .unwrap()],
+        );
+
+        assert_eq!(
+            resolve_boot_plan(&profile, Some(&image), SmsBootPolicy::Fidelity),
+            BootPlan::Blocked {
+                profile_id: "synthetic.sms.profile",
+                reason: BootBlockReason::FirmwareIdentityNotAccepted,
+            }
+        );
+    }
+
+    #[test]
     fn empty_allowlist_does_not_authorize_any_firmware() {
         let image = synthetic_image();
         let profile = profile(
@@ -690,18 +714,7 @@ mod tests {
     #[test]
     fn empty_firmware_id_is_rejected() {
         assert_eq!(
-            BootProfile::new(
-                "synthetic.sms.profile",
-                ProfileAcceptance::Accepted,
-                MASTER_SYSTEM,
-                ProfileEvidence::Known("synthetic-revision-a"),
-                ProfileEvidence::Known(FirmwareMarket::Export),
-                ProfileEvidence::Known(SmsVideoStandard::Ntsc),
-                FirmwarePresence::Required,
-                vec![AcceptedFirmwareIdentity::new(" ", 1, [0; 32]).unwrap_err().into()],
-                "synthetic unit-test evidence",
-            )
-            .unwrap_err(),
+            AcceptedFirmwareIdentity::new(" ", 1, [0; 32]).unwrap_err(),
             BootProfileError::EmptyFirmwareId
         );
     }
