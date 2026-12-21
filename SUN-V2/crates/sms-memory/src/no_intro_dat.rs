@@ -3,7 +3,7 @@
 //! SHA-1 is retained only for interoperability with the historical No-Intro DAT
 //! format. SHA-256 remains the primary immutable image identity in SUN.
 
-use crate::CartridgeImage;
+use crate::{Cartridge, CartridgeImage};
 use quick_xml::events::{BytesStart, Event};
 use quick_xml::{Reader, XmlVersion, escape};
 use sha1::{Digest, Sha1};
@@ -61,6 +61,19 @@ impl Display for DatParseError {
     }
 }
 impl Error for DatParseError {}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DatIdentifyError {
+    AmbiguousIdentity { matches: usize },
+}
+impl Display for DatIdentifyError {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::AmbiguousIdentity { matches } => write!(f, "ROM fingerprint matches {matches} No-Intro entries"),
+        }
+    }
+}
+impl Error for DatIdentifyError {}
 
 impl NoIntroDat {
     /// Parse an externally supplied No-Intro XML DAT without using filenames as identity.
@@ -144,15 +157,39 @@ impl NoIntroDat {
     /// Identify a loaded image by exact size, CRC-32 and No-Intro SHA-1.
     /// SHA-1 is a compatibility fingerprint only; use the image SHA-256 for
     /// immutable session identity and integrity checks.
-    pub fn identify_image(&self, image: &CartridgeImage) -> Option<(&DatGameEntry, &DatRomEntry)> {
-        let sha1 = image.sha1_hex();
-        self.entries.iter().find_map(|game| {
-            game.roms.iter().find(|rom| {
-                rom.size_bytes == image.as_bytes().len()
-                    && rom.crc32 == image.crc32()
-                    && rom.sha1.eq_ignore_ascii_case(&sha1)
-            }).map(|rom| (game, rom))
-        })
+    pub fn identify_image(&self, image: &CartridgeImage) -> Result<Option<(&DatGameEntry, &DatRomEntry)>, DatIdentifyError> {
+        self.identify_fingerprints(image.as_bytes().len(), image.crc32(), &image.sha1_hex())
+    }
+
+    /// Identify a mapped cartridge without copying its ROM backing.
+    pub fn identify_cartridge(&self, cartridge: &Cartridge) -> Result<Option<(&DatGameEntry, &DatRomEntry)>, DatIdentifyError> {
+        self.identify_fingerprints(cartridge.rom_len(), cartridge.rom_crc32(), &cartridge.rom_sha1_hex())
+    }
+
+    /// Match all three No-Intro fields and reject collisions instead of selecting
+    /// the first filename/game entry returned by DAT order.
+    pub fn identify_fingerprints(
+        &self,
+        size_bytes: usize,
+        crc32: u32,
+        sha1: &str,
+    ) -> Result<Option<(&DatGameEntry, &DatRomEntry)>, DatIdentifyError> {
+        let mut matches = self.entries.iter().flat_map(|game| {
+            game.roms.iter().filter(move |rom| {
+                rom.size_bytes == size_bytes
+                    && rom.crc32 == crc32
+                    && rom.sha1.eq_ignore_ascii_case(sha1)
+            }).map(move |rom| (game, rom))
+        });
+        let first = matches.next();
+        let mut count = usize::from(first.is_some());
+        if first.is_some() {
+            count += matches.count();
+        }
+        if count > 1 {
+            return Err(DatIdentifyError::AmbiguousIdentity { matches: count });
+        }
+        Ok(first)
     }
 }
 
@@ -210,7 +247,6 @@ fn parse_rom(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sha1::Digest;
 
     #[test]
     fn parses_synthetic_dat_and_matches_exact_content_fingerprints() {
@@ -228,10 +264,10 @@ mod tests {
         assert_eq!(dat.name.as_deref(), Some("Example"));
         assert_eq!(dat.version.as_deref(), Some("2026.01"));
         let image = CartridgeImage::from_bytes(b"abc".to_vec()).unwrap();
-        let (game, rom) = dat.identify_image(&image).unwrap();
+        let (game, rom) = dat.identify_image(&image).unwrap().unwrap();
         assert_eq!(game.name, "Example Game");
         assert_eq!(rom.size_bytes, 3);
-        assert_eq!(image.sha1_hex(), format!("{:x}", Sha1::digest(b"abc")));
+        assert_eq!(image.sha1_hex(), "a9993e364706816aba3e25717850c26c9cd0d89d");
     }
 
     #[test]
@@ -239,6 +275,6 @@ mod tests {
         let dat = NoIntroDat::sms_default().unwrap();
         assert_eq!(dat.version.as_deref(), Some(SMS_DAT_VERSION));
         assert!(dat.entries.len() > 500);
-        assert!(dat.find_sha1("fbda0486b393708a89756bb57d116ad6007484e4").is_some());
+        assert!(dat.find_sha1("a8c1b39a2e41137835eda6a5de6d46dd9fadbaf2").is_some());
     }
 }
