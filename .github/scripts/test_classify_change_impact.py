@@ -43,6 +43,7 @@ class ChangeImpactClassificationTests(unittest.TestCase):
             "psg_core": False,
             "fm_core": False,
             "sms_integration": False,
+            "sms_firmware": False,
         })
 
     def test_docs_mixed_with_ci_remains_non_rust(self):
