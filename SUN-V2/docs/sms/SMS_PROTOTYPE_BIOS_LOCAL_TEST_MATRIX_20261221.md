@@ -77,6 +77,29 @@ These are SMS Power documentation observations, not universal hardware facts:
 - Do not patch firmware bytes, disable checks, synthesize a boot result or claim a game handoff from static header inspection.
 - Do not count the external prototype images as CI tests or claim that they have already been executed by SUN.
 
+### Additional catalogue identity: USA Store Display Unit
+
+| Descriptor | Size | CRC-32 | SHA-1 | MD5 | SHA-256 |
+|---|---:|---|---|---|---|
+| `StoreDisplayUnitUsa` | 16384 | `EE2C29BA` | `fc465122134d95363112eb51b9ab71db3576cefd` | `b264bef9bda264ffe83afcebac21b81f` | `6f4e6de10f1d07bda695c629c67457bb0248eeb8ffa0c61a2742b8529274de30` |
+
+- **FACT:** SMS Power identifies this as firmware dumped from dedicated North American retail Store Display Units, not a normal Master System console BIOS. The dump notes describe a front-panel game selector and multi-slot hardware.
+- **HYPOTHESIS (source author's own qualification):** the proposed division of work between two onboard Z80 CPUs is explicitly uncertain and is not implemented as a SUN hardware fact.
+- **UNKNOWN:** the complete dedicated-unit memory map, device protocol, CPU ownership and firmware execution path are not sufficiently characterized for emulation. The record is classified `DedicatedHardwareFirmware`, `StoreDisplayUnit`, `BuiltInContent::Unknown`, `Mapping::Unresolved`, `IdentityOnly`; it is not a standard SMS boot candidate.
+- **No real test:** the 16 KiB external image was not downloaded, loaded or executed. Synthetic coverage verifies that 16 KiB is an accepted catalogue size and is content-hashed even under an arbitrary filename/extension; it does not prove identity of the proprietary dump.
+
+### Additional 128 KiB identity with unresolved name
+
+| Descriptor | Size | SHA-256 | CRC-32 / SHA-1 / MD5 |
+|---|---:|---|---|
+| `Unclassified128KiBFirmwareVariant` | 131072 | `aaf39841be10f9cd6908a95a7451c3a0c8ac77125eb412b7a41cad260c888ab5` | UNKNOWN in the consulted source |
+
+MesenCE 2.2.1's pinned `FirmwareTypeExtensions.cs` includes this hash in its six 128 KiB SMS boot-ROM candidates. The source gives no exact product name, revision, market, built-in game or other fingerprints. SUN records only the verified size/hash and keeps the remaining metadata UNKNOWN. This identity is part of the twelve-hash MesenCE reference set; M404 remains an additional prototype record in SUN's catalogue.
+
+### Catalogue session completion boundary
+
+The catalogue now contains thirteen identity records: the twelve MesenCE SMS boot-ROM SHA-256 variants plus the separately documented M404 prototype. Unit tests cover catalogue metadata and the scanner using synthetic byte vectors only. The scanner is filename/extension-independent and identifies exact records by size + SHA-256; CRC-32, SHA-1 and MD5 are retained as published cross-catalogue fingerprints. No BIOS bytes are committed or attached to CI. Real-image identification, firmware-first execution, built-in-game launch and cartridge handoff remain NOT RUN until SUN V2 can execute a complete ROM/game. This is a deliberate deferral, not a failed test and not a claim of boot compatibility.
+
 ## 7. References
 
 - SMS Power BIOS behavior: https://www.smspower.org/Development/BIOSes

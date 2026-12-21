@@ -15,6 +15,7 @@ use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
 const BIOS_8K: usize = 8 * 1024;
+const BIOS_16K: usize = 16 * 1024;
 const FIRMWARE_128K: usize = 128 * 1024;
 const FIRMWARE_256K: usize = 256 * 1024;
 
@@ -31,12 +32,16 @@ pub enum SmsFirmwareId {
     MissileDefense3dUsEuV44,
     SamsungGamBoyIiKoreaAlexKidd,
     SonicEurope,
+    StoreDisplayUnitUsa,
+    Unclassified128KiBFirmwareVariant,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SmsFirmwareKind {
     ConventionalBios,
     BuiltInGameFirmware,
+    DedicatedHardwareFirmware,
+    UnclassifiedFirmware,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -46,6 +51,8 @@ pub enum SmsFirmwareConsoleVariant {
     Sms1AndSms2,
     SamsungGamBoyIi,
     Prototype,
+    StoreDisplayUnit,
+    Unknown,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -142,6 +149,7 @@ impl fmt::Display for SmsFirmwareLoadError {
 impl std::error::Error for SmsFirmwareLoadError {}
 
 struct SmsFirmwareEntrySpec {
+    model: SmsFirmwareModel,
     id: SmsFirmwareId,
     descriptor_id: &'static str,
     name: &'static str,
@@ -158,13 +166,14 @@ struct SmsFirmwareEntrySpec {
     evidence: &'static [&'static str],
 }
 
-macro_rules! entry {
+macro_rules! entry_with_model {
     (
-        $id:expr, $descriptor_id:expr, $name:expr, $market:expr, $revision:expr,
-        $content:expr, $size:expr, $hash:expr, $fingerprints:expr, $kind:expr,
-        $console:expr, $mapping:expr, $boot_evidence:expr, $evidence:expr $(,)?
+        $model:expr, $id:expr, $descriptor_id:expr, $name:expr, $market:expr,
+        $revision:expr, $content:expr, $size:expr, $hash:expr, $fingerprints:expr,
+        $kind:expr, $console:expr, $mapping:expr, $boot_evidence:expr, $evidence:expr $(,)?
     ) => {
         build_entry(SmsFirmwareEntrySpec {
+            model: $model,
             id: $id,
             descriptor_id: $descriptor_id,
             name: $name,
@@ -183,9 +192,15 @@ macro_rules! entry {
     };
 }
 
+macro_rules! entry {
+    ($($arguments:tt)*) => {
+        entry_with_model!(SmsFirmwareModel::MasterSystem, $($arguments)*)
+    };
+}
+
 impl SmsFirmwareCatalog {
     /// Return the catalog derived from the previously audited project fingerprints.
-    /// These eleven records are identification records, not boot-compatibility claims.
+    /// These thirteen records are identification records, not boot-compatibility claims.
     pub fn sms_default() -> Self {
         use BuiltInContent as Game;
         use FirmwareMarket as Market;
@@ -452,6 +467,50 @@ impl SmsFirmwareCatalog {
                     "MAME SMS machine definition: matching CRC-32 and SHA-1",
                 ],
             ),
+            entry_with_model!(
+                SmsFirmwareModel::StoreDisplayUnit,
+                Id::StoreDisplayUnitUsa,
+                "sms-store-display-unit-usa",
+                "Master System USA Store Display Unit firmware",
+                Market::StoreDisplay,
+                "Store Display Unit",
+                Game::Unknown,
+                BIOS_16K,
+                "6f4e6de10f1d07bda695c629c67457bb0248eeb8ffa0c61a2742b8529274de30",
+                Some((
+                    0xEE2C_29BA,
+                    "fc465122134d95363112eb51b9ab71db3576cefd",
+                    "b264bef9bda264ffe83afcebac21b81f",
+                )),
+                Kind::DedicatedHardwareFirmware,
+                Console::StoreDisplayUnit,
+                Mapping::Unresolved,
+                Boot::IdentityOnly,
+                &[
+                    "SMS Power release record: 16 KiB USA Store Display Unit BIOS",
+                    "SMS Power dump notes: dedicated retail display hardware, not a standard SMS console BIOS",
+                    "No accepted evidence for mapping this firmware to the standard SMS memory model",
+                ],
+            ),
+            entry!(
+                Id::Unclassified128KiBFirmwareVariant,
+                "sms-128k-firmware-variant-unclassified",
+                "Master System 128 KiB firmware variant (identity unresolved)",
+                Market::Unknown,
+                "UNKNOWN",
+                Game::Unknown,
+                FIRMWARE_128K,
+                "aaf39841be10f9cd6908a95a7451c3a0c8ac77125eb412b7a41cad260c888ab5",
+                None,
+                Kind::UnclassifiedFirmware,
+                Console::Unknown,
+                Mapping::Unresolved,
+                Boot::IdentityOnly,
+                &[
+                    "MesenCE FirmwareTypeExtensions.cs at pinned revision b9fa69ddc6d0: 128 KiB SMS boot-ROM hash allowlist",
+                    "Source provides size and SHA-256 only; firmware name, built-in content, market and hardware mapping remain UNKNOWN",
+                ],
+            ),
         ];
         Self { entries }
     }
@@ -590,7 +649,7 @@ fn build_entry(spec: SmsFirmwareEntrySpec) -> SmsFirmwareCatalogEntry {
     let digest = decode_sha256(spec.hash);
     let descriptor = FirmwareDescriptor::new(
         spec.descriptor_id,
-        SmsFirmwareModel::MasterSystem,
+        spec.model,
         spec.market,
         spec.revision,
         spec.content,
@@ -719,10 +778,68 @@ mod tests {
     #[test]
     fn catalog_preserves_exact_identities_without_claiming_boot_support() {
         let catalog = SmsFirmwareCatalog::sms_default();
-        assert_eq!(catalog.entries().len(), 11);
-        assert!(catalog.entries().iter().all(|entry| entry.boot_evidence
-            != SmsFirmwareBootEvidence::IdentityOnly
-            || entry.kind == SmsFirmwareKind::ConventionalBios));
+        assert_eq!(catalog.entries().len(), 13);
+
+        let reference_hashes = [
+            (
+                SmsFirmwareId::ExportUsEuV13,
+                "477617917a12a30f9f43844909dc2de6e6a617430f5c9a36306c86414a670d50",
+            ),
+            (
+                SmsFirmwareId::EuropeV20RegionUnknown,
+                "1eb16fc06ceaf05651d7cfd69d1713e6ddccc4349a511f6fd17e037d71f9d85b",
+            ),
+            (
+                SmsFirmwareId::JapanV21,
+                "67846e26764bd862f19179294347f7353a4166b62ac4198a5ec32933b7da486e",
+            ),
+            (
+                SmsFirmwareId::PrototypeV10,
+                "cb01de3464797a77b52e82f5f9b05398540df8c1151d31128d49584028589062",
+            ),
+            (
+                SmsFirmwareId::StoreDisplayUnitUsa,
+                "6f4e6de10f1d07bda695c629c67457bb0248eeb8ffa0c61a2742b8529274de30",
+            ),
+            (
+                SmsFirmwareId::AlexKiddUsEuBrazil1990,
+                "0c08e17b0ecc3967e1094f12841fdc97fdcbbf986e3bf9a06b35b69e7d95e4cd",
+            ),
+            (
+                SmsFirmwareId::HangOnUsEuV34,
+                "1a73bc6e1a9973b98432774a1480b3ac1259027a97590d5e67d52745159abbbc",
+            ),
+            (
+                SmsFirmwareId::HangOnSafariHuntUsEuBrazilV24,
+                "e9eb04ec80ded8658f765c4eca75cdbe23cbc7d8fed73f9c3db7a868dbf649ff",
+            ),
+            (
+                SmsFirmwareId::MissileDefense3dUsEuV44,
+                "13c0639cc037167f53e6151dbdea013758c3d09a76b064a894bf15c39c0a3897",
+            ),
+            (
+                SmsFirmwareId::Unclassified128KiBFirmwareVariant,
+                "aaf39841be10f9cd6908a95a7451c3a0c8ac77125eb412b7a41cad260c888ab5",
+            ),
+            (
+                SmsFirmwareId::SamsungGamBoyIiKoreaAlexKidd,
+                "57abf3c00c82a8e042ebeb2bfe412adac9ba005e9009845236390de3ee645248",
+            ),
+            (
+                SmsFirmwareId::SonicEurope,
+                "c51ec80b7a609c5ee3d203ceee2b602ae4dfb4479caf15dc1d030c40c0364e93",
+            ),
+        ];
+        for (id, expected_sha256) in reference_hashes {
+            assert_eq!(
+                catalog.descriptor(id).unwrap().descriptor.expected_sha256(),
+                &decode_sha256(expected_sha256)
+            );
+        }
+        assert!(catalog.entries().iter().all(|entry| {
+            entry.boot_evidence != SmsFirmwareBootEvidence::IdentityOnly
+                || entry.kind != SmsFirmwareKind::BuiltInGameFirmware
+        }));
         let v20 = catalog
             .descriptor(SmsFirmwareId::EuropeV20RegionUnknown)
             .unwrap();
@@ -756,6 +873,75 @@ mod tests {
         assert_eq!(
             catalog.descriptor(SmsFirmwareId::SonicEurope).unwrap().sha1,
             Some("6aca0e3dffe461ba1cb11a86cd4caf5b97e1b8df")
+        );
+
+        let store_display = catalog
+            .descriptor(SmsFirmwareId::StoreDisplayUnitUsa)
+            .unwrap();
+        assert_eq!(store_display.descriptor.expected_size(), BIOS_16K);
+        assert_eq!(
+            store_display.descriptor.model(),
+            SmsFirmwareModel::StoreDisplayUnit
+        );
+        assert_eq!(
+            store_display.descriptor.market(),
+            FirmwareMarket::StoreDisplay
+        );
+        assert_eq!(
+            store_display.descriptor.expected_sha256(),
+            &decode_sha256("6f4e6de10f1d07bda695c629c67457bb0248eeb8ffa0c61a2742b8529274de30")
+        );
+        assert_eq!(store_display.crc32, Some(0xEE2C_29BA));
+        assert_eq!(
+            store_display.sha1,
+            Some("fc465122134d95363112eb51b9ab71db3576cefd")
+        );
+        assert_eq!(store_display.md5, Some("b264bef9bda264ffe83afcebac21b81f"));
+        assert_eq!(
+            store_display.kind,
+            SmsFirmwareKind::DedicatedHardwareFirmware
+        );
+        assert_eq!(
+            store_display.console,
+            SmsFirmwareConsoleVariant::StoreDisplayUnit
+        );
+        assert_eq!(store_display.mapping, SmsFirmwareMapping::Unresolved);
+        assert_eq!(
+            store_display.boot_evidence,
+            SmsFirmwareBootEvidence::IdentityOnly
+        );
+        assert!(
+            catalog
+                .entries()
+                .iter()
+                .all(|entry| entry.descriptor.expected_sha256().len() == 32)
+        );
+        assert!(catalog.entries().iter().all(|entry| {
+            entry.id == SmsFirmwareId::Unclassified128KiBFirmwareVariant
+                || (entry.crc32.is_some() && entry.sha1.is_some() && entry.md5.is_some())
+        }));
+        let unclassified = catalog
+            .descriptor(SmsFirmwareId::Unclassified128KiBFirmwareVariant)
+            .unwrap();
+        assert_eq!(unclassified.descriptor.expected_size(), FIRMWARE_128K);
+        assert_eq!(
+            unclassified.descriptor.expected_sha256(),
+            &decode_sha256("aaf39841be10f9cd6908a95a7451c3a0c8ac77125eb412b7a41cad260c888ab5")
+        );
+        assert_eq!(unclassified.descriptor.market(), FirmwareMarket::Unknown);
+        assert_eq!(
+            unclassified.descriptor.built_in_content(),
+            BuiltInContent::Unknown
+        );
+        assert_eq!(unclassified.crc32, None);
+        assert_eq!(unclassified.sha1, None);
+        assert_eq!(unclassified.md5, None);
+        assert_eq!(unclassified.kind, SmsFirmwareKind::UnclassifiedFirmware);
+        assert_eq!(unclassified.console, SmsFirmwareConsoleVariant::Unknown);
+        assert_eq!(unclassified.mapping, SmsFirmwareMapping::Unresolved);
+        assert_eq!(
+            unclassified.boot_evidence,
+            SmsFirmwareBootEvidence::IdentityOnly
         );
     }
 
@@ -832,8 +1018,18 @@ mod tests {
     #[test]
     fn unsupported_size_is_not_hashed_and_unknown_content_is_reported() {
         let dir = TempDir::new();
-        fs::write(dir.0.join("small"), [0_u8; 12]).unwrap();
-        fs::write(dir.0.join("unknown-bios"), [0xA5_u8; BIOS_8K]).unwrap();
+        fs::write(dir.0.join("00-small"), [0_u8; 12]).unwrap();
+        fs::write(
+            dir.0.join("10-renamed-without-extension"),
+            [0xA5_u8; BIOS_8K],
+        )
+        .unwrap();
+        fs::write(dir.0.join("20-arbitrary-name.data"), [0x5A_u8; BIOS_16K]).unwrap();
+        fs::write(
+            dir.0.join("30-unidentified-firmware.rom"),
+            [0x3C_u8; FIRMWARE_128K],
+        )
+        .unwrap();
         let result = SmsFirmwareCatalog::sms_default()
             .scan_directory(&dir.0)
             .unwrap();
@@ -841,6 +1037,12 @@ mod tests {
         assert_eq!(result[0].sha256, None);
         assert_eq!(result[1].status, SmsFirmwareScanStatus::UnknownContent);
         assert!(result[1].sha256.is_some());
+        assert_eq!(result[2].size_bytes, BIOS_16K as u64);
+        assert_eq!(result[2].status, SmsFirmwareScanStatus::UnknownContent);
+        assert!(result[2].sha256.is_some());
+        assert_eq!(result[3].size_bytes, FIRMWARE_128K as u64);
+        assert_eq!(result[3].status, SmsFirmwareScanStatus::UnknownContent);
+        assert!(result[3].sha256.is_some());
     }
 
     #[test]

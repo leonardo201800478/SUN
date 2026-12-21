@@ -12,8 +12,10 @@ use sha2::{Digest, Sha256};
 /// SMS hardware family for which a firmware descriptor is catalogued.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SmsFirmwareModel {
-    /// Sega Master System hardware with a system firmware ROM.
+    /// Sega Master System console hardware with a system firmware ROM.
     MasterSystem,
+    /// Dedicated retail Store Display Unit hardware; not a standard SMS console.
+    StoreDisplayUnit,
 }
 
 /// Market or provenance class associated with a firmware revision.

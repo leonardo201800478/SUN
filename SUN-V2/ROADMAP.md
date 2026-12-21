@@ -1,11 +1,11 @@
-## SMS prototype BIOS research inputs — 21/12/2026
+## SMS firmware identity catalogue — 21/12/2026
 
-- **Catalog extension integrated in PR #1943:** M404 and v1.0 (1986) prototype BIOS identities are added as external metadata only. Both are 8 KiB, market `Prototype`, `IdentityOnly`, and `Mapping::Unresolved`; neither creates a physical profile, production allowlist, or runtime mapping grant.
-- **Fingerprints:** M404 CRC-32 `1A15DFCC`, SHA-1 `4a06c8e66261611dce0305217c42138b71331701`, SHA-256 `2a4371fadb9da65037ccd622adb77fc4c6e9a993ed2034e0e08bc320b4e9b41f`; v1.0 CRC-32 `72BEC693`, SHA-1 `29091ff60ef4c22b1ee17aa21e0e75bac6b36474`, SHA-256 `cb01de3464797a77b52e82f5f9b05398540df8c1151d31128d49584028589062`. CRC/SHA-1 cross-listed by SMS Power and MAME; SHA-256 from RetroBIOS records. Hashes have not yet been recomputed from downloaded bytes.
-- **Local test protocol:** `docs/sms/SMS_PROTOTYPE_BIOS_LOCAL_TEST_MATRIX_20261221.md` defines content revalidation and future execution cases. Firmware bytes stay local and are excluded from Git/CI artifacts.
-- **Validation:** PR #1943 HEAD `2e401b3f9530a7779b5d153cb760d5fbb66e1959`, CI #50817712480 (7 PASS, 10 SKIPPED); merge SHA `ce683394acbb908a0e53d7742a6b01200a915e58`, post-merge CI #50819053634 (7 PASS, 10 SKIPPED; zero failures/pending).
-- **Execution status:** no BIOS prototype has been executed by SUN. BIOS visibility, reset, slot precedence and firmware handoff remain blocked by SMS-MEM-002 and the runtime prerequisites. Do not claim boot validation or promote gates.
-
+- **Catalogue scope:** thirteen content identities are represented as metadata: the twelve SHA-256 variants listed by the pinned MesenCE SMS boot-ROM allowlist, plus the separately documented M404 prototype. Each record carries exact size + SHA-256 as its primary identity and the published CRC-32, SHA-1 and MD5 auxiliary fingerprints.
+- **Store Display Unit identity — one of the 12 MesenCE allowlist hashes:** 16 KiB; CRC-32 `EE2C29BA`; SHA-1 `fc465122134d95363112eb51b9ab71db3576cefd`; MD5 `b264bef9bda264ffe83afcebac21b81f`; SHA-256 `6f4e6de10f1d07bda695c629c67457bb0248eeb8ffa0c61a2742b8529274de30`. SMS Power describes it as firmware for dedicated retail display hardware, not a standard SMS console BIOS. Its device mapping remains `Unresolved`; the record does not authorize execution on a standard SMS profile.
+- **Recognition:** the recursive scanner identifies by exact byte size + SHA-256, ignores filename and extension, and reports duplicate hashes, unknown content, unsupported sizes and read errors. The supported-size set is derived from catalogue entries, so 16 KiB is now included.
+- **Synthetic coverage:** tests validate the 13-entry metadata catalogue, all four published fingerprints, and that arbitrary-named 8 KiB/16 KiB files enter content validation rather than being rejected by size. Duplicate and unknown-content paths remain synthetic.
+- **Execution status:** no real BIOS/firmware image has been loaded or executed by SUN. This is intentional: the SMS runtime cannot yet execute a complete ROM/game. No real BIOS boot tests, game handoff tests or differential firmware traces are claimed. BIOS visibility, reset, slot precedence and firmware handoff remain blocked by SMS-MEM-002 and runtime prerequisites. Firmware bytes remain excluded from Git and CI artifacts.
+- **Additional unresolved 128 KiB identity:** SHA-256 `aaf39841be10f9cd6908a95a7451c3a0c8ac77125eb412b7a41cad260c888ab5` is present in MesenCE's pinned SMS boot-ROM hash allowlist as a 128 KiB candidate. The consulted source does not publish a name, CRC-32, SHA-1, MD5, region or built-in-game classification for this exact hash. SUN records it as `UnclassifiedFirmware`, with all those fields UNKNOWN and mapping unresolved; no filename or game identity is guessed.
 ---
 
 ## Decisão arquitetural — SMS firmware-first boot (21/12/2026)
@@ -1135,20 +1135,18 @@ Implementar em sequência, sem saltar famílias e com matriz de cobertura por op
 - Validar start/pause/stop/reset/load_rom/step_frame, input, áudio/vídeo, rollback e release.
 - O host nunca altera o tempo virtual; lifecycle e erro precisam ser determinísticos e observáveis.
 
-## 4. Ordem operacional imediata
+## 4. Ordem operacional imediata — 21/12/2026
 
-Executar serialmente, nesta ordem, sem abrir múltiplas PRs funcionais concorrentes:
+O estado vigente é o registrado em [OPERATIONAL_STATE_20261221.md](OPERATIONAL_STATE_20261221.md). Esta sequência substitui a ordem histórica anterior. Executar serialmente, sem PRs funcionais concorrentes.
 
-1. **Fechar SMS-R0 documental:** reconciliar o estado pós-#1823 e confirmar que o baseline operacional do roadmap corresponde ao `main`.
-2. **Z80-ARCH-001:** completar o contrato de estado/snapshot sem inventar valores de reset ou microtiming.
-3. **Z80-EXEC-BASE / ALU-8:** primeira família de execução além dos LOADs, com flags e T-states testados.
-4. **Z80-EXEC-BASE / controle e pilha:** permitir loops, branches, chamadas e retornos com snapshots e WAIT.
-5. **SMS-MEM-002:** ligar o caminho de cartucho/mapper somente com operações demonstradas.
-6. **SMS-IRQ-001:** integrar HALT/DI/EI/IRQ/NMI e acknowledge conforme contratos comprovados.
-7. **SMS-IO-001 e SMS-TIME-001:** liberar PSG/VDP por operação e compor seus domínios temporais sem defaults especulativos.
-8. **SMS-VS-01:** fechar a máquina executável sintética; então iniciar G1/Kenseiden e seguir G4–G7.
+1. **SMS firmware — catálogo de 12 hashes de referência concluído, mais M404 prototype:** os treze registros de identidade, fingerprints publicados e reconhecimento size+SHA-256 independente de nome/extensão estão implementados com fixtures sintéticas. Nenhum teste real de boot foi executado ou exigido nesta etapa porque o runtime SMS ainda não executa ROMs. Manter BIOS convencional, firmware com jogo interno e firmware dedicado Store Display como categorias distintas; não inferir mapeamento de hardware a partir do hash.
+2. **SMS-MEM-002 — caminho de leitura:** adicionar cobertura de integração para leitura de ROM/cartucho e mapeamento efetivo através de Z80/CHRONOS, usando estado inicial de mapper explicitamente fornecido pela fixture. Cobrir a região fixa `0000–03FF` e os três slots `0400–3FFF`, `4000–7FFF`, `8000–BFFF`. Isso valida somente o contrato de software; não estabelece valores físicos de reset.
+3. **SMS-MEM-002 — efeitos de escrita e boot mapping:** manter mapper/cartridge writes, memory-control, SRAM e BIOS mapping em `BlockUnresolved` até identity/profile, mapper/revisão, endereço, boundary, efeito e reversibilidade estarem aceitos. Não generalizar o Sega mapper para Codemasters ou outros mapeadores. A execução firmware-first e os caminhos com/sem cartucho só podem ser integrados após o contrato de perfil/reset e a evidência de visibilidade/precedência por variante.
+4. **SMS-TIME-001:** continuar a investigação documental de phase/epoch/reset do VDP e ordenação causal. Não criar raster clock, HPos ou microtiming presumido.
+5. **Áudio/FM:** definir o contrato YM2413/FM e validar fontes antes de criar crate ou integrar o chip. Separar fatos digitais do PSG de hipóteses sobre estágio analógico.
+6. **SMS-VS-01:** compor runtime sintético executável somente quando memória, IRQ, I/O, VDP e PSG tiverem contratos aceitos e testes por subsistema. G1/gameplay só após runtime executável.
 
-A sequência acima não exige concluir todos os opcodes Z80 antes de iniciar as integrações SMS. Cada família da CPU deve ser integrada ao barramento e exercitada pela máquina assim que seu contrato estiver estável. A execução do hardware continua serial sob CHRONOS em todos os momentos.
+R5 / Modelo F permanece aprovado; CHRONOS é a autoridade temporal única; execução serial; preservar `BlockUnresolved` e UNKNOWNs; SMS antes de SG-1000; nunca versionar ROM/BIOS. A meta de 60 FPS não autoriza alterar semântica temporal.
 
 ## 5. Gate de conclusão por PR
 
