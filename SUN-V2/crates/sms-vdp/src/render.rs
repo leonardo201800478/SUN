@@ -183,7 +183,7 @@ impl SmsVdp {
             let (cached_name_word, cached_expanded_pixels) = match cached_tile {
                 Some((key, name_word, expanded_pixels)) if key == tile_key => {
                     (name_word, expanded_pixels)
-                },
+                }
                 _ => {
                     // On the SMS1 VDP, R2 bit 0 masks the high bit of the
                     // name-table row address. Clearing it mirrors rows 16-27
@@ -753,7 +753,10 @@ mod tests {
                 for pixel in 0..8usize {
                     let actual = ((expanded >> (pixel * 8)) & 0xFF) as u8;
                     let expected = ((value >> (7 - pixel)) & 1) << plane;
-                    assert_eq!(actual, expected, "plane={plane}, value={value}, pixel={pixel}");
+                    assert_eq!(
+                        actual, expected,
+                        "plane={plane}, value={value}, pixel={pixel}"
+                    );
                 }
             }
         }
