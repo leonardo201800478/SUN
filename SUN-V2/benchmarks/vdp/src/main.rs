@@ -3,7 +3,7 @@ use std::time::Instant;
 
 use sun_sms_vdp::{
     CRAM_BYTES, DisplayHeight, SmsVdp, SmsVdpInitialState, VDP_MODE4_STATIC_FRAME_LINES,
-    VdpMode4StaticFrame, VdpRgbStaticFrame, VdpSpriteScanline, VRAM_BYTES,
+    VRAM_BYTES, VdpMode4StaticFrame, VdpRgbStaticFrame, VdpSpriteScanline,
 };
 
 const FRAMES_PER_SAMPLE: usize = 16;
@@ -203,7 +203,8 @@ fn run_batch(vdp: &SmsVdp, mode: OutputMode, scroll: &[u8; VDP_MODE4_STATIC_FRAM
                     let sprites = vdp
                         .render_sprites_scanline(scanline, DisplayHeight::Lines192)
                         .expect("benchmark sprite scanline must render");
-                    frame_digest = frame_digest.rotate_left(7) ^ digest_sprites(black_box(&sprites));
+                    frame_digest =
+                        frame_digest.rotate_left(7) ^ digest_sprites(black_box(&sprites));
                 }
                 frame_digest
             }
