@@ -8,7 +8,7 @@
 
 ## 1. Decision
 
-In the SMS fidelity profile, every console power-on/reset begins by executing the native system firmware (BIOS). A cartridge, when physically present, is not an alternate reset vector and must not bypass the BIOS. The BIOS itself performs the hardware- and revision-specific startup, slot inspection, validation and handoff.
+For SMS hardware profiles whose physical board includes native system firmware (BIOS/OS-ROM), every console power-on/reset begins by executing that firmware. A cartridge, when physically present, is not an alternate reset vector and must not bypass the BIOS. The BIOS itself performs the hardware- and revision-specific startup, slot inspection, validation and handoff. Hardware profiles that genuinely have no BIOS ROM (for example, the Mark III) must reproduce their native hardware-controlled media-selection path; the emulator must not invent a BIOS for them. This distinction is part of machine identity, not a user-facing compatibility shortcut.
 
 The two expected high-level paths are:
 
@@ -35,18 +35,20 @@ This decision supersedes any older V1-era or exploratory text that says an unide
 
 ### 2.1 Fidelity boot
 
-- The selected SMS machine profile identifies the console model, market/region, video standard, board/hardware revision and firmware compatibility constraints.
+- The selected SMS machine profile identifies the console model, market/region, video standard, board/hardware revision and whether that exact hardware profile contains native BIOS/OS-ROM.
 - Reset establishes only the reset state supported by accepted evidence for that exact profile. Unknown physical register values remain UNKNOWN; no convenient zeroing or guessed power-on values are introduced.
-- The BIOS image is mapped as system firmware and the Z80 begins at the reset entry defined by the accepted hardware/firmware contract.
-- The BIOS executes through the normal Z80, CHRONOS, bus, memory, VDP, PSG and I/O paths. There is no BIOS HLE and no host-side shortcut that decides which game to launch.
+- If the selected hardware profile contains BIOS/OS-ROM, the firmware image is mapped as system firmware and the Z80 begins at the reset entry defined by the accepted hardware/firmware contract.
+- If the selected hardware profile has no BIOS ROM, the Z80 and media-selection hardware follow the native BIOS-less reset path for that model/revision. Do not fabricate a firmware image or label this real hardware path as compatibility direct boot.
+- When present, the BIOS executes through the normal Z80, CHRONOS, bus, memory, VDP, PSG and I/O paths. There is no BIOS HLE and no host-side shortcut that decides which game to launch.
 - When a cartridge is present, the BIOS performs its own slot/header/checksum/region checks and transfers control only according to the behavior of that BIOS revision.
 - When no cartridge is present, the BIOS continues its own native no-media path. If that firmware contains an internal game, the game is reached by executing the firmware's own code and memory mapping. Otherwise, preserve its actual screen, wait, error or other behavior.
 - Firmware and cartridge remain distinct assets and distinct address-space roles throughout the session.
 
 ### 2.2 Missing or invalid firmware
 
-- In fidelity mode, missing, unidentified, corrupt or incompatible firmware is a boot error. Do not silently switch to direct cartridge boot.
-- Direct cartridge boot may exist only as an explicitly selected compatibility mode, clearly identified in configuration and diagnostics. It is not the default and is not evidence of hardware fidelity.
+- In fidelity mode, missing, unidentified, corrupt or incompatible firmware is a boot error only when the selected physical hardware profile requires/contains that firmware. Do not silently switch a BIOS-equipped profile to direct cartridge boot.
+- For a hardware profile that has no BIOS ROM, the native BIOS-less boot path is the fidelity behavior, not a compatibility mode.
+- An optional emulator compatibility mode that bypasses a BIOS on a BIOS-equipped profile must be explicit and clearly identified in configuration and diagnostics. It is not the default and is not evidence of hardware fidelity.
 - A firmware candidate must be identified by validated content (cryptographic digest and size) and compatible machine profile. Filename alone is never identity.
 - A mismatch must be reported with expected/observed identity. Never silently substitute another region, revision or built-in-game variant.
 
@@ -66,7 +68,7 @@ The implementation must keep these concepts separate. Names below are contract v
 | FirmwareImage | Immutable bytes, validated digest, size and firmware identity | Cartridge, machine profile |
 | FirmwareDescriptor | System, model, market/region, revision, variant, known hashes and provenance | Filename or ROM header |
 | CartridgeImage | Immutable selected cartridge bytes and validated content identity | Firmware |
-| BootProfile | Physical console/model/revision, region/video standard, firmware selection and boot policy | Software release region |
+| BootProfile | Physical console/model/revision, region/video standard, BIOS presence, firmware selection and boot policy | Software release region |
 | MemoryMap | Hardware-backed visibility and precedence of firmware, cartridge, RAM and I/O | Host file loading policy |
 | BootOutcome | Observable firmware handoff, built-in path, wait/error or blocked state | GUI guess or ROM metadata heuristic |
 
@@ -94,7 +96,7 @@ Selection order:
 1. Explicit physical machine profile selected by the user or established by accepted hardware evidence.
 2. Firmware candidates whose validated content identity and compatibility match that profile.
 3. Explicit user choice when multiple candidates remain valid and evidence does not select one.
-4. Fail closed when identity is ambiguous or no compatible firmware exists.
+4. Fail closed when identity is ambiguous or no compatible firmware exists for a BIOS-equipped profile. A BIOS-less profile must resolve to its documented native path, not to a fabricated firmware.
 
 Do not infer a physical region or BIOS solely from a cartridge header. In particular, SMS Export header metadata does not distinguish USA, Europe and Brazil/PAL-M.
 
@@ -135,7 +137,8 @@ Minimum matrix:
 | Compatible BIOS + valid inserted cartridge | BIOS executes first; firmware-controlled validation/handoff |
 | Compatible BIOS + no cartridge + internal game variant | BIOS executes first; internal game reached through firmware execution |
 | Compatible BIOS + no cartridge + no internal game | Exact firmware-specific no-media behavior; no invented game |
-| Missing BIOS in fidelity mode | Explicit boot failure; no direct-boot fallback |
+| Missing BIOS on a BIOS-equipped profile | Explicit boot failure; no direct-boot fallback |
+| BIOS-less hardware profile (e.g. Mark III) | Native hardware media-selection path; do not fabricate BIOS or mislabel as compatibility mode |
 | Corrupt or wrong-revision BIOS | Rejected before machine start with diagnostic |
 | Ambiguous compatible firmware candidates | Explicit selection required; no filename/region guess |
 | Explicit direct-boot compatibility mode | Clearly identified non-fidelity path; no claim of BIOS execution |
@@ -155,16 +158,18 @@ Acceptance requires:
 
 - **FACT:** the current SUN V2 SmsMachine composition root receives an already constructed SmsMemory; the inspected constructor has no firmware image, boot profile, firmware-first reset sequence or boot outcome.
 - **FACT:** current project state keeps mapper/cartridge writes blocked in SmsMachine, production I/O blocked as BlockUnresolved, and VDP raster phase/epoch/reset unresolved.
-- **FACT:** SMS BIOS revisions differ; some documented firmware variants contain built-in games/demonstrations while others do not.
+- **FACT:** not every member of the SMS/Mark III hardware family has a BIOS ROM; the Mark III is documented as BIOS-less. BIOS-equipped Master System revisions differ, and some documented firmware variants contain built-in games/demonstrations while others do not.
 - **OBSERVATION:** current synthetic SMS machine tests construct Cartridge and SmsMemory directly. They validate bounded CPU/memory behavior, not BIOS-first boot.
 - **HYPOTHESIS:** the V1 failure to reproduce built-in BIOS games may be related to bypassed firmware boot, missing firmware mapping or incomplete no-cartridge behavior. The exact V1 cause is not established by this document.
-- **UNKNOWN:** exact reset register values, firmware visibility/slot precedence for every board revision, some firmware hashes, detailed internal-game entry paths and complete physical timing remain profile-specific research items.
+- **UNKNOWN:** exact reset register values, firmware visibility/slot precedence for every BIOS-equipped board revision, BIOS-presence status for any unverified console profile, some firmware hashes, detailed internal-game entry paths and complete physical timing remain profile-specific research items.
 
 No gate is promoted by this decision. G0/G1–G7 retain their currently recorded states. Z80 E8 must not begin before E7 closes. SMS remains ahead of SG-1000. Determinism, serial CHRONOS authority, BlockUnresolved and UNKNOWNs remain mandatory.
 
 ## 9. Technical references
 
-- SMS Power — BIOS behavior: https://www.smspower.org/Development/BIOS
+- SMS Power — BIOS hardware presence and behavior: https://www.smspower.org/Development/BIOS
+- Copetti — SMS/Mark III architecture and BIOS-less Mark III distinction: https://www.copetti.org/writings/consoles/master-system/
+- Sega technical overview — Master System backward compatibility without OS-ROM: https://www.backoldgaming.com/data/medias/files/documents/Genesis_Technical_Overview.pdf
 - SMS Power — System ROM catalogue: https://www.smspower.org/Development/SystemROM
 - SMS Power — Sega mappers: https://www.smspower.org/Development/Mappers
 - ares source / RetroBIOS firmware identities: https://github.com/ares-emulator/ares
