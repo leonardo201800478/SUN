@@ -128,6 +128,16 @@ impl SmsVdp {
         }
 
         let name_table_base = u16::from(self.registers[2] & SMS1_MODE4_NAME_TABLE_BASE_MASK) << 10;
+        let pattern_mask_low_planes = (u16::from(self.registers[3]) << 6) | 0x003F;
+        let pattern_mask_high_planes = (u16::from(self.registers[4] & 0x07) << 11) | 0x07FF;
+
+        // A tile row contributes eight adjacent output pixels. Cache its
+        // name-table word and four planar pattern bytes instead of fetching
+        // the same six bytes again for every pixel in that tile.
+        let mut cached_tile_key = u16::MAX;
+        let mut cached_name_word = 0u16;
+        let mut cached_pattern_planes = [0u8; 4];
+
         for x in 0..VDP_SCANLINE_WIDTH {
             if left_column_blank && x < 8 {
                 continue;
@@ -144,53 +154,69 @@ impl SmsVdp {
 
             let tile_row = source_y / 8;
             let tile_column = source_x / 8;
-            // On the SMS1 VDP, R2 bit 0 masks the high bit of the name-table
-            // row address. Clearing it mirrors rows 16-27 onto rows 0-11.
-            let masked_tile_row = if self.registers[2] & 0x01 == 0 {
-                tile_row & 0x0F
-            } else {
-                tile_row
-            };
-            let name_address = (name_table_base
-                + masked_tile_row * SMS1_MODE4_NAME_TABLE_ROW_BYTES
-                + tile_column * 2)
-                & VRAM_ADDRESS_MASK;
-            let name_word = u16::from_le_bytes([
-                self.vram[name_address as usize],
-                self.vram[((name_address + 1) & VRAM_ADDRESS_MASK) as usize],
-            ]);
+            let tile_key = tile_row * 32 + tile_column;
+            if tile_key != cached_tile_key {
+                // On the SMS1 VDP, R2 bit 0 masks the high bit of the
+                // name-table row address. Clearing it mirrors rows 16-27
+                // onto rows 0-11.
+                let masked_tile_row = if self.registers[2] & 0x01 == 0 {
+                    tile_row & 0x0F
+                } else {
+                    tile_row
+                };
+                let name_address = (name_table_base
+                    + masked_tile_row * SMS1_MODE4_NAME_TABLE_ROW_BYTES
+                    + tile_column * 2)
+                    & VRAM_ADDRESS_MASK;
+                cached_name_word = u16::from_le_bytes([
+                    self.vram[name_address as usize],
+                    self.vram[((name_address + 1) & VRAM_ADDRESS_MASK) as usize],
+                ]);
 
-            let tile_index = name_word & 0x01FF;
+                let tile_index = cached_name_word & 0x01FF;
+                let tile_pixel_y = (source_y & 0x07) as u8;
+                let pattern_y = if cached_name_word & 0x0400 != 0 {
+                    7 - tile_pixel_y
+                } else {
+                    tile_pixel_y
+                };
+                let raw_pattern_base =
+                    (tile_index << 5) | (u16::from(pattern_y) << 2);
+                cached_pattern_planes = [
+                    self.vram[(raw_pattern_base & pattern_mask_low_planes & VRAM_ADDRESS_MASK)
+                        as usize],
+                    self.vram[((raw_pattern_base | 1)
+                        & pattern_mask_low_planes
+                        & VRAM_ADDRESS_MASK) as usize],
+                    self.vram[((raw_pattern_base | 2)
+                        & pattern_mask_high_planes
+                        & VRAM_ADDRESS_MASK) as usize],
+                    self.vram[((raw_pattern_base | 3)
+                        & pattern_mask_high_planes
+                        & VRAM_ADDRESS_MASK) as usize],
+                ];
+                cached_tile_key = tile_key;
+            }
+
             let tile_pixel_x = (source_x & 0x07) as u8;
-            let tile_pixel_y = (source_y & 0x07) as u8;
-            let pattern_x = if name_word & 0x0200 != 0 {
+            let pattern_x = if cached_name_word & 0x0200 != 0 {
                 7 - tile_pixel_x
             } else {
                 tile_pixel_x
             };
-            let pattern_y = if name_word & 0x0400 != 0 {
-                7 - tile_pixel_y
+            let bit = 7 - pattern_x;
+            let color = ((cached_pattern_planes[0] >> bit) & 1)
+                | (((cached_pattern_planes[1] >> bit) & 1) << 1)
+                | (((cached_pattern_planes[2] >> bit) & 1) << 2)
+                | (((cached_pattern_planes[3] >> bit) & 1) << 3);
+
+            let palette_base = if cached_name_word & 0x0800 != 0 {
+                16
             } else {
-                tile_pixel_y
+                0
             };
-
-            let mut color = 0u8;
-            for plane in 0..4u8 {
-                let raw_pattern_address =
-                    (tile_index << 5) | (u16::from(pattern_y) << 2) | u16::from(plane);
-                let address_mask = if plane < 2 {
-                    (u16::from(self.registers[3]) << 6) | 0x003F
-                } else {
-                    (u16::from(self.registers[4] & 0x07) << 11) | 0x07FF
-                };
-                let pattern_address = raw_pattern_address & address_mask & VRAM_ADDRESS_MASK;
-                let bit = (self.vram[pattern_address as usize] >> (7 - pattern_x)) & 0x01;
-                color |= bit << plane;
-            }
-
-            let palette_base = if name_word & 0x0800 != 0 { 16 } else { 0 };
             output.palette_indices[x] = palette_base + color;
-            output.priority[x] = name_word & 0x1000 != 0;
+            output.priority[x] = cached_name_word & 0x1000 != 0;
             output.backdrop[x] = false;
         }
 
