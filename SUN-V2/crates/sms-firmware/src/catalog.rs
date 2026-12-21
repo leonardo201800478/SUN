@@ -776,6 +776,7 @@ mod tests {
                     entry.kind,
                     SmsFirmwareKind::ConventionalBios
                         | SmsFirmwareKind::DedicatedHardwareFirmware
+                        | SmsFirmwareKind::UnclassifiedFirmware
                 )
         }));
         let v20 = catalog
