@@ -1,8 +1,8 @@
 # VDP-SMS1-001 — SMS1 VDP implementation status and acceptance boundaries
 
-**Target:** SMS1 / Sega 315-5124, first software profile SMS1 NTSC Japan  
-**Repository baseline audited:** `main` at `0cda9eb2a6893a733945e88dda8d79debb255748`  
-**Architecture:** R5 / Model F approved; initial execution is serial and CHRONOS-owned  
+**Target:** SMS1 / Sega 315-5124, first software profile SMS1 NTSC Japan
+**Repository baseline audited:** `main` at `0cda9eb2a6893a733945e88dda8d79debb255748`
+**Architecture:** R5 / Model F approved; initial execution is serial and CHRONOS-owned
 **Status:** **PARTIALLY IMPLEMENTED — NOT COMPLETE / NOT GAMEPLAY-READY**
 
 This document supersedes the original scope-only status below. It distinguishes the implemented device-state and static-rendering capabilities from the missing production I/O, autonomous raster progression, interrupt delivery, and composed frame pipeline. An implemented API or passing unit test is not evidence of hardware-level timing.
