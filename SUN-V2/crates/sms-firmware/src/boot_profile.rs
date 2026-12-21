@@ -634,6 +634,44 @@ mod tests {
     }
 
     #[test]
+    fn empty_board_revision_is_rejected() {
+        assert_eq!(
+            BootProfile::new(
+                "synthetic.sms.profile",
+                ProfileAcceptance::Accepted,
+                MASTER_SYSTEM,
+                ProfileEvidence::Known(" "),
+                ProfileEvidence::Known(FirmwareMarket::Export),
+                ProfileEvidence::Known(SmsVideoStandard::Ntsc),
+                FirmwarePresence::Required,
+                vec!["synthetic.sms.firmware"],
+                "synthetic unit-test evidence",
+            )
+            .unwrap_err(),
+            BootProfileError::EmptyBoardRevision
+        );
+    }
+
+    #[test]
+    fn empty_firmware_id_is_rejected() {
+        assert_eq!(
+            BootProfile::new(
+                "synthetic.sms.profile",
+                ProfileAcceptance::Accepted,
+                MASTER_SYSTEM,
+                ProfileEvidence::Known("synthetic-revision-a"),
+                ProfileEvidence::Known(FirmwareMarket::Export),
+                ProfileEvidence::Known(SmsVideoStandard::Ntsc),
+                FirmwarePresence::Required,
+                vec![" "],
+                "synthetic unit-test evidence",
+            )
+            .unwrap_err(),
+            BootProfileError::EmptyFirmwareId
+        );
+    }
+
+    #[test]
     fn firmwareless_profile_cannot_claim_a_firmware_allowlist() {
         assert_eq!(
             BootProfile::new(
