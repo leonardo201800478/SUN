@@ -57,6 +57,7 @@ pub enum BootProfileError {
     EmptyEvidenceReference,
     EmptyBoardRevision,
     EmptyFirmwareId,
+    ZeroFirmwareSize,
     FirmwarelessProfileHasFirmwareAllowlist,
     MarkIIIProfileCannotRequireFirmware,
 }
@@ -67,6 +68,49 @@ impl fmt::Display for BootProfileError {
     }
 }
 impl std::error::Error for BootProfileError {}
+
+/// Exact firmware content identity accepted by one physical profile.
+///
+/// The descriptor ID is not sufficient on its own: size and SHA-256 must also
+/// match the validated FirmwareImage descriptor.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AcceptedFirmwareIdentity {
+    id: &'static str,
+    expected_size: usize,
+    expected_sha256: [u8; 32],
+}
+
+impl AcceptedFirmwareIdentity {
+    pub fn new(
+        id: &'static str,
+        expected_size: usize,
+        expected_sha256: [u8; 32],
+    ) -> Result<Self, BootProfileError> {
+        if id.trim().is_empty() {
+            return Err(BootProfileError::EmptyFirmwareId);
+        }
+        if expected_size == 0 {
+            return Err(BootProfileError::ZeroFirmwareSize);
+        }
+        Ok(Self {
+            id,
+            expected_size,
+            expected_sha256,
+        })
+    }
+
+    pub const fn id(self) -> &'static str {
+        self.id
+    }
+
+    pub const fn expected_size(self) -> usize {
+        self.expected_size
+    }
+
+    pub const fn expected_sha256(self) -> [u8; 32] {
+        self.expected_sha256
+    }
+}
 
 /// Immutable description of a physical SMS-family machine profile.
 ///
@@ -81,7 +125,7 @@ pub struct BootProfile {
     market: ProfileEvidence<FirmwareMarket>,
     video_standard: ProfileEvidence<SmsVideoStandard>,
     firmware_presence: FirmwarePresence,
-    accepted_firmware_ids: Vec<&'static str>,
+    accepted_firmware: Vec<AcceptedFirmwareIdentity>,
     evidence_reference: &'static str,
 }
 
@@ -95,7 +139,7 @@ impl BootProfile {
         market: ProfileEvidence<FirmwareMarket>,
         video_standard: ProfileEvidence<SmsVideoStandard>,
         firmware_presence: FirmwarePresence,
-        accepted_firmware_ids: Vec<&'static str>,
+        accepted_firmware: Vec<AcceptedFirmwareIdentity>,
         evidence_reference: &'static str,
     ) -> Result<Self, BootProfileError> {
         if profile_id.trim().is_empty() {
@@ -107,15 +151,12 @@ impl BootProfile {
         if matches!(board_revision, ProfileEvidence::Known(revision) if revision.trim().is_empty()) {
             return Err(BootProfileError::EmptyBoardRevision);
         }
-        if accepted_firmware_ids.iter().any(|id| id.trim().is_empty()) {
-            return Err(BootProfileError::EmptyFirmwareId);
-        }
         if model == ProfileEvidence::Known(SmsPhysicalModel::MarkIII)
             && firmware_presence == FirmwarePresence::Required
         {
             return Err(BootProfileError::MarkIIIProfileCannotRequireFirmware);
         }
-        if firmware_presence == FirmwarePresence::Absent && !accepted_firmware_ids.is_empty() {
+        if firmware_presence == FirmwarePresence::Absent && !accepted_firmware.is_empty() {
             return Err(BootProfileError::FirmwarelessProfileHasFirmwareAllowlist);
         }
         Ok(Self {
@@ -126,7 +167,7 @@ impl BootProfile {
             market,
             video_standard,
             firmware_presence,
-            accepted_firmware_ids,
+            accepted_firmware,
             evidence_reference,
         })
     }
@@ -159,8 +200,8 @@ impl BootProfile {
         self.firmware_presence
     }
 
-    pub fn accepted_firmware_ids(&self) -> &[&'static str] {
-        &self.accepted_firmware_ids
+    pub fn accepted_firmware(&self) -> &[AcceptedFirmwareIdentity] {
+        &self.accepted_firmware
     }
 
     pub const fn evidence_reference(&self) -> &'static str {
@@ -262,15 +303,17 @@ pub fn resolve_boot_plan(
                 return blocked(BootBlockReason::RequiredFirmwareMissing);
             };
 
-            if profile.accepted_firmware_ids.is_empty() {
+            if profile.accepted_firmware.is_empty() {
                 return blocked(BootBlockReason::RequiredFirmwareAllowlistEmpty);
             }
 
-            if image.descriptor().model() != SmsFirmwareModel::MasterSystem
-                || !profile
-                    .accepted_firmware_ids
-                    .contains(&image.descriptor().id())
-            {
+            let descriptor = image.descriptor();
+            let exact_identity_accepted = profile.accepted_firmware.iter().any(|accepted| {
+                accepted.id == descriptor.id()
+                    && accepted.expected_size == descriptor.expected_size()
+                    && accepted.expected_sha256 == *descriptor.expected_sha256()
+            });
+            if descriptor.model() != SmsFirmwareModel::MasterSystem || !exact_identity_accepted {
                 return blocked(BootBlockReason::FirmwareIdentityNotAccepted);
             }
 
@@ -332,7 +375,7 @@ mod tests {
         acceptance: ProfileAcceptance,
         model: ProfileEvidence<SmsPhysicalModel>,
         presence: FirmwarePresence,
-        accepted_firmware_ids: Vec<&'static str>,
+        accepted_firmware: Vec<AcceptedFirmwareIdentity>,
     ) -> BootProfile {
         profile_with_metadata(
             acceptance,
@@ -341,8 +384,18 @@ mod tests {
             ProfileEvidence::Known(FirmwareMarket::Export),
             ProfileEvidence::Known(SmsVideoStandard::Ntsc),
             presence,
-            accepted_firmware_ids,
+            accepted_firmware,
         )
+    }
+
+    fn accepted_synthetic_firmware() -> AcceptedFirmwareIdentity {
+        let image = synthetic_image();
+        AcceptedFirmwareIdentity::new(
+            image.descriptor().id(),
+            image.descriptor().expected_size(),
+            *image.descriptor().expected_sha256(),
+        )
+        .unwrap()
     }
 
     const MASTER_SYSTEM: ProfileEvidence<SmsPhysicalModel> =
@@ -355,7 +408,7 @@ mod tests {
             ProfileAcceptance::Accepted,
             MASTER_SYSTEM,
             FirmwarePresence::Required,
-            vec!["synthetic.sms.firmware"],
+            vec![accepted_synthetic_firmware()],
         );
 
         assert_eq!(
@@ -512,7 +565,7 @@ mod tests {
             ProfileAcceptance::Accepted,
             MASTER_SYSTEM,
             FirmwarePresence::Required,
-            vec!["different.firmware"],
+            vec![AcceptedFirmwareIdentity::new("different.firmware", 23, [1; 32]).unwrap()],
         );
 
         assert_eq!(
@@ -607,7 +660,7 @@ mod tests {
                 ProfileEvidence::Known(FirmwareMarket::Export),
                 ProfileEvidence::Known(SmsVideoStandard::Ntsc),
                 FirmwarePresence::Required,
-                vec!["synthetic.sms.firmware"],
+                vec![accepted_synthetic_firmware()],
                 "synthetic unit-test evidence",
             )
             .unwrap_err(),
@@ -645,7 +698,7 @@ mod tests {
                 ProfileEvidence::Known(FirmwareMarket::Export),
                 ProfileEvidence::Known(SmsVideoStandard::Ntsc),
                 FirmwarePresence::Required,
-                vec![" "],
+                vec![AcceptedFirmwareIdentity::new(" ", 1, [0; 32]).unwrap_err().into()],
                 "synthetic unit-test evidence",
             )
             .unwrap_err(),
