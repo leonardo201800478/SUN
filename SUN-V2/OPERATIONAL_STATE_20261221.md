@@ -3,7 +3,7 @@
 **Data:** 21/12/2026
 **Repositório:** `leonardo201800478/SUN`
 **Runtime baseline (último merge funcional):** `ce683394acbb908a0e53d7742a6b01200a915e58`
-**Repository HEAD (último merge):** `29a878d651d3764cfbcc77fef39bc822302f6219`
+**Firmware catalogue baseline (PR #1951):** `29a878d651d3764cfbcc77fef39bc822302f6219`
 
 ## Integrações recentes
 
