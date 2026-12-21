@@ -55,6 +55,8 @@ pub enum SmsBootPolicy {
 pub enum BootProfileError {
     EmptyProfileId,
     EmptyEvidenceReference,
+    EmptyBoardRevision,
+    EmptyFirmwareId,
     FirmwarelessProfileHasFirmwareAllowlist,
     MarkIIIProfileCannotRequireFirmware,
 }
@@ -101,6 +103,12 @@ impl BootProfile {
         }
         if evidence_reference.trim().is_empty() {
             return Err(BootProfileError::EmptyEvidenceReference);
+        }
+        if matches!(board_revision, ProfileEvidence::Known(revision) if revision.trim().is_empty()) {
+            return Err(BootProfileError::EmptyBoardRevision);
+        }
+        if accepted_firmware_ids.iter().any(|id| id.trim().is_empty()) {
+            return Err(BootProfileError::EmptyFirmwareId);
         }
         if model == ProfileEvidence::Known(SmsPhysicalModel::MarkIII)
             && firmware_presence == FirmwarePresence::Required
@@ -165,6 +173,9 @@ impl BootProfile {
 pub enum BootBlockReason {
     ProfileUnresolved,
     PhysicalModelUnknown,
+    BoardRevisionUnknown,
+    MarketUnknown,
+    VideoStandardUnknown,
     FirmwarePresenceUnknown,
     RequiredFirmwareMissing,
     RequiredFirmwareAllowlistEmpty,
@@ -215,6 +226,18 @@ pub fn resolve_boot_plan(
 
     if matches!(profile.model, ProfileEvidence::Unknown) {
         return blocked(BootBlockReason::PhysicalModelUnknown);
+    }
+    if matches!(profile.board_revision, ProfileEvidence::Unknown) {
+        return blocked(BootBlockReason::BoardRevisionUnknown);
+    }
+    if matches!(
+        profile.market,
+        ProfileEvidence::Unknown | ProfileEvidence::Known(FirmwareMarket::Unknown)
+    ) {
+        return blocked(BootBlockReason::MarketUnknown);
+    }
+    if matches!(profile.video_standard, ProfileEvidence::Unknown) {
+        return blocked(BootBlockReason::VideoStandardUnknown);
     }
 
     match profile.firmware_presence {
@@ -282,9 +305,12 @@ mod tests {
         FirmwareImage::from_bytes(bytes, descriptor).unwrap()
     }
 
-    fn profile(
+    fn profile_with_metadata(
         acceptance: ProfileAcceptance,
         model: ProfileEvidence<SmsPhysicalModel>,
+        board_revision: ProfileEvidence<&'static str>,
+        market: ProfileEvidence<FirmwareMarket>,
+        video_standard: ProfileEvidence<SmsVideoStandard>,
         presence: FirmwarePresence,
         accepted_firmware_ids: Vec<&'static str>,
     ) -> BootProfile {
@@ -292,14 +318,31 @@ mod tests {
             "synthetic.sms.profile",
             acceptance,
             model,
-            ProfileEvidence::Unknown,
-            ProfileEvidence::Unknown,
-            ProfileEvidence::Unknown,
+            board_revision,
+            market,
+            video_standard,
             presence,
             accepted_firmware_ids,
             "synthetic unit-test evidence",
         )
         .unwrap()
+    }
+
+    fn profile(
+        acceptance: ProfileAcceptance,
+        model: ProfileEvidence<SmsPhysicalModel>,
+        presence: FirmwarePresence,
+        accepted_firmware_ids: Vec<&'static str>,
+    ) -> BootProfile {
+        profile_with_metadata(
+            acceptance,
+            model,
+            ProfileEvidence::Known("synthetic-revision-a"),
+            ProfileEvidence::Known(FirmwareMarket::Export),
+            ProfileEvidence::Known(SmsVideoStandard::Ntsc),
+            presence,
+            accepted_firmware_ids,
+        )
     }
 
     const MASTER_SYSTEM: ProfileEvidence<SmsPhysicalModel> =
@@ -358,6 +401,69 @@ mod tests {
             BootPlan::Blocked {
                 profile_id: "synthetic.sms.profile",
                 reason: BootBlockReason::PhysicalModelUnknown,
+            }
+        );
+    }
+
+    #[test]
+    fn accepted_profile_with_unknown_board_revision_is_blocked() {
+        let profile = profile_with_metadata(
+            ProfileAcceptance::Accepted,
+            MASTER_SYSTEM,
+            ProfileEvidence::Unknown,
+            ProfileEvidence::Known(FirmwareMarket::Export),
+            ProfileEvidence::Known(SmsVideoStandard::Ntsc),
+            FirmwarePresence::Required,
+            vec!["synthetic.sms.firmware"],
+        );
+
+        assert_eq!(
+            resolve_boot_plan(&profile, None, SmsBootPolicy::Fidelity),
+            BootPlan::Blocked {
+                profile_id: "synthetic.sms.profile",
+                reason: BootBlockReason::BoardRevisionUnknown,
+            }
+        );
+    }
+
+    #[test]
+    fn accepted_profile_with_unknown_market_is_blocked() {
+        let profile = profile_with_metadata(
+            ProfileAcceptance::Accepted,
+            MASTER_SYSTEM,
+            ProfileEvidence::Known("synthetic-revision-a"),
+            ProfileEvidence::Known(FirmwareMarket::Unknown),
+            ProfileEvidence::Known(SmsVideoStandard::Ntsc),
+            FirmwarePresence::Required,
+            vec!["synthetic.sms.firmware"],
+        );
+
+        assert_eq!(
+            resolve_boot_plan(&profile, None, SmsBootPolicy::Fidelity),
+            BootPlan::Blocked {
+                profile_id: "synthetic.sms.profile",
+                reason: BootBlockReason::MarketUnknown,
+            }
+        );
+    }
+
+    #[test]
+    fn accepted_profile_with_unknown_video_standard_is_blocked() {
+        let profile = profile_with_metadata(
+            ProfileAcceptance::Accepted,
+            MASTER_SYSTEM,
+            ProfileEvidence::Known("synthetic-revision-a"),
+            ProfileEvidence::Known(FirmwareMarket::Export),
+            ProfileEvidence::Unknown,
+            FirmwarePresence::Required,
+            vec!["synthetic.sms.firmware"],
+        );
+
+        assert_eq!(
+            resolve_boot_plan(&profile, None, SmsBootPolicy::Fidelity),
+            BootPlan::Blocked {
+                profile_id: "synthetic.sms.profile",
+                reason: BootBlockReason::VideoStandardUnknown,
             }
         );
     }
@@ -497,9 +603,9 @@ mod tests {
                 "synthetic.mark-iii.profile",
                 ProfileAcceptance::Accepted,
                 ProfileEvidence::Known(SmsPhysicalModel::MarkIII),
-                ProfileEvidence::Unknown,
-                ProfileEvidence::Unknown,
-                ProfileEvidence::Unknown,
+                ProfileEvidence::Known("synthetic-revision-a"),
+                ProfileEvidence::Known(FirmwareMarket::Export),
+                ProfileEvidence::Known(SmsVideoStandard::Ntsc),
                 FirmwarePresence::Required,
                 vec!["synthetic.sms.firmware"],
                 "synthetic unit-test evidence",
@@ -534,9 +640,9 @@ mod tests {
                 "synthetic.sms.profile",
                 ProfileAcceptance::Accepted,
                 MASTER_SYSTEM,
-                ProfileEvidence::Unknown,
-                ProfileEvidence::Unknown,
-                ProfileEvidence::Unknown,
+                ProfileEvidence::Known("synthetic-revision-a"),
+                ProfileEvidence::Known(FirmwareMarket::Export),
+                ProfileEvidence::Known(SmsVideoStandard::Ntsc),
                 FirmwarePresence::Absent,
                 vec!["synthetic.sms.firmware"],
                 "synthetic unit-test evidence",
