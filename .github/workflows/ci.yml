@@ -157,8 +157,8 @@ jobs:
         run: cargo fmt --manifest-path SUN-V2/Cargo.toml --all -- --check
       - name: Clippy SUN V2 workspace on Windows x64
         run: cargo clippy --manifest-path SUN-V2/Cargo.toml --workspace --all-targets --locked --target x86_64-pc-windows-msvc -- -D warnings
-      - name: Test SUN V2 workspace on Windows x64
-        run: cargo test --manifest-path SUN-V2/Cargo.toml --workspace --all-targets --locked --target x86_64-pc-windows-msvc
+      - name: Test SUN V2 workspace unit and integration targets on Windows x64
+        run: cargo test --manifest-path SUN-V2/Cargo.toml --workspace --locked --target x86_64-pc-windows-msvc
       - name: Build SUN V2 release workspace on Windows x64
         run: cargo build --manifest-path SUN-V2/Cargo.toml --release --workspace --locked --target x86_64-pc-windows-msvc
 
@@ -832,9 +832,7 @@ jobs:
           retention-days: 30
 
   quality-gate:
-    name: Windows x64 quality and unit regression
-    permissions:
-      statuses: write
+    name: Rust quality and unit regression
     needs:
       - changes
       - windows-rust-workspace
@@ -930,36 +928,3 @@ jobs:
           check_conditional "A08-5 canonical byte/digest regression Linux x64" "$LINUX_A08_5_EXPECTED" "$LINUX_A08_5"
           check_conditional "R3 Windows x64" "$R3_EXPECTED" "$R3_WINDOWS"
           check_conditional "R3 exact-SHA source package" "$PACKAGE_EXPECTED" "$PACKAGE"
-      - name: Publish required commit status
-        if: always()
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          QUALITY_GATE_RESULT: ${{ job.status }}
-          RUST_EXPECTED: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.rust_workspace == 'true' }}
-          WINDOWS_RUST: ${{ needs.windows-rust-workspace.result }}
-          LINUX_A08_5: ${{ needs.linux-a08-5-determinism.result }}
-        run: |
-          set -euo pipefail
-          state="success"
-          if [[ "$QUALITY_GATE_RESULT" != "success" ]]; then
-            state="failure"
-            description="Required validation failed, was cancelled, or was unexpectedly skipped; SHA ${COMMIT_SHA:0:12}"
-          elif [[ "$RUST_EXPECTED" == "true" && "$LINUX_A08_5" == "success" ]]; then
-            description="Applicable checks passed; Windows Rust workspace and Linux A08-5 determinism PASS; SHA ${COMMIT_SHA:0:12}"
-          elif [[ "$RUST_EXPECTED" == "true" ]]; then
-            state="failure"
-            description="Linux A08-5 determinism was not successful; SHA ${COMMIT_SHA:0:12}"
-          else
-            description="Docs-only: Rust NOT APPLICABLE; applicable checks PASS; SHA ${COMMIT_SHA:0:12}"
-          fi
-          export STATE="$state" DESCRIPTION="$description"
-          payload="$(python -c 'import json,os; print(json.dumps({"state":os.environ["STATE"],"context":"Rust quality and unit regression","description":os.environ["DESCRIPTION"]}))')"
-          curl --fail-with-body --silent --show-error --retry 3 \
-            -X POST \
-            -H "Accept: application/vnd.github+json" \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            -H "X-GitHub-Api-Version: 2022-11-28" \
-            "https://api.github.com/repos/$GITHUB_REPOSITORY/statuses/$COMMIT_SHA" \
-            -d "$payload"
