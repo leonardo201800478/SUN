@@ -38,7 +38,7 @@ This document does not authorize raster stepping, a live HCounter, TH latch timi
   - src/Video.cpp — blob 440e62b76100219e8b1383c0d7108cff31745bff
   - src/Video.h — blob 196557098b305c8e35886c421cc9e6f2198857db
   - src/SmsIOPorts.h — blob 89b4578642808afa330b9bbaaf440358c9b2021b
-- Official Ubuntu 24.04 x64 release archive digest: f3f512b144c2e3b5d55462c3b08223886c8e1038e1cfba1fe8794d74095c26.
+- Official Ubuntu 24.04 x64 release archive digest: f3f512b144c2e3b5d55462c3b08223886c3e8b1038e1cfba1fe8794d74095c26.
 - The Gearsystem executable itself was not downloaded or built in this audit; no executable SHA is claimed. Gearsystem is a source-level cross-check here, not a runtime result.
 
 ### MAME — source-only reference
