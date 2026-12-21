@@ -38,7 +38,7 @@ use sun_device_contracts::{
 use sun_device_contracts::{
     CompatibilityBoundary, EvidenceClass as DeviceEvidenceClass, IoCommitRendezvous,
 };
-use sun_sms_memory::{BusRead, SmsMemory, SYSTEM_RAM_MIRROR_END, SYSTEM_RAM_START};
+use sun_sms_memory::{BusRead, SYSTEM_RAM_MIRROR_END, SYSTEM_RAM_START, SmsMemory};
 use sun_sms_psg::SmsPsg;
 use sun_sms_vdp::{SmsVdp, VdpRenderError, VdpRgbStaticFrame};
 use sun_z80_bus_adapter::Z80BusAdapter;
