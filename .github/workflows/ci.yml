@@ -137,6 +137,74 @@ jobs:
           set -euo pipefail
           python3 .github/scripts/classify_change_impact.py --base-sha "$BASE_SHA" --head-sha "$HEAD_SHA" --output "$GITHUB_OUTPUT"
 
+  windows-sms-component-regression:
+    name: Windows SMS component regression — targeted Cargo packages
+    needs: [changes]
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.z80_core == 'true' || needs.changes.outputs.vdp_core == 'true' || needs.changes.outputs.psg_core == 'true' || needs.changes.outputs.fm_core == 'true' || needs.changes.outputs.sms_integration == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned Rust toolchain for Windows x64
+        shell: pwsh
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --component clippy --component rustfmt --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustup default 1.100.1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Cache SMS component dependencies and build artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: SUN-V2 -> target
+          shared-key: sun-v2-windows-sms-components
+      - name: Format Z80 package
+        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.z80_core == 'true' || needs.changes.outputs.sms_integration == 'true'
+        run: cargo fmt --manifest-path SUN-V2/Cargo.toml -p sun-z80-core -- --check
+      - name: Clippy Z80 package and tests
+        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.z80_core == 'true' || needs.changes.outputs.sms_integration == 'true'
+        run: cargo clippy --manifest-path SUN-V2/Cargo.toml -p sun-z80-core --lib --tests --locked --target x86_64-pc-windows-msvc -- -D warnings
+      - name: Test Z80 package
+        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.z80_core == 'true' || needs.changes.outputs.sms_integration == 'true'
+        run: cargo test --manifest-path SUN-V2/Cargo.toml -p sun-z80-core --locked --target x86_64-pc-windows-msvc
+      - name: Format VDP package
+        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.vdp_core == 'true' || needs.changes.outputs.sms_integration == 'true'
+        run: cargo fmt --manifest-path SUN-V2/Cargo.toml -p sun-sms-vdp -- --check
+      - name: Clippy VDP package and tests
+        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.vdp_core == 'true' || needs.changes.outputs.sms_integration == 'true'
+        run: cargo clippy --manifest-path SUN-V2/Cargo.toml -p sun-sms-vdp --lib --tests --locked --target x86_64-pc-windows-msvc -- -D warnings
+      - name: Test VDP package
+        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.vdp_core == 'true' || needs.changes.outputs.sms_integration == 'true'
+        run: cargo test --manifest-path SUN-V2/Cargo.toml -p sun-sms-vdp --locked --target x86_64-pc-windows-msvc
+      - name: Format PSG package
+        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.psg_core == 'true' || needs.changes.outputs.sms_integration == 'true'
+        run: cargo fmt --manifest-path SUN-V2/Cargo.toml -p sun-sms-psg -- --check
+      - name: Clippy PSG package and tests
+        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.psg_core == 'true' || needs.changes.outputs.sms_integration == 'true'
+        run: cargo clippy --manifest-path SUN-V2/Cargo.toml -p sun-sms-psg --lib --tests --locked --target x86_64-pc-windows-msvc -- -D warnings
+      - name: Test PSG package
+        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.psg_core == 'true' || needs.changes.outputs.sms_integration == 'true'
+        run: cargo test --manifest-path SUN-V2/Cargo.toml -p sun-sms-psg --locked --target x86_64-pc-windows-msvc
+      - name: Format FM package
+        if: needs.changes.outputs.fm_core == 'true'
+        run: cargo fmt --manifest-path SUN-V2/Cargo.toml -p sun-sms-fm -- --check
+      - name: Clippy FM package and tests
+        if: needs.changes.outputs.fm_core == 'true'
+        run: cargo clippy --manifest-path SUN-V2/Cargo.toml -p sun-sms-fm --lib --tests --locked --target x86_64-pc-windows-msvc -- -D warnings
+      - name: Test FM package
+        if: needs.changes.outputs.fm_core == 'true'
+        run: cargo test --manifest-path SUN-V2/Cargo.toml -p sun-sms-fm --locked --target x86_64-pc-windows-msvc
+      - name: Format SMS integration package
+        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_integration == 'true'
+        run: cargo fmt --manifest-path SUN-V2/Cargo.toml -p sun-sms-machine -- --check
+      - name: Clippy SMS integration package and tests
+        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_integration == 'true'
+        run: cargo clippy --manifest-path SUN-V2/Cargo.toml -p sun-sms-machine --lib --tests --locked --target x86_64-pc-windows-msvc -- -D warnings
+      - name: Test SMS integration package
+        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_integration == 'true'
+        run: cargo test --manifest-path SUN-V2/Cargo.toml -p sun-sms-machine --locked --target x86_64-pc-windows-msvc
+
   windows-rust-workspace:
     name: Windows Rust workspace regression — SUN V2 only
     needs: [changes]
