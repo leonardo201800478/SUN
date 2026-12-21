@@ -2098,11 +2098,9 @@ mod tests {
             for (bank, bytes) in rom.chunks_exact_mut(ROM_BANK_BYTES).enumerate() {
                 bytes.fill(0x40 + u8::try_from(bank).unwrap());
             }
-            rom[PROGRAM_ADDRESS..PROGRAM_ADDRESS + 3].copy_from_slice(&[
-                0x3A,
-                address as u8,
-                (address >> 8) as u8,
-            ]);
+            let [address_low, address_high] = address.to_le_bytes();
+            rom[PROGRAM_ADDRESS..PROGRAM_ADDRESS + 3]
+                .copy_from_slice(&[0x3A, address_low, address_high]);
 
             let cartridge = Cartridge::new_sega(rom, [5, 7, 9], 0).unwrap();
             assert_eq!(cartridge.sega_bank(0), Some(5));
