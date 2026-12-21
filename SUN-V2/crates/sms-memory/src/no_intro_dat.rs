@@ -272,6 +272,28 @@ mod tests {
     }
 
     #[test]
+    fn refuses_ambiguous_fingerprint_matches() {
+        let xml = r#"
+            <datafile>
+              <game name="First">
+                <rom name="first.sms" size="3" crc="352441C2"
+                     sha1="a9993e364706816aba3e25717850c26c9cd0d89d" />
+              </game>
+              <game name="Second">
+                <rom name="second.sms" size="3" crc="352441C2"
+                     sha1="a9993e364706816aba3e25717850c26c9cd0d89d" />
+              </game>
+            </datafile>
+        "#;
+        let dat = NoIntroDat::parse(xml).unwrap();
+        let image = CartridgeImage::from_bytes(b"abc".to_vec()).unwrap();
+        assert_eq!(
+            dat.identify_image(&image),
+            Err(DatIdentifyError::AmbiguousIdentity { matches: 2 })
+        );
+    }
+
+    #[test]
     fn parses_repository_sms_dat_version_and_catalog_size() {
         let dat = NoIntroDat::sms_default().unwrap();
         assert_eq!(dat.version.as_deref(), Some(SMS_DAT_VERSION));
