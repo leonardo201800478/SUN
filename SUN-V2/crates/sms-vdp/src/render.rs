@@ -184,9 +184,8 @@ impl SmsVdp {
                     };
                     let raw_pattern_base = (tile_index << 5) | (u16::from(pattern_y) << 2);
                     let planes = [
-                        self.vram
-                            [(raw_pattern_base & pattern_mask_low_planes & VRAM_ADDRESS_MASK)
-                                as usize],
+                        self.vram[(raw_pattern_base & pattern_mask_low_planes & VRAM_ADDRESS_MASK)
+                            as usize],
                         self.vram[((raw_pattern_base | 1)
                             & pattern_mask_low_planes
                             & VRAM_ADDRESS_MASK) as usize],
