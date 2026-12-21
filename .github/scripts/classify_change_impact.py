@@ -144,7 +144,7 @@ def main() -> int:
             output.write(f"docs_only={'true' if result['docs_only'] else 'false'}\n")
             output.write(f"ci_only={'true' if result['ci_only'] else 'false'}\n")
             for key in ("z80_core", "vdp_core", "psg_core", "fm_core", "sms_integration"):
-                output.write(f"{key}={'true' if result[key] else 'false'}\\n")
+                output.write(f"{key}={'true' if result[key] else 'false'}\n")
     return 0
 
 
