@@ -1,7 +1,7 @@
 # SUN V2 — SMS1 VDP: baseline de desempenho e protocolo de regressão
 
-**Status:** baseline experimental de referência; não certifica a completude funcional do VDP nem autoriza promover gates.  
-**Escopo:** renderer estático SMS1 Mode 4, 256 × 192, sem áudio, scheduler, Z80, GUI, apresentação host ou pacing.  
+**Status:** baseline experimental de referência; não certifica a completude funcional do VDP nem autoriza promover gates.
+**Escopo:** renderer estático SMS1 Mode 4, 256 × 192, sem áudio, scheduler, Z80, GUI, apresentação host ou pacing.
 **Regra central:** nenhum ganho de desempenho compensa regressão de acurácia, determinismo ou comportamento já validado.
 
 ## 1. Objetivo
