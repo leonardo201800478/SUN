@@ -126,7 +126,7 @@ PR #1952 HEAD `9f5453df6a82526c51d950333e2ef64416193953`, CI pré-merge #5082654
 - **#1958 HOLD:** HEAD validado de53495b6fd40c7215b8a455ea8c47a61332ba77; A/B artifact #17465610350 com digests idênticos e ganho mediano ~17–21% nos modos indexed/RGB8. A PR é baseada em bench/sms-vdp-800fps, divergente de main (24 commits ahead / 65 behind), e depende do tile-row cache integrado somente nessa branch. Não retarget/merge direto.
 - **#1959 HOLD de merge:** documentação revisada; PR #1959 consolida VDP status, source crosswalk H/V/TH/IRQ, README/ROADMAP/OPERATIONAL_STATE e Rustdoc de fronteira caller-owned, sem alteração de runtime. Após o merge da #1963, revalidar o novo HEAD e confirmar o commit status Rust quality and unit regression antes do merge.
 - **#1961 HOLD:** DI/EI segue Draft até workload/trace e contrato autorizarem a família.
-- Nenhum merge foi feito nesta execução.
+- Nenhuma PR de produção foi integrada nesta execução; a PR de infraestrutura #1963 foi integrada para corrigir a publicação do required status.
 
 ### S01-1 — G1
 G1 permanece DEFERRED até runtime SMS executável, conforme a sequência normativa deste ROADMAP. Nenhum manifesto Kenseiden, ROM ou campanha comercial foi criado; sem runtime, identidade/proveniência local e operation map não podem ser validados.
