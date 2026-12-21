@@ -102,7 +102,8 @@ mod tests {
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
     use sun_device_contracts::{DeviceIdentity, DeviceRevision, ProfileIdentity};
     use sun_sms_machine::{
-        DeviceModelIdentity, SmsMachine, SmsMachineContextAuthority, SmsVdpRasterCursor,
+        DeviceModelIdentity, SmsMachine, SmsMachineContextAuthority, SmsVdpLineBoundary,
+        SmsVdpRasterCursor,
     };
     use sun_sms_memory::{Cartridge, MemoryControl, SYSTEM_RAM_BYTES, SmsMemory};
     use sun_sms_psg::{
@@ -180,6 +181,34 @@ mod tests {
         assert_eq!(runtime.current_time(), MachineTime::ZERO);
         assert_eq!(runtime.raster_cursor(), Some(cursor));
         assert_eq!(runtime.machine().context().generation(), 1);
+    }
+
+    #[test]
+    fn runtime_forwards_the_exact_external_boundary_to_machine_dispatch() {
+        let identity = TemporalIdentity {
+            owner: 41,
+            id: 7,
+            generation: 2,
+        };
+        let cursor =
+            SmsVdpRasterCursor::new(identity, VdpRegion::Ntsc, DisplayHeight::Lines192, 0, 0)
+                .unwrap();
+        let mut runtime = SmsRuntime::new(synthetic_machine(), cursor).unwrap();
+        let boundary = SmsVdpLineBoundary::new(identity, MachineTime::ZERO, 0, 0).unwrap();
+
+        let outcome = runtime
+            .run_to_line_boundary(boundary, MachineTime::ZERO, 8, |_| None)
+            .unwrap();
+
+        assert!(matches!(
+            outcome,
+            sun_sms_machine::SmsVdpBoundaryRunOutcome::Dispatched { .. }
+        ));
+        assert_eq!(runtime.current_time(), MachineTime::ZERO);
+        assert_eq!(
+            runtime.raster_cursor().unwrap().next_position(),
+            (0, 1)
+        );
     }
 
     #[test]
