@@ -182,7 +182,7 @@ These references are research entry points. Each implementation claim still requ
 
 The following implementation is present in the PR branch; it is not yet wired into SmsMachine:
 
-- sun-sms-firmware::SmsFirmwareCatalog::sms_default() carries twelve exact SHA-256/size identities as metadata only: the original nine records, M404 and v1.0 prototypes, and the USA Store Display Unit firmware. It distinguishes conventional BIOS, built-in-game firmware and dedicated Store Display Unit firmware. The historical v2.0 image is explicitly market = UNKNOWN; the Samsung built-in-game mapping and Store Display Unit hardware mapping remain Unresolved.
+- sun-sms-firmware::SmsFirmwareCatalog::sms_default() carries thirteen exact SHA-256/size identities as metadata only: the twelve SMS boot-ROM SHA-256 variants in the pinned MesenCE allowlist, plus the separately documented M404 prototype. It distinguishes conventional BIOS, built-in-game firmware and dedicated Store Display Unit firmware. The historical v2.0 image is explicitly market = UNKNOWN; the Samsung built-in-game mapping and Store Display Unit hardware mapping remain Unresolved.
 - SmsFirmwareCatalog::scan_directory() recursively scans local regular files, ignores names/extensions, sorts paths for deterministic output, skips unsupported sizes before reading, identifies by exact size+SHA-256, and reports duplicates, unknown content and read errors.
 - SmsFirmwareCatalog::load_validated() rereads the selected file and returns FirmwareImage only after exact size+SHA-256 validation. The image owns an immutable process buffer; Debug exposes metadata/digest, never bytes.
 - sun-sms-memory::CartridgeImage owns a complete immutable cartridge image and its SHA-256. read_file() performs explicit host-side loading; Cartridge::new_linear_from_file() and new_sega_from_file() build the existing memory primitives from that image. The ROM bytes remain resident in the process-owned cartridge backing for the cartridge lifetime. Cartridge diagnostics expose size and digest, not ROM contents.
@@ -214,7 +214,7 @@ Sources:
 - MAME SMS BIOS definitions: https://github.com/mamedev/mame/blob/master/src/mame/sega/sms.cpp
 
 
-### Store Display Unit identity record (12th catalogue entry)
+### Store Display Unit identity record (one of the 12 MesenCE allowlist variants)
 
 | Record | Size | CRC-32 | SHA-1 | MD5 | SHA-256 | Classification |
 |---|---:|---|---|---|---|---|
@@ -229,9 +229,19 @@ Sources:
 - No-Intro Master System DAT: https://github.com/libretro-mirrors/nointro-db/blob/master/Sega%20-%20Master%20System%20-%20Mark%20III.dat
 - RetroBIOS exact-file record: https://abdess.github.io/retrobios/files/?sha1=fc465122134d95363112eb51b9ab71db3576cefd
 
+### Additional 128 KiB identity with unresolved metadata
+
+| Record | Size | SHA-256 | Other fingerprints | Classification |
+|---|---:|---|---|---|
+| Unclassified 128 KiB SMS firmware variant | 128 KiB | `aaf39841be10f9cd6908a95a7451c3a0c8ac77125eb412b7a41cad260c888ab5` | CRC-32 / SHA-1 / MD5 not published in the consulted source | Unclassified / identity-only / mapping unresolved |
+
+**FACT:** the pinned MesenCE `FirmwareTypeExtensions.cs` allowlist includes this SHA-256 among its six 128 KiB Master System firmware hashes. **UNKNOWN:** the source does not identify its product/revision, market, built-in game or mapping. SUN therefore stores only the evidenced size and SHA-256; `FirmwareMarket::Unknown`, `BuiltInContent::Unknown`, `UnclassifiedFirmware`, `Console::Unknown`, `Mapping::Unresolved` and `IdentityOnly` are intentional. Do not infer that this is one of the named Hang-On/Alex Kidd/Missile Defense/Samsung images.
+
+Source: MesenCE 2.2.1 `UI/Interop/FirmwareTypeExtensions.cs`, pinned revision `b9fa69ddc6d0a331fb103fdb5eef6904305703c2`: https://github.com/SourMesen/Mesen2/blob/b9fa69ddc6d0a331fb103fdb5eef6904305703c2/UI/Interop/FirmwareTypeExtensions.cs
+
 ### Execution status and validation boundary
 
-The twelve catalogue records and scanner behavior are validated with synthetic test vectors only. **No real BIOS or firmware image has been loaded, booted or executed by SUN V2.** This is an intentional scope boundary, because the current SMS runtime cannot yet execute a complete ROM/game. No BIOS boot, built-in-game launch, cartridge handoff, frame output or differential firmware trace is claimed. Real-image tests are deferred until the runtime can execute ROMs and the profile/memory/IO/IRQ/timing prerequisites are accepted. Firmware binaries remain outside Git and CI.
+The thirteen catalogue records and scanner behavior are validated with synthetic test vectors only. **No real BIOS or firmware image has been loaded, booted or executed by SUN V2.** This is an intentional scope boundary, because the current SMS runtime cannot yet execute a complete ROM/game. No BIOS boot, built-in-game launch, cartridge handoff, frame output or differential firmware trace is claimed. Real-image tests are deferred until the runtime can execute ROMs and the profile/memory/IO/IRQ/timing prerequisites are accepted. Firmware binaries remain outside Git and CI.
 
 ### Boundaries that remain open
 
