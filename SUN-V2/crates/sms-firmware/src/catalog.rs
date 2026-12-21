@@ -192,7 +192,7 @@ macro_rules! entry {
 
 impl SmsFirmwareCatalog {
     /// Return the catalog derived from the previously audited project fingerprints.
-    /// These twelve records are identification records, not boot-compatibility claims.
+    /// These thirteen records are identification records, not boot-compatibility claims.
     pub fn sms_default() -> Self {
         use BuiltInContent as Game;
         use FirmwareMarket as Market;
