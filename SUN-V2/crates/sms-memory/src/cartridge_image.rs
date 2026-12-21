@@ -24,12 +24,16 @@ impl std::error::Error for CartridgeImageError {}
 pub enum CartridgeImageLoadError {
     Io(io::Error),
     Invalid(CartridgeImageError),
+    TooLarge { maximum: u64, actual: u64 },
+    SizeChanged { expected: u64, actual: usize },
 }
 impl fmt::Display for CartridgeImageLoadError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Io(error) => write!(f, "could not load cartridge image: {error}"),
             Self::Invalid(error) => write!(f, "invalid cartridge image: {error}"),
+            Self::TooLarge { maximum, actual } => write!(f, "cartridge image is too large: maximum {maximum} bytes, got {actual}"),
+            Self::SizeChanged { expected, actual } => write!(f, "cartridge file changed while loading: expected {expected} bytes, got {actual}"),
         }
     }
 }
@@ -59,7 +63,16 @@ impl CartridgeImage {
     /// Read a complete file into process-owned memory. This is a host lifecycle
     /// operation and must be called before emulated execution begins.
     pub fn read_file(path: impl AsRef<Path>) -> Result<Self, CartridgeImageLoadError> {
+        const MAX_SMS_CARTRIDGE_BYTES: u64 = 0x10_0000;
+        let path = path.as_ref();
+        let expected = fs::metadata(path).map_err(CartridgeImageLoadError::Io)?.len();
+        if expected > MAX_SMS_CARTRIDGE_BYTES {
+            return Err(CartridgeImageLoadError::TooLarge { maximum: MAX_SMS_CARTRIDGE_BYTES, actual: expected });
+        }
         let bytes = fs::read(path).map_err(CartridgeImageLoadError::Io)?;
+        if bytes.len() as u64 != expected {
+            return Err(CartridgeImageLoadError::SizeChanged { expected, actual: bytes.len() });
+        }
         Self::from_bytes(bytes).map_err(CartridgeImageLoadError::Invalid)
     }
 
