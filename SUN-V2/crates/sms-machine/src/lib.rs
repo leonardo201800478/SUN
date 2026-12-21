@@ -410,11 +410,10 @@ impl SmsMachine {
     /// reached by CHRONOS is consumed even if an endpoint obligation holds the CPU
     /// grant; no cycle is consumed when CHRONOS stops before that edge. This 1:1
     /// relationship is an OBSERVATION, not a physical phase/reset claim. The caller supplies the
-    /// complete initial PSG state, including divider phase. Sega mapper register
-    /// writes are accepted only for a decoded Sega-mapper target and commit at the
-    /// existing bus transaction boundary. Mapper reset-bank selection, memory-control
-    /// port I/O, VDP clocks, production I/O, interrupt delivery and frame/PCM output
-    /// remain outside this stepping path.
+    /// complete initial PSG state, including divider phase. Mapper/cartridge writes remain
+    /// `BlockUnresolved` in the integrated machine path; mapper reset-bank selection,
+    /// memory-control port I/O, VDP clocks, production I/O, interrupt delivery and
+    /// frame/PCM output remain outside this stepping path.
     pub fn run_sms_until<F>(
         &mut self,
         constraints: AdvanceConstraints,
