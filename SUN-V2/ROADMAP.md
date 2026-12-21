@@ -1163,3 +1163,17 @@ Toda PR funcional deve:
 - não incluir ROM/BIOS, dumps proprietários ou artefatos não redistribuíveis.
 
 **Estado de gates após PR #1954:** G0 PASS; G1 DEFERRED até runtime executável; G2 PARTIAL/OPEN (read path ROM/cartucho coberto por teste integrado; mapper writes, memory-control, SRAM e produção I/O permanecem bloqueados); G3 composição existente, ainda sem runtime SMS executável; VDP sem clock raster autônomo e PSG com input-clock advancement parcial de software; G4–G7 NOT RUN. SG-1000 continua condicionado à estabilização SMS.
+
+
+## 6. Sprint S01 — resultado da auditoria de execução (21/12/2026)
+
+O snapshot operacional desta execução está em [OPERATIONAL_STATE_20261221.md](OPERATIONAL_STATE_20261221.md), e a evidência diferencial VDP está em [SMS-TIME-001 counter source crosswalk](docs/temporal-core/SMS_TIME_001_COUNTER_SOURCE_CROSSWALK_20261221.md).
+
+- **S01-0:** PR #1958 HOLD por branch benchmark divergente/dependência tile-row cache fora de main; PR #1963 integrada para publicar o required status; PR #1959 deve ser revalidada no novo HEAD antes do merge; PR #1961 HOLD por falta de workload/contrato DI/EI. Não houve merge de PR de produção nesta execução.
+- **S01-1:** G1 DEFERRED até runtime SMS executável. A etapa de manifesto Kenseiden permanece subordinada a essa condição; não criar campanha/manifesto nem versionar ROM/BIOS antes do runtime.
+- **S01-2:** ares v148 está pinado por source commit e executable SHA-256 verificado; Gearsystem 3.9.28 está pinado por source tag. O crosswalk encontrou HCounter table equivalence após transformação de coordenadas, divergência PAL-224 VCounter em 0x100–0x102 e divergência de TH latch conforme direction/region. O protocolo sintético runtime ainda não foi executado; phase/epoch/reset e IRQ timing permanecem UNKNOWN.
+- **S01-3:** PSG device-local é parcial; Tone-2 noise default BlockUnresolved, write-interaction/reset phase e hardware behavior permanecem UNKNOWN. O N02 de 12T só autoriza o fixture documentado.
+- **S01-4:** I/O production registry vazio; bus drive masks/ownership UNKNOWN; identidade física M4J 0/9; mapper writes, memory-control, SRAM e BIOS mapping BlockUnresolved.
+- **S01-5:** nenhuma unidade de produção selecionada. Sem workload G1 executável e sem contratos aceitos de I/O/memória/IRQ/tempo, qualquer incremento de gameplay seria inferência. Não abrir PR de runtime até remover uma dessas dependências com evidência.
+
+Esta atualização não promove gates, não altera código de runtime e não muda a autoridade temporal CHRONOS. G0 PASS; G1 DEFERRED; G2 PARTIAL/OPEN; G3 IN PROGRESS; G4–G7 NOT RUN.
