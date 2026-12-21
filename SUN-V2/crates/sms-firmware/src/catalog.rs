@@ -65,6 +65,9 @@ pub struct SmsFirmwareCatalogEntry {
     pub id: SmsFirmwareId,
     pub name: &'static str,
     pub descriptor: FirmwareDescriptor,
+    pub crc32: Option<u32>,
+    pub sha1: Option<&'static str>,
+    pub md5: Option<&'static str>,
     pub kind: SmsFirmwareKind,
     pub console: SmsFirmwareConsoleVariant,
     pub mapping: SmsFirmwareMapping,
@@ -146,47 +149,47 @@ impl SmsFirmwareCatalog {
         let entries = vec![
             entry(Id::JapanV21, "sms-japan-v2.1", "Master System Japan v2.1",
                 Market::Japan, "2.1", Game::None, BIOS_8K,
-                "67846e26764bd862f19179294347f7353a4166b62ac4198a5ec32933b7da486e",
+                "67846e26764bd862f19179294347f7353a4166b62ac4198a5ec32933b7da486e", None,
                 Kind::ConventionalBios, Console::Sms1, Mapping::ConventionalBios8KiB,
                 Boot::IdentityOnly, &["Existing SUN V1 catalog; RetroBIOS fingerprint catalog"]),
             entry(Id::ExportUsEuV13, "sms-export-v1.3", "Master System USA/Europe v1.3",
                 Market::Export, "1.3", Game::None, BIOS_8K,
-                "477617917a12a30f9f43844909dc2de6e6a617430f5c9a36306c86414a670d50",
+                "477617917a12a30f9f43844909dc2de6e6a617430f5c9a36306c86414a670d50", None,
                 Kind::ConventionalBios, Console::Sms1, Mapping::ConventionalBios8KiB,
                 Boot::IdentityOnly, &["Existing SUN V1 catalog; RetroBIOS fingerprint catalog"]),
             entry(Id::EuropeV20RegionUnknown, "sms-v2.0-region-unknown", "Master System v2.0 (market UNKNOWN)",
                 Market::Unknown, "2.0", Game::None, BIOS_8K,
-                "1eb16fc06ceaf05651d7cfd69d1713e6ddccc4349a511f6fd17e037d71f9d85b",
+                "1eb16fc06ceaf05651d7cfd69d1713e6ddccc4349a511f6fd17e037d71f9d85b", None,
                 Kind::ConventionalBios, Console::Sms1, Mapping::ConventionalBios8KiB,
                 Boot::IdentityOnly, &["Existing SUN V1 catalog fingerprint", "SMS Power system ROM catalog: market classification unresolved"]),
             entry(Id::AlexKiddUsEuBrazil1990, "sms-alex-kidd-us-eu-br-1990", "Master System USA/Europe/Brazil Alex Kidd (1990)",
                 Market::Export, "1990", Game::AlexKiddInMiracleWorld, FIRMWARE_128K,
-                "0c08e17b0ecc3967e1094f12841fdc97fdcbbf986e3bf9a06b35b69e7d95e4cd",
+                "0c08e17b0ecc3967e1094f12841fdc97fdcbbf986e3bf9a06b35b69e7d95e4cd", Some((0xCF4A_09EA, "3af7b66248d34eb26da40c92bf2fa4c73a46a051", "e8b26871629b938887757a64798df6dc")),
                 Kind::BuiltInGameFirmware, Console::Sms1AndSms2, Mapping::InternalRomSlot2,
                 Boot::MappingDocumentedBootUnverified, &["User-supplied dump fingerprint recorded by existing SUN catalog", "SMS Power documents MPR-12808 and slot 2 mapping"]),
             entry(Id::HangOnUsEuV34, "sms-hang-on-v3.4", "Hang-On USA/Europe v3.4",
                 Market::Export, "3.4", Game::HangOn, FIRMWARE_128K,
-                "1a73bc6e1a9973b98432774a1480b3ac1259027a97590d5e67d52745159abbbc",
+                "1a73bc6e1a9973b98432774a1480b3ac1259027a97590d5e67d52745159abbbc", Some((0x8EDF_7AC6, "51fd6d7990f62cd9d18c9ecfc62ed7936169107e", "5cd8f62cd8786af0226e6d2248279338")),
                 Kind::BuiltInGameFirmware, Console::Sms1, Mapping::InternalRomSlot2,
                 Boot::MappingDocumentedBootUnverified, &["User-supplied dump fingerprint recorded by existing SUN catalog", "SMS Power documents 128 KiB and slot 2 mapping"]),
             entry(Id::HangOnSafariHuntUsEuBrazilV24, "sms-hang-on-safari-hunt-v2.4", "Hang-On & Safari Hunt USA/Europe/Brazil v2.4",
                 Market::Export, "2.4", Game::HangOnAndSafariHunt, FIRMWARE_128K,
-                "e9eb04ec80ded8658f765c4eca75cdbe23cbc7d8fed73f9c3db7a868dbf649ff",
+                "e9eb04ec80ded8658f765c4eca75cdbe23cbc7d8fed73f9c3db7a868dbf649ff", Some((0x91E9_3385, "9e179392cd416af14024d8f31c981d9ee9a64517", "02cbb2e348945c9ac41e37502a58ca76")),
                 Kind::BuiltInGameFirmware, Console::Sms1, Mapping::InternalRomSlot2,
                 Boot::MappingDocumentedBootUnverified, &["User-supplied dump fingerprint recorded by existing SUN catalog", "SMS Power documents 128 KiB and slot 2 mapping"]),
             entry(Id::MissileDefense3dUsEuV44, "sms-missile-defense-3d-v4.4", "Missile Defense 3-D USA/Europe v4.4",
                 Market::Export, "4.4", Game::MissileDefense3D, FIRMWARE_128K,
-                "13c0639cc037167f53e6151dbdea013758c3d09a76b064a894bf15c39c0a3897",
+                "13c0639cc037167f53e6151dbdea013758c3d09a76b064a894bf15c39c0a3897", Some((0xE79B_B689, "aa92ae576ca670b00855e278378d89e9f85e0351", "08b81aa6be18b92daef1b875deecf824")),
                 Kind::BuiltInGameFirmware, Console::Sms1, Mapping::InternalRomSlot2,
                 Boot::MappingDocumentedBootUnverified, &["User-supplied dump fingerprint recorded by existing SUN catalog", "SMS Power documents 128 KiB and slot 2 mapping"]),
             entry(Id::SamsungGamBoyIiKoreaAlexKidd, "samsung-gamboy-ii-korea-alex-kidd", "Samsung Gam*Boy II Korea Alex Kidd",
                 Market::Korea, "UNKNOWN", Game::AlexKiddInMiracleWorld, FIRMWARE_128K,
-                "57abf3c00c82a8e042ebeb2bfe412adac9ba005e9009845236390de3ee645248",
+                "57abf3c00c82a8e042ebeb2bfe412adac9ba005e9009845236390de3ee645248", Some((0x9C5B_AD91, "2feafd8f1c40fdf1bd5668f8c5c02e5560945b17", "e49e63328c78fe3d24ae32bf903583e0")),
                 Kind::BuiltInGameFirmware, Console::SamsungGamBoyIi, Mapping::Unresolved,
                 Boot::MappingUnresolvedBootUnverified, &["User-supplied dump fingerprint recorded by existing SUN catalog", "SMS Power documents Samsung SMS2-variant slot detection; internal-game mapping unresolved"]),
             entry(Id::SonicEurope, "sms2-sonic-europe", "Sonic the Hedgehog Europe (SMS2)",
                 Market::Europe, "UNKNOWN", Game::Sonic, FIRMWARE_256K,
-                "c51ec80b7a609c5ee3d203ceee2b602ae4dfb4479caf15dc1d030c40c0364e93",
+                "c51ec80b7a609c5ee3d203ceee2b602ae4dfb4479caf15dc1d030c40c0364e93", Some((0x81C3_476B, "6aca0e3dffe461ba1cb11a86cd4caf5b97e1b8df", "4187d96beaf36385e681a3cf3bd1663d")),
                 Kind::BuiltInGameFirmware, Console::Sms2, Mapping::InternalRomSlots1And2,
                 Boot::MappingDocumentedBootUnverified, &["User-supplied dump fingerprint recorded by existing SUN catalog", "SMS Power documents 256 KiB and slot 1+2 mapping"]),
         ];
@@ -288,7 +291,9 @@ impl SmsFirmwareCatalog {
 fn entry(
     id: SmsFirmwareId, descriptor_id: &'static str, name: &'static str,
     market: FirmwareMarket, revision: &'static str, content: BuiltInContent,
-    size: usize, hash: &str, kind: SmsFirmwareKind, console: SmsFirmwareConsoleVariant,
+    size: usize, hash: &str,
+    fingerprints: Option<(u32, &'static str, &'static str)>,
+    kind: SmsFirmwareKind, console: SmsFirmwareConsoleVariant,
     mapping: SmsFirmwareMapping, boot_evidence: SmsFirmwareBootEvidence,
     evidence: &'static [&'static str],
 ) -> SmsFirmwareCatalogEntry {
@@ -297,7 +302,10 @@ fn entry(
         descriptor_id, SmsFirmwareModel::MasterSystem, market, revision,
         content, size, digest, "Migrated exact fingerprint from audited SUN catalog; sources listed per entry",
     ).expect("static firmware catalog descriptor is valid");
-    SmsFirmwareCatalogEntry { id, name, descriptor, kind, console, mapping, boot_evidence, evidence }
+    let (crc32, sha1, md5) = fingerprints.map_or((None, None, None), |(crc32, sha1, md5)| {
+        (Some(crc32), Some(sha1), Some(md5))
+    });
+    SmsFirmwareCatalogEntry { id, name, descriptor, crc32, sha1, md5, kind, console, mapping, boot_evidence, evidence }
 }
 
 fn decode_sha256(hex: &str) -> [u8; 32] {
@@ -360,6 +368,8 @@ mod tests {
         assert_eq!(v20.descriptor.market(), FirmwareMarket::Unknown);
         assert_eq!(v20.boot_evidence, SmsFirmwareBootEvidence::IdentityOnly);
         assert_eq!(catalog.descriptor(SmsFirmwareId::SamsungGamBoyIiKoreaAlexKidd).unwrap().mapping, SmsFirmwareMapping::Unresolved);
+        assert_eq!(catalog.descriptor(SmsFirmwareId::AlexKiddUsEuBrazil1990).unwrap().crc32, Some(0xCF4A_09EA));
+        assert_eq!(catalog.descriptor(SmsFirmwareId::SonicEurope).unwrap().sha1, Some("6aca0e3dffe461ba1cb11a86cd4caf5b97e1b8df"));
     }
 
     #[test]
@@ -369,7 +379,7 @@ mod tests {
         let digest: [u8; 32] = sha2::Sha256::digest(&bytes).into();
         let desc = FirmwareDescriptor::new("test", SmsFirmwareModel::MasterSystem, FirmwareMarket::Unknown, "test", BuiltInContent::Unknown, 3, digest, "synthetic").unwrap();
         let catalog = SmsFirmwareCatalog { entries: vec![SmsFirmwareCatalogEntry {
-            id: SmsFirmwareId::JapanV21, name: "synthetic", descriptor: desc, kind: SmsFirmwareKind::ConventionalBios,
+            id: SmsFirmwareId::JapanV21, name: "synthetic", descriptor: desc, crc32: None, sha1: None, md5: None, kind: SmsFirmwareKind::ConventionalBios,
             console: SmsFirmwareConsoleVariant::Sms1, mapping: SmsFirmwareMapping::Unresolved,
             boot_evidence: SmsFirmwareBootEvidence::IdentityOnly, evidence: &["synthetic"],
         }]};
