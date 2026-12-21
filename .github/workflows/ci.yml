@@ -156,7 +156,7 @@ jobs:
           if (Test-Path Cargo.lock -PathType Leaf) { throw "Root Cargo.lock must not exist." }
           if (-not (Test-Path SUN-V2/Cargo.toml -PathType Leaf)) { throw "SUN-V2 manifest missing." }
           if (-not (Test-Path SUN-V2/Cargo.lock -PathType Leaf)) { throw "SUN-V2 lockfile missing." }
-      - name: Cache Rust dependencies and build artifacts
+      - name: Cache Rust dependency artifacts
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: SUN-V2 -> target
