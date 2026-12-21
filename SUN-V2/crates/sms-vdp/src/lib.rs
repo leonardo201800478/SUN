@@ -575,6 +575,9 @@ impl SmsVdp {
     /// after it, then reloads from R10 during the remaining non-active lines.
     /// The frame interrupt is raised on the following line. This is a logical
     /// line-level transition only; it assigns no physical H-counter or sub-line phase.
+    /// The caller owns the line index; this method does not derive it from
+    /// elapsed CHRONOS time or establish a raster clock, epoch, reset phase,
+    /// or CPU interrupt-delivery boundary.
     pub fn on_scanline_boundary(
         &mut self,
         scanline_index: u16,
