@@ -63,6 +63,7 @@ pub enum SmsFirmwareBootEvidence {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SmsFirmwareCatalogEntry {
     pub id: SmsFirmwareId,
+    pub name: &'static str,
     pub descriptor: FirmwareDescriptor,
     pub kind: SmsFirmwareKind,
     pub console: SmsFirmwareConsoleVariant,
@@ -283,8 +284,7 @@ fn entry(
         descriptor_id, SmsFirmwareModel::MasterSystem, market, revision,
         content, size, digest, "Migrated exact fingerprint from audited SUN catalog; sources listed per entry",
     ).expect("static firmware catalog descriptor is valid");
-    let _ = name;
-    SmsFirmwareCatalogEntry { id, descriptor, kind, console, mapping, boot_evidence, evidence }
+    SmsFirmwareCatalogEntry { id, name, descriptor, kind, console, mapping, boot_evidence, evidence }
 }
 
 fn decode_sha256(hex: &str) -> [u8; 32] {
@@ -355,7 +355,7 @@ mod tests {
         let digest: [u8; 32] = sha2::Sha256::digest(&bytes).into();
         let desc = FirmwareDescriptor::new("test", SmsFirmwareModel::MasterSystem, FirmwareMarket::Unknown, "test", BuiltInContent::Unknown, 3, digest, "synthetic").unwrap();
         let catalog = SmsFirmwareCatalog { entries: vec![SmsFirmwareCatalogEntry {
-            id: SmsFirmwareId::JapanV21, descriptor: desc, kind: SmsFirmwareKind::ConventionalBios,
+            id: SmsFirmwareId::JapanV21, name: "synthetic", descriptor: desc, kind: SmsFirmwareKind::ConventionalBios,
             console: SmsFirmwareConsoleVariant::Sms1, mapping: SmsFirmwareMapping::Unresolved,
             boot_evidence: SmsFirmwareBootEvidence::IdentityOnly, evidence: &["synthetic"],
         }]};
