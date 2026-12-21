@@ -56,6 +56,8 @@ pub enum BuiltInContent {
     HangOn,
     /// Safari Hunt is embedded in the firmware.
     SafariHunt,
+    /// Hang-On and Safari Hunt are both embedded in the firmware.
+    HangOnAndSafariHunt,
     /// Missile Defense 3-D is embedded in the firmware.
     MissileDefense3D,
     /// Alex Kidd in Miracle World is embedded in the firmware.
