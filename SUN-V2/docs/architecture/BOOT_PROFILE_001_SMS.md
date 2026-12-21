@@ -92,7 +92,6 @@ Synthetic tests cover:
 - incompatible firmware identity;
 - Mark III native firmware-less path;
 - Mark III cannot declare native firmware as Required;
-- Mark III profile with firmware presence UNKNOWN remains blocked;
 - accepted profile with unknown board revision, market, or video standard remains blocked;
 - unexpected firmware on a firmware-less profile;
 - explicit compatibility bypass;
