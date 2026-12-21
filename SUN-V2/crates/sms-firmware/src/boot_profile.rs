@@ -56,7 +56,6 @@ pub enum BootProfileError {
     EmptyProfileId,
     EmptyEvidenceReference,
     FirmwarelessProfileHasFirmwareAllowlist,
-    MarkIIIProfileCannotRequireFirmware,
 }
 
 impl fmt::Display for BootProfileError {
@@ -101,11 +100,6 @@ impl BootProfile {
         }
         if evidence_reference.trim().is_empty() {
             return Err(BootProfileError::EmptyEvidenceReference);
-        }
-        if model == ProfileEvidence::Known(SmsPhysicalModel::MarkIII)
-            && firmware_presence == FirmwarePresence::Required
-        {
-            return Err(BootProfileError::MarkIIIProfileCannotRequireFirmware);
         }
         if firmware_presence == FirmwarePresence::Absent && !accepted_firmware_ids.is_empty() {
             return Err(BootProfileError::FirmwarelessProfileHasFirmwareAllowlist);
@@ -441,10 +435,10 @@ mod tests {
     }
 
     #[test]
-    fn known_firmwareless_profile_uses_native_path_without_fabricated_bios() {
+    fn explicitly_evidence_backed_firmwareless_profile_uses_native_path() {
         let profile = profile(
             ProfileAcceptance::Accepted,
-            ProfileEvidence::Known(SmsPhysicalModel::MarkIII),
+            MASTER_SYSTEM,
             FirmwarePresence::Absent,
             Vec::new(),
         );
@@ -494,21 +488,20 @@ mod tests {
     }
 
     #[test]
-    fn mark_iii_profile_cannot_require_native_firmware() {
+    fn mark_iii_firmware_presence_remains_unknown_without_profile_evidence() {
+        let profile = profile(
+            ProfileAcceptance::Accepted,
+            ProfileEvidence::Known(SmsPhysicalModel::MarkIII),
+            FirmwarePresence::Unknown,
+            Vec::new(),
+        );
+
         assert_eq!(
-            BootProfile::new(
-                "synthetic.mark-iii.profile",
-                ProfileAcceptance::Accepted,
-                ProfileEvidence::Known(SmsPhysicalModel::MarkIII),
-                ProfileEvidence::Unknown,
-                ProfileEvidence::Unknown,
-                ProfileEvidence::Unknown,
-                FirmwarePresence::Required,
-                vec!["synthetic.sms.firmware"],
-                "synthetic unit-test evidence",
-            )
-            .unwrap_err(),
-            BootProfileError::MarkIIIProfileCannotRequireFirmware
+            resolve_boot_plan(&profile, None, SmsBootPolicy::Fidelity),
+            BootPlan::Blocked {
+                profile_id: "synthetic.sms.profile",
+                reason: BootBlockReason::FirmwarePresenceUnknown,
+            }
         );
     }
 
