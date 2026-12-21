@@ -2,8 +2,8 @@ use std::hint::black_box;
 use std::time::Instant;
 
 use sun_sms_vdp::{
-    CRAM_BYTES, SmsVdp, SmsVdpInitialState, VDP_MODE4_STATIC_FRAME_LINES,
-    VdpMode4StaticFrame, VdpRgbStaticFrame, VRAM_BYTES,
+    CRAM_BYTES, SmsVdp, SmsVdpInitialState, VDP_MODE4_STATIC_FRAME_LINES, VRAM_BYTES,
+    VdpMode4StaticFrame, VdpRgbStaticFrame,
 };
 
 const FRAMES_PER_SAMPLE: usize = 16;
@@ -253,7 +253,11 @@ fn print_result(mode: OutputMode, stats: &Stats) {
         stats.digest
     );
 
-    let status = if p95_fps >= TARGET_FPS { "PASS" } else { "BELOW_TARGET" };
+    let status = if p95_fps >= TARGET_FPS {
+        "PASS"
+    } else {
+        "BELOW_TARGET"
+    };
     println!(
         "RESULT mode={} p50_fps={:.2} p95_fps={:.2} p99_fps={:.2} mean_fps={:.2} target_fps={:.0} p95_gate={}",
         mode.label(),
@@ -280,7 +284,9 @@ fn main() {
         option_env!("RUSTC_VERSION").unwrap_or("record rustc -V separately"),
         std::env::var("SUN_BENCH_COMMIT").unwrap_or_else(|_| "UNSET".to_owned())
     );
-    println!("mode,p50_fps,p95_fps,p99_fps,p50_ns_per_frame,p95_ns_per_frame,p99_ns_per_frame,mean_fps,digest");
+    println!(
+        "mode,p50_fps,p95_fps,p99_fps,p50_ns_per_frame,p95_ns_per_frame,p99_ns_per_frame,mean_fps,digest"
+    );
 
     print_result(OutputMode::Indexed, &measure(OutputMode::Indexed));
     print_result(OutputMode::Rgb8, &measure(OutputMode::Rgb8));
