@@ -115,6 +115,7 @@ pub struct SmsFirmwareScanEntry {
 #[derive(Debug)]
 pub enum SmsFirmwareLoadError {
     Io(io::Error),
+    SizeMismatch { expected: usize, actual: u64 },
     Validation(FirmwareValidationError),
     UnknownDescriptor(SmsFirmwareId),
 }
@@ -122,6 +123,7 @@ impl fmt::Display for SmsFirmwareLoadError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Io(error) => write!(f, "could not read SMS firmware: {error}"),
+            Self::SizeMismatch { expected, actual } => write!(f, "SMS firmware size mismatch: expected {expected} bytes, got {actual}"),
             Self::Validation(error) => write!(f, "SMS firmware validation failed: {error}"),
             Self::UnknownDescriptor(id) => write!(f, "unknown SMS firmware descriptor: {id:?}"),
         }
@@ -267,7 +269,18 @@ impl SmsFirmwareCatalog {
     /// Re-read and validate the selected image immediately before session creation.
     pub fn load_validated(&self, path: impl AsRef<Path>, id: SmsFirmwareId) -> Result<FirmwareImage, SmsFirmwareLoadError> {
         let entry = self.descriptor(id).ok_or(SmsFirmwareLoadError::UnknownDescriptor(id))?;
+        let path = path.as_ref();
+        let expected = entry.descriptor.expected_size();
+        let actual = fs::metadata(path).map_err(SmsFirmwareLoadError::Io)?.len();
+        if actual != expected as u64 {
+            return Err(SmsFirmwareLoadError::SizeMismatch { expected, actual });
+        }
         let bytes = fs::read(path).map_err(SmsFirmwareLoadError::Io)?;
+        if bytes.len() != expected {
+            return Err(SmsFirmwareLoadError::Validation(FirmwareValidationError::SizeMismatch {
+                expected, actual: bytes.len(),
+            }));
+        }
         FirmwareImage::from_bytes(bytes, entry.descriptor).map_err(SmsFirmwareLoadError::Validation)
     }
 }
