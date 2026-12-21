@@ -2,6 +2,7 @@
 //!
 //! File access occurs only through explicit load calls before machine start.
 //! The emulation read path consumes the owned bytes and never touches storage.
+//! Host file reads are size-bounded and use a single open handle.
 
 use core::fmt;
 use sha1::Sha1;
