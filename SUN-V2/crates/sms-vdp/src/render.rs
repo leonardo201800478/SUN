@@ -154,7 +154,9 @@ impl SmsVdp {
 
             let tile_row = source_y / 8;
             let tile_column = source_x / 8;
-            let tile_key = tile_row * 32 + tile_column;
+            // Include the pixel row: vertical-scroll lock can change source_y
+            // at x=192 while remaining inside the same name-table tile row.
+            let tile_key = source_y * 32 + tile_column;
             if tile_key != cached_tile_key {
                 // On the SMS1 VDP, R2 bit 0 masks the high bit of the
                 // name-table row address. Clearing it mirrors rows 16-27
