@@ -1330,6 +1330,25 @@ impl Z80 {
                 let opcode = m1.opcode.ok_or(Z80Error::InvalidSnapshot)?;
                 let next_pc = self.registers.pc.wrapping_add(1);
 
+                // DI/EI are single-M1 base instructions. EI sets both IFFs
+                // immediately, while ei_delay keeps maskable INT inhibited
+                // through the following instruction boundary.
+                if m1.prefix == M1Prefix::Base && (opcode == 0xF3 || opcode == 0xFB) {
+                    if opcode == 0xF3 {
+                        self.architectural_state.iff1 = false;
+                        self.architectural_state.iff2 = false;
+                        self.architectural_state.ei_delay = false;
+                    } else {
+                        self.architectural_state.iff1 = true;
+                        self.architectural_state.iff2 = true;
+                        self.architectural_state.ei_delay = true;
+                    }
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::InstructionBoundary { opcode };
+                    return Ok(());
+                }
+
                 if m1.prefix == M1Prefix::Base && opcode == 0xED {
                     let next_m1_transaction_id = m1.operand_transaction_id;
                     let operand_transaction_id = self.next_transaction_id;
@@ -3356,6 +3375,11 @@ impl Z80 {
     pub fn acknowledge_instruction_boundary(&mut self) -> Result<u8, Z80Error> {
         match self.execution {
             Execution::InstructionBoundary { opcode } => {
+                // EI's own boundary does not consume its one-instruction
+                // inhibition window. The next completed instruction does.
+                if opcode != 0xFB {
+                    self.architectural_state.ei_delay = false;
+                }
                 self.execution = Execution::Ready;
                 Ok(opcode)
             }
@@ -8886,6 +8910,74 @@ mod tests {
             .unwrap();
         cpu.complete_memory_write_tstate(memory_write_receipt(transaction_id, address, data))
             .unwrap();
+    }
+
+    #[test]
+    fn di_clears_both_interrupt_flip_flops_and_ei_delay_without_changing_flags() {
+        let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+        architectural_state.iff1 = true;
+        architectural_state.iff2 = true;
+        architectural_state.ei_delay = true;
+        architectural_state.f = 0xA5;
+        let mut cpu = Z80::new_with_architectural_state(
+            Z80Registers::default(),
+            architectural_state,
+        );
+
+        complete_instruction_m1(&mut cpu, 0xF3);
+
+        let state = cpu.architectural_state();
+        assert!(!state.iff1);
+        assert!(!state.iff2);
+        assert!(!state.ei_delay);
+        assert_eq!(state.f, 0xA5);
+        assert_eq!(cpu.registers().pc, 1);
+        assert_eq!(cpu.registers().r, 1);
+        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0xF3));
+    }
+
+    #[test]
+    fn ei_keeps_maskable_interrupts_inhibited_until_following_instruction_boundary() {
+        let mut cpu = Z80::new_with_architectural_state(
+            Z80Registers::default(),
+            Z80ArchitecturalState::synthetic_zeroed(),
+        );
+
+        complete_instruction_m1(&mut cpu, 0xFB);
+        let after_ei = cpu.architectural_state();
+        assert!(after_ei.iff1);
+        assert!(after_ei.iff2);
+        assert!(after_ei.ei_delay);
+        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0xFB));
+        assert!(cpu.architectural_state().ei_delay);
+
+        complete_instruction_m1(&mut cpu, 0x40); // LD B,B
+        assert!(cpu.architectural_state().ei_delay);
+        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0x40));
+        assert!(!cpu.architectural_state().ei_delay);
+        assert!(cpu.architectural_state().iff1);
+        assert!(cpu.architectural_state().iff2);
+    }
+
+    #[test]
+    fn consecutive_ei_restarts_the_inhibition_window_and_snapshot_preserves_it() {
+        let mut cpu = Z80::new_with_architectural_state(
+            Z80Registers::default(),
+            Z80ArchitecturalState::synthetic_zeroed(),
+        );
+
+        complete_instruction_m1(&mut cpu, 0xFB);
+        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0xFB));
+        complete_instruction_m1(&mut cpu, 0xFB);
+        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0xFB));
+        assert!(cpu.architectural_state().ei_delay);
+
+        let mut restored = Z80::restore(cpu.snapshot()).unwrap();
+        assert!(restored.architectural_state().ei_delay);
+        complete_instruction_m1(&mut restored, 0x00); // NOP
+        assert!(restored.architectural_state().ei_delay);
+        assert_eq!(restored.acknowledge_instruction_boundary(), Ok(0x00));
+        assert!(!restored.architectural_state().ei_delay);
     }
 
     #[test]
