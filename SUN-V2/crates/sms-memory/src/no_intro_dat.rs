@@ -181,6 +181,8 @@ impl NoIntroDat {
         Self::parse(SMS_DAT_XML)
     }
 
+    /// Return the first DAT row for metadata browsing; use identify_image or
+    /// identify_cartridge for collision-safe content identification.
     pub fn find_sha1(&self, sha1: &str) -> Option<(&DatGameEntry, &DatRomEntry)> {
         self.entries.iter().find_map(|game| {
             game.roms
