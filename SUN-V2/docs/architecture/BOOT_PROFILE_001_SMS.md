@@ -1,8 +1,8 @@
 # BOOT-PROFILE-001 — fail-closed SMS physical profile and firmware policy
 
-**Status:** host-side policy contract implemented; no physical SMS profile is approved or registered by this change  
-**Date:** 2026-12-21  
-**Scope:** SUN V2, SMS firmware selection  
+**Status:** host-side policy contract implemented; no physical SMS profile is approved or registered by this change
+**Date:** 2026-12-21
+**Scope:** SUN V2, SMS firmware selection
 **Related:** FIRMWARE-001, BOOT-001, MEDIA-001, SMS-MEM-002, SMS-IO-001, SMS-IRQ-001, SMS-TIME-001
 
 ## 1. Purpose and boundary
