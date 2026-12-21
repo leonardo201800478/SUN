@@ -617,6 +617,18 @@ impl SmsVdp {
         self.frame_interrupt_pending = true;
     }
 
+    /// Latch line-local sprite collision/overflow observations into the
+    /// sticky VDP status flags.
+    ///
+    /// The caller must invoke this only when the corresponding scanline
+    /// observation becomes visible to the emulated device model. This method
+    /// does not choose a raster boundary, advance time, or infer pixel timing.
+    /// Existing status flags remain set until the status port is read.
+    pub fn latch_sprite_scanline_status(&mut self, observation: &VdpComposedScanline) {
+        self.sprite_collision |= observation.sprite_collision;
+        self.sprite_overflow |= observation.sprite_overflow;
+    }
+
     /// Set the line interrupt flag at a caller-owned VDP boundary.
     pub fn signal_line_interrupt(&mut self) {
         self.line_interrupt_pending = true;
@@ -1254,5 +1266,80 @@ mod tests {
                 assert!(v_counter_value_for_scanline(region, height, line).is_ok());
             }
         }
+    }
+}
+
+
+#[cfg(test)]
+mod sprite_status_observation_tests {
+    use super::{
+        CRAM_BYTES, DisplayHeight, REGISTER_COUNT, SmsVdp, SmsVdpInitialState, VRAM_BYTES,
+        VdpComposedScanline, STATUS_KNOWN_MASK,
+    };
+
+    fn vdp() -> SmsVdp {
+        SmsVdp::new(SmsVdpInitialState {
+            registers: [0; REGISTER_COUNT],
+            vram: Box::new([0; VRAM_BYTES]),
+            cram: [0; CRAM_BYTES],
+            address: 0,
+            code: 0,
+            read_buffer: 0,
+            control_pending: false,
+            first_control_byte: 0,
+            frame_interrupt_pending: false,
+            line_interrupt_pending: false,
+            sprite_overflow: false,
+            sprite_collision: false,
+            line_counter: 0,
+        })
+        .unwrap()
+    }
+
+    fn observation(collision: bool, overflow: bool) -> VdpComposedScanline {
+        VdpComposedScanline {
+            palette_indices: [0; 256],
+            backdrop: [true; 256],
+            sprite_indices: [u8::MAX; 256],
+            sprite_collision: collision,
+            sprite_overflow: overflow,
+            sprites_on_line: 0,
+        }
+    }
+
+    #[test]
+    fn latches_sprite_flags_stickily_until_status_read() {
+        let mut vdp = vdp();
+
+        vdp.latch_sprite_scanline_status(&observation(true, false));
+        assert_eq!(vdp.read_status_port().value, 0x20);
+
+        // A second observation can raise overflow without clearing collision.
+        vdp.latch_sprite_scanline_status(&observation(false, true));
+        let status = vdp.read_status_port();
+        assert_eq!(status.value, 0x60);
+        assert_eq!(status.known_mask, STATUS_KNOWN_MASK);
+
+        // Status read clears both sticky sprite flags.
+        assert_eq!(vdp.read_status_port().value, 0);
+    }
+
+    #[test]
+    fn sprite_status_latching_does_not_change_registers_or_line_counter() {
+        let mut vdp = vdp();
+        let registers_before = (0..REGISTER_COUNT)
+            .map(|index| vdp.register(index).unwrap())
+            .collect::<Vec<_>>();
+        let line_counter_before = vdp.line_counter();
+
+        vdp.latch_sprite_scanline_status(&observation(true, true));
+
+        let registers_after = (0..REGISTER_COUNT)
+            .map(|index| vdp.register(index).unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(registers_after, registers_before);
+        assert_eq!(vdp.line_counter(), line_counter_before);
+        assert!(!vdp.irq_line_asserted());
+        let _ = DisplayHeight::Lines192;
     }
 }
