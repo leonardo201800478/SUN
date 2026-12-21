@@ -56,6 +56,7 @@ pub enum BootProfileError {
     EmptyProfileId,
     EmptyEvidenceReference,
     FirmwarelessProfileHasFirmwareAllowlist,
+    MarkIIIProfileCannotRequireFirmware,
 }
 
 impl fmt::Display for BootProfileError {
@@ -100,6 +101,11 @@ impl BootProfile {
         }
         if evidence_reference.trim().is_empty() {
             return Err(BootProfileError::EmptyEvidenceReference);
+        }
+        if model == ProfileEvidence::Known(SmsPhysicalModel::MarkIII)
+            && firmware_presence == FirmwarePresence::Required
+        {
+            return Err(BootProfileError::MarkIIIProfileCannotRequireFirmware);
         }
         if firmware_presence == FirmwarePresence::Absent && !accepted_firmware_ids.is_empty() {
             return Err(BootProfileError::FirmwarelessProfileHasFirmwareAllowlist);
@@ -432,10 +438,10 @@ mod tests {
     }
 
     #[test]
-    fn explicitly_evidence_backed_firmwareless_profile_uses_native_path() {
+    fn mark_iii_uses_native_firmwareless_path() {
         let profile = profile(
             ProfileAcceptance::Accepted,
-            MASTER_SYSTEM,
+            ProfileEvidence::Known(SmsPhysicalModel::MarkIII),
             FirmwarePresence::Absent,
             Vec::new(),
         );
@@ -449,7 +455,7 @@ mod tests {
     }
 
     #[test]
-    fn firmware_is_rejected_for_profile_declared_firmwareless() {
+    fn firmware_is_rejected_for_mark_iii() {
         let image = synthetic_image();
         let profile = profile(
             ProfileAcceptance::Accepted,
@@ -485,21 +491,21 @@ mod tests {
     }
 
     #[test]
-    fn mark_iii_can_select_firmware_only_with_explicit_profile_allowlist() {
-        let image = synthetic_image();
-        let profile = profile(
-            ProfileAcceptance::Accepted,
-            ProfileEvidence::Known(SmsPhysicalModel::MarkIII),
-            FirmwarePresence::Required,
-            vec!["synthetic.sms.firmware"],
-        );
-
+    fn mark_iii_profile_cannot_require_native_firmware() {
         assert_eq!(
-            resolve_boot_plan(&profile, Some(&image), SmsBootPolicy::Fidelity),
-            BootPlan::FirmwareFirst {
-                profile_id: "synthetic.sms.profile",
-                firmware_id: "synthetic.sms.firmware",
-            }
+            BootProfile::new(
+                "synthetic.mark-iii.profile",
+                ProfileAcceptance::Accepted,
+                ProfileEvidence::Known(SmsPhysicalModel::MarkIII),
+                ProfileEvidence::Unknown,
+                ProfileEvidence::Unknown,
+                ProfileEvidence::Unknown,
+                FirmwarePresence::Required,
+                vec!["synthetic.sms.firmware"],
+                "synthetic unit-test evidence",
+            )
+            .unwrap_err(),
+            BootProfileError::MarkIIIProfileCannotRequireFirmware
         );
     }
 
