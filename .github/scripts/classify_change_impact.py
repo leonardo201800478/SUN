@@ -27,15 +27,31 @@ def is_documentation_path(path: str) -> bool:
     return suffix == ".txt" and "docs" in parts
 
 
+def is_ci_path(path: str) -> bool:
+    """Return True for CI control-plane files validated by workflow-specific gates.
+
+    Keep this allowlist narrow. Unknown paths remain Rust-required so that a new
+    build/configuration surface cannot silently bypass the workspace regression.
+    """
+    normalized = path.replace("\\", "/").lower()
+    return (
+        normalized.startswith(".github/workflows/")
+        or normalized.startswith(".github/scripts/")
+        or normalized.startswith(".actionlint")
+    )
+
+
 def classify_paths(paths: Iterable[str]) -> dict[str, bool]:
-    """Classify a changed-path set; unknown/mixed paths require Rust validation."""
+    """Classify docs/CI-only changes separately; unknown and mixed code paths fail closed."""
     normalized = [path for path in paths if path != ""]
     if not normalized:
         raise ValueError("changed-path set is empty; refusing a permissive classification")
     docs_only = all(is_documentation_path(path) for path in normalized)
+    ci_only = all(is_documentation_path(path) or is_ci_path(path) for path in normalized)
     return {
         "docs_only": docs_only,
-        "rust_workspace": not docs_only,
+        "ci_only": ci_only and not docs_only,
+        "rust_workspace": not ci_only,
     }
 
 
@@ -53,7 +69,7 @@ def changed_paths(base_sha: str, head_sha: str) -> list[str]:
     completed = subprocess.run(command, check=True, capture_output=True)
     return [
         item.decode("utf-8", errors="surrogateescape")
-        for item in completed.stdout.split(b"\0")
+        for item in completed.stdout.split(b"\\0")
         if item
     ]
 
@@ -67,19 +83,24 @@ def main() -> int:
 
     paths = changed_paths(args.base_sha, args.head_sha)
     result = classify_paths(paths)
-    classification = "DOCS_ONLY" if result["docs_only"] else "RUST_REQUIRED"
+    classification = (
+        "DOCS_ONLY" if result["docs_only"]
+        else "CI_ONLY" if result["ci_only"]
+        else "RUST_REQUIRED"
+    )
 
     print(f"HEAD SHA: {args.head_sha}")
     print(f"Path classification: {classification}")
     print(f"Changed paths ({len(paths)}):")
     for path in paths:
         print(f"  - {path}")
-    print("Rust workspace regression: " + ("NOT APPLICABLE" if result["docs_only"] else "REQUIRED"))
+    print("Rust workspace regression: " + ("REQUIRED" if result["rust_workspace"] else "NOT APPLICABLE"))
 
     if args.output:
         with open(args.output, "a", encoding="utf-8") as output:
-            output.write(f"rust_workspace={'false' if result['docs_only'] else 'true'}\n")
-            output.write(f"docs_only={'true' if result['docs_only'] else 'false'}\n")
+            output.write(f"rust_workspace={'true' if result['rust_workspace'] else 'false'}\\n")
+            output.write(f"docs_only={'true' if result['docs_only'] else 'false'}\\n")
+            output.write(f"ci_only={'true' if result['ci_only'] else 'false'}\\n")
     return 0
 
 
