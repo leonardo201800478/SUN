@@ -54,35 +54,34 @@ O tempo p95 por frame caiu entre 25,6% e 47,2%, conforme a configuração. Diges
 
 A mudança reutiliza name-table word e quatro bytes de pattern por tile-row, com chave que inclui source_y e coluna. A chave inclui source_y para não reutilizar dados incorretamente quando vertical-scroll lock altera a origem em x=192. O cache é local à scanline.
 
-### 3.2 LUT de expansão planar — PR #1931 (experimental)
+### 3.2 LUT de expansão planar — PR #1931
 
-Comparação contra o baseline #1930:
+Comparação A/B contra o baseline #1930, executada no mesmo runner Windows x64, com três repetições independentes por configuração:
 
 - baseline: `d2bc9e424f1b1493f540ab4ac68102ff09387c00`;
-- candidato: `cf6a0b4b82e830c2ce8437aba114dca5b782e915`;
-- CPU: AMD EPYC 7763 64-Core Processor;
+- candidato: `0c6e72cb575a04f4eb874b5d170f9058369967f6`;
+- CPU: AMD EPYC 9V45 96-Core Processor;
 - Windows Server 2025 Datacenter; rustc 1.100.1;
-- três repetições baseline/candidato por configuração;
-- workflow A/B run `50701422013`.
+- workflow A/B run `50845268088`; throughput Release run `50845268212`.
 
 Variação das medianas de FPS:
 
 | Caminho | Portable | Native CPU |
 |---|---:|---:|
-| Indexed | +14,3% | +23,2% |
-| RGB8 | +12,0% | +19,9% |
+| Sprites | +1,6% | −0,8% |
+| Indexed | +21,4% | +19,3% |
+| RGB8 | +19,7% | +18,9% |
 
-Variação de throughput baseado no p95:
+Variação da mediana do tempo p95 por frame (valor negativo indica menor latência):
 
-- Indexed Portable: +71,3%;
-- RGB8 Portable: +58,7%;
-- RGB8 Native: +95,6%;
-- **Indexed Native: −5,2%** (tempo p95 aumentou 5,5%), apesar de aumento no FPS mediano.
+- Portable: sprites −8,1%; indexed −36,9%; RGB8 −40,5%.
+- Native: sprites −1,6%; indexed −30,6%; RGB8 −17,4%.
 
-Os digests de sprites, indexed e RGB8 foram idênticos nas seis comparações. Isso é evidência positiva para aquele workload, mas não prova equivalência completa.
+Os digests de sprites, indexed e RGB8 permaneceram idênticos entre baseline e candidato nas seis comparações. O throughput baseado no p95 permaneceu acima da meta isolada de 800 FPS nos três caminhos e nas três repetições. Esses resultados caracterizam somente o workload VDP-only e o runner informado; não são medição de hardware local nem prova de desempenho de gameplay.
 
-**Disposição:** a LUT permanece experimental. No CI run `50701421981`, o Clippy do workspace Windows falhou; testes e build Release foram SKIPPED após a falha. Portanto, os checks aplicáveis não estavam todos PASS e o resultado não pode ser tratado como otimização aceita. A regressão de p95 Native Indexed também precisa ser investigada. Não usar o resultado da LUT como baseline de produção até resolver essas pendências e concluir revisão de acurácia.
+**Verificação funcional:** o candidato inclui teste exaustivo das quatro tabelas (256 valores por plano e oito posições MSB-first) e teste diferencial pixel-a-pixel contra o renderer de referência, com VRAM determinística, múltiplos scanlines/scrolls, vertical-scroll lock, flips, masks R3/R4, palette indices, priority e backdrop.
 
+**Disposição:** a LUT passou pela revisão funcional e pelos checks aplicáveis no HEAD `0c6e72cb575a04f4eb874b5d170f9058369967f6`. CI SUN V2 run `50845267903` concluiu SUCCESS, incluindo Windows fmt, Clippy, testes do workspace e build Release; change-impact, R3 exact-source, isolamento V1, workflow validation, Linux A08-5 e quality/unit aggregate também SUCCESS. A/B e throughput Release concluíram SUCCESS. Jobs condicionais SKIPPED não foram tratados como PASS. A otimização fica limitada ao renderer estático SMS1 Mode 4 e não promove gates de runtime, raster, IRQ ou gameplay.
 ## 4. Como interpretar os números
 
 1. Os valores são throughput de um microbenchmark sintético, em runner hospedado. Não são FPS de gameplay, medição do computador do usuário, taxa de apresentação nem prova de temporização raster.
