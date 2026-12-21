@@ -9,6 +9,7 @@ members = [
     "crates/z80-bus-adapter",
     "crates/z80-chronos-bridge",
     "crates/observability",
+    "crates/sms-firmware",
     "crates/sms-memory",
     "crates/sms-vdp",
     "crates/sms-psg",

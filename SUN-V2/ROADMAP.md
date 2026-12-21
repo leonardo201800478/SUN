@@ -1,3 +1,17 @@
+## Decisão arquitetural — SMS firmware-first boot (21/12/2026)
+
+- **FIRMWARE-001 / BOOT-001 / MEDIA-001:** decisão normativa registrada em [FIRMWARE_BOOT_001_SMS.md](docs/architecture/FIRMWARE_BOOT_001_SMS.md).
+- Nos perfis SMS cujo hardware possui BIOS/OS-ROM, power-on/reset sempre inicia pelo firmware nativo. Com cartucho, a própria BIOS detecta/valida e transfere o controle conforme sua revisão. Sem cartucho, a BIOS segue seu caminho nativo, que pode executar um jogo interno quando presente ou apresentar o comportamento de espera/tela/erro próprio daquela revisão. Perfis fisicamente sem BIOS (por exemplo, Mark III) reproduzem o caminho nativo de seleção de mídia do hardware, sem firmware artificial.
+- Jogo interno permanece conteúdo do firmware; não extrair, sintetizar cartucho, aplicar HLE ou saltar diretamente para sua entrada.
+- BIOS ausente/inválida/incompatível bloqueia o boot de fidelidade quando o perfil físico exige BIOS. Em hardware BIOS-less, o caminho sem BIOS é o comportamento nativo. Boot direto em perfil BIOS-equipped é somente modo explícito de compatibilidade.
+- Firmware e cartucho são imagens independentes, identificadas por conteúdo e mantidas em buffers imutáveis do processo antes do reset; nenhum I/O de storage no caminho crítico.
+- **Produção host-side na PR #1941:** catálogo SHA-256 com nove identidades SMS; scanner recursivo de firmware; revalidação antes do load; buffers imutáveis de BIOS e cartucho; ROM com SHA-256 + CRC-32 + SHA-1; parser No-Intro DAT versionado (20261013-064924) com rejeição de match ambíguo. Nenhuma ROM/BIOS proprietária foi versionada.
+- **Limite de integração observado:** SmsMachine ainda recebe SmsMemory já construída e não possui FirmwareImage/BootProfile integrados nem sequência firmware-first. O mapa BIOS/cartucho não foi implementado por falta de evidência aceita de perfil, slot/precedência, reset e efeitos. Esta PR não promove gate.
+- **Bloqueios preservados:** SMS-MEM-002, SMS-IO-001, SMS-IRQ-001 e SMS-TIME-001 mantêm seus estados atuais. Não habilitar mapper, I/O ou timing sem evidência aceita; BlockUnresolved e UNKNOWNs permanecem.
+- **Próxima execução:** fechar CI/revisão da fundação de mídia na PR #1941; em seguida, obter/admitir evidência de perfil físico, presença de BIOS, reset, visibilidade e precedência de slots para definir BootProfile/MemoryMap. Só então integrar BIOS real à máquina serial CHRONOS e validar com BIOS/ROM locais não versionadas.
+
+---
+
 ## Atualização operacional — 21/12/2026
 
 - **Integrado:** CI direcionado por pacote/cache (#1936); VDP sprite status latch explícito (#1934); perfil SMS1 Japan NTSC, parser read-only de cabeçalho e dispatch de fronteira VDP/CHRONOS externa (#1921).
