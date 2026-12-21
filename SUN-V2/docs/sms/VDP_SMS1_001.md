@@ -171,7 +171,7 @@ Mesen2, ares and MAME are comparison sources, not votes and not physical hardwar
 
 The pinned source comparison is recorded in [SMS-TIME-001 counter source crosswalk](../temporal-core/SMS_TIME_001_COUNTER_SOURCE_CROSSWALK_20261221.md).
 
-The crosswalk pins ares v148 by source commit and verified executable SHA-256, and Gearsystem 3.9.28 by signed source tag. It records exact HCounter table equivalence only after a software-coordinate transform, plus PAL-224 VCounter and TH-direction latch divergences. It also identifies different internal scheduling models for VCounter, HINT and VINT.
+The crosswalk pins ares v148 by source commit and verified executable SHA-256, and Gearsystem 3.9.28 by release source tag. It records exact HCounter table equivalence only after a software-coordinate transform, plus PAL-224 VCounter and TH-direction latch divergences. It also identifies different internal scheduling models for VCounter, HINT and VINT.
 
 These are source-model observations, not hardware timing facts. The H/V/TH/IRQ synthetic diagnostic ROM has not yet been generated or run. No phase, epoch, reset alignment, live HCounter, raster clock or CPU IRQ delivery is authorized. Keep the VDP open and preserve BlockUnresolved.
 
