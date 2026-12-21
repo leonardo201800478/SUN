@@ -1,3 +1,16 @@
+## Decisão arquitetural — SMS firmware-first boot (21/12/2026)
+
+- **FIRMWARE-001 / BOOT-001 / MEDIA-001:** decisão normativa registrada em [FIRMWARE_BOOT_001_SMS.md](docs/architecture/FIRMWARE_BOOT_001_SMS.md).
+- No perfil de fidelidade SMS, power-on/reset sempre inicia pela BIOS nativa compatível. Com cartucho, a própria BIOS detecta/valida e transfere o controle conforme sua revisão. Sem cartucho, a BIOS segue seu caminho nativo, que pode executar um jogo interno quando presente ou apresentar o comportamento de espera/tela/erro próprio daquela revisão.
+- Jogo interno permanece conteúdo do firmware; não extrair, sintetizar cartucho, aplicar HLE ou saltar diretamente para sua entrada.
+- BIOS ausente/inválida/incompatível bloqueia o boot de fidelidade. Boot direto é somente modo explícito de compatibilidade.
+- Firmware e cartucho são imagens independentes, identificadas por conteúdo e mantidas em buffers imutáveis do processo antes do reset; nenhum I/O de storage no caminho crítico.
+- **Estado de produção observado:** SmsMachine ainda recebe SmsMemory já construída e não possui FirmwareImage, BootProfile nem sequência firmware-first. A implementação permanece pendente; esta decisão não promove gate.
+- **Bloqueios preservados:** SMS-MEM-002, SMS-IO-001, SMS-IRQ-001 e SMS-TIME-001 mantêm seus estados atuais. Não habilitar mapper, I/O ou timing sem evidência aceita; BlockUnresolved e UNKNOWNs permanecem.
+- **Próxima execução:** catalogar/validar imagens e identidade de firmware; depois especificar reset/mapa de memória por perfil; somente então integrar BIOS real à máquina serial CHRONOS e validar com BIOS/ROM locais não versionadas.
+
+---
+
 ## Atualização operacional — 21/12/2026
 
 - **Integrado:** CI direcionado por pacote/cache (#1936); VDP sprite status latch explícito (#1934); perfil SMS1 Japan NTSC, parser read-only de cabeçalho e dispatch de fronteira VDP/CHRONOS externa (#1921).
