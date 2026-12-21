@@ -47,6 +47,9 @@ resolve_boot_plan accepts a profile, an optional already validated FirmwareImage
 |---|---|---|---|
 | Unresolved profile | Any | Any | Blocked: ProfileUnresolved |
 | Unknown physical model | Any | Any | Blocked: PhysicalModelUnknown |
+| Unknown board revision | Any | Any | Blocked: BoardRevisionUnknown |
+| Unknown or UNKNOWN market | Any | Any | Blocked: MarketUnknown |
+| Unknown video standard | Any | Any | Blocked: VideoStandardUnknown |
 | Firmware presence UNKNOWN | Any | Any | Blocked: FirmwarePresenceUnknown |
 | Firmware required | None | Fidelity | Blocked: RequiredFirmwareMissing |
 | Firmware required, empty allowlist | Valid image | Fidelity | Blocked: RequiredFirmwareAllowlistEmpty |
