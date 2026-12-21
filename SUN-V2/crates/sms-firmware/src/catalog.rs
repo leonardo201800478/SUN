@@ -45,6 +45,7 @@ pub enum SmsFirmwareConsoleVariant {
     Sms2,
     Sms1AndSms2,
     SamsungGamBoyIi,
+    Prototype,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -418,7 +419,7 @@ impl SmsFirmwareCatalog {
                     "3153447d155fb8bfc66a4d1c41e399b9",
                 )),
                 Kind::ConventionalBios,
-                Console::Sms1,
+                Console::Prototype,
                 Mapping::Unresolved,
                 Boot::IdentityOnly,
                 &[
@@ -442,7 +443,7 @@ impl SmsFirmwareCatalog {
                     "626b3453613e43d5a47908a8944ba583",
                 )),
                 Kind::ConventionalBios,
-                Console::Sms1,
+                Console::Prototype,
                 Mapping::Unresolved,
                 Boot::IdentityOnly,
                 &[
@@ -771,6 +772,7 @@ mod tests {
         );
         assert_eq!(m404.crc32, Some(0x1A15_DFCC));
         assert_eq!(m404.sha1, Some("4a06c8e66261611dce0305217c42138b71331701"));
+        assert_eq!(m404.console, SmsFirmwareConsoleVariant::Prototype);
         assert_eq!(m404.mapping, SmsFirmwareMapping::Unresolved);
         assert_eq!(m404.boot_evidence, SmsFirmwareBootEvidence::IdentityOnly);
 
@@ -783,6 +785,7 @@ mod tests {
         );
         assert_eq!(v10.crc32, Some(0x72BE_C693));
         assert_eq!(v10.sha1, Some("29091ff60ef4c22b1ee17aa21e0e75bac6b36474"));
+        assert_eq!(v10.console, SmsFirmwareConsoleVariant::Prototype);
         assert_eq!(v10.mapping, SmsFirmwareMapping::Unresolved);
         assert_eq!(v10.boot_evidence, SmsFirmwareBootEvidence::IdentityOnly);
     }
