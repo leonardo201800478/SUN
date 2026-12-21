@@ -158,7 +158,7 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: SUN-V2 -> target
-          shared-key: sun-v2-windows-sms-components
+          shared-key: sun-v2-windows-x64
       - name: Format Z80 package
         if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.z80_core == 'true' || needs.changes.outputs.sms_integration == 'true'
         run: cargo fmt --manifest-path SUN-V2/Cargo.toml -p sun-z80-core -- --check
