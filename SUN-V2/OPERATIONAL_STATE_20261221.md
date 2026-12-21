@@ -2,7 +2,8 @@
 
 **Data:** 21/12/2026
 **Repositório:** `leonardo201800478/SUN`
-**Main HEAD no snapshot após PR #1954:** `1575bd16118a9fd7e814f677a8241f120de74c54`  
+**Main HEAD no snapshot após PR #1954:** `1575bd16118a9fd7e814f677a8241f120de74c54`
+
 **PR #1955 documental:** merge SHA `404971dbabf006d7c77c38125fb1add0cce68c12`; CI pré/pós-merge #50838612471 / #50839044773 SUCCESS.
 **Runtime baseline (último merge funcional):** `ce683394acbb908a0e53d7742a6b01200a915e58`
 **Firmware catalogue baseline (PR #1951):** `29a878d651d3764cfbcc77fef39bc822302f6219`
