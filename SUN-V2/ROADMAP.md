@@ -1,8 +1,9 @@
 ## SMS prototype BIOS research inputs — 21/12/2026
 
-- **Catalog extension in PR candidate:** M404 and v1.0 (1986) prototype BIOS identities are added as external metadata only. Both are 8 KiB, market `Prototype`, `IdentityOnly`, and `Mapping::Unresolved`; neither creates a physical profile, production allowlist, or runtime mapping grant.
+- **Catalog extension integrated in PR #1943:** M404 and v1.0 (1986) prototype BIOS identities are added as external metadata only. Both are 8 KiB, market `Prototype`, `IdentityOnly`, and `Mapping::Unresolved`; neither creates a physical profile, production allowlist, or runtime mapping grant.
 - **Fingerprints:** M404 CRC-32 `1A15DFCC`, SHA-1 `4a06c8e66261611dce0305217c42138b71331701`, SHA-256 `2a4371fadb9da65037ccd622adb77fc4c6e9a993ed2034e0e08bc320b4e9b41f`; v1.0 CRC-32 `72BEC693`, SHA-1 `29091ff60ef4c22b1ee17aa21e0e75bac6b36474`, SHA-256 `cb01de3464797a77b52e82f5f9b05398540df8c1151d31128d49584028589062`. CRC/SHA-1 cross-listed by SMS Power and MAME; SHA-256 from RetroBIOS records. Hashes have not yet been recomputed from downloaded bytes.
 - **Local test protocol:** `docs/sms/SMS_PROTOTYPE_BIOS_LOCAL_TEST_MATRIX_20261221.md` defines content revalidation and future execution cases. Firmware bytes stay local and are excluded from Git/CI artifacts.
+- **Validation:** PR #1943 HEAD `2e401b3f9530a7779b5d153cb760d5fbb66e1959`, CI #50817712480 (7 PASS, 10 SKIPPED); merge SHA `ce683394acbb908a0e53d7742a6b01200a915e58`, post-merge CI #50819053634 (7 PASS, 10 SKIPPED; zero failures/pending).
 - **Execution status:** no BIOS prototype has been executed by SUN. BIOS visibility, reset, slot precedence and firmware handoff remain blocked by SMS-MEM-002 and the runtime prerequisites. Do not claim boot validation or promote gates.
 
 ---
@@ -16,16 +17,16 @@
 - Firmware e cartucho são imagens independentes, identificadas por conteúdo e mantidas em buffers imutáveis do processo antes do reset; nenhum I/O de storage no caminho crítico.
 - **Produção host-side na PR #1941:** catálogo SHA-256 com nove identidades SMS; scanner recursivo de firmware; revalidação antes do load; buffers imutáveis de BIOS e cartucho; ROM com SHA-256 + CRC-32 + SHA-1; parser No-Intro DAT versionado (20261013-064924) com rejeição de match ambíguo. Nenhuma ROM/BIOS proprietária foi versionada.
 - **Fundação host-side integrada:** PR #1941 (squash `cb02da96f0657fe7caaf67c6cc685056a5e0f664`) adicionou catálogo de nove identidades, scanner/revalidação de firmware, imagens imutáveis e parser No-Intro DAT. Não foram versionadas ROMs/BIOS proprietárias.
-- **BOOT-PROFILE-001 implementado no branch de continuidade:** `BootProfile`, `FirmwarePresence`, `ProfileEvidence`, `BootPlan` e `resolve_boot_plan` formam um contrato puro e fail-closed. Perfis unresolved, modelo/revisão/mercado/padrão de vídeo/presença UNKNOWN, BIOS obrigatória ausente, allowlist vazia ou identidade incompatível são bloqueados. Mark III permanece BIOS-less conforme FIRMWARE-001/BOOT-001. O bypass de firmware exige política explícita, permanece não-fidelidade e não seleciona cartucho/jogo.
+- **BOOT-PROFILE-001 integrado pela PR #1942** (merge SHA `885b979483d407f331cda0be6f0f01b787a0dd7b`): `BootProfile`, `FirmwarePresence`, `ProfileEvidence`, `BootPlan` e `resolve_boot_plan` formam um contrato puro e fail-closed. Perfis unresolved, modelo/revisão/mercado/padrão de vídeo/presença UNKNOWN, BIOS obrigatória ausente, allowlist vazia ou identidade incompatível são bloqueados. Mark III permanece BIOS-less conforme FIRMWARE-001/BOOT-001. O bypass de firmware exige política explícita, permanece não-fidelidade e não seleciona cartucho/jogo.
 - **Limite de integração:** `SmsMachine` ainda recebe `SmsMemory` já construída. `BootPlan` não mapeia BIOS/cartucho, não altera reset e não executa firmware. Nenhum perfil físico real ou allowlist de firmware foi registrado; os testes são sintéticos.
 - **Bloqueios preservados:** SMS-MEM-002, SMS-IO-001, SMS-IRQ-001 e SMS-TIME-001 mantêm seus estados. Não habilitar mapper, I/O ou timing sem evidência aceita; `BlockUnresolved` e UNKNOWNs permanecem.
-- **Próxima execução:** revisar e validar BOOT-PROFILE-001 no HEAD da PR; em seguida, somente admitir perfis físicos e allowlists com proveniência aceita. A integração do mapa BIOS/cartucho continua condicionada ao SMS-MEM-002 e à evidência de slot/precedência, reset e efeitos.
+- **Próxima execução:** manter BOOT-PROFILE-001 fail-closed; somente admitir perfis físicos e allowlists com proveniência aceita. A integração do mapa BIOS/cartucho continua condicionada ao SMS-MEM-002 e à evidência de slot/precedência, reset e efeitos.
 
 ---
 
 ## Atualização operacional — 21/12/2026
 
-- **Integrado:** CI direcionado por pacote/cache (#1936); VDP sprite status latch explícito (#1934); perfil SMS1 Japan NTSC, parser read-only de cabeçalho e dispatch de fronteira VDP/CHRONOS externa (#1921).
+- **Integrado:** BOOT-PROFILE-001 (#1942); catálogo BIOS protótipo identity-only (#1943); CI direcionado por pacote/cache (#1936); VDP sprite status latch explícito (#1934); perfil SMS1 Japan NTSC, parser read-only de cabeçalho e dispatch de fronteira VDP/CHRONOS externa (#1921).
 - **Correção normativa integrada:** #1937 restaura o bloqueio de mapper/cartridge writes em `SmsMachine`. O modelo unit-level de `sun-sms-memory` não autoriza efeito integrado.
 - **SMS-MEM-002:** OPEN/BLOCKED até identity/profile, mapper/revisão, endereço, boundary, efeito e reversibilidade estarem aceitos.
 - **SMS-TIME-001:** BLOCKED para VDP clock/phase até phase/epoch/reset e causal ordering serem demonstrados. Fronteiras externas não são gerador raster.
