@@ -8,7 +8,7 @@ use sha1::Sha1;
 use sha2::{Digest, Sha256};
 use crc32fast::hash as crc32_hash;
 use std::fs;
-use std::io;
+use std::io::{self, Read};
 use std::path::Path;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -71,13 +71,20 @@ impl CartridgeImage {
     pub fn read_file(path: impl AsRef<Path>) -> Result<Self, CartridgeImageLoadError> {
         const MAX_SMS_CARTRIDGE_BYTES: u64 = 0x10_0000;
         let path = path.as_ref();
-        let expected = fs::metadata(path).map_err(CartridgeImageLoadError::Io)?.len();
+        let mut file = fs::File::open(path).map_err(CartridgeImageLoadError::Io)?;
+        let expected = file.metadata().map_err(CartridgeImageLoadError::Io)?.len();
         if expected > MAX_SMS_CARTRIDGE_BYTES {
             return Err(CartridgeImageLoadError::TooLarge { maximum: MAX_SMS_CARTRIDGE_BYTES, actual: expected });
         }
-        let bytes = fs::read(path).map_err(CartridgeImageLoadError::Io)?;
-        if bytes.len() as u64 != expected {
-            return Err(CartridgeImageLoadError::SizeChanged { expected, actual: bytes.len() });
+        let expected_len = usize::try_from(expected).map_err(|_| CartridgeImageLoadError::TooLarge {
+            maximum: MAX_SMS_CARTRIDGE_BYTES,
+            actual: expected,
+        })?;
+        let mut bytes = vec![0; expected_len];
+        file.read_exact(&mut bytes).map_err(CartridgeImageLoadError::Io)?;
+        let mut extra = [0_u8; 1];
+        if file.read(&mut extra).map_err(CartridgeImageLoadError::Io)? != 0 {
+            return Err(CartridgeImageLoadError::SizeChanged { expected, actual: expected_len.saturating_add(1) });
         }
         Self::from_bytes(bytes).map_err(CartridgeImageLoadError::Invalid)
     }
