@@ -703,7 +703,7 @@ mod tests {
                 ProfileEvidence::Known(FirmwareMarket::Export),
                 ProfileEvidence::Known(SmsVideoStandard::Ntsc),
                 FirmwarePresence::Required,
-                vec!["synthetic.sms.firmware"],
+                Vec::new(),
                 "synthetic unit-test evidence",
             )
             .unwrap_err(),
@@ -730,7 +730,7 @@ mod tests {
                 ProfileEvidence::Known(FirmwareMarket::Export),
                 ProfileEvidence::Known(SmsVideoStandard::Ntsc),
                 FirmwarePresence::Absent,
-                vec!["synthetic.sms.firmware"],
+                vec![accepted_synthetic_firmware()],
                 "synthetic unit-test evidence",
             )
             .unwrap_err(),
