@@ -33,7 +33,7 @@ BootProfile keeps these dimensions separate:
 | accepted_firmware_ids | Explicit firmware descriptor IDs accepted for this profile |
 | evidence_reference | Provenance reference supporting the profile record |
 
-Unknown fields remain UNKNOWN. No field is inferred from filenames, cartridge headers, DAT names, software market labels, image size, or a neighboring console revision.
+Unknown fields remain UNKNOWN. A fidelity plan requires known physical model, board revision, market, video standard and firmware-presence status; `FirmwareMarket::Unknown` is also blocking. An accepted label does not override missing profile dimensions. No field is inferred from filenames, cartridge headers, DAT names, software market labels, image size, or a neighboring console revision.
 
 A profile with acceptance = Unresolved cannot produce a boot plan. This is true even if a candidate firmware hash is known.
 
@@ -93,8 +93,10 @@ Synthetic tests cover:
 - Mark III native firmware-less path;
 - Mark III cannot declare native firmware as Required;
 - Mark III profile with firmware presence UNKNOWN remains blocked;
+- accepted profile with unknown board revision, market, or video standard remains blocked;
 - unexpected firmware on a firmware-less profile;
-- explicit compatibility bypass.
+- explicit compatibility bypass;
+- empty board revision and empty firmware IDs are rejected as malformed profile metadata.
 
 These tests validate host-side policy only. They do not validate a physical console, BIOS mapping, reset, memory arbitration, bus effects, timing, or gameplay.
 
