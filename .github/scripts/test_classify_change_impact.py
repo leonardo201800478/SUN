@@ -78,6 +78,39 @@ class ChangeImpactClassificationTests(unittest.TestCase):
         self.assertFalse(result["docs_only"])
         self.assertTrue(result["rust_workspace"])
 
+    def test_isolated_sms_components_are_targeted_not_workspace(self):
+        cases = {
+            "SUN-V2/crates/z80-core/src/lib.rs": "z80_core",
+            "SUN-V2/crates/sms-vdp/src/lib.rs": "vdp_core",
+            "SUN-V2/crates/sms-psg/src/lib.rs": "psg_core",
+            "SUN-V2/crates/sms-fm/src/lib.rs": "fm_core",
+        }
+        for path, key in cases.items():
+            with self.subTest(path=path):
+                result = classify_paths([path])
+                self.assertFalse(result["rust_workspace"])
+                self.assertTrue(result[key])
+
+    def test_sms_integration_paths_are_targeted(self):
+        result = classify_paths([
+            "SUN-V2/crates/sms-machine/src/lib.rs",
+            "SUN-V2/crates/chronos-coordinator/src/lib.rs",
+        ])
+        self.assertFalse(result["rust_workspace"])
+        self.assertTrue(result["sms_integration"])
+
+    def test_unknown_rust_path_still_requires_full_workspace(self):
+        result = classify_paths(["SUN-V2/crates/new-unclassified/src/lib.rs"])
+        self.assertTrue(result["rust_workspace"])
+
+    def test_component_plus_unknown_path_fails_closed(self):
+        result = classify_paths([
+            "SUN-V2/crates/sms-vdp/src/lib.rs",
+            "SUN-V2/config/hardware-profiles.json",
+        ])
+        self.assertTrue(result["rust_workspace"])
+        self.assertTrue(result["vdp_core"])
+
     def test_empty_path_set_fails_closed(self):
         with self.assertRaises(ValueError):
             classify_paths([])
