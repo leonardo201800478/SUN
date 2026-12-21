@@ -21,7 +21,7 @@ The V2 architectural DTO preserves three optional internal-state values:
 - `Z80_SNAPSHOT_VERSION` is now 14.
 - Versions 1 through 13 and unknown future versions are rejected.
 - No cross-version migration is defined.
-- Ready, active-M1 and mid-WAIT snapshot/restore preserve both `Some` values and `None` unknowns.
+- Explicit `Some` values round-trip in Ready, active-M1 and mid-WAIT snapshots. `None` unknowns round-trip in the synthetic-zeroed Ready snapshot and remain unknown through SMS composition.
 - SMS composition receives and preserves the same DTO; it does not infer or update WZ/Q.
 
 ## Evidence classification
