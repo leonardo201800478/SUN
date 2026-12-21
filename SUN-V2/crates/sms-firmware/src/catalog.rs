@@ -832,11 +832,7 @@ mod tests {
         ];
         for (id, expected_sha256) in reference_hashes {
             assert_eq!(
-                catalog
-                    .descriptor(id)
-                    .unwrap()
-                    .descriptor
-                    .expected_sha256(),
+                catalog.descriptor(id).unwrap().descriptor.expected_sha256(),
                 &decode_sha256(expected_sha256)
             );
         }
@@ -914,10 +910,12 @@ mod tests {
             store_display.boot_evidence,
             SmsFirmwareBootEvidence::IdentityOnly
         );
-        assert!(catalog
-            .entries()
-            .iter()
-            .all(|entry| entry.descriptor.expected_sha256().len() == 32));
+        assert!(
+            catalog
+                .entries()
+                .iter()
+                .all(|entry| entry.descriptor.expected_sha256().len() == 32)
+        );
         assert!(catalog.entries().iter().all(|entry| {
             entry.id == SmsFirmwareId::Unclassified128KiBFirmwareVariant
                 || (entry.crc32.is_some() && entry.sha1.is_some() && entry.md5.is_some())
@@ -931,7 +929,10 @@ mod tests {
             &decode_sha256("aaf39841be10f9cd6908a95a7451c3a0c8ac77125eb412b7a41cad260c888ab5")
         );
         assert_eq!(unclassified.descriptor.market(), FirmwareMarket::Unknown);
-        assert_eq!(unclassified.descriptor.built_in_content(), BuiltInContent::Unknown);
+        assert_eq!(
+            unclassified.descriptor.built_in_content(),
+            BuiltInContent::Unknown
+        );
         assert_eq!(unclassified.crc32, None);
         assert_eq!(unclassified.sha1, None);
         assert_eq!(unclassified.md5, None);
