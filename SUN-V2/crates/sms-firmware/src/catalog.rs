@@ -216,7 +216,7 @@ impl SmsFirmwareCatalog {
                     "No-Intro SMS DAT 20261013-064924 auxiliary fingerprints",
                 ],
             ),
-            entry(
+            entry!(
                 Id::ExportUsEuV13,
                 "sms-export-v1.3",
                 "Master System USA/Europe v1.3",
@@ -239,7 +239,7 @@ impl SmsFirmwareCatalog {
                     "No-Intro SMS DAT 20261013-064924 auxiliary fingerprints",
                 ],
             ),
-            entry(
+            entry!(
                 Id::EuropeV20RegionUnknown,
                 "sms-v2.0-region-unknown",
                 "Master System v2.0 (market UNKNOWN)",
@@ -263,7 +263,7 @@ impl SmsFirmwareCatalog {
                     "SMS Power system ROM catalog: market classification unresolved",
                 ],
             ),
-            entry(
+            entry!(
                 Id::AlexKiddUsEuBrazil1990,
                 "sms-alex-kidd-us-eu-br-1990",
                 "Master System USA/Europe/Brazil Alex Kidd (1990)",
@@ -286,7 +286,7 @@ impl SmsFirmwareCatalog {
                     "SMS Power documents MPR-12808 and slot 2 mapping",
                 ],
             ),
-            entry(
+            entry!(
                 Id::HangOnUsEuV34,
                 "sms-hang-on-v3.4",
                 "Hang-On USA/Europe v3.4",
@@ -309,7 +309,7 @@ impl SmsFirmwareCatalog {
                     "SMS Power documents 128 KiB and slot 2 mapping",
                 ],
             ),
-            entry(
+            entry!(
                 Id::HangOnSafariHuntUsEuBrazilV24,
                 "sms-hang-on-safari-hunt-v2.4",
                 "Hang-On & Safari Hunt USA/Europe/Brazil v2.4",
@@ -332,7 +332,7 @@ impl SmsFirmwareCatalog {
                     "SMS Power documents 128 KiB and slot 2 mapping",
                 ],
             ),
-            entry(
+            entry!(
                 Id::MissileDefense3dUsEuV44,
                 "sms-missile-defense-3d-v4.4",
                 "Missile Defense 3-D USA/Europe v4.4",
@@ -355,7 +355,7 @@ impl SmsFirmwareCatalog {
                     "SMS Power documents 128 KiB and slot 2 mapping",
                 ],
             ),
-            entry(
+            entry!(
                 Id::SamsungGamBoyIiKoreaAlexKidd,
                 "samsung-gamboy-ii-korea-alex-kidd",
                 "Samsung Gam*Boy II Korea Alex Kidd",
@@ -378,7 +378,7 @@ impl SmsFirmwareCatalog {
                     "SMS Power documents Samsung SMS2-variant slot detection; internal-game mapping unresolved",
                 ],
             ),
-            entry(
+            entry!(
                 Id::SonicEurope,
                 "sms2-sonic-europe",
                 "Sonic the Hedgehog Europe (SMS2)",
