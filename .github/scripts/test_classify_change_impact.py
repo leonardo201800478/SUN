@@ -15,29 +15,67 @@ class ChangeImpactClassificationTests(unittest.TestCase):
             "docs/architecture/design.rst",
             "docs/ui/example.mdx",
         ])
-        self.assertEqual(result, {"docs_only": True, "rust_workspace": False})
+        self.assertEqual(result, {
+            "docs_only": True,
+            "ci_only": False,
+            "rust_workspace": False,
+            "z80_core": False,
+            "vdp_core": False,
+            "psg_core": False,
+            "fm_core": False,
+            "sms_integration": False,
+        })
 
-    def test_mixed_documentation_and_rust_requires_workspace(self):
+    def test_ci_control_plane_only_does_not_require_rust_workspace(self):
+        result = classify_paths([
+            ".github/workflows/ci.yml",
+            ".github/actions/setup-rust/action.yml",
+            ".github/scripts/classify_change_impact.py",
+            ".actionlint.yaml",
+        ])
+        self.assertEqual(result, {
+            "docs_only": False,
+            "ci_only": True,
+            "rust_workspace": False,
+            "z80_core": False,
+            "vdp_core": False,
+            "psg_core": False,
+            "fm_core": False,
+            "sms_integration": False,
+        })
+
+    def test_docs_mixed_with_ci_remains_non_rust(self):
+        result = classify_paths([
+            "README.md",
+            ".github/workflows/ci.yml",
+        ])
+        self.assertFalse(result["docs_only"])
+        self.assertTrue(result["ci_only"])
+        self.assertFalse(result["rust_workspace"])
+
+    def test_mixed_documentation_and_component_uses_targeted_validation(self):
         result = classify_paths([
             "SUN-V2/README.md",
             "SUN-V2/crates/z80-core/src/lib.rs",
         ])
-        self.assertEqual(result, {"docs_only": False, "rust_workspace": True})
+        self.assertFalse(result["rust_workspace"])
+        self.assertTrue(result["z80_core"])
 
     def test_unclassified_json_requires_workspace(self):
         result = classify_paths(["SUN-V2/config/hardware-profiles.json"])
-        self.assertEqual(result, {"docs_only": False, "rust_workspace": True})
+        self.assertTrue(result["rust_workspace"])
 
     def test_plain_text_outside_docs_requires_workspace(self):
         result = classify_paths(["SUN-V2/verification/expected-output.txt"])
-        self.assertEqual(result, {"docs_only": False, "rust_workspace": True})
+        self.assertTrue(result["rust_workspace"])
 
     def test_extensionless_or_unknown_path_requires_workspace(self):
-        for path in ("LICENSE", ".cargo/config", "SUN-V2/tools/data.bin"):
+        for path in ("LICENSE", ".cargo/config", "SUN-V2/tools/data.bin", ".github/unknown/file"):
             with self.subTest(path=path):
                 result = classify_paths([path])
                 self.assertTrue(result["rust_workspace"])
                 self.assertFalse(result["docs_only"])
+                self.assertFalse(result["ci_only"])
 
     def test_suffix_matching_is_case_insensitive(self):
         result = classify_paths(["docs/ADR/Decision.MD"])
@@ -47,6 +85,39 @@ class ChangeImpactClassificationTests(unittest.TestCase):
         result = classify_paths(["README.md "])
         self.assertFalse(result["docs_only"])
         self.assertTrue(result["rust_workspace"])
+
+    def test_isolated_sms_components_are_targeted_not_workspace(self):
+        cases = {
+            "SUN-V2/crates/z80-core/src/lib.rs": "z80_core",
+            "SUN-V2/crates/sms-vdp/src/lib.rs": "vdp_core",
+            "SUN-V2/crates/sms-psg/src/lib.rs": "psg_core",
+            "SUN-V2/crates/sms-fm/src/lib.rs": "fm_core",
+        }
+        for path, key in cases.items():
+            with self.subTest(path=path):
+                result = classify_paths([path])
+                self.assertFalse(result["rust_workspace"])
+                self.assertTrue(result[key])
+
+    def test_sms_integration_paths_are_targeted(self):
+        result = classify_paths([
+            "SUN-V2/crates/sms-machine/src/lib.rs",
+            "SUN-V2/crates/chronos-coordinator/src/lib.rs",
+        ])
+        self.assertFalse(result["rust_workspace"])
+        self.assertTrue(result["sms_integration"])
+
+    def test_unknown_rust_path_still_requires_full_workspace(self):
+        result = classify_paths(["SUN-V2/crates/new-unclassified/src/lib.rs"])
+        self.assertTrue(result["rust_workspace"])
+
+    def test_component_plus_unknown_path_fails_closed(self):
+        result = classify_paths([
+            "SUN-V2/crates/sms-vdp/src/lib.rs",
+            "SUN-V2/config/hardware-profiles.json",
+        ])
+        self.assertTrue(result["rust_workspace"])
+        self.assertTrue(result["vdp_core"])
 
     def test_empty_path_set_fails_closed(self):
         with self.assertRaises(ValueError):
