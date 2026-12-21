@@ -2,7 +2,8 @@
 
 **Data:** 21/12/2026
 **Repositório:** `leonardo201800478/SUN`
-**Main HEAD no snapshot após PR #1954:** `1575bd16118a9fd7e814f677a8241f120de74c54`
+**Main HEAD no snapshot histórico após PR #1954:** 1575bd16118a9fd7e814f677a8241f120de74c54  
+**Último main HEAD auditado em 21/12/2026:** f91e10c75a62fa88eb5c32029a9ff246b7b52cd1 (merge PR #1960; HEAD PR 6fe92a83b3b5bf550252bbbf474881dd9df06695; CI #50880705694 SUCCESS).
 
 **PR #1955 documental:** merge SHA `404971dbabf006d7c77c38125fb1add0cce68c12`; CI pré/pós-merge #50838612471 / #50839044773 SUCCESS.
 
@@ -26,6 +27,7 @@
 | #1954 | `1575bd16118a9fd7e814f677a8241f120de74c54` | cobertura integrada de leitura ROM/cartucho via Z80/CHRONOS, com bancos iniciais sintéticos explícitos; somente testes |
 | #1955 | `404971dbabf006d7c77c38125fb1add0cce68c12` | reconciliação documental do estado, limites e próxima sequência Z80-ARCH-001 |
 | #1956 | `b58aa80187878ee3701298c4c5b16db92c80c515` | carriers opcionais WZ/MEMPTR, Q e previous-Q; snapshot v14; sem semântica por opcode |
+| #1960 | `f91e10c75a62fa88eb5c32029a9ff246b7b52cd1` | reconciliação da matriz de workload Z80 com snapshot v14; documentação apenas; CI #50880705694 SUCCESS (change-impact, R3 exact-source, docs hygiene e quality aggregate PASS; jobs de runtime SKIPPED) |
 
 CI pós-merge #15497 / run `50730168527`: **SUCCESS** no SHA `1d33029260009c9bc9d18d348edf5088fae55a5c`. PR #1951 HEAD `e6cac995b60630198dc7b1d96575f1cc01a056da`, CI pré-merge #50825654477: **SUCCESS**, 7 PASS e 10 SKIPPED; merge SHA `29a878d651d3764cfbcc77fef39bc822302f6219`, CI pós-merge #50826073594: **SUCCESS**, 7 PASS e 10 SKIPPED. Ambos sem falhas. SKIPPED não é PASS. PR #1942 HEAD `230eae9d9ab73f16ef5edc9908061ce561ba575b`, CI #50792217447: 6 PASS, 11 SKIPPED; merge SHA `885b979483d407f331cda0be6f0f01b787a0dd7b`, CI pós-merge #50798937387: 7 PASS, 10 SKIPPED. PR #1943 HEAD `2e401b3f9530a7779b5d153cb760d5fbb66e1959`, CI #50817712480: 7 PASS, 10 SKIPPED; merge SHA `ce683394acbb908a0e53d7742a6b01200a915e58`, CI pós-merge #50819053634: 7 PASS, 10 SKIPPED, zero failures/pending. SKIPPED não é PASS.
 
@@ -110,3 +112,31 @@ PR #1952 HEAD `9f5453df6a82526c51d950333e2ef64416193953`, CI pré-merge #5082654
 - [Auditoria N02 de MemoryWrite](docs/sms/SMS_N02_MEMORYWRITE_CLOCK_AUDIT_20261219.md)
 - [SMS Power — Sega mappers](https://www.smspower.org/Development/Mappers)
 - [MAME — SMS software list](https://github.com/mamedev/mame/blob/master/hash/sms.xml)
+
+
+## Sprint S01 — execução auditada em 21/12/2026
+
+**Baseline de auditoria:** main f91e10c75a62fa88eb5c32029a9ff246b7b52cd1, após PR #1960. O SHA é snapshot temporal, não uma referência dinâmica.
+
+### S01-0 — fila de PRs
+- **#1958 HOLD:** HEAD validado de53495b6fd40c7215b8a455ea8c47a61332ba77; A/B artifact #17465610350 com digests idênticos e ganho mediano ~17–21% nos modos indexed/RGB8. A PR é baseada em bench/sms-vdp-800fps, divergente de main (24 commits ahead / 65 behind), e depende do tile-row cache integrado somente nessa branch. Não retarget/merge direto.
+- **#1959 HOLD de merge:** documentação revisada; novo HEAD adf89e14667de379ce2873d2dd7637a41a177ee2 adiciona apenas Rustdoc de fronteira caller-owned. CI não foi disparado para esse SHA; o required status Rust quality and unit regression precisa ser publicado no HEAD exato antes do merge.
+- **#1961 HOLD:** DI/EI segue Draft até workload/trace e contrato autorizarem a família.
+- Nenhum merge foi feito nesta execução.
+
+### S01-1 — G1
+G1 permanece DEFERRED até runtime SMS executável, conforme a sequência normativa deste ROADMAP. Nenhum manifesto Kenseiden, ROM ou campanha comercial foi criado; sem runtime, identidade/proveniência local e operation map não podem ser validados.
+
+### S01-2 — SMS-TIME-001
+Source pinning e source crosswalk estão em [SMS_TIME_001_COUNTER_SOURCE_CROSSWALK_20261221.md](docs/temporal-core/SMS_TIME_001_COUNTER_SOURCE_CROSSWALK_20261221.md). ares v148 foi pinado por source commit e executable SHA-256 verificado. Gearsystem 3.9.28 foi pinado por source tag. A tabela HCounter coincide 228/228 sob transformação de coordenadas; PAL-224 VCounter e TH-direction latch apresentam divergências explícitas. Test ROM sintética não gerada; runtime H/V/TH/HINT/VINT NOT RUN. Nenhuma fase física ou IRQ temporal foi inferida.
+
+### S01-3 — PSG
+PARTIAL / BLOCKED WITH LIMITATIONS. O core device-local possui 19 testes; Tone-2 noise default continua BlockUnresolved. Cross-emulator differences de fase e avanço LFSR sob mute não selecionam comportamento físico. N02 12T é limitado ao volume-latch/DATA fixture; production I/O segue bloqueado.
+
+### S01-4 — BUS/I/O e memória
+PARTIAL / BLOCKED. Decode/mirror matrix é documental/observacional; drive masks e bus ownership permanecem UNKNOWN. BUS-A07 production registry está vazio e a identidade física M4J tem 0/9 dimensões aceitas. SMS-MEM-002 mantém mapper writes, memory-control, SRAM e BIOS mapping em BlockUnresolved; apenas o caminho ROM sintético e system-RAM write restrito estão cobertos.
+
+### S01-5 — próxima unidade
+NOT SELECTED. G1 está DEFERRED e não existe workload executável aprovado que selecione uma unidade de produção; SMS-IO-001, SMS-MEM-002, SMS-IRQ-001 e SMS-TIME-001 ainda não autorizam os efeitos necessários. Não abrir PR de runtime até uma dependência ser aceita.
+
+**Gates preservados:** G0 PASS; G1 DEFERRED; G2 PARTIAL/OPEN; G3 IN PROGRESS; G4–G7 NOT RUN. SKIPPED != PASS. Nenhum gate foi promovido.
