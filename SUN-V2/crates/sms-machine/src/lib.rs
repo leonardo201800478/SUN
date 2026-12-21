@@ -1385,7 +1385,7 @@ mod tests {
         DeviceRevision, EvidenceClass as DeviceEvidenceClass, EvidenceReviewDisposition,
         HardwareFieldEvidence, HardwareFieldValue, TestEvidence,
     };
-    use sun_sms_memory::{Cartridge, MemoryControl, SYSTEM_RAM_BYTES};
+    use sun_sms_memory::{Cartridge, MemoryControl, SmsMemory, SYSTEM_RAM_BYTES};
     use sun_sms_psg::{
         NoiseClockModel, NoiseDividerWritePolicy, SmsPsgSnapshotV1, Tone2NoiseClockPolicy,
         ToneCounterWritePolicy,
@@ -1527,15 +1527,41 @@ mod tests {
         machine_context: SmsMachineContext,
         architectural_state: Z80ArchitecturalState,
     ) -> SmsMachine {
-        // 1:1 is an explicit synthetic test ratio, not an SMS hardware claim.
-        let ratio = ClockRatio::new(1, 1).unwrap();
-        let clock = ClockDomain::new(ratio, MachineTime::ZERO);
         let cartridge = Cartridge::new_linear(rom).unwrap();
         let memory = SmsMemory::new(
             cartridge,
             MemoryControl::from_port_value(memory_control),
             [0; SYSTEM_RAM_BYTES],
         );
+        synthetic_machine_with_memory_and_context_and_architectural_state(
+            memory,
+            registers,
+            machine_context,
+            architectural_state,
+        )
+    }
+
+    fn synthetic_machine_with_memory(
+        memory: SmsMemory,
+        registers: Z80Registers,
+    ) -> SmsMachine {
+        synthetic_machine_with_memory_and_context_and_architectural_state(
+            memory,
+            registers,
+            context(),
+            Z80ArchitecturalState::synthetic_zeroed(),
+        )
+    }
+
+    fn synthetic_machine_with_memory_and_context_and_architectural_state(
+        memory: SmsMemory,
+        registers: Z80Registers,
+        machine_context: SmsMachineContext,
+        architectural_state: Z80ArchitecturalState,
+    ) -> SmsMachine {
+        // 1:1 is an explicit synthetic test ratio, not an SMS hardware claim.
+        let ratio = ClockRatio::new(1, 1).unwrap();
+        let clock = ClockDomain::new(ratio, MachineTime::ZERO);
         let vdp = SmsVdp::new(SmsVdpInitialState {
             registers: [0; REGISTER_COUNT],
             vram: Box::new([0; VRAM_BYTES]),
@@ -2054,6 +2080,63 @@ mod tests {
         assert_eq!(machine.bridge().cpu().registers().a, 0x42);
         assert_eq!(machine.bridge().cpu().registers().pc, 2);
         assert_eq!(machine.current_time(), MachineTime::from_ticks(7));
+    }
+
+    #[test]
+    fn sega_mapper_reads_fixed_region_and_all_rom_slots_through_chronos() {
+        const ROM_BANK_BYTES: usize = 0x4000;
+        const ROM_BANK_COUNT: usize = 16;
+        const PROGRAM_ADDRESS: usize = 0x0100;
+
+        for (address, expected) in [
+            (0x03FF_u16, 0x40_u8),
+            (0x0400, 0x45),
+            (0x4000, 0x47),
+            (0x8000, 0x49),
+        ] {
+            let mut rom = vec![0; ROM_BANK_BYTES * ROM_BANK_COUNT];
+            for (bank, bytes) in rom.chunks_exact_mut(ROM_BANK_BYTES).enumerate() {
+                bytes.fill(0x40 + u8::try_from(bank).unwrap());
+            }
+            rom[PROGRAM_ADDRESS..PROGRAM_ADDRESS + 3].copy_from_slice(&[
+                0x3A,
+                address as u8,
+                (address >> 8) as u8,
+            ]);
+
+            let cartridge = Cartridge::new_sega(rom, [5, 7, 9], 0).unwrap();
+            assert_eq!(cartridge.sega_bank(0), Some(5));
+            assert_eq!(cartridge.sega_bank(1), Some(7));
+            assert_eq!(cartridge.sega_bank(2), Some(9));
+
+            let memory = SmsMemory::new(
+                cartridge,
+                MemoryControl::from_port_value(0),
+                [0; SYSTEM_RAM_BYTES],
+            );
+            let mut machine = synthetic_machine_with_memory(
+                memory,
+                Z80Registers {
+                    pc: PROGRAM_ADDRESS as u16,
+                    ..Z80Registers::default()
+                },
+            );
+
+            assert_eq!(run_fixture_instruction(&mut machine), 0x3A);
+            assert_eq!(
+                machine.bridge().cpu().registers().a,
+                expected,
+                "unexpected ROM byte at {address:04X}",
+            );
+            assert_eq!(
+                machine.memory().read(address),
+                BusRead::Driven(expected),
+                "memory map disagreed at {address:04X}",
+            );
+            assert_eq!(machine.bridge().cpu().registers().pc, 0x0103);
+            assert_eq!(machine.current_time(), MachineTime::from_ticks(13));
+            assert!(!machine.bridge().adapter().has_pending_transaction());
+        }
     }
 
     #[test]
