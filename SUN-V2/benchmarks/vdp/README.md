@@ -20,11 +20,14 @@ primary target gate: p95 frame time must be at most 1.25 ms.
 - No ROM or BIOS is loaded or required.
 - No PSG, YM2413, mixer, CPAL, Slint, WGPU, scheduler, or Z80 dependency.
 
-Two paths are measured separately:
+Three paths are measured separately:
 
-1. `indexed`: `SmsVdp::render_mode4_static_frame` (background + sprite
+1. `sprites`: invokes `SmsVdp::render_sprites_scanline` for all 192 lines,
+   isolating sprite SAT evaluation and sprite-layer pixel composition. It does
+   not render the background or allocate a composed full-frame buffer.
+2. `indexed`: `SmsVdp::render_mode4_static_frame` (background + sprite
    evaluation/composition, returning palette-indexed scanlines).
-2. `rgb8`: the same frame path plus `VdpMode4StaticFrame::convert_to_rgb8`.
+3. `rgb8`: the same full-frame path plus `VdpMode4StaticFrame::convert_to_rgb8`.
 
 Each sample renders 16 frames. There are three warm-up batches and 101 measured
 samples per path. The benchmark computes a digest over all output pixels and
@@ -59,7 +62,7 @@ advancement, per-dot or mid-scanline register writes, interrupt scheduling,
 host presentation, or end-to-end gameplay. It must not be reported as full
 emulator FPS.
 
-The indexed and RGB8 paths must be compared separately. A gain in indexed
+The sprite-only, indexed and RGB8 paths must be compared separately. A gain in indexed
 rendering does not establish a gain in RGB conversion or in the integrated
 runtime. Compare runs on the same host, power profile, toolchain, commit, and
 build flags. Retain all three process results and compare the median of their
