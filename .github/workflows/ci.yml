@@ -157,8 +157,8 @@ jobs:
         run: cargo fmt --manifest-path SUN-V2/Cargo.toml --all -- --check
       - name: Clippy SUN V2 workspace on Windows x64
         run: cargo clippy --manifest-path SUN-V2/Cargo.toml --workspace --all-targets --locked --target x86_64-pc-windows-msvc -- -D warnings
-      - name: Test SUN V2 workspace on Windows x64
-        run: cargo test --manifest-path SUN-V2/Cargo.toml --workspace --all-targets --locked --target x86_64-pc-windows-msvc
+      - name: Test SUN V2 workspace unit and integration targets on Windows x64
+        run: cargo test --manifest-path SUN-V2/Cargo.toml --workspace --locked --target x86_64-pc-windows-msvc
       - name: Build SUN V2 release workspace on Windows x64
         run: cargo build --manifest-path SUN-V2/Cargo.toml --release --workspace --locked --target x86_64-pc-windows-msvc
 
