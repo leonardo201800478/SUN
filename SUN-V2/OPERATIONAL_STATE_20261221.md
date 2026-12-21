@@ -81,7 +81,7 @@ PR #1952 HEAD `9f5453df6a82526c51d950333e2ef64416193953`, CI pré-merge #5082654
 - G2: PARTIAL/OPEN.
 - G3: IN PROGRESS; ainda não existe runtime SMS completo.
 - G4–G7: NOT RUN.
-- SMS-MEM-002 permanece OPEN/BLOCKED até identidade/profile, mapper, endereço, boundary, efeito e reversibilidade serem aceitos.
+- A cobertura de leitura ROM/cartucho de SMS-MEM-002 foi integrada pela PR #1954. Mapper/cartridge writes, memory-control, SRAM e BIOS mapping permanecem OPEN/BLOCKED até identidade/profile, mapper/revisão, endereço, boundary, efeito e reversibilidade serem aceitos.
 - SMS-TIME-001 permanece BLOCKED para clock/phase VDP até evidência de phase/epoch/reset e causal ordering.
 - SMS-IRQ-001 e SMS-IO-001 permanecem pendentes; production I/O segue `BlockUnresolved`.
 - Não iniciar E8 (ZEXDOC/ZEXALL/differential formal) antes de fechar E7.
@@ -91,9 +91,9 @@ PR #1952 HEAD `9f5453df6a82526c51d950333e2ef64416193953`, CI pré-merge #5082654
 ## Próximas ações permitidas
 
 1. A cobertura do caminho de leitura ROM/cartucho via Z80/CHRONOS foi integrada na PR #1954. Manter mapper/cartridge writes, memory-control, SRAM e BIOS mapping em `BlockUnresolved` até identidade/profile, mapper/revisão, endereço, boundary, efeito e reversibilidade serem aceitos.
-2. Continuar a investigação documental de phase/epoch/reset VDP; não introduzir clock raster presumido. O dispatch VDP permanece baseado em fronteiras externas.
-3. Definir o contrato de FM antes de criar o crate e seus testes; não presumir estágio analógico a partir do modelo digital PSG.
-4. Auditar e completar o estado arquitetural Z80 (Z80-ARCH-001) com reset/UNKNOWN explicitamente separados, sem alterar timing/opcodes nesta unidade.
+2. **Z80-ARCH-001:** auditar e completar o estado arquitetural (F/AF, bancos alternativos, IX/IY, I/R, IFF1/IFF2, IM, HALT e EI delay), separando estado definido por RESET, UNKNOWN físico e escolhas determinísticas do perfil SUN. Não alterar timing/opcodes nesta unidade; WZ/Q só entram com evidência e necessidade.
+3. Continuar a investigação documental de phase/epoch/reset VDP; não introduzir clock raster presumido. O dispatch VDP permanece baseado em fronteiras externas.
+4. Definir o contrato de FM antes de criar o crate e seus testes; não presumir estágio analógico a partir do modelo digital PSG.
 5. Priorizar a composição jogável somente quando memória, IRQ, I/O e vídeo tiverem contratos aceitos.
 
 ## Referências normativas e técnicas
