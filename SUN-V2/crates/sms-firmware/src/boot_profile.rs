@@ -56,6 +56,7 @@ pub enum BootProfileError {
     EmptyProfileId,
     EmptyEvidenceReference,
     FirmwarelessProfileHasFirmwareAllowlist,
+    MarkIIIProfileCannotRequireFirmware,
 }
 
 impl fmt::Display for BootProfileError {
@@ -100,6 +101,11 @@ impl BootProfile {
         }
         if evidence_reference.trim().is_empty() {
             return Err(BootProfileError::EmptyEvidenceReference);
+        }
+        if model == ProfileEvidence::Known(SmsPhysicalModel::MarkIII)
+            && firmware_presence == FirmwarePresence::Required
+        {
+            return Err(BootProfileError::MarkIIIProfileCannotRequireFirmware);
         }
         if firmware_presence == FirmwarePresence::Absent && !accepted_firmware_ids.is_empty() {
             return Err(BootProfileError::FirmwarelessProfileHasFirmwareAllowlist);
@@ -237,7 +243,8 @@ pub fn resolve_boot_plan(
                 return blocked(BootBlockReason::RequiredFirmwareAllowlistEmpty);
             }
 
-            if image.descriptor().model() != SmsFirmwareModel::MasterSystem
+            if !matches!(profile.model, ProfileEvidence::Known(SmsPhysicalModel::MasterSystem))
+                || image.descriptor().model() != SmsFirmwareModel::MasterSystem
                 || !profile
                     .accepted_firmware_ids
                     .contains(&image.descriptor().id())
@@ -485,6 +492,25 @@ mod tests {
             BootPlan::ExplicitCompatibilityDirectBoot {
                 profile_id: "synthetic.sms.profile",
             }
+        );
+    }
+
+    #[test]
+    fn mark_iii_profile_cannot_require_native_firmware() {
+        assert_eq!(
+            BootProfile::new(
+                "synthetic.mark-iii.profile",
+                ProfileAcceptance::Accepted,
+                ProfileEvidence::Known(SmsPhysicalModel::MarkIII),
+                ProfileEvidence::Unknown,
+                ProfileEvidence::Unknown,
+                ProfileEvidence::Unknown,
+                FirmwarePresence::Required,
+                vec!["synthetic.sms.firmware"],
+                "synthetic unit-test evidence",
+            )
+            .unwrap_err(),
+            BootProfileError::MarkIIIProfileCannotRequireFirmware
         );
     }
 
