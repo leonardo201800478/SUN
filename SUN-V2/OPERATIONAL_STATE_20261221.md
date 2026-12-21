@@ -2,6 +2,7 @@
 
 **Data:** 21/12/2026
 **Repositório:** `leonardo201800478/SUN`
+**Main HEAD após PR #1954:** `1575bd16118a9fd7e814f677a8241f120de74c54`
 **Runtime baseline (último merge funcional):** `ce683394acbb908a0e53d7742a6b01200a915e58`
 **Firmware catalogue baseline (PR #1951):** `29a878d651d3764cfbcc77fef39bc822302f6219`
 
@@ -16,8 +17,13 @@
 | #1942 | `885b979483d407f331cda0be6f0f01b787a0dd7b` | contrato fail-closed de BOOT-PROFILE-001, identidade exata de firmware e compatibilidade por perfil |
 | #1943 | `ce683394acbb908a0e53d7742a6b01200a915e58` | catálogo de identidades BIOS protótipo M404/v1.0, somente metadados e fingerprints |
 | #1951 | `29a878d651d3764cfbcc77fef39bc822302f6219` | 12 hashes MesenCE + M404 adicional; Store Display isolado como hardware dedicado; scanner e testes sintéticos; correção de classificação CI para SMS firmware |
+| #1952 | `7602c7d24a90184bb16c396116736a4aebea32ea` | documentação operacional da sessão de firmware SMS |
+| #1953 | `a326026b915ee1bc6cd09b9f496b8a9cb8009584` | correção da referência ao baseline do catálogo |
+| #1954 | `1575bd16118a9fd7e814f677a8241f120de74c54` | cobertura integrada de leitura ROM/cartucho via Z80/CHRONOS, com bancos iniciais sintéticos explícitos; somente testes |
 
 CI pós-merge #15497 / run `50730168527`: **SUCCESS** no SHA `1d33029260009c9bc9d18d348edf5088fae55a5c`. PR #1951 HEAD `e6cac995b60630198dc7b1d96575f1cc01a056da`, CI pré-merge #50825654477: **SUCCESS**, 7 PASS e 10 SKIPPED; merge SHA `29a878d651d3764cfbcc77fef39bc822302f6219`, CI pós-merge #50826073594: **SUCCESS**, 7 PASS e 10 SKIPPED. Ambos sem falhas. SKIPPED não é PASS. PR #1942 HEAD `230eae9d9ab73f16ef5edc9908061ce561ba575b`, CI #50792217447: 6 PASS, 11 SKIPPED; merge SHA `885b979483d407f331cda0be6f0f01b787a0dd7b`, CI pós-merge #50798937387: 7 PASS, 10 SKIPPED. PR #1943 HEAD `2e401b3f9530a7779b5d153cb760d5fbb66e1959`, CI #50817712480: 7 PASS, 10 SKIPPED; merge SHA `ce683394acbb908a0e53d7742a6b01200a915e58`, CI pós-merge #50819053634: 7 PASS, 10 SKIPPED, zero failures/pending. SKIPPED não é PASS.
+
+PR #1952 HEAD `9f5453df6a82526c51d950333e2ef64416193953`, CI pré-merge #50826540671 **SUCCESS**; merge SHA `7602c7d24a90184bb16c396116736a4aebea32ea`, CI pós-merge #50826801179 **SUCCESS**. PR #1953 HEAD `49129cdc0e156e666e55f50e9f44712a4f4d63c3`, CI pré-merge #50827053811 **SUCCESS**; merge SHA `a326026b915ee1bc6cd09b9f496b8a9cb8009584`, CI pós-merge #50827289835 **SUCCESS**. PR #1954 HEAD `8dcecdca8148718679464f170a354f5d9a197488`, CI pré-merge #50836936642 **SUCCESS**; merge SHA `1575bd16118a9fd7e814f677a8241f120de74c54`, CI pós-merge #50837447345 **SUCCESS**. Na #1954, fmt/Clippy/testes direcionados e quality aggregate passaram; workspace completo, Release e jobs não relacionados ficaram SKIPPED. SKIPPED não é PASS.
 
 ## Firmware-first boot — estado integrado
 
@@ -40,6 +46,7 @@ CI pós-merge #15497 / run `50730168527`: **SUCCESS** no SHA `1d33029260009c9bc9
 ### FACT
 
 - `SmsMachine` compõe CHRONOS/Z80, memória SMS, VDP e PSG.
+- PR #1954 comprova, por teste sintético integrado, leituras de ROM via `LD A,(nn)` no stepping Z80/CHRONOS: região fixa `0000–03FF` e slots `0400–3FFF`, `4000–7FFF`, `8000–BFFF`, com mapper inicial explícito `[5, 7, 9]`. A fixture usa ROM sintética de 256 KiB e clock 1:1 declarado como sintético; não é evidência de reset físico nem de compatibilidade de jogo.
 - `SmsSoftwareProfile::SMS1_NTSC_JAPAN` é identidade de software/mercado/região de vídeo; não identifica placa, ASIC, revisão física ou BIOS.
 - `SmsRomHeader` inspeciona cabeçalhos TMR SEGA em modo read-only. Não infere mapper, clock, reset ou hardware físico.
 - `SmsVdpRasterCursor` e `SmsVdpLineBoundary` aceitam identidade owner/id/generation e timestamp fornecidos externamente. O dispatch exige que CHRONOS selecione a fronteira exata.
@@ -69,12 +76,13 @@ CI pós-merge #15497 / run `50730168527`: **SUCCESS** no SHA `1d33029260009c9bc9
 
 ## Gates e restrições
 
+- A08-6 ledger/publication foi integrada pela PR #1907; A08-7 permanece DEFERRED, dependente do contrato BUS-A06/G5.
 - G0: PASS conforme baseline vigente.
 - G1: DEFERRED até runtime SMS executável.
 - G2: PARTIAL/OPEN.
 - G3: IN PROGRESS; ainda não existe runtime SMS completo.
 - G4–G7: NOT RUN.
-- SMS-MEM-002 permanece OPEN/BLOCKED até identidade/profile, mapper, endereço, boundary, efeito e reversibilidade serem aceitos.
+- A cobertura de leitura ROM/cartucho de SMS-MEM-002 foi integrada pela PR #1954. Mapper/cartridge writes, memory-control, SRAM e BIOS mapping permanecem OPEN/BLOCKED até identidade/profile, mapper/revisão, endereço, boundary, efeito e reversibilidade serem aceitos.
 - SMS-TIME-001 permanece BLOCKED para clock/phase VDP até evidência de phase/epoch/reset e causal ordering.
 - SMS-IRQ-001 e SMS-IO-001 permanecem pendentes; production I/O segue `BlockUnresolved`.
 - Não iniciar E8 (ZEXDOC/ZEXALL/differential formal) antes de fechar E7.
@@ -83,10 +91,11 @@ CI pós-merge #15497 / run `50730168527`: **SUCCESS** no SHA `1d33029260009c9bc9
 
 ## Próximas ações permitidas
 
-1. Fechar a evidência de SMS-MEM-002 sem habilitar mapper writes enquanto reversibilidade/profile permanecerem UNKNOWN.
-2. Continuar a investigação documental de phase/epoch/reset VDP; não introduzir clock raster presumido.
-3. Definir o contrato de FM antes de criar o crate e seus testes.
-4. Priorizar a composição jogável somente quando memória, IRQ, I/O e vídeo tiverem contratos aceitos.
+1. A cobertura do caminho de leitura ROM/cartucho via Z80/CHRONOS foi integrada na PR #1954. Manter mapper/cartridge writes, memory-control, SRAM e BIOS mapping em `BlockUnresolved` até identidade/profile, mapper/revisão, endereço, boundary, efeito e reversibilidade serem aceitos.
+2. **Z80-ARCH-001:** auditar e completar o estado arquitetural (F/AF, bancos alternativos, IX/IY, I/R, IFF1/IFF2, IM, HALT e EI delay), separando estado definido por RESET, UNKNOWN físico e escolhas determinísticas do perfil SUN. Não alterar timing/opcodes nesta unidade; WZ/Q só entram com evidência e necessidade.
+3. Continuar a investigação documental de phase/epoch/reset VDP; não introduzir clock raster presumido. O dispatch VDP permanece baseado em fronteiras externas.
+4. Definir o contrato de FM antes de criar o crate e seus testes; não presumir estágio analógico a partir do modelo digital PSG.
+5. Priorizar a composição jogável somente quando memória, IRQ, I/O e vídeo tiverem contratos aceitos.
 
 ## Referências normativas e técnicas
 
