@@ -8693,6 +8693,13 @@ mod tests {
 
             assert_eq!(Z80::restore(snapshot), Err(Z80Error::InvalidSnapshot));
         }
+
+        let mut future_snapshot = Z80::new(Z80Registers::default()).snapshot();
+        future_snapshot.version = Z80_SNAPSHOT_VERSION + 1;
+        assert_eq!(
+            Z80::restore(future_snapshot),
+            Err(Z80Error::InvalidSnapshot)
+        );
     }
 
     #[test]
