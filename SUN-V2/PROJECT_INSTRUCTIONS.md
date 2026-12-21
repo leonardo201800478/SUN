@@ -805,7 +805,7 @@ G0 PASS; G1 ROM/gameplay DEFERRED até runtime SMS executável; G2 PARTIAL/OPEN;
 
 ## Estado de implementação — atualização 21/12/2026 (após PR #1954)
 
-- Main HEAD: `1575bd16118a9fd7e814f677a8241f120de74c54`; runtime baseline funcional: `ce683394acbb908a0e53d7742a6b01200a915e58`.
+- Último merge com alteração de runtime após PR #1954: `1575bd16118a9fd7e814f677a8241f120de74c54`; PR #1955 foi documental e atualizou a base main para `404971dbabf006d7c77c38125fb1add0cce68c12`. Runtime baseline funcional: `ce683394acbb908a0e53d7742a6b01200a915e58`.
 - PRs #1951–#1953 concluíram catálogo de firmware e documentação associada; PR #1954 integrou teste de leitura de ROM/cartucho via Z80/CHRONOS.
 - PR #1954 cobre a região fixa `0000–03FF` e os três slots ROM com bancos sintéticos explícitos `[5, 7, 9]`; não alterou comportamento de produção, mapper writes ou reset.
 - CI pré-merge #50836936642 e pós-merge #50837447345 SUCCESS nos SHAs correspondentes. fmt, Clippy `-D warnings`, testes direcionados e quality aggregate PASS. Jobs não aplicáveis permaneceram SKIPPED, não PASS.
