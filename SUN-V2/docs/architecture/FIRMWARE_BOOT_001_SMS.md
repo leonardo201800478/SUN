@@ -40,7 +40,7 @@ This decision supersedes any older V1-era or exploratory text that says an unide
 - If the selected hardware profile contains BIOS/OS-ROM, the firmware image is mapped as system firmware and the Z80 begins at the reset entry defined by the accepted hardware/firmware contract.
 - If the selected hardware profile has no BIOS ROM, the Z80 and media-selection hardware follow the native BIOS-less reset path for that model/revision. Do not fabricate a firmware image or label this real hardware path as compatibility direct boot.
 - When present, the BIOS executes through the normal Z80, CHRONOS, bus, memory, VDP, PSG and I/O paths. There is no BIOS HLE and no host-side shortcut that decides which game to launch.
-- When a cartridge is present, the BIOS performs its own slot/header/checksum/region checks and transfers control only according to the behavior of that BIOS revision.
+- When a cartridge is present, the BIOS performs only the checks implemented by that exact revision (for example, slot presence, signature/header, checksum or region validation where applicable) and transfers control only according to its observed behavior.
 - When no cartridge is present, the BIOS continues its own native no-media path. If that firmware contains an internal game, the game is reached by executing the firmware's own code and memory mapping. Otherwise, preserve its actual screen, wait, error or other behavior.
 - Firmware and cartridge remain distinct assets and distinct address-space roles throughout the session.
 
