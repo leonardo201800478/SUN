@@ -1,0 +1,96 @@
+//! Host-side immutable cartridge image loading.
+//!
+//! File access occurs only through explicit load calls before machine start.
+//! The emulation read path consumes the owned bytes and never touches storage.
+
+use core::fmt;
+use sha2::{Digest, Sha256};
+use std::fs;
+use std::io;
+use std::path::Path;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CartridgeImageError {
+    EmptyImage,
+}
+impl fmt::Display for CartridgeImageError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+impl std::error::Error for CartridgeImageError {}
+
+#[derive(Debug)]
+pub enum CartridgeImageLoadError {
+    Io(io::Error),
+    Invalid(CartridgeImageError),
+}
+impl fmt::Display for CartridgeImageLoadError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Io(error) => write!(f, "could not load cartridge image: {error}"),
+            Self::Invalid(error) => write!(f, "invalid cartridge image: {error}"),
+        }
+    }
+}
+impl std::error::Error for CartridgeImageLoadError {}
+
+/// A complete cartridge file owned by the SUN process and immutable after load.
+#[derive(Debug)]
+pub struct CartridgeImage {
+    bytes: Box<[u8]>,
+    sha256: [u8; 32],
+}
+impl CartridgeImage {
+    /// Take ownership of bytes and calculate their SHA-256 identity.
+    pub fn from_bytes(bytes: Vec<u8>) -> Result<Self, CartridgeImageError> {
+        if bytes.is_empty() {
+            return Err(CartridgeImageError::EmptyImage);
+        }
+        let sha256: [u8; 32] = Sha256::digest(&bytes).into();
+        Ok(Self { bytes: bytes.into_boxed_slice(), sha256 })
+    }
+
+    /// Read a complete file into process-owned memory. This is a host lifecycle
+    /// operation and must be called before emulated execution begins.
+    pub fn read_file(path: impl AsRef<Path>) -> Result<Self, CartridgeImageLoadError> {
+        let bytes = fs::read(path).map_err(CartridgeImageLoadError::Io)?;
+        Self::from_bytes(bytes).map_err(CartridgeImageLoadError::Invalid)
+    }
+
+    /// Borrow the immutable bytes without copying.
+    pub fn as_bytes(&self) -> &[u8] { &self.bytes }
+
+    /// Return the content identity calculated from the owned bytes.
+    pub const fn sha256(&self) -> &[u8; 32] { &self.sha256 }
+
+    /// Return the SHA-256 as lowercase hexadecimal.
+    pub fn sha256_hex(&self) -> String {
+        const HEX: &[u8; 16] = b"0123456789abcdef";
+        let mut output = String::with_capacity(64);
+        for byte in self.sha256 {
+            output.push(char::from(HEX[usize::from(byte >> 4)]));
+            output.push(char::from(HEX[usize::from(byte & 0x0f)]));
+        }
+        output
+    }
+
+    pub(crate) fn into_parts(self) -> (Box<[u8]>, [u8; 32]) {
+        (self.bytes, self.sha256)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn owns_exact_bytes_and_known_sha256() {
+        let image = CartridgeImage::from_bytes(b"abc".to_vec()).unwrap();
+        assert_eq!(image.as_bytes(), b"abc");
+        assert_eq!(image.sha256_hex(), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    }
+    #[test]
+    fn rejects_empty_images() {
+        assert_eq!(CartridgeImage::from_bytes(Vec::new()).err(), Some(CartridgeImageError::EmptyImage));
+    }
+}
