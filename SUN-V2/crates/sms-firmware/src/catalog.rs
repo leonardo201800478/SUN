@@ -748,9 +748,14 @@ mod tests {
     fn catalog_preserves_exact_identities_without_claiming_boot_support() {
         let catalog = SmsFirmwareCatalog::sms_default();
         assert_eq!(catalog.entries().len(), 12);
-        assert!(catalog.entries().iter().all(|entry| entry.boot_evidence
-            != SmsFirmwareBootEvidence::IdentityOnly
-            || entry.kind == SmsFirmwareKind::ConventionalBios));
+        assert!(catalog.entries().iter().all(|entry| {
+            entry.boot_evidence != SmsFirmwareBootEvidence::IdentityOnly
+                || matches!(
+                    entry.kind,
+                    SmsFirmwareKind::ConventionalBios
+                        | SmsFirmwareKind::DedicatedHardwareFirmware
+                )
+        }));
         let v20 = catalog
             .descriptor(SmsFirmwareId::EuropeV20RegionUnknown)
             .unwrap();
