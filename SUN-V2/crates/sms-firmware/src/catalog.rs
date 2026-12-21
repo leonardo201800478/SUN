@@ -946,6 +946,11 @@ mod tests {
         fs::write(dir.0.join("00-small"), [0_u8; 12]).unwrap();
         fs::write(dir.0.join("10-renamed-without-extension"), [0xA5_u8; BIOS_8K]).unwrap();
         fs::write(dir.0.join("20-arbitrary-name.data"), [0x5A_u8; BIOS_16K]).unwrap();
+        fs::write(
+            dir.0.join("30-unidentified-firmware.rom"),
+            [0x3C_u8; FIRMWARE_128K],
+        )
+        .unwrap();
         let result = SmsFirmwareCatalog::sms_default()
             .scan_directory(&dir.0)
             .unwrap();
@@ -956,6 +961,9 @@ mod tests {
         assert_eq!(result[2].size_bytes, BIOS_16K as u64);
         assert_eq!(result[2].status, SmsFirmwareScanStatus::UnknownContent);
         assert!(result[2].sha256.is_some());
+        assert_eq!(result[3].size_bytes, FIRMWARE_128K as u64);
+        assert_eq!(result[3].status, SmsFirmwareScanStatus::UnknownContent);
+        assert!(result[3].sha256.is_some());
     }
 
     #[test]
