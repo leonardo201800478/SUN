@@ -484,6 +484,27 @@ mod tests {
     }
 
     #[test]
+    fn linear_file_loader_reads_into_owned_memory_and_records_identity() {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        let path = std::env::temp_dir().join(format!(
+            "sun-sms-cartridge-{}-{}.rom",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        std::fs::write(&path, b"abc").unwrap();
+        let cartridge = Cartridge::new_linear_from_file(&path).unwrap();
+        std::fs::remove_file(&path).unwrap();
+
+        assert_eq!(cartridge.rom_len(), 3);
+        assert_eq!(
+            cartridge.rom_sha256_hex(),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+        assert_eq!(cartridge.read(0), Some(b'a'));
+    }
+
+    #[test]
     fn linear_cartridge_maps_only_its_present_bytes() {
         let memory = enabled_memory(Cartridge::new_linear(vec![0x11; 0x4000]).unwrap());
         assert_eq!(memory.read(0x0000), BusRead::Driven(0x11));
