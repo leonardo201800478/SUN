@@ -148,7 +148,8 @@ impl BootProfile {
         if evidence_reference.trim().is_empty() {
             return Err(BootProfileError::EmptyEvidenceReference);
         }
-        if matches!(board_revision, ProfileEvidence::Known(revision) if revision.trim().is_empty()) {
+        if matches!(board_revision, ProfileEvidence::Known(revision) if revision.trim().is_empty())
+        {
             return Err(BootProfileError::EmptyBoardRevision);
         }
         if model == ProfileEvidence::Known(SmsPhysicalModel::MarkIII)
@@ -584,12 +585,14 @@ mod tests {
             ProfileAcceptance::Accepted,
             MASTER_SYSTEM,
             FirmwarePresence::Required,
-            vec![AcceptedFirmwareIdentity::new(
-                "synthetic.sms.firmware",
-                image.descriptor().expected_size(),
-                [0xA5; 32],
-            )
-            .unwrap()],
+            vec![
+                AcceptedFirmwareIdentity::new(
+                    "synthetic.sms.firmware",
+                    image.descriptor().expected_size(),
+                    [0xA5; 32],
+                )
+                .unwrap(),
+            ],
         );
 
         assert_eq!(
@@ -608,12 +611,14 @@ mod tests {
             ProfileAcceptance::Accepted,
             MASTER_SYSTEM,
             FirmwarePresence::Required,
-            vec![AcceptedFirmwareIdentity::new(
-                "synthetic.sms.firmware",
-                image.descriptor().expected_size() + 1,
-                *image.descriptor().expected_sha256(),
-            )
-            .unwrap()],
+            vec![
+                AcceptedFirmwareIdentity::new(
+                    "synthetic.sms.firmware",
+                    image.descriptor().expected_size() + 1,
+                    *image.descriptor().expected_sha256(),
+                )
+                .unwrap(),
+            ],
         );
 
         assert_eq!(
