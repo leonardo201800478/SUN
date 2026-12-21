@@ -36,6 +36,7 @@ def is_ci_path(path: str) -> bool:
     normalized = path.replace("\\", "/").lower()
     return (
         normalized.startswith(".github/workflows/")
+        or normalized.startswith(".github/actions/")
         or normalized.startswith(".github/scripts/")
         or normalized.startswith(".actionlint")
     )
