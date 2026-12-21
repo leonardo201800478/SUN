@@ -4075,6 +4075,11 @@ mod tests {
         assert_eq!(machine.vdp().address(), 0);
         assert_eq!(machine.psg().input_divider_phase(), 0);
         assert_eq!(machine.memory().memory_control().port_value(), 0);
+
+        let state = machine.bridge().cpu().architectural_state();
+        assert_eq!(state.wz, None);
+        assert_eq!(state.q, None);
+        assert_eq!(state.q_previous, None);
     }
     #[test]
     fn composition_preserves_explicit_z80_architectural_state() {
