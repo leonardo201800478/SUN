@@ -632,4 +632,135 @@ mod tests {
         );
         assert_eq!(vdp.snapshot(), before);
     }
+
+    fn reference_background_scanline(
+        vdp: &SmsVdp,
+        scanline: u16,
+        latched_vertical_scroll: u8,
+    ) -> VdpBackgroundScanline {
+        let r0 = vdp.registers[0];
+        let mut output = VdpBackgroundScanline {
+            palette_indices: [16 + (vdp.registers[7] & 0x0F); VDP_SCANLINE_WIDTH],
+            priority: [false; VDP_SCANLINE_WIDTH],
+            backdrop: [true; VDP_SCANLINE_WIDTH],
+        };
+        if vdp.registers[1] & 0x40 == 0 {
+            return output;
+        }
+
+        let left_column_blank = r0 & 0x20 != 0;
+        let horizontal_scroll = if r0 & 0x40 != 0 && scanline < 16 {
+            0
+        } else {
+            vdp.registers[8]
+        };
+        let name_table_base =
+            u16::from(vdp.registers[2] & super::SMS1_MODE4_NAME_TABLE_BASE_MASK) << 10;
+
+        for x in 0..VDP_SCANLINE_WIDTH {
+            if left_column_blank && x < 8 {
+                continue;
+            }
+            let source_x = (x as u16).wrapping_sub(u16::from(horizontal_scroll)) & 0x00FF;
+            let effective_vertical_scroll = if r0 & 0x80 != 0 && x >= 192 {
+                0
+            } else {
+                latched_vertical_scroll
+            };
+            let source_y = (scanline + u16::from(effective_vertical_scroll)) % 224;
+            let tile_row = source_y / 8;
+            let tile_column = source_x / 8;
+            let masked_tile_row = if vdp.registers[2] & 0x01 == 0 {
+                tile_row & 0x0F
+            } else {
+                tile_row
+            };
+            let name_address = (name_table_base + masked_tile_row * 64 + tile_column * 2)
+                & crate::VRAM_ADDRESS_MASK;
+            let name_word = u16::from_le_bytes([
+                vdp.vram[name_address as usize],
+                vdp.vram[((name_address + 1) & crate::VRAM_ADDRESS_MASK) as usize],
+            ]);
+            let tile_index = name_word & 0x01FF;
+            let tile_pixel_x = (source_x & 0x07) as u8;
+            let tile_pixel_y = (source_y & 0x07) as u8;
+            let pattern_x = if name_word & 0x0200 != 0 {
+                7 - tile_pixel_x
+            } else {
+                tile_pixel_x
+            };
+            let pattern_y = if name_word & 0x0400 != 0 {
+                7 - tile_pixel_y
+            } else {
+                tile_pixel_y
+            };
+            let mut color = 0u8;
+            for plane in 0..4u8 {
+                let raw_pattern_address =
+                    (tile_index << 5) | (u16::from(pattern_y) << 2) | u16::from(plane);
+                let address_mask = if plane < 2 {
+                    (u16::from(vdp.registers[3]) << 6) | 0x003F
+                } else {
+                    (u16::from(vdp.registers[4] & 0x07) << 11) | 0x07FF
+                };
+                let pattern_address =
+                    raw_pattern_address & address_mask & crate::VRAM_ADDRESS_MASK;
+                let bit = (vdp.vram[pattern_address as usize] >> (7 - pattern_x)) & 1;
+                color |= bit << plane;
+            }
+            let palette_base = if name_word & 0x0800 != 0 { 16 } else { 0 };
+            output.palette_indices[x] = palette_base + color;
+            output.priority[x] = name_word & 0x1000 != 0;
+            output.backdrop[x] = false;
+        }
+        output
+    }
+
+    #[test]
+    fn cached_tile_fetch_matches_reference_pixel_renderer_for_varied_vram_and_scroll() {
+        for case in 0..12u32 {
+            let mut state = initial_state();
+            state.registers[0] = 0x06
+                | if case & 1 == 0 { 0x20 } else { 0 }
+                | if case & 2 == 0 { 0x40 } else { 0 }
+                | if case & 4 == 0 { 0x80 } else { 0 };
+            state.registers[1] = 0x40;
+            state.registers[2] = (case.wrapping_mul(37) as u8) | 0x01;
+            state.registers[3] = case.wrapping_mul(19) as u8;
+            state.registers[4] = case.wrapping_mul(11) as u8 & 0x07;
+            state.registers[7] = case as u8 & 0x0F;
+            state.registers[8] = if state.registers[0] & 0x20 != 0 {
+                case.wrapping_mul(23) as u8
+            } else {
+                0
+            };
+
+            let mut value = 0x9E37_79B9u32 ^ case;
+            for byte in state.vram.iter_mut() {
+                value ^= value << 13;
+                value ^= value >> 17;
+                value ^= value << 5;
+                *byte = value as u8;
+            }
+
+            let vdp = SmsVdp::new(state).unwrap();
+            for &scanline in &[0u16, 1, 15, 16, 63, 127, 191] {
+                for &scroll in &[0u8, 1, 7, 15, 127, 255] {
+                    let actual = vdp
+                        .render_background_scanline(
+                            scanline,
+                            DisplayHeight::Lines192,
+                            scroll,
+                        )
+                        .unwrap();
+                    let expected = reference_background_scanline(&vdp, scanline, scroll);
+                    assert_eq!(
+                        actual, expected,
+                        "cached renderer mismatch: case={case}, scanline={scanline}, scroll={scroll}"
+                    );
+                }
+            }
+        }
+    }
+
 }
