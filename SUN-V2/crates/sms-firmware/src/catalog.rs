@@ -770,6 +770,67 @@ mod tests {
     fn catalog_preserves_exact_identities_without_claiming_boot_support() {
         let catalog = SmsFirmwareCatalog::sms_default();
         assert_eq!(catalog.entries().len(), 13);
+
+        let reference_hashes = [
+            (
+                SmsFirmwareId::ExportUsEuV13,
+                "477617917a12a30f9f43844909dc2de6e6a617430f5c9a36306c86414a670d50",
+            ),
+            (
+                SmsFirmwareId::EuropeV20RegionUnknown,
+                "1eb16fc06ceaf05651d7cfd69d1713e6ddccc4349a511f6fd17e037d71f9d85b",
+            ),
+            (
+                SmsFirmwareId::JapanV21,
+                "67846e26764bd862f19179294347f7353a4166b62ac4198a5ec32933b7da486e",
+            ),
+            (
+                SmsFirmwareId::PrototypeV10,
+                "cb01de3464797a77b52e82f5f9b05398540df8c1151d31128d49584028589062",
+            ),
+            (
+                SmsFirmwareId::StoreDisplayUnitUsa,
+                "6f4e6de10f1d07bda695c629c67457bb0248eeb8ffa0c61a2742b8529274de30",
+            ),
+            (
+                SmsFirmwareId::AlexKiddUsEuBrazil1990,
+                "0c08e17b0ecc3967e1094f12841fdc97fdcbbf986e3bf9a06b35b69e7d95e4cd",
+            ),
+            (
+                SmsFirmwareId::HangOnUsEuV34,
+                "1a73bc6e1a9973b98432774a1480b3ac1259027a97590d5e67d52745159abbbc",
+            ),
+            (
+                SmsFirmwareId::HangOnSafariHuntUsEuBrazilV24,
+                "e9eb04ec80ded8658f765c4eca75cdbe23cbc7d8fed73f9c3db7a868dbf649ff",
+            ),
+            (
+                SmsFirmwareId::MissileDefense3dUsEuV44,
+                "13c0639cc037167f53e6151dbdea013758c3d09a76b064a894bf15c39c0a3897",
+            ),
+            (
+                SmsFirmwareId::Unclassified128KiBFirmwareVariant,
+                "aaf39841be10f9cd6908a95a7451c3a0c8ac77125eb412b7a41cad260c888ab5",
+            ),
+            (
+                SmsFirmwareId::SamsungGamBoyIiKoreaAlexKidd,
+                "57abf3c00c82a8e042ebeb2bfe412adac9ba005e9009845236390de3ee645248",
+            ),
+            (
+                SmsFirmwareId::SonicEurope,
+                "c51ec80b7a609c5ee3d203ceee2b602ae4dfb4479caf15dc1d030c40c0364e93",
+            ),
+        ];
+        for (id, expected_sha256) in reference_hashes {
+            assert_eq!(
+                catalog
+                    .descriptor(id)
+                    .unwrap()
+                    .descriptor
+                    .expected_sha256(),
+                &decode_sha256(expected_sha256)
+            );
+        }
         assert!(catalog.entries().iter().all(|entry| {
             entry.boot_evidence != SmsFirmwareBootEvidence::IdentityOnly
                 || entry.kind != SmsFirmwareKind::BuiltInGameFirmware
