@@ -1,7 +1,8 @@
 # VDP-SMS1-001 — SMS1 VDP implementation status and acceptance boundaries
 
 **Target:** SMS1 / Sega 315-5124, first software profile SMS1 NTSC Japan
-**Original PR branch base:** 0cda9eb2a6893a733945e88dda8d79debb255748  
+**Original PR branch base:** 0cda9eb2a6893a733945e88dda8d79debb255748
+
 **Latest main audited on 21/12/2026:** f91e10c75a62fa88eb5c32029a9ff246b7b52cd1 (merge PR #1960)
 **Architecture:** R5 / Model F approved; initial execution is serial and CHRONOS-owned
 **Status:** **PARTIALLY IMPLEMENTED — NOT COMPLETE / NOT GAMEPLAY-READY**
