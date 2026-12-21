@@ -2,8 +2,8 @@ use std::hint::black_box;
 use std::time::Instant;
 
 use sun_sms_vdp::{
-    CRAM_BYTES, SmsVdp, SmsVdpInitialState, VDP_MODE4_STATIC_FRAME_LINES, VRAM_BYTES,
-    VdpMode4StaticFrame, VdpRgbStaticFrame,
+    CRAM_BYTES, DisplayHeight, SmsVdp, SmsVdpInitialState, VDP_MODE4_STATIC_FRAME_LINES,
+    VdpMode4StaticFrame, VdpRgbStaticFrame, VdpSpriteScanline, VRAM_BYTES,
 };
 
 const FRAMES_PER_SAMPLE: usize = 16;
