@@ -33,6 +33,7 @@ pub enum SmsFirmwareId {
     SamsungGamBoyIiKoreaAlexKidd,
     SonicEurope,
     StoreDisplayUnitUsa,
+    Unclassified128KiBFirmwareVariant,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -40,6 +41,7 @@ pub enum SmsFirmwareKind {
     ConventionalBios,
     BuiltInGameFirmware,
     DedicatedHardwareFirmware,
+    UnclassifiedFirmware,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -50,6 +52,7 @@ pub enum SmsFirmwareConsoleVariant {
     SamsungGamBoyIi,
     Prototype,
     StoreDisplayUnit,
+    Unknown,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -480,6 +483,25 @@ impl SmsFirmwareCatalog {
                     "No accepted evidence for mapping this firmware to the standard SMS memory model",
                 ],
             ),
+            entry!(
+                Id::Unclassified128KiBFirmwareVariant,
+                "sms-128k-firmware-variant-unclassified",
+                "Master System 128 KiB firmware variant (identity unresolved)",
+                Market::Unknown,
+                "UNKNOWN",
+                Game::Unknown,
+                FIRMWARE_128K,
+                "aaf39841be10f9cd6908a95a7451c3a0c8ac77125eb412b7a41cad260c888ab5",
+                None,
+                Kind::UnclassifiedFirmware,
+                Console::Unknown,
+                Mapping::Unresolved,
+                Boot::IdentityOnly,
+                &[
+                    "MesenCE FirmwareTypeExtensions.cs at pinned revision b9fa69ddc6d0: 128 KiB SMS boot-ROM hash allowlist",
+                    "Source provides size and SHA-256 only; firmware name, built-in content, market and hardware mapping remain UNKNOWN",
+                ],
+            ),
         ];
         Self { entries }
     }
@@ -747,7 +769,7 @@ mod tests {
     #[test]
     fn catalog_preserves_exact_identities_without_claiming_boot_support() {
         let catalog = SmsFirmwareCatalog::sms_default();
-        assert_eq!(catalog.entries().len(), 12);
+        assert_eq!(catalog.entries().len(), 13);
         assert!(catalog.entries().iter().all(|entry| {
             entry.boot_evidence != SmsFirmwareBootEvidence::IdentityOnly
                 || matches!(
@@ -822,12 +844,34 @@ mod tests {
             store_display.boot_evidence,
             SmsFirmwareBootEvidence::IdentityOnly
         );
+        assert!(catalog
+            .entries()
+            .iter()
+            .all(|entry| entry.descriptor.expected_sha256().len() == 32));
         assert!(catalog.entries().iter().all(|entry| {
-            entry.descriptor.expected_sha256().len() == 32
-                && entry.crc32.is_some()
-                && entry.sha1.is_some()
-                && entry.md5.is_some()
+            entry.id == SmsFirmwareId::Unclassified128KiBFirmwareVariant
+                || (entry.crc32.is_some() && entry.sha1.is_some() && entry.md5.is_some())
         }));
+        let unclassified = catalog
+            .descriptor(SmsFirmwareId::Unclassified128KiBFirmwareVariant)
+            .unwrap();
+        assert_eq!(unclassified.descriptor.expected_size(), FIRMWARE_128K);
+        assert_eq!(
+            unclassified.descriptor.expected_sha256(),
+            &decode_sha256("aaf39841be10f9cd6908a95a7451c3a0c8ac77125eb412b7a41cad260c888ab5")
+        );
+        assert_eq!(unclassified.descriptor.market(), FirmwareMarket::Unknown);
+        assert_eq!(unclassified.descriptor.built_in_content(), BuiltInContent::Unknown);
+        assert_eq!(unclassified.crc32, None);
+        assert_eq!(unclassified.sha1, None);
+        assert_eq!(unclassified.md5, None);
+        assert_eq!(unclassified.kind, SmsFirmwareKind::UnclassifiedFirmware);
+        assert_eq!(unclassified.console, SmsFirmwareConsoleVariant::Unknown);
+        assert_eq!(unclassified.mapping, SmsFirmwareMapping::Unresolved);
+        assert_eq!(
+            unclassified.boot_evidence,
+            SmsFirmwareBootEvidence::IdentityOnly
+        );
     }
 
     #[test]
