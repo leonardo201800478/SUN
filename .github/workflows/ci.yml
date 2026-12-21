@@ -856,7 +856,7 @@ jobs:
         env:
           CHANGES: ${{ needs.changes.result }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          RUST_CLASSIFICATION: ${{ github.event_name == 'workflow_dispatch' && 'WORKFLOW_DISPATCH_FULL' || (needs.changes.outputs.rust_workspace == 'true' && 'RUST_REQUIRED' || 'DOCS_ONLY') }}
+          RUST_CLASSIFICATION: ${{ github.event_name == 'workflow_dispatch' && 'WORKFLOW_DISPATCH_FULL' || (needs.changes.outputs.rust_workspace == 'true' && 'RUST_REQUIRED' || (needs.changes.outputs.ci == 'true' && 'CI_ONLY' || 'DOCS_ONLY')) }}
           RUST_EXPECTED: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.rust_workspace == 'true' }}
           WINDOWS_RUST: ${{ needs.windows-rust-workspace.result }}
           TOOLING_EXPECTED: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.windows_tooling == 'true' }}
