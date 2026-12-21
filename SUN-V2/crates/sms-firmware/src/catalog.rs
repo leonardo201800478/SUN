@@ -649,7 +649,7 @@ fn build_entry(spec: SmsFirmwareEntrySpec) -> SmsFirmwareCatalogEntry {
     let digest = decode_sha256(spec.hash);
     let descriptor = FirmwareDescriptor::new(
         spec.descriptor_id,
-        SmsFirmwareModel::MasterSystem,
+        spec.model,
         spec.market,
         spec.revision,
         spec.content,
