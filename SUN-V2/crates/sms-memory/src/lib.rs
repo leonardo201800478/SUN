@@ -473,6 +473,17 @@ mod tests {
     }
 
     #[test]
+    fn immutable_cartridge_image_identity_survives_mapping_and_debug_hides_bytes() {
+        let image = super::CartridgeImage::from_bytes(b"abc".to_vec()).unwrap();
+        let cartridge = Cartridge::new_linear_image(image).unwrap();
+        assert_eq!(
+            cartridge.rom_sha256_hex(),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+        assert!(!format!("{cartridge:?}").contains("abc"));
+    }
+
+    #[test]
     fn linear_cartridge_maps_only_its_present_bytes() {
         let memory = enabled_memory(Cartridge::new_linear(vec![0x11; 0x4000]).unwrap());
         assert_eq!(memory.read(0x0000), BusRead::Driven(0x11));
