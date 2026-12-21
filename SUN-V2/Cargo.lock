@@ -4362,6 +4362,7 @@ dependencies = [
 name = "sun-sms-memory"
 version = "0.1.0"
 dependencies = [
+ "sha2",
  "sun-bus-core",
  "sun-chronos-time",
  "sun-z80-bus-adapter",
