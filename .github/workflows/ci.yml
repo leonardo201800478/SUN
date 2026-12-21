@@ -195,6 +195,16 @@ jobs:
       - name: Test FM package
         if: needs.changes.outputs.fm_core == 'true'
         run: cargo test --manifest-path SUN-V2/Cargo.toml -p sun-sms-fm --locked --target x86_64-pc-windows-msvc
+      - name: Format SMS memory package
+        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_integration == 'true'
+        run: cargo fmt --manifest-path SUN-V2/Cargo.toml -p sun-sms-memory -- --check
+      - name: Clippy SMS memory package and tests
+        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_integration == 'true'
+        run: cargo clippy --manifest-path SUN-V2/Cargo.toml -p sun-sms-memory --lib --tests --locked --target x86_64-pc-windows-msvc -- -D warnings
+      - name: Test SMS memory package
+        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_integration == 'true'
+        run: cargo test --manifest-path SUN-V2/Cargo.toml -p sun-sms-memory --locked --target x86_64-pc-windows-msvc
+
       - name: Format SMS integration package
         if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_integration == 'true'
         run: cargo fmt --manifest-path SUN-V2/Cargo.toml -p sun-sms-machine -- --check
@@ -269,7 +279,7 @@ jobs:
   linux-a08-5-determinism:
     name: Linux A08-5 canonical byte/digest regression
     needs: [changes]
-    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.rust_workspace == 'true' || needs.changes.outputs.sms_integration == 'true'
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.rust_workspace == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
