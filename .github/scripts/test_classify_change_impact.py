@@ -53,13 +53,13 @@ class ChangeImpactClassificationTests(unittest.TestCase):
         self.assertTrue(result["ci_only"])
         self.assertFalse(result["rust_workspace"])
 
-    def test_mixed_documentation_and_rust_requires_workspace(self):
+    def test_mixed_documentation_and_component_uses_targeted_validation(self):
         result = classify_paths([
             "SUN-V2/README.md",
             "SUN-V2/crates/z80-core/src/lib.rs",
         ])
-        self.assertTrue(result["rust_workspace"])
-        self.assertFalse(result["ci_only"])
+        self.assertFalse(result["rust_workspace"])
+        self.assertTrue(result["z80_core"])
 
     def test_unclassified_json_requires_workspace(self):
         result = classify_paths(["SUN-V2/config/hardware-profiles.json"])
