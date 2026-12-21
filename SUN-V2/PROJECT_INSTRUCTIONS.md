@@ -802,3 +802,13 @@ G0 PASS; G1 ROM/gameplay DEFERRED até runtime SMS executável; G2 PARTIAL/OPEN;
 
 
 **Closeout da implementação BUS-A07 (17/12/2026):** PR #1794 MERGED em `008d05f97e0582dff84cb5329dc7371fbe156c17`. Checks aplicáveis no HEAD da PR, R4 bus probes #49942249053 e CI pós-merge #49942457339 concluíram PASS. SKIPPED permanece não-PASS. A implementação continua fail-closed: registry de produção vazio; `IoRead`/`IoWrite` permanecem `BlockUnresolved`; PSG N02 test-only; VDP separado.
+
+## Estado de implementação — atualização 21/12/2026 (após PR #1954)
+
+- Main HEAD: `1575bd16118a9fd7e814f677a8241f120de74c54`; runtime baseline funcional: `ce683394acbb908a0e53d7742a6b01200a915e58`.
+- PRs #1951–#1953 concluíram catálogo de firmware e documentação associada; PR #1954 integrou teste de leitura de ROM/cartucho via Z80/CHRONOS.
+- PR #1954 cobre a região fixa `0000–03FF` e os três slots ROM com bancos sintéticos explícitos `[5, 7, 9]`; não alterou comportamento de produção, mapper writes ou reset.
+- CI pré-merge #50836936642 e pós-merge #50837447345 SUCCESS nos SHAs correspondentes. fmt, Clippy `-D warnings`, testes direcionados e quality aggregate PASS. Jobs não aplicáveis permaneceram SKIPPED, não PASS.
+- G0 PASS; G1 DEFERRED; G2 PARTIAL/OPEN; G3 IN PROGRESS; G4–G7 NOT RUN. SMS-MEM-002 read path tem cobertura integrada; mapper writes, memory-control, SRAM e BIOS mapping continuam `BlockUnresolved` até identidade/profile, mapper, boundary, efeito e reversibilidade serem aceitos.
+- VDP não possui clock raster autônomo; fronteiras são fornecidas externamente. PSG recebe input-clock advancement como relação de software parcial, não como caracterização física universal. IRQ VDP→Z80, production I/O, PCM, boot real e gameplay não foram validados.
+- O estado atual detalhado e as evidências permanecem em [WORK_STATE.md](WORK_STATE.md), [ROADMAP.md](ROADMAP.md) e [OPERATIONAL_STATE_20261221.md](OPERATIONAL_STATE_20261221.md). Registros anteriores neste arquivo são snapshots históricos, não substituem o estado atual.
