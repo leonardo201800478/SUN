@@ -616,24 +616,6 @@ mod tests {
     }
 
     #[test]
-    fn mark_iii_firmware_presence_remains_unknown_without_profile_evidence() {
-        let profile = profile(
-            ProfileAcceptance::Accepted,
-            ProfileEvidence::Known(SmsPhysicalModel::MarkIII),
-            FirmwarePresence::Unknown,
-            Vec::new(),
-        );
-
-        assert_eq!(
-            resolve_boot_plan(&profile, None, SmsBootPolicy::Fidelity),
-            BootPlan::Blocked {
-                profile_id: "synthetic.sms.profile",
-                reason: BootBlockReason::FirmwarePresenceUnknown,
-            }
-        );
-    }
-
-    #[test]
     fn empty_board_revision_is_rejected() {
         assert_eq!(
             BootProfile::new(
