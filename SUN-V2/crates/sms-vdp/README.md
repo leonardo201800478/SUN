@@ -14,6 +14,7 @@ This crate has no clock, scheduler, renderer, host dependency or Z80 dependency.
 - VDP registers 0-10.
 - Status bits 7/6/5 with an explicit logical known-bit mask; lower bits remain unknown. This mask does not claim electrical bus drive or open-bus behavior.
 - Frame/line interrupt pending flags and register-gated INT output.
+- Explicit latching of completed sprite-scanline collision/overflow observations into sticky status flags; caller owns the observation boundary.
 - Explicit line-counter transition input for 192/224/240-line display modes.
 - Pure VCounter sequence mapping for explicit NTSC/PAL region, display-height mode and display-line index; no live counter port or clock.
 
