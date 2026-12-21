@@ -21,23 +21,36 @@ pub enum SmsFirmwareModel {
 /// This is firmware metadata, not a physical console profile selector.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum FirmwareMarket {
+    /// Japanese firmware market.
     Japan,
+    /// Export firmware shared by multiple non-Japanese markets.
     Export,
+    /// European firmware market.
     Europe,
+    /// Korean firmware market.
     Korea,
+    /// Prototype firmware without retail-market classification.
     Prototype,
+    /// Firmware used by a store display unit.
     StoreDisplay,
 }
 
 /// Known built-in content associated with a firmware image.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum BuiltInContent {
+    /// No built-in game is known for this firmware.
     None,
+    /// Snail Maze is embedded in the firmware.
     SnailMaze,
+    /// Hang-On is embedded in the firmware.
     HangOn,
+    /// Safari Hunt is embedded in the firmware.
     SafariHunt,
+    /// Missile Defense 3-D is embedded in the firmware.
     MissileDefense3D,
+    /// Alex Kidd in Miracle World is embedded in the firmware.
     AlexKiddInMiracleWorld,
+    /// Sonic the Hedgehog is embedded in the firmware.
     Sonic,
     /// Content has not been established by accepted evidence.
     Unknown,
@@ -46,9 +59,13 @@ pub enum BuiltInContent {
 /// Errors in static firmware metadata.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FirmwareDescriptorError {
+    /// The catalog identifier is empty.
     EmptyId,
+    /// The firmware revision label is empty.
     EmptyRevision,
+    /// The provenance reference is empty.
     EmptyProvenance,
+    /// The descriptor declares an empty image.
     ZeroExpectedSize,
 }
 
@@ -117,34 +134,42 @@ impl FirmwareDescriptor {
         })
     }
 
+    /// Return the stable catalog identifier.
     pub const fn id(&self) -> &'static str {
         self.id
     }
 
+    /// Return the SMS model associated with this firmware.
     pub const fn model(&self) -> SmsFirmwareModel {
         self.model
     }
 
+    /// Return the market/provenance classification.
     pub const fn market(&self) -> FirmwareMarket {
         self.market
     }
 
+    /// Return the documented revision label.
     pub const fn revision(&self) -> &'static str {
         self.revision
     }
 
+    /// Return the known built-in game classification.
     pub const fn built_in_content(&self) -> BuiltInContent {
         self.built_in_content
     }
 
+    /// Return the exact expected image size in bytes.
     pub const fn expected_size(&self) -> usize {
         self.expected_size
     }
 
+    /// Return the SHA-256 digest required by this descriptor.
     pub const fn expected_sha256(&self) -> &[u8; 32] {
         &self.expected_sha256
     }
 
+    /// Return the provenance reference for the expected bytes.
     pub const fn provenance(&self) -> &'static str {
         self.provenance
     }
@@ -153,13 +178,20 @@ impl FirmwareDescriptor {
 /// Errors validating bytes against a firmware descriptor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FirmwareValidationError {
+    /// The supplied image has no bytes.
     EmptyImage,
+    /// The supplied image length differs from the descriptor.
     SizeMismatch {
+        /// Exact byte length declared by the descriptor.
         expected: usize,
+        /// Actual byte length supplied by the caller.
         actual: usize,
     },
+    /// The computed content digest differs from the descriptor.
     Sha256Mismatch {
+        /// Digest required by the descriptor.
         expected: [u8; 32],
+        /// Digest computed from the supplied image.
         actual: [u8; 32],
     },
 }
