@@ -2,7 +2,7 @@
 
 **Data:** 21/12/2026
 **Repositório:** `leonardo201800478/SUN`
-**Main HEAD:** `1d33029260009c9bc9d18d348edf5088fae55a5c`
+**Main HEAD:** `ce683394acbb908a0e53d7742a6b01200a915e58`
 
 ## Integrações recentes
 
@@ -12,8 +12,17 @@
 | #1934 | `ff1cca2e667b0940e242dfef298a4be4fc898ca3` | latch explícito de colisão/overflow de sprite a partir de observação de scanline |
 | #1921 | `b7bb2e68aa664898d3ed232b93f1a66a0bc7c6c3` | perfil de software SMS1 Japan NTSC, parser read-only de cabeçalho TMR SEGA e dispatch externo VDP/CHRONOS |
 | #1937 | `1d33029260009c9bc9d18d348edf5088fae55a5c` | restaura bloqueio de mapper writes em `SmsMachine` até SMS-MEM-002 ser autorizado |
+| #1942 | `885b979483d407f331cda0be6f0f01b787a0dd7b` | contrato fail-closed de BOOT-PROFILE-001, identidade exata de firmware e compatibilidade por perfil |
+| #1943 | `ce683394acbb908a0e53d7742a6b01200a915e58` | catálogo de identidades BIOS protótipo M404/v1.0, somente metadados e fingerprints |
 
-CI pós-merge #15497 / run `50730168527`: **SUCCESS** no main HEAD acima. A validação executou os pacotes direcionados e gates aplicáveis. Workspace completo, Release e A08-5 foram SKIPPED por não serem aplicáveis a esta alteração SMS-only; SKIPPED não é PASS.
+CI pós-merge #15497 / run `50730168527`: **SUCCESS** no SHA `1d33029260009c9bc9d18d348edf5088fae55a5c`. CI da PR #1942 no merge SHA `885b979483d407f331cda0be6f0f01b787a0dd7b`: 7 checks aplicáveis PASS; 10 SKIPPED. PR #1943 HEAD `2e401b3f9530a7779b5d153cb760d5fbb66e1959`, CI #50817712480: 7 PASS, 10 SKIPPED; merge SHA `ce683394acbb908a0e53d7742a6b01200a915e58`, CI pós-merge #50819053634: 7 PASS, 10 SKIPPED, zero failures/pending. SKIPPED não é PASS.
+
+## Firmware-first boot — estado integrado
+
+- PR #1942 integrou BOOT-PROFILE-001: contrato puro e fail-closed para perfil físico, presença de firmware, allowlist e identidade exata por tamanho/SHA-256. Não cria mapa BIOS/cartucho, não altera reset e não executa firmware.
+- PR #1943 integrou somente identidades externas dos protótipos M404 e v1.0 (1986), ambas 8 KiB, `IdentityOnly` e `Mapping::Unresolved`. Fingerprints constam no ROADMAP; SHA-256 ainda não foi recomputado a partir dos bytes locais.
+- Nenhuma ROM/BIOS foi versionada. Nenhum protótipo foi executado pelo SUN. BIOS visibility, slot precedence, reset e firmware handoff continuam condicionados ao SMS-MEM-002.
+- Nenhum perfil físico/allowlist foi admitido; não promover gates.
 
 ## Estado da fatia SMS
 
