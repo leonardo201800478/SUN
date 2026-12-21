@@ -1,9 +1,9 @@
 ## Decisão arquitetural — SMS firmware-first boot (21/12/2026)
 
 - **FIRMWARE-001 / BOOT-001 / MEDIA-001:** decisão normativa registrada em [FIRMWARE_BOOT_001_SMS.md](docs/architecture/FIRMWARE_BOOT_001_SMS.md).
-- No perfil de fidelidade SMS, power-on/reset sempre inicia pela BIOS nativa compatível. Com cartucho, a própria BIOS detecta/valida e transfere o controle conforme sua revisão. Sem cartucho, a BIOS segue seu caminho nativo, que pode executar um jogo interno quando presente ou apresentar o comportamento de espera/tela/erro próprio daquela revisão.
+- Nos perfis SMS cujo hardware possui BIOS/OS-ROM, power-on/reset sempre inicia pelo firmware nativo. Com cartucho, a própria BIOS detecta/valida e transfere o controle conforme sua revisão. Sem cartucho, a BIOS segue seu caminho nativo, que pode executar um jogo interno quando presente ou apresentar o comportamento de espera/tela/erro próprio daquela revisão. Perfis fisicamente sem BIOS (por exemplo, Mark III) reproduzem o caminho nativo de seleção de mídia do hardware, sem firmware artificial.
 - Jogo interno permanece conteúdo do firmware; não extrair, sintetizar cartucho, aplicar HLE ou saltar diretamente para sua entrada.
-- BIOS ausente/inválida/incompatível bloqueia o boot de fidelidade. Boot direto é somente modo explícito de compatibilidade.
+- BIOS ausente/inválida/incompatível bloqueia o boot de fidelidade quando o perfil físico exige BIOS. Em hardware BIOS-less, o caminho sem BIOS é o comportamento nativo. Boot direto em perfil BIOS-equipped é somente modo explícito de compatibilidade.
 - Firmware e cartucho são imagens independentes, identificadas por conteúdo e mantidas em buffers imutáveis do processo antes do reset; nenhum I/O de storage no caminho crítico.
 - **Estado de produção observado:** SmsMachine ainda recebe SmsMemory já construída e não possui FirmwareImage, BootProfile nem sequência firmware-first. A implementação permanece pendente; esta decisão não promove gate.
 - **Bloqueios preservados:** SMS-MEM-002, SMS-IO-001, SMS-IRQ-001 e SMS-TIME-001 mantêm seus estados atuais. Não habilitar mapper, I/O ou timing sem evidência aceita; BlockUnresolved e UNKNOWNs permanecem.
