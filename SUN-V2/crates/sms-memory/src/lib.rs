@@ -10,6 +10,9 @@
 mod cartridge_image;
 pub use cartridge_image::{CartridgeImage, CartridgeImageError, CartridgeImageLoadError};
 
+mod no_intro_dat;
+pub use no_intro_dat::{DatGameEntry, DatParseError, DatRomEntry, NoIntroDat, SMS_DAT_VERSION};
+
 mod rom_header;
 pub use rom_header::{
     SMS_HEADER_MAGIC, SMS_HEADER_OFFSETS, SmsHeaderRegion, SmsHeaderRomSize, SmsRomHeader,
@@ -153,6 +156,8 @@ impl SegaMapper {
 pub struct Cartridge {
     rom: Box<[u8]>,
     rom_sha256: [u8; 32],
+    rom_sha1: [u8; 20],
+    rom_crc32: u32,
     mapper: CartridgeMapper,
 }
 
@@ -161,6 +166,8 @@ impl fmt::Debug for Cartridge {
         f.debug_struct("Cartridge")
             .field("rom_len", &self.rom.len())
             .field("rom_sha256", &self.rom_sha256_hex())
+            .field("rom_sha1", &self.rom_sha1_hex())
+            .field("rom_crc32", &format_args!("{:08x}", self.rom_crc32))
             .field("mapper", &self.mapper)
             .finish()
     }
@@ -199,8 +206,8 @@ impl Cartridge {
         if image.as_bytes().len() > 0xC000 {
             return Err(CartridgeError::LinearRomExceedsCartridgeWindow);
         }
-        let (rom, rom_sha256) = image.into_parts();
-        Ok(Self { rom, rom_sha256, mapper: CartridgeMapper::Linear })
+        let (rom, rom_sha256, rom_sha1, rom_crc32) = image.into_parts();
+        Ok(Self { rom, rom_sha256, rom_sha1, rom_crc32, mapper: CartridgeMapper::Linear })
     }
 
     /// Explicit host-side file load. Call before creating/running the machine.
@@ -243,10 +250,12 @@ impl Cartridge {
         if revision == SegaMapperRevision::BankShift512K && length != 0x08_0000 {
             return Err(CartridgeError::BankShiftRevisionRequires512KiBImage);
         }
-        let (rom, rom_sha256) = image.into_parts();
+        let (rom, rom_sha256, rom_sha1, rom_crc32) = image.into_parts();
         Ok(Self {
             rom,
             rom_sha256,
+            rom_sha1,
+            rom_crc32,
             mapper: CartridgeMapper::Sega(SegaMapper::new(initial_banks, initial_control, revision)),
         })
     }
@@ -274,6 +283,21 @@ impl Cartridge {
 
     /// Return the immutable image identity used when this cartridge was loaded.
     pub const fn rom_sha256(&self) -> &[u8; 32] { &self.rom_sha256 }
+
+    /// Return the No-Intro SHA-1 interoperability fingerprint.
+    pub const fn rom_sha1(&self) -> &[u8; 20] { &self.rom_sha1 }
+
+    pub fn rom_sha1_hex(&self) -> String {
+        const HEX: &[u8; 16] = b"0123456789abcdef";
+        let mut output = String::with_capacity(40);
+        for byte in self.rom_sha1 {
+            output.push(char::from(HEX[usize::from(byte >> 4)]));
+            output.push(char::from(HEX[usize::from(byte & 0x0f)]));
+        }
+        output
+    }
+
+    pub const fn rom_crc32(&self) -> u32 { self.rom_crc32 }
 
     /// Return the ROM identity as lowercase hexadecimal.
     pub fn rom_sha256_hex(&self) -> String {
