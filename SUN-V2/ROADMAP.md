@@ -1135,20 +1135,17 @@ Implementar em sequência, sem saltar famílias e com matriz de cobertura por op
 - Validar start/pause/stop/reset/load_rom/step_frame, input, áudio/vídeo, rollback e release.
 - O host nunca altera o tempo virtual; lifecycle e erro precisam ser determinísticos e observáveis.
 
-## 4. Ordem operacional imediata
+## 4. Ordem operacional imediata — 21/12/2026
 
-Executar serialmente, nesta ordem, sem abrir múltiplas PRs funcionais concorrentes:
+O estado vigente é o registrado em [OPERATIONAL_STATE_20261221.md](OPERATIONAL_STATE_20261221.md). Esta sequência substitui a ordem histórica anterior. Executar serialmente, sem PRs funcionais concorrentes.
 
-1. **Fechar SMS-R0 documental:** reconciliar o estado pós-#1823 e confirmar que o baseline operacional do roadmap corresponde ao `main`.
-2. **Z80-ARCH-001:** completar o contrato de estado/snapshot sem inventar valores de reset ou microtiming.
-3. **Z80-EXEC-BASE / ALU-8:** primeira família de execução além dos LOADs, com flags e T-states testados.
-4. **Z80-EXEC-BASE / controle e pilha:** permitir loops, branches, chamadas e retornos com snapshots e WAIT.
-5. **SMS-MEM-002:** ligar o caminho de cartucho/mapper somente com operações demonstradas.
-6. **SMS-IRQ-001:** integrar HALT/DI/EI/IRQ/NMI e acknowledge conforme contratos comprovados.
-7. **SMS-IO-001 e SMS-TIME-001:** liberar PSG/VDP por operação e compor seus domínios temporais sem defaults especulativos.
-8. **SMS-VS-01:** fechar a máquina executável sintética; então iniciar G1/Kenseiden e seguir G4–G7.
+1. **SMS-MEM-002 — caminho de leitura:** adicionar cobertura de integração para leitura de ROM/cartucho e mapeamento efetivo através de Z80/CHRONOS, usando estado inicial de mapper explicitamente fornecido pela fixture. Cobrir a região fixa `0000–03FF` e os três slots `0400–3FFF`, `4000–7FFF`, `8000–BFFF`. Isso valida somente o contrato de software; não estabelece valores físicos de reset.
+2. **SMS-MEM-002 — efeitos de escrita:** manter mapper/cartridge writes, memory-control, SRAM e BIOS mapping em `BlockUnresolved` até identidade/profile, mapper/revisão, endereço, boundary, efeito e reversibilidade estarem aceitos. Não generalizar o Sega mapper para Codemasters ou outros mapeadores.
+3. **SMS-TIME-001:** continuar a investigação documental de phase/epoch/reset do VDP e ordenação causal. Não criar raster clock, HPos ou microtiming presumido.
+4. **Áudio/FM:** definir o contrato YM2413/FM e validar fontes antes de criar crate ou integrar o chip. Separar fatos digitais do PSG de hipóteses sobre estágio analógico.
+5. **SMS-VS-01:** compor runtime sintético executável somente quando memória, IRQ, I/O, VDP e PSG tiverem contratos aceitos e testes por subsistema. G1/gameplay só após runtime executável.
 
-A sequência acima não exige concluir todos os opcodes Z80 antes de iniciar as integrações SMS. Cada família da CPU deve ser integrada ao barramento e exercitada pela máquina assim que seu contrato estiver estável. A execução do hardware continua serial sob CHRONOS em todos os momentos.
+R5 / Modelo F permanece aprovado; CHRONOS é a autoridade temporal única; execução serial; preservar `BlockUnresolved` e UNKNOWNs; SMS antes de SG-1000; nunca versionar ROM/BIOS. A meta de 60 FPS não autoriza alterar semântica temporal.
 
 ## 5. Gate de conclusão por PR
 
