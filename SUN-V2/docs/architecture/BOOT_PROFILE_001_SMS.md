@@ -58,7 +58,7 @@ resolve_boot_plan accepts a profile, an optional already validated FirmwareImage
 
 The compatibility bypass is a deliberate non-fidelity policy. It is not selected automatically and does not claim BIOS execution.
 
-A firmware-less profile cannot carry a firmware allowlist. A Mark III profile cannot declare native firmware as required. The current firmware descriptor model is Master System; a Mark III profile cannot accept that image as a compatible firmware.
+A firmware-less profile cannot carry a firmware allowlist. Firmware presence is not inferred from the physical model name: a Mark III profile with no accepted board-specific evidence remains UNKNOWN and is blocked. A profile may declare firmware Absent or Required only when that exact profile's evidence supports the declaration. The current firmware descriptor model is Master System; no Mark III firmware compatibility is asserted by this contract.
 
 ## 4. Compatibility is explicit
 
@@ -90,7 +90,8 @@ Synthetic tests cover:
 - missing required firmware;
 - empty allowlist;
 - incompatible firmware identity;
-- firmware-less Mark III native path;
+- explicitly declared firmware-less profile native path (synthetic test only);
+- Mark III profile with UNKNOWN firmware presence remains blocked;
 - unexpected firmware on a firmware-less profile;
 - explicit compatibility bypass;
 - invalid firmware-less allowlist and Mark III/required-firmware contradiction.
@@ -101,8 +102,8 @@ These tests validate host-side policy only. They do not validate a physical cons
 
 - FACT: PR #1941 integrated immutable firmware and cartridge host-side image acquisition and identity validation.
 - FACT: current SmsMachine is not wired to BootProfile, FirmwareImage, BootPlan, or a BIOS-first reset path.
-- FACT: Mark III is treated as firmware-less in this policy contract; it must not be assigned a fabricated BIOS.
+- FACT: no universal Mark III firmware-presence rule is asserted by this contract; profile-specific evidence is required.
 - OBSERVATION: all profiles in this module's tests are synthetic and use synthetic firmware bytes.
-- UNKNOWN: no exact physical SMS board profile, board revision, BIOS-presence matrix, per-board firmware allowlist, reset state, BIOS slot precedence, or BIOS memory mapping is approved here.
+- UNKNOWN: no exact physical SMS board profile, board revision, BIOS-presence matrix (including Mark III revisions), per-board firmware allowlist, reset state, BIOS slot precedence, or BIOS memory mapping is approved here.
 
 No gate is promoted. BlockUnresolved, serial CHRONOS authority, and all UNKNOWNs remain mandatory. SMS-MEM-002 remains the blocker for firmware/cartridge visibility and mapper effects; SMS-IO-001, SMS-IRQ-001, and SMS-TIME-001 remain separate blockers for their respective behavior.
