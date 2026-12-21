@@ -1,7 +1,8 @@
 # VDP-SMS1-001 — SMS1 VDP implementation status and acceptance boundaries
 
 **Target:** SMS1 / Sega 315-5124, first software profile SMS1 NTSC Japan
-**Repository baseline audited:** `main` at `0cda9eb2a6893a733945e88dda8d79debb255748`
+**Original PR branch base:** 0cda9eb2a6893a733945e88dda8d79debb255748  
+**Latest main audited on 21/12/2026:** f91e10c75a62fa88eb5c32029a9ff246b7b52cd1 (merge PR #1960)
 **Architecture:** R5 / Model F approved; initial execution is serial and CHRONOS-owned
 **Status:** **PARTIALLY IMPLEMENTED — NOT COMPLETE / NOT GAMEPLAY-READY**
 
@@ -165,6 +166,14 @@ Do not attempt to close all VDP areas in one change. Keep the serial project seq
 - `UNKNOWN`: not established; preserve it and block dependent behavior.
 
 Mesen2, ares and MAME are comparison sources, not votes and not physical hardware oracles. No source-code copying from V1 or third-party emulators is authorized. Do not version ROM/BIOS files. A successful compile, benchmark, static image or unit test is not by itself a VDP completion criterion.
+
+## 8. SMS-TIME-001 source crosswalk — 21/12/2026
+
+The pinned source comparison is recorded in [SMS-TIME-001 counter source crosswalk](../temporal-core/SMS_TIME_001_COUNTER_SOURCE_CROSSWALK_20261221.md).
+
+The crosswalk pins ares v148 by source commit and verified executable SHA-256, and Gearsystem 3.9.28 by signed source tag. It records exact HCounter table equivalence only after a software-coordinate transform, plus PAL-224 VCounter and TH-direction latch divergences. It also identifies different internal scheduling models for VCounter, HINT and VINT.
+
+These are source-model observations, not hardware timing facts. The H/V/TH/IRQ synthetic diagnostic ROM has not yet been generated or run. No phase, epoch, reset alignment, live HCounter, raster clock or CPU IRQ delivery is authorized. Keep the VDP open and preserve BlockUnresolved.
 
 ## References
 
