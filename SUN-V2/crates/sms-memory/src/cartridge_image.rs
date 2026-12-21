@@ -36,11 +36,16 @@ impl fmt::Display for CartridgeImageLoadError {
 impl std::error::Error for CartridgeImageLoadError {}
 
 /// A complete cartridge file owned by the SUN process and immutable after load.
-#[derive(Debug)]
 pub struct CartridgeImage {
     bytes: Box<[u8]>,
     sha256: [u8; 32],
 }
+impl core::fmt::Debug for CartridgeImage {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("CartridgeImage").field("byte_len", &self.bytes.len()).field("sha256", &self.sha256_hex()).finish()
+    }
+}
+
 impl CartridgeImage {
     /// Take ownership of bytes and calculate their SHA-256 identity.
     pub fn from_bytes(bytes: Vec<u8>) -> Result<Self, CartridgeImageError> {
