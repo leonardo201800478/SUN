@@ -65,7 +65,7 @@ A firmware-less profile cannot carry a firmware allowlist. Per the accepted FIRM
 
 ## 4. Compatibility is explicit
 
-The profile's accepted_firmware_ids list is the only compatibility grant used by this resolver. It must be populated only from accepted evidence for that exact physical profile.
+The profile's `accepted_firmware` list is the only compatibility grant used by this resolver. Each entry binds the firmware descriptor ID, exact expected size and exact SHA-256. All three must match the already validated `FirmwareImage` descriptor. A matching ID with a different size or digest is rejected. Entries must be populated only from accepted evidence for that exact physical profile.
 
 The following are not compatibility evidence:
 - a matching region string;
@@ -86,7 +86,8 @@ The caller must construct FirmwareImage through the existing size + SHA-256 vali
 ## 6. Tests and acceptance
 
 Synthetic tests cover:
-- exact allowlisted firmware identity;
+- exact allowlisted firmware ID + size + SHA-256 identity;
+- same descriptor ID with a different SHA-256 is rejected;
 - unresolved profile;
 - unknown physical model;
 - unknown firmware presence;
