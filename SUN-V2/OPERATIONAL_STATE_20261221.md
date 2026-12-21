@@ -2,7 +2,7 @@
 
 **Data:** 21/12/2026
 **Repositório:** `leonardo201800478/SUN`
-**Main HEAD:** `ce683394acbb908a0e53d7742a6b01200a915e58`
+**Runtime baseline (último merge funcional):** `ce683394acbb908a0e53d7742a6b01200a915e58`
 
 ## Integrações recentes
 
@@ -15,7 +15,7 @@
 | #1942 | `885b979483d407f331cda0be6f0f01b787a0dd7b` | contrato fail-closed de BOOT-PROFILE-001, identidade exata de firmware e compatibilidade por perfil |
 | #1943 | `ce683394acbb908a0e53d7742a6b01200a915e58` | catálogo de identidades BIOS protótipo M404/v1.0, somente metadados e fingerprints |
 
-CI pós-merge #15497 / run `50730168527`: **SUCCESS** no SHA `1d33029260009c9bc9d18d348edf5088fae55a5c`. CI da PR #1942 no merge SHA `885b979483d407f331cda0be6f0f01b787a0dd7b`: 7 checks aplicáveis PASS; 10 SKIPPED. PR #1943 HEAD `2e401b3f9530a7779b5d153cb760d5fbb66e1959`, CI #50817712480: 7 PASS, 10 SKIPPED; merge SHA `ce683394acbb908a0e53d7742a6b01200a915e58`, CI pós-merge #50819053634: 7 PASS, 10 SKIPPED, zero failures/pending. SKIPPED não é PASS.
+CI pós-merge #15497 / run `50730168527`: **SUCCESS** no SHA `1d33029260009c9bc9d18d348edf5088fae55a5c`. PR #1942 HEAD `230eae9d9ab73f16ef5edc9908061ce561ba575b`, CI #50792217447: 6 PASS, 11 SKIPPED; merge SHA `885b979483d407f331cda0be6f0f01b787a0dd7b`, CI pós-merge #50798937387: 7 PASS, 10 SKIPPED. PR #1943 HEAD `2e401b3f9530a7779b5d153cb760d5fbb66e1959`, CI #50817712480: 7 PASS, 10 SKIPPED; merge SHA `ce683394acbb908a0e53d7742a6b01200a915e58`, CI pós-merge #50819053634: 7 PASS, 10 SKIPPED, zero failures/pending. SKIPPED não é PASS.
 
 ## Firmware-first boot — estado integrado
 
