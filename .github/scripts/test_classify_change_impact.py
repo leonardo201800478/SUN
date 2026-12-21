@@ -19,6 +19,11 @@ class ChangeImpactClassificationTests(unittest.TestCase):
             "docs_only": True,
             "ci_only": False,
             "rust_workspace": False,
+            "z80_core": False,
+            "vdp_core": False,
+            "psg_core": False,
+            "fm_core": False,
+            "sms_integration": False,
         })
 
     def test_ci_control_plane_only_does_not_require_rust_workspace(self):
