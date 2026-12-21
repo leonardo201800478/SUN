@@ -39,7 +39,8 @@ pub enum FirmwareMarket {
 
 mod boot_profile;
 pub use boot_profile::{
-    BootBlockReason, BootPlan, BootProfile, BootProfileError, FirmwarePresence, ProfileAcceptance,
+    AcceptedFirmwareIdentity, BootBlockReason, BootPlan, BootProfile, BootProfileError,
+    FirmwarePresence, ProfileAcceptance,
     ProfileEvidence, SmsBootPolicy, SmsPhysicalModel, SmsVideoStandard, resolve_boot_plan,
 };
 
