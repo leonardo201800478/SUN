@@ -725,7 +725,7 @@ mod tests {
                 | if case & 2 == 0 { 0x40 } else { 0 }
                 | if case & 4 == 0 { 0x80 } else { 0 };
             state.registers[1] = 0x40;
-            state.registers[2] = (case.wrapping_mul(37) as u8) | 0x01;
+            state.registers[2] = case.wrapping_mul(37) as u8;
             state.registers[3] = case.wrapping_mul(19) as u8;
             state.registers[4] = case.wrapping_mul(11) as u8 & 0x07;
             state.registers[7] = case as u8 & 0x0F;
