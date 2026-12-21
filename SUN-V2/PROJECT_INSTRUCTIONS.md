@@ -1,3 +1,9 @@
+> **Estado operacional vigente — 21/12/2026:** main HEAD `1d33029260009c9bc9d18d348edf5088fae55a5c`. PRs #1936 (CI direcionado/cache), #1934 (VDP sticky sprite status), #1921 (perfil SMS1, header read-only e fronteira VDP/CHRONOS externa) e #1937 (mapper write block restaurado) estão integradas. CI pós-merge #15497 / run `50730168527` SUCCESS no SHA exato. Ver [OPERATIONAL_STATE_20261221.md](OPERATIONAL_STATE_20261221.md) para FACT/OBSERVATION/HYPOTHESIS/UNKNOWN, gates e limites completos.
+>
+> **Restrições atuais:** `SmsMachine` só aceita system-RAM writes; mapper/cartridge writes permanecem `BlockUnresolved` até SMS-MEM-002 (identity/profile, mapper, boundary, efeito e reversibilidade) ser aceito. VDP recebe apenas fronteiras externas CHRONOS; nenhum raster clock, fase, HPos ou timing físico é inferido. FM ainda não possui crate. Não promover gates, não iniciar E8 antes de E7, SMS antes de SG-1000, ROM/BIOS fora do Git.
+>
+---
+
 > **BUS-A08 A08-6 — integrado — 20/12/2026:** PR #1907 MERGED por squash no SHA `87151b528b5c1d4e366e75a8755384535a832557`; HEAD final validado `1005c50f0b2b30c1557871e49ca6c54cad05fab4`. CI da PR #15330 / run `50640644532` e CI pós-merge #15331 / run `50640814898` SUCCESS nos SHAs exatos. Windows x64 fmt, Clippy `-D warnings`, testes workspace e Release; Linux A08-5 canonical byte/digest; V2 change-impact, documentação, R3 exact-source e quality aggregate = PASS. Jobs condicionais SKIPPED não foram contados como PASS.
 >
 > **Implementação:** A08-1..A08-6 estão integrados. A08-6 adiciona `WatermarkLedger` serial, monotônico e atômico; exige `VerifiedAdmissionProfile` com profile/timeline/conjunto exato de participantes compatíveis com o candidate; reexecuta o preflight A08-4, recalcula o digest A08-5 e emite o `VerifiedWatermark` existente somente após validação. 14 testes sintéticos cobrem publicação, bloqueios, idempotência, refresh, regressão, precedência e mismatches.
