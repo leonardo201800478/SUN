@@ -2,7 +2,8 @@
 
 **Data:** 21/12/2026
 **Repositório:** `leonardo201800478/SUN`
-**Main HEAD no snapshot histórico após PR #1954:** 1575bd16118a9fd7e814f677a8241f120de74c54  
+**Main HEAD no snapshot histórico após PR #1954:** 1575bd16118a9fd7e814f677a8241f120de74c54
+
 **Último main HEAD auditado em 21/12/2026:** f91e10c75a62fa88eb5c32029a9ff246b7b52cd1 (merge PR #1960; HEAD PR 6fe92a83b3b5bf550252bbbf474881dd9df06695; CI #50880705694 SUCCESS).
 
 **PR #1955 documental:** merge SHA `404971dbabf006d7c77c38125fb1add0cce68c12`; CI pré/pós-merge #50838612471 / #50839044773 SUCCESS.
