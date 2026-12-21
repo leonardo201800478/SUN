@@ -262,16 +262,14 @@ fn measure(mode: OutputMode) -> Stats {
 
 fn print_result(mode: OutputMode, stats: &Stats) {
     let p50_fps = 1_000_000_000.0 / stats.p50_ns_per_frame;
-    let p95_fps = 1_000_000_000.0 / stats.p95_ns_per_frame;
-    let p99_fps = 1_000_000_000.0 / stats.p99_ns_per_frame;
+    let fps_at_p95_frame_time = 1_000_000_000.0 / stats.p95_ns_per_frame;
     let mean_fps = 1_000_000_000.0 / stats.mean_ns_per_frame;
 
     println!(
-        "{},{:.2},{:.2},{:.2},{:.2},{:.2},{:.2},{:.2},0x{:016X}",
+        "{},{:.2},{:.2},{:.2},{:.2},{:.2},{:.2},0x{:016X}",
         mode.label(),
         p50_fps,
-        p95_fps,
-        p99_fps,
+        fps_at_p95_frame_time,
         stats.p50_ns_per_frame,
         stats.p95_ns_per_frame,
         stats.p99_ns_per_frame,
@@ -279,18 +277,18 @@ fn print_result(mode: OutputMode, stats: &Stats) {
         stats.digest
     );
 
-    let status = if p95_fps >= TARGET_FPS {
+    let status = if fps_at_p95_frame_time >= TARGET_FPS {
         "PASS"
     } else {
         "BELOW_TARGET"
     };
     println!(
-        "RESULT mode={} p50_fps={:.2} p95_fps={:.2} p99_fps={:.2} mean_fps={:.2} target_fps={:.0} p95_gate={}",
+        "RESULT mode={} median_fps={:.2} fps_at_p95_frame_time={:.2} mean_fps={:.2} p95_frame_ns={:.2} target_fps={:.0} p95_frame_time_gate={}",
         mode.label(),
         p50_fps,
-        p95_fps,
-        p99_fps,
+        fps_at_p95_frame_time,
         mean_fps,
+        stats.p95_ns_per_frame,
         TARGET_FPS,
         status
     );
@@ -311,7 +309,7 @@ fn main() {
         std::env::var("SUN_BENCH_COMMIT").unwrap_or_else(|_| "UNSET".to_owned())
     );
     println!(
-        "mode,p50_fps,p95_fps,p99_fps,p50_ns_per_frame,p95_ns_per_frame,p99_ns_per_frame,mean_fps,digest"
+        "mode,median_fps,fps_at_p95_frame_time,p50_frame_ns,p95_frame_ns,p99_frame_ns,mean_fps,digest"
     );
 
     print_result(OutputMode::Sprites, &measure(OutputMode::Sprites));
