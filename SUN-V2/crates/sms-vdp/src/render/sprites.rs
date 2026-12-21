@@ -192,13 +192,23 @@ impl SmsVdp {
             };
             let pattern_row = source_row & 0x07;
 
+            // Fully clipped sprites do not need pattern data to be fetched.
+            if sprite.x >= 256 || sprite.x + sprite_width <= 0 {
+                continue;
+            }
+
+            // A planar sprite row is four bytes. Fetch each plane once per
+            // sprite row, then expand the eight pixels from those cached bytes.
+            // This preserves the pixel result while avoiding 32 VRAM reads and
+            // repeated address-mask work for every visible 8-pixel sprite row.
+            let row_colors = self.sprite_row_colors(tile, pattern_row);
             for output_x in 0..sprite_width {
                 let destination_x = sprite.x + output_x;
                 if !(0..256).contains(&destination_x) {
                     continue;
                 }
                 let pattern_x = (output_x as u8) / source_x_scale;
-                let color = self.sprite_pixel_color(tile, pattern_row, pattern_x);
+                let color = row_colors[usize::from(pattern_x)];
                 if color == 0 {
                     continue;
                 }
@@ -240,21 +250,24 @@ impl SmsVdp {
         Ok(compose_mode4_scanline(&background, &sprites))
     }
 
-    fn sprite_pixel_color(&self, tile: u16, row: u8, x: u8) -> u8 {
+    fn sprite_row_colors(&self, tile: u16, row: u8) -> [u8; 8] {
         let r6 = self.registers[6];
         let pattern_base = if r6 & 0x04 != 0 { 0x2000 } else { 0 };
         // R6 bits 1/0 mask sprite pattern address bits 12/11 on SMS1.
         let address_mask = 0x27FF | (u16::from(r6 & 0x03) << 11);
-        let mut color = 0u8;
+        let row_base = pattern_base | (tile << 5) | (u16::from(row) << 2);
+        let planes = core::array::from_fn::<_, 4, _>(|plane| {
+            let address = (row_base | plane as u16) & address_mask & VRAM_ADDRESS_MASK;
+            self.vram[address as usize]
+        });
 
-        for plane in 0..4u8 {
-            let raw_address = pattern_base | (tile << 5) | (u16::from(row) << 2) | u16::from(plane);
-            let address = raw_address & address_mask & VRAM_ADDRESS_MASK;
-            let bit = (self.vram[address as usize] >> (7 - x)) & 0x01;
-            color |= bit << plane;
-        }
-
-        color
+        core::array::from_fn(|x| {
+            let bit = 7 - x;
+            ((planes[0] >> bit) & 1)
+                | (((planes[1] >> bit) & 1) << 1)
+                | (((planes[2] >> bit) & 1) << 2)
+                | (((planes[3] >> bit) & 1) << 3)
+        })
     }
 }
 
@@ -357,6 +370,24 @@ mod tests {
 
     fn render_sprites(state: SmsVdpInitialState, scanline: u16) -> VdpSpriteScanline {
         try_render_sprites(state, scanline).unwrap()
+    }
+
+    #[test]
+    fn decodes_all_four_sprite_pattern_planes_in_left_to_right_pixel_order() {
+        let mut state = initial_state();
+        set_sprite(&mut state, 0, 0xFF, 20, 0);
+        set_pattern_byte(&mut state, 0, 0, 0, 0b1010_1010);
+        set_pattern_byte(&mut state, 0, 0, 1, 0b1100_1100);
+        set_pattern_byte(&mut state, 0, 0, 2, 0b1111_0000);
+        set_pattern_byte(&mut state, 0, 0, 3, 0b1000_0001);
+
+        let line = render_sprites(state, 0);
+
+        assert_eq!(
+            &line.palette_indices[20..28],
+            &[31, 22, 21, 20, 19, 18, 17, 24]
+        );
+        assert!(line.opaque[20..28].iter().all(|pixel| *pixel));
     }
 
     #[test]
