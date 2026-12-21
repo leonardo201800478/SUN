@@ -324,6 +324,7 @@ fn scan_error(path: PathBuf, size_bytes: u64, error: io::Error) -> SmsFirmwareSc
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sha2::Digest;
     use std::sync::atomic::{AtomicU64, Ordering};
     static NEXT_ID: AtomicU64 = AtomicU64::new(0);
     struct TempDir(PathBuf);
