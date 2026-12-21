@@ -149,19 +149,19 @@ impl SmsFirmwareCatalog {
         let entries = vec![
             entry(Id::JapanV21, "sms-japan-v2.1", "Master System Japan v2.1",
                 Market::Japan, "2.1", Game::None, BIOS_8K,
-                "67846e26764bd862f19179294347f7353a4166b62ac4198a5ec32933b7da486e", None,
+                "67846e26764bd862f19179294347f7353a4166b62ac4198a5ec32933b7da486e", Some((0x48D4_4A13, "a8c1b39a2e41137835eda6a5de6d46dd9fadbaf2", "24a519c53f67b00640d0048ef7089105")),
                 Kind::ConventionalBios, Console::Sms1, Mapping::ConventionalBios8KiB,
-                Boot::IdentityOnly, &["Existing SUN V1 catalog; RetroBIOS fingerprint catalog"]),
+                Boot::IdentityOnly, &["Existing SUN V1 catalog; RetroBIOS fingerprint catalog", "No-Intro SMS DAT 20261013-064924 auxiliary fingerprints"]),
             entry(Id::ExportUsEuV13, "sms-export-v1.3", "Master System USA/Europe v1.3",
                 Market::Export, "1.3", Game::None, BIOS_8K,
-                "477617917a12a30f9f43844909dc2de6e6a617430f5c9a36306c86414a670d50", None,
+                "477617917a12a30f9f43844909dc2de6e6a617430f5c9a36306c86414a670d50", Some((0x0072_ED54, "c315672807d8ddb8d91443729405c766dd95cae7", "840481177270d5642a14ca71ee72844c")),
                 Kind::ConventionalBios, Console::Sms1, Mapping::ConventionalBios8KiB,
-                Boot::IdentityOnly, &["Existing SUN V1 catalog; RetroBIOS fingerprint catalog"]),
+                Boot::IdentityOnly, &["Existing SUN V1 catalog; RetroBIOS fingerprint catalog", "No-Intro SMS DAT 20261013-064924 auxiliary fingerprints"]),
             entry(Id::EuropeV20RegionUnknown, "sms-v2.0-region-unknown", "Master System v2.0 (market UNKNOWN)",
                 Market::Unknown, "2.0", Game::None, BIOS_8K,
-                "1eb16fc06ceaf05651d7cfd69d1713e6ddccc4349a511f6fd17e037d71f9d85b", None,
+                "1eb16fc06ceaf05651d7cfd69d1713e6ddccc4349a511f6fd17e037d71f9d85b", Some((0xB3D8_54F8, "fc7eb9141f38c92bf98d9134816f64b45e811112", "bdb34f2c471e5d0c358eeec621f9d029")),
                 Kind::ConventionalBios, Console::Sms1, Mapping::ConventionalBios8KiB,
-                Boot::IdentityOnly, &["Existing SUN V1 catalog fingerprint", "SMS Power system ROM catalog: market classification unresolved"]),
+                Boot::IdentityOnly, &["Existing SUN V1 catalog fingerprint", "No-Intro SMS DAT 20261013-064924 auxiliary fingerprints", "SMS Power system ROM catalog: market classification unresolved"]),
             entry(Id::AlexKiddUsEuBrazil1990, "sms-alex-kidd-us-eu-br-1990", "Master System USA/Europe/Brazil Alex Kidd (1990)",
                 Market::Export, "1990", Game::AlexKiddInMiracleWorld, FIRMWARE_128K,
                 "0c08e17b0ecc3967e1094f12841fdc97fdcbbf986e3bf9a06b35b69e7d95e4cd", Some((0xCF4A_09EA, "3af7b66248d34eb26da40c92bf2fa4c73a46a051", "e8b26871629b938887757a64798df6dc")),
@@ -368,6 +368,8 @@ mod tests {
         assert_eq!(v20.descriptor.market(), FirmwareMarket::Unknown);
         assert_eq!(v20.boot_evidence, SmsFirmwareBootEvidence::IdentityOnly);
         assert_eq!(catalog.descriptor(SmsFirmwareId::SamsungGamBoyIiKoreaAlexKidd).unwrap().mapping, SmsFirmwareMapping::Unresolved);
+        assert_eq!(catalog.descriptor(SmsFirmwareId::JapanV21).unwrap().sha1, Some("a8c1b39a2e41137835eda6a5de6d46dd9fadbaf2"));
+        assert_eq!(catalog.descriptor(SmsFirmwareId::EuropeV20RegionUnknown).unwrap().crc32, Some(0xB3D8_54F8));
         assert_eq!(catalog.descriptor(SmsFirmwareId::AlexKiddUsEuBrazil1990).unwrap().crc32, Some(0xCF4A_09EA));
         assert_eq!(catalog.descriptor(SmsFirmwareId::SonicEurope).unwrap().sha1, Some("6aca0e3dffe461ba1cb11a86cd4caf5b97e1b8df"));
     }
