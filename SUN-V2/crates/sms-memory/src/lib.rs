@@ -3,8 +3,9 @@
 //! Sega Master System memory and Sega cartridge mapping primitives.
 //!
 //! This crate deliberately owns no clock, CPU execution, VDP, PSG, I/O
-//! dispatcher, BIOS, or host resources. Reads that have no modeled bus driver
-//! are reported as Unmapped instead of inventing an open-bus value.
+//! dispatcher, or BIOS mapping. The separate CartridgeImage API performs explicit
+//! pre-session file loading; the address-space read/write path never accesses storage.
+//! Reads without a modeled bus driver are Unmapped, not an invented open-bus value.
 
 mod cartridge_image;
 pub use cartridge_image::{CartridgeImage, CartridgeImageError, CartridgeImageLoadError};
