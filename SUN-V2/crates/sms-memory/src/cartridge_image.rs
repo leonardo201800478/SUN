@@ -4,7 +4,9 @@
 //! The emulation read path consumes the owned bytes and never touches storage.
 
 use core::fmt;
+use sha1::Sha1;
 use sha2::{Digest, Sha256};
+use crc32fast::hash as crc32_hash;
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -43,10 +45,12 @@ impl std::error::Error for CartridgeImageLoadError {}
 pub struct CartridgeImage {
     bytes: Box<[u8]>,
     sha256: [u8; 32],
+    sha1: [u8; 20],
+    crc32: u32,
 }
 impl core::fmt::Debug for CartridgeImage {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("CartridgeImage").field("byte_len", &self.bytes.len()).field("sha256", &self.sha256_hex()).finish()
+        f.debug_struct("CartridgeImage").field("byte_len", &self.bytes.len()).field("sha256", &self.sha256_hex()).field("sha1", &self.sha1_hex()).field("crc32", &format_args!("{:08x}", self.crc32)).finish()
     }
 }
 
@@ -57,7 +61,9 @@ impl CartridgeImage {
             return Err(CartridgeImageError::EmptyImage);
         }
         let sha256: [u8; 32] = Sha256::digest(&bytes).into();
-        Ok(Self { bytes: bytes.into_boxed_slice(), sha256 })
+        let sha1: [u8; 20] = Sha1::digest(&bytes).into();
+        let crc32 = crc32_hash(&bytes);
+        Ok(Self { bytes: bytes.into_boxed_slice(), sha256, sha1, crc32 })
     }
 
     /// Read a complete file into process-owned memory. This is a host lifecycle
@@ -82,6 +88,23 @@ impl CartridgeImage {
     /// Return the content identity calculated from the owned bytes.
     pub const fn sha256(&self) -> &[u8; 32] { &self.sha256 }
 
+    /// Return the No-Intro interoperability SHA-1 fingerprint.
+    pub const fn sha1(&self) -> &[u8; 20] { &self.sha1 }
+
+    /// Return the No-Intro interoperability SHA-1 fingerprint as lowercase hexadecimal.
+    pub fn sha1_hex(&self) -> String {
+        const HEX: &[u8; 16] = b"0123456789abcdef";
+        let mut output = String::with_capacity(40);
+        for byte in self.sha1 {
+            output.push(char::from(HEX[usize::from(byte >> 4)]));
+            output.push(char::from(HEX[usize::from(byte & 0x0f)]));
+        }
+        output
+    }
+
+    /// Return the CRC-32 used by legacy ROM catalog formats.
+    pub const fn crc32(&self) -> u32 { self.crc32 }
+
     /// Return the SHA-256 as lowercase hexadecimal.
     pub fn sha256_hex(&self) -> String {
         const HEX: &[u8; 16] = b"0123456789abcdef";
@@ -93,8 +116,8 @@ impl CartridgeImage {
         output
     }
 
-    pub(crate) fn into_parts(self) -> (Box<[u8]>, [u8; 32]) {
-        (self.bytes, self.sha256)
+    pub(crate) fn into_parts(self) -> (Box<[u8]>, [u8; 32], [u8; 20], u32) {
+        (self.bytes, self.sha256, self.sha1, self.crc32)
     }
 }
 
