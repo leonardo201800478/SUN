@@ -1,6 +1,6 @@
-## Estado confirmado — 21/12/2026 (após PR #1954)
+## Estado confirmado — 21/12/2026 (snapshot após PR #1954, antes da sincronização documental #1955)
 
-Main HEAD: `1575bd16118a9fd7e814f677a8241f120de74c54`.
+Main HEAD no snapshot após PR #1954: `1575bd16118a9fd7e814f677a8241f120de74c54`. PR #1955 foi documental e está integrada no SHA base atual `404971dbabf006d7c77c38125fb1add0cce68c12`.
 Runtime baseline: `ce683394acbb908a0e53d7742a6b01200a915e58`.
 
 - #1936 MERGED: CI direcionado por pacote, classificador fail-closed e cache Rust.
@@ -12,6 +12,7 @@ Runtime baseline: `ce683394acbb908a0e53d7742a6b01200a915e58`.
 - #1952 MERGED: documentação operacional da sessão de firmware; merge SHA `7602c7d24a90184bb16c396116736a4aebea32ea`.
 - #1953 MERGED: correção da referência ao baseline do catálogo; merge SHA `a326026b915ee1bc6cd09b9f496b8a9cb8009584`.
 - #1954 MERGED: teste integrado de leitura ROM/cartucho via Z80/CHRONOS; merge SHA `1575bd16118a9fd7e814f677a8241f120de74c54`. Cobertura da região fixa `0000–03FF` e dos slots `0400–3FFF`, `4000–7FFF`, `8000–BFFF`, com bancos sintéticos explícitos `[5, 7, 9]`. Nenhum comportamento de produção ou mapper write foi habilitado.
+- #1955 MERGED (documentação apenas): reconciliação de README/ROADMAP/WORK_STATE/OPERATIONAL_STATE/PROJECT_INSTRUCTIONS; merge SHA `404971dbabf006d7c77c38125fb1add0cce68c12`; CI pré-merge #50838612471 SUCCESS e pós-merge #50839044773 SUCCESS.
 - A08-6 ledger/publication integrada na PR #1907; A08-7 permanece DEFERRED até o contrato BUS-A06/G5.
 - CI #1951: pré-merge #50825654477 PASS; pós-merge #50826073594 SUCCESS.
 - CI #1952: pré-merge #50826540671 SUCCESS; pós-merge #50826801179 SUCCESS.
