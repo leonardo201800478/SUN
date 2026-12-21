@@ -446,7 +446,7 @@ mod tests {
             ProfileAcceptance::Accepted,
             ProfileEvidence::Unknown,
             FirmwarePresence::Required,
-            vec!["synthetic.sms.firmware"],
+            vec![accepted_synthetic_firmware()],
         );
 
         assert_eq!(
@@ -467,7 +467,7 @@ mod tests {
             ProfileEvidence::Known(FirmwareMarket::Export),
             ProfileEvidence::Known(SmsVideoStandard::Ntsc),
             FirmwarePresence::Required,
-            vec!["synthetic.sms.firmware"],
+            vec![accepted_synthetic_firmware()],
         );
 
         assert_eq!(
@@ -488,7 +488,7 @@ mod tests {
             ProfileEvidence::Known(FirmwareMarket::Unknown),
             ProfileEvidence::Known(SmsVideoStandard::Ntsc),
             FirmwarePresence::Required,
-            vec!["synthetic.sms.firmware"],
+            vec![accepted_synthetic_firmware()],
         );
 
         assert_eq!(
@@ -509,7 +509,7 @@ mod tests {
             ProfileEvidence::Known(FirmwareMarket::Export),
             ProfileEvidence::Unknown,
             FirmwarePresence::Required,
-            vec!["synthetic.sms.firmware"],
+            vec![accepted_synthetic_firmware()],
         );
 
         assert_eq!(
@@ -528,7 +528,7 @@ mod tests {
             ProfileAcceptance::Accepted,
             MASTER_SYSTEM,
             FirmwarePresence::Unknown,
-            vec!["synthetic.sms.firmware"],
+            vec![accepted_synthetic_firmware()],
         );
 
         assert_eq!(
@@ -546,7 +546,7 @@ mod tests {
             ProfileAcceptance::Accepted,
             MASTER_SYSTEM,
             FirmwarePresence::Required,
-            vec!["synthetic.sms.firmware"],
+            vec![accepted_synthetic_firmware()],
         );
 
         assert_eq!(
@@ -662,7 +662,7 @@ mod tests {
             ProfileAcceptance::Accepted,
             MASTER_SYSTEM,
             FirmwarePresence::Required,
-            vec!["synthetic.sms.firmware"],
+            vec![accepted_synthetic_firmware()],
         );
 
         assert_eq!(
