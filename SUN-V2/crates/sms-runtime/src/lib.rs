@@ -205,10 +205,7 @@ mod tests {
             sun_sms_machine::SmsVdpBoundaryRunOutcome::Dispatched { .. }
         ));
         assert_eq!(runtime.current_time(), MachineTime::ZERO);
-        assert_eq!(
-            runtime.raster_cursor().unwrap().next_position(),
-            (0, 1)
-        );
+        assert_eq!(runtime.raster_cursor().unwrap().next_position(), (0, 1));
     }
 
     #[test]
