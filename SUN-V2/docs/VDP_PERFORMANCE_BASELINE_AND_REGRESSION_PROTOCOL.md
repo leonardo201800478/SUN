@@ -54,34 +54,33 @@ O tempo p95 por frame caiu entre 25,6% e 47,2%, conforme a configuração. Diges
 
 A mudança reutiliza name-table word e quatro bytes de pattern por tile-row, com chave que inclui source_y e coluna. A chave inclui source_y para não reutilizar dados incorretamente quando vertical-scroll lock altera a origem em x=192. O cache é local à scanline.
 
-### 3.2 LUT de expansão planar — PR #1931
+### 3.2 LUT de expansão planar — PR #1958 (substitui a PR experimental #1931)
 
-Comparação A/B contra o baseline #1930, executada no mesmo runner Windows x64, com três repetições independentes por configuração:
+A candidata foi reapresentada sobre a baseline de tile-row fetch já integrada, evitando uma cadeia de branches divergente. A comparação válida para a nova PR usa:
 
-- baseline: `d2bc9e424f1b1493f540ab4ac68102ff09387c00`;
-- candidato: `0c6e72cb575a04f4eb874b5d170f9058369967f6`;
+- baseline: `41d75589136832ccc7b211f412615dec540648af`;
+- candidato: `de53495b6fd40c7215b8a455ea8c47a61332ba77`;
+- workflow A/B intercalado: `50863777015`;
+- throughput Release: `50863776980`;
 - CPU: AMD EPYC 9V45 96-Core Processor;
-- Windows Server 2025 Datacenter; rustc 1.100.1;
-- workflow A/B run `50845268088`; throughput Release run `50845268212`.
+- Windows Server 2025 Datacenter; rustc 1.100.1.
 
-Variação das medianas de FPS:
+Variação das medianas (três pares baseline/candidato):
 
-| Caminho | Portable | Native CPU |
+| Caminho | FPS mediano | Tempo p95 por frame |
 |---|---:|---:|
-| Sprites | +1,6% | −0,8% |
-| Indexed | +21,4% | +19,3% |
-| RGB8 | +19,7% | +18,9% |
+| Portable Indexed | +21,1% | −13,4% |
+| Portable RGB8 | +18,5% | −16,2% |
+| Native Indexed | +21,2% | −14,2% |
+| Native RGB8 | +17,5% | −13,5% |
+| Portable Sprites | −0,3% | +1,7% |
+| Native Sprites | −0,3% | +22,2% |
 
-Variação da mediana do tempo p95 por frame (valor negativo indica menor latência):
+Os seis digests permaneceram idênticos nos três pares. O caminho Sprites mede apenas `render_sprites_scanline`, não executa a LUT e manteve FPS mediano praticamente inalterado; a variação de cauda Native fica registrada como OBSERVATION de baixa magnitude absoluta, sem ser omitida. Os tempos p95 de todos os caminhos permanecem muito abaixo do limite isolado de 800 FPS. A melhoria relevante está nos caminhos Indexed/RGB8, que executam a LUT.
 
-- Portable: sprites −8,1%; indexed −36,9%; RGB8 −40,5%.
-- Native: sprites −1,6%; indexed −30,6%; RGB8 −17,4%.
+**Verificação funcional:** teste exaustivo das quatro tabelas (256 valores por plano e oito posições MSB-first) e teste diferencial pixel-a-pixel com VRAM determinística, múltiplos scanlines/scrolls, vertical-scroll lock, flips, masks R3/R4, palette indices, priority e backdrop.
 
-Os digests de sprites, indexed e RGB8 permaneceram idênticos entre baseline e candidato nas seis comparações. O throughput baseado no p95 permaneceu acima da meta isolada de 800 FPS nos três caminhos e nas três repetições. Esses resultados caracterizam somente o workload VDP-only e o runner informado; não são medição de hardware local nem prova de desempenho de gameplay.
-
-**Verificação funcional:** o candidato inclui teste exaustivo das quatro tabelas (256 valores por plano e oito posições MSB-first) e teste diferencial pixel-a-pixel contra o renderer de referência, com VRAM determinística, múltiplos scanlines/scrolls, vertical-scroll lock, flips, masks R3/R4, palette indices, priority e backdrop.
-
-**Disposição:** a LUT passou pela revisão funcional e pelos checks aplicáveis no HEAD `0c6e72cb575a04f4eb874b5d170f9058369967f6`. CI SUN V2 run `50845267903` concluiu SUCCESS, incluindo Windows fmt, Clippy, testes do workspace e build Release; change-impact, R3 exact-source, isolamento V1, workflow validation, Linux A08-5 e quality/unit aggregate também SUCCESS. A/B e throughput Release concluíram SUCCESS. Jobs condicionais SKIPPED não foram tratados como PASS. A otimização fica limitada ao renderer estático SMS1 Mode 4 e não promove gates de runtime, raster, IRQ ou gameplay.
+**CI:** A/B #50863777015 e throughput Release #50863776980 concluíram SUCCESS. CI SUN V2 #50863777070 está associado ao HEAD `de53495b6fd40c7215b8a455ea8c47a61332ba77`; os checks finais devem ser confirmados nesse SHA antes de promover a PR. Jobs condicionais SKIPPED não são PASS. A otimização permanece limitada ao renderer estático SMS1 Mode 4 e não promove gates de runtime, raster, IRQ ou gameplay.
 ## 4. Como interpretar os números
 
 1. Os valores são throughput de um microbenchmark sintético, em runner hospedado. Não são FPS de gameplay, medição do computador do usuário, taxa de apresentação nem prova de temporização raster.
