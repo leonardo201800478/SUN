@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   vdp-ab:
-    if: github.event.pull_request.base.ref == 'bench/sms-vdp-800fps'
+    if: github.event.pull_request.base.ref == 'perf/sms-vdp-background-tile-cache'
     name: SMS1 VDP background baseline vs candidate (Windows x64)
     runs-on: windows-latest
     timeout-minutes: 35
