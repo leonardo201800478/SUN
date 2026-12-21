@@ -24,6 +24,7 @@ class ChangeImpactClassificationTests(unittest.TestCase):
     def test_ci_control_plane_only_does_not_require_rust_workspace(self):
         result = classify_paths([
             ".github/workflows/ci.yml",
+            ".github/actions/setup-rust/action.yml",
             ".github/scripts/classify_change_impact.py",
             ".actionlint.yaml",
         ])
