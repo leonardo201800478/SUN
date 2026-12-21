@@ -1803,6 +1803,43 @@ mod tests {
         }
     }
 
+    #[test]
+    fn di_ei_execute_through_chronos_and_preserve_the_one_instruction_delay() {
+        let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+        architectural_state.f = 0xA5;
+        let mut machine = synthetic_machine_with_context_and_architectural_state(
+            vec![0xFB, 0x40, 0xF3], // EI; LD B,B; DI
+            0,
+            Z80Registers::default(),
+            context(),
+            architectural_state,
+        );
+
+        assert_eq!(run_fixture_instruction(&mut machine), 0xFB);
+        let after_ei = machine.bridge().cpu().architectural_state();
+        assert!(after_ei.iff1);
+        assert!(after_ei.iff2);
+        assert!(after_ei.ei_delay);
+        assert_eq!(after_ei.f, 0xA5);
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(4));
+
+        assert_eq!(run_fixture_instruction(&mut machine), 0x40);
+        let after_following_instruction = machine.bridge().cpu().architectural_state();
+        assert!(after_following_instruction.iff1);
+        assert!(after_following_instruction.iff2);
+        assert!(!after_following_instruction.ei_delay);
+        assert_eq!(after_following_instruction.f, 0xA5);
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(8));
+
+        assert_eq!(run_fixture_instruction(&mut machine), 0xF3);
+        let after_di = machine.bridge().cpu().architectural_state();
+        assert!(!after_di.iff1);
+        assert!(!after_di.iff2);
+        assert!(!after_di.ei_delay);
+        assert_eq!(after_di.f, 0xA5);
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(12));
+    }
+
     fn run_authorized_psg_out(
         machine: &mut SmsMachine,
         authorization: IoCommitAuthorization,
