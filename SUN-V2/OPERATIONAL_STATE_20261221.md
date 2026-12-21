@@ -76,6 +76,7 @@ PR #1952 HEAD `9f5453df6a82526c51d950333e2ef64416193953`, CI pré-merge #5082654
 
 ## Gates e restrições
 
+- A08-6 ledger/publication foi integrada pela PR #1907; A08-7 permanece DEFERRED, dependente do contrato BUS-A06/G5.
 - G0: PASS conforme baseline vigente.
 - G1: DEFERRED até runtime SMS executável.
 - G2: PARTIAL/OPEN.
