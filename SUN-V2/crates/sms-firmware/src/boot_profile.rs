@@ -449,11 +449,11 @@ mod tests {
     }
 
     #[test]
-    fn firmware_is_rejected_for_firmwareless_profile() {
+    fn firmware_is_rejected_for_profile_declared_firmwareless() {
         let image = synthetic_image();
         let profile = profile(
             ProfileAcceptance::Accepted,
-            ProfileEvidence::Known(SmsPhysicalModel::MarkIII),
+            MASTER_SYSTEM,
             FirmwarePresence::Absent,
             Vec::new(),
         );
@@ -480,6 +480,25 @@ mod tests {
             resolve_boot_plan(&profile, None, SmsBootPolicy::ExplicitCompatibilityBypass),
             BootPlan::ExplicitCompatibilityDirectBoot {
                 profile_id: "synthetic.sms.profile",
+            }
+        );
+    }
+
+    #[test]
+    fn mark_iii_can_select_firmware_only_with_explicit_profile_allowlist() {
+        let image = synthetic_image();
+        let profile = profile(
+            ProfileAcceptance::Accepted,
+            ProfileEvidence::Known(SmsPhysicalModel::MarkIII),
+            FirmwarePresence::Required,
+            vec!["synthetic.sms.firmware"],
+        );
+
+        assert_eq!(
+            resolve_boot_plan(&profile, Some(&image), SmsBootPolicy::Fidelity),
+            BootPlan::FirmwareFirst {
+                profile_id: "synthetic.sms.profile",
+                firmware_id: "synthetic.sms.firmware",
             }
         );
     }
