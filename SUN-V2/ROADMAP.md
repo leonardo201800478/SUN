@@ -5,9 +5,10 @@
 - Jogo interno permanece conteúdo do firmware; não extrair, sintetizar cartucho, aplicar HLE ou saltar diretamente para sua entrada.
 - BIOS ausente/inválida/incompatível bloqueia o boot de fidelidade quando o perfil físico exige BIOS. Em hardware BIOS-less, o caminho sem BIOS é o comportamento nativo. Boot direto em perfil BIOS-equipped é somente modo explícito de compatibilidade.
 - Firmware e cartucho são imagens independentes, identificadas por conteúdo e mantidas em buffers imutáveis do processo antes do reset; nenhum I/O de storage no caminho crítico.
-- **Estado de produção observado:** SmsMachine ainda recebe SmsMemory já construída e não possui FirmwareImage/BootProfile integrados nem sequência firmware-first. O crate sun-sms-firmware adiciona descriptor e validação imutável de imagem; boot real e integração com máquina permanecem pendentes. Esta decisão não promove gate.
+- **Produção host-side na PR #1941:** catálogo SHA-256 com nove identidades SMS; scanner recursivo de firmware; revalidação antes do load; buffers imutáveis de BIOS e cartucho; ROM com SHA-256 + CRC-32 + SHA-1; parser No-Intro DAT versionado (20261013-064924) com rejeição de match ambíguo. Nenhuma ROM/BIOS proprietária foi versionada.
+- **Limite de integração observado:** SmsMachine ainda recebe SmsMemory já construída e não possui FirmwareImage/BootProfile integrados nem sequência firmware-first. O mapa BIOS/cartucho não foi implementado por falta de evidência aceita de perfil, slot/precedência, reset e efeitos. Esta PR não promove gate.
 - **Bloqueios preservados:** SMS-MEM-002, SMS-IO-001, SMS-IRQ-001 e SMS-TIME-001 mantêm seus estados atuais. Não habilitar mapper, I/O ou timing sem evidência aceita; BlockUnresolved e UNKNOWNs permanecem.
-- **Próxima execução:** catalogar/validar imagens e identidade de firmware; depois especificar reset/mapa de memória por perfil; somente então integrar BIOS real à máquina serial CHRONOS e validar com BIOS/ROM locais não versionadas.
+- **Próxima execução:** fechar CI/revisão da fundação de mídia na PR #1941; em seguida, obter/admitir evidência de perfil físico, presença de BIOS, reset, visibilidade e precedência de slots para definir BootProfile/MemoryMap. Só então integrar BIOS real à máquina serial CHRONOS e validar com BIOS/ROM locais não versionadas.
 
 ---
 
