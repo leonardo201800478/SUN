@@ -35,13 +35,13 @@ pub enum SmsRuntimeLineOutcome {
     },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SmsRuntimeLineError {
     Boundary(SmsVdpBoundaryRunError),
     /// The boundary was already dispatched; rendering then failed. The machine
     /// has advanced and the caller must not retry this boundary.
     RenderAfterDispatch {
-        boundary: SmsVdpBoundaryRunOutcome,
+        boundary: Box<SmsVdpBoundaryRunOutcome>,
         error: VdpRenderError,
     },
 }
@@ -151,7 +151,7 @@ impl SmsRuntime {
                         latched_vertical_scroll,
                     )
                     .map_err(|error| SmsRuntimeLineError::RenderAfterDispatch {
-                        boundary: outcome,
+                        boundary: Box::new(outcome),
                         error,
                     })?;
                 let palette = sms1_cram_palette_to_rgb(self.machine.vdp().cram());
@@ -209,7 +209,7 @@ mod tests {
     use sun_device_contracts::{DeviceIdentity, DeviceRevision, ProfileIdentity};
     use sun_sms_machine::{
         DeviceModelIdentity, SmsMachine, SmsMachineContextAuthority, SmsVdpLineBoundary,
-        SmsVdpRasterCursor,
+        SmsVdpRasterCursor, SmsVdpBoundaryRunOutcome,
     };
     use sun_sms_memory::{Cartridge, MemoryControl, SYSTEM_RAM_BYTES, SmsMemory};
     use sun_sms_psg::{
@@ -384,11 +384,11 @@ mod tests {
         assert!(matches!(
             result,
             Err(SmsRuntimeLineError::RenderAfterDispatch {
-                boundary: sun_sms_machine::SmsVdpBoundaryRunOutcome::Dispatched { .. },
+                boundary,
                 error: VdpRenderError::BlockUnresolved(
                     sun_sms_vdp::VdpRenderBlockReason::UnsupportedDisplayHeight
                 )
-            })
+            }) if matches!(boundary.as_ref(), sun_sms_machine::SmsVdpBoundaryRunOutcome::Dispatched { .. })
         ));
         assert_eq!(runtime.raster_cursor().unwrap().next_position(), (0, 1));
     }
@@ -420,12 +420,12 @@ mod tests {
             result,
             Err(SmsRuntimeFrameStepError::Line(
                 SmsRuntimeLineError::RenderAfterDispatch {
-                    boundary: SmsVdpBoundaryRunOutcome::Dispatched { .. },
+                    boundary,
                     error: VdpRenderError::BlockUnresolved(
                         sun_sms_vdp::VdpRenderBlockReason::UnsupportedDisplayHeight
                     ),
                 }
-            ))
+            )) if matches!(boundary.as_ref(), SmsVdpBoundaryRunOutcome::Dispatched { .. })
         ));
         assert_eq!(runtime.raster_cursor().unwrap().next_position(), (0, 1));
         assert_eq!(assembler.collected_scanlines(), 0);
