@@ -1541,6 +1541,25 @@ impl Z80 {
                     });
                 }
 
+                if m1.prefix == M1Prefix::Base && opcode == 0xD9 {
+                    core::mem::swap(
+                        &mut self.registers.bc,
+                        &mut self.architectural_state.alternate.bc,
+                    );
+                    core::mem::swap(
+                        &mut self.registers.de,
+                        &mut self.architectural_state.alternate.de,
+                    );
+                    core::mem::swap(
+                        &mut self.registers.hl,
+                        &mut self.architectural_state.alternate.hl,
+                    );
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::InstructionBoundary { opcode };
+                    return Ok(());
+                }
+
                 if opcode & 0xC7 == 0xC7 {
                     self.registers.pc = next_pc;
                     self.registers.r = m1.refresh_after_m1;
@@ -10774,6 +10793,61 @@ mod tests {
             );
             assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
         }
+    }
+
+    #[test]
+    fn exx_swaps_only_the_bc_de_hl_register_banks() {
+        let mut cpu = Z80::new_with_architectural_state(
+            Z80Registers {
+                a: 0x12,
+                bc: 0x1234,
+                de: 0x5678,
+                hl: 0x9ABC,
+                ..Z80Registers::default()
+            },
+            Z80ArchitecturalState {
+                f: 0xA5,
+                alternate: Z80AlternateRegisters {
+                    a: 0x34,
+                    f: 0x5A,
+                    bc: 0xCDEF,
+                    de: 0x0123,
+                    hl: 0x4567,
+                },
+                ..Z80ArchitecturalState::synthetic_zeroed()
+            },
+        );
+        let original_af = (cpu.registers().a, cpu.architectural_state().f);
+        let original_alternate_af = (
+            cpu.architectural_state().alternate.a,
+            cpu.architectural_state().alternate.f,
+        );
+
+        execute_single_m1_register_instruction(&mut cpu, 0xD9);
+
+        assert_eq!(
+            (cpu.registers().bc, cpu.registers().de, cpu.registers().hl),
+            (0xCDEF, 0x0123, 0x4567)
+        );
+        assert_eq!(
+            (
+                cpu.architectural_state().alternate.bc,
+                cpu.architectural_state().alternate.de,
+                cpu.architectural_state().alternate.hl,
+            ),
+            (0x1234, 0x5678, 0x9ABC)
+        );
+        assert_eq!(
+            (cpu.registers().a, cpu.architectural_state().f),
+            original_af
+        );
+        assert_eq!(
+            (
+                cpu.architectural_state().alternate.a,
+                cpu.architectural_state().alternate.f,
+            ),
+            original_alternate_af
+        );
     }
 
     #[test]
