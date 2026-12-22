@@ -44,14 +44,25 @@ impl ProfileMetric {
 }
 
 /// Fixed-size aggregate for one metric.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct MetricSnapshot {
     pub samples: u64,
     pub total_ns: u64,
     pub max_ns: u64,
     /// Log2 histogram. Bucket 0 represents 0–1 ns; bucket N>0 represents
-    /// (2^(N-1), 2^N] ns. Percentiles are reported as bucket upper bounds.
+    /// (2^(N-1), 2^N] ns. Bucket 63 saturates through u64::MAX.
     pub histogram: [u64; 64],
+}
+
+impl Default for MetricSnapshot {
+    fn default() -> Self {
+        Self {
+            samples: 0,
+            total_ns: 0,
+            max_ns: 0,
+            histogram: [0; 64],
+        }
+    }
 }
 
 impl MetricSnapshot {
