@@ -1,6 +1,7 @@
 export component DiagnosticsPage inherits Rectangle {
     in property <string> backend-status: "";
     in property <string> input-status: "";
+    in property <string> gamepad-status: "";
     in property <string> rom-path: "";
     background: transparent;
     VerticalLayout {
@@ -21,6 +22,9 @@ export component DiagnosticsPage inherits Rectangle {
                 Rectangle { height: 1px; background: #2a3948; }
                 Text { text: "MÍDIA"; color: #8bd5ca; font-size: 11px; font-weight: 800; }
                 Text { text: root.rom-path == "" ? "Nenhuma ROM selecionada" : root.rom-path; color: #edf3f8; wrap: word-wrap; }
+                Rectangle { height: 1px; background: #2a3948; }
+                Text { text: "GAMEPAD SDL3"; color: #8bd5ca; font-size: 11px; font-weight: 800; }
+                Text { text: root.gamepad-status; color: #edf3f8; wrap: word-wrap; }
                 Rectangle { height: 1px; background: #2a3948; }
                 Text { text: "ENTRADA"; color: #8bd5ca; font-size: 11px; font-weight: 800; }
                 Text { text: root.input-status; color: #edf3f8; wrap: word-wrap; }
