@@ -1,0 +1,281 @@
+#![forbid(unsafe_code)]
+
+//! Opt-in, fixed-capacity wall-clock profiling for SUN V2.
+//!
+//! Measurements are host execution costs only. They are not guest clocks,
+//! CHRONOS timestamps, hardware phases, or evidence about physical microtiming.
+//! The caller defines non-overlapping component regions when recording
+//! exclusive costs. The machine-total metric is measured independently and
+//! must never be calculated by summing component metrics.
+
+use std::time::Instant;
+
+/// Independently attributed backend regions.
+///
+/// Component values are exclusive only when callers instrument non-overlapping
+/// regions. MachineTotal is an inclusive end-to-end measurement and is kept
+/// separate to prevent double counting.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(usize)]
+pub enum ProfileMetric {
+    Chronos = 0,
+    Z80 = 1,
+    BusMemory = 2,
+    Vdp = 3,
+    Psg = 4,
+    MachineTotal = 5,
+}
+
+impl ProfileMetric {
+    pub const COUNT: usize = 6;
+
+    pub const ALL: [Self; Self::COUNT] = [
+        Self::Chronos,
+        Self::Z80,
+        Self::BusMemory,
+        Self::Vdp,
+        Self::Psg,
+        Self::MachineTotal,
+    ];
+
+    const fn index(self) -> usize {
+        self as usize
+    }
+}
+
+/// Fixed-size aggregate for one metric.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct MetricSnapshot {
+    pub samples: u64,
+    pub total_ns: u64,
+    pub max_ns: u64,
+    /// Log2 histogram. Bucket 0 represents 0–1 ns; bucket N>0 represents
+    /// (2^(N-1), 2^N] ns. Bucket 63 saturates through u64::MAX.
+    pub histogram: [u64; 64],
+}
+
+impl Default for MetricSnapshot {
+    fn default() -> Self {
+        Self {
+            samples: 0,
+            total_ns: 0,
+            max_ns: 0,
+            histogram: [0; 64],
+        }
+    }
+}
+
+impl MetricSnapshot {
+    /// Arithmetic mean in nanoseconds, or None when no sample was recorded.
+    pub fn mean_ns(self) -> Option<u64> {
+        (self.samples != 0).then(|| self.total_ns / self.samples)
+    }
+
+    /// Approximate percentile as the upper bound of its logarithmic bucket.
+    ///
+    /// percentile must be in 1..=100. The result is an upper bound, not an
+    /// interpolated estimate; the raw histogram remains available for audits.
+    pub fn percentile_upper_bound_ns(self, percentile: u8) -> Option<u64> {
+        if self.samples == 0 || !(1..=100).contains(&percentile) {
+            return None;
+        }
+
+        let rank = self
+            .samples
+            .saturating_mul(u64::from(percentile))
+            .saturating_add(99)
+            / 100;
+        let mut cumulative = 0_u64;
+
+        for (bucket, count) in self.histogram.iter().copied().enumerate() {
+            cumulative = cumulative.saturating_add(count);
+            if cumulative >= rank {
+                return Some(if bucket == 63 {
+                    u64::MAX
+                } else {
+                    1_u64 << bucket
+                });
+            }
+        }
+
+        None
+    }
+}
+
+/// Copyable point-in-time report; no allocation is required to obtain it.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct ProfileSnapshot {
+    pub metrics: [MetricSnapshot; ProfileMetric::COUNT],
+}
+
+impl ProfileSnapshot {
+    pub const fn metric(&self, metric: ProfileMetric) -> &MetricSnapshot {
+        &self.metrics[metric.index()]
+    }
+}
+
+/// Single-owner profiler. It performs no allocation, locking, or I/O.
+///
+/// Disabled mode is the default. In that mode measure executes the supplied
+/// operation directly without reading the wall clock or updating counters.
+pub struct ProfileRecorder {
+    enabled: bool,
+    metrics: [MetricSnapshot; ProfileMetric::COUNT],
+}
+
+impl ProfileRecorder {
+    pub const fn new(enabled: bool) -> Self {
+        Self {
+            enabled,
+            metrics: [MetricSnapshot {
+                samples: 0,
+                total_ns: 0,
+                max_ns: 0,
+                histogram: [0; 64],
+            }; ProfileMetric::COUNT],
+        }
+    }
+
+    pub const fn is_enabled(&self) -> bool {
+        self.enabled
+    }
+
+    pub fn set_enabled(&mut self, enabled: bool) {
+        self.enabled = enabled;
+    }
+
+    /// Record an externally measured host duration in nanoseconds.
+    ///
+    /// Saturating counters avoid wraparound. This method is intentionally
+    /// explicit so callers can use a platform-specific clock or pre-measured
+    /// spans without coupling profiling to virtual time.
+    pub fn record_ns(&mut self, metric: ProfileMetric, elapsed_ns: u64) {
+        if !self.enabled {
+            return;
+        }
+
+        let stats = &mut self.metrics[metric.index()];
+        stats.samples = stats.samples.saturating_add(1);
+        stats.total_ns = stats.total_ns.saturating_add(elapsed_ns);
+        stats.max_ns = stats.max_ns.max(elapsed_ns);
+        let bucket = if elapsed_ns <= 1 {
+            0
+        } else {
+            ((u64::BITS - (elapsed_ns - 1).leading_zeros()) as usize).min(63)
+        };
+        stats.histogram[bucket] = stats.histogram[bucket].saturating_add(1);
+    }
+
+    /// Time one host-side operation when enabled; otherwise call it directly.
+    ///
+    /// Nested calls are inclusive. Do not use nested metric spans as exclusive
+    /// attribution; instrument disjoint regions for component-cost accounting.
+    pub fn measure<R>(&mut self, metric: ProfileMetric, operation: impl FnOnce() -> R) -> R {
+        if !self.enabled {
+            return operation();
+        }
+
+        let start = Instant::now();
+        let result = operation();
+        let elapsed = start.elapsed().as_nanos().min(u128::from(u64::MAX)) as u64;
+        self.record_ns(metric, elapsed);
+        result
+    }
+
+    pub fn snapshot(&self) -> ProfileSnapshot {
+        ProfileSnapshot {
+            metrics: self.metrics,
+        }
+    }
+
+    pub fn reset(&mut self) {
+        self.metrics = [MetricSnapshot::default(); ProfileMetric::COUNT];
+    }
+}
+
+impl Default for ProfileRecorder {
+    fn default() -> Self {
+        Self::new(false)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ProfileMetric, ProfileRecorder};
+
+    #[test]
+    fn disabled_profiler_does_not_record_and_preserves_result() {
+        let mut profiler = ProfileRecorder::default();
+        let result = profiler.measure(ProfileMetric::Z80, || 42);
+        assert_eq!(result, 42);
+        assert_eq!(profiler.snapshot().metric(ProfileMetric::Z80).samples, 0);
+    }
+
+    #[test]
+    fn records_duration_and_logarithmic_percentiles() {
+        let mut profiler = ProfileRecorder::new(true);
+        for elapsed in [1, 2, 3, 4, 8, 16, 32, 64, 128, 256] {
+            profiler.record_ns(ProfileMetric::Vdp, elapsed);
+        }
+
+        let snapshot = profiler.snapshot();
+        let stats = snapshot.metric(ProfileMetric::Vdp);
+        assert_eq!(stats.samples, 10);
+        assert_eq!(stats.total_ns, 514);
+        assert_eq!(stats.max_ns, 256);
+        assert_eq!(stats.mean_ns(), Some(51));
+        assert_eq!(stats.percentile_upper_bound_ns(50), Some(8));
+        assert_eq!(stats.percentile_upper_bound_ns(95), Some(256));
+        assert_eq!(stats.percentile_upper_bound_ns(99), Some(256));
+    }
+
+    #[test]
+    fn machine_total_is_kept_separate_from_component_metrics() {
+        let mut profiler = ProfileRecorder::new(true);
+        profiler.record_ns(ProfileMetric::Z80, 100);
+        profiler.record_ns(ProfileMetric::BusMemory, 50);
+        profiler.record_ns(ProfileMetric::MachineTotal, 180);
+
+        let snapshot = profiler.snapshot();
+        assert_eq!(snapshot.metric(ProfileMetric::Z80).total_ns, 100);
+        assert_eq!(snapshot.metric(ProfileMetric::BusMemory).total_ns, 50);
+        assert_eq!(snapshot.metric(ProfileMetric::MachineTotal).total_ns, 180);
+    }
+
+    #[test]
+    fn reset_clears_all_metrics_and_can_be_reused() {
+        let mut profiler = ProfileRecorder::new(true);
+        profiler.record_ns(ProfileMetric::Psg, 10);
+        profiler.reset();
+        assert_eq!(profiler.snapshot().metric(ProfileMetric::Psg).samples, 0);
+        profiler.record_ns(ProfileMetric::Psg, 20);
+        assert_eq!(profiler.snapshot().metric(ProfileMetric::Psg).total_ns, 20);
+    }
+
+    #[test]
+    fn invalid_percentile_and_empty_metric_return_none() {
+        let profiler = ProfileRecorder::new(true);
+        let snapshot = profiler.snapshot();
+        let stats = snapshot.metric(ProfileMetric::Chronos);
+        assert_eq!(stats.percentile_upper_bound_ns(0), None);
+        assert_eq!(stats.percentile_upper_bound_ns(101), None);
+        assert_eq!(stats.percentile_upper_bound_ns(50), None);
+    }
+
+    #[test]
+    fn maximum_duration_stays_inside_the_fixed_histogram() {
+        let mut profiler = ProfileRecorder::new(true);
+        profiler.record_ns(ProfileMetric::MachineTotal, u64::MAX);
+        let snapshot = profiler.snapshot();
+        let stats = snapshot.metric(ProfileMetric::MachineTotal);
+        assert_eq!(stats.samples, 1);
+        assert_eq!(stats.percentile_upper_bound_ns(99), Some(u64::MAX));
+    }
+
+    #[test]
+    fn disabled_recording_is_a_noop() {
+        let mut profiler = ProfileRecorder::new(false);
+        profiler.record_ns(ProfileMetric::Psg, 123);
+        assert_eq!(profiler.snapshot().metric(ProfileMetric::Psg).samples, 0);
+    }
+}
