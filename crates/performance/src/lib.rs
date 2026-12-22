@@ -218,7 +218,8 @@ mod tests {
             profiler.record_ns(ProfileMetric::Vdp, elapsed);
         }
 
-        let stats = profiler.snapshot().metric(ProfileMetric::Vdp);
+        let snapshot = profiler.snapshot();
+        let stats = snapshot.metric(ProfileMetric::Vdp);
         assert_eq!(stats.samples, 10);
         assert_eq!(stats.total_ns, 514);
         assert_eq!(stats.max_ns, 256);
@@ -254,7 +255,8 @@ mod tests {
     #[test]
     fn invalid_percentile_and_empty_metric_return_none() {
         let profiler = ProfileRecorder::new(true);
-        let stats = profiler.snapshot().metric(ProfileMetric::Chronos);
+        let snapshot = profiler.snapshot();
+        let stats = snapshot.metric(ProfileMetric::Chronos);
         assert_eq!(stats.percentile_upper_bound_ns(0), None);
         assert_eq!(stats.percentile_upper_bound_ns(101), None);
         assert_eq!(stats.percentile_upper_bound_ns(50), None);
@@ -264,7 +266,8 @@ mod tests {
     fn maximum_duration_stays_inside_the_fixed_histogram() {
         let mut profiler = ProfileRecorder::new(true);
         profiler.record_ns(ProfileMetric::MachineTotal, u64::MAX);
-        let stats = profiler.snapshot().metric(ProfileMetric::MachineTotal);
+        let snapshot = profiler.snapshot();
+        let stats = snapshot.metric(ProfileMetric::MachineTotal);
         assert_eq!(stats.samples, 1);
         assert_eq!(stats.percentile_upper_bound_ns(99), Some(u64::MAX));
     }
