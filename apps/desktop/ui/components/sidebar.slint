@@ -2,7 +2,7 @@ import { Button } from "std-widgets.slint";
 
 export component Sidebar inherits Rectangle {
     in property <string> selected-page: "library";
-    callback page-requested(string);
+    callback command-requested(string);
 
     width: 190px;
     background: #151f2b;
@@ -14,10 +14,10 @@ export component Sidebar inherits Rectangle {
         padding: 12px;
         spacing: 8px;
         Text { text: "NAVEGAÇÃO"; color: #70869b; font-size: 10px; font-weight: 700; }
-        Button { text: "Biblioteca"; primary: root.selected-page == "library"; clicked => { root.page-requested("library"); } }
-        Button { text: "Controles"; primary: root.selected-page == "controls"; clicked => { root.page-requested("controls"); } }
-        Button { text: "Configurações"; primary: root.selected-page == "settings"; clicked => { root.page-requested("settings"); } }
-        Button { text: "Diagnóstico"; primary: root.selected-page == "diagnostics"; clicked => { root.page-requested("diagnostics"); } }
+        Button { text: "Biblioteca"; primary: root.selected-page == "library"; clicked => { root.command-requested("page.library"); } }
+        Button { text: "Controles"; primary: root.selected-page == "controls"; clicked => { root.command-requested("page.controls"); } }
+        Button { text: "Configurações"; primary: root.selected-page == "settings"; clicked => { root.command-requested("page.settings"); } }
+        Button { text: "Diagnóstico"; primary: root.selected-page == "diagnostics"; clicked => { root.command-requested("page.diagnostics"); } }
         Rectangle { vertical-stretch: 1; }
         Rectangle {
             background: #1d2a38;
