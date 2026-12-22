@@ -4,6 +4,7 @@ export component ConfigurationPanel inherits Rectangle {
     in property <string> aspect-ratio: "4:3";
     in property <string> selected-system: "Master System · SMS1";
     in property <string> graphics-backend: "Não inicializado";
+    in property <string> graphics-mode: "vulkan";
     in property <string> backend-status: "";
     in property <string> input-status: "";
     in property <string> rom-path: "";
@@ -79,7 +80,21 @@ export component ConfigurationPanel inherits Rectangle {
                             Text { text: "Backend gráfico"; color: #9fb1c2; font-size: 11px; vertical-alignment: center; horizontal-stretch: 1; }
                             Text { text: root.graphics-backend; color: #72d7a7; font-size: 11px; font-weight: 700; vertical-alignment: center; }
                         }
-                        Text { text: "Vulkan preferencial; OpenGL usado somente se Vulkan não inicializar."; color: #8197aa; font-size: 10px; wrap: word-wrap; }
+                        Text { text: "Modo salvo para a próxima inicialização"; color: #9fb1c2; font-size: 10px; }
+                        HorizontalLayout {
+                            spacing: 5px;
+                            Button {
+                                text: "Vulkan · moderno";
+                                primary: root.graphics-mode == "vulkan";
+                                clicked => { root.command-requested("graphics.renderer.vulkan"); }
+                            }
+                            Button {
+                                text: "OpenGL · legado";
+                                primary: root.graphics-mode == "opengl";
+                                clicked => { root.command-requested("graphics.renderer.opengl"); }
+                            }
+                        }
+                        Text { text: root.graphics-mode == "vulkan" ? "Vulkan é a preferência. OpenGL entra automaticamente se Vulkan não inicializar." : "OpenGL foi selecionado explicitamente para compatibilidade com GPUs/driver legados."; color: #8197aa; font-size: 10px; wrap: word-wrap; }
                         Rectangle { height: 1px; background: #2b4054; }
                         Text { text: "Proporção da superfície"; color: #edf4fb; font-size: 12px; font-weight: 600; }
                         HorizontalLayout {

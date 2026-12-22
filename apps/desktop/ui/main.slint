@@ -25,6 +25,7 @@ export component MainWindow inherits Window {
     in-out property <bool> session-ready: false;
     in-out property <string> active-menu: "none";
     in property <string> graphics-backend: "Não inicializado";
+    in-out property <string> graphics-mode: "vulkan";
 
     callback command-requested(string);
     callback key-pressed(string);
@@ -95,6 +96,7 @@ export component MainWindow inherits Window {
                     aspect-ratio: root.aspect-ratio;
                     selected-system: root.selected-system;
                     graphics-backend: root.graphics-backend;
+                    graphics-mode: root.graphics-mode;
                     backend-status: root.backend-status;
                     input-status: root.input-status;
                     rom-path: root.rom-path;

@@ -19,14 +19,15 @@ use slint::ComponentHandle;
 slint::include_modules!();
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let graphics_backend = select_graphics_backend()?;
-    let window = MainWindow::new()?;
     let preferences = Rc::new(RefCell::new(Preferences::load()));
+    let graphics_backend = select_graphics_backend(&preferences.borrow().graphics_mode)?;
+    let window = MainWindow::new()?;
     let keyboard = Rc::new(RefCell::new(KeyboardInput::default()));
     let backend = BackendCapabilities::unavailable();
 
     window.set_aspect_ratio(preferences.borrow().aspect_ratio.clone().into());
     window.set_graphics_backend(graphics_backend.into());
+    window.set_graphics_mode(preferences.borrow().graphics_mode.clone().into());
     window.set_backend_status(backend.status().into());
     window.set_session_ready(backend.sms_session);
     window.set_status_text(
@@ -76,6 +77,28 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 window.set_status_text(
                     "SMS1 selecionado na interface; perfil físico e sessão ainda não inicializados.".into(),
                 );
+            }
+            CommandId::SelectRendererVulkan => {
+                command_preferences.borrow_mut().graphics_mode = "vulkan".to_owned();
+                window.set_graphics_mode("vulkan".into());
+                if let Err(error) = command_preferences.borrow().save() {
+                    window.set_status_text(format!("Preferência não salva: {error}").into());
+                } else {
+                    window.set_status_text(
+                        "Vulkan selecionado. A alteração do renderer será aplicada ao reiniciar o SUN.".into(),
+                    );
+                }
+            }
+            CommandId::SelectRendererOpenGl => {
+                command_preferences.borrow_mut().graphics_mode = "opengl".to_owned();
+                window.set_graphics_mode("opengl".into());
+                if let Err(error) = command_preferences.borrow().save() {
+                    window.set_status_text(format!("Preferência não salva: {error}").into());
+                } else {
+                    window.set_status_text(
+                        "OpenGL de compatibilidade selecionado. A alteração será aplicada ao reiniciar o SUN.".into(),
+                    );
+                }
             }
             CommandId::Aspect4x3 => update_aspect(&window, &command_preferences, "4:3"),
             CommandId::Aspect1x1 => update_aspect(&window, &command_preferences, "1:1"),
@@ -139,13 +162,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-fn select_graphics_backend() -> Result<&'static str, Box<dyn std::error::Error>> {
+fn select_graphics_backend(preferred: &str) -> Result<&'static str, Box<dyn std::error::Error>> {
+    if preferred == "opengl" {
+        return slint::BackendSelector::new()
+            .require_opengl()
+            .select()
+            .map(|()| "OpenGL (compatibilidade)")
+            .map_err(|error| {
+                std::io::Error::other(format!(
+                    "OpenGL de compatibilidade solicitado, mas não foi possível inicializar: {error}"
+                ))
+                .into()
+            });
+    }
+
     match slint::BackendSelector::new().require_vulkan().select() {
         Ok(()) => Ok("Vulkan"),
         Err(vulkan_error) => {
             eprintln!("Vulkan indisponível ({vulkan_error}); tentando OpenGL.");
             match slint::BackendSelector::new().require_opengl().select() {
-                Ok(()) => Ok("OpenGL (fallback)"),
+                Ok(()) => Ok("OpenGL (fallback automático)"),
                 Err(opengl_error) => Err(std::io::Error::other(format!(
                     "Não foi possível inicializar Vulkan nem OpenGL. Vulkan: {vulkan_error}; OpenGL: {opengl_error}"
                 ))

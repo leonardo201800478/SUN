@@ -3,12 +3,14 @@ use std::{env, fs, io, path::PathBuf};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Preferences {
     pub aspect_ratio: String,
+    pub graphics_mode: String,
 }
 
 impl Default for Preferences {
     fn default() -> Self {
         Self {
             aspect_ratio: "4:3".to_owned(),
+            graphics_mode: "vulkan".to_owned(),
         }
     }
 }
@@ -29,6 +31,8 @@ impl Preferences {
             };
             if key == "aspect_ratio" && matches!(value, "4:3" | "1:1" | "16:9") {
                 preferences.aspect_ratio = value.to_owned();
+            } else if key == "graphics_mode" && matches!(value, "vulkan" | "opengl") {
+                preferences.graphics_mode = value.to_owned();
             }
         }
         preferences
@@ -42,7 +46,13 @@ impl Preferences {
             return Ok(());
         };
         fs::create_dir_all(parent)?;
-        fs::write(path, format!("aspect_ratio={}\n", self.aspect_ratio))
+        fs::write(
+            path,
+            format!(
+                "aspect_ratio={}\ngraphics_mode={}\n",
+                self.aspect_ratio, self.graphics_mode
+            ),
+        )
     }
 }
 
@@ -76,5 +86,6 @@ mod tests {
     #[test]
     fn defaults_preserve_original_sms_aspect_ratio() {
         assert_eq!(Preferences::default().aspect_ratio, "4:3");
+        assert_eq!(Preferences::default().graphics_mode, "vulkan");
     }
 }
