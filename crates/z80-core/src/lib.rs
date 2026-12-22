@@ -1636,6 +1636,48 @@ impl Z80 {
                     return Ok(());
                 }
 
+                if opcode == 0x08 {
+                    core::mem::swap(
+                        &mut self.registers.a,
+                        &mut self.architectural_state.alternate.a,
+                    );
+                    core::mem::swap(
+                        &mut self.architectural_state.f,
+                        &mut self.architectural_state.alternate.f,
+                    );
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::InstructionBoundary { opcode };
+                    return Ok(());
+                }
+
+                if opcode == 0x2F {
+                    self.registers.a = !self.registers.a;
+                    self.architectural_state.f = (self.architectural_state.f & 0xCF) | 0x12;
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::InstructionBoundary { opcode };
+                    return Ok(());
+                }
+
+                if opcode == 0x37 {
+                    self.architectural_state.f = (self.architectural_state.f & 0xEC) | 0x01;
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::InstructionBoundary { opcode };
+                    return Ok(());
+                }
+
+                if opcode == 0x3F {
+                    let previous_carry = self.architectural_state.f & 0x01;
+                    self.architectural_state.f = (self.architectural_state.f & 0xEC)
+                        | ((previous_carry ^ 0x01) | (previous_carry << 4));
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::InstructionBoundary { opcode };
+                    return Ok(());
+                }
+
                 if let Some((operation, source)) = alu8_register_operation(opcode) {
                     let operand = self.registers.read_register8(source);
                     let result = apply_accumulator(
@@ -10400,5 +10442,109 @@ mod tests {
             );
             assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
         }
+    }
+
+    #[test]
+    fn ex_af_af_prime_swaps_only_a_and_f_banks() {
+        let mut cpu = Z80::new_with_architectural_state(
+            Z80Registers {
+                a: 0x12,
+                bc: 0x1234,
+                de: 0x5678,
+                hl: 0x9ABC,
+                ..Z80Registers::default()
+            },
+            Z80ArchitecturalState {
+                f: 0xA5,
+                alternate: Z80AlternateRegisters {
+                    a: 0x34,
+                    f: 0x5A,
+                    bc: 0xCDEF,
+                    de: 0x0123,
+                    hl: 0x4567,
+                },
+                ..Z80ArchitecturalState::synthetic_zeroed()
+            },
+        );
+        execute_single_m1_register_instruction(&mut cpu, 0x08);
+        assert_eq!(cpu.registers().a, 0x34);
+        assert_eq!(cpu.architectural_state().f, 0x5A);
+        assert_eq!(cpu.architectural_state().alternate.a, 0x12);
+        assert_eq!(cpu.architectural_state().alternate.f, 0xA5);
+        assert_eq!(
+            (cpu.registers().bc, cpu.registers().de, cpu.registers().hl),
+            (0x1234, 0x5678, 0x9ABC)
+        );
+        assert_eq!(
+            (
+                cpu.architectural_state().alternate.bc,
+                cpu.architectural_state().alternate.de,
+                cpu.architectural_state().alternate.hl,
+            ),
+            (0xCDEF, 0x0123, 0x4567)
+        );
+    }
+
+    #[test]
+    fn cpl_complements_a_and_sets_h_and_n_preserving_szpv() {
+        let mut cpu = Z80::new_with_architectural_state(
+            Z80Registers {
+                a: 0x0F,
+                ..Z80Registers::default()
+            },
+            Z80ArchitecturalState {
+                f: 0xC5,
+                ..Z80ArchitecturalState::synthetic_zeroed()
+            },
+        );
+        execute_single_m1_register_instruction(&mut cpu, 0x2F);
+        assert_eq!(cpu.registers().a, 0xF0);
+        assert_eq!(cpu.architectural_state().f, 0xD7);
+    }
+
+    #[test]
+    fn scf_sets_carry_and_clears_h_and_n() {
+        let mut cpu = Z80::new_with_architectural_state(
+            Z80Registers::default(),
+            Z80ArchitecturalState {
+                f: 0xD2,
+                ..Z80ArchitecturalState::synthetic_zeroed()
+            },
+        );
+        execute_single_m1_register_instruction(&mut cpu, 0x37);
+        assert_eq!(cpu.architectural_state().f, 0xC1);
+        // F3/F5 preserved verbatim (UNKNOWN policy), not cleared.
+        let mut cpu = Z80::new_with_architectural_state(
+            Z80Registers::default(),
+            Z80ArchitecturalState {
+                f: 0xFF,
+                ..Z80ArchitecturalState::synthetic_zeroed()
+            },
+        );
+        execute_single_m1_register_instruction(&mut cpu, 0x37);
+        assert_eq!(cpu.architectural_state().f, 0xED);
+    }
+
+    #[test]
+    fn ccf_toggles_carry_and_copies_previous_carry_to_h() {
+        let mut cpu = Z80::new_with_architectural_state(
+            Z80Registers::default(),
+            Z80ArchitecturalState {
+                f: 0xC1,
+                ..Z80ArchitecturalState::synthetic_zeroed()
+            },
+        );
+        execute_single_m1_register_instruction(&mut cpu, 0x3F);
+        assert_eq!(cpu.architectural_state().f, 0xD0);
+
+        let mut cpu = Z80::new_with_architectural_state(
+            Z80Registers::default(),
+            Z80ArchitecturalState {
+                f: 0xC4,
+                ..Z80ArchitecturalState::synthetic_zeroed()
+            },
+        );
+        execute_single_m1_register_instruction(&mut cpu, 0x3F);
+        assert_eq!(cpu.architectural_state().f, 0xC5);
     }
 }
