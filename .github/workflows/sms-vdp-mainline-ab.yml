@@ -1,0 +1,105 @@
+name: SUN V2 SMS1 VDP mainline A/B benchmark
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "crates/sms-vdp/src/render.rs"
+      - "crates/sms-vdp/examples/vdp_bench.rs"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/sms-vdp-mainline-ab.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  vdp-ab:
+    if: github.event.pull_request.base.ref == 'main' && contains(github.event.pull_request.title, 'planar row LUT')
+    name: SMS1 VDP mainline baseline vs candidate (Windows x64)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install pinned Rust toolchain
+        shell: pwsh
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustup default 1.100.1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Prepare exact baseline worktree and benchmark source
+        shell: pwsh
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          $baseline = Join-Path $env:RUNNER_TEMP "sun-vdp-baseline"
+          git worktree add --detach $baseline $env:BASE_SHA
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $baselineExample = Join-Path $baseline "crates/sms-vdp/examples"
+          New-Item -ItemType Directory -Force -Path $baselineExample | Out-Null
+          Copy-Item "crates/sms-vdp/examples/vdp_bench.rs" (Join-Path $baselineExample "vdp_bench.rs")
+          "baseline_sha=$env:BASE_SHA" | Set-Content -Encoding utf8 vdp-ab-environment.txt
+          "candidate_sha=$env:HEAD_SHA" | Add-Content -Encoding utf8 vdp-ab-environment.txt
+          "cpu=$((Get-CimInstance Win32_Processor | Select-Object -First 1 -ExpandProperty Name))" | Add-Content -Encoding utf8 vdp-ab-environment.txt
+          "rust=$((rustc -V).Trim())" | Add-Content -Encoding utf8 vdp-ab-environment.txt
+          "windows=$((Get-CimInstance Win32_OperatingSystem).Caption)" | Add-Content -Encoding utf8 vdp-ab-environment.txt
+      - name: Run portable baseline and candidate (three interleaved repetitions)
+        shell: pwsh
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          Remove-Item Env:RUSTFLAGS -ErrorAction SilentlyContinue
+          $baseline = Join-Path $env:RUNNER_TEMP "sun-vdp-baseline"
+          $env:RUSTC_VERSION = (rustc -V).Trim()
+          for ($run = 1; $run -le 3; $run++) {
+            Push-Location $baseline
+            try {
+              $env:SUN_BENCH_COMMIT = $env:BASE_SHA
+              $output = Join-Path $env:GITHUB_WORKSPACE "vdp-ab-baseline-portable-$run.txt"
+              cargo run --manifest-path crates/sms-vdp/Cargo.toml --release --example vdp_bench 2>&1 | Tee-Object -FilePath $output
+              if ($LASTEXITCODE -ne 0) { throw "Portable baseline benchmark failed on run $run" }
+            }
+            finally { Pop-Location }
+            $env:SUN_BENCH_COMMIT = $env:HEAD_SHA
+            $output = "vdp-ab-candidate-portable-$run.txt"
+            cargo run --manifest-path crates/sms-vdp/Cargo.toml --release --example vdp_bench 2>&1 | Tee-Object -FilePath $output
+            if ($LASTEXITCODE -ne 0) { throw "Portable candidate benchmark failed on run $run" }
+          }
+      - name: Run native-CPU baseline and candidate (three interleaved repetitions)
+        shell: pwsh
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          $env:RUSTFLAGS = "-C target-cpu=native"
+          $env:RUSTC_VERSION = (rustc -V).Trim()
+          $baseline = Join-Path $env:RUNNER_TEMP "sun-vdp-baseline"
+          for ($run = 1; $run -le 3; $run++) {
+            Push-Location $baseline
+            try {
+              $env:SUN_BENCH_COMMIT = $env:BASE_SHA
+              $output = Join-Path $env:GITHUB_WORKSPACE "vdp-ab-baseline-native-$run.txt"
+              cargo run --manifest-path crates/sms-vdp/Cargo.toml --release --example vdp_bench 2>&1 | Tee-Object -FilePath $output
+              if ($LASTEXITCODE -ne 0) { throw "Native baseline benchmark failed on run $run" }
+            }
+            finally { Pop-Location }
+            $env:SUN_BENCH_COMMIT = $env:HEAD_SHA
+            $output = "vdp-ab-candidate-native-$run.txt"
+            cargo run --manifest-path crates/sms-vdp/Cargo.toml --release --example vdp_bench 2>&1 | Tee-Object -FilePath $output
+            if ($LASTEXITCODE -ne 0) { throw "Native candidate benchmark failed on run $run" }
+          }
+      - name: Upload paired baseline and candidate results
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sun-v2-vdp-mainline-ab-${{ github.event.pull_request.head.sha }}
+          path: |
+            vdp-ab-environment.txt
+            vdp-ab-*.txt
+          if-no-files-found: error
+          retention-days: 30
