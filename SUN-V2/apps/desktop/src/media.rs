@@ -102,7 +102,7 @@ mod tests {
     #[test]
     fn inspect_rom_rejects_empty_files() {
         let path = unique_temp_path("sms");
-        fs::write(&path, []).unwrap();
+        fs::write(&path, b"").unwrap();
 
         assert_eq!(inspect_rom(&path), Err(MediaError::EmptyFile));
 
