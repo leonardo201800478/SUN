@@ -532,7 +532,6 @@ mod tests {
         assert_eq!(report.mixed_rms, 0.0);
     }
 
-
     #[test]
     fn psg_adapter_uses_explicit_low_and_high_transfer_values() {
         let channel = PsgChannelTransfer::new([-0.5; 16], [0.25; 16]).unwrap();
