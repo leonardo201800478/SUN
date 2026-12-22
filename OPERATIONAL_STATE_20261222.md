@@ -1,7 +1,7 @@
 # SUN V2 — estado operacional — 22/12/2026
 
-**Main HEAD:** `823dbf104531502e39fb8dc4a435a22415f09400` (após PR #1966, migração do SUN V2 para a raiz).
-**Escopo deste snapshot:** reconciliação documental e disposição de desempenho PSG. Não altera gates, runtime ou contratos de hardware.
+**Main code baseline:** `15099d43e25b151c6d131e892f554bfe7c672ea2` (após PR #1972 e #1968).
+**Escopo deste snapshot:** estado operacional após integração do shell runtime SMS e host desktop Slint. Não altera gates, contratos de hardware, reset ou timing físico.
 
 ## PSG — disposição consolidada
 
@@ -19,16 +19,33 @@
 | FACT | Workflow SUN #51034060259 concluiu PASS no SHA listado e publicou três repetições CSV; os valores da tabela acima são medianas calculadas dos logs do job. |
 | OBSERVATION | Gearsystem 3.9.27 e Mesen2 2.1.1 concordam no fixture N02 12T; Gearsystem GEAR-003 passou o sweep instrumentado. Isso é evidência de comportamento de emuladores, não de silício. |
 | HYPOTHESIS | O custo relativo de chamadas de 16 clocks reflete overhead de API no core isolado; a composição real do SMS pode alterar o perfil de custo. |
-| UNKNOWN | Fase física Tone-2/noise, reset/divider, clock regional, borda física de escrita e modelo elétrico/analógico. |
+| FACT | PR #1972 e #1968 foram integradas nos SHAs registrados; os checks pré-merge aplicáveis passaram nos HEADs exatos. CI pós-merge #1972 passou; CI pós-merge #1968 estava em execução no snapshot. |
+| OBSERVATION | A montagem de 192 scanlines e o carregamento imutável de mídia são cobertos por testes de software; as fronteiras são sintéticas e não provam raster timing físico, boot ou gameplay. |
+| UNKNOWN | Fase física Tone-2/noise, reset/divider, clock regional, borda física de escrita, phase/epoch raster, mapper/BIOS, IRQ e modelo elétrico/analógico. |
 
 ## Estado de integração SMS e PRs
 
-- PR #1967 (SMS Runtime) e PR #1969 (Slint/media host) permanecem Draft/open no momento da inspeção; não houve merge nesta alteração documental.
-- O CI principal de #1969, run [#51034060199](https://github.com/leonardo201800478/SUN/actions/runs/51034060199), ainda estava `in_progress` na última consulta; o PSG microbenchmark separado passou. Não confundir esses estados.
+- **PR #1972 — MERGED:** squash SHA `a80c4f3b2a64b93adde41cdc7120c8e3aa08da41`; PR HEAD validado `2b954caed7cdfc900855b3965a63054d081b0034`. CI pré-merge #51112070463 e pós-merge #51114807772 SUCCESS nos SHAs exatos. Adiciona o shell headless `SmsRuntime`, dispatch de fronteiras VDP fornecidas pelo chamador e montagem incremental de frame de 192 linhas ativas.
+- **PR #1968 — MERGED:** squash SHA / code baseline `15099d43e25b151c6d131e892f554bfe7c672ea2`; PR HEAD validado `a477a0ce807bf544b760211f64d931c1d5cd0d80`. CI pré-merge #51115821492 SUCCESS; PSG benchmark #51115821256 e temporal benchmark #51115821294 SUCCESS. CI pós-merge #51117156140 estava `in_progress` no momento deste snapshot; PSG benchmark pós-merge #51117156032 SUCCESS. Integra host Slint e carregamento de mídia imutável via `SmsRuntimeMedia`.
+- **PRs supersedidas:** #1967 foi fechada em favor de #1972; #1969 foi fechada em favor de #1968. A implementação antiga de runtime não deve ser reintegrada.
+- **PRs ainda abertas, todas Draft/hold:** #1958 (base em benchmark branch, A/B somente nessa cadeia); #1961 (DI/EI sem workload/trace autorizado conforme matriz Z80); #1932 (base em branch de tile cache e A/B SKIPPED); #1929 (benchmark em branch de sprite-row-fetch, A/B SKIPPED); #1917 (alternativa SDL3 concorrente, ainda não reconciliada com a linha Slint atual). Nenhuma está apta a merge no estado auditado.
 - SMS continua prioritário sobre SG-1000; CHRONOS é a única autoridade temporal; não inventar microtiming, não copiar V1, preservar `BlockUnresolved`/UNKNOWN e não versionar ROM/BIOS.
+
+## SMS Runtime e host desktop — capacidade e limites
+
+- `SmsRuntime` executa serialmente a máquina até uma fronteira CHRONOS explícita fornecida pelo chamador. O runtime não inventa período de linha, HPos, fase raster ou clock físico.
+- `SmsRuntimeFrameAssembler` aceita 192 scanlines ativas em ordem e produz um frame em memória. Os testes usam fronteiras sintéticas (8 ticks por linha); isso é OBSERVATION de software, não temporização de hardware nem gameplay.
+- `SmsRuntimeMedia` lê a mídia para buffer imutável e registra identidade de conteúdo. Não seleciona mapper, não mapeia BIOS, não constrói uma máquina executável e não realiza boot.
+- A GUI Slint carrega e mantém a mídia, mas `session-ready` permanece falso. Não cria `SmsMachine`, não chama APIs de T-state e não agenda ciclos.
+- SMS-MEM-002, SMS-IO-001, SMS-IRQ-001 e SMS-TIME-001 permanecem nos estados previamente registrados. Mapper/cartridge writes e I/O de produção permanecem `BlockUnresolved`; BIOS/boot, IRQ, PCM, frame timing físico e gameplay não estão habilitados.
+- **Gates sem alteração:** G0 PASS; G1 DEFERRED; G2 PARTIAL/OPEN; G3 IN PROGRESS; G4–G7 NOT RUN. Nenhuma das duas PRs promoveu gate.
 
 ## Fontes principais
 
+- [PR #1972 — SMS runtime headless](https://github.com/leonardo201800478/SUN/pull/1972)
+- [PR #1968 — Slint desktop host e media](https://github.com/leonardo201800478/SUN/pull/1968)
+- [Post-merge CI #1972](https://github.com/leonardo201800478/SUN/actions/runs/51114807772)
+- [PR CI #1968](https://github.com/leonardo201800478/SUN/actions/runs/51115821492)
 - [PSG microbenchmark report](docs/performance/PSG_MICROBENCH_001.md)
 - [SMS1 PSG evidence ledger](docs/sms/PSG_SMS1_001.md)
 - [Gearsystem runtime workflow](.github/workflows/psg-gearsystem-runtime.yml)
