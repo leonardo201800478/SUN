@@ -77,12 +77,13 @@ impl WgpuVideoOutput {
     }
 
     async fn new_async() -> Result<Self, VideoOutputError> {
-        let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor::default());
+        let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor::new_without_display_handle());
         let adapter = instance
             .request_adapter(&wgpu::RequestAdapterOptions {
                 power_preference: wgpu::PowerPreference::HighPerformance,
                 force_fallback_adapter: false,
                 compatible_surface: None,
+                apply_limit_buckets: false,
             })
             .await
             .map_err(|error| VideoOutputError::Adapter(error.to_string()))?;
@@ -182,13 +183,14 @@ impl WgpuVideoOutput {
         slice.map_async(wgpu::MapMode::Read, move |result| {
             let _ = sender.send(result);
         });
-        self.device.poll(wgpu::PollType::Wait { submission_index: submission, timeout: None })
+        self.device.poll(wgpu::PollType::Wait { submission_index: Some(submission), timeout: None })
             .map_err(|error| VideoOutputError::Readback(error.to_string()))?;
         receiver.recv()
             .map_err(|error| VideoOutputError::Readback(error.to_string()))?
             .map_err(|error| VideoOutputError::Readback(error.to_string()))?;
 
-        let mapped = slice.get_mapped_range();
+        let mapped = slice.get_mapped_range()
+            .map_err(|error| VideoOutputError::Readback(error.to_string()))?;
         let mut pixels = Vec::with_capacity(width as usize * height as usize * BYTES_PER_PIXEL);
         for row in mapped.chunks_exact(padded_bytes_per_row as usize).take(height as usize) {
             pixels.extend_from_slice(&row[..unpadded_bytes_per_row as usize]);
