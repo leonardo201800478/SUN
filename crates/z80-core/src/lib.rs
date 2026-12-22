@@ -1526,7 +1526,7 @@ impl Z80 {
 
                 if opcode == 0x2F {
                     self.registers.a = !self.registers.a;
-                    self.architectural_state.f = (self.architectural_state.f & 0xC7) | 0x38;
+                    self.architectural_state.f = (self.architectural_state.f & 0xCF) | 0x12;
                     self.registers.pc = next_pc;
                     self.registers.r = m1.refresh_after_m1;
                     self.execution = Execution::InstructionBoundary { opcode };
@@ -1534,7 +1534,7 @@ impl Z80 {
                 }
 
                 if opcode == 0x37 {
-                    self.architectural_state.f = (self.architectural_state.f & 0xC4) | 0x01;
+                    self.architectural_state.f = (self.architectural_state.f & 0xEC) | 0x01;
                     self.registers.pc = next_pc;
                     self.registers.r = m1.refresh_after_m1;
                     self.execution = Execution::InstructionBoundary { opcode };
@@ -1543,7 +1543,7 @@ impl Z80 {
 
                 if opcode == 0x3F {
                     let previous_carry = self.architectural_state.f & 0x01;
-                    self.architectural_state.f = (self.architectural_state.f & 0xC4)
+                    self.architectural_state.f = (self.architectural_state.f & 0xEC)
                         | ((previous_carry ^ 0x01) | (previous_carry << 4));
                     self.registers.pc = next_pc;
                     self.registers.r = m1.refresh_after_m1;
@@ -10097,7 +10097,7 @@ mod tests {
         );
         execute_single_m1_register_instruction(&mut cpu, 0x2F);
         assert_eq!(cpu.registers().a, 0xF0);
-        assert_eq!(cpu.architectural_state().f, 0xFD);
+        assert_eq!(cpu.architectural_state().f, 0xD7);
     }
 
     #[test]
@@ -10111,6 +10111,16 @@ mod tests {
         );
         execute_single_m1_register_instruction(&mut cpu, 0x37);
         assert_eq!(cpu.architectural_state().f, 0xC1);
+        // F3/F5 preserved verbatim (UNKNOWN policy), not cleared.
+        let mut cpu = Z80::new_with_architectural_state(
+            Z80Registers::default(),
+            Z80ArchitecturalState {
+                f: 0xFF,
+                ..Z80ArchitecturalState::synthetic_zeroed()
+            },
+        );
+        execute_single_m1_register_instruction(&mut cpu, 0x37);
+        assert_eq!(cpu.architectural_state().f, 0xED);
     }
 
     #[test]
