@@ -192,8 +192,8 @@ impl SmsRuntime {
 #[cfg(test)]
 mod tests {
     use super::{
-        SmsRuntime, SmsRuntimeFrameAssembler, SmsRuntimeFrameAssemblyError,
-        SmsRuntimeFrameStepError, SmsRuntimeFrameStepOutcome,
+        SmsRuntime, SmsRuntimeFrameAssembler, SmsRuntimeFrameAssemblyError, SmsRuntimeFrameStepError,
+        SmsRuntimeFrameStepOutcome, SmsRuntimeLineError, SmsRuntimeLineOutcome,
     };
     use sun_chronos_coordinator::TemporalIdentity;
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
@@ -676,7 +676,7 @@ mod frame_assembly_tests {
     fn boundary(frame: u64, line: u16) -> SmsVdpLineBoundary {
         SmsVdpLineBoundary::new(
             identity(),
-            MachineTime::from_ticks(u64::from(line)),
+            MachineTime::from_ticks(u128::from(line)),
             frame,
             line,
         )
