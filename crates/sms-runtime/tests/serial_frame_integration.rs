@@ -81,7 +81,7 @@ fn assembles_192_active_lines_across_monotonic_synthetic_chronos_boundaries() {
     // One common-time tick per line is a synthetic integration fixture only;
     // it exercises CHRONOS/CPU/PSG progress without claiming a physical line period.
     for line in 0..192_u16 {
-        let line_time = MachineTime::from_ticks(u64::from(line));
+        let line_time = MachineTime::from_ticks(u128::from(line));
         let boundary = SmsVdpLineBoundary::new(identity, line_time, 0, line).unwrap();
         let outcome = runtime
             .run_to_line_boundary_render_and_assemble(
