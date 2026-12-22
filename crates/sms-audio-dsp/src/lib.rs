@@ -120,7 +120,7 @@ impl fmt::Display for MixError {
             Self::InvalidTransfer => write!(f, "PSG transfer values must all be finite"),
             Self::InvalidAttenuation { channel, value } => {
                 write!(f, "PSG channel {channel} has invalid attenuation {value}")
-            },
+            }
             Self::TimelineMismatch => {
                 write!(f, "audio source blocks do not share one timeline")
             }
@@ -305,7 +305,11 @@ pub struct PsgChannelTransfer {
 impl PsgChannelTransfer {
     /// Creates a channel transfer table without assuming output polarity or scale.
     pub fn new(low: [f32; 16], high: [f32; 16]) -> Result<Self, MixError> {
-        if low.iter().chain(high.iter()).any(|value| !value.is_finite()) {
+        if low
+            .iter()
+            .chain(high.iter())
+            .any(|value| !value.is_finite())
+        {
             return Err(MixError::InvalidTransfer);
         }
         Ok(Self { low, high })
@@ -531,11 +535,7 @@ mod tests {
 
     #[test]
     fn psg_adapter_uses_explicit_low_and_high_transfer_values() {
-        let channel = PsgChannelTransfer::new(
-            [-0.5; 16],
-            [0.25; 16],
-        )
-        .unwrap();
+        let channel = PsgChannelTransfer::new([-0.5; 16], [0.25; 16]).unwrap();
         let transfer = PsgOutputTransfer::new([channel; 4]);
         let frames = [
             PsgDigitalFrame {
