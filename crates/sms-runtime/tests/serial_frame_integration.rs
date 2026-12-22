@@ -87,7 +87,7 @@ fn assembles_192_active_lines_across_monotonic_synthetic_chronos_boundaries() {
             .run_to_line_boundary_render_and_assemble(
                 &mut assembler,
                 boundary,
-                line_time,
+                MachineTime::from_ticks(u128::from(line) + 1),
                 8,
                 0,
                 |_| None,
