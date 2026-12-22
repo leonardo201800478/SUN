@@ -126,6 +126,10 @@ pub enum VdpRasterDispatchError {
         current: MachineTime,
         boundary: MachineTime,
     },
+    NonMonotonicBoundaryTime {
+        previous: MachineTime,
+        boundary: MachineTime,
+    },
     BoundaryNotSelectedByChronos,
     SimultaneousCausalTieUnresolved,
     OutOfOrderBoundary {
@@ -201,6 +205,15 @@ impl SmsMachine {
             });
         }
 
+        if let Some(previous) = self.last_vdp_boundary_at
+            && boundary.at <= previous
+        {
+            return Err(VdpRasterDispatchError::NonMonotonicBoundaryTime {
+                previous,
+                boundary: boundary.at,
+            });
+        }
+
         if plan.limit() != boundary.at
             || plan.limiting_external_boundary() != Some(boundary.identity)
             || !plan
@@ -252,6 +265,7 @@ impl SmsMachine {
             next_scanline_index: next_scanline,
             ..cursor
         });
+        self.last_vdp_boundary_at = Some(boundary.at);
         Ok(event)
     }
 }
@@ -322,6 +336,16 @@ impl SmsMachine {
                     expected_scanline: cursor.next_scanline_index,
                     actual_frame: boundary.position().0,
                     actual_scanline: boundary.position().1,
+                },
+            ));
+        }
+        if let Some(previous) = self.last_vdp_boundary_at
+            && boundary.at() <= previous
+        {
+            return Err(SmsVdpBoundaryRunError::Raster(
+                VdpRasterDispatchError::NonMonotonicBoundaryTime {
+                    previous,
+                    boundary: boundary.at(),
                 },
             ));
         }
@@ -802,5 +826,43 @@ mod tests {
             crate::MachineStepOutcome::TStateCompleted { .. }
         ));
         assert_eq!(machine.current_time(), boundary.at());
+    }
+    #[test]
+    fn successive_raster_boundaries_require_strictly_increasing_machine_time() {
+        let mut machine = machine();
+        machine.configure_vdp_raster(cursor()).unwrap();
+
+        let first = SmsVdpLineBoundary::new(identity(), MachineTime::ZERO, 0, 0).unwrap();
+        machine
+            .dispatch_vdp_line_boundary(first, plan(first))
+            .unwrap();
+
+        let simultaneous = SmsVdpLineBoundary::new(identity(), MachineTime::ZERO, 0, 1).unwrap();
+        let vdp_before = machine.vdp().snapshot();
+        let cpu_before = machine.bridge().cpu().snapshot();
+        let adapter_before = machine.bridge().adapter().snapshot();
+        let psg_before = machine.psg().snapshot();
+        let time_before = machine.current_time();
+
+        assert_eq!(
+            machine.dispatch_vdp_line_boundary(simultaneous, plan(simultaneous)),
+            Err(VdpRasterDispatchError::NonMonotonicBoundaryTime {
+                previous: MachineTime::ZERO,
+                boundary: MachineTime::ZERO,
+            })
+        );
+        assert_eq!(machine.vdp().snapshot(), vdp_before);
+        assert_eq!(machine.vdp_raster_cursor().unwrap().next_position(), (0, 1));
+
+        assert!(matches!(
+            machine.run_until_vdp_line_boundary(simultaneous, MachineTime::ZERO, 8, |_| None),
+            Err(super::SmsVdpBoundaryRunError::Raster(
+                VdpRasterDispatchError::NonMonotonicBoundaryTime { .. }
+            ))
+        ));
+        assert_eq!(machine.bridge().cpu().snapshot(), cpu_before);
+        assert_eq!(machine.bridge().adapter().snapshot(), adapter_before);
+        assert_eq!(machine.psg().snapshot(), psg_before);
+        assert_eq!(machine.current_time(), time_before);
     }
 }
