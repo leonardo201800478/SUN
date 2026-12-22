@@ -10,9 +10,7 @@ use sun_sms_psg::{
     NoiseClockModel, NoiseDividerWritePolicy, SmsPsg, SmsPsgSnapshotV1, Tone2NoiseClockPolicy,
     ToneCounterWritePolicy,
 };
-use sun_sms_runtime::{
-    SmsRuntime, SmsRuntimeFrameAssembler, SmsRuntimeFrameStepOutcome,
-};
+use sun_sms_runtime::{SmsRuntime, SmsRuntimeFrameAssembler, SmsRuntimeFrameStepOutcome};
 use sun_sms_vdp::{CRAM_BYTES, DisplayHeight, SmsVdp, SmsVdpInitialState, VRAM_BYTES, VdpRegion};
 use sun_z80_core::Z80Registers;
 
@@ -75,15 +73,13 @@ fn complete_192_line_frame_flows_through_chronos_machine_vdp_renderer_and_assemb
         generation: 2,
     };
     let cursor =
-        SmsVdpRasterCursor::new(identity, VdpRegion::Ntsc, DisplayHeight::Lines192, 0, 0)
-            .unwrap();
+        SmsVdpRasterCursor::new(identity, VdpRegion::Ntsc, DisplayHeight::Lines192, 0, 0).unwrap();
     let mut runtime = SmsRuntime::new(synthetic_machine(), cursor).unwrap();
     let first = SmsVdpLineBoundary::new(identity, MachineTime::ZERO, 0, 0).unwrap();
     let mut assembler = SmsRuntimeFrameAssembler::new(first).unwrap();
 
     for line in 0..192_u16 {
-        let boundary =
-            SmsVdpLineBoundary::new(identity, MachineTime::ZERO, 0, line).unwrap();
+        let boundary = SmsVdpLineBoundary::new(identity, MachineTime::ZERO, 0, line).unwrap();
         let outcome = runtime
             .run_to_line_boundary_render_and_assemble(
                 &mut assembler,
@@ -109,10 +105,18 @@ fn complete_192_line_frame_flows_through_chronos_machine_vdp_renderer_and_assemb
             };
             assert_eq!(frame.frame_index(), 0);
             assert_eq!(frame.scanlines().len(), 192);
-            assert!(frame.scanlines().iter().all(|scanline| scanline.pixels.len() == 256));
+            assert!(
+                frame
+                    .scanlines()
+                    .iter()
+                    .all(|scanline| scanline.pixels.len() == 256)
+            );
         }
 
-        assert_eq!(runtime.raster_cursor().unwrap().next_position(), (0, line + 1));
+        assert_eq!(
+            runtime.raster_cursor().unwrap().next_position(),
+            (0, line + 1)
+        );
         assert_eq!(runtime.current_time(), MachineTime::ZERO);
     }
 
