@@ -4090,22 +4090,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "sun-sms-runtime"
-version = "0.1.0"
-dependencies = [
- "sun-bus-core",
- "sun-chronos-coordinator",
- "sun-chronos-time",
- "sun-device-contracts",
- "sun-sms-machine",
- "sun-sms-memory",
- "sun-sms-psg",
- "sun-sms-vdp",
- "sun-z80-core",
-]
-
-
-[[package]]
 name = "sun-sms-memory"
 version = "0.1.0"
 dependencies = [
@@ -4123,6 +4107,21 @@ dependencies = [
 [[package]]
 name = "sun-sms-psg"
 version = "0.1.0"
+
+[[package]]
+name = "sun-sms-runtime"
+version = "0.1.0"
+dependencies = [
+ "sun-bus-core",
+ "sun-chronos-coordinator",
+ "sun-chronos-time",
+ "sun-device-contracts",
+ "sun-sms-machine",
+ "sun-sms-memory",
+ "sun-sms-psg",
+ "sun-sms-vdp",
+ "sun-z80-core",
+]
 
 [[package]]
 name = "sun-sms-vdp"

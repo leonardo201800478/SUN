@@ -837,12 +837,18 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
             "opcode {opcode:#04x} do workload deve ser Implemented"
         );
     }
-    for opcode in [
-        0x76, 0xCB, 0xDD, 0xFD, 0xFB, 0xF3, 0xE3, 0x08, 0xD9, 0x27, 0x37, 0x3F, 0xC7,
-    ] {
+    for opcode in [0x76, 0xCB, 0xDD, 0xFD, 0xFB, 0xF3, 0xE3, 0xD9, 0x27, 0xC7] {
         assert!(
             unsupported.contains(&opcode) || other.contains(&opcode),
             "opcode {opcode:#04x} deve ser explicitamente não implementado"
+        );
+    }
+    // Fatia EX AF,AF' / CPL / SCF / CCF (0x08/0x2F/0x37/0x3F): M1 único,
+    // fronteira ao final do M1, como NOP/EXX.
+    for opcode in [0x08, 0x2F, 0x37, 0x3F] {
+        assert!(
+            implemented.contains(&opcode),
+            "opcode {opcode:#04x} da fatia EX AF/CPL/SCF/CCF deve ser Implemented"
         );
     }
 }
