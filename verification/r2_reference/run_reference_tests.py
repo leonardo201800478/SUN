@@ -17,7 +17,7 @@ from typing import Iterator
 sys.dont_write_bytecode = True
 
 HERE = Path(__file__).resolve().parent
-REPOSITORY_ROOT = HERE.parents[2]
+REPOSITORY_ROOT = HERE.parents[1]
 ORACLE = HERE / "chronos_reference.py"
 SEED = 20261125
 

@@ -7,19 +7,19 @@ This directory contains original, standard-library-only Python tooling for deter
 From the repository root:
 
 ```powershell
-python SUN-V2/tools/vdp-reference/build_sms1_vdp_diag.py --scenario vram-write
-python SUN-V2/tools/vdp-reference/build_sms1_vdp_diag.py --scenario vram-back-to-back
-python SUN-V2/tools/vdp-reference/build_sms1_vdp_diag.py --scenario cram-write
-python SUN-V2/tools/vdp-reference/build_sms1_vdp_diag.py --scenario write-status-write
-python SUN-V2/tools/vdp-reference/build_sms1_vdp_diag.py --scenario write-then-read
-python SUN-V2/tools/vdp-reference/build_sms1_vdp_diag.py --scenario read-ahead
-python SUN-V2/tools/vdp-reference/build_sms1_vdp_diag.py --scenario control-first-status-second
-python SUN-V2/tools/vdp-reference/build_sms1_vdp_diag.py --scenario vram-wrap
-python SUN-V2/tools/vdp-reference/build_sms1_vdp_diag.py --scenario status-repeat
-python SUN-V2/tools/vdp-reference/build_sms1_vdp_diag.py --batch
+python tools/vdp-reference/build_sms1_vdp_diag.py --scenario vram-write
+python tools/vdp-reference/build_sms1_vdp_diag.py --scenario vram-back-to-back
+python tools/vdp-reference/build_sms1_vdp_diag.py --scenario cram-write
+python tools/vdp-reference/build_sms1_vdp_diag.py --scenario write-status-write
+python tools/vdp-reference/build_sms1_vdp_diag.py --scenario write-then-read
+python tools/vdp-reference/build_sms1_vdp_diag.py --scenario read-ahead
+python tools/vdp-reference/build_sms1_vdp_diag.py --scenario control-first-status-second
+python tools/vdp-reference/build_sms1_vdp_diag.py --scenario vram-wrap
+python tools/vdp-reference/build_sms1_vdp_diag.py --scenario status-repeat
+python tools/vdp-reference/build_sms1_vdp_diag.py --batch
 ```
 
-Output defaults to `SUN-V2/tests/roms/`, which is ignored by Git. Use `--out-dir` for a different local output directory. Each invocation writes a 32 KiB `.sms` image and a JSON manifest with the ROM SHA-256 and ordered I/O event schedule. Never commit generated ROMs or per-run manifests.
+Output defaults to `tests/roms/`, which is ignored by Git. Use `--out-dir` for a different local output directory. Each invocation writes a 32 KiB `.sms` image and a JSON manifest with the ROM SHA-256 and ordered I/O event schedule. Never commit generated ROMs or per-run manifests.
 
 ## Scenarios
 
@@ -40,7 +40,7 @@ The optional parameter is a 14-bit address for `vram-write`, `vram-back-to-back`
 ## Test and validation
 
 ```powershell
-python -m unittest discover -s SUN-V2/tools/vdp-reference -p "test_*.py" -v
+python -m unittest discover -s tools/vdp-reference -p "test_*.py" -v
 ```
 
 The tests validate the SMS header/checksum, deterministic ROM bytes, manifest hashes, generated Z80 I/O schedule, port addresses, data values and readback stores. The test interpreter implements only the small opcode subset emitted by this generator; it is not a Z80 conformance test.

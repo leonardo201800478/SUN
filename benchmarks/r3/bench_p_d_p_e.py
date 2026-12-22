@@ -82,7 +82,7 @@ def cpu_clock_resolution_ns() -> int | None:
 def git_head() -> str:
     """Return the exact repository HEAD used by this benchmark process."""
     try:
-        root = Path(__file__).resolve().parents[3]
+        root = Path(__file__).resolve().parents[2]
         return subprocess.check_output(
             ["git", "-C", str(root), "rev-parse", "HEAD"], text=True
         ).strip()

@@ -42,30 +42,30 @@ PRs #1600, #1601 and #1602 are superseded/closed; #1603 was closed for documenta
 
 ## 3. Read the current authority sources first
 
-1. `SUN-V2/PROJECT_INSTRUCTIONS.md`
-2. `SUN-V2/README.md`
-3. `SUN-V2/ROADMAP.md`
-4. `SUN-V2/WORK_STATE.md`
-5. `SUN-V2/docs/temporal-core/R0_CLOSEOUT.md`
-6. `SUN-V2/docs/temporal-core/R1_TEMPORAL_CONTRACTS.md` — v0.3.22 approved baseline; do not infer R2 approval from R1 approval.
-7. `SUN-V2/docs/temporal-core/R2_REFERENCE_MODEL.md`
-8. `SUN-V2/docs/temporal-core/R2_AUDIT_2026-12-07_CORRECTIONS.md`
-9. `SUN-V2/docs/temporal-core/R2_TRACEABILITY.md`
-10. `SUN-V2/verification/r2_reference/README.md`
-11. `SUN-V2/verification/r2b_candidate/README.md`
+1. `PROJECT_INSTRUCTIONS.md`
+2. `README.md`
+3. `ROADMAP.md`
+4. `WORK_STATE.md`
+5. `docs/temporal-core/R0_CLOSEOUT.md`
+6. `docs/temporal-core/R1_TEMPORAL_CONTRACTS.md` — v0.3.22 approved baseline; do not infer R2 approval from R1 approval.
+7. `docs/temporal-core/R2_REFERENCE_MODEL.md`
+8. `docs/temporal-core/R2_AUDIT_2026-12-07_CORRECTIONS.md`
+9. `docs/temporal-core/R2_TRACEABILITY.md`
+10. `verification/r2_reference/README.md`
+11. `verification/r2b_candidate/README.md`
 
 Where documents conflict, follow the current governance authority in PROJECT_INSTRUCTIONS and the current README/WORK_STATE status; flag the conflict rather than silently resolving normative semantics.
 
 ## 4. Mandatory scope
 
 Audit the R2 primary oracle as the sole independent reference:
-- `SUN-V2/verification/r2_reference/`
+- `verification/r2_reference/`
 - R2 tests, mutation inventory, runners, fixtures and vectors.
 - Contract-to-test-to-mutation traceability T01–T15.
 - All post-publication corrections in PR #1605 and the documentary synchronization in PR #1606.
 
 Audit R2-B only as a derived candidate:
-- `SUN-V2/verification/r2b_candidate/`
+- `verification/r2b_candidate/`
 - Identify shared/byte-identical modules and copied assumptions.
 - Never call it an independent oracle.
 - Never transfer PASS, mutation, or CI results between R2 and R2-B.

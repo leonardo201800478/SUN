@@ -7,7 +7,7 @@
 
 ## 1. Pinned sources
 
-The source of truth is `SUN-V2/tools/psg-reference/reference-pins.json`.
+The source of truth is `tools/psg-reference/reference-pins.json`.
 
 | Reference | Revision | Commit | Use |
 |---|---|---|---|
@@ -19,7 +19,7 @@ MAME system identity remains shortname `sms1`; `sms1_ntsc` is the machine config
 
 ## 2. Reproducible ares build entry points
 
-- Script: `SUN-V2/tools/psg-reference/build_reference_emulators.sh`
+- Script: `tools/psg-reference/build_reference_emulators.sh`
 - Workflow: `.github/workflows/psg-reference-build.yml` (manual dispatch and main changes to the workflow/build script)
 - Host: Ubuntu 24.04 x86-64
 - Compiler, CMake and Ninja versions are captured in `metadata.json`.

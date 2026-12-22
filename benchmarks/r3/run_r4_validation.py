@@ -27,10 +27,10 @@ from typing import Any
 
 
 SCRIPT = Path(__file__).resolve()
-REPO_ROOT = SCRIPT.parents[3]
+REPO_ROOT = SCRIPT.parents[2]
 R3_DIR = SCRIPT.parent
-R1_CONTRACT = REPO_ROOT / "SUN-V2/docs/temporal-core/R1_TEMPORAL_CONTRACTS.md"
-R2_DIR = REPO_ROOT / "SUN-V2/verification/r2_reference"
+R1_CONTRACT = REPO_ROOT / "docs/temporal-core/R1_TEMPORAL_CONTRACTS.md"
+R2_DIR = REPO_ROOT / "verification/r2_reference"
 
 
 def git(*args: str) -> str:
@@ -202,7 +202,7 @@ def main() -> int:
         "r2_protected_files_sha256": {
             path: digest
             for path, digest in before_hashes.items()
-            if path.startswith("SUN-V2/verification/r2_reference/")
+            if path.startswith("verification/r2_reference/")
         },
         "r3_suite": suite,
         "worktree_before": before_status,

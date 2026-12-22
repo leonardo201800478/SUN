@@ -132,7 +132,7 @@ Esta política não altera retroativamente gates aprovados nem relaxa seus crit�
 - Testes de console físico não são exigidos para R4, R5 ou para os gates posteriores; UNKNOWNs físicos permanecem documentados e são tratados conforme impacto em jogos.
 
 Documentos relacionados:
-- `SUN-V2/PROJECT_INSTRUCTIONS.md`
-- `SUN-V2/README.md`
-- `SUN-V2/ROADMAP.md`
-- `SUN-V2/docs/temporal-core/R4_ADVERSARIAL_REVIEW.md`
+- `PROJECT_INSTRUCTIONS.md`
+- `README.md`
+- `ROADMAP.md`
+- `docs/temporal-core/R4_ADVERSARIAL_REVIEW.md`

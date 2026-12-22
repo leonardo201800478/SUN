@@ -39,7 +39,7 @@ The suite also covers participant-order permutations, exact rational conversion,
 From the repository root:
 
 ```powershell
-python -m unittest discover -s SUN-V2/verification/r4_n02 -p "test_*.py" -v
+python -m unittest discover -s verification/r4_n02 -p "test_*.py" -v
 ```
 
 ## Evidence limits

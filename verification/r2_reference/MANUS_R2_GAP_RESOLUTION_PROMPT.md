@@ -13,18 +13,18 @@ Repositório: `leonardo201800478/SUN`.
 Antes de qualquer ação, obtenha o HEAD live de `main`, registre `git rev-parse HEAD`, `git status --short`, parent SHA, tree SHA e os blobs SHA-256 dos arquivos relevantes. O último marco publicado conhecido é PR #1607, merge SHA `ffd6af37454b978cfc16376dc48e37985699ee14`; a CI #48058902866 terminou SUCCESS no HEAD exato `a6ea15bded08d5a7732a655bce405402c6cf1ff7`. Confirme se `main` avançou antes de assumir essa baseline.
 
 Leia primeiro, na versão live de `main`:
-- `SUN-V2/PROJECT_INSTRUCTIONS.md`
-- `SUN-V2/README.md`
-- `SUN-V2/ROADMAP.md`
-- `SUN-V2/WORK_STATE.md`
-- `SUN-V2/docs/temporal-core/R1_TEMPORAL_CONTRACTS.md`
-- `SUN-V2/docs/temporal-core/R2_REFERENCE_MODEL.md`
-- `SUN-V2/docs/temporal-core/R2_TRACEABILITY.md`
-- `SUN-V2/docs/temporal-core/R2_AUDIT_2026-12-07_CORRECTIONS.md`
-- `SUN-V2/docs/temporal-core/R2_REAUDIT_PRECHECK_2026-12-08.md`
-- `SUN-V2/verification/r2_reference/README.md`
-- `SUN-V2/verification/r2_reference/ANTIGRAVITY_AUDIT_BRIEF.md`
-- `SUN-V2/verification/r2b_candidate/README.md`
+- `PROJECT_INSTRUCTIONS.md`
+- `README.md`
+- `ROADMAP.md`
+- `WORK_STATE.md`
+- `docs/temporal-core/R1_TEMPORAL_CONTRACTS.md`
+- `docs/temporal-core/R2_REFERENCE_MODEL.md`
+- `docs/temporal-core/R2_TRACEABILITY.md`
+- `docs/temporal-core/R2_AUDIT_2026-12-07_CORRECTIONS.md`
+- `docs/temporal-core/R2_REAUDIT_PRECHECK_2026-12-08.md`
+- `verification/r2_reference/README.md`
+- `verification/r2_reference/ANTIGRAVITY_AUDIT_BRIEF.md`
+- `verification/r2b_candidate/README.md`
 
 Estado de governança que não pode ser alterado por inferência:
 - R0: APROVADO.
@@ -41,10 +41,10 @@ Em 08/12/2026 o responsável ratificou explicitamente que R2 é o único oracle 
 
 ## 2. Escopo permitido e proibições
 
-Você pode alterar somente o modelo de referência independente R2, seus testes, fixtures, mutation inventory/runners e documentação de verificação necessária, dentro de `SUN-V2/verification/r2_reference/` e documentação de auditoria. Alterações em `SUN-V2/docs/temporal-core/` devem ser estritamente rastreáveis e não podem mudar o conteúdo normativo do contrato R1.
+Você pode alterar somente o modelo de referência independente R2, seus testes, fixtures, mutation inventory/runners e documentação de verificação necessária, dentro de `verification/r2_reference/` e documentação de auditoria. Alterações em `docs/temporal-core/` devem ser estritamente rastreáveis e não podem mudar o conteúdo normativo do contrato R1.
 
 Proibido:
-- alterar `SUN-V2/docs/temporal-core/R1_TEMPORAL_CONTRACTS.md` normativamente ou reabrir a baseline R1 sem autorização explícita;
+- alterar `docs/temporal-core/R1_TEMPORAL_CONTRACTS.md` normativamente ou reabrir a baseline R1 sem autorização explícita;
 - alterar código de produção CHRONOS/V2, crates runtime, CPU, barramento, VDP, PSG ou GUI;
 - começar R3/R4/R5 ou adicionar protótipos de produção;
 - promover R2-B a oracle independente ou ampliar sua alegação de paridade integral;
@@ -60,10 +60,10 @@ Trabalhe em branch nova criada do HEAD live de `main`. Abra uma PR Draft (ou Rea
 **Severidade preliminar:** HIGH. **Classificação inicial:** OBSERVATION / HYPOTHESIS, não defeito confirmado. Você deve tentar refutar ou confirmar adversarialmente.
 
 Arquivos e pontos de partida conhecidos no HEAD publicado:
-- `SUN-V2/verification/r2_reference/replay_reference.py`: `ReplayState` próximo à linha 57; `accept_batch()` próximo à 515; `replay()` próximo à 663.
-- `SUN-V2/verification/r2_reference/snapshot_reference.py`: `ReplayLog` próximo à linha 229; `MachineState` próximo à 479; `capture()` próximo à 1217; `restore()` próximo à 1265.
-- `SUN-V2/verification/r2_reference/test_replay.py`: `test_replay_preserves_accepted_order_after_snapshot_restore()` próximo à linha 135.
-- `SUN-V2/verification/r2_reference/test_snapshot.py`: fixtures e testes de ReplayLog/snapshot/restore.
+- `verification/r2_reference/replay_reference.py`: `ReplayState` próximo à linha 57; `accept_batch()` próximo à 515; `replay()` próximo à 663.
+- `verification/r2_reference/snapshot_reference.py`: `ReplayLog` próximo à linha 229; `MachineState` próximo à 479; `capture()` próximo à 1217; `restore()` próximo à 1265.
+- `verification/r2_reference/test_replay.py`: `test_replay_preserves_accepted_order_after_snapshot_restore()` próximo à linha 135.
+- `verification/r2_reference/test_snapshot.py`: fixtures e testes de ReplayLog/snapshot/restore.
 
 A inspeção preliminar encontrou que `ReplayState` e `MachineState` são modelos distintos. O teste nomeado `test_replay_preserves_accepted_order_after_snapshot_restore()` aceita entradas e chama `replay()` sobre estado aceito, mas não chama `capture()` nem `restore()`. Os testes de snapshot constroem `ReplayLog` diretamente. Isso sugere que a composição end-to-end pode não estar demonstrada, mas **não conclua ausência antes de pesquisar todo o repositório e os helpers/imports relevantes**.
 

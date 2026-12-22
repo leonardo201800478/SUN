@@ -17,7 +17,7 @@ Exercise the already-approved R1 transaction semantics that the current bus cand
 No third-party dependencies are required.
 
 ```sh
-python -m unittest discover -s SUN-V2/verification/r5-bus-contract-model -v
+python -m unittest discover -s verification/r5-bus-contract-model -v
 ```
 
 The same command is used on Linux and Windows.

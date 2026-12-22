@@ -6,20 +6,20 @@ This directory contains an original, standard-library-only Python builder for sc
 
 Run from the repository root:
 
-    python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario cold-start
-    python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario reset-first-data --reset-procedure "<exact external emulator reset API/path>"
-    python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario volume-data
-    python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario register-data-sweep --parameter 1
-    python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --batch-register-data-sweep
-    python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario address-matrix
-    python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario tone-period --parameter 0
-    python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario tone2-noise-period --parameter 1
-    python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario noise-control --parameter 0xE0
-    python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario tone2-steady --parameter 0xE3
-    python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario tone2-rewrite --parameter 18
-    python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario noise-control-rewrite --parameter 18
+    python tools/psg-reference/build_sms1_psg_diag.py --scenario cold-start
+    python tools/psg-reference/build_sms1_psg_diag.py --scenario reset-first-data --reset-procedure "<exact external emulator reset API/path>"
+    python tools/psg-reference/build_sms1_psg_diag.py --scenario volume-data
+    python tools/psg-reference/build_sms1_psg_diag.py --scenario register-data-sweep --parameter 1
+    python tools/psg-reference/build_sms1_psg_diag.py --batch-register-data-sweep
+    python tools/psg-reference/build_sms1_psg_diag.py --scenario address-matrix
+    python tools/psg-reference/build_sms1_psg_diag.py --scenario tone-period --parameter 0
+    python tools/psg-reference/build_sms1_psg_diag.py --scenario tone2-noise-period --parameter 1
+    python tools/psg-reference/build_sms1_psg_diag.py --scenario noise-control --parameter 0xE0
+    python tools/psg-reference/build_sms1_psg_diag.py --scenario tone2-steady --parameter 0xE3
+    python tools/psg-reference/build_sms1_psg_diag.py --scenario tone2-rewrite --parameter 18
+    python tools/psg-reference/build_sms1_psg_diag.py --scenario noise-control-rewrite --parameter 18
 
-Output defaults to SUN-V2/tests/roms/, which is ignored by Git. Every invocation writes one .sms image and one JSON manifest. Do not commit generated ROMs or per-run manifests. Use --out-dir to select another local output directory.
+Output defaults to tests/roms/, which is ignored by Git. Every invocation writes one .sms image and one JSON manifest. Do not commit generated ROMs or per-run manifests. Use --out-dir to select another local output directory.
 
 The reset-first-data ROM has the same bytes as cold-start. Its manifest is distinct and requires --reset-procedure. The value must identify the exact reset API/path actually invoked by the reference harness. Do not assume that ares power/reset or MAME device_start/device_reset are equivalent.
 
@@ -41,7 +41,7 @@ The reset-first-data ROM has the same bytes as cold-start. Its manifest is disti
 
 Generate one ROM and JSON manifest for each of the eight SN76489 registers:
 
-    python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --batch-register-data-sweep
+    python tools/psg-reference/build_sms1_psg_diag.py --batch-register-data-sweep
 
 The pinned ROM/manifest hash inventory is `sms1_psg_register_sweep_sha256.json`; every runner rejects a ROM or manifest that differs from this corpus. Manifest output uses explicit UTF-8 LF line endings to keep hashes identical on Windows and Linux. The batch contains three 10-bit tone-period registers (64 data values each), four 4-bit attenuation registers (16 latch-byte values each), and one 3-bit noise-control register (8 values). Use the manifest OUT timestamps to segment captures; raw PCM gain is not comparable across emulator capture paths. This sweep targets latch persistence and data-byte handling. Volume-register sweeps issue a fresh latch byte for each attenuation value; the separate `volume-data` scenario intentionally tests the behavior of data-only writes after a volume latch.
 
@@ -51,11 +51,11 @@ An independent interactive reference is available: [SMS Power SN76489 TestRom](h
 
 For a full candidate 2048-T-state Tone-2 rewrite sweep at Tone-2 period 64:
 
-    python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --batch-tone2-sweep
+    python tools/psg-reference/build_sms1_psg_diag.py --batch-tone2-sweep
 
 For the corresponding noise-control rewrite sweep:
 
-    python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --batch-noise-control-sweep
+    python tools/psg-reference/build_sms1_psg_diag.py --batch-noise-control-sweep
 
 Each command writes 2048 independent cold-start ROMs and JSON manifests for gaps 18 through 2065 T-states. The 2048 consecutive values cover a complete candidate 2 * Tone2Period * 16 interval. This is a test-space definition for the candidate model, not a claim about physical silicon timing. Preserve each generated manifest and SHA-256.
 
@@ -80,7 +80,7 @@ Each command writes 2048 independent cold-start ROMs and JSON manifests for gaps
 
 ## Static tests
 
-    python -m unittest discover -s SUN-V2/tools/psg-reference -p "test_*.py" -v
+    python -m unittest discover -s tools/psg-reference -p "test_*.py" -v
 
 These tests validate ROM size/header/checksum/SHA, reset metadata, scenario isolation, port matrix coverage, exact T-state schedule and the emitted Z80 instruction subset. They do not validate emulator behavior.
 
@@ -100,11 +100,11 @@ The build workflow performs no diagnostic ROM execution, reset-path validation, 
 
 Generate the eight independent ROM/manifest pairs:
 
-    python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --batch-register-data-sweep
+    python tools/psg-reference/build_sms1_psg_diag.py --batch-register-data-sweep
 
 Run a pinned reference emulator against the generated corpus (example for ares):
 
-    python SUN-V2/tools/psg-reference/run_sms1_psg_register_sweep.py --emulator ares --binary <ares-binary> --working-dir <ares-rundir> --rom-dir <rom-dir> --output-dir <capture-dir>
+    python tools/psg-reference/run_sms1_psg_register_sweep.py --emulator ares --binary <ares-binary> --working-dir <ares-rundir> --rom-dir <rom-dir> --output-dir <capture-dir>
 
 Supported references: `ares`, `gearsystem`, `mesen2`, and `genplus-gx`. The CI workflow `.github/workflows/psg-register-sweep-capture.yml` builds disposable pinned references, executes each ROM in a fresh process/session, captures raw PCM, and preserves ares write/post-write state records. Gearsystem's SDL3 dependency is built from the pinned SDL 3.4.22 source commit `4efb4a0d95e8187a77f2574d197e6843e483c5bf`; the Ubuntu 24.04 runner does not provide the required `libsdl3-dev` package in its configured repositories. Mesen2 and Genesis Plus GX use disposable, exact-anchor PCM taps; the ares tap records its native four-channel chip output before host resampling. The collator verifies that all four references used byte-identical ROM and manifest inputs and that raw capture hashes match. It deliberately does not rank raw RMS/gain or claim sample-wise equivalence because the capture topologies and resamplers differ.
 

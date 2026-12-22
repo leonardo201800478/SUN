@@ -9,10 +9,10 @@
 
 ## 1. Deliverables
 
-- Generator: `SUN-V2/tools/vdp-reference/build_sms1_vdp_diag.py`
-- Tests: `SUN-V2/tools/vdp-reference/test_build_sms1_vdp_diag.py`
-- Usage: `SUN-V2/tools/vdp-reference/README.md`
-- Generated ROMs and JSON manifests: local only, default output `SUN-V2/tests/roms/`, never committed.
+- Generator: `tools/vdp-reference/build_sms1_vdp_diag.py`
+- Tests: `tools/vdp-reference/test_build_sms1_vdp_diag.py`
+- Usage: `tools/vdp-reference/README.md`
+- Generated ROMs and JSON manifests: local only, default output `tests/roms/`, never committed.
 
 The generator is original SUN-authored stimulus and uses only the Python standard library. It emits a 32 KiB SMS ROM with a `TMR SEGA` header and checksum, a stable PC=$0200 scenario marker, a manifest SHA-256, and an ordered list of Z80 I/O events.
 

@@ -43,7 +43,7 @@ from p_a_instruction_catchup import (
 
 def git_head() -> str:
     try:
-        root = Path(__file__).resolve().parents[3]
+        root = Path(__file__).resolve().parents[2]
         return subprocess.check_output(
             ["git", "-C", str(root), "rev-parse", "HEAD"],
             text=True,

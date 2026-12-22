@@ -15,7 +15,7 @@
 4. Comparação experimental exclusivamente entre emuladores fixados por nome, versão/commit, executável SHA-256, ROM/fixture SHA-256, perfil, estado inicial, inputs, configuração e cenário.
 5. Nenhum resultado de modelo descartável, teste unitário isolado, job SKIPPED ou benchmark sintético pode ser promovido a evidência de integração/gameplay.
 6. Todo gate registra PASS, FAIL, BLOCKED, NOT RUN ou SKIPPED no SHA exato. SKIPPED nunca equivale a PASS.
-7. Não reescrever subsistemas validados sem evidência de defeito/regressão; manter V2 isolado em `SUN-V2/`, sem dependência/cópia automática de V1.
+7. Não reescrever subsistemas validados sem evidência de defeito/regressão; manter V2 isolado em ``, sem dependência/cópia automática de V1.
 
 ## 2. Sequência de gates
 

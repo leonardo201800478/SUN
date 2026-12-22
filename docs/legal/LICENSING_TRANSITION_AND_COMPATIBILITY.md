@@ -5,8 +5,9 @@
 
 - Repository visibility: public.
 - GitHub plan and billing: unchanged.
-- Root `LICENSE`: MIT.
-- `SUN-V2/Cargo.toml`: `[workspace.package].license-file = "LICENSE"`; member packages inherit this file.
+- Current root `LICENSE`: SUN-CNR 1.0 for SUN V2.
+- `legacy/v1/LICENSE`: preserved MIT license for historical V1 materials.
+- Root `Cargo.toml`: `[workspace.package].license-file = "LICENSE"`; member packages inherit this file.
 - Workspace crate manifests inherit the workspace `license-file` metadata.
 - Root MIT notices and historical Git commits must be preserved during the
   transition.
@@ -93,7 +94,7 @@ Consequently:
 
 ## Ownership and scope
 
-The Licensor named in the operative text is Leonardo da Silva Paiva. Covered Materials remain limited to original materials within `SUN-V2/` that are owned or controlled by the Licensor and expressly distributed under SUN-CNR. Contributions not authorized under the applicable contribution policy and all Third-Party Materials are excluded and retain their applicable rights and licenses. The owner confirms that third-party review under Brazilian law has been completed; this repository does not reproduce the underlying legal opinion.
+The Licensor named in the operative text is Leonardo da Silva Paiva. Covered Materials remain limited to original materials within the SUN V2 root workspace that are owned or controlled by the Licensor and expressly distributed under SUN-CNR. Contributions not authorized under the applicable contribution policy and all Third-Party Materials are excluded and retain their applicable rights and licenses. The owner confirms that third-party review under Brazilian law has been completed; this repository does not reproduce the underlying legal opinion.
 
 ## Dependency and packaging review
 
