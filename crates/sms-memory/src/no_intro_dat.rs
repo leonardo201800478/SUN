@@ -11,7 +11,7 @@ use std::fmt::{Display, Formatter};
 
 pub const SMS_DAT_VERSION: &str = "20261013-064924";
 const SMS_DAT_XML: &str = include_str!(
-    "../../../../dats/Sega - Master System - Mark III (Parent-Clone) (20261013-064924).dat"
+    "../../../dats/Sega - Master System - Mark III (Parent-Clone) (20261013-064924).dat"
 );
 
 #[derive(Clone, Debug, PartialEq, Eq)]
