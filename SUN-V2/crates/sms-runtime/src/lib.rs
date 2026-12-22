@@ -191,7 +191,7 @@ impl SmsRuntime {
 
 #[cfg(test)]
 mod tests {
-    use super::SmsRuntime;
+    use super::{SmsRuntime, SmsRuntimeFrameAssembler, SmsRuntimeFrameStepOutcome};
     use sun_chronos_coordinator::TemporalIdentity;
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
     use sun_device_contracts::{DeviceIdentity, DeviceRevision, ProfileIdentity};
@@ -401,6 +401,82 @@ mod tests {
             SmsVdpRasterCursor::new(identity, VdpRegion::Ntsc, DisplayHeight::Lines240, 3, 0);
         assert!(unsupported.is_err());
     }
+
+    #[test]
+    fn integrated_frame_step_keeps_assembler_unchanged_when_chronos_stops() {
+        let identity = TemporalIdentity {
+            owner: 41,
+            id: 7,
+            generation: 2,
+        };
+        let cursor =
+            SmsVdpRasterCursor::new(identity, VdpRegion::Ntsc, DisplayHeight::Lines192, 0, 0)
+                .unwrap();
+        let mut runtime = SmsRuntime::new(synthetic_machine(), cursor).unwrap();
+        let first = SmsVdpLineBoundary::new(identity, MachineTime::ZERO, 0, 0).unwrap();
+        let future = SmsVdpLineBoundary::new(identity, MachineTime::from_ticks(1), 0, 0).unwrap();
+        let mut assembler = SmsRuntimeFrameAssembler::new(first).unwrap();
+
+        let outcome = runtime
+            .run_to_line_boundary_render_and_assemble(
+                &mut assembler,
+                future,
+                MachineTime::ZERO,
+                0,
+                0,
+                |_| None,
+            )
+            .unwrap();
+
+        assert!(matches!(
+            outcome,
+            SmsRuntimeFrameStepOutcome::StoppedBeforeBoundary {
+                collected_scanlines: 0,
+                ..
+            }
+        ));
+        assert_eq!(assembler.collected_scanlines(), 0);
+        assert_eq!(assembler.next_position(), Some((0, 0)));
+        assert_eq!(runtime.raster_cursor().unwrap().next_position(), (0, 0));
+    }
+
+    #[test]
+    fn integrated_frame_step_accepts_a_line_only_after_chronos_dispatch() {
+        let identity = TemporalIdentity {
+            owner: 41,
+            id: 7,
+            generation: 2,
+        };
+        let cursor =
+            SmsVdpRasterCursor::new(identity, VdpRegion::Ntsc, DisplayHeight::Lines192, 0, 0)
+                .unwrap();
+        let mut runtime = SmsRuntime::new(synthetic_machine(), cursor).unwrap();
+        let first = SmsVdpLineBoundary::new(identity, MachineTime::ZERO, 0, 0).unwrap();
+        let mut assembler = SmsRuntimeFrameAssembler::new(first).unwrap();
+
+        let outcome = runtime
+            .run_to_line_boundary_render_and_assemble(
+                &mut assembler,
+                first,
+                MachineTime::ZERO,
+                8,
+                0,
+                |_| None,
+            )
+            .unwrap();
+
+        assert!(matches!(
+            outcome,
+            SmsRuntimeFrameStepOutcome::FrameIncomplete {
+                collected_scanlines: 1,
+                ..
+            }
+        ));
+        assert_eq!(assembler.collected_scanlines(), 1);
+        assert_eq!(assembler.next_position(), Some((0, 1)));
+        assert_eq!(runtime.raster_cursor().unwrap().next_position(), (0, 1));
+    }
+
 }
 
 
