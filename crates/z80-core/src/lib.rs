@@ -10008,7 +10008,8 @@ mod tests {
             );
             assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
         }
-    } 
+    }
+
     #[test]
     fn exx_swaps_only_the_bc_de_hl_register_banks() {
         let mut cpu = Z80::new_with_architectural_state(
