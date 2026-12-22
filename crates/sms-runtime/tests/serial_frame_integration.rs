@@ -1,3 +1,4 @@
+use sun_bus_core::WaitSource;
 use sun_chronos_coordinator::TemporalIdentity;
 use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
 use sun_device_contracts::{DeviceIdentity, DeviceRevision, ProfileIdentity};
@@ -5,7 +6,6 @@ use sun_sms_machine::{
     DeviceModelIdentity, SmsMachine, SmsMachineContextAuthority, SmsVdpLineBoundary,
     SmsVdpRasterCursor, WaitSampleInput,
 };
-use sun_bus_core::WaitSource;
 use sun_sms_memory::{Cartridge, MemoryControl, SYSTEM_RAM_BYTES, SmsMemory};
 use sun_sms_psg::{
     NoiseClockModel, NoiseDividerWritePolicy, SmsPsg, SmsPsgSnapshotV1, Tone2NoiseClockPolicy,
