@@ -24,10 +24,7 @@ pub struct VdpRgbScanline {
 }
 
 impl VdpRgbScanline {
-    fn from_composed(
-        scanline: &VdpComposedScanline,
-        palette: &[Sms1RgbColor; CRAM_BYTES],
-    ) -> Self {
+    fn from_composed(scanline: &VdpComposedScanline, palette: &[Sms1RgbColor; CRAM_BYTES]) -> Self {
         Self {
             pixels: core::array::from_fn(|x| palette[usize::from(scanline.palette_indices[x])]),
             backdrop: scanline.backdrop,
@@ -58,8 +55,7 @@ impl VdpRgbStaticFrame {
 }
 
 /// Exact output-buffer length required by the SMS1 Mode 4 RGBA8 conversion.
-pub const VDP_RGBA8_FRAME_BYTES: usize =
-    VDP_SCANLINE_WIDTH * VDP_MODE4_STATIC_FRAME_LINES * 4;
+pub const VDP_RGBA8_FRAME_BYTES: usize = VDP_SCANLINE_WIDTH * VDP_MODE4_STATIC_FRAME_LINES * 4;
 
 /// Failure to write a complete RGBA8 frame into a caller-owned buffer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -135,9 +131,7 @@ impl VdpMode4StaticFrame {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        VDP_RGBA8_FRAME_BYTES, VdpRgbScanline, VdpRgbStaticFrame,
-    };
+    use super::{VDP_RGBA8_FRAME_BYTES, VdpRgbScanline, VdpRgbStaticFrame};
     use crate::{
         CRAM_BYTES, Sms1RgbColor, VDP_MODE4_STATIC_FRAME_LINES, VdpComposedScanline,
         VdpMode4StaticFrame,
