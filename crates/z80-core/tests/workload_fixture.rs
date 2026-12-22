@@ -1,0 +1,863 @@
+//! Fixture externo de workload do núcleo Z80 (P0.1 da auditoria 2026-12-22).
+//!
+//! Dirige o `Z80` público T-state a T-state contra uma RAM sintética de 64 KiB,
+//! respondendo a cada `Z80Action` com samples/commits montados via `sun-bus-core`
+//! — o mesmo protocolo usado pelos testes internos de `lib.rs`, aqui exposto como
+//! harness reutilizável e nomeado. Não usa CHRONOS, não usa ROM comercial e não
+//! alega timing físico de SMS: o escopo é exclusivamente "quais opcodes o core
+//! executa, com quais ciclos de barramento, e onde ele falha explicitamente".
+//!
+//! Protocolo de identidade (espelha os testes internos de I/O de `lib.rs`):
+//! a CPU do fixture é construída com `new_with_identity(regs, 1, 1)`, logo
+//! `cpu.transaction_key(id)` = `{owner:1, id, generation:1}` para TODAS as
+//! operações (M1, memória e I/O). As autorizações de I/O de fixture usam
+//! `IoCommitRuntimeIdentity(1, 1)`, casando com `io_commit_plan_valid` /
+//! `io_read_authorization_valid` do bus-core.
+//!
+//! Observações de WAIT: `PendingBusTransaction::record_wait_sample` exige
+//! sequência contígua de sample_ids (0, 1, 2, …) no MESMO ledger, com
+//! `record_automatic_tw` entre o sample 0 (T2) e o sample 1 (Tw) nas operações
+//! de I/O. Por isso cada helper abaixo reconstrói a sequência completa a partir
+//! do sample 0 e devolve apenas a observação do sample pedido — exatamente como
+//! `wait_for_key`/`io_write_wait_for` nos testes internos. O fixture nunca
+//! afirma WAIT externo: todas as observações são `asserted=false` no sample
+//! final (os samples intermediários usam `true` apenas para satisfazer a
+//! máquina de estados do ledger, como nos testes internos).
+//!
+//! Duas peças:
+//! 1. `sms_boot_workload_runs_to_completion` — programa sintético em estilo de
+//!    boot inicial de SMS (pilha, registradores VDP via OUT, limpeza de VRAM por
+//!    loop `(HL)`, CALL/RET, DJNZ, JP) executado até a fronteira final.
+//! 2. `opcode_probe_classifies_every_base_and_ed_byte` — sonda opcode a opcode:
+//!    para cada byte base (e cada segundo byte ED) registra se o core conclui a
+//!    instrução, falha com `UnsupportedOpcode` ou bloqueia por outro motivo.
+//!    O resultado alimenta a matriz de cobertura em
+//!    `docs/sms/Z80_COVERAGE_MATRIX_20261222.md`.
+
+use std::collections::BTreeMap;
+
+use sun_bus_core::{
+    BusBoundary, BusOperation, CommitPlan, EvidenceClass, PendingBusTransaction, SamplePlan,
+    TransactionDescriptor, TransactionKey, WaitBoundary, WaitObservation, WaitSource,
+};
+use sun_device_contracts::{
+    DeviceIdentity, DeviceRevision, EvidenceClass as DeviceEvidenceClass, IoCommitAuthorization,
+    IoCommitAuthorizationSelector, IoCommitRuntimeIdentity, IoDirection, IoOperationId,
+    IoReadAuthorization, IoReadAuthorizationSelector, IoReadDriveDisposition,
+    IoReadEffectDisposition, IoReadOperationContract, IoReadSampleBoundary, PortMatch,
+    ProfileIdentity, SoftwareDeviceModelIdentity, TestEvidence,
+};
+use sun_z80_core::{
+    IoCyclePhase, M1Phase, MemoryReadPhase, MemoryWritePhase, Z80, Z80Action, Z80Error,
+    Z80Registers, Z80TStateInput,
+};
+
+/// Identidade da CPU do fixture (owner/generation), idêntica à dos testes
+/// internos de I/O: `Z80::new_with_identity(regs, 1, 1)`.
+const CPU_OWNER: u64 = 1;
+const CPU_GENERATION: u64 = 1;
+
+fn key(id: u64) -> TransactionKey {
+    TransactionKey {
+        owner: CPU_OWNER,
+        id,
+        generation: CPU_GENERATION,
+    }
+}
+
+fn new_cpu(registers: Z80Registers) -> Z80 {
+    Z80::new_with_identity(registers, CPU_OWNER, CPU_GENERATION)
+}
+
+/// Reconstrói a sequência de samples de WAIT até `sample_id` num ledger novo e
+/// devolve a observação final. `make_descriptor` fornece o descritor da
+/// operação; `automatic_tw` indica operação de I/O (Tw automático obrigatório
+/// entre o sample 0 e o sample 1).
+fn wait_observation(
+    make_descriptor: impl FnOnce() -> TransactionDescriptor,
+    transaction_key: TransactionKey,
+    sample_id: u32,
+    automatic_tw: bool,
+) -> WaitObservation {
+    let mut ledger = PendingBusTransaction::new(make_descriptor()).unwrap();
+    ledger.begin().unwrap();
+    let mut observation = None;
+    for index in 0..=sample_id {
+        if automatic_tw && index == 1 {
+            ledger.record_automatic_tw(transaction_key, 0).unwrap();
+        }
+        observation = Some(
+            ledger
+                .record_wait_sample(
+                    transaction_key,
+                    index,
+                    WaitSource::Fixture,
+                    if index == 0 {
+                        WaitBoundary::T2Falling
+                    } else {
+                        WaitBoundary::TwFalling
+                    },
+                    // Intermediários afirmados apenas para satisfazer a cadeia
+                    // do ledger; o sample devolvido nunca afirma WAIT.
+                    index != sample_id,
+                )
+                .unwrap(),
+        );
+    }
+    observation.unwrap()
+}
+
+fn wait_input(
+    make_descriptor: impl FnOnce() -> TransactionDescriptor,
+    transaction_key: TransactionKey,
+    sample_id: u32,
+    automatic_tw: bool,
+) -> Z80TStateInput {
+    Z80TStateInput {
+        wait_observation: Some(wait_observation(
+            make_descriptor,
+            transaction_key,
+            sample_id,
+            automatic_tw,
+        )),
+        ..Z80TStateInput::default()
+    }
+}
+
+/// WAIT de M1 / leitura de memória (ledger MemoryRead, sem Tw automático).
+fn wait_input_memory(transaction_key: TransactionKey, sample_id: u32) -> Z80TStateInput {
+    wait_input(
+        || {
+            TransactionDescriptor::new(
+                transaction_key,
+                BusOperation::MemoryRead,
+                0,
+                None,
+                &[SamplePlan {
+                    marker_id: 0,
+                    boundary: BusBoundary::MemoryReadT3,
+                    evidence: EvidenceClass::Inference,
+                }],
+                &[],
+                false,
+            )
+            .unwrap()
+        },
+        transaction_key,
+        sample_id,
+        false,
+    )
+}
+
+/// WAIT de escrita em memória (ledger MemoryWrite).
+fn wait_input_memory_write(
+    transaction_key: TransactionKey,
+    address: u16,
+    data: u8,
+    sample_id: u32,
+) -> Z80TStateInput {
+    wait_input(
+        || TransactionDescriptor::memory_write(transaction_key, address, data).unwrap(),
+        transaction_key,
+        sample_id,
+        false,
+    )
+}
+
+/// WAIT de leitura de I/O (ledger IoRead autorizado, com Tw automático).
+fn wait_input_io_read(
+    transaction_key: TransactionKey,
+    port_address: u16,
+    sample_id: u32,
+) -> Z80TStateInput {
+    wait_input(
+        || {
+            TransactionDescriptor::io_read_authorized(
+                transaction_key,
+                port_address,
+                io_read_authorization(port_address),
+            )
+            .unwrap()
+        },
+        transaction_key,
+        sample_id,
+        true,
+    )
+}
+
+/// WAIT de escrita de I/O (ledger IoWrite, com Tw automático).
+fn wait_input_io_write(
+    transaction_key: TransactionKey,
+    port_address: u16,
+    data: u8,
+    sample_id: u32,
+) -> Z80TStateInput {
+    wait_input(
+        || {
+            TransactionDescriptor::io_write(
+                transaction_key,
+                port_address,
+                data,
+                io_write_plan(port_address),
+            )
+            .unwrap()
+        },
+        transaction_key,
+        sample_id,
+        true,
+    )
+}
+
+fn opcode_input(transaction_key: TransactionKey, byte: u8) -> Z80TStateInput {
+    let mut ledger = PendingBusTransaction::new(
+        TransactionDescriptor::opcode_fetch(transaction_key, 0).unwrap(),
+    )
+    .unwrap();
+    ledger.begin().unwrap();
+    let sample = ledger
+        .sample(transaction_key, 0, BusBoundary::M1OpcodeT3, u64::from(byte))
+        .unwrap();
+    Z80TStateInput {
+        opcode_sample: Some(sample),
+        ..Z80TStateInput::default()
+    }
+}
+
+fn memory_read_input(transaction_key: TransactionKey, byte: u8) -> Z80TStateInput {
+    let mut ledger =
+        PendingBusTransaction::new(TransactionDescriptor::memory_read(transaction_key, 0).unwrap())
+            .unwrap();
+    ledger.begin().unwrap();
+    let sample = ledger
+        .sample(
+            transaction_key,
+            0,
+            BusBoundary::MemoryReadT3,
+            u64::from(byte),
+        )
+        .unwrap();
+    Z80TStateInput {
+        memory_sample: Some(sample),
+        ..Z80TStateInput::default()
+    }
+}
+
+fn memory_write_input(transaction_key: TransactionKey, address: u16, data: u8) -> Z80TStateInput {
+    let mut ledger = PendingBusTransaction::new(
+        TransactionDescriptor::memory_write(transaction_key, address, data).unwrap(),
+    )
+    .unwrap();
+    ledger.begin().unwrap();
+    let receipt = ledger
+        .commit_with(
+            transaction_key,
+            0,
+            BusBoundary::MemoryWriteWrDeassert,
+            (u64::from(address) << 8) | u64::from(data),
+            || Ok::<(), ()>(()),
+        )
+        .unwrap();
+    Z80TStateInput {
+        memory_commit: Some(receipt),
+        ..Z80TStateInput::default()
+    }
+}
+
+fn io_read_authorization(port_address: u16) -> IoReadAuthorization {
+    IoReadAuthorization::test_fixture(
+        IoReadAuthorizationSelector::new(
+            ProfileIdentity::new("sms1-z80-workload-fixture", 1, 1).unwrap(),
+            SoftwareDeviceModelIdentity::new("sms1-z80-workload-model", 1, 1).unwrap(),
+            DeviceIdentity::new("sms-vdp-workload-fixture", DeviceRevision::Exact(1)).unwrap(),
+            IoOperationId::new("sms1.vdp.read-data-fixture").unwrap(),
+            PortMatch::new(port_address, u16::MAX).unwrap(),
+            IoReadOperationContract::new(
+                IoReadSampleBoundary::T3Inference,
+                IoReadEffectDisposition::NoStateMutation,
+                IoReadDriveDisposition::FullByteDriven,
+            ),
+        ),
+        TestEvidence {
+            digest: [0x6B; 32],
+            class: DeviceEvidenceClass::Observation,
+            source_locator: "test://z80/workload-fixture",
+            source_revision: "workload-fixture-1",
+            observation_scenario: Some("fixture-port-read"),
+        },
+        IoCommitRuntimeIdentity::new(CPU_OWNER, CPU_GENERATION).unwrap(),
+    )
+    .unwrap()
+}
+
+fn io_write_plan(port_address: u16) -> CommitPlan {
+    let authorization = IoCommitAuthorization::test_fixture(
+        IoCommitAuthorizationSelector::new(
+            ProfileIdentity::new("sms1-z80-workload-fixture", 1, 1).unwrap(),
+            SoftwareDeviceModelIdentity::new("sms1-z80-workload-model", 1, 1).unwrap(),
+            DeviceIdentity::new("sms-vdp-workload-fixture", DeviceRevision::Exact(1)).unwrap(),
+            IoOperationId::new("sms1.vdp.write-fixture").unwrap(),
+            PortMatch::new(port_address, u16::MAX).unwrap(),
+            IoDirection::Write,
+        ),
+        TestEvidence {
+            digest: [0xA5; 32],
+            class: DeviceEvidenceClass::Observation,
+            source_locator: "test://z80/workload-fixture",
+            source_revision: "workload-fixture-1",
+            observation_scenario: Some("fixture-port-write"),
+        },
+        IoCommitRuntimeIdentity::new(CPU_OWNER, CPU_GENERATION).unwrap(),
+    )
+    .unwrap();
+    CommitPlan {
+        marker_id: 0,
+        boundary: BusBoundary::IoWriteOperationCompletion,
+        evidence: EvidenceClass::Observation,
+        authorization: Some(authorization),
+    }
+}
+
+fn io_read_input(transaction_key: TransactionKey, port_address: u16, byte: u8) -> Z80TStateInput {
+    let descriptor = TransactionDescriptor::io_read_authorized(
+        transaction_key,
+        port_address,
+        io_read_authorization(port_address),
+    )
+    .unwrap();
+    let mut ledger = PendingBusTransaction::new(descriptor).unwrap();
+    ledger.begin().unwrap();
+    ledger
+        .record_wait_sample(
+            transaction_key,
+            0,
+            WaitSource::Fixture,
+            WaitBoundary::T2Falling,
+            false,
+        )
+        .unwrap();
+    ledger.record_automatic_tw(transaction_key, 0).unwrap();
+    ledger
+        .record_wait_sample(
+            transaction_key,
+            1,
+            WaitSource::Fixture,
+            WaitBoundary::TwFalling,
+            false,
+        )
+        .unwrap();
+    let sample = ledger
+        .sample(
+            transaction_key,
+            0,
+            BusBoundary::IoReadT3Inference,
+            u64::from(byte),
+        )
+        .unwrap();
+    Z80TStateInput {
+        io_sample: Some(sample),
+        ..Z80TStateInput::default()
+    }
+}
+
+fn io_write_input(transaction_key: TransactionKey, port_address: u16, data: u8) -> Z80TStateInput {
+    let plan = io_write_plan(port_address);
+    let descriptor =
+        TransactionDescriptor::io_write(transaction_key, port_address, data, plan).unwrap();
+    let mut ledger = PendingBusTransaction::new(descriptor).unwrap();
+    ledger.begin().unwrap();
+    ledger
+        .record_wait_sample(
+            transaction_key,
+            0,
+            WaitSource::Fixture,
+            WaitBoundary::T2Falling,
+            false,
+        )
+        .unwrap();
+    ledger.record_automatic_tw(transaction_key, 0).unwrap();
+    ledger
+        .record_wait_sample(
+            transaction_key,
+            1,
+            WaitSource::Fixture,
+            WaitBoundary::TwFalling,
+            false,
+        )
+        .unwrap();
+    let effect_id = (u64::from(port_address) << 8) | u64::from(data);
+    let receipt = ledger
+        .commit_with(transaction_key, 0, plan.boundary, effect_id, || {
+            Ok::<(), ()>(())
+        })
+        .unwrap();
+    Z80TStateInput {
+        io_commit: Some(receipt),
+        ..Z80TStateInput::default()
+    }
+}
+
+/// RAM sintética + registro de escritas/leitura de I/O do fixture.
+#[derive(Default)]
+struct FixtureBus {
+    ram: BTreeMap<u16, u8>,
+    io_writes: Vec<(u16, u8)>,
+    io_read_byte: u8,
+    tstates: u64,
+    /// Próximo sample_id de WAIT por chave de transação (fases Tw).
+    wait_samples: BTreeMap<(u64, u64, u64), u32>,
+    executed: Vec<(u16, u8)>, // (endereço, opcode) de cada instrução concluída
+}
+
+impl FixtureBus {
+    fn load(&mut self, origin: u16, bytes: &[u8]) {
+        for (i, b) in bytes.iter().enumerate() {
+            self.ram.insert(origin.wrapping_add(i as u16), *b);
+        }
+    }
+    fn read(&self, address: u16) -> u8 {
+        self.ram.get(&address).copied().unwrap_or(0)
+    }
+    fn next_wait_sample(&mut self, transaction_key: TransactionKey) -> u32 {
+        let k = (
+            transaction_key.owner,
+            transaction_key.id,
+            transaction_key.generation,
+        );
+        let id = self.wait_samples.entry(k).or_insert(1);
+        let sample_id = *id;
+        *id += 1;
+        sample_id
+    }
+}
+
+/// Executa UMA instrução completa do início à fronteira, respondendo a cada ação.
+/// Retorna o opcode concluído. Propaga `UnsupportedOpcode` e demais erros.
+fn run_one_instruction(cpu: &mut Z80, bus: &mut FixtureBus) -> Result<u8, Z80Error> {
+    cpu.begin_instruction()?;
+    let mut guard = 0u32;
+    loop {
+        guard += 1;
+        assert!(guard < 10_000, "instrução não terminou (loop de fixture)");
+        let dbg_action = cpu.next_action();
+        if std::env::var("Z80_FIXTURE_DEBUG").is_ok() {
+            eprintln!(
+                "step={} action={:?} pc={:#06x}",
+                guard,
+                dbg_action,
+                cpu.registers().pc
+            );
+        }
+        match dbg_action? {
+            Z80Action::InstructionBoundary { opcode } => {
+                let pc = cpu.registers().pc;
+                bus.executed.push((pc, opcode));
+                return cpu.acknowledge_instruction_boundary();
+            }
+            Z80Action::M1(pins) => {
+                bus.tstates += 1;
+                let input = match pins.phase {
+                    M1Phase::T1 | M1Phase::T4 => Z80TStateInput::default(),
+                    M1Phase::T2 => wait_input_memory(key(pins.transaction_id), 0),
+                    M1Phase::Wait => {
+                        let sid = bus.next_wait_sample(key(pins.transaction_id));
+                        wait_input_memory(key(pins.transaction_id), sid)
+                    }
+                    M1Phase::T3 => opcode_input(key(pins.transaction_id), bus.read(pins.address)),
+                };
+                cpu.complete_m1_tstate(input)?;
+            }
+            Z80Action::MemoryRead(pins) => {
+                bus.tstates += 1;
+                let input = match pins.phase {
+                    MemoryReadPhase::T1 | MemoryReadPhase::T4 => Z80TStateInput::default(),
+                    MemoryReadPhase::T2 => wait_input_memory(key(pins.transaction_id), 0),
+                    MemoryReadPhase::Wait => {
+                        let sid = bus.next_wait_sample(key(pins.transaction_id));
+                        wait_input_memory(key(pins.transaction_id), sid)
+                    }
+                    MemoryReadPhase::T3 => {
+                        memory_read_input(key(pins.transaction_id), bus.read(pins.address))
+                    }
+                };
+                cpu.complete_memory_read_tstate(input)?;
+            }
+            Z80Action::MemoryWrite(pins) => {
+                bus.tstates += 1;
+                let input = match pins.phase {
+                    MemoryWritePhase::T1 => Z80TStateInput::default(),
+                    MemoryWritePhase::T2 => wait_input_memory_write(
+                        key(pins.transaction_id),
+                        pins.address,
+                        pins.data,
+                        0,
+                    ),
+                    MemoryWritePhase::Wait => {
+                        let sid = bus.next_wait_sample(key(pins.transaction_id));
+                        wait_input_memory_write(
+                            key(pins.transaction_id),
+                            pins.address,
+                            pins.data,
+                            sid,
+                        )
+                    }
+                    MemoryWritePhase::T3 => {
+                        bus.ram.insert(pins.address, pins.data);
+                        memory_write_input(key(pins.transaction_id), pins.address, pins.data)
+                    }
+                };
+                cpu.complete_memory_write_tstate(input)?;
+            }
+            Z80Action::IoRead(pins) => {
+                bus.tstates += 1;
+                let input = match pins.phase {
+                    IoCyclePhase::T1 => Z80TStateInput::default(),
+                    IoCyclePhase::T3 => io_read_input(
+                        key(pins.transaction_id),
+                        pins.port_address,
+                        bus.io_read_byte,
+                    ),
+                    IoCyclePhase::T2 => {
+                        wait_input_io_read(key(pins.transaction_id), pins.port_address, 0)
+                    }
+                    IoCyclePhase::TwAutomatic | IoCyclePhase::TwExternal => {
+                        let sid = bus.next_wait_sample(key(pins.transaction_id));
+                        wait_input_io_read(key(pins.transaction_id), pins.port_address, sid)
+                    }
+                };
+                cpu.complete_io_read_tstate(input)?;
+            }
+            Z80Action::IoWrite(pins) => {
+                bus.tstates += 1;
+                let input = match pins.phase {
+                    IoCyclePhase::T1 => Z80TStateInput::default(),
+                    IoCyclePhase::T2 => wait_input_io_write(
+                        key(pins.transaction_id),
+                        pins.port_address,
+                        pins.data,
+                        0,
+                    ),
+                    IoCyclePhase::TwAutomatic | IoCyclePhase::TwExternal => {
+                        let sid = bus.next_wait_sample(key(pins.transaction_id));
+                        wait_input_io_write(
+                            key(pins.transaction_id),
+                            pins.port_address,
+                            pins.data,
+                            sid,
+                        )
+                    }
+                    IoCyclePhase::T3 => {
+                        bus.io_writes.push((pins.port_address, pins.data));
+                        io_write_input(key(pins.transaction_id), pins.port_address, pins.data)
+                    }
+                };
+                cpu.complete_io_write_tstate(input)?;
+            }
+            Z80Action::InternalTState { .. } => {
+                bus.tstates += 1;
+                cpu.complete_internal_tstate(Z80TStateInput::default())?;
+            }
+        }
+    }
+}
+
+/// Executa até `max_instructions` fronteiras ou até o primeiro erro; devolve o erro.
+fn run_program(
+    cpu: &mut Z80,
+    bus: &mut FixtureBus,
+    max_instructions: usize,
+) -> Result<usize, Z80Error> {
+    let mut done = 0;
+    while done < max_instructions {
+        run_one_instruction(cpu, bus)?;
+        done += 1;
+    }
+    Ok(done)
+}
+
+/// Programa sintético em estilo de boot SMS (sem ROM comercial, sem BIOS):
+///
+/// ```text
+/// 0000  LD SP,0xDFF0        31 F0 DF
+/// 0003  LD A,0x00            3E 00
+/// 0005  OUT (0xBF),A         D3 BF     ; controle VDP (limpa latch)
+/// 0007  LD HL,0x8000         21 00 80
+/// 000A  LD B,16              06 10
+/// 000C  LD (HL),A            77        ; limpa VRAM via loop
+/// 000D  INC HL               23
+/// 000E  DJNZ 0x000C          10 FC
+/// 0010  CALL 0x0022          CD 22 00
+/// 0013  LD A,(0x8018)        3A 18 80  ; lê marcador gravado pela sub-rotina
+/// 0016  JP 0x0019            C3 19 00
+/// 0019  JP 0x0019            C3 19 00  ; laço final (executado 1x aqui)
+/// 001C  NOP                  00        ; padding até 0x0022 (nunca executado)
+/// 001D  NOP                  00
+/// 001E  NOP                  00
+/// 001F  NOP                  00
+/// 0020  NOP                  00
+/// 0021  NOP                  00
+/// 0022  LD (0x8018),A        32 18 80  ; sub-rotina: grava marcador
+/// 0025  INC A                3C
+/// 0026  RET                  C9
+/// ```
+///
+/// A região "VRAM" limpa pelo loop fica em 0x8000..0x8010 (fora do código, para
+/// não auto-apagar o programa); o marcador da sub-rotina fica em 0x8018, logo
+/// além da região limpa, gravado depois dela.
+/// Contagem: LD SP + LD A + OUT + LD HL + LD B = 5; loop 16×(LD (HL),A +
+/// INC HL + DJNZ) = 48; CALL + LD (nn),A + INC A + RET = 4; LD A,(nn) = 1;
+/// JP = 1. Total 59 instruções.
+const BOOT_PROGRAM: &[u8] = &[
+    0x31, 0xF0, 0xDF, // LD SP,0xDFF0
+    0x3E, 0x00, // LD A,0
+    0xD3, 0xBF, // OUT (0xBF),A
+    0x21, 0x00, 0x80, // LD HL,0x8000
+    0x06, 0x10, // LD B,16
+    0x77, // loop: LD (HL),A
+    0x23, // INC HL
+    0x10, 0xFC, // DJNZ loop
+    0xCD, 0x22, 0x00, // CALL 0x0022
+    0x3A, 0x18, 0x80, // LD A,(0x8018)
+    0xC3, 0x19, 0x00, // JP 0x0019
+    0xC3, 0x19, 0x00, // 0x0019: JP 0x0019
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // padding NOP até 0x0022 (nunca executado)
+    0x32, 0x18, 0x80, // 0x0022: LD (0x8018),A
+    0x3C, // INC A
+    0xC9, // RET
+];
+
+#[test]
+fn sms_boot_workload_runs_to_completion() {
+    let mut bus = FixtureBus::default();
+    bus.load(0x0000, BOOT_PROGRAM);
+    let mut cpu = new_cpu(Z80Registers {
+        pc: 0x0000,
+        sp: 0x0000,
+        ..Z80Registers::default()
+    });
+
+    // LD SP + LD A + OUT + LD HL + LD B = 5; loop 16x(LD(HL),A + INC HL + DJNZ)=48;
+    // CALL + LD(nn),A + INC A + RET = 4; LD A,(nn) = 1; JP = 1. Total 59.
+    let done = run_program(&mut cpu, &mut bus, 59).expect("workload de boot deve concluir");
+
+    assert_eq!(done, 59);
+    assert_eq!(cpu.registers().sp, 0xDFF0);
+    assert_eq!(cpu.registers().hl, 0x8010);
+    assert_eq!(cpu.registers().bc, 0);
+    // A=0 gravado por LD (0x8018),A; INC A -> 1; RET; LD A,(0x8018) recarrega 0.
+    assert_eq!(bus.read(0x8018), 0);
+    assert_eq!(cpu.registers().a, 0);
+    assert_eq!(cpu.registers().pc, 0x0019);
+    assert_eq!(bus.io_writes, vec![(0x00BF, 0x00)]);
+    for addr in 0x8000..0x8010u16 {
+        assert_eq!(bus.read(addr), 0, "VRAM limpa em {addr:#06x}");
+    }
+    assert!(
+        bus.tstates >= 59 * 4,
+        "cada instrução consome ao menos o M1 de 4T"
+    );
+}
+
+#[test]
+fn sms_boot_workload_opcode_histogram() {
+    let mut bus = FixtureBus::default();
+    bus.load(0x0000, BOOT_PROGRAM);
+    let mut cpu = new_cpu(Z80Registers {
+        pc: 0x0000,
+        ..Z80Registers::default()
+    });
+    run_program(&mut cpu, &mut bus, 59).unwrap();
+
+    let mut hist: BTreeMap<u8, usize> = BTreeMap::new();
+    for (_, opcode) in &bus.executed {
+        *hist.entry(*opcode).or_default() += 1;
+    }
+    // Conjunto exato exercitado pelo workload sintético de boot.
+    let expected: BTreeMap<u8, usize> = [
+        (0x31, 1),  // LD SP,nn
+        (0x3E, 1),  // LD A,n
+        (0xD3, 1),  // OUT (n),A
+        (0x21, 1),  // LD HL,nn
+        (0x06, 1),  // LD B,n
+        (0x77, 16), // LD (HL),A
+        (0x23, 16), // INC HL
+        (0x10, 16), // DJNZ
+        (0xCD, 1),  // CALL
+        (0x32, 1),  // LD (nn),A
+        (0x3C, 1),  // INC A
+        (0xC9, 1),  // RET
+        (0x3A, 1),  // LD A,(nn)
+        (0xC3, 1),  // JP
+    ]
+    .into_iter()
+    .collect();
+    assert_eq!(hist, expected);
+    assert_eq!(bus.executed.len(), 59);
+}
+
+/// Classificação de um opcode pela sonda.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ProbeOutcome {
+    /// A instrução concluiu (atingiu a fronteira) com operandos do fixture.
+    Implemented,
+    /// O core rejeitou explicitamente (`UnsupportedOpcode`).
+    Unsupported,
+    /// Outro erro (ex.: operandos/espera) — registrar, não esconder.
+    OtherError,
+}
+
+fn probe_base_opcode(opcode: u8) -> ProbeOutcome {
+    // RAM com padrão que evita saltos para longe e HALT eterno:
+    // operandos 0x00 fazem JR/CALL irem para perto; HALT (0x76) é
+    // UnsupportedOpcode explícito neste core (ver teste interno).
+    let mut bus = FixtureBus::default();
+    let program = vec![opcode, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
+    // ED como segundo byte já vem no programa quando opcode==0xED.
+    bus.load(0x8000, &program);
+    let mut cpu = new_cpu(Z80Registers {
+        pc: 0x8000,
+        sp: 0xDFF0,
+        hl: 0x9000,
+        bc: 0x00BF,
+        de: 0x4000,
+        a: 0x5A,
+        ..Z80Registers::default()
+    });
+    match run_one_instruction(&mut cpu, &mut bus) {
+        Ok(_) => ProbeOutcome::Implemented,
+        Err(Z80Error::UnsupportedOpcode { .. }) => ProbeOutcome::Unsupported,
+        Err(_) => ProbeOutcome::OtherError,
+    }
+}
+
+#[test]
+fn opcode_probe_classifies_every_base_and_ed_byte() {
+    let mut implemented: Vec<u8> = Vec::new();
+    let mut unsupported: Vec<u8> = Vec::new();
+    let mut other: Vec<u8> = Vec::new();
+    for opcode in 0u16..=0xFF {
+        let opcode = opcode as u8;
+        match probe_base_opcode(opcode) {
+            ProbeOutcome::Implemented => implemented.push(opcode),
+            ProbeOutcome::Unsupported => unsupported.push(opcode),
+            ProbeOutcome::OtherError => other.push(opcode),
+        }
+    }
+
+    // ED: sonda o segundo byte com operandos nulos.
+    let mut ed_implemented: Vec<u8> = Vec::new();
+    let mut ed_unsupported: Vec<u8> = Vec::new();
+    let mut ed_other: Vec<u8> = Vec::new();
+    for second in 0u16..=0xFF {
+        let second = second as u8;
+        let mut bus = FixtureBus::default();
+        bus.load(0x8000, &[0xED, second, 0x00, 0x00]);
+        let mut cpu = new_cpu(Z80Registers {
+            pc: 0x8000,
+            sp: 0xDFF0,
+            hl: 0x9000,
+            bc: 0x00BF,
+            ..Z80Registers::default()
+        });
+        let outcome = match run_one_instruction(&mut cpu, &mut bus) {
+            Ok(_) => ProbeOutcome::Implemented,
+            Err(Z80Error::UnsupportedOpcode { .. }) => ProbeOutcome::Unsupported,
+            Err(_) => ProbeOutcome::OtherError,
+        };
+        match outcome {
+            ProbeOutcome::Implemented => ed_implemented.push(second),
+            ProbeOutcome::Unsupported => ed_unsupported.push(second),
+            ProbeOutcome::OtherError => ed_other.push(second),
+        }
+    }
+
+    // Prefixos CB/DD/FD são opcodes base cuja "instrução" nunca conclui neste
+    // core (sem caminho de continuação): devem aparecer como Unsupported/Other,
+    // nunca como Implemented.
+    for prefix in [0xCB, 0xDD, 0xFD] {
+        assert!(
+            !implemented.contains(&prefix),
+            "prefixo {prefix:#04x} não deve concluir como instrução base"
+        );
+    }
+    // HALT (0x76) também não conclui fronteira neste core (UnsupportedOpcode).
+    assert!(
+        !implemented.contains(&0x76),
+        "HALT não deve concluir fronteira"
+    );
+
+    // ED implementado conhecido: somente OUT (C),r.
+    assert_eq!(
+        ed_implemented,
+        vec![0x41, 0x49, 0x51, 0x59, 0x61, 0x69, 0x79]
+    );
+
+    eprintln!(
+        "BASE implemented={} unsupported={} other={}",
+        implemented.len(),
+        unsupported.len(),
+        other.len()
+    );
+    eprintln!(
+        "BASE implemented: {}",
+        implemented
+            .iter()
+            .map(|b| format!("{b:02X}"))
+            .collect::<Vec<_>>()
+            .join(" ")
+    );
+    eprintln!(
+        "BASE other: {}",
+        other
+            .iter()
+            .map(|b| format!("{b:02X}"))
+            .collect::<Vec<_>>()
+            .join(" ")
+    );
+    eprintln!(
+        "ED implemented={} unsupported={} other={}",
+        ed_implemented.len(),
+        ed_unsupported.len(),
+        ed_other.len()
+    );
+    eprintln!(
+        "ED other: {}",
+        ed_other
+            .iter()
+            .map(|b| format!("{b:02X}"))
+            .collect::<Vec<_>>()
+            .join(" ")
+    );
+
+    // Salvaguardas de regressão do subconjunto (matriz completa no doc).
+    for opcode in [
+        0x00, 0x31, 0x3E, 0xD3, 0x21, 0x06, 0x77, 0x23, 0x10, 0xCD, 0x32, 0x3C, 0xC9, 0x3A, 0xC3,
+        // RET cc / CALL cc (fatia 2026-12-22): com F=0 da sonda, NZ/NC/PO/P são tomados
+        // e Z/C/PE/M não-tomados; ambos os caminhos concluem fronteira.
+        0xC0, 0xC8, 0xD0, 0xD8, 0xE0, 0xE8, 0xF0, 0xF8, 0xC4, 0xCC, 0xD4, 0xDC, 0xE4, 0xEC, 0xF4,
+        0xFC, 0xC7, 0xCF, 0xD7, 0xDF, 0xE7, 0xEF, 0xF7, 0xFF,
+    ] {
+        assert!(
+            implemented.contains(&opcode),
+            "opcode {opcode:#04x} do workload deve ser Implemented"
+        );
+    }
+    for opcode in [0x76, 0xCB, 0xDD, 0xFD, 0xFB, 0xF3, 0xE3, 0x27] {
+        assert!(
+            unsupported.contains(&opcode) || other.contains(&opcode),
+            "opcode {opcode:#04x} deve ser explicitamente não implementado"
+        );
+    }
+    // Fatia EX AF,AF' / CPL / SCF / CCF (0x08/0x2F/0x37/0x3F): M1 único,
+    // fronteira ao final do M1, como NOP/EXX.
+    for opcode in [0x08, 0x2F, 0x37, 0x3F] {
+        assert!(
+            implemented.contains(&opcode),
+            "opcode {opcode:#04x} da fatia EX AF/CPL/SCF/CCF deve ser Implemented"
+        );
+    }
+    // Fatia EXX (0xD9): M1 único, fronteira ao final do M1, como NOP/EX AF,AF'.
+    assert!(
+        implemented.contains(&0xD9),
+        "opcode 0xd9 da fatia EXX deve ser Implemented"
+    );
+}

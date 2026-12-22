@@ -1,3 +1,5 @@
+> **SUPERSESSÃO — auditoria SUN V2 de 22/12/2026:** o estado "IN PROGRESS — NÃO APROVADO" da retomada de 09/12/2026 e do pacote histórico abaixo foi supersedido. O gate R3 está **APROVADO COM LIMITAÇÕES ACEITAS** (closeout de 12/12/2026; snapshot main `96facb4635fd0b4a7f014df153633d1a9df88de1`), conforme o cabeçalho normativo em `PROJECT_INSTRUCTIONS.md` e o baseline do [R5_CLOSEOUT_20261214.md](R5_CLOSEOUT_20261214.md): FUP-01 PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 CANDIDATE-LOCAL; C16 SYNTHETIC_EXPERIMENT; NO CANDIDATE SELECTED. Este arquivo permanece como registro histórico imutável; não o cite como estado vigente do gate.
+
 # CHRONOS R3 — Closeout técnico
 
 > **Retomada de governança — 09/12/2026:** R1 v0.3.22 e R2 v0.3.22 estão APROVADOS. R3 foi retomado como **IN PROGRESS — NÃO APROVADO** pela [Issue #1631](https://github.com/leonardo201800478/SUN/issues/1631), com plano [R3_V0_3_22_EXECUTION_PLAN.md](R3_V0_3_22_EXECUTION_PLAN.md) e auditoria de artefatos [R3_C16_RESOURCE_AUDIT.md](R3_C16_RESOURCE_AUDIT.md). O closeout abaixo permanece registro histórico; não aprova R3 nem autoriza R4/R5 ou produção. Revalidar evidências sob R1 v0.3.22.
