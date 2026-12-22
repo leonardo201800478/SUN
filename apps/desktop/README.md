@@ -22,7 +22,7 @@ Aplicação desktop nativa em Rust + Slint. Este pacote é o host de apresentaç
 A partir da raiz do repositório:
 
 ```powershell
-cargo run --release --locked --manifest-path SUN-V2/apps/desktop/Cargo.toml
+cargo run --release --locked --manifest-path apps/desktop/Cargo.toml
 ```
 
 O build usa Slint 1.19.1 e rfd 0.18.0, com versões fixadas no manifesto e no lockfile do workspace.
@@ -53,10 +53,10 @@ A GUI não acessa CPU, CHRONOS, Scheduler, barramento, memória, VDP ou PSG. A f
 ## Validação
 
 ```powershell
-cargo fmt --manifest-path SUN-V2/Cargo.toml --all -- --check
-cargo clippy --manifest-path SUN-V2/Cargo.toml --workspace --all-targets --locked -- -D warnings
-cargo test --manifest-path SUN-V2/Cargo.toml --workspace --all-targets --locked
-cargo build --manifest-path SUN-V2/Cargo.toml --release --workspace --locked
+cargo fmt --manifest-path Cargo.toml --all -- --check
+cargo clippy --manifest-path Cargo.toml --workspace --all-targets --locked -- -D warnings
+cargo test --manifest-path Cargo.toml --workspace --all-targets --locked
+cargo build --manifest-path Cargo.toml --release --workspace --locked
 ```
 
 A validação física em Windows x64 continua necessária para diálogos nativos, navegação, teclado, tela cheia, escala de janela e encerramento. CI não substitui o aceite físico.

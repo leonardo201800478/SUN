@@ -4,7 +4,7 @@
 - **Data:** 2026-12-01.
 - **Issue:** [#1412 — observabilidade RAM-first e crash reporting sem logging contínuo](https://github.com/leonardo201800478/SUN/issues/1412).
 - **Escopo:** backend Rust V2, worker da máquina SMS, host desktop e HUD.
-- **Isolamento:** aplica-se somente a `SUN-V2/`. Não cria dependência nem autoriza port automático de código V1.
+- **Isolamento:** aplica-se somente ao workspace SUN V2 na raiz do repositório. Não cria dependência nem autoriza port automático de código V1.
 
 ## 1. Decisão central
 
@@ -193,7 +193,7 @@ Referências:
 
 ### Estado do primeiro incremento
 
-A PR draft #1413 contém uma implementação inicial de OBS-01 em `SUN-V2/crates/observability`:
+A PR draft #1413 contém uma implementação inicial de OBS-01 em `crates/observability`:
 
 - `DiagnosticRing<N>` usa armazenamento inline de capacidade fixa e produtor único;
 - o payload é composto apenas por enums e campos numéricos de tamanho fixo, sem strings, payload arbitrário ou timestamp;

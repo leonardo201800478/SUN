@@ -369,7 +369,7 @@ Windows x64/MSVC é a plataforma primária e exclusiva para testes de runtime, c
 
 SUN V2 Covered Materials are distributed prospectively under [SUN-CNR 1.0](LICENSE), effective 2026-12-15. The Licensor named in the operative text is Leonardo da Silva Paiva; the selected venue is Volta Redonda, State of Rio de Janeiro, Brazil. The owner confirms that third parties reviewed the text under Brazilian legal requirements.
 
-The license permits non-commercial study, execution, modification, forks and free redistribution. All Commercial Use is prohibited without prior, express written authorization. The root repository `LICENSE` remains MIT for legacy V1 and materials outside the V2 scope. Earlier MIT grants are preserved and are not revoked retroactively. Third-party materials remain under their own terms. See [the licensing ADR](docs/legal/SUN_CNR_LICENSE_ADR_20261214.md) and [transition record](docs/legal/LICENSING_TRANSITION_AND_COMPATIBILITY.md).
+The license permits non-commercial study, execution, modification, forks and free redistribution. All Commercial Use is prohibited without prior, express written authorization. The root repository `LICENSE` applies SUN-CNR 1.0 to SUN V2. The archived V1 MIT license remains preserved at `legacy/v1/LICENSE`; third-party materials remain under their own terms. Earlier MIT grants are preserved and are not revoked retroactively. Third-party materials remain under their own terms. See [the licensing ADR](docs/legal/SUN_CNR_LICENSE_ADR_20261214.md) and [transition record](docs/legal/LICENSING_TRANSITION_AND_COMPATIBILITY.md).
 
 
 ### Registro histórico da integração SMS — 17/12/2026

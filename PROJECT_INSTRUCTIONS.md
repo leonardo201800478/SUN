@@ -392,7 +392,7 @@ A stack-alvo do desktop é:
 
 A GUI/host cuida de launcher, biblioteca, configurações, logs, telemetria, input e integração com o SO. É proibido implementar CPU, hardware, ciclos ou avanço de clock na GUI. A integração deve ser coarse-grained (por exemplo start, pause, stop, reset, load_rom e step_frame), nunca callback por instrução.
 
-Os antigos `native/sega_desktop`, `native/video_output_wgpu` e `native/audio_output` pertencem à V1 e são somente referências históricas. Componentes de host da V2, quando autorizados pelo roadmap, devem ser implementados sob `crates/`, sem dependências de path para `legacy/v1/source/native/` ou `legacy/v1/source/rust/` e sem duplicar crates já existentes na V2.
+Os antigos `legacy/v1/source/native/sega_desktop`, `legacy/v1/source/native/video_output_wgpu` e `legacy/v1/source/native/audio_output` pertencem à V1 e são somente referências históricas. Componentes de host da V2, quando autorizados pelo roadmap, devem ser implementados sob `crates/`, sem dependências de path para `legacy/v1/source/native/` ou `legacy/v1/source/rust/` e sem duplicar crates já existentes na V2.
 
 ## 3. Gates obrigatórios do SUN V2
 

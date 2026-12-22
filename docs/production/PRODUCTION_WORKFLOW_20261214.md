@@ -88,7 +88,7 @@ All seven branches remain preserved. Their comments record why they were archive
 
 ## 6. CI and PR policy
 
-The existing `.github/workflows/ci.yml` already classifies documentation, Rust workspace, Windows tooling, V1 isolation, R2/R3 and diagnostic-tool paths. Rust workspace changes are selected by `SUN-V2/**/*.rs`, Cargo manifests/lockfile and build files; workflow changes select the workflow-validation/isolation paths. Keep path filters accurate as the first production PRs reveal actual dependencies; do not force every research harness to run for every code change.
+The existing `.github/workflows/ci.yml` already classifies documentation, Rust workspace, Windows tooling, V1 isolation, R2/R3 and diagnostic-tool paths. Rust workspace changes are selected by `**/*.rs`, Cargo manifests/lockfile and build files; workflow changes select the workflow-validation/isolation paths. Keep path filters accurate as the first production PRs reveal actual dependencies; do not force every research harness to run for every code change.
 
 For every production PR:
 1. One focused work package and one branch, based on current `main`; keep only one active production PR at a time. Finish review, exact-HEAD checks, merge and post-merge CI before opening the next production PR.

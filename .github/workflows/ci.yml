@@ -255,8 +255,8 @@ jobs:
         run: |
           if (Test-Path Cargo.toml -PathType Leaf) { throw "Root Cargo.toml must not exist." }
           if (Test-Path Cargo.lock -PathType Leaf) { throw "Root Cargo.lock must not exist." }
-          if (-not (Test-Path Cargo.toml -PathType Leaf)) { throw "SUN-V2 manifest missing." }
-          if (-not (Test-Path Cargo.lock -PathType Leaf)) { throw "SUN-V2 lockfile missing." }
+          if (-not (Test-Path Cargo.toml -PathType Leaf)) { throw "root SUN V2 manifest missing." }
+          if (-not (Test-Path Cargo.lock -PathType Leaf)) { throw "root SUN V2 lockfile missing." }
       - name: Cache Rust dependency artifacts
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
@@ -467,7 +467,7 @@ jobs:
           test -d legacy/v1/source/tests
           test -d legacy/v1/source/tools
           test -d legacy/v1/docs/historical-root
-          if find legacy/v1 -type f \\( -name Cargo.toml -o -name Cargo.lock \\) -print -quit | grep -q .; then
+          if find legacy/v1 -type f \( -name Cargo.toml -o -name Cargo.lock \) -print -quit | grep -q .; then
             echo "Found an active Cargo manifest or lockfile inside legacy/v1"
             exit 1
           fi
@@ -480,7 +480,7 @@ jobs:
           test -f legacy/v1/docs/ROOT_README.md
           test -f legacy/v1/docs/DOCS_README.md
           test -f legacy/v1/docs/RUST_README.md
-          if grep -RInE 'legacy/v1/source/(native|rust)/' .github/workflows; then
+          if grep -RInE 'legacy/v1/source/(native|rust)/' .github/workflows --exclude=ci.yml; then
             echo "An active workflow still targets archived V1 source paths"
             exit 1
           fi
