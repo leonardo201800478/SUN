@@ -48,7 +48,7 @@ A GUI não acessa CPU, CHRONOS, Scheduler, barramento, memória, VDP ou PSG. A i
 | Z | Botão 1 |
 | X | Botão 2 |
 | F11 | Alternar tela cheia |
-| Esc | Fechar menu contextual |
+| Esc | Sair da tela cheia ou fechar menu contextual |
 
 ## Validação
 

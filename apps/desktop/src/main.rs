@@ -65,7 +65,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 window.set_status_text("Seleção de mídia removida.".into());
             }
             CommandId::Quit => slint::quit_event_loop().unwrap_or(()),
-            CommandId::CloseMenu => window.set_active_menu("none".into()),
+            CommandId::CloseMenu => {\n                if window.window().is_fullscreen() {\n                    window.window().set_fullscreen(false);\n                }\n                window.set_active_menu("none".into());\n            },
             CommandId::SelectSms1 => {
                 window.set_selected_system("Master System · SMS1".into());
                 window.set_status_text(
