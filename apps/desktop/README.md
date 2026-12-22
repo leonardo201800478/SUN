@@ -24,7 +24,7 @@ Aplicação desktop nativa em Rust + Slint. Este pacote é o host de apresentaç
 A partir da raiz do repositório:
 
 ```powershell
-.\SUN-V2\apps\desktop\scripts\run-desktop.ps1
+.\apps\desktop\scripts\run-desktop.ps1
 ```
 
 O build usa Slint 1.19.1, rfd 0.18.0, zip 9.10.0 e SDL3 0.23.0 (DLL compartilhada empacotada no Windows), com versões fixadas no manifesto e no lockfile do workspace. O build Windows com SDL3 a partir do código-fonte requer CMake e uma toolchain C/C++ disponível. O script `scripts/run-desktop.ps1` copia a DLL gerada para junto do executável; a DLL é artefato local e nunca deve ser versionada. A API SDL3 fica isolada em `src/gamepad.rs`; o wrapper Rust consultado ainda sinaliza migração/integração em andamento, por isso o uso é restrito às funções documentadas de gamepad.
