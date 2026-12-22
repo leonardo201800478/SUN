@@ -208,8 +208,8 @@ mod tests {
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
     use sun_device_contracts::{DeviceIdentity, DeviceRevision, ProfileIdentity};
     use sun_sms_machine::{
-        DeviceModelIdentity, SmsMachine, SmsMachineContextAuthority, SmsVdpLineBoundary,
-        SmsVdpRasterCursor, SmsVdpBoundaryRunOutcome,
+        DeviceModelIdentity, SmsMachine, SmsMachineContextAuthority, SmsVdpBoundaryRunOutcome,
+        SmsVdpLineBoundary, SmsVdpRasterCursor,
     };
     use sun_sms_memory::{Cartridge, MemoryControl, SYSTEM_RAM_BYTES, SmsMemory};
     use sun_sms_psg::{
@@ -888,7 +888,7 @@ pub enum SmsRuntimeFrameStepOutcome {
     },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SmsRuntimeFrameStepError {
     Line(SmsRuntimeLineError),
     Assembly(SmsRuntimeFrameAssemblyError),
