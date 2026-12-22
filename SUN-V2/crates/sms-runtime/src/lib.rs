@@ -545,3 +545,137 @@ impl SmsRuntimeFrameAssembler {
         Ok(Some(completed))
     }
 }
+
+
+#[cfg(test)]
+mod frame_assembly_tests {
+    use super::{SmsRuntimeFrameAssembler, SmsRuntimeFrameAssemblyError};
+    use sun_chronos_coordinator::TemporalIdentity;
+    use sun_chronos_time::MachineTime;
+    use sun_sms_machine::SmsVdpLineBoundary;
+    use sun_sms_vdp::{Sms1RgbColor, VdpRgbScanline};
+
+    fn identity() -> TemporalIdentity {
+        TemporalIdentity {
+            owner: 41,
+            id: 7,
+            generation: 2,
+        }
+    }
+
+    fn boundary(frame: u64, line: u16) -> SmsVdpLineBoundary {
+        SmsVdpLineBoundary::new(
+            identity(),
+            MachineTime::from_ticks(u64::from(line)),
+            frame,
+            line,
+        )
+        .unwrap()
+    }
+
+    fn scanline(value: u8) -> VdpRgbScanline {
+        VdpRgbScanline {
+            pixels: [Sms1RgbColor {
+                red: value,
+                green: value,
+                blue: value,
+            }; 256],
+            backdrop: [false; 256],
+            sprite_indices: [u8::MAX; 256],
+            sprite_collision: false,
+            sprite_overflow: false,
+            sprites_on_line: 0,
+        }
+    }
+
+    #[test]
+    fn frame_is_not_returned_until_all_192_active_lines_are_accepted() {
+        let mut assembler = SmsRuntimeFrameAssembler::new(boundary(12, 0)).unwrap();
+
+        for line in 0..192 {
+            let completed = assembler
+                .accept_dispatched_line(boundary(12, line), scanline(line as u8))
+                .unwrap();
+            if line < 191 {
+                assert!(completed.is_none());
+                assert_eq!(assembler.collected_scanlines(), usize::from(line + 1));
+            } else {
+                let frame = completed.expect("the 192nd active line completes the frame");
+                assert_eq!(frame.frame_index(), 12);
+                assert_eq!(frame.scanlines().len(), 192);
+                assert_eq!(frame.scanline(0).unwrap().pixels[0].red, 0);
+                assert_eq!(frame.scanline(191).unwrap().pixels[0].red, 191);
+                assert_eq!(assembler.collected_scanlines(), 0);
+                assert_eq!(assembler.next_position(), Some((13, 0)));
+            }
+        }
+    }
+
+    #[test]
+    fn out_of_order_line_is_rejected_without_changing_partial_frame() {
+        let mut assembler = SmsRuntimeFrameAssembler::new(boundary(3, 0)).unwrap();
+        assembler
+            .accept_dispatched_line(boundary(3, 0), scanline(1))
+            .unwrap();
+
+        assert_eq!(
+            assembler.accept_dispatched_line(boundary(3, 2), scanline(2)),
+            Err(SmsRuntimeFrameAssemblyError::OutOfOrderBoundary {
+                expected_frame: 3,
+                expected_scanline: 1,
+                actual_frame: 3,
+                actual_scanline: 2,
+            })
+        );
+        assert_eq!(assembler.collected_scanlines(), 1);
+        assert_eq!(assembler.next_position(), Some((3, 1)));
+    }
+
+    #[test]
+    fn temporal_identity_change_is_rejected_without_mutation() {
+        let mut assembler = SmsRuntimeFrameAssembler::new(boundary(3, 0)).unwrap();
+        let foreign = SmsVdpLineBoundary::new(
+            TemporalIdentity {
+                owner: 41,
+                id: 8,
+                generation: 2,
+            },
+            MachineTime::from_ticks(1),
+            3,
+            0,
+        )
+        .unwrap();
+
+        assert_eq!(
+            assembler.accept_dispatched_line(foreign, scanline(1)),
+            Err(SmsRuntimeFrameAssemblyError::TemporalIdentityMismatch)
+        );
+        assert_eq!(assembler.collected_scanlines(), 0);
+        assert_eq!(assembler.next_position(), Some((3, 0)));
+    }
+
+    #[test]
+    fn next_frame_starts_at_line_zero_after_complete_publication() {
+        let mut assembler = SmsRuntimeFrameAssembler::new(boundary(7, 0)).unwrap();
+        for line in 0..192 {
+            let _ = assembler
+                .accept_dispatched_line(boundary(7, line), scanline(0))
+                .unwrap();
+        }
+
+        assert!(assembler
+            .accept_dispatched_line(boundary(8, 0), scanline(1))
+            .unwrap()
+            .is_none());
+        assert_eq!(assembler.collected_scanlines(), 1);
+        assert_eq!(assembler.next_position(), Some((8, 1)));
+    }
+
+    #[test]
+    fn assembler_requires_a_line_zero_start_boundary() {
+        assert_eq!(
+            SmsRuntimeFrameAssembler::new(boundary(2, 1)).err(),
+            Some(SmsRuntimeFrameAssemblyError::FirstBoundaryMustBeActiveLineZero)
+        );
+    }
+}
