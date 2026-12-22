@@ -63,7 +63,7 @@ impl AudioOutput {
         let device = host.default_output_device()
             .ok_or_else(|| "no default audio output device is available".to_owned())?;
         let supported = device.default_output_config().map_err(|error| error.to_string())?;
-        let sample_rate = supported.sample_rate().0;
+        let sample_rate = supported.sample_rate();
         let channels = supported.channels();
         let sample_format = supported.sample_format();
         let config: cpal::StreamConfig = supported.into();
