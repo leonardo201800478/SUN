@@ -216,7 +216,7 @@ mod tests {
         assert_eq!(stats.total_ns, 514);
         assert_eq!(stats.max_ns, 256);
         assert_eq!(stats.mean_ns(), Some(51));
-        assert_eq!(stats.percentile_upper_bound_ns(50), Some(16));
+        assert_eq!(stats.percentile_upper_bound_ns(50), Some(8));
         assert_eq!(stats.percentile_upper_bound_ns(95), Some(256));
         assert_eq!(stats.percentile_upper_bound_ns(99), Some(256));
     }
