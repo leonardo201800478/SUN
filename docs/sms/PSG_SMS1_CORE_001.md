@@ -185,4 +185,3 @@ resolve the proposal's unverified attenuation transfer, unipolar amplitude,
 DAC scale, board response, decimation rate, or CPAL integration. Those remain
 separate evidence and implementation gates. The default
 `Tone2NoiseClockPolicy::BlockUnresolved` is unchanged.
-
