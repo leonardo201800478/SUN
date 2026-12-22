@@ -73,7 +73,7 @@ export component MenuBar inherits Rectangle {
             Button { text: "Proporção 1:1"; clicked => { root.command-requested("view.aspect.1:1"); root.open-menu = "none"; } }
             Button { text: "Proporção 16:9"; clicked => { root.command-requested("view.aspect.16:9"); root.open-menu = "none"; } }
             Button { text: "Tela cheia · F11"; clicked => { root.command-requested("view.fullscreen"); root.open-menu = "none"; } }
-            Button { text: "Mostrar/ocultar FPS"; clicked => { root.command-requested("view.fps.toggle"); root.open-menu = "none"; } }
+            Button { text: "FPS · aguardando métricas"; enabled: false; }
         }
         if root.open-menu == "help": VerticalLayout {
             padding: 10px;
