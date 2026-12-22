@@ -19,7 +19,9 @@
 | FACT | Workflow SUN #51034060259 concluiu PASS no SHA listado e publicou três repetições CSV; os valores da tabela acima são medianas calculadas dos logs do job. |
 | OBSERVATION | Gearsystem 3.9.27 e Mesen2 2.1.1 concordam no fixture N02 12T; Gearsystem GEAR-003 passou o sweep instrumentado. Isso é evidência de comportamento de emuladores, não de silício. |
 | HYPOTHESIS | O custo relativo de chamadas de 16 clocks reflete overhead de API no core isolado; a composição real do SMS pode alterar o perfil de custo. |
-| FACT | PR #1972 e #1968 foram integradas nos SHAs registrados; os checks pré-merge aplicáveis passaram nos HEADs exatos. CI pós-merge #1972 passou; CI pós-merge #1968 estava em execução no snapshot. |\n| OBSERVATION | A montagem de 192 scanlines e o carregamento imutável de mídia são cobertos por testes de software; as fronteiras são sintéticas e não provam raster timing físico, boot ou gameplay. |\n| UNKNOWN | Fase física Tone-2/noise, reset/divider, clock regional, borda física de escrita, phase/epoch raster, mapper/BIOS, IRQ e modelo elétrico/analógico. |
+| FACT | PR #1972 e #1968 foram integradas nos SHAs registrados; os checks pré-merge aplicáveis passaram nos HEADs exatos. CI pós-merge #1972 passou; CI pós-merge #1968 estava em execução no snapshot. 
+| OBSERVATION | A montagem de 192 scanlines e o carregamento imutável de mídia são cobertos por testes de software; as fronteiras são sintéticas e não provam raster timing físico, boot ou gameplay. 
+| UNKNOWN | Fase física Tone-2/noise, reset/divider, clock regional, borda física de escrita, phase/epoch raster, mapper/BIOS, IRQ e modelo elétrico/analógico. |
 
 ## Estado de integração SMS e PRs
 
