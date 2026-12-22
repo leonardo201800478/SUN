@@ -12,18 +12,11 @@ pub enum CommandId {
     Aspect1x1,
     Aspect16x9,
     ToggleFullscreen,
-    ToggleFps,
-    EnableFps,
-    DisableFps,
     Start,
     Pause,
     Stop,
     Reset,
     StepFrame,
-    OpenLibrary,
-    OpenSettings,
-    OpenControls,
-    OpenDiagnostics,
 }
 
 impl CommandId {
@@ -44,18 +37,11 @@ impl CommandId {
             "view.aspect.1:1" => Self::Aspect1x1,
             "view.aspect.16:9" => Self::Aspect16x9,
             "view.fullscreen" => Self::ToggleFullscreen,
-            "view.fps.toggle" => Self::ToggleFps,
-            "view.fps.on" => Self::EnableFps,
-            "view.fps.off" => Self::DisableFps,
             "session.start" => Self::Start,
             "session.pause" => Self::Pause,
             "session.stop" => Self::Stop,
             "session.reset" => Self::Reset,
             "session.step-frame" => Self::StepFrame,
-            "page.library" => Self::OpenLibrary,
-            "page.settings" => Self::OpenSettings,
-            "page.controls" => Self::OpenControls,
-            "page.diagnostics" => Self::OpenDiagnostics,
             _ => return None,
         })
     }
@@ -69,6 +55,14 @@ mod tests {
     fn command_ids_are_stable_and_unknown_commands_fail_closed() {
         assert_eq!(CommandId::parse("media.open"), Some(CommandId::OpenMedia));
         assert_eq!(CommandId::parse("media.clear"), Some(CommandId::ClearMedia));
+        assert_eq!(
+            CommandId::parse("graphics.renderer.vulkan"),
+            Some(CommandId::SelectRendererVulkan)
+        );
+        assert_eq!(
+            CommandId::parse("graphics.renderer.opengl"),
+            Some(CommandId::SelectRendererOpenGl)
+        );
         assert_eq!(
             CommandId::parse("session.step-frame"),
             Some(CommandId::StepFrame)

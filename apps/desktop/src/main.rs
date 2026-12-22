@@ -107,11 +107,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let fullscreen = !window.window().is_fullscreen();
                 window.window().set_fullscreen(fullscreen);
             }
-            CommandId::ToggleFps | CommandId::EnableFps | CommandId::DisableFps => {
-                window.set_status_text(
-                    "FPS indisponível: o runtime ainda não publica métricas.".into(),
-                );
-            }
             CommandId::Start
             | CommandId::Pause
             | CommandId::Stop
@@ -119,14 +114,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             | CommandId::StepFrame => {
                 window.set_status_text(
                     "Comando bloqueado: não existe sessão SMS executável conectada.".into(),
-                );
-            }
-            CommandId::OpenLibrary
-            | CommandId::OpenSettings
-            | CommandId::OpenControls
-            | CommandId::OpenDiagnostics => {
-                window.set_status_text(
-                    "A navegação por páginas foi substituída pelo painel integrado de configuração.".into(),
                 );
             }
         }
