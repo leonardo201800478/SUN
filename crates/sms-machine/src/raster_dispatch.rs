@@ -339,6 +339,16 @@ impl SmsMachine {
                 },
             ));
         }
+        if let Some(previous) = self.last_vdp_boundary_at {
+            if boundary.at() <= previous {
+                return Err(SmsVdpBoundaryRunError::Raster(
+                    VdpRasterDispatchError::NonMonotonicBoundaryTime {
+                        previous,
+                        boundary: boundary.at(),
+                    },
+                ));
+            }
+        }
         if boundary.at() < self.current_time() {
             return Err(SmsVdpBoundaryRunError::Raster(
                 VdpRasterDispatchError::BoundaryNotAtCurrentTime {
@@ -511,6 +521,21 @@ mod tests {
         );
         assert_eq!(machine.vdp_raster_cursor().unwrap().next_position(), (0, 1));
         assert_eq!(machine.vdp().snapshot(), vdp_after_first);
+
+        let cpu_before = machine.bridge().cpu().snapshot();
+        let adapter_before = machine.bridge().adapter().snapshot();
+        let psg_before = machine.psg().snapshot();
+        let time_before = machine.current_time();
+        assert!(matches!(
+            machine.run_until_vdp_line_boundary(simultaneous, MachineTime::ZERO, 8, |_| None),
+            Err(super::SmsVdpBoundaryRunError::Raster(
+                VdpRasterDispatchError::NonMonotonicBoundaryTime { .. }
+            ))
+        ));
+        assert_eq!(machine.bridge().cpu().snapshot(), cpu_before);
+        assert_eq!(machine.bridge().adapter().snapshot(), adapter_before);
+        assert_eq!(machine.psg().snapshot(), psg_before);
+        assert_eq!(machine.current_time(), time_before);
     }
 
     #[test]
