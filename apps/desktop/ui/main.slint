@@ -81,6 +81,7 @@ export component MainWindow inherits Window {
                 width: 100%;
                 selected-system: root.selected-system;
                 has-media: root.has-media;
+                session-ready: root.session-ready;
                 open-menu <=> root.active-menu;
                 command-requested(command) => { root.command-requested(command); }
             }
