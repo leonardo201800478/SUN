@@ -20,8 +20,10 @@ impl fmt::Display for VideoOutputError {
         match self {
             Self::ZeroExtent => write!(f, "frame dimensions must be non-zero"),
             Self::ExtentOverflow => write!(f, "frame extent or readback allocation overflows"),
-            Self::InvalidBufferLength { expected, actual } =>
-                write!(f, "invalid RGBA8 frame length: expected {expected}, got {actual}"),
+            Self::InvalidBufferLength { expected, actual } => write!(
+                f,
+                "invalid RGBA8 frame length: expected {expected}, got {actual}"
+            ),
             Self::Adapter(message) => write!(f, "WGPU adapter initialization failed: {message}"),
             Self::Device(message) => write!(f, "WGPU device initialization failed: {message}"),
             Self::Readback(message) => write!(f, "WGPU frame readback failed: {message}"),
@@ -49,11 +51,20 @@ impl<'a> Rgba8Frame<'a> {
             .checked_mul(height as usize)
             .and_then(|count| count.checked_mul(BYTES_PER_PIXEL as usize))
             .ok_or(VideoOutputError::ExtentOverflow)?;
-        width.checked_mul(BYTES_PER_PIXEL).ok_or(VideoOutputError::ExtentOverflow)?;
+        width
+            .checked_mul(BYTES_PER_PIXEL)
+            .ok_or(VideoOutputError::ExtentOverflow)?;
         if pixels.len() != expected {
-            return Err(VideoOutputError::InvalidBufferLength { expected, actual: pixels.len() });
+            return Err(VideoOutputError::InvalidBufferLength {
+                expected,
+                actual: pixels.len(),
+            });
         }
-        Ok(Self { width, height, pixels })
+        Ok(Self {
+            width,
+            height,
+            pixels,
+        })
     }
 }
 
@@ -68,7 +79,8 @@ fn readback_layout(width: u32, height: u32) -> Result<ReadbackLayout, VideoOutpu
     if width == 0 || height == 0 {
         return Err(VideoOutputError::ZeroExtent);
     }
-    let unpadded_bytes_per_row = width.checked_mul(BYTES_PER_PIXEL)
+    let unpadded_bytes_per_row = width
+        .checked_mul(BYTES_PER_PIXEL)
         .ok_or(VideoOutputError::ExtentOverflow)?;
     let padded_bytes_per_row = unpadded_bytes_per_row
         .checked_add(COPY_ALIGNMENT - 1)
@@ -80,7 +92,11 @@ fn readback_layout(width: u32, height: u32) -> Result<ReadbackLayout, VideoOutpu
     let buffer_size = u64::from(padded_bytes_per_row)
         .checked_mul(u64::from(height))
         .ok_or(VideoOutputError::ExtentOverflow)?;
-    Ok(ReadbackLayout { unpadded_bytes_per_row, padded_bytes_per_row, buffer_size })
+    Ok(ReadbackLayout {
+        unpadded_bytes_per_row,
+        padded_bytes_per_row,
+        buffer_size,
+    })
 }
 
 /// Owns the WGPU device, upload texture and reusable readback allocation.
@@ -105,18 +121,28 @@ impl WgpuVideoOutput {
 
     async fn new_async() -> Result<Self, VideoOutputError> {
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
-        let adapter = instance.request_adapter(&wgpu::RequestAdapterOptions {
-            power_preference: wgpu::PowerPreference::HighPerformance,
-            force_fallback_adapter: false,
-            compatible_surface: None,
-            apply_limit_buckets: false,
-        }).await.map_err(|error| VideoOutputError::Adapter(error.to_string()))?;
+        let adapter = instance
+            .request_adapter(&wgpu::RequestAdapterOptions {
+                power_preference: wgpu::PowerPreference::HighPerformance,
+                force_fallback_adapter: false,
+                compatible_surface: None,
+                apply_limit_buckets: false,
+            })
+            .await
+            .map_err(|error| VideoOutputError::Adapter(error.to_string()))?;
         let adapter_info = adapter.get_info();
-        let (device, queue) = adapter.request_device(&wgpu::DeviceDescriptor::default())
-            .await.map_err(|error| VideoOutputError::Device(error.to_string()))?;
+        let (device, queue) = adapter
+            .request_device(&wgpu::DeviceDescriptor::default())
+            .await
+            .map_err(|error| VideoOutputError::Device(error.to_string()))?;
         Ok(Self {
-            device, queue, adapter_info, texture: None, extent: (0, 0),
-            readback: None, readback_capacity: 0,
+            device,
+            queue,
+            adapter_info,
+            texture: None,
+            extent: (0, 0),
+            readback: None,
+            readback_capacity: 0,
         })
     }
 
@@ -127,13 +153,17 @@ impl WgpuVideoOutput {
 
     /// Uploads a complete tightly packed RGBA8 frame to the GPU texture.
     pub fn upload_rgba8(&mut self, frame: Rgba8Frame<'_>) -> Result<(), VideoOutputError> {
-        let bytes_per_row = frame.width.checked_mul(BYTES_PER_PIXEL)
+        let bytes_per_row = frame
+            .width
+            .checked_mul(BYTES_PER_PIXEL)
             .ok_or(VideoOutputError::ExtentOverflow)?;
         if self.extent != (frame.width, frame.height) {
             self.texture = Some(self.device.create_texture(&wgpu::TextureDescriptor {
                 label: Some("SUN SMS RGBA8 frame"),
                 size: wgpu::Extent3d {
-                    width: frame.width, height: frame.height, depth_or_array_layers: 1,
+                    width: frame.width,
+                    height: frame.height,
+                    depth_or_array_layers: 1,
                 },
                 mip_level_count: 1,
                 sample_count: 1,
@@ -144,18 +174,27 @@ impl WgpuVideoOutput {
             }));
             self.extent = (frame.width, frame.height);
         }
-        let texture = self.texture.as_ref().expect("non-zero validated frame creates texture");
+        let texture = self
+            .texture
+            .as_ref()
+            .expect("non-zero validated frame creates texture");
         self.queue.write_texture(
             wgpu::TexelCopyTextureInfo {
-                texture, mip_level: 0, origin: wgpu::Origin3d::ZERO,
+                texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
                 aspect: wgpu::TextureAspect::All,
             },
             frame.pixels,
             wgpu::TexelCopyBufferLayout {
-                offset: 0, bytes_per_row: Some(bytes_per_row), rows_per_image: Some(frame.height),
+                offset: 0,
+                bytes_per_row: Some(bytes_per_row),
+                rows_per_image: Some(frame.height),
             },
             wgpu::Extent3d {
-                width: frame.width, height: frame.height, depth_or_array_layers: 1,
+                width: frame.width,
+                height: frame.height,
+                depth_or_array_layers: 1,
             },
         );
         Ok(())
@@ -165,7 +204,9 @@ impl WgpuVideoOutput {
     ///
     /// The staging buffer is retained and reused while its capacity is sufficient.
     pub fn readback_rgba8(&mut self) -> Result<Vec<u8>, VideoOutputError> {
-        let texture = self.texture.as_ref()
+        let texture = self
+            .texture
+            .as_ref()
             .ok_or_else(|| VideoOutputError::Readback("no frame has been uploaded".to_owned()))?;
         let (width, height) = self.extent;
         let layout = readback_layout(width, height)?;
@@ -178,13 +219,20 @@ impl WgpuVideoOutput {
             }));
             self.readback_capacity = layout.buffer_size;
         }
-        let readback = self.readback.as_ref().expect("readback buffer allocated above");
-        let mut encoder = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-            label: Some("SUN RGBA8 readback encoder"),
-        });
+        let readback = self
+            .readback
+            .as_ref()
+            .expect("readback buffer allocated above");
+        let mut encoder = self
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("SUN RGBA8 readback encoder"),
+            });
         encoder.copy_texture_to_buffer(
             wgpu::TexelCopyTextureInfo {
-                texture, mip_level: 0, origin: wgpu::Origin3d::ZERO,
+                texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
                 aspect: wgpu::TextureAspect::All,
             },
             wgpu::TexelCopyBufferInfo {
@@ -195,7 +243,11 @@ impl WgpuVideoOutput {
                     rows_per_image: Some(height),
                 },
             },
-            wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+            wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
         );
         let submission = self.queue.submit([encoder.finish()]);
         let slice = readback.slice(..layout.buffer_size);
@@ -203,20 +255,28 @@ impl WgpuVideoOutput {
         slice.map_async(wgpu::MapMode::Read, move |result| {
             let _ = sender.send(result);
         });
-        self.device.poll(wgpu::PollType::Wait {
-            submission_index: Some(submission), timeout: None,
-        }).map_err(|error| VideoOutputError::Readback(error.to_string()))?;
-        receiver.recv()
+        self.device
+            .poll(wgpu::PollType::Wait {
+                submission_index: Some(submission),
+                timeout: None,
+            })
+            .map_err(|error| VideoOutputError::Readback(error.to_string()))?;
+        receiver
+            .recv()
             .map_err(|error| VideoOutputError::Readback(error.to_string()))?
             .map_err(|error| VideoOutputError::Readback(error.to_string()))?;
-        let mapped = slice.get_mapped_range()
+        let mapped = slice
+            .get_mapped_range()
             .map_err(|error| VideoOutputError::Readback(error.to_string()))?;
         let output_len = (width as usize)
             .checked_mul(height as usize)
             .and_then(|count| count.checked_mul(BYTES_PER_PIXEL as usize))
             .ok_or(VideoOutputError::ExtentOverflow)?;
         let mut pixels = Vec::with_capacity(output_len);
-        for row in mapped.chunks_exact(layout.padded_bytes_per_row as usize).take(height as usize) {
+        for row in mapped
+            .chunks_exact(layout.padded_bytes_per_row as usize)
+            .take(height as usize)
+        {
             pixels.extend_from_slice(&row[..layout.unpadded_bytes_per_row as usize]);
         }
         drop(mapped);
@@ -227,14 +287,20 @@ impl WgpuVideoOutput {
 
 #[cfg(test)]
 mod tests {
-    use super::{readback_layout, Rgba8Frame, VideoOutputError};
+    use super::{Rgba8Frame, VideoOutputError, readback_layout};
 
     #[test]
     fn rgba8_frame_requires_non_zero_extent_and_exact_byte_count() {
-        assert_eq!(Rgba8Frame::new(0, 1, &[]).unwrap_err(), VideoOutputError::ZeroExtent);
+        assert_eq!(
+            Rgba8Frame::new(0, 1, &[]).unwrap_err(),
+            VideoOutputError::ZeroExtent
+        );
         assert_eq!(
             Rgba8Frame::new(2, 1, &[0; 7]).unwrap_err(),
-            VideoOutputError::InvalidBufferLength { expected: 8, actual: 7 }
+            VideoOutputError::InvalidBufferLength {
+                expected: 8,
+                actual: 7
+            }
         );
         assert!(Rgba8Frame::new(2, 1, &[0; 8]).is_ok());
     }
@@ -260,7 +326,10 @@ mod tests {
     #[test]
     fn readback_layout_rejects_zero_and_overflow() {
         assert_eq!(readback_layout(0, 1), Err(VideoOutputError::ZeroExtent));
-        assert_eq!(readback_layout(u32::MAX, 1), Err(VideoOutputError::ExtentOverflow));
+        assert_eq!(
+            readback_layout(u32::MAX, 1),
+            Err(VideoOutputError::ExtentOverflow)
+        );
     }
 
     #[test]
@@ -275,7 +344,9 @@ mod tests {
         assert_eq!(output.readback_rgba8().unwrap(), source);
 
         let resized = [0x12, 0x34, 0x56, 0xFF];
-        output.upload_rgba8(Rgba8Frame::new(1, 1, &resized).unwrap()).unwrap();
+        output
+            .upload_rgba8(Rgba8Frame::new(1, 1, &resized).unwrap())
+            .unwrap();
         assert_eq!(output.readback_rgba8().unwrap(), resized);
     }
 }
