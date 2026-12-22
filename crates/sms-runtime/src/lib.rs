@@ -931,6 +931,37 @@ mod frame_assembly_tests {
             Some(SmsRuntimeFrameAssemblyError::FirstBoundaryMustBeActiveLineZero)
         );
     }
+
+    #[test]
+    fn frame_index_exhaustion_is_reported_without_accepting_an_extra_line() {
+        let mut assembler = SmsRuntimeFrameAssembler::new(boundary(u64::MAX, 0)).unwrap();
+
+        for line in 0..192 {
+            let completed = assembler
+                .accept_dispatched_line(
+                    boundary(u64::MAX, line),
+                    scanline(u8::try_from(line).unwrap()),
+                )
+                .unwrap();
+            if line < 191 {
+                assert!(completed.is_none());
+            } else {
+                assert_eq!(completed.unwrap().frame_index(), u64::MAX);
+            }
+        }
+
+        assert_eq!(assembler.collected_scanlines(), 0);
+        assert_eq!(assembler.next_position(), None);
+        assert_eq!(
+            assembler.accept_dispatched_line(
+                boundary(u64::MAX, 0),
+                scanline(0xEE),
+            ),
+            Err(SmsRuntimeFrameAssemblyError::FrameIndexExhausted)
+        );
+        assert_eq!(assembler.collected_scanlines(), 0);
+        assert_eq!(assembler.next_position(), None);
+    }
 }
 
 /// Result of one CHRONOS boundary step integrated with incremental frame assembly.
