@@ -38,7 +38,12 @@ pub enum SmsRuntimeLineOutcome {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SmsRuntimeLineError {
     Boundary(SmsVdpBoundaryRunError),
-    Render(VdpRenderError),
+    /// The boundary was already dispatched; rendering then failed. The machine
+    /// has advanced and the caller must not retry this boundary.
+    RenderAfterDispatch {
+        boundary: SmsVdpBoundaryRunOutcome,
+        error: VdpRenderError,
+    },
 }
 
 impl core::fmt::Display for SmsRuntimeLineError {
@@ -145,7 +150,10 @@ impl SmsRuntime {
                         display_height,
                         latched_vertical_scroll,
                     )
-                    .map_err(SmsRuntimeLineError::Render)?;
+                    .map_err(|error| SmsRuntimeLineError::RenderAfterDispatch {
+                        boundary: outcome,
+                        error,
+                    })?;
                 let palette = sms1_cram_palette_to_rgb(self.machine.vdp().cram());
                 let scanline = VdpRgbScanline {
                     pixels: core::array::from_fn(|x| {
@@ -375,13 +383,67 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(SmsRuntimeLineError::Render(
-                VdpRenderError::BlockUnresolved(
+            Err(SmsRuntimeLineError::RenderAfterDispatch {
+                boundary: SmsVdpBoundaryRunOutcome::Dispatched { .. },
+                error: VdpRenderError::BlockUnresolved(
                     sun_sms_vdp::VdpRenderBlockReason::UnsupportedDisplayHeight
                 )
+            })
+        ));
+        assert_eq!(runtime.raster_cursor().unwrap().next_position(), (0, 1));
+    }
+
+    #[test]
+    fn render_failure_after_dispatch_poisoned_frame_assembler_and_cannot_be_retried() {
+        let identity = TemporalIdentity {
+            owner: 41,
+            id: 7,
+            generation: 2,
+        };
+        let cursor =
+            SmsVdpRasterCursor::new(identity, VdpRegion::Pal, DisplayHeight::Lines224, 0, 0)
+                .unwrap();
+        let mut runtime = SmsRuntime::new(synthetic_machine(), cursor).unwrap();
+        let first = SmsVdpLineBoundary::new(identity, MachineTime::ZERO, 0, 0).unwrap();
+        let mut assembler = SmsRuntimeFrameAssembler::new(first).unwrap();
+
+        let result = runtime.run_to_line_boundary_render_and_assemble(
+            &mut assembler,
+            first,
+            MachineTime::ZERO,
+            8,
+            0,
+            |_| None,
+        );
+
+        assert!(matches!(
+            result,
+            Err(SmsRuntimeFrameStepError::Line(
+                SmsRuntimeLineError::RenderAfterDispatch {
+                    boundary: SmsVdpBoundaryRunOutcome::Dispatched { .. },
+                    error: VdpRenderError::BlockUnresolved(
+                        sun_sms_vdp::VdpRenderBlockReason::UnsupportedDisplayHeight
+                    ),
+                }
             ))
         ));
         assert_eq!(runtime.raster_cursor().unwrap().next_position(), (0, 1));
+        assert_eq!(assembler.collected_scanlines(), 0);
+        assert_eq!(assembler.next_position(), None);
+
+        assert_eq!(
+            runtime.run_to_line_boundary_render_and_assemble(
+                &mut assembler,
+                first,
+                MachineTime::ZERO,
+                8,
+                0,
+                |_| None,
+            ),
+            Err(SmsRuntimeFrameStepError::Assembly(
+                SmsRuntimeFrameAssemblyError::SessionPoisonedAfterDispatchFailure
+            ))
+        );
     }
 
     #[test]
@@ -549,6 +611,7 @@ pub struct SmsRuntimeFrameAssembler {
     next_frame_index: Option<u64>,
     next_scanline_index: u16,
     scanlines: Vec<VdpRgbScanline>,
+    poisoned: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -562,6 +625,9 @@ pub enum SmsRuntimeFrameAssemblyError {
         actual_scanline: u16,
     },
     FrameIndexExhausted,
+    /// A line boundary was dispatched but its scanline could not be rendered.
+    /// Continuing would make the frame assembler diverge from the machine.
+    SessionPoisonedAfterDispatchFailure,
 }
 
 impl core::fmt::Display for SmsRuntimeFrameAssemblyError {
@@ -585,6 +651,7 @@ impl SmsRuntimeFrameAssembler {
             next_frame_index: Some(frame_index),
             next_scanline_index: 0,
             scanlines: Vec::with_capacity(VDP_MODE4_STATIC_FRAME_LINES),
+            poisoned: false,
         })
     }
 
@@ -596,6 +663,9 @@ impl SmsRuntimeFrameAssembler {
     /// The next active line required by this assembler, if the frame index has
     /// not been exhausted. A completed frame starts the next frame at line zero.
     pub const fn next_position(&self) -> Option<(u64, u16)> {
+        if self.poisoned {
+            return None;
+        }
         match self.next_frame_index {
             Some(frame_index) => Some((frame_index, self.next_scanline_index)),
             None => None,
@@ -606,6 +676,9 @@ impl SmsRuntimeFrameAssembler {
         &self,
         boundary: SmsVdpLineBoundary,
     ) -> Result<u64, SmsRuntimeFrameAssemblyError> {
+        if self.poisoned {
+            return Err(SmsRuntimeFrameAssemblyError::SessionPoisonedAfterDispatchFailure);
+        }
         let identity = boundary.identity();
         if (identity.owner, identity.id, identity.generation) != self.temporal_identity {
             return Err(SmsRuntimeFrameAssemblyError::TemporalIdentityMismatch);
@@ -633,6 +706,10 @@ impl SmsRuntimeFrameAssembler {
     /// This is private so external callers cannot forge a dispatched line.
     /// Production input flows through SmsRuntime::run_to_line_boundary_render_and_assemble.
     /// Validation occurs before mutation, so rejected lines cannot corrupt partial state.
+    fn poison_after_dispatch_failure(&mut self) {
+        self.poisoned = true;
+    }
+
     fn accept_dispatched_line(
         &mut self,
         boundary: SmsVdpLineBoundary,
@@ -851,16 +928,23 @@ impl SmsRuntime {
             .validate_boundary(boundary)
             .map_err(SmsRuntimeFrameStepError::Assembly)?;
 
-        match self
-            .run_to_line_boundary_and_render_rgb8(
-                boundary,
-                safe_horizon,
-                max_tstates,
-                latched_vertical_scroll,
-                wait_sample_provider,
-            )
-            .map_err(SmsRuntimeFrameStepError::Line)?
-        {
+        let line_outcome = match self.run_to_line_boundary_and_render_rgb8(
+            boundary,
+            safe_horizon,
+            max_tstates,
+            latched_vertical_scroll,
+            wait_sample_provider,
+        ) {
+            Ok(outcome) => outcome,
+            Err(error) => {
+                if matches!(error, SmsRuntimeLineError::RenderAfterDispatch { .. }) {
+                    assembler.poison_after_dispatch_failure();
+                }
+                return Err(SmsRuntimeFrameStepError::Line(error));
+            }
+        };
+
+        match line_outcome {
             SmsRuntimeLineOutcome::StoppedBeforeBoundary { boundary } => {
                 Ok(SmsRuntimeFrameStepOutcome::StoppedBeforeBoundary {
                     boundary,
