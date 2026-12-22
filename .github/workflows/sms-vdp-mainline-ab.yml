@@ -48,7 +48,7 @@ jobs:
           "cpu=$((Get-CimInstance Win32_Processor | Select-Object -First 1 -ExpandProperty Name))" | Add-Content -Encoding utf8 vdp-ab-environment.txt
           "rust=$((rustc -V).Trim())" | Add-Content -Encoding utf8 vdp-ab-environment.txt
           "windows=$((Get-CimInstance Win32_OperatingSystem).Caption)" | Add-Content -Encoding utf8 vdp-ab-environment.txt
-      - name: Run portable baseline and candidate (three interleaved repetitions)
+      - name: Run portable baseline and candidate (five interleaved repetitions)
         shell: pwsh
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -71,7 +71,7 @@ jobs:
             cargo run --manifest-path crates/sms-vdp/Cargo.toml --release --locked --example vdp_bench 2>&1 | Tee-Object -FilePath $output
             if ($LASTEXITCODE -ne 0) { throw "Portable candidate benchmark failed on run $run" }
           }
-      - name: Run native-CPU baseline and candidate (three interleaved repetitions)
+      - name: Run native-CPU baseline and candidate (five interleaved repetitions)
         shell: pwsh
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
