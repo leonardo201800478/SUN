@@ -102,6 +102,8 @@ pub enum MixError {
     NoSources,
     InvalidSampleRate,
     InvalidGain,
+    InvalidTransfer,
+    InvalidAttenuation { channel: usize, value: u8 },
     TimelineMismatch,
     SampleCountMismatch,
     OutputLengthMismatch,
@@ -115,6 +117,10 @@ impl fmt::Display for MixError {
             Self::NoSources => write!(f, "at least one audio source is required"),
             Self::InvalidSampleRate => write!(f, "audio sample rate must be non-zero"),
             Self::InvalidGain => write!(f, "mix gains must be finite and non-negative"),
+            Self::InvalidTransfer => write!(f, "PSG transfer values must all be finite"),
+            Self::InvalidAttenuation { channel, value } => {
+                write!(f, "PSG channel {channel} has invalid attenuation {value}")
+            },
             Self::TimelineMismatch => {
                 write!(f, "audio source blocks do not share one timeline")
             }
@@ -279,9 +285,129 @@ pub fn mix_aligned_mono_into(
     })
 }
 
+
+/// One logical PSG output snapshot captured after an internal PSG tick.
+///
+/// The fields mirror the digital information exposed by the SMS PSG core.
+/// They are not voltages or PCM samples.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PsgDigitalFrame {
+    pub channel_logic_levels: [bool; 4],
+    pub attenuation: [u8; 4],
+}
+
+/// Caller-supplied low/high output values for one PSG channel and attenuation.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PsgChannelTransfer {
+    low: [f32; 16],
+    high: [f32; 16],
+}
+
+impl PsgChannelTransfer {
+    /// Creates a channel transfer table without assuming output polarity or scale.
+    pub fn new(low: [f32; 16], high: [f32; 16]) -> Result<Self, MixError> {
+        if low.iter().chain(high.iter()).any(|value| !value.is_finite()) {
+            return Err(MixError::InvalidTransfer);
+        }
+        Ok(Self { low, high })
+    }
+
+    fn value(self, high: bool, attenuation: u8) -> f32 {
+        if high {
+            self.high[usize::from(attenuation)]
+        } else {
+            self.low[usize::from(attenuation)]
+        }
+    }
+}
+
+/// Explicit four-channel digital-to-source transfer profile for the PSG.
+///
+/// This is a caller-supplied model boundary, not a built-in SMS electrical
+/// calibration. Low and high logical states may map to any finite values.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PsgOutputTransfer {
+    channels: [PsgChannelTransfer; 4],
+}
+
+impl PsgOutputTransfer {
+    /// Creates a transfer profile from four independently specified channels.
+    pub const fn new(channels: [PsgChannelTransfer; 4]) -> Self {
+        Self { channels }
+    }
+}
+
+/// Deterministic metrics for one converted PSG source block.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PsgAdapterReport {
+    pub frames: usize,
+    pub peak: f32,
+    pub rms: f32,
+}
+
+/// Converts logical PSG snapshots to a mono source using an explicit transfer.
+///
+/// The transfer is provided by the caller; no unipolarity, absolute amplitude,
+/// board revision, filter, or attenuation-to-voltage assumption is embedded.
+/// The entire block is validated before output is mutated.
+pub fn adapt_psg_digital_into(
+    input: &[PsgDigitalFrame],
+    transfer: PsgOutputTransfer,
+    output: &mut [f32],
+) -> Result<PsgAdapterReport, MixError> {
+    if output.len() != input.len() {
+        return Err(MixError::OutputLengthMismatch);
+    }
+
+    let mut peak = 0.0_f32;
+    let mut sum_squares = 0.0_f64;
+    for (index, frame) in input.iter().enumerate() {
+        let mut sample = 0.0_f32;
+        for channel in 0..4 {
+            let attenuation = frame.attenuation[channel];
+            if attenuation > 15 {
+                return Err(MixError::InvalidAttenuation {
+                    channel,
+                    value: attenuation,
+                });
+            }
+            sample += transfer.channels[channel]
+                .value(frame.channel_logic_levels[channel], attenuation);
+        }
+        if !sample.is_finite() {
+            return Err(MixError::NonFiniteOutput { index });
+        }
+        peak = peak.max(sample.abs());
+        sum_squares += f64::from(sample) * f64::from(sample);
+    }
+
+    for (destination, frame) in output.iter_mut().zip(input.iter()) {
+        let mut sample = 0.0_f32;
+        for channel in 0..4 {
+            sample += transfer.channels[channel]
+                .value(frame.channel_logic_levels[channel], frame.attenuation[channel]);
+        }
+        *destination = sample;
+    }
+
+    let rms = if output.is_empty() {
+        0.0
+    } else {
+        (sum_squares / output.len() as f64).sqrt() as f32
+    };
+    Ok(PsgAdapterReport {
+        frames: output.len(),
+        peak,
+        rms,
+    })
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{AudioBlock, MixError, MixGains, Source, mix_aligned_mono_into};
+    use super::{
+        AudioBlock, MixError, MixGains, PsgChannelTransfer, PsgDigitalFrame,
+        PsgOutputTransfer, Source, adapt_psg_digital_into, mix_aligned_mono_into,
+    };
 
     #[test]
     fn mixes_aligned_sources_with_explicit_gains_without_clipping() {
@@ -397,6 +523,54 @@ mod tests {
         .unwrap();
         assert_eq!(report.frames, 0);
         assert_eq!(report.mixed_rms, 0.0);
+    }
+
+
+    #[test]
+    fn psg_adapter_uses_explicit_low_and_high_transfer_values() {
+        let channel = PsgChannelTransfer::new(
+            [-0.5; 16],
+            [0.25; 16],
+        )
+        .unwrap();
+        let transfer = PsgOutputTransfer::new([channel; 4]);
+        let frames = [
+            PsgDigitalFrame {
+                channel_logic_levels: [false, false, false, false],
+                attenuation: [0; 4],
+            },
+            PsgDigitalFrame {
+                channel_logic_levels: [true, false, true, false],
+                attenuation: [1; 4],
+            },
+        ];
+        let mut output = [0.0; 2];
+
+        let report = adapt_psg_digital_into(&frames, transfer, &mut output).unwrap();
+
+        assert_eq!(output, [-2.0, -0.5]);
+        assert_eq!(report.frames, 2);
+        assert_eq!(report.peak, 2.0);
+    }
+
+    #[test]
+    fn psg_adapter_rejects_invalid_attenuation_atomically() {
+        let channel = PsgChannelTransfer::new([0.0; 16], [1.0; 16]).unwrap();
+        let transfer = PsgOutputTransfer::new([channel; 4]);
+        let frames = [PsgDigitalFrame {
+            channel_logic_levels: [true; 4],
+            attenuation: [0, 1, 2, 16],
+        }];
+        let mut output = [7.0];
+
+        assert_eq!(
+            adapt_psg_digital_into(&frames, transfer, &mut output),
+            Err(MixError::InvalidAttenuation {
+                channel: 3,
+                value: 16
+            })
+        );
+        assert_eq!(output, [7.0]);
     }
 
     #[test]
