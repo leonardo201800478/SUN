@@ -1,6 +1,6 @@
 # SMS1 PSG — digital state core 001
 
-**Status:** existing deterministic digital-core slice; any new production work or SMS integration follows the R5 authorization conditions on the current PR HEAD; not yet integrated into the SMS machine
+**Status:** deterministic device-local digital core with caller-owned per-tick digital output snapshots; partial CHRONOS T-state advancement is implemented separately in `sun-sms-machine`; production PSG I/O and PCM remain blocked
 **Profile:** SMS1 integrated PSG in Sega 315-5124 VDP
 **Crate:** `sun-sms-psg`
 **Related evidence:** [PSG_SMS1_001.md](../../docs/sms/PSG_SMS1_001.md), [PSG_SMS1_REFERENCE_VECTORS.md](../../docs/sms/PSG_SMS1_REFERENCE_VECTORS.md), issue [#1509](https://github.com/leonardo201800478/SUN/issues/1509)
@@ -157,3 +157,32 @@ The API review is recorded in [PSG_SMS1_CORE_REVIEW_001.md](PSG_SMS1_CORE_REVIEW
 6. Add PCM/mixer/host output only after the digital state and multi-source audio contract are stable.
 
 This increment is a digital device-state core, not an integrated or gameplay-validated SMS machine. Regional clock selection/phase and the port $7F commit boundary remain required before machine integration.
+
+## 11. Caller-owned digital output snapshots
+
+The device-local core exposes `PsgDigitalOutput` and
+`SmsPsg::advance_input_clocks_into` as a deterministic producer boundary for
+future DSP work.
+
+Each output record contains only:
+- The four logical channel output bits after one completed internal /16 tick.
+- The four current 4-bit attenuation register values.
+
+The method consumes caller-supplied PSG input clocks using the existing
+integer divider and writes one record for each internal tick, in chronological
+order, into a caller-owned slice. It performs no allocation and does not
+introduce a host clock, sample rate, PCM format, analog level, mixer, or filter.
+
+The caller must provide capacity for all internal ticks implied by the input
+clock count and the current divider remainder. If capacity is insufficient, or
+the output count cannot be represented by `usize`, the method returns an
+error before mutating the PSG state or the output slice. A zero-clock request
+is a no-op. Any unused suffix of a sufficiently large output slice is left
+untouched.
+
+This is a digital observation stream, not an audio waveform. It does not
+resolve the proposal's unverified attenuation transfer, unipolar amplitude,
+DAC scale, board response, decimation rate, or CPAL integration. Those remain
+separate evidence and implementation gates. The default
+`Tone2NoiseClockPolicy::BlockUnresolved` is unchanged.
+
