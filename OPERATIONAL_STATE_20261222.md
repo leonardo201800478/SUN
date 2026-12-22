@@ -26,7 +26,7 @@
 ## Estado de integração SMS e PRs
 
 - **PR #1972 — MERGED:** squash SHA `a80c4f3b2a64b93adde41cdc7120c8e3aa08da41`; PR HEAD validado `2b954caed7cdfc900855b3965a63054d081b0034`. CI pré-merge #51112070463 e pós-merge #51114807772 SUCCESS nos SHAs exatos. Adiciona o shell headless `SmsRuntime`, dispatch de fronteiras VDP fornecidas pelo chamador e montagem incremental de frame de 192 linhas ativas.
-- **PR #1968 — MERGED:** squash SHA / code baseline `15099d43e25b151c6d131e892f554bfe7c672ea2`; PR HEAD validado `a477a0ce807bf544b760211f64d931c1d5cd0d80`. CI pré-merge #51115821492 SUCCESS; PSG benchmark #51115821256 e temporal benchmark #51115821294 SUCCESS. CI pós-merge #51117156140 estava `in_progress` no momento deste snapshot; PSG benchmark pós-merge #51117156032 SUCCESS. Integra host Slint e carregamento de mídia imutável via `SmsRuntimeMedia`.
+- **PR #1968 — MERGED:** squash SHA / code baseline `15099d43e25b151c6d131e892f554bfe7c672ea2`; PR HEAD validado `a477a0ce807bf544b760211f64d931c1d5cd0d80`. CI pré-merge #51115821492 SUCCESS; PSG benchmark #51115821256 e temporal benchmark #51115821294 SUCCESS. CI pós-merge #51117156140 concluiu SUCCESS no merge SHA `15099d43e25b151c6d131e892f554bfe7c672ea2`. Workspace fmt, Clippy, testes, Release, regressão direcionada Z80/VDP/PSG, A08-5, isolamento V1, validação de workflows, R3 exact-source, higiene documental e required quality status passaram. FM, SMS memory/firmware/integration e jobs condicionais ficaram SKIPPED e não foram contados como PASS; PSG benchmark pós-merge #51117156032 também passou. Integra host Slint e carregamento de mídia imutável via `SmsRuntimeMedia`.
 - **PRs supersedidas:** #1967 foi fechada em favor de #1972; #1969 foi fechada em favor de #1968. A implementação antiga de runtime não deve ser reintegrada.
 - **PRs ainda abertas, todas Draft/hold:** #1958 (base em benchmark branch, A/B somente nessa cadeia); #1961 (DI/EI sem workload/trace autorizado conforme matriz Z80); #1932 (base em branch de tile cache e A/B SKIPPED); #1929 (benchmark em branch de sprite-row-fetch, A/B SKIPPED); #1917 (alternativa SDL3 concorrente, ainda não reconciliada com a linha Slint atual). Nenhuma está apta a merge no estado auditado.
 - SMS continua prioritário sobre SG-1000; CHRONOS é a única autoridade temporal; não inventar microtiming, não copiar V1, preservar `BlockUnresolved`/UNKNOWN e não versionar ROM/BIOS.
@@ -52,3 +52,11 @@
 - [GEAR-006 workflow](.github/workflows/psg-gearsystem-gear006.yml)
 - [Issue #1509](https://github.com/leonardo201800478/SUN/issues/1509)
 - [Issue #1525](https://github.com/leonardo201800478/SUN/issues/1525)
+
+
+## Verificação pós-merge documental — 22/12/2026
+
+- **PR #1973 — MERGED:** merge SHA e novo HEAD de `main`: `25493940544702245876fe39a22a8c853cab2a04`.
+- **CI pós-merge:** workflow run #51118975675 concluiu SUCCESS nesse HEAD. V2 change-impact, R3 exact-source package, documentation patch hygiene e required `Rust quality and unit regression` passaram. Os jobs de compilação/testes de código ficaram SKIPPED pelo classificador docs-only e não foram contados como PASS.
+- **CI pós-merge da PR #1968:** run #51117156140 concluiu SUCCESS no merge SHA `15099d43e25b151c6d131e892f554bfe7c672ea2`; verificação detalhada registrada no cabeçalho operacional.
+- **Main HEAD confirmado por `refs/heads/main`:** `25493940544702245876fe39a22a8c853cab2a04`.
