@@ -1,6 +1,6 @@
 # SUN V2 — estado operacional — 22/12/2026
 
-**Main code baseline:** `15099d43e25b151c6d131e892f554bfe7c672ea2` (após PR #1972 e #1968).
+**Main code baseline:** `b72d3002a53f9e60de25e51920567a4c93f0f89c` (após PRs #1972, #1968, #1973, #1974 e #1975).
 **Escopo deste snapshot:** estado operacional após integração do shell runtime SMS e host desktop Slint. Não altera gates, contratos de hardware, reset ou timing físico.
 
 ## PSG — disposição consolidada
@@ -60,3 +60,13 @@
 - **CI pós-merge:** workflow run #51118975675 concluiu SUCCESS nesse HEAD. V2 change-impact, R3 exact-source package, documentation patch hygiene e required `Rust quality and unit regression` passaram. Os jobs de compilação/testes de código ficaram SKIPPED pelo classificador docs-only e não foram contados como PASS.
 - **CI pós-merge da PR #1968:** run #51117156140 concluiu SUCCESS no merge SHA `15099d43e25b151c6d131e892f554bfe7c672ea2`; verificação detalhada registrada no cabeçalho operacional.
 - **Main HEAD confirmado por `refs/heads/main`:** `25493940544702245876fe39a22a8c853cab2a04`.
+
+
+## PR #1975 — matriz de regressão Sega Mapper (22/12/2026)
+
+- **Escopo:** somente teste em `crates/sms-memory/src/lib.rs`; cobre os quatro valores de `FFFC[1:0]` e os três registradores `FFFD–FFFF`, com ROM sintética de 512 KiB, leitura dos bancos selecionados e RAM mirror.
+- **PR HEAD validado:** `ca2960c994faa608eacdc3dbb65445fd762c17cf`; **merge SHA / main HEAD:** `b72d3002a53f9e60de25e51920567a4c93f0f89c`.
+- **CI PR #51122469727:** SUCCESS. **CI pós-merge #51123017639:** SUCCESS no merge SHA.
+- **Checks aplicáveis:** change-impact, `git diff --check`, Windows Z80/VDP/PSG/SMS memory/SMS machine — fmt, Clippy `-D warnings` e testes — PASS; required `Rust quality and unit regression` SUCCESS. Workspace completo, Release, FM, firmware, R2/R3/R4, V1 isolation e outros jobs não aplicáveis ficaram SKIPPED e não foram contados como PASS.
+- **Limite:** nenhum código de produção foi alterado; mapper/cartridge writes continuam `BlockUnresolved` em `SmsMachine`. A PR não fecha SMS-MEM-002, não habilita SRAM/ROM-write/BIOS mapping e não promove gates.
+- **Correção de CI:** o primeiro candidato `4b58d7c1aebe468c1cdb0a0b67b77a2aae26ae7d` falhou somente no `cargo fmt --check`; a disposição da constante foi corrigida no HEAD validado acima. O run inicial não foi contado como PASS.
