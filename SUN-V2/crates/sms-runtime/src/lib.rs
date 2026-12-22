@@ -402,3 +402,146 @@ mod tests {
         assert!(unsupported.is_err());
     }
 }
+
+
+/// A completed 192-line SMS1 Mode 4 frame assembled from dispatched scanlines.
+///
+/// This is a backend-owned frame value. It does not publish to a window,
+/// schedule raster events, or claim pixel-clock-accurate rendering.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SmsRuntimeFrame {
+    frame_index: u64,
+    scanlines: Box<[VdpRgbScanline]>,
+}
+
+impl SmsRuntimeFrame {
+    pub const fn frame_index(&self) -> u64 {
+        self.frame_index
+    }
+
+    /// The complete 192-line active display in display order.
+    pub fn scanlines(&self) -> &[VdpRgbScanline] {
+        &self.scanlines
+    }
+
+    pub fn scanline(&self, index: usize) -> Option<&VdpRgbScanline> {
+        self.scanlines.get(index)
+    }
+}
+
+/// Incremental assembler for one explicitly identified SMS1 Mode 4 raster stream.
+///
+/// The first expected boundary is supplied by the owner. Only successfully
+/// dispatched active-display lines are accepted; stopped boundaries do not
+/// change assembler state. Vertical-blank lines are intentionally not passed
+/// to this assembler. No line cadence, frame cadence, or timestamp is inferred.
+#[derive(Debug)]
+pub struct SmsRuntimeFrameAssembler {
+    temporal_identity: (u64, u64, u64),
+    next_frame_index: Option<u64>,
+    next_scanline_index: u16,
+    scanlines: Vec<VdpRgbScanline>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SmsRuntimeFrameAssemblyError {
+    FirstBoundaryMustBeActiveLineZero,
+    TemporalIdentityMismatch,
+    OutOfOrderBoundary {
+        expected_frame: u64,
+        expected_scanline: u16,
+        actual_frame: u64,
+        actual_scanline: u16,
+    },
+    FrameIndexExhausted,
+}
+
+impl core::fmt::Display for SmsRuntimeFrameAssemblyError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+
+impl std::error::Error for SmsRuntimeFrameAssemblyError {}
+
+impl SmsRuntimeFrameAssembler {
+    /// Start at an explicit line-zero boundary; this does not schedule it.
+    pub fn new(
+        first_boundary: SmsVdpLineBoundary,
+    ) -> Result<Self, SmsRuntimeFrameAssemblyError> {
+        let (frame_index, scanline_index) = first_boundary.position();
+        if scanline_index != 0 {
+            return Err(SmsRuntimeFrameAssemblyError::FirstBoundaryMustBeActiveLineZero);
+        }
+        let identity = first_boundary.identity();
+        Ok(Self {
+            temporal_identity: (identity.owner, identity.id, identity.generation),
+            next_frame_index: Some(frame_index),
+            next_scanline_index: 0,
+            scanlines: Vec::with_capacity(VDP_MODE4_STATIC_FRAME_LINES),
+        })
+    }
+
+    /// Number of active scanlines accepted for the current incomplete frame.
+    pub fn collected_scanlines(&self) -> usize {
+        self.scanlines.len()
+    }
+
+    /// The next active line required by this assembler, if the frame index has
+    /// not been exhausted. A completed frame starts the next frame at line zero.
+    pub const fn next_position(&self) -> Option<(u64, u16)> {
+        match self.next_frame_index {
+            Some(frame_index) => Some((frame_index, self.next_scanline_index)),
+            None => None,
+        }
+    }
+
+    /// Accept one already-rendered scanline after its exact CHRONOS dispatch.
+    ///
+    /// Returns no frame while incomplete and a completed frame exactly when
+    /// lines 0..191 have been accepted in order. Validation occurs before
+    /// mutation, so rejected or out-of-order lines cannot corrupt partial state.
+    pub fn accept_dispatched_line(
+        &mut self,
+        boundary: SmsVdpLineBoundary,
+        scanline: VdpRgbScanline,
+    ) -> Result<Option<SmsRuntimeFrame>, SmsRuntimeFrameAssemblyError> {
+        let identity = boundary.identity();
+        if (identity.owner, identity.id, identity.generation) != self.temporal_identity {
+            return Err(SmsRuntimeFrameAssemblyError::TemporalIdentityMismatch);
+        }
+
+        let Some(expected_frame) = self.next_frame_index else {
+            return Err(SmsRuntimeFrameAssemblyError::FrameIndexExhausted);
+        };
+        let (actual_frame, actual_scanline) = boundary.position();
+        if (actual_frame, actual_scanline) != (expected_frame, self.next_scanline_index)
+            || actual_scanline >= VDP_MODE4_STATIC_FRAME_LINES as u16
+        {
+            return Err(SmsRuntimeFrameAssemblyError::OutOfOrderBoundary {
+                expected_frame,
+                expected_scanline: self.next_scanline_index,
+                actual_frame,
+                actual_scanline,
+            });
+        }
+
+        self.scanlines.push(scanline);
+        if self.scanlines.len() < VDP_MODE4_STATIC_FRAME_LINES {
+            self.next_scanline_index = self.scanlines.len() as u16;
+            return Ok(None);
+        }
+
+        let completed = SmsRuntimeFrame {
+            frame_index: expected_frame,
+            scanlines: core::mem::replace(
+                &mut self.scanlines,
+                Vec::with_capacity(VDP_MODE4_STATIC_FRAME_LINES),
+            )
+            .into_boxed_slice(),
+        };
+        self.next_frame_index = expected_frame.checked_add(1);
+        self.next_scanline_index = 0;
+        Ok(Some(completed))
+    }
+}
