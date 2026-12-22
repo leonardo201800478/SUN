@@ -363,16 +363,19 @@ pub fn adapt_psg_digital_into(
     let mut sum_squares = 0.0_f64;
     for (index, frame) in input.iter().enumerate() {
         let mut sample = 0.0_f32;
-        for channel in 0..4 {
-            let attenuation = frame.attenuation[channel];
-            if attenuation > 15 {
+        for (channel, (level, attenuation)) in frame
+            .channel_logic_levels
+            .iter()
+            .zip(frame.attenuation.iter())
+            .enumerate()
+        {
+            if *attenuation > 15 {
                 return Err(MixError::InvalidAttenuation {
                     channel,
-                    value: attenuation,
+                    value: *attenuation,
                 });
             }
-            sample += transfer.channels[channel]
-                .value(frame.channel_logic_levels[channel], attenuation);
+            sample += transfer.channels[channel].value(*level, *attenuation);
         }
         if !sample.is_finite() {
             return Err(MixError::NonFiniteOutput { index });
@@ -383,9 +386,13 @@ pub fn adapt_psg_digital_into(
 
     for (destination, frame) in output.iter_mut().zip(input.iter()) {
         let mut sample = 0.0_f32;
-        for channel in 0..4 {
-            sample += transfer.channels[channel]
-                .value(frame.channel_logic_levels[channel], frame.attenuation[channel]);
+        for (channel, (level, attenuation)) in frame
+            .channel_logic_levels
+            .iter()
+            .zip(frame.attenuation.iter())
+            .enumerate()
+        {
+            sample += transfer.channels[channel].value(*level, *attenuation);
         }
         *destination = sample;
     }
