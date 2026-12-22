@@ -57,7 +57,7 @@ jobs:
           Remove-Item Env:RUSTFLAGS -ErrorAction SilentlyContinue
           $baseline = Join-Path $env:RUNNER_TEMP "sun-vdp-baseline"
           $env:RUSTC_VERSION = (rustc -V).Trim()
-          for ($run = 1; $run -le 3; $run++) {
+          for ($run = 1; $run -le 5; $run++) {
             Push-Location $baseline
             try {
               $env:SUN_BENCH_COMMIT = $env:BASE_SHA
@@ -80,7 +80,7 @@ jobs:
           $env:RUSTFLAGS = "-C target-cpu=native"
           $env:RUSTC_VERSION = (rustc -V).Trim()
           $baseline = Join-Path $env:RUNNER_TEMP "sun-vdp-baseline"
-          for ($run = 1; $run -le 3; $run++) {
+          for ($run = 1; $run -le 5; $run++) {
             Push-Location $baseline
             try {
               $env:SUN_BENCH_COMMIT = $env:BASE_SHA
