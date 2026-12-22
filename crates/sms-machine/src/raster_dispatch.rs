@@ -205,13 +205,13 @@ impl SmsMachine {
             });
         }
 
-        if let Some(previous) = self.last_vdp_boundary_at {
-            if boundary.at <= previous {
-                return Err(VdpRasterDispatchError::NonMonotonicBoundaryTime {
-                    previous,
-                    boundary: boundary.at,
-                });
-            }
+        if let Some(previous) = self.last_vdp_boundary_at
+            && boundary.at <= previous
+        {
+            return Err(VdpRasterDispatchError::NonMonotonicBoundaryTime {
+                previous,
+                boundary: boundary.at,
+            });
         }
 
         if plan.limit() != boundary.at
@@ -339,15 +339,15 @@ impl SmsMachine {
                 },
             ));
         }
-        if let Some(previous) = self.last_vdp_boundary_at {
-            if boundary.at() <= previous {
-                return Err(SmsVdpBoundaryRunError::Raster(
-                    VdpRasterDispatchError::NonMonotonicBoundaryTime {
-                        previous,
-                        boundary: boundary.at(),
-                    },
-                ));
-            }
+        if let Some(previous) = self.last_vdp_boundary_at
+            && boundary.at() <= previous
+        {
+            return Err(SmsVdpBoundaryRunError::Raster(
+                VdpRasterDispatchError::NonMonotonicBoundaryTime {
+                    previous,
+                    boundary: boundary.at(),
+                },
+            ));
         }
         if boundary.at() < self.current_time() {
             return Err(SmsVdpBoundaryRunError::Raster(
