@@ -10014,7 +10014,6 @@ mod tests {
     }
 
     #[test]
-    #[test]
     fn call_nn_pushes_return_pc_high_then_low_and_uses_seventeen_tstates() {
         let initial_flags = 0xA5;
         let mut cpu = Z80::new_with_architectural_state(
