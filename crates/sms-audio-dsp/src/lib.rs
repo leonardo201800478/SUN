@@ -285,7 +285,6 @@ pub fn mix_aligned_mono_into(
     })
 }
 
-
 /// One logical PSG output snapshot captured after an internal PSG tick.
 ///
 /// The fields mirror the digital information exposed by the SMS PSG core.
@@ -411,10 +410,7 @@ pub fn adapt_psg_digital_into(
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        AudioBlock, MixError, MixGains, PsgChannelTransfer, PsgDigitalFrame,
-        PsgOutputTransfer, Source, adapt_psg_digital_into, mix_aligned_mono_into,
-    };
+    use super::*;
 
     #[test]
     fn mixes_aligned_sources_with_explicit_gains_without_clipping() {
