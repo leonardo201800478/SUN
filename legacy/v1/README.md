@@ -18,7 +18,7 @@ Para preservar o histórico e evitar uma movimentação massiva de caminhos que 
 
 - `source/native/`: crates de hardware, scheduler, áudio, vídeo, input, observabilidade e host desktop V1.
 - `source/rust/`: runtimes SMS/SG-1000 V1.
-- `source/tests/` e `vendor/`: testes/fixtures históricos V1, fora da CI V2. `source/tools/` contém utilitários históricos e o adaptador de oráculo externo YM2413, que é uma ferramenta de pesquisa isolada (não runtime nem dependência Cargo); consultar licença e proveniência antes de reutilizar.
+- `source/tests/` e `vendor/`: testes/fixtures históricos V1, fora da CI V2. `source/tools/` contém utilitários históricos V1. O adaptador de oráculo externo YM2413 foi preservado em `../../tools/ym2413-nuked-oracle/` como ferramenta de pesquisa isolada, não runtime nem dependência Cargo; consultar licença e proveniência antes de reutilizar.
 - `docs/`: documentação, ADRs, auditorias e evidências históricas V1. As versões anteriores do README raiz, índice `docs/README.md` e `rust/README.md` também foram preservadas aqui. A documentação normativa atual está em `../../docs/`.
 
 Os diretórios `source/native/` e `source/rust/` contêm marcadores README explicando seu estado legado.

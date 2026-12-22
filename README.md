@@ -259,7 +259,7 @@ As regras oficiais de arquitetura, escopo, pesquisa, gates, Git/PR, CI, testes, 
 
 ## Localização do código de produção
 
-**O código-fonte Rust do SUN V2 está em `crates/`.** Esse é o diretório dos crates que compõem a implementação V2; não confundir com o código legado/V1 existente fora de ``. O workspace Cargo que reúne esses crates está em `Cargo.toml`.
+**O código-fonte Rust do SUN V2 está em `crates/`.** Esse é o diretório dos crates que compõem a implementação V2; não confundir com o código legado/V1 preservado em `legacy/v1/`. O workspace Cargo que reúne esses crates está em `Cargo.toml`.
 
 Crates atualmente presentes no workspace:
 
@@ -305,7 +305,7 @@ Na sequência anterior, R5 foi registrado como **CLOSED — APPROVED WITH ACCEPT
 A PR [#1368](https://github.com/leonardo201800478/SUN/pull/1368) foi merged em `main` pelo merge commit `df79727ae3b55ad375567b198df72c950d3e15e1`.
 
 Escopo publicado:
-- workspace Cargo independente em `` e crates `sun-chronos-time`, `sun-z80-core`, `sun-bus-core` e `sun-z80-bus-adapter`;
+- workspace Cargo ativo na raiz e crates `sun-chronos-time`, `sun-z80-core`, `sun-bus-core` e `sun-z80-bus-adapter`;
 - conversões de tempo exatas com resto/fase, preview/commit e restore validado;
 - Z80 temporal com M1, NOP, LD A,n e LD (HL),A;
 - ledger transacional com WAIT tipado, sample e commit exactly-once;
@@ -344,7 +344,7 @@ A validação de resultados também exige rejeitar `Reached(T)` quando um deadli
 
 ## Workspace ativo e isolamento da V1
 
-`Cargo.toml` é o **único workspace Cargo ativo do repositório**, e `Cargo.lock` é o único lockfile de compilação ativo. A raiz intencionalmente não contém `Cargo.toml` nem `Cargo.lock`; portanto, comandos Cargo sem `--manifest-path Cargo.toml` devem falhar em vez de descobrir o workspace legado.
+`Cargo.toml` é o **único workspace Cargo ativo do repositório**, e `Cargo.lock` é o único lockfile de compilação ativo. O workspace e seu lockfile ficam na raiz; comandos Cargo sem manifest explícito resolvem somente este workspace V2.
 
 Comandos oficiais executados a partir da raiz:
 
@@ -355,7 +355,7 @@ cargo test --manifest-path Cargo.toml --workspace --all-targets --locked
 cargo build --manifest-path Cargo.toml --release --workspace --locked
 ```
 
-Os fontes V1 continuam nos caminhos históricos `legacy/v1/source/native/` e `legacy/v1/source/rust/` e são preservados para consulta. Manifests e lockfiles V1 que poderiam criar workspaces autônomos foram arquivados/desativados; workflows que compilavam V1 foram retirados de `.github/workflows/` e preservados em `legacy/v1/workflows/`. Nenhum pacote local resolvido pelo workspace V2 pode apontar para fora de ``.
+Os fontes V1 continuam nos caminhos históricos `legacy/v1/source/native/` e `legacy/v1/source/rust/` e são preservados para consulta. Manifests e lockfiles V1 que poderiam criar workspaces autônomos foram arquivados/desativados; workflows que compilavam V1 foram retirados de `.github/workflows/` e preservados em `legacy/v1/workflows/`. Nenhum pacote local resolvido pelo workspace V2 pode apontar para `legacy/v1/`.
 
 O índice de arquivos, scripts, workflows e regras de consulta da V1 está em [legacy/v1/README.md](legacy/v1/README.md). A documentação normativa ativa fica em `docs/`; a documentação histórica V1 está em `legacy/v1/docs/`.
 

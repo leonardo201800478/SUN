@@ -80,7 +80,10 @@ jobs:
               - 'verification/**/*.rs'
               - '**/Cargo.toml'
               - 'Cargo.lock'
-              - '**/build.rs'
+              - 'crates/**/build.rs'
+              - 'apps/**/build.rs'
+              - 'benchmarks/**/build.rs'
+              - 'verification/**/build.rs'
               - '.cargo/**'
               - 'Cargo.toml'
               - 'Cargo.lock'
@@ -94,20 +97,21 @@ jobs:
               - 'benchmarks/**/*.ps1'
               - 'tools/**/*.ps1'
               - 'apps/**/*.ps1'
-              - '**/*.psm1'
-              - '**/*.psd1'
+              - 'tools/**/*.psm1'
+              - 'tools/**/*.psd1'
+              - 'benchmarks/**/*.psm1'
+              - 'benchmarks/**/*.psd1'
               - '**/Cargo.toml'
               - '**/Cargo.lock'
               - 'rust-toolchain.toml'
             legacy_isolation:
-              - 'legacy/v1/**'
               - 'legacy/v1/**'
               - '**/Cargo.toml'
               - '**/Cargo.lock'
               - '.github/workflows/**'
               - '.github/actions/**'
               - '.github/scripts/**'
-              - 'scripts/**'
+              - 'legacy/v1/source/scripts/**'
             r2_reference:
               - 'verification/r2_reference/**'
               - 'verification/candidates/progress_horizon/**'
@@ -161,7 +165,7 @@ jobs:
       - name: Cache SMS component dependencies and build artifacts
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: SUN-V2 -> target
+          workspaces: . -> target
           shared-key: sun-v2-windows-x64
       - name: Format Z80 package
         if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.ci == 'true' || needs.changes.outputs.z80_core == 'true' || needs.changes.outputs.sms_integration == 'true'
@@ -256,7 +260,7 @@ jobs:
       - name: Cache Rust dependency artifacts
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: SUN-V2 -> target
+          workspaces: . -> target
           shared-key: sun-v2-windows-x64
       - name: Format SUN V2 workspace
         run: cargo fmt --manifest-path Cargo.toml --all -- --check
@@ -285,7 +289,7 @@ jobs:
       - name: Cache Rust release dependencies
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: SUN-V2 -> target
+          workspaces: . -> target
           shared-key: sun-v2-windows-release
       - name: Build SUN V2 release workspace on Windows x64
         run: cargo build --manifest-path Cargo.toml --release --workspace --locked --target x86_64-pc-windows-msvc
@@ -447,28 +451,28 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Reject active V1 build entry points
+      - name: Verify V1 remains archived and build-inert
         shell: bash
         run: |
           set -euo pipefail
-          test ! -e Cargo.toml
-          test ! -e Cargo.lock
-          test ! -e native/audio_output/Cargo.toml
-          if find . -path './.git' -prune -o -path './SUN-V2' -prune -o -name Cargo.lock -print | grep -q .; then
-            echo "Found an active Cargo.lock outside SUN-V2"
-            find . -path './.git' -prune -o -path './SUN-V2' -prune -o -name Cargo.lock -print
+          test -f Cargo.toml
+          test -f Cargo.lock
+          test ! -e SUN-V2
+          test ! -e native
+          test ! -e rust
+          test ! -e scripts
+          test -d legacy/v1/source/native
+          test -d legacy/v1/source/rust
+          test -d legacy/v1/source/scripts
+          test -d legacy/v1/source/tests
+          test -d legacy/v1/source/tools
+          test -d legacy/v1/docs/historical-root
+          if find legacy/v1 -type f \\( -name Cargo.toml -o -name Cargo.lock \\) -print -quit | grep -q .; then
+            echo "Found an active Cargo manifest or lockfile inside legacy/v1"
             exit 1
           fi
-          if find . -path './.git' -prune -o -path './SUN-V2' -prune -o -name Cargo.toml -print | grep -q .; then
-            echo "Found an active Cargo.toml outside SUN-V2"
-            find . -path './.git' -prune -o -path './SUN-V2' -prune -o -name Cargo.toml -print
-            exit 1
-          fi
-          test "$(find legacy/v1/manifests -name 'Cargo.toml.legacy' | wc -l)" -ge 24
           test -f legacy/v1/build-system/Cargo.toml.legacy
           test -f legacy/v1/build-system/Cargo.lock.legacy
-          test -f legacy/v1/build-system/native-audio-output-Cargo.toml.legacy
-          test -f legacy/v1/build-system/native-audio-output-Cargo.lock.legacy
           test -f legacy/v1/README.md
           test -f legacy/v1/workflows/ci.yml.legacy
           test -f legacy/v1/scripts/compile-fast.ps1
@@ -476,15 +480,11 @@ jobs:
           test -f legacy/v1/docs/ROOT_README.md
           test -f legacy/v1/docs/DOCS_README.md
           test -f legacy/v1/docs/RUST_README.md
-          if grep -RInE 'cargo[[:space:]]+(fmt|check|build|test|clippy|run|metadata).*([[:space:]]|--manifest-path[=[:space:]])(native/|rust/runtime/)' .github/workflows --exclude=ci.yml scripts/compile-fast.ps1 scripts/project.ps1; then
-            echo "An active workflow or build helper still targets V1"
+          if grep -RInE 'legacy/v1/source/(native|rust)/' .github/workflows; then
+            echo "An active workflow still targets archived V1 source paths"
             exit 1
           fi
-          if grep -RInE 'native/|rust/runtime/' .github/workflows --exclude=ci.yml; then
-            echo "An active workflow still watches or builds V1 paths"
-            exit 1
-          fi
-          echo "V1 source remains consultable; no active V1 Cargo/CI entry point detected."
+          echo "V1 source and documentation are archived; no active V1 build entry point detected."
 
 
   # The aggregate quality gate remains required; subsystem suites run only when their paths change.
@@ -580,7 +580,7 @@ jobs:
           python run_reference_tests.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Run isolated P_d / H_d candidate tests
-        working-directory: SUN-V2
+        working-directory: .
         env:
           PYTHONHASHSEED: "0"
           PYTHONDONTWRITEBYTECODE: "1"
@@ -639,7 +639,7 @@ jobs:
         with:
           python-version: "3.14.4"
       - name: Run independent R4-N02 composition suite against R2 differential oracle
-        working-directory: SUN-V2
+        working-directory: .
         env:
           PYTHONDONTWRITEBYTECODE: "1"
           PYTHONHASHSEED: "0"
@@ -670,7 +670,7 @@ jobs:
         with:
           python-version: "3.14.4"
       - name: Run independent R4-N02 composition suite against R2 differential oracle
-        working-directory: SUN-V2
+        working-directory: .
         env:
           PYTHONDONTWRITEBYTECODE: "1"
           PYTHONHASHSEED: "0"
