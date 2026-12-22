@@ -10,8 +10,8 @@ import { DiagnosticsPage } from "pages/diagnostics-page.slint";
 
 export component MainWindow inherits Window {
     title: "SUN Emulator V2";
-    preferred-width: 1180px;
-    preferred-height: 780px;
+    preferred-width: 1240px;
+    preferred-height: 800px;
     min-width: 960px;
     min-height: 640px;
     background: #0b1118;
@@ -22,7 +22,9 @@ export component MainWindow inherits Window {
     in-out property <string> backend-status: "Backend SMS não conectado";
     in-out property <string> input-status: "Teclado aguardando entrada";
     in-out property <string> rom-path: "";
-    in-out property <string> recent-roms-text: "Nenhuma ROM recente";
+    in-out property <string> media-summary: "Nenhuma imagem selecionada";
+    in-out property <[string]> recent-roms: [];
+    in-out property <bool> has-recent-roms: false;
     in-out property <string> aspect-ratio: "4:3";
     in-out property <string> selected-system: "Master System · SMS1";
     in-out property <bool> show-fps: true;
@@ -73,18 +75,19 @@ export component MainWindow inherits Window {
         VerticalLayout {
             width: 100%;
             height: 100%;
-            padding: 18px;
-            spacing: 12px;
+            padding: 16px;
+            spacing: 10px;
 
             MenuBar {
                 width: 100%;
                 selected-system: root.selected-system;
+                has-media: root.has-media;
                 open-menu <=> root.active-menu;
                 command-requested(command) => { root.command-requested(command); }
             }
 
             HorizontalLayout {
-                spacing: 14px;
+                spacing: 12px;
                 vertical-stretch: 1;
 
                 Sidebar {
@@ -103,8 +106,11 @@ export component MainWindow inherits Window {
                     if root.current-page == "library": LibraryPage {
                         width: 100%;
                         height: 100%;
+                        selected-system: root.selected-system;
                         rom-path: root.rom-path;
-                        recent-roms-text: root.recent-roms-text;
+                        media-summary: root.media-summary;
+                        recent-roms: root.recent-roms;
+                        has-recent-roms: root.has-recent-roms;
                         backend-status: root.backend-status;
                         has-media: root.has-media;
                         frame-image: root.frame-image;
