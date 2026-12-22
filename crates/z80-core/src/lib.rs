@@ -352,6 +352,26 @@ pub enum MemoryWritePurpose {
         m1_transaction_id: u64,
         refresh_after_m1: u8,
     },
+    RstReturnHigh {
+        opcode: u8,
+        instruction_address: u16,
+        original_sp: u16,
+        return_pc: u16,
+        target_pc: u16,
+        previous_flags: u8,
+        m1_transaction_id: u64,
+        refresh_after_m1: u8,
+    },
+    RstReturnLow {
+        opcode: u8,
+        instruction_address: u16,
+        original_sp: u16,
+        return_pc: u16,
+        target_pc: u16,
+        previous_flags: u8,
+        m1_transaction_id: u64,
+        refresh_after_m1: u8,
+    },
     PushHigh {
         instruction_address: u16,
         original_sp: u16,
@@ -396,6 +416,7 @@ impl MemoryWritePurpose {
                 ..
             } => 0x35,
             Self::CallReturnHigh { .. } | Self::CallReturnLow { .. } => 0xCD,
+            Self::RstReturnHigh { opcode, .. } | Self::RstReturnLow { opcode, .. } => opcode,
             Self::PushHigh { pair, .. } | Self::PushLow { pair, .. } => pair.push_opcode(),
         }
     }
@@ -795,6 +816,16 @@ pub struct PushPreWriteSnapshot {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RstPreWriteSnapshot {
+    pub transaction_id: u64,
+    pub instruction_address: u16,
+    pub opcode: u8,
+    pub original_sp: u16,
+    pub previous_flags: u8,
+    pub refresh_after_m1: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DjnzTakenSnapshot {
     pub transaction_id: u64,
     pub instruction_address: u16,
@@ -818,6 +849,7 @@ pub enum Z80ExecutionSnapshot {
     RelativeJump(RelativeJumpSnapshot),
     DjnzPreRead(DjnzPreReadSnapshot),
     PushPreWrite(PushPreWriteSnapshot),
+    RstPreWrite(RstPreWriteSnapshot),
     DjnzTaken(DjnzTakenSnapshot),
     InstructionBoundary { opcode: u8 },
     Fault { opcode: u8, address: u16 },
@@ -916,6 +948,29 @@ struct DjnzPreReadState {
     decremented_b: u8,
     previous_flags: u8,
     refresh_after_m1: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct RstPreWriteState {
+    transaction_id: u64,
+    instruction_address: u16,
+    opcode: u8,
+    original_sp: u16,
+    previous_flags: u8,
+    refresh_after_m1: u8,
+}
+
+impl From<RstPreWriteState> for RstPreWriteSnapshot {
+    fn from(value: RstPreWriteState) -> Self {
+        Self {
+            transaction_id: value.transaction_id,
+            instruction_address: value.instruction_address,
+            opcode: value.opcode,
+            original_sp: value.original_sp,
+            previous_flags: value.previous_flags,
+            refresh_after_m1: value.refresh_after_m1,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1070,6 +1125,7 @@ enum Execution {
     RelativeJump(RelativeJumpState),
     DjnzPreRead(DjnzPreReadState),
     PushPreWrite(PushPreWriteState),
+    RstPreWrite(RstPreWriteState),
     DjnzTaken(DjnzTakenState),
     InstructionBoundary { opcode: u8 },
     Fault { opcode: u8, address: u16 },
@@ -1168,6 +1224,7 @@ impl Z80 {
             | Execution::RelativeJump(_)
             | Execution::DjnzPreRead(_)
             | Execution::PushPreWrite(_)
+            | Execution::RstPreWrite(_)
             | Execution::DjnzTaken(_) => {
                 return Err(Z80Error::InstructionAlreadyActive);
             }
@@ -1225,6 +1282,10 @@ impl Z80 {
                 phase: InternalTStatePhase::T5,
             }),
             Execution::PushPreWrite(state) => Ok(Z80Action::InternalTState {
+                opcode: state.opcode,
+                phase: InternalTStatePhase::T5,
+            }),
+            Execution::RstPreWrite(state) => Ok(Z80Action::InternalTState {
                 opcode: state.opcode,
                 phase: InternalTStatePhase::T5,
             }),
@@ -1388,6 +1449,20 @@ impl Z80 {
                         opcode,
                         address: m1.address,
                     });
+                }
+
+                if opcode & 0xC7 == 0xC7 {
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::RstPreWrite(RstPreWriteState {
+                        transaction_id: m1.transaction_id,
+                        instruction_address: m1.address,
+                        opcode,
+                        original_sp: self.registers.sp,
+                        previous_flags: self.architectural_state.f,
+                        refresh_after_m1: m1.refresh_after_m1,
+                    });
+                    return Ok(());
                 }
 
                 if let Some(pair) = push_stack_pair_opcode(opcode) {
@@ -3050,6 +3125,79 @@ impl Z80 {
                             },
                         });
                     }
+                    MemoryWritePurpose::RstReturnHigh {
+                        opcode,
+                        instruction_address,
+                        original_sp,
+                        return_pc,
+                        target_pc,
+                        previous_flags,
+                        m1_transaction_id,
+                        refresh_after_m1,
+                    } => {
+                        if self.registers.sp != original_sp.wrapping_sub(1)
+                            || write.address != self.registers.sp
+                            || write.data != (return_pc >> 8) as u8
+                            || return_pc != instruction_address.wrapping_add(1)
+                            || target_pc != u16::from(opcode & 0x38)
+                            || self.registers.pc != return_pc
+                            || self.architectural_state.f != previous_flags
+                            || self.registers.r != refresh_after_m1
+                            || m1_transaction_id.checked_add(1) != Some(write.transaction_id)
+                            || m1_transaction_id.checked_add(2) != Some(self.next_transaction_id)
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        let next_stack_pointer = self.registers.sp.wrapping_sub(1);
+                        let next_transaction_id = self.next_transaction_id;
+                        let following_transaction_id = next_transaction_id
+                            .checked_add(1)
+                            .ok_or(Z80Error::RequestIdExhausted)?;
+                        self.next_transaction_id = following_transaction_id;
+                        self.registers.sp = next_stack_pointer;
+                        self.execution = Execution::MemoryWrite(MemoryWriteState {
+                            transaction_id: next_transaction_id,
+                            address: next_stack_pointer,
+                            data: return_pc as u8,
+                            phase: MemoryWritePhase::T1,
+                            purpose: MemoryWritePurpose::RstReturnLow {
+                                opcode,
+                                instruction_address,
+                                original_sp,
+                                return_pc,
+                                target_pc,
+                                previous_flags,
+                                m1_transaction_id,
+                                refresh_after_m1,
+                            },
+                        });
+                    }
+                    MemoryWritePurpose::RstReturnLow {
+                        opcode,
+                        instruction_address,
+                        original_sp,
+                        return_pc,
+                        target_pc,
+                        previous_flags,
+                        m1_transaction_id,
+                        refresh_after_m1,
+                    } => {
+                        if self.registers.sp != original_sp.wrapping_sub(2)
+                            || write.address != self.registers.sp
+                            || write.data != return_pc as u8
+                            || return_pc != instruction_address.wrapping_add(1)
+                            || target_pc != u16::from(opcode & 0x38)
+                            || self.registers.pc != return_pc
+                            || self.architectural_state.f != previous_flags
+                            || self.registers.r != refresh_after_m1
+                            || m1_transaction_id.checked_add(2) != Some(write.transaction_id)
+                            || m1_transaction_id.checked_add(3) != Some(self.next_transaction_id)
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        self.registers.pc = target_pc;
+                        self.execution = Execution::InstructionBoundary { opcode };
+                    }
                     MemoryWritePurpose::PushHigh {
                         instruction_address,
                         original_sp,
@@ -3166,6 +3314,47 @@ impl Z80 {
     /// Complete one CPU-local internal T-state. No bus token, WAIT sample, or
     /// device transaction is accepted for this obligation.
     pub fn complete_internal_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
+        if let Execution::RstPreWrite(state) = self.execution {
+            if input != Z80TStateInput::default() {
+                return Err(Z80Error::UnexpectedInput);
+            }
+            let write_transaction_id = state
+                .transaction_id
+                .checked_add(1)
+                .ok_or(Z80Error::RequestIdExhausted)?;
+            if state.transaction_id.checked_add(2) != Some(self.next_transaction_id)
+                || write_transaction_id.checked_add(1) != Some(self.next_transaction_id)
+                || state.opcode & 0xC7 != 0xC7
+                || self.registers.pc != state.instruction_address.wrapping_add(1)
+                || self.registers.sp != state.original_sp
+                || self.architectural_state.f != state.previous_flags
+                || self.registers.r != state.refresh_after_m1
+            {
+                return Err(Z80Error::InvalidSnapshot);
+            }
+            let return_pc = state.instruction_address.wrapping_add(1);
+            let target_pc = u16::from(state.opcode & 0x38);
+            let stack_address = state.original_sp.wrapping_sub(1);
+            self.registers.sp = stack_address;
+            self.execution = Execution::MemoryWrite(MemoryWriteState {
+                transaction_id: write_transaction_id,
+                address: stack_address,
+                data: (return_pc >> 8) as u8,
+                phase: MemoryWritePhase::T1,
+                purpose: MemoryWritePurpose::RstReturnHigh {
+                    opcode: state.opcode,
+                    instruction_address: state.instruction_address,
+                    original_sp: state.original_sp,
+                    return_pc,
+                    target_pc,
+                    previous_flags: state.previous_flags,
+                    m1_transaction_id: state.transaction_id,
+                    refresh_after_m1: state.refresh_after_m1,
+                },
+            });
+            return Ok(());
+        }
+
         if let Execution::PushPreWrite(state) = self.execution {
             if input != Z80TStateInput::default() {
                 return Err(Z80Error::UnexpectedInput);
@@ -3389,6 +3578,7 @@ impl Z80 {
             Execution::RelativeJump(state) => Z80ExecutionSnapshot::RelativeJump(state.into()),
             Execution::DjnzPreRead(state) => Z80ExecutionSnapshot::DjnzPreRead(state.into()),
             Execution::PushPreWrite(state) => Z80ExecutionSnapshot::PushPreWrite(state.into()),
+            Execution::RstPreWrite(state) => Z80ExecutionSnapshot::RstPreWrite(state.into()),
             Execution::DjnzTaken(state) => Z80ExecutionSnapshot::DjnzTaken(state.into()),
             Execution::InstructionBoundary { opcode } => {
                 Z80ExecutionSnapshot::InstructionBoundary { opcode }
@@ -3781,10 +3971,12 @@ impl Z80 {
                     }
                     MemoryWritePurpose::IncDecIndirectHl { .. } => snapshot.registers.hl,
                     MemoryWritePurpose::CallReturnHigh { original_sp, .. }
+                    | MemoryWritePurpose::RstReturnHigh { original_sp, .. }
                     | MemoryWritePurpose::PushHigh { original_sp, .. } => {
                         original_sp.wrapping_sub(1)
                     }
                     MemoryWritePurpose::CallReturnLow { original_sp, .. }
+                    | MemoryWritePurpose::RstReturnLow { original_sp, .. }
                     | MemoryWritePurpose::PushLow { original_sp, .. } => {
                         original_sp.wrapping_sub(2)
                     }
@@ -3858,6 +4050,48 @@ impl Z80 {
                             && snapshot.registers.r == refresh_after_m1
                             && m1_transaction_id.checked_add(4) == Some(state.transaction_id)
                             && m1_transaction_id.checked_add(5)
+                                == Some(snapshot.next_transaction_id)
+                    }
+                    MemoryWritePurpose::RstReturnHigh {
+                        opcode,
+                        instruction_address,
+                        original_sp,
+                        return_pc,
+                        target_pc,
+                        previous_flags,
+                        m1_transaction_id,
+                        refresh_after_m1,
+                    } => {
+                        state.data == (return_pc >> 8) as u8
+                            && return_pc == instruction_address.wrapping_add(1)
+                            && target_pc == u16::from(opcode & 0x38)
+                            && snapshot.registers.pc == return_pc
+                            && snapshot.registers.sp == original_sp.wrapping_sub(1)
+                            && snapshot.architectural_state.f == previous_flags
+                            && snapshot.registers.r == refresh_after_m1
+                            && m1_transaction_id.checked_add(1) == Some(state.transaction_id)
+                            && m1_transaction_id.checked_add(2)
+                                == Some(snapshot.next_transaction_id)
+                    }
+                    MemoryWritePurpose::RstReturnLow {
+                        opcode,
+                        instruction_address,
+                        original_sp,
+                        return_pc,
+                        target_pc,
+                        previous_flags,
+                        m1_transaction_id,
+                        refresh_after_m1,
+                    } => {
+                        state.data == return_pc as u8
+                            && return_pc == instruction_address.wrapping_add(1)
+                            && target_pc == u16::from(opcode & 0x38)
+                            && snapshot.registers.pc == return_pc
+                            && snapshot.registers.sp == original_sp.wrapping_sub(2)
+                            && snapshot.architectural_state.f == previous_flags
+                            && snapshot.registers.r == refresh_after_m1
+                            && m1_transaction_id.checked_add(2) == Some(state.transaction_id)
+                            && m1_transaction_id.checked_add(3)
                                 == Some(snapshot.next_transaction_id)
                     }
                     MemoryWritePurpose::PushHigh {
@@ -4030,6 +4264,25 @@ impl Z80 {
                     phase: state.phase,
                 })
             }
+            Z80ExecutionSnapshot::RstPreWrite(state) => {
+                if state.transaction_id.checked_add(2) != Some(snapshot.next_transaction_id)
+                    || state.opcode & 0xC7 != 0xC7
+                    || snapshot.registers.pc != state.instruction_address.wrapping_add(1)
+                    || snapshot.registers.sp != state.original_sp
+                    || snapshot.architectural_state.f != state.previous_flags
+                    || snapshot.registers.r != state.refresh_after_m1
+                {
+                    return Err(Z80Error::InvalidSnapshot);
+                }
+                Execution::RstPreWrite(RstPreWriteState {
+                    transaction_id: state.transaction_id,
+                    instruction_address: state.instruction_address,
+                    opcode: state.opcode,
+                    original_sp: state.original_sp,
+                    previous_flags: state.previous_flags,
+                    refresh_after_m1: state.refresh_after_m1,
+                })
+            }
             Z80ExecutionSnapshot::PushPreWrite(state) => {
                 if state.transaction_id.checked_add(2) != Some(snapshot.next_transaction_id)
                     || state.opcode != state.pair.push_opcode()
@@ -4144,6 +4397,7 @@ impl Z80 {
                 if opcode == 0x00
                     || opcode == 0xC9
                     || opcode == 0xCD
+                    || opcode & 0xC7 == 0xC7
                     || matches!(
                         opcode,
                         0xC1 | 0xD1 | 0xE1 | 0xF1 | 0xC5 | 0xD5 | 0xE5 | 0xF5
@@ -9235,6 +9489,84 @@ mod tests {
             .unwrap();
         assert_eq!(cpu.registers().sp, 0xD000);
         assert_eq!(cpu.registers().bc, 0x1234);
+    }
+
+    #[test]
+    fn rst_pushes_return_high_then_low_and_jumps_to_vector() {
+        // RST 0x18 (0xDF): M1(4)+internal(1)+write high(3)+write low(3)=11T; PC=0x0018.
+        let mut cpu = Z80::new_with_architectural_state(
+            Z80Registers {
+                pc: 0x4000,
+                r: 0x80,
+                sp: 0xD000,
+                ..Z80Registers::default()
+            },
+            Z80ArchitecturalState {
+                f: 0xA5,
+                ..Z80ArchitecturalState::synthetic_zeroed()
+            },
+        );
+        complete_instruction_m1(&mut cpu, 0xDF);
+        assert!(matches!(
+            cpu.next_action(),
+            Ok(Z80Action::InternalTState {
+                opcode: 0xDF,
+                phase: InternalTStatePhase::T5
+            })
+        ));
+        let snap = cpu.snapshot();
+        assert_eq!(Z80::restore(snap).unwrap().snapshot(), snap);
+        cpu.complete_internal_tstate(Z80TStateInput::default())
+            .unwrap();
+        let hw = match cpu.next_action().unwrap() {
+            Z80Action::MemoryWrite(pins) => pins,
+            other => panic!("expected RST high write, got {other:?}"),
+        };
+        assert_eq!((hw.address, hw.data), (0xCFFF, 0x40));
+        let wsnap = cpu.snapshot();
+        assert_eq!(Z80::restore(wsnap).unwrap().snapshot(), wsnap);
+        complete_memory_write_cycle(&mut cpu, hw.transaction_id, hw.address, hw.data);
+        let lw = match cpu.next_action().unwrap() {
+            Z80Action::MemoryWrite(pins) => pins,
+            other => panic!("expected RST low write, got {other:?}"),
+        };
+        assert_eq!((lw.address, lw.data), (0xCFFE, 0x01));
+        complete_memory_write_cycle(&mut cpu, lw.transaction_id, lw.address, lw.data);
+        assert_eq!(cpu.registers().pc, 0x0018);
+        assert_eq!(cpu.registers().sp, 0xCFFE);
+        assert_eq!(cpu.architectural_state().f, 0xA5);
+        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0xDF));
+    }
+
+    #[test]
+    fn rst_vectors_cover_all_eight_encodings() {
+        for opcode in [0xC7u8, 0xCF, 0xD7, 0xDF, 0xE7, 0xEF, 0xF7, 0xFF] {
+            let mut cpu = Z80::new_with_architectural_state(
+                Z80Registers {
+                    pc: 0x4000,
+                    r: 0x80,
+                    sp: 0xD000,
+                    ..Z80Registers::default()
+                },
+                Z80ArchitecturalState::synthetic_zeroed(),
+            );
+            complete_instruction_m1(&mut cpu, opcode);
+            cpu.complete_internal_tstate(Z80TStateInput::default())
+                .unwrap();
+            for _ in 0..2 {
+                let w = match cpu.next_action().unwrap() {
+                    Z80Action::MemoryWrite(pins) => pins,
+                    other => panic!("expected RST write, got {other:?}"),
+                };
+                complete_memory_write_cycle(&mut cpu, w.transaction_id, w.address, w.data);
+            }
+            assert_eq!(
+                cpu.registers().pc,
+                u16::from(opcode & 0x38),
+                "opcode {opcode:#04x}"
+            );
+            assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode));
+        }
     }
 
     #[test]
