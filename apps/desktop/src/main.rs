@@ -19,18 +19,18 @@ use slint::ComponentHandle;
 slint::include_modules!();
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let graphics_backend = select_graphics_backend()?;
     let window = MainWindow::new()?;
     let preferences = Rc::new(RefCell::new(Preferences::load()));
     let keyboard = Rc::new(RefCell::new(KeyboardInput::default()));
     let backend = BackendCapabilities::unavailable();
 
     window.set_aspect_ratio(preferences.borrow().aspect_ratio.clone().into());
-    window.set_show_fps(preferences.borrow().show_fps);
-    update_recent_roms(&window, &preferences.borrow().recent_roms);
+    window.set_graphics_backend(graphics_backend.into());
     window.set_backend_status(backend.status().into());
     window.set_session_ready(backend.sms_session);
     window.set_status_text(
-        "Host pronto. Selecione uma imagem para validar; a sessão SMS ainda não executa ROMs."
+        "Interface pronta. Selecione uma imagem SMS; a execução permanece bloqueada até a integração do runtime."
             .into(),
     );
     window.set_input_status(keyboard.borrow().status_line().into());
@@ -61,18 +61,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             CommandId::ClearMedia => {
                 window.set_rom_path("".into());
-                window.set_media_summary("Nenhuma imagem selecionada".into());
                 window.set_has_media(false);
-                window.set_status_text(
-                    "Seleção removida do host; nenhum estado do runtime foi alterado.".into(),
-                );
+                window.set_status_text("Seleção de mídia removida.".into());
             }
             CommandId::Quit => slint::quit_event_loop().unwrap_or(()),
             CommandId::CloseMenu => window.set_active_menu("none".into()),
             CommandId::SelectSms1 => {
                 window.set_selected_system("Master System · SMS1".into());
                 window.set_status_text(
-                    "Alvo da interface definido como SMS1; nenhum perfil de hardware ou sessão foi inicializado.".into(),
+                    "SMS1 selecionado na interface; perfil físico e sessão ainda não inicializados.".into(),
                 );
             }
             CommandId::Aspect4x3 => update_aspect(&window, &command_preferences, "4:3"),
@@ -82,12 +79,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let fullscreen = !window.window().is_fullscreen();
                 window.window().set_fullscreen(fullscreen);
             }
-            CommandId::ToggleFps => {
-                let enabled = !window.get_show_fps();
-                update_fps(&window, &command_preferences, enabled);
+            CommandId::ToggleFps | CommandId::EnableFps | CommandId::DisableFps => {
+                window.set_status_text(
+                    "FPS indisponível: o runtime ainda não publica métricas.".into(),
+                );
             }
-            CommandId::EnableFps => update_fps(&window, &command_preferences, true),
-            CommandId::DisableFps => update_fps(&window, &command_preferences, false),
             CommandId::Start
             | CommandId::Pause
             | CommandId::Stop
@@ -97,21 +93,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     "Comando bloqueado: não existe sessão SMS executável conectada.".into(),
                 );
             }
-            CommandId::OpenLibrary => window.set_current_page("library".into()),
-            CommandId::OpenSettings => window.set_current_page("settings".into()),
-            CommandId::OpenControls => window.set_current_page("controls".into()),
-            CommandId::OpenDiagnostics => window.set_current_page("diagnostics".into()),
-        }
-    });
-
-    let weak_window = window.as_weak();
-    window.on_page_requested(move |page| {
-        if let Some(window) = weak_window.upgrade() {
-            let page = match page.as_str() {
-                "library" | "settings" | "controls" | "diagnostics" => page,
-                _ => "library".into(),
-            };
-            window.set_current_page(page);
+            CommandId::OpenLibrary
+            | CommandId::OpenSettings
+            | CommandId::OpenControls
+            | CommandId::OpenDiagnostics => {
+                window.set_status_text(
+                    "A navegação por páginas foi substituída pelo painel integrado de configuração.".into(),
+                );
+            }
         }
     });
 
@@ -145,64 +134,46 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+fn select_graphics_backend() -> Result<&'static str, Box<dyn std::error::Error>> {
+    match slint::BackendSelector::new().require_vulkan().select() {
+        Ok(()) => Ok("Vulkan"),
+        Err(vulkan_error) => {
+            eprintln!("Vulkan indisponível ({vulkan_error}); tentando OpenGL.");
+            match slint::BackendSelector::new().require_opengl().select() {
+                Ok(()) => Ok("OpenGL (fallback)"),
+                Err(opengl_error) => Err(std::io::Error::other(format!(
+                    "Não foi possível inicializar Vulkan nem OpenGL. Vulkan: {vulkan_error}; OpenGL: {opengl_error}"
+                ))
+                .into()),
+            }
+        }
+    }
+}
+
 fn select_media(window: &MainWindow, preferences: &Rc<RefCell<Preferences>>, path: &Path) {
     match inspect_rom(path) {
         Ok(selection) => {
-            let display_path = selection.path.to_string_lossy().into_owned();
-            let (recent_roms, save_result) = {
-                let mut preferences = preferences.borrow_mut();
-                preferences.add_recent(display_path.clone());
-                let save_result = preferences.save();
-                (preferences.recent_roms.clone(), save_result)
-            };
-
-            window.set_rom_path(display_path.clone().into());
-            window.set_media_summary(
+            window.set_rom_path(selection.path.to_string_lossy().into_owned().into());
+            window.set_has_media(true);
+            window.set_status_text(
                 format!(
-                    "Extensão compatível; arquivo regular não vazio · {} bytes · não carregado",
+                    "Imagem inspecionada pelo host ({} bytes). A ROM ainda não foi carregada nem executada.",
                     selection.size_bytes
                 )
                 .into(),
             );
-            window.set_has_media(true);
-            update_recent_roms(window, &recent_roms);
-
-            let status = match save_result {
-                Ok(()) => format!(
-                    "Extensão e arquivo regular não vazio conferidos pelo host ({} bytes); o runtime não executou a imagem.",
-                    selection.size_bytes
-                ),
-                Err(error) => format!(
-                    "Extensão e arquivo regular não vazio conferidos ({} bytes), mas o histórico não foi salvo: {error}",
-                    selection.size_bytes
-                ),
-            };
-            window.set_status_text(status.into());
         }
         Err(error) => window.set_status_text(format!("Seleção não alterada: {error}").into()),
     }
-}
 
-fn update_recent_roms(window: &MainWindow, recent_roms: &[String]) {
-    let model = recent_roms
-        .iter()
-        .map(|path| slint::SharedString::from(path.as_str()))
-        .collect::<Vec<_>>();
-    window.set_recent_roms(slint::ModelRc::new(slint::VecModel::from(model)));
-    window.set_has_recent_roms(!recent_roms.is_empty());
-}
-
-fn update_aspect(window: &MainWindow, preferences: &Rc<RefCell<Preferences>>, aspect: &str) {
-    window.set_aspect_ratio(aspect.into());
-    preferences.borrow_mut().aspect_ratio = aspect.to_owned();
     if let Err(error) = preferences.borrow().save() {
         window.set_status_text(format!("Preferência não salva: {error}").into());
     }
 }
 
-fn update_fps(window: &MainWindow, preferences: &Rc<RefCell<Preferences>>, enabled: bool) {
-    window.set_show_fps(enabled);
-    preferences.borrow_mut().show_fps = enabled;
+fn update_aspect(window: &MainWindow, preferences: &Rc<RefCell<Preferences>>, aspect: &str) {
+    window.set_aspect_ratio(aspect.into());
+    preferences.borrow_mut().aspect_ratio = aspect.to_owned();
     if let Err(error) = preferences.borrow().save() {
         window.set_status_text(format!("Preferência não salva: {error}").into());
     }

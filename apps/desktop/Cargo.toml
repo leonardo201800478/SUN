@@ -7,7 +7,7 @@ build = "build.rs"
 
 [dependencies]
 rfd = { version = "=0.18.0" }
-slint = { version = "=1.19.1" }
+slint = { version = "=1.19.1", default-features = false, features = ["std", "backend-winit", "renderer-femtovg", "renderer-femtovg-wgpu"] }
 
 [build-dependencies]
 slint-build = { version = "=1.19.1" }
