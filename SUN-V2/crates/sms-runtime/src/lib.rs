@@ -192,8 +192,8 @@ impl SmsRuntime {
 #[cfg(test)]
 mod tests {
     use super::{
-        SmsRuntime, SmsRuntimeFrameAssembler, SmsRuntimeFrameAssemblyError, SmsRuntimeFrameStepError,
-        SmsRuntimeFrameStepOutcome,
+        SmsRuntime, SmsRuntimeFrameAssembler, SmsRuntimeFrameAssemblyError,
+        SmsRuntimeFrameStepError, SmsRuntimeFrameStepOutcome,
     };
     use sun_chronos_coordinator::TemporalIdentity;
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
@@ -367,8 +367,8 @@ mod tests {
         let mut runtime = SmsRuntime::new(synthetic_machine(), cursor).unwrap();
         let boundary = SmsVdpLineBoundary::new(identity, MachineTime::ZERO, 0, 0).unwrap();
 
-        let result =
-            runtime.run_to_line_boundary_and_render_rgb8(boundary, MachineTime::ZERO, 8, 0, |_| None);
+        let result = runtime
+            .run_to_line_boundary_and_render_rgb8(boundary, MachineTime::ZERO, 8, 0, |_| None);
 
         assert!(matches!(
             result,
