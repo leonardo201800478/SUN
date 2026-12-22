@@ -73,7 +73,6 @@ The memory component owns no clock and advances no time. Reads are sampled by th
 - https://www.smspower.org/Development/Port3E
 - https://www.smspower.org/Development/GettingStarted
 
-
 ---
 
 ## Addendum — integrated mapper-write admission boundary (2026-12-22)
