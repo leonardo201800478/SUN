@@ -865,5 +865,4 @@ mod tests {
         assert_eq!(machine.psg().snapshot(), psg_before);
         assert_eq!(machine.current_time(), time_before);
     }
-
 }
