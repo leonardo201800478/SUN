@@ -14,6 +14,13 @@
 - Inputs and computed results are preflighted before output mutation. Invalid input leaves the destination unchanged.
 - The hot path uses borrowed slices and caller-owned output storage; no allocation or lock is performed.
 
+## PSG digital output adapter
+
+- PsgDigitalFrame carries the four logical channel levels and four attenuation indices captured by the PSG core.
+- PsgChannelTransfer provides caller-owned low/high values for each of the 16 attenuation codes.
+- The adapter sums four channel transfer values into a caller-owned mono buffer, with preflight and no partial writes.
+- Both logical low and high transfer values are explicit; the adapter does not impose unipolarity or an absolute scale.
+
 ## Evidence and limitations
 
 - **FACT:** SMS PSG and YM2413 output calibration is not selected by the current audio mixer contract. This implementation therefore requires explicit gains and does not encode the proposed values from the supplied technical proposal.
