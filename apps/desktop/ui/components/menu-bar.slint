@@ -58,7 +58,7 @@ export component MenuBar inherits Rectangle {
             padding: 8px;
             spacing: 5px;
             Button { text: "Selecionar ROM…"; clicked => { root.command-requested("media.open"); root.open-menu = "none"; } }
-            Button { text: "Remover seleção"; enabled: root.session-ready; clicked => { root.command-requested("media.clear"); root.open-menu = "none"; } }
+            Button { text: "Remover seleção"; enabled: root.has-media; clicked => { root.command-requested("media.clear"); root.open-menu = "none"; } }
             Button { text: "Sair"; clicked => { root.command-requested("app.quit"); root.open-menu = "none"; } }
         }
         if root.open-menu == "system": VerticalLayout {
@@ -71,11 +71,11 @@ export component MenuBar inherits Rectangle {
         if root.open-menu == "emulation": VerticalLayout {
             padding: 8px;
             spacing: 5px;
-            Button { text: "Iniciar sessão"; enabled: root.has-media; clicked => { root.command-requested("session.start"); root.open-menu = "none"; } }
-            Button { text: "Pausar"; enabled: root.has-media; clicked => { root.command-requested("session.pause"); root.open-menu = "none"; } }
-            Button { text: "Parar"; enabled: root.has-media; clicked => { root.command-requested("session.stop"); root.open-menu = "none"; } }
-            Button { text: "Reset"; enabled: root.has-media; clicked => { root.command-requested("session.reset"); root.open-menu = "none"; } }
-            Button { text: "Avançar quadro"; enabled: root.has-media; clicked => { root.command-requested("session.step-frame"); root.open-menu = "none"; } }
+            Button { text: "Iniciar sessão"; enabled: root.session-ready; clicked => { root.command-requested("session.start"); root.open-menu = "none"; } }
+            Button { text: "Pausar"; enabled: root.session-ready; clicked => { root.command-requested("session.pause"); root.open-menu = "none"; } }
+            Button { text: "Parar"; enabled: root.session-ready; clicked => { root.command-requested("session.stop"); root.open-menu = "none"; } }
+            Button { text: "Reset"; enabled: root.session-ready; clicked => { root.command-requested("session.reset"); root.open-menu = "none"; } }
+            Button { text: "Avançar quadro"; enabled: root.session-ready; clicked => { root.command-requested("session.step-frame"); root.open-menu = "none"; } }
         }
         if root.open-menu == "view": VerticalLayout {
             padding: 8px;
