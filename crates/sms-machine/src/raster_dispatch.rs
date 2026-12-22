@@ -126,6 +126,10 @@ pub enum VdpRasterDispatchError {
         current: MachineTime,
         boundary: MachineTime,
     },
+    NonMonotonicBoundaryTime {
+        previous: MachineTime,
+        boundary: MachineTime,
+    },
     BoundaryNotSelectedByChronos,
     SimultaneousCausalTieUnresolved,
     OutOfOrderBoundary {
@@ -201,6 +205,15 @@ impl SmsMachine {
             });
         }
 
+        if let Some(previous) = self.last_vdp_boundary_at {
+            if boundary.at <= previous {
+                return Err(VdpRasterDispatchError::NonMonotonicBoundaryTime {
+                    previous,
+                    boundary: boundary.at,
+                });
+            }
+        }
+
         if plan.limit() != boundary.at
             || plan.limiting_external_boundary() != Some(boundary.identity)
             || !plan
@@ -252,6 +265,7 @@ impl SmsMachine {
             next_scanline_index: next_scanline,
             ..cursor
         });
+        self.last_vdp_boundary_at = Some(boundary.at);
         Ok(event)
     }
 }
@@ -472,6 +486,31 @@ mod tests {
         assert!(!event.frame_interrupt_raised);
         assert!(event.irq_line_asserted);
         assert_eq!(machine.vdp_raster_cursor().unwrap().next_position(), (0, 1));
+    }
+
+    #[test]
+    fn successive_line_boundaries_require_strictly_increasing_common_time() {
+        let mut machine = machine();
+        machine.configure_vdp_raster(cursor()).unwrap();
+
+        let first = SmsVdpLineBoundary::new(identity(), MachineTime::ZERO, 0, 0).unwrap();
+        machine
+            .dispatch_vdp_line_boundary(first, plan(first))
+            .unwrap();
+        let vdp_after_first = machine.vdp().snapshot();
+
+        // A second scanline cannot be ordered after the first at the same
+        // MachineTime without an explicit causal/microstep contract.
+        let simultaneous = SmsVdpLineBoundary::new(identity(), MachineTime::ZERO, 0, 1).unwrap();
+        assert_eq!(
+            machine.dispatch_vdp_line_boundary(simultaneous, plan(simultaneous)),
+            Err(VdpRasterDispatchError::NonMonotonicBoundaryTime {
+                previous: MachineTime::ZERO,
+                boundary: MachineTime::ZERO,
+            })
+        );
+        assert_eq!(machine.vdp_raster_cursor().unwrap().next_position(), (0, 1));
+        assert_eq!(machine.vdp().snapshot(), vdp_after_first);
     }
 
     #[test]
