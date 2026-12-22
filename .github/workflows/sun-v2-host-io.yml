@@ -1,0 +1,55 @@
+name: SUN V2 host I/O targeted validation
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "crates/host-io/**"
+      - ".github/workflows/sun-v2-host-io.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  host-io-windows:
+    name: WGPU + CPAL + SDL3 host I/O (Windows x64)
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Install pinned Rust toolchain
+        shell: pwsh
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --component clippy --component rustfmt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustup default 1.100.1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Resolve workspace lockfile and compile host I/O
+        shell: pwsh
+        run: |
+          cargo check --manifest-path Cargo.toml -p sun-host-io --all-targets --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Run host I/O tests
+        shell: pwsh
+        run: |
+          cargo test --manifest-path Cargo.toml -p sun-host-io --all-targets --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Clippy host I/O
+        shell: pwsh
+        run: |
+          cargo clippy --manifest-path Cargo.toml -p sun-host-io --all-targets --target x86_64-pc-windows-msvc -- -D warnings
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Upload resolved lockfile for exact branch update
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sun-host-io-cargo-lock
+          path: Cargo.lock
+          if-no-files-found: error
+          retention-days: 3
