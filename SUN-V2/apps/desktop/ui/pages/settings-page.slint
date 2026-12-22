@@ -31,11 +31,12 @@ export component SettingsPage inherits Rectangle {
                     Text { text: "Atual: " + root.aspect-ratio; color: #a8b7c5; vertical-alignment: center; font-size: 11px; }
                 }
                 CheckBox {
-                    text: "Exibir FPS";
-                    checked <=> root.show-fps;
+                    text: "Exibir FPS (aguardando métricas do runtime)";
+                    enabled: false;
+                    checked: root.show-fps;
                     toggled() => { root.command-requested(self.checked ? "view.fps.on" : "view.fps.off"); }
                 }
-                Text { text: "Essas opções afetam apenas a apresentação do host, nunca o tempo virtual."; color: #71869a; font-size: 10px; wrap: word-wrap; }
+                Text { text: "A proporção já altera a área de apresentação. O indicador de FPS permanece indisponível até o backend publicar métricas reais; nenhum valor é simulado."; color: #71869a; font-size: 10px; wrap: word-wrap; }
             }
         }
 
