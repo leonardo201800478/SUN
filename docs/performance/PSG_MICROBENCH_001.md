@@ -181,11 +181,11 @@ This benchmark does not resolve Tone-2 hardware phase, divider reset/write phase
 
 ## Atualização de execução — 2026-12-22 (refresh de regressão)
 
-**Workflow:** [SUN V2 PSG microbenchmarks #51034060259](https://github.com/leonardo201800478/SUN/actions/runs/51034060259)  
-**Execução SHA:** `75697f3b983c435a48fe22f9f622a0229f95baab`  
-**Job:** `157565209741` — PASS.  
-**Ambiente:** Windows Server 2025 Datacenter x64; AMD EPYC 7763; Rust/Cargo 1.100.1; Release.  
-**Repetições:** 3 processos independentes, 40 amostras por cenário/processo, 100 ms virtuais por amostra; 12 combinações de workload × 3 granularidades × 3 processos = 108 linhas CSV.  
+**Workflow:** [SUN V2 PSG microbenchmarks #51034060259](https://github.com/leonardo201800478/SUN/actions/runs/51034060259)
+**Execução SHA:** `75697f3b983c435a48fe22f9f622a0229f95baab`
+**Job:** `157565209741` — PASS.
+**Ambiente:** Windows Server 2025 Datacenter x64; AMD EPYC 7763; Rust/Cargo 1.100.1; Release.
+**Repetições:** 3 processos independentes, 40 amostras por cenário/processo, 100 ms virtuais por amostra; 12 combinações de workload × 3 granularidades × 3 processos = 108 linhas CSV.
 **Entrada:** 3,579,545 Hz; 357,954 input clocks por amostra; 22,372 ticks internos por amostra. O SHA executado é uma branch de integração desktop; o compare com main não contém alterações nos arquivos `crates/sms-psg/**` ou no harness de benchmark.
 
 ### Resultados atuais
