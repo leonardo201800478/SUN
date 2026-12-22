@@ -61,7 +61,21 @@ pub fn inspect_rom(path: &Path) -> Result<RomSelection, MediaError> {
 #[cfg(test)]
 mod tests {
     use super::{MediaError, inspect_rom};
-    use std::path::Path;
+    use std::{
+        fs,
+        path::{Path, PathBuf},
+        sync::atomic::{AtomicU64, Ordering},
+    };
+
+    static NEXT_TEST_FILE: AtomicU64 = AtomicU64::new(0);
+
+    fn unique_temp_path(extension: &str) -> PathBuf {
+        let sequence = NEXT_TEST_FILE.fetch_add(1, Ordering::Relaxed);
+        std::env::temp_dir().join(format!(
+            "sun-desktop-media-test-{}-{sequence}.{extension}",
+            std::process::id()
+        ))
+    }
 
     #[test]
     fn unsupported_extensions_are_rejected_before_file_access() {
@@ -72,16 +86,43 @@ mod tests {
     }
 
     #[test]
-    fn accepted_rom_extensions_are_case_insensitive() {
-        for path in ["game.sms", "game.SMS", "game.bin", "game.BIN"] {
-            let extension = Path::new(path)
-                .extension()
-                .and_then(|value| value.to_str())
-                .unwrap();
-            assert!(matches!(
-                extension.to_ascii_lowercase().as_str(),
-                "sms" | "bin"
-            ));
+    fn inspect_rom_accepts_case_insensitive_extensions_and_reports_size() {
+        for extension in ["sms", "SMS", "bin", "BIN"] {
+            let path = unique_temp_path(extension);
+            fs::write(&path, [0xAA, 0x55, 0x00]).unwrap();
+
+            let selection = inspect_rom(&path).unwrap();
+
+            assert_eq!(selection.path, path);
+            assert_eq!(selection.size_bytes, 3);
+            fs::remove_file(path).unwrap();
         }
+    }
+
+    #[test]
+    fn inspect_rom_rejects_empty_files() {
+        let path = unique_temp_path("sms");
+        fs::write(&path, b"").unwrap();
+
+        assert_eq!(inspect_rom(&path), Err(MediaError::EmptyFile));
+
+        fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn inspect_rom_rejects_directories_with_supported_extensions() {
+        let path = unique_temp_path("sms");
+        fs::create_dir(&path).unwrap();
+
+        assert_eq!(inspect_rom(&path), Err(MediaError::NotAFile));
+
+        fs::remove_dir(path).unwrap();
+    }
+
+    #[test]
+    fn inspect_rom_reports_missing_files() {
+        let path = unique_temp_path("sms");
+
+        assert!(matches!(inspect_rom(&path), Err(MediaError::Metadata(_))));
     }
 }
