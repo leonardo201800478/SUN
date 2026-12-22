@@ -96,7 +96,17 @@ The following are source observations, not a complete Sega-published silicon spe
 
 The documented bank register may have 3, 5 or 6 significant bits depending on revision. The largest documented Sega mapper reaches 1 MiB. The current model relies on ROM-size mirroring for power-of-two images; it does not encode a chip-specific significant-bit mask.
 
-### 3.3 Reset/initial state
+### 3.3 Chip-family observations (not a cartridge inventory)
+
+| Mapper chip | Documented/observed ROM capability | SRAM capability | Reset/bank-shift evidence | Classification and limit |
+|---|---|---|---|---|
+| 315-5208 | SMSReader describes up to 8 × 16 KiB pages and slot-2 mapping | No SRAM capability established by that overview | Mappers page associates 315-5208/831001/832011 cases with undefined reset state | OBSERVATION; sightings do not prove every cartridge or a specific board population |
+| 315-5365 | SMSReader describes up to 32 × 16 KiB pages and slot-1/slot-2 mapping | No SRAM capability established by that overview | Reset state not established by the cited material | OBSERVATION; do not infer bank-shift support |
+| 315-5235 | SMSReader describes up to 32 × 16 KiB pages and slot-1/slot-2 mapping | Up to two 16 KiB SRAM banks are described; the chip inventory says this capability is believed/under investigation | Mappers page records power-up `FFFC=00, FFFD=00, FFFE=01, FFFF=02`; a forum experiment suggests bank shift may be specific to 315-5235 but explicitly expresses uncertainty | OBSERVATION; the chip inventory is WIP and forum experiment is not a complete silicon specification |
+
+The code enum `BankShift512K` is not bound to any of these chip part numbers. A 512 KiB ROM image alone does not establish that the installed mapper is the chip/revision with bank-shift behavior. Keep the part-number-to-capability mapping UNKNOWN until the selected cartridge profile has reviewed provenance.
+
+### 3.4 Reset/initial state
 
 - SMS Power records undefined/reset-different states for some 831001/832011 ROMs and 315-5208 mapper configurations.
 - The same Mappers page records a 315-5235 power-up state of `FFFC=00, FFFD=00, FFFE=01, FFFF=02`.
