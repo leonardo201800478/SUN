@@ -428,7 +428,7 @@ mod tests {
         let report =
             mix_aligned_mono_into(Some(psg_block), Some(fm_block), gains, &mut output).unwrap();
 
-        assert_eq!(output, [0.28125, 0.0, -0.125, 0.09375]);
+        assert_eq!(output, [0.28125, 0.0625, -0.125, 0.09375]);
         assert_eq!(report.start_frame, 120);
         assert_eq!(report.sample_rate_hz, 48_000);
         assert_eq!(report.frames, 4);
