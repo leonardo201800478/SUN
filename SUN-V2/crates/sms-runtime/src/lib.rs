@@ -208,7 +208,8 @@ mod tests {
         ToneCounterWritePolicy,
     };
     use sun_sms_vdp::{
-        CRAM_BYTES, DisplayHeight, SmsVdp, SmsVdpInitialState, VRAM_BYTES, VdpRegion,
+        CRAM_BYTES, DisplayHeight, SmsVdp, SmsVdpInitialState, VdpRegion, VdpRenderError,
+        VRAM_BYTES,
     };
     use sun_z80_core::Z80Registers;
 
