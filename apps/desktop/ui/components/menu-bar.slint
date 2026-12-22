@@ -3,15 +3,14 @@ import { Button } from "std-widgets.slint";
 export component MenuBar inherits Rectangle {
     in property <string> selected-system: "Master System · SMS1";
     in property <bool> has-media: false;
-    in property <bool> session-ready: false;
     in-out property <string> open-menu: "none";
     callback command-requested(string);
 
-    height: 52px;
-    background: #111a24;
+    height: 54px;
+    background: #151f2b;
     border-radius: 10px;
     border-width: 1px;
-    border-color: #293949;
+    border-color: #2a3948;
 
     HorizontalLayout {
         padding-left: 14px;
@@ -21,61 +20,67 @@ export component MenuBar inherits Rectangle {
 
         Text {
             text: "SUN";
-            color: #f2ad5c;
+            color: #e7eef6;
             font-size: 20px;
             font-weight: 800;
             vertical-alignment: center;
         }
         Text {
             text: "EMULATOR V2";
-            color: #8195a9;
+            color: #7f93a8;
             font-size: 10px;
             font-weight: 700;
             vertical-alignment: center;
         }
         Rectangle { width: 1px; height: 24px; background: #344454; }
-        Button { text: "Arquivo"; clicked => { root.open-menu = root.open-menu == "file" ? "none" : "file"; } }
-        Button { text: "Sistema"; clicked => { root.open-menu = root.open-menu == "system" ? "none" : "system"; } }
-        Button { text: "Emulação"; clicked => { root.open-menu = root.open-menu == "emulation" ? "none" : "emulation"; } }
-        Button { text: "Exibir"; clicked => { root.open-menu = root.open-menu == "view" ? "none" : "view"; } }
-        Button { text: "Ajuda"; clicked => { root.open-menu = root.open-menu == "help" ? "none" : "help"; } }
+        Button {
+            text: "Arquivo";
+            clicked => { root.open-menu = root.open-menu == "file" ? "none" : "file"; }
+        }
+        Button {
+            text: "Sistema";
+            clicked => { root.open-menu = root.open-menu == "system" ? "none" : "system"; }
+        }
+        Button {
+            text: "Exibir";
+            clicked => { root.open-menu = root.open-menu == "view" ? "none" : "view"; }
+        }
+        Button {
+            text: "Ajuda";
+            clicked => { root.open-menu = root.open-menu == "help" ? "none" : "help"; }
+        }
         Rectangle { horizontal-stretch: 1; }
-        Text { text: root.selected-system; color: #a8bacb; font-size: 11px; vertical-alignment: center; }
-        Button { text: "＋ Abrir ROM (Ctrl+O)"; clicked => { root.open-menu = "none"; root.command-requested("media.open"); } }
+        Text {
+            text: root.selected-system;
+            color: #a8bacb;
+            font-size: 11px;
+            vertical-alignment: center;
+        }
     }
 
     if root.open-menu != "none": Rectangle {
-        x: 8px;
-        y: 46px;
+        x: root.open-menu == "file" ? 78px : root.open-menu == "system" ? 148px : root.open-menu == "view" ? 224px : 296px;
+        y: 48px;
         z: 100;
-        width: 244px;
-        height: root.open-menu == "view" ? 178px : (root.open-menu == "emulation" ? 220px : 142px);
-        background: #1a2734;
+        width: 224px;
+        height: root.open-menu == "view" ? 178px : 138px;
+        background: #1b2937;
         border-radius: 8px;
         border-width: 1px;
         border-color: #3b5064;
         if root.open-menu == "file": VerticalLayout {
             padding: 8px;
             spacing: 5px;
-            Button { text: "Selecionar ROM…"; clicked => { root.command-requested("media.open"); root.open-menu = "none"; } }
-            Button { text: "Remover seleção"; enabled: root.has-media; clicked => { root.command-requested("media.clear"); root.open-menu = "none"; } }
+            Button { text: "Abrir ROM…"; clicked => { root.command-requested("media.open"); root.open-menu = "none"; } }
+            Button { text: "Fechar mídia"; enabled: root.has-media; clicked => { root.command-requested("media.close"); root.open-menu = "none"; } }
             Button { text: "Sair"; clicked => { root.command-requested("app.quit"); root.open-menu = "none"; } }
         }
         if root.open-menu == "system": VerticalLayout {
             padding: 8px;
             spacing: 5px;
             Button { text: "Master System · SMS1"; clicked => { root.command-requested("system.sms1"); root.open-menu = "none"; } }
-            Button { text: "Master System II · indisponível"; enabled: false; }
+            Button { text: "Master System II"; enabled: false; }
             Button { text: "SG-1000 · após SMS"; enabled: false; }
-        }
-        if root.open-menu == "emulation": VerticalLayout {
-            padding: 8px;
-            spacing: 5px;
-            Button { text: "Iniciar sessão"; enabled: root.session-ready; clicked => { root.command-requested("session.start"); root.open-menu = "none"; } }
-            Button { text: "Pausar"; enabled: root.session-ready; clicked => { root.command-requested("session.pause"); root.open-menu = "none"; } }
-            Button { text: "Parar"; enabled: root.session-ready; clicked => { root.command-requested("session.stop"); root.open-menu = "none"; } }
-            Button { text: "Reset"; enabled: root.session-ready; clicked => { root.command-requested("session.reset"); root.open-menu = "none"; } }
-            Button { text: "Avançar quadro"; enabled: root.session-ready; clicked => { root.command-requested("session.step-frame"); root.open-menu = "none"; } }
         }
         if root.open-menu == "view": VerticalLayout {
             padding: 8px;
@@ -84,13 +89,13 @@ export component MenuBar inherits Rectangle {
             Button { text: "Proporção 1:1"; clicked => { root.command-requested("view.aspect.1:1"); root.open-menu = "none"; } }
             Button { text: "Proporção 16:9"; clicked => { root.command-requested("view.aspect.16:9"); root.open-menu = "none"; } }
             Button { text: "Tela cheia · F11"; clicked => { root.command-requested("view.fullscreen"); root.open-menu = "none"; } }
-            Button { text: "FPS · aguardando métricas"; enabled: false; }
+            Button { text: "Mostrar/ocultar FPS"; clicked => { root.command-requested("view.fps.toggle"); root.open-menu = "none"; } }
         }
         if root.open-menu == "help": VerticalLayout {
-            padding: 10px;
-            spacing: 6px;
-            Text { text: "SUN Emulator V2"; color: #edf3f8; font-weight: 700; }
-            Text { text: "Host Slint para configuração, entrada e apresentação. A execução SMS ainda não está conectada."; color: #9aabba; font-size: 10px; wrap: word-wrap; }
+            padding: 8px;
+            spacing: 5px;
+            Text { text: "SUN Emulator V2"; color: #e7eef6; font-weight: 700; }
+            Text { text: "Interface nativa em desenvolvimento."; color: #9aabba; wrap: word-wrap; }
         }
     }
 }
