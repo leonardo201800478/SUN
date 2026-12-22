@@ -694,6 +694,58 @@ mod tests {
     }
 
     #[test]
+    fn sega_mapper_bank_shift_table_is_applied_to_each_written_slot() {
+        const CONTROL_AND_SHIFT: [(u8, u8); 4] = [
+            (0b00, 0x00),
+            (0b01, 0x18),
+            (0b10, 0x10),
+            (0b11, 0x08),
+        ];
+        const SLOT_ADDRESSES: [u16; 3] = [0x0400, 0x4000, 0x8000];
+
+        for (control, shift) in CONTROL_AND_SHIFT {
+            let mut rom = vec![0; 32 * 0x4000];
+            for (bank, bytes) in rom.chunks_mut(0x4000).enumerate() {
+                bytes.fill(bank as u8);
+            }
+            let cartridge = Cartridge::new_sega_with_revision(
+                rom,
+                [0, 1, 2],
+                0,
+                SegaMapperRevision::BankShift512K,
+            )
+            .unwrap();
+            let mut memory = enabled_memory(cartridge);
+
+            let control_outcome = memory.write(0xFFFC, control);
+            assert!(control_outcome.mapper_register_written);
+            assert!(control_outcome.system_ram_written);
+            assert_eq!(memory.cartridge().sega_control(), Some(control));
+
+            for (slot, read_address) in SLOT_ADDRESSES.into_iter().enumerate() {
+                let requested_bank = slot as u8;
+                let register_address = 0xFFFD + slot as u16;
+                let outcome = memory.write(register_address, requested_bank);
+                let selected_bank = requested_bank.wrapping_add(shift);
+
+                assert!(outcome.mapper_register_written);
+                assert!(outcome.system_ram_written);
+                assert_eq!(memory.cartridge().sega_bank(slot), Some(selected_bank));
+                assert_eq!(
+                    memory.read(read_address),
+                    BusRead::Driven(selected_bank),
+                    "control={control:#04X}, slot={slot}"
+                );
+                assert_eq!(
+                    memory.read(register_address),
+                    BusRead::Driven(requested_bank),
+                    "RAM mirror must retain the byte written to FFFC-FFFF"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn standard_sega_mapper_does_not_assume_the_optional_bank_shift_feature() {
         let rom = vec![0x5A; 32 * 0x4000];
         let mut memory = enabled_memory(Cartridge::new_sega(rom, [0, 1, 2], 0).unwrap());
