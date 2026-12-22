@@ -2,7 +2,9 @@
 
 use std::path::{Path, PathBuf};
 
-use sun_sms_memory::{CartridgeImage, CartridgeImageError, CartridgeImageLoadError, SmsRomHeader};
+use sun_sms_memory::{
+    CartridgeImage, CartridgeImageError, CartridgeImageLoadError, SmsRomHeader,
+};
 
 /// Immutable cartridge media loaded before a machine session is created.
 ///

@@ -13,9 +13,8 @@ pub use media::{SmsRuntimeMedia, SmsRuntimeMediaError};
 use sun_chronos_coordinator::AdvanceConstraints;
 use sun_chronos_time::MachineTime;
 use sun_sms_machine::{
-    SmsCpuRunReport, SmsMachine, SmsMachineError, SmsVdpBoundaryRunError,
-    SmsVdpBoundaryRunOutcome, SmsVdpLineBoundary, SmsVdpRasterCursor, VdpRasterDispatchError,
-    WaitSampleInput,
+    SmsCpuRunReport, SmsMachine, SmsMachineError, SmsVdpBoundaryRunError, SmsVdpBoundaryRunOutcome,
+    SmsVdpLineBoundary, SmsVdpRasterCursor, VdpRasterDispatchError, WaitSampleInput,
 };
 use sun_sms_vdp::{
     VDP_MODE4_STATIC_FRAME_LINES, VdpRenderError, VdpRgbScanline, VdpRgbStaticFrame,
@@ -319,7 +318,7 @@ mod tests {
     fn runtime_forwards_bounded_z80_psg_execution_through_chronos() {
         use sun_bus_core::WaitSource;
         use sun_chronos_coordinator::AdvanceConstraints;
-        use sun_sms_machine::{WaitSampleInput, SmsVdpRasterCursor};
+        use sun_sms_machine::{SmsVdpRasterCursor, WaitSampleInput};
         use sun_sms_vdp::{DisplayHeight, VdpRegion};
         use sun_z80_core::Z80Action;
 
