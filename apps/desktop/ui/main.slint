@@ -1,124 +1,197 @@
 import { MenuBar } from "components/menu-bar.slint";
+import { Sidebar } from "components/sidebar.slint";
 import { TransportBar } from "components/transport-bar.slint";
 import { StatusBar } from "components/status-bar.slint";
-import { VideoSurface } from "components/video-surface.slint";
-import { ConfigurationPanel } from "components/configuration-panel.slint";
+
+import { LibraryPage } from "pages/library-page.slint";
+import { SettingsPage } from "pages/settings-page.slint";
+import { ControlsPage } from "pages/controls-page.slint";
+import { DiagnosticsPage } from "pages/diagnostics-page.slint";
 
 export component MainWindow inherits Window {
     title: "SUN Emulator V2";
-    preferred-width: 1440px;
-    preferred-height: 900px;
-    min-width: 900px;
-    min-height: 580px;
-    background: #080f18;
+    preferred-width: 1180px;
+    preferred-height: 780px;
+    min-width: 960px;
+    min-height: 640px;
+    background: #0b1118;
     default-font-size: 13px;
 
+    in-out property <string> current-page: "library";
     in-out property <string> status-text: "Inicializando interface…";
     in-out property <string> backend-status: "Backend SMS não conectado";
     in-out property <string> input-status: "Teclado aguardando entrada";
     in-out property <string> rom-path: "";
+    in-out property <string> media-size-text: "";
+    in-out property <string> gamepad-status: "Inicializando SDL3…";
+    in-out property <string> fps-text: "FPS --";
+    in-out property <[string]> recent-roms: [];
+    in-out property <string> key-up: "ArrowUp";
+    in-out property <string> key-down: "ArrowDown";
+    in-out property <string> key-left: "ArrowLeft";
+    in-out property <string> key-right: "ArrowRight";
+    in-out property <string> key-button-1: "Z";
+    in-out property <string> key-button-2: "X";
+    in-out property <string> capture-prompt: "Selecione uma ação para remapear.";
     in-out property <string> aspect-ratio: "4:3";
     in-out property <string> selected-system: "Master System · SMS1";
+    in-out property <bool> show-fps: true;
     in-out property <bool> has-media: false;
     in-out property <image> frame-image;
     in-out property <bool> has-frame: false;
     in-out property <bool> session-ready: false;
-    in-out property <bool> fullscreen: false;
     in-out property <string> active-menu: "none";
-    in property <string> graphics-backend: "Não inicializado";
-    in-out property <string> graphics-mode: "vulkan";
 
     callback command-requested(string);
+    callback recent-rom-selected(string);
+    callback capture-key-requested(string);
+    callback restore-keyboard-defaults-requested();
     callback key-pressed(string);
     callback key-released(string);
     callback focus-lost();
 
-    FocusScope {
+    forward-focus: input-scope;
+    input-scope := FocusScope {
         width: 100%;
         height: 100%;
         key-pressed(event) => {
-            if (event.text == Key.UpArrow) { root.key-pressed("up"); accept; }
-            else if (event.text == Key.DownArrow) { root.key-pressed("down"); accept; }
-            else if (event.text == Key.LeftArrow) { root.key-pressed("left"); accept; }
-            else if (event.text == Key.RightArrow) { root.key-pressed("right"); accept; }
-            else if (event.text == Key.Z) { root.key-pressed("button1"); accept; }
-            else if (event.text == Key.X) { root.key-pressed("button2"); accept; }
-            else { reject; }
+            if (event.modifiers.control && event.text == Key.O) {
+                root.command-requested("media.open");
+                accept;
+            } else if (event.text == Key.Escape) {
+                root.key-pressed("Escape");
+                accept;
+            } else if (event.text == Key.F11) {
+                root.command-requested("view.fullscreen");
+                accept;
+            } else if (event.text == Key.UpArrow) {
+                root.key-pressed("ArrowUp");
+                accept;
+            } else if (event.text == Key.DownArrow) {
+                root.key-pressed("ArrowDown");
+                accept;
+            } else if (event.text == Key.LeftArrow) {
+                root.key-pressed("ArrowLeft");
+                accept;
+            } else if (event.text == Key.RightArrow) {
+                root.key-pressed("ArrowRight");
+                accept;
+            } else if (event.text != "" && !event.modifiers.control && !event.modifiers.alt && !event.modifiers.meta) {
+                root.key-pressed(event.text);
+                accept;
+            } else {
+                reject;
+            }
         }
         key-released(event) => {
-            if (event.text == Key.UpArrow) { root.key-released("up"); accept; }
-            else if (event.text == Key.DownArrow) { root.key-released("down"); accept; }
-            else if (event.text == Key.LeftArrow) { root.key-released("left"); accept; }
-            else if (event.text == Key.RightArrow) { root.key-released("right"); accept; }
-            else if (event.text == Key.Z) { root.key-released("button1"); accept; }
-            else if (event.text == Key.X) { root.key-released("button2"); accept; }
-            else { reject; }
+            if (event.text == Key.UpArrow) {
+                root.key-released("ArrowUp");
+                accept;
+            } else if (event.text == Key.DownArrow) {
+                root.key-released("ArrowDown");
+                accept;
+            } else if (event.text == Key.LeftArrow) {
+                root.key-released("ArrowLeft");
+                accept;
+            } else if (event.text == Key.RightArrow) {
+                root.key-released("ArrowRight");
+                accept;
+            } else if (event.text != "" && !event.modifiers.control && !event.modifiers.alt && !event.modifiers.meta) {
+                root.key-released(event.text);
+                accept;
+            } else {
+                reject;
+            }
         }
         focus-lost(_reason) => { root.focus-lost(); }
 
-        KeyBinding {
-            keys: @keys(Control + O);
-            activated => { root.command-requested("media.open"); }
-        }
-        KeyBinding {
-            keys: @keys(F11);
-            activated => { root.command-requested("view.fullscreen"); }
-        }
-        KeyBinding {
-            keys: @keys(Escape);
-            activated => { root.command-requested("menu.close"); }
-        }
-
         VerticalLayout {
-            x: 0px;
-            y: 0px;
             width: 100%;
             height: 100%;
-            padding: root.fullscreen ? 0px : 10px;
-            spacing: root.fullscreen ? 0px : 8px;
+            padding: 18px;
+            spacing: 12px;
 
-            if !root.fullscreen: MenuBar {
+            MenuBar {
                 width: 100%;
                 selected-system: root.selected-system;
                 has-media: root.has-media;
-                session-ready: root.session-ready;
                 open-menu <=> root.active-menu;
                 command-requested(command) => { root.command-requested(command); }
             }
 
             HorizontalLayout {
-                spacing: 10px;
+                spacing: 14px;
                 vertical-stretch: 1;
 
-                VideoSurface {
-                    horizontal-stretch: 1;
-                    vertical-stretch: 1;
-                    frame-image: root.frame-image;
-                    has-frame: root.has-frame;
-                    aspect-ratio: root.aspect-ratio;
+                Sidebar {
+                    selected-page: root.current-page;
+                    command-requested(command) => { root.command-requested(command); }
                 }
 
-                if !root.fullscreen: ConfigurationPanel {
-                    width: root.width >= 1280px ? 310px : 270px;
+                Rectangle {
+                    horizontal-stretch: 1;
                     vertical-stretch: 1;
-                    aspect-ratio: root.aspect-ratio;
-                    selected-system: root.selected-system;
-                    graphics-backend: root.graphics-backend;
-                    graphics-mode: root.graphics-mode;
-                    backend-status: root.backend-status;
-                    input-status: root.input-status;
-                    rom-path: root.rom-path;
-                    command-requested(command) => { root.command-requested(command); }
+                    background: #101923;
+                    border-radius: 12px;
+                    border-width: 1px;
+                    border-color: #253342;
+
+                    if root.current-page == "library": LibraryPage {
+                        width: 100%;
+                        height: 100%;
+                        rom-path: root.rom-path;
+                        media-size-text: root.media-size-text;
+                        recent-roms: root.recent-roms;
+                        fps-text: root.fps-text;
+                        show-fps: root.show-fps;
+                        backend-status: root.backend-status;
+                        has-media: root.has-media;
+                        frame-image: root.frame-image;
+                        has-frame: root.has-frame;
+                        aspect-ratio: root.aspect-ratio;
+                        command-requested(command) => { root.command-requested(command); }
+                        recent-rom-selected(path) => { root.recent-rom-selected(path); }
+                    }
+                    if root.current-page == "settings": SettingsPage {
+                        width: 100%;
+                        height: 100%;
+                        aspect-ratio: root.aspect-ratio;
+                        show-fps <=> root.show-fps;
+                        command-requested(command) => { root.command-requested(command); }
+                    }
+                    if root.current-page == "controls": ControlsPage {
+                        width: 100%;
+                        height: 100%;
+                        input-status: root.input-status;
+                        gamepad-status: root.gamepad-status;
+                        key-up: root.key-up;
+                        key-down: root.key-down;
+                        key-left: root.key-left;
+                        key-right: root.key-right;
+                        key-button-1: root.key-button-1;
+                        key-button-2: root.key-button-2;
+                        capture-prompt: root.capture-prompt;
+                        capture-key-requested(action) => { root.capture-key-requested(action); }
+                        restore-keyboard-defaults-requested() => { root.restore-keyboard-defaults-requested(); }
+                    }
+                    if root.current-page == "diagnostics": DiagnosticsPage {
+                        width: 100%;
+                        height: 100%;
+                        backend-status: root.backend-status;
+                        input-status: root.input-status;
+                        gamepad-status: root.gamepad-status;
+                        rom-path: root.rom-path;
+                    }
                 }
             }
 
-            if !root.fullscreen: TransportBar {
+            TransportBar {
                 width: 100%;
                 session-ready: root.session-ready;
                 command-requested(command) => { root.command-requested(command); }
             }
 
-            if !root.fullscreen: StatusBar {
+            StatusBar {
                 width: 100%;
                 status-text: root.status-text;
                 backend-status: root.backend-status;
