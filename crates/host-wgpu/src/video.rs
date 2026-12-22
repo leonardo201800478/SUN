@@ -262,4 +262,20 @@ mod tests {
         assert_eq!(readback_layout(0, 1), Err(VideoOutputError::ZeroExtent));
         assert_eq!(readback_layout(u32::MAX, 1), Err(VideoOutputError::ExtentOverflow));
     }
+
+    #[test]
+    fn gpu_upload_readback_preserves_rgba8_and_supports_extent_changes() {
+        use super::WgpuVideoOutput;
+
+        let mut output = WgpuVideoOutput::new()
+            .expect("Windows CI must provide a WGPU adapter for the transport test");
+        let source: Vec<u8> = (0..65 * 3 * 4).map(|index| (index % 251) as u8).collect();
+        let frame = Rgba8Frame::new(65, 3, &source).unwrap();
+        output.upload_rgba8(frame).unwrap();
+        assert_eq!(output.readback_rgba8().unwrap(), source);
+
+        let resized = [0x12, 0x34, 0x56, 0xFF];
+        output.upload_rgba8(Rgba8Frame::new(1, 1, &resized).unwrap()).unwrap();
+        assert_eq!(output.readback_rgba8().unwrap(), resized);
+    }
 }
