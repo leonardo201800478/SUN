@@ -8,7 +8,7 @@
 use core::fmt;
 
 mod frame_rgb;
-pub use frame_rgb::{VdpRgbScanline, VdpRgbStaticFrame};
+pub use frame_rgb::{VDP_RGBA8_FRAME_BYTES, VdpRgba8BufferError, VdpRgbScanline, VdpRgbStaticFrame};
 
 use super::{DisplayHeight, SmsVdp, VRAM_ADDRESS_MASK};
 
