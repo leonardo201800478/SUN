@@ -4,9 +4,9 @@ on:
   pull_request:
     paths:
       - ".github/workflows/r4-n02-psg-portable-fastburst.yml"
-      - "SUN-V2/tools/psg-reference/instrument_ares_psg_trace.py"
-      - "SUN-V2/tools/psg-reference/run_ares_address_matrix_probe.py"
-      - "SUN-V2/tools/psg-reference/build_sms1_psg_diag.py"
+      - "tools/psg-reference/instrument_ares_psg_trace.py"
+      - "tools/psg-reference/run_ares_address_matrix_probe.py"
+      - "tools/psg-reference/build_sms1_psg_diag.py"
   workflow_dispatch:
 
 permissions:
@@ -63,10 +63,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 SUN-V2/tools/psg-reference/instrument_ares_psg_trace.py --source-root "$RUNNER_TEMP/ares"
+          python3 tools/psg-reference/instrument_ares_psg_trace.py --source-root "$RUNNER_TEMP/ares"
           git -C "$RUNNER_TEMP/ares" diff --check
           git -C "$RUNNER_TEMP/ares" diff --stat
-          sha256sum SUN-V2/tools/psg-reference/instrument_ares_psg_trace.py
+          sha256sum tools/psg-reference/instrument_ares_psg_trace.py
 
       - name: Build portable x86-64-v2 ares SMS core
         shell: bash
@@ -80,7 +80,7 @@ jobs:
           ARES_BIN="$ARES_RUNDIR/bin/ares"
           test -x "$ARES_BIN"
           binary_sha256="$(sha256sum "$ARES_BIN" | awk '{print $1}')"
-          instrument_sha256="$(sha256sum SUN-V2/tools/psg-reference/instrument_ares_psg_trace.py | awk '{print $1}')"
+          instrument_sha256="$(sha256sum tools/psg-reference/instrument_ares_psg_trace.py | awk '{print $1}')"
           printf 'emulator=ares\nversion=v148\nsource_commit=%s\ninstrument_script_sha256=%s\nbuild_type=Release\ncores=ms\nARES_BUILD_LOCAL=OFF\nARES_ENABLE_MINIMUM_CPU=ON\ncpu_baseline=x86-64-v2\nrunner_cpu=%s\ncompiler=%s\ncmake=%s\nninja=%s\nbinary_sha256=%s\n' \
             "$ARES_COMMIT" "$instrument_sha256" \
             "$(lscpu | sed -n 's/^Model name:[[:space:]]*//p' | head -n1)" \
@@ -113,7 +113,7 @@ jobs:
         shell: bash
         run: |
           set +e
-          python3 -u SUN-V2/tools/psg-reference/run_ares_address_matrix_probe.py \
+          python3 -u tools/psg-reference/run_ares_address_matrix_probe.py \
             --binary "$ARES_BIN" \
             --working-dir "$ARES_RUNDIR" \
             --output-dir "$RUNNER_TEMP/ares-psg-fast-burst" \

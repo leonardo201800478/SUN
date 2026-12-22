@@ -4,16 +4,16 @@ on:
   pull_request:
     paths:
       - ".github/workflows/psg-reference-build.yml"
-      - "SUN-V2/tools/psg-reference/build_reference_emulators.sh"
-      - "SUN-V2/tools/psg-reference/reference-pins.json"
+      - "tools/psg-reference/build_reference_emulators.sh"
+      - "tools/psg-reference/reference-pins.json"
   workflow_dispatch:
   push:
     branches:
       - main
     paths:
       - .github/workflows/psg-reference-build.yml
-      - SUN-V2/tools/psg-reference/build_reference_emulators.sh
-      - SUN-V2/tools/psg-reference/reference-pins.json
+      - tools/psg-reference/build_reference_emulators.sh
+      - tools/psg-reference/reference-pins.json
 
 permissions:
   contents: read
@@ -35,9 +35,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          bash -n SUN-V2/tools/psg-reference/build_reference_emulators.sh
-          python3 -m json.tool SUN-V2/tools/psg-reference/reference-pins.json >/dev/null
-          if grep -Eq 'make -C|MAME_BIN' SUN-V2/tools/psg-reference/build_reference_emulators.sh || grep -Fq "clone_at_commit \"\$MAME" SUN-V2/tools/psg-reference/build_reference_emulators.sh; then
+          bash -n tools/psg-reference/build_reference_emulators.sh
+          python3 -m json.tool tools/psg-reference/reference-pins.json >/dev/null
+          if grep -Eq 'make -C|MAME_BIN' tools/psg-reference/build_reference_emulators.sh || grep -Fq "clone_at_commit \"\$MAME" tools/psg-reference/build_reference_emulators.sh; then
             echo "MAME build logic is forbidden; MAME must remain source-only."
             exit 1
           fi
@@ -76,7 +76,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          bash SUN-V2/tools/psg-reference/build_reference_emulators.sh \
+          bash tools/psg-reference/build_reference_emulators.sh \
             "$RUNNER_TEMP/sun-sms1-psg-ares-reference" \
             "$RUNNER_TEMP/sun-sms1-psg-ares-reference-artifacts" \
             2>&1 | tee "$RUNNER_TEMP/sun-sms1-psg-ares-reference-build.log"

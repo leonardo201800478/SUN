@@ -43,22 +43,22 @@ def is_ci_path(path: str) -> bool:
 
 
 COMPONENT_PREFIXES = {
-    "z80_core": ("SUN-V2/crates/z80-core/",),
-    "vdp_core": ("SUN-V2/crates/sms-vdp/",),
-    "psg_core": ("SUN-V2/crates/sms-psg/",),
-    "fm_core": ("SUN-V2/crates/sms-fm/",),
-    "sms_firmware": ("SUN-V2/crates/sms-firmware/",),
+    "z80_core": ("crates/z80-core/",),
+    "vdp_core": ("crates/sms-vdp/",),
+    "psg_core": ("crates/sms-psg/",),
+    "fm_core": ("crates/sms-fm/",),
+    "sms_firmware": ("crates/sms-firmware/",),
 }
 SMS_INTEGRATION_PREFIXES = (
-    "SUN-V2/crates/chronos-time/",
-    "SUN-V2/crates/device-contracts/",
-    "SUN-V2/crates/chronos-coordinator/",
-    "SUN-V2/crates/bus-core/",
-    "SUN-V2/crates/z80-bus-adapter/",
-    "SUN-V2/crates/z80-chronos-bridge/",
-    "SUN-V2/crates/observability/",
-    "SUN-V2/crates/sms-memory/",
-    "SUN-V2/crates/sms-machine/",
+    "crates/chronos-time/",
+    "crates/device-contracts/",
+    "crates/chronos-coordinator/",
+    "crates/bus-core/",
+    "crates/z80-bus-adapter/",
+    "crates/z80-chronos-bridge/",
+    "crates/observability/",
+    "crates/sms-memory/",
+    "crates/sms-machine/",
 )
 
 
@@ -80,10 +80,11 @@ def classify_paths(paths: Iterable[str]) -> dict[str, bool]:
         is_integration = path.startswith(SMS_INTEGRATION_PREFIXES)
         is_control_plane = is_documentation_path(path) or is_ci_path(path)
         is_non_rust_tool = path.startswith((
-            "SUN-V2/tools/psg-reference/",
-            "SUN-V2/tools/vdp-reference/",
+            "tools/psg-reference/",
+            "tools/vdp-reference/",
         ))
-        recognized.append(is_component or is_integration or is_control_plane or is_non_rust_tool)
+        is_legacy = path.startswith("legacy/v1/")
+        recognized.append(is_component or is_integration or is_control_plane or is_non_rust_tool or is_legacy)
 
     docs_only = all(is_documentation_path(path) for path in normalized)
     ci_only = all(is_documentation_path(path) or is_ci_path(path) for path in normalized)

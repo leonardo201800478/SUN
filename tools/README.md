@@ -1,9 +1,15 @@
-# Ferramentas auxiliares e oráculos
+# Ferramentas do SUN V2
 
-Este diretório não contém runtime de produto. Os utilitários são ferramentas de pesquisa/validação e não podem ser adicionados como dependências de produção da V2.
+Este diretório contém ferramentas de pesquisa, diagnóstico e validação específicas do SUN V2. Nenhuma ferramenta daqui é runtime de produção nem deve ser adicionada como dependência de crate sem decisão arquitetural explícita.
 
-`ym2413-nuked-oracle/` é um adaptador C/Python para um oráculo externo Nuked-OPLL fixado por SHA, usado para caracterização comparativa e validação de formato de traces. Ele não compila código V1, não é dependência Cargo e não representa prova isolada do hardware SMS. Seu workflow permanece ativo apenas para validar o próprio adaptador/oráculo.
+## Ferramentas ativas
 
-Os demais utilitários e scripts históricos devem ser tratados como acervo V1 até revisão explícita. A V2 deve manter testes, fixtures e ferramentas específicas dentro de `SUN-V2/` quando fizerem parte de seu ciclo de desenvolvimento.
+- `psg-reference/`: geradores de ROMs de diagnóstico e fixtures para caracterização do PSG SMS1.
+- `vdp-reference/`: geradores de ROMs de diagnóstico e fixtures para caracterização do VDP SMS1.
+- `ym2413-nuked-oracle/`: adaptador de pesquisa para comparação com o oráculo externo Nuked-OPLL. Não é runtime, não é dependência Cargo e não prova isoladamente o comportamento do hardware SMS.
 
-Consulte [SUN V2](../SUN-V2/README.md) e [legado V1](../legacy/v1/README.md).
+Os outputs de ROMs e traces são locais/temporários. Não versionar ROMs comerciais, BIOS, firmware proprietário ou arquivos cuja redistribuição não esteja autorizada.
+
+## Legado
+
+Ferramentas históricas V1 estão preservadas em `legacy/v1/source/tools/`. Elas não são executadas pela CI V2 e não constituem oráculo normativo. Não mover código V1 para este diretório sem revisão de proveniência, finalidade e contrato.

@@ -4,10 +4,10 @@ on:
   pull_request:
     paths:
       - ".github/workflows/psg-gearsystem-runtime.yml"
-      - "SUN-V2/tools/psg-reference/gearsystem_mcp_smoke.py"
-      - "SUN-V2/tools/psg-reference/instrument_gearsystem_noise_delay.py"
-      - "SUN-V2/tools/psg-reference/gearsystem_noise_delay_sweep.py"
-      - "SUN-V2/tools/psg-reference/gearsystem_volume_data_probe.py"
+      - "tools/psg-reference/gearsystem_mcp_smoke.py"
+      - "tools/psg-reference/instrument_gearsystem_noise_delay.py"
+      - "tools/psg-reference/gearsystem_noise_delay_sweep.py"
+      - "tools/psg-reference/gearsystem_volume_data_probe.py"
   workflow_dispatch:
 
 permissions:
@@ -59,7 +59,7 @@ jobs:
           SDL_AUDIODRIVER: dummy
           SDL_VIDEODRIVER: dummy
         run: |
-          python3 SUN-V2/tools/psg-reference/gearsystem_mcp_smoke.py --binary "$GEARSYSTEM_BINARY"
+          python3 tools/psg-reference/gearsystem_mcp_smoke.py --binary "$GEARSYSTEM_BINARY"
 
   gearsystem-noise-delay-instrumented:
     name: Gearsystem 3.9.27 disposable noise-delay instrumentation
@@ -86,7 +86,7 @@ jobs:
       - name: Apply exact-anchor disposable instrumentation
         run: |
           set -euo pipefail
-          script="$GITHUB_WORKSPACE/SUN-V2/tools/psg-reference/instrument_gearsystem_noise_delay.py"
+          script="$GITHUB_WORKSPACE/tools/psg-reference/instrument_gearsystem_noise_delay.py"
           python3 "$script" --source-root gearsystem
           git -C gearsystem diff --check
           git -C gearsystem diff --stat
@@ -108,9 +108,9 @@ jobs:
           SDL_AUDIODRIVER: dummy
           SDL_VIDEODRIVER: dummy
         run: |
-          python3 -u SUN-V2/tools/psg-reference/gearsystem_mcp_smoke.py \
+          python3 -u tools/psg-reference/gearsystem_mcp_smoke.py \
             --binary "$GITHUB_WORKSPACE/gearsystem/platforms/linux/gearsystem" \
             --instrumented
-          python3 -u SUN-V2/tools/psg-reference/gearsystem_noise_delay_sweep.py \
+          python3 -u tools/psg-reference/gearsystem_noise_delay_sweep.py \
             --binary "$GITHUB_WORKSPACE/gearsystem/platforms/linux/gearsystem" --full-sweep --repeats 2
-          python3 -u SUN-V2/tools/psg-reference/gearsystem_volume_data_probe.py --binary "$GITHUB_WORKSPACE/gearsystem/platforms/linux/gearsystem"
+          python3 -u tools/psg-reference/gearsystem_volume_data_probe.py --binary "$GITHUB_WORKSPACE/gearsystem/platforms/linux/gearsystem"

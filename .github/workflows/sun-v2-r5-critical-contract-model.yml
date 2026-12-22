@@ -3,12 +3,12 @@ name: SUN V2 R5 critical contract model
 on:
   pull_request:
     paths:
-      - 'SUN-V2/verification/r5-critical-contract-model/**'
+      - 'verification/r5-critical-contract-model/**'
       - '.github/workflows/sun-v2-r5-critical-contract-model.yml'
   push:
     branches: [main]
     paths:
-      - 'SUN-V2/verification/r5-critical-contract-model/**'
+      - 'verification/r5-critical-contract-model/**'
       - '.github/workflows/sun-v2-r5-critical-contract-model.yml'
   workflow_dispatch:
 
@@ -33,7 +33,7 @@ jobs:
       - name: Run independent critical contract suite
         env:
           SUN_CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: python SUN-V2/verification/r5-critical-contract-model/run_suite.py
+        run: python verification/r5-critical-contract-model/run_suite.py
       - name: Upload exact-SHA critical contract report
         if: always()
         uses: actions/upload-artifact@v4

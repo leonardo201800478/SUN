@@ -4,10 +4,10 @@ on:
   pull_request:
     types: [opened, synchronize, reopened]
     paths:
-      - "SUN-V2/benchmarks/temporal/**"
-      - "SUN-V2/crates/chronos-time/**"
-      - "SUN-V2/Cargo.toml"
-      - "SUN-V2/Cargo.lock"
+      - "benchmarks/temporal/**"
+      - "crates/chronos-time/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
       - "rust-toolchain"
       - "rust-toolchain.toml"
       - ".github/workflows/sun-v2-temporal-benchmarks.yml"
@@ -43,7 +43,7 @@ jobs:
         run: |
           set -euo pipefail
           for repetition in 1 2 3; do
-            cargo run --manifest-path SUN-V2/Cargo.toml --release --locked -p sun-chronos-bench --bin temporal-bench | tee "bench-results-${repetition}.csv"
+            cargo run --manifest-path Cargo.toml --release --locked -p sun-chronos-bench --bin temporal-bench | tee "bench-results-${repetition}.csv"
           done
       - name: Upload benchmark results
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

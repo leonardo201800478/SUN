@@ -4,11 +4,11 @@ on:
   pull_request:
     paths:
       - ".github/workflows/psg-ares-v148-runtime.yml"
-      - "SUN-V2/tools/psg-reference/instrument_ares_psg_trace.py"
-      - "SUN-V2/tools/psg-reference/run_ares_gear004_probe.py"
-      - "SUN-V2/tools/psg-reference/run_ares_gear005_probe.py"
-      - "SUN-V2/tools/psg-reference/run_ares_gear006_probe.py"
-      - "SUN-V2/tools/psg-reference/reference-pins.json"
+      - "tools/psg-reference/instrument_ares_psg_trace.py"
+      - "tools/psg-reference/run_ares_gear004_probe.py"
+      - "tools/psg-reference/run_ares_gear005_probe.py"
+      - "tools/psg-reference/run_ares_gear006_probe.py"
+      - "tools/psg-reference/reference-pins.json"
   workflow_dispatch:
 
 permissions:
@@ -62,7 +62,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 SUN-V2/tools/psg-reference/instrument_ares_psg_trace.py \
+          python3 tools/psg-reference/instrument_ares_psg_trace.py \
             --source-root "$RUNNER_TEMP/ares"
           git -C "$RUNNER_TEMP/ares" diff --check
           git -C "$RUNNER_TEMP/ares" diff --stat
@@ -89,7 +89,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 -u SUN-V2/tools/psg-reference/run_ares_gear004_probe.py \
+          python3 -u tools/psg-reference/run_ares_gear004_probe.py \
             --binary "$ARES_BIN" \
             --working-dir "$ARES_RUNDIR" \
             --trace-output "$RUNNER_TEMP/ares-gear004-trace.bin"
@@ -119,9 +119,9 @@ jobs:
         shell: bash
         run: |
           python3 -m py_compile \
-            SUN-V2/tools/psg-reference/run_ares_gear004_probe.py \
-            SUN-V2/tools/psg-reference/run_ares_gear005_probe.py \
-            SUN-V2/tools/psg-reference/run_ares_gear006_probe.py
+            tools/psg-reference/run_ares_gear004_probe.py \
+            tools/psg-reference/run_ares_gear005_probe.py \
+            tools/psg-reference/run_ares_gear006_probe.py
 
       - name: Install ares build and Xvfb dependencies
         shell: bash
@@ -155,7 +155,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 SUN-V2/tools/psg-reference/instrument_ares_psg_trace.py --source-root "$RUNNER_TEMP/ares"
+          python3 tools/psg-reference/instrument_ares_psg_trace.py --source-root "$RUNNER_TEMP/ares"
           git -C "$RUNNER_TEMP/ares" diff --check
 
       - name: Build only ares Master System core
@@ -179,7 +179,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 -u SUN-V2/tools/psg-reference/run_ares_gear005_probe.py \
+          python3 -u tools/psg-reference/run_ares_gear005_probe.py \
             --binary "$ARES_BIN" \
             --working-dir "$ARES_RUNDIR" \
             --output-dir "$RUNNER_TEMP/ares-gear005-traces"
@@ -188,7 +188,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 -u SUN-V2/tools/psg-reference/run_ares_gear006_probe.py \
+          python3 -u tools/psg-reference/run_ares_gear006_probe.py \
             --binary "$ARES_BIN" \
             --working-dir "$ARES_RUNDIR" \
             --output-dir "$RUNNER_TEMP/ares-gear006-traces"

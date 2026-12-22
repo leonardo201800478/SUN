@@ -4,10 +4,10 @@ on:
   pull_request:
     paths:
       - ".github/workflows/r4-n02-psg-reference-identities.yml"
-      - "SUN-V2/tools/psg-reference/gearsystem_address_matrix_probe.py"
-      - "SUN-V2/tools/psg-reference/run_mesen2_psg_fast_burst.py"
-      - "SUN-V2/tools/psg-reference/instrument_mesen2_psg_trace.py"
-      - "SUN-V2/tools/psg-reference/build_sms1_psg_diag.py"
+      - "tools/psg-reference/gearsystem_address_matrix_probe.py"
+      - "tools/psg-reference/run_mesen2_psg_fast_burst.py"
+      - "tools/psg-reference/instrument_mesen2_psg_trace.py"
+      - "tools/psg-reference/build_sms1_psg_diag.py"
   workflow_dispatch:
 
 permissions:
@@ -64,7 +64,7 @@ jobs:
           SDL_VIDEODRIVER: dummy
         run: |
           set -euo pipefail
-          python3 -u SUN-V2/tools/psg-reference/gearsystem_address_matrix_probe.py \
+          python3 -u tools/psg-reference/gearsystem_address_matrix_probe.py \
             --binary "$GEARSYSTEM_BINARY" \
             --output-dir "$RUNNER_TEMP/gearsystem-fast-burst" \
             --scenario fast-burst
@@ -124,7 +124,7 @@ jobs:
 
       - name: Apply disposable PSG state-trace instrumentation
         run: |
-          python SUN-V2/tools/psg-reference/instrument_mesen2_psg_trace.py --source mesen2
+          python tools/psg-reference/instrument_mesen2_psg_trace.py --source mesen2
           git -C mesen2 diff --check
 
       - name: Build pinned Mesen2 Linux x64
@@ -135,7 +135,7 @@ jobs:
           binary="$GITHUB_WORKSPACE/mesen2/bin/linux-x64/Release/linux-x64/publish/Mesen"
           test -x "$binary"
           binary_sha="$(sha256sum "$binary" | awk '{print $1}')"
-          instrument_sha="$(sha256sum SUN-V2/tools/psg-reference/instrument_mesen2_psg_trace.py | awk '{print $1}')"
+          instrument_sha="$(sha256sum tools/psg-reference/instrument_mesen2_psg_trace.py | awk '{print $1}')"
           printf 'emulator=Mesen2\nversion=2.1.1\nsource_commit=%s\ninstrument_script_sha256=%s\nbinary_sha256=%s\nrunner_image=ubuntu-22.04\ndotnet=%s\ncompiler=%s\nmake=%s\n' \
             "$MESEN2_COMMIT" "$instrument_sha" "$binary_sha" \
             "$(dotnet --version)" "$(gcc --version | head -n1)" "$(make --version | head -n1)" \
@@ -150,7 +150,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 SUN-V2/tools/psg-reference/run_mesen2_psg_fast_burst.py \
+          python3 tools/psg-reference/run_mesen2_psg_fast_burst.py \
             --binary "$MESEN2_BINARY" \
             --output-dir "$RUNNER_TEMP/mesen2-fast-burst"
           python3 - "$RUNNER_TEMP/mesen2-fast-burst/mesen2-psg-fast-burst.json" "$EXPECTED_ROM_SHA256" <<'PY'

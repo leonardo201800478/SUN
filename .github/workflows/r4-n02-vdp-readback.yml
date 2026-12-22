@@ -4,12 +4,12 @@ on:
   pull_request:
     paths:
       - ".github/workflows/r4-n02-vdp-readback.yml"
-      - "SUN-V2/tools/vdp-reference/build_sms1_vdp_diag.py"
-      - "SUN-V2/tools/vdp-reference/test_build_sms1_vdp_diag.py"
-      - "SUN-V2/tools/vdp-reference/run_mesen2_vdp_readback.py"
-      - "SUN-V2/tools/vdp-reference/instrument_ares_vdp_io.py"
-      - "SUN-V2/tools/vdp-reference/run_ares_vdp_readback.py"
-      - "SUN-V2/tools/vdp-reference/compare_vdp_readback.py"
+      - "tools/vdp-reference/build_sms1_vdp_diag.py"
+      - "tools/vdp-reference/test_build_sms1_vdp_diag.py"
+      - "tools/vdp-reference/run_mesen2_vdp_readback.py"
+      - "tools/vdp-reference/instrument_ares_vdp_io.py"
+      - "tools/vdp-reference/run_ares_vdp_readback.py"
+      - "tools/vdp-reference/compare_vdp_readback.py"
   workflow_dispatch:
 
 permissions:
@@ -38,8 +38,8 @@ jobs:
 
       - name: Validate VDP fixture generator and runner syntax
         run: |
-          python -m unittest discover -s SUN-V2/tools/vdp-reference -p "test_build_sms1_vdp_diag.py" -v
-          python -m py_compile SUN-V2/tools/vdp-reference/run_mesen2_vdp_readback.py
+          python -m unittest discover -s tools/vdp-reference -p "test_build_sms1_vdp_diag.py" -v
+          python -m py_compile tools/vdp-reference/run_mesen2_vdp_readback.py
 
       - name: Install Mesen2 runtime dependencies
         run: |
@@ -96,7 +96,7 @@ jobs:
 
       - name: Run VDP readback fixtures in Mesen2
         run: |
-          python SUN-V2/tools/vdp-reference/run_mesen2_vdp_readback.py \
+          python tools/vdp-reference/run_mesen2_vdp_readback.py \
             --binary mesen2/bin/linux-x64/Release/linux-x64/publish/Mesen \
             --output-dir "$RUNNER_TEMP/mesen2-vdp"
 
@@ -130,19 +130,19 @@ jobs:
 
       - name: Validate VDP runner syntax
         run: |
-          python -m unittest discover -s SUN-V2/tools/vdp-reference -p "test_build_sms1_vdp_diag.py" -v
+          python -m unittest discover -s tools/vdp-reference -p "test_build_sms1_vdp_diag.py" -v
           python -m py_compile \
-            SUN-V2/tools/vdp-reference/instrument_ares_vdp_io.py \
-            SUN-V2/tools/vdp-reference/run_ares_vdp_readback.py
+            tools/vdp-reference/instrument_ares_vdp_io.py \
+            tools/vdp-reference/run_ares_vdp_readback.py
 
       - name: Restore instrumented ares SMS binary
         id: ares-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/ares/build/rundir
-          key: ares-ms-vdp-linux-x64-0aafd85789215e84e1e43415c07d4c88461b7899-instrument-${{ hashFiles('SUN-V2/tools/vdp-reference/instrument_ares_vdp_io.py') }}-release-v2-toolchain-ubuntu24-gcc13-cmake331-ninja113-cpu-x86-64-v2
+          key: ares-ms-vdp-linux-x64-0aafd85789215e84e1e43415c07d4c88461b7899-instrument-${{ hashFiles('tools/vdp-reference/instrument_ares_vdp_io.py') }}-release-v2-toolchain-ubuntu24-gcc13-cmake331-ninja113-cpu-x86-64-v2
           restore-keys: |
-            ares-ms-vdp-linux-x64-0aafd85789215e84e1e43415c07d4c88461b7899-instrument-${{ hashFiles('SUN-V2/tools/vdp-reference/instrument_ares_vdp_io.py') }}-release-v2-toolchain-ubuntu24-gcc13-cmake328-cpu-x86-64-v2
+            ares-ms-vdp-linux-x64-0aafd85789215e84e1e43415c07d4c88461b7899-instrument-${{ hashFiles('tools/vdp-reference/instrument_ares_vdp_io.py') }}-release-v2-toolchain-ubuntu24-gcc13-cmake328-cpu-x86-64-v2
 
       - name: Install ares runtime dependencies
         shell: bash
@@ -161,7 +161,7 @@ jobs:
           if [[ -x "$ARES_BIN" && -f "$ARES_RUNDIR/BUILD_IDENTITY.txt" ]]; then
             expected_binary_sha="$(sed -n 's/^binary_sha256=//p' "$ARES_RUNDIR/BUILD_IDENTITY.txt")"
             actual_binary_sha="$(sha256sum "$ARES_BIN" | awk '{print $1}')"
-            instrument_sha256="$(sha256sum SUN-V2/tools/vdp-reference/instrument_ares_vdp_io.py | awk '{print $1}')"
+            instrument_sha256="$(sha256sum tools/vdp-reference/instrument_ares_vdp_io.py | awk '{print $1}')"
             if [[ "$actual_binary_sha" == "$expected_binary_sha" ]] \
               && grep -qx 'source_commit=0aafd85789215e84e1e43415c07d4c88461b7899' "$ARES_RUNDIR/BUILD_IDENTITY.txt" \
               && grep -qx "instrument_script_sha256=$instrument_sha256" "$ARES_RUNDIR/BUILD_IDENTITY.txt" \
@@ -205,7 +205,7 @@ jobs:
           git -C "$RUNNER_TEMP/ares" checkout --detach 0aafd85789215e84e1e43415c07d4c88461b7899
           git -C "$RUNNER_TEMP/ares" submodule update --init --recursive
           test "$(git -C "$RUNNER_TEMP/ares" rev-parse HEAD)" = "0aafd85789215e84e1e43415c07d4c88461b7899"
-          python SUN-V2/tools/vdp-reference/instrument_ares_vdp_io.py --source-root "$RUNNER_TEMP/ares"
+          python tools/vdp-reference/instrument_ares_vdp_io.py --source-root "$RUNNER_TEMP/ares"
           git -C "$RUNNER_TEMP/ares" diff --check
 
       - name: Build only ares Master System core
@@ -227,7 +227,7 @@ jobs:
           ARES_BIN="$ARES_RUNDIR/bin/ares"
           test -x "$ARES_BIN"
           binary_sha256="$(sha256sum "$ARES_BIN" | awk '{print $1}')"
-          instrument_sha256="$(sha256sum SUN-V2/tools/vdp-reference/instrument_ares_vdp_io.py | awk '{print $1}')"
+          instrument_sha256="$(sha256sum tools/vdp-reference/instrument_ares_vdp_io.py | awk '{print $1}')"
           cpu_model="$(lscpu | sed -n 's/^Model name:[[:space:]]*//p' | head -n1)"
           compiler_version="$(c++ --version | head -n1)"
           cmake_version="$(cmake --version | head -n1)"
@@ -273,7 +273,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python -u SUN-V2/tools/vdp-reference/run_ares_vdp_readback.py \
+          python -u tools/vdp-reference/run_ares_vdp_readback.py \
             --binary "$ARES_BIN" \
             --working-dir "$ARES_RUNDIR" \
             --output-dir "$RUNNER_TEMP/ares-vdp"
@@ -317,7 +317,7 @@ jobs:
 
       - name: Compare exact-ROM readback values
         run: |
-          python SUN-V2/tools/vdp-reference/compare_vdp_readback.py \
+          python tools/vdp-reference/compare_vdp_readback.py \
             --mesen2-dir "$RUNNER_TEMP/mesen2-vdp" \
             --ares-dir "$RUNNER_TEMP/ares-vdp" \
             --output "$RUNNER_TEMP/vdp-readback-comparison.json"
