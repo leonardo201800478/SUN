@@ -72,3 +72,17 @@ The memory component owns no clock and advances no time. Reads are sampled by th
 - https://www.smspower.org/Development/RAM
 - https://www.smspower.org/Development/Port3E
 - https://www.smspower.org/Development/GettingStarted
+
+
+---
+
+## Addendum — integrated mapper-write admission boundary (2026-12-22)
+
+This clarification preserves the original SMS-MEM-001 acceptance record and distinguishes the memory component's unit model from the integrated SMS machine:
+
+- **FACT:** `SmsMemory::write` models writes to `FFFC–FFFF`, updates the selected Sega mapper register when the cartridge slot is enabled, and writes through to the internal-RAM mirror when system RAM is enabled.
+- **FACT:** `SmsMachine::step_tstate_internal` admits only enabled system-RAM writes in `C000–FFFB`. A `MemoryWrite` targeting `FFFC–FFFF` is rejected as `BlockUnresolved(MemoryWriteTargetUnresolved)` before another grant/time advance. The test `mapper_register_write_is_blocked_before_time_advance` covers `FFFC`; the range check blocks the full mapper-register range.
+- **FACT:** `z80_commits_mapper_register_write_at_wr_deassertion` is a bridge/adapter + `SmsMemory` component fixture. It is not an integrated `SmsMachine` authorization test.
+- **UNKNOWN/BLOCKED:** physical mapper provenance, per-chip bank widths, FFFC SRAM/ROM-write semantics, mapper-specific commit receipt, exactly-once/replay in the integrated machine, and snapshot/reversibility are not accepted.
+
+Therefore the phrase “mapper-register commits” in the original implementation inventory refers to the component fixture only. It does not supersede the fail-closed machine boundary. See [SMS-MEM-002 admission matrix](SMS_MEM_002_ADMISSION_MATRIX_20261222.md).
