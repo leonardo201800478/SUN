@@ -179,9 +179,7 @@ fn select_media(window: &MainWindow, preferences: &Rc<RefCell<Preferences>>, pat
             };
             window.set_status_text(status.into());
         }
-        Err(error) => window.set_status_text(
-            format!("Seleção não alterada: {error}").into(),
-        ),
+        Err(error) => window.set_status_text(format!("Seleção não alterada: {error}").into()),
     }
 }
 
