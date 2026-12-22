@@ -3,36 +3,41 @@ export component ControlsPage inherits Rectangle {
     background: transparent;
     VerticalLayout {
         padding: 22px;
-        spacing: 16px;
+        spacing: 14px;
         Text { text: "Controles"; color: #edf3f8; font-size: 25px; font-weight: 700; }
-        Text { text: "Mapeamento inicial do teclado"; color: #92a5b7; font-size: 12px; }
+        Text { text: "Mapeamento atual do host. Teclas são encaminhadas como eventos sem controlar ciclos de emulação."; color: #92a5b7; font-size: 12px; wrap: word-wrap; }
+
         Rectangle {
-            background: #151f2b;
+            background: #131e29;
             border-radius: 10px;
             border-width: 1px;
-            border-color: #2a3948;
+            border-color: #263646;
             VerticalLayout {
                 padding: 16px;
                 spacing: 9px;
-                Text { text: "JOGADOR 1 · TECLADO"; color: #8bd5ca; font-size: 11px; font-weight: 800; }
-                Text { text: "Direções: Setas"; color: #edf3f8; }
-                Text { text: "Botão 1: Z"; color: #edf3f8; }
-                Text { text: "Botão 2: X"; color: #edf3f8; }
-                Text { text: "F11: tela cheia"; color: #edf3f8; }
+                Text { text: "JOGADOR 1 · TECLADO"; color: #f2ad5c; font-size: 10px; font-weight: 800; }
+                HorizontalLayout { Text { text: "Direções"; color: #a8b7c5; horizontal-stretch: 1; } Text { text: "Setas"; color: #edf3f8; font-weight: 700; } }
+                HorizontalLayout { Text { text: "Botão 1"; color: #a8b7c5; horizontal-stretch: 1; } Text { text: "Z"; color: #edf3f8; font-weight: 700; } }
+                HorizontalLayout { Text { text: "Botão 2"; color: #a8b7c5; horizontal-stretch: 1; } Text { text: "X"; color: #edf3f8; font-weight: 700; } }
+                HorizontalLayout { Text { text: "Tela cheia"; color: #a8b7c5; horizontal-stretch: 1; } Text { text: "F11"; color: #edf3f8; font-weight: 700; } }
                 Rectangle { height: 1px; background: #2a3948; }
-                Text { text: "Estado do teclado: " + root.input-status; color: #a8b7c5; wrap: word-wrap; }
+                Text { text: "Estado do teclado"; color: #8ea2b5; font-size: 10px; font-weight: 800; }
+                Text { text: root.input-status; color: #edf3f8; font-size: 11px; wrap: word-wrap; }
+                Text { text: "Ao perder o foco, todas as teclas são liberadas no host."; color: #71869a; font-size: 10px; wrap: word-wrap; }
             }
         }
+
         Rectangle {
-            background: #151f2b;
+            background: #131e29;
             border-radius: 10px;
             border-width: 1px;
-            border-color: #2a3948;
+            border-color: #263646;
             VerticalLayout {
                 padding: 16px;
-                spacing: 8px;
-                Text { text: "GAMEPADS"; color: #8bd5ca; font-size: 11px; font-weight: 800; }
-                Text { text: "O host SDL3 e a associação P1/P2 serão adicionados após a base visual. Nenhum dispositivo é anunciado como conectado nesta etapa."; color: #e7b66d; font-size: 12px; wrap: word-wrap; }
+                spacing: 7px;
+                Text { text: "GAMEPADS"; color: #f2ad5c; font-size: 10px; font-weight: 800; }
+                Text { text: "Nenhum gamepad conectado"; color: #edf3f8; font-size: 13px; font-weight: 600; }
+                Text { text: "A integração de gamepads e o remapeamento visual não estão disponíveis nesta etapa."; color: #e7b66d; font-size: 11px; wrap: word-wrap; }
             }
         }
     }

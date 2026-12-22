@@ -1,62 +1,129 @@
 import { Button } from "std-widgets.slint";
+import { ScrollView } from "std-widgets.slint";
 import { VideoSurface } from "../components/video-surface.slint";
 
 export component LibraryPage inherits Rectangle {
+    in property <string> selected-system: "Master System · SMS1";
     in property <string> rom-path: "";
-    in property <string> recent-roms-text: "";
+    in property <string> media-summary: "Nenhuma imagem selecionada";
+    in property <[string]> recent-roms: [];
+    in property <bool> has-recent-roms: false;
     in property <string> backend-status: "";
-    in property <string> aspect-ratio: "4:3";
     in property <bool> has-media: false;
     in property <image> frame-image;
     in property <bool> has-frame: false;
+    in property <string> aspect-ratio: "4:3";
     callback command-requested(string);
 
     background: transparent;
     VerticalLayout {
-        padding: 22px;
-        spacing: 16px;
+        padding: 20px;
+        spacing: 14px;
 
         HorizontalLayout {
             spacing: 12px;
             VerticalLayout {
-                spacing: 4px;
+                spacing: 3px;
                 Text { text: "Biblioteca"; color: #edf3f8; font-size: 25px; font-weight: 700; }
-                Text { text: "Selecione uma imagem de cartucho para preparar uma sessão."; color: #92a5b7; font-size: 12px; }
+                Text { text: "Selecione e valide uma imagem de cartucho para o sistema atual."; color: #92a5b7; font-size: 12px; }
             }
             Rectangle { horizontal-stretch: 1; }
-            Button { text: "＋ Abrir ROM"; clicked => { root.command-requested("media.open"); } }
+            Button { text: "＋  Selecionar ROM"; clicked => { root.command-requested("media.open"); } }
         }
 
         HorizontalLayout {
             vertical-stretch: 1;
             spacing: 14px;
 
-            VideoSurface {
+            VerticalLayout {
                 horizontal-stretch: 1;
                 vertical-stretch: 1;
-                frame-image: root.frame-image;
-                has-frame: root.has-frame;
-                aspect-ratio: root.aspect-ratio;
+                spacing: 10px;
+
+                VideoSurface {
+                    horizontal-stretch: 1;
+                    vertical-stretch: 1;
+                    frame-image: root.frame-image;
+                    has-frame: root.has-frame;
+                    aspect-ratio: root.aspect-ratio;
+                }
+
+                Rectangle {
+                    height: 62px;
+                    background: #131e29;
+                    border-radius: 9px;
+                    border-width: 1px;
+                    border-color: #263646;
+                    HorizontalLayout {
+                        padding-left: 14px;
+                        padding-right: 14px;
+                        spacing: 10px;
+                        alignment: center;
+                        Rectangle { width: 7px; height: 7px; border-radius: 4px; background: root.has-frame ? #78d7bd : #e7b66d; }
+                        VerticalLayout {
+                            spacing: 2px;
+                            Text { text: root.has-frame ? "Quadro recebido" : "Sem imagem ao vivo"; color: #edf3f8; font-size: 12px; font-weight: 700; }
+                            Text { text: root.has-frame ? "Imagem apresentada pelo host." : "O runtime SMS ainda não publica frames."; color: #91a3b5; font-size: 10px; }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                        Text { text: root.aspect-ratio; color: #a8bacb; font-size: 11px; }
+                    }
+                }
             }
 
             Rectangle {
-                width: 250px;
-                background: #151f2b;
+                width: 270px;
+                vertical-stretch: 1;
+                background: #131e29;
                 border-radius: 10px;
                 border-width: 1px;
                 border-color: #263646;
                 VerticalLayout {
                     padding: 14px;
                     spacing: 10px;
-                    Text { text: "SESSÃO"; color: #8ea2b5; font-size: 10px; font-weight: 800; }
-                    Text { text: "Master System · SMS1"; color: #edf3f8; font-size: 15px; font-weight: 700; }
-                    Text { text: root.backend-status; color: #e7b66d; font-size: 11px; wrap: word-wrap; }
+
+                    Text { text: "SISTEMA"; color: #8ea2b5; font-size: 10px; font-weight: 800; }
+                    Text { text: root.selected-system; color: #edf3f8; font-size: 14px; font-weight: 700; }
+                    Text { text: "Alvo inicial: Sega Master System."; color: #91a3b5; font-size: 10px; wrap: word-wrap; }
+
                     Rectangle { height: 1px; background: #2a3948; }
-                    Text { text: "MÍDIA"; color: #8ea2b5; font-size: 10px; font-weight: 800; }
-                    Text { text: root.has-media ? root.rom-path : "Nenhuma ROM selecionada"; color: #a8b7c5; font-size: 10px; wrap: word-wrap; }
+
+                    HorizontalLayout {
+                        spacing: 6px;
+                        Text { text: "ARQUIVO"; color: #8ea2b5; font-size: 10px; font-weight: 800; vertical-alignment: center; }
+                        Rectangle { horizontal-stretch: 1; }
+                        Text { text: root.has-media ? "SELECIONADO" : "VAZIO"; color: root.has-media ? #78d7bd : #91a3b5; font-size: 9px; font-weight: 800; vertical-alignment: center; }
+                    }
+                    Text { text: root.has-media ? root.rom-path : "Nenhuma imagem selecionada"; color: #edf3f8; font-size: 10px; wrap: word-wrap; }
+                    Text { text: root.media-summary; color: #a8bacb; font-size: 10px; wrap: word-wrap; }
+                    Text { text: root.has-media ? "A imagem foi inspecionada no host; ela ainda não foi carregada nem executada." : "Selecione um arquivo .sms ou .bin para validar extensão e arquivo."; color: #e7b66d; font-size: 10px; wrap: word-wrap; }
+                    Button { text: "Remover seleção"; enabled: root.has-media; clicked => { root.command-requested("media.clear"); } }
+
                     Rectangle { height: 1px; background: #2a3948; }
-                    Text { text: "ROMs recentes"; color: #8ea2b5; font-size: 10px; font-weight: 800; }
-                    Text { text: root.recent-roms-text; color: #a8b7c5; font-size: 10px; wrap: word-wrap; }
+
+                    HorizontalLayout {
+                        Text { text: "RECENTES"; color: #8ea2b5; font-size: 10px; font-weight: 800; vertical-alignment: center; }
+                        Rectangle { horizontal-stretch: 1; }
+                        Text { text: "até 10"; color: #71869a; font-size: 9px; vertical-alignment: center; }
+                    }
+                    if root.has-recent-roms: ScrollView {
+                        vertical-stretch: 1;
+                        content-width: self.width - 12px;
+                        VerticalLayout {
+                            width: 100%;
+                            spacing: 5px;
+                            for path in root.recent-roms: Button {
+                                text: path;
+                                width: 100%;
+                                clicked => { root.command-requested("media.open-recent:" + path); }
+                            }
+                        }
+                    }
+                    if !root.has-recent-roms: Text { text: "Os arquivos que você selecionar aparecerão aqui."; color: #71869a; font-size: 10px; wrap: word-wrap; }
+
+                    Rectangle { height: 1px; background: #2a3948; }
+                    Text { text: "BACKEND"; color: #8ea2b5; font-size: 10px; font-weight: 800; }
+                    Text { text: root.backend-status; color: #e7b66d; font-size: 10px; wrap: word-wrap; }
                 }
             }
         }

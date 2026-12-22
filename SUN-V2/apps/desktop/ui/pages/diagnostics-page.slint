@@ -5,25 +5,29 @@ export component DiagnosticsPage inherits Rectangle {
     background: transparent;
     VerticalLayout {
         padding: 22px;
-        spacing: 16px;
+        spacing: 14px;
         Text { text: "Diagnóstico"; color: #edf3f8; font-size: 25px; font-weight: 700; }
-        Text { text: "Somente estado realmente publicado pelo host e pelo backend é exibido."; color: #92a5b7; font-size: 12px; }
+        Text { text: "Leitura somente do estado publicado pelo host. Nenhuma coleta é iniciada automaticamente."; color: #92a5b7; font-size: 12px; wrap: word-wrap; }
+
         Rectangle {
-            background: #151f2b;
+            background: #131e29;
             border-radius: 10px;
             border-width: 1px;
-            border-color: #2a3948;
+            border-color: #263646;
             VerticalLayout {
                 padding: 16px;
-                spacing: 10px;
-                Text { text: "BACKEND"; color: #8bd5ca; font-size: 11px; font-weight: 800; }
-                Text { text: root.backend-status; color: #e7b66d; wrap: word-wrap; }
+                spacing: 9px;
+                Text { text: "BACKEND"; color: #f2ad5c; font-size: 10px; font-weight: 800; }
+                Text { text: root.backend-status; color: #e7b66d; font-size: 12px; wrap: word-wrap; }
                 Rectangle { height: 1px; background: #2a3948; }
-                Text { text: "MÍDIA"; color: #8bd5ca; font-size: 11px; font-weight: 800; }
-                Text { text: root.rom-path == "" ? "Nenhuma ROM selecionada" : root.rom-path; color: #edf3f8; wrap: word-wrap; }
+                Text { text: "MÍDIA SELECIONADA"; color: #f2ad5c; font-size: 10px; font-weight: 800; }
+                Text { text: root.rom-path == "" ? "Nenhuma" : root.rom-path; color: #edf3f8; font-size: 11px; wrap: word-wrap; }
                 Rectangle { height: 1px; background: #2a3948; }
-                Text { text: "ENTRADA"; color: #8bd5ca; font-size: 11px; font-weight: 800; }
-                Text { text: root.input-status; color: #edf3f8; wrap: word-wrap; }
+                Text { text: "ENTRADA"; color: #f2ad5c; font-size: 10px; font-weight: 800; }
+                Text { text: root.input-status; color: #edf3f8; font-size: 11px; wrap: word-wrap; }
+                Rectangle { height: 1px; background: #2a3948; }
+                Text { text: "LIMITES"; color: #f2ad5c; font-size: 10px; font-weight: 800; }
+                Text { text: "O runtime ainda não publica estado de CPU, VDP, PSG, áudio ou frames. Nenhum log, trace ou telemetria é gravado por esta tela."; color: #a8b7c5; font-size: 11px; wrap: word-wrap; }
             }
         }
     }

@@ -18,11 +18,11 @@ export component VideoSurface inherits Rectangle {
     if !root.has-frame: VerticalLayout {
         alignment: center;
         padding: 24px;
-        spacing: 10px;
-        Text { text: "SUN V2"; color: #83a0ba; font-size: 13px; font-weight: 800; horizontal-alignment: center; }
-        Text { text: "Superfície de vídeo"; color: #edf3f8; font-size: 22px; font-weight: 700; horizontal-alignment: center; }
-        Text { text: "Aguardando frames imutáveis do runtime SMS."; color: #8ea2b5; font-size: 11px; horizontal-alignment: center; wrap: word-wrap; }
+        spacing: 9px;
+        Text { text: "SUN"; color: #f2ad5c; font-size: 13px; font-weight: 800; horizontal-alignment: center; }
+        Text { text: "Área de apresentação"; color: #edf3f8; font-size: 21px; font-weight: 700; horizontal-alignment: center; }
+        Text { text: "Nenhum quadro foi publicado pelo runtime SMS."; color: #8ea2b5; font-size: 11px; horizontal-alignment: center; wrap: word-wrap; }
         Rectangle { height: 1px; width: 80%; background: #263646; }
-        Text { text: "Proporção selecionada: " + root.aspect-ratio; color: #71869a; font-size: 11px; horizontal-alignment: center; }
+        Text { text: "A proporção de exibição é " + root.aspect-ratio + "."; color: #71869a; font-size: 10px; horizontal-alignment: center; }
     }
 }

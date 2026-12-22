@@ -1,6 +1,8 @@
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CommandId {
     OpenMedia,
+    OpenRecent(String),
+    ClearMedia,
     Quit,
     CloseMenu,
     SelectSms1,
@@ -24,8 +26,13 @@ pub enum CommandId {
 
 impl CommandId {
     pub fn parse(value: &str) -> Option<Self> {
+        if let Some(path) = value.strip_prefix("media.open-recent:") {
+            return (!path.is_empty()).then(|| Self::OpenRecent(path.to_owned()));
+        }
+
         Some(match value {
             "media.open" => Self::OpenMedia,
+            "media.clear" => Self::ClearMedia,
             "app.quit" => Self::Quit,
             "menu.close" => Self::CloseMenu,
             "system.sms1" => Self::SelectSms1,
@@ -57,11 +64,22 @@ mod tests {
     #[test]
     fn command_ids_are_stable_and_unknown_commands_fail_closed() {
         assert_eq!(CommandId::parse("media.open"), Some(CommandId::OpenMedia));
+        assert_eq!(CommandId::parse("media.clear"), Some(CommandId::ClearMedia));
         assert_eq!(
             CommandId::parse("session.step-frame"),
             Some(CommandId::StepFrame)
         );
         assert_eq!(CommandId::parse("system.sg1000"), None);
         assert_eq!(CommandId::parse("unknown"), None);
+    }
+
+    #[test]
+    fn recent_media_command_preserves_windows_paths_and_rejects_empty_paths() {
+        let path = r"C:\Jogos\Superação.sms";
+        assert_eq!(
+            CommandId::parse(&format!("media.open-recent:{path}")),
+            Some(CommandId::OpenRecent(path.to_owned()))
+        );
+        assert_eq!(CommandId::parse("media.open-recent:"), None);
     }
 }

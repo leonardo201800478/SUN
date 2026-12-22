@@ -4,28 +4,30 @@ export component TransportBar inherits Rectangle {
     in property <bool> session-ready: false;
     callback command-requested(string);
 
-    height: 58px;
-    background: #151f2b;
+    height: 56px;
+    background: #111a24;
     border-radius: 10px;
     border-width: 1px;
-    border-color: #253342;
+    border-color: #293949;
 
     HorizontalLayout {
-        padding: 10px;
-        spacing: 8px;
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 7px;
         alignment: center;
-        Text { text: "SESSÃO"; color: #7f93a8; font-size: 10px; font-weight: 700; vertical-alignment: center; }
-        Button { text: "▶ Iniciar"; enabled: root.session-ready; clicked => { root.command-requested("session.start"); } }
-        Button { text: "Ⅱ Pausar"; enabled: root.session-ready; clicked => { root.command-requested("session.pause"); } }
-        Button { text: "■ Parar"; enabled: root.session-ready; clicked => { root.command-requested("session.stop"); } }
-        Button { text: "↻ Reset"; enabled: root.session-ready; clicked => { root.command-requested("session.reset"); } }
-        Button { text: "▸| Avançar quadro"; enabled: root.session-ready; clicked => { root.command-requested("session.step-frame"); } }
+        Text { text: "SESSÃO"; color: #8195a9; font-size: 10px; font-weight: 800; vertical-alignment: center; }
+        Button { text: "▶  Iniciar"; enabled: root.session-ready; clicked => { root.command-requested("session.start"); } }
+        Button { text: "Ⅱ  Pausar"; enabled: root.session-ready; clicked => { root.command-requested("session.pause"); } }
+        Button { text: "■  Parar"; enabled: root.session-ready; clicked => { root.command-requested("session.stop"); } }
+        Button { text: "↻  Reset"; enabled: root.session-ready; clicked => { root.command-requested("session.reset"); } }
+        Button { text: "▸|  Quadro"; enabled: root.session-ready; clicked => { root.command-requested("session.step-frame"); } }
         Rectangle { horizontal-stretch: 1; }
+        Rectangle { width: 7px; height: 7px; border-radius: 4px; background: root.session-ready ? #78d7bd : #e7b66d; }
         Text {
-            text: root.session-ready ? "BACKEND PRONTO" : "BACKEND NÃO CONECTADO";
-            color: root.session-ready ? #8bd5ca : #e7b66d;
-            font-size: 10px;
-            font-weight: 700;
+            text: root.session-ready ? "RUNTIME PRONTO" : "SEM RUNTIME SMS · TRANSPORTE BLOQUEADO";
+            color: root.session-ready ? #78d7bd : #e7b66d;
+            font-size: 9px;
+            font-weight: 800;
             vertical-alignment: center;
         }
     }
