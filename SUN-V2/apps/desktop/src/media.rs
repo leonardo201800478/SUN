@@ -123,9 +123,6 @@ mod tests {
     fn inspect_rom_reports_missing_files() {
         let path = unique_temp_path("sms");
 
-        assert!(matches!(
-            inspect_rom(&path),
-            Err(MediaError::Metadata(_))
-        ));
+        assert!(matches!(inspect_rom(&path), Err(MediaError::Metadata(_))));
     }
 }
