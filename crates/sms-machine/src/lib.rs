@@ -270,6 +270,7 @@ pub struct SmsMachine {
     pending_wait_sample: Option<WaitSampleInput>,
     wait_sample_cursor: Option<WaitSampleCursor>,
     vdp_raster_cursor: Option<SmsVdpRasterCursor>,
+    last_vdp_boundary_at: Option<MachineTime>,
     #[cfg(test)]
     io_commit_authorization: Option<IoCommitAuthorization>,
 }
@@ -331,6 +332,7 @@ impl SmsMachine {
             pending_wait_sample: None,
             wait_sample_cursor: None,
             vdp_raster_cursor: None,
+            last_vdp_boundary_at: None,
             #[cfg(test)]
             io_commit_authorization: None,
         }
