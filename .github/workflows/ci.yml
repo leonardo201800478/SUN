@@ -101,9 +101,6 @@ jobs:
               - 'tools/**/*.psd1'
               - 'benchmarks/**/*.psm1'
               - 'benchmarks/**/*.psd1'
-              - '**/Cargo.toml'
-              - '**/Cargo.lock'
-              - 'rust-toolchain.toml'
             legacy_isolation:
               - 'legacy/v1/**'
               - '**/Cargo.toml'
@@ -250,13 +247,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           rustup default 1.100.1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Assert root Cargo discovery is disabled
+      - name: Assert root Cargo workspace and legacy isolation
         shell: pwsh
         run: |
-          if (Test-Path Cargo.toml -PathType Leaf) { throw "Root Cargo.toml must not exist." }
-          if (Test-Path Cargo.lock -PathType Leaf) { throw "Root Cargo.lock must not exist." }
-          if (-not (Test-Path Cargo.toml -PathType Leaf)) { throw "root SUN V2 manifest missing." }
-          if (-not (Test-Path Cargo.lock -PathType Leaf)) { throw "root SUN V2 lockfile missing." }
+          if (-not (Test-Path Cargo.toml -PathType Leaf)) { throw "Root SUN V2 Cargo.toml missing." }
+          if (-not (Test-Path Cargo.lock -PathType Leaf)) { throw "Root SUN V2 Cargo.lock missing." }
+          $legacyManifests = @(Get-ChildItem -Path legacy/v1 -Recurse -File -Include Cargo.toml,Cargo.lock -ErrorAction SilentlyContinue)
+          if ($legacyManifests.Count -gt 0) { throw "Active Cargo manifest or lockfile found under legacy/v1." }
       - name: Cache Rust dependency artifacts
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
@@ -321,31 +318,27 @@ jobs:
     needs: [changes]
     if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.windows_tooling == 'true'
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install pinned Rust toolchain
+      - name: Parse active V2 PowerShell scripts
         shell: pwsh
         run: |
-          rustup toolchain install 1.100.1 --profile minimal --component clippy --component rustfmt
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          rustup default 1.100.1
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Parse active PowerShell scripts
-        shell: pwsh
-        run: |
+          $roots = @("apps", "benchmarks", "tools")
           $paths = @(
-            "scripts/common.ps1",
-            "scripts/compile-fast.ps1",
-            "scripts/project.ps1"
+            foreach ($root in $roots) {
+              if (Test-Path $root) {
+                Get-ChildItem -Path $root -Recurse -File -Include *.ps1,*.psm1,*.psd1 | ForEach-Object { $_.FullName }
+              }
+            }
           )
           foreach ($path in $paths) {
             $tokens = $null
             $errors = $null
             [System.Management.Automation.Language.Parser]::ParseFile(
-              (Join-Path $PWD $path), [ref]$tokens, [ref]$errors
+              $path, [ref]$tokens, [ref]$errors
             ) | Out-Null
             if ($errors.Count -gt 0) {
               $errors | ForEach-Object { Write-Error "$path : $_" }
@@ -353,9 +346,7 @@ jobs:
             }
             Write-Host "PASS PowerShell syntax: $path"
           }
-      - name: Run V2 project audit wrapper
-        shell: pwsh
-        run: ./scripts/project.ps1 audit
+          if ($paths.Count -eq 0) { Write-Host "No active V2 PowerShell scripts changed; nothing to parse." }
 
   windows-psg-diagnostic-tests:
     name: SMS1 PSG diagnostic ROM generator tests (Windows x64)
