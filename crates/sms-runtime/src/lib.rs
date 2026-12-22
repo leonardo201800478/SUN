@@ -1,14 +1,14 @@
 #![forbid(unsafe_code)]
 
-mod media;
-pub use media::{SmsRuntimeMedia, SmsRuntimeMediaError};
-
 //! Headless SMS runtime shell for SUN V2.
 //!
 //! This crate owns the coarse-grained runtime session around the V2 machine.
 //! It does not create raster timestamps, clock domains, reset state, bus
 //! permissions, or host presentation. The caller supplies already-converted
 //! CHRONOS line boundaries from an accepted profile/runtime source.
+
+mod media;
+pub use media::{SmsRuntimeMedia, SmsRuntimeMediaError};
 
 use sun_chronos_coordinator::AdvanceConstraints;
 use sun_chronos_time::MachineTime;
