@@ -594,7 +594,7 @@ mod frame_assembly_tests {
 
         for line in 0..192 {
             let completed = assembler
-                .accept_dispatched_line(boundary(12, line), scanline(line as u8))
+                .accept_dispatched_line(boundary(12, line), scanline(u8::try_from(line).unwrap()))
                 .unwrap();
             if line < 191 {
                 assert!(completed.is_none());
