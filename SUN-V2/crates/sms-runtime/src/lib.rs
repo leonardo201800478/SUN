@@ -556,16 +556,10 @@ impl SmsRuntimeFrameAssembler {
         }
     }
 
-    /// Accept one already-rendered scanline after its exact CHRONOS dispatch.
-    ///
-    /// Returns no frame while incomplete and a completed frame exactly when
-    /// lines 0..191 have been accepted in order. Validation occurs before
-    /// mutation, so rejected or out-of-order lines cannot corrupt partial state.
-    pub fn accept_dispatched_line(
-        &mut self,
+    fn validate_boundary(
+        &self,
         boundary: SmsVdpLineBoundary,
-        scanline: VdpRgbScanline,
-    ) -> Result<Option<SmsRuntimeFrame>, SmsRuntimeFrameAssemblyError> {
+    ) -> Result<u64, SmsRuntimeFrameAssemblyError> {
         let identity = boundary.identity();
         if (identity.owner, identity.id, identity.generation) != self.temporal_identity {
             return Err(SmsRuntimeFrameAssemblyError::TemporalIdentityMismatch);
@@ -585,7 +579,20 @@ impl SmsRuntimeFrameAssembler {
                 actual_scanline,
             });
         }
+        Ok(expected_frame)
+    }
 
+    /// Accept one already-rendered scanline after its exact CHRONOS dispatch.
+    ///
+    /// This is private so external callers cannot forge a dispatched line.
+    /// Production input flows through SmsRuntime::run_to_line_boundary_render_and_assemble.
+    /// Validation occurs before mutation, so rejected lines cannot corrupt partial state.
+    fn accept_dispatched_line(
+        &mut self,
+        boundary: SmsVdpLineBoundary,
+        scanline: VdpRgbScanline,
+    ) -> Result<Option<SmsRuntimeFrame>, SmsRuntimeFrameAssemblyError> {
+        let expected_frame = self.validate_boundary(boundary)?;
         self.scanlines.push(scanline);
         if self.scanlines.len() < VDP_MODE4_STATIC_FRAME_LINES {
             self.next_scanline_index += 1;
@@ -793,6 +800,11 @@ impl SmsRuntime {
     where
         F: FnMut(Z80Action) -> Option<WaitSampleInput>,
     {
+        // Reject stale or out-of-order boundaries before advancing the machine.
+        assembler
+            .validate_boundary(boundary)
+            .map_err(SmsRuntimeFrameStepError::Assembly)?;
+
         match self
             .run_to_line_boundary_and_render_rgb8(
                 boundary,
