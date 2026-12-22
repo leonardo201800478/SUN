@@ -1,5 +1,7 @@
 ## Estado confirmado — 21/12/2026 (snapshot após PR #1954, antes da sincronização documental #1955)
 
+> **Nota de migração de caminhos (22/12/2026):** este arquivo é um histórico operacional cronológico. Referências `SUN-V2/...` dentro de entradas datadas descrevem a localização que existia quando cada evento foi registrado; após a reorganização, os mesmos conteúdos ativos estão nos caminhos equivalentes a partir da raiz do repositório. Essas referências históricas não são instruções para usar o diretório removido `SUN-V2/`.
+
 Main HEAD no snapshot após PR #1954: `1575bd16118a9fd7e814f677a8241f120de74c54`. PR #1955 foi documental e está integrada no SHA base atual `404971dbabf006d7c77c38125fb1add0cce68c12`.
 Runtime baseline: `ce683394acbb908a0e53d7742a6b01200a915e58`.
 
