@@ -464,6 +464,46 @@ mod tests {
         assert_eq!(assembler.next_position(), Some((0, 1)));
         assert_eq!(runtime.raster_cursor().unwrap().next_position(), (0, 1));
     }
+
+    #[test]
+    fn out_of_order_frame_boundary_is_rejected_before_machine_advance() {
+        let identity = TemporalIdentity {
+            owner: 41,
+            id: 7,
+            generation: 2,
+        };
+        let cursor =
+            SmsVdpRasterCursor::new(identity, VdpRegion::Ntsc, DisplayHeight::Lines192, 0, 0)
+                .unwrap();
+        let mut runtime = SmsRuntime::new(synthetic_machine(), cursor).unwrap();
+        let first = SmsVdpLineBoundary::new(identity, MachineTime::ZERO, 0, 0).unwrap();
+        let wrong = SmsVdpLineBoundary::new(identity, MachineTime::ZERO, 0, 1).unwrap();
+        let mut assembler = SmsRuntimeFrameAssembler::new(first).unwrap();
+
+        let result = runtime.run_to_line_boundary_render_and_assemble(
+            &mut assembler,
+            wrong,
+            MachineTime::ZERO,
+            8,
+            0,
+            |_| None,
+        );
+
+        assert!(matches!(
+            result,
+            Err(SmsRuntimeFrameStepError::Assembly(
+                SmsRuntimeFrameAssemblyError::OutOfOrderBoundary {
+                    expected_frame: 0,
+                    expected_scanline: 0,
+                    actual_frame: 0,
+                    actual_scanline: 1,
+                }
+            ))
+        ));
+        assert_eq!(assembler.collected_scanlines(), 0);
+        assert_eq!(assembler.next_position(), Some((0, 0)));
+        assert_eq!(runtime.raster_cursor().unwrap().next_position(), (0, 0));
+    }
 }
 
 /// A completed 192-line SMS1 Mode 4 frame assembled from dispatched scanlines.
