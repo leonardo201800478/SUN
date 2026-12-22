@@ -604,7 +604,7 @@ impl SmsRuntimeFrameAssembler {
 
         self.scanlines.push(scanline);
         if self.scanlines.len() < VDP_MODE4_STATIC_FRAME_LINES {
-            self.next_scanline_index = self.scanlines.len() as u16;
+            self.next_scanline_index += 1;
             return Ok(None);
         }
 
