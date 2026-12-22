@@ -353,7 +353,8 @@ impl SmsPsg {
             .ok_or(PsgError::ArithmeticOverflow)?;
         let internal_ticks = total / u128::from(INPUT_CLOCK_DIVIDER);
         let divider_phase_after = (total % u128::from(INPUT_CLOCK_DIVIDER)) as u8;
-        let required = usize::try_from(internal_ticks).map_err(|_| PsgError::OutputCountOverflow)?;
+        let required =
+            usize::try_from(internal_ticks).map_err(|_| PsgError::OutputCountOverflow)?;
         if output.len() < required {
             return Err(PsgError::OutputBufferTooSmall {
                 required,
@@ -686,9 +687,12 @@ mod tests {
         }; 4];
         let mut chunked_output = bulk_output;
 
-        bulk.advance_input_clocks_into(64, &mut bulk_output).unwrap();
+        bulk.advance_input_clocks_into(64, &mut bulk_output)
+            .unwrap();
         for chunk in chunked_output.iter_mut() {
-            chunked.advance_input_clocks_into(16, core::slice::from_mut(chunk)).unwrap();
+            chunked
+                .advance_input_clocks_into(16, core::slice::from_mut(chunk))
+                .unwrap();
         }
 
         assert_eq!(bulk_output, chunked_output);
