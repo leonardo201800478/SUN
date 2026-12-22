@@ -1187,6 +1187,7 @@ dependencies = [
  "slotmap",
  "swash",
  "wasm-bindgen",
+ "wgpu",
  "web-sys",
 ]
 
@@ -1931,6 +1932,7 @@ dependencies = [
  "pin-weak",
  "rgb",
  "wasm-bindgen",
+ "wgpu",
  "web-sys",
 ]
 
