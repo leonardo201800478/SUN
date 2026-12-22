@@ -77,7 +77,7 @@ impl WgpuVideoOutput {
     }
 
     async fn new_async() -> Result<Self, VideoOutputError> {
-        let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor::new_without_display_handle());
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
         let adapter = instance
             .request_adapter(&wgpu::RequestAdapterOptions {
                 power_preference: wgpu::PowerPreference::HighPerformance,
