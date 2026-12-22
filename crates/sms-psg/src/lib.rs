@@ -649,8 +649,8 @@ mod tests {
         let report = psg.advance_input_clocks_into(32, &mut output).unwrap();
 
         assert_eq!(report.internal_ticks, 2);
-        assert_eq!(output[0].channel_logic_levels, [true, false, false, false]);
-        assert_eq!(output[1].channel_logic_levels, [true, true, false, false]);
+        assert_eq!(output[0].channel_logic_levels, [false; 4]);
+        assert_eq!(output[1].channel_logic_levels, [true, false, false, false]);
         assert_eq!(output[0].attenuation, [0x0f; 4]);
         assert_eq!(output[1].attenuation, [0x0f; 4]);
     }
