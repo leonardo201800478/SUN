@@ -2,7 +2,7 @@
 >
 > **Capacidade atual:** `SmsRuntime` fornece orquestração serial headless até fronteiras CHRONOS fornecidas pelo chamador; `SmsRuntimeFrameAssembler` monta 192 scanlines ativas ordenadas em fixture sintética, sem alegação de raster timing físico. `SmsRuntimeMedia` carrega bytes e identidade em buffer imutável. A GUI Slint mantém o host e a mídia, mas não cria sessão, não executa Z80 e não controla ciclos. Boot, mapper, I/O de produção, IRQ, PCM e gameplay continuam não implementados/validados.
 >
-> **Governança:** CHRONOS permanece autoridade temporal única; preservar `BlockUnresolved` e UNKNOWNs; não inferir microtiming; nenhuma gate foi promovida (G0 PASS; G1 DEFERRED; G2 PARTIAL/OPEN; G3 IN PROGRESS; G4–G7 NOT RUN). PRs #1967 e #1969 foram fechadas como supersedidas. Permanecem abertas em Draft/hold: #1958, #1961, #1932, #1929 e #1917; nenhuma está apta a merge no estado auditado. ROM/BIOS nunca versionadas.
+> **Governança:** CHRONOS permanece autoridade temporal única; preservar `BlockUnresolved` e UNKNOWNs; não inferir microtiming; nenhum gate foi promovido (G0 PASS; G1 DEFERRED; G2 PARTIAL/OPEN; G3 IN PROGRESS; G4–G7 NOT RUN). PRs #1967 e #1969 foram fechadas como supersedidas. Permanecem abertas em Draft/hold: #1958, #1961, #1932, #1929 e #1917; nenhuma está apta a merge no estado auditado. ROM/BIOS nunca versionadas.
 >
 ## Estado confirmado — 21/12/2026 (snapshot após PR #1954, antes da sincronização documental #1955)
 
