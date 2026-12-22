@@ -14,6 +14,7 @@ Aplicação desktop nativa em Rust + Slint. A GUI é somente host de apresentaç
 - Tela cheia por F11; menus, configuração, transporte e status são ocultados para dedicar toda a janela à superfície de vídeo. Esc restaura o layout normal.
 - Teclado observado pelo host: setas, Z e X; perda de foco libera todas as teclas.
 - Comandos de transporte permanecem desabilitados enquanto não houver sessão SMS executável.
+- Menu Emulação expõe iniciar, pausar, parar, reset e avanço de quadro; os comandos só são habilitados quando o host recebe uma sessão SMS executável. Inspecionar uma ROM não equivale a carregá-la ou executá-la.
 - Backend gráfico solicitado explicitamente: Vulkan via Slint/WGPU. Se a inicialização Vulkan falhar no modo padrão, tenta OpenGL. A interface mostra o renderer efetivamente selecionado.
 - Áudio, gamepads, save states, FPS e frame-time não são anunciados como disponíveis sem integração real.
 
