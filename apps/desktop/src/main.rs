@@ -12,10 +12,10 @@ use backend::BackendCapabilities;
 use commands::CommandId;
 use input::KeyboardInput;
 use media::load_rom;
-use sun_sms_runtime::SmsRuntimeMedia;
 use preferences::Preferences;
 use rfd::FileDialog;
 use slint::ComponentHandle;
+use sun_sms_runtime::SmsRuntimeMedia;
 
 slint::include_modules!();
 
@@ -200,11 +200,13 @@ fn select_media(
             window.set_has_media(true);
             let header_status = header.map_or_else(
                 || "cabeçalho TMR SEGA ausente (não conclusivo)".to_owned(),
-                |value| format!(
-                    "cabeçalho TMR SEGA em 0x{:04X}, versão {}",
-                    value.offset(),
-                    value.version()
-                ),
+                |value| {
+                    format!(
+                        "cabeçalho TMR SEGA em 0x{:04X}, versão {}",
+                        value.offset(),
+                        value.version()
+                    )
+                },
             );
             window.set_status_text(
                 format!(
