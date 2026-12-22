@@ -1,6 +1,6 @@
 # SUN V2 — estado operacional — 22/12/2026
 
-**Main HEAD:** `823dbf104531502e39fb8dc4a435a22415f09400` (após PR #1966, migração do SUN V2 para a raiz).  
+**Main HEAD:** `823dbf104531502e39fb8dc4a435a22415f09400` (após PR #1966, migração do SUN V2 para a raiz).
 **Escopo deste snapshot:** reconciliação documental e disposição de desempenho PSG. Não altera gates, runtime ou contratos de hardware.
 
 ## PSG — disposição consolidada
