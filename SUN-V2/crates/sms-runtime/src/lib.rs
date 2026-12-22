@@ -679,3 +679,94 @@ mod frame_assembly_tests {
         );
     }
 }
+
+
+/// Result of one CHRONOS boundary step integrated with incremental frame assembly.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SmsRuntimeFrameStepOutcome {
+    StoppedBeforeBoundary {
+        boundary: SmsVdpBoundaryRunOutcome,
+        collected_scanlines: usize,
+    },
+    FrameIncomplete {
+        boundary: SmsVdpBoundaryRunOutcome,
+        collected_scanlines: usize,
+    },
+    FrameComplete {
+        boundary: SmsVdpBoundaryRunOutcome,
+        frame: SmsRuntimeFrame,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SmsRuntimeFrameStepError {
+    Line(SmsRuntimeLineError),
+    Assembly(SmsRuntimeFrameAssemblyError),
+}
+
+impl core::fmt::Display for SmsRuntimeFrameStepError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+
+impl std::error::Error for SmsRuntimeFrameStepError {}
+
+impl SmsRuntime {
+    /// Advance to one supplied CHRONOS boundary, render its active scanline,
+    /// and feed that line into the incremental frame assembler.
+    ///
+    /// A stop before the boundary leaves the assembler untouched. A completed
+    /// frame is returned only after all 192 active lines have been dispatched
+    /// and accepted in order. The caller remains responsible for supplying
+    /// every boundary, including vertical-blank boundaries through the normal
+    /// non-rendering path. No raster schedule or host publication is created.
+    pub fn run_to_line_boundary_render_and_assemble<F>(
+        &mut self,
+        assembler: &mut SmsRuntimeFrameAssembler,
+        boundary: SmsVdpLineBoundary,
+        safe_horizon: MachineTime,
+        max_tstates: u64,
+        latched_vertical_scroll: u8,
+        wait_sample_provider: F,
+    ) -> Result<SmsRuntimeFrameStepOutcome, SmsRuntimeFrameStepError>
+    where
+        F: FnMut(Z80Action) -> Option<WaitSampleInput>,
+    {
+        match self
+            .run_to_line_boundary_and_render_rgb8(
+                boundary,
+                safe_horizon,
+                max_tstates,
+                latched_vertical_scroll,
+                wait_sample_provider,
+            )
+            .map_err(SmsRuntimeFrameStepError::Line)?
+        {
+            SmsRuntimeLineOutcome::StoppedBeforeBoundary { boundary } => {
+                Ok(SmsRuntimeFrameStepOutcome::StoppedBeforeBoundary {
+                    boundary,
+                    collected_scanlines: assembler.collected_scanlines(),
+                })
+            }
+            SmsRuntimeLineOutcome::Dispatched {
+                boundary: run,
+                scanline,
+            } => {
+                match assembler
+                    .accept_dispatched_line(boundary, scanline)
+                    .map_err(SmsRuntimeFrameStepError::Assembly)?
+                {
+                    Some(frame) => Ok(SmsRuntimeFrameStepOutcome::FrameComplete {
+                        boundary: run,
+                        frame,
+                    }),
+                    None => Ok(SmsRuntimeFrameStepOutcome::FrameIncomplete {
+                        boundary: run,
+                        collected_scanlines: assembler.collected_scanlines(),
+                    }),
+                }
+            }
+        }
+    }
+}
