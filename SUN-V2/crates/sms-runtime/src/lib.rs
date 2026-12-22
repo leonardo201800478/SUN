@@ -384,7 +384,7 @@ mod tests {
         assert!(matches!(
             result,
             Err(SmsRuntimeLineError::RenderAfterDispatch {
-                boundary: SmsVdpBoundaryRunOutcome::Dispatched { .. },
+                boundary: sun_sms_machine::SmsVdpBoundaryRunOutcome::Dispatched { .. },
                 error: VdpRenderError::BlockUnresolved(
                     sun_sms_vdp::VdpRenderBlockReason::UnsupportedDisplayHeight
                 )
