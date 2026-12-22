@@ -129,7 +129,7 @@ fn assembles_192_active_lines_across_monotonic_synthetic_chronos_boundaries() {
     assert_eq!(runtime.current_time(), MachineTime::from_ticks(191 * 8));
     assert_eq!(
         runtime.machine().psg().input_divider_phase(),
-        (191 * 8) % 16
+        (191_u16 * 8) % 16
     );
 }
 
