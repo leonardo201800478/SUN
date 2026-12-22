@@ -68,8 +68,12 @@ pub struct MixGains {
 impl MixGains {
     /// Validates finite, non-negative gain values.
     pub fn new(psg: f32, fm: f32, master: f32) -> Result<Self, MixError> {
-        if !psg.is_finite() || !fm.is_finite() || !master.is_finite()
-            || psg < 0.0 || fm < 0.0 || master < 0.0
+        if !psg.is_finite()
+            || !fm.is_finite()
+            || !master.is_finite()
+            || psg < 0.0
+            || fm < 0.0
+            || master < 0.0
         {
             return Err(MixError::InvalidGain);
         }
@@ -77,13 +81,19 @@ impl MixGains {
     }
 
     /// Returns the PSG source gain.
-    pub const fn psg(self) -> f32 { self.psg }
+    pub const fn psg(self) -> f32 {
+        self.psg
+    }
 
     /// Returns the FM source gain.
-    pub const fn fm(self) -> f32 { self.fm }
+    pub const fn fm(self) -> f32 {
+        self.fm
+    }
 
     /// Returns the final master gain.
-    pub const fn master(self) -> f32 { self.master }
+    pub const fn master(self) -> f32 {
+        self.master
+    }
 }
 
 /// Errors returned by source alignment and mixing.
@@ -105,11 +115,20 @@ impl fmt::Display for MixError {
             Self::NoSources => write!(f, "at least one audio source is required"),
             Self::InvalidSampleRate => write!(f, "audio sample rate must be non-zero"),
             Self::InvalidGain => write!(f, "mix gains must be finite and non-negative"),
-            Self::TimelineMismatch => write!(f, "audio source blocks do not share one timeline"),
-            Self::SampleCountMismatch => write!(f, "audio source blocks have different lengths"),
-            Self::OutputLengthMismatch => write!(f, "output length does not match source block length"),
+            Self::TimelineMismatch => {
+                write!(f, "audio source blocks do not share one timeline")
+            }
+            Self::SampleCountMismatch => {
+                write!(f, "audio source blocks have different lengths")
+            }
+            Self::OutputLengthMismatch => {
+                write!(f, "output length does not match source block length")
+            }
             Self::NonFiniteInput { source, index } => {
-                write!(f, "{source:?} source contains a non-finite sample at index {index}")
+                write!(
+                    f,
+                    "{source:?} source contains a non-finite sample at index {index}"
+                )
             }
             Self::NonFiniteOutput { index } => {
                 write!(f, "mixed output is non-finite at index {index}")
@@ -133,7 +152,9 @@ pub struct MixReport {
     pub start_frame: u64,
     pub sample_rate_hz: u32,
     pub frames: usize,
+    /// Peak absolute PSG input before its configured gain.
     pub psg_peak: f32,
+    /// Peak absolute FM input before its configured gain.
     pub fm_peak: f32,
     pub mixed_peak: f32,
     pub mixed_rms: f32,
@@ -155,15 +176,21 @@ pub fn mix_aligned_mono_into(
     gains: MixGains,
     output: &mut [f32],
 ) -> Result<MixReport, MixError> {
-    if !gains.psg.is_finite() || !gains.fm.is_finite() || !gains.master.is_finite()
-        || gains.psg < 0.0 || gains.fm < 0.0 || gains.master < 0.0
+    if !gains.psg.is_finite()
+        || !gains.fm.is_finite()
+        || !gains.master.is_finite()
+        || gains.psg < 0.0
+        || gains.fm < 0.0
+        || gains.master < 0.0
     {
         return Err(MixError::InvalidGain);
     }
+
     let reference = psg.or(fm).ok_or(MixError::NoSources)?;
     if output.len() != reference.samples.len() {
         return Err(MixError::OutputLengthMismatch);
     }
+
     if let Some(other) = fm {
         if other.start_frame != reference.start_frame
             || other.sample_rate_hz != reference.sample_rate_hz
@@ -174,6 +201,7 @@ pub fn mix_aligned_mono_into(
             return Err(MixError::SampleCountMismatch);
         }
     }
+
     if let Some(source) = psg {
         if source.start_frame != reference.start_frame
             || source.sample_rate_hz != reference.sample_rate_hz
@@ -191,27 +219,35 @@ pub fn mix_aligned_mono_into(
     let mut sum_squares = 0.0_f64;
 
     // Preflight ensures no partial output mutation on invalid input/overflow.
-    for index in 0..output.len() {
+    for (index, _) in output.iter().enumerate() {
         let psg_sample = if let Some(source) = psg {
             let sample = source.samples[index];
             if !sample.is_finite() {
-                return Err(MixError::NonFiniteInput { source: Source::Psg, index });
+                return Err(MixError::NonFiniteInput {
+                    source: Source::Psg,
+                    index,
+                });
             }
             psg_peak = psg_peak.max(sample.abs());
             sample * gains.psg
         } else {
             0.0
         };
+
         let fm_sample = if let Some(source) = fm {
             let sample = source.samples[index];
             if !sample.is_finite() {
-                return Err(MixError::NonFiniteInput { source: Source::Fm, index });
+                return Err(MixError::NonFiniteInput {
+                    source: Source::Fm,
+                    index,
+                });
             }
             fm_peak = fm_peak.max(sample.abs());
             sample * gains.fm
         } else {
             0.0
         };
+
         let mixed = (psg_sample + fm_sample) * gains.master;
         if !mixed.is_finite() {
             return Err(MixError::NonFiniteOutput { index });
@@ -256,13 +292,8 @@ mod tests {
         let gains = MixGains::new(0.5, 2.0, 0.25).unwrap();
         let mut output = [99.0; 4];
 
-        let report = mix_aligned_mono_into(
-            Some(psg_block),
-            Some(fm_block),
-            gains,
-            &mut output,
-        )
-        .unwrap();
+        let report =
+            mix_aligned_mono_into(Some(psg_block), Some(fm_block), gains, &mut output).unwrap();
 
         assert_eq!(output, [0.28125, 0.0, -0.125, 0.09375]);
         assert_eq!(report.start_frame, 120);
@@ -343,7 +374,13 @@ mod tests {
             MixGains::new(1.0, 0.0, 1.0).unwrap(),
             &mut output,
         );
-        assert_eq!(result, Err(MixError::NonFiniteInput { source: Source::Psg, index: 1 }));
+        assert_eq!(
+            result,
+            Err(MixError::NonFiniteInput {
+                source: Source::Psg,
+                index: 1
+            })
+        );
         assert_eq!(output, [3.0, 4.0]);
     }
 
@@ -360,5 +397,19 @@ mod tests {
         .unwrap();
         assert_eq!(report.frames, 0);
         assert_eq!(report.mixed_rms, 0.0);
+    }
+
+    #[test]
+    fn rejects_gain_overflow_without_mutating_output() {
+        let psg = AudioBlock::new(0, 48_000, &[2.0]).unwrap();
+        let mut output = [7.0];
+        let result = mix_aligned_mono_into(
+            Some(psg),
+            None,
+            MixGains::new(f32::MAX, 0.0, 1.0).unwrap(),
+            &mut output,
+        );
+        assert_eq!(result, Err(MixError::NonFiniteOutput { index: 0 }));
+        assert_eq!(output, [7.0]);
     }
 }
