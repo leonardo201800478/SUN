@@ -18,6 +18,30 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  lockfile-bootstrap:
+    name: Generate exact workspace lockfile for dependency port
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Install pinned Rust toolchain
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal
+          rustup default 1.100.1
+      - name: Resolve exact workspace dependency graph
+        run: cargo metadata --manifest-path Cargo.toml --format-version 1 > /dev/null
+      - name: Upload resolved Cargo.lock
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: resolved-cargo-lock-${{ github.sha }}
+          path: Cargo.lock
+          if-no-files-found: error
+          retention-days: 1
+
   changes:
     name: V2 change impact classification
     runs-on: ubuntu-latest
