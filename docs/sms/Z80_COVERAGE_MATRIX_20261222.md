@@ -1,0 +1,153 @@
+# Matriz de cobertura do núcleo Z80 — fixture de workload (P0.1)
+
+Data: 2026-12-22 · Branch: `feat/z80-workload-fixture-matrix-20261222`
+Fixture: `crates/z80-core/tests/workload_fixture.rs`
+Origem do backlog: `docs/architecture/AUDIT_Z80_PSG_VDP_20261222.md` (item P0.1)
+
+## 1. O que esta matriz prova — e o que não prova
+
+**OBSERVATION (execução observada neste harness):** para cada um dos 256 bytes
+base e dos 256 segundos bytes ED, o núcleo público `sun-z80-core` foi dirigido
+T-state a T-state contra RAM sintética e classificado em exatamente uma de três
+classes:
+
+- `Implemented` — a instrução concluiu e atingiu a fronteira
+  (`acknowledge_instruction_boundary`) com os operandos do fixture;
+- `Unsupported` — o núcleo rejeitou explicitamente com
+  `Z80Error::UnsupportedOpcode` (falha explícita, nunca travamento silencioso);
+- `OtherError` — qualquer outro erro. **Resultado observado: nenhum opcode**
+  caiu nesta classe nas duas tabelas.
+
+**Limites do harness (FACT sobre o método):**
+
+- Uma instrução por sonda, operandos `0x00` (programa
+  `[opcode, 00, 00, 00, 00, 00, 00, 00]` em `0x8000`; ED:
+  `[ED, segundo_byte, 00, 00]`). Instruções condicionais foram exercitadas com
+  flags zerados: o caminho tomado/não-tomado observado é apenas um dos dois.
+- Registradores iniciais da sonda: `SP=0xDFF0`, `HL=0x9000`, `BC=0x00BF`,
+  `DE=0x4000`, `A=0x5A`, demais zero (flags zerados).
+- Nenhum WAIT externo afirmado; sem IRQ/NMI; sem CHRONOS; sem ROM comercial;
+  RAM de 64 KiB sintética. A identidade da CPU do fixture é `(owner=1,
+  generation=1)` via `new_with_identity`, a mesma dos testes internos de I/O.
+- Prefixos `CB`/`DD`/`FD` foram sondados como bytes base: nenhum conclui como
+  instrução base (todos `Unsupported`). HALT (`0x76`) é `UnsupportedOpcode`
+  explícito — comportamento já coberto pelo teste interno
+  `unsupported_opcode_faults_explicitly_after_m1`.
+- "Implemented" **não** significa correção semântica completa, timing de SMS,
+  nem aprovação em ZEXDOC/ZEXALL (pré-requisitos semânticos ainda não cumpridos,
+  conforme as instruções permanentes). Esta matriz é um inventário de
+  existência de caminho de execução e de falha explícita — não um atestado de
+  fidelidade de hardware.
+
+## 2. Resumo quantitativo
+
+| Tabela | Implemented | Unsupported | OtherError | Total |
+|---|---:|---:|---:|---:|
+| Base (1 byte) | 212 | 44 | 0 | 256 |
+| ED (2º byte) | 7 | 249 | 0 | 256 |
+
+ED implementado: somente `OUT (C),r` — `41 49 51 59 61 69 79`
+(correspondentes a B, C, D, E, H, L, A).
+
+## 3. Tabela base (256 bytes)
+
+`SIM` = concluiu no harness · `—` = `UnsupportedOpcode` explícito.
+Linhas = nibble alto, colunas = nibble baixo.
+
+| | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | A | B | C | D | E | F |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| **0** | SIM | SIM | SIM | SIM | SIM | SIM | SIM | — | — | SIM | SIM | SIM | SIM | SIM | SIM | — |
+| **1** | SIM | SIM | SIM | SIM | SIM | SIM | SIM | — | SIM | SIM | SIM | SIM | SIM | SIM | SIM | — |
+| **2** | SIM | SIM | SIM | SIM | SIM | SIM | SIM | — | SIM | SIM | SIM | SIM | SIM | SIM | SIM | — |
+| **3** | SIM | SIM | SIM | SIM | SIM | SIM | SIM | — | SIM | SIM | SIM | SIM | SIM | SIM | SIM | — |
+| **4** | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM |
+| **5** | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM |
+| **6** | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM |
+| **7** | SIM | SIM | SIM | SIM | SIM | SIM | — | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM |
+| **8** | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM |
+| **9** | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM |
+| **A** | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM |
+| **B** | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM | SIM |
+| **C** | — | SIM | SIM | SIM | — | SIM | SIM | — | — | SIM | SIM | — | — | SIM | SIM | — |
+| **D** | — | SIM | SIM | SIM | — | SIM | SIM | — | — | — | SIM | SIM | — | — | SIM | — |
+| **E** | — | SIM | SIM | — | — | SIM | SIM | — | — | SIM | SIM | — | — | — | SIM | — |
+| **F** | — | SIM | SIM | — | — | SIM | SIM | — | — | — | SIM | — | — | — | SIM | — |
+
+Bytes base explicitamente não suportados (44):
+`07 08 0F 17 1F 27 2F 37 3F 76 C0 C4 C7 C8 CB CC CF D0 D4 D7 D8 D9 DC DD DF E0 E3 E4 E7 E8 EB EC ED EF F0 F3 F4 F7 F8 F9 FB FC FD FF`
+
+## 4. Tabela ED (segundo byte, 256 valores)
+
+| | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | A | B | C | D | E | F |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| **0** | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
+| **1** | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
+| **2** | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
+| **3** | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
+| **4** | — | SIM | — | — | — | — | — | — | — | SIM | — | — | — | — | — | — |
+| **5** | — | SIM | — | — | — | — | — | — | — | SIM | — | — | — | — | — | — |
+| **6** | — | SIM | — | — | — | — | — | — | — | SIM | — | — | — | — | — | — |
+| **7** | — | — | — | — | — | — | — | — | — | SIM | — | — | — | — | — | — |
+| **8** | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
+| **9** | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
+| **A** | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
+| **B** | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
+| **C** | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
+| **D** | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
+| **E** | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
+| **F** | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
+
+Bytes ED explicitamente não suportados (249): todos exceto
+`41 49 51 59 61 69 79`.
+
+## 5. Workload sintético SMS-like
+
+Programa de boot-like sem ROM/BIOS (`BOOT_PROGRAM` no fixture): pilha,
+`OUT (0xBF),A`, limpeza de 16 bytes em `0x8000..0x8010` via loop `(HL)`,
+`CALL`/`RET`, `DJNZ`, `JP`. Resultado observado: **59 instruções concluídas**,
+estado final `SP=0xDFF0`, `HL=0x8010`, `BC=0`, `A=0`, `PC=0x0019`,
+I/O gravado `[(0x00BF, 0x00)]`, região `0x8000..0x8010` zerada.
+
+Histograma exato de opcodes do workload:
+
+| Opcode | Qtd | Instrução |
+|---|---:|---|
+| 0x31 | 1 | LD SP,nn |
+| 0x3E | 1 | LD A,n |
+| 0xD3 | 1 | OUT (n),A |
+| 0x21 | 1 | LD HL,nn |
+| 0x06 | 1 | LD B,n |
+| 0x77 | 16 | LD (HL),A |
+| 0x23 | 16 | INC HL |
+| 0x10 | 16 | DJNZ |
+| 0xCD | 1 | CALL |
+| 0x32 | 1 | LD (nn),A |
+| 0x3C | 1 | INC A |
+| 0xC9 | 1 | RET |
+| 0x3A | 1 | LD A,(nn) |
+| 0xC3 | 1 | JP |
+
+## 6. Reprodução
+
+```bash
+cargo test -p sun-z80-core --test workload_fixture -- --nocapture
+```
+
+A sonda imprime os contadores e as listas das seções 3–4 via `eprintln!`;
+qualquer divergência entre esta matriz e a saída impressa é uma regressão do
+fixture ou do núcleo e deve ser tratada como tal (não atualizar a matriz sem
+evidência de execução).
+
+## 7. Leitura para o roadmap
+
+- O subconjunto base cobre os caminhos usados pelo workload de boot sintético
+  e pela sondagem de operandos nulos; isso **não** mede cobertura de jogos
+  reais. A priorização continua guiada por jogos/testes (instruções
+  permanentes, §5), não por contagem de opcodes.
+- Lacunas explícitas de maior relevância para SMS: prefixos `CB`/`DD`/`FD`
+  inteiros, todo o ED exceto `OUT (C),r`, HALT, e os bytes base listados na
+  seção 3 (incl. `0x08`, `0xD9`, `0xE3`, `0xFB`, `0xF3`, saltos condicionais
+  por stack `C0/C8/D0/D8/E0/E8/F0/F8`, `CALL` condicionais
+  `C4/CC/D4/DC/E4/EC/F4/FC` e `RST` `C7/CF/D7/DF/E7/EF/F7/FF`).
+- Nenhuma afirmação de hardware SMS é feita por esta matriz: clocks, WAIT e
+  microtiming permanecem UNKNOWN até evidência própria (gates R1–R5).
