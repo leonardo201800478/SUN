@@ -1712,6 +1712,7 @@ dependencies = [
  "nix",
  "pkg-config",
  "raw-window-handle",
+ "wgpu",
  "xkbcommon",
 ]
 
