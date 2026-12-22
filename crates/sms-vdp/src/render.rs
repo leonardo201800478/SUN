@@ -212,7 +212,11 @@ impl SmsVdp {
                 | (((cached_pattern_planes[2] >> bit) & 1) << 2)
                 | (((cached_pattern_planes[3] >> bit) & 1) << 3);
 
-            let palette_base = if cached_name_word & 0x0800 != 0 { 16 } else { 0 };
+            let palette_base = if cached_name_word & 0x0800 != 0 {
+                16
+            } else {
+                0
+            };
             output.palette_indices[x] = palette_base + color;
             output.priority[x] = cached_name_word & 0x1000 != 0;
             output.backdrop[x] = false;
