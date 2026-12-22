@@ -677,6 +677,34 @@ mod tests {
         assert_eq!(output, [sentinel]);
     }
 
+    #[cfg(target_pointer_width = "64")]
+    #[test]
+    fn digital_output_count_overflow_leaves_state_unchanged() {
+        let mut psg = SmsPsg::new(state()).unwrap();
+        let before = psg.snapshot();
+        let mut output = [];
+
+        assert_eq!(
+            psg.advance_input_clocks_into(u128::MAX, &mut output),
+            Err(PsgError::OutputCountOverflow)
+        );
+        assert_eq!(psg.snapshot(), before);
+    }
+
+    #[test]
+    fn zero_clock_digital_output_request_is_a_noop() {
+        let mut psg = SmsPsg::new(state()).unwrap();
+        let before = psg.snapshot();
+        let mut output = [];
+
+        let report = psg.advance_input_clocks_into(0, &mut output).unwrap();
+
+        assert_eq!(report.input_clocks, 0);
+        assert_eq!(report.internal_ticks, 0);
+        assert_eq!(report.divider_phase_after, before.input_divider_phase);
+        assert_eq!(psg.snapshot(), before);
+    }
+
     #[test]
     fn digital_output_collection_preserves_divider_phase_across_chunks() {
         let mut bulk = SmsPsg::new(state()).unwrap();
