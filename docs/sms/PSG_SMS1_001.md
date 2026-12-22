@@ -217,3 +217,26 @@ Gearsystem e Mesen2 fazem catch-up do PSG antes da mutação; o método de escri
 PR #1788 implementa os sete encodings ED OUT (C),r. PR #1789 executa em teste o trecho fast-burst N02: preloads BC/DE/HL/A, seis OUTs B/D/E/H/L/A, ambos os aliases 7E/7F, payload 9F/00/9F/05/9F/0A e 12 T-states sintéticos entre inícios. Os testes confirmam ausência de mutação antes do completed-I/O-write, token de uso único, exactly-once, receipt e reversibilidade UNKNOWN.
 
 Isso fecha apenas a integração test-only da sequência aceita. Não fecha o resolver BUS-A07, decode de produção, clock PSG sob CHRONOS, edge física, outros registradores, Tone-2/noise, PCM/analógico ou gameplay. Manter `IoRead`/`IoWrite` de produção `BlockUnresolved`.
+
+
+---
+
+## Addendum de disposição — 2026-12-22
+
+### Desempenho do núcleo digital
+
+O microbenchmark Release foi repetido em [workflow #51034060259](https://github.com/leonardo201800478/SUN/actions/runs/51034060259), job `157565209741`, no SHA `75697f3b983c435a48fe22f9f622a0229f95baab`. Windows Server 2025 x64 / AMD EPYC 7763 / Rust 1.100.1. Três processos independentes, 40 amostras por cenário/processo. As medianas agregadas foram 1,611–1,757× realtime em bulk, 1,324–1,429× com chunks de 256 clocks e 401–410× com chunks de 16 clocks. Checksums permaneceram iguais entre granularidades por cenário. A chamada de 16 clocks custa aproximadamente 4.0–4.4× mais que bulk; não se deve alterar CHRONOS safe horizons para otimizar essa medição isolada.
+
+### Gearsystem — evidência comportamental, não benchmark de throughput
+
+Gearsystem 3.9.27 passou os probes comportamentais GEAR-001..004; GEAR-003 cobriu 2.048 offsets × duas cargas limpas (4.096 pares; 4.094 discriminantes). A sequência N02 12T passou 12/12 no Gearsystem e Mesen2, contra 6/12 no ares v148. GEAR-006 expôs divergência entre Gearsystem e ares sobre o avanço do LFSR em mute. Os workflows Gearsystem consultados executam smoke/probes de estado e sequência; não publicam uma medição de throughput PSG comparável ao microbenchmark do SUN. Portanto, não há base para afirmar que o PSG do SUN é mais rápido/lento que o Gearsystem a partir desses dados.
+
+### Disposição
+
+- **PASS WITH LIMITATIONS:** núcleo digital device-local `sun-sms-psg`, seus testes de estado/snapshot/chunk invariance e benchmark de desempenho do próprio núcleo.
+- **PARTIAL / BLOCKED:** PSG da máquina SMS. A evidência Gearsystem não resolve por si só a fase Tone-2/noise, o comportamento do divisor em writes/reset, fase universal de power-on, diferenças regionais nem o admission resolver BUS-A07.
+- `Tone2NoiseClockPolicy::BlockUnresolved` permanece default. `IndependentCounterObservation` continua exclusivamente experimental.
+- `IoWrite` de produção continua `BlockUnresolved`; N02 só aceita a fronteira software-visible completed-I/O-write para o fixture de volume-latch/DATA 12T, sem generalização para outros registradores/aliases/profiles.
+- Não há PCM, mixer, DSP/analógico, CPAL ou gameplay audio validado nesta disposição.
+
+Esta disposição fecha a avaliação de desempenho device-local do núcleo digital, não a issue #1509 nem a integração completa do PSG.
