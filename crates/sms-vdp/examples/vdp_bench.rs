@@ -44,7 +44,7 @@ fn mix(digest: u64, value: u8) -> u64 {
 
 fn digest_sprites(frame: &VdpSpriteScanline) -> u64 {
     let mut digest = DIGEST_OFFSET;
-    for &x in &[0usize, 1, 7, 8, 31, 63, 127, 128, 191, 223, 247, 255] {
+    for x in 0..256 {
         digest = mix(digest, frame.palette_indices[x]);
         digest = mix(digest, u8::from(frame.opaque[x]));
         digest = mix(digest, frame.sprite_indices[x]);
@@ -56,9 +56,8 @@ fn digest_sprites(frame: &VdpSpriteScanline) -> u64 {
 
 fn digest_indexed(frame: &VdpMode4StaticFrame) -> u64 {
     let mut digest = DIGEST_OFFSET;
-    for &line_index in &[0usize, 1, 7, 23, 24, 47, 95, 96, 143, 167, 190, 191] {
-        let line = &frame.scanlines()[line_index];
-        for &x in &[0usize, 1, 7, 8, 31, 63, 127, 128, 191, 223, 247, 255] {
+    for line in frame.scanlines() {
+        for x in 0..256 {
             digest = mix(digest, line.palette_indices[x]);
             digest = mix(digest, u8::from(line.backdrop[x]));
             digest = mix(digest, line.sprite_indices[x]);
@@ -72,9 +71,8 @@ fn digest_indexed(frame: &VdpMode4StaticFrame) -> u64 {
 
 fn digest_rgb8(frame: &VdpRgbStaticFrame) -> u64 {
     let mut digest = DIGEST_OFFSET;
-    for &line_index in &[0usize, 1, 7, 23, 24, 47, 95, 96, 143, 167, 190, 191] {
-        let line = &frame.scanlines()[line_index];
-        for &x in &[0usize, 1, 7, 8, 31, 63, 127, 128, 191, 223, 247, 255] {
+    for line in frame.scanlines() {
+        for x in 0..256 {
             let pixel = line.pixels[x];
             digest = mix(digest, pixel.red);
             digest = mix(digest, pixel.green);
@@ -193,62 +191,83 @@ fn make_vdp() -> SmsVdp {
     .expect("synthetic benchmark VDP state must be valid")
 }
 
-fn run_batch(vdp: &SmsVdp, mode: OutputMode, scroll: &[u8; VDP_MODE4_STATIC_FRAME_LINES]) -> u64 {
-    let mut digest = DIGEST_OFFSET;
+fn run_batch(vdp: &SmsVdp, mode: OutputMode, scroll: &[u8; VDP_MODE4_STATIC_FRAME_LINES]) {
     for _ in 0..FRAMES_PER_SAMPLE {
-        let frame_digest = match mode {
+        match mode {
             OutputMode::Sprites => {
-                let mut frame_digest = DIGEST_OFFSET;
                 for scanline in 0..VDP_MODE4_STATIC_FRAME_LINES as u16 {
                     let sprites = vdp
                         .render_sprites_scanline(scanline, DisplayHeight::Lines192)
                         .expect("benchmark sprite scanline must render");
-                    frame_digest =
-                        frame_digest.rotate_left(7) ^ digest_sprites(black_box(&sprites));
+                    black_box(sprites);
                 }
-                frame_digest
             }
             OutputMode::Indexed => {
                 let indexed = vdp
                     .render_mode4_static_frame(scroll)
                     .expect("benchmark Mode 4 frame must render");
-                digest_indexed(black_box(&indexed))
+                black_box(indexed);
             }
             OutputMode::Rgb8 => {
                 let indexed = vdp
                     .render_mode4_static_frame(scroll)
                     .expect("benchmark Mode 4 frame must render");
                 let rgb = indexed.convert_to_rgb8(vdp.cram());
-                digest_rgb8(black_box(&rgb))
+                black_box(rgb);
             }
-        };
-        digest = digest.rotate_left(9) ^ frame_digest;
+        }
     }
-    black_box(digest)
+}
+
+fn digest_frame(vdp: &SmsVdp, mode: OutputMode, scroll: &[u8; VDP_MODE4_STATIC_FRAME_LINES]) -> u64 {
+    match mode {
+        OutputMode::Sprites => {
+            let mut digest = DIGEST_OFFSET;
+            for scanline in 0..VDP_MODE4_STATIC_FRAME_LINES as u16 {
+                let sprites = vdp
+                    .render_sprites_scanline(scanline, DisplayHeight::Lines192)
+                    .expect("benchmark sprite scanline must render");
+                digest = digest.rotate_left(7) ^ digest_sprites(&sprites);
+            }
+            digest
+        }
+        OutputMode::Indexed => {
+            let indexed = vdp
+                .render_mode4_static_frame(scroll)
+                .expect("benchmark Mode 4 frame must render");
+            digest_indexed(&indexed)
+        }
+        OutputMode::Rgb8 => {
+            let indexed = vdp
+                .render_mode4_static_frame(scroll)
+                .expect("benchmark Mode 4 frame must render");
+            let rgb = indexed.convert_to_rgb8(vdp.cram());
+            digest_rgb8(&rgb)
+        }
+    }
 }
 
 fn measure(mode: OutputMode) -> Stats {
     let vdp = make_vdp();
     let scroll = [0; VDP_MODE4_STATIC_FRAME_LINES];
 
+    let expected_digest = digest_frame(&vdp, mode, &scroll);
     for _ in 0..WARMUP_RUNS {
-        black_box(run_batch(&vdp, mode, &scroll));
+        run_batch(&vdp, mode, &scroll);
     }
 
     let mut durations = Vec::with_capacity(SAMPLES);
-    let mut digests = Vec::with_capacity(SAMPLES);
     for _ in 0..SAMPLES {
         let started = Instant::now();
-        let digest = run_batch(&vdp, mode, &scroll);
+        run_batch(&vdp, mode, &scroll);
         let elapsed = started.elapsed();
         durations.push(elapsed.as_nanos() as f64 / FRAMES_PER_SAMPLE as f64);
-        digests.push(digest);
     }
 
-    let expected = digests[0];
-    assert!(
-        digests.iter().all(|&digest| digest == expected),
-        "VDP output digest changed between benchmark samples"
+    assert_eq!(
+        digest_frame(&vdp, mode, &scroll),
+        expected_digest,
+        "VDP output digest changed across benchmark samples"
     );
 
     durations.sort_by(f64::total_cmp);
@@ -257,7 +276,7 @@ fn measure(mode: OutputMode) -> Stats {
         p95_ns_per_frame: percentile(&durations, 0.95),
         p99_ns_per_frame: percentile(&durations, 0.99),
         mean_ns_per_frame: durations.iter().sum::<f64>() / durations.len() as f64,
-        digest: expected,
+        digest: expected_digest,
     }
 }
 
