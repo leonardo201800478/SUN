@@ -1,5 +1,5 @@
 # SUN V2 Contribution Policy
-**Status:** Effective 2026-12-15. Contributions to SUN V2 are governed by `SUN-V2/LICENSE` when expressly submitted and accepted under this policy.
+**Status:** Effective 2026-12-15. Contributions to SUN V2 are governed by `LICENSE` when expressly submitted and accepted under this policy.
 
 ## Before submitting
 
@@ -37,4 +37,4 @@ introducing a new dependency or vendoring third-party code.
 
 ## Applicable license
 
-Contributions expressly submitted and accepted for SUN V2 on or after 2026-12-15 are licensed under `SUN-V2/LICENSE`, subject to the contributor's rights and this policy. Submission does not transfer copyright ownership or grant the Licensor a general right to relicense the contribution. Earlier submissions and copies remain governed by the terms under which they were originally distributed. Third-party materials remain under their own licenses.
+Contributions expressly submitted and accepted for SUN V2 on or after 2026-12-15 are licensed under `LICENSE`, subject to the contributor's rights and this policy. Submission does not transfer copyright ownership or grant the Licensor a general right to relicense the contribution. Earlier submissions and copies remain governed by the terms under which they were originally distributed. Third-party materials remain under their own licenses.

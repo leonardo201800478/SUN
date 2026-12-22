@@ -4,8 +4,8 @@ on:
   pull_request:
     paths:
       - ".github/workflows/psg-gearsystem-gear005.yml"
-      - "SUN-V2/tools/psg-reference/gearsystem_noise_sequence_probe.py"
-      - "SUN-V2/tools/psg-reference/gearsystem_mcp_smoke.py"
+      - "tools/psg-reference/gearsystem_noise_sequence_probe.py"
+      - "tools/psg-reference/gearsystem_mcp_smoke.py"
   workflow_dispatch:
 
 permissions:
@@ -46,4 +46,4 @@ jobs:
           SDL_AUDIODRIVER: dummy
           SDL_VIDEODRIVER: dummy
         run: |
-          python3 -u SUN-V2/tools/psg-reference/gearsystem_noise_sequence_probe.py --binary "$GEARSYSTEM_BINARY"
+          python3 -u tools/psg-reference/gearsystem_noise_sequence_probe.py --binary "$GEARSYSTEM_BINARY"

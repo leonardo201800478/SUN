@@ -74,11 +74,14 @@ jobs:
               - '**/*.rst'
               - '**/*.txt'
             rust_workspace:
-              - 'SUN-V2/**/*.rs'
-              - 'SUN-V2/**/Cargo.toml'
-              - 'SUN-V2/Cargo.lock'
-              - 'SUN-V2/**/build.rs'
-              - 'SUN-V2/.cargo/**'
+              - 'crates/**/*.rs'
+              - 'apps/**/*.rs'
+              - 'benchmarks/**/*.rs'
+              - 'verification/**/*.rs'
+              - '**/Cargo.toml'
+              - 'Cargo.lock'
+              - '**/build.rs'
+              - '.cargo/**'
               - 'Cargo.toml'
               - 'Cargo.lock'
               - '.cargo/**'
@@ -88,17 +91,17 @@ jobs:
               - 'clippy.toml'
               - '.clippy.toml'
             windows_tooling:
-              - 'scripts/**'
-              - 'SUN-V2/**/*.ps1'
-              - 'SUN-V2/**/*.psm1'
-              - 'SUN-V2/**/*.psd1'
+              - 'benchmarks/**/*.ps1'
+              - 'tools/**/*.ps1'
+              - 'apps/**/*.ps1'
+              - '**/*.psm1'
+              - '**/*.psd1'
               - '**/Cargo.toml'
               - '**/Cargo.lock'
               - 'rust-toolchain.toml'
             legacy_isolation:
               - 'legacy/v1/**'
-              - 'native/**'
-              - 'rust/**'
+              - 'legacy/v1/**'
               - '**/Cargo.toml'
               - '**/Cargo.lock'
               - '.github/workflows/**'
@@ -106,27 +109,27 @@ jobs:
               - '.github/scripts/**'
               - 'scripts/**'
             r2_reference:
-              - 'SUN-V2/verification/r2_reference/**'
-              - 'SUN-V2/verification/candidates/progress_horizon/**'
-              - 'SUN-V2/verification/r2b_candidate/**'
-              - 'SUN-V2/crates/chronos-coordinator/tests/**'
+              - 'verification/r2_reference/**'
+              - 'verification/candidates/progress_horizon/**'
+              - 'verification/r2b_candidate/**'
+              - 'crates/chronos-coordinator/tests/**'
             r4_n02:
-              - 'SUN-V2/verification/r4_n02/**'
-              - 'SUN-V2/verification/r2_reference/**'
-              - 'SUN-V2/docs/temporal-core/R1_TEMPORAL_CONTRACTS.md'
+              - 'verification/r4_n02/**'
+              - 'verification/r2_reference/**'
+              - 'docs/temporal-core/R1_TEMPORAL_CONTRACTS.md'
             r3_benchmarks:
-              - 'SUN-V2/benchmarks/r3/**'
+              - 'benchmarks/r3/**'
             psg_tools:
-              - 'SUN-V2/tools/psg-reference/**'
+              - 'tools/psg-reference/**'
             vdp_tools:
-              - 'SUN-V2/tools/vdp-reference/**'
+              - 'tools/vdp-reference/**'
             ci:
               - '.github/workflows/**'
               - '.github/actions/**'
               - '.github/scripts/**'
               - '.actionlint*'
             desktop:
-              - 'SUN-V2/apps/desktop/**'
+              - 'apps/desktop/**'
 
       - name: Fail closed for unclassified paths
         if: github.event_name != 'workflow_dispatch'
@@ -162,69 +165,69 @@ jobs:
           shared-key: sun-v2-windows-x64
       - name: Format Z80 package
         if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.ci == 'true' || needs.changes.outputs.z80_core == 'true' || needs.changes.outputs.sms_integration == 'true'
-        run: cargo fmt --manifest-path SUN-V2/Cargo.toml -p sun-z80-core -- --check
+        run: cargo fmt --manifest-path Cargo.toml -p sun-z80-core -- --check
       - name: Clippy Z80 package and tests
         if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.ci == 'true' || needs.changes.outputs.z80_core == 'true' || needs.changes.outputs.sms_integration == 'true'
-        run: cargo clippy --manifest-path SUN-V2/Cargo.toml -p sun-z80-core --lib --tests --locked --target x86_64-pc-windows-msvc -- -D warnings
+        run: cargo clippy --manifest-path Cargo.toml -p sun-z80-core --lib --tests --locked --target x86_64-pc-windows-msvc -- -D warnings
       - name: Test Z80 package
         if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.ci == 'true' || needs.changes.outputs.z80_core == 'true' || needs.changes.outputs.sms_integration == 'true'
-        run: cargo test --manifest-path SUN-V2/Cargo.toml -p sun-z80-core --locked --target x86_64-pc-windows-msvc
+        run: cargo test --manifest-path Cargo.toml -p sun-z80-core --locked --target x86_64-pc-windows-msvc
       - name: Format VDP package
         if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.ci == 'true' || needs.changes.outputs.vdp_core == 'true' || needs.changes.outputs.sms_integration == 'true'
-        run: cargo fmt --manifest-path SUN-V2/Cargo.toml -p sun-sms-vdp -- --check
+        run: cargo fmt --manifest-path Cargo.toml -p sun-sms-vdp -- --check
       - name: Clippy VDP package and tests
         if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.ci == 'true' || needs.changes.outputs.vdp_core == 'true' || needs.changes.outputs.sms_integration == 'true'
-        run: cargo clippy --manifest-path SUN-V2/Cargo.toml -p sun-sms-vdp --lib --tests --locked --target x86_64-pc-windows-msvc -- -D warnings
+        run: cargo clippy --manifest-path Cargo.toml -p sun-sms-vdp --lib --tests --locked --target x86_64-pc-windows-msvc -- -D warnings
       - name: Test VDP package
         if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.ci == 'true' || needs.changes.outputs.vdp_core == 'true' || needs.changes.outputs.sms_integration == 'true'
-        run: cargo test --manifest-path SUN-V2/Cargo.toml -p sun-sms-vdp --locked --target x86_64-pc-windows-msvc
+        run: cargo test --manifest-path Cargo.toml -p sun-sms-vdp --locked --target x86_64-pc-windows-msvc
       - name: Format PSG package
         if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.ci == 'true' || needs.changes.outputs.psg_core == 'true' || needs.changes.outputs.sms_integration == 'true'
-        run: cargo fmt --manifest-path SUN-V2/Cargo.toml -p sun-sms-psg -- --check
+        run: cargo fmt --manifest-path Cargo.toml -p sun-sms-psg -- --check
       - name: Clippy PSG package and tests
         if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.ci == 'true' || needs.changes.outputs.psg_core == 'true' || needs.changes.outputs.sms_integration == 'true'
-        run: cargo clippy --manifest-path SUN-V2/Cargo.toml -p sun-sms-psg --lib --tests --locked --target x86_64-pc-windows-msvc -- -D warnings
+        run: cargo clippy --manifest-path Cargo.toml -p sun-sms-psg --lib --tests --locked --target x86_64-pc-windows-msvc -- -D warnings
       - name: Test PSG package
         if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.ci == 'true' || needs.changes.outputs.psg_core == 'true' || needs.changes.outputs.sms_integration == 'true'
-        run: cargo test --manifest-path SUN-V2/Cargo.toml -p sun-sms-psg --locked --target x86_64-pc-windows-msvc
+        run: cargo test --manifest-path Cargo.toml -p sun-sms-psg --locked --target x86_64-pc-windows-msvc
       - name: Format FM package
         if: needs.changes.outputs.fm_core == 'true'
-        run: cargo fmt --manifest-path SUN-V2/Cargo.toml -p sun-sms-fm -- --check
+        run: cargo fmt --manifest-path Cargo.toml -p sun-sms-fm -- --check
       - name: Clippy FM package and tests
         if: needs.changes.outputs.fm_core == 'true'
-        run: cargo clippy --manifest-path SUN-V2/Cargo.toml -p sun-sms-fm --lib --tests --locked --target x86_64-pc-windows-msvc -- -D warnings
+        run: cargo clippy --manifest-path Cargo.toml -p sun-sms-fm --lib --tests --locked --target x86_64-pc-windows-msvc -- -D warnings
       - name: Test FM package
         if: needs.changes.outputs.fm_core == 'true'
-        run: cargo test --manifest-path SUN-V2/Cargo.toml -p sun-sms-fm --locked --target x86_64-pc-windows-msvc
+        run: cargo test --manifest-path Cargo.toml -p sun-sms-fm --locked --target x86_64-pc-windows-msvc
       - name: Format SMS memory package
         if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_integration == 'true'
-        run: cargo fmt --manifest-path SUN-V2/Cargo.toml -p sun-sms-memory -- --check
+        run: cargo fmt --manifest-path Cargo.toml -p sun-sms-memory -- --check
       - name: Clippy SMS memory package and tests
         if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_integration == 'true'
-        run: cargo clippy --manifest-path SUN-V2/Cargo.toml -p sun-sms-memory --lib --tests --locked --target x86_64-pc-windows-msvc -- -D warnings
+        run: cargo clippy --manifest-path Cargo.toml -p sun-sms-memory --lib --tests --locked --target x86_64-pc-windows-msvc -- -D warnings
       - name: Test SMS memory package
         if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_integration == 'true'
-        run: cargo test --manifest-path SUN-V2/Cargo.toml -p sun-sms-memory --locked --target x86_64-pc-windows-msvc
+        run: cargo test --manifest-path Cargo.toml -p sun-sms-memory --locked --target x86_64-pc-windows-msvc
 
       - name: Format SMS firmware package
         if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_firmware == 'true'
-        run: cargo fmt --manifest-path SUN-V2/Cargo.toml -p sun-sms-firmware -- --check
+        run: cargo fmt --manifest-path Cargo.toml -p sun-sms-firmware -- --check
       - name: Clippy SMS firmware package and tests
         if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_firmware == 'true'
-        run: cargo clippy --manifest-path SUN-V2/Cargo.toml -p sun-sms-firmware --lib --tests --locked --target x86_64-pc-windows-msvc -- -D warnings
+        run: cargo clippy --manifest-path Cargo.toml -p sun-sms-firmware --lib --tests --locked --target x86_64-pc-windows-msvc -- -D warnings
       - name: Test SMS firmware package
         if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_firmware == 'true'
-        run: cargo test --manifest-path SUN-V2/Cargo.toml -p sun-sms-firmware --locked --target x86_64-pc-windows-msvc
+        run: cargo test --manifest-path Cargo.toml -p sun-sms-firmware --locked --target x86_64-pc-windows-msvc
 
       - name: Format SMS integration package
         if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_integration == 'true'
-        run: cargo fmt --manifest-path SUN-V2/Cargo.toml -p sun-sms-machine -- --check
+        run: cargo fmt --manifest-path Cargo.toml -p sun-sms-machine -- --check
       - name: Clippy SMS integration package and tests
         if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_integration == 'true'
-        run: cargo clippy --manifest-path SUN-V2/Cargo.toml -p sun-sms-machine --lib --tests --locked --target x86_64-pc-windows-msvc -- -D warnings
+        run: cargo clippy --manifest-path Cargo.toml -p sun-sms-machine --lib --tests --locked --target x86_64-pc-windows-msvc -- -D warnings
       - name: Test SMS integration package
         if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_integration == 'true'
-        run: cargo test --manifest-path SUN-V2/Cargo.toml -p sun-sms-machine --locked --target x86_64-pc-windows-msvc
+        run: cargo test --manifest-path Cargo.toml -p sun-sms-machine --locked --target x86_64-pc-windows-msvc
 
   windows-rust-workspace:
     name: Windows Rust workspace regression — SUN V2 only
@@ -248,19 +251,19 @@ jobs:
         run: |
           if (Test-Path Cargo.toml -PathType Leaf) { throw "Root Cargo.toml must not exist." }
           if (Test-Path Cargo.lock -PathType Leaf) { throw "Root Cargo.lock must not exist." }
-          if (-not (Test-Path SUN-V2/Cargo.toml -PathType Leaf)) { throw "SUN-V2 manifest missing." }
-          if (-not (Test-Path SUN-V2/Cargo.lock -PathType Leaf)) { throw "SUN-V2 lockfile missing." }
+          if (-not (Test-Path Cargo.toml -PathType Leaf)) { throw "SUN-V2 manifest missing." }
+          if (-not (Test-Path Cargo.lock -PathType Leaf)) { throw "SUN-V2 lockfile missing." }
       - name: Cache Rust dependency artifacts
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: SUN-V2 -> target
           shared-key: sun-v2-windows-x64
       - name: Format SUN V2 workspace
-        run: cargo fmt --manifest-path SUN-V2/Cargo.toml --all -- --check
+        run: cargo fmt --manifest-path Cargo.toml --all -- --check
       - name: Clippy SUN V2 workspace on Windows x64
-        run: cargo clippy --manifest-path SUN-V2/Cargo.toml --workspace --all-targets --locked --target x86_64-pc-windows-msvc -- -D warnings
+        run: cargo clippy --manifest-path Cargo.toml --workspace --all-targets --locked --target x86_64-pc-windows-msvc -- -D warnings
       - name: Test SUN V2 workspace unit and integration targets on Windows x64
-        run: cargo test --manifest-path SUN-V2/Cargo.toml --workspace --locked --target x86_64-pc-windows-msvc
+        run: cargo test --manifest-path Cargo.toml --workspace --locked --target x86_64-pc-windows-msvc
   windows-release-build:
     name: Windows Rust release build — SUN V2 only
     needs: [changes]
@@ -285,7 +288,7 @@ jobs:
           workspaces: SUN-V2 -> target
           shared-key: sun-v2-windows-release
       - name: Build SUN V2 release workspace on Windows x64
-        run: cargo build --manifest-path SUN-V2/Cargo.toml --release --workspace --locked --target x86_64-pc-windows-msvc
+        run: cargo build --manifest-path Cargo.toml --release --workspace --locked --target x86_64-pc-windows-msvc
 
   linux-a08-5-determinism:
     name: Linux A08-5 canonical byte/digest regression
@@ -307,7 +310,7 @@ jobs:
           rustup toolchain install 1.100.1 --profile minimal
           rustup default 1.100.1
       - name: Run CHRONOS coordinator tests on Linux x64
-        run: cargo test --manifest-path SUN-V2/Cargo.toml -p sun-chronos-coordinator --all-targets --locked
+        run: cargo test --manifest-path Cargo.toml -p sun-chronos-coordinator --all-targets --locked
 
   windows-tooling:
     name: Windows PowerShell tooling — SUN V2 only
@@ -370,12 +373,12 @@ jobs:
         shell: pwsh
         run: |
           python --version
-          python -m unittest discover -s SUN-V2/tools/psg-reference -p "test_*.py" -v
+          python -m unittest discover -s tools/psg-reference -p "test_*.py" -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Generate address-matrix ROM outside the worktree
         shell: pwsh
         run: |
-          python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario address-matrix --out-dir "$env:RUNNER_TEMP\sun-psg-roms"
+          python tools/psg-reference/build_sms1_psg_diag.py --scenario address-matrix --out-dir "$env:RUNNER_TEMP\sun-psg-roms"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (git status --porcelain --untracked-files=all) {
             Write-Error "PSG ROM generator modified the repository worktree"
@@ -385,7 +388,7 @@ jobs:
       - name: Generate all eight register-data sweep ROMs
         shell: pwsh
         run: |
-          python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --batch-register-data-sweep --out-dir "$env:RUNNER_TEMP\\sun-psg-roms\\register-data-sweep"
+          python tools/psg-reference/build_sms1_psg_diag.py --batch-register-data-sweep --out-dir "$env:RUNNER_TEMP\\sun-psg-roms\\register-data-sweep"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (git status --porcelain --untracked-files=all) {
             Write-Error "PSG register sweep modified the repository worktree"
@@ -421,12 +424,12 @@ jobs:
         shell: pwsh
         run: |
           python --version
-          python -m unittest discover -s SUN-V2/tools/vdp-reference -p "test_*.py" -v
+          python -m unittest discover -s tools/vdp-reference -p "test_*.py" -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Generate all VDP fixtures outside the worktree
         shell: pwsh
         run: |
-          python SUN-V2/tools/vdp-reference/build_sms1_vdp_diag.py --batch --out-dir "$env:RUNNER_TEMP\\sun-vdp-roms"
+          python tools/vdp-reference/build_sms1_vdp_diag.py --batch --out-dir "$env:RUNNER_TEMP\\sun-vdp-roms"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (git status --porcelain --untracked-files=all) {
             Write-Error "VDP ROM generator modified the repository worktree"
@@ -552,7 +555,7 @@ jobs:
         with:
           python-version: "3.14.4"
       - name: Run pinned R2 reference suite on Windows
-        working-directory: SUN-V2/verification/r2_reference
+        working-directory: verification/r2_reference
         env:
           PYTHONHASHSEED: "0"
           R2_RESULT_PATH: ${{ runner.temp }}/r2-reference-result.json
@@ -592,7 +595,7 @@ jobs:
             exit 1
           }
       - name: Run isolated R2-B dispatch and restore candidate suite
-        working-directory: SUN-V2/verification/r2b_candidate
+        working-directory: verification/r2b_candidate
         env:
           PYTHONDONTWRITEBYTECODE: "1"
           PYTHONHASHSEED: "0"
@@ -695,7 +698,7 @@ jobs:
         with:
           python-version: "3.14.10"
       - name: Run reproducible R4/R3 validation suite
-        working-directory: SUN-V2/benchmarks/r3
+        working-directory: benchmarks/r3
         env:
           PYTHONDONTWRITEBYTECODE: "1"
           PYTHONHASHSEED: "0"
@@ -713,7 +716,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
       - name: Emit canonical P-A fixture trace corpus
-        working-directory: SUN-V2/benchmarks/r3
+        working-directory: benchmarks/r3
         env:
           PYTHONDONTWRITEBYTECODE: "1"
           PYTHONHASHSEED: "0"
@@ -724,7 +727,7 @@ jobs:
           python emit_p_a_trace_corpus.py --output "$env:R3_TRACE_RESULT_PATH" --replayable-output "$env:R3_REPLAYABLE_RESULT_PATH"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Emit W05 watermark crosswalk corpus
-        working-directory: SUN-V2/benchmarks/r3
+        working-directory: benchmarks/r3
         env:
           PYTHONDONTWRITEBYTECODE: "1"
           PYTHONHASHSEED: "0"
@@ -758,7 +761,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Run P-A synthetic baseline matrix
-        working-directory: SUN-V2/benchmarks/r3
+        working-directory: benchmarks/r3
         env:
           PYTHONDONTWRITEBYTECODE: "1"
           PYTHONHASHSEED: "0"
@@ -776,7 +779,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Run P-A deadline lifecycle benchmark matrix
-        working-directory: SUN-V2/benchmarks/r3
+        working-directory: benchmarks/r3
         env:
           PYTHONDONTWRITEBYTECODE: "1"
           PYTHONHASHSEED: "0"
@@ -794,7 +797,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Run P-A W03/W04 causal synchronization matrix
-        working-directory: SUN-V2/benchmarks/r3
+        working-directory: benchmarks/r3
         env:
           PYTHONDONTWRITEBYTECODE: "1"
           PYTHONHASHSEED: "0"
@@ -812,7 +815,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Run P-A W06 simultaneous-order benchmark matrix
-        working-directory: SUN-V2/benchmarks/r3
+        working-directory: benchmarks/r3
         env:
           PYTHONDONTWRITEBYTECODE: "1"
           PYTHONHASHSEED: "0"
@@ -830,7 +833,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Run P-A W07 microstep-chain benchmark matrix
-        working-directory: SUN-V2/benchmarks/r3
+        working-directory: benchmarks/r3
         env:
           PYTHONDONTWRITEBYTECODE: "1"
           PYTHONHASHSEED: "0"
@@ -848,7 +851,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Run P-A W08 transaction lifecycle benchmark matrix
-        working-directory: SUN-V2/benchmarks/r3
+        working-directory: benchmarks/r3
         env:
           PYTHONDONTWRITEBYTECODE: "1"
           PYTHONHASHSEED: "0"
@@ -866,7 +869,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Run P-A W09 snapshot restore replay benchmark matrix
-        working-directory: SUN-V2/benchmarks/r3
+        working-directory: benchmarks/r3
         env:
           PYTHONDONTWRITEBYTECODE: "1"
           PYTHONHASHSEED: "0"
@@ -884,7 +887,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Run paired P-D/P-E synthetic benchmark matrix
-        working-directory: SUN-V2/benchmarks/r3
+        working-directory: benchmarks/r3
         env:
           PYTHONDONTWRITEBYTECODE: "1"
           PYTHONHASHSEED: "0"
@@ -902,7 +905,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Run paired P-A/P-D contextual lifecycle benchmark matrix
-        working-directory: SUN-V2/benchmarks/r3
+        working-directory: benchmarks/r3
         env:
           PYTHONDONTWRITEBYTECODE: "1"
           PYTHONHASHSEED: "0"

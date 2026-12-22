@@ -713,7 +713,7 @@ Toda decisão estrutural deve ter ADR. Protótipos de pesquisa podem ser descart
 > **Registros históricos:** os addenda de execução e closeouts a seguir registram decisões da sequência anterior. Qualquer referência neles a R4/R5 aprovados ou não aprovados descreve somente o estado da data indicada e não substitui o estado atual do cabeçalho e do closeout R5.
 
 Estado atual:
-- SUN V2 permanece isolado em `SUN-V2/`.
+- SUN V2 é a única linha ativa na raiz do repositório; V1 permanece isolado em `legacy/v1/`.
 - R0, R1 v0.3.22 e R2 v0.3.22 APROVADOS; R3 APROVADO COM LIMITAÇÕES ACEITAS.
 - **R4 APROVADO COM LIMITAÇÕES ACEITAS** por decisão registrada em 14/12/2026. N02 limitada aos casos testados; BUS-A01/A04 seguem confirmados e não corrigidos, com critérios de fechamento na [matriz R5](docs/temporal-core/R4_R5_PRECONDITIONS_MATRIX_20261214.md).
 - **R5: F e execução serial inicial aprovados e publicados** pela PR #1711 (merge SHA `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`). Operações em `BlockUnresolved` continuam sem habilitação.
@@ -944,7 +944,7 @@ A campanha de mutação R2-B foi corrigida para executar somente os testes-alvo 
 
 ### Publicação da candidata R2 para auditoria independente (07/12/2026)
 
-A candidata de referência R2 e o executor R2-B foram publicados na `main` pela PR [#1580](https://github.com/leonardo201800478/SUN/pull/1580), merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`. A publicação inclui o brief `SUN-V2/verification/r2_reference/ANTIGRAVITY_AUDIT_BRIEF.md` para revisão adversarial independente no Antigravity/VS Code.
+A candidata de referência R2 e o executor R2-B foram publicados na `main` pela PR [#1580](https://github.com/leonardo201800478/SUN/pull/1580), merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`. A publicação inclui o brief `verification/r2_reference/ANTIGRAVITY_AUDIT_BRIEF.md` para revisão adversarial independente no Antigravity/VS Code.
 
 A CI pós-merge [#47833816043](https://github.com/leonardo201800478/SUN/actions/runs/47833816043) terminou SUCCESS no próprio merge SHA: R2 378/378 testes e 57/57 mutantes KILLED; R2-B 401/401 testes e 23/23 mutantes KILLED; P_d/H_d PASS; Windows Rust fmt/Clippy/testes/build Release, PowerShell, isolamento V1, change-impact, higiene documental e agregador PASS. PSG, R3 e workflow validation SKIPPED.
 

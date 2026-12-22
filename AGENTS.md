@@ -2,12 +2,9 @@
 
 ## Fonte de verdade e linha ativa
 
-- A única linha ativa é **SUN V2**, localizada em `SUN-V2/`.
-- O único workspace Cargo ativo é `SUN-V2/Cargo.toml`; o único lockfile ativo é `SUN-V2/Cargo.lock`.
-- Não recriar `Cargo.toml` ou `Cargo.lock` na raiz.
-- Não compilar, testar, executar Clippy ou formatar workspaces V1.
-- A V1 permanece consultável nos caminhos históricos `native/`, `rust/`, `tests/`, `tools/` e em `legacy/v1/`; é somente referência histórica.
-- Em caso de divergência, prevalecem `SUN-V2/README.md`, `SUN-V2/PROJECT_INSTRUCTIONS.md`, `SUN-V2/ROADMAP.md` e os closeouts/ADRs vigentes da V2.
+- SUN V2 é a única linha ativa e seu workspace Cargo está na raiz: `Cargo.toml` e `Cargo.lock`.
+- Todo o código e a documentação histórica V1 ficam em `legacy/v1/`; não podem ser compilados, testados, importados ou usados como dependência de produção.
+- Em caso de divergência, prevalecem `README.md`, `PROJECT_INSTRUCTIONS.md`, `ROADMAP.md`, o estado operacional vigente e os ADRs/gates aprovados em `docs/`.
 
 ## Arquitetura
 
@@ -49,13 +46,13 @@ Nenhum código de produção deve ignorar os contratos e gates aprovados. Consul
 
 ## Build e validação
 
-Execute da raiz usando sempre o manifest explícito V2:
+Execute da raiz:
 
 ```powershell
-cargo fmt --manifest-path SUN-V2/Cargo.toml --all -- --check
-cargo clippy --manifest-path SUN-V2/Cargo.toml --workspace --all-targets --locked -- -D warnings
-cargo test --manifest-path SUN-V2/Cargo.toml --workspace --all-targets --locked
-cargo build --manifest-path SUN-V2/Cargo.toml --release --workspace --locked
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --all-targets --locked
+cargo build --release --workspace --locked
 ```
 
 Antes de PR:
@@ -68,7 +65,7 @@ Antes de PR:
 
 ## Git e segurança
 
-- Trabalhar em branch e abrir PR para `main`; nunca commitar diretamente em `main` sem autorização.
+- Trabalhar em branch e abrir PR para `main`; nunca commitar diretamente em `main`.
 - Não declarar sucesso antes da confirmação das ferramentas/CI.
 - Não versionar ROMs, BIOS ou dumps protegidos.
-- Não executar o benchmark S0/OutRun da V1; ele permanece NOT RUN e fora dos gates.
+- Não executar benchmarks ou suites V1 arquivados em `legacy/v1/`.

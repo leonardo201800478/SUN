@@ -333,7 +333,7 @@
 
 **Repositório:** https://github.com/leonardo201800478/SUN
 **Referência primária de hardware:** https://www.smspower.org/
-**Estado desta instrução:** vigente para o desenvolvimento do SUN V2. O único workspace compilável é `SUN-V2/Cargo.toml`; não existe workspace Cargo ativo na raiz. Os fontes V1 permanecem preservados para consulta, fora de builds, testes, dependências e CI.
+**Estado desta instrução:** vigente para o desenvolvimento do SUN V2. O único workspace compilável é `Cargo.toml`, localizado na raiz. Os fontes V1 permanecem preservados em `legacy/v1/`, fora de builds, testes, dependências e CI.
 
 
 > **GOVERNANÇA VIGENTE — PÓS-R5:** R0–R5 aprovados nos escopos registrados; F e serial inicial selecionados. PR #1711 está MERGED. A produção segue G0–G7, com gates por operação/perfil. O projeto é solo: não exige aprovação de terceiro; cada PR recebe revisão técnica registrada pelo responsável/assistente e checks aplicáveis PASS no HEAD exato. Nenhuma operação `BlockUnresolved` é habilitada pelo merge.
@@ -392,7 +392,7 @@ A stack-alvo do desktop é:
 
 A GUI/host cuida de launcher, biblioteca, configurações, logs, telemetria, input e integração com o SO. É proibido implementar CPU, hardware, ciclos ou avanço de clock na GUI. A integração deve ser coarse-grained (por exemplo start, pause, stop, reset, load_rom e step_frame), nunca callback por instrução.
 
-Os antigos `native/sega_desktop`, `native/video_output_wgpu` e `native/audio_output` pertencem à V1 e são somente referências históricas. Componentes de host da V2, quando autorizados pelo roadmap, devem ser implementados sob `SUN-V2/crates/`, sem dependências de path para `native/` ou `rust/` e sem duplicar crates já existentes na V2.
+Os antigos `native/sega_desktop`, `native/video_output_wgpu` e `native/audio_output` pertencem à V1 e são somente referências históricas. Componentes de host da V2, quando autorizados pelo roadmap, devem ser implementados sob `crates/`, sem dependências de path para `legacy/v1/source/native/` ou `legacy/v1/source/rust/` e sem duplicar crates já existentes na V2.
 
 ## 3. Gates obrigatórios do SUN V2
 
@@ -506,16 +506,16 @@ As ROMs permanecem locais e não devem ser copiadas ou versionadas no repositór
 
 ## 11. Fontes e documentos de autoridade
 
-- `SUN-V2/README.md` — estado atual e mapa documental.
-- `SUN-V2/ROADMAP.md` — fases, dependências e critérios.
-- `SUN-V2/docs/governance/RISK_PROPORTIONAL_GOVERNANCE.md` — política normativa de validação proporcional ao risco, testes discriminantes, benchmarks e tratamento de UNKNOWN.
-- `SUN-V2/docs/temporal-core/R0_CLOSEOUT.md` — fechamento de evidências R0.
-- `SUN-V2/docs/temporal-core/R2_CLOSEOUT_V0_3_22_20261209.md` e `R2_TRACEABILITY.md` — closeout vigente e rastreabilidade do oracle independente R2 v0.3.22.
+- `README.md` — estado atual e mapa documental.
+- `ROADMAP.md` — fases, dependências e critérios.
+- `docs/governance/RISK_PROPORTIONAL_GOVERNANCE.md` — política normativa de validação proporcional ao risco, testes discriminantes, benchmarks e tratamento de UNKNOWN.
+- `docs/temporal-core/R0_CLOSEOUT.md` — fechamento de evidências R0.
+- `docs/temporal-core/R2_CLOSEOUT_V0_3_22_20261209.md` e `R2_TRACEABILITY.md` — closeout vigente e rastreabilidade do oracle independente R2 v0.3.22.
 - **R1 v0.3.22 — APROVADO. R2 v0.3.22 — APROVADO no escopo do oracle independente.** O closeout `docs/temporal-core/R1_V0_3_22_CLOSEOUT.md` registra a revisão do objeto exato, EXIT-01/02/03 = PASS e a resolução de C16. Consulte `docs/temporal-core/R1_TEMPORAL_CONTRACTS.md` para o contrato vigente. R3–R5 e a produção CHRONOS/V2 permanecem sujeitos aos seus gates.
-- `SUN-V2/docs/architecture/V1_BASELINE_EVIDENCE_MATRIX.md` — evidências e limites da baseline.
-- `SUN-V2/docs/architecture/V1_TO_V2_INVENTORY.md` — inventário e política de independência.
-- `SUN-V2/docs/validation/VALIDATION_AND_EXTERNAL_REVIEW_POLICY.md` — política de auto-revisão SOLO, validação sem hardware físico e uso seletivo de emuladores-oráculo.
-- `SUN-V2/docs/architecture/VDP_OBSERVABLE_BOUNDARIES.md` — fronteiras observáveis VDP.
+- `docs/architecture/V1_BASELINE_EVIDENCE_MATRIX.md` — evidências e limites da baseline.
+- `docs/architecture/V1_TO_V2_INVENTORY.md` — inventário e política de independência.
+- `docs/validation/VALIDATION_AND_EXTERNAL_REVIEW_POLICY.md` — política de auto-revisão SOLO, validação sem hardware físico e uso seletivo de emuladores-oráculo.
+- `docs/architecture/VDP_OBSERVABLE_BOUNDARIES.md` — fronteiras observáveis VDP.
 - `https://www.smspower.org/` — referência técnica central para SMS/SG-1000.
 
 **Regra de precedência:** o reset de governança de 04/12/2026 neste documento e o estado atual do responsável prevalecem sobre status de gates em addenda, ADRs e closeouts anteriores. Documentos históricos preservam o que foi decidido à época, mas não autorizam trabalho no gate atual. Não reinterpretar documento em rascunho como decisão aprovada.
@@ -543,7 +543,7 @@ A revisão Gemini de acompanhamento disponível foi executada contra o HEAD da P
 
 ## Addendum de governança — aceite Gemini de R4 (30/11/2026)
 
-O responsável aceitou formalmente, respondendo “prossiga”, as disposições R4-010/C, R4-011 e R4-012 **com limites** descritos no parecer Gemini de 30/11/2026 e em `SUN-V2/docs/temporal-core/R4_ADVERSARIAL_REVIEW.md`.
+O responsável aceitou formalmente, respondendo “prossiga”, as disposições R4-010/C, R4-011 e R4-012 **com limites** descritos no parecer Gemini de 30/11/2026 e em `docs/temporal-core/R4_ADVERSARIAL_REVIEW.md`.
 
 O aceite não aprova R4 ou R5. W05/FUP-01 permanece PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; P-D/P-E permanecem snapshots candidate-local e não satisfazem isoladamente R1 C11. Eventos causais distintos no mesmo `at_common` permanecem fora do modelo candidato. Hardware físico, runtime Rust e frame pacing não foram validados.
 
@@ -571,7 +571,7 @@ Não solicitar nova revisão Gemini para repetir os findings já conhecidos. Rea
 
 Após R4 CLOSED — APPROVED WITH ACCEPTED LIMITATIONS, a deliberação documental R5 foi iniciada na branch `docs/r5-architecture-decision-proposal-20261201`.
 
-- Dossiê: `SUN-V2/docs/temporal-core/R5_ARCHITECTURE_DECISION_DOSSIER.md`.
+- Dossiê: `docs/temporal-core/R5_ARCHITECTURE_DECISION_DOSSIER.md`.
 - ADR-0004: proposta de híbrido mínimo; status PROPOSED, não aceito.
 - ADR-0005: política semântica de tempo exato; status PROPOSED, codificação concreta ainda não decidida.
 - A proposta não declara P-F prototipado/medido nem seleciona P-A/P-D/P-E como implementação.
@@ -667,7 +667,7 @@ Esta fundação não seleciona estrutura física de agenda, não despacha evento
 - JIT somente poderá se tornar padrão após equivalência funcional e temporal demonstrada no escopo suportado, testes diferenciais independentes, fallback seguro, invalidação correta de código executável, tratamento de side exits/IRQ/NMI e ausência de regressões de compatibilidade.
 - Se o ganho não atingir o critério aplicável, ou se o custo/risco for desproporcional, manter o interpretador como padrão e encerrar/deferir o JIT sem prejuízo ao roadmap SMS.
 
-A política detalhada e a matriz de decisão ficam em `SUN-V2/docs/performance/JIT_ADOPTION_POLICY.md`.
+A política detalhada e a matriz de decisão ficam em `docs/performance/JIT_ADOPTION_POLICY.md`.
 
 
 ## RetroAchievements — requisito transversal de produto
@@ -680,7 +680,7 @@ Preservar a SRAM já funcional na V1; não reimplementá-la como parte do RA. De
 
 A interface desktop V2 permanece em **Slint**. Login, conta e configurações RA serão integrados ao Slint. O HUD em jogo deverá ser composto com a imagem do emulador pelo pipeline WGPU, mantendo a apresentação fora do VDP e do caminho temporal. O Slint 1.18.x oferece renderizadores WGPU capazes de renderizar a cena em textura; a integração concreta deve ser prototipada, medida e validada antes de ser adotada. O SUN também terá um menu de jogo próprio em HUD, sem copiar a interface do RetroArch: painéis de fundo opaco, tipografia pixel art, ícones e organização por abas. O direcional navega, o botão Menu abre/fecha, Confirmar aciona, Voltar retorna/fecha e L/R alternam abas. As telas têm rolagem vertical e rolagem horizontal quando o conteúdo exceder a largura disponível. O jogo permanece em fullscreen. Abrir o HUD pausa integralmente a emulação: CPU, dispositivos e CHRONOS não avançam; o último frame fica congelado; o áudio é silenciado e a fila pendente descartada; os inputs de gameplay são bloqueados. Apenas a UI continua ativa. Retomar restaura a execução do mesmo estado lógico, sem acumular tempo virtual ou entregar eventos atrasados. A transição usa o lifecycle coarse-grained pause/resume do backend; Slint/WGPU não controlam ciclos. A conformidade da pausa com Hardcore deve ser verificada contra as regras oficiais vigentes. Em sessões Hardcore, antes de abrir o HUD/pausar, consultar `rc_client_can_pause()` e negar a solicitação se o runtime não autorizar; enquanto pausado, não chamar `rc_client_do_frame()` e manter `rc_client_idle()` em intervalo de aproximadamente um segundo. A superfície de pausa deve obscurecer o jogo, seguindo a recomendação de opacidade mínima de 70% do guia oficial de integração.
 
-Referência normativa do escopo: `SUN-V2/docs/integrations/RETROACHIEVEMENTS.md`; acompanhamento: Issue #1619. Esta preparação não altera R0–R5; a implementação de RetroAchievements permanece fora da primeira fatia SMS e deve respeitar a sequência pós-R5, sem liberar operações `BlockUnresolved`.
+Referência normativa do escopo: `docs/integrations/RETROACHIEVEMENTS.md`; acompanhamento: Issue #1619. Esta preparação não altera R0–R5; a implementação de RetroAchievements permanece fora da primeira fatia SMS e deve respeitar a sequência pós-R5, sem liberar operações `BlockUnresolved`.
 
 ## 13. Auto-revisão e encerramento de fase — modelo SOLO
 

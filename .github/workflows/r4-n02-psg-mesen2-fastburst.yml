@@ -4,10 +4,10 @@ on:
   pull_request:
     paths:
       - ".github/workflows/r4-n02-psg-mesen2-fastburst.yml"
-      - "SUN-V2/tools/psg-reference/build_sms1_psg_diag.py"
-      - "SUN-V2/tools/psg-reference/test_build_sms1_psg_diag.py"
-      - "SUN-V2/tools/psg-reference/instrument_mesen2_psg_trace.py"
-      - "SUN-V2/tools/psg-reference/run_mesen2_psg_fast_burst.py"
+      - "tools/psg-reference/build_sms1_psg_diag.py"
+      - "tools/psg-reference/test_build_sms1_psg_diag.py"
+      - "tools/psg-reference/instrument_mesen2_psg_trace.py"
+      - "tools/psg-reference/run_mesen2_psg_fast_burst.py"
   workflow_dispatch:
 
 permissions:
@@ -37,7 +37,7 @@ jobs:
           python-version: "3.12"
 
       - name: Validate PSG fixture generator and 12T instruction stream
-        run: python -m unittest discover -s SUN-V2/tools/psg-reference -p "test_build_sms1_psg_diag.py" -v
+        run: python -m unittest discover -s tools/psg-reference -p "test_build_sms1_psg_diag.py" -v
 
       - name: Install Mesen2 build dependencies
         run: |
@@ -59,7 +59,7 @@ jobs:
           persist-credentials: false
 
       - name: Apply disposable PSG state-trace instrumentation
-        run: python SUN-V2/tools/psg-reference/instrument_mesen2_psg_trace.py --source mesen2
+        run: python tools/psg-reference/instrument_mesen2_psg_trace.py --source mesen2
 
       - name: Build pinned Mesen2 Linux x64
         run: |
@@ -68,7 +68,7 @@ jobs:
 
       - name: Run exact SUN 12T fast-burst ROM
         run: |
-          python SUN-V2/tools/psg-reference/run_mesen2_psg_fast_burst.py \
+          python tools/psg-reference/run_mesen2_psg_fast_burst.py \
             --binary mesen2/bin/linux-x64/Release/linux-x64/publish/Mesen \
             --output-dir "$RUNNER_TEMP/mesen2-psg-fast-burst"
 
