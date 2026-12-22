@@ -60,9 +60,9 @@ impl<'a> AudioBlock<'a> {
 /// mutes its contribution without changing the chip's clock or state.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MixGains {
-    pub psg: f32,
-    pub fm: f32,
-    pub master: f32,
+    psg: f32,
+    fm: f32,
+    master: f32,
 }
 
 impl MixGains {
@@ -75,6 +75,15 @@ impl MixGains {
         }
         Ok(Self { psg, fm, master })
     }
+
+    /// Returns the PSG source gain.
+    pub const fn psg(self) -> f32 { self.psg }
+
+    /// Returns the FM source gain.
+    pub const fn fm(self) -> f32 { self.fm }
+
+    /// Returns the final master gain.
+    pub const fn master(self) -> f32 { self.master }
 }
 
 /// Errors returned by source alignment and mixing.
@@ -146,6 +155,11 @@ pub fn mix_aligned_mono_into(
     gains: MixGains,
     output: &mut [f32],
 ) -> Result<MixReport, MixError> {
+    if !gains.psg.is_finite() || !gains.fm.is_finite() || !gains.master.is_finite()
+        || gains.psg < 0.0 || gains.fm < 0.0 || gains.master < 0.0
+    {
+        return Err(MixError::InvalidGain);
+    }
     let reference = psg.or(fm).ok_or(MixError::NoSources)?;
     if output.len() != reference.samples.len() {
         return Err(MixError::OutputLengthMismatch);
