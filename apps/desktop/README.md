@@ -4,15 +4,17 @@ Aplicação desktop nativa em Rust + Slint. A GUI é somente host de apresentaç
 
 ## Escopo da interface
 
-- Janela única e enxuta: superfície de vídeo central, painel lateral de configuração, menu superior, transporte e barra de estado.
+- Janela única e enxuta: superfície de vídeo central, painel lateral de configuração, menu superior, transporte e barra de estado; sem abas de navegação nem páginas sobrepostas.
+- Janela inicial de 1440 × 900, redimensionável, com mínimo de 900 × 580; o painel mantém largura adaptativa e a superfície preserva a proporção escolhida.
 - Sem biblioteca, catálogo, scraping, capas, favoritos ou scanner de jogos.
 - Configurações agrupadas em Sistema, Vídeo, Áudio, Controles e Diagnóstico, dentro da mesma janela.
 - Seleção de ROM por diálogo nativo para arquivos `.sms` e `.bin`; a seleção apenas inspeciona arquivo/extensão/tamanho. Não carrega nem executa a imagem.
 - Proporções de apresentação 4:3, 1:1 e 16:9 persistidas localmente.
+- Vulkan é o renderer padrão; OpenGL pode ser selecionado manualmente para compatibilidade. A preferência é persistida e aplicada na próxima inicialização. Se Vulkan falhar no modo padrão, OpenGL é tentado automaticamente.
 - Tela cheia por F11; o layout reduz-se à superfície de apresentação.
 - Teclado observado pelo host: setas, Z e X; perda de foco libera todas as teclas.
 - Comandos de transporte permanecem desabilitados enquanto não houver sessão SMS executável.
-- Backend gráfico solicitado explicitamente: Vulkan via Slint/WGPU. Se a inicialização Vulkan falhar, tenta OpenGL. A interface mostra o renderer efetivamente selecionado.
+- Backend gráfico solicitado explicitamente: Vulkan via Slint/WGPU. Se a inicialização Vulkan falhar no modo padrão, tenta OpenGL. A interface mostra o renderer efetivamente selecionado.
 - Áudio, gamepads, save states, FPS e frame-time não são anunciados como disponíveis sem integração real.
 
 ## Executar
@@ -33,7 +35,7 @@ Slint está fixado em 1.19.1 e rfd em 0.18.0. O build habilita Winit, FemtoVG/WG
 - `ui/components/transport-bar.slint`: comandos de sessão, bloqueados sem runtime.
 - `src/commands.rs`: IDs estáveis de comandos.
 - `src/media.rs`: inspeção de mídia selecionada.
-- `src/preferences.rs`: persistência da proporção.
+- `src/preferences.rs`: persistência da proporção e do modo gráfico.
 - `src/input.rs`: estado semântico de teclado e liberação por perda de foco.
 - `src/backend.rs`: capacidades declaradas do runtime; atualmente fail-closed.
 - `src/main.rs`: seleção do renderer, composição do host e callbacks.
@@ -59,4 +61,4 @@ cargo test --manifest-path Cargo.toml --workspace --all-targets --locked
 cargo build --manifest-path Cargo.toml --release --workspace --locked
 ```
 
-A validação física em Windows x64 continua necessária para seleção Vulkan/OpenGL, resize, escala, fullscreen, diálogo nativo, teclado e encerramento. CI não substitui o aceite físico. Não versionar ROMs ou BIOS.
+A validação física em Windows x64 continua necessária para seleção Vulkan/OpenGL, resize, escala, fullscreen, diálogo nativo, teclado e encerramento. Alterar o modo gráfico no painel exige reiniciar a aplicação; o renderer em uso não é trocado durante uma janela já criada. CI não substitui o aceite físico. Não versionar ROMs ou BIOS.
