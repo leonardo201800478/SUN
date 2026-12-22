@@ -9,9 +9,9 @@ Aplicação desktop nativa em Rust + Slint. Este pacote é o host de apresentaç
 - Menus Arquivo, Sistema, Exibir e Ajuda.
 - Diálogo nativo para selecionar arquivos `.sms` e `.bin`.
 - Validação de arquivo regular, extensão suportada e tamanho não zero.
-- Histórico recente e preferências de proporção/FPS persistidos localmente.
-- Entrada de teclado: setas, Z e X; perda de foco limpa todas as teclas.
-- Proporções de apresentação 4:3, 1:1 e 16:9; tela cheia por F11.
+- Histórico recente e preferência de proporção persistidos localmente. O indicador de FPS fica desabilitado até o backend publicar métricas reais.
+- Entrada de teclado observada pelo host: setas, Z e X; perda de foco limpa todas as teclas. Os estados ainda não são enviados a uma sessão emulada.
+- Proporções reais da superfície de apresentação 4:3, 1:1 e 16:9; tela cheia por F11.
 - Comandos de transporte desabilitados enquanto o backend SMS não declarar uma sessão executável.
 - SG-1000, saída de áudio, frames e gamepads permanecem indisponíveis nesta primeira fatia.
 
@@ -59,4 +59,4 @@ cargo test --manifest-path Cargo.toml --workspace --all-targets --locked
 cargo build --manifest-path Cargo.toml --release --workspace --locked
 ```
 
-A validação física em Windows x64 continua necessária para diálogos nativos, navegação, teclado, tela cheia, escala de janela e encerramento. CI não substitui o aceite físico.
+A validação física em Windows x64 continua necessária para diálogos nativos, navegação, teclado, tela cheia, proporções da superfície, escala de janela e encerramento. CI não substitui o aceite físico. A seleção de mídia apenas inspeciona metadados; não valida identidade de ROM, mapper, perfil de hardware nem executa o conteúdo.
