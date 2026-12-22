@@ -13,6 +13,10 @@ Headless, coarse-grained runtime shell for the SUN V2 SMS vertical slice.
 
 ## Current capability
 
+- Load a cartridge image into immutable process-owned memory and expose its
+  size, SHA-256, SHA-1, CRC-32 and optional read-only TMR SEGA header metadata.
+  Header absence is not treated as an invalid image; mapper, reset state and
+  physical profile are deliberately not inferred.
 - Attach one explicit `SmsVdpRasterCursor` to a machine.
 - Run the integrated Z80/PSG path through `SmsMachine::run_sms_until`
   with caller-supplied common-time constraints, T-state budget and WAIT

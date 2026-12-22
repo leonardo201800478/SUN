@@ -1,5 +1,8 @@
 #![forbid(unsafe_code)]
 
+mod media;
+pub use media::{SmsRuntimeMedia, SmsRuntimeMediaError};
+
 //! Headless SMS runtime shell for SUN V2.
 //!
 //! This crate owns the coarse-grained runtime session around the V2 machine.
