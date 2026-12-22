@@ -35,6 +35,7 @@ export component MenuBar inherits Rectangle {
         Rectangle { width: 1px; height: 24px; background: #344454; }
         Button { text: "Arquivo"; clicked => { root.open-menu = root.open-menu == "file" ? "none" : "file"; } }
         Button { text: "Sistema"; clicked => { root.open-menu = root.open-menu == "system" ? "none" : "system"; } }
+        Button { text: "Emulação"; clicked => { root.open-menu = root.open-menu == "emulation" ? "none" : "emulation"; } }
         Button { text: "Exibir"; clicked => { root.open-menu = root.open-menu == "view" ? "none" : "view"; } }
         Button { text: "Ajuda"; clicked => { root.open-menu = root.open-menu == "help" ? "none" : "help"; } }
         Rectangle { horizontal-stretch: 1; }
@@ -47,7 +48,7 @@ export component MenuBar inherits Rectangle {
         y: 46px;
         z: 100;
         width: 244px;
-        height: root.open-menu == "view" ? 178px : 142px;
+        height: root.open-menu == "view" ? 178px : (root.open-menu == "emulation" ? 220px : 142px);
         background: #1a2734;
         border-radius: 8px;
         border-width: 1px;
@@ -65,6 +66,15 @@ export component MenuBar inherits Rectangle {
             Button { text: "Master System · SMS1"; clicked => { root.command-requested("system.sms1"); root.open-menu = "none"; } }
             Button { text: "Master System II · indisponível"; enabled: false; }
             Button { text: "SG-1000 · após SMS"; enabled: false; }
+        }
+        if root.open-menu == "emulation": VerticalLayout {
+            padding: 8px;
+            spacing: 5px;
+            Button { text: "Iniciar sessão"; enabled: root.has-media; clicked => { root.command-requested("session.start"); root.open-menu = "none"; } }
+            Button { text: "Pausar"; enabled: root.has-media; clicked => { root.command-requested("session.pause"); root.open-menu = "none"; } }
+            Button { text: "Parar"; enabled: root.has-media; clicked => { root.command-requested("session.stop"); root.open-menu = "none"; } }
+            Button { text: "Reset"; enabled: root.has-media; clicked => { root.command-requested("session.reset"); root.open-menu = "none"; } }
+            Button { text: "Avançar quadro"; enabled: root.has-media; clicked => { root.command-requested("session.step-frame"); root.open-menu = "none"; } }
         }
         if root.open-menu == "view": VerticalLayout {
             padding: 8px;
