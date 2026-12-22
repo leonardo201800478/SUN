@@ -81,7 +81,7 @@ The following are source observations, not a complete Sega-published silicon spe
 |---|---|---|---|---|
 | D7 | ROM write enable / write protection; setting 0 protects ROM | Forum reproduction of official documentation calls it write-protect; a 315-5235 experiment author says its behavior was uncertain | Stored in control byte; no ROM-write path | BLOCKED |
 | D6–D5 | Unused | 315-5235 experiment reports no effect; not generalized to every revision | Stored; no modeled effect | BLOCKED; do not silently assume electrical inertness |
-| D4 | External RAM mapped to `C000–FFFF` / internal-vs-external RAM switch | Official-document forum translation is partly unreadable; experiment author was uncertain | No external SRAM mapping; system RAM behavior remains controlled by port 3E | BLOCKED |
+| D4 | External RAM mapped to `C000–FFFF` / internal-vs-external RAM switch | SMS Power notes internal RAM should be disabled via port `3E` to avoid bus contention; official-document forum translation is partly unreadable | No external SRAM mapping; system RAM behavior remains controlled by port 3E | BLOCKED |
 | D3 | External RAM mapped to slot 2, overriding slot-2 ROM | SMSReader describes SRAM selection via `FFFC` values `08/0C` | Slot-2 ROM read becomes `Unmapped`; no SRAM device | BLOCKED |
 | D2 | External RAM bank select | SMSReader and forum notes associate this with SRAM bank selection | Stored in control byte; no SRAM bank state | BLOCKED |
 | D1–D0 | ROM bank shift | SMS Power documents the shift table; 315-5235 experiment reports that current bank changes only when `FFFD–FFFF` is subsequently written | Implemented only for `BankShift512K` | Candidate only with accepted mapper identity/revision and exact scope |
