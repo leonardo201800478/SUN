@@ -257,6 +257,8 @@ As regras oficiais de arquitetura, escopo, pesquisa, gates, Git/PR, CI, testes, 
 - [Prompt Manus — resolução das lacunas R2](verification/r2_reference/MANUS_R2_GAP_RESOLUTION_PROMPT.md) — instrução operacional para confirmar/refutar R2-RA-001, tratar R2-RA-006 e entregar PR isolada.
 - [Contratos temporais R1](docs/temporal-core/R1_TEMPORAL_CONTRACTS.md) — contrato vigente v0.3.22, aprovado no closeout [R1_V0_3_22_CLOSEOUT.md](docs/temporal-core/R1_V0_3_22_CLOSEOUT.md).
 
+- [ADR-0010 — SUN V2 como raiz operacional do repositório](docs/decisions/ADR-0010-repository-root-sun-v2.md) — estrutura canônica e isolamento do V1.
+
 ## Localização do código de produção
 
 **O código-fonte Rust do SUN V2 está em `crates/`.** Esse é o diretório dos crates que compõem a implementação V2; não confundir com o código legado/V1 preservado em `legacy/v1/`. O workspace Cargo que reúne esses crates está em `Cargo.toml`.

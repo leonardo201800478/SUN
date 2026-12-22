@@ -1,5 +1,5 @@
 # SUN V2 — Licensing Transition and Compatibility
-**Status:** SUN-CNR 1.0 ACTIVE prospectively from 2026-12-15 for Covered Materials; root MIT remains unchanged.
+**Status:** SUN-CNR 1.0 ACTIVE prospectively from 2026-12-15 for SUN V2 Covered Materials. Since 2026-12-22, the operative V2 license is the root `LICENSE`; the historical V1 MIT license is preserved at `legacy/v1/LICENSE`.
 
 ## Current repository facts
 
@@ -110,7 +110,7 @@ SUN-CNR cannot replace or narrow third-party licenses.
 - [x] Licensor name and venue inserted in the operative text.
 - [x] Existing MIT grants preserved; no retroactive relicensing.
 - [x] Effective date set to 2026-12-15.
-- [x] Operative `SUN-V2/LICENSE` added.
+- [x] Operative `LICENSE` added at the repository root by the 2026-12-22 reorganization (historical path before that date: `SUN-V2/LICENSE`).
 - [x] Cargo workspace metadata changed to inherited `license-file = "LICENSE"`.
 - [x] README and contribution policy aligned with the active license.
 - [x] Root MIT license and GitHub visibility/billing left unchanged.
@@ -123,7 +123,7 @@ Third-party inventory and contributor-rights checks remain release-scoped obliga
 - **Licensor:** Leonardo da Silva Paiva.
 - **Venue:** Comarca de Volta Redonda, Estado do Rio de Janeiro, Brasil.
 - **Effective date:** 2026-12-15.
-- **Operative license:** [SUN-V2/LICENSE](../../LICENSE).
+- **Operative license:** [LICENSE](../../LICENSE).
 - **Legal review:** the owner confirms third-party review under Brazilian law; the opinion itself is not included in the repository.
 
 The operative license applies prospectively only to Covered Materials. It does not withdraw earlier MIT permissions or alter third-party licenses. The root `LICENSE` remains MIT for legacy and other materials outside the V2 license scope.
