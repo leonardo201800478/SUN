@@ -695,12 +695,8 @@ mod tests {
 
     #[test]
     fn sega_mapper_bank_shift_table_is_applied_to_each_written_slot() {
-        const CONTROL_AND_SHIFT: [(u8, u8); 4] = [
-            (0b00, 0x00),
-            (0b01, 0x18),
-            (0b10, 0x10),
-            (0b11, 0x08),
-        ];
+        const CONTROL_AND_SHIFT: [(u8, u8); 4] =
+            [(0b00, 0x00), (0b01, 0x18), (0b10, 0x10), (0b11, 0x08)];
         const SLOT_ADDRESSES: [u16; 3] = [0x0400, 0x4000, 0x8000];
 
         for (control, shift) in CONTROL_AND_SHIFT {
