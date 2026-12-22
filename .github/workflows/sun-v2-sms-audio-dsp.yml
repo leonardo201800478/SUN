@@ -33,9 +33,9 @@ jobs:
       - name: Format workspace
         shell: pwsh
         run: |
-          cargo fmt --all
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo fmt --all -- --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git diff --check
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Compile audio DSP crate
         shell: pwsh
@@ -52,13 +52,6 @@ jobs:
         run: |
           cargo clippy -p sun-sms-audio-dsp --all-targets --target x86_64-pc-windows-msvc -- -D warnings
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Upload rustfmt-normalized DSP source
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: sun-sms-audio-dsp-rustfmt-source
-          path: crates/sms-audio-dsp/src/lib.rs
-          if-no-files-found: error
-          retention-days: 3
       - name: Upload resolved workspace lockfile
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
