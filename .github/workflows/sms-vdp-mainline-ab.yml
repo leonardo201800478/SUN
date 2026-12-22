@@ -62,13 +62,13 @@ jobs:
             try {
               $env:SUN_BENCH_COMMIT = $env:BASE_SHA
               $output = Join-Path $env:GITHUB_WORKSPACE "vdp-ab-baseline-portable-$run.txt"
-              cargo run --manifest-path crates/sms-vdp/Cargo.toml --release --example vdp_bench 2>&1 | Tee-Object -FilePath $output
+              cargo run --manifest-path crates/sms-vdp/Cargo.toml --release --locked --example vdp_bench 2>&1 | Tee-Object -FilePath $output
               if ($LASTEXITCODE -ne 0) { throw "Portable baseline benchmark failed on run $run" }
             }
             finally { Pop-Location }
             $env:SUN_BENCH_COMMIT = $env:HEAD_SHA
             $output = "vdp-ab-candidate-portable-$run.txt"
-            cargo run --manifest-path crates/sms-vdp/Cargo.toml --release --example vdp_bench 2>&1 | Tee-Object -FilePath $output
+            cargo run --manifest-path crates/sms-vdp/Cargo.toml --release --locked --example vdp_bench 2>&1 | Tee-Object -FilePath $output
             if ($LASTEXITCODE -ne 0) { throw "Portable candidate benchmark failed on run $run" }
           }
       - name: Run native-CPU baseline and candidate (three interleaved repetitions)
@@ -85,13 +85,13 @@ jobs:
             try {
               $env:SUN_BENCH_COMMIT = $env:BASE_SHA
               $output = Join-Path $env:GITHUB_WORKSPACE "vdp-ab-baseline-native-$run.txt"
-              cargo run --manifest-path crates/sms-vdp/Cargo.toml --release --example vdp_bench 2>&1 | Tee-Object -FilePath $output
+              cargo run --manifest-path crates/sms-vdp/Cargo.toml --release --locked --example vdp_bench 2>&1 | Tee-Object -FilePath $output
               if ($LASTEXITCODE -ne 0) { throw "Native baseline benchmark failed on run $run" }
             }
             finally { Pop-Location }
             $env:SUN_BENCH_COMMIT = $env:HEAD_SHA
             $output = "vdp-ab-candidate-native-$run.txt"
-            cargo run --manifest-path crates/sms-vdp/Cargo.toml --release --example vdp_bench 2>&1 | Tee-Object -FilePath $output
+            cargo run --manifest-path crates/sms-vdp/Cargo.toml --release --locked --example vdp_bench 2>&1 | Tee-Object -FilePath $output
             if ($LASTEXITCODE -ne 0) { throw "Native candidate benchmark failed on run $run" }
           }
       - name: Upload paired baseline and candidate results
