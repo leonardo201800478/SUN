@@ -96,13 +96,16 @@ fn assembles_192_active_lines_across_monotonic_synthetic_chronos_boundaries() {
             .unwrap();
 
         if line < 191 {
-            assert!(matches!(
-                outcome,
-                SmsRuntimeFrameStepOutcome::FrameIncomplete {
-                    collected_scanlines,
-                    ..
-                } if collected_scanlines == usize::from(line + 1)
-            ));
+            assert!(
+                matches!(
+                    outcome,
+                    SmsRuntimeFrameStepOutcome::FrameIncomplete {
+                        collected_scanlines,
+                        ..
+                    } if collected_scanlines == usize::from(line + 1)
+                ),
+                "line {line}: unexpected frame-step outcome: {outcome:?}"
+            );
         } else {
             let SmsRuntimeFrameStepOutcome::FrameComplete { frame, .. } = outcome else {
                 panic!("the 192nd dispatched and rendered active line must complete the frame");
