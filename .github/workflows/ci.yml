@@ -984,7 +984,7 @@ jobs:
           WINDOWS_RUST: ${{ needs.windows-rust-workspace.result }}
           COMPONENT_EXPECTED: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.ci == 'true' || needs.changes.outputs.z80_core == 'true' || needs.changes.outputs.vdp_core == 'true' || needs.changes.outputs.psg_core == 'true' || needs.changes.outputs.fm_core == 'true' || needs.changes.outputs.sms_integration == 'true' || needs.changes.outputs.sms_firmware == 'true' }}
           COMPONENTS: ${{ needs.windows-sms-component-regression.result }}
-          RELEASE_EXPECTED: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.desktop == 'true' || (github.event_name == 'push' && needs.changes.outputs.rust_workspace == 'true') }}
+          RELEASE_EXPECTED: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.desktop == 'true' || needs.changes.outputs.rust_workspace == 'true' }}
           RELEASE_BUILD: ${{ needs.windows-release-build.result }}
           TOOLING_EXPECTED: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.windows_tooling == 'true' }}
           WINDOWS_TOOLING: ${{ needs.windows-tooling.result }}
