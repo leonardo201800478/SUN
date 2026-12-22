@@ -3,13 +3,17 @@ import { VideoSurface } from "../components/video-surface.slint";
 
 export component LibraryPage inherits Rectangle {
     in property <string> rom-path: "";
-    in property <string> recent-roms-text: "";
+    in property <string> media-size-text: "";
     in property <string> backend-status: "";
     in property <string> aspect-ratio: "4:3";
+    in property <string> fps-text: "FPS --";
     in property <bool> has-media: false;
+    in property <bool> show-fps: true;
     in property <image> frame-image;
     in property <bool> has-frame: false;
+    in property <[string]> recent-roms: [];
     callback command-requested(string);
+    callback recent-rom-selected(string);
 
     background: transparent;
     VerticalLayout {
@@ -25,6 +29,7 @@ export component LibraryPage inherits Rectangle {
             }
             Rectangle { horizontal-stretch: 1; }
             Button { text: "＋ Abrir ROM"; clicked => { root.command-requested("media.open"); } }
+            Button { text: "Fechar"; enabled: root.has-media; clicked => { root.command-requested("media.close"); } }
         }
 
         HorizontalLayout {
@@ -37,6 +42,8 @@ export component LibraryPage inherits Rectangle {
                 frame-image: root.frame-image;
                 has-frame: root.has-frame;
                 aspect-ratio: root.aspect-ratio;
+                show-fps: root.show-fps;
+                fps-text: root.fps-text;
             }
 
             Rectangle {
@@ -47,16 +54,25 @@ export component LibraryPage inherits Rectangle {
                 border-color: #263646;
                 VerticalLayout {
                     padding: 14px;
-                    spacing: 10px;
+                    spacing: 9px;
                     Text { text: "SESSÃO"; color: #8ea2b5; font-size: 10px; font-weight: 800; }
                     Text { text: "Master System · SMS1"; color: #edf3f8; font-size: 15px; font-weight: 700; }
                     Text { text: root.backend-status; color: #e7b66d; font-size: 11px; wrap: word-wrap; }
                     Rectangle { height: 1px; background: #2a3948; }
                     Text { text: "MÍDIA"; color: #8ea2b5; font-size: 10px; font-weight: 800; }
-                    Text { text: root.has-media ? root.rom-path : "Nenhuma ROM selecionada"; color: #a8b7c5; font-size: 10px; wrap: word-wrap; }
+                    Text { text: root.has-media ? root.rom-path : "Nenhuma ROM selecionada"; color: #edf3f8; font-size: 10px; wrap: word-wrap; }
+                    Text { text: root.media-size-text; color: #8ea2b5; font-size: 10px; }
                     Rectangle { height: 1px; background: #2a3948; }
                     Text { text: "ROMs recentes"; color: #8ea2b5; font-size: 10px; font-weight: 800; }
-                    Text { text: root.recent-roms-text; color: #a8b7c5; font-size: 10px; wrap: word-wrap; }
+                    for recent in root.recent-roms: Button {
+                        text: recent;
+                        clicked => { root.recent-rom-selected(recent); }
+                    }
+                    if root.recent-roms.length == 0: Text {
+                        text: "Nenhuma ROM recente";
+                        color: #71869a;
+                        font-size: 10px;
+                    }
                 }
             }
         }
