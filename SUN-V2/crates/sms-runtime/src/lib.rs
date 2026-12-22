@@ -133,7 +133,9 @@ impl SmsRuntime {
             SmsVdpBoundaryRunOutcome::Dispatched { .. } => {
                 let display_height = self
                     .raster_cursor()
-                    .expect("configured runtime retains its raster cursor")
+                    .ok_or(SmsRuntimeLineError::Boundary(
+                        SmsVdpBoundaryRunError::Raster(VdpRasterDispatchError::NotConfigured),
+                    ))?
                     .display_height();
                 let composed = self
                     .machine
@@ -356,6 +358,36 @@ mod tests {
 
         assert!(matches!(outcome, SmsRuntimeLineOutcome::StoppedBeforeBoundary { .. }));
         assert_eq!(runtime.raster_cursor().unwrap().next_position(), (0, 0));
+    }
+
+    #[test]
+    fn runtime_keeps_unsupported_display_rendering_explicitly_blocked() {
+        let identity = TemporalIdentity {
+            owner: 41,
+            id: 7,
+            generation: 2,
+        };
+        let cursor =
+            SmsVdpRasterCursor::new(identity, VdpRegion::Pal, DisplayHeight::Lines224, 0, 0)
+                .unwrap();
+        let mut runtime = SmsRuntime::new(synthetic_machine(), cursor).unwrap();
+        let boundary = SmsVdpLineBoundary::new(identity, MachineTime::ZERO, 0, 0).unwrap();
+
+        let result = runtime.run_to_line_boundary_and_render_rgb8(
+            boundary,
+            MachineTime::ZERO,
+            8,
+            0,
+            |_| None,
+        );
+
+        assert!(matches!(
+            result,
+            Err(SmsRuntimeLineError::Render(VdpRenderError::BlockUnresolved(
+                sun_sms_vdp::VdpRenderBlockReason::UnsupportedDisplayHeight
+            )))
+        ));
+        assert_eq!(runtime.raster_cursor().unwrap().next_position(), (0, 1));
     }
 
     #[test]
