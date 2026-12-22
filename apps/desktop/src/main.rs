@@ -69,6 +69,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             CommandId::CloseMenu => {
                 if window.window().is_fullscreen() {
                     window.window().set_fullscreen(false);
+                    window.set_fullscreen(false);
                 }
                 window.set_active_menu("none".into());
             },
@@ -106,6 +107,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             CommandId::ToggleFullscreen => {
                 let fullscreen = !window.window().is_fullscreen();
                 window.window().set_fullscreen(fullscreen);
+                window.set_fullscreen(fullscreen);
             }
             CommandId::Start
             | CommandId::Pause

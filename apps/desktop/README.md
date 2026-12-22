@@ -11,7 +11,7 @@ Aplicação desktop nativa em Rust + Slint. A GUI é somente host de apresentaç
 - Seleção de ROM por diálogo nativo para arquivos `.sms` e `.bin`; a seleção apenas inspeciona arquivo/extensão/tamanho. Não carrega nem executa a imagem.
 - Proporções de apresentação 4:3, 1:1 e 16:9 persistidas localmente.
 - Vulkan é o renderer padrão; OpenGL pode ser selecionado manualmente para compatibilidade. A preferência é persistida e aplicada na próxima inicialização. Se Vulkan falhar no modo padrão, OpenGL é tentado automaticamente.
-- Tela cheia por F11; o layout reduz-se à superfície de apresentação.
+- Tela cheia por F11; menus, configuração, transporte e status são ocultados para dedicar toda a janela à superfície de vídeo. Esc restaura o layout normal.
 - Teclado observado pelo host: setas, Z e X; perda de foco libera todas as teclas.
 - Comandos de transporte permanecem desabilitados enquanto não houver sessão SMS executável.
 - Backend gráfico solicitado explicitamente: Vulkan via Slint/WGPU. Se a inicialização Vulkan falhar no modo padrão, tenta OpenGL. A interface mostra o renderer efetivamente selecionado.

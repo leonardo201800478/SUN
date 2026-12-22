@@ -23,6 +23,7 @@ export component MainWindow inherits Window {
     in-out property <image> frame-image;
     in-out property <bool> has-frame: false;
     in-out property <bool> session-ready: false;
+    in-out property <bool> fullscreen: false;
     in-out property <string> active-menu: "none";
     in property <string> graphics-backend: "Não inicializado";
     in-out property <string> graphics-mode: "vulkan";
@@ -71,10 +72,10 @@ export component MainWindow inherits Window {
         VerticalLayout {
             width: 100%;
             height: 100%;
-            padding: 10px;
-            spacing: 8px;
+            padding: root.fullscreen ? 0px : 10px;
+            spacing: root.fullscreen ? 0px : 8px;
 
-            MenuBar {
+            if !root.fullscreen: MenuBar {
                 width: 100%;
                 selected-system: root.selected-system;
                 has-media: root.has-media;
@@ -94,7 +95,7 @@ export component MainWindow inherits Window {
                     aspect-ratio: root.aspect-ratio;
                 }
 
-                ConfigurationPanel {
+                if !root.fullscreen: ConfigurationPanel {
                     width: root.width >= 1280px ? 310px : 270px;
                     vertical-stretch: 1;
                     aspect-ratio: root.aspect-ratio;
@@ -108,13 +109,13 @@ export component MainWindow inherits Window {
                 }
             }
 
-            TransportBar {
+            if !root.fullscreen: TransportBar {
                 width: 100%;
                 session-ready: root.session-ready;
                 command-requested(command) => { root.command-requested(command); }
             }
 
-            StatusBar {
+            if !root.fullscreen: StatusBar {
                 width: 100%;
                 status-text: root.status-text;
                 backend-status: root.backend-status;
