@@ -739,7 +739,8 @@ mod frame_assembly_tests {
             Some(SmsRuntimeFrameAssemblyError::FirstBoundaryMustBeActiveLineZero)
         );
     }
-} 
+}
+
 /// Result of one CHRONOS boundary step integrated with incremental frame assembly.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SmsRuntimeFrameStepOutcome {
