@@ -128,3 +128,41 @@ fn assembles_192_active_lines_across_monotonic_synthetic_chronos_boundaries() {
     assert_eq!(runtime.current_time(), MachineTime::from_ticks(191));
     assert_eq!(runtime.machine().psg().input_divider_phase(), 191 % 16);
 }
+
+#[test]
+fn stopping_before_boundary_preserves_frame_assembler_and_machine_progress() {
+    let identity = TemporalIdentity {
+        owner: 41,
+        id: 7,
+        generation: 2,
+    };
+    let cursor =
+        SmsVdpRasterCursor::new(identity, VdpRegion::Ntsc, DisplayHeight::Lines192, 0, 0).unwrap();
+    let mut runtime = SmsRuntime::new(synthetic_machine(), cursor).unwrap();
+    let boundary = SmsVdpLineBoundary::new(identity, MachineTime::from_ticks(1), 0, 0).unwrap();
+    let mut assembler = SmsRuntimeFrameAssembler::new(boundary).unwrap();
+
+    let outcome = runtime
+        .run_to_line_boundary_render_and_assemble(
+            &mut assembler,
+            boundary,
+            MachineTime::ZERO,
+            8,
+            0,
+            |_| None,
+        )
+        .unwrap();
+
+    assert!(matches!(
+        outcome,
+        SmsRuntimeFrameStepOutcome::StoppedBeforeBoundary {
+            collected_scanlines: 0,
+            ..
+        }
+    ));
+    assert_eq!(assembler.collected_scanlines(), 0);
+    assert_eq!(assembler.next_position(), Some((0, 0)));
+    assert_eq!(runtime.raster_cursor().unwrap().next_position(), (0, 0));
+    assert_eq!(runtime.current_time(), MachineTime::ZERO);
+    assert_eq!(runtime.machine().psg().input_divider_phase(), 0);
+}
