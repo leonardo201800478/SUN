@@ -120,6 +120,55 @@ impl Z80StackRegisterPair {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CbRotateShiftOperation {
+    Rlc,
+    Rrc,
+    Rl,
+    Rr,
+    Sla,
+    Sra,
+    Srl,
+}
+
+/// CB-1: documented rotate/shift operations in a register operand.
+/// Field 6 ((HL)) and the undocumented SLL group (CB 30-37) are excluded.
+fn cb_rotate_shift_operation(subopcode: u8) -> Option<(CbRotateShiftOperation, Z80Register8)> {
+    let operation = match subopcode & 0xF8 {
+        0x00 => CbRotateShiftOperation::Rlc,
+        0x08 => CbRotateShiftOperation::Rrc,
+        0x10 => CbRotateShiftOperation::Rl,
+        0x18 => CbRotateShiftOperation::Rr,
+        0x20 => CbRotateShiftOperation::Sla,
+        0x28 => CbRotateShiftOperation::Sra,
+        0x38 => CbRotateShiftOperation::Srl,
+        _ => return None,
+    };
+    let register = Z80Register8::from_opcode_field(subopcode & 0x07)?;
+    Some((operation, register))
+}
+
+fn cb_parity_even(value: u8) -> bool {
+    // PV = 1 when the result has even parity (ZiLOG rotate/shift flags).
+    let folded = value ^ (value >> 4);
+    let folded = folded ^ (folded >> 2);
+    let folded = folded ^ (folded >> 1);
+    folded & 1 == 0
+}
+
+fn apply_cb_rotate_shift(operation: CbRotateShiftOperation, value: u8, carry_in: u8) -> (u8, u8) {
+    let carry_in = carry_in & 0x01;
+    match operation {
+        CbRotateShiftOperation::Rlc => (value.rotate_left(1), value >> 7),
+        CbRotateShiftOperation::Rrc => (value.rotate_right(1), value & 0x01),
+        CbRotateShiftOperation::Rl => (((value << 1) | carry_in), value >> 7),
+        CbRotateShiftOperation::Rr => (((value >> 1) | (carry_in << 7)), value & 0x01),
+        CbRotateShiftOperation::Sla => ((value << 1), value >> 7),
+        CbRotateShiftOperation::Sra => (((value >> 1) | (value & 0x80)), value & 0x01),
+        CbRotateShiftOperation::Srl => ((value >> 1), value & 0x01),
+    }
+}
+
 fn push_stack_pair_opcode(opcode: u8) -> Option<Z80StackRegisterPair> {
     match opcode {
         0xC5 => Some(Z80StackRegisterPair::BC),
@@ -275,6 +324,7 @@ pub enum InternalTStatePhase {
 pub enum M1Prefix {
     Base,
     Ed,
+    Cb,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1481,6 +1531,31 @@ impl Z80 {
                 let opcode = m1.opcode.ok_or(Z80Error::InvalidSnapshot)?;
                 let next_pc = self.registers.pc.wrapping_add(1);
 
+                if m1.prefix == M1Prefix::Base && opcode == 0xCB {
+                    let next_m1_transaction_id = m1.operand_transaction_id;
+                    let operand_transaction_id = self.next_transaction_id;
+                    let next_transaction_id = operand_transaction_id
+                        .checked_add(1)
+                        .ok_or(Z80Error::RequestIdExhausted)?;
+                    self.next_transaction_id = next_transaction_id;
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    let refresh_after_m1 =
+                        (self.registers.r & 0x80) | (self.registers.r.wrapping_add(1) & 0x7F);
+                    let refresh_address = u16::from_be_bytes([self.registers.i, refresh_after_m1]);
+                    self.execution = Execution::M1(M1State {
+                        transaction_id: next_m1_transaction_id,
+                        operand_transaction_id,
+                        address: next_pc,
+                        refresh_address,
+                        refresh_after_m1,
+                        phase: M1Phase::T1,
+                        opcode: None,
+                        prefix: M1Prefix::Cb,
+                    });
+                    return Ok(());
+                }
+
                 if m1.prefix == M1Prefix::Base && opcode == 0xED {
                     let next_m1_transaction_id = m1.operand_transaction_id;
                     let operand_transaction_id = self.next_transaction_id;
@@ -1504,6 +1579,42 @@ impl Z80 {
                         prefix: M1Prefix::Ed,
                     });
                     return Ok(());
+                }
+
+                if m1.prefix == M1Prefix::Cb {
+                    if let Some((operation, register)) = cb_rotate_shift_operation(opcode) {
+                        let value = self.registers.read_register8(register);
+                        let carry_in = self.architectural_state.f & 0x01;
+                        let (result, carry_out) = apply_cb_rotate_shift(operation, value, carry_in);
+                        self.registers.write_register8(register, result);
+                        // S/Z/H/PV/N/C from result+carry; F3/F5 preserved verbatim (UNKNOWN policy).
+                        let mut flags = self.architectural_state.f & 0x28;
+                        if result & 0x80 != 0 {
+                            flags |= 0x80;
+                        }
+                        if result == 0 {
+                            flags |= 0x40;
+                        }
+                        if cb_parity_even(result) {
+                            flags |= 0x04;
+                        }
+                        flags |= carry_out;
+                        self.architectural_state.f = flags;
+                        self.registers.pc = next_pc;
+                        self.registers.r = m1.refresh_after_m1;
+                        self.execution = Execution::InstructionBoundary { opcode };
+                        return Ok(());
+                    }
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::Fault {
+                        opcode,
+                        address: m1.address,
+                    };
+                    return Err(Z80Error::UnsupportedOpcode {
+                        opcode,
+                        address: m1.address,
+                    });
                 }
 
                 if m1.prefix == M1Prefix::Ed {
@@ -5264,6 +5375,28 @@ mod tests {
         assert_eq!(cpu.registers().pc, 1);
         assert_eq!(cpu.registers().r, 1);
         assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
+    }
+
+    fn execute_cb_register_instruction(cpu: &mut Z80, subopcode: u8) {
+        let first_m1_id = cpu.begin_instruction().unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_m1_tstate(wait(first_m1_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
+        cpu.complete_m1_tstate(opcode(first_m1_id, 0xCB)).unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+        let Z80Action::M1(second_t1) = cpu.next_action().unwrap() else {
+            panic!("CB prefix must start a second M1 fetch");
+        };
+        assert_eq!(second_t1.phase, M1Phase::T1);
+        assert_eq!(second_t1.transaction_id, first_m1_id + 1);
+        let second_m1_id = second_t1.transaction_id;
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_m1_tstate(wait(second_m1_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
+        cpu.complete_m1_tstate(opcode(second_m1_id, subopcode))
+            .unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
     }
 
     fn execute_single_m1_alu_hl_instruction(cpu: &mut Z80, opcode_byte: u8, operand: u8) {
@@ -10952,5 +11085,162 @@ mod tests {
         );
         execute_single_m1_register_instruction(&mut cpu, 0x3F);
         assert_eq!(cpu.architectural_state().f, 0xC5);
+    }
+    #[test]
+    fn cb_rotate_shift_register_matrix_updates_result_and_flags() {
+        // (subopcode, register, value_before, f_before, value_after, f_after)
+        // F3/F5 (0x28) preserved verbatim; H=N=0; S/Z/PV from result; C = bit out.
+        let cases: &[(u8, super::Z80Register8, u8, u8, u8, u8)] = &[
+            // RLC B: 0x81 -> 0x03, C=1; PV: 0x03 has even parity (2 bits) -> 1
+            (0x00, super::Z80Register8::B, 0x81, 0xEA, 0x03, 0x2D),
+            // RLC C: 0x00 -> 0x00, C=0, Z=1, PV=1 (zero has even parity)
+            (0x01, super::Z80Register8::C, 0x00, 0x28, 0x00, 0x6C),
+            // RRC D: 0x81 -> 0xC0, C=1, S=1; 0xC0 has 2 bits -> PV=1
+            (0x0A, super::Z80Register8::D, 0x81, 0x28, 0xC0, 0xAD),
+            // RL E with C-in=1: 0x80 -> 0x01, C=1 (old bit7); 0x01 odd parity -> PV=0
+            (0x13, super::Z80Register8::E, 0x80, 0x29, 0x01, 0x29),
+            // RL H with C-in=0: 0x01 -> 0x02, C=0; 0x02 odd parity -> PV=0
+            (0x14, super::Z80Register8::H, 0x01, 0x28, 0x02, 0x28),
+            // RR L with C-in=1: 0x00 -> 0x80, C=0, S=1; 0x80 odd -> PV=0
+            (0x1D, super::Z80Register8::L, 0x00, 0x29, 0x80, 0xA8),
+            // RR A with C-in=0: 0x03 -> 0x01, C=1; 0x01 odd -> PV=0
+            (0x1F, super::Z80Register8::A, 0x03, 0x28, 0x01, 0x29),
+            // SLA B: 0x40 -> 0x80, C=0, S=1; odd -> PV=0
+            (0x20, super::Z80Register8::B, 0x40, 0x28, 0x80, 0xA8),
+            // SLA C: 0xFF -> 0xFE, C=1, S=1; 0xFE has 7 bits -> PV=0
+            (0x21, super::Z80Register8::C, 0xFF, 0x28, 0xFE, 0xA9),
+            // SRA D: 0x81 -> 0xC0, C=1, S=1 (bit7 preserved); 0xC0 even -> PV=1
+            (0x2A, super::Z80Register8::D, 0x81, 0x28, 0xC0, 0xAD),
+            // SRA E: 0x02 -> 0x01, C=0; odd -> PV=0
+            (0x2B, super::Z80Register8::E, 0x02, 0x28, 0x01, 0x28),
+            // SRL H: 0x03 -> 0x01, C=1; odd -> PV=0
+            (0x3C, super::Z80Register8::H, 0x03, 0x28, 0x01, 0x29),
+            // SRL L: 0x00 -> 0x00, C=0, Z=1, PV=1
+            (0x3D, super::Z80Register8::L, 0x00, 0x28, 0x00, 0x6C),
+        ];
+        for &(subopcode, register, before, f_before, after, f_after) in cases {
+            let mut registers = super::Z80Registers {
+                pc: 0x4000,
+                r: 0x80,
+                ..super::Z80Registers::default()
+            };
+            registers.write_register8(register, before);
+            let mut cpu = Z80::new_with_architectural_state(
+                registers,
+                super::Z80ArchitecturalState {
+                    f: f_before,
+                    ..super::Z80ArchitecturalState::synthetic_zeroed()
+                },
+            );
+            execute_cb_register_instruction(&mut cpu, subopcode);
+            assert_eq!(
+                cpu.registers().read_register8(register),
+                after,
+                "CB {subopcode:#04x} result"
+            );
+            assert_eq!(
+                cpu.architectural_state().f,
+                f_after,
+                "CB {subopcode:#04x} flags"
+            );
+            assert_eq!(cpu.registers().pc, 0x4002);
+            assert_eq!(
+                cpu.next_action().unwrap(),
+                Z80Action::InstructionBoundary { opcode: subopcode }
+            );
+            assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(subopcode));
+        }
+    }
+
+    #[test]
+    fn cb_prefix_second_m1_snapshot_and_wait_extend_without_repeating_effect() {
+        let mut cpu = Z80::new_with_architectural_state(
+            super::Z80Registers {
+                pc: 0x4000,
+                r: 0x80,
+                bc: 0x8100,
+                ..super::Z80Registers::default()
+            },
+            super::Z80ArchitecturalState {
+                f: 0xEA,
+                ..super::Z80ArchitecturalState::synthetic_zeroed()
+            },
+        );
+        let first_id = cpu.begin_instruction().unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_m1_tstate(wait(first_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
+        cpu.complete_m1_tstate(opcode(first_id, 0xCB)).unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        assert_eq!(cpu.registers().pc, 0x4001);
+        assert_eq!(cpu.registers().r, 0x81);
+
+        let Z80Action::M1(second_t1) = cpu.next_action().unwrap() else {
+            panic!("expected CB second M1 T1");
+        };
+        assert_eq!(second_t1.transaction_id, first_id + 1);
+        assert_eq!(second_t1.address, 0x4001);
+        let prefix_snapshot = cpu.snapshot();
+        assert_eq!(
+            Z80::restore(prefix_snapshot).unwrap().snapshot(),
+            prefix_snapshot
+        );
+        let Z80ExecutionSnapshot::M1(prefix_state) = prefix_snapshot.execution else {
+            panic!("expected CB prefix M1 snapshot");
+        };
+        assert_eq!(prefix_state.prefix, M1Prefix::Cb);
+
+        let second_id = second_t1.transaction_id;
+        let mut cpu = Z80::restore(prefix_snapshot).unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        // WAIT on second M1 T2: extends without changing identity/effect.
+        cpu.complete_m1_tstate(wait(second_id, 0, WaitBoundary::T2Falling, true))
+            .unwrap();
+        cpu.complete_m1_tstate(wait(second_id, 1, WaitBoundary::T2Falling, false))
+            .unwrap();
+        cpu.complete_m1_tstate(opcode(second_id, 0x00)).unwrap();
+        let at_t4 = cpu.snapshot();
+        assert_eq!(Z80::restore(at_t4).unwrap().snapshot(), at_t4);
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        // RLC B 0x81 -> 0x03 exactly once despite WAIT + restore.
+        assert_eq!(cpu.registers().read_register8(super::Z80Register8::B), 0x03);
+        assert_eq!(cpu.architectural_state().f, 0x2D);
+        assert_eq!(cpu.registers().pc, 0x4002);
+        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0x00));
+    }
+
+    #[test]
+    fn cb_unsupported_subopcodes_fault_explicitly_after_second_m1() {
+        // CB-1 scope only: (HL) field 6, SLL group, BIT/RES/SET and CB 76 (HALT).
+        for subopcode in [0x06u8, 0x30, 0x36, 0x76, 0x40, 0x80] {
+            let mut cpu = Z80::new_with_architectural_state(
+                super::Z80Registers {
+                    pc: 0x4000,
+                    hl: 0x9000,
+                    ..super::Z80Registers::default()
+                },
+                super::Z80ArchitecturalState::synthetic_zeroed(),
+            );
+            let first_id = cpu.begin_instruction().unwrap();
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+            cpu.complete_m1_tstate(wait(first_id, 0, WaitBoundary::T2Falling, false))
+                .unwrap();
+            cpu.complete_m1_tstate(opcode(first_id, 0xCB)).unwrap();
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+            let second_id = first_id + 1;
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+            cpu.complete_m1_tstate(wait(second_id, 0, WaitBoundary::T2Falling, false))
+                .unwrap();
+            cpu.complete_m1_tstate(opcode(second_id, subopcode))
+                .unwrap();
+            assert_eq!(
+                cpu.complete_m1_tstate(Z80TStateInput::default()),
+                Err(Z80Error::UnsupportedOpcode {
+                    opcode: subopcode,
+                    address: 0x4001,
+                }),
+                "CB {subopcode:#04x} must fault explicitly"
+            );
+        }
     }
 }
