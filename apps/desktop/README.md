@@ -8,7 +8,7 @@ Aplicação desktop nativa em Rust + Slint. A GUI é somente host de apresentaç
 - Janela inicial de 1440 × 900, redimensionável, com mínimo de 900 × 580; o painel mantém largura adaptativa e a superfície preserva a proporção escolhida.
 - Sem biblioteca, catálogo, scraping, capas, favoritos ou scanner de jogos.
 - Configurações agrupadas em Sistema, Vídeo, Áudio, Controles e Diagnóstico, dentro da mesma janela.
-- Seleção de ROM por diálogo nativo para arquivos `.sms` e `.bin`; a seleção apenas inspeciona arquivo/extensão/tamanho. Não carrega nem executa a imagem.
+- Seleção de ROM por diálogo nativo para `.sms` e `.bin`; `sun-sms-runtime` carrega os bytes para memória imutável do processo e calcula SHA-256/SHA-1/CRC-32, com inspeção read-only opcional do cabeçalho TMR SEGA. Isso não escolhe mapper/BIOS nem inicia a CPU.
 - Proporções de apresentação 4:3, 1:1 e 16:9 persistidas localmente.
 - Vulkan é o renderer padrão; OpenGL pode ser selecionado manualmente para compatibilidade. A preferência é persistida e aplicada na próxima inicialização. Se Vulkan falhar no modo padrão, OpenGL é tentado automaticamente.
 - Tela cheia por F11; menus, configuração, transporte e status são ocultados para dedicar toda a janela à superfície de vídeo. Esc restaura o layout normal.
@@ -35,13 +35,13 @@ Slint está fixado em 1.19.1 e rfd em 0.18.0. O build habilita Winit, FemtoVG/WG
 - `ui/components/configuration-panel.slint`: configuração compacta e diagnóstico.
 - `ui/components/transport-bar.slint`: comandos de sessão, bloqueados sem runtime.
 - `src/commands.rs`: IDs estáveis de comandos.
-- `src/media.rs`: inspeção de mídia selecionada.
+- `src/media.rs`: validação de extensão no host e carregamento via `SmsRuntimeMedia`.
 - `src/preferences.rs`: persistência da proporção e do modo gráfico.
 - `src/input.rs`: estado semântico de teclado e liberação por perda de foco.
 - `src/backend.rs`: capacidades declaradas do runtime; atualmente fail-closed.
 - `src/main.rs`: seleção do renderer, composição do host e callbacks.
 
-A GUI não acessa CPU, CHRONOS, Scheduler, barramento, memória, VDP ou PSG. A integração futura deve ocorrer por uma API coarse-grained de sessão e snapshots/eventos imutáveis.
+A GUI mantém somente o handle da mídia carregada e consome APIs coarse-grained de `sun-sms-runtime`; não acessa CPU, CHRONOS, Scheduler, barramento, memória, VDP ou PSG. O boot e a execução continuam bloqueados enquanto os contratos de perfil físico, mapper, firmware, I/O e timing permanecerem unresolved.
 
 ## Atalhos
 
