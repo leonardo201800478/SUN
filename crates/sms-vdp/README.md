@@ -47,6 +47,10 @@ The static-frame method is a bulk pixel calculation, **not** a temporally produc
 
 All initial VRAM, CRAM, registers, address, code, buffer, status and line-counter state are caller-supplied. Zero-filled arrays are fixture policy, not hardware reset facts.
 
+## Performance evidence
+
+The isolated static-renderer benchmark and mandatory regression protocol are documented in [VDP performance baseline and regression protocol](../../docs/performance/VDP_PERFORMANCE_BASELINE_AND_REGRESSION_PROTOCOL.md). It records the exact mainline baseline/candidate SHAs, five-pair interleaved A/B results, full-output digests, CI provenance and the limits of this VDP-only measurement.
+
 ## Evidence boundary
 
 Pure rendering validates deterministic pixel composition from explicitly supplied state. It does not establish hardware timing accuracy, commercial-game compatibility or gameplay readiness.
