@@ -12,11 +12,43 @@ use sun_sms_machine::{
     SmsMachine, SmsVdpBoundaryRunError, SmsVdpBoundaryRunOutcome, SmsVdpLineBoundary,
     SmsVdpRasterCursor, VdpRasterDispatchError, WaitSampleInput,
 };
-use sun_sms_vdp::{VDP_MODE4_STATIC_FRAME_LINES, VdpRenderError, VdpRgbStaticFrame};
+use sun_sms_vdp::{
+    DisplayHeight, VDP_MODE4_STATIC_FRAME_LINES, VdpRenderError, VdpRgbScanline,
+    VdpRgbStaticFrame, sms1_cram_palette_to_rgb,
+};
 use sun_z80_core::Z80Action;
 
 /// One SMS runtime session. The machine remains the sole owner of CPU, memory,
 /// VDP and PSG state; this wrapper exposes only coarse-grained runtime actions.
+/// Result of advancing to one supplied CHRONOS boundary and rendering that line.
+///
+/// The RGB line is a stable-state line sample taken after the boundary dispatch.
+/// It does not model pixel-clock fetches or writes within the scanline.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SmsRuntimeLineOutcome {
+    Dispatched {
+        boundary: SmsVdpBoundaryRunOutcome,
+        scanline: VdpRgbScanline,
+    },
+    StoppedBeforeBoundary {
+        boundary: SmsVdpBoundaryRunOutcome,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SmsRuntimeLineError {
+    Boundary(SmsVdpBoundaryRunError),
+    Render(VdpRenderError),
+}
+
+impl core::fmt::Display for SmsRuntimeLineError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+
+impl std::error::Error for SmsRuntimeLineError {}
+
 #[derive(Debug)]
 pub struct SmsRuntime {
     machine: SmsMachine,
@@ -69,6 +101,66 @@ impl SmsRuntime {
             max_tstates,
             wait_sample_provider,
         )
+    }
+
+    /// Advance to one caller-supplied CHRONOS line boundary and render the
+    /// corresponding SMS1 Mode 4 scanline from the resulting VDP state.
+    ///
+    /// The boundary timestamp and line identity remain caller-owned; this method
+    /// does not derive a line period, raster phase, or reset epoch. Rendering is
+    /// a stable-state sample after dispatch, not pixel-clock-accurate rasterization.
+    /// The current renderer supports only the 192-line SMS1 Mode 4 profile and
+    /// returns an explicit unresolved error for unsupported display modes.
+    pub fn run_to_line_boundary_and_render_rgb8<F>(
+        &mut self,
+        boundary: SmsVdpLineBoundary,
+        safe_horizon: MachineTime,
+        max_tstates: u64,
+        latched_vertical_scroll: u8,
+        wait_sample_provider: F,
+    ) -> Result<SmsRuntimeLineOutcome, SmsRuntimeLineError>
+    where
+        F: FnMut(Z80Action) -> Option<WaitSampleInput>,
+    {
+        let outcome = self
+            .run_to_line_boundary(boundary, safe_horizon, max_tstates, wait_sample_provider)
+            .map_err(SmsRuntimeLineError::Boundary)?;
+
+        match outcome {
+            SmsVdpBoundaryRunOutcome::StoppedBeforeBoundary { .. } => {
+                Ok(SmsRuntimeLineOutcome::StoppedBeforeBoundary { boundary: outcome })
+            }
+            SmsVdpBoundaryRunOutcome::Dispatched { .. } => {
+                let display_height = self
+                    .raster_cursor()
+                    .expect("configured runtime retains its raster cursor")
+                    .display_height();
+                let composed = self
+                    .machine
+                    .vdp()
+                    .render_mode4_scanline(
+                        boundary.position().1,
+                        display_height,
+                        latched_vertical_scroll,
+                    )
+                    .map_err(SmsRuntimeLineError::Render)?;
+                let palette = sms1_cram_palette_to_rgb(self.machine.vdp().cram());
+                let scanline = VdpRgbScanline {
+                    pixels: core::array::from_fn(|x| {
+                        palette[usize::from(composed.palette_indices[x])]
+                    }),
+                    backdrop: composed.backdrop,
+                    sprite_indices: composed.sprite_indices,
+                    sprite_collision: composed.sprite_collision,
+                    sprite_overflow: composed.sprite_overflow,
+                    sprites_on_line: composed.sprites_on_line,
+                };
+                Ok(SmsRuntimeLineOutcome::Dispatched {
+                    boundary: outcome,
+                    scanline,
+                })
+            }
+        }
     }
 
     /// Render a stable snapshot of the current VDP state as SMS1 Mode 4 RGB8.
@@ -206,6 +298,64 @@ mod tests {
         ));
         assert_eq!(runtime.current_time(), MachineTime::ZERO);
         assert_eq!(runtime.raster_cursor().unwrap().next_position(), (0, 1));
+    }
+
+    #[test]
+    fn runtime_renders_rgb8_only_after_the_exact_line_boundary_dispatch() {
+        let identity = TemporalIdentity {
+            owner: 41,
+            id: 7,
+            generation: 2,
+        };
+        let cursor =
+            SmsVdpRasterCursor::new(identity, VdpRegion::Ntsc, DisplayHeight::Lines192, 0, 0)
+                .unwrap();
+        let mut runtime = SmsRuntime::new(synthetic_machine(), cursor).unwrap();
+        let boundary = SmsVdpLineBoundary::new(identity, MachineTime::ZERO, 0, 0).unwrap();
+
+        let outcome = runtime
+            .run_to_line_boundary_and_render_rgb8(
+                boundary,
+                MachineTime::ZERO,
+                8,
+                0,
+                |_| None,
+            )
+            .unwrap();
+
+        let SmsRuntimeLineOutcome::Dispatched { scanline, .. } = outcome else {
+            panic!("the exact external boundary should dispatch");
+        };
+        assert_eq!(scanline.pixels.len(), 256);
+        assert_eq!(runtime.current_time(), MachineTime::ZERO);
+        assert_eq!(runtime.raster_cursor().unwrap().next_position(), (0, 1));
+    }
+
+    #[test]
+    fn runtime_does_not_render_when_chronos_stops_before_the_line_boundary() {
+        let identity = TemporalIdentity {
+            owner: 41,
+            id: 7,
+            generation: 2,
+        };
+        let cursor =
+            SmsVdpRasterCursor::new(identity, VdpRegion::Ntsc, DisplayHeight::Lines192, 0, 0)
+                .unwrap();
+        let mut runtime = SmsRuntime::new(synthetic_machine(), cursor).unwrap();
+        let boundary = SmsVdpLineBoundary::new(identity, MachineTime::from_ticks(1), 0, 0).unwrap();
+
+        let outcome = runtime
+            .run_to_line_boundary_and_render_rgb8(
+                boundary,
+                MachineTime::ZERO,
+                0,
+                0,
+                |_| None,
+            )
+            .unwrap();
+
+        assert!(matches!(outcome, SmsRuntimeLineOutcome::StoppedBeforeBoundary { .. }));
+        assert_eq!(runtime.raster_cursor().unwrap().next_position(), (0, 0));
     }
 
     #[test]
