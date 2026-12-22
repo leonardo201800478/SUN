@@ -175,3 +175,48 @@ A paired run on the target Windows machine and an integrated SMS frame-level mea
 ### 7.5 What remains unresolved
 
 This benchmark does not resolve Tone-2 hardware phase, divider reset/write phase, noise-clock node naming, SMS1 I/O acceptance, analog output gain, PCM generation or integrated frame cost. `BlockUnresolved` remains the default Tone-2 policy; no production PSG behavior was changed.
+
+
+---
+
+## Atualização de execução — 2026-12-22 (refresh de regressão)
+
+**Workflow:** [SUN V2 PSG microbenchmarks #51034060259](https://github.com/leonardo201800478/SUN/actions/runs/51034060259)  
+**Execução SHA:** `75697f3b983c435a48fe22f9f622a0229f95baab`  
+**Job:** `157565209741` — PASS.  
+**Ambiente:** Windows Server 2025 Datacenter x64; AMD EPYC 7763; Rust/Cargo 1.100.1; Release.  
+**Repetições:** 3 processos independentes, 40 amostras por cenário/processo, 100 ms virtuais por amostra; 12 combinações de workload × 3 granularidades × 3 processos = 108 linhas CSV.  
+**Entrada:** 3,579,545 Hz; 357,954 input clocks por amostra; 22,372 ticks internos por amostra. O SHA executado é uma branch de integração desktop; o compare com main não contém alterações nos arquivos `crates/sms-psg/**` ou no harness de benchmark.
+
+### Resultados atuais
+
+Valores abaixo são medianas de nove observações por família (três períodos × três processos). p50/p95/p99 são medianas dos percentis por processo, em microssegundos. Throughput é tempo virtual emulado por segundo de tempo de parede.
+
+| Família | Chunk | p50 (µs) | p95 (µs) | p99 (µs) | Throughput |
+|---|---:|---:|---:|---:|---:|
+| Fixed periodic | Bulk (357,954) | 57.3 | 62.8 | 91.1 | 1,755× |
+| Fixed periodic | 256 clocks | 70.7 | 126.6 | 139.5 | 1,338× |
+| Fixed periodic | 16 clocks | 232.1 | 291.8 | 329.2 | 407× |
+| Fixed white | Bulk (357,954) | 56.6 | 77.1 | 85.0 | 1,611× |
+| Fixed white | 256 clocks | 68.9 | 104.9 | 141.9 | 1,324× |
+| Fixed white | 16 clocks | 232.2 | 357.9 | 367.3 | 401× |
+| Tone-2 periodic* | Bulk (357,954) | 54.0 | 66.1 | 80.3 | 1,744× |
+| Tone-2 periodic* | 256 clocks | 70.1 | 88.3 | 101.2 | 1,399× |
+| Tone-2 periodic* | 16 clocks | 232.2 | 347.3 | 456.0 | 410× |
+| Tone-2 white* | Bulk (357,954) | 56.1 | 65.6 | 75.3 | 1,757× |
+| Tone-2 white* | 256 clocks | 68.8 | 83.0 | 95.9 | 1,429× |
+| Tone-2 white* | 16 clocks | 232.0 | 409.7 | 447.8 | 401× |
+
+\* Tone-2 cases use `IndependentCounterObservation`, explicitly non-default and experimental. Their throughput is a software-cost measurement only, not approval of Tone-2/noise phase behavior.
+
+### Interpretação e comparação com a campanha anterior
+
+- Os checksums finais permaneceram idênticos entre chunks para cada cenário nas três repetições. Isso reforça chunk invariance nos estados e intervalos medidos; não substitui a validação integrada da máquina.
+- O caminho de 16 clocks permanece aproximadamente 4.0–4.4× mais lento que bulk. Chunks de 256 clocks ficam aproximadamente 1.2–1.3× abaixo do bulk. A evidência aponta overhead de chamadas muito pequenas, não um motivo para alterar fronteiras temporais ou safe horizons de CHRONOS.
+- Os resultados absolutos variam em relação à campanha histórica de 12 processos (Seção 7). Runner/hosted scheduling continuam sendo fonte de dispersão; use este refresh como regressão no mesmo tipo de runner, não como previsão de FPS do desktop.
+- **Gearsystem 3.9.27:** a campanha disponível é funcional/diferencial, não um benchmark de throughput PSG. GEAR-001 observou avanço do LFSR no intervalo audível e ausência de avanço na janela atenuada; GEAR-002 observou razão 0.5 ao dobrar Tone 2 period 64→128; GEAR-003 passou 2,048 offsets × 2 fresh loads (4,096 pares, 4,094 discriminantes); GEAR-004 passou a sequência de atenuação 0→15→3. N02 12T passou 12/12 no Gearsystem e Mesen2, enquanto ares passou 6/12. Esses resultados sustentam observações de compatibilidade específicas, mas não fornecem um número de throughput comparável ao SUN. GEAR-006 ainda registra divergência Gearsystem/ares quanto ao avanço do LFSR durante mute.
+- O antigo número de OutRun (Gearsystem 123.49 FPS com FM versus SUN 43–52 FPS com FM) é uma referência observacional de jogo completo, com metodologia não controlada equivalente; não é uma medição isolada do PSG e não pode ser usada como comparação direta deste microbenchmark.
+
+### Disposição atual
+
+**PASS WITH LIMITATIONS — PSG digital device-local core e desempenho do núcleo.** O refresh confirma execução Release e checksums estáveis no escopo medido. **Não declarar PSG completo:** produção `IoWrite`/resolver BUS-A07 permanece bloqueado; Tone-2/noise e fase do divisor continuam `BlockUnresolved`/UNKNOWN; reset universal, perfil PAL/PAL-M, PCM, mixer, filtros, CPAL e áudio de gameplay não são cobertos. Issue #1509 permanece aberta para esses limites. Nenhuma otimização de produção ou mudança temporal é autorizada apenas por este benchmark.
