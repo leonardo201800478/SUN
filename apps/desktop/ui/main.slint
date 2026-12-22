@@ -56,6 +56,10 @@ export component MainWindow inherits Window {
         focus-lost(_reason) => { root.focus-lost(); }
 
         KeyBinding {
+            keys: @keys(Ctrl+O);
+            activated => { root.command-requested("media.open"); }
+        }
+        KeyBinding {
             keys: @keys(F11);
             activated => { root.command-requested("view.fullscreen"); }
         }

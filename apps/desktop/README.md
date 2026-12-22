@@ -49,6 +49,7 @@ A GUI não acessa CPU, CHRONOS, Scheduler, barramento, memória, VDP ou PSG. A i
 | Setas | Direções |
 | Z | Botão 1 |
 | X | Botão 2 |
+| Ctrl+O | Abrir diálogo de ROM |
 | F11 | Alternar tela cheia |
 | Esc | Sair da tela cheia ou fechar menu contextual |
 

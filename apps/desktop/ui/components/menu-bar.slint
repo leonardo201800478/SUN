@@ -39,7 +39,7 @@ export component MenuBar inherits Rectangle {
         Button { text: "Ajuda"; clicked => { root.open-menu = root.open-menu == "help" ? "none" : "help"; } }
         Rectangle { horizontal-stretch: 1; }
         Text { text: root.selected-system; color: #a8bacb; font-size: 11px; vertical-alignment: center; }
-        Button { text: "＋ Abrir ROM"; clicked => { root.open-menu = "none"; root.command-requested("media.open"); } }
+        Button { text: "＋ Abrir ROM (Ctrl+O)"; clicked => { root.open-menu = "none"; root.command-requested("media.open"); } }
     }
 
     if root.open-menu != "none": Rectangle {
