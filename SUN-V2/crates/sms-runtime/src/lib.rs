@@ -13,8 +13,8 @@ use sun_sms_machine::{
     SmsVdpRasterCursor, VdpRasterDispatchError, WaitSampleInput,
 };
 use sun_sms_vdp::{
-    DisplayHeight, VDP_MODE4_STATIC_FRAME_LINES, VdpRenderError, VdpRgbScanline,
-    VdpRgbStaticFrame, sms1_cram_palette_to_rgb,
+    DisplayHeight, VDP_MODE4_STATIC_FRAME_LINES, VdpRenderError, VdpRgbScanline, VdpRgbStaticFrame,
+    sms1_cram_palette_to_rgb,
 };
 use sun_z80_core::Z80Action;
 
@@ -316,13 +316,7 @@ mod tests {
         let boundary = SmsVdpLineBoundary::new(identity, MachineTime::ZERO, 0, 0).unwrap();
 
         let outcome = runtime
-            .run_to_line_boundary_and_render_rgb8(
-                boundary,
-                MachineTime::ZERO,
-                8,
-                0,
-                |_| None,
-            )
+            .run_to_line_boundary_and_render_rgb8(boundary, MachineTime::ZERO, 8, 0, |_| None)
             .unwrap();
 
         let SmsRuntimeLineOutcome::Dispatched { scanline, .. } = outcome else {
@@ -347,16 +341,13 @@ mod tests {
         let boundary = SmsVdpLineBoundary::new(identity, MachineTime::from_ticks(1), 0, 0).unwrap();
 
         let outcome = runtime
-            .run_to_line_boundary_and_render_rgb8(
-                boundary,
-                MachineTime::ZERO,
-                0,
-                0,
-                |_| None,
-            )
+            .run_to_line_boundary_and_render_rgb8(boundary, MachineTime::ZERO, 0, 0, |_| None)
             .unwrap();
 
-        assert!(matches!(outcome, SmsRuntimeLineOutcome::StoppedBeforeBoundary { .. }));
+        assert!(matches!(
+            outcome,
+            SmsRuntimeLineOutcome::StoppedBeforeBoundary { .. }
+        ));
         assert_eq!(runtime.raster_cursor().unwrap().next_position(), (0, 0));
     }
 
@@ -373,19 +364,16 @@ mod tests {
         let mut runtime = SmsRuntime::new(synthetic_machine(), cursor).unwrap();
         let boundary = SmsVdpLineBoundary::new(identity, MachineTime::ZERO, 0, 0).unwrap();
 
-        let result = runtime.run_to_line_boundary_and_render_rgb8(
-            boundary,
-            MachineTime::ZERO,
-            8,
-            0,
-            |_| None,
-        );
+        let result =
+            runtime.run_to_line_boundary_and_render_rgb8(boundary, MachineTime::ZERO, 8, 0, |_| None);
 
         assert!(matches!(
             result,
-            Err(SmsRuntimeLineError::Render(VdpRenderError::BlockUnresolved(
-                sun_sms_vdp::VdpRenderBlockReason::UnsupportedDisplayHeight
-            )))
+            Err(SmsRuntimeLineError::Render(
+                VdpRenderError::BlockUnresolved(
+                    sun_sms_vdp::VdpRenderBlockReason::UnsupportedDisplayHeight
+                )
+            ))
         ));
         assert_eq!(runtime.raster_cursor().unwrap().next_position(), (0, 1));
     }
@@ -476,9 +464,7 @@ mod tests {
         assert_eq!(assembler.next_position(), Some((0, 1)));
         assert_eq!(runtime.raster_cursor().unwrap().next_position(), (0, 1));
     }
-
 }
-
 
 /// A completed 192-line SMS1 Mode 4 frame assembled from dispatched scanlines.
 ///
@@ -542,9 +528,7 @@ impl std::error::Error for SmsRuntimeFrameAssemblyError {}
 
 impl SmsRuntimeFrameAssembler {
     /// Start at an explicit line-zero boundary; this does not schedule it.
-    pub fn new(
-        first_boundary: SmsVdpLineBoundary,
-    ) -> Result<Self, SmsRuntimeFrameAssemblyError> {
+    pub fn new(first_boundary: SmsVdpLineBoundary) -> Result<Self, SmsRuntimeFrameAssemblyError> {
         let (frame_index, scanline_index) = first_boundary.position();
         if scanline_index != 0 {
             return Err(SmsRuntimeFrameAssemblyError::FirstBoundaryMustBeActiveLineZero);
@@ -621,7 +605,6 @@ impl SmsRuntimeFrameAssembler {
         Ok(Some(completed))
     }
 }
-
 
 #[cfg(test)]
 mod frame_assembly_tests {
@@ -739,10 +722,12 @@ mod frame_assembly_tests {
                 .unwrap();
         }
 
-        assert!(assembler
-            .accept_dispatched_line(boundary(8, 0), scanline(1))
-            .unwrap()
-            .is_none());
+        assert!(
+            assembler
+                .accept_dispatched_line(boundary(8, 0), scanline(1))
+                .unwrap()
+                .is_none()
+        );
         assert_eq!(assembler.collected_scanlines(), 1);
         assert_eq!(assembler.next_position(), Some((8, 1)));
     }
@@ -754,9 +739,7 @@ mod frame_assembly_tests {
             Some(SmsRuntimeFrameAssemblyError::FirstBoundaryMustBeActiveLineZero)
         );
     }
-}
-
-
+} 
 /// Result of one CHRONOS boundary step integrated with incremental frame assembly.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SmsRuntimeFrameStepOutcome {
