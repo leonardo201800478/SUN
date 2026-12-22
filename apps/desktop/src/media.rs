@@ -1,17 +1,11 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RomSelection {
-    pub path: PathBuf,
-    pub size_bytes: u64,
-}
+use sun_sms_runtime::{SmsRuntimeMedia, SmsRuntimeMediaError};
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug)]
 pub enum MediaError {
     UnsupportedExtension,
-    NotAFile,
-    EmptyFile,
-    Metadata(String),
+    Runtime(SmsRuntimeMediaError),
 }
 
 impl std::fmt::Display for MediaError {
@@ -20,20 +14,18 @@ impl std::fmt::Display for MediaError {
             Self::UnsupportedExtension => {
                 formatter.write_str("Formato não suportado. Selecione .sms ou .bin.")
             }
-            Self::NotAFile => {
-                formatter.write_str("O caminho selecionado não é um arquivo regular.")
-            }
-            Self::EmptyFile => formatter.write_str("O arquivo selecionado está vazio."),
-            Self::Metadata(message) => {
-                write!(formatter, "Não foi possível consultar o arquivo: {message}")
-            }
+            Self::Runtime(error) => write!(formatter, "{error}"),
         }
     }
 }
 
 impl std::error::Error for MediaError {}
 
-pub fn inspect_rom(path: &Path) -> Result<RomSelection, MediaError> {
+/// Load the selected cartridge through the runtime media layer.
+///
+/// Extension filtering is a host UX rule only. The runtime owns file loading,
+/// immutable bytes and content identity; it does not infer mapper or boot state.
+pub fn load_rom(path: &Path) -> Result<SmsRuntimeMedia, MediaError> {
     let extension = path
         .extension()
         .and_then(|value| value.to_str())
@@ -43,45 +35,59 @@ pub fn inspect_rom(path: &Path) -> Result<RomSelection, MediaError> {
         return Err(MediaError::UnsupportedExtension);
     }
 
-    let metadata =
-        std::fs::metadata(path).map_err(|error| MediaError::Metadata(error.to_string()))?;
-    if !metadata.is_file() {
-        return Err(MediaError::NotAFile);
-    }
-    if metadata.len() == 0 {
-        return Err(MediaError::EmptyFile);
-    }
-
-    Ok(RomSelection {
-        path: path.to_path_buf(),
-        size_bytes: metadata.len(),
-    })
+    SmsRuntimeMedia::read_file(path).map_err(MediaError::Runtime)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{MediaError, inspect_rom};
-    use std::path::Path;
+    use super::{MediaError, load_rom};
+    use std::{
+        fs,
+        path::PathBuf,
+        sync::atomic::{AtomicU64, Ordering},
+    };
 
-    #[test]
-    fn unsupported_extensions_are_rejected_before_file_access() {
-        assert_eq!(
-            inspect_rom(Path::new("game.zip")),
-            Err(MediaError::UnsupportedExtension)
-        );
+    static NEXT_TEST_FILE: AtomicU64 = AtomicU64::new(0);
+
+    fn unique_temp_path(extension: &str) -> PathBuf {
+        let sequence = NEXT_TEST_FILE.fetch_add(1, Ordering::Relaxed);
+        std::env::temp_dir().join(format!(
+            "sun-desktop-media-test-{}-{sequence}.{extension}",
+            std::process::id()
+        ))
     }
 
     #[test]
-    fn accepted_rom_extensions_are_case_insensitive() {
-        for path in ["game.sms", "game.SMS", "game.bin", "game.BIN"] {
-            let extension = Path::new(path)
-                .extension()
-                .and_then(|value| value.to_str())
-                .unwrap();
-            assert!(matches!(
-                extension.to_ascii_lowercase().as_str(),
-                "sms" | "bin"
-            ));
-        }
+    fn unsupported_extensions_are_rejected_before_file_access() {
+        assert!(matches!(
+            load_rom(&PathBuf::from("game.zip")),
+            Err(MediaError::UnsupportedExtension)
+        ));
+    }
+
+    #[test]
+    fn selected_rom_is_loaded_into_runtime_owned_immutable_media() {
+        let path = unique_temp_path("sms");
+        fs::write(&path, vec![0xA5; 0x4000]).unwrap();
+
+        let media = load_rom(&path).unwrap();
+
+        assert_eq!(media.source(), path.as_path());
+        assert_eq!(media.size_bytes(), 0x4000);
+        assert_eq!(media.sha256_hex().len(), 64);
+        assert_eq!(media.sha1_hex().len(), 40);
+        assert!(media.header().is_none());
+
+        fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn empty_rom_is_rejected_by_runtime_media_loader() {
+        let path = unique_temp_path("sms");
+        fs::write(&path, b"").unwrap();
+
+        assert!(matches!(load_rom(&path), Err(MediaError::Runtime(_))));
+
+        fs::remove_file(path).unwrap();
     }
 }

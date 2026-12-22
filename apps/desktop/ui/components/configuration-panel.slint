@@ -1,0 +1,173 @@
+import { Button, ScrollView } from "std-widgets.slint";
+
+export component ConfigurationPanel inherits Rectangle {
+    in property <string> aspect-ratio: "4:3";
+    in property <string> selected-system: "Master System · SMS1";
+    in property <string> graphics-backend: "Não inicializado";
+    in property <string> graphics-mode: "vulkan";
+    in property <string> backend-status: "";
+    in property <string> input-status: "";
+    in property <string> rom-path: "";
+    callback command-requested(string);
+    in-out property <string> active-section: "video";
+
+    background: #101a26;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: #293b4d;
+
+    VerticalLayout {
+        padding: 10px;
+        spacing: 8px;
+
+        HorizontalLayout {
+            spacing: 6px;
+            Button {
+                text: "Configurações";
+                primary: root.active-section != "diagnostics";
+                clicked => { root.active-section = "video"; }
+            }
+            Button {
+                text: "Diagnóstico";
+                primary: root.active-section == "diagnostics";
+                clicked => { root.active-section = "diagnostics"; }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 5px;
+            Button { text: "Sistema"; primary: root.active-section == "system"; clicked => { root.active-section = "system"; } }
+            Button { text: "Vídeo"; primary: root.active-section == "video"; clicked => { root.active-section = "video"; } }
+            Button { text: "Áudio"; primary: root.active-section == "audio"; clicked => { root.active-section = "audio"; } }
+            Button { text: "Controles"; primary: root.active-section == "controls"; clicked => { root.active-section = "controls"; } }
+        }
+
+        ScrollView {
+            vertical-stretch: 1;
+            content-width: self.width - 10px;
+
+            if root.active-section == "system": VerticalLayout {
+                width: 100%;
+                spacing: 8px;
+                Rectangle {
+                    background: #152333;
+                    border-radius: 8px;
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 7px;
+                        Text { text: "SISTEMA"; color: #8da7bd; font-size: 10px; font-weight: 800; }
+                        Text { text: "Plataforma"; color: #9fb1c2; font-size: 11px; }
+                        Text { text: root.selected-system; color: #edf4fb; font-size: 13px; font-weight: 700; }
+                        Rectangle { height: 1px; background: #2b4054; }
+                        Text { text: "Perfil de hardware"; color: #9fb1c2; font-size: 11px; }
+                        Text { text: "SMS1 · perfil de execução ainda não conectado"; color: #e6b66e; font-size: 11px; wrap: word-wrap; }
+                        Text { text: "Região e padrão de vídeo dependem de um perfil de hardware aceito. Nenhum valor físico é presumido."; color: #8197aa; font-size: 10px; wrap: word-wrap; }
+                    }
+                }
+            }
+
+            if root.active-section == "video": VerticalLayout {
+                width: 100%;
+                spacing: 8px;
+                Rectangle {
+                    background: #152333;
+                    border-radius: 8px;
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 8px;
+                        Text { text: "RENDERIZAÇÃO"; color: #8da7bd; font-size: 10px; font-weight: 800; }
+                        HorizontalLayout {
+                            Text { text: "Backend gráfico"; color: #9fb1c2; font-size: 11px; vertical-alignment: center; horizontal-stretch: 1; }
+                            Text { text: root.graphics-backend; color: #72d7a7; font-size: 11px; font-weight: 700; vertical-alignment: center; }
+                        }
+                        Text { text: "Modo salvo para a próxima inicialização"; color: #9fb1c2; font-size: 10px; }
+                        HorizontalLayout {
+                            spacing: 5px;
+                            Button {
+                                text: "Vulkan · moderno";
+                                primary: root.graphics-mode == "vulkan";
+                                clicked => { root.command-requested("graphics.renderer.vulkan"); }
+                            }
+                            Button {
+                                text: "OpenGL · legado";
+                                primary: root.graphics-mode == "opengl";
+                                clicked => { root.command-requested("graphics.renderer.opengl"); }
+                            }
+                        }
+                        Text { text: root.graphics-mode == "vulkan" ? "Vulkan é a preferência. OpenGL entra automaticamente se Vulkan não inicializar." : "OpenGL foi selecionado explicitamente para compatibilidade com GPUs/driver legados."; color: #8197aa; font-size: 10px; wrap: word-wrap; }
+                        Rectangle { height: 1px; background: #2b4054; }
+                        Text { text: "Proporção da superfície"; color: #edf4fb; font-size: 12px; font-weight: 600; }
+                        HorizontalLayout {
+                            spacing: 5px;
+                            Button { text: "4:3"; primary: root.aspect-ratio == "4:3"; clicked => { root.command-requested("view.aspect.4:3"); } }
+                            Button { text: "1:1"; primary: root.aspect-ratio == "1:1"; clicked => { root.command-requested("view.aspect.1:1"); } }
+                            Button { text: "16:9"; primary: root.aspect-ratio == "16:9"; clicked => { root.command-requested("view.aspect.16:9"); } }
+                        }
+                        Text { text: "Proporção ativa: " + root.aspect-ratio; color: #9fb1c2; font-size: 10px; }
+                        Text { text: "Escala, filtro e V-Sync serão expostos quando houver contrato de apresentação e medição do backend."; color: #8197aa; font-size: 10px; wrap: word-wrap; }
+                    }
+                }
+            }
+
+            if root.active-section == "audio": VerticalLayout {
+                width: 100%;
+                spacing: 8px;
+                Rectangle {
+                    background: #152333;
+                    border-radius: 8px;
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 8px;
+                        Text { text: "ÁUDIO"; color: #8da7bd; font-size: 10px; font-weight: 800; }
+                        Text { text: "Saída de áudio não conectada"; color: #e6b66e; font-size: 12px; font-weight: 700; }
+                        Text { text: "PSG (SN76489)"; color: #edf4fb; font-size: 11px; }
+                        Text { text: "FM (YM2413)"; color: #edf4fb; font-size: 11px; }
+                        Text { text: "O host ainda não recebe PCM do runtime. Dispositivo, volume, taxa e buffer não são simulados nem apresentados como ativos."; color: #8197aa; font-size: 10px; wrap: word-wrap; }
+                    }
+                }
+            }
+
+            if root.active-section == "controls": VerticalLayout {
+                width: 100%;
+                spacing: 8px;
+                Rectangle {
+                    background: #152333;
+                    border-radius: 8px;
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 8px;
+                        Text { text: "ENTRADA · JOGADOR 1"; color: #8da7bd; font-size: 10px; font-weight: 800; }
+                        HorizontalLayout { Text { text: "Direções"; color: #9fb1c2; horizontal-stretch: 1; } Text { text: "Setas"; color: #edf4fb; font-weight: 700; } }
+                        HorizontalLayout { Text { text: "Botão 1"; color: #9fb1c2; horizontal-stretch: 1; } Text { text: "Z"; color: #edf4fb; font-weight: 700; } }
+                        HorizontalLayout { Text { text: "Botão 2"; color: #9fb1c2; horizontal-stretch: 1; } Text { text: "X"; color: #edf4fb; font-weight: 700; } }
+                        Rectangle { height: 1px; background: #2b4054; }
+                        Text { text: root.input-status; color: #9fb1c2; font-size: 10px; wrap: word-wrap; }
+                        Text { text: "Gamepad e remapeamento ainda não estão conectados."; color: #e6b66e; font-size: 10px; wrap: word-wrap; }
+                    }
+                }
+            }
+
+            if root.active-section == "diagnostics": VerticalLayout {
+                width: 100%;
+                spacing: 8px;
+                Rectangle {
+                    background: #152333;
+                    border-radius: 8px;
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 8px;
+                        Text { text: "ESTADO DO HOST"; color: #8da7bd; font-size: 10px; font-weight: 800; }
+                        Text { text: root.backend-status; color: #e6b66e; font-size: 11px; wrap: word-wrap; }
+                        Rectangle { height: 1px; background: #2b4054; }
+                        Text { text: "ROM selecionada"; color: #9fb1c2; font-size: 10px; }
+                        Text { text: root.rom-path == "" ? "Nenhuma" : root.rom-path; color: #edf4fb; font-size: 10px; wrap: word-wrap; }
+                        Rectangle { height: 1px; background: #2b4054; }
+                        Text { text: "Renderer efetivo"; color: #9fb1c2; font-size: 10px; }
+                        Text { text: root.graphics-backend; color: #72d7a7; font-size: 11px; font-weight: 700; }
+                        Text { text: "FPS, frame-time, estado de CPU/VDP/PSG e logs aparecem somente quando publicados por fontes reais."; color: #8197aa; font-size: 10px; wrap: word-wrap; }
+                    }
+                }
+            }
+        }
+    }
+}
