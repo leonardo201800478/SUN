@@ -3,26 +3,39 @@ export component VideoSurface inherits Rectangle {
     in property <bool> has-frame: false;
     in property <string> aspect-ratio: "4:3";
 
+    private property <float> target-ratio: root.aspect-ratio == "1:1" ? 1.0 : (root.aspect-ratio == "16:9" ? 16.0 / 9.0 : 4.0 / 3.0);
+    private property <length> surface-width: root.height > 0px && root.width / root.height > root.target-ratio ? root.height * root.target-ratio : root.width;
+    private property <length> surface-height: root.width > 0px && root.width / root.height > root.target-ratio ? root.width / root.target-ratio : root.height;
+
     background: #080d13;
     border-radius: 10px;
     border-width: 1px;
     border-color: #263646;
 
-    if root.has-frame: Image {
-        source: root.frame-image;
-        image-fit: contain;
-        width: 100%;
-        height: 100%;
-    }
+    Rectangle {
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        width: root.surface-width;
+        height: root.surface-height;
+        background: #080d13;
+        clip: true;
 
-    if !root.has-frame: VerticalLayout {
-        alignment: center;
-        padding: 24px;
-        spacing: 9px;
-        Text { text: "SUN"; color: #f2ad5c; font-size: 13px; font-weight: 800; horizontal-alignment: center; }
-        Text { text: "Área de apresentação"; color: #edf3f8; font-size: 21px; font-weight: 700; horizontal-alignment: center; }
-        Text { text: "Nenhum quadro foi publicado pelo runtime SMS."; color: #8ea2b5; font-size: 11px; horizontal-alignment: center; wrap: word-wrap; }
-        Rectangle { height: 1px; width: 80%; background: #263646; }
-        Text { text: "A proporção de exibição é " + root.aspect-ratio + "."; color: #71869a; font-size: 10px; horizontal-alignment: center; }
+        if root.has-frame: Image {
+            source: root.frame-image;
+            image-fit: contain;
+            width: 100%;
+            height: 100%;
+        }
+
+        if !root.has-frame: VerticalLayout {
+            alignment: center;
+            padding: 24px;
+            spacing: 9px;
+            Text { text: "SUN"; color: #f2ad5c; font-size: 13px; font-weight: 800; horizontal-alignment: center; }
+            Text { text: "Área de apresentação"; color: #edf3f8; font-size: 21px; font-weight: 700; horizontal-alignment: center; }
+            Text { text: "Nenhum quadro foi publicado pelo runtime SMS."; color: #8ea2b5; font-size: 11px; horizontal-alignment: center; wrap: word-wrap; }
+            Rectangle { height: 1px; width: 80%; background: #263646; }
+            Text { text: "Proporção de apresentação: " + root.aspect-ratio + "."; color: #71869a; font-size: 10px; horizontal-alignment: center; }
+        }
     }
 }
