@@ -78,16 +78,17 @@ fn assembles_192_active_lines_across_monotonic_synthetic_chronos_boundaries() {
     let first = SmsVdpLineBoundary::new(identity, MachineTime::ZERO, 0, 0).unwrap();
     let mut assembler = SmsRuntimeFrameAssembler::new(first).unwrap();
 
-    // One common-time tick per line is a synthetic integration fixture only;
-    // it exercises CHRONOS/CPU/PSG progress without claiming a physical line period.
+    // Eight common-time ticks per line are a synthetic integration fixture only.
+    // The interval matches the explicit eight-T-state budget so the CPU can
+    // reach each externally supplied boundary; it is not a physical line period.
     for line in 0..192_u16 {
-        let line_time = MachineTime::from_ticks(u128::from(line));
+        let line_time = MachineTime::from_ticks(u128::from(line) * 8);
         let boundary = SmsVdpLineBoundary::new(identity, line_time, 0, line).unwrap();
         let outcome = runtime
             .run_to_line_boundary_render_and_assemble(
                 &mut assembler,
                 boundary,
-                MachineTime::from_ticks(u128::from(line) + 1),
+                MachineTime::from_ticks(u128::from(line) * 8 + 1),
                 8,
                 0,
                 |_| None,
@@ -125,8 +126,8 @@ fn assembles_192_active_lines_across_monotonic_synthetic_chronos_boundaries() {
 
     assert_eq!(assembler.collected_scanlines(), 0);
     assert_eq!(assembler.next_position(), Some((1, 0)));
-    assert_eq!(runtime.current_time(), MachineTime::from_ticks(191));
-    assert_eq!(runtime.machine().psg().input_divider_phase(), 191 % 16);
+    assert_eq!(runtime.current_time(), MachineTime::from_ticks(191 * 8));
+    assert_eq!(runtime.machine().psg().input_divider_phase(), (191 * 8) % 16);
 }
 
 #[test]
