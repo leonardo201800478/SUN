@@ -288,6 +288,12 @@ jobs:
         with:
           workspaces: . -> target
           shared-key: sun-v2-windows-release
+      - name: Format desktop application
+        run: cargo fmt --manifest-path Cargo.toml -p sun-desktop -- --check
+      - name: Clippy desktop application and tests
+        run: cargo clippy --manifest-path Cargo.toml -p sun-desktop --all-targets --locked --target x86_64-pc-windows-msvc -- -D warnings
+      - name: Test desktop application
+        run: cargo test --manifest-path Cargo.toml -p sun-desktop --all-targets --locked --target x86_64-pc-windows-msvc
       - name: Build SUN V2 release workspace on Windows x64
         run: cargo build --manifest-path Cargo.toml --release --workspace --locked --target x86_64-pc-windows-msvc
 
