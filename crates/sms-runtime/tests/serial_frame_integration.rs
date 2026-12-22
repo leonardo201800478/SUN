@@ -80,8 +80,9 @@ fn assembles_192_active_lines_across_monotonic_synthetic_chronos_boundaries() {
     let mut assembler = SmsRuntimeFrameAssembler::new(first).unwrap();
 
     // Eight common-time ticks per line are a synthetic integration fixture only.
-    // The interval matches the explicit eight-T-state budget so the CPU can
-    // reach each externally supplied boundary; it is not a physical line period.
+    // The call budget includes one T-state of scheduler headroom for a suspended
+    // Z80 action; CHRONOS still caps advancement at the supplied boundary. Neither
+    // value represents a physical SMS line period or inferred hardware timing.
     for line in 0..192_u16 {
         let line_time = MachineTime::from_ticks(u128::from(line) * 8);
         let boundary = SmsVdpLineBoundary::new(identity, line_time, 0, line).unwrap();
@@ -90,7 +91,7 @@ fn assembles_192_active_lines_across_monotonic_synthetic_chronos_boundaries() {
                 &mut assembler,
                 boundary,
                 MachineTime::from_ticks(u128::from(line) * 8 + 1),
-                8,
+                9,
                 0,
                 |action| match action {
                     Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
