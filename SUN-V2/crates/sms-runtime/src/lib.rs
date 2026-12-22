@@ -13,7 +13,7 @@ use sun_sms_machine::{
     SmsVdpRasterCursor, VdpRasterDispatchError, WaitSampleInput,
 };
 use sun_sms_vdp::{
-    DisplayHeight, VDP_MODE4_STATIC_FRAME_LINES, VdpRenderError, VdpRgbScanline, VdpRgbStaticFrame,
+    VDP_MODE4_STATIC_FRAME_LINES, VdpRenderError, VdpRgbScanline, VdpRgbStaticFrame,
     sms1_cram_palette_to_rgb,
 };
 use sun_z80_core::Z80Action;
@@ -28,7 +28,7 @@ use sun_z80_core::Z80Action;
 pub enum SmsRuntimeLineOutcome {
     Dispatched {
         boundary: SmsVdpBoundaryRunOutcome,
-        scanline: VdpRgbScanline,
+        scanline: Box<VdpRgbScanline>,
     },
     StoppedBeforeBoundary {
         boundary: SmsVdpBoundaryRunOutcome,
@@ -159,7 +159,7 @@ impl SmsRuntime {
                 };
                 Ok(SmsRuntimeLineOutcome::Dispatched {
                     boundary: outcome,
-                    scanline,
+                    scanline: Box::new(scanline),
                 })
             }
         }
@@ -870,7 +870,7 @@ impl SmsRuntime {
                 scanline,
             } => {
                 match assembler
-                    .accept_dispatched_line(boundary, scanline)
+                    .accept_dispatched_line(boundary, *scanline)
                     .map_err(SmsRuntimeFrameStepError::Assembly)?
                 {
                     Some(frame) => Ok(SmsRuntimeFrameStepOutcome::FrameComplete {
