@@ -6,7 +6,7 @@ mod input;
 mod media;
 mod preferences;
 
-use std::{cell::RefCell, rc::Rc};
+use std::{cell::RefCell, path::Path, rc::Rc};
 
 use backend::BackendCapabilities;
 use commands::CommandId;
@@ -26,17 +26,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     window.set_aspect_ratio(preferences.borrow().aspect_ratio.clone().into());
     window.set_show_fps(preferences.borrow().show_fps);
-    window.set_recent_roms_text(
-        if preferences.borrow().recent_roms.is_empty() {
-            "Nenhuma ROM recente".to_owned()
-        } else {
-            preferences.borrow().recent_roms.join("\n")
-        }
-        .into(),
-    );
+    update_recent_roms(&window, &preferences.borrow().recent_roms);
     window.set_backend_status(backend.status().into());
     window.set_session_ready(backend.sms_session);
-    window.set_status_text("Interface pronta. O runtime SMS ainda não está conectado.".into());
+    window.set_status_text(
+        "Host pronto. Selecione uma imagem para validar; a sessão SMS ainda não executa ROMs."
+            .into(),
+    );
     window.set_input_status(keyboard.borrow().status_line().into());
 
     let weak_window = window.as_weak();
@@ -53,40 +49,31 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         match command {
             CommandId::OpenMedia => {
                 if let Some(path) = FileDialog::new()
-                    .set_title("Abrir ROM do Master System")
+                    .set_title("Selecionar imagem de cartucho SMS")
                     .add_filter("ROM Sega Master System", &["sms", "bin"])
                     .pick_file()
                 {
-                    match inspect_rom(&path) {
-                        Ok(selection) => {
-                            let display_path = selection.path.to_string_lossy().into_owned();
-                            let mut preferences = command_preferences.borrow_mut();
-                            preferences.add_recent(display_path.clone());
-                            let save_result = preferences.save();
-                            window.set_rom_path(display_path.clone().into());
-                            window.set_has_media(true);
-                            window.set_recent_roms_text(preferences.recent_roms.join("\n").into());
-                            let status = match save_result {
-                                Ok(()) => format!(
-                                    "ROM selecionada ({} bytes). Execução indisponível até integração do runtime SMS.",
-                                    selection.size_bytes
-                                ),
-                                Err(error) => format!(
-                                    "ROM selecionada ({} bytes), mas o histórico não foi salvo: {error}",
-                                    selection.size_bytes
-                                ),
-                            };
-                            window.set_status_text(status.into());
-                        }
-                        Err(error) => window.set_status_text(error.to_string().into()),
-                    }
+                    select_media(&window, &command_preferences, &path);
                 }
+            }
+            CommandId::OpenRecent(path) => {
+                select_media(&window, &command_preferences, Path::new(&path));
+            }
+            CommandId::ClearMedia => {
+                window.set_rom_path("".into());
+                window.set_media_summary("Nenhuma imagem selecionada".into());
+                window.set_has_media(false);
+                window.set_status_text(
+                    "Seleção removida do host; nenhum estado do runtime foi alterado.".into(),
+                );
             }
             CommandId::Quit => slint::quit_event_loop().unwrap_or(()),
             CommandId::CloseMenu => window.set_active_menu("none".into()),
             CommandId::SelectSms1 => {
                 window.set_selected_system("Master System · SMS1".into());
-                window.set_status_text("Perfil SMS1 selecionado; runtime ainda indisponível.".into());
+                window.set_status_text(
+                    "Alvo da interface definido como SMS1; nenhum perfil de hardware ou sessão foi inicializado.".into(),
+                );
             }
             CommandId::Aspect4x3 => update_aspect(&window, &command_preferences, "4:3"),
             CommandId::Aspect1x1 => update_aspect(&window, &command_preferences, "1:1"),
@@ -156,6 +143,53 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     window.run()?;
     Ok(())
+}
+
+fn select_media(window: &MainWindow, preferences: &Rc<RefCell<Preferences>>, path: &Path) {
+    match inspect_rom(path) {
+        Ok(selection) => {
+            let display_path = selection.path.to_string_lossy().into_owned();
+            let (recent_roms, save_result) = {
+                let mut preferences = preferences.borrow_mut();
+                preferences.add_recent(display_path.clone());
+                let save_result = preferences.save();
+                (preferences.recent_roms.clone(), save_result)
+            };
+
+            window.set_rom_path(display_path.clone().into());
+            window.set_media_summary(
+                format!(
+                    "Extensão compatível; arquivo regular não vazio · {} bytes · não carregado",
+                    selection.size_bytes
+                )
+                .into(),
+            );
+            window.set_has_media(true);
+            update_recent_roms(window, &recent_roms);
+
+            let status = match save_result {
+                Ok(()) => format!(
+                    "Extensão e arquivo regular não vazio conferidos pelo host ({} bytes); o runtime não executou a imagem.",
+                    selection.size_bytes
+                ),
+                Err(error) => format!(
+                    "Extensão e arquivo regular não vazio conferidos ({} bytes), mas o histórico não foi salvo: {error}",
+                    selection.size_bytes
+                ),
+            };
+            window.set_status_text(status.into());
+        }
+        Err(error) => window.set_status_text(format!("Seleção não alterada: {error}").into()),
+    }
+}
+
+fn update_recent_roms(window: &MainWindow, recent_roms: &[String]) {
+    let model = recent_roms
+        .iter()
+        .map(|path| slint::SharedString::from(path.as_str()))
+        .collect::<Vec<_>>();
+    window.set_recent_roms(slint::ModelRc::new(slint::VecModel::from(model)));
+    window.set_has_recent_roms(!recent_roms.is_empty());
 }
 
 fn update_aspect(window: &MainWindow, preferences: &Rc<RefCell<Preferences>>, aspect: &str) {
