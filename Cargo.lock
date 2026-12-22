@@ -4336,6 +4336,7 @@ dependencies = [
  "rfd",
  "slint",
  "slint-build",
+ "sun-sms-runtime",
 ]
 
 [[package]]

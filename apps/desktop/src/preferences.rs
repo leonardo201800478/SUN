@@ -3,16 +3,14 @@ use std::{env, fs, io, path::PathBuf};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Preferences {
     pub aspect_ratio: String,
-    pub show_fps: bool,
-    pub recent_roms: Vec<String>,
+    pub graphics_mode: String,
 }
 
 impl Default for Preferences {
     fn default() -> Self {
         Self {
             aspect_ratio: "4:3".to_owned(),
-            show_fps: true,
-            recent_roms: Vec::new(),
+            graphics_mode: "vulkan".to_owned(),
         }
     }
 }
@@ -31,23 +29,13 @@ impl Preferences {
             let Some((key, value)) = line.split_once('=') else {
                 continue;
             };
-            match key {
-                "aspect_ratio" if matches!(value, "4:3" | "1:1" | "16:9") => {
-                    preferences.aspect_ratio = value.to_owned();
-                }
-                "show_fps" => preferences.show_fps = value == "true",
-                "recent" if !value.is_empty() => preferences.recent_roms.push(value.to_owned()),
-                _ => {}
+            if key == "aspect_ratio" && matches!(value, "4:3" | "1:1" | "16:9") {
+                preferences.aspect_ratio = value.to_owned();
+            } else if key == "graphics_mode" && matches!(value, "vulkan" | "opengl") {
+                preferences.graphics_mode = value.to_owned();
             }
         }
-        preferences.recent_roms.truncate(10);
         preferences
-    }
-
-    pub fn add_recent(&mut self, path: String) {
-        self.recent_roms.retain(|existing| existing != &path);
-        self.recent_roms.insert(0, path);
-        self.recent_roms.truncate(10);
     }
 
     pub fn save(&self) -> io::Result<()> {
@@ -58,19 +46,13 @@ impl Preferences {
             return Ok(());
         };
         fs::create_dir_all(parent)?;
-
-        let mut contents = format!(
-            "aspect_ratio={}\nshow_fps={}\n",
-            self.aspect_ratio, self.show_fps
-        );
-        for recent in &self.recent_roms {
-            if !recent.contains('\n') && !recent.contains('\r') {
-                contents.push_str("recent=");
-                contents.push_str(recent);
-                contents.push('\n');
-            }
-        }
-        fs::write(path, contents)
+        fs::write(
+            path,
+            format!(
+                "aspect_ratio={}\ngraphics_mode={}\n",
+                self.aspect_ratio, self.graphics_mode
+            ),
+        )
     }
 }
 
@@ -102,21 +84,8 @@ mod tests {
     use super::Preferences;
 
     #[test]
-    fn recent_roms_are_unique_and_bounded() {
-        let mut preferences = Preferences::default();
-        for index in 0..12 {
-            preferences.add_recent(format!("rom-{index}.sms"));
-        }
-        preferences.add_recent("rom-11.sms".to_owned());
-        assert_eq!(preferences.recent_roms.len(), 10);
-        assert_eq!(preferences.recent_roms[0], "rom-11.sms");
-    }
-
-    #[test]
-    fn defaults_are_explicit() {
-        let preferences = Preferences::default();
-        assert_eq!(preferences.aspect_ratio, "4:3");
-        assert!(preferences.show_fps);
-        assert!(preferences.recent_roms.is_empty());
+    fn defaults_preserve_original_sms_aspect_ratio() {
+        assert_eq!(Preferences::default().aspect_ratio, "4:3");
+        assert_eq!(Preferences::default().graphics_mode, "vulkan");
     }
 }
