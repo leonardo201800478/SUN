@@ -219,7 +219,11 @@ fn run_batch(vdp: &SmsVdp, mode: OutputMode, scroll: &[u8; VDP_MODE4_STATIC_FRAM
     }
 }
 
-fn digest_frame(vdp: &SmsVdp, mode: OutputMode, scroll: &[u8; VDP_MODE4_STATIC_FRAME_LINES]) -> u64 {
+fn digest_frame(
+    vdp: &SmsVdp,
+    mode: OutputMode,
+    scroll: &[u8; VDP_MODE4_STATIC_FRAME_LINES],
+) -> u64 {
     match mode {
         OutputMode::Sprites => {
             let mut digest = DIGEST_OFFSET;
