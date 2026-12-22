@@ -25,6 +25,11 @@ Headless, coarse-grained runtime shell for the SUN V2 SMS vertical slice.
   observations.
 - Run serially to a supplied line boundary through
   `SmsMachine::run_until_vdp_line_boundary`.
+- Render one supported active scanline after its exact supplied boundary and
+  incrementally assemble 192 ordered active scanlines into an in-memory
+  `SmsRuntimeFrame`. The caller must dispatch vertical-blank boundaries through
+  the non-rendering path; this frame object is not host publication or evidence
+  of physical raster timing.
 - Resume the same boundary after a safe-horizon or T-state-budget stop.
 - Request the existing stable-state SMS1 Mode 4 RGB8 renderer with explicit
   vertical-scroll latch values.
