@@ -268,7 +268,7 @@ jobs:
   windows-release-build:
     name: Windows Rust release build — SUN V2 only
     needs: [changes]
-    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.desktop == 'true' || (github.event_name == 'push' && needs.changes.outputs.rust_workspace == 'true')
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.desktop == 'true' || needs.changes.outputs.rust_workspace == 'true'
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
