@@ -18,6 +18,34 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  lockfile-bootstrap:
+    name: Resolve Windows-aware workspace lockfile for SDL3
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: true
+      - name: Install pinned Rust toolchain
+        shell: pwsh
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal
+          rustup default 1.100.1
+      - name: Resolve complete workspace dependency graph
+        run: cargo generate-lockfile --manifest-path Cargo.toml
+      - name: Commit generated lockfile when required
+        env:
+          BRANCH_NAME: ${{ github.event.pull_request.head.ref }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if (git diff --quiet -- Cargo.lock) { exit 0 }
+          git add Cargo.lock
+          git commit -m "build: resolve Windows-aware workspace lockfile"
+          git push origin "HEAD:$env:BRANCH_NAME"
+
   changes:
     name: V2 change impact classification
     runs-on: ubuntu-latest
