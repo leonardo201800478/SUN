@@ -14,6 +14,9 @@ Headless, coarse-grained runtime shell for the SUN V2 SMS vertical slice.
 ## Current capability
 
 - Attach one explicit `SmsVdpRasterCursor` to a machine.
+- Run the integrated Z80/PSG path through `SmsMachine::run_sms_until`
+  with caller-supplied common-time constraints, T-state budget and WAIT
+  observations.
 - Run serially to a supplied line boundary through
   `SmsMachine::run_until_vdp_line_boundary`.
 - Resume the same boundary after a safe-horizon or T-state-budget stop.

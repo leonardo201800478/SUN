@@ -7,10 +7,12 @@
 //! permissions, or host presentation. The caller supplies already-converted
 //! CHRONOS line boundaries from an accepted profile/runtime source.
 
+use sun_chronos_coordinator::AdvanceConstraints;
 use sun_chronos_time::MachineTime;
 use sun_sms_machine::{
-    SmsMachine, SmsVdpBoundaryRunError, SmsVdpBoundaryRunOutcome, SmsVdpLineBoundary,
-    SmsVdpRasterCursor, VdpRasterDispatchError, WaitSampleInput,
+    SmsCpuRunReport, SmsMachine, SmsMachineError, SmsVdpBoundaryRunError,
+    SmsVdpBoundaryRunOutcome, SmsVdpLineBoundary, SmsVdpRasterCursor, VdpRasterDispatchError,
+    WaitSampleInput,
 };
 use sun_sms_vdp::{
     VDP_MODE4_STATIC_FRAME_LINES, VdpRenderError, VdpRgbScanline, VdpRgbStaticFrame,
@@ -75,6 +77,26 @@ impl SmsRuntime {
     /// Current CHRONOS common time owned by the composed SMS machine.
     pub const fn current_time(&self) -> MachineTime {
         self.machine.current_time()
+    }
+
+    /// Run the integrated Z80/PSG path for a caller-bounded interval.
+    ///
+    /// The caller must supply CHRONOS constraints already expressed in the
+    /// machine's common timeline and explicit WAIT observations when requested
+    /// by the Z80 action stream. This method does not derive clock ratios,
+    /// deadlines, frame cadence, or physical timing. CPU and PSG state advance
+    /// only through the existing SmsMachine/CHRONOS grant path.
+    pub fn run_sms_until<F>(
+        &mut self,
+        constraints: AdvanceConstraints,
+        max_tstates: u64,
+        wait_sample_provider: F,
+    ) -> Result<SmsCpuRunReport, SmsMachineError>
+    where
+        F: FnMut(Z80Action) -> Option<WaitSampleInput>,
+    {
+        self.machine
+            .run_sms_until(constraints, max_tstates, wait_sample_provider)
     }
 
     /// Current caller-supplied raster position, if configured.
@@ -288,6 +310,44 @@ mod tests {
         assert_eq!(runtime.current_time(), MachineTime::ZERO);
         assert_eq!(runtime.raster_cursor(), Some(cursor));
         assert_eq!(runtime.machine().context().generation(), 1);
+    }
+
+    #[test]
+    fn runtime_forwards_bounded_z80_psg_execution_through_chronos() {
+        use sun_bus_core::WaitSource;
+        use sun_chronos_coordinator::AdvanceConstraints;
+        use sun_sms_machine::{WaitSampleInput, SmsVdpRasterCursor};
+        use sun_sms_vdp::{DisplayHeight, VdpRegion};
+        use sun_z80_core::Z80Action;
+
+        let identity = TemporalIdentity {
+            owner: 41,
+            id: 7,
+            generation: 2,
+        };
+        let cursor =
+            SmsVdpRasterCursor::new(identity, VdpRegion::Ntsc, DisplayHeight::Lines192, 0, 0)
+                .unwrap();
+        let mut runtime = SmsRuntime::new(synthetic_machine(), cursor).unwrap();
+
+        let report = runtime
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(4)),
+                4,
+                |action| match action {
+                    Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    }),
+                    _ => None,
+                },
+            )
+            .unwrap();
+
+        assert_eq!(report.tstates_completed, 4);
+        assert_eq!(report.end_time, MachineTime::from_ticks(4));
+        assert_eq!(runtime.current_time(), MachineTime::from_ticks(4));
+        assert_eq!(runtime.machine().psg().input_divider_phase(), 4);
     }
 
     #[test]
