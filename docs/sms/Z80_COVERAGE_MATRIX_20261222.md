@@ -1,8 +1,10 @@
 # Matriz de cobertura do núcleo Z80 — fixture de workload (P0.1)
 
-Data: 2026-12-22 · Branch: `feat/z80-workload-fixture-matrix-20261222`
+Data: 2026-12-22 · Branch: `feat/z80-workload-fixture-matrix-20261222` · PR #1987
 Fixture: `crates/z80-core/tests/workload_fixture.rs`
 Origem do backlog: `docs/architecture/AUDIT_Z80_PSG_VDP_20261222.md` (item P0.1)
+
+> **Status (22/12/2026):** fixture e matriz entregues pela PR #1987. HEAD validado `4ea7378ce6451dfaed6557aa7e5ad7fca1b26f09`; CI da PR PASS nos jobs aplicáveis (SKIPPED não contado como PASS). Nenhum código de produção foi alterado. Esta matriz inventaria conclusão/falha explícita **neste harness**; não mede cobertura de jogos reais, não aprova semântica completa nem timing de SMS. Ver `AUDIT_Z80_PSG_VDP_20261222.md` §1 (P0/P1 marcados como concluídos) e `OPERATIONAL_STATE_20261222.md`.
 
 ## 1. O que esta matriz prova — e o que não prova
 
