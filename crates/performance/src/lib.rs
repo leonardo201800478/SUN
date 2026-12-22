@@ -150,7 +150,7 @@ impl ProfileRecorder {
         let bucket = if elapsed_ns <= 1 {
             0
         } else {
-            (u64::BITS - (elapsed_ns - 1).leading_zeros()) as usize
+            ((u64::BITS - (elapsed_ns - 1).leading_zeros()) as usize).min(63)
         };
         stats.histogram[bucket] = stats.histogram[bucket].saturating_add(1);
     }
@@ -247,6 +247,15 @@ mod tests {
         assert_eq!(stats.percentile_upper_bound_ns(0), None);
         assert_eq!(stats.percentile_upper_bound_ns(101), None);
         assert_eq!(stats.percentile_upper_bound_ns(50), None);
+    }
+
+    #[test]
+    fn maximum_duration_stays_inside_the_fixed_histogram() {
+        let mut profiler = ProfileRecorder::new(true);
+        profiler.record_ns(ProfileMetric::MachineTotal, u64::MAX);
+        let stats = profiler.snapshot().metric(ProfileMetric::MachineTotal);
+        assert_eq!(stats.samples, 1);
+        assert_eq!(stats.percentile_upper_bound_ns(99), Some(u64::MAX));
     }
 
     #[test]
