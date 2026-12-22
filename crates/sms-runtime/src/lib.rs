@@ -953,10 +953,7 @@ mod frame_assembly_tests {
         assert_eq!(assembler.collected_scanlines(), 0);
         assert_eq!(assembler.next_position(), None);
         assert_eq!(
-            assembler.accept_dispatched_line(
-                boundary(u64::MAX, 0),
-                scanline(0xEE),
-            ),
+            assembler.accept_dispatched_line(boundary(u64::MAX, 0), scanline(0xEE),),
             Err(SmsRuntimeFrameAssemblyError::FrameIndexExhausted)
         );
         assert_eq!(assembler.collected_scanlines(), 0);
