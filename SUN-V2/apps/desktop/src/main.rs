@@ -72,7 +72,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             CommandId::SelectSms1 => {
                 window.set_selected_system("Master System · SMS1".into());
                 window.set_status_text(
-                    "Perfil de software SMS1 selecionado; runtime ainda indisponível.".into(),
+                    "Alvo da interface definido como SMS1; nenhum perfil de hardware ou sessão foi inicializado.".into(),
                 );
             }
             CommandId::Aspect4x3 => update_aspect(&window, &command_preferences, "4:3"),
@@ -179,7 +179,9 @@ fn select_media(window: &MainWindow, preferences: &Rc<RefCell<Preferences>>, pat
             };
             window.set_status_text(status.into());
         }
-        Err(error) => window.set_status_text(error.to_string().into()),
+        Err(error) => window.set_status_text(
+            format!("Seleção não alterada: {error}").into(),
+        ),
     }
 }
 
