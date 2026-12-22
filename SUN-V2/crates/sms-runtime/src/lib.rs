@@ -192,8 +192,9 @@ impl SmsRuntime {
 #[cfg(test)]
 mod tests {
     use super::{
-        SmsRuntime, SmsRuntimeFrameAssembler, SmsRuntimeFrameAssemblyError, SmsRuntimeFrameStepError,
-        SmsRuntimeFrameStepOutcome, SmsRuntimeLineError, SmsRuntimeLineOutcome,
+        SmsRuntime, SmsRuntimeFrameAssembler, SmsRuntimeFrameAssemblyError,
+        SmsRuntimeFrameStepError, SmsRuntimeFrameStepOutcome, SmsRuntimeLineError,
+        SmsRuntimeLineOutcome,
     };
     use sun_chronos_coordinator::TemporalIdentity;
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
@@ -208,8 +209,8 @@ mod tests {
         ToneCounterWritePolicy,
     };
     use sun_sms_vdp::{
-        CRAM_BYTES, DisplayHeight, SmsVdp, SmsVdpInitialState, VdpRegion, VdpRenderError,
-        VRAM_BYTES,
+        CRAM_BYTES, DisplayHeight, SmsVdp, SmsVdpInitialState, VRAM_BYTES, VdpRegion,
+        VdpRenderError,
     };
     use sun_z80_core::Z80Registers;
 
