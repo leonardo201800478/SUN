@@ -831,19 +831,28 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
     // Salvaguardas de regressão do subconjunto (matriz completa no doc).
     for opcode in [
         0x00, 0x31, 0x3E, 0xD3, 0x21, 0x06, 0x77, 0x23, 0x10, 0xCD, 0x32, 0x3C, 0xC9, 0x3A, 0xC3,
-        0xC7, 0xCF, 0xD7, 0xDF, 0xE7, 0xEF, 0xF7, 0xFF,
+        // RET cc / CALL cc (fatia 2026-12-22): com F=0 da sonda, NZ/NC/PO/P são tomados
+        // e Z/C/PE/M não-tomados; ambos os caminhos concluem fronteira.
+        0xC0, 0xC8, 0xD0, 0xD8, 0xE0, 0xE8, 0xF0, 0xF8, 0xC4, 0xCC, 0xD4, 0xDC, 0xE4, 0xEC, 0xF4,
+        0xFC, 0xC7, 0xCF, 0xD7, 0xDF, 0xE7, 0xEF, 0xF7, 0xFF,
     ] {
         assert!(
             implemented.contains(&opcode),
             "opcode {opcode:#04x} do workload deve ser Implemented"
         );
     }
-    for opcode in [
-        0x76, 0xCB, 0xDD, 0xFD, 0xFB, 0xF3, 0xE3, 0x08, 0xD9, 0x27, 0x37, 0x3F,
-    ] {
+    for opcode in [0x76, 0xCB, 0xDD, 0xFD, 0xFB, 0xF3, 0xE3, 0xD9, 0x27] {
         assert!(
             unsupported.contains(&opcode) || other.contains(&opcode),
             "opcode {opcode:#04x} deve ser explicitamente não implementado"
+        );
+    }
+    // Fatia EX AF,AF' / CPL / SCF / CCF (0x08/0x2F/0x37/0x3F): M1 único,
+    // fronteira ao final do M1, como NOP/EXX.
+    for opcode in [0x08, 0x2F, 0x37, 0x3F] {
+        assert!(
+            implemented.contains(&opcode),
+            "opcode {opcode:#04x} da fatia EX AF/CPL/SCF/CCF deve ser Implemented"
         );
     }
 }
