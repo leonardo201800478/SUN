@@ -191,7 +191,10 @@ impl SmsRuntime {
 
 #[cfg(test)]
 mod tests {
-    use super::{SmsRuntime, SmsRuntimeFrameAssembler, SmsRuntimeFrameStepOutcome};
+    use super::{
+        SmsRuntime, SmsRuntimeFrameAssembler, SmsRuntimeFrameAssemblyError, SmsRuntimeFrameStepError,
+        SmsRuntimeFrameStepOutcome,
+    };
     use sun_chronos_coordinator::TemporalIdentity;
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
     use sun_device_contracts::{DeviceIdentity, DeviceRevision, ProfileIdentity};
