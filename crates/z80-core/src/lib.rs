@@ -1391,9 +1391,18 @@ impl Z80 {
                 }
 
                 if m1.prefix == M1Prefix::Base && opcode == 0xD9 {
-                    core::mem::swap(&mut self.registers.bc, &mut self.architectural_state.alternate.bc);
-                    core::mem::swap(&mut self.registers.de, &mut self.architectural_state.alternate.de);
-                    core::mem::swap(&mut self.registers.hl, &mut self.architectural_state.alternate.hl);
+                    core::mem::swap(
+                        &mut self.registers.bc,
+                        &mut self.architectural_state.alternate.bc,
+                    );
+                    core::mem::swap(
+                        &mut self.registers.de,
+                        &mut self.architectural_state.alternate.de,
+                    );
+                    core::mem::swap(
+                        &mut self.registers.hl,
+                        &mut self.architectural_state.alternate.hl,
+                    );
                     self.registers.pc = next_pc;
                     self.registers.r = m1.refresh_after_m1;
                     self.execution = Execution::InstructionBoundary { opcode };
@@ -10052,7 +10061,10 @@ mod tests {
             ),
             (0x1234, 0x5678, 0x9ABC)
         );
-        assert_eq!((cpu.registers().a, cpu.architectural_state().f), original_af);
+        assert_eq!(
+            (cpu.registers().a, cpu.architectural_state().f),
+            original_af
+        );
         assert_eq!(
             (
                 cpu.architectural_state().alternate.a,
@@ -10061,5 +10073,4 @@ mod tests {
             original_alternate_af
         );
     }
-
 }
