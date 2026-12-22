@@ -14,6 +14,7 @@ members = [
     "crates/sms-memory",
     "crates/sms-vdp",
     "crates/sms-psg",
+    "crates/sms-audio-dsp",
     "crates/sms-machine",
     "crates/sms-runtime",
     "benchmarks/temporal",
