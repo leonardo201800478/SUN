@@ -20,7 +20,7 @@ C16 probes are run outside latency samples. The shared `allocation_probe.py` rec
 
 ## Oracle boundary
 
-The R2 reference model under `SUN-V2/verification/r2_reference/` is the normative
+The R2 reference model under `verification/r2_reference/` is the normative
 test oracle. Prototype implementations use their own data structures and algorithm
 paths. The oracle may be invoked outside timed regions to compare fixtures,
 outcome classes, applied transition order, no-mutation guarantees and final state.
@@ -326,13 +326,13 @@ This status supersedes earlier statements in this README that P-D/P-E were NOT R
 Run from the repository root:
 
 ```bash
-python SUN-V2/benchmarks/r3/run_r4_validation.py --expected-sha <full-git-sha>
+python benchmarks/r3/run_r4_validation.py --expected-sha <full-git-sha>
 ```
 
 The runner executes the complete disposable R3 unittest suite, including all
 `test_r4_*.py` regressions. It records the exact HEAD, Python/platform details,
 test count and result in a JSON report outside the worktree. It also hashes the
-approved R1 contract and every file under `SUN-V2/verification/r2_reference/`
+approved R1 contract and every file under `verification/r2_reference/`
 before and after execution, normalizing CRLF to LF so Linux and Windows
 reports can be compared, and requires a clean worktree.
 

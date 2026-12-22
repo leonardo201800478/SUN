@@ -27,7 +27,7 @@
 ## Leitura e inspeção obrigatórias
 
 Leia o ZIP integral e registre inventário de arquivos efetivamente lidos. Priorize:
-1. `SUN-V2/PROJECT_INSTRUCTIONS.md`, `README.md`, `ROADMAP.md`.
+1. `PROJECT_INSTRUCTIONS.md`, `README.md`, `ROADMAP.md`.
 2. R1 v0.3.18 e R2 closeout/modelo/testes, sem modificar seus contratos.
 3. `R3_CLOSEOUT.md`, `R4_ADVERSARIAL_REVIEW.md`, matriz de findings, dossier e packet de revisão.
 4. Disposições R4-010/C, R4-011/S8/S9/preflight/S10, R4-012/W09 e disposição W05.

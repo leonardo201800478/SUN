@@ -8,8 +8,8 @@
 - Branch: `main`
 - SHA exato a revisar: `<REVIEW_SHA>`
 - ZIP completo: https://github.com/leonardo201800478/SUN/archive/<REVIEW_SHA>.zip
-- Executor de validação: `SUN-V2/benchmarks/r3/run_r4_validation.py`
-- Prompt versionado: `SUN-V2/benchmarks/r3/GEMINI_R4_REVIEW_PROMPT.md`
+- Executor de validação: `benchmarks/r3/run_r4_validation.py`
+- Prompt versionado: `benchmarks/r3/GEMINI_R4_REVIEW_PROMPT.md`
 
 **Primeiro passo obrigatório:** confirme que o ZIP contém exatamente o commit `<REVIEW_SHA>`. Se não conseguir confirmar, interrompa e declare `BLOCKED`. Não substitua o alvo por uma versão mais recente da branch.
 
@@ -35,19 +35,19 @@ Não faça alterações no repositório. Não crie commits, PRs ou código corre
 
 Leia integralmente, quando existentes no SHA:
 
-1. `SUN-V2/PROJECT_INSTRUCTIONS.md`
-2. `SUN-V2/README.md`
-3. `SUN-V2/ROADMAP.md`
-4. `SUN-V2/docs/temporal-core/R1_TEMPORAL_CONTRACTS.md`
+1. `PROJECT_INSTRUCTIONS.md`
+2. `README.md`
+3. `ROADMAP.md`
+4. `docs/temporal-core/R1_TEMPORAL_CONTRACTS.md`
 5. Closeout e evidências de R2 efetivamente presentes.
-6. `SUN-V2/docs/temporal-core/R3_CLOSEOUT.md`
-7. `SUN-V2/docs/temporal-core/R4_ADVERSARIAL_REVIEW.md`
-8. `SUN-V2/docs/temporal-core/R4_CORRECTION_EXECUTION_PLAN.md`
-9. `SUN-V2/docs/temporal-core/R4_011_S10_RESIDUAL_AUDIT.md`
-10. `SUN-V2/docs/validation/VALIDATION_AND_EXTERNAL_REVIEW_POLICY.md`
-11. Todo o diretório `SUN-V2/verification/r2_reference/`.
-12. Os módulos `SUN-V2/benchmarks/r3/` relacionados a transações, snapshots, P-D/P-E e todos os `test_r4_*.py`.
-13. `SUN-V2/benchmarks/r3/run_r4_validation.py` e seu relatório JSON CI, se fornecido.
+6. `docs/temporal-core/R3_CLOSEOUT.md`
+7. `docs/temporal-core/R4_ADVERSARIAL_REVIEW.md`
+8. `docs/temporal-core/R4_CORRECTION_EXECUTION_PLAN.md`
+9. `docs/temporal-core/R4_011_S10_RESIDUAL_AUDIT.md`
+10. `docs/validation/VALIDATION_AND_EXTERNAL_REVIEW_POLICY.md`
+11. Todo o diretório `verification/r2_reference/`.
+12. Os módulos `benchmarks/r3/` relacionados a transações, snapshots, P-D/P-E e todos os `test_r4_*.py`.
+13. `benchmarks/r3/run_r4_validation.py` e seu relatório JSON CI, se fornecido.
 
 Se um caminho não existir, registre a ausência. Não invente um substituto nem presuma que um arquivo citado existe.
 

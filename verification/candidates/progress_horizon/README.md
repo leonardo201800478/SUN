@@ -11,7 +11,7 @@ This directory isolates the Python candidate from the approved R2 oracle. It is 
 From the repository root:
 
 ```powershell
-python -m unittest discover -s SUN-V2/verification/candidates/progress_horizon -p "test_*.py" -v
+python -m unittest discover -s verification/candidates/progress_horizon -p "test_*.py" -v
 ```
 
 ## Limits
