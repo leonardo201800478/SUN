@@ -98,15 +98,23 @@ impl SmsVdp {
 
         let r0 = self.registers[0];
         let r1 = self.registers[1];
-        if r0 & 0x06 != 0x06 {
-            return Err(VdpRenderError::BlockUnresolved(
-                VdpRenderBlockReason::Mode4NotEnabled,
-            ));
-        }
-        if r1 & 0x18 != 0 {
-            return Err(VdpRenderError::BlockUnresolved(
-                VdpRenderBlockReason::UnsupportedDisplayHeight,
-            ));
+        match super::super::mode4_selection(self.part_number, r0, r1) {
+            super::super::VdpMode4Selection::Mode4(DisplayHeight::Lines192) => {}
+            super::super::VdpMode4Selection::Mode4(_) => {
+                return Err(VdpRenderError::BlockUnresolved(
+                    VdpRenderBlockReason::UnsupportedDisplayHeight,
+                ));
+            }
+            super::super::VdpMode4Selection::NotMode4 => {
+                return Err(VdpRenderError::BlockUnresolved(
+                    VdpRenderBlockReason::Mode4NotEnabled,
+                ));
+            }
+            super::super::VdpMode4Selection::InvalidTextMode => {
+                return Err(VdpRenderError::BlockUnresolved(
+                    VdpRenderBlockReason::InvalidModeCombination,
+                ));
+            }
         }
 
         let mut output = VdpSpriteScanline::empty();
