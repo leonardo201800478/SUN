@@ -4803,12 +4803,13 @@ impl Z80 {
             Z80ExecutionSnapshot::PrefixedInstructionBoundary {
                 prefix: M1Prefix::Ed,
                 opcode,
-            } if matches!(
-                (opcode, snapshot.architectural_state.interrupt_mode),
-                (0x46, Z80InterruptMode::Mode0)
-                    | (0x56, Z80InterruptMode::Mode1)
-                    | (0x5E, Z80InterruptMode::Mode2)
-            ) =>
+            } if opcode == 0x44
+                || matches!(
+                    (opcode, snapshot.architectural_state.interrupt_mode),
+                    (0x46, Z80InterruptMode::Mode0)
+                        | (0x56, Z80InterruptMode::Mode1)
+                        | (0x5E, Z80InterruptMode::Mode2)
+                ) =>
             {
                 Execution::PrefixedInstructionBoundary {
                     prefix: M1Prefix::Ed,
