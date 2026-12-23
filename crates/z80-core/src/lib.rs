@@ -691,6 +691,7 @@ pub enum MemoryReadPurpose {
     },
     ReturnLow {
         opcode: u8,
+        prefix: M1Prefix,
         instruction_address: u16,
         original_sp: u16,
         previous_flags: u8,
@@ -699,6 +700,7 @@ pub enum MemoryReadPurpose {
     },
     ReturnHigh {
         opcode: u8,
+        prefix: M1Prefix,
         instruction_address: u16,
         original_sp: u16,
         low_byte: u8,
@@ -1684,6 +1686,26 @@ impl Z80 {
                         };
                         return Ok(());
                     }
+                    if opcode == 0x45 {
+                        let original_sp = self.registers.sp;
+                        self.registers.pc = next_pc;
+                        self.registers.r = m1.refresh_after_m1;
+                        self.execution = Execution::MemoryRead(MemoryReadState {
+                            transaction_id: m1.operand_transaction_id,
+                            address: original_sp,
+                            phase: MemoryReadPhase::T1,
+                            purpose: MemoryReadPurpose::ReturnLow {
+                                opcode,
+                                prefix: M1Prefix::Ed,
+                                instruction_address: m1.address,
+                                original_sp,
+                                previous_flags: self.architectural_state.f,
+                                m1_transaction_id: m1.transaction_id,
+                                refresh_after_m1: m1.refresh_after_m1,
+                            },
+                        });
+                        return Ok(());
+                    }
                     if opcode == 0x44 {
                         // NEG is A <- 0 - A. The ALU contract preserves the
                         // architecturally undefined F3/F5 bits instead of
@@ -1856,6 +1878,7 @@ impl Z80 {
                         phase: MemoryReadPhase::T1,
                         purpose: MemoryReadPurpose::ReturnLow {
                             opcode,
+                            prefix: M1Prefix::Base,
                             instruction_address: m1.address,
                             original_sp: self.registers.sp,
                             previous_flags: self.architectural_state.f,
@@ -2781,6 +2804,7 @@ impl Z80 {
                     }
                     MemoryReadPurpose::ReturnLow {
                         opcode,
+                        prefix,
                         instruction_address,
                         original_sp,
                         previous_flags,
@@ -2810,6 +2834,7 @@ impl Z80 {
                             phase: MemoryReadPhase::T1,
                             purpose: MemoryReadPurpose::ReturnHigh {
                                 opcode,
+                                prefix,
                                 instruction_address,
                                 original_sp,
                                 low_byte,
@@ -2821,6 +2846,7 @@ impl Z80 {
                     }
                     MemoryReadPurpose::ReturnHigh {
                         opcode,
+                        prefix,
                         instruction_address,
                         original_sp,
                         low_byte,
@@ -2838,10 +2864,19 @@ impl Z80 {
                         {
                             return Err(Z80Error::InvalidSnapshot);
                         }
+                        if prefix == M1Prefix::Ed && opcode != 0x45 {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
                         let high_byte = sample.value() as u8;
                         self.registers.sp = self.registers.sp.wrapping_add(1);
                         self.registers.pc = u16::from_le_bytes([low_byte, high_byte]);
-                        self.execution = Execution::InstructionBoundary { opcode };
+                        if prefix == M1Prefix::Ed {
+                            self.architectural_state.iff1 = self.architectural_state.iff2;
+                            self.execution =
+                                Execution::PrefixedInstructionBoundary { prefix, opcode };
+                        } else {
+                            self.execution = Execution::InstructionBoundary { opcode };
+                        }
                     }
                     MemoryReadPurpose::PopLow {
                         instruction_address,
@@ -3921,6 +3956,7 @@ impl Z80 {
                 phase: MemoryReadPhase::T1,
                 purpose: MemoryReadPurpose::ReturnLow {
                     opcode: state.opcode,
+                    prefix: M1Prefix::Base,
                     instruction_address: state.instruction_address,
                     original_sp: state.original_sp,
                     previous_flags: state.previous_flags,
@@ -4276,7 +4312,8 @@ impl Z80 {
                                 == Some(snapshot.next_transaction_id)
                     }
                     MemoryReadPurpose::ReturnLow {
-                        opcode: _opcode,
+                        opcode,
+                        prefix,
                         instruction_address,
                         original_sp,
                         previous_flags,
@@ -4292,8 +4329,15 @@ impl Z80 {
                             && m1_transaction_id.checked_add(1) == Some(state.transaction_id)
                             && m1_transaction_id.checked_add(2)
                                 == Some(snapshot.next_transaction_id)
+                            && match prefix {
+                                M1Prefix::Base => opcode == 0xC9 || opcode & 0xC7 == 0xC0,
+                                M1Prefix::Ed => opcode == 0x45,
+                                M1Prefix::Cb => false,
+                            }
                     }
                     MemoryReadPurpose::ReturnHigh {
+                        opcode,
+                        prefix,
                         instruction_address,
                         original_sp,
                         previous_flags,
@@ -4310,6 +4354,11 @@ impl Z80 {
                             && m1_transaction_id.checked_add(2) == Some(state.transaction_id)
                             && m1_transaction_id.checked_add(3)
                                 == Some(snapshot.next_transaction_id)
+                            && match prefix {
+                                M1Prefix::Base => opcode == 0xC9 || opcode & 0xC7 == 0xC0,
+                                M1Prefix::Ed => opcode == 0x45,
+                                M1Prefix::Cb => false,
+                            }
                     }
                     MemoryReadPurpose::PopLow {
                         instruction_address,
@@ -5061,6 +5110,8 @@ impl Z80 {
                 prefix: M1Prefix::Ed,
                 opcode,
             } if opcode == 0x44
+                || (opcode == 0x45
+                    && snapshot.architectural_state.iff1 == snapshot.architectural_state.iff2)
                 || matches!(
                     (opcode, snapshot.architectural_state.interrupt_mode),
                     (0x46, Z80InterruptMode::Mode0)
@@ -10792,6 +10843,108 @@ mod tests {
             Ok(Z80Action::InstructionBoundary { opcode: 0xC9 })
         );
         assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0xC9));
+    }
+
+    #[test]
+    fn ed_retn_restores_iff1_from_iff2_and_pops_stack_in_fourteen_tstates() {
+        for iff2 in [false, true] {
+            let initial_flags = 0xA5;
+            let mut cpu = Z80::new_with_architectural_state(
+                Z80Registers {
+                    pc: 0x1234,
+                    r: 0x80,
+                    a: 0x5A,
+                    bc: 0x2345,
+                    de: 0x6789,
+                    hl: 0xABCD,
+                    sp: 0xCFFE,
+                    ..Z80Registers::default()
+                },
+                Z80ArchitecturalState {
+                    f: initial_flags,
+                    iff1: !iff2,
+                    iff2,
+                    ..Z80ArchitecturalState::synthetic_zeroed()
+                },
+            );
+            let mut elapsed_tstates = 0;
+
+            let prefix_id = cpu.begin_instruction().unwrap();
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+            cpu.complete_m1_tstate(wait(prefix_id, 0, WaitBoundary::T2Falling, false))
+                .unwrap();
+            cpu.complete_m1_tstate(opcode(prefix_id, 0xED)).unwrap();
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+            elapsed_tstates += 4;
+
+            let subopcode_id = match cpu.next_action().unwrap() {
+                Z80Action::M1(pins) => pins.transaction_id,
+                other => panic!("expected ED subopcode M1, got {other:?}"),
+            };
+            assert_eq!(subopcode_id, prefix_id + 1);
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+            cpu.complete_m1_tstate(wait(subopcode_id, 0, WaitBoundary::T2Falling, false))
+                .unwrap();
+            cpu.complete_m1_tstate(opcode(subopcode_id, 0x45)).unwrap();
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+            elapsed_tstates += 4;
+
+            let low_id = match cpu.next_action().unwrap() {
+                Z80Action::MemoryRead(pins) => {
+                    assert_eq!(pins.address, 0xCFFE);
+                    pins.transaction_id
+                }
+                other => panic!("expected RETN low stack read, got {other:?}"),
+            };
+            let low_snapshot = cpu.snapshot();
+            assert_eq!(Z80::restore(low_snapshot).unwrap().snapshot(), low_snapshot);
+            cpu = Z80::restore(low_snapshot).unwrap();
+            complete_memory_read_cycle(&mut cpu, low_id, 0x03);
+            elapsed_tstates += 3;
+            assert_eq!(cpu.registers().sp, 0xCFFF);
+
+            let high_id = match cpu.next_action().unwrap() {
+                Z80Action::MemoryRead(pins) => {
+                    assert_eq!(pins.address, 0xCFFF);
+                    pins.transaction_id
+                }
+                other => panic!("expected RETN high stack read, got {other:?}"),
+            };
+            let high_snapshot = cpu.snapshot();
+            assert_eq!(
+                Z80::restore(high_snapshot).unwrap().snapshot(),
+                high_snapshot
+            );
+            cpu = Z80::restore(high_snapshot).unwrap();
+            complete_memory_read_cycle(&mut cpu, high_id, 0x40);
+            elapsed_tstates += 3;
+
+            assert_eq!(elapsed_tstates, 14);
+            assert_eq!(cpu.registers().pc, 0x4003);
+            assert_eq!(cpu.registers().sp, 0xD000);
+            assert_eq!(cpu.registers().r, 0x82);
+            assert_eq!(cpu.registers().a, 0x5A);
+            assert_eq!(cpu.registers().bc, 0x2345);
+            assert_eq!(cpu.registers().de, 0x6789);
+            assert_eq!(cpu.registers().hl, 0xABCD);
+            assert_eq!(cpu.architectural_state().f, initial_flags);
+            assert_eq!(cpu.architectural_state().iff1, iff2);
+            assert_eq!(cpu.architectural_state().iff2, iff2);
+            let boundary = cpu.snapshot();
+            assert_eq!(
+                boundary.execution,
+                Z80ExecutionSnapshot::PrefixedInstructionBoundary {
+                    prefix: M1Prefix::Ed,
+                    opcode: 0x45,
+                }
+            );
+            assert_eq!(Z80::restore(boundary).unwrap().snapshot(), boundary);
+            assert_eq!(
+                cpu.next_action(),
+                Ok(Z80Action::InstructionBoundary { opcode: 0x45 })
+            );
+            assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0x45));
+        }
     }
 
     #[test]

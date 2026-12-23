@@ -179,3 +179,12 @@ Permanecem explicitamente não suportados nesta fatia: todos os subopcodes com `
 **UNKNOWN preservado:** F3/F5 não são derivados do A resultante nesta implementação. A rotina preserva os valores anteriores para não impor um perfil NMOS ou generalizar uma observação de implementação a comportamento universal. A decisão é explícita e pode ser revisitada quando houver perfil de CPU/evidência aprovada.
 
 PR #2005 também acrescenta EX DE,HL e LD SP,HL; o fixture de cobertura foi ampliado para exigir a conclusão dos opcodes 07/0F/17/1F/EB/F9. Os totais quantitativos da tabela base devem ser atualizados somente após leitura da saída do fixture no CI do HEAD final; não inferir contagens a partir do diff.
+
+
+## 10. Aditivo de cobertura — RETN (ED 45), 23/12/2026
+
+**FACT — fonte semântica e temporal:** Zilog UM008011-0816, seção RETN (p. 290; [manual oficial](https://www.zilog.com/docs/z80/um0080.pdf#page=304)), especifica que RETN restaura PC da pilha e copia IFF2 para IFF1; a instrução usa quatro M-cycles e 14 T-states (4, 4, 3, 3). A resposta NMI usa o vetor 0066h, mas a aceitação/entrada NMI permanece fora desta fatia. A seção Nonmaskable Interrupt Response do manual (p. 14) descreve a operação e os sinais, mas não publica um total/posicionamento completo dos T-states de entrada; essa temporização permanece UNKNOWN.
+
+**OBSERVATION — implementação no fixture (CI do SHA de código 0ab3f411):** ED 45 concluiu via dois M1 e duas leituras de pilha; a matriz de sonda ED classificou 12 Implemented / 244 Unsupported / 0 OtherError. O teste interno cobre IFF2 verdadeiro e falso, preservação de IFF2/flags, SP/PC, R, snapshot/restore nas duas leituras e total de 14 T-states. Os commits documentais subsequentes aguardam CI no HEAD final.
+
+**Limites:** RETN não implementa aceitação NMI, HALT, entrada de vetor, DI/EI funcional, nem IRQ/INT acknowledge. A matriz sintética não valida o fluxo completo Pause→NMI→RETN nem gameplay SMS. Não há alteração no CHRONOS, barramento de produção ou BlockUnresolved.
