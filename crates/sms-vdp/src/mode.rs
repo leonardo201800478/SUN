@@ -16,43 +16,45 @@ pub(crate) enum VdpMode4Selection {
 
 /// Decode the Mode 4 selection for an explicit VDP part number.
 ///
-/// Raw register positions are used because published references do not use
-/// M1/M2/M3 labels consistently:
-/// - R0 bit 2 selects Mode 4.
-/// - R0 bit 1 enables the extended-height selector.
-/// - R1 bit 4 selects 224 lines when extended height is enabled.
-/// - R1 bit 3 selects 240 lines when extended height is enabled.
+/// Decode the raw Mode 4 register bits using the documented M4/M3/M2/M1
+/// positions:
+/// - R0 bit 2 is M4.
+/// - R0 bit 1 is M3.
+/// - R1 bit 4 is M1.
+/// - R1 bit 3 is M2.
 ///
-/// For 315-5124, the extended-height combination is not available; R1 bit 4
-/// selects the documented invalid text mode. For 315-5246, selecting both
-/// height bits together returns to 192 lines. This is only mode decoding:
-/// 315-5246 construction and rendering remain independently gated.
+/// For 315-5124, M1=1 combinations are invalid text mode. For 315-5246,
+/// M2=1, M1=1, M3=0 selects 224 lines; M2=1, M1=0, M3=1 selects 240 lines;
+/// M2=M1=M3=1 returns to 192 lines. The register reference also recommends
+/// M3=1 for Mode 4, while the mode matrix lists M3=0 combinations. Therefore
+/// the SMS1 renderer blocks M3=0 with BlockUnresolved pending physical evidence.
+/// This is only mode decoding: 315-5246 construction/rendering remain gated.
 pub(crate) fn mode4_selection(part_number: VdpPartNumber, r0: u8, r1: u8) -> VdpMode4Selection {
     if r0 & 0x04 == 0 {
         return VdpMode4Selection::NotMode4;
     }
 
-    let extended_height_enabled = r0 & 0x02 != 0;
-    let select_224 = r1 & 0x10 != 0;
-    let select_240 = r1 & 0x08 != 0;
+    let m3 = r0 & 0x02 != 0;
+    let m1 = r1 & 0x10 != 0;
+    let m2 = r1 & 0x08 != 0;
 
-    if !select_224 {
+    if !m1 {
         return match part_number {
-            VdpPartNumber::Sms3155246 if extended_height_enabled && select_240 => {
+            VdpPartNumber::Sms3155246 if m2 && m3 => {
                 VdpMode4Selection::Mode4(DisplayHeight::Lines240)
             }
             _ => VdpMode4Selection::Mode4(DisplayHeight::Lines192),
         };
     }
 
-    if !extended_height_enabled {
+    if !m2 {
         return VdpMode4Selection::InvalidTextMode;
     }
 
     match part_number {
         VdpPartNumber::Sms3155124 => VdpMode4Selection::InvalidTextMode,
         VdpPartNumber::Sms3155246 => {
-            if select_240 {
+            if m3 {
                 VdpMode4Selection::Mode4(DisplayHeight::Lines192)
             } else {
                 VdpMode4Selection::Mode4(DisplayHeight::Lines224)
@@ -91,7 +93,7 @@ mod tests {
                 0x04,
                 0x18,
                 VdpMode4Selection::InvalidTextMode,
-                VdpMode4Selection::InvalidTextMode,
+                VdpMode4Selection::Mode4(DisplayHeight::Lines224),
             ),
             (
                 0x06,
@@ -103,7 +105,7 @@ mod tests {
                 0x06,
                 0x10,
                 VdpMode4Selection::InvalidTextMode,
-                VdpMode4Selection::Mode4(DisplayHeight::Lines224),
+                VdpMode4Selection::InvalidTextMode,
             ),
             (
                 0x06,
