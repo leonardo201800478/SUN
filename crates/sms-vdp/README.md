@@ -1,6 +1,6 @@
 # sun-sms-vdp
 
-SMS1 VDP device-state core for SUN V2. The crate does not own virtual time and has no scheduler, host or Z80 dependency. The machine owner supplies initial state and explicit line-boundary notifications; this crate never advances CHRONOS.
+SMS1 VDP device-state core for SUN V2. Instances and local snapshots carry an explicit silicon part number; construction currently accepts only 315-5124 and rejects 315-5246 until its behavior is implemented. The crate does not own virtual time and has no scheduler, host or Z80 dependency. The machine owner supplies initial state and explicit line-boundary notifications; this crate never advances CHRONOS.
 
 ## Implemented device state
 
@@ -41,7 +41,8 @@ The static-frame method is a bulk pixel calculation, **not** a temporally produc
 
 ## Local state snapshots
 
-- `SmsVdpSnapshotV1` captures every mutable field owned by this device core, including VRAM, CRAM, command latch, read buffer, interrupt flags and line counter.
+- `SmsVdpSnapshotV2` captures the explicit VDP part number and every mutable field owned by this device core, including VRAM, CRAM, command latch, read buffer, interrupt flags and line counter.
+- Restore rejects snapshots whose part number differs from the receiving device before mutating any state.
 - `SmsVdp::restore` validates schema version, address and command code before mutating the device.
 - This is an in-memory device-local snapshot only. It is not a serialized codec, machine-wide snapshot, bus-effect ledger, external side-effect rollback, or proof of exactly-once replay.
 

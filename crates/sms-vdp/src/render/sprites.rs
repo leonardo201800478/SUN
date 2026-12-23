@@ -314,6 +314,7 @@ mod tests {
         registers[7] = 0x03;
 
         SmsVdpInitialState {
+            part_number: crate::VdpPartNumber::Sms3155124,
             registers,
             vram: Box::new([0; VRAM_BYTES]),
             cram: [0; 32],
