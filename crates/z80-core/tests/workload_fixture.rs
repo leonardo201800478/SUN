@@ -770,15 +770,55 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
         }
     }
 
-    // Prefixos CB/DD/FD são opcodes base cuja "instrução" nunca conclui neste
+    // CB: sonda o segundo byte com operandos nulos (HL aponta para fixture RAM).
+    let mut cb_implemented: Vec<u8> = Vec::new();
+    let mut cb_unsupported: Vec<u8> = Vec::new();
+    let mut cb_other: Vec<u8> = Vec::new();
+    for second in 0u16..=0xFF {
+        let second = second as u8;
+        let mut bus = FixtureBus::default();
+        bus.load(0x8000, &[0xCB, second, 0x00, 0x00]);
+        let mut cpu = new_cpu(Z80Registers {
+            pc: 0x8000,
+            sp: 0xDFF0,
+            hl: 0x9000,
+            ..Z80Registers::default()
+        });
+        let outcome = match run_one_instruction(&mut cpu, &mut bus) {
+            Ok(_) => ProbeOutcome::Implemented,
+            Err(Z80Error::UnsupportedOpcode { .. }) => ProbeOutcome::Unsupported,
+            Err(_) => ProbeOutcome::OtherError,
+        };
+        match outcome {
+            ProbeOutcome::Implemented => cb_implemented.push(second),
+            ProbeOutcome::Unsupported => cb_unsupported.push(second),
+            ProbeOutcome::OtherError => cb_other.push(second),
+        }
+    }
+
+    // Prefixos DD/FD são opcodes base cuja "instrução" nunca conclui neste
     // core (sem caminho de continuação): devem aparecer como Unsupported/Other,
-    // nunca como Implemented.
-    for prefix in [0xCB, 0xDD, 0xFD] {
+    // nunca como Implemented. O CB abre um segundo M1 (fatia CB-1) e é
+    // classificado pelo segundo byte abaixo; como byte base isolado ele não
+    // conclui fronteira por si só.
+    for prefix in [0xDD, 0xFD] {
         assert!(
             !implemented.contains(&prefix),
             "prefixo {prefix:#04x} não deve concluir como instrução base"
         );
     }
+    // CB-1 implementado: rotações/shifts documentados em registrador
+    // (grupos 00/08/10/18/20/28/38, campo r != 6). (HL), SLL, BIT/RES/SET e
+    // CB 76 (HALT) permanecem explicitamente não implementados.
+    let expected_cb1: Vec<u8> = [0x00u8, 0x08, 0x10, 0x18, 0x20, 0x28, 0x38]
+        .iter()
+        .flat_map(|base| (0u8..=7).filter(|r| *r != 6).map(move |r| base + r))
+        .collect();
+    assert_eq!(cb_implemented, expected_cb1);
+    assert!(
+        cb_other.is_empty(),
+        "CB other deve ser vazio: {cb_other:02X?}"
+    );
     // HALT (0x76) também não conclui fronteira neste core (UnsupportedOpcode).
     assert!(
         !implemented.contains(&0x76),
@@ -829,6 +869,20 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
             .collect::<Vec<_>>()
             .join(" ")
     );
+    eprintln!(
+        "CB implemented={} unsupported={} other={}",
+        cb_implemented.len(),
+        cb_unsupported.len(),
+        cb_other.len()
+    );
+    eprintln!(
+        "CB implemented: {}",
+        cb_implemented
+            .iter()
+            .map(|b| format!("{b:02X}"))
+            .collect::<Vec<_>>()
+            .join(" ")
+    );
 
     // Salvaguardas de regressão do subconjunto (matriz completa no doc).
     for opcode in [
@@ -843,7 +897,7 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
             "opcode {opcode:#04x} do workload deve ser Implemented"
         );
     }
-    for opcode in [0x76, 0xCB, 0xDD, 0xFD, 0xFB, 0xF3, 0xE3, 0x27] {
+    for opcode in [0x76, 0xDD, 0xFD, 0xFB, 0xF3, 0xE3, 0x27] {
         assert!(
             unsupported.contains(&opcode) || other.contains(&opcode),
             "opcode {opcode:#04x} deve ser explicitamente não implementado"
