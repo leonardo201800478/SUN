@@ -49,15 +49,6 @@ impl Preferences {
         preferences
     }
 
-    /// Convert the desktop toggle into the SMS renderer policy.
-    pub fn sms_sprite_limit_mode(&self) -> sun_sms_runtime::SpriteLimitMode {
-        if self.sprite_limit_enabled {
-            sun_sms_runtime::SpriteLimitMode::HardwareLimit
-        } else {
-            sun_sms_runtime::SpriteLimitMode::UnlockedCompatibility
-        }
-    }
-
     pub fn save(&self) -> io::Result<()> {
         let Some(path) = settings_path() else {
             return Ok(());
@@ -112,10 +103,6 @@ mod tests {
         assert_eq!(Preferences::default().graphics_mode, "vulkan");
         assert!(!Preferences::default().crop_left_column);
         assert!(Preferences::default().sprite_limit_enabled);
-        assert_eq!(
-            Preferences::default().sms_sprite_limit_mode(),
-            sun_sms_runtime::SpriteLimitMode::HardwareLimit
-        );
     }
 
     #[test]
