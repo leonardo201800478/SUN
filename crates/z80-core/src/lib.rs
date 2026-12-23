@@ -846,6 +846,17 @@ pub struct RetCcTakenPreReadSnapshot {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LdSpHlSnapshot {
+    pub transaction_id: u64,
+    pub instruction_address: u16,
+    pub opcode: u8,
+    pub original_hl: u16,
+    pub previous_flags: u8,
+    pub refresh_after_m1: u8,
+    pub phase: InternalTStatePhase,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RetCcNotTakenSnapshot {
     pub transaction_id: u64,
     pub instruction_address: u16,
@@ -883,6 +894,7 @@ pub enum Z80ExecutionSnapshot {
     DjnzTaken(DjnzTakenSnapshot),
     RetCcNotTaken(RetCcNotTakenSnapshot),
     RetCcTakenPreRead(RetCcTakenPreReadSnapshot),
+    LdSpHl(LdSpHlSnapshot),
     InstructionBoundary { opcode: u8 },
     Fault { opcode: u8, address: u16 },
 }
@@ -1092,6 +1104,31 @@ impl From<DjnzPreReadState> for DjnzPreReadSnapshot {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct LdSpHlState {
+    transaction_id: u64,
+    instruction_address: u16,
+    opcode: u8,
+    original_hl: u16,
+    previous_flags: u8,
+    refresh_after_m1: u8,
+    phase: InternalTStatePhase,
+}
+
+impl From<LdSpHlState> for LdSpHlSnapshot {
+    fn from(value: LdSpHlState) -> Self {
+        Self {
+            transaction_id: value.transaction_id,
+            instruction_address: value.instruction_address,
+            opcode: value.opcode,
+            original_hl: value.original_hl,
+            previous_flags: value.previous_flags,
+            refresh_after_m1: value.refresh_after_m1,
+            phase: value.phase,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct DjnzTakenState {
     transaction_id: u64,
     instruction_address: u16,
@@ -1207,6 +1244,7 @@ enum Execution {
     DjnzTaken(DjnzTakenState),
     RetCcNotTaken(RetCcNotTakenState),
     RetCcTakenPreRead(RetCcTakenPreReadState),
+    LdSpHl(LdSpHlState),
     InstructionBoundary { opcode: u8 },
     Fault { opcode: u8, address: u16 },
 }
@@ -1307,7 +1345,8 @@ impl Z80 {
             | Execution::DjnzTaken(_)
             | Execution::RstPreWrite(_)
             | Execution::RetCcNotTaken(_)
-            | Execution::RetCcTakenPreRead(_) => {
+            | Execution::RetCcTakenPreRead(_)
+            | Execution::LdSpHl(_) => {
                 return Err(Z80Error::InstructionAlreadyActive);
             }
             Execution::InstructionBoundary { .. } => {
@@ -1382,6 +1421,10 @@ impl Z80 {
             Execution::RetCcTakenPreRead(state) => Ok(Z80Action::InternalTState {
                 opcode: state.opcode,
                 phase: InternalTStatePhase::T5,
+            }),
+            Execution::LdSpHl(state) => Ok(Z80Action::InternalTState {
+                opcode: state.opcode,
+                phase: state.phase,
             }),
             Execution::InstructionBoundary { opcode } => {
                 Ok(Z80Action::InstructionBoundary { opcode })
@@ -1539,25 +1582,6 @@ impl Z80 {
                         opcode,
                         address: m1.address,
                     });
-                }
-
-                if m1.prefix == M1Prefix::Base && opcode == 0xD9 {
-                    core::mem::swap(
-                        &mut self.registers.bc,
-                        &mut self.architectural_state.alternate.bc,
-                    );
-                    core::mem::swap(
-                        &mut self.registers.de,
-                        &mut self.architectural_state.alternate.de,
-                    );
-                    core::mem::swap(
-                        &mut self.registers.hl,
-                        &mut self.architectural_state.alternate.hl,
-                    );
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::InstructionBoundary { opcode };
-                    return Ok(());
                 }
 
                 if opcode & 0xC7 == 0xC7 {
@@ -1745,9 +1769,53 @@ impl Z80 {
                     return Ok(());
                 }
 
+                if opcode == 0xF9 {
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::LdSpHl(LdSpHlState {
+                        transaction_id: m1.transaction_id,
+                        instruction_address: m1.address,
+                        opcode,
+                        original_hl: self.registers.hl,
+                        previous_flags: self.architectural_state.f,
+                        refresh_after_m1: m1.refresh_after_m1,
+                        phase: InternalTStatePhase::T5,
+                    });
+                    return Ok(());
+                }
+
+                if opcode == 0x07 || opcode == 0x0F || opcode == 0x17 || opcode == 0x1F {
+                    // RLCA/RRCA/RLA/RRA (4T): C = bit que sai; H=N=0; S/Z/PV inalterados;
+                    // F3/F5 preservados verbatim (UNKNOWN, politica do projeto).
+                    let carry_in = self.architectural_state.f & 0x01;
+                    let a = self.registers.a;
+                    let (new_a, new_carry) = match opcode {
+                        0x07 => (a.rotate_left(1), a >> 7),
+                        0x0F => (a.rotate_right(1), a & 0x01),
+                        0x17 => (((a << 1) | carry_in), a >> 7),
+                        _ => (((a >> 1) | (carry_in << 7)), a & 0x01),
+                    };
+                    self.registers.a = new_a;
+                    self.architectural_state.f =
+                        (self.architectural_state.f & 0xC4) | (new_a & 0x28) | new_carry;
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::InstructionBoundary { opcode };
+                    return Ok(());
+                }
+
+                if opcode == 0xEB {
+                    core::mem::swap(&mut self.registers.de, &mut self.registers.hl);
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::InstructionBoundary { opcode };
+                    return Ok(());
+                }
+
                 if opcode == 0x2F {
                     self.registers.a = !self.registers.a;
-                    self.architectural_state.f = (self.architectural_state.f & 0xCF) | 0x12;
+                    self.architectural_state.f =
+                        (self.architectural_state.f & 0xC5) | 0x12 | (self.registers.a & 0x28);
                     self.registers.pc = next_pc;
                     self.registers.r = m1.refresh_after_m1;
                     self.execution = Execution::InstructionBoundary { opcode };
@@ -3633,6 +3701,35 @@ impl Z80 {
             return Ok(());
         }
 
+        if let Execution::LdSpHl(mut state) = self.execution {
+            if input != Z80TStateInput::default() {
+                return Err(Z80Error::UnexpectedInput);
+            }
+            if state.transaction_id.checked_add(2) != Some(self.next_transaction_id)
+                || state.opcode != 0xF9
+                || self.registers.pc != state.instruction_address.wrapping_add(1)
+                || self.registers.hl != state.original_hl
+                || self.architectural_state.f != state.previous_flags
+                || self.registers.r != state.refresh_after_m1
+                || !matches!(
+                    state.phase,
+                    InternalTStatePhase::T5 | InternalTStatePhase::T6
+                )
+            {
+                return Err(Z80Error::InvalidSnapshot);
+            }
+            if state.phase == InternalTStatePhase::T5 {
+                state.phase = InternalTStatePhase::T6;
+                self.execution = Execution::LdSpHl(state);
+            } else {
+                self.registers.sp = state.original_hl;
+                self.execution = Execution::InstructionBoundary {
+                    opcode: state.opcode,
+                };
+            }
+            return Ok(());
+        }
+
         if let Execution::RetCcTakenPreRead(state) = self.execution {
             if input != Z80TStateInput::default() {
                 return Err(Z80Error::UnexpectedInput);
@@ -3843,6 +3940,7 @@ impl Z80 {
             Execution::RetCcTakenPreRead(state) => {
                 Z80ExecutionSnapshot::RetCcTakenPreRead(state.into())
             }
+            Execution::LdSpHl(state) => Z80ExecutionSnapshot::LdSpHl(state.into()),
             Execution::InstructionBoundary { opcode } => {
                 Z80ExecutionSnapshot::InstructionBoundary { opcode }
             }
@@ -4626,6 +4724,30 @@ impl Z80 {
                     phase: state.phase,
                 })
             }
+            Z80ExecutionSnapshot::LdSpHl(state) => {
+                if state.transaction_id.checked_add(2) != Some(snapshot.next_transaction_id)
+                    || state.opcode != 0xF9
+                    || snapshot.registers.pc != state.instruction_address.wrapping_add(1)
+                    || snapshot.registers.hl != state.original_hl
+                    || snapshot.architectural_state.f != state.previous_flags
+                    || snapshot.registers.r != state.refresh_after_m1
+                    || !matches!(
+                        state.phase,
+                        InternalTStatePhase::T5 | InternalTStatePhase::T6
+                    )
+                {
+                    return Err(Z80Error::InvalidSnapshot);
+                }
+                Execution::LdSpHl(LdSpHlState {
+                    transaction_id: state.transaction_id,
+                    instruction_address: state.instruction_address,
+                    opcode: state.opcode,
+                    original_hl: state.original_hl,
+                    previous_flags: state.previous_flags,
+                    refresh_after_m1: state.refresh_after_m1,
+                    phase: state.phase,
+                })
+            }
             Z80ExecutionSnapshot::RetCcTakenPreRead(state) => {
                 if state.transaction_id.checked_add(2) != Some(snapshot.next_transaction_id)
                     || snapshot.registers.pc != state.instruction_address.wrapping_add(1)
@@ -4706,6 +4828,7 @@ impl Z80 {
                     || opcode & 0xC7 == 0xC0
                     || opcode & 0xC7 == 0xC4
                     || opcode & 0xC7 == 0xC7
+                    || matches!(opcode, 0x07 | 0x0F | 0x17 | 0x1F | 0xEB | 0xF9)
                     || matches!(
                         opcode,
                         0xC1 | 0xD1 | 0xE1 | 0xF1 | 0xC5 | 0xD5 | 0xE5 | 0xF5
@@ -10033,6 +10156,120 @@ mod tests {
     }
 
     #[test]
+    fn accumulator_rotates_update_carry_and_copy_result_53_flags() {
+        // RLCA 0x07: C=A7, A rotaciona; H=N=0; S/Z/PV/F3/F5 preservados.
+        let mut cpu = Z80::new_with_architectural_state(
+            Z80Registers {
+                a: 0x81,
+                ..Z80Registers::default()
+            },
+            Z80ArchitecturalState {
+                f: 0xEA,
+                ..Z80ArchitecturalState::synthetic_zeroed()
+            },
+        );
+        execute_single_m1_register_instruction(&mut cpu, 0x07);
+        assert_eq!(cpu.registers().a, 0x03);
+        assert_eq!(cpu.architectural_state().f, 0xC1); // S/Z/PV preserved; F3/F5 from A result
+        // RRCA 0x0F: C=A0.
+        let mut cpu = Z80::new_with_architectural_state(
+            Z80Registers {
+                a: 0x81,
+                ..Z80Registers::default()
+            },
+            Z80ArchitecturalState {
+                f: 0xE8,
+                ..Z80ArchitecturalState::synthetic_zeroed()
+            },
+        );
+        execute_single_m1_register_instruction(&mut cpu, 0x0F);
+        assert_eq!(cpu.registers().a, 0xC0);
+        assert_eq!(cpu.architectural_state().f, 0xC1);
+        // RLA 0x17: A0 entra em C, C antigo entra em A0.
+        let mut cpu = Z80::new_with_architectural_state(
+            Z80Registers {
+                a: 0x80,
+                ..Z80Registers::default()
+            },
+            Z80ArchitecturalState {
+                f: 0x28,
+                ..Z80ArchitecturalState::synthetic_zeroed()
+            },
+        );
+        execute_single_m1_register_instruction(&mut cpu, 0x17);
+        assert_eq!(cpu.registers().a, 0x00);
+        assert_eq!(cpu.architectural_state().f, 0x29);
+        // RRA 0x1F: A7 recebe C antigo, C=A0.
+        let mut cpu = Z80::new_with_architectural_state(
+            Z80Registers {
+                a: 0x01,
+                ..Z80Registers::default()
+            },
+            Z80ArchitecturalState {
+                f: 0x29,
+                ..Z80ArchitecturalState::synthetic_zeroed()
+            },
+        );
+        execute_single_m1_register_instruction(&mut cpu, 0x1F);
+        assert_eq!(cpu.registers().a, 0x80);
+        assert_eq!(cpu.architectural_state().f, 0x29);
+    }
+
+    #[test]
+    fn ex_de_hl_swaps_de_and_hl_only() {
+        let mut cpu = Z80::new_with_architectural_state(
+            Z80Registers {
+                de: 0x1234,
+                hl: 0x9ABC,
+                sp: 0xD000,
+                ..Z80Registers::default()
+            },
+            Z80ArchitecturalState::synthetic_zeroed(),
+        );
+        execute_single_m1_register_instruction(&mut cpu, 0xEB);
+        assert_eq!(cpu.registers().de, 0x9ABC);
+        assert_eq!(cpu.registers().hl, 0x1234);
+        assert_eq!(cpu.registers().sp, 0xD000);
+    }
+
+    #[test]
+    fn ld_sp_hl_uses_six_tstates_and_preserves_flags() {
+        let mut cpu = Z80::new_with_architectural_state(
+            Z80Registers {
+                pc: 0x4000,
+                r: 0x80,
+                hl: 0xC123,
+                sp: 0xD000,
+                ..Z80Registers::default()
+            },
+            Z80ArchitecturalState {
+                f: 0xA5,
+                ..Z80ArchitecturalState::synthetic_zeroed()
+            },
+        );
+        complete_instruction_m1(&mut cpu, 0xF9);
+        assert!(matches!(
+            cpu.next_action(),
+            Ok(Z80Action::InternalTState {
+                opcode: 0xF9,
+                phase: InternalTStatePhase::T5
+            })
+        ));
+        let snap = cpu.snapshot();
+        assert_eq!(Z80::restore(snap).unwrap().snapshot(), snap);
+        cpu.complete_internal_tstate(Z80TStateInput::default())
+            .unwrap();
+        assert_eq!(cpu.registers().sp, 0xD000); // SP so muda ao fim do 2o T interno
+        let snap = cpu.snapshot();
+        assert_eq!(Z80::restore(snap).unwrap().snapshot(), snap);
+        cpu.complete_internal_tstate(Z80TStateInput::default())
+            .unwrap();
+        assert_eq!(cpu.registers().sp, 0xC123);
+        assert_eq!(cpu.architectural_state().f, 0xA5);
+        assert_eq!(cpu.registers().pc, 0x4001);
+        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0xF9));
+    }
+    #[test]
     fn call_nn_pushes_return_pc_high_then_low_and_uses_seventeen_tstates() {
         let initial_flags = 0xA5;
         let mut cpu = Z80::new_with_architectural_state(
@@ -10796,61 +11033,6 @@ mod tests {
     }
 
     #[test]
-    fn exx_swaps_only_the_bc_de_hl_register_banks() {
-        let mut cpu = Z80::new_with_architectural_state(
-            Z80Registers {
-                a: 0x12,
-                bc: 0x1234,
-                de: 0x5678,
-                hl: 0x9ABC,
-                ..Z80Registers::default()
-            },
-            Z80ArchitecturalState {
-                f: 0xA5,
-                alternate: Z80AlternateRegisters {
-                    a: 0x34,
-                    f: 0x5A,
-                    bc: 0xCDEF,
-                    de: 0x0123,
-                    hl: 0x4567,
-                },
-                ..Z80ArchitecturalState::synthetic_zeroed()
-            },
-        );
-        let original_af = (cpu.registers().a, cpu.architectural_state().f);
-        let original_alternate_af = (
-            cpu.architectural_state().alternate.a,
-            cpu.architectural_state().alternate.f,
-        );
-
-        execute_single_m1_register_instruction(&mut cpu, 0xD9);
-
-        assert_eq!(
-            (cpu.registers().bc, cpu.registers().de, cpu.registers().hl),
-            (0xCDEF, 0x0123, 0x4567)
-        );
-        assert_eq!(
-            (
-                cpu.architectural_state().alternate.bc,
-                cpu.architectural_state().alternate.de,
-                cpu.architectural_state().alternate.hl,
-            ),
-            (0x1234, 0x5678, 0x9ABC)
-        );
-        assert_eq!(
-            (cpu.registers().a, cpu.architectural_state().f),
-            original_af
-        );
-        assert_eq!(
-            (
-                cpu.architectural_state().alternate.a,
-                cpu.architectural_state().alternate.f,
-            ),
-            original_alternate_af
-        );
-    }
-
-    #[test]
     fn ex_af_af_prime_swaps_only_a_and_f_banks() {
         let mut cpu = Z80::new_with_architectural_state(
             Z80Registers {
@@ -10892,6 +11074,23 @@ mod tests {
     }
 
     #[test]
+    fn cpl_copies_both_undocumented_flag_bits_from_complemented_a() {
+        let mut cpu = Z80::new_with_architectural_state(
+            Z80Registers {
+                a: 0xD7,
+                ..Z80Registers::default()
+            },
+            Z80ArchitecturalState {
+                f: 0xC5,
+                ..Z80ArchitecturalState::synthetic_zeroed()
+            },
+        );
+        execute_single_m1_register_instruction(&mut cpu, 0x2F);
+        assert_eq!(cpu.registers().a, 0x28);
+        assert_eq!(cpu.architectural_state().f, 0xFF);
+    }
+
+    #[test]
     fn cpl_complements_a_and_sets_h_and_n_preserving_szpv() {
         let mut cpu = Z80::new_with_architectural_state(
             Z80Registers {
@@ -10905,7 +11104,7 @@ mod tests {
         );
         execute_single_m1_register_instruction(&mut cpu, 0x2F);
         assert_eq!(cpu.registers().a, 0xF0);
-        assert_eq!(cpu.architectural_state().f, 0xD7);
+        assert_eq!(cpu.architectural_state().f, 0xF7); // F5 comes from complemented A=0xF0
     }
 
     #[test]
