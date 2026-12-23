@@ -4,6 +4,8 @@ use std::{env, fs, io, path::PathBuf};
 pub struct Preferences {
     pub aspect_ratio: String,
     pub graphics_mode: String,
+    pub crop_left_column: bool,
+    pub sprite_limit_enabled: bool,
 }
 
 impl Default for Preferences {
@@ -11,6 +13,8 @@ impl Default for Preferences {
         Self {
             aspect_ratio: "4:3".to_owned(),
             graphics_mode: "vulkan".to_owned(),
+            crop_left_column: false,
+            sprite_limit_enabled: true,
         }
     }
 }
@@ -23,7 +27,10 @@ impl Preferences {
         let Ok(contents) = fs::read_to_string(path) else {
             return Self::default();
         };
+        Self::parse(&contents)
+    }
 
+    fn parse(contents: &str) -> Self {
         let mut preferences = Self::default();
         for line in contents.lines() {
             let Some((key, value)) = line.split_once('=') else {
@@ -33,6 +40,10 @@ impl Preferences {
                 preferences.aspect_ratio = value.to_owned();
             } else if key == "graphics_mode" && matches!(value, "vulkan" | "opengl") {
                 preferences.graphics_mode = value.to_owned();
+            } else if key == "crop_left_column" && matches!(value, "true" | "false") {
+                preferences.crop_left_column = value == "true";
+            } else if key == "sprite_limit_enabled" && matches!(value, "true" | "false") {
+                preferences.sprite_limit_enabled = value == "true";
             }
         }
         preferences
@@ -49,8 +60,11 @@ impl Preferences {
         fs::write(
             path,
             format!(
-                "aspect_ratio={}\ngraphics_mode={}\n",
-                self.aspect_ratio, self.graphics_mode
+                "aspect_ratio={}\ngraphics_mode={}\ncrop_left_column={}\nsprite_limit_enabled={}\n",
+                self.aspect_ratio,
+                self.graphics_mode,
+                self.crop_left_column,
+                self.sprite_limit_enabled
             ),
         )
     }
@@ -87,5 +101,19 @@ mod tests {
     fn defaults_preserve_original_sms_aspect_ratio() {
         assert_eq!(Preferences::default().aspect_ratio, "4:3");
         assert_eq!(Preferences::default().graphics_mode, "vulkan");
+        assert!(!Preferences::default().crop_left_column);
+        assert!(Preferences::default().sprite_limit_enabled);
+    }
+
+    #[test]
+    fn loads_sms_video_preferences_and_preserves_safe_defaults() {
+        let preferences = Preferences::parse(
+            "aspect_ratio=16:9\ngraphics_mode=opengl\ncrop_left_column=true\nsprite_limit_enabled=false\n",
+        );
+
+        assert_eq!(preferences.aspect_ratio, "16:9");
+        assert_eq!(preferences.graphics_mode, "opengl");
+        assert!(preferences.crop_left_column);
+        assert!(!preferences.sprite_limit_enabled);
     }
 }
