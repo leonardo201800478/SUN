@@ -373,7 +373,10 @@ mod tests {
         assert_eq!(runtime.current_time(), MachineTime::ZERO);
         assert_eq!(runtime.raster_cursor(), Some(cursor));
         assert_eq!(runtime.machine().context().generation(), 1);
-        assert_eq!(runtime.sprite_limit_mode(), super::SpriteLimitMode::HardwareLimit);
+        assert_eq!(
+            runtime.sprite_limit_mode(),
+            super::SpriteLimitMode::HardwareLimit
+        );
 
         runtime.set_sprite_limit_mode(super::SpriteLimitMode::UnlockedCompatibility);
         assert_eq!(
