@@ -10179,62 +10179,52 @@ mod tests {
 
     #[test]
     fn accumulator_rotates_update_carry_and_copy_result_53_flags() {
-        // RLCA 0x07: C=A7, A rotaciona; H=N=0; S/Z/PV preservados; F3/F5 vêm do A resultante.
-        let mut cpu = Z80::new_with_architectural_state(
-            Z80Registers {
-                a: 0x81,
-                ..Z80Registers::default()
-            },
-            Z80ArchitecturalState {
-                f: 0xEA,
-                ..Z80ArchitecturalState::synthetic_zeroed()
-            },
-        );
-        execute_single_m1_register_instruction(&mut cpu, 0x07);
-        assert_eq!(cpu.registers().a, 0x03);
-        assert_eq!(cpu.architectural_state().f, 0xC1); // S/Z/PV preserved; F3/F5 from A result
-        // RRCA 0x0F: C=A0.
-        let mut cpu = Z80::new_with_architectural_state(
-            Z80Registers {
-                a: 0x81,
-                ..Z80Registers::default()
-            },
-            Z80ArchitecturalState {
-                f: 0xE8,
-                ..Z80ArchitecturalState::synthetic_zeroed()
-            },
-        );
-        execute_single_m1_register_instruction(&mut cpu, 0x0F);
-        assert_eq!(cpu.registers().a, 0xC0);
-        assert_eq!(cpu.architectural_state().f, 0xC1);
-        // RLA 0x17: A0 entra em C, C antigo entra em A0.
-        let mut cpu = Z80::new_with_architectural_state(
-            Z80Registers {
-                a: 0x80,
-                ..Z80Registers::default()
-            },
-            Z80ArchitecturalState {
-                f: 0x28,
-                ..Z80ArchitecturalState::synthetic_zeroed()
-            },
-        );
-        execute_single_m1_register_instruction(&mut cpu, 0x17);
-        assert_eq!(cpu.registers().a, 0x00);
-        assert_eq!(cpu.architectural_state().f, 0x29);
-        // RRA 0x1F: A7 recebe C antigo, C=A0.
-        let mut cpu = Z80::new_with_architectural_state(
-            Z80Registers {
-                a: 0x01,
-                ..Z80Registers::default()
-            },
-            Z80ArchitecturalState {
-                f: 0x29,
-                ..Z80ArchitecturalState::synthetic_zeroed()
-            },
-        );
-        execute_single_m1_register_instruction(&mut cpu, 0x1F);
-        assert_eq!(cpu.registers().a, 0x80);
-        assert_eq!(cpu.architectural_state().f, 0x29);
+        // Discriminating matrix: all four accumulator rotates, values that exercise
+        // both undocumented X/Y bits, carry-in, and preservation of S/Z/PV.
+        // Profile contract: H=N=0; S/Z/PV preserved; C from the shifted-out bit;
+        // F3/F5 copied from the resulting A (documented profile decision).
+        let accumulator_values = [0x00_u8, 0x01, 0x28, 0x80, 0xA5, 0xFF];
+        let initial_flags = [0x00_u8, 0xC4, 0x28, 0xE5];
+
+        for opcode in [0x07_u8, 0x0F, 0x17, 0x1F] {
+            for accumulator in accumulator_values {
+                for flags in initial_flags {
+                    let carry_in = flags & 0x01;
+                    let (expected_a, expected_carry) = match opcode {
+                        0x07 => (accumulator.rotate_left(1), accumulator >> 7),
+                        0x0F => (accumulator.rotate_right(1), accumulator & 0x01),
+                        0x17 => ((accumulator << 1) | carry_in, accumulator >> 7),
+                        0x1F => ((accumulator >> 1) | (carry_in << 7), accumulator & 0x01),
+                        _ => unreachable!(),
+                    };
+                    let expected_flags =
+                        (flags & 0xC4) | (expected_a & 0x28) | expected_carry;
+                    let mut cpu = Z80::new_with_architectural_state(
+                        Z80Registers {
+                            a: accumulator,
+                            ..Z80Registers::default()
+                        },
+                        Z80ArchitecturalState {
+                            f: flags,
+                            ..Z80ArchitecturalState::synthetic_zeroed()
+                        },
+                    );
+
+                    execute_single_m1_register_instruction(&mut cpu, opcode);
+
+                    assert_eq!(
+                        cpu.registers().a,
+                        expected_a,
+                        "opcode={opcode:02X}, A={accumulator:02X}, F={flags:02X}"
+                    );
+                    assert_eq!(
+                        cpu.architectural_state().f,
+                        expected_flags,
+                        "opcode={opcode:02X}, A={accumulator:02X}, F={flags:02X}"
+                    );
+                }
+            }
+        }
     }
 
     #[test]
