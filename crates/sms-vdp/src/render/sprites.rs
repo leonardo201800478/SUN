@@ -132,7 +132,7 @@ impl SmsVdp {
                 return Err(VdpRenderError::BlockUnresolved(
                     VdpRenderBlockReason::Mode4M3ClearUnresolved,
                 ));
-            }}
+            }
             VdpMode4Selection::Mode4(_) => {
                 return Err(VdpRenderError::BlockUnresolved(
                     VdpRenderBlockReason::UnsupportedDisplayHeight,
