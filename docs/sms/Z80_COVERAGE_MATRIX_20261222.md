@@ -248,4 +248,4 @@ PR #2005 também acrescenta EX DE,HL e LD SP,HL; o fixture de cobertura foi ampl
 - O par fonte é amostrado na fronteira do segundo M1; HL e F não são publicados parcialmente durante os T-states internos.
 - S/Z/H/PV/N/C são calculados para o resultado de 16 bits; F3/F5 permanecem UNKNOWN e são preservados.
 - Snapshots dos estados internos são validados por opcode, par, fonte, resultado, flags e fase; restore round-trip coberto nos sete estados.
-- Evidência: ZiLOG UM008011-0816, instruções ADC HL,ss e SBC HL,ss; timing total 15 T-states.
+- Evidência: ZiLOG UM008011-0816, ADC HL,ss p.190 e SBC HL,ss p.192; ambos indicam 4 M-cycles e 15 T-states (4,4,4,3), e documentam S/Z/H/PV/N/C. F3/F5 não são especificados nessas descrições e permanecem UNKNOWN. Fonte: https://www.zilog.com/docs/z80/um0080.pdf.
