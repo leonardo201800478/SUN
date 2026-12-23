@@ -43,3 +43,23 @@
 - On a Windows machine with a Vulkan-capable GPU/driver, run:
   `cargo test -p sun-host-io --lib wgpu_vulkan_upload_readback_round_trip_and_resize_smoke -- --ignored`
 - A successful result from the ordinary hosted workflow is not a substitute for this opt-in hardware test.
+
+## Slint WGPU 30 direct texture integration (next production slice)
+
+The current off-screen readback path is retained as a diagnostic bridge, not the intended desktop presentation path. Slint 1.19.1 documents a direct WGPU 30 integration surface behind `unstable-wgpu-30`:
+
+- `BackendSelector::require_wgpu_30` selects the WGPU 30 renderer.
+- `GraphicsAPI::WGPU30` exposes the renderer's WGPU instance, device and queue through the rendering notifier.
+- `Image::try_from(wgpu::Texture)` imports an externally produced texture into the Slint scene, and `Image::to_wgpu_30_texture` can retrieve the wrapped WGPU texture for subsequent updates.
+- Slint requires the same device and queue used by its renderer for texture creation and command submission.
+
+References: [Slint WGPU 30 integration](https://docs.slint.dev/latest/docs/rust/slint/wgpu_30/), [Slint Image WGPU 30 methods](https://docs.slint.dev/latest/docs/rust/slint/struct.Image), [Slint GraphicsAPI](https://docs.slint.dev/latest/docs/rust/slint/enum.GraphicsAPI).
+
+This supports a direct GPU texture presentation path without GPU-to-CPU readback. It still requires CPU-to-GPU upload of the VDP-produced frame unless the VDP renderer itself writes into the shared texture. The next implementation slice should:
+1. Enable Slint's `unstable-wgpu-30` feature in the desktop crate.
+2. Select Slint's WGPU 30 renderer with Vulkan settings, retaining the explicit OpenGL compatibility fallback.
+3. Create a persistent RGBA8 texture from the Slint rendering notifier's shared device and queue; import it as `slint::Image`.
+4. Upload validated RGB8/RGBA8 frames to that texture on the UI/render thread, with no synchronous readback.
+5. Connect the runtime frame assembler only after its frame ownership/threading contract is defined. The GUI remains a presentation consumer and never advances CHRONOS.
+
+The feature is explicitly unstable in Slint 1.19.1 and must be version-pinned and tested on the supported Windows target before becoming the default presentation route.
