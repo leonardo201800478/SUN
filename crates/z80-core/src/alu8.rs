@@ -118,13 +118,11 @@ pub(crate) fn decimal_adjust(accumulator: u8, previous_flags: u8) -> (u8, u8) {
     let half_in = previous_flags & FLAG_H != 0;
 
     let correction = if subtract {
-        (if half_in { 0x06 } else { 0 })
-            | (if carry_in { 0x60 } else { 0 })
+        (if half_in { 0x06 } else { 0 }) | (if carry_in { 0x60 } else { 0 })
     } else {
         let adjust_low = half_in || (accumulator & 0x0F) > 0x09;
         let adjust_high = carry_in || accumulator > 0x99;
-        (if adjust_low { 0x06 } else { 0 })
-            | (if adjust_high { 0x60 } else { 0 })
+        (if adjust_low { 0x06 } else { 0 }) | (if adjust_high { 0x60 } else { 0 })
     };
 
     let result = if subtract {
