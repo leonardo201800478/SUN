@@ -4780,13 +4780,15 @@ impl Z80 {
             {
                 Execution::InstructionBoundary { opcode }
             }
-            Z80ExecutionSnapshot::PrefixedInstructionBoundary { prefix: M1Prefix::Ed, opcode }
-                if matches!(
-                    (opcode, snapshot.architectural_state.interrupt_mode),
-                    (0x46, Z80InterruptMode::Mode0)
-                        | (0x56, Z80InterruptMode::Mode1)
-                        | (0x5E, Z80InterruptMode::Mode2)
-                ) =>
+            Z80ExecutionSnapshot::PrefixedInstructionBoundary {
+                prefix: M1Prefix::Ed,
+                opcode,
+            } if matches!(
+                (opcode, snapshot.architectural_state.interrupt_mode),
+                (0x46, Z80InterruptMode::Mode0)
+                    | (0x56, Z80InterruptMode::Mode1)
+                    | (0x5E, Z80InterruptMode::Mode2)
+            ) =>
             {
                 Execution::PrefixedInstructionBoundary {
                     prefix: M1Prefix::Ed,
@@ -6954,7 +6956,11 @@ mod tests {
             (0x5E_u8, Z80InterruptMode::Mode2),
         ] {
             let mut cpu = Z80::new_with_architectural_state(
-                Z80Registers { pc: 0x4000, r: 0x80, ..Z80Registers::default() },
+                Z80Registers {
+                    pc: 0x4000,
+                    r: 0x80,
+                    ..Z80Registers::default()
+                },
                 Z80ArchitecturalState {
                     f: 0xA5,
                     iff1: true,
@@ -6965,7 +6971,8 @@ mod tests {
             );
             let first = cpu.begin_instruction().unwrap();
             cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-            cpu.complete_m1_tstate(wait(first, 0, WaitBoundary::T2Falling, false)).unwrap();
+            cpu.complete_m1_tstate(wait(first, 0, WaitBoundary::T2Falling, false))
+                .unwrap();
             cpu.complete_m1_tstate(opcode(first, 0xED)).unwrap();
             cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
             let Z80Action::M1(second_t1) = cpu.next_action().unwrap() else {
@@ -6975,7 +6982,8 @@ mod tests {
             assert_eq!(second_t1.transaction_id, first + 1);
             let second = second_t1.transaction_id;
             cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-            cpu.complete_m1_tstate(wait(second, 0, WaitBoundary::T2Falling, false)).unwrap();
+            cpu.complete_m1_tstate(wait(second, 0, WaitBoundary::T2Falling, false))
+                .unwrap();
             cpu.complete_m1_tstate(opcode(second, subopcode)).unwrap();
             let pending = cpu.snapshot();
             assert_eq!(Z80::restore(pending).unwrap().snapshot(), pending);
@@ -7003,7 +7011,10 @@ mod tests {
                 Z80InterruptMode::Mode1 => Z80InterruptMode::Mode2,
                 Z80InterruptMode::Mode2 => Z80InterruptMode::Mode0,
             };
-            assert_eq!(Z80::restore(invalid_boundary), Err(Z80Error::InvalidSnapshot));
+            assert_eq!(
+                Z80::restore(invalid_boundary),
+                Err(Z80Error::InvalidSnapshot)
+            );
             assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(subopcode));
         }
     }
