@@ -4780,7 +4780,12 @@ impl Z80 {
                 Execution::InstructionBoundary { opcode }
             }
             Z80ExecutionSnapshot::PrefixedInstructionBoundary { prefix: M1Prefix::Ed, opcode }
-                if matches!(opcode, 0x46 | 0x56 | 0x5E) =>
+                if matches!(
+                    (opcode, snapshot.architectural_state.interrupt_mode),
+                    (0x46, Z80InterruptMode::Mode0)
+                        | (0x56, Z80InterruptMode::Mode1)
+                        | (0x5E, Z80InterruptMode::Mode2)
+                ) =>
             {
                 Execution::PrefixedInstructionBoundary {
                     prefix: M1Prefix::Ed,
@@ -6982,13 +6987,22 @@ mod tests {
             assert!(cpu.architectural_state().ei_delay);
             assert_eq!(cpu.registers().pc, 0x4002);
             assert_eq!(cpu.registers().r, 0x82);
+            let boundary = cpu.snapshot();
             assert_eq!(
-                cpu.snapshot().execution,
+                boundary.execution,
                 Z80ExecutionSnapshot::PrefixedInstructionBoundary {
                     prefix: M1Prefix::Ed,
                     opcode: subopcode,
                 }
             );
+            assert_eq!(Z80::restore(boundary).unwrap().snapshot(), boundary);
+            let mut invalid_boundary = boundary;
+            invalid_boundary.architectural_state.interrupt_mode = match expected_mode {
+                Z80InterruptMode::Mode0 => Z80InterruptMode::Mode1,
+                Z80InterruptMode::Mode1 => Z80InterruptMode::Mode2,
+                Z80InterruptMode::Mode2 => Z80InterruptMode::Mode0,
+            };
+            assert_eq!(Z80::restore(invalid_boundary), Err(Z80Error::InvalidSnapshot));
             assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(subopcode));
         }
     }
