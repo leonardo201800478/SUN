@@ -233,7 +233,7 @@ mod tests {
     fn daa_addition_sets_decimal_carry_when_upper_adjustment_is_required() {
         let (a, flags) = decimal_adjust(0x9A, 0x00);
         assert_eq!(a, 0x00);
-        assert_eq!(flags, 0x7D); // Z, H, even parity and C
+        assert_eq!(flags, 0x55); // Z, H, even parity and C
     }
 
     #[test]
