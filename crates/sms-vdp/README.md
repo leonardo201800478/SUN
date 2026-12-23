@@ -18,7 +18,8 @@ SMS1 VDP device-state core for SUN V2. Instances and local snapshots carry an ex
 
 ## Implemented pure rendering
 
-- Pure Mode 4 register-selection decoding by part number using raw R0/R1 bit positions. The decoder distinguishes SMS1 192-line/invalid-text combinations from the documented SMS2 224/240 selectors; it does not enable 315-5246 construction or rendering.\n- SMS1 Mode 4 background scanline rendering for 192-line mode.
+- Pure Mode 4 register-selection decoding by part number using raw R0/R1 bit positions. The decoder distinguishes SMS1 192-line/invalid-text combinations from the documented SMS2 224/240 selectors; it does not enable 315-5246 construction or rendering.
+- SMS1 Mode 4 background scanline rendering for 192-line mode.
 - SMS1 Mode 4 sprite scanline evaluation, including 8x16 sprites, line capacity, collision and overflow observations.
 - Background/sprite priority composition into one 256-pixel scanline.
 - `SmsVdp::render_mode4_static_frame` composes 192 scanlines from one stable VDP state. The caller supplies the per-line latched vertical-scroll values.
