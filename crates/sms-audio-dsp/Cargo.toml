@@ -6,6 +6,7 @@ license-file.workspace = true
 publish = false
 
 [dependencies]
+sun-sms-psg = { path = "../sms-psg" }
 
 [lints.rust]
 unsafe_code = "deny"
