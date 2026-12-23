@@ -1,7 +1,7 @@
 # SUN V2 — Hardware Profile & Revision Matrix
 
-**Status:** arquitetura adotada pelo responsável do projeto em 2026-12-23; matriz inicial em construção.  
-**Escopo:** identidade de máquina, modelo comercial, revisão física, região e componentes.  
+**Status:** arquitetura adotada pelo responsável do projeto em 2026-12-23; matriz inicial em construção.
+**Escopo:** identidade de máquina, modelo comercial, revisão física, região e componentes.
 **Não autoriza:** suporte de hardware ainda não implementado, promoção de gates, inferência de clocks/microtiming ou admissão de I/O.
 
 ## 1. Objetivo
