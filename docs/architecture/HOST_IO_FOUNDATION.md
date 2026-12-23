@@ -63,3 +63,13 @@ This supports a direct GPU texture presentation path without GPU-to-CPU readback
 5. Connect the runtime frame assembler only after its frame ownership/threading contract is defined. The GUI remains a presentation consumer and never advances CHRONOS.
 
 The feature is explicitly unstable in Slint 1.19.1 and must be version-pinned and tested on the supported Windows target before becoming the default presentation route.
+
+
+## Dependency/version review — 2026-12-23
+
+- CPAL 0.18.2, SDL3 Rust crate 0.23.0, pollster 1.0.3 and ringbuf 0.6.0 match the current published versions checked for this change.
+- This crate pins wgpu 30.0.2 to match the existing `sun-host-wgpu` workspace crate. wgpu 31.0.1 is now published; do not upgrade only this crate. A shared wgpu upgrade requires a separate compatibility/migration PR across both crates.
+- SDL3 Rust bindings document ongoing migration/missing coverage; keep the adapter isolated and test on Windows. The SDL3 provider reports host input state only; it does not schedule or advance emulation.
+- CPAL callback consumes already-produced samples from a bounded ring buffer; it does not clock PSG/DSP or CHRONOS.
+- WGPU path is presentation/readback only. It does not render VDP state or control frame/cycle timing.
+- GUI remains a consumer of host frames/input/audio interfaces; it does not own emulation.
