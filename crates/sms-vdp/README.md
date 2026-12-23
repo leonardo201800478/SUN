@@ -20,6 +20,7 @@ SMS1 VDP device-state core for SUN V2. Instances and local snapshots carry an ex
 
 - Pure Mode 4 register-selection decoding by part number using the documented raw mapping R0.2=M4, R0.1=M2, R1.4=M1 and R1.3=M3. The 315-5124 selects 192-line Mode 4 for all M1/M2/M3 combinations. On 315-5246, R0.1 enables extended-height selection: M1=1/M3=0 selects 224 lines, M1=0/M3=1 selects 240 lines, and both set return to 192; when R0.1 is clear, M1=1 is invalid text mode and M3 has no effect. This follows Charles MacDonald’s published per-part mode matrix and register reference (OBSERVATION/documentary evidence, not a new hardware measurement): [Sega Master System VDP documentation, §§6–7](https://github.com/franckverrot/EmulationResources/blob/master/consoles/sms-gg/Sega%20Master%20System%20VDP%20documentation.txt#L2553-L2688). 315-5246 construction and rendering remain disabled.
 - SMS1 Mode 4 background scanline rendering for 192-line mode.
+- SMS1 fine-scroll leading pixels use the tile-$100 plane-1/pixel-4 palette selector, including the latched R9 low bits and R3 plane-address mask; this is functional pixel selection, not a fetch-timing claim.
 - SMS1 Mode 4 sprite scanline evaluation, including 8x16 sprites, line capacity, collision and overflow observations.
 - Background/sprite priority composition into one 256-pixel scanline.
 - `SmsVdp::render_mode4_static_frame` composes 192 scanlines from one stable VDP state. The caller supplies the per-line latched vertical-scroll values.
@@ -33,7 +34,6 @@ The static-frame method is a bulk pixel calculation, **not** a temporally produc
 - Live H/V counter ports, HCounter TH latch, dot timing, fetch pipeline, VDP clock/phase/epoch/reset alignment and autonomous raster event generation.
 - Temporal line-by-line register/VRAM/CRAM effects, frame pacing and host frame publication.
 - SMS1 horizontal sprite zoom slot-selection remains `BlockUnresolved`.
-- Horizontal scroll with the left-column mask disabled remains `BlockUnresolved`.
 - 224/240-line Mode 4 rendering is not supported by the current SMS1 renderer.
 - Pure SMS1 CRAM-to-RGB8 conversion. The documented `--BBGGRR` component layout is expanded with the deterministic levels 0, 85, 170 and 255; this is a software presentation mapping, not a measured analogue DAC transfer function.
 - Pure conversion of a completed static 192-line frame from palette indices to RGB8 using an explicitly supplied 32-byte CRAM snapshot. Scanline composition metadata is retained.

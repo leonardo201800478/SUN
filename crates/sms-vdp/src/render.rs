@@ -53,7 +53,6 @@ pub enum VdpRenderBlockReason {
     Mode4NotEnabled,
     UnsupportedDisplayHeight,
     InvalidModeCombination,
-    HorizontalScrollArtifactUnresolved,
     Sms1HorizontalSpriteZoomSelectionUnresolved,
 }
 
@@ -94,9 +93,11 @@ impl SmsVdp {
     /// only 192-line Mode 4. 224/240-line modes belong to later VDP variants and
     /// remain unresolved here. The renderer does not infer when R9 becomes active.
     ///
-    /// Horizontal scrolling with the left-column mask disabled is blocked:
-    /// SMS1 documents invalid pixels in the leftmost column under scroll, and
-    /// this renderer does not invent their fetch behavior.
+    /// When the left-column mask is disabled, the leading fine-scroll pixels
+    /// use the SMS1 tile-$100 palette selector (plane 1, pixel 4), including the
+    /// low three bits of the caller-supplied latched vertical scroll and the R3
+    /// plane-address mask. This models functional pixel selection only; it does
+    /// not claim a dot-accurate fetch phase or bus-arbitration behavior.
     ///
     /// This is a stable-state pixel calculation, not a raster scheduler. It
     /// does not model mid-scanline register/CRAM writes, sprite composition,
@@ -157,15 +158,28 @@ impl SmsVdp {
         } else {
             self.registers[8]
         };
-        if horizontal_scroll != 0 && !left_column_blank {
-            return Err(VdpRenderError::BlockUnresolved(
-                VdpRenderBlockReason::HorizontalScrollArtifactUnresolved,
-            ));
-        }
-
         let name_table_base = u16::from(self.registers[2] & SMS1_MODE4_NAME_TABLE_BASE_MASK) << 10;
         let pattern_mask_low_planes = (u16::from(self.registers[3]) << 6) | 0x003F;
         let pattern_mask_high_planes = (u16::from(self.registers[4] & 0x07) << 11) | 0x07FF;
+        let fine_scroll_leading_pixels = u16::from(horizontal_scroll & 0x07);
+        let fine_scroll_leading_palette_base = if !left_column_blank
+            && fine_scroll_leading_pixels != 0
+        {
+            // SMS1 selects BG color 0 for the leading fine-scroll pixels
+            // from plane 1, pixel 4 of tile $100. The source row includes
+            // the low three bits of the latched vertical scroll.
+            let selector_row = (scanline + u16::from(latched_vertical_scroll & 0x07) + 7) & 0x07;
+            let raw_selector_address = 0x2000 + selector_row * 4 + 1;
+            let selector_address =
+                raw_selector_address & pattern_mask_low_planes & VRAM_ADDRESS_MASK;
+            if self.vram[selector_address as usize] & 0x08 != 0 {
+                16
+            } else {
+                0
+            }
+        } else {
+            0
+        };
 
         // A tile row contributes eight adjacent output pixels. Cache its
         // name-table word and four planar pattern bytes instead of fetching
@@ -173,6 +187,12 @@ impl SmsVdp {
         let mut cached_tile: Option<(u16, u16, u64)> = None;
         for x in 0..VDP_SCANLINE_WIDTH {
             if left_column_blank && x < 8 {
+                continue;
+            }
+            if !left_column_blank && (x as u16) < fine_scroll_leading_pixels {
+                output.palette_indices[x] = fine_scroll_leading_palette_base;
+                output.priority[x] = false;
+                output.backdrop[x] = false;
                 continue;
             }
 
@@ -477,18 +497,90 @@ mod tests {
     }
 
     #[test]
-    fn blocks_horizontal_scroll_when_left_column_artifact_is_not_hidden() {
-        let mut state = initial_state();
-        state.registers[8] = 1;
+    fn fine_scroll_leading_pixels_use_tile_100_selector_for_all_r8_and_r9_low_bits() {
+        for vertical_scroll_low in 0..8_u8 {
+            for horizontal_scroll in 1..8_u8 {
+                let mut state = initial_state();
+                state.registers[8] = horizontal_scroll;
+                state.registers[3] = 0xFF;
+                set_name_entry(&mut state, 0, 0, 0);
+                for pattern_row in 0..8 {
+                    set_pattern_byte(&mut state, 0, pattern_row, 0, 0x80);
+                }
 
-        assert_eq!(
-            SmsVdp::new(state)
-                .unwrap()
-                .render_background_scanline(0, DisplayHeight::Lines192, 0),
-            Err(VdpRenderError::BlockUnresolved(
-                VdpRenderBlockReason::HorizontalScrollArtifactUnresolved
-            ))
-        );
+                let selector_row = (vertical_scroll_low + 7) & 0x07;
+                let selector_address = 0x2000 + usize::from(selector_row) * 4 + 1;
+                state.vram[selector_address] = 0x08;
+
+                let line = render(state, 0, vertical_scroll_low);
+                for x in 0..usize::from(horizontal_scroll) {
+                    assert_eq!(
+                        line.palette_indices[x], 16,
+                        "R8={horizontal_scroll}, R9&7={vertical_scroll_low}, x={x}"
+                    );
+                    assert!(!line.priority[x]);
+                    assert!(!line.backdrop[x]);
+                }
+                assert_eq!(
+                    line.palette_indices[usize::from(horizontal_scroll)],
+                    1,
+                    "first non-leading pixel must sample source x=0"
+                );
+                assert!(!line.backdrop[usize::from(horizontal_scroll)]);
+            }
+        }
+    }
+
+    #[test]
+    fn fine_scroll_leading_pixels_select_palette_zero_when_tile_100_selector_is_clear() {
+        let mut state = initial_state();
+        state.registers[8] = 3;
+        state.registers[3] = 0xFF;
+        set_name_entry(&mut state, 0, 0, 0);
+        set_pattern_byte(&mut state, 0, 0, 0, 0x80);
+
+        let line = render(state, 0, 0);
+
+        for x in 0..3 {
+            assert_eq!(line.palette_indices[x], 0);
+            assert!(!line.backdrop[x]);
+        }
+        assert_eq!(line.palette_indices[3], 1);
+    }
+
+    #[test]
+    fn fine_scroll_tile_100_selector_obeys_sms1_r3_plane_one_address_mask() {
+        let mut state = initial_state();
+        state.registers[8] = 3;
+        state.registers[3] = 0x7F; // Clear address bit 13 for plane 1.
+        set_name_entry(&mut state, 0, 0, 0);
+        set_pattern_byte(&mut state, 0, 0, 0, 0x80);
+
+        // Output line 0 with R9=0 selects tile-$100 row 7: raw $201D.
+        // R3 masks address bit 13, so the selector is read from $001D.
+        state.vram[0x001D] = 0x08;
+        state.vram[0x201D] = 0x00;
+
+        let line = render(state, 0, 0);
+
+        for x in 0..3 {
+            assert_eq!(line.palette_indices[x], 16);
+            assert!(!line.backdrop[x]);
+        }
+        assert_eq!(line.palette_indices[3], 1);
+    }
+
+    #[test]
+    fn coarse_horizontal_scroll_without_left_column_mask_uses_wrapped_name_table_pixels() {
+        let mut state = initial_state();
+        state.registers[8] = 8;
+        set_name_entry(&mut state, 0, 31, 1);
+        set_pattern_byte(&mut state, 1, 0, 0, 0x80);
+
+        let line = render(state, 0, 0);
+
+        assert_eq!(line.palette_indices[0], 1);
+        assert!(!line.backdrop[0]);
     }
 
     #[test]
@@ -729,8 +821,31 @@ mod tests {
         let name_table_base =
             u16::from(vdp.registers[2] & super::SMS1_MODE4_NAME_TABLE_BASE_MASK) << 10;
 
+        let fine_scroll_leading_pixels = usize::from(horizontal_scroll & 0x07);
+        let fine_scroll_leading_palette_base = if !left_column_blank
+            && fine_scroll_leading_pixels != 0
+        {
+            let selector_row = (scanline + u16::from(latched_vertical_scroll & 0x07) + 7) & 0x07;
+            let raw_selector_address = 0x2000 + selector_row * 4 + 1;
+            let selector_mask = (u16::from(vdp.registers[3]) << 6) | 0x003F;
+            let selector_address =
+                (raw_selector_address & selector_mask & crate::VRAM_ADDRESS_MASK) as usize;
+            if vdp.vram[selector_address] & 0x08 != 0 {
+                16
+            } else {
+                0
+            }
+        } else {
+            0
+        };
+
         for x in 0..VDP_SCANLINE_WIDTH {
             if left_column_blank && x < 8 {
+                continue;
+            }
+            if !left_column_blank && x < fine_scroll_leading_pixels {
+                output.palette_indices[x] = fine_scroll_leading_palette_base;
+                output.backdrop[x] = false;
                 continue;
             }
             let source_x = (x as u16).wrapping_sub(u16::from(horizontal_scroll)) & 0x00FF;
