@@ -412,7 +412,6 @@ pub fn adapt_psg_digital_into(
     })
 }
 
-
 /// Exact rational sample-rate ratio. Numerator and denominator describe
 /// samples per second; they are not floating-point approximations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -526,7 +525,11 @@ impl<const TAPS: usize, const PHASES: usize> RationalFirResampler<TAPS, PHASES> 
         if TAPS == 0 || PHASES == 0 {
             return Err(ResamplerError::EmptyFilter);
         }
-        if coefficients.iter().flatten().any(|value| !value.is_finite()) {
+        if coefficients
+            .iter()
+            .flatten()
+            .any(|value| !value.is_finite())
+        {
             return Err(ResamplerError::InvalidCoefficients);
         }
 
@@ -711,7 +714,10 @@ mod tests {
             .unwrap();
         let second_count = chunked.required_output_frames(4).unwrap();
         let second_report = chunked
-            .process_into(&input[2..], &mut chunked_output[first_count..first_count + second_count])
+            .process_into(
+                &input[2..],
+                &mut chunked_output[first_count..first_count + second_count],
+            )
             .unwrap();
 
         assert_eq!(first_report.output_frames + second_report.output_frames, 4);
