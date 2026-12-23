@@ -1193,3 +1193,24 @@ O snapshot operacional desta execução está em [OPERATIONAL_STATE_20261221.md]
 - **S01-5:** nenhuma unidade de produção selecionada. Sem workload G1 executável e sem contratos aceitos de I/O/memória/IRQ/tempo, qualquer incremento de gameplay seria inferência. Não abrir PR de runtime até remover uma dessas dependências com evidência.
 
 Esta atualização não promove gates, não altera código de runtime e não muda a autoridade temporal CHRONOS. G0 PASS; G1 DEFERRED; G2 PARTIAL/OPEN; G3 IN PROGRESS; G4–G7 NOT RUN.
+
+
+## Addendum — continuidade da fatia Z80/SMS (2026-12-23)
+
+A produção Z80 continua incremental e compartilhada. A extração dos testes está em PR #2012; DAA em #2018; entrada NMI serial em #2020; CB BIT/RES/SET register-only em #2022. CB-1 rotate/shift register-only já está na main. E8 (ZEXDOC/ZEXALL/diferencial formal) permanece bloqueado até fechamento explícito de E7.
+
+Limites preservados:
+- DAA: F3/F5 continuam UNKNOWN e o fallback preserva os bits anteriores.
+- NMI: 11T (5+3+3) conforme evidência Zilog; HALT opcode e NMI durante HALT continuam fora da fatia.
+- CB BIT: S/PV/F3/F5 são UNKNOWN no manual Zilog e são preservados; RES/SET não alteram flags.
+- CB (HL), SLL, ED ADC/SBC HL,rr, RETI e DI/EI permanecem não implementados nesta sequência.
+- CHRONOS permanece autoridade temporal única; nenhuma família introduz avanço temporal local.
+
+VDP SMS:
+- Identidade por part number (#2014) e seleção de modos não temporais (#2016) estão em revisão.
+- O zoom horizontal SMS1 continua UNKNOWN/BLOCKED; #2021 amplia o guard fail-closed para 1..8 sprites sem escolher first-four ou first-(N-4).
+- Construção funcional SMS2 continua bloqueada até matriz de capacidades e testes suficientes.
+
+Áudio/host:
+- A integração de tipos digitais PSG→DSP está em #2017.
+- CPAL/SDL3 continuam no host I/O, fora da GUI e sem autoridade de ciclos; a branch #1985 requer reconciliação com o HEAD atual antes de nova validação.
