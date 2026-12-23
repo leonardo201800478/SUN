@@ -150,7 +150,7 @@ Para cada candidato de revisão:
 |---|---|---|
 | HP-0 | ADR e vocabulário de identidade | Decisão arquitetural registrada |
 | HP-1 | Inventário SMS1 atual, sem mudança funcional | Auditoria documental concluída em SMS1_HARDWARE_IDENTITY_AUDIT.md; identidade física concreta permanece incompleta (0/9 campos admitidos no candidato MK-2000 documentado) |
-| HP-2 | Matriz 315-5246 vs 315-5124 e testes discriminantes | Plano documental criado em SMS2_VDP_DIFFERENTIAL_PLAN.md; execução física e SUN V2 NOT RUN/BLOCKED |
+| HP-2 | Matriz 315-5246 vs 315-5124 e testes discriminantes | Plano documental e auditoria de implementação criados em SMS2_VDP_DIFFERENTIAL_PLAN.md e SMS_VDP_REVISION_IMPLEMENTATION_AUDIT.md; execução física e SUN V2 NOT RUN/BLOCKED |
 | HP-3 | Identidades de placa/mercado SMS, incluindo candidatos TecToy | Campos UNKNOWN preservados |
 | HP-4 | Implementar somente diferenças SMS demonstradas | SMS continua sendo prioridade |
 | HP-5 | Pesquisa Model 1/2 Mega Drive e revisões VA | Não implementar máquina antes de SMS estável |
