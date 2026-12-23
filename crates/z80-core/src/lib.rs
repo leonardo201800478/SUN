@@ -5467,6 +5467,7 @@ impl Z80 {
                 prefix: M1Prefix::Ed,
                 opcode,
             } if opcode == 0x44
+                || opcode == 0x4D
                 || (opcode == 0x45
                     && snapshot.architectural_state.iff1 == snapshot.architectural_state.iff2)
                 || matches!(
