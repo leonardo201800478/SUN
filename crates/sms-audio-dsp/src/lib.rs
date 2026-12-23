@@ -9,6 +9,10 @@
 
 use core::fmt;
 
+/// Canonical digital PSG snapshot emitted by the SMS PSG core.
+/// This alias avoids duplicating the hardware-facing snapshot contract.
+pub use sun_sms_psg::PsgDigitalOutput as PsgDigitalFrame;
+
 /// A mono source block on a caller-defined common audio timeline.
 ///
 /// start_frame is an integer frame position in the declared sample_rate_hz
@@ -283,16 +287,6 @@ pub fn mix_aligned_mono_into(
         mixed_peak,
         mixed_rms,
     })
-}
-
-/// One logical PSG output snapshot captured after an internal PSG tick.
-///
-/// The fields mirror the digital information exposed by the SMS PSG core.
-/// They are not voltages or PCM samples.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct PsgDigitalFrame {
-    pub channel_logic_levels: [bool; 4],
-    pub attenuation: [u8; 4],
 }
 
 /// Caller-supplied low/high output values for one PSG channel and attenuation.
@@ -937,7 +931,7 @@ mod tests {
     fn psg_adapter_uses_explicit_low_and_high_transfer_values() {
         let channel = PsgChannelTransfer::new([-0.5; 16], [0.25; 16]).unwrap();
         let transfer = PsgOutputTransfer::new([channel; 4]);
-        let frames = [
+        let frames: [sun_sms_psg::PsgDigitalOutput; 2] = [
             PsgDigitalFrame {
                 channel_logic_levels: [false, false, false, false],
                 attenuation: [0; 4],
