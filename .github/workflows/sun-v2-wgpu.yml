@@ -45,7 +45,7 @@ jobs:
       - name: Compile WGPU crate
         shell: pwsh
         run: |
-          cargo check --locked --manifest-path Cargo.toml -p sun-host-wgpu --all-targets --target x86_64-pc-windows-msvc
+          cargo check --manifest-path Cargo.toml -p sun-host-wgpu --all-targets --target x86_64-pc-windows-msvc
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Test WGPU crate
         shell: pwsh
@@ -60,7 +60,7 @@ jobs:
       - name: Compile desktop with shared WGPU presentation
         shell: pwsh
         run: |
-          cargo check --locked --manifest-path Cargo.toml -p sun-desktop --all-targets --target x86_64-pc-windows-msvc
+          cargo check --manifest-path Cargo.toml -p sun-desktop --all-targets --target x86_64-pc-windows-msvc
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Test desktop with shared WGPU presentation
         shell: pwsh
@@ -72,10 +72,17 @@ jobs:
         run: |
           cargo clippy --locked --manifest-path Cargo.toml -p sun-desktop --all-targets --target x86_64-pc-windows-msvc -- -D warnings
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Upload resolved workspace lockfile
+      - name: Export Cargo.lock resolution diff
+        shell: pwsh
+        run: |
+          git diff -- Cargo.lock | Out-File -Encoding utf8 cargo-lock.patch
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Upload resolved workspace lockfile and patch
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: sun-wgpu-cargo-lock
-          path: Cargo.lock
+          path: |
+            Cargo.lock
+            cargo-lock.patch
           if-no-files-found: error
           retention-days: 3
