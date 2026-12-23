@@ -572,6 +572,19 @@ mod tests {
     }
 
     #[test]
+    fn coarse_horizontal_scroll_without_left_column_mask_uses_wrapped_name_table_pixels() {
+        let mut state = initial_state();
+        state.registers[8] = 8;
+        set_name_entry(&mut state, 0, 31, 1);
+        set_pattern_byte(&mut state, 1, 0, 0, 0x80);
+
+        let line = render(state, 0, 0);
+
+        assert_eq!(line.palette_indices[0], 1);
+        assert!(!line.backdrop[0]);
+    }
+
+    #[test]
     fn horizontal_scroll_inhibit_keeps_top_two_rows_fixed() {
         let mut state = initial_state();
         state.registers[0] |= 0x40;
