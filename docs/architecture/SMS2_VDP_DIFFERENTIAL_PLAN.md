@@ -17,13 +17,38 @@ A documentação SMS Power afirma que a associação usual é 315-5124 em consol
 | Área | 315-5124 | 315-5246 | Classificação e consequência |
 |---|---|---|---|
 | Resolução Mode 4 | 192 linhas como modo padrão; não oferece as extensões SMS2 | Acrescenta seleção Mode 4 de 224 e 240 linhas | FACT documental sobre capacidade de seleção; comportamento regional de 240 linhas precisa de cuidado |
-| Mode 4 / bits M1/M2/M3 | Bits de modo TMS9918 mantêm semântica antiga e podem afetar endereços VRAM em combinações legadas | Mapeamento desses bits foi alterado para seleção de altura; combinações inválidas/legadas diferem | FACT documental de diferença; especificar cada combinação e endereço observado antes de codificar |
+| Mode 4 / bits M1/M2/M3 | Com M4=1, continua em 192 linhas nas combinações Mode 4; algumas combinações M1/M2/M3 são invalid text mode | Com M4=1 e M2=1, M1/M3 selecionam 224/240; M1=M3 retorna 192 | FACT documental sobre tabela de seleção; codificar somente após testes puros de todas as combinações |
 | Sprite zoom | Fontes entram em conflito: uma regra diz primeiros quatro por índice SAT; outra diz primeiros N-4. O runtime SUN deve manter `BlockUnresolved` até discriminação | Documentação técnica descreve zoom H/V para todos os oito sprites | 315-5124: UNKNOWN/BLOCKED; 315-5246: FACT documental, ainda sem teste SUN; MAME é OBSERVATION de implementação, não prova física |
 | Part number vs. modelo comercial | Associação usual com SMS/Mark III | Associação usual com SMS II e versões posteriores | FACT documental com exceções explícitas; part number prevalece |
 | Níveis de saída de cor | MAME usa uma tabela de níveis específica | MAME usa outra tabela de níveis | OBSERVATION de implementação MAME; não é medição física independente nem critério suficiente para separar comportamento digital |
 | PSG | Documentação de VDP descreve PSG SN76489 integrado | Documentação de VDP descreve PSG SN76489 integrado | Sem diferença funcional comprovada nesta auditoria; manter UNKNOWN para revisão elétrica/analógica por placa |
 
 **Limite regional:** a documentação técnica descreve 240 linhas como modo que não funciona corretamente em máquinas NTSC (imagem rola continuamente), embora o VDP 315-5246 possua a combinação de bits de seleção. Portanto, "suporta o modo de 240 linhas" não equivale a "240 linhas utilizáveis em qualquer região". O modo 224 linhas é discriminante prioritário; 240 linhas deve ser testado separadamente em NTSC e PAL, sem converter esse resultado em PAL-M.
+
+### 2.1 Seleção de Mode 4 e alturas
+
+A nomenclatura da tabela é a documentada pelo SMS Power: M4 = R0 bit 2; M2 = R0 bit 1; M1 = R1 bit 4; M3 = R1 bit 3. Não confundir M1/M2/M3 do TMS9918 com a ordem dos bits físicos dos registradores.
+
+| M4 | M3 | M2 | M1 | 315-5124 | 315-5246 |
+|---:|---:|---:|---:|---|---|
+| 1 | 0 | 0 | 0 | Mode 4, 192 linhas | Mode 4, 192 linhas |
+| 1 | 0 | 0 | 1 | Invalid text mode | Invalid text mode |
+| 1 | 0 | 1 | 0 | Mode 4, 192 linhas | Mode 4, 192 linhas |
+| 1 | 0 | 1 | 1 | Invalid text mode | Mode 4, 224 linhas |
+| 1 | 1 | 0 | 0 | Mode 4, 192 linhas | Mode 4, 192 linhas |
+| 1 | 1 | 0 | 1 | Invalid text mode | Invalid text mode |
+| 1 | 1 | 1 | 0 | Mode 4, 192 linhas | Mode 4, 240 linhas |
+| 1 | 1 | 1 | 1 | Invalid text mode | Mode 4, 192 linhas |
+
+As linhas estendidas exigem M4=1 e M2=1. Para 315-5246, M1=1/M3=0 seleciona 224 linhas; M1=0/M3=1 seleciona 240; ambos iguais selecionam 192. Para 315-5124, as combinações que seriam 224/240 no 315-5246 não podem ser promovidas a alturas estendidas e incluem combinações documentadas como invalid text mode.
+
+### 2.2 Bits legados e geração de endereços VRAM
+
+A documentação SMS Power descreve gates de máscara no 315-5124: bits de base de tabelas podem forçar linhas de endereço VRAM a zero. No 315-5246, esses gates recebem valor lógico 1 e não mascaram endereços. Os casos discriminantes incluem R2 bit 0 (bit de linha da name table), R3 (pattern generator para planos 0/1) e R4 (pattern generator para planos 2/3). A matriz exata por bit/endereço deve ser derivada dos diagramas da fonte e validada com testes puros; não inferir equivalência de todos os registradores apenas a partir de um caso.
+
+### 2.3 Limite regional
+
+A seleção de 240 linhas é uma capacidade documentada do 315-5246, não uma garantia de saída estável em todos os padrões regionais. Há relatos técnicos de rolagem/instabilidade em NTSC e testes comunitários de 240 linhas em PAL; no SUN, estabilidade regional de 240 linhas permanece OBSERVATION/UNKNOWN até um protocolo reproduzível. PAL-M não é inferido como PAL nem NTSC.
 
 ## 3. Matriz de testes discriminantes
 
@@ -32,8 +57,8 @@ Cada caso deve executar em unidades/fixtures identificadas por part number real.
 | ID | Subsistema | Procedimento discriminante | Resultado a registrar | Estado esperado antes da execução |
 |---|---|---|---|---|
 | HP2-ID-01 | Identidade | Registrar nome comercial, board part/revision, VDP part number e fonte/foto | Matriz modelo comercial × part number, com exceções explícitas | NOT RUN |
-| HP2-RES-01 | Mode 4 / resolução | Programar combinações M1/M2/M3 do Mode 4 e capturar área ativa, linhas, VCounter e frame boundary | 192/224/240 e combinações inválidas; repetir NTSC/PAL | Documentado; execução NOT RUN |
-| HP2-LEG-01 | Compatibilidade TMS9918 | Executar combinações legadas de bits de modo e observar endereços VRAM gerados/valores lidos | Diferenças por combinação, endereço e sequência de acesso | Documentado em nível geral; detalhe por caso NOT RUN |
+| HP2-MODE-01 | Mode 4 / seleção | Executar a tabela de oito combinações M4=1 acima em função do part number e R0/R1; sem avanço temporal | Mode 4 192/224/240 ou invalid text mode por combinação | Documentado; testes SUN NOT RUN |\n| HP2-RES-01 | Geometria de renderização | Validar limites de scanline/framebuffer para 192/224/240 sem VCounter, IRQ, HBlank ou frame-boundary timing | Altura aceita/rejeitada por part number e região explícita | Documentado; renderer SMS2 ainda não implementado |\n| HP2-RES-TEMP-01 | Resolução / temporização | Somente na Etapa E: medir VCounter, início/fim de área ativa e frame boundary em cada modo/região | Sequência de contadores e boundaries observados | DEFERRED; não faz parte dos testes não temporais |
+| HP2-LEG-01 | Máscaras de endereço legado | Para R2 bit 0, R3 e R4, variar bits de máscara e calcular/observar endereços de name/pattern table em helper puro, sem acesso temporal | Endereço VRAM efetivo e bits forçados a zero por part number | Diferença documental; tabela bit-a-bit/testes SUN NOT RUN |
 | HP2-SPR-01 | Sprite zoom | Testar N=0..8 entradas Y-intersecting; variar SAT index vs X order, entradas visíveis/offscreen-X/offscreen-Y/transparente, 8x8/8x16 e zoom on/off; comparar explicitamente as hipóteses first-four e first-(N-4) | Pixels por índice SAT e eixo de zoom; registrar raw output e configuração de referência | 315-5124: UNKNOWN/BLOCKED por conflito documental; 315-5246: all-eight documentado; SUN V2 NOT RUN |
 | HP2-PORT-01 | Portas VDP | Testar escrita de primeiro/segundo byte no control port, escrita/leitura data port, read buffer e address register | Estado do command latch, endereço, code e buffer após cada operação | UNKNOWN para diferenças 5124/5246; não adotar alegações de fórum como fato |
 | HP2-IRQ-01 | IRQ/status | Varredura de leitura CPU em torno de VINT/HINT, leitura/limpeza de status e transições de frame/linha | Primeiro valor/flag/IRQ observável pela CPU; timestamp do evento e do sample separados | UNKNOWN por revisão |
