@@ -571,6 +571,22 @@ mod tests {
     }
 
     #[test]
+    fn sms1_sprite_renderer_accepts_192_line_mode_when_r0_bit1_is_clear() {
+        let mut state = initial_state();
+        state.registers[0] = 0x04;
+        state.registers[1] = 0x48; // Display enabled; R1 bit 3 is ignored for SMS1 height.
+        let vdp = SmsVdp::new(state).unwrap();
+
+        let line = vdp
+            .render_sprites_scanline(0, DisplayHeight::Lines192)
+            .unwrap();
+
+        assert_eq!(line.sprites_on_line, 0);
+        assert!(!line.overflow);
+        assert!(!line.collision);
+    }
+
+    #[test]
     fn display_disabled_returns_an_empty_sprite_layer() {
         let mut state = initial_state();
         state.registers[1] &= !0x40;
