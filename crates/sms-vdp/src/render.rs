@@ -593,7 +593,8 @@ mod tests {
                 let vdp = SmsVdp::new(state).unwrap();
 
                 assert!(
-                    vdp.render_background_scanline(0, DisplayHeight::Lines192, 0).is_ok(),
+                    vdp.render_background_scanline(0, DisplayHeight::Lines192, 0)
+                        .is_ok(),
                     "SMS1 must remain in 192-line Mode 4 for R0 selector={r0_selector:#04x}, R1 selector={r1_selector:#04x}"
                 );
             }
