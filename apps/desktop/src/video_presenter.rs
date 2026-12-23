@@ -9,6 +9,14 @@ use sun_sms_runtime::SmsRuntimeFrame;
 
 use crate::MainWindow;
 
+fn sms_presentation_pixels<T>(pixels: &[T; 256], crop_left_column: bool) -> &[T] {
+    if crop_left_column {
+        &pixels[8..]
+    } else {
+        pixels
+    }
+}
+
 const SMS_FRAME_WIDTH: u32 = 256;
 const SMS_CROPPED_FRAME_WIDTH: u32 = SMS_FRAME_WIDTH - 8;
 const SMS_FRAME_HEIGHT: u32 = 192;
@@ -91,7 +99,7 @@ impl WgpuFramePresenter {
             .resize(output_width as usize * SMS_FRAME_HEIGHT as usize * 4, 0);
         let mut offset = 0;
         for scanline in frame.scanlines() {
-            for pixel in scanline.pixels.iter().skip(crop_offset) {
+            for pixel in sms_presentation_pixels(&scanline.pixels, self.crop_left_column) {
                 self.rgba_scratch[offset..offset + 4].copy_from_slice(&[
                     pixel.red,
                     pixel.green,
@@ -152,5 +160,27 @@ impl WgpuFramePresenter {
         self.reset_without_window();
         window.set_has_frame(false);
         window.set_frame_image(slint::Image::default());
+    }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::sms_presentation_pixels;
+
+    #[test]
+    fn crop_left_column_changes_only_the_presentation_slice() {
+        let pixels = core::array::from_fn::<_, 256, _>(|index| index);
+
+        let full = sms_presentation_pixels(&pixels, false);
+        let cropped = sms_presentation_pixels(&pixels, true);
+
+        assert_eq!(full.len(), 256);
+        assert_eq!(full[0], 0);
+        assert_eq!(cropped.len(), 248);
+        assert_eq!(cropped[0], 8);
+        assert_eq!(cropped[247], 255);
+        assert_eq!(pixels[0], 0);
+        assert_eq!(pixels[8], 8);
     }
 }
