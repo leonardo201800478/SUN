@@ -153,3 +153,22 @@ evidência de execução).
   `C4/CC/D4/DC/E4/EC/F4/FC` e `RST` `C7/CF/D7/DF/E7/EF/F7/FF`).
 - Nenhuma afirmação de hardware SMS é feita por esta matriz: clocks, WAIT e
   microtiming permanecem UNKNOWN até evidência própria (gates R1–R5).
+
+
+## 8. Aditivo de cobertura — 23/12/2026 (PR #2001, CB-1)
+
+Este aditivo **supersede somente os totais ED/CB** da seção 2 acima. A tabela base permanece 212 Implemented / 44 Unsupported / 0 OtherError neste harness; não foi ampliada pela PR #2001.
+
+**OBSERVATION — ED:** após #2003 (seleção IM0/IM1/IM2) e #2004 (NEG), a lista implementada no fixture/código é `41 49 51 59 61 69 71 46 56 5E 44` (11 bytes). Assim, o total ED atualizado é 11 Implemented / 245 Unsupported / 0 OtherError. Isto é inventário de caminhos de execução, não valida reconhecimento/entrada real de INT/NMI nem timing.
+
+**OBSERVATION — CB-1:** PR #2001 implementa 49 dos 256 segundos bytes CB: sete operações documentadas (RLC, RRC, RL, RR, SLA, SRA, SRL) × sete registradores (B, C, D, E, H, L, A), excluindo o campo r=6 (`(HL)`). A matriz semântica contém 2.058 vetores (49 × 7 valores de entrada × 6 padrões de F), verificando resultado, carry, S/Z/PV, H/N e preservação UNKNOWN de F3/F5.
+
+| Tabela CB | Implemented | Unsupported | OtherError | Total |
+|---|---:|---:|---:|---:|
+| CB (segundo byte) | 49 | 207 | 0 | 256 |
+
+Bytes CB implementados: `00–05, 07, 08–0D, 0F, 10–15, 17, 18–1D, 1F, 20–25, 27, 28–2D, 2F, 38–3D, 3F`.
+
+Permanecem explicitamente não suportados nesta fatia: todos os subopcodes com `(HL)` (incluindo ciclos de memória), BIT/RES/SET e SLL (`30–37`). CB `76` continua sendo BIT 6,(HL), não HALT. HALT é o opcode base `76` e permanece Unsupported nesta etapa.
+
+**FACT — limites de validação:** o CI de #2001 no HEAD `66c6e4c06989fdc2d0ca7082f9790cd6616251ce` executou com sucesso os jobs aplicáveis de qualidade Rust e regressão dos pacotes SMS direcionados, além de change-impact e R4 bus probes. Jobs SKIPPED não são PASS. A matriz de CB vem da suíte discriminante CB-1; ela não afirma integração CHRONOS, interrupções operacionais, timing físico ou compatibilidade com jogos.
