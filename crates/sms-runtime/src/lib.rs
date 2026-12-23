@@ -18,6 +18,7 @@ use sun_sms_machine::{
 };
 use sun_sms_vdp::{
     VDP_MODE4_STATIC_FRAME_LINES, VdpRenderError, VdpRgbScanline, VdpRgbStaticFrame,
+    SpriteLimitMode,
     sms1_cram_palette_to_rgb,
 };
 use sun_z80_core::Z80Action;
@@ -151,6 +152,29 @@ impl SmsRuntime {
     where
         F: FnMut(Z80Action) -> Option<WaitSampleInput>,
     {
+        self.run_to_line_boundary_and_render_rgb8_with_sprite_limit(
+            boundary,
+            safe_horizon,
+            max_tstates,
+            latched_vertical_scroll,
+            SpriteLimitMode::HardwareLimit,
+            wait_sample_provider,
+        )
+    }
+
+    /// Same boundary-driven render path with an explicit SMS sprite-limit policy.
+    pub fn run_to_line_boundary_and_render_rgb8_with_sprite_limit<F>(
+        &mut self,
+        boundary: SmsVdpLineBoundary,
+        safe_horizon: MachineTime,
+        max_tstates: u64,
+        latched_vertical_scroll: u8,
+        sprite_limit_mode: SpriteLimitMode,
+        wait_sample_provider: F,
+    ) -> Result<SmsRuntimeLineOutcome, SmsRuntimeLineError>
+    where
+        F: FnMut(Z80Action) -> Option<WaitSampleInput>,
+    {
         let outcome = self
             .run_to_line_boundary(boundary, safe_horizon, max_tstates, wait_sample_provider)
             .map_err(SmsRuntimeLineError::Boundary)?;
@@ -163,16 +187,19 @@ impl SmsRuntime {
                 let display_height = self
                     .raster_cursor()
                     .ok_or(SmsRuntimeLineError::Boundary(
-                        SmsVdpBoundaryRunError::Raster(VdpRasterDispatchError::NotConfigured),
+                        SmsRuntimeLineError::Boundary(
+                            VdpRasterDispatchError::NotConfigured,
+                        ),
                     ))?
                     .display_height();
                 let composed = self
                     .machine
                     .vdp()
-                    .render_mode4_scanline(
+                    .render_mode4_scanline_with_sprite_limit(
                         boundary.position().1,
                         display_height,
                         latched_vertical_scroll,
+                        sprite_limit_mode,
                     )
                     .map_err(|error| SmsRuntimeLineError::RenderAfterDispatch {
                         boundary: Box::new(outcome),
@@ -206,8 +233,26 @@ impl SmsRuntime {
         &self,
         latched_vertical_scroll_by_line: &[u8; VDP_MODE4_STATIC_FRAME_LINES],
     ) -> Result<VdpRgbStaticFrame, VdpRenderError> {
-        self.machine
-            .render_mode4_static_frame_rgb8(latched_vertical_scroll_by_line)
+        self.render_stable_mode4_frame_rgb8_with_sprite_limit(
+            latched_vertical_scroll_by_line,
+            SpriteLimitMode::HardwareLimit,
+        )
+    }
+
+    /// Render a stable frame with an explicit sprite-limit compatibility policy.
+    pub fn render_stable_mode4_frame_rgb8_with_sprite_limit(
+        &self,
+        latched_vertical_scroll_by_line: &[u8; VDP_MODE4_STATIC_FRAME_LINES],
+        sprite_limit_mode: SpriteLimitMode,
+    ) -> Result<VdpRgbStaticFrame, VdpRenderError> {
+        let frame = self
+            .machine
+            .vdp()
+            .render_mode4_static_frame_with_sprite_limit(
+                latched_vertical_scroll_by_line,
+                sprite_limit_mode,
+            )?;
+        Ok(frame.convert_to_rgb8(self.machine.vdp().cram()))
     }
 
     /// Borrow the machine for read-only diagnostics and device-state inspection.
