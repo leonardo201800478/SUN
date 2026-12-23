@@ -139,9 +139,7 @@ enum CbBitResSetOperation {
 }
 
 /// CB-2: BIT/RES/SET register operands only. HL-indirect forms remain unsupported.
-fn cb_bit_res_set_operation(
-    subopcode: u8,
-) -> Option<(CbBitResSetOperation, Z80Register8)> {
+fn cb_bit_res_set_operation(subopcode: u8) -> Option<(CbBitResSetOperation, Z80Register8)> {
     let register = Z80Register8::from_opcode_field(subopcode & 0x07)?;
     let bit = (subopcode >> 3) & 0x07;
     let operation = match subopcode >> 6 {
@@ -1783,11 +1781,8 @@ impl Z80 {
                     }
                     if let Some((operation, register)) = cb_bit_res_set_operation(opcode) {
                         let value = self.registers.read_register8(register);
-                        let (result, flags) = apply_cb_bit_res_set(
-                            operation,
-                            value,
-                            self.architectural_state.f,
-                        );
+                        let (result, flags) =
+                            apply_cb_bit_res_set(operation, value, self.architectural_state.f);
                         self.registers.write_register8(register, result);
                         self.architectural_state.f = flags;
                         self.registers.pc = next_pc;
