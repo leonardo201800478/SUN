@@ -4159,14 +4159,14 @@ mod tests {
         machine.begin_instruction().unwrap();
         let mut nmi_tstates = 0;
         loop {
-            let next = machine.bridge().cpu().next_action().unwrap();
-            if matches!(
-                next,
-                Z80Action::M1(pins)
-                    if pins.phase == M1Phase::T1 && pins.address == 0x0066
-            ) {
-                break;
-            }
+            let next = match machine.bridge().cpu().next_action() {
+                Ok(action) => action,
+                Err(sun_z80_core::Z80Error::NoInstructionActive) => {
+                    assert_eq!(machine.bridge().cpu().registers().pc, 0x0066);
+                    break;
+                }
+                Err(error) => panic!("unexpected Z80 state during NMI entry: {error:?}"),
+            };
             assert!(
                 !matches!(next, Z80Action::InstructionBoundary { .. }),
                 "NMI entry must reach its vector without a normal instruction boundary"
@@ -4205,6 +4205,8 @@ mod tests {
             sun_sms_memory::BusRead::Driven(0x12)
         );
 
+        // NMI entry returns the CPU to Ready at the vector; start the handler fetch.
+        machine.begin_instruction().unwrap();
         let mut retn_tstates = 0;
         let handler_opcode = loop {
             match fixture_step_supported(&mut machine) {
