@@ -22,6 +22,7 @@
 - `RenderingTeardown` drops the presenter's texture/image handles and staging state; teardown also clears the visible frame when the window is still available.
 - Frame conversion, upload, and Slint property publication are UI-thread operations. A future runtime worker must publish complete immutable frames to the UI event loop; it must not call Slint or WGPU presentation from CHRONOS, an audio callback, or a real-time thread.
 - The runtime owns frame production and timing. The presenter accepts a completed `SmsRuntimeFrame` and does not run the VDP or advance CHRONOS.
+- The SMS `Crop Left Column` preference is a host presentation transform: it uploads pixels 8..255 from each 256-pixel line as a 248×192 texture. It does not modify the immutable runtime frame, VDP state, collision, overflow, or emulated timing.
 - The desktop currently has no admitted/executable SMS session connected to this presenter. Therefore no gameplay frame is fabricated and the end-to-end runtime-to-window path remains pending session admission and coordinator integration.
 
 ## Evidence classification
@@ -30,6 +31,7 @@
 - **FACT:** the direct presentation path uploads RGBA8 and imports the GPU texture into Slint; it does not read pixels back to the CPU.
 - **FACT:** renderer teardown releases presenter-owned GPU/image handles.
 - **OBSERVATION:** the RGBA conversion buffer and diagnostic readback allocation are reused; the imported image is retained until texture extent/resource changes.
+- **FACT:** crop selection changes only the host upload slice and texture extent; source runtime scanlines remain 256 pixels wide.
 - **UNKNOWN:** runtime worker-to-UI frame delivery, frame pacing, measured latency, resize behavior during active gameplay, and compatibility on physical GPU/driver combinations.
 - **UNKNOWN:** actual 60 FPS gameplay presentation; CI compilation and unit tests do not establish this performance target.
 
