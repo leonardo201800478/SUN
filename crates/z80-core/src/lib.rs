@@ -5605,12 +5605,7 @@ fn ed_adc_sbc_hl_operation(opcode: u8) -> Option<(Z80RegisterPair, bool)> {
     Some((pair, is_subtract))
 }
 
-fn ed_adc_sbc_hl_result(
-    opcode: u8,
-    lhs: u16,
-    rhs: u16,
-    previous_flags: u8,
-) -> Option<(u16, u8)> {
+fn ed_adc_sbc_hl_result(opcode: u8, lhs: u16, rhs: u16, previous_flags: u8) -> Option<(u16, u8)> {
     let (_, is_subtract) = ed_adc_sbc_hl_operation(opcode)?;
     let carry_in = u32::from(previous_flags & 0x01 != 0);
     let rhs_u32 = u32::from(rhs);
@@ -5623,8 +5618,7 @@ fn ed_adc_sbc_hl_result(
     } else {
         let sum = u32::from(lhs) + rhs_u32 + carry_in;
         let result = sum as u16;
-        let half_carry =
-            u32::from(lhs & 0x0FFF) + u32::from(rhs & 0x0FFF) + carry_in > 0x0FFF;
+        let half_carry = u32::from(lhs & 0x0FFF) + u32::from(rhs & 0x0FFF) + carry_in > 0x0FFF;
         let overflow = (!(lhs ^ rhs) & (lhs ^ result) & 0x8000) != 0;
         (result, half_carry, overflow, sum > 0xFFFF)
     };
