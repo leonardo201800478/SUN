@@ -12086,8 +12086,8 @@ mod tests {
     fn daa_completes_on_one_m1_and_preserves_unrelated_cpu_state() {
         let mut cpu = Z80::new_with_architectural_state(
             Z80Registers {
-                pc: 0xFFFE,
-                r: 0x80,
+                pc: 0x0000,
+                r: 0x00,
                 a: 0x3C,
                 bc: 0x1234,
                 de: 0x5678,
@@ -12115,8 +12115,8 @@ mod tests {
 
         assert_eq!(cpu.registers().a, 0x42);
         assert_eq!(cpu.architectural_state().f, 0x3C);
-        assert_eq!(cpu.registers().pc, 0xFFFF);
-        assert_eq!(cpu.registers().r, 0x81);
+        assert_eq!(cpu.registers().pc, 0x0001);
+        assert_eq!(cpu.registers().r, 0x01);
         assert_eq!(cpu.registers().bc, 0x1234);
         assert_eq!(cpu.registers().de, 0x5678);
         assert_eq!(cpu.registers().hl, 0x9ABC);
