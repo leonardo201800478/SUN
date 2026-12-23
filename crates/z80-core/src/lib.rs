@@ -11384,7 +11384,7 @@ mod tests {
         let mut cpu = Z80::new_with_architectural_state(
             super::Z80Registers {
                 pc: 0x4000,
-                b: 0x81,
+                bc: 0x8100,
                 ..super::Z80Registers::default()
             },
             super::Z80ArchitecturalState::synthetic_zeroed(),
