@@ -809,7 +809,7 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
     }
     // CB-1 implementado: rotações/shifts documentados em registrador
     // (grupos 00/08/10/18/20/28/38, campo r != 6). (HL), SLL, BIT/RES/SET e
-    // CB 76 (HALT) permanecem explicitamente não implementados.
+    // CB 76 (BIT 6,(HL)) permanece explicitamente não implementado.
     let expected_cb1: Vec<u8> = [0x00u8, 0x08, 0x10, 0x18, 0x20, 0x28, 0x38]
         .iter()
         .flat_map(|base| (0u8..=7).filter(|r| *r != 6).map(move |r| base + r))
