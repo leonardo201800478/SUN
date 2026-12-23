@@ -4,6 +4,8 @@
 **Main baseline auditada:** 0834993ee806cc0cd11e7fde5fdccadce5c70616  
 **Escopo:** comparação de comportamento funcional do VDP SMS1/315-5124. Este documento não é prova de hardware, não promove gates e não autoriza microtiming.
 
+**Proveniência do primeiro teste in-game:** o relato de que o mapeamento de sprites foi corrigido após o primeiro teste visual é preservado como contexto do projeto. A PR/commit histórica exata dessa correção não foi isolada nesta auditoria; portanto, este documento registra as regras V1 sobreviventes e sua paridade V2, sem atribuir a correção a um jogo específico.
+
 ## Classes de evidência
 
 - **FACT (código/teste):** comportamento existente no SHA indicado ou resultado reproduzível de teste.
