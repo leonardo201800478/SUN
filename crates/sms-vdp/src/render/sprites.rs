@@ -4,6 +4,8 @@
 //! The machine owner may latch collision/overflow through the VDP's existing
 //! status-signal methods at its chosen scanline boundary.
 
+use arrayvec::ArrayVec;
+
 use super::{VdpBackgroundScanline, VdpRenderBlockReason, VdpRenderError};
 use crate::{DisplayHeight, SmsVdp, VRAM_ADDRESS_MASK, VdpMode4Selection, mode4_selection};
 
@@ -11,7 +13,6 @@ const SAT_BASE_MASK: u8 = 0x7E;
 const SAT_XY_TABLE_OFFSET: u16 = 0x80;
 const SPRITE_TERMINATOR: u8 = 0xD0;
 const SPRITE_LIMIT_PER_LINE: u8 = 8;
-const HARDWARE_SPRITE_CAPACITY: usize = SPRITE_LIMIT_PER_LINE as usize;
 const SPRITE_TABLE_CAPACITY: usize = 64;
 const SPRITE_PALETTE_BASE: u8 = 16;
 
@@ -73,28 +74,6 @@ struct SelectedSprite {
     source_row: u8,
 }
 
-impl SelectedSprite {
-    const EMPTY: Self = Self {
-        index: 0,
-        x: 0,
-        pattern: 0,
-        source_row: 0,
-    };
-}
-
-enum SelectedSpriteBuffer {
-    Hardware([SelectedSprite; HARDWARE_SPRITE_CAPACITY]),
-    Unlocked([SelectedSprite; SPRITE_TABLE_CAPACITY]),
-}
-
-impl SelectedSpriteBuffer {
-    fn as_mut_slice(&mut self) -> &mut [SelectedSprite] {
-        match self {
-            Self::Hardware(sprites) => sprites,
-            Self::Unlocked(sprites) => sprites,
-        }
-    }
-}
 
 impl SmsVdp {
     /// Evaluate and render the SMS1 Mode 4 sprite layer for one 192-line
@@ -184,16 +163,8 @@ impl SmsVdp {
             0
         };
 
-        // Use one rendering body while initializing only the active policy's capacity.
-        let mut selected_storage = match sprite_limit_mode {
-            SpriteLimitMode::HardwareLimit => {
-                SelectedSpriteBuffer::Hardware([SelectedSprite::EMPTY; HARDWARE_SPRITE_CAPACITY])
-            }
-            SpriteLimitMode::UnlockedCompatibility => {
-                SelectedSpriteBuffer::Unlocked([SelectedSprite::EMPTY; SPRITE_TABLE_CAPACITY])
-            }
-        };
-        let selected = selected_storage.as_mut_slice();
+        // Inline bounded storage tracks only initialized sprites; SAT iteration is capped at 64.
+        let mut selected = ArrayVec::<SelectedSprite, SPRITE_TABLE_CAPACITY>::new();
         for sprite_index in 0..64u8 {
             let y_address = (sat_base + u16::from(sprite_index)) & VRAM_ADDRESS_MASK;
             let y = self.vram[y_address as usize];
@@ -231,12 +202,12 @@ impl SmsVdp {
                 line_offset as u8
             };
 
-            selected[usize::from(output.sprites_on_line)] = SelectedSprite {
+            selected.push(SelectedSprite {
                 index: sprite_index,
                 x,
                 pattern,
                 source_row,
-            };
+            });
             output.sprites_on_line += 1;
         }
 
@@ -248,7 +219,7 @@ impl SmsVdp {
 
         // Earlier SAT entries have visual priority. Collision is still
         // detected for later opaque pixels even when they lose that priority.
-        for sprite in selected.iter().take(usize::from(output.sprites_on_line)) {
+        for sprite in selected.iter() {
             let sprite_width = 8i16;
             let source_x_scale = 1u8;
             let source_row = sprite.source_row;
