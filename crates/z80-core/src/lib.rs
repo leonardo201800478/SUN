@@ -1849,7 +1849,7 @@ impl Z80 {
                         };
                         return Ok(());
                     }
-                    if opcode == 0x45 {
+                    if opcode == 0x45 || opcode == 0x4D {
                         let original_sp = self.registers.sp;
                         self.registers.pc = next_pc;
                         self.registers.r = m1.refresh_after_m1;
@@ -3055,14 +3055,18 @@ impl Z80 {
                         {
                             return Err(Z80Error::InvalidSnapshot);
                         }
-                        if prefix == M1Prefix::Ed && opcode != 0x45 {
+                        if prefix == M1Prefix::Ed && opcode != 0x45 && opcode != 0x4D {
                             return Err(Z80Error::InvalidSnapshot);
                         }
                         let high_byte = sample.value() as u8;
                         self.registers.sp = self.registers.sp.wrapping_add(1);
                         self.registers.pc = u16::from_le_bytes([low_byte, high_byte]);
                         if prefix == M1Prefix::Ed {
-                            self.architectural_state.iff1 = self.architectural_state.iff2;
+                            // RETN restores IFF1 from IFF2; RETI only returns
+                            // and exposes ED-4D to any daisy-chain peripheral.
+                            if opcode == 0x45 {
+                                self.architectural_state.iff1 = self.architectural_state.iff2;
+                            }
                             self.execution =
                                 Execution::PrefixedInstructionBoundary { prefix, opcode };
                         } else {
@@ -4599,7 +4603,7 @@ impl Z80 {
                                 == Some(snapshot.next_transaction_id)
                             && match prefix {
                                 M1Prefix::Base => opcode == 0xC9 || opcode & 0xC7 == 0xC0,
-                                M1Prefix::Ed => opcode == 0x45,
+                                M1Prefix::Ed => opcode == 0x45 || opcode == 0x4D,
                                 M1Prefix::Cb => false,
                             }
                     }
@@ -4624,7 +4628,7 @@ impl Z80 {
                                 == Some(snapshot.next_transaction_id)
                             && match prefix {
                                 M1Prefix::Base => opcode == 0xC9 || opcode & 0xC7 == 0xC0,
-                                M1Prefix::Ed => opcode == 0x45,
+                                M1Prefix::Ed => opcode == 0x45 || opcode == 0x4D,
                                 M1Prefix::Cb => false,
                             }
                     }
