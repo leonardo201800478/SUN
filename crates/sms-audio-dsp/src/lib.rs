@@ -1,0 +1,1283 @@
+#![forbid(unsafe_code)]
+
+//! Deterministic, allocation-free SMS source alignment and linear mixing.
+//!
+//! This crate deliberately does not define chip amplitude, board transfer
+//! functions, resampling coefficients, or host-device timing. Callers provide
+//! already reconstructed mono source blocks on the same virtual audio timeline
+//! and explicit profile gains.
+
+use core::fmt;
+
+/// A mono source block on a caller-defined common audio timeline.
+///
+/// start_frame is an integer frame position in the declared sample_rate_hz
+/// timeline. The block does not infer or convert machine-clock timestamps.
+#[derive(Debug, Clone, Copy)]
+pub struct AudioBlock<'a> {
+    start_frame: u64,
+    sample_rate_hz: u32,
+    samples: &'a [f32],
+}
+
+impl<'a> AudioBlock<'a> {
+    /// Creates a source block after validating its non-zero sample rate.
+    pub fn new(
+        start_frame: u64,
+        sample_rate_hz: u32,
+        samples: &'a [f32],
+    ) -> Result<Self, MixError> {
+        if sample_rate_hz == 0 {
+            return Err(MixError::InvalidSampleRate);
+        }
+        Ok(Self {
+            start_frame,
+            sample_rate_hz,
+            samples,
+        })
+    }
+
+    /// Returns the first frame's index on the block's declared timeline.
+    pub const fn start_frame(self) -> u64 {
+        self.start_frame
+    }
+
+    /// Returns the timeline's declared sample rate.
+    pub const fn sample_rate_hz(self) -> u32 {
+        self.sample_rate_hz
+    }
+
+    /// Returns the immutable mono sample slice.
+    pub const fn samples(self) -> &'a [f32] {
+        self.samples
+    }
+}
+
+/// Explicit linear source and master gains.
+///
+/// Gains are deliberately not selected by this crate. The values must come
+/// from a separately reviewed output profile/calibration. A zero source gain
+/// mutes its contribution without changing the chip's clock or state.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MixGains {
+    psg: f32,
+    fm: f32,
+    master: f32,
+}
+
+impl MixGains {
+    /// Validates finite, non-negative gain values.
+    pub fn new(psg: f32, fm: f32, master: f32) -> Result<Self, MixError> {
+        if !psg.is_finite()
+            || !fm.is_finite()
+            || !master.is_finite()
+            || psg < 0.0
+            || fm < 0.0
+            || master < 0.0
+        {
+            return Err(MixError::InvalidGain);
+        }
+        Ok(Self { psg, fm, master })
+    }
+
+    /// Returns the PSG source gain.
+    pub const fn psg(self) -> f32 {
+        self.psg
+    }
+
+    /// Returns the FM source gain.
+    pub const fn fm(self) -> f32 {
+        self.fm
+    }
+
+    /// Returns the final master gain.
+    pub const fn master(self) -> f32 {
+        self.master
+    }
+}
+
+/// Errors returned by source alignment and mixing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MixError {
+    NoSources,
+    InvalidSampleRate,
+    InvalidGain,
+    InvalidTransfer,
+    InvalidAttenuation { channel: usize, value: u8 },
+    TimelineMismatch,
+    SampleCountMismatch,
+    OutputLengthMismatch,
+    NonFiniteInput { source: Source, index: usize },
+    NonFiniteOutput { index: usize },
+}
+
+impl fmt::Display for MixError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NoSources => write!(f, "at least one audio source is required"),
+            Self::InvalidSampleRate => write!(f, "audio sample rate must be non-zero"),
+            Self::InvalidGain => write!(f, "mix gains must be finite and non-negative"),
+            Self::InvalidTransfer => write!(f, "PSG transfer values must all be finite"),
+            Self::InvalidAttenuation { channel, value } => {
+                write!(f, "PSG channel {channel} has invalid attenuation {value}")
+            }
+            Self::TimelineMismatch => {
+                write!(f, "audio source blocks do not share one timeline")
+            }
+            Self::SampleCountMismatch => {
+                write!(f, "audio source blocks have different lengths")
+            }
+            Self::OutputLengthMismatch => {
+                write!(f, "output length does not match source block length")
+            }
+            Self::NonFiniteInput { source, index } => {
+                write!(
+                    f,
+                    "{source:?} source contains a non-finite sample at index {index}"
+                )
+            }
+            Self::NonFiniteOutput { index } => {
+                write!(f, "mixed output is non-finite at index {index}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for MixError {}
+
+/// Identity of an input to the linear mixer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Source {
+    Psg,
+    Fm,
+}
+
+/// Deterministic measurements for one successfully mixed block.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MixReport {
+    pub start_frame: u64,
+    pub sample_rate_hz: u32,
+    pub frames: usize,
+    /// Peak absolute PSG input before its configured gain.
+    pub psg_peak: f32,
+    /// Peak absolute FM input before its configured gain.
+    pub fm_peak: f32,
+    pub mixed_peak: f32,
+    pub mixed_rms: f32,
+}
+
+/// Mixes optional PSG/FM mono blocks into output without allocation.
+///
+/// Present sources must have identical start frame, sample rate and frame
+/// count. The output length must equal that count. Validation and finite-value
+/// preflight complete before the first output write, so errors leave output
+/// unchanged. The function performs linear summation and does not clamp,
+/// normalize, compress, filter, or resample.
+///
+/// This is a host/DSP operation: never call it from a chip tick or CHRONOS
+/// transition. Source buffers should be prepared at a non-real-time boundary.
+pub fn mix_aligned_mono_into(
+    psg: Option<AudioBlock<'_>>,
+    fm: Option<AudioBlock<'_>>,
+    gains: MixGains,
+    output: &mut [f32],
+) -> Result<MixReport, MixError> {
+    if !gains.psg.is_finite()
+        || !gains.fm.is_finite()
+        || !gains.master.is_finite()
+        || gains.psg < 0.0
+        || gains.fm < 0.0
+        || gains.master < 0.0
+    {
+        return Err(MixError::InvalidGain);
+    }
+
+    let reference = psg.or(fm).ok_or(MixError::NoSources)?;
+    if output.len() != reference.samples.len() {
+        return Err(MixError::OutputLengthMismatch);
+    }
+
+    if let Some(other) = fm {
+        if other.start_frame != reference.start_frame
+            || other.sample_rate_hz != reference.sample_rate_hz
+        {
+            return Err(MixError::TimelineMismatch);
+        }
+        if other.samples.len() != reference.samples.len() {
+            return Err(MixError::SampleCountMismatch);
+        }
+    }
+
+    if let Some(source) = psg {
+        if source.start_frame != reference.start_frame
+            || source.sample_rate_hz != reference.sample_rate_hz
+        {
+            return Err(MixError::TimelineMismatch);
+        }
+        if source.samples.len() != reference.samples.len() {
+            return Err(MixError::SampleCountMismatch);
+        }
+    }
+
+    let mut psg_peak = 0.0_f32;
+    let mut fm_peak = 0.0_f32;
+    let mut mixed_peak = 0.0_f32;
+    let mut sum_squares = 0.0_f64;
+
+    // Preflight ensures no partial output mutation on invalid input/overflow.
+    for (index, _) in output.iter().enumerate() {
+        let psg_sample = if let Some(source) = psg {
+            let sample = source.samples[index];
+            if !sample.is_finite() {
+                return Err(MixError::NonFiniteInput {
+                    source: Source::Psg,
+                    index,
+                });
+            }
+            psg_peak = psg_peak.max(sample.abs());
+            sample * gains.psg
+        } else {
+            0.0
+        };
+
+        let fm_sample = if let Some(source) = fm {
+            let sample = source.samples[index];
+            if !sample.is_finite() {
+                return Err(MixError::NonFiniteInput {
+                    source: Source::Fm,
+                    index,
+                });
+            }
+            fm_peak = fm_peak.max(sample.abs());
+            sample * gains.fm
+        } else {
+            0.0
+        };
+
+        let mixed = (psg_sample + fm_sample) * gains.master;
+        if !mixed.is_finite() {
+            return Err(MixError::NonFiniteOutput { index });
+        }
+        mixed_peak = mixed_peak.max(mixed.abs());
+        sum_squares += f64::from(mixed) * f64::from(mixed);
+    }
+
+    for (index, destination) in output.iter_mut().enumerate() {
+        let psg_sample = psg.map_or(0.0, |source| source.samples[index] * gains.psg);
+        let fm_sample = fm.map_or(0.0, |source| source.samples[index] * gains.fm);
+        *destination = (psg_sample + fm_sample) * gains.master;
+    }
+
+    let mixed_rms = if output.is_empty() {
+        0.0
+    } else {
+        (sum_squares / output.len() as f64).sqrt() as f32
+    };
+
+    Ok(MixReport {
+        start_frame: reference.start_frame,
+        sample_rate_hz: reference.sample_rate_hz,
+        frames: output.len(),
+        psg_peak,
+        fm_peak,
+        mixed_peak,
+        mixed_rms,
+    })
+}
+
+/// One logical PSG output snapshot captured after an internal PSG tick.
+///
+/// The fields mirror the digital information exposed by the SMS PSG core.
+/// They are not voltages or PCM samples.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PsgDigitalFrame {
+    pub channel_logic_levels: [bool; 4],
+    pub attenuation: [u8; 4],
+}
+
+/// Caller-supplied low/high output values for one PSG channel and attenuation.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PsgChannelTransfer {
+    low: [f32; 16],
+    high: [f32; 16],
+}
+
+impl PsgChannelTransfer {
+    /// Creates a channel transfer table without assuming output polarity or scale.
+    pub fn new(low: [f32; 16], high: [f32; 16]) -> Result<Self, MixError> {
+        if low
+            .iter()
+            .chain(high.iter())
+            .any(|value| !value.is_finite())
+        {
+            return Err(MixError::InvalidTransfer);
+        }
+        Ok(Self { low, high })
+    }
+
+    fn value(self, high: bool, attenuation: u8) -> f32 {
+        if high {
+            self.high[usize::from(attenuation)]
+        } else {
+            self.low[usize::from(attenuation)]
+        }
+    }
+}
+
+/// Explicit four-channel digital-to-source transfer profile for the PSG.
+///
+/// This is a caller-supplied model boundary, not a built-in SMS electrical
+/// calibration. Low and high logical states may map to any finite values.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PsgOutputTransfer {
+    channels: [PsgChannelTransfer; 4],
+}
+
+impl PsgOutputTransfer {
+    /// Creates a transfer profile from four independently specified channels.
+    pub const fn new(channels: [PsgChannelTransfer; 4]) -> Self {
+        Self { channels }
+    }
+}
+
+/// Deterministic metrics for one converted PSG source block.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PsgAdapterReport {
+    pub frames: usize,
+    pub peak: f32,
+    pub rms: f32,
+}
+
+/// Converts logical PSG snapshots to a mono source using an explicit transfer.
+///
+/// The transfer is provided by the caller; no unipolarity, absolute amplitude,
+/// board revision, filter, or attenuation-to-voltage assumption is embedded.
+/// The entire block is validated before output is mutated.
+pub fn adapt_psg_digital_into(
+    input: &[PsgDigitalFrame],
+    transfer: PsgOutputTransfer,
+    output: &mut [f32],
+) -> Result<PsgAdapterReport, MixError> {
+    if output.len() != input.len() {
+        return Err(MixError::OutputLengthMismatch);
+    }
+
+    let mut peak = 0.0_f32;
+    let mut sum_squares = 0.0_f64;
+    for (index, frame) in input.iter().enumerate() {
+        let mut sample = 0.0_f32;
+        for (channel, (level, attenuation)) in frame
+            .channel_logic_levels
+            .iter()
+            .zip(frame.attenuation.iter())
+            .enumerate()
+        {
+            if *attenuation > 15 {
+                return Err(MixError::InvalidAttenuation {
+                    channel,
+                    value: *attenuation,
+                });
+            }
+            sample += transfer.channels[channel].value(*level, *attenuation);
+        }
+        if !sample.is_finite() {
+            return Err(MixError::NonFiniteOutput { index });
+        }
+        peak = peak.max(sample.abs());
+        sum_squares += f64::from(sample) * f64::from(sample);
+    }
+
+    for (destination, frame) in output.iter_mut().zip(input.iter()) {
+        let mut sample = 0.0_f32;
+        for (channel, (level, attenuation)) in frame
+            .channel_logic_levels
+            .iter()
+            .zip(frame.attenuation.iter())
+            .enumerate()
+        {
+            sample += transfer.channels[channel].value(*level, *attenuation);
+        }
+        *destination = sample;
+    }
+
+    let rms = if output.is_empty() {
+        0.0
+    } else {
+        (sum_squares / output.len() as f64).sqrt() as f32
+    };
+    Ok(PsgAdapterReport {
+        frames: output.len(),
+        peak,
+        rms,
+    })
+}
+
+/// Exact rational sample-rate ratio. Numerator and denominator describe
+/// samples per second; they are not floating-point approximations.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RationalRate {
+    numerator: u64,
+    denominator: u64,
+}
+
+impl RationalRate {
+    /// Creates a positive rational rate and reduces it to lowest terms.
+    pub fn new(numerator: u64, denominator: u64) -> Result<Self, ResamplerError> {
+        if numerator == 0 || denominator == 0 {
+            return Err(ResamplerError::InvalidRate);
+        }
+        let divisor = gcd_u64(numerator, denominator);
+        Ok(Self {
+            numerator: numerator / divisor,
+            denominator: denominator / divisor,
+        })
+    }
+
+    pub const fn numerator(self) -> u64 {
+        self.numerator
+    }
+
+    pub const fn denominator(self) -> u64 {
+        self.denominator
+    }
+}
+
+/// Errors from the caller-configured rational FIR resampler.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ResamplerError {
+    InvalidRate,
+    EmptyFilter,
+    InvalidCoefficients,
+    ArithmeticOverflow,
+    OutputBufferTooSmall { required: usize, provided: usize },
+    NonFiniteInput { index: usize },
+    NonFiniteOutput { index: usize },
+}
+
+impl fmt::Display for ResamplerError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidRate => write!(f, "resampler rates must be positive"),
+            Self::EmptyFilter => write!(f, "resampler requires at least one tap and phase"),
+            Self::InvalidCoefficients => write!(f, "resampler coefficients must be finite"),
+            Self::ArithmeticOverflow => write!(f, "resampler rational arithmetic overflowed"),
+            Self::OutputBufferTooSmall { required, provided } => write!(
+                f,
+                "resampler output buffer is too small: need {required}, have {provided}"
+            ),
+            Self::NonFiniteInput { index } => {
+                write!(f, "resampler input is non-finite at index {index}")
+            }
+            Self::NonFiniteOutput { index } => {
+                write!(f, "resampler output is non-finite at index {index}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for ResamplerError {}
+
+/// Metrics for one successfully processed resampler input block.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ResamplerReport {
+    pub input_frames: usize,
+    pub output_frames: usize,
+}
+
+/// Stateful rational-rate FIR resampler with caller-supplied phase coefficients.
+///
+/// Coefficients are indexed as [fractional_phase][tap], with tap zero applied
+/// to the newest input sample. The phase bank, passband, stopband, gain and
+/// window are caller decisions; this type does not invent an SMS filter.
+///
+/// The rational phase accumulator and FIR history are persistent state.
+/// Processing the same input as one block or multiple consecutive chunks
+/// produces the same output sequence. Startup history is zero-padded. This is
+/// a causal FIR interface; callers must supply a bank designed for their
+/// source/destination ratio and desired response before treating its output as
+/// production-quality anti-aliased PCM.
+///
+/// The implementation allocates no memory and takes no locks. The caller owns
+/// the coefficient bank and output buffer.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RationalFirResampler<const TAPS: usize, const PHASES: usize> {
+    coefficients: [[f32; TAPS]; PHASES],
+    history: [f32; TAPS],
+    history_len: usize,
+    /// Signed distance from the current input sample to the next output time,
+    /// in units of 1 / step_den input frames.
+    next_output_offset_num: i128,
+    /// Input frames per output frame = step_num / step_den.
+    step_num: i128,
+    step_den: i128,
+    has_input_sample: bool,
+}
+
+impl<const TAPS: usize, const PHASES: usize> RationalFirResampler<TAPS, PHASES> {
+    /// Creates a resampler for exact rational source and destination rates.
+    ///
+    /// For example, a source clock of 3,579,545 / 16 samples per second is
+    /// represented by RationalRate::new(3_579_545, 16), without rounding it
+    /// to an integer or floating-point clock.
+    pub fn new(
+        source_rate: RationalRate,
+        output_rate: RationalRate,
+        coefficients: [[f32; TAPS]; PHASES],
+    ) -> Result<Self, ResamplerError> {
+        if TAPS == 0 || PHASES == 0 {
+            return Err(ResamplerError::EmptyFilter);
+        }
+        if coefficients
+            .iter()
+            .flatten()
+            .any(|value| !value.is_finite())
+        {
+            return Err(ResamplerError::InvalidCoefficients);
+        }
+
+        let raw_step_num = u128::from(source_rate.numerator)
+            .checked_mul(u128::from(output_rate.denominator))
+            .ok_or(ResamplerError::ArithmeticOverflow)?;
+        let raw_step_den = u128::from(source_rate.denominator)
+            .checked_mul(u128::from(output_rate.numerator))
+            .ok_or(ResamplerError::ArithmeticOverflow)?;
+        let divisor = gcd_u128(raw_step_num, raw_step_den);
+
+        let step_num = i128::try_from(raw_step_num / divisor)
+            .map_err(|_| ResamplerError::ArithmeticOverflow)?;
+        let step_den = i128::try_from(raw_step_den / divisor)
+            .map_err(|_| ResamplerError::ArithmeticOverflow)?;
+
+        Ok(Self {
+            coefficients,
+            history: [0.0; TAPS],
+            history_len: 0,
+            next_output_offset_num: 0,
+            step_num,
+            step_den,
+            has_input_sample: false,
+        })
+    }
+
+    /// Returns the exact number of output frames required for an input block.
+    /// The query does not mutate phase or filter history.
+    pub fn required_output_frames(&self, input_frames: usize) -> Result<usize, ResamplerError> {
+        let mut offset = self.next_output_offset_num;
+        let mut has_input_sample = self.has_input_sample;
+        let mut required = 0_usize;
+
+        for _ in 0..input_frames {
+            if has_input_sample {
+                offset = offset
+                    .checked_sub(self.step_den)
+                    .ok_or(ResamplerError::ArithmeticOverflow)?;
+            } else {
+                has_input_sample = true;
+            }
+
+            while offset <= 0 {
+                required = required
+                    .checked_add(1)
+                    .ok_or(ResamplerError::ArithmeticOverflow)?;
+                offset = offset
+                    .checked_add(self.step_num)
+                    .ok_or(ResamplerError::ArithmeticOverflow)?;
+            }
+        }
+
+        Ok(required)
+    }
+
+    /// Processes a block into caller-owned storage.
+    ///
+    /// The output may be larger than required; only the returned prefix is
+    /// written. Capacity, input finiteness and every computed output are
+    /// preflighted on a copy of the state, so errors leave both this resampler
+    /// and the caller's output buffer unchanged.
+    pub fn process_into(
+        &mut self,
+        input: &[f32],
+        output: &mut [f32],
+    ) -> Result<ResamplerReport, ResamplerError> {
+        let required = self.required_output_frames(input.len())?;
+        if output.len() < required {
+            return Err(ResamplerError::OutputBufferTooSmall {
+                required,
+                provided: output.len(),
+            });
+        }
+
+        let mut preflight = *self;
+        preflight.process_inner(input, &mut [], false)?;
+
+        let output_frames = self.process_inner(input, &mut output[..required], true)?;
+        Ok(ResamplerReport {
+            input_frames: input.len(),
+            output_frames,
+        })
+    }
+
+    fn process_inner(
+        &mut self,
+        input: &[f32],
+        output: &mut [f32],
+        write_output: bool,
+    ) -> Result<usize, ResamplerError> {
+        let mut output_index = 0_usize;
+
+        for (input_index, sample) in input.iter().copied().enumerate() {
+            if !sample.is_finite() {
+                return Err(ResamplerError::NonFiniteInput { index: input_index });
+            }
+
+            if self.has_input_sample {
+                self.next_output_offset_num = self
+                    .next_output_offset_num
+                    .checked_sub(self.step_den)
+                    .ok_or(ResamplerError::ArithmeticOverflow)?;
+            } else {
+                self.has_input_sample = true;
+            }
+
+            self.history.copy_within(0..TAPS - 1, 1);
+            self.history[0] = sample;
+            self.history_len = self.history_len.saturating_add(1).min(TAPS);
+
+            // Emit every output whose timestamp is now reachable. A negative
+            // offset is the fractional delay from this newest input sample
+            // back to the requested output time.
+            while self.next_output_offset_num <= 0 {
+                let delay = self
+                    .next_output_offset_num
+                    .checked_neg()
+                    .ok_or(ResamplerError::ArithmeticOverflow)?;
+                let phase_numerator = delay
+                    .checked_mul(PHASES as i128)
+                    .ok_or(ResamplerError::ArithmeticOverflow)?;
+                let phase = usize::try_from(phase_numerator / self.step_den)
+                    .map_err(|_| ResamplerError::ArithmeticOverflow)?
+                    .min(PHASES - 1);
+
+                let mut value = 0.0_f32;
+                for (history_sample, coefficient) in self.history[..self.history_len]
+                    .iter()
+                    .zip(self.coefficients[phase].iter())
+                {
+                    value += history_sample * coefficient;
+                }
+                if !value.is_finite() {
+                    return Err(ResamplerError::NonFiniteOutput {
+                        index: output_index,
+                    });
+                }
+                if write_output {
+                    output[output_index] = value;
+                }
+                output_index = output_index
+                    .checked_add(1)
+                    .ok_or(ResamplerError::ArithmeticOverflow)?;
+                self.next_output_offset_num = self
+                    .next_output_offset_num
+                    .checked_add(self.step_num)
+                    .ok_or(ResamplerError::ArithmeticOverflow)?;
+            }
+        }
+
+        Ok(output_index)
+    }
+}
+
+const fn gcd_u64(mut left: u64, mut right: u64) -> u64 {
+    while right != 0 {
+        let remainder = left % right;
+        left = right;
+        right = remainder;
+    }
+    left
+}
+
+const fn gcd_u128(mut left: u128, mut right: u128) -> u128 {
+    while right != 0 {
+        let remainder = left % right;
+        left = right;
+        right = remainder;
+    }
+    left
+}
+
+/// Configuration errors for the caller-selected post-chip analog stage.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AnalogStageError {
+    InvalidSampleRate,
+    InvalidHighPassCutoff,
+    InvalidLowPassCutoff,
+    InvalidSoftClipKnee,
+    OutputLengthMismatch,
+    NonFiniteInput { index: usize },
+    NonFiniteOutput { index: usize },
+}
+
+impl fmt::Display for AnalogStageError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+
+impl std::error::Error for AnalogStageError {}
+
+/// Caller-selected one-pole post-chip conditioning parameters.
+///
+/// Cutoffs and knee are intentionally explicit. The suggested SMS board values
+/// in the supplied proposal are not treated as measured hardware constants.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AnalogStageConfig {
+    sample_rate_hz: u32,
+    high_pass_coefficient: Option<f32>,
+    low_pass_coefficient: Option<f32>,
+    soft_clip_knee: Option<f32>,
+}
+
+impl AnalogStageConfig {
+    /// Builds stable first-order RC coefficients from explicit cutoff values.
+    ///
+    /// The high-pass coefficient is exp(-2*pi*fc/fs) and the low-pass
+    /// coefficient is 1-exp(-2*pi*fc/fs).
+    pub fn new(
+        sample_rate_hz: u32,
+        high_pass_cutoff_hz: Option<f32>,
+        low_pass_cutoff_hz: Option<f32>,
+        soft_clip_knee: Option<f32>,
+    ) -> Result<Self, AnalogStageError> {
+        if sample_rate_hz == 0 {
+            return Err(AnalogStageError::InvalidSampleRate);
+        }
+        let nyquist = sample_rate_hz as f32 * 0.5;
+        let high_pass_coefficient = match high_pass_cutoff_hz {
+            Some(cutoff) if cutoff.is_finite() && cutoff > 0.0 && cutoff < nyquist => {
+                Some((-core::f32::consts::TAU * cutoff / sample_rate_hz as f32).exp())
+            }
+            Some(_) => return Err(AnalogStageError::InvalidHighPassCutoff),
+            None => None,
+        };
+        let low_pass_coefficient = match low_pass_cutoff_hz {
+            Some(cutoff) if cutoff.is_finite() && cutoff > 0.0 && cutoff < nyquist => {
+                Some(1.0 - (-core::f32::consts::TAU * cutoff / sample_rate_hz as f32).exp())
+            }
+            Some(_) => return Err(AnalogStageError::InvalidLowPassCutoff),
+            None => None,
+        };
+        if soft_clip_knee.is_some_and(|knee| !knee.is_finite() || knee <= 0.0) {
+            return Err(AnalogStageError::InvalidSoftClipKnee);
+        }
+
+        Ok(Self {
+            sample_rate_hz,
+            high_pass_coefficient,
+            low_pass_coefficient,
+            soft_clip_knee,
+        })
+    }
+
+    pub const fn sample_rate_hz(self) -> u32 {
+        self.sample_rate_hz
+    }
+}
+
+/// Stateful, copyable and allocation-free post-chip conditioning stage.
+///
+/// It is designed to run on already reconstructed/resampled samples, not on
+/// CHRONOS transitions or individual PSG clocks. The rational soft clip is a
+/// generic bounded transfer (x / (1 + |x| / knee)), not a claim about the
+/// exact transistor transfer of a particular SMS motherboard.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SmsAnalogStage {
+    config: AnalogStageConfig,
+    high_pass_previous_input: f32,
+    high_pass_previous_output: f32,
+    low_pass_previous_output: f32,
+}
+
+impl SmsAnalogStage {
+    pub const fn new(config: AnalogStageConfig) -> Self {
+        Self {
+            config,
+            high_pass_previous_input: 0.0,
+            high_pass_previous_output: 0.0,
+            low_pass_previous_output: 0.0,
+        }
+    }
+
+    pub const fn config(self) -> AnalogStageConfig {
+        self.config
+    }
+
+    /// Clears filter history without changing the selected coefficients.
+    pub fn reset(&mut self) {
+        self.high_pass_previous_input = 0.0;
+        self.high_pass_previous_output = 0.0;
+        self.low_pass_previous_output = 0.0;
+    }
+
+    /// Processes one finite sample and commits state only on success.
+    pub fn process_sample(&mut self, input: f32) -> Result<f32, AnalogStageError> {
+        if !input.is_finite() {
+            return Err(AnalogStageError::NonFiniteInput { index: 0 });
+        }
+        let mut next = *self;
+        let output = next.process_unchecked(input);
+        if !output.is_finite() {
+            return Err(AnalogStageError::NonFiniteOutput { index: 0 });
+        }
+        *self = next;
+        Ok(output)
+    }
+
+    /// Processes a complete block with no allocation and no partial mutation.
+    ///
+    /// Both the filter state and destination remain unchanged if any input or
+    /// computed output is non-finite, or if the destination length is wrong.
+    pub fn process_into(
+        &mut self,
+        input: &[f32],
+        output: &mut [f32],
+    ) -> Result<(), AnalogStageError> {
+        if output.len() != input.len() {
+            return Err(AnalogStageError::OutputLengthMismatch);
+        }
+
+        let mut preflight = *self;
+        for (index, sample) in input.iter().copied().enumerate() {
+            if !sample.is_finite() {
+                return Err(AnalogStageError::NonFiniteInput { index });
+            }
+            if !preflight.process_unchecked(sample).is_finite() {
+                return Err(AnalogStageError::NonFiniteOutput { index });
+            }
+        }
+
+        let mut committed = *self;
+        for (destination, sample) in output.iter_mut().zip(input.iter().copied()) {
+            *destination = committed.process_unchecked(sample);
+        }
+        *self = committed;
+        Ok(())
+    }
+
+    fn process_unchecked(&mut self, input: f32) -> f32 {
+        let high_passed = if let Some(coefficient) = self.config.high_pass_coefficient {
+            let output = input - self.high_pass_previous_input
+                + coefficient * self.high_pass_previous_output;
+            self.high_pass_previous_input = input;
+            self.high_pass_previous_output = output;
+            output
+        } else {
+            input
+        };
+
+        let low_passed = if let Some(coefficient) = self.config.low_pass_coefficient {
+            let output = self.low_pass_previous_output
+                + coefficient * (high_passed - self.low_pass_previous_output);
+            self.low_pass_previous_output = output;
+            output
+        } else {
+            high_passed
+        };
+
+        if let Some(knee) = self.config.soft_clip_knee {
+            low_passed / (1.0 + low_passed.abs() / knee)
+        } else {
+            low_passed
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_resampler() -> RationalFirResampler<2, 2> {
+        RationalFirResampler::new(
+            RationalRate::new(3, 1).unwrap(),
+            RationalRate::new(2, 1).unwrap(),
+            [[1.0, 0.0], [0.5, 0.5]],
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn rational_fir_resampler_preserves_fractional_phase() {
+        let mut resampler = test_resampler();
+        let input = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
+        let mut output = [0.0; 4];
+
+        let report = resampler.process_into(&input, &mut output).unwrap();
+
+        assert_eq!(report.input_frames, 6);
+        assert_eq!(report.output_frames, 4);
+        assert_eq!(output, [1.0, 2.5, 4.0, 5.5]);
+    }
+
+    #[test]
+    fn rational_fir_resampler_is_chunk_invariant() {
+        let input = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
+        let mut whole = test_resampler();
+        let mut chunked = test_resampler();
+        let mut whole_output = [0.0; 4];
+        let mut chunked_output = [0.0; 4];
+
+        whole.process_into(&input, &mut whole_output).unwrap();
+        let first_count = chunked.required_output_frames(2).unwrap();
+        let first_report = chunked
+            .process_into(&input[..2], &mut chunked_output[..first_count])
+            .unwrap();
+        let second_count = chunked.required_output_frames(4).unwrap();
+        let second_report = chunked
+            .process_into(
+                &input[2..],
+                &mut chunked_output[first_count..first_count + second_count],
+            )
+            .unwrap();
+
+        assert_eq!(first_report.output_frames + second_report.output_frames, 4);
+        assert_eq!(chunked_output, whole_output);
+    }
+
+    #[test]
+    fn rational_fir_resampler_interpolates_upsampled_timestamps() {
+        let mut resampler = RationalFirResampler::<2, 2>::new(
+            RationalRate::new(1, 1).unwrap(),
+            RationalRate::new(2, 1).unwrap(),
+            [[1.0, 0.0], [0.5, 0.5]],
+        )
+        .unwrap();
+        let mut output = [0.0; 5];
+
+        let report = resampler
+            .process_into(&[1.0, 3.0, 5.0], &mut output)
+            .unwrap();
+
+        assert_eq!(report.output_frames, 5);
+        assert_eq!(output, [1.0, 2.0, 3.0, 4.0, 5.0]);
+    }
+
+    #[test]
+    fn rational_fir_resampler_rejects_short_output_atomically() {
+        let mut resampler = test_resampler();
+        let before = resampler;
+        let mut output = [9.0; 1];
+
+        assert_eq!(
+            resampler.process_into(&[1.0, 2.0, 3.0], &mut output),
+            Err(ResamplerError::OutputBufferTooSmall {
+                required: 2,
+                provided: 1
+            })
+        );
+        assert_eq!(resampler, before);
+        assert_eq!(output, [9.0]);
+    }
+
+    #[test]
+    fn rational_fir_resampler_rejects_non_finite_input_atomically() {
+        let mut resampler = test_resampler();
+        let before = resampler;
+        let mut output = [9.0; 2];
+
+        assert_eq!(
+            resampler.process_into(&[1.0, f32::NAN, 3.0], &mut output),
+            Err(ResamplerError::NonFiniteInput { index: 1 })
+        );
+        assert_eq!(resampler, before);
+        assert_eq!(output, [9.0; 2]);
+    }
+
+    #[test]
+    fn rational_fir_resampler_requires_finite_coefficients() {
+        assert_eq!(
+            RationalFirResampler::<1, 1>::new(
+                RationalRate::new(1, 1).unwrap(),
+                RationalRate::new(1, 1).unwrap(),
+                [[f32::NAN]],
+            ),
+            Err(ResamplerError::InvalidCoefficients)
+        );
+    }
+
+    #[test]
+    fn mixes_aligned_sources_with_explicit_gains_without_clipping() {
+        let psg = [0.25, -0.5, 0.0, 0.75];
+        let fm = [0.5, 0.25, -0.25, 0.0];
+        let psg_block = AudioBlock::new(120, 48_000, &psg).unwrap();
+        let fm_block = AudioBlock::new(120, 48_000, &fm).unwrap();
+        let gains = MixGains::new(0.5, 2.0, 0.25).unwrap();
+        let mut output = [99.0; 4];
+
+        let report =
+            mix_aligned_mono_into(Some(psg_block), Some(fm_block), gains, &mut output).unwrap();
+
+        assert_eq!(output, [0.28125, 0.0625, -0.125, 0.09375]);
+        assert_eq!(report.start_frame, 120);
+        assert_eq!(report.sample_rate_hz, 48_000);
+        assert_eq!(report.frames, 4);
+        assert_eq!(report.psg_peak, 0.75);
+        assert_eq!(report.fm_peak, 0.5);
+        assert_eq!(report.mixed_peak, 0.28125);
+    }
+
+    #[test]
+    fn rejects_misaligned_sources_without_mutating_output() {
+        let psg = AudioBlock::new(0, 48_000, &[0.25, 0.5]).unwrap();
+        let fm = AudioBlock::new(1, 48_000, &[0.25, 0.5]).unwrap();
+        let mut output = [7.0, 8.0];
+
+        assert_eq!(
+            mix_aligned_mono_into(
+                Some(psg),
+                Some(fm),
+                MixGains::new(1.0, 1.0, 1.0).unwrap(),
+                &mut output,
+            ),
+            Err(MixError::TimelineMismatch)
+        );
+        assert_eq!(output, [7.0, 8.0]);
+    }
+
+    #[test]
+    fn rejects_different_rates_and_lengths() {
+        let psg = AudioBlock::new(0, 48_000, &[0.0, 0.0]).unwrap();
+        let other_rate = AudioBlock::new(0, 44_100, &[0.0, 0.0]).unwrap();
+        let other_length = AudioBlock::new(0, 48_000, &[0.0]).unwrap();
+        let mut output = [0.0; 2];
+        let gains = MixGains::new(1.0, 1.0, 1.0).unwrap();
+
+        assert_eq!(
+            mix_aligned_mono_into(Some(psg), Some(other_rate), gains, &mut output),
+            Err(MixError::TimelineMismatch)
+        );
+        assert_eq!(
+            mix_aligned_mono_into(Some(psg), Some(other_length), gains, &mut output),
+            Err(MixError::SampleCountMismatch)
+        );
+    }
+
+    #[test]
+    fn muted_source_does_not_change_the_other_source() {
+        let psg = AudioBlock::new(0, 48_000, &[0.1, -0.2]).unwrap();
+        let fm = AudioBlock::new(0, 48_000, &[0.9, 0.8]).unwrap();
+        let mut psg_only = [0.0; 2];
+        let mut fm_muted = [0.0; 2];
+
+        mix_aligned_mono_into(
+            Some(psg),
+            None,
+            MixGains::new(1.0, 0.0, 1.0).unwrap(),
+            &mut psg_only,
+        )
+        .unwrap();
+        mix_aligned_mono_into(
+            Some(psg),
+            Some(fm),
+            MixGains::new(1.0, 0.0, 1.0).unwrap(),
+            &mut fm_muted,
+        )
+        .unwrap();
+        assert_eq!(psg_only, fm_muted);
+    }
+
+    #[test]
+    fn non_finite_input_is_rejected_atomically() {
+        let psg = AudioBlock::new(0, 48_000, &[0.1, f32::NAN]).unwrap();
+        let mut output = [3.0, 4.0];
+        let result = mix_aligned_mono_into(
+            Some(psg),
+            None,
+            MixGains::new(1.0, 0.0, 1.0).unwrap(),
+            &mut output,
+        );
+        assert_eq!(
+            result,
+            Err(MixError::NonFiniteInput {
+                source: Source::Psg,
+                index: 1
+            })
+        );
+        assert_eq!(output, [3.0, 4.0]);
+    }
+
+    #[test]
+    fn empty_aligned_block_is_valid_and_reports_zero_rms() {
+        let psg = AudioBlock::new(0, 48_000, &[]).unwrap();
+        let mut output = [];
+        let report = mix_aligned_mono_into(
+            Some(psg),
+            None,
+            MixGains::new(1.0, 0.0, 1.0).unwrap(),
+            &mut output,
+        )
+        .unwrap();
+        assert_eq!(report.frames, 0);
+        assert_eq!(report.mixed_rms, 0.0);
+    }
+
+    #[test]
+    fn psg_adapter_uses_explicit_low_and_high_transfer_values() {
+        let channel = PsgChannelTransfer::new([-0.5; 16], [0.25; 16]).unwrap();
+        let transfer = PsgOutputTransfer::new([channel; 4]);
+        let frames = [
+            PsgDigitalFrame {
+                channel_logic_levels: [false, false, false, false],
+                attenuation: [0; 4],
+            },
+            PsgDigitalFrame {
+                channel_logic_levels: [true, false, true, false],
+                attenuation: [1; 4],
+            },
+        ];
+        let mut output = [0.0; 2];
+
+        let report = adapt_psg_digital_into(&frames, transfer, &mut output).unwrap();
+
+        assert_eq!(output, [-2.0, -0.5]);
+        assert_eq!(report.frames, 2);
+        assert_eq!(report.peak, 2.0);
+    }
+
+    #[test]
+    fn psg_adapter_rejects_invalid_attenuation_atomically() {
+        let channel = PsgChannelTransfer::new([0.0; 16], [1.0; 16]).unwrap();
+        let transfer = PsgOutputTransfer::new([channel; 4]);
+        let frames = [PsgDigitalFrame {
+            channel_logic_levels: [true; 4],
+            attenuation: [0, 1, 2, 16],
+        }];
+        let mut output = [7.0];
+
+        assert_eq!(
+            adapt_psg_digital_into(&frames, transfer, &mut output),
+            Err(MixError::InvalidAttenuation {
+                channel: 3,
+                value: 16
+            })
+        );
+        assert_eq!(output, [7.0]);
+    }
+
+    #[test]
+    fn rejects_gain_overflow_without_mutating_output() {
+        let psg = AudioBlock::new(0, 48_000, &[2.0]).unwrap();
+        let mut output = [7.0];
+        let result = mix_aligned_mono_into(
+            Some(psg),
+            None,
+            MixGains::new(f32::MAX, 0.0, 1.0).unwrap(),
+            &mut output,
+        );
+        assert_eq!(result, Err(MixError::NonFiniteOutput { index: 0 }));
+        assert_eq!(output, [7.0]);
+    }
+
+    #[test]
+    fn analog_stage_validates_explicit_configuration() {
+        assert_eq!(
+            AnalogStageConfig::new(0, None, None, None),
+            Err(AnalogStageError::InvalidSampleRate)
+        );
+        assert_eq!(
+            AnalogStageConfig::new(48_000, Some(24_000.0), None, None),
+            Err(AnalogStageError::InvalidHighPassCutoff)
+        );
+        assert_eq!(
+            AnalogStageConfig::new(48_000, None, Some(f32::NAN), None),
+            Err(AnalogStageError::InvalidLowPassCutoff)
+        );
+        assert_eq!(
+            AnalogStageConfig::new(48_000, None, None, Some(0.0)),
+            Err(AnalogStageError::InvalidSoftClipKnee)
+        );
+    }
+
+    #[test]
+    fn analog_stage_dc_blocker_rejects_constant_offset_over_time() {
+        let config = AnalogStageConfig::new(48_000, Some(35.0), None, None).unwrap();
+        let mut stage = SmsAnalogStage::new(config);
+        let mut last = 1.0;
+        for _ in 0..4096 {
+            last = stage.process_sample(0.5).unwrap();
+        }
+        assert!(last.abs() < 0.0001, "remaining DC: {last}");
+    }
+
+    #[test]
+    fn analog_stage_low_pass_has_expected_first_order_impulse_shape() {
+        let config = AnalogStageConfig::new(48_000, None, Some(7_500.0), None).unwrap();
+        let mut stage = SmsAnalogStage::new(config);
+        let mut output = [0.0; 3];
+        stage.process_into(&[1.0, 0.0, 0.0], &mut output).unwrap();
+
+        assert!(output[0] > output[1]);
+        assert!(output[1] > output[2]);
+        assert!(output[2] > 0.0);
+    }
+
+    #[test]
+    fn analog_stage_soft_clip_is_bounded_and_preserves_small_signal_slope() {
+        let config = AnalogStageConfig::new(48_000, None, None, Some(1.0)).unwrap();
+        let mut stage = SmsAnalogStage::new(config);
+        let small = stage.process_sample(0.001).unwrap();
+        let large = stage.process_sample(10.0).unwrap();
+
+        assert!((small - 0.001).abs() < 0.00001);
+        assert!(large > 0.0 && large < 1.0);
+    }
+
+    #[test]
+    fn analog_stage_is_chunk_invariant() {
+        let config = AnalogStageConfig::new(48_000, Some(35.0), Some(7_500.0), Some(0.9)).unwrap();
+        let mut whole = SmsAnalogStage::new(config);
+        let mut chunked = SmsAnalogStage::new(config);
+        let input = [0.2, 0.4, -0.1, 0.7, 0.0, -0.5];
+        let mut whole_output = [0.0; 6];
+        let mut chunked_output = [0.0; 6];
+
+        whole.process_into(&input, &mut whole_output).unwrap();
+        chunked
+            .process_into(&input[..2], &mut chunked_output[..2])
+            .unwrap();
+        chunked
+            .process_into(&input[2..], &mut chunked_output[2..])
+            .unwrap();
+
+        assert_eq!(chunked_output, whole_output);
+        assert_eq!(chunked, whole);
+    }
+
+    #[test]
+    fn analog_stage_rejects_non_finite_input_atomically() {
+        let config = AnalogStageConfig::new(48_000, Some(35.0), Some(7_500.0), None).unwrap();
+        let mut stage = SmsAnalogStage::new(config);
+        let before = stage;
+        let mut output = [8.0, 9.0];
+
+        assert_eq!(
+            stage.process_into(&[0.25, f32::NAN], &mut output),
+            Err(AnalogStageError::NonFiniteInput { index: 1 })
+        );
+        assert_eq!(stage, before);
+        assert_eq!(output, [8.0, 9.0]);
+    }
+
+    #[test]
+    fn analog_stage_rejects_wrong_output_length_without_mutation() {
+        let config = AnalogStageConfig::new(48_000, Some(35.0), None, None).unwrap();
+        let mut stage = SmsAnalogStage::new(config);
+        let before = stage;
+        let mut output = [8.0];
+
+        assert_eq!(
+            stage.process_into(&[0.25, 0.5], &mut output),
+            Err(AnalogStageError::OutputLengthMismatch)
+        );
+        assert_eq!(stage, before);
+        assert_eq!(output, [8.0]);
+    }
+}
