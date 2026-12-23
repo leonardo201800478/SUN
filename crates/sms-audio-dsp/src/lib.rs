@@ -673,6 +673,93 @@ const fn gcd_u128(mut left: u128, mut right: u128) -> u128 {
 mod tests {
     use super::*;
 
+    fn test_resampler() -> RationalFirResampler<2, 2> {
+        RationalFirResampler::new(
+            RationalRate::new(3, 1).unwrap(),
+            RationalRate::new(2, 1).unwrap(),
+            [[1.0, 0.0], [0.5, 0.5]],
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn rational_fir_resampler_preserves_fractional_phase() {
+        let mut resampler = test_resampler();
+        let input = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
+        let mut output = [0.0; 4];
+
+        let report = resampler.process_into(&input, &mut output).unwrap();
+
+        assert_eq!(report.input_frames, 6);
+        assert_eq!(report.output_frames, 4);
+        assert_eq!(output, [1.0, 1.5, 3.0, 4.5]);
+    }
+
+    #[test]
+    fn rational_fir_resampler_is_chunk_invariant() {
+        let input = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
+        let mut whole = test_resampler();
+        let mut chunked = test_resampler();
+        let mut whole_output = [0.0; 4];
+        let mut chunked_output = [0.0; 4];
+
+        whole.process_into(&input, &mut whole_output).unwrap();
+        let first_count = chunked.required_output_frames(2).unwrap();
+        let first_report = chunked
+            .process_into(&input[..2], &mut chunked_output[..first_count])
+            .unwrap();
+        let second_count = chunked.required_output_frames(4).unwrap();
+        let second_report = chunked
+            .process_into(&input[2..], &mut chunked_output[first_count..first_count + second_count])
+            .unwrap();
+
+        assert_eq!(first_report.output_frames + second_report.output_frames, 4);
+        assert_eq!(chunked_output, whole_output);
+    }
+
+    #[test]
+    fn rational_fir_resampler_rejects_short_output_atomically() {
+        let mut resampler = test_resampler();
+        let before = resampler;
+        let mut output = [9.0; 1];
+
+        assert_eq!(
+            resampler.process_into(&[1.0, 2.0, 3.0], &mut output),
+            Err(ResamplerError::OutputBufferTooSmall {
+                required: 2,
+                provided: 1
+            })
+        );
+        assert_eq!(resampler, before);
+        assert_eq!(output, [9.0]);
+    }
+
+    #[test]
+    fn rational_fir_resampler_rejects_non_finite_input_atomically() {
+        let mut resampler = test_resampler();
+        let before = resampler;
+        let mut output = [9.0; 2];
+
+        assert_eq!(
+            resampler.process_into(&[1.0, f32::NAN, 3.0], &mut output),
+            Err(ResamplerError::NonFiniteInput { index: 1 })
+        );
+        assert_eq!(resampler, before);
+        assert_eq!(output, [9.0; 2]);
+    }
+
+    #[test]
+    fn rational_fir_resampler_requires_finite_coefficients() {
+        assert_eq!(
+            RationalFirResampler::<1, 1>::new(
+                RationalRate::new(1, 1).unwrap(),
+                RationalRate::new(1, 1).unwrap(),
+                [[f32::NAN]],
+            ),
+            Err(ResamplerError::InvalidCoefficients)
+        );
+    }
+
     #[test]
     fn mixes_aligned_sources_with_explicit_gains_without_clipping() {
         let psg = [0.25, -0.5, 0.0, 0.75];
