@@ -46,11 +46,11 @@ classes:
 | Tabela | Implemented | Unsupported | OtherError | Total |
 |---|---:|---:|---:|---:|
 | Base (1 byte) | 212 | 44 | 0 | 256 |
-| ED (2º byte) | 20 | 236 | 0 | 256 |
+| ED (2º byte) | 21 | 235 | 0 | 256 |
 | CB (2º byte) | 217 | 39 | 0 | 256 |
 
-ED implementado: `41 42 44 45 46 49 4A 51 52 56 59 5A 5E 61 62 69 6A 72 79 7A`
-(ADC/SBC HL,rr, NEG, RETN, IM 0/1/2 e OUT (C),r).
+ED implementado: `41 42 44 45 46 49 4A 4D 51 52 56 59 5A 5E 61 62 69 6A 72 79 7A`
+(ADC/SBC HL,rr, NEG, RETN/RETI, IM 0/1/2 e OUT (C),r).
 
 CB implementado: 217 subopcodes — 49 rotações/shifts de CB-1 e 168 formas
 BIT/RES/SET de CB-2, sempre com registrador B,C,D,E,H,L,A. Permanecem 39
@@ -104,8 +104,8 @@ Bytes base explicitamente não suportados (44):
 | **E** | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | **F** | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 
-Bytes ED explicitamente não suportados (249): todos exceto
-`41 49 51 59 61 69 79`.
+Bytes ED explicitamente não suportados (235): todos exceto
+`41 42 44 45 46 49 4A 4D 51 52 56 59 5A 5E 61 62 69 6A 72 79 7A`.
 
 ## 5. Workload sintético SMS-like
 
@@ -258,3 +258,14 @@ PR #2005 também acrescenta EX DE,HL e LD SP,HL; o fixture de cobertura foi ampl
 **FACT — semântica ZiLOG UM008011-0816:** DI reseta IFF1 e IFF2; EI seta ambos. EI impede reconhecimento de INT durante sua execução e a instrução imediatamente seguinte. Nenhuma condição de flag é afetada. A implementação mantém ei_delay como estado arquitetural serializável: o acknowledge da fronteira de EI não consome o atraso; a fronteira da próxima instrução, base ou prefixada, consome-o. Um EI consecutivo reinicia o atraso.
 
 **Limites:** isso implementa o estado arquitetural e a inibição de um limite de aceitação futura; não implementa aceitação/acknowledge de INT, HALT, IM0–IM2, nem entrega VDP IRQ→Z80. A classificação do fixture é existência de caminho de execução, não prova de gameplay ou timing físico SMS. E7 permanece aberto e E8/ZEXDOC/ZEXALL continuam bloqueados.
+
+
+## 13. RETI (ED 4D) — retorno de interrupção
+
+**FACT — ZiLOG UM008011-0816, p. 288:** RETI restaura PC a partir da pilha, sinaliza ao dispositivo de I/O que a rotina de interrupção terminou e ocupa 4 M-cycles / 14 T-states (`4,4,3,3`). A descrição afirma que RETI não habilita automaticamente interrupções que estavam desabilitadas quando a rotina foi iniciada; a restauração IFF2→IFF1 é especificada para RETN (`ED 45`), não para RETI. Nenhuma condition flag é afetada.
+
+**OBSERVATION — implementação do core:** `ED 4D` percorre dois M1 de opcode e duas leituras de pilha, atualiza PC/SP e termina em `PrefixedInstructionBoundary { prefix: Ed, opcode: 4D }`. O byte ED-4D permanece observável no caminho de fetch para eventual periférico daisy-chain. O estado IFF1/IFF2 é preservado; não é criado um controlador de daisy-chain nem uma sinalização externa sintética no core SMS.
+
+**OBSERVATION — validação no HEAD `9a71f8cbfe1d928d2038b8dd96518fbb47b98a9b`:** `ed_reti_returns_without_changing_iff_state_in_fourteen_tstates` passou; a suíte Z80 registrou 124 testes PASS e o `workload_fixture` registrou 3 PASS, incluindo `opcode_probe_classifies_every_base_and_ed_byte`. A lista ED esperada agora contém 21 Implemented / 235 Unsupported / 0 OtherError, com `4D` incluído. O teste verifica IFF1/IFF2 divergentes, PC/SP/R/F, snapshots nas duas leituras, snapshot da fronteira e 14 T-states. CI `51408462533` SUCCESS; R4 `51408462565` SUCCESS.
+
+**Limites:** RETI não implementa aceitação INT, acknowledge, IM0–IM2 operacional, nesting, periféricos daisy-chain ou IRQ VDP→Z80. A sinalização para periféricos só é reivindicada como sequência de opcode ED-4D disponível no barramento; nenhum dispositivo SMS foi modelado como daisy-chain. E7 permanece aberto; E8/ZEXDOC/ZEXALL bloqueados.
