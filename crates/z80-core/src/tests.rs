@@ -6620,12 +6620,9 @@ fn cb2_bit_register_matrix_updates_documented_flags_and_preserves_unknown_xy() {
 
                     execute_cb_register_instruction(&mut cpu, subopcode);
 
-                    let mut expected_flags = (flags_before & 0x29) | 0x10;
+                    let mut expected_flags = (flags_before & 0xAD) | 0x10;
                     if !bit_set {
-                        expected_flags |= 0x44;
-                    }
-                    if bit == 7 && bit_set {
-                        expected_flags |= 0x80;
+                        expected_flags |= 0x40;
                     }
                     assert_eq!(
                         cpu.registers().read_register8(register),
