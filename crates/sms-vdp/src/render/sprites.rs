@@ -75,10 +75,12 @@ impl SmsVdp {
     /// scanline. This is a stable-state line calculation, not a pixel-clock
     /// evaluator. It does not mutate VDP status or advance time.
     ///
-    /// The SMS1 8x16 mode is supported. Vertical sprite doubling is documented,
-    /// but the horizontal zoom slot-selection rule remains UNKNOWN (issue #898).
-    /// If zoom is enabled and any sprite intersects this line, rendering is
-    /// blocked rather than selecting either conflicting rule.
+    /// The SMS1 8x16 mode is supported. With zoom enabled, vertical doubling
+    /// applies to every selected sprite; horizontal doubling applies only to
+    /// the first N-4 selected sprites in SAT order (N is the line-buffer count).
+    /// The final up-to-four selected sprites are vertically doubled only.
+    /// This follows the documented SMS1 software-visible rule; it does not
+    /// model per-dot sprite fetch timing or establish a physical measurement.
     pub fn render_sprites_scanline(
         &self,
         scanline: u16,
@@ -173,17 +175,22 @@ impl SmsVdp {
             output.sprites_on_line += 1;
         }
 
-        if zoomed && output.sprites_on_line > 0 {
-            return Err(VdpRenderError::BlockUnresolved(
-                VdpRenderBlockReason::Sms1HorizontalSpriteZoomSelectionUnresolved,
-            ));
-        }
+        let horizontal_zoomed_count = if zoomed {
+            usize::from(output.sprites_on_line.saturating_sub(4))
+        } else {
+            0
+        };
 
         // Earlier SAT entries have visual priority. Collision is still
         // detected for later opaque pixels even when they lose that priority.
-        for sprite in selected.iter().take(usize::from(output.sprites_on_line)) {
-            let sprite_width = 8i16;
-            let source_x_scale = 1u8;
+        for (position, sprite) in selected
+            .iter()
+            .take(usize::from(output.sprites_on_line))
+            .enumerate()
+        {
+            let horizontal_zoomed = position < horizontal_zoomed_count;
+            let sprite_width = 8i16 * if horizontal_zoomed { 2 } else { 1 };
+            let source_x_scale = if horizontal_zoomed { 2 } else { 1 };
             let source_row = sprite.source_row;
             let tile = if tall {
                 u16::from(sprite.pattern & 0xFE) + u16::from(source_row / 8)
@@ -530,23 +537,63 @@ mod tests {
     }
 
     #[test]
-    fn zoom_enabled_with_intersecting_sprite_blocks_unresolved_horizontal_selection() {
-        let mut state = initial_state();
-        state.registers[1] |= 0x01;
-        set_sprite(&mut state, 0, 0xFF, 10, 0);
-        set_pattern_byte(&mut state, 0, 0, 0, 0x80);
-        let vdp = SmsVdp::new(state).unwrap();
-        let before = vdp.snapshot();
+    fn sms1_zoom_doubles_width_for_first_n_minus_four_sprites_and_height_for_all() {
+        for sprites_on_line in 1usize..=8 {
+            let mut state = initial_state();
+            state.registers[1] |= 0x01;
 
-        let result = vdp.render_sprites_scanline(0, DisplayHeight::Lines192);
+            for index in 0..sprites_on_line {
+                let x = 8 + index * 20;
+                let tile = index * 2;
+                set_sprite(&mut state, index, 0xFF, x as u8, tile as u8);
+                set_pattern_byte(&mut state, tile, 0, 0, 0x80);
+                set_pattern_byte(&mut state, tile, 1, 0, 0x40);
+            }
+            state.vram[SAT_BASE + sprites_on_line] = 0xD0;
 
-        assert_eq!(
-            result,
-            Err(VdpRenderError::BlockUnresolved(
-                VdpRenderBlockReason::Sms1HorizontalSpriteZoomSelectionUnresolved,
-            )),
-        );
-        assert_eq!(vdp.snapshot(), before);
+            let vdp = SmsVdp::new(state).unwrap();
+            let line0 = vdp
+                .render_sprites_scanline(0, DisplayHeight::Lines192)
+                .unwrap();
+            let line1 = vdp
+                .render_sprites_scanline(1, DisplayHeight::Lines192)
+                .unwrap();
+            let line2 = vdp
+                .render_sprites_scanline(2, DisplayHeight::Lines192)
+                .unwrap();
+
+            assert_eq!(line0.sprites_on_line, sprites_on_line as u8);
+            assert_eq!(line1.palette_indices, line0.palette_indices);
+            assert_eq!(line1.opaque, line0.opaque);
+
+            let horizontal_zoomed_count = sprites_on_line.saturating_sub(4);
+            for index in 0..sprites_on_line {
+                let x = 8 + index * 20;
+                let horizontal_zoomed = index < horizontal_zoomed_count;
+
+                assert!(line0.opaque[x], "N={sprites_on_line}, sprite={index}");
+                assert_eq!(
+                    line0.opaque[x + 1],
+                    horizontal_zoomed,
+                    "horizontal zoom selection: N={sprites_on_line}, sprite={index}"
+                );
+                assert!(!line0.opaque[x + 2]);
+
+                // The next source row appears after two output scanlines for
+                // every sprite, including the four vertical-only entries.
+                assert_eq!(
+                    line2.opaque[x + 1],
+                    !horizontal_zoomed,
+                    "vertical zoom row: N={sprites_on_line}, sprite={index}"
+                );
+                assert_eq!(
+                    line2.opaque[x + 2],
+                    horizontal_zoomed,
+                    "horizontal zoom row: N={sprites_on_line}, sprite={index}"
+                );
+                assert_eq!(line2.opaque[x + 3], horizontal_zoomed);
+            }
+        }
     }
 
     #[test]
