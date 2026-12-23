@@ -5651,8 +5651,8 @@ fn m1_pins(m1: M1State) -> M1Pins {
 #[cfg(test)]
 mod tests {
     use super::{
-        InternalTStatePhase, IoCyclePhase, M1Phase, M1Prefix, MemoryReadPhase, MemoryWritePhase,
-        M1Purpose, MemoryWritePurpose, MemoryWriteSnapshot, RelativeJumpSnapshot,
+        InternalTStatePhase, IoCyclePhase, M1Phase, M1Prefix, M1Purpose, MemoryReadPhase,
+        MemoryWritePhase, MemoryWritePurpose, MemoryWriteSnapshot, RelativeJumpSnapshot,
         RstPreWriteSnapshot, Z80, Z80_SNAPSHOT_VERSION, Z80Action, Z80AlternateRegisters,
         Z80ArchitecturalState, Z80Error, Z80ExecutionSnapshot, Z80InterruptLines, Z80InterruptMode,
         Z80Register8, Z80Registers, Z80TStateInput, register_transfer_fields,
