@@ -557,9 +557,10 @@ mod tests {
         set_name_entry(&mut state, 0, 0, 0);
         set_pattern_byte(&mut state, 0, 0, 0, 0x80);
 
-        // The raw tile-$100 selector address is $2001; R3 masks it to $0001.
-        state.vram[0x0001] = 0x08;
-        state.vram[0x2001] = 0x00;
+        // Output line 0 with R9=0 selects tile-$100 row 7: raw $201D.
+        // R3 masks address bit 13, so the selector is read from $001D.
+        state.vram[0x001D] = 0x08;
+        state.vram[0x201D] = 0x00;
 
         let line = render(state, 0, 0);
 
