@@ -4171,6 +4171,9 @@ dependencies = [
 [[package]]
 name = "sun-sms-vdp"
 version = "0.1.0"
+dependencies = [
+ "arrayvec",
+]
 
 [[package]]
 name = "sun-vdp-bench"
