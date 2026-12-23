@@ -705,6 +705,193 @@ const fn gcd_u128(mut left: u128, mut right: u128) -> u128 {
     left
 }
 
+
+/// Configuration errors for the caller-selected post-chip analog stage.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AnalogStageError {
+    InvalidSampleRate,
+    InvalidHighPassCutoff,
+    InvalidLowPassCutoff,
+    InvalidSoftClipKnee,
+    OutputLengthMismatch,
+    NonFiniteInput { index: usize },
+    NonFiniteOutput { index: usize },
+}
+
+impl fmt::Display for AnalogStageError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+
+impl std::error::Error for AnalogStageError {}
+
+/// Caller-selected one-pole post-chip conditioning parameters.
+///
+/// Cutoffs and knee are intentionally explicit. The suggested SMS board values
+/// in the supplied proposal are not treated as measured hardware constants.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AnalogStageConfig {
+    sample_rate_hz: u32,
+    high_pass_coefficient: Option<f32>,
+    low_pass_coefficient: Option<f32>,
+    soft_clip_knee: Option<f32>,
+}
+
+impl AnalogStageConfig {
+    /// Builds stable first-order RC coefficients from explicit cutoff values.
+    ///
+    /// The high-pass coefficient is exp(-2*pi*fc/fs) and the low-pass
+    /// coefficient is 1-exp(-2*pi*fc/fs).
+    pub fn new(
+        sample_rate_hz: u32,
+        high_pass_cutoff_hz: Option<f32>,
+        low_pass_cutoff_hz: Option<f32>,
+        soft_clip_knee: Option<f32>,
+    ) -> Result<Self, AnalogStageError> {
+        if sample_rate_hz == 0 {
+            return Err(AnalogStageError::InvalidSampleRate);
+        }
+        let nyquist = sample_rate_hz as f32 * 0.5;
+        let high_pass_coefficient = match high_pass_cutoff_hz {
+            Some(cutoff) if cutoff.is_finite() && cutoff > 0.0 && cutoff < nyquist => {
+                Some((-core::f32::consts::TAU * cutoff / sample_rate_hz as f32).exp())
+            }
+            Some(_) => return Err(AnalogStageError::InvalidHighPassCutoff),
+            None => None,
+        };
+        let low_pass_coefficient = match low_pass_cutoff_hz {
+            Some(cutoff) if cutoff.is_finite() && cutoff > 0.0 && cutoff < nyquist => {
+                Some(1.0 - (-core::f32::consts::TAU * cutoff / sample_rate_hz as f32).exp())
+            }
+            Some(_) => return Err(AnalogStageError::InvalidLowPassCutoff),
+            None => None,
+        };
+        if soft_clip_knee.is_some_and(|knee| !knee.is_finite() || knee <= 0.0) {
+            return Err(AnalogStageError::InvalidSoftClipKnee);
+        }
+
+        Ok(Self {
+            sample_rate_hz,
+            high_pass_coefficient,
+            low_pass_coefficient,
+            soft_clip_knee,
+        })
+    }
+
+    pub const fn sample_rate_hz(self) -> u32 {
+        self.sample_rate_hz
+    }
+}
+
+/// Stateful, copyable and allocation-free post-chip conditioning stage.
+///
+/// It is designed to run on already reconstructed/resampled samples, not on
+/// CHRONOS transitions or individual PSG clocks. The rational soft clip is a
+/// generic bounded transfer (x / (1 + |x| / knee)), not a claim about the
+/// exact transistor transfer of a particular SMS motherboard.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SmsAnalogStage {
+    config: AnalogStageConfig,
+    high_pass_previous_input: f32,
+    high_pass_previous_output: f32,
+    low_pass_previous_output: f32,
+}
+
+impl SmsAnalogStage {
+    pub const fn new(config: AnalogStageConfig) -> Self {
+        Self {
+            config,
+            high_pass_previous_input: 0.0,
+            high_pass_previous_output: 0.0,
+            low_pass_previous_output: 0.0,
+        }
+    }
+
+    pub const fn config(self) -> AnalogStageConfig {
+        self.config
+    }
+
+    /// Clears filter history without changing the selected coefficients.
+    pub fn reset(&mut self) {
+        self.high_pass_previous_input = 0.0;
+        self.high_pass_previous_output = 0.0;
+        self.low_pass_previous_output = 0.0;
+    }
+
+    /// Processes one finite sample and commits state only on success.
+    pub fn process_sample(&mut self, input: f32) -> Result<f32, AnalogStageError> {
+        if !input.is_finite() {
+            return Err(AnalogStageError::NonFiniteInput { index: 0 });
+        }
+        let mut next = *self;
+        let output = next.process_unchecked(input);
+        if !output.is_finite() {
+            return Err(AnalogStageError::NonFiniteOutput { index: 0 });
+        }
+        *self = next;
+        Ok(output)
+    }
+
+    /// Processes a complete block with no allocation and no partial mutation.
+    ///
+    /// Both the filter state and destination remain unchanged if any input or
+    /// computed output is non-finite, or if the destination length is wrong.
+    pub fn process_into(
+        &mut self,
+        input: &[f32],
+        output: &mut [f32],
+    ) -> Result<(), AnalogStageError> {
+        if output.len() != input.len() {
+            return Err(AnalogStageError::OutputLengthMismatch);
+        }
+
+        let mut preflight = *self;
+        for (index, sample) in input.iter().copied().enumerate() {
+            if !sample.is_finite() {
+                return Err(AnalogStageError::NonFiniteInput { index });
+            }
+            if !preflight.process_unchecked(sample).is_finite() {
+                return Err(AnalogStageError::NonFiniteOutput { index });
+            }
+        }
+
+        let mut committed = *self;
+        for (destination, sample) in output.iter_mut().zip(input.iter().copied()) {
+            *destination = committed.process_unchecked(sample);
+        }
+        *self = committed;
+        Ok(())
+    }
+
+    fn process_unchecked(&mut self, input: f32) -> f32 {
+        let high_passed = if let Some(coefficient) = self.config.high_pass_coefficient {
+            let output = input - self.high_pass_previous_input
+                + coefficient * self.high_pass_previous_output;
+            self.high_pass_previous_input = input;
+            self.high_pass_previous_output = output;
+            output
+        } else {
+            input
+        };
+
+        let low_passed = if let Some(coefficient) = self.config.low_pass_coefficient {
+            let output = self.low_pass_previous_output
+                + coefficient * (high_passed - self.low_pass_previous_output);
+            self.low_pass_previous_output = output;
+            output
+        } else {
+            high_passed
+        };
+
+        if let Some(knee) = self.config.soft_clip_knee {
+            low_passed / (1.0 + low_passed.abs() / knee)
+        } else {
+            low_passed
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
