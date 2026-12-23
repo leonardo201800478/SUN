@@ -1959,7 +1959,7 @@ impl Z80 {
 
                 if opcode == 0x07 || opcode == 0x0F || opcode == 0x17 || opcode == 0x1F {
                     // RLCA/RRCA/RLA/RRA (4T): C = bit que sai; H=N=0; S/Z/PV inalterados;
-                    // F3/F5 recebem os bits 5 e 3 do valor A resultante.
+                    // F3/F5 são UNKNOWN neste contrato e permanecem preservados.
                     let carry_in = self.architectural_state.f & 0x01;
                     let a = self.registers.a;
                     let (new_a, new_carry) = match opcode {
@@ -10516,8 +10516,7 @@ mod tests {
     fn accumulator_rotates_preserve_unknown_53_flags() {
         // Discriminating matrix: all four accumulator rotates, values that exercise
         // carry-in, preservation of S/Z/PV, and preservation of UNKNOWN F3/F5.
-        // Contract: H=N=0; S/Z/PV and UNKNOWN F3/F5 preserved; C from the shifted-out bit;
-        // F3/F5 are UNKNOWN in the adopted contract and preserved.
+        // Contract: H=N=0; S/Z/PV and UNKNOWN F3/F5 preserved; C from the shifted-out bit.
         let accumulator_values = [0x00_u8, 0x01, 0x28, 0x80, 0xA5, 0xFF];
         let initial_flags = [0x00_u8, 0xC4, 0x28, 0xE5];
 
