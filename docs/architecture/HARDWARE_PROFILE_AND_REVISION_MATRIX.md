@@ -59,8 +59,8 @@ O contrato atual `SmsHardwareProfileIdentity` é deliberadamente SMS-específico
 
 | Alvo | Evidência atual | Estado SUN V2 | Decisão |
 |---|---|---|---|
-| SMS1 / VDP 315-5124 | A documentação VDP vigente define SMS1/315-5124 como primeira fatia; há core e renderização Mode 4 SMS1 | Implementação parcial; runtime completo/gameplay não validado | Manter como baseline de produção SMS |
-| SMS2 / VDP 315-5246 | A documentação registra SMS2/315-5246 como comparativo incompleto; boundaries HBlank/raster-write não caracterizados | Não implementado como perfil validado | Não herdar automaticamente timings SMS1 |
+| 315-5124 VDP family (often called SMS1 VDP) | SMS Power documents this part number in original SMS/Mark III and notes exceptions to the usual commercial-model mapping; known VDP differences are recorded in HP-2 | SUN V2 baseline implementation targets 315-5124; physical unit not admitted | Keep as VDP baseline; never infer from shell/model name |
+| 315-5246 VDP family (often called SMS2 VDP) | SMS Power documents extra-height Mode 4 and sprite-zoom differences; commercial-model mapping has exceptions; HP-2 lists discriminants and unknowns | Not implemented/validated as a SUN V2 profile | Do not inherit 315-5124 behavior or infer chip from console name |
 | Mark III | Há distinções de firmware/BIOS-less documentadas no fluxo de boot; identidade física por revisão ainda requer perfil específico | Perfil físico completo não registrado | Tratar como variante de hardware própria, sem inferir equivalência universal |
 | TecToy SMS / SMS II / SMS III | Nomes comerciais brasileiros não identificam de forma inequívoca placa, ASIC, encoder ou clocks | PAL-M e perfis específicos de placa continuam UNKNOWN onde não há evidência aceita | Exigir board part/revision e fontes próprias; não mapear pelo nome comercial |
 | SMS regional PAL/NTSC/PAL-M | VDP representa NTSC e PAL em funções delimitadas; PAL-M não está representado no contrato VDP atual | Cobertura regional parcial | Não inferir PAL-M como PAL ou NTSC |
@@ -90,6 +90,10 @@ A estrutura de nove campos de `SmsHardwareProfileIdentity` já é o contrato de 
 A auditoria campo a campo foi registrada em [SMS1_HARDWARE_IDENTITY_AUDIT.md](SMS1_HARDWARE_IDENTITY_AUDIT.md). O alvo de software SMS1_NTSC_JAPAN não equivale a uma unidade física identificada. O candidato documental MK-2000 (board 171-5541) tem 0/9 campos admitidos para uma unidade concreta; part numbers candidatos não substituem identificação física e revisão aceita. Não há perfil SMS1 concreto pronto para admissão de I/O.
 
 O contrato permanece inalterado e fail-closed. A HP-1 fecha apenas o inventário documental do contrato e das lacunas; não fecha identidade física, validação de hardware, I/O, boot ou gameplay.
+
+### 4.5 Regra de nomenclatura VDP
+
+Neste projeto, SMS1/315-5124 e SMS2/315-5246 devem ser tratados primariamente como famílias de VDP identificadas pelo part number, não como sinônimos infalíveis de Master System Model 1 e Model 2. A documentação SMS Power registra exceções nas quais a relação comercial usual se inverte. A identidade do VDP deve vir do part number observado/documentado para a placa concreta; carcaça, nome comercial ou geração não substituem esse dado. Consulte HP-2 para diferenças conhecidas e casos ainda UNKNOWN.
 
 ## 5. Mega Drive / Genesis — matriz de pesquisa futura
 
@@ -146,7 +150,7 @@ Para cada candidato de revisão:
 |---|---|---|
 | HP-0 | ADR e vocabulário de identidade | Decisão arquitetural registrada |
 | HP-1 | Inventário SMS1 atual, sem mudança funcional | Auditoria documental concluída em SMS1_HARDWARE_IDENTITY_AUDIT.md; identidade física concreta permanece incompleta (0/9 campos admitidos no candidato MK-2000 documentado) |
-| HP-2 | Matriz SMS2/315-5246 e testes discriminantes | Evidência antes de código |
+| HP-2 | Matriz 315-5246 vs 315-5124 e testes discriminantes | Plano documental criado em SMS2_VDP_DIFFERENTIAL_PLAN.md; execução física e SUN V2 NOT RUN/BLOCKED |
 | HP-3 | Identidades de placa/mercado SMS, incluindo candidatos TecToy | Campos UNKNOWN preservados |
 | HP-4 | Implementar somente diferenças SMS demonstradas | SMS continua sendo prioridade |
 | HP-5 | Pesquisa Model 1/2 Mega Drive e revisões VA | Não implementar máquina antes de SMS estável |
