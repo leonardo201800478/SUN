@@ -1525,7 +1525,7 @@ impl Z80 {
                         phase: InternalTStatePhase::T5,
                     })
                 }
-            },
+            }
             Execution::DjnzTaken(state) => Ok(Z80Action::InternalTState {
                 opcode: 0x10,
                 phase: state.phase,
@@ -4332,8 +4332,7 @@ impl Z80 {
                 let purpose_valid = match state.purpose {
                     M1Purpose::OpcodeFetch => true,
                     M1Purpose::NmiAcknowledge => {
-                        state.prefix == M1Prefix::Base
-                            && !snapshot.architectural_state.iff1
+                        state.prefix == M1Prefix::Base && !snapshot.architectural_state.iff1
                     }
                 };
                 let expected_next_transaction_id = state
@@ -10820,13 +10819,8 @@ mod tests {
         let mut nmi_tstates = 0;
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
         nmi_tstates += 1;
-        cpu.complete_m1_tstate(wait(
-            nmi_m1_id,
-            0,
-            WaitBoundary::T2Falling,
-            false,
-        ))
-        .unwrap();
+        cpu.complete_m1_tstate(wait(nmi_m1_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
         nmi_tstates += 1;
         // 0x76 is deliberately sampled: NMI acknowledge ignores the byte.
         cpu.complete_m1_tstate(opcode(nmi_m1_id, 0x76)).unwrap();
