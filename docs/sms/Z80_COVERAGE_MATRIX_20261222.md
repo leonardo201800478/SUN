@@ -183,11 +183,11 @@ PR #2005 também acrescenta EX DE,HL e LD SP,HL; o fixture de cobertura foi ampl
 
 ## 10. Aditivo de cobertura — RETN (ED 45), 23/12/2026
 
-**FACT — fonte semântica e temporal:** Zilog UM008011-0816, seção RETN (p. 290; [manual oficial](https://www.zilog.com/docs/z80/um0080.pdf#page=304)), especifica que RETN restaura PC da pilha e copia IFF2 para IFF1; a instrução usa quatro M-cycles e 14 T-states (4, 4, 3, 3). A resposta NMI usa o vetor 0066h, mas a aceitação/entrada NMI permanece fora desta fatia. A seção Nonmaskable Interrupt Response do manual (p. 14) descreve a operação e os sinais, mas não publica um total/posicionamento completo dos T-states de entrada; essa temporização permanece UNKNOWN.
+**FACT — fonte semântica e temporal:** Zilog UM008011-0816, seção RETN (p. 290; [manual oficial](https://www.zilog.com/docs/z80/um0080.pdf#page=304)), especifica que RETN restaura PC da pilha e copia IFF2 para IFF1; a instrução usa quatro M-cycles e 14 T-states (4, 4, 3, 3). A resposta NMI usa o vetor 0066h. Naquele corte, a aceitação/entrada NMI ainda estava fora da fatia; a seção 12 registra a implementação posterior e sua base temporal no manual Zilog.
 
 **OBSERVATION — implementação no fixture (CI pré-merge no HEAD 634c4496):** ED 45 concluiu via dois M1 e duas leituras de pilha; a matriz de sonda ED classificou 12 Implemented / 244 Unsupported / 0 OtherError. O teste interno cobre IFF2 verdadeiro e falso, preservação de IFF2/flags, SP/PC, R, snapshot/restore nas duas leituras e total de 14 T-states. Os gates aplicáveis passaram nesse HEAD e a CI pós-merge run 51308291326 concluiu SUCCESS no merge SHA 3223f410.
 
-**Limites:** RETN não implementa aceitação NMI, HALT, entrada de vetor, DI/EI funcional, nem IRQ/INT acknowledge. A matriz sintética não valida o fluxo completo Pause→NMI→RETN nem gameplay SMS. Não há alteração no CHRONOS, barramento de produção ou BlockUnresolved.
+**Limites:** RETN isoladamente não implementa aceitação NMI; a seção 12 registra a entrada NMI separada. HALT, saída de HALT, DI/EI funcional e IRQ/INT acknowledge continuam fora. A matriz sintética não valida o fluxo completo Pause→NMI→RETN nem gameplay SMS. A integração de linhas no CHRONOS/host ainda está pendente.
 
 
 ## 11. Captura da borda NMI (entrada lógica)
@@ -196,7 +196,21 @@ PR #2005 também acrescenta EX DE,HL e LD SP,HL; o fixture de cobertura foi ampl
 
 **OBSERVATION — implementação integrada e validada:** `Z80::set_interrupt_lines(int_active, nmi_active)` atualiza os níveis lógicos e faz latch sticky em `nmi_edge_pending` na transição inativo→ativo de NMI. Manter NMI ativo não cria nova borda; liberar rearma o detector sem limpar a pendência já latched. INT permanece apenas como nível. Snapshot/restore preserva linha e latch. A API não avança tempo e deve ser chamada pelo coordenador na fronteira causal CHRONOS correspondente; a pendência fica sticky até uma futura aceitação NMI. CI pré-merge no HEAD 55a50138: 107 testes unitários Z80 + 3 testes fixture, fmt, Clippy, change-impact, R3, higiene documental e R4 bus probes PASS; CI pós-merge run 51310680203 SUCCESS no merge SHA 56eeebef.
 
-**Limites:** isso implementa somente captura de entrada, não amostragem/aceitação, prioridade NMI, saída de HALT, acknowledge, push de PC, vetor 0066h, IFF1, nem duração de entrada. Sem integração com Pause/VDP/CHRONOS; gameplay permanece BLOCKED. A temporização da entrada NMI continua UNKNOWN.
+**Limites:** essa fatia implementa somente captura de entrada. A aceitação, push de PC e vetor 0066h foram adicionados separadamente na seção 12. Saída de HALT e integração com Pause/VDP/CHRONOS continuam pendentes; gameplay permanece BLOCKED.
+
+
+## 12. Entrada NMI (acknowledge, stack e vetor)
+
+**FACT — fonte primária:** Zilog UM008011-0816, *Nonmaskable Interrupt Response* e *CPU Response*: o byte lido no ciclo de resposta é ignorado, PC é salvo e a execução reinicia em `0066h`; o comportamento é descrito como restart. A instrução RST é documentada em 11 T-states (`5,3,3`). O *Z80 Family Product Specifications Handbook* (Feb. 1984), seção CPU Timing, Fig. 9, mostra o M1 da resposta NMI com T1–T5. Com os dois writes de memória padrão de 3T, a sequência implementada é 5+3+3=11T. NMI é independente de IFF1; IFF1 é limpo e IFF2 preservado. Fontes: [UM008011-0816](https://www.zilog.com/docs/z80/um0080.pdf), [Z80 Family Product Specifications Handbook, Fig. 9](https://bitsavers.computerhistory.org/components/zilog/z80/Z80_Family_Product_Specifications_Handbook_Feb84.pdf).
+
+**OBSERVATION — corroboration:** as tabelas de interrupção de [redcode/Z80](https://github.com/redcode/Z80/wiki/Interrupts) e [CPCWiki](https://www.cpcwiki.eu/index.php/Z80) também registram M1=5T e dois memory writes=3T cada; são observações documentais independentes, não captura física do SMS.
+
+**OBSERVATION — implementação:** `begin_instruction` aceita a borda pendente somente na fronteira de instrução. O M1 `NmiAcknowledge` lê em PC, ignora o byte e não incrementa PC; T4 incrementa R. `NmiInternalTState(T5)` completa o M-cycle de 5T. Dois writes de 3T gravam PC alto e depois baixo; SP é decrementado antes de cada write; PC passa a `0066h`. Total de 11 T-states. NMI vence o fetch normal e o nível INT; IFF1 é limpo, IFF2 e F são preservados. O próximo `begin_instruction` inicia o handler em `0066h`. O snapshot v18 permite retomar M1 NMI, T5 interno e cada write sem replay.
+
+**Testes adicionados:** `nmi_entry_is_eleven_tstates_and_pushes_current_pc_to_0066` (fronteira, NMI sobre INT, byte M1 ignorado, pilha, vetor, IFFs, R, 11T e restore nas fases); `nmi_is_accepted_even_when_iff1_is_clear`.
+
+**Limites:** HALT/saída de HALT, NMI enquanto halted, INT operacional, DI/EI funcional e integração real Pause→NMI→RETN com VDP/CHRONOS permanecem em aberto. A API de linhas deve ser chamada pelo coordenador na fronteira causal; a regressão de gameplay ainda está BLOCKED.
+
 ### Base opcode 0x27 — DAA
 
 - Status: implemented in the shared Z80 core as a single M1 instruction; no additional internal T-state or bus cycle is introduced.
