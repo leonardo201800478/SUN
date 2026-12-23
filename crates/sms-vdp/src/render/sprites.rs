@@ -580,7 +580,8 @@ mod tests {
                 let vdp = SmsVdp::new(state).unwrap();
 
                 assert!(
-                    vdp.render_sprites_scanline(0, DisplayHeight::Lines192).is_ok(),
+                    vdp.render_sprites_scanline(0, DisplayHeight::Lines192)
+                        .is_ok(),
                     "SMS1 sprite renderer must accept R0 selector={r0_selector:#04x}, R1 selector={r1_selector:#04x}"
                 );
             }
