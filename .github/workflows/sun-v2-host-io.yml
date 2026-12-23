@@ -30,6 +30,19 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           rustup default 1.100.1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Temporary rustfmt source diagnostic
+        shell: pwsh
+        run: |
+          cargo fmt --all
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Upload formatted host I/O sources (temporary diagnostic)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sun-host-io-rustfmt-source
+          path: crates/host-io/src
+          if-no-files-found: error
+          retention-days: 2
       - name: Format workspace and verify patch
         shell: pwsh
         run: |
