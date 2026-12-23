@@ -2501,7 +2501,7 @@ O responsável deve confirmar G0 localmente no clone Windows, sem reset/stash fo
 - **#2018 — Z80 DAA:** HEAD `be718e811a0faeab9efce09bd8c3f835bf095c69`; CI #51336497399 SUCCESS; testes direcionados e Rust quality PASS. X/Y de DAA permanecem UNKNOWN e preservados.
 - **#2020 — Z80 NMI entry:** HEAD `7c46dbfb724ec7ce631d2fcf315c07d30dea4be8`; CI #51337415897 SUCCESS; SMS component regression, R3 package, docs hygiene, R4 bus probes e Rust quality PASS. HALT continua não implementado.
 - **#2021 — SMS1 zoom fail-closed matrix:** HEAD `2e37986834b605b7f87b8d82f28f70c3d412e547`; CI #51337119755 SUCCESS; regressão SMS e throughput PASS. Política de zoom permanece UNKNOWN.
-- **#2022 — CB BIT/RES/SET register-only:** HEAD inicial `fdf3d6cdcf441fc0083a167608ea4dd8d2ff1d84`; CI pendente. Implementa 168 encodings; S/PV/F3/F5 UNKNOWN preservados; (HL) e SLL bloqueados.
+- **#2022 — CB BIT/RES/SET register-only:** HEAD atual `cd78bf3310d73010adbc9cf2c873eddd28801e57`; CI anterior #51361898757 falhou somente no agregado da sonda CB (expectativa herdada de CB-1, ainda limitada a 49 subopcodes). O fixture foi atualizado para a união CB-1 + CB-2 (217 Implemented / 39 Unsupported / 0 OtherError); a matriz também foi reconciliada (ED 12/244, CB 217/39). Nova CI #51362895833 pendente. Implementa 168 encodings; S/PV/F3/F5 UNKNOWN preservados; (HL) e SLL bloqueados.
 
 ### Pendências preservadas
 
