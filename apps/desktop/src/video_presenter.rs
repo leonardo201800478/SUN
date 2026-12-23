@@ -88,7 +88,6 @@ impl WgpuFramePresenter {
             ));
         }
 
-        let crop_offset = if self.crop_left_column { 8 } else { 0 };
         let output_width = if self.crop_left_column {
             SMS_CROPPED_FRAME_WIDTH
         } else {
