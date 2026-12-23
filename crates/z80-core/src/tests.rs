@@ -6593,7 +6593,7 @@ fn cb_rotate_shift_register_matrix_updates_result_and_flags() {
 }
 
 #[test]
-fn cb2_bit_register_matrix_updates_documented_flags_and_preserves_unknown_xy() {
+fn cb2_bit_register_matrix_updates_documented_flags_and_preserves_unknown_flags() {
     let register_fields = [0_u8, 1, 2, 3, 4, 5, 7];
     let flag_inputs = [0x00_u8, 0x01, 0x28, 0x29, 0xC4, 0xE5];
 
