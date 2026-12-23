@@ -6765,25 +6765,27 @@ fn cb2_hl_indirect_and_sll_forms_remain_unsupported() {
 
 #[test]
 fn cb_completed_boundary_snapshot_preserves_prefix_provenance() {
-    let mut cpu = Z80::new_with_architectural_state(
-        super::Z80Registers {
-            pc: 0x4000,
-            bc: 0x8100,
-            ..super::Z80Registers::default()
-        },
-        super::Z80ArchitecturalState::synthetic_zeroed(),
-    );
-    execute_cb_register_instruction(&mut cpu, 0x00);
-    let snapshot = cpu.snapshot();
-    assert_eq!(
-        snapshot.execution,
-        Z80ExecutionSnapshot::PrefixedInstructionBoundary {
-            prefix: M1Prefix::Cb,
-            opcode: 0x00,
-        }
-    );
-    assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
-    assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0x00));
+    for subopcode in [0x00_u8, 0x40, 0x80, 0xC0] {
+        let mut cpu = Z80::new_with_architectural_state(
+            super::Z80Registers {
+                pc: 0x4000,
+                bc: 0x8100,
+                ..super::Z80Registers::default()
+            },
+            super::Z80ArchitecturalState::synthetic_zeroed(),
+        );
+        execute_cb_register_instruction(&mut cpu, subopcode);
+        let snapshot = cpu.snapshot();
+        assert_eq!(
+            snapshot.execution,
+            Z80ExecutionSnapshot::PrefixedInstructionBoundary {
+                prefix: M1Prefix::Cb,
+                opcode: subopcode,
+            }
+        );
+        assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
+        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(subopcode));
+    }
 }
 
 #[test]
