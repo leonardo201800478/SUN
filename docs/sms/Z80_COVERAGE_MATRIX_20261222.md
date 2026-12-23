@@ -271,12 +271,14 @@ PR #2005 também acrescenta EX DE,HL e LD SP,HL; o fixture de cobertura foi ampl
 **Limites:** RETI não implementa aceitação INT, acknowledge, IM0–IM2 operacional, nesting, periféricos daisy-chain ou IRQ VDP→Z80. A sinalização para periféricos só é reivindicada como sequência de opcode ED-4D disponível no barramento; nenhum dispositivo SMS foi modelado como daisy-chain. E7 permanece aberto; E8/ZEXDOC/ZEXALL bloqueados.
 
 
-## 14. SMS/CHRONOS — entrada NMI pendente e retorno RETN
+## 14. SMS/CHRONOS — entrada NMI, RETN e drivers de alto nível
 
 **OBSERVATION — integração sintética:** o teste `pending_nmi_entry_and_retn_run_through_sms_chronos` inicializa `nmi_edge_pending=true` no estado arquitetural explícito do fixture e executa a entrada NMI através de `SmsMachine`, Z80ChronosBridge, adapter e memória SMS. A sequência consome 11 T-states sob clock sintético 1:1, alcança PC=`0066h`, grava o PC interrompido na pilha (alto em `CFFF`, baixo em `CFFE`), limpa IFF1, preserva IFF2/flags e consome a pendência.
 
-**OBSERVATION — handler:** o fixture coloca `ED 45` (RETN) em `0066h`; após iniciar o fetch do handler, RETN executa através da mesma composição em 14 T-states, restaura PC=`1234h`, SP=`D000h` e IFF1←IFF2. O tempo total sintético é 25 ciclos. Os snapshots VDP/PSG permanecem inalterados.
+**OBSERVATION — handler RETN:** o fixture coloca `ED 45` em `0066h`; após o fetch do handler, RETN executa pela mesma composição em 14 T-states, restaura PC=`1234h`, SP=`D000h` e IFF1←IFF2. O tempo total sintético é 25 ciclos. Os snapshots VDP/PSG permanecem inalterados.
 
-**Validação:** SUN V2 CI run `51412565597` SUCCESS no HEAD `fe8c74abc936732ac7bcf8e893028bf729d8c21a`; a regressão direcionada dos pacotes SMS e Rust quality/unit regression passaram. A atualização documental desta seção exige nova CI no HEAD final.
+**OBSERVATION — retomada dos drivers:** NMI entry termina com o Z80 em Ready no vetor, sem emitir uma fronteira normal de instrução. O helper `next_action_or_begin_after_nmi_entry` faz os drivers de alto nível iniciarem o fetch do handler nesse estado, sem fabricar uma fronteira. `high_level_drivers_resume_handler_fetch_after_nmi_entry` valida `step_instruction` e `run_cpu_until`; os WAIT samples são fornecidos explicitamente pelo fixture e permanecem desassertados. `run_sms_until` compartilha o mesmo driver interno, mas não é reivindicado como um teste separado nesta PR.
 
-**Limites:** o NMI pendente é estado inicial de teste, não publicação de linha externa. Não há integração Pause→NMI, entrega causal de INT/VDP IRQ, saída de HALT, IM0–IM2, snapshot/replay composto ou gameplay. Clock 1:1 é fixture e não perfil físico SMS. E7 permanece aberto; E8/ZEXDOC/ZEXALL bloqueados.
+**Validação do HEAD de código `b5ab145628d4761d2d99d6b5e5252d85993735ae`:** SUN V2 CI run `51414084488` SUCCESS; change-impact, regressão direcionada dos pacotes SMS (fmt, Clippy e testes), R3 exact-SHA, documentação/hygiene e Rust quality/unit regression passaram. Jobs condicionais SKIPPED não foram contabilizados como PASS. A atualização documental desta seção requer CI no HEAD final da PR.
+
+**Limites:** o NMI pendente é estado inicial de teste, não publicação de linha externa. Não há integração Pause→NMI, entrega causal de INT/VDP IRQ, saída de HALT, IM0–IM2, snapshot/replay composto ou gameplay. Clock 1:1 e WAIT desassertado são fixtures, não perfil físico SMS. E7 permanece aberto; E8/ZEXDOC/ZEXALL bloqueados.
