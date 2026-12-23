@@ -27,11 +27,7 @@ pub(crate) enum VdpMode4Selection {
 /// selects the documented invalid text mode. For 315-5246, selecting both
 /// height bits together returns to 192 lines. This is only mode decoding:
 /// 315-5246 construction and rendering remain independently gated.
-pub(crate) fn mode4_selection(
-    part_number: VdpPartNumber,
-    r0: u8,
-    r1: u8,
-) -> VdpMode4Selection {
+pub(crate) fn mode4_selection(part_number: VdpPartNumber, r0: u8, r1: u8) -> VdpMode4Selection {
     if r0 & 0x04 == 0 {
         return VdpMode4Selection::NotMode4;
     }
@@ -67,7 +63,7 @@ pub(crate) fn mode4_selection(
 
 #[cfg(test)]
 mod tests {
-    use super::{mode4_selection, VdpMode4Selection};
+    use super::{VdpMode4Selection, mode4_selection};
     use crate::{DisplayHeight, VdpPartNumber};
 
     #[test]
