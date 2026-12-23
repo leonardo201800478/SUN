@@ -1,3 +1,40 @@
+# Continuidade confirmada — 23/12/2026
+
+> Esta entrada é a fotografia operacional atualizada diretamente do GitHub. Ela supersede apenas os SHAs/estados contraditórios dos cabeçalhos anteriores; os registros históricos abaixo foram preservados. Baseline consultada: `main` HEAD `f2fdde3361a678fd531b11627f8c732991c7d053`.
+
+## PRs abertas e validação no HEAD exato
+
+| PR | Estado | HEAD | CI / disposição |
+|---|---|---|---|
+| [#2014 — VDP part number](https://github.com/leonardo201800478/SUN/pull/2014) | Open / Ready for Review | `714e7aced743fdd4e621cefbbc944b2f060b4339` | CI #16054 SUCCESS; throughput #46 SUCCESS; A/B #106 SKIPPED. 315-5246 continua bloqueado no construtor. |
+| [#2012 — Z80 test extraction](https://github.com/leonardo201800478/SUN/pull/2012) | Open / Ready for Review | `3fc8dd01d3e9cda949e47b11bb4686a24a8e56c6` | CI #16052 SUCCESS; R4 probes #397 SUCCESS (397 probes). Extração de testes; nenhuma lógica de produção alterada. |
+| [#2013 — hardware revision docs](https://github.com/leonardo201800478/SUN/pull/2013) | Open / Ready for Review | `43250ed08c14441ed847751f059a513a75a32571` | CI #16087 SUCCESS. Documentação; sem evidência física nova de unidade SMS. |
+| [#2025 — VDP capability matrix](https://github.com/leonardo201800478/SUN/pull/2025) | Open / Ready for Review | `18a545b567d04a18f1ab1752be76934dcc7fecef` | Docs-only CI #16094: change-impact, documentation hygiene, R3 exact-source e quality/unit PASS. Jobs de produção SKIPPED por não aplicabilidade. |
+| [#2023 — host I/O CPAL/SDL3/WGPU](https://github.com/leonardo201800478/SUN/pull/2023) | Open / Draft | `4de1054c278ffd5ba30d6702637d22b7c495ac8d` | Oito workflows retornaram `action_required`, sem jobs executados. Aguarda aprovação humana para execução dos workflows; não declarar CI PASS. |
+| [#1981 — desktop port](https://github.com/leonardo201800478/SUN/pull/1981) | Open / Draft | HEAD validado anterior `202cf891c24898ba486dbfcc88612f67b9a1bf4c` | Base antiga divergente da main; exige atualização e CI no novo SHA. Teste físico Windows UI-5 continua pendente. |
+
+Nenhuma PR foi mesclada nesta retomada. Não há reviews formais nem threads de revisão nas PRs #2012–#2014; as tentativas de Codex review falharam por limite de utilização, sem substituir a revisão técnica SOLO. A PR #1985 foi encerrada sem merge e substituída pela #2023.
+
+## Estado funcional SMS observado
+
+- **CHRONOS/Z80:** execução serial permanece subordinada ao CHRONOS. PR #2008 integrou somente captura sticky de transição NMI; não implementa aceitação/serviço NMI. RETN está integrado; HALT, DI/EI funcional, aceitação/acknowledge INT/NMI e IRQ VDP→Z80 continuam pendentes.
+- **Z80:** PR #2012 é apenas extração de testes. A suíte extraída mantém 96 testes e 821 macros de assertion observadas antes/depois; não declarar E7 fechado por essa refatoração. ZEXDOC/ZEXALL e E8 continuam NOT RUN. Não iniciar E8 sem closeout explícito de E7 e pré-requisitos semânticos.
+- **Memória/barramento:** leitura de ROM sintética via Z80/CHRONOS está coberta. Mapper writes, memory-control, SRAM/BIOS mapping e I/O de produção continuam `BlockUnresolved`; registries BUS-A07 permanecem vazios.
+- **VDP:** Mode 4/192 do 315-5124 possui renderização estática/scanline; não há raster clock autônomo nem entrega de INT ao Z80. 224/240 e renderização 315-5246 não estão implementados. PR #2014 adiciona identidade explícita, mas não habilita 315-5246. Zoom horizontal SMS1 continua `UNKNOWN/BLOCKED`.
+- **PSG:** core digital device-local com 19 testes e avanço parcial por input clocks/T-state; não existe write de produção na porta $7F, PCM, mixer, DSP/analógico ou alimentação CPAL. `Tone2NoiseClockPolicy::BlockUnresolved` permanece default; não reabrir GEAR-001..006 sem pergunta discriminante nova.
+- **Host:** PR #2023 fornece adapters host-only CPAL/SDL3/WGPU; ainda não está integrada ao runtime SMS. A GUI não emula, não agenda ciclos e não controla CHRONOS.
+
+## Gates e regras
+
+- G0 PASS; G1 DEFERRED até runtime SMS executável; G2 PARTIAL/OPEN; G3 IN PROGRESS; G4–G7 NOT RUN.
+- R5 / Modelo F aprovado; CHRONOS é autoridade temporal única; execução serial.
+- `SKIPPED != PASS`; checks devem ser associados ao SHA exato.
+- Uma PR funcional por vez; branches próprias; nenhuma escrita direta em `main`.
+- Não mesclar sem autorização explícita; ROM/BIOS nunca versionadas.
+- SG-1000 permanece posterior à estabilização SMS.
+
+---
+
 > **Estado Z80 — 23/12/2026:** main HEAD `56eeebefc0f557e8aa8410e378f5af7d877a9a94`; PR #2008 foi integrada por squash no merge SHA acima. A implementação `Z80::set_interrupt_lines(int_active, nmi_active)` captura a transição lógica NMI inativo→ativo e mantém a pendência sticky, sem aceitar/servir a interrupção nem avançar tempo. Validação pré-merge no HEAD `55a501385d1c96bc318436a020f4bb7bfdec1ea5`: 107 testes unitários Z80 + 3 testes fixture PASS; fmt, Clippy, change-impact, R3, higiene documental e R4 bus probes PASS. CI pós-merge run `51310680203` concluiu SUCCESS no merge SHA. Workspace completo, Release, V1 isolation e gates de outros subsistemas ficaram SKIPPED e não contam como PASS. HALT, amostragem/aceitação NMI, acknowledge, push/vector 0066h, DI/EI funcional e INT operacional continuam em aberto; a temporização da entrada NMI permanece UNKNOWN. A API ainda não está ligada ao CHRONOS/host; a publicação deve ocorrer na fronteira causal CHRONOS. Sem ROM/BIOS versionada.
 >
 > **Estado operacional Z80 — 23/12/2026:** main HEAD após PR #2006: `3223f4105b717e2227dcff5cce6e39c61849ea3a`. PR #2005 e PR #2006 estão MERGED. A PR #2006 integrou RETN (ED 45): dois M1 + duas leituras de pilha, PC restaurado, IFF1 ← IFF2, IFF2 inalterado; 14 T-states (4,4,3,3), snapshot v17. Validação pré-merge no HEAD `634c44968358a211d38c8cad59a53b758e0ee8c7`: 105 testes unitários Z80 + 3 testes de fixture PASS; fmt, Clippy, change-impact, higiene documental, pacote R3 e R4 bus probes PASS. CI pós-merge run `51308291326` concluiu SUCCESS no merge SHA acima; jobs de workspace completo, Release, V1 isolation e subsistemas não afetados ficaram SKIPPED e não contam como PASS. RETN não equivale a aceitação NMI: HALT, entrada NMI, DI/EI funcional e INT operacional continuam em aberto. O manual Zilog documenta os efeitos arquiteturais e o vetor 0066h, mas não fornece total/posicionamento completo dos T-states da entrada NMI; manter essa temporização UNKNOWN, sem inferir uma fase. CHRONOS continua autoridade temporal; sem alteração no barramento/CHRONOS, sem ROM/BIOS versionada.
