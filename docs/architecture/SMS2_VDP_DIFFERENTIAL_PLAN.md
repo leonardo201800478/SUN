@@ -1,6 +1,6 @@
 # HP-2 — Plano diferencial dos VDPs 315-5124 e 315-5246
 
-**Status:** diferenças documentais conhecidas consolidadas; testes físicos/SUN V2 ainda NOT RUN.
+**Status:** diferenças documentais consolidadas com ressalvas; seleção horizontal de zoom do 315-5124 permanece UNKNOWN/BLOCKED por conflito entre fontes; testes SUN V2 NOT RUN.
 **Escopo:** comparação dos VDPs SMS 315-5124 e 315-5246.
 **Não autoriza:** perfil físico de console por nome comercial, alteração do VDP, novos timings, suporte SMS2, PAL-M ou promoção de gates.
 
@@ -18,7 +18,7 @@ A documentação SMS Power afirma que a associação usual é 315-5124 em consol
 |---|---|---|---|
 | Resolução Mode 4 | 192 linhas como modo padrão; não oferece as extensões SMS2 | Acrescenta seleção Mode 4 de 224 e 240 linhas | FACT documental sobre capacidade de seleção; comportamento regional de 240 linhas precisa de cuidado |
 | Mode 4 / bits M1/M2/M3 | Bits de modo TMS9918 mantêm semântica antiga e podem afetar endereços VRAM em combinações legadas | Mapeamento desses bits foi alterado para seleção de altura; combinações inválidas/legadas diferem | FACT documental de diferença; especificar cada combinação e endereço observado antes de codificar |
-| Sprite zoom | Bug conhecido: somente os primeiros quatro sprites podem receber zoom horizontal e vertical; os quatro restantes ficam limitados ao zoom vertical | Todos os oito sprites do buffer podem receber zoom horizontal e vertical | FACT documental; criar fixture por posição de entrada, não somente um sprite isolado |
+| Sprite zoom | Fontes entram em conflito: uma regra diz primeiros quatro por índice SAT; outra diz primeiros N-4. O runtime SUN deve manter `BlockUnresolved` até discriminação | Documentação técnica descreve zoom H/V para todos os oito sprites | 315-5124: UNKNOWN/BLOCKED; 315-5246: FACT documental, ainda sem teste SUN; MAME é OBSERVATION de implementação, não prova física |
 | Part number vs. modelo comercial | Associação usual com SMS/Mark III | Associação usual com SMS II e versões posteriores | FACT documental com exceções explícitas; part number prevalece |
 | Níveis de saída de cor | MAME usa uma tabela de níveis específica | MAME usa outra tabela de níveis | OBSERVATION de implementação MAME; não é medição física independente nem critério suficiente para separar comportamento digital |
 | PSG | Documentação de VDP descreve PSG SN76489 integrado | Documentação de VDP descreve PSG SN76489 integrado | Sem diferença funcional comprovada nesta auditoria; manter UNKNOWN para revisão elétrica/analógica por placa |
@@ -34,7 +34,7 @@ Cada caso deve executar em unidades/fixtures identificadas por part number real.
 | HP2-ID-01 | Identidade | Registrar nome comercial, board part/revision, VDP part number e fonte/foto | Matriz modelo comercial × part number, com exceções explícitas | NOT RUN |
 | HP2-RES-01 | Mode 4 / resolução | Programar combinações M1/M2/M3 do Mode 4 e capturar área ativa, linhas, VCounter e frame boundary | 192/224/240 e combinações inválidas; repetir NTSC/PAL | Documentado; execução NOT RUN |
 | HP2-LEG-01 | Compatibilidade TMS9918 | Executar combinações legadas de bits de modo e observar endereços VRAM gerados/valores lidos | Diferenças por combinação, endereço e sequência de acesso | Documentado em nível geral; detalhe por caso NOT RUN |
-| HP2-SPR-01 | Sprite zoom | Popular entradas 1–8 do buffer com padrões diferentes; testar zoom H e V separadamente e em conjunto | Quais índices recebem cada transformação e em que linha/frame | Documentado; execução NOT RUN |
+| HP2-SPR-01 | Sprite zoom | Testar N=0..8 entradas Y-intersecting; variar SAT index vs X order, entradas visíveis/offscreen-X/offscreen-Y/transparente, 8x8/8x16 e zoom on/off; comparar explicitamente as hipóteses first-four e first-(N-4) | Pixels por índice SAT e eixo de zoom; registrar raw output e configuração de referência | 315-5124: UNKNOWN/BLOCKED por conflito documental; 315-5246: all-eight documentado; SUN V2 NOT RUN |
 | HP2-PORT-01 | Portas VDP | Testar escrita de primeiro/segundo byte no control port, escrita/leitura data port, read buffer e address register | Estado do command latch, endereço, code e buffer após cada operação | UNKNOWN para diferenças 5124/5246; não adotar alegações de fórum como fato |
 | HP2-IRQ-01 | IRQ/status | Varredura de leitura CPU em torno de VINT/HINT, leitura/limpeza de status e transições de frame/linha | Primeiro valor/flag/IRQ observável pela CPU; timestamp do evento e do sample separados | UNKNOWN por revisão |
 | HP2-RASTER-01 | HBlank/raster writes | Escrever R0–R7, R8/R9, VRAM e CRAM em diferentes pontos da linha | Prefixo/sufixo do frame, estado de registradores e primeiro pixel afetado | UNKNOWN para 315-5246; não importar boundaries 315-5124 |
@@ -86,4 +86,4 @@ Uma diferença pode virar especialização de perfil somente se:
 - MAME 315_5124 reference: https://github.com/mamedev/mame/blob/master/src/devices/video/315_5124.cpp — implementação comparativa; não é medição física.
 - SUN V2: docs/architecture/VDP_OBSERVABLE_BOUNDARIES.md e docs/architecture/SMS_VDP_TEST_REPRODUCTION.md — limites internos e gate NOT RUN / BLOCKED.
 
-**Conclusão:** HP-2 estabelece diferenças documentais suficientes para criar testes separados de resolução, modo legado e sprite zoom. HBlank/raster timing, IRQs, counters, portas, PSG e diferenças físicas por revisão permanecem em aberto. Nenhuma diferença ainda autoriza alteração temporal no SUN V2.
+**Conclusão:** HP-2 estabelece diferenças documentais suficientes para criar testes separados de resolução, modo legado e sprite zoom. A seleção horizontal de zoom do 315-5124 permanece UNKNOWN/BLOCKED: a página atual SMS Power descreve first-(N-4), enquanto a documentação de Charles MacDonald/discussão técnica associada descreve first-four; MAME implementa first-four, mas é somente uma observação de implementação. Não alterar o runtime nem remover `BlockUnresolved` até resolver essa divergência por referências fixadas e teste discriminante reproduzível. HBlank/raster timing, IRQs, counters, portas, PSG e diferenças físicas por revisão permanecem em aberto. Nenhuma diferença ainda autoriza alteração temporal no SUN V2.
