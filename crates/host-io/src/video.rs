@@ -33,9 +33,15 @@ impl fmt::Display for VideoOutputError {
                 write!(f, "invalid RGBA8 frame length: expected {expected}, got {actual}"),
             Self::InvalidReadbackLength { expected, actual } =>
                 write!(f, "invalid padded readback length: expected {expected}, got {actual}"),
-            Self::Adapter(message) => write!(f, "WGPU adapter initialization failed: {message}"),
-            Self::Device(message) => write!(f, "WGPU device initialization failed: {message}"),
-            Self::Readback(message) => write!(f, "WGPU frame readback failed: {message}"),
+            Self::Adapter(message) => {
+                write!(f, "WGPU adapter initialization failed: {message}")
+            }
+            Self::Device(message) => {
+                write!(f, "WGPU device initialization failed: {message}")
+            }
+            Self::Readback(message) => {
+                write!(f, "WGPU frame readback failed: {message}")
+            }
         }
     }
 }
