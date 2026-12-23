@@ -197,3 +197,16 @@ PR #2005 também acrescenta EX DE,HL e LD SP,HL; o fixture de cobertura foi ampl
 **IMPLEMENTAÇÃO CANDIDATA — validação CI do PR #2008 pendente:** `Z80::set_interrupt_lines(int_active, nmi_active)` atualiza os níveis lógicos e faz latch sticky em `nmi_edge_pending` na transição inativo→ativo de NMI. Manter NMI ativo não cria nova borda; liberar rearma o detector sem limpar a pendência já latched. INT permanece apenas como nível. Snapshot/restore preserva linha e latch. A API não avança tempo e deve ser chamada pelo coordenador na fronteira causal CHRONOS correspondente; a pendência fica sticky até uma futura aceitação NMI.
 
 **Limites:** isso implementa somente captura de entrada, não amostragem/aceitação, prioridade NMI, saída de HALT, acknowledge, push de PC, vetor 0066h, IFF1, nem duração de entrada. Sem integração com Pause/VDP/CHRONOS; gameplay permanece BLOCKED. A temporização da entrada NMI continua UNKNOWN.
+
+
+## 12. DAA — ajuste decimal do acumulador (PR #2009)
+
+**FACT — referência:** ZiLOG UM008011-0816, seção DAA (pp. 173–174), define o opcode `0x27`, um M-cycle de quatro T-states, e a correção decimal para ADD/ADC/INC e SUB/SBC/DEC/NEG. A escolha da correção usa A e os flags prévios H/N/C; S/Z/PV são derivados do resultado, N é preservado e H/C seguem a tabela da instrução. Exemplo publicado: 15 + 27 produz `0x3C` antes de DAA e `0x42` depois.
+
+**OBSERVATION — implementação candidata:** `alu8::decimal_adjust` seleciona `0x06`/ `0x60` conforme A/H/N/C, soma ou subtrai sem overflow de debug, deriva H da transição do bit 4 e calcula paridade do resultado. O dispatch base `0x27` conclui no boundary do M1; não cria T-state interno nem estado de snapshot.
+
+**UNKNOWN preservado:** F3/F5 são mantidos como bits não especificados pelo perfil atual; não são derivados do resultado. Não se declara comportamento universal de silício para esses bits.
+
+**Validação:** testes candidatos cobrem o vetor oficial de adição, subtração BCD, ajuste superior com carry, subtração com carry, boundary M1 e preservação dos demais registradores/estado. O fixture executável agora classifica `0x27` como implementado; contagens finais só devem ser registradas após execução no HEAD final da PR. CI e revisão ainda pendentes neste aditivo.
+
+**Limites:** não adiciona evidência de gameplay, CHRONOS composto, hardware SMS ou timing além do M1 de quatro T-states já concedido serialmente pelo CHRONOS. Nenhum clock é avançado pelo Z80.
