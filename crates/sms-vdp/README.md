@@ -18,7 +18,7 @@ SMS1 VDP device-state core for SUN V2. Instances and local snapshots carry an ex
 
 ## Implemented pure rendering
 
-- Pure Mode 4 register-selection decoding by part number using the documented raw mapping R0.2=M4, R0.1=M3, R1.4=M1 and R1.3=M2. The decoder distinguishes SMS1 192-line/invalid-text combinations from the SMS2 224/240 selectors; it does not enable 315-5246 construction or rendering. Evidence is the published SMS Power VDP register map and per-part mode matrix, not a hardware measurement ([VDP Registers](https://www.smspower.org/Development/VDPRegisters), [Modes](https://www.smspower.org/Development/Modes), [SMS1/SMS2 VDPs](https://www.smspower.org/Development/SMS1SMS2VDPs)).
+- Pure Mode 4 register-selection decoding by part number using the documented raw mapping R0.2=M4, R0.1=M3, R1.4=M1 and R1.3=M2. The decoder distinguishes SMS1 192-line/invalid-text combinations from the SMS2 224/240 selectors; it does not enable 315-5246 construction or rendering. The sources conflict on R0.1/M3=0 for Mode 4: the register reference recommends M3=1, while the mode matrix lists M3=0 combinations. The 315-5124 renderer therefore blocks M3=0 with `BlockUnresolved` pending physical evidence. Evidence is the published SMS Power VDP register map and per-part mode matrix, not a hardware measurement ([VDP Registers](https://www.smspower.org/Development/VDPRegisters), [Modes](https://www.smspower.org/Development/Modes), [SMS1/SMS2 VDPs](https://www.smspower.org/Development/SMS1SMS2VDPs)).
 - SMS1 Mode 4 background scanline rendering for 192-line mode.
 - SMS1 Mode 4 sprite scanline evaluation, including 8x16 sprites, line capacity, collision and overflow observations.
 - Background/sprite priority composition into one 256-pixel scanline.

@@ -25,8 +25,10 @@ pub(crate) enum VdpMode4Selection {
 ///
 /// For 315-5124, M1=1 combinations are invalid text mode. For 315-5246,
 /// M2=1, M1=1, M3=0 selects 224 lines; M2=1, M1=0, M3=1 selects 240 lines;
-/// selecting both height bits together returns to 192 lines. This is only
-/// mode decoding: 315-5246 construction and rendering remain independently gated.
+/// M2=M1=M3=1 returns to 192 lines. The register reference also recommends
+/// M3=1 for Mode 4, while the mode matrix lists M3=0 combinations. Therefore
+/// the SMS1 renderer blocks M3=0 with BlockUnresolved pending physical evidence.
+/// This is only mode decoding: 315-5246 construction/rendering remain gated.
 pub(crate) fn mode4_selection(part_number: VdpPartNumber, r0: u8, r1: u8) -> VdpMode4Selection {
     if r0 & 0x04 == 0 {
         return VdpMode4Selection::NotMode4;
