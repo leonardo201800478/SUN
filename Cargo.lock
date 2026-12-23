@@ -4059,6 +4059,14 @@ name = "sun-device-contracts"
 version = "0.1.0"
 
 [[package]]
+name = "sun-host-wgpu"
+version = "0.1.0"
+dependencies = [
+ "pollster",
+ "wgpu",
+]
+
+[[package]]
 name = "sun-observability"
 version = "0.1.0"
 
