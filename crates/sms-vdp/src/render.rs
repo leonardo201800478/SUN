@@ -95,11 +95,14 @@ impl SmsVdp {
     /// only 192-line Mode 4. 224/240-line modes belong to later VDP variants and
     /// remain unresolved here. The renderer does not infer when R9 becomes active.
     ///
-    /// When the left-column mask is disabled, the leading fine-scroll pixels
-    /// use the SMS1 tile-$100 palette selector (plane 1, pixel 4), including the
-    /// low three bits of the caller-supplied latched vertical scroll and the R3
-    /// plane-address mask. This models functional pixel selection only; it does
-    /// not claim a dot-accurate fetch phase or bus-arbitration behavior.
+    /// The background layer is calculated independently of R0 bit 5. The
+    /// complete scanline renderer applies that hardware mask only after sprite
+    /// composition, so sprite evaluation and layer priority remain observable.
+    /// Leading fine-scroll pixels use the SMS1 tile-$100 palette selector
+    /// (plane 1, pixel 4), including the low three bits of the caller-supplied
+    /// latched vertical scroll and the R3 plane-address mask. This models
+    /// functional pixel selection only; it does not claim a dot-accurate fetch
+    /// phase or bus-arbitration behavior.
     ///
     /// This is a stable-state pixel calculation, not a raster scheduler. It
     /// does not model mid-scanline register/CRAM writes, sprite composition,
@@ -154,7 +157,6 @@ impl SmsVdp {
             return Ok(output);
         }
 
-        let left_column_blank = r0 & 0x20 != 0;
         let horizontal_scroll = if r0 & 0x40 != 0 && scanline < 16 {
             0
         } else {
@@ -164,9 +166,7 @@ impl SmsVdp {
         let pattern_mask_low_planes = (u16::from(self.registers[3]) << 6) | 0x003F;
         let pattern_mask_high_planes = (u16::from(self.registers[4] & 0x07) << 11) | 0x07FF;
         let fine_scroll_leading_pixels = u16::from(horizontal_scroll & 0x07);
-        let fine_scroll_leading_palette_base = if !left_column_blank
-            && fine_scroll_leading_pixels != 0
-        {
+        let fine_scroll_leading_palette_base = if fine_scroll_leading_pixels != 0 {
             // SMS1 selects BG color 0 for the leading fine-scroll pixels
             // from plane 1, pixel 4 of tile $100. The source row includes
             // the low three bits of the latched vertical scroll.
@@ -188,10 +188,7 @@ impl SmsVdp {
         // the same six bytes again for every pixel in that tile.
         let mut cached_tile: Option<(u16, u16, u64)> = None;
         for x in 0..VDP_SCANLINE_WIDTH {
-            if left_column_blank && x < 8 {
-                continue;
-            }
-            if !left_column_blank && (x as u16) < fine_scroll_leading_pixels {
+            if (x as u16) < fine_scroll_leading_pixels {
                 output.palette_indices[x] = fine_scroll_leading_palette_base;
                 output.priority[x] = false;
                 output.backdrop[x] = false;
@@ -460,7 +457,7 @@ mod tests {
     }
 
     #[test]
-    fn blanks_left_column_and_uses_backdrop_palette_bank() {
+    fn background_layer_remains_unmasked_under_r0_bit5() {
         let mut state = initial_state();
         state.registers[0] |= 0x20;
         state.registers[7] = 0x0B;
@@ -470,10 +467,10 @@ mod tests {
         let line = render(state, 0, 0);
 
         for x in 0..8 {
-            assert_eq!(line.palette_indices[x], 27);
-            assert!(line.backdrop[x]);
+            assert_eq!(line.palette_indices[x], 1);
+            assert!(!line.backdrop[x]);
         }
-        assert_eq!(line.palette_indices[8], 1);
+        assert_eq!(line.palette_indices[8], 0);
         assert!(!line.backdrop[8]);
     }
 
@@ -493,7 +490,7 @@ mod tests {
     }
 
     #[test]
-    fn fine_scroll_leading_pixels_are_backdrop_when_left_column_is_masked() {
+    fn fine_scroll_background_layer_is_unmasked_under_r0_bit5() {
         let mut state = initial_state();
         state.registers[0] |= 0x20;
         state.registers[7] = 2;
@@ -503,10 +500,8 @@ mod tests {
 
         let line = render(state, 0, 0);
 
-        for x in 0..8 {
-            assert_eq!(line.palette_indices[x], 18);
-            assert!(line.backdrop[x]);
-        }
+        assert_eq!(line.palette_indices[0], 0);
+        assert!(!line.backdrop[0]);
         assert_eq!(line.palette_indices[8], 1);
         assert!(!line.backdrop[8]);
     }
@@ -827,7 +822,6 @@ mod tests {
             return output;
         }
 
-        let left_column_blank = r0 & 0x20 != 0;
         let horizontal_scroll = if r0 & 0x40 != 0 && scanline < 16 {
             0
         } else {
@@ -837,9 +831,7 @@ mod tests {
             u16::from(vdp.registers[2] & super::SMS1_MODE4_NAME_TABLE_BASE_MASK) << 10;
 
         let fine_scroll_leading_pixels = usize::from(horizontal_scroll & 0x07);
-        let fine_scroll_leading_palette_base = if !left_column_blank
-            && fine_scroll_leading_pixels != 0
-        {
+        let fine_scroll_leading_palette_base = if fine_scroll_leading_pixels != 0 {
             let selector_row = (scanline + u16::from(latched_vertical_scroll & 0x07) + 7) & 0x07;
             let raw_selector_address = 0x2000 + selector_row * 4 + 1;
             let selector_mask = (u16::from(vdp.registers[3]) << 6) | 0x003F;
@@ -855,10 +847,7 @@ mod tests {
         };
 
         for x in 0..VDP_SCANLINE_WIDTH {
-            if left_column_blank && x < 8 {
-                continue;
-            }
-            if !left_column_blank && x < fine_scroll_leading_pixels {
+            if x < fine_scroll_leading_pixels {
                 output.palette_indices[x] = fine_scroll_leading_palette_base;
                 output.backdrop[x] = false;
                 continue;
