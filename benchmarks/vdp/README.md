@@ -15,6 +15,7 @@ cross-sample deterministic digest check fails.
 ## Workload
 
 - 256 x 192 SMS1 Mode 4 output.
+- R0 is fixed at `$06` in both workloads: Mode 4 enabled, R0.1 set, and the left-column mask disabled; only R8/R9 vary between scenarios.
 - 64 configured 8x8 sprites, arranged as eight groups of eight.
 - Up to eight visible sprites per active scanline in each sprite band.
 - Deterministic, non-uniform background tile patterns and CRAM palette.
