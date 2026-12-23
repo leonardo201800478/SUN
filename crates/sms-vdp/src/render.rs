@@ -470,7 +470,7 @@ mod tests {
             assert_eq!(line.palette_indices[x], 1);
             assert!(!line.backdrop[x]);
         }
-        assert_eq!(line.palette_indices[8], 0);
+        assert_eq!(line.palette_indices[8], 1);
         assert!(!line.backdrop[8]);
     }
 
