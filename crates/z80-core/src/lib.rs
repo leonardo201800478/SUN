@@ -1393,8 +1393,7 @@ impl Z80 {
         self.architectural_state.interrupt_lines = Z80InterruptLines {
             int_level: int_active,
             nmi_level: nmi_active,
-            nmi_edge_pending: previous.nmi_edge_pending
-                || (!previous.nmi_level && nmi_active),
+            nmi_edge_pending: previous.nmi_edge_pending || (!previous.nmi_level && nmi_active),
         };
     }
 
@@ -9824,8 +9823,14 @@ mod tests {
             cpu.snapshot().next_transaction_id,
             snapshot_before.next_transaction_id
         );
-        assert_eq!(cpu.architectural_state().iff1, snapshot_before.architectural_state.iff1);
-        assert_eq!(cpu.architectural_state().iff2, snapshot_before.architectural_state.iff2);
+        assert_eq!(
+            cpu.architectural_state().iff1,
+            snapshot_before.architectural_state.iff1
+        );
+        assert_eq!(
+            cpu.architectural_state().iff2,
+            snapshot_before.architectural_state.iff2
+        );
         assert_eq!(
             cpu.architectural_state().ei_delay,
             snapshot_before.architectural_state.ei_delay
