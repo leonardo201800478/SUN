@@ -1981,6 +1981,20 @@ impl Z80 {
                     return Ok(());
                 }
 
+                if opcode == 0xF3 || opcode == 0xFB {
+                    // DI/EI are single-M1 instructions. ZiLOG documents both
+                    // IFF flip-flops as affected; EI additionally inhibits
+                    // maskable interrupt acceptance through the next instruction.
+                    let enabled = opcode == 0xFB;
+                    self.architectural_state.iff1 = enabled;
+                    self.architectural_state.iff2 = enabled;
+                    self.architectural_state.ei_delay = enabled;
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::InstructionBoundary { opcode };
+                    return Ok(());
+                }
+
                 if opcode == 0xCD || opcode & 0xC7 == 0xC4 {
                     let condition_taken = opcode == 0xCD
                         || jump_condition(opcode, self.architectural_state.f).unwrap_or(false);
@@ -4346,6 +4360,15 @@ impl Z80 {
         match self.execution {
             Execution::InstructionBoundary { opcode }
             | Execution::PrefixedInstructionBoundary { opcode, .. } => {
+                // EI itself leaves the one-instruction inhibit pending. The
+                // next completed instruction (base or prefixed) consumes it.
+                let is_ei = matches!(
+                    self.execution,
+                    Execution::InstructionBoundary { opcode: 0xFB }
+                );
+                if self.architectural_state.ei_delay && !is_ei {
+                    self.architectural_state.ei_delay = false;
+                }
                 self.execution = Execution::Ready;
                 Ok(opcode)
             }
