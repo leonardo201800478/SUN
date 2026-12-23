@@ -229,7 +229,6 @@ pub struct SmsVdpInitialState {
 pub struct SmsVdpSnapshotV2 {
     pub schema_version: u16,
     pub part_number: VdpPartNumber,
-    pub registers: u16,
     pub registers: [u8; REGISTER_COUNT],
     pub vram: Box<[u8; VRAM_BYTES]>,
     pub cram: [u8; CRAM_BYTES],
