@@ -98,7 +98,8 @@ fn pack_readback_rows(
     width: u32,
     height: u32,
     layout: ReadbackLayout,
-) -> Result<Vec<u8>, VideoOutputError> {
+    pixels: &mut Vec<u8>,
+) -> Result<(), VideoOutputError> {
     let expected = usize::try_from(layout.buffer_size).map_err(|_| VideoOutputError::ExtentOverflow)?;
     if mapped.len() != expected {
         return Err(VideoOutputError::InvalidReadbackLength { expected, actual: mapped.len() });
@@ -107,11 +108,14 @@ fn pack_readback_rows(
         .checked_mul(height as usize)
         .and_then(|pixels| pixels.checked_mul(BYTES_PER_PIXEL as usize))
         .ok_or(VideoOutputError::ExtentOverflow)?;
-    let mut pixels = Vec::with_capacity(packed_len);
+    pixels.clear();
+    if pixels.capacity() < packed_len {
+        pixels.reserve_exact(packed_len);
+    }
     for row in mapped.chunks_exact(layout.padded_bytes_per_row as usize) {
         pixels.extend_from_slice(&row[..layout.unpadded_bytes_per_row as usize]);
     }
-    Ok(pixels)
+    Ok(())
 }
 
 /// Owns the WGPU device and an uploadable frame texture.
@@ -124,6 +128,8 @@ pub struct WgpuVideoOutput {
     queue: wgpu::Queue,
     adapter_info: wgpu::AdapterInfo,
     texture: Option<wgpu::Texture>,
+    readback_buffer: Option<wgpu::Buffer>,
+    readback_capacity: u64,
     extent: (u32, u32),
 }
 
@@ -150,7 +156,15 @@ impl WgpuVideoOutput {
             .request_device(&wgpu::DeviceDescriptor::default())
             .await
             .map_err(|error| VideoOutputError::Device(error.to_string()))?;
-        Ok(Self { device, queue, adapter_info, texture: None, extent: (0, 0) })
+        Ok(Self {
+            device,
+            queue,
+            adapter_info,
+            texture: None,
+            readback_buffer: None,
+            readback_capacity: 0,
+            extent: (0, 0),
+        })
     }
 
     pub fn adapter_info(&self) -> &wgpu::AdapterInfo {
@@ -208,17 +222,35 @@ impl WgpuVideoOutput {
     ///
     /// This is intended for initial Slint integration and diagnostics. It is
     /// not a claim of zero-copy GPU presentation.
-    pub fn readback_rgba8(&self) -> Result<Vec<u8>, VideoOutputError> {
+    pub fn readback_rgba8(&mut self) -> Result<Vec<u8>, VideoOutputError> {
+        let mut pixels = Vec::new();
+        self.readback_rgba8_into(&mut pixels)?;
+        Ok(pixels)
+    }
+
+    /// Reuses a staging buffer and caller-owned pixel allocation when capacity
+    /// is sufficient. This remains a synchronous host/render-thread operation.
+    pub fn readback_rgba8_into(
+        &mut self,
+        pixels: &mut Vec<u8>,
+    ) -> Result<(), VideoOutputError> {
         let texture = self.texture.as_ref()
             .ok_or_else(|| VideoOutputError::Readback("no frame has been uploaded".to_owned()))?;
         let (width, height) = self.extent;
         let layout = readback_layout(width, height)?;
-        let readback = self.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("SUN frame readback buffer"),
-            size: layout.buffer_size,
-            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-            mapped_at_creation: false,
-        });
+
+        if self.readback_capacity < layout.buffer_size {
+            self.readback_buffer = Some(self.device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("SUN reusable frame readback buffer"),
+                size: layout.buffer_size,
+                usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+                mapped_at_creation: false,
+            }));
+            self.readback_capacity = layout.buffer_size;
+        }
+        let readback = self.readback_buffer.as_ref()
+            .expect("readback buffer created when capacity is insufficient");
+
         let mut encoder = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("SUN frame readback encoder"),
         });
@@ -230,7 +262,7 @@ impl WgpuVideoOutput {
                 aspect: wgpu::TextureAspect::All,
             },
             wgpu::TexelCopyBufferInfo {
-                buffer: &readback,
+                buffer: readback,
                 layout: wgpu::TexelCopyBufferLayout {
                     offset: 0,
                     bytes_per_row: Some(layout.padded_bytes_per_row),
@@ -240,7 +272,7 @@ impl WgpuVideoOutput {
             wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
         );
         let submission = self.queue.submit([encoder.finish()]);
-        let slice = readback.slice(..);
+        let slice = readback.slice(0..layout.buffer_size);
         let (sender, receiver) = mpsc::channel();
         slice.map_async(wgpu::MapMode::Read, move |result| {
             let _ = sender.send(result);
@@ -253,10 +285,10 @@ impl WgpuVideoOutput {
 
         let mapped = slice.get_mapped_range()
             .map_err(|error| VideoOutputError::Readback(error.to_string()))?;
-        let pixels = pack_readback_rows(&mapped, width, height, layout)?;
+        let result = pack_readback_rows(&mapped, width, height, layout, pixels);
         drop(mapped);
         readback.unmap();
-        Ok(pixels)
+        result
     }
 }
 
@@ -289,21 +321,21 @@ mod tests {
         let mut mapped = vec![0xEE; layout.buffer_size as usize];
         mapped[..4].copy_from_slice(&[1, 2, 3, 4]);
         mapped[256..260].copy_from_slice(&[5, 6, 7, 8]);
-        assert_eq!(
-            pack_readback_rows(&mapped, 1, 2, layout).unwrap(),
-            [1, 2, 3, 4, 5, 6, 7, 8]
-        );
+        let mut pixels = Vec::with_capacity(64);
+        pack_readback_rows(&mapped, 1, 2, layout, &mut pixels).unwrap();
+        assert_eq!(pixels, [1, 2, 3, 4, 5, 6, 7, 8]);
+        assert_eq!(pixels.capacity(), 64);
     }
 
     #[test]
     fn readback_rejects_truncated_or_oversized_mapped_data() {
         let layout = readback_layout(1, 1).unwrap();
         assert_eq!(
-            pack_readback_rows(&[0; 255], 1, 1, layout).unwrap_err(),
+            pack_readback_rows(&[0; 255], 1, 1, layout, &mut Vec::new()).unwrap_err(),
             VideoOutputError::InvalidReadbackLength { expected: 256, actual: 255 }
         );
         assert_eq!(
-            pack_readback_rows(&[0; 257], 1, 1, layout).unwrap_err(),
+            pack_readback_rows(&[0; 257], 1, 1, layout, &mut Vec::new()).unwrap_err(),
             VideoOutputError::InvalidReadbackLength { expected: 256, actual: 257 }
         );
     }
