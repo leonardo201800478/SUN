@@ -13,7 +13,7 @@ pub use architectural_state::{
     Z80InterruptMode,
 };
 
-use alu8::{Alu8Operation, apply_accumulator, decrement, increment};
+use alu8::{Alu8Operation, apply_accumulator, decimal_adjust, decrement, increment};
 use sun_bus_core::{
     BusBoundary, BusSample, CommitReceipt, TransactionKey, WaitBoundary, WaitObservation,
     WaitSource,
@@ -2020,6 +2020,17 @@ impl Z80 {
 
                 if opcode == 0xEB {
                     core::mem::swap(&mut self.registers.de, &mut self.registers.hl);
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::InstructionBoundary { opcode };
+                    return Ok(());
+                }
+
+                if opcode == 0x27 {
+                    let (accumulator, flags) =
+                        decimal_adjust(self.registers.a, self.architectural_state.f);
+                    self.registers.a = accumulator;
+                    self.architectural_state.f = flags;
                     self.registers.pc = next_pc;
                     self.registers.r = m1.refresh_after_m1;
                     self.execution = Execution::InstructionBoundary { opcode };
