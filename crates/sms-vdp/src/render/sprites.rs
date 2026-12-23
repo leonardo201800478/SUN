@@ -115,6 +115,11 @@ impl SmsVdp {
                     VdpRenderBlockReason::InvalidModeCombination,
                 ));
             }
+            VdpMode4Selection::Unresolved => {
+                return Err(VdpRenderError::BlockUnresolved(
+                    VdpRenderBlockReason::ModeSelectionUnresolved,
+                ));
+            }
         }
 
         let mut output = VdpSpriteScanline::empty();
@@ -571,19 +576,18 @@ mod tests {
     }
 
     #[test]
-    fn sms1_sprite_renderer_accepts_192_line_mode_when_r0_bit1_is_clear() {
+    fn sms1_sprite_renderer_blocks_m3_clear_pending_evidence() {
         let mut state = initial_state();
-        state.registers[0] = 0x04;
-        state.registers[1] = 0x48; // Display enabled; R1 bit 3 is ignored for SMS1 height.
+        state.registers[0] = 0x04; // M4=1, M3=0: source conflict remains unresolved.
+        state.registers[1] = 0x40;
         let vdp = SmsVdp::new(state).unwrap();
 
-        let line = vdp
-            .render_sprites_scanline(0, DisplayHeight::Lines192)
-            .unwrap();
-
-        assert_eq!(line.sprites_on_line, 0);
-        assert!(!line.overflow);
-        assert!(!line.collision);
+        assert_eq!(
+            vdp.render_sprites_scanline(0, DisplayHeight::Lines192),
+            Err(VdpRenderError::BlockUnresolved(
+                VdpRenderBlockReason::ModeSelectionUnresolved
+            ))
+        );
     }
 
     #[test]
