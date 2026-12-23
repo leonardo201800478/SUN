@@ -321,6 +321,14 @@ pub enum InternalTStatePhase {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum M1Purpose {
+    /// Normal opcode fetch; the sampled byte participates in instruction decode.
+    OpcodeFetch,
+    /// NMI acknowledge read; the sampled byte is ignored and PC is not incremented.
+    NmiAcknowledge,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum M1Prefix {
     Base,
     Ed,
@@ -410,6 +418,7 @@ pub enum MemoryWritePurpose {
         original_sp: u16,
         return_pc: u16,
         target_pc: u16,
+        is_nmi: bool,
         previous_flags: u8,
         m1_transaction_id: u64,
         refresh_after_m1: u8,
@@ -420,6 +429,7 @@ pub enum MemoryWritePurpose {
         original_sp: u16,
         return_pc: u16,
         target_pc: u16,
+        is_nmi: bool,
         previous_flags: u8,
         m1_transaction_id: u64,
         refresh_after_m1: u8,
@@ -544,6 +554,10 @@ pub enum Z80Action {
     /// A CPU-local T-state with no external bus transaction or sampled pins.
     InternalTState {
         opcode: u8,
+        phase: InternalTStatePhase,
+    },
+    /// CPU-local fifth T-state in the Z80 non-maskable interrupt response.
+    NmiInternalTState {
         phase: InternalTStatePhase,
     },
     InstructionBoundary {
@@ -826,6 +840,7 @@ pub struct M1Snapshot {
     pub phase: M1Phase,
     pub opcode: Option<u8>,
     pub prefix: M1Prefix,
+    pub purpose: M1Purpose,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -882,6 +897,9 @@ pub struct RstPreWriteSnapshot {
     pub transaction_id: u64,
     pub instruction_address: u16,
     pub opcode: u8,
+    pub return_pc: u16,
+    pub target_pc: u16,
+    pub is_nmi: bool,
     pub original_sp: u16,
     pub previous_flags: u8,
     pub refresh_after_m1: u8,
@@ -1052,6 +1070,9 @@ struct RstPreWriteState {
     transaction_id: u64,
     instruction_address: u16,
     opcode: u8,
+    return_pc: u16,
+    target_pc: u16,
+    is_nmi: bool,
     original_sp: u16,
     previous_flags: u8,
     refresh_after_m1: u8,
@@ -1063,6 +1084,9 @@ impl From<RstPreWriteState> for RstPreWriteSnapshot {
             transaction_id: value.transaction_id,
             instruction_address: value.instruction_address,
             opcode: value.opcode,
+            return_pc: value.return_pc,
+            target_pc: value.target_pc,
+            is_nmi: value.is_nmi,
             original_sp: value.original_sp,
             previous_flags: value.previous_flags,
             refresh_after_m1: value.refresh_after_m1,
@@ -1245,6 +1269,7 @@ struct M1State {
     phase: M1Phase,
     opcode: Option<u8>,
     prefix: M1Prefix,
+    purpose: M1Purpose,
 }
 
 impl From<M1State> for M1Snapshot {
@@ -1258,6 +1283,7 @@ impl From<M1State> for M1Snapshot {
             phase: value.phase,
             opcode: value.opcode,
             prefix: value.prefix,
+            purpose: value.purpose,
         }
     }
 }
@@ -1439,6 +1465,13 @@ impl Z80 {
         let refresh_after_m1 =
             (self.registers.r & 0x80) | (self.registers.r.wrapping_add(1) & 0x7F);
         let refresh_address = u16::from_be_bytes([self.registers.i, refresh_after_m1]);
+        let purpose = if self.architectural_state.interrupt_lines.nmi_edge_pending {
+            self.architectural_state.interrupt_lines.nmi_edge_pending = false;
+            self.architectural_state.iff1 = false;
+            M1Purpose::NmiAcknowledge
+        } else {
+            M1Purpose::OpcodeFetch
+        };
         self.next_transaction_id = next_transaction_id;
         self.execution = Execution::M1(M1State {
             transaction_id,
@@ -1449,6 +1482,7 @@ impl Z80 {
             phase: M1Phase::T1,
             opcode: None,
             prefix: M1Prefix::Base,
+            purpose,
         });
         Ok(transaction_id)
     }
@@ -1480,10 +1514,18 @@ impl Z80 {
                 opcode: state.opcode,
                 phase: InternalTStatePhase::T5,
             }),
-            Execution::RstPreWrite(state) => Ok(Z80Action::InternalTState {
-                opcode: state.opcode,
-                phase: InternalTStatePhase::T5,
-            }),
+            Execution::RstPreWrite(state) => {
+                if state.is_nmi {
+                    Ok(Z80Action::NmiInternalTState {
+                        phase: InternalTStatePhase::T5,
+                    })
+                } else {
+                    Ok(Z80Action::InternalTState {
+                        opcode: state.opcode,
+                        phase: InternalTStatePhase::T5,
+                    })
+                }
+            }
             Execution::DjnzTaken(state) => Ok(Z80Action::InternalTState {
                 opcode: 0x10,
                 phase: state.phase,
@@ -1597,6 +1639,24 @@ impl Z80 {
                     return Err(Z80Error::UnexpectedInput);
                 }
                 let opcode = m1.opcode.ok_or(Z80Error::InvalidSnapshot)?;
+                if m1.purpose == M1Purpose::NmiAcknowledge {
+                    if m1.prefix != M1Prefix::Base {
+                        return Err(Z80Error::InvalidSnapshot);
+                    }
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::RstPreWrite(RstPreWriteState {
+                        transaction_id: m1.transaction_id,
+                        instruction_address: m1.address,
+                        opcode: 0xFF,
+                        return_pc: self.registers.pc,
+                        target_pc: 0x0066,
+                        is_nmi: true,
+                        original_sp: self.registers.sp,
+                        previous_flags: self.architectural_state.f,
+                        refresh_after_m1: m1.refresh_after_m1,
+                    });
+                    return Ok(());
+                }
                 let next_pc = self.registers.pc.wrapping_add(1);
 
                 if m1.prefix == M1Prefix::Base && opcode == 0xCB {
@@ -1620,6 +1680,7 @@ impl Z80 {
                         phase: M1Phase::T1,
                         opcode: None,
                         prefix: M1Prefix::Cb,
+                        purpose: M1Purpose::OpcodeFetch,
                     });
                     return Ok(());
                 }
@@ -1645,6 +1706,7 @@ impl Z80 {
                         phase: M1Phase::T1,
                         opcode: None,
                         prefix: M1Prefix::Ed,
+                        purpose: M1Purpose::OpcodeFetch,
                     });
                     return Ok(());
                 }
@@ -1786,6 +1848,9 @@ impl Z80 {
                         transaction_id: m1.transaction_id,
                         instruction_address: m1.address,
                         opcode,
+                        return_pc: next_pc,
+                        target_pc: u16::from(opcode & 0x38),
+                        is_nmi: false,
                         original_sp: self.registers.sp,
                         previous_flags: self.architectural_state.f,
                         refresh_after_m1: m1.refresh_after_m1,
@@ -3643,20 +3708,38 @@ impl Z80 {
                         original_sp,
                         return_pc,
                         target_pc,
+                        is_nmi,
                         previous_flags,
                         m1_transaction_id,
                         refresh_after_m1,
                     } => {
+                        let expected_return_pc = if is_nmi {
+                            instruction_address
+                        } else {
+                            instruction_address.wrapping_add(1)
+                        };
+                        let expected_target_pc = if is_nmi {
+                            0x0066
+                        } else {
+                            u16::from(opcode & 0x38)
+                        };
+                        let opcode_valid = if is_nmi {
+                            opcode == 0xFF
+                        } else {
+                            opcode & 0xC7 == 0xC7
+                        };
                         if self.registers.sp != original_sp.wrapping_sub(1)
                             || write.address != self.registers.sp
                             || write.data != (return_pc >> 8) as u8
-                            || return_pc != instruction_address.wrapping_add(1)
-                            || target_pc != u16::from(opcode & 0x38)
+                            || !opcode_valid
+                            || return_pc != expected_return_pc
+                            || target_pc != expected_target_pc
                             || self.registers.pc != return_pc
                             || self.architectural_state.f != previous_flags
                             || self.registers.r != refresh_after_m1
                             || m1_transaction_id.checked_add(1) != Some(write.transaction_id)
                             || m1_transaction_id.checked_add(2) != Some(self.next_transaction_id)
+                            || (is_nmi && self.architectural_state.iff1)
                         {
                             return Err(Z80Error::InvalidSnapshot);
                         }
@@ -3678,6 +3761,7 @@ impl Z80 {
                                 original_sp,
                                 return_pc,
                                 target_pc,
+                                is_nmi,
                                 previous_flags,
                                 m1_transaction_id,
                                 refresh_after_m1,
@@ -3690,25 +3774,47 @@ impl Z80 {
                         original_sp,
                         return_pc,
                         target_pc,
+                        is_nmi,
                         previous_flags,
                         m1_transaction_id,
                         refresh_after_m1,
                     } => {
+                        let expected_return_pc = if is_nmi {
+                            instruction_address
+                        } else {
+                            instruction_address.wrapping_add(1)
+                        };
+                        let expected_target_pc = if is_nmi {
+                            0x0066
+                        } else {
+                            u16::from(opcode & 0x38)
+                        };
+                        let opcode_valid = if is_nmi {
+                            opcode == 0xFF
+                        } else {
+                            opcode & 0xC7 == 0xC7
+                        };
                         if self.registers.sp != original_sp.wrapping_sub(2)
                             || write.address != self.registers.sp
                             || write.data != return_pc as u8
-                            || return_pc != instruction_address.wrapping_add(1)
-                            || target_pc != u16::from(opcode & 0x38)
+                            || !opcode_valid
+                            || return_pc != expected_return_pc
+                            || target_pc != expected_target_pc
                             || self.registers.pc != return_pc
                             || self.architectural_state.f != previous_flags
                             || self.registers.r != refresh_after_m1
                             || m1_transaction_id.checked_add(2) != Some(write.transaction_id)
                             || m1_transaction_id.checked_add(3) != Some(self.next_transaction_id)
+                            || (is_nmi && self.architectural_state.iff1)
                         {
                             return Err(Z80Error::InvalidSnapshot);
                         }
                         self.registers.pc = target_pc;
-                        self.execution = Execution::InstructionBoundary { opcode };
+                        self.execution = if is_nmi {
+                            Execution::Ready
+                        } else {
+                            Execution::InstructionBoundary { opcode }
+                        };
                     }
                     MemoryWritePurpose::PushHigh {
                         instruction_address,
@@ -3835,18 +3941,36 @@ impl Z80 {
                 .transaction_id
                 .checked_add(1)
                 .ok_or(Z80Error::RequestIdExhausted)?;
+            let expected_return_pc = if state.is_nmi {
+                state.instruction_address
+            } else {
+                state.instruction_address.wrapping_add(1)
+            };
+            let expected_target_pc = if state.is_nmi {
+                0x0066
+            } else {
+                u16::from(state.opcode & 0x38)
+            };
+            let opcode_valid = if state.is_nmi {
+                state.opcode == 0xFF
+            } else {
+                state.opcode & 0xC7 == 0xC7
+            };
             if state.transaction_id.checked_add(2) != Some(self.next_transaction_id)
                 || write_transaction_id.checked_add(1) != Some(self.next_transaction_id)
-                || state.opcode & 0xC7 != 0xC7
-                || self.registers.pc != state.instruction_address.wrapping_add(1)
+                || !opcode_valid
+                || state.return_pc != expected_return_pc
+                || state.target_pc != expected_target_pc
+                || self.registers.pc != state.return_pc
                 || self.registers.sp != state.original_sp
                 || self.architectural_state.f != state.previous_flags
                 || self.registers.r != state.refresh_after_m1
+                || (state.is_nmi && self.architectural_state.iff1)
             {
                 return Err(Z80Error::InvalidSnapshot);
             }
-            let return_pc = state.instruction_address.wrapping_add(1);
-            let target_pc = u16::from(state.opcode & 0x38);
+            let return_pc = state.return_pc;
+            let target_pc = state.target_pc;
             let stack_address = state.original_sp.wrapping_sub(1);
             self.registers.sp = stack_address;
             self.execution = Execution::MemoryWrite(MemoryWriteState {
@@ -3860,6 +3984,7 @@ impl Z80 {
                     original_sp: state.original_sp,
                     return_pc,
                     target_pc,
+                    is_nmi: state.is_nmi,
                     previous_flags: state.previous_flags,
                     m1_transaction_id: state.transaction_id,
                     refresh_after_m1: state.refresh_after_m1,
@@ -4215,6 +4340,12 @@ impl Z80 {
                     }
                     M1Phase::T4 => state.opcode.is_some(),
                 };
+                let purpose_valid = match state.purpose {
+                    M1Purpose::OpcodeFetch => true,
+                    M1Purpose::NmiAcknowledge => {
+                        state.prefix == M1Prefix::Base && !snapshot.architectural_state.iff1
+                    }
+                };
                 let expected_next_transaction_id = state
                     .operand_transaction_id
                     .checked_add(1)
@@ -4230,6 +4361,7 @@ impl Z80 {
                     || state.refresh_after_m1 != expected_r
                     || state.refresh_address != expected_refresh
                     || !phase_valid
+                    || !purpose_valid
                 {
                     return Err(Z80Error::InvalidSnapshot);
                 }
@@ -4242,6 +4374,7 @@ impl Z80 {
                     phase: state.phase,
                     opcode: state.opcode,
                     prefix: state.prefix,
+                    purpose: state.purpose,
                 })
             }
             Z80ExecutionSnapshot::MemoryRead(state) => {
@@ -4676,17 +4809,35 @@ impl Z80 {
                         original_sp,
                         return_pc,
                         target_pc,
+                        is_nmi,
                         previous_flags,
                         m1_transaction_id,
                         refresh_after_m1,
                     } => {
+                        let expected_return_pc = if is_nmi {
+                            instruction_address
+                        } else {
+                            instruction_address.wrapping_add(1)
+                        };
+                        let expected_target_pc = if is_nmi {
+                            0x0066
+                        } else {
+                            u16::from(opcode & 0x38)
+                        };
+                        let opcode_valid = if is_nmi {
+                            opcode == 0xFF
+                        } else {
+                            opcode & 0xC7 == 0xC7
+                        };
                         state.data == (return_pc >> 8) as u8
-                            && return_pc == instruction_address.wrapping_add(1)
-                            && target_pc == u16::from(opcode & 0x38)
+                            && opcode_valid
+                            && return_pc == expected_return_pc
+                            && target_pc == expected_target_pc
                             && snapshot.registers.pc == return_pc
                             && snapshot.registers.sp == original_sp.wrapping_sub(1)
                             && snapshot.architectural_state.f == previous_flags
                             && snapshot.registers.r == refresh_after_m1
+                            && (!is_nmi || !snapshot.architectural_state.iff1)
                             && m1_transaction_id.checked_add(1) == Some(state.transaction_id)
                             && m1_transaction_id.checked_add(2)
                                 == Some(snapshot.next_transaction_id)
@@ -4697,17 +4848,35 @@ impl Z80 {
                         original_sp,
                         return_pc,
                         target_pc,
+                        is_nmi,
                         previous_flags,
                         m1_transaction_id,
                         refresh_after_m1,
                     } => {
+                        let expected_return_pc = if is_nmi {
+                            instruction_address
+                        } else {
+                            instruction_address.wrapping_add(1)
+                        };
+                        let expected_target_pc = if is_nmi {
+                            0x0066
+                        } else {
+                            u16::from(opcode & 0x38)
+                        };
+                        let opcode_valid = if is_nmi {
+                            opcode == 0xFF
+                        } else {
+                            opcode & 0xC7 == 0xC7
+                        };
                         state.data == return_pc as u8
-                            && return_pc == instruction_address.wrapping_add(1)
-                            && target_pc == u16::from(opcode & 0x38)
+                            && opcode_valid
+                            && return_pc == expected_return_pc
+                            && target_pc == expected_target_pc
                             && snapshot.registers.pc == return_pc
                             && snapshot.registers.sp == original_sp.wrapping_sub(2)
                             && snapshot.architectural_state.f == previous_flags
                             && snapshot.registers.r == refresh_after_m1
+                            && (!is_nmi || !snapshot.architectural_state.iff1)
                             && m1_transaction_id.checked_add(2) == Some(state.transaction_id)
                             && m1_transaction_id.checked_add(3)
                                 == Some(snapshot.next_transaction_id)
@@ -4883,12 +5052,30 @@ impl Z80 {
                 })
             }
             Z80ExecutionSnapshot::RstPreWrite(state) => {
+                let expected_return_pc = if state.is_nmi {
+                    state.instruction_address
+                } else {
+                    state.instruction_address.wrapping_add(1)
+                };
+                let expected_target_pc = if state.is_nmi {
+                    0x0066
+                } else {
+                    u16::from(state.opcode & 0x38)
+                };
+                let opcode_valid = if state.is_nmi {
+                    state.opcode == 0xFF
+                } else {
+                    state.opcode & 0xC7 == 0xC7
+                };
                 if state.transaction_id.checked_add(2) != Some(snapshot.next_transaction_id)
-                    || state.opcode & 0xC7 != 0xC7
-                    || snapshot.registers.pc != state.instruction_address.wrapping_add(1)
+                    || !opcode_valid
+                    || state.return_pc != expected_return_pc
+                    || state.target_pc != expected_target_pc
+                    || snapshot.registers.pc != state.return_pc
                     || snapshot.registers.sp != state.original_sp
                     || snapshot.architectural_state.f != state.previous_flags
                     || snapshot.registers.r != state.refresh_after_m1
+                    || (state.is_nmi && snapshot.architectural_state.iff1)
                 {
                     return Err(Z80Error::InvalidSnapshot);
                 }
@@ -4896,6 +5083,9 @@ impl Z80 {
                     transaction_id: state.transaction_id,
                     instruction_address: state.instruction_address,
                     opcode: state.opcode,
+                    return_pc: state.return_pc,
+                    target_pc: state.target_pc,
+                    is_nmi: state.is_nmi,
                     original_sp: state.original_sp,
                     previous_flags: state.previous_flags,
                     refresh_after_m1: state.refresh_after_m1,

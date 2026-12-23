@@ -158,7 +158,7 @@ impl Z80BusAdapter {
                 Some(pins.data),
                 false,
             ),
-            Z80Action::InternalTState { .. } | Z80Action::InstructionBoundary { .. } => {
+            Z80Action::InternalTState { .. } | Z80Action::NmiInternalTState { .. } | Z80Action::InstructionBoundary { .. } => {
                 return Err(AdapterError::WrongOperation);
             }
         };

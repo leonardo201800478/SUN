@@ -858,14 +858,16 @@ impl SmsMachine {
                     io_write: None,
                 }
             }
-            Z80Action::InternalTState { .. } => StepActionPlan {
-                transaction_id: None,
-                wait_required: false,
-                sample_value: None,
-                transaction_complete: false,
-                memory_write: None,
-                io_write: None,
-            },
+            Z80Action::InternalTState { .. } | Z80Action::NmiInternalTState { .. } => {
+                StepActionPlan {
+                    transaction_id: None,
+                    wait_required: false,
+                    sample_value: None,
+                    transaction_complete: false,
+                    memory_write: None,
+                    io_write: None,
+                }
+            }
             Z80Action::IoRead(_) => {
                 return Ok(MachineStepOutcome::BlockUnresolved {
                     reason: MachineStepBlockReason::IoReadDecodeUnresolved,
