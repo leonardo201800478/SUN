@@ -10,8 +10,8 @@ use sun_sms_runtime::SmsRuntimeFrame;
 use crate::MainWindow;
 
 const SMS_FRAME_WIDTH: u32 = 256;
+const SMS_CROPPED_FRAME_WIDTH: u32 = SMS_FRAME_WIDTH - 8;
 const SMS_FRAME_HEIGHT: u32 = 192;
-const SMS_FRAME_RGBA_BYTES: usize = SMS_FRAME_WIDTH as usize * SMS_FRAME_HEIGHT as usize * 4;
 
 #[derive(Default)]
 pub struct WgpuFramePresenter {
@@ -19,9 +19,20 @@ pub struct WgpuFramePresenter {
     imported_image: Option<slint::Image>,
     imported_extent: Option<(u32, u32)>,
     rgba_scratch: Vec<u8>,
+    crop_left_column: bool,
 }
 
 impl WgpuFramePresenter {
+    /// Selects presentation-only cropping of the first eight pixels per SMS line.
+    ///
+    /// The source runtime frame remains 256×192; only the uploaded host texture
+    /// changes to 248×192. This option never mutates VDP state or scanline data.
+    pub fn set_crop_left_column(&mut self, enabled: bool) {
+        self.crop_left_column = enabled;
+        self.imported_image = None;
+        self.imported_extent = None;
+    }
+
     /// Attaches to the exact device and queue used by Slint's WGPU 30 renderer.
     pub fn initialize(
         &mut self,
@@ -69,11 +80,18 @@ impl WgpuFramePresenter {
             ));
         }
 
+        let crop_offset = if self.crop_left_column { 8 } else { 0 };
+        let output_width = if self.crop_left_column {
+            SMS_CROPPED_FRAME_WIDTH
+        } else {
+            SMS_FRAME_WIDTH
+        };
         self.rgba_scratch.clear();
-        self.rgba_scratch.resize(SMS_FRAME_RGBA_BYTES, 0);
+        self.rgba_scratch
+            .resize(output_width as usize * SMS_FRAME_HEIGHT as usize * 4, 0);
         let mut offset = 0;
         for scanline in frame.scanlines() {
-            for pixel in &scanline.pixels {
+            for pixel in scanline.pixels.iter().skip(crop_offset) {
                 self.rgba_scratch[offset..offset + 4].copy_from_slice(&[
                     pixel.red,
                     pixel.green,
@@ -84,14 +102,14 @@ impl WgpuFramePresenter {
             }
         }
 
-        let rgba = Rgba8Frame::new(SMS_FRAME_WIDTH, SMS_FRAME_HEIGHT, &self.rgba_scratch)
+        let rgba = Rgba8Frame::new(output_width, SMS_FRAME_HEIGHT, &self.rgba_scratch)
             .map_err(|error| error.to_string())?;
         self.output
             .as_mut()
             .ok_or_else(|| "Slint WGPU renderer has not initialized".to_owned())?
             .upload_rgba8(rgba)
             .map_err(|error| error.to_string())?;
-        self.publish_uploaded_frame(window, (SMS_FRAME_WIDTH, SMS_FRAME_HEIGHT))
+        self.publish_uploaded_frame(window, (output_width, SMS_FRAME_HEIGHT))
     }
 
     fn publish_uploaded_frame(
