@@ -11,6 +11,7 @@ const SAT_BASE_MASK: u8 = 0x7E;
 const SAT_XY_TABLE_OFFSET: u16 = 0x80;
 const SPRITE_TERMINATOR: u8 = 0xD0;
 const SPRITE_LIMIT_PER_LINE: u8 = 8;
+const HARDWARE_SPRITE_CAPACITY: usize = SPRITE_LIMIT_PER_LINE as usize;
 const SPRITE_TABLE_CAPACITY: usize = 64;
 const SPRITE_PALETTE_BASE: u8 = 16;
 
@@ -112,6 +113,28 @@ impl SmsVdp {
         display_height: DisplayHeight,
         sprite_limit_mode: SpriteLimitMode,
     ) -> Result<VdpSpriteScanline, VdpRenderError> {
+        match sprite_limit_mode {
+            SpriteLimitMode::HardwareLimit => self
+                .render_sprites_scanline_with_capacity::<HARDWARE_SPRITE_CAPACITY>(
+                    scanline,
+                    display_height,
+                    true,
+                ),
+            SpriteLimitMode::UnlockedCompatibility => self
+                .render_sprites_scanline_with_capacity::<SPRITE_TABLE_CAPACITY>(
+                    scanline,
+                    display_height,
+                    false,
+                ),
+        }
+    }
+
+    fn render_sprites_scanline_with_capacity<const CAPACITY: usize>(
+        &self,
+        scanline: u16,
+        display_height: DisplayHeight,
+        hardware_limit: bool,
+    ) -> Result<VdpSpriteScanline, VdpRenderError> {
         if display_height != DisplayHeight::Lines192 {
             return Err(VdpRenderError::BlockUnresolved(
                 VdpRenderBlockReason::UnsupportedDisplayHeight,
@@ -169,7 +192,7 @@ impl SmsVdp {
             0
         };
 
-        let mut selected = [SelectedSprite::EMPTY; SPRITE_TABLE_CAPACITY];
+        let mut selected = [SelectedSprite::EMPTY; CAPACITY];
         for sprite_index in 0..64u8 {
             let y_address = (sat_base + u16::from(sprite_index)) & VRAM_ADDRESS_MASK;
             let y = self.vram[y_address as usize];
@@ -191,7 +214,7 @@ impl SmsVdp {
 
             if output.sprites_on_line >= SPRITE_LIMIT_PER_LINE {
                 output.overflow = true;
-                if sprite_limit_mode == SpriteLimitMode::HardwareLimit {
+                if hardware_limit {
                     break;
                 }
             }
