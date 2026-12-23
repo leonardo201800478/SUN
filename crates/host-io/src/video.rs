@@ -337,6 +337,35 @@ mod tests {
         assert_eq!(output.capacity(), 32);
     }
 
+
+    #[test]
+    #[ignore = "requires a Windows host with a Vulkan-capable physical GPU and driver"]
+    fn wgpu_vulkan_upload_readback_round_trip_and_resize_smoke() {
+        let mut output = WgpuVideoOutput::new().expect("Vulkan adapter/device should initialize");
+        assert_eq!(output.adapter_info().backend, wgpu::Backend::Vulkan);
+
+        let mut source = Vec::with_capacity(65 * 2 * 4);
+        for index in 0..(65 * 2 * 4) {
+            source.push((index as u8).wrapping_mul(37));
+        }
+        let frame = Rgba8Frame::new(65, 2, &source).unwrap();
+        output.upload_rgba8(frame).unwrap();
+
+        let mut readback = Vec::with_capacity(65 * 2 * 4);
+        output.readback_rgba8_into(&mut readback).unwrap();
+        assert_eq!(readback, source);
+        let staging_capacity = output.readback_capacity;
+        let output_pointer = readback.as_ptr();
+
+        let smaller = [0x11, 0x22, 0x33, 0xFF];
+        output.upload_rgba8(Rgba8Frame::new(1, 1, &smaller).unwrap()).unwrap();
+        output.readback_rgba8_into(&mut readback).unwrap();
+
+        assert_eq!(readback, smaller);
+        assert_eq!(output.readback_capacity, staging_capacity);
+        assert_eq!(readback.as_ptr(), output_pointer);
+    }
+
     #[test]
     fn rgba8_frame_requires_non_zero_extent_and_exact_byte_count() {
         assert_eq!(Rgba8Frame::new(0, 1, &[]).unwrap_err(), VideoOutputError::ZeroExtent);
