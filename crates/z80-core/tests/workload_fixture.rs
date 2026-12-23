@@ -890,20 +890,20 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
         // RET cc / CALL cc (fatia 2026-12-22): com F=0 da sonda, NZ/NC/PO/P são tomados
         // e Z/C/PE/M não-tomados; ambos os caminhos concluem fronteira.
         0xC0, 0xC8, 0xD0, 0xD8, 0xE0, 0xE8, 0xF0, 0xF8, 0xC4, 0xCC, 0xD4, 0xDC, 0xE4, 0xEC, 0xF4,
-        0xFC, 0xC7, 0xCF, 0xD7, 0xDF, 0xE7, 0xEF, 0xF7, 0xFF,
+        0xFC, 0xC7, 0xCF, 0xD7, 0xDF, 0xE7, 0xEF, 0xF7, 0xFF, 0x27,
     ] {
         assert!(
             implemented.contains(&opcode),
             "opcode {opcode:#04x} do workload deve ser Implemented"
         );
     }
-    for opcode in [0x76, 0xDD, 0xFD, 0xFB, 0xF3, 0xE3, 0x27] {
+    for opcode in [0x76, 0xDD, 0xFD, 0xFB, 0xF3, 0xE3] {
         assert!(
             unsupported.contains(&opcode) || other.contains(&opcode),
             "opcode {opcode:#04x} deve ser explicitamente não implementado"
         );
     }
-    // Fatia EX AF,AF' / CPL / SCF / CCF (0x08/0x2F/0x37/0x3F): M1 único,
+    // DAA (0x27): ajuste decimal do acumulador, um único M1 de 4 T-states.\n    // Fatia EX AF,AF' / CPL / SCF / CCF (0x08/0x2F/0x37/0x3F): M1 único,
     // fronteira ao final do M1, como NOP/EXX.
     for opcode in [0x08, 0x2F, 0x37, 0x3F] {
         assert!(
