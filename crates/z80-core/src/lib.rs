@@ -1769,6 +1769,25 @@ impl Z80 {
                     return Ok(());
                 }
 
+                if opcode == 0xD9 {
+                    core::mem::swap(
+                        &mut self.registers.bc,
+                        &mut self.architectural_state.alternate.bc,
+                    );
+                    core::mem::swap(
+                        &mut self.registers.de,
+                        &mut self.architectural_state.alternate.de,
+                    );
+                    core::mem::swap(
+                        &mut self.registers.hl,
+                        &mut self.architectural_state.alternate.hl,
+                    );
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::InstructionBoundary { opcode };
+                    return Ok(());
+                }
+
                 if opcode == 0xF9 {
                     self.registers.pc = next_pc;
                     self.registers.r = m1.refresh_after_m1;
@@ -11071,6 +11090,44 @@ mod tests {
             ),
             (0xCDEF, 0x0123, 0x4567)
         );
+    }
+
+    #[test]
+    fn exx_swaps_only_the_bc_de_hl_register_banks() {
+        let mut cpu = Z80::new_with_architectural_state(
+            Z80Registers {
+                bc: 0x1234,
+                de: 0x5678,
+                hl: 0x9ABC,
+                ..Z80Registers::default()
+            },
+            Z80ArchitecturalState {
+                alternate: Z80AlternateRegisters {
+                    bc: 0xCDEF,
+                    de: 0x0123,
+                    hl: 0x4567,
+                    ..Z80AlternateRegisters::default()
+                },
+                ..Z80ArchitecturalState::synthetic_zeroed()
+            },
+        );
+
+        execute_single_m1_register_instruction(&mut cpu, 0xD9);
+
+        assert_eq!(
+            (cpu.registers().bc, cpu.registers().de, cpu.registers().hl),
+            (0xCDEF, 0x0123, 0x4567)
+        );
+        assert_eq!(
+            (
+                cpu.architectural_state().alternate.bc,
+                cpu.architectural_state().alternate.de,
+                cpu.architectural_state().alternate.hl,
+            ),
+            (0x1234, 0x5678, 0x9ABC)
+        );
+        assert_eq!(cpu.registers().a, 0);
+        assert_eq!(cpu.architectural_state().f, 0);
     }
 
     #[test]
