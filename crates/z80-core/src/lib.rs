@@ -131,6 +131,52 @@ enum CbRotateShiftOperation {
     Srl,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CbBitResSetOperation {
+    Bit(u8),
+    Reset(u8),
+    Set(u8),
+}
+
+/// CB-2: BIT/RES/SET register operands only. HL-indirect forms remain unsupported.
+fn cb_bit_res_set_operation(
+    subopcode: u8,
+) -> Option<(CbBitResSetOperation, Z80Register8)> {
+    let register = Z80Register8::from_opcode_field(subopcode & 0x07)?;
+    let bit = (subopcode >> 3) & 0x07;
+    let operation = match subopcode >> 6 {
+        1 => CbBitResSetOperation::Bit(bit),
+        2 => CbBitResSetOperation::Reset(bit),
+        3 => CbBitResSetOperation::Set(bit),
+        _ => return None,
+    };
+    Some((operation, register))
+}
+
+fn apply_cb_bit_res_set(
+    operation: CbBitResSetOperation,
+    value: u8,
+    previous_flags: u8,
+) -> (u8, u8) {
+    match operation {
+        CbBitResSetOperation::Bit(bit) => {
+            let set = value & (1 << bit) != 0;
+            // S/Z/H/PV/N/C are documented; F3/F5 remain UNKNOWN and are
+            // preserved from the prior F value rather than guessed.
+            let mut flags = (previous_flags & 0x29) | 0x10;
+            if !set {
+                flags |= 0x44;
+            }
+            if bit == 7 && set {
+                flags |= 0x80;
+            }
+            (value, flags)
+        }
+        CbBitResSetOperation::Reset(bit) => (value & !(1 << bit), previous_flags),
+        CbBitResSetOperation::Set(bit) => (value | (1 << bit), previous_flags),
+    }
+}
+
 /// CB-1: documented rotate/shift operations in a register operand.
 /// Field 6 ((HL)) and the undocumented SLL group (CB 30-37) are excluded.
 fn cb_rotate_shift_operation(subopcode: u8) -> Option<(CbRotateShiftOperation, Z80Register8)> {
@@ -1729,6 +1775,23 @@ impl Z80 {
                             flags |= 0x04;
                         }
                         flags |= carry_out;
+                        self.architectural_state.f = flags;
+                        self.registers.pc = next_pc;
+                        self.registers.r = m1.refresh_after_m1;
+                        self.execution = Execution::PrefixedInstructionBoundary {
+                            prefix: M1Prefix::Cb,
+                            opcode,
+                        };
+                        return Ok(());
+                    }
+                    if let Some((operation, register)) = cb_bit_res_set_operation(opcode) {
+                        let value = self.registers.read_register8(register);
+                        let (result, flags) = apply_cb_bit_res_set(
+                            operation,
+                            value,
+                            self.architectural_state.f,
+                        );
+                        self.registers.write_register8(register, result);
                         self.architectural_state.f = flags;
                         self.registers.pc = next_pc;
                         self.registers.r = m1.refresh_after_m1;
