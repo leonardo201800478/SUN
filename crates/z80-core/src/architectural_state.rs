@@ -1,8 +1,8 @@
 //! Explicit Z80 architectural state that is not part of the currently
 //! implemented base-register subset.
 //!
-//! This module describes architectural state storage only. It does not implement
-//! interrupt acceptance or physical reset behavior.
+//! This module stores architectural state and input-edge latches. It does not
+//! implement interrupt acceptance, acknowledge cycles, or physical reset behavior.
 //! The deterministic defaults are synthetic fixture values, not a claim about
 //! physical Z80 or SMS power-on/reset contents.
 
@@ -40,11 +40,11 @@ pub struct Z80AlternateRegisters {
 /// currently accepts, acknowledges, or services an interrupt.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Z80InterruptLines {
-    /// Current active level presented to the maskable INT input.
+    /// True while the active-low physical INT input is asserted.
     pub int_level: bool,
-    /// Current active level presented to the NMI input.
+    /// True while the active-low physical NMI input is asserted.
     pub nmi_level: bool,
-    /// An NMI edge has been observed and remains pending for acceptance.
+    /// An inactive-to-active NMI transition was observed and remains pending for acceptance.
     pub nmi_edge_pending: bool,
 }
 

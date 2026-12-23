@@ -188,3 +188,12 @@ PR #2005 também acrescenta EX DE,HL e LD SP,HL; o fixture de cobertura foi ampl
 **OBSERVATION — implementação no fixture (CI pré-merge no HEAD 634c4496):** ED 45 concluiu via dois M1 e duas leituras de pilha; a matriz de sonda ED classificou 12 Implemented / 244 Unsupported / 0 OtherError. O teste interno cobre IFF2 verdadeiro e falso, preservação de IFF2/flags, SP/PC, R, snapshot/restore nas duas leituras e total de 14 T-states. Os gates aplicáveis passaram nesse HEAD e a CI pós-merge run 51308291326 concluiu SUCCESS no merge SHA 3223f410.
 
 **Limites:** RETN não implementa aceitação NMI, HALT, entrada de vetor, DI/EI funcional, nem IRQ/INT acknowledge. A matriz sintética não valida o fluxo completo Pause→NMI→RETN nem gameplay SMS. Não há alteração no CHRONOS, barramento de produção ou BlockUnresolved.
+
+
+## 11. Captura da borda NMI (entrada lógica)
+
+**FACT — contrato:** o R1/CHRONOS §5.1 separa publicação da linha, amostragem/aceitação da CPU e acknowledge; o cenário Pause exige uma borda NMI por pressionamento, sem retrigger enquanto mantido e rearmamento após liberação. O pino físico /NMI é ativo em nível baixo; a API Z80 expõe níveis lógicos ativos.
+
+**IMPLEMENTAÇÃO CANDIDATA — validação CI do PR #2008 pendente:** `Z80::set_interrupt_lines(int_active, nmi_active)` atualiza os níveis lógicos e faz latch sticky em `nmi_edge_pending` na transição inativo→ativo de NMI. Manter NMI ativo não cria nova borda; liberar rearma o detector sem limpar a pendência já latched. INT permanece apenas como nível. Snapshot/restore preserva linha e latch. A API não avança tempo e deve ser chamada pelo coordenador na fronteira causal CHRONOS correspondente; a pendência fica sticky até uma futura aceitação NMI.
+
+**Limites:** isso implementa somente captura de entrada, não amostragem/aceitação, prioridade NMI, saída de HALT, acknowledge, push de PC, vetor 0066h, IFF1, nem duração de entrada. Sem integração com Pause/VDP/CHRONOS; gameplay permanece BLOCKED. A temporização da entrada NMI continua UNKNOWN.

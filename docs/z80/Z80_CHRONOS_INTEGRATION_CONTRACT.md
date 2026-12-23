@@ -103,6 +103,8 @@ A implementação deve distinguir:
 
 A fronteira exata de cada comportamento deve vir do contrato R1 e da fonte aplicável. Se presença ou fronteira de commit do efeito de acknowledge permanecer UNKNOWN, snapshots nesse intervalo devem respeitar a limitação de snapshot não suportado; não inventar replay ou supressão.
 
+**API de captura atualmente implementada:** `Z80::set_interrupt_lines(int_active, nmi_active)` recebe níveis lógicos (true = pino físico ativo-baixo assertado), atualiza INT/NMI e latches `nmi_edge_pending` em uma transição NMI inativo→ativo. O coordenador deve publicar a mudança na fronteira causal CHRONOS. A API não faz amostragem/aceitação, não consome a pendência, não emite acknowledge e não avança tempo. A pendência permanece sticky até uma futura implementação de aceitação NMI; nenhuma limpeza/replay foi inventada.
+
 ### 5.1 Regressão integrada Road Rash — Pause/NMI não é mecanismo de progresso
 
 Road Rash SMS é um caso P0 de aceitação integrada. A V1 registrou o sintoma de animação de título sem progresso visual enquanto a música continuava, com avanço em passos após pressionamentos repetidos de Pause. A V1 também possui o contrato de entrada Pause dedicada por borda, encaminhada ao NMI do Z80 (PRs #284/#295; commit `d8c65544f7ac126e7c2ff0cac991d51de194790a`).

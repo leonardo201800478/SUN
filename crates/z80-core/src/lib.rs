@@ -1378,6 +1378,25 @@ impl Z80 {
         self.architectural_state
     }
 
+    /// Publish logical active levels for the external INT and NMI inputs.
+    ///
+    /// Callers must invoke this at the corresponding CHRONOS causal boundary.
+    /// `true` means the active-low physical input is asserted. An
+    /// inactive-to-active NMI transition latches one pending edge; holding NMI
+    /// active does not retrigger, and deassertion rearms edge detection without
+    /// clearing an already pending edge.
+    ///
+    /// This updates input state only: it does not advance time or accept,
+    /// acknowledge, or service an interrupt.
+    pub fn set_interrupt_lines(&mut self, int_active: bool, nmi_active: bool) {
+        let previous = self.architectural_state.interrupt_lines;
+        self.architectural_state.interrupt_lines = Z80InterruptLines {
+            int_level: int_active,
+            nmi_level: nmi_active,
+            nmi_edge_pending: previous.nmi_edge_pending || (!previous.nmi_level && nmi_active),
+        };
+    }
+
     /// Begin the next opcode fetch. The previous boundary must be acknowledged.
     ///
     /// Each instruction reserves two monotonic transaction IDs before any T-state
@@ -9776,6 +9795,89 @@ mod tests {
         let cpu = Z80::new_with_architectural_state(Z80Registers::default(), state);
         let restored = Z80::restore(cpu.snapshot()).unwrap();
         assert_eq!(restored.architectural_state(), state);
+    }
+
+    #[test]
+    fn interrupt_line_updates_latch_nmi_edges_without_advancing_execution() {
+        let mut cpu = Z80::new_with_architectural_state(
+            Z80Registers::default(),
+            Z80ArchitecturalState::synthetic_zeroed(),
+        );
+        cpu.begin_instruction().unwrap();
+        let action_before = cpu.next_action().unwrap();
+        let snapshot_before = cpu.snapshot();
+
+        cpu.set_interrupt_lines(false, true);
+        assert_eq!(
+            cpu.architectural_state().interrupt_lines,
+            Z80InterruptLines {
+                int_level: false,
+                nmi_level: true,
+                nmi_edge_pending: true,
+            }
+        );
+        assert_eq!(cpu.next_action(), Ok(action_before));
+        assert_eq!(cpu.registers(), snapshot_before.registers);
+        assert_eq!(cpu.snapshot().execution, snapshot_before.execution);
+        assert_eq!(
+            cpu.snapshot().next_transaction_id,
+            snapshot_before.next_transaction_id
+        );
+        assert_eq!(
+            cpu.architectural_state().iff1,
+            snapshot_before.architectural_state.iff1
+        );
+        assert_eq!(
+            cpu.architectural_state().iff2,
+            snapshot_before.architectural_state.iff2
+        );
+        assert_eq!(
+            cpu.architectural_state().ei_delay,
+            snapshot_before.architectural_state.ei_delay
+        );
+
+        // A held NMI level does not retrigger; INT remains level-sensitive.
+        cpu.set_interrupt_lines(true, true);
+        assert_eq!(
+            cpu.architectural_state().interrupt_lines,
+            Z80InterruptLines {
+                int_level: true,
+                nmi_level: true,
+                nmi_edge_pending: true,
+            }
+        );
+
+        // Releasing NMI rearms the edge detector but does not erase the pending latch.
+        cpu.set_interrupt_lines(false, false);
+        assert_eq!(
+            cpu.architectural_state().interrupt_lines,
+            Z80InterruptLines {
+                int_level: false,
+                nmi_level: false,
+                nmi_edge_pending: true,
+            }
+        );
+        let snapshot = cpu.snapshot();
+        let restored = Z80::restore(snapshot).unwrap();
+        assert_eq!(restored.snapshot(), snapshot);
+        assert_eq!(restored.architectural_state(), cpu.architectural_state());
+
+        // After release, a later assertion satisfies the inactive-to-active edge condition.
+        // The one-bit hardware latch remains set until a future NMI acceptance consumes it.
+        cpu.set_interrupt_lines(false, true);
+        assert!(cpu.architectural_state().interrupt_lines.nmi_edge_pending);
+    }
+
+    #[test]
+    fn already_asserted_nmi_level_does_not_synthesize_a_new_edge() {
+        let mut state = Z80ArchitecturalState::synthetic_zeroed();
+        state.interrupt_lines.nmi_level = true;
+        let mut cpu = Z80::new_with_architectural_state(Z80Registers::default(), state);
+
+        cpu.set_interrupt_lines(false, true);
+
+        assert!(cpu.architectural_state().interrupt_lines.nmi_level);
+        assert!(!cpu.architectural_state().interrupt_lines.nmi_edge_pending);
     }
 
     #[test]
