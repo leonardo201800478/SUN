@@ -4,11 +4,11 @@
 //! atomic metric updates. It never allocates, locks, logs, waits, or advances
 //! emulated time. A future mixer adapter will be the queue producer.
 
+use ringbuf::{HeapCons, HeapProd, HeapRb, traits::*};
 use std::sync::{
     Arc,
     atomic::{AtomicU64, Ordering},
 };
-use ringbuf::{HeapCons, HeapProd, HeapRb, traits::*};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct AudioMetrics {
@@ -60,9 +60,12 @@ impl AudioOutput {
             return Err("audio queue capacity must be greater than zero".to_owned());
         }
         let host = cpal::default_host();
-        let device = host.default_output_device()
+        let device = host
+            .default_output_device()
             .ok_or_else(|| "no default audio output device is available".to_owned())?;
-        let supported = device.default_output_config().map_err(|error| error.to_string())?;
+        let supported = device
+            .default_output_config()
+            .map_err(|error| error.to_string())?;
         let sample_rate = supported.sample_rate();
         let channels = supported.channels();
         let sample_format = supported.sample_format();
@@ -72,12 +75,24 @@ impl AudioOutput {
         let (producer, consumer) = ring.split();
 
         let stream = match sample_format {
-            cpal::SampleFormat::F32 => build_f32_stream(&device, config, consumer, Arc::clone(&metrics))?,
-            cpal::SampleFormat::I16 => build_i16_stream(&device, config, consumer, Arc::clone(&metrics))?,
-            cpal::SampleFormat::U16 => build_u16_stream(&device, config, consumer, Arc::clone(&metrics))?,
+            cpal::SampleFormat::F32 => {
+                build_f32_stream(&device, config, consumer, Arc::clone(&metrics))?
+            }
+            cpal::SampleFormat::I16 => {
+                build_i16_stream(&device, config, consumer, Arc::clone(&metrics))?
+            }
+            cpal::SampleFormat::U16 => {
+                build_u16_stream(&device, config, consumer, Arc::clone(&metrics))?
+            }
             other => return Err(format!("unsupported CPAL output sample format: {other:?}")),
         };
-        Ok(Self { stream, producer, metrics, sample_rate, channels })
+        Ok(Self {
+            stream,
+            producer,
+            metrics,
+            sample_rate,
+            channels,
+        })
     }
 
     pub fn play(&self) -> Result<(), String> {
@@ -103,9 +118,15 @@ impl AudioOutput {
         accepted
     }
 
-    pub fn sample_rate(&self) -> u32 { self.sample_rate }
-    pub fn channels(&self) -> u16 { self.channels }
-    pub fn metrics(&self) -> AudioMetrics { self.metrics.snapshot() }
+    pub fn sample_rate(&self) -> u32 {
+        self.sample_rate
+    }
+    pub fn channels(&self) -> u16 {
+        self.channels
+    }
+    pub fn metrics(&self) -> AudioMetrics {
+        self.metrics.snapshot()
+    }
 }
 
 #[cfg(windows)]
@@ -124,61 +145,82 @@ fn next_sample(consumer: &mut HeapCons<f32>, metrics: &SharedMetrics) -> f32 {
 
 #[cfg(windows)]
 fn build_f32_stream(
-    device: &cpal::Device, config: cpal::StreamConfig,
-    mut consumer: HeapCons<f32>, metrics: Arc<SharedMetrics>,
+    device: &cpal::Device,
+    config: cpal::StreamConfig,
+    mut consumer: HeapCons<f32>,
+    metrics: Arc<SharedMetrics>,
 ) -> Result<cpal::Stream, String> {
     use cpal::traits::DeviceTrait;
     let callback_metrics = Arc::clone(&metrics);
-    device.build_output_stream(
-        config,
-        move |output: &mut [f32], _| {
-            callback_metrics.callbacks.fetch_add(1, Ordering::Relaxed);
-            for sample in output { *sample = next_sample(&mut consumer, &callback_metrics); }
-        },
-        move |_| { metrics.stream_errors.fetch_add(1, Ordering::Relaxed); },
-        None,
-    ).map_err(|error| error.to_string())
+    device
+        .build_output_stream(
+            config,
+            move |output: &mut [f32], _| {
+                callback_metrics.callbacks.fetch_add(1, Ordering::Relaxed);
+                for sample in output {
+                    *sample = next_sample(&mut consumer, &callback_metrics);
+                }
+            },
+            move |_| {
+                metrics.stream_errors.fetch_add(1, Ordering::Relaxed);
+            },
+            None,
+        )
+        .map_err(|error| error.to_string())
 }
 
 #[cfg(windows)]
 fn build_i16_stream(
-    device: &cpal::Device, config: cpal::StreamConfig,
-    mut consumer: HeapCons<f32>, metrics: Arc<SharedMetrics>,
+    device: &cpal::Device,
+    config: cpal::StreamConfig,
+    mut consumer: HeapCons<f32>,
+    metrics: Arc<SharedMetrics>,
 ) -> Result<cpal::Stream, String> {
     use cpal::traits::DeviceTrait;
     let callback_metrics = Arc::clone(&metrics);
-    device.build_output_stream(
-        config,
-        move |output: &mut [i16], _| {
-            callback_metrics.callbacks.fetch_add(1, Ordering::Relaxed);
-            for sample in output {
-                *sample = (next_sample(&mut consumer, &callback_metrics) * i16::MAX as f32) as i16;
-            }
-        },
-        move |_| { metrics.stream_errors.fetch_add(1, Ordering::Relaxed); },
-        None,
-    ).map_err(|error| error.to_string())
+    device
+        .build_output_stream(
+            config,
+            move |output: &mut [i16], _| {
+                callback_metrics.callbacks.fetch_add(1, Ordering::Relaxed);
+                for sample in output {
+                    *sample =
+                        (next_sample(&mut consumer, &callback_metrics) * i16::MAX as f32) as i16;
+                }
+            },
+            move |_| {
+                metrics.stream_errors.fetch_add(1, Ordering::Relaxed);
+            },
+            None,
+        )
+        .map_err(|error| error.to_string())
 }
 
 #[cfg(windows)]
 fn build_u16_stream(
-    device: &cpal::Device, config: cpal::StreamConfig,
-    mut consumer: HeapCons<f32>, metrics: Arc<SharedMetrics>,
+    device: &cpal::Device,
+    config: cpal::StreamConfig,
+    mut consumer: HeapCons<f32>,
+    metrics: Arc<SharedMetrics>,
 ) -> Result<cpal::Stream, String> {
     use cpal::traits::DeviceTrait;
     let callback_metrics = Arc::clone(&metrics);
-    device.build_output_stream(
-        config,
-        move |output: &mut [u16], _| {
-            callback_metrics.callbacks.fetch_add(1, Ordering::Relaxed);
-            for sample in output {
-                let normalized = next_sample(&mut consumer, &callback_metrics);
-                *sample = ((normalized * 0.5 + 0.5) * u16::MAX as f32) as u16;
-            }
-        },
-        move |_| { metrics.stream_errors.fetch_add(1, Ordering::Relaxed); },
-        None,
-    ).map_err(|error| error.to_string())
+    device
+        .build_output_stream(
+            config,
+            move |output: &mut [u16], _| {
+                callback_metrics.callbacks.fetch_add(1, Ordering::Relaxed);
+                for sample in output {
+                    let normalized = next_sample(&mut consumer, &callback_metrics);
+                    *sample = ((normalized * 0.5 + 0.5) * u16::MAX as f32) as u16;
+                }
+            },
+            move |_| {
+                metrics.stream_errors.fetch_add(1, Ordering::Relaxed);
+            },
+            None,
+        )
+        .map_err(|error| error.to_string())
 }
 
 #[cfg(not(windows))]
@@ -187,7 +229,10 @@ pub struct AudioOutput;
 #[cfg(not(windows))]
 impl AudioOutput {
     pub fn open_default(_: usize) -> Result<Self, String> {
-        Err("CPAL host output is currently enabled only for the primary Windows x64 target".to_owned())
+        Err(
+            "CPAL host output is currently enabled only for the primary Windows x64 target"
+                .to_owned(),
+        )
     }
 }
 
@@ -197,9 +242,15 @@ mod tests {
 
     #[test]
     fn audio_metrics_default_to_zero() {
-        assert_eq!(AudioMetrics::default(), AudioMetrics {
-            callbacks: 0, samples_played: 0, underrun_samples: 0,
-            overrun_samples: 0, stream_errors: 0,
-        });
+        assert_eq!(
+            AudioMetrics::default(),
+            AudioMetrics {
+                callbacks: 0,
+                samples_played: 0,
+                underrun_samples: 0,
+                overrun_samples: 0,
+                stream_errors: 0,
+            }
+        );
     }
 }
