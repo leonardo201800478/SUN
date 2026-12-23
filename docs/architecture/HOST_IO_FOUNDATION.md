@@ -34,6 +34,7 @@
 ## WGPU readback reuse update
 
 - The host video adapter now retains a staging buffer and grows it only when a larger padded frame layout is requested.
+- RGB8-to-opaque-RGBA8 packing is available as a caller-buffer helper, so an SMS RGB scanline/frame producer can prepare the exact upload format without an intermediate per-pixel allocation.
 - `readback_rgba8_into` writes into caller-owned `Vec<u8>`, preserving its allocation when capacity is sufficient. The convenience `readback_rgba8` still allocates a new result for callers that choose the owned-return API.
 - This reduces repeated allocation but does not remove the GPU-to-CPU copy, synchronous wait, or Slint-side image upload. It is not zero-copy and is not a final presentation architecture.
 - The retained staging buffer is mapped for each readback and unmapped before reuse. GPU execution and resize behavior still require a physical-device smoke test.
