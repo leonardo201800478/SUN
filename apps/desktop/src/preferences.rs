@@ -27,7 +27,10 @@ impl Preferences {
         let Ok(contents) = fs::read_to_string(path) else {
             return Self::default();
         };
+        Self::parse(&contents)
+    }
 
+    fn parse(contents: &str) -> Self {
         let mut preferences = Self::default();
         for line in contents.lines() {
             let Some((key, value)) = line.split_once('=') else {
@@ -44,6 +47,15 @@ impl Preferences {
             }
         }
         preferences
+    }
+
+    /// Convert the desktop toggle into the SMS renderer policy.
+    pub fn sms_sprite_limit_mode(&self) -> sun_sms_runtime::SpriteLimitMode {
+        if self.sprite_limit_enabled {
+            sun_sms_runtime::SpriteLimitMode::HardwareLimit
+        } else {
+            sun_sms_runtime::SpriteLimitMode::UnlockedCompatibility
+        }
     }
 
     pub fn save(&self) -> io::Result<()> {
@@ -100,5 +112,25 @@ mod tests {
         assert_eq!(Preferences::default().graphics_mode, "vulkan");
         assert!(!Preferences::default().crop_left_column);
         assert!(Preferences::default().sprite_limit_enabled);
+        assert_eq!(
+            Preferences::default().sms_sprite_limit_mode(),
+            sun_sms_runtime::SpriteLimitMode::HardwareLimit
+        );
+    }
+
+    #[test]
+    fn loads_sms_video_preferences_and_preserves_safe_defaults() {
+        let preferences = Preferences::parse(
+            "aspect_ratio=16:9\ngraphics_mode=opengl\ncrop_left_column=true\nsprite_limit_enabled=false\n",
+        );
+
+        assert_eq!(preferences.aspect_ratio, "16:9");
+        assert_eq!(preferences.graphics_mode, "opengl");
+        assert!(preferences.crop_left_column);
+        assert!(!preferences.sprite_limit_enabled);
+        assert_eq!(
+            preferences.sms_sprite_limit_mode(),
+            sun_sms_runtime::SpriteLimitMode::UnlockedCompatibility
+        );
     }
 }
