@@ -121,11 +121,17 @@ impl WgpuFramePresenter {
     }
 
     /// Drops host-side WGPU and imported-image resources during renderer teardown.
-    pub fn reset(&mut self, window: &MainWindow) {
+    /// Releases renderer-owned resources when Slint tears down its WGPU backend.
+    pub fn reset_without_window(&mut self) {
         self.output = None;
         self.imported_image = None;
         self.imported_extent = None;
         self.rgba_scratch.clear();
+    }
+
+    /// Releases renderer resources and clears the visible frame during teardown.
+    pub fn reset(&mut self, window: &MainWindow) {
+        self.reset_without_window();
         window.set_has_frame(false);
         window.set_frame_image(slint::Image::default());
     }
