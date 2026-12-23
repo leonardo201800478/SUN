@@ -50,7 +50,7 @@ classes:
 | CB (2º byte) | 217 | 39 | 0 | 256 |
 
 ED implementado: `41 42 44 45 46 49 4A 4D 51 52 56 59 5A 5E 61 62 69 6A 72 79 7A`
-(ADC/SBC HL,rr, NEG, RETN, IM 0/1/2 e OUT (C),r).
+(ADC/SBC HL,rr, NEG, RETN/RETI, IM 0/1/2 e OUT (C),r).
 
 CB implementado: 217 subopcodes — 49 rotações/shifts de CB-1 e 168 formas
 BIT/RES/SET de CB-2, sempre com registrador B,C,D,E,H,L,A. Permanecem 39
