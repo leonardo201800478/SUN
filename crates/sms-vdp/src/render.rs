@@ -52,6 +52,7 @@ const SMS1_PLANAR_ROW_LUT: [[u64; 256]; 4] = build_planar_row_lut();
 pub enum VdpRenderBlockReason {
     Mode4NotEnabled,
     UnsupportedDisplayHeight,
+    Mode4M3ClearUnresolved,
     InvalidModeCombination,
     HorizontalScrollArtifactUnresolved,
     Sms1HorizontalSpriteZoomSelectionUnresolved,
@@ -122,7 +123,12 @@ impl SmsVdp {
         let r0 = self.registers[0];
         let r1 = self.registers[1];
         match mode4_selection(self.part_number, r0, r1) {
-            VdpMode4Selection::Mode4(DisplayHeight::Lines192) => {}
+            VdpMode4Selection::Mode4(DisplayHeight::Lines192) if r0 & 0x02 != 0 => {}
+            VdpMode4Selection::Mode4(DisplayHeight::Lines192) => {
+                return Err(VdpRenderError::BlockUnresolved(
+                    VdpRenderBlockReason::Mode4M3ClearUnresolved,
+                ));
+            }
             VdpMode4Selection::Mode4(_) => {
                 return Err(VdpRenderError::BlockUnresolved(
                     VdpRenderBlockReason::UnsupportedDisplayHeight,
@@ -584,19 +590,18 @@ mod tests {
     }
 
     #[test]
-    fn sms1_mode4_192_accepts_r0_bit1_clear_and_ignored_240_selector() {
-        for r0 in [0x04, 0x06] {
-            let mut state = initial_state();
-            state.registers[0] = r0;
-            state.registers[1] = 0x48; // Display enabled; R1 bit 3 set.
-            let vdp = SmsVdp::new(state).unwrap();
+    fn sms1_renderer_blocks_m3_clear_while_source_conflict_is_unresolved() {
+        let mut state = initial_state();
+        state.registers[0] = 0x04;
+        state.registers[1] = 0x48; // Display enabled; R1 bit 3 set.
+        let vdp = SmsVdp::new(state).unwrap();
 
-            assert!(
-                vdp.render_background_scanline(0, DisplayHeight::Lines192, 0)
-                    .is_ok(),
-                "R0={r0:#04x} should remain valid 192-line Mode 4 on 315-5124"
-            );
-        }
+        assert_eq!(
+            vdp.render_background_scanline(0, DisplayHeight::Lines192, 0),
+            Err(VdpRenderError::BlockUnresolved(
+                VdpRenderBlockReason::Mode4M3ClearUnresolved
+            ))
+        );
     }
 
     #[test]
