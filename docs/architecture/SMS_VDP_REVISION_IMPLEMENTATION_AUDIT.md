@@ -41,7 +41,7 @@ O renderer é deliberadamente SMS1 e 192 linhas. Já existem tipos genéricos Di
 - Identidade do part number do VDP.
 - Decodificação de bits de modo e resolução Mode 4.
 - Efeitos dos bits legados TMS9918 na geração de endereços.
-- Comportamento de zoom horizontal dos sprites.
+- Comportamento de zoom horizontal dos sprites: 315-5124 permanece UNKNOWN/BLOCKED por conflito entre first-four e first-(N-4); 315-5246 all-eight é documentado, mas ainda não implementado/testado no SUN.
 - Semântica de endereço/read buffer nas portas, se testes confirmarem diferença.
 - Snapshot schema e validação de compatibilidade de variante.
 - Qualquer boundary de raster, HBlank, IRQ, H/V counter ou reset somente após evidência discriminante.
@@ -58,7 +58,7 @@ Não criar um conjunto de booleans independentes (supports_224, supports_240, le
    - seleção de 224 linhas;
    - combinação de modo de 240 linhas e bloqueio/resultado regional conforme evidência;
    - tabela de combinações legadas de M1/M2/M3;
-   - zoom H/V por entrada de sprite.
+   - zoom H/V por entrada de sprite, comparando explicitamente as hipóteses concorrentes do 315-5124; manter `BlockUnresolved` se as fontes/referências fixadas não discriminarem.
 4. Separar capacidades puras do VDP de comportamento temporal coordenado pelo CHRONOS.
 5. Implementar renderer de 224 linhas apenas quando os contratos de resolução e os dados de renderização estiverem cobertos; 240 linhas permanece regionalmente condicionado.
 6. Só depois criar fixtures de máquina completa para VCounter, HCounter, IRQ, HBlank e raster writes. Não inventar offsets.
@@ -71,7 +71,7 @@ Não criar um conjunto de booleans independentes (supports_224, supports_240, le
 - Cada teste declara part number explicitamente.
 - Snapshot não pode ser restaurado silenciosamente em variante incompatível.
 - 224/240 não podem ser habilitados apenas porque DisplayHeight possui esses valores.
-- Comportamentos desconhecidos continuam BlockUnresolved/UNKNOWN.
+- Seleção horizontal de zoom do 315-5124 continua `BlockUnresolved`/UNKNOWN até resolução do issue #898; não codificar a regra first-four ou first-(N-4) por preferência de emulador.
 - Testes do crate sms-vdp, integração sms-machine e CI aplicável PASS no HEAD exato.
 - Nenhuma ROM/BIOS é adicionada ao Git.
 
