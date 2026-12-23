@@ -42,6 +42,13 @@ jobs:
         run: |
           cargo check -p sun-sms-audio-dsp --all-targets --target x86_64-pc-windows-msvc
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Upload resolved workspace lockfile after dependency resolution
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sun-sms-audio-dsp-cargo-lock
+          path: Cargo.lock
+          if-no-files-found: error
+          retention-days: 3
       - name: Test audio DSP crate
         shell: pwsh
         run: |
