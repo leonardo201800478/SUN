@@ -35,7 +35,7 @@ pub struct VdpSpriteScanline {
     pub sprite_indices: [u8; 256],
     pub collision: bool,
     pub overflow: bool,
-    /// Number of sprites selected under the active line-limit policy (1..=64).
+    /// Number of sprites selected under the active line-limit policy (0..=64).
     pub sprites_on_line: u8,
 }
 
