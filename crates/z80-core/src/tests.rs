@@ -6607,3 +6607,4 @@ fn cb_unsupported_subopcodes_fault_explicitly_after_second_m1() {
             "CB {subopcode:#04x} must fault explicitly"
         );
     }
+}
