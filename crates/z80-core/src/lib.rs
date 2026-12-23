@@ -1527,6 +1527,26 @@ impl Z80 {
                         };
                         return Ok(());
                     }
+                    if opcode == 0x44 {
+                        // NEG is A <- 0 - A. The ALU contract preserves the
+                        // architecturally undefined F3/F5 bits instead of
+                        // assigning a silicon-specific behavior.
+                        let result = apply_accumulator(
+                            Alu8Operation::Sub,
+                            0,
+                            self.architectural_state.f,
+                            self.registers.a,
+                        );
+                        self.registers.a = result.accumulator.ok_or(Z80Error::InvalidSnapshot)?;
+                        self.architectural_state.f = result.flags;
+                        self.registers.pc = next_pc;
+                        self.registers.r = m1.refresh_after_m1;
+                        self.execution = Execution::PrefixedInstructionBoundary {
+                            prefix: M1Prefix::Ed,
+                            opcode,
+                        };
+                        return Ok(());
+                    }
                     let register = match opcode {
                         0x41 => Some(Z80Register8::B),
                         0x49 => Some(Z80Register8::C),
@@ -7016,6 +7036,89 @@ mod tests {
                 Err(Z80Error::InvalidSnapshot)
             );
             assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(subopcode));
+        }
+    }
+
+    #[test]
+    fn ed_neg_updates_accumulator_and_documented_flags_without_advancing_global_time() {
+        for accumulator in 0_u8..=u8::MAX {
+            for initial_flags in [0x00_u8, 0x28, 0xD7, 0xFF] {
+                let mut cpu = Z80::new_with_architectural_state(
+                    Z80Registers {
+                        pc: 0x5000,
+                        a: accumulator,
+                        r: 0x80,
+                        ..Z80Registers::default()
+                    },
+                    Z80ArchitecturalState {
+                        f: initial_flags,
+                        iff1: true,
+                        iff2: false,
+                        ei_delay: true,
+                        ..Z80ArchitecturalState::synthetic_zeroed()
+                    },
+                );
+                let first = cpu.begin_instruction().unwrap();
+                cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+                cpu.complete_m1_tstate(wait(first, 0, WaitBoundary::T2Falling, false))
+                    .unwrap();
+                cpu.complete_m1_tstate(opcode(first, 0xED)).unwrap();
+                cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+                let Z80Action::M1(second_t1) = cpu.next_action().unwrap() else {
+                    panic!("ED prefix must request its second M1");
+                };
+                let second = second_t1.transaction_id;
+                assert_eq!(second, first + 1);
+                cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+                cpu.complete_m1_tstate(wait(second, 0, WaitBoundary::T2Falling, false))
+                    .unwrap();
+                cpu.complete_m1_tstate(opcode(second, 0x44)).unwrap();
+                let pending = cpu.snapshot();
+                assert_eq!(Z80::restore(pending).unwrap().snapshot(), pending);
+                cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+                let result = 0_u8.wrapping_sub(accumulator);
+                let mut expected_flags = initial_flags & 0x28;
+                if result & 0x80 != 0 {
+                    expected_flags |= 0x80;
+                }
+                if result == 0 {
+                    expected_flags |= 0x40;
+                }
+                if accumulator & 0x0F != 0 {
+                    expected_flags |= 0x10;
+                }
+                if accumulator == 0x80 {
+                    expected_flags |= 0x04;
+                }
+                expected_flags |= 0x02;
+                if accumulator != 0 {
+                    expected_flags |= 0x01;
+                }
+
+                assert_eq!(cpu.registers().a, result, "A={accumulator:02X}");
+                assert_eq!(
+                    cpu.architectural_state().f,
+                    expected_flags,
+                    "A={accumulator:02X}, F={initial_flags:02X}"
+                );
+                assert!(cpu.architectural_state().iff1);
+                assert!(!cpu.architectural_state().iff2);
+                assert!(cpu.architectural_state().ei_delay);
+                assert_eq!(cpu.registers().pc, 0x5002);
+                assert_eq!(cpu.registers().r, 0x82);
+                let boundary = cpu.snapshot();
+                assert_eq!(
+                    boundary.execution,
+                    Z80ExecutionSnapshot::PrefixedInstructionBoundary {
+                        prefix: M1Prefix::Ed,
+                        opcode: 0x44,
+                    }
+                );
+                assert_eq!(Z80::restore(boundary).unwrap().snapshot(), boundary);
+                assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0x44));
+            }
         }
     }
 
