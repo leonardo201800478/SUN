@@ -115,11 +115,6 @@ impl SmsVdp {
                     VdpRenderBlockReason::InvalidModeCombination,
                 ));
             }
-            VdpMode4Selection::Unresolved => {
-                return Err(VdpRenderError::BlockUnresolved(
-                    VdpRenderBlockReason::ModeSelectionUnresolved,
-                ));
-            }
         }
 
         let mut output = VdpSpriteScanline::empty();
@@ -576,18 +571,20 @@ mod tests {
     }
 
     #[test]
-    fn sms1_sprite_renderer_blocks_m3_clear_pending_evidence() {
-        let mut state = initial_state();
-        state.registers[0] = 0x04; // M4=1, M3=0: source conflict remains unresolved.
-        state.registers[1] = 0x40;
-        let vdp = SmsVdp::new(state).unwrap();
+    fn sms1_sprite_renderer_accepts_all_tms_mode_selector_combinations() {
+        for r0_selector in [0x00, 0x02] {
+            for r1_selector in [0x00, 0x08, 0x10, 0x18] {
+                let mut state = initial_state();
+                state.registers[0] = 0x04 | r0_selector;
+                state.registers[1] = 0x40 | r1_selector;
+                let vdp = SmsVdp::new(state).unwrap();
 
-        assert_eq!(
-            vdp.render_sprites_scanline(0, DisplayHeight::Lines192),
-            Err(VdpRenderError::BlockUnresolved(
-                VdpRenderBlockReason::ModeSelectionUnresolved
-            ))
-        );
+                assert!(
+                    vdp.render_sprites_scanline(0, DisplayHeight::Lines192).is_ok(),
+                    "SMS1 sprite renderer must accept R0 selector={r0_selector:#04x}, R1 selector={r1_selector:#04x}"
+                );
+            }
+        }
     }
 
     #[test]
