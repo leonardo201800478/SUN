@@ -1910,7 +1910,6 @@ fn ed_im_modes_select_mode_and_preserve_other_architectural_state() {
     }
 }
 
-
 #[test]
 fn ed_adc_sbc_hl_register_pairs_use_seven_internal_tstates_and_restore() {
     let cases = [
@@ -1936,9 +1935,21 @@ fn ed_adc_sbc_hl_register_pairs_use_seven_internal_tstates_and_restore() {
             pc: 0x4000,
             r: 0x80,
             hl: lhs,
-            bc: if pair == Z80RegisterPair::BC { rhs } else { 0x1234 },
-            de: if pair == Z80RegisterPair::DE { rhs } else { 0x2345 },
-            sp: if pair == Z80RegisterPair::SP { rhs } else { 0x3456 },
+            bc: if pair == Z80RegisterPair::BC {
+                rhs
+            } else {
+                0x1234
+            },
+            de: if pair == Z80RegisterPair::DE {
+                rhs
+            } else {
+                0x2345
+            },
+            sp: if pair == Z80RegisterPair::SP {
+                rhs
+            } else {
+                0x3456
+            },
             ..Z80Registers::default()
         };
         let mut cpu = Z80::new_with_architectural_state(
@@ -1951,7 +1962,8 @@ fn ed_adc_sbc_hl_register_pairs_use_seven_internal_tstates_and_restore() {
 
         let first_m1 = cpu.begin_instruction().unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-        cpu.complete_m1_tstate(wait(first_m1, 0, WaitBoundary::T2Falling, false)).unwrap();
+        cpu.complete_m1_tstate(wait(first_m1, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
         cpu.complete_m1_tstate(opcode(first_m1, 0xED)).unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
 
@@ -1961,8 +1973,10 @@ fn ed_adc_sbc_hl_register_pairs_use_seven_internal_tstates_and_restore() {
         let second_m1 = second_t1.transaction_id;
         assert_eq!(second_m1, first_m1 + 1);
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-        cpu.complete_m1_tstate(wait(second_m1, 0, WaitBoundary::T2Falling, false)).unwrap();
-        cpu.complete_m1_tstate(opcode(second_m1, opcode_byte)).unwrap();
+        cpu.complete_m1_tstate(wait(second_m1, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
+        cpu.complete_m1_tstate(opcode(second_m1, opcode_byte))
+            .unwrap();
         let pending_m1 = cpu.snapshot();
         assert_eq!(Z80::restore(pending_m1).unwrap().snapshot(), pending_m1);
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
@@ -1987,7 +2001,8 @@ fn ed_adc_sbc_hl_register_pairs_use_seven_internal_tstates_and_restore() {
             );
             let before = cpu.snapshot();
             assert_eq!(Z80::restore(before).unwrap().snapshot(), before);
-            cpu.complete_internal_tstate(Z80TStateInput::default()).unwrap();
+            cpu.complete_internal_tstate(Z80TStateInput::default())
+                .unwrap();
             elapsed_tstates += 1;
             if phase != InternalTStatePhase::T11 {
                 assert_eq!(cpu.registers().hl, lhs, "HL commits only on final T-state");
@@ -2009,7 +2024,9 @@ fn ed_adc_sbc_hl_register_pairs_use_seven_internal_tstates_and_restore() {
         assert_eq!(cpu.registers().r, 0x82);
         assert_eq!(
             cpu.next_action().unwrap(),
-            Z80Action::InstructionBoundary { opcode: opcode_byte }
+            Z80Action::InstructionBoundary {
+                opcode: opcode_byte
+            }
         );
         let boundary = cpu.snapshot();
         assert_eq!(Z80::restore(boundary).unwrap().snapshot(), boundary);
