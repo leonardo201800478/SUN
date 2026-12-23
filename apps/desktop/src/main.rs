@@ -170,7 +170,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         if enabled {
                             "Limite de 8 sprites por linha ativado. A preferência será usada pelo renderer SMS quando a sessão estiver conectada.".into()
                         } else {
-                            "Limite visual de 8 sprites desativado (modo de compatibilidade). O overflow físico continua sendo sinalizado; a opção será usada quando a sessão estiver conectada.".into()
+                            "Composição sem limite de 8 sprites ativada (compatibilidade). A observação de overflow por scanline permanece; a opção será usada quando a sessão estiver conectada.".into()
                         },
                     );
                 }
