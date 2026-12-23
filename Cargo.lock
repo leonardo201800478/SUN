@@ -3782,6 +3782,7 @@ dependencies = [
  "pin-weak",
  "slint-macros",
  "vtable",
+ "wgpu",
 ]
 
 [[package]]
