@@ -18,6 +18,7 @@ members = [
     "crates/sms-machine",
     "crates/sms-runtime",
     "crates/host-wgpu",
+    "crates/host-io",
     "benchmarks/temporal",
     "benchmarks/vdp",
     "apps/desktop",
