@@ -253,7 +253,7 @@ PR #2005 também acrescenta EX DE,HL e LD SP,HL; o fixture de cobertura foi ampl
 
 ## 9. Aditivo de cobertura — DI/EI (23/12/2026)
 
-**OBSERVATION — fixture atualizado:** a implementação base agora inclui DI (F3) e EI (FB) como instruções de um M1 (4 T-states). No opcode_probe_classifies_every_base_and_ed_byte, o resultado esperado após esta fatia é **214 Implemented / 42 Unsupported / 0 OtherError**. Este aditivo supersede os totais base e as células correspondentes da tabela anterior: F3 e FB passam a SIM; nenhum outro byte base é promovido por esta alteração.
+**OBSERVATION — fixture atualizado:** a implementação base agora inclui DI (F3) e EI (FB) como instruções de um M1 (4 T-states). A execução do probe no CI mediu **251 Implemented / 5 Unsupported / 0 OtherError** para a tabela base. Os cinco bytes explicitamente Unsupported são `76` (HALT), `DD` e `FD` (prefixos IX/IY ainda não implementados), `E3` (EX (SP),HL) e `ED` (prefixo; as instruções ED suportadas são classificadas na tabela ED separada). Este aditivo atualiza a expectativa do fixture; F3 e FB passam a SIM, sem promover outras instruções.
 
 **FACT — semântica ZiLOG UM008011-0816:** DI reseta IFF1 e IFF2; EI seta ambos. EI impede reconhecimento de INT durante sua execução e a instrução imediatamente seguinte. Nenhuma condição de flag é afetada. A implementação mantém ei_delay como estado arquitetural serializável: o acknowledge da fronteira de EI não consome o atraso; a fronteira da próxima instrução, base ou prefixada, consome-o. Um EI consecutivo reinicia o atraso.
 
