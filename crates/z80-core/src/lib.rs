@@ -884,6 +884,7 @@ pub enum Z80ExecutionSnapshot {
     RetCcNotTaken(RetCcNotTakenSnapshot),
     RetCcTakenPreRead(RetCcTakenPreReadSnapshot),
     InstructionBoundary { opcode: u8 },
+    PrefixedInstructionBoundary { prefix: M1Prefix, opcode: u8 },
     Fault { opcode: u8, address: u16 },
 }
 
@@ -1208,6 +1209,7 @@ enum Execution {
     RetCcNotTaken(RetCcNotTakenState),
     RetCcTakenPreRead(RetCcTakenPreReadState),
     InstructionBoundary { opcode: u8 },
+    PrefixedInstructionBoundary { prefix: M1Prefix, opcode: u8 },
     Fault { opcode: u8, address: u16 },
 }
 
@@ -1383,7 +1385,8 @@ impl Z80 {
                 opcode: state.opcode,
                 phase: InternalTStatePhase::T5,
             }),
-            Execution::InstructionBoundary { opcode } => {
+            Execution::InstructionBoundary { opcode }
+            | Execution::PrefixedInstructionBoundary { opcode, .. } => {
                 Ok(Z80Action::InstructionBoundary { opcode })
             }
             Execution::Ready => Err(Z80Error::NoInstructionActive),
@@ -1507,6 +1510,22 @@ impl Z80 {
                 }
 
                 if m1.prefix == M1Prefix::Ed {
+                    let interrupt_mode = match opcode {
+                        0x46 => Some(Z80InterruptMode::Mode0),
+                        0x56 => Some(Z80InterruptMode::Mode1),
+                        0x5E => Some(Z80InterruptMode::Mode2),
+                        _ => None,
+                    };
+                    if let Some(mode) = interrupt_mode {
+                        self.architectural_state.interrupt_mode = mode;
+                        self.registers.pc = next_pc;
+                        self.registers.r = m1.refresh_after_m1;
+                        self.execution = Execution::PrefixedInstructionBoundary {
+                            prefix: M1Prefix::Ed,
+                            opcode,
+                        };
+                        return Ok(());
+                    }
                     let register = match opcode {
                         0x41 => Some(Z80Register8::B),
                         0x49 => Some(Z80Register8::C),
@@ -3803,7 +3822,8 @@ impl Z80 {
     /// Consume the boundary after CHRONOS performs the required observation.
     pub fn acknowledge_instruction_boundary(&mut self) -> Result<u8, Z80Error> {
         match self.execution {
-            Execution::InstructionBoundary { opcode } => {
+            Execution::InstructionBoundary { opcode }
+            | Execution::PrefixedInstructionBoundary { opcode, .. } => {
                 self.execution = Execution::Ready;
                 Ok(opcode)
             }
@@ -3845,6 +3865,9 @@ impl Z80 {
             }
             Execution::InstructionBoundary { opcode } => {
                 Z80ExecutionSnapshot::InstructionBoundary { opcode }
+            }
+            Execution::PrefixedInstructionBoundary { prefix, opcode } => {
+                Z80ExecutionSnapshot::PrefixedInstructionBoundary { prefix, opcode }
             }
             Execution::Fault { opcode, address } => Z80ExecutionSnapshot::Fault { opcode, address },
         };
@@ -4755,6 +4778,14 @@ impl Z80 {
                     || alu8_indirect_hl_operation(opcode).is_some() =>
             {
                 Execution::InstructionBoundary { opcode }
+            }
+            Z80ExecutionSnapshot::PrefixedInstructionBoundary { prefix: M1Prefix::Ed, opcode }
+                if matches!(opcode, 0x46 | 0x56 | 0x5E) =>
+            {
+                Execution::PrefixedInstructionBoundary {
+                    prefix: M1Prefix::Ed,
+                    opcode,
+                }
             }
             Z80ExecutionSnapshot::Fault { opcode, address } => Execution::Fault { opcode, address },
             _ => return Err(Z80Error::InvalidSnapshot),
@@ -6906,6 +6937,59 @@ mod tests {
             0x76, // HALT
         ] {
             assert!(register_transfer_fields(opcode_byte).is_none());
+        }
+    }
+
+    #[test]
+    fn ed_im_modes_select_mode_and_preserve_other_architectural_state() {
+        for (subopcode, expected_mode) in [
+            (0x46_u8, Z80InterruptMode::Mode0),
+            (0x56_u8, Z80InterruptMode::Mode1),
+            (0x5E_u8, Z80InterruptMode::Mode2),
+        ] {
+            let mut cpu = Z80::new_with_architectural_state(
+                Z80Registers { pc: 0x4000, r: 0x80, ..Z80Registers::default() },
+                Z80ArchitecturalState {
+                    f: 0xA5,
+                    iff1: true,
+                    iff2: false,
+                    ei_delay: true,
+                    ..Z80ArchitecturalState::synthetic_zeroed()
+                },
+            );
+            let first = cpu.begin_instruction().unwrap();
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+            cpu.complete_m1_tstate(wait(first, 0, WaitBoundary::T2Falling, false)).unwrap();
+            cpu.complete_m1_tstate(opcode(first, 0xED)).unwrap();
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+            let Z80Action::M1(second_t1) = cpu.next_action().unwrap() else {
+                panic!("ED prefix must request its second M1");
+            };
+            assert_eq!(second_t1.address, 0x4001);
+            assert_eq!(second_t1.transaction_id, first + 1);
+            let second = second_t1.transaction_id;
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+            cpu.complete_m1_tstate(wait(second, 0, WaitBoundary::T2Falling, false)).unwrap();
+            cpu.complete_m1_tstate(opcode(second, subopcode)).unwrap();
+            let pending = cpu.snapshot();
+            assert_eq!(Z80::restore(pending).unwrap().snapshot(), pending);
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+            assert_eq!(cpu.architectural_state().interrupt_mode, expected_mode);
+            assert_eq!(cpu.architectural_state().f, 0xA5);
+            assert!(cpu.architectural_state().iff1);
+            assert!(!cpu.architectural_state().iff2);
+            assert!(cpu.architectural_state().ei_delay);
+            assert_eq!(cpu.registers().pc, 0x4002);
+            assert_eq!(cpu.registers().r, 0x82);
+            assert_eq!(
+                cpu.snapshot().execution,
+                Z80ExecutionSnapshot::PrefixedInstructionBoundary {
+                    prefix: M1Prefix::Ed,
+                    opcode: subopcode,
+                }
+            );
+            assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(subopcode));
         }
     }
 
