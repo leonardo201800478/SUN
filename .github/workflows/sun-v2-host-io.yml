@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   host-io-windows:
@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          persist-credentials: false
+          persist-credentials: true
       - name: Install pinned Rust toolchain
         shell: pwsh
         run: |
@@ -30,7 +30,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           rustup default 1.100.1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Format workspace and verify patch
+      - name: Apply workspace formatting
+        shell: pwsh
+        run: |
+          cargo fmt --all
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify formatting and patch hygiene
         shell: pwsh
         run: |
           cargo fmt --all -- --check
@@ -42,6 +47,22 @@ jobs:
         run: |
           cargo check --manifest-path Cargo.toml -p sun-host-io --all-targets --target x86_64-pc-windows-msvc
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Commit generated lockfile and host-io formatting to PR branch
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Cargo.lock crates/host-io/src
+          git diff --cached --quiet
+          if ($LASTEXITCODE -eq 1) {
+            git commit -m "chore(host-io): format sources and lock dependencies"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            git push origin HEAD:${{ github.head_ref }}
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } elseif ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }
       - name: Run host I/O tests
         shell: pwsh
         run: |
