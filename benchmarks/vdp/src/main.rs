@@ -279,7 +279,9 @@ fn print_result(workload: Workload, mode: OutputMode, stats: &Stats) {
 }
 
 fn main() {
-    println!("SUN V2 SMS1 VDP isolated throughput benchmark (baseline + fine-scroll, indexed/RGB8)");
+    println!(
+        "SUN V2 SMS1 VDP isolated throughput benchmark (baseline + fine-scroll, indexed/RGB8)"
+    );
     println!("scope=VDP-only audio=absent frontend=absent pacing=absent");
     println!(
         "target={}fps frames_per_sample={} warmups={} samples={} display=256x192 sprites=64 max_sprites_per_line=8 scenarios=baseline,fine-scroll-r8-7-r9-5",
