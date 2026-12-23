@@ -705,7 +705,6 @@ const fn gcd_u128(mut left: u128, mut right: u128) -> u128 {
     left
 }
 
-
 /// Configuration errors for the caller-selected post-chip analog stage.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AnalogStageError {
@@ -1233,8 +1232,7 @@ mod tests {
 
     #[test]
     fn analog_stage_is_chunk_invariant() {
-        let config = AnalogStageConfig::new(48_000, Some(35.0), Some(7_500.0), Some(0.9))
-            .unwrap();
+        let config = AnalogStageConfig::new(48_000, Some(35.0), Some(7_500.0), Some(0.9)).unwrap();
         let mut whole = SmsAnalogStage::new(config);
         let mut chunked = SmsAnalogStage::new(config);
         let input = [0.2, 0.4, -0.1, 0.7, 0.0, -0.5];
@@ -1282,5 +1280,4 @@ mod tests {
         assert_eq!(stage, before);
         assert_eq!(output, [8.0]);
     }
-
 }
