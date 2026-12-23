@@ -218,3 +218,17 @@ PR #2005 também acrescenta EX DE,HL e LD SP,HL; o fixture de cobertura foi ampl
 - Unit vectors cover BCD addition, BCD subtraction, decimal carry, subtraction carry preservation and X/Y preservation.
 - Integration test verifies one-M1 completion, PC/R progression, unrelated architectural-state preservation and snapshot round-trip.
 - Reference: ZiLOG Z80 CPU User Manual, UM008011-0816, DAA instruction description and examples, p.174: https://www.zilog.com/docs/z80/um0080.pdf
+
+
+## 10. CB-2 — BIT/RES/SET register-only
+
+**Status:** implementation and matrix tests in the stacked CB-2 PR; CI pending.
+
+- Implemented: 168 encodings — BIT/RES/SET × bits 0..7 × registers B,C,D,E,H,L,A.
+- Each operation completes after the two CB M1 fetches: 8 T-states (4+4), matching the Zilog instruction table for register forms.
+- BIT: Z is set when the tested bit is zero; H is set; N is reset; C is preserved. S and P/V are explicitly UNKNOWN in UM008011-0816; F3/F5 are not specified. The implementation preserves S/PV/F3/F5 from prior F rather than inventing values.
+- RES/SET: operand bit is cleared/set; all flags are unchanged.
+- Still unsupported: every (HL) memory form and SLL (CB 30–37). No memory bus cycles or additional timing are introduced.
+- Tests cover all 168 register encodings, all bit positions, varied flag inputs, preservation of UNKNOWN flags, and explicit rejection of HL-indirect/SLL forms.
+
+**Evidence:** ZiLOG UM008011-0816, *BIT b,r* p.243 (8 T-states; S and P/V unknown; Z/H/N/C behavior), *SET b,r* p.251 and *RES b,m* p.259 (flags unaffected): https://www.zilog.com/docs/z80/um0080.pdf
