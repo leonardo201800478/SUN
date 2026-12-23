@@ -37,3 +37,8 @@
 - `readback_rgba8_into` writes into caller-owned `Vec<u8>`, preserving its allocation when capacity is sufficient. The convenience `readback_rgba8` still allocates a new result for callers that choose the owned-return API.
 - This reduces repeated allocation but does not remove the GPU-to-CPU copy, synchronous wait, or Slint-side image upload. It is not zero-copy and is not a final presentation architecture.
 - The retained staging buffer is mapped for each readback and unmapped before reuse. GPU execution and resize behavior still require a physical-device smoke test.
+
+- An opt-in physical-device smoke test now exercises Vulkan adapter creation, a 65×2 RGBA8 upload/readback (including padded rows), resize to 1×1, and reuse of both staging and destination allocations. It is ignored by ordinary CI because hosted runners do not guarantee a physical Vulkan GPU.
+- On a Windows machine with a Vulkan-capable GPU/driver, run:
+  `cargo test -p sun-host-io --lib wgpu_vulkan_upload_readback_round_trip_and_resize_smoke -- --ignored`
+- A successful result from the ordinary hosted workflow is not a substitute for this opt-in hardware test.
