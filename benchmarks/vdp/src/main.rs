@@ -33,7 +33,6 @@ struct Workload {
     label: &'static str,
     horizontal_scroll: u8,
     vertical_scroll: u8,
-    left_column_blank: bool,
 }
 
 struct Stats {
@@ -87,7 +86,7 @@ fn percentile(sorted: &[f64], fraction: f64) -> f64 {
 
 fn make_vdp(workload: Workload) -> SmsVdp {
     let mut registers = [0; 11];
-    registers[0] = if workload.left_column_blank { 0x26 } else { 0x06 }; // SMS1 Mode 4.
+    registers[0] = 0x06; // SMS1 Mode 4, left-column mask disabled.
     registers[1] = 0x40; // Display enabled, 192-line mode, 8x8 sprites.
     registers[2] = 0xFF; // Name table at $3800.
     registers[3] = 0xFF;
@@ -302,7 +301,6 @@ fn main() {
             label: "baseline",
             horizontal_scroll: 0,
             vertical_scroll: 0,
-            left_column_blank: false,
         },
         Workload {
             label: "fine-scroll-r8-7-r9-5",
@@ -313,7 +311,15 @@ fn main() {
     ];
 
     for workload in workloads {
-        print_result(workload, OutputMode::Indexed, &measure(OutputMode::Indexed, workload));
-        print_result(workload, OutputMode::Rgb8, &measure(OutputMode::Rgb8, workload));
+        print_result(
+            workload,
+            OutputMode::Indexed,
+            &measure(OutputMode::Indexed, workload),
+        );
+        print_result(
+            workload,
+            OutputMode::Rgb8,
+            &measure(OutputMode::Rgb8, workload),
+        );
     }
 }
