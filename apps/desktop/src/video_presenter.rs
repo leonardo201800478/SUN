@@ -71,14 +71,13 @@ impl WgpuFramePresenter {
         }
 
         self.rgba_scratch.clear();
-        if self.rgba_scratch.capacity() < SMS_FRAME_RGBA_BYTES {
-            self.rgba_scratch
-                .reserve_exact(SMS_FRAME_RGBA_BYTES - self.rgba_scratch.capacity());
-        }
+        self.rgba_scratch.resize(SMS_FRAME_RGBA_BYTES, 0);
+        let mut offset = 0;
         for scanline in frame.scanlines() {
             for pixel in &scanline.pixels {
-                self.rgba_scratch
-                    .extend_from_slice(&[pixel.red, pixel.green, pixel.blue, 0xFF]);
+                self.rgba_scratch[offset..offset + 4]
+                    .copy_from_slice(&[pixel.red, pixel.green, pixel.blue, 0xFF]);
+                offset += 4;
             }
         }
 
