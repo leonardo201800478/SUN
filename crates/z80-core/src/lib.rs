@@ -13,7 +13,7 @@ pub use architectural_state::{
     Z80InterruptMode,
 };
 
-use alu8::{Alu8Operation, apply_accumulator, decrement, increment};
+use alu8::{Alu8Operation, apply_accumulator, decimal_adjust, decrement, increment};
 use sun_bus_core::{
     BusBoundary, BusSample, CommitReceipt, TransactionKey, WaitBoundary, WaitObservation,
     WaitSource,
@@ -2020,6 +2020,17 @@ impl Z80 {
 
                 if opcode == 0xEB {
                     core::mem::swap(&mut self.registers.de, &mut self.registers.hl);
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::InstructionBoundary { opcode };
+                    return Ok(());
+                }
+
+                if opcode == 0x27 {
+                    let (adjusted, flags) =
+                        decimal_adjust(self.registers.a, self.architectural_state.f);
+                    self.registers.a = adjusted;
+                    self.architectural_state.f = flags;
                     self.registers.pc = next_pc;
                     self.registers.r = m1.refresh_after_m1;
                     self.execution = Execution::InstructionBoundary { opcode };
@@ -12070,4 +12081,62 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn daa_completes_on_one_m1_and_preserves_unrelated_cpu_state() {
+        let mut cpu = Z80::new_with_architectural_state(
+            Z80Registers {
+                pc: 0xFFFE,
+                r: 0x80,
+                a: 0x3C,
+                bc: 0x1234,
+                de: 0x5678,
+                hl: 0x9ABC,
+                sp: 0xDFF0,
+                ..Z80Registers::default()
+            },
+            Z80ArchitecturalState {
+                f: 0x38,
+                iff1: true,
+                iff2: true,
+                interrupt_lines: Z80InterruptLines {
+                    int_level: true,
+                    nmi_level: false,
+                    nmi_edge_pending: true,
+                },
+                wz: None,
+                q: None,
+                q_previous: None,
+                ..Z80ArchitecturalState::synthetic_zeroed()
+            },
+        );
+
+        execute_single_m1_register_instruction(&mut cpu, 0x27);
+
+        assert_eq!(cpu.registers().a, 0x42);
+        assert_eq!(cpu.architectural_state().f, 0x3C);
+        assert_eq!(cpu.registers().pc, 0xFFFF);
+        assert_eq!(cpu.registers().r, 0x81);
+        assert_eq!(cpu.registers().bc, 0x1234);
+        assert_eq!(cpu.registers().de, 0x5678);
+        assert_eq!(cpu.registers().hl, 0x9ABC);
+        assert_eq!(cpu.registers().sp, 0xDFF0);
+        assert!(cpu.architectural_state().iff1);
+        assert!(cpu.architectural_state().iff2);
+        assert_eq!(
+            cpu.architectural_state().interrupt_lines,
+            Z80InterruptLines {
+                int_level: true,
+                nmi_level: false,
+                nmi_edge_pending: true,
+            }
+        );
+        assert_eq!(cpu.architectural_state().wz, None);
+        assert_eq!(cpu.architectural_state().q, None);
+        assert_eq!(cpu.architectural_state().q_previous, None);
+        let boundary = cpu.snapshot();
+        assert_eq!(Z80::restore(boundary).unwrap().snapshot(), boundary);
+        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0x27));
+    }
+
 }
