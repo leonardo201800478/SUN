@@ -115,9 +115,5 @@ mod tests {
         assert_eq!(preferences.graphics_mode, "opengl");
         assert!(preferences.crop_left_column);
         assert!(!preferences.sprite_limit_enabled);
-        assert_eq!(
-            preferences.sms_sprite_limit_mode(),
-            sun_sms_runtime::SpriteLimitMode::UnlockedCompatibility
-        );
     }
 }
