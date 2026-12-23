@@ -910,7 +910,7 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
             "opcode {opcode:#04x} do workload deve ser Implemented"
         );
     }
-    for opcode in [0x76, 0xDD, 0xFD, 0xE3] {
+    for opcode in [0x76, 0xDD, 0xE3, 0xED, 0xFD] {
         assert!(
             unsupported.contains(&opcode) || other.contains(&opcode),
             "opcode {opcode:#04x} deve ser explicitamente não implementado"
@@ -924,8 +924,8 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
             "opcode {opcode:#04x} deve ser Implemented"
         );
     }
-    assert_eq!(implemented.len(), 214);
-    assert_eq!(unsupported.len(), 42);
+    assert_eq!(implemented.len(), 251);
+    assert_eq!(unsupported, vec![0x76, 0xDD, 0xE3, 0xED, 0xFD]);
     assert!(other.is_empty(), "base other deve ser vazio: {other:02X?}");
 
     // Fatia EX AF,AF' / CPL / SCF / CCF (0x08/0x2F/0x37/0x3F): M1 único,
