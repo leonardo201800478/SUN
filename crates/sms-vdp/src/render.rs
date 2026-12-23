@@ -162,24 +162,24 @@ impl SmsVdp {
         let pattern_mask_low_planes = (u16::from(self.registers[3]) << 6) | 0x003F;
         let pattern_mask_high_planes = (u16::from(self.registers[4] & 0x07) << 11) | 0x07FF;
         let fine_scroll_leading_pixels = u16::from(horizontal_scroll & 0x07);
-        let fine_scroll_leading_palette_base =
-            if !left_column_blank && fine_scroll_leading_pixels != 0 {
-                // SMS1 selects BG color 0 for the leading fine-scroll pixels
-                // from plane 1, pixel 4 of tile $100. The source row includes
-                // the low three bits of the latched vertical scroll.
-                let selector_row =
-                    (scanline + u16::from(latched_vertical_scroll & 0x07) + 7) & 0x07;
-                let raw_selector_address = 0x2000 + selector_row * 4 + 1;
-                let selector_address =
-                    raw_selector_address & pattern_mask_low_planes & VRAM_ADDRESS_MASK;
-                if self.vram[selector_address as usize] & 0x08 != 0 {
-                    16
-                } else {
-                    0
-                }
+        let fine_scroll_leading_palette_base = if !left_column_blank
+            && fine_scroll_leading_pixels != 0
+        {
+            // SMS1 selects BG color 0 for the leading fine-scroll pixels
+            // from plane 1, pixel 4 of tile $100. The source row includes
+            // the low three bits of the latched vertical scroll.
+            let selector_row = (scanline + u16::from(latched_vertical_scroll & 0x07) + 7) & 0x07;
+            let raw_selector_address = 0x2000 + selector_row * 4 + 1;
+            let selector_address =
+                raw_selector_address & pattern_mask_low_planes & VRAM_ADDRESS_MASK;
+            if self.vram[selector_address as usize] & 0x08 != 0 {
+                16
             } else {
                 0
-            };
+            }
+        } else {
+            0
+        };
 
         // A tile row contributes eight adjacent output pixels. Cache its
         // name-table word and four planar pattern bytes instead of fetching
@@ -515,8 +515,7 @@ mod tests {
                 let line = render(state, 0, vertical_scroll_low);
                 for x in 0..usize::from(horizontal_scroll) {
                     assert_eq!(
-                        line.palette_indices[x],
-                        16,
+                        line.palette_indices[x], 16,
                         "R8={horizontal_scroll}, R9&7={vertical_scroll_low}, x={x}"
                     );
                     assert!(!line.priority[x]);
@@ -823,22 +822,22 @@ mod tests {
             u16::from(vdp.registers[2] & super::SMS1_MODE4_NAME_TABLE_BASE_MASK) << 10;
 
         let fine_scroll_leading_pixels = usize::from(horizontal_scroll & 0x07);
-        let fine_scroll_leading_palette_base =
-            if !left_column_blank && fine_scroll_leading_pixels != 0 {
-                let selector_row =
-                    (scanline + u16::from(latched_vertical_scroll & 0x07) + 7) & 0x07;
-                let raw_selector_address = 0x2000 + selector_row * 4 + 1;
-                let selector_mask = (u16::from(vdp.registers[3]) << 6) | 0x003F;
-                let selector_address =
-                    (raw_selector_address & selector_mask & crate::VRAM_ADDRESS_MASK) as usize;
-                if vdp.vram[selector_address] & 0x08 != 0 {
-                    16
-                } else {
-                    0
-                }
+        let fine_scroll_leading_palette_base = if !left_column_blank
+            && fine_scroll_leading_pixels != 0
+        {
+            let selector_row = (scanline + u16::from(latched_vertical_scroll & 0x07) + 7) & 0x07;
+            let raw_selector_address = 0x2000 + selector_row * 4 + 1;
+            let selector_mask = (u16::from(vdp.registers[3]) << 6) | 0x003F;
+            let selector_address =
+                (raw_selector_address & selector_mask & crate::VRAM_ADDRESS_MASK) as usize;
+            if vdp.vram[selector_address] & 0x08 != 0 {
+                16
             } else {
                 0
-            };
+            }
+        } else {
+            0
+        };
 
         for x in 0..VDP_SCANLINE_WIDTH {
             if left_column_blank && x < 8 {
