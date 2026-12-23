@@ -82,6 +82,20 @@ impl SelectedSprite {
     };
 }
 
+enum SelectedSpriteBuffer {
+    Hardware([SelectedSprite; HARDWARE_SPRITE_CAPACITY]),
+    Unlocked([SelectedSprite; SPRITE_TABLE_CAPACITY]),
+}
+
+impl SelectedSpriteBuffer {
+    fn as_mut_slice(&mut self) -> &mut [SelectedSprite] {
+        match self {
+            Self::Hardware(sprites) => sprites,
+            Self::Unlocked(sprites) => sprites,
+        }
+    }
+}
+
 impl SmsVdp {
     /// Evaluate and render the SMS1 Mode 4 sprite layer for one 192-line
     /// scanline. This is a stable-state line calculation, not a pixel-clock
@@ -112,26 +126,6 @@ impl SmsVdp {
         scanline: u16,
         display_height: DisplayHeight,
         sprite_limit_mode: SpriteLimitMode,
-    ) -> Result<VdpSpriteScanline, VdpRenderError> {
-        match sprite_limit_mode {
-            SpriteLimitMode::HardwareLimit => self
-                .render_sprites_scanline_with_capacity::<HARDWARE_SPRITE_CAPACITY, true>(
-                    scanline,
-                    display_height,
-                ),
-            SpriteLimitMode::UnlockedCompatibility => self
-                .render_sprites_scanline_with_capacity::<SPRITE_TABLE_CAPACITY, false>(
-                    scanline,
-                    display_height,
-                ),
-        }
-    }
-
-    // Monomorphized capacities keep the default 8-sprite path from initializing 64 slots.
-    fn render_sprites_scanline_with_capacity<const CAPACITY: usize, const HARDWARE_LIMIT: bool>(
-        &self,
-        scanline: u16,
-        display_height: DisplayHeight,
     ) -> Result<VdpSpriteScanline, VdpRenderError> {
         if display_height != DisplayHeight::Lines192 {
             return Err(VdpRenderError::BlockUnresolved(
@@ -190,7 +184,16 @@ impl SmsVdp {
             0
         };
 
-        let mut selected = [SelectedSprite::EMPTY; CAPACITY];
+        // Use one rendering body while initializing only the active policy's capacity.
+        let mut selected_storage = match sprite_limit_mode {
+            SpriteLimitMode::HardwareLimit => {
+                SelectedSpriteBuffer::Hardware([SelectedSprite::EMPTY; HARDWARE_SPRITE_CAPACITY])
+            }
+            SpriteLimitMode::UnlockedCompatibility => {
+                SelectedSpriteBuffer::Unlocked([SelectedSprite::EMPTY; SPRITE_TABLE_CAPACITY])
+            }
+        };
+        let selected = selected_storage.as_mut_slice();
         for sprite_index in 0..64u8 {
             let y_address = (sat_base + u16::from(sprite_index)) & VRAM_ADDRESS_MASK;
             let y = self.vram[y_address as usize];
@@ -212,7 +215,7 @@ impl SmsVdp {
 
             if output.sprites_on_line >= SPRITE_LIMIT_PER_LINE {
                 output.overflow = true;
-                if HARDWARE_LIMIT {
+                if sprite_limit_mode == SpriteLimitMode::HardwareLimit {
                     break;
                 }
             }
