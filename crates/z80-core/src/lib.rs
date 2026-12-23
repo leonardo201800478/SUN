@@ -5402,7 +5402,9 @@ impl Z80 {
             Z80ExecutionSnapshot::PrefixedInstructionBoundary {
                 prefix: M1Prefix::Cb,
                 opcode,
-            } if cb_rotate_shift_operation(opcode).is_some() => {
+            } if cb_rotate_shift_operation(opcode).is_some()
+                || cb_bit_res_set_operation(opcode).is_some() =>
+            {
                 Execution::PrefixedInstructionBoundary {
                     prefix: M1Prefix::Cb,
                     opcode,
