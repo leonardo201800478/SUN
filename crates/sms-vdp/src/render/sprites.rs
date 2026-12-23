@@ -303,6 +303,7 @@ mod tests {
     const SAT_BASE: usize = 0x3F00;
 
     fn initial_state() -> SmsVdpInitialState {
+            part_number: crate::VdpPartNumber::Sms3155124,
         let mut registers = [0; 11];
         registers[0] = 0x06;
         registers[1] = 0x40;
