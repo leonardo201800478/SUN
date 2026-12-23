@@ -1932,8 +1932,7 @@ fn ed_adc_sbc_hl_register_pairs_use_seven_internal_tstates_and_restore() {
             0x7A | 0x72 => Z80RegisterPair::SP,
             _ => unreachable!(),
         };
-        let effective_rhs = if pair == Z80RegisterPair::HL { lhs } else { rhs };
-        let mut registers = Z80Registers {
+        let registers = Z80Registers {
             pc: 0x4000,
             r: 0x80,
             hl: lhs,
@@ -1942,9 +1941,6 @@ fn ed_adc_sbc_hl_register_pairs_use_seven_internal_tstates_and_restore() {
             sp: if pair == Z80RegisterPair::SP { rhs } else { 0x3456 },
             ..Z80Registers::default()
         };
-        if pair == Z80RegisterPair::HL {
-            registers.hl = lhs;
-        }
         let mut cpu = Z80::new_with_architectural_state(
             registers,
             Z80ArchitecturalState {
