@@ -5,7 +5,7 @@
 //! status-signal methods at its chosen scanline boundary.
 
 use super::{VdpBackgroundScanline, VdpRenderBlockReason, VdpRenderError};
-use crate::{DisplayHeight, SmsVdp, VRAM_ADDRESS_MASK};
+use crate::{mode4_selection, DisplayHeight, SmsVdp, VdpMode4Selection, VRAM_ADDRESS_MASK};
 
 const SAT_BASE_MASK: u8 = 0x7E;
 const SAT_XY_TABLE_OFFSET: u16 = 0x80;
@@ -98,19 +98,19 @@ impl SmsVdp {
 
         let r0 = self.registers[0];
         let r1 = self.registers[1];
-        match super::super::mode4_selection(self.part_number, r0, r1) {
-            super::super::VdpMode4Selection::Mode4(DisplayHeight::Lines192) => {}
-            super::super::VdpMode4Selection::Mode4(_) => {
+        match mode4_selection(self.part_number, r0, r1) {
+            VdpMode4Selection::Mode4(DisplayHeight::Lines192) => {}
+            VdpMode4Selection::Mode4(_) => {
                 return Err(VdpRenderError::BlockUnresolved(
                     VdpRenderBlockReason::UnsupportedDisplayHeight,
                 ));
             }
-            super::super::VdpMode4Selection::NotMode4 => {
+            VdpMode4Selection::NotMode4 => {
                 return Err(VdpRenderError::BlockUnresolved(
                     VdpRenderBlockReason::Mode4NotEnabled,
                 ));
             }
-            super::super::VdpMode4Selection::InvalidTextMode => {
+            VdpMode4Selection::InvalidTextMode => {
                 return Err(VdpRenderError::BlockUnresolved(
                     VdpRenderBlockReason::InvalidModeCombination,
                 ));
