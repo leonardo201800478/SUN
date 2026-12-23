@@ -34,18 +34,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if wgpu30_active {
         let presenter = Rc::clone(&video_presenter);
         let weak_window = window.as_weak();
-        window.window().set_rendering_notifier(move |state, graphics_api| {
-            if let (
-                slint::RenderingState::RenderingSetup,
-                slint::GraphicsAPI::WGPU30 { device, queue, .. },
-            ) = (state, graphics_api)
-            {
-                presenter.borrow_mut().initialize(device, queue);
-                if let Some(window) = weak_window.upgrade() {
-                    window.set_graphics_backend("WGPU 30 / Vulkan".into());
+        window
+            .window()
+            .set_rendering_notifier(move |state, graphics_api| {
+                if let (
+                    slint::RenderingState::RenderingSetup,
+                    slint::GraphicsAPI::WGPU30 { device, queue, .. },
+                ) = (state, graphics_api)
+                {
+                    presenter.borrow_mut().initialize(device, queue);
+                    if let Some(window) = weak_window.upgrade() {
+                        window.set_graphics_backend("WGPU 30 / Vulkan".into());
+                    }
                 }
-            }
-        })?;
+            })?;
     }
 
     window.set_aspect_ratio(preferences.borrow().aspect_ratio.clone().into());
