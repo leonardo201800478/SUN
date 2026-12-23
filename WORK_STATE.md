@@ -2512,3 +2512,10 @@ O responsável deve confirmar G0 localmente no clone Windows, sem reset/stash fo
 - PR #1996 permanece Draft como fonte para ED ADC/SBC, RETI e DI/EI; não mesclar.
 - PR #1985 (CPAL/SDL3 host I/O) e #1981 (desktop host) estão significativamente atrás da main e exigem portagem/revisão; GUI não controla emulação nem ciclos.
 - Nenhuma ROM/BIOS foi versionada. Nenhuma PR foi mesclada sem autorização.
+
+
+## Continuidade Z80 — ED ADC/SBC HL,rr (2026-12-23)
+
+- PR #2022 CB-2 register-only validada no HEAD `a394fcf6e0d6dea209dfe0786d6c6c9b96e23dff`; revisão técnica COMMENT registrada, sem merge.
+- Nova fatia ED ADC/SBC HL,rr: oito opcodes, 15T (8T M1 + 7T internos), commit atômico de HL/F no T11 e F3/F5 preservados como UNKNOWN.
+- RETI e DI/EI permanecem fora desta fatia; CB (HL), SLL e integração VDP continuam bloqueados/pendentes.
