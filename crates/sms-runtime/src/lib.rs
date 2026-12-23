@@ -187,9 +187,7 @@ impl SmsRuntime {
                 let display_height = self
                     .raster_cursor()
                     .ok_or(SmsRuntimeLineError::Boundary(
-                        SmsRuntimeLineError::Boundary(
-                            VdpRasterDispatchError::NotConfigured,
-                        ),
+                        SmsVdpBoundaryRunError::Raster(VdpRasterDispatchError::NotConfigured),
                     ))?
                     .display_height();
                 let composed = self
