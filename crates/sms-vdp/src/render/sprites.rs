@@ -589,6 +589,32 @@ mod tests {
     }
 
     #[test]
+    fn unlocked_sprite_compatibility_handles_all_64_sat_entries() {
+        let mut state = initial_state();
+        for index in 0..64 {
+            set_sprite(&mut state, index, 0xFF, (index * 4) as u8, index as u8);
+            set_pattern_byte(&mut state, index, 0, 0, 0x80);
+        }
+        let vdp = SmsVdp::new(state).unwrap();
+
+        let line = vdp
+            .render_sprites_scanline_with_limit(
+                0,
+                DisplayHeight::Lines192,
+                SpriteLimitMode::UnlockedCompatibility,
+            )
+            .unwrap();
+
+        assert_eq!(line.sprites_on_line, 64);
+        assert!(line.overflow);
+        for index in 0..64 {
+            let x = index * 4;
+            assert!(line.opaque[x]);
+            assert_eq!(line.sprite_indices[x], index as u8);
+        }
+    }
+
+    #[test]
     fn hardware_left_column_mask_is_applied_after_composition_with_r7_backdrop() {
         let mut state = initial_state();
         state.registers[0] |= 0x20;
