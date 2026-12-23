@@ -504,11 +504,13 @@ pub struct RationalFirResampler<const TAPS: usize, const PHASES: usize> {
     coefficients: [[f32; TAPS]; PHASES],
     history: [f32; TAPS],
     history_len: usize,
-    /// Input-sample fractional position numerator for the next output.
-    next_output_offset_num: u128,
+    /// Signed distance from the current input sample to the next output time,
+    /// in units of 1 / step_den input frames.
+    next_output_offset_num: i128,
     /// Input frames per output frame = step_num / step_den.
-    step_num: u128,
-    step_den: u128,
+    step_num: i128,
+    step_den: i128,
+    has_input_sample: bool,
 }
 
 impl<const TAPS: usize, const PHASES: usize> RationalFirResampler<TAPS, PHASES> {
@@ -541,13 +543,19 @@ impl<const TAPS: usize, const PHASES: usize> RationalFirResampler<TAPS, PHASES> 
             .ok_or(ResamplerError::ArithmeticOverflow)?;
         let divisor = gcd_u128(raw_step_num, raw_step_den);
 
+        let step_num = i128::try_from(raw_step_num / divisor)
+            .map_err(|_| ResamplerError::ArithmeticOverflow)?;
+        let step_den = i128::try_from(raw_step_den / divisor)
+            .map_err(|_| ResamplerError::ArithmeticOverflow)?;
+
         Ok(Self {
             coefficients,
             history: [0.0; TAPS],
             history_len: 0,
             next_output_offset_num: 0,
-            step_num: raw_step_num / divisor,
-            step_den: raw_step_den / divisor,
+            step_num,
+            step_den,
+            has_input_sample: false,
         })
     }
 
@@ -555,9 +563,19 @@ impl<const TAPS: usize, const PHASES: usize> RationalFirResampler<TAPS, PHASES> 
     /// The query does not mutate phase or filter history.
     pub fn required_output_frames(&self, input_frames: usize) -> Result<usize, ResamplerError> {
         let mut offset = self.next_output_offset_num;
+        let mut has_input_sample = self.has_input_sample;
         let mut required = 0_usize;
+
         for _ in 0..input_frames {
-            while offset < self.step_den {
+            if has_input_sample {
+                offset = offset
+                    .checked_sub(self.step_den)
+                    .ok_or(ResamplerError::ArithmeticOverflow)?;
+            } else {
+                has_input_sample = true;
+            }
+
+            while offset <= 0 {
                 required = required
                     .checked_add(1)
                     .ok_or(ResamplerError::ArithmeticOverflow)?;
@@ -565,8 +583,8 @@ impl<const TAPS: usize, const PHASES: usize> RationalFirResampler<TAPS, PHASES> 
                     .checked_add(self.step_num)
                     .ok_or(ResamplerError::ArithmeticOverflow)?;
             }
-            offset -= self.step_den;
         }
+
         Ok(required)
     }
 
@@ -612,17 +630,33 @@ impl<const TAPS: usize, const PHASES: usize> RationalFirResampler<TAPS, PHASES> 
                 return Err(ResamplerError::NonFiniteInput { index: input_index });
             }
 
+            if self.has_input_sample {
+                self.next_output_offset_num = self
+                    .next_output_offset_num
+                    .checked_sub(self.step_den)
+                    .ok_or(ResamplerError::ArithmeticOverflow)?;
+            } else {
+                self.has_input_sample = true;
+            }
+
             self.history.copy_within(0..TAPS - 1, 1);
             self.history[0] = sample;
             self.history_len = self.history_len.saturating_add(1).min(TAPS);
 
-            while self.next_output_offset_num < self.step_den {
-                let phase_numerator = self
+            // Emit every output whose timestamp is now reachable. A negative
+            // offset is the fractional delay from this newest input sample
+            // back to the requested output time.
+            while self.next_output_offset_num <= 0 {
+                let delay = self
                     .next_output_offset_num
-                    .checked_mul(PHASES as u128)
+                    .checked_neg()
                     .ok_or(ResamplerError::ArithmeticOverflow)?;
-                let phase = (phase_numerator / self.step_den) as usize;
-                let phase = phase.min(PHASES - 1);
+                let phase_numerator = delay
+                    .checked_mul(PHASES as i128)
+                    .ok_or(ResamplerError::ArithmeticOverflow)?;
+                let phase = usize::try_from(phase_numerator / self.step_den)
+                    .map_err(|_| ResamplerError::ArithmeticOverflow)?
+                    .min(PHASES - 1);
 
                 let mut value = 0.0_f32;
                 for (history_sample, coefficient) in self.history[..self.history_len]
@@ -647,8 +681,6 @@ impl<const TAPS: usize, const PHASES: usize> RationalFirResampler<TAPS, PHASES> 
                     .checked_add(self.step_num)
                     .ok_or(ResamplerError::ArithmeticOverflow)?;
             }
-
-            self.next_output_offset_num -= self.step_den;
         }
 
         Ok(output_index)
@@ -696,7 +728,7 @@ mod tests {
 
         assert_eq!(report.input_frames, 6);
         assert_eq!(report.output_frames, 4);
-        assert_eq!(output, [1.0, 1.5, 4.0, 4.5]);
+        assert_eq!(output, [1.0, 2.5, 4.0, 5.5]);
     }
 
     #[test]
@@ -722,6 +754,24 @@ mod tests {
 
         assert_eq!(first_report.output_frames + second_report.output_frames, 4);
         assert_eq!(chunked_output, whole_output);
+    }
+
+    #[test]
+    fn rational_fir_resampler_interpolates_upsampled_timestamps() {
+        let mut resampler = RationalFirResampler::<2, 2>::new(
+            RationalRate::new(1, 1).unwrap(),
+            RationalRate::new(2, 1).unwrap(),
+            [[1.0, 0.0], [0.5, 0.5]],
+        )
+        .unwrap();
+        let mut output = [0.0; 5];
+
+        let report = resampler
+            .process_into(&[1.0, 3.0, 5.0], &mut output)
+            .unwrap();
+
+        assert_eq!(report.output_frames, 5);
+        assert_eq!(output, [1.0, 2.0, 3.0, 4.0, 5.0]);
     }
 
     #[test]
