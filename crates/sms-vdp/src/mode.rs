@@ -16,12 +16,12 @@ pub(crate) enum VdpMode4Selection {
 
 /// Decode the Mode 4 selection for an explicit VDP part number.
 ///
-/// Decode the raw Mode 4 register bits using their documented M4/M3/M2/M1
+/// Decode the raw Mode 4 register bits using the documented M4/M3/M2/M1
 /// positions:
 /// - R0 bit 2 is M4.
-/// - R0 bit 1 is M2.
+/// - R0 bit 1 is M3.
 /// - R1 bit 4 is M1.
-/// - R1 bit 3 is M3.
+/// - R1 bit 3 is M2.
 ///
 /// For 315-5124, M1=1 combinations are invalid text mode. For 315-5246,
 /// M2=1, M1=1, M3=0 selects 224 lines; M2=1, M1=0, M3=1 selects 240 lines;
@@ -32,9 +32,9 @@ pub(crate) fn mode4_selection(part_number: VdpPartNumber, r0: u8, r1: u8) -> Vdp
         return VdpMode4Selection::NotMode4;
     }
 
-    let m2 = r0 & 0x02 != 0;
+    let m3 = r0 & 0x02 != 0;
     let m1 = r1 & 0x10 != 0;
-    let m3 = r1 & 0x08 != 0;
+    let m2 = r1 & 0x08 != 0;
 
     if !m1 {
         return match part_number {
@@ -91,7 +91,7 @@ mod tests {
                 0x04,
                 0x18,
                 VdpMode4Selection::InvalidTextMode,
-                VdpMode4Selection::InvalidTextMode,
+                VdpMode4Selection::Mode4(DisplayHeight::Lines224),
             ),
             (
                 0x06,
@@ -103,7 +103,7 @@ mod tests {
                 0x06,
                 0x10,
                 VdpMode4Selection::InvalidTextMode,
-                VdpMode4Selection::Mode4(DisplayHeight::Lines224),
+                VdpMode4Selection::InvalidTextMode,
             ),
             (
                 0x06,
