@@ -1,7 +1,7 @@
 # HP-2 — Plano diferencial dos VDPs 315-5124 e 315-5246
 
-**Status:** diferenças documentais conhecidas consolidadas; testes físicos/SUN V2 ainda NOT RUN.  
-**Escopo:** comparação dos VDPs SMS 315-5124 e 315-5246.  
+**Status:** diferenças documentais conhecidas consolidadas; testes físicos/SUN V2 ainda NOT RUN.
+**Escopo:** comparação dos VDPs SMS 315-5124 e 315-5246.
 **Não autoriza:** perfil físico de console por nome comercial, alteração do VDP, novos timings, suporte SMS2, PAL-M ou promoção de gates.
 
 ## 1. Correção de nomenclatura
