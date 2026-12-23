@@ -392,6 +392,27 @@ impl SmsMachine {
         Ok(opcode)
     }
 
+    /// Resume a high-level CPU driver after a boundaryless NMI entry.
+    ///
+    /// NMI entry returns the Z80 to Ready at 0066h without an ordinary
+    /// instruction boundary. When a driver still owns the active operation,
+    /// start the handler fetch rather than surfacing NoInstructionActive.
+    fn next_action_or_begin_after_nmi_entry(&mut self) -> Result<Z80Action, SmsMachineError> {
+        match self.bridge.cpu().next_action() {
+            Ok(action) => Ok(action),
+            Err(sun_z80_core::Z80Error::NoInstructionActive)
+                if self.active_instruction_id.is_some() =>
+            {
+                self.begin_instruction()?;
+                self.bridge
+                    .cpu()
+                    .next_action()
+                    .map_err(|error| SmsMachineError::Bridge(BridgeError::Z80(error)))
+            }
+            Err(error) => Err(SmsMachineError::Bridge(BridgeError::Z80(error))),
+        }
+    }
+
     /// Run only the supported CPU/bus/memory path. This diagnostic driver does
     /// not advance the PSG; use [`run_sms_until`] for the integrated CPU/PSG path.
     pub fn run_cpu_until<F>(
@@ -484,11 +505,7 @@ impl SmsMachine {
         }
 
         loop {
-            let action = self
-                .bridge
-                .cpu()
-                .next_action()
-                .map_err(|error| SmsMachineError::Bridge(BridgeError::Z80(error)))?;
+            let action = self.next_action_or_begin_after_nmi_entry()?;
 
             if matches!(action, Z80Action::InstructionBoundary { .. }) {
                 self.acknowledge_instruction_boundary()?;
@@ -686,11 +703,7 @@ impl SmsMachine {
         wait_samples: &mut impl Iterator<Item = WaitSampleInput>,
     ) -> Result<MachineInstructionOutcome, SmsMachineError> {
         loop {
-            let action = self
-                .bridge
-                .cpu()
-                .next_action()
-                .map_err(|error| SmsMachineError::Bridge(BridgeError::Z80(error)))?;
+            let action = self.next_action_or_begin_after_nmi_entry()?;
 
             if let Z80Action::InstructionBoundary { opcode } = action {
                 let acknowledged = self.acknowledge_instruction_boundary()?;
@@ -4121,6 +4134,194 @@ mod tests {
         );
 
         assert_eq!(machine.bridge().cpu().architectural_state(), state);
+    }
+
+    #[test]
+    fn pending_nmi_entry_and_retn_run_through_sms_chronos() {
+        let mut rom = vec![0; 0x2000];
+        rom[0x0066..0x0068].copy_from_slice(&[0xED, 0x45]); // NMI handler: RETN.
+
+        let architectural_state = Z80ArchitecturalState {
+            f: 0xA5,
+            iff1: true,
+            iff2: true,
+            interrupt_lines: sun_z80_core::Z80InterruptLines {
+                int_level: false,
+                nmi_level: true,
+                nmi_edge_pending: true,
+            },
+            ..Z80ArchitecturalState::synthetic_zeroed()
+        };
+        let mut machine = synthetic_machine_with_context_and_architectural_state(
+            rom,
+            0,
+            Z80Registers {
+                pc: 0x1234,
+                sp: 0xD000,
+                r: 0x80,
+                ..Z80Registers::default()
+            },
+            context(),
+            architectural_state,
+        );
+        let vdp_before = machine.vdp().snapshot();
+        let psg_before = machine.psg().snapshot();
+
+        // The pending edge is explicit fixture state. This does not model or
+        // authorize host/Pause/VDP line publication into the machine.
+        machine.begin_instruction().unwrap();
+        let mut nmi_tstates = 0;
+        loop {
+            let next = match machine.bridge().cpu().next_action() {
+                Ok(action) => action,
+                Err(sun_z80_core::Z80Error::NoInstructionActive) => {
+                    assert_eq!(machine.bridge().cpu().registers().pc, 0x0066);
+                    break;
+                }
+                Err(error) => panic!("unexpected Z80 state during NMI entry: {error:?}"),
+            };
+            assert!(
+                !matches!(next, Z80Action::InstructionBoundary { .. }),
+                "NMI entry must reach its vector without a normal instruction boundary"
+            );
+            match fixture_step_supported(&mut machine) {
+                MachineStepOutcome::TStateCompleted { action, .. } => {
+                    assert_eq!(action, next);
+                    nmi_tstates += 1;
+                }
+                other => panic!("NMI entry did not complete through CHRONOS: {other:?}"),
+            }
+        }
+
+        assert_eq!(nmi_tstates, 11);
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(11));
+        assert_eq!(machine.bridge().cpu().registers().pc, 0x0066);
+        assert_eq!(machine.bridge().cpu().registers().sp, 0xCFFE);
+        assert_eq!(machine.bridge().cpu().registers().r, 0x81);
+        assert_eq!(machine.bridge().cpu().architectural_state().f, 0xA5);
+        assert!(!machine.bridge().cpu().architectural_state().iff1);
+        assert!(machine.bridge().cpu().architectural_state().iff2);
+        assert!(
+            !machine
+                .bridge()
+                .cpu()
+                .architectural_state()
+                .interrupt_lines
+                .nmi_edge_pending
+        );
+        assert_eq!(
+            machine.memory().read(0xCFFE),
+            sun_sms_memory::BusRead::Driven(0x34)
+        );
+        assert_eq!(
+            machine.memory().read(0xCFFF),
+            sun_sms_memory::BusRead::Driven(0x12)
+        );
+
+        // NMI entry returns the CPU to Ready at the vector; start the handler fetch.
+        machine.begin_instruction().unwrap();
+        let mut retn_tstates = 0;
+        let handler_opcode = loop {
+            match fixture_step_supported(&mut machine) {
+                MachineStepOutcome::TStateCompleted { .. } => retn_tstates += 1,
+                MachineStepOutcome::InstructionBoundary { opcode } => break opcode,
+                other => panic!("RETN handler did not complete through CHRONOS: {other:?}"),
+            }
+        };
+        assert_eq!(handler_opcode, 0x45);
+        assert_eq!(retn_tstates, 14);
+        assert_eq!(machine.acknowledge_instruction_boundary(), Ok(0x45));
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(25));
+        assert_eq!(machine.bridge().cpu().registers().pc, 0x1234);
+        assert_eq!(machine.bridge().cpu().registers().sp, 0xD000);
+        assert_eq!(machine.bridge().cpu().registers().r, 0x83);
+        assert_eq!(machine.bridge().cpu().architectural_state().f, 0xA5);
+        assert!(machine.bridge().cpu().architectural_state().iff1);
+        assert!(machine.bridge().cpu().architectural_state().iff2);
+        assert_eq!(machine.vdp().snapshot(), vdp_before);
+        assert_eq!(machine.psg().snapshot(), psg_before);
+    }
+
+    #[test]
+    fn high_level_drivers_resume_handler_fetch_after_nmi_entry() {
+        fn machine() -> SmsMachine {
+            let mut rom = vec![0; 0x2000];
+            rom[0x0066..0x0068].copy_from_slice(&[0xED, 0x45]);
+            let architectural_state = Z80ArchitecturalState {
+                iff1: true,
+                iff2: true,
+                interrupt_lines: sun_z80_core::Z80InterruptLines {
+                    int_level: false,
+                    nmi_level: true,
+                    nmi_edge_pending: true,
+                },
+                ..Z80ArchitecturalState::synthetic_zeroed()
+            };
+            synthetic_machine_with_context_and_architectural_state(
+                rom,
+                0,
+                Z80Registers {
+                    pc: 0x1234,
+                    sp: 0xD000,
+                    ..Z80Registers::default()
+                },
+                context(),
+                architectural_state,
+            )
+        }
+
+        let wait_sample = WaitSampleInput {
+            source: WaitSource::Fixture,
+            asserted: false,
+        };
+        let mut instruction_driver = machine();
+        instruction_driver.begin_instruction().unwrap();
+        let mut wait_samples = std::iter::repeat(wait_sample);
+        assert_eq!(
+            instruction_driver
+                .step_instruction(
+                    AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                    &mut wait_samples,
+                )
+                .unwrap(),
+            MachineInstructionOutcome::Completed { opcode: 0x45 }
+        );
+        assert_eq!(
+            instruction_driver.current_time(),
+            MachineTime::from_ticks(25)
+        );
+        assert_eq!(instruction_driver.bridge().cpu().registers().pc, 0x1234);
+        assert_eq!(instruction_driver.bridge().cpu().registers().sp, 0xD000);
+        assert!(instruction_driver.bridge().cpu().architectural_state().iff1);
+        assert!(instruction_driver.bridge().cpu().architectural_state().iff2);
+
+        let mut cpu_driver = machine();
+        let report = cpu_driver
+            .run_cpu_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                25,
+                |action| match action {
+                    Z80Action::M1(pins) if pins.wait_sample => Some(wait_sample),
+                    Z80Action::MemoryRead(pins) if pins.wait_sample => Some(wait_sample),
+                    Z80Action::MemoryWrite(pins) if pins.wait_sample => Some(wait_sample),
+                    _ => None,
+                },
+            )
+            .unwrap();
+        assert_eq!(report.tstates_completed, 25);
+        assert_eq!(report.instructions_completed, 1);
+        assert_eq!(report.end_time, MachineTime::from_ticks(25));
+        assert_eq!(
+            report.stop_reason,
+            SmsCpuRunStopReason::TStateBudgetExhausted {
+                at: MachineTime::from_ticks(25),
+            }
+        );
+        assert_eq!(report.active_instruction_id, None);
+        assert_eq!(cpu_driver.bridge().cpu().registers().pc, 0x1234);
+        assert_eq!(cpu_driver.bridge().cpu().registers().sp, 0xD000);
+        assert!(cpu_driver.bridge().cpu().architectural_state().iff1);
+        assert!(cpu_driver.bridge().cpu().architectural_state().iff2);
     }
 
     #[test]
