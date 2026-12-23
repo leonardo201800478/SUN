@@ -200,7 +200,7 @@ PR #2005 também acrescenta EX DE,HL e LD SP,HL; o fixture de cobertura foi ampl
 ### Base opcode 0x27 — DAA
 
 - Status: implemented in the shared Z80 core as a single M1 instruction; no additional internal T-state or bus cycle is introduced.
-- Arithmetic correction uses prior N/H/C flags, preserves N, preserves C for subtraction, recomputes H from the bit-4 transition, and updates S/Z/PV plus the documented X/Y source bits.
+- Arithmetic correction uses prior N/H/C flags, preserves N, preserves C for subtraction, recomputes H from the bit-4 transition, and updates documented S/Z/PV. X/Y are undocumented/UNKNOWN for DAA; the current deterministic fallback preserves their previous F bits rather than claiming a hardware value.
 - Unit vectors cover BCD addition, BCD subtraction, decimal carry, subtraction carry preservation and X/Y preservation.
 - Integration test verifies one-M1 completion, PC/R progression, unrelated architectural-state preservation and snapshot round-trip.
 - Reference: ZiLOG Z80 CPU User Manual, UM008011-0816, DAA instruction description and examples, p.174: https://www.zilog.com/docs/z80/um0080.pdf
