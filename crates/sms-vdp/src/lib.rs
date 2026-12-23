@@ -1175,8 +1175,8 @@ mod tests {
         assert_eq!(
             target.restore(foreign_snapshot),
             Err(super::VdpError::IncompatibleSnapshotPartNumber {
-                device: VdpPartNumber::Sms315124,
-                snapshot: VdpPartNumber::Sms315246,
+                device: VdpPartNumber::Sms3155124,
+                snapshot: VdpPartNumber::Sms3155246,
             })
         );
         assert_eq!(target.snapshot(), before);
