@@ -4270,9 +4270,13 @@ mod tests {
             )
         }
 
+        let wait_sample = WaitSampleInput {
+            source: WaitSource::Fixture,
+            asserted: false,
+        };
         let mut instruction_driver = machine();
         instruction_driver.begin_instruction().unwrap();
-        let mut wait_samples = std::iter::empty();
+        let mut wait_samples = std::iter::repeat(wait_sample);
         assert_eq!(
             instruction_driver
                 .step_instruction(
@@ -4296,7 +4300,12 @@ mod tests {
             .run_cpu_until(
                 AdvanceConstraints::new(MachineTime::from_ticks(100)),
                 25,
-                |_| None,
+                |action| match action {
+                    Z80Action::M1(pins) if pins.wait_sample => Some(wait_sample),
+                    Z80Action::MemoryRead(pins) if pins.wait_sample => Some(wait_sample),
+                    Z80Action::MemoryWrite(pins) if pins.wait_sample => Some(wait_sample),
+                    _ => None,
+                },
             )
             .unwrap();
         assert_eq!(report.tstates_completed, 25);
