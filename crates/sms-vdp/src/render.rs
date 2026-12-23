@@ -503,7 +503,9 @@ mod tests {
                 state.registers[8] = horizontal_scroll;
                 state.registers[3] = 0xFF;
                 set_name_entry(&mut state, 0, 0, 0);
-                set_pattern_byte(&mut state, 0, 0, 0, 0x80);
+                for pattern_row in 0..8 {
+                    set_pattern_byte(&mut state, 0, pattern_row, 0, 0x80);
+                }
 
                 let selector_row = (vertical_scroll_low + 7) & 0x07;
                 let selector_address = 0x2000 + usize::from(selector_row) * 4 + 1;
