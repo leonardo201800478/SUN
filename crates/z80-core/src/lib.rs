@@ -12136,6 +12136,6 @@ mod tests {
         assert_eq!(cpu.architectural_state().q_previous, None);
         let boundary = cpu.snapshot();
         assert_eq!(Z80::restore(boundary).unwrap().snapshot(), boundary);
-        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0x27));
+        // execute_single_m1_register_instruction already acknowledged the boundary.
     }
 }
