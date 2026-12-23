@@ -53,7 +53,6 @@ pub enum VdpRenderBlockReason {
     Mode4NotEnabled,
     UnsupportedDisplayHeight,
     InvalidModeCombination,
-    HorizontalScrollArtifactUnresolved,
     Sms1HorizontalSpriteZoomSelectionUnresolved,
 }
 
@@ -810,21 +809,22 @@ mod tests {
             u16::from(vdp.registers[2] & super::SMS1_MODE4_NAME_TABLE_BASE_MASK) << 10;
 
         let fine_scroll_leading_pixels = usize::from(horizontal_scroll & 0x07);
-        let fine_scroll_leading_palette_base = if !left_column_blank && fine_scroll_leading_pixels != 0 {
-            let selector_row =
-                (scanline + u16::from(latched_vertical_scroll & 0x07) + 7) & 0x07;
-            let raw_selector_address = 0x2000 + selector_row * 4 + 1;
-            let selector_mask = (u16::from(vdp.registers[3]) << 6) | 0x003F;
-            let selector_address =
-                (raw_selector_address & selector_mask & crate::VRAM_ADDRESS_MASK) as usize;
-            if vdp.vram[selector_address] & 0x08 != 0 {
-                16
+        let fine_scroll_leading_palette_base =
+            if !left_column_blank && fine_scroll_leading_pixels != 0 {
+                let selector_row =
+                    (scanline + u16::from(latched_vertical_scroll & 0x07) + 7) & 0x07;
+                let raw_selector_address = 0x2000 + selector_row * 4 + 1;
+                let selector_mask = (u16::from(vdp.registers[3]) << 6) | 0x003F;
+                let selector_address =
+                    (raw_selector_address & selector_mask & crate::VRAM_ADDRESS_MASK) as usize;
+                if vdp.vram[selector_address] & 0x08 != 0 {
+                    16
+                } else {
+                    0
+                }
             } else {
                 0
-            }
-        } else {
-            0
-        };
+            };
 
         for x in 0..VDP_SCANLINE_WIDTH {
             if left_column_blank && x < 8 {
