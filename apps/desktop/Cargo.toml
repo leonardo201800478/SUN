@@ -9,6 +9,7 @@ build = "build.rs"
 rfd = { version = "=0.18.0" }
 slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-18", "backend-winit", "renderer-femtovg", "renderer-femtovg-wgpu", "unstable-wgpu-30"] }
 sun-sms-runtime = { path = "../../crates/sms-runtime" }
+sun-host-wgpu = { path = "../../crates/host-wgpu" }
 
 [build-dependencies]
 slint-build = { version = "=1.19.1" }
