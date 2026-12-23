@@ -306,7 +306,6 @@ fn main() {
             label: "fine-scroll-r8-7-r9-5",
             horizontal_scroll: 7,
             vertical_scroll: 5,
-            left_column_blank: false,
         },
     ];
 
