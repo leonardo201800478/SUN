@@ -161,14 +161,11 @@ fn apply_cb_bit_res_set(
     match operation {
         CbBitResSetOperation::Bit(bit) => {
             let set = value & (1 << bit) != 0;
-            // S/Z/H/PV/N/C are documented; F3/F5 remain UNKNOWN and are
-            // preserved from the prior F value rather than guessed.
-            let mut flags = (previous_flags & 0x29) | 0x10;
+            // Z/H/N/C are documented. S, P/V, F3 and F5 are UNKNOWN
+            // in UM008011-0816 and are preserved rather than guessed.
+            let mut flags = (previous_flags & 0xAD) | 0x10;
             if !set {
-                flags |= 0x44;
-            }
-            if bit == 7 && set {
-                flags |= 0x80;
+                flags |= 0x40;
             }
             (value, flags)
         }
