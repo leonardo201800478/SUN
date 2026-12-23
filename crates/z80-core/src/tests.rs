@@ -7216,7 +7216,7 @@ fn consecutive_ei_instructions_restart_the_one_instruction_inhibit() {
     execute_m1_instruction_at_current_pc(&mut cpu, 0xFB);
     assert!(cpu.architectural_state().ei_delay);
     execute_m1_instruction_at_current_pc(&mut cpu, 0xFB);
-    assert_eq!(cpu.architectural_state().ei_delay, true);
+    assert!(cpu.architectural_state().ei_delay);
     execute_m1_instruction_at_current_pc(&mut cpu, 0x00);
     assert!(!cpu.architectural_state().ei_delay);
 }
