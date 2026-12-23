@@ -903,7 +903,8 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
             "opcode {opcode:#04x} deve ser explicitamente não implementado"
         );
     }
-    // DAA (0x27): ajuste decimal do acumulador, um único M1 de 4 T-states.\n    // Fatia EX AF,AF' / CPL / SCF / CCF (0x08/0x2F/0x37/0x3F): M1 único,
+    // DAA (0x27): ajuste decimal do acumulador, um único M1 de 4 T-states.
+    // Fatia EX AF,AF' / CPL / SCF / CCF (0x08/0x2F/0x37/0x3F): M1 único,
     // fronteira ao final do M1, como NOP/EXX.
     for opcode in [0x08, 0x2F, 0x37, 0x3F] {
         assert!(
