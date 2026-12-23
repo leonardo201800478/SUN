@@ -807,28 +807,30 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
             "prefixo {prefix:#04x} não deve concluir como instrução base"
         );
     }
-    // CB-1 implementado: rotações/shifts documentados em registrador
-    // (grupos 00/08/10/18/20/28/38, campo r != 6). (HL), SLL, BIT/RES/SET e
-    // CB 76 (HALT) permanecem explicitamente não implementados.
-    let expected_cb1: Vec<u8> = [0x00u8, 0x08, 0x10, 0x18, 0x20, 0x28, 0x38]
-        .iter()
-        .flat_map(|base| (0u8..=7).filter(|r| *r != 6).map(move |r| base + r))
-        .collect();
-    assert_eq!(cb_implemented, expected_cb1);
+    // FACT documental ZiLOG: CB documenta todos os bytes, exceto SLL/SLS 30–37.
+    // CB 76 é BIT 6,(HL), não HALT; operações (HL) e BIT/RES/SET pertencem à ISA.
+    let expected_cb_documented: Vec<u8> = (0x00_u8..=0x2F).chain(0x38_u8..=0xFF).collect();
+    assert_eq!(cb_implemented, expected_cb_documented);
+    assert_eq!(cb_unsupported, (0x30_u8..=0x37).collect::<Vec<_>>());
     assert!(
         cb_other.is_empty(),
         "CB other deve ser vazio: {cb_other:02X?}"
     );
-    // HALT (0x76) também não conclui fronteira neste core (UnsupportedOpcode).
+    // HALT (0x76) e DAA (0x27) permanecem fora: sem regras completas documentadas
+    // para estado/saída e correção/flags, não devem ser inferidos.
     assert!(
         !implemented.contains(&0x76),
         "HALT não deve concluir fronteira"
     );
+    assert!(!implemented.contains(&0x27), "DAA sem algoritmo completo");
 
-    // ED implementado conhecido: somente OUT (C),r.
+    // ED implementado neste estágio: ADC/SBC HL, NEG, RETN/RETI, IM 0/1/2 e OUT (C),r.
     assert_eq!(
         ed_implemented,
-        vec![0x41, 0x49, 0x51, 0x59, 0x61, 0x69, 0x79]
+        vec![
+            0x41, 0x42, 0x44, 0x45, 0x46, 0x49, 0x4A, 0x4D, 0x51, 0x52, 0x56, 0x59, 0x5A, 0x5E,
+            0x61, 0x62, 0x69, 0x6A, 0x72, 0x79, 0x7A
+        ]
     );
 
     eprintln!(
@@ -895,10 +897,17 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
             "opcode {opcode:#04x} do workload deve ser Implemented"
         );
     }
-    for opcode in [0x76, 0xDD, 0xFD, 0xFB, 0xF3, 0xE3, 0x27] {
+    for opcode in [0x27, 0x76, 0xDD, 0xFD, 0xE3, 0xEB] {
         assert!(
             unsupported.contains(&opcode) || other.contains(&opcode),
             "opcode {opcode:#04x} deve ser explicitamente não implementado"
+        );
+    }
+    // Fatia base confirmada: rotações de A e mudança de IFF1/IFF2 por DI/EI.
+    for opcode in [0x07, 0x0F, 0x17, 0x1F, 0xF3, 0xFB] {
+        assert!(
+            implemented.contains(&opcode),
+            "opcode {opcode:#04x} da fatia base deve ser Implemented"
         );
     }
     // Fatia EX AF,AF' / CPL / SCF / CCF (0x08/0x2F/0x37/0x3F): M1 único,
