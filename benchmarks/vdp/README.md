@@ -15,22 +15,26 @@ cross-sample deterministic digest check fails.
 ## Workload
 
 - 256 x 192 SMS1 Mode 4 output.
+- R0 is fixed at `$06` in both workloads: Mode 4 enabled, R0.1 set, and the left-column mask disabled; only R8/R9 vary between scenarios.
 - 64 configured 8x8 sprites, arranged as eight groups of eight.
 - Up to eight visible sprites per active scanline in each sprite band.
 - Deterministic, non-uniform background tile patterns and CRAM palette.
-- Fixed vertical-scroll input (zero for all 192 lines).
+- Two deterministic workloads:
+  - baseline: R8=0 and R9=0;
+  - fine-scroll: R8=7, latched vertical scroll=5 on all lines, left-column mask disabled.
+- The fine-scroll workload exercises the tile-$100 leading-pixel palette selector introduced in SMS1 VDP rendering; it is not a timing/fetch conformance test.
 - No ROM or BIOS is loaded or required.
 - No PSG, YM2413, mixer, CPAL, Slint, WGPU, scheduler, or Z80 dependency.
 
-Two paths are measured separately:
+Each workload measures two paths separately:
 
 1. `indexed`: `SmsVdp::render_mode4_static_frame` (background + sprite
    evaluation/composition, returning palette-indexed scanlines).
 2. `rgb8`: the same full-frame path plus `VdpMode4StaticFrame::convert_to_rgb8`.
 
 Each sample renders 16 frames. There are three warm-up batches and 101 measured
-samples per path. The benchmark computes a digest over all output pixels and
-sprite metadata and asserts that it remains identical across samples.
+samples per workload/path pair. The benchmark computes a digest over all output
+pixels and sprite metadata and asserts that it remains identical across samples.
 
 ## Run
 

@@ -28,6 +28,13 @@ impl OutputMode {
     }
 }
 
+#[derive(Clone, Copy)]
+struct Workload {
+    label: &'static str,
+    horizontal_scroll: u8,
+    vertical_scroll: u8,
+}
+
 struct Stats {
     p50_ns_per_frame: f64,
     p95_ns_per_frame: f64,
@@ -77,9 +84,9 @@ fn percentile(sorted: &[f64], fraction: f64) -> f64 {
     sorted[index]
 }
 
-fn make_vdp() -> SmsVdp {
+fn make_vdp(workload: Workload) -> SmsVdp {
     let mut registers = [0; 11];
-    registers[0] = 0x06; // SMS1 Mode 4.
+    registers[0] = 0x06; // SMS1 Mode 4, left-column mask disabled.
     registers[1] = 0x40; // Display enabled, 192-line mode, 8x8 sprites.
     registers[2] = 0xFF; // Name table at $3800.
     registers[3] = 0xFF;
@@ -87,8 +94,8 @@ fn make_vdp() -> SmsVdp {
     registers[5] = 0xFF; // SAT at $3F00, X/pattern table at $3F80.
     registers[6] = 0x04; // Sprite pattern base at $2000.
     registers[7] = 0x03;
-    registers[8] = 0;
-    registers[9] = 0;
+    registers[8] = workload.horizontal_scroll;
+    registers[9] = workload.vertical_scroll;
 
     let mut vram = Box::new([0; VRAM_BYTES]);
 
@@ -201,9 +208,9 @@ fn run_batch(vdp: &SmsVdp, mode: OutputMode, scroll: &[u8; VDP_MODE4_STATIC_FRAM
     black_box(digest)
 }
 
-fn measure(mode: OutputMode) -> Stats {
-    let vdp = make_vdp();
-    let scroll = [0; VDP_MODE4_STATIC_FRAME_LINES];
+fn measure(mode: OutputMode, workload: Workload) -> Stats {
+    let vdp = make_vdp(workload);
+    let scroll = [workload.vertical_scroll; VDP_MODE4_STATIC_FRAME_LINES];
 
     for _ in 0..WARMUP_RUNS {
         black_box(run_batch(&vdp, mode, &scroll));
@@ -235,13 +242,14 @@ fn measure(mode: OutputMode) -> Stats {
     }
 }
 
-fn print_result(mode: OutputMode, stats: &Stats) {
+fn print_result(workload: Workload, mode: OutputMode, stats: &Stats) {
     let p50_fps = 1_000_000_000.0 / stats.p50_ns_per_frame;
     let fps_at_p95_frame_time = 1_000_000_000.0 / stats.p95_ns_per_frame;
     let mean_fps = 1_000_000_000.0 / stats.mean_ns_per_frame;
 
     println!(
-        "{},{:.2},{:.2},{:.2},{:.2},{:.2},{:.2},0x{:016X}",
+        "{},{},{:.2},{:.2},{:.2},{:.2},{:.2},{:.2},0x{:016X}",
+        workload.label,
         mode.label(),
         p50_fps,
         fps_at_p95_frame_time,
@@ -258,7 +266,8 @@ fn print_result(mode: OutputMode, stats: &Stats) {
         "BELOW_TARGET"
     };
     println!(
-        "RESULT mode={} median_fps={:.2} fps_at_p95_frame_time={:.2} mean_fps={:.2} p95_frame_ns={:.2} target_fps={:.0} p95_frame_time_gate={}",
+        "RESULT scenario={} mode={} median_fps={:.2} fps_at_p95_frame_time={:.2} mean_fps={:.2} p95_frame_ns={:.2} target_fps={:.0} p95_frame_time_gate={}",
+        workload.label,
         mode.label(),
         p50_fps,
         fps_at_p95_frame_time,
@@ -270,10 +279,12 @@ fn print_result(mode: OutputMode, stats: &Stats) {
 }
 
 fn main() {
-    println!("SUN V2 SMS1 VDP isolated throughput benchmark (indexed/RGB8)");
+    println!(
+        "SUN V2 SMS1 VDP isolated throughput benchmark (baseline + fine-scroll, indexed/RGB8)"
+    );
     println!("scope=VDP-only audio=absent frontend=absent pacing=absent");
     println!(
-        "target={}fps frames_per_sample={} warmups={} samples={} display=256x192 sprites=64 max_sprites_per_line=8",
+        "target={}fps frames_per_sample={} warmups={} samples={} display=256x192 sprites=64 max_sprites_per_line=8 scenarios=baseline,fine-scroll-r8-7-r9-5",
         TARGET_FPS, FRAMES_PER_SAMPLE, WARMUP_RUNS, SAMPLES
     );
     println!(
@@ -284,9 +295,32 @@ fn main() {
         std::env::var("SUN_BENCH_COMMIT").unwrap_or_else(|_| "UNSET".to_owned())
     );
     println!(
-        "mode,median_fps,fps_at_p95_frame_time,p50_frame_ns,p95_frame_ns,p99_frame_ns,mean_fps,digest"
+        "scenario,mode,median_fps,fps_at_p95_frame_time,p50_frame_ns,p95_frame_ns,p99_frame_ns,mean_fps,digest"
     );
 
-    print_result(OutputMode::Indexed, &measure(OutputMode::Indexed));
-    print_result(OutputMode::Rgb8, &measure(OutputMode::Rgb8));
+    let workloads = [
+        Workload {
+            label: "baseline",
+            horizontal_scroll: 0,
+            vertical_scroll: 0,
+        },
+        Workload {
+            label: "fine-scroll-r8-7-r9-5",
+            horizontal_scroll: 7,
+            vertical_scroll: 5,
+        },
+    ];
+
+    for workload in workloads {
+        print_result(
+            workload,
+            OutputMode::Indexed,
+            &measure(OutputMode::Indexed, workload),
+        );
+        print_result(
+            workload,
+            OutputMode::Rgb8,
+            &measure(OutputMode::Rgb8, workload),
+        );
+    }
 }
