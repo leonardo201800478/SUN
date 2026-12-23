@@ -7,9 +7,9 @@
 
 use core::fmt;
 
+mod mode;
 mod palette;
 mod render;
-mod mode;
 pub use palette::{Sms1RgbColor, sms1_cram_color_to_rgb, sms1_cram_palette_to_rgb};
 pub(crate) use mode::{mode4_selection, VdpMode4Selection};
 pub use render::{
