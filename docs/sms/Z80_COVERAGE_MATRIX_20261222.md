@@ -46,10 +46,15 @@ classes:
 | Tabela | Implemented | Unsupported | OtherError | Total |
 |---|---:|---:|---:|---:|
 | Base (1 byte) | 212 | 44 | 0 | 256 |
-| ED (2º byte) | 7 | 249 | 0 | 256 |
+| ED (2º byte) | 12 | 244 | 0 | 256 |
+| CB (2º byte) | 217 | 39 | 0 | 256 |
 
-ED implementado: somente `OUT (C),r` — `41 49 51 59 61 69 79`
-(correspondentes a B, C, D, E, H, L, A).
+ED implementado: `41 44 45 46 49 51 56 59 5E 61 69 79`
+(NEG, RETN, IM 0/1/2 e OUT (C),r).
+
+CB implementado: 217 subopcodes — 49 rotações/shifts de CB-1 e 168 formas
+BIT/RES/SET de CB-2, sempre com registrador B,C,D,E,H,L,A. Permanecem 39
+subopcodes não suportados: todas as formas (HL) e SLL (30–37).
 
 ## 3. Tabela base (256 bytes)
 
@@ -218,3 +223,18 @@ PR #2005 também acrescenta EX DE,HL e LD SP,HL; o fixture de cobertura foi ampl
 - Unit vectors cover BCD addition, BCD subtraction, decimal carry, subtraction carry preservation and X/Y preservation.
 - Integration test verifies one-M1 completion, PC/R progression, unrelated architectural-state preservation and snapshot round-trip.
 - Reference: ZiLOG Z80 CPU User Manual, UM008011-0816, DAA instruction description and examples, p.174: https://www.zilog.com/docs/z80/um0080.pdf
+
+
+## 10. CB-2 — BIT/RES/SET register-only
+
+**Status:** implementation and 168 encoding tests are present in PR #2022. The first CI exposed a stale aggregate probe expectation inherited from CB-1; the fixture now checks the union of CB-1 and CB-2. Final CI validation remains pending.
+
+- Implemented by CB-2: 168 encodings — BIT/RES/SET × bits 0..7 × registers B,C,D,E,H,L,A.
+- Aggregate CB probe: 217 Implemented / 39 Unsupported / 0 OtherError. The 217 are the 49 CB-1 rotate/shift register encodings plus the 168 CB-2 BIT/RES/SET register encodings.
+- Each operation completes after the two CB M1 fetches: 8 T-states (4+4), matching the Zilog instruction table for register forms.
+- BIT: Z is set when the tested bit is zero; H is set; N is reset; C is preserved. S and P/V are explicitly UNKNOWN in UM008011-0816; F3/F5 are not specified. The implementation preserves S/PV/F3/F5 from prior F rather than inventing values.
+- RES/SET: operand bit is cleared/set; all flags are unchanged.
+- Still unsupported: every (HL) memory form and SLL (CB 30–37). No memory bus cycles or additional timing are introduced.
+- Tests cover all 168 register encodings, all bit positions, varied flag inputs, preservation of UNKNOWN flags, and explicit rejection of HL-indirect/SLL forms.
+
+**Evidence:** ZiLOG UM008011-0816, *BIT b,r* p.243 (8 T-states; S and P/V unknown; Z/H/N/C behavior), *SET b,r* p.251 and *RES b,m* p.259 (flags unaffected): https://www.zilog.com/docs/z80/um0080.pdf
