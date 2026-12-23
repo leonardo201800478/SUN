@@ -16,9 +16,9 @@ use sun_sms_machine::{
     SmsCpuRunReport, SmsMachine, SmsMachineError, SmsVdpBoundaryRunError, SmsVdpBoundaryRunOutcome,
     SmsVdpLineBoundary, SmsVdpRasterCursor, VdpRasterDispatchError, WaitSampleInput,
 };
+pub use sun_sms_vdp::SpriteLimitMode;
 use sun_sms_vdp::{
     VDP_MODE4_STATIC_FRAME_LINES, VdpRenderError, VdpRgbScanline, VdpRgbStaticFrame,
-    SpriteLimitMode,
     sms1_cram_palette_to_rgb,
 };
 use sun_z80_core::Z80Action;
@@ -62,6 +62,7 @@ impl std::error::Error for SmsRuntimeLineError {}
 #[derive(Debug)]
 pub struct SmsRuntime {
     machine: SmsMachine,
+    sprite_limit_mode: SpriteLimitMode,
 }
 
 impl SmsRuntime {
@@ -74,7 +75,23 @@ impl SmsRuntime {
         raster_cursor: SmsVdpRasterCursor,
     ) -> Result<Self, VdpRasterDispatchError> {
         machine.configure_vdp_raster(raster_cursor)?;
-        Ok(Self { machine })
+        Ok(Self {
+            machine,
+            sprite_limit_mode: SpriteLimitMode::HardwareLimit,
+        })
+    }
+
+    /// Selects the visual sprite-line compatibility policy for subsequent renders.
+    ///
+    /// HardwareLimit is the default. UnlockedCompatibility composes all
+    /// intersecting SAT entries but preserves the overflow observation.
+    pub fn set_sprite_limit_mode(&mut self, mode: SpriteLimitMode) {
+        self.sprite_limit_mode = mode;
+    }
+
+    /// Current sprite-line compatibility policy.
+    pub const fn sprite_limit_mode(&self) -> SpriteLimitMode {
+        self.sprite_limit_mode
     }
 
     /// Current CHRONOS common time owned by the composed SMS machine.
@@ -157,7 +174,7 @@ impl SmsRuntime {
             safe_horizon,
             max_tstates,
             latched_vertical_scroll,
-            SpriteLimitMode::HardwareLimit,
+            self.sprite_limit_mode,
             wait_sample_provider,
         )
     }
@@ -233,7 +250,7 @@ impl SmsRuntime {
     ) -> Result<VdpRgbStaticFrame, VdpRenderError> {
         self.render_stable_mode4_frame_rgb8_with_sprite_limit(
             latched_vertical_scroll_by_line,
-            SpriteLimitMode::HardwareLimit,
+            self.sprite_limit_mode,
         )
     }
 
