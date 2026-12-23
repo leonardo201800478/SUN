@@ -162,7 +162,6 @@ impl WgpuFramePresenter {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::sms_presentation_pixels;
