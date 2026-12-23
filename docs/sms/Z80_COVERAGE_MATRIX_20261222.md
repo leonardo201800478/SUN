@@ -266,6 +266,6 @@ PR #2005 também acrescenta EX DE,HL e LD SP,HL; o fixture de cobertura foi ampl
 
 **OBSERVATION — implementação do core:** `ED 4D` percorre dois M1 de opcode e duas leituras de pilha, atualiza PC/SP e termina em `PrefixedInstructionBoundary { prefix: Ed, opcode: 4D }`. O byte ED-4D permanece observável no caminho de fetch para eventual periférico daisy-chain. O estado IFF1/IFF2 é preservado; não é criado um controlador de daisy-chain nem uma sinalização externa sintética no core SMS.
 
-**Testes:** IFF1/IFF2 divergentes são preservados; PC/SP/R e flags são verificados; snapshots/restore são exercitados nas duas leituras; total medido de 14 T-states. A sonda ED classifica `4D` como Implemented.
+**Testes:** IFF1/IFF2 divergentes são preservados; PC/SP/R e flags são verificados; snapshots/restore são exercitados nas duas leituras; o teste exige 14 T-states. O fixture espera classificar `4D` como Implemented; a medição no CI do HEAD final ainda está pendente.
 
 **Limites:** RETI não implementa aceitação INT, acknowledge, IM0–IM2 operacional, nesting, periféricos daisy-chain ou IRQ VDP→Z80. A sinalização para periféricos só é reivindicada como sequência de opcode ED-4D disponível no barramento; nenhum dispositivo SMS foi modelado como daisy-chain. E7 permanece aberto; E8/ZEXDOC/ZEXALL bloqueados.
