@@ -27,7 +27,7 @@ pub(crate) enum VdpMode4Selection {
 /// selects the documented invalid text mode. For 315-5246, selecting both
 /// height bits together returns to 192 lines. This is only mode decoding:
 /// 315-5246 construction and rendering remain independently gated.
-pub(crate) const fn mode4_selection(
+pub(crate) fn mode4_selection(
     part_number: VdpPartNumber,
     r0: u8,
     r1: u8,
@@ -41,10 +41,12 @@ pub(crate) const fn mode4_selection(
     let select_240 = r1 & 0x08 != 0;
 
     if !select_224 {
-        if part_number == VdpPartNumber::Sms3155246 && extended_height_enabled && select_240 {
-            return VdpMode4Selection::Mode4(DisplayHeight::Lines240);
-        }
-        return VdpMode4Selection::Mode4(DisplayHeight::Lines192);
+        return match part_number {
+            VdpPartNumber::Sms3155246 if extended_height_enabled && select_240 => {
+                VdpMode4Selection::Mode4(DisplayHeight::Lines240)
+            }
+            _ => VdpMode4Selection::Mode4(DisplayHeight::Lines192),
+        };
     }
 
     if !extended_height_enabled {
