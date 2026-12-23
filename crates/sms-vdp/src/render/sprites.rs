@@ -127,6 +127,7 @@ impl SmsVdp {
         }
     }
 
+    // Monomorphized capacities keep the default 8-sprite path from initializing 64 slots.
     fn render_sprites_scanline_with_capacity<const CAPACITY: usize, const HARDWARE_LIMIT: bool>(
         &self,
         scanline: u16,
