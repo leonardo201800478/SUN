@@ -321,6 +321,14 @@ pub enum InternalTStatePhase {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum M1Purpose {
+    /// Normal opcode fetch; the sampled byte participates in instruction decode.
+    OpcodeFetch,
+    /// NMI acknowledge read; the sampled byte is ignored and PC is not incremented.
+    NmiAcknowledge,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum M1Prefix {
     Base,
     Ed,
@@ -410,6 +418,7 @@ pub enum MemoryWritePurpose {
         original_sp: u16,
         return_pc: u16,
         target_pc: u16,
+        is_nmi: bool,
         previous_flags: u8,
         m1_transaction_id: u64,
         refresh_after_m1: u8,
@@ -420,6 +429,7 @@ pub enum MemoryWritePurpose {
         original_sp: u16,
         return_pc: u16,
         target_pc: u16,
+        is_nmi: bool,
         previous_flags: u8,
         m1_transaction_id: u64,
         refresh_after_m1: u8,
@@ -544,6 +554,10 @@ pub enum Z80Action {
     /// A CPU-local T-state with no external bus transaction or sampled pins.
     InternalTState {
         opcode: u8,
+        phase: InternalTStatePhase,
+    },
+    /// CPU-local fifth T-state in the Z80 non-maskable interrupt response.
+    NmiInternalTState {
         phase: InternalTStatePhase,
     },
     InstructionBoundary {
@@ -826,6 +840,7 @@ pub struct M1Snapshot {
     pub phase: M1Phase,
     pub opcode: Option<u8>,
     pub prefix: M1Prefix,
+    pub purpose: M1Purpose,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -882,6 +897,9 @@ pub struct RstPreWriteSnapshot {
     pub transaction_id: u64,
     pub instruction_address: u16,
     pub opcode: u8,
+    pub return_pc: u16,
+    pub target_pc: u16,
+    pub is_nmi: bool,
     pub original_sp: u16,
     pub previous_flags: u8,
     pub refresh_after_m1: u8,
@@ -1052,6 +1070,9 @@ struct RstPreWriteState {
     transaction_id: u64,
     instruction_address: u16,
     opcode: u8,
+    return_pc: u16,
+    target_pc: u16,
+    is_nmi: bool,
     original_sp: u16,
     previous_flags: u8,
     refresh_after_m1: u8,
@@ -1063,6 +1084,9 @@ impl From<RstPreWriteState> for RstPreWriteSnapshot {
             transaction_id: value.transaction_id,
             instruction_address: value.instruction_address,
             opcode: value.opcode,
+            return_pc: value.return_pc,
+            target_pc: value.target_pc,
+            is_nmi: value.is_nmi,
             original_sp: value.original_sp,
             previous_flags: value.previous_flags,
             refresh_after_m1: value.refresh_after_m1,
@@ -1245,6 +1269,7 @@ struct M1State {
     phase: M1Phase,
     opcode: Option<u8>,
     prefix: M1Prefix,
+    purpose: M1Purpose,
 }
 
 impl From<M1State> for M1Snapshot {
@@ -1258,6 +1283,7 @@ impl From<M1State> for M1Snapshot {
             phase: value.phase,
             opcode: value.opcode,
             prefix: value.prefix,
+            purpose: value.purpose,
         }
     }
 }
