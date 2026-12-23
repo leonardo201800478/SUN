@@ -609,9 +609,7 @@ impl<const TAPS: usize, const PHASES: usize> RationalFirResampler<TAPS, PHASES> 
                 return Err(ResamplerError::NonFiniteInput { index: input_index });
             }
 
-            for tap in (1..TAPS).rev() {
-                self.history[tap] = self.history[tap - 1];
-            }
+            self.history.copy_within(0..TAPS - 1, 1);
             self.history[0] = sample;
             self.history_len = self.history_len.saturating_add(1).min(TAPS);
 
@@ -624,8 +622,11 @@ impl<const TAPS: usize, const PHASES: usize> RationalFirResampler<TAPS, PHASES> 
                 let phase = phase.min(PHASES - 1);
 
                 let mut value = 0.0_f32;
-                for tap in 0..self.history_len {
-                    value += self.history[tap] * self.coefficients[phase][tap];
+                for (history_sample, coefficient) in self.history[..self.history_len]
+                    .iter()
+                    .zip(self.coefficients[phase].iter())
+                {
+                    value += history_sample * coefficient;
                 }
                 if !value.is_finite() {
                     return Err(ResamplerError::NonFiniteOutput {
