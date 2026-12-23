@@ -31,7 +31,7 @@ A documentação registra exceções à associação usual entre Master System M
 | Tamanho de sprite | 8×8 e 8×16 | 8×8 e 8×16 | FACT documental comum |
 | Zoom vertical | Duplicação vertical | Duplicação vertical | FACT documental |
 | Zoom horizontal | UNKNOWN/BLOCKED: fontes discordam sobre quais entradas SAT recebem zoom horizontal | Todos os oito sprites podem receber zoom H/V | 315-5124 UNKNOWN; 315-5246 FACT documental, ainda sem teste SUN |
-| Terminador Y=$D0 | Regra especial no modo 192 linhas | Regra de modo estendido deve ser testada; não transportar automaticamente a semântica 192 | FACT documental de escopo limitado; testes SUN pendentes |
+| Terminador Y=$D0 | Regra especial no modo 192 linhas | Em 224/240 linhas, Y=$D0 não tem significado especial | FACT documental; teste SUN por altura pendente |
 | Flags de overflow/colisão | Implementação SMS1 existente, sem timing de hardware validado | UNKNOWN | Não generalizar estado/status para 315-5246 |
 | Control/data ports e read buffer | Implementação atual SMS1 | Diferença por part number não demonstrada | UNKNOWN para diferença; manter contrato atual somente no 315-5124 |
 | H/V counters, HBlank, VBlank e IRQ | Parcial/documental e dependente de boundary externo | UNKNOWN por revisão | Fora desta matriz não temporal; CHRONOS continua autoridade |
@@ -80,7 +80,7 @@ Capacidades documentadas comuns: até 64 entradas na SAT, limite de oito sprites
 - **315-5246:** a documentação SMS Power descreve zoom horizontal e vertical para todos os oito sprites da linha.
 - **315-5124:** permanece UNKNOWN/BLOCKED. A documentação atual de SMS Power descreve zoom horizontal para os primeiros N−4 sprites selecionados; a cópia de Charles MacDonald/EmulationResources e discussões históricas descrevem os primeiros quatro por índice SAT. MAME é somente OBSERVATION de implementação, não prova física independente.
 - A ordem relevante precisa ser discriminada entre índice SAT e posição X; não substituir uma hipótese pela outra.
-- O terminador Y=$D0 é documentado para 192 linhas; em 224/240 linhas não deve ser assumido como terminador equivalente sem teste.
+- O terminador Y=$D0 é documentado para 192 linhas; em 224/240 linhas a documentação afirma que Y=$D0 não tem significado especial. O comportamento ainda precisa de teste SUN por altura.
 - Overflow, colisão, prioridade, sprite masking e instante de atualização de status não são liberados por esta matriz.
 
 O renderer atual bloqueia `BlockUnresolved(Sms1HorizontalSpriteZoomSelectionUnresolved)` quando zoom está ativo e há sprite na linha. Esse bloqueio deve permanecer no 315-5124 até resolução reproduzível da divergência.
