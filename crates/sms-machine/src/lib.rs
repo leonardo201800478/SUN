@@ -703,11 +703,7 @@ impl SmsMachine {
         wait_samples: &mut impl Iterator<Item = WaitSampleInput>,
     ) -> Result<MachineInstructionOutcome, SmsMachineError> {
         loop {
-            let action = self
-                .bridge
-                .cpu()
-                .next_action()
-                .map_err(|error| SmsMachineError::Bridge(BridgeError::Z80(error)))?;
+            let action = self.next_action_or_begin_after_nmi_entry()?;
 
             if let Z80Action::InstructionBoundary { opcode } = action {
                 let acknowledged = self.acknowledge_instruction_boundary()?;
