@@ -11538,7 +11538,7 @@ mod tests {
 
     #[test]
     fn cb_unsupported_subopcodes_fault_explicitly_after_second_m1() {
-        // CB-1 scope only: (HL) field 6, SLL group, BIT/RES/SET and CB 76 (HALT).
+        // CB-1 scope only: (HL) field 6, SLL group, BIT/RES/SET; CB 76 is BIT 6,(HL), not HALT.
         for subopcode in [0x06u8, 0x30, 0x36, 0x76, 0x40, 0x80] {
             let mut cpu = Z80::new_with_architectural_state(
                 super::Z80Registers {
