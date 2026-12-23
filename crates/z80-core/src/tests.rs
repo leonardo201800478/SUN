@@ -1914,17 +1914,17 @@ fn ed_im_modes_select_mode_and_preserve_other_architectural_state() {
 #[test]
 fn ed_adc_sbc_hl_register_pairs_use_seven_internal_tstates_and_restore() {
     let cases = [
-        (0x4A_u8, 0x7FFF_u16, 0x0000_u16, 0x29_u8), // ADC HL,BC: signed overflow + half carry.
-        (0x5A, 0xFFFF, 0x0000, 0x01),               // ADC HL,DE: 16-bit carry.
-        (0x6A, 0x4000, 0x0000, 0x00),               // ADC HL,HL source is captured before write.
-        (0x7A, 0x0FFF, 0x0000, 0x01),               // ADC HL,SP: low-nibble carry.
-        (0x42, 0x8000, 0x7FFF, 0x29),               // SBC HL,BC: zero result, half borrow, overflow.
-        (0x52, 0x0000, 0x0001, 0x01),               // SBC HL,DE: full borrow.
-        (0x62, 0x4000, 0x0000, 0x00),               // SBC HL,HL: captured source equals lhs.
-        (0x72, 0x1000, 0x0001, 0x00),               // SBC HL,SP: low-nibble borrow.
+        (0x4A_u8, 0x7FFF_u16, 0x0000_u16, 0x29_u8, 0x8000, 0xBC),
+        (0x5A, 0xFFFF, 0x0000, 0x01, 0x0000, 0x51),
+        (0x6A, 0x4000, 0x0000, 0x00, 0x8000, 0x84),
+        (0x7A, 0x0FFF, 0x0000, 0x01, 0x1000, 0x10),
+        (0x42, 0x8000, 0x7FFF, 0x29, 0x0000, 0x7E),
+        (0x52, 0x0000, 0x0001, 0x01, 0xFFFE, 0x93),
+        (0x62, 0x4000, 0x0000, 0x00, 0x0000, 0x42),
+        (0x72, 0x1000, 0x0001, 0x00, 0x0FFF, 0x12),
     ];
 
-    for (opcode_byte, lhs, rhs, initial_flags) in cases {
+    for (opcode_byte, lhs, rhs, initial_flags, expected_result, expected_flags) in cases {
         let pair = match opcode_byte {
             0x4A | 0x42 => Z80RegisterPair::BC,
             0x5A | 0x52 => Z80RegisterPair::DE,
@@ -1971,8 +1971,7 @@ fn ed_adc_sbc_hl_register_pairs_use_seven_internal_tstates_and_restore() {
         assert_eq!(Z80::restore(pending_m1).unwrap().snapshot(), pending_m1);
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
 
-        let (expected_result, expected_flags) =
-            super::ed_adc_sbc_hl_result(opcode_byte, lhs, effective_rhs, initial_flags).unwrap();
+        // Expected arithmetic/flags are independent fixed vectors, not the production helper.
         let mut elapsed_tstates = 8;
         for phase in [
             InternalTStatePhase::T5,
