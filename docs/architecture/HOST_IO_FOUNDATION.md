@@ -30,3 +30,10 @@
 4. Validate SDL3 hotplug, two-device assignment, D-pad/buttons and analog deadzone on Windows.
 5. Wire frame and audio producers only after the SMS runtime exposes explicit output contracts.
 6. Keep all emulated I/O blocked until SMS-IO-001 is accepted.
+
+## WGPU readback reuse update
+
+- The host video adapter now retains a staging buffer and grows it only when a larger padded frame layout is requested.
+- `readback_rgba8_into` writes into caller-owned `Vec<u8>`, preserving its allocation when capacity is sufficient. The convenience `readback_rgba8` still allocates a new result for callers that choose the owned-return API.
+- This reduces repeated allocation but does not remove the GPU-to-CPU copy, synchronous wait, or Slint-side image upload. It is not zero-copy and is not a final presentation architecture.
+- The retained staging buffer is mapped for each readback and unmapped before reuse. GPU execution and resize behavior still require a physical-device smoke test.
