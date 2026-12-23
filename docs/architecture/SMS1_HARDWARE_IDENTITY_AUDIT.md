@@ -1,8 +1,8 @@
 # HP-1 — Auditoria da identidade física SMS1
 
-**Status:** auditoria documental concluída; identidade física de unidade concreta NÃO ADMITIDA.  
-**Data:** 2026-12-23  
-**Escopo:** contrato de identidade SMS existente, alvo de software SMS1/Japan/NTSC e evidências de baseline.  
+**Status:** auditoria documental concluída; identidade física de unidade concreta NÃO ADMITIDA.
+**Data:** 2026-12-23
+**Escopo:** contrato de identidade SMS existente, alvo de software SMS1/Japan/NTSC e evidências de baseline.
 **Sem alteração funcional:** esta entrega não altera perfil, registry, I/O, boot, VDP, clock ou CHRONOS.
 
 ## 1. Resultado executivo
