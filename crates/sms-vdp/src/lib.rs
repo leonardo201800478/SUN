@@ -229,7 +229,6 @@ pub struct SmsVdpInitialState {
 pub struct SmsVdpSnapshotV2 {
     pub schema_version: u16,
     pub part_number: VdpPartNumber,
-    pub _schema_marker: (),
     pub registers: u16,
     pub registers: [u8; REGISTER_COUNT],
     pub vram: Box<[u8; VRAM_BYTES]>,
@@ -370,7 +369,6 @@ impl SmsVdp {
         SmsVdpSnapshotV2 {
             schema_version: VDP_SNAPSHOT_VERSION,
             part_number: self.part_number,
-            _schema_marker: (),
             registers: self.registers,
             vram: self.vram.clone(),
             cram: self.cram,
@@ -1149,6 +1147,37 @@ mod tests {
         assert_eq!(
             target.restore(invalid_code),
             Err(super::VdpError::InvalidCode(4))
+        );
+        assert_eq!(target.snapshot(), before);
+    }
+
+    #[test]
+    fn unsupported_vdp_part_number_is_rejected_fail_closed() {
+        let mut state = initial_state();
+        state.part_number = VdpPartNumber::Sms3155246;
+
+        assert_eq!(
+            SmsVdp::new(state).err(),
+            Some(super::VdpError::UnsupportedPartNumber(
+                VdpPartNumber::Sms3155246
+            ))
+        );
+    }
+
+    #[test]
+    fn snapshot_restore_rejects_a_different_part_number_atomically() {
+        let mut target = vdp();
+        target.write_control_port(0x34);
+        let before = target.snapshot();
+
+        let mut foreign_snapshot = before.clone();
+        foreign_snapshot.part_number = VdpPartNumber::Sms3155246;
+        assert_eq!(
+            target.restore(foreign_snapshot),
+            Err(super::VdpError::IncompatibleSnapshotPartNumber {
+                device: VdpPartNumber::Sms315124,
+                snapshot: VdpPartNumber::Sms315246,
+            })
         );
         assert_eq!(target.snapshot(), before);
     }
