@@ -538,23 +538,37 @@ mod tests {
     }
 
     #[test]
-    fn zoom_enabled_with_intersecting_sprite_blocks_unresolved_horizontal_selection() {
-        let mut state = initial_state();
-        state.registers[1] |= 0x01;
-        set_sprite(&mut state, 0, 0xFF, 10, 0);
-        set_pattern_byte(&mut state, 0, 0, 0, 0x80);
-        let vdp = SmsVdp::new(state).unwrap();
-        let before = vdp.snapshot();
+    fn zoom_enabled_with_one_to_eight_intersecting_sprites_blocks_unresolved_selection() {
+        // The SMS1 horizontal-zoom rule conflicts between first-four and first-(N-4)
+        // descriptions. Until evidence resolves it, every non-empty intersecting
+        // sprite count must remain fail-closed rather than selecting either policy.
+        for sprite_count in 1..=8 {
+            let mut state = initial_state();
+            state.registers[1] |= 0x01;
+            for sprite_index in 0..sprite_count {
+                set_sprite(
+                    &mut state,
+                    sprite_index,
+                    0xFF,
+                    10 + (sprite_index as u8) * 16,
+                    0,
+                );
+            }
+            set_pattern_byte(&mut state, 0, 0, 0, 0x80);
+            let vdp = SmsVdp::new(state).unwrap();
+            let before = vdp.snapshot();
 
-        let result = vdp.render_sprites_scanline(0, DisplayHeight::Lines192);
+            let result = vdp.render_sprites_scanline(0, DisplayHeight::Lines192);
 
-        assert_eq!(
-            result,
-            Err(VdpRenderError::BlockUnresolved(
-                VdpRenderBlockReason::Sms1HorizontalSpriteZoomSelectionUnresolved,
-            )),
-        );
-        assert_eq!(vdp.snapshot(), before);
+            assert_eq!(
+                result,
+                Err(VdpRenderError::BlockUnresolved(
+                    VdpRenderBlockReason::Sms1HorizontalSpriteZoomSelectionUnresolved,
+                )),
+                "sprite_count={sprite_count}",
+            );
+            assert_eq!(vdp.snapshot(), before, "sprite_count={sprite_count}");
+        }
     }
 
     #[test]
