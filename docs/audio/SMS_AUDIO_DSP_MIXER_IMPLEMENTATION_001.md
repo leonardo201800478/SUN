@@ -16,7 +16,7 @@
 
 ## PSG digital output adapter
 
-- PsgDigitalFrame carries the four logical channel levels and four attenuation indices captured by the PSG core.
+- PsgDigitalFrame is a public alias of `sun-sms-psg::PsgDigitalOutput`, so the DSP consumes the exact digital snapshot type emitted by the PSG core without copying or redefining its contract. It carries four logical channel levels and four attenuation indices.
 - PsgChannelTransfer provides caller-owned low/high values for each of the 16 attenuation codes.
 - The adapter sums four channel transfer values into a caller-owned mono buffer, with preflight and no partial writes.
 - Both logical low and high transfer values are explicit; the adapter does not impose unipolarity or an absolute scale.
