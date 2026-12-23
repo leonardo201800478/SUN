@@ -2872,10 +2872,8 @@ impl Z80 {
                         self.registers.pc = u16::from_le_bytes([low_byte, high_byte]);
                         if prefix == M1Prefix::Ed {
                             self.architectural_state.iff1 = self.architectural_state.iff2;
-                            self.execution = Execution::PrefixedInstructionBoundary {
-                                prefix,
-                                opcode,
-                            };
+                            self.execution =
+                                Execution::PrefixedInstructionBoundary { prefix, opcode };
                         } else {
                             self.execution = Execution::InstructionBoundary { opcode };
                         }
@@ -10913,7 +10911,10 @@ mod tests {
                 other => panic!("expected RETN high stack read, got {other:?}"),
             };
             let high_snapshot = cpu.snapshot();
-            assert_eq!(Z80::restore(high_snapshot).unwrap().snapshot(), high_snapshot);
+            assert_eq!(
+                Z80::restore(high_snapshot).unwrap().snapshot(),
+                high_snapshot
+            );
             cpu = Z80::restore(high_snapshot).unwrap();
             complete_memory_read_cycle(&mut cpu, high_id, 0x40);
             elapsed_tstates += 3;
