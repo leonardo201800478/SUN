@@ -106,7 +106,7 @@ fn readback_layout(width: u32, height: u32) -> Result<ReadbackLayout, VideoOutpu
 pub struct WgpuVideoOutput {
     device: wgpu::Device,
     queue: wgpu::Queue,
-    adapter_info: wgpu::AdapterInfo,
+    adapter_info: Option<wgpu::AdapterInfo>,
     texture: Option<wgpu::Texture>,
     extent: (u32, u32),
     readback: Option<wgpu::Buffer>,
@@ -138,7 +138,7 @@ impl WgpuVideoOutput {
         Ok(Self {
             device,
             queue,
-            adapter_info,
+            adapter_info: Some(adapter_info),
             texture: None,
             extent: (0, 0),
             readback: None,
@@ -146,9 +146,30 @@ impl WgpuVideoOutput {
         })
     }
 
-    /// Returns the selected adapter metadata for diagnostics.
-    pub fn adapter_info(&self) -> &wgpu::AdapterInfo {
-        &self.adapter_info
+    /// Creates a transport that shares Slint's WGPU device and queue.
+    ///
+    /// Resources created by this instance are compatible with the renderer that
+    /// supplied the handles. No second adapter or device is requested.
+    pub fn from_shared_device(device: &wgpu::Device, queue: &wgpu::Queue) -> Self {
+        Self {
+            device: device.clone(),
+            queue: queue.clone(),
+            adapter_info: None,
+            texture: None,
+            extent: (0, 0),
+            readback: None,
+            readback_capacity: 0,
+        }
+    }
+
+    /// Returns selected adapter metadata when this crate created the device.
+    pub fn adapter_info(&self) -> Option<&wgpu::AdapterInfo> {
+        self.adapter_info.as_ref()
+    }
+
+    /// Returns the current upload texture for compatible host presentation.
+    pub fn texture(&self) -> Option<&wgpu::Texture> {
+        self.texture.as_ref()
     }
 
     /// Uploads a complete tightly packed RGBA8 frame to the GPU texture.
@@ -169,7 +190,10 @@ impl WgpuVideoOutput {
                 sample_count: 1,
                 dimension: wgpu::TextureDimension::D2,
                 format: wgpu::TextureFormat::Rgba8Unorm,
-                usage: wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::COPY_SRC,
+                usage: wgpu::TextureUsages::COPY_DST
+                    | wgpu::TextureUsages::COPY_SRC
+                    | wgpu::TextureUsages::TEXTURE_BINDING
+                    | wgpu::TextureUsages::RENDER_ATTACHMENT,
                 view_formats: &[],
             }));
             self.extent = (frame.width, frame.height);
