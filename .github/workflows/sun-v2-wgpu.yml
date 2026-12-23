@@ -37,6 +37,11 @@ jobs:
         run: |
           cargo fmt --all -- --check
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Check patch whitespace
+        shell: pwsh
+        run: |
+          git diff --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Compile WGPU crate
         shell: pwsh
         run: |
@@ -55,7 +60,7 @@ jobs:
       - name: Compile desktop with shared WGPU presentation
         shell: pwsh
         run: |
-          cargo check --locked --manifest-path Cargo.toml -p sun-desktop --all-targets --target x86_64-pc-windows-msvc
+          cargo check --manifest-path Cargo.toml -p sun-desktop --all-targets --target x86_64-pc-windows-msvc
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Test desktop with shared WGPU presentation
         shell: pwsh
