@@ -10789,6 +10789,176 @@ mod tests {
     }
 
     #[test]
+    fn nmi_entry_is_eleven_tstates_and_pushes_current_pc_to_0066() {
+        let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+        architectural_state.f = 0xA5;
+        architectural_state.iff1 = true;
+        architectural_state.iff2 = true;
+        let mut cpu = Z80::new_with_architectural_state(
+            Z80Registers {
+                pc: 0x4000,
+                r: 0x80,
+                sp: 0xD000,
+                ..Z80Registers::default()
+            },
+            architectural_state,
+        );
+
+        // The edge is published while an instruction boundary is pending.
+        complete_instruction_m1(&mut cpu, 0x00);
+        assert_eq!(cpu.registers().pc, 0x4001);
+        cpu.set_interrupt_lines(true, true);
+        assert_eq!(
+            cpu.begin_instruction(),
+            Err(Z80Error::InstructionBoundaryPending)
+        );
+        assert!(cpu.architectural_state().interrupt_lines.nmi_edge_pending);
+        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0x00));
+
+        // NMI takes priority over asserted INT and is accepted at this boundary.
+        let nmi_m1_id = cpu.begin_instruction().unwrap();
+        assert!(!cpu.architectural_state().iff1);
+        assert!(cpu.architectural_state().iff2);
+        assert!(!cpu.architectural_state().interrupt_lines.nmi_edge_pending);
+        let ack_pins = match cpu.next_action().unwrap() {
+            Z80Action::M1(pins) => pins,
+            other => panic!("expected NMI acknowledge M1, got {other:?}"),
+        };
+        assert_eq!(ack_pins.transaction_id, nmi_m1_id);
+        assert_eq!(ack_pins.address, 0x4001);
+
+        let mut nmi_tstates = 0;
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        nmi_tstates += 1;
+        cpu.complete_m1_tstate(wait(
+            nmi_m1_id,
+            0,
+            WaitBoundary::T2Falling,
+            false,
+        ))
+        .unwrap();
+        nmi_tstates += 1;
+        // 0x76 is deliberately sampled: NMI acknowledge ignores the byte.
+        cpu.complete_m1_tstate(opcode(nmi_m1_id, 0x76)).unwrap();
+        nmi_tstates += 1;
+        let m1_snapshot = cpu.snapshot();
+        assert!(matches!(
+            m1_snapshot.execution,
+            Z80ExecutionSnapshot::M1(M1Snapshot {
+                purpose: M1Purpose::NmiAcknowledge,
+                ..
+            })
+        ));
+        cpu = Z80::restore(m1_snapshot).unwrap();
+        assert_eq!(cpu.snapshot(), m1_snapshot);
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        nmi_tstates += 1;
+        assert_eq!(cpu.registers().pc, 0x4001);
+        assert_eq!(cpu.registers().r, 0x82);
+
+        let prewrite_snapshot = cpu.snapshot();
+        assert!(matches!(
+            prewrite_snapshot.execution,
+            Z80ExecutionSnapshot::RstPreWrite(RstPreWriteSnapshot {
+                is_nmi: true,
+                return_pc: 0x4001,
+                target_pc: 0x0066,
+                ..
+            })
+        ));
+        cpu = Z80::restore(prewrite_snapshot).unwrap();
+        assert_eq!(cpu.snapshot(), prewrite_snapshot);
+        assert_eq!(
+            cpu.next_action(),
+            Ok(Z80Action::NmiInternalTState {
+                phase: InternalTStatePhase::T5
+            })
+        );
+        cpu.complete_internal_tstate(Z80TStateInput::default())
+            .unwrap();
+        nmi_tstates += 1;
+
+        let high = match cpu.next_action().unwrap() {
+            Z80Action::MemoryWrite(pins) => pins,
+            other => panic!("expected NMI return-PC high write, got {other:?}"),
+        };
+        assert_eq!((high.address, high.data), (0xCFFF, 0x40));
+        let high_snapshot = cpu.snapshot();
+        assert!(matches!(
+            high_snapshot.execution,
+            Z80ExecutionSnapshot::MemoryWrite(MemoryWriteSnapshot {
+                purpose: MemoryWritePurpose::RstReturnHigh { is_nmi: true, .. },
+                ..
+            })
+        ));
+        cpu = Z80::restore(high_snapshot).unwrap();
+        assert_eq!(cpu.snapshot(), high_snapshot);
+        complete_memory_write_cycle(&mut cpu, high.transaction_id, high.address, high.data);
+        nmi_tstates += 3;
+
+        let low = match cpu.next_action().unwrap() {
+            Z80Action::MemoryWrite(pins) => pins,
+            other => panic!("expected NMI return-PC low write, got {other:?}"),
+        };
+        assert_eq!((low.address, low.data), (0xCFFE, 0x01));
+        let low_snapshot = cpu.snapshot();
+        assert!(matches!(
+            low_snapshot.execution,
+            Z80ExecutionSnapshot::MemoryWrite(MemoryWriteSnapshot {
+                purpose: MemoryWritePurpose::RstReturnLow { is_nmi: true, .. },
+                ..
+            })
+        ));
+        cpu = Z80::restore(low_snapshot).unwrap();
+        assert_eq!(cpu.snapshot(), low_snapshot);
+        complete_memory_write_cycle(&mut cpu, low.transaction_id, low.address, low.data);
+        nmi_tstates += 3;
+
+        assert_eq!(nmi_tstates, 11);
+        assert_eq!(cpu.registers().pc, 0x0066);
+        assert_eq!(cpu.registers().sp, 0xCFFE);
+        assert_eq!(cpu.registers().r, 0x82);
+        assert_eq!(cpu.architectural_state().f, 0xA5);
+        assert!(!cpu.architectural_state().iff1);
+        assert!(cpu.architectural_state().iff2);
+        assert!(cpu.architectural_state().interrupt_lines.int_level);
+        assert!(cpu.architectural_state().interrupt_lines.nmi_level);
+        assert!(!cpu.architectural_state().interrupt_lines.nmi_edge_pending);
+
+        // The NMI entry is not reported as an ordinary instruction boundary.
+        let isr_m1_id = cpu.begin_instruction().unwrap();
+        assert!(matches!(
+            cpu.next_action(),
+            Ok(Z80Action::M1(pins)) if pins.transaction_id == isr_m1_id && pins.address == 0x0066
+        ));
+    }
+
+    #[test]
+    fn nmi_is_accepted_even_when_iff1_is_clear() {
+        let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+        architectural_state.iff1 = false;
+        architectural_state.iff2 = false;
+        architectural_state.interrupt_lines.nmi_edge_pending = true;
+        let mut cpu = Z80::new_with_architectural_state(
+            Z80Registers {
+                pc: 0x2345,
+                ..Z80Registers::default()
+            },
+            architectural_state,
+        );
+
+        cpu.begin_instruction().unwrap();
+
+        assert!(matches!(
+            cpu.next_action(),
+            Ok(Z80Action::M1(pins)) if pins.address == 0x2345
+        ));
+        assert!(!cpu.architectural_state().iff1);
+        assert!(!cpu.architectural_state().iff2);
+        assert!(!cpu.architectural_state().interrupt_lines.nmi_edge_pending);
+    }
+
+    #[test]
     fn rst_pushes_return_high_then_low_and_jumps_to_vector() {
         // RST 0x18 (0xDF): M1(4)+internal(1)+write high(3)+write low(3)=11T; PC=0x0018.
         let mut cpu = Z80::new_with_architectural_state(
