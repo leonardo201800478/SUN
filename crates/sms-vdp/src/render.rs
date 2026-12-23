@@ -15,7 +15,7 @@ pub use frame_rgb::{
 use super::{DisplayHeight, SmsVdp, VRAM_ADDRESS_MASK, VdpMode4Selection, mode4_selection};
 
 mod sprites;
-pub use sprites::{VdpComposedScanline, VdpSpriteScanline, compose_mode4_scanline};
+pub use sprites::{VdpComposedScanline, VdpSpriteScanline, SpriteLimitMode, compose_mode4_scanline};
 
 pub const VDP_SCANLINE_WIDTH: usize = 256;
 const SMS1_MODE4_NAME_TABLE_BASE_MASK: u8 = 0x0E;
@@ -324,14 +324,27 @@ impl SmsVdp {
         &self,
         latched_vertical_scroll_by_line: &[u8; VDP_MODE4_STATIC_FRAME_LINES],
     ) -> Result<VdpMode4StaticFrame, VdpRenderError> {
+        self.render_mode4_static_frame_with_sprite_limit(
+            latched_vertical_scroll_by_line,
+            SpriteLimitMode::HardwareLimit,
+        )
+    }
+
+    /// Render a static frame with an explicit sprite-limit compatibility policy.
+    pub fn render_mode4_static_frame_with_sprite_limit(
+        &self,
+        latched_vertical_scroll_by_line: &[u8; VDP_MODE4_STATIC_FRAME_LINES],
+        sprite_limit_mode: SpriteLimitMode,
+    ) -> Result<VdpMode4StaticFrame, VdpRenderError> {
         let mut scanlines = Vec::with_capacity(VDP_MODE4_STATIC_FRAME_LINES);
         for (scanline, &latched_vertical_scroll) in
             latched_vertical_scroll_by_line.iter().enumerate()
         {
-            let composed = self.render_mode4_scanline(
+            let composed = self.render_mode4_scanline_with_sprite_limit(
                 scanline as u16,
                 DisplayHeight::Lines192,
                 latched_vertical_scroll,
+                sprite_limit_mode,
             )?;
             scanlines.push(composed);
         }
