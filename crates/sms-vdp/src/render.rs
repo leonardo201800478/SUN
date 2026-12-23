@@ -12,7 +12,7 @@ pub use frame_rgb::{
     VDP_RGBA8_FRAME_BYTES, VdpRgbScanline, VdpRgbStaticFrame, VdpRgba8BufferError,
 };
 
-use super::{DisplayHeight, SmsVdp, VRAM_ADDRESS_MASK};
+use super::{DisplayHeight, SmsVdp, VRAM_ADDRESS_MASK, VdpMode4Selection, mode4_selection};
 
 mod sprites;
 pub use sprites::{VdpComposedScanline, VdpSpriteScanline, compose_mode4_scanline};
@@ -52,6 +52,7 @@ const SMS1_PLANAR_ROW_LUT: [[u64; 256]; 4] = build_planar_row_lut();
 pub enum VdpRenderBlockReason {
     Mode4NotEnabled,
     UnsupportedDisplayHeight,
+    InvalidModeCombination,
     HorizontalScrollArtifactUnresolved,
     Sms1HorizontalSpriteZoomSelectionUnresolved,
 }
@@ -120,15 +121,23 @@ impl SmsVdp {
 
         let r0 = self.registers[0];
         let r1 = self.registers[1];
-        if r0 & 0x06 != 0x06 {
-            return Err(VdpRenderError::BlockUnresolved(
-                VdpRenderBlockReason::Mode4NotEnabled,
-            ));
-        }
-        if r1 & 0x18 != 0 {
-            return Err(VdpRenderError::BlockUnresolved(
-                VdpRenderBlockReason::UnsupportedDisplayHeight,
-            ));
+        match mode4_selection(self.part_number, r0, r1) {
+            VdpMode4Selection::Mode4(DisplayHeight::Lines192) => {}
+            VdpMode4Selection::Mode4(_) => {
+                return Err(VdpRenderError::BlockUnresolved(
+                    VdpRenderBlockReason::UnsupportedDisplayHeight,
+                ));
+            }
+            VdpMode4Selection::NotMode4 => {
+                return Err(VdpRenderError::BlockUnresolved(
+                    VdpRenderBlockReason::Mode4NotEnabled,
+                ));
+            }
+            VdpMode4Selection::InvalidTextMode => {
+                return Err(VdpRenderError::BlockUnresolved(
+                    VdpRenderBlockReason::InvalidModeCombination,
+                ));
+            }
         }
 
         let backdrop_index = SMS1_MODE4_BACKDROP_PALETTE_BASE + (self.registers[7] & 0x0F);
@@ -322,7 +331,7 @@ mod tests {
 
     fn initial_state() -> SmsVdpInitialState {
         let mut registers = [0; 11];
-        registers[0] = 0x06; // Mode 4 enable plus the documented R0 bit-1 setting.
+        registers[0] = 0x06; // Mode 4 plus R0 bit 1 set; the selector also accepts it clear.
         registers[1] = 0x40; // Display enabled; 192-line mode.
         registers[2] = 0xFF; // Name table at $3800; SMS1 row mask enabled.
         registers[3] = 0xFF;
@@ -570,6 +579,37 @@ mod tests {
                 .render_background_scanline(0, DisplayHeight::Lines224, 0),
             Err(VdpRenderError::BlockUnresolved(
                 VdpRenderBlockReason::UnsupportedDisplayHeight
+            ))
+        );
+    }
+
+    #[test]
+    fn sms1_mode4_192_accepts_r0_bit1_clear_and_ignored_240_selector() {
+        for r0 in [0x04, 0x06] {
+            let mut state = initial_state();
+            state.registers[0] = r0;
+            state.registers[1] = 0x48; // Display enabled; R1 bit 3 set.
+            let vdp = SmsVdp::new(state).unwrap();
+
+            assert!(
+                vdp.render_background_scanline(0, DisplayHeight::Lines192, 0)
+                    .is_ok(),
+                "R0={r0:#04x} should remain valid 192-line Mode 4 on 315-5124"
+            );
+        }
+    }
+
+    #[test]
+    fn sms1_mode4_invalid_text_combination_remains_blocked() {
+        let mut state = initial_state();
+        state.registers[0] = 0x06;
+        state.registers[1] = 0x50; // Display enabled; R1 bit 4 selects invalid text mode.
+        let vdp = SmsVdp::new(state).unwrap();
+
+        assert_eq!(
+            vdp.render_background_scanline(0, DisplayHeight::Lines192, 0),
+            Err(VdpRenderError::BlockUnresolved(
+                VdpRenderBlockReason::InvalidModeCombination
             ))
         );
     }

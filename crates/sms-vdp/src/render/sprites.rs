@@ -5,7 +5,7 @@
 //! status-signal methods at its chosen scanline boundary.
 
 use super::{VdpBackgroundScanline, VdpRenderBlockReason, VdpRenderError};
-use crate::{DisplayHeight, SmsVdp, VRAM_ADDRESS_MASK};
+use crate::{DisplayHeight, SmsVdp, VRAM_ADDRESS_MASK, VdpMode4Selection, mode4_selection};
 
 const SAT_BASE_MASK: u8 = 0x7E;
 const SAT_XY_TABLE_OFFSET: u16 = 0x80;
@@ -98,15 +98,23 @@ impl SmsVdp {
 
         let r0 = self.registers[0];
         let r1 = self.registers[1];
-        if r0 & 0x06 != 0x06 {
-            return Err(VdpRenderError::BlockUnresolved(
-                VdpRenderBlockReason::Mode4NotEnabled,
-            ));
-        }
-        if r1 & 0x18 != 0 {
-            return Err(VdpRenderError::BlockUnresolved(
-                VdpRenderBlockReason::UnsupportedDisplayHeight,
-            ));
+        match mode4_selection(self.part_number, r0, r1) {
+            VdpMode4Selection::Mode4(DisplayHeight::Lines192) => {}
+            VdpMode4Selection::Mode4(_) => {
+                return Err(VdpRenderError::BlockUnresolved(
+                    VdpRenderBlockReason::UnsupportedDisplayHeight,
+                ));
+            }
+            VdpMode4Selection::NotMode4 => {
+                return Err(VdpRenderError::BlockUnresolved(
+                    VdpRenderBlockReason::Mode4NotEnabled,
+                ));
+            }
+            VdpMode4Selection::InvalidTextMode => {
+                return Err(VdpRenderError::BlockUnresolved(
+                    VdpRenderBlockReason::InvalidModeCombination,
+                ));
+            }
         }
 
         let mut output = VdpSpriteScanline::empty();
@@ -560,6 +568,22 @@ mod tests {
         assert!(!line.opaque.iter().any(|pixel| *pixel));
         assert!(!line.collision);
         assert!(!line.overflow);
+    }
+
+    #[test]
+    fn sms1_sprite_renderer_accepts_192_line_mode_when_r0_bit1_is_clear() {
+        let mut state = initial_state();
+        state.registers[0] = 0x04;
+        state.registers[1] = 0x48; // Display enabled; R1 bit 3 is ignored for SMS1 height.
+        let vdp = SmsVdp::new(state).unwrap();
+
+        let line = vdp
+            .render_sprites_scanline(0, DisplayHeight::Lines192)
+            .unwrap();
+
+        assert_eq!(line.sprites_on_line, 0);
+        assert!(!line.overflow);
+        assert!(!line.collision);
     }
 
     #[test]
