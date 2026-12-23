@@ -15,7 +15,9 @@ pub use frame_rgb::{
 use super::{DisplayHeight, SmsVdp, VRAM_ADDRESS_MASK, VdpMode4Selection, mode4_selection};
 
 mod sprites;
-pub use sprites::{VdpComposedScanline, VdpSpriteScanline, SpriteLimitMode, compose_mode4_scanline};
+pub use sprites::{
+    SpriteLimitMode, VdpComposedScanline, VdpSpriteScanline, compose_mode4_scanline,
+};
 
 pub const VDP_SCANLINE_WIDTH: usize = 256;
 const SMS1_MODE4_NAME_TABLE_BASE_MASK: u8 = 0x0E;
