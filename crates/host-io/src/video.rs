@@ -321,7 +321,10 @@ impl WgpuVideoOutput {
 
 #[cfg(test)]
 mod tests {
-    use super::{pack_readback_rows, readback_layout, Rgba8Frame, VideoOutputError};
+    use super::{
+        pack_readback_rows, pack_rgb8_into, readback_layout, Rgba8Frame, VideoOutputError,
+        WgpuVideoOutput,
+    };
 
 
     #[test]
