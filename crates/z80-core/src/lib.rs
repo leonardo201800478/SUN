@@ -1880,6 +1880,7 @@ impl Z80 {
                         let enable = opcode == 0xFB;
                         self.architectural_state.iff1 = enable;
                         self.architectural_state.iff2 = enable;
+                        self.architectural_state.ei_delay = enable;
                         self.registers.pc = next_pc;
                         self.registers.r = m1.refresh_after_m1;
                         self.execution = Execution::InstructionBoundary { opcode };
@@ -4308,10 +4309,16 @@ impl Z80 {
     pub fn acknowledge_instruction_boundary(&mut self) -> Result<u8, Z80Error> {
         match self.execution {
             Execution::InstructionBoundary { opcode } => {
+                if opcode != 0xFB && self.architectural_state.ei_delay {
+                    self.architectural_state.ei_delay = false;
+                }
                 self.execution = Execution::Ready;
                 Ok(opcode)
             }
             Execution::PrefixedInstructionBoundary { opcode, .. } => {
+                if self.architectural_state.ei_delay {
+                    self.architectural_state.ei_delay = false;
+                }
                 self.execution = Execution::Ready;
                 Ok(opcode)
             }
@@ -11795,7 +11802,7 @@ mod tests {
     }
 
     #[test]
-    fn di_and_ei_update_documented_iff_latches() {
+    fn di_clears_iff_latches_and_ei_inhibition() {
         let mut cpu = Z80::new_with_architectural_state(
             Z80Registers::default(),
             Z80ArchitecturalState {
@@ -11808,8 +11815,11 @@ mod tests {
         execute_single_m1_register_instruction(&mut cpu, 0xF3);
         assert!(!cpu.architectural_state().iff1);
         assert!(!cpu.architectural_state().iff2);
-        assert!(cpu.architectural_state().ei_delay);
+        assert!(!cpu.architectural_state().ei_delay);
+    }
 
+    #[test]
+    fn ei_inhibits_int_until_the_following_instruction_boundary() {
         let mut cpu = Z80::new_with_architectural_state(
             Z80Registers::default(),
             Z80ArchitecturalState::synthetic_zeroed(),
@@ -11817,28 +11827,27 @@ mod tests {
         execute_single_m1_register_instruction(&mut cpu, 0xFB);
         assert!(cpu.architectural_state().iff1);
         assert!(cpu.architectural_state().iff2);
+        assert!(cpu.architectural_state().ei_delay);
+
+        execute_single_m1_register_instruction(&mut cpu, 0x00);
+        assert!(!cpu.architectural_state().ei_delay);
     }
 
     #[test]
-    fn acknowledging_base_and_prefixed_boundaries_preserves_unknown_ei_delay() {
-        for execution in [
-            super::Execution::InstructionBoundary { opcode: 0x00 },
-            super::Execution::PrefixedInstructionBoundary {
-                prefix: M1Prefix::Ed,
-                opcode: 0x44,
+    fn prefixed_instruction_boundary_consumes_pending_ei_inhibition() {
+        let mut cpu = Z80::new_with_architectural_state(
+            Z80Registers::default(),
+            Z80ArchitecturalState {
+                ei_delay: true,
+                ..Z80ArchitecturalState::synthetic_zeroed()
             },
-        ] {
-            let mut cpu = Z80::new_with_architectural_state(
-                Z80Registers::default(),
-                Z80ArchitecturalState {
-                    ei_delay: true,
-                    ..Z80ArchitecturalState::synthetic_zeroed()
-                },
-            );
-            cpu.execution = execution;
-            cpu.acknowledge_instruction_boundary().unwrap();
-            assert!(cpu.architectural_state().ei_delay);
-        }
+        );
+        cpu.execution = super::Execution::PrefixedInstructionBoundary {
+            prefix: M1Prefix::Ed,
+            opcode: 0x44,
+        };
+        cpu.acknowledge_instruction_boundary().unwrap();
+        assert!(!cpu.architectural_state().ei_delay);
     }
 
     #[test]
