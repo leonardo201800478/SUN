@@ -73,14 +73,54 @@ mod tests {
     #[test]
     fn mode4_selection_matches_documented_raw_register_matrix_by_part_number() {
         let cases = [
-            (0x04, 0x00, VdpMode4Selection::Mode4(DisplayHeight::Lines192), VdpMode4Selection::Mode4(DisplayHeight::Lines192)),
-            (0x04, 0x10, VdpMode4Selection::InvalidTextMode, VdpMode4Selection::InvalidTextMode),
-            (0x04, 0x08, VdpMode4Selection::Mode4(DisplayHeight::Lines192), VdpMode4Selection::Mode4(DisplayHeight::Lines192)),
-            (0x04, 0x18, VdpMode4Selection::InvalidTextMode, VdpMode4Selection::InvalidTextMode),
-            (0x06, 0x00, VdpMode4Selection::Mode4(DisplayHeight::Lines192), VdpMode4Selection::Mode4(DisplayHeight::Lines192)),
-            (0x06, 0x10, VdpMode4Selection::InvalidTextMode, VdpMode4Selection::Mode4(DisplayHeight::Lines224)),
-            (0x06, 0x08, VdpMode4Selection::Mode4(DisplayHeight::Lines192), VdpMode4Selection::Mode4(DisplayHeight::Lines240)),
-            (0x06, 0x18, VdpMode4Selection::InvalidTextMode, VdpMode4Selection::Mode4(DisplayHeight::Lines192)),
+            (
+                0x04,
+                0x00,
+                VdpMode4Selection::Mode4(DisplayHeight::Lines192),
+                VdpMode4Selection::Mode4(DisplayHeight::Lines192),
+            ),
+            (
+                0x04,
+                0x10,
+                VdpMode4Selection::InvalidTextMode,
+                VdpMode4Selection::InvalidTextMode,
+            ),
+            (
+                0x04,
+                0x08,
+                VdpMode4Selection::Mode4(DisplayHeight::Lines192),
+                VdpMode4Selection::Mode4(DisplayHeight::Lines192),
+            ),
+            (
+                0x04,
+                0x18,
+                VdpMode4Selection::InvalidTextMode,
+                VdpMode4Selection::InvalidTextMode,
+            ),
+            (
+                0x06,
+                0x00,
+                VdpMode4Selection::Mode4(DisplayHeight::Lines192),
+                VdpMode4Selection::Mode4(DisplayHeight::Lines192),
+            ),
+            (
+                0x06,
+                0x10,
+                VdpMode4Selection::InvalidTextMode,
+                VdpMode4Selection::Mode4(DisplayHeight::Lines224),
+            ),
+            (
+                0x06,
+                0x08,
+                VdpMode4Selection::Mode4(DisplayHeight::Lines192),
+                VdpMode4Selection::Mode4(DisplayHeight::Lines240),
+            ),
+            (
+                0x06,
+                0x18,
+                VdpMode4Selection::InvalidTextMode,
+                VdpMode4Selection::Mode4(DisplayHeight::Lines192),
+            ),
         ];
 
         for (r0, r1, sms1_expected, sms2_expected) in cases {
