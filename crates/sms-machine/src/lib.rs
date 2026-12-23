@@ -4124,6 +4124,103 @@ mod tests {
     }
 
     #[test]
+    fn pending_nmi_entry_and_retn_run_through_sms_chronos() {
+        let mut rom = vec![0; 0x2000];
+        rom[0x0066..0x0068].copy_from_slice(&[0xED, 0x45]); // NMI handler: RETN.
+
+        let architectural_state = Z80ArchitecturalState {
+            f: 0xA5,
+            iff1: true,
+            iff2: true,
+            interrupt_lines: sun_z80_core::Z80InterruptLines {
+                int_level: false,
+                nmi_level: true,
+                nmi_edge_pending: true,
+            },
+            ..Z80ArchitecturalState::synthetic_zeroed()
+        };
+        let mut machine = synthetic_machine_with_context_and_architectural_state(
+            rom,
+            0,
+            Z80Registers {
+                pc: 0x1234,
+                sp: 0xD000,
+                r: 0x80,
+                ..Z80Registers::default()
+            },
+            context(),
+            architectural_state,
+        );
+        let vdp_before = machine.vdp().snapshot();
+        let psg_before = machine.psg().snapshot();
+
+        // The pending edge is explicit fixture state. This does not model or
+        // authorize host/Pause/VDP line publication into the machine.
+        machine.begin_instruction().unwrap();
+        let mut nmi_tstates = 0;
+        loop {
+            let next = machine.bridge().cpu().next_action().unwrap();
+            if matches!(
+                next,
+                Z80Action::M1(pins)
+                    if pins.phase == M1Phase::T1 && pins.address == 0x0066
+            ) {
+                break;
+            }
+            assert!(
+                !matches!(next, Z80Action::InstructionBoundary { .. }),
+                "NMI entry must reach its vector without a normal instruction boundary"
+            );
+            match fixture_step_supported(&mut machine) {
+                MachineStepOutcome::TStateCompleted { action, .. } => {
+                    assert_eq!(action, next);
+                    nmi_tstates += 1;
+                }
+                other => panic!("NMI entry did not complete through CHRONOS: {other:?}"),
+            }
+        }
+
+        assert_eq!(nmi_tstates, 11);
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(11));
+        assert_eq!(machine.bridge().cpu().registers().pc, 0x0066);
+        assert_eq!(machine.bridge().cpu().registers().sp, 0xCFFE);
+        assert_eq!(machine.bridge().cpu().registers().r, 0x81);
+        assert_eq!(machine.bridge().cpu().architectural_state().f, 0xA5);
+        assert!(!machine.bridge().cpu().architectural_state().iff1);
+        assert!(machine.bridge().cpu().architectural_state().iff2);
+        assert!(!machine.bridge().cpu().architectural_state().interrupt_lines.nmi_edge_pending);
+        assert_eq!(
+            machine.memory().read(0xCFFE),
+            sun_sms_memory::BusRead::Driven(0x34)
+        );
+        assert_eq!(
+            machine.memory().read(0xCFFF),
+            sun_sms_memory::BusRead::Driven(0x12)
+        );
+
+        let mut retn_tstates = 0;
+        let handler_opcode = loop {
+            match fixture_step_supported(&mut machine) {
+                MachineStepOutcome::TStateCompleted { .. } => retn_tstates += 1,
+                MachineStepOutcome::InstructionBoundary { opcode } => break opcode,
+                other => panic!("RETN handler did not complete through CHRONOS: {other:?}"),
+            }
+        };
+        assert_eq!(handler_opcode, 0x45);
+        assert_eq!(retn_tstates, 14);
+        assert_eq!(machine.acknowledge_instruction_boundary(), Ok(0x45));
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(25));
+        assert_eq!(machine.bridge().cpu().registers().pc, 0x1234);
+        assert_eq!(machine.bridge().cpu().registers().sp, 0xD000);
+        assert_eq!(machine.bridge().cpu().registers().r, 0x83);
+        assert_eq!(machine.bridge().cpu().architectural_state().f, 0xA5);
+        assert!(machine.bridge().cpu().architectural_state().iff1);
+        assert!(machine.bridge().cpu().architectural_state().iff2);
+        assert_eq!(machine.vdp().snapshot(), vdp_before);
+        assert_eq!(machine.psg().snapshot(), psg_before);
+    }
+
+    #[test]
     fn cpu_run_loop_executes_supported_program_and_is_chunk_invariant() {
         fn diagnostic_rom() -> Vec<u8> {
             let mut rom = vec![0; 0x2000];
