@@ -15,7 +15,9 @@ pub use frame_rgb::{
 use super::{DisplayHeight, SmsVdp, VRAM_ADDRESS_MASK, VdpMode4Selection, mode4_selection};
 
 mod sprites;
-pub use sprites::{VdpComposedScanline, VdpSpriteScanline, compose_mode4_scanline};
+pub use sprites::{
+    SpriteLimitMode, VdpComposedScanline, VdpSpriteScanline, compose_mode4_scanline,
+};
 
 pub const VDP_SCANLINE_WIDTH: usize = 256;
 const SMS1_MODE4_NAME_TABLE_BASE_MASK: u8 = 0x0E;
@@ -158,7 +160,6 @@ impl SmsVdp {
             return Ok(output);
         }
 
-        let left_column_blank = r0 & 0x20 != 0;
         let horizontal_scroll = if r0 & 0x40 != 0 && scanline < 16 {
             0
         } else {
@@ -168,9 +169,7 @@ impl SmsVdp {
         let pattern_mask_low_planes = (u16::from(self.registers[3]) << 6) | 0x003F;
         let pattern_mask_high_planes = (u16::from(self.registers[4] & 0x07) << 11) | 0x07FF;
         let fine_scroll_leading_pixels = u16::from(horizontal_scroll & 0x07);
-        let fine_scroll_leading_palette_base = if !left_column_blank
-            && fine_scroll_leading_pixels != 0
-        {
+        let fine_scroll_leading_palette_base = if fine_scroll_leading_pixels != 0 {
             // SMS1 selects BG color 0 for the leading fine-scroll pixels
             // from plane 1, pixel 4 of tile $100. The source row includes
             // the low three bits of the latched vertical scroll.
@@ -192,10 +191,7 @@ impl SmsVdp {
         // the same six bytes again for every pixel in that tile.
         let mut cached_tile: Option<(u16, u16, u64)> = None;
         for x in 0..VDP_SCANLINE_WIDTH {
-            if left_column_blank && x < 8 {
-                continue;
-            }
-            if !left_column_blank && (x as u16) < fine_scroll_leading_pixels {
+            if (x as u16) < fine_scroll_leading_pixels {
                 output.palette_indices[x] = fine_scroll_leading_palette_base;
                 output.priority[x] = false;
                 output.backdrop[x] = false;
@@ -330,14 +326,27 @@ impl SmsVdp {
         &self,
         latched_vertical_scroll_by_line: &[u8; VDP_MODE4_STATIC_FRAME_LINES],
     ) -> Result<VdpMode4StaticFrame, VdpRenderError> {
+        self.render_mode4_static_frame_with_sprite_limit(
+            latched_vertical_scroll_by_line,
+            SpriteLimitMode::HardwareLimit,
+        )
+    }
+
+    /// Render a static frame with an explicit sprite-limit compatibility policy.
+    pub fn render_mode4_static_frame_with_sprite_limit(
+        &self,
+        latched_vertical_scroll_by_line: &[u8; VDP_MODE4_STATIC_FRAME_LINES],
+        sprite_limit_mode: SpriteLimitMode,
+    ) -> Result<VdpMode4StaticFrame, VdpRenderError> {
         let mut scanlines = Vec::with_capacity(VDP_MODE4_STATIC_FRAME_LINES);
         for (scanline, &latched_vertical_scroll) in
             latched_vertical_scroll_by_line.iter().enumerate()
         {
-            let composed = self.render_mode4_scanline(
+            let composed = self.render_mode4_scanline_with_sprite_limit(
                 scanline as u16,
                 DisplayHeight::Lines192,
                 latched_vertical_scroll,
+                sprite_limit_mode,
             )?;
             scanlines.push(composed);
         }
@@ -451,7 +460,7 @@ mod tests {
     }
 
     #[test]
-    fn blanks_left_column_and_uses_backdrop_palette_bank() {
+    fn background_layer_remains_unmasked_under_r0_bit5() {
         let mut state = initial_state();
         state.registers[0] |= 0x20;
         state.registers[7] = 0x0B;
@@ -461,8 +470,8 @@ mod tests {
         let line = render(state, 0, 0);
 
         for x in 0..8 {
-            assert_eq!(line.palette_indices[x], 27);
-            assert!(line.backdrop[x]);
+            assert_eq!(line.palette_indices[x], 1);
+            assert!(!line.backdrop[x]);
         }
         assert_eq!(line.palette_indices[8], 1);
         assert!(!line.backdrop[8]);
@@ -484,7 +493,7 @@ mod tests {
     }
 
     #[test]
-    fn fine_scroll_leading_pixels_are_backdrop_when_left_column_is_masked() {
+    fn fine_scroll_background_layer_is_unmasked_under_r0_bit5() {
         let mut state = initial_state();
         state.registers[0] |= 0x20;
         state.registers[7] = 2;
@@ -494,10 +503,8 @@ mod tests {
 
         let line = render(state, 0, 0);
 
-        for x in 0..8 {
-            assert_eq!(line.palette_indices[x], 18);
-            assert!(line.backdrop[x]);
-        }
+        assert_eq!(line.palette_indices[0], 0);
+        assert!(!line.backdrop[0]);
         assert_eq!(line.palette_indices[8], 1);
         assert!(!line.backdrop[8]);
     }
@@ -819,7 +826,6 @@ mod tests {
             return output;
         }
 
-        let left_column_blank = r0 & 0x20 != 0;
         let horizontal_scroll = if r0 & 0x40 != 0 && scanline < 16 {
             0
         } else {
@@ -829,9 +835,7 @@ mod tests {
             u16::from(vdp.registers[2] & super::SMS1_MODE4_NAME_TABLE_BASE_MASK) << 10;
 
         let fine_scroll_leading_pixels = usize::from(horizontal_scroll & 0x07);
-        let fine_scroll_leading_palette_base = if !left_column_blank
-            && fine_scroll_leading_pixels != 0
-        {
+        let fine_scroll_leading_palette_base = if fine_scroll_leading_pixels != 0 {
             let selector_row = (scanline + u16::from(latched_vertical_scroll & 0x07) + 7) & 0x07;
             let raw_selector_address = 0x2000 + selector_row * 4 + 1;
             let selector_mask = (u16::from(vdp.registers[3]) << 6) | 0x003F;
@@ -847,10 +851,7 @@ mod tests {
         };
 
         for x in 0..VDP_SCANLINE_WIDTH {
-            if left_column_blank && x < 8 {
-                continue;
-            }
-            if !left_column_blank && x < fine_scroll_leading_pixels {
+            if x < fine_scroll_leading_pixels {
                 output.palette_indices[x] = fine_scroll_leading_palette_base;
                 output.backdrop[x] = false;
                 continue;

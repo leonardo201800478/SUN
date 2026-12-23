@@ -58,6 +58,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     window.set_aspect_ratio(preferences.borrow().aspect_ratio.clone().into());
+    window.set_crop_left_column(preferences.borrow().crop_left_column);
+    window.set_sprite_limit_enabled(preferences.borrow().sprite_limit_enabled);
+    video_presenter
+        .borrow_mut()
+        .set_crop_left_column(preferences.borrow().crop_left_column);
     window.set_graphics_backend(graphics_backend.into());
     window.set_graphics_mode(preferences.borrow().graphics_mode.clone().into());
     window.set_backend_status(backend.status().into());
@@ -71,6 +76,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let weak_window = window.as_weak();
     let command_preferences = Rc::clone(&preferences);
     let command_media = Rc::clone(&loaded_media);
+    let command_presenter = Rc::clone(&video_presenter);
     window.on_command_requested(move |raw_command| {
         let Some(window) = weak_window.upgrade() else {
             return;
@@ -138,6 +144,37 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             CommandId::Aspect4x3 => update_aspect(&window, &command_preferences, "4:3"),
             CommandId::Aspect1x1 => update_aspect(&window, &command_preferences, "1:1"),
             CommandId::Aspect16x9 => update_aspect(&window, &command_preferences, "16:9"),
+            CommandId::SetCropLeftColumn(enabled) => {
+                command_preferences.borrow_mut().crop_left_column = enabled;
+                window.set_crop_left_column(enabled);
+                command_presenter.borrow_mut().set_crop_left_column(enabled);
+                if let Err(error) = command_preferences.borrow().save() {
+                    window.set_status_text(format!("Preferência não salva: {error}").into());
+                } else {
+                    window.set_status_text(
+                        if enabled {
+                            "Crop Left Column ativado: o presenter publicará 248×192, sem alterar o frame 256×192 do VDP.".into()
+                        } else {
+                            "Crop Left Column desativado: o presenter publicará o frame completo 256×192.".into()
+                        },
+                    );
+                }
+            }
+            CommandId::SetSpriteLimitEnabled(enabled) => {
+                command_preferences.borrow_mut().sprite_limit_enabled = enabled;
+                window.set_sprite_limit_enabled(enabled);
+                if let Err(error) = command_preferences.borrow().save() {
+                    window.set_status_text(format!("Preferência não salva: {error}").into());
+                } else {
+                    window.set_status_text(
+                        if enabled {
+                            "Limite de 8 sprites por linha ativado. A preferência será usada pelo renderer SMS quando a sessão estiver conectada.".into()
+                        } else {
+                            "Composição sem limite de 8 sprites ativada (compatibilidade). A observação de overflow por scanline permanece; a opção será usada quando a sessão estiver conectada.".into()
+                        },
+                    );
+                }
+            }
             CommandId::ToggleFullscreen => {
                 let fullscreen = !window.window().is_fullscreen();
                 window.window().set_fullscreen(fullscreen);

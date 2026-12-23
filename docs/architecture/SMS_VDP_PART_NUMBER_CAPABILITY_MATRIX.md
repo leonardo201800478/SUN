@@ -1,7 +1,7 @@
 # SMS VDP — matriz de capacidades por part number
 
-**Status:** matriz documental inicial; testes de seleção/capacidade por part number ainda NOT RUN.
-**Base documental:** `main` HEAD `3c1429029284fb8132fe2c187fb67a5d9cfd3846`; identidade de part number e snapshot V2 da PR #2014 já integrada. A matriz descreve seleção lógica por part number; renderização 315-5246 continua bloqueada.
+**Status:** matriz documental ativa. A seleção Mode 4 e o bloqueio fail-closed do renderer SMS1 foram implementados e validados na main; capacidades estendidas 315-5246 continuam bloqueadas.
+**Base documental:** `main` HEAD `a1fd16dcf710a2bab84e819115e6555c7f5a9276`; identidade/snapshot V2 da PR #2014 e correção Mode 4 da PR #2047 integradas. A matriz descreve seleção lógica por part number; renderização 315-5246 continua bloqueada.
 **Escopo:** diferenças não temporais entre VDP 315-5124 e 315-5246.
 **Não autoriza:** construção/execução do 315-5246, suporte SMS2, PAL-M, I/O de produção, IRQ/raster timing ou promoção de gates.
 
@@ -87,11 +87,12 @@ Capacidades documentadas comuns: até 64 entradas na SAT, limite de oito sprites
 
 O renderer atual bloqueia `BlockUnresolved(Sms1HorizontalSpriteZoomSelectionUnresolved)` quando zoom está ativo e há sprite na linha. Esse bloqueio deve permanecer no 315-5124 até resolução reproduzível da divergência.
 
-## 3. Implementação SUN proposta nesta branch (ainda não integrada na main)
+## 3. Implementação SUN atualmente integrada na main
 
 | Área | Estado no código | Testes existentes relevantes |
 |---|---|---|
 | Identidade/snapshot | 315-5124 aceito; 315-5246 rejeitado; snapshot V2 inclui part number | `unsupported_vdp_part_number_is_rejected_fail_closed`; `snapshot_restore_rejects_a_different_part_number_atomically`; `snapshot_round_trip_preserves_every_vdp_owned_state_field` |
+| Seleção Mode 4 / M3 | Mapeamento físico R0.2=M4, R0.1=M3, R1.4=M1, R1.3=M2; 315-5124 M1=1 inválido; M3=0 permanece `BlockUnresolved(Mode4M3ClearUnresolved)` no renderer | `mode.rs`; testes por part number e matriz de seleção no renderer background/sprites; PR #2047, checks direcionados PASS no HEAD da PR |
 | Geometria | `DisplayHeight` representa 192/224/240; isso não habilita renderização estendida | `unsupported_modes_and_heights_remain_blocked`; `rejects_scanlines_outside_the_explicit_display_height` |
 | VCounter | Mapeamento puro NTSC/PAL existente, sem part number e sem avanço temporal | `ntsc_vcounter_sequences_match_documented_192_and_224_boundaries`; `pal_vcounter_sequences_match_documented_192_224_and_240_boundaries`; `vcounter_mapping_rejects_unsupported_ntsc_240_and_out_of_range_lines` |
 | Máscaras SMS1 | Renderer aplica máscara de R2/R3/R4 | `sms1_name_table_mask_mirrors_rows_when_r2_bit_zero_is_clear`; `applies_register_three_and_four_pattern_address_masks` |
@@ -105,7 +106,7 @@ Todos os testes abaixo devem ser puros/determinísticos, selecionar explicitamen
 
 | ID | Caso | Critério de aceitação | Estado |
 |---|---|---|---|
-| HP2-MODE-01 | Tabela completa das oito combinações R0.1/R1.4/R1.3 com R0.2=1 | Resultado por part number exatamente conforme §2.1; modos inválidos permanecem erro explícito; M3=0 no renderer 315-5124 permanece BlockUnresolved | IMPLEMENTED — validação desta PR pendente; ainda não integrado na main |
+| HP2-MODE-01 | Tabela completa das oito combinações R0.1/R1.4/R1.3 com R0.2=1 | Resultado por part number exatamente conforme §2.1; modos inválidos permanecem erro explícito; M3=0 no renderer 315-5124 permanece BlockUnresolved | PASS — integrado pela PR #2047; testes direcionados do VDP e Clippy passaram no HEAD exato |
 | HP2-RES-01 | Limites 192/224/240 e seleção regional | 315-5124 não aceita 224/240; 315-5246 só aceita combinações documentadas; NTSC+240 rejeitado; PAL-M continua ausente | NOT IMPLEMENTED |
 | HP2-LEG-01 | Máscaras de R2.0, R3 e R4[2:0] | Fórmulas por bit derivadas da fonte primária; endereços efetivos e casos negativos testados por part number | NOT IMPLEMENTED |
 | HP2-SPR-01 | Zoom H/V com 0–8 sprites intersectando a linha | 315-5246: todos os oito conforme contrato documental; 315-5124: preservar BlockUnresolved enquanto a regra não for discriminada | NOT IMPLEMENTED |
