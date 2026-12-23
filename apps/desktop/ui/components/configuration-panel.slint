@@ -1,4 +1,4 @@
-import { Button, ScrollView } from "std-widgets.slint";
+import { Button, CheckBox, ScrollView } from "std-widgets.slint";
 
 export component ConfigurationPanel inherits Rectangle {
     in property <string> aspect-ratio: "4:3";
@@ -8,6 +8,8 @@ export component ConfigurationPanel inherits Rectangle {
     in property <string> backend-status: "";
     in property <string> input-status: "";
     in property <string> rom-path: "";
+    in property <bool> crop-left-column: false;
+    in property <bool> sprite-limit-enabled: true;
     callback command-requested(string);
     in-out property <string> active-section: "video";
 
@@ -104,7 +106,20 @@ export component ConfigurationPanel inherits Rectangle {
                             Button { text: "16:9"; primary: root.aspect-ratio == "16:9"; clicked => { root.command-requested("view.aspect.16:9"); } }
                         }
                         Text { text: "Proporção ativa: " + root.aspect-ratio; color: #9fb1c2; font-size: 10px; }
-                        Text { text: "Escala, filtro e V-Sync serão expostos quando houver contrato de apresentação e medição do backend."; color: #8197aa; font-size: 10px; wrap: word-wrap; }
+                        Rectangle { height: 1px; background: #2b4054; }
+                        Text { text: "APRESENTAÇÃO SMS"; color: #8da7bd; font-size: 10px; font-weight: 800; }
+                        CheckBox {
+                            text: "Crop Left Column · ocultar 8 pixels à esquerda";
+                            checked: root.crop-left-column;
+                            toggled => { root.command-requested(self.checked ? "video.crop-left.on" : "video.crop-left.off"); }
+                        }
+                        CheckBox {
+                            text: "Limite de 8 sprites por linha";
+                            checked: root.sprite-limit-enabled;
+                            toggled => { root.command-requested(self.checked ? "video.sprite-limit.on" : "video.sprite-limit.off"); }
+                        }
+                        Text { text: "O crop atua somente na apresentação. O limite de sprites é uma opção de compatibilidade; o overflow físico continua sendo observado."; color: #8197aa; font-size: 10px; wrap: word-wrap; }
+                        Text { text: "As opções são persistidas. O backend ainda não inicia sessões de jogo; a aplicação em execução ocorrerá quando a sessão SMS estiver conectada."; color: #e6b66e; font-size: 10px; wrap: word-wrap; }
                     }
                 }
             }
