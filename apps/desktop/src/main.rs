@@ -5,6 +5,7 @@ mod commands;
 mod input;
 mod media;
 mod preferences;
+pub mod video_presenter;
 
 use std::{cell::RefCell, path::Path, rc::Rc};
 
@@ -16,16 +17,45 @@ use preferences::Preferences;
 use rfd::FileDialog;
 use slint::ComponentHandle;
 use sun_sms_runtime::SmsRuntimeMedia;
+use video_presenter::WgpuFramePresenter;
 
 slint::include_modules!();
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let preferences = Rc::new(RefCell::new(Preferences::load()));
-    let graphics_backend = select_graphics_backend(&preferences.borrow().graphics_mode)?;
+    let (graphics_backend, wgpu30_active) =
+        select_graphics_backend(&preferences.borrow().graphics_mode)?;
     let window = MainWindow::new()?;
     let keyboard = Rc::new(RefCell::new(KeyboardInput::default()));
     let loaded_media = Rc::new(RefCell::new(None::<SmsRuntimeMedia>));
+    let video_presenter = Rc::new(RefCell::new(WgpuFramePresenter::default()));
     let backend = BackendCapabilities::unavailable();
+
+    if wgpu30_active {
+        let presenter = Rc::clone(&video_presenter);
+        let weak_window = window.as_weak();
+        window
+            .window()
+            .set_rendering_notifier(move |state, graphics_api| match (state, graphics_api) {
+                (
+                    slint::RenderingState::RenderingSetup,
+                    slint::GraphicsAPI::WGPU30 { device, queue, .. },
+                ) => {
+                    presenter.borrow_mut().initialize(device, queue);
+                    if let Some(window) = weak_window.upgrade() {
+                        window.set_graphics_backend("WGPU 30 / Vulkan".into());
+                    }
+                }
+                (slint::RenderingState::RenderingTeardown, _) => {
+                    if let Some(window) = weak_window.upgrade() {
+                        presenter.borrow_mut().reset(&window);
+                    } else {
+                        presenter.borrow_mut().reset_without_window();
+                    }
+                }
+                _ => {}
+            })?;
+    }
 
     window.set_aspect_ratio(preferences.borrow().aspect_ratio.clone().into());
     window.set_graphics_backend(graphics_backend.into());
@@ -155,12 +185,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-fn select_graphics_backend(preferred: &str) -> Result<&'static str, Box<dyn std::error::Error>> {
+fn select_graphics_backend(
+    preferred: &str,
+) -> Result<(&'static str, bool), Box<dyn std::error::Error>> {
     if preferred == "opengl" {
         return slint::BackendSelector::new()
             .require_opengl()
             .select()
-            .map(|()| "OpenGL (compatibilidade)")
+            .map(|()| ("OpenGL (compatibilidade)", false))
             .map_err(|error| {
                 std::io::Error::other(format!(
                     "OpenGL de compatibilidade solicitado, mas não foi possível inicializar: {error}"
@@ -169,14 +201,20 @@ fn select_graphics_backend(preferred: &str) -> Result<&'static str, Box<dyn std:
             });
     }
 
-    match slint::BackendSelector::new().require_vulkan().select() {
-        Ok(()) => Ok("Vulkan"),
-        Err(vulkan_error) => {
-            eprintln!("Vulkan indisponível ({vulkan_error}); tentando OpenGL.");
+    let mut settings = slint::wgpu_30::WGPUSettings::default();
+    settings.backends = slint::wgpu_30::wgpu::Backends::VULKAN;
+    let wgpu_result = slint::BackendSelector::new()
+        .require_wgpu_30(slint::wgpu_30::WGPUConfiguration::Automatic(settings))
+        .select();
+
+    match wgpu_result {
+        Ok(()) => Ok(("WGPU 30 / Vulkan", true)),
+        Err(wgpu_error) => {
+            eprintln!("WGPU 30 / Vulkan indisponível ({wgpu_error}); tentando OpenGL.");
             match slint::BackendSelector::new().require_opengl().select() {
-                Ok(()) => Ok("OpenGL (fallback automático)"),
+                Ok(()) => Ok(("OpenGL (fallback automático)", false)),
                 Err(opengl_error) => Err(std::io::Error::other(format!(
-                    "Não foi possível inicializar Vulkan nem OpenGL. Vulkan: {vulkan_error}; OpenGL: {opengl_error}"
+                    "Não foi possível inicializar WGPU/Vulkan nem OpenGL. WGPU: {wgpu_error}; OpenGL: {opengl_error}"
                 ))
                 .into()),
             }
