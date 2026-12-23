@@ -368,11 +368,18 @@ mod tests {
         let cursor =
             SmsVdpRasterCursor::new(identity, VdpRegion::Ntsc, DisplayHeight::Lines192, 3, 0)
                 .unwrap();
-        let runtime = SmsRuntime::new(synthetic_machine(), cursor).unwrap();
+        let mut runtime = SmsRuntime::new(synthetic_machine(), cursor).unwrap();
 
         assert_eq!(runtime.current_time(), MachineTime::ZERO);
         assert_eq!(runtime.raster_cursor(), Some(cursor));
         assert_eq!(runtime.machine().context().generation(), 1);
+        assert_eq!(runtime.sprite_limit_mode(), super::SpriteLimitMode::HardwareLimit);
+
+        runtime.set_sprite_limit_mode(super::SpriteLimitMode::UnlockedCompatibility);
+        assert_eq!(
+            runtime.sprite_limit_mode(),
+            super::SpriteLimitMode::UnlockedCompatibility
+        );
     }
 
     #[test]
