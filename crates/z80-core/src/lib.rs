@@ -5458,6 +5458,5 @@ fn m1_pins(m1: M1State) -> M1Pins {
     }
 }
 
-
 #[cfg(test)]
 mod tests;
