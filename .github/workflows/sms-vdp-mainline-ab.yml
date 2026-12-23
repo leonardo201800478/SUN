@@ -5,6 +5,7 @@ on:
     types: [opened, synchronize, reopened]
     paths:
       - "crates/sms-vdp/src/render.rs"
+      - "crates/sms-vdp/src/render/sprites.rs"
       - "crates/sms-vdp/examples/vdp_bench.rs"
       - "Cargo.toml"
       - "Cargo.lock"
@@ -15,7 +16,7 @@ permissions:
 
 jobs:
   vdp-ab:
-    if: github.event.pull_request.base.ref == 'main' && contains(github.event.pull_request.title, 'planar row LUT')
+    if: github.event.pull_request.base.ref == 'main' && (contains(github.event.pull_request.title, 'planar row LUT') || contains(github.event.pull_request.title, 'sprite scanline capacity'))
     name: SMS1 VDP mainline baseline vs candidate (Windows x64)
     runs-on: windows-latest
     timeout-minutes: 45
