@@ -37,3 +37,27 @@ The mixer is not yet a PCM production path. It requires upstream source adapters
 ## Validation
 
 Unit tests cover exact timeline alignment, mismatched rates/origins/lengths, explicit gain application, mute invariance, non-finite rejection, no-partial-write behavior and empty blocks. The crate's dedicated CI must run format, check, tests and Clippy on Windows x64 before acceptance.
+
+## Rational FIR resampling primitive
+
+- `RationalRate` represents a positive rate as an exact numerator/denominator pair and reduces it without converting timing to floating point.
+- `RationalFirResampler<TAPS, PHASES>` accepts a caller-supplied finite coefficient bank indexed by fractional phase and tap. Tap zero addresses the newest input sample.
+- The persistent state includes the rational output phase, FIR history and history length. It is copyable so a caller can include it in a deterministic snapshot.
+- Output capacity, input finiteness and calculated output finiteness are preflighted before committing state or writing the destination.
+- No coefficients, cutoff, passband gain, stopband attenuation, window, board response or output rate are selected by the crate.
+- Startup history is zero-padded. The caller must provide a coefficient bank designed and reviewed for the exact source/destination ratio and desired response; the primitive alone does not prove anti-alias performance.
+- Tests cover fractional phase, chunk invariance, short-buffer rejection, non-finite input atomicity and invalid coefficient rejection.
+
+## Current production boundary
+
+The resampler is now a reusable deterministic primitive, not yet a configured SMS PCM path. The following remain open:
+
+1. Evidence-backed PSG source transfer and sampling boundary from the PSG's logical snapshots.
+2. Evidence-backed coefficient generation/verification for each supported rational clock and host rate.
+3. A corresponding FM source adapter when the YM2413 V2 core is available.
+4. Snapshot/restore integration for the resampler state at the audio-runtime owner.
+5. Profile-specific output calibration and any board analog stage, only after measurements or schematics justify them.
+6. A bounded host ring-buffer/CPAL consumer that never advances virtual hardware time.
+7. End-to-end deterministic tests for source alignment, irregular chunk sizes, mute/routing invariance, and host-buffer independence.
+
+The proposed numeric transfer table, fixed PSG channel peak, analog cutoffs, soft-clipping curve and FM gain ratio in the supplied technical proposal remain unverified hypotheses and are not adopted.
