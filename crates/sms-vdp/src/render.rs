@@ -12,7 +12,9 @@ pub use frame_rgb::{
     VDP_RGBA8_FRAME_BYTES, VdpRgbScanline, VdpRgbStaticFrame, VdpRgba8BufferError,
 };
 
-use super::{DisplayHeight, SmsVdp, VRAM_ADDRESS_MASK};
+use super::{
+    mode4_selection, DisplayHeight, SmsVdp, VdpMode4Selection, VRAM_ADDRESS_MASK,
+};
 
 mod sprites;
 pub use sprites::{VdpComposedScanline, VdpSpriteScanline, compose_mode4_scanline};
@@ -52,6 +54,7 @@ const SMS1_PLANAR_ROW_LUT: [[u64; 256]; 4] = build_planar_row_lut();
 pub enum VdpRenderBlockReason {
     Mode4NotEnabled,
     UnsupportedDisplayHeight,
+    InvalidModeCombination,
     HorizontalScrollArtifactUnresolved,
     Sms1HorizontalSpriteZoomSelectionUnresolved,
 }
@@ -120,15 +123,23 @@ impl SmsVdp {
 
         let r0 = self.registers[0];
         let r1 = self.registers[1];
-        if r0 & 0x06 != 0x06 {
-            return Err(VdpRenderError::BlockUnresolved(
-                VdpRenderBlockReason::Mode4NotEnabled,
-            ));
-        }
-        if r1 & 0x18 != 0 {
-            return Err(VdpRenderError::BlockUnresolved(
-                VdpRenderBlockReason::UnsupportedDisplayHeight,
-            ));
+        match mode4_selection(self.part_number, r0, r1) {
+            VdpMode4Selection::Mode4(DisplayHeight::Lines192) => {}
+            VdpMode4Selection::Mode4(_) => {
+                return Err(VdpRenderError::BlockUnresolved(
+                    VdpRenderBlockReason::UnsupportedDisplayHeight,
+                ));
+            }
+            VdpMode4Selection::NotMode4 => {
+                return Err(VdpRenderError::BlockUnresolved(
+                    VdpRenderBlockReason::Mode4NotEnabled,
+                ));
+            }
+            VdpMode4Selection::InvalidTextMode => {
+                return Err(VdpRenderError::BlockUnresolved(
+                    VdpRenderBlockReason::InvalidModeCombination,
+                ));
+            }
         }
 
         let backdrop_index = SMS1_MODE4_BACKDROP_PALETTE_BASE + (self.registers[7] & 0x0F);
