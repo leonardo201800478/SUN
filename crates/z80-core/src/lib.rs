@@ -1806,6 +1806,33 @@ impl Z80 {
                 }
 
                 if m1.prefix == M1Prefix::Ed {
+                    if let Some((register_pair, _)) = ed_adc_sbc_hl_operation(opcode) {
+                        let original_hl = self.registers.hl;
+                        let source_value = self.registers.read_register_pair(register_pair);
+                        let (result, result_flags) = ed_adc_sbc_hl_result(
+                            opcode,
+                            original_hl,
+                            source_value,
+                            self.architectural_state.f,
+                        )
+                        .ok_or(Z80Error::InvalidSnapshot)?;
+                        self.registers.pc = next_pc;
+                        self.registers.r = m1.refresh_after_m1;
+                        self.execution = Execution::InternalTState(InternalTStateState {
+                            transaction_id: m1.transaction_id,
+                            instruction_address: m1.address,
+                            opcode,
+                            register_pair,
+                            original_value: original_hl,
+                            source_value: Some(source_value),
+                            result,
+                            previous_flags: self.architectural_state.f,
+                            result_flags,
+                            refresh_after_m1: m1.refresh_after_m1,
+                            phase: InternalTStatePhase::T5,
+                        });
+                        return Ok(());
+                    }
                     let interrupt_mode = match opcode {
                         0x46 => Some(Z80InterruptMode::Mode0),
                         0x56 => Some(Z80InterruptMode::Mode1),
@@ -5084,11 +5111,39 @@ impl Z80 {
                 } else {
                     false
                 };
+                let ed_adc_sbc_hl_valid = if let Some((expected_pair, _)) =
+                    ed_adc_sbc_hl_operation(state.opcode)
+                {
+                    if let Some(source_value) = state.source_value {
+                        matches!(
+                            state.phase,
+                            InternalTStatePhase::T5
+                                | InternalTStatePhase::T6
+                                | InternalTStatePhase::T7
+                                | InternalTStatePhase::T8
+                                | InternalTStatePhase::T9
+                                | InternalTStatePhase::T10
+                                | InternalTStatePhase::T11
+                        ) && state.register_pair == expected_pair
+                            && snapshot.registers.hl == state.original_value
+                            && snapshot.registers.read_register_pair(expected_pair) == source_value
+                            && ed_adc_sbc_hl_result(
+                                state.opcode,
+                                state.original_value,
+                                source_value,
+                                state.previous_flags,
+                            ) == Some((state.result, state.result_flags))
+                    } else {
+                        false
+                    }
+                } else {
+                    false
+                };
                 if state.transaction_id.checked_add(2) != Some(snapshot.next_transaction_id)
                     || state.instruction_address.wrapping_add(1) != snapshot.registers.pc
                     || snapshot.architectural_state.f != state.previous_flags
                     || snapshot.registers.r != state.refresh_after_m1
-                    || (!inc_dec_valid && !add_hl_valid)
+                    || (!inc_dec_valid && !add_hl_valid && !ed_adc_sbc_hl_valid)
                 {
                     return Err(Z80Error::InvalidSnapshot);
                 }
@@ -5536,6 +5591,64 @@ fn add_hl_register_pair_operation(opcode: u8) -> Option<Z80RegisterPair> {
         0x39 => Some(Z80RegisterPair::SP),
         _ => None,
     }
+}
+
+fn ed_adc_sbc_hl_operation(opcode: u8) -> Option<(Z80RegisterPair, bool)> {
+    let is_subtract = matches!(opcode, 0x42 | 0x52 | 0x62 | 0x72);
+    let pair = match opcode {
+        0x4A | 0x42 => Z80RegisterPair::BC,
+        0x5A | 0x52 => Z80RegisterPair::DE,
+        0x6A | 0x62 => Z80RegisterPair::HL,
+        0x7A | 0x72 => Z80RegisterPair::SP,
+        _ => return None,
+    };
+    Some((pair, is_subtract))
+}
+
+fn ed_adc_sbc_hl_result(
+    opcode: u8,
+    lhs: u16,
+    rhs: u16,
+    previous_flags: u8,
+) -> Option<(u16, u8)> {
+    let (_, is_subtract) = ed_adc_sbc_hl_operation(opcode)?;
+    let carry_in = u32::from(previous_flags & 0x01 != 0);
+    let rhs_u32 = u32::from(rhs);
+    let (result, half, overflow, carry) = if is_subtract {
+        let subtrahend = rhs_u32 + carry_in;
+        let result = u32::from(lhs).wrapping_sub(subtrahend) as u16;
+        let half_borrow = u32::from(lhs & 0x0FFF) < u32::from(rhs & 0x0FFF) + carry_in;
+        let overflow = ((lhs ^ rhs) & (lhs ^ result) & 0x8000) != 0;
+        (result, half_borrow, overflow, u32::from(lhs) < subtrahend)
+    } else {
+        let sum = u32::from(lhs) + rhs_u32 + carry_in;
+        let result = sum as u16;
+        let half_carry =
+            u32::from(lhs & 0x0FFF) + u32::from(rhs & 0x0FFF) + carry_in > 0x0FFF;
+        let overflow = (!(lhs ^ rhs) & (lhs ^ result) & 0x8000) != 0;
+        (result, half_carry, overflow, sum > 0xFFFF)
+    };
+    // F3/F5 are not specified by the cited source; preserve them as UNKNOWN.
+    let mut flags = previous_flags & 0x28;
+    if result & 0x8000 != 0 {
+        flags |= 0x80;
+    }
+    if result == 0 {
+        flags |= 0x40;
+    }
+    if half {
+        flags |= 0x10;
+    }
+    if overflow {
+        flags |= 0x04;
+    }
+    if is_subtract {
+        flags |= 0x02;
+    }
+    if carry {
+        flags |= 0x01;
+    }
+    Some((result, flags))
 }
 
 fn add_hl_flags(previous_flags: u8, lhs: u16, rhs: u16) -> u8 {
