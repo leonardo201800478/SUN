@@ -5680,6 +5680,108 @@ fn ed_retn_restores_iff1_from_iff2_and_pops_stack_in_fourteen_tstates() {
 }
 
 #[test]
+fn ed_reti_returns_without_changing_iff_state_in_fourteen_tstates() {
+    for iff2 in [false, true] {
+        let initial_flags = 0xA5;
+        let mut cpu = Z80::new_with_architectural_state(
+            Z80Registers {
+                pc: 0x1234,
+                r: 0x80,
+                a: 0x5A,
+                bc: 0x2345,
+                de: 0x6789,
+                hl: 0xABCD,
+                sp: 0xCFFE,
+                ..Z80Registers::default()
+            },
+            Z80ArchitecturalState {
+                f: initial_flags,
+                iff1: !iff2,
+                iff2,
+                ..Z80ArchitecturalState::synthetic_zeroed()
+            },
+        );
+        let mut elapsed_tstates = 0;
+
+        let prefix_id = cpu.begin_instruction().unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_m1_tstate(wait(prefix_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
+        cpu.complete_m1_tstate(opcode(prefix_id, 0xED)).unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        elapsed_tstates += 4;
+
+        let subopcode_id = match cpu.next_action().unwrap() {
+            Z80Action::M1(pins) => pins.transaction_id,
+            other => panic!("expected ED subopcode M1, got {other:?}"),
+        };
+        assert_eq!(subopcode_id, prefix_id + 1);
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_m1_tstate(wait(subopcode_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
+        cpu.complete_m1_tstate(opcode(subopcode_id, 0x4D)).unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        elapsed_tstates += 4;
+
+        let low_id = match cpu.next_action().unwrap() {
+            Z80Action::MemoryRead(pins) => {
+                assert_eq!(pins.address, 0xCFFE);
+                pins.transaction_id
+            }
+            other => panic!("expected RETI low stack read, got {other:?}"),
+        };
+        let low_snapshot = cpu.snapshot();
+        assert_eq!(Z80::restore(low_snapshot).unwrap().snapshot(), low_snapshot);
+        cpu = Z80::restore(low_snapshot).unwrap();
+        complete_memory_read_cycle(&mut cpu, low_id, 0x03);
+        elapsed_tstates += 3;
+        assert_eq!(cpu.registers().sp, 0xCFFF);
+
+        let high_id = match cpu.next_action().unwrap() {
+            Z80Action::MemoryRead(pins) => {
+                assert_eq!(pins.address, 0xCFFF);
+                pins.transaction_id
+            }
+            other => panic!("expected RETI high stack read, got {other:?}"),
+        };
+        let high_snapshot = cpu.snapshot();
+        assert_eq!(
+            Z80::restore(high_snapshot).unwrap().snapshot(),
+            high_snapshot
+        );
+        cpu = Z80::restore(high_snapshot).unwrap();
+        complete_memory_read_cycle(&mut cpu, high_id, 0x40);
+        elapsed_tstates += 3;
+
+        assert_eq!(elapsed_tstates, 14);
+        assert_eq!(cpu.registers().pc, 0x4003);
+        assert_eq!(cpu.registers().sp, 0xD000);
+        assert_eq!(cpu.registers().r, 0x82);
+        assert_eq!(cpu.registers().a, 0x5A);
+        assert_eq!(cpu.registers().bc, 0x2345);
+        assert_eq!(cpu.registers().de, 0x6789);
+        assert_eq!(cpu.registers().hl, 0xABCD);
+        assert_eq!(cpu.architectural_state().f, initial_flags);
+        assert_eq!(cpu.architectural_state().iff1, !iff2);
+        assert_eq!(cpu.architectural_state().iff2, iff2);
+        let boundary = cpu.snapshot();
+        assert_eq!(
+            boundary.execution,
+            Z80ExecutionSnapshot::PrefixedInstructionBoundary {
+                prefix: M1Prefix::Ed,
+                opcode: 0x4D,
+            }
+        );
+        assert_eq!(Z80::restore(boundary).unwrap().snapshot(), boundary);
+        assert_eq!(
+            cpu.next_action(),
+            Ok(Z80Action::InstructionBoundary { opcode: 0x4D })
+        );
+        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0x4D));
+    }
+}
+
+#[test]
 fn call_high_stack_write_wait_is_resumable_without_repeating_sp_decrement() {
     let mut cpu = Z80::new(Z80Registers {
         pc: 0x4000,
