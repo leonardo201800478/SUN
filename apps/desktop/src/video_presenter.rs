@@ -9,7 +9,9 @@ use sun_sms_runtime::SmsRuntimeFrame;
 
 use crate::MainWindow;
 
-fn sms_presentation_pixels<T>(pixels: &[T; 256], crop_left_column: bool) -> &[T] {
+const SMS_FRAME_WIDTH_USIZE: usize = SMS_FRAME_WIDTH as usize;
+
+fn sms_presentation_pixels<T>(pixels: &[T; SMS_FRAME_WIDTH_USIZE], crop_left_column: bool) -> &[T] {
     if crop_left_column {
         &pixels[8..]
     } else {
@@ -168,7 +170,7 @@ mod tests {
 
     #[test]
     fn crop_left_column_changes_only_the_presentation_slice() {
-        let pixels = core::array::from_fn::<_, 256, _>(|index| index);
+        let pixels = core::array::from_fn::<_, SMS_FRAME_WIDTH_USIZE, _>(|index| index);
 
         let full = sms_presentation_pixels(&pixels, false);
         let cropped = sms_presentation_pixels(&pixels, true);
