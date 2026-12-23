@@ -4105,6 +4105,10 @@ name = "sun-performance"
 version = "0.1.0"
 
 [[package]]
+name = "sun-sms-audio-dsp"
+version = "0.1.0"
+
+[[package]]
 name = "sun-sms-firmware"
 version = "0.1.0"
 dependencies = [
