@@ -118,13 +118,11 @@ impl SmsVdp {
                 .render_sprites_scanline_with_capacity::<HARDWARE_SPRITE_CAPACITY, true>(
                     scanline,
                     display_height,
-                    true,
                 ),
             SpriteLimitMode::UnlockedCompatibility => self
                 .render_sprites_scanline_with_capacity::<SPRITE_TABLE_CAPACITY, false>(
                     scanline,
                     display_height,
-                    false,
                 ),
         }
     }
