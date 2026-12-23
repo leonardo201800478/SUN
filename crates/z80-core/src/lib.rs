@@ -1986,7 +1986,7 @@ impl Z80 {
 
                 if opcode == 0x2F {
                     self.registers.a = !self.registers.a;
-                    self.architectural_state.f = (self.architectural_state.f & 0xCF) | 0x12;
+                    self.architectural_state.f = (self.architectural_state.f & 0xED) | 0x12;
                     self.registers.pc = next_pc;
                     self.registers.r = m1.refresh_after_m1;
                     self.execution = Execution::InstructionBoundary { opcode };
@@ -11464,13 +11464,13 @@ mod tests {
                 ..Z80Registers::default()
             },
             Z80ArchitecturalState {
-                f: 0xC5,
+                f: 0xED,
                 ..Z80ArchitecturalState::synthetic_zeroed()
             },
         );
         execute_single_m1_register_instruction(&mut cpu, 0x2F);
         assert_eq!(cpu.registers().a, 0x28);
-        assert_eq!(cpu.architectural_state().f, 0xD7);
+        assert_eq!(cpu.architectural_state().f, 0xFF);
     }
 
     #[test]
