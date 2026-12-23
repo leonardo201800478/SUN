@@ -249,3 +249,12 @@ PR #2005 também acrescenta EX DE,HL e LD SP,HL; o fixture de cobertura foi ampl
 - S/Z/H/PV/N/C são calculados para o resultado de 16 bits; F3/F5 permanecem UNKNOWN e são preservados.
 - Snapshots dos estados internos são validados por opcode, par, fonte, resultado, flags e fase; restore round-trip coberto nos sete estados.
 - Evidência: ZiLOG UM008011-0816, ADC HL,ss p.190 e SBC HL,ss p.192; ambos indicam 4 M-cycles e 15 T-states (4,4,4,3), e documentam S/Z/H/PV/N/C. F3/F5 não são especificados nessas descrições e permanecem UNKNOWN. Fonte: https://www.zilog.com/docs/z80/um0080.pdf.
+
+
+## 9. Aditivo de cobertura — DI/EI (23/12/2026)
+
+**OBSERVATION — fixture atualizado:** a implementação base agora inclui DI (F3) e EI (FB) como instruções de um M1 (4 T-states). No opcode_probe_classifies_every_base_and_ed_byte, o resultado esperado após esta fatia é **214 Implemented / 42 Unsupported / 0 OtherError**. Este aditivo supersede os totais base e as células correspondentes da tabela anterior: F3 e FB passam a SIM; nenhum outro byte base é promovido por esta alteração.
+
+**FACT — semântica ZiLOG UM008011-0816:** DI reseta IFF1 e IFF2; EI seta ambos. EI impede reconhecimento de INT durante sua execução e a instrução imediatamente seguinte. Nenhuma condição de flag é afetada. A implementação mantém ei_delay como estado arquitetural serializável: o acknowledge da fronteira de EI não consome o atraso; a fronteira da próxima instrução, base ou prefixada, consome-o. Um EI consecutivo reinicia o atraso.
+
+**Limites:** isso implementa o estado arquitetural e a inibição de um limite de aceitação futura; não implementa aceitação/acknowledge de INT, HALT, IM0–IM2, nem entrega VDP IRQ→Z80. A classificação do fixture é existência de caminho de execução, não prova de gameplay ou timing físico SMS. E7 permanece aberto e E8/ZEXDOC/ZEXALL continuam bloqueados.
