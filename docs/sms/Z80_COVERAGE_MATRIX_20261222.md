@@ -201,7 +201,9 @@ PR #2005 também acrescenta EX DE,HL e LD SP,HL; o fixture de cobertura foi ampl
 
 ## 12. Entrada NMI (acknowledge, stack e vetor)
 
-**FACT — fonte primária:** Zilog UM008011-0816, *Nonmaskable Interrupt Response* e *CPU Response*: o byte lido no ciclo de resposta é ignorado, PC é salvo e a execução reinicia em `0066h`; o comportamento é descrito como restart. A tabela RST especifica 11 T-states em M-cycles `5,3,3`. NMI é independente de IFF1; IFF1 é limpo e IFF2 preservado.
+**FACT — fonte primária:** Zilog UM008011-0816, *Nonmaskable Interrupt Response* e *CPU Response*: o byte lido no ciclo de resposta é ignorado, PC é salvo e a execução reinicia em `0066h`; o comportamento é descrito como restart. A instrução RST é documentada em 11 T-states (`5,3,3`). O *Z80 Family Product Specifications Handbook* (Feb. 1984), seção CPU Timing, Fig. 9, mostra o M1 da resposta NMI com T1–T5. Com os dois writes de memória padrão de 3T, a sequência implementada é 5+3+3=11T. NMI é independente de IFF1; IFF1 é limpo e IFF2 preservado. Fontes: [UM008011-0816](https://www.zilog.com/docs/z80/um0080.pdf), [Z80 Family Product Specifications Handbook, Fig. 9](https://bitsavers.computerhistory.org/components/zilog/z80/Z80_Family_Product_Specifications_Handbook_Feb84.pdf).
+
+**OBSERVATION — corroboration:** as tabelas de interrupção de [redcode/Z80](https://github.com/redcode/Z80/wiki/Interrupts) e [CPCWiki](https://www.cpcwiki.eu/index.php/Z80) também registram M1=5T e dois memory writes=3T cada; são observações documentais independentes, não captura física do SMS.
 
 **OBSERVATION — implementação:** `begin_instruction` aceita a borda pendente somente na fronteira de instrução. O M1 `NmiAcknowledge` lê em PC, ignora o byte e não incrementa PC; T4 incrementa R. `NmiInternalTState(T5)` completa o M-cycle de 5T. Dois writes de 3T gravam PC alto e depois baixo; SP é decrementado antes de cada write; PC passa a `0066h`. Total de 11 T-states. NMI vence o fetch normal e o nível INT; IFF1 é limpo, IFF2 e F são preservados. O próximo `begin_instruction` inicia o handler em `0066h`. O snapshot v18 permite retomar M1 NMI, T5 interno e cada write sem replay.
 
