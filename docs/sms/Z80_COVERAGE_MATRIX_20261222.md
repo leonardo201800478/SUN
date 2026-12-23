@@ -258,3 +258,14 @@ PR #2005 também acrescenta EX DE,HL e LD SP,HL; o fixture de cobertura foi ampl
 **FACT — semântica ZiLOG UM008011-0816:** DI reseta IFF1 e IFF2; EI seta ambos. EI impede reconhecimento de INT durante sua execução e a instrução imediatamente seguinte. Nenhuma condição de flag é afetada. A implementação mantém ei_delay como estado arquitetural serializável: o acknowledge da fronteira de EI não consome o atraso; a fronteira da próxima instrução, base ou prefixada, consome-o. Um EI consecutivo reinicia o atraso.
 
 **Limites:** isso implementa o estado arquitetural e a inibição de um limite de aceitação futura; não implementa aceitação/acknowledge de INT, HALT, IM0–IM2, nem entrega VDP IRQ→Z80. A classificação do fixture é existência de caminho de execução, não prova de gameplay ou timing físico SMS. E7 permanece aberto e E8/ZEXDOC/ZEXALL continuam bloqueados.
+
+
+## 13. RETI (ED 4D) — retorno de interrupção
+
+**FACT — ZiLOG UM008011-0816, p. 288:** RETI restaura PC a partir da pilha, sinaliza ao dispositivo de I/O que a rotina de interrupção terminou e ocupa 4 M-cycles / 14 T-states (`4,4,3,3`). A descrição afirma que RETI não habilita automaticamente interrupções que estavam desabilitadas quando a rotina foi iniciada; a restauração IFF2→IFF1 é especificada para RETN (`ED 45`), não para RETI. Nenhuma condition flag é afetada.
+
+**OBSERVATION — implementação do core:** `ED 4D` percorre dois M1 de opcode e duas leituras de pilha, atualiza PC/SP e termina em `PrefixedInstructionBoundary { prefix: Ed, opcode: 4D }`. O byte ED-4D permanece observável no caminho de fetch para eventual periférico daisy-chain. O estado IFF1/IFF2 é preservado; não é criado um controlador de daisy-chain nem uma sinalização externa sintética no core SMS.
+
+**Testes:** IFF1/IFF2 divergentes são preservados; PC/SP/R e flags são verificados; snapshots/restore são exercitados nas duas leituras; total medido de 14 T-states. A sonda ED classifica `4D` como Implemented.
+
+**Limites:** RETI não implementa aceitação INT, acknowledge, IM0–IM2 operacional, nesting, periféricos daisy-chain ou IRQ VDP→Z80. A sinalização para periféricos só é reivindicada como sequência de opcode ED-4D disponível no barramento; nenhum dispositivo SMS foi modelado como daisy-chain. E7 permanece aberto; E8/ZEXDOC/ZEXALL bloqueados.
