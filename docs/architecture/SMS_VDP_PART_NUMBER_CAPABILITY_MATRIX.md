@@ -1,7 +1,7 @@
 # SMS VDP — matriz de capacidades por part number
 
 **Status:** matriz documental inicial; testes de seleção/capacidade por part number ainda NOT RUN.
-**Base documental:** `main` HEAD `adcd18b3f37beca84dcf63fb74ec73b58d2d0246`; identidade de part number e snapshot V2 da PR #2014 já integrada. A matriz descreve seleção lógica por part number; renderização 315-5246 continua bloqueada.
+**Base documental:** `main` HEAD `3c1429029284fb8132fe2c187fb67a5d9cfd3846`; identidade de part number e snapshot V2 da PR #2014 já integrada. A matriz descreve seleção lógica por part number; renderização 315-5246 continua bloqueada.
 **Escopo:** diferenças não temporais entre VDP 315-5124 e 315-5246.
 **Não autoriza:** construção/execução do 315-5246, suporte SMS2, PAL-M, I/O de produção, IRQ/raster timing ou promoção de gates.
 
@@ -87,7 +87,7 @@ Capacidades documentadas comuns: até 64 entradas na SAT, limite de oito sprites
 
 O renderer atual bloqueia `BlockUnresolved(Sms1HorizontalSpriteZoomSelectionUnresolved)` quando zoom está ativo e há sprite na linha. Esse bloqueio deve permanecer no 315-5124 até resolução reproduzível da divergência.
 
-## 3. Implementação SUN observada na main atual
+## 3. Implementação SUN proposta nesta branch (ainda não integrada na main)
 
 | Área | Estado no código | Testes existentes relevantes |
 |---|---|---|
@@ -105,13 +105,13 @@ Todos os testes abaixo devem ser puros/determinísticos, selecionar explicitamen
 
 | ID | Caso | Critério de aceitação | Estado |
 |---|---|---|---|
-| HP2-MODE-01 | Tabela completa das oito combinações R0.1/R1.4/R1.3 com R0.2=1 | Resultado por part number exatamente conforme §2.1; modos inválidos permanecem erro explícito; M3=0 no renderer 315-5124 permanece BlockUnresolved | PASS — decoder e testes por part number na main |
+| HP2-MODE-01 | Tabela completa das oito combinações R0.1/R1.4/R1.3 com R0.2=1 | Resultado por part number exatamente conforme §2.1; modos inválidos permanecem erro explícito; M3=0 no renderer 315-5124 permanece BlockUnresolved | IMPLEMENTED — validação desta PR pendente; ainda não integrado na main |
 | HP2-RES-01 | Limites 192/224/240 e seleção regional | 315-5124 não aceita 224/240; 315-5246 só aceita combinações documentadas; NTSC+240 rejeitado; PAL-M continua ausente | NOT IMPLEMENTED |
 | HP2-LEG-01 | Máscaras de R2.0, R3 e R4[2:0] | Fórmulas por bit derivadas da fonte primária; endereços efetivos e casos negativos testados por part number | NOT IMPLEMENTED |
 | HP2-SPR-01 | Zoom H/V com 0–8 sprites intersectando a linha | 315-5246: todos os oito conforme contrato documental; 315-5124: preservar BlockUnresolved enquanto a regra não for discriminada | NOT IMPLEMENTED |
 | HP2-SPR-02 | SAT order vs X order, transparência, offscreen e Y=$D0 | Não confundir índice SAT, X e contagem de sprites; regra de terminador testada separadamente para cada altura suportada | NOT IMPLEMENTED |
 | HP2-SPR-03 | 8×8/8×16, padrão par, prioridade e colisão estática | Cobrir diferenças de capacidade sem afirmar o instante temporal das flags | PARCIAL — baseline SMS1 existente |
-| HP2-SNAP-01 | Round-trip e restore entre part numbers | Restore incompatível rejeitado atomicamente; snapshot conserva identidade | PASS — identidade/snapshot integrados na main |
+| HP2-SNAP-01 | Round-trip e restore entre part numbers | Restore incompatível rejeitado atomicamente; snapshot conserva identidade | PASS — identidade/snapshot já integrados na main antes desta PR |
 | HP2-PORT-01 | Data/control ports, latch, buffer e endereços | Testar invariantes comuns; diferenças não demonstradas continuam UNKNOWN e não recebem implementação específica | PARCIAL — baseline SMS1 existente |
 
 Os casos HP2-MODE-01, HP2-RES-01, HP2-LEG-01 e HP2-SPR-01/02 são a próxima unidade de testes. Não adicionar assertions que escolham uma hipótese UNKNOWN.
