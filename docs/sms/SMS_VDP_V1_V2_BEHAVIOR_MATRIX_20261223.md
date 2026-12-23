@@ -34,6 +34,20 @@ A V1 é uma fonte de regras observáveis e casos regressivos. Sua arquitetura, p
 | Runtime e frame | V1 tem um caminho temporal por scanline/span, com aproximações explicitamente documentadas; não é dot-accurate universal. | V2 despacha fronteiras fornecidas pelo chamador via CHRONOS e renderiza após o dispatch. O frame assembler foi testado com fronteiras sintéticas. | **FACT:** código/testes V2. **OBSERVATION:** auditorias V1. | Sem fonte autônoma de raster, frame/gameplay real, mid-scanline writes ou fetch por dot. |
 | Portas VDP e efeitos | V1 possui caminho integrado legado; isso não autoriza copiar seu commit model. | V2 mantém I/O de produção bloqueado; o write-acceptance edge e o drive mask elétrico não estão resolvidos. | **FACT:** estado atual de SMS-IO-001 e auditoria de fontes pinadas. | Não mapear write para T3 nem escolher commit imediato/slot posterior sem plano DeviceSpecific aceito. |
 
+## Observação histórica: comparação V1 x Ares
+
+**Fonte:** arquivo anexado pelo usuário, comparativo_de_testes_vdp_sega_emulator_vs_ares.md. O relatório identifica a ROM SMS VDP Test v1.31 (World), mas não registra SHA-256 da ROM, SHA/versão dos emuladores, configuração completa nem logs brutos. Portanto, os resultados abaixo são **OBSERVATION**, não evidência reproduzível nem prova de hardware.
+
+| Teste SMS | Sega Emulator (V1, conforme relatório) | Ares | Interpretação limitada |
+|---|---:|---:|---|
+| VDP data test | 17/19 | 19/19 | Ares passa os dois casos de escrita de 1 byte na porta de controle que falham no Sega Emulator. Não usar V1 como oráculo para essa semântica de porta. |
+| VDP misc test | 11/16 | 11/16 | Divergem: V1 passa HCounter correct; Ares passa Frame IRQ VCount e Line IRQ VCount. |
+| VDP sprite test | 17/19 | 16/19 | V1 passa Spr ovr correct HC; Ares falha. Ambos falham Offscreen Y, col e Spr col correct HC. |
+| X-Scroll latchtime | Bem-sucedido | Mal-sucedido | Observação favorável ao caminho V1 de scroll; ainda não estabelece a edge física do latch R8. |
+| HCounter Values | Inicia 2A 2B 2C... | Inicia 32 33 33... | Ambos apresentam o salto 93→E9; a fase inicial difere. |
+
+**Conclusão:** o relatório sustenta a lembrança de que V1 tinha resultados melhores em partes da avaliação de sprites e X-Scroll, mas também demonstra que V1 não era um oráculo universal. Ares foi melhor no teste de dados e em dois casos de VCount; ambos falharam em colisão fora da área visível e no HCounter exato de colisão. Não portar para V2 como FACT os comportamentos em que ambos falharam. Para transformar essas observações em regressões de projeto, primeiro recuperar ROM hash, build SHA, configuração e saída bruta.
+
 ## Referências internas
 
 ### V1 — comportamento e limites
