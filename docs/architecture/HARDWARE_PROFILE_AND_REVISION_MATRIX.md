@@ -85,6 +85,12 @@ A estrutura de nove campos de `SmsHardwareProfileIdentity` já é o contrato de 
 3. Separar variantes de mercado/placa, especialmente TecToy/PAL-M, sem declarar clock ou timing não demonstrado.
 4. Somente então implementar diferenças em VDP, áudio, barramento, firmware ou clock quando houver contrato e evidência aceitos.
 
+### 4.4 Resultado da HP-1 — baseline física SMS1
+
+A auditoria campo a campo foi registrada em [SMS1_HARDWARE_IDENTITY_AUDIT.md](SMS1_HARDWARE_IDENTITY_AUDIT.md). O alvo de software SMS1_NTSC_JAPAN não equivale a uma unidade física identificada. O candidato documental MK-2000 (board 171-5541) tem 0/9 campos admitidos para uma unidade concreta; part numbers candidatos não substituem identificação física e revisão aceita. Não há perfil SMS1 concreto pronto para admissão de I/O.
+
+O contrato permanece inalterado e fail-closed. A HP-1 fecha apenas o inventário documental do contrato e das lacunas; não fecha identidade física, validação de hardware, I/O, boot ou gameplay.
+
 ## 5. Mega Drive / Genesis — matriz de pesquisa futura
 
 O Mega Drive é uma família distinta do SMS e não é parte da fatia vertical atual. Model 1 e Model 2 são categorias comerciais, não revisões de hardware suficientes para selecionar automaticamente chips ou comportamento.
@@ -139,7 +145,7 @@ Para cada candidato de revisão:
 | Fase | Entrega | Dependência/saída |
 |---|---|---|
 | HP-0 | ADR e vocabulário de identidade | Decisão arquitetural registrada |
-| HP-1 | Inventário SMS1 atual, sem mudança funcional | Baseline e lacunas por campo |
+| HP-1 | Inventário SMS1 atual, sem mudança funcional | Auditoria documental concluída em SMS1_HARDWARE_IDENTITY_AUDIT.md; identidade física concreta permanece incompleta (0/9 campos admitidos no candidato MK-2000 documentado) |
 | HP-2 | Matriz SMS2/315-5246 e testes discriminantes | Evidência antes de código |
 | HP-3 | Identidades de placa/mercado SMS, incluindo candidatos TecToy | Campos UNKNOWN preservados |
 | HP-4 | Implementar somente diferenças SMS demonstradas | SMS continua sendo prioridade |
