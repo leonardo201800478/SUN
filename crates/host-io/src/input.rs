@@ -74,7 +74,12 @@ mod platform {
         pub fn new() -> Result<Self, String> {
             let sdl = sdl3::init().map_err(|error| error.to_string())?;
             let subsystem = sdl.gamepad().map_err(|error| error.to_string())?;
-            Ok(Self {\n                _sdl: sdl,\n                subsystem,\n                devices: Vec::new(),\n                last_error: None,\n            })
+            Ok(Self {
+                _sdl: sdl,
+                subsystem,
+                devices: Vec::new(),
+                last_error: None,
+            })
         }
 
         /// Polls SDL3's current gamepad state; call from the desktop event thread.
