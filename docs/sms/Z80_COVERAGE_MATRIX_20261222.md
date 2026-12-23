@@ -183,7 +183,7 @@ PR #2005 também acrescenta EX DE,HL e LD SP,HL; o fixture de cobertura foi ampl
 
 ## 10. Aditivo de cobertura — RETN (ED 45), 23/12/2026
 
-**FACT — fonte semântica e temporal:** Zilog UM008011-0816, seção RETN (p. 290), especifica que RETN restaura PC da pilha e copia IFF2 para IFF1; a instrução usa quatro M-cycles e 14 T-states (4, 4, 3, 3). A resposta NMI usa o vetor 0066h, mas a aceitação/entrada NMI permanece fora desta fatia.
+**FACT — fonte semântica e temporal:** Zilog UM008011-0816, seção RETN (p. 290; [manual oficial](https://www.zilog.com/docs/z80/um0080.pdf#page=304)), especifica que RETN restaura PC da pilha e copia IFF2 para IFF1; a instrução usa quatro M-cycles e 14 T-states (4, 4, 3, 3). A resposta NMI usa o vetor 0066h, mas a aceitação/entrada NMI permanece fora desta fatia. A seção Nonmaskable Interrupt Response do manual (p. 14) descreve a operação e os sinais, mas não publica um total/posicionamento completo dos T-states de entrada; essa temporização permanece UNKNOWN.
 
 **OBSERVATION — implementação no fixture:** ED 45 agora conclui via dois M1 e duas leituras de pilha; a matriz de sonda ED passa a 12 Implemented / 244 Unsupported / 0 OtherError. O teste interno cobre IFF2 verdadeiro e falso, preservação de IFF2/flags/EI-delay, SP/PC, R, snapshot/restore nas duas leituras e total de 14 T-states.
 
