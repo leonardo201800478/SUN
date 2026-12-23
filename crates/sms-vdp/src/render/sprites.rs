@@ -284,11 +284,8 @@ impl SmsVdp {
     ) -> Result<VdpComposedScanline, VdpRenderError> {
         let background =
             self.render_background_scanline(scanline, display_height, latched_vertical_scroll)?;
-        let sprites = self.render_sprites_scanline_with_limit(
-            scanline,
-            display_height,
-            sprite_limit_mode,
-        )?;
+        let sprites =
+            self.render_sprites_scanline_with_limit(scanline, display_height, sprite_limit_mode)?;
         let mut composed = compose_mode4_scanline(&background, &sprites);
 
         if self.registers[0] & 0x20 != 0 {
@@ -358,8 +355,8 @@ pub fn compose_mode4_scanline(
 #[cfg(test)]
 mod tests {
     use super::{
-        VdpComposedScanline, VdpRenderBlockReason, VdpRenderError, VdpSpriteScanline,
-        compose_mode4_scanline, SpriteLimitMode,
+        SpriteLimitMode, VdpComposedScanline, VdpRenderBlockReason, VdpRenderError,
+        VdpSpriteScanline, compose_mode4_scanline,
     };
     use crate::{DisplayHeight, SmsVdp, SmsVdpInitialState, VRAM_BYTES, VdpBackgroundScanline};
 
