@@ -4069,6 +4069,9 @@ version = "0.1.0"
 [[package]]
 name = "sun-sms-audio-dsp"
 version = "0.1.0"
+dependencies = [
+ "sun-sms-psg",
+]
 
 [[package]]
 name = "sun-sms-firmware"
