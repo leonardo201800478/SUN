@@ -4188,7 +4188,14 @@ mod tests {
         assert_eq!(machine.bridge().cpu().architectural_state().f, 0xA5);
         assert!(!machine.bridge().cpu().architectural_state().iff1);
         assert!(machine.bridge().cpu().architectural_state().iff2);
-        assert!(!machine.bridge().cpu().architectural_state().interrupt_lines.nmi_edge_pending);
+        assert!(
+            !machine
+                .bridge()
+                .cpu()
+                .architectural_state()
+                .interrupt_lines
+                .nmi_edge_pending
+        );
         assert_eq!(
             machine.memory().read(0xCFFE),
             sun_sms_memory::BusRead::Driven(0x34)
