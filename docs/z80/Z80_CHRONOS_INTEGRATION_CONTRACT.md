@@ -120,6 +120,16 @@ Requisitos de regressão V2:
 - A ordem entre callback VDP e observação NMI/CPU deve seguir o contrato CHRONOS. Empate sem evidência física permanece UNKNOWN; ordem de chamada não é precedência.
 - O cenário completo está especificado em [SMS_GAME_COMPATIBILITY_REGRESSIONS.md](../testing/SMS_GAME_COMPATIBILITY_REGRESSIONS.md). A execução permanece BLOCKED até a máquina SMS V2 integrada.
 
+### 5.2 Entrada NMI — resposta equivalente a RST
+
+**FACT — fontes primárias Zilog:** UM008011-0816, *Nonmaskable Interrupt Response* e *CPU Response*, descreve a leitura cujo byte é ignorado, gravação do PC na pilha e restart para `0066h`; a instrução RST tem 11 T-states (`5,3,3`). O *Z80 Family Product Specifications Handbook* (Feb. 1984), seção CPU Timing, Fig. 9, mostra o M1 da resposta NMI com T1–T5. Com dois writes de memória padrão de 3T, a sequência 5+3+3=11T decorre do contrato documentado de restart. NMI não depende de IFF1; a aceitação limpa IFF1 e preserva IFF2. Fontes: [UM008011-0816](https://www.zilog.com/docs/z80/um0080.pdf), [Z80 Family Product Specifications Handbook, Fig. 9](https://bitsavers.computerhistory.org/components/zilog/z80/Z80_Family_Product_Specifications_Handbook_Feb84.pdf).
+
+**OBSERVATION — corroboration documental independente:** [redcode/Z80](https://github.com/redcode/Z80/wiki/Interrupts) e [CPCWiki](https://www.cpcwiki.eu/index.php/Z80) também registram M1=5T e dois memory writes=3T; não são captura física de um SMS.
+
+**OBSERVATION — implementação Z80 V2:** no próximo `begin_instruction` após a fronteira de instrução, uma pendência NMI tem prioridade sobre fetch normal e nível INT: consome `nmi_edge_pending`, limpa IFF1 e inicia M1 com propósito `NmiAcknowledge`. O byte amostrado em T3 é ignorado e PC não incrementa. T4 atualiza R; um T-state interno `NmiInternalTState(T5)` completa o primeiro M-cycle de 5T; seguem writes de PC alto e baixo (3T cada), SP decrementado duas vezes e PC definido para `0066h`. Total: 11 T-states. IFF2 e flags permanecem. O caminho não gera uma fronteira de instrução comum; o próximo fetch começa no vetor.
+
+**CHRONOS e limites:** cada T-state, inclusive `NmiInternalTState`, continua sendo concedido pelo CHRONOS; o Z80 não avança tempo global. A publicação da linha deve ocorrer na fronteira causal CHRONOS. A aceitação NMI não implementa ainda saída de HALT, NMI durante HALT, INT acknowledge, DI/EI funcional nem regressão integrada Pause→NMI→RETN/VDP. Snapshot v18 persiste propósito M1 e as fases de stack-entry NMI.
+
 ## 6. Snapshot, restore e replay
 
 O snapshot da máquina deve combinar, em um mesmo corte causal:
