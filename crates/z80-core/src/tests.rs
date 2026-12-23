@@ -6755,7 +6755,8 @@ fn cb2_hl_indirect_and_sll_forms_remain_unsupported() {
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
         cpu.complete_m1_tstate(wait(second_m1_id, 0, WaitBoundary::T2Falling, false))
             .unwrap();
-        cpu.complete_m1_tstate(opcode(second_m1_id, subopcode)).unwrap();
+        cpu.complete_m1_tstate(opcode(second_m1_id, subopcode))
+            .unwrap();
         assert!(matches!(
             cpu.complete_m1_tstate(Z80TStateInput::default()),
             Err(Z80Error::UnsupportedOpcode { opcode, .. }) if opcode == subopcode
