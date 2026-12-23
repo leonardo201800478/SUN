@@ -2485,3 +2485,30 @@ O responsável deve confirmar G0 localmente no clone Windows, sem reset/stash fo
 - **Limite importante:** a unicidade do owner entre lifetimes/processos continua responsabilidade do composition root; não há persistência de generation entre processos. A PR não adiciona registros de produção nem liga a rota de I/O em runtime.
 - **Gates:** G0 PASS; G1 DEFERRED até runtime SMS executável; G2 PARTIAL/OPEN; G3 em andamento — existe composition root `sun-sms-machine`, mas não runtime SMS executável; G4–G7 NOT RUN.
 - Registry BUS-A07 de produção vazio; production `IoRead`/`IoWrite` permanecem `BlockUnresolved`; PSG N02 permanece test-only; VDP separado. Nenhuma ROM/gameplay/captura externa foi executada. SG-1000 permanece posterior à estabilização SMS.
+
+
+## Continuidade SUN V2 — estado verificado em 2026-12-23
+
+**Main observado:** `f2fdde3361a678fd531b11627f8c732991c7d053`. Nenhuma alteração foi feita diretamente em main e nenhuma PR foi mesclada.
+
+### PRs em revisão / validação
+
+- **#2012 — Z80 tests extraction:** HEAD `3fc8dd01d3e9cda949e47b11bb4686a24a8e56c6`; CI #51320104018 SUCCESS; R4 bus adversarial probes, Rust quality e regressão direcionada PASS. SKIPPED não contado.
+- **#2013 — hardware profile/revision docs:** HEAD `43250ed08c14441ed847751f059a513a75a32571`; CI #51337231961 SUCCESS; change impact, docs hygiene, R3 source package e Rust quality PASS. Checks de execução SKIPPED por docs-only.
+- **#2014 — VDP part-number identity:** HEAD `714e7aced743fdd4e621cefbbc944b2f060b4339`; CI #51322414744 SUCCESS; Windows SMS component regression, Windows release build, workspace regression e throughput PASS; A/B SKIPPED. Codex review não concluiu por limite de uso; revisão humana pendente.
+- **#2016 — VDP mode selector:** CI #51332042919 SUCCESS; testes direcionados e throughput PASS; SKIPPED por escopo não são PASS.
+- **#2017 — PSG/DSP type integration:** HEAD `1ae8de51c63556dfaad22bf198da57bb1afd7474`; CI #51332835781 SUCCESS; audio DSP, PSG microbenchmarks, WGPU frame transport, temporal benchmarks e VDP throughput PASS; A/B SKIPPED.
+- **#2018 — Z80 DAA:** HEAD `be718e811a0faeab9efce09bd8c3f835bf095c69`; CI #51336497399 SUCCESS; testes direcionados e Rust quality PASS. X/Y de DAA permanecem UNKNOWN e preservados.
+- **#2020 — Z80 NMI entry:** HEAD `7c46dbfb724ec7ce631d2fcf315c07d30dea4be8`; CI #51337415897 SUCCESS; SMS component regression, R3 package, docs hygiene, R4 bus probes e Rust quality PASS. HALT continua não implementado.
+- **#2021 — SMS1 zoom fail-closed matrix:** HEAD `2e37986834b605b7f87b8d82f28f70c3d412e547`; CI #51337119755 SUCCESS; regressão SMS e throughput PASS. Política de zoom permanece UNKNOWN.
+- **#2022 — CB BIT/RES/SET register-only:** HEAD inicial `fdf3d6cdcf441fc0083a167608ea4dd8d2ff1d84`; CI pendente. Implementa 168 encodings; S/PV/F3/F5 UNKNOWN preservados; (HL) e SLL bloqueados.
+
+### Pendências preservadas
+
+- E8 permanece bloqueado até fechamento de E7.
+- CB (HL), SLL, ED ADC/SBC HL,rr, RETI, DI/EI e HALT ainda não foram concluídos.
+- SMS2 não é habilitado pelo enum; continua bloqueado até capacidades e testes funcionais.
+- Zoom horizontal SMS1 continua `BlockUnresolved` por conflito first-four vs first-(N-4).
+- PR #1996 permanece Draft como fonte para ED ADC/SBC, RETI e DI/EI; não mesclar.
+- PR #1985 (CPAL/SDL3 host I/O) e #1981 (desktop host) estão significativamente atrás da main e exigem portagem/revisão; GUI não controla emulação nem ciclos.
+- Nenhuma ROM/BIOS foi versionada. Nenhuma PR foi mesclada sem autorização.
