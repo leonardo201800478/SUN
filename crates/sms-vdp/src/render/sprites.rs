@@ -571,19 +571,21 @@ mod tests {
     }
 
     #[test]
-    fn sms1_sprite_renderer_accepts_192_line_mode_when_r0_bit1_is_clear() {
-        let mut state = initial_state();
-        state.registers[0] = 0x04;
-        state.registers[1] = 0x48; // Display enabled; R1 bit 3 is ignored for SMS1 height.
-        let vdp = SmsVdp::new(state).unwrap();
+    fn sms1_sprite_renderer_accepts_all_tms_mode_selector_combinations() {
+        for r0_selector in [0x00, 0x02] {
+            for r1_selector in [0x00, 0x08, 0x10, 0x18] {
+                let mut state = initial_state();
+                state.registers[0] = 0x04 | r0_selector;
+                state.registers[1] = 0x40 | r1_selector;
+                let vdp = SmsVdp::new(state).unwrap();
 
-        let line = vdp
-            .render_sprites_scanline(0, DisplayHeight::Lines192)
-            .unwrap();
-
-        assert_eq!(line.sprites_on_line, 0);
-        assert!(!line.overflow);
-        assert!(!line.collision);
+                assert!(
+                    vdp.render_sprites_scanline(0, DisplayHeight::Lines192)
+                        .is_ok(),
+                    "SMS1 sprite renderer must accept R0 selector={r0_selector:#04x}, R1 selector={r1_selector:#04x}"
+                );
+            }
+        }
     }
 
     #[test]

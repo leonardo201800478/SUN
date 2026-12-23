@@ -584,33 +584,33 @@ mod tests {
     }
 
     #[test]
-    fn sms1_mode4_192_accepts_r0_bit1_clear_and_ignored_240_selector() {
-        for r0 in [0x04, 0x06] {
-            let mut state = initial_state();
-            state.registers[0] = r0;
-            state.registers[1] = 0x48; // Display enabled; R1 bit 3 set.
-            let vdp = SmsVdp::new(state).unwrap();
+    fn sms1_mode4_accepts_all_tms_mode_selector_combinations_as_192_lines() {
+        for r0_selector in [0x00, 0x02] {
+            for r1_selector in [0x00, 0x08, 0x10, 0x18] {
+                let mut state = initial_state();
+                state.registers[0] = 0x04 | r0_selector;
+                state.registers[1] = 0x40 | r1_selector;
+                let vdp = SmsVdp::new(state).unwrap();
 
-            assert!(
-                vdp.render_background_scanline(0, DisplayHeight::Lines192, 0)
-                    .is_ok(),
-                "R0={r0:#04x} should remain valid 192-line Mode 4 on 315-5124"
-            );
+                assert!(
+                    vdp.render_background_scanline(0, DisplayHeight::Lines192, 0)
+                        .is_ok(),
+                    "SMS1 must remain in 192-line Mode 4 for R0 selector={r0_selector:#04x}, R1 selector={r1_selector:#04x}"
+                );
+            }
         }
     }
 
     #[test]
-    fn sms1_mode4_invalid_text_combination_remains_blocked() {
+    fn sms1_mode4_r1_m1_bit_does_not_select_invalid_text_mode() {
         let mut state = initial_state();
         state.registers[0] = 0x06;
-        state.registers[1] = 0x50; // Display enabled; R1 bit 4 selects invalid text mode.
+        state.registers[1] = 0x50; // Display enabled; SMS1 ignores the TMS mode selector bits.
         let vdp = SmsVdp::new(state).unwrap();
 
-        assert_eq!(
-            vdp.render_background_scanline(0, DisplayHeight::Lines192, 0),
-            Err(VdpRenderError::BlockUnresolved(
-                VdpRenderBlockReason::InvalidModeCombination
-            ))
+        assert!(
+            vdp.render_background_scanline(0, DisplayHeight::Lines192, 0)
+                .is_ok()
         );
     }
 

@@ -18,7 +18,7 @@ SMS1 VDP device-state core for SUN V2. Instances and local snapshots carry an ex
 
 ## Implemented pure rendering
 
-- Pure Mode 4 register-selection decoding by part number using raw R0/R1 bit positions. The decoder distinguishes SMS1 192-line/invalid-text combinations from the documented SMS2 224/240 selectors; it does not enable 315-5246 construction or rendering.
+- Pure Mode 4 register-selection decoding by part number using the documented raw mapping R0.2=M4, R0.1=M2, R1.4=M1 and R1.3=M3. The 315-5124 selects 192-line Mode 4 for all M1/M2/M3 combinations. On 315-5246, R0.1 enables extended-height selection: M1=1/M3=0 selects 224 lines, M1=0/M3=1 selects 240 lines, and both set return to 192; when R0.1 is clear, M1=1 is invalid text mode and M3 has no effect. This follows Charles MacDonald’s published per-part mode matrix and register reference (OBSERVATION/documentary evidence, not a new hardware measurement): [Sega Master System VDP documentation, §§6–7](https://github.com/franckverrot/EmulationResources/blob/master/consoles/sms-gg/Sega%20Master%20System%20VDP%20documentation.txt#L2553-L2688). 315-5246 construction and rendering remain disabled.
 - SMS1 Mode 4 background scanline rendering for 192-line mode.
 - SMS1 Mode 4 sprite scanline evaluation, including 8x16 sprites, line capacity, collision and overflow observations.
 - Background/sprite priority composition into one 256-pixel scanline.

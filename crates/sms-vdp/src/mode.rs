@@ -14,50 +14,42 @@ pub(crate) enum VdpMode4Selection {
     InvalidTextMode,
 }
 
-/// Decode the Mode 4 selection for an explicit VDP part number.
+/// Decode Mode 4 using the physical register positions documented by Charles
+/// MacDonald:
+/// - R0 bit 2 = M4 (Mode 4 enable).
+/// - R0 bit 1 = M2 (extended-height selector enable on 315-5246).
+/// - R1 bit 4 = M1 (224-line selector on 315-5246).
+/// - R1 bit 3 = M3 (240-line selector on 315-5246).
 ///
-/// Raw register positions are used because published references do not use
-/// M1/M2/M3 labels consistently:
-/// - R0 bit 2 selects Mode 4.
-/// - R0 bit 1 enables the extended-height selector.
-/// - R1 bit 4 selects 224 lines when extended height is enabled.
-/// - R1 bit 3 selects 240 lines when extended height is enabled.
-///
-/// For 315-5124, the extended-height combination is not available; R1 bit 4
-/// selects the documented invalid text mode. For 315-5246, selecting both
-/// height bits together returns to 192 lines. This is only mode decoding:
-/// 315-5246 construction and rendering remain independently gated.
+/// The 315-5124 selects Mode 4 for every M1/M2/M3 combination and remains
+/// 192-line. The 315-5246 uses M1/M3 only when M2 is set; with M2 clear,
+/// M1 selects invalid text mode and M3 has no effect. Both M1 and M3 set
+/// together select the regular 192-line mode.
 pub(crate) fn mode4_selection(part_number: VdpPartNumber, r0: u8, r1: u8) -> VdpMode4Selection {
     if r0 & 0x04 == 0 {
         return VdpMode4Selection::NotMode4;
     }
 
-    let extended_height_enabled = r0 & 0x02 != 0;
-    let select_224 = r1 & 0x10 != 0;
-    let select_240 = r1 & 0x08 != 0;
+    if part_number == VdpPartNumber::Sms3155124 {
+        return VdpMode4Selection::Mode4(DisplayHeight::Lines192);
+    }
 
-    if !select_224 {
-        return match part_number {
-            VdpPartNumber::Sms3155246 if extended_height_enabled && select_240 => {
-                VdpMode4Selection::Mode4(DisplayHeight::Lines240)
-            }
-            _ => VdpMode4Selection::Mode4(DisplayHeight::Lines192),
+    let m2 = r0 & 0x02 != 0;
+    let m1 = r1 & 0x10 != 0;
+    let m3 = r1 & 0x08 != 0;
+
+    if !m2 {
+        return if m1 {
+            VdpMode4Selection::InvalidTextMode
+        } else {
+            VdpMode4Selection::Mode4(DisplayHeight::Lines192)
         };
     }
 
-    if !extended_height_enabled {
-        return VdpMode4Selection::InvalidTextMode;
-    }
-
-    match part_number {
-        VdpPartNumber::Sms3155124 => VdpMode4Selection::InvalidTextMode,
-        VdpPartNumber::Sms3155246 => {
-            if select_240 {
-                VdpMode4Selection::Mode4(DisplayHeight::Lines192)
-            } else {
-                VdpMode4Selection::Mode4(DisplayHeight::Lines224)
-            }
-        }
+    match (m1, m3) {
+        (false, false) | (true, true) => VdpMode4Selection::Mode4(DisplayHeight::Lines192),
+        (true, false) => VdpMode4Selection::Mode4(DisplayHeight::Lines224),
+        (false, true) => VdpMode4Selection::Mode4(DisplayHeight::Lines240),
     }
 }
 
@@ -67,7 +59,7 @@ mod tests {
     use crate::{DisplayHeight, VdpPartNumber};
 
     #[test]
-    fn mode4_selection_matches_documented_raw_register_matrix_by_part_number() {
+    fn mode4_selection_matches_macdonald_raw_register_matrix_by_part_number() {
         let cases = [
             (
                 0x04,
@@ -78,7 +70,7 @@ mod tests {
             (
                 0x04,
                 0x10,
-                VdpMode4Selection::InvalidTextMode,
+                VdpMode4Selection::Mode4(DisplayHeight::Lines192),
                 VdpMode4Selection::InvalidTextMode,
             ),
             (
@@ -90,7 +82,7 @@ mod tests {
             (
                 0x04,
                 0x18,
-                VdpMode4Selection::InvalidTextMode,
+                VdpMode4Selection::Mode4(DisplayHeight::Lines192),
                 VdpMode4Selection::InvalidTextMode,
             ),
             (
@@ -102,7 +94,7 @@ mod tests {
             (
                 0x06,
                 0x10,
-                VdpMode4Selection::InvalidTextMode,
+                VdpMode4Selection::Mode4(DisplayHeight::Lines192),
                 VdpMode4Selection::Mode4(DisplayHeight::Lines224),
             ),
             (
@@ -114,7 +106,7 @@ mod tests {
             (
                 0x06,
                 0x18,
-                VdpMode4Selection::InvalidTextMode,
+                VdpMode4Selection::Mode4(DisplayHeight::Lines192),
                 VdpMode4Selection::Mode4(DisplayHeight::Lines192),
             ),
         ];
