@@ -8,6 +8,7 @@ on:
       - "Cargo.lock"
       - "crates/host-wgpu/**"
       - "apps/desktop/**"
+      - "docs/architecture/WGPU_FRAME_TRANSPORT.md"
       - ".github/workflows/sun-v2-wgpu.yml"
   workflow_dispatch:
 
