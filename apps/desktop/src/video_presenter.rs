@@ -166,7 +166,7 @@ impl WgpuFramePresenter {
 
 #[cfg(test)]
 mod tests {
-    use super::sms_presentation_pixels;
+    use super::{sms_presentation_pixels, SMS_FRAME_WIDTH_USIZE};
 
     #[test]
     fn crop_left_column_changes_only_the_presentation_slice() {
