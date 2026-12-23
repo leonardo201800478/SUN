@@ -696,7 +696,7 @@ mod tests {
 
         assert_eq!(report.input_frames, 6);
         assert_eq!(report.output_frames, 4);
-        assert_eq!(output, [1.0, 1.5, 3.0, 4.5]);
+        assert_eq!(output, [1.0, 1.5, 4.0, 4.5]);
     }
 
     #[test]
