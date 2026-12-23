@@ -809,7 +809,7 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
     }
     // CB-1 implementado: rotações/shifts documentados em registrador
     // (grupos 00/08/10/18/20/28/38, campo r != 6). (HL), SLL, BIT/RES/SET e
-    // CB 76 (HALT) permanecem explicitamente não implementados.
+    // CB 76 (BIT 6,(HL)) permanece explicitamente não implementado.
     let expected_cb1: Vec<u8> = [0x00u8, 0x08, 0x10, 0x18, 0x20, 0x28, 0x38]
         .iter()
         .flat_map(|base| (0u8..=7).filter(|r| *r != 6).map(move |r| base + r))
@@ -911,6 +911,15 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
             "opcode {opcode:#04x} da fatia EX AF/CPL/SCF/CCF deve ser Implemented"
         );
     }
+    // Fatia de rotações do acumulador, EX DE,HL e LD SP,HL.
+    // LD SP,HL consome os dois T-states internos T5/T6 após M1.
+    for opcode in [0x07, 0x0F, 0x17, 0x1F, 0xEB, 0xF9] {
+        assert!(
+            implemented.contains(&opcode),
+            "opcode {opcode:#04x} da fatia de rotações/transferências deve ser Implemented"
+        );
+    }
+
     // Fatia EXX (0xD9): M1 único, fronteira ao final do M1, como NOP/EX AF,AF'.
     assert!(
         implemented.contains(&0xD9),

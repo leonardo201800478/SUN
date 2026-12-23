@@ -146,11 +146,9 @@ evidência de execução).
   e pela sondagem de operandos nulos; isso **não** mede cobertura de jogos
   reais. A priorização continua guiada por jogos/testes (instruções
   permanentes, §5), não por contagem de opcodes.
-- Lacunas explícitas de maior relevância para SMS: prefixos `CB`/`DD`/`FD`
-  inteiros, todo o ED exceto `OUT (C),r`, HALT, e os bytes base listados na
-  seção 3 (incl. `0x08`, `0xD9`, `0xE3`, `0xFB`, `0xF3`, saltos condicionais
-  por stack `C0/C8/D0/D8/E0/E8/F0/F8`, `CALL` condicionais
-  `C4/CC/D4/DC/E4/EC/F4/FC` e `RST` `C7/CF/D7/DF/E7/EF/F7/FF`).
+- **Baseline histórica de 22/12:** a lista de lacunas abaixo foi superada pelas
+  fatias posteriores e não deve ser usada como estado atual. Ver os aditivos
+  desta matriz para CB-1, ED IM/NEG e as instruções base entregues depois.
 - Nenhuma afirmação de hardware SMS é feita por esta matriz: clocks, WAIT e
   microtiming permanecem UNKNOWN até evidência própria (gates R1–R5).
 
@@ -159,7 +157,7 @@ evidência de execução).
 
 Este aditivo **supersede somente os totais ED/CB** da seção 2 acima. A tabela base permanece 212 Implemented / 44 Unsupported / 0 OtherError neste harness; não foi ampliada pela PR #2001.
 
-**OBSERVATION — ED:** após #2003 (seleção IM0/IM1/IM2) e #2004 (NEG), a lista implementada no fixture/código é `41 49 51 59 61 69 71 46 56 5E 44` (11 bytes). Assim, o total ED atualizado é 11 Implemented / 245 Unsupported / 0 OtherError. Isto é inventário de caminhos de execução, não valida reconhecimento/entrada real de INT/NMI nem timing.
+**OBSERVATION — ED:** após #2003 (seleção IM0/IM1/IM2) e #2004 (NEG), a lista implementada no fixture/código é `41 49 51 59 61 69 79 46 56 5E 44` (11 bytes). Assim, o total ED atualizado é 11 Implemented / 245 Unsupported / 0 OtherError. Isto é inventário de caminhos de execução, não valida reconhecimento/entrada real de INT/NMI nem timing.
 
 **OBSERVATION — CB-1:** PR #2001 implementa 49 dos 256 segundos bytes CB: sete operações documentadas (RLC, RRC, RL, RR, SLA, SRA, SRL) × sete registradores (B, C, D, E, H, L, A), excluindo o campo r=6 (`(HL)`). A matriz semântica contém 2.058 vetores (49 × 7 valores de entrada × 6 padrões de F), verificando resultado, carry, S/Z/PV, H/N e preservação UNKNOWN de F3/F5.
 
@@ -172,3 +170,12 @@ Bytes CB implementados: `00–05, 07, 08–0D, 0F, 10–15, 17, 18–1D, 1F, 20�
 Permanecem explicitamente não suportados nesta fatia: todos os subopcodes com `(HL)` (incluindo ciclos de memória), BIT/RES/SET e SLL (`30–37`). CB `76` continua sendo BIT 6,(HL), não HALT. HALT é o opcode base `76` e permanece Unsupported nesta etapa.
 
 **FACT — limites de validação:** o CI de #2001 no HEAD `66c6e4c06989fdc2d0ca7082f9790cd6616251ce` executou com sucesso os jobs aplicáveis de qualidade Rust e regressão dos pacotes SMS direcionados, além de change-impact e R4 bus probes. Jobs SKIPPED não são PASS. A matriz de CB vem da suíte discriminante CB-1; ela não afirma integração CHRONOS, interrupções operacionais, timing físico ou compatibilidade com jogos.
+
+
+## 9. Política de UNKNOWN — rotações do acumulador e CPL (PR #2005)
+
+**FACT — contrato implementado nesta fatia:** RLCA/RRCA/RLA/RRA preservam S/Z/PV, zeram H/N e atualizam C com o bit deslocado. CPL define H/N e preserva S/Z/PV/C.
+
+**UNKNOWN preservado:** F3/F5 não são derivados do A resultante nesta implementação. A rotina preserva os valores anteriores para não impor um perfil NMOS ou generalizar uma observação de implementação a comportamento universal. A decisão é explícita e pode ser revisitada quando houver perfil de CPU/evidência aprovada.
+
+PR #2005 também acrescenta EX DE,HL e LD SP,HL; o fixture de cobertura foi ampliado para exigir a conclusão dos opcodes 07/0F/17/1F/EB/F9. Os totais quantitativos da tabela base devem ser atualizados somente após leitura da saída do fixture no CI do HEAD final; não inferir contagens a partir do diff.
