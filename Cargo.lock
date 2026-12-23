@@ -4052,6 +4052,7 @@ dependencies = [
  "slint",
  "slint-build",
  "sun-sms-runtime",
+ "sun-host-wgpu",
 ]
 
 [[package]]
