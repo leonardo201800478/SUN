@@ -932,11 +932,11 @@ mod tests {
         let channel = PsgChannelTransfer::new([-0.5; 16], [0.25; 16]).unwrap();
         let transfer = PsgOutputTransfer::new([channel; 4]);
         let frames: [sun_sms_psg::PsgDigitalOutput; 2] = [
-            PsgDigitalFrame {
+            sun_sms_psg::PsgDigitalOutput {
                 channel_logic_levels: [false, false, false, false],
                 attenuation: [0; 4],
             },
-            PsgDigitalFrame {
+            sun_sms_psg::PsgDigitalOutput {
                 channel_logic_levels: [true, false, true, false],
                 attenuation: [1; 4],
             },
