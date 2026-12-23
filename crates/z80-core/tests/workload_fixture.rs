@@ -816,7 +816,13 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
         .collect();
     let expected_cb2: Vec<u8> = [0x40u8, 0x80, 0xC0]
         .iter()
-        .flat_map(|base| (0u8..=7).filter(|r| *r != 6).map(move |r| base + r))
+        .flat_map(|base| {
+            (0u8..=7).flat_map(move |bit| {
+                (0u8..=7)
+                    .filter(|register| *register != 6)
+                    .map(move |register| base | (bit << 3) | register)
+            })
+        })
         .collect();
     let expected_cb: Vec<u8> = expected_cb1.into_iter().chain(expected_cb2).collect();
     assert_eq!(cb_implemented, expected_cb);
