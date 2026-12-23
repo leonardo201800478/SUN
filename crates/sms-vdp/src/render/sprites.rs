@@ -74,7 +74,6 @@ struct SelectedSprite {
     source_row: u8,
 }
 
-
 impl SmsVdp {
     /// Evaluate and render the SMS1 Mode 4 sprite layer for one 192-line
     /// scanline. This is a stable-state line calculation, not a pixel-clock
