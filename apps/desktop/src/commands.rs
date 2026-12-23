@@ -11,6 +11,8 @@ pub enum CommandId {
     Aspect4x3,
     Aspect1x1,
     Aspect16x9,
+    SetCropLeftColumn(bool),
+    SetSpriteLimitEnabled(bool),
     ToggleFullscreen,
     Start,
     Pause,
@@ -36,6 +38,10 @@ impl CommandId {
             "view.aspect.4:3" => Self::Aspect4x3,
             "view.aspect.1:1" => Self::Aspect1x1,
             "view.aspect.16:9" => Self::Aspect16x9,
+            "video.crop-left.on" => Self::SetCropLeftColumn(true),
+            "video.crop-left.off" => Self::SetCropLeftColumn(false),
+            "video.sprite-limit.on" => Self::SetSpriteLimitEnabled(true),
+            "video.sprite-limit.off" => Self::SetSpriteLimitEnabled(false),
             "view.fullscreen" => Self::ToggleFullscreen,
             "session.start" => Self::Start,
             "session.pause" => Self::Pause,
@@ -66,6 +72,14 @@ mod tests {
         assert_eq!(
             CommandId::parse("session.step-frame"),
             Some(CommandId::StepFrame)
+        );
+        assert_eq!(
+            CommandId::parse("video.crop-left.on"),
+            Some(CommandId::SetCropLeftColumn(true))
+        );
+        assert_eq!(
+            CommandId::parse("video.sprite-limit.off"),
+            Some(CommandId::SetSpriteLimitEnabled(false))
         );
         assert_eq!(CommandId::parse("system.sg1000"), None);
         assert_eq!(CommandId::parse("unknown"), None);
