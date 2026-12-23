@@ -27,20 +27,27 @@ A documentação SMS Power afirma que a associação usual é 315-5124 em consol
 
 ### 2.1 Seleção de Mode 4 e alturas
 
-A nomenclatura da tabela é a documentada pelo SMS Power: M4 = R0 bit 2; M2 = R0 bit 1; M1 = R1 bit 4; M3 = R1 bit 3. Não confundir M1/M2/M3 do TMS9918 com a ordem dos bits físicos dos registradores.
+Para evitar ambiguidade entre as nomenclaturas M1/M2/M3 usadas em diferentes tabelas, a matriz usa posições físicas dos registradores:
 
-| M4 | M3 | M2 | M1 | 315-5124 | 315-5246 |
+- R0 bit 2: M4, seleciona Mode 4.
+- R0 bit 1: habilita a seleção de altura estendida; sem esse bit, R1 bits 4/3 não selecionam 224/240.
+- R1 bit 4: seletor de 224 linhas quando R0 bit 1 está ativo.
+- R1 bit 3: seletor de 240 linhas quando R0 bit 1 está ativo.
+
+Há fontes que trocam os rótulos M2/M3 para R0 bit 1 e R1 bit 3. A implementação e os testes devem usar os números dos registradores, não esses rótulos simbólicos. A tabela abaixo segue os comportamentos de modo publicados para os dois part numbers.
+
+| R0.2 (M4) | R0.1 (altura ext.) | R1.4 (224) | R1.3 (240) | 315-5124 | 315-5246 |
 |---:|---:|---:|---:|---|---|
 | 1 | 0 | 0 | 0 | Mode 4, 192 linhas | Mode 4, 192 linhas |
-| 1 | 0 | 0 | 1 | Invalid text mode | Invalid text mode |
-| 1 | 0 | 1 | 0 | Mode 4, 192 linhas | Mode 4, 192 linhas |
-| 1 | 0 | 1 | 1 | Invalid text mode | Mode 4, 224 linhas |
+| 1 | 0 | 1 | 0 | Invalid text mode | Invalid text mode |
+| 1 | 0 | 0 | 1 | Mode 4, 192 linhas | Mode 4, 192 linhas |
+| 1 | 0 | 1 | 1 | Invalid text mode | Invalid text mode |
 | 1 | 1 | 0 | 0 | Mode 4, 192 linhas | Mode 4, 192 linhas |
-| 1 | 1 | 0 | 1 | Invalid text mode | Invalid text mode |
-| 1 | 1 | 1 | 0 | Mode 4, 192 linhas | Mode 4, 240 linhas |
+| 1 | 1 | 1 | 0 | Invalid text mode | Mode 4, 224 linhas |
+| 1 | 1 | 0 | 1 | Mode 4, 192 linhas | Mode 4, 240 linhas |
 | 1 | 1 | 1 | 1 | Invalid text mode | Mode 4, 192 linhas |
 
-As linhas estendidas exigem M4=1 e M2=1. Para 315-5246, M1=1/M3=0 seleciona 224 linhas; M1=0/M3=1 seleciona 240; ambos iguais selecionam 192. Para 315-5124, as combinações que seriam 224/240 no 315-5246 não podem ser promovidas a alturas estendidas e incluem combinações documentadas como invalid text mode.
+A capacidade de selecionar 224/240 é documental para 315-5246; isso não autoriza renderização SMS2 nem garante estabilidade regional de 240 linhas. O 315-5124 permanece em 192 linhas nas combinações Mode 4 válidas e pode selecionar modos inválidos em combinações específicas.
 
 ### 2.2 Bits legados e geração de endereços VRAM
 
