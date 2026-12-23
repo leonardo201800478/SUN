@@ -12,9 +12,7 @@ pub use frame_rgb::{
     VDP_RGBA8_FRAME_BYTES, VdpRgbScanline, VdpRgbStaticFrame, VdpRgba8BufferError,
 };
 
-use super::{
-    mode4_selection, DisplayHeight, SmsVdp, VdpMode4Selection, VRAM_ADDRESS_MASK,
-};
+use super::{mode4_selection, DisplayHeight, SmsVdp, VdpMode4Selection, VRAM_ADDRESS_MASK};
 
 mod sprites;
 pub use sprites::{VdpComposedScanline, VdpSpriteScanline, compose_mode4_scanline};
