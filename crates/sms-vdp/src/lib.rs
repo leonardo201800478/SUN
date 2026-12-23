@@ -25,13 +25,25 @@ pub const SMS_VDP_PORT_MASK: u8 = 0xC0;
 /// Logical mask of status bits whose meanings are defined by the SMS1 VDP documentation.
 /// This is not an electrical data-bus drive mask; bus ownership for bits 4-0 remains UNKNOWN.
 pub const STATUS_KNOWN_MASK: u8 = 0xE0;
-pub const VDP_SNAPSHOT_VERSION: u16 = 1;
+pub const VDP_SNAPSHOT_VERSION: u16 = 2;
+
+/// Silicon part number that identifies the SMS VDP implementation target.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VdpPartNumber {
+    Sms3155124,
+    Sms3155246,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VdpError {
     InvalidAddress(u16),
     InvalidCode(u8),
     InvalidSnapshotVersion(u16),
+    UnsupportedPartNumber(VdpPartNumber),
+    IncompatibleSnapshotPartNumber {
+        device: VdpPartNumber,
+        snapshot: VdpPartNumber,
+    },
 }
 
 impl fmt::Display for VdpError {
@@ -192,6 +204,7 @@ pub const fn decode_vdp_port(port_address: u16) -> Option<VdpPort> {
 /// Explicit initial device state. No hardware power-on defaults are inferred.
 #[derive(Debug)]
 pub struct SmsVdpInitialState {
+    pub part_number: VdpPartNumber,
     pub registers: [u8; REGISTER_COUNT],
     pub vram: Box<[u8; VRAM_BYTES]>,
     pub cram: [u8; CRAM_BYTES],
@@ -213,8 +226,9 @@ pub struct SmsVdpInitialState {
 /// codec, machine-wide snapshot, bus-effect ledger, or guarantee that external
 /// side effects can be rolled back.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SmsVdpSnapshotV1 {
+pub struct SmsVdpSnapshotV2 {
     pub schema_version: u16,
+    pub part_number: VdpPartNumber,
     pub registers: [u8; REGISTER_COUNT],
     pub vram: Box<[u8; VRAM_BYTES]>,
     pub cram: [u8; CRAM_BYTES],
@@ -305,6 +319,7 @@ pub struct VdpLineEvent {
 /// caller-owned line boundary; its horizontal phase is intentionally absent.
 #[derive(Debug)]
 pub struct SmsVdp {
+    part_number: VdpPartNumber,
     registers: [u8; REGISTER_COUNT],
     vram: Box<[u8; VRAM_BYTES]>,
     cram: [u8; CRAM_BYTES],
@@ -322,9 +337,13 @@ pub struct SmsVdp {
 
 impl SmsVdp {
     pub fn new(initial: SmsVdpInitialState) -> Result<Self, VdpError> {
+        if initial.part_number != VdpPartNumber::Sms3155124 {
+            return Err(VdpError::UnsupportedPartNumber(initial.part_number));
+        }
         validate_address_and_code(initial.address, initial.code)?;
 
         Ok(Self {
+            part_number: initial.part_number,
             registers: initial.registers,
             vram: initial.vram,
             cram: initial.cram,
@@ -345,9 +364,10 @@ impl SmsVdp {
     ///
     /// The snapshot is an in-memory value. No clock, scheduler, renderer,
     /// external bus effect, or machine-level transaction state is included.
-    pub fn snapshot(&self) -> SmsVdpSnapshotV1 {
-        SmsVdpSnapshotV1 {
+    pub fn snapshot(&self) -> SmsVdpSnapshotV2 {
+        SmsVdpSnapshotV2 {
             schema_version: VDP_SNAPSHOT_VERSION,
+            part_number: self.part_number,
             registers: self.registers,
             vram: self.vram.clone(),
             cram: self.cram,
@@ -368,9 +388,15 @@ impl SmsVdp {
     ///
     /// Validation is performed before mutation, so an invalid version/address/
     /// command code leaves the current device state unchanged.
-    pub fn restore(&mut self, snapshot: SmsVdpSnapshotV1) -> Result<(), VdpError> {
+    pub fn restore(&mut self, snapshot: SmsVdpSnapshotV2) -> Result<(), VdpError> {
         if snapshot.schema_version != VDP_SNAPSHOT_VERSION {
             return Err(VdpError::InvalidSnapshotVersion(snapshot.schema_version));
+        }
+        if snapshot.part_number != self.part_number {
+            return Err(VdpError::IncompatibleSnapshotPartNumber {
+                device: self.part_number,
+                snapshot: snapshot.part_number,
+            });
         }
         validate_address_and_code(snapshot.address, snapshot.code)?;
 
@@ -388,6 +414,11 @@ impl SmsVdp {
         self.sprite_collision = snapshot.sprite_collision;
         self.line_counter = snapshot.line_counter;
         Ok(())
+    }
+
+    /// Return the silicon identity selected when this VDP instance was constructed.
+    pub const fn part_number(&self) -> VdpPartNumber {
+        self.part_number
     }
 
     pub const fn address(&self) -> u16 {
@@ -659,13 +690,14 @@ const fn increment_vram_address(address: u16) -> u16 {
 mod tests {
     use super::{
         CRAM_BYTES, DisplayHeight, REGISTER_COUNT, STATUS_KNOWN_MASK, SmsVdp, SmsVdpInitialState,
-        SmsVdpSnapshotV1, VDP_SNAPSHOT_VERSION, VRAM_BYTES, VdpControlEffect, VdpCounterError,
-        VdpDataTarget, VdpPort, VdpReadValue, VdpWriteEffect, decode_vdp_port,
+        SmsVdpSnapshotV2, VDP_SNAPSHOT_VERSION, VRAM_BYTES, VdpControlEffect, VdpCounterError,
+        VdpDataTarget, VdpPartNumber, VdpPort, VdpReadValue, VdpWriteEffect, decode_vdp_port,
         v_counter_value_for_scanline,
     };
 
     fn initial_state() -> SmsVdpInitialState {
         SmsVdpInitialState {
+            part_number: VdpPartNumber::Sms3155124,
             registers: [0; REGISTER_COUNT],
             vram: Box::new([0; VRAM_BYTES]),
             cram: [0; CRAM_BYTES],
@@ -1054,7 +1086,7 @@ mod tests {
         state.sprite_collision = true;
         state.line_counter = 0xD7;
         let source = SmsVdp::new(state).unwrap();
-        let snapshot: SmsVdpSnapshotV1 = source.snapshot();
+        let snapshot: SmsVdpSnapshotV2 = source.snapshot();
 
         assert_eq!(snapshot.schema_version, VDP_SNAPSHOT_VERSION);
         let mut restored = vdp();
@@ -1114,6 +1146,37 @@ mod tests {
         assert_eq!(
             target.restore(invalid_code),
             Err(super::VdpError::InvalidCode(4))
+        );
+        assert_eq!(target.snapshot(), before);
+    }
+
+    #[test]
+    fn unsupported_vdp_part_number_is_rejected_fail_closed() {
+        let mut state = initial_state();
+        state.part_number = VdpPartNumber::Sms3155246;
+
+        assert_eq!(
+            SmsVdp::new(state).err(),
+            Some(super::VdpError::UnsupportedPartNumber(
+                VdpPartNumber::Sms3155246
+            ))
+        );
+    }
+
+    #[test]
+    fn snapshot_restore_rejects_a_different_part_number_atomically() {
+        let mut target = vdp();
+        target.write_control_port(0x34);
+        let before = target.snapshot();
+
+        let mut foreign_snapshot = before.clone();
+        foreign_snapshot.part_number = VdpPartNumber::Sms3155246;
+        assert_eq!(
+            target.restore(foreign_snapshot),
+            Err(super::VdpError::IncompatibleSnapshotPartNumber {
+                device: VdpPartNumber::Sms3155124,
+                snapshot: VdpPartNumber::Sms3155246,
+            })
         );
         assert_eq!(target.snapshot(), before);
     }
@@ -1279,11 +1342,12 @@ mod tests {
 mod sprite_status_observation_tests {
     use super::{
         CRAM_BYTES, REGISTER_COUNT, STATUS_KNOWN_MASK, SmsVdp, SmsVdpInitialState, VRAM_BYTES,
-        VdpComposedScanline,
+        VdpComposedScanline, VdpPartNumber,
     };
 
     fn vdp() -> SmsVdp {
         SmsVdp::new(SmsVdpInitialState {
+            part_number: VdpPartNumber::Sms3155124,
             registers: [0; REGISTER_COUNT],
             vram: Box::new([0; VRAM_BYTES]),
             cram: [0; CRAM_BYTES],
