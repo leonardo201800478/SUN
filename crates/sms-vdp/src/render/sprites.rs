@@ -11,7 +11,18 @@ const SAT_BASE_MASK: u8 = 0x7E;
 const SAT_XY_TABLE_OFFSET: u16 = 0x80;
 const SPRITE_TERMINATOR: u8 = 0xD0;
 const SPRITE_LIMIT_PER_LINE: u8 = 8;
+const SPRITE_TABLE_CAPACITY: usize = 64;
 const SPRITE_PALETTE_BASE: u8 = 16;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SpriteLimitMode {
+    /// Match the SMS1 hardware line-buffer capacity.
+    #[default]
+    HardwareLimit,
+    /// Compatibility mode: compose all SAT entries while retaining the
+    /// hardware overflow observation once more than eight sprites intersect.
+    UnlockedCompatibility,
+}
 const NO_SPRITE: u8 = u8::MAX;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -84,6 +95,23 @@ impl SmsVdp {
         scanline: u16,
         display_height: DisplayHeight,
     ) -> Result<VdpSpriteScanline, VdpRenderError> {
+        self.render_sprites_scanline_with_limit(
+            scanline,
+            display_height,
+            SpriteLimitMode::HardwareLimit,
+        )
+    }
+
+    /// Render one sprite scanline with an explicit compatibility line-limit policy.
+    ///
+    /// UnlockedCompatibility affects visible composition only. The overflow
+    /// observation remains asserted when a ninth intersecting SAT entry exists.
+    pub fn render_sprites_scanline_with_limit(
+        &self,
+        scanline: u16,
+        display_height: DisplayHeight,
+        sprite_limit_mode: SpriteLimitMode,
+    ) -> Result<VdpSpriteScanline, VdpRenderError> {
         if display_height != DisplayHeight::Lines192 {
             return Err(VdpRenderError::BlockUnresolved(
                 VdpRenderBlockReason::UnsupportedDisplayHeight,
@@ -136,7 +164,7 @@ impl SmsVdp {
             0
         };
 
-        let mut selected = [SelectedSprite::EMPTY; SPRITE_LIMIT_PER_LINE as usize];
+        let mut selected = [SelectedSprite::EMPTY; SPRITE_TABLE_CAPACITY];
         for sprite_index in 0..64u8 {
             let y_address = (sat_base + u16::from(sprite_index)) & VRAM_ADDRESS_MASK;
             let y = self.vram[y_address as usize];
@@ -156,9 +184,11 @@ impl SmsVdp {
                 continue;
             }
 
-            if output.sprites_on_line == SPRITE_LIMIT_PER_LINE {
+            if output.sprites_on_line >= SPRITE_LIMIT_PER_LINE {
                 output.overflow = true;
-                break;
+                if sprite_limit_mode == SpriteLimitMode::HardwareLimit {
+                    break;
+                }
             }
 
             let xy_address =
@@ -222,16 +252,6 @@ impl SmsVdp {
             }
         }
 
-        // R0 bit 5 blanks the leftmost eight output pixels, including sprite
-        // pixels. Collision/overflow were evaluated before this display mask.
-        if r0 & 0x20 != 0 {
-            for x in 0..8 {
-                output.opaque[x] = false;
-                output.palette_indices[x] = 0;
-                output.sprite_indices[x] = NO_SPRITE;
-            }
-        }
-
         Ok(output)
     }
 
@@ -242,10 +262,45 @@ impl SmsVdp {
         display_height: DisplayHeight,
         latched_vertical_scroll: u8,
     ) -> Result<VdpComposedScanline, VdpRenderError> {
+        self.render_mode4_scanline_with_sprite_limit(
+            scanline,
+            display_height,
+            latched_vertical_scroll,
+            SpriteLimitMode::HardwareLimit,
+        )
+    }
+
+    /// Render a complete scanline with an explicit sprite-limit policy.
+    ///
+    /// R0 bit 5 is applied after background/sprite composition. Sprite
+    /// evaluation, collision and overflow are therefore independent of the
+    /// visible left-column mask.
+    pub fn render_mode4_scanline_with_sprite_limit(
+        &self,
+        scanline: u16,
+        display_height: DisplayHeight,
+        latched_vertical_scroll: u8,
+        sprite_limit_mode: SpriteLimitMode,
+    ) -> Result<VdpComposedScanline, VdpRenderError> {
         let background =
             self.render_background_scanline(scanline, display_height, latched_vertical_scroll)?;
-        let sprites = self.render_sprites_scanline(scanline, display_height)?;
-        Ok(compose_mode4_scanline(&background, &sprites))
+        let sprites = self.render_sprites_scanline_with_limit(
+            scanline,
+            display_height,
+            sprite_limit_mode,
+        )?;
+        let mut composed = compose_mode4_scanline(&background, &sprites);
+
+        if self.registers[0] & 0x20 != 0 {
+            let backdrop_index = SPRITE_PALETTE_BASE + (self.registers[7] & 0x0F);
+            for x in 0..8 {
+                composed.palette_indices[x] = backdrop_index;
+                composed.backdrop[x] = true;
+                composed.sprite_indices[x] = NO_SPRITE;
+            }
+        }
+
+        Ok(composed)
     }
 
     fn sprite_pixel_color(&self, tile: u16, row: u8, x: u8) -> u8 {
@@ -304,7 +359,7 @@ pub fn compose_mode4_scanline(
 mod tests {
     use super::{
         VdpComposedScanline, VdpRenderBlockReason, VdpRenderError, VdpSpriteScanline,
-        compose_mode4_scanline,
+        compose_mode4_scanline, SpriteLimitMode,
     };
     use crate::{DisplayHeight, SmsVdp, SmsVdpInitialState, VRAM_BYTES, VdpBackgroundScanline};
 
@@ -466,7 +521,7 @@ mod tests {
     }
 
     #[test]
-    fn left_column_mask_hides_sprite_pixels_after_collision_evaluation() {
+    fn sprite_layer_remains_intact_under_hardware_left_column_mask() {
         let mut state = initial_state();
         state.registers[0] |= 0x20;
         set_sprite(&mut state, 0, 0xFF, 0, 0);
@@ -476,8 +531,59 @@ mod tests {
 
         let line = render_sprites(state, 0);
 
-        assert!(!line.opaque[0]);
+        assert!(line.opaque[0]);
         assert!(line.collision);
+    }
+
+    #[test]
+    fn unlocked_sprite_compatibility_composes_ninth_sprite_but_keeps_overflow() {
+        let mut state = initial_state();
+        for index in 0..9 {
+            set_sprite(&mut state, index, 0xFF, (index * 8) as u8, index as u8);
+            set_pattern_byte(&mut state, index, 0, 0, 0x80);
+        }
+        let vdp = SmsVdp::new(state).unwrap();
+
+        let hardware = vdp
+            .render_sprites_scanline(0, DisplayHeight::Lines192)
+            .unwrap();
+        let unlocked = vdp
+            .render_sprites_scanline_with_limit(
+                0,
+                DisplayHeight::Lines192,
+                SpriteLimitMode::UnlockedCompatibility,
+            )
+            .unwrap();
+
+        assert_eq!(hardware.sprites_on_line, 8);
+        assert!(hardware.overflow);
+        assert_eq!(unlocked.sprites_on_line, 9);
+        assert!(unlocked.overflow);
+        assert_eq!(unlocked.sprite_indices[64], 8);
+        assert!(unlocked.opaque[64]);
+    }
+
+    #[test]
+    fn hardware_left_column_mask_is_applied_after_composition_with_r7_backdrop() {
+        let mut state = initial_state();
+        state.registers[0] |= 0x20;
+        state.registers[7] = 0x0B;
+        set_sprite(&mut state, 0, 0xFF, 0, 0);
+        set_sprite(&mut state, 1, 0xFF, 0, 1);
+        set_pattern_byte(&mut state, 0, 0, 0, 0x80);
+        set_pattern_byte(&mut state, 1, 0, 0, 0x80);
+        let vdp = SmsVdp::new(state).unwrap();
+
+        let line = vdp
+            .render_mode4_scanline(0, DisplayHeight::Lines192, 0)
+            .unwrap();
+
+        for x in 0..8 {
+            assert_eq!(line.palette_indices[x], 27);
+            assert!(line.backdrop[x]);
+            assert_eq!(line.sprite_indices[x], u8::MAX);
+        }
+        assert!(line.sprite_collision);
     }
 
     #[test]
