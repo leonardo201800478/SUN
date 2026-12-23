@@ -33,7 +33,7 @@ The static-frame method is a bulk pixel calculation, **not** a temporally produc
 - Live H/V counter ports, HCounter TH latch, dot timing, fetch pipeline, VDP clock/phase/epoch/reset alignment and autonomous raster event generation.
 - Temporal line-by-line register/VRAM/CRAM effects, frame pacing and host frame publication.
 - SMS1 horizontal sprite zoom slot-selection remains `BlockUnresolved`.
-- Horizontal scroll with the left-column mask disabled remains `BlockUnresolved`.
+- With the left-column mask disabled, SMS1 fine-scroll leading pixels use the tile-$100 plane-1/pixel-4 palette selector, including latched R9 low bits and the R3 plane-address mask. This is functional pixel selection, not a fetch-timing claim.
 - 224/240-line Mode 4 rendering is not supported by the current SMS1 renderer.
 - Pure SMS1 CRAM-to-RGB8 conversion. The documented `--BBGGRR` component layout is expanded with the deterministic levels 0, 85, 170 and 255; this is a software presentation mapping, not a measured analogue DAC transfer function.
 - Pure conversion of a completed static 192-line frame from palette indices to RGB8 using an explicitly supplied 32-byte CRAM snapshot. Scanline composition metadata is retained.
