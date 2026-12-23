@@ -94,9 +94,11 @@ impl SmsVdp {
     /// only 192-line Mode 4. 224/240-line modes belong to later VDP variants and
     /// remain unresolved here. The renderer does not infer when R9 becomes active.
     ///
-    /// Horizontal scrolling with the left-column mask disabled is blocked:
-    /// SMS1 documents invalid pixels in the leftmost column under scroll, and
-    /// this renderer does not invent their fetch behavior.
+    /// When the left-column mask is disabled, the leading fine-scroll pixels
+    /// use the SMS1 tile-$100 palette selector (plane 1, pixel 4), including the
+    /// low three bits of the caller-supplied latched vertical scroll and the R3
+    /// plane-address mask. This models functional pixel selection only; it does
+    /// not claim a dot-accurate fetch phase or bus-arbitration behavior.
     ///
     /// This is a stable-state pixel calculation, not a raster scheduler. It
     /// does not model mid-scanline register/CRAM writes, sprite composition,
