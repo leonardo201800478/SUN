@@ -169,7 +169,6 @@ fn apply_cb_rotate_shift(operation: CbRotateShiftOperation, value: u8, carry_in:
     }
 }
 
-
 fn push_stack_pair_opcode(opcode: u8) -> Option<Z80StackRegisterPair> {
     match opcode {
         0xC5 => Some(Z80StackRegisterPair::BC),
@@ -1561,7 +1560,6 @@ impl Z80 {
                     return Ok(());
                 }
 
-
                 if m1.prefix == M1Prefix::Base && opcode == 0xED {
                     let next_m1_transaction_id = m1.operand_transaction_id;
                     let operand_transaction_id = self.next_transaction_id;
@@ -1625,7 +1623,6 @@ impl Z80 {
                         address: m1.address,
                     });
                 }
-
 
                 if m1.prefix == M1Prefix::Ed {
                     let interrupt_mode = match opcode {
@@ -4936,8 +4933,7 @@ impl Z80 {
             Z80ExecutionSnapshot::PrefixedInstructionBoundary {
                 prefix: M1Prefix::Cb,
                 opcode,
-            } if cb_rotate_shift_operation(opcode).is_some() =>
-            {
+            } if cb_rotate_shift_operation(opcode).is_some() => {
                 Execution::PrefixedInstructionBoundary {
                     prefix: M1Prefix::Cb,
                     opcode,
@@ -11316,7 +11312,6 @@ mod tests {
             .unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
     }
-
 
     #[test]
     fn cb_rotate_shift_register_matrix_updates_result_and_flags() {
