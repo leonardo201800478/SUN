@@ -46,10 +46,10 @@ classes:
 | Tabela | Implemented | Unsupported | OtherError | Total |
 |---|---:|---:|---:|---:|
 | Base (1 byte) | 212 | 44 | 0 | 256 |
-| ED (2º byte) | 20 | 236 | 0 | 256 |
+| ED (2º byte) | 21 | 235 | 0 | 256 |
 | CB (2º byte) | 217 | 39 | 0 | 256 |
 
-ED implementado: `41 42 44 45 46 49 4A 51 52 56 59 5A 5E 61 62 69 6A 72 79 7A`
+ED implementado: `41 42 44 45 46 49 4A 4D 51 52 56 59 5A 5E 61 62 69 6A 72 79 7A`
 (ADC/SBC HL,rr, NEG, RETN, IM 0/1/2 e OUT (C),r).
 
 CB implementado: 217 subopcodes — 49 rotações/shifts de CB-1 e 168 formas
@@ -104,8 +104,8 @@ Bytes base explicitamente não suportados (44):
 | **E** | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | **F** | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 
-Bytes ED explicitamente não suportados (249): todos exceto
-`41 49 51 59 61 69 79`.
+Bytes ED explicitamente não suportados (235): todos exceto
+`41 42 44 45 46 49 4A 4D 51 52 56 59 5A 5E 61 62 69 6A 72 79 7A`.
 
 ## 5. Workload sintético SMS-like
 
