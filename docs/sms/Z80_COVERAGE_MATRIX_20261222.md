@@ -269,3 +269,14 @@ PR #2005 também acrescenta EX DE,HL e LD SP,HL; o fixture de cobertura foi ampl
 **OBSERVATION — validação no HEAD `9a71f8cbfe1d928d2038b8dd96518fbb47b98a9b`:** `ed_reti_returns_without_changing_iff_state_in_fourteen_tstates` passou; a suíte Z80 registrou 124 testes PASS e o `workload_fixture` registrou 3 PASS, incluindo `opcode_probe_classifies_every_base_and_ed_byte`. A lista ED esperada agora contém 21 Implemented / 235 Unsupported / 0 OtherError, com `4D` incluído. O teste verifica IFF1/IFF2 divergentes, PC/SP/R/F, snapshots nas duas leituras, snapshot da fronteira e 14 T-states. CI `51408462533` SUCCESS; R4 `51408462565` SUCCESS.
 
 **Limites:** RETI não implementa aceitação INT, acknowledge, IM0–IM2 operacional, nesting, periféricos daisy-chain ou IRQ VDP→Z80. A sinalização para periféricos só é reivindicada como sequência de opcode ED-4D disponível no barramento; nenhum dispositivo SMS foi modelado como daisy-chain. E7 permanece aberto; E8/ZEXDOC/ZEXALL bloqueados.
+
+
+## 14. SMS/CHRONOS — entrada NMI pendente e retorno RETN
+
+**OBSERVATION — integração sintética:** o teste `pending_nmi_entry_and_retn_run_through_sms_chronos` inicializa `nmi_edge_pending=true` no estado arquitetural explícito do fixture e executa a entrada NMI através de `SmsMachine`, Z80ChronosBridge, adapter e memória SMS. A sequência consome 11 T-states sob clock sintético 1:1, alcança PC=`0066h`, grava o PC interrompido na pilha (alto em `CFFF`, baixo em `CFFE`), limpa IFF1, preserva IFF2/flags e consome a pendência.
+
+**OBSERVATION — handler:** o fixture coloca `ED 45` (RETN) em `0066h`; após iniciar o fetch do handler, RETN executa através da mesma composição em 14 T-states, restaura PC=`1234h`, SP=`D000h` e IFF1←IFF2. O tempo total sintético é 25 ciclos. Os snapshots VDP/PSG permanecem inalterados.
+
+**Validação:** SUN V2 CI run `51412565597` SUCCESS no HEAD `fe8c74abc936732ac7bcf8e893028bf729d8c21a`; a regressão direcionada dos pacotes SMS e Rust quality/unit regression passaram. A atualização documental desta seção exige nova CI no HEAD final.
+
+**Limites:** o NMI pendente é estado inicial de teste, não publicação de linha externa. Não há integração Pause→NMI, entrega causal de INT/VDP IRQ, saída de HALT, IM0–IM2, snapshot/replay composto ou gameplay. Clock 1:1 é fixture e não perfil físico SMS. E7 permanece aberto; E8/ZEXDOC/ZEXALL bloqueados.
