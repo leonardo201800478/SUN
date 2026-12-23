@@ -53,7 +53,6 @@ pub enum VdpRenderBlockReason {
     Mode4NotEnabled,
     UnsupportedDisplayHeight,
     InvalidModeCombination,
-    ModeSelectionUnresolved,
     HorizontalScrollArtifactUnresolved,
     Sms1HorizontalSpriteZoomSelectionUnresolved,
 }
@@ -137,11 +136,6 @@ impl SmsVdp {
             VdpMode4Selection::InvalidTextMode => {
                 return Err(VdpRenderError::BlockUnresolved(
                     VdpRenderBlockReason::InvalidModeCombination,
-                ));
-            }
-            VdpMode4Selection::Unresolved => {
-                return Err(VdpRenderError::BlockUnresolved(
-                    VdpRenderBlockReason::ModeSelectionUnresolved,
                 ));
             }
         }
@@ -590,18 +584,20 @@ mod tests {
     }
 
     #[test]
-    fn sms1_mode4_m3_clear_remains_blocked_pending_evidence() {
-        let mut state = initial_state();
-        state.registers[0] = 0x04; // M4=1, M3=0: source conflict remains unresolved.
-        state.registers[1] = 0x40; // Display enabled; M1=M2=0.
-        let vdp = SmsVdp::new(state).unwrap();
+    fn sms1_mode4_accepts_all_tms_mode_selector_combinations_as_192_lines() {
+        for r0_selector in [0x00, 0x02] {
+            for r1_selector in [0x00, 0x08, 0x10, 0x18] {
+                let mut state = initial_state();
+                state.registers[0] = 0x04 | r0_selector;
+                state.registers[1] = 0x40 | r1_selector;
+                let vdp = SmsVdp::new(state).unwrap();
 
-        assert_eq!(
-            vdp.render_background_scanline(0, DisplayHeight::Lines192, 0),
-            Err(VdpRenderError::BlockUnresolved(
-                VdpRenderBlockReason::ModeSelectionUnresolved
-            ))
-        );
+                assert!(
+                    vdp.render_background_scanline(0, DisplayHeight::Lines192, 0).is_ok(),
+                    "SMS1 must remain in 192-line Mode 4 for R0 selector={r0_selector:#04x}, R1 selector={r1_selector:#04x}"
+                );
+            }
+        }
     }
 
     #[test]
