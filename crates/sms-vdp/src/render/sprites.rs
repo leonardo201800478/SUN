@@ -565,10 +565,10 @@ mod tests {
         let mut state = initial_state();
         state.registers[0] |= 0x20;
         state.registers[7] = 0x0B;
-        set_sprite(&mut state, 0, 0xFF, 0, 0);
-        set_sprite(&mut state, 1, 0xFF, 0, 1);
-        set_pattern_byte(&mut state, 0, 0, 0, 0x80);
-        set_pattern_byte(&mut state, 1, 0, 0, 0x80);
+        for index in 0..9 {
+            set_sprite(&mut state, index, 0xFF, 0, index as u8);
+            set_pattern_byte(&mut state, index, 0, 0, 0x80);
+        }
         let vdp = SmsVdp::new(state).unwrap();
 
         let line = vdp
@@ -581,6 +581,8 @@ mod tests {
             assert_eq!(line.sprite_indices[x], u8::MAX);
         }
         assert!(line.sprite_collision);
+        assert!(line.sprite_overflow);
+        assert_eq!(line.sprites_on_line, 8);
     }
 
     #[test]
