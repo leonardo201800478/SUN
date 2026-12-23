@@ -115,13 +115,13 @@ impl SmsVdp {
     ) -> Result<VdpSpriteScanline, VdpRenderError> {
         match sprite_limit_mode {
             SpriteLimitMode::HardwareLimit => self
-                .render_sprites_scanline_with_capacity::<HARDWARE_SPRITE_CAPACITY>(
+                .render_sprites_scanline_with_capacity::<HARDWARE_SPRITE_CAPACITY, true>(
                     scanline,
                     display_height,
                     true,
                 ),
             SpriteLimitMode::UnlockedCompatibility => self
-                .render_sprites_scanline_with_capacity::<SPRITE_TABLE_CAPACITY>(
+                .render_sprites_scanline_with_capacity::<SPRITE_TABLE_CAPACITY, false>(
                     scanline,
                     display_height,
                     false,
@@ -129,11 +129,10 @@ impl SmsVdp {
         }
     }
 
-    fn render_sprites_scanline_with_capacity<const CAPACITY: usize>(
+    fn render_sprites_scanline_with_capacity<const CAPACITY: usize, const HARDWARE_LIMIT: bool>(
         &self,
         scanline: u16,
         display_height: DisplayHeight,
-        hardware_limit: bool,
     ) -> Result<VdpSpriteScanline, VdpRenderError> {
         if display_height != DisplayHeight::Lines192 {
             return Err(VdpRenderError::BlockUnresolved(
@@ -214,7 +213,7 @@ impl SmsVdp {
 
             if output.sprites_on_line >= SPRITE_LIMIT_PER_LINE {
                 output.overflow = true;
-                if hardware_limit {
+                if HARDWARE_LIMIT {
                     break;
                 }
             }
