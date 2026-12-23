@@ -12138,5 +12138,4 @@ mod tests {
         assert_eq!(Z80::restore(boundary).unwrap().snapshot(), boundary);
         assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0x27));
     }
-
 }
