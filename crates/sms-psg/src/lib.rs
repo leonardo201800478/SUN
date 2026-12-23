@@ -151,6 +151,8 @@ pub enum PsgError {
     ArithmeticOverflow,
     Tone2NoiseClockBlocked,
     Tone2PeriodTooSmall(u16),
+    OutputBufferTooSmall { required: usize, available: usize },
+    OutputCountOverflow,
 }
 
 impl fmt::Display for PsgError {
@@ -175,6 +177,17 @@ pub struct PsgAdvanceReport {
     pub input_clocks: u128,
     pub internal_ticks: u128,
     pub divider_phase_after: u8,
+}
+
+/// Digital PSG output state captured immediately after one internal /16 tick.
+///
+/// This is not a voltage, analog waveform, mixed sample, or PCM value. It
+/// preserves the four logical channel levels and their current attenuation
+/// registers so a separate, explicitly selected DSP stage can consume them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PsgDigitalOutput {
+    pub channel_logic_levels: [bool; 4],
+    pub attenuation: [u8; 4],
 }
 
 /// SMS1 integrated PSG state machine. It has no independent time source.
@@ -303,6 +316,58 @@ impl SmsPsg {
 
         for _ in 0..internal_ticks {
             tick_internal(&mut self.state, noise_reload);
+        }
+
+        self.state.input_divider_phase = divider_phase_after;
+        Ok(PsgAdvanceReport {
+            input_clocks,
+            internal_ticks,
+            divider_phase_after,
+        })
+    }
+
+    /// Advance PSG input clocks and write one digital output snapshot per
+    /// internal /16 tick into caller-owned storage.
+    ///
+    /// Snapshots are captured after each tick, in deterministic chronological
+    /// order. The caller owns all buffering and subsequent DSP/resampling.
+    /// No PCM rate, voltage scale, analog filter, or host-device behavior is
+    /// inferred here. Capacity and all arithmetic/model preconditions are
+    /// validated before the PSG state or output buffer is mutated.
+    pub fn advance_input_clocks_into(
+        &mut self,
+        input_clocks: u128,
+        output: &mut [PsgDigitalOutput],
+    ) -> Result<PsgAdvanceReport, PsgError> {
+        if input_clocks == 0 {
+            return Ok(PsgAdvanceReport {
+                input_clocks: 0,
+                internal_ticks: 0,
+                divider_phase_after: self.state.input_divider_phase,
+            });
+        }
+
+        let noise_reload = noise_counter_reload(&self.state)?;
+        let total = u128::from(self.state.input_divider_phase)
+            .checked_add(input_clocks)
+            .ok_or(PsgError::ArithmeticOverflow)?;
+        let internal_ticks = total / u128::from(INPUT_CLOCK_DIVIDER);
+        let divider_phase_after = (total % u128::from(INPUT_CLOCK_DIVIDER)) as u8;
+        let required =
+            usize::try_from(internal_ticks).map_err(|_| PsgError::OutputCountOverflow)?;
+        if output.len() < required {
+            return Err(PsgError::OutputBufferTooSmall {
+                required,
+                available: output.len(),
+            });
+        }
+
+        for slot in output.iter_mut().take(required) {
+            tick_internal(&mut self.state, noise_reload);
+            *slot = PsgDigitalOutput {
+                channel_logic_levels: self.channel_logic_levels(),
+                attenuation: self.state.attenuation,
+            };
         }
 
         self.state.input_divider_phase = divider_phase_after;
@@ -572,6 +637,94 @@ mod tests {
         psg.write_data(0x02).unwrap();
         assert_eq!(psg.noise_control(), 0x02);
         assert_eq!(psg.latched_register(), 6);
+    }
+
+    #[test]
+    fn digital_output_buffer_captures_each_internal_tick_in_order() {
+        let mut psg = SmsPsg::new(state()).unwrap();
+        let mut output = [PsgDigitalOutput {
+            channel_logic_levels: [false; 4],
+            attenuation: [0; 4],
+        }; 2];
+
+        let report = psg.advance_input_clocks_into(32, &mut output).unwrap();
+
+        assert_eq!(report.internal_ticks, 2);
+        assert_eq!(output[0].channel_logic_levels, [false; 4]);
+        assert_eq!(output[1].channel_logic_levels, [true, false, false, false]);
+        assert_eq!(output[0].attenuation, [0x0f; 4]);
+        assert_eq!(output[1].attenuation, [0x0f; 4]);
+    }
+
+    #[test]
+    fn insufficient_digital_output_capacity_leaves_state_and_buffer_unchanged() {
+        let mut psg = SmsPsg::new(state()).unwrap();
+        let before = psg.snapshot();
+        let sentinel = PsgDigitalOutput {
+            channel_logic_levels: [true; 4],
+            attenuation: [3; 4],
+        };
+        let mut output = [sentinel];
+
+        assert_eq!(
+            psg.advance_input_clocks_into(32, &mut output),
+            Err(PsgError::OutputBufferTooSmall {
+                required: 2,
+                available: 1,
+            })
+        );
+        assert_eq!(psg.snapshot(), before);
+        assert_eq!(output, [sentinel]);
+    }
+
+    #[cfg(target_pointer_width = "64")]
+    #[test]
+    fn digital_output_count_overflow_leaves_state_unchanged() {
+        let mut psg = SmsPsg::new(state()).unwrap();
+        let before = psg.snapshot();
+        let mut output = [];
+
+        assert_eq!(
+            psg.advance_input_clocks_into(u128::MAX, &mut output),
+            Err(PsgError::OutputCountOverflow)
+        );
+        assert_eq!(psg.snapshot(), before);
+    }
+
+    #[test]
+    fn zero_clock_digital_output_request_is_a_noop() {
+        let mut psg = SmsPsg::new(state()).unwrap();
+        let before = psg.snapshot();
+        let mut output = [];
+
+        let report = psg.advance_input_clocks_into(0, &mut output).unwrap();
+
+        assert_eq!(report.input_clocks, 0);
+        assert_eq!(report.internal_ticks, 0);
+        assert_eq!(report.divider_phase_after, before.input_divider_phase);
+        assert_eq!(psg.snapshot(), before);
+    }
+
+    #[test]
+    fn digital_output_collection_preserves_divider_phase_across_chunks() {
+        let mut bulk = SmsPsg::new(state()).unwrap();
+        let mut chunked = SmsPsg::new(state()).unwrap();
+        let mut bulk_output = [PsgDigitalOutput {
+            channel_logic_levels: [false; 4],
+            attenuation: [0; 4],
+        }; 4];
+        let mut chunked_output = bulk_output;
+
+        bulk.advance_input_clocks_into(64, &mut bulk_output)
+            .unwrap();
+        for chunk in chunked_output.iter_mut() {
+            chunked
+                .advance_input_clocks_into(16, core::slice::from_mut(chunk))
+                .unwrap();
+        }
+
+        assert_eq!(bulk_output, chunked_output);
+        assert_eq!(bulk.snapshot(), chunked.snapshot());
     }
 
     #[test]
