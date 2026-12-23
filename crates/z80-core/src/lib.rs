@@ -5949,6 +5949,9 @@ mod tests {
     }
 
     fn execute_single_m1_register_instruction(cpu: &mut Z80, opcode_byte: u8) {
+        let initial_pc = cpu.registers().pc;
+        let initial_r = cpu.registers().r;
+        let expected_r = (initial_r & 0x80) | (initial_r.wrapping_add(1) & 0x7F);
         let id = cpu.begin_instruction().unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
         cpu.complete_m1_tstate(wait(id, 0, WaitBoundary::T2Falling, false))
@@ -5961,8 +5964,8 @@ mod tests {
                 opcode: opcode_byte
             }
         );
-        assert_eq!(cpu.registers().pc, 1);
-        assert_eq!(cpu.registers().r, 1);
+        assert_eq!(cpu.registers().pc, initial_pc.wrapping_add(1));
+        assert_eq!(cpu.registers().r, expected_r);
         assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
     }
 
