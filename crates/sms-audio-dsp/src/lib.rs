@@ -412,6 +412,263 @@ pub fn adapt_psg_digital_into(
     })
 }
 
+
+/// Exact rational sample-rate ratio. Numerator and denominator describe
+/// samples per second; they are not floating-point approximations.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RationalRate {
+    numerator: u64,
+    denominator: u64,
+}
+
+impl RationalRate {
+    /// Creates a positive rational rate and reduces it to lowest terms.
+    pub fn new(numerator: u64, denominator: u64) -> Result<Self, ResamplerError> {
+        if numerator == 0 || denominator == 0 {
+            return Err(ResamplerError::InvalidRate);
+        }
+        let divisor = gcd_u64(numerator, denominator);
+        Ok(Self {
+            numerator: numerator / divisor,
+            denominator: denominator / divisor,
+        })
+    }
+
+    pub const fn numerator(self) -> u64 {
+        self.numerator
+    }
+
+    pub const fn denominator(self) -> u64 {
+        self.denominator
+    }
+}
+
+/// Errors from the caller-configured rational FIR resampler.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ResamplerError {
+    InvalidRate,
+    EmptyFilter,
+    InvalidCoefficients,
+    ArithmeticOverflow,
+    OutputBufferTooSmall { required: usize, provided: usize },
+    NonFiniteInput { index: usize },
+    NonFiniteOutput { index: usize },
+}
+
+impl fmt::Display for ResamplerError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidRate => write!(f, "resampler rates must be positive"),
+            Self::EmptyFilter => write!(f, "resampler requires at least one tap and phase"),
+            Self::InvalidCoefficients => write!(f, "resampler coefficients must be finite"),
+            Self::ArithmeticOverflow => write!(f, "resampler rational arithmetic overflowed"),
+            Self::OutputBufferTooSmall { required, provided } => write!(
+                f,
+                "resampler output buffer is too small: need {required}, have {provided}"
+            ),
+            Self::NonFiniteInput { index } => {
+                write!(f, "resampler input is non-finite at index {index}")
+            }
+            Self::NonFiniteOutput { index } => {
+                write!(f, "resampler output is non-finite at index {index}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for ResamplerError {}
+
+/// Metrics for one successfully processed resampler input block.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ResamplerReport {
+    pub input_frames: usize,
+    pub output_frames: usize,
+}
+
+/// Stateful rational-rate FIR resampler with caller-supplied phase coefficients.
+///
+/// Coefficients are indexed as [fractional_phase][tap], with tap zero applied
+/// to the newest input sample. The phase bank, passband, stopband, gain and
+/// window are caller decisions; this type does not invent an SMS filter.
+///
+/// The rational phase accumulator and FIR history are persistent state.
+/// Processing the same input as one block or multiple consecutive chunks
+/// produces the same output sequence. Startup history is zero-padded. This is
+/// a causal FIR interface; callers must supply a bank designed for their
+/// source/destination ratio and desired response before treating its output as
+/// production-quality anti-aliased PCM.
+///
+/// The implementation allocates no memory and takes no locks. The caller owns
+/// the coefficient bank and output buffer.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RationalFirResampler<const TAPS: usize, const PHASES: usize> {
+    coefficients: [[f32; TAPS]; PHASES],
+    history: [f32; TAPS],
+    history_len: usize,
+    /// Input-sample fractional position numerator for the next output.
+    next_output_offset_num: u128,
+    /// Input frames per output frame = step_num / step_den.
+    step_num: u128,
+    step_den: u128,
+}
+
+impl<const TAPS: usize, const PHASES: usize> RationalFirResampler<TAPS, PHASES> {
+    /// Creates a resampler for exact rational source and destination rates.
+    ///
+    /// For example, a source clock of 3,579,545 / 16 samples per second is
+    /// represented by RationalRate::new(3_579_545, 16), without rounding it
+    /// to an integer or floating-point clock.
+    pub fn new(
+        source_rate: RationalRate,
+        output_rate: RationalRate,
+        coefficients: [[f32; TAPS]; PHASES],
+    ) -> Result<Self, ResamplerError> {
+        if TAPS == 0 || PHASES == 0 {
+            return Err(ResamplerError::EmptyFilter);
+        }
+        if coefficients.iter().flatten().any(|value| !value.is_finite()) {
+            return Err(ResamplerError::InvalidCoefficients);
+        }
+
+        let raw_step_num = u128::from(source_rate.numerator)
+            .checked_mul(u128::from(output_rate.denominator))
+            .ok_or(ResamplerError::ArithmeticOverflow)?;
+        let raw_step_den = u128::from(source_rate.denominator)
+            .checked_mul(u128::from(output_rate.numerator))
+            .ok_or(ResamplerError::ArithmeticOverflow)?;
+        let divisor = gcd_u128(raw_step_num, raw_step_den);
+
+        Ok(Self {
+            coefficients,
+            history: [0.0; TAPS],
+            history_len: 0,
+            next_output_offset_num: 0,
+            step_num: raw_step_num / divisor,
+            step_den: raw_step_den / divisor,
+        })
+    }
+
+    /// Returns the exact number of output frames required for an input block.
+    /// The query does not mutate phase or filter history.
+    pub fn required_output_frames(&self, input_frames: usize) -> Result<usize, ResamplerError> {
+        let mut offset = self.next_output_offset_num;
+        let mut required = 0_usize;
+        for _ in 0..input_frames {
+            while offset < self.step_den {
+                required = required
+                    .checked_add(1)
+                    .ok_or(ResamplerError::ArithmeticOverflow)?;
+                offset = offset
+                    .checked_add(self.step_num)
+                    .ok_or(ResamplerError::ArithmeticOverflow)?;
+            }
+            offset -= self.step_den;
+        }
+        Ok(required)
+    }
+
+    /// Processes a block into caller-owned storage.
+    ///
+    /// The output may be larger than required; only the returned prefix is
+    /// written. Capacity, input finiteness and every computed output are
+    /// preflighted on a copy of the state, so errors leave both this resampler
+    /// and the caller's output buffer unchanged.
+    pub fn process_into(
+        &mut self,
+        input: &[f32],
+        output: &mut [f32],
+    ) -> Result<ResamplerReport, ResamplerError> {
+        let required = self.required_output_frames(input.len())?;
+        if output.len() < required {
+            return Err(ResamplerError::OutputBufferTooSmall {
+                required,
+                provided: output.len(),
+            });
+        }
+
+        let mut preflight = *self;
+        preflight.process_inner(input, &mut [], false)?;
+
+        let output_frames = self.process_inner(input, &mut output[..required], true)?;
+        Ok(ResamplerReport {
+            input_frames: input.len(),
+            output_frames,
+        })
+    }
+
+    fn process_inner(
+        &mut self,
+        input: &[f32],
+        output: &mut [f32],
+        write_output: bool,
+    ) -> Result<usize, ResamplerError> {
+        let mut output_index = 0_usize;
+
+        for (input_index, sample) in input.iter().copied().enumerate() {
+            if !sample.is_finite() {
+                return Err(ResamplerError::NonFiniteInput { index: input_index });
+            }
+
+            for tap in (1..TAPS).rev() {
+                self.history[tap] = self.history[tap - 1];
+            }
+            self.history[0] = sample;
+            self.history_len = self.history_len.saturating_add(1).min(TAPS);
+
+            while self.next_output_offset_num < self.step_den {
+                let phase_numerator = self
+                    .next_output_offset_num
+                    .checked_mul(PHASES as u128)
+                    .ok_or(ResamplerError::ArithmeticOverflow)?;
+                let phase = (phase_numerator / self.step_den) as usize;
+                let phase = phase.min(PHASES - 1);
+
+                let mut value = 0.0_f32;
+                for tap in 0..self.history_len {
+                    value += self.history[tap] * self.coefficients[phase][tap];
+                }
+                if !value.is_finite() {
+                    return Err(ResamplerError::NonFiniteOutput {
+                        index: output_index,
+                    });
+                }
+                if write_output {
+                    output[output_index] = value;
+                }
+                output_index = output_index
+                    .checked_add(1)
+                    .ok_or(ResamplerError::ArithmeticOverflow)?;
+                self.next_output_offset_num = self
+                    .next_output_offset_num
+                    .checked_add(self.step_num)
+                    .ok_or(ResamplerError::ArithmeticOverflow)?;
+            }
+
+            self.next_output_offset_num -= self.step_den;
+        }
+
+        Ok(output_index)
+    }
+}
+
+const fn gcd_u64(mut left: u64, mut right: u64) -> u64 {
+    while right != 0 {
+        let remainder = left % right;
+        left = right;
+        right = remainder;
+    }
+    left
+}
+
+const fn gcd_u128(mut left: u128, mut right: u128) -> u128 {
+    while right != 0 {
+        let remainder = left % right;
+        left = right;
+        right = remainder;
+    }
+    left
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
