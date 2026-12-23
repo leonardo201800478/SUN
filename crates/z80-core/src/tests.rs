@@ -7123,9 +7123,9 @@ fn di_clears_both_interrupt_flip_flops_and_ei_delay_without_changing_flags() {
     assert_eq!(cpu.next_action().unwrap(), Z80Action::InstructionBoundary { opcode: 0xF3 });
     assert_eq!(cpu.registers().pc, 0x4101);
     assert_eq!(cpu.registers().r, 0x81);
-    assert_eq!(cpu.architectural_state().iff1, false);
-    assert_eq!(cpu.architectural_state().iff2, false);
-    assert_eq!(cpu.architectural_state().ei_delay, false);
+    assert!(!cpu.architectural_state().iff1);
+    assert!(!cpu.architectural_state().iff2);
+    assert!(!cpu.architectural_state().ei_delay);
     assert_eq!(cpu.architectural_state().f, 0xA5);
     assert_eq!(cpu.architectural_state().interrupt_mode, Z80InterruptMode::Mode2);
     assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0xF3));
@@ -7141,9 +7141,9 @@ fn ei_sets_both_interrupt_flip_flops_and_preserves_one_instruction_inhibit() {
     );
 
     execute_m1_instruction_at_current_pc(&mut cpu, 0xFB);
-    assert_eq!(cpu.architectural_state().iff1, true);
-    assert_eq!(cpu.architectural_state().iff2, true);
-    assert_eq!(cpu.architectural_state().ei_delay, true);
+    assert!(cpu.architectural_state().iff1);
+    assert!(cpu.architectural_state().iff2);
+    assert!(cpu.architectural_state().ei_delay);
     assert_eq!(cpu.architectural_state().f, 0x5A);
 
     let snapshot = cpu.snapshot();
@@ -7151,10 +7151,44 @@ fn ei_sets_both_interrupt_flip_flops_and_preserves_one_instruction_inhibit() {
     assert_eq!(restored.snapshot(), snapshot);
     execute_m1_instruction_at_current_pc(&mut restored, 0x00);
 
-    assert_eq!(restored.architectural_state().iff1, true);
-    assert_eq!(restored.architectural_state().iff2, true);
-    assert_eq!(restored.architectural_state().ei_delay, false);
+    assert!(restored.architectural_state().iff1);
+    assert!(restored.architectural_state().iff2);
+    assert!(!restored.architectural_state().ei_delay);
     assert_eq!(restored.architectural_state().f, 0x5A);
+}
+
+fn execute_cb_instruction_at_current_pc(cpu: &mut Z80, subopcode: u8) {
+    let first_id = cpu.begin_instruction().unwrap();
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    cpu.complete_m1_tstate(wait(first_id, 0, WaitBoundary::T2Falling, false))
+        .unwrap();
+    cpu.complete_m1_tstate(opcode(first_id, 0xCB)).unwrap();
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+    let second_id = first_id + 1;
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    cpu.complete_m1_tstate(wait(second_id, 0, WaitBoundary::T2Falling, false))
+        .unwrap();
+    cpu.complete_m1_tstate(opcode(second_id, subopcode)).unwrap();
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InstructionBoundary { opcode: subopcode }
+    );
+    assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(subopcode));
+}
+
+#[test]
+fn ei_delay_is_consumed_after_a_prefixed_instruction() {
+    let mut cpu = Z80::new_with_architectural_state(
+        Z80Registers::default(),
+        Z80ArchitecturalState::synthetic_zeroed(),
+    );
+
+    execute_m1_instruction_at_current_pc(&mut cpu, 0xFB);
+    assert!(cpu.architectural_state().ei_delay);
+    execute_cb_instruction_at_current_pc(&mut cpu, 0x00);
+    assert!(!cpu.architectural_state().ei_delay);
 }
 
 #[test]
