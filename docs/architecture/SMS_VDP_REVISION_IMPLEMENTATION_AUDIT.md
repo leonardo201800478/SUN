@@ -7,11 +7,11 @@
 
 ## 1. Resultado executivo
 
-O crate atual é explicitamente um core de estado SMS1 / 315-5124. Não existe identidade de part number/revisão dentro de SmsVdp, SmsVdpInitialState ou SmsVdpSnapshotV1. Portanto, a instância não consegue declarar qual VDP está modelando e o snapshot não consegue impedir restauração cruzada entre variantes.
+Na base auditada (`f2fdde33`), o crate era explicitamente SMS1 / 315-5124 e não possuía identidade de part number/revisão em SmsVdp, SmsVdpInitialState ou SmsVdpSnapshotV1. A PR #2014 adiciona VdpPartNumber explícito e SmsVdpSnapshotV2 com restore atômico por identidade; está Ready for Review e ainda não integrada à main. O 315-5246 continua fail-closed.
 
 O renderer é deliberadamente SMS1 e 192 linhas. Já existem tipos genéricos DisplayHeight (192/224/240) e VdpRegion (NTSC/PAL), e a função pura de VCounter contém tabelas para alturas estendidas, mas isso não constitui suporte do VDP 315-5246: a função não recebe part number e o renderer bloqueia alturas diferentes de 192.
 
-**Conclusão:** não basta liberar DisplayHeight::Lines224/Lines240. A próxima mudança funcional deve primeiro introduzir identidade explícita do VDP e contratos de variante, depois implementar capacidades não temporais e somente depois estudar boundaries temporais. Nenhuma dessas mudanças foi feita nesta PR.
+**Conclusão:** não basta liberar DisplayHeight::Lines224/Lines240. A identidade/snapshot foi endereçada na PR #2014 (pendente de review/integração). A próxima mudança funcional deve implementar e testar capacidades não temporais por part number; boundaries temporais continuam posteriores e dependentes de evidência.
 
 ## 2. Fatos observados no código
 
