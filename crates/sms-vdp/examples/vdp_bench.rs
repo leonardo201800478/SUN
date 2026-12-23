@@ -174,7 +174,7 @@ fn make_vdp() -> SmsVdp {
     }
 
     SmsVdp::new(SmsVdpInitialState {
-            part_number: sun_sms_vdp::VdpPartNumber::Sms3155124,
+        part_number: sun_sms_vdp::VdpPartNumber::Sms3155124,
         registers,
         vram,
         cram,
