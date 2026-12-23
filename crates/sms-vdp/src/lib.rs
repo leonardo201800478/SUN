@@ -1342,11 +1342,12 @@ mod tests {
 mod sprite_status_observation_tests {
     use super::{
         CRAM_BYTES, REGISTER_COUNT, STATUS_KNOWN_MASK, SmsVdp, SmsVdpInitialState, VRAM_BYTES,
-        VdpComposedScanline,
+        VdpComposedScanline, VdpPartNumber,
     };
 
     fn vdp() -> SmsVdp {
         SmsVdp::new(SmsVdpInitialState {
+            part_number: VdpPartNumber::Sms3155124,
             registers: [0; REGISTER_COUNT],
             vram: Box::new([0; VRAM_BYTES]),
             cram: [0; CRAM_BYTES],
