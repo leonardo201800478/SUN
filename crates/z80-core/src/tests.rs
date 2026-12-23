@@ -10,9 +10,9 @@ use sun_bus_core::{
     TransactionDescriptor, TransactionKey, WaitBoundary, WaitSource,
 };
 use sun_device_contracts::{
-    DeviceIdentity, DeviceRevision, EvidenceClass as DeviceEvidenceClass,
-    IoCommitAuthorization, IoCommitAuthorizationSelector, IoCommitRuntimeIdentity, IoDirection,
-    IoOperationId, IoReadAuthorization, IoReadAuthorizationSelector, IoReadDriveDisposition,
+    DeviceIdentity, DeviceRevision, EvidenceClass as DeviceEvidenceClass, IoCommitAuthorization,
+    IoCommitAuthorizationSelector, IoCommitRuntimeIdentity, IoDirection, IoOperationId,
+    IoReadAuthorization, IoReadAuthorizationSelector, IoReadDriveDisposition,
     IoReadEffectDisposition, IoReadOperationContract, IoReadSampleBoundary, PortMatch,
     ProfileIdentity, SoftwareDeviceModelIdentity, TestEvidence,
 };
@@ -137,10 +137,9 @@ fn memory_io(transaction_id: u64, data: u8) -> Z80TStateInput {
 }
 
 fn memory_for_key(transaction_key: TransactionKey, data: u8) -> Z80TStateInput {
-    let mut ledger = PendingBusTransaction::new(
-        TransactionDescriptor::memory_read(transaction_key, 0).unwrap(),
-    )
-    .unwrap();
+    let mut ledger =
+        PendingBusTransaction::new(TransactionDescriptor::memory_read(transaction_key, 0).unwrap())
+            .unwrap();
     ledger.begin().unwrap();
     let sample = ledger
         .sample(transaction_key, 0, BusBoundary::MemoryReadT3, data as u64)
@@ -296,11 +295,7 @@ fn execute_single_m1_immediate_alu_instruction(cpu: &mut Z80, opcode_byte: u8, o
     assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
 }
 
-fn io_read_authorization(
-    owner_id: u64,
-    generation: u64,
-    port_address: u16,
-) -> IoReadAuthorization {
+fn io_read_authorization(owner_id: u64, generation: u64, port_address: u16) -> IoReadAuthorization {
     IoReadAuthorization::test_fixture(
         IoReadAuthorizationSelector::new(
             ProfileIdentity::new("sms1-z80-read-test", 1, 1).unwrap(),
@@ -2622,9 +2617,7 @@ fn jp_hl_loads_pc_from_hl_in_one_m1_without_changing_flags() {
 #[test]
 fn djnz_decrements_b_preserves_flags_and_uses_documented_m_cycle_timing() {
     for original_b in [0x00_u8, 0x01, 0x02, 0xFF] {
-        for (instruction_address, displacement) in
-            [(0x1000_u16, 0xFE_u8), (0xFFFE_u16, 0x02_u8)]
-        {
+        for (instruction_address, displacement) in [(0x1000_u16, 0xFE_u8), (0xFFFE_u16, 0x02_u8)] {
             let initial_flags = 0xD7;
             let initial = Z80Registers {
                 pc: instruction_address,
@@ -2710,21 +2703,15 @@ fn djnz_decrements_b_preserves_flags_and_uses_documented_m_cycle_timing() {
             let after_m2_t1 = cpu.snapshot();
             assert_eq!(Z80::restore(after_m2_t1).unwrap().snapshot(), after_m2_t1);
             cpu = Z80::restore(after_m2_t1).unwrap();
-            cpu.complete_memory_read_tstate(wait(
-                operand_id,
-                0,
-                WaitBoundary::T2Falling,
-                false,
-            ))
-            .unwrap();
+            cpu.complete_memory_read_tstate(wait(operand_id, 0, WaitBoundary::T2Falling, false))
+                .unwrap();
             elapsed_tstates += 1;
             cpu.complete_memory_read_tstate(memory(operand_id, displacement))
                 .unwrap();
             elapsed_tstates += 1;
 
             let sequential_pc = instruction_address.wrapping_add(2);
-            let expected_target =
-                sequential_pc.wrapping_add((displacement as i8) as i16 as u16);
+            let expected_target = sequential_pc.wrapping_add((displacement as i8) as i16 as u16);
             let taken = decremented_b != 0;
             if taken {
                 for phase in [
@@ -2864,8 +2851,7 @@ fn jr_cc_uses_z_and_c_flags_with_taken_and_not_taken_timing_and_restore() {
         for displacement in [0x02_u8, 0xFE_u8] {
             let instruction_address = 0xFFFE_u16;
             let sequential_pc = instruction_address.wrapping_add(2);
-            let expected_target =
-                sequential_pc.wrapping_add((displacement as i8) as i16 as u16);
+            let expected_target = sequential_pc.wrapping_add((displacement as i8) as i16 as u16);
             let mut cpu = Z80::new_with_architectural_state(
                 Z80Registers {
                     pc: instruction_address,
@@ -2904,13 +2890,8 @@ fn jr_cc_uses_z_and_c_flags_with_taken_and_not_taken_timing_and_restore() {
             cpu.complete_memory_read_tstate(Z80TStateInput::default())
                 .unwrap();
             elapsed_tstates += 1;
-            cpu.complete_memory_read_tstate(wait(
-                operand_id,
-                0,
-                WaitBoundary::T2Falling,
-                false,
-            ))
-            .unwrap();
+            cpu.complete_memory_read_tstate(wait(operand_id, 0, WaitBoundary::T2Falling, false))
+                .unwrap();
             elapsed_tstates += 1;
             let mut malformed = cpu.snapshot();
             malformed.architectural_state.f ^= 0x40;
@@ -3401,13 +3382,7 @@ fn ld_indirect_hl_register_writes_selected_byte_and_restores() {
             .unwrap();
         tstates += 1;
         restored
-            .complete_memory_write_tstate(write_wait(
-                write_id,
-                initial.hl,
-                expected_data,
-                0,
-                false,
-            ))
+            .complete_memory_write_tstate(write_wait(write_id, initial.hl, expected_data, 0, false))
             .unwrap();
         tstates += 1;
         let Z80Action::MemoryWrite(write_t3) = restored.next_action().unwrap() else {
@@ -3693,15 +3668,13 @@ fn add_hl_register_pairs_take_eleven_tstates_update_flags_and_resume_snapshots()
             assert_eq!(resumed.snapshot(), uninterrupted.snapshot());
             if index == 0 {
                 let mut invalid = snapshot;
-                let Z80ExecutionSnapshot::InternalTState(ref mut state) = invalid.execution
-                else {
+                let Z80ExecutionSnapshot::InternalTState(ref mut state) = invalid.execution else {
                     panic!("expected ADD HL internal snapshot");
                 };
                 state.result ^= 1;
                 assert_eq!(Z80::restore(invalid), Err(Z80Error::InvalidSnapshot));
                 let mut invalid_source = snapshot;
-                let Z80ExecutionSnapshot::InternalTState(ref mut state) =
-                    invalid_source.execution
+                let Z80ExecutionSnapshot::InternalTState(ref mut state) = invalid_source.execution
                 else {
                     panic!("expected ADD HL internal snapshot");
                 };
@@ -4946,24 +4919,14 @@ fn pop_high_read_wait_is_resumable_without_repeating_sp_increment() {
     };
     cpu.complete_memory_read_tstate(Z80TStateInput::default())
         .unwrap();
-    cpu.complete_memory_read_tstate(wait(
-        high.transaction_id,
-        0,
-        WaitBoundary::T2Falling,
-        true,
-    ))
-    .unwrap();
+    cpu.complete_memory_read_tstate(wait(high.transaction_id, 0, WaitBoundary::T2Falling, true))
+        .unwrap();
     let waiting = cpu.snapshot();
     assert_eq!(Z80::restore(waiting).unwrap().snapshot(), waiting);
     cpu = Z80::restore(waiting).unwrap();
     assert_eq!(cpu.registers().sp, 0xCFFF);
-    cpu.complete_memory_read_tstate(wait(
-        high.transaction_id,
-        1,
-        WaitBoundary::TwFalling,
-        false,
-    ))
-    .unwrap();
+    cpu.complete_memory_read_tstate(wait(high.transaction_id, 1, WaitBoundary::TwFalling, false))
+        .unwrap();
     cpu.complete_memory_read_tstate(memory(high.transaction_id, 0x12))
         .unwrap();
     assert_eq!(cpu.registers().sp, 0xD000);
@@ -5869,26 +5832,16 @@ fn inc_dec_hl_use_three_mcycles_and_eleven_tstates() {
         cpu.complete_memory_write_tstate(Z80TStateInput::default())
             .unwrap();
         t_states += 1;
-        cpu.complete_memory_write_tstate(write_wait(
-            write_id,
-            address,
-            expected_data,
-            0,
-            false,
-        ))
-        .unwrap();
+        cpu.complete_memory_write_tstate(write_wait(write_id, address, expected_data, 0, false))
+            .unwrap();
         t_states += 1;
 
         let Z80Action::MemoryWrite(write_t3) = cpu.next_action().unwrap() else {
             panic!("expected INC/DEC (HL) memory-write T3");
         };
         assert!(write_t3.commit_boundary);
-        cpu.complete_memory_write_tstate(memory_write_receipt(
-            write_id,
-            address,
-            expected_data,
-        ))
-        .unwrap();
+        cpu.complete_memory_write_tstate(memory_write_receipt(write_id, address, expected_data))
+            .unwrap();
         t_states += 1;
 
         assert_eq!(t_states, 11);
@@ -6133,12 +6086,7 @@ fn absolute_data_transfer_requests_round_trip_snapshots() {
                 assert_eq!((pins.address, pins.data), (0xC000, 0x56));
                 let snapshot = cpu.snapshot();
                 assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
-                complete_memory_write_cycle(
-                    &mut cpu,
-                    pins.transaction_id,
-                    pins.address,
-                    pins.data,
-                );
+                complete_memory_write_cycle(&mut cpu, pins.transaction_id, pins.address, pins.data);
                 assert_eq!(cpu.registers().hl, 0x1234);
                 assert_eq!(cpu.registers().a, 0x56);
             }
