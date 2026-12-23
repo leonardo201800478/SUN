@@ -7082,7 +7082,6 @@ fn cb_unsupported_subopcodes_fault_explicitly_after_second_m1() {
     }
 }
 
-
 fn execute_m1_instruction_at_current_pc(cpu: &mut Z80, opcode_byte: u8) {
     let id = cpu.begin_instruction().unwrap();
     cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
@@ -7106,7 +7105,11 @@ fn di_clears_both_interrupt_flip_flops_and_ei_delay_without_changing_flags() {
     architectural_state.f = 0xA5;
     architectural_state.interrupt_mode = Z80InterruptMode::Mode2;
     let mut cpu = Z80::new_with_architectural_state(
-        Z80Registers { pc: 0x4100, r: 0x80, ..Z80Registers::default() },
+        Z80Registers {
+            pc: 0x4100,
+            r: 0x80,
+            ..Z80Registers::default()
+        },
         architectural_state,
     );
 
@@ -7120,14 +7123,20 @@ fn di_clears_both_interrupt_flip_flops_and_ei_delay_without_changing_flags() {
         cpu.complete_m1_tstate(input).unwrap();
     }
 
-    assert_eq!(cpu.next_action().unwrap(), Z80Action::InstructionBoundary { opcode: 0xF3 });
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InstructionBoundary { opcode: 0xF3 }
+    );
     assert_eq!(cpu.registers().pc, 0x4101);
     assert_eq!(cpu.registers().r, 0x81);
     assert!(!cpu.architectural_state().iff1);
     assert!(!cpu.architectural_state().iff2);
     assert!(!cpu.architectural_state().ei_delay);
     assert_eq!(cpu.architectural_state().f, 0xA5);
-    assert_eq!(cpu.architectural_state().interrupt_mode, Z80InterruptMode::Mode2);
+    assert_eq!(
+        cpu.architectural_state().interrupt_mode,
+        Z80InterruptMode::Mode2
+    );
     assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0xF3));
 }
 
@@ -7136,7 +7145,10 @@ fn ei_sets_both_interrupt_flip_flops_and_preserves_one_instruction_inhibit() {
     let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
     architectural_state.f = 0x5A;
     let mut cpu = Z80::new_with_architectural_state(
-        Z80Registers { pc: 0x4200, ..Z80Registers::default() },
+        Z80Registers {
+            pc: 0x4200,
+            ..Z80Registers::default()
+        },
         architectural_state,
     );
 
@@ -7199,9 +7211,9 @@ fn consecutive_ei_instructions_restart_the_one_instruction_inhibit() {
     );
 
     execute_m1_instruction_at_current_pc(&mut cpu, 0xFB);
-    assert_eq!(cpu.architectural_state().ei_delay, true);
+    assert!(cpu.architectural_state().ei_delay);
     execute_m1_instruction_at_current_pc(&mut cpu, 0xFB);
     assert_eq!(cpu.architectural_state().ei_delay, true);
     execute_m1_instruction_at_current_pc(&mut cpu, 0x00);
-    assert_eq!(cpu.architectural_state().ei_delay, false);
+    assert!(!cpu.architectural_state().ei_delay);
 }
