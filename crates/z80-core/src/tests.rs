@@ -6593,6 +6593,180 @@ fn cb_rotate_shift_register_matrix_updates_result_and_flags() {
 }
 
 #[test]
+fn cb2_bit_register_matrix_updates_documented_flags_and_preserves_unknown_xy() {
+    let register_fields = [0_u8, 1, 2, 3, 4, 5, 7];
+    let flag_inputs = [0x00_u8, 0x01, 0x28, 0x29, 0xC4, 0xE5];
+
+    for register_field in register_fields {
+        let register = Z80Register8::from_opcode_field(register_field).unwrap();
+        for bit in 0_u8..8 {
+            for bit_set in [false, true] {
+                let value = if bit_set { 1_u8 << bit } else { 0 };
+                let subopcode = 0x40 | (bit << 3) | register_field;
+                for flags_before in flag_inputs {
+                    let mut registers = Z80Registers {
+                        pc: 0x4000,
+                        r: 0x80,
+                        ..Z80Registers::default()
+                    };
+                    registers.write_register8(register, value);
+                    let mut cpu = Z80::new_with_architectural_state(
+                        registers,
+                        Z80ArchitecturalState {
+                            f: flags_before,
+                            ..Z80ArchitecturalState::synthetic_zeroed()
+                        },
+                    );
+
+                    execute_cb_register_instruction(&mut cpu, subopcode);
+
+                    let mut expected_flags = (flags_before & 0x29) | 0x10;
+                    if !bit_set {
+                        expected_flags |= 0x44;
+                    }
+                    if bit == 7 && bit_set {
+                        expected_flags |= 0x80;
+                    }
+                    assert_eq!(
+                        cpu.registers().read_register8(register),
+                        value,
+                        "BIT {bit}, register_field={register_field}, value={value:02X}"
+                    );
+                    assert_eq!(
+                        cpu.architectural_state().f,
+                        expected_flags,
+                        "BIT {bit}, register_field={register_field}, value={value:02X}, F={flags_before:02X}"
+                    );
+                    assert_eq!(cpu.registers().pc, 0x4002);
+                    assert_eq!(cpu.registers().r, 0x82);
+                    assert_eq!(
+                        cpu.next_action().unwrap(),
+                        Z80Action::InstructionBoundary { opcode: subopcode }
+                    );
+                    assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(subopcode));
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn cb2_reset_set_register_matrix_updates_values_and_preserves_all_flags() {
+    let register_fields = [0_u8, 1, 2, 3, 4, 5, 7];
+    let values = [0x00_u8, 0xFF, 0xA5, 0x5A];
+    let flag_inputs = [0x00_u8, 0x29, 0xD7, 0xFF];
+
+    for register_field in register_fields {
+        let register = Z80Register8::from_opcode_field(register_field).unwrap();
+        for bit in 0_u8..8 {
+            for value in values {
+                for flags_before in flag_inputs {
+                    for (base, expected_value) in [
+                        (0x80_u8, value & !(1_u8 << bit)),
+                        (0xC0_u8, value | (1_u8 << bit)),
+                    ] {
+                        let subopcode = base | (bit << 3) | register_field;
+                        let mut registers = Z80Registers {
+                            pc: 0x4000,
+                            r: 0x80,
+                            ..Z80Registers::default()
+                        };
+                        registers.write_register8(register, value);
+                        let mut cpu = Z80::new_with_architectural_state(
+                            registers,
+                            Z80ArchitecturalState {
+                                f: flags_before,
+                                ..Z80ArchitecturalState::synthetic_zeroed()
+                            },
+                        );
+
+                        execute_cb_register_instruction(&mut cpu, subopcode);
+
+                        assert_eq!(
+                            cpu.registers().read_register8(register),
+                            expected_value,
+                            "CB {subopcode:02X}, register_field={register_field}, value={value:02X}"
+                        );
+                        assert_eq!(
+                            cpu.architectural_state().f,
+                            flags_before,
+                            "CB {subopcode:02X} must preserve all flags"
+                        );
+                        assert_eq!(cpu.registers().pc, 0x4002);
+                        assert_eq!(
+                            cpu.next_action().unwrap(),
+                            Z80Action::InstructionBoundary { opcode: subopcode }
+                        );
+                        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(subopcode));
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn cb2_all_168_bit_res_set_register_encodings_complete_on_second_m1() {
+    for subopcode in 0x40_u8..=0xFF {
+        if subopcode & 0x07 == 0x06 {
+            continue;
+        }
+        let mut cpu = Z80::new_with_architectural_state(
+            Z80Registers {
+                pc: 0x4000,
+                a: 0x81,
+                bc: 0x4201,
+                de: 0x8402,
+                hl: 0x1803,
+                ..Z80Registers::default()
+            },
+            Z80ArchitecturalState::synthetic_zeroed(),
+        );
+        execute_cb_register_instruction(&mut cpu, subopcode);
+        assert_eq!(cpu.registers().pc, 0x4002, "CB {subopcode:02X}");
+        assert_eq!(
+            cpu.next_action().unwrap(),
+            Z80Action::InstructionBoundary { opcode: subopcode },
+            "CB {subopcode:02X}"
+        );
+        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(subopcode));
+    }
+}
+
+#[test]
+fn cb2_hl_indirect_and_sll_forms_remain_unsupported() {
+    for subopcode in [0x30_u8, 0x36, 0x46, 0x86, 0xC6] {
+        let mut cpu = Z80::new_with_architectural_state(
+            Z80Registers {
+                pc: 0x4000,
+                hl: 0x9000,
+                ..Z80Registers::default()
+            },
+            Z80ArchitecturalState::synthetic_zeroed(),
+        );
+        let first_m1_id = cpu.begin_instruction().unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_m1_tstate(wait(first_m1_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
+        cpu.complete_m1_tstate(opcode(first_m1_id, 0xCB)).unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+        let Z80Action::M1(second_t1) = cpu.next_action().unwrap() else {
+            panic!("CB prefix must start a second M1 fetch");
+        };
+        let second_m1_id = second_t1.transaction_id;
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_m1_tstate(wait(second_m1_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
+        cpu.complete_m1_tstate(opcode(second_m1_id, subopcode)).unwrap();
+        assert!(matches!(
+            cpu.complete_m1_tstate(Z80TStateInput::default()),
+            Err(Z80Error::UnsupportedOpcode { opcode, .. }) if opcode == subopcode
+        ));
+    }
+}
+
+#[test]
 fn cb_completed_boundary_snapshot_preserves_prefix_provenance() {
     let mut cpu = Z80::new_with_architectural_state(
         super::Z80Registers {
