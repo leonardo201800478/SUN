@@ -858,7 +858,7 @@ impl SmsMachine {
                     io_write: None,
                 }
             }
-            Z80Action::InternalTState { .. } => StepActionPlan {
+            Z80Action::InternalTState { .. } | Z80Action::NmiInternalTState { .. } => StepActionPlan {
                 transaction_id: None,
                 wait_required: false,
                 sample_value: None,
