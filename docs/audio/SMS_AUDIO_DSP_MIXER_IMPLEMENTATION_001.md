@@ -48,6 +48,21 @@ Unit tests cover exact timeline alignment, mismatched rates/origins/lengths, exp
 - Startup history is zero-padded. The caller must provide a coefficient bank designed and reviewed for the exact source/destination ratio and desired response; the primitive alone does not prove anti-alias performance.
 - Tests cover fractional phase, chunk invariance, short-buffer rejection, non-finite input atomicity and invalid coefficient rejection.
 
+
+## Configurable post-chip analog conditioning
+
+The crate now includes `AnalogStageConfig` and `SmsAnalogStage`:
+
+- Optional first-order high-pass and low-pass stages use caller-selected cutoff frequencies and a declared sample rate.
+- Optional rational soft saturation uses the bounded transfer `x / (1 + |x| / knee)`; it is a generic deterministic curve, not a transistor model.
+- Filter state is copyable and can be reset explicitly.
+- `process_into` performs a preflight pass and commits neither state nor output if an input/output is non-finite or the output length is wrong.
+- No allocation, lock, host callback, or virtual-clock access is performed.
+
+The proposed 35 Hz high-pass, 7.5/14 kHz low-pass, unipolar PSG table and transistor behavior remain unverified hypotheses. The implementation deliberately provides no built-in board profile or default coefficients. It does not claim to model a measured SMS1/SMS2 motherboard.
+
+Tests now cover parameter validation, DC rejection of a constant input, low-pass impulse decay, bounded soft saturation, chunk invariance, and atomic failure behavior.
+
 ## Current production boundary
 
 The resampler is now a reusable deterministic primitive, not yet a configured SMS PCM path. The following remain open:
