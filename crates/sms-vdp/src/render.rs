@@ -826,7 +826,6 @@ mod tests {
             return output;
         }
 
-        let left_column_blank = r0 & 0x20 != 0;
         let horizontal_scroll = if r0 & 0x40 != 0 && scanline < 16 {
             0
         } else {
@@ -836,8 +835,7 @@ mod tests {
             u16::from(vdp.registers[2] & super::SMS1_MODE4_NAME_TABLE_BASE_MASK) << 10;
 
         let fine_scroll_leading_pixels = usize::from(horizontal_scroll & 0x07);
-        let fine_scroll_leading_palette_base = if !left_column_blank
-            && fine_scroll_leading_pixels != 0
+        let fine_scroll_leading_palette_base = if fine_scroll_leading_pixels != 0
         {
             let selector_row = (scanline + u16::from(latched_vertical_scroll & 0x07) + 7) & 0x07;
             let raw_selector_address = 0x2000 + selector_row * 4 + 1;
@@ -854,10 +852,7 @@ mod tests {
         };
 
         for x in 0..VDP_SCANLINE_WIDTH {
-            if left_column_blank && x < 8 {
-                continue;
-            }
-            if !left_column_blank && x < fine_scroll_leading_pixels {
+            if x < fine_scroll_leading_pixels {
                 output.palette_indices[x] = fine_scroll_leading_palette_base;
                 output.backdrop[x] = false;
                 continue;
