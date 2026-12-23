@@ -36,17 +36,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let weak_window = window.as_weak();
         window
             .window()
-            .set_rendering_notifier(move |state, graphics_api| {
-                if let (
+            .set_rendering_notifier(move |state, graphics_api| match (state, graphics_api) {
+                (
                     slint::RenderingState::RenderingSetup,
                     slint::GraphicsAPI::WGPU30 { device, queue, .. },
-                ) = (state, graphics_api)
-                {
+                ) => {
                     presenter.borrow_mut().initialize(device, queue);
                     if let Some(window) = weak_window.upgrade() {
                         window.set_graphics_backend("WGPU 30 / Vulkan".into());
                     }
                 }
+                (slint::RenderingState::RenderingTeardown, _) => {
+                    if let Some(window) = weak_window.upgrade() {
+                        presenter.borrow_mut().reset(&window);
+                    } else {
+                        presenter.borrow_mut().reset_without_window();
+                    }
+                }
+                _ => {}
             })?;
     }
 
