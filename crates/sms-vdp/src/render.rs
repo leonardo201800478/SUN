@@ -15,7 +15,9 @@ pub use frame_rgb::{
 use super::{DisplayHeight, SmsVdp, VRAM_ADDRESS_MASK, VdpMode4Selection, mode4_selection};
 
 mod sprites;
-pub use sprites::{SpriteLimitMode, VdpComposedScanline, VdpSpriteScanline, compose_mode4_scanline};
+pub use sprites::{
+    SpriteLimitMode, VdpComposedScanline, VdpSpriteScanline, compose_mode4_scanline,
+};
 
 pub const VDP_SCANLINE_WIDTH: usize = 256;
 const SMS1_MODE4_NAME_TABLE_BASE_MASK: u8 = 0x0E;
@@ -167,8 +169,7 @@ impl SmsVdp {
         let pattern_mask_low_planes = (u16::from(self.registers[3]) << 6) | 0x003F;
         let pattern_mask_high_planes = (u16::from(self.registers[4] & 0x07) << 11) | 0x07FF;
         let fine_scroll_leading_pixels = u16::from(horizontal_scroll & 0x07);
-        let fine_scroll_leading_palette_base = if fine_scroll_leading_pixels != 0
-        {
+        let fine_scroll_leading_palette_base = if fine_scroll_leading_pixels != 0 {
             // SMS1 selects BG color 0 for the leading fine-scroll pixels
             // from plane 1, pixel 4 of tile $100. The source row includes
             // the low three bits of the latched vertical scroll.
