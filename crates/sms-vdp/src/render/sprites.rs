@@ -542,7 +542,7 @@ mod tests {
                     &mut state,
                     sprite_index,
                     0xFF,
-                    10 + sprite_index * 16,
+                    10 + (sprite_index as u8) * 16,
                     0,
                 );
             }
