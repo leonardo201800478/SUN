@@ -10197,8 +10197,7 @@ mod tests {
                         0x1F => ((accumulator >> 1) | (carry_in << 7), accumulator & 0x01),
                         _ => unreachable!(),
                     };
-                    let expected_flags =
-                        (flags & 0xC4) | (expected_a & 0x28) | expected_carry;
+                    let expected_flags = (flags & 0xC4) | (expected_a & 0x28) | expected_carry;
                     let mut cpu = Z80::new_with_architectural_state(
                         Z80Registers {
                             a: accumulator,
