@@ -321,7 +321,6 @@ mod tests {
     const NAME_TABLE_BASE: usize = 0x3800;
 
     fn initial_state() -> SmsVdpInitialState {
-            part_number: crate::VdpPartNumber::Sms3155124,
         let mut registers = [0; 11];
         registers[0] = 0x06; // Mode 4 enable plus the documented R0 bit-1 setting.
         registers[1] = 0x40; // Display enabled; 192-line mode.
@@ -331,6 +330,7 @@ mod tests {
         registers[7] = 0x03;
 
         SmsVdpInitialState {
+            part_number: crate::VdpPartNumber::Sms3155124,
             registers,
             vram: Box::new([0; VRAM_BYTES]),
             cram: [0; 32],
