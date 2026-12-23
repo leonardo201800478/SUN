@@ -1214,3 +1214,8 @@ VDP SMS:
 Áudio/host:
 - A integração de tipos digitais PSG→DSP está em #2017.
 - CPAL/SDL3 continuam no host I/O, fora da GUI e sem autoridade de ciclos; a branch #1985 requer reconciliação com o HEAD atual antes de nova validação.
+
+
+## Atualização Z80 — ED ADC/SBC HL,rr (2026-12-23)
+
+A fatia ED ADC/SBC HL,rr foi isolada em PR própria, empilhada sobre CB-2. O core representa sete T-states internos T5–T11 após os dois M1; HL e F só são publicados no T11. F3/F5 permanecem UNKNOWN e são preservados. RETI e DI/EI não fazem parte desta entrega. A integração causal VDP→CHRONOS→Z80 continua posterior à estabilização das famílias de instruções e dos contratos de barramento.
