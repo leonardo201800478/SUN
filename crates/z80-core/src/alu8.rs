@@ -149,36 +149,7 @@ pub(crate) fn increment(value: u8, previous_flags: u8) -> (u8, u8) {
         previous_flags,
         value & 0x0F == 0x0F,
         value == 0x7F,
-         #[test]
-    fn daa_adjusts_documented_bcd_addition_and_preserves_unknown_xy() {
-        // ZiLOG UM008011-0816 p.174: 15 + 27 -> binary 3C -> packed BCD 42.
-        let (a, flags) = decimal_adjust(0x3C, 0x38); // H=1, N=0, C=0, X/Y=1
-        assert_eq!(a, 0x42);
-        assert_eq!(flags, 0x3C); // H=1, even parity, X/Y retained
-    }
-
-    #[test]
-    fn daa_adjusts_bcd_subtraction_without_changing_n_or_c() {
-        let (a, flags) = decimal_adjust(0x1B, 0x3A); // H=1, N=1, C=0, X/Y=1
-        assert_eq!(a, 0x15);
-        assert_eq!(flags, 0x2A); // N retained; H cleared by bit-4 transition
-    }
-
-    #[test]
-    fn daa_addition_sets_decimal_carry_when_upper_adjustment_is_required() {
-        let (a, flags) = decimal_adjust(0x9A, 0x00);
-        assert_eq!(a, 0x00);
-        assert_eq!(flags, 0x55); // Z, H, even parity and C
-    }
-
-    #[test]
-    fn daa_subtraction_preserves_carry_and_subtract_flag() {
-        let (a, flags) = decimal_adjust(0xFF, 0x3B); // H/N/C and X/Y
-        assert_eq!(a, 0x99);
-        assert_eq!(flags, 0xAF); // S, P/V, N, C and X/Y; H cleared
-    }
-
-   false,
+        false,
         false,
     ) | (previous_flags & FLAG_C);
     (result, flags)
@@ -234,6 +205,35 @@ fn parity_even(value: u8) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn daa_adjusts_documented_bcd_addition_and_preserves_unknown_xy() {
+        // ZiLOG UM008011-0816 p.174: 15 + 27 -> binary 3C -> packed BCD 42.
+        let (a, flags) = decimal_adjust(0x3C, 0x38); // H=1, N=0, C=0, X/Y=1
+        assert_eq!(a, 0x42);
+        assert_eq!(flags, 0x3C); // H=1, even parity, X/Y retained
+    }
+
+    #[test]
+    fn daa_adjusts_bcd_subtraction_without_changing_n_or_c() {
+        let (a, flags) = decimal_adjust(0x1B, 0x3A); // H=1, N=1, C=0, X/Y=1
+        assert_eq!(a, 0x15);
+        assert_eq!(flags, 0x2A); // N retained; H cleared by bit-4 transition
+    }
+
+    #[test]
+    fn daa_addition_sets_decimal_carry_when_upper_adjustment_is_required() {
+        let (a, flags) = decimal_adjust(0x9A, 0x00);
+        assert_eq!(a, 0x00);
+        assert_eq!(flags, 0x55); // Z, H, even parity and C
+    }
+
+    #[test]
+    fn daa_subtraction_preserves_carry_and_subtract_flag() {
+        let (a, flags) = decimal_adjust(0xFF, 0x3B); // H/N/C and X/Y
+        assert_eq!(a, 0x99);
+        assert_eq!(flags, 0xAF); // S, P/V, N, C and X/Y; H cleared
+    }
 
     #[test]
     fn add_sets_signed_overflow_and_half_carry_without_carry() {
