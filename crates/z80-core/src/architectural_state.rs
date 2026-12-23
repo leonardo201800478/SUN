@@ -6,9 +6,10 @@
 //! The deterministic defaults are synthetic fixture values, not a claim about
 //! physical Z80 or SMS power-on/reset contents.
 
-/// Version 15 adds prefix provenance to completed ED/CB instruction boundaries.
-/// Versions 1 through 14 are rejected; no migration is defined.
-pub const Z80_SNAPSHOT_VERSION: u16 = 15;
+/// Version 16 adds resumable LD SP,HL internal-T-state snapshots.
+/// Version 15 added prefix provenance to completed ED/CB boundaries.
+/// Versions 1 through 15 are rejected; no migration is defined.
+pub const Z80_SNAPSHOT_VERSION: u16 = 16;
 
 /// The three documented Z80 interrupt modes.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
