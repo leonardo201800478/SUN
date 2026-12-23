@@ -46,11 +46,11 @@ classes:
 | Tabela | Implemented | Unsupported | OtherError | Total |
 |---|---:|---:|---:|---:|
 | Base (1 byte) | 212 | 44 | 0 | 256 |
-| ED (2º byte) | 12 | 244 | 0 | 256 |
+| ED (2º byte) | 20 | 236 | 0 | 256 |
 | CB (2º byte) | 217 | 39 | 0 | 256 |
 
-ED implementado: `41 44 45 46 49 51 56 59 5E 61 69 79`
-(NEG, RETN, IM 0/1/2 e OUT (C),r).
+ED implementado: `41 42 44 45 46 49 4A 51 52 56 59 5A 5E 61 62 69 6A 72 79 7A`
+(ADC/SBC HL,rr, NEG, RETN, IM 0/1/2 e OUT (C),r).
 
 CB implementado: 217 subopcodes — 49 rotações/shifts de CB-1 e 168 formas
 BIT/RES/SET de CB-2, sempre com registrador B,C,D,E,H,L,A. Permanecem 39
@@ -238,3 +238,14 @@ PR #2005 também acrescenta EX DE,HL e LD SP,HL; o fixture de cobertura foi ampl
 - Tests cover all 168 register encodings, all bit positions, varied flag inputs, preservation of UNKNOWN flags, and explicit rejection of HL-indirect/SLL forms.
 
 **Evidence:** ZiLOG UM008011-0816, *BIT b,r* p.243 (8 T-states; S and P/V unknown; Z/H/N/C behavior), *SET b,r* p.251 and *RES b,m* p.259 (flags unaffected): https://www.zilog.com/docs/z80/um0080.pdf
+
+
+## 11. ED — ADC/SBC HL,rr
+
+**Status:** oito formas ED (ADC HL,BC/DE/HL/SP e SBC HL,BC/DE/HL/SP) implementadas na PR seguinte à CB-2, com commit de HL e F somente ao final da sequência interna.
+
+- O segundo M1 completa em T8; sete T-states internos T5–T11 levam o total a 15T.
+- O par fonte é amostrado na fronteira do segundo M1; HL e F não são publicados parcialmente durante os T-states internos.
+- S/Z/H/PV/N/C são calculados para o resultado de 16 bits; F3/F5 permanecem UNKNOWN e são preservados.
+- Snapshots dos estados internos são validados por opcode, par, fonte, resultado, flags e fase; restore round-trip coberto nos sete estados.
+- Evidência: ZiLOG UM008011-0816, ADC HL,ss p.190 e SBC HL,ss p.192; ambos indicam 4 M-cycles e 15 T-states (4,4,4,3), e documentam S/Z/H/PV/N/C. F3/F5 não são especificados nessas descrições e permanecem UNKNOWN. Fonte: https://www.zilog.com/docs/z80/um0080.pdf.
