@@ -1312,7 +1312,8 @@ impl Z80 {
             | Execution::RetCcTakenPreRead(_) => {
                 return Err(Z80Error::InstructionAlreadyActive);
             }
-            Execution::InstructionBoundary { .. } => {
+            Execution::InstructionBoundary { .. }
+            | Execution::PrefixedInstructionBoundary { .. } => {
                 return Err(Z80Error::InstructionBoundaryPending);
             }
             Execution::Fault { .. } => return Err(Z80Error::NoInstructionActive),
