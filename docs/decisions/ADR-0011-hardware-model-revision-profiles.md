@@ -20,7 +20,7 @@ O SMS V2 já possui `SmsSoftwareProfile`, que representa um alvo de software, e 
 5. O Z80 permanecerá um único core compartilhado. Diferenças de papel (SMS CPU principal; Mega Drive CPU auxiliar) serão resolvidas na composição/adapter/barramento, não em forks do core.
 6. Especializações de componentes só serão introduzidas quando uma diferença comportamental sustentada por evidência exigir.
 7. O contrato SMS de nove dimensões permanece SMS-específico. Uma futura abstração comum não poderá reduzir requisitos de admissão nem mudar o significado de seus campos.
-8. SMS1/315-5124 permanece a baseline atual. SMS2/315-5246 precisa de inventário e testes discriminantes próprios; não herda automaticamente timings ou comportamento SMS1.
+8. A baseline atual do VDP visa o part number 315-5124 (comumente chamado SMS1 VDP). O 315-5246 (comumente SMS2 VDP) exige inventário e testes discriminantes próprios; não herda automaticamente comportamento do 315-5124. Esses rótulos identificam famílias de VDP, não modelos comerciais infalíveis: há exceções documentadas à associação usual entre part number e console Model 1/2. A identificação física deve usar o part number observado/documentado, nunca a carcaça.
 9. Variantes TecToy e PAL-M não serão inferidas pelo nome comercial; placa, componentes, clocks e encoder precisam de evidência específica. UNKNOWN permanece explícito.
 10. Mega Drive Model 1/2 e revisões VA entram primeiro como pesquisa documental. Não fixar mapeamento simplista de modelo para YM2612/YM3438 ou ASIC sem identificar placa e part numbers.
 11. Mega Drive só avança para implementação após estabilização da fatia SMS.
@@ -31,5 +31,6 @@ O SMS V2 já possui `SmsSoftwareProfile`, que representa um alvo de software, e 
 - A matriz normativa e o plano incremental ficam em `docs/architecture/HARDWARE_PROFILE_AND_REVISION_MATRIX.md`.
 - A primeira produção será inventário/evidência SMS, não expansão prematura de suporte.
 - A estrutura de tipos existente será auditada antes de qualquer refatoração ou criação de crate.
-- O VDP SMS2, PAL-M e Mega Drive permanecem explicitamente não validados até evidência e testes aplicáveis.
+- O VDP 315-5246, PAL-M e Mega Drive permanecem explicitamente não validados até evidência e testes aplicáveis.
+- As diferenças documentais conhecidas entre 315-5124 e 315-5246, e os casos ainda UNKNOWN, estão em docs/architecture/SMS2_VDP_DIFFERENTIAL_PLAN.md.
 - Nenhum gate é promovido por esta ADR.
