@@ -11,8 +11,7 @@ use crate::MainWindow;
 
 const SMS_FRAME_WIDTH: u32 = 256;
 const SMS_FRAME_HEIGHT: u32 = 192;
-const SMS_FRAME_RGBA_BYTES: usize =
-    SMS_FRAME_WIDTH as usize * SMS_FRAME_HEIGHT as usize * 4;
+const SMS_FRAME_RGBA_BYTES: usize = SMS_FRAME_WIDTH as usize * SMS_FRAME_HEIGHT as usize * 4;
 
 #[derive(Default)]
 pub struct WgpuFramePresenter {
@@ -75,18 +74,18 @@ impl WgpuFramePresenter {
         let mut offset = 0;
         for scanline in frame.scanlines() {
             for pixel in &scanline.pixels {
-                self.rgba_scratch[offset..offset + 4]
-                    .copy_from_slice(&[pixel.red, pixel.green, pixel.blue, 0xFF]);
+                self.rgba_scratch[offset..offset + 4].copy_from_slice(&[
+                    pixel.red,
+                    pixel.green,
+                    pixel.blue,
+                    0xFF,
+                ]);
                 offset += 4;
             }
         }
 
-        let rgba = Rgba8Frame::new(
-            SMS_FRAME_WIDTH,
-            SMS_FRAME_HEIGHT,
-            &self.rgba_scratch,
-        )
-        .map_err(|error| error.to_string())?;
+        let rgba = Rgba8Frame::new(SMS_FRAME_WIDTH, SMS_FRAME_HEIGHT, &self.rgba_scratch)
+            .map_err(|error| error.to_string())?;
         self.output
             .as_mut()
             .ok_or_else(|| "Slint WGPU renderer has not initialized".to_owned())?
