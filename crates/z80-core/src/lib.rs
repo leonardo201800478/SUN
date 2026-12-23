@@ -1786,7 +1786,7 @@ impl Z80 {
 
                 if opcode == 0x07 || opcode == 0x0F || opcode == 0x17 || opcode == 0x1F {
                     // RLCA/RRCA/RLA/RRA (4T): C = bit que sai; H=N=0; S/Z/PV inalterados;
-                    // F3/F5 preservados verbatim (UNKNOWN, politica do projeto).
+                    // F3/F5 recebem os bits 5 e 3 do valor A resultante.
                     let carry_in = self.architectural_state.f & 0x01;
                     let a = self.registers.a;
                     let (new_a, new_carry) = match opcode {
@@ -10157,7 +10157,7 @@ mod tests {
 
     #[test]
     fn accumulator_rotates_update_carry_and_copy_result_53_flags() {
-        // RLCA 0x07: C=A7, A rotaciona; H=N=0; S/Z/PV/F3/F5 preservados.
+        // RLCA 0x07: C=A7, A rotaciona; H=N=0; S/Z/PV preservados; F3/F5 vêm do A resultante.
         let mut cpu = Z80::new_with_architectural_state(
             Z80Registers {
                 a: 0x81,
