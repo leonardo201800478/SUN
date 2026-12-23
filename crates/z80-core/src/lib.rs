@@ -9899,7 +9899,9 @@ mod tests {
 
     #[test]
     fn architectural_extension_survives_active_m1_snapshot_restore() {
-        let architectural_state = architectural_state_fixture();
+        let mut architectural_state = architectural_state_fixture();
+        // Keep the NMI edge inactive; this test covers ordinary M1 snapshot restore.
+        architectural_state.interrupt_lines.nmi_edge_pending = false;
         let mut cpu = Z80::new_with_identity_and_architectural_state(
             Z80Registers {
                 pc: 0x4567,
@@ -9922,7 +9924,9 @@ mod tests {
 
     #[test]
     fn architectural_extension_survives_mid_wait_restore_with_identical_continuation() {
-        let architectural_state = architectural_state_fixture();
+        let mut architectural_state = architectural_state_fixture();
+        // Keep the NMI edge inactive; this test covers ordinary M1 wait continuation.
+        architectural_state.interrupt_lines.nmi_edge_pending = false;
         let mut uninterrupted = Z80::new_with_identity_and_architectural_state(
             Z80Registers {
                 pc: 0x4567,
