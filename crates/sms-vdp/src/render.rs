@@ -602,17 +602,15 @@ mod tests {
     }
 
     #[test]
-    fn sms1_mode4_invalid_text_combination_remains_blocked() {
+    fn sms1_mode4_r1_m1_bit_does_not_select_invalid_text_mode() {
         let mut state = initial_state();
         state.registers[0] = 0x06;
-        state.registers[1] = 0x50; // Display enabled; R1 bit 4 selects invalid text mode.
+        state.registers[1] = 0x50; // Display enabled; SMS1 ignores the TMS mode selector bits.
         let vdp = SmsVdp::new(state).unwrap();
 
-        assert_eq!(
-            vdp.render_background_scanline(0, DisplayHeight::Lines192, 0),
-            Err(VdpRenderError::BlockUnresolved(
-                VdpRenderBlockReason::InvalidModeCombination
-            ))
+        assert!(
+            vdp.render_background_scanline(0, DisplayHeight::Lines192, 0)
+                .is_ok()
         );
     }
 
