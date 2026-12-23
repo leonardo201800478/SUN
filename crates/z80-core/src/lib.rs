@@ -3728,7 +3728,6 @@ impl Z80 {
                             || self.registers.r != refresh_after_m1
                             || m1_transaction_id.checked_add(1) != Some(write.transaction_id)
                             || m1_transaction_id.checked_add(2) != Some(self.next_transaction_id)
-                            || (is_nmi && self.architectural_state.interrupt_lines.nmi_edge_pending)
                             || (is_nmi && self.architectural_state.iff1)
                         {
                             return Err(Z80Error::InvalidSnapshot);
@@ -3795,7 +3794,6 @@ impl Z80 {
                             || self.registers.r != refresh_after_m1
                             || m1_transaction_id.checked_add(2) != Some(write.transaction_id)
                             || m1_transaction_id.checked_add(3) != Some(self.next_transaction_id)
-                            || (is_nmi && self.architectural_state.interrupt_lines.nmi_edge_pending)
                             || (is_nmi && self.architectural_state.iff1)
                         {
                             return Err(Z80Error::InvalidSnapshot);
@@ -3956,7 +3954,6 @@ impl Z80 {
                 || self.registers.sp != state.original_sp
                 || self.architectural_state.f != state.previous_flags
                 || self.registers.r != state.refresh_after_m1
-                || (state.is_nmi && self.architectural_state.interrupt_lines.nmi_edge_pending)
                 || (state.is_nmi && self.architectural_state.iff1)
             {
                 return Err(Z80Error::InvalidSnapshot);
@@ -4337,7 +4334,6 @@ impl Z80 {
                     M1Purpose::NmiAcknowledge => {
                         state.prefix == M1Prefix::Base
                             && !snapshot.architectural_state.iff1
-                            && !snapshot.architectural_state.interrupt_lines.nmi_edge_pending
                     }
                 };
                 let expected_next_transaction_id = state
@@ -4831,9 +4827,7 @@ impl Z80 {
                             && snapshot.registers.sp == original_sp.wrapping_sub(1)
                             && snapshot.architectural_state.f == previous_flags
                             && snapshot.registers.r == refresh_after_m1
-                            && (!is_nmi
-                                || (!snapshot.architectural_state.iff1
-                                    && !snapshot.architectural_state.interrupt_lines.nmi_edge_pending))
+                            && (!is_nmi || !snapshot.architectural_state.iff1)
                             && m1_transaction_id.checked_add(1) == Some(state.transaction_id)
                             && m1_transaction_id.checked_add(2)
                                 == Some(snapshot.next_transaction_id)
@@ -4872,9 +4866,7 @@ impl Z80 {
                             && snapshot.registers.sp == original_sp.wrapping_sub(2)
                             && snapshot.architectural_state.f == previous_flags
                             && snapshot.registers.r == refresh_after_m1
-                            && (!is_nmi
-                                || (!snapshot.architectural_state.iff1
-                                    && !snapshot.architectural_state.interrupt_lines.nmi_edge_pending))
+                            && (!is_nmi || !snapshot.architectural_state.iff1)
                             && m1_transaction_id.checked_add(2) == Some(state.transaction_id)
                             && m1_transaction_id.checked_add(3)
                                 == Some(snapshot.next_transaction_id)
@@ -5073,8 +5065,6 @@ impl Z80 {
                     || snapshot.registers.sp != state.original_sp
                     || snapshot.architectural_state.f != state.previous_flags
                     || snapshot.registers.r != state.refresh_after_m1
-                    || (state.is_nmi
-                        && snapshot.architectural_state.interrupt_lines.nmi_edge_pending)
                     || (state.is_nmi && snapshot.architectural_state.iff1)
                 {
                     return Err(Z80Error::InvalidSnapshot);
