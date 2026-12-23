@@ -4051,8 +4051,8 @@ dependencies = [
  "rfd",
  "slint",
  "slint-build",
- "sun-sms-runtime",
  "sun-host-wgpu",
+ "sun-sms-runtime",
 ]
 
 [[package]]
