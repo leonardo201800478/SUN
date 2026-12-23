@@ -807,14 +807,25 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
             "prefixo {prefix:#04x} não deve concluir como instrução base"
         );
     }
-    // CB-1 implementado: rotações/shifts documentados em registrador
-    // (grupos 00/08/10/18/20/28/38, campo r != 6). (HL), SLL, BIT/RES/SET e
-    // CB 76 (BIT 6,(HL)) permanece explicitamente não implementado.
+    // CB-1: rotações/shifts documentados em registrador; CB-2:
+    // BIT/RES/SET em registrador. Todas as formas (HL) e SLL permanecem
+    // explicitamente não suportadas (39 subopcodes no total).
     let expected_cb1: Vec<u8> = [0x00u8, 0x08, 0x10, 0x18, 0x20, 0x28, 0x38]
         .iter()
         .flat_map(|base| (0u8..=7).filter(|r| *r != 6).map(move |r| base + r))
         .collect();
-    assert_eq!(cb_implemented, expected_cb1);
+    let expected_cb2: Vec<u8> = [0x40u8, 0x80, 0xC0]
+        .iter()
+        .flat_map(|base| {
+            (0u8..=7).flat_map(move |bit| {
+                (0u8..=7)
+                    .filter(|register| *register != 6)
+                    .map(move |register| base | (bit << 3) | register)
+            })
+        })
+        .collect();
+    let expected_cb: Vec<u8> = expected_cb1.into_iter().chain(expected_cb2).collect();
+    assert_eq!(cb_implemented, expected_cb);
     assert!(
         cb_other.is_empty(),
         "CB other deve ser vazio: {cb_other:02X?}"
