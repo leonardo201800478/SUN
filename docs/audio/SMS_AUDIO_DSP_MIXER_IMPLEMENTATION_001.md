@@ -41,7 +41,7 @@ Unit tests cover exact timeline alignment, mismatched rates/origins/lengths, exp
 ## Rational FIR resampling primitive
 
 - `RationalRate` represents a positive rate as an exact numerator/denominator pair and reduces it without converting timing to floating point.
-- `RationalFirResampler<TAPS, PHASES>` accepts a caller-supplied finite coefficient bank indexed by fractional phase and tap. Tap zero addresses the newest input sample.
+- `RationalFirResampler<TAPS, PHASES>` accepts a caller-supplied finite coefficient bank indexed by fractional delay and tap. Tap zero addresses the newest input sample; phase 0 is aligned to that sample, and increasing phases represent a progressively older fractional position.
 - The persistent state includes the rational output phase, FIR history and history length. It is copyable so a caller can include it in a deterministic snapshot.
 - Output capacity, input finiteness and calculated output finiteness are preflighted before committing state or writing the destination.
 - No coefficients, cutoff, passband gain, stopband attenuation, window, board response or output rate are selected by the crate.
