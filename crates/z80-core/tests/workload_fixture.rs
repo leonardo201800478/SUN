@@ -552,7 +552,7 @@ fn run_one_instruction(cpu: &mut Z80, bus: &mut FixtureBus) -> Result<u8, Z80Err
                 };
                 cpu.complete_io_write_tstate(input)?;
             }
-            Z80Action::InternalTState { .. } => {
+            Z80Action::InternalTState { .. } | Z80Action::NmiInternalTState { .. } => {
                 bus.tstates += 1;
                 cpu.complete_internal_tstate(Z80TStateInput::default())?;
             }
