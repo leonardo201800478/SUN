@@ -433,6 +433,7 @@ mod tests {
             [0; SYSTEM_RAM_BYTES],
         );
         let vdp = SmsVdp::new(SmsVdpInitialState {
+            part_number: sun_sms_vdp::VdpPartNumber::Sms3155124,
             registers: [0x10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             vram: Box::new([0; VRAM_BYTES]),
             cram: [0; CRAM_BYTES],
