@@ -118,6 +118,33 @@ fn pack_readback_rows(
     Ok(())
 }
 
+
+/// Packs RGB8 pixels into tightly packed opaque RGBA8 storage.
+///
+/// The iterator must report its exact length. The output allocation is reused
+/// when its capacity is sufficient. This conversion is a byte-layout adapter;
+/// it does not apply gamma, filtering, scaling, or analogue color correction.
+pub fn pack_rgb8_into<I>(
+    pixels: I,
+    output: &mut Vec<u8>,
+) -> Result<(), VideoOutputError>
+where
+    I: ExactSizeIterator<Item = (u8, u8, u8)>,
+{
+    let required = pixels
+        .len()
+        .checked_mul(BYTES_PER_PIXEL as usize)
+        .ok_or(VideoOutputError::ExtentOverflow)?;
+    output.clear();
+    if output.capacity() < required {
+        output.reserve_exact(required);
+    }
+    for (red, green, blue) in pixels {
+        output.extend_from_slice(&[red, green, blue, u8::MAX]);
+    }
+    Ok(())
+}
+
 /// Owns the WGPU device and an uploadable frame texture.
 ///
 /// readback_rgba8 is a bridge for the current Slint image surface. It is
@@ -295,6 +322,20 @@ impl WgpuVideoOutput {
 #[cfg(test)]
 mod tests {
     use super::{pack_readback_rows, readback_layout, Rgba8Frame, VideoOutputError};
+
+
+    #[test]
+    fn rgb8_packing_reuses_caller_capacity_and_sets_opaque_alpha() {
+        let mut output = Vec::with_capacity(32);
+        pack_rgb8_into([(0x12, 0x34, 0x56), (0xAB, 0xCD, 0xEF)].into_iter(), &mut output)
+            .unwrap();
+
+        assert_eq!(
+            output,
+            [0x12, 0x34, 0x56, 0xFF, 0xAB, 0xCD, 0xEF, 0xFF]
+        );
+        assert_eq!(output.capacity(), 32);
+    }
 
     #[test]
     fn rgba8_frame_requires_non_zero_extent_and_exact_byte_count() {
