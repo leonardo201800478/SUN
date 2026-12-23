@@ -44,3 +44,12 @@ Cada resultado deve registrar, além dos metadados gerais acima:
 9. Escala de domínios e crescimento do conjunto de participantes.
 
 Não misturar resultado de microbenchmark com gameplay, latência de host ou frame pacing. R3 mede custo de mecanismos temporais abstratos e registra o que ainda precisará de integração F6. Nenhuma variante se torna implementação de produção por vencer microbenchmark.
+
+## SMS1 VDP isolated throughput benchmark
+
+The current benchmark is located in `benchmarks/vdp`. It measures indexed
+static-frame composition and RGB8 palette conversion independently. It does
+not measure raster timing, CHRONOS advancement, or gameplay. Sprite metadata
+is included in the composed-frame digest; the older sprite-only path was
+removed because the current VDP API exposes sprite composition through the
+composed scanline renderer rather than a standalone public scanline method.

@@ -1,0 +1,74 @@
+name: SUN V2 SMS1 VDP throughput benchmark
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "benchmarks/vdp/**"
+      - "crates/sms-vdp/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "rust-toolchain"
+      - "rust-toolchain.toml"
+      - ".github/workflows/sun-v2-vdp-benchmarks.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  vdp-throughput:
+    name: SMS1 VDP Release throughput (Windows x64)
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Install pinned Rust toolchain
+        shell: pwsh
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --component clippy --component rustfmt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustup default 1.100.1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Record runner, toolchain and commit
+        shell: pwsh
+        run: |
+          rustc -V
+          cargo -V
+          Get-CimInstance Win32_Processor | Select-Object -First 1 -ExpandProperty Name
+          Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, OSArchitecture
+          git rev-parse HEAD
+      - name: Validate Windows benchmark runner workspace root
+        shell: pwsh
+        run: .\\benchmarks\\vdp\\run_windows_benchmark.ps1 -ValidateOnly
+      - name: Run portable Release benchmark three times
+        shell: pwsh
+        run: |
+          $env:SUN_BENCH_COMMIT = (git rev-parse HEAD).Trim()
+          $env:RUSTC_VERSION = (rustc -V).Trim()
+          for ($run = 1; $run -le 3; $run++) {
+            $output = "vdp-portable-run-$run.txt"
+            cargo run --manifest-path Cargo.toml --release --locked -p sun-vdp-bench --bin vdp-bench 2>&1 | Tee-Object -FilePath $output
+            if ($LASTEXITCODE -ne 0) { throw "Portable VDP benchmark failed on run $run" }
+          }
+      - name: Run native-CPU Release benchmark three times
+        shell: pwsh
+        run: |
+          $env:SUN_BENCH_COMMIT = (git rev-parse HEAD).Trim()
+          $env:RUSTC_VERSION = (rustc -V).Trim()
+          $env:RUSTFLAGS = "-C target-cpu=native"
+          for ($run = 1; $run -le 3; $run++) {
+            $output = "vdp-native-run-$run.txt"
+            cargo run --manifest-path Cargo.toml --release --locked -p sun-vdp-bench --bin vdp-bench 2>&1 | Tee-Object -FilePath $output
+            if ($LASTEXITCODE -ne 0) { throw "Native-CPU VDP benchmark failed on run $run" }
+          }
+      - name: Upload raw benchmark results
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sun-v2-vdp-throughput-${{ github.sha }}
+          path: vdp-*-run-*.txt
+          if-no-files-found: error
+          retention-days: 30
