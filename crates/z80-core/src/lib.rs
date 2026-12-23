@@ -9824,6 +9824,12 @@ mod tests {
             cpu.snapshot().next_transaction_id,
             snapshot_before.next_transaction_id
         );
+        assert_eq!(cpu.architectural_state().iff1, snapshot_before.architectural_state.iff1);
+        assert_eq!(cpu.architectural_state().iff2, snapshot_before.architectural_state.iff2);
+        assert_eq!(
+            cpu.architectural_state().ei_delay,
+            snapshot_before.architectural_state.ei_delay
+        );
 
         // A held NMI level does not retrigger; INT remains level-sensitive.
         cpu.set_interrupt_lines(true, true);
@@ -9851,7 +9857,8 @@ mod tests {
         assert_eq!(restored.snapshot(), snapshot);
         assert_eq!(restored.architectural_state(), cpu.architectural_state());
 
-        // A later assertion is a new edge, but the one-bit hardware latch remains set.
+        // After release, a later assertion satisfies the inactive-to-active edge condition.
+        // The one-bit hardware latch remains set until a future NMI acceptance consumes it.
         cpu.set_interrupt_lines(false, true);
         assert!(cpu.architectural_state().interrupt_lines.nmi_edge_pending);
     }
