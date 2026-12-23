@@ -3,7 +3,7 @@ use super::{
     MemoryWritePhase, MemoryWritePurpose, MemoryWriteSnapshot, RelativeJumpSnapshot,
     RstPreWriteSnapshot, Z80, Z80_SNAPSHOT_VERSION, Z80Action, Z80AlternateRegisters,
     Z80ArchitecturalState, Z80Error, Z80ExecutionSnapshot, Z80InterruptLines, Z80InterruptMode,
-    Z80Register8, Z80Registers, Z80TStateInput, register_transfer_fields,
+    Z80Register8, Z80RegisterPair, Z80Registers, Z80TStateInput, register_transfer_fields,
 };
 use std::cell::Cell;
 use sun_bus_core::{
@@ -1907,6 +1907,130 @@ fn ed_im_modes_select_mode_and_preserve_other_architectural_state() {
             Err(Z80Error::InvalidSnapshot)
         );
         assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(subopcode));
+    }
+}
+
+#[test]
+fn ed_adc_sbc_hl_register_pairs_use_seven_internal_tstates_and_restore() {
+    let cases = [
+        (0x4A_u8, 0x7FFF_u16, 0x0000_u16, 0x29_u8, 0x8000, 0xBC),
+        (0x5A, 0xFFFF, 0x0000, 0x01, 0x0000, 0x51),
+        (0x6A, 0x4000, 0x0000, 0x00, 0x8000, 0x84),
+        (0x7A, 0x0FFF, 0x0000, 0x01, 0x1000, 0x10),
+        (0x42, 0x8000, 0x7FFF, 0x29, 0x0000, 0x7E),
+        (0x52, 0x0000, 0x0001, 0x01, 0xFFFE, 0x93),
+        (0x62, 0x4000, 0x0000, 0x00, 0x0000, 0x42),
+        (0x72, 0x1000, 0x0001, 0x00, 0x0FFF, 0x12),
+    ];
+
+    for (opcode_byte, lhs, rhs, initial_flags, expected_result, expected_flags) in cases {
+        let pair = match opcode_byte {
+            0x4A | 0x42 => Z80RegisterPair::BC,
+            0x5A | 0x52 => Z80RegisterPair::DE,
+            0x6A | 0x62 => Z80RegisterPair::HL,
+            0x7A | 0x72 => Z80RegisterPair::SP,
+            _ => unreachable!(),
+        };
+        let registers = Z80Registers {
+            pc: 0x4000,
+            r: 0x80,
+            hl: lhs,
+            bc: if pair == Z80RegisterPair::BC {
+                rhs
+            } else {
+                0x1234
+            },
+            de: if pair == Z80RegisterPair::DE {
+                rhs
+            } else {
+                0x2345
+            },
+            sp: if pair == Z80RegisterPair::SP {
+                rhs
+            } else {
+                0x3456
+            },
+            ..Z80Registers::default()
+        };
+        let mut cpu = Z80::new_with_architectural_state(
+            registers,
+            Z80ArchitecturalState {
+                f: initial_flags,
+                ..Z80ArchitecturalState::synthetic_zeroed()
+            },
+        );
+
+        let first_m1 = cpu.begin_instruction().unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_m1_tstate(wait(first_m1, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
+        cpu.complete_m1_tstate(opcode(first_m1, 0xED)).unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+        let Z80Action::M1(second_t1) = cpu.next_action().unwrap() else {
+            panic!("ED prefix must request its second M1");
+        };
+        let second_m1 = second_t1.transaction_id;
+        assert_eq!(second_m1, first_m1 + 1);
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_m1_tstate(wait(second_m1, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
+        cpu.complete_m1_tstate(opcode(second_m1, opcode_byte))
+            .unwrap();
+        let pending_m1 = cpu.snapshot();
+        assert_eq!(Z80::restore(pending_m1).unwrap().snapshot(), pending_m1);
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+        // Expected arithmetic/flags are independent fixed vectors, not the production helper.
+        let mut elapsed_tstates = 8;
+        for phase in [
+            InternalTStatePhase::T5,
+            InternalTStatePhase::T6,
+            InternalTStatePhase::T7,
+            InternalTStatePhase::T8,
+            InternalTStatePhase::T9,
+            InternalTStatePhase::T10,
+            InternalTStatePhase::T11,
+        ] {
+            assert_eq!(
+                cpu.next_action().unwrap(),
+                Z80Action::InternalTState {
+                    opcode: opcode_byte,
+                    phase,
+                }
+            );
+            let before = cpu.snapshot();
+            assert_eq!(Z80::restore(before).unwrap().snapshot(), before);
+            cpu.complete_internal_tstate(Z80TStateInput::default())
+                .unwrap();
+            elapsed_tstates += 1;
+            if phase != InternalTStatePhase::T11 {
+                assert_eq!(cpu.registers().hl, lhs, "HL commits only on final T-state");
+                assert_eq!(
+                    cpu.architectural_state().f,
+                    initial_flags,
+                    "F commits only on final T-state"
+                );
+            }
+        }
+        assert_eq!(elapsed_tstates, 15);
+        assert_eq!(cpu.registers().hl, expected_result, "ED {opcode_byte:02X}");
+        assert_eq!(
+            cpu.architectural_state().f,
+            expected_flags,
+            "ED {opcode_byte:02X}"
+        );
+        assert_eq!(cpu.registers().pc, 0x4002);
+        assert_eq!(cpu.registers().r, 0x82);
+        assert_eq!(
+            cpu.next_action().unwrap(),
+            Z80Action::InstructionBoundary {
+                opcode: opcode_byte
+            }
+        );
+        let boundary = cpu.snapshot();
+        assert_eq!(Z80::restore(boundary).unwrap().snapshot(), boundary);
+        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
     }
 }
 
