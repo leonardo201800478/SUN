@@ -12,6 +12,7 @@ pub(crate) enum VdpMode4Selection {
     NotMode4,
     Mode4(DisplayHeight),
     InvalidTextMode,
+    Unresolved,
 }
 
 /// Decode the Mode 4 selection for an explicit VDP part number.
@@ -39,6 +40,9 @@ pub(crate) fn mode4_selection(part_number: VdpPartNumber, r0: u8, r1: u8) -> Vdp
     let m2 = r1 & 0x08 != 0;
 
     if !m1 {
+        if part_number == VdpPartNumber::Sms3155124 && !m3 {
+            return VdpMode4Selection::Unresolved;
+        }
         return match part_number {
             VdpPartNumber::Sms3155246 if m2 && m3 => {
                 VdpMode4Selection::Mode4(DisplayHeight::Lines240)
@@ -74,7 +78,7 @@ mod tests {
             (
                 0x04,
                 0x00,
-                VdpMode4Selection::Mode4(DisplayHeight::Lines192),
+                VdpMode4Selection::Unresolved,
                 VdpMode4Selection::Mode4(DisplayHeight::Lines192),
             ),
             (
@@ -86,7 +90,7 @@ mod tests {
             (
                 0x04,
                 0x08,
-                VdpMode4Selection::Mode4(DisplayHeight::Lines192),
+                VdpMode4Selection::Unresolved,
                 VdpMode4Selection::Mode4(DisplayHeight::Lines192),
             ),
             (
