@@ -6215,6 +6215,63 @@ fn cpl_preserves_unknown_flag_bits() {
 }
 
 #[test]
+fn daa_completes_on_one_m1_and_preserves_unrelated_cpu_state() {
+    let architectural_state = Z80ArchitecturalState {
+        f: 0x38,
+        iff1: true,
+        iff2: true,
+        interrupt_lines: Z80InterruptLines {
+            int_level: true,
+            nmi_level: false,
+            nmi_edge_pending: false,
+        },
+        wz: None,
+        q: None,
+        q_previous: None,
+        ..Z80ArchitecturalState::synthetic_zeroed()
+    };
+    let mut cpu = Z80::new_with_architectural_state(
+        Z80Registers {
+            pc: 0x0000,
+            r: 0x00,
+            a: 0x3C,
+            bc: 0x1234,
+            de: 0x5678,
+            hl: 0x9ABC,
+            sp: 0xDFF0,
+            ..Z80Registers::default()
+        },
+        architectural_state,
+    );
+
+    execute_single_m1_register_instruction(&mut cpu, 0x27);
+
+    assert_eq!(cpu.registers().a, 0x42);
+    assert_eq!(cpu.architectural_state().f, 0x3C);
+    assert_eq!(cpu.registers().pc, 0x0001);
+    assert_eq!(cpu.registers().r, 0x01);
+    assert_eq!(cpu.registers().bc, 0x1234);
+    assert_eq!(cpu.registers().de, 0x5678);
+    assert_eq!(cpu.registers().hl, 0x9ABC);
+    assert_eq!(cpu.registers().sp, 0xDFF0);
+    assert!(cpu.architectural_state().iff1);
+    assert!(cpu.architectural_state().iff2);
+    assert_eq!(
+        cpu.architectural_state().interrupt_lines,
+        Z80InterruptLines {
+            int_level: true,
+            nmi_level: false,
+            nmi_edge_pending: false,
+        }
+    );
+    assert_eq!(cpu.architectural_state().wz, None);
+    assert_eq!(cpu.architectural_state().q, None);
+    assert_eq!(cpu.architectural_state().q_previous, None);
+    let boundary = cpu.snapshot();
+    assert_eq!(Z80::restore(boundary).unwrap().snapshot(), boundary);
+}
+
+#[test]
 fn cpl_complements_a_and_sets_h_and_n_preserving_szpv() {
     let mut cpu = Z80::new_with_architectural_state(
         Z80Registers {
