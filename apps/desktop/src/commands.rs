@@ -73,8 +73,14 @@ mod tests {
             CommandId::parse("session.step-frame"),
             Some(CommandId::StepFrame)
         );
-        assert_eq!(CommandId::parse("video.crop-left.on"), Some(CommandId::SetCropLeftColumn(true)));
-        assert_eq!(CommandId::parse("video.sprite-limit.off"), Some(CommandId::SetSpriteLimitEnabled(false)));
+        assert_eq!(
+            CommandId::parse("video.crop-left.on"),
+            Some(CommandId::SetCropLeftColumn(true))
+        );
+        assert_eq!(
+            CommandId::parse("video.sprite-limit.off"),
+            Some(CommandId::SetSpriteLimitEnabled(false))
+        );
         assert_eq!(CommandId::parse("system.sg1000"), None);
         assert_eq!(CommandId::parse("unknown"), None);
     }
