@@ -5,7 +5,7 @@ mod commands;
 mod input;
 mod media;
 mod preferences;
-mod video_presenter;
+pub mod video_presenter;
 
 use std::{cell::RefCell, path::Path, rc::Rc};
 
