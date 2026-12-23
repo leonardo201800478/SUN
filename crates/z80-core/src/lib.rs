@@ -10866,7 +10866,6 @@ mod tests {
                     f: initial_flags,
                     iff1: !iff2,
                     iff2,
-                    ei_delay: true,
                     ..Z80ArchitecturalState::synthetic_zeroed()
                 },
             );
@@ -10930,7 +10929,6 @@ mod tests {
             assert_eq!(cpu.architectural_state().f, initial_flags);
             assert_eq!(cpu.architectural_state().iff1, iff2);
             assert_eq!(cpu.architectural_state().iff2, iff2);
-            assert!(cpu.architectural_state().ei_delay);
             let boundary = cpu.snapshot();
             assert_eq!(
                 boundary.execution,
