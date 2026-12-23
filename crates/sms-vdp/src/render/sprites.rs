@@ -5,7 +5,7 @@
 //! status-signal methods at its chosen scanline boundary.
 
 use super::{VdpBackgroundScanline, VdpRenderBlockReason, VdpRenderError};
-use crate::{mode4_selection, DisplayHeight, SmsVdp, VdpMode4Selection, VRAM_ADDRESS_MASK};
+use crate::{DisplayHeight, SmsVdp, VdpMode4Selection, VRAM_ADDRESS_MASK, mode4_selection};
 
 const SAT_BASE_MASK: u8 = 0x7E;
 const SAT_XY_TABLE_OFFSET: u16 = 0x80;
