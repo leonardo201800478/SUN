@@ -6,9 +6,9 @@
 //! The deterministic defaults are synthetic fixture values, not a claim about
 //! physical Z80 or SMS power-on/reset contents.
 
-/// Version 14 adds optional WZ/MEMPTR and Q/previous-Q state carriers.
-/// Versions 1 through 13 are rejected; no migration is defined.
-pub const Z80_SNAPSHOT_VERSION: u16 = 14;
+/// Version 15 adds prefix provenance to completed ED instruction boundaries.
+/// Versions 1 through 14 are rejected; no migration is defined.
+pub const Z80_SNAPSHOT_VERSION: u16 = 15;
 
 /// The three documented Z80 interrupt modes.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
