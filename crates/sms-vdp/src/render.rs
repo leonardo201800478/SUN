@@ -52,6 +52,7 @@ const SMS1_PLANAR_ROW_LUT: [[u64; 256]; 4] = build_planar_row_lut();
 pub enum VdpRenderBlockReason {
     Mode4NotEnabled,
     UnsupportedDisplayHeight,
+    Mode4M3ClearUnresolved,
     InvalidModeCombination,
     Sms1HorizontalSpriteZoomSelectionUnresolved,
 }
@@ -123,7 +124,12 @@ impl SmsVdp {
         let r0 = self.registers[0];
         let r1 = self.registers[1];
         match mode4_selection(self.part_number, r0, r1) {
-            VdpMode4Selection::Mode4(DisplayHeight::Lines192) => {}
+            VdpMode4Selection::Mode4(DisplayHeight::Lines192) if r0 & 0x02 != 0 => {}
+            VdpMode4Selection::Mode4(DisplayHeight::Lines192) => {
+                return Err(VdpRenderError::BlockUnresolved(
+                    VdpRenderBlockReason::Mode4M3ClearUnresolved,
+                ));
+            }
             VdpMode4Selection::Mode4(_) => {
                 return Err(VdpRenderError::BlockUnresolved(
                     VdpRenderBlockReason::UnsupportedDisplayHeight,
@@ -676,7 +682,7 @@ mod tests {
     }
 
     #[test]
-    fn sms1_mode4_accepts_all_tms_mode_selector_combinations_as_192_lines() {
+    fn sms1_renderer_requires_m3_and_rejects_invalid_text_mode() {
         for r0_selector in [0x00, 0x02] {
             for r1_selector in [0x00, 0x08, 0x10, 0x18] {
                 let mut state = initial_state();
@@ -684,26 +690,27 @@ mod tests {
                 state.registers[1] = 0x40 | r1_selector;
                 let vdp = SmsVdp::new(state).unwrap();
 
-                assert!(
-                    vdp.render_background_scanline(0, DisplayHeight::Lines192, 0)
-                        .is_ok(),
-                    "SMS1 must remain in 192-line Mode 4 for R0 selector={r0_selector:#04x}, R1 selector={r1_selector:#04x}"
+                let expected = if r1_selector & 0x10 != 0 {
+                    Err(VdpRenderError::BlockUnresolved(
+                        VdpRenderBlockReason::InvalidModeCombination,
+                    ))
+                } else if r0_selector & 0x02 == 0 {
+                    Err(VdpRenderError::BlockUnresolved(
+                        VdpRenderBlockReason::Mode4M3ClearUnresolved,
+                    ))
+                } else {
+                    Ok(())
+                };
+                let actual = vdp
+                    .render_background_scanline(0, DisplayHeight::Lines192, 0)
+                    .map(|_| ());
+
+                assert_eq!(
+                    actual, expected,
+                    "SMS1 R0 selector={r0_selector:#04x}, R1 selector={r1_selector:#04x}"
                 );
             }
         }
-    }
-
-    #[test]
-    fn sms1_mode4_r1_m1_bit_does_not_select_invalid_text_mode() {
-        let mut state = initial_state();
-        state.registers[0] = 0x06;
-        state.registers[1] = 0x50; // Display enabled; SMS1 ignores the TMS mode selector bits.
-        let vdp = SmsVdp::new(state).unwrap();
-
-        assert!(
-            vdp.render_background_scanline(0, DisplayHeight::Lines192, 0)
-                .is_ok()
-        );
     }
 
     #[test]
