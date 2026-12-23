@@ -4,7 +4,6 @@
 //! run the VDP, or advance CHRONOS. Call `present_rgba8` only on the Slint UI
 //! thread after a complete frame has been produced by the runtime.
 
-use slint::ComponentHandle;
 use sun_host_wgpu::{Rgba8Frame, WgpuVideoOutput};
 
 use crate::MainWindow;
