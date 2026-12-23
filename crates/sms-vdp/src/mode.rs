@@ -47,9 +47,7 @@ pub(crate) fn mode4_selection(part_number: VdpPartNumber, r0: u8, r1: u8) -> Vdp
     }
 
     match (m1, m3) {
-        (false, false) | (true, true) => {
-            VdpMode4Selection::Mode4(DisplayHeight::Lines192)
-        }
+        (false, false) | (true, true) => VdpMode4Selection::Mode4(DisplayHeight::Lines192),
         (true, false) => VdpMode4Selection::Mode4(DisplayHeight::Lines224),
         (false, true) => VdpMode4Selection::Mode4(DisplayHeight::Lines240),
     }
