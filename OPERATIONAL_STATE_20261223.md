@@ -1,7 +1,7 @@
 # SUN V2 — Estado operacional (23/12/2026)
 
-**Main HEAD:** `0ad92f71d75a326ddfdf1b676d04e8bb62f30b47`  
-**Estado de PRs:** nenhuma PR aberta; produção integrada sequencialmente, sem PRs empilhadas.  
+**Main HEAD:** `0ad92f71d75a326ddfdf1b676d04e8bb62f30b47`
+**Estado de PRs:** nenhuma PR aberta; produção integrada sequencialmente, sem PRs empilhadas.
 **Governança:** execução serial; CHRONOS é a única autoridade temporal; GUI não emula nem avança ciclos; preservar `BlockUnresolved` e UNKNOWNs; não inferir microtiming; ROM/BIOS não são versionadas.
 
 ## 1. Integrações recentes
