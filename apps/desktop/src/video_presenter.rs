@@ -175,11 +175,13 @@ mod tests {
         let full = sms_presentation_pixels(&pixels, false);
         let cropped = sms_presentation_pixels(&pixels, true);
 
-        assert_eq!(full.len(), 256);
+        assert_eq!(full.len(), SMS_FRAME_WIDTH_USIZE);
         assert_eq!(full[0], 0);
-        assert_eq!(cropped.len(), 248);
+        assert_eq!(full.as_ptr(), pixels.as_ptr());
+        assert_eq!(cropped.len(), SMS_FRAME_WIDTH_USIZE - 8);
         assert_eq!(cropped[0], 8);
-        assert_eq!(cropped[247], 255);
+        assert_eq!(cropped[SMS_FRAME_WIDTH_USIZE - 9], 255);
+        assert_eq!(cropped.as_ptr(), pixels[8..].as_ptr());
         assert_eq!(pixels[0], 0);
         assert_eq!(pixels[8], 8);
     }
