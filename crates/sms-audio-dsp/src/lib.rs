@@ -1176,4 +1176,111 @@ mod tests {
         assert_eq!(result, Err(MixError::NonFiniteOutput { index: 0 }));
         assert_eq!(output, [7.0]);
     }
+
+    #[test]
+    fn analog_stage_validates_explicit_configuration() {
+        assert_eq!(
+            AnalogStageConfig::new(0, None, None, None),
+            Err(AnalogStageError::InvalidSampleRate)
+        );
+        assert_eq!(
+            AnalogStageConfig::new(48_000, Some(24_000.0), None, None),
+            Err(AnalogStageError::InvalidHighPassCutoff)
+        );
+        assert_eq!(
+            AnalogStageConfig::new(48_000, None, Some(f32::NAN), None),
+            Err(AnalogStageError::InvalidLowPassCutoff)
+        );
+        assert_eq!(
+            AnalogStageConfig::new(48_000, None, None, Some(0.0)),
+            Err(AnalogStageError::InvalidSoftClipKnee)
+        );
+    }
+
+    #[test]
+    fn analog_stage_dc_blocker_rejects_constant_offset_over_time() {
+        let config = AnalogStageConfig::new(48_000, Some(35.0), None, None).unwrap();
+        let mut stage = SmsAnalogStage::new(config);
+        let mut last = 1.0;
+        for _ in 0..4096 {
+            last = stage.process_sample(0.5).unwrap();
+        }
+        assert!(last.abs() < 0.0001, "remaining DC: {last}");
+    }
+
+    #[test]
+    fn analog_stage_low_pass_has_expected_first_order_impulse_shape() {
+        let config = AnalogStageConfig::new(48_000, None, Some(7_500.0), None).unwrap();
+        let mut stage = SmsAnalogStage::new(config);
+        let mut output = [0.0; 3];
+        stage.process_into(&[1.0, 0.0, 0.0], &mut output).unwrap();
+
+        assert!(output[0] > output[1]);
+        assert!(output[1] > output[2]);
+        assert!(output[2] > 0.0);
+    }
+
+    #[test]
+    fn analog_stage_soft_clip_is_bounded_and_preserves_small_signal_slope() {
+        let config = AnalogStageConfig::new(48_000, None, None, Some(1.0)).unwrap();
+        let mut stage = SmsAnalogStage::new(config);
+        let small = stage.process_sample(0.001).unwrap();
+        let large = stage.process_sample(10.0).unwrap();
+
+        assert!((small - 0.001).abs() < 0.00001);
+        assert!(large > 0.0 && large < 1.0);
+    }
+
+    #[test]
+    fn analog_stage_is_chunk_invariant() {
+        let config = AnalogStageConfig::new(48_000, Some(35.0), Some(7_500.0), Some(0.9))
+            .unwrap();
+        let mut whole = SmsAnalogStage::new(config);
+        let mut chunked = SmsAnalogStage::new(config);
+        let input = [0.2, 0.4, -0.1, 0.7, 0.0, -0.5];
+        let mut whole_output = [0.0; 6];
+        let mut chunked_output = [0.0; 6];
+
+        whole.process_into(&input, &mut whole_output).unwrap();
+        chunked
+            .process_into(&input[..2], &mut chunked_output[..2])
+            .unwrap();
+        chunked
+            .process_into(&input[2..], &mut chunked_output[2..])
+            .unwrap();
+
+        assert_eq!(chunked_output, whole_output);
+        assert_eq!(chunked, whole);
+    }
+
+    #[test]
+    fn analog_stage_rejects_non_finite_input_atomically() {
+        let config = AnalogStageConfig::new(48_000, Some(35.0), Some(7_500.0), None).unwrap();
+        let mut stage = SmsAnalogStage::new(config);
+        let before = stage;
+        let mut output = [8.0, 9.0];
+
+        assert_eq!(
+            stage.process_into(&[0.25, f32::NAN], &mut output),
+            Err(AnalogStageError::NonFiniteInput { index: 1 })
+        );
+        assert_eq!(stage, before);
+        assert_eq!(output, [8.0, 9.0]);
+    }
+
+    #[test]
+    fn analog_stage_rejects_wrong_output_length_without_mutation() {
+        let config = AnalogStageConfig::new(48_000, Some(35.0), None, None).unwrap();
+        let mut stage = SmsAnalogStage::new(config);
+        let before = stage;
+        let mut output = [8.0];
+
+        assert_eq!(
+            stage.process_into(&[0.25, 0.5], &mut output),
+            Err(AnalogStageError::OutputLengthMismatch)
+        );
+        assert_eq!(stage, before);
+        assert_eq!(output, [8.0]);
+    }
+
 }
