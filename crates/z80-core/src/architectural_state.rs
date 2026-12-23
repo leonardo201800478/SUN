@@ -6,11 +6,12 @@
 //! The deterministic defaults are synthetic fixture values, not a claim about
 //! physical Z80 or SMS power-on/reset contents.
 
-/// Version 17 adds prefix-aware resumable RETN stack-read snapshots.
+/// Version 18 adds resumable NMI acknowledge and stack-entry snapshots.
+/// Version 17 added prefix-aware resumable RETN stack-read snapshots.
 /// Version 16 added resumable LD SP,HL internal-T-state snapshots.
 /// Version 15 added prefix provenance to completed ED/CB boundaries.
-/// Versions 1 through 16 are rejected; no migration is defined.
-pub const Z80_SNAPSHOT_VERSION: u16 = 17;
+/// Versions 1 through 17 are rejected; no migration is defined.
+pub const Z80_SNAPSHOT_VERSION: u16 = 18;
 
 /// The three documented Z80 interrupt modes.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
