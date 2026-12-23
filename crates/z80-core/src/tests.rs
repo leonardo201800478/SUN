@@ -7091,7 +7091,9 @@ fn execute_m1_instruction_at_current_pc(cpu: &mut Z80, opcode_byte: u8) {
     cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
     assert_eq!(
         cpu.next_action().unwrap(),
-        Z80Action::InstructionBoundary { opcode: opcode_byte }
+        Z80Action::InstructionBoundary {
+            opcode: opcode_byte
+        }
     );
     assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
 }
@@ -7181,7 +7183,8 @@ fn execute_cb_instruction_at_current_pc(cpu: &mut Z80, subopcode: u8) {
     cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
     cpu.complete_m1_tstate(wait(second_id, 0, WaitBoundary::T2Falling, false))
         .unwrap();
-    cpu.complete_m1_tstate(opcode(second_id, subopcode)).unwrap();
+    cpu.complete_m1_tstate(opcode(second_id, subopcode))
+        .unwrap();
     cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
     assert_eq!(
         cpu.next_action().unwrap(),
