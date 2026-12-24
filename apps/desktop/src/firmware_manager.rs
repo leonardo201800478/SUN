@@ -95,27 +95,27 @@ pub fn format_scan_report(entries: &[SmsFirmwareScanEntry]) -> String {
             SmsFirmwareScanStatus::UnsupportedSize => unsupported += 1,
             SmsFirmwareScanStatus::ReadError(_) => errors += 1,
         }
-        if let Some(id) = entry.firmware_id {
-            if let Some(firmware) = catalog.descriptor(id) {
-                let digest = entry
-                    .sha256
-                    .map(|value| {
-                        value
-                            .iter()
-                            .take(4)
-                            .map(|byte| format!("{byte:02X}"))
-                            .collect::<String>()
-                    })
-                    .unwrap_or_else(|| "--------".to_owned());
-                lines.push(format!(
-                    "{} · {} · {} bytes · SHA-256 {}… · {:?}",
-                    firmware.name,
-                    entry.path.display(),
-                    entry.size_bytes,
-                    digest,
-                    entry.status
-                ));
-            }
+        if let Some(id) = entry.firmware_id
+            && let Some(firmware) = catalog.descriptor(id)
+        {
+            let digest = entry
+                .sha256
+                .map(|value| {
+                    value
+                        .iter()
+                        .take(4)
+                        .map(|byte| format!("{byte:02X}"))
+                        .collect::<String>()
+                })
+                .unwrap_or_else(|| "--------".to_owned());
+            lines.push(format!(
+                "{} · {} · {} bytes · SHA-256 {}… · {:?}",
+                firmware.name,
+                entry.path.display(),
+                entry.size_bytes,
+                digest,
+                entry.status
+            ));
         }
     }
 
