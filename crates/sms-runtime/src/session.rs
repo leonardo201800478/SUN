@@ -9,14 +9,14 @@ use core::fmt;
 use sun_chronos_coordinator::TemporalIdentity;
 use sun_chronos_time::{ClockDomain, ClockError, ClockRatio, MachineTime};
 use sun_device_contracts::{DeviceIdentity, DeviceRevision};
-use sun_sms_firmware::{FirmwareImage, SmsFirmwareModel};
+use sun_sms_firmware::{FirmwareImage, SmsFirmwareCatalogEntry, SmsFirmwareMapping, SmsFirmwareModel};
 use sun_sms_machine::{
     DeviceModelIdentity, SmsMachine, SmsMachineContext, SmsMachineContextAuthority,
     SmsSoftwareProfile, SmsVdpRasterCursor, VdpRasterDispatchError, SMS1_NTSC_JAPAN,
 };
 use sun_sms_memory::{
-    Cartridge, CartridgeError, FirmwareMappingError, MemoryControl, SYSTEM_RAM_BYTES,
-    SegaMapperRevision, SmsMemory,
+    BiosMappingKind, BiosRom, Cartridge, CartridgeError, FirmwareMappingError, MemoryControl,
+    SYSTEM_RAM_BYTES, BIOS_POWER_ON_CONTROL, SegaMapperRevision, SmsMemory,
 };
 use sun_sms_psg::{PsgError, SmsPsg, SmsPsgSnapshotV1};
 use sun_sms_vdp::{SmsVdp, SmsVdpInitialState, VdpError};
@@ -42,6 +42,8 @@ pub enum SmsRuntimeBootMode {
     DirectCartridge,
     /// Map a previously content-validated Master System firmware image.
     WithBios(FirmwareImage),
+    /// Map a catalog-identified BIOS using its explicit mapping contract.
+    WithCatalogBios { entry: SmsFirmwareCatalogEntry, image: FirmwareImage },
 }
 
 /// Explicit cartridge mapping selected by the session owner.
@@ -95,6 +97,8 @@ pub enum SmsRuntimeSessionError {
     UnsupportedSoftwareProfile(&'static str),
     FirmwareModelMismatch(SmsFirmwareModel),
     FirmwareMapping(FirmwareMappingError),
+    FirmwareBuild(BiosBuildError),
+    MissingCartridge,
 }
 
 impl fmt::Display for SmsRuntimeSessionError {
@@ -113,10 +117,44 @@ impl std::error::Error for SmsRuntimeSessionError {
             Self::Clock(error) => Some(error),
             Self::Context(error) => Some(error),
             Self::FirmwareMapping(error) => Some(error),
+            Self::FirmwareBuild(error) => Some(error),
+            Self::MissingCartridge => None,
             Self::UnsupportedSoftwareProfile(_) | Self::FirmwareModelMismatch(_) => None,
         }
     }
 }
+
+/// Convert an already validated catalogue image into its complete BIOS/OS-ROM mapping.
+/// The BIOS remains one immutable image; internal games are never split into cartridges.
+pub fn build_bios_rom(
+    entry: &SmsFirmwareCatalogEntry,
+    image: &FirmwareImage,
+) -> Result<BiosRom, BiosBuildError> {
+    let mapping = match entry.mapping {
+        SmsFirmwareMapping::ConventionalBios8KiB => BiosMappingKind::Linear8KiB,
+        SmsFirmwareMapping::InternalRomSlot2 | SmsFirmwareMapping::InternalRomSlots1And2 => {
+            BiosMappingKind::SegaInternal {
+                initial_banks: [0, 1, 2],
+                initial_control: 0,
+                revision: SegaMapperRevision::Standard,
+            }
+        }
+        SmsFirmwareMapping::Unresolved => {
+            return Err(BiosBuildError::MappingUnresolved(entry.descriptor.id()));
+        }
+    };
+    BiosRom::new(image.as_bytes().to_vec(), mapping).map_err(BiosBuildError::InvalidImage)
+}
+
+#[derive(Debug)]
+pub enum BiosBuildError {
+    MappingUnresolved(&'static str),
+    InvalidImage(CartridgeError),
+}
+impl fmt::Display for BiosBuildError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result { write!(f, "{self:?}") }
+}
+impl std::error::Error for BiosBuildError {}
 
 impl SmsRuntime {
     /// Compose the first supported SMS session using the default direct-cartridge path.
@@ -130,11 +168,8 @@ impl SmsRuntime {
         profile: SmsSoftwareProfile,
         z80_owner: u64,
     ) -> Result<Self, SmsRuntimeSessionError> {
-        Self::from_media_for_profile_with_boot_mode(
-            media,
-            profile,
-            z80_owner,
-            SmsRuntimeBootMode::DirectCartridge,
+        Self::from_optional_media_for_profile_with_boot_mode(
+            Some(media), profile, z80_owner, SmsRuntimeBootMode::DirectCartridge,
         )
     }
 
@@ -144,6 +179,18 @@ impl SmsRuntime {
     /// Master System FirmwareImage; no BIOS bytes or hashes are embedded here.
     pub fn from_media_for_profile_with_boot_mode(
         media: SmsRuntimeMedia,
+        profile: SmsSoftwareProfile,
+        z80_owner: u64,
+        boot_mode: SmsRuntimeBootMode,
+    ) -> Result<Self, SmsRuntimeSessionError> {
+        Self::from_optional_media_for_profile_with_boot_mode(Some(media), profile, z80_owner, boot_mode)
+    }
+
+    /// Compose a BIOS session with an optional external cartridge.
+    /// None models an empty cartridge slot; it does not extract or synthesize
+    /// any built-in firmware game.
+    pub fn from_optional_media_for_profile_with_boot_mode(
+        media: Option<SmsRuntimeMedia>,
         profile: SmsSoftwareProfile,
         z80_owner: u64,
         boot_mode: SmsRuntimeBootMode,
@@ -198,34 +245,36 @@ impl SmsRuntime {
         )
         .map_err(SmsRuntimeSessionError::Raster)?;
 
-        let image = media.into_image();
-        let cartridge = Cartridge::new_sega_image(
-            image,
-            [0, 1, 2],
-            0,
-            SegaMapperRevision::Standard,
-        )
-        .map_err(SmsRuntimeSessionError::Cartridge)?;
-        let memory_control = MemoryControl::from_port_value(0x00);
+        let cartridge = media.map(|media| {
+            Cartridge::new_sega_image(
+                media.into_image(), [0, 1, 2], 0, SegaMapperRevision::Standard,
+            ).map_err(SmsRuntimeSessionError::Cartridge)
+        }).transpose()?;
         let initial_system_ram = [0; SYSTEM_RAM_BYTES];
-        let memory = match boot_mode {
+        let (bios, memory_control) = match boot_mode {
             SmsRuntimeBootMode::DirectCartridge => {
-                SmsMemory::new(cartridge, memory_control, initial_system_ram)
+                if cartridge.is_none() { return Err(SmsRuntimeSessionError::MissingCartridge); }
+                (None, MemoryControl::from_port_value(0xAB))
             }
             SmsRuntimeBootMode::WithBios(firmware) => {
                 let model = firmware.descriptor().model();
                 if model != SmsFirmwareModel::MasterSystem {
                     return Err(SmsRuntimeSessionError::FirmwareModelMismatch(model));
                 }
-                SmsMemory::new_with_firmware(
-                    cartridge,
-                    memory_control,
-                    initial_system_ram,
-                    firmware.as_bytes(),
-                )
-                .map_err(SmsRuntimeSessionError::FirmwareMapping)?
+                let bios = BiosRom::new(firmware.as_bytes().to_vec(), BiosMappingKind::Linear8KiB)
+                    .map_err(|error| SmsRuntimeSessionError::FirmwareBuild(BiosBuildError::InvalidImage(error)))?;
+                (Some(bios), MemoryControl::from_port_value(BIOS_POWER_ON_CONTROL))
+            }
+            SmsRuntimeBootMode::WithCatalogBios { entry, image } => {
+                let model = image.descriptor().model();
+                if model != SmsFirmwareModel::MasterSystem || entry.descriptor.model() != SmsFirmwareModel::MasterSystem {
+                    return Err(SmsRuntimeSessionError::FirmwareModelMismatch(model));
+                }
+                let bios = build_bios_rom(&entry, &image).map_err(SmsRuntimeSessionError::FirmwareBuild)?;
+                (Some(bios), MemoryControl::from_port_value(BIOS_POWER_ON_CONTROL))
             }
         };
+        let memory = SmsMemory::with_bios_and_cartridge(bios, cartridge, memory_control, initial_system_ram);
 
         let vdp = SmsVdp::new(SmsVdpInitialState {
             part_number: sun_sms_vdp::VdpPartNumber::Sms3155124,
