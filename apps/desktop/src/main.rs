@@ -153,6 +153,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let shared_entries = Arc::clone(&command_firmware_entries);
                     let region = command_preferences.borrow().firmware_region.clone();
                     let console = command_preferences.borrow().firmware_console.clone();
+                    let selected_id = command_preferences.borrow().selected_firmware(&console, &region).map(str::to_owned);
+                    let selected_name = selected_id.as_deref().and_then(firmware_name_for_id);
                     std::thread::spawn(move || {
                         let catalog = SmsFirmwareCatalog::sms_default();
                         match catalog.scan_directory(&path) {
@@ -164,7 +166,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 let options = available_firmware_names(&entries, &region, &console);
                                 let _ = weak_window.upgrade_in_event_loop(move |window| {
                                     window.set_firmware_status(report.into());
-                                    set_firmware_option_model(&window, options, None);
+                                    set_firmware_option_model(&window, options, selected_name);
                                     window.set_status_text("Scan concluído. Identificação não equivale a boot validado.".into());
                                 });
                             }
