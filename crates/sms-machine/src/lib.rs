@@ -2041,6 +2041,22 @@ mod tests {
         synthetic_machine_with(vec![0x00], 0, Z80Registers::default())
     }
 
+    #[test]
+    fn empty_sms_cartridge_slot_is_sampled_as_open_bus_ff_by_the_z80() {
+        let memory = SmsMemory::with_bios_and_cartridge(
+            None,
+            None,
+            MemoryControl::from_port_value(0xAB),
+            [0; SYSTEM_RAM_BYTES],
+        );
+        let mut machine = synthetic_machine_with_memory(memory, Z80Registers::default());
+
+        let opcode = run_fixture_instruction(&mut machine);
+
+        assert_eq!(opcode, 0xFF);
+        assert_eq!(machine.bridge().cpu().registers().pc, 0x0038);
+    }
+
     fn fixture_step(machine: &mut SmsMachine) -> MachineStepOutcome {
         let action = machine.bridge().cpu().next_action().unwrap();
         let wait_input = match action {
