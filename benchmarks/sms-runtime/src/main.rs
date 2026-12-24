@@ -503,7 +503,7 @@ fn run_vdp_frame(
     let mut completed_frame = None;
 
     for scanline in 0..ACTIVE_SCANLINES {
-        let scanline_index = scanline as u16;
+        let scanline_index = scanline;
         let at = MachineTime::from_ticks(
             frame_start + (u128::from(scanline_index) + 1) * SYNTHETIC_TICKS_PER_SCANLINE,
         );
@@ -936,7 +936,7 @@ fn percentile_nearest_rank(values: &mut [u64], percentile: usize) -> u64 {
         return 0;
     }
     values.sort_unstable();
-    let rank = (values.len() * percentile + 99) / 100;
+    let rank = (values.len() * percentile).div_ceil(100);
     values[rank.saturating_sub(1)]
 }
 
