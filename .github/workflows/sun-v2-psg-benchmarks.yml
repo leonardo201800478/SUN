@@ -32,6 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
       - name: Install pinned Rust toolchain
         shell: bash
@@ -44,12 +45,31 @@ jobs:
           Get-CimInstance Win32_Processor | Select-Object -First 1 -ExpandProperty Name
           Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, OSArchitecture
           git rev-parse HEAD
+      - name: Benchmark pull-request base revision
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          git worktree add --detach ../SUN-psg-baseline "$BASE_SHA"
+          for repetition in 1 2 3; do
+            (
+              cd ../SUN-psg-baseline
+              echo "# revision=base sha=$BASE_SHA"
+              cargo run --manifest-path Cargo.toml --release --locked -p sun-sms-psg --example psg-microbench
+            ) | tee "psg-bench-base-${repetition}.csv"
+          done
       - name: Run PSG Release microbenchmarks
         shell: bash
         run: |
           set -euo pipefail
+          HEAD_SHA="$(git rev-parse HEAD)"
           for repetition in 1 2 3; do
-            cargo run --manifest-path Cargo.toml --release --locked -p sun-sms-psg --example psg-microbench | tee "psg-bench-${repetition}.csv"
+            {
+              echo "# revision=head sha=$HEAD_SHA"
+              cargo run --manifest-path Cargo.toml --release --locked -p sun-sms-psg --example psg-microbench
+            } | tee "psg-bench-head-${repetition}.csv"
           done
       - name: Upload raw benchmark results
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

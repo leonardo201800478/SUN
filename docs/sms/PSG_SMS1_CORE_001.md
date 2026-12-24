@@ -145,7 +145,7 @@ These are software-model tests. No ROM, physical hardware, analog capture, PSG I
 
 ## 9. Adversarial review
 
-The API review is recorded in [PSG_SMS1_CORE_REVIEW_001.md](PSG_SMS1_CORE_REVIEW_001.md). Result: PASS WITH LIMITATIONS for device-local digital state only. It does not approve CHRONOS/machine integration, Z80 I/O connection, whole-machine snapshot or gameplay validation. The review adds snapshot continuation, atomic overflow and Tone-2 period 0/1 rejection tests; the clock-domain follow-up adds a preserved-countdown tone-write test. The crate now has 19 unit tests.
+The API review is recorded in [PSG_SMS1_CORE_REVIEW_001.md](PSG_SMS1_CORE_REVIEW_001.md). Result: PASS WITH LIMITATIONS for device-local digital state only. It does not approve CHRONOS/machine integration, Z80 I/O connection, whole-machine snapshot or gameplay validation. The review adds snapshot continuation, atomic overflow and Tone-2 period 0/1 rejection tests; the clock-domain follow-up adds a preserved-countdown tone-write test. The crate had 19 unit tests before the bulk-advance optimization; the current suite adds two fast-forward regressions (21 total).
 
 ## 10. Integration gates and next work
 
@@ -185,3 +185,31 @@ resolve the proposal's unverified attenuation transfer, unipolar amplitude,
 DAC scale, board response, decimation rate, or CPAL integration. Those remain
 separate evidence and implementation gates. The default
 `Tone2NoiseClockPolicy::BlockUnresolved` is unchanged.
+
+
+## 12. Exact bulk advancement (device-local optimization)
+
+`SmsPsg::advance_input_clocks` fast-forwards the three tone counters and the
+noise divider arithmetically instead of visiting every internal /16 tick.
+The LFSR transition is a linear 16-bit transform; large shift counts use binary
+exponentiation over its basis vectors. No maximal-period assumption is used.
+For horizons of eight internal ticks or fewer, the scalar transition remains
+in use to avoid fixed setup cost on instruction/T-state-sized advances.
+
+`advance_input_clocks_into` intentionally remains scalar because it must emit
+one chronological `PsgDigitalOutput` after every internal tick. No output
+samples are skipped or synthesized by the bulk path.
+
+The implementation is checked against repeated calls to the existing scalar
+`tick_internal` transition over 2,700 combinations spanning all three fixed
+noise rates, periodic/white feedback, counter boundary values and advance
+horizons. A separate `u128::MAX` horizon regression verifies bounded execution
+without iterating each virtual tick. These tests establish equivalence to the
+V2 scalar model, not hardware correctness.
+
+The frozen V1 baseline (`207ccc4cebbc4f8c0aed45c68262eae963491689`) was
+consulted to cross-check the conceptual separation of the /16 divider, tone
+counters, noise counter/LFSR and output pipeline. No V1 implementation was
+copied; V1 is not treated as an oracle for unresolved noise phase or write
+semantics. The optimization is derived from the V2 transition function and
+keeps every unresolved policy unchanged.
