@@ -564,7 +564,7 @@ mod tests {
         );
         let vdp = SmsVdp::new(SmsVdpInitialState {
             part_number: sun_sms_vdp::VdpPartNumber::Sms3155124,
-            registers: [0x10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            registers: [0x10, 0x20, 0, 0, 0, 0, 0, 0, 0, 0, 1],
             vram: Box::new([0; VRAM_BYTES]),
             cram: [0; CRAM_BYTES],
             address: 0,
@@ -958,6 +958,144 @@ mod tests {
         ));
         assert_eq!(machine.current_time(), boundary.at());
     }
+    #[test]
+    fn vdp_hirq_and_vblank_drive_and_release_the_z80_int_level() {
+        let mut machine = machine();
+
+        let first = machine
+            .vdp
+            .on_scanline_boundary(0, DisplayHeight::Lines192);
+        assert!(first.line_interrupt_raised);
+        machine.refresh_vdp_interrupt_line();
+        assert!(machine.bridge().cpu().architectural_state().interrupt_lines.int_level);
+
+        let status = machine.read_vdp_status_and_refresh_int();
+        assert_eq!(status.value & 0x80, 0);
+        assert!(!machine.bridge().cpu().architectural_state().interrupt_lines.int_level);
+
+        let second = machine
+            .vdp
+            .on_scanline_boundary(1, DisplayHeight::Lines192);
+        assert!(!second.line_interrupt_raised);
+        machine.refresh_vdp_interrupt_line();
+        assert!(!machine.bridge().cpu().architectural_state().interrupt_lines.int_level);
+
+        let third = machine
+            .vdp
+            .on_scanline_boundary(2, DisplayHeight::Lines192);
+        assert!(third.line_interrupt_raised, "R#10=1 reloads and raises on the next zero");
+        machine.refresh_vdp_interrupt_line();
+        assert!(machine.bridge().cpu().architectural_state().interrupt_lines.int_level);
+
+        let vblank = machine
+            .vdp
+            .on_scanline_boundary(193, DisplayHeight::Lines192);
+        assert!(vblank.frame_interrupt_raised);
+        machine.refresh_vdp_interrupt_line();
+        assert!(machine.bridge().cpu().architectural_state().interrupt_lines.int_level);
+
+        let _ = machine.read_vdp_status_and_refresh_int();
+        assert!(!machine.bridge().cpu().architectural_state().interrupt_lines.int_level);
+        let after_ack = machine
+            .vdp
+            .on_scanline_boundary(194, DisplayHeight::Lines192);
+        assert!(!after_ack.frame_interrupt_raised);
+        machine.refresh_vdp_interrupt_line();
+        assert!(!machine.bridge().cpu().architectural_state().interrupt_lines.int_level);
+    }
+
+    #[test]
+    fn software_raster_driver_publishes_the_next_line_to_chronos() {
+        let mut authority = SmsMachineContextAuthority::new(9).unwrap();
+        let context = authority
+            .next_context(
+                ProfileIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+                DeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+                DeviceIdentity::new(
+                    "sms-physical-identity-unresolved",
+                    DeviceRevision::Unknown,
+                )
+                .unwrap(),
+            )
+            .unwrap();
+        let clock = ClockDomain::new(ClockRatio::new(1, 3).unwrap(), MachineTime::ZERO);
+        let memory = SmsMemory::new(
+            Cartridge::new_linear(vec![0; 0x4000]).unwrap(),
+            MemoryControl::from_port_value(0xAB),
+            [0; SYSTEM_RAM_BYTES],
+        );
+        let vdp = SmsVdp::new(SmsVdpInitialState {
+            part_number: sun_sms_vdp::VdpPartNumber::Sms3155124,
+            registers: [0x10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            vram: Box::new([0; VRAM_BYTES]),
+            cram: [0; CRAM_BYTES],
+            address: 0,
+            code: 0,
+            read_buffer: 0,
+            control_pending: false,
+            first_control_byte: 0,
+            frame_interrupt_pending: false,
+            line_interrupt_pending: false,
+            sprite_overflow: false,
+            sprite_collision: false,
+            line_counter: 0,
+        })
+        .unwrap();
+        let psg = SmsPsg::new(SmsPsgSnapshotV1 {
+            tone_periods: [1; 3],
+            attenuation: [15; 4],
+            noise_control: 0,
+            latched_register: 0,
+            input_divider_phase: 0,
+            tone_counters: [1; 3],
+            tone_outputs: [false; 3],
+            noise_counter: 1,
+            noise_counter_output: false,
+            lfsr: 0x8000,
+            noise_clock_model: NoiseClockModel::SmsPowerCounterObservation,
+            tone_counter_write_policy: ToneCounterWritePolicy::PreserveCurrentCounter,
+            noise_divider_write_policy: NoiseDividerWritePolicy::PreserveCurrentPhase,
+            tone2_noise_clock_policy: Tone2NoiseClockPolicy::BlockUnresolved,
+        })
+        .unwrap();
+        let mut machine = SmsMachine::new(
+            context,
+            clock,
+            Z80Registers::default(),
+            memory,
+            vdp,
+            psg,
+        );
+        let cursor = SmsVdpRasterCursor::new(
+            identity(),
+            VdpRegion::Ntsc,
+            DisplayHeight::Lines192,
+            0,
+            0,
+        )
+        .unwrap();
+        machine.configure_vdp_raster(cursor).unwrap();
+        machine.enable_software_modeled_raster().unwrap();
+
+        let first = machine.next_software_modeled_line_boundary().unwrap();
+        assert_eq!(first.position(), (0, 0));
+        assert_eq!(first.at(), MachineTime::ZERO);
+        let plan = plan_advance(
+            MachineTime::ZERO,
+            first.at(),
+            AdvanceConstraints::new(first.at()).with_external_boundary(OwnedBoundary {
+                identity: first.identity(),
+                at: first.at(),
+            }),
+        )
+        .unwrap();
+        machine.dispatch_vdp_line_boundary(first, plan).unwrap();
+
+        let second = machine.next_software_modeled_line_boundary().unwrap();
+        assert_eq!(second.position(), (0, 1));
+        assert_eq!(second.at(), MachineTime::from_ticks(684));
+    }
+
     #[test]
     fn successive_raster_boundaries_require_strictly_increasing_machine_time() {
         let mut machine = machine();
