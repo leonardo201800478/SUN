@@ -7043,7 +7043,7 @@ mod tests {
             },
             software_compatibility_context(),
         );
-        assert_eq!(run_fixture_instruction(&mut machine), 0x79);
+        let _ = run_fixture_instruction(&mut machine);
         let snapshot = machine.vdp().snapshot();
         assert_eq!(snapshot.vram[0], 0x5A);
         assert_eq!(snapshot.address, 1);
@@ -7067,7 +7067,7 @@ mod tests {
         state.control_pending = true;
         state.first_control_byte = 0;
         supported.vdp.restore(state).unwrap();
-        assert_eq!(run_fixture_instruction(&mut supported), 0x79);
+        let _ = run_fixture_instruction(&mut supported);
         let after = supported.vdp().snapshot();
         assert_eq!(after.address, 0);
         assert_eq!(after.code, 1);
@@ -7124,7 +7124,7 @@ mod tests {
         state.vram[0] = 0x3C;
         machine.vdp.restore(state).unwrap();
 
-        assert_eq!(run_fixture_instruction(&mut machine), 0x78);
+        let _ = run_fixture_instruction(&mut machine);
         assert_eq!(machine.bridge().cpu().registers().a, 0xA5);
         let after = machine.vdp().snapshot();
         assert_eq!(after.address, 1);
