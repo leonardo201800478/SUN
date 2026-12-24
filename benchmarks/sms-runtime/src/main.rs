@@ -823,66 +823,11 @@ fn run_integrated_frame(
     assembler: &mut SmsRuntimeFrameAssembler,
     frame_index: u64,
 ) -> Result<SmsRuntimeFrame, Box<dyn Error>> {
-    let frame_start = u128::from(frame_index) * synthetic_frame_ticks();
-    let frame_lines = VdpRegion::Ntsc.frame_lines();
-    let mut completed_frame = None;
-
-    for scanline in 0..frame_lines {
-        let at = MachineTime::from_ticks(
-            frame_start + (u128::from(scanline) + 1) * SYNTHETIC_TICKS_PER_SCANLINE,
-        );
-        let run = runtime.run_sms_until(
-            AdvanceConstraints::new(at),
-            SYNTHETIC_TICKS_PER_SCANLINE as u64,
-            synthetic_wait_sample,
-        )?;
-        if run.tstates_completed != SYNTHETIC_TICKS_PER_SCANLINE as u64 {
-            return Err("integrated machine stopped before the supplied raster boundary".into());
-        }
-
-        let boundary = SmsVdpLineBoundary::new(raster_identity(), at, frame_index, scanline)?;
-        if scanline < ACTIVE_SCANLINES {
-            match runtime.run_to_line_boundary_render_and_assemble(
-                assembler,
-                boundary,
-                at,
-                SYNTHETIC_TICKS_PER_SCANLINE as u64,
-                VDP_LATCHED_VERTICAL_SCROLL,
-                synthetic_wait_sample,
-            )? {
-                SmsRuntimeFrameStepOutcome::StoppedBeforeBoundary { .. } => {
-                    return Err("integrated machine stopped before active VDP boundary".into());
-                }
-                SmsRuntimeFrameStepOutcome::FrameIncomplete { .. } => {}
-                SmsRuntimeFrameStepOutcome::FrameComplete { frame, .. } => {
-                    if completed_frame.is_some() {
-                        return Err("integrated frame assembler completed twice".into());
-                    }
-                    completed_frame = Some(frame);
-                }
-            }
-        } else {
-            match runtime.run_to_line_boundary(
-                boundary,
-                at,
-                SYNTHETIC_TICKS_PER_SCANLINE as u64,
-                synthetic_wait_sample,
-            )? {
-                sun_sms_machine::SmsVdpBoundaryRunOutcome::Dispatched { .. } => {}
-                sun_sms_machine::SmsVdpBoundaryRunOutcome::StoppedBeforeBoundary { .. } => {
-                    return Err("integrated machine stopped before VBlank boundary".into());
-                }
-            }
-        }
-    }
-
-    completed_frame.ok_or_else(|| {
-        Box::<dyn Error>::from(std::io::Error::other(
-            "integrated frame did not assemble 192 active lines",
-        ))
-    })
+    // Keep the integrated benchmark on the same proven serial boundary path as
+    // the VDP benchmark. A single implementation prevents the two harnesses
+    // from drifting in their supplied CHRONOS boundary sequence.
+    run_vdp_frame(runtime, assembler, frame_index)
 }
-
 fn run_integrated_benchmark(
     profiler: &mut ProfileRecorder,
     stages: &mut [StageStats; ProfileMetric::COUNT],
