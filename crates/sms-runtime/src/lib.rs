@@ -25,9 +25,10 @@ pub use sun_sms_machine::{
     DeviceModelIdentity, SmsMachine, SmsMachineContext, SmsMachineContextAuthority,
     SmsVdpRasterCursor,
 };
+pub use sun_sms_machine::{SmsCpuRunReport, SmsCpuRunStopReason, WaitSampleInput};
 use sun_sms_machine::{
-    SmsCpuRunReport, SmsMachineError, SmsVdpBoundaryRunError, SmsVdpBoundaryRunOutcome,
-    SmsVdpLineBoundary, VdpRasterDispatchError, WaitSampleInput,
+    SmsMachineError, SmsVdpBoundaryRunError, SmsVdpBoundaryRunOutcome, SmsVdpLineBoundary,
+    VdpRasterDispatchError,
 };
 pub use sun_sms_machine::{SmsPsgCaptureRunError, SmsPsgCaptureRunReport, SmsPsgCaptureSample};
 pub use sun_sms_vdp::SpriteLimitMode;

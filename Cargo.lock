@@ -4146,6 +4146,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "sun-sms-audio-session"
+version = "0.1.0"
+dependencies = [
+ "sun-bus-core",
+ "sun-chronos-coordinator",
+ "sun-chronos-time",
+ "sun-sms-audio-dsp",
+ "sun-sms-runtime",
+ "sun-z80-core",
+]
+
+[[package]]
 name = "sun-sms-firmware"
 version = "0.1.0"
 dependencies = [

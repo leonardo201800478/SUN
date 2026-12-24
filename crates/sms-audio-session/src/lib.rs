@@ -1,0 +1,539 @@
+#![forbid(unsafe_code)]
+
+//! Host-independent composition of SMS CHRONOS capture, PSG DSP and a PCM sink.
+//!
+//! This crate deliberately has no dependency on WASAPI, the desktop, or any
+//! operating-system audio API. A sink is injected by the host adapter or by a
+//! headless test. PCM delivery is downstream of committed runtime capture and
+//! never participates in virtual-time advancement.
+
+use core::fmt;
+
+use sun_chronos_coordinator::AdvanceConstraints;
+use sun_chronos_time::MachineTime;
+use sun_sms_audio_dsp::{
+    AnalogStageConfig, PsgDigitalFrame, PsgOutputTransfer, PsgPcmPipeline,
+    PsgPcmPipelineError, RationalRate,
+};
+use sun_sms_runtime::{
+    SmsCpuRunReport, SmsCpuRunStopReason, SmsPsgCaptureRunError, SmsPsgCaptureSample,
+    SmsRuntime, WaitSampleInput,
+};
+use sun_z80_core::Z80Action;
+
+/// PCM queue write result. All values are mono PCM frames, never PSG samples.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct PcmWriteReport {
+    pub accepted_frames: usize,
+    pub dropped_frames: usize,
+}
+
+/// Lifecycle state reported by an injected PCM sink.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum PcmSinkStatus {
+    #[default]
+    Starting,
+    Running,
+    Stopped,
+    Failed,
+}
+
+/// Host-worker counters. Values are PCM frames and remain separate from PSG
+/// capture/DSP counters maintained by this session.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct PcmSinkStats {
+    pub status: PcmSinkStatus,
+    pub queued_frames: usize,
+    pub underrun_frames: u64,
+    pub overflow_frames: u64,
+    pub rendered_frames: u64,
+}
+
+/// Injectable boundary for a non-blocking PCM endpoint.
+///
+/// Implementations may use WASAPI, another host API, or a deterministic fake.
+/// The sink owns its output sample-rate negotiation and host-side volume/mute.
+/// `try_submit` must never wait for playback or feed host time back into CHRONOS.
+pub trait PcmSink {
+    type Error: fmt::Display;
+
+    /// Exact rational output rate selected by the sink/endpoint.
+    fn output_rate(&self) -> RationalRate;
+
+    /// Submit mono f32 frames without blocking. Partial acceptance is explicit.
+    fn try_submit(&mut self, samples: &[f32]) -> Result<PcmWriteReport, Self::Error>;
+
+    /// Current host state and counters.
+    fn stats(&self) -> PcmSinkStats;
+
+    /// Set host-only master gain. Return false for an invalid value.
+    fn set_master_volume(&mut self, volume: f32) -> bool;
+
+    /// Mute only host output; emulated PSG state and DSP phase continue.
+    fn set_muted(&mut self, muted: bool);
+
+    /// Stop and join the host worker using its bounded shutdown contract.
+    fn stop(&mut self) -> Result<(), Self::Error>;
+}
+
+/// Explicit parameters required to construct one PSG-to-PCM session.
+///
+/// No sample rate, FIR coefficients, transfer curve, or analog stage is
+/// inferred. In particular, callers must supply the profile's accepted PSG
+/// source rate and the complete rational FIR phase bank.
+pub struct SmsAudioSessionConfig<const TAPS: usize, const PHASES: usize> {
+    pub source_rate: RationalRate,
+    pub coefficients: [[f32; TAPS]; PHASES],
+    pub transfer: PsgOutputTransfer,
+    /// Optional and explicitly opt-in. None is the neutral default.
+    pub analog_stage: Option<AnalogStageConfig>,
+    pub capture_capacity: usize,
+    pub pcm_capacity: usize,
+}
+
+/// Cumulative session counters. PSG samples and PCM frames use distinct fields.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SmsAudioCounters {
+    pub psg_samples_captured: u64,
+    pub psg_samples_consumed: u64,
+    pub pcm_frames_produced: u64,
+    pub pcm_frames_delivered: u64,
+    pub pcm_frames_dropped: u64,
+}
+
+/// One bounded runtime advancement plus the audio state observed after draining.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SmsAudioSessionReport {
+    pub run: SmsCpuRunReport,
+    pub audio: SmsAudioCounters,
+    pub sink: PcmSinkStats,
+}
+
+/// Failure while advancing the machine or converting a committed capture block.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SmsAudioSessionError {
+    /// The original runtime capture error is preserved, including its committed
+    /// sample count. Audio-side secondary failures remain in session telemetry.
+    Machine(SmsPsgCaptureRunError),
+    /// The capture block remains pending and can be retried without advancing
+    /// the machine or replaying already committed DSP state.
+    Pcm(PsgPcmPipelineError),
+    NonMonotonicTimestamp {
+        index: usize,
+        previous_ticks: u128,
+        current_ticks: u128,
+    },
+    CaptureBufferStalled,
+}
+
+impl fmt::Display for SmsAudioSessionError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+
+impl std::error::Error for SmsAudioSessionError {}
+
+/// One SMS runtime composed with a stateful PSG PCM pipeline and injected sink.
+pub struct SmsAudioSession<S, const TAPS: usize, const PHASES: usize>
+where
+    S: PcmSink,
+{
+    runtime: SmsRuntime,
+    sink: S,
+    pipeline: PsgPcmPipeline<TAPS, PHASES>,
+    capture: Vec<SmsPsgCaptureSample>,
+    digital_scratch: Vec<PsgDigitalFrame>,
+    pcm_scratch: Vec<f32>,
+    pending_samples: usize,
+    last_capture_ticks: Option<u128>,
+    counters: SmsAudioCounters,
+    last_audio_error: Option<String>,
+}
+
+impl<S, const TAPS: usize, const PHASES: usize> SmsAudioSession<S, TAPS, PHASES>
+where
+    S: PcmSink,
+{
+    /// Construct the session and allocate all bounded working buffers once.
+    pub fn new(
+        runtime: SmsRuntime,
+        sink: S,
+        config: SmsAudioSessionConfig<TAPS, PHASES>,
+    ) -> Result<Self, PsgPcmPipelineError> {
+        if config.capture_capacity == 0 {
+            return Err(PsgPcmPipelineError::InvalidCapacity);
+        }
+        let pipeline = PsgPcmPipeline::new(
+            config.source_rate,
+            sink.output_rate(),
+            config.coefficients,
+            config.transfer,
+            config.analog_stage,
+            config.capture_capacity,
+            config.pcm_capacity,
+        )?;
+        let silent = SmsPsgCaptureSample {
+            at: MachineTime::ZERO,
+            output: PsgDigitalFrame {
+                channel_logic_levels: [false; 4],
+                attenuation: [15; 4],
+            },
+        };
+        Ok(Self {
+            runtime,
+            sink,
+            pipeline,
+            capture: vec![silent; config.capture_capacity],
+            digital_scratch: vec![silent.output; config.capture_capacity],
+            pcm_scratch: vec![0.0; config.pcm_capacity],
+            pending_samples: 0,
+            last_capture_ticks: None,
+            counters: SmsAudioCounters::default(),
+            last_audio_error: None,
+        })
+    }
+
+    /// Advance only through the runtime/CHRONOS path, draining every committed
+    /// PSG capture block before resuming a capture-buffer-full stop.
+    pub fn run_until<F>(
+        &mut self,
+        constraints: AdvanceConstraints,
+        max_tstates: u64,
+        mut wait_sample_provider: F,
+    ) -> Result<SmsAudioSessionReport, SmsAudioSessionError>
+    where
+        F: FnMut(Z80Action) -> Option<WaitSampleInput>,
+    {
+        self.retry_pending_audio()?;
+
+        let start_time = self.runtime.current_time();
+        let mut total_tstates = 0_u64;
+        let mut total_instructions = 0_u64;
+        let mut final_run: Option<SmsCpuRunReport> = None;
+
+        loop {
+            let remaining = max_tstates.saturating_sub(total_tstates);
+            let result = self.runtime.run_sms_until_with_psg_capture(
+                constraints,
+                remaining,
+                &mut self.capture,
+                &mut wait_sample_provider,
+            );
+
+            match result {
+                Ok(report) => {
+                    self.pending_samples = report.samples_written;
+                    self.counters.psg_samples_captured = self
+                        .counters
+                        .psg_samples_captured
+                        .saturating_add(report.samples_written as u64);
+                    total_tstates = total_tstates.saturating_add(report.run.tstates_completed);
+                    total_instructions =
+                        total_instructions.saturating_add(report.run.instructions_completed);
+                    final_run = Some(report.run);
+
+                    let buffer_full = matches!(
+                        report.run.stop_reason,
+                        SmsCpuRunStopReason::PsgCaptureBufferFull { .. }
+                    );
+                    if self.pending_samples > 0 {
+                        self.retry_pending_audio()?;
+                    }
+                    if buffer_full && total_tstates < max_tstates {
+                        if report.samples_written == 0 {
+                            return Err(SmsAudioSessionError::CaptureBufferStalled);
+                        }
+                        continue;
+                    }
+                    break;
+                }
+                Err(error) => {
+                    self.pending_samples = error.samples_written;
+                    self.counters.psg_samples_captured = self
+                        .counters
+                        .psg_samples_captured
+                        .saturating_add(error.samples_written as u64);
+                    if self.pending_samples > 0
+                        && let Err(audio_error) = self.retry_pending_audio()
+                    {
+                        self.last_audio_error = Some(audio_error.to_string());
+                    }
+                    return Err(SmsAudioSessionError::Machine(error));
+                }
+            }
+        }
+
+        let mut run = final_run.expect("runtime is always advanced at least once");
+        run.start_time = start_time;
+        run.tstates_completed = total_tstates;
+        run.instructions_completed = total_instructions;
+        Ok(SmsAudioSessionReport {
+            run,
+            audio: self.counters,
+            sink: self.sink.stats(),
+        })
+    }
+
+    /// Retry a pending capture block after a transactional DSP failure.
+    ///
+    /// This does not advance CHRONOS. A successful DSP conversion consumes the
+    /// capture block exactly once; host queue drops are recorded and never retried.
+    pub fn retry_pending_audio(&mut self) -> Result<(), SmsAudioSessionError> {
+        if self.pending_samples == 0 {
+            return Ok(());
+        }
+
+        let samples = &self.capture[..self.pending_samples];
+        let mut next_ticks = self.last_capture_ticks;
+        for (index, sample) in samples.iter().enumerate() {
+            let current = sample.at.ticks();
+            if let Some(previous) = next_ticks
+                && current <= previous
+            {
+                let error = SmsAudioSessionError::NonMonotonicTimestamp {
+                    index,
+                    previous_ticks: previous,
+                    current_ticks: current,
+                };
+                self.last_audio_error = Some(error.to_string());
+                return Err(error);
+            }
+            next_ticks = Some(current);
+            self.digital_scratch[index] = sample.output;
+        }
+
+        let report = match self.pipeline.process_into(
+            &self.digital_scratch[..self.pending_samples],
+            &mut self.pcm_scratch,
+        ) {
+            Ok(report) => report,
+            Err(error) => {
+                self.last_audio_error = Some(error.to_string());
+                return Err(SmsAudioSessionError::Pcm(error));
+            }
+        };
+
+        self.last_capture_ticks = next_ticks;
+        self.counters.psg_samples_consumed = self
+            .counters
+            .psg_samples_consumed
+            .saturating_add(report.input_frames as u64);
+        self.counters.pcm_frames_produced = self
+            .counters
+            .pcm_frames_produced
+            .saturating_add(report.output_frames as u64);
+        self.pending_samples = 0;
+
+        match self.sink.try_submit(&self.pcm_scratch[..report.output_frames]) {
+            Ok(write) => {
+                self.counters.pcm_frames_delivered = self
+                    .counters
+                    .pcm_frames_delivered
+                    .saturating_add(write.accepted_frames as u64);
+                self.counters.pcm_frames_dropped = self
+                    .counters
+                    .pcm_frames_dropped
+                    .saturating_add(write.dropped_frames as u64);
+                self.last_audio_error = None;
+            }
+            Err(error) => {
+                self.counters.pcm_frames_dropped = self
+                    .counters
+                    .pcm_frames_dropped
+                    .saturating_add(report.output_frames as u64);
+                self.last_audio_error = Some(error.to_string());
+            }
+        }
+        Ok(())
+    }
+
+    /// Set host-only output volume; returns false if the value is invalid.
+    pub fn set_master_volume(&mut self, volume: f32) -> bool {
+        self.sink.set_master_volume(volume)
+    }
+
+    /// Mute host output without changing PSG, DSP, or CHRONOS state.
+    pub fn set_muted(&mut self, muted: bool) {
+        self.sink.set_muted(muted);
+    }
+
+    /// Stop and join the host worker. Runtime state is not advanced.
+    pub fn stop(&mut self) -> Result<(), String> {
+        self.sink.stop().map_err(|error| {
+            let message = error.to_string();
+            self.last_audio_error = Some(message.clone());
+            message
+        })
+    }
+
+    pub const fn current_time(&self) -> MachineTime {
+        self.runtime.current_time()
+    }
+
+    pub const fn counters(&self) -> SmsAudioCounters {
+        self.counters
+    }
+
+    pub fn sink_stats(&self) -> PcmSinkStats {
+        self.sink.stats()
+    }
+
+    pub fn last_audio_error(&self) -> Option<&str> {
+        self.last_audio_error.as_deref()
+    }
+
+    pub const fn pending_capture_samples(&self) -> usize {
+        self.pending_samples
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sun_bus_core::WaitSource;
+    use sun_chronos_time::MachineTime;
+    use sun_sms_runtime::{SMS1_NTSC_JAPAN, SmsRuntimeMedia};
+
+    #[derive(Default)]
+    struct FakeSink {
+        samples: Vec<f32>,
+        max_accept: usize,
+        status: PcmSinkStatus,
+        underrun_frames: u64,
+        stopped: bool,
+    }
+
+    impl FakeSink {
+        fn new(max_accept: usize) -> Self {
+            Self {
+                max_accept,
+                status: PcmSinkStatus::Running,
+                ..Self::default()
+            }
+        }
+    }
+
+    impl PcmSink for FakeSink {
+        type Error = &'static str;
+
+        fn output_rate(&self) -> RationalRate {
+            RationalRate::new(1, 1).unwrap()
+        }
+
+        fn try_submit(&mut self, samples: &[f32]) -> Result<PcmWriteReport, Self::Error> {
+            if self.status != PcmSinkStatus::Running {
+                return Err("sink stopped");
+            }
+            let accepted = samples.len().min(self.max_accept);
+            self.samples.extend_from_slice(&samples[..accepted]);
+            Ok(PcmWriteReport {
+                accepted_frames: accepted,
+                dropped_frames: samples.len() - accepted,
+            })
+        }
+
+        fn stats(&self) -> PcmSinkStats {
+            PcmSinkStats {
+                status: self.status,
+                underrun_frames: self.underrun_frames,
+                ..PcmSinkStats::default()
+            }
+        }
+
+        fn set_master_volume(&mut self, volume: f32) -> bool {
+            volume.is_finite() && (0.0..=1.0).contains(&volume)
+        }
+
+        fn set_muted(&mut self, _muted: bool) {}
+
+        fn stop(&mut self) -> Result<(), Self::Error> {
+            self.stopped = true;
+            self.status = PcmSinkStatus::Stopped;
+            Ok(())
+        }
+    }
+
+    fn make_session(
+        owner: u64,
+        capture_capacity: usize,
+        sink_capacity: usize,
+    ) -> SmsAudioSession<FakeSink, 1, 1> {
+        let media = SmsRuntimeMedia::from_bytes("synthetic-audio.sms", vec![0; 0x4000]).unwrap();
+        let runtime =
+            SmsRuntime::from_media_for_profile(media, SMS1_NTSC_JAPAN, owner).unwrap();
+        let sink = FakeSink::new(sink_capacity);
+        let config = SmsAudioSessionConfig {
+            source_rate: RationalRate::new(1, 1).unwrap(),
+            coefficients: [[1.0; 1]; 1],
+            transfer: PsgOutputTransfer::ares_v148_master_system(),
+            analog_stage: None,
+            capture_capacity,
+            pcm_capacity: capture_capacity,
+        };
+        SmsAudioSession::new(runtime, sink, config).unwrap()
+    }
+
+    fn run(session: &mut SmsAudioSession<FakeSink, 1, 1>, tstates: u64) {
+        session
+            .run_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(10_000)),
+                tstates,
+                |_| {
+                    Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    })
+                },
+            )
+            .unwrap();
+    }
+
+    #[test]
+    fn capture_buffer_full_is_drained_and_resumed_without_sample_loss() {
+        let mut session = make_session(701, 1, usize::MAX);
+        run(&mut session, 128);
+        let counters = session.counters();
+        assert!(counters.psg_samples_captured > 1);
+        assert_eq!(counters.psg_samples_captured, counters.psg_samples_consumed);
+        assert_eq!(
+            counters.pcm_frames_produced,
+            counters.pcm_frames_delivered + counters.pcm_frames_dropped
+        );
+        assert_eq!(session.pending_capture_samples(), 0);
+    }
+
+    #[test]
+    fn full_host_queue_drops_pcm_without_blocking_runtime_time() {
+        let mut session = make_session(702, 1, 0);
+        run(&mut session, 128);
+        assert!(session.counters().psg_samples_captured > 0);
+        assert!(session.counters().pcm_frames_dropped > 0);
+        assert!(session.current_time() > MachineTime::ZERO);
+    }
+
+    #[test]
+    fn block_partitioning_preserves_pcm_sequence() {
+        let mut continuous = make_session(703, 2, usize::MAX);
+        let mut partitioned = make_session(704, 2, usize::MAX);
+        run(&mut continuous, 128);
+        run(&mut partitioned, 64);
+        run(&mut partitioned, 64);
+        assert_eq!(continuous.sink.samples, partitioned.sink.samples);
+        assert_eq!(
+            continuous.counters().psg_samples_captured,
+            partitioned.counters().psg_samples_captured
+        );
+    }
+
+    #[test]
+    fn underrun_telemetry_and_worker_shutdown_are_exposed() {
+        let mut session = make_session(705, 2, usize::MAX);
+        session.sink.underrun_frames = 17;
+        run(&mut session, 64);
+        assert_eq!(session.sink_stats().underrun_frames, 17);
+        session.stop().unwrap();
+        assert!(session.sink.stopped);
+        assert_eq!(session.sink_stats().status, PcmSinkStatus::Stopped);
+    }
+}
