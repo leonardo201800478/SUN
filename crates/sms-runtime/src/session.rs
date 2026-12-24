@@ -264,4 +264,78 @@ mod tests {
 
         assert_eq!(runtime.current_time(), MachineTime::ZERO);
     }
+    #[test]
+    fn executes_first_rom_fixture_through_chronos_and_is_chunk_invariant() {
+        use sun_bus_core::WaitSource;
+        use sun_chronos_coordinator::AdvanceConstraints;
+        use sun_sms_machine::WaitSampleInput;
+        use sun_sms_memory::BusRead;
+
+        // Small source-authored SMS ROM: LD A,$A5; LD HL,$C000; LD (HL),A; JR -2.
+        // It intentionally avoids I/O, mapper writes, interrupts and VDP timing.
+        let mut rom = vec![0; 0x2000];
+        rom[..8].copy_from_slice(&[0x3E, 0xA5, 0x21, 0x00, 0xC0, 0x77, 0x18, 0xFE]);
+
+        let mut one_shot = SmsRuntime::from_media_with_explicit_state(
+            SmsRuntimeMedia::from_bytes("sun-first-rom.sms", rom.clone()).unwrap(),
+            session_config(SmsCartridgeMapping::Linear),
+        )
+        .unwrap();
+        let mut partitioned = SmsRuntime::from_media_with_explicit_state(
+            SmsRuntimeMedia::from_bytes("sun-first-rom.sms", rom).unwrap(),
+            session_config(SmsCartridgeMapping::Linear),
+        )
+        .unwrap();
+
+        let one_shot_report = one_shot
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(24)),
+                24,
+                |_| Some(WaitSampleInput { source: WaitSource::Fixture, asserted: false }),
+            )
+            .unwrap();
+
+        let first_partition = partitioned
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(12)),
+                12,
+                |_| Some(WaitSampleInput { source: WaitSource::Fixture, asserted: false }),
+            )
+            .unwrap();
+        let second_partition = partitioned
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(24)),
+                12,
+                |_| Some(WaitSampleInput { source: WaitSource::Fixture, asserted: false }),
+            )
+            .unwrap();
+
+        assert_eq!(one_shot_report.tstates_completed, 24);
+        assert_eq!(one_shot_report.end_time, MachineTime::from_ticks(24));
+        assert_eq!(first_partition.tstates_completed + second_partition.tstates_completed, 24);
+        assert_eq!(second_partition.end_time, MachineTime::from_ticks(24));
+
+        for runtime in [&one_shot, &partitioned] {
+            let registers = runtime.machine().bridge().cpu().registers();
+            assert_eq!(registers.a, 0xA5);
+            assert_eq!(registers.hl, 0xC000);
+            assert_eq!(registers.pc, 0x0006);
+            assert_eq!(runtime.machine().memory().read(0xC000), BusRead::Driven(0xA5));
+            assert_eq!(runtime.current_time(), MachineTime::from_ticks(24));
+        }
+
+        assert_eq!(
+            one_shot.machine().bridge().cpu().snapshot(),
+            partitioned.machine().bridge().cpu().snapshot()
+        );
+        assert_eq!(
+            one_shot.machine().bridge().adapter().snapshot(),
+            partitioned.machine().bridge().adapter().snapshot()
+        );
+        assert_eq!(
+            one_shot.machine().psg().snapshot(),
+            partitioned.machine().psg().snapshot()
+        );
+    }
+
 }
