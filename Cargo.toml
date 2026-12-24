@@ -20,7 +20,10 @@ members = [
     "crates/sms-runtime",
     "crates/host-wasapi",
     "crates/host-wgpu",
+    "crates/sms-audio-host",
+    "crates/sms-presenter",
     "benchmarks/temporal",
+    "benchmarks/sms-runtime",
     "benchmarks/vdp",
     "apps/desktop",
 ]
