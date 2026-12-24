@@ -8,6 +8,10 @@ publish = false
 [dependencies]
 sun-chronos-coordinator = { path = "../chronos-coordinator" }
 sun-chronos-time = { path = "../chronos-time" }
+sun-device-contracts = { path = "../device-contracts" }
+sun-sms-memory = { path = "../sms-memory" }
+sun-sms-psg = { path = "../sms-psg" }
+sun-sms-vdp = { path = "../sms-vdp" }
 sun-sms-audio-dsp = { path = "../sms-audio-dsp" }
 sun-sms-runtime = { path = "../sms-runtime" }
 sun-z80-core = { path = "../z80-core" }

@@ -392,8 +392,22 @@ where
 mod tests {
     use super::*;
     use sun_bus_core::WaitSource;
-    use sun_chronos_time::MachineTime;
-    use sun_sms_runtime::{SMS1_NTSC_JAPAN, SmsRuntimeMedia};
+    use sun_chronos_coordinator::TemporalIdentity;
+    use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
+    use sun_device_contracts::{DeviceIdentity, DeviceRevision};
+    use sun_sms_memory::{MemoryControl, SYSTEM_RAM_BYTES};
+    use sun_sms_psg::{
+        NoiseClockModel, NoiseDividerWritePolicy, SmsPsgSnapshotV1, Tone2NoiseClockPolicy,
+        ToneCounterWritePolicy,
+    };
+    use sun_sms_runtime::{
+        DeviceModelIdentity, SMS1_NTSC_JAPAN, SmsCartridgeMapping, SmsMachineContextAuthority,
+        SmsRuntimeMedia, SmsRuntimeSessionConfig, SmsVdpRasterCursor, SpriteLimitMode,
+    };
+    use sun_sms_vdp::{
+        CRAM_BYTES, REGISTER_COUNT, SmsVdpInitialState, VRAM_BYTES, VdpPartNumber,
+    };
+    use sun_z80_core::{Z80ArchitecturalState, Z80Registers};
 
     #[derive(Default)]
     struct FakeSink {
@@ -454,14 +468,90 @@ mod tests {
         }
     }
 
+    fn make_runtime(owner: u64, start_time: MachineTime) -> SmsRuntime {
+        let profile = SMS1_NTSC_JAPAN;
+        let mut authority = SmsMachineContextAuthority::new(owner).unwrap();
+        let model = DeviceModelIdentity::new(
+            profile.id(),
+            profile.revision(),
+            profile.contract_revision(),
+        )
+        .unwrap();
+        let hardware =
+            DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
+                .unwrap();
+        let context = authority
+            .next_context(profile.profile_identity().unwrap(), model, hardware)
+            .unwrap();
+        let raster_cursor = SmsVdpRasterCursor::new(
+            TemporalIdentity {
+                owner,
+                id: 1,
+                generation: 1,
+            },
+            profile.video_region(),
+            profile.display_height(),
+            0,
+            0,
+        )
+        .unwrap();
+        let media =
+            SmsRuntimeMedia::from_bytes("synthetic-audio.sms", vec![0; 0x4000]).unwrap();
+        let config = SmsRuntimeSessionConfig {
+            machine_context: context,
+            clock_domain: ClockDomain::new(
+                ClockRatio::new(1, 3).unwrap(),
+                start_time,
+            ),
+            z80_registers: Z80Registers::default(),
+            z80_architectural_state: Z80ArchitecturalState::default(),
+            cartridge_mapping: SmsCartridgeMapping::Linear,
+            memory_control: MemoryControl::from_port_value(0xAB),
+            initial_system_ram: [0; SYSTEM_RAM_BYTES],
+            vdp_initial_state: SmsVdpInitialState {
+                part_number: VdpPartNumber::Sms3155124,
+                registers: [0; REGISTER_COUNT],
+                vram: Box::new([0; VRAM_BYTES]),
+                cram: [0; CRAM_BYTES],
+                address: 0,
+                code: 0,
+                read_buffer: 0,
+                control_pending: false,
+                first_control_byte: 0,
+                frame_interrupt_pending: false,
+                line_interrupt_pending: false,
+                sprite_overflow: false,
+                sprite_collision: false,
+                line_counter: 0,
+            },
+            psg_initial_state: SmsPsgSnapshotV1 {
+                tone_periods: [1; 3],
+                attenuation: [0; 4],
+                noise_control: 0,
+                latched_register: 0,
+                input_divider_phase: 0,
+                tone_counters: [1; 3],
+                tone_outputs: [true; 3],
+                noise_counter: 1,
+                noise_counter_output: false,
+                lfsr: 0x8000,
+                noise_clock_model: NoiseClockModel::SmsPowerCounterObservation,
+                tone_counter_write_policy: ToneCounterWritePolicy::PreserveCurrentCounter,
+                noise_divider_write_policy: NoiseDividerWritePolicy::PreserveCurrentPhase,
+                tone2_noise_clock_policy: Tone2NoiseClockPolicy::BlockUnresolved,
+            },
+            raster_cursor,
+            sprite_limit_mode: SpriteLimitMode::HardwareLimit,
+        };
+        SmsRuntime::from_media_with_explicit_state(media, config).unwrap()
+    }
+
     fn make_session(
         owner: u64,
         capture_capacity: usize,
         sink_capacity: usize,
     ) -> SmsAudioSession<FakeSink, 1, 1> {
-        let media = SmsRuntimeMedia::from_bytes("synthetic-audio.sms", vec![0; 0x4000]).unwrap();
-        let runtime =
-            SmsRuntime::from_media_for_profile(media, SMS1_NTSC_JAPAN, owner).unwrap();
+        let runtime = make_runtime(owner, MachineTime::ZERO);
         let sink = FakeSink::new(sink_capacity);
         let config = SmsAudioSessionConfig {
             source_rate: RationalRate::new(1, 1).unwrap(),
@@ -524,6 +614,52 @@ mod tests {
             continuous.counters().psg_samples_captured,
             partitioned.counters().psg_samples_captured
         );
+    }
+
+ 
+    #[test]
+    fn partial_machine_error_drains_committed_capture_exactly_once() {
+        let runtime = make_runtime(706, MachineTime::from_ticks(u128::MAX - 100));
+        let sink = FakeSink::new(usize::MAX);
+        let config = SmsAudioSessionConfig {
+            source_rate: RationalRate::new(1, 1).unwrap(),
+            coefficients: [[1.0; 1]; 1],
+            transfer: PsgOutputTransfer::ares_v148_master_system(),
+            analog_stage: None,
+            capture_capacity: 8,
+            pcm_capacity: 8,
+        };
+        let mut session = SmsAudioSession::new(runtime, sink, config).unwrap();
+        let result = session.run_until(
+            AdvanceConstraints::new(MachineTime::from_ticks(u128::MAX)),
+            128,
+            |_| {
+                Some(WaitSampleInput {
+                    source: WaitSource::Fixture,
+                    asserted: false,
+                })
+            },
+        );
+        let Err(SmsAudioSessionError::Machine(machine_error)) = result else {
+            panic!("expected the runtime clock overflow after committed PSG captures");
+        };
+        assert!(machine_error.samples_written > 0);
+        assert_eq!(
+            session.counters().psg_samples_captured,
+            machine_error.samples_written as u64
+        );
+        assert_eq!(
+            session.counters().psg_samples_consumed,
+            machine_error.samples_written as u64
+        );
+        assert_eq!(
+            session.sink.samples.len(),
+            session.counters().pcm_frames_delivered as usize
+        );
+        let delivered = session.sink.samples.clone();
+        session.retry_pending_audio().unwrap();
+        assert_eq!(session.sink.samples, delivered);
+        assert_eq!(session.pending_capture_samples(), 0);
     }
 
     #[test]

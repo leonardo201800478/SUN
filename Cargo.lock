@@ -4154,8 +4154,12 @@ dependencies = [
  "sun-bus-core",
  "sun-chronos-coordinator",
  "sun-chronos-time",
+ "sun-device-contracts",
  "sun-sms-audio-dsp",
+ "sun-sms-memory",
+ "sun-sms-psg",
  "sun-sms-runtime",
+ "sun-sms-vdp",
  "sun-z80-core",
 ]
 
