@@ -263,10 +263,10 @@ impl HybridScanlineState {
 
         // The complete-line fast path is one-shot: retaining a 256-pixel
         // snapshot after committing all pixels only creates an unused clone.
-        if pixel_boundary < VDP_SCANLINE_WIDTH {
-            if let Some(line) = rendered {
-                self.cached_line = Some(CachedLine { key, line });
-            }
+        if pixel_boundary == VDP_SCANLINE_WIDTH {
+            self.cached_line = None;
+        } else if let Some(line) = rendered {
+            self.cached_line = Some(CachedLine { key, line });
         }
         Ok(())
     }
