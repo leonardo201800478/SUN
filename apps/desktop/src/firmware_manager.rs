@@ -98,8 +98,8 @@ pub fn format_scan_report(entries: &[SmsFirmwareScanEntry]) -> String {
         lines.push("Nenhum firmware conhecido foi identificado.".to_owned());
     }
     format!(
-        "Identificados: {identified} · Duplicados: {duplicates} · Desconhecidos: {unknown} · Tamanho não suportado: {unsupported} · Erros: {errors}\\n{}",
-        lines.join("\\n")
+        "Identificados: {identified} · Duplicados: {duplicates} · Desconhecidos: {unknown} · Tamanho não suportado: {unsupported} · Erros: {errors}\n{}",
+        lines.join("\n")
     )
 }
 
