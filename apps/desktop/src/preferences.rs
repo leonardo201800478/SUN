@@ -12,7 +12,7 @@ pub struct Preferences {
     pub firmware_region: String,
     /// SMS hardware variant used to filter firmware choices.
     pub firmware_console: String,
-    /// Stable catalog descriptor IDs keyed by "<console>_<region>".
+    /// Stable descriptor IDs and selected file paths keyed by "<console>_<region>".
     pub firmware_selections: BTreeMap<String, String>,
 }
 
@@ -108,14 +108,21 @@ impl Preferences {
     pub fn selected_firmware(&self, console: &str, region: &str) -> Option<&str> {
         self.firmware_selections
             .get(&format!("{console}_{region}"))
-            .map(String::as_str)
+            .map(|value| value.split_once('|').map_or(value.as_str(), |(id, _)| id))
     }
 
-    /// Persist the selected descriptor ID for one model/region pair.
-    pub fn set_selected_firmware(&mut self, console: &str, region: &str, id: String) {
+    /// Return the persisted path for one model/region pair, if one was recorded.
+    pub fn selected_firmware_path(&self, console: &str, region: &str) -> Option<&str> {
+        self.firmware_selections
+            .get(&format!("{console}_{region}"))
+            .and_then(|value| value.split_once('|').map(|(_, path)| path))
+    }
+
+    /// Persist the selected descriptor ID and exact scanned file path for one model/region pair.
+    pub fn set_selected_firmware(&mut self, console: &str, region: &str, id: String, path: String) {
         let key = format!("{console}_{region}");
         if valid_selection_key(&key) {
-            self.firmware_selections.insert(key, id);
+            self.firmware_selections.insert(key, format!("{id}|{path}"));
         }
     }
 }
@@ -190,8 +197,8 @@ mod tests {
     #[test]
     fn saves_selections_independently_for_each_region_and_console() {
         let mut preferences = Preferences::default();
-        preferences.set_selected_firmware("sms1", "usa", "sms-export-v1.3".to_owned());
-        preferences.set_selected_firmware("sms2", "europe", "sms2-sonic-europe".to_owned());
+        preferences.set_selected_firmware("sms1", "usa", "sms-export-v1.3".to_owned(), "C:\\BIOS\\usa.sms".to_owned());
+        preferences.set_selected_firmware("sms2", "europe", "sms2-sonic-europe".to_owned(), "C:\\BIOS\\sonic.sms".to_owned());
         assert_eq!(
             preferences.selected_firmware("sms1", "usa"),
             Some("sms-export-v1.3")
@@ -201,5 +208,6 @@ mod tests {
             Some("sms2-sonic-europe")
         );
         assert_eq!(preferences.selected_firmware("sms1", "europe"), None);
+        assert_eq!(preferences.selected_firmware_path("sms1", "usa"), Some("C:\\BIOS\\usa.sms"));
     }
 }
