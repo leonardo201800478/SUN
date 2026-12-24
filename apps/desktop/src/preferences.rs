@@ -69,12 +69,13 @@ impl Preferences {
                 preferences.firmware_region = value.to_owned();
             } else if key == "firmware_console" && matches!(value, "sms1" | "sms2" | "samsung") {
                 preferences.firmware_console = value.to_owned();
-            } else if let Some(selection_key) = key.strip_prefix("firmware_selection_") {
-                if valid_selection_key(selection_key) && !value.trim().is_empty() {
-                    preferences
-                        .firmware_selections
-                        .insert(selection_key.to_owned(), value.to_owned());
-                }
+            } else if let Some(selection_key) = key.strip_prefix("firmware_selection_")
+                && valid_selection_key(selection_key)
+                && !value.trim().is_empty()
+            {
+                preferences
+                    .firmware_selections
+                    .insert(selection_key.to_owned(), value.to_owned());
             }
         }
         preferences
