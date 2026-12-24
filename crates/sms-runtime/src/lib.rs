@@ -10,11 +10,18 @@
 mod media;
 pub use media::{SmsRuntimeMedia, SmsRuntimeMediaError};
 
+mod session;
+pub use session::{SmsCartridgeMapping, SmsRuntimeSessionConfig, SmsRuntimeSessionError};
+
 use sun_chronos_coordinator::AdvanceConstraints;
 use sun_chronos_time::MachineTime;
+pub use sun_sms_machine::{
+    DeviceModelIdentity, SmsMachine, SmsMachineContext, SmsMachineContextAuthority,
+    SmsVdpRasterCursor,
+};
 use sun_sms_machine::{
-    SmsCpuRunReport, SmsMachine, SmsMachineError, SmsVdpBoundaryRunError, SmsVdpBoundaryRunOutcome,
-    SmsVdpLineBoundary, SmsVdpRasterCursor, VdpRasterDispatchError, WaitSampleInput,
+    SmsCpuRunReport, SmsMachineError, SmsVdpBoundaryRunError, SmsVdpBoundaryRunOutcome,
+    SmsVdpLineBoundary, VdpRasterDispatchError, WaitSampleInput,
 };
 pub use sun_sms_machine::{SmsPsgCaptureRunError, SmsPsgCaptureRunReport, SmsPsgCaptureSample};
 pub use sun_sms_vdp::SpriteLimitMode;
