@@ -333,7 +333,7 @@ mod tests {
         // ninth entry triggers the SMS1 eight-sprite line limit and OVR.
         for index in 0..sprite_count {
             vram[SAT_BASE + index] = 0xFF; // Stored Y=-1 means top=0.
-            vram[SPRITE_XY_BASE + index * 2] = 0;
+            vram[SPRITE_XY_BASE + index * 2] = if index == 8 { 64 } else { 0 };
             vram[SPRITE_XY_BASE + index * 2 + 1] = 2;
         }
         vram[SAT_BASE + sprite_count] = 0xD0;
@@ -499,6 +499,67 @@ mod tests {
             .unwrap();
         assert!(state.palette_indices()[..64].iter().all(|value| *value == 1));
         assert!(state.palette_indices()[64..128].iter().all(|value| *value == 2));
+        assert_eq!(state.status(), None);
+    }
+
+    #[test]
+    fn changed_display_height_invalidates_cache_before_rejecting_unsupported_mode() {
+        let vdp = vdp(true, false, 0);
+        let mut state = HybridScanlineState::new(0);
+        state
+            .catch_up_to_pixel(
+                &vdp,
+                DisplayHeight::Lines192,
+                0,
+                SpriteLimitMode::HardwareLimit,
+                64,
+            )
+            .unwrap();
+        let prefix = *state.palette_indices();
+
+        assert!(matches!(
+            state.catch_up_to_pixel(
+                &vdp,
+                DisplayHeight::Lines224,
+                0,
+                SpriteLimitMode::HardwareLimit,
+                128,
+            ),
+            Err(HybridScanlineError::Render(_))
+        ));
+        assert!(state.cached_line.is_none());
+        assert_eq!(state.materialized_pixels(), 64);
+        assert_eq!(&state.palette_indices()[..64], &prefix[..64]);
+    }
+
+    #[test]
+    fn changed_sprite_limit_mode_invalidates_cached_line() {
+        let vdp = vdp(true, false, 9);
+        let mut state = HybridScanlineState::new(0);
+        state
+            .catch_up_to_pixel(
+                &vdp,
+                DisplayHeight::Lines192,
+                0,
+                SpriteLimitMode::HardwareLimit,
+                64,
+            )
+            .unwrap();
+        state
+            .catch_up_to_pixel(
+                &vdp,
+                DisplayHeight::Lines192,
+                0,
+                SpriteLimitMode::UnlockedCompatibility,
+                128,
+            )
+            .unwrap();
+
+        assert_eq!(state.sprite_indices()[64], 8);
+        assert_eq!(
+            state.cached_line.as_ref().unwrap().key.sprite_limit_mode,
+            SpriteLimitMode::UnlockedCompatibility
+        );
         assert_eq!(state.status(), None);
     }
 
