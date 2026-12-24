@@ -221,11 +221,16 @@ fn unresolved_io_stop_preserves_partial_frame_and_original_machine_stop_reason()
     assert_eq!(frame_index, 0);
     assert_eq!(scanline_index, 1);
     assert_eq!(collected_scanlines, 1);
-    assert!(matches!(
-        boundary,
-        sun_sms_machine::SmsVdpBoundaryRunOutcome::StoppedBeforeBoundary { cpu }
-            if matches!(cpu.stop_reason, sun_sms_machine::SmsCpuRunStopReason::BlockUnresolved { .. })
-    ));
+    let stop_at = match boundary {
+        sun_sms_machine::SmsVdpBoundaryRunOutcome::StoppedBeforeBoundary { cpu } => {
+            assert!(matches!(
+                cpu.stop_reason,
+                sun_sms_machine::SmsCpuRunStopReason::BlockUnresolved { .. }
+            ));
+            cpu.end_time
+        }
+        other => panic!("expected a retained partial CPU stop, got {other:?}"),
+    };
     assert_eq!(
         runtime.machine().vdp_raster_cursor().unwrap().next_position(),
         (0, 1)
@@ -238,5 +243,6 @@ fn unresolved_io_stop_preserves_partial_frame_and_original_machine_stop_reason()
             .at(),
         MachineTime::from_ticks(SMS1_NTSC_TICKS_PER_LINE)
     );
-    assert_eq!(runtime.current_time(), MachineTime::ZERO);
+    assert_eq!(runtime.current_time(), stop_at);
+    assert!(stop_at < MachineTime::from_ticks(SMS1_NTSC_TICKS_PER_LINE));
 }
