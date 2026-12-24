@@ -469,11 +469,7 @@ mod tests {
         }
     }
 
-    fn make_runtime(
-        owner: u64,
-        start_time: MachineTime,
-        divider_phase: u8,
-    ) -> SmsRuntime {
+    fn make_runtime(owner: u64, start_time: MachineTime, divider_phase: u8) -> SmsRuntime {
         let profile = SMS1_NTSC_JAPAN;
         let mut authority = SmsMachineContextAuthority::new(owner).unwrap();
         let model = DeviceModelIdentity::new(
@@ -665,7 +661,6 @@ mod tests {
         assert_eq!(session.sink.samples, delivered);
         assert_eq!(session.pending_capture_samples(), 0);
     }
-
 
     #[test]
     fn failed_host_sink_is_telemetry_and_does_not_stop_runtime() {
