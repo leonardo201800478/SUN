@@ -571,7 +571,7 @@ fn advance_state_bulk(state: &mut SmsPsgSnapshotV1, ticks: u128, noise_reload: u
         if events & 1 != 0 {
             state.noise_counter_output = !was_high;
         }
-        let rising_edges = events / 2 + u128::from(!was_high && events & 1 != 0);
+        let rising_edges = events / 2 + if !was_high && events & 1 != 0 { 1 } else { 0 };
         advance_lfsr(&mut state.lfsr, state.noise_control & 0x04 != 0, rising_edges);
     }
 }
