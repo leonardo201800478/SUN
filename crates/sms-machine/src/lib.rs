@@ -4,15 +4,21 @@
 //!
 //! This increment owns immutable machine identity and composes the existing
 //! CHRONOS/Z80 bridge, memory, VDP, and PSG state cores. Its stepping API is
-//! limited to M1 opcode fetches, memory reads, CPU-local internal T-states,
-//! and enabled system-RAM writes. Mapper/cartridge writes remain blocked. CHRONOS-owned VDP line-boundary
+//! covers M1 opcode fetches, memory reads, CPU-local internal T-states,
+//! enabled system-RAM writes, and the bounded N02 I/O-write bridge. Production
+//! N02 admission remains fail-closed while its registry is empty; mapper/cartridge
+//! writes and all I/O reads remain blocked. CHRONOS-owned VDP line-boundary
 //! dispatch and the partial PSG input-clock path are integrated. Production
-//! SMS I/O, autonomous raster timing, IRQ delivery, frame output and commercial
-//! gameplay claims remain blocked or deferred. Unit tests exercise
-//! the bounded six-write N02 OUT (C),r fixture with one-use tokens; it is
-//! compiled out of production builds.
+//! Production SMS I/O uses the bounded N02 decoder and existing
+//! authorization/commit bridge, but remains fail-closed while the production
+//! authorization registry has no accepted record. Unit tests inject fixture-only
+//! one-use tokens; those fixture capabilities are compiled out of production.
+//! Autonomous raster timing, IRQ delivery, frame output and gameplay claims
+//! remain blocked or deferred.
 
+mod io_decode;
 mod software_profile;
+use io_decode::decode_n02_psg_write;
 pub use software_profile::{SMS1_NTSC_JAPAN, SmsConsoleModel, SmsMarket, SmsSoftwareProfile};
 
 mod raster_dispatch;
@@ -23,9 +29,10 @@ pub use raster_dispatch::{
 
 use core::fmt;
 
-#[cfg(test)]
-use sun_bus_core::{BusBoundary, CommitPlan, EvidenceClass as BusEvidenceClass};
-use sun_bus_core::{CommitError, TransactionError, WaitSource};
+use sun_bus_core::{
+    BusBoundary, CommitError, CommitPlan, EvidenceClass as BusEvidenceClass, TransactionError,
+    WaitSource,
+};
 use sun_chronos_coordinator::{AdvanceConstraints, AdvancePlan};
 use sun_chronos_time::{ClockDomain, MachineTime};
 use sun_device_contracts::{
@@ -34,7 +41,6 @@ use sun_device_contracts::{
     ProfileIdentity, SmsHardwareProfileIdentity, SoftwareDeviceModelIdentity,
     resolve_io_commit_authorization,
 };
-#[cfg(test)]
 use sun_device_contracts::{
     CompatibilityBoundary, EvidenceClass as DeviceEvidenceClass, IoCommitRendezvous,
 };
@@ -273,6 +279,7 @@ pub struct SmsMachine {
     last_vdp_boundary_at: Option<MachineTime>,
     #[cfg(test)]
     io_commit_authorization: Option<IoCommitAuthorization>,
+    pending_io_write_authorization: Option<PendingIoWriteAuthorization>,
 }
 
 impl SmsMachine {
@@ -335,6 +342,7 @@ impl SmsMachine {
             last_vdp_boundary_at: None,
             #[cfg(test)]
             io_commit_authorization: None,
+            pending_io_write_authorization: None,
         }
     }
 
@@ -553,7 +561,8 @@ impl SmsMachine {
 
             let wait_required = matches!(action, Z80Action::M1(pins) if pins.wait_sample)
                 || matches!(action, Z80Action::MemoryRead(pins) if pins.wait_sample)
-                || matches!(action, Z80Action::MemoryWrite(pins) if pins.wait_sample);
+                || matches!(action, Z80Action::MemoryWrite(pins) if pins.wait_sample)
+                || matches!(action, Z80Action::IoWrite(pins) if pins.wait_sample);
             if wait_required && self.pending_wait_sample.is_none() {
                 self.pending_wait_sample = wait_sample_provider(action);
             }
@@ -687,7 +696,8 @@ impl SmsMachine {
     ///
     /// Call `begin_instruction` first. This method owns the T-state loop and
     /// acknowledges the completed instruction boundary. WAIT observations are
-    /// consumed only when the current M1/memory phase explicitly requests one.
+    /// consumed only when the current M1, memory, or authorized I/O-write phase
+    /// explicitly requests one.
     ///
     /// A `Stopped` result preserves the CPU continuation. Call this method
     /// again with updated temporal constraints or additional WAIT observations
@@ -695,8 +705,9 @@ impl SmsMachine {
     /// stop result; it is never converted into a grant or a fabricated value.
     ///
     /// This is a CPU/bus/memory execution helper, not a complete SMS runtime:
-    /// VDP/PSG clocks, production I/O, interrupt delivery and frame generation
-    /// remain outside this method.
+    /// VDP/PSG clocks, interrupt delivery and frame generation remain outside
+    /// this method. The N02 I/O bridge is present but production admission remains
+    /// fail-closed until an accepted registry record exists.
     pub fn step_instruction(
         &mut self,
         constraints: AdvanceConstraints,
@@ -722,6 +733,9 @@ impl SmsMachine {
             ) || matches!(
                 action,
                 Z80Action::MemoryWrite(pins) if pins.wait_sample
+            ) || matches!(
+                action,
+                Z80Action::IoWrite(pins) if pins.wait_sample
             );
             if wait_required && self.pending_wait_sample.is_none() {
                 self.pending_wait_sample = wait_samples.next();
@@ -886,52 +900,93 @@ impl SmsMachine {
                     reason: MachineStepBlockReason::IoReadDecodeUnresolved,
                 });
             }
-            // This arm exists only in unit-test builds. It replays the bounded
-            // N02 OUT (C),r sequence; production SMS I/O remains blocked.
-            #[cfg(test)]
             Z80Action::IoWrite(pins) => {
-                if !_allow_io_write || !self.test_io_write_is_authorized(pins) {
+                let Some(decoded) = decode_n02_psg_write(pins.port_address, pins.data) else {
+                    return Ok(MachineStepOutcome::BlockUnresolved {
+                        reason: MachineStepBlockReason::IoWriteDecodeUnresolved,
+                    });
+                };
+                if !_allow_io_write {
                     return Ok(MachineStepOutcome::BlockUnresolved {
                         reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
                     });
                 }
-                if advance_psg_clock {
+
+                let pending = match self.pending_io_write_authorization {
+                    Some(pending) => pending,
+                    None if pins.phase == sun_z80_core::IoCyclePhase::T1 => {
+                        #[cfg(test)]
+                        let authorization = self.io_commit_authorization;
+                        #[cfg(not(test))]
+                        let authorization = self
+                            .resolve_io_write_authorization(
+                                IoOperationId::new(decoded.operation_id())
+                                    .ok_or(SmsMachineError::IoAuthorizationContextMismatch)?,
+                                PortMatch::new(pins.port_address, u16::MAX)
+                                    .ok_or(SmsMachineError::IoAuthorizationContextMismatch)?,
+                            )
+                            .ok();
+
+                        let Some(authorization) = authorization else {
+                            return Ok(MachineStepOutcome::BlockUnresolved {
+                                reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
+                            });
+                        };
+                        if !self.io_write_is_authorized(pins, authorization) {
+                            return Ok(MachineStepOutcome::BlockUnresolved {
+                                reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
+                            });
+                        }
+                        let Some(effect_id) = pins.transaction_id.checked_add(1) else {
+                            return Err(SmsMachineError::PsgEffectIdExhausted);
+                        };
+                        let pending = PendingIoWriteAuthorization {
+                            transaction_id: pins.transaction_id,
+                            port_address: pins.port_address,
+                            data: pins.data,
+                            effect_id,
+                            authorization,
+                        };
+                        self.pending_io_write_authorization = Some(pending);
+                        pending
+                    }
+                    None => {
+                        return Ok(MachineStepOutcome::BlockUnresolved {
+                            reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
+                        });
+                    }
+                };
+
+                if !pending.matches(pins, decoded)
+                    || !self.io_write_is_authorized(pins, pending.authorization)
+                {
                     return Ok(MachineStepOutcome::BlockUnresolved {
-                        reason: MachineStepBlockReason::PsgWriteOrderingUnresolved,
+                        reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
                     });
                 }
-                let Some(effect_id) = pins.transaction_id.checked_add(1) else {
-                    return Err(SmsMachineError::PsgEffectIdExhausted);
-                };
+
                 StepActionPlan {
                     transaction_id: Some(pins.transaction_id),
                     wait_required: pins.wait_sample,
                     sample_value: None,
                     transaction_complete: pins.device_commit_pending,
                     memory_write: None,
-                    io_write: Some((pins.data, effect_id)),
+                    io_write: Some((pins.data, pending.effect_id)),
                 }
-            }
-            #[cfg(not(test))]
-            Z80Action::IoWrite(_) => {
-                return Ok(MachineStepOutcome::BlockUnresolved {
-                    reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
-                });
             }
             Z80Action::InstructionBoundary { .. } => unreachable!("handled above"),
         };
 
-        #[cfg(test)]
         let io_write_commit_plan = match action {
             Z80Action::IoWrite(pins) if pins.phase == sun_z80_core::IoCyclePhase::T1 => {
-                let authorization = self
-                    .io_commit_authorization
+                let pending = self
+                    .pending_io_write_authorization
                     .ok_or(SmsMachineError::IoAuthorizationContextMismatch)?;
                 Some(CommitPlan {
                     marker_id: 0,
                     boundary: BusBoundary::IoWriteOperationCompletion,
                     evidence: BusEvidenceClass::Observation,
-                    authorization: Some(authorization),
+                    authorization: Some(pending.authorization),
                 })
             }
             _ => None,
@@ -1002,18 +1057,12 @@ impl SmsMachine {
             unexpected => return Err(SmsMachineError::PsgClockAdvanceMismatch(unexpected)),
         };
 
-        #[cfg(test)]
         let mut psg_after_tstate = psg_after_tstate;
-
-        #[cfg(test)]
         let mut psg_write_committed = false;
 
-        #[cfg(test)]
         let grant_decision_result = self
             .bridge
             .grant_next_tstate_with_io_write_commit_plan(constraints, io_write_commit_plan);
-        #[cfg(not(test))]
-        let grant_decision_result = self.bridge.grant_next_tstate_with_constraints(constraints);
 
         let grant_decision = match grant_decision_result {
             Ok(decision) => decision,
@@ -1136,7 +1185,10 @@ impl SmsMachine {
             input.memory_commit = Some(receipt);
         }
 
-        #[cfg(test)]
+        // The software-visible N02 completion order is explicit: first publish
+        // the PSG input clock for this CHRONOS-confirmed T-state, then apply the
+        // authorized write at CompletedIoWriteOperation. This orders SUN's
+        // deterministic model only; it does not infer a physical edge or setup time.
         if let Some((data, effect_id)) = _io_write
             && matches!(action, Z80Action::IoWrite(pins) if pins.device_commit_pending)
         {
@@ -1153,16 +1205,19 @@ impl SmsMachine {
                     CommitError::Effect(error) => SmsMachineError::PsgEffect(error),
                 })?;
             input.io_commit = Some(receipt);
-            self.io_commit_authorization = None;
+            #[cfg(test)]
+            {
+                self.io_commit_authorization = None;
+            }
             psg_write_committed = true;
         }
 
         self.bridge
             .complete_grant(grant, input)
             .map_err(SmsMachineError::Bridge)?;
-        #[cfg(test)]
         if psg_write_committed {
             self.psg = psg_after_tstate;
+            self.pending_io_write_authorization = None;
         }
 
         if transaction_complete {
@@ -1229,22 +1284,7 @@ impl SmsMachine {
         }
     }
 
-    #[cfg(test)]
-    pub fn set_test_io_commit_authorization(
-        &mut self,
-        authorization: IoCommitAuthorization,
-    ) -> Result<(), SmsMachineError> {
-        if self.bridge.cpu().next_action().is_ok()
-            || !self.test_authorization_matches_context(authorization)
-        {
-            return Err(SmsMachineError::IoAuthorizationContextMismatch);
-        }
-        self.io_commit_authorization = Some(authorization);
-        Ok(())
-    }
-
-    #[cfg(test)]
-    fn test_authorization_matches_context(&self, authorization: IoCommitAuthorization) -> bool {
+    fn io_authorization_matches_context(&self, authorization: IoCommitAuthorization) -> bool {
         let operation_supported = matches!(
             authorization.operation().as_str(),
             "sms1.psg.n02.tone0-volume-latch" | "sms1.psg.n02.tone0-volume-data"
@@ -1276,25 +1316,38 @@ impl SmsMachine {
             && authorization.rendezvous() == IoCommitRendezvous::CpuBridgeCompletion
     }
 
-    #[cfg(test)]
-    fn test_io_write_is_authorized(&self, pins: sun_z80_core::IoWritePins) -> bool {
-        let Some(authorization) = self.io_commit_authorization else {
-            return false;
-        };
-        let selected_port = matches!(pins.port_address, 0x9F7E | 0x9F7F);
-        if !self.test_authorization_matches_context(authorization)
-            || !selected_port
+    fn io_write_is_authorized(
+        &self,
+        pins: sun_z80_core::IoWritePins,
+        authorization: IoCommitAuthorization,
+    ) -> bool {
+        if !self.io_authorization_matches_context(authorization)
             || !authorization.authorizes_port_write(pins.port_address)
         {
             return false;
         }
-        match authorization.operation().as_str() {
-            "sms1.psg.n02.tone0-volume-latch" => pins.data == 0x9F,
-            "sms1.psg.n02.tone0-volume-data" => {
-                matches!(pins.data, 0x00 | 0x05 | 0x0A) && self.psg.latched_register() == 1
+        let Some(decoded) = decode_n02_psg_write(pins.port_address, pins.data) else {
+            return false;
+        };
+        decoded.operation_id() == authorization.operation().as_str()
+            && match decoded {
+                io_decode::N02PsgWrite::Tone0VolumeLatch => true,
+                io_decode::N02PsgWrite::Tone0VolumeData => self.psg.latched_register() == 1,
             }
-            _ => false,
+    }
+
+    #[cfg(test)]
+    pub fn set_test_io_commit_authorization(
+        &mut self,
+        authorization: IoCommitAuthorization,
+    ) -> Result<(), SmsMachineError> {
+        if self.bridge.cpu().next_action().is_ok()
+            || !self.io_authorization_matches_context(authorization)
+        {
+            return Err(SmsMachineError::IoAuthorizationContextMismatch);
         }
+        self.io_commit_authorization = Some(authorization);
+        Ok(())
     }
 
     pub const fn context(&self) -> &SmsMachineContext {
@@ -1341,6 +1394,25 @@ pub struct WaitSampleInput {
 }
 
 #[derive(Debug, Clone, Copy)]
+struct PendingIoWriteAuthorization {
+    transaction_id: u64,
+    port_address: u16,
+    data: u8,
+    effect_id: u64,
+    authorization: IoCommitAuthorization,
+}
+
+impl PendingIoWriteAuthorization {
+    fn matches(self, pins: sun_z80_core::IoWritePins, decoded: io_decode::N02PsgWrite) -> bool {
+        self.transaction_id == pins.transaction_id
+            && self.port_address == pins.port_address
+            && self.data == pins.data
+            && self.authorization.operation().as_str() == decoded.operation_id()
+            && self.authorization.authorizes_port_write(pins.port_address)
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
 struct StepActionPlan {
     transaction_id: Option<u64>,
     wait_required: bool,
@@ -1368,6 +1440,7 @@ pub enum MachineStepBlockReason {
     MemoryWriteTargetUnresolved,
     IoReadDecodeUnresolved,
     IoReadAuthorizationMissing,
+    IoWriteDecodeUnresolved,
     IoWriteAuthorizationMissing,
     PsgClockUnresolved,
     PsgWriteOrderingUnresolved,
@@ -1427,13 +1500,9 @@ pub enum SmsMachineError {
     PsgClockUnresolved,
     PsgClockDomainReversed,
     PsgClockAdvanceMismatch(u128),
-    #[cfg(test)]
     IoAuthorizationContextMismatch,
-    #[cfg(test)]
     PsgCommit(TransactionError),
-    #[cfg(test)]
     PsgEffect(sun_sms_psg::PsgError),
-    #[cfg(test)]
     PsgEffectIdExhausted,
     UnexpectedWaitInput,
     MissingWaitTransactionId,
@@ -3504,7 +3573,7 @@ mod tests {
         assert_eq!(
             fixture_step_supported(&mut machine),
             MachineStepOutcome::BlockUnresolved {
-                reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
+                reason: MachineStepBlockReason::IoWriteDecodeUnresolved,
             }
         );
         assert_eq!(machine.current_time(), before);
@@ -6033,5 +6102,240 @@ mod tests {
         assert_eq!(waited_terminal.state(), uninterrupted_terminal.state());
         assert_eq!(waited.vdp().snapshot(), vdp_before);
         assert_eq!(waited.psg().snapshot(), psg_before);
+    }
+    #[test]
+    fn integrated_n02_write_commits_after_the_chronos_confirmed_psg_clock() {
+        let context = context_with_exact_test_device();
+        let mut machine = synthetic_machine_with_context(
+            vec![0xED, 0x41], // OUT (C),B; BC = $9F7E
+            0,
+            Z80Registers {
+                bc: 0x9F7E,
+                ..Z80Registers::default()
+            },
+            context,
+        );
+        let mut psg_state = machine.psg().snapshot();
+        psg_state.input_divider_phase = 12;
+        machine.psg = SmsPsg::new(psg_state).unwrap();
+        let authorization = n02_test_authorization(
+            machine.context(),
+            "sms1.psg.n02.tone0-volume-latch",
+            0x9F7E,
+            machine.context().z80_owner(),
+        );
+        machine
+            .set_test_io_commit_authorization(authorization)
+            .unwrap();
+        machine.begin_instruction().unwrap();
+
+        // The two M1 cycles reach I/O T1 at T-state 8. This setup is a
+        // software fixture; its 1:1 clock is not a physical board timing claim.
+        for _ in 0..8 {
+            assert!(matches!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::TStateCompleted { .. }
+            ));
+        }
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(8));
+        assert_eq!(machine.psg().input_divider_phase(), 12);
+
+        let Z80Action::IoWrite(t1) = machine.bridge().cpu().next_action().unwrap() else {
+            panic!("expected N02 I/O T1");
+        };
+        assert_eq!(t1.phase, sun_z80_core::IoCyclePhase::T1);
+        assert!(!t1.wait_sample);
+        assert!(matches!(
+            machine
+                .step_sms_tstate(AdvanceConstraints::new(MachineTime::from_ticks(100)), None,)
+                .unwrap(),
+            MachineStepOutcome::TStateCompleted {
+                action: Z80Action::IoWrite(_),
+                ..
+            }
+        ));
+        assert_eq!(machine.psg().input_divider_phase(), 13);
+
+        let Z80Action::IoWrite(t2) = machine.bridge().cpu().next_action().unwrap() else {
+            panic!("expected N02 I/O T2");
+        };
+        assert_eq!(t2.phase, sun_z80_core::IoCyclePhase::T2);
+        assert!(t2.wait_sample);
+        let before_wait_time = machine.current_time();
+        assert_eq!(
+            machine
+                .step_sms_tstate(AdvanceConstraints::new(MachineTime::from_ticks(100)), None,)
+                .unwrap(),
+            MachineStepOutcome::BlockUnresolved {
+                reason: MachineStepBlockReason::WaitObservationMissing,
+            }
+        );
+        assert_eq!(machine.current_time(), before_wait_time);
+        assert_eq!(machine.psg().input_divider_phase(), 13);
+        assert!(machine.pending_io_write_authorization.is_some());
+        assert!(matches!(
+            machine.bridge().cpu().next_action().unwrap(),
+            Z80Action::IoWrite(pins)
+                if pins.phase == sun_z80_core::IoCyclePhase::T2
+                    && pins.transaction_id == t2.transaction_id
+        ));
+        assert!(matches!(
+            machine
+                .step_sms_tstate(
+                    AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                    Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false
+                    }),
+                )
+                .unwrap(),
+            MachineStepOutcome::TStateCompleted {
+                action: Z80Action::IoWrite(_),
+                ..
+            }
+        ));
+
+        let Z80Action::IoWrite(tw) = machine.bridge().cpu().next_action().unwrap() else {
+            panic!("expected N02 automatic WAIT phase");
+        };
+        assert_eq!(tw.phase, sun_z80_core::IoCyclePhase::TwAutomatic);
+        let wait_input = tw.wait_sample.then_some(WaitSampleInput {
+            source: WaitSource::Fixture,
+            asserted: false,
+        });
+        assert!(matches!(
+            machine
+                .step_sms_tstate(
+                    AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                    wait_input,
+                )
+                .unwrap(),
+            MachineStepOutcome::TStateCompleted {
+                action: Z80Action::IoWrite(_),
+                ..
+            }
+        ));
+        assert_eq!(machine.psg().input_divider_phase(), 15);
+        assert_eq!(machine.psg().latched_register(), 0);
+
+        let Z80Action::IoWrite(t3) = machine.bridge().cpu().next_action().unwrap() else {
+            panic!("expected I/O T3");
+        };
+        assert_eq!(t3.phase, sun_z80_core::IoCyclePhase::T3);
+        assert!(t3.device_commit_pending);
+        let wait_input = t3.wait_sample.then_some(WaitSampleInput {
+            source: WaitSource::Fixture,
+            asserted: false,
+        });
+        assert!(matches!(
+            machine
+                .step_sms_tstate(
+                    AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                    wait_input,
+                )
+                .unwrap(),
+            MachineStepOutcome::TStateCompleted {
+                action: Z80Action::IoWrite(_),
+                ..
+            }
+        ));
+
+        // The T3 clock wraps the /16 divider first; the PSG write then commits
+        // at the software-visible operation-completion rendezvous exactly once.
+        assert_eq!(machine.psg().input_divider_phase(), 0);
+        assert_eq!(machine.psg().latched_register(), 1);
+        assert_eq!(machine.psg().attenuation()[0], 15);
+        assert!(machine.pending_io_write_authorization.is_none());
+        let terminal = machine.bridge().adapter().snapshot().terminal.unwrap();
+        assert!(terminal.is_committed(0));
+        assert_eq!(terminal.commit_effect_id(0), Some(t3.transaction_id + 1));
+    }
+
+    #[test]
+    fn integrated_n02_out_is_chunk_invariant_with_psg_clock_and_commit() {
+        let make_machine = || {
+            let context = context_with_exact_test_device();
+            let mut machine = synthetic_machine_with_context(
+                vec![0xED, 0x41], // OUT (C),B; BC = $9F7E
+                0,
+                Z80Registers {
+                    bc: 0x9F7E,
+                    ..Z80Registers::default()
+                },
+                context,
+            );
+            let mut psg_state = machine.psg().snapshot();
+            psg_state.input_divider_phase = 4;
+            machine.psg = SmsPsg::new(psg_state).unwrap();
+            let authorization = n02_test_authorization(
+                machine.context(),
+                "sms1.psg.n02.tone0-volume-latch",
+                0x9F7E,
+                machine.context().z80_owner(),
+            );
+            machine
+                .set_test_io_commit_authorization(authorization)
+                .unwrap();
+            machine
+        };
+        let wait_sample = |action| match action {
+            Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            }),
+            Z80Action::IoWrite(pins) if pins.wait_sample => Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            }),
+            _ => None,
+        };
+
+        let mut whole = make_machine();
+        let whole_report = whole
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                12,
+                wait_sample,
+            )
+            .unwrap();
+
+        let mut chunked = make_machine();
+        let first = chunked
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                8,
+                wait_sample,
+            )
+            .unwrap();
+        let second = chunked
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                4,
+                wait_sample,
+            )
+            .unwrap();
+
+        assert_eq!(whole_report.tstates_completed, 12);
+        assert_eq!(whole_report.instructions_completed, 1);
+        assert_eq!(first.tstates_completed, 8);
+        assert_eq!(second.tstates_completed, 4);
+        assert_eq!(second.instructions_completed, 1);
+        assert_eq!(
+            whole.bridge().cpu().snapshot(),
+            chunked.bridge().cpu().snapshot()
+        );
+        assert_eq!(
+            whole.bridge().adapter().snapshot(),
+            chunked.bridge().adapter().snapshot()
+        );
+        assert_eq!(whole.psg().snapshot(), chunked.psg().snapshot());
+        assert_eq!(whole.current_time(), chunked.current_time());
+        assert_eq!(whole.current_time(), MachineTime::from_ticks(12));
+        assert_eq!(whole.psg().input_divider_phase(), 0);
+        assert_eq!(whole.psg().latched_register(), 1);
+        assert_eq!(whole.psg().attenuation()[0], 15);
+        let terminal = whole.bridge().adapter().snapshot().terminal.unwrap();
+        assert!(terminal.is_committed(0));
+        assert_eq!(terminal.commit_effect_id(0), Some(3));
     }
 }
