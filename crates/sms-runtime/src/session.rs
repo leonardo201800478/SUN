@@ -264,6 +264,7 @@ mod tests {
 
         assert_eq!(runtime.current_time(), MachineTime::ZERO);
     }
+
     #[test]
     fn executes_first_rom_fixture_through_chronos_and_is_chunk_invariant() {
         use sun_bus_core::WaitSource;
