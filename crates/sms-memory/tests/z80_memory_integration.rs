@@ -19,6 +19,7 @@ fn bridge(registers: Z80Registers) -> Z80ChronosBridge {
 fn read_driven(memory: &SmsMemory, address: u16) -> u8 {
     match memory.read(address) {
         BusRead::Driven(value) => value,
+        BusRead::OpenBus => 0xFF,
         BusRead::Unmapped => panic!("fixture accessed unmapped SMS address {address:#06X}"),
     }
 }
