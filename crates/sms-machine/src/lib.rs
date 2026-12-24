@@ -25,9 +25,10 @@ pub use raster_dispatch::{
 
 use core::fmt;
 
-#[cfg(test)]
-use sun_bus_core::{BusBoundary, CommitPlan, EvidenceClass as BusEvidenceClass};
-use sun_bus_core::{CommitError, TransactionError, WaitSource};
+use sun_bus_core::{
+    BusBoundary, CommitError, CommitPlan, EvidenceClass as BusEvidenceClass, TransactionError,
+    WaitSource,
+};
 use sun_chronos_coordinator::{AdvanceConstraints, AdvancePlan};
 use sun_chronos_time::{ClockDomain, MachineTime};
 use sun_device_contracts::{
@@ -36,7 +37,6 @@ use sun_device_contracts::{
     ProfileIdentity, SmsHardwareProfileIdentity, SoftwareDeviceModelIdentity,
     resolve_io_commit_authorization,
 };
-#[cfg(test)]
 use sun_device_contracts::{
     CompatibilityBoundary, EvidenceClass as DeviceEvidenceClass, IoCommitRendezvous,
 };
@@ -275,6 +275,7 @@ pub struct SmsMachine {
     last_vdp_boundary_at: Option<MachineTime>,
     #[cfg(test)]
     io_commit_authorization: Option<IoCommitAuthorization>,
+    pending_io_write_authorization: Option<PendingIoWriteAuthorization>,
 }
 
 impl SmsMachine {
@@ -337,6 +338,7 @@ impl SmsMachine {
             last_vdp_boundary_at: None,
             #[cfg(test)]
             io_commit_authorization: None,
+            pending_io_write_authorization: None,
         }
     }
 
@@ -1349,6 +1351,29 @@ impl SmsMachine {
 pub struct WaitSampleInput {
     pub source: WaitSource,
     pub asserted: bool,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct PendingIoWriteAuthorization {
+    transaction_id: u64,
+    port_address: u16,
+    data: u8,
+    effect_id: u64,
+    authorization: IoCommitAuthorization,
+}
+
+impl PendingIoWriteAuthorization {
+    fn matches(
+        self,
+        pins: sun_z80_core::IoWritePins,
+        decoded: io_decode::N02PsgWrite,
+    ) -> bool {
+        self.transaction_id == pins.transaction_id
+            && self.port_address == pins.port_address
+            && self.data == pins.data
+            && self.authorization.operation().as_str() == decoded.operation_id()
+            && self.authorization.authorizes_port_write(pins.port_address)
+    }
 }
 
 #[derive(Debug, Clone, Copy)]
