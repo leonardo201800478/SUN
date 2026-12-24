@@ -56,7 +56,6 @@ impl std::error::Error for SmsAudioOutputError {}
 /// Result of submitting one bounded capture block to the host queue.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SmsAudioOutputReport {
-    pub samples_written: usize,
     pub pcm_report: sun_sms_audio_dsp::PsgPcmReport,
     pub write_report: sun_host_wasapi::WriteReport,
 }
@@ -164,7 +163,6 @@ impl<const TAPS: usize, const PHASES: usize> SmsAudioOutput<TAPS, PHASES> {
         }
         if samples.is_empty() {
             return Ok(SmsAudioOutputReport {
-                samples_written: 0,
                 pcm_report: sun_sms_audio_dsp::PsgPcmReport {
                     input_frames: 0,
                     output_frames: 0,
@@ -210,7 +208,6 @@ impl<const TAPS: usize, const PHASES: usize> SmsAudioOutput<TAPS, PHASES> {
             })?;
 
         Ok(SmsAudioOutputReport {
-            samples_written: samples.len(),
             pcm_report,
             write_report: write,
         })
