@@ -346,7 +346,7 @@ impl SmsRuntime {
 #[cfg(test)]
 mod tests {
     use super::{
-        SmsPsgCaptureSample, SmsRuntime, SmsRuntimeFrameAssembler, SmsRuntimeFrameAssemblyError,
+        HybridScanlineError, SmsPsgCaptureSample, SmsRuntime, SmsRuntimeFrameAssembler, SmsRuntimeFrameAssemblyError,
         SmsRuntimeFrameStepError, SmsRuntimeFrameStepOutcome, SmsRuntimeLineError,
         SmsRuntimeLineOutcome,
     };
