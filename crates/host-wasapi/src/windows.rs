@@ -58,7 +58,10 @@ impl ComGuard {
 
 impl Drop for ComGuard {
     fn drop(&mut self) {
-        deinitialize();
+        // SAFETY: `ComGuard` is created only after `initialize_mta` succeeds,
+        // and is dropped on this same worker thread after all WASAPI objects
+        // created in the apartment have been dropped.
+        unsafe { deinitialize() };
     }
 }
 
