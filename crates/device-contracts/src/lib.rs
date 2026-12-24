@@ -1049,7 +1049,7 @@ const SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity 
     class: EvidenceClass::Observation,
     review: EvidenceReviewDisposition::Accepted,
     source_locator: "docs/compatibility/SMS1_NTSC_JAPAN_MAPPER_VDP_IO_ADMISSION_20261224.md",
-    source_revision: "263cb1ab9f90da12125e4c3e28a5c8967c142ea0",
+    source_revision: "2e099b8363cc0b38f5dbb6238a0705402e219e2d",
     observation_scenario: Some("owner-authorized SMS1 NTSC Japan software compatibility; not physical silicon"),
 };
 
