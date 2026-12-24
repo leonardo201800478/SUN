@@ -318,14 +318,15 @@ mod tests {
             .unwrap();
         let prefix = *state.palette_indices();
         state.mark_vdp_state_changed();
-        state
-            .finish(
+        assert_eq!(
+            state.finish(
                 &after,
                 DisplayHeight::Lines192,
                 0,
                 SpriteLimitMode::HardwareLimit,
-            )
-            .unwrap();
+            ),
+            Err(HybridScanlineError::StatusUnavailableAfterMixedStateMutation)
+        );
 
         assert_eq!(&state.palette_indices()[..100], &prefix[..100]);
         assert!(state.palette_indices()[100..].iter().all(|value| *value == 23));
