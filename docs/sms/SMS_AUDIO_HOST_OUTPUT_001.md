@@ -1,6 +1,6 @@
 # SMS Audio Host Output — contract and implementation status
 
-**Date:** 2026-12-24  
+**Date:** 2026-12-24
 **Scope:** host-side audio output contract for the SMS vertical slice. This document does not authorize unresolved PSG writes, clocks, phase, or hardware behavior.
 
 ## Current repository facts
