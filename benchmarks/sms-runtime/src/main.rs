@@ -676,7 +676,6 @@ fn run_presenter_upload_benchmark(
 }
 
 #[derive(Default)]
-#[derive(Default)]
 struct AudioHostSummary {
     available: bool,
     error: Option<String>,
