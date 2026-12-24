@@ -94,7 +94,7 @@ A análise da closure de dependências do pacote desktop no lockfile identificou
 
 Isso mantém line tables úteis para depuração, reduzindo informação de debug em relação ao nível completo. A compilação incremental local permanece habilitada para não sacrificar a velocidade das iterações.
 
-**CI:** os jobs Rust centrais passam a usar `CARGO_PROFILE_DEV_DEBUG=0`, `CARGO_PROFILE_TEST_DEBUG=0` e `CARGO_INCREMENTAL=0`. Em runners efêmeros, não há benefício duradouro em acumular incremental local; os caches de dependências/build continuam disponíveis. O perfil Release não é alterado.
+**CI:** os jobs Rust centrais passam a usar `CARGO_PROFILE_DEV_DEBUG=0` e `CARGO_PROFILE_TEST_DEBUG=0`. O GitHub Actions define `CI=true`, e o Cargo já desativa incremental por padrão nesse ambiente; não adicionamos `CARGO_INCREMENTAL=0` redundante. Localmente, incremental permanece habilitado para acelerar recompilações. O perfil Release não é alterado.
 
 **UNKNOWN:** redução exata do diretório `target` depende de medições reais antes/depois no mesmo runner, SHA, toolchain, target e conjunto de comandos. Não há número de economia presumido nesta PR.
 
