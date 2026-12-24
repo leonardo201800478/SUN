@@ -195,8 +195,7 @@ jobs:
           python3 -u tools/psg-reference/run_ares_gear006_probe.py \
             --binary "$ARES_BIN" \
             --working-dir "$ARES_RUNDIR" \
-            ${{ runner.temp }}/ares-gear006-traces/*
-            ${{ runner.temp }}/ares-noise-control-rewrite/*
+            --output-dir "$RUNNER_TEMP/ares-gear006-traces"
 
       - name: Run selected cold-start noise-control rewrite offsets
         shell: bash
