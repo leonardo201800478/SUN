@@ -1274,3 +1274,111 @@ mod tests {
         assert_eq!(output, [8.0]);
     }
 }
+
+
+/// Errors returned while expanding a mono stream to interleaved stereo.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StereoExpandError {
+    OutputLengthOverflow,
+    OutputLengthMismatch { expected: usize, actual: usize },
+    NonFiniteInput { index: usize },
+}
+
+impl fmt::Display for StereoExpandError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+
+impl std::error::Error for StereoExpandError {}
+
+/// Duplicates each mono sample into an interleaved stereo output buffer.
+///
+/// The contract is exact: for every frame n, output[2*n] and output[2*n + 1]
+/// receive the same input sample without gain, pan, normalization, filtering,
+/// resampling, or clipping. The output must contain exactly two samples per
+/// input frame. Validation completes before the first output write, so an
+/// error leaves the destination unchanged.
+///
+/// This is a host-format conversion helper. It does not create a device stream
+/// or advance emulated time.
+pub fn duplicate_mono_to_stereo_into(
+    input: &[f32],
+    output: &mut [f32],
+) -> Result<(), StereoExpandError> {
+    let expected = input
+        .len()
+        .checked_mul(2)
+        .ok_or(StereoExpandError::OutputLengthOverflow)?;
+    if output.len() != expected {
+        return Err(StereoExpandError::OutputLengthMismatch {
+            expected,
+            actual: output.len(),
+        });
+    }
+
+    for (index, sample) in input.iter().copied().enumerate() {
+        if !sample.is_finite() {
+            return Err(StereoExpandError::NonFiniteInput { index });
+        }
+    }
+
+    for (sample, frame) in input.iter().copied().zip(output.chunks_exact_mut(2)) {
+        frame[0] = sample;
+        frame[1] = sample;
+    }
+
+    Ok(())
+}
+
+#[cfg(test)]
+mod stereo_expansion_tests {
+    use super::{StereoExpandError, duplicate_mono_to_stereo_into};
+
+    #[test]
+    fn mono_is_duplicated_bit_exactly_to_left_and_right() {
+        let input = [0.0_f32, 0.25, -0.5, 1.0, -1.0];
+        let mut output = [9.0_f32; 10];
+
+        duplicate_mono_to_stereo_into(&input, &mut output).unwrap();
+
+        for (index, sample) in input.iter().copied().enumerate() {
+            assert_eq!(output[index * 2].to_bits(), sample.to_bits());
+            assert_eq!(output[index * 2 + 1].to_bits(), sample.to_bits());
+        }
+    }
+
+    #[test]
+    fn wrong_stereo_buffer_length_is_rejected_without_mutation() {
+        let input = [0.25_f32, -0.5];
+        let mut output = [7.0_f32; 3];
+
+        assert_eq!(
+            duplicate_mono_to_stereo_into(&input, &mut output),
+            Err(StereoExpandError::OutputLengthMismatch {
+                expected: 4,
+                actual: 3,
+            })
+        );
+        assert_eq!(output, [7.0; 3]);
+    }
+
+    #[test]
+    fn non_finite_mono_input_is_rejected_without_mutation() {
+        let input = [0.25_f32, f32::NAN];
+        let mut output = [7.0_f32; 4];
+
+        assert_eq!(
+            duplicate_mono_to_stereo_into(&input, &mut output),
+            Err(StereoExpandError::NonFiniteInput { index: 1 })
+        );
+        assert_eq!(output, [7.0; 4]);
+    }
+
+    #[test]
+    fn empty_mono_stream_expands_to_empty_stereo_stream() {
+        let mut output = [];
+        duplicate_mono_to_stereo_into(&[], &mut output).unwrap();
+        assert!(output.is_empty());
+    }
+}
