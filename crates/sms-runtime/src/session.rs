@@ -6,16 +6,43 @@
 
 use core::fmt;
 
-use sun_chronos_time::ClockDomain;
-use sun_sms_machine::{SmsMachine, SmsMachineContext, SmsVdpRasterCursor, VdpRasterDispatchError};
+use sun_chronos_coordinator::TemporalIdentity;
+use sun_chronos_time::{ClockDomain, ClockError, ClockRatio, MachineTime};
+use sun_device_contracts::{DeviceIdentity, DeviceRevision};
+use sun_sms_firmware::{FirmwareImage, SmsFirmwareModel};
+use sun_sms_machine::{
+    DeviceModelIdentity, SmsMachine, SmsMachineContext, SmsMachineContextAuthority,
+    SmsSoftwareProfile, SmsVdpRasterCursor, VdpRasterDispatchError, SMS1_NTSC_JAPAN,
+};
 use sun_sms_memory::{
-    Cartridge, CartridgeError, MemoryControl, SYSTEM_RAM_BYTES, SegaMapperRevision, SmsMemory,
+    Cartridge, CartridgeError, FirmwareMappingError, MemoryControl, SYSTEM_RAM_BYTES,
+    SegaMapperRevision, SmsMemory,
 };
 use sun_sms_psg::{PsgError, SmsPsg, SmsPsgSnapshotV1};
 use sun_sms_vdp::{SmsVdp, SmsVdpInitialState, VdpError};
 use sun_z80_core::{Z80ArchitecturalState, Z80Registers};
 
+pub const SMS1_NTSC_TICKS_PER_TSTATE: u128 = 3;
+pub const SMS1_NTSC_TICKS_PER_PIXEL: u128 = 2;
+pub const SMS1_NTSC_TSTATES_PER_LINE: u128 = 228;
+pub const SMS1_NTSC_PIXELS_PER_LINE: u128 = 342;
+pub const SMS1_NTSC_TICKS_PER_LINE: u128 = 684;
+pub const SMS1_NTSC_LINES_PER_FRAME: u128 = 262;
+pub const SMS1_NTSC_TSTATES_PER_FRAME: u64 = 59_736;
+pub const SMS1_NTSC_TICKS_PER_FRAME: u128 = 179_208;
+
 use crate::{SmsRuntime, SmsRuntimeMedia};
+
+
+/// Explicit firmware policy for one SMS software-compatibility session.
+#[derive(Debug, Default)]
+pub enum SmsRuntimeBootMode {
+    /// Start the cartridge at the reset vector without a BIOS image.
+    #[default]
+    DirectCartridge,
+    /// Map a previously content-validated Master System firmware image.
+    WithBios(FirmwareImage),
+}
 
 /// Explicit cartridge mapping selected by the session owner.
 ///
@@ -63,6 +90,11 @@ pub enum SmsRuntimeSessionError {
     Vdp(VdpError),
     Psg(PsgError),
     Raster(VdpRasterDispatchError),
+    Clock(ClockError),
+    Context(sun_sms_machine::ContextError),
+    UnsupportedSoftwareProfile(&'static str),
+    FirmwareModelMismatch(SmsFirmwareModel),
+    FirmwareMapping(FirmwareMappingError),
 }
 
 impl fmt::Display for SmsRuntimeSessionError {
@@ -78,11 +110,169 @@ impl std::error::Error for SmsRuntimeSessionError {
             Self::Vdp(error) => Some(error),
             Self::Psg(error) => Some(error),
             Self::Raster(error) => Some(error),
+            Self::Clock(error) => Some(error),
+            Self::Context(error) => Some(error),
+            Self::FirmwareMapping(error) => Some(error),
+            Self::UnsupportedSoftwareProfile(_) | Self::FirmwareModelMismatch(_) => None,
         }
     }
 }
 
 impl SmsRuntime {
+    /// Compose the first supported SMS session using the default direct-cartridge path.
+    ///
+    /// The profile is explicit and must be exactly SMS1_NTSC_JAPAN. The owner ID
+    /// is supplied by the session owner and must be unique for the active runtime
+    /// lineage. All compatibility reset values are deterministic software-model
+    /// choices; they are not claims about universal physical power-on state.
+    pub fn from_media_for_profile(
+        media: SmsRuntimeMedia,
+        profile: SmsSoftwareProfile,
+        z80_owner: u64,
+    ) -> Result<Self, SmsRuntimeSessionError> {
+        Self::from_media_for_profile_with_boot_mode(
+            media,
+            profile,
+            z80_owner,
+            SmsRuntimeBootMode::DirectCartridge,
+        )
+    }
+
+    /// Compose an SMS1 profile session with an explicit firmware policy.
+    ///
+    /// DirectCartridge is the default. WithBios accepts only an already validated
+    /// Master System FirmwareImage; no BIOS bytes or hashes are embedded here.
+    pub fn from_media_for_profile_with_boot_mode(
+        media: SmsRuntimeMedia,
+        profile: SmsSoftwareProfile,
+        z80_owner: u64,
+        boot_mode: SmsRuntimeBootMode,
+    ) -> Result<Self, SmsRuntimeSessionError> {
+        if profile != SMS1_NTSC_JAPAN {
+            return Err(SmsRuntimeSessionError::UnsupportedSoftwareProfile(
+                profile.id(),
+            ));
+        }
+
+        let profile_identity = profile
+            .profile_identity()
+            .ok_or(SmsRuntimeSessionError::UnsupportedSoftwareProfile(
+                profile.id(),
+            ))?;
+        let device_model = DeviceModelIdentity::new(
+            profile.id(),
+            profile.revision(),
+            profile.contract_revision(),
+        )
+        .map_err(SmsRuntimeSessionError::Context)?;
+        let hardware = DeviceIdentity::new(
+            "sms-physical-identity-unresolved",
+            DeviceRevision::Unknown,
+        )
+        .ok_or(SmsRuntimeSessionError::UnsupportedSoftwareProfile(
+            profile.id(),
+        ))?;
+        let mut authority =
+            SmsMachineContextAuthority::new(z80_owner).map_err(SmsRuntimeSessionError::Context)?;
+        let context = authority
+            .next_context(profile_identity, device_model, hardware)
+            .map_err(SmsRuntimeSessionError::Context)?;
+
+        // ClockRatio is local Z80 T-states per common CHRONOS tick.
+        // 1/3 therefore makes every Z80 T-state exactly three integer ticks.
+        let clock = ClockDomain::new(
+            ClockRatio::new(1, SMS1_NTSC_TICKS_PER_TSTATE as u64)
+                .map_err(SmsRuntimeSessionError::Clock)?,
+            MachineTime::ZERO,
+        );
+        let raster_cursor = SmsVdpRasterCursor::new(
+            TemporalIdentity {
+                owner: z80_owner,
+                id: 1,
+                generation: 1,
+            },
+            profile.video_region(),
+            profile.display_height(),
+            0,
+            0,
+        )
+        .map_err(SmsRuntimeSessionError::Raster)?;
+
+        let image = media.into_image();
+        let cartridge = Cartridge::new_sega_image(
+            image,
+            [0, 1, 2],
+            0,
+            SegaMapperRevision::Standard,
+        )
+        .map_err(SmsRuntimeSessionError::Cartridge)?;
+        let memory_control = MemoryControl::from_port_value(0x00);
+        let initial_system_ram = [0; SYSTEM_RAM_BYTES];
+        let memory = match boot_mode {
+            SmsRuntimeBootMode::DirectCartridge => {
+                SmsMemory::new(cartridge, memory_control, initial_system_ram)
+            }
+            SmsRuntimeBootMode::WithBios(firmware) => {
+                let model = firmware.descriptor().model();
+                if model != SmsFirmwareModel::MasterSystem {
+                    return Err(SmsRuntimeSessionError::FirmwareModelMismatch(model));
+                }
+                SmsMemory::new_with_firmware(
+                    cartridge,
+                    memory_control,
+                    initial_system_ram,
+                    firmware.as_bytes(),
+                )
+                .map_err(SmsRuntimeSessionError::FirmwareMapping)?
+            }
+        };
+
+        let vdp = SmsVdp::new(SmsVdpInitialState {
+            part_number: sun_sms_vdp::VdpPartNumber::Sms3155124,
+            registers: [0; sun_sms_vdp::REGISTER_COUNT],
+            vram: Box::new([0; sun_sms_vdp::VRAM_BYTES]),
+            cram: [0; sun_sms_vdp::CRAM_BYTES],
+            address: 0,
+            code: 0,
+            read_buffer: 0,
+            control_pending: false,
+            first_control_byte: 0,
+            frame_interrupt_pending: false,
+            line_interrupt_pending: false,
+            sprite_overflow: false,
+            sprite_collision: false,
+            line_counter: 0,
+        })
+        .map_err(SmsRuntimeSessionError::Vdp)?;
+        let psg = SmsPsg::new(SmsPsgSnapshotV1 {
+            tone_periods: [1; 3],
+            attenuation: [15; 4],
+            noise_control: 0,
+            latched_register: 0,
+            input_divider_phase: 0,
+            tone_counters: [1; 3],
+            tone_outputs: [false; 3],
+            noise_counter: 1,
+            noise_counter_output: false,
+            lfsr: 0x8000,
+            noise_clock_model: sun_sms_psg::NoiseClockModel::SmsPowerCounterObservation,
+            tone_counter_write_policy: sun_sms_psg::ToneCounterWritePolicy::PreserveCurrentCounter,
+            noise_divider_write_policy: sun_sms_psg::NoiseDividerWritePolicy::PreserveCurrentPhase,
+            tone2_noise_clock_policy: sun_sms_psg::Tone2NoiseClockPolicy::BlockUnresolved,
+        })
+        .map_err(SmsRuntimeSessionError::Psg)?;
+        let machine = SmsMachine::new_with_architectural_state(
+            context,
+            clock,
+            Z80Registers::default(),
+            Z80ArchitecturalState::default(),
+            memory,
+            vdp,
+            psg,
+        );
+        Self::new(machine, raster_cursor).map_err(SmsRuntimeSessionError::Raster)
+    }
+
     /// Consume loaded media and compose memory, machine and runtime from explicit state.
     ///
     /// This is a composition constructor, not a boot/reset routine. It does not
