@@ -189,8 +189,18 @@ fn main() -> Result<(), Box<dyn Error>> {
         &integrated_summary,
     );
 
+    let run_id = std::env::var("SUN_BENCH_RUN_ID").unwrap_or_else(|_| "local".into());
+    if run_id.is_empty()
+        || !run_id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+    {
+        return Err("SUN_BENCH_RUN_ID must contain only ASCII letters, digits, '-' or '_'".into());
+    }
     fs::create_dir_all("target")?;
-    fs::write("target/sms-runtime-benchmark.csv", &csv)?;
+    let output_path = format!("target/sms-runtime-benchmark-{run_id}.csv");
+    fs::write(&output_path, &csv)?;
+    println!("Benchmark report: {output_path}");
     print!("{csv}");
     Ok(())
 }
