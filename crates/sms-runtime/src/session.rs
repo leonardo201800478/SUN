@@ -55,6 +55,7 @@ pub struct SmsRuntimeSessionConfig {
     pub vdp_initial_state: SmsVdpInitialState,
     pub psg_initial_state: SmsPsgSnapshotV1,
     pub raster_cursor: SmsVdpRasterCursor,
+    pub sprite_limit_mode: crate::SpriteLimitMode,
 }
 
 /// Failure while composing a runtime from immutable media and explicit state.
@@ -131,7 +132,10 @@ impl SmsRuntime {
             psg,
         );
 
-        Self::new(machine, config.raster_cursor).map_err(SmsRuntimeSessionError::Raster)
+        let mut runtime =
+            Self::new(machine, config.raster_cursor).map_err(SmsRuntimeSessionError::Raster)?;
+        runtime.set_sprite_limit_mode(config.sprite_limit_mode);
+        Ok(runtime)
     }
 }
 
@@ -227,6 +231,7 @@ mod tests {
                 tone2_noise_clock_policy: Tone2NoiseClockPolicy::BlockUnresolved,
             },
             raster_cursor,
+            sprite_limit_mode: crate::SpriteLimitMode::HardwareLimit,
         }
     }
 
