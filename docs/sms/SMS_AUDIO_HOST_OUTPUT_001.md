@@ -9,8 +9,8 @@
 - `sun-sms-audio-dsp` contains caller-configured PSG transfer, linear PSG/FM mixing, rational FIR resampling, and an optional caller-configured analog conditioning stage. It now also exposes an Ares v148 Master System source-level PSG transfer preset; the Ares-matching filter/resampler profile is not yet implemented.
 - `sun-sms-machine` and `sun-sms-runtime` expose a bounded digital capture path that records a PSG output snapshot only when the corresponding input clock is committed through the existing CHRONOS execution path. Capture uses caller-owned storage, stops before the next sample-producing T-state when full, and can resume without losing divider phase. Machine errors report any samples already written for committed edges.
 - Each captured digital snapshot carries its CHRONOS virtual timestamp. The capture is not PCM; the runtime still does not publish a PCM stream or derive a sample rate/resampling ratio.
-- `sun-host-wasapi` provides a standalone native WASAPI render worker, but it is not yet connected to the desktop or runtime.
-- The desktop application still reports `audio_output = false`; it must remain disabled until a real PCM producer is connected.
+- `sun-host-wasapi` provides the native WASAPI render worker. `sun-sms-audio-host::WasapiPcmSink` now adapts it to the host-independent runtime audio session; the desktop factory opens it only after SMS runtime admission.
+- The desktop application still reports `audio_output = false`; it remains disabled until an admitted, executable SMS runtime session is created. The PCM producer now exists in `sun-sms-audio-session`.
 - The mono-to-stereo helper is a pure buffer conversion primitive; the WASAPI worker independently enforces the same front-left/front-right equality at the endpoint boundary.
 
 ## Relative PSG attenuation reference
@@ -74,7 +74,7 @@ The new `sun-host-wasapi` crate implements the host sink boundary:
 - the render loop uses preallocated buffers, fills underruns with silence, and records underrun/overflow/rendered/out-of-range counters;
 - shutdown is bounded by the event wait timeout; no host clock or callback advances CHRONOS.
 
-**Not yet integrated:** the SMS runtime still has no PCM producer, so the desktop does not instantiate this worker and no gameplay audio is emitted by this crate alone. The upstream DSP must resample to the endpoint sample rate reported by `OutputInfo`. Default-device hotplug recovery and MMCSS thread scheduling are not yet implemented. Hardware playback, loopback capture, and in-game A/B are intentionally deferred until the runtime PCM path is connected.
+**Desktop activation remains admission-gated:** the runtime core intentionally exposes digital capture rather than owning PCM. The new `sun-sms-audio-session` composes that capture with DSP and the `WasapiPcmSink` adapter; `apps/desktop/src/audio_output.rs` exposes the factory. The desktop does not instantiate the worker until an SMS runtime session has passed boot/mapper/I/O admission, so gameplay audio is not yet active in the GUI. The DSP resamples to the endpoint rate reported by `OutputInfo`. Default-device hotplug recovery and MMCSS thread scheduling are not yet implemented. Device-backed playback and in-game A/B remain deferred until an admitted session is available; loopback capture remains deferred.
 
 ## Ares-equivalent level calibration
 

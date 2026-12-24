@@ -210,9 +210,7 @@ where
         let start_time = self.runtime.current_time();
         let mut total_tstates = 0_u64;
         let mut total_instructions = 0_u64;
-        let mut final_run: Option<SmsCpuRunReport> = None;
-
-        loop {
+        let final_run = loop {
             let remaining = max_tstates.saturating_sub(total_tstates);
             let result = self.runtime.run_sms_until_with_psg_capture(
                 constraints,
@@ -231,8 +229,6 @@ where
                     total_tstates = total_tstates.saturating_add(report.run.tstates_completed);
                     total_instructions =
                         total_instructions.saturating_add(report.run.instructions_completed);
-                    final_run = Some(report.run);
-
                     let buffer_full = matches!(
                         report.run.stop_reason,
                         SmsCpuRunStopReason::PsgCaptureBufferFull { .. }
@@ -246,7 +242,7 @@ where
                         }
                         continue;
                     }
-                    break;
+                    break report.run;
                 }
                 Err(error) => {
                     self.pending_samples = error.samples_written;
@@ -262,9 +258,9 @@ where
                     return Err(SmsAudioSessionError::Machine(error));
                 }
             }
-        }
+        };
 
-        let mut run = final_run.expect("runtime is always advanced at least once");
+        let mut run = final_run;
         run.start_time = start_time;
         run.tstates_completed = total_tstates;
         run.instructions_completed = total_instructions;
