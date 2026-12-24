@@ -123,10 +123,7 @@ impl WasapiOutput {
         Err(OutputError::UnsupportedPlatform)
     }
 
-    pub fn try_write_mono(
-        &mut self,
-        _samples: &[f32],
-    ) -> Result<WriteReport, OutputError> {
+    pub fn try_write_mono(&mut self, _samples: &[f32]) -> Result<WriteReport, OutputError> {
         Err(OutputError::UnsupportedPlatform)
     }
 
