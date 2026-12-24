@@ -17,7 +17,6 @@ use sun_sms_machine::{
     SmsPsgCaptureSample, SmsVdpBoundaryRunError, SmsVdpBoundaryRunOutcome, SmsVdpLineBoundary, SmsVdpRasterCursor,
     VdpRasterDispatchError, WaitSampleInput,
 };
-use sun_sms_psg::PsgDigitalOutput;
 pub use sun_sms_vdp::SpriteLimitMode;
 use sun_sms_vdp::{
     VDP_MODE4_STATIC_FRAME_LINES, VdpRenderError, VdpRgbScanline, VdpRgbStaticFrame,
@@ -313,8 +312,7 @@ impl SmsRuntime {
 #[cfg(test)]
 mod tests {
     use super::{
-        PsgDigitalOutput, SmsPsgCaptureSample, SmsRuntime, SmsRuntimeFrameAssembler,
-        SmsRuntimeFrameAssemblyError,
+        SmsPsgCaptureSample, SmsRuntime, SmsRuntimeFrameAssembler, SmsRuntimeFrameAssemblyError,
         SmsRuntimeFrameStepError, SmsRuntimeFrameStepOutcome, SmsRuntimeLineError,
         SmsRuntimeLineOutcome,
     };
@@ -326,6 +324,7 @@ mod tests {
         SmsVdpLineBoundary, SmsVdpRasterCursor,
     };
     use sun_sms_memory::{Cartridge, MemoryControl, SYSTEM_RAM_BYTES, SmsMemory};
+    use sun_sms_psg::PsgDigitalOutput;
     use sun_sms_psg::{
         NoiseClockModel, NoiseDividerWritePolicy, SmsPsg, SmsPsgSnapshotV1, Tone2NoiseClockPolicy,
         ToneCounterWritePolicy,
