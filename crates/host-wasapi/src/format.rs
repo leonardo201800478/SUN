@@ -73,7 +73,6 @@ impl EndpointFormat {
     pub(crate) fn block_align(self) -> usize {
         self.block_align
     }
-
 }
 
 /// Encodes mono frames into the endpoint's interleaved format.
@@ -279,9 +278,7 @@ mod tests {
 
     #[test]
     fn channel_mask_without_front_left_and_right_is_rejected() {
-        assert!(
-            EndpointFormat::new(2, 8, 0x4, HostSampleFormat::Float32).is_err()
-        );
+        assert!(EndpointFormat::new(2, 8, 0x4, HostSampleFormat::Float32).is_err());
     }
 
     #[test]
