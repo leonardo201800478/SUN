@@ -12,6 +12,7 @@ sun-sms-machine = { path = "../sms-machine" }
 sun-sms-psg = { path = "../sms-psg" }
 sun-sms-vdp = { path = "../sms-vdp" }
 sun-sms-memory = { path = "../sms-memory" }
+sun-sms-firmware = { path = "../sms-firmware" }
 sun-z80-core = { path = "../z80-core" }
 
 [dev-dependencies]
