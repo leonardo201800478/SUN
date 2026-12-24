@@ -15,13 +15,13 @@ pub use session::{SmsCartridgeMapping, SmsRuntimeSessionConfig, SmsRuntimeSessio
 
 use sun_chronos_coordinator::AdvanceConstraints;
 use sun_chronos_time::MachineTime;
-use sun_sms_machine::{
-    SmsCpuRunReport, SmsMachineError, SmsVdpBoundaryRunError, SmsVdpBoundaryRunOutcome,
-    SmsVdpLineBoundary, VdpRasterDispatchError, WaitSampleInput,
-};
 pub use sun_sms_machine::{
     DeviceModelIdentity, SmsMachine, SmsMachineContext, SmsMachineContextAuthority,
     SmsVdpRasterCursor,
+};
+use sun_sms_machine::{
+    SmsCpuRunReport, SmsMachineError, SmsVdpBoundaryRunError, SmsVdpBoundaryRunOutcome,
+    SmsVdpLineBoundary, VdpRasterDispatchError, WaitSampleInput,
 };
 pub use sun_sms_machine::{SmsPsgCaptureRunError, SmsPsgCaptureRunReport, SmsPsgCaptureSample};
 pub use sun_sms_vdp::SpriteLimitMode;
