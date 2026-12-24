@@ -375,7 +375,7 @@ mod tests {
         let clock = ClockDomain::new(ClockRatio::new(1, 1).unwrap(), MachineTime::ZERO);
         let memory = SmsMemory::new(
             Cartridge::new_linear(vec![0; 0x4000]).unwrap(),
-            MemoryControl::from_port_value(0),
+            MemoryControl::from_port_value(0xAB),
             [0; SYSTEM_RAM_BYTES],
         );
         let vdp = SmsVdp::new(SmsVdpInitialState {
