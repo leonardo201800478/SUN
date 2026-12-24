@@ -486,7 +486,7 @@ impl SmsMachine {
 
         if self.active_instruction_id.is_none() {
             if advance_psg_clock {
-                match self.prepare_psg_clock_candidate() {
+                match self.preflight_psg_clock_if_next_edge(constraints) {
                     Ok(_) => {}
                     Err(SmsMachineError::PsgClockUnresolved) => {
                         return Ok(finish(
@@ -521,7 +521,7 @@ impl SmsMachine {
                     ));
                 }
                 if advance_psg_clock {
-                    match self.prepare_psg_clock_candidate() {
+                    match self.preflight_psg_clock_if_next_edge(constraints) {
                         Ok(_) => {}
                         Err(SmsMachineError::PsgClockUnresolved) => {
                             return Ok(finish(
@@ -974,8 +974,23 @@ impl SmsMachine {
         };
 
         let z80_cycles_before = self.bridge.clock().total_cycles();
-        let psg_after_tstate = if advance_psg_clock {
-            match self.prepare_psg_clock_candidate() {
+        let expected_clock_cycles = self
+            .bridge
+            .preview_next_tstate_clock_cycles(constraints)
+            .map_err(SmsMachineError::Bridge)?;
+        if expected_clock_cycles > 1 {
+            return Err(SmsMachineError::PsgClockAdvanceMismatch(
+                expected_clock_cycles,
+            ));
+        }
+        let psg_advance_cycles = if advance_psg_clock {
+            expected_clock_cycles
+        } else {
+            0
+        };
+        let psg_after_tstate = match psg_advance_cycles {
+            0 => self.psg,
+            1 => match self.prepare_psg_clock_candidate() {
                 Ok(candidate) => candidate,
                 Err(SmsMachineError::PsgClockUnresolved) => {
                     return Ok(MachineStepOutcome::BlockUnresolved {
@@ -983,9 +998,8 @@ impl SmsMachine {
                     });
                 }
                 Err(error) => return Err(error),
-            }
-        } else {
-            self.psg
+            },
+            unexpected => return Err(SmsMachineError::PsgClockAdvanceMismatch(unexpected)),
         };
 
         #[cfg(test)]
@@ -995,15 +1009,38 @@ impl SmsMachine {
         let mut psg_write_committed = false;
 
         #[cfg(test)]
-        let grant_decision = self
+        let grant_decision_result = self
             .bridge
-            .grant_next_tstate_with_io_write_commit_plan(constraints, io_write_commit_plan)
-            .map_err(SmsMachineError::Bridge)?;
+            .grant_next_tstate_with_io_write_commit_plan(constraints, io_write_commit_plan);
         #[cfg(not(test))]
-        let grant_decision = self
-            .bridge
-            .grant_next_tstate_with_constraints(constraints)
-            .map_err(SmsMachineError::Bridge)?;
+        let grant_decision_result = self.bridge.grant_next_tstate_with_constraints(constraints);
+
+        let grant_decision = match grant_decision_result {
+            Ok(decision) => decision,
+            Err(error) => {
+                // Some bridge failures are terminal after CHRONOS has already
+                // committed the edge (for example, adapter admission failure).
+                // Keep the PSG aligned if that happened; do not clock it when
+                // the bridge failed before time advanced.
+                let elapsed = self
+                    .bridge
+                    .clock()
+                    .total_cycles()
+                    .checked_sub(z80_cycles_before)
+                    .ok_or(SmsMachineError::PsgClockDomainReversed)?;
+                if elapsed == expected_clock_cycles {
+                    self.commit_psg_for_elapsed_z80_cycles(
+                        z80_cycles_before,
+                        psg_after_tstate,
+                        expected_clock_cycles,
+                        advance_psg_clock,
+                    )?;
+                } else if elapsed != 0 {
+                    return Err(SmsMachineError::PsgClockAdvanceMismatch(elapsed));
+                }
+                return Err(SmsMachineError::Bridge(error));
+            }
+        };
 
         let grant = match grant_decision {
             GrantDecision::Granted(grant) => grant,
@@ -1011,6 +1048,7 @@ impl SmsMachine {
                 self.commit_psg_for_elapsed_z80_cycles(
                     z80_cycles_before,
                     psg_after_tstate,
+                    expected_clock_cycles,
                     advance_psg_clock,
                 )?;
                 return Ok(MachineStepOutcome::StoppedAtHorizon { at });
@@ -1019,6 +1057,7 @@ impl SmsMachine {
                 self.commit_psg_for_elapsed_z80_cycles(
                     z80_cycles_before,
                     psg_after_tstate,
+                    expected_clock_cycles,
                     advance_psg_clock,
                 )?;
                 return Ok(MachineStepOutcome::StoppedAtBoundary { at, plan });
@@ -1027,6 +1066,7 @@ impl SmsMachine {
                 self.commit_psg_for_elapsed_z80_cycles(
                     z80_cycles_before,
                     psg_after_tstate,
+                    expected_clock_cycles,
                     advance_psg_clock,
                 )?;
                 return Ok(MachineStepOutcome::StoppedAtEndpoint { at, plan });
@@ -1042,6 +1082,18 @@ impl SmsMachine {
                 });
             }
         };
+
+        // CHRONOS has committed this local edge. On the integrated SMS path,
+        // commit the matching PSG state before any later bus/CPU continuation
+        // error can leave the peripheral behind virtual time. CPU-only diagnostic
+        // paths deliberately opt out. This is software accounting, not a claim
+        // about physical sub-T-state bus-edge ordering.
+        self.commit_psg_for_elapsed_z80_cycles(
+            z80_cycles_before,
+            psg_after_tstate,
+            expected_clock_cycles,
+            advance_psg_clock,
+        )?;
 
         let mut input = Z80TStateInput::default();
         if let Some((sample_id, next_sample_id, wait)) = wait_sample {
@@ -1108,12 +1160,6 @@ impl SmsMachine {
         self.bridge
             .complete_grant(grant, input)
             .map_err(SmsMachineError::Bridge)?;
-
-        self.commit_psg_for_elapsed_z80_cycles(
-            z80_cycles_before,
-            psg_after_tstate,
-            advance_psg_clock,
-        )?;
         #[cfg(test)]
         if psg_write_committed {
             self.psg = psg_after_tstate;
@@ -1141,28 +1187,44 @@ impl SmsMachine {
         }
     }
 
+    fn preflight_psg_clock_if_next_edge(
+        &self,
+        constraints: AdvanceConstraints,
+    ) -> Result<(), SmsMachineError> {
+        match self
+            .bridge
+            .preview_next_tstate_clock_cycles(constraints)
+            .map_err(SmsMachineError::Bridge)?
+        {
+            0 => Ok(()),
+            1 => self.prepare_psg_clock_candidate().map(|_| ()),
+            unexpected => Err(SmsMachineError::PsgClockAdvanceMismatch(unexpected)),
+        }
+    }
+
     fn commit_psg_for_elapsed_z80_cycles(
         &mut self,
         cycles_before: u128,
         candidate: SmsPsg,
-        enabled: bool,
+        expected_clock_cycles: u128,
+        advance_psg_clock: bool,
     ) -> Result<(), SmsMachineError> {
-        if !enabled {
-            return Ok(());
-        }
-
         let elapsed = self
             .bridge
             .clock()
             .total_cycles()
             .checked_sub(cycles_before)
             .ok_or(SmsMachineError::PsgClockDomainReversed)?;
+        if elapsed != expected_clock_cycles {
+            return Err(SmsMachineError::PsgClockAdvanceMismatch(elapsed));
+        }
         match elapsed {
             0 => Ok(()),
-            1 => {
+            1 if advance_psg_clock => {
                 self.psg = candidate;
                 Ok(())
             }
+            1 => Ok(()),
             unexpected => Err(SmsMachineError::PsgClockAdvanceMismatch(unexpected)),
         }
     }
@@ -5639,7 +5701,23 @@ mod tests {
             SmsCpuRunStopReason::TemporalEndpoint { at, .. }
                 if at == MachineTime::from_ticks(1)
         ));
-        assert_eq!(machine.psg().input_divider_phase(), (before_phase + 1) % 16);
+        let phase_after_endpoint = machine.psg().input_divider_phase();
+        assert_eq!(phase_after_endpoint, (before_phase + 1) % 16);
+        assert_eq!(machine.bridge().clock().total_cycles(), 1);
+
+        // Releasing the endpoint completes the already-reached CPU edge. It
+        // must not consume a second PSG input clock at the same timestamp.
+        let released = machine
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(10)),
+                1,
+                |_| None,
+            )
+            .unwrap();
+        assert_eq!(released.tstates_completed, 1);
+        assert_eq!(released.end_time, MachineTime::from_ticks(1));
+        assert_eq!(machine.bridge().clock().total_cycles(), 1);
+        assert_eq!(machine.psg().input_divider_phase(), phase_after_endpoint);
     }
 
     #[test]
@@ -5676,6 +5754,91 @@ mod tests {
         ));
         assert_eq!(machine.bridge().cpu().snapshot(), before_cpu);
         assert_eq!(machine.psg().snapshot(), before_psg);
+    }
+
+    #[test]
+    fn sms_runtime_driver_does_not_block_unresolved_tone2_before_next_chronos_edge() {
+        let mut machine = synthetic_machine_with(vec![0x00; 0x2000], 0, Z80Registers::default());
+        let mut unresolved = machine.psg().snapshot();
+        unresolved.noise_control = 0x03;
+        unresolved.tone2_noise_clock_policy = Tone2NoiseClockPolicy::BlockUnresolved;
+        machine.psg = SmsPsg::new(unresolved).unwrap();
+        let before_psg = machine.psg().snapshot();
+
+        let report = machine
+            .run_sms_until(AdvanceConstraints::new(MachineTime::ZERO), 1, |_| None)
+            .unwrap();
+
+        assert_eq!(report.tstates_completed, 0);
+        assert_eq!(report.end_time, MachineTime::ZERO);
+        assert!(matches!(
+            report.stop_reason,
+            SmsCpuRunStopReason::SafeHorizonReached { at }
+                if at == MachineTime::ZERO
+        ));
+        assert_eq!(machine.psg().snapshot(), before_psg);
+        assert_eq!(machine.bridge().clock().total_cycles(), 0);
+    }
+
+    #[test]
+    fn sms_psg_clock_tracks_chronos_through_waited_system_ram_write() {
+        let mut machine = synthetic_machine_with(
+            vec![0x22, 0x00, 0xC0], // LD (C000),HL
+            0,
+            Z80Registers {
+                hl: 0x1234,
+                ..Z80Registers::default()
+            },
+        );
+        let initial_phase = machine.psg().input_divider_phase();
+        let mut write_wait_asserted = false;
+        let mut write_wait_released = false;
+
+        let report = machine
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                17,
+                |action| match action {
+                    Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    }),
+                    Z80Action::MemoryRead(pins) if pins.wait_sample => Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    }),
+                    Z80Action::MemoryWrite(pins) if pins.wait_sample && !write_wait_asserted => {
+                        write_wait_asserted = true;
+                        Some(WaitSampleInput {
+                            source: WaitSource::Fixture,
+                            asserted: true,
+                        })
+                    }
+                    Z80Action::MemoryWrite(pins) if pins.wait_sample => {
+                        write_wait_released = true;
+                        Some(WaitSampleInput {
+                            source: WaitSource::Fixture,
+                            asserted: false,
+                        })
+                    }
+                    _ => None,
+                },
+            )
+            .unwrap();
+
+        let elapsed_cycles = machine.bridge().clock().total_cycles();
+        assert!(write_wait_asserted);
+        assert!(write_wait_released);
+        assert_eq!(report.tstates_completed, 17);
+        assert_eq!(report.instructions_completed, 1);
+        assert_eq!(elapsed_cycles, 17);
+        assert_eq!(
+            machine.psg().input_divider_phase(),
+            ((u128::from(initial_phase) + elapsed_cycles) % 16) as u8
+        );
+        assert_eq!(machine.memory().read(0xC000), BusRead::Driven(0x34));
+        assert_eq!(machine.memory().read(0xC001), BusRead::Driven(0x12));
+        assert_eq!(machine.bridge().adapter().snapshot().pending_key, None);
     }
 
     #[test]

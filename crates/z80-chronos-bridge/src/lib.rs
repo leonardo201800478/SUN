@@ -160,6 +160,62 @@ impl Z80ChronosBridge {
     pub const fn clock(&self) -> &ClockDomain {
         &self.clock
     }
+
+    /// Preview how many local Z80 clock edges the next grant would consume.
+    ///
+    /// This is a read-only timing query for device preflight. It mirrors the
+    /// bridge's exact edge/constraint calculation without committing CHRONOS
+    /// time, admitting a bus transaction, or consuming a CPU continuation.
+    /// The subsequent grant repeats all validation against the live state.
+    ///
+    /// A pending endpoint already consumed its shared clock edge, so releasing
+    /// that endpoint later returns zero additional local cycles.
+    pub fn preview_next_tstate_clock_cycles(
+        &self,
+        constraints: AdvanceConstraints,
+    ) -> Result<u128, BridgeError> {
+        self.validate_operational()?;
+        if self.pending_grant.is_some() || self.pending_plan.is_some() {
+            return Err(BridgeError::GrantAlreadyPending);
+        }
+
+        if let Some(pending) = self.pending_endpoint {
+            let current = self.clock.current_time();
+            let action = self.cpu.next_action().map_err(BridgeError::Z80)?;
+            if current != pending.at || action != pending.action {
+                return Err(BridgeError::StaleGrant);
+            }
+            // Match the pending-endpoint grant path, including validation of
+            // every constraint against the already-reached coordinate.
+            plan_advance(current, current, constraints).map_err(|_| BridgeError::Plan)?;
+            return Ok(0);
+        }
+
+        // The SMS machine may call this before begin_instruction() to preflight
+        // the first edge of a fresh instruction. The clock edge is independent
+        // of the CPU action; grant_next_tstate performs the action validation.
+        let edge = self.clock.edge_time_after(1).map_err(BridgeError::Clock)?;
+        let target = exact_machine_time(edge)?;
+        let current = self.clock.current_time();
+        let plan = plan_advance(current, target, constraints).map_err(|_| BridgeError::Plan)?;
+        let preview_target = if plan.limit() < target {
+            plan.limit()
+        } else {
+            target
+        };
+        let preview = self
+            .clock
+            .preview_advance_to(preview_target)
+            .map_err(BridgeError::Clock)?;
+        let expected = if plan.limit() < target { 0 } else { 1 };
+        if preview.elapsed_cycles() != expected {
+            return Err(BridgeError::UnexpectedCycleCount {
+                expected,
+                actual: preview.elapsed_cycles(),
+            });
+        }
+        Ok(preview.elapsed_cycles())
+    }
     pub const fn cpu(&self) -> &Z80 {
         &self.cpu
     }
@@ -1067,7 +1123,7 @@ impl Z80ChronosBridge {
             .map_err(BridgeError::Z80)
     }
 
-    fn ensure_operational(&mut self) -> Result<(), BridgeError> {
+    fn validate_operational(&self) -> Result<(), BridgeError> {
         if self.faulted {
             return Err(BridgeError::Faulted);
         }
@@ -1077,8 +1133,13 @@ impl Z80ChronosBridge {
             if cpu.owner != adapter.owner || cpu.generation != adapter.generation {
                 return Err(BridgeError::IdentityMismatch);
             }
-            self.identity_validated = true;
         }
+        Ok(())
+    }
+
+    fn ensure_operational(&mut self) -> Result<(), BridgeError> {
+        self.validate_operational()?;
+        self.identity_validated = true;
         Ok(())
     }
 
