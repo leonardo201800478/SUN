@@ -346,9 +346,9 @@ impl SmsRuntime {
 #[cfg(test)]
 mod tests {
     use super::{
-        HybridScanlineError, SmsPsgCaptureSample, SmsRuntime, SmsRuntimeFrameAssembler, SmsRuntimeFrameAssemblyError,
-        SmsRuntimeFrameStepError, SmsRuntimeFrameStepOutcome, SmsRuntimeLineError,
-        SmsRuntimeLineOutcome,
+        HybridScanlineError, SmsPsgCaptureSample, SmsRuntime, SmsRuntimeFrameAssembler,
+        SmsRuntimeFrameAssemblyError, SmsRuntimeFrameStepError, SmsRuntimeFrameStepOutcome,
+        SmsRuntimeLineError, SmsRuntimeLineOutcome,
     };
     use sun_chronos_coordinator::TemporalIdentity;
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
