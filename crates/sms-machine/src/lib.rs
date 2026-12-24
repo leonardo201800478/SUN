@@ -17,8 +17,7 @@
 mod io_decode;
 mod software_profile;
 use io_decode::{
-    decode_n02_psg_write, decode_sms_io_read, decode_sms_io_write, SmsIoReadTarget,
-    SmsIoWriteTarget,
+    decode_sms_io_read, decode_sms_io_write, SmsIoReadTarget, SmsIoWriteTarget,
 };
 pub use software_profile::{SMS1_NTSC_JAPAN, SmsConsoleModel, SmsMarket, SmsSoftwareProfile};
 
@@ -2016,6 +2015,10 @@ pub enum SmsMachineError {
     PsgCommit(TransactionError),
     PsgEffect(sun_sms_psg::PsgError),
     PsgEffectIdExhausted,
+    IoEffectIdExhausted,
+    MapperWriteCommit(SegaMapperWriteError),
+    VdpCommit(TransactionError),
+    VdpReadSample(TransactionError),
     UnexpectedWaitInput,
     MissingWaitTransactionId,
     WaitSampleCounterOverflow,
