@@ -1787,6 +1787,10 @@ impl SmsMachine {
     pub const fn psg(&self) -> &SmsPsg {
         &self.psg
     }
+    /// Last committed software mapper effect receipt, if any.
+    pub const fn last_mapper_write_receipt(&self) -> Option<SegaMapperWriteReceipt> {
+        self.last_mapper_write_receipt
+    }
     /// Current active-low controller input snapshot for port $3F.
     pub const fn controller_port_3f(&self) -> u8 {
         self.controller_port_3f
