@@ -1322,7 +1322,8 @@ pub fn duplicate_mono_to_stereo_into(
         }
     }
 
-    for (sample, frame) in input.iter().copied().zip(output.chunks_exact_mut(2)) {
+    let (frames, _remainder) = output.as_chunks_mut::<2>();
+    for (sample, frame) in input.iter().copied().zip(frames) {
         frame[0] = sample;
         frame[1] = sample;
     }
