@@ -7,13 +7,17 @@ export component MenuBar inherits Rectangle {
     in-out property <string> open-menu: "none";
     callback command-requested(string);
 
-    height: 52px;
+    // Keep the menu inside the layout flow: opening it reserves vertical space
+    // instead of painting over the video surface.
+    height: root.open-menu == "none" ? 52px : (root.open-menu == "emulation" ? 272px : (root.open-menu == "view" ? 230px : 202px));
     background: #111a24;
     border-radius: 10px;
     border-width: 1px;
     border-color: #293949;
 
     HorizontalLayout {
+        y: 0px;
+        height: 52px;
         padding-left: 14px;
         padding-right: 14px;
         spacing: 8px;
@@ -46,10 +50,10 @@ export component MenuBar inherits Rectangle {
 
     if root.open-menu != "none": Rectangle {
         x: 8px;
-        y: 46px;
+        y: 52px;
         z: 100;
         width: 244px;
-        height: root.open-menu == "view" ? 178px : (root.open-menu == "emulation" ? 220px : 142px);
+        height: root.open-menu == "view" ? 178px : (root.open-menu == "emulation" ? 220px : 150px);
         background: #1a2734;
         border-radius: 8px;
         border-width: 1px;

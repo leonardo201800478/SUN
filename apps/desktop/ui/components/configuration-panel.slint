@@ -24,10 +24,13 @@ export component ConfigurationPanel inherits Rectangle {
 
         HorizontalLayout {
             spacing: 6px;
-            Button {
-                text: "Configurações";
-                primary: root.active-section != "diagnostics";
-                clicked => { root.active-section = "video"; }
+            Text {
+                text: "CONFIGURAÇÕES";
+                color: #8da7bd;
+                font-size: 10px;
+                font-weight: 800;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
             }
             Button {
                 text: "Diagnóstico";
@@ -38,10 +41,10 @@ export component ConfigurationPanel inherits Rectangle {
 
         HorizontalLayout {
             spacing: 5px;
-            Button { text: "Sistema"; primary: root.active-section == "system"; clicked => { root.active-section = "system"; } }
-            Button { text: "Vídeo"; primary: root.active-section == "video"; clicked => { root.active-section = "video"; } }
-            Button { text: "Áudio"; primary: root.active-section == "audio"; clicked => { root.active-section = "audio"; } }
-            Button { text: "Controles"; primary: root.active-section == "controls"; clicked => { root.active-section = "controls"; } }
+            Button { text: "Sistema"; horizontal-stretch: 1; primary: root.active-section == "system"; clicked => { root.active-section = "system"; } }
+            Button { text: "Vídeo"; horizontal-stretch: 1; primary: root.active-section == "video"; clicked => { root.active-section = "video"; } }
+            Button { text: "Áudio"; horizontal-stretch: 1; primary: root.active-section == "audio"; clicked => { root.active-section = "audio"; } }
+            Button { text: "Controles"; horizontal-stretch: 1; primary: root.active-section == "controls"; clicked => { root.active-section = "controls"; } }
         }
 
         ScrollView {
@@ -109,12 +112,12 @@ export component ConfigurationPanel inherits Rectangle {
                         Rectangle { height: 1px; background: #2b4054; }
                         Text { text: "APRESENTAÇÃO SMS"; color: #8da7bd; font-size: 10px; font-weight: 800; }
                         CheckBox {
-                            text: "Crop Left Column · ocultar 8 pixels à esquerda";
+                            text: "Ocultar coluna esquerda (8 px)";
                             checked: root.crop-left-column;
                             toggled => { root.command-requested(self.checked ? "video.crop-left.on" : "video.crop-left.off"); }
                         }
                         CheckBox {
-                            text: "Limite de 8 sprites por linha";
+                            text: "Limite de sprites por linha (8)";
                             checked: root.sprite-limit-enabled;
                             toggled => { root.command-requested(self.checked ? "video.sprite-limit.on" : "video.sprite-limit.off"); }
                         }

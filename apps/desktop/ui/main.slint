@@ -101,7 +101,7 @@ export component MainWindow inherits Window {
                 }
 
                 if !root.fullscreen: ConfigurationPanel {
-                    width: root.width >= 1280px ? 310px : 270px;
+                    width: root.width >= 1440px ? 350px : (root.width >= 1120px ? 320px : 280px);
                     vertical-stretch: 1;
                     aspect-ratio: root.aspect-ratio;
                     crop-left-column: root.crop-left-column;
