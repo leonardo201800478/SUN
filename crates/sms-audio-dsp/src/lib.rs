@@ -288,6 +288,30 @@ pub fn mix_aligned_mono_into(
     })
 }
 
+/// Relative linear amplitude for each SN76489 attenuation code.
+///
+/// Codes 0..=14 are spaced by 2 dB. Code 15 is the hardware off state.
+/// These values are normalized to full-scale code 0; they are not an
+/// absolute board-output calibration or a PCM master gain.
+pub const SN76489_ATTENUATION_2DB_GAIN: [f32; 16] = [
+    1.0,
+    0.794_328_235,
+    0.630_957_344,
+    0.501_187_234,
+    0.398_107_171,
+    0.316_227_766,
+    0.251_188_643,
+    0.199_526_231,
+    0.158_489_319,
+    0.125_892_541,
+    0.1,
+    0.079_432_823,
+    0.063_095_734,
+    0.050_118_723,
+    0.039_810_717,
+    0.0,
+];
+
 /// Caller-supplied low/high output values for one PSG channel and attenuation.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PsgChannelTransfer {
@@ -306,6 +330,29 @@ impl PsgChannelTransfer {
             return Err(MixError::InvalidTransfer);
         }
         Ok(Self { low, high })
+    }
+
+    /// Builds a channel table using the documented 2 dB SN76489 attenuation
+    /// steps while leaving the absolute low/high output levels to the caller.
+    ///
+    /// The caller supplies the channel's low and high values at attenuation
+    /// code 0. Codes 1..=14 scale those values by the relative attenuation
+    /// table; code 15 maps both states to silence. No board gain or polarity is
+    /// inferred.
+    pub fn from_sn76489_2db_attenuation(
+        low_full_scale: f32,
+        high_full_scale: f32,
+    ) -> Result<Self, MixError> {
+        let mut low = [0.0_f32; 16];
+        let mut high = [0.0_f32; 16];
+
+        for index in 0..16 {
+            let gain = SN76489_ATTENUATION_2DB_GAIN[index];
+            low[index] = low_full_scale * gain;
+            high[index] = high_full_scale * gain;
+        }
+
+        Self::new(low, high)
     }
 
     fn value(self, high: bool, attenuation: u8) -> f32 {
@@ -1380,5 +1427,48 @@ mod stereo_expansion_tests {
         let mut output = [];
         duplicate_mono_to_stereo_into(&[], &mut output).unwrap();
         assert!(output.is_empty());
+    }
+}
+
+
+#[cfg(test)]
+mod sn76489_attenuation_tests {
+    use super::{PsgChannelTransfer, SN76489_ATTENUATION_2DB_GAIN};
+
+    #[test]
+    fn attenuation_curve_matches_two_db_steps_and_hardware_off_code() {
+        let one_step = 10.0_f32.powf(-2.0 / 20.0);
+        assert_eq!(SN76489_ATTENUATION_2DB_GAIN[0], 1.0);
+        for index in 0..14 {
+            let ratio = SN76489_ATTENUATION_2DB_GAIN[index + 1]
+                / SN76489_ATTENUATION_2DB_GAIN[index];
+            assert!((ratio - one_step).abs() < 1.0e-6);
+        }
+        assert_eq!(SN76489_ATTENUATION_2DB_GAIN[15], 0.0);
+    }
+
+    #[test]
+    fn transfer_constructor_scales_both_logic_levels_and_mutes_code_fifteen() {
+        let transfer =
+            PsgChannelTransfer::from_sn76489_2db_attenuation(-0.5, 0.75).unwrap();
+
+        assert_eq!(transfer.value(false, 0), -0.5);
+        assert_eq!(transfer.value(true, 0), 0.75);
+        assert!(
+            (transfer.value(false, 1) - (-0.5 * SN76489_ATTENUATION_2DB_GAIN[1])).abs()
+                < 1.0e-7
+        );
+        assert!(
+            (transfer.value(true, 14) - (0.75 * SN76489_ATTENUATION_2DB_GAIN[14])).abs()
+                < 1.0e-7
+        );
+        assert_eq!(transfer.value(false, 15), 0.0);
+        assert_eq!(transfer.value(true, 15), 0.0);
+    }
+
+    #[test]
+    fn transfer_constructor_rejects_non_finite_full_scale() {
+        assert!(PsgChannelTransfer::from_sn76489_2db_attenuation(f32::NAN, 1.0).is_err());
+        assert!(PsgChannelTransfer::from_sn76489_2db_attenuation(0.0, f32::INFINITY).is_err());
     }
 }
