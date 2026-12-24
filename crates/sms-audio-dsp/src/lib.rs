@@ -415,10 +415,7 @@ impl PsgOutputTransfer {
     /// voltage or the final host-resampled PCM.
     pub fn ares_v148_master_system() -> Self {
         let mut high = [0.0_f32; 16];
-        for (destination, gain) in high
-            .iter_mut()
-            .zip(ARES_V148_SN76489_ATTENUATION_GAIN)
-        {
+        for (destination, gain) in high.iter_mut().zip(ARES_V148_SN76489_ATTENUATION_GAIN) {
             *destination = 0.25 * gain;
         }
         let channel = PsgChannelTransfer {
