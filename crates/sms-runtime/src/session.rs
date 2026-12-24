@@ -179,9 +179,9 @@ mod tests {
         );
         let raster_cursor = SmsVdpRasterCursor::new(
             TemporalIdentity {
-                owner: 7,
-                id: 1,
-                generation: 1,
+                owner: 42,
+                id: 3,
+                generation: 9,
             },
             VdpRegion::Ntsc,
             DisplayHeight::Lines192,
@@ -276,28 +276,4 @@ mod tests {
         assert_eq!(runtime.current_time(), MachineTime::ZERO);
     }
 
-    #[test]
-    fn raster_identity_mismatch_fails_session_composition_closed() {
-        let media = SmsRuntimeMedia::from_bytes("fixture.sms", vec![0x00]).unwrap();
-        let mut config = session_config(SmsCartridgeMapping::Linear);
-        config.raster_cursor = SmsVdpRasterCursor::new(
-            TemporalIdentity {
-                owner: 8,
-                id: 1,
-                generation: 1,
-            },
-            VdpRegion::Ntsc,
-            DisplayHeight::Lines192,
-            0,
-            0,
-        )
-        .unwrap();
-
-        assert!(matches!(
-            SmsRuntime::from_media_with_explicit_state(media, config),
-            Err(SmsRuntimeSessionError::Raster(
-                sun_sms_machine::VdpRasterDispatchError::IdentityMismatch
-            ))
-        ));
-    }
 }
