@@ -1,0 +1,131 @@
+name: SUN V2 integrated SMS runtime benchmarks
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "crates/sms-runtime/**"
+      - "crates/sms-audio-dsp/**"
+      - "crates/sms-audio-host/**"
+      - "crates/sms-presenter/**"
+      - "crates/host-wasapi/**"
+      - "crates/host-wgpu/**"
+      - "crates/performance/**"
+      - "benchmarks/sms-runtime/**"
+      - ".github/workflows/sun-v2-sms-runtime-benchmarks.yml"
+  push:
+    branches: [main]
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "crates/sms-runtime/**"
+      - "crates/sms-audio-dsp/**"
+      - "crates/sms-audio-host/**"
+      - "crates/sms-presenter/**"
+      - "crates/host-wasapi/**"
+      - "crates/host-wgpu/**"
+      - "crates/performance/**"
+      - "benchmarks/sms-runtime/**"
+      - ".github/workflows/sun-v2-sms-runtime-benchmarks.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  integrated-sms-runtime-bench:
+    name: Integrated SMS runtime benchmark (Windows x64)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install pinned Rust toolchain
+        shell: bash
+        run: rustup toolchain install 1.100.1 --profile minimal --component clippy --component rustfmt --target x86_64-pc-windows-msvc && rustup default 1.100.1
+      - name: Cache SUN V2 Windows Release dependencies
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: . -> target
+          shared-key: sun-v2-sms-runtime-bench-windows-release
+      - name: Validate benchmark source formatting
+        shell: pwsh
+        run: |
+          rustfmt --edition 2024 --check benchmarks/sms-runtime/src/main.rs crates/performance/src/lib.rs
+          if ($LASTEXITCODE -ne 0) { throw "Benchmark Rust sources are not rustfmt-clean." }
+          git diff --check
+          if ($LASTEXITCODE -ne 0) { throw "Working tree failed git diff --check." }
+      - name: Record environment and exact source
+        shell: pwsh
+        run: |
+          "source_head_sha=${{ github.event.pull_request.head.sha || github.sha }}" | Set-Content -Encoding utf8 sms-runtime-benchmark-environment.txt
+          "tested_commit_sha=$env:GITHUB_SHA" | Add-Content -Encoding utf8 sms-runtime-benchmark-environment.txt
+          "rust=$((rustc --version).Trim())" | Add-Content -Encoding utf8 sms-runtime-benchmark-environment.txt
+          "cargo=$((cargo --version).Trim())" | Add-Content -Encoding utf8 sms-runtime-benchmark-environment.txt
+          "cpu=$((Get-CimInstance Win32_Processor | Select-Object -First 1 -ExpandProperty Name))" | Add-Content -Encoding utf8 sms-runtime-benchmark-environment.txt
+          "os=$((Get-CimInstance Win32_OperatingSystem).Caption)" | Add-Content -Encoding utf8 sms-runtime-benchmark-environment.txt
+      - name: Build integrated benchmark (Release)
+        shell: pwsh
+        run: |
+          cargo build --manifest-path Cargo.toml --release --locked --target x86_64-pc-windows-msvc -p sun-sms-runtime-bench
+          if ($LASTEXITCODE -ne 0) { throw "Release benchmark build failed." }
+
+      - name: Run and validate three independent benchmark processes
+        shell: pwsh
+        run: |
+          $env:SUN_BENCH_COMMIT = $env:GITHUB_SHA
+          $env:RUSTC_VERSION = (rustc --version).Trim()
+          $exe = "target/x86_64-pc-windows-msvc/release/sms-runtime-bench.exe"
+          $requiredMetrics = @(
+            "machine_total_inclusive",
+            "psg_capture_run_inclusive",
+            "audio_dsp",
+            "vdp_frame_path_inclusive",
+            "presenter_pack",
+            "integrated_machine_frame"
+          )
+          for ($run = 1; $run -le 3; $run++) {
+            Write-Host "Starting independent benchmark process $run/3"
+            $env:SUN_BENCH_RUN_ID = "$run"
+            & $exe
+            if ($LASTEXITCODE -ne 0) { throw "Benchmark process $run failed with exit code $LASTEXITCODE." }
+
+            $report = "target/sms-runtime-benchmark-$run.csv"
+            if (!(Test-Path $report)) { throw "Benchmark process $run did not produce $report." }
+            $csvLines = Get-Content $report | Where-Object { $_ -notmatch '^#' }
+            $rows = $csvLines | ConvertFrom-Csv
+            foreach ($metric in $requiredMetrics) {
+              $row = $rows | Where-Object { $_.metric -eq $metric } | Select-Object -First 1
+              if ($null -eq $row -or [int]$row.samples -ne 101) {
+                throw "Benchmark process $run has missing/incomplete metric $metric."
+              }
+            }
+            $zeroAllocationMetrics = @("vdp_frame_path_inclusive", "integrated_machine_frame")
+            foreach ($metric in $zeroAllocationMetrics) {
+              $row = $rows | Where-Object { $_.metric -eq $metric } | Select-Object -First 1
+              if ($null -eq $row -or [uint64]$row.main_thread_allocations -ne 0 -or [uint64]$row.main_thread_allocated_bytes -ne 0) {
+                throw "Benchmark process $run recorded main-thread allocations in $metric."
+              }
+            }
+            if (!(Select-String -Path $report -Pattern '^# integrated_machine_frames=101$')) {
+              throw "Benchmark process $run did not complete all integrated machine frames."
+            }
+            if (!(Select-String -Path $report -Pattern '^# performance_budget_8ms=NOT_SIGNED_OFF$')) {
+              throw "Benchmark process $run omitted explicit performance-gate status."
+            }
+          }
+
+      - name: Upload raw benchmark results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sun-v2-sms-runtime-benchmark-${{ github.sha }}
+          path: |
+            sms-runtime-benchmark-environment.txt
+            target/sms-runtime-benchmark-*.csv
+          if-no-files-found: error
+          retention-days: 30

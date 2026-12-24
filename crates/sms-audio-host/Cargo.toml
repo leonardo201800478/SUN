@@ -1,0 +1,11 @@
+[package]
+name = "sun-sms-audio-host"
+version = "0.1.0"
+edition.workspace = true
+license-file.workspace = true
+publish = false
+
+[dependencies]
+sun-host-wasapi = { path = "../host-wasapi" }
+sun-sms-audio-dsp = { path = "../sms-audio-dsp" }
+sun-sms-runtime = { path = "../sms-runtime" }

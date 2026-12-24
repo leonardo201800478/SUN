@@ -10,11 +10,12 @@
 
 use std::time::Instant;
 
-/// Independently attributed backend regions.
+/// Independently attributed backend and host-pipeline regions.
 ///
 /// Component values are exclusive only when callers instrument non-overlapping
-/// regions. MachineTotal is an inclusive end-to-end measurement and is kept
-/// separate to prevent double counting.
+/// regions. MachineTotal and IntegratedMachineFrame are inclusive end-to-end
+/// measurements and must be recorded independently, never calculated by
+/// summing component metrics.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(usize)]
 pub enum ProfileMetric {
@@ -24,10 +25,17 @@ pub enum ProfileMetric {
     Vdp = 3,
     Psg = 4,
     MachineTotal = 5,
+    PsgCaptureRun = 6,
+    AudioDsp = 7,
+    VdpFrame = 8,
+    PresenterPack = 9,
+    PresenterUpload = 10,
+    AudioHostPipeline = 11,
+    IntegratedMachineFrame = 12,
 }
 
 impl ProfileMetric {
-    pub const COUNT: usize = 6;
+    pub const COUNT: usize = 13;
 
     pub const ALL: [Self; Self::COUNT] = [
         Self::Chronos,
@@ -36,7 +44,33 @@ impl ProfileMetric {
         Self::Vdp,
         Self::Psg,
         Self::MachineTotal,
+        Self::PsgCaptureRun,
+        Self::AudioDsp,
+        Self::VdpFrame,
+        Self::PresenterPack,
+        Self::PresenterUpload,
+        Self::AudioHostPipeline,
+        Self::IntegratedMachineFrame,
     ];
+
+    /// Stable machine-readable label for reports.
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Chronos => "chronos",
+            Self::Z80 => "z80",
+            Self::BusMemory => "bus_memory",
+            Self::Vdp => "vdp",
+            Self::Psg => "psg",
+            Self::MachineTotal => "machine_total_inclusive",
+            Self::PsgCaptureRun => "psg_capture_run_inclusive",
+            Self::AudioDsp => "audio_dsp",
+            Self::VdpFrame => "vdp_frame_path_inclusive",
+            Self::PresenterPack => "presenter_pack",
+            Self::PresenterUpload => "presenter_upload",
+            Self::AudioHostPipeline => "audio_host_pipeline",
+            Self::IntegratedMachineFrame => "integrated_machine_frame",
+        }
+    }
 
     const fn index(self) -> usize {
         self as usize

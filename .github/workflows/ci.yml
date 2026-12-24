@@ -1093,6 +1093,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          MERGE_SHA: ${{ github.sha }}
           QUALITY_GATE_RESULT: ${{ job.status }}
         run: |
           set -euo pipefail
@@ -1104,10 +1105,17 @@ jobs:
           fi
           export STATE="$state" DESCRIPTION="$description"
           payload="$(python -c 'import json,os; print(json.dumps({"state":os.environ["STATE"],"context":"Rust quality and unit regression","description":os.environ["DESCRIPTION"]}))' 2>/dev/null)"
-          curl --fail-with-body --silent --show-error --retry 3 \
-            -X POST \
-            -H "Accept: application/vnd.github+json" \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            -H "X-GitHub-Api-Version: 2022-11-28" \
-            "https://api.github.com/repos/$GITHUB_REPOSITORY/statuses/$COMMIT_SHA" \
-            -d "$payload"
+          publish_status() {
+            local sha="$1"
+            curl --fail-with-body --silent --show-error --retry 3 \
+              -X POST \
+              -H "Accept: application/vnd.github+json" \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "X-GitHub-Api-Version: 2022-11-28" \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/statuses/$sha" \
+              -d "$payload"
+          }
+          publish_status "$COMMIT_SHA"
+          if [[ "$MERGE_SHA" != "$COMMIT_SHA" ]]; then
+            publish_status "$MERGE_SHA"
+          fi

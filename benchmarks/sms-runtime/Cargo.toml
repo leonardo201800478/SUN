@@ -1,0 +1,28 @@
+[package]
+name = "sun-sms-runtime-bench"
+version = "0.1.0"
+edition.workspace = true
+license-file.workspace = true
+publish = false
+
+[[bin]]
+name = "sms-runtime-bench"
+path = "src/main.rs"
+test = false
+bench = false
+
+[dependencies]
+sun-bus-core = { path = "../../crates/bus-core" }
+sun-chronos-coordinator = { path = "../../crates/chronos-coordinator" }
+sun-chronos-time = { path = "../../crates/chronos-time" }
+sun-device-contracts = { path = "../../crates/device-contracts" }
+sun-performance = { path = "../../crates/performance" }
+sun-sms-audio-dsp = { path = "../../crates/sms-audio-dsp" }
+sun-sms-audio-host = { path = "../../crates/sms-audio-host" }
+sun-sms-machine = { path = "../../crates/sms-machine" }
+sun-sms-memory = { path = "../../crates/sms-memory" }
+sun-sms-psg = { path = "../../crates/sms-psg" }
+sun-sms-presenter = { path = "../../crates/sms-presenter" }
+sun-sms-runtime = { path = "../../crates/sms-runtime" }
+sun-sms-vdp = { path = "../../crates/sms-vdp" }
+sun-z80-core = { path = "../../crates/z80-core" }
