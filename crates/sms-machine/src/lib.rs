@@ -908,6 +908,7 @@ impl SmsMachine {
                 } else {
                     match self.memory.read(pins.address) {
                         BusRead::Driven(value) => pins.opcode_sample.then_some(value),
+                        BusRead::OpenBus => pins.opcode_sample.then_some(0xFF),
                         BusRead::Unmapped => {
                             return Ok(MachineStepOutcome::BlockUnresolved {
                                 reason: MachineStepBlockReason::UnmappedMemory {
@@ -929,6 +930,7 @@ impl SmsMachine {
             Z80Action::MemoryRead(pins) => {
                 let sample_value = match self.memory.read(pins.address) {
                     BusRead::Driven(value) => pins.data_sample.then_some(value),
+                    BusRead::OpenBus => pins.data_sample.then_some(0xFF),
                     BusRead::Unmapped => {
                         return Ok(MachineStepOutcome::BlockUnresolved {
                             reason: MachineStepBlockReason::UnmappedMemory {
