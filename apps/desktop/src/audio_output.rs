@@ -8,8 +8,8 @@ use sun_host_wasapi::{
     OutputConfig, OutputError, OutputInfo, OutputStats, OutputStatus, WasapiOutput,
 };
 use sun_sms_audio_dsp::{
-    AnalogStageConfig, PsgDigitalFrame, PsgOutputTransfer, PsgPcmPipeline,
-    PsgPcmPipelineError, RationalRate,
+    AnalogStageConfig, PsgDigitalFrame, PsgOutputTransfer, PsgPcmPipeline, PsgPcmPipelineError,
+    RationalRate,
 };
 use sun_sms_runtime::SmsPsgCaptureSample;
 
