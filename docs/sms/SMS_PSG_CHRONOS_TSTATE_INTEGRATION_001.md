@@ -29,9 +29,9 @@ This is a digital clock-count relationship only. It does not select an absolute 
 4. If that required PSG advance reports unresolved Tone-2-derived noise (`Tone2NoiseClockBlocked` or `Tone2PeriodTooSmall`), the machine returns `BlockUnresolved(PsgClockUnresolved)` before the CHRONOS grant commits time. CPU state, PSG state and virtual time remain unchanged.
 5. If CHRONOS reaches the next Z80 clock edge but withholds the CPU grant because an endpoint obligation remains, the PSG consumes that elapsed shared clock while the CPU continuation remains pending.
 6. After a successful grant and CPU T-state completion, the candidate PSG state becomes current. The machine checks that the actual clock-domain cycle delta exactly matches the read-only preview; a mismatch is terminal and cannot silently drop or duplicate a PSG clock.
-6. A production I/O action still returns its existing `BlockUnresolved` result before a grant. Therefore the blocked T-state does not clock the PSG; earlier completed T-states remain committed.
-7. The existing `cfg(test)` PSG I/O fixture is also blocked by the integrated driver with `BlockUnresolved(PsgWriteOrderingUnresolved)` because the write-versus-PSG-clock ordering is UNKNOWN. The legacy CPU-only test path remains available for the bounded N02 fixture.
-8. WAIT-extended T-states clock the PSG only when those T-states actually complete. Missing or invalid WAIT observations continue to block before a grant.
+7. A production I/O action still returns its existing `BlockUnresolved` result before a grant. Therefore the blocked T-state does not clock the PSG; earlier completed T-states remain committed.
+8. The existing `cfg(test)` PSG I/O fixture is also blocked by the integrated driver with `BlockUnresolved(PsgWriteOrderingUnresolved)` because the write-versus-PSG-clock ordering is UNKNOWN. The legacy CPU-only test path remains available for the bounded N02 fixture.
+9. WAIT-extended T-states clock the PSG only when those T-states actually complete. Missing or invalid WAIT observations continue to block before a grant.
 
 The implementation uses the existing `SmsPsg::advance_input_clocks(1)` contract. It does not duplicate the /16 divider, use host time/sample rate, or introduce another clock domain.
 
@@ -43,6 +43,7 @@ The implementation uses the existing `SmsPsg::advance_input_clocks(1)` contract.
 - An unresolved Tone-2 mode does not block when the active CHRONOS horizon ends before the next edge; no PSG clock is consumed.
 - A WAIT-extended system-RAM write advances PSG exactly once per local clock edge, including the WAIT T-state, while the bus transaction commits once.
 - A CHRONOS horizon that withholds a grant does not advance the PSG.
+- Releasing an already-reached endpoint completes its pending CPU T-state without consuming a second PSG clock at the same timestamp.
 - Existing CPU-only diagnostic drivers retain their previous behavior.
 - Existing production I/O remains fail-closed.
 
