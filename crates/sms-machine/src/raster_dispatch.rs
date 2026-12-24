@@ -224,9 +224,7 @@ impl SmsMachine {
             return Err(VdpRasterDispatchError::SoftwareRasterUnsupportedVdp);
         }
         let ratio = self.bridge.clock().ratio();
-        if ratio.numerator() != ClockRatio::new(1, 3).unwrap().numerator()
-            || ratio.denominator() != ClockRatio::new(1, 3).unwrap().denominator()
-        {
+        if ratio.numerator() != 1 || ratio.denominator() != 3 {
             return Err(VdpRasterDispatchError::SoftwareRasterClockMismatch);
         }
         self.software_raster_driver = Some(SmsSoftwareRasterDriver::new(self.current_time()));
@@ -391,6 +389,14 @@ impl SmsMachine {
             .nmi_level;
         self.bridge
             .set_interrupt_lines(self.vdp.irq_line_asserted(), nmi_active);
+    }
+
+    /// Core-level status acknowledge used after a committed VDP status read.
+    /// Production $BE/$BF decoding and bus authorization remain outside this method.
+    fn read_vdp_status_and_refresh_int(&mut self) -> sun_sms_vdp::VdpStatusRead {
+        let status = self.vdp.read_status_port();
+        self.refresh_vdp_interrupt_line();
+        status
     }
 }
 
