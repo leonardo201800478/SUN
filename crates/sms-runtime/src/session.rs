@@ -128,7 +128,7 @@ impl std::error::Error for SmsRuntimeSessionError {
 /// The BIOS remains one immutable image; internal games are never split into cartridges.
 pub fn build_bios_rom(
     entry: &SmsFirmwareCatalogEntry,
-    image: &FirmwareImage,
+    image: FirmwareImage,
 ) -> Result<BiosRom, BiosBuildError> {
     if image.descriptor() != &entry.descriptor {
         return Err(BiosBuildError::DescriptorMismatch(entry.descriptor.id()));
@@ -146,7 +146,7 @@ pub fn build_bios_rom(
             return Err(BiosBuildError::MappingUnresolved(entry.descriptor.id()));
         }
     };
-    BiosRom::new(image.as_bytes().to_vec(), mapping).map_err(BiosBuildError::InvalidImage)
+    BiosRom::new(image.into_bytes(), mapping).map_err(BiosBuildError::InvalidImage)
 }
 
 #[derive(Debug)]
@@ -265,7 +265,7 @@ impl SmsRuntime {
                 if model != SmsFirmwareModel::MasterSystem {
                     return Err(SmsRuntimeSessionError::FirmwareModelMismatch(model));
                 }
-                let bios = BiosRom::new(firmware.as_bytes().to_vec(), BiosMappingKind::Linear8KiB)
+                let bios = BiosRom::new(firmware.into_bytes(), BiosMappingKind::Linear8KiB)
                     .map_err(|error| SmsRuntimeSessionError::FirmwareBuild(BiosBuildError::InvalidImage(error)))?;
                 (Some(bios), MemoryControl::from_port_value(BIOS_POWER_ON_CONTROL))
             }
@@ -274,7 +274,7 @@ impl SmsRuntime {
                 if model != SmsFirmwareModel::MasterSystem || entry.descriptor.model() != SmsFirmwareModel::MasterSystem {
                     return Err(SmsRuntimeSessionError::FirmwareModelMismatch(model));
                 }
-                let bios = build_bios_rom(&entry, &image).map_err(SmsRuntimeSessionError::FirmwareBuild)?;
+                let bios = build_bios_rom(&entry, image).map_err(SmsRuntimeSessionError::FirmwareBuild)?;
                 (Some(bios), MemoryControl::from_port_value(BIOS_POWER_ON_CONTROL))
             }
         };
