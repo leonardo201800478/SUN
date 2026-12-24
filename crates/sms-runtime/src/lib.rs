@@ -13,8 +13,9 @@ pub use media::{SmsRuntimeMedia, SmsRuntimeMediaError};
 use sun_chronos_coordinator::AdvanceConstraints;
 use sun_chronos_time::MachineTime;
 use sun_sms_machine::{
-    SmsCpuRunReport, SmsMachine, SmsMachineError, SmsVdpBoundaryRunError, SmsVdpBoundaryRunOutcome,
-    SmsVdpLineBoundary, SmsVdpRasterCursor, VdpRasterDispatchError, WaitSampleInput,
+    SmsCpuRunReport, SmsMachine, SmsMachineError, SmsPsgCaptureRunError, SmsPsgCaptureRunReport,
+    SmsPsgCaptureSample, SmsVdpBoundaryRunError, SmsVdpBoundaryRunOutcome, SmsVdpLineBoundary,
+    SmsVdpRasterCursor, VdpRasterDispatchError, WaitSampleInput,
 };
 pub use sun_sms_vdp::SpriteLimitMode;
 use sun_sms_vdp::{
@@ -117,6 +118,33 @@ impl SmsRuntime {
     {
         self.machine
             .run_sms_until(constraints, max_tstates, wait_sample_provider)
+    }
+
+    /// Run the same serial machine path and capture each committed digital PSG
+    /// /16 tick into caller-owned storage.
+    ///
+    /// The output contains logical channel levels and attenuation codes only.
+    /// It is not PCM and does not imply a sample rate, electrical transfer,
+    /// resampling ratio, or host timing. If the buffer fills, the machine stops
+    /// before the next sample-producing T-state and can resume with remaining
+    /// storage. An error reports any samples already written for committed PSG
+    /// edges, so callers can account for partial output without guessing.
+    pub fn run_sms_until_with_psg_capture<F>(
+        &mut self,
+        constraints: AdvanceConstraints,
+        max_tstates: u64,
+        output: &mut [SmsPsgCaptureSample],
+        wait_sample_provider: F,
+    ) -> Result<SmsPsgCaptureRunReport, SmsPsgCaptureRunError>
+    where
+        F: FnMut(Z80Action) -> Option<WaitSampleInput>,
+    {
+        self.machine.run_sms_until_with_psg_capture(
+            constraints,
+            max_tstates,
+            output,
+            wait_sample_provider,
+        )
     }
 
     /// Current caller-supplied raster position, if configured.
@@ -284,7 +312,7 @@ impl SmsRuntime {
 #[cfg(test)]
 mod tests {
     use super::{
-        SmsRuntime, SmsRuntimeFrameAssembler, SmsRuntimeFrameAssemblyError,
+        SmsPsgCaptureSample, SmsRuntime, SmsRuntimeFrameAssembler, SmsRuntimeFrameAssemblyError,
         SmsRuntimeFrameStepError, SmsRuntimeFrameStepOutcome, SmsRuntimeLineError,
         SmsRuntimeLineOutcome,
     };
@@ -296,6 +324,7 @@ mod tests {
         SmsVdpLineBoundary, SmsVdpRasterCursor,
     };
     use sun_sms_memory::{Cartridge, MemoryControl, SYSTEM_RAM_BYTES, SmsMemory};
+    use sun_sms_psg::PsgDigitalOutput;
     use sun_sms_psg::{
         NoiseClockModel, NoiseDividerWritePolicy, SmsPsg, SmsPsgSnapshotV1, Tone2NoiseClockPolicy,
         ToneCounterWritePolicy,
@@ -421,6 +450,268 @@ mod tests {
         assert_eq!(report.end_time, MachineTime::from_ticks(4));
         assert_eq!(runtime.current_time(), MachineTime::from_ticks(4));
         assert_eq!(runtime.machine().psg().input_divider_phase(), 4);
+    }
+
+    #[test]
+    fn runtime_captures_only_committed_psg_divider_ticks_and_resumes_on_full_buffer() {
+        use sun_bus_core::WaitSource;
+        use sun_chronos_coordinator::AdvanceConstraints;
+        use sun_sms_machine::{SmsCpuRunStopReason, SmsVdpRasterCursor, WaitSampleInput};
+        use sun_sms_vdp::{DisplayHeight, VdpRegion};
+        use sun_z80_core::Z80Action;
+
+        let identity = TemporalIdentity {
+            owner: 41,
+            id: 7,
+            generation: 2,
+        };
+        let cursor =
+            SmsVdpRasterCursor::new(identity, VdpRegion::Ntsc, DisplayHeight::Lines192, 0, 0)
+                .unwrap();
+        let mut runtime = SmsRuntime::new(synthetic_machine(), cursor).unwrap();
+        let mut no_capacity = [];
+
+        let stopped = runtime
+            .run_sms_until_with_psg_capture(
+                AdvanceConstraints::new(MachineTime::from_ticks(16)),
+                16,
+                &mut no_capacity,
+                |action| match action {
+                    Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    }),
+                    _ => None,
+                },
+            )
+            .unwrap();
+
+        assert_eq!(stopped.samples_written, 0);
+        assert_eq!(stopped.run.tstates_completed, 15);
+        assert_eq!(
+            stopped.run.stop_reason,
+            SmsCpuRunStopReason::PsgCaptureBufferFull {
+                at: MachineTime::from_ticks(15)
+            }
+        );
+        assert_eq!(runtime.current_time(), MachineTime::from_ticks(15));
+        assert_eq!(runtime.machine().psg().input_divider_phase(), 15);
+
+        let mut captured = [SmsPsgCaptureSample {
+            at: MachineTime::ZERO,
+            output: PsgDigitalOutput {
+                channel_logic_levels: [false; 4],
+                attenuation: [0; 4],
+            },
+        }];
+        let resumed = runtime
+            .run_sms_until_with_psg_capture(
+                AdvanceConstraints::new(MachineTime::from_ticks(16)),
+                1,
+                &mut captured,
+                |action| match action {
+                    Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    }),
+                    _ => None,
+                },
+            )
+            .unwrap();
+
+        assert_eq!(resumed.samples_written, 1);
+        assert_eq!(resumed.run.tstates_completed, 1);
+        assert_eq!(runtime.current_time(), MachineTime::from_ticks(16));
+        assert_eq!(runtime.machine().psg().input_divider_phase(), 0);
+        assert_eq!(captured[0].at, MachineTime::from_ticks(16));
+        assert_eq!(captured[0].output, runtime.machine().psg().digital_output());
+
+        let blocked_again = runtime
+            .run_sms_until_with_psg_capture(
+                AdvanceConstraints::new(MachineTime::from_ticks(32)),
+                16,
+                &mut no_capacity,
+                |action| match action {
+                    Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    }),
+                    _ => None,
+                },
+            )
+            .unwrap();
+        assert_eq!(blocked_again.samples_written, 0);
+        assert_eq!(blocked_again.run.tstates_completed, 15);
+        assert_eq!(
+            blocked_again.run.stop_reason,
+            SmsCpuRunStopReason::PsgCaptureBufferFull {
+                at: MachineTime::from_ticks(31)
+            }
+        );
+        assert_eq!(runtime.current_time(), MachineTime::from_ticks(31));
+        assert_eq!(runtime.machine().psg().input_divider_phase(), 15);
+
+        let mut second_capture = [SmsPsgCaptureSample {
+            at: MachineTime::ZERO,
+            output: PsgDigitalOutput {
+                channel_logic_levels: [false; 4],
+                attenuation: [0; 4],
+            },
+        }];
+        let resumed_again = runtime
+            .run_sms_until_with_psg_capture(
+                AdvanceConstraints::new(MachineTime::from_ticks(32)),
+                1,
+                &mut second_capture,
+                |action| match action {
+                    Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    }),
+                    _ => None,
+                },
+            )
+            .unwrap();
+        assert_eq!(resumed_again.samples_written, 1);
+        assert_eq!(runtime.current_time(), MachineTime::from_ticks(32));
+        assert_eq!(runtime.machine().psg().input_divider_phase(), 0);
+        assert_eq!(second_capture[0].at, MachineTime::from_ticks(32));
+        assert_eq!(
+            second_capture[0].output,
+            runtime.machine().psg().digital_output()
+        );
+    }
+
+    #[test]
+    fn runtime_psg_capture_includes_a_chronos_committed_endpoint_edge() {
+        use sun_bus_core::WaitSource;
+        use sun_chronos_coordinator::{AdvanceConstraints, OwnedDeadline};
+        use sun_sms_machine::{SmsCpuRunStopReason, SmsVdpRasterCursor, WaitSampleInput};
+        use sun_sms_vdp::{DisplayHeight, VdpRegion};
+        use sun_z80_core::Z80Action;
+
+        let identity = TemporalIdentity {
+            owner: 41,
+            id: 7,
+            generation: 2,
+        };
+        let cursor =
+            SmsVdpRasterCursor::new(identity, VdpRegion::Ntsc, DisplayHeight::Lines192, 0, 0)
+                .unwrap();
+        let mut runtime = SmsRuntime::new(synthetic_machine(), cursor).unwrap();
+        let mut captured = [SmsPsgCaptureSample {
+            at: MachineTime::ZERO,
+            output: PsgDigitalOutput {
+                channel_logic_levels: [false; 4],
+                attenuation: [0; 4],
+            },
+        }];
+        let constraints =
+            AdvanceConstraints::new(MachineTime::from_ticks(20)).with_deadline(OwnedDeadline {
+                identity: TemporalIdentity {
+                    owner: 7,
+                    id: 1,
+                    generation: 3,
+                },
+                at: MachineTime::from_ticks(16),
+            });
+
+        let report = runtime
+            .run_sms_until_with_psg_capture(constraints, 16, &mut captured, |action| match action {
+                Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+                    source: WaitSource::Fixture,
+                    asserted: false,
+                }),
+                _ => None,
+            })
+            .unwrap();
+
+        assert_eq!(report.samples_written, 1);
+        assert_eq!(report.run.tstates_completed, 15);
+        assert!(matches!(
+            report.run.stop_reason,
+            SmsCpuRunStopReason::TemporalEndpoint { at, .. }
+                if at == MachineTime::from_ticks(16)
+        ));
+        assert_eq!(report.run.end_time, MachineTime::from_ticks(16));
+        assert_eq!(captured[0].at, MachineTime::from_ticks(16));
+        assert_eq!(runtime.machine().psg().input_divider_phase(), 0);
+        assert_eq!(captured[0].output, runtime.machine().psg().digital_output());
+    }
+
+    #[test]
+    fn runtime_psg_capture_is_chunk_invariant_across_caller_partitions() {
+        use sun_bus_core::WaitSource;
+        use sun_chronos_coordinator::AdvanceConstraints;
+        use sun_sms_machine::{SmsVdpRasterCursor, WaitSampleInput};
+        use sun_sms_vdp::{DisplayHeight, VdpRegion};
+        use sun_z80_core::Z80Action;
+
+        let identity = TemporalIdentity {
+            owner: 41,
+            id: 7,
+            generation: 2,
+        };
+        let cursor =
+            SmsVdpRasterCursor::new(identity, VdpRegion::Ntsc, DisplayHeight::Lines192, 0, 0)
+                .unwrap();
+        let mut whole = SmsRuntime::new(synthetic_machine(), cursor).unwrap();
+        let mut split = SmsRuntime::new(synthetic_machine(), cursor).unwrap();
+        let empty = SmsPsgCaptureSample {
+            at: MachineTime::ZERO,
+            output: PsgDigitalOutput {
+                channel_logic_levels: [false; 4],
+                attenuation: [0; 4],
+            },
+        };
+        let mut whole_samples = [empty; 4];
+        let mut split_samples = [empty; 4];
+
+        let whole_report = whole
+            .run_sms_until_with_psg_capture(
+                AdvanceConstraints::new(MachineTime::from_ticks(64)),
+                64,
+                &mut whole_samples,
+                |action| match action {
+                    Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    }),
+                    _ => None,
+                },
+            )
+            .unwrap();
+        assert_eq!(whole_report.samples_written, 4);
+
+        for index in 0..4 {
+            let end = (index as u128 + 1) * 16;
+            let report = split
+                .run_sms_until_with_psg_capture(
+                    AdvanceConstraints::new(MachineTime::from_ticks(end)),
+                    16,
+                    &mut split_samples[index..index + 1],
+                    |action| match action {
+                        Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+                            source: WaitSource::Fixture,
+                            asserted: false,
+                        }),
+                        _ => None,
+                    },
+                )
+                .unwrap();
+            assert_eq!(report.samples_written, 1);
+        }
+
+        assert_eq!(whole_samples, split_samples);
+        assert_eq!(whole.current_time(), split.current_time());
+        assert_eq!(
+            whole.machine().psg().input_divider_phase(),
+            split.machine().psg().input_divider_phase()
+        );
+        assert_eq!(
+            whole.machine().psg().digital_output(),
+            split.machine().psg().digital_output()
+        );
     }
 
     #[test]

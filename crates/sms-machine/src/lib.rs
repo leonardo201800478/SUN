@@ -3,18 +3,17 @@
 //! SMS machine composition root for SUN V2.
 //!
 //! This increment owns immutable machine identity and composes the existing
-//! CHRONOS/Z80 bridge, memory, VDP, and PSG state cores. Its stepping API is
-//! covers M1 opcode fetches, memory reads, CPU-local internal T-states,
-//! enabled system-RAM writes, and the bounded N02 I/O-write bridge. Production
-//! N02 admission remains fail-closed while its registry is empty; mapper/cartridge
-//! writes and all I/O reads remain blocked. CHRONOS-owned VDP line-boundary
-//! dispatch and the partial PSG input-clock path are integrated. Production
-//! Production SMS I/O uses the bounded N02 decoder and existing
-//! authorization/commit bridge, but remains fail-closed while the production
-//! authorization registry has no accepted record. Unit tests inject fixture-only
-//! one-use tokens; those fixture capabilities are compiled out of production.
-//! Autonomous raster timing, IRQ delivery, frame output and gameplay claims
-//! remain blocked or deferred.
+//! CHRONOS/Z80 bridge, memory, VDP, and PSG state cores. Its stepping API covers
+//! M1 opcode fetches, memory reads, CPU-local internal T-states, enabled system-RAM
+//! writes, and the bounded N02 I/O-write bridge. Production N02 admission remains
+//! fail-closed while its registry is empty; mapper/cartridge writes and all I/O
+//! reads remain blocked. CHRONOS-owned VDP line-boundary dispatch and the partial
+//! PSG input-clock path are integrated. Production SMS I/O uses the bounded N02
+//! decoder and existing authorization/commit bridge, but remains fail-closed while
+//! the production authorization registry has no accepted record. Unit tests inject
+//! fixture-only one-use tokens; those fixture capabilities are compiled out of
+//! production. Autonomous raster timing, IRQ delivery, frame output and gameplay
+//! claims remain blocked or deferred.
 
 mod io_decode;
 mod software_profile;
@@ -45,7 +44,7 @@ use sun_device_contracts::{
     CompatibilityBoundary, EvidenceClass as DeviceEvidenceClass, IoCommitRendezvous,
 };
 use sun_sms_memory::{BusRead, SYSTEM_RAM_MIRROR_END, SYSTEM_RAM_START, SmsMemory};
-use sun_sms_psg::SmsPsg;
+use sun_sms_psg::{INPUT_CLOCK_DIVIDER, PsgDigitalOutput, SmsPsg};
 use sun_sms_vdp::{SmsVdp, VdpRenderError, VdpRgbStaticFrame};
 use sun_z80_bus_adapter::Z80BusAdapter;
 use sun_z80_chronos_bridge::{BridgeError, GrantDecision, Z80ChronosBridge};
@@ -432,7 +431,15 @@ impl SmsMachine {
     where
         F: FnMut(Z80Action) -> Option<WaitSampleInput>,
     {
-        self.run_until_internal(constraints, max_tstates, wait_sample_provider, false)
+        let mut capture_written = 0;
+        self.run_until_internal::<F, false>(
+            constraints,
+            max_tstates,
+            wait_sample_provider,
+            false,
+            None,
+            &mut capture_written,
+        )
     }
 
     /// Run the currently integrated SMS CPU/PSG path under CHRONOS.
@@ -454,15 +461,64 @@ impl SmsMachine {
     where
         F: FnMut(Z80Action) -> Option<WaitSampleInput>,
     {
-        self.run_until_internal(constraints, max_tstates, wait_sample_provider, true)
+        let mut capture_written = 0;
+        self.run_until_internal::<F, false>(
+            constraints,
+            max_tstates,
+            wait_sample_provider,
+            true,
+            None,
+            &mut capture_written,
+        )
     }
 
-    fn run_until_internal<F>(
+    /// Run the same serial CPU/CHRONOS/PSG path while capturing each committed
+    /// digital PSG /16 tick into caller-owned storage.
+    ///
+    /// Capture occurs only when the machine commits the corresponding PSG input
+    /// clock. A full output slice stops before the T-state that would emit the
+    /// next sample; the caller can resume with the remaining slice. If a later
+    /// machine error occurs after a committed PSG edge, the error reports how
+    /// many samples were already written. This does not create a PCM rate,
+    /// analog transfer, or host clock.
+    pub fn run_sms_until_with_psg_capture<F>(
+        &mut self,
+        constraints: AdvanceConstraints,
+        max_tstates: u64,
+        output: &mut [SmsPsgCaptureSample],
+        wait_sample_provider: F,
+    ) -> Result<SmsPsgCaptureRunReport, SmsPsgCaptureRunError>
+    where
+        F: FnMut(Z80Action) -> Option<WaitSampleInput>,
+    {
+        let mut samples_written = 0;
+        let run = self
+            .run_until_internal::<F, true>(
+                constraints,
+                max_tstates,
+                wait_sample_provider,
+                true,
+                Some(output),
+                &mut samples_written,
+            )
+            .map_err(|error| SmsPsgCaptureRunError {
+                error,
+                samples_written,
+            })?;
+        Ok(SmsPsgCaptureRunReport {
+            run,
+            samples_written,
+        })
+    }
+
+    fn run_until_internal<F, const CAPTURE_PSG: bool>(
         &mut self,
         constraints: AdvanceConstraints,
         max_tstates: u64,
         mut wait_sample_provider: F,
         advance_psg_clock: bool,
+        mut psg_capture: Option<&mut [SmsPsgCaptureSample]>,
+        capture_written: &mut usize,
     ) -> Result<SmsCpuRunReport, SmsMachineError>
     where
         F: FnMut(Z80Action) -> Option<WaitSampleInput>,
@@ -572,13 +628,48 @@ impl SmsMachine {
                 None
             };
 
-            match self.step_tstate_internal(
-                constraints,
-                wait_input,
-                true,
-                true,
-                advance_psg_clock,
-            )? {
+            let psg_phase_before = if CAPTURE_PSG {
+                let output = psg_capture
+                    .as_deref()
+                    .expect("capture specialization requires caller-owned output storage");
+                let phase = self.psg.input_divider_phase();
+                if *capture_written >= output.len() && phase == INPUT_CLOCK_DIVIDER - 1 {
+                    let next_clock_cycles = self
+                        .bridge
+                        .preview_next_tstate_clock_cycles(constraints)
+                        .map_err(SmsMachineError::Bridge)?;
+                    if next_clock_cycles == 1 {
+                        return Ok(finish(
+                            self,
+                            tstates_completed,
+                            instructions_completed,
+                            SmsCpuRunStopReason::PsgCaptureBufferFull {
+                                at: self.current_time(),
+                            },
+                        ));
+                    }
+                }
+                Some(phase)
+            } else {
+                None
+            };
+
+            let step_result =
+                self.step_tstate_internal(constraints, wait_input, true, true, advance_psg_clock);
+            if CAPTURE_PSG
+                && let Some(phase_before) = psg_phase_before
+                && phase_before == INPUT_CLOCK_DIVIDER - 1
+                && self.psg.input_divider_phase() == 0
+                && let Some(output) = psg_capture.as_deref_mut()
+            {
+                output[*capture_written] = SmsPsgCaptureSample {
+                    at: self.current_time(),
+                    output: self.psg.digital_output(),
+                };
+                *capture_written += 1;
+            }
+
+            match step_result? {
                 MachineStepOutcome::TStateCompleted { .. } => {
                     // Consume the sample only after the corresponding T-state
                     // has actually completed under CHRONOS.
@@ -1462,11 +1553,27 @@ pub enum MachineStepOutcome {
 /// Stop reason for a bounded CPU-only or integrated SMS execution loop.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SmsCpuRunStopReason {
-    SafeHorizonReached { at: MachineTime },
-    TemporalBoundary { at: MachineTime, plan: AdvancePlan },
-    TemporalEndpoint { at: MachineTime, plan: AdvancePlan },
-    BlockUnresolved { reason: MachineStepBlockReason },
-    TStateBudgetExhausted { at: MachineTime },
+    SafeHorizonReached {
+        at: MachineTime,
+    },
+    TemporalBoundary {
+        at: MachineTime,
+        plan: AdvancePlan,
+    },
+    TemporalEndpoint {
+        at: MachineTime,
+        plan: AdvancePlan,
+    },
+    BlockUnresolved {
+        reason: MachineStepBlockReason,
+    },
+    TStateBudgetExhausted {
+        at: MachineTime,
+    },
+    /// Caller-owned digital PSG capture storage filled before the next /16 tick.
+    PsgCaptureBufferFull {
+        at: MachineTime,
+    },
 }
 
 /// Result of one bounded CPU-only or integrated SMS run. T-state counts are grants actually
@@ -1479,6 +1586,44 @@ pub struct SmsCpuRunReport {
     pub instructions_completed: u64,
     pub active_instruction_id: Option<u64>,
     pub stop_reason: SmsCpuRunStopReason,
+}
+
+/// One digital PSG snapshot captured at its CHRONOS virtual timestamp.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SmsPsgCaptureSample {
+    pub at: MachineTime,
+    pub output: PsgDigitalOutput,
+}
+
+/// Result of a bounded run that also captures committed digital PSG ticks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SmsPsgCaptureRunReport {
+    pub run: SmsCpuRunReport,
+    pub samples_written: usize,
+}
+
+/// An internal machine error after a capture attempt, including any digital
+/// samples already written for CHRONOS-committed PSG edges.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SmsPsgCaptureRunError {
+    pub error: SmsMachineError,
+    pub samples_written: usize,
+}
+
+impl fmt::Display for SmsPsgCaptureRunError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "PSG capture failed after {} committed samples: {}",
+            self.samples_written, self.error
+        )
+    }
+}
+
+impl std::error::Error for SmsPsgCaptureRunError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&self.error)
+    }
 }
 
 /// Result of the coarse-grained instruction driver.
