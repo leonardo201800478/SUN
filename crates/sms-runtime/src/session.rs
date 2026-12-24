@@ -13,12 +13,12 @@ use sun_sms_firmware::{
     FirmwareImage, SmsFirmwareCatalogEntry, SmsFirmwareMapping, SmsFirmwareModel,
 };
 use sun_sms_machine::{
-    DeviceModelIdentity, SmsMachine, SmsMachineContext, SmsMachineContextAuthority,
-    SmsSoftwareProfile, SmsVdpRasterCursor, VdpRasterDispatchError, SMS1_NTSC_JAPAN,
+    DeviceModelIdentity, SMS1_NTSC_JAPAN, SmsMachine, SmsMachineContext,
+    SmsMachineContextAuthority, SmsSoftwareProfile, SmsVdpRasterCursor, VdpRasterDispatchError,
 };
 use sun_sms_memory::{
-    BiosMappingKind, BiosRom, Cartridge, CartridgeError, FirmwareMappingError, MemoryControl,
-    BIOS_POWER_ON_CONTROL, SYSTEM_RAM_BYTES, SegaMapperRevision, SmsMemory,
+    BIOS_POWER_ON_CONTROL, BiosMappingKind, BiosRom, Cartridge, CartridgeError,
+    FirmwareMappingError, MemoryControl, SYSTEM_RAM_BYTES, SegaMapperRevision, SmsMemory,
 };
 use sun_sms_psg::{PsgError, SmsPsg, SmsPsgSnapshotV1};
 use sun_sms_vdp::{SmsVdp, SmsVdpInitialState, VdpError};
@@ -220,24 +220,20 @@ impl SmsRuntime {
             ));
         }
 
-        let profile_identity = profile
-            .profile_identity()
-            .ok_or(SmsRuntimeSessionError::UnsupportedSoftwareProfile(
-                profile.id(),
-            ))?;
+        let profile_identity = profile.profile_identity().ok_or(
+            SmsRuntimeSessionError::UnsupportedSoftwareProfile(profile.id()),
+        )?;
         let device_model = DeviceModelIdentity::new(
             profile.id(),
             profile.revision(),
             profile.contract_revision(),
         )
         .map_err(SmsRuntimeSessionError::Context)?;
-        let hardware = DeviceIdentity::new(
-            "sms-physical-identity-unresolved",
-            DeviceRevision::Unknown,
-        )
-        .ok_or(SmsRuntimeSessionError::UnsupportedSoftwareProfile(
-            profile.id(),
-        ))?;
+        let hardware =
+            DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
+                .ok_or(SmsRuntimeSessionError::UnsupportedSoftwareProfile(
+                    profile.id(),
+                ))?;
         let mut authority =
             SmsMachineContextAuthority::new(z80_owner).map_err(SmsRuntimeSessionError::Context)?;
         let context = authority
@@ -292,7 +288,10 @@ impl SmsRuntime {
                     .map_err(|error| {
                         SmsRuntimeSessionError::FirmwareBuild(BiosBuildError::InvalidImage(error))
                     })?;
-                (Some(bios), MemoryControl::from_port_value(BIOS_POWER_ON_CONTROL))
+                (
+                    Some(bios),
+                    MemoryControl::from_port_value(BIOS_POWER_ON_CONTROL),
+                )
             }
             SmsRuntimeBootMode::WithCatalogBios { entry, image } => {
                 let model = image.descriptor().model();
@@ -305,15 +304,14 @@ impl SmsRuntime {
                 }
                 let bios = build_bios_rom(&entry, image)
                     .map_err(SmsRuntimeSessionError::FirmwareBuild)?;
-                (Some(bios), MemoryControl::from_port_value(BIOS_POWER_ON_CONTROL))
+                (
+                    Some(bios),
+                    MemoryControl::from_port_value(BIOS_POWER_ON_CONTROL),
+                )
             }
         };
-        let memory = SmsMemory::with_bios_and_cartridge(
-            bios,
-            cartridge,
-            memory_control,
-            initial_system_ram,
-        );
+        let memory =
+            SmsMemory::with_bios_and_cartridge(bios, cartridge, memory_control, initial_system_ram);
 
         let vdp = SmsVdp::new(SmsVdpInitialState {
             part_number: sun_sms_vdp::VdpPartNumber::Sms3155124,
@@ -650,20 +648,14 @@ mod tests {
         use sun_sms_machine::SMS1_NTSC_JAPAN;
         use sun_sms_memory::{BusRead, MapperKind};
 
-        let media = SmsRuntimeMedia::from_bytes("profile-defaults.sms", vec![0x00; 0x1_0000])
-            .unwrap();
+        let media =
+            SmsRuntimeMedia::from_bytes("profile-defaults.sms", vec![0x00; 0x1_0000]).unwrap();
         let runtime = SmsRuntime::from_media_for_profile(media, SMS1_NTSC_JAPAN, 77).unwrap();
 
         assert_eq!(runtime.current_time(), MachineTime::ZERO);
         assert_eq!(runtime.machine().context().profile().id(), "sms1-ntsc-japan");
-        assert_eq!(
-            runtime.machine().bridge().clock().ratio().numerator(),
-            1
-        );
-        assert_eq!(
-            runtime.machine().bridge().clock().ratio().denominator(),
-            3
-        );
+        assert_eq!(runtime.machine().bridge().clock().ratio().numerator(), 1);
+        assert_eq!(runtime.machine().bridge().clock().ratio().denominator(), 3);
         assert_eq!(runtime.machine().memory().memory_control().port_value(), 0x00);
         assert_eq!(runtime.machine().memory().cartridge().mapper_kind(), MapperKind::Sega);
         assert_eq!(runtime.machine().memory().cartridge().sega_bank(0), Some(0));
@@ -693,9 +685,7 @@ mod tests {
 
         let one_shot_report = one_shot
             .run_sms_until(
-                AdvanceConstraints::new(MachineTime::from_ticks(
-                    super::SMS1_NTSC_TICKS_PER_FRAME,
-                )),
+                AdvanceConstraints::new(MachineTime::from_ticks(super::SMS1_NTSC_TICKS_PER_FRAME)),
                 super::SMS1_NTSC_TSTATES_PER_FRAME,
                 |_| {
                     Some(WaitSampleInput {
@@ -720,9 +710,7 @@ mod tests {
             .unwrap();
         let second_partition = partitioned
             .run_sms_until(
-                AdvanceConstraints::new(MachineTime::from_ticks(
-                    super::SMS1_NTSC_TICKS_PER_FRAME,
-                )),
+                AdvanceConstraints::new(MachineTime::from_ticks(super::SMS1_NTSC_TICKS_PER_FRAME)),
                 super::SMS1_NTSC_TSTATES_PER_FRAME - 30_000,
                 |_| {
                     Some(WaitSampleInput {
@@ -806,5 +794,4 @@ mod tests {
         assert_eq!(runtime.machine().memory().read(0x0002), BusRead::Driven(b'c'));
         assert_eq!(runtime.machine().memory().read(0x0003), BusRead::Driven(0x11));
     }
-
 }
