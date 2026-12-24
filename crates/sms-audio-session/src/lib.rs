@@ -407,9 +407,7 @@ mod tests {
         DeviceModelIdentity, SMS1_NTSC_JAPAN, SmsCartridgeMapping, SmsMachineContextAuthority,
         SmsRuntimeMedia, SmsRuntimeSessionConfig, SmsVdpRasterCursor, SpriteLimitMode,
     };
-    use sun_sms_vdp::{
-        CRAM_BYTES, REGISTER_COUNT, SmsVdpInitialState, VRAM_BYTES, VdpPartNumber,
-    };
+    use sun_sms_vdp::{CRAM_BYTES, REGISTER_COUNT, SmsVdpInitialState, VRAM_BYTES, VdpPartNumber};
     use sun_z80_core::{Z80ArchitecturalState, Z80Registers};
 
     #[derive(Default)]
@@ -498,14 +496,10 @@ mod tests {
             0,
         )
         .unwrap();
-        let media =
-            SmsRuntimeMedia::from_bytes("synthetic-audio.sms", vec![0; 0x4000]).unwrap();
+        let media = SmsRuntimeMedia::from_bytes("synthetic-audio.sms", vec![0; 0x4000]).unwrap();
         let config = SmsRuntimeSessionConfig {
             machine_context: context,
-            clock_domain: ClockDomain::new(
-                ClockRatio::new(1, 3).unwrap(),
-                start_time,
-            ),
+            clock_domain: ClockDomain::new(ClockRatio::new(1, 3).unwrap(), start_time),
             z80_registers: Z80Registers::default(),
             z80_architectural_state: Z80ArchitecturalState::default(),
             cartridge_mapping: SmsCartridgeMapping::Linear,
@@ -618,7 +612,6 @@ mod tests {
             partitioned.counters().psg_samples_captured
         );
     }
-
 
     #[test]
     fn partial_machine_error_drains_committed_capture_exactly_once() {
