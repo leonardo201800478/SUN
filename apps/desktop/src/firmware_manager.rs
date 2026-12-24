@@ -58,9 +58,11 @@ pub fn firmware_id_for_name(name: &str) -> Option<String> {
         .map(|entry| entry.descriptor.id().to_owned())
 }
 
-
 /// Return the deterministic first scanned path for a stable firmware descriptor ID.
-pub fn firmware_path_for_id(entries: &[SmsFirmwareScanEntry], descriptor_id: &str) -> Option<String> {
+pub fn firmware_path_for_id(
+    entries: &[SmsFirmwareScanEntry],
+    descriptor_id: &str,
+) -> Option<String> {
     let catalog = SmsFirmwareCatalog::sms_default();
     let id = catalog
         .entries()
@@ -69,7 +71,9 @@ pub fn firmware_path_for_id(entries: &[SmsFirmwareScanEntry], descriptor_id: &st
         .id;
     entries
         .iter()
-        .find(|entry| entry.status == SmsFirmwareScanStatus::Identified && entry.firmware_id == Some(id))
+        .find(|entry| {
+            entry.status == SmsFirmwareScanStatus::Identified && entry.firmware_id == Some(id)
+        })
         .map(|entry| entry.path.to_string_lossy().into_owned())
 }
 
@@ -95,7 +99,13 @@ pub fn format_scan_report(entries: &[SmsFirmwareScanEntry]) -> String {
             if let Some(firmware) = catalog.descriptor(id) {
                 let digest = entry
                     .sha256
-                    .map(|value| value.iter().take(4).map(|byte| format!("{byte:02X}")).collect::<String>())
+                    .map(|value| {
+                        value
+                            .iter()
+                            .take(4)
+                            .map(|byte| format!("{byte:02X}"))
+                            .collect::<String>()
+                    })
                     .unwrap_or_else(|| "--------".to_owned());
                 lines.push(format!(
                     "{} · {} · {} bytes · SHA-256 {}… · {:?}",
@@ -126,8 +136,7 @@ fn supports_region(id: SmsFirmwareId, region: &str) -> bool {
         SmsFirmwareId::ExportUsEuV13
         | SmsFirmwareId::HangOnUsEuV34
         | SmsFirmwareId::MissileDefense3dUsEuV44 => matches!(region, "usa" | "europe"),
-        SmsFirmwareId::AlexKiddUsEuBrazil1990
-        | SmsFirmwareId::HangOnSafariHuntUsEuBrazilV24 => {
+        SmsFirmwareId::AlexKiddUsEuBrazil1990 | SmsFirmwareId::HangOnSafariHuntUsEuBrazilV24 => {
             matches!(region, "brazil" | "usa" | "europe")
         }
         SmsFirmwareId::SamsungGamBoyIiKoreaAlexKidd => region == "korea",
@@ -163,23 +172,35 @@ mod tests {
 
     #[test]
     fn unknown_europe_v20_market_is_not_promoted_to_europe_selection() {
-        assert!(!supports_region(SmsFirmwareId::EuropeV20RegionUnknown, "europe"));
+        assert!(!supports_region(
+            SmsFirmwareId::EuropeV20RegionUnknown,
+            "europe"
+        ));
     }
 
     #[test]
     fn regional_selection_preserves_v1_supported_region_matrix() {
         assert!(supports_region(SmsFirmwareId::JapanV21, "japan"));
         assert!(!supports_region(SmsFirmwareId::JapanV21, "usa"));
-        assert!(supports_region(SmsFirmwareId::HangOnSafariHuntUsEuBrazilV24, "brazil"));
+        assert!(supports_region(
+            SmsFirmwareId::HangOnSafariHuntUsEuBrazilV24,
+            "brazil"
+        ));
         assert!(!supports_region(SmsFirmwareId::HangOnUsEuV34, "brazil"));
         assert!(supports_region(SmsFirmwareId::SonicEurope, "europe"));
-        assert!(supports_region(SmsFirmwareId::SamsungGamBoyIiKoreaAlexKidd, "korea"));
+        assert!(supports_region(
+            SmsFirmwareId::SamsungGamBoyIiKoreaAlexKidd,
+            "korea"
+        ));
     }
 
     #[test]
     fn descriptor_ids_round_trip_to_display_names() {
         let name = firmware_name_for_id("sms-japan-v2.1").unwrap();
         assert_eq!(name, "Master System Japan v2.1");
-        assert_eq!(firmware_id_for_name(&name).as_deref(), Some("sms-japan-v2.1"));
+        assert_eq!(
+            firmware_id_for_name(&name).as_deref(),
+            Some("sms-japan-v2.1")
+        );
     }
 }
