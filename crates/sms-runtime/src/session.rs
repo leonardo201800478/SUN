@@ -601,7 +601,7 @@ mod tests {
         let mut one_shot =
             SmsRuntime::from_media_for_profile(one_shot_media, SMS1_NTSC_JAPAN, 78).unwrap();
         let mut partitioned =
-            SmsRuntime::from_media_for_profile(partitioned_media, SMS1_NTSC_JAPAN, 79).unwrap();
+            SmsRuntime::from_media_for_profile(partitioned_media, SMS1_NTSC_JAPAN, 78).unwrap();
 
         let one_shot_report = one_shot
             .run_sms_until(
