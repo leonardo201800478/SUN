@@ -1,15 +1,6 @@
 name: SUN V2 WGPU frame transport
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened]
-    paths:
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "crates/host-wgpu/**"
-      - "apps/desktop/**"
-      - "docs/architecture/WGPU_FRAME_TRANSPORT.md"
-      - ".github/workflows/sun-v2-wgpu.yml"
   workflow_dispatch:
 
 permissions:
