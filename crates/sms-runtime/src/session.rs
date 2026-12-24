@@ -7,11 +7,9 @@
 use core::fmt;
 
 use sun_chronos_time::ClockDomain;
-use sun_sms_machine::{
-    SmsMachine, SmsMachineContext, SmsVdpRasterCursor, VdpRasterDispatchError,
-};
+use sun_sms_machine::{SmsMachine, SmsMachineContext, SmsVdpRasterCursor, VdpRasterDispatchError};
 use sun_sms_memory::{
-    Cartridge, CartridgeError, MemoryControl, SegaMapperRevision, SmsMemory, SYSTEM_RAM_BYTES,
+    Cartridge, CartridgeError, MemoryControl, SYSTEM_RAM_BYTES, SegaMapperRevision, SmsMemory,
 };
 use sun_sms_psg::{PsgError, SmsPsg, SmsPsgSnapshotV1};
 use sun_sms_vdp::{SmsVdp, SmsVdpInitialState, VdpError};
@@ -117,11 +115,7 @@ impl SmsRuntime {
                 .map_err(SmsRuntimeSessionError::Cartridge)?,
         };
 
-        let memory = SmsMemory::new(
-            cartridge,
-            config.memory_control,
-            config.initial_system_ram,
-        );
+        let memory = SmsMemory::new(cartridge, config.memory_control, config.initial_system_ram);
         let machine = SmsMachine::new_with_architectural_state(
             config.machine_context,
             config.clock_domain,
@@ -141,24 +135,20 @@ impl SmsRuntime {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        SmsCartridgeMapping, SmsRuntimeSessionConfig, SmsRuntimeSessionError,
-    };
+    use super::{SmsCartridgeMapping, SmsRuntimeSessionConfig, SmsRuntimeSessionError};
     use crate::{SmsRuntime, SmsRuntimeMedia};
     use sun_chronos_coordinator::TemporalIdentity;
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
     use sun_device_contracts::{DeviceIdentity, DeviceRevision, ProfileIdentity};
-    use sun_sms_machine::{
-        DeviceModelIdentity, SmsMachineContextAuthority, SmsVdpRasterCursor,
-    };
-    use sun_sms_memory::{CartridgeError, MemoryControl, SegaMapperRevision, SYSTEM_RAM_BYTES};
+    use sun_sms_machine::{DeviceModelIdentity, SmsMachineContextAuthority, SmsVdpRasterCursor};
+    use sun_sms_memory::{CartridgeError, MemoryControl, SYSTEM_RAM_BYTES, SegaMapperRevision};
     use sun_sms_psg::{
         NoiseClockModel, NoiseDividerWritePolicy, SmsPsgSnapshotV1, Tone2NoiseClockPolicy,
         ToneCounterWritePolicy,
     };
     use sun_sms_vdp::{
-        DisplayHeight, SmsVdpInitialState, VdpPartNumber, VdpRegion, CRAM_BYTES, REGISTER_COUNT,
-        VRAM_BYTES,
+        CRAM_BYTES, DisplayHeight, REGISTER_COUNT, SmsVdpInitialState, VRAM_BYTES, VdpPartNumber,
+        VdpRegion,
     };
     use sun_z80_core::{Z80ArchitecturalState, Z80Registers};
 
@@ -173,10 +163,7 @@ mod tests {
                 DeviceIdentity::new("sms1-test-device", DeviceRevision::Exact(1)).unwrap(),
             )
             .unwrap();
-        let clock = ClockDomain::new(
-            ClockRatio::new(1, 1).unwrap(),
-            MachineTime::ZERO,
-        );
+        let clock = ClockDomain::new(ClockRatio::new(1, 1).unwrap(), MachineTime::ZERO);
         let raster_cursor = SmsVdpRasterCursor::new(
             TemporalIdentity {
                 owner: 42,
@@ -241,8 +228,7 @@ mod tests {
         let config = session_config(SmsCartridgeMapping::Linear);
         let expected_cursor = config.raster_cursor;
 
-        let runtime =
-            SmsRuntime::from_media_with_explicit_state(media, config).unwrap();
+        let runtime = SmsRuntime::from_media_with_explicit_state(media, config).unwrap();
 
         assert_eq!(runtime.current_time(), MachineTime::ZERO);
         assert_eq!(runtime.raster_cursor(), Some(expected_cursor));
@@ -279,5 +265,4 @@ mod tests {
 
         assert_eq!(runtime.current_time(), MachineTime::ZERO);
     }
-
 }
