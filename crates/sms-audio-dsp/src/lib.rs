@@ -1433,7 +1433,6 @@ mod stereo_expansion_tests {
     }
 }
 
-
 #[cfg(test)]
 mod sn76489_attenuation_tests {
     use super::{PsgChannelTransfer, SN76489_ATTENUATION_2DB_GAIN};
