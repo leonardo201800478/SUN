@@ -4,11 +4,12 @@ pub mod audio_output;
 mod backend;
 mod commands;
 mod input;
+mod firmware_manager;
 mod media;
 mod preferences;
 pub mod video_presenter;
 
-use std::{cell::RefCell, path::Path, rc::Rc};
+use std::{cell::RefCell, path::{Path, PathBuf}, rc::Rc, sync::{Arc, Mutex}};
 
 use backend::BackendCapabilities;
 use commands::CommandId;
@@ -16,8 +17,10 @@ use input::KeyboardInput;
 use media::load_rom;
 use preferences::Preferences;
 use rfd::FileDialog;
-use slint::ComponentHandle;
+use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 use sun_sms_runtime::SmsRuntimeMedia;
+use sun_sms_firmware::{SmsFirmwareCatalog, SmsFirmwareScanEntry};
+use firmware_manager::{available_firmware_names, firmware_id_for_name, firmware_name_for_id, format_scan_report};
 use video_presenter::WgpuFramePresenter;
 
 slint::include_modules!();
@@ -29,6 +32,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let window = MainWindow::new()?;
     let keyboard = Rc::new(RefCell::new(KeyboardInput::default()));
     let loaded_media = Rc::new(RefCell::new(None::<SmsRuntimeMedia>));
+    let firmware_entries = Arc::new(Mutex::new(Vec::<SmsFirmwareScanEntry>::new()));
     let video_presenter = Rc::new(RefCell::new(WgpuFramePresenter::default()));
     let backend = BackendCapabilities::unavailable();
 
@@ -66,6 +70,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .set_crop_left_column(preferences.borrow().crop_left_column);
     window.set_graphics_backend(graphics_backend.into());
     window.set_graphics_mode(preferences.borrow().graphics_mode.clone().into());
+    window.set_firmware_directory(preferences.borrow().firmware_directory.clone().into());
+    window.set_firmware_region(firmware_region_label(&preferences.borrow().firmware_region).into());
+    window.set_firmware_console(firmware_console_label(&preferences.borrow().firmware_console).into());
+    window.set_firmware_status("Selecione uma pasta e execute o scan explícito de firmware.".into());
+    refresh_firmware_options(&window, &firmware_entries, &preferences.borrow());
     window.set_backend_status(backend.status().into());
     window.set_session_ready(backend.sms_session);
     window.set_status_text(
@@ -78,6 +87,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let command_preferences = Rc::clone(&preferences);
     let command_media = Rc::clone(&loaded_media);
     let command_presenter = Rc::clone(&video_presenter);
+    let command_firmware_entries = Arc::clone(&firmware_entries);
     window.on_command_requested(move |raw_command| {
         let Some(window) = weak_window.upgrade() else {
             return;
@@ -114,6 +124,102 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 window.set_active_menu("none".into());
             },
+
+            CommandId::ChooseFirmwareDirectory => {
+                if let Some(path) = FileDialog::new()
+                    .set_title("Selecionar diretório de BIOS e firmware SMS")
+                    .pick_folder()
+                {
+                    let directory = path.to_string_lossy().into_owned();
+                    command_preferences.borrow_mut().firmware_directory = directory.clone();
+                    window.set_firmware_directory(directory.into());
+                    if let Err(error) = command_preferences.borrow().save() {
+                        window.set_status_text(format!("Diretório selecionado, mas não foi possível salvar a preferência: {error}").into());
+                    } else {
+                        window.set_firmware_status("Diretório salvo. Execute o scan para identificar os arquivos.".into());
+                        window.set_status_text("Diretório de firmware atualizado; nenhuma BIOS foi carregada na máquina.".into());
+                    }
+                }
+            }
+            CommandId::ScanFirmware => {
+                let directory = command_preferences.borrow().firmware_directory.clone();
+                if directory.is_empty() {
+                    window.set_firmware_status("Selecione primeiro um diretório de firmware.".into());
+                } else {
+                    window.set_firmware_status("Varredura em andamento fora da thread da interface e do CHRONOS…".into());
+                    window.set_status_text("Scan de firmware SMS em andamento.".into());
+                    let path = PathBuf::from(directory);
+                    let weak_window = window.as_weak();
+                    let shared_entries = Arc::clone(&command_firmware_entries);
+                    let region = command_preferences.borrow().firmware_region.clone();
+                    let console = command_preferences.borrow().firmware_console.clone();
+                    std::thread::spawn(move || {
+                        let catalog = SmsFirmwareCatalog::sms_default();
+                        match catalog.scan_directory(&path) {
+                            Ok(entries) => {
+                                if let Ok(mut current) = shared_entries.lock() {
+                                    *current = entries.clone();
+                                }
+                                let report = format_scan_report(&entries);
+                                let options = available_firmware_names(&entries, &region, &console);
+                                let _ = weak_window.upgrade_in_event_loop(move |window| {
+                                    window.set_firmware_status(report.into());
+                                    set_firmware_option_model(&window, options, None);
+                                    window.set_status_text("Scan concluído. Identificação não equivale a boot validado.".into());
+                                });
+                            }
+                            Err(error) => {
+                                if let Ok(mut current) = shared_entries.lock() {
+                                    current.clear();
+                                }
+                                let message = format!("Falha ao percorrer o diretório: {error}");
+                                let _ = weak_window.upgrade_in_event_loop(move |window| {
+                                    window.set_firmware_status(message.clone().into());
+                                    set_firmware_option_model(&window, Vec::new(), None);
+                                    window.set_status_text(message.into());
+                                });
+                            }
+                        }
+                    });
+                }
+            }
+            CommandId::SetFirmwareRegion(region) => {
+                command_preferences.borrow_mut().firmware_region = region.clone();
+                window.set_firmware_region(firmware_region_label(&region).into());
+                if let Err(error) = command_preferences.borrow().save() {
+                    window.set_status_text(format!("Região não salva: {error}").into());
+                }
+                refresh_firmware_options(&window, &command_firmware_entries, &command_preferences.borrow());
+            }
+            CommandId::SetFirmwareConsole(console) => {
+                command_preferences.borrow_mut().firmware_console = console.clone();
+                window.set_firmware_console(firmware_console_label(&console).into());
+                if let Err(error) = command_preferences.borrow().save() {
+                    window.set_status_text(format!("Modelo não salvo: {error}").into());
+                }
+                refresh_firmware_options(&window, &command_firmware_entries, &command_preferences.borrow());
+            }
+            CommandId::SelectFirmware(name) => {
+                let region = command_preferences.borrow().firmware_region.clone();
+                let console = command_preferences.borrow().firmware_console.clone();
+                let options = command_firmware_entries
+                    .lock()
+                    .map(|entries| available_firmware_names(&entries, &region, &console))
+                    .unwrap_or_default();
+                if options.contains(&name) {
+                    if let Some(id) = firmware_id_for_name(&name) {
+                        command_preferences.borrow_mut().set_selected_firmware(&console, &region, id);
+                        if let Err(error) = command_preferences.borrow().save() {
+                            window.set_status_text(format!("Seleção alterada, mas não foi possível salvar: {error}").into());
+                        } else {
+                            window.set_status_text("Firmware selecionado para o próximo carregamento; nenhuma alteração foi feita na sessão ou no estado da máquina.".into());
+                        }
+                    }
+                } else {
+                    window.set_status_text("Seleção recusada: firmware não identificado ou incompatível com o modelo/região selecionados.".into());
+                    refresh_firmware_options(&window, &command_firmware_entries, &command_preferences.borrow());
+                }
+            }
             CommandId::SelectSms1 => {
                 window.set_selected_system("Master System · SMS1".into());
                 window.set_status_text(
@@ -221,6 +327,56 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     window.run()?;
     Ok(())
+}
+
+
+/// Convert a persisted region key into the localized label used by Slint.
+fn firmware_region_label(region: &str) -> &'static str {
+    match region {
+        "brazil" => "Brasil",
+        "usa" => "USA",
+        "europe" => "Europa",
+        "japan" => "Japão",
+        "korea" => "Coreia",
+        _ => "Automático",
+    }
+}
+
+/// Convert a persisted console key into the localized label used by Slint.
+fn firmware_console_label(console: &str) -> &'static str {
+    match console {
+        "sms2" => "Master System II (SMS2)",
+        "samsung" => "Samsung Gam*Boy II",
+        _ => "Master System I (SMS1)",
+    }
+}
+
+/// Replace the Slint ComboBox model and retain only a selection present in it.
+fn set_firmware_option_model(window: &MainWindow, options: Vec<String>, selected: Option<String>) {
+    let selected = selected.filter(|value| options.contains(value)).unwrap_or_default();
+    let model = ModelRc::new(VecModel::from(
+        options.into_iter().map(SharedString::from).collect::<Vec<_>>(),
+    ));
+    window.set_firmware_options(model);
+    window.set_selected_firmware(selected.into());
+}
+
+/// Rebuild firmware choices for the active model/region without touching runtime state.
+fn refresh_firmware_options(
+    window: &MainWindow,
+    entries: &Arc<Mutex<Vec<SmsFirmwareScanEntry>>>,
+    preferences: &Preferences,
+) {
+    let region = preferences.firmware_region.as_str();
+    let console = preferences.firmware_console.as_str();
+    let options = entries
+        .lock()
+        .map(|entries| available_firmware_names(&entries, region, console))
+        .unwrap_or_default();
+    let selected = preferences
+        .selected_firmware(console, region)
+        .and_then(firmware_name_for_id);
+    set_firmware_option_model(window, options, selected);
 }
 
 fn select_graphics_backend(
