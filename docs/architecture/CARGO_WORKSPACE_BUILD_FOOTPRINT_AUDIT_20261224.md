@@ -124,7 +124,8 @@ As validações de áudio DSP e WGPU continuam disponíveis manualmente e perman
 4. Remove a repetição de fmt/Clippy/testes desktop do job Release.
 5. Desativa gatilhos automáticos duplicados dos workflows WGPU e áudio DSP, preservando execução manual.
 6. Evita disparar regressão de componentes em mudanças apenas de workflow; mudanças Rust continuam exigindo workspace completo.
-7. Documenta o novo comportamento padrão em `AGENTS.md`.
+7. Cancela execuções CI supersedidas pelo HEAD mais recente do mesmo PR/branch.
+8. Documenta o novo comportamento padrão em `AGENTS.md`.
 
 **Não foram removidas dependências externas, crates, testes de subsistema, gates de Release, benchmarks ou artefatos de evidência.** `Cargo.lock` não foi editado manualmente.
 
