@@ -2147,6 +2147,76 @@ mod psg_pcm_pipeline_tests {
     }
 
     #[test]
+    fn staged_resampler_failure_does_not_commit_pipeline_state_or_output() {
+        let channel = PsgChannelTransfer::new([0.0; 16], [1.0e20; 16]).unwrap();
+        let transfer = PsgOutputTransfer::new([channel; 4]);
+        let mut pipeline = PsgPcmPipeline::new(
+            RationalRate::new(1, 1).unwrap(),
+            RationalRate::new(1, 1).unwrap(),
+            [[1.0e20, 1.0e20]],
+            transfer,
+            None,
+            2,
+            2,
+        )
+        .unwrap();
+        let before = pipeline.clone();
+        let input = [PsgDigitalFrame {
+            channel_logic_levels: [true; 4],
+            attenuation: [0; 4],
+        }];
+        let mut output = [9.0; 2];
+
+        assert_eq!(
+            pipeline.process_into(&input, &mut output),
+            Err(PsgPcmPipelineError::Resampler(
+                super::ResamplerError::NonFiniteOutput { index: 0 }
+            ))
+        );
+        assert_eq!(pipeline, before);
+        assert_eq!(output, [9.0; 2]);
+    }
+
+    #[test]
+    fn staged_analog_failure_does_not_commit_pipeline_state_or_output() {
+        let channel =
+            PsgChannelTransfer::new([-8.0e37; 16], [8.0e37; 16]).unwrap();
+        let transfer = PsgOutputTransfer::new([channel; 4]);
+        let analog = AnalogStageConfig::new(48_000, Some(20.0), None, None).unwrap();
+        let mut pipeline = PsgPcmPipeline::new(
+            RationalRate::new(48_000, 1).unwrap(),
+            RationalRate::new(48_000, 1).unwrap(),
+            [[1.0]],
+            transfer,
+            Some(analog),
+            2,
+            2,
+        )
+        .unwrap();
+        let before = pipeline.clone();
+        let input = [
+            PsgDigitalFrame {
+                channel_logic_levels: [true; 4],
+                attenuation: [0; 4],
+            },
+            PsgDigitalFrame {
+                channel_logic_levels: [false; 4],
+                attenuation: [0; 4],
+            },
+        ];
+        let mut output = [9.0; 2];
+
+        assert_eq!(
+            pipeline.process_into(&input, &mut output),
+            Err(PsgPcmPipelineError::AnalogStage(
+                super::AnalogStageError::NonFiniteOutput { index: 1 }
+            ))
+        );
+        assert_eq!(pipeline, before);
+        assert_eq!(output, [9.0; 2]);
+    }
+
+    #[test]
     fn optional_analog_stage_requires_the_exact_output_sample_rate() {
         let config = AnalogStageConfig::new(48_000, Some(20.0), None, None).unwrap();
         assert!(matches!(
