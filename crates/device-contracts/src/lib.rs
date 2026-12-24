@@ -919,6 +919,10 @@ struct IoReadAuthorizationClaims {
 
 /// Opaque proof of one exact, registry-resolved I/O read authorization.
 ///
+/// Its basis distinguishes physical hardware from the separate software
+/// compatibility path. The latter is restricted to full-byte operations and
+/// never promotes unresolved electrical bus-drive behavior.
+///
 /// It is Copy so the same identity can be retained in a transaction descriptor,
 /// retry state, and snapshot. It is distinct from IoCommitAuthorization and
 /// cannot authorize a write.
