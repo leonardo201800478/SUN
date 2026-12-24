@@ -264,6 +264,17 @@ impl SmsPsg {
         ]
     }
 
+    /// Capture the current logical channel state and attenuation registers.
+    ///
+    /// This is a digital chip-state snapshot, not a voltage or PCM sample. The
+    /// caller decides when a confirmed PSG internal tick is sampled.
+    pub const fn digital_output(&self) -> PsgDigitalOutput {
+        PsgDigitalOutput {
+            channel_logic_levels: self.channel_logic_levels(),
+            attenuation: self.state.attenuation,
+        }
+    }
+
     /// Process one byte using the SMS latch/data protocol.
     ///
     /// Register writes become visible immediately. Tone writes update the
