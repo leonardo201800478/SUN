@@ -103,13 +103,20 @@ fn runtime(region: VdpRegion, rom: Vec<u8>) -> SmsRuntime {
 }
 
 fn wait_sample(action: Z80Action) -> Option<WaitSampleInput> {
-    match action {
-        Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
-            source: WaitSource::Fixture,
-            asserted: false,
-        }),
-        _ => None,
-    }
+    let required = match action {
+        Z80Action::M1(pins) => pins.wait_sample,
+        Z80Action::MemoryRead(pins) => pins.wait_sample,
+        Z80Action::MemoryWrite(pins) => pins.wait_sample,
+        Z80Action::IoRead(pins) => pins.wait_sample,
+        Z80Action::IoWrite(pins) => pins.wait_sample,
+        Z80Action::InternalTState { .. }
+        | Z80Action::NmiInternalTState { .. }
+        | Z80Action::InstructionBoundary { .. } => false,
+    };
+    required.then_some(WaitSampleInput {
+        source: WaitSource::Fixture,
+        asserted: false,
+    })
 }
 
 fn complete_frame(runtime: &mut SmsRuntime) -> super::SmsRuntimeFrame {
