@@ -487,7 +487,7 @@ impl BiosRom {
                 BiosMapper::Sega(SegaMapper::new(initial_banks, initial_control, revision))
             }
         };
-        Ok(Self { rom: bytes.into_boxed_slice(), mapper })
+        Ok(Self { rom: bytes, mapper })
     }
 
     fn read(&self, address: u16) -> Option<u8> {
