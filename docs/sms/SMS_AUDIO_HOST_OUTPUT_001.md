@@ -7,7 +7,7 @@
 
 - `sun-sms-psg` exposes logical digital channel states and attenuation registers. It does not emit PCM, choose output polarity, or select amplitude.
 - `sun-sms-audio-dsp` contains caller-configured PSG transfer, linear PSG/FM mixing, rational FIR resampling, and an optional caller-configured analog conditioning stage. It now also exposes an Ares v148 Master System source-level PSG transfer preset; the Ares-matching filter/resampler profile is not yet implemented.
-- `sun-sms-machine` and `sun-sms-runtime` expose a bounded digital capture path that records a PSG output snapshot only when the corresponding input clock is committed through the existing CHRONOS execution path. Capture uses caller-owned storage, stops before the next sample-producing T-state when full, and can resume without losing divider phase.
+- `sun-sms-machine` and `sun-sms-runtime` expose a bounded digital capture path that records a PSG output snapshot only when the corresponding input clock is committed through the existing CHRONOS execution path. Capture uses caller-owned storage, stops before the next sample-producing T-state when full, and can resume without losing divider phase. Machine errors report any samples already written for committed edges.
 - The capture is a sequence of digital channel-state snapshots, not PCM. The runtime still does not publish a PCM stream or derive a sample rate/resampling ratio.
 - `sun-host-wasapi` provides a standalone native WASAPI render worker, but it is not yet connected to the desktop or runtime.
 - The desktop application still reports `audio_output = false`; it must remain disabled until a real PCM producer is connected.
@@ -101,7 +101,7 @@ The source-level Ares mapping must remain at 0.25/channel; do not add an arbitra
 
 ## Validation plan
 
-1. Unit tests: CHRONOS-aligned PSG digital capture at the exact committed /16 divider edge, no sample before that edge, bounded-buffer stop/resume, and unchanged machine time/state at the buffer-full stop.
+1. Unit tests: CHRONOS-aligned PSG digital capture at the exact committed /16 divider edge, no sample before that edge, bounded-buffer stop/resume, and no extra T-state or divider advance beyond the buffer-full stop.
 2. Unit tests: Ares v148 source-level transfer (0.25/channel, Ares attenuation table), exact mono-to-stereo duplication, equal left/right samples, buffer-size rejection, non-finite input rejection, and no partial output mutation.
 3. Windows CI: format, Clippy with warnings denied, and package tests for `sun-sms-audio-dsp` and the SMS runtime/machine crates.
 4. Windows CI: compile, Clippy, and unit-test the WASAPI worker and format conversion without requiring an audio device.
