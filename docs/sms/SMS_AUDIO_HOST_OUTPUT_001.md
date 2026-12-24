@@ -46,7 +46,7 @@ Shared mode is the initial default so the emulator coexists with system audio. E
 
 ## Ares-equivalent level calibration
 
-No numeric gain is accepted yet. Ares v148 implementation/state probes are not an audio loudness corpus. The repository currently has no paired Ares/SUN PCM capture for the same source and stimulus, and the SUN desktop has no PCM sink.
+No absolute full-scale, per-channel, or host master gain is accepted yet. The relative 2 dB attenuation curve is accepted, but Ares v148 implementation/state probes are not an audio loudness corpus. The repository currently has no paired Ares/SUN PCM capture for the same source and stimulus, and the SUN desktop has no PCM sink.
 
 Calibration must use paired source captures from the same ROM/game sequence and input trace, with matched sample rate, channel layout, Windows endpoint, per-application/system volume, and disabled OS enhancement/normalization. Compare at least:
 
