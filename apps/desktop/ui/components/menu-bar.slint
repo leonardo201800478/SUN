@@ -9,6 +9,8 @@ export component MenuBar inherits Rectangle {
     // Keep the menu inside the layout flow: opening it reserves vertical space
     // instead of painting over the video surface.
     height: root.open-menu == "none" ? 52px : (root.open-menu == "view" ? 230px : 202px);
+    // Menu content remains inside the menu's reserved layout region.
+    clip: true;
     background: #111a24;
     border-radius: 10px;
     border-width: 1px;
@@ -49,7 +51,6 @@ export component MenuBar inherits Rectangle {
     if root.open-menu != "none": Rectangle {
         x: 8px;
         y: 52px;
-        z: 100;
         width: 244px;
         height: root.open-menu == "view" ? 178px : 150px;
         background: #1a2734;

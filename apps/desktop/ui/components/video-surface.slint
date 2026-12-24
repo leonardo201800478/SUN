@@ -7,6 +7,10 @@ export component VideoSurface inherits Rectangle {
     private property <length> surface-width: root.height > 0px && root.width / root.height > root.target-ratio ? root.height * root.target-ratio : root.width;
     private property <length> surface-height: root.width > 0px && root.height > 0px && root.width / root.height > root.target-ratio ? root.width / root.target-ratio : root.height;
 
+    // The viewport is strictly clipped to its slot in MainWindow's layout.
+    // This prevents the presentation layer from painting over the menu,
+    // configuration panel, transport bar, or status bar.
+    clip: true;
     background: #080d13;
     border-radius: 10px;
     border-width: 1px;
