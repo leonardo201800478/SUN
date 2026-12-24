@@ -223,20 +223,30 @@ fn worker_main(
     status.store(OutputStatus::Running as u8, Ordering::Release);
     let _ = startup_tx.send(Ok(initialized.info));
 
+    let InitializedAudio {
+        client,
+        render,
+        event,
+        endpoint_format,
+        info: _,
+        mut mono_buffer,
+        mut output_buffer,
+    } = initialized;
+
     let result = render_loop(
-        &initialized.client,
-        &initialized.render,
-        &initialized.event,
-        initialized.endpoint_format,
+        &client,
+        &render,
+        &event,
+        endpoint_format,
         &mut consumer,
-        &mut initialized.mono_buffer.clone(),
-        &mut initialized.output_buffer.clone(),
+        &mut mono_buffer,
+        &mut output_buffer,
         config.event_timeout_ms,
         &stop_requested,
         &stats,
     );
 
-    let stop_result = initialized.client.stop_stream();
+    let stop_result = client.stop_stream();
     match result {
         Err(error) => {
             set_worker_error(&last_error, &status, error);
@@ -383,6 +393,11 @@ fn endpoint_format_from_wave_format(
     } else {
         block_align / u32::from(channels)
     };
+    if bytes_per_sample.saturating_mul(8) != u32::from(bits_per_sample) {
+        return Err(OutputError::Format(
+            "WASAPI bit depth does not match endpoint block alignment".into(),
+        ));
+    }
 
     let sample_format = match sample_type {
         SampleType::Float if bits_per_sample == 32 && valid_bits == 32 => {
@@ -398,7 +413,7 @@ fn endpoint_format_from_wave_format(
         },
         _ => {
             return Err(OutputError::Format(format!(
-                "unsupported WASAPI mix format: {wave_format}"
+                "unsupported WASAPI mix format: {wave_format:?}"
             )));
         }
     };
