@@ -314,7 +314,13 @@ impl SmsPsg {
         let internal_ticks = total / u128::from(INPUT_CLOCK_DIVIDER);
         let divider_phase_after = (total % u128::from(INPUT_CLOCK_DIVIDER)) as u8;
 
-        advance_state_bulk(&mut self.state, internal_ticks, noise_reload);
+        if internal_ticks <= 8 {
+            for _ in 0..internal_ticks {
+                tick_internal(&mut self.state, noise_reload);
+            }
+        } else {
+            advance_state_bulk(&mut self.state, internal_ticks, noise_reload);
+        }
 
         self.state.input_divider_phase = divider_phase_after;
         Ok(PsgAdvanceReport {
