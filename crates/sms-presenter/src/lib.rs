@@ -230,13 +230,8 @@ impl SmsWgpuPresenter {
         self.output.adapter_info()
     }
 
-    /// Current uploaded extent.
-    pub fn extent(&self) -> Option<(u32, u32)> {
-        self.output.extent()
-    }
-
     /// Explicit diagnostic readback; not part of the normal presentation path.
-    pub fn readback_rgba8(&self) -> Result<Vec<u8>, VideoOutputError> {
+    pub fn readback_rgba8(&mut self) -> Result<Vec<u8>, VideoOutputError> {
         self.output.readback_rgba8()
     }
 }
@@ -250,7 +245,7 @@ fn upload_rgba8_to_output(
     let uploaded_bytes = (width as usize)
         .checked_mul(height as usize)
         .and_then(|pixels| pixels.checked_mul(4))
-        .ok_or(SmsWgpuPresenterError::VideoOutput(VideoOutputError::InvalidExtent))?;
+        .ok_or(SmsWgpuPresenterError::VideoOutput(VideoOutputError::ExtentOverflow))?;
     output
         .upload_rgba8(frame)
         .map_err(SmsWgpuPresenterError::VideoOutput)?;
