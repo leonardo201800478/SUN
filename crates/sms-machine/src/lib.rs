@@ -1147,14 +1147,7 @@ impl SmsMachine {
                                 reason: MachineStepBlockReason::IoReadAuthorizationMissing,
                             });
                         };
-                        if authorization.basis() != IoAuthorizationBasis::SoftwareCompatibility
-                            || authorization.profile() != self.context.profile()
-                            || authorization.software_model()
-                                != self.context.device_model.contract_identity().unwrap()
-                            || authorization.device() != self.context.hardware()
-                            || authorization.owner_id() != self.context.z80_owner()
-                            || authorization.generation() != self.context.generation()
-                            || authorization.operation().as_str() != "sms1.vdp.data-read"
+                        if !self.io_read_authorization_matches_context(authorization)
                             || !authorization.authorizes_port_read(pins.port_address)
                         {
                             return Ok(MachineStepOutcome::BlockUnresolved {
@@ -1667,6 +1660,34 @@ impl SmsMachine {
             1 => Ok(()),
             unexpected => Err(SmsMachineError::PsgClockAdvanceMismatch(unexpected)),
         }
+    }
+
+    fn io_read_authorization_matches_context(
+        &self,
+        authorization: IoReadAuthorization,
+    ) -> bool {
+        self.is_sms1_software_compatibility_context()
+            && authorization.basis() == IoAuthorizationBasis::SoftwareCompatibility
+            && authorization.profile() == self.context.profile()
+            && authorization.software_model()
+                == self.context.device_model.contract_identity().unwrap()
+            && authorization.device() == self.context.hardware()
+            && authorization.sms_hardware_profile().is_none()
+            && authorization.hardware_requirements().is_none()
+            && authorization.owner_id() == self.context.z80_owner()
+            && authorization.generation() == self.context.generation()
+            && authorization.operation().as_str() == "sms1.vdp.data-read"
+            && authorization.port() == PortMatch::new(0x00BE, 0x00FF).unwrap()
+            && authorization.sample_boundary() == IoReadSampleBoundary::T3Inference
+            && matches!(
+                authorization.effect_disposition(),
+                IoReadEffectDisposition::StatefulSample { effect }
+                    if effect.as_str() == "sms1.vdp.data-read"
+            )
+            && authorization.drive_disposition() == IoReadDriveDisposition::FullByteDriven
+            && authorization.evidence_class() == DeviceEvidenceClass::Observation
+            && authorization.evidence_review_disposition()
+                == sun_device_contracts::EvidenceReviewDisposition::Accepted
     }
 
     fn io_authorization_matches_context(&self, authorization: IoCommitAuthorization) -> bool {
