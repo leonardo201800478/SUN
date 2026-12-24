@@ -603,6 +603,62 @@ mod tests {
         SmsVdpRasterCursor::new(identity(), VdpRegion::Ntsc, DisplayHeight::Lines192, 0, 0).unwrap()
     }
 
+    fn software_modeled_machine_at(start: MachineTime) -> SmsMachine {
+        let mut authority = SmsMachineContextAuthority::new(9).unwrap();
+        let context = authority
+            .next_context(
+                ProfileIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+                DeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+                DeviceIdentity::new(
+                    "sms-physical-identity-unresolved",
+                    DeviceRevision::Unknown,
+                )
+                .unwrap(),
+            )
+            .unwrap();
+        let clock = ClockDomain::new(ClockRatio::new(1, 3).unwrap(), start);
+        let memory = SmsMemory::new(
+            Cartridge::new_linear(vec![0; 0x8000]).unwrap(),
+            MemoryControl::from_port_value(0xAB),
+            [0; SYSTEM_RAM_BYTES],
+        );
+        let vdp = SmsVdp::new(SmsVdpInitialState {
+            part_number: sun_sms_vdp::VdpPartNumber::Sms3155124,
+            registers: [0x10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            vram: Box::new([0; VRAM_BYTES]),
+            cram: [0; CRAM_BYTES],
+            address: 0,
+            code: 0,
+            read_buffer: 0,
+            control_pending: false,
+            first_control_byte: 0,
+            frame_interrupt_pending: false,
+            line_interrupt_pending: false,
+            sprite_overflow: false,
+            sprite_collision: false,
+            line_counter: 0,
+        })
+        .unwrap();
+        let psg = SmsPsg::new(SmsPsgSnapshotV1 {
+            tone_periods: [1; 3],
+            attenuation: [15; 4],
+            noise_control: 0,
+            latched_register: 0,
+            input_divider_phase: 0,
+            tone_counters: [1; 3],
+            tone_outputs: [false; 3],
+            noise_counter: 1,
+            noise_counter_output: false,
+            lfsr: 0x8000,
+            noise_clock_model: NoiseClockModel::SmsPowerCounterObservation,
+            tone_counter_write_policy: ToneCounterWritePolicy::PreserveCurrentCounter,
+            noise_divider_write_policy: NoiseDividerWritePolicy::PreserveCurrentPhase,
+            tone2_noise_clock_policy: Tone2NoiseClockPolicy::BlockUnresolved,
+        })
+        .unwrap();
+        SmsMachine::new(context, clock, Z80Registers::default(), memory, vdp, psg)
+    }
+
     fn plan(boundary: SmsVdpLineBoundary) -> sun_chronos_coordinator::AdvancePlan {
         plan_advance(
             MachineTime::ZERO,
@@ -1094,6 +1150,44 @@ mod tests {
         let second = machine.next_software_modeled_line_boundary().unwrap();
         assert_eq!(second.position(), (0, 1));
         assert_eq!(second.at(), MachineTime::from_ticks(684));
+    }
+
+    #[test]
+    fn software_raster_overflow_preserves_device_and_timeline_state_and_original_error() {
+        let start = MachineTime::from_ticks(u128::MAX - 683);
+        let mut machine = software_modeled_machine_at(start);
+        machine.configure_vdp_raster(cursor()).unwrap();
+        machine.enable_software_modeled_raster().unwrap();
+        let boundary = machine.next_software_modeled_line_boundary().unwrap();
+        let plan = plan_advance(
+            start,
+            start,
+            AdvanceConstraints::new(start).with_external_boundary(OwnedBoundary {
+                identity: boundary.identity(),
+                at: start,
+            }),
+        )
+        .unwrap();
+
+        let vdp_before = machine.vdp().snapshot();
+        let cpu_before = machine.bridge().cpu().snapshot();
+        let psg_before = machine.psg().snapshot();
+        let cursor_before = machine.vdp_raster_cursor();
+        let time_before = machine.current_time();
+
+        assert_eq!(
+            machine.dispatch_vdp_line_boundary(boundary, plan),
+            Err(VdpRasterDispatchError::SoftwareRasterTimeOverflow)
+        );
+        assert_eq!(machine.vdp().snapshot(), vdp_before);
+        assert_eq!(machine.bridge().cpu().snapshot(), cpu_before);
+        assert_eq!(machine.psg().snapshot(), psg_before);
+        assert_eq!(machine.vdp_raster_cursor(), cursor_before);
+        assert_eq!(machine.current_time(), time_before);
+        assert_eq!(
+            machine.next_software_modeled_line_boundary().unwrap(),
+            boundary
+        );
     }
 
     #[test]
