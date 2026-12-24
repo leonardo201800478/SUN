@@ -422,8 +422,8 @@ impl SmsRuntime {
 #[cfg(test)]
 mod tests {
     use super::{
-        SmsCartridgeMapping, SmsRuntimeBootMode, SmsRuntimeSessionConfig,
-        SmsRuntimeSessionError, SMS1_NTSC_JAPAN,
+        SMS1_NTSC_JAPAN, SmsCartridgeMapping, SmsRuntimeBootMode, SmsRuntimeSessionConfig,
+        SmsRuntimeSessionError,
     };
     use crate::{SmsRuntime, SmsRuntimeMedia};
     use sun_chronos_coordinator::TemporalIdentity;
