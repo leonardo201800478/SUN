@@ -425,9 +425,8 @@ impl MemoryControl {
     }
 }
 
-/// Result of a memory read, retaining the distinction between driven data
-/// and an address not represented by this implementation.
-/// Unmapped does not assert an electrical open-bus value.
+/// Result of a memory read, distinguishing driven data, electrical open bus,
+/// and an unresolved address mapping.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BusRead {
     Driven(u8),
@@ -473,7 +472,10 @@ pub enum BiosMappingKind {
 }
 
 #[derive(Debug)]
-enum BiosMapper { Linear8KiB, Sega(SegaMapper) }
+enum BiosMapper {
+    Linear8KiB,
+    Sega(SegaMapper),
+}
 
 /// Complete firmware image and its independent internal mapper state.
 /// The image is never split into a synthetic cartridge.
@@ -515,7 +517,9 @@ impl BiosRom {
                 if bytes.len() > SMS_BIOS_WINDOW_BYTES {
                     return Err(CartridgeError::SegaRomExceedsSupportedWindow);
                 }
-                if revision == SegaMapperRevision::BankShift512K && bytes.len() != 0x08_0000 {
+                if revision == SegaMapperRevision::BankShift512K
+                    && bytes.len() != 0x08_0000
+                {
                     return Err(CartridgeError::BankShiftRevisionRequires512KiBImage);
                 }
                 if !bytes.len().is_multiple_of(ROM_BANK_BYTES) {
@@ -559,10 +563,15 @@ impl BiosRom {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FirmwareMappingError {
     EmptyFirmware,
-    FirmwareExceedsWindow { size: usize, maximum: usize },
-    InvalidLinearFirmwareSize { size: usize },
-    InvalidSegaFirmwareSize { size: usize },
+    FirmwareExceedsWindow {
+        size: usize,
+        maximum: usize,
+    },
+    InvalidLinearFirmwareSize {
+        size: usize,
+    },
 }
+
 impl fmt::Display for FirmwareMappingError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{self:?}")
@@ -659,6 +668,7 @@ impl SmsMemory {
         self.cartridge.as_ref()
     }
 
+    ///
     /// Compatibility accessor for call sites whose construction guarantees a cartridge.
     pub fn cartridge(&self) -> &Cartridge {
         self.cartridge
