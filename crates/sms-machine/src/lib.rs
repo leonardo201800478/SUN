@@ -1332,9 +1332,7 @@ impl SmsMachine {
         decoded.operation_id() == authorization.operation().as_str()
             && match decoded {
                 io_decode::N02PsgWrite::Tone0VolumeLatch => true,
-                io_decode::N02PsgWrite::Tone0VolumeData => {
-                    self.psg.latched_register() == 1
-                }
+                io_decode::N02PsgWrite::Tone0VolumeData => self.psg.latched_register() == 1,
             }
     }
 
@@ -1405,11 +1403,7 @@ struct PendingIoWriteAuthorization {
 }
 
 impl PendingIoWriteAuthorization {
-    fn matches(
-        self,
-        pins: sun_z80_core::IoWritePins,
-        decoded: io_decode::N02PsgWrite,
-    ) -> bool {
+    fn matches(self, pins: sun_z80_core::IoWritePins, decoded: io_decode::N02PsgWrite) -> bool {
         self.transaction_id == pins.transaction_id
             && self.port_address == pins.port_address
             && self.data == pins.data
@@ -6174,16 +6168,27 @@ mod tests {
                         && pins.transaction_id == t1.transaction_id
             ));
             assert!(matches!(
-                machine.step_sms_tstate(
-                    AdvanceConstraints::new(MachineTime::from_ticks(100)),
-                    Some(WaitSampleInput { source: WaitSource::Fixture, asserted: false }),
-                ).unwrap(),
-                MachineStepOutcome::TStateCompleted { action: Z80Action::IoWrite(_), .. }
+                machine
+                    .step_sms_tstate(
+                        AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                        Some(WaitSampleInput {
+                            source: WaitSource::Fixture,
+                            asserted: false
+                        }),
+                    )
+                    .unwrap(),
+                MachineStepOutcome::TStateCompleted {
+                    action: Z80Action::IoWrite(_),
+                    ..
+                }
             ));
         } else {
             assert!(matches!(
                 first_attempt,
-                MachineStepOutcome::TStateCompleted { action: Z80Action::IoWrite(_), .. }
+                MachineStepOutcome::TStateCompleted {
+                    action: Z80Action::IoWrite(_),
+                    ..
+                }
             ));
         }
         assert_eq!(machine.psg().input_divider_phase(), 13);
@@ -6201,11 +6206,16 @@ mod tests {
                 asserted: false,
             });
             assert!(matches!(
-                machine.step_sms_tstate(
-                    AdvanceConstraints::new(MachineTime::from_ticks(100)),
-                    wait_input,
-                ).unwrap(),
-                MachineStepOutcome::TStateCompleted { action: Z80Action::IoWrite(_), .. }
+                machine
+                    .step_sms_tstate(
+                        AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                        wait_input,
+                    )
+                    .unwrap(),
+                MachineStepOutcome::TStateCompleted {
+                    action: Z80Action::IoWrite(_),
+                    ..
+                }
             ));
         }
         assert_eq!(machine.psg().input_divider_phase(), 15);
@@ -6221,11 +6231,16 @@ mod tests {
             asserted: false,
         });
         assert!(matches!(
-            machine.step_sms_tstate(
-                AdvanceConstraints::new(MachineTime::from_ticks(100)),
-                wait_input,
-            ).unwrap(),
-            MachineStepOutcome::TStateCompleted { action: Z80Action::IoWrite(_), .. }
+            machine
+                .step_sms_tstate(
+                    AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                    wait_input,
+                )
+                .unwrap(),
+            MachineStepOutcome::TStateCompleted {
+                action: Z80Action::IoWrite(_),
+                ..
+            }
         ));
 
         // The T3 clock wraps the /16 divider first; the PSG write then commits
@@ -6308,7 +6323,10 @@ mod tests {
         assert_eq!(first.tstates_completed, 8);
         assert_eq!(second.tstates_completed, 4);
         assert_eq!(second.instructions_completed, 1);
-        assert_eq!(whole.bridge().cpu().snapshot(), chunked.bridge().cpu().snapshot());
+        assert_eq!(
+            whole.bridge().cpu().snapshot(),
+            chunked.bridge().cpu().snapshot()
+        );
         assert_eq!(
             whole.bridge().adapter().snapshot(),
             chunked.bridge().adapter().snapshot()
@@ -6323,5 +6341,4 @@ mod tests {
         assert!(terminal.is_committed(0));
         assert_eq!(terminal.commit_effect_id(0), Some(4));
     }
-
 }
