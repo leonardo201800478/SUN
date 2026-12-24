@@ -71,7 +71,7 @@ Efeito esperado:
 - `cargo -p sun-sms-vdp test` continua selecionando um subsistema específico;
 - `cargo test --workspace`, `cargo clippy --workspace` e `cargo build --release --workspace` continuam incluindo todos os membros. Nenhum gate integral foi reduzido.
 
-Pacotes atualmente fora da closure do desktop, como benchmarks, WASAPI isolado, observabilidade, profiling, DSP e firmware, deixam de ser compilados por padrão, mas permanecem no workspace e nos gates completos.
+A análise da closure de dependências do pacote desktop no lockfile identificou sete membros internos fora dessa closure: `sun-chronos-bench`, `sun-host-wasapi`, `sun-observability`, `sun-performance`, `sun-sms-audio-dsp`, `sun-sms-firmware` e `sun-vdp-bench`. Eles deixam de ser compilados por padrão, mas permanecem no workspace e nos gates completos.
 
 ## 5. Perfis e diretório target
 
@@ -94,6 +94,7 @@ Isso mantém line tables úteis para depuração, reduzindo informação de debu
 | `sun-v2-sms-audio-dsp.yml` em PR | `crates/sms-audio-dsp` já cai no classificador fail-closed e aciona workspace Clippy/testes | Mantido para `workflow_dispatch`; removido disparo automático de PR |
 | `sun-v2-wgpu.yml` em PR | WGPU/desktop já são incluídos no workspace Clippy/testes; desktop também é incluído no Release | Mantido para `workflow_dispatch`; removido disparo automático de PR |
 | `windows-release-build` | Repetia fmt, Clippy e testes do desktop que o job workspace já executa | Removidas as três etapas repetidas; build Release integral permanece |
+| `windows-sms-component-regression` | Também era disparado por qualquer mudança em workflow (`ci=true`), mesmo quando o job workspace completo já era exigido | Agora executa em dispatch ou mudanças nos componentes SMS/Z80 cobertos; o agregado usa a mesma regra |
 
 **Gates preservados:**
 - workspace Windows: fmt, Clippy `-D warnings`, testes unitários e de integração de todos os membros;
@@ -111,7 +112,8 @@ As validações de áudio DSP e WGPU continuam disponíveis manualmente e perman
 3. Reduz debug info e desativa incremental somente nos jobs Rust centrais do CI.
 4. Remove a repetição de fmt/Clippy/testes desktop do job Release.
 5. Desativa gatilhos automáticos duplicados dos workflows WGPU e áudio DSP, preservando execução manual.
-6. Documenta o novo comportamento padrão em `AGENTS.md`.
+6. Evita disparar regressão de componentes em mudanças apenas de workflow; mudanças Rust continuam exigindo workspace completo.
+7. Documenta o novo comportamento padrão em `AGENTS.md`.
 
 **Não foram removidas dependências externas, crates, testes de subsistema, gates de Release, benchmarks ou artefatos de evidência.** `Cargo.lock` não foi editado manualmente.
 
