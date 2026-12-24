@@ -992,8 +992,6 @@ mod tests {
         );
     }
 
-
-
     #[test]
     fn catalogued_builtin_game_bios_composes_runtime_without_external_cartridge() {
         use sun_sms_firmware::{
@@ -1047,14 +1045,26 @@ mod tests {
         .unwrap();
 
         assert_eq!(runtime.current_time(), MachineTime::ZERO);
-        assert_eq!(runtime.machine().memory().memory_control().port_value(), BIOS_POWER_ON_CONTROL);
+        assert_eq!(
+            runtime.machine().memory().memory_control().port_value(),
+            BIOS_POWER_ON_CONTROL
+        );
         assert_eq!(runtime.machine().memory().firmware_len(), Some(128 * 1024));
         assert!(runtime.machine().memory().cartridge_opt().is_none());
         assert_eq!(runtime.machine().bridge().cpu().registers().pc, 0);
         assert_eq!(runtime.machine().controller_port_3f(), 0xFF);
-        assert_eq!(runtime.machine().memory().read(0x0000), BusRead::Driven(0xB0));
-        assert_eq!(runtime.machine().memory().read(0x4000), BusRead::Driven(0xB1));
-        assert_eq!(runtime.machine().memory().read(0x8000), BusRead::Driven(0xB2));
+        assert_eq!(
+            runtime.machine().memory().read(0x0000),
+            BusRead::Driven(0xB0)
+        );
+        assert_eq!(
+            runtime.machine().memory().read(0x4000),
+            BusRead::Driven(0xB1)
+        );
+        assert_eq!(
+            runtime.machine().memory().read(0x8000),
+            BusRead::Driven(0xB2)
+        );
     }
 
 }
