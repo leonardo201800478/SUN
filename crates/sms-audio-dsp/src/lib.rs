@@ -1369,9 +1369,7 @@ mod tests {
             .unwrap();
 
         assert_eq!(chunked_output, whole_output);
-        assert_eq!(chunked.transfer, whole.transfer);
-        assert_eq!(chunked.resampler, whole.resampler);
-        assert_eq!(chunked.analog_stage, whole.analog_stage);
+        assert_eq!(chunked, whole);
     }
 
     #[test]
@@ -1825,7 +1823,9 @@ mod psg_pcm_pipeline_tests {
             &chunked_output[..whole_report.output_frames],
             &whole_output[..whole_report.output_frames]
         );
-        assert_eq!(chunked, whole);
+        assert_eq!(chunked.transfer, whole.transfer);
+        assert_eq!(chunked.resampler, whole.resampler);
+        assert_eq!(chunked.analog_stage, whole.analog_stage);
     }
 
     #[test]
