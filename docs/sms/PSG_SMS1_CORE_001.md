@@ -154,7 +154,7 @@ The API review is recorded in [PSG_SMS1_CORE_REVIEW_001.md](PSG_SMS1_CORE_REVIEW
 3. Integrate the PSG as a CHRONOS-owned participant using the shared Z80/PSG system-clock domain and selected regional clock profile; preserve the machine's rational phase and do not add an external Z80-to-PSG divider. No per-instruction host callback.
 4. Connect port $7F only after the device-specific write-acceptance boundary is supported by the approved temporal contract and I/O evidence. The current discrepancy is recorded in [PSG_SMS1_WRITE_ACCEPTANCE_001.md](PSG_SMS1_WRITE_ACCEPTANCE_001.md).
 5. Add the core to the integrated SMS machine and test deterministic trace/snapshot composition before claiming F2.
-6. Add PCM/mixer/host output only after the digital state and multi-source audio contract are stable.
+6. ~~Add PCM/mixer/host output~~ — the caller-configured DSP and standalone WASAPI adapter now exist in separate crates; gameplay/desktop integration remains pending and must follow accepted PSG I/O production admission.
 
 This increment is a digital device-state core, not an integrated or gameplay-validated SMS machine. Regional clock selection/phase and the port $7F commit boundary remain required before machine integration.
 
