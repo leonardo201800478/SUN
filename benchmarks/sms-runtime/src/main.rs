@@ -13,7 +13,6 @@ use std::fs;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
-use sun_z80_core::WaitSource;
 use sun_chronos_coordinator::{AdvanceConstraints, TemporalIdentity};
 use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
 use sun_device_contracts::{DeviceIdentity, DeviceRevision, ProfileIdentity};
@@ -42,6 +41,7 @@ use sun_sms_vdp::{
     CRAM_BYTES, DisplayHeight, REGISTER_COUNT, SmsVdpInitialState, SpriteLimitMode, VRAM_BYTES,
     VdpPartNumber, VdpRegion,
 };
+use sun_z80_core::WaitSource;
 use sun_z80_core::{Z80Action, Z80ArchitecturalState, Z80Registers};
 
 const WARMUP_RUNS: usize = 3;
@@ -1078,11 +1078,26 @@ fn build_report(
         integrated.frame_digest
     );
     let _ = writeln!(output, "# integrated_machine_frames={}", integrated.frames);
-    let _ = writeln!(output, "# integrated_machine_frame_scope=Z80+CHRONOS+bus/memory+VDP+PSG digital advancement; excludes PSG capture, PCM/DSP, WASAPI, WGPU, GUI and host pacing");
-    let _ = writeln!(output, "# integrated_machine_frame_inputs=synthetic 1:1 clock and fixed 4-T-state raster intervals; not a hardware timing claim");
-    let _ = writeln!(output, "# exclusive_component_timings=not measured; SMS_PERF_BUDGET_001 is not signed off");
-    let _ = writeln!(output, "# production_io_irq=not included; operations remain BlockUnresolved/UNKNOWN");
-    let _ = writeln!(output, "# fm=not present in this benchmark; no YM2413 performance claim");
+    let _ = writeln!(
+        output,
+        "# integrated_machine_frame_scope=Z80+CHRONOS+bus/memory+VDP+PSG digital advancement; excludes PSG capture, PCM/DSP, WASAPI, WGPU, GUI and host pacing"
+    );
+    let _ = writeln!(
+        output,
+        "# integrated_machine_frame_inputs=synthetic 1:1 clock and fixed 4-T-state raster intervals; not a hardware timing claim"
+    );
+    let _ = writeln!(
+        output,
+        "# exclusive_component_timings=not measured; SMS_PERF_BUDGET_001 is not signed off"
+    );
+    let _ = writeln!(
+        output,
+        "# production_io_irq=not included; operations remain BlockUnresolved/UNKNOWN"
+    );
+    let _ = writeln!(
+        output,
+        "# fm=not present in this benchmark; no YM2413 performance claim"
+    );
     let _ = writeln!(output, "# performance_budget_8ms=NOT_SIGNED_OFF");
     let _ = writeln!(
         output,
