@@ -730,6 +730,9 @@ impl SmsMachine {
             ) || matches!(
                 action,
                 Z80Action::MemoryWrite(pins) if pins.wait_sample
+            ) || matches!(
+                action,
+                Z80Action::IoWrite(pins) if pins.wait_sample
             );
             if wait_required && self.pending_wait_sample.is_none() {
                 self.pending_wait_sample = wait_samples.next();
