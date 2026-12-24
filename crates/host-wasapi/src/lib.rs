@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+#[cfg(any(windows, test))]
 mod format;
 
 #[cfg(windows)]
