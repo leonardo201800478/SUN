@@ -79,7 +79,7 @@ jobs:
         run: |
           $env:SUN_BENCH_COMMIT = $env:GITHUB_SHA
           $env:RUSTC_VERSION = (rustc --version).Trim()
-          $exe = "target/x86_64-pc-windows-msvc/release/sun-sms-runtime-bench.exe"
+          $exe = "target/x86_64-pc-windows-msvc/release/sms-runtime-bench.exe"
           $requiredMetrics = @(
             "machine_total_inclusive",
             "psg_capture_run_inclusive",
