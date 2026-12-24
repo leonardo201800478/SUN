@@ -13,7 +13,7 @@ use std::time::Instant;
 /// Independently attributed backend and host-pipeline regions.
 ///
 /// Component values are exclusive only when callers instrument non-overlapping
-/// regions. MachineTotal and IntegratedFrame are inclusive end-to-end
+/// regions. MachineTotal and IntegratedMachineFrame are inclusive end-to-end
 /// measurements and must be recorded independently, never calculated by
 /// summing component metrics.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -31,7 +31,7 @@ pub enum ProfileMetric {
     PresenterPack = 9,
     PresenterUpload = 10,
     AudioHostPipeline = 11,
-    IntegratedFrame = 12,
+    IntegratedMachineFrame = 12,
 }
 
 impl ProfileMetric {
@@ -50,7 +50,7 @@ impl ProfileMetric {
         Self::PresenterPack,
         Self::PresenterUpload,
         Self::AudioHostPipeline,
-        Self::IntegratedFrame,
+        Self::IntegratedMachineFrame,
     ];
 
     /// Stable machine-readable label for reports.
@@ -68,7 +68,7 @@ impl ProfileMetric {
             Self::PresenterPack => "presenter_pack",
             Self::PresenterUpload => "presenter_upload",
             Self::AudioHostPipeline => "audio_host_pipeline",
-            Self::IntegratedFrame => "integrated_frame",
+            Self::IntegratedMachineFrame => "integrated_machine_frame",
         }
     }
 
