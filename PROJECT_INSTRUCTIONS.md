@@ -1,12 +1,10 @@
-> **Estado operacional atualizado — 23/12/2026 (main HEAD: `0ad92f71d75a326ddfdf1b676d04e8bb62f30b47`):** PRs #2045–#2048 integradas sequencialmente; nenhuma PR aberta. Consulte [OPERATIONAL_STATE_20261223.md](OPERATIONAL_STATE_20261223.md) para SHAs, CI, evidências, limites e próximas ações.
+> **Estado operacional atualizado — 24/12/2026 (main HEAD: `dde5d8e4e945f4b05a846bb6bfe6b6f17fe4a724`):** PR #2051 integrada por squash; CI pós-merge #51476652625 = SUCCESS no SHA exato. Nenhuma PR está aberta. Consulte [OPERATIONAL_STATE_20261224.md](OPERATIONAL_STATE_20261224.md) para evidências, limites e próximas ações.
 >
-> **VDP SMS1:** mapeamento físico corrigido: R0.2=M4, R0.1=M3, R1.4=M1, R1.3=M2. SMS1 315-5124 M1=1 inválido; M3=0 permanece `BlockUnresolved(Mode4M3ClearUnresolved)`. 315-5246 permanece fail-closed.
+> **PR #2051:** teste sintético de integração `SmsRuntime → CHRONOS → VDP raster dispatch → RGB8 → frame assembler`, cobrindo as 192 linhas ativas. Não altera código de produção, não define duração física de scanline, não cobre VBlank autônomo e não demonstra boot ou gameplay.
 >
-> **Apresentação:** `Crop Left Column` atua somente no presenter WGPU (256→248), sem alterar framebuffer/tempo VDP. R0.5 é máscara pós-composição; não altera avaliação SAT, colisão ou overflow. `SpriteLimitMode` oferece `HardwareLimit` (8, padrão) e `UnlockedCompatibility` (até 64), preservando overflow desde o nono sprite. A preferência da GUI está persistida; sua ligação ao runtime de gameplay aguarda a sessão SMS executável.
+> **Validação pós-merge:** change-impact, Windows Rust workspace (fmt, Clippy e testes), Linux A08-5, Windows Release (fmt, Clippy, testes e build) e Rust quality/unit regression = PASS. Jobs condicionais SKIPPED não foram contados como PASS.
 >
-> **CI:** PR #2048 HEAD `8c1d24ee6cae9a876cd7052d7428cdf543057b06`; CI, WGPU, throughput VDP e CI pós-merge #51461701832 SUCCESS. A/B benchmark e jobs condicionais SKIPPED não são PASS.
->
-> **Restrições normativas:** CHRONOS é a única autoridade temporal; execução serial; GUI não emula nem avança ciclos; não copiar arquitetura V1; preservar `BlockUnresolved`/UNKNOWNs; não inventar microtiming; não versionar ROM/BIOS. G0 PASS; G1 DEFERRED; G2 PARTIAL/OPEN; G3 IN PROGRESS; G4–G7 NOT RUN. E7 aberto; E8/ZEXDOC/ZEXALL somente após fechar E7. Mapper, production I/O, VDP raster clock, IRQ, PCM, boot completo e gameplay continuam bloqueados/não validados. SMS antes de SG-1000.
+> **Limites/gates:** CHRONOS permanece autoridade temporal única; execução serial; GUI não emula nem controla ciclos. G0 PASS; G1 DEFERRED; G2 PARTIAL/OPEN; G3 IN PROGRESS; G4–G7 NOT RUN. E7 permanece aberto; E8 não começa antes de E7. Mapper, production I/O, IRQ, raster clock autônomo, PCM, boot completo e gameplay continuam bloqueados/não validados. Preservar `BlockUnresolved` e UNKNOWNs; ROM/BIOS nunca versionadas.
 >
 > ---
 >
