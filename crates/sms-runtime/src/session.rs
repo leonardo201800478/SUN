@@ -42,8 +42,8 @@ pub enum SmsCartridgeMapping {
 /// No Default implementation is provided. In particular, callers must supply
 /// the immutable machine context, clock domain, complete Z80 architectural
 /// state, cartridge mapping, memory-control value, initial system RAM, VDP and
-/// PSG device states, and the first VDP raster cursor. These are not inferred
-/// from the ROM header, filename, region guess, or host environment.
+/// PSG device states, the first VDP raster cursor and sprite-line policy. These
+/// are not inferred from the ROM header, filename, region guess, or host environment.
 pub struct SmsRuntimeSessionConfig {
     pub machine_context: SmsMachineContext,
     pub clock_domain: ClockDomain,
@@ -246,6 +246,10 @@ mod tests {
 
         assert_eq!(runtime.current_time(), MachineTime::ZERO);
         assert_eq!(runtime.raster_cursor(), Some(expected_cursor));
+        assert_eq!(
+            runtime.sprite_limit_mode(),
+            crate::SpriteLimitMode::HardwareLimit
+        );
     }
 
     #[test]
