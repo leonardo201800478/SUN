@@ -22,7 +22,7 @@ pub use session::{
 use sun_chronos_coordinator::AdvanceConstraints;
 use sun_chronos_time::MachineTime;
 pub use sun_sms_machine::{
-    DeviceModelIdentity, SmsMachine, SmsMachineContext, SmsMachineContextAuthority,
+    DeviceModelIdentity, SMS1_NTSC_JAPAN, SmsMachine, SmsMachineContext, SmsMachineContextAuthority,
     SmsVdpRasterCursor,
 };
 pub use sun_sms_machine::{SmsCpuRunReport, SmsCpuRunStopReason, WaitSampleInput};
