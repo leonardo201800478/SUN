@@ -9,3 +9,4 @@ publish = false
 sun-host-wasapi = { path = "../host-wasapi" }
 sun-sms-audio-dsp = { path = "../sms-audio-dsp" }
 sun-sms-runtime = { path = "../sms-runtime" }
+sun-sms-audio-session = { path = "../sms-audio-session" }

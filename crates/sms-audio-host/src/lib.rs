@@ -15,10 +15,112 @@ pub use sun_sms_audio_dsp::{
     PsgPcmReport, RationalRate,
 };
 use sun_sms_runtime::SmsPsgCaptureSample;
+use sun_sms_audio_session::{
+    PcmSink, PcmSinkStats, PcmSinkStatus, PcmWriteReport,
+};
 
 pub use sun_host_wasapi::{
     OutputConfig, OutputError, OutputInfo, OutputStats, OutputStatus, WasapiOutput, WriteReport,
 };
+
+
+/// WASAPI-backed implementation of the host-independent PCM sink contract.
+///
+/// The session owns the DSP pipeline; this adapter owns only endpoint
+/// negotiation, host-only volume/mute, and non-blocking PCM submission.
+pub struct WasapiPcmSink {
+    output: WasapiOutput,
+    output_rate: RationalRate,
+    scratch: Vec<f32>,
+    master_volume: f32,
+    muted: bool,
+}
+
+impl WasapiPcmSink {
+    /// Open the negotiated default endpoint and preallocate one bounded submit buffer.
+    pub fn new(
+        config: OutputConfig,
+        max_pcm_frames: usize,
+    ) -> Result<Self, SmsAudioOutputError> {
+        if max_pcm_frames == 0 {
+            return Err(SmsAudioOutputError::InvalidPcmCapacity);
+        }
+        let output = WasapiOutput::new(config).map_err(SmsAudioOutputError::Output)?;
+        let info = output
+            .info()
+            .ok_or(SmsAudioOutputError::OutputInfoUnavailable)?;
+        let output_rate = RationalRate::new(u64::from(info.sample_rate), 1)
+            .map_err(|error| SmsAudioOutputError::Pcm(PsgPcmPipelineError::Resampler(error)))?;
+        Ok(Self {
+            output,
+            output_rate,
+            scratch: vec![0.0; max_pcm_frames],
+            master_volume: 1.0,
+            muted: false,
+        })
+    }
+
+    /// Negotiated endpoint format and latency information.
+    pub fn info(&self) -> Option<OutputInfo> {
+        self.output.info()
+    }
+}
+
+impl PcmSink for WasapiPcmSink {
+    type Error = OutputError;
+
+    fn output_rate(&self) -> RationalRate {
+        self.output_rate
+    }
+
+    fn try_submit(&mut self, samples: &[f32]) -> Result<PcmWriteReport, Self::Error> {
+        if samples.len() > self.scratch.len() {
+            return Err(OutputError::InvalidConfig);
+        }
+        let gain = if self.muted { 0.0 } else { self.master_volume };
+        for (destination, source) in self.scratch.iter_mut().zip(samples.iter().copied()) {
+            *destination = source * gain;
+        }
+        let write = self.output.try_write_mono(&self.scratch[..samples.len()])?;
+        Ok(PcmWriteReport {
+            accepted_frames: write.accepted_frames,
+            dropped_frames: write.dropped_frames,
+        })
+    }
+
+    fn stats(&self) -> PcmSinkStats {
+        let stats = self.output.stats();
+        let status = match stats.status {
+            OutputStatus::Starting => PcmSinkStatus::Starting,
+            OutputStatus::Running => PcmSinkStatus::Running,
+            OutputStatus::Stopped => PcmSinkStatus::Stopped,
+            OutputStatus::Failed => PcmSinkStatus::Failed,
+        };
+        PcmSinkStats {
+            status,
+            queued_frames: stats.queued_frames,
+            underrun_frames: stats.underrun_frames,
+            overflow_frames: stats.overflow_frames,
+            rendered_frames: stats.rendered_frames,
+        }
+    }
+
+    fn set_master_volume(&mut self, volume: f32) -> bool {
+        if !volume.is_finite() || !(0.0..=1.0).contains(&volume) {
+            return false;
+        }
+        self.master_volume = volume;
+        true
+    }
+
+    fn set_muted(&mut self, muted: bool) {
+        self.muted = muted;
+    }
+
+    fn stop(&mut self) -> Result<(), Self::Error> {
+        self.output.stop()
+    }
+}
 
 /// Error while converting or submitting committed PSG capture samples.
 #[derive(Debug, Clone, PartialEq, Eq)]
