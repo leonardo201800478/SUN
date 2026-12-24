@@ -134,6 +134,12 @@ impl fmt::Display for MixError {
             Self::OutputLengthMismatch => {
                 write!(f, "output length does not match source block length")
             }
+            Self::ScratchBufferTooSmall { required, provided } => {
+                write!(
+                    f,
+                    "scratch buffer too small: required {required}, provided {provided}"
+                )
+            }
             Self::NonFiniteInput { source, index } => {
                 write!(
                     f,
