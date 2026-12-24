@@ -291,7 +291,12 @@ mod tests {
             .run_sms_until(
                 AdvanceConstraints::new(MachineTime::from_ticks(24)),
                 24,
-                |_| Some(WaitSampleInput { source: WaitSource::Fixture, asserted: false }),
+                |_| {
+                    Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    })
+                },
             )
             .unwrap();
 
@@ -299,20 +304,33 @@ mod tests {
             .run_sms_until(
                 AdvanceConstraints::new(MachineTime::from_ticks(12)),
                 12,
-                |_| Some(WaitSampleInput { source: WaitSource::Fixture, asserted: false }),
+                |_| {
+                    Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    })
+                },
             )
             .unwrap();
         let second_partition = partitioned
             .run_sms_until(
                 AdvanceConstraints::new(MachineTime::from_ticks(24)),
                 12,
-                |_| Some(WaitSampleInput { source: WaitSource::Fixture, asserted: false }),
+                |_| {
+                    Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    })
+                },
             )
             .unwrap();
 
         assert_eq!(one_shot_report.tstates_completed, 24);
         assert_eq!(one_shot_report.end_time, MachineTime::from_ticks(24));
-        assert_eq!(first_partition.tstates_completed + second_partition.tstates_completed, 24);
+        assert_eq!(
+            first_partition.tstates_completed + second_partition.tstates_completed,
+            24
+        );
         assert_eq!(second_partition.end_time, MachineTime::from_ticks(24));
 
         for runtime in [&one_shot, &partitioned] {
@@ -320,7 +338,10 @@ mod tests {
             assert_eq!(registers.a, 0xA5);
             assert_eq!(registers.hl, 0xC000);
             assert_eq!(registers.pc, 0x0006);
-            assert_eq!(runtime.machine().memory().read(0xC000), BusRead::Driven(0xA5));
+            assert_eq!(
+                runtime.machine().memory().read(0xC000),
+                BusRead::Driven(0xA5)
+            );
             assert_eq!(runtime.current_time(), MachineTime::from_ticks(24));
         }
 
