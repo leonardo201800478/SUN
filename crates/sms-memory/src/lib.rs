@@ -1141,15 +1141,13 @@ mod tests {
         let mut rom = vec![0x11; 0x8000];
         rom[0] = 0x22;
         let cartridge = Cartridge::new_sega(rom, [0, 1, 2], 0).unwrap();
+        let mut firmware = vec![0xA5; 0x2000];
+        firmware[1] = 0x5A;
         let mut memory = SmsMemory::new_with_firmware(
             cartridge,
             MemoryControl::from_port_value(0x00),
             [0; SYSTEM_RAM_BYTES],
-            &{
-                let mut firmware = vec![0xA5; 0x2000];
-                firmware[1] = 0x5A;
-                firmware
-            },
+            &firmware,
         )
         .unwrap();
 
