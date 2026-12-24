@@ -19,12 +19,8 @@ use sun_sms_psg::{
     NoiseClockModel, NoiseDividerWritePolicy, SmsPsg, SmsPsgSnapshotV1, Tone2NoiseClockPolicy,
     ToneCounterWritePolicy,
 };
-use sun_sms_runtime::{
-    SmsRuntime, SmsRuntimeFrameAssembler, SmsRuntimeFrameStepOutcome,
-};
-use sun_sms_vdp::{
-    CRAM_BYTES, DisplayHeight, SmsVdp, SmsVdpInitialState, VRAM_BYTES, VdpRegion,
-};
+use sun_sms_runtime::{SmsRuntime, SmsRuntimeFrameAssembler, SmsRuntimeFrameStepOutcome};
+use sun_sms_vdp::{CRAM_BYTES, DisplayHeight, SmsVdp, SmsVdpInitialState, VRAM_BYTES, VdpRegion};
 use sun_z80_core::{Z80Action, Z80Registers};
 
 fn synthetic_machine() -> SmsMachine {
@@ -33,11 +29,8 @@ fn synthetic_machine() -> SmsMachine {
         .next_context(
             ProfileIdentity::new("sms-runtime-frame-pipeline-test", 1, 1).unwrap(),
             DeviceModelIdentity::new("sms-runtime-frame-pipeline-test-model", 1, 1).unwrap(),
-            DeviceIdentity::new(
-                "sms-runtime-frame-pipeline-test",
-                DeviceRevision::Exact(1),
-            )
-            .unwrap(),
+            DeviceIdentity::new("sms-runtime-frame-pipeline-test", DeviceRevision::Exact(1))
+                .unwrap(),
         )
         .unwrap();
     let clock = ClockDomain::new(ClockRatio::new(1, 1).unwrap(), MachineTime::ZERO);
@@ -91,14 +84,8 @@ fn runtime_dispatches_renders_and_assembles_exactly_192_ordered_active_lines() {
         id: 7,
         generation: 2,
     };
-    let cursor = SmsVdpRasterCursor::new(
-        identity,
-        VdpRegion::Ntsc,
-        DisplayHeight::Lines192,
-        0,
-        0,
-    )
-    .unwrap();
+    let cursor =
+        SmsVdpRasterCursor::new(identity, VdpRegion::Ntsc, DisplayHeight::Lines192, 0, 0).unwrap();
     let mut runtime = SmsRuntime::new(synthetic_machine(), cursor).unwrap();
     let first = SmsVdpLineBoundary::new(identity, MachineTime::ZERO, 0, 0).unwrap();
     let mut assembler = SmsRuntimeFrameAssembler::new(first).unwrap();
