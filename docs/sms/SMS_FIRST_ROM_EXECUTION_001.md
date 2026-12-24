@@ -21,6 +21,7 @@ The test executes the first three instructions, bounded at 24 synthetic machine-
 
 ## Assertions
 
+- The 8 KiB image is accepted without a TMR SEGA header; its SHA-256 identity is stable across independent loads.
 - ROM bytes are fetched through the linear cartridge mapping.
 - Z80 executes `LD A,n`, `LD HL,nn` and `LD (HL),A`.
 - The write commits to enabled system RAM at `$C000`.
