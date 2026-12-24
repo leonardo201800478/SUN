@@ -464,7 +464,8 @@ impl fmt::Debug for BiosRom {
 }
 
 impl BiosRom {
-    pub fn new(bytes: Vec<u8>, mapping: BiosMappingKind) -> Result<Self, CartridgeError> {
+    pub fn new(bytes: impl Into<Box<[u8]>>, mapping: BiosMappingKind) -> Result<Self, CartridgeError> {
+        let bytes = bytes.into();
         if bytes.is_empty() { return Err(CartridgeError::EmptyRom); }
         let mapper = match mapping {
             BiosMappingKind::Linear8KiB => {
