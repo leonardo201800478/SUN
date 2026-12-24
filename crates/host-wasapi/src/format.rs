@@ -18,7 +18,7 @@ impl EndpointFormat {
         let channels = usize::from(channels);
         let block_align = block_align as usize;
 
-        if channels < 2 || block_align == 0 || block_align % channels != 0 {
+        if channels < 2 || block_align == 0 || !block_align.is_multiple_of(channels) {
             return Err(OutputError::Format(
                 "endpoint must have at least two channels and an integral frame size".into(),
             ));
