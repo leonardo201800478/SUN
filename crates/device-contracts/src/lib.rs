@@ -1477,6 +1477,7 @@ impl IoReadAuthorization {
                 source_revision: evidence.source_revision,
                 observation_scenario: evidence.observation_scenario,
             },
+            IoAuthorizationBasis::PhysicalHardware,
             runtime,
         )
     }
@@ -1568,6 +1569,7 @@ mod tests {
                 build_authorization(
                     selector(),
                     evidence(class, None),
+                    IoAuthorizationBasis::PhysicalHardware,
                     CompatibilityBoundary::CompletedIoWriteOperation,
                     IoCommitRendezvous::CpuBridgeCompletion,
                     IoCommitRuntimeIdentity::new(1, 1).unwrap(),
@@ -1589,6 +1591,7 @@ mod tests {
                 build_authorization(
                     selector(),
                     evidence,
+                    IoAuthorizationBasis::PhysicalHardware,
                     CompatibilityBoundary::CompletedIoWriteOperation,
                     IoCommitRendezvous::CpuBridgeCompletion,
                     IoCommitRuntimeIdentity::new(1, 1).unwrap(),
@@ -1604,6 +1607,7 @@ mod tests {
             build_authorization(
                 selector(),
                 evidence(EvidenceClass::Observation, None),
+                IoAuthorizationBasis::PhysicalHardware,
                 CompatibilityBoundary::CompletedIoWriteOperation,
                 IoCommitRendezvous::CpuBridgeCompletion,
                 IoCommitRuntimeIdentity::new(1, 1).unwrap(),
@@ -1620,6 +1624,7 @@ mod tests {
                 EvidenceClass::Observation,
                 Some("single-control-byte-write"),
             ),
+            IoAuthorizationBasis::PhysicalHardware,
             CompatibilityBoundary::CompletedIoWriteOperation,
             IoCommitRendezvous::CpuBridgeCompletion,
             IoCommitRuntimeIdentity::new(7, 2).unwrap(),
@@ -1647,6 +1652,7 @@ mod tests {
             build_authorization(
                 selector(),
                 invalid,
+                IoAuthorizationBasis::PhysicalHardware,
                 CompatibilityBoundary::CompletedIoWriteOperation,
                 IoCommitRendezvous::CpuBridgeCompletion,
                 IoCommitRuntimeIdentity::new(1, 1).unwrap(),
@@ -1660,6 +1666,7 @@ mod tests {
             build_authorization(
                 selector(),
                 invalid,
+                IoAuthorizationBasis::PhysicalHardware,
                 CompatibilityBoundary::CompletedIoWriteOperation,
                 IoCommitRendezvous::CpuBridgeCompletion,
                 IoCommitRuntimeIdentity::new(1, 1).unwrap(),
@@ -1803,6 +1810,7 @@ mod tests {
                 build_io_read_authorization(
                     read_selector(),
                     evidence(class, None),
+                    IoAuthorizationBasis::PhysicalHardware,
                     IoCommitRuntimeIdentity::new(1, 1).unwrap()
                 ),
                 Err(AuthorizationError::EvidenceNotAccepted)
@@ -1815,6 +1823,7 @@ mod tests {
             build_io_read_authorization(
                 read_selector(),
                 pending,
+                IoAuthorizationBasis::PhysicalHardware,
                 IoCommitRuntimeIdentity::new(1, 1).unwrap()
             ),
             Err(AuthorizationError::EvidenceNotAccepted)
@@ -1827,6 +1836,7 @@ mod tests {
             build_io_read_authorization(
                 read_selector(),
                 evidence(EvidenceClass::Observation, None),
+                IoAuthorizationBasis::PhysicalHardware,
                 IoCommitRuntimeIdentity::new(1, 1).unwrap()
             ),
             Err(AuthorizationError::EvidenceNotAccepted)
