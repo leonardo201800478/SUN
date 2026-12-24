@@ -24,8 +24,9 @@ impl EndpointFormat {
             ));
         }
 
-        if channel_mask != 0
-            && (channel_mask.count_ones() as usize != channels || channel_mask & 0x3 != 0x3)
+        if (channel_mask == 0 && channels > 2)
+            || (channel_mask != 0
+                && (channel_mask.count_ones() as usize != channels || channel_mask & 0x3 != 0x3))
         {
             return Err(OutputError::Format(
                 "endpoint channel mask must contain front-left and front-right positions".into(),
