@@ -12,7 +12,9 @@
 //! the bounded six-write N02 OUT (C),r fixture with one-use tokens; it is
 //! compiled out of production builds.
 
+mod io_decode;
 mod software_profile;
+use io_decode::decode_n02_psg_write;
 pub use software_profile::{SMS1_NTSC_JAPAN, SmsConsoleModel, SmsMarket, SmsSoftwareProfile};
 
 mod raster_dispatch;
@@ -913,10 +915,13 @@ impl SmsMachine {
                 }
             }
             #[cfg(not(test))]
-            Z80Action::IoWrite(_) => {
-                return Ok(MachineStepOutcome::BlockUnresolved {
-                    reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
-                });
+            Z80Action::IoWrite(pins) => {
+                let reason = if decode_n02_psg_write(pins.port_address, pins.data).is_some() {
+                    MachineStepBlockReason::IoWriteAuthorizationMissing
+                } else {
+                    MachineStepBlockReason::IoWriteDecodeUnresolved
+                };
+                return Ok(MachineStepOutcome::BlockUnresolved { reason });
             }
             Z80Action::InstructionBoundary { .. } => unreachable!("handled above"),
         };
@@ -1245,20 +1250,23 @@ impl SmsMachine {
 
     #[cfg(test)]
     fn test_authorization_matches_context(&self, authorization: IoCommitAuthorization) -> bool {
-        let operation_supported = matches!(
-            authorization.operation().as_str(),
-            "sms1.psg.n02.tone0-volume-latch" | "sms1.psg.n02.tone0-volume-data"
-        );
-        let selected_port = [
-            PortMatch::new(0x9F7E, u16::MAX).unwrap(),
-            PortMatch::new(0x9F7F, u16::MAX).unwrap(),
-        ]
-        .contains(&authorization.port());
+        let Some(decoded) = decode_n02_psg_write(
+            authorization.port().value(),
+            match authorization.operation().as_str() {
+                "sms1.psg.n02.tone0-volume-latch" => 0x9F,
+                "sms1.psg.n02.tone0-volume-data" => 0x05,
+                _ => return false,
+            },
+        ) else {
+            return false;
+        };
+        let decoded_operation_matches = decoded.operation_id() == authorization.operation().as_str();
+        let selected_port = matches!(authorization.port().value(), 0x9F7E | 0x9F7F);
         let Some(hardware_profile) = self.context.sms_hardware_profile() else {
             return false;
         };
         let expected_requirements = HardwareIdentityRequirements::new([true; 9]);
-        operation_supported
+        decoded_operation_matches
             && selected_port
             && authorization.profile() == self.context.profile()
             && authorization.software_model()
@@ -1288,13 +1296,16 @@ impl SmsMachine {
         {
             return false;
         }
-        match authorization.operation().as_str() {
-            "sms1.psg.n02.tone0-volume-latch" => pins.data == 0x9F,
-            "sms1.psg.n02.tone0-volume-data" => {
-                matches!(pins.data, 0x00 | 0x05 | 0x0A) && self.psg.latched_register() == 1
+        let Some(decoded) = decode_n02_psg_write(pins.port_address, pins.data) else {
+            return false;
+        };
+        decoded.operation_id() == authorization.operation().as_str()
+            && match decoded {
+                io_decode::N02PsgWrite::Tone0VolumeLatch => true,
+                io_decode::N02PsgWrite::Tone0VolumeData { .. } => {
+                    self.psg.latched_register() == 1
+                }
             }
-            _ => false,
-        }
     }
 
     pub const fn context(&self) -> &SmsMachineContext {
@@ -1368,6 +1379,7 @@ pub enum MachineStepBlockReason {
     MemoryWriteTargetUnresolved,
     IoReadDecodeUnresolved,
     IoReadAuthorizationMissing,
+    IoWriteDecodeUnresolved,
     IoWriteAuthorizationMissing,
     PsgClockUnresolved,
     PsgWriteOrderingUnresolved,
