@@ -133,6 +133,10 @@ impl WasapiOutput {
         None
     }
 
+    pub fn status(&self) -> OutputStatus {
+        OutputStatus::Failed
+    }
+
     pub fn stats(&self) -> OutputStats {
         OutputStats {
             status: OutputStatus::Failed,
