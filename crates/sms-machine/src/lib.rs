@@ -21,6 +21,7 @@ use io_decode::decode_n02_psg_write;
 pub use software_profile::{SMS1_NTSC_JAPAN, SmsConsoleModel, SmsMarket, SmsSoftwareProfile};
 
 mod raster_dispatch;
+use raster_dispatch::SmsSoftwareRasterDriver;
 pub use raster_dispatch::{
     SmsVdpBoundaryRunError, SmsVdpBoundaryRunOutcome, SmsVdpLineBoundary, SmsVdpRasterCursor,
     VdpRasterDispatchError,
@@ -277,6 +278,7 @@ pub struct SmsMachine {
     wait_sample_cursor: Option<WaitSampleCursor>,
     vdp_raster_cursor: Option<SmsVdpRasterCursor>,
     last_vdp_boundary_at: Option<MachineTime>,
+    software_raster_driver: Option<SmsSoftwareRasterDriver>,
     #[cfg(test)]
     io_commit_authorization: Option<IoCommitAuthorization>,
     pending_io_write_authorization: Option<PendingIoWriteAuthorization>,
@@ -341,6 +343,7 @@ impl SmsMachine {
             wait_sample_cursor: None,
             vdp_raster_cursor: None,
             last_vdp_boundary_at: None,
+            software_raster_driver: None,
             #[cfg(test)]
             io_commit_authorization: None,
             pending_io_write_authorization: None,
