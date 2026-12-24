@@ -9,7 +9,7 @@ mod media;
 mod preferences;
 pub mod video_presenter;
 
-use std::{cell::RefCell, path::{Path, PathBuf}, rc::Rc, sync::{Arc, Mutex}};
+use std::{cell::RefCell, path::{Path, PathBuf}, rc::Rc, sync::{Arc, Mutex, atomic::{AtomicU64, Ordering}}};
 
 use backend::BackendCapabilities;
 use commands::CommandId;
@@ -33,6 +33,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let keyboard = Rc::new(RefCell::new(KeyboardInput::default()));
     let loaded_media = Rc::new(RefCell::new(None::<SmsRuntimeMedia>));
     let firmware_entries = Arc::new(Mutex::new(Vec::<SmsFirmwareScanEntry>::new()));
+    let firmware_scan_generation = Arc::new(AtomicU64::new(0));
     let video_presenter = Rc::new(RefCell::new(WgpuFramePresenter::default()));
     let backend = BackendCapabilities::unavailable();
 
@@ -88,6 +89,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let command_media = Rc::clone(&loaded_media);
     let command_presenter = Rc::clone(&video_presenter);
     let command_firmware_entries = Arc::clone(&firmware_entries);
+    let command_firmware_generation = Arc::clone(&firmware_scan_generation);
     window.on_command_requested(move |raw_command| {
         let Some(window) = weak_window.upgrade() else {
             return;
@@ -130,6 +132,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .set_title("Selecionar diretório de BIOS e firmware SMS")
                     .pick_folder()
                 {
+                    command_firmware_generation.fetch_add(1, Ordering::Relaxed);
+                    if let Ok(mut entries) = command_firmware_entries.lock() { entries.clear(); }
+                    set_firmware_option_model(&window, Vec::new(), None);
                     let directory = path.to_string_lossy().into_owned();
                     command_preferences.borrow_mut().firmware_directory = directory.clone();
                     window.set_firmware_directory(directory.into());
@@ -149,6 +154,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     window.set_firmware_status("Varredura em andamento fora da thread da interface e do CHRONOS…".into());
                     window.set_status_text("Scan de firmware SMS em andamento.".into());
                     let path = PathBuf::from(directory);
+                    if let Ok(mut entries) = command_firmware_entries.lock() { entries.clear(); }
+                    set_firmware_option_model(&window, Vec::new(), None);
+                    let generation = command_firmware_generation.fetch_add(1, Ordering::Relaxed) + 1;
+                    let generation_source = Arc::clone(&command_firmware_generation);
                     let weak_window = window.as_weak();
                     let shared_entries = Arc::clone(&command_firmware_entries);
                     let region = command_preferences.borrow().firmware_region.clone();
@@ -157,7 +166,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let selected_name = selected_id.as_deref().and_then(firmware_name_for_id);
                     std::thread::spawn(move || {
                         let catalog = SmsFirmwareCatalog::sms_default();
-                        match catalog.scan_directory(&path) {
+                        let scan_result = catalog.scan_directory(&path);
+                        if generation_source.load(Ordering::Relaxed) != generation { return; }
+                        match scan_result {
                             Ok(entries) => {
                                 if let Ok(mut current) = shared_entries.lock() {
                                     *current = entries.clone();
