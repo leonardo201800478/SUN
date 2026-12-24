@@ -905,7 +905,7 @@ mod tests {
             bytes.fill(bank as u8);
         }
         let mut memory = enabled_memory(Cartridge::new_sega(rom, [0, 1, 2], 0).unwrap());
-        memory.write_memory_control_port(0x10);
+        memory.write_memory_control_port(0xBF);
 
         let outcome = memory.write(0xFFFD, 3);
         assert!(outcome.mapper_register_written);
