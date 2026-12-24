@@ -1551,7 +1551,6 @@ mod sn76489_attenuation_tests {
     }
 }
 
-
 /// Result of converting one caller-owned block of digital PSG snapshots to PCM.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PsgPcmReport {
@@ -1818,7 +1817,10 @@ mod psg_pcm_pipeline_tests {
             .process_into(&input[2..], &mut chunked_output[first.output_frames..])
             .unwrap();
 
-        assert_eq!(whole_report.output_frames, first.output_frames + second.output_frames);
+        assert_eq!(
+            whole_report.output_frames,
+            first.output_frames + second.output_frames
+        );
         assert_eq!(
             &chunked_output[..whole_report.output_frames],
             &whole_output[..whole_report.output_frames]
@@ -1838,10 +1840,12 @@ mod psg_pcm_pipeline_tests {
 
         assert_eq!(
             pipeline.process_into(&invalid, &mut output),
-            Err(PsgPcmPipelineError::Transfer(MixError::InvalidAttenuation {
-                channel: 3,
-                value: 16,
-            }))
+            Err(PsgPcmPipelineError::Transfer(
+                MixError::InvalidAttenuation {
+                    channel: 3,
+                    value: 16,
+                }
+            ))
         );
         assert_eq!(pipeline, before);
         assert_eq!(output, [9.0; 8]);
