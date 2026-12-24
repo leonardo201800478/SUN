@@ -266,20 +266,15 @@ impl SmsRuntime {
         latched_vertical_scroll: u8,
         sprite_limit_mode: SpriteLimitMode,
     ) -> Result<VdpRgbScanline, VdpRenderError> {
-        let composed = self
-            .machine
-            .vdp()
-            .render_mode4_scanline_with_sprite_limit(
-                scanline_index,
-                display_height,
-                latched_vertical_scroll,
-                sprite_limit_mode,
-            )?;
+        let composed = self.machine.vdp().render_mode4_scanline_with_sprite_limit(
+            scanline_index,
+            display_height,
+            latched_vertical_scroll,
+            sprite_limit_mode,
+        )?;
         let palette = sms1_cram_palette_to_rgb(self.machine.vdp().cram());
         Ok(VdpRgbScanline {
-            pixels: core::array::from_fn(|x| {
-                palette[usize::from(composed.palette_indices[x])]
-            }),
+            pixels: core::array::from_fn(|x| palette[usize::from(composed.palette_indices[x])]),
             backdrop: composed.backdrop,
             sprite_indices: composed.sprite_indices,
             sprite_collision: composed.sprite_collision,
