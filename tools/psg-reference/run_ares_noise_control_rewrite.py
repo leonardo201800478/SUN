@@ -296,7 +296,7 @@ def main() -> int:
         json.dumps(summary, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
     )
-        json.dumps(summary, indent=2, sort_keys=True) + "\n",
+    print(json.dumps(summary, indent=2, sort_keys=True))
     return 0
 
 
