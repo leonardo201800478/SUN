@@ -821,4 +821,114 @@ mod tests {
             BusRead::Driven(0x11)
         );
     }
+
+
+    #[test]
+    fn catalogued_internal_game_firmware_keeps_all_bytes_and_owns_banks_without_cartridge() {
+        use sun_sms_firmware::{
+            BuiltInContent, FirmwareDescriptor, FirmwareImage, FirmwareMarket,
+            SmsFirmwareBootEvidence, SmsFirmwareCatalogEntry, SmsFirmwareConsoleVariant,
+            SmsFirmwareId, SmsFirmwareKind, SmsFirmwareMapping, SmsFirmwareModel,
+        };
+        use sun_sms_memory::{BIOS_POWER_ON_CONTROL, BusRead, MemoryControl, SmsMemory, SYSTEM_RAM_BYTES};
+
+        let mut export_bytes = Vec::with_capacity(8 * 0x4000);
+        for bank in 0..8_u8 {
+            export_bytes.extend(std::iter::repeat_n(0xB0 + bank, 0x4000));
+        }
+        let export_digest = [
+            0x7c, 0xc9, 0x12, 0xc9, 0x0f, 0x9a, 0x71, 0x35, 0xb6, 0xbd, 0xf9, 0x4c, 0x70, 0x24,
+            0xe2, 0xf7, 0x10, 0x92, 0xfa, 0xe8, 0xf9, 0x9c, 0x61, 0x14, 0x7d, 0xd4, 0x84, 0xbb,
+            0x89, 0x48, 0xf0, 0x44,
+        ];
+        let export_descriptor = FirmwareDescriptor::new(
+            "synthetic-export-internal-game",
+            SmsFirmwareModel::MasterSystem,
+            FirmwareMarket::Export,
+            "synthetic-128k",
+            BuiltInContent::AlexKiddInMiracleWorld,
+            export_bytes.len(),
+            export_digest,
+            "synthetic bank-marker fixture",
+        )
+        .unwrap();
+        let export_image = FirmwareImage::from_bytes(export_bytes, export_descriptor).unwrap();
+        let export_entry = SmsFirmwareCatalogEntry {
+            id: SmsFirmwareId::AlexKiddUsEuBrazil1990,
+            name: "Synthetic export internal-game firmware",
+            descriptor: export_descriptor,
+            crc32: None,
+            sha1: None,
+            md5: None,
+            kind: SmsFirmwareKind::BuiltInGameFirmware,
+            console: SmsFirmwareConsoleVariant::Sms1AndSms2,
+            mapping: SmsFirmwareMapping::InternalRomSlot2,
+            boot_evidence: SmsFirmwareBootEvidence::MappingDocumentedBootUnverified,
+            evidence: &["synthetic mapping fixture"],
+        };
+        let export_bios = super::build_bios_rom(&export_entry, export_image).unwrap();
+        let mut export_memory = SmsMemory::with_bios_and_cartridge(
+            Some(export_bios),
+            None,
+            MemoryControl::from_port_value(BIOS_POWER_ON_CONTROL),
+            [0; SYSTEM_RAM_BYTES],
+        );
+
+        assert_eq!(export_memory.read(0x0000), BusRead::Driven(0xB0));
+        assert_eq!(export_memory.read(0x4000), BusRead::Driven(0xB1));
+        assert_eq!(export_memory.read(0x8000), BusRead::Driven(0xB2));
+        export_memory.write(0xFFFF, 7);
+        assert_eq!(export_memory.read(0x8000), BusRead::Driven(0xB7));
+
+        let mut europe_bytes = Vec::with_capacity(16 * 0x4000);
+        for bank in 0..16_u8 {
+            europe_bytes.extend(std::iter::repeat_n(0xC0 + bank, 0x4000));
+        }
+        let europe_digest = [
+            0x53, 0xc7, 0xe8, 0x79, 0x53, 0xaa, 0x2d, 0x02, 0xc7, 0x70, 0x41, 0x0f, 0x89, 0xa4,
+            0x05, 0x27, 0x6b, 0x13, 0x46, 0x66, 0x15, 0x2c, 0xf0, 0x45, 0x57, 0x6e, 0x2b, 0x37,
+            0x12, 0x36, 0xb6, 0xcf,
+        ];
+        let europe_descriptor = FirmwareDescriptor::new(
+            "synthetic-europe-internal-game",
+            SmsFirmwareModel::MasterSystem,
+            FirmwareMarket::Europe,
+            "synthetic-256k",
+            BuiltInContent::Sonic,
+            europe_bytes.len(),
+            europe_digest,
+            "synthetic bank-marker fixture",
+        )
+        .unwrap();
+        let europe_image = FirmwareImage::from_bytes(europe_bytes, europe_descriptor).unwrap();
+        let europe_entry = SmsFirmwareCatalogEntry {
+            id: SmsFirmwareId::SonicEurope,
+            name: "Synthetic Europe SMS2 internal-game firmware",
+            descriptor: europe_descriptor,
+            crc32: None,
+            sha1: None,
+            md5: None,
+            kind: SmsFirmwareKind::BuiltInGameFirmware,
+            console: SmsFirmwareConsoleVariant::Sms2,
+            mapping: SmsFirmwareMapping::InternalRomSlots1And2,
+            boot_evidence: SmsFirmwareBootEvidence::MappingDocumentedBootUnverified,
+            evidence: &["synthetic mapping fixture"],
+        };
+        let europe_bios = super::build_bios_rom(&europe_entry, europe_image).unwrap();
+        let mut europe_memory = SmsMemory::with_bios_and_cartridge(
+            Some(europe_bios),
+            None,
+            MemoryControl::from_port_value(BIOS_POWER_ON_CONTROL),
+            [0; SYSTEM_RAM_BYTES],
+        );
+
+        assert_eq!(europe_memory.read(0x0000), BusRead::Driven(0xC0));
+        assert_eq!(europe_memory.read(0x4000), BusRead::Driven(0xC1));
+        assert_eq!(europe_memory.read(0x8000), BusRead::Driven(0xC2));
+        europe_memory.write(0xFFFE, 9);
+        europe_memory.write(0xFFFF, 12);
+        assert_eq!(europe_memory.read(0x4000), BusRead::Driven(0xC9));
+        assert_eq!(europe_memory.read(0x8000), BusRead::Driven(0xCC));
+    }
+
 }
