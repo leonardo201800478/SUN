@@ -524,6 +524,78 @@ mod tests {
     }
 
     #[test]
+    fn runtime_psg_capture_is_chunk_invariant_across_caller_partitions() {
+        use sun_bus_core::WaitSource;
+        use sun_chronos_coordinator::AdvanceConstraints;
+        use sun_sms_machine::{SmsVdpRasterCursor, WaitSampleInput};
+        use sun_sms_vdp::{DisplayHeight, VdpRegion};
+        use sun_z80_core::Z80Action;
+
+        let identity = TemporalIdentity {
+            owner: 41,
+            id: 7,
+            generation: 2,
+        };
+        let cursor =
+            SmsVdpRasterCursor::new(identity, VdpRegion::Ntsc, DisplayHeight::Lines192, 0, 0)
+                .unwrap();
+        let mut whole = SmsRuntime::new(synthetic_machine(), cursor).unwrap();
+        let mut split = SmsRuntime::new(synthetic_machine(), cursor).unwrap();
+        let empty = PsgDigitalOutput {
+            channel_logic_levels: [false; 4],
+            attenuation: [0; 4],
+        };
+        let mut whole_samples = [empty; 4];
+        let mut split_samples = [empty; 4];
+
+        let whole_report = whole
+            .run_sms_until_with_psg_capture(
+                AdvanceConstraints::new(MachineTime::from_ticks(64)),
+                64,
+                &mut whole_samples,
+                |action| match action {
+                    Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    }),
+                    _ => None,
+                },
+            )
+            .unwrap();
+        assert_eq!(whole_report.samples_written, 4);
+
+        for index in 0..4 {
+            let end = (index as u64 + 1) * 16;
+            let report = split
+                .run_sms_until_with_psg_capture(
+                    AdvanceConstraints::new(MachineTime::from_ticks(end)),
+                    16,
+                    &mut split_samples[index..index + 1],
+                    |action| match action {
+                        Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+                            source: WaitSource::Fixture,
+                            asserted: false,
+                        }),
+                        _ => None,
+                    },
+                )
+                .unwrap();
+            assert_eq!(report.samples_written, 1);
+        }
+
+        assert_eq!(whole_samples, split_samples);
+        assert_eq!(whole.current_time(), split.current_time());
+        assert_eq!(
+            whole.machine().psg().input_divider_phase(),
+            split.machine().psg().input_divider_phase()
+        );
+        assert_eq!(
+            whole.machine().psg().digital_output(),
+            split.machine().psg().digital_output()
+        );
+    }
+
+    #[test]
     fn runtime_forwards_the_exact_external_boundary_to_machine_dispatch() {
         let identity = TemporalIdentity {
             owner: 41,
