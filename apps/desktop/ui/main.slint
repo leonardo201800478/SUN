@@ -76,10 +76,12 @@ export component MainWindow inherits Window {
             y: 0px;
             width: 100%;
             height: 100%;
+            clip: true;
             padding: root.fullscreen ? 0px : 10px;
             spacing: root.fullscreen ? 0px : 8px;
 
             if !root.fullscreen: MenuBar {
+                z: 20;
                 width: 100%;
                 selected-system: root.selected-system;
                 has-media: root.has-media;
@@ -88,6 +90,8 @@ export component MainWindow inherits Window {
             }
 
             HorizontalLayout {
+                // Child renderers must never escape the center content row.
+                clip: true;
                 spacing: 10px;
                 vertical-stretch: 1;
 
@@ -111,6 +115,7 @@ export component MainWindow inherits Window {
                 }
 
                 if !root.fullscreen: ConfigurationPanel {
+                    z: 20;
                     width: root.width >= 1440px ? 350px : (root.width >= 1120px ? 320px : 280px);
                     vertical-stretch: 1;
                     aspect-ratio: root.aspect-ratio;
@@ -127,12 +132,14 @@ export component MainWindow inherits Window {
             }
 
             if !root.fullscreen: TransportBar {
+                z: 20;
                 width: 100%;
                 session-ready: root.session-ready;
                 command-requested(command) => { root.command-requested(command); }
             }
 
             if !root.fullscreen: StatusBar {
+                z: 20;
                 width: 100%;
                 status-text: root.status-text;
                 backend-status: root.backend-status;
