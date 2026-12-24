@@ -104,6 +104,13 @@ jobs:
                 throw "Benchmark process $run has missing/incomplete metric $metric."
               }
             }
+            $zeroAllocationMetrics = @("vdp_frame_path_inclusive", "integrated_machine_frame")
+            foreach ($metric in $zeroAllocationMetrics) {
+              $row = $rows | Where-Object { $_.metric -eq $metric } | Select-Object -First 1
+              if ($null -eq $row -or [uint64]$row.main_thread_allocations -ne 0 -or [uint64]$row.main_thread_allocated_bytes -ne 0) {
+                throw "Benchmark process $run recorded main-thread allocations in $metric."
+              }
+            }
             if (!(Select-String -Path $report -Pattern '^# integrated_machine_frames=101$')) {
               throw "Benchmark process $run did not complete all integrated machine frames."
             }
