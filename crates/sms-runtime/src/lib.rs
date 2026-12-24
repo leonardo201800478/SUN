@@ -1111,7 +1111,9 @@ impl SmsRuntimeFrameAssembler {
         if self.poisoned || !self.scanlines.is_empty() || self.scanlines.capacity() != 0 {
             return Err(frame);
         }
-        self.scanlines = frame.scanlines.into_vec();
+        let mut scanlines = frame.scanlines.into_vec();
+        scanlines.clear();
+        self.scanlines = scanlines;
         Ok(())
     }
 
@@ -1280,6 +1282,7 @@ mod frame_assembly_tests {
         assembler.recycle_frame(first).unwrap();
         assert_eq!(assembler.scanlines.as_ptr(), allocation);
         assert_eq!(assembler.scanlines.capacity(), VDP_MODE4_STATIC_FRAME_LINES);
+        assert_eq!(assembler.collected_scanlines(), 0);
 
         let mut second = None;
         for line in 0..192 {
@@ -1291,6 +1294,7 @@ mod frame_assembly_tests {
             }
         }
         let second = second.unwrap();
+        assert_eq!(second.scanlines().len(), VDP_MODE4_STATIC_FRAME_LINES);
         assert_eq!(second.scanlines.as_ptr(), allocation);
     }
 
