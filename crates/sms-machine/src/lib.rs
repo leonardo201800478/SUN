@@ -974,14 +974,19 @@ impl SmsMachine {
         };
 
         let z80_cycles_before = self.bridge.clock().total_cycles();
-        let psg_clock_cycles = if advance_psg_clock {
-            self.bridge
-                .preview_next_tstate_clock_cycles(constraints)
-                .map_err(SmsMachineError::Bridge)?
+        let expected_clock_cycles = self
+            .bridge
+            .preview_next_tstate_clock_cycles(constraints)
+            .map_err(SmsMachineError::Bridge)?;
+        if expected_clock_cycles > 1 {
+            return Err(SmsMachineError::PsgClockAdvanceMismatch(expected_clock_cycles));
+        }
+        let psg_advance_cycles = if advance_psg_clock {
+            expected_clock_cycles
         } else {
             0
         };
-        let psg_after_tstate = match psg_clock_cycles {
+        let psg_after_tstate = match psg_advance_cycles {
             0 => self.psg,
             1 => match self.prepare_psg_clock_candidate() {
                 Ok(candidate) => candidate,
@@ -1018,7 +1023,8 @@ impl SmsMachine {
                 self.commit_psg_for_elapsed_z80_cycles(
                     z80_cycles_before,
                     psg_after_tstate,
-                    psg_clock_cycles,
+                    expected_clock_cycles,
+                    advance_psg_clock,
                 )?;
                 return Ok(MachineStepOutcome::StoppedAtHorizon { at });
             }
@@ -1026,7 +1032,8 @@ impl SmsMachine {
                 self.commit_psg_for_elapsed_z80_cycles(
                     z80_cycles_before,
                     psg_after_tstate,
-                    psg_clock_cycles,
+                    expected_clock_cycles,
+                    advance_psg_clock,
                 )?;
                 return Ok(MachineStepOutcome::StoppedAtBoundary { at, plan });
             }
@@ -1034,7 +1041,8 @@ impl SmsMachine {
                 self.commit_psg_for_elapsed_z80_cycles(
                     z80_cycles_before,
                     psg_after_tstate,
-                    psg_clock_cycles,
+                    expected_clock_cycles,
+                    advance_psg_clock,
                 )?;
                 return Ok(MachineStepOutcome::StoppedAtEndpoint { at, plan });
             }
@@ -1049,6 +1057,17 @@ impl SmsMachine {
                 });
             }
         };
+
+        // CHRONOS has committed this local edge. Commit the matching PSG
+        // digital clock before any later bus/CPU continuation error can leave
+        // the peripheral behind virtual time. This is a software state commit,
+        // not a claim about physical sub-T-state bus-edge ordering.
+        self.commit_psg_for_elapsed_z80_cycles(
+            z80_cycles_before,
+            psg_after_tstate,
+            expected_clock_cycles,
+            advance_psg_clock,
+        )?;
 
         let mut input = Z80TStateInput::default();
         if let Some((sample_id, next_sample_id, wait)) = wait_sample {
@@ -1115,12 +1134,6 @@ impl SmsMachine {
         self.bridge
             .complete_grant(grant, input)
             .map_err(SmsMachineError::Bridge)?;
-
-        self.commit_psg_for_elapsed_z80_cycles(
-            z80_cycles_before,
-            psg_after_tstate,
-            psg_clock_cycles,
-        )?;
         #[cfg(test)]
         if psg_write_committed {
             self.psg = psg_after_tstate;
@@ -1167,7 +1180,8 @@ impl SmsMachine {
         &mut self,
         cycles_before: u128,
         candidate: SmsPsg,
-        expected_cycles: u128,
+        expected_clock_cycles: u128,
+        advance_psg_clock: bool,
     ) -> Result<(), SmsMachineError> {
         let elapsed = self
             .bridge
@@ -1175,15 +1189,16 @@ impl SmsMachine {
             .total_cycles()
             .checked_sub(cycles_before)
             .ok_or(SmsMachineError::PsgClockDomainReversed)?;
-        if elapsed != expected_cycles {
+        if elapsed != expected_clock_cycles {
             return Err(SmsMachineError::PsgClockAdvanceMismatch(elapsed));
         }
         match elapsed {
             0 => Ok(()),
-            1 => {
+            1 if advance_psg_clock => {
                 self.psg = candidate;
                 Ok(())
             }
+            1 => Ok(()),
             unexpected => Err(SmsMachineError::PsgClockAdvanceMismatch(unexpected)),
         }
     }
