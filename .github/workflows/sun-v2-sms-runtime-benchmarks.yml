@@ -95,5 +95,4 @@ jobs:
             Cargo.lock.generated
             rustfmt-and-lock.patch
           if-no-files-found: error
-          if-no-files-found: error
           retention-days: 30
