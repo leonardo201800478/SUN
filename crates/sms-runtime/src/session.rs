@@ -99,6 +99,7 @@ pub enum SmsRuntimeSessionError {
     Vdp(VdpError),
     Psg(PsgError),
     Raster(VdpRasterDispatchError),
+    SoftwareRaster(crate::SmsRuntimeSoftwareFrameError),
     Clock(ClockError),
     Context(sun_sms_machine::ContextError),
     UnsupportedSoftwareProfile(&'static str),
@@ -121,6 +122,7 @@ impl std::error::Error for SmsRuntimeSessionError {
             Self::Vdp(error) => Some(error),
             Self::Psg(error) => Some(error),
             Self::Raster(error) => Some(error),
+            Self::SoftwareRaster(error) => Some(error),
             Self::Clock(error) => Some(error),
             Self::Context(error) => Some(error),
             Self::FirmwareMapping(error) => Some(error),
@@ -366,7 +368,12 @@ impl SmsRuntime {
             vdp,
             psg,
         );
-        Self::new(machine, raster_cursor).map_err(SmsRuntimeSessionError::Raster)
+        let mut runtime =
+            Self::new(machine, raster_cursor).map_err(SmsRuntimeSessionError::Raster)?;
+        runtime
+            .enable_software_modeled_raster()
+            .map_err(SmsRuntimeSessionError::SoftwareRaster)?;
+        Ok(runtime)
     }
 
     /// Consume loaded media and compose memory, machine and runtime from explicit state.
