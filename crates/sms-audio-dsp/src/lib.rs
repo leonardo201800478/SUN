@@ -295,19 +295,19 @@ pub fn mix_aligned_mono_into(
 /// absolute board-output calibration or a PCM master gain.
 pub const SN76489_ATTENUATION_2DB_GAIN: [f32; 16] = [
     1.0,
-    0.794_328_235,
-    0.630_957_344,
-    0.501_187_234,
-    0.398_107_171,
-    0.316_227_766,
-    0.251_188_643,
-    0.199_526_231,
-    0.158_489_319,
-    0.125_892_541,
+    0.794_328_21,
+    0.630_957_37,
+    0.501_187_21,
+    0.398_107_17,
+    0.316_227_76,
+    0.251_188_64,
+    0.199_526_24,
+    0.158_489_32,
+    0.125_892_53,
     0.1,
     0.079_432_823,
     0.063_095_734,
-    0.050_118_723,
+    0.050_118_722,
     0.039_810_717,
     0.0,
 ];
@@ -346,10 +346,13 @@ impl PsgChannelTransfer {
         let mut low = [0.0_f32; 16];
         let mut high = [0.0_f32; 16];
 
-        for index in 0..16 {
-            let gain = SN76489_ATTENUATION_2DB_GAIN[index];
-            low[index] = low_full_scale * gain;
-            high[index] = high_full_scale * gain;
+        for ((low_value, high_value), gain) in low
+            .iter_mut()
+            .zip(high.iter_mut())
+            .zip(SN76489_ATTENUATION_2DB_GAIN)
+        {
+            *low_value = low_full_scale * gain;
+            *high_value = high_full_scale * gain;
         }
 
         Self::new(low, high)
@@ -1439,9 +1442,8 @@ mod sn76489_attenuation_tests {
     fn attenuation_curve_matches_two_db_steps_and_hardware_off_code() {
         let one_step = 10.0_f32.powf(-2.0 / 20.0);
         assert_eq!(SN76489_ATTENUATION_2DB_GAIN[0], 1.0);
-        for index in 0..14 {
-            let ratio = SN76489_ATTENUATION_2DB_GAIN[index + 1]
-                / SN76489_ATTENUATION_2DB_GAIN[index];
+        for pair in SN76489_ATTENUATION_2DB_GAIN[..15].windows(2) {
+            let ratio = pair[1] / pair[0];
             assert!((ratio - one_step).abs() < 1.0e-6);
         }
         assert_eq!(SN76489_ATTENUATION_2DB_GAIN[15], 0.0);
