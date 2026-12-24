@@ -890,55 +890,93 @@ impl SmsMachine {
                     reason: MachineStepBlockReason::IoReadDecodeUnresolved,
                 });
             }
-            // This arm exists only in unit-test builds. It replays the bounded
-            // N02 OUT (C),r sequence; production SMS I/O remains blocked.
-            #[cfg(test)]
             Z80Action::IoWrite(pins) => {
-                if !_allow_io_write || !self.test_io_write_is_authorized(pins) {
+                let Some(decoded) = decode_n02_psg_write(pins.port_address, pins.data) else {
+                    return Ok(MachineStepOutcome::BlockUnresolved {
+                        reason: MachineStepBlockReason::IoWriteDecodeUnresolved,
+                    });
+                };
+                if !_allow_io_write {
                     return Ok(MachineStepOutcome::BlockUnresolved {
                         reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
                     });
                 }
-                if advance_psg_clock {
+
+                let pending = match self.pending_io_write_authorization {
+                    Some(pending) => pending,
+                    None if pins.phase == sun_z80_core::IoCyclePhase::T1 => {
+                        #[cfg(test)]
+                        let authorization = self.io_commit_authorization;
+                        #[cfg(not(test))]
+                        let authorization = self
+                            .resolve_io_write_authorization(
+                                IoOperationId::new(decoded.operation_id())
+                                    .ok_or(SmsMachineError::IoAuthorizationContextMismatch)?,
+                                PortMatch::new(pins.port_address, u16::MAX)
+                                    .ok_or(SmsMachineError::IoAuthorizationContextMismatch)?,
+                            )
+                            .ok();
+
+                        let Some(authorization) = authorization else {
+                            return Ok(MachineStepOutcome::BlockUnresolved {
+                                reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
+                            });
+                        };
+                        if !self.io_write_is_authorized(pins, authorization) {
+                            return Ok(MachineStepOutcome::BlockUnresolved {
+                                reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
+                            });
+                        }
+                        let Some(effect_id) = pins.transaction_id.checked_add(1) else {
+                            return Err(SmsMachineError::PsgEffectIdExhausted);
+                        };
+                        let pending = PendingIoWriteAuthorization {
+                            transaction_id: pins.transaction_id,
+                            port_address: pins.port_address,
+                            data: pins.data,
+                            effect_id,
+                            authorization,
+                        };
+                        self.pending_io_write_authorization = Some(pending);
+                        pending
+                    }
+                    None => {
+                        return Ok(MachineStepOutcome::BlockUnresolved {
+                            reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
+                        });
+                    }
+                };
+
+                if !pending.matches(pins, decoded)
+                    || !self.io_write_is_authorized(pins, pending.authorization)
+                {
                     return Ok(MachineStepOutcome::BlockUnresolved {
-                        reason: MachineStepBlockReason::PsgWriteOrderingUnresolved,
+                        reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
                     });
                 }
-                let Some(effect_id) = pins.transaction_id.checked_add(1) else {
-                    return Err(SmsMachineError::PsgEffectIdExhausted);
-                };
+
                 StepActionPlan {
                     transaction_id: Some(pins.transaction_id),
                     wait_required: pins.wait_sample,
                     sample_value: None,
                     transaction_complete: pins.device_commit_pending,
                     memory_write: None,
-                    io_write: Some((pins.data, effect_id)),
+                    io_write: Some((pins.data, pending.effect_id)),
                 }
-            }
-            #[cfg(not(test))]
-            Z80Action::IoWrite(pins) => {
-                let reason = if decode_n02_psg_write(pins.port_address, pins.data).is_some() {
-                    MachineStepBlockReason::IoWriteAuthorizationMissing
-                } else {
-                    MachineStepBlockReason::IoWriteDecodeUnresolved
-                };
-                return Ok(MachineStepOutcome::BlockUnresolved { reason });
             }
             Z80Action::InstructionBoundary { .. } => unreachable!("handled above"),
         };
 
-        #[cfg(test)]
         let io_write_commit_plan = match action {
             Z80Action::IoWrite(pins) if pins.phase == sun_z80_core::IoCyclePhase::T1 => {
-                let authorization = self
-                    .io_commit_authorization
+                let pending = self
+                    .pending_io_write_authorization
                     .ok_or(SmsMachineError::IoAuthorizationContextMismatch)?;
                 Some(CommitPlan {
                     marker_id: 0,
                     boundary: BusBoundary::IoWriteOperationCompletion,
                     evidence: BusEvidenceClass::Observation,
-                    authorization: Some(authorization),
+                    authorization: Some(pending.authorization),
                 })
             }
             _ => None,
@@ -1009,18 +1047,12 @@ impl SmsMachine {
             unexpected => return Err(SmsMachineError::PsgClockAdvanceMismatch(unexpected)),
         };
 
-        #[cfg(test)]
         let mut psg_after_tstate = psg_after_tstate;
-
-        #[cfg(test)]
         let mut psg_write_committed = false;
 
-        #[cfg(test)]
         let grant_decision_result = self
             .bridge
             .grant_next_tstate_with_io_write_commit_plan(constraints, io_write_commit_plan);
-        #[cfg(not(test))]
-        let grant_decision_result = self.bridge.grant_next_tstate_with_constraints(constraints);
 
         let grant_decision = match grant_decision_result {
             Ok(decision) => decision,
@@ -1143,7 +1175,6 @@ impl SmsMachine {
             input.memory_commit = Some(receipt);
         }
 
-        #[cfg(test)]
         if let Some((data, effect_id)) = _io_write
             && matches!(action, Z80Action::IoWrite(pins) if pins.device_commit_pending)
         {
@@ -1160,16 +1191,19 @@ impl SmsMachine {
                     CommitError::Effect(error) => SmsMachineError::PsgEffect(error),
                 })?;
             input.io_commit = Some(receipt);
-            self.io_commit_authorization = None;
+            #[cfg(test)]
+            {
+                self.io_commit_authorization = None;
+            }
             psg_write_committed = true;
         }
 
         self.bridge
             .complete_grant(grant, input)
             .map_err(SmsMachineError::Bridge)?;
-        #[cfg(test)]
         if psg_write_committed {
             self.psg = psg_after_tstate;
+            self.pending_io_write_authorization = None;
         }
 
         if transaction_complete {
