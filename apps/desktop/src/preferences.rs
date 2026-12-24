@@ -123,7 +123,7 @@ impl Preferences {
     }
 }
 
-/// Accept only the ten explicit SMS1/SMS2/Samsung × territory selection slots.
+/// Accept only the fifteen explicit SMS1/SMS2/Samsung × territory selection slots.
 fn valid_selection_key(key: &str) -> bool {
     let Some((console, region)) = key.split_once('_') else {
         return false;
