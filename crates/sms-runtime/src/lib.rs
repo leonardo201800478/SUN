@@ -14,7 +14,7 @@ use sun_chronos_coordinator::AdvanceConstraints;
 use sun_chronos_time::MachineTime;
 use sun_sms_machine::{
     SmsCpuRunReport, SmsMachine, SmsMachineError, SmsPsgCaptureRunError, SmsPsgCaptureRunReport,
-    SmsVdpBoundaryRunError, SmsVdpBoundaryRunOutcome, SmsVdpLineBoundary, SmsVdpRasterCursor,
+    SmsPsgCaptureSample, SmsVdpBoundaryRunError, SmsVdpBoundaryRunOutcome, SmsVdpLineBoundary, SmsVdpRasterCursor,
     VdpRasterDispatchError, WaitSampleInput,
 };
 use sun_sms_psg::PsgDigitalOutput;
@@ -134,7 +134,7 @@ impl SmsRuntime {
         &mut self,
         constraints: AdvanceConstraints,
         max_tstates: u64,
-        output: &mut [PsgDigitalOutput],
+        output: &mut [SmsPsgCaptureSample],
         wait_sample_provider: F,
     ) -> Result<SmsPsgCaptureRunReport, SmsPsgCaptureRunError>
     where
@@ -313,7 +313,8 @@ impl SmsRuntime {
 #[cfg(test)]
 mod tests {
     use super::{
-        PsgDigitalOutput, SmsRuntime, SmsRuntimeFrameAssembler, SmsRuntimeFrameAssemblyError,
+        PsgDigitalOutput, SmsPsgCaptureSample, SmsRuntime, SmsRuntimeFrameAssembler,
+        SmsRuntimeFrameAssemblyError,
         SmsRuntimeFrameStepError, SmsRuntimeFrameStepOutcome, SmsRuntimeLineError,
         SmsRuntimeLineOutcome,
     };
@@ -497,9 +498,12 @@ mod tests {
         assert_eq!(runtime.current_time(), MachineTime::from_ticks(15));
         assert_eq!(runtime.machine().psg().input_divider_phase(), 15);
 
-        let mut captured = [PsgDigitalOutput {
-            channel_logic_levels: [false; 4],
-            attenuation: [0; 4],
+        let mut captured = [SmsPsgCaptureSample {
+            at: MachineTime::ZERO,
+            output: PsgDigitalOutput {
+                channel_logic_levels: [false; 4],
+                attenuation: [0; 4],
+            },
         }];
         let resumed = runtime
             .run_sms_until_with_psg_capture(
@@ -520,7 +524,8 @@ mod tests {
         assert_eq!(resumed.run.tstates_completed, 1);
         assert_eq!(runtime.current_time(), MachineTime::from_ticks(16));
         assert_eq!(runtime.machine().psg().input_divider_phase(), 0);
-        assert_eq!(captured[0], runtime.machine().psg().digital_output());
+        assert_eq!(captured[0].at, MachineTime::from_ticks(16));
+        assert_eq!(captured[0].output, runtime.machine().psg().digital_output());
 
         let blocked_again = runtime
             .run_sms_until_with_psg_capture(
@@ -547,9 +552,12 @@ mod tests {
         assert_eq!(runtime.current_time(), MachineTime::from_ticks(31));
         assert_eq!(runtime.machine().psg().input_divider_phase(), 15);
 
-        let mut second_capture = [PsgDigitalOutput {
-            channel_logic_levels: [false; 4],
-            attenuation: [0; 4],
+        let mut second_capture = [SmsPsgCaptureSample {
+            at: MachineTime::ZERO,
+            output: PsgDigitalOutput {
+                channel_logic_levels: [false; 4],
+                attenuation: [0; 4],
+            },
         }];
         let resumed_again = runtime
             .run_sms_until_with_psg_capture(
@@ -568,8 +576,9 @@ mod tests {
         assert_eq!(resumed_again.samples_written, 1);
         assert_eq!(runtime.current_time(), MachineTime::from_ticks(32));
         assert_eq!(runtime.machine().psg().input_divider_phase(), 0);
+        assert_eq!(second_capture[0].at, MachineTime::from_ticks(32));
         assert_eq!(
-            second_capture[0],
+            second_capture[0].output,
             runtime.machine().psg().digital_output()
         );
     }
@@ -592,9 +601,12 @@ mod tests {
                 .unwrap();
         let mut whole = SmsRuntime::new(synthetic_machine(), cursor).unwrap();
         let mut split = SmsRuntime::new(synthetic_machine(), cursor).unwrap();
-        let empty = PsgDigitalOutput {
-            channel_logic_levels: [false; 4],
-            attenuation: [0; 4],
+        let empty = SmsPsgCaptureSample {
+            at: MachineTime::ZERO,
+            output: PsgDigitalOutput {
+                channel_logic_levels: [false; 4],
+                attenuation: [0; 4],
+            },
         };
         let mut whole_samples = [empty; 4];
         let mut split_samples = [empty; 4];
