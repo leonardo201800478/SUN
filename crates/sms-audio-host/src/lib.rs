@@ -11,8 +11,8 @@
 #![forbid(unsafe_code)]
 
 pub use sun_sms_audio_dsp::{
-    AnalogStageConfig, PsgDigitalFrame, PsgOutputTransfer, PsgPcmPipeline,
-    PsgPcmPipelineError, PsgPcmReport, RationalRate,
+    AnalogStageConfig, PsgDigitalFrame, PsgOutputTransfer, PsgPcmPipeline, PsgPcmPipelineError,
+    PsgPcmReport, RationalRate,
 };
 use sun_sms_runtime::SmsPsgCaptureSample;
 

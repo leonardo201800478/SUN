@@ -7,8 +7,8 @@
 
 #![forbid(unsafe_code)]
 
-use sun_host_wgpu::{VideoOutputError, WgpuVideoOutput};
 pub use sun_host_wgpu::Rgba8Frame;
+use sun_host_wgpu::{VideoOutputError, WgpuVideoOutput};
 use sun_sms_runtime::SmsRuntimeFrame;
 
 /// SMS Mode 4 visible frame width before optional left-column cropping.
@@ -105,8 +105,7 @@ pub fn pack_sms_frame_rgba8_into<'a>(
 
     Ok(SmsRgba8Frame {
         width: u32::try_from(width).map_err(|_| SmsFramePackError::ExtentOverflow)?,
-        height: u32::try_from(SMS_FRAME_HEIGHT)
-            .map_err(|_| SmsFramePackError::ExtentOverflow)?,
+        height: u32::try_from(SMS_FRAME_HEIGHT).map_err(|_| SmsFramePackError::ExtentOverflow)?,
         pixels: output,
     })
 }
@@ -152,10 +151,7 @@ impl std::error::Error for SmsWgpuPresenterError {}
 impl SmsWgpuPresenter {
     /// Creates a headless WGPU output using the host adapter selection policy.
     pub fn new_headless(crop_left_column: bool) -> Result<Self, VideoOutputError> {
-        Ok(Self::with_output(
-            WgpuVideoOutput::new()?,
-            crop_left_column,
-        ))
+        Ok(Self::with_output(WgpuVideoOutput::new()?, crop_left_column))
     }
 
     /// Uses the GUI's existing WGPU device and queue; no second device is made.
@@ -191,12 +187,9 @@ impl SmsWgpuPresenter {
         &mut self,
         frame: &SmsRuntimeFrame,
     ) -> Result<SmsWgpuPresenterReport, SmsWgpuPresenterError> {
-        let packed = pack_sms_frame_rgba8_into(
-            frame,
-            self.crop_left_column,
-            &mut self.rgba_scratch,
-        )
-        .map_err(SmsWgpuPresenterError::Pack)?;
+        let packed =
+            pack_sms_frame_rgba8_into(frame, self.crop_left_column, &mut self.rgba_scratch)
+                .map_err(SmsWgpuPresenterError::Pack)?;
         let rgba = Rgba8Frame::new(packed.width(), packed.height(), packed.pixels())
             .map_err(SmsWgpuPresenterError::VideoOutput)?;
         upload_rgba8_to_output(&mut self.output, rgba)
@@ -245,7 +238,9 @@ fn upload_rgba8_to_output(
     let uploaded_bytes = (width as usize)
         .checked_mul(height as usize)
         .and_then(|pixels| pixels.checked_mul(4))
-        .ok_or(SmsWgpuPresenterError::VideoOutput(VideoOutputError::ExtentOverflow))?;
+        .ok_or(SmsWgpuPresenterError::VideoOutput(
+            VideoOutputError::ExtentOverflow,
+        ))?;
     output
         .upload_rgba8(frame)
         .map_err(SmsWgpuPresenterError::VideoOutput)?;
@@ -256,10 +251,7 @@ fn upload_rgba8_to_output(
     })
 }
 
-fn sms_presentation_pixels<T>(
-    pixels: &[T; SMS_FRAME_WIDTH],
-    crop_left_column: bool,
-) -> &[T] {
+fn sms_presentation_pixels<T>(pixels: &[T; SMS_FRAME_WIDTH], crop_left_column: bool) -> &[T] {
     if crop_left_column {
         &pixels[8..]
     } else {
@@ -269,7 +261,7 @@ fn sms_presentation_pixels<T>(
 
 #[cfg(test)]
 mod tests {
-    use super::{sms_presentation_pixels, write_rgba8_pixel, SMS_FRAME_WIDTH};
+    use super::{SMS_FRAME_WIDTH, sms_presentation_pixels, write_rgba8_pixel};
 
     #[test]
     fn crop_left_column_changes_only_the_presentation_slice() {

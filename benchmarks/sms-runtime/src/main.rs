@@ -10,8 +10,8 @@ use std::cell::Cell;
 use std::error::Error;
 use std::fmt::Write as _;
 use std::fs;
-use std::time::Instant;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Instant;
 
 use sun_chronos_coordinator::{AdvanceConstraints, TemporalIdentity};
 use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
@@ -25,17 +25,16 @@ use sun_sms_machine::{
     DeviceModelIdentity, SmsMachineContextAuthority, SmsVdpLineBoundary, SmsVdpRasterCursor,
 };
 use sun_sms_memory::{MemoryControl, SYSTEM_RAM_BYTES};
+use sun_sms_presenter::{
+    SMS_FRAME_HEIGHT, SMS_FRAME_WIDTH, SmsWgpuPresenter, pack_sms_frame_rgba8_into,
+};
 use sun_sms_psg::{
     NoiseClockModel, NoiseDividerWritePolicy, SmsPsgSnapshotV1, Tone2NoiseClockPolicy,
     ToneCounterWritePolicy,
 };
-use sun_sms_presenter::{
-    SMS_FRAME_HEIGHT, SMS_FRAME_WIDTH, SmsWgpuPresenter, pack_sms_frame_rgba8_into,
-};
 use sun_sms_runtime::{
     SmsCartridgeMapping, SmsPsgCaptureSample, SmsRuntime, SmsRuntimeFrame,
-    SmsRuntimeFrameAssembler, SmsRuntimeFrameStepOutcome, SmsRuntimeMedia,
-    SmsRuntimeSessionConfig,
+    SmsRuntimeFrameAssembler, SmsRuntimeFrameStepOutcome, SmsRuntimeMedia, SmsRuntimeSessionConfig,
 };
 use sun_sms_vdp::{
     CRAM_BYTES, DisplayHeight, REGISTER_COUNT, SmsVdpInitialState, SpriteLimitMode, VRAM_BYTES,
@@ -161,14 +160,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     run_machine_total_benchmark(&mut profiler, &mut stages)?;
     let (captured_digital_block, total_captured_samples) =
         run_psg_capture_benchmark(&mut profiler, &mut stages)?;
-    let pcm_digest = run_audio_dsp_benchmark(
-        &mut profiler,
-        &mut stages,
-        &captured_digital_block,
-    )?;
+    let pcm_digest = run_audio_dsp_benchmark(&mut profiler, &mut stages, &captured_digital_block)?;
 
-    let (first_vdp_frame, vdp_frame_digest) =
-        run_vdp_frame_benchmark(&mut profiler, &mut stages)?;
+    let (first_vdp_frame, vdp_frame_digest) = run_vdp_frame_benchmark(&mut profiler, &mut stages)?;
     let presenter_pack_digest =
         run_presenter_pack_benchmark(&mut profiler, &mut stages, &first_vdp_frame)?;
 
@@ -176,12 +170,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         run_presenter_upload_benchmark(&mut profiler, &mut stages, &first_vdp_frame)?;
     let audio_host_summary = run_audio_host_pipeline_benchmark(&mut profiler, &mut stages)?;
 
-    let integrated_summary = run_integrated_benchmark(
-        &mut profiler,
-        &mut stages,
-        &mut presenter,
-        vdp_frame_digest,
-    )?;
+    let integrated_summary =
+        run_integrated_benchmark(&mut profiler, &mut stages, &mut presenter, vdp_frame_digest)?;
 
     let csv = build_report(
         &commit,
@@ -222,10 +212,7 @@ fn build_runtime() -> Result<SmsRuntime, Box<dyn Error>> {
     )?;
     let config = SmsRuntimeSessionConfig {
         machine_context,
-        clock_domain: ClockDomain::new(
-            ClockRatio::new(1, 1)?,
-            MachineTime::ZERO,
-        ),
+        clock_domain: ClockDomain::new(ClockRatio::new(1, 1)?, MachineTime::ZERO),
         z80_registers: Z80Registers::default(),
         z80_architectural_state: Z80ArchitecturalState::synthetic_zeroed(),
         cartridge_mapping: SmsCartridgeMapping::Linear,
@@ -236,10 +223,7 @@ fn build_runtime() -> Result<SmsRuntime, Box<dyn Error>> {
         raster_cursor,
         sprite_limit_mode: SpriteLimitMode::HardwareLimit,
     };
-    let media = SmsRuntimeMedia::from_bytes(
-        "sun-sms-runtime-benchmark.sms",
-        vec![0x00; 0xC000],
-    )?;
+    let media = SmsRuntimeMedia::from_bytes("sun-sms-runtime-benchmark.sms", vec![0x00; 0xC000])?;
     Ok(SmsRuntime::from_media_with_explicit_state(media, config)?)
 }
 
@@ -310,11 +294,8 @@ fn vdp_initial_state() -> SmsVdpInitialState {
             let priority = u16::from(row % 7 == 0);
             let flip_x = u16::from(column % 5 == 0);
             let flip_y = u16::from(row % 5 == 0);
-            let name = tile_index
-                | (palette << 11)
-                | (priority << 12)
-                | (flip_x << 9)
-                | (flip_y << 10);
+            let name =
+                tile_index | (palette << 11) | (priority << 12) | (flip_x << 9) | (flip_y << 10);
             let base = 0x3800 + (row * 32 + column) * 2;
             vram[base] = name as u8;
             vram[base + 1] = (name >> 8) as u8;
@@ -364,9 +345,7 @@ fn empty_capture_sample() -> SmsPsgCaptureSample {
 }
 
 fn run_machine_batch(runtime: &mut SmsRuntime, tstates: u64) -> u64 {
-    let target = MachineTime::from_ticks(
-        runtime.current_time().ticks() + u128::from(tstates),
-    );
+    let target = MachineTime::from_ticks(runtime.current_time().ticks() + u128::from(tstates));
     let report = runtime
         .run_sms_until(AdvanceConstraints::new(target), tstates, |_| None)
         .expect("serial SMS machine advance must complete");
@@ -383,12 +362,9 @@ fn run_machine_total_benchmark(
         run_machine_batch(&mut runtime, CPU_TSTATES_PER_SAMPLE);
     }
     for _ in 0..MEASURED_RUNS {
-        let tstates = measure_stage(
-            profiler,
-            stages,
-            ProfileMetric::MachineTotal,
-            || run_machine_batch(&mut runtime, CPU_TSTATES_PER_SAMPLE),
-        );
+        let tstates = measure_stage(profiler, stages, ProfileMetric::MachineTotal, || {
+            run_machine_batch(&mut runtime, CPU_TSTATES_PER_SAMPLE)
+        });
         stages[ProfileMetric::MachineTotal as usize].work_units += tstates;
     }
     Ok(())
@@ -399,16 +375,9 @@ fn run_capture_batch(
     tstates: u64,
     capture: &mut [SmsPsgCaptureSample],
 ) -> (u64, usize) {
-    let target = MachineTime::from_ticks(
-        runtime.current_time().ticks() + u128::from(tstates),
-    );
+    let target = MachineTime::from_ticks(runtime.current_time().ticks() + u128::from(tstates));
     let report = runtime
-        .run_sms_until_with_psg_capture(
-            AdvanceConstraints::new(target),
-            tstates,
-            capture,
-            |_| None,
-        )
+        .run_sms_until_with_psg_capture(AdvanceConstraints::new(target), tstates, capture, |_| None)
         .expect("PSG capture must complete without backpressure");
     assert_eq!(report.run.tstates_completed, tstates);
     (report.run.tstates_completed, report.samples_written)
@@ -428,16 +397,18 @@ fn run_psg_capture_benchmark(
     let mut first_block = Vec::with_capacity(MAX_CAPTURE_SAMPLES);
     let mut total_captured = 0_u64;
     for sample in 0..MEASURED_RUNS {
-        let (tstates, samples_written) = measure_stage(
-            profiler,
-            stages,
-            ProfileMetric::PsgCaptureRun,
-            || run_capture_batch(&mut runtime, CPU_TSTATES_PER_SAMPLE, &mut capture),
-        );
+        let (tstates, samples_written) =
+            measure_stage(profiler, stages, ProfileMetric::PsgCaptureRun, || {
+                run_capture_batch(&mut runtime, CPU_TSTATES_PER_SAMPLE, &mut capture)
+            });
         stages[ProfileMetric::PsgCaptureRun as usize].work_units += tstates;
         total_captured += samples_written as u64;
         if sample == 0 {
-            first_block.extend(capture[..samples_written].iter().map(|sample| sample.output));
+            first_block.extend(
+                capture[..samples_written]
+                    .iter()
+                    .map(|sample| sample.output),
+            );
         }
     }
     if first_block.is_empty() {
@@ -475,16 +446,11 @@ fn run_audio_dsp_benchmark(
 
     let mut digest = FNV_OFFSET;
     for _ in 0..MEASURED_RUNS {
-        let report = measure_stage(
-            profiler,
-            stages,
-            ProfileMetric::AudioDsp,
-            || {
-                pipeline
-                    .process_into(digital_input, &mut pcm_output)
-                    .expect("bounded DSP block must process")
-            },
-        );
+        let report = measure_stage(profiler, stages, ProfileMetric::AudioDsp, || {
+            pipeline
+                .process_into(digital_input, &mut pcm_output)
+                .expect("bounded DSP block must process")
+        });
         assert!(report.output_frames > 0);
         stages[ProfileMetric::AudioDsp as usize].work_units += report.output_frames as u64;
         let block_digest = hash_f32(&pcm_output[..report.output_frames]);
@@ -518,15 +484,9 @@ fn run_vdp_frame(
     for scanline in 0..ACTIVE_SCANLINES {
         let scanline_index = scanline as u16;
         let at = MachineTime::from_ticks(
-            frame_start
-                + (u128::from(scanline_index) + 1) * SYNTHETIC_TICKS_PER_SCANLINE,
+            frame_start + (u128::from(scanline_index) + 1) * SYNTHETIC_TICKS_PER_SCANLINE,
         );
-        let boundary = SmsVdpLineBoundary::new(
-            raster_identity(),
-            at,
-            frame_index,
-            scanline_index,
-        )?;
+        let boundary = SmsVdpLineBoundary::new(raster_identity(), at, frame_index, scanline_index)?;
         match runtime.run_to_line_boundary_render_and_assemble(
             assembler,
             boundary,
@@ -554,15 +514,9 @@ fn run_vdp_frame(
     // The interval is synthetic benchmark scheduling only, not a hardware line period.
     for scanline in ACTIVE_SCANLINES..frame_lines {
         let at = MachineTime::from_ticks(
-            frame_start
-                + (u128::from(scanline) + 1) * SYNTHETIC_TICKS_PER_SCANLINE,
+            frame_start + (u128::from(scanline) + 1) * SYNTHETIC_TICKS_PER_SCANLINE,
         );
-        let boundary = SmsVdpLineBoundary::new(
-            raster_identity(),
-            at,
-            frame_index,
-            scanline,
-        )?;
+        let boundary = SmsVdpLineBoundary::new(raster_identity(), at, frame_index, scanline)?;
         match runtime.run_to_line_boundary(
             boundary,
             at,
@@ -596,12 +550,10 @@ fn run_vdp_frame_benchmark(
     let mut first_digest = 0;
     for sample in 0..MEASURED_RUNS {
         let frame_index = (WARMUP_RUNS + sample) as u64;
-        let frame = measure_stage(
-            profiler,
-            stages,
-            ProfileMetric::VdpFrame,
-            || run_vdp_frame(&mut runtime, &mut assembler, frame_index).expect("VDP frame must complete"),
-        );
+        let frame = measure_stage(profiler, stages, ProfileMetric::VdpFrame, || {
+            run_vdp_frame(&mut runtime, &mut assembler, frame_index)
+                .expect("VDP frame must complete")
+        });
         stages[ProfileMetric::VdpFrame as usize].work_units += 1;
         let digest = frame_digest(&frame);
         if sample == 0 {
@@ -629,16 +581,11 @@ fn run_presenter_pack_benchmark(
 
     let mut digest = 0;
     for sample in 0..MEASURED_RUNS {
-        let byte_len = measure_stage(
-            profiler,
-            stages,
-            ProfileMetric::PresenterPack,
-            || {
-                pack_sms_frame_rgba8_into(frame, false, &mut scratch)
-                    .expect("valid SMS runtime frame must pack")
-                    .byte_len()
-            },
-        );
+        let byte_len = measure_stage(profiler, stages, ProfileMetric::PresenterPack, || {
+            pack_sms_frame_rgba8_into(frame, false, &mut scratch)
+                .expect("valid SMS runtime frame must pack")
+                .byte_len()
+        });
         stages[ProfileMetric::PresenterPack as usize].work_units += 1;
         let block_digest = hash_bytes(&scratch[..byte_len]);
         if sample == 0 {
@@ -692,16 +639,11 @@ fn run_presenter_upload_benchmark(
     let adapter_info = presenter.adapter_info().map(|info| format!("{info:?}"));
 
     for _ in 0..MEASURED_RUNS {
-        let report = measure_stage(
-            profiler,
-            stages,
-            ProfileMetric::PresenterUpload,
-            || {
-                presenter
-                    .upload_packed_frame(packed)
-                    .expect("WGPU upload must succeed when adapter is available")
-            },
-        );
+        let report = measure_stage(profiler, stages, ProfileMetric::PresenterUpload, || {
+            presenter
+                .upload_packed_frame(packed)
+                .expect("WGPU upload must succeed when adapter is available")
+        });
         assert_eq!(report.width as usize, SMS_FRAME_WIDTH);
         assert_eq!(report.height as usize, SMS_FRAME_HEIGHT);
         stages[ProfileMetric::PresenterUpload as usize].work_units += 1;
@@ -740,8 +682,8 @@ fn open_audio_output() -> Result<SmsAudioOutput<1, 1>, String> {
         .ok_or_else(|| "WASAPI worker did not publish endpoint information".to_owned())?;
     // Synthetic benchmark source rate: explicitly match the negotiated host
     // rate for a 1:1 workload. This is not an SMS PSG clock/sample-rate claim.
-    let source_rate = RationalRate::new(u64::from(info.sample_rate), 1)
-        .map_err(|error| error.to_string())?;
+    let source_rate =
+        RationalRate::new(u64::from(info.sample_rate), 1).map_err(|error| error.to_string())?;
     SmsAudioOutput::from_sink(
         sink,
         source_rate,
@@ -800,16 +742,11 @@ fn run_audio_host_pipeline_benchmark(
     let mut dropped_frames = 0_u64;
     for _ in 0..MEASURED_RUNS {
         let count = capture_one_synthetic_frame(&mut runtime, &mut capture);
-        let report = measure_stage(
-            profiler,
-            stages,
-            ProfileMetric::AudioHostPipeline,
-            || {
-                audio
-                    .submit_capture(&capture[..count])
-                    .expect("WASAPI adapter must submit bounded PCM block")
-            },
-        );
+        let report = measure_stage(profiler, stages, ProfileMetric::AudioHostPipeline, || {
+            audio
+                .submit_capture(&capture[..count])
+                .expect("WASAPI adapter must submit bounded PCM block")
+        });
         stages[ProfileMetric::AudioHostPipeline as usize].work_units +=
             report.pcm_report.output_frames as u64;
         accepted_frames += report.write_report.accepted_frames as u64;
@@ -869,8 +806,7 @@ fn run_integrated_frame(
             return Err("PSG capture buffer exhausted before synthetic frame ended".into());
         }
         let at = MachineTime::from_ticks(
-            frame_start
-                + (u128::from(scanline) + 1) * SYNTHETIC_TICKS_PER_SCANLINE,
+            frame_start + (u128::from(scanline) + 1) * SYNTHETIC_TICKS_PER_SCANLINE,
         );
         let capture_report = runtime.run_sms_until_with_psg_capture(
             AdvanceConstraints::new(at),
@@ -883,12 +819,7 @@ fn run_integrated_frame(
         }
         capture_count += capture_report.samples_written;
 
-        let boundary = SmsVdpLineBoundary::new(
-            raster_identity(),
-            at,
-            frame_index,
-            scanline,
-        )?;
+        let boundary = SmsVdpLineBoundary::new(raster_identity(), at, frame_index, scanline)?;
         if scanline < active_lines {
             match runtime.run_to_line_boundary_render_and_assemble(
                 assembler,
@@ -981,8 +912,7 @@ fn run_integrated_benchmark(
         DSP_BUFFER_CAPACITY
     ];
     let mut pcm_scratch = vec![0.0_f32; DSP_BUFFER_CAPACITY];
-    let mut fallback_rgba =
-        Vec::with_capacity(SMS_FRAME_WIDTH * SMS_FRAME_HEIGHT * 4);
+    let mut fallback_rgba = Vec::with_capacity(SMS_FRAME_WIDTH * SMS_FRAME_HEIGHT * 4);
     let mut audio_counters = (0_u64, 0_u64);
 
     for frame_index in 0..WARMUP_RUNS as u64 {
@@ -1011,11 +941,8 @@ fn run_integrated_benchmark(
 
     for sample in 0..MEASURED_RUNS {
         let frame_index = (WARMUP_RUNS + sample) as u64;
-        let (frame, capture_count, pcm_frames) = measure_stage(
-            profiler,
-            stages,
-            ProfileMetric::IntegratedFrame,
-            || {
+        let (frame, capture_count, pcm_frames) =
+            measure_stage(profiler, stages, ProfileMetric::IntegratedFrame, || {
                 run_integrated_frame(
                     &mut runtime,
                     &mut assembler,
@@ -1030,8 +957,7 @@ fn run_integrated_benchmark(
                     &mut audio_counters,
                 )
                 .expect("integrated SMS frame pipeline must complete")
-            },
-        );
+            });
         stages[ProfileMetric::IntegratedFrame as usize].work_units += 1;
 
         let current_frame_digest = frame_digest(&frame);
@@ -1039,8 +965,10 @@ fn run_integrated_benchmark(
             return Err("capture-integrated frame differs from VDP-only frame digest".into());
         }
         summary.frame_digest = mix_digest(summary.frame_digest, current_frame_digest);
-        summary.capture_digest =
-            mix_digest(summary.capture_digest, capture_digest(&capture[..capture_count]));
+        summary.capture_digest = mix_digest(
+            summary.capture_digest,
+            capture_digest(&capture[..capture_count]),
+        );
         if audio.is_none() {
             summary.pcm_digest =
                 mix_digest(summary.pcm_digest, hash_f32(&pcm_scratch[..pcm_frames]));
@@ -1088,7 +1016,9 @@ fn capture_digest(samples: &[SmsPsgCaptureSample]) -> u64 {
 }
 
 fn hash_bytes(bytes: &[u8]) -> u64 {
-    bytes.iter().fold(FNV_OFFSET, |hash, byte| hash_byte(hash, *byte))
+    bytes
+        .iter()
+        .fold(FNV_OFFSET, |hash, byte| hash_byte(hash, *byte))
 }
 
 fn hash_f32(samples: &[f32]) -> u64 {
@@ -1159,45 +1089,161 @@ fn build_report(
     let _ = writeln!(output, "# rustc={}", clean_metadata(rustc_version));
     let _ = writeln!(output, "# os={}", std::env::consts::OS);
     let _ = writeln!(output, "# arch={}", std::env::consts::ARCH);
-    let _ = writeln!(output, "# processor={}", clean_metadata(&std::env::var("PROCESSOR_IDENTIFIER").unwrap_or_default()));
+    let _ = writeln!(
+        output,
+        "# processor={}",
+        clean_metadata(&std::env::var("PROCESSOR_IDENTIFIER").unwrap_or_default())
+    );
     let _ = writeln!(output, "# warmup_runs={WARMUP_RUNS}");
     let _ = writeln!(output, "# measured_runs={MEASURED_RUNS}");
     let _ = writeln!(output, "# cpu_rom=48KiB all-NOP synthetic cartridge");
-    let _ = writeln!(output, "# software_clock_ratio=1:1 synthetic benchmark input only");
-    let _ = writeln!(output, "# raster=VdpRegion::Ntsc frame_lines={} with {} synthetic MachineTime ticks per line; not hardware timing", VdpRegion::Ntsc.frame_lines(), SYNTHETIC_TICKS_PER_SCANLINE);
-    let _ = writeln!(output, "# vdp_fixture=Mode4 patterned tile/name-table/sprite workload; r8={VDP_HORIZONTAL_SCROLL}; latched_r9={VDP_LATCHED_VERTICAL_SCROLL}");
-    let _ = writeln!(output, "# psg_capture_samples_total={total_captured_samples}");
-    let _ = writeln!(output, "# audio_dsp=1:1 synthetic rate; one-tap FIR [1.0]; Ares v1.48 transfer; no analog stage");
-    let _ = writeln!(output, "# audio_source_rate_for_wasapi=negotiated endpoint rate, explicitly synthetic 1:1 alignment; not a PSG clock claim");
+    let _ = writeln!(
+        output,
+        "# software_clock_ratio=1:1 synthetic benchmark input only"
+    );
+    let _ = writeln!(
+        output,
+        "# raster=VdpRegion::Ntsc frame_lines={} with {} synthetic MachineTime ticks per line; not hardware timing",
+        VdpRegion::Ntsc.frame_lines(),
+        SYNTHETIC_TICKS_PER_SCANLINE
+    );
+    let _ = writeln!(
+        output,
+        "# vdp_fixture=Mode4 patterned tile/name-table/sprite workload; r8={VDP_HORIZONTAL_SCROLL}; latched_r9={VDP_LATCHED_VERTICAL_SCROLL}"
+    );
+    let _ = writeln!(
+        output,
+        "# psg_capture_samples_total={total_captured_samples}"
+    );
+    let _ = writeln!(
+        output,
+        "# audio_dsp=1:1 synthetic rate; one-tap FIR [1.0]; Ares v1.48 transfer; no analog stage"
+    );
+    let _ = writeln!(
+        output,
+        "# audio_source_rate_for_wasapi=negotiated endpoint rate, explicitly synthetic 1:1 alignment; not a PSG clock claim"
+    );
     let _ = writeln!(output, "# wgpu_available={}", presenter.available);
-    let _ = writeln!(output, "# wgpu_error={}", clean_metadata(presenter.error.as_deref().unwrap_or("none")));
-    let _ = writeln!(output, "# wgpu_adapter={}", clean_metadata(presenter.adapter_info.as_deref().unwrap_or("unavailable")));
-    let _ = writeln!(output, "# wgpu_readback={}", clean_metadata(presenter.readback_status.as_deref().unwrap_or("not-run")));
+    let _ = writeln!(
+        output,
+        "# wgpu_error={}",
+        clean_metadata(presenter.error.as_deref().unwrap_or("none"))
+    );
+    let _ = writeln!(
+        output,
+        "# wgpu_adapter={}",
+        clean_metadata(presenter.adapter_info.as_deref().unwrap_or("unavailable"))
+    );
+    let _ = writeln!(
+        output,
+        "# wgpu_readback={}",
+        clean_metadata(presenter.readback_status.as_deref().unwrap_or("not-run"))
+    );
     let _ = writeln!(output, "# wasapi_available={}", audio_host.available);
-    let _ = writeln!(output, "# wasapi_error={}", clean_metadata(audio_host.error.as_deref().unwrap_or("none")));
-    let _ = writeln!(output, "# wasapi_info={}", clean_metadata(audio_host.info.as_deref().unwrap_or("unavailable")));
-    let _ = writeln!(output, "# wasapi_status={}", clean_metadata(audio_host.status.as_deref().unwrap_or("unavailable")));
-    let _ = writeln!(output, "# wasapi_stats={}", clean_metadata(audio_host.stats.as_deref().unwrap_or("unavailable")));
-    let _ = writeln!(output, "# wasapi_accepted_frames={}", audio_host.accepted_frames);
-    let _ = writeln!(output, "# wasapi_dropped_frames={}", audio_host.dropped_frames);
-    let _ = writeln!(output, "# integrated_audio_available={}", integrated.audio_available);
-    let _ = writeln!(output, "# integrated_audio_error={}", clean_metadata(integrated.audio_error.as_deref().unwrap_or("none")));
-    let _ = writeln!(output, "# integrated_audio_info={}", clean_metadata(integrated.audio_info.as_deref().unwrap_or("unavailable")));
-    let _ = writeln!(output, "# integrated_audio_stats={}", clean_metadata(integrated.audio_stats.as_deref().unwrap_or("unavailable")));
-    let _ = writeln!(output, "# integrated_audio_accepted_frames={}", integrated.audio_accepted_frames);
-    let _ = writeln!(output, "# integrated_audio_dropped_frames={}", integrated.audio_dropped_frames);
-    let _ = writeln!(output, "# integrated_presenter_available={}", integrated.presenter_available);
+    let _ = writeln!(
+        output,
+        "# wasapi_error={}",
+        clean_metadata(audio_host.error.as_deref().unwrap_or("none"))
+    );
+    let _ = writeln!(
+        output,
+        "# wasapi_info={}",
+        clean_metadata(audio_host.info.as_deref().unwrap_or("unavailable"))
+    );
+    let _ = writeln!(
+        output,
+        "# wasapi_status={}",
+        clean_metadata(audio_host.status.as_deref().unwrap_or("unavailable"))
+    );
+    let _ = writeln!(
+        output,
+        "# wasapi_stats={}",
+        clean_metadata(audio_host.stats.as_deref().unwrap_or("unavailable"))
+    );
+    let _ = writeln!(
+        output,
+        "# wasapi_accepted_frames={}",
+        audio_host.accepted_frames
+    );
+    let _ = writeln!(
+        output,
+        "# wasapi_dropped_frames={}",
+        audio_host.dropped_frames
+    );
+    let _ = writeln!(
+        output,
+        "# integrated_audio_available={}",
+        integrated.audio_available
+    );
+    let _ = writeln!(
+        output,
+        "# integrated_audio_error={}",
+        clean_metadata(integrated.audio_error.as_deref().unwrap_or("none"))
+    );
+    let _ = writeln!(
+        output,
+        "# integrated_audio_info={}",
+        clean_metadata(integrated.audio_info.as_deref().unwrap_or("unavailable"))
+    );
+    let _ = writeln!(
+        output,
+        "# integrated_audio_stats={}",
+        clean_metadata(integrated.audio_stats.as_deref().unwrap_or("unavailable"))
+    );
+    let _ = writeln!(
+        output,
+        "# integrated_audio_accepted_frames={}",
+        integrated.audio_accepted_frames
+    );
+    let _ = writeln!(
+        output,
+        "# integrated_audio_dropped_frames={}",
+        integrated.audio_dropped_frames
+    );
+    let _ = writeln!(
+        output,
+        "# integrated_presenter_available={}",
+        integrated.presenter_available
+    );
     let _ = writeln!(output, "# total_pcm_digest={pcm_digest:016x}");
     let _ = writeln!(output, "# vdp_frame_digest={vdp_frame_digest:016x}");
-    let _ = writeln!(output, "# presenter_pack_digest={presenter_pack_digest:016x}");
-    let _ = writeln!(output, "# integrated_frame_digest={:016x}", integrated.frame_digest);
-    let _ = writeln!(output, "# integrated_capture_digest={:016x}", integrated.capture_digest);
-    let _ = writeln!(output, "# integrated_pcm_digest={:016x}", integrated.pcm_digest);
-    let _ = writeln!(output, "# integrated_capture_samples={}", integrated.capture_samples);
-    let _ = writeln!(output, "# timing=host wall-time only; WGPU upload is queue submission, not GPU completion");
-    let _ = writeln!(output, "# allocation_scope=main-thread allocations only; WGPU/WASAPI worker-thread allocations excluded");
+    let _ = writeln!(
+        output,
+        "# presenter_pack_digest={presenter_pack_digest:016x}"
+    );
+    let _ = writeln!(
+        output,
+        "# integrated_frame_digest={:016x}",
+        integrated.frame_digest
+    );
+    let _ = writeln!(
+        output,
+        "# integrated_capture_digest={:016x}",
+        integrated.capture_digest
+    );
+    let _ = writeln!(
+        output,
+        "# integrated_pcm_digest={:016x}",
+        integrated.pcm_digest
+    );
+    let _ = writeln!(
+        output,
+        "# integrated_capture_samples={}",
+        integrated.capture_samples
+    );
+    let _ = writeln!(
+        output,
+        "# timing=host wall-time only; WGPU upload is queue submission, not GPU completion"
+    );
+    let _ = writeln!(
+        output,
+        "# allocation_scope=main-thread allocations only; WGPU/WASAPI worker-thread allocations excluded"
+    );
     let _ = writeln!(output, "# fps_threshold=none; no 60-FPS pass/fail target");
-    let _ = writeln!(output, "metric,samples,total_ns,mean_ns,p50_ns,p95_ns,p99_ns,max_ns,work_units,unit,throughput_per_sec,main_thread_allocations,main_thread_allocated_bytes");
+    let _ = writeln!(
+        output,
+        "metric,samples,total_ns,mean_ns,p50_ns,p95_ns,p99_ns,max_ns,work_units,unit,throughput_per_sec,main_thread_allocations,main_thread_allocated_bytes"
+    );
 
     for metric in ProfileMetric::ALL {
         let stage = &mut stages[metric as usize];
