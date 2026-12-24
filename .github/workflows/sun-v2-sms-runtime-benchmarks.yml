@@ -32,7 +32,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   integrated-sms-runtime-bench:
@@ -42,41 +42,49 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref }}
           fetch-depth: 0
-          persist-credentials: false
+          persist-credentials: true
       - name: Install pinned Rust toolchain
         shell: bash
         run: rustup toolchain install 1.100.1 --profile minimal --component clippy --component rustfmt && rustup default 1.100.1
+      - name: Validate locked workspace and normalize Rust formatting
+        shell: pwsh
+        run: |
+          cargo metadata --format-version 1 --manifest-path Cargo.toml --locked > $null
+          if ($LASTEXITCODE -ne 0) { throw "Cargo.lock does not match the resolved workspace." }
+          cargo fmt --all
+          if ($LASTEXITCODE -ne 0) { throw "cargo fmt failed." }
+          git add Cargo.lock benchmarks/sms-runtime/src/main.rs crates/sms-audio-host/src/lib.rs crates/sms-presenter/src/lib.rs
+          git diff --cached --check
+          if ($LASTEXITCODE -ne 0) { throw "Formatted patch failed git diff --check." }
+          git diff --cached --quiet
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Formatting and lockfile are already clean."
+          }
+          elseif ($env:GITHUB_EVENT_NAME -eq "pull_request") {
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "style(sms): apply rustfmt and generated lockfile"
+            if ($LASTEXITCODE -ne 0) { throw "Could not commit formatting and lockfile." }
+            git push origin "HEAD:$env:GITHUB_HEAD_REF"
+            if ($LASTEXITCODE -ne 0) { throw "Could not push formatting commit to PR branch." }
+          }
+          else {
+            throw "Main contains unformatted Rust or a stale Cargo.lock."
+          }
       - name: Record environment and exact source
         shell: pwsh
         run: |
-          "commit=$env:GITHUB_SHA" | Set-Content -Encoding utf8 sms-runtime-benchmark-environment.txt
+          "commit=$((git rev-parse HEAD).Trim())" | Set-Content -Encoding utf8 sms-runtime-benchmark-environment.txt
           "rust=$((rustc --version).Trim())" | Add-Content -Encoding utf8 sms-runtime-benchmark-environment.txt
           "cargo=$((cargo --version).Trim())" | Add-Content -Encoding utf8 sms-runtime-benchmark-environment.txt
           "cpu=$((Get-CimInstance Win32_Processor | Select-Object -First 1 -ExpandProperty Name))" | Add-Content -Encoding utf8 sms-runtime-benchmark-environment.txt
           "os=$((Get-CimInstance Win32_OperatingSystem).Caption)" | Add-Content -Encoding utf8 sms-runtime-benchmark-environment.txt
-      - name: Resolve and report generated Cargo.lock delta
-        shell: pwsh
-        run: |
-          cargo metadata --format-version 1 --manifest-path Cargo.toml > $null
-          if ($LASTEXITCODE -ne 0) { throw "Cargo metadata resolution failed." }
-          git diff -- Cargo.lock | Tee-Object -FilePath cargo-lock-generated.diff
-          git diff --quiet -- Cargo.lock
-          if ($LASTEXITCODE -eq 0) {
-            Write-Host "Cargo.lock already matches the resolved workspace."
-          }
-          else {
-            Write-Host "Cargo.lock required generated updates; inspect cargo-lock-generated.diff."
-          }
-          $global:LASTEXITCODE = 0
-          Copy-Item Cargo.lock Cargo.lock.generated
-          cargo fmt --all
-          if ($LASTEXITCODE -ne 0) { throw "cargo fmt failed." }
-          git diff --binary | Out-File -Encoding utf8 rustfmt-and-lock.patch
       - name: Run integrated Release benchmark (three independent processes)
         shell: pwsh
         run: |
-          $env:SUN_BENCH_COMMIT = $env:GITHUB_SHA
+          $env:SUN_BENCH_COMMIT = (git rev-parse HEAD).Trim()
           $env:RUSTC_VERSION = (rustc --version).Trim()
           for ($run = 1; $run -le 3; $run++) {
             $output = "sms-runtime-benchmark-$run.csv"
@@ -91,8 +99,5 @@ jobs:
           path: |
             sms-runtime-benchmark-environment.txt
             sms-runtime-benchmark-*.csv
-            cargo-lock-generated.diff
-            Cargo.lock.generated
-            rustfmt-and-lock.patch
           if-no-files-found: error
           retention-days: 30
