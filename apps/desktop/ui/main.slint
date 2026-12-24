@@ -83,7 +83,6 @@ export component MainWindow inherits Window {
                 width: 100%;
                 selected-system: root.selected-system;
                 has-media: root.has-media;
-                session-ready: root.session-ready;
                 open-menu <=> root.active-menu;
                 command-requested(command) => { root.command-requested(command); }
             }
@@ -92,6 +91,7 @@ export component MainWindow inherits Window {
                 spacing: 10px;
                 vertical-stretch: 1;
 
+                // The game viewport is a child of this window, not a native popup.
                 VideoSurface {
                     horizontal-stretch: 1;
                     vertical-stretch: 1;
