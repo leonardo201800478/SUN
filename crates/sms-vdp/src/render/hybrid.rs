@@ -24,12 +24,20 @@ pub struct HybridScanlineStatus {
     pub sprites_on_line: u8,
 }
 
+/// Counters for the two supported materialization paths.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct HybridScanlineStats {
+    pub fast_path_pixels: u16,
+    pub catch_up_pixels: u16,
+}
+
 /// Errors from incremental scanline materialization.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HybridScanlineError {
     Render(VdpRenderError),
     PixelBoundaryOutOfRange { boundary: usize },
     PixelBoundaryRegressed { current: usize, requested: usize },
+    StatusUnavailableAfterMixedStateMutation,
 }
 
 impl fmt::Display for HybridScanlineError {
@@ -54,6 +62,8 @@ pub struct HybridScanlineState {
     sprite_indices: [u8; VDP_SCANLINE_WIDTH],
     cached_line: Option<VdpComposedScanline>,
     status: Option<HybridScanlineStatus>,
+    status_reliable: bool,
+    stats: HybridScanlineStats,
 }
 
 impl HybridScanlineState {
@@ -67,6 +77,8 @@ impl HybridScanlineState {
             sprite_indices: [u8::MAX; VDP_SCANLINE_WIDTH],
             cached_line: None,
             status: None,
+            status_reliable: true,
+            stats: HybridScanlineStats { fast_path_pixels: 0, catch_up_pixels: 0 },
         }
     }
 
@@ -95,9 +107,14 @@ impl HybridScanlineState {
         &self.sprite_indices
     }
 
-    /// Returns sprite status only after the entire scanline has been closed.
+    /// Returns sprite status only after a complete line rendered from one stable VDP state.
     pub const fn status(&self) -> Option<HybridScanlineStatus> {
         self.status
+    }
+
+    /// Pixels materialized by the one-shot path versus incremental catch-up.
+    pub const fn stats(&self) -> HybridScanlineStats {
+        self.stats
     }
 
     /// Invalidates the cached stable-state line after a VDP-visible mutation.
@@ -105,6 +122,12 @@ impl HybridScanlineState {
     /// The caller must first call `catch_up_to_pixel` at the mutation's
     /// externally established pixel boundary. This method never rewinds pixels.
     pub fn mark_vdp_state_changed(&mut self) {
+        if self.cursor != 0 {
+            // The current renderer reports line-wide COL/OVR, not span-local
+            // observations. A mixed-state line cannot safely publish either
+            // aggregate without inventing when a flag became visible.
+            self.status_reliable = false;
+        }
         self.cached_line = None;
         self.status = None;
     }
@@ -156,10 +179,16 @@ impl HybridScanlineState {
             .copy_from_slice(&line.backdrop[self.cursor..pixel_boundary]);
         self.sprite_indices[self.cursor..pixel_boundary]
             .copy_from_slice(&line.sprite_indices[self.cursor..pixel_boundary]);
+        let materialized = (pixel_boundary - self.cursor) as u16;
+        if self.cursor == 0 && pixel_boundary == VDP_SCANLINE_WIDTH {
+            self.stats.fast_path_pixels = self.stats.fast_path_pixels.saturating_add(materialized);
+        } else {
+            self.stats.catch_up_pixels = self.stats.catch_up_pixels.saturating_add(materialized);
+        }
         self.cursor = pixel_boundary;
         self.cached_line = Some(line.clone());
 
-        if self.is_complete() {
+        if self.is_complete() && self.status_reliable {
             self.status = Some(HybridScanlineStatus {
                 sprite_collision: line.sprite_collision,
                 sprite_overflow: line.sprite_overflow,
@@ -183,7 +212,11 @@ impl HybridScanlineState {
             latched_vertical_scroll,
             sprite_limit_mode,
             VDP_SCANLINE_WIDTH,
-        )
+        )?;
+        if self.is_complete() && !self.status_reliable {
+            return Err(HybridScanlineError::StatusUnavailableAfterMixedStateMutation);
+        }
+        Ok(())
     }
 }
 
@@ -296,6 +329,44 @@ mod tests {
 
         assert_eq!(&state.palette_indices()[..100], &prefix[..100]);
         assert!(state.palette_indices()[100..].iter().all(|value| *value == 23));
+    }
+
+    #[test]
+    fn one_shot_path_is_counted_separately_from_incremental_catch_up() {
+        let vdp = vdp(2);
+        let mut fast = HybridScanlineState::new(0);
+        fast.finish(&vdp, DisplayHeight::Lines192, 0, SpriteLimitMode::HardwareLimit)
+            .unwrap();
+        assert_eq!(fast.stats().fast_path_pixels, 256);
+        assert_eq!(fast.stats().catch_up_pixels, 0);
+
+        let mut incremental = HybridScanlineState::new(0);
+        incremental
+            .catch_up_to_pixel(&vdp, DisplayHeight::Lines192, 0, SpriteLimitMode::HardwareLimit, 96)
+            .unwrap();
+        incremental
+            .finish(&vdp, DisplayHeight::Lines192, 0, SpriteLimitMode::HardwareLimit)
+            .unwrap();
+        assert_eq!(incremental.stats().fast_path_pixels, 0);
+        assert_eq!(incremental.stats().catch_up_pixels, 256);
+    }
+
+    #[test]
+    fn mixed_state_line_does_not_publish_unresolved_line_wide_sprite_status() {
+        let before = vdp(1);
+        let after = vdp(7);
+        let mut state = HybridScanlineState::new(0);
+        state
+            .catch_up_to_pixel(&before, DisplayHeight::Lines192, 0, SpriteLimitMode::HardwareLimit, 80)
+            .unwrap();
+        state.mark_vdp_state_changed();
+        assert_eq!(
+            state.finish(&after, DisplayHeight::Lines192, 0, SpriteLimitMode::HardwareLimit),
+            Err(HybridScanlineError::StatusUnavailableAfterMixedStateMutation)
+        );
+        assert!(state.is_complete());
+        assert_eq!(state.materialized_pixels(), 256);
+        assert_eq!(state.status(), None);
     }
 
     #[test]

@@ -15,7 +15,7 @@ pub use frame_rgb::{
 use super::{DisplayHeight, SmsVdp, VRAM_ADDRESS_MASK, VdpMode4Selection, mode4_selection};
 
 mod hybrid;
-pub use hybrid::{HybridScanlineError, HybridScanlineState, HybridScanlineStatus};
+pub use hybrid::{HybridScanlineError, HybridScanlineState, HybridScanlineStats, HybridScanlineStatus};
 
 mod sprites;
 pub use sprites::{
