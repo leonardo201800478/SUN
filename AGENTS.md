@@ -46,6 +46,8 @@ Nenhum código de produção deve ignorar os contratos e gates aprovados. Consul
 
 ## Build e validação
 
+O workspace virtual usa `apps/desktop` como `default-member` para comandos locais sem seleção explícita de pacote. Isso evita compilar ferramentas e crates ainda não conectados ao executável em cada iteração. Os gates completos abaixo continuam usando `--workspace` e validam todos os membros ativos.
+
 Execute da raiz:
 
 ```powershell

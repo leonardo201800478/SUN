@@ -1,14 +1,6 @@
 name: SUN V2 SMS audio DSP
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened]
-    paths:
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "crates/sms-audio-dsp/**"
-      - "docs/audio/**"
-      - ".github/workflows/sun-v2-sms-audio-dsp.yml"
   workflow_dispatch:
 
 permissions:
