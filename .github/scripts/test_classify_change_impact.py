@@ -128,6 +128,7 @@ class ChangeImpactClassificationTests(unittest.TestCase):
         self.assertFalse(result["rust_workspace"])
         self.assertFalse(result["docs_only"])
         self.assertFalse(result["ci_only"])
+
     def test_legacy_changes_do_not_require_v2_workspace(self):
         result = classify_paths(["legacy/v1/source/native/sms_core/src/lib.rs"])
         self.assertFalse(result["rust_workspace"])
