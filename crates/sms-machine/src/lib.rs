@@ -270,6 +270,7 @@ pub struct SmsMachine {
     memory: SmsMemory,
     vdp: SmsVdp,
     psg: SmsPsg,
+    controller_port_3f: u8,
     active_instruction_id: Option<u64>,
     // Keep the exact WAIT observation until CHRONOS grants its sampling T-state.
     pending_wait_sample: Option<WaitSampleInput>,
@@ -334,6 +335,7 @@ impl SmsMachine {
             memory,
             vdp,
             psg,
+            controller_port_3f: 0xFF,
             active_instruction_id: None,
             pending_wait_sample: None,
             wait_sample_cursor: None,
@@ -1458,6 +1460,10 @@ impl SmsMachine {
     }
     pub const fn psg(&self) -> &SmsPsg {
         &self.psg
+    }
+    /// Current active-low controller input snapshot for port $3F.
+    pub const fn controller_port_3f(&self) -> u8 {
+        self.controller_port_3f
     }
 
     /// Render the current stable VDP state as a static SMS1 Mode 4 RGB8 frame.
