@@ -23,9 +23,10 @@ pub use sun_host_wasapi::{
 /// Error while converting or submitting committed PSG capture samples.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SmsAudioOutputError {
+    Output(OutputError),
+    OutputInfoUnavailable,
     InvalidCaptureCapacity,
     InvalidPcmCapacity,
-    OutputInfoUnavailable,
     CaptureBufferTooLarge {
         required: usize,
         provided: usize,
@@ -37,11 +38,6 @@ pub enum SmsAudioOutputError {
     },
     Pcm(PsgPcmPipelineError),
     Host(OutputError),
-    HostAfterPcm {
-        error: OutputError,
-        input_frames_consumed: usize,
-        pcm_frames_produced: usize,
-    },
 }
 
 impl core::fmt::Display for SmsAudioOutputError {
@@ -55,12 +51,9 @@ impl std::error::Error for SmsAudioOutputError {}
 /// Result of submitting one bounded capture block to the host queue.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SmsAudioOutputReport {
-    pub input_samples: usize,
-    pub pcm_frames: usize,
-    pub accepted_frames: usize,
-    pub dropped_frames: usize,
-    pub source_peak: f32,
-    pub source_rms: f32,
+    pub samples_written: usize,
+    pub pcm_report: sun_sms_audio_dsp::PsgPcmReport,
+    pub write_report: sun_host_wasapi::WriteReport,
 }
 
 /// Explicit host-side PSG-to-PCM pipeline backed by the negotiated WASAPI rate.
@@ -89,7 +82,7 @@ impl<const TAPS: usize, const PHASES: usize> SmsAudioOutput<TAPS, PHASES> {
         host_config: OutputConfig,
     ) -> Result<Self, SmsAudioOutputError> {
         validate_capacities(max_capture_frames, max_pcm_frames)?;
-        let sink = WasapiOutput::new(host_config).map_err(SmsAudioOutputError::Host)?;
+        let sink = WasapiOutput::new(host_config).map_err(SmsAudioOutputError::Output)?;
         Self::from_sink(
             sink,
             source_rate,
@@ -166,12 +159,17 @@ impl<const TAPS: usize, const PHASES: usize> SmsAudioOutput<TAPS, PHASES> {
         }
         if samples.is_empty() {
             return Ok(SmsAudioOutputReport {
-                input_samples: 0,
-                pcm_frames: 0,
-                accepted_frames: 0,
-                dropped_frames: 0,
-                source_peak: 0.0,
-                source_rms: 0.0,
+                samples_written: 0,
+                pcm_report: sun_sms_audio_dsp::PsgPcmReport {
+                    input_frames: 0,
+                    output_frames: 0,
+                    source_peak: 0.0,
+                    source_rms: 0.0,
+                },
+                write_report: sun_host_wasapi::WriteReport {
+                    accepted_frames: 0,
+                    dropped_frames: 0,
+                },
             });
         }
         if self.sink.status() != OutputStatus::Running {
@@ -200,19 +198,12 @@ impl<const TAPS: usize, const PHASES: usize> SmsAudioOutput<TAPS, PHASES> {
         let write = self
             .sink
             .try_write_mono(&self.pcm_scratch[..pcm_report.output_frames])
-            .map_err(|error| SmsAudioOutputError::HostAfterPcm {
-                error,
-                input_frames_consumed: pcm_report.input_frames,
-                pcm_frames_produced: pcm_report.output_frames,
-            })?;
+            .map_err(SmsAudioOutputError::Host)?;
 
         Ok(SmsAudioOutputReport {
-            input_samples: pcm_report.input_frames,
-            pcm_frames: pcm_report.output_frames,
-            accepted_frames: write.accepted_frames,
-            dropped_frames: write.dropped_frames,
-            source_peak: pcm_report.source_peak,
-            source_rms: pcm_report.source_rms,
+            samples_written: samples.len(),
+            pcm_report,
+            write_report: write,
         })
     }
 
