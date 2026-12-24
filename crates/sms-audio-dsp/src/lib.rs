@@ -1548,3 +1548,335 @@ mod sn76489_attenuation_tests {
         assert!(PsgChannelTransfer::from_sn76489_2db_attenuation(0.0, f32::INFINITY).is_err());
     }
 }
+
+
+/// Result of converting one caller-owned block of digital PSG snapshots to PCM.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PsgPcmReport {
+    pub input_frames: usize,
+    pub output_frames: usize,
+    pub source_peak: f32,
+    pub source_rms: f32,
+}
+
+/// Errors returned by the explicit digital-PSG-to-PCM pipeline.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PsgPcmPipelineError {
+    InvalidCapacity,
+    InputBufferTooLarge { required: usize, provided: usize },
+    OutputBufferTooSmall { required: usize, provided: usize },
+    AnalogStageRequiresIntegerOutputRate,
+    AnalogStageSampleRateMismatch { expected: u32, actual: u32 },
+    Transfer(MixError),
+    Resampler(ResamplerError),
+    AnalogStage(AnalogStageError),
+}
+
+impl fmt::Display for PsgPcmPipelineError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+
+impl std::error::Error for PsgPcmPipelineError {}
+
+/// Stateful, allocation-free bridge from committed digital PSG snapshots to PCM.
+///
+/// Every hardware-dependent or output-dependent choice is explicit: the source
+/// and destination rates, digital-to-mono transfer, FIR coefficient bank and
+/// optional post-resample conditioning stage. No SMS clock, board voltage,
+/// analog filter, sample rate or host pacing is inferred by this type.
+///
+/// The constructor allocates bounded scratch storage once. process_into does
+/// not allocate or lock. It preflights capacities and processes copies of the
+/// stateful resampler/filter before committing either state, so a conversion
+/// error leaves the pipeline's temporal DSP state unchanged.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PsgPcmPipeline<const TAPS: usize, const PHASES: usize> {
+    transfer: PsgOutputTransfer,
+    resampler: RationalFirResampler<TAPS, PHASES>,
+    analog_stage: Option<SmsAnalogStage>,
+    source_scratch: Vec<f32>,
+    resampled_scratch: Vec<f32>,
+    analog_scratch: Vec<f32>,
+}
+
+impl<const TAPS: usize, const PHASES: usize> PsgPcmPipeline<TAPS, PHASES> {
+    /// Creates a pipeline using only caller-supplied audio parameters.
+    ///
+    /// source_rate describes the rate of captured PSG digital snapshots; it
+    /// must be selected by an accepted profile/caller and is not derived from
+    /// CHRONOS timestamps. output_rate should normally be the rate negotiated
+    /// by the host endpoint. FIR coefficients and optional analog conditioning
+    /// are likewise caller-owned decisions.
+    pub fn new(
+        source_rate: RationalRate,
+        output_rate: RationalRate,
+        coefficients: [[f32; TAPS]; PHASES],
+        transfer: PsgOutputTransfer,
+        analog_stage: Option<AnalogStageConfig>,
+        max_input_frames: usize,
+        max_output_frames: usize,
+    ) -> Result<Self, PsgPcmPipelineError> {
+        if max_input_frames == 0 || max_output_frames == 0 {
+            return Err(PsgPcmPipelineError::InvalidCapacity);
+        }
+
+        let analog_stage = match analog_stage {
+            Some(config) => {
+                let expected = if output_rate.denominator() == 1 {
+                    u32::try_from(output_rate.numerator()).ok()
+                } else {
+                    None
+                }
+                .ok_or(PsgPcmPipelineError::AnalogStageRequiresIntegerOutputRate)?;
+                if config.sample_rate_hz() != expected {
+                    return Err(PsgPcmPipelineError::AnalogStageSampleRateMismatch {
+                        expected,
+                        actual: config.sample_rate_hz(),
+                    });
+                }
+                Some(SmsAnalogStage::new(config))
+            }
+            None => None,
+        };
+
+        let resampler = RationalFirResampler::new(source_rate, output_rate, coefficients)
+            .map_err(PsgPcmPipelineError::Resampler)?;
+
+        Ok(Self {
+            transfer,
+            resampler,
+            analog_stage,
+            source_scratch: vec![0.0; max_input_frames],
+            resampled_scratch: vec![0.0; max_output_frames],
+            analog_scratch: if analog_stage.is_some() {
+                vec![0.0; max_output_frames]
+            } else {
+                Vec::new()
+            },
+        })
+    }
+
+    /// Returns the maximum number of digital snapshots accepted per call.
+    pub fn max_input_frames(&self) -> usize {
+        self.source_scratch.len()
+    }
+
+    /// Returns the maximum number of PCM frames emitted per call.
+    pub fn max_output_frames(&self) -> usize {
+        self.resampled_scratch.len()
+    }
+
+    /// Converts digital snapshots into caller-owned PCM storage.
+    ///
+    /// The output slice may be larger than required; only the returned prefix
+    /// is written. On error, output and the pipeline's resampler/filter state
+    /// remain unchanged. This stage consumes samples in sequence order and
+    /// does not interpret CHRONOS timestamps or pace the host.
+    pub fn process_into(
+        &mut self,
+        input: &[PsgDigitalFrame],
+        output: &mut [f32],
+    ) -> Result<PsgPcmReport, PsgPcmPipelineError> {
+        if input.len() > self.source_scratch.len() {
+            return Err(PsgPcmPipelineError::InputBufferTooLarge {
+                required: input.len(),
+                provided: self.source_scratch.len(),
+            });
+        }
+
+        let required = self
+            .resampler
+            .required_output_frames(input.len())
+            .map_err(PsgPcmPipelineError::Resampler)?;
+        if required > self.resampled_scratch.len() {
+            return Err(PsgPcmPipelineError::OutputBufferTooSmall {
+                required,
+                provided: self.resampled_scratch.len(),
+            });
+        }
+        if output.len() < required {
+            return Err(PsgPcmPipelineError::OutputBufferTooSmall {
+                required,
+                provided: output.len(),
+            });
+        }
+
+        let adapter = adapt_psg_digital_into(
+            input,
+            self.transfer,
+            &mut self.source_scratch[..input.len()],
+        )
+        .map_err(PsgPcmPipelineError::Transfer)?;
+
+        let mut next_resampler = self.resampler;
+        let resampled = next_resampler
+            .process_into(
+                &self.source_scratch[..input.len()],
+                &mut self.resampled_scratch[..required],
+            )
+            .map_err(PsgPcmPipelineError::Resampler)?;
+
+        let mut next_analog_stage = self.analog_stage;
+        let final_samples = if let Some(stage) = &mut next_analog_stage {
+            stage
+                .process_into(
+                    &self.resampled_scratch[..resampled.output_frames],
+                    &mut self.analog_scratch[..resampled.output_frames],
+                )
+                .map_err(PsgPcmPipelineError::AnalogStage)?;
+            &self.analog_scratch[..resampled.output_frames]
+        } else {
+            &self.resampled_scratch[..resampled.output_frames]
+        };
+
+        // Commit state only after transfer, resampling and optional filtering
+        // have all completed successfully.
+        self.resampler = next_resampler;
+        self.analog_stage = next_analog_stage;
+        output[..final_samples.len()].copy_from_slice(final_samples);
+
+        Ok(PsgPcmReport {
+            input_frames: input.len(),
+            output_frames: resampled.output_frames,
+            source_peak: adapter.peak,
+            source_rms: adapter.rms,
+        })
+    }
+}
+
+#[cfg(test)]
+mod psg_pcm_pipeline_tests {
+    use super::{
+        AnalogStageConfig, MixError, PsgChannelTransfer, PsgDigitalFrame, PsgOutputTransfer,
+        PsgPcmPipeline, PsgPcmPipelineError, RationalRate,
+    };
+
+    fn transfer() -> PsgOutputTransfer {
+        let channel = PsgChannelTransfer::new([0.0; 16], [0.25; 16]).unwrap();
+        PsgOutputTransfer::new([channel; 4])
+    }
+
+    fn frames() -> [PsgDigitalFrame; 6] {
+        [
+            PsgDigitalFrame {
+                channel_logic_levels: [true; 4],
+                attenuation: [0; 4],
+            },
+            PsgDigitalFrame {
+                channel_logic_levels: [true, false, true, false],
+                attenuation: [0; 4],
+            },
+            PsgDigitalFrame {
+                channel_logic_levels: [false; 4],
+                attenuation: [0; 4],
+            },
+            PsgDigitalFrame {
+                channel_logic_levels: [true; 4],
+                attenuation: [1; 4],
+            },
+            PsgDigitalFrame {
+                channel_logic_levels: [true; 4],
+                attenuation: [15; 4],
+            },
+            PsgDigitalFrame {
+                channel_logic_levels: [false, true, false, true],
+                attenuation: [0; 4],
+            },
+        ]
+    }
+
+    fn pipeline() -> PsgPcmPipeline<2, 2> {
+        PsgPcmPipeline::new(
+            RationalRate::new(3, 1).unwrap(),
+            RationalRate::new(2, 1).unwrap(),
+            [[1.0, 0.0], [0.5, 0.5]],
+            transfer(),
+            None,
+            6,
+            8,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn digital_to_pcm_pipeline_is_chunk_invariant() {
+        let input = frames();
+        let mut whole = pipeline();
+        let mut chunked = pipeline();
+        let mut whole_output = [0.0; 8];
+        let mut chunked_output = [0.0; 8];
+
+        let whole_report = whole.process_into(&input, &mut whole_output).unwrap();
+        let first = chunked
+            .process_into(&input[..2], &mut chunked_output)
+            .unwrap();
+        let second = chunked
+            .process_into(&input[2..], &mut chunked_output[first.output_frames..])
+            .unwrap();
+
+        assert_eq!(whole_report.output_frames, first.output_frames + second.output_frames);
+        assert_eq!(
+            &chunked_output[..whole_report.output_frames],
+            &whole_output[..whole_report.output_frames]
+        );
+        assert_eq!(chunked, whole);
+    }
+
+    #[test]
+    fn invalid_digital_input_does_not_advance_pipeline_state_or_output() {
+        let mut pipeline = pipeline();
+        let before = pipeline.clone();
+        let invalid = [PsgDigitalFrame {
+            channel_logic_levels: [true; 4],
+            attenuation: [0, 1, 2, 16],
+        }];
+        let mut output = [9.0; 8];
+
+        assert_eq!(
+            pipeline.process_into(&invalid, &mut output),
+            Err(PsgPcmPipelineError::Transfer(MixError::InvalidAttenuation {
+                channel: 3,
+                value: 16,
+            }))
+        );
+        assert_eq!(pipeline, before);
+        assert_eq!(output, [9.0; 8]);
+    }
+
+    #[test]
+    fn insufficient_output_capacity_does_not_advance_pipeline_state() {
+        let mut pipeline = pipeline();
+        let before = pipeline.clone();
+        let input = frames();
+        let mut output = [9.0; 1];
+
+        assert!(matches!(
+            pipeline.process_into(&input, &mut output),
+            Err(PsgPcmPipelineError::OutputBufferTooSmall { .. })
+        ));
+        assert_eq!(pipeline, before);
+        assert_eq!(output, [9.0]);
+    }
+
+    #[test]
+    fn optional_analog_stage_requires_the_exact_output_sample_rate() {
+        let config = AnalogStageConfig::new(48_000, Some(20.0), None, None).unwrap();
+        assert!(matches!(
+            PsgPcmPipeline::<1, 1>::new(
+                RationalRate::new(3_579_545, 16).unwrap(),
+                RationalRate::new(44_100, 1).unwrap(),
+                [[1.0]],
+                transfer(),
+                Some(config),
+                16,
+                64,
+            ),
+            Err(PsgPcmPipelineError::AnalogStageSampleRateMismatch {
+                expected: 44_100,
+                actual: 48_000,
+            })
+        ));
+    }
+}
