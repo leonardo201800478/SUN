@@ -6,12 +6,13 @@
 //! synthetic strictly increasing timeline. It verifies ordering and composition only; it does
 //! not assert line cadence, raster timing, a VDP clock ratio, or gameplay.
 
+use sun_bus_core::WaitSource;
 use sun_chronos_coordinator::TemporalIdentity;
 use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
 use sun_device_contracts::{DeviceIdentity, DeviceRevision, ProfileIdentity};
 use sun_sms_machine::{
     DeviceModelIdentity, SmsMachine, SmsMachineContextAuthority, SmsVdpLineBoundary,
-    SmsVdpRasterCursor,
+    SmsVdpRasterCursor, WaitSampleInput,
 };
 use sun_sms_memory::{Cartridge, MemoryControl, SYSTEM_RAM_BYTES, SmsMemory};
 use sun_sms_psg::{
@@ -24,7 +25,7 @@ use sun_sms_runtime::{
 use sun_sms_vdp::{
     CRAM_BYTES, DisplayHeight, SmsVdp, SmsVdpInitialState, VRAM_BYTES, VdpRegion,
 };
-use sun_z80_core::Z80Registers;
+use sun_z80_core::{Z80Action, Z80Registers};
 
 fn synthetic_machine() -> SmsMachine {
     let mut authority = SmsMachineContextAuthority::new(9).unwrap();
@@ -114,7 +115,21 @@ fn runtime_dispatches_renders_and_assembles_exactly_192_ordered_active_lines() {
                 at,
                 8,
                 0,
-                |_| None,
+                |action| match action {
+                    Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    }),
+                    Z80Action::MemoryRead(pins) if pins.wait_sample => Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    }),
+                    Z80Action::MemoryWrite(pins) if pins.wait_sample => Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    }),
+                    _ => None,
+                },
             )
             .unwrap();
 
