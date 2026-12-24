@@ -6148,76 +6148,83 @@ mod tests {
             panic!("expected N02 I/O T1");
         };
         assert_eq!(t1.phase, sun_z80_core::IoCyclePhase::T1);
-        let first_attempt = machine
-            .step_sms_tstate(AdvanceConstraints::new(MachineTime::from_ticks(100)), None)
-            .unwrap();
-        if t1.wait_sample {
-            assert_eq!(
-                first_attempt,
-                MachineStepOutcome::BlockUnresolved {
-                    reason: MachineStepBlockReason::WaitObservationMissing,
-                }
-            );
-            assert_eq!(machine.current_time(), MachineTime::from_ticks(8));
-            assert_eq!(machine.psg().input_divider_phase(), 12);
-            assert!(machine.pending_io_write_authorization.is_some());
-            assert!(matches!(
-                machine.bridge().cpu().next_action().unwrap(),
-                Z80Action::IoWrite(pins)
-                    if pins.phase == sun_z80_core::IoCyclePhase::T1
-                        && pins.transaction_id == t1.transaction_id
-            ));
-            assert!(matches!(
-                machine
-                    .step_sms_tstate(
-                        AdvanceConstraints::new(MachineTime::from_ticks(100)),
-                        Some(WaitSampleInput {
-                            source: WaitSource::Fixture,
-                            asserted: false
-                        }),
-                    )
-                    .unwrap(),
-                MachineStepOutcome::TStateCompleted {
-                    action: Z80Action::IoWrite(_),
-                    ..
-                }
-            ));
-        } else {
-            assert!(matches!(
-                first_attempt,
-                MachineStepOutcome::TStateCompleted {
-                    action: Z80Action::IoWrite(_),
-                    ..
-                }
-            ));
-        }
+        assert!(!t1.wait_sample);
+        assert!(matches!(
+            machine
+                .step_sms_tstate(
+                    AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                    None,
+                )
+                .unwrap(),
+            MachineStepOutcome::TStateCompleted {
+                action: Z80Action::IoWrite(_),
+                ..
+            }
+        ));
         assert_eq!(machine.psg().input_divider_phase(), 13);
 
-        for expected_phase in [
-            sun_z80_core::IoCyclePhase::T2,
-            sun_z80_core::IoCyclePhase::TwAutomatic,
-        ] {
-            let Z80Action::IoWrite(pins) = machine.bridge().cpu().next_action().unwrap() else {
-                panic!("expected I/O phase {expected_phase:?}");
-            };
-            assert_eq!(pins.phase, expected_phase);
-            let wait_input = pins.wait_sample.then_some(WaitSampleInput {
-                source: WaitSource::Fixture,
-                asserted: false,
-            });
-            assert!(matches!(
-                machine
-                    .step_sms_tstate(
-                        AdvanceConstraints::new(MachineTime::from_ticks(100)),
-                        wait_input,
-                    )
-                    .unwrap(),
-                MachineStepOutcome::TStateCompleted {
-                    action: Z80Action::IoWrite(_),
-                    ..
-                }
-            ));
-        }
+        let Z80Action::IoWrite(t2) = machine.bridge().cpu().next_action().unwrap() else {
+            panic!("expected N02 I/O T2");
+        };
+        assert_eq!(t2.phase, sun_z80_core::IoCyclePhase::T2);
+        assert!(t2.wait_sample);
+        let before_wait_time = machine.current_time();
+        assert_eq!(
+            machine
+                .step_sms_tstate(
+                    AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                    None,
+                )
+                .unwrap(),
+            MachineStepOutcome::BlockUnresolved {
+                reason: MachineStepBlockReason::WaitObservationMissing,
+            }
+        );
+        assert_eq!(machine.current_time(), before_wait_time);
+        assert_eq!(machine.psg().input_divider_phase(), 13);
+        assert!(machine.pending_io_write_authorization.is_some());
+        assert!(matches!(
+            machine.bridge().cpu().next_action().unwrap(),
+            Z80Action::IoWrite(pins)
+                if pins.phase == sun_z80_core::IoCyclePhase::T2
+                    && pins.transaction_id == t2.transaction_id
+        ));
+        assert!(matches!(
+            machine
+                .step_sms_tstate(
+                    AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                    Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false
+                    }),
+                )
+                .unwrap(),
+            MachineStepOutcome::TStateCompleted {
+                action: Z80Action::IoWrite(_),
+                ..
+            }
+        ));
+
+        let Z80Action::IoWrite(tw) = machine.bridge().cpu().next_action().unwrap() else {
+            panic!("expected N02 automatic WAIT phase");
+        };
+        assert_eq!(tw.phase, sun_z80_core::IoCyclePhase::TwAutomatic);
+        let wait_input = tw.wait_sample.then_some(WaitSampleInput {
+            source: WaitSource::Fixture,
+            asserted: false,
+        });
+        assert!(matches!(
+            machine
+                .step_sms_tstate(
+                    AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                    wait_input,
+                )
+                .unwrap(),
+            MachineStepOutcome::TStateCompleted {
+                action: Z80Action::IoWrite(_),
+                ..
+            }
+        ));
         assert_eq!(machine.psg().input_divider_phase(), 15);
         assert_eq!(machine.psg().latched_register(), 0);
 
