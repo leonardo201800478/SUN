@@ -69,7 +69,7 @@ pub fn format_scan_report(entries: &[SmsFirmwareScanEntry]) -> String {
 
     let catalog = SmsFirmwareCatalog::sms_default();
     for entry in entries {
-        match entry.status {
+        match &entry.status {
             SmsFirmwareScanStatus::Identified => identified += 1,
             SmsFirmwareScanStatus::DuplicateHash => duplicates += 1,
             SmsFirmwareScanStatus::UnknownContent => unknown += 1,
