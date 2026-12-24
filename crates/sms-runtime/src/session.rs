@@ -6,16 +6,52 @@
 
 use core::fmt;
 
-use sun_chronos_time::ClockDomain;
-use sun_sms_machine::{SmsMachine, SmsMachineContext, SmsVdpRasterCursor, VdpRasterDispatchError};
+use sun_chronos_coordinator::TemporalIdentity;
+use sun_chronos_time::{ClockDomain, ClockError, ClockRatio, MachineTime};
+use sun_device_contracts::{DeviceIdentity, DeviceRevision};
+use sun_sms_firmware::{
+    FirmwareImage, SmsFirmwareCatalogEntry, SmsFirmwareMapping, SmsFirmwareModel,
+};
+use sun_sms_machine::{
+    DeviceModelIdentity, SMS1_NTSC_JAPAN, SmsMachine, SmsMachineContext,
+    SmsMachineContextAuthority, SmsSoftwareProfile, SmsVdpRasterCursor, VdpRasterDispatchError,
+};
 use sun_sms_memory::{
-    Cartridge, CartridgeError, MemoryControl, SYSTEM_RAM_BYTES, SegaMapperRevision, SmsMemory,
+    BIOS_POWER_ON_CONTROL, BiosMappingKind, BiosRom, Cartridge, CartridgeError,
+    FirmwareMappingError, MemoryControl, SYSTEM_RAM_BYTES, SegaMapperRevision, SmsMemory,
 };
 use sun_sms_psg::{PsgError, SmsPsg, SmsPsgSnapshotV1};
 use sun_sms_vdp::{SmsVdp, SmsVdpInitialState, VdpError};
 use sun_z80_core::{Z80ArchitecturalState, Z80Registers};
 
+pub const SMS1_NTSC_TICKS_PER_TSTATE: u128 = 3;
+pub const SMS1_NTSC_TICKS_PER_PIXEL: u128 = 2;
+pub const SMS1_NTSC_TSTATES_PER_LINE: u128 = 228;
+pub const SMS1_NTSC_PIXELS_PER_LINE: u128 = 342;
+pub const SMS1_NTSC_TICKS_PER_LINE: u128 = 684;
+pub const SMS1_NTSC_LINES_PER_FRAME: u128 = 262;
+pub const SMS1_NTSC_TSTATES_PER_FRAME: u64 = 59_736;
+pub const SMS1_NTSC_TICKS_PER_FRAME: u128 = 179_208;
+
 use crate::{SmsRuntime, SmsRuntimeMedia};
+
+/// Explicit firmware policy for one SMS software-compatibility session.
+#[derive(Debug, Default)]
+pub enum SmsRuntimeBootMode {
+    /// Start a cartridge through the explicit compatibility firmware-bypass state.
+    /// This is a software-compatibility profile, not a claim about Mark III power-on.
+    #[default]
+    ExplicitCompatibilityFirmwareBypass,
+    /// Backward-compatible spelling for the explicit compatibility bypass.
+    DirectCartridge,
+    /// Map a previously content-validated Master System firmware image.
+    WithBios(FirmwareImage),
+    /// Map a catalog-identified BIOS using its explicit mapping contract.
+    WithCatalogBios {
+        entry: SmsFirmwareCatalogEntry,
+        image: FirmwareImage,
+    },
+}
 
 /// Explicit cartridge mapping selected by the session owner.
 ///
@@ -63,6 +99,13 @@ pub enum SmsRuntimeSessionError {
     Vdp(VdpError),
     Psg(PsgError),
     Raster(VdpRasterDispatchError),
+    Clock(ClockError),
+    Context(sun_sms_machine::ContextError),
+    UnsupportedSoftwareProfile(&'static str),
+    FirmwareModelMismatch(SmsFirmwareModel),
+    FirmwareMapping(FirmwareMappingError),
+    FirmwareBuild(BiosBuildError),
+    MissingCartridge,
 }
 
 impl fmt::Display for SmsRuntimeSessionError {
@@ -78,11 +121,254 @@ impl std::error::Error for SmsRuntimeSessionError {
             Self::Vdp(error) => Some(error),
             Self::Psg(error) => Some(error),
             Self::Raster(error) => Some(error),
+            Self::Clock(error) => Some(error),
+            Self::Context(error) => Some(error),
+            Self::FirmwareMapping(error) => Some(error),
+            Self::FirmwareBuild(error) => Some(error),
+            Self::MissingCartridge => None,
+            Self::UnsupportedSoftwareProfile(_) | Self::FirmwareModelMismatch(_) => None,
         }
     }
 }
 
+/// Convert an already validated catalogue image into its complete BIOS/OS-ROM mapping.
+///
+/// The BIOS remains one immutable image; internal games are never split into cartridges.
+pub fn build_bios_rom(
+    entry: &SmsFirmwareCatalogEntry,
+    image: FirmwareImage,
+) -> Result<BiosRom, BiosBuildError> {
+    if image.descriptor() != &entry.descriptor {
+        return Err(BiosBuildError::DescriptorMismatch(entry.descriptor.id()));
+    }
+    let mapping = match entry.mapping {
+        SmsFirmwareMapping::ConventionalBios8KiB => BiosMappingKind::Linear8KiB,
+        SmsFirmwareMapping::InternalRomSlot2 | SmsFirmwareMapping::InternalRomSlots1And2 => {
+            BiosMappingKind::SegaInternal {
+                initial_banks: [0, 1, 2],
+                initial_control: 0,
+                revision: SegaMapperRevision::Standard,
+            }
+        }
+        SmsFirmwareMapping::Unresolved => {
+            return Err(BiosBuildError::MappingUnresolved(entry.descriptor.id()));
+        }
+    };
+    BiosRom::new(image.into_bytes(), mapping).map_err(BiosBuildError::InvalidImage)
+}
+
+#[derive(Debug)]
+pub enum BiosBuildError {
+    MappingUnresolved(&'static str),
+    DescriptorMismatch(&'static str),
+    InvalidImage(CartridgeError),
+}
+impl fmt::Display for BiosBuildError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+impl std::error::Error for BiosBuildError {}
+
 impl SmsRuntime {
+    /// Compose the first supported SMS session using the default direct-cartridge path.
+    ///
+    /// The profile is explicit and must be exactly SMS1_NTSC_JAPAN. The owner ID
+    /// is supplied by the session owner and must be unique for the active runtime
+    /// lineage. All compatibility reset values are deterministic software-model
+    /// choices; they are not claims about universal physical power-on state.
+    pub fn from_media_for_profile(
+        media: SmsRuntimeMedia,
+        profile: SmsSoftwareProfile,
+        z80_owner: u64,
+    ) -> Result<Self, SmsRuntimeSessionError> {
+        Self::from_optional_media_for_profile_with_boot_mode(
+            Some(media),
+            profile,
+            z80_owner,
+            SmsRuntimeBootMode::ExplicitCompatibilityFirmwareBypass,
+        )
+    }
+
+    /// Compose an SMS1 profile session with an explicit firmware policy.
+    ///
+    /// ExplicitCompatibilityFirmwareBypass is the default. It initializes the
+    /// compatibility stack, memory-control mirror and input latch. WithBios accepts
+    /// only an already validated conventional 8 KiB Master System image.
+    pub fn from_media_for_profile_with_boot_mode(
+        media: SmsRuntimeMedia,
+        profile: SmsSoftwareProfile,
+        z80_owner: u64,
+        boot_mode: SmsRuntimeBootMode,
+    ) -> Result<Self, SmsRuntimeSessionError> {
+        Self::from_optional_media_for_profile_with_boot_mode(
+            Some(media),
+            profile,
+            z80_owner,
+            boot_mode,
+        )
+    }
+
+    /// Compose a BIOS session with an optional external cartridge.
+    /// None models an empty cartridge slot; it does not extract or synthesize
+    /// any built-in firmware game.
+    pub fn from_optional_media_for_profile_with_boot_mode(
+        media: Option<SmsRuntimeMedia>,
+        profile: SmsSoftwareProfile,
+        z80_owner: u64,
+        boot_mode: SmsRuntimeBootMode,
+    ) -> Result<Self, SmsRuntimeSessionError> {
+        if profile != SMS1_NTSC_JAPAN {
+            return Err(SmsRuntimeSessionError::UnsupportedSoftwareProfile(
+                profile.id(),
+            ));
+        }
+
+        let profile_identity = profile.profile_identity().ok_or(
+            SmsRuntimeSessionError::UnsupportedSoftwareProfile(profile.id()),
+        )?;
+        let device_model = DeviceModelIdentity::new(
+            profile.id(),
+            profile.revision(),
+            profile.contract_revision(),
+        )
+        .map_err(SmsRuntimeSessionError::Context)?;
+        let hardware =
+            DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
+                .ok_or(SmsRuntimeSessionError::UnsupportedSoftwareProfile(
+                    profile.id(),
+                ))?;
+        let mut authority =
+            SmsMachineContextAuthority::new(z80_owner).map_err(SmsRuntimeSessionError::Context)?;
+        let context = authority
+            .next_context(profile_identity, device_model, hardware)
+            .map_err(SmsRuntimeSessionError::Context)?;
+
+        // ClockRatio is local Z80 T-states per common CHRONOS tick.
+        // 1/3 therefore makes every Z80 T-state exactly three integer ticks.
+        let clock = ClockDomain::new(
+            ClockRatio::new(1, SMS1_NTSC_TICKS_PER_TSTATE as u64)
+                .map_err(SmsRuntimeSessionError::Clock)?,
+            MachineTime::ZERO,
+        );
+        let raster_cursor = SmsVdpRasterCursor::new(
+            TemporalIdentity {
+                owner: z80_owner,
+                id: 1,
+                generation: 1,
+            },
+            profile.video_region(),
+            profile.display_height(),
+            0,
+            0,
+        )
+        .map_err(SmsRuntimeSessionError::Raster)?;
+
+        let cartridge = media
+            .map(|media| {
+                Cartridge::new_sega_image(
+                    media.into_image(),
+                    [0, 1, 2],
+                    0,
+                    SegaMapperRevision::Standard,
+                )
+                .map_err(SmsRuntimeSessionError::Cartridge)
+            })
+            .transpose()?;
+        let mut initial_system_ram = [0; SYSTEM_RAM_BYTES];
+        let mut z80_registers = Z80Registers::default();
+        let (bios, memory_control) = match boot_mode {
+            SmsRuntimeBootMode::ExplicitCompatibilityFirmwareBypass
+            | SmsRuntimeBootMode::DirectCartridge => {
+                if cartridge.is_none() {
+                    return Err(SmsRuntimeSessionError::MissingCartridge);
+                }
+                // OBSERVATION: compatibility bypass state for SMS1 software.
+                // This is not a universal physical power-on/reset claim.
+                z80_registers.sp = 0xDFF0;
+                initial_system_ram[0] = 0xAB; // $C000 mirrors the $3E latch.
+                (None, MemoryControl::from_port_value(0xAB))
+            }
+            SmsRuntimeBootMode::WithBios(firmware) => {
+                let model = firmware.descriptor().model();
+                if model != SmsFirmwareModel::MasterSystem {
+                    return Err(SmsRuntimeSessionError::FirmwareModelMismatch(model));
+                }
+                let bios = BiosRom::new(firmware.into_bytes(), BiosMappingKind::Linear8KiB)
+                    .map_err(|error| {
+                        SmsRuntimeSessionError::FirmwareBuild(BiosBuildError::InvalidImage(error))
+                    })?;
+                (
+                    Some(bios),
+                    MemoryControl::from_port_value(BIOS_POWER_ON_CONTROL),
+                )
+            }
+            SmsRuntimeBootMode::WithCatalogBios { entry, image } => {
+                let model = image.descriptor().model();
+                if model != SmsFirmwareModel::MasterSystem {
+                    return Err(SmsRuntimeSessionError::FirmwareModelMismatch(model));
+                }
+                let entry_model = entry.descriptor.model();
+                if entry_model != SmsFirmwareModel::MasterSystem {
+                    return Err(SmsRuntimeSessionError::FirmwareModelMismatch(entry_model));
+                }
+                let bios =
+                    build_bios_rom(&entry, image).map_err(SmsRuntimeSessionError::FirmwareBuild)?;
+                (
+                    Some(bios),
+                    MemoryControl::from_port_value(BIOS_POWER_ON_CONTROL),
+                )
+            }
+        };
+        let memory =
+            SmsMemory::with_bios_and_cartridge(bios, cartridge, memory_control, initial_system_ram);
+
+        let vdp = SmsVdp::new(SmsVdpInitialState {
+            part_number: sun_sms_vdp::VdpPartNumber::Sms3155124,
+            registers: [0; sun_sms_vdp::REGISTER_COUNT],
+            vram: Box::new([0; sun_sms_vdp::VRAM_BYTES]),
+            cram: [0; sun_sms_vdp::CRAM_BYTES],
+            address: 0,
+            code: 0,
+            read_buffer: 0,
+            control_pending: false,
+            first_control_byte: 0,
+            frame_interrupt_pending: false,
+            line_interrupt_pending: false,
+            sprite_overflow: false,
+            sprite_collision: false,
+            line_counter: 0,
+        })
+        .map_err(SmsRuntimeSessionError::Vdp)?;
+        let psg = SmsPsg::new(SmsPsgSnapshotV1 {
+            tone_periods: [1; 3],
+            attenuation: [15; 4],
+            noise_control: 0,
+            latched_register: 0,
+            input_divider_phase: 0,
+            tone_counters: [1; 3],
+            tone_outputs: [false; 3],
+            noise_counter: 1,
+            noise_counter_output: false,
+            lfsr: 0x8000,
+            noise_clock_model: sun_sms_psg::NoiseClockModel::SmsPowerCounterObservation,
+            tone_counter_write_policy: sun_sms_psg::ToneCounterWritePolicy::PreserveCurrentCounter,
+            noise_divider_write_policy: sun_sms_psg::NoiseDividerWritePolicy::PreserveCurrentPhase,
+            tone2_noise_clock_policy: sun_sms_psg::Tone2NoiseClockPolicy::BlockUnresolved,
+        })
+        .map_err(SmsRuntimeSessionError::Psg)?;
+        let machine = SmsMachine::new_with_architectural_state(
+            context,
+            clock,
+            z80_registers,
+            Z80ArchitecturalState::default(),
+            memory,
+            vdp,
+            psg,
+        );
+        Self::new(machine, raster_cursor).map_err(SmsRuntimeSessionError::Raster)
+    }
+
     /// Consume loaded media and compose memory, machine and runtime from explicit state.
     ///
     /// This is a composition constructor, not a boot/reset routine. It does not
@@ -135,7 +421,10 @@ impl SmsRuntime {
 
 #[cfg(test)]
 mod tests {
-    use super::{SmsCartridgeMapping, SmsRuntimeSessionConfig, SmsRuntimeSessionError};
+    use super::{
+        SMS1_NTSC_JAPAN, SmsCartridgeMapping, SmsRuntimeBootMode, SmsRuntimeSessionConfig,
+        SmsRuntimeSessionError,
+    };
     use crate::{SmsRuntime, SmsRuntimeMedia};
     use sun_chronos_coordinator::TemporalIdentity;
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
@@ -183,7 +472,7 @@ mod tests {
             z80_registers: Z80Registers::default(),
             z80_architectural_state: Z80ArchitecturalState::synthetic_zeroed(),
             cartridge_mapping,
-            memory_control: MemoryControl::from_port_value(0),
+            memory_control: MemoryControl::from_port_value(0xAB),
             initial_system_ram: [0; SYSTEM_RAM_BYTES],
             vdp_initial_state: SmsVdpInitialState {
                 part_number: VdpPartNumber::Sms3155124,
@@ -365,6 +654,422 @@ mod tests {
         assert_eq!(
             one_shot.machine().psg().snapshot(),
             partitioned.machine().psg().snapshot()
+        );
+    }
+    #[test]
+    fn sms1_profile_builder_uses_explicit_compatibility_bypass_defaults() {
+        use sun_sms_machine::SMS1_NTSC_JAPAN;
+        use sun_sms_memory::{BusRead, MapperKind};
+
+        let media =
+            SmsRuntimeMedia::from_bytes("profile-defaults.sms", vec![0x00; 0x1_0000]).unwrap();
+        let runtime = SmsRuntime::from_media_for_profile(media, SMS1_NTSC_JAPAN, 77).unwrap();
+
+        assert_eq!(runtime.current_time(), MachineTime::ZERO);
+        assert_eq!(
+            runtime.machine().context().profile().id(),
+            "sms1-ntsc-japan"
+        );
+        assert_eq!(runtime.machine().bridge().clock().ratio().numerator(), 1);
+        assert_eq!(runtime.machine().bridge().clock().ratio().denominator(), 3);
+        assert_eq!(
+            runtime.machine().memory().memory_control().port_value(),
+            0xAB
+        );
+        assert_eq!(
+            runtime.machine().memory().cartridge().mapper_kind(),
+            MapperKind::Sega
+        );
+        assert_eq!(runtime.machine().memory().cartridge().sega_bank(0), Some(0));
+        assert_eq!(runtime.machine().memory().cartridge().sega_bank(1), Some(1));
+        assert_eq!(runtime.machine().memory().cartridge().sega_bank(2), Some(2));
+        assert_eq!(
+            runtime.machine().memory().cartridge().sega_control(),
+            Some(0)
+        );
+        assert_eq!(runtime.machine().memory().firmware_len(), None);
+        assert_eq!(runtime.machine().controller_port_3f(), 0xFF);
+        assert_eq!(runtime.machine().bridge().cpu().registers().sp, 0xDFF0);
+        assert_eq!(
+            runtime.machine().memory().read(0xC000),
+            BusRead::Driven(0xAB)
+        );
+        assert_eq!(
+            runtime.machine().memory().read(0x0000),
+            BusRead::Driven(0x00)
+        );
+        assert_eq!(
+            runtime.machine().bridge().cpu().registers(),
+            Z80Registers {
+                sp: 0xDFF0,
+                ..Z80Registers::default()
+            }
+        );
+    }
+
+    #[test]
+    fn sms1_profile_executes_exactly_one_ntsc_frame_and_is_partition_invariant() {
+        use sun_bus_core::WaitSource;
+        use sun_chronos_coordinator::AdvanceConstraints;
+        use sun_sms_machine::SMS1_NTSC_JAPAN;
+        use sun_sms_machine::WaitSampleInput;
+
+        let rom = vec![0x00; 0x1_0000];
+        let one_shot_media = SmsRuntimeMedia::from_bytes("one-frame.sms", rom.clone()).unwrap();
+        let partitioned_media = SmsRuntimeMedia::from_bytes("one-frame.sms", rom).unwrap();
+        let mut one_shot =
+            SmsRuntime::from_media_for_profile(one_shot_media, SMS1_NTSC_JAPAN, 78).unwrap();
+        let mut partitioned =
+            SmsRuntime::from_media_for_profile(partitioned_media, SMS1_NTSC_JAPAN, 78).unwrap();
+
+        let one_shot_report = one_shot
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(super::SMS1_NTSC_TICKS_PER_FRAME)),
+                super::SMS1_NTSC_TSTATES_PER_FRAME,
+                |_| {
+                    Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    })
+                },
+            )
+            .unwrap();
+
+        let first_partition = partitioned
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(90_000)),
+                30_000,
+                |_| {
+                    Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    })
+                },
+            )
+            .unwrap();
+        let second_partition = partitioned
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(super::SMS1_NTSC_TICKS_PER_FRAME)),
+                super::SMS1_NTSC_TSTATES_PER_FRAME - 30_000,
+                |_| {
+                    Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    })
+                },
+            )
+            .unwrap();
+
+        assert_eq!(
+            one_shot_report.tstates_completed,
+            super::SMS1_NTSC_TSTATES_PER_FRAME
+        );
+        assert_eq!(
+            one_shot_report.end_time,
+            MachineTime::from_ticks(super::SMS1_NTSC_TICKS_PER_FRAME)
+        );
+        assert_eq!(
+            first_partition.tstates_completed + second_partition.tstates_completed,
+            super::SMS1_NTSC_TSTATES_PER_FRAME
+        );
+        assert_eq!(
+            second_partition.end_time,
+            MachineTime::from_ticks(super::SMS1_NTSC_TICKS_PER_FRAME)
+        );
+        assert_eq!(
+            one_shot.machine().bridge().clock().total_cycles(),
+            u128::from(super::SMS1_NTSC_TSTATES_PER_FRAME)
+        );
+        assert_eq!(
+            one_shot.machine().bridge().cpu().snapshot(),
+            partitioned.machine().bridge().cpu().snapshot()
+        );
+        assert_eq!(
+            one_shot.machine().bridge().adapter().snapshot(),
+            partitioned.machine().bridge().adapter().snapshot()
+        );
+        assert_eq!(
+            one_shot.machine().psg().snapshot(),
+            partitioned.machine().psg().snapshot()
+        );
+    }
+
+    #[test]
+    fn explicit_with_bios_maps_validated_firmware_without_embedding_rom_bytes() {
+        use sun_sms_firmware::{
+            BuiltInContent, FirmwareDescriptor, FirmwareImage, FirmwareMarket, SmsFirmwareModel,
+        };
+        use sun_sms_machine::SMS1_NTSC_JAPAN;
+        use sun_sms_memory::BusRead;
+
+        const BIOS_SHA256: [u8; 32] = [
+            0xb9, 0xc2, 0xaa, 0x1a, 0x13, 0x9f, 0x44, 0xe7, 0x26, 0x6d, 0xab, 0xbe, 0xda, 0x89,
+            0x73, 0x13, 0x94, 0xfd, 0x67, 0x0b, 0xe1, 0xfc, 0x27, 0x38, 0xe8, 0xb4, 0xb7, 0xb6,
+            0x56, 0xdb, 0x4e, 0x64,
+        ];
+        let descriptor = FirmwareDescriptor::new(
+            "synthetic-sms-bios",
+            SmsFirmwareModel::MasterSystem,
+            FirmwareMarket::Japan,
+            "synthetic-test",
+            BuiltInContent::Unknown,
+            0x2000,
+            BIOS_SHA256,
+            "unit-test vector",
+        )
+        .unwrap();
+        let mut bios_bytes = vec![0; 0x2000];
+        bios_bytes[..3].copy_from_slice(b"abc");
+        let firmware = FirmwareImage::from_bytes(bios_bytes, descriptor).unwrap();
+        let media = SmsRuntimeMedia::from_bytes("with-bios.sms", vec![0x11; 0x8000]).unwrap();
+        let runtime = SmsRuntime::from_media_for_profile_with_boot_mode(
+            media,
+            SMS1_NTSC_JAPAN,
+            80,
+            super::SmsRuntimeBootMode::WithBios(firmware),
+        )
+        .unwrap();
+
+        assert_eq!(runtime.machine().memory().firmware_len(), Some(0x2000));
+        assert_eq!(
+            runtime.machine().memory().read(0x0000),
+            BusRead::Driven(b'a')
+        );
+        assert_eq!(
+            runtime.machine().memory().read(0x0002),
+            BusRead::Driven(b'c')
+        );
+        // The conventional 8 KiB BIOS mirrors across the full 0000..BFFF window.
+        assert_eq!(
+            runtime.machine().memory().read(0x2000),
+            BusRead::Driven(b'a')
+        );
+    }
+
+    #[test]
+    fn catalogued_internal_game_firmware_keeps_all_bytes_and_owns_banks_without_cartridge() {
+        use sun_sms_firmware::{
+            BuiltInContent, FirmwareDescriptor, FirmwareImage, FirmwareMarket,
+            SmsFirmwareBootEvidence, SmsFirmwareCatalogEntry, SmsFirmwareConsoleVariant,
+            SmsFirmwareId, SmsFirmwareKind, SmsFirmwareMapping, SmsFirmwareModel,
+        };
+        use sun_sms_memory::{
+            BIOS_POWER_ON_CONTROL, BusRead, MemoryControl, SYSTEM_RAM_BYTES, SmsMemory,
+        };
+
+        let mut export_bytes = Vec::with_capacity(8 * 0x4000);
+        for bank in 0..8_u8 {
+            export_bytes.extend(std::iter::repeat_n(0xB0 + bank, 0x4000));
+        }
+        let export_digest = [
+            0x7c, 0xc9, 0x12, 0xc9, 0x0f, 0x9a, 0x71, 0x35, 0xb6, 0xbd, 0xf9, 0x4c, 0x70, 0x24,
+            0xe2, 0xf7, 0x10, 0x92, 0xfa, 0xe8, 0xf9, 0x9c, 0x61, 0x14, 0x7d, 0xd4, 0x84, 0xbb,
+            0x89, 0x48, 0xf0, 0x44,
+        ];
+        let export_descriptor = FirmwareDescriptor::new(
+            "synthetic-export-internal-game",
+            SmsFirmwareModel::MasterSystem,
+            FirmwareMarket::Export,
+            "synthetic-128k",
+            BuiltInContent::AlexKiddInMiracleWorld,
+            export_bytes.len(),
+            export_digest,
+            "synthetic bank-marker fixture",
+        )
+        .unwrap();
+        let export_image = FirmwareImage::from_bytes(export_bytes, export_descriptor).unwrap();
+        let export_entry = SmsFirmwareCatalogEntry {
+            id: SmsFirmwareId::AlexKiddUsEuBrazil1990,
+            name: "Synthetic export internal-game firmware",
+            descriptor: export_descriptor,
+            crc32: None,
+            sha1: None,
+            md5: None,
+            kind: SmsFirmwareKind::BuiltInGameFirmware,
+            console: SmsFirmwareConsoleVariant::Sms1AndSms2,
+            mapping: SmsFirmwareMapping::InternalRomSlot2,
+            boot_evidence: SmsFirmwareBootEvidence::MappingDocumentedBootUnverified,
+            evidence: &["synthetic mapping fixture"],
+        };
+        let export_bios = super::build_bios_rom(&export_entry, export_image).unwrap();
+        let mut export_memory = SmsMemory::with_bios_and_cartridge(
+            Some(export_bios),
+            None,
+            MemoryControl::from_port_value(BIOS_POWER_ON_CONTROL),
+            [0; SYSTEM_RAM_BYTES],
+        );
+
+        assert_eq!(export_memory.read(0x0000), BusRead::Driven(0xB0));
+        assert_eq!(export_memory.read(0x4000), BusRead::Driven(0xB1));
+        assert_eq!(export_memory.read(0x8000), BusRead::Driven(0xB2));
+        export_memory.write(0xFFFF, 7);
+        assert_eq!(export_memory.read(0x8000), BusRead::Driven(0xB7));
+
+        let mut europe_bytes = Vec::with_capacity(16 * 0x4000);
+        for bank in 0..16_u8 {
+            europe_bytes.extend(std::iter::repeat_n(0xC0 + bank, 0x4000));
+        }
+        let europe_digest = [
+            0x53, 0xc7, 0xe8, 0x79, 0x53, 0xaa, 0x2d, 0x02, 0xc7, 0x70, 0x41, 0x0f, 0x89, 0xa4,
+            0x05, 0x27, 0x6b, 0x13, 0x46, 0x66, 0x15, 0x2c, 0xf0, 0x45, 0x57, 0x6e, 0x2b, 0x37,
+            0x12, 0x36, 0xb6, 0xcf,
+        ];
+        let europe_descriptor = FirmwareDescriptor::new(
+            "synthetic-europe-internal-game",
+            SmsFirmwareModel::MasterSystem,
+            FirmwareMarket::Europe,
+            "synthetic-256k",
+            BuiltInContent::Sonic,
+            europe_bytes.len(),
+            europe_digest,
+            "synthetic bank-marker fixture",
+        )
+        .unwrap();
+        let europe_image = FirmwareImage::from_bytes(europe_bytes, europe_descriptor).unwrap();
+        let europe_entry = SmsFirmwareCatalogEntry {
+            id: SmsFirmwareId::SonicEurope,
+            name: "Synthetic Europe SMS2 internal-game firmware",
+            descriptor: europe_descriptor,
+            crc32: None,
+            sha1: None,
+            md5: None,
+            kind: SmsFirmwareKind::BuiltInGameFirmware,
+            console: SmsFirmwareConsoleVariant::Sms2,
+            mapping: SmsFirmwareMapping::InternalRomSlots1And2,
+            boot_evidence: SmsFirmwareBootEvidence::MappingDocumentedBootUnverified,
+            evidence: &["synthetic mapping fixture"],
+        };
+        let europe_bios = super::build_bios_rom(&europe_entry, europe_image).unwrap();
+        let mut europe_memory = SmsMemory::with_bios_and_cartridge(
+            Some(europe_bios),
+            None,
+            MemoryControl::from_port_value(BIOS_POWER_ON_CONTROL),
+            [0; SYSTEM_RAM_BYTES],
+        );
+
+        assert_eq!(europe_memory.read(0x0000), BusRead::Driven(0xC0));
+        assert_eq!(europe_memory.read(0x4000), BusRead::Driven(0xC1));
+        assert_eq!(europe_memory.read(0x8000), BusRead::Driven(0xC2));
+        europe_memory.write(0xFFFE, 9);
+        europe_memory.write(0xFFFF, 12);
+        assert_eq!(europe_memory.read(0x4000), BusRead::Driven(0xC9));
+        assert_eq!(europe_memory.read(0x8000), BusRead::Driven(0xCC));
+    }
+
+    #[test]
+    fn compatibility_bypass_call_uses_work_ram_stack_without_corrupting_mapper() {
+        use sun_bus_core::WaitSource;
+        use sun_chronos_coordinator::AdvanceConstraints;
+        use sun_sms_machine::WaitSampleInput;
+        use sun_sms_memory::BusRead;
+
+        let mut rom = vec![0; 0x1_0000];
+        rom[..3].copy_from_slice(&[0xCD, 0x06, 0x00]); // CALL $0006
+        rom[6] = 0xC9; // RET
+        let media = SmsRuntimeMedia::from_bytes("stack-mapper-isolation.sms", rom).unwrap();
+        let mut runtime = SmsRuntime::from_media_for_profile(media, SMS1_NTSC_JAPAN, 79).unwrap();
+
+        let report = runtime
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(81)),
+                27,
+                |_| {
+                    Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    })
+                },
+            )
+            .unwrap();
+
+        assert_eq!(report.tstates_completed, 27);
+        assert_eq!(runtime.machine().bridge().cpu().registers().sp, 0xDFF0);
+        assert_eq!(runtime.machine().bridge().cpu().registers().pc, 0x0003);
+        assert_eq!(runtime.machine().memory().cartridge().sega_bank(0), Some(0));
+        assert_eq!(runtime.machine().memory().cartridge().sega_bank(1), Some(1));
+        assert_eq!(runtime.machine().memory().cartridge().sega_bank(2), Some(2));
+        assert_eq!(
+            runtime.machine().memory().read(0xDFEE),
+            BusRead::Driven(0x03)
+        );
+        assert_eq!(
+            runtime.machine().memory().read(0xDFEF),
+            BusRead::Driven(0x00)
+        );
+    }
+
+    #[test]
+    fn catalogued_builtin_game_bios_composes_runtime_without_external_cartridge() {
+        use sun_sms_firmware::{
+            BuiltInContent, FirmwareDescriptor, FirmwareImage, FirmwareMarket,
+            SmsFirmwareBootEvidence, SmsFirmwareCatalogEntry, SmsFirmwareConsoleVariant,
+            SmsFirmwareId, SmsFirmwareKind, SmsFirmwareMapping, SmsFirmwareModel,
+        };
+        use sun_sms_memory::{BIOS_POWER_ON_CONTROL, BusRead};
+
+        let mut bytes = Vec::with_capacity(8 * 0x4000);
+        for bank in 0..8_u8 {
+            bytes.extend(std::iter::repeat_n(0xB0 + bank, 0x4000));
+        }
+        let digest = [
+            0x7c, 0xc9, 0x12, 0xc9, 0x0f, 0x9a, 0x71, 0x35, 0xb6, 0xbd, 0xf9, 0x4c, 0x70, 0x24,
+            0xe2, 0xf7, 0x10, 0x92, 0xfa, 0xe8, 0xf9, 0x9c, 0x61, 0x14, 0x7d, 0xd4, 0x84, 0xbb,
+            0x89, 0x48, 0xf0, 0x44,
+        ];
+        let descriptor = FirmwareDescriptor::new(
+            "synthetic-runtime-internal-game",
+            SmsFirmwareModel::MasterSystem,
+            FirmwareMarket::Export,
+            "synthetic-128k",
+            BuiltInContent::AlexKiddInMiracleWorld,
+            bytes.len(),
+            digest,
+            "synthetic bank-marker fixture",
+        )
+        .unwrap();
+        let image = FirmwareImage::from_bytes(bytes, descriptor).unwrap();
+        let entry = SmsFirmwareCatalogEntry {
+            id: SmsFirmwareId::AlexKiddUsEuBrazil1990,
+            name: "Synthetic export internal-game firmware",
+            descriptor,
+            crc32: None,
+            sha1: None,
+            md5: None,
+            kind: SmsFirmwareKind::BuiltInGameFirmware,
+            console: SmsFirmwareConsoleVariant::Sms1AndSms2,
+            mapping: SmsFirmwareMapping::InternalRomSlot2,
+            boot_evidence: SmsFirmwareBootEvidence::MappingDocumentedBootUnverified,
+            evidence: &["synthetic mapping fixture"],
+        };
+
+        let runtime = SmsRuntime::from_optional_media_for_profile_with_boot_mode(
+            None,
+            SMS1_NTSC_JAPAN,
+            83,
+            SmsRuntimeBootMode::WithCatalogBios { entry, image },
+        )
+        .unwrap();
+
+        assert_eq!(runtime.current_time(), MachineTime::ZERO);
+        assert_eq!(
+            runtime.machine().memory().memory_control().port_value(),
+            BIOS_POWER_ON_CONTROL
+        );
+        assert_eq!(runtime.machine().memory().firmware_len(), Some(128 * 1024));
+        assert!(runtime.machine().memory().cartridge_opt().is_none());
+        assert_eq!(runtime.machine().bridge().cpu().registers().pc, 0);
+        assert_eq!(runtime.machine().controller_port_3f(), 0xFF);
+        assert_eq!(
+            runtime.machine().memory().read(0x0000),
+            BusRead::Driven(0xB0)
+        );
+        assert_eq!(
+            runtime.machine().memory().read(0x4000),
+            BusRead::Driven(0xB1)
+        );
+        assert_eq!(
+            runtime.machine().memory().read(0x8000),
+            BusRead::Driven(0xB2)
         );
     }
 }

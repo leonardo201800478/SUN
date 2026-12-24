@@ -11,7 +11,13 @@ mod media;
 pub use media::{SmsRuntimeMedia, SmsRuntimeMediaError};
 
 mod session;
-pub use session::{SmsCartridgeMapping, SmsRuntimeSessionConfig, SmsRuntimeSessionError};
+pub use session::{
+    BiosBuildError, SMS1_NTSC_LINES_PER_FRAME, SMS1_NTSC_PIXELS_PER_LINE,
+    SMS1_NTSC_TICKS_PER_FRAME, SMS1_NTSC_TICKS_PER_LINE, SMS1_NTSC_TICKS_PER_PIXEL,
+    SMS1_NTSC_TICKS_PER_TSTATE, SMS1_NTSC_TSTATES_PER_FRAME, SMS1_NTSC_TSTATES_PER_LINE,
+    SmsCartridgeMapping, SmsRuntimeBootMode, SmsRuntimeSessionConfig, SmsRuntimeSessionError,
+    build_bios_rom,
+};
 
 use sun_chronos_coordinator::AdvanceConstraints;
 use sun_chronos_time::MachineTime;
@@ -370,7 +376,7 @@ mod tests {
         let clock = ClockDomain::new(ClockRatio::new(1, 1).unwrap(), MachineTime::ZERO);
         let memory = SmsMemory::new(
             Cartridge::new_linear(vec![0; 0x4000]).unwrap(),
-            MemoryControl::from_port_value(0),
+            MemoryControl::from_port_value(0xAB),
             [0; SYSTEM_RAM_BYTES],
         );
         let vdp = SmsVdp::new(SmsVdpInitialState {

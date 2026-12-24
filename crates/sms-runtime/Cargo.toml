@@ -6,14 +6,15 @@ license-file.workspace = true
 publish = false
 
 [dependencies]
+sun-device-contracts = { path = "../device-contracts" }
 sun-chronos-coordinator = { path = "../chronos-coordinator" }
 sun-chronos-time = { path = "../chronos-time" }
 sun-sms-machine = { path = "../sms-machine" }
 sun-sms-psg = { path = "../sms-psg" }
 sun-sms-vdp = { path = "../sms-vdp" }
 sun-sms-memory = { path = "../sms-memory" }
+sun-sms-firmware = { path = "../sms-firmware" }
 sun-z80-core = { path = "../z80-core" }
 
 [dev-dependencies]
 sun-bus-core = { path = "../bus-core" }
-sun-device-contracts = { path = "../device-contracts" }

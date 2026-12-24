@@ -270,6 +270,7 @@ pub struct SmsMachine {
     memory: SmsMemory,
     vdp: SmsVdp,
     psg: SmsPsg,
+    controller_port_3f: u8,
     active_instruction_id: Option<u64>,
     // Keep the exact WAIT observation until CHRONOS grants its sampling T-state.
     pending_wait_sample: Option<WaitSampleInput>,
@@ -334,6 +335,7 @@ impl SmsMachine {
             memory,
             vdp,
             psg,
+            controller_port_3f: 0xFF,
             active_instruction_id: None,
             pending_wait_sample: None,
             wait_sample_cursor: None,
@@ -906,6 +908,7 @@ impl SmsMachine {
                 } else {
                     match self.memory.read(pins.address) {
                         BusRead::Driven(value) => pins.opcode_sample.then_some(value),
+                        BusRead::OpenBus => pins.opcode_sample.then_some(0xFF),
                         BusRead::Unmapped => {
                             return Ok(MachineStepOutcome::BlockUnresolved {
                                 reason: MachineStepBlockReason::UnmappedMemory {
@@ -927,6 +930,7 @@ impl SmsMachine {
             Z80Action::MemoryRead(pins) => {
                 let sample_value = match self.memory.read(pins.address) {
                     BusRead::Driven(value) => pins.data_sample.then_some(value),
+                    BusRead::OpenBus => pins.data_sample.then_some(0xFF),
                     BusRead::Unmapped => {
                         return Ok(MachineStepOutcome::BlockUnresolved {
                             reason: MachineStepBlockReason::UnmappedMemory {
@@ -1459,6 +1463,10 @@ impl SmsMachine {
     pub const fn psg(&self) -> &SmsPsg {
         &self.psg
     }
+    /// Current active-low controller input snapshot for port $3F.
+    pub const fn controller_port_3f(&self) -> u8 {
+        self.controller_port_3f
+    }
 
     /// Render the current stable VDP state as a static SMS1 Mode 4 RGB8 frame.
     ///
@@ -1821,6 +1829,11 @@ mod tests {
         architectural_state: Z80ArchitecturalState,
     ) -> SmsMachine {
         let cartridge = Cartridge::new_linear(rom).unwrap();
+        let memory_control = if memory_control == 0 {
+            0xAB
+        } else {
+            memory_control
+        };
         let memory = SmsMemory::new(
             cartridge,
             MemoryControl::from_port_value(memory_control),
@@ -2031,6 +2044,28 @@ mod tests {
 
     fn synthetic_machine() -> SmsMachine {
         synthetic_machine_with(vec![0x00], 0, Z80Registers::default())
+    }
+
+    #[test]
+    fn empty_sms_cartridge_slot_is_sampled_as_open_bus_ff_by_the_z80() {
+        let memory = SmsMemory::with_bios_and_cartridge(
+            None,
+            None,
+            MemoryControl::from_port_value(0xAB),
+            [0; SYSTEM_RAM_BYTES],
+        );
+        let mut machine = synthetic_machine_with_memory(
+            memory,
+            Z80Registers {
+                sp: 0xD000,
+                ..Z80Registers::default()
+            },
+        );
+
+        let opcode = run_fixture_instruction(&mut machine);
+
+        assert_eq!(opcode, 0xFF);
+        assert_eq!(machine.bridge().cpu().registers().pc, 0x0038);
     }
 
     fn fixture_step(machine: &mut SmsMachine) -> MachineStepOutcome {
@@ -2404,7 +2439,7 @@ mod tests {
 
             let memory = SmsMemory::new(
                 cartridge,
-                MemoryControl::from_port_value(0),
+                MemoryControl::from_port_value(0xAB),
                 [0; SYSTEM_RAM_BYTES],
             );
             let mut machine = synthetic_machine_with_memory(
@@ -2532,17 +2567,15 @@ mod tests {
     }
 
     #[test]
-    fn unmapped_opcode_fetch_blocks_before_any_time_advance() {
-        let mut machine = synthetic_machine_with(vec![0x00], 0x40, Z80Registers::default());
-        machine.begin_instruction().unwrap();
+    fn selected_empty_card_slot_executes_open_bus_ff_through_z80() {
+        let registers = Z80Registers {
+            sp: 0xD000,
+            ..Z80Registers::default()
+        };
+        let mut machine = synthetic_machine_with(vec![0x00], 0x40, registers);
 
-        assert_eq!(
-            fixture_step(&mut machine),
-            MachineStepOutcome::BlockUnresolved {
-                reason: MachineStepBlockReason::UnmappedMemory { address: 0 },
-            }
-        );
-        assert_eq!(machine.current_time(), MachineTime::ZERO);
+        assert_eq!(run_fixture_instruction(&mut machine), 0xFF);
+        assert_eq!(machine.bridge().cpu().registers().pc, 0x0038);
     }
 
     #[test]
@@ -3680,7 +3713,7 @@ mod tests {
             hl: 0xC000,
             ..Z80Registers::default()
         };
-        let mut machine = synthetic_machine_with(vec![0x77], 0x10, registers);
+        let mut machine = synthetic_machine_with(vec![0x77], 0xBB, registers);
         machine.begin_instruction().unwrap();
         for _ in 0..4 {
             assert!(matches!(
@@ -4368,7 +4401,7 @@ mod tests {
         let machine = synthetic_machine();
         assert_eq!(machine.vdp().address(), 0);
         assert_eq!(machine.psg().input_divider_phase(), 0);
-        assert_eq!(machine.memory().memory_control().port_value(), 0);
+        assert_eq!(machine.memory().memory_control().port_value(), 0xAB);
 
         let state = machine.bridge().cpu().architectural_state();
         assert_eq!(state.wz, None);
