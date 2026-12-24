@@ -694,7 +694,8 @@ impl SmsMachine {
     ///
     /// Call `begin_instruction` first. This method owns the T-state loop and
     /// acknowledges the completed instruction boundary. WAIT observations are
-    /// consumed only when the current M1/memory phase explicitly requests one.
+    /// consumed only when the current M1, memory, or authorized I/O-write phase
+    /// explicitly requests one.
     ///
     /// A `Stopped` result preserves the CPU continuation. Call this method
     /// again with updated temporal constraints or additional WAIT observations
