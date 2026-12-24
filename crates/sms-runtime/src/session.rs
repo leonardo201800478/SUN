@@ -32,7 +32,9 @@ pub const SMS1_NTSC_TICKS_PER_LINE: u128 = 684;
 pub const SMS1_NTSC_LINES_PER_FRAME: u128 = 262;
 pub const SMS1_PAL_LINES_PER_FRAME: u128 = 313;
 pub const SMS1_NTSC_TSTATES_PER_FRAME: u64 = 59_736;
+pub const SMS1_PAL_TSTATES_PER_FRAME: u64 = 71_364;
 pub const SMS1_NTSC_TICKS_PER_FRAME: u128 = 179_208;
+pub const SMS1_PAL_TICKS_PER_FRAME: u128 = 214_092;
 
 use crate::{SmsRuntime, SmsRuntimeMedia};
 
