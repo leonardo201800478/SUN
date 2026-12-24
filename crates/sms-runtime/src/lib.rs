@@ -13,9 +13,9 @@ pub use media::{SmsRuntimeMedia, SmsRuntimeMediaError};
 use sun_chronos_coordinator::AdvanceConstraints;
 use sun_chronos_time::MachineTime;
 use sun_sms_machine::{
-    SmsCpuRunReport, SmsMachine, SmsMachineError, SmsPsgCaptureRunReport, SmsVdpBoundaryRunError,
-    SmsVdpBoundaryRunOutcome, SmsVdpLineBoundary, SmsVdpRasterCursor, VdpRasterDispatchError,
-    WaitSampleInput,
+    SmsCpuRunReport, SmsMachine, SmsMachineError, SmsPsgCaptureRunError, SmsPsgCaptureRunReport,
+    SmsVdpBoundaryRunError, SmsVdpBoundaryRunOutcome, SmsVdpLineBoundary, SmsVdpRasterCursor,
+    VdpRasterDispatchError, WaitSampleInput,
 };
 use sun_sms_psg::PsgDigitalOutput;
 pub use sun_sms_vdp::SpriteLimitMode;
@@ -135,7 +135,7 @@ impl SmsRuntime {
         max_tstates: u64,
         output: &mut [PsgDigitalOutput],
         wait_sample_provider: F,
-    ) -> Result<SmsPsgCaptureRunReport, SmsMachineError>
+    ) -> Result<SmsPsgCaptureRunReport, SmsPsgCaptureRunError>
     where
         F: FnMut(Z80Action) -> Option<WaitSampleInput>,
     {
