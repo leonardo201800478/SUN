@@ -1,5 +1,6 @@
 [workspace]
 resolver = "3"
+default-members = ["apps/desktop"]
 members = [
     "crates/chronos-time",
     "crates/device-contracts",
@@ -28,3 +29,11 @@ members = [
 edition = "2024"
 license-file = "LICENSE"
 publish = false
+
+[profile.dev]
+# Keep line tables for local debugging without full dependency debug information.
+debug = 1
+
+[profile.test]
+# Tests inherit the smaller development debug footprint.
+debug = 1
