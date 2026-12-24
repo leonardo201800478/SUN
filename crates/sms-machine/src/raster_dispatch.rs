@@ -391,8 +391,9 @@ impl SmsMachine {
             .set_interrupt_lines(self.vdp.irq_line_asserted(), nmi_active);
     }
 
-    /// Core-level status acknowledge used after a committed VDP status read.
+    /// Core-level status acknowledge used by the device regression tests.
     /// Production $BE/$BF decoding and bus authorization remain outside this method.
+    #[cfg(test)]
     fn read_vdp_status_and_refresh_int(&mut self) -> sun_sms_vdp::VdpStatusRead {
         let status = self.vdp.read_status_port();
         self.refresh_vdp_interrupt_line();
