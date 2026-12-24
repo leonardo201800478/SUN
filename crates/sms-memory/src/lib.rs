@@ -928,7 +928,7 @@ mod tests {
                 cartridge(),
                 MemoryControl::from_port_value(0),
                 [0; SYSTEM_RAM_BYTES],
-                &vec![0; SMS_BIOS_WINDOW_BYTES + 1],
+                &[0; SMS_BIOS_WINDOW_BYTES + 1],
             )
             .err(),
             Some(FirmwareMappingError::FirmwareExceedsWindow {
