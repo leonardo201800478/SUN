@@ -369,8 +369,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-
-
 /// Map the visible region label to its stable preference key.
 fn firmware_region_key(label: &str) -> &'static str {
     match label {
