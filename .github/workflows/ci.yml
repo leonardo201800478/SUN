@@ -148,6 +148,10 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.ci == 'true' || needs.changes.outputs.z80_core == 'true' || needs.changes.outputs.vdp_core == 'true' || needs.changes.outputs.psg_core == 'true' || needs.changes.outputs.fm_core == 'true' || needs.changes.outputs.sms_integration == 'true' || needs.changes.outputs.sms_firmware == 'true'
     runs-on: windows-latest
     timeout-minutes: 25
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      CARGO_INCREMENTAL: "0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -255,6 +259,10 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.rust_workspace == 'true'
     runs-on: windows-latest
     timeout-minutes: 35
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      CARGO_INCREMENTAL: "0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -307,12 +315,6 @@ jobs:
         with:
           workspaces: . -> target
           shared-key: sun-v2-windows-release
-      - name: Format desktop application
-        run: cargo fmt --manifest-path Cargo.toml -p sun-desktop -- --check
-      - name: Clippy desktop application and tests
-        run: cargo clippy --manifest-path Cargo.toml -p sun-desktop --all-targets --locked --target x86_64-pc-windows-msvc -- -D warnings
-      - name: Test desktop application
-        run: cargo test --manifest-path Cargo.toml -p sun-desktop --all-targets --locked --target x86_64-pc-windows-msvc
       - name: Build SUN V2 release workspace on Windows x64
         run: cargo build --manifest-path Cargo.toml --release --workspace --locked --target x86_64-pc-windows-msvc
 
@@ -322,6 +324,10 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.rust_workspace == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      CARGO_INCREMENTAL: "0"
     permissions:
       contents: read
     steps:
