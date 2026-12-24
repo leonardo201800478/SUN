@@ -5,7 +5,7 @@ use std::thread::{self, JoinHandle};
 use rtrb::{Consumer, Producer, RingBuffer};
 use wasapi::{
     AudioClient, AudioRenderClient, DeviceEnumerator, Direction, Handle, SampleType, StreamMode,
-    TimingMode, WasapiError, WaveFormat, initialize_mta,
+    TimingMode, WasapiError, WaveFormat, deinitialize, initialize_mta,
 };
 
 use crate::format::{EndpointFormat, encode_mono};
@@ -332,8 +332,8 @@ fn initialize_audio() -> Result<InitializedAudio, OutputError> {
         .ok()
         .and_then(|frames| frames.checked_mul(endpoint_format.block_align()))
         .ok_or_else(|| OutputError::Format("WASAPI buffer size overflow".into()))?;
-    let mut mono_buffer = vec![0.0_f32; buffer_frames as usize];
-    let mut output_buffer = vec![0_u8; output_bytes];
+    let mono_buffer = vec![0.0_f32; buffer_frames as usize];
+    let output_buffer = vec![0_u8; output_bytes];
 
     // WASAPI requires the render buffer to be primed before Start().
     render
