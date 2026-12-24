@@ -1545,11 +1545,6 @@ impl SmsRuntime {
                 VdpRasterDispatchError::NotConfigured,
             ))?;
         let target_frame = start_cursor.next_position().0;
-        let frame_lines = match start_cursor.region() {
-            VdpRegion::Ntsc => 262,
-            VdpRegion::Pal => 313,
-        };
-
         loop {
             let cursor = self
                 .machine
@@ -1588,12 +1583,30 @@ impl SmsRuntime {
                 dispatched @ SmsVdpBoundaryRunOutcome::Dispatched { .. } => {
                     if scanline_index < VDP_MODE4_STATIC_FRAME_LINES as u16 {
                         let display_height = cursor.display_height();
-                        let scanline = match self.render_mode4_rgb8_scanline(
-                            scanline_index,
-                            display_height,
-                            latched_vertical_scroll,
-                            self.sprite_limit_mode,
-                        ) {
+                        let scanline_result = self
+                            .machine
+                            .vdp()
+                            .render_mode4_scanline_with_sprite_limit(
+                                scanline_index,
+                                display_height,
+                                latched_vertical_scroll,
+                                self.sprite_limit_mode,
+                            )
+                            .map(|composed| {
+                                let palette =
+                                    sms1_cram_palette_to_rgb(self.machine.vdp().cram());
+                                VdpRgbScanline {
+                                    pixels: core::array::from_fn(|x| {
+                                        palette[usize::from(composed.palette_indices[x])]
+                                    }),
+                                    backdrop: composed.backdrop,
+                                    sprite_indices: composed.sprite_indices,
+                                    sprite_collision: composed.sprite_collision,
+                                    sprite_overflow: composed.sprite_overflow,
+                                    sprites_on_line: composed.sprites_on_line,
+                                }
+                            });
+                        let scanline = match scanline_result {
                             Ok(scanline) => scanline,
                             Err(error) => {
                                 assembler.poison_after_dispatch_failure();
@@ -1626,7 +1639,6 @@ impl SmsRuntime {
             }
         }
 
-        let _ = frame_lines;
         self.pending_completed_frame
             .take()
             .map(|frame| SmsRuntimeSoftwareFrameOutcome::FrameComplete { frame })
