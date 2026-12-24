@@ -55,12 +55,12 @@ class ChangeImpactClassificationTests(unittest.TestCase):
         self.assertTrue(result["ci_only"])
         self.assertFalse(result["rust_workspace"])
 
-    def test_mixed_documentation_and_component_uses_targeted_validation(self):
+    def test_mixed_documentation_and_component_requires_workspace_and_targeted_validation(self):
         result = classify_paths([
             "README.md",
             "crates/z80-core/src/lib.rs",
         ])
-        self.assertFalse(result["rust_workspace"])
+        self.assertTrue(result["rust_workspace"])
         self.assertTrue(result["z80_core"])
 
     def test_unclassified_json_requires_workspace(self):
@@ -88,7 +88,7 @@ class ChangeImpactClassificationTests(unittest.TestCase):
         self.assertFalse(result["docs_only"])
         self.assertTrue(result["rust_workspace"])
 
-    def test_isolated_sms_components_are_targeted_not_workspace(self):
+    def test_isolated_sms_components_run_targeted_and_workspace_regression(self):
         cases = {
             "crates/z80-core/src/lib.rs": "z80_core",
             "crates/sms-vdp/src/lib.rs": "vdp_core",
@@ -99,15 +99,15 @@ class ChangeImpactClassificationTests(unittest.TestCase):
         for path, key in cases.items():
             with self.subTest(path=path):
                 result = classify_paths([path])
-                self.assertFalse(result["rust_workspace"])
+                self.assertTrue(result["rust_workspace"])
                 self.assertTrue(result[key])
 
-    def test_sms_integration_paths_are_targeted(self):
+    def test_sms_integration_paths_run_targeted_and_workspace_regression(self):
         result = classify_paths([
             "crates/sms-machine/src/lib.rs",
             "crates/chronos-coordinator/src/lib.rs",
         ])
-        self.assertFalse(result["rust_workspace"])
+        self.assertTrue(result["rust_workspace"])
         self.assertTrue(result["sms_integration"])
 
     def test_unknown_rust_path_still_requires_full_workspace(self):
@@ -122,6 +122,12 @@ class ChangeImpactClassificationTests(unittest.TestCase):
         self.assertTrue(result["rust_workspace"])
         self.assertTrue(result["vdp_core"])
 
+
+    def test_non_rust_reference_tools_remain_targeted_without_workspace(self):
+        result = classify_paths(["tools/vdp-reference/generate_vectors.py"])
+        self.assertFalse(result["rust_workspace"])
+        self.assertFalse(result["docs_only"])
+        self.assertFalse(result["ci_only"])
     def test_legacy_changes_do_not_require_v2_workspace(self):
         result = classify_paths(["legacy/v1/source/native/sms_core/src/lib.rs"])
         self.assertFalse(result["rust_workspace"])
