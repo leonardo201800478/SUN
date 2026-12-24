@@ -1,4 +1,5 @@
-//! Narrow, side-effect-free decoder for the accepted SMS1 N02 PSG fixture.
+//! Narrow, side-effect-free decoders for the accepted SMS1 PSG fixture and the
+//! owner-authorized software-modeled canonical VDP ports.
 //!
 //! This is not a general SMS I/O map and does not grant bus authorization.
 //! It recognizes only the complete 16-bit port addresses and data bytes covered
@@ -91,7 +92,10 @@ pub(crate) const fn decode_sms_io_read(port: u16) -> Option<SmsIoReadTarget> {
 
 #[cfg(test)]
 mod tests {
-    use super::{N02PsgWrite, decode_n02_psg_write};
+    use super::{
+        N02PsgWrite, SmsIoReadTarget, SmsIoWriteTarget, decode_n02_psg_write,
+        decode_sms_io_read, decode_sms_io_write,
+    };
 
     #[test]
     fn decodes_only_the_two_exact_full_addresses() {
@@ -142,5 +146,16 @@ mod tests {
             N02PsgWrite::Tone0VolumeData.operation_id(),
             "sms1.psg.n02.tone0-volume-data"
         );
+    }
+
+    #[test]
+    fn decodes_only_canonical_vdp_low_byte_ports_for_software_compatibility() {
+        assert_eq!(decode_sms_io_write(0x12BE, 0xA5), Some(SmsIoWriteTarget::VdpData));
+        assert_eq!(decode_sms_io_write(0xFFBF, 0x40), Some(SmsIoWriteTarget::VdpControl));
+        assert_eq!(decode_sms_io_write(0x1280, 0xA5), None);
+        assert_eq!(decode_sms_io_write(0x127E, 0x9F), None);
+        assert_eq!(decode_sms_io_read(0xAABE), Some(SmsIoReadTarget::VdpData));
+        assert_eq!(decode_sms_io_read(0x00BF), Some(SmsIoReadTarget::VdpStatus));
+        assert_eq!(decode_sms_io_read(0xA880), None);
     }
 }
