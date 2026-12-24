@@ -798,7 +798,6 @@ impl<const TAPS: usize, const PHASES: usize> RationalFirResampler<TAPS, PHASES> 
 
         Ok(required)
     }
-
     /// Processes a block into caller-owned storage.
     ///
     /// The output may be larger than required; only the returned prefix is
@@ -1229,8 +1228,7 @@ mod tests {
 
     #[test]
     fn analog_stage_staged_path_matches_atomic_public_path() {
-        let config = AnalogStageConfig::new(48_000, Some(20.0), Some(8_000.0), Some(2.0))
-            .unwrap();
+        let config = AnalogStageConfig::new(48_000, Some(20.0), Some(8_000.0), Some(2.0)).unwrap();
         let input = [0.25, -0.5, 0.75, -1.0];
         let mut staged = SmsAnalogStage::new(config);
         let mut atomic = SmsAnalogStage::new(config);
@@ -1598,7 +1596,6 @@ mod tests {
             Err(AnalogStageError::InvalidSoftClipKnee)
         );
     }
-
     #[test]
     fn analog_stage_dc_blocker_rejects_constant_offset_over_time() {
         let config = AnalogStageConfig::new(48_000, Some(35.0), None, None).unwrap();
@@ -2179,8 +2176,7 @@ mod psg_pcm_pipeline_tests {
 
     #[test]
     fn staged_analog_failure_does_not_commit_pipeline_state_or_output() {
-        let channel =
-            PsgChannelTransfer::new([-8.0e37; 16], [8.0e37; 16]).unwrap();
+        let channel = PsgChannelTransfer::new([-8.0e37; 16], [8.0e37; 16]).unwrap();
         let transfer = PsgOutputTransfer::new([channel; 4]);
         let analog = AnalogStageConfig::new(48_000, Some(20.0), None, None).unwrap();
         let mut pipeline = PsgPcmPipeline::new(
