@@ -1869,9 +1869,10 @@ impl std::error::Error for PsgPcmPipelineError {}
 /// analog filter, sample rate or host pacing is inferred by this type.
 ///
 /// The constructor allocates bounded scratch storage once. process_into does
-/// not allocate or lock. It preflights capacities and processes copies of the
-/// stateful resampler/filter before committing either state, so a conversion
-/// error leaves the pipeline's temporal DSP state unchanged.
+/// not allocate or lock. It validates input capacity, checks output capacity
+/// as frames are emitted into private scratch, and processes copies of the
+/// stateful resampler/filter before committing either state. A conversion
+/// error leaves temporal DSP state and caller-visible output unchanged.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PsgPcmPipeline<const TAPS: usize, const PHASES: usize> {
     transfer: PsgOutputTransfer,
