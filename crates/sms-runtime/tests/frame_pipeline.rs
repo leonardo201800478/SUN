@@ -141,6 +141,7 @@ fn runtime_dispatches_renders_and_assembles_exactly_192_ordered_active_lines() {
 
     assert_eq!(assembler.collected_scanlines(), 0);
     assert_eq!(assembler.next_position(), Some((1, 0)));
-    assert_eq!(runtime.raster_cursor().unwrap().next_position(), (1, 0));
+    // Only active lines were supplied; vertical-blank boundaries are still caller-owned.
+    assert_eq!(runtime.raster_cursor().unwrap().next_position(), (0, 192));
     assert_eq!(runtime.current_time(), MachineTime::from_ticks(191));
 }
