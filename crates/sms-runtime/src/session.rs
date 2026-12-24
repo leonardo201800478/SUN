@@ -1,0 +1,298 @@
+//! Explicit SMS media-to-runtime composition.
+//!
+//! This module does not implement BIOS boot, reset defaults, automatic mapper
+//! detection, physical clock selection, or console I/O. Every machine/device
+//! initial state and every mapping choice is supplied by the caller.
+
+use core::fmt;
+
+use sun_chronos_time::ClockDomain;
+use sun_sms_machine::{
+    SmsMachine, SmsMachineContext, SmsVdpRasterCursor, VdpRasterDispatchError,
+};
+use sun_sms_memory::{
+    Cartridge, CartridgeError, MemoryControl, SegaMapperRevision, SmsMemory, SYSTEM_RAM_BYTES,
+};
+use sun_sms_psg::{PsgError, SmsPsg, SmsPsgSnapshotV1};
+use sun_sms_vdp::{SmsVdp, SmsVdpInitialState, VdpError};
+use sun_z80_core::{Z80ArchitecturalState, Z80Registers};
+
+use crate::{SmsRuntime, SmsRuntimeMedia};
+
+/// Explicit cartridge mapping selected by the session owner.
+///
+/// There is intentionally no Auto/header/extension-based variant. The Sega
+/// mapper's initial banks, control byte and revision are all caller-supplied.
+/// This selects only the initial memory mapping; CPU mapper-register writes
+/// remain subject to the machine's existing fail-closed admission.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SmsCartridgeMapping {
+    /// Unbanked linear image mapped into the cartridge address window.
+    Linear,
+    /// Sega mapper with explicit initial register state and revision.
+    SegaMapper {
+        initial_banks: [u8; 3],
+        initial_control: u8,
+        revision: SegaMapperRevision,
+    },
+}
+
+/// Complete explicit input required to compose one SMS runtime session.
+///
+/// No Default implementation is provided. In particular, callers must supply
+/// the immutable machine context, clock domain, complete Z80 architectural
+/// state, cartridge mapping, memory-control value, initial system RAM, VDP and
+/// PSG device states, and the first VDP raster cursor. These are not inferred
+/// from the ROM header, filename, region guess, or host environment.
+pub struct SmsRuntimeSessionConfig {
+    pub machine_context: SmsMachineContext,
+    pub clock_domain: ClockDomain,
+    pub z80_registers: Z80Registers,
+    pub z80_architectural_state: Z80ArchitecturalState,
+    pub cartridge_mapping: SmsCartridgeMapping,
+    pub memory_control: MemoryControl,
+    pub initial_system_ram: [u8; SYSTEM_RAM_BYTES],
+    pub vdp_initial_state: SmsVdpInitialState,
+    pub psg_initial_state: SmsPsgSnapshotV1,
+    pub raster_cursor: SmsVdpRasterCursor,
+}
+
+/// Failure while composing a runtime from immutable media and explicit state.
+#[derive(Debug)]
+pub enum SmsRuntimeSessionError {
+    Cartridge(CartridgeError),
+    Vdp(VdpError),
+    Psg(PsgError),
+    Raster(VdpRasterDispatchError),
+}
+
+impl fmt::Display for SmsRuntimeSessionError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+
+impl std::error::Error for SmsRuntimeSessionError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Cartridge(error) => Some(error),
+            Self::Vdp(error) => Some(error),
+            Self::Psg(error) => Some(error),
+            Self::Raster(error) => Some(error),
+        }
+    }
+}
+
+impl SmsRuntime {
+    /// Consume loaded media and compose memory, machine and runtime from explicit state.
+    ///
+    /// This is a composition constructor, not a boot/reset routine. It does not
+    /// choose a BIOS, CPU reset state, mapper, memory-control value, RAM contents,
+    /// VDP/PSG state, clock ratio, region, display height, raster phase or physical
+    /// hardware profile. The caller supplies each one in config.
+    ///
+    /// A successful result means only that the supplied components were
+    /// structurally composable. Production I/O reads/writes, mapper-register
+    /// writes, unresolved PSG modes and autonomous raster timing retain their
+    /// existing machine-level gates. A caller must not treat this constructor as
+    /// evidence that a ROM has booted or that gameplay is available.
+    pub fn from_media_with_explicit_state(
+        media: SmsRuntimeMedia,
+        config: SmsRuntimeSessionConfig,
+    ) -> Result<Self, SmsRuntimeSessionError> {
+        let vdp = SmsVdp::new(config.vdp_initial_state).map_err(SmsRuntimeSessionError::Vdp)?;
+        let psg = SmsPsg::new(config.psg_initial_state).map_err(SmsRuntimeSessionError::Psg)?;
+
+        let image = media.into_image();
+        let cartridge = match config.cartridge_mapping {
+            SmsCartridgeMapping::Linear => {
+                Cartridge::new_linear_image(image).map_err(SmsRuntimeSessionError::Cartridge)?
+            }
+            SmsCartridgeMapping::SegaMapper {
+                initial_banks,
+                initial_control,
+                revision,
+            } => Cartridge::new_sega_image(image, initial_banks, initial_control, revision)
+                .map_err(SmsRuntimeSessionError::Cartridge)?,
+        };
+
+        let memory = SmsMemory::new(
+            cartridge,
+            config.memory_control,
+            config.initial_system_ram,
+        );
+        let machine = SmsMachine::new_with_architectural_state(
+            config.machine_context,
+            config.clock_domain,
+            config.z80_registers,
+            config.z80_architectural_state,
+            memory,
+            vdp,
+            psg,
+        );
+
+        Self::new(machine, config.raster_cursor).map_err(SmsRuntimeSessionError::Raster)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        SmsCartridgeMapping, SmsRuntimeSessionConfig, SmsRuntimeSessionError,
+    };
+    use crate::{SmsRuntime, SmsRuntimeMedia};
+    use sun_chronos_coordinator::TemporalIdentity;
+    use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
+    use sun_device_contracts::{DeviceIdentity, DeviceRevision, ProfileIdentity};
+    use sun_sms_machine::{
+        DeviceModelIdentity, SmsMachineContextAuthority, SmsVdpRasterCursor,
+    };
+    use sun_sms_memory::{CartridgeError, MemoryControl, SegaMapperRevision, SYSTEM_RAM_BYTES};
+    use sun_sms_psg::{
+        NoiseClockModel, NoiseDividerWritePolicy, SmsPsgSnapshotV1, Tone2NoiseClockPolicy,
+        ToneCounterWritePolicy,
+    };
+    use sun_sms_vdp::{
+        DisplayHeight, SmsVdpInitialState, VdpPartNumber, VdpRegion, CRAM_BYTES, REGISTER_COUNT,
+        VRAM_BYTES,
+    };
+    use sun_z80_core::{Z80ArchitecturalState, Z80Registers};
+
+    fn session_config(cartridge_mapping: SmsCartridgeMapping) -> SmsRuntimeSessionConfig {
+        // Synthetic fixture identities and 1:1 clock are test-only; no hardware
+        // model or physical SMS clock is asserted by this fixture.
+        let mut authority = SmsMachineContextAuthority::new(7).unwrap();
+        let context = authority
+            .next_context(
+                ProfileIdentity::new("sms1-test-profile", 1, 1).unwrap(),
+                DeviceModelIdentity::new("sms1-test-model", 1, 1).unwrap(),
+                DeviceIdentity::new("sms1-test-device", DeviceRevision::Exact(1)).unwrap(),
+            )
+            .unwrap();
+        let clock = ClockDomain::new(
+            ClockRatio::new(1, 1).unwrap(),
+            MachineTime::ZERO,
+        );
+        let raster_cursor = SmsVdpRasterCursor::new(
+            TemporalIdentity {
+                owner: 7,
+                id: 1,
+                generation: 1,
+            },
+            VdpRegion::Ntsc,
+            DisplayHeight::Lines192,
+            0,
+            0,
+        )
+        .unwrap();
+
+        SmsRuntimeSessionConfig {
+            machine_context: context,
+            clock_domain: clock,
+            z80_registers: Z80Registers::default(),
+            z80_architectural_state: Z80ArchitecturalState::synthetic_zeroed(),
+            cartridge_mapping,
+            memory_control: MemoryControl::from_port_value(0),
+            initial_system_ram: [0; SYSTEM_RAM_BYTES],
+            vdp_initial_state: SmsVdpInitialState {
+                part_number: VdpPartNumber::Sms3155124,
+                registers: [0; REGISTER_COUNT],
+                vram: Box::new([0; VRAM_BYTES]),
+                cram: [0; CRAM_BYTES],
+                address: 0,
+                code: 0,
+                read_buffer: 0,
+                control_pending: false,
+                first_control_byte: 0,
+                frame_interrupt_pending: false,
+                line_interrupt_pending: false,
+                sprite_overflow: false,
+                sprite_collision: false,
+                line_counter: 0,
+            },
+            psg_initial_state: SmsPsgSnapshotV1 {
+                tone_periods: [1; 3],
+                attenuation: [15; 4],
+                noise_control: 0,
+                latched_register: 0,
+                input_divider_phase: 0,
+                tone_counters: [1; 3],
+                tone_outputs: [false; 3],
+                noise_counter: 1,
+                noise_counter_output: false,
+                lfsr: 0x8000,
+                noise_clock_model: NoiseClockModel::SmsPowerCounterObservation,
+                tone_counter_write_policy: ToneCounterWritePolicy::PreserveCurrentCounter,
+                noise_divider_write_policy: NoiseDividerWritePolicy::PreserveCurrentPhase,
+                tone2_noise_clock_policy: Tone2NoiseClockPolicy::BlockUnresolved,
+            },
+            raster_cursor,
+        }
+    }
+
+    #[test]
+    fn composes_runtime_only_from_explicit_linear_media_and_state() {
+        let media = SmsRuntimeMedia::from_bytes("fixture.sms", vec![0x00]).unwrap();
+        let config = session_config(SmsCartridgeMapping::Linear);
+        let expected_cursor = config.raster_cursor;
+
+        let runtime =
+            SmsRuntime::from_media_with_explicit_state(media, config).unwrap();
+
+        assert_eq!(runtime.current_time(), MachineTime::ZERO);
+        assert_eq!(runtime.raster_cursor(), Some(expected_cursor));
+    }
+
+    #[test]
+    fn linear_mapping_rejects_rom_larger_than_the_cartridge_window() {
+        let media = SmsRuntimeMedia::from_bytes("oversized.sms", vec![0; 0xC001]).unwrap();
+        let config = session_config(SmsCartridgeMapping::Linear);
+
+        assert!(matches!(
+            SmsRuntime::from_media_with_explicit_state(media, config),
+            Err(SmsRuntimeSessionError::Cartridge(
+                CartridgeError::LinearRomExceedsCartridgeWindow
+            ))
+        ));
+    }
+
+    #[test]
+    fn sega_mapper_requires_explicit_initial_banks_control_and_revision() {
+        let media = SmsRuntimeMedia::from_bytes("sega-mapper.sms", vec![0; 0x1_0000]).unwrap();
+        let config = session_config(SmsCartridgeMapping::SegaMapper {
+            initial_banks: [0, 1, 2],
+            initial_control: 0,
+            revision: SegaMapperRevision::Standard,
+        });
+
+        let runtime =
+            SmsRuntime::from_media_with_explicit_state(media, config).unwrap();
+
+        assert_eq!(runtime.current_time(), MachineTime::ZERO);
+    }
+
+    #[test]
+    fn raster_identity_mismatch_fails_session_composition_closed() {
+        let media = SmsRuntimeMedia::from_bytes("fixture.sms", vec![0x00]).unwrap();
+        let mut config = session_config(SmsCartridgeMapping::Linear);
+        config.raster_cursor = SmsVdpRasterCursor::new(
+            TemporalIdentity {
+                owner: 8,
+                id: 1,
+                generation: 1,
+            },
+            VdpRegion::Ntsc,
+            DisplayHeight::Lines192,
+            0,
+            0,
+        )
+        .unwrap();
+
+        assert!(matches!(
+            SmsRuntime::from_media_with_explicit_state(media, config),
+            Err(SmsRuntimeSessionError::Raster(
+                sun_sms_machine::VdpRasterDispatchError::IdentityMismatch
+            ))
+        ));
+    }
+}
