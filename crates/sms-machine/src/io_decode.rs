@@ -36,6 +36,59 @@ pub(crate) const fn decode_n02_psg_write(port: u16, data: u8) -> Option<N02PsgWr
     }
 }
 
+/// One admitted software I/O write target. Decoding is side-effect free;
+/// a separate opaque authorization is still required before the CPU grant.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SmsIoWriteTarget {
+    Psg(N02PsgWrite),
+    VdpData,
+    VdpControl,
+}
+
+impl SmsIoWriteTarget {
+    pub(crate) const fn operation_id(self) -> &'static str {
+        match self {
+            Self::Psg(operation) => operation.operation_id(),
+            Self::VdpData => "sms1.vdp.data-write",
+            Self::VdpControl => "sms1.vdp.control-write",
+        }
+    }
+
+    pub(crate) const fn is_software_compatibility(self) -> bool {
+        matches!(self, Self::VdpData | Self::VdpControl)
+    }
+}
+
+/// Decode the exact admitted operation class without authorizing it.
+/// PSG retains its existing exact 16-bit N02 fixture. VDP ports use the
+/// canonical low byte only; high-byte ignore is a software compatibility choice.
+pub(crate) const fn decode_sms_io_write(port: u16, data: u8) -> Option<SmsIoWriteTarget> {
+    if let Some(psg) = decode_n02_psg_write(port, data) {
+        return Some(SmsIoWriteTarget::Psg(psg));
+    }
+    match port as u8 {
+        0xBE => Some(SmsIoWriteTarget::VdpData),
+        0xBF => Some(SmsIoWriteTarget::VdpControl),
+        _ => None,
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SmsIoReadTarget {
+    VdpData,
+    VdpStatus,
+}
+
+/// Decode only the two canonical SMS VDP read ports. Status-port read remains
+/// separately blocked because the electrical data-bus drive is unresolved.
+pub(crate) const fn decode_sms_io_read(port: u16) -> Option<SmsIoReadTarget> {
+    match port as u8 {
+        0xBE => Some(SmsIoReadTarget::VdpData),
+        0xBF => Some(SmsIoReadTarget::VdpStatus),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{N02PsgWrite, decode_n02_psg_write};
