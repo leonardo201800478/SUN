@@ -879,4 +879,55 @@ mod tests {
         assert!(outcome.system_ram_written);
         assert_eq!(memory.cartridge().sega_bank(0), Some(0));
     }
+    #[test]
+    fn bios_overlay_wins_until_port_3e_disables_it_then_cartridge_is_visible() {
+        let mut rom = vec![0x11; 0x8000];
+        rom[0] = 0x22;
+        let cartridge = Cartridge::new_sega(rom, [0, 1, 2], 0).unwrap();
+        let mut memory = SmsMemory::new_with_firmware(
+            cartridge,
+            MemoryControl::from_port_value(0x00),
+            [0; SYSTEM_RAM_BYTES],
+            &[0xA5, 0x5A],
+        )
+        .unwrap();
+
+        assert_eq!(memory.firmware_len(), Some(2));
+        assert_eq!(memory.read(0x0000), BusRead::Driven(0xA5));
+        assert_eq!(memory.read(0x0001), BusRead::Driven(0x5A));
+        assert_eq!(memory.read(0x0002), BusRead::Driven(0x11));
+
+        memory.write_memory_control_port(0x04);
+        assert_eq!(memory.read(0x0000), BusRead::Driven(0x22));
+        assert_eq!(memory.read(0x0001), BusRead::Driven(0x11));
+    }
+
+    #[test]
+    fn bios_mapping_rejects_empty_and_oversized_images() {
+        let cartridge = || Cartridge::new_sega(vec![0; 0x8000], [0, 1, 2], 0).unwrap();
+        assert_eq!(
+            SmsMemory::new_with_firmware(
+                cartridge(),
+                MemoryControl::from_port_value(0),
+                [0; SYSTEM_RAM_BYTES],
+                &[],
+            )
+            .err(),
+            Some(FirmwareMappingError::EmptyFirmware)
+        );
+        assert_eq!(
+            SmsMemory::new_with_firmware(
+                cartridge(),
+                MemoryControl::from_port_value(0),
+                [0; SYSTEM_RAM_BYTES],
+                &vec![0; SMS_BIOS_WINDOW_BYTES + 1],
+            )
+            .err(),
+            Some(FirmwareMappingError::FirmwareExceedsWindow {
+                size: SMS_BIOS_WINDOW_BYTES + 1,
+                maximum: SMS_BIOS_WINDOW_BYTES,
+            })
+        );
+    }
+
 }
