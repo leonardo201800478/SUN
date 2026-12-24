@@ -235,10 +235,8 @@ impl SmsRuntime {
                         SmsVdpBoundaryRunError::Raster(VdpRasterDispatchError::NotConfigured),
                     ))?
                     .display_height();
-                let composed = self
-                    .machine
-                    .vdp()
-                    .render_mode4_scanline_with_sprite_limit(
+                let scanline = self
+                    .render_mode4_rgb8_scanline(
                         boundary.position().1,
                         display_height,
                         latched_vertical_scroll,
@@ -248,23 +246,46 @@ impl SmsRuntime {
                         boundary: Box::new(outcome),
                         error,
                     })?;
-                let palette = sms1_cram_palette_to_rgb(self.machine.vdp().cram());
-                let scanline = VdpRgbScanline {
-                    pixels: core::array::from_fn(|x| {
-                        palette[usize::from(composed.palette_indices[x])]
-                    }),
-                    backdrop: composed.backdrop,
-                    sprite_indices: composed.sprite_indices,
-                    sprite_collision: composed.sprite_collision,
-                    sprite_overflow: composed.sprite_overflow,
-                    sprites_on_line: composed.sprites_on_line,
-                };
                 Ok(SmsRuntimeLineOutcome::Dispatched {
                     boundary: outcome,
                     scanline: Box::new(scanline),
                 })
             }
         }
+    }
+
+    /// Convert one already-dispatched Mode 4 line into RGB8 without allocating.
+    ///
+    /// The caller supplies the explicit raster line and display profile. This
+    /// helper only samples the current VDP state; it does not advance time or
+    /// infer pixel/raster timing.
+    fn render_mode4_rgb8_scanline(
+        &self,
+        scanline_index: u16,
+        display_height: sun_sms_vdp::DisplayHeight,
+        latched_vertical_scroll: u8,
+        sprite_limit_mode: SpriteLimitMode,
+    ) -> Result<VdpRgbScanline, VdpRenderError> {
+        let composed = self
+            .machine
+            .vdp()
+            .render_mode4_scanline_with_sprite_limit(
+                scanline_index,
+                display_height,
+                latched_vertical_scroll,
+                sprite_limit_mode,
+            )?;
+        let palette = sms1_cram_palette_to_rgb(self.machine.vdp().cram());
+        Ok(VdpRgbScanline {
+            pixels: core::array::from_fn(|x| {
+                palette[usize::from(composed.palette_indices[x])]
+            }),
+            backdrop: composed.backdrop,
+            sprite_indices: composed.sprite_indices,
+            sprite_collision: composed.sprite_collision,
+            sprite_overflow: composed.sprite_overflow,
+            sprites_on_line: composed.sprites_on_line,
+        })
     }
 
     /// Render a stable snapshot of the current VDP state as SMS1 Mode 4 RGB8.
@@ -497,8 +518,7 @@ mod tests {
         assert_eq!(runtime.current_time(), MachineTime::from_ticks(15));
         assert_eq!(runtime.machine().psg().input_divider_phase(), 15);
 
-        let mut captured = [SmsPsgCaptureSample {
-            at: MachineTime::ZERO,
+        let mut captured = [SmsPsgCaptureSample {            at: MachineTime::ZERO,
             output: PsgDigitalOutput {
                 channel_logic_levels: [false; 4],
                 attenuation: [0; 4],
@@ -997,7 +1017,6 @@ mod tests {
         assert_eq!(runtime.raster_cursor().unwrap().next_position(), (0, 0));
     }
 }
-
 /// A completed 192-line SMS1 Mode 4 frame assembled from dispatched scanlines.
 ///
 /// This is a backend-owned frame value. It does not publish to a window,
@@ -1380,35 +1399,48 @@ impl SmsRuntime {
             .validate_boundary(boundary)
             .map_err(SmsRuntimeFrameStepError::Assembly)?;
 
-        let line_outcome = match self.run_to_line_boundary_and_render_rgb8(
-            boundary,
-            safe_horizon,
-            max_tstates,
-            latched_vertical_scroll,
-            wait_sample_provider,
-        ) {
-            Ok(outcome) => outcome,
-            Err(error) => {
-                if matches!(error, SmsRuntimeLineError::RenderAfterDispatch { .. }) {
-                    assembler.poison_after_dispatch_failure();
-                }
-                return Err(SmsRuntimeFrameStepError::Line(error));
-            }
-        };
+        let boundary_outcome = self
+            .run_to_line_boundary(boundary, safe_horizon, max_tstates, wait_sample_provider)
+            .map_err(|error| {
+                SmsRuntimeFrameStepError::Line(SmsRuntimeLineError::Boundary(error))
+            })?;
 
-        match line_outcome {
-            SmsRuntimeLineOutcome::StoppedBeforeBoundary { boundary } => {
+        match boundary_outcome {
+            stopped @ SmsVdpBoundaryRunOutcome::StoppedBeforeBoundary { .. } => {
                 Ok(SmsRuntimeFrameStepOutcome::StoppedBeforeBoundary {
-                    boundary,
+                    boundary: stopped,
                     collected_scanlines: assembler.collected_scanlines(),
                 })
             }
-            SmsRuntimeLineOutcome::Dispatched {
-                boundary: run,
-                scanline,
-            } => {
+            run @ SmsVdpBoundaryRunOutcome::Dispatched { .. } => {
+                let display_height = self
+                    .raster_cursor()
+                    .ok_or(SmsRuntimeFrameStepError::Line(
+                        SmsRuntimeLineError::Boundary(SmsVdpBoundaryRunError::Raster(
+                            VdpRasterDispatchError::NotConfigured,
+                        )),
+                    ))?
+                    .display_height();
+                let scanline = match self.render_mode4_rgb8_scanline(
+                    boundary.position().1,
+                    display_height,
+                    latched_vertical_scroll,
+                    self.sprite_limit_mode,
+                ) {
+                    Ok(scanline) => scanline,
+                    Err(error) => {
+                        assembler.poison_after_dispatch_failure();
+                        return Err(SmsRuntimeFrameStepError::Line(
+                            SmsRuntimeLineError::RenderAfterDispatch {
+                                boundary: Box::new(run),
+                                error,
+                            },
+                        ));
+                    }
+                };
+
                 match assembler
-                    .accept_dispatched_line(boundary, *scanline)
+                    .accept_dispatched_line(boundary, scanline)
                     .map_err(SmsRuntimeFrameStepError::Assembly)?
                 {
                     Some(frame) => Ok(SmsRuntimeFrameStepOutcome::FrameComplete {
