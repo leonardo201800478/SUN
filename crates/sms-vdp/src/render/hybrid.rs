@@ -11,7 +11,10 @@
 
 use core::fmt;
 
-use super::{DisplayHeight, SmsVdp, SpriteLimitMode, VDP_SCANLINE_WIDTH, VdpComposedScanline, VdpRenderError};
+use super::{
+    DisplayHeight, SmsVdp, SpriteLimitMode, VdpComposedScanline, VdpRenderError,
+    VDP_SCANLINE_WIDTH,
+};
 
 /// Line-local status observations available after a complete scanline.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -135,19 +138,17 @@ impl HybridScanlineState {
             return Ok(());
         }
 
-        let rendered = match self.cached_line.as_ref() {
-            Some(line) => Some(line.clone()),
-            None => Some(
-                vdp.render_mode4_scanline_with_sprite_limit(
+        let line = match self.cached_line.as_ref() {
+            Some(line) => line.clone(),
+            None => vdp
+                .render_mode4_scanline_with_sprite_limit(
                     self.scanline,
                     display_height,
                     latched_vertical_scroll,
                     sprite_limit_mode,
                 )
                 .map_err(HybridScanlineError::Render)?,
-            ),
         };
-        let line = rendered.as_ref().expect("rendered line must be present");
 
         self.palette_indices[self.cursor..pixel_boundary]
             .copy_from_slice(&line.palette_indices[self.cursor..pixel_boundary]);
@@ -234,12 +235,31 @@ mod tests {
             .unwrap();
         let mut state = HybridScanlineState::new(0);
         state
-            .catch_up_to_pixel(&vdp, DisplayHeight::Lines192, 0, SpriteLimitMode::HardwareLimit, 64)
+            .catch_up_to_pixel(
+                &vdp,
+                DisplayHeight::Lines192,
+                0,
+                SpriteLimitMode::HardwareLimit,
+                64,
+            )
             .unwrap();
         state
-            .catch_up_to_pixel(&vdp, DisplayHeight::Lines192, 0, SpriteLimitMode::HardwareLimit, 128)
+            .catch_up_to_pixel(
+                &vdp,
+                DisplayHeight::Lines192,
+                0,
+                SpriteLimitMode::HardwareLimit,
+                128,
+            )
             .unwrap();
-        state.finish(&vdp, DisplayHeight::Lines192, 0, SpriteLimitMode::HardwareLimit).unwrap();
+        state
+            .finish(
+                &vdp,
+                DisplayHeight::Lines192,
+                0,
+                SpriteLimitMode::HardwareLimit,
+            )
+            .unwrap();
 
         assert!(state.is_complete());
         assert_eq!(state.palette_indices(), &expected.palette_indices);
@@ -255,12 +275,23 @@ mod tests {
         let after = vdp(7);
         let mut state = HybridScanlineState::new(0);
         state
-            .catch_up_to_pixel(&before, DisplayHeight::Lines192, 0, SpriteLimitMode::HardwareLimit, 100)
+            .catch_up_to_pixel(
+                &before,
+                DisplayHeight::Lines192,
+                0,
+                SpriteLimitMode::HardwareLimit,
+                100,
+            )
             .unwrap();
         let prefix = *state.palette_indices();
         state.mark_vdp_state_changed();
         state
-            .finish(&after, DisplayHeight::Lines192, 0, SpriteLimitMode::HardwareLimit)
+            .finish(
+                &after,
+                DisplayHeight::Lines192,
+                0,
+                SpriteLimitMode::HardwareLimit,
+            )
             .unwrap();
 
         assert_eq!(&state.palette_indices()[..100], &prefix[..100]);
@@ -272,14 +303,32 @@ mod tests {
         let vdp = vdp(2);
         let mut state = HybridScanlineState::new(0);
         assert_eq!(
-            state.catch_up_to_pixel(&vdp, DisplayHeight::Lines192, 0, SpriteLimitMode::HardwareLimit, 257),
+            state.catch_up_to_pixel(
+                &vdp,
+                DisplayHeight::Lines192,
+                0,
+                SpriteLimitMode::HardwareLimit,
+                257,
+            ),
             Err(HybridScanlineError::PixelBoundaryOutOfRange { boundary: 257 })
         );
         state
-            .catch_up_to_pixel(&vdp, DisplayHeight::Lines192, 0, SpriteLimitMode::HardwareLimit, 80)
+            .catch_up_to_pixel(
+                &vdp,
+                DisplayHeight::Lines192,
+                0,
+                SpriteLimitMode::HardwareLimit,
+                80,
+            )
             .unwrap();
         assert_eq!(
-            state.catch_up_to_pixel(&vdp, DisplayHeight::Lines192, 0, SpriteLimitMode::HardwareLimit, 79),
+            state.catch_up_to_pixel(
+                &vdp,
+                DisplayHeight::Lines192,
+                0,
+                SpriteLimitMode::HardwareLimit,
+                79,
+            ),
             Err(HybridScanlineError::PixelBoundaryRegressed { current: 80, requested: 79 })
         );
         assert_eq!(state.materialized_pixels(), 80);
