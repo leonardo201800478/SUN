@@ -28,10 +28,11 @@ This is a digital clock-count relationship only. It does not select an absolute 
 3. Only when the preview reports one elapsed local cycle does the machine prepare a candidate PSG state by copying the current device and advancing it by exactly one input clock.
 4. If that required PSG advance reports unresolved Tone-2-derived noise (`Tone2NoiseClockBlocked` or `Tone2PeriodTooSmall`), the machine returns `BlockUnresolved(PsgClockUnresolved)` before the CHRONOS grant commits time. CPU state, PSG state and virtual time remain unchanged.
 5. If CHRONOS reaches the next Z80 clock edge but withholds the CPU grant because an endpoint obligation remains, the PSG consumes that elapsed shared clock while the CPU continuation remains pending.
-6. After a successful grant and CPU T-state completion, the candidate PSG state becomes current. The machine checks that the actual clock-domain cycle delta exactly matches the read-only preview; a mismatch is terminal and cannot silently drop or duplicate a PSG clock.
-7. A production I/O action still returns its existing `BlockUnresolved` result before a grant. Therefore the blocked T-state does not clock the PSG; earlier completed T-states remain committed.
-8. The existing `cfg(test)` PSG I/O fixture is also blocked by the integrated driver with `BlockUnresolved(PsgWriteOrderingUnresolved)` because the write-versus-PSG-clock ordering is UNKNOWN. The legacy CPU-only test path remains available for the bounded N02 fixture.
-9. WAIT-extended T-states clock the PSG only when those T-states actually complete. Missing or invalid WAIT observations continue to block before a grant.
+6. Once CHRONOS commits the local edge, the candidate PSG digital state is committed against that elapsed cycle before later bus/CPU continuation processing. This is a software state-accounting boundary only; it does not define physical sub-T-state ordering between the PSG and bus effects. If a terminal bridge error occurs after the edge was committed, the machine still keeps the PSG aligned before propagating the error.
+7. The machine checks that the actual clock-domain cycle delta exactly matches the read-only preview; a mismatch is terminal and cannot silently drop or duplicate a PSG clock.
+8. A production I/O action still returns its existing `BlockUnresolved` result before a grant. Therefore the blocked T-state does not clock the PSG; earlier completed T-states remain committed.
+9. The existing `cfg(test)` PSG I/O fixture is also blocked by the integrated driver with `BlockUnresolved(PsgWriteOrderingUnresolved)` because the write-versus-PSG-clock ordering is UNKNOWN. The legacy CPU-only test path remains available for the bounded N02 fixture.
+10. WAIT-extended T-states clock the PSG only when those T-states actually complete. Missing or invalid WAIT observations continue to block before a grant.
 
 The implementation uses the existing `SmsPsg::advance_input_clocks(1)` contract. It does not duplicate the /16 divider, use host time/sample rate, or introduce another clock domain.
 
