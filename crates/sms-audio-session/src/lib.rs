@@ -124,6 +124,7 @@ pub enum SmsAudioSessionError {
         current_ticks: u128,
     },
     CaptureBufferStalled,
+    Stopped,
 }
 
 impl fmt::Display for SmsAudioSessionError {
@@ -149,6 +150,7 @@ where
     last_capture_ticks: Option<u128>,
     counters: SmsAudioCounters,
     last_audio_error: Option<String>,
+    stopped: bool,
 }
 
 impl<S, const TAPS: usize, const PHASES: usize> SmsAudioSession<S, TAPS, PHASES>
@@ -191,6 +193,7 @@ where
             last_capture_ticks: None,
             counters: SmsAudioCounters::default(),
             last_audio_error: None,
+            stopped: false,
         })
     }
 
@@ -205,6 +208,9 @@ where
     where
         F: FnMut(Z80Action) -> Option<WaitSampleInput>,
     {
+        if self.stopped {
+            return Err(SmsAudioSessionError::Stopped);
+        }
         self.retry_pending_audio()?;
 
         let start_time = self.runtime.current_time();
@@ -278,6 +284,9 @@ where
     pub fn retry_pending_audio(&mut self) -> Result<(), SmsAudioSessionError> {
         if self.pending_samples == 0 {
             return Ok(());
+        }
+        if self.stopped {
+            return Err(SmsAudioSessionError::Stopped);
         }
 
         let samples = &self.capture[..self.pending_samples];
@@ -359,6 +368,7 @@ where
 
     /// Stop and join the host worker. Runtime state is not advanced.
     pub fn stop(&mut self) -> Result<(), String> {
+        self.stopped = true;
         self.sink.stop().map_err(|error| {
             let message = error.to_string();
             self.last_audio_error = Some(message.clone());
@@ -677,8 +687,16 @@ mod tests {
         session.sink.underrun_frames = 17;
         run(&mut session, 64);
         assert_eq!(session.sink_stats().underrun_frames, 17);
+        let stopped_at = session.current_time();
         session.stop().unwrap();
         assert!(session.sink.stopped);
         assert_eq!(session.sink_stats().status, PcmSinkStatus::Stopped);
+        let result = session.run_until(
+            AdvanceConstraints::new(MachineTime::from_ticks(10_000)),
+            64,
+            |_| None,
+        );
+        assert_eq!(result, Err(SmsAudioSessionError::Stopped));
+        assert_eq!(session.current_time(), stopped_at);
     }
 }
