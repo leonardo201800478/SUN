@@ -193,11 +193,7 @@ impl HybridScanlineState {
             });
         }
 
-        let key = CachedLineKey::new(
-            display_height,
-            latched_vertical_scroll,
-            sprite_limit_mode,
-        );
+        let key = CachedLineKey::new(display_height, latched_vertical_scroll, sprite_limit_mode);
         if self
             .cached_line
             .as_ref()
@@ -357,7 +353,10 @@ mod tests {
         .unwrap()
     }
 
-    fn finish(state: &mut HybridScanlineState, vdp: &SmsVdp) -> Option<super::HybridScanlineStatus> {
+    fn finish(
+        state: &mut HybridScanlineState,
+        vdp: &SmsVdp,
+    ) -> Option<super::HybridScanlineStatus> {
         state
             .finish(
                 vdp,
@@ -434,7 +433,11 @@ mod tests {
         assert!(state.is_complete());
         assert_eq!(state.materialized_pixels(), 256);
         assert_eq!(&state.palette_indices()[..100], &prefix[..100]);
-        assert!(state.palette_indices()[100..].iter().all(|value| *value == 2));
+        assert!(
+            state.palette_indices()[100..]
+                .iter()
+                .all(|value| *value == 2)
+        );
     }
 
     #[test]
@@ -497,8 +500,16 @@ mod tests {
                 128,
             )
             .unwrap();
-        assert!(state.palette_indices()[..64].iter().all(|value| *value == 1));
-        assert!(state.palette_indices()[64..128].iter().all(|value| *value == 2));
+        assert!(
+            state.palette_indices()[..64]
+                .iter()
+                .all(|value| *value == 1)
+        );
+        assert!(
+            state.palette_indices()[64..128]
+                .iter()
+                .all(|value| *value == 2)
+        );
         assert_eq!(state.status(), None);
     }
 
