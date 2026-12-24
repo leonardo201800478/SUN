@@ -1500,13 +1500,9 @@ pub enum SmsMachineError {
     PsgClockUnresolved,
     PsgClockDomainReversed,
     PsgClockAdvanceMismatch(u128),
-    #[cfg(test)]
     IoAuthorizationContextMismatch,
-    #[cfg(test)]
     PsgCommit(TransactionError),
-    #[cfg(test)]
     PsgEffect(sun_sms_psg::PsgError),
-    #[cfg(test)]
     PsgEffectIdExhausted,
     UnexpectedWaitInput,
     MissingWaitTransactionId,
