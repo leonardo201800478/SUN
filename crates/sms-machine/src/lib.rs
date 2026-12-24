@@ -4,8 +4,10 @@
 //!
 //! This increment owns immutable machine identity and composes the existing
 //! CHRONOS/Z80 bridge, memory, VDP, and PSG state cores. Its stepping API is
-//! limited to M1 opcode fetches, memory reads, CPU-local internal T-states,
-//! and enabled system-RAM writes. Mapper/cartridge writes remain blocked. CHRONOS-owned VDP line-boundary
+//! covers M1 opcode fetches, memory reads, CPU-local internal T-states,
+//! enabled system-RAM writes, and the bounded N02 I/O-write bridge. Production
+//! N02 admission remains fail-closed while its registry is empty; mapper/cartridge
+//! writes and all I/O reads remain blocked. CHRONOS-owned VDP line-boundary
 //! dispatch and the partial PSG input-clock path are integrated. Production
 //! Production SMS I/O uses the bounded N02 decoder and existing
 //! authorization/commit bridge, but remains fail-closed while the production
