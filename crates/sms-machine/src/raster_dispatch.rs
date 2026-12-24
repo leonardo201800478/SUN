@@ -8,7 +8,7 @@
 use core::fmt;
 
 use sun_chronos_coordinator::{AdvanceConstraints, AdvancePlan, LimitSource, TemporalIdentity};
-use sun_chronos_time::{ClockRatio, MachineTime};
+use sun_chronos_time::MachineTime;
 use sun_sms_vdp::{
     DisplayHeight, VdpCounterError, VdpLineEvent, VdpPartNumber, VdpRegion,
     v_counter_value_for_scanline,
