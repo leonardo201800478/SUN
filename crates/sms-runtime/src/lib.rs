@@ -518,7 +518,8 @@ mod tests {
         assert_eq!(runtime.current_time(), MachineTime::from_ticks(15));
         assert_eq!(runtime.machine().psg().input_divider_phase(), 15);
 
-        let mut captured = [SmsPsgCaptureSample {            at: MachineTime::ZERO,
+        let mut captured = [SmsPsgCaptureSample {
+            at: MachineTime::ZERO,
             output: PsgDigitalOutput {
                 channel_logic_levels: [false; 4],
                 attenuation: [0; 4],
@@ -1017,6 +1018,7 @@ mod tests {
         assert_eq!(runtime.raster_cursor().unwrap().next_position(), (0, 0));
     }
 }
+
 /// A completed 192-line SMS1 Mode 4 frame assembled from dispatched scanlines.
 ///
 /// This is a backend-owned frame value. It does not publish to a window,
