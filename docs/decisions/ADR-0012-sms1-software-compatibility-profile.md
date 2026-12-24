@@ -22,6 +22,20 @@ O perfil autorizado é `SMS1_NTSC_JAPAN`: Master System I, mercado Japão, NTSC,
 5. Mapper, I/O, IRQ e VDP operam apenas dentro das capacidades implementadas para este perfil. Revisões, bits, periféricos e operações fora do contrato permanecem bloqueados.
 6. Autorizações opacas de dispositivo e transação continuam sendo exigidas onde os contratos de `device-contracts`, `bus-core` e adapters as definem. Esta ADR autoriza a compatibilidade SMS1; não permite contornar validação estrutural, atomicidade, exactly-once, snapshot/replay ou limites do CHRONOS.
 
+## Raster autônomo modelado por software
+
+Para o perfil SMS1 admitido, fica autorizada uma fonte autônoma de fronteiras de scanline, implementada como agenda inteira conduzida pelo CHRONOS:
+
+- **NTSC:** 262 linhas por frame.
+- **PAL:** 313 linhas por frame.
+- **Linha:** 228 Z80 T-states por linha; no domínio comum adotado pelo runtime, três ticks inteiros por T-state (684 ticks por linha).
+- A região é explícita no cursor de raster. O perfil de sessão permanece identificado separadamente; selecionar PAL para a agenda não cria uma nova identidade física nem infere mercado/placa.
+- Cada fronteira é publicada como boundary pertencente ao dispositivo e selecionada pelo CHRONOS. A máquina só despacha o VDP depois de alcançar exatamente esse timestamp. O CHRONOS continua controlando toda progressão de CPU/PSG e a ordenação serial.
+- O evento de linha atualiza o contador de linha R#10 e os flags VBlank/H-IRQ do VDP; a saída combinada do VDP é propagada ao nível INT do Z80. A leitura de status limpa os flags pendentes no core VDP e a linha INT é recalculada. A rota de produção de portas $BE/$BF continua separada e não é admitida por esta PR.
+- O modelo VDP admitido nesta fatia permanece **315-5124 com 192 linhas visíveis**. 315-5246 e alturas de 224/240 linhas não são habilitados por esta decisão.
+
+Esses números e transições são **OBSERVATION / software-modeled compatibility contract**. Não são FACT de clock, raster ou fase elétrica de silício físico. H-counter/TH latch, alinhamento físico sub-scanline pixel↔Z80 e zoom horizontal SMS1 permanecem `UNKNOWN` / `BlockUnresolved`.
+
 ## Fail-closed seletivo
 
 - **Executar:** operações cobertas pelo contrato de compatibilidade SMS1 acima, após sua implementação e testes discriminantes.
