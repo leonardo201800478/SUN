@@ -302,8 +302,8 @@ impl SmsRuntime {
                 if entry_model != SmsFirmwareModel::MasterSystem {
                     return Err(SmsRuntimeSessionError::FirmwareModelMismatch(entry_model));
                 }
-                let bios = build_bios_rom(&entry, image)
-                    .map_err(SmsRuntimeSessionError::FirmwareBuild)?;
+                let bios =
+                    build_bios_rom(&entry, image).map_err(SmsRuntimeSessionError::FirmwareBuild)?;
                 (
                     Some(bios),
                     MemoryControl::from_port_value(BIOS_POWER_ON_CONTROL),
@@ -653,19 +653,37 @@ mod tests {
         let runtime = SmsRuntime::from_media_for_profile(media, SMS1_NTSC_JAPAN, 77).unwrap();
 
         assert_eq!(runtime.current_time(), MachineTime::ZERO);
-        assert_eq!(runtime.machine().context().profile().id(), "sms1-ntsc-japan");
+        assert_eq!(
+            runtime.machine().context().profile().id(),
+            "sms1-ntsc-japan"
+        );
         assert_eq!(runtime.machine().bridge().clock().ratio().numerator(), 1);
         assert_eq!(runtime.machine().bridge().clock().ratio().denominator(), 3);
-        assert_eq!(runtime.machine().memory().memory_control().port_value(), 0x00);
-        assert_eq!(runtime.machine().memory().cartridge().mapper_kind(), MapperKind::Sega);
+        assert_eq!(
+            runtime.machine().memory().memory_control().port_value(),
+            0x00
+        );
+        assert_eq!(
+            runtime.machine().memory().cartridge().mapper_kind(),
+            MapperKind::Sega
+        );
         assert_eq!(runtime.machine().memory().cartridge().sega_bank(0), Some(0));
         assert_eq!(runtime.machine().memory().cartridge().sega_bank(1), Some(1));
         assert_eq!(runtime.machine().memory().cartridge().sega_bank(2), Some(2));
-        assert_eq!(runtime.machine().memory().cartridge().sega_control(), Some(0));
+        assert_eq!(
+            runtime.machine().memory().cartridge().sega_control(),
+            Some(0)
+        );
         assert_eq!(runtime.machine().memory().firmware_len(), None);
         assert_eq!(runtime.machine().controller_port_3f(), 0xFF);
-        assert_eq!(runtime.machine().memory().read(0x0000), BusRead::Driven(0x00));
-        assert_eq!(runtime.machine().bridge().cpu().registers(), Z80Registers::default());
+        assert_eq!(
+            runtime.machine().memory().read(0x0000),
+            BusRead::Driven(0x00)
+        );
+        assert_eq!(
+            runtime.machine().bridge().cpu().registers(),
+            Z80Registers::default()
+        );
     }
 
     #[test]
@@ -790,8 +808,17 @@ mod tests {
         .unwrap();
 
         assert_eq!(runtime.machine().memory().firmware_len(), Some(3));
-        assert_eq!(runtime.machine().memory().read(0x0000), BusRead::Driven(b'a'));
-        assert_eq!(runtime.machine().memory().read(0x0002), BusRead::Driven(b'c'));
-        assert_eq!(runtime.machine().memory().read(0x0003), BusRead::Driven(0x11));
+        assert_eq!(
+            runtime.machine().memory().read(0x0000),
+            BusRead::Driven(b'a')
+        );
+        assert_eq!(
+            runtime.machine().memory().read(0x0002),
+            BusRead::Driven(b'c')
+        );
+        assert_eq!(
+            runtime.machine().memory().read(0x0003),
+            BusRead::Driven(0x11)
+        );
     }
 }
