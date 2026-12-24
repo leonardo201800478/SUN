@@ -1236,39 +1236,17 @@ impl SmsMachine {
         }
     }
 
-    #[cfg(test)]
-    pub fn set_test_io_commit_authorization(
-        &mut self,
-        authorization: IoCommitAuthorization,
-    ) -> Result<(), SmsMachineError> {
-        if self.bridge.cpu().next_action().is_ok()
-            || !self.test_authorization_matches_context(authorization)
-        {
-            return Err(SmsMachineError::IoAuthorizationContextMismatch);
-        }
-        self.io_commit_authorization = Some(authorization);
-        Ok(())
-    }
-
-    #[cfg(test)]
-    fn test_authorization_matches_context(&self, authorization: IoCommitAuthorization) -> bool {
-        let Some(decoded) = decode_n02_psg_write(
-            authorization.port().value(),
-            match authorization.operation().as_str() {
-                "sms1.psg.n02.tone0-volume-latch" => 0x9F,
-                "sms1.psg.n02.tone0-volume-data" => 0x05,
-                _ => return false,
-            },
-        ) else {
-            return false;
-        };
-        let decoded_operation_matches = decoded.operation_id() == authorization.operation().as_str();
+    fn io_authorization_matches_context(&self, authorization: IoCommitAuthorization) -> bool {
+        let operation_supported = matches!(
+            authorization.operation().as_str(),
+            "sms1.psg.n02.tone0-volume-latch" | "sms1.psg.n02.tone0-volume-data"
+        );
         let selected_port = matches!(authorization.port().value(), 0x9F7E | 0x9F7F);
         let Some(hardware_profile) = self.context.sms_hardware_profile() else {
             return false;
         };
         let expected_requirements = HardwareIdentityRequirements::new([true; 9]);
-        decoded_operation_matches
+        operation_supported
             && selected_port
             && authorization.profile() == self.context.profile()
             && authorization.software_model()
@@ -1286,14 +1264,12 @@ impl SmsMachine {
             && authorization.rendezvous() == IoCommitRendezvous::CpuBridgeCompletion
     }
 
-    #[cfg(test)]
-    fn test_io_write_is_authorized(&self, pins: sun_z80_core::IoWritePins) -> bool {
-        let Some(authorization) = self.io_commit_authorization else {
-            return false;
-        };
-        let selected_port = matches!(pins.port_address, 0x9F7E | 0x9F7F);
-        if !self.test_authorization_matches_context(authorization)
-            || !selected_port
+    fn io_write_is_authorized(
+        &self,
+        pins: sun_z80_core::IoWritePins,
+        authorization: IoCommitAuthorization,
+    ) -> bool {
+        if !self.io_authorization_matches_context(authorization)
             || !authorization.authorizes_port_write(pins.port_address)
         {
             return false;
@@ -1308,6 +1284,20 @@ impl SmsMachine {
                     self.psg.latched_register() == 1
                 }
             }
+    }
+
+    #[cfg(test)]
+    pub fn set_test_io_commit_authorization(
+        &mut self,
+        authorization: IoCommitAuthorization,
+    ) -> Result<(), SmsMachineError> {
+        if self.bridge.cpu().next_action().is_ok()
+            || !self.io_authorization_matches_context(authorization)
+        {
+            return Err(SmsMachineError::IoAuthorizationContextMismatch);
+        }
+        self.io_commit_authorization = Some(authorization);
+        Ok(())
     }
 
     pub const fn context(&self) -> &SmsMachineContext {
