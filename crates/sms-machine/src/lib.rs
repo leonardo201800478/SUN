@@ -6151,10 +6151,7 @@ mod tests {
         assert!(!t1.wait_sample);
         assert!(matches!(
             machine
-                .step_sms_tstate(
-                    AdvanceConstraints::new(MachineTime::from_ticks(100)),
-                    None,
-                )
+                .step_sms_tstate(AdvanceConstraints::new(MachineTime::from_ticks(100)), None,)
                 .unwrap(),
             MachineStepOutcome::TStateCompleted {
                 action: Z80Action::IoWrite(_),
@@ -6171,10 +6168,7 @@ mod tests {
         let before_wait_time = machine.current_time();
         assert_eq!(
             machine
-                .step_sms_tstate(
-                    AdvanceConstraints::new(MachineTime::from_ticks(100)),
-                    None,
-                )
+                .step_sms_tstate(AdvanceConstraints::new(MachineTime::from_ticks(100)), None,)
                 .unwrap(),
             MachineStepOutcome::BlockUnresolved {
                 reason: MachineStepBlockReason::WaitObservationMissing,
