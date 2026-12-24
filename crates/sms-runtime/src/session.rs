@@ -421,7 +421,10 @@ impl SmsRuntime {
 
 #[cfg(test)]
 mod tests {
-    use super::{SmsCartridgeMapping, SmsRuntimeSessionConfig, SmsRuntimeSessionError};
+    use super::{
+        SmsCartridgeMapping, SmsRuntimeBootMode, SmsRuntimeSessionConfig,
+        SmsRuntimeSessionError, SMS1_NTSC_JAPAN,
+    };
     use crate::{SmsRuntime, SmsRuntimeMedia};
     use sun_chronos_coordinator::TemporalIdentity;
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
