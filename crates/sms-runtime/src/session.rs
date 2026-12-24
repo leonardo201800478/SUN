@@ -277,8 +277,7 @@ mod tests {
         let mut rom = vec![0; 0x2000];
         rom[..8].copy_from_slice(&[0x3E, 0xA5, 0x21, 0x00, 0xC0, 0x77, 0x18, 0xFE]);
 
-        let one_shot_media =
-            SmsRuntimeMedia::from_bytes("sun-first-rom.sms", rom.clone()).unwrap();
+        let one_shot_media = SmsRuntimeMedia::from_bytes("sun-first-rom.sms", rom.clone()).unwrap();
         let rom_sha256 = one_shot_media.sha256_hex();
         let partitioned_media = SmsRuntimeMedia::from_bytes("sun-first-rom.sms", rom).unwrap();
 
@@ -368,5 +367,4 @@ mod tests {
             partitioned.machine().psg().snapshot()
         );
     }
-
 }
