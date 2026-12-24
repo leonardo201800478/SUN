@@ -20,7 +20,7 @@ use rfd::FileDialog;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 use sun_sms_runtime::SmsRuntimeMedia;
 use sun_sms_firmware::{SmsFirmwareCatalog, SmsFirmwareScanEntry};
-use firmware_manager::{available_firmware_names, firmware_id_for_name, firmware_name_for_id, format_scan_report};
+use firmware_manager::{available_firmware_names, firmware_id_for_name, firmware_name_for_id, firmware_path_for_id, format_scan_report};
 use video_presenter::WgpuFramePresenter;
 
 slint::include_modules!();
@@ -223,11 +223,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .unwrap_or_default();
                 if options.contains(&name) {
                     if let Some(id) = firmware_id_for_name(&name) {
-                        command_preferences.borrow_mut().set_selected_firmware(&console, &region, id);
-                        if let Err(error) = command_preferences.borrow().save() {
-                            window.set_status_text(format!("Seleção alterada, mas não foi possível salvar: {error}").into());
+                        let selected_path = command_firmware_entries
+                            .lock()
+                            .ok()
+                            .and_then(|entries| firmware_path_for_id(&entries, &id));
+                        if let Some(selected_path) = selected_path {
+                            command_preferences
+                                .borrow_mut()
+                                .set_selected_firmware(&console, &region, id, selected_path);
+                            if let Err(error) = command_preferences.borrow().save() {
+                                window.set_status_text(format!("Seleção alterada, mas não foi possível salvar: {error}").into());
+                            } else {
+                                window.set_status_text("Firmware e arquivo selecionados para o próximo carregamento; o runtime ainda não consome esta seleção.".into());
+                            }
                         } else {
-                            window.set_status_text("Firmware selecionado para o próximo carregamento; nenhuma alteração foi feita na sessão ou no estado da máquina.".into());
+                            window.set_status_text("Seleção recusada: arquivo não está mais disponível no resultado do scan.".into());
                         }
                     }
                 } else {
