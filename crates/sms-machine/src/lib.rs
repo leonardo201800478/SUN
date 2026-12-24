@@ -1281,7 +1281,11 @@ impl SmsMachine {
             authorization.operation().as_str(),
             "sms1.psg.n02.tone0-volume-latch" | "sms1.psg.n02.tone0-volume-data"
         );
-        let selected_port = matches!(authorization.port().value(), 0x9F7E | 0x9F7F);
+        let selected_port = [
+            PortMatch::new(0x9F7E, u16::MAX).unwrap(),
+            PortMatch::new(0x9F7F, u16::MAX).unwrap(),
+        ]
+        .contains(&authorization.port());
         let Some(hardware_profile) = self.context.sms_hardware_profile() else {
             return false;
         };
