@@ -1,0 +1,76 @@
+name: SUN V2 integrated SMS runtime benchmarks
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "crates/sms-runtime/**"
+      - "crates/sms-audio-dsp/**"
+      - "crates/sms-audio-host/**"
+      - "crates/sms-presenter/**"
+      - "crates/host-wasapi/**"
+      - "crates/host-wgpu/**"
+      - "crates/performance/**"
+      - "benchmarks/sms-runtime/**"
+      - ".github/workflows/sun-v2-sms-runtime-benchmarks.yml"
+  push:
+    branches: [main]
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "crates/sms-runtime/**"
+      - "crates/sms-audio-dsp/**"
+      - "crates/sms-audio-host/**"
+      - "crates/sms-presenter/**"
+      - "crates/host-wasapi/**"
+      - "crates/host-wgpu/**"
+      - "crates/performance/**"
+      - "benchmarks/sms-runtime/**"
+      - ".github/workflows/sun-v2-sms-runtime-benchmarks.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  integrated-sms-runtime-bench:
+    name: Integrated SMS runtime benchmark (Windows x64)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install pinned Rust toolchain
+        shell: bash
+        run: rustup toolchain install 1.100.1 --profile minimal --component clippy --component rustfmt && rustup default 1.100.1
+      - name: Record environment and exact source
+        shell: pwsh
+        run: |
+          "commit=$env:GITHUB_SHA" | Set-Content -Encoding utf8 sms-runtime-benchmark-environment.txt
+          "rust=$((rustc --version).Trim())" | Add-Content -Encoding utf8 sms-runtime-benchmark-environment.txt
+          "cargo=$((cargo --version).Trim())" | Add-Content -Encoding utf8 sms-runtime-benchmark-environment.txt
+          "cpu=$((Get-CimInstance Win32_Processor | Select-Object -First 1 -ExpandProperty Name))" | Add-Content -Encoding utf8 sms-runtime-benchmark-environment.txt
+          "os=$((Get-CimInstance Win32_OperatingSystem).Caption)" | Add-Content -Encoding utf8 sms-runtime-benchmark-environment.txt
+      - name: Run integrated Release benchmark (three independent processes)
+        shell: pwsh
+        run: |
+          $env:SUN_BENCH_COMMIT = $env:GITHUB_SHA
+          $env:RUSTC_VERSION = (rustc --version).Trim()
+          for ($run = 1; $run -le 3; $run++) {
+            $output = "sms-runtime-benchmark-$run.csv"
+            cargo run --manifest-path Cargo.toml --release --locked -p sun-sms-runtime-bench 2>&1 | Tee-Object -FilePath $output
+            if ($LASTEXITCODE -ne 0) { throw "Integrated SMS runtime benchmark failed on repetition $run" }
+          }
+      - name: Upload raw benchmark results
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sun-v2-sms-runtime-benchmark-${{ github.sha }}
+          path: |
+            sms-runtime-benchmark-environment.txt
+            sms-runtime-benchmark-*.csv
+          if-no-files-found: error
+          retention-days: 30
