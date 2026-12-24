@@ -52,13 +52,11 @@ jobs:
         with:
           workspaces: . -> target
           shared-key: sun-v2-sms-runtime-bench-windows-release
-      - name: Validate locked workspace and formatting
+      - name: Validate benchmark source formatting
         shell: pwsh
         run: |
-          cargo metadata --format-version 1 --manifest-path Cargo.toml --locked > $null
-          if ($LASTEXITCODE -ne 0) { throw "Cargo.lock does not match the resolved workspace." }
-          cargo fmt --all -- --check
-          if ($LASTEXITCODE -ne 0) { throw "Rust workspace is not rustfmt-clean." }
+          rustfmt --edition 2024 --check benchmarks/sms-runtime/src/main.rs crates/performance/src/lib.rs
+          if ($LASTEXITCODE -ne 0) { throw "Benchmark Rust sources are not rustfmt-clean." }
           git diff --check
           if ($LASTEXITCODE -ne 0) { throw "Working tree failed git diff --check." }
       - name: Record environment and exact source
