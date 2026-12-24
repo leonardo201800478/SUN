@@ -12,8 +12,7 @@
 use core::fmt;
 
 use super::{
-    DisplayHeight, SmsVdp, SpriteLimitMode, VdpComposedScanline, VdpRenderError,
-    VDP_SCANLINE_WIDTH,
+    DisplayHeight, SmsVdp, SpriteLimitMode, VDP_SCANLINE_WIDTH, VdpComposedScanline, VdpRenderError,
 };
 
 /// Line-local status observations available after a complete scanline.
@@ -78,7 +77,10 @@ impl HybridScanlineState {
             cached_line: None,
             status: None,
             status_reliable: true,
-            stats: HybridScanlineStats { fast_path_pixels: 0, catch_up_pixels: 0 },
+            stats: HybridScanlineStats {
+                fast_path_pixels: 0,
+                catch_up_pixels: 0,
+            },
         }
     }
 
@@ -298,8 +300,14 @@ mod tests {
         assert_eq!(state.palette_indices(), &expected.palette_indices);
         assert_eq!(state.backdrop_mask(), &expected.backdrop);
         assert_eq!(state.sprite_indices(), &expected.sprite_indices);
-        assert_eq!(state.status().unwrap().sprite_collision, expected.sprite_collision);
-        assert_eq!(state.status().unwrap().sprite_overflow, expected.sprite_overflow);
+        assert_eq!(
+            state.status().unwrap().sprite_collision,
+            expected.sprite_collision
+        );
+        assert_eq!(
+            state.status().unwrap().sprite_overflow,
+            expected.sprite_overflow
+        );
     }
 
     #[test]
@@ -329,24 +337,44 @@ mod tests {
         );
 
         assert_eq!(&state.palette_indices()[..100], &prefix[..100]);
-        assert!(state.palette_indices()[100..].iter().all(|value| *value == 23));
+        assert!(
+            state.palette_indices()[100..]
+                .iter()
+                .all(|value| *value == 23)
+        );
     }
 
     #[test]
     fn one_shot_path_is_counted_separately_from_incremental_catch_up() {
         let vdp = vdp(2);
         let mut fast = HybridScanlineState::new(0);
-        fast.finish(&vdp, DisplayHeight::Lines192, 0, SpriteLimitMode::HardwareLimit)
-            .unwrap();
+        fast.finish(
+            &vdp,
+            DisplayHeight::Lines192,
+            0,
+            SpriteLimitMode::HardwareLimit,
+        )
+        .unwrap();
         assert_eq!(fast.stats().fast_path_pixels, 256);
         assert_eq!(fast.stats().catch_up_pixels, 0);
 
         let mut incremental = HybridScanlineState::new(0);
         incremental
-            .catch_up_to_pixel(&vdp, DisplayHeight::Lines192, 0, SpriteLimitMode::HardwareLimit, 96)
+            .catch_up_to_pixel(
+                &vdp,
+                DisplayHeight::Lines192,
+                0,
+                SpriteLimitMode::HardwareLimit,
+                96,
+            )
             .unwrap();
         incremental
-            .finish(&vdp, DisplayHeight::Lines192, 0, SpriteLimitMode::HardwareLimit)
+            .finish(
+                &vdp,
+                DisplayHeight::Lines192,
+                0,
+                SpriteLimitMode::HardwareLimit,
+            )
             .unwrap();
         assert_eq!(incremental.stats().fast_path_pixels, 0);
         assert_eq!(incremental.stats().catch_up_pixels, 256);
@@ -358,11 +386,22 @@ mod tests {
         let after = vdp(7);
         let mut state = HybridScanlineState::new(0);
         state
-            .catch_up_to_pixel(&before, DisplayHeight::Lines192, 0, SpriteLimitMode::HardwareLimit, 80)
+            .catch_up_to_pixel(
+                &before,
+                DisplayHeight::Lines192,
+                0,
+                SpriteLimitMode::HardwareLimit,
+                80,
+            )
             .unwrap();
         state.mark_vdp_state_changed();
         assert_eq!(
-            state.finish(&after, DisplayHeight::Lines192, 0, SpriteLimitMode::HardwareLimit),
+            state.finish(
+                &after,
+                DisplayHeight::Lines192,
+                0,
+                SpriteLimitMode::HardwareLimit
+            ),
             Err(HybridScanlineError::StatusUnavailableAfterMixedStateMutation)
         );
         assert!(state.is_complete());
@@ -401,7 +440,10 @@ mod tests {
                 SpriteLimitMode::HardwareLimit,
                 79,
             ),
-            Err(HybridScanlineError::PixelBoundaryRegressed { current: 80, requested: 79 })
+            Err(HybridScanlineError::PixelBoundaryRegressed {
+                current: 80,
+                requested: 79
+            })
         );
         assert_eq!(state.materialized_pixels(), 80);
     }
