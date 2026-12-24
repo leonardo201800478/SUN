@@ -4096,6 +4096,7 @@ dependencies = [
  "slint",
  "slint-build",
  "sun-sms-audio-host",
+ "sun-sms-audio-session",
  "sun-sms-firmware",
  "sun-sms-presenter",
  "sun-sms-runtime",
@@ -4142,7 +4143,24 @@ version = "0.1.0"
 dependencies = [
  "sun-host-wasapi",
  "sun-sms-audio-dsp",
+ "sun-sms-audio-session",
  "sun-sms-runtime",
+]
+
+[[package]]
+name = "sun-sms-audio-session"
+version = "0.1.0"
+dependencies = [
+ "sun-bus-core",
+ "sun-chronos-coordinator",
+ "sun-chronos-time",
+ "sun-device-contracts",
+ "sun-sms-audio-dsp",
+ "sun-sms-memory",
+ "sun-sms-psg",
+ "sun-sms-runtime",
+ "sun-sms-vdp",
+ "sun-z80-core",
 ]
 
 [[package]]

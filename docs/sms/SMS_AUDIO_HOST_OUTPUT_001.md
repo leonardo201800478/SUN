@@ -9,8 +9,8 @@
 - `sun-sms-audio-dsp` contains caller-configured PSG transfer, linear PSG/FM mixing, rational FIR resampling, and an optional caller-configured analog conditioning stage. It now also exposes an Ares v148 Master System source-level PSG transfer preset; the Ares-matching filter/resampler profile is not yet implemented.
 - `sun-sms-machine` and `sun-sms-runtime` expose a bounded digital capture path that records a PSG output snapshot only when the corresponding input clock is committed through the existing CHRONOS execution path. Capture uses caller-owned storage, stops before the next sample-producing T-state when full, and can resume without losing divider phase. Machine errors report any samples already written for committed edges.
 - Each captured digital snapshot carries its CHRONOS virtual timestamp. The capture is not PCM; the runtime still does not publish a PCM stream or derive a sample rate/resampling ratio.
-- `sun-host-wasapi` provides a standalone native WASAPI render worker, but it is not yet connected to the desktop or runtime.
-- The desktop application still reports `audio_output = false`; it must remain disabled until a real PCM producer is connected.
+- `sun-host-wasapi` provides the native WASAPI render worker. `sun-sms-audio-host::WasapiPcmSink` now adapts it to the host-independent runtime audio session; the desktop factory opens it only after SMS runtime admission.
+- The desktop application still reports `audio_output = false`; it remains disabled until an admitted, executable SMS runtime session is created. The PCM producer now exists in `sun-sms-audio-session`.
 - The mono-to-stereo helper is a pure buffer conversion primitive; the WASAPI worker independently enforces the same front-left/front-right equality at the endpoint boundary.
 
 ## Relative PSG attenuation reference
@@ -74,7 +74,7 @@ The new `sun-host-wasapi` crate implements the host sink boundary:
 - the render loop uses preallocated buffers, fills underruns with silence, and records underrun/overflow/rendered/out-of-range counters;
 - shutdown is bounded by the event wait timeout; no host clock or callback advances CHRONOS.
 
-**Not yet integrated:** the SMS runtime still has no PCM producer, so the desktop does not instantiate this worker and no gameplay audio is emitted by this crate alone. The upstream DSP must resample to the endpoint sample rate reported by `OutputInfo`. Default-device hotplug recovery and MMCSS thread scheduling are not yet implemented. Hardware playback, loopback capture, and in-game A/B are intentionally deferred until the runtime PCM path is connected.
+**Desktop activation remains admission-gated:** the runtime core intentionally exposes digital capture rather than owning PCM. The new `sun-sms-audio-session` composes that capture with DSP and the `WasapiPcmSink` adapter; `apps/desktop/src/audio_output.rs` exposes the factory. The desktop does not instantiate the worker until an SMS runtime session has passed boot/mapper/I/O admission, so gameplay audio is not yet active in the GUI. The DSP resamples to the endpoint rate reported by `OutputInfo`. Default-device hotplug recovery and MMCSS thread scheduling are not yet implemented. Device-backed playback and in-game A/B remain deferred until an admitted session is available; loopback capture remains deferred.
 
 ## Ares-equivalent level calibration
 
@@ -137,3 +137,47 @@ The following composition bridge is now implemented in the current production br
 - Timestamp values are used only for monotonicity checks. They are not converted to seconds and do not pace or advance CHRONOS.
 
 This bridge is a reusable host-side composition API, not a completed gameplay audio path. The desktop still does not construct a real SMS session or instantiate the adapter automatically; audio_output must remain disabled until a valid PCM producer/session is connected. No default PSG source rate, FIR coefficients, analog filter, master gain or board calibration is selected. The source-level Ares v148 transfer preset remains a separately explicit option and does not establish final PCM equivalence.
+
+
+## Runtime audio-session composition — implementation update
+
+The host-independent composition now lives in `sun-sms-audio-session`, which
+depends on `sun-sms-runtime` and `sun-sms-audio-dsp`, but has no dependency on
+WASAPI or the desktop. Its `PcmSink` trait makes the PCM endpoint injectable;
+headless tests use a fake sink. The session owns the preallocated capture,
+digital-adapter and PCM buffers, plus the stateful DSP pipeline.
+
+The session advances only through `SmsRuntime::run_sms_until_with_psg_capture`.
+When capture storage fills, it drains the committed prefix and resumes with the
+remaining T-state budget and the same CHRONOS constraints. It does not derive
+time from capture timestamps. If a machine error follows committed captures,
+the reported prefix is drained before the original machine error is returned.
+A transactional DSP failure leaves the capture prefix pending for explicit
+retry; a sink failure or partial queue acceptance is telemetry and is never
+replayed through an already-advanced resampler.
+
+The separate `sun-sms-audio-host::WasapiPcmSink` implements the sink trait.
+It negotiates the endpoint's actual sample rate, preallocates its bounded
+submission buffer, applies master volume/mute only on the host side, and
+submits to the existing non-blocking SPSC queue. PSG sample counters, PCM
+frame counters, host underruns and host worker status remain distinct.
+
+The desktop facade now exposes a factory for creating this composed session.
+It must be called only after an SMS runtime session has passed the independent
+boot/mapper/I/O admission checks. The current desktop still has no admitted,
+executable SMS session, so it deliberately does not instantiate WASAPI and
+continues to report `audio_output = false`. This is a lifecycle gate, not a
+missing DSP bridge.
+
+**Still UNKNOWN / not accepted:** final PCM equivalence with Ares v148,
+physical board output voltage/electrical calibration, and board-specific
+analog transfer. Source rate, FIR coefficients, transfer curve and optional
+analog stage remain explicit caller configuration; no new defaults are
+introduced. The Ares v148 source-level transfer remains an explicit option,
+not a claim of final PCM equivalence.
+
+**Validation scope:** the new fake-sink tests cover capture-buffer drain/resume,
+host queue drops without CHRONOS blocking, block partition determinism,
+underrun telemetry and worker shutdown. Device-backed playback and the
+admitted desktop session lifecycle remain unavailable until a valid SMS
+runtime session exists. Benchmarking remains suspended.

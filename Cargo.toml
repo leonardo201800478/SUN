@@ -21,6 +21,7 @@ members = [
     "crates/host-wasapi",
     "crates/host-wgpu",
     "crates/sms-audio-host",
+    "crates/sms-audio-session",
     "crates/sms-presenter",
     "benchmarks/temporal",
     "benchmarks/sms-runtime",

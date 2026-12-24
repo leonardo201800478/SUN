@@ -1,0 +1,27 @@
+[package]
+name = "sun-sms-audio-session"
+version = "0.1.0"
+edition.workspace = true
+license-file.workspace = true
+publish = false
+
+[dependencies]
+sun-chronos-coordinator = { path = "../chronos-coordinator" }
+sun-chronos-time = { path = "../chronos-time" }
+sun-sms-audio-dsp = { path = "../sms-audio-dsp" }
+sun-sms-runtime = { path = "../sms-runtime" }
+sun-z80-core = { path = "../z80-core" }
+
+[dev-dependencies]
+sun-bus-core = { path = "../bus-core" }
+sun-device-contracts = { path = "../device-contracts" }
+sun-sms-memory = { path = "../sms-memory" }
+sun-sms-psg = { path = "../sms-psg" }
+sun-sms-vdp = { path = "../sms-vdp" }
+
+[lints.rust]
+unsafe_code = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+all = "warn"

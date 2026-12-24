@@ -22,12 +22,13 @@ pub use session::{
 use sun_chronos_coordinator::AdvanceConstraints;
 use sun_chronos_time::MachineTime;
 pub use sun_sms_machine::{
-    DeviceModelIdentity, SmsMachine, SmsMachineContext, SmsMachineContextAuthority,
-    SmsVdpRasterCursor,
+    DeviceModelIdentity, SMS1_NTSC_JAPAN, SmsMachine, SmsMachineContext,
+    SmsMachineContextAuthority, SmsVdpRasterCursor,
 };
+pub use sun_sms_machine::{SmsCpuRunReport, SmsCpuRunStopReason, WaitSampleInput};
 use sun_sms_machine::{
-    SmsCpuRunReport, SmsMachineError, SmsVdpBoundaryRunError, SmsVdpBoundaryRunOutcome,
-    SmsVdpLineBoundary, VdpRasterDispatchError, WaitSampleInput,
+    SmsMachineError, SmsVdpBoundaryRunError, SmsVdpBoundaryRunOutcome, SmsVdpLineBoundary,
+    VdpRasterDispatchError,
 };
 pub use sun_sms_machine::{SmsPsgCaptureRunError, SmsPsgCaptureRunReport, SmsPsgCaptureSample};
 pub use sun_sms_vdp::SpriteLimitMode;
