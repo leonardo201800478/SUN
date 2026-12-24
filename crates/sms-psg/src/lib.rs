@@ -745,7 +745,7 @@ mod tests {
     fn bulk_advance_matches_scalar_ticks_across_counters_and_noise_modes() {
         let tone_counters = [0, 1, 2, 17, 1023];
         let noise_counters = [0, 1, 2, 16, 63, 1023];
-        let tick_counts = [0, 1, 2, 15, 16, 17, 31, 32, 63, 64, 65, 127, 255, 1024, 4097];
+        let tick_counts: [u128; 15] = [0, 1, 2, 15, 16, 17, 31, 32, 63, 64, 65, 127, 255, 1024, 4097];
 
         for rate in 0..=2 {
             for white_noise in [false, true] {
@@ -767,7 +767,7 @@ mod tests {
                             }
 
                             let mut bulk = initial;
-                            advance_state_bulk(&mut bulk, u128::from(ticks), reload);
+                            advance_state_bulk(&mut bulk, ticks, reload);
                             assert_eq!(bulk, scalar, "rate={rate} white={white_noise} tone={tone_counter} noise={noise_counter} ticks={ticks}");
                         }
                     }
