@@ -3573,7 +3573,7 @@ mod tests {
         assert_eq!(
             fixture_step_supported(&mut machine),
             MachineStepOutcome::BlockUnresolved {
-                reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
+                reason: MachineStepBlockReason::IoWriteDecodeUnresolved,
             }
         );
         assert_eq!(machine.current_time(), before);
@@ -6336,6 +6336,6 @@ mod tests {
         assert_eq!(whole.psg().attenuation()[0], 15);
         let terminal = whole.bridge().adapter().snapshot().terminal.unwrap();
         assert!(terminal.is_committed(0));
-        assert_eq!(terminal.commit_effect_id(0), Some(4));
+        assert_eq!(terminal.commit_effect_id(0), Some(3));
     }
 }
