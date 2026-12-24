@@ -91,10 +91,24 @@ mod tests {
     #[test]
     fn command_ids_are_stable_and_unknown_commands_fail_closed() {
         assert_eq!(CommandId::parse("media.open"), Some(CommandId::OpenMedia));
-        assert_eq!(CommandId::parse("firmware.scan"), Some(CommandId::ScanFirmware));
-        assert_eq!(CommandId::parse("firmware.region:Japão"), Some(CommandId::SetFirmwareRegion("japan".to_owned())));
-        assert_eq!(CommandId::parse("firmware.console:Master System II (SMS2)"), Some(CommandId::SetFirmwareConsole("sms2".to_owned())));
-        assert_eq!(CommandId::parse("firmware.select:Master System Japan v2.1"), Some(CommandId::SelectFirmware("Master System Japan v2.1".to_owned())));
+        assert_eq!(
+            CommandId::parse("firmware.scan"),
+            Some(CommandId::ScanFirmware)
+        );
+        assert_eq!(
+            CommandId::parse("firmware.region:Japão"),
+            Some(CommandId::SetFirmwareRegion("japan".to_owned()))
+        );
+        assert_eq!(
+            CommandId::parse("firmware.console:Master System II (SMS2)"),
+            Some(CommandId::SetFirmwareConsole("sms2".to_owned()))
+        );
+        assert_eq!(
+            CommandId::parse("firmware.select:Master System Japan v2.1"),
+            Some(CommandId::SelectFirmware(
+                "Master System Japan v2.1".to_owned()
+            ))
+        );
         assert_eq!(CommandId::parse("media.clear"), Some(CommandId::ClearMedia));
         assert_eq!(
             CommandId::parse("graphics.renderer.vulkan"),
