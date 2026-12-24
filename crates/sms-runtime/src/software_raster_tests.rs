@@ -245,7 +245,7 @@ fn unresolved_io_stop_preserves_partial_frame_and_original_machine_stop_reason()
     assert_eq!(frame_index, 0);
     assert_eq!(scanline_index, 1);
     assert_eq!(collected_scanlines, 1);
-    let stop_at = match boundary {
+    let stop_at = match *boundary {
         sun_sms_machine::SmsVdpBoundaryRunOutcome::StoppedBeforeBoundary { cpu } => {
             assert!(matches!(
                 cpu.stop_reason,
