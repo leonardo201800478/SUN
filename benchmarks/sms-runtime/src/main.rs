@@ -13,6 +13,7 @@ use std::fs;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
+use sun_bus_core::WaitSource;
 use sun_chronos_coordinator::{AdvanceConstraints, TemporalIdentity};
 use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
 use sun_device_contracts::{DeviceIdentity, DeviceRevision, ProfileIdentity};
@@ -41,7 +42,6 @@ use sun_sms_vdp::{
     CRAM_BYTES, DisplayHeight, REGISTER_COUNT, SmsVdpInitialState, SpriteLimitMode, VRAM_BYTES,
     VdpPartNumber, VdpRegion,
 };
-use sun_bus_core::WaitSource;
 use sun_z80_core::{Z80Action, Z80ArchitecturalState, Z80Registers};
 
 const WARMUP_RUNS: usize = 3;
