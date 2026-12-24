@@ -411,7 +411,11 @@ mod tests {
     #[test]
     fn mixed_state_finish_returns_complete_pixels_and_unavailable_status() {
         let before = vdp(true, false, 0);
-        let after = vdp(true, false, 0);
+        let mut after = vdp(true, false, 0);
+        let mut snapshot = after.snapshot();
+        snapshot.vram[0x20] = 0;
+        snapshot.vram[0x21] = 0xFF;
+        after.restore(snapshot).unwrap();
         let mut state = HybridScanlineState::new(0);
         state
             .catch_up_to_pixel(
@@ -430,7 +434,7 @@ mod tests {
         assert!(state.is_complete());
         assert_eq!(state.materialized_pixels(), 256);
         assert_eq!(&state.palette_indices()[..100], &prefix[..100]);
-        assert!(state.palette_indices()[100..].iter().all(|value| *value == 1));
+        assert!(state.palette_indices()[100..].iter().all(|value| *value == 2));
     }
 
     #[test]
