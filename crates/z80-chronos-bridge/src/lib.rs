@@ -174,7 +174,7 @@ impl Z80ChronosBridge {
         &self,
         constraints: AdvanceConstraints,
     ) -> Result<u128, BridgeError> {
-        self.ensure_operational()?;
+        self.validate_operational()?;
         if self.pending_grant.is_some() || self.pending_plan.is_some() {
             return Err(BridgeError::GrantAlreadyPending);
         }
@@ -1123,7 +1123,7 @@ impl Z80ChronosBridge {
             .map_err(BridgeError::Z80)
     }
 
-    fn ensure_operational(&mut self) -> Result<(), BridgeError> {
+    fn validate_operational(&self) -> Result<(), BridgeError> {
         if self.faulted {
             return Err(BridgeError::Faulted);
         }
@@ -1133,8 +1133,13 @@ impl Z80ChronosBridge {
             if cpu.owner != adapter.owner || cpu.generation != adapter.generation {
                 return Err(BridgeError::IdentityMismatch);
             }
-            self.identity_validated = true;
         }
+        Ok(())
+    }
+
+    fn ensure_operational(&mut self) -> Result<(), BridgeError> {
+        self.validate_operational()?;
+        self.identity_validated = true;
         Ok(())
     }
 
