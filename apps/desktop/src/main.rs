@@ -191,7 +191,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     let options = available_firmware_names(&entries, region, console);
                                     let selected = selected_selections
                                         .get(&format!("{console}_{region}"))
-                                        .and_then(|id| firmware_name_for_id(id));
+                                        .map(|selection| {
+                                            selection
+                                                .split_once('|')
+                                                .map_or(selection.as_str(), |(id, _)| id)
+                                        })
+                                        .and_then(firmware_name_for_id);
                                     window.set_firmware_status(report.into());
                                     set_firmware_option_model(&window, options, selected);
                                     window.set_status_text("Scan concluído. Identificação não equivale a boot validado.".into());
