@@ -213,6 +213,7 @@ jobs:
           name: sun-ares-v148-gear005-006-traces-${{ github.sha }}
           path: |
             ${{ runner.temp }}/ares-gear005-traces/*
-            ${{ runner.temp }}/ares-gear006-traces/*\n            ${{ runner.temp }}/ares-noise-control-rewrite/*
+            ${{ runner.temp }}/ares-gear006-traces/*
+            ${{ runner.temp }}/ares-noise-control-rewrite/*
           if-no-files-found: warn
           retention-days: 14
