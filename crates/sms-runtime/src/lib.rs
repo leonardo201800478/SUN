@@ -14,11 +14,10 @@ mod session;
 #[cfg(test)]
 mod software_raster_tests;
 pub use session::{
-    BiosBuildError, SMS1_NTSC_LINES_PER_FRAME, SMS1_PAL_LINES_PER_FRAME,
-    SMS1_NTSC_PIXELS_PER_LINE,
-    SMS1_NTSC_TICKS_PER_FRAME, SMS1_PAL_TICKS_PER_FRAME, SMS1_NTSC_TICKS_PER_LINE,
-    SMS1_NTSC_TICKS_PER_PIXEL, SMS1_NTSC_TICKS_PER_TSTATE, SMS1_NTSC_TSTATES_PER_FRAME,
-    SMS1_PAL_TSTATES_PER_FRAME, SMS1_NTSC_TSTATES_PER_LINE,
+    BiosBuildError, SMS1_NTSC_LINES_PER_FRAME, SMS1_NTSC_PIXELS_PER_LINE,
+    SMS1_NTSC_TICKS_PER_FRAME, SMS1_NTSC_TICKS_PER_LINE, SMS1_NTSC_TICKS_PER_PIXEL,
+    SMS1_NTSC_TICKS_PER_TSTATE, SMS1_NTSC_TSTATES_PER_FRAME, SMS1_NTSC_TSTATES_PER_LINE,
+    SMS1_PAL_LINES_PER_FRAME, SMS1_PAL_TICKS_PER_FRAME, SMS1_PAL_TSTATES_PER_FRAME,
     SmsCartridgeMapping, SmsRuntimeBootMode, SmsRuntimeSessionConfig, SmsRuntimeSessionError,
     build_bios_rom,
 };
@@ -1503,9 +1502,7 @@ impl SmsRuntime {
     /// The cursor's explicit region selects NTSC (262) or PAL (313) lines. The
     /// machine publishes each next boundary to CHRONOS; callers no longer need
     /// to construct or pass line timestamps manually.
-    pub fn enable_software_modeled_raster(
-        &mut self,
-    ) -> Result<(), SmsRuntimeSoftwareFrameError> {
+    pub fn enable_software_modeled_raster(&mut self) -> Result<(), SmsRuntimeSoftwareFrameError> {
         self.machine
             .enable_software_modeled_raster()
             .map_err(SmsRuntimeSoftwareFrameError::Raster)?;
@@ -1542,20 +1539,20 @@ impl SmsRuntime {
             .as_mut()
             .ok_or(SmsRuntimeSoftwareFrameError::SoftwareRasterNotEnabled)?;
 
-        let start_cursor = self
-            .machine
-            .vdp_raster_cursor()
-            .ok_or(SmsRuntimeSoftwareFrameError::Raster(
-                VdpRasterDispatchError::NotConfigured,
-            ))?;
-        let target_frame = start_cursor.next_position().0;
-        loop {
-            let cursor = self
-                .machine
+        let start_cursor =
+            self.machine
                 .vdp_raster_cursor()
                 .ok_or(SmsRuntimeSoftwareFrameError::Raster(
                     VdpRasterDispatchError::NotConfigured,
                 ))?;
+        let target_frame = start_cursor.next_position().0;
+        loop {
+            let cursor =
+                self.machine
+                    .vdp_raster_cursor()
+                    .ok_or(SmsRuntimeSoftwareFrameError::Raster(
+                        VdpRasterDispatchError::NotConfigured,
+                    ))?;
             let (frame_index, scanline_index) = cursor.next_position();
             if frame_index != target_frame {
                 break;
@@ -1602,8 +1599,7 @@ impl SmsRuntime {
                                 self.sprite_limit_mode,
                             )
                             .map(|composed| {
-                                let palette =
-                                    sms1_cram_palette_to_rgb(self.machine.vdp().cram());
+                                let palette = sms1_cram_palette_to_rgb(self.machine.vdp().cram());
                                 VdpRgbScanline {
                                     pixels: core::array::from_fn(|x| {
                                         palette[usize::from(composed.palette_indices[x])]
@@ -1637,12 +1633,12 @@ impl SmsRuntime {
                 }
             }
 
-            let next = self
-                .machine
-                .vdp_raster_cursor()
-                .ok_or(SmsRuntimeSoftwareFrameError::Raster(
-                    VdpRasterDispatchError::NotConfigured,
-                ))?;
+            let next =
+                self.machine
+                    .vdp_raster_cursor()
+                    .ok_or(SmsRuntimeSoftwareFrameError::Raster(
+                        VdpRasterDispatchError::NotConfigured,
+                    ))?;
             if next.next_position().0 != target_frame {
                 break;
             }
