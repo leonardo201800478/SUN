@@ -2,6 +2,8 @@
 //!
 //! These values identify the intended software model and video standard. They
 //! are not a claim about a particular physical board, ASIC, CPU or BIOS.
+//! The authorized SMS1 Japan/NTSC compatibility scope is defined by
+//! ADR-0012 (`docs/decisions/ADR-0012-sms1-software-compatibility-profile.md`).
 
 use sun_device_contracts::ProfileIdentity;
 use sun_sms_vdp::{DisplayHeight, VdpRegion};
