@@ -105,7 +105,7 @@ The source-level Ares mapping must remain at 0.25/channel; do not add an arbitra
 2. Unit tests: Ares v148 source-level transfer (0.25/channel, Ares attenuation table), exact mono-to-stereo duplication, equal left/right samples, buffer-size rejection, non-finite input rejection, and no partial output mutation.
 3. Windows CI: format, Clippy with warnings denied, and package tests for `sun-sms-audio-dsp` and the SMS runtime/machine crates.
 4. Windows CI: compile, Clippy, and unit-test the WASAPI worker and format conversion without requiring an audio device.
-4. Hardware playback: loopback capture of deterministic PCM to verify endpoint startup, channel equality, continuity, and measured latency; not run in hosted CI.
-5. In-game test: compare paired Ares v148 and SUN captures once the SMS runtime can execute the same game/input trace and publish PCM.
+5. Hardware playback: loopback capture of deterministic PCM to verify endpoint startup, channel equality, continuity, and measured latency; not run in hosted CI.
+6. In-game test: compare paired Ares v148 and SUN captures once the SMS runtime can execute the same game/input trace and publish PCM.
 
 No audio fidelity, gameplay audio, calibrated volume, or low-latency host output is claimed by the stereo buffer helper alone.
