@@ -490,14 +490,19 @@ impl SmsMachine {
         F: FnMut(Z80Action) -> Option<WaitSampleInput>,
     {
         let mut samples_written = 0;
-        let run = self.run_until_internal(
-            constraints,
-            max_tstates,
-            wait_sample_provider,
-            true,
-            Some(output),
-            &mut samples_written,
-        )?;
+        let run = self
+            .run_until_internal(
+                constraints,
+                max_tstates,
+                wait_sample_provider,
+                true,
+                Some(output),
+                &mut samples_written,
+            )
+            .map_err(|error| SmsPsgCaptureRunError {
+                error,
+                samples_written,
+            })?;
         Ok(SmsPsgCaptureRunReport {
             run,
             samples_written,
@@ -1569,6 +1574,30 @@ pub struct SmsCpuRunReport {
 pub struct SmsPsgCaptureRunReport {
     pub run: SmsCpuRunReport,
     pub samples_written: usize,
+}
+
+/// An internal machine error after a capture attempt, including any digital
+/// samples already written for CHRONOS-committed PSG edges.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SmsPsgCaptureRunError {
+    pub error: SmsMachineError,
+    pub samples_written: usize,
+}
+
+impl fmt::Display for SmsPsgCaptureRunError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "PSG capture failed after {} committed samples: {}",
+            self.samples_written, self.error
+        )
+    }
+}
+
+impl std::error::Error for SmsPsgCaptureRunError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&self.error)
+    }
 }
 
 /// Result of the coarse-grained instruction driver.
