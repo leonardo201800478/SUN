@@ -13,10 +13,10 @@ pub use media::{SmsRuntimeMedia, SmsRuntimeMediaError};
 use sun_chronos_coordinator::AdvanceConstraints;
 use sun_chronos_time::MachineTime;
 use sun_sms_machine::{
-    SmsCpuRunReport, SmsMachine, SmsMachineError, SmsPsgCaptureRunError, SmsPsgCaptureRunReport,
-    SmsPsgCaptureSample, SmsVdpBoundaryRunError, SmsVdpBoundaryRunOutcome, SmsVdpLineBoundary,
-    SmsVdpRasterCursor, VdpRasterDispatchError, WaitSampleInput,
+    SmsCpuRunReport, SmsMachine, SmsMachineError, SmsVdpBoundaryRunError, SmsVdpBoundaryRunOutcome,
+    SmsVdpLineBoundary, SmsVdpRasterCursor, VdpRasterDispatchError, WaitSampleInput,
 };
+pub use sun_sms_machine::{SmsPsgCaptureRunError, SmsPsgCaptureRunReport, SmsPsgCaptureSample};
 pub use sun_sms_vdp::SpriteLimitMode;
 use sun_sms_vdp::{
     VDP_MODE4_STATIC_FRAME_LINES, VdpRenderError, VdpRgbScanline, VdpRgbStaticFrame,

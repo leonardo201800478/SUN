@@ -1,5 +1,6 @@
 #![deny(unsafe_code)]
 
+pub mod audio_output;
 mod backend;
 mod commands;
 mod input;
