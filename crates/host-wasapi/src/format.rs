@@ -270,6 +270,11 @@ mod tests {
     }
 
     #[test]
+    fn multichannel_endpoint_without_speaker_mask_is_rejected() {
+        assert!(EndpointFormat::new(6, 24, 0, HostSampleFormat::Float32).is_err());
+    }
+
+    #[test]
     fn integer_out_of_range_samples_are_counted_and_saturated() {
         let format = EndpointFormat::new(
             2,
