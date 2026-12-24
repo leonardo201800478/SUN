@@ -1365,4 +1365,94 @@ mod tests {
             })
         );
     }
+
+    #[test]
+    fn software_compatibility_standard_mapper_write_is_single_use_and_mirrors_once() {
+        let mut rom = vec![0; 8 * ROM_BANK_BYTES];
+        for (bank, bytes) in rom.chunks_mut(ROM_BANK_BYTES).enumerate() {
+            bytes.fill(bank as u8);
+        }
+        let cartridge = Cartridge::new_sega(rom, [0, 1, 2], 0).unwrap();
+        let mut memory = SmsMemory::with_bios_and_cartridge(
+            None,
+            Some(cartridge),
+            MemoryControl::from_port_value(0xA9),
+            [0; SYSTEM_RAM_BYTES],
+        );
+        let authorization = memory
+            .authorize_software_compatibility_mapper_write(0xFFFD, 3)
+            .unwrap();
+        let duplicate = authorization;
+        let receipt = memory
+            .commit_software_compatibility_mapper_write(authorization)
+            .unwrap();
+
+        assert_eq!(receipt.previous_banks(), [0, 1, 2]);
+        assert_eq!(receipt.next_banks(), [0, 3, 2]);
+        assert!(receipt.system_ram_mirror_written());
+        assert_eq!(receipt.generation_after(), receipt.generation_before() + 1);
+        assert_eq!(memory.cartridge().sega_bank(1), Some(3));
+        assert_eq!(memory.read(0x4000), BusRead::Driven(3));
+        assert_eq!(
+            memory.commit_software_compatibility_mapper_write(duplicate),
+            Err(SegaMapperWriteError::StaleAuthorization)
+        );
+    }
+
+    #[test]
+    fn software_compatibility_mapper_admits_only_zero_fffc_control_value() {
+        let cartridge = Cartridge::new_sega(vec![0; 8 * ROM_BANK_BYTES], [0, 1, 2], 0).unwrap();
+        let mut memory = SmsMemory::with_bios_and_cartridge(
+            None,
+            Some(cartridge),
+            MemoryControl::from_port_value(0xAB),
+            [0; SYSTEM_RAM_BYTES],
+        );
+        assert_eq!(
+            memory.authorize_software_compatibility_mapper_write(0xFFFC, 1),
+            Err(SegaMapperWriteError::UnsupportedControlValue)
+        );
+        let authorization = memory
+            .authorize_software_compatibility_mapper_write(0xFFFC, 0)
+            .unwrap();
+        let receipt = memory
+            .commit_software_compatibility_mapper_write(authorization)
+            .unwrap();
+        assert_eq!(receipt.previous_control(), 0);
+        assert_eq!(receipt.next_control(), 0);
+        assert!(!receipt.system_ram_mirror_written());
+    }
+
+    #[test]
+    fn software_compatibility_mapper_rejects_unselected_slot_and_shift_revision() {
+        let cartridge = Cartridge::new_sega(vec![0; 8 * ROM_BANK_BYTES], [0, 1, 2], 0).unwrap();
+        let mut unselected = SmsMemory::with_bios_and_cartridge(
+            None,
+            Some(cartridge),
+            MemoryControl::from_port_value(0xE9),
+            [0; SYSTEM_RAM_BYTES],
+        );
+        assert_eq!(
+            unselected.authorize_software_compatibility_mapper_write(0xFFFD, 1),
+            Err(SegaMapperWriteError::CartridgeSlotNotSelected)
+        );
+
+        let shifted = Cartridge::new_sega_with_revision(
+            vec![0; 0x80000],
+            [0, 1, 2],
+            0,
+            SegaMapperRevision::BankShift512K,
+        )
+        .unwrap();
+        let mut shifted_memory = SmsMemory::with_bios_and_cartridge(
+            None,
+            Some(shifted),
+            MemoryControl::from_port_value(0xAB),
+            [0; SYSTEM_RAM_BYTES],
+        );
+        assert_eq!(
+            shifted_memory.authorize_software_compatibility_mapper_write(0xFFFD, 1),
+            Err(SegaMapperWriteError::UnsupportedRevision)
+        );
+    }
 }
