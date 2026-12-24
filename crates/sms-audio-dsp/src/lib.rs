@@ -1275,7 +1275,6 @@ mod tests {
     }
 }
 
-
 /// Errors returned while expanding a mono stream to interleaved stereo.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StereoExpandError {
