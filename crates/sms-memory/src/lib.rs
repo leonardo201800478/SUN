@@ -1018,7 +1018,7 @@ mod tests {
         assert_eq!(
             SmsMemory::new_with_firmware(
                 cartridge(),
-                MemoryControl::from_port_value(0),
+                MemoryControl::from_port_value(0xAB),
                 [0; SYSTEM_RAM_BYTES],
                 &[],
             )
@@ -1028,7 +1028,7 @@ mod tests {
         assert_eq!(
             SmsMemory::new_with_firmware(
                 cartridge(),
-                MemoryControl::from_port_value(0),
+                MemoryControl::from_port_value(0xAB),
                 [0; SYSTEM_RAM_BYTES],
                 &[0; SMS_BIOS_WINDOW_BYTES + 1],
             )
