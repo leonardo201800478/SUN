@@ -540,12 +540,13 @@ impl SmsMemory {
     /// Read the address space without fabricating a value for unmapped regions.
     pub fn read(&self, address: u16) -> BusRead {
         if address <= CARTRIDGE_ADDRESS_END {
-            if self.memory_control.firmware_enabled() {
-                if let Some(firmware) = &self.firmware {
-                    if let Some(value) = firmware.get(usize::from(address)) {
-                        return BusRead::Driven(*value);
-                    }
-                }
+            if let Some(value) = self
+                .firmware
+                .as_ref()
+                .filter(|_| self.memory_control.firmware_enabled())
+                .and_then(|firmware| firmware.get(usize::from(address)))
+            {
+                return BusRead::Driven(*value);
             }
             if !self.memory_control.cartridge_enabled() {
                 return BusRead::Unmapped;
