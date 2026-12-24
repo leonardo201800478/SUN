@@ -289,19 +289,31 @@ impl SmsRuntime {
                     return Err(SmsRuntimeSessionError::FirmwareModelMismatch(model));
                 }
                 let bios = BiosRom::new(firmware.into_bytes(), BiosMappingKind::Linear8KiB)
-                    .map_err(|error| SmsRuntimeSessionError::FirmwareBuild(BiosBuildError::InvalidImage(error)))?;
+                    .map_err(|error| {
+                        SmsRuntimeSessionError::FirmwareBuild(BiosBuildError::InvalidImage(error))
+                    })?;
                 (Some(bios), MemoryControl::from_port_value(BIOS_POWER_ON_CONTROL))
             }
             SmsRuntimeBootMode::WithCatalogBios { entry, image } => {
                 let model = image.descriptor().model();
-                if model != SmsFirmwareModel::MasterSystem || entry.descriptor.model() != SmsFirmwareModel::MasterSystem {
+                if model != SmsFirmwareModel::MasterSystem {
                     return Err(SmsRuntimeSessionError::FirmwareModelMismatch(model));
                 }
-                let bios = build_bios_rom(&entry, image).map_err(SmsRuntimeSessionError::FirmwareBuild)?;
+                let entry_model = entry.descriptor.model();
+                if entry_model != SmsFirmwareModel::MasterSystem {
+                    return Err(SmsRuntimeSessionError::FirmwareModelMismatch(entry_model));
+                }
+                let bios = build_bios_rom(&entry, image)
+                    .map_err(SmsRuntimeSessionError::FirmwareBuild)?;
                 (Some(bios), MemoryControl::from_port_value(BIOS_POWER_ON_CONTROL))
             }
         };
-        let memory = SmsMemory::with_bios_and_cartridge(bios, cartridge, memory_control, initial_system_ram);
+        let memory = SmsMemory::with_bios_and_cartridge(
+            bios,
+            cartridge,
+            memory_control,
+            initial_system_ram,
+        );
 
         let vdp = SmsVdp::new(SmsVdpInitialState {
             part_number: sun_sms_vdp::VdpPartNumber::Sms3155124,
