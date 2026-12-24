@@ -1,4 +1,4 @@
-use std::{env, fs, io, path::PathBuf};
+use std::{collections::BTreeMap, env, fs, io, path::PathBuf};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Preferences {
@@ -6,6 +6,14 @@ pub struct Preferences {
     pub graphics_mode: String,
     pub crop_left_column: bool,
     pub sprite_limit_enabled: bool,
+    /// User-selected directory scanned explicitly by the host firmware manager.
+    pub firmware_directory: String,
+    /// Software region used to filter firmware choices; this is not video timing.
+    pub firmware_region: String,
+    /// SMS hardware variant used to filter firmware choices.
+    pub firmware_console: String,
+    /// Stable catalog descriptor IDs keyed by "<console>_<region>".
+    pub firmware_selections: BTreeMap<String, String>,
 }
 
 impl Default for Preferences {
@@ -15,11 +23,16 @@ impl Default for Preferences {
             graphics_mode: "vulkan".to_owned(),
             crop_left_column: false,
             sprite_limit_enabled: true,
+            firmware_directory: String::new(),
+            firmware_region: "auto".to_owned(),
+            firmware_console: "sms1".to_owned(),
+            firmware_selections: BTreeMap::new(),
         }
     }
 }
 
 impl Preferences {
+    /// Load desktop preferences, falling back to safe defaults on any read error.
     pub fn load() -> Self {
         let Some(path) = settings_path() else {
             return Self::default();
@@ -30,6 +43,7 @@ impl Preferences {
         Self::parse(&contents)
     }
 
+    /// Parse known settings and ignore unknown keys for forward compatibility.
     fn parse(contents: &str) -> Self {
         let mut preferences = Self::default();
         for line in contents.lines() {
@@ -44,11 +58,26 @@ impl Preferences {
                 preferences.crop_left_column = value == "true";
             } else if key == "sprite_limit_enabled" && matches!(value, "true" | "false") {
                 preferences.sprite_limit_enabled = value == "true";
+            } else if key == "firmware_directory" {
+                preferences.firmware_directory = value.to_owned();
+            } else if key == "firmware_region"
+                && matches!(value, "auto" | "brazil" | "usa" | "europe" | "japan" | "korea")
+            {
+                preferences.firmware_region = value.to_owned();
+            } else if key == "firmware_console" && matches!(value, "sms1" | "sms2" | "samsung") {
+                preferences.firmware_console = value.to_owned();
+            } else if let Some(selection_key) = key.strip_prefix("firmware_selection_") {
+                if valid_selection_key(selection_key) && !value.trim().is_empty() {
+                    preferences
+                        .firmware_selections
+                        .insert(selection_key.to_owned(), value.to_owned());
+                }
             }
         }
         preferences
     }
 
+    /// Persist all host preferences. Firmware paths and selections never enter the runtime.
     pub fn save(&self) -> io::Result<()> {
         let Some(path) = settings_path() else {
             return Ok(());
@@ -57,19 +86,50 @@ impl Preferences {
             return Ok(());
         };
         fs::create_dir_all(parent)?;
-        fs::write(
-            path,
-            format!(
-                "aspect_ratio={}\ngraphics_mode={}\ncrop_left_column={}\nsprite_limit_enabled={}\n",
-                self.aspect_ratio,
-                self.graphics_mode,
-                self.crop_left_column,
-                self.sprite_limit_enabled
-            ),
-        )
+        let mut contents = format!(
+            "aspect_ratio={}\\ngraphics_mode={}\\ncrop_left_column={}\\nsprite_limit_enabled={}\\nfirmware_directory={}\\nfirmware_region={}\\nfirmware_console={}\\n",
+            self.aspect_ratio,
+            self.graphics_mode,
+            self.crop_left_column,
+            self.sprite_limit_enabled,
+            self.firmware_directory,
+            self.firmware_region,
+            self.firmware_console
+        );
+        for (key, value) in &self.firmware_selections {
+            if valid_selection_key(key) {
+                contents.push_str(&format!("firmware_selection_{key}={value}\\n"));
+            }
+        }
+        fs::write(path, contents)
+    }
+
+    /// Return the persisted firmware descriptor ID for one model/region pair.
+    pub fn selected_firmware(&self, console: &str, region: &str) -> Option<&str> {
+        self.firmware_selections
+            .get(&format!("{console}_{region}"))
+            .map(String::as_str)
+    }
+
+    /// Persist the selected descriptor ID for one model/region pair.
+    pub fn set_selected_firmware(&mut self, console: &str, region: &str, id: String) {
+        let key = format!("{console}_{region}");
+        if valid_selection_key(&key) {
+            self.firmware_selections.insert(key, id);
+        }
     }
 }
 
+/// Accept only the ten explicit SMS1/SMS2/Samsung × territory selection slots.
+fn valid_selection_key(key: &str) -> bool {
+    let Some((console, region)) = key.split_once('_') else {
+        return false;
+    };
+    matches!(console, "sms1" | "sms2" | "samsung")
+        && matches!(region, "brazil" | "usa" | "europe" | "japan" | "korea")
+}
+
+/// Resolve the platform-specific SUN preferences path.
 fn settings_path() -> Option<PathBuf> {
     if let Some(app_data) = env::var_os("APPDATA") {
         return Some(
@@ -98,22 +158,48 @@ mod tests {
     use super::Preferences;
 
     #[test]
-    fn defaults_preserve_original_sms_aspect_ratio() {
-        assert_eq!(Preferences::default().aspect_ratio, "4:3");
-        assert_eq!(Preferences::default().graphics_mode, "vulkan");
-        assert!(!Preferences::default().crop_left_column);
-        assert!(Preferences::default().sprite_limit_enabled);
+    fn defaults_preserve_existing_video_settings_and_choose_sms1() {
+        let preferences = Preferences::default();
+        assert_eq!(preferences.aspect_ratio, "4:3");
+        assert_eq!(preferences.graphics_mode, "vulkan");
+        assert!(!preferences.crop_left_column);
+        assert!(preferences.sprite_limit_enabled);
+        assert_eq!(preferences.firmware_region, "auto");
+        assert_eq!(preferences.firmware_console, "sms1");
+        assert!(preferences.firmware_directory.is_empty());
     }
 
     #[test]
-    fn loads_sms_video_preferences_and_preserves_safe_defaults() {
+    fn loads_video_and_firmware_preferences_without_losing_safe_defaults() {
         let preferences = Preferences::parse(
-            "aspect_ratio=16:9\ngraphics_mode=opengl\ncrop_left_column=true\nsprite_limit_enabled=false\n",
+            "aspect_ratio=16:9\\ngraphics_mode=opengl\\ncrop_left_column=true\\nsprite_limit_enabled=false\\nfirmware_directory=C:\\\\BIOS\\nfirmware_region=europe\\nfirmware_console=sms2\\nfirmware_selection_sms2_europe=sms2-sonic-europe\\nunknown=value\\n",
         );
-
         assert_eq!(preferences.aspect_ratio, "16:9");
         assert_eq!(preferences.graphics_mode, "opengl");
         assert!(preferences.crop_left_column);
         assert!(!preferences.sprite_limit_enabled);
+        assert_eq!(preferences.firmware_directory, "C:\\\\BIOS");
+        assert_eq!(preferences.firmware_region, "europe");
+        assert_eq!(preferences.firmware_console, "sms2");
+        assert_eq!(
+            preferences.selected_firmware("sms2", "europe"),
+            Some("sms2-sonic-europe")
+        );
+    }
+
+    #[test]
+    fn saves_selections_independently_for_each_region_and_console() {
+        let mut preferences = Preferences::default();
+        preferences.set_selected_firmware("sms1", "usa", "sms-export-v1.3".to_owned());
+        preferences.set_selected_firmware("sms2", "europe", "sms2-sonic-europe".to_owned());
+        assert_eq!(
+            preferences.selected_firmware("sms1", "usa"),
+            Some("sms-export-v1.3")
+        );
+        assert_eq!(
+            preferences.selected_firmware("sms2", "europe"),
+            Some("sms2-sonic-europe")
+        );
+        assert_eq!(preferences.selected_firmware("sms1", "europe"), None);
     }
 }
