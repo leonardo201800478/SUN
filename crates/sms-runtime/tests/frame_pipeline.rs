@@ -2,8 +2,8 @@
 
 //! End-to-end synthetic coverage for the SMS runtime frame pipeline.
 //!
-//! This fixture supplies all 192 active-line boundaries explicitly at the
-//! same virtual timestamp. It verifies ordering and composition only; it does
+//! This fixture supplies all 192 active-line boundaries explicitly on a
+//! synthetic strictly increasing timeline. It verifies ordering and composition only; it does
 //! not assert line cadence, raster timing, a VDP clock ratio, or gameplay.
 
 use sun_chronos_coordinator::TemporalIdentity;
@@ -103,15 +103,15 @@ fn runtime_dispatches_renders_and_assembles_exactly_192_ordered_active_lines() {
     let mut assembler = SmsRuntimeFrameAssembler::new(first).unwrap();
 
     for line in 0..192 {
-        // Same timestamp is intentional: this tests caller-supplied ordering,
-        // not a physical or nominal line period.
-        let boundary =
-            SmsVdpLineBoundary::new(identity, MachineTime::ZERO, 0, line).unwrap();
+        // One synthetic tick per supplied boundary satisfies the machine's
+        // strict monotonicity contract. It is not a physical line period.
+        let at = MachineTime::from_ticks(u128::from(line));
+        let boundary = SmsVdpLineBoundary::new(identity, at, 0, line).unwrap();
         let outcome = runtime
             .run_to_line_boundary_render_and_assemble(
                 &mut assembler,
                 boundary,
-                MachineTime::ZERO,
+                at,
                 8,
                 0,
                 |_| None,
@@ -140,5 +140,5 @@ fn runtime_dispatches_renders_and_assembles_exactly_192_ordered_active_lines() {
     assert_eq!(assembler.collected_scanlines(), 0);
     assert_eq!(assembler.next_position(), Some((1, 0)));
     assert_eq!(runtime.raster_cursor().unwrap().next_position(), (1, 0));
-    assert_eq!(runtime.current_time(), MachineTime::ZERO);
+    assert_eq!(runtime.current_time(), MachineTime::from_ticks(191));
 }
