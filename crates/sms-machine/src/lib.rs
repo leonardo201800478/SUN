@@ -703,8 +703,9 @@ impl SmsMachine {
     /// stop result; it is never converted into a grant or a fabricated value.
     ///
     /// This is a CPU/bus/memory execution helper, not a complete SMS runtime:
-    /// VDP/PSG clocks, production I/O, interrupt delivery and frame generation
-    /// remain outside this method.
+    /// VDP/PSG clocks, interrupt delivery and frame generation remain outside
+    /// this method. The N02 I/O bridge is present but production admission remains
+    /// fail-closed until an accepted registry record exists.
     pub fn step_instruction(
         &mut self,
         constraints: AdvanceConstraints,
