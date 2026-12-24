@@ -2088,6 +2088,42 @@ mod tests {
         .unwrap()
     }
 
+    fn software_compatibility_context() -> SmsMachineContext {
+        SmsMachineContext::new(
+            ProfileIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            DeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            DeviceIdentity::new(
+                "sms-physical-identity-unresolved",
+                DeviceRevision::Unknown,
+            )
+            .unwrap(),
+            7,
+            3,
+        )
+        .unwrap()
+    }
+
+    fn software_mapper_machine(
+        program: &[u8],
+        registers: Z80Registers,
+        memory_control: u8,
+    ) -> SmsMachine {
+        let mut rom = vec![0; 8 * 0x4000];
+        rom[..program.len()].copy_from_slice(program);
+        let cartridge = Cartridge::new_sega(rom, [0, 1, 2], 0).unwrap();
+        let memory = SmsMemory::new(
+            cartridge,
+            MemoryControl::from_port_value(memory_control),
+            [0; SYSTEM_RAM_BYTES],
+        );
+        synthetic_machine_with_memory_and_context_and_architectural_state(
+            memory,
+            registers,
+            software_compatibility_context(),
+            Z80ArchitecturalState::synthetic_zeroed(),
+        )
+    }
+
     fn unknown_sms_hardware_profile() -> SmsHardwareProfileIdentity {
         SmsHardwareProfileIdentity::new(
             HardwareFieldValue::unknown(),
@@ -6899,5 +6935,234 @@ mod tests {
         let terminal = whole.bridge().adapter().snapshot().terminal.unwrap();
         assert!(terminal.is_committed(0));
         assert_eq!(terminal.commit_effect_id(0), Some(3));
+    }
+
+    #[test]
+    fn software_profile_resolves_vdp_write_and_full_byte_data_read_without_physical_identity() {
+        let machine = synthetic_machine_with_context(
+            vec![0x00],
+            0,
+            Z80Registers::default(),
+            software_compatibility_context(),
+        );
+        let write = machine
+            .resolve_io_write_authorization(
+                IoOperationId::new("sms1.vdp.data-write").unwrap(),
+                PortMatch::new(0x00BE, 0x00FF).unwrap(),
+            )
+            .unwrap();
+        assert_eq!(write.basis(), IoAuthorizationBasis::SoftwareCompatibility);
+        assert_eq!(write.sms_hardware_profile(), None);
+        assert_eq!(write.hardware_requirements(), None);
+        assert_eq!(write.device().revision(), DeviceRevision::Unknown);
+        assert!(write.authorizes_port_write(0x12BE));
+
+        let read = machine
+            .resolve_io_read_authorization(
+                IoOperationId::new("sms1.vdp.data-read").unwrap(),
+                PortMatch::new(0x00BE, 0x00FF).unwrap(),
+            )
+            .unwrap();
+        assert_eq!(read.basis(), IoAuthorizationBasis::SoftwareCompatibility);
+        assert_eq!(read.drive_disposition(), IoReadDriveDisposition::FullByteDriven);
+        assert!(read.authorizes_port_read(0xAABE));
+        assert_eq!(
+            machine.resolve_io_read_authorization(
+                IoOperationId::new("sms1.vdp.status-read").unwrap(),
+                PortMatch::new(0x00BF, 0x00FF).unwrap(),
+            ),
+            Err(AuthorizationError::Blocked)
+        );
+    }
+
+    #[test]
+    fn standard_sega_mapper_write_commits_one_effect_and_updates_ram_mirror() {
+        let mut machine = software_mapper_machine(
+            &[0x32, 0xFD, 0xFF], // LD ($FFFD),A
+            Z80Registers {
+                a: 3,
+                ..Z80Registers::default()
+            },
+            0xA9,
+        );
+
+        assert_eq!(run_fixture_instruction(&mut machine), 0x32);
+        assert_eq!(machine.memory().cartridge().sega_bank(1), Some(3));
+        assert_eq!(machine.memory().read(0x4000), BusRead::Driven(3));
+        let receipt = machine.last_mapper_write_receipt().unwrap();
+        assert_eq!(receipt.address(), 0xFFFD);
+        assert_eq!(receipt.value(), 3);
+        assert_eq!(receipt.previous_banks(), [0, 1, 2]);
+        assert_eq!(receipt.next_banks(), [0, 3, 2]);
+        assert!(receipt.system_ram_mirror_written());
+        assert_eq!(receipt.generation_after(), receipt.generation_before() + 1);
+        let terminal = machine.bridge().adapter().snapshot().terminal.unwrap();
+        assert!(terminal.is_committed(0));
+        assert!(terminal.commit_effect_id(0).is_some());
+        assert!(!machine.bridge().adapter().has_pending_transaction());
+    }
+
+    #[test]
+    fn nonzero_fffc_control_write_blocks_before_chronos_advances() {
+        let mut machine = software_mapper_machine(
+            &[0x32, 0xFC, 0xFF], // LD ($FFFC),A
+            Z80Registers {
+                a: 1,
+                ..Z80Registers::default()
+            },
+            0xA9,
+        );
+        machine.begin_instruction().unwrap();
+        for _ in 0..10 {
+            assert!(matches!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::TStateCompleted { .. }
+            ));
+        }
+        let before = machine.current_time();
+        assert_eq!(
+            fixture_step_supported(&mut machine),
+            MachineStepOutcome::BlockUnresolved {
+                reason: MachineStepBlockReason::MapperWriteAuthorizationMissing,
+            }
+        );
+        assert_eq!(machine.current_time(), before);
+        assert_eq!(machine.last_mapper_write_receipt(), None);
+        assert_eq!(machine.memory().cartridge().sega_control(), Some(0));
+    }
+
+    #[test]
+    fn vdp_data_write_commits_at_io_completion_boundary() {
+        let mut machine = synthetic_machine_with_context(
+            vec![0xED, 0x79], // OUT (C),A
+            0,
+            Z80Registers {
+                a: 0x5A,
+                bc: 0x12BE,
+                ..Z80Registers::default()
+            },
+            software_compatibility_context(),
+        );
+        assert_eq!(run_fixture_instruction(&mut machine), 0x79);
+        let snapshot = machine.vdp().snapshot();
+        assert_eq!(snapshot.vram[0], 0x5A);
+        assert_eq!(snapshot.address, 1);
+        assert!(!machine.bridge().adapter().has_pending_transaction());
+        assert!(machine.bridge().adapter().snapshot().terminal.unwrap().is_committed(0));
+    }
+
+    #[test]
+    fn vdp_control_write_admits_supported_register_commands_and_blocks_unsupported_indices() {
+        let mut supported = synthetic_machine_with_context(
+            vec![0xED, 0x79], // OUT (C),A
+            0,
+            Z80Registers {
+                a: 0x40,
+                bc: 0x12BF,
+                ..Z80Registers::default()
+            },
+            software_compatibility_context(),
+        );
+        let mut state = supported.vdp().snapshot();
+        state.control_pending = true;
+        state.first_control_byte = 0;
+        supported.vdp.restore(state).unwrap();
+        assert_eq!(run_fixture_instruction(&mut supported), 0x79);
+        let after = supported.vdp().snapshot();
+        assert_eq!(after.address, 0);
+        assert_eq!(after.code, 1);
+        assert!(!after.control_pending);
+
+        let mut unsupported = synthetic_machine_with_context(
+            vec![0xED, 0x79], // OUT (C),A
+            0,
+            Z80Registers {
+                a: 0x8B, // register index 11
+                bc: 0x12BF,
+                ..Z80Registers::default()
+            },
+            software_compatibility_context(),
+        );
+        let mut state = unsupported.vdp().snapshot();
+        state.control_pending = true;
+        state.first_control_byte = 0;
+        unsupported.vdp.restore(state).unwrap();
+        unsupported.begin_instruction().unwrap();
+        for _ in 0..8 {
+            assert!(matches!(
+                fixture_step_supported(&mut unsupported),
+                MachineStepOutcome::TStateCompleted { .. }
+            ));
+        }
+        let before = unsupported.current_time();
+        let vdp_before = unsupported.vdp().snapshot();
+        assert_eq!(
+            fixture_step_supported(&mut unsupported),
+            MachineStepOutcome::BlockUnresolved {
+                reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
+            }
+        );
+        assert_eq!(unsupported.current_time(), before);
+        assert_eq!(unsupported.vdp().snapshot(), vdp_before);
+    }
+
+    #[test]
+    fn vdp_data_read_samples_and_mutates_the_vdp_exactly_once() {
+        let mut machine = synthetic_machine_with_context(
+            vec![0xED, 0x78], // IN A,(C)
+            0,
+            Z80Registers {
+                bc: 0x77BE,
+                ..Z80Registers::default()
+            },
+            software_compatibility_context(),
+        );
+        let mut state = machine.vdp().snapshot();
+        state.address = 0;
+        state.code = 0;
+        state.read_buffer = 0xA5;
+        state.vram[0] = 0x3C;
+        machine.vdp.restore(state).unwrap();
+
+        assert_eq!(run_fixture_instruction(&mut machine), 0x78);
+        assert_eq!(machine.bridge().cpu().registers().a, 0xA5);
+        let after = machine.vdp().snapshot();
+        assert_eq!(after.address, 1);
+        assert_eq!(after.read_buffer, 0x3C);
+        assert!(!machine.bridge().adapter().has_pending_transaction());
+    }
+
+    #[test]
+    fn vdp_status_read_remains_blocked_without_mutating_cpu_vdp_or_chronos() {
+        let mut machine = synthetic_machine_with_context(
+            vec![0xED, 0x78], // IN A,(C)
+            0,
+            Z80Registers {
+                bc: 0x12BF,
+                ..Z80Registers::default()
+            },
+            software_compatibility_context(),
+        );
+        machine.begin_instruction().unwrap();
+        for _ in 0..8 {
+            assert!(matches!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::TStateCompleted { .. }
+            ));
+        }
+        let before_time = machine.current_time();
+        let before_cpu = machine.bridge().cpu().snapshot();
+        let before_vdp = machine.vdp().snapshot();
+        let before_adapter = machine.bridge().adapter().snapshot();
+        assert_eq!(
+            fixture_step_supported(&mut machine),
+            MachineStepOutcome::BlockUnresolved {
+                reason: MachineStepBlockReason::IoReadAuthorizationMissing,
+            }
+        );
+        assert_eq!(machine.current_time(), before_time);
+        assert_eq!(machine.bridge().cpu().snapshot(), before_cpu);
+        assert_eq!(machine.vdp().snapshot(), before_vdp);
+        assert_eq!(machine.bridge().adapter().snapshot(), before_adapter);
     }
 }
