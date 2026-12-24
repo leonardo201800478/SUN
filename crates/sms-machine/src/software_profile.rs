@@ -65,7 +65,9 @@ impl SmsSoftwareProfile {
 
     /// Convert this software profile into the exact identity used by
     /// `SmsMachineContext`. This does not create or authorize physical
-    /// hardware identity and cannot unblock production I/O.
+    /// hardware identity. Production software-modeled I/O is authorized only
+    /// through the separate compatibility registry; this does not satisfy or
+    /// weaken the physical nine-field identity contract.
     pub const fn profile_identity(self) -> Option<ProfileIdentity> {
         ProfileIdentity::new(self.id, self.revision, self.contract_revision)
     }
