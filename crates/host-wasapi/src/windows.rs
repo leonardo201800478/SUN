@@ -496,7 +496,9 @@ impl RenderLoop<'_> {
                     }
                     consecutive_event_timeouts = consecutive_event_timeouts.saturating_add(1);
                     if consecutive_event_timeouts >= 100 {
-                        return Err("WASAPI render event timed out 100 consecutive times".to_owned());
+                        return Err(
+                            "WASAPI render event timed out 100 consecutive times".to_owned()
+                        );
                     }
                     continue;
                 }
