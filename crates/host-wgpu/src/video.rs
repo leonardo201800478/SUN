@@ -360,8 +360,7 @@ mod tests {
     fn shared_device_transport_uploads_and_reads_back_without_requesting_another_adapter() {
         use super::WgpuVideoOutput;
 
-        let instance =
-            wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
         let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
             power_preference: wgpu::PowerPreference::HighPerformance,
             force_fallback_adapter: false,
@@ -370,10 +369,9 @@ mod tests {
         }))
         .expect("Windows CI must provide a WGPU adapter for shared-device transport");
 
-        let (device, queue) = pollster::block_on(
-            adapter.request_device(&wgpu::DeviceDescriptor::default()),
-        )
-        .expect("WGPU adapter must provide a device for shared-device transport");
+        let (device, queue) =
+            pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
+                .expect("WGPU adapter must provide a device for shared-device transport");
 
         let mut output = WgpuVideoOutput::from_shared_device(&device, &queue);
         assert!(output.adapter_info().is_none());
