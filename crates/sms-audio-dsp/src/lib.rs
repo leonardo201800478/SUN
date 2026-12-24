@@ -2244,3 +2244,4 @@ mod psg_pcm_pipeline_tests {
         ));
     }
 }
+
