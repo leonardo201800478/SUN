@@ -1,7 +1,9 @@
 # Auditoria de Cargo, dependências e footprint de build — 24/12/2026
 
-**Baseline auditada:** `main` em `1f0c4a98c6ca72f1e145d84f804ea4462d3c1bee` (após PR #2069).  
-**Escopo:** workspace Cargo V2, manifests ativos, Cargo.lock, referências de uso, perfis de compilação e workflows de CI.  
+**Baseline auditada:** `main` em `1f0c4a98c6ca72f1e145d84f804ea4462d3c1bee` (após PR #2069).
+
+**Escopo:** workspace Cargo V2, manifests ativos, Cargo.lock, referências de uso, perfis de compilação e workflows de CI.
+
 **Regra:** nenhuma dependência ou gate foi removido apenas por contagem, tamanho ou ausência de consumidor imediato.
 
 ## 1. Resultado executivo
@@ -29,7 +31,8 @@
 | `wasapi` | `host-wasapi`, somente Windows | Worker nativo de saída de áudio | KEEP |
 | `rtrb` | `host-wasapi`, somente Windows | Fila SPSC limitada entre produtor e worker WASAPI | KEEP |
 
-**FACT:** `chronos-time`, Z80, barramento, contratos, VDP e PSG não declaram dependências externas diretas; `chronos-coordinator` usa `sha2` para o digest canônico.  
+**FACT:** `chronos-time`, Z80, barramento, contratos, VDP e PSG não declaram dependências externas diretas; `chronos-coordinator` usa `sha2` para o digest canônico.
+
 **FACT:** não foram encontradas dependências `path` ativas para `legacy/v1/`.
 
 ### Dependências que parecem suspeitas, mas não devem ser removidas
