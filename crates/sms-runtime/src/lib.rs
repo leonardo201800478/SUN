@@ -1462,7 +1462,7 @@ pub enum SmsRuntimeSoftwareFrameOutcome {
         frame: SmsRuntimeFrame,
     },
     StoppedBeforeBoundary {
-        boundary: SmsVdpBoundaryRunOutcome,
+        boundary: Box<SmsVdpBoundaryRunOutcome>,
         frame_index: u64,
         scanline_index: u16,
         collected_scanlines: usize,
@@ -1534,7 +1534,7 @@ impl SmsRuntime {
     {
         const MAX_TSTATES_PER_LINE: u64 = 229;
         let mut wait_sample_provider = wait_sample_provider;
-        let mut assembler = self
+        let assembler = self
             .frame_assembler
             .as_mut()
             .ok_or(SmsRuntimeSoftwareFrameError::SoftwareRasterNotEnabled)?;
@@ -1580,7 +1580,7 @@ impl SmsRuntime {
             match outcome {
                 stopped @ SmsVdpBoundaryRunOutcome::StoppedBeforeBoundary { .. } => {
                     return Ok(SmsRuntimeSoftwareFrameOutcome::StoppedBeforeBoundary {
-                        boundary: stopped,
+                        boundary: Box::new(stopped),
                         frame_index,
                         scanline_index,
                         collected_scanlines: assembler.collected_scanlines(),
