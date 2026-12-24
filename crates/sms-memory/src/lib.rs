@@ -452,6 +452,66 @@ pub struct WriteOutcome {
     pub mapper_register_written: bool,
 }
 
+/// Opaque preflight authorization for one exact software-modeled Sega
+/// Standard mapper register write. It is bound to cartridge content, selected
+/// slot, mapper state and a monotonic memory-local generation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SegaMapperWriteAuthorization {
+    address: u16,
+    value: u8,
+    rom_sha256: [u8; 32],
+    memory_control: u8,
+    expected_banks: [u8; 3],
+    expected_control: u8,
+    generation: u64,
+}
+
+impl SegaMapperWriteAuthorization {
+    pub const fn address(self) -> u16 { self.address }
+    pub const fn value(self) -> u8 { self.value }
+    pub const fn generation(self) -> u64 { self.generation }
+}
+
+/// One software transaction receipt for a mapper latch and optional RAM mirror.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SegaMapperWriteReceipt {
+    address: u16,
+    value: u8,
+    previous_banks: [u8; 3],
+    next_banks: [u8; 3],
+    previous_control: u8,
+    next_control: u8,
+    system_ram_mirror_written: bool,
+    generation_before: u64,
+    generation_after: u64,
+}
+
+impl SegaMapperWriteReceipt {
+    pub const fn address(self) -> u16 { self.address }
+    pub const fn value(self) -> u8 { self.value }
+    pub const fn previous_banks(self) -> [u8; 3] { self.previous_banks }
+    pub const fn next_banks(self) -> [u8; 3] { self.next_banks }
+    pub const fn previous_control(self) -> u8 { self.previous_control }
+    pub const fn next_control(self) -> u8 { self.next_control }
+    pub const fn system_ram_mirror_written(self) -> bool { self.system_ram_mirror_written }
+    pub const fn generation_before(self) -> u64 { self.generation_before }
+    pub const fn generation_after(self) -> u64 { self.generation_after }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SegaMapperWriteError {
+    UnsupportedAddress,
+    CartridgeSlotNotSelected,
+    MissingCartridge,
+    UnsupportedMapper,
+    UnsupportedRevision,
+    UnsupportedControlState,
+    UnsupportedControlValue,
+    GenerationExhausted,
+    StaleAuthorization,
+    MapperEffectNotApplied,
+}
+
 /// Maximum image size accepted by the explicitly selected Sega internal mapper.
 pub const SMS_BIOS_WINDOW_BYTES: usize = 0x10_0000;
 pub const BIOS_POWER_ON_CONTROL: u8 = 0xE0;
@@ -576,6 +636,7 @@ pub struct SmsMemory {
     system_ram: [u8; SYSTEM_RAM_BYTES],
     memory_control: MemoryControl,
     slot_arbitration: SlotArbitration,
+    mapper_write_generation: u64,
 }
 
 impl core::fmt::Debug for SmsMemory {
@@ -586,6 +647,7 @@ impl core::fmt::Debug for SmsMemory {
             .field("system_ram_bytes", &self.system_ram.len())
             .field("memory_control", &self.memory_control)
             .field("slot_arbitration", &self.slot_arbitration)
+            .field("mapper_write_generation", &self.mapper_write_generation)
             .finish()
     }
 }
@@ -611,6 +673,7 @@ impl SmsMemory {
             system_ram: initial_ram,
             memory_control,
             slot_arbitration: SlotArbitration::Sms1Priority,
+            mapper_write_generation: 0,
         }
     }
 
@@ -682,6 +745,115 @@ impl SmsMemory {
         self.slot_arbitration
     }
 
+    /// Preflight one Standard Sega mapper write under the SMS1 software
+    /// compatibility profile. Physical mapper identity is not inferred.
+    pub fn authorize_software_compatibility_mapper_write(
+        &self,
+        address: u16,
+        value: u8,
+    ) -> Result<SegaMapperWriteAuthorization, SegaMapperWriteError> {
+        if !(0xFFFC..=0xFFFF).contains(&address) {
+            return Err(SegaMapperWriteError::UnsupportedAddress);
+        }
+        if !self.memory_control.cartridge_slot_selected() || self.memory_control.bios_slot_selected() {
+            return Err(SegaMapperWriteError::CartridgeSlotNotSelected);
+        }
+        let cartridge = self.cartridge.as_ref().ok_or(SegaMapperWriteError::MissingCartridge)?;
+        if cartridge.mapper_kind() != MapperKind::Sega {
+            return Err(SegaMapperWriteError::UnsupportedMapper);
+        }
+        if cartridge.sega_revision() != Some(SegaMapperRevision::Standard) {
+            return Err(SegaMapperWriteError::UnsupportedRevision);
+        }
+        if cartridge.sega_control() != Some(0) {
+            return Err(SegaMapperWriteError::UnsupportedControlState);
+        }
+        if address == 0xFFFC && value != 0 {
+            return Err(SegaMapperWriteError::UnsupportedControlValue);
+        }
+        if self.mapper_write_generation == u64::MAX {
+            return Err(SegaMapperWriteError::GenerationExhausted);
+        }
+        let expected_banks = [
+            cartridge.sega_bank(0).ok_or(SegaMapperWriteError::UnsupportedMapper)?,
+            cartridge.sega_bank(1).ok_or(SegaMapperWriteError::UnsupportedMapper)?,
+            cartridge.sega_bank(2).ok_or(SegaMapperWriteError::UnsupportedMapper)?,
+        ];
+        Ok(SegaMapperWriteAuthorization {
+            address,
+            value,
+            rom_sha256: *cartridge.rom_sha256(),
+            memory_control: self.memory_control.port_value(),
+            expected_banks,
+            expected_control: 0,
+            generation: self.mapper_write_generation,
+        })
+    }
+
+    /// Commit a previously authorized mapper write. The authorization is
+    /// single-use and the mapper plus optional RAM mirror form one software effect.
+    pub fn commit_software_compatibility_mapper_write(
+        &mut self,
+        authorization: SegaMapperWriteAuthorization,
+    ) -> Result<SegaMapperWriteReceipt, SegaMapperWriteError> {
+        if self.mapper_write_generation != authorization.generation
+            || self.mapper_write_generation == u64::MAX
+            || self.memory_control.port_value() != authorization.memory_control
+            || !self.memory_control.cartridge_slot_selected()
+            || self.memory_control.bios_slot_selected()
+        {
+            return Err(SegaMapperWriteError::StaleAuthorization);
+        }
+        let cartridge = self.cartridge.as_mut().ok_or(SegaMapperWriteError::MissingCartridge)?;
+        if cartridge.rom_sha256() != &authorization.rom_sha256
+            || cartridge.mapper_kind() != MapperKind::Sega
+            || cartridge.sega_revision() != Some(SegaMapperRevision::Standard)
+            || cartridge.sega_control() != Some(authorization.expected_control)
+            || [
+                cartridge.sega_bank(0),
+                cartridge.sega_bank(1),
+                cartridge.sega_bank(2),
+            ] != authorization.expected_banks.map(Some)
+        {
+            return Err(SegaMapperWriteError::StaleAuthorization);
+        }
+        if authorization.address == 0xFFFC && authorization.value != 0 {
+            return Err(SegaMapperWriteError::UnsupportedControlValue);
+        }
+        let previous_banks = authorization.expected_banks;
+        let previous_control = authorization.expected_control;
+        let mapper_written = cartridge.write_mapper_register(authorization.address, authorization.value);
+        if !mapper_written {
+            return Err(SegaMapperWriteError::MapperEffectNotApplied);
+        }
+        let next_banks = [
+            cartridge.sega_bank(0).ok_or(SegaMapperWriteError::MapperEffectNotApplied)?,
+            cartridge.sega_bank(1).ok_or(SegaMapperWriteError::MapperEffectNotApplied)?,
+            cartridge.sega_bank(2).ok_or(SegaMapperWriteError::MapperEffectNotApplied)?,
+        ];
+        let next_control = cartridge.sega_control().ok_or(SegaMapperWriteError::MapperEffectNotApplied)?;
+        let system_ram_mirror_written = if self.memory_control.system_ram_enabled() {
+            let index = usize::from(authorization.address) & (SYSTEM_RAM_BYTES - 1);
+            self.system_ram[index] = authorization.value;
+            true
+        } else {
+            false
+        };
+        let generation_before = self.mapper_write_generation;
+        self.mapper_write_generation += 1;
+        Ok(SegaMapperWriteReceipt {
+            address: authorization.address,
+            value: authorization.value,
+            previous_banks,
+            next_banks,
+            previous_control,
+            next_control,
+            system_ram_mirror_written,
+            generation_before,
+            generation_after: self.mapper_write_generation,
+        })
+    }
+
     pub fn read(&self, address: u16) -> BusRead {
         if address <= CARTRIDGE_ADDRESS_END {
             if self.memory_control.card_enabled() {
@@ -741,6 +913,9 @@ impl SmsMemory {
                 false
             };
 
+        if mapper_register_written {
+            self.mapper_write_generation = self.mapper_write_generation.saturating_add(1);
+        }
         WriteOutcome {
             system_ram_written,
             mapper_register_written,
