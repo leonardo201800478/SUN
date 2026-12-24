@@ -38,6 +38,11 @@ pub enum SmsAudioOutputError {
     },
     Pcm(PsgPcmPipelineError),
     Host(OutputError),
+    HostAfterPcm {
+        error: OutputError,
+        input_frames_consumed: usize,
+        pcm_frames_produced: usize,
+    },
 }
 
 impl core::fmt::Display for SmsAudioOutputError {
@@ -198,7 +203,11 @@ impl<const TAPS: usize, const PHASES: usize> SmsAudioOutput<TAPS, PHASES> {
         let write = self
             .sink
             .try_write_mono(&self.pcm_scratch[..pcm_report.output_frames])
-            .map_err(SmsAudioOutputError::Host)?;
+            .map_err(|error| SmsAudioOutputError::HostAfterPcm {
+                error,
+                input_frames_consumed: pcm_report.input_frames,
+                pcm_frames_produced: pcm_report.output_frames,
+            })?;
 
         Ok(SmsAudioOutputReport {
             samples_written: samples.len(),
