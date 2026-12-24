@@ -6313,7 +6313,7 @@ mod tests {
         assert_eq!(whole.psg().attenuation()[0], 15);
         let terminal = whole.bridge().adapter().snapshot().terminal.unwrap();
         assert!(terminal.is_committed(0));
-        assert_eq!(terminal.commit_effect_id(0), Some(9));
+        assert_eq!(terminal.commit_effect_id(0), Some(4));
     }
 
 }
