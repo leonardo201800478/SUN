@@ -42,6 +42,26 @@ struct InitializedAudio {
     output_buffer: Vec<u8>,
 }
 
+struct ComGuard;
+
+impl ComGuard {
+    fn initialize() -> Result<Self, OutputError> {
+        let result = initialize_mta();
+        if result.is_err() {
+            return Err(OutputError::WorkerFailed(format!(
+                "CoInitializeEx failed with HRESULT {result:?}"
+            )));
+        }
+        Ok(Self)
+    }
+}
+
+impl Drop for ComGuard {
+    fn drop(&mut self) {
+        deinitialize();
+    }
+}
+
 pub struct WasapiOutput {
     producer: Producer<f32>,
     config: OutputConfig,
@@ -214,6 +234,16 @@ fn worker_main(
     last_error: Arc<Mutex<Option<String>>>,
     startup_tx: std::sync::mpsc::SyncSender<Result<OutputInfo, OutputError>>,
 ) {
+    let _com = match ComGuard::initialize() {
+        Ok(guard) => guard,
+        Err(error) => {
+            let message = error.to_string();
+            set_worker_error(&last_error, &status, message.clone());
+            let _ = startup_tx.send(Err(OutputError::WorkerFailed(message)));
+            return;
+        }
+    };
+
     let initialized = match initialize_audio() {
         Ok(initialized) => initialized,
         Err(error) => {
@@ -266,13 +296,6 @@ fn worker_main(
 }
 
 fn initialize_audio() -> Result<InitializedAudio, OutputError> {
-    let com_result = initialize_mta();
-    if com_result.is_err() {
-        return Err(OutputError::WorkerFailed(format!(
-            "CoInitializeEx failed with HRESULT {com_result:?}"
-        )));
-    }
-
     let device = DeviceEnumerator::new()
         .and_then(|enumerator| enumerator.get_default_device(Direction::Render))
         .map_err(|error| OutputError::WorkerFailed(error.to_string()))?;
