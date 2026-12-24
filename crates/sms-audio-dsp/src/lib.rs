@@ -703,6 +703,32 @@ impl<const TAPS: usize, const PHASES: usize> RationalFirResampler<TAPS, PHASES> 
         })
     }
 
+    /// Processes into caller-owned staging storage in one pass.
+    ///
+    /// This is intentionally private: callers must run it on a copy of the
+    /// resampler and write only to disposable scratch storage. If processing
+    /// fails, that copy and scratch prefix may be partially changed, while the
+    /// owning pipeline state and externally visible output remain untouched.
+    fn process_into_staged(
+        &mut self,
+        input: &[f32],
+        staging: &mut [f32],
+    ) -> Result<ResamplerReport, ResamplerError> {
+        let required = self.required_output_frames(input.len())?;
+        if staging.len() < required {
+            return Err(ResamplerError::OutputBufferTooSmall {
+                required,
+                provided: staging.len(),
+            });
+        }
+
+        let output_frames = self.process_inner(input, &mut staging[..required], true)?;
+        Ok(ResamplerReport {
+            input_frames: input.len(),
+            output_frames,
+        })
+    }
+
     fn process_inner(
         &mut self,
         input: &[f32],
@@ -946,6 +972,35 @@ impl SmsAnalogStage {
             *destination = committed.process_unchecked(sample);
         }
         *self = committed;
+        Ok(())
+    }
+
+    /// Processes into disposable staging storage in one pass.
+    ///
+    /// The caller must invoke this on a copied stage and keep the destination
+    /// private until the enclosing pipeline commits. On failure, this stage
+    /// copy and staging buffer may be partially changed.
+    fn process_into_staged(
+        &mut self,
+        input: &[f32],
+        staging: &mut [f32],
+    ) -> Result<(), AnalogStageError> {
+        if staging.len() != input.len() {
+            return Err(AnalogStageError::OutputLengthMismatch);
+        }
+
+        for (index, (destination, sample)) in
+            staging.iter_mut().zip(input.iter().copied()).enumerate()
+        {
+            if !sample.is_finite() {
+                return Err(AnalogStageError::NonFiniteInput { index });
+            }
+            let value = self.process_unchecked(sample);
+            if !value.is_finite() {
+                return Err(AnalogStageError::NonFiniteOutput { index });
+            }
+            *destination = value;
+        }
         Ok(())
     }
 
@@ -1709,9 +1764,13 @@ impl<const TAPS: usize, const PHASES: usize> PsgPcmPipeline<TAPS, PHASES> {
         )
         .map_err(PsgPcmPipelineError::Transfer)?;
 
+        // These state copies and scratch buffers form the transaction
+        // boundary. The staged kernels therefore need only one arithmetic
+        // pass; failed work is discarded without touching committed state or
+        // caller-visible output.
         let mut next_resampler = self.resampler;
         let resampled = next_resampler
-            .process_into(
+            .process_into_staged(
                 &self.source_scratch[..input.len()],
                 &mut self.resampled_scratch[..required],
             )
@@ -1720,7 +1779,7 @@ impl<const TAPS: usize, const PHASES: usize> PsgPcmPipeline<TAPS, PHASES> {
         let mut next_analog_stage = self.analog_stage;
         let final_samples = if let Some(stage) = &mut next_analog_stage {
             stage
-                .process_into(
+                .process_into_staged(
                     &self.resampled_scratch[..resampled.output_frames],
                     &mut self.analog_scratch[..resampled.output_frames],
                 )
