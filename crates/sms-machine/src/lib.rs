@@ -975,7 +975,7 @@ impl SmsMachine {
             sample_value,
             transaction_complete,
             memory_write,
-            io_write: _io_write,
+            io_write,
         } = match action {
             Z80Action::M1(pins) => {
                 let sample_value = if pins.phase == M1Phase::T4 {
@@ -1355,10 +1355,19 @@ impl SmsMachine {
 
         let mut psg_after_tstate = psg_after_tstate;
         let mut psg_write_committed = false;
+        let mut io_write_committed = false;
 
-        let grant_decision_result = self
-            .bridge
-            .grant_next_tstate_with_io_write_commit_plan(constraints, io_write_commit_plan);
+        let io_read_authorization = match action {
+            Z80Action::IoRead(_) => self
+                .pending_io_read_authorization
+                .map(|pending| pending.authorization),
+            _ => None,
+        };
+        let grant_decision_result = self.bridge.grant_next_tstate_with_io_authorizations(
+            constraints,
+            io_write_commit_plan,
+            io_read_authorization,
+        );
 
         let grant_decision = match grant_decision_result {
             Ok(decision) => decision,
@@ -1467,45 +1476,123 @@ impl SmsMachine {
         if let Some((address, value, effect_id)) = memory_write
             && matches!(action, Z80Action::MemoryWrite(pins) if pins.commit_boundary)
         {
-            // Existing software transaction-completion boundary; no physical
-            // WR edge or sub-T-state timing is inferred here.
-            let (bridge, memory) = (&mut self.bridge, &mut self.memory);
-            let receipt = bridge
-                .commit_write_infallible(grant, effect_id, || {
-                    let _ = memory.write(address, value);
+            if let Some(pending) = self.pending_mapper_write_authorization {
+                if pending.address != address || pending.value != value || pending.effect_id != effect_id {
+                    return Ok(MachineStepOutcome::BlockUnresolved {
+                        reason: MachineStepBlockReason::MapperWriteAuthorizationMissing,
+                    });
+                }
+                let (bridge, memory, last_receipt) = (
+                    &mut self.bridge,
+                    &mut self.memory,
+                    &mut self.last_mapper_write_receipt,
+                );
+                let receipt = bridge
+                    .commit_write(grant, effect_id, || {
+                        *last_receipt = Some(
+                            memory.commit_software_compatibility_mapper_write(pending.authorization)?,
+                        );
+                        Ok(())
+                    })
+                    .map_err(|error| match error {
+                        CommitError::Transaction(error) => SmsMachineError::MemoryCommit(error),
+                        CommitError::Effect(error) => SmsMachineError::MapperWriteCommit(error),
+                    })?;
+                input.memory_commit = Some(receipt);
+            } else {
+                // Existing software transaction-completion boundary; no physical
+                // WR edge or sub-T-state timing is inferred here.
+                let (bridge, memory) = (&mut self.bridge, &mut self.memory);
+                let receipt = bridge
+                    .commit_write_infallible(grant, effect_id, || {
+                        let _ = memory.write(address, value);
+                    })
+                    .map_err(|error| match error {
+                        CommitError::Transaction(error) => SmsMachineError::MemoryCommit(error),
+                        CommitError::Effect(never) => match never {},
+                    })?;
+                input.memory_commit = Some(receipt);
+            }
+        }
+
+        if let Z80Action::IoRead(pins) = action
+            && pins.phase == sun_z80_core::IoCyclePhase::T3
+            && pins.data_sample
+        {
+            let (bridge, vdp) = (&mut self.bridge, &mut self.vdp);
+            let sample = bridge
+                .sample_read_staged(grant, vdp, 0xBE01, |vdp| {
+                    Ok::<u64, Infallible>(u64::from(vdp.read_data_port()))
                 })
                 .map_err(|error| match error {
-                    CommitError::Transaction(error) => SmsMachineError::MemoryCommit(error),
+                    CommitError::Transaction(error) => SmsMachineError::VdpReadSample(error),
                     CommitError::Effect(never) => match never {},
                 })?;
-            input.memory_commit = Some(receipt);
+            input.io_sample = Some(sample);
         }
 
         // The software-visible N02 completion order is explicit: first publish
         // the PSG input clock for this CHRONOS-confirmed T-state, then apply the
         // authorized write at CompletedIoWriteOperation. This orders SUN's
         // deterministic model only; it does not infer a physical edge or setup time.
-        if let Some((data, effect_id)) = _io_write
+        if let Some((target, data, effect_id)) = io_write
             && matches!(action, Z80Action::IoWrite(pins) if pins.device_commit_pending)
         {
-            let (bridge, psg) = (&mut self.bridge, &mut psg_after_tstate);
-            let receipt = bridge
-                .commit_io_write(
-                    grant,
-                    BusBoundary::IoWriteOperationCompletion,
-                    effect_id,
-                    || psg.write_data(data).map(|_| ()),
-                )
-                .map_err(|error| match error {
-                    CommitError::Transaction(error) => SmsMachineError::PsgCommit(error),
-                    CommitError::Effect(error) => SmsMachineError::PsgEffect(error),
-                })?;
+            let (bridge, vdp) = (&mut self.bridge, &mut self.vdp);
+            let receipt = match target {
+                SmsIoWriteTarget::Psg(_) => {
+                    bridge
+                        .commit_io_write(
+                            grant,
+                            BusBoundary::IoWriteOperationCompletion,
+                            effect_id,
+                            || psg_after_tstate.write_data(data).map(|_| ()),
+                        )
+                        .map_err(|error| match error {
+                            CommitError::Transaction(error) => SmsMachineError::PsgCommit(error),
+                            CommitError::Effect(error) => SmsMachineError::PsgEffect(error),
+                        })?
+                }
+                SmsIoWriteTarget::VdpData => {
+                    bridge
+                        .commit_io_write(
+                            grant,
+                            BusBoundary::IoWriteOperationCompletion,
+                            effect_id,
+                            || {
+                                let _ = vdp.write_data_port(data);
+                                Ok::<(), Infallible>(())
+                            },
+                        )
+                        .map_err(|error| match error {
+                            CommitError::Transaction(error) => SmsMachineError::VdpCommit(error),
+                            CommitError::Effect(never) => match never {},
+                        })?
+                }
+                SmsIoWriteTarget::VdpControl => {
+                    bridge
+                        .commit_io_write(
+                            grant,
+                            BusBoundary::IoWriteOperationCompletion,
+                            effect_id,
+                            || {
+                                let _ = vdp.write_control_port(data);
+                                Ok::<(), Infallible>(())
+                            },
+                        )
+                        .map_err(|error| match error {
+                            CommitError::Transaction(error) => SmsMachineError::VdpCommit(error),
+                            CommitError::Effect(never) => match never {},
+                        })?
+                }
+            };
             input.io_commit = Some(receipt);
+            io_write_committed = true;
+            psg_write_committed = matches!(target, SmsIoWriteTarget::Psg(_));
             #[cfg(test)]
             {
                 self.io_commit_authorization = None;
             }
-            psg_write_committed = true;
         }
 
         self.bridge
@@ -1513,11 +1600,14 @@ impl SmsMachine {
             .map_err(SmsMachineError::Bridge)?;
         if psg_write_committed {
             self.psg = psg_after_tstate;
+        }
+        if io_write_committed {
             self.pending_io_write_authorization = None;
         }
-
         if transaction_complete {
             self.wait_sample_cursor = None;
+            self.pending_io_read_authorization = None;
+            self.pending_mapper_write_authorization = None;
         }
 
         Ok(MachineStepOutcome::TStateCompleted {
