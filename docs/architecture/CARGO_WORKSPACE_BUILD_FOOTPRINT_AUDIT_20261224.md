@@ -29,7 +29,7 @@
 | `wasapi` | `host-wasapi`, somente Windows | Worker nativo de saída de áudio | KEEP |
 | `rtrb` | `host-wasapi`, somente Windows | Fila SPSC limitada entre produtor e worker WASAPI | KEEP |
 
-**FACT:** os crates centrais CHRONOS, Z80, barramento, contratos, VDP e PSG não declaram dependências externas diretas.  
+**FACT:** `chronos-time`, Z80, barramento, contratos, VDP e PSG não declaram dependências externas diretas; `chronos-coordinator` usa `sha2` para o digest canônico.  
 **FACT:** não foram encontradas dependências `path` ativas para `legacy/v1/`.
 
 ### Dependências que parecem suspeitas, mas não devem ser removidas
@@ -74,7 +74,7 @@ A feature OpenGL não é duplicação comprovadamente inútil: `apps/desktop/REA
 
 Efeito esperado:
 - `cargo build`, `cargo test` e comandos equivalentes sem seleção explícita na raiz trabalham no executável desktop e em suas dependências;
-- `cargo -p sun-sms-vdp test` continua selecionando um subsistema específico;
+- `cargo test -p sun-sms-vdp` continua selecionando um subsistema específico;
 - `cargo test --workspace`, `cargo clippy --workspace` e `cargo build --release --workspace` continuam incluindo todos os membros. Nenhum gate integral foi reduzido.
 
 A análise da closure de dependências do pacote desktop no lockfile identificou sete membros internos fora dessa closure: `sun-chronos-bench`, `sun-host-wasapi`, `sun-observability`, `sun-performance`, `sun-sms-audio-dsp`, `sun-sms-firmware` e `sun-vdp-bench`. Eles deixam de ser compilados por padrão, mas permanecem no workspace e nos gates completos.
