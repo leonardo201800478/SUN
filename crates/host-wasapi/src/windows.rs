@@ -59,7 +59,11 @@ impl WasapiOutput {
     /// The worker owns all COM/WASAPI objects. PCM is submitted through a
     /// bounded lock-free SPSC queue; this method blocks only during startup.
     pub fn new(config: OutputConfig) -> Result<Self, OutputError> {
-        if config.ring_capacity_frames < 2 || config.event_timeout_ms == 0 {
+        if config.ring_capacity_frames < 2
+            || config.ring_capacity_frames > 1_048_576
+            || config.event_timeout_ms == 0
+            || config.event_timeout_ms > 1_000
+        {
             return Err(OutputError::InvalidConfig);
         }
 
