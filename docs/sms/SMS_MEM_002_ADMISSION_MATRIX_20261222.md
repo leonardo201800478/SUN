@@ -153,37 +153,43 @@ Console hardware identity and cartridge mapper identity are separate domains.
 
 A No-Intro entry or ROM hash may identify software content. It does not, by itself, prove the physical mapper chip in a particular cartridge. A console's `SmsHardwareProfileIdentity` does not identify the cartridge mapper.
 
-## 6. Candidate first slice — NOT ACCEPTED
+## 6. Accepted software-modeled slice — owner authorization 2026-12-24
 
-A possible future first increment, only after explicit contract acceptance, is:
+Under ADR-0012 and the owner authorization in the project decision record, Option C is accepted for the exact software compatibility profile `SMS1_NTSC_JAPAN`. This does not accept or complete the nine-field physical identity and does not identify a physical mapper chip.
 
-**ROM-only bank selection at `FFFD–FFFF` for one explicit cartridge mapper profile**, with:
-- accepted profile/provenance and exact slot/bank-width capability;
-- explicit initial control/banks, with no inferred reset;
-- no SRAM, no external RAM mapping, no ROM write path;
-- fixed first 1 KiB behavior and RAM-mirror semantics tested;
-- a machine-level preflight and typed effect receipt;
-- exactly-once/retry and snapshot/replay behavior specified;
-- unsupported mapper/control features remaining blocked.
+The admitted mapper slice is deliberately narrow:
 
-`FFFC` is excluded from this candidate until its control-bit semantics and supported profile are accepted. If the selected software workload requires FFFC writes, this narrow slice is insufficient; do not claim gameplay compatibility.
+- explicit caller-selected Sega mapper model, `SegaMapperRevision::Standard` only;
+- explicit initial banks/control; active control must be zero;
+- `FFFC` accepts only value zero; all nonzero control values remain blocked;
+- `FFFD–FFFF` update the three Standard-model bank latches;
+- no SRAM, external RAM, ROM write-protect, BIOS mapper or `BankShift512K`;
+- mapper and optional system-RAM mirror are committed by one `SmsMemory` operation and one bus receipt/effect ID at the software `MemoryWriteWrDeassert` completion boundary;
+- stale authorization blocks before CHRONOS advances; ambiguous commit failure faults the bridge and is not automatically replayed;
+- mapper writes are not snapshot/replay serializable in this slice; reversibility remains UNKNOWN.
 
-A separate candidate could later admit only the D1–D0 bank-shift function for a verified 512 KiB-capable mapper profile, but this requires explicit acceptance of the physical/software profile relationship and must reject unsupported FFFC bits. No such authorization is implied here.
+The admitted VDP I/O slice is:
 
-## 7. Negative requirements
+- exact low-byte `$BE` data port read/write and `$BF` control port write; high-byte ignore is an explicit software decode choice, not a physical decode claim;
+- `$BF` control writes that select unsupported register indices 11–15 remain blocked;
+- `$BF` status reads remain blocked because the semantic known-bit mask is not an electrical bus-drive mask and lower bus behavior is UNKNOWN;
+- read/write effects are staged/committed at the existing inferred software I/O boundaries, with one effect receipt per operation.
 
-Until the matrix is accepted and implemented under a separate reviewed PR:
+The normative operation list, evidence digest, identity boundary and required tests are in `docs/compatibility/SMS1_NTSC_JAPAN_MAPPER_VDP_IO_ADMISSION_20261224.md`.
 
-- keep `SmsMachine` mapper writes `BlockUnresolved`;
-- do not enable `FFFC–FFFF` writes by changing only the address range check;
-- do not infer mapper revision from ROM length, header, title, region or console model;
-- do not equate `SmsHardwareProfileIdentity` with cartridge mapper identity;
-- do not assume FFFC bits D7/D6/D5/D4/D3/D2 are inert or fully modeled;
-- do not implement SRAM, SRAM bank selection, external-RAM mapping or ROM write-protect by approximation;
-- do not treat a bridge component fixture as machine-level admission;
+## 7. Negative requirements outside the admitted slice
+
+The owner authorization does not admit any behavior beyond the exact software-modeled operations above:
+
+- do not claim a physical mapper chip, board revision or silicon identity from the selected software mapper model;
+- do not infer mapper kind/revision from ROM length, header, title, region or file extension;
+- do not treat the console's `SmsHardwareProfileIdentity` as cartridge mapper identity;
+- do not enable nonzero FFFC control bits, SRAM, SRAM bank selection, external-RAM mapping, ROM write-protect or `BankShift512K` by approximation;
 - do not promote `MemoryWriteWrDeassert` to a physical edge;
-- do not claim mapper exactly-once, atomicity, reversibility or replay without a receipt/state contract;
-- preserve `EffectReversibility::Unknown`, determinism and `BlockUnresolved`;
+- do not claim snapshot/replay or reversibility for mapper effects in this slice;
+- do not admit VDP mirror port families or status-port electrical bus drive;
+- do not bypass opaque software-compatibility authorization for VDP I/O, CHRONOS ordering, staged reads or exactly-once transaction receipts;
+- preserve `BlockUnresolved` for all unsupported operations;
 - do not version ROM or BIOS files.
 
 ## 8. Source traceability and evidence classes
@@ -205,22 +211,26 @@ References:
 - https://www.smspower.org/forums/1729-3155235Info
 - https://www.smspower.org/forums/6807-OffficalSMSDocumentationOfMapperRegisterFffc
 
-## 9. Owner decisions required before implementation
+## 9. Owner decisions — accepted scope and preserved physical UNKNOWNs
 
-| Decision | Alternatives | Current status |
+The owner decision of 2026-12-24, recorded in ADR-0012, accepts Option C and authorizes the following software-modeled compatibility scope. This table does not alter the physical identity contract.
+
+| Decision | Accepted software-model decision | Physical/hardware disposition |
 |---|---|---|
-| Mapper identity authority | A: software-selected mapper profile bound to ROM metadata; B: require physical chip/board provenance; C: separate software compatibility profile from optional physical identity | OPEN |
-| Mapper profile fields | chip/part number, supported slots, significant bank bits, SRAM capability, bank-shift capability, reset policy | OPEN |
-| Initial state | caller-supplied deterministic state vs source-backed per-chip reset state; never universalize | Caller-supplied in code; hardware policy OPEN |
-| First write scope | FFFD–FFFF ROM-only; or no mapper writes until FFFC fully modeled | OPEN |
-| FFFC | keep wholly blocked; or separately admit a strict D1–D0-only operation with all other bits rejected and a proven profile | OPEN |
-| Commit boundary | reuse `MemoryWriteWrDeassert` strictly as a software transaction completion boundary, or define a mapper-specific boundary | OPEN |
-| Effect receipt | one receipt for mapper state + RAM mirror, with deterministic effect ID and conflict semantics | OPEN |
-| Replay/snapshot | include mapper state, RAM mirror and provenance in a versioned snapshot, or keep effect non-replayable | OPEN |
-| Reversibility | retain UNKNOWN until an actual rollback contract exists | REQUIRED |
-| SRAM/ROM write | defer entirely or define separate future contracts | OUT OF SCOPE for candidate first slice |
+| Mapper identity authority | C: separate software compatibility profile from optional physical identity | Nine physical identity fields remain unchanged and UNKNOWN where unevidenced |
+| Mapper profile fields | Explicit `SegaMapperRevision::Standard`, slots 0–2, three bank latches; no shift/SRAM/external-RAM capability in this slice | No chip/part number or board revision claim |
+| Initial state | Caller-supplied deterministic banks and control; current control must be zero for admitted writes | Not a hardware reset claim |
+| First write scope | `FFFC–FFFF` under the Standard software model | Only FFFC=0 and FFFD–FFFF bank-latch writes admitted |
+| FFFC | Admit only value zero; nonzero values block | D7/D6/D5/D4/D3/D2 and optional shift behavior remain UNKNOWN/unsupported |
+| Commit boundary | Reuse `MemoryWriteWrDeassert` strictly as software transaction completion boundary | Not a physical /WR edge |
+| Effect receipt | One bus receipt/effect ID covers mapper state and optional RAM mirror in one `SmsMemory` operation | No physical atomicity claim |
+| Replay/snapshot | Keep mapper effect non-replayable until versioned machine snapshot includes mapper state/provenance | No snapshot/replay guarantee |
+| Reversibility | Retain UNKNOWN | No rollback claim |
+| SRAM/ROM write | Defer | OUT OF SCOPE |
 
-**No implementation is authorized by this matrix.** The owner must explicitly accept or reject the identity model, first write scope, commit/effect contract and replay disposition. Until then, SMS-MEM-002 remains OPEN/BLOCKED and `SmsMachine` stays fail-closed.
+The PR2 VDP I/O admission is likewise software-modeled: canonical low-byte `$BE/$BF` only; `$BE` data read/write and `$BF` control write are admitted within the contract; `$BF` status read and mirrored ports remain blocked.
+
+The earlier “NOT ACCEPTED” candidate and “no implementation is authorized” statements in this document are superseded only for the exact scope above by ADR-0012 and the owner-authorized software compatibility record. All negative requirements outside that scope remain active.
 
 ## 10. Gate state
 
