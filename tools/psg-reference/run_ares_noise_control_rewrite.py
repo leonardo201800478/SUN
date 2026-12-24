@@ -224,7 +224,7 @@ def run_gap(
             raise RuntimeError(
                 f"gap {gap}: incomplete trace; exit={exit_code}; "
                 f"size={trace_path.stat().st_size if trace_path.exists() else 0}; "
-                f"expected={expected_size}; log tail:\\n{tail}"
+                f"expected={expected_size}; log tail:\n{tail}"
             )
 
         records = decode_trace(trace_path)
@@ -234,7 +234,7 @@ def run_gap(
         manifest_output = output_dir / f"noise-control-rewrite-{gap}.json"
         shutil.copy2(trace_path, trace_output)
         manifest_output.write_text(
-            json.dumps(manifest, indent=2, sort_keys=True) + "\\n",
+            json.dumps(manifest, indent=2, sort_keys=True) + "\n",
             encoding="utf-8",
         )
         result.update({
@@ -293,10 +293,10 @@ def main() -> int:
     }
     args.output_dir.mkdir(parents=True, exist_ok=True)
     (args.output_dir / "ares-noise-control-rewrite-summary.json").write_text(
-        json.dumps(summary, indent=2, sort_keys=True) + "\\n",
+        json.dumps(summary, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
     )
-    print(json.dumps(summary, indent=2, sort_keys=True))
+        json.dumps(summary, indent=2, sort_keys=True) + "\n",
     return 0
 
 
