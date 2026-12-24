@@ -619,7 +619,7 @@ mod tests {
         );
     }
 
- 
+
     #[test]
     fn partial_machine_error_drains_committed_capture_exactly_once() {
         let runtime = make_runtime(706, MachineTime::from_ticks(u128::MAX - 100));
