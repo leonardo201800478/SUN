@@ -387,17 +387,21 @@ impl MemoryControl {
         self.0
     }
 
-    pub const fn cartridge_enabled(self) -> bool {
-        self.0 & 0x40 == 0
+    pub const fn expansion_enabled(self) -> bool { self.0 & 0x80 == 0 }
+    pub const fn cartridge_enabled(self) -> bool { self.0 & 0x40 == 0 }
+    pub const fn card_enabled(self) -> bool { self.0 & 0x20 == 0 }
+    pub const fn system_ram_enabled(self) -> bool { self.0 & 0x10 == 0 }
+    pub const fn bios_enabled(self) -> bool { self.0 & 0x08 == 0 }
+    pub const fn io_enabled(self) -> bool { self.0 & 0x04 == 0 }
+    pub const fn firmware_enabled(self) -> bool { self.bios_enabled() }
+
+    /// SMS1 software-compatibility slot selection (active-low enables).
+    pub const fn cartridge_slot_selected(self) -> bool {
+        !self.card_enabled() && self.cartridge_enabled()
     }
 
-    pub const fn system_ram_enabled(self) -> bool {
-        self.0 & 0x10 == 0
-    }
-
-    /// Port 3E bit 2 disables the BIOS overlay when set.
-    pub const fn firmware_enabled(self) -> bool {
-        self.0 & 0x04 == 0
+    pub const fn bios_slot_selected(self) -> bool {
+        self.bios_enabled() && (self.0 & 0xE0 == 0xE0)
     }
 }
 
@@ -426,173 +430,202 @@ pub struct WriteOutcome {
     pub mapper_register_written: bool,
 }
 
-/// Maximum BIOS window represented by this SMS1 memory compatibility model.
-pub const SMS_BIOS_WINDOW_BYTES: usize = 0x4000;
+/// Maximum image size accepted by the explicitly selected Sega internal mapper.
+pub const SMS_BIOS_WINDOW_BYTES: usize = 0x10_0000;
+pub const BIOS_POWER_ON_CONTROL: u8 = 0xE0;
 
-/// Errors mapping a validated SMS firmware image into the SMS1 BIOS window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SlotArbitration { Sms1Priority }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BiosMappingKind {
+    Linear8KiB,
+    SegaInternal {
+        initial_banks: [u8; 3],
+        initial_control: u8,
+        revision: SegaMapperRevision,
+    },
+}
+
+#[derive(Debug)]
+enum BiosMapper { Linear8KiB, Sega(SegaMapper) }
+
+/// Complete firmware image and its independent internal mapper state.
+/// The image is never split into a synthetic cartridge.
+pub struct BiosRom { rom: Box<[u8]>, mapper: BiosMapper }
+
+impl fmt::Debug for BiosRom {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("BiosRom")
+            .field("rom_len", &self.rom.len())
+            .field("mapper", &self.mapper)
+            .finish()
+    }
+}
+
+impl BiosRom {
+    pub fn new(bytes: Vec<u8>, mapping: BiosMappingKind) -> Result<Self, CartridgeError> {
+        if bytes.is_empty() { return Err(CartridgeError::EmptyRom); }
+        let mapper = match mapping {
+            BiosMappingKind::Linear8KiB => {
+                if bytes.len() != 0x2000 {
+                    return Err(CartridgeError::LinearRomExceedsCartridgeWindow);
+                }
+                BiosMapper::Linear8KiB
+            }
+            BiosMappingKind::SegaInternal { initial_banks, initial_control, revision } => {
+                if bytes.len() > SMS_BIOS_WINDOW_BYTES {
+                    return Err(CartridgeError::SegaRomExceedsSupportedWindow);
+                }
+                if revision == SegaMapperRevision::BankShift512K && bytes.len() != 0x08_0000 {
+                    return Err(CartridgeError::BankShiftRevisionRequires512KiBImage);
+                }
+                if !bytes.len().is_multiple_of(ROM_BANK_BYTES) {
+                    return Err(CartridgeError::SegaRomExceedsSupportedWindow);
+                }
+                BiosMapper::Sega(SegaMapper::new(initial_banks, initial_control, revision))
+            }
+        };
+        Ok(Self { rom: bytes.into_boxed_slice(), mapper })
+    }
+
+    fn read(&self, address: u16) -> Option<u8> {
+        match &self.mapper {
+            BiosMapper::Linear8KiB => self.rom.get(usize::from(address & 0x1FFF)).copied(),
+            BiosMapper::Sega(mapper) => mapper.read_rom(&self.rom, address),
+        }
+    }
+
+    fn write_mapper_register(&mut self, address: u16, value: u8) -> bool {
+        match &mut self.mapper {
+            BiosMapper::Linear8KiB => false,
+            BiosMapper::Sega(mapper) => mapper.write_register(address, value),
+        }
+    }
+
+    pub fn sega_bank(&self, slot: usize) -> Option<u8> {
+        match &self.mapper {
+            BiosMapper::Sega(mapper) if slot < 3 => Some(mapper.selected_bank(slot)),
+            _ => None,
+        }
+    }
+
+    pub fn rom_len(&self) -> usize { self.rom.len() }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FirmwareMappingError {
     EmptyFirmware,
     FirmwareExceedsWindow { size: usize, maximum: usize },
+    InvalidLinearFirmwareSize { size: usize },
+    InvalidSegaFirmwareSize { size: usize },
 }
-
 impl fmt::Display for FirmwareMappingError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{self:?}")
-    }
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result { write!(f, "{self:?}") }
 }
-
 impl std::error::Error for FirmwareMappingError {}
 
-/// SMS memory map for the first SMS1 cartridge/RAM/firmware slice.
-///
-/// Firmware is an optional immutable overlay selected before execution. The
-/// port-3E BIOS-disable bit controls whether that overlay or cartridge ROM is
-/// visible at the corresponding low addresses.
+/// SMS memory map with independent BIOS and cartridge slots.
 pub struct SmsMemory {
-    cartridge: Cartridge,
+    bios: Option<BiosRom>,
+    cartridge: Option<Cartridge>,
     system_ram: [u8; SYSTEM_RAM_BYTES],
     memory_control: MemoryControl,
-    firmware: Option<Box<[u8]>>,
+    slot_arbitration: SlotArbitration,
 }
 
 impl core::fmt::Debug for SmsMemory {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("SmsMemory")
+            .field("bios", &self.bios)
             .field("cartridge", &self.cartridge)
             .field("system_ram_bytes", &self.system_ram.len())
             .field("memory_control", &self.memory_control)
-            .field(
-                "firmware_bytes",
-                &self.firmware.as_ref().map(|image| image.len()),
-            )
+            .field("slot_arbitration", &self.slot_arbitration)
             .finish()
     }
 }
 
 impl SmsMemory {
-    /// Construct memory with explicit initial RAM contents and no BIOS image.
-    ///
-    /// Zero-filled RAM is a software compatibility initialization policy, not
-    /// an inferred physical power-on state.
-    pub fn new(
-        cartridge: Cartridge,
+    pub fn new(cartridge: Cartridge, memory_control: MemoryControl, initial_ram: [u8; SYSTEM_RAM_BYTES]) -> Self {
+        Self::with_bios_and_cartridge(None, Some(cartridge), memory_control, initial_ram)
+    }
+
+    pub fn with_bios_and_cartridge(
+        bios: Option<BiosRom>,
+        cartridge: Option<Cartridge>,
         memory_control: MemoryControl,
         initial_ram: [u8; SYSTEM_RAM_BYTES],
     ) -> Self {
-        Self {
-            cartridge,
-            system_ram: initial_ram,
-            memory_control,
-            firmware: None,
-        }
+        Self { bios, cartridge, system_ram: initial_ram, memory_control, slot_arbitration: SlotArbitration::Sms1Priority }
     }
 
-    /// Construct memory with a validated, caller-owned BIOS image.
-    ///
-    /// The image is copied into process-owned immutable memory and must fit the
-    /// first 16 KiB firmware window. The caller validates its descriptor/hash
-    /// before calling this constructor.
+    /// Backward-compatible constructor for a conventional, exactly 8 KiB BIOS.
     pub fn new_with_firmware(
         cartridge: Cartridge,
         memory_control: MemoryControl,
         initial_ram: [u8; SYSTEM_RAM_BYTES],
         firmware: &[u8],
     ) -> Result<Self, FirmwareMappingError> {
-        if firmware.is_empty() {
-            return Err(FirmwareMappingError::EmptyFirmware);
-        }
-        if firmware.len() > SMS_BIOS_WINDOW_BYTES {
-            return Err(FirmwareMappingError::FirmwareExceedsWindow {
-                size: firmware.len(),
-                maximum: SMS_BIOS_WINDOW_BYTES,
-            });
-        }
-        Ok(Self {
-            cartridge,
-            system_ram: initial_ram,
-            memory_control,
-            firmware: Some(firmware.into()),
-        })
+        let bios = BiosRom::new(firmware.to_vec(), BiosMappingKind::Linear8KiB)
+            .map_err(|error| match error {
+                CartridgeError::EmptyRom => FirmwareMappingError::EmptyFirmware,
+                CartridgeError::LinearRomExceedsCartridgeWindow => FirmwareMappingError::InvalidLinearFirmwareSize { size: firmware.len() },
+                _ => FirmwareMappingError::FirmwareExceedsWindow { size: firmware.len(), maximum: SMS_BIOS_WINDOW_BYTES },
+            })?;
+        Ok(Self::with_bios_and_cartridge(Some(bios), Some(cartridge), memory_control, initial_ram))
     }
 
-    /// Number of firmware bytes owned by this memory map, if a BIOS was selected.
-    pub fn firmware_len(&self) -> Option<usize> {
-        self.firmware.as_ref().map(|image| image.len())
-    }
+    pub fn firmware_len(&self) -> Option<usize> { self.bios.as_ref().map(BiosRom::rom_len) }
+    pub const fn memory_control(&self) -> MemoryControl { self.memory_control }
+    pub fn write_memory_control_port(&mut self, value: u8) { self.memory_control = MemoryControl::from_port_value(value); }
+    pub const fn cartridge_opt(&self) -> Option<&Cartridge> { self.cartridge.as_ref() }
+    /// Compatibility accessor for call sites whose construction guarantees a cartridge.
+    pub fn cartridge(&self) -> &Cartridge { self.cartridge.as_ref().expect("this memory map has no external cartridge") }
+    pub const fn bios(&self) -> Option<&BiosRom> { self.bios.as_ref() }
+    pub const fn slot_arbitration(&self) -> SlotArbitration { self.slot_arbitration }
 
-    pub const fn memory_control(&self) -> MemoryControl {
-        self.memory_control
-    }
-
-    /// Apply a write to the SMS memory-control I/O port 3E.
-    ///
-    /// This is an explicit host/device operation, not a Z80 memory write.
-    /// Z80 I/O-cycle support is outside the current CPU slice.
-    pub fn write_memory_control_port(&mut self, value: u8) {
-        self.memory_control = MemoryControl::from_port_value(value);
-    }
-
-    pub const fn cartridge(&self) -> &Cartridge {
-        &self.cartridge
-    }
-
-    /// Read the address space without fabricating a value for unmapped regions.
     pub fn read(&self, address: u16) -> BusRead {
         if address <= CARTRIDGE_ADDRESS_END {
-            if let Some(value) = self
-                .firmware
-                .as_ref()
-                .filter(|_| self.memory_control.firmware_enabled())
-                .and_then(|firmware| firmware.get(usize::from(address)))
-            {
-                return BusRead::Driven(*value);
+            if self.memory_control.card_enabled() { return BusRead::Unmapped; }
+            if self.memory_control.cartridge_slot_selected() {
+                return self.cartridge.as_ref().and_then(|cart| cart.read(address)).map_or(BusRead::Unmapped, BusRead::Driven);
             }
-            if !self.memory_control.cartridge_enabled() {
-                return BusRead::Unmapped;
+            if self.memory_control.expansion_enabled() { return BusRead::Unmapped; }
+            if self.memory_control.bios_slot_selected() {
+                return self.bios.as_ref().and_then(|bios| bios.read(address)).map_or(BusRead::Unmapped, BusRead::Driven);
             }
-            return self
-                .cartridge
-                .read(address)
-                .map_or(BusRead::Unmapped, BusRead::Driven);
-        }
-
-        if !self.memory_control.system_ram_enabled() {
             return BusRead::Unmapped;
         }
-
+        if !self.memory_control.system_ram_enabled() { return BusRead::Unmapped; }
         let index = usize::from(address) & (SYSTEM_RAM_BYTES - 1);
         BusRead::Driven(self.system_ram[index])
     }
 
-    /// Commit a memory write. Sega mapper registers are write-only devices
-    /// mirrored by the system RAM when that RAM is enabled.
     pub fn write(&mut self, address: u16, value: u8) -> WriteOutcome {
-        let mapper_register_written = address >= SEGA_MAPPER_REGISTER_START
-            && self.memory_control.cartridge_enabled()
-            && self.cartridge.write_mapper_register(address, value);
+        let mapper_register_written = if address >= SEGA_MAPPER_REGISTER_START {
+            if self.memory_control.cartridge_slot_selected() {
+                self.cartridge.as_mut().is_some_and(|cart| cart.write_mapper_register(address, value))
+            } else if self.memory_control.bios_slot_selected() {
+                self.bios.as_mut().is_some_and(|bios| bios.write_mapper_register(address, value))
+            } else { false }
+        } else { false };
 
-        let system_ram_written =
-            if address >= SYSTEM_RAM_START && self.memory_control.system_ram_enabled() {
-                let index = usize::from(address) & (SYSTEM_RAM_BYTES - 1);
-                self.system_ram[index] = value;
-                true
-            } else {
-                false
-            };
+        let system_ram_written = if address >= SYSTEM_RAM_START && self.memory_control.system_ram_enabled() {
+            let index = usize::from(address) & (SYSTEM_RAM_BYTES - 1);
+            self.system_ram[index] = value;
+            true
+        } else { false };
 
-        WriteOutcome {
-            system_ram_written,
-            mapper_register_written,
-        }
+        WriteOutcome { system_ram_written, mapper_register_written }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::{
-        BusRead, Cartridge, CartridgeError, FirmwareMappingError, MapperKind, MemoryControl,
-        SMS_BIOS_WINDOW_BYTES, SYSTEM_RAM_BYTES, SegaMapperRevision, SmsMemory,
+        BusRead, BiosMappingKind, BiosRom, Cartridge, CartridgeError, FirmwareMappingError, MapperKind, MemoryControl,
+        SMS_BIOS_WINDOW_BYTES, SYSTEM_RAM_BYTES, SegaMapperRevision, SmsMemory, BIOS_POWER_ON_CONTROL,
     };
 
     fn enabled_memory(cartridge: Cartridge) -> SmsMemory {
