@@ -293,6 +293,11 @@ impl FirmwareImage {
         &self.bytes
     }
 
+    /// Transfer the complete validated firmware image without splitting or copying it.
+    pub fn into_bytes(self) -> Box<[u8]> {
+        self.bytes
+    }
+
     /// Return the SHA-256 computed from the owned bytes.
     pub const fn sha256(&self) -> &[u8; 32] {
         &self.sha256
