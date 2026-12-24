@@ -81,15 +81,23 @@ impl SessionBlocker {
             Self::RuntimeNotSelected => "runtime SMS não selecionado",
             Self::MediaNotSelected => "nenhuma ROM selecionada",
             Self::PhysicalProfileUnresolved => "identidade/perfil físico SMS ainda não admitido",
-            Self::FirmwareBootNotAdmitted => "boot/reset e mapeamento de firmware ainda não admitidos",
-            Self::MapperWritesNotAdmitted => "escritas de mapper FFFC–FFFF permanecem BlockUnresolved",
+            Self::FirmwareBootNotAdmitted => {
+                "boot/reset e mapeamento de firmware ainda não admitidos"
+            }
+            Self::MapperWritesNotAdmitted => {
+                "escritas de mapper FFFC–FFFF permanecem BlockUnresolved"
+            }
             Self::ProductionIoNotAdmitted => "I/O de produção permanece BlockUnresolved",
             Self::InterruptDeliveryNotAdmitted => "entrega integrada de IRQ ainda não admitida",
-            Self::TemporalProfileNotAdmitted => "fase/epoch/causalidade temporal SMS ainda não admitidas",
+            Self::TemporalProfileNotAdmitted => {
+                "fase/epoch/causalidade temporal SMS ainda não admitidas"
+            }
             Self::RuntimeBackendUnavailable => "runtime executável ainda não conectado à GUI",
             Self::VideoOutputUnavailable => "saída de frame do runtime não conectada",
             Self::AudioOutputUnavailable => "saída de áudio do runtime não conectada",
-            Self::ControllerInputUnavailable => "entrada de controles ainda não conectada à máquina",
+            Self::ControllerInputUnavailable => {
+                "entrada de controles ainda não conectada à máquina"
+            }
         }
     }
 }
@@ -187,10 +195,7 @@ mod tests {
         assert_eq!(preflight.target(), None);
         preflight.select_target(SmsRuntimeTarget::Sms1JapanNtsc);
         assert_eq!(preflight.target().unwrap().id(), "sms1-ntsc-japan");
-        assert_eq!(
-            preflight.target().unwrap().label(),
-            "Master System · SMS1"
-        );
+        assert_eq!(preflight.target().unwrap().label(), "Master System · SMS1");
     }
 
     #[test]
@@ -215,13 +220,17 @@ mod tests {
         let mut preflight = SmsSessionPreflight::new();
         preflight.select_target(SmsRuntimeTarget::Sms1JapanNtsc);
         preflight.set_media_selected(true);
-        assert!(!preflight
-            .blockers(BackendCapabilities::unavailable())
-            .contains(&SessionBlocker::MediaNotSelected));
+        assert!(
+            !preflight
+                .blockers(BackendCapabilities::unavailable())
+                .contains(&SessionBlocker::MediaNotSelected)
+        );
 
         preflight.set_media_selected(false);
-        assert!(preflight
-            .blockers(BackendCapabilities::unavailable())
-            .contains(&SessionBlocker::MediaNotSelected));
+        assert!(
+            preflight
+                .blockers(BackendCapabilities::unavailable())
+                .contains(&SessionBlocker::MediaNotSelected)
+        );
     }
 }
