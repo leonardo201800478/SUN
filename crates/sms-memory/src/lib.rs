@@ -631,7 +631,7 @@ mod tests {
     fn enabled_memory(cartridge: Cartridge) -> SmsMemory {
         SmsMemory::new(
             cartridge,
-            MemoryControl::from_port_value(0x00),
+            MemoryControl::from_port_value(0xAB),
             [0; SYSTEM_RAM_BYTES],
         )
     }
@@ -710,7 +710,7 @@ mod tests {
         initial_ram[0x0123] = 0xA5;
         let memory = SmsMemory::new(
             Cartridge::new_linear(vec![0; 0x4000]).unwrap(),
-            MemoryControl::from_port_value(0),
+            MemoryControl::from_port_value(0xAB),
             initial_ram,
         );
 
@@ -925,6 +925,61 @@ mod tests {
         assert_eq!(memory.cartridge().sega_bank(0), Some(0));
     }
     #[test]
+    fn bios_with_internal_game_uses_its_own_sega_mapper_without_touching_cartridge() {
+        let mut bios_bytes = vec![0; 8 * 0x4000];
+        for (bank, bytes) in bios_bytes.chunks_mut(0x4000).enumerate() { bytes.fill(0xB0 + bank as u8); }
+        let bios = BiosRom::new(bios_bytes, BiosMappingKind::SegaInternal {
+            initial_banks: [0, 1, 2], initial_control: 0, revision: SegaMapperRevision::Standard,
+        }).unwrap();
+        let mut cart_bytes = vec![0; 4 * 0x4000];
+        for (bank, bytes) in cart_bytes.chunks_mut(0x4000).enumerate() { bytes.fill(0xC0 + bank as u8); }
+        let cart = Cartridge::new_sega(cart_bytes, [0, 1, 2], 0).unwrap();
+        let mut memory = SmsMemory::with_bios_and_cartridge(
+            Some(bios), Some(cart), MemoryControl::from_port_value(BIOS_POWER_ON_CONTROL), [0; SYSTEM_RAM_BYTES],
+        );
+
+        assert_eq!(memory.read(0), BusRead::Driven(0xB0));
+        let write = memory.write(0xFFFF, 7);
+        assert!(write.mapper_register_written);
+        assert_eq!(memory.bios().unwrap().sega_bank(2), Some(7));
+        assert_eq!(memory.cartridge().sega_bank(2), Some(2));
+        assert_eq!(memory.read(0x8000), BusRead::Driven(0xB7));
+
+        memory.write_memory_control_port(0xAB);
+        assert_eq!(memory.read(0), BusRead::Driven(0xC0));
+        assert_eq!(memory.read(0x4000), BusRead::Driven(0xC1));
+        assert_eq!(memory.read(0x8000), BusRead::Driven(0xC2));
+        assert_eq!(memory.cartridge().sega_bank(2), Some(2));
+    }
+
+    #[test]
+    fn bios_only_session_keeps_empty_external_slot_unmapped_and_reselects_internal_rom() {
+        let mut bios_bytes = vec![0; 8 * 0x4000];
+        for (bank, bytes) in bios_bytes.chunks_mut(0x4000).enumerate() { bytes.fill(0xB0 + bank as u8); }
+        let bios = BiosRom::new(bios_bytes, BiosMappingKind::SegaInternal {
+            initial_banks: [0, 1, 2], initial_control: 0, revision: SegaMapperRevision::Standard,
+        }).unwrap();
+        let mut memory = SmsMemory::with_bios_and_cartridge(
+            Some(bios), None, MemoryControl::from_port_value(0xAB), [0; SYSTEM_RAM_BYTES],
+        );
+        assert_eq!(memory.read(0), BusRead::Unmapped);
+        memory.write_memory_control_port(BIOS_POWER_ON_CONTROL);
+        assert_eq!(memory.read(0), BusRead::Driven(0xB0));
+    }
+
+    #[test]
+    fn bios_linear_mapping_requires_exactly_eight_kib_and_mirrors_the_whole_window() {
+        let bios = BiosRom::new(vec![0x5A; 0x2000], BiosMappingKind::Linear8KiB).unwrap();
+        let memory = SmsMemory::with_bios_and_cartridge(
+            Some(bios), None, MemoryControl::from_port_value(BIOS_POWER_ON_CONTROL), [0; SYSTEM_RAM_BYTES],
+        );
+        assert_eq!(memory.read(0x0000), BusRead::Driven(0x5A));
+        assert_eq!(memory.read(0x1FFF), BusRead::Driven(0x5A));
+        assert_eq!(memory.read(0x2000), BusRead::Driven(0x5A));
+        assert!(BiosRom::new(vec![0x5A; 0x2001], BiosMappingKind::Linear8KiB).is_err());
+    }
+
+    #[test]
     fn bios_overlay_wins_until_port_3e_disables_it_then_cartridge_is_visible() {
         let mut rom = vec![0x11; 0x8000];
         rom[0] = 0x22;
@@ -937,12 +992,12 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(memory.firmware_len(), Some(2));
+        assert_eq!(memory.firmware_len(), Some(0x2000));
         assert_eq!(memory.read(0x0000), BusRead::Driven(0xA5));
-        assert_eq!(memory.read(0x0001), BusRead::Driven(0x5A));
-        assert_eq!(memory.read(0x0002), BusRead::Driven(0x11));
+        assert_eq!(memory.read(0x1FFF), BusRead::Driven(0xA5));
+        assert_eq!(memory.read(0x2000), BusRead::Driven(0xA5));
 
-        memory.write_memory_control_port(0x04);
+        memory.write_memory_control_port(0xAB);
         assert_eq!(memory.read(0x0000), BusRead::Driven(0x22));
         assert_eq!(memory.read(0x0001), BusRead::Driven(0x11));
     }
