@@ -15,7 +15,8 @@ def record(kind, tick, **values):
     fields = {name: 0 for name in PROBE.FIELDS}
     fields.update({"kind": kind, "tick": tick, "address": 0x007F})
     fields.update(values)
-    return PROBE.RECORD.pack(*(fields[name] for name in PROBE.FIELDS))
+    packed = PROBE.RECORD.pack(*(fields[name] for name in PROBE.FIELDS))
+    return dict(zip(PROBE.FIELDS, PROBE.RECORD.unpack(packed), strict=True))
 
 
 class AresNoiseControlRewriteProbeTests(unittest.TestCase):
