@@ -486,70 +486,70 @@ impl RenderLoop<'_> {
             stats,
         } = self;
 
-    let mut consecutive_event_timeouts = 0_u32;
-    while !stop_requested.load(Ordering::Acquire) {
-        match event.wait_for_event(event_timeout_ms) {
-            Ok(()) => consecutive_event_timeouts = 0,
-            Err(WasapiError::EventTimeout) => {
-                if stop_requested.load(Ordering::Acquire) {
-                    break;
+        let mut consecutive_event_timeouts = 0_u32;
+        while !stop_requested.load(Ordering::Acquire) {
+            match event.wait_for_event(event_timeout_ms) {
+                Ok(()) => consecutive_event_timeouts = 0,
+                Err(WasapiError::EventTimeout) => {
+                    if stop_requested.load(Ordering::Acquire) {
+                        break;
+                    }
+                    consecutive_event_timeouts = consecutive_event_timeouts.saturating_add(1);
+                    if consecutive_event_timeouts >= 100 {
+                        return Err("WASAPI render event timed out 100 consecutive times".to_owned());
+                    }
+                    continue;
                 }
-                consecutive_event_timeouts = consecutive_event_timeouts.saturating_add(1);
-                if consecutive_event_timeouts >= 100 {
-                    return Err("WASAPI render event timed out 100 consecutive times".to_owned());
-                }
+                Err(error) => return Err(error.to_string()),
+            }
+
+            if stop_requested.load(Ordering::Acquire) {
+                break;
+            }
+
+            let available_frames = client
+                .get_available_space_in_frames()
+                .map_err(|error| error.to_string())? as usize;
+            let frames = available_frames.min(mono_buffer.len());
+            if frames == 0 {
                 continue;
             }
-            Err(error) => return Err(error.to_string()),
-        }
 
-        if stop_requested.load(Ordering::Acquire) {
-            break;
-        }
+            let (_, remainder) = consumer.pop_partial_slice(&mut mono_buffer[..frames]);
+            let silence_frames = remainder.len();
+            remainder.fill(0.0);
+            if silence_frames > 0 {
+                stats
+                    .underrun_frames
+                    .fetch_add(silence_frames as u64, Ordering::Relaxed);
+            }
 
-        let available_frames = client
-            .get_available_space_in_frames()
-            .map_err(|error| error.to_string())? as usize;
-        let frames = available_frames.min(mono_buffer.len());
-        if frames == 0 {
-            continue;
-        }
-
-        let (_, remainder) = consumer.pop_partial_slice(&mut mono_buffer[..frames]);
-        let silence_frames = remainder.len();
-        remainder.fill(0.0);
-        if silence_frames > 0 {
-            stats
-                .underrun_frames
-                .fetch_add(silence_frames as u64, Ordering::Relaxed);
-        }
-
-        let output_len = frames * endpoint_format.block_align();
-        let out_of_range = encode_mono(
-            &mono_buffer[..frames],
-            &mut output_buffer[..output_len],
-            endpoint_format,
-        )
-        .map_err(|error| error.to_string())?;
-        if out_of_range > 0 {
-            stats
-                .out_of_range_samples
-                .fetch_add(out_of_range, Ordering::Relaxed);
-        }
-
-        render
-            .write_to_device(&output_buffer[..output_len], None)
+            let output_len = frames * endpoint_format.block_align();
+            let out_of_range = encode_mono(
+                &mono_buffer[..frames],
+                &mut output_buffer[..output_len],
+                endpoint_format,
+            )
             .map_err(|error| error.to_string())?;
-        stats
-            .rendered_frames
-            .fetch_add(frames as u64, Ordering::Relaxed);
-    }
+            if out_of_range > 0 {
+                stats
+                    .out_of_range_samples
+                    .fetch_add(out_of_range, Ordering::Relaxed);
+            }
 
-    Ok(())
-}
+            render
+                .write_to_device(&output_buffer[..output_len], None)
+                .map_err(|error| error.to_string())?;
+            stats
+                .rendered_frames
+                .fetch_add(frames as u64, Ordering::Relaxed);
+        }
+
+        Ok(())
+    }
+        }
     }
 }
-
 fn set_worker_error(last_error: &Mutex<Option<String>>, status: &AtomicU8, message: String) {
     *last_error
         .lock()
