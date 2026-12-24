@@ -828,6 +828,7 @@ fn run_integrated_frame(
     // from drifting in their supplied CHRONOS boundary sequence.
     run_vdp_frame(runtime, assembler, frame_index)
 }
+
 fn run_integrated_benchmark(
     profiler: &mut ProfileRecorder,
     stages: &mut [StageStats; ProfileMetric::COUNT],
