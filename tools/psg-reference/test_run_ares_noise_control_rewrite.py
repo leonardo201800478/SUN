@@ -37,8 +37,8 @@ class AresNoiseControlRewriteProbeTests(unittest.TestCase):
         ]
         declared.append({
             "stage": "noise_control_rewrite_same_value", "data": 0xE3,
-            "out_instruction_start_tstate": 7 * 29 + 73 + 17,
-            "out_instruction_end_tstate": 7 * 29 + 73 + 29,
+            "out_instruction_start_tstate": 6 * 29 + 12 + 73 + 17,
+            "out_instruction_end_tstate": 6 * 29 + 12 + 73 + 29,
         })
         records = []
         for index, item in enumerate(declared):
