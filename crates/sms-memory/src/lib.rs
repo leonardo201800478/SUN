@@ -467,9 +467,15 @@ pub struct SegaMapperWriteAuthorization {
 }
 
 impl SegaMapperWriteAuthorization {
-    pub const fn address(self) -> u16 { self.address }
-    pub const fn value(self) -> u8 { self.value }
-    pub const fn generation(self) -> u64 { self.generation }
+    pub const fn address(self) -> u16 {
+        self.address
+    }
+    pub const fn value(self) -> u8 {
+        self.value
+    }
+    pub const fn generation(self) -> u64 {
+        self.generation
+    }
 }
 
 /// One software transaction receipt for a mapper latch and optional RAM mirror.
@@ -487,15 +493,33 @@ pub struct SegaMapperWriteReceipt {
 }
 
 impl SegaMapperWriteReceipt {
-    pub const fn address(self) -> u16 { self.address }
-    pub const fn value(self) -> u8 { self.value }
-    pub const fn previous_banks(self) -> [u8; 3] { self.previous_banks }
-    pub const fn next_banks(self) -> [u8; 3] { self.next_banks }
-    pub const fn previous_control(self) -> u8 { self.previous_control }
-    pub const fn next_control(self) -> u8 { self.next_control }
-    pub const fn system_ram_mirror_written(self) -> bool { self.system_ram_mirror_written }
-    pub const fn generation_before(self) -> u64 { self.generation_before }
-    pub const fn generation_after(self) -> u64 { self.generation_after }
+    pub const fn address(self) -> u16 {
+        self.address
+    }
+    pub const fn value(self) -> u8 {
+        self.value
+    }
+    pub const fn previous_banks(self) -> [u8; 3] {
+        self.previous_banks
+    }
+    pub const fn next_banks(self) -> [u8; 3] {
+        self.next_banks
+    }
+    pub const fn previous_control(self) -> u8 {
+        self.previous_control
+    }
+    pub const fn next_control(self) -> u8 {
+        self.next_control
+    }
+    pub const fn system_ram_mirror_written(self) -> bool {
+        self.system_ram_mirror_written
+    }
+    pub const fn generation_before(self) -> u64 {
+        self.generation_before
+    }
+    pub const fn generation_after(self) -> u64 {
+        self.generation_after
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -761,7 +785,10 @@ impl SmsMemory {
         {
             return Err(SegaMapperWriteError::CartridgeSlotNotSelected);
         }
-        let cartridge = self.cartridge.as_ref().ok_or(SegaMapperWriteError::MissingCartridge)?;
+        let cartridge = self
+            .cartridge
+            .as_ref()
+            .ok_or(SegaMapperWriteError::MissingCartridge)?;
         if cartridge.mapper_kind() != MapperKind::Sega {
             return Err(SegaMapperWriteError::UnsupportedMapper);
         }
@@ -778,9 +805,15 @@ impl SmsMemory {
             return Err(SegaMapperWriteError::GenerationExhausted);
         }
         let expected_banks = [
-            cartridge.sega_bank(0).ok_or(SegaMapperWriteError::UnsupportedMapper)?,
-            cartridge.sega_bank(1).ok_or(SegaMapperWriteError::UnsupportedMapper)?,
-            cartridge.sega_bank(2).ok_or(SegaMapperWriteError::UnsupportedMapper)?,
+            cartridge
+                .sega_bank(0)
+                .ok_or(SegaMapperWriteError::UnsupportedMapper)?,
+            cartridge
+                .sega_bank(1)
+                .ok_or(SegaMapperWriteError::UnsupportedMapper)?,
+            cartridge
+                .sega_bank(2)
+                .ok_or(SegaMapperWriteError::UnsupportedMapper)?,
         ];
         Ok(SegaMapperWriteAuthorization {
             address,
@@ -808,7 +841,10 @@ impl SmsMemory {
         {
             return Err(SegaMapperWriteError::StaleAuthorization);
         }
-        let cartridge = self.cartridge.as_mut().ok_or(SegaMapperWriteError::MissingCartridge)?;
+        let cartridge = self
+            .cartridge
+            .as_mut()
+            .ok_or(SegaMapperWriteError::MissingCartridge)?;
         if cartridge.rom_sha256() != &authorization.rom_sha256
             || cartridge.mapper_kind() != MapperKind::Sega
             || cartridge.sega_revision() != Some(SegaMapperRevision::Standard)
@@ -826,16 +862,25 @@ impl SmsMemory {
         }
         let previous_banks = authorization.expected_banks;
         let previous_control = authorization.expected_control;
-        let mapper_written = cartridge.write_mapper_register(authorization.address, authorization.value);
+        let mapper_written =
+            cartridge.write_mapper_register(authorization.address, authorization.value);
         if !mapper_written {
             return Err(SegaMapperWriteError::MapperEffectNotApplied);
         }
         let next_banks = [
-            cartridge.sega_bank(0).ok_or(SegaMapperWriteError::MapperEffectNotApplied)?,
-            cartridge.sega_bank(1).ok_or(SegaMapperWriteError::MapperEffectNotApplied)?,
-            cartridge.sega_bank(2).ok_or(SegaMapperWriteError::MapperEffectNotApplied)?,
+            cartridge
+                .sega_bank(0)
+                .ok_or(SegaMapperWriteError::MapperEffectNotApplied)?,
+            cartridge
+                .sega_bank(1)
+                .ok_or(SegaMapperWriteError::MapperEffectNotApplied)?,
+            cartridge
+                .sega_bank(2)
+                .ok_or(SegaMapperWriteError::MapperEffectNotApplied)?,
         ];
-        let next_control = cartridge.sega_control().ok_or(SegaMapperWriteError::MapperEffectNotApplied)?;
+        let next_control = cartridge
+            .sega_control()
+            .ok_or(SegaMapperWriteError::MapperEffectNotApplied)?;
         let system_ram_mirror_written = if self.memory_control.system_ram_enabled() {
             let index = usize::from(authorization.address) & (SYSTEM_RAM_BYTES - 1);
             self.system_ram[index] = authorization.value;
