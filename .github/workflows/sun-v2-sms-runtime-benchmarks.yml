@@ -68,6 +68,11 @@ jobs:
           else {
             Write-Host "Cargo.lock required generated updates; inspect cargo-lock-generated.diff."
           }
+          $global:LASTEXITCODE = 0
+          Copy-Item Cargo.lock Cargo.lock.generated
+          cargo fmt --all
+          if ($LASTEXITCODE -ne 0) { throw "cargo fmt failed." }
+          git diff --binary | Out-File -Encoding utf8 rustfmt-and-lock.patch
       - name: Run integrated Release benchmark (three independent processes)
         shell: pwsh
         run: |
@@ -79,6 +84,7 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "Integrated SMS runtime benchmark failed on repetition $run" }
           }
       - name: Upload raw benchmark results
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sun-v2-sms-runtime-benchmark-${{ github.sha }}
@@ -86,5 +92,8 @@ jobs:
             sms-runtime-benchmark-environment.txt
             sms-runtime-benchmark-*.csv
             cargo-lock-generated.diff
+            Cargo.lock.generated
+            rustfmt-and-lock.patch
+          if-no-files-found: error
           if-no-files-found: error
           retention-days: 30
