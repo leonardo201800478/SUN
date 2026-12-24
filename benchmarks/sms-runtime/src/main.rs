@@ -676,7 +676,7 @@ fn run_presenter_upload_benchmark(
 }
 
 #[derive(Default)]
-struct AudioHostSummary#[derive(Default)]
+#[derive(Default)]
 struct AudioHostSummary {
     available: bool,
     error: Option<String>,
@@ -896,7 +896,7 @@ fn run_integrated_benchmark(
     Ok(summary)
 }
 
-fn frame_digest(fn frame_digest(frame: &SmsRuntimeFrame) -> u64 {
+fn frame_digest(frame: &SmsRuntimeFrame) -> u64 {
     let mut hash = FNV_OFFSET;
     for scanline in frame.scanlines() {
         for pixel in &scanline.pixels {
