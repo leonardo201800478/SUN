@@ -74,9 +74,6 @@ impl EndpointFormat {
         self.block_align
     }
 
-    pub(crate) fn channels(self) -> usize {
-        self.channels
-    }
 }
 
 /// Encodes mono frames into the endpoint's interleaved format.
