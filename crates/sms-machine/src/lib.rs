@@ -6152,7 +6152,7 @@ mod tests {
             );
             assert_eq!(machine.current_time(), MachineTime::from_ticks(8));
             assert_eq!(machine.psg().input_divider_phase(), 12);
-            assert_eq!(machine.pending_io_write_authorization.is_some(), true);
+            assert!(machine.pending_io_write_authorization.is_some());
             assert!(matches!(
                 machine.bridge().cpu().next_action().unwrap(),
                 Z80Action::IoWrite(pins)
@@ -6219,7 +6219,7 @@ mod tests {
         assert_eq!(machine.psg().input_divider_phase(), 0);
         assert_eq!(machine.psg().latched_register(), 1);
         assert_eq!(machine.psg().attenuation()[0], 15);
-        assert_eq!(machine.pending_io_write_authorization, None);
+        assert!(machine.pending_io_write_authorization.is_none());
         let terminal = machine.bridge().adapter().snapshot().terminal.unwrap();
         assert!(terminal.is_committed(0));
         assert_eq!(terminal.commit_effect_id(0), Some(t3.transaction_id + 1));
