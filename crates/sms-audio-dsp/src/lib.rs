@@ -312,6 +312,30 @@ pub const SN76489_ATTENUATION_2DB_GAIN: [f32; 16] = [
     0.0,
 ];
 
+/// Ares v148 Master System PSG attenuation table, rounded to f32.
+///
+/// Ares computes `pow(2, level * -2.0 / 6.0)` in its SMS PSG source.
+/// This is intentionally separate from the mathematically exact 2 dB table
+/// above because the two curves differ slightly.
+pub const ARES_V148_SN76489_ATTENUATION_GAIN: [f32; 16] = [
+    1.0,
+    0.793_700_5,
+    0.629_960_54,
+    0.5,
+    0.396_850_26,
+    0.314_980_27,
+    0.25,
+    0.198_425_13,
+    0.157_490_13,
+    0.125,
+    0.099_212_565,
+    0.078_745_07,
+    0.0625,
+    0.049_606_282,
+    0.039_372_534,
+    0.0,
+];
+
 /// Caller-supplied low/high output values for one PSG channel and attenuation.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PsgChannelTransfer {
@@ -380,6 +404,25 @@ impl PsgOutputTransfer {
     /// Creates a transfer profile from four independently specified channels.
     pub const fn new(channels: [PsgChannelTransfer; 4]) -> Self {
         Self { channels }
+    }
+
+    /// Source-level Ares v148 Master System PSG normalization.
+    ///
+    /// Ares sums the four channel values and divides by four. Each channel
+    /// therefore contributes at most 0.25, with the Ares-specific attenuation
+    /// curve and silence for either a low logic output or attenuation code 15.
+    /// This matches the pre-filter mono source sample, not a measured board
+    /// voltage or the final host-resampled PCM.
+    pub fn ares_v148_master_system() -> Self {
+        let mut high = [0.0_f32; 16];
+        for (destination, gain) in high.iter_mut().zip(ARES_V148_SN76489_ATTENUATION_GAIN) {
+            *destination = 0.25 * gain;
+        }
+        let channel = PsgChannelTransfer {
+            low: [0.0; 16],
+            high,
+        };
+        Self::new([channel; 4])
     }
 }
 
@@ -1183,6 +1226,41 @@ mod tests {
         assert_eq!(output, [-2.0, -0.5]);
         assert_eq!(report.frames, 2);
         assert_eq!(report.peak, 2.0);
+    }
+
+    #[test]
+    fn ares_v148_master_system_transfer_matches_source_gain_and_attenuation() {
+        let transfer = PsgOutputTransfer::ares_v148_master_system();
+        let frames = [
+            PsgDigitalFrame {
+                channel_logic_levels: [true; 4],
+                attenuation: [0; 4],
+            },
+            PsgDigitalFrame {
+                channel_logic_levels: [true, false, false, false],
+                attenuation: [1, 0, 0, 0],
+            },
+            PsgDigitalFrame {
+                channel_logic_levels: [false; 4],
+                attenuation: [0; 4],
+            },
+            PsgDigitalFrame {
+                channel_logic_levels: [true; 4],
+                attenuation: [15; 4],
+            },
+        ];
+        let mut output = [0.0_f32; 4];
+
+        let report = adapt_psg_digital_into(&frames, transfer, &mut output).unwrap();
+
+        assert_eq!(output[0], 1.0);
+        assert_eq!(
+            output[1].to_bits(),
+            (0.25 * ARES_V148_SN76489_ATTENUATION_GAIN[1]).to_bits()
+        );
+        assert_eq!(output[2], 0.0);
+        assert_eq!(output[3], 0.0);
+        assert_eq!(report.peak, 1.0);
     }
 
     #[test]

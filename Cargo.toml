@@ -17,6 +17,7 @@ members = [
     "crates/sms-audio-dsp",
     "crates/sms-machine",
     "crates/sms-runtime",
+    "crates/host-wasapi",
     "crates/host-wgpu",
     "benchmarks/temporal",
     "benchmarks/vdp",
