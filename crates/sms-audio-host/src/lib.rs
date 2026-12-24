@@ -10,17 +10,14 @@
 
 #![forbid(unsafe_code)]
 
-use sun_host_wasapi::OutputError;
-use sun_sms_audio_dsp::{
+pub use sun_sms_audio_dsp::{
     AnalogStageConfig, PsgDigitalFrame, PsgOutputTransfer, PsgPcmPipeline,
     PsgPcmPipelineError, RationalRate,
 };
 use sun_sms_runtime::SmsPsgCaptureSample;
 
-pub use sun_host_wasapi::{OutputConfig, OutputInfo, OutputStats, OutputStatus, WasapiOutput};
-pub use sun_sms_audio_dsp::{
-    AnalogStageConfig as SmsAnalogStageConfig, PsgDigitalFrame as SmsPsgDigitalFrame,
-    PsgOutputTransfer as SmsPsgOutputTransfer, RationalRate as SmsPsgRate,
+pub use sun_host_wasapi::{
+    OutputConfig, OutputError, OutputInfo, OutputStats, OutputStatus, WasapiOutput,
 };
 
 /// Error while converting or submitting committed PSG capture samples.
