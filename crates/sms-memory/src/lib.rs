@@ -627,20 +627,21 @@ impl SmsMemory {
                 maximum: SMS_BIOS_WINDOW_BYTES,
             });
         }
-        let bios = BiosRom::new(firmware.to_vec(), BiosMappingKind::Linear8KiB).map_err(
-            |error| match error {
-                CartridgeError::EmptyRom => FirmwareMappingError::EmptyFirmware,
-                CartridgeError::LinearRomExceedsCartridgeWindow => {
-                    FirmwareMappingError::InvalidLinearFirmwareSize {
-                        size: firmware.len(),
+        let bios =
+            BiosRom::new(firmware.to_vec(), BiosMappingKind::Linear8KiB).map_err(|error| {
+                match error {
+                    CartridgeError::EmptyRom => FirmwareMappingError::EmptyFirmware,
+                    CartridgeError::LinearRomExceedsCartridgeWindow => {
+                        FirmwareMappingError::InvalidLinearFirmwareSize {
+                            size: firmware.len(),
+                        }
                     }
+                    _ => FirmwareMappingError::FirmwareExceedsWindow {
+                        size: firmware.len(),
+                        maximum: SMS_BIOS_WINDOW_BYTES,
+                    },
                 }
-                _ => FirmwareMappingError::FirmwareExceedsWindow {
-                    size: firmware.len(),
-                    maximum: SMS_BIOS_WINDOW_BYTES,
-                },
-            },
-        )?;
+            })?;
         Ok(Self::with_bios_and_cartridge(
             Some(bios),
             Some(cartridge),
