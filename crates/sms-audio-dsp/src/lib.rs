@@ -839,15 +839,9 @@ impl<const TAPS: usize, const PHASES: usize> RationalFirResampler<TAPS, PHASES> 
         input: &[f32],
         staging: &mut [f32],
     ) -> Result<ResamplerReport, ResamplerError> {
-        let required = self.required_output_frames(input.len())?;
-        if staging.len() < required {
-            return Err(ResamplerError::OutputBufferTooSmall {
-                required,
-                provided: staging.len(),
-            });
-        }
-
-        let output_frames = self.process_inner(input, &mut staging[..required], true)?;
+        // Capacity is checked at the exact emission point inside process_inner,
+        // avoiding a separate input traversal to count the output frames.
+        let output_frames = self.process_inner(input, staging, true)?;
         Ok(ResamplerReport {
             input_frames: input.len(),
             output_frames,
@@ -907,12 +901,19 @@ impl<const TAPS: usize, const PHASES: usize> RationalFirResampler<TAPS, PHASES> 
                         index: output_index,
                     });
                 }
-                if write_output {
-                    output[output_index] = value;
-                }
-                output_index = output_index
+                let next_output_index = output_index
                     .checked_add(1)
                     .ok_or(ResamplerError::ArithmeticOverflow)?;
+                if write_output {
+                    if output_index >= output.len() {
+                        return Err(ResamplerError::OutputBufferTooSmall {
+                            required: next_output_index,
+                            provided: output.len(),
+                        });
+                    }
+                    output[output_index] = value;
+                }
+                output_index = next_output_index;
                 self.next_output_offset_num = self
                     .next_output_offset_num
                     .checked_add(self.step_num)
@@ -1966,23 +1967,6 @@ impl<const TAPS: usize, const PHASES: usize> PsgPcmPipeline<TAPS, PHASES> {
             });
         }
 
-        let required = self
-            .resampler
-            .required_output_frames(input.len())
-            .map_err(PsgPcmPipelineError::Resampler)?;
-        if required > self.resampled_scratch.len() {
-            return Err(PsgPcmPipelineError::OutputBufferTooSmall {
-                required,
-                provided: self.resampled_scratch.len(),
-            });
-        }
-        if output.len() < required {
-            return Err(PsgPcmPipelineError::OutputBufferTooSmall {
-                required,
-                provided: output.len(),
-            });
-        }
-
         let adapter = adapt_psg_digital_into(
             input,
             self.transfer,
@@ -1995,12 +1979,22 @@ impl<const TAPS: usize, const PHASES: usize> PsgPcmPipeline<TAPS, PHASES> {
         // pass; failed work is discarded without touching committed state or
         // caller-visible output.
         let mut next_resampler = self.resampler;
-        let resampled = next_resampler
-            .process_into_staged(
-                &self.source_scratch[..input.len()],
-                &mut self.resampled_scratch[..required],
-            )
-            .map_err(PsgPcmPipelineError::Resampler)?;
+        let resampled = match next_resampler.process_into_staged(
+            &self.source_scratch[..input.len()],
+            &mut self.resampled_scratch,
+        ) {
+            Ok(report) => report,
+            Err(ResamplerError::OutputBufferTooSmall { required, provided }) => {
+                return Err(PsgPcmPipelineError::OutputBufferTooSmall { required, provided });
+            }
+            Err(error) => return Err(PsgPcmPipelineError::Resampler(error)),
+        };
+        if output.len() < resampled.output_frames {
+            return Err(PsgPcmPipelineError::OutputBufferTooSmall {
+                required: resampled.output_frames,
+                provided: output.len(),
+            });
+        }
 
         let mut next_analog_stage = self.analog_stage;
         let final_samples = if let Some(stage) = &mut next_analog_stage {
