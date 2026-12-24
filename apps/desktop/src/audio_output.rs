@@ -157,6 +157,9 @@ impl<const TAPS: usize, const PHASES: usize> SmsAudioOutput<TAPS, PHASES> {
                 source_rms: 0.0,
             });
         }
+        if self.sink.status() != OutputStatus::Running {
+            return Err(SmsAudioOutputError::Host(OutputError::WorkerStopped));
+        }
 
         let next_capture_ticks = validate_capture_timestamps(
             self.last_capture_ticks,
