@@ -1203,6 +1203,43 @@ mod tests {
     }
 
     #[test]
+    fn rational_fir_resampler_staged_path_matches_atomic_public_path() {
+        let input = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
+        let mut staged = test_resampler();
+        let mut atomic = test_resampler();
+        let mut staged_output = [0.0; 4];
+        let mut atomic_output = [0.0; 4];
+
+        let staged_report = staged
+            .process_into_staged(&input, &mut staged_output)
+            .unwrap();
+        let atomic_report = atomic.process_into(&input, &mut atomic_output).unwrap();
+
+        assert_eq!(staged_report, atomic_report);
+        assert_eq!(staged_output, atomic_output);
+        assert_eq!(staged, atomic);
+    }
+
+    #[test]
+    fn analog_stage_staged_path_matches_atomic_public_path() {
+        let config = AnalogStageConfig::new(48_000, Some(20.0), Some(8_000.0), Some(2.0))
+            .unwrap();
+        let input = [0.25, -0.5, 0.75, -1.0];
+        let mut staged = SmsAnalogStage::new(config);
+        let mut atomic = SmsAnalogStage::new(config);
+        let mut staged_output = [0.0; 4];
+        let mut atomic_output = [0.0; 4];
+
+        staged
+            .process_into_staged(&input, &mut staged_output)
+            .unwrap();
+        atomic.process_into(&input, &mut atomic_output).unwrap();
+
+        assert_eq!(staged_output, atomic_output);
+        assert_eq!(staged, atomic);
+    }
+
+    #[test]
     fn rational_fir_resampler_interpolates_upsampled_timestamps() {
         let mut resampler = RationalFirResampler::<2, 2>::new(
             RationalRate::new(1, 1).unwrap(),
@@ -1282,6 +1319,70 @@ mod tests {
         assert_eq!(report.psg_peak, 0.75);
         assert_eq!(report.fm_peak, 0.5);
         assert_eq!(report.mixed_peak, 0.28125);
+    }
+
+    #[test]
+    fn scratch_mixer_matches_atomic_mixer_and_preserves_output_on_overflow() {
+        let psg = [0.25, -0.5, 0.0, 0.75];
+        let fm = [0.5, 0.25, -0.25, 0.0];
+        let psg_block = AudioBlock::new(120, 48_000, &psg).unwrap();
+        let fm_block = AudioBlock::new(120, 48_000, &fm).unwrap();
+        let gains = MixGains::new(0.5, 2.0, 0.25).unwrap();
+        let mut staged_output = [99.0; 4];
+        let mut scratch = [0.0; 4];
+        let mut atomic_output = [99.0; 4];
+
+        let staged_report = mix_aligned_mono_into_with_scratch(
+            Some(psg_block),
+            Some(fm_block),
+            gains,
+            &mut scratch,
+            &mut staged_output,
+        )
+        .unwrap();
+        let atomic_report =
+            mix_aligned_mono_into(Some(psg_block), Some(fm_block), gains, &mut atomic_output)
+                .unwrap();
+
+        assert_eq!(staged_output, atomic_output);
+        assert_eq!(staged_report, atomic_report);
+
+        let overflowing = AudioBlock::new(0, 48_000, &[1.0, f32::MAX]).unwrap();
+        let mut output = [7.0, 8.0];
+        let mut scratch = [0.0; 2];
+        assert_eq!(
+            mix_aligned_mono_into_with_scratch(
+                Some(overflowing),
+                None,
+                MixGains::new(2.0, 0.0, 1.0).unwrap(),
+                &mut scratch,
+                &mut output,
+            ),
+            Err(MixError::NonFiniteOutput { index: 1 })
+        );
+        assert_eq!(output, [7.0, 8.0]);
+    }
+
+    #[test]
+    fn scratch_mixer_rejects_short_scratch_before_output_mutation() {
+        let psg = AudioBlock::new(0, 48_000, &[0.25, 0.5]).unwrap();
+        let mut scratch = [0.0; 1];
+        let mut output = [7.0, 8.0];
+
+        assert_eq!(
+            mix_aligned_mono_into_with_scratch(
+                Some(psg),
+                None,
+                MixGains::new(1.0, 0.0, 1.0).unwrap(),
+                &mut scratch,
+                &mut output,
+            ),
+            Err(MixError::ScratchBufferTooSmall {
+                required: 2,
+                provided: 1
+            })
+        );
+        assert_eq!(output, [7.0, 8.0]);
     }
 
     #[test]
