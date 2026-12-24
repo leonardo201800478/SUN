@@ -1871,7 +1871,7 @@ mod psg_pcm_pipeline_tests {
         let config = AnalogStageConfig::new(48_000, Some(20.0), None, None).unwrap();
         assert!(matches!(
             PsgPcmPipeline::<1, 1>::new(
-                RationalRate::new(3_579_545, 16).unwrap(),
+                RationalRate::new(3, 1).unwrap(),
                 RationalRate::new(44_100, 1).unwrap(),
                 [[1.0]],
                 transfer(),
