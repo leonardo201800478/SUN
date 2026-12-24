@@ -35,10 +35,7 @@ pub struct WasapiPcmSink {
 
 impl WasapiPcmSink {
     /// Open the negotiated default endpoint and preallocate one bounded submit buffer.
-    pub fn new(
-        config: OutputConfig,
-        max_pcm_frames: usize,
-    ) -> Result<Self, SmsAudioOutputError> {
+    pub fn new(config: OutputConfig, max_pcm_frames: usize) -> Result<Self, SmsAudioOutputError> {
         if max_pcm_frames == 0 {
             return Err(SmsAudioOutputError::InvalidPcmCapacity);
         }

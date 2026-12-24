@@ -12,12 +12,12 @@ use core::fmt;
 use sun_chronos_coordinator::AdvanceConstraints;
 use sun_chronos_time::MachineTime;
 use sun_sms_audio_dsp::{
-    AnalogStageConfig, PsgDigitalFrame, PsgOutputTransfer, PsgPcmPipeline,
-    PsgPcmPipelineError, RationalRate,
+    AnalogStageConfig, PsgDigitalFrame, PsgOutputTransfer, PsgPcmPipeline, PsgPcmPipelineError,
+    RationalRate,
 };
 use sun_sms_runtime::{
-    SmsCpuRunReport, SmsCpuRunStopReason, SmsPsgCaptureRunError, SmsPsgCaptureSample,
-    SmsRuntime, WaitSampleInput,
+    SmsCpuRunReport, SmsCpuRunStopReason, SmsPsgCaptureRunError, SmsPsgCaptureSample, SmsRuntime,
+    WaitSampleInput,
 };
 use sun_z80_core::Z80Action;
 
@@ -325,7 +325,10 @@ where
             .saturating_add(report.output_frames as u64);
         self.pending_samples = 0;
 
-        match self.sink.try_submit(&self.pcm_scratch[..report.output_frames]) {
+        match self
+            .sink
+            .try_submit(&self.pcm_scratch[..report.output_frames])
+        {
             Ok(write) => {
                 self.counters.pcm_frames_delivered = self
                     .counters
