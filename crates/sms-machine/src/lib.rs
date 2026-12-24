@@ -1829,7 +1829,11 @@ mod tests {
         architectural_state: Z80ArchitecturalState,
     ) -> SmsMachine {
         let cartridge = Cartridge::new_linear(rom).unwrap();
-        let memory_control = if memory_control == 0 { 0xAB } else { memory_control };
+        let memory_control = if memory_control == 0 {
+            0xAB
+        } else {
+            memory_control
+        };
         let memory = SmsMemory::new(
             cartridge,
             MemoryControl::from_port_value(memory_control),
@@ -2052,7 +2056,10 @@ mod tests {
         );
         let mut machine = synthetic_machine_with_memory(
             memory,
-            Z80Registers { sp: 0xD000, ..Z80Registers::default() },
+            Z80Registers {
+                sp: 0xD000,
+                ..Z80Registers::default()
+            },
         );
 
         let opcode = run_fixture_instruction(&mut machine);
