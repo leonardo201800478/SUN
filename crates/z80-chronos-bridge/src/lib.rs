@@ -219,6 +219,15 @@ impl Z80ChronosBridge {
     pub const fn cpu(&self) -> &Z80 {
         &self.cpu
     }
+
+    /// Publish externally owned INT/NMI input levels without advancing CHRONOS.
+    ///
+    /// Device owners must call this only after their causal event has been
+    /// selected and committed on the common timeline.
+    pub fn set_interrupt_lines(&mut self, int_active: bool, nmi_active: bool) {
+        self.cpu.set_interrupt_lines(int_active, nmi_active);
+    }
+
     pub const fn adapter(&self) -> &Z80BusAdapter {
         &self.adapter
     }
