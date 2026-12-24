@@ -1102,6 +1102,19 @@ impl SmsRuntimeFrameAssembler {
         })
     }
 
+    /// Recycles a completed frame's backing allocation for the next frame.
+    ///
+    /// Call after presentation/consumption, before accepting the next active line.
+    /// If the assembler has already started another frame or is poisoned, the
+    /// original frame is returned unchanged.
+    pub fn recycle_frame(&mut self, frame: SmsRuntimeFrame) -> Result<(), SmsRuntimeFrame> {
+        if self.poisoned || !self.scanlines.is_empty() || self.scanlines.capacity() != 0 {
+            return Err(frame);
+        }
+        self.scanlines = frame.scanlines.into_vec();
+        Ok(())
+    }
+
     /// Number of active scanlines accepted for the current incomplete frame.
     pub fn collected_scanlines(&self) -> usize {
         self.scanlines.len()
@@ -1163,6 +1176,9 @@ impl SmsRuntimeFrameAssembler {
         scanline: VdpRgbScanline,
     ) -> Result<Option<SmsRuntimeFrame>, SmsRuntimeFrameAssemblyError> {
         let expected_frame = self.validate_boundary(boundary)?;
+        if self.scanlines.capacity() == 0 {
+            self.scanlines = Vec::with_capacity(VDP_MODE4_STATIC_FRAME_LINES);
+        }
         self.scanlines.push(scanline);
         if self.scanlines.len() < VDP_MODE4_STATIC_FRAME_LINES {
             self.next_scanline_index += 1;
@@ -1171,11 +1187,7 @@ impl SmsRuntimeFrameAssembler {
 
         let completed = SmsRuntimeFrame {
             frame_index: expected_frame,
-            scanlines: core::mem::replace(
-                &mut self.scanlines,
-                Vec::with_capacity(VDP_MODE4_STATIC_FRAME_LINES),
-            )
-            .into_boxed_slice(),
+            scanlines: core::mem::take(&mut self.scanlines).into_boxed_slice(),
         };
         self.next_frame_index = expected_frame.checked_add(1);
         self.next_scanline_index = 0;
@@ -1245,6 +1257,60 @@ mod frame_assembly_tests {
                 assert_eq!(assembler.next_position(), Some((13, 0)));
             }
         }
+    }
+
+    #[test]
+    fn completed_frame_buffer_is_recycled_and_reused() {
+        let mut assembler = SmsRuntimeFrameAssembler::new(boundary(12, 0)).unwrap();
+        let mut first = None;
+        for line in 0..192 {
+            if let Some(frame) = assembler
+                .accept_dispatched_line(boundary(12, line), scanline(1))
+                .unwrap()
+            {
+                first = Some(frame);
+            }
+        }
+        let first = first.unwrap();
+        let allocation = first.scanlines.as_ptr();
+        assert_eq!(assembler.scanlines.capacity(), 0);
+
+        assembler.recycle_frame(first).unwrap();
+        assert_eq!(assembler.scanlines.as_ptr(), allocation);
+        assert_eq!(assembler.scanlines.capacity(), VDP_MODE4_STATIC_FRAME_LINES);
+
+        let mut second = None;
+        for line in 0..192 {
+            if let Some(frame) = assembler
+                .accept_dispatched_line(boundary(13, line), scanline(2))
+                .unwrap()
+            {
+                second = Some(frame);
+            }
+        }
+        let second = second.unwrap();
+        assert_eq!(second.scanlines.as_ptr(), allocation);
+    }
+
+    #[test]
+    fn frame_cannot_be_recycled_after_the_next_frame_has_started() {
+        let mut assembler = SmsRuntimeFrameAssembler::new(boundary(12, 0)).unwrap();
+        let mut completed = None;
+        for line in 0..192 {
+            if let Some(frame) = assembler
+                .accept_dispatched_line(boundary(12, line), scanline(1))
+                .unwrap()
+            {
+                completed = Some(frame);
+            }
+        }
+        let frame = completed.unwrap();
+        assembler
+            .accept_dispatched_line(boundary(13, 0), scanline(2))
+            .unwrap();
+        let returned = assembler.recycle_frame(frame).unwrap_err();
+        assert_eq!(returned.frame_index(), 12);
+        assert_eq!(assembler.collected_scanlines(), 1);
     }
 
     #[test]
