@@ -1066,5 +1066,4 @@ mod tests {
             BusRead::Driven(0xB2)
         );
     }
-
 }
