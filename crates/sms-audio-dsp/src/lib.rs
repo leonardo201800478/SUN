@@ -2076,6 +2076,18 @@ mod psg_pcm_pipeline_tests {
         .unwrap()
     }
 
+    // The transaction contract covers committed DSP state and caller-visible
+    // output. Private scratch is reusable staging storage and may be overwritten
+    // by a failed attempt without advancing the emulated/audio stream state.
+    fn assert_committed_state_eq<const TAPS: usize, const PHASES: usize>(
+        actual: &PsgPcmPipeline<TAPS, PHASES>,
+        expected: &PsgPcmPipeline<TAPS, PHASES>,
+    ) {
+        assert_eq!(actual.transfer, expected.transfer);
+        assert_eq!(actual.resampler, expected.resampler);
+        assert_eq!(actual.analog_stage, expected.analog_stage);
+    }
+
     #[test]
     fn digital_to_pcm_pipeline_is_chunk_invariant() {
         let input = frames();
@@ -2124,7 +2136,7 @@ mod psg_pcm_pipeline_tests {
                 }
             ))
         );
-        assert_eq!(pipeline, before);
+        assert_committed_state_eq(&pipeline, &before);
         assert_eq!(output, [9.0; 8]);
     }
 
@@ -2139,7 +2151,7 @@ mod psg_pcm_pipeline_tests {
             pipeline.process_into(&input, &mut output),
             Err(PsgPcmPipelineError::OutputBufferTooSmall { .. })
         ));
-        assert_eq!(pipeline, before);
+        assert_committed_state_eq(&pipeline, &before);
         assert_eq!(output, [9.0]);
     }
 
@@ -2170,7 +2182,7 @@ mod psg_pcm_pipeline_tests {
                 super::ResamplerError::NonFiniteOutput { index: 0 }
             ))
         );
-        assert_eq!(pipeline, before);
+        assert_committed_state_eq(&pipeline, &before);
         assert_eq!(output, [9.0; 2]);
     }
 
@@ -2208,7 +2220,7 @@ mod psg_pcm_pipeline_tests {
                 super::AnalogStageError::NonFiniteOutput { index: 1 }
             ))
         );
-        assert_eq!(pipeline, before);
+        assert_committed_state_eq(&pipeline, &before);
         assert_eq!(output, [9.0; 2]);
     }
 
