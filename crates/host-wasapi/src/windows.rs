@@ -56,6 +56,7 @@ impl ComGuard {
     }
 }
 
+#[allow(unsafe_code)]
 impl Drop for ComGuard {
     fn drop(&mut self) {
         // SAFETY: `ComGuard` is created only after `initialize_mta` succeeds,
