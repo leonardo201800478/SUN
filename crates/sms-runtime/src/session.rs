@@ -671,7 +671,7 @@ mod tests {
         assert_eq!(runtime.machine().bridge().clock().ratio().denominator(), 3);
         assert_eq!(
             runtime.machine().memory().memory_control().port_value(),
-            0x00
+            0xAB
         );
         assert_eq!(
             runtime.machine().memory().cartridge().mapper_kind(),
@@ -694,7 +694,7 @@ mod tests {
         );
         assert_eq!(
             runtime.machine().bridge().cpu().registers(),
-            Z80Registers::default()
+            Z80Registers { sp: 0xDFF0, ..Z80Registers::default() }
         );
     }
 
@@ -941,6 +941,45 @@ mod tests {
         europe_memory.write(0xFFFF, 12);
         assert_eq!(europe_memory.read(0x4000), BusRead::Driven(0xC9));
         assert_eq!(europe_memory.read(0x8000), BusRead::Driven(0xCC));
+    }
+
+
+
+    #[test]
+    fn compatibility_bypass_call_uses_work_ram_stack_without_corrupting_mapper() {
+        use sun_bus_core::WaitSource;
+        use sun_chronos_coordinator::AdvanceConstraints;
+        use sun_sms_machine::WaitSampleInput;
+        use sun_sms_memory::BusRead;
+
+        let mut rom = vec![0; 0x1_0000];
+        rom[..3].copy_from_slice(&[0xCD, 0x06, 0x00]); // CALL $0006
+        rom[6] = 0xC9; // RET
+        let media = SmsRuntimeMedia::from_bytes("stack-mapper-isolation.sms", rom).unwrap();
+        let mut runtime =
+            SmsRuntime::from_media_for_profile(media, SMS1_NTSC_JAPAN, 79).unwrap();
+
+        let report = runtime
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(81)),
+                27,
+                |_| {
+                    Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    })
+                },
+            )
+            .unwrap();
+
+        assert_eq!(report.tstates_completed, 27);
+        assert_eq!(runtime.machine().bridge().cpu().registers().sp, 0xDFF0);
+        assert_eq!(runtime.machine().bridge().cpu().registers().pc, 0x0003);
+        assert_eq!(runtime.machine().memory().cartridge().sega_bank(0), Some(0));
+        assert_eq!(runtime.machine().memory().cartridge().sega_bank(1), Some(1));
+        assert_eq!(runtime.machine().memory().cartridge().sega_bank(2), Some(2));
+        assert_eq!(runtime.machine().memory().read(0xDFEE), BusRead::Driven(0x03));
+        assert_eq!(runtime.machine().memory().read(0xDFEF), BusRead::Driven(0x00));
     }
 
 }
