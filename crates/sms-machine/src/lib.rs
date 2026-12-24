@@ -365,10 +365,22 @@ impl SmsMachine {
         }
     }
 
-    /// Resolve an exact operation capability using this machine's immutable active context.
-    /// The caller supplies only the operation and port; profile, software model, hardware,
-    /// owner and generation are taken from the composed machine itself. The production
-    /// registry is currently empty, so this remains fail-closed until reviewed records exist.
+    fn is_sms1_software_compatibility_context(&self) -> bool {
+        let expected_profile = SMS1_NTSC_JAPAN.profile_identity();
+        let expected_model = SoftwareDeviceModelIdentity::new(
+            SMS1_NTSC_JAPAN.id(),
+            SMS1_NTSC_JAPAN.revision(),
+            SMS1_NTSC_JAPAN.contract_revision(),
+        );
+        self.context.profile == expected_profile.unwrap()
+            && self.context.device_model.contract_identity() == expected_model
+            && self.context.hardware.revision() == sun_device_contracts::DeviceRevision::Unknown
+            && self.context.sms_hardware_profile.is_none()
+    }
+
+    /// Resolve an exact operation capability from this immutable machine context.
+    /// Software compatibility uses its separate registry and leaves all physical
+    /// identity fields UNKNOWN; hardware-backed operations retain the nine-field path.
     pub fn resolve_io_write_authorization(
         &self,
         operation: IoOperationId,
@@ -381,14 +393,6 @@ impl SmsMachine {
             .ok_or(AuthorizationError::InvalidSelector)?;
         let runtime = IoCommitRuntimeIdentity::new(self.context.z80_owner, self.context.generation)
             .ok_or(AuthorizationError::InvalidSelector)?;
-        let Some(hardware_profile) = self.context.sms_hardware_profile else {
-            return Err(AuthorizationError::Blocked);
-        };
-        // Conservative until each N02 operation has an accepted, operation-local
-        // requirement record. No dimension is silently treated as irrelevant.
-        let requirements = HardwareIdentityRequirements::new([
-            true, true, true, true, true, true, true, true, true,
-        ]);
         let selector = IoCommitAuthorizationSelector::new(
             self.context.profile,
             software_model,
@@ -396,9 +400,61 @@ impl SmsMachine {
             operation,
             port,
             IoDirection::Write,
+        );
+        if self.is_sms1_software_compatibility_context() {
+            return resolve_software_compatibility_io_commit_authorization(selector, runtime);
+        }
+        let Some(hardware_profile) = self.context.sms_hardware_profile else {
+            return Err(AuthorizationError::Blocked);
+        };
+        let requirements = HardwareIdentityRequirements::new([true; 9]);
+        resolve_io_commit_authorization(
+            selector.with_sms_hardware_profile(hardware_profile, requirements),
+            runtime,
         )
-        .with_sms_hardware_profile(hardware_profile, requirements);
-        resolve_io_commit_authorization(selector, runtime)
+    }
+
+    /// Resolve a full-byte I/O read capability. Partial-drive status reads are
+    /// intentionally absent from the software compatibility registry.
+    pub fn resolve_io_read_authorization(
+        &self,
+        operation: IoOperationId,
+        port: PortMatch,
+    ) -> Result<IoReadAuthorization, AuthorizationError> {
+        let software_model = self
+            .context
+            .device_model
+            .contract_identity()
+            .ok_or(AuthorizationError::InvalidSelector)?;
+        let runtime = IoCommitRuntimeIdentity::new(self.context.z80_owner, self.context.generation)
+            .ok_or(AuthorizationError::InvalidSelector)?;
+        let contract = IoReadOperationContract::new(
+            IoReadSampleBoundary::T3Inference,
+            IoReadEffectDisposition::StatefulSample {
+                effect: IoReadEffectId::new(operation.as_str())
+                    .ok_or(AuthorizationError::InvalidSelector)?,
+            },
+            IoReadDriveDisposition::FullByteDriven,
+        );
+        let selector = IoReadAuthorizationSelector::new(
+            self.context.profile,
+            software_model,
+            self.context.hardware,
+            operation,
+            port,
+            contract,
+        );
+        if self.is_sms1_software_compatibility_context() {
+            return resolve_software_compatibility_io_read_authorization(selector, runtime);
+        }
+        let Some(hardware_profile) = self.context.sms_hardware_profile else {
+            return Err(AuthorizationError::Blocked);
+        };
+        let requirements = HardwareIdentityRequirements::new([true; 9]);
+        resolve_io_read_authorization(
+            selector.with_sms_hardware_profile(hardware_profile, requirements),
+            runtime,
+        )
     }
 
     pub fn begin_instruction(&mut self) -> Result<u64, SmsMachineError> {
