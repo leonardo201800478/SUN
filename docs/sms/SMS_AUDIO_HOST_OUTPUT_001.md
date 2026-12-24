@@ -6,7 +6,7 @@
 ## Current repository facts
 
 - `sun-sms-psg` exposes logical digital channel states and attenuation registers. It does not emit PCM, choose output polarity, or select amplitude.
-- `sun-sms-audio-dsp` contains caller-configured PSG transfer, linear PSG/FM mixing, rational FIR resampling, and an optional caller-configured analog conditioning stage. It has no approved default SMS transfer curve, gain, or filter coefficients.
+- `sun-sms-audio-dsp` contains caller-configured PSG transfer, linear PSG/FM mixing, rational FIR resampling, and an optional caller-configured analog conditioning stage. It now also exposes an Ares v148 Master System source-level PSG transfer preset; the Ares-matching filter/resampler profile is not yet implemented.
 - `sun-sms-runtime` does not yet publish a PCM stream.
 - `sun-host-wasapi` now provides a standalone native WASAPI render worker, but it is not yet connected to the desktop or runtime.
 - The desktop application still reports `audio_output = false`; it must remain disabled until a real PCM producer is connected.
@@ -16,9 +16,24 @@
 
 The SEGA Mark III software reference manual documents attenuation codes 0 through 14 in 2 dB steps, with code 15 as the hardware off state. The normalized linear amplitude is therefore `10^(-2a/20)` for attenuation codes `a = 0, ..., 14`, and zero for code 15.
 
-The DSP crate exposes this as a precomputed relative table and a constructor for caller-supplied low/high full-scale values. This accepts the relative attenuation law only. It does **not** select polarity, absolute board output voltage, per-channel master gain, or analog filtering. The full-scale low/high values remain explicit caller inputs.
+The DSP crate keeps two distinct curves: the generic table uses exact decibel conversion `10^(-2a/20)`, while the Ares v148 preset reproduces Ares's source expression `2^(a * -2/6)`. The latter is deliberately separate because the curves differ slightly. The generic constructor still leaves low/high full-scale values to the caller.
 
 Reference: [SMS Power — SMS Official Docs, PSG Attenuators](https://www.smspower.org/Development/SMSOfficialDocs).
+
+## Ares v148 Master System source-level reference
+
+The Ares v148 source at commit `0aafd85789215e84e1e43415c07d4c88461b7899` establishes a concrete pre-filter target:
+
+- `ares/ms/psg/psg.cpp` configures Master System PSG output as mono, at `system.colorburst() / 16.0`, with a first-order 20 Hz high-pass filter.
+- `PSG::main()` sums the four `volume[channels[i]]` values and submits `output / 4.0`.
+- `PSG::power()` sets `volume[level] = pow(2, level * -2.0 / 6.0)` for levels 0–14 and `volume[15] = 0`.
+- `ares/component/audio/sn76489/sn76489.cpp` returns attenuation code 15 when a channel's logic output is low; otherwise it returns that channel's attenuation register.
+
+Therefore, each active channel contributes at most **0.25** before filtering, and four full-scale active channels sum to 1.0. The new `PsgOutputTransfer::ares_v148_master_system()` reproduces that source-level mapping, including Ares's attenuation curve. This is a source-code match for the mono PSG sample before the Ares filter/resampler, not a measurement of the physical console's output voltage.
+
+The attached technical proposal's 0.225-per-channel starting scale is 10% below this Ares source-level target. It is not used by the Ares preset.
+
+Ares then applies its first-order 20 Hz high-pass and its cubic stream resampler. When downsampling by at least 2:1, the Ares stream also adds a sixth-order Butterworth anti-alias low-pass (three biquad passes, cutoff `min(25 kHz, output_rate/2 - 2 kHz)`). SUN's current `SmsAnalogStage` high-pass coefficient formula and caller-configured `RationalFirResampler` are not coefficient/algorithm-identical to those Ares stages. Final PCM equivalence therefore remains open even though the pre-filter source amplitude is now matched.
 
 ## Stereo output invariant
 
@@ -62,7 +77,7 @@ The new `sun-host-wasapi` crate implements the host sink boundary:
 
 ## Ares-equivalent level calibration
 
-No absolute full-scale, per-channel, or host master gain is accepted yet. The relative 2 dB attenuation curve is accepted, but Ares v148 implementation/state probes are not an audio loudness corpus. The repository currently has no paired Ares/SUN PCM capture for the same source and stimulus, and the SUN desktop has no PCM sink.
+The Ares v148 source-level full-scale mapping is now accepted for the pre-filter PSG sample: 0.25 maximum contribution per channel, summed across four channels, with Ares's own attenuation table. This does not establish physical board voltage or final loudness after filtering, resampling, and host playback. The repository still has no paired Ares/SUN PCM capture for the same source and stimulus, and the SUN desktop has no connected PCM producer.
 
 Calibration must use paired source captures from the same ROM/game sequence and input trace, with matched sample rate, channel layout, Windows endpoint, per-application/system volume, and disabled OS enhancement/normalization. Compare at least:
 
@@ -71,20 +86,21 @@ Calibration must use paired source captures from the same ROM/game sequence and 
 - sample peak and true peak;
 - crest factor and spectrum, to detect clipping or a different transfer shape.
 
-Only after the captures are comparable may a fixed profile gain be selected from the measured loudness delta. No AGC, dynamic normalization, arbitrary multiplier, or gain inferred from peak alone. Preserve PSG and FM source gains independently; do not calibrate FM until its own source path exists.
+The source-level Ares mapping must remain at 0.25/channel; do not add an arbitrary master multiplier to compensate for a different filter or endpoint. Final loudness validation still requires paired captures with matched sample rate, filter/resampler, channel layout, Windows endpoint, per-application/system volume, and OS enhancement state. No AGC or dynamic normalization. Preserve PSG and FM source gains independently; do not calibrate FM until its own source path exists.
 
 ## Evidence and limitations
 
 - **FACT:** current code separates the digital PSG state from caller-configured PCM/DSP and host output.
-- **FACT:** the SEGA Mark III software reference manual specifies 2 dB per SN76489 attenuation code and code 15 as off; the new table encodes only this relative law.
+- **FACT:** the SEGA Mark III software reference manual specifies 2 dB per SN76489 attenuation code and code 15 as off.
+- **FACT (Ares source behavior):** Ares v148 uses a 0.25 maximum contribution per channel, `2^(level * -2/6)` attenuation, mono PSG output at colorburst/16, and a first-order 20 Hz high-pass before its cubic resampler.
 - **FACT:** a standalone WASAPI worker exists, but desktop integration remains disabled and runtime does not publish PCM.
-- **OBSERVATION:** Ares v148 is the prioritized implementation reference for the already-executed PSG probes; those probes do not provide calibrated audio loudness.
-- **HYPOTHESIS / NOT ACCEPTED:** absolute PSG transfer levels, 0.225 channel scale, HPF/LPF corners, soft clipping, and fixed master gains proposed in the attached audio specification.
-- **UNKNOWN:** board-specific analog transfer, absolute PSG output level, and the Ares-equivalent SUN gain until paired captures exist.
+- **OBSERVATION:** the Ares source-level PSG path is now matched before filtering; its final resampled PCM still has not been captured against SUN.
+- **HYPOTHESIS / NOT ACCEPTED:** physical board output voltage, board-specific analog transfer, and equivalence of SUN's current filter/resampler to Ares. The 0.225/channel proposal is superseded for Ares matching.
+- **UNKNOWN:** physical board output voltage and final Ares-equivalent loudness after filter/resampling/host output until paired captures exist.
 
 ## Validation plan
 
-1. Unit tests: exact mono-to-stereo duplication, equal left/right samples, buffer-size rejection, non-finite input rejection, and no partial output mutation.
+1. Unit tests: Ares v148 source-level transfer (0.25/channel, Ares attenuation table), exact mono-to-stereo duplication, equal left/right samples, buffer-size rejection, non-finite input rejection, and no partial output mutation.
 2. Windows CI: format, Clippy with warnings denied, and package tests for `sun-sms-audio-dsp`.
 3. Windows CI: compile, Clippy, and unit-test the WASAPI worker and format conversion without requiring an audio device.
 4. Hardware playback: loopback capture of deterministic PCM to verify endpoint startup, channel equality, continuity, and measured latency; not run in hosted CI.
