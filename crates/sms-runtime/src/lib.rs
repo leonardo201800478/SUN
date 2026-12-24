@@ -33,8 +33,8 @@ use sun_sms_machine::{
 pub use sun_sms_machine::{SmsPsgCaptureRunError, SmsPsgCaptureRunReport, SmsPsgCaptureSample};
 pub use sun_sms_vdp::SpriteLimitMode;
 use sun_sms_vdp::{
-    HybridScanlineError, HybridScanlineState, VDP_MODE4_STATIC_FRAME_LINES, VdpRenderError,
-    VdpRgbScanline, VdpRgbStaticFrame, sms1_cram_palette_to_rgb,
+    VDP_MODE4_STATIC_FRAME_LINES, VdpRenderError, VdpRgbScanline, VdpRgbStaticFrame,
+    sms1_cram_palette_to_rgb,
 };
 use sun_z80_core::Z80Action;
 
@@ -62,7 +62,7 @@ pub enum SmsRuntimeLineError {
     /// has advanced and the caller must not retry this boundary.
     RenderAfterDispatch {
         boundary: Box<SmsVdpBoundaryRunOutcome>,
-        error: HybridScanlineError,
+        error: VdpRenderError,
     },
 }
 
@@ -279,25 +279,21 @@ impl SmsRuntime {
         display_height: sun_sms_vdp::DisplayHeight,
         latched_vertical_scroll: u8,
         sprite_limit_mode: SpriteLimitMode,
-    ) -> Result<VdpRgbScanline, HybridScanlineError> {
-        let mut scanline = HybridScanlineState::new(scanline_index);
-        scanline.finish(
-            self.machine.vdp(),
+    ) -> Result<VdpRgbScanline, VdpRenderError> {
+        let composed = self.machine.vdp().render_mode4_scanline_with_sprite_limit(
+            scanline_index,
             display_height,
             latched_vertical_scroll,
             sprite_limit_mode,
         )?;
-        let status = scanline
-            .status()
-            .ok_or(HybridScanlineError::StatusUnavailableAfterMixedStateMutation)?;
         let palette = sms1_cram_palette_to_rgb(self.machine.vdp().cram());
         Ok(VdpRgbScanline {
-            pixels: core::array::from_fn(|x| palette[usize::from(scanline.palette_indices()[x])]),
-            backdrop: *scanline.backdrop_mask(),
-            sprite_indices: *scanline.sprite_indices(),
-            sprite_collision: status.sprite_collision,
-            sprite_overflow: status.sprite_overflow,
-            sprites_on_line: status.sprites_on_line,
+            pixels: core::array::from_fn(|x| palette[usize::from(composed.palette_indices[x])]),
+            backdrop: composed.backdrop,
+            sprite_indices: composed.sprite_indices,
+            sprite_collision: composed.sprite_collision,
+            sprite_overflow: composed.sprite_overflow,
+            sprites_on_line: composed.sprites_on_line,
         })
     }
 
@@ -346,9 +342,9 @@ impl SmsRuntime {
 #[cfg(test)]
 mod tests {
     use super::{
-        HybridScanlineError, SmsPsgCaptureSample, SmsRuntime, SmsRuntimeFrameAssembler,
-        SmsRuntimeFrameAssemblyError, SmsRuntimeFrameStepError, SmsRuntimeFrameStepOutcome,
-        SmsRuntimeLineError, SmsRuntimeLineOutcome,
+        SmsPsgCaptureSample, SmsRuntime, SmsRuntimeFrameAssembler, SmsRuntimeFrameAssemblyError,
+        SmsRuntimeFrameStepError, SmsRuntimeFrameStepOutcome, SmsRuntimeLineError,
+        SmsRuntimeLineOutcome,
     };
     use sun_chronos_coordinator::TemporalIdentity;
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
@@ -843,9 +839,9 @@ mod tests {
             result,
             Err(SmsRuntimeLineError::RenderAfterDispatch {
                 boundary,
-                error: HybridScanlineError::Render(VdpRenderError::BlockUnresolved(
+                error: VdpRenderError::BlockUnresolved(
                     sun_sms_vdp::VdpRenderBlockReason::UnsupportedDisplayHeight
-                ))
+                )
             }) if matches!(boundary.as_ref(), sun_sms_machine::SmsVdpBoundaryRunOutcome::Dispatched { .. })
         ));
         assert_eq!(runtime.raster_cursor().unwrap().next_position(), (0, 1));
@@ -879,9 +875,9 @@ mod tests {
             Err(SmsRuntimeFrameStepError::Line(
                 SmsRuntimeLineError::RenderAfterDispatch {
                     boundary,
-                    error: HybridScanlineError::Render(VdpRenderError::BlockUnresolved(
+                    error: VdpRenderError::BlockUnresolved(
                         sun_sms_vdp::VdpRenderBlockReason::UnsupportedDisplayHeight
-                    )),
+                    ),
                 }
             )) if matches!(boundary.as_ref(), SmsVdpBoundaryRunOutcome::Dispatched { .. })
         ));
