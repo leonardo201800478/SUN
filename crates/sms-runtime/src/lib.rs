@@ -3,9 +3,9 @@
 //! Headless SMS runtime shell for SUN V2.
 //!
 //! This crate owns the coarse-grained runtime session around the V2 machine.
-//! It does not create raster timestamps, clock domains, reset state, bus
-//! permissions, or host presentation. The caller supplies already-converted
-//! CHRONOS line boundaries from an accepted profile/runtime source.
+//! The admitted SMS1 software-modeled raster driver generates integer line
+//! boundaries which CHRONOS selects and commits. It does not infer physical
+//! raster phase, reset state, bus permissions, or host presentation.
 
 mod media;
 pub use media::{SmsRuntimeMedia, SmsRuntimeMediaError};
