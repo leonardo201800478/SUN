@@ -540,6 +540,15 @@ fn advance_state_bulk(state: &mut SmsPsgSnapshotV1, ticks: u128, noise_reload: u
     if ticks == 0 {
         return;
     }
+    // Preserve the low-latency scalar path for the tiny horizons commonly
+    // supplied by instruction/T-state stepping. Bulk arithmetic pays off only
+    // when it can amortize its fixed setup cost.
+    if ticks <= 8 {
+        for _ in 0..ticks {
+            tick_internal(state, noise_reload);
+        }
+        return;
+    }
 
     for channel in 0..3 {
         advance_tone_channel(
@@ -607,6 +616,13 @@ fn advance_tone_channel(period: u16, counter: &mut u16, output: &mut bool, ticks
 /// Binary exponentiation of the 16 basis vectors avoids assumptions about the
 /// polynomial's period and keeps very large virtual-time advances bounded.
 fn advance_lfsr(state: &mut u16, white_noise: bool, mut steps: u128) {
+    if steps <= 8 {
+        for _ in 0..steps {
+            *state = lfsr_step(*state, white_noise);
+        }
+        return;
+    }
+
     let mut transform = [0_u16; 16];
     for (bit, basis) in transform.iter_mut().enumerate() {
         *basis = lfsr_step(1_u16 << bit, white_noise);
