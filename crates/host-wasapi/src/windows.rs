@@ -446,10 +446,20 @@ fn render_loop(
     stop_requested: &AtomicBool,
     stats: &WorkerStats,
 ) -> Result<(), String> {
+    let mut consecutive_event_timeouts = 0_u32;
     while !stop_requested.load(Ordering::Acquire) {
         match event.wait_for_event(event_timeout_ms) {
-            Ok(()) => {}
-            Err(WasapiError::EventTimeout) => continue,
+            Ok(()) => consecutive_event_timeouts = 0,
+            Err(WasapiError::EventTimeout) => {
+                if stop_requested.load(Ordering::Acquire) {
+                    break;
+                }
+                consecutive_event_timeouts = consecutive_event_timeouts.saturating_add(1);
+                if consecutive_event_timeouts >= 100 {
+                    return Err("WASAPI render event timed out 100 consecutive times".to_owned());
+                }
+                continue;
+            }
             Err(error) => return Err(error.to_string()),
         }
 
