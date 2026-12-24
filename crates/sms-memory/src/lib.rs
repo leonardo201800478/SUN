@@ -621,21 +621,26 @@ impl SmsMemory {
         initial_ram: [u8; SYSTEM_RAM_BYTES],
         firmware: &[u8],
     ) -> Result<Self, FirmwareMappingError> {
-        let bios =
-            BiosRom::new(firmware.to_vec(), BiosMappingKind::Linear8KiB).map_err(|error| {
-                match error {
-                    CartridgeError::EmptyRom => FirmwareMappingError::EmptyFirmware,
-                    CartridgeError::LinearRomExceedsCartridgeWindow => {
-                        FirmwareMappingError::InvalidLinearFirmwareSize {
-                            size: firmware.len(),
-                        }
-                    }
-                    _ => FirmwareMappingError::FirmwareExceedsWindow {
+        if firmware.len() > SMS_BIOS_WINDOW_BYTES {
+            return Err(FirmwareMappingError::FirmwareExceedsWindow {
+                size: firmware.len(),
+                maximum: SMS_BIOS_WINDOW_BYTES,
+            });
+        }
+        let bios = BiosRom::new(firmware.to_vec(), BiosMappingKind::Linear8KiB).map_err(
+            |error| match error {
+                CartridgeError::EmptyRom => FirmwareMappingError::EmptyFirmware,
+                CartridgeError::LinearRomExceedsCartridgeWindow => {
+                    FirmwareMappingError::InvalidLinearFirmwareSize {
                         size: firmware.len(),
-                        maximum: SMS_BIOS_WINDOW_BYTES,
-                    },
+                    }
                 }
-            })?;
+                _ => FirmwareMappingError::FirmwareExceedsWindow {
+                    size: firmware.len(),
+                    maximum: SMS_BIOS_WINDOW_BYTES,
+                },
+            },
+        )?;
         Ok(Self::with_bios_and_cartridge(
             Some(bios),
             Some(cartridge),
@@ -1140,12 +1145,17 @@ mod tests {
             cartridge,
             MemoryControl::from_port_value(0x00),
             [0; SYSTEM_RAM_BYTES],
-            &[0xA5, 0x5A],
+            &{
+                let mut firmware = vec![0xA5; 0x2000];
+                firmware[1] = 0x5A;
+                firmware
+            },
         )
         .unwrap();
 
         assert_eq!(memory.firmware_len(), Some(0x2000));
         assert_eq!(memory.read(0x0000), BusRead::Driven(0xA5));
+        assert_eq!(memory.read(0x0001), BusRead::Driven(0x5A));
         assert_eq!(memory.read(0x1FFF), BusRead::Driven(0xA5));
         assert_eq!(memory.read(0x2000), BusRead::Driven(0xA5));
 
