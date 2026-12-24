@@ -38,7 +38,7 @@ jobs:
   integrated-sms-runtime-bench:
     name: Integrated SMS runtime benchmark (Windows x64)
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -68,16 +68,50 @@ jobs:
           "cargo=$((cargo --version).Trim())" | Add-Content -Encoding utf8 sms-runtime-benchmark-environment.txt
           "cpu=$((Get-CimInstance Win32_Processor | Select-Object -First 1 -ExpandProperty Name))" | Add-Content -Encoding utf8 sms-runtime-benchmark-environment.txt
           "os=$((Get-CimInstance Win32_OperatingSystem).Caption)" | Add-Content -Encoding utf8 sms-runtime-benchmark-environment.txt
-      - name: Run integrated Release benchmark (three independent processes)
+      - name: Build integrated benchmark (Release)
+        shell: pwsh
+        run: |
+          cargo build --manifest-path Cargo.toml --release --locked --target x86_64-pc-windows-msvc -p sun-sms-runtime-bench
+          if ($LASTEXITCODE -ne 0) { throw "Release benchmark build failed." }
+
+      - name: Run and validate three independent benchmark processes
         shell: pwsh
         run: |
           $env:SUN_BENCH_COMMIT = $env:GITHUB_SHA
           $env:RUSTC_VERSION = (rustc --version).Trim()
+          $exe = "target/x86_64-pc-windows-msvc/release/sun-sms-runtime-bench.exe"
+          $requiredMetrics = @(
+            "machine_total_inclusive",
+            "psg_capture_run_inclusive",
+            "audio_dsp",
+            "vdp_frame_path_inclusive",
+            "presenter_pack",
+            "integrated_machine_frame"
+          )
           for ($run = 1; $run -le 3; $run++) {
-            $output = "sms-runtime-benchmark-$run.csv"
-            cargo run --manifest-path Cargo.toml --release --locked --target x86_64-pc-windows-msvc -p sun-sms-runtime-bench 2>&1 | Tee-Object -FilePath $output
-            if ($LASTEXITCODE -ne 0) { throw "Integrated SMS runtime benchmark failed on repetition $run" }
+            Write-Host "Starting independent benchmark process $run/3"
+            $env:SUN_BENCH_RUN_ID = "$run"
+            & $exe
+            if ($LASTEXITCODE -ne 0) { throw "Benchmark process $run failed with exit code $LASTEXITCODE." }
+
+            $report = "target/sms-runtime-benchmark-$run.csv"
+            if (!(Test-Path $report)) { throw "Benchmark process $run did not produce $report." }
+            $csvLines = Get-Content $report | Where-Object { $_ -notmatch '^#' }
+            $rows = $csvLines | ConvertFrom-Csv
+            foreach ($metric in $requiredMetrics) {
+              $row = $rows | Where-Object { $_.metric -eq $metric } | Select-Object -First 1
+              if ($null -eq $row -or [int]$row.samples -ne 101) {
+                throw "Benchmark process $run has missing/incomplete metric $metric."
+              }
+            }
+            if (!(Select-String -Path $report -Pattern '^# integrated_machine_frames=101$')) {
+              throw "Benchmark process $run did not complete all integrated machine frames."
+            }
+            if (!(Select-String -Path $report -Pattern '^# performance_budget_8ms=NOT_SIGNED_OFF$')) {
+              throw "Benchmark process $run omitted explicit performance-gate status."
+            }
           }
+
       - name: Upload raw benchmark results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -85,6 +119,6 @@ jobs:
           name: sun-v2-sms-runtime-benchmark-${{ github.sha }}
           path: |
             sms-runtime-benchmark-environment.txt
-            sms-runtime-benchmark-*.csv
+            target/sms-runtime-benchmark-*.csv
           if-no-files-found: error
           retention-days: 30
