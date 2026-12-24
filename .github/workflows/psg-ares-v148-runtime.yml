@@ -8,6 +8,8 @@ on:
       - "tools/psg-reference/run_ares_gear004_probe.py"
       - "tools/psg-reference/run_ares_gear005_probe.py"
       - "tools/psg-reference/run_ares_gear006_probe.py"
+      - "tools/psg-reference/run_ares_noise_control_rewrite.py"
+      - "tools/psg-reference/test_run_ares_noise_control_rewrite.py"
       - "tools/psg-reference/reference-pins.json"
   workflow_dispatch:
 
@@ -200,7 +202,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 -m unittest tools/psg-reference/test_run_ares_noise_control_rewrite.py -v
+          python3 -m unittest discover -s tools/psg-reference -p "test_run_ares_noise_control_rewrite.py" -v
           python3 -u tools/psg-reference/run_ares_noise_control_rewrite.py \
             --binary "$ARES_BIN" \
             --working-dir "$ARES_RUNDIR" \
