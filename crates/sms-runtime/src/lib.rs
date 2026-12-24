@@ -312,7 +312,7 @@ impl SmsRuntime {
 #[cfg(test)]
 mod tests {
     use super::{
-        SmsRuntime, SmsRuntimeFrameAssembler, SmsRuntimeFrameAssemblyError,
+        PsgDigitalOutput, SmsRuntime, SmsRuntimeFrameAssembler, SmsRuntimeFrameAssemblyError,
         SmsRuntimeFrameStepError, SmsRuntimeFrameStepOutcome, SmsRuntimeLineError,
         SmsRuntimeLineOutcome,
     };
@@ -505,7 +505,13 @@ mod tests {
                 AdvanceConstraints::new(MachineTime::from_ticks(16)),
                 1,
                 &mut captured,
-                |_| None,
+                |action| match action {
+                    Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    }),
+                    _ => None,
+                },
             )
             .unwrap();
 
