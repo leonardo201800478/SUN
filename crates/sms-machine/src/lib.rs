@@ -487,7 +487,7 @@ impl SmsMachine {
         max_tstates: u64,
         output: &mut [PsgDigitalOutput],
         wait_sample_provider: F,
-    ) -> Result<SmsPsgCaptureRunReport, SmsMachineError>
+    ) -> Result<SmsPsgCaptureRunReport, SmsPsgCaptureRunError>
     where
         F: FnMut(Z80Action) -> Option<WaitSampleInput>,
     {
