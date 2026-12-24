@@ -687,14 +687,20 @@ mod tests {
         assert_eq!(runtime.machine().memory().firmware_len(), None);
         assert_eq!(runtime.machine().controller_port_3f(), 0xFF);
         assert_eq!(runtime.machine().bridge().cpu().registers().sp, 0xDFF0);
-        assert_eq!(runtime.machine().memory().read(0xC000), BusRead::Driven(0xAB));
+        assert_eq!(
+            runtime.machine().memory().read(0xC000),
+            BusRead::Driven(0xAB)
+        );
         assert_eq!(
             runtime.machine().memory().read(0x0000),
             BusRead::Driven(0x00)
         );
         assert_eq!(
             runtime.machine().bridge().cpu().registers(),
-            Z80Registers { sp: 0xDFF0, ..Z80Registers::default() }
+            Z80Registers {
+                sp: 0xDFF0,
+                ..Z80Registers::default()
+            }
         );
     }
 
@@ -834,7 +840,6 @@ mod tests {
         );
     }
 
-
     #[test]
     fn catalogued_internal_game_firmware_keeps_all_bytes_and_owns_banks_without_cartridge() {
         use sun_sms_firmware::{
@@ -842,7 +847,9 @@ mod tests {
             SmsFirmwareBootEvidence, SmsFirmwareCatalogEntry, SmsFirmwareConsoleVariant,
             SmsFirmwareId, SmsFirmwareKind, SmsFirmwareMapping, SmsFirmwareModel,
         };
-        use sun_sms_memory::{BIOS_POWER_ON_CONTROL, BusRead, MemoryControl, SmsMemory, SYSTEM_RAM_BYTES};
+        use sun_sms_memory::{
+            BIOS_POWER_ON_CONTROL, BusRead, MemoryControl, SYSTEM_RAM_BYTES, SmsMemory,
+        };
 
         let mut export_bytes = Vec::with_capacity(8 * 0x4000);
         for bank in 0..8_u8 {
@@ -943,8 +950,6 @@ mod tests {
         assert_eq!(europe_memory.read(0x8000), BusRead::Driven(0xCC));
     }
 
-
-
     #[test]
     fn compatibility_bypass_call_uses_work_ram_stack_without_corrupting_mapper() {
         use sun_bus_core::WaitSource;
@@ -956,8 +961,7 @@ mod tests {
         rom[..3].copy_from_slice(&[0xCD, 0x06, 0x00]); // CALL $0006
         rom[6] = 0xC9; // RET
         let media = SmsRuntimeMedia::from_bytes("stack-mapper-isolation.sms", rom).unwrap();
-        let mut runtime =
-            SmsRuntime::from_media_for_profile(media, SMS1_NTSC_JAPAN, 79).unwrap();
+        let mut runtime = SmsRuntime::from_media_for_profile(media, SMS1_NTSC_JAPAN, 79).unwrap();
 
         let report = runtime
             .run_sms_until(
@@ -978,8 +982,14 @@ mod tests {
         assert_eq!(runtime.machine().memory().cartridge().sega_bank(0), Some(0));
         assert_eq!(runtime.machine().memory().cartridge().sega_bank(1), Some(1));
         assert_eq!(runtime.machine().memory().cartridge().sega_bank(2), Some(2));
-        assert_eq!(runtime.machine().memory().read(0xDFEE), BusRead::Driven(0x03));
-        assert_eq!(runtime.machine().memory().read(0xDFEF), BusRead::Driven(0x00));
+        assert_eq!(
+            runtime.machine().memory().read(0xDFEE),
+            BusRead::Driven(0x03)
+        );
+        assert_eq!(
+            runtime.machine().memory().read(0xDFEF),
+            BusRead::Driven(0x00)
+        );
     }
 
 }
