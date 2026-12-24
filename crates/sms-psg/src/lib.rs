@@ -588,7 +588,11 @@ fn advance_state_bulk(state: &mut SmsPsgSnapshotV1, ticks: u128, noise_reload: u
             state.noise_counter_output = !was_high;
         }
         let rising_edges = events / 2 + if !was_high && events & 1 != 0 { 1 } else { 0 };
-        advance_lfsr(&mut state.lfsr, state.noise_control & 0x04 != 0, rising_edges);
+        advance_lfsr(
+            &mut state.lfsr,
+            state.noise_control & 0x04 != 0,
+            rising_edges,
+        );
     }
 }
 
@@ -745,7 +749,9 @@ mod tests {
     fn bulk_advance_matches_scalar_ticks_across_counters_and_noise_modes() {
         let tone_counters = [0, 1, 2, 17, 1023];
         let noise_counters = [0, 1, 2, 16, 63, 1023];
-        let tick_counts: [u128; 15] = [0, 1, 2, 15, 16, 17, 31, 32, 63, 64, 65, 127, 255, 1024, 4097];
+        let tick_counts: [u128; 15] = [
+            0, 1, 2, 15, 16, 17, 31, 32, 63, 64, 65, 127, 255, 1024, 4097,
+        ];
 
         for rate in 0..=2 {
             for white_noise in [false, true] {
@@ -768,7 +774,10 @@ mod tests {
 
                             let mut bulk = initial;
                             advance_state_bulk(&mut bulk, ticks, reload);
-                            assert_eq!(bulk, scalar, "rate={rate} white={white_noise} tone={tone_counter} noise={noise_counter} ticks={ticks}");
+                            assert_eq!(
+                                bulk, scalar,
+                                "rate={rate} white={white_noise} tone={tone_counter} noise={noise_counter} ticks={ticks}"
+                            );
                         }
                     }
                 }
