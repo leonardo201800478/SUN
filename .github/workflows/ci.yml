@@ -220,6 +220,16 @@ jobs:
         if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_firmware == 'true'
         run: cargo test --manifest-path Cargo.toml -p sun-sms-firmware --locked --target x86_64-pc-windows-msvc
 
+      - name: Format CHRONOS bridge package
+        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_integration == 'true'
+        run: cargo fmt --manifest-path Cargo.toml -p sun-z80-chronos-bridge -- --check
+      - name: Clippy CHRONOS bridge package and tests
+        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_integration == 'true'
+        run: cargo clippy --manifest-path Cargo.toml -p sun-z80-chronos-bridge --lib --tests --locked --target x86_64-pc-windows-msvc -- -D warnings
+      - name: Test CHRONOS bridge package
+        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_integration == 'true'
+        run: cargo test --manifest-path Cargo.toml -p sun-z80-chronos-bridge --locked --target x86_64-pc-windows-msvc
+
       - name: Format SMS integration package
         if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_integration == 'true'
         run: cargo fmt --manifest-path Cargo.toml -p sun-sms-machine -- --check
