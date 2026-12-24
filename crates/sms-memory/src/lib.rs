@@ -756,7 +756,6 @@ impl SmsMemory {
             return Err(SegaMapperWriteError::UnsupportedAddress);
         }
         if self.memory_control.expansion_enabled()
-            || self.memory_control.expansion_enabled()
             || !self.memory_control.cartridge_slot_selected()
             || self.memory_control.bios_slot_selected()
         {
@@ -803,6 +802,7 @@ impl SmsMemory {
         if self.mapper_write_generation != authorization.generation
             || self.mapper_write_generation == u64::MAX
             || self.memory_control.port_value() != authorization.memory_control
+            || self.memory_control.expansion_enabled()
             || !self.memory_control.cartridge_slot_selected()
             || self.memory_control.bios_slot_selected()
         {
