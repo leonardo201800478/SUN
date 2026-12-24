@@ -973,7 +973,7 @@ jobs:
           name: sun-v2-r3-source-${{ github.event.pull_request.head.sha || github.sha }}
           path: dist/
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 7
 
   quality-gate:
     name: Rust quality and unit regression
