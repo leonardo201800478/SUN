@@ -1450,18 +1450,15 @@ mod sn76489_attenuation_tests {
 
     #[test]
     fn transfer_constructor_scales_both_logic_levels_and_mutes_code_fifteen() {
-        let transfer =
-            PsgChannelTransfer::from_sn76489_2db_attenuation(-0.5, 0.75).unwrap();
+        let transfer = PsgChannelTransfer::from_sn76489_2db_attenuation(-0.5, 0.75).unwrap();
 
         assert_eq!(transfer.value(false, 0), -0.5);
         assert_eq!(transfer.value(true, 0), 0.75);
         assert!(
-            (transfer.value(false, 1) - (-0.5 * SN76489_ATTENUATION_2DB_GAIN[1])).abs()
-                < 1.0e-7
+            (transfer.value(false, 1) - (-0.5 * SN76489_ATTENUATION_2DB_GAIN[1])).abs() < 1.0e-7
         );
         assert!(
-            (transfer.value(true, 14) - (0.75 * SN76489_ATTENUATION_2DB_GAIN[14])).abs()
-                < 1.0e-7
+            (transfer.value(true, 14) - (0.75 * SN76489_ATTENUATION_2DB_GAIN[14])).abs() < 1.0e-7
         );
         assert_eq!(transfer.value(false, 15), 0.0);
         assert_eq!(transfer.value(true, 15), 0.0);
