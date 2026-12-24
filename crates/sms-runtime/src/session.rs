@@ -802,10 +802,10 @@ mod tests {
         use sun_sms_machine::SMS1_NTSC_JAPAN;
         use sun_sms_memory::BusRead;
 
-        const SHA256_ABC: [u8; 32] = [
-            0xba, 0x78, 0x16, 0xbf, 0x8f, 0x01, 0xcf, 0xea, 0x41, 0x41, 0x40, 0xde, 0x5d, 0xae,
-            0x22, 0x23, 0xb0, 0x03, 0x61, 0xa3, 0x96, 0x17, 0x7a, 0x9c, 0xb4, 0x10, 0xff, 0x61,
-            0xf2, 0x00, 0x15, 0xad,
+        const BIOS_SHA256: [u8; 32] = [
+            0xb9, 0xc2, 0xaa, 0x1a, 0x13, 0x9f, 0x44, 0xe7, 0x26, 0x6d, 0xab, 0xbe, 0xda, 0x89,
+            0x73, 0x13, 0x94, 0xfd, 0x67, 0x0b, 0xe1, 0xfc, 0x27, 0x38, 0xe8, 0xb4, 0xb7, 0xb6,
+            0x56, 0xdb, 0x4e, 0x64,
         ];
         let descriptor = FirmwareDescriptor::new(
             "synthetic-sms-bios",
@@ -813,12 +813,14 @@ mod tests {
             FirmwareMarket::Japan,
             "synthetic-test",
             BuiltInContent::Unknown,
-            3,
-            SHA256_ABC,
+            0x2000,
+            BIOS_SHA256,
             "unit-test vector",
         )
         .unwrap();
-        let firmware = FirmwareImage::from_bytes(b"abc".to_vec(), descriptor).unwrap();
+        let mut bios_bytes = vec![0; 0x2000];
+        bios_bytes[..3].copy_from_slice(b"abc");
+        let firmware = FirmwareImage::from_bytes(bios_bytes, descriptor).unwrap();
         let media = SmsRuntimeMedia::from_bytes("with-bios.sms", vec![0x11; 0x8000]).unwrap();
         let runtime = SmsRuntime::from_media_for_profile_with_boot_mode(
             media,
@@ -828,7 +830,7 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(runtime.machine().memory().firmware_len(), Some(3));
+        assert_eq!(runtime.machine().memory().firmware_len(), Some(0x2000));
         assert_eq!(
             runtime.machine().memory().read(0x0000),
             BusRead::Driven(b'a')
@@ -838,7 +840,7 @@ mod tests {
             BusRead::Driven(b'c')
         );
         assert_eq!(
-            runtime.machine().memory().read(0x0003),
+            runtime.machine().memory().read(0x2000),
             BusRead::Driven(0x11)
         );
     }
