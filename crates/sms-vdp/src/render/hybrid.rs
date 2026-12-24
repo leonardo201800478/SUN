@@ -136,7 +136,7 @@ impl HybridScanlineState {
         }
 
         let rendered = match self.cached_line.as_ref() {
-            Some(line) => None.or_else(|| Some(line.clone())),
+            Some(line) => Some(line.clone()),
             None => Some(
                 vdp.render_mode4_scanline_with_sprite_limit(
                     self.scanline,
@@ -197,7 +197,7 @@ mod tests {
     fn vdp(backdrop: u8) -> SmsVdp {
         let mut registers = [0; 11];
         registers[0] = 0x06;
-        registers[1] = 0x40;
+        registers[1] = 0x00; // Display disabled: every output pixel is the R7 backdrop.
         registers[2] = 0xFF;
         registers[3] = 0xFF;
         registers[4] = 0x07;
