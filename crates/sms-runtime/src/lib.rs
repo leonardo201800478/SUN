@@ -12,7 +12,7 @@ pub use media::{SmsRuntimeMedia, SmsRuntimeMediaError};
 
 mod session;
 pub use session::{
-    SmsCartridgeMapping, SmsRuntimeBootMode, SmsRuntimeSessionConfig, SmsRuntimeSessionError,
+    build_bios_rom, BiosBuildError, SmsCartridgeMapping, SmsRuntimeBootMode, SmsRuntimeSessionConfig, SmsRuntimeSessionError,
     SMS1_NTSC_LINES_PER_FRAME, SMS1_NTSC_PIXELS_PER_LINE, SMS1_NTSC_TICKS_PER_FRAME,
     SMS1_NTSC_TICKS_PER_LINE, SMS1_NTSC_TICKS_PER_PIXEL, SMS1_NTSC_TICKS_PER_TSTATE,
     SMS1_NTSC_TSTATES_PER_FRAME, SMS1_NTSC_TSTATES_PER_LINE,
