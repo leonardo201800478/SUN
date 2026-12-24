@@ -191,6 +191,15 @@ jobs:
       - name: Test PSG package
         if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.ci == 'true' || needs.changes.outputs.psg_core == 'true' || needs.changes.outputs.sms_integration == 'true'
         run: cargo test --manifest-path Cargo.toml -p sun-sms-psg --locked --target x86_64-pc-windows-msvc
+      - name: Format SMS audio DSP package
+        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.ci == 'true' || needs.changes.outputs.psg_core == 'true'
+        run: cargo fmt --manifest-path Cargo.toml -p sun-sms-audio-dsp -- --check
+      - name: Clippy SMS audio DSP package and tests
+        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.ci == 'true' || needs.changes.outputs.psg_core == 'true'
+        run: cargo clippy --manifest-path Cargo.toml -p sun-sms-audio-dsp --lib --tests --locked --target x86_64-pc-windows-msvc -- -D warnings
+      - name: Test SMS audio DSP package
+        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.ci == 'true' || needs.changes.outputs.psg_core == 'true'
+        run: cargo test --manifest-path Cargo.toml -p sun-sms-audio-dsp --locked --target x86_64-pc-windows-msvc
       - name: Format FM package
         if: needs.changes.outputs.fm_core == 'true'
         run: cargo fmt --manifest-path Cargo.toml -p sun-sms-fm -- --check
