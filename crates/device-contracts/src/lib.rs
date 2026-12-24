@@ -1036,10 +1036,11 @@ fn validate_production_hardware_requirements(
     }
 }
 
-/// Private and intentionally empty: no production SMS operation is authorized.
+/// Physical-hardware registry remains intentionally empty; software compatibility
+/// has its own separate registry below.
 const PRODUCTION_REGISTRY: &[AuthorizationRecord] = &[];
 
-/// Private and intentionally empty: no production SMS I/O read is authorized.
+/// Physical-hardware I/O-read registry remains intentionally empty.
 const PRODUCTION_READ_REGISTRY: &[IoReadAuthorizationRecord] = &[];
 /// Owner-approved software compatibility evidence. Its digest is the
 /// SHA-256 of the exact contract file below; it is not physical-hardware evidence.
@@ -2028,6 +2029,114 @@ mod tests {
         assert_eq!(request.sms_hardware_profile(), Some(hardware_profile()));
         assert_eq!(
             resolve_io_commit_authorization(request, IoCommitRuntimeIdentity::new(1, 1).unwrap()),
+            Err(AuthorizationError::Blocked)
+        );
+    }
+
+    #[test]
+    fn software_compatibility_vdp_write_authorization_keeps_physical_identity_unknown() {
+        let selector = IoCommitAuthorizationSelector::new(
+            ProfileIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            SoftwareDeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
+                .unwrap(),
+            IoOperationId::new("sms1.vdp.data-write").unwrap(),
+            PortMatch::new(0x00BE, 0x00FF).unwrap(),
+            IoDirection::Write,
+        );
+        let runtime = IoCommitRuntimeIdentity::new(17, 3).unwrap();
+        let authorization =
+            resolve_software_compatibility_io_commit_authorization(selector, runtime).unwrap();
+
+        assert_eq!(authorization.basis(), IoAuthorizationBasis::SoftwareCompatibility);
+        assert_eq!(authorization.sms_hardware_profile(), None);
+        assert_eq!(authorization.hardware_requirements(), None);
+        assert_eq!(authorization.device().revision(), DeviceRevision::Unknown);
+        assert!(authorization.authorizes_port_write(0x12BE));
+        assert_eq!(
+            resolve_io_commit_authorization(selector, runtime),
+            Err(AuthorizationError::Blocked)
+        );
+    }
+
+    #[test]
+    fn software_compatibility_registry_rejects_unadmitted_vdp_write_operations() {
+        let selector = IoCommitAuthorizationSelector::new(
+            ProfileIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            SoftwareDeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
+                .unwrap(),
+            IoOperationId::new("sms1.vdp.status-write").unwrap(),
+            PortMatch::new(0x00BF, 0x00FF).unwrap(),
+            IoDirection::Write,
+        );
+        assert_eq!(
+            resolve_software_compatibility_io_commit_authorization(
+                selector,
+                IoCommitRuntimeIdentity::new(17, 3).unwrap(),
+            ),
+            Err(AuthorizationError::Blocked)
+        );
+    }
+
+    #[test]
+    fn software_compatibility_vdp_data_read_is_full_byte_and_stateful() {
+        let contract = IoReadOperationContract::new(
+            IoReadSampleBoundary::T3Inference,
+            IoReadEffectDisposition::StatefulSample {
+                effect: IoReadEffectId::new("sms1.vdp.data-read").unwrap(),
+            },
+            IoReadDriveDisposition::FullByteDriven,
+        );
+        let selector = IoReadAuthorizationSelector::new(
+            ProfileIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            SoftwareDeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
+                .unwrap(),
+            IoOperationId::new("sms1.vdp.data-read").unwrap(),
+            PortMatch::new(0x00BE, 0x00FF).unwrap(),
+            contract,
+        );
+        let authorization = resolve_software_compatibility_io_read_authorization(
+            selector,
+            IoCommitRuntimeIdentity::new(17, 3).unwrap(),
+        )
+        .unwrap();
+
+        assert_eq!(authorization.basis(), IoAuthorizationBasis::SoftwareCompatibility);
+        assert_eq!(authorization.drive_disposition(), IoReadDriveDisposition::FullByteDriven);
+        assert_eq!(
+            authorization.effect_disposition(),
+            IoReadEffectDisposition::StatefulSample {
+                effect: IoReadEffectId::new("sms1.vdp.data-read").unwrap()
+            }
+        );
+        assert!(authorization.authorizes_port_read(0xAABE));
+    }
+
+    #[test]
+    fn software_compatibility_registry_does_not_admit_vdp_status_reads() {
+        let contract = IoReadOperationContract::new(
+            IoReadSampleBoundary::T3Inference,
+            IoReadEffectDisposition::StatefulSample {
+                effect: IoReadEffectId::new("sms1.vdp.status-read").unwrap(),
+            },
+            IoReadDriveDisposition::FullByteDriven,
+        );
+        let selector = IoReadAuthorizationSelector::new(
+            ProfileIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            SoftwareDeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
+                .unwrap(),
+            IoOperationId::new("sms1.vdp.status-read").unwrap(),
+            PortMatch::new(0x00BF, 0x00FF).unwrap(),
+            contract,
+        );
+        assert_eq!(
+            resolve_software_compatibility_io_read_authorization(
+                selector,
+                IoCommitRuntimeIdentity::new(17, 3).unwrap(),
+            ),
             Err(AuthorizationError::Blocked)
         );
     }
