@@ -6,6 +6,7 @@ license-file.workspace = true
 publish = false
 
 [dependencies]
+sun-device-contracts = { path = "../device-contracts" }
 sun-chronos-coordinator = { path = "../chronos-coordinator" }
 sun-chronos-time = { path = "../chronos-time" }
 sun-sms-machine = { path = "../sms-machine" }
