@@ -179,18 +179,18 @@ impl Z80ChronosBridge {
             return Err(BridgeError::GrantAlreadyPending);
         }
 
-        let action = self.cpu.next_action().map_err(BridgeError::Z80)?;
         if let Some(pending) = self.pending_endpoint {
             let current = self.clock.current_time();
+            let action = self.cpu.next_action().map_err(BridgeError::Z80)?;
             if current != pending.at || action != pending.action {
                 return Err(BridgeError::StaleGrant);
             }
             return Ok(0);
         }
-        if matches!(action, Z80Action::InstructionBoundary { .. }) {
-            return Err(BridgeError::InstructionBoundaryPending);
-        }
 
+        // The SMS machine may call this before begin_instruction() to preflight
+        // the first edge of a fresh instruction. The clock edge is independent
+        // of the CPU action; grant_next_tstate performs the action validation.
         let edge = self.clock.edge_time_after(1).map_err(BridgeError::Clock)?;
         let target = exact_machine_time(edge)?;
         let current = self.clock.current_time();
