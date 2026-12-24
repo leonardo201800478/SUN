@@ -44,7 +44,7 @@ use sun_device_contracts::{
     CompatibilityBoundary, EvidenceClass as DeviceEvidenceClass, IoCommitRendezvous,
 };
 use sun_sms_memory::{BusRead, SYSTEM_RAM_MIRROR_END, SYSTEM_RAM_START, SmsMemory};
-use sun_sms_psg::{PsgDigitalOutput, SmsPsg, INPUT_CLOCK_DIVIDER};
+use sun_sms_psg::{INPUT_CLOCK_DIVIDER, PsgDigitalOutput, SmsPsg};
 use sun_sms_vdp::{SmsVdp, VdpRenderError, VdpRgbStaticFrame};
 use sun_z80_bus_adapter::Z80BusAdapter;
 use sun_z80_chronos_bridge::{BridgeError, GrantDecision, Z80ChronosBridge};
@@ -651,17 +651,10 @@ impl SmsMachine {
                 None
             };
 
-            let step_result = self.step_tstate_internal(
-                constraints,
-                wait_input,
-                true,
-                true,
-                advance_psg_clock,
-            );
+            let step_result =
+                self.step_tstate_internal(constraints, wait_input, true, true, advance_psg_clock);
             if let Some(phase_before) = psg_phase_before {
-                if phase_before == INPUT_CLOCK_DIVIDER - 1
-                    && self.psg.input_divider_phase() == 0
-                {
+                if phase_before == INPUT_CLOCK_DIVIDER - 1 && self.psg.input_divider_phase() == 0 {
                     if let Some(output) = psg_capture.as_deref_mut() {
                         output[*capture_written] = SmsPsgCaptureSample {
                             at: self.current_time(),
@@ -1556,13 +1549,27 @@ pub enum MachineStepOutcome {
 /// Stop reason for a bounded CPU-only or integrated SMS execution loop.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SmsCpuRunStopReason {
-    SafeHorizonReached { at: MachineTime },
-    TemporalBoundary { at: MachineTime, plan: AdvancePlan },
-    TemporalEndpoint { at: MachineTime, plan: AdvancePlan },
-    BlockUnresolved { reason: MachineStepBlockReason },
-    TStateBudgetExhausted { at: MachineTime },
+    SafeHorizonReached {
+        at: MachineTime,
+    },
+    TemporalBoundary {
+        at: MachineTime,
+        plan: AdvancePlan,
+    },
+    TemporalEndpoint {
+        at: MachineTime,
+        plan: AdvancePlan,
+    },
+    BlockUnresolved {
+        reason: MachineStepBlockReason,
+    },
+    TStateBudgetExhausted {
+        at: MachineTime,
+    },
     /// Caller-owned digital PSG capture storage filled before the next /16 tick.
-    PsgCaptureBufferFull { at: MachineTime },
+    PsgCaptureBufferFull {
+        at: MachineTime,
+    },
 }
 
 /// Result of one bounded CPU-only or integrated SMS run. T-state counts are grants actually
