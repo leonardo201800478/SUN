@@ -507,6 +507,14 @@ fn run_vdp_frame(
         let at = MachineTime::from_ticks(
             frame_start + (u128::from(scanline_index) + 1) * SYNTHETIC_TICKS_PER_SCANLINE,
         );
+        let run = runtime.run_sms_until(
+            AdvanceConstraints::new(at),
+            SYNTHETIC_TICKS_PER_SCANLINE as u64,
+            synthetic_wait_sample,
+        )?;
+        if run.tstates_completed != SYNTHETIC_TICKS_PER_SCANLINE as u64 {
+            return Err("VDP runtime stopped before the active line horizon".into());
+        }
         let boundary = SmsVdpLineBoundary::new(raster_identity(), at, frame_index, scanline_index)?;
         match runtime.run_to_line_boundary_render_and_assemble(
             assembler,
@@ -537,6 +545,14 @@ fn run_vdp_frame(
         let at = MachineTime::from_ticks(
             frame_start + (u128::from(scanline) + 1) * SYNTHETIC_TICKS_PER_SCANLINE,
         );
+        let run = runtime.run_sms_until(
+            AdvanceConstraints::new(at),
+            SYNTHETIC_TICKS_PER_SCANLINE as u64,
+            synthetic_wait_sample,
+        )?;
+        if run.tstates_completed != SYNTHETIC_TICKS_PER_SCANLINE as u64 {
+            return Err("VDP runtime stopped before the VBlank line horizon".into());
+        }
         let boundary = SmsVdpLineBoundary::new(raster_identity(), at, frame_index, scanline)?;
         match runtime.run_to_line_boundary(
             boundary,
