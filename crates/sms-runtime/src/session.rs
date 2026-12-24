@@ -557,4 +557,166 @@ mod tests {
             partitioned.machine().psg().snapshot()
         );
     }
+    #[test]
+    fn sms1_profile_builder_uses_explicit_direct_cartridge_defaults() {
+        use sun_sms_machine::SMS1_NTSC_JAPAN;
+        use sun_sms_memory::{BusRead, MapperKind};
+
+        let media = SmsRuntimeMedia::from_bytes("profile-defaults.sms", vec![0x00; 0x1_0000])
+            .unwrap();
+        let runtime = SmsRuntime::from_media_for_profile(media, SMS1_NTSC_JAPAN, 77).unwrap();
+
+        assert_eq!(runtime.current_time(), MachineTime::ZERO);
+        assert_eq!(runtime.machine().context().profile().id(), "sms1-ntsc-japan");
+        assert_eq!(
+            runtime.machine().bridge().clock().ratio().numerator(),
+            1
+        );
+        assert_eq!(
+            runtime.machine().bridge().clock().ratio().denominator(),
+            3
+        );
+        assert_eq!(runtime.machine().memory().memory_control().port_value(), 0x00);
+        assert_eq!(runtime.machine().memory().cartridge().mapper_kind(), MapperKind::Sega);
+        assert_eq!(runtime.machine().memory().cartridge().sega_bank(0), Some(0));
+        assert_eq!(runtime.machine().memory().cartridge().sega_bank(1), Some(1));
+        assert_eq!(runtime.machine().memory().cartridge().sega_bank(2), Some(2));
+        assert_eq!(runtime.machine().memory().cartridge().sega_control(), Some(0));
+        assert_eq!(runtime.machine().memory().firmware_len(), None);
+        assert_eq!(runtime.machine().controller_port_3f(), 0xFF);
+        assert_eq!(runtime.machine().memory().read(0x0000), BusRead::Driven(0x00));
+        assert_eq!(runtime.machine().bridge().cpu().registers(), Z80Registers::default());
+    }
+
+    #[test]
+    fn sms1_profile_executes_exactly_one_ntsc_frame_and_is_partition_invariant() {
+        use sun_bus_core::WaitSource;
+        use sun_chronos_coordinator::AdvanceConstraints;
+        use sun_sms_machine::SMS1_NTSC_JAPAN;
+        use sun_sms_machine::WaitSampleInput;
+
+        let rom = vec![0x00; 0x1_0000];
+        let one_shot_media = SmsRuntimeMedia::from_bytes("one-frame.sms", rom.clone()).unwrap();
+        let partitioned_media = SmsRuntimeMedia::from_bytes("one-frame.sms", rom).unwrap();
+        let mut one_shot =
+            SmsRuntime::from_media_for_profile(one_shot_media, SMS1_NTSC_JAPAN, 78).unwrap();
+        let mut partitioned =
+            SmsRuntime::from_media_for_profile(partitioned_media, SMS1_NTSC_JAPAN, 79).unwrap();
+
+        let one_shot_report = one_shot
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(
+                    super::SMS1_NTSC_TICKS_PER_FRAME,
+                )),
+                super::SMS1_NTSC_TSTATES_PER_FRAME,
+                |_| {
+                    Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    })
+                },
+            )
+            .unwrap();
+
+        let first_partition = partitioned
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(90_000)),
+                30_000,
+                |_| {
+                    Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    })
+                },
+            )
+            .unwrap();
+        let second_partition = partitioned
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(
+                    super::SMS1_NTSC_TICKS_PER_FRAME,
+                )),
+                super::SMS1_NTSC_TSTATES_PER_FRAME - 30_000,
+                |_| {
+                    Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    })
+                },
+            )
+            .unwrap();
+
+        assert_eq!(
+            one_shot_report.tstates_completed,
+            super::SMS1_NTSC_TSTATES_PER_FRAME
+        );
+        assert_eq!(
+            one_shot_report.end_time,
+            MachineTime::from_ticks(super::SMS1_NTSC_TICKS_PER_FRAME)
+        );
+        assert_eq!(
+            first_partition.tstates_completed + second_partition.tstates_completed,
+            super::SMS1_NTSC_TSTATES_PER_FRAME
+        );
+        assert_eq!(
+            second_partition.end_time,
+            MachineTime::from_ticks(super::SMS1_NTSC_TICKS_PER_FRAME)
+        );
+        assert_eq!(
+            one_shot.machine().bridge().clock().total_cycles(),
+            u128::from(super::SMS1_NTSC_TSTATES_PER_FRAME)
+        );
+        assert_eq!(
+            one_shot.machine().bridge().cpu().snapshot(),
+            partitioned.machine().bridge().cpu().snapshot()
+        );
+        assert_eq!(
+            one_shot.machine().bridge().adapter().snapshot(),
+            partitioned.machine().bridge().adapter().snapshot()
+        );
+        assert_eq!(
+            one_shot.machine().psg().snapshot(),
+            partitioned.machine().psg().snapshot()
+        );
+    }
+
+    #[test]
+    fn explicit_with_bios_maps_validated_firmware_without_embedding_rom_bytes() {
+        use sun_sms_firmware::{
+            BuiltInContent, FirmwareDescriptor, FirmwareImage, FirmwareMarket, SmsFirmwareModel,
+        };
+        use sun_sms_machine::SMS1_NTSC_JAPAN;
+        use sun_sms_memory::BusRead;
+
+        const SHA256_ABC: [u8; 32] = [
+            0xba, 0x78, 0x16, 0xbf, 0x8f, 0x01, 0xcf, 0xea, 0x41, 0x41, 0x40, 0xde, 0x5d, 0xae,
+            0x22, 0x23, 0xb0, 0x03, 0x61, 0xa3, 0x96, 0x17, 0x7a, 0x9c, 0xb4, 0x10, 0xff, 0x61,
+            0xf2, 0x00, 0x15, 0xad,
+        ];
+        let descriptor = FirmwareDescriptor::new(
+            "synthetic-sms-bios",
+            SmsFirmwareModel::MasterSystem,
+            FirmwareMarket::Japan,
+            "synthetic-test",
+            BuiltInContent::Unknown,
+            3,
+            SHA256_ABC,
+            "unit-test vector",
+        )
+        .unwrap();
+        let firmware = FirmwareImage::from_bytes(b"abc".to_vec(), descriptor).unwrap();
+        let media = SmsRuntimeMedia::from_bytes("with-bios.sms", vec![0x11; 0x8000]).unwrap();
+        let runtime = SmsRuntime::from_media_for_profile_with_boot_mode(
+            media,
+            SMS1_NTSC_JAPAN,
+            80,
+            super::SmsRuntimeBootMode::WithBios(firmware),
+        )
+        .unwrap();
+
+        assert_eq!(runtime.machine().memory().firmware_len(), Some(3));
+        assert_eq!(runtime.machine().memory().read(0x0000), BusRead::Driven(b'a'));
+        assert_eq!(runtime.machine().memory().read(0x0002), BusRead::Driven(b'c'));
+        assert_eq!(runtime.machine().memory().read(0x0003), BusRead::Driven(0x11));
+    }
+
 }
