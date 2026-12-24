@@ -1,16 +1,6 @@
 name: SUN V2 SMS1 VDP throughput benchmark
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened]
-    paths:
-      - "benchmarks/vdp/**"
-      - "crates/sms-vdp/**"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "rust-toolchain"
-      - "rust-toolchain.toml"
-      - ".github/workflows/sun-v2-vdp-benchmarks.yml"
   workflow_dispatch:
 
 permissions:
