@@ -13,6 +13,7 @@ use std::fs;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
+use sun_bus_core::WaitSource;
 use sun_chronos_coordinator::{AdvanceConstraints, TemporalIdentity};
 use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
 use sun_device_contracts::{DeviceIdentity, DeviceRevision, ProfileIdentity};
@@ -23,6 +24,7 @@ use sun_sms_audio_host::{
 };
 use sun_sms_machine::{
     DeviceModelIdentity, SmsMachineContextAuthority, SmsVdpLineBoundary, SmsVdpRasterCursor,
+    WaitSampleInput,
 };
 use sun_sms_memory::{MemoryControl, SYSTEM_RAM_BYTES};
 use sun_sms_presenter::{
@@ -40,7 +42,7 @@ use sun_sms_vdp::{
     CRAM_BYTES, DisplayHeight, REGISTER_COUNT, SmsVdpInitialState, SpriteLimitMode, VRAM_BYTES,
     VdpPartNumber, VdpRegion,
 };
-use sun_z80_core::{Z80ArchitecturalState, Z80Registers};
+use sun_z80_core::{Z80Action, Z80ArchitecturalState, Z80Registers};
 
 const WARMUP_RUNS: usize = 3;
 const MEASURED_RUNS: usize = 101;
@@ -254,6 +256,16 @@ fn psg_initial_state() -> SmsPsgSnapshotV1 {
     }
 }
 
+fn synthetic_wait_sample(action: Z80Action) -> Option<WaitSampleInput> {
+    match action {
+        Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+            source: WaitSource::Fixture,
+            asserted: false,
+        }),
+        _ => None,
+    }
+}
+
 fn vdp_initial_state() -> SmsVdpInitialState {
     let mut registers = [0; REGISTER_COUNT];
     registers[0] = 0x06;
@@ -347,7 +359,7 @@ fn empty_capture_sample() -> SmsPsgCaptureSample {
 fn run_machine_batch(runtime: &mut SmsRuntime, tstates: u64) -> u64 {
     let target = MachineTime::from_ticks(runtime.current_time().ticks() + u128::from(tstates));
     let report = runtime
-        .run_sms_until(AdvanceConstraints::new(target), tstates, |_| None)
+        .run_sms_until(AdvanceConstraints::new(target), tstates, synthetic_wait_sample)
         .expect("serial SMS machine advance must complete");
     assert_eq!(report.tstates_completed, tstates);
     report.tstates_completed
@@ -377,7 +389,7 @@ fn run_capture_batch(
 ) -> (u64, usize) {
     let target = MachineTime::from_ticks(runtime.current_time().ticks() + u128::from(tstates));
     let report = runtime
-        .run_sms_until_with_psg_capture(AdvanceConstraints::new(target), tstates, capture, |_| None)
+        .run_sms_until_with_psg_capture(AdvanceConstraints::new(target), tstates, capture, synthetic_wait_sample)
         .expect("PSG capture must complete without backpressure");
     assert_eq!(report.run.tstates_completed, tstates);
     (report.run.tstates_completed, report.samples_written)
@@ -493,7 +505,7 @@ fn run_vdp_frame(
             at,
             SYNTHETIC_TICKS_PER_SCANLINE as u64,
             VDP_LATCHED_VERTICAL_SCROLL,
-            |_| None,
+            synthetic_wait_sample,
         )? {
             SmsRuntimeFrameStepOutcome::StoppedBeforeBoundary { .. } => {
                 return Err("VDP stopped before an active line boundary".into());
@@ -521,7 +533,7 @@ fn run_vdp_frame(
             boundary,
             at,
             SYNTHETIC_TICKS_PER_SCANLINE as u64,
-            |_| None,
+            synthetic_wait_sample,
         )? {
             sun_sms_machine::SmsVdpBoundaryRunOutcome::Dispatched { .. } => {}
             sun_sms_machine::SmsVdpBoundaryRunOutcome::StoppedBeforeBoundary { .. } => {
@@ -707,7 +719,7 @@ fn capture_one_synthetic_frame(
             AdvanceConstraints::new(target),
             frame_ticks as u64,
             capture,
-            |_| None,
+            synthetic_wait_sample,
         )
         .expect("full synthetic PSG capture block must fit caller buffer");
     assert_eq!(report.run.tstates_completed, frame_ticks as u64);
@@ -812,7 +824,7 @@ fn run_integrated_frame(
             AdvanceConstraints::new(at),
             SYNTHETIC_TICKS_PER_SCANLINE as u64,
             &mut capture[capture_count..],
-            |_| None,
+            synthetic_wait_sample,
         )?;
         if capture_report.run.tstates_completed != SYNTHETIC_TICKS_PER_SCANLINE as u64 {
             return Err("PSG capture stopped before the supplied raster boundary".into());
@@ -827,7 +839,7 @@ fn run_integrated_frame(
                 at,
                 SYNTHETIC_TICKS_PER_SCANLINE as u64,
                 VDP_LATCHED_VERTICAL_SCROLL,
-                |_| None,
+                synthetic_wait_sample,
             )? {
                 SmsRuntimeFrameStepOutcome::StoppedBeforeBoundary { .. } => {
                     return Err("integrated runtime stopped before active VDP boundary".into());
@@ -845,7 +857,7 @@ fn run_integrated_frame(
                 boundary,
                 at,
                 SYNTHETIC_TICKS_PER_SCANLINE as u64,
-                |_| None,
+                synthetic_wait_sample,
             )? {
                 sun_sms_machine::SmsVdpBoundaryRunOutcome::Dispatched { .. } => {}
                 sun_sms_machine::SmsVdpBoundaryRunOutcome::StoppedBeforeBoundary { .. } => {
