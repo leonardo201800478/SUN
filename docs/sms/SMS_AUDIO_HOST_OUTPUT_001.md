@@ -115,7 +115,7 @@ No audio fidelity, gameplay audio, calibrated volume, or low-latency host output
 
 The PSG PCM pipeline now separates public atomic buffer APIs from private staged kernels:
 
-- The pipeline already owns preallocated source, resampled and analog scratch buffers and copies the resampler/filter state before processing. Its internal resampler and analog-stage kernels therefore run once into disposable scratch; state and caller output are committed only after all stages succeed.
+- The pipeline already owns preallocated source, resampled and analog scratch buffers and copies the resampler/filter state before processing. Its internal resampler checks output capacity at each emission rather than making a separate output-count traversal, then runs once into disposable scratch; the analog stage also runs once. State and caller output are committed only after all stages succeed.
 - A failed staged operation may alter only the private state copy and scratch prefix. The committed pipeline state and caller-visible output remain unchanged.
 - The public no-scratch `RationalFirResampler::process_into` and `SmsAnalogStage::process_into` retain their preflight behavior because their contract requires leaving an arbitrary caller buffer unchanged on failure.
 - `mix_aligned_mono_into_with_scratch` is the single-arithmetic-pass mixer API for callers that own reusable staging storage. It computes measurements and samples in one pass, then copies the validated staged block to the visible output. The original `mix_aligned_mono_into` remains the no-scratch atomic convenience API and retains its preflight/write passes.
