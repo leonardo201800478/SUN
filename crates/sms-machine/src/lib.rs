@@ -1513,13 +1513,8 @@ impl SmsMachine {
         {
             let (bridge, vdp) = (&mut self.bridge, &mut self.vdp);
             let sample = bridge
-                .sample_read_staged(grant, vdp, 0xBE01, |vdp| {
-                    Ok::<u64, Infallible>(u64::from(vdp.read_data_port()))
-                })
-                .map_err(|error| match error {
-                    CommitError::Transaction(error) => SmsMachineError::VdpReadSample(error),
-                    CommitError::Effect(never) => match never {},
-                })?;
+                .sample_read_with(grant, || u64::from(vdp.read_data_port()))
+                .map_err(SmsMachineError::VdpReadSample)?;
             input.io_sample = Some(sample);
         }
 
@@ -2043,7 +2038,7 @@ pub enum SmsMachineError {
     IoEffectIdExhausted,
     MapperWriteCommit(SegaMapperWriteError),
     VdpCommit(TransactionError),
-    VdpReadSample(TransactionError),
+    VdpReadSample(BridgeError),
     UnexpectedWaitInput,
     MissingWaitTransactionId,
     WaitSampleCounterOverflow,
