@@ -113,7 +113,6 @@ impl SmsSessionPreflight {
         self.target = Some(target);
     }
 
-
     pub fn set_media_selected(&mut self, selected: bool) {
         self.media_selected = selected;
     }
@@ -121,7 +120,6 @@ impl SmsSessionPreflight {
     pub const fn target(&self) -> Option<SmsRuntimeTarget> {
         self.target
     }
-
 
     /// Compute blockers from current GUI selections and admitted backend features.
     ///
@@ -181,9 +179,7 @@ impl SmsSessionPreflight {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        BackendCapabilities, SessionBlocker, SmsRuntimeTarget, SmsSessionPreflight,
-    };
+    use super::{BackendCapabilities, SessionBlocker, SmsRuntimeTarget, SmsSessionPreflight};
 
     #[test]
     fn selecting_sms_target_is_explicit_and_does_not_claim_physical_identity() {
