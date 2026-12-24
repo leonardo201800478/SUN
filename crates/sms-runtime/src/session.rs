@@ -130,6 +130,9 @@ pub fn build_bios_rom(
     entry: &SmsFirmwareCatalogEntry,
     image: &FirmwareImage,
 ) -> Result<BiosRom, BiosBuildError> {
+    if image.descriptor() != &entry.descriptor {
+        return Err(BiosBuildError::DescriptorMismatch(entry.descriptor.id()));
+    }
     let mapping = match entry.mapping {
         SmsFirmwareMapping::ConventionalBios8KiB => BiosMappingKind::Linear8KiB,
         SmsFirmwareMapping::InternalRomSlot2 | SmsFirmwareMapping::InternalRomSlots1And2 => {
@@ -149,6 +152,7 @@ pub fn build_bios_rom(
 #[derive(Debug)]
 pub enum BiosBuildError {
     MappingUnresolved(&'static str),
+    DescriptorMismatch(&'static str),
     InvalidImage(CartridgeError),
 }
 impl fmt::Display for BiosBuildError {
