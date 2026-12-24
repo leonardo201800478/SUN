@@ -3,6 +3,7 @@ use super::{
     SMS1_NTSC_TSTATES_PER_LINE, SMS1_PAL_LINES_PER_FRAME, SMS1_PAL_TICKS_PER_FRAME,
     SMS1_PAL_TSTATES_PER_FRAME, SmsRuntime, SmsRuntimeSoftwareFrameOutcome,
 };
+use sun_bus_core::WaitSource;
 use sun_chronos_coordinator::TemporalIdentity;
 use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
 use sun_device_contracts::{DeviceIdentity, DeviceRevision};
@@ -12,14 +13,12 @@ use sun_sms_machine::{
 };
 use sun_sms_memory::{Cartridge, MemoryControl, SYSTEM_RAM_BYTES, SmsMemory};
 use sun_sms_psg::{
-    NoiseClockModel, NoiseDividerWritePolicy, SmsPsg, SmsPsgSnapshotV1,
-    Tone2NoiseClockPolicy, ToneCounterWritePolicy,
+    NoiseClockModel, NoiseDividerWritePolicy, SmsPsg, SmsPsgSnapshotV1, Tone2NoiseClockPolicy,
+    ToneCounterWritePolicy,
 };
 use sun_sms_vdp::{
-    CRAM_BYTES, DisplayHeight, SmsVdp, SmsVdpInitialState, VRAM_BYTES, VdpRegion,
-    VdpPartNumber,
+    CRAM_BYTES, DisplayHeight, SmsVdp, SmsVdpInitialState, VRAM_BYTES, VdpPartNumber, VdpRegion,
 };
-use sun_bus_core::WaitSource;
 use sun_z80_core::{Z80Action, Z80ArchitecturalState, Z80Registers};
 
 fn runtime(region: VdpRegion, rom: Vec<u8>) -> SmsRuntime {
@@ -31,11 +30,8 @@ fn runtime(region: VdpRegion, rom: Vec<u8>) -> SmsRuntime {
         SMS1_NTSC_JAPAN.contract_revision(),
     )
     .unwrap();
-    let hardware = DeviceIdentity::new(
-        "sms-physical-identity-unresolved",
-        DeviceRevision::Unknown,
-    )
-    .unwrap();
+    let hardware =
+        DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown).unwrap();
     let context = authority.next_context(profile, model, hardware).unwrap();
     let clock = ClockDomain::new(ClockRatio::new(1, 3).unwrap(), MachineTime::ZERO);
     let memory = SmsMemory::new(
@@ -137,7 +133,11 @@ fn ntsc_autonomous_raster_dispatches_262_lines_and_assembles_192_visible_lines()
     assert_eq!(SMS1_NTSC_TSTATES_PER_LINE, 228);
     assert_eq!(SMS1_NTSC_TSTATES_PER_FRAME, 262 * 228);
     assert_eq!(
-        runtime.machine().vdp_raster_cursor().unwrap().next_position(),
+        runtime
+            .machine()
+            .vdp_raster_cursor()
+            .unwrap()
+            .next_position(),
         (1, 0)
     );
     assert_eq!(
@@ -152,13 +152,15 @@ fn ntsc_autonomous_raster_dispatches_262_lines_and_assembles_192_visible_lines()
         runtime.current_time(),
         MachineTime::from_ticks(SMS1_NTSC_TICKS_PER_FRAME - SMS1_NTSC_TICKS_PER_LINE)
     );
-    assert!(runtime
-        .machine()
-        .bridge()
-        .cpu()
-        .architectural_state()
-        .interrupt_lines
-        .int_level);
+    assert!(
+        runtime
+            .machine()
+            .bridge()
+            .cpu()
+            .architectural_state()
+            .interrupt_lines
+            .int_level
+    );
 }
 
 #[test]
@@ -207,8 +209,14 @@ fn identical_ntsc_sessions_produce_bit_identical_frames_and_machine_state() {
         left.machine().bridge().cpu().snapshot(),
         right.machine().bridge().cpu().snapshot()
     );
-    assert_eq!(left.machine().vdp().snapshot(), right.machine().vdp().snapshot());
-    assert_eq!(left.machine().psg().snapshot(), right.machine().psg().snapshot());
+    assert_eq!(
+        left.machine().vdp().snapshot(),
+        right.machine().vdp().snapshot()
+    );
+    assert_eq!(
+        left.machine().psg().snapshot(),
+        right.machine().psg().snapshot()
+    );
 }
 
 #[test]
@@ -218,9 +226,7 @@ fn unresolved_io_stop_preserves_partial_frame_and_original_machine_stop_reason()
     rom[1] = 0x00;
     let mut runtime = runtime(VdpRegion::Ntsc, rom);
 
-    let stopped = runtime
-        .run_software_modeled_frame(0, wait_sample)
-        .unwrap();
+    let stopped = runtime.run_software_modeled_frame(0, wait_sample).unwrap();
     let SmsRuntimeSoftwareFrameOutcome::StoppedBeforeBoundary {
         boundary,
         frame_index,
