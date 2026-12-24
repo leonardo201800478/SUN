@@ -87,7 +87,7 @@ impl Preferences {
         };
         fs::create_dir_all(parent)?;
         let mut contents = format!(
-            "aspect_ratio={}\\ngraphics_mode={}\\ncrop_left_column={}\\nsprite_limit_enabled={}\\nfirmware_directory={}\\nfirmware_region={}\\nfirmware_console={}\\n",
+            "aspect_ratio={}\ngraphics_mode={}\ncrop_left_column={}\nsprite_limit_enabled={}\nfirmware_directory={}\nfirmware_region={}\nfirmware_console={}\n",
             self.aspect_ratio,
             self.graphics_mode,
             self.crop_left_column,
@@ -98,7 +98,7 @@ impl Preferences {
         );
         for (key, value) in &self.firmware_selections {
             if valid_selection_key(key) {
-                contents.push_str(&format!("firmware_selection_{key}={value}\\n"));
+                contents.push_str(&format!("firmware_selection_{key}={value}\n"));
             }
         }
         fs::write(path, contents)
@@ -172,13 +172,13 @@ mod tests {
     #[test]
     fn loads_video_and_firmware_preferences_without_losing_safe_defaults() {
         let preferences = Preferences::parse(
-            "aspect_ratio=16:9\\ngraphics_mode=opengl\\ncrop_left_column=true\\nsprite_limit_enabled=false\\nfirmware_directory=C:\\\\BIOS\\nfirmware_region=europe\\nfirmware_console=sms2\\nfirmware_selection_sms2_europe=sms2-sonic-europe\\nunknown=value\\n",
+            "aspect_ratio=16:9\ngraphics_mode=opengl\ncrop_left_column=true\nsprite_limit_enabled=false\nfirmware_directory=C:\\BIOS\nfirmware_region=europe\nfirmware_console=sms2\nfirmware_selection_sms2_europe=sms2-sonic-europe\nunknown=value\n",
         );
         assert_eq!(preferences.aspect_ratio, "16:9");
         assert_eq!(preferences.graphics_mode, "opengl");
         assert!(preferences.crop_left_column);
         assert!(!preferences.sprite_limit_enabled);
-        assert_eq!(preferences.firmware_directory, "C:\\\\BIOS");
+        assert_eq!(preferences.firmware_directory, "C:\\BIOS");
         assert_eq!(preferences.firmware_region, "europe");
         assert_eq!(preferences.firmware_console, "sms2");
         assert_eq!(
