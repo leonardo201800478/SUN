@@ -47,6 +47,7 @@ const WARMUP_RUNS: usize = 3;
 const MEASURED_RUNS: usize = 101;
 const CPU_TSTATES_PER_SAMPLE: u64 = 1_000;
 const SYNTHETIC_TICKS_PER_SCANLINE: u128 = 4;
+const ACTIVE_SCANLINES: u16 = 192;
 const MAX_CAPTURE_SAMPLES: usize = 128;
 const DSP_BUFFER_CAPACITY: usize = 128;
 const VDP_HORIZONTAL_SCROLL: u8 = 7;
@@ -205,9 +206,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 fn build_runtime() -> Result<SmsRuntime, Box<dyn Error>> {
     let mut authority = SmsMachineContextAuthority::new(7)?;
     let machine_context = authority.next_context(
-        ProfileIdentity::new("sun-sms-runtime-bench-profile", 1, 1)?,
+        ProfileIdentity::new("sun-sms-runtime-bench-profile", 1, 1)
+            .ok_or_else(|| std::io::Error::other("invalid benchmark profile identity"))?,
         DeviceModelIdentity::new("sun-sms-runtime-bench-model", 1, 1)?,
-        DeviceIdentity::new("sun-sms-runtime-bench-device", DeviceRevision::Exact(1))?,
+        DeviceIdentity::new("sun-sms-runtime-bench-device", DeviceRevision::Exact(1))
+            .ok_or_else(|| std::io::Error::other("invalid benchmark device identity"))?,
     )?;
     let raster_identity = raster_identity();
     let raster_cursor = SmsVdpRasterCursor::new(
@@ -283,7 +286,7 @@ fn vdp_initial_state() -> SmsVdpInitialState {
     let mut vram = Box::new([0; VRAM_BYTES]);
     for tile_index in 0..256_usize {
         for row in 0..8_usize {
-            let pattern = match (tile_index + row) % 4 {
+            let pattern: u8 = match (tile_index + row) % 4 {
                 0 => 0xAA,
                 1 => 0xCC,
                 2 => 0xF0,
@@ -512,7 +515,7 @@ fn run_vdp_frame(
     let frame_lines = VdpRegion::Ntsc.frame_lines();
     let mut completed_frame = None;
 
-    for scanline in 0..DisplayHeight::Lines192.active_lines() {
+    for scanline in 0..ACTIVE_SCANLINES {
         let scanline_index = scanline as u16;
         let at = MachineTime::from_ticks(
             frame_start
@@ -549,7 +552,7 @@ fn run_vdp_frame(
 
     // Dispatch all caller-supplied VBlank line boundaries without rendering.
     // The interval is synthetic benchmark scheduling only, not a hardware line period.
-    for scanline in DisplayHeight::Lines192.active_lines()..frame_lines {
+    for scanline in ACTIVE_SCANLINES..frame_lines {
         let at = MachineTime::from_ticks(
             frame_start
                 + (u128::from(scanline) + 1) * SYNTHETIC_TICKS_PER_SCANLINE,
@@ -857,7 +860,7 @@ fn run_integrated_frame(
 ) -> Result<(SmsRuntimeFrame, usize, usize), Box<dyn Error>> {
     let frame_start = u128::from(frame_index) * synthetic_frame_ticks();
     let frame_lines = VdpRegion::Ntsc.frame_lines();
-    let active_lines = DisplayHeight::Lines192.active_lines();
+    let active_lines = ACTIVE_SCANLINES;
     let mut capture_count = 0_usize;
     let mut completed_frame = None;
 
