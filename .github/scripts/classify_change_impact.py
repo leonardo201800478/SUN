@@ -68,7 +68,7 @@ def classify_paths(paths: Iterable[str]) -> dict[str, bool]:
     Component flags add discriminating package tests; they do not replace the
     mandatory workspace fmt/Clippy/test/release gates for Rust source changes.
     """
-    normalized = [path.replace("\\\\", "/") for path in paths if path != ""]
+    normalized = [path.replace("\\", "/") for path in paths if path != ""]
     if not normalized:
         raise ValueError("changed-path set is empty; refusing a permissive classification")
 
