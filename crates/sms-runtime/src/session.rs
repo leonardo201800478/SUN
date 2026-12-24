@@ -260,8 +260,7 @@ mod tests {
             revision: SegaMapperRevision::Standard,
         });
 
-        let runtime =
-            SmsRuntime::from_media_with_explicit_state(media, config).unwrap();
+        let runtime = SmsRuntime::from_media_with_explicit_state(media, config).unwrap();
 
         assert_eq!(runtime.current_time(), MachineTime::ZERO);
     }
