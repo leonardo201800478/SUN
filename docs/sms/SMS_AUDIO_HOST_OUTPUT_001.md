@@ -109,3 +109,18 @@ The source-level Ares mapping must remain at 0.25/channel; do not add an arbitra
 6. In-game test: compare paired Ares v148 and SUN captures once the SMS runtime can execute the same game/input trace and publish PCM.
 
 No audio fidelity, gameplay audio, calibrated volume, or low-latency host output is claimed by the stereo buffer helper alone.
+
+
+## PSG capture → PCM → WASAPI bridge status
+
+The following composition bridge is now implemented in the current production branch:
+
+- PsgPcmPipeline consumes the existing digital PsgDigitalOutput snapshots and composes the explicit PSG transfer, rational FIR resampler and optional post-resample analog conditioning stage.
+- The caller supplies both rational rates, the transfer table, the complete FIR phase-coefficient bank, optional analog-stage configuration and bounded input/output capacities. The pipeline does not infer a source rate from MachineTime, choose a filter, or embed a board voltage model.
+- Scratch buffers are allocated at construction. Block processing is allocation-free, lock-free and caller-buffered. Conversion errors preserve the resampler/filter state and leave the caller's output unchanged.
+- SmsRuntime publicly re-exports the existing SmsPsgCaptureSample, report and error types so the desktop host adapter can consume committed captures without depending on private module paths.
+- The desktop SmsAudioOutput opens the standalone WASAPI worker, reads the endpoint's actual sample rate, constructs the PCM pipeline with that destination rate, validates strictly increasing capture timestamps, and submits PCM through the worker's non-blocking mono queue.
+- Queue overflow is surfaced as accepted/dropped frame counts. A worker error after PCM conversion reports that the input block was consumed; callers must not replay it through an already-advanced resampler.
+- Timestamp values are used only for monotonicity checks. They are not converted to seconds and do not pace or advance CHRONOS.
+
+This bridge is a reusable host-side composition API, not a completed gameplay audio path. The desktop still does not construct a real SMS session or instantiate the adapter automatically; audio_output must remain disabled until a valid PCM producer/session is connected. No default PSG source rate, FIR coefficients, analog filter, master gain or board calibration is selected. The source-level Ares v148 transfer preset remains a separately explicit option and does not establish final PCM equivalence.
