@@ -59,6 +59,12 @@ A feature OpenGL não é duplicação comprovadamente inútil: `apps/desktop/REA
 
 **DECISÃO:** preservar as features atuais até uma alteração explícita do contrato de fallback gráfico e validação física.
 
+## 3.1 Divergência de stack que permanece em aberto
+
+**FACT:** o manifest ativo fixa Slint `=1.19.1` (com `compat-1-18`), enquanto `AGENTS.md` ainda descrevia Slint 1.18.x e CPAL 0.18.2. O lockfile ativo não contém CPAL; o crate `sun-host-wasapi` usa `wasapi = 0.28.0` e `rtrb = 0.4.1`. A documentação atual `SMS_AUDIO_HOST_OUTPUT_001.md` seleciona WASAPI como worker Windows, mas deixa explícito que ele ainda não está conectado ao runtime/desktop. O desktop também mantém Vulkan/WGPU com OpenGL como fallback documentado.
+
+**DECISÃO DESTA AUDITORIA:** não trocar Slint, não introduzir CPAL e não remover WASAPI. A auditoria arquitetural `AUDIT_SUN_V2_20261222.md` já registra o alinhamento da stack como decisão pendente que exige ADR/validação própria. Uma auditoria de footprint não deve resolver silenciosamente essa divergência.
+
 ## 4. Workspace: ajuste de seleção padrão
 
 **Problema FACT:** como o workspace é virtual e não definia `default-members`, comandos simples na raiz selecionavam os 21 membros. Isso inclui ferramentas independentes que não fazem parte da cadeia de dependências do executável desktop.
