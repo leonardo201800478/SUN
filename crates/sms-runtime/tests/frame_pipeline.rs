@@ -1,0 +1,147 @@
+#![forbid(unsafe_code)]
+
+//! End-to-end synthetic coverage for the SMS runtime frame pipeline.
+//!
+//! This fixture supplies all 192 active-line boundaries explicitly on a
+//! synthetic strictly increasing timeline. It verifies ordering and composition only; it does
+//! not assert line cadence, raster timing, a VDP clock ratio, or gameplay.
+
+use sun_bus_core::WaitSource;
+use sun_chronos_coordinator::TemporalIdentity;
+use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
+use sun_device_contracts::{DeviceIdentity, DeviceRevision, ProfileIdentity};
+use sun_sms_machine::{
+    DeviceModelIdentity, SmsMachine, SmsMachineContextAuthority, SmsVdpLineBoundary,
+    SmsVdpRasterCursor, WaitSampleInput,
+};
+use sun_sms_memory::{Cartridge, MemoryControl, SYSTEM_RAM_BYTES, SmsMemory};
+use sun_sms_psg::{
+    NoiseClockModel, NoiseDividerWritePolicy, SmsPsg, SmsPsgSnapshotV1, Tone2NoiseClockPolicy,
+    ToneCounterWritePolicy,
+};
+use sun_sms_runtime::{SmsRuntime, SmsRuntimeFrameAssembler, SmsRuntimeFrameStepOutcome};
+use sun_sms_vdp::{CRAM_BYTES, DisplayHeight, SmsVdp, SmsVdpInitialState, VRAM_BYTES, VdpRegion};
+use sun_z80_core::{Z80Action, Z80Registers};
+
+fn synthetic_machine() -> SmsMachine {
+    let mut authority = SmsMachineContextAuthority::new(9).unwrap();
+    let context = authority
+        .next_context(
+            ProfileIdentity::new("sms-runtime-frame-pipeline-test", 1, 1).unwrap(),
+            DeviceModelIdentity::new("sms-runtime-frame-pipeline-test-model", 1, 1).unwrap(),
+            DeviceIdentity::new("sms-runtime-frame-pipeline-test", DeviceRevision::Exact(1))
+                .unwrap(),
+        )
+        .unwrap();
+    let clock = ClockDomain::new(ClockRatio::new(1, 1).unwrap(), MachineTime::ZERO);
+    let memory = SmsMemory::new(
+        Cartridge::new_linear(vec![0; 0x4000]).unwrap(),
+        MemoryControl::from_port_value(0),
+        [0; SYSTEM_RAM_BYTES],
+    );
+    let vdp = SmsVdp::new(SmsVdpInitialState {
+        part_number: sun_sms_vdp::VdpPartNumber::Sms3155124,
+        registers: [0x16, 0x40, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        vram: Box::new([0; VRAM_BYTES]),
+        cram: [0; CRAM_BYTES],
+        address: 0,
+        code: 0,
+        read_buffer: 0,
+        control_pending: false,
+        first_control_byte: 0,
+        frame_interrupt_pending: false,
+        line_interrupt_pending: false,
+        sprite_overflow: false,
+        sprite_collision: false,
+        line_counter: 0,
+    })
+    .unwrap();
+    let psg = SmsPsg::new(SmsPsgSnapshotV1 {
+        tone_periods: [2; 3],
+        attenuation: [15; 4],
+        noise_control: 0,
+        latched_register: 0,
+        input_divider_phase: 0,
+        tone_counters: [2; 3],
+        tone_outputs: [false; 3],
+        noise_counter: 16,
+        noise_counter_output: false,
+        lfsr: 0x8000,
+        noise_clock_model: NoiseClockModel::SmsPowerCounterObservation,
+        tone_counter_write_policy: ToneCounterWritePolicy::PreserveCurrentCounter,
+        noise_divider_write_policy: NoiseDividerWritePolicy::PreserveCurrentPhase,
+        tone2_noise_clock_policy: Tone2NoiseClockPolicy::BlockUnresolved,
+    })
+    .unwrap();
+
+    SmsMachine::new(context, clock, Z80Registers::default(), memory, vdp, psg)
+}
+
+#[test]
+fn runtime_dispatches_renders_and_assembles_exactly_192_ordered_active_lines() {
+    let identity = TemporalIdentity {
+        owner: 41,
+        id: 7,
+        generation: 2,
+    };
+    let cursor =
+        SmsVdpRasterCursor::new(identity, VdpRegion::Ntsc, DisplayHeight::Lines192, 0, 0).unwrap();
+    let mut runtime = SmsRuntime::new(synthetic_machine(), cursor).unwrap();
+    let first = SmsVdpLineBoundary::new(identity, MachineTime::ZERO, 0, 0).unwrap();
+    let mut assembler = SmsRuntimeFrameAssembler::new(first).unwrap();
+
+    for line in 0..192 {
+        // One synthetic tick per supplied boundary satisfies the machine's
+        // strict monotonicity contract. It is not a physical line period.
+        let at = MachineTime::from_ticks(u128::from(line));
+        let boundary = SmsVdpLineBoundary::new(identity, at, 0, line).unwrap();
+        let outcome = runtime
+            .run_to_line_boundary_render_and_assemble(
+                &mut assembler,
+                boundary,
+                at,
+                8,
+                0,
+                |action| match action {
+                    Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    }),
+                    Z80Action::MemoryRead(pins) if pins.wait_sample => Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    }),
+                    Z80Action::MemoryWrite(pins) if pins.wait_sample => Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    }),
+                    _ => None,
+                },
+            )
+            .unwrap();
+
+        if line < 191 {
+            assert!(matches!(
+                outcome,
+                SmsRuntimeFrameStepOutcome::FrameIncomplete {
+                    collected_scanlines,
+                    ..
+                } if collected_scanlines == usize::from(line + 1)
+            ));
+        } else {
+            let SmsRuntimeFrameStepOutcome::FrameComplete { frame, .. } = outcome else {
+                panic!("the 192nd dispatched active line must complete the frame");
+            };
+            assert_eq!(frame.frame_index(), 0);
+            assert_eq!(frame.scanlines().len(), 192);
+            assert!(frame.scanline(0).is_some());
+            assert!(frame.scanline(191).is_some());
+        }
+    }
+
+    assert_eq!(assembler.collected_scanlines(), 0);
+    assert_eq!(assembler.next_position(), Some((1, 0)));
+    // Only active lines were supplied; vertical-blank boundaries are still caller-owned.
+    assert_eq!(runtime.raster_cursor().unwrap().next_position(), (0, 192));
+    assert_eq!(runtime.current_time(), MachineTime::from_ticks(191));
+}
