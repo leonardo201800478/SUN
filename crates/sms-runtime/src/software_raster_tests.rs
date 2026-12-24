@@ -182,17 +182,23 @@ fn pal_313_line_raster_completes_headlessly_without_waiting_for_vblank_ack() {
         MachineTime::from_ticks(SMS1_PAL_TICKS_PER_FRAME)
     );
     assert_eq!(
-        runtime.machine().vdp_raster_cursor().unwrap().next_position(),
+        runtime
+            .machine()
+            .vdp_raster_cursor()
+            .unwrap()
+            .next_position(),
         (1, 0)
     );
     // VBlank/H-IRQ remains a level, but does not stall the serial raster driver.
-    assert!(runtime
-        .machine()
-        .bridge()
-        .cpu()
-        .architectural_state()
-        .interrupt_lines
-        .int_level);
+    assert!(
+        runtime
+            .machine()
+            .bridge()
+            .cpu()
+            .architectural_state()
+            .interrupt_lines
+            .int_level
+    );
 }
 
 #[test]
@@ -250,7 +256,11 @@ fn unresolved_io_stop_preserves_partial_frame_and_original_machine_stop_reason()
         other => panic!("expected a retained partial CPU stop, got {other:?}"),
     };
     assert_eq!(
-        runtime.machine().vdp_raster_cursor().unwrap().next_position(),
+        runtime
+            .machine()
+            .vdp_raster_cursor()
+            .unwrap()
+            .next_position(),
         (0, 1)
     );
     assert_eq!(
