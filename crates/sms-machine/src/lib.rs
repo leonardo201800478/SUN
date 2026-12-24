@@ -39,7 +39,7 @@ use sun_device_contracts::{
     CompatibilityBoundary, EvidenceClass as DeviceEvidenceClass, IoCommitRendezvous,
 };
 use sun_sms_memory::{BusRead, SYSTEM_RAM_MIRROR_END, SYSTEM_RAM_START, SmsMemory};
-use sun_sms_psg::SmsPsg;
+use sun_sms_psg::{PsgDigitalOutput, SmsPsg, INPUT_CLOCK_DIVIDER};
 use sun_sms_vdp::{SmsVdp, VdpRenderError, VdpRgbStaticFrame};
 use sun_z80_bus_adapter::Z80BusAdapter;
 use sun_z80_chronos_bridge::{BridgeError, GrantDecision, Z80ChronosBridge};
@@ -424,7 +424,15 @@ impl SmsMachine {
     where
         F: FnMut(Z80Action) -> Option<WaitSampleInput>,
     {
-        self.run_until_internal(constraints, max_tstates, wait_sample_provider, false)
+        let mut capture_written = 0;
+        self.run_until_internal(
+            constraints,
+            max_tstates,
+            wait_sample_provider,
+            false,
+            None,
+            &mut capture_written,
+        )
     }
 
     /// Run the currently integrated SMS CPU/PSG path under CHRONOS.
@@ -446,7 +454,47 @@ impl SmsMachine {
     where
         F: FnMut(Z80Action) -> Option<WaitSampleInput>,
     {
-        self.run_until_internal(constraints, max_tstates, wait_sample_provider, true)
+        let mut capture_written = 0;
+        self.run_until_internal(
+            constraints,
+            max_tstates,
+            wait_sample_provider,
+            true,
+            None,
+            &mut capture_written,
+        )
+    }
+
+    /// Run the same serial CPU/CHRONOS/PSG path while capturing each committed
+    /// digital PSG /16 tick into caller-owned storage.
+    ///
+    /// Capture occurs only when the machine commits the corresponding PSG input
+    /// clock. A full output slice stops before the T-state that would emit the
+    /// next sample; the caller can resume with the remaining slice. This does
+    /// not create a PCM rate, analog transfer, or host clock.
+    pub fn run_sms_until_with_psg_capture<F>(
+        &mut self,
+        constraints: AdvanceConstraints,
+        max_tstates: u64,
+        output: &mut [PsgDigitalOutput],
+        wait_sample_provider: F,
+    ) -> Result<SmsPsgCaptureRunReport, SmsMachineError>
+    where
+        F: FnMut(Z80Action) -> Option<WaitSampleInput>,
+    {
+        let mut samples_written = 0;
+        let run = self.run_until_internal(
+            constraints,
+            max_tstates,
+            wait_sample_provider,
+            true,
+            Some(output),
+            &mut samples_written,
+        )?;
+        Ok(SmsPsgCaptureRunReport {
+            run,
+            samples_written,
+        })
     }
 
     fn run_until_internal<F>(
@@ -455,6 +503,8 @@ impl SmsMachine {
         max_tstates: u64,
         mut wait_sample_provider: F,
         advance_psg_clock: bool,
+        mut psg_capture: Option<&mut [PsgDigitalOutput]>,
+        capture_written: &mut usize,
     ) -> Result<SmsCpuRunReport, SmsMachineError>
     where
         F: FnMut(Z80Action) -> Option<WaitSampleInput>,
@@ -563,13 +613,45 @@ impl SmsMachine {
                 None
             };
 
-            match self.step_tstate_internal(
+            let psg_phase_before = self.psg.input_divider_phase();
+            if let Some(output) = psg_capture.as_deref() {
+                if *capture_written >= output.len()
+                    && psg_phase_before == INPUT_CLOCK_DIVIDER - 1
+                {
+                    let next_clock_cycles = self
+                        .bridge
+                        .preview_next_tstate_clock_cycles(constraints)
+                        .map_err(SmsMachineError::Bridge)?;
+                    if next_clock_cycles == 1 {
+                        return Ok(finish(
+                            self,
+                            tstates_completed,
+                            instructions_completed,
+                            SmsCpuRunStopReason::PsgCaptureBufferFull {
+                                at: self.current_time(),
+                            },
+                        ));
+                    }
+                }
+            }
+
+            let step_result = self.step_tstate_internal(
                 constraints,
                 wait_input,
                 true,
                 true,
                 advance_psg_clock,
-            )? {
+            );
+            if psg_phase_before == INPUT_CLOCK_DIVIDER - 1
+                && self.psg.input_divider_phase() == 0
+            {
+                if let Some(output) = psg_capture.as_deref_mut() {
+                    output[*capture_written] = self.psg.digital_output();
+                    *capture_written += 1;
+                }
+            }
+
+            match step_result? {
                 MachineStepOutcome::TStateCompleted { .. } => {
                     // Consume the sample only after the corresponding T-state
                     // has actually completed under CHRONOS.
@@ -1394,6 +1476,8 @@ pub enum SmsCpuRunStopReason {
     TemporalEndpoint { at: MachineTime, plan: AdvancePlan },
     BlockUnresolved { reason: MachineStepBlockReason },
     TStateBudgetExhausted { at: MachineTime },
+    /// Caller-owned digital PSG capture storage filled before the next /16 tick.
+    PsgCaptureBufferFull { at: MachineTime },
 }
 
 /// Result of one bounded CPU-only or integrated SMS run. T-state counts are grants actually
@@ -1406,6 +1490,13 @@ pub struct SmsCpuRunReport {
     pub instructions_completed: u64,
     pub active_instruction_id: Option<u64>,
     pub stop_reason: SmsCpuRunStopReason,
+}
+
+/// Result of a bounded run that also captures committed digital PSG ticks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SmsPsgCaptureRunReport {
+    pub run: SmsCpuRunReport,
+    pub samples_written: usize,
 }
 
 /// Result of the coarse-grained instruction driver.
