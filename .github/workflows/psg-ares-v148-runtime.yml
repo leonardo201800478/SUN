@@ -121,7 +121,7 @@ jobs:
           python3 -m py_compile \
             tools/psg-reference/run_ares_gear004_probe.py \
             tools/psg-reference/run_ares_gear005_probe.py \
-            tools/psg-reference/run_ares_gear006_probe.py
+            tools/psg-reference/run_ares_gear006_probe.py \\\n            tools/psg-reference/run_ares_noise_control_rewrite.py \\\n            tools/psg-reference/test_run_ares_noise_control_rewrite.py
 
       - name: Install ares build and Xvfb dependencies
         shell: bash
@@ -193,6 +193,16 @@ jobs:
             --working-dir "$ARES_RUNDIR" \
             --output-dir "$RUNNER_TEMP/ares-gear006-traces"
 
+      - name: Run selected cold-start noise-control rewrite offsets
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m unittest tools/psg-reference/test_run_ares_noise_control_rewrite.py -v
+          python3 -u tools/psg-reference/run_ares_noise_control_rewrite.py \\
+            --binary "$ARES_BIN" \\
+            --working-dir "$ARES_RUNDIR" \\
+            --output-dir "$RUNNER_TEMP/ares-noise-control-rewrite"
+
       - name: Upload ares GEAR-005/006 trace artifacts
         if: always()
         uses: actions/upload-artifact@v4
@@ -200,6 +210,6 @@ jobs:
           name: sun-ares-v148-gear005-006-traces-${{ github.sha }}
           path: |
             ${{ runner.temp }}/ares-gear005-traces/*
-            ${{ runner.temp }}/ares-gear006-traces/*
+            ${{ runner.temp }}/ares-gear006-traces/*\n            ${{ runner.temp }}/ares-noise-control-rewrite/*
           if-no-files-found: warn
           retention-days: 14
