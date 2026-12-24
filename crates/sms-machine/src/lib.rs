@@ -2488,6 +2488,10 @@ mod tests {
                 source: WaitSource::Fixture,
                 asserted: false,
             }),
+            Z80Action::IoRead(pins) if pins.wait_sample => Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            }),
             _ => None,
         };
         machine
@@ -4131,7 +4135,7 @@ mod tests {
         assert_eq!(
             fixture_step_supported(&mut machine),
             MachineStepOutcome::BlockUnresolved {
-                reason: MachineStepBlockReason::IoWriteDecodeUnresolved,
+                reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
             }
         );
         assert_eq!(machine.current_time(), before);
@@ -4713,7 +4717,7 @@ mod tests {
         ));
 
         let expected = MachineStepOutcome::BlockUnresolved {
-            reason: MachineStepBlockReason::IoReadDecodeUnresolved,
+            reason: MachineStepBlockReason::IoReadAuthorizationMissing,
         };
         assert_eq!(fixture_step(&mut machine), expected);
         assert_eq!(machine.current_time(), before_time);
