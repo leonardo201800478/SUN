@@ -462,7 +462,10 @@ impl core::fmt::Debug for SmsMemory {
             .field("cartridge", &self.cartridge)
             .field("system_ram_bytes", &self.system_ram.len())
             .field("memory_control", &self.memory_control)
-            .field("firmware_bytes", &self.firmware.as_ref().map(|image| image.len()))
+            .field(
+                "firmware_bytes",
+                &self.firmware.as_ref().map(|image| image.len()),
+            )
             .finish()
     }
 }
@@ -937,5 +940,4 @@ mod tests {
             })
         );
     }
-
 }
