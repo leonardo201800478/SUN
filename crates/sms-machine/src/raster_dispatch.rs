@@ -201,9 +201,7 @@ impl SmsMachine {
     /// Each line is 228 Z80 T-states at three common ticks per T-state. CHRONOS
     /// still selects and commits every boundary; this driver only publishes the
     /// next software-modeled boundary. It does not model HPos or sub-scanline phase.
-    pub fn enable_software_modeled_raster(
-        &mut self,
-    ) -> Result<(), VdpRasterDispatchError> {
+    pub fn enable_software_modeled_raster(&mut self) -> Result<(), VdpRasterDispatchError> {
         if self.software_raster_driver.is_some() {
             return Err(VdpRasterDispatchError::SoftwareRasterAlreadyConfigured);
         }
@@ -369,9 +367,10 @@ impl SmsMachine {
             ..cursor
         });
         self.last_vdp_boundary_at = Some(boundary.at);
-        if let (Some(next_at), Some(driver)) =
-            (next_software_boundary_at, self.software_raster_driver.as_mut())
-        {
+        if let (Some(next_at), Some(driver)) = (
+            next_software_boundary_at,
+            self.software_raster_driver.as_mut(),
+        ) {
             driver.next_boundary_at = next_at;
         }
         self.refresh_vdp_interrupt_line();
@@ -610,11 +609,8 @@ mod tests {
             .next_context(
                 ProfileIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
                 DeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
-                DeviceIdentity::new(
-                    "sms-physical-identity-unresolved",
-                    DeviceRevision::Unknown,
-                )
-                .unwrap(),
+                DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
+                    .unwrap(),
             )
             .unwrap();
         let clock = ClockDomain::new(ClockRatio::new(1, 3).unwrap(), start);
@@ -1019,46 +1015,92 @@ mod tests {
     fn vdp_hirq_and_vblank_drive_and_release_the_z80_int_level() {
         let mut machine = machine();
 
-        let first = machine
-            .vdp
-            .on_scanline_boundary(0, DisplayHeight::Lines192);
+        let first = machine.vdp.on_scanline_boundary(0, DisplayHeight::Lines192);
         assert!(first.line_interrupt_raised);
         machine.refresh_vdp_interrupt_line();
-        assert!(machine.bridge().cpu().architectural_state().interrupt_lines.int_level);
+        assert!(
+            machine
+                .bridge()
+                .cpu()
+                .architectural_state()
+                .interrupt_lines
+                .int_level
+        );
 
         let status = machine.read_vdp_status_and_refresh_int();
         assert_eq!(status.value & 0x80, 0);
-        assert!(!machine.bridge().cpu().architectural_state().interrupt_lines.int_level);
+        assert!(
+            !machine
+                .bridge()
+                .cpu()
+                .architectural_state()
+                .interrupt_lines
+                .int_level
+        );
 
-        let second = machine
-            .vdp
-            .on_scanline_boundary(1, DisplayHeight::Lines192);
+        let second = machine.vdp.on_scanline_boundary(1, DisplayHeight::Lines192);
         assert!(!second.line_interrupt_raised);
         machine.refresh_vdp_interrupt_line();
-        assert!(!machine.bridge().cpu().architectural_state().interrupt_lines.int_level);
+        assert!(
+            !machine
+                .bridge()
+                .cpu()
+                .architectural_state()
+                .interrupt_lines
+                .int_level
+        );
 
-        let third = machine
-            .vdp
-            .on_scanline_boundary(2, DisplayHeight::Lines192);
-        assert!(third.line_interrupt_raised, "R#10=1 reloads and raises on the next zero");
+        let third = machine.vdp.on_scanline_boundary(2, DisplayHeight::Lines192);
+        assert!(
+            third.line_interrupt_raised,
+            "R#10=1 reloads and raises on the next zero"
+        );
         machine.refresh_vdp_interrupt_line();
-        assert!(machine.bridge().cpu().architectural_state().interrupt_lines.int_level);
+        assert!(
+            machine
+                .bridge()
+                .cpu()
+                .architectural_state()
+                .interrupt_lines
+                .int_level
+        );
 
         let vblank = machine
             .vdp
             .on_scanline_boundary(193, DisplayHeight::Lines192);
         assert!(vblank.frame_interrupt_raised);
         machine.refresh_vdp_interrupt_line();
-        assert!(machine.bridge().cpu().architectural_state().interrupt_lines.int_level);
+        assert!(
+            machine
+                .bridge()
+                .cpu()
+                .architectural_state()
+                .interrupt_lines
+                .int_level
+        );
 
         let _ = machine.read_vdp_status_and_refresh_int();
-        assert!(!machine.bridge().cpu().architectural_state().interrupt_lines.int_level);
+        assert!(
+            !machine
+                .bridge()
+                .cpu()
+                .architectural_state()
+                .interrupt_lines
+                .int_level
+        );
         let after_ack = machine
             .vdp
             .on_scanline_boundary(194, DisplayHeight::Lines192);
         assert!(!after_ack.frame_interrupt_raised);
         machine.refresh_vdp_interrupt_line();
-        assert!(!machine.bridge().cpu().architectural_state().interrupt_lines.int_level);
+        assert!(
+            !machine
+                .bridge()
+                .cpu()
+                .architectural_state()
+                .interrupt_lines
+                .int_level
+        );
     }
 
     #[test]
@@ -1068,11 +1110,8 @@ mod tests {
             .next_context(
                 ProfileIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
                 DeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
-                DeviceIdentity::new(
-                    "sms-physical-identity-unresolved",
-                    DeviceRevision::Unknown,
-                )
-                .unwrap(),
+                DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
+                    .unwrap(),
             )
             .unwrap();
         let clock = ClockDomain::new(ClockRatio::new(1, 3).unwrap(), MachineTime::ZERO);
@@ -1115,22 +1154,11 @@ mod tests {
             tone2_noise_clock_policy: Tone2NoiseClockPolicy::BlockUnresolved,
         })
         .unwrap();
-        let mut machine = SmsMachine::new(
-            context,
-            clock,
-            Z80Registers::default(),
-            memory,
-            vdp,
-            psg,
-        );
-        let cursor = SmsVdpRasterCursor::new(
-            identity(),
-            VdpRegion::Ntsc,
-            DisplayHeight::Lines192,
-            0,
-            0,
-        )
-        .unwrap();
+        let mut machine =
+            SmsMachine::new(context, clock, Z80Registers::default(), memory, vdp, psg);
+        let cursor =
+            SmsVdpRasterCursor::new(identity(), VdpRegion::Ntsc, DisplayHeight::Lines192, 0, 0)
+                .unwrap();
         machine.configure_vdp_raster(cursor).unwrap();
         machine.enable_software_modeled_raster().unwrap();
 
