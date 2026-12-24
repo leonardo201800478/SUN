@@ -4143,8 +4143,8 @@ version = "0.1.0"
 dependencies = [
  "sun-host-wasapi",
  "sun-sms-audio-dsp",
- "sun-sms-runtime",
  "sun-sms-audio-session",
+ "sun-sms-runtime",
 ]
 
 [[package]]
