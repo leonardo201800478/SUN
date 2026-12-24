@@ -13,11 +13,7 @@
 
 ## Stereo output invariant
 
-For a mono PCM sequence (x[n]), the host stereo frame must be:
-
-[
-L[n] = x[n], qquad R[n] = x[n]
-]
+For a mono PCM sequence `x[n]`, the host stereo frame must satisfy `L[n] = x[n]` and `R[n] = x[n]`.
 
 The conversion is interleaved, bit-exact, and applies no gain, pan, normalization, clipping, or filtering. Validation occurs before destination mutation. The host output must request a two-channel endpoint format; if the selected endpoint exposes more than two channels, routing must be explicit rather than silently assuming a stereo layout.
 
