@@ -1,24 +1,6 @@
 name: SUN V2 PSG microbenchmarks
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened]
-    paths:
-      - "crates/sms-psg/**"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "rust-toolchain"
-      - "rust-toolchain.toml"
-      - ".github/workflows/sun-v2-psg-benchmarks.yml"
-  push:
-    branches: [main]
-    paths:
-      - "crates/sms-psg/**"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "rust-toolchain"
-      - "rust-toolchain.toml"
-      - ".github/workflows/sun-v2-psg-benchmarks.yml"
   workflow_dispatch:
 
 permissions:

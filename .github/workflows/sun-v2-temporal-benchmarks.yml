@@ -1,16 +1,6 @@
 name: SUN V2 temporal benchmarks
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened]
-    paths:
-      - "benchmarks/temporal/**"
-      - "crates/chronos-time/**"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "rust-toolchain"
-      - "rust-toolchain.toml"
-      - ".github/workflows/sun-v2-temporal-benchmarks.yml"
   workflow_dispatch:
 
 permissions:
