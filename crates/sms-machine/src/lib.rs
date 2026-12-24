@@ -485,7 +485,7 @@ impl SmsMachine {
         &mut self,
         constraints: AdvanceConstraints,
         max_tstates: u64,
-        output: &mut [PsgDigitalOutput],
+        output: &mut [SmsPsgCaptureSample],
         wait_sample_provider: F,
     ) -> Result<SmsPsgCaptureRunReport, SmsPsgCaptureRunError>
     where
@@ -517,7 +517,7 @@ impl SmsMachine {
         max_tstates: u64,
         mut wait_sample_provider: F,
         advance_psg_clock: bool,
-        mut psg_capture: Option<&mut [PsgDigitalOutput]>,
+        mut psg_capture: Option<&mut [SmsPsgCaptureSample]>,
         capture_written: &mut usize,
     ) -> Result<SmsCpuRunReport, SmsMachineError>
     where
@@ -661,7 +661,10 @@ impl SmsMachine {
                 && self.psg.input_divider_phase() == 0
             {
                 if let Some(output) = psg_capture.as_deref_mut() {
-                    output[*capture_written] = self.psg.digital_output();
+                    output[*capture_written] = SmsPsgCaptureSample {
+                        at: self.current_time(),
+                        output: self.psg.digital_output(),
+                    };
                     *capture_written += 1;
                 }
             }
@@ -1569,6 +1572,13 @@ pub struct SmsCpuRunReport {
     pub instructions_completed: u64,
     pub active_instruction_id: Option<u64>,
     pub stop_reason: SmsCpuRunStopReason,
+}
+
+/// One digital PSG snapshot captured at its CHRONOS virtual timestamp.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SmsPsgCaptureSample {
+    pub at: MachineTime,
+    pub output: PsgDigitalOutput,
 }
 
 /// Result of a bounded run that also captures committed digital PSG ticks.
