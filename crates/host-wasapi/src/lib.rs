@@ -27,7 +27,7 @@ pub enum LatencyMode {
     IAudioClient3Minimum,
     /// IAudioClient3 was available, but the default period was required.
     IAudioClient3Default,
-    /// IAudioClient3 was unavailable; standard event-driven shared mode was used.
+    /// The IAudioClient3 path was unavailable or could not be initialized; standard event-driven shared mode was used.
     SharedEventsDefault,
 }
 
@@ -38,6 +38,7 @@ pub struct OutputInfo {
     pub channels: u16,
     pub channel_mask: u32,
     pub sample_format: HostSampleFormat,
+    /// Selected IAudioClient3 period, or endpoint-reported default period on fallback.
     pub period_frames: u32,
     pub buffer_frames: u32,
     /// WASAPI maximum stream latency in 100-nanosecond units.
