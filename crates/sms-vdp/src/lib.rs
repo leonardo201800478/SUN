@@ -486,6 +486,17 @@ impl SmsVdp {
         }
     }
 
+    /// Side-effect-free preflight for the admitted control-port model.
+    /// Unsupported register indices 11-15 are rejected before the bus grant.
+    pub const fn can_write_control_port(&self, value: u8) -> bool {
+        if !self.control_pending {
+            true
+        } else {
+            let code = value >> 6;
+            code != 2 || usize::from(value & 0x0F) < REGISTER_COUNT
+        }
+    }
+
     /// Apply one control-port byte after the caller-established write commit.
     /// The first control byte updates the low address byte immediately.
     /// The second byte supplies address bits 8-13 and the two-bit command code.
