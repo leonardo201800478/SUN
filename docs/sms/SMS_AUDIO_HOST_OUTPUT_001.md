@@ -111,6 +111,18 @@ The source-level Ares mapping must remain at 0.25/channel; do not add an arbitra
 No audio fidelity, gameplay audio, calibrated volume, or low-latency host output is claimed by the stereo buffer helper alone.
 
 
+## Transactional DSP block execution
+
+The PSG PCM pipeline now separates public atomic buffer APIs from private staged kernels:
+
+- The pipeline already owns preallocated source, resampled and analog scratch buffers and copies the resampler/filter state before processing. Its internal resampler and analog-stage kernels therefore run once into disposable scratch; state and caller output are committed only after all stages succeed.
+- A failed staged operation may alter only the private state copy and scratch prefix. The committed pipeline state and caller-visible output remain unchanged.
+- The public no-scratch `RationalFirResampler::process_into` and `SmsAnalogStage::process_into` retain their preflight behavior because their contract requires leaving an arbitrary caller buffer unchanged on failure.
+- `mix_aligned_mono_into_with_scratch` is the single-arithmetic-pass mixer API for callers that own reusable staging storage. It computes measurements and samples in one pass, then copies the validated staged block to the visible output. The original `mix_aligned_mono_into` remains the no-scratch atomic convenience API and retains its preflight/write passes.
+- The mixer is not yet called by the PSG-only pipeline. The scratch API establishes the efficient transaction boundary for the future aligned PSG+FM pipeline; it does not imply that YM2413 exists or is integrated.
+
+This optimization changes neither digital PSG transitions nor selected transfer/filter coefficients, sample-rate policy, CHRONOS ownership, or host pacing. It is validated by parity tests between staged and public atomic kernels and by the existing pipeline state/output atomicity tests. Performance benchmarks remain suspended and are not a publication gate.
+
 ## PSG capture → PCM → WASAPI bridge status
 
 The following composition bridge is now implemented in the current production branch:
