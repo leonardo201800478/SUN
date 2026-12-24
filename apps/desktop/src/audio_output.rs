@@ -229,14 +229,14 @@ fn validate_capture_timestamps(
 ) -> Result<Option<u128>, SmsAudioOutputError> {
     let mut last = previous;
     for (index, current) in timestamps.into_iter().enumerate() {
-        if let Some(previous_ticks) = last {
-            if current <= previous_ticks {
-                return Err(SmsAudioOutputError::NonMonotonicTimestamp {
-                    index,
-                    previous_ticks,
-                    current_ticks: current,
-                });
-            }
+        if let Some(previous_ticks) = last
+            && current <= previous_ticks
+        {
+            return Err(SmsAudioOutputError::NonMonotonicTimestamp {
+                index,
+                previous_ticks,
+                current_ticks: current,
+            });
         }
         last = Some(current);
     }
