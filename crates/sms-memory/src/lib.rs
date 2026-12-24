@@ -387,13 +387,33 @@ impl MemoryControl {
         self.0
     }
 
-    pub const fn expansion_enabled(self) -> bool { self.0 & 0x80 == 0 }
-    pub const fn cartridge_enabled(self) -> bool { self.0 & 0x40 == 0 }
-    pub const fn card_enabled(self) -> bool { self.0 & 0x20 == 0 }
-    pub const fn system_ram_enabled(self) -> bool { self.0 & 0x10 == 0 }
-    pub const fn bios_enabled(self) -> bool { self.0 & 0x08 == 0 }
-    pub const fn io_enabled(self) -> bool { self.0 & 0x04 == 0 }
-    pub const fn firmware_enabled(self) -> bool { self.bios_enabled() }
+    pub const fn expansion_enabled(self) -> bool {
+        self.0 & 0x80 == 0
+    }
+
+    pub const fn cartridge_enabled(self) -> bool {
+        self.0 & 0x40 == 0
+    }
+
+    pub const fn card_enabled(self) -> bool {
+        self.0 & 0x20 == 0
+    }
+
+    pub const fn system_ram_enabled(self) -> bool {
+        self.0 & 0x10 == 0
+    }
+
+    pub const fn bios_enabled(self) -> bool {
+        self.0 & 0x08 == 0
+    }
+
+    pub const fn io_enabled(self) -> bool {
+        self.0 & 0x04 == 0
+    }
+
+    pub const fn firmware_enabled(self) -> bool {
+        self.bios_enabled()
+    }
 
     /// SMS1 software-compatibility slot selection (active-low enables).
     pub const fn cartridge_slot_selected(self) -> bool {
@@ -438,7 +458,9 @@ pub const SMS_BIOS_WINDOW_BYTES: usize = 0x10_0000;
 pub const BIOS_POWER_ON_CONTROL: u8 = 0xE0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SlotArbitration { Sms1Priority }
+pub enum SlotArbitration {
+    Sms1Priority,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BiosMappingKind {
@@ -455,7 +477,10 @@ enum BiosMapper { Linear8KiB, Sega(SegaMapper) }
 
 /// Complete firmware image and its independent internal mapper state.
 /// The image is never split into a synthetic cartridge.
-pub struct BiosRom { rom: Box<[u8]>, mapper: BiosMapper }
+pub struct BiosRom {
+    rom: Box<[u8]>,
+    mapper: BiosMapper,
+}
 
 impl fmt::Debug for BiosRom {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -467,9 +492,14 @@ impl fmt::Debug for BiosRom {
 }
 
 impl BiosRom {
-    pub fn new(bytes: impl Into<Box<[u8]>>, mapping: BiosMappingKind) -> Result<Self, CartridgeError> {
+    pub fn new(
+        bytes: impl Into<Box<[u8]>>,
+        mapping: BiosMappingKind,
+    ) -> Result<Self, CartridgeError> {
         let bytes = bytes.into();
-        if bytes.is_empty() { return Err(CartridgeError::EmptyRom); }
+        if bytes.is_empty() {
+            return Err(CartridgeError::EmptyRom);
+        }
         let mapper = match mapping {
             BiosMappingKind::Linear8KiB => {
                 if bytes.len() != 0x2000 {
@@ -477,7 +507,11 @@ impl BiosRom {
                 }
                 BiosMapper::Linear8KiB
             }
-            BiosMappingKind::SegaInternal { initial_banks, initial_control, revision } => {
+            BiosMappingKind::SegaInternal {
+                initial_banks,
+                initial_control,
+                revision,
+            } => {
                 if bytes.len() > SMS_BIOS_WINDOW_BYTES {
                     return Err(CartridgeError::SegaRomExceedsSupportedWindow);
                 }
@@ -490,7 +524,10 @@ impl BiosRom {
                 BiosMapper::Sega(SegaMapper::new(initial_banks, initial_control, revision))
             }
         };
-        Ok(Self { rom: bytes, mapper })
+        Ok(Self {
+            rom: bytes,
+            mapper,
+        })
     }
 
     fn read(&self, address: u16) -> Option<u8> {
@@ -514,7 +551,9 @@ impl BiosRom {
         }
     }
 
-    pub fn rom_len(&self) -> usize { self.rom.len() }
+    pub fn rom_len(&self) -> usize {
+        self.rom.len()
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -525,7 +564,9 @@ pub enum FirmwareMappingError {
     InvalidSegaFirmwareSize { size: usize },
 }
 impl fmt::Display for FirmwareMappingError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result { write!(f, "{self:?}") }
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{self:?}")
+    }
 }
 impl std::error::Error for FirmwareMappingError {}
 
@@ -551,7 +592,11 @@ impl core::fmt::Debug for SmsMemory {
 }
 
 impl SmsMemory {
-    pub fn new(cartridge: Cartridge, memory_control: MemoryControl, initial_ram: [u8; SYSTEM_RAM_BYTES]) -> Self {
+    pub fn new(
+        cartridge: Cartridge,
+        memory_control: MemoryControl,
+        initial_ram: [u8; SYSTEM_RAM_BYTES],
+    ) -> Self {
         Self::with_bios_and_cartridge(None, Some(cartridge), memory_control, initial_ram)
     }
 
@@ -561,7 +606,13 @@ impl SmsMemory {
         memory_control: MemoryControl,
         initial_ram: [u8; SYSTEM_RAM_BYTES],
     ) -> Self {
-        Self { bios, cartridge, system_ram: initial_ram, memory_control, slot_arbitration: SlotArbitration::Sms1Priority }
+        Self {
+            bios,
+            cartridge,
+            system_ram: initial_ram,
+            memory_control,
+            slot_arbitration: SlotArbitration::Sms1Priority,
+        }
     }
 
     /// Backward-compatible constructor for a conventional, exactly 8 KiB BIOS.
@@ -574,40 +625,84 @@ impl SmsMemory {
         let bios = BiosRom::new(firmware.to_vec(), BiosMappingKind::Linear8KiB)
             .map_err(|error| match error {
                 CartridgeError::EmptyRom => FirmwareMappingError::EmptyFirmware,
-                CartridgeError::LinearRomExceedsCartridgeWindow => FirmwareMappingError::InvalidLinearFirmwareSize { size: firmware.len() },
-                _ => FirmwareMappingError::FirmwareExceedsWindow { size: firmware.len(), maximum: SMS_BIOS_WINDOW_BYTES },
+                CartridgeError::LinearRomExceedsCartridgeWindow => {
+                    FirmwareMappingError::InvalidLinearFirmwareSize {
+                        size: firmware.len(),
+                    }
+                }
+                _ => FirmwareMappingError::FirmwareExceedsWindow {
+                    size: firmware.len(),
+                    maximum: SMS_BIOS_WINDOW_BYTES,
+                },
             })?;
-        Ok(Self::with_bios_and_cartridge(Some(bios), Some(cartridge), memory_control, initial_ram))
+        Ok(Self::with_bios_and_cartridge(
+            Some(bios),
+            Some(cartridge),
+            memory_control,
+            initial_ram,
+        ))
     }
 
-    pub fn firmware_len(&self) -> Option<usize> { self.bios.as_ref().map(BiosRom::rom_len) }
-    pub const fn memory_control(&self) -> MemoryControl { self.memory_control }
-    pub fn write_memory_control_port(&mut self, value: u8) { self.memory_control = MemoryControl::from_port_value(value); }
-    pub const fn cartridge_opt(&self) -> Option<&Cartridge> { self.cartridge.as_ref() }
+    pub fn firmware_len(&self) -> Option<usize> {
+        self.bios.as_ref().map(BiosRom::rom_len)
+    }
+
+    pub const fn memory_control(&self) -> MemoryControl {
+        self.memory_control
+    }
+
+    pub fn write_memory_control_port(&mut self, value: u8) {
+        self.memory_control = MemoryControl::from_port_value(value);
+    }
+
+    pub const fn cartridge_opt(&self) -> Option<&Cartridge> {
+        self.cartridge.as_ref()
+    }
+
     /// Compatibility accessor for call sites whose construction guarantees a cartridge.
-    pub fn cartridge(&self) -> &Cartridge { self.cartridge.as_ref().expect("this memory map has no external cartridge") }
-    pub const fn bios(&self) -> Option<&BiosRom> { self.bios.as_ref() }
-    pub const fn slot_arbitration(&self) -> SlotArbitration { self.slot_arbitration }
+    pub fn cartridge(&self) -> &Cartridge {
+        self.cartridge
+            .as_ref()
+            .expect("this memory map has no external cartridge")
+    }
+
+    pub const fn bios(&self) -> Option<&BiosRom> {
+        self.bios.as_ref()
+    }
+
+    pub const fn slot_arbitration(&self) -> SlotArbitration {
+        self.slot_arbitration
+    }
 
     pub fn read(&self, address: u16) -> BusRead {
         if address <= CARTRIDGE_ADDRESS_END {
-            if self.memory_control.card_enabled() { return BusRead::OpenBus; }
+            if self.memory_control.card_enabled() {
+                return BusRead::OpenBus;
+            }
             if self.memory_control.cartridge_slot_selected() {
                 return match self.cartridge.as_ref() {
-                    Some(cart) => cart.read(address).map_or(BusRead::Unmapped, BusRead::Driven),
+                    Some(cart) => cart
+                        .read(address)
+                        .map_or(BusRead::Unmapped, BusRead::Driven),
                     None => BusRead::OpenBus,
                 };
             }
-            if self.memory_control.expansion_enabled() { return BusRead::OpenBus; }
+            if self.memory_control.expansion_enabled() {
+                return BusRead::OpenBus;
+            }
             if self.memory_control.bios_slot_selected() {
                 return match self.bios.as_ref() {
-                    Some(bios) => bios.read(address).map_or(BusRead::Unmapped, BusRead::Driven),
+                    Some(bios) => bios
+                        .read(address)
+                        .map_or(BusRead::Unmapped, BusRead::Driven),
                     None => BusRead::OpenBus,
                 };
             }
             return BusRead::OpenBus;
         }
-        if !self.memory_control.system_ram_enabled() { return BusRead::Unmapped; }
+        if !self.memory_control.system_ram_enabled() {
+            return BusRead::Unmapped;
+        }
         let index = usize::from(address) & (SYSTEM_RAM_BYTES - 1);
         BusRead::Driven(self.system_ram[index])
     }
@@ -615,19 +710,31 @@ impl SmsMemory {
     pub fn write(&mut self, address: u16, value: u8) -> WriteOutcome {
         let mapper_register_written = if address >= SEGA_MAPPER_REGISTER_START {
             if self.memory_control.cartridge_slot_selected() {
-                self.cartridge.as_mut().is_some_and(|cart| cart.write_mapper_register(address, value))
+                self.cartridge
+                    .as_mut()
+                    .is_some_and(|cart| cart.write_mapper_register(address, value))
             } else if self.memory_control.bios_slot_selected() {
                 self.bios.as_mut().is_some_and(|bios| bios.write_mapper_register(address, value))
-            } else { false }
-        } else { false };
+            } else {
+                false
+            }
+        } else {
+            false
+        };
 
-        let system_ram_written = if address >= SYSTEM_RAM_START && self.memory_control.system_ram_enabled() {
-            let index = usize::from(address) & (SYSTEM_RAM_BYTES - 1);
-            self.system_ram[index] = value;
-            true
-        } else { false };
+        let system_ram_written =
+            if address >= SYSTEM_RAM_START && self.memory_control.system_ram_enabled() {
+                let index = usize::from(address) & (SYSTEM_RAM_BYTES - 1);
+                self.system_ram[index] = value;
+                true
+            } else {
+                false
+            };
 
-        WriteOutcome { system_ram_written, mapper_register_written }
+        WriteOutcome {
+            system_ram_written,
+            mapper_register_written,
+        }
     }
 }
 
