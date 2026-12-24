@@ -128,7 +128,8 @@ impl SmsRuntime {
     /// It is not PCM and does not imply a sample rate, electrical transfer,
     /// resampling ratio, or host timing. If the buffer fills, the machine stops
     /// before the next sample-producing T-state and can resume with remaining
-    /// storage.
+    /// storage. An error reports any samples already written for committed PSG
+    /// edges, so callers can account for partial output without guessing.
     pub fn run_sms_until_with_psg_capture<F>(
         &mut self,
         constraints: AdvanceConstraints,
