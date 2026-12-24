@@ -1565,6 +1565,11 @@ impl SmsRuntime {
                 .machine
                 .next_software_modeled_line_boundary()
                 .map_err(SmsRuntimeSoftwareFrameError::Raster)?;
+            if scanline_index < VDP_MODE4_STATIC_FRAME_LINES as u16 {
+                assembler
+                    .validate_boundary(boundary)
+                    .map_err(SmsRuntimeSoftwareFrameError::Assembly)?;
+            }
             let outcome = self
                 .machine
                 .run_until_vdp_line_boundary(
