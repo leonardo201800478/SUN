@@ -55,6 +55,17 @@ jobs:
           "cargo=$((cargo --version).Trim())" | Add-Content -Encoding utf8 sms-runtime-benchmark-environment.txt
           "cpu=$((Get-CimInstance Win32_Processor | Select-Object -First 1 -ExpandProperty Name))" | Add-Content -Encoding utf8 sms-runtime-benchmark-environment.txt
           "os=$((Get-CimInstance Win32_OperatingSystem).Caption)" | Add-Content -Encoding utf8 sms-runtime-benchmark-environment.txt
+      - name: Resolve and report generated Cargo.lock delta
+        shell: pwsh
+        run: |
+          cargo metadata --format-version 1 --manifest-path Cargo.toml > $null
+          git diff -- Cargo.lock | Tee-Object -FilePath cargo-lock-generated.diff
+          if (git diff --quiet -- Cargo.lock) {
+            Write-Host "Cargo.lock already matches the resolved workspace."
+          }
+          else {
+            Write-Host "Cargo.lock required generated updates; inspect cargo-lock-generated.diff."
+          }
       - name: Run integrated Release benchmark (three independent processes)
         shell: pwsh
         run: |
@@ -72,5 +83,6 @@ jobs:
           path: |
             sms-runtime-benchmark-environment.txt
             sms-runtime-benchmark-*.csv
+            cargo-lock-generated.diff
           if-no-files-found: error
           retention-days: 30
