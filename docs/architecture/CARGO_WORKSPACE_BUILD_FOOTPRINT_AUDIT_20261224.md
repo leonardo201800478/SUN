@@ -48,6 +48,8 @@ Esses pacotes permanecem membros do workspace para resolução, manutenção e v
 
 **INTERPRETAÇÃO:** essas duplicações são predominantemente consequências da árvore transitiva de Slint/Winit/FemtoVG/WGPU, dependências de build e dependências específicas de sistemas operacionais. O lockfile não informa que cada versão seja compilada no alvo Windows x64. Não é correto remover ou editar entradas manualmente; o Cargo deve recalcular o lockfile a partir de manifests e features.
 
+**FACT (análise estática das arestas registradas no lockfile):** a closure de dependências do pacote `sun-desktop` alcança 553 das 563 entradas do `Cargo.lock`, considerando arestas transitivas e todas as variantes de target registradas. Isso confirma que a pilha desktop (Slint/Winit/FemtoVG/WGPU e suas build dependencies) domina a resolução do lockfile. **Não** significa que 553 pacotes sejam compilados ou baixados em cada build Windows: o lockfile também registra dependências condicionais de outros sistemas e features.
+
 ### Features Slint
 
 O desktop habilita:
