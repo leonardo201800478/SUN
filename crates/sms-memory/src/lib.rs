@@ -1409,7 +1409,7 @@ mod tests {
         let mut memory = SmsMemory::with_bios_and_cartridge(
             None,
             Some(cartridge),
-            MemoryControl::from_port_value(0xAB),
+            MemoryControl::from_port_value(0xBB),
             [0; SYSTEM_RAM_BYTES],
         );
         assert_eq!(
