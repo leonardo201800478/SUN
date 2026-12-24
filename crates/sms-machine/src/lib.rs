@@ -7,13 +7,12 @@
 //! M1 opcode fetches, memory reads, CPU-local internal T-states, enabled system-RAM
 //! writes, and the bounded N02 I/O-write bridge. Production N02 admission remains
 //! fail-closed while its registry is empty; mapper/cartridge writes and all I/O
-//! reads remain blocked. CHRONOS-owned VDP line-boundary dispatch and the partial
-//! PSG input-clock path are integrated. Production SMS I/O uses the bounded N02
-//! decoder and existing authorization/commit bridge, but remains fail-closed while
-//! the production authorization registry has no accepted record. Unit tests inject
-//! fixture-only one-use tokens; those fixture capabilities are compiled out of
-//! production. Autonomous raster timing, IRQ delivery, frame output and gameplay
-//! claims remain blocked or deferred.
+//! reads remain blocked. CHRONOS-owned VDP line-boundary dispatch, the software-
+//! modeled SMS1 raster driver, VDP-to-Z80 INT level propagation, and the partial
+//! PSG input-clock path are integrated. Raster cadence is a compatibility model,
+//! not physical timing evidence. Production SMS I/O remains fail-closed while its
+//! authorization registry has no accepted record; mapper writes and gameplay
+//! claims remain blocked.
 
 mod io_decode;
 mod software_profile;
@@ -21,6 +20,7 @@ use io_decode::decode_n02_psg_write;
 pub use software_profile::{SMS1_NTSC_JAPAN, SmsConsoleModel, SmsMarket, SmsSoftwareProfile};
 
 mod raster_dispatch;
+use raster_dispatch::SmsSoftwareRasterDriver;
 pub use raster_dispatch::{
     SmsVdpBoundaryRunError, SmsVdpBoundaryRunOutcome, SmsVdpLineBoundary, SmsVdpRasterCursor,
     VdpRasterDispatchError,
@@ -277,6 +277,7 @@ pub struct SmsMachine {
     wait_sample_cursor: Option<WaitSampleCursor>,
     vdp_raster_cursor: Option<SmsVdpRasterCursor>,
     last_vdp_boundary_at: Option<MachineTime>,
+    software_raster_driver: Option<SmsSoftwareRasterDriver>,
     #[cfg(test)]
     io_commit_authorization: Option<IoCommitAuthorization>,
     pending_io_write_authorization: Option<PendingIoWriteAuthorization>,
@@ -341,6 +342,7 @@ impl SmsMachine {
             wait_sample_cursor: None,
             vdp_raster_cursor: None,
             last_vdp_boundary_at: None,
+            software_raster_driver: None,
             #[cfg(test)]
             io_commit_authorization: None,
             pending_io_write_authorization: None,
@@ -452,8 +454,9 @@ impl SmsMachine {
     /// relationship is an OBSERVATION, not a physical phase/reset claim. The caller supplies the
     /// complete initial PSG state, including divider phase. Mapper/cartridge writes remain
     /// `BlockUnresolved` in the integrated machine path; mapper reset-bank selection,
-    /// memory-control port I/O, VDP clocks, production I/O, interrupt delivery and
-    /// frame/PCM output remain outside this stepping path.
+    /// memory-control port I/O, production I/O, autonomous raster dispatch and
+    /// frame/PCM output remain outside this CPU/PSG stepping method. Raster events
+    /// and VDP-to-Z80 INT publication use the separate CHRONOS line-boundary path.
     pub fn run_sms_until<F>(
         &mut self,
         constraints: AdvanceConstraints,

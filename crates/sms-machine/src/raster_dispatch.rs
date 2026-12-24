@@ -1,16 +1,17 @@
 //! CHRONOS-authorized serial dispatch of SMS VDP line-boundary events.
 //!
-//! The event timestamp is supplied by the profile/runtime owner and must be
-//! admitted as the selected external boundary by CHRONOS. This module does not
-//! derive a VDP/Z80 clock ratio, raster phase, epoch, reset position, or HPos.
-//! It only commits a line transition at an already-reached common-time boundary.
+//! Manual line boundaries remain caller-supplied. The admitted SMS1 software
+//! raster driver additionally publishes integer 228-T-state line boundaries at
+//! three common ticks per T-state; CHRONOS selects and reaches each boundary before
+//! dispatch. This does not model physical raster phase, reset epoch, HPos or TH.
 
 use core::fmt;
 
 use sun_chronos_coordinator::{AdvanceConstraints, AdvancePlan, LimitSource, TemporalIdentity};
 use sun_chronos_time::MachineTime;
 use sun_sms_vdp::{
-    DisplayHeight, VdpCounterError, VdpLineEvent, VdpRegion, v_counter_value_for_scanline,
+    DisplayHeight, VdpCounterError, VdpLineEvent, VdpPartNumber, VdpRegion,
+    v_counter_value_for_scanline,
 };
 
 use crate::{SmsCpuRunReport, SmsCpuRunStopReason, SmsMachine, SmsMachineError, WaitSampleInput};
@@ -140,6 +141,16 @@ pub enum VdpRasterDispatchError {
     },
     FrameIndexOverflow,
     UnsupportedDisplayMode(VdpCounterError),
+    SoftwareRasterAlreadyConfigured,
+    SoftwareRasterProfileMismatch,
+    SoftwareRasterClockMismatch,
+    SoftwareRasterUnsupportedVdp,
+    SoftwareRasterNotEnabled,
+    SoftwareRasterBoundaryMismatch {
+        expected: MachineTime,
+        actual: MachineTime,
+    },
+    SoftwareRasterTimeOverflow,
 }
 
 impl fmt::Display for VdpRasterDispatchError {
@@ -150,6 +161,32 @@ impl fmt::Display for VdpRasterDispatchError {
 
 impl std::error::Error for VdpRasterDispatchError {}
 
+const SOFTWARE_MODELED_TSTATES_PER_LINE: u128 = 228;
+const SOFTWARE_MODELED_TICKS_PER_TSTATE: u128 = 3;
+const SOFTWARE_MODELED_TICKS_PER_LINE: u128 =
+    SOFTWARE_MODELED_TSTATES_PER_LINE * SOFTWARE_MODELED_TICKS_PER_TSTATE;
+
+/// Runtime-owned line cadence for the admitted SMS1 software compatibility model.
+/// This is an integer CHRONOS schedule, not a measurement of physical silicon phase.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct SmsSoftwareRasterDriver {
+    next_boundary_at: MachineTime,
+}
+
+impl SmsSoftwareRasterDriver {
+    const fn new(first_boundary_at: MachineTime) -> Self {
+        Self {
+            next_boundary_at: first_boundary_at,
+        }
+    }
+
+    fn next_boundary_after_dispatch(&self) -> Result<MachineTime, VdpRasterDispatchError> {
+        self.next_boundary_at
+            .checked_add(SOFTWARE_MODELED_TICKS_PER_LINE)
+            .ok_or(VdpRasterDispatchError::SoftwareRasterTimeOverflow)
+    }
+}
+
 fn validate_identity(identity: TemporalIdentity) -> Result<(), VdpRasterDispatchError> {
     if identity.owner == 0 || identity.id == 0 || identity.generation == 0 {
         return Err(VdpRasterDispatchError::InvalidIdentity);
@@ -158,6 +195,58 @@ fn validate_identity(identity: TemporalIdentity) -> Result<(), VdpRasterDispatch
 }
 
 impl SmsMachine {
+    /// Enable the admitted integer raster cadence for the selected SMS1 software profile.
+    ///
+    /// NTSC and PAL line counts come from the explicit cursor region (262/313).
+    /// Each line is 228 Z80 T-states at three common ticks per T-state. CHRONOS
+    /// still selects and commits every boundary; this driver only publishes the
+    /// next software-modeled boundary. It does not model HPos or sub-scanline phase.
+    pub fn enable_software_modeled_raster(&mut self) -> Result<(), VdpRasterDispatchError> {
+        if self.software_raster_driver.is_some() {
+            return Err(VdpRasterDispatchError::SoftwareRasterAlreadyConfigured);
+        }
+        let cursor = self
+            .vdp_raster_cursor
+            .ok_or(VdpRasterDispatchError::NotConfigured)?;
+        if cursor.next_scanline_index != 0 || self.last_vdp_boundary_at.is_some() {
+            return Err(VdpRasterDispatchError::SoftwareRasterProfileMismatch);
+        }
+        if self.context.profile.id() != crate::SMS1_NTSC_JAPAN.id()
+            || self.context.device_model.id() != crate::SMS1_NTSC_JAPAN.id()
+        {
+            return Err(VdpRasterDispatchError::SoftwareRasterProfileMismatch);
+        }
+        if self.vdp.part_number() != VdpPartNumber::Sms3155124
+            || cursor.display_height != DisplayHeight::Lines192
+        {
+            return Err(VdpRasterDispatchError::SoftwareRasterUnsupportedVdp);
+        }
+        let ratio = self.bridge.clock().ratio();
+        if ratio.numerator() != 1 || ratio.denominator() != 3 {
+            return Err(VdpRasterDispatchError::SoftwareRasterClockMismatch);
+        }
+        self.software_raster_driver = Some(SmsSoftwareRasterDriver::new(self.current_time()));
+        Ok(())
+    }
+
+    /// Return the next autonomous line boundary generated by the software raster driver.
+    pub fn next_software_modeled_line_boundary(
+        &self,
+    ) -> Result<SmsVdpLineBoundary, VdpRasterDispatchError> {
+        let cursor = self
+            .vdp_raster_cursor
+            .ok_or(VdpRasterDispatchError::NotConfigured)?;
+        let driver = self
+            .software_raster_driver
+            .ok_or(VdpRasterDispatchError::SoftwareRasterNotEnabled)?;
+        SmsVdpLineBoundary::new(
+            cursor.identity,
+            driver.next_boundary_at,
+            cursor.frame_index,
+            cursor.next_scanline_index,
+        )
+    }
+
     /// Attach an explicitly positioned VDP line stream to this machine.
     ///
     /// This registers no clock and schedules no events. The caller remains
@@ -242,6 +331,18 @@ impl SmsMachine {
             });
         }
 
+        let next_software_boundary_at = if let Some(driver) = self.software_raster_driver {
+            if boundary.at != driver.next_boundary_at {
+                return Err(VdpRasterDispatchError::SoftwareRasterBoundaryMismatch {
+                    expected: driver.next_boundary_at,
+                    actual: boundary.at,
+                });
+            }
+            Some(driver.next_boundary_after_dispatch()?)
+        } else {
+            None
+        };
+
         let frame_lines = cursor.region.frame_lines();
         let (next_frame, next_scanline) = if boundary.scanline_index + 1 == frame_lines {
             (
@@ -266,7 +367,36 @@ impl SmsMachine {
             ..cursor
         });
         self.last_vdp_boundary_at = Some(boundary.at);
+        if let (Some(next_at), Some(driver)) = (
+            next_software_boundary_at,
+            self.software_raster_driver.as_mut(),
+        ) {
+            driver.next_boundary_at = next_at;
+        }
+        self.refresh_vdp_interrupt_line();
         Ok(event)
+    }
+
+    /// Propagate the VDP's combined VBlank/H-IRQ output to the Z80 input latch.
+    /// The NMI input is preserved; this update itself never advances time.
+    fn refresh_vdp_interrupt_line(&mut self) {
+        let nmi_active = self
+            .bridge
+            .cpu()
+            .architectural_state()
+            .interrupt_lines
+            .nmi_level;
+        self.bridge
+            .set_interrupt_lines(self.vdp.irq_line_asserted(), nmi_active);
+    }
+
+    /// Core-level status acknowledge used by the device regression tests.
+    /// Production $BE/$BF decoding and bus authorization remain outside this method.
+    #[cfg(test)]
+    fn read_vdp_status_and_refresh_int(&mut self) -> sun_sms_vdp::VdpStatusRead {
+        let status = self.vdp.read_status_port();
+        self.refresh_vdp_interrupt_line();
+        status
     }
 }
 
@@ -297,8 +427,8 @@ impl fmt::Display for SmsVdpBoundaryRunError {
 impl std::error::Error for SmsVdpBoundaryRunError {}
 
 impl SmsMachine {
-    /// Run the serial CPU/PSG path up to one externally scheduled VDP line
-    /// boundary, then dispatch that VDP event at the exact CHRONOS coordinate.
+    /// Run the serial CPU/PSG path up to one CHRONOS-owned VDP line boundary,
+    /// supplied manually or generated by the enabled software raster driver.
     ///
     /// CPU bus micro-operations and PSG input clocks advance only through
     /// CHRONOS grants. The VDP line transition is committed only after CHRONOS
@@ -434,7 +564,7 @@ mod tests {
         );
         let vdp = SmsVdp::new(SmsVdpInitialState {
             part_number: sun_sms_vdp::VdpPartNumber::Sms3155124,
-            registers: [0x10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            registers: [0x10, 0x20, 0, 0, 0, 0, 0, 0, 0, 0, 1],
             vram: Box::new([0; VRAM_BYTES]),
             cram: [0; CRAM_BYTES],
             address: 0,
@@ -471,6 +601,59 @@ mod tests {
 
     fn cursor() -> SmsVdpRasterCursor {
         SmsVdpRasterCursor::new(identity(), VdpRegion::Ntsc, DisplayHeight::Lines192, 0, 0).unwrap()
+    }
+
+    fn software_modeled_machine_at(start: MachineTime) -> SmsMachine {
+        let mut authority = SmsMachineContextAuthority::new(9).unwrap();
+        let context = authority
+            .next_context(
+                ProfileIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+                DeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+                DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
+                    .unwrap(),
+            )
+            .unwrap();
+        let clock = ClockDomain::new(ClockRatio::new(1, 3).unwrap(), start);
+        let memory = SmsMemory::new(
+            Cartridge::new_linear(vec![0; 0x8000]).unwrap(),
+            MemoryControl::from_port_value(0xAB),
+            [0; SYSTEM_RAM_BYTES],
+        );
+        let vdp = SmsVdp::new(SmsVdpInitialState {
+            part_number: sun_sms_vdp::VdpPartNumber::Sms3155124,
+            registers: [0x10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            vram: Box::new([0; VRAM_BYTES]),
+            cram: [0; CRAM_BYTES],
+            address: 0,
+            code: 0,
+            read_buffer: 0,
+            control_pending: false,
+            first_control_byte: 0,
+            frame_interrupt_pending: false,
+            line_interrupt_pending: false,
+            sprite_overflow: false,
+            sprite_collision: false,
+            line_counter: 0,
+        })
+        .unwrap();
+        let psg = SmsPsg::new(SmsPsgSnapshotV1 {
+            tone_periods: [1; 3],
+            attenuation: [15; 4],
+            noise_control: 0,
+            latched_register: 0,
+            input_divider_phase: 0,
+            tone_counters: [1; 3],
+            tone_outputs: [false; 3],
+            noise_counter: 1,
+            noise_counter_output: false,
+            lfsr: 0x8000,
+            noise_clock_model: NoiseClockModel::SmsPowerCounterObservation,
+            tone_counter_write_policy: ToneCounterWritePolicy::PreserveCurrentCounter,
+            noise_divider_write_policy: NoiseDividerWritePolicy::PreserveCurrentPhase,
+            tone2_noise_clock_policy: Tone2NoiseClockPolicy::BlockUnresolved,
+        })
+        .unwrap();
+        SmsMachine::new(context, clock, Z80Registers::default(), memory, vdp, psg)
     }
 
     fn plan(boundary: SmsVdpLineBoundary) -> sun_chronos_coordinator::AdvancePlan {
@@ -828,6 +1011,214 @@ mod tests {
         ));
         assert_eq!(machine.current_time(), boundary.at());
     }
+    #[test]
+    fn vdp_hirq_and_vblank_drive_and_release_the_z80_int_level() {
+        let mut machine = machine();
+
+        let first = machine.vdp.on_scanline_boundary(0, DisplayHeight::Lines192);
+        assert!(first.line_interrupt_raised);
+        machine.refresh_vdp_interrupt_line();
+        assert!(
+            machine
+                .bridge()
+                .cpu()
+                .architectural_state()
+                .interrupt_lines
+                .int_level
+        );
+
+        let status = machine.read_vdp_status_and_refresh_int();
+        assert_eq!(status.value & 0x80, 0);
+        assert!(
+            !machine
+                .bridge()
+                .cpu()
+                .architectural_state()
+                .interrupt_lines
+                .int_level
+        );
+
+        let second = machine.vdp.on_scanline_boundary(1, DisplayHeight::Lines192);
+        assert!(!second.line_interrupt_raised);
+        machine.refresh_vdp_interrupt_line();
+        assert!(
+            !machine
+                .bridge()
+                .cpu()
+                .architectural_state()
+                .interrupt_lines
+                .int_level
+        );
+
+        let third = machine.vdp.on_scanline_boundary(2, DisplayHeight::Lines192);
+        assert!(
+            third.line_interrupt_raised,
+            "R#10=1 reloads and raises on the next zero"
+        );
+        machine.refresh_vdp_interrupt_line();
+        assert!(
+            machine
+                .bridge()
+                .cpu()
+                .architectural_state()
+                .interrupt_lines
+                .int_level
+        );
+
+        let vblank = machine
+            .vdp
+            .on_scanline_boundary(193, DisplayHeight::Lines192);
+        assert!(vblank.frame_interrupt_raised);
+        machine.refresh_vdp_interrupt_line();
+        assert!(
+            machine
+                .bridge()
+                .cpu()
+                .architectural_state()
+                .interrupt_lines
+                .int_level
+        );
+
+        let _ = machine.read_vdp_status_and_refresh_int();
+        assert!(
+            !machine
+                .bridge()
+                .cpu()
+                .architectural_state()
+                .interrupt_lines
+                .int_level
+        );
+        let after_ack = machine
+            .vdp
+            .on_scanline_boundary(194, DisplayHeight::Lines192);
+        assert!(!after_ack.frame_interrupt_raised);
+        machine.refresh_vdp_interrupt_line();
+        assert!(
+            !machine
+                .bridge()
+                .cpu()
+                .architectural_state()
+                .interrupt_lines
+                .int_level
+        );
+    }
+
+    #[test]
+    fn software_raster_driver_publishes_the_next_line_to_chronos() {
+        let mut authority = SmsMachineContextAuthority::new(9).unwrap();
+        let context = authority
+            .next_context(
+                ProfileIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+                DeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+                DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
+                    .unwrap(),
+            )
+            .unwrap();
+        let clock = ClockDomain::new(ClockRatio::new(1, 3).unwrap(), MachineTime::ZERO);
+        let memory = SmsMemory::new(
+            Cartridge::new_linear(vec![0; 0x4000]).unwrap(),
+            MemoryControl::from_port_value(0xAB),
+            [0; SYSTEM_RAM_BYTES],
+        );
+        let vdp = SmsVdp::new(SmsVdpInitialState {
+            part_number: sun_sms_vdp::VdpPartNumber::Sms3155124,
+            registers: [0x10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            vram: Box::new([0; VRAM_BYTES]),
+            cram: [0; CRAM_BYTES],
+            address: 0,
+            code: 0,
+            read_buffer: 0,
+            control_pending: false,
+            first_control_byte: 0,
+            frame_interrupt_pending: false,
+            line_interrupt_pending: false,
+            sprite_overflow: false,
+            sprite_collision: false,
+            line_counter: 0,
+        })
+        .unwrap();
+        let psg = SmsPsg::new(SmsPsgSnapshotV1 {
+            tone_periods: [1; 3],
+            attenuation: [15; 4],
+            noise_control: 0,
+            latched_register: 0,
+            input_divider_phase: 0,
+            tone_counters: [1; 3],
+            tone_outputs: [false; 3],
+            noise_counter: 1,
+            noise_counter_output: false,
+            lfsr: 0x8000,
+            noise_clock_model: NoiseClockModel::SmsPowerCounterObservation,
+            tone_counter_write_policy: ToneCounterWritePolicy::PreserveCurrentCounter,
+            noise_divider_write_policy: NoiseDividerWritePolicy::PreserveCurrentPhase,
+            tone2_noise_clock_policy: Tone2NoiseClockPolicy::BlockUnresolved,
+        })
+        .unwrap();
+        let mut machine =
+            SmsMachine::new(context, clock, Z80Registers::default(), memory, vdp, psg);
+        let cursor =
+            SmsVdpRasterCursor::new(identity(), VdpRegion::Ntsc, DisplayHeight::Lines192, 0, 0)
+                .unwrap();
+        machine.configure_vdp_raster(cursor).unwrap();
+        machine.enable_software_modeled_raster().unwrap();
+
+        let first = machine.next_software_modeled_line_boundary().unwrap();
+        assert_eq!(first.position(), (0, 0));
+        assert_eq!(first.at(), MachineTime::ZERO);
+        let plan = plan_advance(
+            MachineTime::ZERO,
+            first.at(),
+            AdvanceConstraints::new(first.at()).with_external_boundary(OwnedBoundary {
+                identity: first.identity(),
+                at: first.at(),
+            }),
+        )
+        .unwrap();
+        machine.dispatch_vdp_line_boundary(first, plan).unwrap();
+
+        let second = machine.next_software_modeled_line_boundary().unwrap();
+        assert_eq!(second.position(), (0, 1));
+        assert_eq!(second.at(), MachineTime::from_ticks(684));
+    }
+
+    #[test]
+    fn software_raster_overflow_preserves_device_and_timeline_state_and_original_error() {
+        let start = MachineTime::from_ticks(u128::MAX - 683);
+        let mut machine = software_modeled_machine_at(start);
+        machine.configure_vdp_raster(cursor()).unwrap();
+        machine.enable_software_modeled_raster().unwrap();
+        let boundary = machine.next_software_modeled_line_boundary().unwrap();
+        let plan = plan_advance(
+            start,
+            start,
+            AdvanceConstraints::new(start).with_external_boundary(OwnedBoundary {
+                identity: boundary.identity(),
+                at: start,
+            }),
+        )
+        .unwrap();
+
+        let vdp_before = machine.vdp().snapshot();
+        let cpu_before = machine.bridge().cpu().snapshot();
+        let psg_before = machine.psg().snapshot();
+        let cursor_before = machine.vdp_raster_cursor();
+        let time_before = machine.current_time();
+
+        assert_eq!(
+            machine.dispatch_vdp_line_boundary(boundary, plan),
+            Err(VdpRasterDispatchError::SoftwareRasterTimeOverflow)
+        );
+        assert_eq!(machine.vdp().snapshot(), vdp_before);
+        assert_eq!(machine.bridge().cpu().snapshot(), cpu_before);
+        assert_eq!(machine.psg().snapshot(), psg_before);
+        assert_eq!(machine.vdp_raster_cursor(), cursor_before);
+        assert_eq!(machine.current_time(), time_before);
+        assert_eq!(
+            machine.next_software_modeled_line_boundary().unwrap(),
+            boundary
+        );
+    }
+
     #[test]
     fn successive_raster_boundaries_require_strictly_increasing_machine_time() {
         let mut machine = machine();

@@ -30,8 +30,11 @@ pub const SMS1_NTSC_TSTATES_PER_LINE: u128 = 228;
 pub const SMS1_NTSC_PIXELS_PER_LINE: u128 = 342;
 pub const SMS1_NTSC_TICKS_PER_LINE: u128 = 684;
 pub const SMS1_NTSC_LINES_PER_FRAME: u128 = 262;
+pub const SMS1_PAL_LINES_PER_FRAME: u128 = 313;
 pub const SMS1_NTSC_TSTATES_PER_FRAME: u64 = 59_736;
+pub const SMS1_PAL_TSTATES_PER_FRAME: u64 = 71_364;
 pub const SMS1_NTSC_TICKS_PER_FRAME: u128 = 179_208;
+pub const SMS1_PAL_TICKS_PER_FRAME: u128 = 214_092;
 
 use crate::{SmsRuntime, SmsRuntimeMedia};
 
@@ -99,6 +102,7 @@ pub enum SmsRuntimeSessionError {
     Vdp(VdpError),
     Psg(PsgError),
     Raster(VdpRasterDispatchError),
+    SoftwareRaster(crate::SmsRuntimeSoftwareFrameError),
     Clock(ClockError),
     Context(sun_sms_machine::ContextError),
     UnsupportedSoftwareProfile(&'static str),
@@ -121,6 +125,7 @@ impl std::error::Error for SmsRuntimeSessionError {
             Self::Vdp(error) => Some(error),
             Self::Psg(error) => Some(error),
             Self::Raster(error) => Some(error),
+            Self::SoftwareRaster(error) => Some(error),
             Self::Clock(error) => Some(error),
             Self::Context(error) => Some(error),
             Self::FirmwareMapping(error) => Some(error),
@@ -175,8 +180,9 @@ impl SmsRuntime {
     ///
     /// The profile is explicit and must be exactly SMS1_NTSC_JAPAN. The owner ID
     /// is supplied by the session owner and must be unique for the active runtime
-    /// lineage. All compatibility reset values are deterministic software-model
-    /// choices; they are not claims about universal physical power-on state.
+    /// lineage. This constructor enables the admitted NTSC software raster schedule.
+    /// Compatibility reset values remain software-model choices, not universal
+    /// physical power-on state claims.
     pub fn from_media_for_profile(
         media: SmsRuntimeMedia,
         profile: SmsSoftwareProfile,
@@ -366,7 +372,12 @@ impl SmsRuntime {
             vdp,
             psg,
         );
-        Self::new(machine, raster_cursor).map_err(SmsRuntimeSessionError::Raster)
+        let mut runtime =
+            Self::new(machine, raster_cursor).map_err(SmsRuntimeSessionError::Raster)?;
+        runtime
+            .enable_software_modeled_raster()
+            .map_err(SmsRuntimeSessionError::SoftwareRaster)?;
+        Ok(runtime)
     }
 
     /// Consume loaded media and compose memory, machine and runtime from explicit state.
@@ -378,8 +389,9 @@ impl SmsRuntime {
     ///
     /// A successful result means only that the supplied components were
     /// structurally composable. Production I/O reads/writes, mapper-register
-    /// writes, unresolved PSG modes and autonomous raster timing retain their
-    /// existing machine-level gates. A caller must not treat this constructor as
+    /// writes and unresolved PSG modes retain their existing machine-level gates.
+    /// This explicit-state constructor leaves autonomous raster disabled until the
+    /// caller opts into the admitted software-modeled schedule. Composition is not
     /// evidence that a ROM has booted or that gameplay is available.
     pub fn from_media_with_explicit_state(
         media: SmsRuntimeMedia,
