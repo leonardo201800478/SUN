@@ -7,7 +7,8 @@
 
 #![forbid(unsafe_code)]
 
-use sun_host_wgpu::{Rgba8Frame, VideoOutputError, WgpuVideoOutput};
+use sun_host_wgpu::{VideoOutputError, WgpuVideoOutput};
+pub use sun_host_wgpu::Rgba8Frame;
 use sun_sms_runtime::SmsRuntimeFrame;
 
 /// SMS Mode 4 visible frame width before optional left-column cropping.
@@ -89,10 +90,9 @@ pub fn pack_sms_frame_rgba8_into<'a>(
     output.clear();
     output.resize(byte_len, 0);
 
-    let source_x_start = usize::from(crop_left_column) * 8;
     let mut destination_offset = 0;
     for scanline in scanlines {
-        for pixel in &scanline.pixels[source_x_start..] {
+        for pixel in sms_presentation_pixels(&scanline.pixels, crop_left_column) {
             write_rgba8_pixel(
                 &mut output[destination_offset..destination_offset + 4],
                 pixel.red,
@@ -197,7 +197,9 @@ impl SmsWgpuPresenter {
             &mut self.rgba_scratch,
         )
         .map_err(SmsWgpuPresenterError::Pack)?;
-        upload_packed_frame(&mut self.output, packed)
+        let rgba = Rgba8Frame::new(packed.width(), packed.height(), packed.pixels())
+            .map_err(SmsWgpuPresenterError::VideoOutput)?;
+        upload_rgba8_to_output(&mut self.output, rgba)
     }
 
     /// Uploads an already packed frame, allowing pack and transport to be timed separately.
@@ -205,7 +207,17 @@ impl SmsWgpuPresenter {
         &mut self,
         frame: SmsRgba8Frame<'_>,
     ) -> Result<SmsWgpuPresenterReport, SmsWgpuPresenterError> {
-        upload_packed_frame(&mut self.output, frame)
+        let rgba = Rgba8Frame::new(frame.width(), frame.height(), frame.pixels())
+            .map_err(SmsWgpuPresenterError::VideoOutput)?;
+        upload_rgba8_to_output(&mut self.output, rgba)
+    }
+
+    /// Uploads a caller-provided RGBA8 frame without SMS-specific conversion.
+    pub fn upload_rgba8(
+        &mut self,
+        frame: Rgba8Frame<'_>,
+    ) -> Result<SmsWgpuPresenterReport, SmsWgpuPresenterError> {
+        upload_rgba8_to_output(&mut self.output, frame)
     }
 
     /// Current WGPU texture, if a frame has been uploaded.
@@ -229,25 +241,58 @@ impl SmsWgpuPresenter {
     }
 }
 
-fn upload_packed_frame(
+fn upload_rgba8_to_output(
     output: &mut WgpuVideoOutput,
-    frame: SmsRgba8Frame<'_>,
+    frame: Rgba8Frame<'_>,
 ) -> Result<SmsWgpuPresenterReport, SmsWgpuPresenterError> {
-    let rgba = Rgba8Frame::new(frame.width(), frame.height(), frame.pixels())
-        .map_err(SmsWgpuPresenterError::VideoOutput)?;
+    let width = frame.width;
+    let height = frame.height;
+    let uploaded_bytes = (width as usize)
+        .checked_mul(height as usize)
+        .and_then(|pixels| pixels.checked_mul(4))
+        .ok_or(SmsWgpuPresenterError::VideoOutput(VideoOutputError::InvalidExtent))?;
     output
-        .upload_rgba8(rgba)
+        .upload_rgba8(frame)
         .map_err(SmsWgpuPresenterError::VideoOutput)?;
     Ok(SmsWgpuPresenterReport {
-        width: frame.width(),
-        height: frame.height(),
-        uploaded_bytes: frame.byte_len(),
+        width,
+        height,
+        uploaded_bytes,
     })
+}
+
+fn sms_presentation_pixels<T>(
+    pixels: &[T; SMS_FRAME_WIDTH],
+    crop_left_column: bool,
+) -> &[T] {
+    if crop_left_column {
+        &pixels[8..]
+    } else {
+        pixels
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::write_rgba8_pixel;
+    use super::{sms_presentation_pixels, write_rgba8_pixel, SMS_FRAME_WIDTH};
+
+    #[test]
+    fn crop_left_column_changes_only_the_presentation_slice() {
+        let pixels = core::array::from_fn::<_, SMS_FRAME_WIDTH, _>(|index| index);
+
+        let full = sms_presentation_pixels(&pixels, false);
+        let cropped = sms_presentation_pixels(&pixels, true);
+
+        assert_eq!(full.len(), SMS_FRAME_WIDTH);
+        assert_eq!(full[0], 0);
+        assert_eq!(full.as_ptr(), pixels.as_ptr());
+        assert_eq!(cropped.len(), SMS_FRAME_WIDTH - 8);
+        assert_eq!(cropped[0], 8);
+        assert_eq!(cropped[SMS_FRAME_WIDTH - 9], 255);
+        assert_eq!(cropped.as_ptr(), pixels[8..].as_ptr());
+        assert_eq!(pixels[0], 0);
+        assert_eq!(pixels[8], 8);
+    }
 
     #[test]
     fn rgb8_channels_are_copied_and_alpha_is_opaque() {
