@@ -7,14 +7,14 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum N02PsgWrite {
     Tone0VolumeLatch,
-    Tone0VolumeData { attenuation: u8 },
+    Tone0VolumeData,
 }
 
 impl N02PsgWrite {
     pub(crate) const fn operation_id(self) -> &'static str {
         match self {
             Self::Tone0VolumeLatch => "sms1.psg.n02.tone0-volume-latch",
-            Self::Tone0VolumeData { .. } => "sms1.psg.n02.tone0-volume-data",
+            Self::Tone0VolumeData => "sms1.psg.n02.tone0-volume-data",
         }
     }
 }
@@ -31,9 +31,7 @@ pub(crate) const fn decode_n02_psg_write(port: u16, data: u8) -> Option<N02PsgWr
 
     match data {
         0x9F => Some(N02PsgWrite::Tone0VolumeLatch),
-        0x00 | 0x05 | 0x0A => Some(N02PsgWrite::Tone0VolumeData {
-            attenuation: data,
-        }),
+        0x00 | 0x05 | 0x0A => Some(N02PsgWrite::Tone0VolumeData),
         _ => None,
     }
 }
@@ -48,7 +46,7 @@ mod tests {
             assert_eq!(decode_n02_psg_write(port, 0x9F), Some(N02PsgWrite::Tone0VolumeLatch));
             assert_eq!(
                 decode_n02_psg_write(port, 0x05),
-                Some(N02PsgWrite::Tone0VolumeData { attenuation: 0x05 })
+                Some(N02PsgWrite::Tone0VolumeData)
             );
         }
 
@@ -67,7 +65,7 @@ mod tests {
                 let expected = match data {
                     0x9F => Some(N02PsgWrite::Tone0VolumeLatch),
                     0x00 | 0x05 | 0x0A => {
-                        Some(N02PsgWrite::Tone0VolumeData { attenuation: data })
+                        Some(N02PsgWrite::Tone0VolumeData)
                     }
                     _ => None,
                 };
@@ -83,7 +81,7 @@ mod tests {
             "sms1.psg.n02.tone0-volume-latch"
         );
         assert_eq!(
-            N02PsgWrite::Tone0VolumeData { attenuation: 5 }.operation_id(),
+            N02PsgWrite::Tone0VolumeData.operation_id(),
             "sms1.psg.n02.tone0-volume-data"
         );
     }
