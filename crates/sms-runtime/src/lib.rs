@@ -33,7 +33,7 @@ use sun_sms_machine::{
 pub use sun_sms_machine::{SmsPsgCaptureRunError, SmsPsgCaptureRunReport, SmsPsgCaptureSample};
 pub use sun_sms_vdp::SpriteLimitMode;
 use sun_sms_vdp::{
-    VDP_MODE4_STATIC_FRAME_LINES, VdpRenderError, VdpRgbScanline, VdpRgbStaticFrame,
+    VDP_MODE4_STATIC_FRAME_LINES, VdpRegion, VdpRenderError, VdpRgbScanline, VdpRgbStaticFrame,
     sms1_cram_palette_to_rgb,
 };
 use sun_z80_core::Z80Action;
@@ -78,6 +78,8 @@ impl std::error::Error for SmsRuntimeLineError {}
 pub struct SmsRuntime {
     machine: SmsMachine,
     sprite_limit_mode: SpriteLimitMode,
+    frame_assembler: Option<SmsRuntimeFrameAssembler>,
+    pending_completed_frame: Option<SmsRuntimeFrame>,
 }
 
 impl SmsRuntime {
@@ -93,6 +95,8 @@ impl SmsRuntime {
         Ok(Self {
             machine,
             sprite_limit_mode: SpriteLimitMode::HardwareLimit,
+            frame_assembler: None,
+            pending_completed_frame: None,
         })
     }
 
@@ -1448,6 +1452,39 @@ pub enum SmsRuntimeFrameStepError {
     Assembly(SmsRuntimeFrameAssemblyError),
 }
 
+/// Outcome of advancing one complete software-modeled NTSC/PAL raster frame.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SmsRuntimeSoftwareFrameOutcome {
+    FrameComplete {
+        frame: SmsRuntimeFrame,
+    },
+    StoppedBeforeBoundary {
+        boundary: SmsVdpBoundaryRunOutcome,
+        frame_index: u64,
+        scanline_index: u16,
+        collected_scanlines: usize,
+    },
+}
+
+/// Errors from the autonomous software-modeled raster path.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SmsRuntimeSoftwareFrameError {
+    Raster(VdpRasterDispatchError),
+    Boundary(SmsVdpBoundaryRunError),
+    Assembly(SmsRuntimeFrameAssemblyError),
+    Line(SmsRuntimeLineError),
+    SoftwareRasterNotEnabled,
+    FrameNotCompleted,
+}
+
+impl core::fmt::Display for SmsRuntimeSoftwareFrameError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+
+impl std::error::Error for SmsRuntimeSoftwareFrameError {}
+
 impl core::fmt::Display for SmsRuntimeFrameStepError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, "{self:?}")
@@ -1457,6 +1494,145 @@ impl core::fmt::Display for SmsRuntimeFrameStepError {
 impl std::error::Error for SmsRuntimeFrameStepError {}
 
 impl SmsRuntime {
+    /// Enable the autonomous integer raster source for the already selected SMS1 cursor.
+    ///
+    /// The cursor's explicit region selects NTSC (262) or PAL (313) lines. The
+    /// machine publishes each next boundary to CHRONOS; callers no longer need
+    /// to construct or pass line timestamps manually.
+    pub fn enable_software_modeled_raster(
+        &mut self,
+    ) -> Result<(), SmsRuntimeSoftwareFrameError> {
+        self.machine
+            .enable_software_modeled_raster()
+            .map_err(SmsRuntimeSoftwareFrameError::Raster)?;
+        let first_boundary = self
+            .machine
+            .next_software_modeled_line_boundary()
+            .map_err(SmsRuntimeSoftwareFrameError::Raster)?;
+        let assembler = SmsRuntimeFrameAssembler::new(first_boundary)
+            .map_err(SmsRuntimeSoftwareFrameError::Assembly)?;
+        self.frame_assembler = Some(assembler);
+        self.pending_completed_frame = None;
+        Ok(())
+    }
+
+    /// Run one complete software-modeled raster frame under CHRONOS.
+    ///
+    /// Active lines 0..191 are rendered and assembled; the remaining NTSC/PAL
+    /// lines are dispatched without rendering. A stop before a boundary keeps
+    /// the cursor, timestamp and partial frame intact so the same call can resume.
+    /// This is a software compatibility schedule, not physical H-counter or
+    /// sub-scanline pixel timing.
+    pub fn run_software_modeled_frame<F>(
+        &mut self,
+        latched_vertical_scroll: u8,
+        wait_sample_provider: F,
+    ) -> Result<SmsRuntimeSoftwareFrameOutcome, SmsRuntimeSoftwareFrameError>
+    where
+        F: FnMut(Z80Action) -> Option<WaitSampleInput>,
+    {
+        const MAX_TSTATES_PER_LINE: u64 = 229;
+        let mut wait_sample_provider = wait_sample_provider;
+        let mut assembler = self
+            .frame_assembler
+            .as_mut()
+            .ok_or(SmsRuntimeSoftwareFrameError::SoftwareRasterNotEnabled)?;
+
+        let start_cursor = self
+            .machine
+            .vdp_raster_cursor()
+            .ok_or(SmsRuntimeSoftwareFrameError::Raster(
+                VdpRasterDispatchError::NotConfigured,
+            ))?;
+        let target_frame = start_cursor.next_position().0;
+        let frame_lines = match start_cursor.region() {
+            VdpRegion::Ntsc => 262,
+            VdpRegion::Pal => 313,
+        };
+
+        loop {
+            let cursor = self
+                .machine
+                .vdp_raster_cursor()
+                .ok_or(SmsRuntimeSoftwareFrameError::Raster(
+                    VdpRasterDispatchError::NotConfigured,
+                ))?;
+            let (frame_index, scanline_index) = cursor.next_position();
+            if frame_index != target_frame {
+                break;
+            }
+
+            let boundary = self
+                .machine
+                .next_software_modeled_line_boundary()
+                .map_err(SmsRuntimeSoftwareFrameError::Raster)?;
+            let outcome = self
+                .machine
+                .run_until_vdp_line_boundary(
+                    boundary,
+                    boundary.at(),
+                    MAX_TSTATES_PER_LINE,
+                    &mut wait_sample_provider,
+                )
+                .map_err(SmsRuntimeSoftwareFrameError::Boundary)?;
+
+            match outcome {
+                stopped @ SmsVdpBoundaryRunOutcome::StoppedBeforeBoundary { .. } => {
+                    return Ok(SmsRuntimeSoftwareFrameOutcome::StoppedBeforeBoundary {
+                        boundary: stopped,
+                        frame_index,
+                        scanline_index,
+                        collected_scanlines: assembler.collected_scanlines(),
+                    });
+                }
+                dispatched @ SmsVdpBoundaryRunOutcome::Dispatched { .. } => {
+                    if scanline_index < VDP_MODE4_STATIC_FRAME_LINES as u16 {
+                        let display_height = cursor.display_height();
+                        let scanline = match self.render_mode4_rgb8_scanline(
+                            scanline_index,
+                            display_height,
+                            latched_vertical_scroll,
+                            self.sprite_limit_mode,
+                        ) {
+                            Ok(scanline) => scanline,
+                            Err(error) => {
+                                assembler.poison_after_dispatch_failure();
+                                return Err(SmsRuntimeSoftwareFrameError::Line(
+                                    SmsRuntimeLineError::RenderAfterDispatch {
+                                        boundary: Box::new(dispatched),
+                                        error,
+                                    },
+                                ));
+                            }
+                        };
+                        if let Some(frame) = assembler
+                            .accept_dispatched_line(boundary, scanline)
+                            .map_err(SmsRuntimeSoftwareFrameError::Assembly)?
+                        {
+                            self.pending_completed_frame = Some(frame);
+                        }
+                    }
+                }
+            }
+
+            let next = self
+                .machine
+                .vdp_raster_cursor()
+                .ok_or(SmsRuntimeSoftwareFrameError::Raster(
+                    VdpRasterDispatchError::NotConfigured,
+                ))?;
+            if next.next_position().0 != target_frame {
+                break;
+            }
+        }
+
+        let _ = frame_lines;
+        self.pending_completed_frame
+            .take()
+            .map(|frame| SmsRuntimeSoftwareFrameOutcome::FrameComplete { frame })
+            .ok_or(SmsRuntimeSoftwareFrameError::FrameNotCompleted)
+    }
+
     /// Advance to one supplied CHRONOS boundary, render its active scanline,
     /// and feed that line into the incremental frame assembler.
     ///
