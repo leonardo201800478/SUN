@@ -185,6 +185,9 @@ impl Z80ChronosBridge {
             if current != pending.at || action != pending.action {
                 return Err(BridgeError::StaleGrant);
             }
+            // Match the pending-endpoint grant path, including validation of
+            // every constraint against the already-reached coordinate.
+            plan_advance(current, current, constraints).map_err(|_| BridgeError::Plan)?;
             return Ok(0);
         }
 
