@@ -4,15 +4,13 @@
 //!
 //! This increment owns immutable machine identity and composes the existing
 //! CHRONOS/Z80 bridge, memory, VDP, and PSG state cores. Its stepping API covers
-//! M1 opcode fetches, memory reads, CPU-local internal T-states, enabled system-RAM
-//! writes, and the bounded N02 I/O-write bridge. Production N02 admission remains
-//! fail-closed while its registry is empty; mapper/cartridge writes and all I/O
-//! reads remain blocked. CHRONOS-owned VDP line-boundary dispatch, the software-
-//! modeled SMS1 raster driver, VDP-to-Z80 INT level propagation, and the partial
-//! PSG input-clock path are integrated. Raster cadence and the newly admitted
-//! mapper/VDP I/O operations are software compatibility models, not physical
-//! timing or silicon evidence. Unsupported mapper controls and VDP status reads
-//! remain fail-closed.
+//! M1 opcode fetches, memory reads/writes, CPU-local internal T-states, and
+//! operation-scoped software compatibility I/O. CHRONOS-owned VDP line-boundary
+//! dispatch, the software-modeled SMS1 raster driver, VDP-to-Z80 INT propagation,
+//! and the partial PSG input-clock path are integrated. Raster cadence, Standard
+//! Sega mapper writes, and canonical VDP ports are software compatibility models,
+//! not physical timing or silicon evidence. Unsupported mapper controls and VDP
+//! status reads remain fail-closed.
 
 mod io_decode;
 mod software_profile;
@@ -371,7 +369,7 @@ impl SmsMachine {
             SMS1_NTSC_JAPAN.revision(),
             SMS1_NTSC_JAPAN.contract_revision(),
         );
-        self.context.profile == expected_profile.unwrap()
+        expected_profile == Some(self.context.profile)
             && self.context.device_model.contract_identity() == expected_model
             && self.context.hardware.revision() == sun_device_contracts::DeviceRevision::Unknown
             && self.context.sms_hardware_profile.is_none()
