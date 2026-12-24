@@ -359,7 +359,11 @@ fn empty_capture_sample() -> SmsPsgCaptureSample {
 fn run_machine_batch(runtime: &mut SmsRuntime, tstates: u64) -> u64 {
     let target = MachineTime::from_ticks(runtime.current_time().ticks() + u128::from(tstates));
     let report = runtime
-        .run_sms_until(AdvanceConstraints::new(target), tstates, synthetic_wait_sample)
+        .run_sms_until(
+            AdvanceConstraints::new(target),
+            tstates,
+            synthetic_wait_sample,
+        )
         .expect("serial SMS machine advance must complete");
     assert_eq!(report.tstates_completed, tstates);
     report.tstates_completed
@@ -389,7 +393,12 @@ fn run_capture_batch(
 ) -> (u64, usize) {
     let target = MachineTime::from_ticks(runtime.current_time().ticks() + u128::from(tstates));
     let report = runtime
-        .run_sms_until_with_psg_capture(AdvanceConstraints::new(target), tstates, capture, synthetic_wait_sample)
+        .run_sms_until_with_psg_capture(
+            AdvanceConstraints::new(target),
+            tstates,
+            capture,
+            synthetic_wait_sample,
+        )
         .expect("PSG capture must complete without backpressure");
     assert_eq!(report.run.tstates_completed, tstates);
     (report.run.tstates_completed, report.samples_written)
