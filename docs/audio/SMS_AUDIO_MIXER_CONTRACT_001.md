@@ -47,7 +47,7 @@ CHRONOS / SMS machine time
 
 Responsibilities:
 
-1. **Chip cores:** own only their digital hardware state and advance from machine-supplied clocks. They do not know CPAL, host sample rate, mixer gain or master volume.
+1. **Chip cores:** own only their digital hardware state and advance from machine-supplied clocks. They do not know the host audio API, host sample rate, mixer gain or master volume.
 2. **Output adapters:** convert chip-specific digital/output state into a documented source representation. Electrical polarity, DAC transfer and source scale must not be guessed.
 3. **Time alignment:** map both sources to one deterministic virtual timeline. Blocks with different origins, durations or timestamps must never be silently added by array index.
 4. **Mixer:** own routing, fixed per-profile source gains, summation and explicit headroom policy. It is the only PSG/FM composition point.
@@ -168,7 +168,7 @@ No code changes to V1 are proposed. These findings are static source observation
 | Chunk invariance | Same virtual interval partitioned into different chunks | Identical PCM sequence |
 | Headroom | Worst supported concurrent source levels | No routine saturation at mixer/output boundary |
 | Determinism | Repeat same ROM/profile/input trace | Identical digital states and PCM |
-| Host isolation | Different CPAL buffer sizes/device rates | Identical virtual hardware state and source trace |
+| Host isolation | Different WASAPI buffer periods/device rates | Identical virtual hardware state and source trace |
 
 Minimum numerical metrics: per-source and post-mix peak, RMS, crest factor, DC mean, clipping/saturation count, resampler phase, underruns/overruns and CPU cost. Loudness measurements may supplement these metrics but do not replace peak and deterministic PCM checks.
 
