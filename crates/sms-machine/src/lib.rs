@@ -7,10 +7,12 @@
 //! limited to M1 opcode fetches, memory reads, CPU-local internal T-states,
 //! and enabled system-RAM writes. Mapper/cartridge writes remain blocked. CHRONOS-owned VDP line-boundary
 //! dispatch and the partial PSG input-clock path are integrated. Production
-//! SMS I/O, autonomous raster timing, IRQ delivery, frame output and commercial
-//! gameplay claims remain blocked or deferred. Unit tests exercise
-//! the bounded six-write N02 OUT (C),r fixture with one-use tokens; it is
-//! compiled out of production builds.
+//! Production SMS I/O uses the bounded N02 decoder and existing
+//! authorization/commit bridge, but remains fail-closed while the production
+//! authorization registry has no accepted record. Unit tests inject fixture-only
+//! one-use tokens; those fixture capabilities are compiled out of production.
+//! Autonomous raster timing, IRQ delivery, frame output and gameplay claims
+//! remain blocked or deferred.
 
 mod io_decode;
 mod software_profile;
