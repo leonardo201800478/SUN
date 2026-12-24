@@ -1,9 +1,9 @@
 # SUN V2 — estado operacional (24/12/2026)
 
-**Main HEAD:** `dde5d8e4e945f4b05a846bb6bfe6b6f17fe4a724`
-**PRs abertas:** nenhuma.
-**Última integração:** PR #2051 — teste de integração do pipeline de frame SMS.
-**CI pós-merge:** [run #51476652625](https://github.com/leonardo201800478/SUN/actions/runs/51476652625) — SUCCESS no SHA `dde5d8e4e945f4b05a846bb6bfe6b6f17fe4a724`.
+**Baseline de produção após PR #2051:** `dde5d8e4e945f4b05a846bb6bfe6b6f17fe4a724`.
+**Checkpoint documental posterior:** PR #2052, MERGED por squash no SHA `4acdd12e7750876ca822d9e2301110c82eba6dfa`; CI pós-merge [run #51477722653](https://github.com/leonardo201800478/SUN/actions/runs/51477722653) = SUCCESS nesse SHA.
+**Última integração de produção registrada neste documento:** PR #2051 — teste de integração do pipeline de frame SMS.
+**Estado de PRs no checkpoint pós-PR #2051:** nenhuma PR aberta. Esta linha é histórica; confirme o estado atual diretamente no GitHub.
 
 ## 1. PR #2051 — integração do frame pipeline
 

@@ -1,4 +1,4 @@
-> **Estado operacional atualizado — 24/12/2026 (main HEAD: `dde5d8e4e945f4b05a846bb6bfe6b6f17fe4a724`):** PR #2051 integrada por squash; CI pós-merge #51476652625 = SUCCESS no SHA exato. Nenhuma PR está aberta. Consulte [OPERATIONAL_STATE_20261224.md](OPERATIONAL_STATE_20261224.md) para evidências, limites e próximas ações.
+> **Checkpoint operacional confirmado — 24/12/2026:** PR #2052 (reconciliação documental) integrada por squash no SHA `4acdd12e7750876ca822d9e2301110c82eba6dfa`; CI pós-merge #51477722653 = SUCCESS nesse SHA. Este é um checkpoint histórico, não uma afirmação de que o SHA continue sendo o HEAD atual. Antes de iniciar trabalho, confirme o HEAD e as PRs abertas no GitHub e consulte [OPERATIONAL_STATE_20261224.md](OPERATIONAL_STATE_20261224.md) e a issue [#1962](https://github.com/leonardo201800478/SUN/issues/1962).
 >
 > **PR #2051:** teste sintético de integração `SmsRuntime → CHRONOS → VDP raster dispatch → RGB8 → frame assembler`, cobrindo as 192 linhas ativas. Não altera código de produção, não define duração física de scanline, não cobre VBlank autônomo e não demonstra boot ou gameplay.
 >
