@@ -185,7 +185,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     *current = entries.clone();
                                 }
                                 let report = format_scan_report(&entries);
+                                let callback_generation = Arc::clone(&generation_source);
                                 let _ = weak_window.upgrade_in_event_loop(move |window| {
+                                    if callback_generation.load(Ordering::Relaxed) != generation {
+                                        return;
+                                    }
                                     let region = firmware_region_key(window.get_firmware_region().as_str());
                                     let console = firmware_console_key(window.get_firmware_console().as_str());
                                     let options = available_firmware_names(&entries, region, console);
@@ -207,7 +211,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     current.clear();
                                 }
                                 let message = format!("Falha ao percorrer o diretório: {error}");
+                                let callback_generation = Arc::clone(&generation_source);
                                 let _ = weak_window.upgrade_in_event_loop(move |window| {
+                                    if callback_generation.load(Ordering::Relaxed) != generation {
+                                        return;
+                                    }
                                     window.set_firmware_status(message.clone().into());
                                     set_firmware_option_model(&window, Vec::new(), None);
                                     window.set_status_text(message.into());
