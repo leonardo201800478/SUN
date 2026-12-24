@@ -411,6 +411,9 @@ impl MemoryControl {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BusRead {
     Driven(u8),
+    /// A selected but empty/unimplemented external slot does not drive the data bus.
+    OpenBus,
+    /// The access is outside the admitted mapping and must remain fail-closed.
     Unmapped,
 }
 
@@ -418,7 +421,7 @@ impl BusRead {
     pub const fn driven(self) -> Option<u8> {
         match self {
             Self::Driven(value) => Some(value),
-            Self::Unmapped => None,
+            Self::OpenBus | Self::Unmapped => None,
         }
     }
 }
@@ -588,15 +591,21 @@ impl SmsMemory {
 
     pub fn read(&self, address: u16) -> BusRead {
         if address <= CARTRIDGE_ADDRESS_END {
-            if self.memory_control.card_enabled() { return BusRead::Unmapped; }
+            if self.memory_control.card_enabled() { return BusRead::OpenBus; }
             if self.memory_control.cartridge_slot_selected() {
-                return self.cartridge.as_ref().and_then(|cart| cart.read(address)).map_or(BusRead::Unmapped, BusRead::Driven);
+                return match self.cartridge.as_ref() {
+                    Some(cart) => cart.read(address).map_or(BusRead::Unmapped, BusRead::Driven),
+                    None => BusRead::OpenBus,
+                };
             }
-            if self.memory_control.expansion_enabled() { return BusRead::Unmapped; }
+            if self.memory_control.expansion_enabled() { return BusRead::OpenBus; }
             if self.memory_control.bios_slot_selected() {
-                return self.bios.as_ref().and_then(|bios| bios.read(address)).map_or(BusRead::Unmapped, BusRead::Driven);
+                return match self.bios.as_ref() {
+                    Some(bios) => bios.read(address).map_or(BusRead::Unmapped, BusRead::Driven),
+                    None => BusRead::OpenBus,
+                };
             }
-            return BusRead::Unmapped;
+            return BusRead::OpenBus;
         }
         if !self.memory_control.system_ram_enabled() { return BusRead::Unmapped; }
         let index = usize::from(address) & (SYSTEM_RAM_BYTES - 1);
@@ -963,7 +972,7 @@ mod tests {
         let mut memory = SmsMemory::with_bios_and_cartridge(
             Some(bios), None, MemoryControl::from_port_value(0xAB), [0; SYSTEM_RAM_BYTES],
         );
-        assert_eq!(memory.read(0), BusRead::Unmapped);
+        assert_eq!(memory.read(0), BusRead::OpenBus);
         memory.write_memory_control_port(BIOS_POWER_ON_CONTROL);
         assert_eq!(memory.read(0), BusRead::Driven(0xB0));
     }
