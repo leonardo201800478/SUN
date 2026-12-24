@@ -110,6 +110,7 @@ pub enum MixError {
     TimelineMismatch,
     SampleCountMismatch,
     OutputLengthMismatch,
+    ScratchBufferTooSmall { required: usize, provided: usize },
     NonFiniteInput { source: Source, index: usize },
     NonFiniteOutput { index: usize },
 }
@@ -281,6 +282,124 @@ pub fn mix_aligned_mono_into(
         start_frame: reference.start_frame,
         sample_rate_hz: reference.sample_rate_hz,
         frames: output.len(),
+        psg_peak,
+        fm_peak,
+        mixed_peak,
+        mixed_rms,
+    })
+}
+
+/// Mixes aligned sources using caller-owned staging storage.
+///
+/// This variant performs the sample arithmetic once. It writes into
+/// `staging`, validates every result, and copies to `output` only after the
+/// entire block succeeds. A failed call may alter the staging prefix but
+/// leaves the externally visible output unchanged. The caller should reuse a
+/// preallocated staging buffer on the host audio path.
+pub fn mix_aligned_mono_into_with_scratch(
+    psg: Option<AudioBlock<'_>>,
+    fm: Option<AudioBlock<'_>>,
+    gains: MixGains,
+    staging: &mut [f32],
+    output: &mut [f32],
+) -> Result<MixReport, MixError> {
+    if !gains.psg.is_finite()
+        || !gains.fm.is_finite()
+        || !gains.master.is_finite()
+        || gains.psg < 0.0
+        || gains.fm < 0.0
+        || gains.master < 0.0
+    {
+        return Err(MixError::InvalidGain);
+    }
+
+    let reference = psg.or(fm).ok_or(MixError::NoSources)?;
+    if output.len() != reference.samples.len() {
+        return Err(MixError::OutputLengthMismatch);
+    }
+    if staging.len() < reference.samples.len() {
+        return Err(MixError::ScratchBufferTooSmall {
+            required: reference.samples.len(),
+            provided: staging.len(),
+        });
+    }
+
+    if let Some(other) = fm {
+        if other.start_frame != reference.start_frame
+            || other.sample_rate_hz != reference.sample_rate_hz
+        {
+            return Err(MixError::TimelineMismatch);
+        }
+        if other.samples.len() != reference.samples.len() {
+            return Err(MixError::SampleCountMismatch);
+        }
+    }
+    if let Some(source) = psg {
+        if source.start_frame != reference.start_frame
+            || source.sample_rate_hz != reference.sample_rate_hz
+        {
+            return Err(MixError::TimelineMismatch);
+        }
+        if source.samples.len() != reference.samples.len() {
+            return Err(MixError::SampleCountMismatch);
+        }
+    }
+
+    let mut psg_peak = 0.0_f32;
+    let mut fm_peak = 0.0_f32;
+    let mut mixed_peak = 0.0_f32;
+    let mut sum_squares = 0.0_f64;
+
+    for index in 0..reference.samples.len() {
+        let psg_sample = if let Some(source) = psg {
+            let sample = source.samples[index];
+            if !sample.is_finite() {
+                return Err(MixError::NonFiniteInput {
+                    source: Source::Psg,
+                    index,
+                });
+            }
+            psg_peak = psg_peak.max(sample.abs());
+            sample * gains.psg
+        } else {
+            0.0
+        };
+
+        let fm_sample = if let Some(source) = fm {
+            let sample = source.samples[index];
+            if !sample.is_finite() {
+                return Err(MixError::NonFiniteInput {
+                    source: Source::Fm,
+                    index,
+                });
+            }
+            fm_peak = fm_peak.max(sample.abs());
+            sample * gains.fm
+        } else {
+            0.0
+        };
+
+        let mixed = (psg_sample + fm_sample) * gains.master;
+        if !mixed.is_finite() {
+            return Err(MixError::NonFiniteOutput { index });
+        }
+        staging[index] = mixed;
+        mixed_peak = mixed_peak.max(mixed.abs());
+        sum_squares += f64::from(mixed) * f64::from(mixed);
+    }
+
+    output.copy_from_slice(&staging[..reference.samples.len()]);
+    let frames = reference.samples.len();
+    let mixed_rms = if frames == 0 {
+        0.0
+    } else {
+        (sum_squares / frames as f64).sqrt() as f32
+    };
+
+    Ok(MixReport {
+        start_frame: reference.start_frame,
+        sample_rate_hz: reference.sample_rate_hz,
+        frames,
         psg_peak,
         fm_peak,
         mixed_peak,
