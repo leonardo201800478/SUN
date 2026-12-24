@@ -561,10 +561,7 @@ mod tests {
         SmsAudioSession::new(runtime, sink, config).unwrap()
     }
 
-    fn run(
-        session: &mut SmsAudioSession<FakeSink, 1, 1>,
-        tstates: u64,
-    ) -> SmsAudioSessionReport {
+    fn run(session: &mut SmsAudioSession<FakeSink, 1, 1>, tstates: u64) -> SmsAudioSessionReport {
         session
             .run_until(
                 AdvanceConstraints::new(MachineTime::from_ticks(10_000)),
