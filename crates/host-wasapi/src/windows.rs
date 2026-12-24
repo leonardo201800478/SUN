@@ -151,8 +151,8 @@ impl WasapiOutput {
         })
     }
 
-    pub fn info(&self) -> OutputInfo {
-        self.info
+    pub fn info(&self) -> Option<OutputInfo> {
+        Some(self.info)
     }
 
     pub fn status(&self) -> OutputStatus {
