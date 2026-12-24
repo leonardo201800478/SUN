@@ -2050,7 +2050,10 @@ mod tests {
             MemoryControl::from_port_value(0xAB),
             [0; SYSTEM_RAM_BYTES],
         );
-        let mut machine = synthetic_machine_with_memory(memory, Z80Registers::default());
+        let mut machine = synthetic_machine_with_memory(
+            memory,
+            Z80Registers { sp: 0xD000, ..Z80Registers::default() },
+        );
 
         let opcode = run_fixture_instruction(&mut machine);
 
