@@ -67,7 +67,7 @@ impl WasapiOutput {
             return Err(OutputError::InvalidConfig);
         }
 
-        let (mut producer, consumer) = RingBuffer::new(config.ring_capacity_frames);
+        let (producer, consumer) = RingBuffer::new(config.ring_capacity_frames);
         let (startup_tx, startup_rx) = sync_channel(1);
         let stop_requested = Arc::new(AtomicBool::new(false));
         let status = Arc::new(AtomicU8::new(OutputStatus::Starting as u8));
@@ -266,7 +266,12 @@ fn worker_main(
 }
 
 fn initialize_audio() -> Result<InitializedAudio, OutputError> {
-    initialize_mta().map_err(|error| OutputError::WorkerFailed(error.to_string()))?;
+    let com_result = initialize_mta();
+    if com_result.is_err() {
+        return Err(OutputError::WorkerFailed(format!(
+            "CoInitializeEx failed with HRESULT {com_result:?}"
+        )));
+    }
 
     let device = DeviceEnumerator::new()
         .and_then(|enumerator| enumerator.get_default_device(Direction::Render))
