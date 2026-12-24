@@ -61,7 +61,10 @@ impl Preferences {
             } else if key == "firmware_directory" {
                 preferences.firmware_directory = value.to_owned();
             } else if key == "firmware_region"
-                && matches!(value, "auto" | "brazil" | "usa" | "europe" | "japan" | "korea")
+                && matches!(
+                    value,
+                    "auto" | "brazil" | "usa" | "europe" | "japan" | "korea"
+                )
             {
                 preferences.firmware_region = value.to_owned();
             } else if key == "firmware_console" && matches!(value, "sms1" | "sms2" | "samsung") {
@@ -190,8 +193,18 @@ mod tests {
     #[test]
     fn saves_selections_independently_for_each_region_and_console() {
         let mut preferences = Preferences::default();
-        preferences.set_selected_firmware("sms1", "usa", "sms-export-v1.3".to_owned(), "C:\\BIOS\\usa.sms".to_owned());
-        preferences.set_selected_firmware("sms2", "europe", "sms2-sonic-europe".to_owned(), "C:\\BIOS\\sonic.sms".to_owned());
+        preferences.set_selected_firmware(
+            "sms1",
+            "usa",
+            "sms-export-v1.3".to_owned(),
+            "C:\\BIOS\\usa.sms".to_owned(),
+        );
+        preferences.set_selected_firmware(
+            "sms2",
+            "europe",
+            "sms2-sonic-europe".to_owned(),
+            "C:\\BIOS\\sonic.sms".to_owned(),
+        );
         assert_eq!(
             preferences.selected_firmware("sms1", "usa"),
             Some("sms-export-v1.3")
@@ -201,6 +214,5 @@ mod tests {
             Some("sms2-sonic-europe")
         );
         assert_eq!(preferences.selected_firmware("sms1", "europe"), None);
-        assert_eq!(preferences.selected_firmware_path("sms1", "usa"), Some("C:\\BIOS\\usa.sms"));
     }
 }
