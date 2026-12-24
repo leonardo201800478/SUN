@@ -839,9 +839,10 @@ mod tests {
             runtime.machine().memory().read(0x0002),
             BusRead::Driven(b'c')
         );
+        // The conventional 8 KiB BIOS mirrors across the full 0000..BFFF window.
         assert_eq!(
             runtime.machine().memory().read(0x2000),
-            BusRead::Driven(0x11)
+            BusRead::Driven(b'a')
         );
     }
 
