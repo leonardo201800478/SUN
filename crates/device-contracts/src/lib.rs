@@ -412,6 +412,15 @@ impl PortMatch {
     }
 }
 
+/// Admission basis distinguishes software compatibility from physical hardware evidence.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum IoAuthorizationBasis {
+    /// Requires the operation's complete accepted physical identity dimensions.
+    PhysicalHardware,
+    /// Binds only an explicit software profile/model; physical identity stays UNKNOWN.
+    SoftwareCompatibility,
+}
+
 /// Direction is explicit even though this first contract authorizes writes only.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum IoDirection {
@@ -601,6 +610,7 @@ struct AuthorizationRecord {
 struct AuthorizationClaims {
     selector: IoCommitAuthorizationSelector,
     evidence: EvidenceIdentity,
+    basis: IoAuthorizationBasis,
     boundary: CompatibilityBoundary,
     rendezvous: IoCommitRendezvous,
     runtime: IoCommitRuntimeIdentity,
@@ -626,6 +636,10 @@ pub struct IoCommitAuthorization {
 }
 
 impl IoCommitAuthorization {
+    pub const fn basis(self) -> IoAuthorizationBasis {
+        self.claims.basis
+    }
+
     pub const fn profile(self) -> ProfileIdentity {
         self.claims.selector.profile
     }
@@ -899,6 +913,7 @@ struct IoReadAuthorizationRecord {
 struct IoReadAuthorizationClaims {
     selector: IoReadAuthorizationSelector,
     evidence: EvidenceIdentity,
+    basis: IoAuthorizationBasis,
     runtime: IoCommitRuntimeIdentity,
 }
 
@@ -920,6 +935,10 @@ pub struct IoReadAuthorization {
 }
 
 impl IoReadAuthorization {
+    pub const fn basis(self) -> IoAuthorizationBasis {
+        self.claims.basis
+    }
+
     pub const fn profile(self) -> ProfileIdentity {
         self.claims.selector.profile
     }
@@ -1022,6 +1041,96 @@ const PRODUCTION_REGISTRY: &[AuthorizationRecord] = &[];
 
 /// Private and intentionally empty: no production SMS I/O read is authorized.
 const PRODUCTION_READ_REGISTRY: &[IoReadAuthorizationRecord] = &[];
+/// Owner-approved software compatibility evidence. Its digest is the
+/// SHA-256 of the exact contract file below; it is not physical-hardware evidence.
+const SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity {
+    digest: [44,140,242,137,133,139,63,80,244,23,183,21,109,157,10,126,172,96,22,17,174,41,146,105,68,129,152,254,166,169,98,51],
+    class: EvidenceClass::Observation,
+    review: EvidenceReviewDisposition::Accepted,
+    source_locator: "docs/compatibility/SMS1_NTSC_JAPAN_MAPPER_VDP_IO_ADMISSION_20261224.md",
+    source_revision: "263cb1ab9f90da12125e4c3e28a5c8967c142ea0",
+    observation_scenario: Some("owner-authorized SMS1 NTSC Japan software compatibility; not physical silicon"),
+};
+
+const SMS1_COMPATIBILITY_PROFILE: ProfileIdentity = ProfileIdentity {
+    id: "sms1-ntsc-japan",
+    revision: 1,
+    contract_version: 1,
+};
+const SMS1_COMPATIBILITY_MODEL: SoftwareDeviceModelIdentity = SoftwareDeviceModelIdentity {
+    id: "sms1-ntsc-japan",
+    revision: 1,
+    contract_revision: 1,
+};
+const SMS_PHYSICAL_IDENTITY_UNRESOLVED: DeviceIdentity = DeviceIdentity {
+    family: "sms-physical-identity-unresolved",
+    revision: DeviceRevision::Unknown,
+};
+const SMS1_VDP_DATA_PORT: PortMatch = PortMatch {
+    value: 0x00BE,
+    mask: 0x00FF,
+};
+const SMS1_VDP_CONTROL_PORT: PortMatch = PortMatch {
+    value: 0x00BF,
+    mask: 0x00FF,
+};
+
+/// Separate software-only registry; the physical nine-field registry above
+/// remains empty and unchanged.
+const SOFTWARE_COMPATIBILITY_REGISTRY: &[AuthorizationRecord] = &[
+    AuthorizationRecord {
+        selector: IoCommitAuthorizationSelector {
+            profile: SMS1_COMPATIBILITY_PROFILE,
+            software_model: SMS1_COMPATIBILITY_MODEL,
+            device: SMS_PHYSICAL_IDENTITY_UNRESOLVED,
+            sms_hardware_profile: None,
+            hardware_requirements: None,
+            operation: IoOperationId("sms1.vdp.data-write"),
+            port: SMS1_VDP_DATA_PORT,
+            direction: IoDirection::Write,
+        },
+        evidence: SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+        boundary: CompatibilityBoundary::CompletedIoWriteOperation,
+        rendezvous: IoCommitRendezvous::CpuBridgeCompletion,
+    },
+    AuthorizationRecord {
+        selector: IoCommitAuthorizationSelector {
+            profile: SMS1_COMPATIBILITY_PROFILE,
+            software_model: SMS1_COMPATIBILITY_MODEL,
+            device: SMS_PHYSICAL_IDENTITY_UNRESOLVED,
+            sms_hardware_profile: None,
+            hardware_requirements: None,
+            operation: IoOperationId("sms1.vdp.control-write"),
+            port: SMS1_VDP_CONTROL_PORT,
+            direction: IoDirection::Write,
+        },
+        evidence: SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+        boundary: CompatibilityBoundary::CompletedIoWriteOperation,
+        rendezvous: IoCommitRendezvous::CpuBridgeCompletion,
+    },
+];
+
+const SOFTWARE_COMPATIBILITY_READ_REGISTRY: &[IoReadAuthorizationRecord] = &[
+    IoReadAuthorizationRecord {
+        selector: IoReadAuthorizationSelector {
+            profile: SMS1_COMPATIBILITY_PROFILE,
+            software_model: SMS1_COMPATIBILITY_MODEL,
+            device: SMS_PHYSICAL_IDENTITY_UNRESOLVED,
+            sms_hardware_profile: None,
+            hardware_requirements: None,
+            operation: IoOperationId("sms1.vdp.data-read"),
+            port: SMS1_VDP_DATA_PORT,
+            contract: IoReadOperationContract {
+                sample_boundary: IoReadSampleBoundary::T3Inference,
+                effect_disposition: IoReadEffectDisposition::StatefulSample {
+                    effect: IoReadEffectId("sms1.vdp.data-read"),
+                },
+                drive_disposition: IoReadDriveDisposition::FullByteDriven,
+            },
+        },
+        evidence: SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    },
+];
 
 /// Resolve a selector only against the immutable, crate-owned production registry.
 ///
@@ -1029,6 +1138,27 @@ const PRODUCTION_READ_REGISTRY: &[IoReadAuthorizationRecord] = &[];
 /// identity only binds a registry-authorized operation to the active machine;
 /// it is not compatibility evidence. Until a reviewed record is added here,
 /// every valid request fails closed.
+/// Resolve an owner-approved software compatibility I/O write without
+/// manufacturing or satisfying any physical hardware identity field.
+pub fn resolve_software_compatibility_io_commit_authorization(
+    selector: IoCommitAuthorizationSelector,
+    runtime: IoCommitRuntimeIdentity,
+) -> Result<IoCommitAuthorization, AuthorizationError> {
+    validate_software_compatibility_selector(selector)?;
+    let record = SOFTWARE_COMPATIBILITY_REGISTRY
+        .iter()
+        .find(|record| record.selector == selector)
+        .ok_or(AuthorizationError::Blocked)?;
+    build_authorization(
+        record.selector,
+        record.evidence,
+        IoAuthorizationBasis::SoftwareCompatibility,
+        record.boundary,
+        record.rendezvous,
+        runtime,
+    )
+}
+
 pub fn resolve_io_commit_authorization(
     selector: IoCommitAuthorizationSelector,
     runtime: IoCommitRuntimeIdentity,
@@ -1051,6 +1181,7 @@ pub fn resolve_io_commit_authorization(
     build_authorization(
         record.selector,
         record.evidence,
+        IoAuthorizationBasis::PhysicalHardware,
         record.boundary,
         record.rendezvous,
         runtime,
@@ -1061,6 +1192,26 @@ pub fn resolve_io_commit_authorization(
 /// Callers cannot supply evidence or registry records. The runtime identity only
 /// binds an already reviewed operation to the active machine instance. Until a
 /// reviewed read record exists, every valid request fails closed.
+/// Resolve an owner-approved software compatibility I/O read. The
+/// physical identity remains UNKNOWN; only a full-byte reviewed read record
+/// can be issued through this path.
+pub fn resolve_software_compatibility_io_read_authorization(
+    selector: IoReadAuthorizationSelector,
+    runtime: IoCommitRuntimeIdentity,
+) -> Result<IoReadAuthorization, AuthorizationError> {
+    validate_software_compatibility_io_read_selector(selector)?;
+    let record = SOFTWARE_COMPATIBILITY_READ_REGISTRY
+        .iter()
+        .find(|record| record.selector == selector)
+        .ok_or(AuthorizationError::Blocked)?;
+    build_io_read_authorization(
+        record.selector,
+        record.evidence,
+        IoAuthorizationBasis::SoftwareCompatibility,
+        runtime,
+    )
+}
+
 pub fn resolve_io_read_authorization(
     selector: IoReadAuthorizationSelector,
     runtime: IoCommitRuntimeIdentity,
@@ -1080,7 +1231,12 @@ pub fn resolve_io_read_authorization(
         .iter()
         .find(|record| record.selector == selector)
         .ok_or(AuthorizationError::Blocked)?;
-    build_io_read_authorization(record.selector, record.evidence, runtime)
+    build_io_read_authorization(
+        record.selector,
+        record.evidence,
+        IoAuthorizationBasis::PhysicalHardware,
+        runtime,
+    )
 }
 
 fn validate_io_read_selector(
@@ -1125,17 +1281,74 @@ fn validate_io_read_selector(
 fn build_io_read_authorization(
     selector: IoReadAuthorizationSelector,
     evidence: EvidenceIdentity,
+    basis: IoAuthorizationBasis,
     runtime: IoCommitRuntimeIdentity,
 ) -> Result<IoReadAuthorization, AuthorizationError> {
-    validate_io_read_selector(selector)?;
+    match basis {
+        IoAuthorizationBasis::PhysicalHardware => validate_io_read_selector(selector)?,
+        IoAuthorizationBasis::SoftwareCompatibility => {
+            validate_software_compatibility_io_read_selector(selector)?
+        }
+    }
     validate_evidence_identity(evidence)?;
     Ok(IoReadAuthorization {
         claims: IoReadAuthorizationClaims {
             selector,
             evidence,
+            basis,
             runtime,
         },
     })
+}
+
+fn validate_software_compatibility_selector(
+    selector: IoCommitAuthorizationSelector,
+) -> Result<(), AuthorizationError> {
+    if selector.profile.id.is_empty()
+        || selector.profile.revision == 0
+        || selector.profile.contract_version == 0
+        || selector.software_model.id.is_empty()
+        || selector.software_model.revision == 0
+        || selector.software_model.contract_revision == 0
+        || selector.device.family != "sms-physical-identity-unresolved"
+        || selector.device.revision != DeviceRevision::Unknown
+        || selector.sms_hardware_profile.is_some()
+        || selector.hardware_requirements.is_some()
+        || selector.operation.0.is_empty()
+        || selector.port.mask == 0
+        || selector.port.value & !selector.port.mask != 0
+        || selector.direction != IoDirection::Write
+    {
+        return Err(AuthorizationError::InvalidSelector);
+    }
+    Ok(())
+}
+
+fn validate_software_compatibility_io_read_selector(
+    selector: IoReadAuthorizationSelector,
+) -> Result<(), AuthorizationError> {
+    if selector.profile.id.is_empty()
+        || selector.profile.revision == 0
+        || selector.profile.contract_version == 0
+        || selector.software_model.id.is_empty()
+        || selector.software_model.revision == 0
+        || selector.software_model.contract_revision == 0
+        || selector.device.family != "sms-physical-identity-unresolved"
+        || selector.device.revision != DeviceRevision::Unknown
+        || selector.sms_hardware_profile.is_some()
+        || selector.hardware_requirements.is_some()
+        || selector.operation.0.is_empty()
+        || selector.port.mask == 0
+        || selector.port.value & !selector.port.mask != 0
+        || matches!(
+            selector.contract.effect_disposition(),
+            IoReadEffectDisposition::StatefulSample { effect } if effect.0.is_empty()
+        )
+        || selector.contract.drive_disposition() != IoReadDriveDisposition::FullByteDriven
+    {
+        return Err(AuthorizationError::InvalidSelector);
+    }
+    Ok(())
 }
 
 fn validate_selector(selector: IoCommitAuthorizationSelector) -> Result<(), AuthorizationError> {
@@ -1183,16 +1396,23 @@ fn validate_evidence_identity(evidence: EvidenceIdentity) -> Result<(), Authoriz
 fn build_authorization(
     selector: IoCommitAuthorizationSelector,
     evidence: EvidenceIdentity,
+    basis: IoAuthorizationBasis,
     boundary: CompatibilityBoundary,
     rendezvous: IoCommitRendezvous,
     runtime: IoCommitRuntimeIdentity,
 ) -> Result<IoCommitAuthorization, AuthorizationError> {
-    validate_selector(selector)?;
+    match basis {
+        IoAuthorizationBasis::PhysicalHardware => validate_selector(selector)?,
+        IoAuthorizationBasis::SoftwareCompatibility => {
+            validate_software_compatibility_selector(selector)?
+        }
+    }
     validate_evidence_identity(evidence)?;
     Ok(IoCommitAuthorization {
         claims: AuthorizationClaims {
             selector,
             evidence,
+            basis,
             boundary,
             rendezvous,
             runtime,
@@ -1230,6 +1450,7 @@ impl IoCommitAuthorization {
                 source_revision: evidence.source_revision,
                 observation_scenario: evidence.observation_scenario,
             },
+            IoAuthorizationBasis::PhysicalHardware,
             CompatibilityBoundary::CompletedIoWriteOperation,
             IoCommitRendezvous::CpuBridgeCompletion,
             runtime,
