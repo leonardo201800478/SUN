@@ -1318,7 +1318,7 @@ impl SmsMachine {
         decoded.operation_id() == authorization.operation().as_str()
             && match decoded {
                 io_decode::N02PsgWrite::Tone0VolumeLatch => true,
-                io_decode::N02PsgWrite::Tone0VolumeData { .. } => {
+                io_decode::N02PsgWrite::Tone0VolumeData => {
                     self.psg.latched_register() == 1
                 }
             }
