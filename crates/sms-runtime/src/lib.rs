@@ -33,7 +33,7 @@ use sun_sms_machine::{
 pub use sun_sms_machine::{SmsPsgCaptureRunError, SmsPsgCaptureRunReport, SmsPsgCaptureSample};
 pub use sun_sms_vdp::SpriteLimitMode;
 use sun_sms_vdp::{
-    VDP_MODE4_STATIC_FRAME_LINES, VdpRegion, VdpRenderError, VdpRgbScanline, VdpRgbStaticFrame,
+    VDP_MODE4_STATIC_FRAME_LINES, VdpRenderError, VdpRgbScanline, VdpRgbStaticFrame,
     sms1_cram_palette_to_rgb,
 };
 use sun_z80_core::Z80Action;
