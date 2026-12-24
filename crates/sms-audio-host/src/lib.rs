@@ -14,15 +14,12 @@ pub use sun_sms_audio_dsp::{
     AnalogStageConfig, PsgDigitalFrame, PsgOutputTransfer, PsgPcmPipeline, PsgPcmPipelineError,
     PsgPcmReport, RationalRate,
 };
+use sun_sms_audio_session::{PcmSink, PcmSinkStats, PcmSinkStatus, PcmWriteReport};
 use sun_sms_runtime::SmsPsgCaptureSample;
-use sun_sms_audio_session::{
-    PcmSink, PcmSinkStats, PcmSinkStatus, PcmWriteReport,
-};
 
 pub use sun_host_wasapi::{
     OutputConfig, OutputError, OutputInfo, OutputStats, OutputStatus, WasapiOutput, WriteReport,
 };
-
 
 /// WASAPI-backed implementation of the host-independent PCM sink contract.
 ///
