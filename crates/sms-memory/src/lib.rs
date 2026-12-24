@@ -1145,7 +1145,7 @@ mod tests {
         firmware[1] = 0x5A;
         let mut memory = SmsMemory::new_with_firmware(
             cartridge,
-            MemoryControl::from_port_value(0x00),
+            MemoryControl::from_port_value(BIOS_POWER_ON_CONTROL),
             [0; SYSTEM_RAM_BYTES],
             &firmware,
         )
