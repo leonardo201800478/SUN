@@ -131,7 +131,7 @@ fn z80_loads_immediate_operand_from_sms_cartridge_memory() {
     let cartridge = Cartridge::new_linear(vec![0x3E, 0x42]).unwrap();
     let mut memory = SmsMemory::new(
         cartridge,
-        MemoryControl::from_port_value(0),
+        MemoryControl::from_port_value(0xAB),
         [0; SYSTEM_RAM_BYTES],
     );
     let mut cpu = bridge(Z80Registers::default());
@@ -146,7 +146,7 @@ fn z80_loads_accumulator_indirect_bc_from_sms_system_ram() {
     let cartridge = Cartridge::new_linear(vec![0x0A]).unwrap();
     let mut ram = [0; SYSTEM_RAM_BYTES];
     ram[0x0234] = 0x6D;
-    let mut memory = SmsMemory::new(cartridge, MemoryControl::from_port_value(0), ram);
+    let mut memory = SmsMemory::new(cartridge, MemoryControl::from_port_value(0xAB), ram);
     let registers = Z80Registers {
         bc: 0xC234,
         ..Z80Registers::default()
@@ -165,7 +165,7 @@ fn z80_loads_accumulator_indirect_de_from_sms_system_ram() {
     let cartridge = Cartridge::new_linear(vec![0x1A]).unwrap();
     let mut ram = [0; SYSTEM_RAM_BYTES];
     ram[0x0456] = 0x5E;
-    let mut memory = SmsMemory::new(cartridge, MemoryControl::from_port_value(0), ram);
+    let mut memory = SmsMemory::new(cartridge, MemoryControl::from_port_value(0xAB), ram);
     let registers = Z80Registers {
         de: 0xC456,
         ..Z80Registers::default()
@@ -184,7 +184,7 @@ fn z80_loads_accumulator_indirect_hl_from_sms_system_ram() {
     let cartridge = Cartridge::new_linear(vec![0x7E]).unwrap();
     let mut ram = [0; SYSTEM_RAM_BYTES];
     ram[0x0123] = 0xA5;
-    let mut memory = SmsMemory::new(cartridge, MemoryControl::from_port_value(0), ram);
+    let mut memory = SmsMemory::new(cartridge, MemoryControl::from_port_value(0xAB), ram);
     let registers = Z80Registers {
         hl: 0xC123,
         ..Z80Registers::default()
@@ -203,7 +203,7 @@ fn z80_memory_write_commits_to_mirrored_sms_system_ram() {
     let cartridge = Cartridge::new_linear(vec![0x77]).unwrap();
     let mut memory = SmsMemory::new(
         cartridge,
-        MemoryControl::from_port_value(0),
+        MemoryControl::from_port_value(0xAB),
         [0; SYSTEM_RAM_BYTES],
     );
     let registers = Z80Registers {
@@ -228,7 +228,7 @@ fn z80_commits_mapper_register_write_at_wr_deassertion() {
     let cartridge = Cartridge::new_sega(rom, [0, 1, 2], 0).unwrap();
     let mut memory = SmsMemory::new(
         cartridge,
-        MemoryControl::from_port_value(0),
+        MemoryControl::from_port_value(0xAB),
         [0; SYSTEM_RAM_BYTES],
     );
     let registers = Z80Registers {
@@ -249,7 +249,7 @@ fn z80_stores_accumulator_indirect_bc_to_sms_system_ram() {
     let cartridge = Cartridge::new_linear(vec![0x02]).unwrap();
     let mut memory = SmsMemory::new(
         cartridge,
-        MemoryControl::from_port_value(0),
+        MemoryControl::from_port_value(0xAB),
         [0; SYSTEM_RAM_BYTES],
     );
     let registers = Z80Registers {
@@ -270,7 +270,7 @@ fn z80_stores_accumulator_indirect_de_to_sms_system_ram() {
     let cartridge = Cartridge::new_linear(vec![0x12]).unwrap();
     let mut memory = SmsMemory::new(
         cartridge,
-        MemoryControl::from_port_value(0),
+        MemoryControl::from_port_value(0xAB),
         [0; SYSTEM_RAM_BYTES],
     );
     let registers = Z80Registers {
@@ -300,7 +300,7 @@ fn z80_loads_all_registers_from_immediate_sms_cartridge_bytes() {
         let cartridge = Cartridge::new_linear(vec![opcode, 0xAA]).unwrap();
         let mut memory = SmsMemory::new(
             cartridge,
-            MemoryControl::from_port_value(0),
+            MemoryControl::from_port_value(0xAB),
             [0; SYSTEM_RAM_BYTES],
         );
         let registers = Z80Registers {
@@ -325,7 +325,7 @@ fn z80_stores_immediate_operand_to_hl_via_sms_memory() {
     let cartridge = Cartridge::new_linear(vec![0x36, 0xA9]).unwrap();
     let mut memory = SmsMemory::new(
         cartridge,
-        MemoryControl::from_port_value(0),
+        MemoryControl::from_port_value(0xAB),
         [0; SYSTEM_RAM_BYTES],
     );
     let registers = Z80Registers {
@@ -353,7 +353,7 @@ fn z80_loads_bc_de_hl_from_little_endian_immediates_in_sms_memory() {
         let cartridge = Cartridge::new_linear(vec![opcode, 0x34, 0x12]).unwrap();
         let mut memory = SmsMemory::new(
             cartridge,
-            MemoryControl::from_port_value(0),
+            MemoryControl::from_port_value(0xAB),
             [0; SYSTEM_RAM_BYTES],
         );
         let registers = Z80Registers {
@@ -388,7 +388,7 @@ fn z80_stores_register_bytes_through_hl_to_sms_memory() {
         let cartridge = Cartridge::new_linear(vec![opcode]).unwrap();
         let mut memory = SmsMemory::new(
             cartridge,
-            MemoryControl::from_port_value(0),
+            MemoryControl::from_port_value(0xAB),
             [0; SYSTEM_RAM_BYTES],
         );
         let registers = Z80Registers {
@@ -421,7 +421,7 @@ fn z80_loads_registers_from_hl_indirect_sms_ram() {
         let cartridge = Cartridge::new_linear(vec![opcode]).unwrap();
         let mut ram = [0; SYSTEM_RAM_BYTES];
         ram[0x345] = 0xA9;
-        let mut memory = SmsMemory::new(cartridge, MemoryControl::from_port_value(0), ram);
+        let mut memory = SmsMemory::new(cartridge, MemoryControl::from_port_value(0xAB), ram);
         let registers = Z80Registers {
             a: 0x5A,
             bc: 0x2233,
@@ -463,7 +463,7 @@ fn z80_register_to_register_transfers_fetch_from_sms_cartridge_memory() {
             let cartridge = Cartridge::new_linear(vec![opcode]).unwrap();
             let mut memory = SmsMemory::new(
                 cartridge,
-                MemoryControl::from_port_value(0),
+                MemoryControl::from_port_value(0xAB),
                 [0; SYSTEM_RAM_BYTES],
             );
             let mut cpu = bridge(initial);
@@ -501,7 +501,7 @@ fn z80_register_to_register_fetches_from_selected_sega_mapper_bank() {
     let cartridge = Cartridge::new_sega(rom, [0, 1, 2], 0).unwrap();
     let mut memory = SmsMemory::new(
         cartridge,
-        MemoryControl::from_port_value(0),
+        MemoryControl::from_port_value(0xAB),
         [0; SYSTEM_RAM_BYTES],
     );
     let registers = Z80Registers {
@@ -531,7 +531,7 @@ fn z80_loads_stack_pointer_from_little_endian_sms_cartridge_operands() {
     let cartridge = Cartridge::new_linear(vec![0x31, 0x34, 0x12]).unwrap();
     let mut memory = SmsMemory::new(
         cartridge,
-        MemoryControl::from_port_value(0),
+        MemoryControl::from_port_value(0xAB),
         [0; SYSTEM_RAM_BYTES],
     );
     let registers = Z80Registers {
@@ -568,7 +568,7 @@ fn z80_stores_accumulator_to_absolute_sms_ram_address() {
     let cartridge = Cartridge::new_linear(vec![0x32, 0x23, 0xC1]).unwrap();
     let mut memory = SmsMemory::new(
         cartridge,
-        MemoryControl::from_port_value(0),
+        MemoryControl::from_port_value(0xAB),
         [0; SYSTEM_RAM_BYTES],
     );
     let registers = Z80Registers {
@@ -605,7 +605,7 @@ fn z80_loads_accumulator_from_absolute_sms_ram_address() {
     let cartridge = Cartridge::new_linear(vec![0x3A, 0x23, 0xC1]).unwrap();
     let mut ram = [0; SYSTEM_RAM_BYTES];
     ram[0x123] = 0xA9;
-    let mut memory = SmsMemory::new(cartridge, MemoryControl::from_port_value(0), ram);
+    let mut memory = SmsMemory::new(cartridge, MemoryControl::from_port_value(0xAB), ram);
     let registers = Z80Registers {
         a: 0x55,
         bc: 0x2233,
@@ -640,7 +640,7 @@ fn z80_loads_hl_from_absolute_sms_ram_address() {
     let mut ram = [0; SYSTEM_RAM_BYTES];
     ram[0x123] = 0xA9;
     ram[0x124] = 0x5C;
-    let mut memory = SmsMemory::new(cartridge, MemoryControl::from_port_value(0), ram);
+    let mut memory = SmsMemory::new(cartridge, MemoryControl::from_port_value(0xAB), ram);
     let registers = Z80Registers {
         a: 0x55,
         bc: 0x2233,
@@ -675,7 +675,7 @@ fn z80_stores_hl_to_absolute_sms_ram_address() {
     let cartridge = Cartridge::new_linear(vec![0x22, 0x23, 0xC1]).unwrap();
     let mut memory = SmsMemory::new(
         cartridge,
-        MemoryControl::from_port_value(0),
+        MemoryControl::from_port_value(0xAB),
         [0; SYSTEM_RAM_BYTES],
     );
     let registers = Z80Registers {
