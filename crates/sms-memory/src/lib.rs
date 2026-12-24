@@ -394,6 +394,11 @@ impl MemoryControl {
     pub const fn system_ram_enabled(self) -> bool {
         self.0 & 0x10 == 0
     }
+
+    /// Port 3E bit 2 disables the BIOS overlay when set.
+    pub const fn firmware_enabled(self) -> bool {
+        self.0 & 0x04 == 0
+    }
 }
 
 /// Result of a memory read, retaining the distinction between driven data
@@ -421,21 +426,44 @@ pub struct WriteOutcome {
     pub mapper_register_written: bool,
 }
 
+/// Maximum BIOS window represented by this SMS1 memory compatibility model.
+pub const SMS_BIOS_WINDOW_BYTES: usize = 0x4000;
+
+/// Errors mapping a validated SMS firmware image into the SMS1 BIOS window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FirmwareMappingError {
+    EmptyFirmware,
+    FirmwareExceedsWindow { size: usize, maximum: usize },
+}
+
 /// SMS memory map for the first SMS1 cartridge/RAM slice.
-///
-/// The initial port-3E value is explicit; no hardware reset value is inferred.
-#[derive(Debug)]
+////
+//// Firmware is an optional immutable overlay selected before execution. The
+//// port-3E BIOS-disable bit controls whether that overlay or cartridge ROM is
+//// visible at the corresponding low addresses.
 pub struct SmsMemory {
     cartridge: Cartridge,
     system_ram: [u8; SYSTEM_RAM_BYTES],
     memory_control: MemoryControl,
+    firmware: Option<Box<[u8]>>,
+}
+
+impl core::fmt::Debug for SmsMemory {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("SmsMemory")
+            .field("cartridge", &self.cartridge)
+            .field("system_ram_bytes", &self.system_ram.len())
+            .field("memory_control", &self.memory_control)
+            .field("firmware_bytes", &self.firmware.as_ref().map(|image| image.len()))
+            .finish()
+    }
 }
 
 impl SmsMemory {
-    /// Construct memory with explicit initial RAM contents.
+    /// Construct memory with explicit initial RAM contents and no BIOS image.
     ///
-    /// Zero-filled RAM is a fixture/initialization policy, not an inferred
-    /// physical power-on state.
+    /// Zero-filled RAM is a software compatibility initialization policy, not
+    /// an inferred physical power-on state.
     pub fn new(
         cartridge: Cartridge,
         memory_control: MemoryControl,
@@ -445,7 +473,41 @@ impl SmsMemory {
             cartridge,
             system_ram: initial_ram,
             memory_control,
+            firmware: None,
         }
+    }
+
+    /// Construct memory with a validated, caller-owned BIOS image.
+    ///
+    /// The image is copied into process-owned immutable memory and must fit the
+    /// first 16 KiB firmware window. The caller validates its descriptor/hash
+    /// before calling this constructor.
+    pub fn new_with_firmware(
+        cartridge: Cartridge,
+        memory_control: MemoryControl,
+        initial_ram: [u8; SYSTEM_RAM_BYTES],
+        firmware: &[u8],
+    ) -> Result<Self, FirmwareMappingError> {
+        if firmware.is_empty() {
+            return Err(FirmwareMappingError::EmptyFirmware);
+        }
+        if firmware.len() > SMS_BIOS_WINDOW_BYTES {
+            return Err(FirmwareMappingError::FirmwareExceedsWindow {
+                size: firmware.len(),
+                maximum: SMS_BIOS_WINDOW_BYTES,
+            });
+        }
+        Ok(Self {
+            cartridge,
+            system_ram: initial_ram,
+            memory_control,
+            firmware: Some(firmware.into()),
+        })
+    }
+
+    /// Number of firmware bytes owned by this memory map, if a BIOS was selected.
+    pub fn firmware_len(&self) -> Option<usize> {
+        self.firmware.as_ref().map(|image| image.len())
     }
 
     pub const fn memory_control(&self) -> MemoryControl {
@@ -467,6 +529,13 @@ impl SmsMemory {
     /// Read the address space without fabricating a value for unmapped regions.
     pub fn read(&self, address: u16) -> BusRead {
         if address <= CARTRIDGE_ADDRESS_END {
+            if self.memory_control.firmware_enabled() {
+                if let Some(firmware) = &self.firmware {
+                    if let Some(value) = firmware.get(usize::from(address)) {
+                        return BusRead::Driven(*value);
+                    }
+                }
+            }
             if !self.memory_control.cartridge_enabled() {
                 return BusRead::Unmapped;
             }
