@@ -1197,7 +1197,9 @@ impl SmsRuntimeFrameAssembler {
 
 #[cfg(test)]
 mod frame_assembly_tests {
-    use super::{SmsRuntimeFrameAssembler, SmsRuntimeFrameAssemblyError};
+    use super::{
+        SmsRuntimeFrameAssembler, SmsRuntimeFrameAssemblyError, VDP_MODE4_STATIC_FRAME_LINES,
+    };
     use sun_chronos_coordinator::TemporalIdentity;
     use sun_chronos_time::MachineTime;
     use sun_sms_machine::SmsVdpLineBoundary;
