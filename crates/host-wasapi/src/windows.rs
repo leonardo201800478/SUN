@@ -271,18 +271,19 @@ fn worker_main(
         mut output_buffer,
     } = initialized;
 
-    let result = render_loop(
-        &client,
-        &render,
-        &event,
+    let result = RenderLoop {
+        client: &client,
+        render: &render,
+        event: &event,
         endpoint_format,
-        &mut consumer,
-        &mut mono_buffer,
-        &mut output_buffer,
-        config.event_timeout_ms,
-        &stop_requested,
-        &stats,
-    );
+        consumer: &mut consumer,
+        mono_buffer: &mut mono_buffer,
+        output_buffer: &mut output_buffer,
+        event_timeout_ms: config.event_timeout_ms,
+        stop_requested: &stop_requested,
+        stats: &stats,
+    }
+    .run();
 
     let stop_result = client.stop_stream();
     match result {
@@ -457,18 +458,34 @@ fn endpoint_format_from_wave_format(
     ))
 }
 
-fn render_loop(
-    client: &AudioClient,
-    render: &AudioRenderClient,
-    event: &Handle,
+struct RenderLoop<'a> {
+    client: &'a AudioClient,
+    render: &'a AudioRenderClient,
+    event: &'a Handle,
     endpoint_format: EndpointFormat,
-    consumer: &mut Consumer<f32>,
-    mono_buffer: &mut [f32],
-    output_buffer: &mut [u8],
+    consumer: &'a mut Consumer<f32>,
+    mono_buffer: &'a mut [f32],
+    output_buffer: &'a mut [u8],
     event_timeout_ms: u32,
-    stop_requested: &AtomicBool,
-    stats: &WorkerStats,
-) -> Result<(), String> {
+    stop_requested: &'a AtomicBool,
+    stats: &'a WorkerStats,
+}
+
+impl RenderLoop<'_> {
+    fn run(self) -> Result<(), String> {
+        let Self {
+            client,
+            render,
+            event,
+            endpoint_format,
+            consumer,
+            mono_buffer,
+            output_buffer,
+            event_timeout_ms,
+            stop_requested,
+            stats,
+        } = self;
+
     let mut consecutive_event_timeouts = 0_u32;
     while !stop_requested.load(Ordering::Acquire) {
         match event.wait_for_event(event_timeout_ms) {
@@ -529,6 +546,8 @@ fn render_loop(
     }
 
     Ok(())
+}
+    }
 }
 
 fn set_worker_error(last_error: &Mutex<Option<String>>, status: &AtomicU8, message: String) {
