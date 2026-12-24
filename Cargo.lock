@@ -4144,6 +4144,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "sun-sms-audio-host"
+version = "0.1.0"
+dependencies = [
+ "sun-host-wasapi",
+ "sun-sms-audio-dsp",
+ "sun-sms-runtime",
+]
+
+[[package]]
 name = "sun-sms-machine"
 version = "0.1.0"
 dependencies = [
@@ -4175,6 +4184,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "sun-sms-presenter"
+version = "0.1.0"
+dependencies = [
+ "sun-host-wgpu",
+ "sun-sms-runtime",
+ "wgpu",
+]
+
+[[package]]
 name = "sun-sms-psg"
 version = "0.1.0"
 
@@ -4189,6 +4207,25 @@ dependencies = [
  "sun-sms-machine",
  "sun-sms-memory",
  "sun-sms-psg",
+ "sun-sms-vdp",
+ "sun-z80-core",
+]
+
+[[package]]
+name = "sun-sms-runtime-bench"
+version = "0.1.0"
+dependencies = [
+ "sun-chronos-coordinator",
+ "sun-chronos-time",
+ "sun-device-contracts",
+ "sun-performance",
+ "sun-sms-audio-dsp",
+ "sun-sms-audio-host",
+ "sun-sms-machine",
+ "sun-sms-memory",
+ "sun-sms-psg",
+ "sun-sms-presenter",
+ "sun-sms-runtime",
  "sun-sms-vdp",
  "sun-z80-core",
 ]
