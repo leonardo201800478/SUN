@@ -53,7 +53,7 @@ impl SmsRuntimeTarget {
 
     pub const fn label(self) -> &'static str {
         match self {
-            Self::Sms1JapanNtsc => "Master System I · Japão · NTSC",
+            Self::Sms1JapanNtsc => "Master System · SMS1",
         }
     }
 }
@@ -113,9 +113,6 @@ impl SmsSessionPreflight {
         self.target = Some(target);
     }
 
-    pub fn clear_target(&mut self) {
-        self.target = None;
-    }
 
     pub fn set_media_selected(&mut self, selected: bool) {
         self.media_selected = selected;
@@ -125,9 +122,6 @@ impl SmsSessionPreflight {
         self.target
     }
 
-    pub const fn media_selected(&self) -> bool {
-        self.media_selected
-    }
 
     /// Compute blockers from current GUI selections and admitted backend features.
     ///
@@ -199,7 +193,7 @@ mod tests {
         assert_eq!(preflight.target().unwrap().id(), "sms1-ntsc-japan");
         assert_eq!(
             preflight.target().unwrap().label(),
-            "Master System I · Japão · NTSC"
+            "Master System · SMS1"
         );
     }
 
