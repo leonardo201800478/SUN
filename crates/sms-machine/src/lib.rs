@@ -628,11 +628,9 @@ impl SmsMachine {
                 None
             };
 
-            let psg_phase_before = self.psg.input_divider_phase();
-            if let Some(output) = psg_capture.as_deref() {
-                if *capture_written >= output.len()
-                    && psg_phase_before == INPUT_CLOCK_DIVIDER - 1
-                {
+            let psg_phase_before = if let Some(output) = psg_capture.as_deref() {
+                let phase = self.psg.input_divider_phase();
+                if *capture_written >= output.len() && phase == INPUT_CLOCK_DIVIDER - 1 {
                     let next_clock_cycles = self
                         .bridge
                         .preview_next_tstate_clock_cycles(constraints)
@@ -648,7 +646,10 @@ impl SmsMachine {
                         ));
                     }
                 }
-            }
+                Some(phase)
+            } else {
+                None
+            };
 
             let step_result = self.step_tstate_internal(
                 constraints,
@@ -657,15 +658,17 @@ impl SmsMachine {
                 true,
                 advance_psg_clock,
             );
-            if psg_phase_before == INPUT_CLOCK_DIVIDER - 1
-                && self.psg.input_divider_phase() == 0
-            {
-                if let Some(output) = psg_capture.as_deref_mut() {
-                    output[*capture_written] = SmsPsgCaptureSample {
-                        at: self.current_time(),
-                        output: self.psg.digital_output(),
-                    };
-                    *capture_written += 1;
+            if let Some(phase_before) = psg_phase_before {
+                if phase_before == INPUT_CLOCK_DIVIDER - 1
+                    && self.psg.input_divider_phase() == 0
+                {
+                    if let Some(output) = psg_capture.as_deref_mut() {
+                        output[*capture_written] = SmsPsgCaptureSample {
+                            at: self.current_time(),
+                            output: self.psg.digital_output(),
+                        };
+                        *capture_written += 1;
+                    }
                 }
             }
 
