@@ -314,9 +314,7 @@ impl SmsPsg {
         let internal_ticks = total / u128::from(INPUT_CLOCK_DIVIDER);
         let divider_phase_after = (total % u128::from(INPUT_CLOCK_DIVIDER)) as u8;
 
-        for _ in 0..internal_ticks {
-            tick_internal(&mut self.state, noise_reload);
-        }
+        advance_state_bulk(&mut self.state, internal_ticks, noise_reload);
 
         self.state.input_divider_phase = divider_phase_after;
         Ok(PsgAdvanceReport {
@@ -534,6 +532,120 @@ fn noise_counter_reload(state: &SmsPsgSnapshotV1) -> Result<u16, PsgError> {
     }
 }
 
+/// Advance tone/noise state without visiting every internal PSG tick.
+///
+/// This is an exact algebraic fast-forward of the existing scalar transition
+/// function. It changes neither the selected hardware model nor any write policy.
+fn advance_state_bulk(state: &mut SmsPsgSnapshotV1, ticks: u128, noise_reload: u16) {
+    if ticks == 0 {
+        return;
+    }
+
+    for channel in 0..3 {
+        advance_tone_channel(
+            state.tone_periods[channel],
+            &mut state.tone_counters[channel],
+            &mut state.tone_outputs[channel],
+            ticks,
+        );
+    }
+
+    let first_expiry = if state.noise_counter == 0 {
+        1
+    } else {
+        u128::from(state.noise_counter)
+    };
+    let events = if ticks < first_expiry {
+        state.noise_counter -= ticks as u16;
+        0
+    } else {
+        let elapsed_after_first = ticks - first_expiry;
+        let events = 1 + elapsed_after_first / u128::from(noise_reload);
+        let remainder = (elapsed_after_first % u128::from(noise_reload)) as u16;
+        state.noise_counter = noise_reload - remainder;
+        events
+    };
+
+    if events != 0 {
+        let was_high = state.noise_counter_output;
+        if events & 1 != 0 {
+            state.noise_counter_output = !was_high;
+        }
+        let rising_edges = events / 2 + u128::from(!was_high && events & 1 != 0);
+        advance_lfsr(&mut state.lfsr, state.noise_control & 0x04 != 0, rising_edges);
+    }
+}
+
+/// Fast-forward one tone channel while preserving the scalar tick recurrence.
+fn advance_tone_channel(period: u16, counter: &mut u16, output: &mut bool, ticks: u128) {
+    if period <= 1 {
+        *output = true;
+        return;
+    }
+
+    let first_expiry = if *counter == 0 {
+        1
+    } else {
+        u128::from(*counter)
+    };
+    if ticks < first_expiry {
+        *counter -= ticks as u16;
+        return;
+    }
+
+    let elapsed_after_first = ticks - first_expiry;
+    let events = 1 + elapsed_after_first / u128::from(period);
+    let remainder = (elapsed_after_first % u128::from(period)) as u16;
+    *counter = period - remainder;
+    if events & 1 != 0 {
+        *output = !*output;
+    }
+}
+
+/// Apply the exact linear LFSR transition an arbitrary number of times.
+///
+/// Binary exponentiation of the 16 basis vectors avoids assumptions about the
+/// polynomial's period and keeps very large virtual-time advances bounded.
+fn advance_lfsr(state: &mut u16, white_noise: bool, mut steps: u128) {
+    let mut transform = [0_u16; 16];
+    for (bit, basis) in transform.iter_mut().enumerate() {
+        *basis = lfsr_step(1_u16 << bit, white_noise);
+    }
+
+    while steps != 0 {
+        if steps & 1 != 0 {
+            *state = apply_lfsr_transform(&transform, *state);
+        }
+        steps >>= 1;
+        if steps != 0 {
+            let mut squared = [0_u16; 16];
+            for (bit, basis) in squared.iter_mut().enumerate() {
+                *basis = apply_lfsr_transform(&transform, transform[bit]);
+            }
+            transform = squared;
+        }
+    }
+}
+
+fn apply_lfsr_transform(transform: &[u16; 16], value: u16) -> u16 {
+    let mut result = 0_u16;
+    for (bit, basis) in transform.iter().enumerate() {
+        if value & (1_u16 << bit) != 0 {
+            result ^= basis;
+        }
+    }
+    result
+}
+
+fn lfsr_step(value: u16, white_noise: bool) -> u16 {
+    let feedback = if white_noise {
+        u16::from(((value & SMS_WHITE_NOISE_TAPS).count_ones() & 1) as u8)
+    } else {
+        value & 1
+    };
+    (value >> 1) | (feedback << 15)
+}
+
 fn tick_internal(state: &mut SmsPsgSnapshotV1, noise_reload: u16) {
     for (channel, period) in state.tone_periods.iter().copied().enumerate() {
         if period <= 1 {
@@ -604,6 +716,53 @@ mod tests {
             noise_divider_write_policy: NoiseDividerWritePolicy::PreserveCurrentPhase,
             tone2_noise_clock_policy: Tone2NoiseClockPolicy::BlockUnresolved,
         }
+    }
+
+    #[test]
+    fn bulk_advance_matches_scalar_ticks_across_counters_and_noise_modes() {
+        let tone_counters = [0, 1, 2, 17, 1023];
+        let noise_counters = [0, 1, 2, 16, 63, 1023];
+        let tick_counts = [0, 1, 2, 15, 16, 17, 31, 32, 63, 64, 65, 127, 255, 1024, 4097];
+
+        for rate in 0..=2 {
+            for white_noise in [false, true] {
+                for tone_counter in tone_counters {
+                    for noise_counter in noise_counters {
+                        for ticks in tick_counts {
+                            let mut initial = state();
+                            initial.noise_control = rate | if white_noise { 0x04 } else { 0 };
+                            initial.tone_counters = [tone_counter; 3];
+                            initial.tone_outputs = [true, false, true];
+                            initial.noise_counter = noise_counter;
+                            initial.noise_counter_output = noise_counter & 1 != 0;
+                            initial.lfsr = 0xACE1;
+
+                            let reload = noise_counter_reload(&initial).unwrap();
+                            let mut scalar = initial;
+                            for _ in 0..ticks {
+                                tick_internal(&mut scalar, reload);
+                            }
+
+                            let mut bulk = initial;
+                            advance_state_bulk(&mut bulk, u128::from(ticks), reload);
+                            assert_eq!(bulk, scalar, "rate={rate} white={white_noise} tone={tone_counter} noise={noise_counter} ticks={ticks}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn bulk_advance_handles_maximum_u128_horizon_without_tick_iteration() {
+        let mut psg = SmsPsg::new(state()).unwrap();
+        let report = psg.advance_input_clocks(u128::MAX).unwrap();
+
+        assert_eq!(report.input_clocks, u128::MAX);
+        assert_eq!(report.internal_ticks, u128::MAX / 16);
+        assert_eq!(report.divider_phase_after, 15);
+        assert_eq!(psg.snapshot().input_divider_phase, 15);
+        assert_ne!(psg.lfsr(), 0);
     }
 
     #[test]
