@@ -41,7 +41,7 @@ fn runtime(region: VdpRegion, rom: Vec<u8>) -> SmsRuntime {
     );
     let vdp = SmsVdp::new(SmsVdpInitialState {
         part_number: VdpPartNumber::Sms3155124,
-        registers: [0x10, 0x20, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        registers: [0x16, 0x40, 0, 0, 0, 0, 0, 0, 0, 0, 0],
         vram: Box::new([0; VRAM_BYTES]),
         cram: [0; CRAM_BYTES],
         address: 0,
