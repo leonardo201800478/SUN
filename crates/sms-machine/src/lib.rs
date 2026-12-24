@@ -432,7 +432,7 @@ impl SmsMachine {
         F: FnMut(Z80Action) -> Option<WaitSampleInput>,
     {
         let mut capture_written = 0;
-        self.run_until_internal(
+        self.run_until_internal::<F, false>(
             constraints,
             max_tstates,
             wait_sample_provider,
@@ -462,7 +462,7 @@ impl SmsMachine {
         F: FnMut(Z80Action) -> Option<WaitSampleInput>,
     {
         let mut capture_written = 0;
-        self.run_until_internal(
+        self.run_until_internal::<F, false>(
             constraints,
             max_tstates,
             wait_sample_provider,
@@ -493,7 +493,7 @@ impl SmsMachine {
     {
         let mut samples_written = 0;
         let run = self
-            .run_until_internal(
+            .run_until_internal::<F, true>(
                 constraints,
                 max_tstates,
                 wait_sample_provider,
@@ -511,7 +511,7 @@ impl SmsMachine {
         })
     }
 
-    fn run_until_internal<F>(
+    fn run_until_internal<F, const CAPTURE_PSG: bool>(
         &mut self,
         constraints: AdvanceConstraints,
         max_tstates: u64,
@@ -628,7 +628,10 @@ impl SmsMachine {
                 None
             };
 
-            let psg_phase_before = if let Some(output) = psg_capture.as_deref() {
+            let psg_phase_before = if CAPTURE_PSG {
+                let output = psg_capture
+                    .as_deref()
+                    .expect("capture specialization requires caller-owned output storage");
                 let phase = self.psg.input_divider_phase();
                 if *capture_written >= output.len() && phase == INPUT_CLOCK_DIVIDER - 1 {
                     let next_clock_cycles = self
@@ -653,7 +656,8 @@ impl SmsMachine {
 
             let step_result =
                 self.step_tstate_internal(constraints, wait_input, true, true, advance_psg_clock);
-            if let Some(phase_before) = psg_phase_before
+            if CAPTURE_PSG
+                && let Some(phase_before) = psg_phase_before
                 && phase_before == INPUT_CLOCK_DIVIDER - 1
                 && self.psg.input_divider_phase() == 0
                 && let Some(output) = psg_capture.as_deref_mut()
