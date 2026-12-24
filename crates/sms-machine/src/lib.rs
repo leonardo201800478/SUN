@@ -2439,7 +2439,7 @@ mod tests {
 
             let memory = SmsMemory::new(
                 cartridge,
-                MemoryControl::from_port_value(0),
+                MemoryControl::from_port_value(0xAB),
                 [0; SYSTEM_RAM_BYTES],
             );
             let mut machine = synthetic_machine_with_memory(
@@ -2567,17 +2567,15 @@ mod tests {
     }
 
     #[test]
-    fn unmapped_opcode_fetch_blocks_before_any_time_advance() {
-        let mut machine = synthetic_machine_with(vec![0x00], 0x40, Z80Registers::default());
-        machine.begin_instruction().unwrap();
+    fn selected_empty_card_slot_executes_open_bus_ff_through_z80() {
+        let registers = Z80Registers {
+            sp: 0xD000,
+            ..Z80Registers::default()
+        };
+        let mut machine = synthetic_machine_with(vec![0x00], 0x40, registers);
 
-        assert_eq!(
-            fixture_step(&mut machine),
-            MachineStepOutcome::BlockUnresolved {
-                reason: MachineStepBlockReason::UnmappedMemory { address: 0 },
-            }
-        );
-        assert_eq!(machine.current_time(), MachineTime::ZERO);
+        assert_eq!(run_fixture_instruction(&mut machine), 0xFF);
+        assert_eq!(machine.bridge().cpu().registers().pc, 0x0038);
     }
 
     #[test]
@@ -3715,7 +3713,7 @@ mod tests {
             hl: 0xC000,
             ..Z80Registers::default()
         };
-        let mut machine = synthetic_machine_with(vec![0x77], 0x10, registers);
+        let mut machine = synthetic_machine_with(vec![0x77], 0xBB, registers);
         machine.begin_instruction().unwrap();
         for _ in 0..4 {
             assert!(matches!(
