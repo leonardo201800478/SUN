@@ -160,10 +160,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let generation_source = Arc::clone(&command_firmware_generation);
                     let weak_window = window.as_weak();
                     let shared_entries = Arc::clone(&command_firmware_entries);
-                    let region = command_preferences.borrow().firmware_region.clone();
-                    let console = command_preferences.borrow().firmware_console.clone();
-                    let selected_id = command_preferences.borrow().selected_firmware(&console, &region).map(str::to_owned);
-                    let selected_name = selected_id.as_deref().and_then(firmware_name_for_id);
+                    let selected_selections = command_preferences.borrow().firmware_selections.clone();
                     std::thread::spawn(move || {
                         let catalog = SmsFirmwareCatalog::sms_default();
                         let scan_result = catalog.scan_directory(&path);
@@ -174,10 +171,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     *current = entries.clone();
                                 }
                                 let report = format_scan_report(&entries);
-                                let options = available_firmware_names(&entries, &region, &console);
                                 let _ = weak_window.upgrade_in_event_loop(move |window| {
+                                    let region = firmware_region_key(window.get_firmware_region().as_str());
+                                    let console = firmware_console_key(window.get_firmware_console().as_str());
+                                    let options = available_firmware_names(&entries, region, console);
+                                    let selected = selected_selections
+                                        .get(&format!("{console}_{region}"))
+                                        .and_then(|id| firmware_name_for_id(id));
                                     window.set_firmware_status(report.into());
-                                    set_firmware_option_model(&window, options, selected_name);
+                                    set_firmware_option_model(&window, options, selected);
                                     window.set_status_text("Scan concluído. Identificação não equivale a boot validado.".into());
                                 });
                             }
@@ -342,6 +344,28 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+
+
+/// Map the visible region label to its stable preference key.
+fn firmware_region_key(label: &str) -> &'static str {
+    match label {
+        "Brasil" => "brazil",
+        "USA" => "usa",
+        "Europa" => "europe",
+        "Japão" => "japan",
+        "Coreia" => "korea",
+        _ => "auto",
+    }
+}
+
+/// Map the visible console label to its stable preference key.
+fn firmware_console_key(label: &str) -> &'static str {
+    match label {
+        "Master System II (SMS2)" => "sms2",
+        "Samsung Gam*Boy II" => "samsung",
+        _ => "sms1",
+    }
+}
 
 /// Convert a persisted region key into the localized label used by Slint.
 fn firmware_region_label(region: &str) -> &'static str {
