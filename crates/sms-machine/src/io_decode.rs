@@ -70,7 +70,11 @@ mod tests {
                     0x00 | 0x05 | 0x0A => Some(N02PsgWrite::Tone0VolumeData),
                     _ => None,
                 };
-                assert_eq!(decode_n02_psg_write(port, data), expected, "data={data:#04X}");
+                assert_eq!(
+                    decode_n02_psg_write(port, data),
+                    expected,
+                    "data={data:#04X}"
+                );
             }
         }
     }
