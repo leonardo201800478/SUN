@@ -550,13 +550,14 @@ fn advance_state_bulk(state: &mut SmsPsgSnapshotV1, ticks: u128, noise_reload: u
         return;
     }
 
-    for channel in 0..3 {
-        advance_tone_channel(
-            state.tone_periods[channel],
-            &mut state.tone_counters[channel],
-            &mut state.tone_outputs[channel],
-            ticks,
-        );
+    for ((period, counter), output) in state
+        .tone_periods
+        .iter()
+        .copied()
+        .zip(state.tone_counters.iter_mut())
+        .zip(state.tone_outputs.iter_mut())
+    {
+        advance_tone_channel(period, counter, output, ticks);
     }
 
     let first_expiry = if state.noise_counter == 0 {
