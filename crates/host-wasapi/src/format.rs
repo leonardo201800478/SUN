@@ -188,9 +188,11 @@ mod tests {
 
         encode_mono(&[0.375], &mut output, format).unwrap();
 
-        let samples: Vec<f32> = output
-            .chunks_exact(4)
-            .map(|bytes| f32::from_le_bytes(bytes.try_into().unwrap()))
+        let (sample_bytes, remainder) = output.as_chunks::<4>();
+        assert!(remainder.is_empty());
+        let samples: Vec<f32> = sample_bytes
+            .iter()
+            .map(|bytes| f32::from_le_bytes(*bytes))
             .collect();
         assert_eq!(samples[0].to_bits(), 0.375_f32.to_bits());
         assert_eq!(samples[1].to_bits(), 0.375_f32.to_bits());
