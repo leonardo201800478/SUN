@@ -1083,10 +1083,11 @@ impl SmsMachine {
             }
         };
 
-        // CHRONOS has committed this local edge. Commit the matching PSG
-        // digital clock before any later bus/CPU continuation error can leave
-        // the peripheral behind virtual time. This is a software state commit,
-        // not a claim about physical sub-T-state bus-edge ordering.
+        // CHRONOS has committed this local edge. On the integrated SMS path,
+        // commit the matching PSG state before any later bus/CPU continuation
+        // error can leave the peripheral behind virtual time. CPU-only diagnostic
+        // paths deliberately opt out. This is software accounting, not a claim
+        // about physical sub-T-state bus-edge ordering.
         self.commit_psg_for_elapsed_z80_cycles(
             z80_cycles_before,
             psg_after_tstate,
