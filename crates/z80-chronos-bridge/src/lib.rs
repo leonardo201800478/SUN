@@ -160,6 +160,59 @@ impl Z80ChronosBridge {
     pub const fn clock(&self) -> &ClockDomain {
         &self.clock
     }
+
+    /// Preview how many local Z80 clock edges the next grant would consume.
+    ///
+    /// This is a read-only timing query for device preflight. It mirrors the
+    /// bridge's exact edge/constraint calculation without committing CHRONOS
+    /// time, admitting a bus transaction, or consuming a CPU continuation.
+    /// The subsequent grant repeats all validation against the live state.
+    ///
+    /// A pending endpoint already consumed its shared clock edge, so releasing
+    /// that endpoint later returns zero additional local cycles.
+    pub fn preview_next_tstate_clock_cycles(
+        &self,
+        constraints: AdvanceConstraints,
+    ) -> Result<u128, BridgeError> {
+        self.ensure_operational()?;
+        if self.pending_grant.is_some() || self.pending_plan.is_some() {
+            return Err(BridgeError::GrantAlreadyPending);
+        }
+
+        let action = self.cpu.next_action().map_err(BridgeError::Z80)?;
+        if let Some(pending) = self.pending_endpoint {
+            let current = self.clock.current_time();
+            if current != pending.at || action != pending.action {
+                return Err(BridgeError::StaleGrant);
+            }
+            return Ok(0);
+        }
+        if matches!(action, Z80Action::InstructionBoundary { .. }) {
+            return Err(BridgeError::InstructionBoundaryPending);
+        }
+
+        let edge = self.clock.edge_time_after(1).map_err(BridgeError::Clock)?;
+        let target = exact_machine_time(edge)?;
+        let current = self.clock.current_time();
+        let plan = plan_advance(current, target, constraints).map_err(|_| BridgeError::Plan)?;
+        let preview_target = if plan.limit() < target {
+            plan.limit()
+        } else {
+            target
+        };
+        let preview = self
+            .clock
+            .preview_advance_to(preview_target)
+            .map_err(BridgeError::Clock)?;
+        let expected = if plan.limit() < target { 0 } else { 1 };
+        if preview.elapsed_cycles() != expected {
+            return Err(BridgeError::UnexpectedCycleCount {
+                expected,
+                actual: preview.elapsed_cycles(),
+            });
+        }
+        Ok(preview.elapsed_cycles())
+    }
     pub const fn cpu(&self) -> &Z80 {
         &self.cpu
     }
