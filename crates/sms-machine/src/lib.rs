@@ -1114,13 +1114,80 @@ impl SmsMachine {
                     io_write: None,
                 }
             }
-            Z80Action::IoRead(_) => {
-                return Ok(MachineStepOutcome::BlockUnresolved {
-                    reason: MachineStepBlockReason::IoReadDecodeUnresolved,
-                });
+            Z80Action::IoRead(pins) => {
+                if !_allow_io_write {
+                    return Ok(MachineStepOutcome::BlockUnresolved {
+                        reason: MachineStepBlockReason::IoReadAuthorizationMissing,
+                    });
+                }
+                let Some(decoded) = decode_sms_io_read(pins.port_address) else {
+                    return Ok(MachineStepOutcome::BlockUnresolved {
+                        reason: MachineStepBlockReason::IoReadDecodeUnresolved,
+                    });
+                };
+                if decoded == SmsIoReadTarget::VdpStatus {
+                    return Ok(MachineStepOutcome::BlockUnresolved {
+                        reason: MachineStepBlockReason::IoReadAuthorizationMissing,
+                    });
+                }
+                let pending = match self.pending_io_read_authorization {
+                    Some(pending) if pending.matches(pins) => pending,
+                    Some(_) => {
+                        return Ok(MachineStepOutcome::BlockUnresolved {
+                            reason: MachineStepBlockReason::IoReadAuthorizationMissing,
+                        });
+                    }
+                    None if pins.phase == sun_z80_core::IoCyclePhase::T1 => {
+                        let operation = IoOperationId::new("sms1.vdp.data-read")
+                            .ok_or(SmsMachineError::IoAuthorizationContextMismatch)?;
+                        let port = PortMatch::new(0x00BE, 0x00FF)
+                            .ok_or(SmsMachineError::IoAuthorizationContextMismatch)?;
+                        let Ok(authorization) = self.resolve_io_read_authorization(operation, port)
+                        else {
+                            return Ok(MachineStepOutcome::BlockUnresolved {
+                                reason: MachineStepBlockReason::IoReadAuthorizationMissing,
+                            });
+                        };
+                        if authorization.basis() != IoAuthorizationBasis::SoftwareCompatibility
+                            || authorization.profile() != self.context.profile()
+                            || authorization.software_model()
+                                != self.context.device_model.contract_identity().unwrap()
+                            || authorization.device() != self.context.hardware()
+                            || authorization.owner_id() != self.context.z80_owner()
+                            || authorization.generation() != self.context.generation()
+                            || authorization.operation().as_str() != "sms1.vdp.data-read"
+                            || !authorization.authorizes_port_read(pins.port_address)
+                        {
+                            return Ok(MachineStepOutcome::BlockUnresolved {
+                                reason: MachineStepBlockReason::IoReadAuthorizationMissing,
+                            });
+                        }
+                        let pending = PendingIoReadAuthorization {
+                            transaction_id: pins.transaction_id,
+                            port_address: pins.port_address,
+                            authorization,
+                        };
+                        self.pending_io_read_authorization = Some(pending);
+                        pending
+                    }
+                    None => {
+                        return Ok(MachineStepOutcome::BlockUnresolved {
+                            reason: MachineStepBlockReason::IoReadAuthorizationMissing,
+                        });
+                    }
+                };
+                StepActionPlan {
+                    transaction_id: Some(pins.transaction_id),
+                    wait_required: pins.wait_sample,
+                    sample_value: None,
+                    transaction_complete: pins.phase == sun_z80_core::IoCyclePhase::T3
+                        && pins.data_sample,
+                    memory_write: None,
+                    io_write: None,
+                }
             }
             Z80Action::IoWrite(pins) => {
-                let Some(decoded) = decode_n02_psg_write(pins.port_address, pins.data) else {
+                let Some(decoded) = decode_sms_io_write(pins.port_address, pins.data) else {
                     return Ok(MachineStepOutcome::BlockUnresolved {
                         reason: MachineStepBlockReason::IoWriteDecodeUnresolved,
                     });
@@ -1130,22 +1197,34 @@ impl SmsMachine {
                         reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
                     });
                 }
-
                 let pending = match self.pending_io_write_authorization {
                     Some(pending) => pending,
                     None if pins.phase == sun_z80_core::IoCyclePhase::T1 => {
+                        let port = if decoded.is_software_compatibility() {
+                            PortMatch::new(u16::from(pins.port_address as u8), 0x00FF)
+                        } else {
+                            PortMatch::new(pins.port_address, u16::MAX)
+                        }
+                        .ok_or(SmsMachineError::IoAuthorizationContextMismatch)?;
                         #[cfg(test)]
-                        let authorization = self.io_commit_authorization;
+                        let authorization = if decoded.is_software_compatibility() {
+                            self.resolve_io_write_authorization(
+                                IoOperationId::new(decoded.operation_id())
+                                    .ok_or(SmsMachineError::IoAuthorizationContextMismatch)?,
+                                port,
+                            )
+                            .ok()
+                        } else {
+                            self.io_commit_authorization
+                        };
                         #[cfg(not(test))]
                         let authorization = self
                             .resolve_io_write_authorization(
                                 IoOperationId::new(decoded.operation_id())
                                     .ok_or(SmsMachineError::IoAuthorizationContextMismatch)?,
-                                PortMatch::new(pins.port_address, u16::MAX)
-                                    .ok_or(SmsMachineError::IoAuthorizationContextMismatch)?,
+                                port,
                             )
                             .ok();
-
                         let Some(authorization) = authorization else {
                             return Ok(MachineStepOutcome::BlockUnresolved {
                                 reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
@@ -1157,7 +1236,7 @@ impl SmsMachine {
                             });
                         }
                         let Some(effect_id) = pins.transaction_id.checked_add(1) else {
-                            return Err(SmsMachineError::PsgEffectIdExhausted);
+                            return Err(SmsMachineError::IoEffectIdExhausted);
                         };
                         let pending = PendingIoWriteAuthorization {
                             transaction_id: pins.transaction_id,
@@ -1175,7 +1254,6 @@ impl SmsMachine {
                         });
                     }
                 };
-
                 if !pending.matches(pins, decoded)
                     || !self.io_write_is_authorized(pins, pending.authorization)
                 {
@@ -1183,14 +1261,13 @@ impl SmsMachine {
                         reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
                     });
                 }
-
                 StepActionPlan {
                     transaction_id: Some(pins.transaction_id),
                     wait_required: pins.wait_sample,
                     sample_value: None,
                     transaction_complete: pins.device_commit_pending,
                     memory_write: None,
-                    io_write: Some((pins.data, pending.effect_id)),
+                    io_write: Some((decoded, pins.data, pending.effect_id)),
                 }
             }
             Z80Action::InstructionBoundary { .. } => unreachable!("handled above"),
