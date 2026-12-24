@@ -477,8 +477,10 @@ impl SmsMachine {
     ///
     /// Capture occurs only when the machine commits the corresponding PSG input
     /// clock. A full output slice stops before the T-state that would emit the
-    /// next sample; the caller can resume with the remaining slice. This does
-    /// not create a PCM rate, analog transfer, or host clock.
+    /// next sample; the caller can resume with the remaining slice. If a later
+    /// machine error occurs after a committed PSG edge, the error reports how
+    /// many samples were already written. This does not create a PCM rate,
+    /// analog transfer, or host clock.
     pub fn run_sms_until_with_psg_capture<F>(
         &mut self,
         constraints: AdvanceConstraints,
