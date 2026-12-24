@@ -1,6 +1,6 @@
 # SMS1 PSG — digital state core 001
 
-**Status:** deterministic device-local digital core with caller-owned per-tick digital output snapshots; partial CHRONOS T-state advancement is implemented separately in `sun-sms-machine`; production PSG I/O and PCM remain blocked
+**Status:** deterministic device-local digital core with caller-owned per-tick digital output snapshots; partial CHRONOS T-state advancement and bounded capture are implemented in `sun-sms-machine`; production PSG I/O remains blocked, while PCM/DSP and WASAPI adapter crates exist without gameplay/desktop connection
 **Profile:** SMS1 integrated PSG in Sega 315-5124 VDP
 **Crate:** `sun-sms-psg`
 **Related evidence:** [PSG_SMS1_001.md](../../docs/sms/PSG_SMS1_001.md), [PSG_SMS1_REFERENCE_VECTORS.md](../../docs/sms/PSG_SMS1_REFERENCE_VECTORS.md), issue [#1509](https://github.com/leonardo201800478/SUN/issues/1509)
@@ -24,7 +24,7 @@ Not implemented:
 
 - Z80 I/O decoder or port $7F commit timing.
 - CHRONOS participant/dispatcher integration.
-- Mixer, amplitude table, PCM generation, resampler, filters, analog board response or CPAL.
+- Mixer, amplitude table, PCM generation, resampler, filters, analog board response or host output **inside this device-local crate**; separate `sun-sms-audio-dsp` and `sun-sms-audio-host` crates now provide caller-configured PCM conversion and a standalone WASAPI adapter.
 - Universal power-on/reset phase.
 - Hardware-proven Tone-2/noise phase relation.
 
@@ -145,7 +145,7 @@ These are software-model tests. No ROM, physical hardware, analog capture, PSG I
 
 ## 9. Adversarial review
 
-The API review is recorded in [PSG_SMS1_CORE_REVIEW_001.md](PSG_SMS1_CORE_REVIEW_001.md). Result: PASS WITH LIMITATIONS for device-local digital state only. It does not approve CHRONOS/machine integration, Z80 I/O connection, whole-machine snapshot or gameplay validation. The review adds snapshot continuation, atomic overflow and Tone-2 period 0/1 rejection tests; the clock-domain follow-up adds a preserved-countdown tone-write test. The crate had 19 unit tests before the bulk-advance optimization; the current suite adds two fast-forward regressions (21 total).
+The API review is recorded in [PSG_SMS1_CORE_REVIEW_001.md](PSG_SMS1_CORE_REVIEW_001.md). Result: PASS WITH LIMITATIONS for device-local digital state only. It does not approve CHRONOS/machine integration, Z80 I/O connection, whole-machine snapshot or gameplay validation. The review adds snapshot continuation, atomic overflow and Tone-2 period 0/1 rejection tests; the clock-domain follow-up adds a preserved-countdown tone-write test. The crate had 19 unit tests before the bulk-advance optimization; the current suite adds two fast-forward regressions and later discriminating cases (26 total as of 2026-12-24).
 
 ## 10. Integration gates and next work
 
@@ -182,7 +182,7 @@ untouched.
 
 This is a digital observation stream, not an audio waveform. It does not
 resolve the proposal's unverified attenuation transfer, unipolar amplitude,
-DAC scale, board response, decimation rate, or CPAL integration. Those remain
+DAC scale, board response, decimation rate, or final gameplay/desktop audio integration. Those remain
 separate evidence and implementation gates. The default
 `Tone2NoiseClockPolicy::BlockUnresolved` is unchanged.
 
@@ -213,3 +213,22 @@ counters, noise counter/LFSR and output pipeline. No V1 implementation was
 copied; V1 is not treated as an oracle for unresolved noise phase or write
 semantics. The optimization is derived from the V2 transition function and
 keeps every unresolved policy unchanged.
+
+
+## 13. Post-core audio and host integration status — 2026-12-24
+
+Subsequent increments added bounded CHRONOS-aligned PSG capture in
+`sun-sms-machine`/`sun-sms-runtime`, caller-configured transfer and rational
+FIR/analog DSP in `sun-sms-audio-dsp`, and a standalone native WASAPI adapter
+in `sun-sms-audio-host`. These layers consume committed digital snapshots;
+they do not move the PSG's clock or resolve its device-local UNKNOWNs.
+
+The desktop still does not construct an active SMS session or instantiate the
+audio worker. `BackendCapabilities::audio_output` remains false. Production
+write acceptance through PSG port `$7F` remains blocked by
+`PsgWriteOrderingUnresolved`; no gameplay PCM is claimed.
+
+The current `sun-sms-psg` source contains 26 unit tests. Older references to
+19 or 21 tests in this document are historical counts and are superseded by
+this dated status. The reference-vector document remains a software-model
+vector set, not a physical PCM golden capture.
