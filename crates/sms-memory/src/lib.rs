@@ -5,7 +5,7 @@
 //! This crate deliberately owns no clock, CPU execution, VDP, PSG, or I/O
 //! dispatcher. The separate CartridgeImage API performs explicit pre-session
 //! file loading; the address-space read/write path never accesses storage.
-//! Reads without a modeled bus driver are Unmapped, not an invented open-bus value.
+//! Selected empty external slots return OpenBus; unresolved mapping behavior stays Unmapped.
 
 mod cartridge_image;
 pub use cartridge_image::{CartridgeImage, CartridgeImageError, CartridgeImageLoadError};
