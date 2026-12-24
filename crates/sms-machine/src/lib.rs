@@ -653,16 +653,16 @@ impl SmsMachine {
 
             let step_result =
                 self.step_tstate_internal(constraints, wait_input, true, true, advance_psg_clock);
-            if let Some(phase_before) = psg_phase_before {
-                if phase_before == INPUT_CLOCK_DIVIDER - 1 && self.psg.input_divider_phase() == 0 {
-                    if let Some(output) = psg_capture.as_deref_mut() {
-                        output[*capture_written] = SmsPsgCaptureSample {
-                            at: self.current_time(),
-                            output: self.psg.digital_output(),
-                        };
-                        *capture_written += 1;
-                    }
-                }
+            if let Some(phase_before) = psg_phase_before
+                && phase_before == INPUT_CLOCK_DIVIDER - 1
+                && self.psg.input_divider_phase() == 0
+                && let Some(output) = psg_capture.as_deref_mut()
+            {
+                output[*capture_written] = SmsPsgCaptureSample {
+                    at: self.current_time(),
+                    output: self.psg.digital_output(),
+                };
+                *capture_written += 1;
             }
 
             match step_result? {
