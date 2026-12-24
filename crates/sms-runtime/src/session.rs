@@ -38,8 +38,11 @@ use crate::{SmsRuntime, SmsRuntimeMedia};
 /// Explicit firmware policy for one SMS software-compatibility session.
 #[derive(Debug, Default)]
 pub enum SmsRuntimeBootMode {
-    /// Start the cartridge at the reset vector without a BIOS image.
+    /// Start a cartridge through the explicit compatibility firmware-bypass state.
+    /// This is a software-compatibility profile, not a claim about Mark III power-on.
     #[default]
+    ExplicitCompatibilityFirmwareBypass,
+    /// Backward-compatible spelling for the explicit compatibility bypass.
     DirectCartridge,
     /// Map a previously content-validated Master System firmware image.
     WithBios(FirmwareImage),
@@ -183,14 +186,15 @@ impl SmsRuntime {
             Some(media),
             profile,
             z80_owner,
-            SmsRuntimeBootMode::DirectCartridge,
+            SmsRuntimeBootMode::ExplicitCompatibilityFirmwareBypass,
         )
     }
 
     /// Compose an SMS1 profile session with an explicit firmware policy.
     ///
-    /// DirectCartridge is the default. WithBios accepts only an already validated
-    /// Master System FirmwareImage; no BIOS bytes or hashes are embedded here.
+    /// ExplicitCompatibilityFirmwareBypass is the default. It initializes the
+    /// compatibility stack, memory-control mirror and input latch. WithBios accepts
+    /// only an already validated conventional 8 KiB Master System image.
     pub fn from_media_for_profile_with_boot_mode(
         media: SmsRuntimeMedia,
         profile: SmsSoftwareProfile,
@@ -271,12 +275,18 @@ impl SmsRuntime {
                 .map_err(SmsRuntimeSessionError::Cartridge)
             })
             .transpose()?;
-        let initial_system_ram = [0; SYSTEM_RAM_BYTES];
+        let mut initial_system_ram = [0; SYSTEM_RAM_BYTES];
+        let mut z80_registers = Z80Registers::default();
         let (bios, memory_control) = match boot_mode {
-            SmsRuntimeBootMode::DirectCartridge => {
+            SmsRuntimeBootMode::ExplicitCompatibilityFirmwareBypass
+            | SmsRuntimeBootMode::DirectCartridge => {
                 if cartridge.is_none() {
                     return Err(SmsRuntimeSessionError::MissingCartridge);
                 }
+                // OBSERVATION: compatibility bypass state for SMS1 software.
+                // This is not a universal physical power-on/reset claim.
+                z80_registers.sp = 0xDFF0;
+                initial_system_ram[0] = 0xAB; // $C000 mirrors the $3E latch.
                 (None, MemoryControl::from_port_value(0xAB))
             }
             SmsRuntimeBootMode::WithBios(firmware) => {
@@ -350,7 +360,7 @@ impl SmsRuntime {
         let machine = SmsMachine::new_with_architectural_state(
             context,
             clock,
-            Z80Registers::default(),
+            z80_registers,
             Z80ArchitecturalState::default(),
             memory,
             vdp,
@@ -644,7 +654,7 @@ mod tests {
         );
     }
     #[test]
-    fn sms1_profile_builder_uses_explicit_direct_cartridge_defaults() {
+    fn sms1_profile_builder_uses_explicit_compatibility_bypass_defaults() {
         use sun_sms_machine::SMS1_NTSC_JAPAN;
         use sun_sms_memory::{BusRead, MapperKind};
 
@@ -676,6 +686,8 @@ mod tests {
         );
         assert_eq!(runtime.machine().memory().firmware_len(), None);
         assert_eq!(runtime.machine().controller_port_3f(), 0xFF);
+        assert_eq!(runtime.machine().bridge().cpu().registers().sp, 0xDFF0);
+        assert_eq!(runtime.machine().memory().read(0xC000), BusRead::Driven(0xAB));
         assert_eq!(
             runtime.machine().memory().read(0x0000),
             BusRead::Driven(0x00)
