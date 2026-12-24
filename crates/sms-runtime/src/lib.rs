@@ -583,6 +583,73 @@ mod tests {
     }
 
     #[test]
+    fn runtime_psg_capture_includes_a_chronos_committed_endpoint_edge() {
+        use sun_bus_core::WaitSource;
+        use sun_chronos_coordinator::{AdvanceConstraints, OwnedDeadline};
+        use sun_sms_machine::{
+            SmsCpuRunStopReason, SmsVdpRasterCursor, WaitSampleInput,
+        };
+        use sun_sms_vdp::{DisplayHeight, VdpRegion};
+        use sun_z80_core::Z80Action;
+
+        let identity = TemporalIdentity {
+            owner: 41,
+            id: 7,
+            generation: 2,
+        };
+        let cursor =
+            SmsVdpRasterCursor::new(identity, VdpRegion::Ntsc, DisplayHeight::Lines192, 0, 0)
+                .unwrap();
+        let mut runtime = SmsRuntime::new(synthetic_machine(), cursor).unwrap();
+        let mut captured = [SmsPsgCaptureSample {
+            at: MachineTime::ZERO,
+            output: PsgDigitalOutput {
+                channel_logic_levels: [false; 4],
+                attenuation: [0; 4],
+            },
+        }];
+        let constraints =
+            AdvanceConstraints::new(MachineTime::from_ticks(20)).with_deadline(OwnedDeadline {
+                identity: TemporalIdentity {
+                    owner: 7,
+                    id: 1,
+                    generation: 3,
+                },
+                at: MachineTime::from_ticks(16),
+            });
+
+        let report = runtime
+            .run_sms_until_with_psg_capture(
+                constraints,
+                16,
+                &mut captured,
+                |action| match action {
+                    Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    }),
+                    _ => None,
+                },
+            )
+            .unwrap();
+
+        assert_eq!(report.samples_written, 1);
+        assert_eq!(report.run.tstates_completed, 15);
+        assert!(matches!(
+            report.run.stop_reason,
+            SmsCpuRunStopReason::TemporalEndpoint { at, .. }
+                if at == MachineTime::from_ticks(16)
+        ));
+        assert_eq!(report.run.end_time, MachineTime::from_ticks(16));
+        assert_eq!(captured[0].at, MachineTime::from_ticks(16));
+        assert_eq!(runtime.machine().psg().input_divider_phase(), 0);
+        assert_eq!(
+            captured[0].output,
+            runtime.machine().psg().digital_output()
+        );
+    }
+
+    #[test]
     fn runtime_psg_capture_is_chunk_invariant_across_caller_partitions() {
         use sun_bus_core::WaitSource;
         use sun_chronos_coordinator::AdvanceConstraints;
