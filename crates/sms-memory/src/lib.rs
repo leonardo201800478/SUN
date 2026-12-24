@@ -733,11 +733,11 @@ mod tests {
         let cartridge = Cartridge::new_linear(vec![0x5A; 0x4000]).unwrap();
         let mut memory = enabled_memory(cartridge);
         memory.write_memory_control_port(0x50);
-        assert_eq!(memory.read(0x0000), BusRead::Unmapped);
+        assert_eq!(memory.read(0x0000), BusRead::OpenBus);
         assert_eq!(memory.read(0xC000), BusRead::Unmapped);
 
         memory.write_memory_control_port(0x40);
-        assert_eq!(memory.read(0x0000), BusRead::Unmapped);
+        assert_eq!(memory.read(0x0000), BusRead::OpenBus);
         assert_eq!(memory.read(0xC000), BusRead::Driven(0));
     }
 
