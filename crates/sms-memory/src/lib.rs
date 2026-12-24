@@ -2,9 +2,9 @@
 
 //! Sega Master System memory and Sega cartridge mapping primitives.
 //!
-//! This crate deliberately owns no clock, CPU execution, VDP, PSG, I/O
-//! dispatcher, or BIOS mapping. The separate CartridgeImage API performs explicit
-//! pre-session file loading; the address-space read/write path never accesses storage.
+//! This crate deliberately owns no clock, CPU execution, VDP, PSG, or I/O
+//! dispatcher. The separate CartridgeImage API performs explicit pre-session
+//! file loading; the address-space read/write path never accesses storage.
 //! Reads without a modeled bus driver are Unmapped, not an invented open-bus value.
 
 mod cartridge_image;
@@ -436,11 +436,19 @@ pub enum FirmwareMappingError {
     FirmwareExceedsWindow { size: usize, maximum: usize },
 }
 
-/// SMS memory map for the first SMS1 cartridge/RAM slice.
-////
-//// Firmware is an optional immutable overlay selected before execution. The
-//// port-3E BIOS-disable bit controls whether that overlay or cartridge ROM is
-//// visible at the corresponding low addresses.
+impl fmt::Display for FirmwareMappingError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+
+impl std::error::Error for FirmwareMappingError {}
+
+/// SMS memory map for the first SMS1 cartridge/RAM/firmware slice.
+///
+/// Firmware is an optional immutable overlay selected before execution. The
+/// port-3E BIOS-disable bit controls whether that overlay or cartridge ROM is
+/// visible at the corresponding low addresses.
 pub struct SmsMemory {
     cartridge: Cartridge,
     system_ram: [u8; SYSTEM_RAM_BYTES],
@@ -579,8 +587,8 @@ impl SmsMemory {
 #[cfg(test)]
 mod tests {
     use super::{
-        BusRead, Cartridge, CartridgeError, MapperKind, MemoryControl, SYSTEM_RAM_BYTES,
-        SegaMapperRevision, SmsMemory,
+        BusRead, Cartridge, CartridgeError, FirmwareMappingError, MapperKind, MemoryControl,
+        SMS_BIOS_WINDOW_BYTES, SYSTEM_RAM_BYTES, SegaMapperRevision, SmsMemory,
     };
 
     fn enabled_memory(cartridge: Cartridge) -> SmsMemory {
