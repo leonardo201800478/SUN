@@ -5660,7 +5660,19 @@ mod tests {
             SmsCpuRunStopReason::TemporalEndpoint { at, .. }
                 if at == MachineTime::from_ticks(1)
         ));
-        assert_eq!(machine.psg().input_divider_phase(), (before_phase + 1) % 16);
+        let phase_after_endpoint = machine.psg().input_divider_phase();
+        assert_eq!(phase_after_endpoint, (before_phase + 1) % 16);
+        assert_eq!(machine.bridge().clock().total_cycles(), 1);
+
+        // Releasing the endpoint completes the already-reached CPU edge. It
+        // must not consume a second PSG input clock at the same timestamp.
+        let released = machine
+            .run_sms_until(AdvanceConstraints::new(MachineTime::from_ticks(10)), 1, |_| None)
+            .unwrap();
+        assert_eq!(released.tstates_completed, 1);
+        assert_eq!(released.end_time, MachineTime::from_ticks(1));
+        assert_eq!(machine.bridge().clock().total_cycles(), 1);
+        assert_eq!(machine.psg().input_divider_phase(), phase_after_endpoint);
     }
 
     #[test]
