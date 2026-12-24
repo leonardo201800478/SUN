@@ -357,6 +357,43 @@ mod tests {
     }
 
     #[test]
+    fn shared_device_transport_uploads_and_reads_back_without_requesting_another_adapter() {
+        use super::WgpuVideoOutput;
+
+        let instance =
+            wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+        let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+            power_preference: wgpu::PowerPreference::HighPerformance,
+            force_fallback_adapter: false,
+            compatible_surface: None,
+            apply_limit_buckets: false,
+        }))
+        .expect("Windows CI must provide a WGPU adapter for shared-device transport");
+
+        let (device, queue) = pollster::block_on(
+            adapter.request_device(&wgpu::DeviceDescriptor::default()),
+        )
+        .expect("WGPU adapter must provide a device for shared-device transport");
+
+        let mut output = WgpuVideoOutput::from_shared_device(&device, &queue);
+        assert!(output.adapter_info().is_none());
+
+        let source: Vec<u8> = (0..65 * 3 * 4)
+            .map(|index| ((index * 7 + 13) % 251) as u8)
+            .collect();
+        output
+            .upload_rgba8(Rgba8Frame::new(65, 3, &source).unwrap())
+            .unwrap();
+        assert_eq!(output.readback_rgba8().unwrap(), source);
+
+        let resized = [0xAB, 0xCD, 0xEF, 0xFF];
+        output
+            .upload_rgba8(Rgba8Frame::new(1, 1, &resized).unwrap())
+            .unwrap();
+        assert_eq!(output.readback_rgba8().unwrap(), resized);
+    }
+
+    #[test]
     fn gpu_upload_readback_preserves_rgba8_and_supports_extent_changes() {
         use super::WgpuVideoOutput;
 
