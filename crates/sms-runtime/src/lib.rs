@@ -684,7 +684,7 @@ mod tests {
         assert_eq!(whole_report.samples_written, 4);
 
         for index in 0..4 {
-            let end = (index as u64 + 1) * 16;
+            let end = (index as u128 + 1) * 16;
             let report = split
                 .run_sms_until_with_psg_capture(
                     AdvanceConstraints::new(MachineTime::from_ticks(end)),
