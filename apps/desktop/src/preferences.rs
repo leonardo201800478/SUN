@@ -111,13 +111,6 @@ impl Preferences {
             .map(|value| value.split_once('|').map_or(value.as_str(), |(id, _)| id))
     }
 
-    /// Return the persisted path for one model/region pair, if one was recorded.
-    pub fn selected_firmware_path(&self, console: &str, region: &str) -> Option<&str> {
-        self.firmware_selections
-            .get(&format!("{console}_{region}"))
-            .and_then(|value| value.split_once('|').map(|(_, path)| path))
-    }
-
     /// Persist the selected descriptor ID and exact scanned file path for one model/region pair.
     pub fn set_selected_firmware(&mut self, console: &str, region: &str, id: String, path: String) {
         let key = format!("{console}_{region}");
