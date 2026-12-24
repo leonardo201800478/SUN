@@ -426,7 +426,7 @@ mod tests {
             z80_registers: Z80Registers::default(),
             z80_architectural_state: Z80ArchitecturalState::synthetic_zeroed(),
             cartridge_mapping,
-            memory_control: MemoryControl::from_port_value(0),
+            memory_control: MemoryControl::from_port_value(0xAB),
             initial_system_ram: [0; SYSTEM_RAM_BYTES],
             vdp_initial_state: SmsVdpInitialState {
                 part_number: VdpPartNumber::Sms3155124,
