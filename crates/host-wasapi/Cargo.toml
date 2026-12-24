@@ -6,8 +6,6 @@ license-file.workspace = true
 publish.workspace = true
 
 [dependencies]
-sun-sms-audio-dsp = { path = "../sms-audio-dsp" }
-
 [target.'cfg(windows)'.dependencies]
 rtrb = "=0.4.1"
 wasapi = "=0.28.0"
