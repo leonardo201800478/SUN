@@ -58,6 +58,21 @@ pub fn firmware_id_for_name(name: &str) -> Option<String> {
         .map(|entry| entry.descriptor.id().to_owned())
 }
 
+
+/// Return the deterministic first scanned path for a stable firmware descriptor ID.
+pub fn firmware_path_for_id(entries: &[SmsFirmwareScanEntry], descriptor_id: &str) -> Option<String> {
+    let catalog = SmsFirmwareCatalog::sms_default();
+    let id = catalog
+        .entries()
+        .iter()
+        .find(|entry| entry.descriptor.id() == descriptor_id)?
+        .id;
+    entries
+        .iter()
+        .find(|entry| entry.status == SmsFirmwareScanStatus::Identified && entry.firmware_id == Some(id))
+        .map(|entry| entry.path.to_string_lossy().into_owned())
+}
+
 /// Summarize scan outcomes without exposing firmware bytes or full hashes.
 pub fn format_scan_report(entries: &[SmsFirmwareScanEntry]) -> String {
     let mut identified = 0usize;
