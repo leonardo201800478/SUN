@@ -1,6 +1,7 @@
 use super::{
-    SMS1_NTSC_TICKS_PER_FRAME, SMS1_NTSC_TICKS_PER_LINE, SMS1_PAL_LINES_PER_FRAME,
-    SMS1_PAL_TICKS_PER_FRAME, SmsRuntime, SmsRuntimeSoftwareFrameOutcome,
+    SMS1_NTSC_TICKS_PER_FRAME, SMS1_NTSC_TICKS_PER_LINE, SMS1_NTSC_TSTATES_PER_FRAME,
+    SMS1_NTSC_TSTATES_PER_LINE, SMS1_PAL_LINES_PER_FRAME, SMS1_PAL_TICKS_PER_FRAME,
+    SMS1_PAL_TSTATES_PER_FRAME, SmsRuntime, SmsRuntimeSoftwareFrameOutcome,
 };
 use sun_chronos_coordinator::TemporalIdentity;
 use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
@@ -133,6 +134,8 @@ fn ntsc_autonomous_raster_dispatches_262_lines_and_assembles_192_visible_lines()
 
     assert_eq!(frame.frame_index(), 0);
     assert_eq!(frame.scanlines().len(), 192);
+    assert_eq!(SMS1_NTSC_TSTATES_PER_LINE, 228);
+    assert_eq!(SMS1_NTSC_TSTATES_PER_FRAME, 262 * 228);
     assert_eq!(
         runtime.machine().vdp_raster_cursor().unwrap().next_position(),
         (1, 0)
@@ -160,12 +163,14 @@ fn ntsc_autonomous_raster_dispatches_262_lines_and_assembles_192_visible_lines()
 
 #[test]
 fn pal_313_line_raster_completes_headlessly_without_waiting_for_vblank_ack() {
+    // Headless PAL timing class used by titles such as Andre Agassi Tennis; no ROM is bundled.
     let mut runtime = runtime(VdpRegion::Pal, vec![0; 0x8000]);
     let frame = complete_frame(&mut runtime);
 
     assert_eq!(frame.frame_index(), 0);
     assert_eq!(frame.scanlines().len(), 192);
     assert_eq!(SMS1_PAL_LINES_PER_FRAME, 313);
+    assert_eq!(SMS1_PAL_TSTATES_PER_FRAME, 313 * 228);
     assert_eq!(
         runtime
             .machine()
