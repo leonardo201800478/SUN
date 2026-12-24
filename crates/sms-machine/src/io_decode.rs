@@ -43,7 +43,10 @@ mod tests {
     #[test]
     fn decodes_only_the_two_exact_full_addresses() {
         for port in [0x9F7E, 0x9F7F] {
-            assert_eq!(decode_n02_psg_write(port, 0x9F), Some(N02PsgWrite::Tone0VolumeLatch));
+            assert_eq!(
+                decode_n02_psg_write(port, 0x9F),
+                Some(N02PsgWrite::Tone0VolumeLatch)
+            );
             assert_eq!(
                 decode_n02_psg_write(port, 0x05),
                 Some(N02PsgWrite::Tone0VolumeData)
@@ -64,9 +67,7 @@ mod tests {
             for data in 0..=u8::MAX {
                 let expected = match data {
                     0x9F => Some(N02PsgWrite::Tone0VolumeLatch),
-                    0x00 | 0x05 | 0x0A => {
-                        Some(N02PsgWrite::Tone0VolumeData)
-                    }
+                    0x00 | 0x05 | 0x0A => Some(N02PsgWrite::Tone0VolumeData),
                     _ => None,
                 };
                 assert_eq!(decode_n02_psg_write(port, data), expected, "data={data:#04X}");
