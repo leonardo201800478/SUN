@@ -9,14 +9,17 @@
 //! fail-closed while its registry is empty; mapper/cartridge writes and all I/O
 //! reads remain blocked. CHRONOS-owned VDP line-boundary dispatch, the software-
 //! modeled SMS1 raster driver, VDP-to-Z80 INT level propagation, and the partial
-//! PSG input-clock path are integrated. Raster cadence is a compatibility model,
-//! not physical timing evidence. Production SMS I/O remains fail-closed while its
-//! authorization registry has no accepted record; mapper writes and gameplay
-//! claims remain blocked.
+//! PSG input-clock path are integrated. Raster cadence and the newly admitted
+//! mapper/VDP I/O operations are software compatibility models, not physical
+//! timing or silicon evidence. Unsupported mapper controls and VDP status reads
+//! remain fail-closed.
 
 mod io_decode;
 mod software_profile;
-use io_decode::decode_n02_psg_write;
+use io_decode::{
+    decode_n02_psg_write, decode_sms_io_read, decode_sms_io_write, SmsIoReadTarget,
+    SmsIoWriteTarget,
+};
 pub use software_profile::{SMS1_NTSC_JAPAN, SmsConsoleModel, SmsMarket, SmsSoftwareProfile};
 
 mod raster_dispatch;
@@ -26,7 +29,7 @@ pub use raster_dispatch::{
     VdpRasterDispatchError,
 };
 
-use core::fmt;
+use core::{convert::Infallible, fmt};
 
 use sun_bus_core::{
     BusBoundary, CommitError, CommitPlan, EvidenceClass as BusEvidenceClass, TransactionError,
@@ -35,15 +38,22 @@ use sun_bus_core::{
 use sun_chronos_coordinator::{AdvanceConstraints, AdvancePlan};
 use sun_chronos_time::{ClockDomain, MachineTime};
 use sun_device_contracts::{
-    AuthorizationError, DeviceIdentity, HardwareIdentityRequirements, IoCommitAuthorization,
-    IoCommitAuthorizationSelector, IoCommitRuntimeIdentity, IoDirection, IoOperationId, PortMatch,
-    ProfileIdentity, SmsHardwareProfileIdentity, SoftwareDeviceModelIdentity,
-    resolve_io_commit_authorization,
+    AuthorizationError, DeviceIdentity, HardwareIdentityRequirements, IoAuthorizationBasis,
+    IoCommitAuthorization, IoCommitAuthorizationSelector, IoCommitRuntimeIdentity, IoDirection,
+    IoOperationId, IoReadAuthorization, IoReadAuthorizationSelector, IoReadDriveDisposition,
+    IoReadEffectDisposition, IoReadEffectId, IoReadOperationContract, IoReadSampleBoundary,
+    PortMatch, ProfileIdentity, SmsHardwareProfileIdentity, SoftwareDeviceModelIdentity,
+    resolve_io_commit_authorization, resolve_io_read_authorization,
+    resolve_software_compatibility_io_commit_authorization,
+    resolve_software_compatibility_io_read_authorization,
 };
 use sun_device_contracts::{
     CompatibilityBoundary, EvidenceClass as DeviceEvidenceClass, IoCommitRendezvous,
 };
-use sun_sms_memory::{BusRead, SYSTEM_RAM_MIRROR_END, SYSTEM_RAM_START, SmsMemory};
+use sun_sms_memory::{
+    BusRead, SegaMapperWriteAuthorization, SegaMapperWriteError, SegaMapperWriteReceipt,
+    SYSTEM_RAM_MIRROR_END, SYSTEM_RAM_START, SmsMemory,
+};
 use sun_sms_psg::{INPUT_CLOCK_DIVIDER, PsgDigitalOutput, SmsPsg};
 use sun_sms_vdp::{SmsVdp, VdpRenderError, VdpRgbStaticFrame};
 use sun_z80_bus_adapter::Z80BusAdapter;
@@ -281,6 +291,9 @@ pub struct SmsMachine {
     #[cfg(test)]
     io_commit_authorization: Option<IoCommitAuthorization>,
     pending_io_write_authorization: Option<PendingIoWriteAuthorization>,
+    pending_io_read_authorization: Option<PendingIoReadAuthorization>,
+    pending_mapper_write_authorization: Option<PendingMapperWriteAuthorization>,
+    last_mapper_write_receipt: Option<SegaMapperWriteReceipt>,
 }
 
 impl SmsMachine {
@@ -346,6 +359,9 @@ impl SmsMachine {
             #[cfg(test)]
             io_commit_authorization: None,
             pending_io_write_authorization: None,
+            pending_io_read_authorization: None,
+            pending_mapper_write_authorization: None,
+            last_mapper_write_receipt: None,
         }
     }
 
