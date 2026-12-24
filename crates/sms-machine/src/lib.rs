@@ -1455,35 +1455,56 @@ impl SmsMachine {
     }
 
     fn io_authorization_matches_context(&self, authorization: IoCommitAuthorization) -> bool {
-        let operation_supported = matches!(
-            authorization.operation().as_str(),
-            "sms1.psg.n02.tone0-volume-latch" | "sms1.psg.n02.tone0-volume-data"
-        );
-        let selected_port = [
-            PortMatch::new(0x9F7E, u16::MAX).unwrap(),
-            PortMatch::new(0x9F7F, u16::MAX).unwrap(),
-        ]
-        .contains(&authorization.port());
-        let Some(hardware_profile) = self.context.sms_hardware_profile() else {
-            return false;
-        };
-        let expected_requirements = HardwareIdentityRequirements::new([true; 9]);
-        operation_supported
-            && selected_port
-            && authorization.profile() == self.context.profile()
+        let common = authorization.profile() == self.context.profile()
             && authorization.software_model()
                 == self.context.device_model.contract_identity().unwrap()
             && authorization.device() == self.context.hardware()
-            && authorization.sms_hardware_profile() == Some(hardware_profile)
-            && authorization.hardware_requirements() == Some(expected_requirements)
-            && expected_requirements.is_satisfied_by(hardware_profile)
             && authorization.owner_id() == self.context.z80_owner()
             && authorization.generation() == self.context.generation()
             && authorization.direction() == IoDirection::Write
             && authorization.evidence_class() == DeviceEvidenceClass::Observation
             && authorization.compatibility_boundary()
                 == CompatibilityBoundary::CompletedIoWriteOperation
-            && authorization.rendezvous() == IoCommitRendezvous::CpuBridgeCompletion
+            && authorization.rendezvous() == IoCommitRendezvous::CpuBridgeCompletion;
+        if !common {
+            return false;
+        }
+        match authorization.basis() {
+            IoAuthorizationBasis::PhysicalHardware => {
+                let operation_supported = matches!(
+                    authorization.operation().as_str(),
+                    "sms1.psg.n02.tone0-volume-latch" | "sms1.psg.n02.tone0-volume-data"
+                );
+                let selected_port = [
+                    PortMatch::new(0x9F7E, u16::MAX).unwrap(),
+                    PortMatch::new(0x9F7F, u16::MAX).unwrap(),
+                ]
+                .contains(&authorization.port());
+                let Some(hardware_profile) = self.context.sms_hardware_profile() else {
+                    return false;
+                };
+                let expected_requirements = HardwareIdentityRequirements::new([true; 9]);
+                operation_supported
+                    && selected_port
+                    && authorization.sms_hardware_profile() == Some(hardware_profile)
+                    && authorization.hardware_requirements() == Some(expected_requirements)
+                    && expected_requirements.is_satisfied_by(hardware_profile)
+            }
+            IoAuthorizationBasis::SoftwareCompatibility => {
+                self.is_sms1_software_compatibility_context()
+                    && authorization.sms_hardware_profile().is_none()
+                    && authorization.hardware_requirements().is_none()
+                    && [
+                        PortMatch::new(0x00BE, 0x00FF).unwrap(),
+                        PortMatch::new(0x00BF, 0x00FF).unwrap(),
+                    ]
+                    .contains(&authorization.port())
+                    && matches!(
+                        authorization.operation().as_str(),
+                        "sms1.vdp.data-write" | "sms1.vdp.control-write"
+                    )
+            }
+        }
     }
 
     fn io_write_is_authorized(
@@ -1496,16 +1517,29 @@ impl SmsMachine {
         {
             return false;
         }
-        let Some(decoded) = decode_n02_psg_write(pins.port_address, pins.data) else {
+        let Some(decoded) = decode_sms_io_write(pins.port_address, pins.data) else {
             return false;
         };
-        decoded.operation_id() == authorization.operation().as_str()
-            && match decoded {
-                io_decode::N02PsgWrite::Tone0VolumeLatch => true,
-                io_decode::N02PsgWrite::Tone0VolumeData => self.psg.latched_register() == 1,
+        if decoded.operation_id() != authorization.operation().as_str() {
+            return false;
+        }
+        match decoded {
+            SmsIoWriteTarget::Psg(io_decode::N02PsgWrite::Tone0VolumeLatch) => {
+                authorization.basis() == IoAuthorizationBasis::PhysicalHardware
             }
+            SmsIoWriteTarget::Psg(io_decode::N02PsgWrite::Tone0VolumeData) => {
+                authorization.basis() == IoAuthorizationBasis::PhysicalHardware
+                    && self.psg.latched_register() == 1
+            }
+            SmsIoWriteTarget::VdpData => {
+                authorization.basis() == IoAuthorizationBasis::SoftwareCompatibility
+            }
+            SmsIoWriteTarget::VdpControl => {
+                authorization.basis() == IoAuthorizationBasis::SoftwareCompatibility
+                    && self.vdp.can_write_control_port(pins.data)
+            }
+        }
     }
-
     #[cfg(test)]
     pub fn set_test_io_commit_authorization(
         &mut self,
