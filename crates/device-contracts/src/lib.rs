@@ -2054,8 +2054,8 @@ mod tests {
         assert_eq!(authorization.device().revision(), DeviceRevision::Unknown);
         assert!(authorization.authorizes_port_write(0x12BE));
         assert_eq!(
-            resolve_io_commit_authorization(selector, runtime),
-            Err(AuthorizationError::Blocked)
+            resolve_io_commit_authorization(selector, runtime).unwrap_err(),
+            AuthorizationError::Blocked
         );
     }
 
@@ -2074,8 +2074,9 @@ mod tests {
             resolve_software_compatibility_io_commit_authorization(
                 selector,
                 IoCommitRuntimeIdentity::new(17, 3).unwrap(),
-            ),
-            Err(AuthorizationError::Blocked)
+            )
+            .unwrap_err(),
+            AuthorizationError::Blocked
         );
     }
 
@@ -2136,8 +2137,9 @@ mod tests {
             resolve_software_compatibility_io_read_authorization(
                 selector,
                 IoCommitRuntimeIdentity::new(17, 3).unwrap(),
-            ),
-            Err(AuthorizationError::Blocked)
+            )
+            .unwrap_err(),
+            AuthorizationError::Blocked
         );
     }
 }
