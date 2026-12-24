@@ -59,8 +59,10 @@ jobs:
         shell: pwsh
         run: |
           cargo metadata --format-version 1 --manifest-path Cargo.toml > $null
+          if ($LASTEXITCODE -ne 0) { throw "Cargo metadata resolution failed." }
           git diff -- Cargo.lock | Tee-Object -FilePath cargo-lock-generated.diff
-          if (git diff --quiet -- Cargo.lock) {
+          git diff --quiet -- Cargo.lock
+          if ($LASTEXITCODE -eq 0) {
             Write-Host "Cargo.lock already matches the resolved workspace."
           }
           else {
