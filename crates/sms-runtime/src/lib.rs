@@ -14,8 +14,8 @@ use sun_chronos_coordinator::AdvanceConstraints;
 use sun_chronos_time::MachineTime;
 use sun_sms_machine::{
     SmsCpuRunReport, SmsMachine, SmsMachineError, SmsPsgCaptureRunError, SmsPsgCaptureRunReport,
-    SmsPsgCaptureSample, SmsVdpBoundaryRunError, SmsVdpBoundaryRunOutcome, SmsVdpLineBoundary, SmsVdpRasterCursor,
-    VdpRasterDispatchError, WaitSampleInput,
+    SmsPsgCaptureSample, SmsVdpBoundaryRunError, SmsVdpBoundaryRunOutcome, SmsVdpLineBoundary,
+    SmsVdpRasterCursor, VdpRasterDispatchError, WaitSampleInput,
 };
 pub use sun_sms_vdp::SpriteLimitMode;
 use sun_sms_vdp::{
@@ -586,9 +586,7 @@ mod tests {
     fn runtime_psg_capture_includes_a_chronos_committed_endpoint_edge() {
         use sun_bus_core::WaitSource;
         use sun_chronos_coordinator::{AdvanceConstraints, OwnedDeadline};
-        use sun_sms_machine::{
-            SmsCpuRunStopReason, SmsVdpRasterCursor, WaitSampleInput,
-        };
+        use sun_sms_machine::{SmsCpuRunStopReason, SmsVdpRasterCursor, WaitSampleInput};
         use sun_sms_vdp::{DisplayHeight, VdpRegion};
         use sun_z80_core::Z80Action;
 
@@ -619,18 +617,13 @@ mod tests {
             });
 
         let report = runtime
-            .run_sms_until_with_psg_capture(
-                constraints,
-                16,
-                &mut captured,
-                |action| match action {
-                    Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
-                        source: WaitSource::Fixture,
-                        asserted: false,
-                    }),
-                    _ => None,
-                },
-            )
+            .run_sms_until_with_psg_capture(constraints, 16, &mut captured, |action| match action {
+                Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+                    source: WaitSource::Fixture,
+                    asserted: false,
+                }),
+                _ => None,
+            })
             .unwrap();
 
         assert_eq!(report.samples_written, 1);
@@ -643,10 +636,7 @@ mod tests {
         assert_eq!(report.run.end_time, MachineTime::from_ticks(16));
         assert_eq!(captured[0].at, MachineTime::from_ticks(16));
         assert_eq!(runtime.machine().psg().input_divider_phase(), 0);
-        assert_eq!(
-            captured[0].output,
-            runtime.machine().psg().digital_output()
-        );
+        assert_eq!(captured[0].output, runtime.machine().psg().digital_output());
     }
 
     #[test]
