@@ -1029,10 +1029,62 @@ impl SmsMachine {
                         reason: MachineStepBlockReason::MemoryWriteEffectUnresolved,
                     });
                 }
-                if pins.address < SYSTEM_RAM_START
-                    || pins.address > SYSTEM_RAM_MIRROR_END
-                    || !self.memory.memory_control().system_ram_enabled()
+                let Some(effect_id) = pins.transaction_id.checked_add(1) else {
+                    return Err(SmsMachineError::MemoryEffectIdExhausted);
+                };
+                let system_ram_target = pins.address >= SYSTEM_RAM_START
+                    && pins.address <= SYSTEM_RAM_MIRROR_END
+                    && self.memory.memory_control().system_ram_enabled();
+                if system_ram_target {
+                    if self.pending_mapper_write_authorization.is_some() {
+                        return Ok(MachineStepOutcome::BlockUnresolved {
+                            reason: MachineStepBlockReason::MemoryWriteTargetUnresolved,
+                        });
+                    }
+                } else if (0xFFFC..=0xFFFF).contains(&pins.address)
+                    && self.is_sms1_software_compatibility_context()
                 {
+                    let pending = match self.pending_mapper_write_authorization {
+                        Some(pending) if pending.matches(pins) => pending,
+                        Some(_) => {
+                            return Ok(MachineStepOutcome::BlockUnresolved {
+                                reason: MachineStepBlockReason::MapperWriteAuthorizationMissing,
+                            });
+                        }
+                        None if pins.phase == MemoryWritePhase::T1 => {
+                            let Ok(authorization) = self
+                                .memory
+                                .authorize_software_compatibility_mapper_write(
+                                    pins.address,
+                                    pins.data,
+                                )
+                            else {
+                                return Ok(MachineStepOutcome::BlockUnresolved {
+                                    reason: MachineStepBlockReason::MapperWriteAuthorizationMissing,
+                                });
+                            };
+                            let pending = PendingMapperWriteAuthorization {
+                                transaction_id: pins.transaction_id,
+                                address: pins.address,
+                                value: pins.data,
+                                effect_id,
+                                authorization,
+                            };
+                            self.pending_mapper_write_authorization = Some(pending);
+                            pending
+                        }
+                        None => {
+                            return Ok(MachineStepOutcome::BlockUnresolved {
+                                reason: MachineStepBlockReason::MapperWriteAuthorizationMissing,
+                            });
+                        }
+                    };
+                    if pending.effect_id != effect_id {
+                        return Ok(MachineStepOutcome::BlockUnresolved {
+                            reason: MachineStepBlockReason::MapperWriteAuthorizationMissing,
+                        });
+                    }
+                } else {
                     return Ok(MachineStepOutcome::BlockUnresolved {
                         reason: MachineStepBlockReason::MemoryWriteTargetUnresolved,
                     });
@@ -1042,9 +1094,6 @@ impl SmsMachine {
                         reason: MachineStepBlockReason::MemoryWriteTargetUnresolved,
                     });
                 }
-                let Some(effect_id) = pins.transaction_id.checked_add(1) else {
-                    return Err(SmsMachineError::MemoryEffectIdExhausted);
-                };
                 StepActionPlan {
                     transaction_id: Some(pins.transaction_id),
                     wait_required: pins.wait_sample,
@@ -1679,6 +1728,7 @@ pub enum MachineStepBlockReason {
     AutomaticTwNotApplicable,
     MemoryWriteEffectUnresolved,
     MemoryWriteTargetUnresolved,
+    MapperWriteAuthorizationMissing,
     IoReadDecodeUnresolved,
     IoReadAuthorizationMissing,
     IoWriteDecodeUnresolved,
