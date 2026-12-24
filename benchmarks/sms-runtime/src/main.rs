@@ -1119,6 +1119,10 @@ fn build_report(
     );
     let _ = writeln!(
         output,
+        "# frame_buffer_recycling=completed frames return to SmsRuntimeFrameAssembler after synchronous consumption; retained presenter clone is outside frame-stage timing"
+    );
+    let _ = writeln!(
+        output,
         "# exclusive_component_timings=not measured; SMS_PERF_BUDGET_001 is not signed off"
     );
     let _ = writeln!(
