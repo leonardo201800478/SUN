@@ -4,8 +4,8 @@ use std::thread::{self, JoinHandle};
 
 use rtrb::{Consumer, Producer, RingBuffer};
 use wasapi::{
-    AudioClient, AudioRenderClient, DeviceEnumerator, Direction, Handle, SampleType,
-    StreamMode, TimingMode, WasapiError, WaveFormat, initialize_mta,
+    AudioClient, AudioRenderClient, DeviceEnumerator, Direction, Handle, SampleType, StreamMode,
+    TimingMode, WasapiError, WaveFormat, initialize_mta,
 };
 
 use crate::format::{EndpointFormat, encode_mono};
@@ -350,11 +350,7 @@ fn initialize_shared_event_stream(
 
         if periods.default != periods.min
             && client
-                .initialize_shared_audio_stream(
-                    wave_format,
-                    TimingMode::Events,
-                    periods.default,
-                )
+                .initialize_shared_audio_stream(wave_format, TimingMode::Events, periods.default)
                 .is_ok()
         {
             return Ok((periods.default, LatencyMode::IAudioClient3Default));
@@ -404,12 +400,8 @@ fn endpoint_format_from_wave_format(
     }
 
     let sample_format = match sample_type {
-        SampleType::Float if bits_per_sample == 32 && valid_bits == 32 => {
-            HostSampleFormat::Float32
-        }
-        SampleType::Float if bits_per_sample == 64 && valid_bits == 64 => {
-            HostSampleFormat::Float64
-        }
+        SampleType::Float if bits_per_sample == 32 && valid_bits == 32 => HostSampleFormat::Float32,
+        SampleType::Float if bits_per_sample == 64 && valid_bits == 64 => HostSampleFormat::Float64,
         SampleType::Int => HostSampleFormat::PcmInteger {
             valid_bits,
             container_bytes: u8::try_from(bytes_per_sample)
@@ -422,8 +414,7 @@ fn endpoint_format_from_wave_format(
         }
     };
 
-    let endpoint_format =
-        EndpointFormat::new(channels, block_align, channel_mask, sample_format)?;
+    let endpoint_format = EndpointFormat::new(channels, block_align, channel_mask, sample_format)?;
 
     Ok((
         endpoint_format,
@@ -508,11 +499,7 @@ fn render_loop(
     Ok(())
 }
 
-fn set_worker_error(
-    last_error: &Mutex<Option<String>>,
-    status: &AtomicU8,
-    message: String,
-) {
+fn set_worker_error(last_error: &Mutex<Option<String>>, status: &AtomicU8, message: String) {
     *last_error
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(message);
