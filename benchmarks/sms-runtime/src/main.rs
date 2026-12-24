@@ -590,7 +590,10 @@ fn run_vdp_frame_benchmark(
     let mut runtime = build_runtime()?;
     let mut assembler = new_frame_assembler()?;
     for frame_index in 0..WARMUP_RUNS as u64 {
-        drop(run_vdp_frame(&mut runtime, &mut assembler, frame_index)?);
+        let frame = run_vdp_frame(&mut runtime, &mut assembler, frame_index)?;
+        assembler
+            .recycle_frame(frame)
+            .map_err(|_| "VDP warmup frame buffer could not be recycled")?;
     }
 
     let mut first_frame = None;
@@ -605,10 +608,11 @@ fn run_vdp_frame_benchmark(
         let digest = frame_digest(&frame);
         if sample == 0 {
             first_digest = digest;
-            first_frame = Some(frame);
-        } else {
-            drop(frame);
+            first_frame = Some(frame.clone());
         }
+        assembler
+            .recycle_frame(frame)
+            .map_err(|_| "VDP measured frame buffer could not be recycled")?;
     }
     Ok((
         first_frame.ok_or("VDP benchmark produced no frame")?,
@@ -888,11 +892,10 @@ fn run_integrated_benchmark(
     let mut assembler = new_frame_assembler()?;
 
     for frame_index in 0..WARMUP_RUNS as u64 {
-        drop(run_integrated_frame(
-            &mut runtime,
-            &mut assembler,
-            frame_index,
-        )?);
+        let frame = run_integrated_frame(&mut runtime, &mut assembler, frame_index)?;
+        assembler
+            .recycle_frame(frame)
+            .map_err(|_| "integrated warmup frame buffer could not be recycled")?;
     }
 
     let mut summary = IntegratedSummary::default();
@@ -915,7 +918,9 @@ fn run_integrated_benchmark(
         }
         summary.frame_digest = mix_digest(summary.frame_digest, current_frame_digest);
         summary.frames += 1;
-        drop(frame);
+        assembler
+            .recycle_frame(frame)
+            .map_err(|_| "integrated measured frame buffer could not be recycled")?;
     }
 
     Ok(summary)
