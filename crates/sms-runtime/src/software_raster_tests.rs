@@ -19,8 +19,8 @@ use sun_sms_vdp::{
     CRAM_BYTES, DisplayHeight, SmsVdp, SmsVdpInitialState, VRAM_BYTES, VdpRegion,
     VdpPartNumber,
 };
-use sun_z80_core::{Z80Action, Z80ArchitecturalState, Z80Registers};
 use sun_bus_core::WaitSource;
+use sun_z80_core::{Z80Action, Z80ArchitecturalState, Z80Registers};
 
 fn runtime(region: VdpRegion, rom: Vec<u8>) -> SmsRuntime {
     let mut authority = SmsMachineContextAuthority::new(9).unwrap();
