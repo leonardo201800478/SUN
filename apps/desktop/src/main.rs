@@ -19,7 +19,7 @@ use std::{
     },
 };
 
-use backend::BackendCapabilities;
+use backend::{BackendCapabilities, SmsRuntimeTarget, SmsSessionPreflight};
 use commands::CommandId;
 use firmware_manager::{
     available_firmware_names, firmware_id_for_name, firmware_name_for_id, firmware_path_for_id,
@@ -47,6 +47,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let firmware_scan_generation = Arc::new(AtomicU64::new(0));
     let video_presenter = Rc::new(RefCell::new(WgpuFramePresenter::default()));
     let backend = BackendCapabilities::unavailable();
+    let mut initial_preflight = SmsSessionPreflight::new();
+    initial_preflight.select_target(SmsRuntimeTarget::Sms1JapanNtsc);
+    let session_preflight = Rc::new(RefCell::new(initial_preflight));
 
     if wgpu30_active {
         let presenter = Rc::clone(&video_presenter);
@@ -92,15 +95,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     refresh_firmware_options(&window, &firmware_entries, &preferences.borrow());
     window.set_backend_status(backend.status().into());
     window.set_session_ready(backend.sms_session);
-    window.set_status_text(
-        "Interface pronta. O carregamento de mídia SMS está integrado; a execução permanece bloqueada até a admissão de boot e sessão."
-            .into(),
-    );
+    window.set_status_text(session_preflight.borrow().status(backend).into());
     window.set_input_status(keyboard.borrow().status_line().into());
 
     let weak_window = window.as_weak();
     let command_preferences = Rc::clone(&preferences);
     let command_media = Rc::clone(&loaded_media);
+    let command_preflight = Rc::clone(&session_preflight);
     let command_presenter = Rc::clone(&video_presenter);
     let command_firmware_entries = Arc::clone(&firmware_entries);
     let command_firmware_generation = Arc::clone(&firmware_scan_generation);
@@ -120,14 +121,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .add_filter("ROM Sega Master System", &["sms", "bin"])
                     .pick_file()
                 {
-                    select_media(&window, &command_media, &path);
+                    if select_media(&window, &command_media, &path) {
+                        command_preflight.borrow_mut().set_media_selected(true);
+                        window.set_status_text(command_preflight.borrow().status(backend).into());
+                    }
                 }
             }
             CommandId::OpenRecent(path) => {
-                select_media(&window, &command_media, Path::new(&path));
+                if select_media(&window, &command_media, Path::new(&path)) {
+                    command_preflight.borrow_mut().set_media_selected(true);
+                    window.set_status_text(command_preflight.borrow().status(backend).into());
+                }
             }
             CommandId::ClearMedia => {
                 command_media.borrow_mut().take();
+                command_preflight.borrow_mut().set_media_selected(false);
                 window.set_rom_path("".into());
                 window.set_has_media(false);
                 window.set_status_text("Seleção de mídia removida.".into());
@@ -274,10 +282,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
             CommandId::SelectSms1 => {
-                window.set_selected_system("Master System · SMS1".into());
-                window.set_status_text(
-                    "SMS1 selecionado na interface; perfil físico e sessão ainda não inicializados.".into(),
-                );
+                command_preflight
+                    .borrow_mut()
+                    .select_target(SmsRuntimeTarget::Sms1JapanNtsc);
+                window.set_selected_system(SmsRuntimeTarget::Sms1JapanNtsc.label().into());
+                window.set_status_text(command_preflight.borrow().status(backend).into());
             }
             CommandId::SelectRendererVulkan => {
                 command_preferences.borrow_mut().graphics_mode = "vulkan".to_owned();
@@ -345,9 +354,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             | CommandId::Stop
             | CommandId::Reset
             | CommandId::StepFrame => {
-                window.set_status_text(
-                    "Comando bloqueado: não existe sessão SMS executável conectada.".into(),
-                );
+                let blockers = command_preflight.borrow().blockers(backend);
+                let details = blockers
+                    .into_iter()
+                    .map(backend::SessionBlocker::description)
+                    .collect::<Vec<_>>()
+                    .join("; ");
+                window.set_session_ready(false);
+                window.set_status_text(format!("Execução não iniciada: {details}").into());
             }
         }
     });
@@ -498,7 +512,7 @@ fn select_media(
     window: &MainWindow,
     loaded_media: &Rc<RefCell<Option<SmsRuntimeMedia>>>,
     path: &Path,
-) {
+) -> bool {
     match load_rom(path) {
         Ok(media) => {
             let display_path = media.source().to_string_lossy().into_owned();
@@ -520,12 +534,16 @@ fn select_media(
             );
             window.set_status_text(
                 format!(
-                    "ROM carregada em memória: {size_bytes} bytes · SHA-256 {sha256} · {header_status}. Boot bloqueado até admissão de perfil, mapper e firmware."
+                    "ROM carregada em memória: {size_bytes} bytes · SHA-256 {sha256} · {header_status}. Pré-verificação de sessão disponível; boot ainda não admitido."
                 )
                 .into(),
             );
+            true
         }
-        Err(error) => window.set_status_text(format!("Seleção não alterada: {error}").into()),
+        Err(error) => {
+            window.set_status_text(format!("Seleção não alterada: {error}").into());
+            false
+        }
     }
 }
 
