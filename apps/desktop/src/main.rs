@@ -3,24 +3,35 @@
 pub mod audio_output;
 mod backend;
 mod commands;
-mod input;
 mod firmware_manager;
+mod input;
 mod media;
 mod preferences;
 pub mod video_presenter;
 
-use std::{cell::RefCell, path::{Path, PathBuf}, rc::Rc, sync::{Arc, Mutex, atomic::{AtomicU64, Ordering}}};
+use std::{
+    cell::RefCell,
+    path::{Path, PathBuf},
+    rc::Rc,
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicU64, Ordering},
+    },
+};
 
 use backend::BackendCapabilities;
 use commands::CommandId;
+use firmware_manager::{
+    available_firmware_names, firmware_id_for_name, firmware_name_for_id, firmware_path_for_id,
+    format_scan_report,
+};
 use input::KeyboardInput;
 use media::load_rom;
 use preferences::Preferences;
 use rfd::FileDialog;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
-use sun_sms_runtime::SmsRuntimeMedia;
 use sun_sms_firmware::{SmsFirmwareCatalog, SmsFirmwareScanEntry};
-use firmware_manager::{available_firmware_names, firmware_id_for_name, firmware_name_for_id, firmware_path_for_id, format_scan_report};
+use sun_sms_runtime::SmsRuntimeMedia;
 use video_presenter::WgpuFramePresenter;
 
 slint::include_modules!();
@@ -73,8 +84,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     window.set_graphics_mode(preferences.borrow().graphics_mode.clone().into());
     window.set_firmware_directory(preferences.borrow().firmware_directory.clone().into());
     window.set_firmware_region(firmware_region_label(&preferences.borrow().firmware_region).into());
-    window.set_firmware_console(firmware_console_label(&preferences.borrow().firmware_console).into());
-    window.set_firmware_status("Selecione uma pasta e execute o scan explícito de firmware.".into());
+    window.set_firmware_console(
+        firmware_console_label(&preferences.borrow().firmware_console).into(),
+    );
+    window
+        .set_firmware_status("Selecione uma pasta e execute o scan explícito de firmware.".into());
     refresh_firmware_options(&window, &firmware_entries, &preferences.borrow());
     window.set_backend_status(backend.status().into());
     window.set_session_ready(backend.sms_session);
@@ -400,9 +414,14 @@ fn firmware_console_label(console: &str) -> &'static str {
 
 /// Replace the Slint ComboBox model and retain only a selection present in it.
 fn set_firmware_option_model(window: &MainWindow, options: Vec<String>, selected: Option<String>) {
-    let selected = selected.filter(|value| options.contains(value)).unwrap_or_default();
+    let selected = selected
+        .filter(|value| options.contains(value))
+        .unwrap_or_default();
     let model = ModelRc::new(VecModel::from(
-        options.into_iter().map(SharedString::from).collect::<Vec<_>>(),
+        options
+            .into_iter()
+            .map(SharedString::from)
+            .collect::<Vec<_>>(),
     ));
     window.set_firmware_options(model);
     window.set_selected_firmware(selected.into());
