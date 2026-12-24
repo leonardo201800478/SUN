@@ -493,7 +493,7 @@ impl SmsVdp {
             true
         } else {
             let code = value >> 6;
-            code != 2 || usize::from(value & 0x0F) < REGISTER_COUNT
+            code != 2 || (value & 0x0F) < REGISTER_COUNT as u8
         }
     }
 
