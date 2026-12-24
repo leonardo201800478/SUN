@@ -1007,15 +1007,40 @@ impl SmsMachine {
         let mut psg_write_committed = false;
 
         #[cfg(test)]
-        let grant_decision = self
+        let grant_decision_result = self
             .bridge
-            .grant_next_tstate_with_io_write_commit_plan(constraints, io_write_commit_plan)
-            .map_err(SmsMachineError::Bridge)?;
+            .grant_next_tstate_with_io_write_commit_plan(constraints, io_write_commit_plan);
         #[cfg(not(test))]
-        let grant_decision = self
+        let grant_decision_result = self
             .bridge
-            .grant_next_tstate_with_constraints(constraints)
-            .map_err(SmsMachineError::Bridge)?;
+            .grant_next_tstate_with_constraints(constraints);
+
+        let grant_decision = match grant_decision_result {
+            Ok(decision) => decision,
+            Err(error) => {
+                // Some bridge failures are terminal after CHRONOS has already
+                // committed the edge (for example, adapter admission failure).
+                // Keep the PSG aligned if that happened; do not clock it when
+                // the bridge failed before time advanced.
+                let elapsed = self
+                    .bridge
+                    .clock()
+                    .total_cycles()
+                    .checked_sub(z80_cycles_before)
+                    .ok_or(SmsMachineError::PsgClockDomainReversed)?;
+                if elapsed == expected_clock_cycles {
+                    self.commit_psg_for_elapsed_z80_cycles(
+                        z80_cycles_before,
+                        psg_after_tstate,
+                        expected_clock_cycles,
+                        advance_psg_clock,
+                    )?;
+                } else if elapsed != 0 {
+                    return Err(SmsMachineError::PsgClockAdvanceMismatch(elapsed));
+                }
+                return Err(SmsMachineError::Bridge(error));
+            }
+        };
 
         let grant = match grant_decision {
             GrantDecision::Granted(grant) => grant,
