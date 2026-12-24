@@ -1,34 +1,6 @@
 name: SUN V2 integrated SMS runtime benchmarks
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened]
-    paths:
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "crates/sms-runtime/**"
-      - "crates/sms-audio-dsp/**"
-      - "crates/sms-audio-host/**"
-      - "crates/sms-presenter/**"
-      - "crates/host-wasapi/**"
-      - "crates/host-wgpu/**"
-      - "crates/performance/**"
-      - "benchmarks/sms-runtime/**"
-      - ".github/workflows/sun-v2-sms-runtime-benchmarks.yml"
-  push:
-    branches: [main]
-    paths:
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "crates/sms-runtime/**"
-      - "crates/sms-audio-dsp/**"
-      - "crates/sms-audio-host/**"
-      - "crates/sms-presenter/**"
-      - "crates/host-wasapi/**"
-      - "crates/host-wgpu/**"
-      - "crates/performance/**"
-      - "benchmarks/sms-runtime/**"
-      - ".github/workflows/sun-v2-sms-runtime-benchmarks.yml"
   workflow_dispatch:
 
 permissions:
