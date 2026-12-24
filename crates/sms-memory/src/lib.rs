@@ -755,7 +755,11 @@ impl SmsMemory {
         if !(0xFFFC..=0xFFFF).contains(&address) {
             return Err(SegaMapperWriteError::UnsupportedAddress);
         }
-        if !self.memory_control.cartridge_slot_selected() || self.memory_control.bios_slot_selected() {
+        if self.memory_control.expansion_enabled()
+            || self.memory_control.expansion_enabled()
+            || !self.memory_control.cartridge_slot_selected()
+            || self.memory_control.bios_slot_selected()
+        {
             return Err(SegaMapperWriteError::CartridgeSlotNotSelected);
         }
         let cartridge = self.cartridge.as_ref().ok_or(SegaMapperWriteError::MissingCartridge)?;
