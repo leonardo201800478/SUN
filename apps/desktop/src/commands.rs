@@ -6,6 +6,11 @@ pub enum CommandId {
     Quit,
     CloseMenu,
     SelectSms1,
+    ChooseFirmwareDirectory,
+    ScanFirmware,
+    SetFirmwareRegion(String),
+    SetFirmwareConsole(String),
+    SelectFirmware(String),
     SelectRendererVulkan,
     SelectRendererOpenGl,
     Aspect4x3,
@@ -23,6 +28,30 @@ pub enum CommandId {
 
 impl CommandId {
     pub fn parse(value: &str) -> Option<Self> {
+        if let Some(region) = value.strip_prefix("firmware.region:") {
+            let key = match region {
+                "Automático" => "auto",
+                "Brasil" => "brazil",
+                "USA" => "usa",
+                "Europa" => "europe",
+                "Japão" => "japan",
+                "Coreia" => "korea",
+                _ => return None,
+            };
+            return Some(Self::SetFirmwareRegion(key.to_owned()));
+        }
+        if let Some(console) = value.strip_prefix("firmware.console:") {
+            let key = match console {
+                "Master System I (SMS1)" => "sms1",
+                "Master System II (SMS2)" => "sms2",
+                "Samsung Gam*Boy II" => "samsung",
+                _ => return None,
+            };
+            return Some(Self::SetFirmwareConsole(key.to_owned()));
+        }
+        if let Some(name) = value.strip_prefix("firmware.select:") {
+            return (!name.is_empty()).then(|| Self::SelectFirmware(name.to_owned()));
+        }
         if let Some(path) = value.strip_prefix("media.open-recent:") {
             return (!path.is_empty()).then(|| Self::OpenRecent(path.to_owned()));
         }
@@ -33,6 +62,8 @@ impl CommandId {
             "app.quit" => Self::Quit,
             "menu.close" => Self::CloseMenu,
             "system.sms1" => Self::SelectSms1,
+            "firmware.directory.choose" => Self::ChooseFirmwareDirectory,
+            "firmware.scan" => Self::ScanFirmware,
             "graphics.renderer.vulkan" => Self::SelectRendererVulkan,
             "graphics.renderer.opengl" => Self::SelectRendererOpenGl,
             "view.aspect.4:3" => Self::Aspect4x3,
@@ -60,6 +91,24 @@ mod tests {
     #[test]
     fn command_ids_are_stable_and_unknown_commands_fail_closed() {
         assert_eq!(CommandId::parse("media.open"), Some(CommandId::OpenMedia));
+        assert_eq!(
+            CommandId::parse("firmware.scan"),
+            Some(CommandId::ScanFirmware)
+        );
+        assert_eq!(
+            CommandId::parse("firmware.region:Japão"),
+            Some(CommandId::SetFirmwareRegion("japan".to_owned()))
+        );
+        assert_eq!(
+            CommandId::parse("firmware.console:Master System II (SMS2)"),
+            Some(CommandId::SetFirmwareConsole("sms2".to_owned()))
+        );
+        assert_eq!(
+            CommandId::parse("firmware.select:Master System Japan v2.1"),
+            Some(CommandId::SelectFirmware(
+                "Master System Japan v2.1".to_owned()
+            ))
+        );
         assert_eq!(CommandId::parse("media.clear"), Some(CommandId::ClearMedia));
         assert_eq!(
             CommandId::parse("graphics.renderer.vulkan"),

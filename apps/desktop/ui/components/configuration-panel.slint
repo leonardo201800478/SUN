@@ -1,4 +1,4 @@
-import { Button, CheckBox, ScrollView } from "std-widgets.slint";
+import { Button, CheckBox, ComboBox, ScrollView } from "std-widgets.slint";
 
 export component ConfigurationPanel inherits Rectangle {
     in property <string> aspect-ratio: "4:3";
@@ -10,6 +10,12 @@ export component ConfigurationPanel inherits Rectangle {
     in property <string> rom-path: "";
     in property <bool> crop-left-column: false;
     in property <bool> sprite-limit-enabled: true;
+    in property <string> firmware-directory: "";
+    in property <string> firmware-status: "Diretório de firmware não configurado.";
+    in property <string> firmware-region: "Automático";
+    in property <string> firmware-console: "Master System I (SMS1)";
+    in property <string> selected-firmware: "";
+    in property <[string]> firmware-options: [];
     callback command-requested(string);
     in-out property <string> active-section: "video";
 
@@ -45,6 +51,7 @@ export component ConfigurationPanel inherits Rectangle {
             Button { text: "Vídeo"; horizontal-stretch: 1; primary: root.active-section == "video"; clicked => { root.active-section = "video"; } }
             Button { text: "Áudio"; horizontal-stretch: 1; primary: root.active-section == "audio"; clicked => { root.active-section = "audio"; } }
             Button { text: "Controles"; horizontal-stretch: 1; primary: root.active-section == "controls"; clicked => { root.active-section = "controls"; } }
+            Button { text: "BIOS"; horizontal-stretch: 1; primary: root.active-section == "firmware"; clicked => { root.active-section = "firmware"; } }
         }
 
         ScrollView {
@@ -161,6 +168,55 @@ export component ConfigurationPanel inherits Rectangle {
                         Rectangle { height: 1px; background: #2b4054; }
                         Text { text: root.input-status; color: #9fb1c2; font-size: 10px; wrap: word-wrap; }
                         Text { text: "Gamepad e remapeamento ainda não estão conectados."; color: #e6b66e; font-size: 10px; wrap: word-wrap; }
+                    }
+                }
+            }
+
+            if root.active-section == "firmware": VerticalLayout {
+                width: 100%;
+                spacing: 8px;
+                Rectangle {
+                    background: #152333;
+                    border-radius: 8px;
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 8px;
+                        Text { text: "GERENCIADOR DE FIRMWARE SMS"; color: #8da7bd; font-size: 10px; font-weight: 800; }
+                        Text { text: "Diretório de BIOS e firmware"; color: #edf4fb; font-size: 12px; font-weight: 600; }
+                        Text { text: root.firmware-directory == "" ? "Nenhum diretório selecionado" : root.firmware-directory; color: #9fb1c2; font-size: 10px; wrap: word-wrap; }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            Button { text: "Selecionar pasta…"; clicked => { root.command-requested("firmware.directory.choose"); } }
+                            Button { text: "Scan de BIOS"; enabled: root.firmware-directory != ""; clicked => { root.command-requested("firmware.scan"); } }
+                        }
+                        Rectangle { height: 1px; background: #2b4054; }
+                        Text { text: "Modelo do console"; color: #9fb1c2; font-size: 11px; }
+                        ComboBox {
+                            width: 100%;
+                            model: ["Master System I (SMS1)", "Master System II (SMS2)", "Samsung Gam*Boy II"];
+                            current-value: root.firmware-console;
+                            selected(value) => { root.command-requested("firmware.console:" + value); }
+                        }
+                        Text { text: "Região de software"; color: #9fb1c2; font-size: 11px; }
+                        ComboBox {
+                            width: 100%;
+                            model: ["Automático", "Brasil", "USA", "Europa", "Japão", "Coreia"];
+                            current-value: root.firmware-region;
+                            selected(value) => { root.command-requested("firmware.region:" + value); }
+                        }
+                        Text { text: root.firmware-region == "Automático" ? "A região automática será resolvida pela mídia/DAT na integração da sessão. Para selecionar firmware agora, escolha uma região manual." : "Firmware identificado e compatível"; color: #9fb1c2; font-size: 10px; wrap: word-wrap; }
+                        ComboBox {
+                            width: 100%;
+                            model: root.firmware-options;
+                            current-value: root.selected-firmware;
+                            enabled: root.firmware-options.length > 0;
+                            selected(value) => { root.command-requested("firmware.select:" + value); }
+                        }
+                        Text { text: root.firmware-options.length == 0 ? "Nenhuma imagem identificada para esta combinação de modelo/região." : "A seleção é persistida separadamente para cada modelo e região."; color: #9fb1c2; font-size: 10px; wrap: word-wrap; }
+                        Rectangle { height: 1px; background: #2b4054; }
+                        Text { text: "Resultado da varredura"; color: #edf4fb; font-size: 11px; font-weight: 700; }
+                        Text { text: root.firmware-status; color: #9fb1c2; font-size: 10px; wrap: word-wrap; }
+                        Text { text: "Identificação e seleção não significam boot validado. O firmware será revalidado por tamanho e SHA-256 antes de qualquer composição de sessão. Nenhuma operação de arquivo ocorre no CHRONOS."; color: #e6b66e; font-size: 10px; wrap: word-wrap; }
                     }
                 }
             }

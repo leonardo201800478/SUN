@@ -29,6 +29,12 @@ export component MainWindow inherits Window {
     in-out property <string> active-menu: "none";
     in property <string> graphics-backend: "Não inicializado";
     in-out property <string> graphics-mode: "vulkan";
+    in-out property <string> firmware-directory: "";
+    in-out property <string> firmware-status: "Diretório de firmware não configurado.";
+    in-out property <string> firmware-region: "Automático";
+    in-out property <string> firmware-console: "Master System I (SMS1)";
+    in-out property <string> selected-firmware: "";
+    in-out property <[string]> firmware-options: [];
 
     callback command-requested(string);
     callback key-pressed(string);
@@ -122,6 +128,12 @@ export component MainWindow inherits Window {
                     selected-system: root.selected-system;
                     graphics-backend: root.graphics-backend;
                     graphics-mode: root.graphics-mode;
+                    firmware-directory: root.firmware-directory;
+                    firmware-status: root.firmware-status;
+                    firmware-region: root.firmware-region;
+                    firmware-console: root.firmware-console;
+                    selected-firmware: root.selected-firmware;
+                    firmware-options: root.firmware-options;
                     backend-status: root.backend-status;
                     input-status: root.input-status;
                     rom-path: root.rom-path;
