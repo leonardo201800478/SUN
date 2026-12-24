@@ -63,8 +63,12 @@ SMS_INTEGRATION_PREFIXES = (
 
 
 def classify_paths(paths: Iterable[str]) -> dict[str, bool]:
-    """Route isolated SMS component changes to targeted tests; unknown paths fail closed."""
-    normalized = [path.replace("\\", "/") for path in paths if path != ""]
+    """Classify targeted suites while requiring workspace gates for all code changes.
+
+    Component flags add discriminating package tests; they do not replace the
+    mandatory workspace fmt/Clippy/test/release gates for Rust source changes.
+    """
+    normalized = [path.replace("\\\\", "/") for path in paths if path != ""]
     if not normalized:
         raise ValueError("changed-path set is empty; refusing a permissive classification")
 
@@ -74,29 +78,23 @@ def classify_paths(paths: Iterable[str]) -> dict[str, bool]:
     }
     sms_integration = any(path.startswith(SMS_INTEGRATION_PREFIXES) for path in normalized)
 
-    recognized = []
-    for path in normalized:
-        is_component = any(path.startswith(prefixes) for prefixes in COMPONENT_PREFIXES.values())
-        is_integration = path.startswith(SMS_INTEGRATION_PREFIXES)
-        is_control_plane = is_documentation_path(path) or is_ci_path(path)
-        is_non_rust_tool = path.startswith((
-            "tools/psg-reference/",
-            "tools/vdp-reference/",
-        ))
-        is_legacy = path.startswith("legacy/v1/")
-        recognized.append(is_component or is_integration or is_control_plane or is_non_rust_tool or is_legacy)
-
+    non_rust_tool_prefixes = ("tools/psg-reference/", "tools/vdp-reference/")
+    workspace_required = any(
+        not is_documentation_path(path)
+        and not is_ci_path(path)
+        and not path.startswith(non_rust_tool_prefixes)
+        and not path.startswith("legacy/v1/")
+        for path in normalized
+    )
     docs_only = all(is_documentation_path(path) for path in normalized)
     ci_only = all(is_documentation_path(path) or is_ci_path(path) for path in normalized)
-    targeted_only = all(recognized)
     return {
         "docs_only": docs_only,
         "ci_only": ci_only and not docs_only,
         **component_flags,
         "sms_integration": sms_integration,
-        "rust_workspace": not targeted_only,
+        "rust_workspace": workspace_required,
     }
-
 
 def changed_paths(base_sha: str, head_sha: str) -> list[str]:
     """Read changed paths from the exact base/head range using NUL delimiters."""
