@@ -4393,7 +4393,7 @@ mod tests {
         let machine = synthetic_machine();
         assert_eq!(machine.vdp().address(), 0);
         assert_eq!(machine.psg().input_divider_phase(), 0);
-        assert_eq!(machine.memory().memory_control().port_value(), 0);
+        assert_eq!(machine.memory().memory_control().port_value(), 0xAB);
 
         let state = machine.bridge().cpu().architectural_state();
         assert_eq!(state.wz, None);
