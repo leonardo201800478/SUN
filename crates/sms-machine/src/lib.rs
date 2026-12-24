@@ -979,7 +979,9 @@ impl SmsMachine {
             .preview_next_tstate_clock_cycles(constraints)
             .map_err(SmsMachineError::Bridge)?;
         if expected_clock_cycles > 1 {
-            return Err(SmsMachineError::PsgClockAdvanceMismatch(expected_clock_cycles));
+            return Err(SmsMachineError::PsgClockAdvanceMismatch(
+                expected_clock_cycles,
+            ));
         }
         let psg_advance_cycles = if advance_psg_clock {
             expected_clock_cycles
@@ -1011,9 +1013,7 @@ impl SmsMachine {
             .bridge
             .grant_next_tstate_with_io_write_commit_plan(constraints, io_write_commit_plan);
         #[cfg(not(test))]
-        let grant_decision_result = self
-            .bridge
-            .grant_next_tstate_with_constraints(constraints);
+        let grant_decision_result = self.bridge.grant_next_tstate_with_constraints(constraints);
 
         let grant_decision = match grant_decision_result {
             Ok(decision) => decision,
@@ -5708,7 +5708,11 @@ mod tests {
         // Releasing the endpoint completes the already-reached CPU edge. It
         // must not consume a second PSG input clock at the same timestamp.
         let released = machine
-            .run_sms_until(AdvanceConstraints::new(MachineTime::from_ticks(10)), 1, |_| None)
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(10)),
+                1,
+                |_| None,
+            )
             .unwrap();
         assert_eq!(released.tstates_completed, 1);
         assert_eq!(released.end_time, MachineTime::from_ticks(1));
