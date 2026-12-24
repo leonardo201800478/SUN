@@ -1175,6 +1175,10 @@ impl SmsMachine {
             input.memory_commit = Some(receipt);
         }
 
+        // The software-visible N02 completion order is explicit: first publish
+        // the PSG input clock for this CHRONOS-confirmed T-state, then apply the
+        // authorized write at CompletedIoWriteOperation. This orders SUN's
+        // deterministic model only; it does not infer a physical edge or setup time.
         if let Some((data, effect_id)) = _io_write
             && matches!(action, Z80Action::IoWrite(pins) if pins.device_commit_pending)
         {
@@ -6095,4 +6099,130 @@ mod tests {
         assert_eq!(waited.vdp().snapshot(), vdp_before);
         assert_eq!(waited.psg().snapshot(), psg_before);
     }
+    #[test]
+    fn integrated_n02_write_commits_after_the_chronos_confirmed_psg_clock() {
+        let context = context_with_exact_test_device();
+        let mut machine = synthetic_machine_with_context(
+            vec![0xED, 0x41], // OUT (C),B; BC = $9F7E
+            0,
+            Z80Registers {
+                bc: 0x9F7E,
+                ..Z80Registers::default()
+            },
+            context,
+        );
+        let mut psg_state = machine.psg().snapshot();
+        psg_state.input_divider_phase = 12;
+        machine.psg = SmsPsg::new(psg_state).unwrap();
+        let authorization = n02_test_authorization(
+            machine.context(),
+            "sms1.psg.n02.tone0-volume-latch",
+            0x9F7E,
+            machine.context().z80_owner(),
+        );
+        machine
+            .set_test_io_commit_authorization(authorization)
+            .unwrap();
+        machine.begin_instruction().unwrap();
+
+        // The two M1 cycles reach I/O T1 at T-state 8. This setup is a
+        // software fixture; its 1:1 clock is not a physical board timing claim.
+        for _ in 0..8 {
+            assert!(matches!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::TStateCompleted { .. }
+            ));
+        }
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(8));
+        assert_eq!(machine.psg().input_divider_phase(), 12);
+
+        let Z80Action::IoWrite(t1) = machine.bridge().cpu().next_action().unwrap() else {
+            panic!("expected N02 I/O T1");
+        };
+        assert_eq!(t1.phase, sun_z80_core::IoCyclePhase::T1);
+        let first_attempt = machine
+            .step_sms_tstate(AdvanceConstraints::new(MachineTime::from_ticks(100)), None)
+            .unwrap();
+        if t1.wait_sample {
+            assert_eq!(
+                first_attempt,
+                MachineStepOutcome::BlockUnresolved {
+                    reason: MachineStepBlockReason::WaitObservationMissing,
+                }
+            );
+            assert_eq!(machine.current_time(), MachineTime::from_ticks(8));
+            assert_eq!(machine.psg().input_divider_phase(), 12);
+            assert_eq!(machine.pending_io_write_authorization.is_some(), true);
+            assert!(matches!(
+                machine.bridge().cpu().next_action().unwrap(),
+                Z80Action::IoWrite(pins)
+                    if pins.phase == sun_z80_core::IoCyclePhase::T1
+                        && pins.transaction_id == t1.transaction_id
+            ));
+            assert!(matches!(
+                machine.step_sms_tstate(
+                    AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                    Some(WaitSampleInput { source: WaitSource::Fixture, asserted: false }),
+                ).unwrap(),
+                MachineStepOutcome::TStateCompleted { action: Z80Action::IoWrite(_), .. }
+            ));
+        } else {
+            assert!(matches!(
+                first_attempt,
+                MachineStepOutcome::TStateCompleted { action: Z80Action::IoWrite(_), .. }
+            ));
+        }
+        assert_eq!(machine.psg().input_divider_phase(), 13);
+
+        for expected_phase in [
+            sun_z80_core::IoCyclePhase::T2,
+            sun_z80_core::IoCyclePhase::TwAutomatic,
+        ] {
+            let Z80Action::IoWrite(pins) = machine.bridge().cpu().next_action().unwrap() else {
+                panic!("expected I/O phase {expected_phase:?}");
+            };
+            assert_eq!(pins.phase, expected_phase);
+            let wait_input = pins.wait_sample.then_some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            });
+            assert!(matches!(
+                machine.step_sms_tstate(
+                    AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                    wait_input,
+                ).unwrap(),
+                MachineStepOutcome::TStateCompleted { action: Z80Action::IoWrite(_), .. }
+            ));
+        }
+        assert_eq!(machine.psg().input_divider_phase(), 15);
+        assert_eq!(machine.psg().latched_register(), 0);
+
+        let Z80Action::IoWrite(t3) = machine.bridge().cpu().next_action().unwrap() else {
+            panic!("expected I/O T3");
+        };
+        assert_eq!(t3.phase, sun_z80_core::IoCyclePhase::T3);
+        assert!(t3.device_commit_pending);
+        let wait_input = t3.wait_sample.then_some(WaitSampleInput {
+            source: WaitSource::Fixture,
+            asserted: false,
+        });
+        assert!(matches!(
+            machine.step_sms_tstate(
+                AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                wait_input,
+            ).unwrap(),
+            MachineStepOutcome::TStateCompleted { action: Z80Action::IoWrite(_), .. }
+        ));
+
+        // The T3 clock wraps the /16 divider first; the PSG write then commits
+        // at the software-visible operation-completion rendezvous exactly once.
+        assert_eq!(machine.psg().input_divider_phase(), 0);
+        assert_eq!(machine.psg().latched_register(), 1);
+        assert_eq!(machine.psg().attenuation()[0], 15);
+        assert_eq!(machine.pending_io_write_authorization, None);
+        let terminal = machine.bridge().adapter().snapshot().terminal.unwrap();
+        assert!(terminal.is_committed(0));
+        assert_eq!(terminal.commit_effect_id(0), Some(t3.transaction_id + 1));
+    }
+
 }
