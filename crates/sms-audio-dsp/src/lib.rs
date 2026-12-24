@@ -1369,7 +1369,9 @@ mod tests {
             .unwrap();
 
         assert_eq!(chunked_output, whole_output);
-        assert_eq!(chunked, whole);
+        assert_eq!(chunked.transfer, whole.transfer);
+        assert_eq!(chunked.resampler, whole.resampler);
+        assert_eq!(chunked.analog_stage, whole.analog_stage);
     }
 
     #[test]
