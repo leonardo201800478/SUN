@@ -41,7 +41,7 @@ use sun_sms_vdp::{
     CRAM_BYTES, DisplayHeight, REGISTER_COUNT, SmsVdpInitialState, SpriteLimitMode, VRAM_BYTES,
     VdpPartNumber, VdpRegion,
 };
-use sun_z80_core::WaitSource;
+use sun_bus_core::WaitSource;
 use sun_z80_core::{Z80Action, Z80ArchitecturalState, Z80Registers};
 
 const WARMUP_RUNS: usize = 3;
@@ -806,7 +806,7 @@ fn run_integrated_frame(
             SYNTHETIC_TICKS_PER_SCANLINE as u64,
             synthetic_wait_sample,
         )?;
-        if run.run.tstates_completed != SYNTHETIC_TICKS_PER_SCANLINE as u64 {
+        if run.tstates_completed != SYNTHETIC_TICKS_PER_SCANLINE as u64 {
             return Err("integrated machine stopped before the supplied raster boundary".into());
         }
 
