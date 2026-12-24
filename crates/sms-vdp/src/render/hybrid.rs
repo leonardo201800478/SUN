@@ -465,8 +465,11 @@ mod tests {
         let mut snapshot = vdp_initial.snapshot();
         // Give tile row 1 a different pattern color (2) than row 0 (1).
         let row_one_name = NAME_TABLE_BASE + 64;
-        snapshot.vram[row_one_name] = 2;
-        snapshot.vram[row_one_name + 1] = 0;
+        for column in 0..32 {
+            let address = row_one_name + column * 2;
+            snapshot.vram[address] = 2;
+            snapshot.vram[address + 1] = 0;
+        }
         snapshot.vram[0x40] = 0;
         snapshot.vram[0x41] = 0xFF;
         vdp_initial.restore(snapshot).unwrap();
