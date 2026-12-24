@@ -992,4 +992,69 @@ mod tests {
         );
     }
 
+
+
+    #[test]
+    fn catalogued_builtin_game_bios_composes_runtime_without_external_cartridge() {
+        use sun_sms_firmware::{
+            BuiltInContent, FirmwareDescriptor, FirmwareImage, FirmwareMarket,
+            SmsFirmwareBootEvidence, SmsFirmwareCatalogEntry, SmsFirmwareConsoleVariant,
+            SmsFirmwareId, SmsFirmwareKind, SmsFirmwareMapping, SmsFirmwareModel,
+        };
+        use sun_sms_memory::{BIOS_POWER_ON_CONTROL, BusRead};
+
+        let mut bytes = Vec::with_capacity(8 * 0x4000);
+        for bank in 0..8_u8 {
+            bytes.extend(std::iter::repeat_n(0xB0 + bank, 0x4000));
+        }
+        let digest = [
+            0x7c, 0xc9, 0x12, 0xc9, 0x0f, 0x9a, 0x71, 0x35, 0xb6, 0xbd, 0xf9, 0x4c, 0x70, 0x24,
+            0xe2, 0xf7, 0x10, 0x92, 0xfa, 0xe8, 0xf9, 0x9c, 0x61, 0x14, 0x7d, 0xd4, 0x84, 0xbb,
+            0x89, 0x48, 0xf0, 0x44,
+        ];
+        let descriptor = FirmwareDescriptor::new(
+            "synthetic-runtime-internal-game",
+            SmsFirmwareModel::MasterSystem,
+            FirmwareMarket::Export,
+            "synthetic-128k",
+            BuiltInContent::AlexKiddInMiracleWorld,
+            bytes.len(),
+            digest,
+            "synthetic bank-marker fixture",
+        )
+        .unwrap();
+        let image = FirmwareImage::from_bytes(bytes, descriptor).unwrap();
+        let entry = SmsFirmwareCatalogEntry {
+            id: SmsFirmwareId::AlexKiddUsEuBrazil1990,
+            name: "Synthetic export internal-game firmware",
+            descriptor,
+            crc32: None,
+            sha1: None,
+            md5: None,
+            kind: SmsFirmwareKind::BuiltInGameFirmware,
+            console: SmsFirmwareConsoleVariant::Sms1AndSms2,
+            mapping: SmsFirmwareMapping::InternalRomSlot2,
+            boot_evidence: SmsFirmwareBootEvidence::MappingDocumentedBootUnverified,
+            evidence: &["synthetic mapping fixture"],
+        };
+
+        let runtime = SmsRuntime::from_optional_media_for_profile_with_boot_mode(
+            None,
+            SMS1_NTSC_JAPAN,
+            83,
+            SmsRuntimeBootMode::WithCatalogBios { entry, image },
+        )
+        .unwrap();
+
+        assert_eq!(runtime.current_time(), MachineTime::ZERO);
+        assert_eq!(runtime.machine().memory().memory_control().port_value(), BIOS_POWER_ON_CONTROL);
+        assert_eq!(runtime.machine().memory().firmware_len(), Some(128 * 1024));
+        assert!(runtime.machine().memory().cartridge_opt().is_none());
+        assert_eq!(runtime.machine().bridge().cpu().registers().pc, 0);
+        assert_eq!(runtime.machine().controller_port_3f(), 0xFF);
+        assert_eq!(runtime.machine().memory().read(0x0000), BusRead::Driven(0xB0));
+        assert_eq!(runtime.machine().memory().read(0x4000), BusRead::Driven(0xB1));
+        assert_eq!(runtime.machine().memory().read(0x8000), BusRead::Driven(0xB2));
+    }
+
 }
