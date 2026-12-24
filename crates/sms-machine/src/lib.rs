@@ -1611,12 +1611,46 @@ struct PendingIoWriteAuthorization {
 }
 
 impl PendingIoWriteAuthorization {
-    fn matches(self, pins: sun_z80_core::IoWritePins, decoded: io_decode::N02PsgWrite) -> bool {
+    fn matches(self, pins: sun_z80_core::IoWritePins, decoded: SmsIoWriteTarget) -> bool {
         self.transaction_id == pins.transaction_id
             && self.port_address == pins.port_address
             && self.data == pins.data
             && self.authorization.operation().as_str() == decoded.operation_id()
             && self.authorization.authorizes_port_write(pins.port_address)
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+struct PendingIoReadAuthorization {
+    transaction_id: u64,
+    port_address: u16,
+    authorization: IoReadAuthorization,
+}
+
+impl PendingIoReadAuthorization {
+    fn matches(self, pins: sun_z80_core::IoReadPins) -> bool {
+        self.transaction_id == pins.transaction_id
+            && self.port_address == pins.port_address
+            && self.authorization.authorizes_port_read(pins.port_address)
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+struct PendingMapperWriteAuthorization {
+    transaction_id: u64,
+    address: u16,
+    value: u8,
+    effect_id: u64,
+    authorization: SegaMapperWriteAuthorization,
+}
+
+impl PendingMapperWriteAuthorization {
+    fn matches(self, pins: sun_z80_core::MemoryWritePins) -> bool {
+        self.transaction_id == pins.transaction_id
+            && self.address == pins.address
+            && self.value == pins.data
+            && self.authorization.address() == pins.address
+            && self.authorization.value() == pins.data
     }
 }
 
@@ -1627,9 +1661,8 @@ struct StepActionPlan {
     sample_value: Option<(bool, u8)>,
     transaction_complete: bool,
     memory_write: Option<(u16, u8, u64)>,
-    io_write: Option<(u8, u64)>,
+    io_write: Option<(SmsIoWriteTarget, u8, u64)>,
 }
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct WaitSampleCursor {
     transaction_id: u64,
