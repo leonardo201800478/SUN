@@ -180,8 +180,9 @@ impl SmsRuntime {
     ///
     /// The profile is explicit and must be exactly SMS1_NTSC_JAPAN. The owner ID
     /// is supplied by the session owner and must be unique for the active runtime
-    /// lineage. All compatibility reset values are deterministic software-model
-    /// choices; they are not claims about universal physical power-on state.
+    /// lineage. This constructor enables the admitted NTSC software raster schedule.
+    /// Compatibility reset values remain software-model choices, not universal
+    /// physical power-on state claims.
     pub fn from_media_for_profile(
         media: SmsRuntimeMedia,
         profile: SmsSoftwareProfile,
@@ -388,8 +389,9 @@ impl SmsRuntime {
     ///
     /// A successful result means only that the supplied components were
     /// structurally composable. Production I/O reads/writes, mapper-register
-    /// writes, unresolved PSG modes and autonomous raster timing retain their
-    /// existing machine-level gates. A caller must not treat this constructor as
+    /// writes and unresolved PSG modes retain their existing machine-level gates.
+    /// This explicit-state constructor leaves autonomous raster disabled until the
+    /// caller opts into the admitted software-modeled schedule. Composition is not
     /// evidence that a ROM has booted or that gameplay is available.
     pub fn from_media_with_explicit_state(
         media: SmsRuntimeMedia,
