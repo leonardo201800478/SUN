@@ -547,9 +547,8 @@ impl RenderLoop<'_> {
 
         Ok(())
     }
-        }
-    }
 }
+
 fn set_worker_error(last_error: &Mutex<Option<String>>, status: &AtomicU8, message: String) {
     *last_error
         .lock()
