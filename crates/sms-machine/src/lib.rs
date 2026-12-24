@@ -6231,4 +6231,89 @@ mod tests {
         assert_eq!(terminal.commit_effect_id(0), Some(t3.transaction_id + 1));
     }
 
+    #[test]
+    fn integrated_n02_out_is_chunk_invariant_with_psg_clock_and_commit() {
+        let make_machine = || {
+            let context = context_with_exact_test_device();
+            let mut machine = synthetic_machine_with_context(
+                vec![0xED, 0x41], // OUT (C),B; BC = $9F7E
+                0,
+                Z80Registers {
+                    bc: 0x9F7E,
+                    ..Z80Registers::default()
+                },
+                context,
+            );
+            let mut psg_state = machine.psg().snapshot();
+            psg_state.input_divider_phase = 4;
+            machine.psg = SmsPsg::new(psg_state).unwrap();
+            let authorization = n02_test_authorization(
+                machine.context(),
+                "sms1.psg.n02.tone0-volume-latch",
+                0x9F7E,
+                machine.context().z80_owner(),
+            );
+            machine
+                .set_test_io_commit_authorization(authorization)
+                .unwrap();
+            machine
+        };
+        let wait_sample = |action| match action {
+            Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            }),
+            Z80Action::IoWrite(pins) if pins.wait_sample => Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            }),
+            _ => None,
+        };
+
+        let mut whole = make_machine();
+        let whole_report = whole
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                12,
+                wait_sample,
+            )
+            .unwrap();
+
+        let mut chunked = make_machine();
+        let first = chunked
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                8,
+                wait_sample,
+            )
+            .unwrap();
+        let second = chunked
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                4,
+                wait_sample,
+            )
+            .unwrap();
+
+        assert_eq!(whole_report.tstates_completed, 12);
+        assert_eq!(whole_report.instructions_completed, 1);
+        assert_eq!(first.tstates_completed, 8);
+        assert_eq!(second.tstates_completed, 4);
+        assert_eq!(second.instructions_completed, 1);
+        assert_eq!(whole.bridge().cpu().snapshot(), chunked.bridge().cpu().snapshot());
+        assert_eq!(
+            whole.bridge().adapter().snapshot(),
+            chunked.bridge().adapter().snapshot()
+        );
+        assert_eq!(whole.psg().snapshot(), chunked.psg().snapshot());
+        assert_eq!(whole.current_time(), chunked.current_time());
+        assert_eq!(whole.current_time(), MachineTime::from_ticks(12));
+        assert_eq!(whole.psg().input_divider_phase(), 0);
+        assert_eq!(whole.psg().latched_register(), 1);
+        assert_eq!(whole.psg().attenuation()[0], 15);
+        let terminal = whole.bridge().adapter().snapshot().terminal.unwrap();
+        assert!(terminal.is_committed(0));
+        assert_eq!(terminal.commit_effect_id(0), Some(9));
+    }
+
 }
