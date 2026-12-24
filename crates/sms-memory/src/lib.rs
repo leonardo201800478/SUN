@@ -517,9 +517,7 @@ impl BiosRom {
                 if bytes.len() > SMS_BIOS_WINDOW_BYTES {
                     return Err(CartridgeError::SegaRomExceedsSupportedWindow);
                 }
-                if revision == SegaMapperRevision::BankShift512K
-                    && bytes.len() != 0x08_0000
-                {
+                if revision == SegaMapperRevision::BankShift512K && bytes.len() != 0x08_0000 {
                     return Err(CartridgeError::BankShiftRevisionRequires512KiBImage);
                 }
                 if !bytes.len().is_multiple_of(ROM_BANK_BYTES) {
@@ -528,10 +526,7 @@ impl BiosRom {
                 BiosMapper::Sega(SegaMapper::new(initial_banks, initial_control, revision))
             }
         };
-        Ok(Self {
-            rom: bytes,
-            mapper,
-        })
+        Ok(Self { rom: bytes, mapper })
     }
 
     fn read(&self, address: u16) -> Option<u8> {
@@ -563,13 +558,8 @@ impl BiosRom {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FirmwareMappingError {
     EmptyFirmware,
-    FirmwareExceedsWindow {
-        size: usize,
-        maximum: usize,
-    },
-    InvalidLinearFirmwareSize {
-        size: usize,
-    },
+    FirmwareExceedsWindow { size: usize, maximum: usize },
+    InvalidLinearFirmwareSize { size: usize },
 }
 
 impl fmt::Display for FirmwareMappingError {
@@ -631,18 +621,20 @@ impl SmsMemory {
         initial_ram: [u8; SYSTEM_RAM_BYTES],
         firmware: &[u8],
     ) -> Result<Self, FirmwareMappingError> {
-        let bios = BiosRom::new(firmware.to_vec(), BiosMappingKind::Linear8KiB)
-            .map_err(|error| match error {
-                CartridgeError::EmptyRom => FirmwareMappingError::EmptyFirmware,
-                CartridgeError::LinearRomExceedsCartridgeWindow => {
-                    FirmwareMappingError::InvalidLinearFirmwareSize {
-                        size: firmware.len(),
+        let bios =
+            BiosRom::new(firmware.to_vec(), BiosMappingKind::Linear8KiB).map_err(|error| {
+                match error {
+                    CartridgeError::EmptyRom => FirmwareMappingError::EmptyFirmware,
+                    CartridgeError::LinearRomExceedsCartridgeWindow => {
+                        FirmwareMappingError::InvalidLinearFirmwareSize {
+                            size: firmware.len(),
+                        }
                     }
+                    _ => FirmwareMappingError::FirmwareExceedsWindow {
+                        size: firmware.len(),
+                        maximum: SMS_BIOS_WINDOW_BYTES,
+                    },
                 }
-                _ => FirmwareMappingError::FirmwareExceedsWindow {
-                    size: firmware.len(),
-                    maximum: SMS_BIOS_WINDOW_BYTES,
-                },
             })?;
         Ok(Self::with_bios_and_cartridge(
             Some(bios),
@@ -724,7 +716,9 @@ impl SmsMemory {
                     .as_mut()
                     .is_some_and(|cart| cart.write_mapper_register(address, value))
             } else if self.memory_control.bios_slot_selected() {
-                self.bios.as_mut().is_some_and(|bios| bios.write_mapper_register(address, value))
+                self.bios
+                    .as_mut()
+                    .is_some_and(|bios| bios.write_mapper_register(address, value))
             } else {
                 false
             }
@@ -751,8 +745,9 @@ impl SmsMemory {
 #[cfg(test)]
 mod tests {
     use super::{
-        BusRead, BiosMappingKind, BiosRom, Cartridge, CartridgeError, FirmwareMappingError, MapperKind, MemoryControl,
-        SMS_BIOS_WINDOW_BYTES, SYSTEM_RAM_BYTES, SegaMapperRevision, SmsMemory, BIOS_POWER_ON_CONTROL,
+        BIOS_POWER_ON_CONTROL, BiosMappingKind, BiosRom, BusRead, Cartridge, CartridgeError,
+        FirmwareMappingError, MapperKind, MemoryControl, SMS_BIOS_WINDOW_BYTES, SYSTEM_RAM_BYTES,
+        SegaMapperRevision, SmsMemory,
     };
 
     fn enabled_memory(cartridge: Cartridge) -> SmsMemory {
