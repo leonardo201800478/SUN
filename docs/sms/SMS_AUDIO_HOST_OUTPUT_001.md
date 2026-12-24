@@ -111,6 +111,18 @@ The source-level Ares mapping must remain at 0.25/channel; do not add an arbitra
 No audio fidelity, gameplay audio, calibrated volume, or low-latency host output is claimed by the stereo buffer helper alone.
 
 
+## Transactional DSP block execution
+
+The PSG PCM pipeline now separates public atomic buffer APIs from private staged kernels:
+
+- The pipeline already owns preallocated source, resampled and analog scratch buffers and copies the resampler/filter state before processing. Its internal resampler checks output capacity at each emission rather than making a separate output-count traversal, then runs once into disposable scratch; the analog stage also runs once. State and caller output are committed only after all stages succeed.
+- A failed staged operation may alter only the private state copy and scratch prefix. The committed pipeline state and caller-visible output remain unchanged.
+- The public no-scratch `RationalFirResampler::process_into` and `SmsAnalogStage::process_into` retain their preflight behavior because their contract requires leaving an arbitrary caller buffer unchanged on failure.
+- `mix_aligned_mono_into_with_scratch` is the single-arithmetic-pass mixer API for callers that own reusable staging storage. It computes measurements and samples in one pass, then copies the validated staged block to the visible output. The original `mix_aligned_mono_into` remains the no-scratch atomic convenience API and retains its preflight/write passes.
+- The mixer is not yet called by the PSG-only pipeline. The scratch API establishes the efficient transaction boundary for the future aligned PSG+FM pipeline; it does not imply that YM2413 exists or is integrated.
+
+This optimization changes neither digital PSG transitions nor selected transfer/filter coefficients, sample-rate policy, CHRONOS ownership, or host pacing. It is validated by parity tests between staged and public atomic kernels and by the existing pipeline state/output atomicity tests. Performance benchmarks remain suspended and are not a publication gate.
+
 ## PSG capture → PCM → WASAPI bridge status
 
 The following composition bridge is now implemented in the current production branch:
@@ -119,8 +131,9 @@ The following composition bridge is now implemented in the current production br
 - The caller supplies both rational rates, the transfer table, the complete FIR phase-coefficient bank, optional analog-stage configuration and bounded input/output capacities. The pipeline does not infer a source rate from MachineTime, choose a filter, or embed a board voltage model.
 - Scratch buffers are allocated at construction. Block processing is allocation-free, lock-free and caller-buffered. Conversion errors preserve the resampler/filter state and leave the caller's output unchanged.
 - SmsRuntime publicly re-exports the existing SmsPsgCaptureSample, report and error types so the desktop host adapter can consume committed captures without depending on private module paths.
-- The desktop SmsAudioOutput opens the standalone WASAPI worker, reads the endpoint's actual sample rate, constructs the PCM pipeline with that destination rate, validates strictly increasing capture timestamps, and submits PCM through the worker's non-blocking mono queue.
+- The `sun-sms-audio-host::SmsAudioOutput` adapter opens the standalone WASAPI worker, reads the endpoint's actual sample rate, constructs the PSG PCM pipeline with that destination rate, validates strictly increasing capture timestamps, and submits PCM through the worker's non-blocking mono queue. `apps/desktop/src/audio_output.rs` is currently only a public facade/re-export.
 - Queue overflow is surfaced as accepted/dropped frame counts. A worker error after PCM conversion reports that the input block was consumed; callers must not replay it through an already-advanced resampler.
+- **Current source scope:** `sun-sms-audio-host` consumes `SmsPsgCaptureSample` and the PSG-only `PsgPcmPipeline`; it does not yet accept `AudioBlock` for FM or call the PSG/FM mixer. No YM2413 core or hybrid PCM pipeline is present.
 - Timestamp values are used only for monotonicity checks. They are not converted to seconds and do not pace or advance CHRONOS.
 
 This bridge is a reusable host-side composition API, not a completed gameplay audio path. The desktop still does not construct a real SMS session or instantiate the adapter automatically; audio_output must remain disabled until a valid PCM producer/session is connected. No default PSG source rate, FIR coefficients, analog filter, master gain or board calibration is selected. The source-level Ares v148 transfer preset remains a separately explicit option and does not establish final PCM equivalence.

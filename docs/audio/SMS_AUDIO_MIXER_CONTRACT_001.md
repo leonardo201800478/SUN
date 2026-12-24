@@ -1,7 +1,7 @@
 # SMS1 audio mixer — gain staging and acceptance contract
 
 **Date:** 2026-12-03
-**Status:** DESIGN CONTRACT / RESEARCH — no V2 mixer, PCM path or analog model implemented by this document
+**Status:** DESIGN CONTRACT / RESEARCH — partial V2 mixer/PCM and WASAPI host implementation exists; calibrated board model, YM2413 source and gameplay integration remain open
 **Issue:** [#1523](https://github.com/leonardo201800478/SUN/issues/1523)
 **Related PSG issue:** [#1509](https://github.com/leonardo201800478/SUN/issues/1509)
 **Scope:** future SMS1 PSG + Japanese FM (YM2413) composition; not an analog calibration for every SMS board revision.
@@ -42,12 +42,12 @@ CHRONOS / SMS machine time
                                       reconstruction / anti-alias resampling
                                                                 |
                                                                 v
-                                      host master volume / CPAL sink
+                                      host master volume / WASAPI sink
 ```
 
 Responsibilities:
 
-1. **Chip cores:** own only their digital hardware state and advance from machine-supplied clocks. They do not know CPAL, host sample rate, mixer gain or master volume.
+1. **Chip cores:** own only their digital hardware state and advance from machine-supplied clocks. They do not know the host audio API, host sample rate, mixer gain or master volume.
 2. **Output adapters:** convert chip-specific digital/output state into a documented source representation. Electrical polarity, DAC transfer and source scale must not be guessed.
 3. **Time alignment:** map both sources to one deterministic virtual timeline. Blocks with different origins, durations or timestamps must never be silently added by array index.
 4. **Mixer:** own routing, fixed per-profile source gains, summation and explicit headroom policy. It is the only PSG/FM composition point.
@@ -109,7 +109,7 @@ If evidence later supports a nonlinear board stage, implement it as a separate p
 - Preserve rational clock remainder and phase; do not use floating point as temporal truth.
 - Resampler phase/history is state and must be included in the appropriate snapshot contract.
 - Chunking must not change the resulting PCM sequence.
-- CPAL callback cadence, VSync, wall clock and host buffer occupancy must never advance PSG or YM2413.
+- WASAPI worker cadence, VSync, wall clock and host buffer occupancy must never advance PSG or YM2413.
 
 The existing V1 worker's FM preparation path describes resampling FM onto a PSG-derived timeline. That is a useful audit target, not proof that this is the correct V2 boundary or the source of the V1 level imbalance.
 
@@ -168,7 +168,7 @@ No code changes to V1 are proposed. These findings are static source observation
 | Chunk invariance | Same virtual interval partitioned into different chunks | Identical PCM sequence |
 | Headroom | Worst supported concurrent source levels | No routine saturation at mixer/output boundary |
 | Determinism | Repeat same ROM/profile/input trace | Identical digital states and PCM |
-| Host isolation | Different CPAL buffer sizes/device rates | Identical virtual hardware state and source trace |
+| Host isolation | Different WASAPI buffer periods/device rates | Identical virtual hardware state and source trace |
 
 Minimum numerical metrics: per-source and post-mix peak, RMS, crest factor, DC mean, clipping/saturation count, resampler phase, underruns/overruns and CPU cost. Loudness measurements may supplement these metrics but do not replace peak and deterministic PCM checks.
 
@@ -194,9 +194,9 @@ The earlier V1 FM cost report is an observation to investigate, not a reason to 
 | SMS1 board-specific PSG/FM relative gain | UNKNOWN; requires board/profile evidence |
 | Proposal's 0.225 PSG channel peak and FM 1.0–1.25x | HYPOTHESIS / candidate implementation values only |
 | Proposal's 35 Hz HPF, 7.5/12 kHz LPF and tanh | HYPOTHESIS; not measured transfer functions |
-| V2 PSG device-local digital core | PASS WITH LIMITATIONS; no PCM/DSP/mixer |
+| V2 PSG device-local digital core | PASS WITH LIMITATIONS; separate PCM/DSP/mixer layers now exist, but hardware PCM equivalence is open |
 | V2 YM2413 synthesis/output-to-PCM path | Not yet an integrated SMS audio source |
-| V2 mixer and CPAL path | Not implemented by this contract |
+| V2 mixer and WASAPI host adapter | Implemented as caller-configured components; desktop gameplay integration remains absent |
 
 The PSG core's own blockers (regional profile selection, unresolved noise/Tone-2 behavior, reset/phase policy and PSG write-acceptance boundary) remain tracked by issue #1509. This mixer contract does not bypass them.
 
@@ -209,9 +209,9 @@ The PSG core's own blockers (regional profile selection, unresolved noise/Tone-2
 5. Implement the smallest deterministic mixer slice with PSG-only tests first.
 6. Add FM-only tests, then hybrid tests and fixed profile gain calibration.
 7. Add board-output modeling only where supported by board-specific evidence.
-8. Integrate reconstruction DSP and CPAL last; validate host isolation and real-time behavior.
+8. Complete reconstruction DSP and integrate the WASAPI host last; validate host isolation and real-time behavior.
 
-**No production mixer, gain constants, analog filters or CPAL integration are authorized by this document alone.**
+**No calibrated gain constants, board-specific analog model or automatic host integration are authorized by this document alone.**
 
 ## 11. References
 
@@ -254,7 +254,7 @@ The corpus, weighting standard, capture point, board/profile, source revision an
 
 ### 11.1 Current implementation boundary
 
-At this repository state, V2 contains the device-local `sun-sms-psg` core. The YM2413 synthesis implementation and the existing SMS hybrid runtime benchmark belong to the legacy/V1 tree; there is not yet a V2 YM2413 device core integrated with the V2 PSG. Therefore **a V2 combined-chip benchmark cannot honestly be reported yet**. V1 results may be collected as a comparison baseline only and must not be presented as V2 performance.
+At this repository state, V2 contains the device-local `sun-sms-psg` core, caller-configured `sun-sms-audio-dsp`, and standalone `sun-sms-audio-host`/WASAPI components. There is not yet a V2 YM2413 device core integrated with the V2 PSG. Therefore **a V2 combined-chip benchmark cannot honestly be reported yet**. V1 results may be collected as a comparison baseline only and must not be presented as V2 performance.
 
 The existing [Windows real-game procedure](../../../docs/testing/ym2413-real-game-ab-2026-11-22.md) is an available V1 diagnostic. It records YM2413 advance time, total frame processing, audio preparation/submission and CPAL health, but it does not yet provide a matched V2 PSG-vs-FM per-chip benchmark.
 
@@ -289,3 +289,35 @@ Muted modes are essential: they must retain identical chip state and CPU cost fo
 No CPU percentage target is assigned before a valid baseline exists. The initial benchmark establishes the baseline for PSG-only, FM-only and hybrid. Subsequent optimizations must show a reproducible reduction in combined processing cost without changing chip state, temporal traces, source captures or final PCM beyond explicitly approved numerical tolerances.
 
 The benchmark must not reuse or reopen the closed S0/OutRun baseline. Use the approved SMS audio fixtures and real-game corpus documented for the current audio phase.
+
+
+## 14. Implementation status update — 2026-12-24
+
+This section supersedes the implementation-status statements in the original
+2026-12-03 research snapshot where they conflict with later V2 code. It does
+not change the evidence requirements or select hardware gains.
+
+- **FACT:** `sun-sms-psg` provides the deterministic SMS1 digital core; its
+  current suite contains 26 unit tests. The device-local core still does not
+  own PCM or host output.
+- **FACT:** `sun-sms-machine`/`sun-sms-runtime` expose bounded, committed
+  digital PSG capture with CHRONOS timestamps. Production PSG port `$7F`
+  write acceptance remains blocked by `PsgWriteOrderingUnresolved`.
+- **FACT:** `sun-sms-audio-dsp` provides explicit digital transfer, rational
+  FIR resampling, optional analog conditioning and linear source mixing.
+  These are caller-configured software stages, not a measured board response.
+- **FACT:** `sun-sms-audio-host` uses the standalone `sun-host-wasapi`
+  worker on Windows. The desktop still has no active SMS gameplay session or
+  automatically instantiated audio worker; `audio_output` remains disabled.
+- **FACT:** the PSG-only PCM pipeline uses private staged kernels and
+  preallocated scratch for single-pass resampling/filtering. A scratch-backed
+  mixer API supports one-pass arithmetic with atomic output commit. The
+  no-scratch public mixer remains an atomic convenience path.
+- **UNKNOWN / NOT ACCEPTED:** calibrated PSG/FM relative gains, physical board
+  output voltage, exact board analog transfer, Ares-equivalent final PCM,
+  YM2413 V2 output scale, and $F2 routing/mute behavior.
+- **NOT IMPLEMENTED:** V2 YM2413 core and the integrated PSG+FM audio pipeline.
+
+The legacy CPAL references in the V1 source-path audit above describe V1
+history only; they are not the current V2 Windows host implementation.
+Benchmarks remain suspended by the current project instruction.

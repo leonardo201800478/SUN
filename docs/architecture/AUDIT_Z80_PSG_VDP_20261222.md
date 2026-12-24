@@ -99,3 +99,42 @@ As três auditorias apontam para o mesmo gargalo — **integração de produçã
 6. UNKNOWNs de fase (PSG/VDP) e completude (CB/DD/FD/ED-bloco) guiados por evidência/jogos.
 
 Nenhum item acima autoriza remover `BlockUnresolved` sem a evidência correspondente.
+
+
+## Atualização de estado posterior — 2026-12-24
+
+Esta auditoria é um retrato histórico do SHA e da árvore explicitados no
+cabeçalho de 22/12/2026. Os itens abaixo atualizam somente o estado posterior
+do PSG; não reescrevem as observações históricas nem promovem UNKNOWNs.
+
+- **FACT:** `sun-sms-psg` contém atualmente 26 testes unitários (não 19 ou 21).
+  O core digital e seu avanço algébrico permanecem device-local; o resultado
+  dos testes comprova consistência do modelo implementado, não validação
+  física independente.
+- **FACT:** `sun-sms-machine`/`sun-sms-runtime` passaram a expor captura
+  digital PSG limitada e alinhada às bordas de clock já comprometidas pelo
+  CHRONOS, com timestamps virtuais. A captura não é PCM e não autoriza avanço
+  temporal pelo host.
+- **FACT:** `sun-sms-audio-dsp` fornece transferência digital→mono, mixer
+  linear, resampler FIR racional e estágio opcional de condicionamento. O
+  caminho de PCM continua dependente de parâmetros explicitamente fornecidos;
+  não há perfil final de filtros/coefs ou equivalência PCM com Ares fechada.
+- **FACT:** `sun-host-wasapi` e `sun-sms-audio-host` fornecem worker e
+  adaptador WASAPI independentes. O desktop ainda não instancia uma sessão
+  SMS/worker de áudio e `BackendCapabilities::audio_output` permanece
+  `false`; portanto, não há áudio de gameplay ponta a ponta.
+- **FACT:** a escrita de produção na porta PSG `$7F` permanece bloqueada
+  por `PsgWriteOrderingUnresolved`. A existência de captura/DSP/host não
+  remove esse bloqueio nem resolve a ordenação de I/O.
+- **UNKNOWN preservados:** fase do ruído derivado de Tone 2, fase de divisor
+  em escrita/reset, power-on universal, divergência GEAR-006 e PCM dourado.
+  Os vetores de `PSG_SMS1_REFERENCE_VECTORS.md` continuam sendo vetores de
+  modelo derivados, não capturas PCM físicas.
+
+A atualização do DSP de 24/12 também introduz kernels staged de passagem única
+para o pipeline PSG: cópias transacionais do resampler/filtro processam em
+scratch privado, com commit somente após sucesso. As APIs públicas sem scratch
+mantêm preflight para preservar sua garantia de não mutação parcial. A nova
+API de mixer com scratch permite uma única passada aritmética e cópia final;
+o mixer antigo sem scratch permanece como caminho atômico de conveniência.
+Benchmarks seguem suspensos.

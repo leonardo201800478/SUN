@@ -110,6 +110,7 @@ pub enum MixError {
     TimelineMismatch,
     SampleCountMismatch,
     OutputLengthMismatch,
+    ScratchBufferTooSmall { required: usize, provided: usize },
     NonFiniteInput { source: Source, index: usize },
     NonFiniteOutput { index: usize },
 }
@@ -132,6 +133,12 @@ impl fmt::Display for MixError {
             }
             Self::OutputLengthMismatch => {
                 write!(f, "output length does not match source block length")
+            }
+            Self::ScratchBufferTooSmall { required, provided } => {
+                write!(
+                    f,
+                    "scratch buffer too small: required {required}, provided {provided}"
+                )
             }
             Self::NonFiniteInput { source, index } => {
                 write!(
@@ -281,6 +288,124 @@ pub fn mix_aligned_mono_into(
         start_frame: reference.start_frame,
         sample_rate_hz: reference.sample_rate_hz,
         frames: output.len(),
+        psg_peak,
+        fm_peak,
+        mixed_peak,
+        mixed_rms,
+    })
+}
+
+/// Mixes aligned sources using caller-owned staging storage.
+///
+/// This variant performs the sample arithmetic once. It writes into
+/// `staging`, validates every result, and copies to `output` only after the
+/// entire block succeeds. A failed call may alter the staging prefix but
+/// leaves the externally visible output unchanged. The caller should reuse a
+/// preallocated staging buffer on the host audio path.
+pub fn mix_aligned_mono_into_with_scratch(
+    psg: Option<AudioBlock<'_>>,
+    fm: Option<AudioBlock<'_>>,
+    gains: MixGains,
+    staging: &mut [f32],
+    output: &mut [f32],
+) -> Result<MixReport, MixError> {
+    if !gains.psg.is_finite()
+        || !gains.fm.is_finite()
+        || !gains.master.is_finite()
+        || gains.psg < 0.0
+        || gains.fm < 0.0
+        || gains.master < 0.0
+    {
+        return Err(MixError::InvalidGain);
+    }
+
+    let reference = psg.or(fm).ok_or(MixError::NoSources)?;
+    if output.len() != reference.samples.len() {
+        return Err(MixError::OutputLengthMismatch);
+    }
+    if staging.len() < reference.samples.len() {
+        return Err(MixError::ScratchBufferTooSmall {
+            required: reference.samples.len(),
+            provided: staging.len(),
+        });
+    }
+
+    if let Some(other) = fm {
+        if other.start_frame != reference.start_frame
+            || other.sample_rate_hz != reference.sample_rate_hz
+        {
+            return Err(MixError::TimelineMismatch);
+        }
+        if other.samples.len() != reference.samples.len() {
+            return Err(MixError::SampleCountMismatch);
+        }
+    }
+    if let Some(source) = psg {
+        if source.start_frame != reference.start_frame
+            || source.sample_rate_hz != reference.sample_rate_hz
+        {
+            return Err(MixError::TimelineMismatch);
+        }
+        if source.samples.len() != reference.samples.len() {
+            return Err(MixError::SampleCountMismatch);
+        }
+    }
+
+    let mut psg_peak = 0.0_f32;
+    let mut fm_peak = 0.0_f32;
+    let mut mixed_peak = 0.0_f32;
+    let mut sum_squares = 0.0_f64;
+
+    for index in 0..reference.samples.len() {
+        let psg_sample = if let Some(source) = psg {
+            let sample = source.samples[index];
+            if !sample.is_finite() {
+                return Err(MixError::NonFiniteInput {
+                    source: Source::Psg,
+                    index,
+                });
+            }
+            psg_peak = psg_peak.max(sample.abs());
+            sample * gains.psg
+        } else {
+            0.0
+        };
+
+        let fm_sample = if let Some(source) = fm {
+            let sample = source.samples[index];
+            if !sample.is_finite() {
+                return Err(MixError::NonFiniteInput {
+                    source: Source::Fm,
+                    index,
+                });
+            }
+            fm_peak = fm_peak.max(sample.abs());
+            sample * gains.fm
+        } else {
+            0.0
+        };
+
+        let mixed = (psg_sample + fm_sample) * gains.master;
+        if !mixed.is_finite() {
+            return Err(MixError::NonFiniteOutput { index });
+        }
+        staging[index] = mixed;
+        mixed_peak = mixed_peak.max(mixed.abs());
+        sum_squares += f64::from(mixed) * f64::from(mixed);
+    }
+
+    output.copy_from_slice(&staging[..reference.samples.len()]);
+    let frames = reference.samples.len();
+    let mixed_rms = if frames == 0 {
+        0.0
+    } else {
+        (sum_squares / frames as f64).sqrt() as f32
+    };
+
+    Ok(MixReport {
+        start_frame: reference.start_frame,
+        sample_rate_hz: reference.sample_rate_hz,
+        frames,
         psg_peak,
         fm_peak,
         mixed_peak,
@@ -673,7 +798,6 @@ impl<const TAPS: usize, const PHASES: usize> RationalFirResampler<TAPS, PHASES> 
 
         Ok(required)
     }
-
     /// Processes a block into caller-owned storage.
     ///
     /// The output may be larger than required; only the returned prefix is
@@ -697,6 +821,26 @@ impl<const TAPS: usize, const PHASES: usize> RationalFirResampler<TAPS, PHASES> 
         preflight.process_inner(input, &mut [], false)?;
 
         let output_frames = self.process_inner(input, &mut output[..required], true)?;
+        Ok(ResamplerReport {
+            input_frames: input.len(),
+            output_frames,
+        })
+    }
+
+    /// Processes into caller-owned staging storage in one pass.
+    ///
+    /// This is intentionally private: callers must run it on a copy of the
+    /// resampler and write only to disposable scratch storage. If processing
+    /// fails, that copy and scratch prefix may be partially changed, while the
+    /// owning pipeline state and externally visible output remain untouched.
+    fn process_into_staged(
+        &mut self,
+        input: &[f32],
+        staging: &mut [f32],
+    ) -> Result<ResamplerReport, ResamplerError> {
+        // Capacity is checked at the exact emission point inside process_inner,
+        // avoiding a separate input traversal to count the output frames.
+        let output_frames = self.process_inner(input, staging, true)?;
         Ok(ResamplerReport {
             input_frames: input.len(),
             output_frames,
@@ -756,12 +900,19 @@ impl<const TAPS: usize, const PHASES: usize> RationalFirResampler<TAPS, PHASES> 
                         index: output_index,
                     });
                 }
-                if write_output {
-                    output[output_index] = value;
-                }
-                output_index = output_index
+                let next_output_index = output_index
                     .checked_add(1)
                     .ok_or(ResamplerError::ArithmeticOverflow)?;
+                if write_output {
+                    if output_index >= output.len() {
+                        return Err(ResamplerError::OutputBufferTooSmall {
+                            required: next_output_index,
+                            provided: output.len(),
+                        });
+                    }
+                    output[output_index] = value;
+                }
+                output_index = next_output_index;
                 self.next_output_offset_num = self
                     .next_output_offset_num
                     .checked_add(self.step_num)
@@ -949,6 +1100,35 @@ impl SmsAnalogStage {
         Ok(())
     }
 
+    /// Processes into disposable staging storage in one pass.
+    ///
+    /// The caller must invoke this on a copied stage and keep the destination
+    /// private until the enclosing pipeline commits. On failure, this stage
+    /// copy and staging buffer may be partially changed.
+    fn process_into_staged(
+        &mut self,
+        input: &[f32],
+        staging: &mut [f32],
+    ) -> Result<(), AnalogStageError> {
+        if staging.len() != input.len() {
+            return Err(AnalogStageError::OutputLengthMismatch);
+        }
+
+        for (index, (destination, sample)) in
+            staging.iter_mut().zip(input.iter().copied()).enumerate()
+        {
+            if !sample.is_finite() {
+                return Err(AnalogStageError::NonFiniteInput { index });
+            }
+            let value = self.process_unchecked(sample);
+            if !value.is_finite() {
+                return Err(AnalogStageError::NonFiniteOutput { index });
+            }
+            *destination = value;
+        }
+        Ok(())
+    }
+
     fn process_unchecked(&mut self, input: f32) -> f32 {
         let high_passed = if let Some(coefficient) = self.config.high_pass_coefficient {
             let output = input - self.high_pass_previous_input
@@ -1026,6 +1206,42 @@ mod tests {
 
         assert_eq!(first_report.output_frames + second_report.output_frames, 4);
         assert_eq!(chunked_output, whole_output);
+    }
+
+    #[test]
+    fn rational_fir_resampler_staged_path_matches_atomic_public_path() {
+        let input = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
+        let mut staged = test_resampler();
+        let mut atomic = test_resampler();
+        let mut staged_output = [0.0; 4];
+        let mut atomic_output = [0.0; 4];
+
+        let staged_report = staged
+            .process_into_staged(&input, &mut staged_output)
+            .unwrap();
+        let atomic_report = atomic.process_into(&input, &mut atomic_output).unwrap();
+
+        assert_eq!(staged_report, atomic_report);
+        assert_eq!(staged_output, atomic_output);
+        assert_eq!(staged, atomic);
+    }
+
+    #[test]
+    fn analog_stage_staged_path_matches_atomic_public_path() {
+        let config = AnalogStageConfig::new(48_000, Some(20.0), Some(8_000.0), Some(2.0)).unwrap();
+        let input = [0.25, -0.5, 0.75, -1.0];
+        let mut staged = SmsAnalogStage::new(config);
+        let mut atomic = SmsAnalogStage::new(config);
+        let mut staged_output = [0.0; 4];
+        let mut atomic_output = [0.0; 4];
+
+        staged
+            .process_into_staged(&input, &mut staged_output)
+            .unwrap();
+        atomic.process_into(&input, &mut atomic_output).unwrap();
+
+        assert_eq!(staged_output, atomic_output);
+        assert_eq!(staged, atomic);
     }
 
     #[test]
@@ -1108,6 +1324,70 @@ mod tests {
         assert_eq!(report.psg_peak, 0.75);
         assert_eq!(report.fm_peak, 0.5);
         assert_eq!(report.mixed_peak, 0.28125);
+    }
+
+    #[test]
+    fn scratch_mixer_matches_atomic_mixer_and_preserves_output_on_overflow() {
+        let psg = [0.25, -0.5, 0.0, 0.75];
+        let fm = [0.5, 0.25, -0.25, 0.0];
+        let psg_block = AudioBlock::new(120, 48_000, &psg).unwrap();
+        let fm_block = AudioBlock::new(120, 48_000, &fm).unwrap();
+        let gains = MixGains::new(0.5, 2.0, 0.25).unwrap();
+        let mut staged_output = [99.0; 4];
+        let mut scratch = [0.0; 4];
+        let mut atomic_output = [99.0; 4];
+
+        let staged_report = mix_aligned_mono_into_with_scratch(
+            Some(psg_block),
+            Some(fm_block),
+            gains,
+            &mut scratch,
+            &mut staged_output,
+        )
+        .unwrap();
+        let atomic_report =
+            mix_aligned_mono_into(Some(psg_block), Some(fm_block), gains, &mut atomic_output)
+                .unwrap();
+
+        assert_eq!(staged_output, atomic_output);
+        assert_eq!(staged_report, atomic_report);
+
+        let overflowing = AudioBlock::new(0, 48_000, &[1.0, f32::MAX]).unwrap();
+        let mut output = [7.0, 8.0];
+        let mut scratch = [0.0; 2];
+        assert_eq!(
+            mix_aligned_mono_into_with_scratch(
+                Some(overflowing),
+                None,
+                MixGains::new(2.0, 0.0, 1.0).unwrap(),
+                &mut scratch,
+                &mut output,
+            ),
+            Err(MixError::NonFiniteOutput { index: 1 })
+        );
+        assert_eq!(output, [7.0, 8.0]);
+    }
+
+    #[test]
+    fn scratch_mixer_rejects_short_scratch_before_output_mutation() {
+        let psg = AudioBlock::new(0, 48_000, &[0.25, 0.5]).unwrap();
+        let mut scratch = [0.0; 1];
+        let mut output = [7.0, 8.0];
+
+        assert_eq!(
+            mix_aligned_mono_into_with_scratch(
+                Some(psg),
+                None,
+                MixGains::new(1.0, 0.0, 1.0).unwrap(),
+                &mut scratch,
+                &mut output,
+            ),
+            Err(MixError::ScratchBufferTooSmall {
+                required: 2,
+                provided: 1
+            })
+        );
+        assert_eq!(output, [7.0, 8.0]);
     }
 
     #[test]
@@ -1316,7 +1596,6 @@ mod tests {
             Err(AnalogStageError::InvalidSoftClipKnee)
         );
     }
-
     #[test]
     fn analog_stage_dc_blocker_rejects_constant_offset_over_time() {
         let config = AnalogStageConfig::new(48_000, Some(35.0), None, None).unwrap();
@@ -1587,9 +1866,10 @@ impl std::error::Error for PsgPcmPipelineError {}
 /// analog filter, sample rate or host pacing is inferred by this type.
 ///
 /// The constructor allocates bounded scratch storage once. process_into does
-/// not allocate or lock. It preflights capacities and processes copies of the
-/// stateful resampler/filter before committing either state, so a conversion
-/// error leaves the pipeline's temporal DSP state unchanged.
+/// not allocate or lock. It validates input capacity, checks output capacity
+/// as frames are emitted into private scratch, and processes copies of the
+/// stateful resampler/filter before committing either state. A conversion
+/// error leaves temporal DSP state and caller-visible output unchanged.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PsgPcmPipeline<const TAPS: usize, const PHASES: usize> {
     transfer: PsgOutputTransfer,
@@ -1685,23 +1965,6 @@ impl<const TAPS: usize, const PHASES: usize> PsgPcmPipeline<TAPS, PHASES> {
             });
         }
 
-        let required = self
-            .resampler
-            .required_output_frames(input.len())
-            .map_err(PsgPcmPipelineError::Resampler)?;
-        if required > self.resampled_scratch.len() {
-            return Err(PsgPcmPipelineError::OutputBufferTooSmall {
-                required,
-                provided: self.resampled_scratch.len(),
-            });
-        }
-        if output.len() < required {
-            return Err(PsgPcmPipelineError::OutputBufferTooSmall {
-                required,
-                provided: output.len(),
-            });
-        }
-
         let adapter = adapt_psg_digital_into(
             input,
             self.transfer,
@@ -1709,18 +1972,32 @@ impl<const TAPS: usize, const PHASES: usize> PsgPcmPipeline<TAPS, PHASES> {
         )
         .map_err(PsgPcmPipelineError::Transfer)?;
 
+        // These state copies and scratch buffers form the transaction
+        // boundary. The staged kernels therefore need only one arithmetic
+        // pass; failed work is discarded without touching committed state or
+        // caller-visible output.
         let mut next_resampler = self.resampler;
-        let resampled = next_resampler
-            .process_into(
-                &self.source_scratch[..input.len()],
-                &mut self.resampled_scratch[..required],
-            )
-            .map_err(PsgPcmPipelineError::Resampler)?;
+        let resampled = match next_resampler.process_into_staged(
+            &self.source_scratch[..input.len()],
+            &mut self.resampled_scratch,
+        ) {
+            Ok(report) => report,
+            Err(ResamplerError::OutputBufferTooSmall { required, provided }) => {
+                return Err(PsgPcmPipelineError::OutputBufferTooSmall { required, provided });
+            }
+            Err(error) => return Err(PsgPcmPipelineError::Resampler(error)),
+        };
+        if output.len() < resampled.output_frames {
+            return Err(PsgPcmPipelineError::OutputBufferTooSmall {
+                required: resampled.output_frames,
+                provided: output.len(),
+            });
+        }
 
         let mut next_analog_stage = self.analog_stage;
         let final_samples = if let Some(stage) = &mut next_analog_stage {
             stage
-                .process_into(
+                .process_into_staged(
                     &self.resampled_scratch[..resampled.output_frames],
                     &mut self.analog_scratch[..resampled.output_frames],
                 )
@@ -1799,6 +2076,18 @@ mod psg_pcm_pipeline_tests {
         .unwrap()
     }
 
+    // The transaction contract covers committed DSP state and caller-visible
+    // output. Private scratch is reusable staging storage and may be overwritten
+    // by a failed attempt without advancing the emulated/audio stream state.
+    fn assert_committed_state_eq<const TAPS: usize, const PHASES: usize>(
+        actual: &PsgPcmPipeline<TAPS, PHASES>,
+        expected: &PsgPcmPipeline<TAPS, PHASES>,
+    ) {
+        assert_eq!(actual.transfer, expected.transfer);
+        assert_eq!(actual.resampler, expected.resampler);
+        assert_eq!(actual.analog_stage, expected.analog_stage);
+    }
+
     #[test]
     fn digital_to_pcm_pipeline_is_chunk_invariant() {
         let input = frames();
@@ -1847,7 +2136,7 @@ mod psg_pcm_pipeline_tests {
                 }
             ))
         );
-        assert_eq!(pipeline, before);
+        assert_committed_state_eq(&pipeline, &before);
         assert_eq!(output, [9.0; 8]);
     }
 
@@ -1862,8 +2151,77 @@ mod psg_pcm_pipeline_tests {
             pipeline.process_into(&input, &mut output),
             Err(PsgPcmPipelineError::OutputBufferTooSmall { .. })
         ));
-        assert_eq!(pipeline, before);
+        assert_committed_state_eq(&pipeline, &before);
         assert_eq!(output, [9.0]);
+    }
+
+    #[test]
+    fn staged_resampler_failure_does_not_commit_pipeline_state_or_output() {
+        let channel = PsgChannelTransfer::new([0.0; 16], [1.0e20; 16]).unwrap();
+        let transfer = PsgOutputTransfer::new([channel; 4]);
+        let mut pipeline = PsgPcmPipeline::new(
+            RationalRate::new(1, 1).unwrap(),
+            RationalRate::new(1, 1).unwrap(),
+            [[1.0e20, 1.0e20]],
+            transfer,
+            None,
+            2,
+            2,
+        )
+        .unwrap();
+        let before = pipeline.clone();
+        let input = [PsgDigitalFrame {
+            channel_logic_levels: [true; 4],
+            attenuation: [0; 4],
+        }];
+        let mut output = [9.0; 2];
+
+        assert_eq!(
+            pipeline.process_into(&input, &mut output),
+            Err(PsgPcmPipelineError::Resampler(
+                super::ResamplerError::NonFiniteOutput { index: 0 }
+            ))
+        );
+        assert_committed_state_eq(&pipeline, &before);
+        assert_eq!(output, [9.0; 2]);
+    }
+
+    #[test]
+    fn staged_analog_failure_does_not_commit_pipeline_state_or_output() {
+        let channel = PsgChannelTransfer::new([-8.0e37; 16], [8.0e37; 16]).unwrap();
+        let transfer = PsgOutputTransfer::new([channel; 4]);
+        let analog = AnalogStageConfig::new(48_000, Some(20.0), None, None).unwrap();
+        let mut pipeline = PsgPcmPipeline::new(
+            RationalRate::new(48_000, 1).unwrap(),
+            RationalRate::new(48_000, 1).unwrap(),
+            [[1.0]],
+            transfer,
+            Some(analog),
+            2,
+            2,
+        )
+        .unwrap();
+        let before = pipeline.clone();
+        let input = [
+            PsgDigitalFrame {
+                channel_logic_levels: [true; 4],
+                attenuation: [0; 4],
+            },
+            PsgDigitalFrame {
+                channel_logic_levels: [false; 4],
+                attenuation: [0; 4],
+            },
+        ];
+        let mut output = [9.0; 2];
+
+        assert_eq!(
+            pipeline.process_into(&input, &mut output),
+            Err(PsgPcmPipelineError::AnalogStage(
+                super::AnalogStageError::NonFiniteOutput { index: 1 }
+            ))
+        );
+        assert_committed_state_eq(&pipeline, &before);
+        assert_eq!(output, [9.0; 2]);
     }
 
     #[test]
