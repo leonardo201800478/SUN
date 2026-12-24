@@ -13,7 +13,7 @@
 
 ## Relative PSG attenuation reference
 
-The SEGA Mark III software reference manual documents attenuation codes 0 through 14 in 2 dB steps, with code 15 as the hardware off state. The normalized linear amplitude is therefore `10^(-2a/20)` for attenuation code `a = 0..14`, and zero for code 15.
+The SEGA Mark III software reference manual documents attenuation codes 0 through 14 in 2 dB steps, with code 15 as the hardware off state. The normalized linear amplitude is therefore `10^(-2a/20)` for attenuation codes `a = 0, ..., 14`, and zero for code 15.
 
 The DSP crate exposes this as a precomputed relative table and a constructor for caller-supplied low/high full-scale values. This accepts the relative attenuation law only. It does **not** select polarity, absolute board output voltage, per-channel master gain, or analog filtering. The full-scale low/high values remain explicit caller inputs.
 
