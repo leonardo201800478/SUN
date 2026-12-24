@@ -199,6 +199,24 @@ mod tests {
     }
 
     #[test]
+    fn float32_out_of_range_samples_are_preserved_without_master_gain() {
+        let format = EndpointFormat::new(2, 8, 0x3, HostSampleFormat::Float32).unwrap();
+        let input = [1.5_f32, -1.5];
+        let mut output = [0_u8; 16];
+
+        assert_eq!(encode_mono(&input, &mut output, format), Ok(2));
+
+        let left_0 = f32::from_le_bytes(output[0..4].try_into().unwrap());
+        let right_0 = f32::from_le_bytes(output[4..8].try_into().unwrap());
+        let left_1 = f32::from_le_bytes(output[8..12].try_into().unwrap());
+        let right_1 = f32::from_le_bytes(output[12..16].try_into().unwrap());
+        assert_eq!(left_0, 1.5);
+        assert_eq!(right_0, 1.5);
+        assert_eq!(left_1, -1.5);
+        assert_eq!(right_1, -1.5);
+    }
+
+    #[test]
     fn integer_stereo_channels_receive_identical_quantized_samples() {
         let format = EndpointFormat::new(
             2,
