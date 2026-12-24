@@ -469,7 +469,11 @@ mod tests {
         }
     }
 
-    fn make_runtime(owner: u64, start_time: MachineTime) -> SmsRuntime {
+    fn make_runtime(
+        owner: u64,
+        start_time: MachineTime,
+        divider_phase: u8,
+    ) -> SmsRuntime {
         let profile = SMS1_NTSC_JAPAN;
         let mut authority = SmsMachineContextAuthority::new(owner).unwrap();
         let model = DeviceModelIdentity::new(
@@ -522,12 +526,12 @@ mod tests {
                 line_counter: 0,
             },
             psg_initial_state: SmsPsgSnapshotV1 {
-                tone_periods: [1; 3],
+                tone_periods: [0x03ff; 3],
                 attenuation: [0; 4],
                 noise_control: 0,
                 latched_register: 0,
-                input_divider_phase: 0,
-                tone_counters: [1; 3],
+                input_divider_phase: divider_phase,
+                tone_counters: [0x03ff; 3],
                 tone_outputs: [true; 3],
                 noise_counter: 1,
                 noise_counter_output: false,
@@ -548,7 +552,7 @@ mod tests {
         capture_capacity: usize,
         sink_capacity: usize,
     ) -> SmsAudioSession<FakeSink, 1, 1> {
-        let runtime = make_runtime(owner, MachineTime::ZERO);
+        let runtime = make_runtime(owner, MachineTime::ZERO, 0);
         let sink = FakeSink::new(sink_capacity);
         let config = SmsAudioSessionConfig {
             source_rate: RationalRate::new(1, 1).unwrap(),
@@ -561,7 +565,10 @@ mod tests {
         SmsAudioSession::new(runtime, sink, config).unwrap()
     }
 
-    fn run(session: &mut SmsAudioSession<FakeSink, 1, 1>, tstates: u64) {
+    fn run(
+        session: &mut SmsAudioSession<FakeSink, 1, 1>,
+        tstates: u64,
+    ) -> SmsAudioSessionReport {
         session
             .run_until(
                 AdvanceConstraints::new(MachineTime::from_ticks(10_000)),
@@ -573,7 +580,7 @@ mod tests {
                     })
                 },
             )
-            .unwrap();
+            .unwrap()
     }
 
     #[test]
@@ -611,11 +618,12 @@ mod tests {
             continuous.counters().psg_samples_captured,
             partitioned.counters().psg_samples_captured
         );
+        assert!(continuous.sink.samples.iter().any(|sample| *sample != 0.0));
     }
 
     #[test]
     fn partial_machine_error_drains_committed_capture_exactly_once() {
-        let runtime = make_runtime(706, MachineTime::from_ticks(u128::MAX - 100));
+        let runtime = make_runtime(706, MachineTime::from_ticks(u128::MAX - 4), 15);
         let sink = FakeSink::new(usize::MAX);
         let config = SmsAudioSessionConfig {
             source_rate: RationalRate::new(1, 1).unwrap(),
@@ -656,6 +664,23 @@ mod tests {
         session.retry_pending_audio().unwrap();
         assert_eq!(session.sink.samples, delivered);
         assert_eq!(session.pending_capture_samples(), 0);
+    }
+
+
+    #[test]
+    fn failed_host_sink_is_telemetry_and_does_not_stop_runtime() {
+        let mut session = make_session(707, 2, usize::MAX);
+        session.sink.status = PcmSinkStatus::Failed;
+        let report = run(&mut session, 64);
+        assert!(report.run.tstates_completed > 0);
+        assert!(report.audio.pcm_frames_produced > 0);
+        assert_eq!(report.audio.pcm_frames_delivered, 0);
+        assert_eq!(
+            report.audio.pcm_frames_dropped,
+            report.audio.pcm_frames_produced
+        );
+        assert_eq!(report.sink.status, PcmSinkStatus::Failed);
+        assert!(session.last_audio_error().is_some());
     }
 
     #[test]
