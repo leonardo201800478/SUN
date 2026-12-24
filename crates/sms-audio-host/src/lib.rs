@@ -12,12 +12,12 @@
 
 pub use sun_sms_audio_dsp::{
     AnalogStageConfig, PsgDigitalFrame, PsgOutputTransfer, PsgPcmPipeline,
-    PsgPcmPipelineError, RationalRate,
+    PsgPcmPipelineError, PsgPcmReport, RationalRate,
 };
 use sun_sms_runtime::SmsPsgCaptureSample;
 
 pub use sun_host_wasapi::{
-    OutputConfig, OutputError, OutputInfo, OutputStats, OutputStatus, WasapiOutput,
+    OutputConfig, OutputError, OutputInfo, OutputStats, OutputStatus, WasapiOutput, WriteReport,
 };
 
 /// Error while converting or submitting committed PSG capture samples.
