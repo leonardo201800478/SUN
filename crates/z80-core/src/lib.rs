@@ -8398,7 +8398,15 @@ fn next_internal_tstate_phase(phase: InternalTStatePhase) -> Option<InternalTSta
         InternalTStatePhase::T10 => Some(InternalTStatePhase::T11),
         InternalTStatePhase::T11 => Some(InternalTStatePhase::T12),
         InternalTStatePhase::T12 => Some(InternalTStatePhase::T13),
-        InternalTStatePhase::T13 | InternalTStatePhase::T14 | InternalTStatePhase::T15 => None,
+        InternalTStatePhase::T13
+        | InternalTStatePhase::T14
+        | InternalTStatePhase::T15
+        | InternalTStatePhase::T16
+        | InternalTStatePhase::T17
+        | InternalTStatePhase::T18
+        | InternalTStatePhase::T19
+        | InternalTStatePhase::T20
+        | InternalTStatePhase::T21 => None,
     }
 }
 
