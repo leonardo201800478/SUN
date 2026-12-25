@@ -1085,12 +1085,16 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
             "opcode {opcode:#04x} do workload deve ser Implemented"
         );
     }
-    for opcode in [0xDD, 0xED, 0xFD] {
+    for opcode in [0xDD, 0xFD] {
         assert!(
-            unsupported.contains(&opcode) || other.contains(&opcode),
-            "opcode {opcode:#04x} deve ser explicitamente não implementado"
+            prefix_pending.contains(&opcode),
+            "opcode {opcode:#04x} deve permanecer como prefixo M1 retomável"
         );
     }
+    assert!(
+        unsupported.contains(&0xED) || other.contains(&0xED),
+        "opcode 0xed isolado deve permanecer explicitamente não implementado"
+    );
     // DI/EI (0xF3/0xFB): ambos completam em um único M1; EI preserva
     // o inhibit até a fronteira da instrução seguinte.
     for opcode in [0xF3, 0xFB] {
@@ -1100,7 +1104,8 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
         );
     }
     assert_eq!(implemented.len(), 253);
-    assert_eq!(unsupported, vec![0xDD, 0xED, 0xFD]);
+    assert_eq!(unsupported, vec![0xED]);
+    assert_eq!(prefix_pending, vec![0xDD, 0xFD]);
     assert!(other.is_empty(), "base other deve ser vazio: {other:02X?}");
 
     // Fatia EX AF,AF' / CPL / SCF / CCF (0x08/0x2F/0x37/0x3F): M1 único,
