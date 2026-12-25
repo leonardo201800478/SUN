@@ -5002,6 +5002,54 @@ impl Z80 {
                     MemoryReadPurpose::LoadRegisterImmediate(_) => {
                         state.address == snapshot.registers.pc
                     }
+                    MemoryReadPurpose::CbBit {
+                        instruction_address,
+                        subopcode,
+                        original_hl,
+                        previous_flags,
+                        second_m1_transaction_id,
+                        refresh_after_m1,
+                    } => {
+                        state.address == original_hl
+                            && snapshot.registers.pc == instruction_address.wrapping_add(2)
+                            && snapshot.registers.hl == original_hl
+                            && state.phase != MemoryReadPhase::T4
+                            && snapshot.architectural_state.f == previous_flags
+                            && snapshot.registers.r == refresh_after_m1
+                            && second_m1_transaction_id.checked_add(1)
+                                == Some(state.transaction_id)
+                            && second_m1_transaction_id.checked_add(2)
+                                == Some(snapshot.next_transaction_id)
+                            && subopcode & 0xC7 == 0x46
+                    }
+                    MemoryReadPurpose::CbBitPending {
+                        instruction_address,
+                        subopcode,
+                        original_hl,
+                        previous_flags,
+                        second_m1_transaction_id,
+                        refresh_after_m1,
+                        sampled_value,
+                        flags,
+                    } => {
+                        let (_, expected_flags) = apply_cb_bit_res_set(
+                            CbBitResSetOperation::Bit((subopcode >> 3) & 0x07),
+                            sampled_value,
+                            previous_flags,
+                        );
+                        state.address == original_hl
+                            && snapshot.registers.pc == instruction_address.wrapping_add(2)
+                            && snapshot.registers.hl == original_hl
+                            && state.phase == MemoryReadPhase::T4
+                            && snapshot.architectural_state.f == previous_flags
+                            && snapshot.registers.r == refresh_after_m1
+                            && second_m1_transaction_id.checked_add(1)
+                                == Some(state.transaction_id)
+                            && second_m1_transaction_id.checked_add(2)
+                                == Some(snapshot.next_transaction_id)
+                            && subopcode & 0xC7 == 0x46
+                            && flags == expected_flags
+                    }
                     MemoryReadPurpose::Alu8Immediate { opcode } => {
                         state.address == snapshot.registers.pc
                             && alu8_immediate_operation(opcode).is_some()
