@@ -4014,7 +4014,8 @@ impl Z80 {
                         if !ed_absolute_pair_transfer_valid(transfer)
                             || read.address != transfer.instruction_address.wrapping_add(2)
                             || self.registers.pc != transfer.instruction_address.wrapping_add(2)
-                            || read_register_pair(&self.registers, transfer.pair) != transfer.pair_value
+                            || read_register_pair(&self.registers, transfer.pair)
+                                != transfer.pair_value
                             || self.architectural_state.f != transfer.previous_flags
                             || self.registers.r != transfer.refresh_after_m1
                             || transfer.second_m1_transaction_id.checked_add(1)
@@ -4057,8 +4058,7 @@ impl Z80 {
                         {
                             return Err(Z80Error::InvalidSnapshot);
                         }
-                        let address =
-                            u16::from_le_bytes([low_address_byte, sample.value() as u8]);
+                        let address = u16::from_le_bytes([low_address_byte, sample.value() as u8]);
                         let next_transaction_id = self.next_transaction_id;
                         let following_transaction_id = next_transaction_id
                             .checked_add(1)
