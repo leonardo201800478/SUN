@@ -51,6 +51,6 @@
 
 - ZiLOG manual is the architectural authority for documented behavior and timings.
 - V1 is a behavioral oracle only. Its code architecture is not imported, compiled into the V2 workspace, or copied.
-- Existing V2 tests establish only the rows explicitly linked in `v2_test`. RRD/RLD use a four-T internal continuation between the (HL) read and write; their F3/F5 and WZ transitions are V1 OBSERVATIONS recorded in Z80_ARCH_002_RRD_RLD_WZ_EVIDENCE.md.
+- Existing V2 tests establish only the rows explicitly linked in `v2_test`. RRD/RLD use a four-T internal continuation between the (HL) read and write; their F3/F5, WZ and Q/previous-Q transitions are V1 OBSERVATIONS recorded in Z80_ARCH_002_RRD_RLD_WZ_EVIDENCE.md.
 - The adapter currently fails closed for `Refresh` and `InterruptAcknowledge`; their transaction/effect contracts must be resolved in Z80-08 without inventing sample boundaries.
 - No ROM/BIOS is included or committed. No commercial-ROM test is part of Z80-01.
