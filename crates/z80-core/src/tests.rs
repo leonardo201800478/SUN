@@ -2124,18 +2124,18 @@ fn unsupported_opcode_faults_explicitly_after_m1() {
     cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
     cpu.complete_m1_tstate(wait(id, 0, WaitBoundary::T2Falling, false))
         .unwrap();
-    cpu.complete_m1_tstate(opcode(id, 0x76)).unwrap();
+    cpu.complete_m1_tstate(opcode(id, 0xDD)).unwrap();
     assert_eq!(
         cpu.complete_m1_tstate(Z80TStateInput::default()),
         Err(Z80Error::UnsupportedOpcode {
-            opcode: 0x76,
+            opcode: 0xDD,
             address: 0
         })
     );
     assert_eq!(
         cpu.next_action(),
         Err(Z80Error::UnsupportedOpcode {
-            opcode: 0x76,
+            opcode: 0xDD,
             address: 0
         })
     );

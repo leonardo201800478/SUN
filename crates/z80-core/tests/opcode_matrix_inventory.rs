@@ -130,14 +130,15 @@ fn opcode_matrix_covers_all_seven_spaces_with_traceable_rows() {
         .skip(1)
         .filter(|line| line.starts_with("BASE\t") && line.split('\t').nth(15) == Some("FAIL"))
         .count();
-    assert_eq!(base_pass, 252);
-    assert_eq!(base_fail, 4);
+    assert_eq!(base_pass, 253);
+    assert_eq!(base_fail, 3);
 }
 
 #[test]
 fn opcode_matrix_records_documented_and_observed_edge_cases() {
     let halt = matrix_row("BASE", "0x76");
-    assert_eq!(halt[11], "missing-control");
+    assert_eq!(halt[11], "implemented");
+    assert_eq!(halt[15], "PASS");
     assert_eq!(halt[6], "4");
     assert_eq!(halt[7], "1");
 
