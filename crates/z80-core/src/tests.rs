@@ -77,7 +77,11 @@ fn wait_for_key(
                     } else {
                         WaitBoundary::TwFalling
                     },
-                    if index == sample_id { asserted } else { true },
+                    if index == sample_id {
+                        asserted
+                    } else {
+                        sample_id >= 2
+                    },
                 )
                 .unwrap(),
         );
@@ -10906,7 +10910,6 @@ fn run_v2_ed_block_io(
         hl: case.hl,
         ..Z80Registers::default()
     };
-    registers.r &= 0xFF;
     let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
     architectural_state.f = 0xA5;
     architectural_state.q = Some(0x5A);
@@ -10928,11 +10931,6 @@ fn run_v2_ed_block_io(
     assert_eq!(cpu.registers().b, ((case.bc >> 8) as u8).wrapping_sub(1));
 
     let input = matches!(case.opcode, 0xA2 | 0xAA | 0xB2 | 0xBA);
-    let direction = if matches!(case.opcode, 0xAA | 0xBA | 0xAB | 0xBB) {
-        -1_i16
-    } else {
-        1_i16
-    };
     let port_address = if input {
         case.bc
     } else {
