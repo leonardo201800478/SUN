@@ -303,3 +303,17 @@ A matriz acima é o baseline histórico da PR #1987 (22/12). A cobertura corrent
 A fatia Z80-04 adiciona os sete ED IN r,(C): 40, 48, 50, 58, 60, 68 e 78. O probe externo continua dirigindo a CPU pública T-state a T-state e fornece uma leitura de I/O de fixture autorizada no porto BC capturado. Resultado esperado após a execução do probe: **28 ED encodings implementados**, 228 explicitamente não suportados, zero OtherError. Isso continua sendo OBSERVATION de execução no harness sintético, não compatibilidade de ROM comercial nem autorização de I/O de produção.
 
 A sequência nominal é 12 T-states (M1 4T + M1 4T + I/O read 4T), com TW automático e WAIT externo suspensível. O destino é atualizado somente no sample T3. Flags S/Z/PV, H/N e C seguem ZiLOG; F3/F5 copiadas do byte de entrada são OBSERVATION da V1. A autorização de leitura permanece exata por dispositivo/perfil, e o registry de produção SMS continua vazio.
+
+## 9. Atualização posterior — ED absolute register-pair transfers, 25/12/2026
+
+A cobertura corrente também inclui ED 43/4B, 53/5B, 63/6B e 73/7B:
+- LD (nn),BC / LD BC,(nn)
+- LD (nn),DE / LD DE,(nn)
+- LD (nn),HL / LD HL,(nn)
+- LD (nn),SP / LD SP,(nn)
+
+**FACT — ZiLOG UM008011-0816 §7:** 20 T-states nominais, com dois M1, duas leituras dos bytes de endereço e duas operações de dados (duas leituras para load; duas escritas para store). O byte baixo é transferido primeiro; o segundo endereço usa wrapping de 16 bits. Nenhuma flag é alterada.
+
+O teste cobre todos os oito encodings, quatro pares, endereços de fronteira incluindo 0xFFFF→0x0000, WAIT externo, snapshot/restore em cada T-state e replay contínuo versus particionado. Stores só avançam após o receipt WR-deassert de cada byte; loads só atualizam o par após o sample do byte alto.
+
+O inventário ED passa a **36 encodings implementados**. O resultado do workload fixture é evidência de execução sintética do core, não declaração de compatibilidade com ROM comercial.

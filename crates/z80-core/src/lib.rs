@@ -287,6 +287,44 @@ fn pop_stack_pair_opcode(opcode: u8) -> Option<Z80StackRegisterPair> {
     }
 }
 
+fn read_register_pair(registers: &Z80Registers, pair: Z80RegisterPair) -> u16 {
+    match pair {
+        Z80RegisterPair::BC => registers.bc,
+        Z80RegisterPair::DE => registers.de,
+        Z80RegisterPair::HL => registers.hl,
+        Z80RegisterPair::SP => registers.sp,
+    }
+}
+
+fn write_register_pair(registers: &mut Z80Registers, pair: Z80RegisterPair, value: u16) {
+    match pair {
+        Z80RegisterPair::BC => registers.bc = value,
+        Z80RegisterPair::DE => registers.de = value,
+        Z80RegisterPair::HL => registers.hl = value,
+        Z80RegisterPair::SP => registers.sp = value,
+    }
+}
+
+fn ed_absolute_pair_transfer(opcode: u8) -> Option<(Z80RegisterPair, EdAbsolutePairDirection)> {
+    let direction = match opcode & 0xCF {
+        0x43 => EdAbsolutePairDirection::Store,
+        0x4B => EdAbsolutePairDirection::Load,
+        _ => return None,
+    };
+    let pair = match (opcode >> 4) & 0x03 {
+        0 => Z80RegisterPair::BC,
+        1 => Z80RegisterPair::DE,
+        2 => Z80RegisterPair::HL,
+        3 => Z80RegisterPair::SP,
+        _ => unreachable!("two-bit register pair"),
+    };
+    Some((pair, direction))
+}
+
+fn ed_absolute_pair_transfer_valid(transfer: EdAbsolutePairTransfer) -> bool {
+    ed_absolute_pair_transfer(transfer.opcode) == Some((transfer.pair, transfer.direction))
+}
+
 fn read_stack_pair(
     registers: &Z80Registers,
     architectural_state: &Z80ArchitecturalState,
@@ -482,6 +520,16 @@ pub enum MemoryWritePurpose {
         address: u16,
         low_byte: u8,
     },
+    EdAbsolutePairStoreLow {
+        transfer: EdAbsolutePairTransfer,
+        address: u16,
+        high_byte: u8,
+    },
+    EdAbsolutePairStoreHigh {
+        transfer: EdAbsolutePairTransfer,
+        address: u16,
+        low_byte: u8,
+    },
     ExSpHlLow {
         instruction_address: u16,
         original_sp: u16,
@@ -591,6 +639,8 @@ impl MemoryWritePurpose {
             Self::StoreAIndirectHl => 0x77,
             Self::StoreAAbsolute => 0x32,
             Self::StoreHlAbsoluteLow { .. } | Self::StoreHlAbsoluteHigh { .. } => 0x22,
+            Self::EdAbsolutePairStoreLow { transfer, .. }
+            | Self::EdAbsolutePairStoreHigh { transfer, .. } => transfer.opcode,
             Self::ExSpHlLow { .. } | Self::ExSpHlHigh { .. } => 0xE3,
             Self::StoreRegisterIndirectHl(Z80Register8::B) => 0x70,
             Self::StoreRegisterIndirectHl(Z80Register8::C) => 0x71,
@@ -800,6 +850,24 @@ impl IoWriteSource {
             Self::Register(Z80Register8::A) => 0x79,
         }
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EdAbsolutePairDirection {
+    Load,
+    Store,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EdAbsolutePairTransfer {
+    pub instruction_address: u16,
+    pub opcode: u8,
+    pub pair: Z80RegisterPair,
+    pub direction: EdAbsolutePairDirection,
+    pub pair_value: u16,
+    pub previous_flags: u8,
+    pub second_m1_transaction_id: u64,
+    pub refresh_after_m1: u8,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1024,6 +1092,20 @@ pub enum MemoryReadPurpose {
     LoadHlAbsoluteHigh {
         address: u16,
         low_byte: u8,
+    },
+    EdAbsolutePairAddressLow(EdAbsolutePairTransfer),
+    EdAbsolutePairAddressHigh {
+        transfer: EdAbsolutePairTransfer,
+        low_address_byte: u8,
+    },
+    EdAbsolutePairLoadLow {
+        transfer: EdAbsolutePairTransfer,
+        address: u16,
+    },
+    EdAbsolutePairLoadHigh {
+        transfer: EdAbsolutePairTransfer,
+        address: u16,
+        low_data_byte: u8,
     },
     IoPortImmediate {
         direction: IoPortDirection,
@@ -2237,6 +2319,27 @@ impl Z80 {
                             phase: IoCyclePhase::T1,
                             source: IoReadSource::Register(register),
                             previous_flags: self.architectural_state.f,
+                        });
+                        return Ok(());
+                    }
+                    if let Some((pair, direction)) = ed_absolute_pair_transfer(opcode) {
+                        let transfer = EdAbsolutePairTransfer {
+                            instruction_address: m1.address.wrapping_sub(1),
+                            opcode,
+                            pair,
+                            direction,
+                            pair_value: read_register_pair(&self.registers, pair),
+                            previous_flags: self.architectural_state.f,
+                            second_m1_transaction_id: m1.transaction_id,
+                            refresh_after_m1: m1.refresh_after_m1,
+                        };
+                        self.registers.pc = next_pc;
+                        self.registers.r = m1.refresh_after_m1;
+                        self.execution = Execution::MemoryRead(MemoryReadState {
+                            transaction_id: m1.operand_transaction_id,
+                            address: next_pc,
+                            phase: MemoryReadPhase::T1,
+                            purpose: MemoryReadPurpose::EdAbsolutePairAddressLow(transfer),
                         });
                         return Ok(());
                     }
@@ -3907,6 +4010,151 @@ impl Z80 {
                             },
                         });
                     }
+                    MemoryReadPurpose::EdAbsolutePairAddressLow(transfer) => {
+                        if !ed_absolute_pair_transfer_valid(transfer)
+                            || read.address != transfer.instruction_address.wrapping_add(2)
+                            || self.registers.pc != transfer.instruction_address.wrapping_add(2)
+                            || read_register_pair(&self.registers, transfer.pair)
+                                != transfer.pair_value
+                            || self.architectural_state.f != transfer.previous_flags
+                            || self.registers.r != transfer.refresh_after_m1
+                            || transfer.second_m1_transaction_id.checked_add(1)
+                                != Some(read.transaction_id)
+                            || transfer.second_m1_transaction_id.checked_add(2)
+                                != Some(self.next_transaction_id)
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        let high_read_transaction_id = self.next_transaction_id;
+                        let next_transaction_id = high_read_transaction_id
+                            .checked_add(1)
+                            .ok_or(Z80Error::RequestIdExhausted)?;
+                        self.next_transaction_id = next_transaction_id;
+                        self.registers.pc = self.registers.pc.wrapping_add(1);
+                        self.execution = Execution::MemoryRead(MemoryReadState {
+                            transaction_id: high_read_transaction_id,
+                            address: self.registers.pc,
+                            phase: MemoryReadPhase::T1,
+                            purpose: MemoryReadPurpose::EdAbsolutePairAddressHigh {
+                                transfer,
+                                low_address_byte: sample.value() as u8,
+                            },
+                        });
+                    }
+                    MemoryReadPurpose::EdAbsolutePairAddressHigh {
+                        transfer,
+                        low_address_byte,
+                    } => {
+                        if !ed_absolute_pair_transfer_valid(transfer)
+                            || read.address != transfer.instruction_address.wrapping_add(3)
+                            || self.registers.pc != transfer.instruction_address.wrapping_add(3)
+                            || read_register_pair(&self.registers, transfer.pair)
+                                != transfer.pair_value
+                            || self.architectural_state.f != transfer.previous_flags
+                            || self.registers.r != transfer.refresh_after_m1
+                            || transfer.second_m1_transaction_id.checked_add(2)
+                                != Some(read.transaction_id)
+                            || transfer.second_m1_transaction_id.checked_add(3)
+                                != Some(self.next_transaction_id)
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        let address = u16::from_le_bytes([low_address_byte, sample.value() as u8]);
+                        let next_transaction_id = self.next_transaction_id;
+                        let following_transaction_id = next_transaction_id
+                            .checked_add(1)
+                            .ok_or(Z80Error::RequestIdExhausted)?;
+                        self.next_transaction_id = following_transaction_id;
+                        self.registers.pc = self.registers.pc.wrapping_add(1);
+                        self.execution = match transfer.direction {
+                            EdAbsolutePairDirection::Load => {
+                                Execution::MemoryRead(MemoryReadState {
+                                    transaction_id: next_transaction_id,
+                                    address,
+                                    phase: MemoryReadPhase::T1,
+                                    purpose: MemoryReadPurpose::EdAbsolutePairLoadLow {
+                                        transfer,
+                                        address,
+                                    },
+                                })
+                            }
+                            EdAbsolutePairDirection::Store => {
+                                Execution::MemoryWrite(MemoryWriteState {
+                                    transaction_id: next_transaction_id,
+                                    address,
+                                    data: transfer.pair_value as u8,
+                                    phase: MemoryWritePhase::T1,
+                                    purpose: MemoryWritePurpose::EdAbsolutePairStoreLow {
+                                        transfer,
+                                        address,
+                                        high_byte: (transfer.pair_value >> 8) as u8,
+                                    },
+                                })
+                            }
+                        };
+                    }
+                    MemoryReadPurpose::EdAbsolutePairLoadLow { transfer, address } => {
+                        if !ed_absolute_pair_transfer_valid(transfer)
+                            || transfer.direction != EdAbsolutePairDirection::Load
+                            || read.address != address
+                            || self.registers.pc != transfer.instruction_address.wrapping_add(4)
+                            || read_register_pair(&self.registers, transfer.pair)
+                                != transfer.pair_value
+                            || self.architectural_state.f != transfer.previous_flags
+                            || self.registers.r != transfer.refresh_after_m1
+                            || transfer.second_m1_transaction_id.checked_add(3)
+                                != Some(read.transaction_id)
+                            || transfer.second_m1_transaction_id.checked_add(4)
+                                != Some(self.next_transaction_id)
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        let high_data_transaction_id = self.next_transaction_id;
+                        let next_transaction_id = high_data_transaction_id
+                            .checked_add(1)
+                            .ok_or(Z80Error::RequestIdExhausted)?;
+                        self.next_transaction_id = next_transaction_id;
+                        self.execution = Execution::MemoryRead(MemoryReadState {
+                            transaction_id: high_data_transaction_id,
+                            address: address.wrapping_add(1),
+                            phase: MemoryReadPhase::T1,
+                            purpose: MemoryReadPurpose::EdAbsolutePairLoadHigh {
+                                transfer,
+                                address,
+                                low_data_byte: sample.value() as u8,
+                            },
+                        });
+                    }
+                    MemoryReadPurpose::EdAbsolutePairLoadHigh {
+                        transfer,
+                        address,
+                        low_data_byte,
+                    } => {
+                        if !ed_absolute_pair_transfer_valid(transfer)
+                            || transfer.direction != EdAbsolutePairDirection::Load
+                            || read.address != address.wrapping_add(1)
+                            || self.registers.pc != transfer.instruction_address.wrapping_add(4)
+                            || read_register_pair(&self.registers, transfer.pair)
+                                != transfer.pair_value
+                            || self.architectural_state.f != transfer.previous_flags
+                            || self.registers.r != transfer.refresh_after_m1
+                            || transfer.second_m1_transaction_id.checked_add(4)
+                                != Some(read.transaction_id)
+                            || transfer.second_m1_transaction_id.checked_add(5)
+                                != Some(self.next_transaction_id)
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        write_register_pair(
+                            &mut self.registers,
+                            transfer.pair,
+                            u16::from_le_bytes([low_data_byte, sample.value() as u8]),
+                        );
+                        self.execution = Execution::PrefixedInstructionBoundary {
+                            prefix: M1Prefix::Ed,
+                            opcode: transfer.opcode,
+                        };
+                    }
                     MemoryReadPurpose::StoreAAbsoluteAddressLow => {
                         let high_read_transaction_id = self.next_transaction_id;
                         let next_transaction_id = high_read_transaction_id
@@ -4411,6 +4659,72 @@ impl Z80 {
                                 low_byte: write.data,
                             },
                         });
+                    }
+                    MemoryWritePurpose::EdAbsolutePairStoreLow {
+                        transfer,
+                        address,
+                        high_byte,
+                    } => {
+                        if !ed_absolute_pair_transfer_valid(transfer)
+                            || transfer.direction != EdAbsolutePairDirection::Store
+                            || write.address != address
+                            || write.data != transfer.pair_value as u8
+                            || high_byte != (transfer.pair_value >> 8) as u8
+                            || self.registers.pc != transfer.instruction_address.wrapping_add(4)
+                            || read_register_pair(&self.registers, transfer.pair)
+                                != transfer.pair_value
+                            || self.architectural_state.f != transfer.previous_flags
+                            || self.registers.r != transfer.refresh_after_m1
+                            || transfer.second_m1_transaction_id.checked_add(3)
+                                != Some(write.transaction_id)
+                            || transfer.second_m1_transaction_id.checked_add(4)
+                                != Some(self.next_transaction_id)
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        let high_write_transaction_id = self.next_transaction_id;
+                        let next_transaction_id = high_write_transaction_id
+                            .checked_add(1)
+                            .ok_or(Z80Error::RequestIdExhausted)?;
+                        self.next_transaction_id = next_transaction_id;
+                        self.execution = Execution::MemoryWrite(MemoryWriteState {
+                            transaction_id: high_write_transaction_id,
+                            address: address.wrapping_add(1),
+                            data: high_byte,
+                            phase: MemoryWritePhase::T1,
+                            purpose: MemoryWritePurpose::EdAbsolutePairStoreHigh {
+                                transfer,
+                                address,
+                                low_byte: write.data,
+                            },
+                        });
+                    }
+                    MemoryWritePurpose::EdAbsolutePairStoreHigh {
+                        transfer,
+                        address,
+                        low_byte,
+                    } => {
+                        if !ed_absolute_pair_transfer_valid(transfer)
+                            || transfer.direction != EdAbsolutePairDirection::Store
+                            || write.address != address.wrapping_add(1)
+                            || write.data != (transfer.pair_value >> 8) as u8
+                            || low_byte != transfer.pair_value as u8
+                            || self.registers.pc != transfer.instruction_address.wrapping_add(4)
+                            || read_register_pair(&self.registers, transfer.pair)
+                                != transfer.pair_value
+                            || self.architectural_state.f != transfer.previous_flags
+                            || self.registers.r != transfer.refresh_after_m1
+                            || transfer.second_m1_transaction_id.checked_add(4)
+                                != Some(write.transaction_id)
+                            || transfer.second_m1_transaction_id.checked_add(5)
+                                != Some(self.next_transaction_id)
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        self.execution = Execution::PrefixedInstructionBoundary {
+                            prefix: M1Prefix::Ed,
+                            opcode: transfer.opcode,
+                        };
                     }
                     MemoryWritePurpose::ExSpHlLow {
                         instruction_address,
@@ -5765,6 +6079,66 @@ impl Z80 {
                             && m1_transaction_id.checked_add(3)
                                 == Some(snapshot.next_transaction_id)
                     }
+                    MemoryReadPurpose::EdAbsolutePairAddressLow(transfer) => {
+                        ed_absolute_pair_transfer_valid(transfer)
+                            && state.address == transfer.instruction_address.wrapping_add(2)
+                            && state.phase != MemoryReadPhase::T4
+                            && snapshot.registers.pc == transfer.instruction_address.wrapping_add(2)
+                            && read_register_pair(&snapshot.registers, transfer.pair)
+                                == transfer.pair_value
+                            && snapshot.architectural_state.f == transfer.previous_flags
+                            && snapshot.registers.r == transfer.refresh_after_m1
+                            && transfer.second_m1_transaction_id.checked_add(1)
+                                == Some(state.transaction_id)
+                            && transfer.second_m1_transaction_id.checked_add(2)
+                                == Some(snapshot.next_transaction_id)
+                    }
+                    MemoryReadPurpose::EdAbsolutePairAddressHigh { transfer, .. } => {
+                        ed_absolute_pair_transfer_valid(transfer)
+                            && state.address == transfer.instruction_address.wrapping_add(3)
+                            && state.phase != MemoryReadPhase::T4
+                            && snapshot.registers.pc == transfer.instruction_address.wrapping_add(3)
+                            && read_register_pair(&snapshot.registers, transfer.pair)
+                                == transfer.pair_value
+                            && snapshot.architectural_state.f == transfer.previous_flags
+                            && snapshot.registers.r == transfer.refresh_after_m1
+                            && transfer.second_m1_transaction_id.checked_add(2)
+                                == Some(state.transaction_id)
+                            && transfer.second_m1_transaction_id.checked_add(3)
+                                == Some(snapshot.next_transaction_id)
+                    }
+                    MemoryReadPurpose::EdAbsolutePairLoadLow { transfer, address } => {
+                        ed_absolute_pair_transfer_valid(transfer)
+                            && transfer.direction == EdAbsolutePairDirection::Load
+                            && state.address == address
+                            && state.phase != MemoryReadPhase::T4
+                            && snapshot.registers.pc == transfer.instruction_address.wrapping_add(4)
+                            && read_register_pair(&snapshot.registers, transfer.pair)
+                                == transfer.pair_value
+                            && snapshot.architectural_state.f == transfer.previous_flags
+                            && snapshot.registers.r == transfer.refresh_after_m1
+                            && transfer.second_m1_transaction_id.checked_add(3)
+                                == Some(state.transaction_id)
+                            && transfer.second_m1_transaction_id.checked_add(4)
+                                == Some(snapshot.next_transaction_id)
+                    }
+                    MemoryReadPurpose::EdAbsolutePairLoadHigh {
+                        transfer, address, ..
+                    } => {
+                        ed_absolute_pair_transfer_valid(transfer)
+                            && transfer.direction == EdAbsolutePairDirection::Load
+                            && state.address == address.wrapping_add(1)
+                            && state.phase != MemoryReadPhase::T4
+                            && snapshot.registers.pc == transfer.instruction_address.wrapping_add(4)
+                            && read_register_pair(&snapshot.registers, transfer.pair)
+                                == transfer.pair_value
+                            && snapshot.architectural_state.f == transfer.previous_flags
+                            && snapshot.registers.r == transfer.refresh_after_m1
+                            && transfer.second_m1_transaction_id.checked_add(4)
+                                == Some(state.transaction_id)
+                            && transfer.second_m1_transaction_id.checked_add(5)
+                                == Some(snapshot.next_transaction_id)
+                    }
                     MemoryReadPurpose::IoPortImmediate {
                         direction: IoPortDirection::InputAccumulator,
                         high_address,
@@ -5820,6 +6194,10 @@ impl Z80 {
                     MemoryWritePurpose::StoreHlAbsoluteHigh { address, .. } => {
                         address.wrapping_add(1)
                     }
+                    MemoryWritePurpose::EdAbsolutePairStoreLow { address, .. } => address,
+                    MemoryWritePurpose::EdAbsolutePairStoreHigh { address, .. } => {
+                        address.wrapping_add(1)
+                    }
                     MemoryWritePurpose::IncDecIndirectHl { .. } => snapshot.registers.hl,
                     MemoryWritePurpose::CbMemory { original_hl, .. } => original_hl,
                     MemoryWritePurpose::CallReturnHigh { original_sp, .. }
@@ -5869,6 +6247,46 @@ impl Z80 {
                     MemoryWritePurpose::StoreHlAbsoluteHigh { low_byte, .. } => {
                         state.data == (snapshot.registers.hl >> 8) as u8
                             && low_byte == snapshot.registers.hl as u8
+                    }
+                    MemoryWritePurpose::EdAbsolutePairStoreLow {
+                        transfer,
+                        address,
+                        high_byte,
+                    } => {
+                        ed_absolute_pair_transfer_valid(transfer)
+                            && transfer.direction == EdAbsolutePairDirection::Store
+                            && state.address == address
+                            && state.data == transfer.pair_value as u8
+                            && high_byte == (transfer.pair_value >> 8) as u8
+                            && snapshot.registers.pc == transfer.instruction_address.wrapping_add(4)
+                            && read_register_pair(&snapshot.registers, transfer.pair)
+                                == transfer.pair_value
+                            && snapshot.architectural_state.f == transfer.previous_flags
+                            && snapshot.registers.r == transfer.refresh_after_m1
+                            && transfer.second_m1_transaction_id.checked_add(3)
+                                == Some(state.transaction_id)
+                            && transfer.second_m1_transaction_id.checked_add(4)
+                                == Some(snapshot.next_transaction_id)
+                    }
+                    MemoryWritePurpose::EdAbsolutePairStoreHigh {
+                        transfer,
+                        address,
+                        low_byte,
+                    } => {
+                        ed_absolute_pair_transfer_valid(transfer)
+                            && transfer.direction == EdAbsolutePairDirection::Store
+                            && state.address == address.wrapping_add(1)
+                            && state.data == (transfer.pair_value >> 8) as u8
+                            && low_byte == transfer.pair_value as u8
+                            && snapshot.registers.pc == transfer.instruction_address.wrapping_add(4)
+                            && read_register_pair(&snapshot.registers, transfer.pair)
+                                == transfer.pair_value
+                            && snapshot.architectural_state.f == transfer.previous_flags
+                            && snapshot.registers.r == transfer.refresh_after_m1
+                            && transfer.second_m1_transaction_id.checked_add(4)
+                                == Some(state.transaction_id)
+                            && transfer.second_m1_transaction_id.checked_add(5)
+                                == Some(snapshot.next_transaction_id)
                     }
                     MemoryWritePurpose::CbMemory {
                         instruction_address,
@@ -6568,6 +6986,7 @@ impl Z80 {
             } if opcode == 0x44
                 || opcode == 0x4D
                 || ed_in_register(opcode).is_some()
+                || ed_absolute_pair_transfer(opcode).is_some()
                 || (opcode == 0x45
                     && snapshot.architectural_state.iff1 == snapshot.architectural_state.iff2)
                 || matches!(
