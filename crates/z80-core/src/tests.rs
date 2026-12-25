@@ -8394,6 +8394,7 @@ fn run_ed_load_special_register(
     architectural_state.iff1 = true;
     architectural_state.iff2 = false;
     let mut cpu = Z80::new_with_architectural_state(registers, architectural_state);
+    let mut elapsed_tstates = 8_u32;
     complete_ed_pair_prefix(&mut cpu, opcode_byte, restore_each_tstate);
     let refreshed_r = cpu.registers().r;
 
@@ -8411,6 +8412,7 @@ fn run_ed_load_special_register(
     );
     cpu.complete_internal_tstate(Z80TStateInput::default())
         .unwrap();
+    elapsed_tstates += 1;
     maybe_restore_ed_pair_cpu(&mut cpu, restore_each_tstate);
 
     assert_eq!(cpu.registers().pc, 0x4002);
@@ -8441,7 +8443,7 @@ fn run_ed_load_special_register(
     assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
     let snapshot = cpu.snapshot();
     assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
-    (cpu, 9)
+    (cpu, elapsed_tstates)
 }
 
 #[test]
