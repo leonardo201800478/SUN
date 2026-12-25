@@ -1489,7 +1489,7 @@ mod tests {
     #[test]
     fn software_compatibility_mapper_rejects_unselected_slot_and_shift_revision() {
         let cartridge = Cartridge::new_sega(vec![0; 8 * ROM_BANK_BYTES], [0, 1, 2], 0).unwrap();
-        let mut unselected = SmsMemory::with_bios_and_cartridge(
+        let unselected = SmsMemory::with_bios_and_cartridge(
             None,
             Some(cartridge),
             MemoryControl::from_port_value(0xE9),
@@ -1501,7 +1501,7 @@ mod tests {
         );
 
         let expansion = Cartridge::new_sega(vec![0; 8 * ROM_BANK_BYTES], [0, 1, 2], 0).unwrap();
-        let mut expansion_memory = SmsMemory::with_bios_and_cartridge(
+        let expansion_memory = SmsMemory::with_bios_and_cartridge(
             None,
             Some(expansion),
             MemoryControl::from_port_value(0x29),
@@ -1513,7 +1513,7 @@ mod tests {
         );
 
         let card = Cartridge::new_sega(vec![0; 8 * ROM_BANK_BYTES], [0, 1, 2], 0).unwrap();
-        let mut card_memory = SmsMemory::with_bios_and_cartridge(
+        let card_memory = SmsMemory::with_bios_and_cartridge(
             None,
             Some(card),
             MemoryControl::from_port_value(0x89),
@@ -1531,7 +1531,7 @@ mod tests {
             SegaMapperRevision::BankShift512K,
         )
         .unwrap();
-        let mut shifted_memory = SmsMemory::with_bios_and_cartridge(
+        let shifted_memory = SmsMemory::with_bios_and_cartridge(
             None,
             Some(shifted),
             MemoryControl::from_port_value(0xAB),
