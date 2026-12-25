@@ -32,8 +32,8 @@ pub use sun_sms_machine::{SmsCpuRunReport, SmsCpuRunStopReason, WaitSampleInput}
 pub use sun_sms_machine::{SmsVdpBoundaryCaptureRunError, SmsVdpBoundaryCaptureRunOutcome};
 use sun_sms_machine::{
     SmsMachineError, SmsVdpBoundaryRunError, SmsVdpBoundaryRunOutcome, SmsVdpLineBoundary,
-    VdpRasterDispatchError,
 };
+pub use sun_sms_machine::VdpRasterDispatchError;
 pub use sun_sms_machine::{SmsPsgCaptureRunError, SmsPsgCaptureRunReport, SmsPsgCaptureSample};
 pub use sun_sms_vdp::SpriteLimitMode;
 use sun_sms_vdp::{
