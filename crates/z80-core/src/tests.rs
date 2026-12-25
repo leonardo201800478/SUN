@@ -10293,8 +10293,7 @@ fn ed_block_io_memory_write_wait(
 
 fn ed_block_io_memory_write_receipt(transaction_id: u64, address: u16, data: u8) -> Z80TStateInput {
     let transaction_key = io_key(transaction_id);
-    let descriptor =
-        TransactionDescriptor::memory_write(transaction_key, address, data).unwrap();
+    let descriptor = TransactionDescriptor::memory_write(transaction_key, address, data).unwrap();
     let mut ledger = PendingBusTransaction::new(descriptor).unwrap();
     ledger.begin().unwrap();
     let receipt = ledger
@@ -10850,12 +10849,8 @@ fn ed_block_io_snapshots_reject_mutated_initial_and_repeat_states() {
     architectural_state.f = 0xA5;
     architectural_state.wz = Some(0x1234);
     architectural_state.q = Some(0x56);
-    let mut cpu = Z80::new_with_identity_and_architectural_state(
-        registers,
-        architectural_state,
-        1,
-        1,
-    );
+    let mut cpu =
+        Z80::new_with_identity_and_architectural_state(registers, architectural_state, 1, 1);
     let second_m1_id = complete_ed_block_io_prefix(&mut cpu, 0xB3, false);
 
     let valid_initial = cpu.snapshot();
