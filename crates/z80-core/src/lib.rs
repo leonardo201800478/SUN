@@ -3631,6 +3631,7 @@ impl Z80 {
                             refresh_after_m1,
                         };
                         read.phase = MemoryReadPhase::T4;
+                        self.execution = Execution::MemoryRead(read);
                     }
                     MemoryReadPurpose::IoPortImmediate {
                         direction,
