@@ -8074,7 +8074,10 @@ fn run_ed_absolute_pair_transfer(
         restore_each_tstate,
     );
     assert_eq!(cpu.registers().pc, 0x4004);
-    assert_eq!(super::read_register_pair(&cpu.registers(), pair), initial_pair_value);
+    assert_eq!(
+                super::read_register_pair(&cpu.registers(), pair),
+                initial_pair_value
+            );
 
     match direction {
         super::EdAbsolutePairDirection::Load => {
@@ -8129,7 +8132,10 @@ fn run_ed_absolute_pair_transfer(
                 restore_each_tstate,
             );
             writes.push((address.wrapping_add(1), high_byte));
-            assert_eq!(super::read_register_pair(&cpu.registers(), pair), initial_pair_value);
+            assert_eq!(
+                super::read_register_pair(&cpu.registers(), pair),
+                initial_pair_value
+            );
         }
     }
 
