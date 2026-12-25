@@ -8012,7 +8012,7 @@ impl Z80 {
                             && match prefix {
                                 M1Prefix::Base => opcode == 0xC9 || opcode & 0xC7 == 0xC0,
                                 M1Prefix::Ed => opcode & 0xC7 == 0x45,
-                                M1Prefix::Cb => false,
+                                M1Prefix::Cb | M1Prefix::IndexIx | M1Prefix::IndexIy => false,
                             }
                     }
                     MemoryReadPurpose::PopLow {
