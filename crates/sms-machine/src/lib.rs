@@ -6981,6 +6981,7 @@ mod tests {
         assert_eq!(run_fixture_instruction(&mut machine), 0x32);
         assert_eq!(machine.memory().cartridge().sega_bank(1), Some(3));
         assert_eq!(machine.memory().read(0x4000), BusRead::Driven(3));
+        assert_eq!(machine.memory().read(0xFFFE), BusRead::Driven(3));
         let receipt = machine.last_mapper_write_receipt().unwrap();
         assert_eq!(receipt.address(), 0xFFFE);
         assert_eq!(receipt.value(), 3);
