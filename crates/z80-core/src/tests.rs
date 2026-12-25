@@ -8798,3 +8798,30 @@ fn ed_interrupt_mode_alias_snapshot_rejects_opcode_mode_mismatch() {
     };
     assert_eq!(Z80::restore(wrong_opcode), Err(Z80Error::InvalidSnapshot));
 }
+
+
+#[test]
+fn ed_neg_and_interrupt_mode_alias_replay_is_partition_invariant() {
+    for opcode_byte in [0x4C_u8, 0x7C] {
+        let continuous = run_ed_neg_alias(opcode_byte, 0x80, 0xD3, 0xFE, false);
+        let partitioned = run_ed_neg_alias(opcode_byte, 0x80, 0xD3, 0xFE, true);
+        assert_eq!(continuous.0.snapshot(), partitioned.0.snapshot());
+        assert_eq!(continuous.1, partitioned.1);
+    }
+    for opcode_byte in [0x4E_u8, 0x66, 0x6E, 0x76, 0x7E] {
+        let continuous = run_ed_interrupt_mode_alias(
+            opcode_byte,
+            0xA5,
+            super::Z80InterruptMode::Mode2,
+            false,
+        );
+        let partitioned = run_ed_interrupt_mode_alias(
+            opcode_byte,
+            0xA5,
+            super::Z80InterruptMode::Mode2,
+            true,
+        );
+        assert_eq!(continuous.0.snapshot(), partitioned.0.snapshot());
+        assert_eq!(continuous.1, partitioned.1);
+    }
+}
