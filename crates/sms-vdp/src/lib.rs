@@ -320,7 +320,7 @@ pub struct VdpLineEvent {
 ///
 /// No method in this type advances time. The scanline transition method consumes a
 /// caller-owned line boundary; its horizontal phase is intentionally absent.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct SmsVdp {
     part_number: VdpPartNumber,
     registers: [u8; REGISTER_COUNT],
