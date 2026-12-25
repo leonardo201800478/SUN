@@ -11,10 +11,10 @@
 ## 1. Executive disposition
 
 1. **FACT — component model:** `SmsMemory::write` models `FFFC–FFFF` mapper-register effects and the internal-RAM mirror when enabled.
-2. **FACT — integrated machine:** `SmsMachine::step_tstate_internal` admits enabled system-RAM writes only in `C000–FFFB`. Mapper-register writes `FFFC–FFFF` remain `BlockUnresolved(MemoryWriteTargetUnresolved)` before the next grant/time advance.
+2. **FACT — integrated machine at the historical baseline:** `SmsMachine::step_tstate_internal` admitted enabled system-RAM writes only in `C000–FFFB`; mapper-register writes `FFFC–FFFF` were blocked before the next grant/time advance. PR #2087 implements the owner-authorized exceptions in §6.
 3. **FACT — model identity limitation:** `SegaMapperRevision::{Standard, BankShift512K}` is a caller-selected software-model enum. It is not a physical chip part number, mapper provenance record, or proof of a cartridge's installed silicon.
 4. **OBSERVATION — public technical sources:** Sega mapper revisions differ in bank width and optional RAM/ROM-write features. The SMS Power chip inventory is explicitly work-in-progress; forum experiments contain unresolved bit interpretations.
-5. **UNKNOWN/BLOCKED:** cartridge mapper identity/provenance, per-chip bank masks, FFFC control semantics outside the currently modeled bank shift, SRAM, ROM write-protect, mapper-specific receipt/replay/reversibility, and admission into `SmsMachine`.
+5. **UNKNOWN/BLOCKED:** physical cartridge mapper identity/provenance, per-chip bank masks, FFFC control semantics outside the admitted zero value, SRAM, ROM write-protect, snapshot/replay/reversibility, and all mapper operations outside §6.
 
 **Immediate decision:** Option C and the exact software slice in §6/§9 are owner-authorized. PR #2087 implements that slice; until it merges, `main` retains the pre-PR2 fail-closed behavior. Every operation outside the exact contract remains `BlockUnresolved`.
 
