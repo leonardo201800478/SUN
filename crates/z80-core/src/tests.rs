@@ -5578,8 +5578,9 @@ fn ret_pops_stack_low_then_high_and_uses_ten_tstates() {
 }
 
 #[test]
-fn ed_retn_restores_iff1_from_iff2_and_pops_stack_in_fourteen_tstates() {
-    for iff2 in [false, true] {
+fn ed_retn_aliases_restore_iff1_from_iff2_and_pop_stack_in_fourteen_tstates() {
+    for subopcode in [0x45_u8, 0x55, 0x65, 0x75] {
+      for iff2 in [false, true] {
         let initial_flags = 0xA5;
         let mut cpu = Z80::new_with_architectural_state(
             Z80Registers {
@@ -5617,7 +5618,7 @@ fn ed_retn_restores_iff1_from_iff2_and_pops_stack_in_fourteen_tstates() {
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
         cpu.complete_m1_tstate(wait(subopcode_id, 0, WaitBoundary::T2Falling, false))
             .unwrap();
-        cpu.complete_m1_tstate(opcode(subopcode_id, 0x45)).unwrap();
+        cpu.complete_m1_tstate(opcode(subopcode_id, subopcode)).unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
         elapsed_tstates += 4;
 
@@ -5667,21 +5668,23 @@ fn ed_retn_restores_iff1_from_iff2_and_pops_stack_in_fourteen_tstates() {
             boundary.execution,
             Z80ExecutionSnapshot::PrefixedInstructionBoundary {
                 prefix: M1Prefix::Ed,
-                opcode: 0x45,
+                opcode: subopcode,
             }
         );
         assert_eq!(Z80::restore(boundary).unwrap().snapshot(), boundary);
         assert_eq!(
             cpu.next_action(),
-            Ok(Z80Action::InstructionBoundary { opcode: 0x45 })
+            Ok(Z80Action::InstructionBoundary { opcode: subopcode })
         );
-        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0x45));
+        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(subopcode));
+      }
     }
 }
 
 #[test]
-fn ed_reti_returns_without_changing_iff_state_in_fourteen_tstates() {
-    for iff2 in [false, true] {
+fn ed_reti_aliases_restore_iff1_from_iff2_in_fourteen_tstates() {
+    for subopcode in [0x4D_u8, 0x5D, 0x6D, 0x7D] {
+      for iff2 in [false, true] {
         let initial_flags = 0xA5;
         let mut cpu = Z80::new_with_architectural_state(
             Z80Registers {
@@ -5719,7 +5722,7 @@ fn ed_reti_returns_without_changing_iff_state_in_fourteen_tstates() {
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
         cpu.complete_m1_tstate(wait(subopcode_id, 0, WaitBoundary::T2Falling, false))
             .unwrap();
-        cpu.complete_m1_tstate(opcode(subopcode_id, 0x4D)).unwrap();
+        cpu.complete_m1_tstate(opcode(subopcode_id, subopcode)).unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
         elapsed_tstates += 4;
 
@@ -5762,22 +5765,23 @@ fn ed_reti_returns_without_changing_iff_state_in_fourteen_tstates() {
         assert_eq!(cpu.registers().de, 0x6789);
         assert_eq!(cpu.registers().hl, 0xABCD);
         assert_eq!(cpu.architectural_state().f, initial_flags);
-        assert_eq!(cpu.architectural_state().iff1, !iff2);
+        assert_eq!(cpu.architectural_state().iff1, iff2);
         assert_eq!(cpu.architectural_state().iff2, iff2);
         let boundary = cpu.snapshot();
         assert_eq!(
             boundary.execution,
             Z80ExecutionSnapshot::PrefixedInstructionBoundary {
                 prefix: M1Prefix::Ed,
-                opcode: 0x4D,
+                opcode: subopcode,
             }
         );
         assert_eq!(Z80::restore(boundary).unwrap().snapshot(), boundary);
         assert_eq!(
             cpu.next_action(),
-            Ok(Z80Action::InstructionBoundary { opcode: 0x4D })
+            Ok(Z80Action::InstructionBoundary { opcode: subopcode })
         );
-        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0x4D));
+        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(subopcode));
+      }
     }
 }
 
@@ -8413,23 +8417,32 @@ fn run_ed_load_special_register(
     elapsed_tstates += 1;
     maybe_restore_ed_pair_cpu(&mut cpu, restore_each_tstate);
 
+    let loaded_special = match target {
+        super::EdLoadSpecialRegisterTarget::AccumulatorFromI => Some(initial_i),
+        super::EdLoadSpecialRegisterTarget::AccumulatorFromR => Some(refreshed_r),
+        _ => None,
+    };
+    let expected_a = loaded_special.unwrap_or(accumulator);
+    let expected_i = match target {
+        super::EdLoadSpecialRegisterTarget::I => accumulator,
+        _ => initial_i,
+    };
+    let expected_r = match target {
+        super::EdLoadSpecialRegisterTarget::R => accumulator,
+        _ => refreshed_r,
+    };
     assert_eq!(cpu.registers().pc, 0x4002);
-    assert_eq!(cpu.registers().a, accumulator);
-    assert_eq!(
-        cpu.registers().i,
-        match target {
-            super::EdLoadSpecialRegisterTarget::I => accumulator,
-            super::EdLoadSpecialRegisterTarget::R => initial_i,
-        }
-    );
-    assert_eq!(
-        cpu.registers().r,
-        match target {
-            super::EdLoadSpecialRegisterTarget::I => refreshed_r,
-            super::EdLoadSpecialRegisterTarget::R => accumulator,
-        }
-    );
-    assert_eq!(cpu.architectural_state().f, flags);
+    assert_eq!(cpu.registers().a, expected_a);
+    assert_eq!(cpu.registers().i, expected_i);
+    assert_eq!(cpu.registers().r, expected_r);
+    let expected_flags = if let Some(value) = loaded_special {
+        (flags & 0x01)
+            | (value & 0xA8)
+            | if value == 0 { 0x40 } else { 0 }
+    } else {
+        flags
+    };
+    assert_eq!(cpu.architectural_state().f, expected_flags);
     assert!(cpu.architectural_state().iff1);
     assert!(!cpu.architectural_state().iff2);
     assert_eq!(
@@ -8445,9 +8458,9 @@ fn run_ed_load_special_register(
 }
 
 #[test]
-fn ed_ld_i_a_and_ld_r_a_cover_all_accumulator_values_and_preserve_flags() {
+fn ed_load_special_register_family_covers_all_accumulator_values_and_flags() {
     let refresh_values = [0x00_u8, 0x7E, 0x80, 0xFE, 0xFF];
-    for opcode_byte in [0x47_u8, 0x4F] {
+    for opcode_byte in [0x47_u8, 0x4F, 0x57, 0x5F] {
         for accumulator in 0_u16..=255 {
             let accumulator = accumulator as u8;
             let initial_i = accumulator ^ 0x5A;
@@ -8468,8 +8481,37 @@ fn ed_ld_i_a_and_ld_r_a_cover_all_accumulator_values_and_preserve_flags() {
 }
 
 #[test]
-fn ed_ld_i_a_and_ld_r_a_extend_only_the_two_existing_m1_waits() {
-    for opcode_byte in [0x47_u8, 0x4F] {
+fn ed_ld_a_i_and_ld_a_r_set_sign_zero_xy_and_pv_from_iff2() {
+    for (opcode_byte, special_value) in [(0x57_u8, 0x00_u8), (0x5F, 0x80)] {
+        for iff2 in [false, true] {
+            let registers = Z80Registers {
+                pc: 0x4000,
+                a: 0xA5,
+                i: if opcode_byte == 0x57 { special_value } else { 0x3C },
+                r: if opcode_byte == 0x5F { 0x7E } else { 0x80 },
+                ..Z80Registers::default()
+            };
+            let mut state = Z80ArchitecturalState::synthetic_zeroed();
+            state.f = 0x29;
+            state.iff2 = iff2;
+            let mut cpu = Z80::new_with_architectural_state(registers, state);
+            complete_ed_pair_prefix(&mut cpu, opcode_byte, true);
+            let value = if opcode_byte == 0x57 { special_value } else { 0x80 };
+            assert_eq!(cpu.registers().r, 0x80);
+            cpu.complete_internal_tstate(Z80TStateInput::default()).unwrap();
+            assert_eq!(cpu.registers().a, value);
+            let expected = (0x29 & 0x01)
+                | (value & 0xA8)
+                | if value == 0 { 0x40 } else { 0 }
+                | if iff2 { 0x04 } else { 0 };
+            assert_eq!(cpu.architectural_state().f, expected);
+        }
+    }
+}
+
+#[test]
+fn ed_load_special_register_family_extends_only_the_two_existing_m1_waits() {
+    for opcode_byte in [0x47_u8, 0x4F, 0x57, 0x5F] {
         let registers = Z80Registers {
             pc: 0x4000,
             a: 0xA5,
@@ -8502,20 +8544,32 @@ fn ed_ld_i_a_and_ld_r_a_extend_only_the_two_existing_m1_waits() {
         );
         assert_eq!(
             cpu.registers().r,
-            if opcode_byte == 0x4F {
-                0xA5
-            } else {
-                refreshed_r
+            if opcode_byte == 0x4F { 0xA5 } else { refreshed_r }
+        );
+        assert_eq!(
+            cpu.registers().a,
+            match opcode_byte {
+                0x57 => 0x3C,
+                0x5F => refreshed_r,
+                _ => 0xA5,
             }
         );
-        assert_eq!(cpu.architectural_state().f, 0xD3);
+        assert_eq!(
+            cpu.architectural_state().f,
+            if matches!(opcode_byte, 0x57 | 0x5F) {
+                (0xD3 & 0x01) | (cpu.registers().a & 0xA8)
+                    | if cpu.registers().a == 0 { 0x40 } else { 0 }
+            } else {
+                0xD3
+            }
+        );
         assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
     }
 }
 
 #[test]
-fn ed_ld_i_a_and_ld_r_a_replay_is_partition_invariant() {
-    for opcode_byte in [0x47_u8, 0x4F] {
+fn ed_load_special_register_family_replay_is_partition_invariant() {
+    for opcode_byte in [0x47_u8, 0x4F, 0x57, 0x5F] {
         let continuous = run_ed_load_special_register(opcode_byte, 0xA5, 0x3C, 0xFE, 0xD3, false);
         let partitioned = run_ed_load_special_register(opcode_byte, 0xA5, 0x3C, 0xFE, 0xD3, true);
         assert_eq!(continuous.0.snapshot(), partitioned.0.snapshot());
