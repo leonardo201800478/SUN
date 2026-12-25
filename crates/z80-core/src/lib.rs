@@ -832,6 +832,19 @@ fn ed_load_special_register_target(opcode: u8) -> Option<EdLoadSpecialRegisterTa
     }
 }
 
+fn ed_neg_alias(opcode: u8) -> bool {
+    opcode & 0xC7 == 0x44
+}
+
+fn ed_interrupt_mode(opcode: u8) -> Option<Z80InterruptMode> {
+    match opcode {
+        0x46 | 0x4E | 0x66 | 0x6E => Some(Z80InterruptMode::Mode0),
+        0x56 | 0x76 => Some(Z80InterruptMode::Mode1),
+        0x5E | 0x7E => Some(Z80InterruptMode::Mode2),
+        _ => None,
+    }
+}
+
 fn ed_in_register(opcode: u8) -> Option<Z80Register8> {
     match opcode {
         0x40 => Some(Z80Register8::B),
@@ -2311,13 +2324,7 @@ impl Z80 {
                         });
                         return Ok(());
                     }
-                    let interrupt_mode = match opcode {
-                        0x46 => Some(Z80InterruptMode::Mode0),
-                        0x56 => Some(Z80InterruptMode::Mode1),
-                        0x5E => Some(Z80InterruptMode::Mode2),
-                        _ => None,
-                    };
-                    if let Some(mode) = interrupt_mode {
+                    if let Some(mode) = ed_interrupt_mode(opcode) {
                         self.architectural_state.interrupt_mode = mode;
                         self.registers.pc = next_pc;
                         self.registers.r = m1.refresh_after_m1;
@@ -2347,7 +2354,7 @@ impl Z80 {
                         });
                         return Ok(());
                     }
-                    if opcode == 0x44 {
+                    if ed_neg_alias(opcode) {
                         // NEG is A <- 0 - A. The ALU contract preserves the
                         // architecturally undefined F3/F5 bits instead of
                         // assigning a silicon-specific behavior.
@@ -7136,19 +7143,14 @@ impl Z80 {
             Z80ExecutionSnapshot::PrefixedInstructionBoundary {
                 prefix: M1Prefix::Ed,
                 opcode,
-            } if opcode == 0x44
+            } if ed_neg_alias(opcode)
                 || opcode == 0x4D
                 || ed_in_register(opcode).is_some()
                 || ed_absolute_pair_transfer(opcode).is_some()
                 || ed_load_special_register_target(opcode).is_some()
                 || (opcode == 0x45
                     && snapshot.architectural_state.iff1 == snapshot.architectural_state.iff2)
-                || matches!(
-                    (opcode, snapshot.architectural_state.interrupt_mode),
-                    (0x46, Z80InterruptMode::Mode0)
-                        | (0x56, Z80InterruptMode::Mode1)
-                        | (0x5E, Z80InterruptMode::Mode2)
-                ) =>
+                || ed_interrupt_mode(opcode) == Some(snapshot.architectural_state.interrupt_mode) =>
             {
                 Execution::PrefixedInstructionBoundary {
                     prefix: M1Prefix::Ed,
