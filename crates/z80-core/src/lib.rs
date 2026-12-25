@@ -833,6 +833,7 @@ pub enum MemoryReadPurpose {
         m1_transaction_id: u64,
         refresh_after_m1: u8,
     },
+    /// BIT b,(HL): 4T read cycle before the T3 sample.
     CbBit {
         instruction_address: u16,
         subopcode: u8,
@@ -841,6 +842,7 @@ pub enum MemoryReadPurpose {
         second_m1_transaction_id: u64,
         refresh_after_m1: u8,
     },
+    /// BIT b,(HL) T3 sampled; T4 closes the read and commits flags.
     CbBitPending {
         instruction_address: u16,
         subopcode: u8,
@@ -1894,6 +1896,7 @@ impl Z80 {
                 }
 
                 if m1.prefix == M1Prefix::Cb {
+                    // BIT b,(HL) is the CB read-only memory form: M1+M1+4T read.
                     if opcode & 0xC7 == 0x46 {
                         let read_transaction_id = m1.operand_transaction_id;
                         if read_transaction_id.checked_add(1) != Some(self.next_transaction_id) {
