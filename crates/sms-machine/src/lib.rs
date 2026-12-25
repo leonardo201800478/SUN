@@ -1124,7 +1124,7 @@ impl SmsMachine {
                         reason: MachineStepBlockReason::IoReadAuthorizationMissing,
                     });
                 }
-                let pending = match self.pending_io_read_authorization {
+                match self.pending_io_read_authorization {
                     Some(pending) if pending.matches(pins) => pending,
                     Some(_) => {
                         return Ok(MachineStepOutcome::BlockUnresolved {
