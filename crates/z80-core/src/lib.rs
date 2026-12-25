@@ -423,6 +423,24 @@ pub enum MemoryWritePurpose {
         address: u16,
         low_byte: u8,
     },
+    ExSpHlLow {
+        instruction_address: u16,
+        original_sp: u16,
+        original_hl: u16,
+        memory_word: u16,
+        previous_flags: u8,
+        m1_transaction_id: u64,
+        refresh_after_m1: u8,
+    },
+    ExSpHlHigh {
+        instruction_address: u16,
+        original_sp: u16,
+        original_hl: u16,
+        memory_word: u16,
+        previous_flags: u8,
+        m1_transaction_id: u64,
+        refresh_after_m1: u8,
+    },
     StoreRegisterIndirectHl(Z80Register8),
     StoreImmediateIndirectHl,
     IncDecIndirectHl {
@@ -503,6 +521,7 @@ impl MemoryWritePurpose {
             Self::StoreAIndirectHl => 0x77,
             Self::StoreAAbsolute => 0x32,
             Self::StoreHlAbsoluteLow { .. } | Self::StoreHlAbsoluteHigh { .. } => 0x22,
+            Self::ExSpHlLow { .. } | Self::ExSpHlHigh { .. } => 0xE3,
             Self::StoreRegisterIndirectHl(Z80Register8::B) => 0x70,
             Self::StoreRegisterIndirectHl(Z80Register8::C) => 0x71,
             Self::StoreRegisterIndirectHl(Z80Register8::D) => 0x72,
@@ -782,6 +801,33 @@ pub enum MemoryReadPurpose {
         m1_transaction_id: u64,
         refresh_after_m1: u8,
     },
+    ExSpHlLow {
+        instruction_address: u16,
+        original_sp: u16,
+        original_hl: u16,
+        previous_flags: u8,
+        m1_transaction_id: u64,
+        refresh_after_m1: u8,
+    },
+    ExSpHlHigh {
+        instruction_address: u16,
+        original_sp: u16,
+        original_hl: u16,
+        low_byte: u8,
+        previous_flags: u8,
+        m1_transaction_id: u64,
+        refresh_after_m1: u8,
+    },
+    ExSpHlHighPending {
+        instruction_address: u16,
+        original_sp: u16,
+        original_hl: u16,
+        low_byte: u8,
+        high_byte: u8,
+        previous_flags: u8,
+        m1_transaction_id: u64,
+        refresh_after_m1: u8,
+    },
     RelativeJumpDisplacement {
         instruction_address: u16,
         opcode: u8,
@@ -990,6 +1036,18 @@ pub struct DjnzTakenSnapshot {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ExSpHlSnapshot {
+    pub transaction_id: u64,
+    pub instruction_address: u16,
+    pub original_sp: u16,
+    pub original_hl: u16,
+    pub memory_word: u16,
+    pub previous_flags: u8,
+    pub refresh_after_m1: u8,
+    pub phase: InternalTStatePhase,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Z80ExecutionSnapshot {
     Ready,
     M1(M1Snapshot),
@@ -1006,6 +1064,7 @@ pub enum Z80ExecutionSnapshot {
     RetCcNotTaken(RetCcNotTakenSnapshot),
     RetCcTakenPreRead(RetCcTakenPreReadSnapshot),
     LdSpHl(LdSpHlSnapshot),
+    ExSpHl(ExSpHlSnapshot),
     InstructionBoundary { opcode: u8 },
     PrefixedInstructionBoundary { prefix: M1Prefix, opcode: u8 },
     Fault { opcode: u8, address: u16 },
@@ -1349,6 +1408,33 @@ impl From<MemoryReadState> for MemoryReadSnapshot {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct ExSpHlState {
+    transaction_id: u64,
+    instruction_address: u16,
+    original_sp: u16,
+    original_hl: u16,
+    memory_word: u16,
+    previous_flags: u8,
+    refresh_after_m1: u8,
+    phase: InternalTStatePhase,
+}
+
+impl From<ExSpHlState> for ExSpHlSnapshot {
+    fn from(value: ExSpHlState) -> Self {
+        Self {
+            transaction_id: value.transaction_id,
+            instruction_address: value.instruction_address,
+            original_sp: value.original_sp,
+            original_hl: value.original_hl,
+            memory_word: value.memory_word,
+            previous_flags: value.previous_flags,
+            refresh_after_m1: value.refresh_after_m1,
+            phase: value.phase,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Execution {
     Ready,
     M1(M1State),
@@ -1365,6 +1451,7 @@ enum Execution {
     RetCcNotTaken(RetCcNotTakenState),
     RetCcTakenPreRead(RetCcTakenPreReadState),
     LdSpHl(LdSpHlState),
+    ExSpHl(ExSpHlState),
     InstructionBoundary { opcode: u8 },
     PrefixedInstructionBoundary { prefix: M1Prefix, opcode: u8 },
     Fault { opcode: u8, address: u16 },
@@ -1486,7 +1573,8 @@ impl Z80 {
             | Execution::RstPreWrite(_)
             | Execution::RetCcNotTaken(_)
             | Execution::RetCcTakenPreRead(_)
-            | Execution::LdSpHl(_) => {
+            | Execution::LdSpHl(_)
+            | Execution::ExSpHl(_) => {
                 return Err(Z80Error::InstructionAlreadyActive);
             }
             Execution::InstructionBoundary { .. }
@@ -1581,6 +1669,10 @@ impl Z80 {
             }),
             Execution::LdSpHl(state) => Ok(Z80Action::InternalTState {
                 opcode: state.opcode,
+                phase: state.phase,
+            }),
+            Execution::ExSpHl(state) => Ok(Z80Action::InternalTState {
+                opcode: 0xE3,
                 phase: state.phase,
             }),
             Execution::InstructionBoundary { opcode }
@@ -1921,6 +2013,27 @@ impl Z80 {
                         opcode,
                         address: m1.address,
                     });
+                }
+
+                if opcode == 0xE3 {
+                    let original_sp = self.registers.sp;
+                    let original_hl = self.registers.hl;
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::MemoryRead(MemoryReadState {
+                        transaction_id: m1.operand_transaction_id,
+                        address: original_sp,
+                        phase: MemoryReadPhase::T1,
+                        purpose: MemoryReadPurpose::ExSpHlLow {
+                            instruction_address: m1.address,
+                            original_sp,
+                            original_hl,
+                            previous_flags: self.architectural_state.f,
+                            m1_transaction_id: m1.transaction_id,
+                            refresh_after_m1: m1.refresh_after_m1,
+                        },
+                    });
+                    return Ok(());
                 }
 
                 if opcode & 0xC7 == 0xC7 {
@@ -2712,6 +2825,49 @@ impl Z80 {
                             },
                         });
                     }
+                    MemoryReadPurpose::ExSpHlHighPending {
+                        instruction_address,
+                        original_sp,
+                        original_hl,
+                        low_byte,
+                        high_byte,
+                        previous_flags,
+                        m1_transaction_id,
+                        refresh_after_m1,
+                    } => {
+                        if read.address != original_sp.wrapping_add(1)
+                            || self.registers.pc != instruction_address.wrapping_add(1)
+                            || self.registers.sp != original_sp
+                            || self.registers.hl != original_hl
+                            || self.architectural_state.f != previous_flags
+                            || self.registers.r != refresh_after_m1
+                            || m1_transaction_id.checked_add(2) != Some(read.transaction_id)
+                            || m1_transaction_id.checked_add(3) != Some(self.next_transaction_id)
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        let memory_word = u16::from_le_bytes([low_byte, high_byte]);
+                        let write_transaction_id = self.next_transaction_id;
+                        let next_transaction_id = write_transaction_id
+                            .checked_add(1)
+                            .ok_or(Z80Error::RequestIdExhausted)?;
+                        self.next_transaction_id = next_transaction_id;
+                        self.execution = Execution::MemoryWrite(MemoryWriteState {
+                            transaction_id: write_transaction_id,
+                            address: original_sp,
+                            data: original_hl as u8,
+                            phase: MemoryWritePhase::T1,
+                            purpose: MemoryWritePurpose::ExSpHlLow {
+                                instruction_address,
+                                original_sp,
+                                original_hl,
+                                memory_word,
+                                previous_flags,
+                                m1_transaction_id,
+                                refresh_after_m1,
+                            },
+                        });
+                    }
                     MemoryReadPurpose::CallAddressHighPending {
                         opcode,
                         condition_taken,
@@ -3406,6 +3562,81 @@ impl Z80 {
                         self.registers.a = sample.value() as u8;
                         self.execution = Execution::InstructionBoundary { opcode: 0x7E };
                     }
+                    MemoryReadPurpose::ExSpHlLow {
+                        instruction_address,
+                        original_sp,
+                        original_hl,
+                        previous_flags,
+                        m1_transaction_id,
+                        refresh_after_m1,
+                    } => {
+                        if self.registers.pc != instruction_address.wrapping_add(1)
+                            || self.registers.sp != original_sp
+                            || self.registers.hl != original_hl
+                            || self.architectural_state.f != previous_flags
+                            || self.registers.r != refresh_after_m1
+                            || m1_transaction_id.checked_add(1) != Some(read.transaction_id)
+                            || m1_transaction_id.checked_add(2) != Some(self.next_transaction_id)
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        let high_read_transaction_id = self.next_transaction_id;
+                        let next_transaction_id = high_read_transaction_id
+                            .checked_add(1)
+                            .ok_or(Z80Error::RequestIdExhausted)?;
+                        self.next_transaction_id = next_transaction_id;
+                        self.execution = Execution::MemoryRead(MemoryReadState {
+                            transaction_id: high_read_transaction_id,
+                            address: original_sp.wrapping_add(1),
+                            phase: MemoryReadPhase::T1,
+                            purpose: MemoryReadPurpose::ExSpHlHigh {
+                                instruction_address,
+                                original_sp,
+                                original_hl,
+                                low_byte: sample.value() as u8,
+                                previous_flags,
+                                m1_transaction_id,
+                                refresh_after_m1,
+                            },
+                        });
+                    }
+                    MemoryReadPurpose::ExSpHlHigh {
+                        instruction_address,
+                        original_sp,
+                        original_hl,
+                        low_byte,
+                        previous_flags,
+                        m1_transaction_id,
+                        refresh_after_m1,
+                    } => {
+                        if self.registers.pc != instruction_address.wrapping_add(1)
+                            || self.registers.sp != original_sp
+                            || self.registers.hl != original_hl
+                            || self.architectural_state.f != previous_flags
+                            || self.registers.r != refresh_after_m1
+                            || m1_transaction_id.checked_add(2) != Some(read.transaction_id)
+                            || m1_transaction_id.checked_add(3) != Some(self.next_transaction_id)
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        // The read M-cycle lasts four T-states. Keep its
+                        // transaction open through the non-sampling T4 tail.
+                        read.purpose = MemoryReadPurpose::ExSpHlHighPending {
+                            instruction_address,
+                            original_sp,
+                            original_hl,
+                            low_byte,
+                            high_byte: sample.value() as u8,
+                            previous_flags,
+                            m1_transaction_id,
+                            refresh_after_m1,
+                        };
+                        read.phase = MemoryReadPhase::T4;
+                        self.execution = Execution::MemoryRead(read);
+                    }
+                    MemoryReadPurpose::ExSpHlHighPending { .. } => {
+                        return Err(Z80Error::InvalidSnapshot);
+                    }
                     MemoryReadPurpose::IoPortImmediate {
                         direction,
                         high_address,
@@ -3754,6 +3985,80 @@ impl Z80 {
                             },
                         });
                     }
+                    MemoryWritePurpose::ExSpHlLow {
+                        instruction_address,
+                        original_sp,
+                        original_hl,
+                        memory_word,
+                        previous_flags,
+                        m1_transaction_id,
+                        refresh_after_m1,
+                    } => {
+                        if self.registers.sp != original_sp
+                            || write.address != original_sp
+                            || write.data != original_hl as u8
+                            || self.registers.pc != instruction_address.wrapping_add(1)
+                            || self.registers.hl != original_hl
+                            || self.architectural_state.f != previous_flags
+                            || self.registers.r != refresh_after_m1
+                            || m1_transaction_id.checked_add(3) != Some(write.transaction_id)
+                            || m1_transaction_id.checked_add(4) != Some(self.next_transaction_id)
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        let high_write_transaction_id = self.next_transaction_id;
+                        let next_transaction_id = high_write_transaction_id
+                            .checked_add(1)
+                            .ok_or(Z80Error::RequestIdExhausted)?;
+                        self.next_transaction_id = next_transaction_id;
+                        self.execution = Execution::MemoryWrite(MemoryWriteState {
+                            transaction_id: high_write_transaction_id,
+                            address: original_sp.wrapping_add(1),
+                            data: (original_hl >> 8) as u8,
+                            phase: MemoryWritePhase::T1,
+                            purpose: MemoryWritePurpose::ExSpHlHigh {
+                                instruction_address,
+                                original_sp,
+                                original_hl,
+                                memory_word,
+                                previous_flags,
+                                m1_transaction_id,
+                                refresh_after_m1,
+                            },
+                        });
+                    }
+                    MemoryWritePurpose::ExSpHlHigh {
+                        instruction_address,
+                        original_sp,
+                        original_hl,
+                        memory_word,
+                        previous_flags,
+                        m1_transaction_id,
+                        refresh_after_m1,
+                    } => {
+                        if self.registers.sp != original_sp
+                            || write.address != original_sp.wrapping_add(1)
+                            || write.data != (original_hl >> 8) as u8
+                            || self.registers.pc != instruction_address.wrapping_add(1)
+                            || self.registers.hl != original_hl
+                            || self.architectural_state.f != previous_flags
+                            || self.registers.r != refresh_after_m1
+                            || m1_transaction_id.checked_add(4) != Some(write.transaction_id)
+                            || m1_transaction_id.checked_add(5) != Some(self.next_transaction_id)
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        self.execution = Execution::ExSpHl(ExSpHlState {
+                            transaction_id: m1_transaction_id,
+                            instruction_address,
+                            original_sp,
+                            original_hl,
+                            memory_word,
+                            previous_flags,
+                            refresh_after_m1,
+                            phase: InternalTStatePhase::T12,
+                        });
+                    }
                     MemoryWritePurpose::CallReturnHigh {
                         opcode,
                         instruction_address,
@@ -4033,6 +4338,41 @@ impl Z80 {
     /// Complete one CPU-local internal T-state. No bus token, WAIT sample, or
     /// device transaction is accepted for this obligation.
     pub fn complete_internal_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
+        if let Execution::ExSpHl(mut state) = self.execution {
+            if input != Z80TStateInput::default() {
+                return Err(Z80Error::UnexpectedInput);
+            }
+            if self.registers.pc != state.instruction_address.wrapping_add(1)
+                || self.registers.sp != state.original_sp
+                || self.registers.hl != state.original_hl
+                || self.architectural_state.f != state.previous_flags
+                || self.registers.r != state.refresh_after_m1
+            {
+                return Err(Z80Error::InvalidSnapshot);
+            }
+            match state.phase {
+                InternalTStatePhase::T12 => {
+                    if state.transaction_id.checked_add(5) != Some(self.next_transaction_id) {
+                        return Err(Z80Error::InvalidSnapshot);
+                    }
+                    state.phase = InternalTStatePhase::T13;
+                    self.execution = Execution::ExSpHl(state);
+                }
+                InternalTStatePhase::T13 => {
+                    if state.transaction_id.checked_add(5) != Some(self.next_transaction_id) {
+                        return Err(Z80Error::InvalidSnapshot);
+                    }
+                    self.registers.hl = state.memory_word;
+                    // OBSERVATION: the isolated V1 Z80 sets WZ/MEMPTR to the
+                    // exchanged word. ZiLOG does not specify this internal latch.
+                    self.architectural_state.wz = Some(state.memory_word);
+                    self.execution = Execution::InstructionBoundary { opcode: 0xE3 };
+                }
+                _ => return Err(Z80Error::InvalidSnapshot),
+            }
+            return Ok(());
+        }
+
         if let Execution::RstPreWrite(state) = self.execution {
             if input != Z80TStateInput::default() {
                 return Err(Z80Error::UnexpectedInput);
@@ -4413,6 +4753,7 @@ impl Z80 {
                 Z80ExecutionSnapshot::RetCcTakenPreRead(state.into())
             }
             Execution::LdSpHl(state) => Z80ExecutionSnapshot::LdSpHl(state.into()),
+            Execution::ExSpHl(state) => Z80ExecutionSnapshot::ExSpHl(state.into()),
             Execution::InstructionBoundary { opcode } => {
                 Z80ExecutionSnapshot::InstructionBoundary { opcode }
             }
@@ -4787,6 +5128,65 @@ impl Z80 {
                     MemoryReadPurpose::LoadHlAbsoluteHigh { address, .. } => {
                         state.address == address.wrapping_add(1)
                     }
+                    MemoryReadPurpose::ExSpHlLow {
+                        instruction_address,
+                        original_sp,
+                        original_hl,
+                        previous_flags,
+                        m1_transaction_id,
+                        refresh_after_m1,
+                    } => {
+                        state.address == original_sp
+                            && state.phase != MemoryReadPhase::T4
+                            && snapshot.registers.pc == instruction_address.wrapping_add(1)
+                            && snapshot.registers.sp == original_sp
+                            && snapshot.registers.hl == original_hl
+                            && snapshot.architectural_state.f == previous_flags
+                            && snapshot.registers.r == refresh_after_m1
+                            && m1_transaction_id.checked_add(1) == Some(state.transaction_id)
+                            && m1_transaction_id.checked_add(2)
+                                == Some(snapshot.next_transaction_id)
+                    }
+                    MemoryReadPurpose::ExSpHlHigh {
+                        instruction_address,
+                        original_sp,
+                        original_hl,
+                        previous_flags,
+                        m1_transaction_id,
+                        refresh_after_m1,
+                        ..
+                    } => {
+                        state.address == original_sp.wrapping_add(1)
+                            && state.phase != MemoryReadPhase::T4
+                            && snapshot.registers.pc == instruction_address.wrapping_add(1)
+                            && snapshot.registers.sp == original_sp
+                            && snapshot.registers.hl == original_hl
+                            && snapshot.architectural_state.f == previous_flags
+                            && snapshot.registers.r == refresh_after_m1
+                            && m1_transaction_id.checked_add(2) == Some(state.transaction_id)
+                            && m1_transaction_id.checked_add(3)
+                                == Some(snapshot.next_transaction_id)
+                    }
+                    MemoryReadPurpose::ExSpHlHighPending {
+                        instruction_address,
+                        original_sp,
+                        original_hl,
+                        previous_flags,
+                        m1_transaction_id,
+                        refresh_after_m1,
+                        ..
+                    } => {
+                        state.address == original_sp.wrapping_add(1)
+                            && state.phase == MemoryReadPhase::T4
+                            && snapshot.registers.pc == instruction_address.wrapping_add(1)
+                            && snapshot.registers.sp == original_sp
+                            && snapshot.registers.hl == original_hl
+                            && snapshot.architectural_state.f == previous_flags
+                            && snapshot.registers.r == refresh_after_m1
+                            && m1_transaction_id.checked_add(2) == Some(state.transaction_id)
+                            && m1_transaction_id.checked_add(3)
+                                == Some(snapshot.next_transaction_id)
+                    }
                     MemoryReadPurpose::IoPortImmediate {
                         direction: IoPortDirection::InputAccumulator,
                         high_address,
@@ -4840,6 +5240,10 @@ impl Z80 {
                     | MemoryWritePurpose::PushLow { original_sp, .. } => {
                         original_sp.wrapping_sub(2)
                     }
+                    MemoryWritePurpose::ExSpHlLow { original_sp, .. } => original_sp,
+                    MemoryWritePurpose::ExSpHlHigh { original_sp, .. } => {
+                        original_sp.wrapping_add(1)
+                    }
                     MemoryWritePurpose::StoreAAbsolute => state.address,
                 };
                 let data_valid = match state.purpose {
@@ -4873,6 +5277,44 @@ impl Z80 {
                     MemoryWritePurpose::StoreHlAbsoluteHigh { low_byte, .. } => {
                         state.data == (snapshot.registers.hl >> 8) as u8
                             && low_byte == snapshot.registers.hl as u8
+                    }
+                    MemoryWritePurpose::ExSpHlLow {
+                        instruction_address,
+                        original_sp,
+                        original_hl,
+                        previous_flags,
+                        m1_transaction_id,
+                        refresh_after_m1,
+                        ..
+                    } => {
+                        state.data == original_hl as u8
+                            && snapshot.registers.pc == instruction_address.wrapping_add(1)
+                            && snapshot.registers.sp == original_sp
+                            && snapshot.registers.hl == original_hl
+                            && snapshot.architectural_state.f == previous_flags
+                            && snapshot.registers.r == refresh_after_m1
+                            && m1_transaction_id.checked_add(3) == Some(state.transaction_id)
+                            && m1_transaction_id.checked_add(4)
+                                == Some(snapshot.next_transaction_id)
+                    }
+                    MemoryWritePurpose::ExSpHlHigh {
+                        instruction_address,
+                        original_sp,
+                        original_hl,
+                        previous_flags,
+                        m1_transaction_id,
+                        refresh_after_m1,
+                        ..
+                    } => {
+                        state.data == (original_hl >> 8) as u8
+                            && snapshot.registers.pc == instruction_address.wrapping_add(1)
+                            && snapshot.registers.sp == original_sp
+                            && snapshot.registers.hl == original_hl
+                            && snapshot.architectural_state.f == previous_flags
+                            && snapshot.registers.r == refresh_after_m1
+                            && m1_transaction_id.checked_add(4) == Some(state.transaction_id)
+                            && m1_transaction_id.checked_add(5)
+                                == Some(snapshot.next_transaction_id)
                     }
                     MemoryWritePurpose::CallReturnHigh {
                         instruction_address,
@@ -5305,6 +5747,33 @@ impl Z80 {
                     phase: state.phase,
                 })
             }
+            Z80ExecutionSnapshot::ExSpHl(state) => {
+                let expected_next = match state.phase {
+                    InternalTStatePhase::T12 | InternalTStatePhase::T13 => {
+                        state.transaction_id.checked_add(5)
+                    }
+                    _ => None,
+                };
+                if expected_next != Some(snapshot.next_transaction_id)
+                    || snapshot.registers.pc != state.instruction_address.wrapping_add(1)
+                    || snapshot.registers.sp != state.original_sp
+                    || snapshot.registers.hl != state.original_hl
+                    || snapshot.architectural_state.f != state.previous_flags
+                    || snapshot.registers.r != state.refresh_after_m1
+                {
+                    return Err(Z80Error::InvalidSnapshot);
+                }
+                Execution::ExSpHl(ExSpHlState {
+                    transaction_id: state.transaction_id,
+                    instruction_address: state.instruction_address,
+                    original_sp: state.original_sp,
+                    original_hl: state.original_hl,
+                    memory_word: state.memory_word,
+                    previous_flags: state.previous_flags,
+                    refresh_after_m1: state.refresh_after_m1,
+                    phase: state.phase,
+                })
+            }
             Z80ExecutionSnapshot::LdSpHl(state) => {
                 if state.transaction_id.checked_add(2) != Some(snapshot.next_transaction_id)
                     || state.opcode != 0xF9
@@ -5428,6 +5897,7 @@ impl Z80 {
                     || opcode == 0x2A
                     || opcode == 0x3A
                     || opcode == 0xC3
+                    || opcode == 0xE3
                     || opcode == 0xE9
                     || (opcode & 0xC7) == 0xC2
                     || opcode == 0x32
@@ -5771,6 +6241,7 @@ fn memory_read_pins(read: MemoryReadState) -> MemoryReadPins {
                 read.purpose,
                 MemoryReadPurpose::IncDecIndirectHl { .. }
                     | MemoryReadPurpose::CallAddressHigh { .. }
+                    | MemoryReadPurpose::ExSpHlHigh { .. }
             ),
         ),
         MemoryReadPhase::T4 => (true, true, false, false, true),
