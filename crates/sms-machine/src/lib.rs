@@ -6970,7 +6970,7 @@ mod tests {
     #[test]
     fn standard_sega_mapper_write_commits_one_effect_and_updates_ram_mirror() {
         let mut machine = software_mapper_machine(
-            &[0x32, 0xFD, 0xFF], // LD ($FFFD),A
+            &[0x32, 0xFE, 0xFF], // LD ($FFFE),A
             Z80Registers {
                 a: 3,
                 ..Z80Registers::default()
@@ -6982,7 +6982,7 @@ mod tests {
         assert_eq!(machine.memory().cartridge().sega_bank(1), Some(3));
         assert_eq!(machine.memory().read(0x4000), BusRead::Driven(3));
         let receipt = machine.last_mapper_write_receipt().unwrap();
-        assert_eq!(receipt.address(), 0xFFFD);
+        assert_eq!(receipt.address(), 0xFFFE);
         assert_eq!(receipt.value(), 3);
         assert_eq!(receipt.previous_banks(), [0, 1, 2]);
         assert_eq!(receipt.next_banks(), [0, 3, 2]);
