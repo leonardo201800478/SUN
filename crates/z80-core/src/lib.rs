@@ -3156,6 +3156,37 @@ impl Z80 {
                         });
                         return Ok(());
                     }
+                    if matches!(opcode, 0xA1 | 0xA9 | 0xB1 | 0xB9) {
+                        let instruction_address = m1.address.wrapping_sub(1);
+                        let original_hl = self.registers.hl;
+                        let original_bc = self.registers.bc;
+                        let original_a = self.registers.a;
+                        let previous_flags = self.architectural_state.f;
+                        let previous_q = self.architectural_state.q;
+                        let previous_wz = self.architectural_state.wz;
+                        self.architectural_state.q_previous = previous_q;
+                        self.architectural_state.q = Some(0);
+                        self.registers.pc = next_pc;
+                        self.registers.r = m1.refresh_after_m1;
+                        self.execution = Execution::MemoryRead(MemoryReadState {
+                            transaction_id: m1.operand_transaction_id,
+                            address: original_hl,
+                            phase: MemoryReadPhase::T1,
+                            purpose: MemoryReadPurpose::EdBlockCompare {
+                                instruction_address,
+                                opcode,
+                                original_hl,
+                                original_bc,
+                                original_a,
+                                previous_flags,
+                                previous_q,
+                                previous_wz,
+                                second_m1_transaction_id: m1.transaction_id,
+                                refresh_after_m1: m1.refresh_after_m1,
+                            },
+                        });
+                        return Ok(());
+                    }
                     if matches!(opcode, 0x67 | 0x6F) {
                         self.registers.pc = next_pc;
                         self.registers.r = m1.refresh_after_m1;
@@ -4231,6 +4262,73 @@ impl Z80 {
                     return Err(Z80Error::InvalidBusSample);
                 }
                 match read.purpose {
+                    MemoryReadPurpose::EdBlockCompare {
+                        instruction_address,
+                        opcode,
+                        original_hl,
+                        original_bc,
+                        original_a,
+                        previous_flags,
+                        previous_q,
+                        previous_wz,
+                        second_m1_transaction_id,
+                        refresh_after_m1,
+                    } => {
+                        if !matches!(opcode, 0xA1 | 0xA9 | 0xB1 | 0xB9)
+                            || read.address != original_hl
+                            || self.registers.pc != instruction_address.wrapping_add(2)
+                            || self.registers.hl != original_hl
+                            || self.registers.bc != original_bc
+                            || self.registers.a != original_a
+                            || self.architectural_state.f != previous_flags
+                            || self.architectural_state.q != Some(0)
+                            || self.architectural_state.q_previous != previous_q
+                            || self.architectural_state.wz != previous_wz
+                            || self.registers.r != refresh_after_m1
+                            || second_m1_transaction_id.checked_add(1) != Some(read.transaction_id)
+                            || second_m1_transaction_id.checked_add(2)
+                                != Some(self.next_transaction_id)
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        let sampled_value = sample.value() as u8;
+                        let Some((next_hl, next_bc, result_flags, repeat, result_wz)) =
+                            ed_block_compare_result(EdBlockCompareOperands {
+                                opcode,
+                                instruction_address,
+                                original_hl,
+                                original_bc,
+                                accumulator: original_a,
+                                value: sampled_value,
+                                previous_flags,
+                                previous_wz,
+                            })
+                        else {
+                            return Err(Z80Error::InvalidSnapshot);
+                        };
+                        self.execution = Execution::EdBlockCompareInternal(
+                            EdBlockCompareInternalState {
+                                transaction_id: second_m1_transaction_id,
+                                instruction_address,
+                                opcode,
+                                original_hl,
+                                original_bc,
+                                original_a,
+                                previous_flags,
+                                previous_q,
+                                previous_wz,
+                                sampled_value,
+                                next_hl,
+                                next_bc,
+                                result_flags,
+                                result_wz,
+                                repeat,
+                                refresh_after_m1,
+                                stage: EdBlockCompareInternalStage::CompareTail,
+                                remaining_tstates: 5,
+                            },
+                        );
+                    }
                     MemoryReadPurpose::EdBlockTransfer {
                         instruction_address,
                         opcode,
@@ -6191,6 +6289,57 @@ impl Z80 {
     /// Complete one CPU-local internal T-state. No bus token, WAIT sample, or
     /// device transaction is accepted for this obligation.
     pub fn complete_internal_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
+        if let Execution::EdBlockCompareInternal(mut state) = self.execution {
+            if input != Z80TStateInput::default() {
+                return Err(Z80Error::UnexpectedInput);
+            }
+            if !ed_block_compare_internal_state_valid(
+                state.into(),
+                self.registers,
+                self.architectural_state,
+                self.next_transaction_id,
+            ) {
+                return Err(Z80Error::InvalidSnapshot);
+            }
+            match state.stage {
+                EdBlockCompareInternalStage::CompareTail => {
+                    if state.remaining_tstates > 1 {
+                        state.remaining_tstates -= 1;
+                        self.execution = Execution::EdBlockCompareInternal(state);
+                    } else {
+                        self.registers.hl = state.next_hl;
+                        self.registers.bc = state.next_bc;
+                        self.architectural_state.f = state.result_flags;
+                        self.architectural_state.q = Some(state.result_flags);
+                        self.architectural_state.wz = state.result_wz;
+                        if state.repeat {
+                            self.registers.pc = state.instruction_address;
+                            state.stage = EdBlockCompareInternalStage::RepeatInternal;
+                            state.remaining_tstates = 5;
+                            self.execution = Execution::EdBlockCompareInternal(state);
+                        } else {
+                            self.execution = Execution::PrefixedInstructionBoundary {
+                                prefix: M1Prefix::Ed,
+                                opcode: state.opcode,
+                            };
+                        }
+                    }
+                }
+                EdBlockCompareInternalStage::RepeatInternal => {
+                    if state.remaining_tstates > 1 {
+                        state.remaining_tstates -= 1;
+                        self.execution = Execution::EdBlockCompareInternal(state);
+                    } else {
+                        self.execution = Execution::PrefixedInstructionBoundary {
+                            prefix: M1Prefix::Ed,
+                            opcode: state.opcode,
+                        };
+                    }
+                }
+            }
+            return Ok(());
+        }
+
         if let Execution::EdBlockTransferInternal(mut state) = self.execution {
             if input != Z80TStateInput::default() {
                 return Err(Z80Error::UnexpectedInput);
@@ -6768,6 +6917,9 @@ impl Z80 {
             Execution::EdNibbleRotate(state) => Z80ExecutionSnapshot::EdNibbleRotate(state.into()),
             Execution::EdBlockTransferInternal(state) => {
                 Z80ExecutionSnapshot::EdBlockTransferInternal(state.into())
+            }
+            Execution::EdBlockCompareInternal(state) => {
+                Z80ExecutionSnapshot::EdBlockCompareInternal(state.into())
             }
             Execution::RelativeJump(state) => Z80ExecutionSnapshot::RelativeJump(state.into()),
             Execution::DjnzPreRead(state) => Z80ExecutionSnapshot::DjnzPreRead(state.into()),
@@ -8268,6 +8420,17 @@ impl Z80 {
                     previous_flags: state.previous_flags,
                     refresh_after_m1: state.refresh_after_m1,
                 })
+            }
+            Z80ExecutionSnapshot::EdBlockCompareInternal(state) => {
+                if !ed_block_compare_internal_state_valid(
+                    state,
+                    snapshot.registers,
+                    snapshot.architectural_state,
+                    snapshot.next_transaction_id,
+                ) {
+                    return Err(Z80Error::InvalidSnapshot);
+                }
+                Execution::EdBlockCompareInternal(state.into())
             }
             Z80ExecutionSnapshot::EdBlockTransferInternal(state) => {
                 if !ed_block_transfer_internal_state_valid(
