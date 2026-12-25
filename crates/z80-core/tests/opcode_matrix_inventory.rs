@@ -113,7 +113,7 @@ fn opcode_matrix_covers_all_seven_spaces_with_traceable_rows() {
         );
     }
 
-    assert_eq!(implemented.get("CB"), Some(&224));
+    assert_eq!(implemented.get("CB"), Some(&232));
     assert_eq!(implemented.get("ED"), Some(&21));
     assert_eq!(implemented.get("DD").copied().unwrap_or(0), 0);
     assert_eq!(implemented.get("FD").copied().unwrap_or(0), 0);
@@ -160,6 +160,13 @@ fn opcode_matrix_records_documented_and_observed_edge_cases() {
     assert_eq!(sll[15], "PASS");
     let sll_hl = matrix_row("CB", "0x36");
     assert_eq!(sll_hl[11], "missing");
+    let bit_hl = matrix_row("CB", "0x46");
+    assert_eq!(bit_hl[11], "implemented");
+    assert_eq!(bit_hl[15], "PASS");
+    let bit_hl_7 = matrix_row("CB", "0x7E");
+    assert_eq!(bit_hl_7[11], "implemented");
+    let rlc_hl = matrix_row("CB", "0x06");
+    assert_eq!(rlc_hl[11], "missing");
 
     let in_c = matrix_row("ED", "0x70");
     assert_eq!(in_c[2], "IN (C)");
