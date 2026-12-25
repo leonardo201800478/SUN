@@ -10,6 +10,18 @@
 - CI pós-merge #2124: run `51852423163` SUCCESS no merge SHA `c18807fbce82c4fde86e82487336a32683d79601`.
 - CI pós-merge #2125: run `51853952375` SUCCESS no merge SHA `6efab046290196ec36f22553f38eec6474f864e0`. Change-impact, documentação, Windows workspace fmt/Clippy/testes, Release, targeted SMS, Linux A08-5, R3 e quality/unit = SUCCESS. Jobs condicionais SKIPPED não foram contados como PASS.
 
+## Lote DD/FD E3A2 — PR #2126
+
+- Estado: OPEN, aguardando gates no HEAD exato; branch `feat/z80-index-absolute-stack-exchange-e3a2-20261225`, base main `6efab046290196ec36f22553f38eec6474f864e0`.
+- Snapshot CPU-local candidato: schema v36 (main permanece v35 até merge).
+- Implementa `LD (nn),IX/IY`, `LD IX/IY,(nn)`, `PUSH IX/IY`, `POP IX/IY` e `EX (SP),IX/IY`.
+- Transferência absoluta usa estados compartilhados com ED para operandos e dados em ciclos separados; o caminho ED mantém a cobertura existente.
+- PUSH/POP carregam prefix provenance e pair identity nos estados retomáveis. EX(SP),IX/IY preserva leitura low/high, T4, writes low/high e T12/T13.
+- Testes cobrem wrap de endereços/SP, WAIT simples e multi-T-state, little-endian, preservação de flags/par não selecionado, WZ/MEMPTR observado, restore em cada fronteira e equivalência de partição.
+- WZ/MEMPTR address+1 em LD (nn),IX/IY e WZ=valor trocado em EX(SP),IX/IY são OBSERVATION da V1, não fato de silício. Semântica e timing documentados continuam subordinados ao manual ZiLOG.
+- Matriz candidata: DD/FD 181 implementados por espaço (167 fallbacks BASE + 14 operações IX/IY), 3 prefixos parciais e 72 faltantes; DDCB/FDCB seguem 0.
+- Nenhuma ROM/BIOS ou integração SMS foi alterada. Nenhum teste local foi declarado; cargo/rustfmt não estão disponíveis neste ambiente.
+
 ## Registro de produção — sequência Z80
 
 ### PR #2113 — ED RRD/RLD
