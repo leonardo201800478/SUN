@@ -7377,6 +7377,34 @@ impl Z80 {
                         state.address == snapshot.registers.hl
                             && alu8_indirect_hl_operation(opcode).is_some()
                     }
+                    MemoryReadPurpose::EdBlockCompare {
+                        instruction_address,
+                        opcode,
+                        original_hl,
+                        original_bc,
+                        original_a,
+                        previous_flags,
+                        previous_q,
+                        previous_wz,
+                        second_m1_transaction_id,
+                        refresh_after_m1,
+                    } => {
+                        state.address == original_hl
+                            && state.phase != MemoryReadPhase::T4
+                            && snapshot.registers.pc == instruction_address.wrapping_add(2)
+                            && snapshot.registers.hl == original_hl
+                            && snapshot.registers.bc == original_bc
+                            && snapshot.registers.a == original_a
+                            && snapshot.architectural_state.f == previous_flags
+                            && snapshot.architectural_state.q == Some(0)
+                            && snapshot.architectural_state.q_previous == previous_q
+                            && snapshot.architectural_state.wz == previous_wz
+                            && snapshot.registers.r == refresh_after_m1
+                            && matches!(opcode, 0xA1 | 0xA9 | 0xB1 | 0xB9)
+                            && second_m1_transaction_id.checked_add(1) == Some(state.transaction_id)
+                            && second_m1_transaction_id.checked_add(2)
+                                == Some(snapshot.next_transaction_id)
+                    }
                     MemoryReadPurpose::EdBlockTransfer {
                         instruction_address,
                         opcode,
@@ -8593,7 +8621,10 @@ impl Z80 {
                 || ed_in_register(opcode).is_some()
                 || ed_absolute_pair_transfer(opcode).is_some()
                 || ed_load_special_register_target(opcode).is_some()
-                || matches!(opcode, 0x67 | 0x6F | 0xA0 | 0xA8 | 0xB0 | 0xB8)
+                || matches!(
+                    opcode,
+                    0x67 | 0x6F | 0xA0 | 0xA1 | 0xA8 | 0xA9 | 0xB0 | 0xB1 | 0xB8 | 0xB9
+                )
                 || (opcode & 0xC7 == 0x45
                     && snapshot.architectural_state.iff1 == snapshot.architectural_state.iff2)
                 || ed_interrupt_mode(opcode)
