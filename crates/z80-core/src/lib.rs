@@ -400,6 +400,18 @@ fn absolute_pair_transfer_valid(transfer: AbsolutePairTransfer) -> bool {
     }
 }
 
+fn stack_pair_prefix_matches(
+    prefix: Option<M1Prefix>,
+    pair: Z80StackRegisterPair,
+) -> bool {
+    match prefix {
+        None => pair == Z80StackRegisterPair::HL,
+        Some(M1Prefix::IndexIx) => pair == Z80StackRegisterPair::IX,
+        Some(M1Prefix::IndexIy) => pair == Z80StackRegisterPair::IY,
+        Some(M1Prefix::Base | M1Prefix::Ed | M1Prefix::Cb) => false,
+    }
+}
+
 fn stack_pair_prefix_valid(
     prefix: Option<M1Prefix>,
     pair: Z80StackRegisterPair,
@@ -681,6 +693,8 @@ pub enum MemoryWritePurpose {
     ExSpHlLow {
         instruction_address: u16,
         original_sp: u16,
+        prefix: Option<M1Prefix>,
+        pair: Z80StackRegisterPair,
         original_hl: u16,
         memory_word: u16,
         previous_flags: u8,
@@ -690,6 +704,8 @@ pub enum MemoryWritePurpose {
     ExSpHlHigh {
         instruction_address: u16,
         original_sp: u16,
+        prefix: Option<M1Prefix>,
+        pair: Z80StackRegisterPair,
         original_hl: u16,
         memory_word: u16,
         previous_flags: u8,
@@ -1699,6 +1715,8 @@ pub enum MemoryReadPurpose {
     ExSpHlLow {
         instruction_address: u16,
         original_sp: u16,
+        prefix: Option<M1Prefix>,
+        pair: Z80StackRegisterPair,
         original_hl: u16,
         previous_flags: u8,
         m1_transaction_id: u64,
@@ -1707,6 +1725,8 @@ pub enum MemoryReadPurpose {
     ExSpHlHigh {
         instruction_address: u16,
         original_sp: u16,
+        prefix: Option<M1Prefix>,
+        pair: Z80StackRegisterPair,
         original_hl: u16,
         low_byte: u8,
         previous_flags: u8,
@@ -1716,6 +1736,8 @@ pub enum MemoryReadPurpose {
     ExSpHlHighPending {
         instruction_address: u16,
         original_sp: u16,
+        prefix: Option<M1Prefix>,
+        pair: Z80StackRegisterPair,
         original_hl: u16,
         low_byte: u8,
         high_byte: u8,
@@ -2133,6 +2155,8 @@ pub struct ExSpHlSnapshot {
     pub transaction_id: u64,
     pub instruction_address: u16,
     pub original_sp: u16,
+    pub prefix: Option<M1Prefix>,
+    pub pair: Z80StackRegisterPair,
     pub original_hl: u16,
     pub memory_word: u16,
     pub previous_flags: u8,
@@ -2842,6 +2866,8 @@ struct ExSpHlState {
     transaction_id: u64,
     instruction_address: u16,
     original_sp: u16,
+    prefix: Option<M1Prefix>,
+    pair: Z80StackRegisterPair,
     original_hl: u16,
     memory_word: u16,
     previous_flags: u8,
@@ -2855,6 +2881,8 @@ impl From<ExSpHlState> for ExSpHlSnapshot {
             transaction_id: value.transaction_id,
             instruction_address: value.instruction_address,
             original_sp: value.original_sp,
+            prefix: value.prefix,
+            pair: value.pair,
             original_hl: value.original_hl,
             memory_word: value.memory_word,
             previous_flags: value.previous_flags,
