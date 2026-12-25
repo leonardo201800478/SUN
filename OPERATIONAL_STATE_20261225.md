@@ -47,11 +47,11 @@
 - MERGED no SHA `4eb409e7270e154d952a13b17c53a740d1d4cc6d`.
 - Sincronizou OPERATIONAL_STATE, ROADMAP, PROJECT_INSTRUCTIONS, README do Z80 e matriz descritiva após os lotes #2113–#2117.
 - Checks aplicáveis da PR: targeted SMS regression, Rust quality/unit regression, R3 audit source, R4 bus probes, change-impact e documentation hygiene = SUCCESS. Jobs condicionais SKIPPED não foram contados como PASS.
-- O CI pós-merge no SHA acima foi disparado; seu estado deve ser consultado separadamente.
+- CI pós-merge run `51824672473`: SUCCESS no SHA exato `4eb409e7270e154d952a13b17c53a740d1d4cc6d`.
 
-## Candidato ED 70/71 — PR de produção subsequente
+## PR #2119 — ED 70/71 (OPEN; não integrada)
 
-- Escopo: ED 70 `IN (C)` e ED 71 `OUT (C),0`, ambos encodings não documentados.
+- PR #2119 aberta sobre base `4eb409e7270e154d952a13b17c53a740d1d4cc6d`; escopo: ED 70 `IN (C)` e ED 71 `OUT (C),0`, ambos encodings não documentados.
 - ED 70 lê a porta BC, descarta o byte e atualiza flags conforme o padrão IN; F3/F5, WZ=BC+1 e Q/previous-Q são OBSERVATIONS da V1.
 - ED 71 escreve zero na porta BC, preserva flags e atualiza WZ=BC+1 como OBSERVATION da V1.
 - Ambos usam dois M1 + ciclo I/O T1/T2/TW automático/T3, 12T nominais, WAIT suspensível e transação de barramento com commit exactly-once para escrita.
