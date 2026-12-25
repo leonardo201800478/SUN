@@ -48,8 +48,8 @@ use sun_device_contracts::{
     ProfileIdentity, SoftwareDeviceModelIdentity, TestEvidence,
 };
 use sun_z80_core::{
-    IoCyclePhase, M1Phase, MemoryReadPhase, MemoryWritePhase, Z80, Z80Action, Z80Error,
-    Z80ArchitecturalState, Z80Registers, Z80TStateInput,
+    IoCyclePhase, M1Phase, MemoryReadPhase, MemoryWritePhase, Z80, Z80Action,
+    Z80ArchitecturalState, Z80Error, Z80Registers, Z80TStateInput,
 };
 
 /// Identidade da CPU do fixture (owner/generation), idêntica à dos testes
