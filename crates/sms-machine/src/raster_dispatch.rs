@@ -520,7 +520,6 @@ impl SmsMachine {
     }
 }
 
-
 /// Result of advancing CPU/PSG to a raster boundary with caller-owned capture storage.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SmsVdpBoundaryCaptureRunOutcome {
@@ -642,7 +641,10 @@ impl SmsMachine {
         let plan = match cpu.stop_reason {
             SmsCpuRunStopReason::TemporalBoundary { at, plan }
             | SmsCpuRunStopReason::TemporalEndpoint { at, plan }
-                if at == boundary.at() => plan,
+                if at == boundary.at() =>
+            {
+                plan
+            }
             _ => {
                 return Ok(SmsVdpBoundaryCaptureRunOutcome::StoppedBeforeBoundary {
                     cpu,
