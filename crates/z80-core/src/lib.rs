@@ -5863,8 +5863,10 @@ impl Z80 {
                         m1_transaction_id,
                         refresh_after_m1,
                     } => {
-                        if read.address != original_sp
-                            || self.registers.pc != instruction_address.wrapping_add(1)
+                        if !stack_pair_prefix_valid(prefix, pair, pair.pop_opcode(), false)
+                            || read.address != original_sp
+                            || self.registers.pc
+                                != instruction_address.wrapping_add(if prefix.is_some() { 2 } else { 1 })
                             || self.registers.sp != original_sp
                             || read_stack_pair(&self.registers, &self.architectural_state, pair)
                                 != original_pair_value
@@ -5916,7 +5918,8 @@ impl Z80 {
                             pair.pop_opcode(),
                             false,
                         ) || read.address != original_sp.wrapping_add(1)
-                            || self.registers.pc != instruction_address.wrapping_add(1)
+                            || self.registers.pc
+                                != instruction_address.wrapping_add(if prefix.is_some() { 2 } else { 1 })
                             || self.registers.sp != original_sp.wrapping_add(1)
                             || read_stack_pair(&self.registers, &self.architectural_state, pair)
                                 != original_pair_value
@@ -7423,7 +7426,8 @@ impl Z80 {
                         ) || self.registers.sp != expected_address
                             || write.address != expected_address
                             || write.data != (pair_value >> 8) as u8
-                            || self.registers.pc != instruction_address.wrapping_add(1)
+                            || self.registers.pc
+                                != instruction_address.wrapping_add(if prefix.is_some() { 2 } else { 1 })
                             || read_stack_pair(&self.registers, &self.architectural_state, pair)
                                 != pair_value
                             || self.architectural_state.f != previous_flags
@@ -7476,7 +7480,8 @@ impl Z80 {
                         ) || self.registers.sp != expected_address
                             || write.address != expected_address
                             || write.data != pair_value as u8
-                            || self.registers.pc != instruction_address.wrapping_add(1)
+                            || self.registers.pc
+                                != instruction_address.wrapping_add(if prefix.is_some() { 2 } else { 1 })
                             || read_stack_pair(&self.registers, &self.architectural_state, pair)
                                 != pair_value
                             || self.architectural_state.f != previous_flags
@@ -7978,7 +7983,10 @@ impl Z80 {
             if state.transaction_id.checked_add(2) != Some(self.next_transaction_id)
                 || write_transaction_id.checked_add(1) != Some(self.next_transaction_id)
                 || !stack_pair_prefix_valid(state.prefix, state.pair, state.opcode, true)
-                || self.registers.pc != state.instruction_address.wrapping_add(1)
+                || self.registers.pc
+                    != state
+                        .instruction_address
+                        .wrapping_add(if state.prefix.is_some() { 2 } else { 1 })
                 || self.registers.sp != state.original_sp
                 || read_stack_pair(&self.registers, &self.architectural_state, state.pair)
                     != state.pair_value
@@ -10007,7 +10015,10 @@ impl Z80 {
             Z80ExecutionSnapshot::PushPreWrite(state) => {
                 if state.transaction_id.checked_add(2) != Some(snapshot.next_transaction_id)
                     || !stack_pair_prefix_valid(state.prefix, state.pair, state.opcode, true)
-                    || snapshot.registers.pc != state.instruction_address.wrapping_add(1)
+                    || snapshot.registers.pc
+                        != state
+                            .instruction_address
+                            .wrapping_add(if state.prefix.is_some() { 2 } else { 1 })
                     || snapshot.registers.sp != state.original_sp
                     || read_stack_pair(
                         &snapshot.registers,
