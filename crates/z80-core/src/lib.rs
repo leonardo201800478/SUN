@@ -6413,6 +6413,7 @@ fn memory_read_pins(read: MemoryReadState) -> MemoryReadPins {
                 MemoryReadPurpose::IncDecIndirectHl { .. }
                     | MemoryReadPurpose::CallAddressHigh { .. }
                     | MemoryReadPurpose::ExSpHlHigh { .. }
+                    | MemoryReadPurpose::CbBit { .. }
             ),
         ),
         MemoryReadPhase::T4 => (true, true, false, false, true),
