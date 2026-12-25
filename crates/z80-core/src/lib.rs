@@ -3190,6 +3190,17 @@ impl Z80 {
                 }
 
                 if matches!(m1.prefix, M1Prefix::IndexIx | M1Prefix::IndexIy) {
+                    // DD/FD is ignored before HALT; the terminal 0x76 still
+                    // enters the architectural HALT state and expires EI delay.
+                    if opcode == 0x76 {
+                        self.registers.pc = next_pc;
+                        self.registers.r = m1.refresh_after_m1;
+                        self.architectural_state.halted = true;
+                        self.architectural_state.ei_delay = false;
+                        self.execution = Execution::InstructionBoundary { opcode };
+                        return Ok(());
+                    }
+
                     if matches!(opcode, 0xDD | 0xFD | 0xED) {
                         let next_m1_transaction_id = m1.operand_transaction_id;
                         let operand_transaction_id = self.next_transaction_id;
