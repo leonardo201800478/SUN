@@ -5601,7 +5601,7 @@ fn ed_retn_aliases_restore_iff1_from_iff2_and_pop_stack_in_fourteen_tstates() {
                 },
             );
             let mut elapsed_tstates = 0;
-    
+
             let prefix_id = cpu.begin_instruction().unwrap();
             cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
             cpu.complete_m1_tstate(wait(prefix_id, 0, WaitBoundary::T2Falling, false))
@@ -5609,7 +5609,7 @@ fn ed_retn_aliases_restore_iff1_from_iff2_and_pop_stack_in_fourteen_tstates() {
             cpu.complete_m1_tstate(opcode(prefix_id, 0xED)).unwrap();
             cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
             elapsed_tstates += 4;
-    
+
             let subopcode_id = match cpu.next_action().unwrap() {
                 Z80Action::M1(pins) => pins.transaction_id,
                 other => panic!("expected ED subopcode M1, got {other:?}"),
@@ -5621,7 +5621,7 @@ fn ed_retn_aliases_restore_iff1_from_iff2_and_pop_stack_in_fourteen_tstates() {
             cpu.complete_m1_tstate(opcode(subopcode_id, subopcode)).unwrap();
             cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
             elapsed_tstates += 4;
-    
+
             let low_id = match cpu.next_action().unwrap() {
                 Z80Action::MemoryRead(pins) => {
                     assert_eq!(pins.address, 0xCFFE);
@@ -5635,7 +5635,7 @@ fn ed_retn_aliases_restore_iff1_from_iff2_and_pop_stack_in_fourteen_tstates() {
             complete_memory_read_cycle(&mut cpu, low_id, 0x03);
             elapsed_tstates += 3;
             assert_eq!(cpu.registers().sp, 0xCFFF);
-    
+
             let high_id = match cpu.next_action().unwrap() {
                 Z80Action::MemoryRead(pins) => {
                     assert_eq!(pins.address, 0xCFFF);
@@ -5651,7 +5651,7 @@ fn ed_retn_aliases_restore_iff1_from_iff2_and_pop_stack_in_fourteen_tstates() {
             cpu = Z80::restore(high_snapshot).unwrap();
             complete_memory_read_cycle(&mut cpu, high_id, 0x40);
             elapsed_tstates += 3;
-    
+
             assert_eq!(elapsed_tstates, 14);
             assert_eq!(cpu.registers().pc, 0x4003);
             assert_eq!(cpu.registers().sp, 0xD000);
@@ -5705,7 +5705,7 @@ fn ed_reti_aliases_restore_iff1_from_iff2_in_fourteen_tstates() {
                 },
             );
             let mut elapsed_tstates = 0;
-    
+
             let prefix_id = cpu.begin_instruction().unwrap();
             cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
             cpu.complete_m1_tstate(wait(prefix_id, 0, WaitBoundary::T2Falling, false))
@@ -5713,7 +5713,7 @@ fn ed_reti_aliases_restore_iff1_from_iff2_in_fourteen_tstates() {
             cpu.complete_m1_tstate(opcode(prefix_id, 0xED)).unwrap();
             cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
             elapsed_tstates += 4;
-    
+
             let subopcode_id = match cpu.next_action().unwrap() {
                 Z80Action::M1(pins) => pins.transaction_id,
                 other => panic!("expected ED subopcode M1, got {other:?}"),
@@ -5725,7 +5725,7 @@ fn ed_reti_aliases_restore_iff1_from_iff2_in_fourteen_tstates() {
             cpu.complete_m1_tstate(opcode(subopcode_id, subopcode)).unwrap();
             cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
             elapsed_tstates += 4;
-    
+
             let low_id = match cpu.next_action().unwrap() {
                 Z80Action::MemoryRead(pins) => {
                     assert_eq!(pins.address, 0xCFFE);
@@ -5739,7 +5739,7 @@ fn ed_reti_aliases_restore_iff1_from_iff2_in_fourteen_tstates() {
             complete_memory_read_cycle(&mut cpu, low_id, 0x03);
             elapsed_tstates += 3;
             assert_eq!(cpu.registers().sp, 0xCFFF);
-    
+
             let high_id = match cpu.next_action().unwrap() {
                 Z80Action::MemoryRead(pins) => {
                     assert_eq!(pins.address, 0xCFFF);
@@ -5755,7 +5755,7 @@ fn ed_reti_aliases_restore_iff1_from_iff2_in_fourteen_tstates() {
             cpu = Z80::restore(high_snapshot).unwrap();
             complete_memory_read_cycle(&mut cpu, high_id, 0x40);
             elapsed_tstates += 3;
-    
+
             assert_eq!(elapsed_tstates, 14);
             assert_eq!(cpu.registers().pc, 0x4003);
             assert_eq!(cpu.registers().sp, 0xD000);
