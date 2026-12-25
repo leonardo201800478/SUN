@@ -1860,6 +1860,7 @@ impl Z80 {
             | Execution::IoRead(_)
             | Execution::IoWrite(_)
             | Execution::InternalTState(_)
+            | Execution::EdLoadSpecialRegister(_)
             | Execution::RelativeJump(_)
             | Execution::DjnzPreRead(_)
             | Execution::PushPreWrite(_)
@@ -1926,6 +1927,10 @@ impl Z80 {
             Execution::IoRead(read) => Ok(Z80Action::IoRead(io_read_pins(read))),
             Execution::IoWrite(write) => Ok(Z80Action::IoWrite(io_write_pins(write))),
             Execution::InternalTState(state) => Ok(Z80Action::InternalTState {
+                opcode: state.opcode,
+                phase: state.phase,
+            }),
+            Execution::EdLoadSpecialRegister(state) => Ok(Z80Action::InternalTState {
                 opcode: state.opcode,
                 phase: state.phase,
             }),
