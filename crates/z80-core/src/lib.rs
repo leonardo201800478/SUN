@@ -2318,6 +2318,27 @@ impl Z80 {
                         });
                         return Ok(());
                     }
+                    if let Some((pair, direction)) = ed_absolute_pair_transfer(opcode) {
+                        let transfer = EdAbsolutePairTransfer {
+                            instruction_address: m1.address.wrapping_sub(1),
+                            opcode,
+                            pair,
+                            direction,
+                            pair_value: read_register_pair(&self.registers, pair),
+                            previous_flags: self.architectural_state.f,
+                            second_m1_transaction_id: m1.transaction_id,
+                            refresh_after_m1: m1.refresh_after_m1,
+                        };
+                        self.registers.pc = next_pc;
+                        self.registers.r = m1.refresh_after_m1;
+                        self.execution = Execution::MemoryRead(MemoryReadState {
+                            transaction_id: m1.operand_transaction_id,
+                            address: next_pc,
+                            phase: MemoryReadPhase::T1,
+                            purpose: MemoryReadPurpose::EdAbsolutePairAddressLow(transfer),
+                        });
+                        return Ok(());
+                    }
                     self.registers.pc = next_pc;
                     self.registers.r = m1.refresh_after_m1;
                     self.execution = Execution::Fault {
