@@ -9432,3 +9432,427 @@ fn ed_block_transfer_snapshots_reject_mutated_read_write_and_internal_state() {
     invalid_repeat.execution = super::Z80ExecutionSnapshot::EdBlockTransferInternal(repeat);
     assert_eq!(Z80::restore(invalid_repeat), Err(Z80Error::InvalidSnapshot));
 }
+
+#[derive(Debug, Clone, Copy)]
+struct EdBlockCompareTestCase {
+    opcode_byte: u8,
+    hl: u16,
+    bc: u16,
+    accumulator: u8,
+    flags: u8,
+    previous_wz: Option<u16>,
+    previous_q: Option<u8>,
+    value: u8,
+    expected_flags: u8,
+    expected_repeat: bool,
+    expected_wz: Option<u16>,
+}
+
+fn run_ed_block_compare(
+    case: EdBlockCompareTestCase,
+    wait_cycles: u8,
+    restore_each_tstate: bool,
+) -> (Z80, u32) {
+    let EdBlockCompareTestCase {
+        opcode_byte,
+        hl,
+        bc,
+        accumulator,
+        flags,
+        previous_wz,
+        previous_q,
+        value,
+        expected_flags,
+        expected_repeat,
+        expected_wz,
+    } = case;
+    let registers = Z80Registers {
+        pc: 0x4000,
+        r: 0xFE,
+        a: accumulator,
+        hl,
+        bc,
+        ..Z80Registers::default()
+    };
+    let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+    architectural_state.f = flags;
+    architectural_state.wz = previous_wz;
+    architectural_state.q = previous_q;
+    architectural_state.q_previous = Some(0xA5);
+    let mut cpu = Z80::new_with_architectural_state(registers, architectural_state);
+
+    let second_m1_id = complete_ed_pair_prefix(&mut cpu, opcode_byte, restore_each_tstate);
+    assert_eq!(cpu.architectural_state().q, Some(0));
+    assert_eq!(cpu.architectural_state().q_previous, previous_q);
+
+    let mut elapsed_tstates = 8_u32;
+    elapsed_tstates += complete_ed_pair_memory_read(
+        &mut cpu,
+        second_m1_id + 1,
+        hl,
+        value,
+        wait_cycles,
+        restore_each_tstate,
+    );
+    assert_eq!(cpu.registers().hl, hl);
+    assert_eq!(cpu.registers().bc, bc);
+    assert_eq!(cpu.registers().a, accumulator);
+    assert_eq!(cpu.architectural_state().f, flags);
+    assert_eq!(cpu.architectural_state().q, Some(0));
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InternalTState {
+            opcode: opcode_byte,
+            phase: InternalTStatePhase::T12,
+        }
+    );
+
+    for (remaining, phase) in [
+        (5, InternalTStatePhase::T12),
+        (4, InternalTStatePhase::T13),
+        (3, InternalTStatePhase::T14),
+        (2, InternalTStatePhase::T15),
+        (1, InternalTStatePhase::T16),
+    ] {
+        assert_eq!(
+            cpu.next_action().unwrap(),
+            Z80Action::InternalTState {
+                opcode: opcode_byte,
+                phase,
+            }
+        );
+        assert_eq!(
+            super::ed_block_compare_phase(
+                super::EdBlockCompareInternalStage::CompareTail,
+                remaining,
+            ),
+            Some(phase)
+        );
+        cpu.complete_internal_tstate(Z80TStateInput::default())
+            .unwrap();
+        elapsed_tstates += 1;
+        maybe_restore_ed_pair_cpu(&mut cpu, restore_each_tstate);
+        if remaining > 1 {
+            assert_eq!(cpu.registers().hl, hl);
+            assert_eq!(cpu.registers().bc, bc);
+            assert_eq!(cpu.registers().a, accumulator);
+            assert_eq!(cpu.architectural_state().f, flags);
+            assert_eq!(cpu.architectural_state().q, Some(0));
+        }
+    }
+
+    let direction = if matches!(opcode_byte, 0xA9 | 0xB9) {
+        -1_i16
+    } else {
+        1_i16
+    };
+    let next_hl = hl.wrapping_add_signed(direction);
+    let next_bc = bc.wrapping_sub(1);
+    assert_eq!(cpu.registers().hl, next_hl);
+    assert_eq!(cpu.registers().bc, next_bc);
+    assert_eq!(cpu.registers().a, accumulator);
+    assert_eq!(cpu.architectural_state().f, expected_flags);
+    assert_eq!(cpu.architectural_state().q, Some(expected_flags));
+    assert_eq!(cpu.architectural_state().q_previous, previous_q);
+    assert_eq!(cpu.architectural_state().wz, expected_wz);
+    assert_eq!(
+        cpu.registers().pc,
+        if expected_repeat { 0x4000 } else { 0x4002 }
+    );
+
+    if expected_repeat {
+        for (remaining, phase) in [
+            (5, InternalTStatePhase::T17),
+            (4, InternalTStatePhase::T18),
+            (3, InternalTStatePhase::T19),
+            (2, InternalTStatePhase::T20),
+            (1, InternalTStatePhase::T21),
+        ] {
+            assert_eq!(
+                cpu.next_action().unwrap(),
+                Z80Action::InternalTState {
+                    opcode: opcode_byte,
+                    phase,
+                }
+            );
+            assert_eq!(
+                super::ed_block_compare_phase(
+                    super::EdBlockCompareInternalStage::RepeatInternal,
+                    remaining,
+                ),
+                Some(phase)
+            );
+            cpu.complete_internal_tstate(Z80TStateInput::default())
+                .unwrap();
+            elapsed_tstates += 1;
+            maybe_restore_ed_pair_cpu(&mut cpu, restore_each_tstate);
+        }
+    }
+
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InstructionBoundary {
+            opcode: opcode_byte
+        }
+    );
+    assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
+    let snapshot = cpu.snapshot();
+    assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
+    (cpu, elapsed_tstates)
+}
+
+#[test]
+fn ed_block_compare_all_four_forms_match_v1_flags_wz_and_timing() {
+    let cases = [
+        // CPI equality terminates with BC=0 and preserves carry.
+        EdBlockCompareTestCase {
+            opcode_byte: 0xA1,
+            hl: 0xFFFF,
+            bc: 0x0001,
+            accumulator: 0x3B,
+            flags: 0x01,
+            previous_wz: Some(0xFFFF),
+            previous_q: Some(0x12),
+            value: 0x3B,
+            expected_flags: 0x43,
+            expected_repeat: false,
+            expected_wz: Some(0x0000),
+        },
+        // CPD exercises half-borrow, adjusted X/Y, and WZ decrement wrap.
+        EdBlockCompareTestCase {
+            opcode_byte: 0xA9,
+            hl: 0x0000,
+            bc: 0x0002,
+            accumulator: 0x10,
+            flags: 0x01,
+            previous_wz: Some(0x0000),
+            previous_q: Some(0x34),
+            value: 0x01,
+            expected_flags: 0x3F,
+            expected_repeat: false,
+            expected_wz: Some(0xFFFF),
+        },
+        // CPIR repeats on mismatch while decremented BC remains non-zero.
+        EdBlockCompareTestCase {
+            opcode_byte: 0xB1,
+            hl: 0xC100,
+            bc: 0x0002,
+            accumulator: 0x50,
+            flags: 0x01,
+            previous_wz: Some(0x1234),
+            previous_q: Some(0x56),
+            value: 0x10,
+            expected_flags: 0x07,
+            expected_repeat: true,
+            expected_wz: Some(0x4001),
+        },
+        // CPDR terminates on equality even when decremented BC is non-zero.
+        EdBlockCompareTestCase {
+            opcode_byte: 0xB9,
+            hl: 0xC101,
+            bc: 0x0002,
+            accumulator: 0x50,
+            flags: 0x01,
+            previous_wz: Some(0x1234),
+            previous_q: Some(0x78),
+            value: 0x50,
+            expected_flags: 0x47,
+            expected_repeat: false,
+            expected_wz: Some(0x1233),
+        },
+        // BC=0 wraps to FFFF; CPIR still repeats when the comparison mismatches.
+        EdBlockCompareTestCase {
+            opcode_byte: 0xB1,
+            hl: 0xFFFF,
+            bc: 0x0000,
+            accumulator: 0x00,
+            flags: 0x00,
+            previous_wz: Some(0xAAAA),
+            previous_q: Some(0x9A),
+            value: 0x01,
+            expected_flags: 0x96,
+            expected_repeat: true,
+            expected_wz: Some(0x4001),
+        },
+        // BC=0 wraps to FFFF, but CPDR still stops immediately on equality.
+        EdBlockCompareTestCase {
+            opcode_byte: 0xB9,
+            hl: 0x0000,
+            bc: 0x0000,
+            accumulator: 0x22,
+            flags: 0x01,
+            previous_wz: Some(0x0000),
+            previous_q: Some(0xBC),
+            value: 0x22,
+            expected_flags: 0x47,
+            expected_repeat: false,
+            expected_wz: Some(0xFFFF),
+        },
+        // CPIR with BC=1 and mismatch terminates because the decremented count is zero.
+        EdBlockCompareTestCase {
+            opcode_byte: 0xB1,
+            hl: 0x7FFF,
+            bc: 0x0001,
+            accumulator: 0x55,
+            flags: 0x00,
+            previous_wz: Some(0x8000),
+            previous_q: Some(0xDE),
+            value: 0xAA,
+            expected_flags: 0xBA,
+            expected_repeat: false,
+            expected_wz: Some(0x8001),
+        },
+        // CPDR repeats on mismatch and decrements HL with wraparound.
+        EdBlockCompareTestCase {
+            opcode_byte: 0xB9,
+            hl: 0x0000,
+            bc: 0x0002,
+            accumulator: 0x80,
+            flags: 0x01,
+            previous_wz: Some(0x0000),
+            previous_q: Some(0xEF),
+            value: 0x01,
+            expected_flags: 0x17,
+            expected_repeat: true,
+            expected_wz: Some(0x4001),
+        },
+    ];
+
+    for case in cases {
+        let expected_elapsed = if case.expected_repeat { 21 } else { 16 };
+        let (cpu, elapsed) = run_ed_block_compare(case, 0, true);
+        assert_eq!(elapsed, expected_elapsed);
+        assert_eq!(cpu.architectural_state().f, case.expected_flags);
+        assert_eq!(cpu.architectural_state().q, Some(case.expected_flags));
+        assert_eq!(
+            cpu.registers().pc,
+            if case.expected_repeat { 0x4000 } else { 0x4002 }
+        );
+    }
+}
+
+#[test]
+fn ed_block_compare_wait_snapshot_restore_and_partitioning_are_invariant() {
+    for opcode_byte in [0xA1_u8, 0xA9, 0xB1, 0xB9] {
+        for bc in [0x0000_u16, 0x0001, 0x0002] {
+            let hl = if matches!(opcode_byte, 0xA9 | 0xB9) {
+                0x0000
+            } else {
+                0xFFFF
+            };
+            let case = EdBlockCompareTestCase {
+                opcode_byte,
+                hl,
+                bc,
+                accumulator: 0x5A,
+                flags: 0xD3,
+                previous_wz: Some(0x9876),
+                previous_q: Some(0x34),
+                value: 0xC7,
+                expected_flags: 0,
+                expected_repeat: false,
+                expected_wz: None,
+            };
+            let (next_hl, next_bc, result_flags, repeat, result_wz) =
+                super::ed_block_compare_result(super::EdBlockCompareOperands {
+                    opcode: opcode_byte,
+                    instruction_address: 0x4000,
+                    original_hl: hl,
+                    original_bc: bc,
+                    accumulator: case.accumulator,
+                    value: case.value,
+                    previous_flags: case.flags,
+                    previous_wz: case.previous_wz,
+                })
+                .unwrap();
+            let case = EdBlockCompareTestCase {
+                expected_flags: result_flags,
+                expected_repeat: repeat,
+                expected_wz: result_wz,
+                ..case
+            };
+            let continuous = run_ed_block_compare(case, 1, false);
+            let partitioned = run_ed_block_compare(case, 1, true);
+            assert_eq!(continuous.0.registers().hl, next_hl);
+            assert_eq!(continuous.0.registers().bc, next_bc);
+            assert_eq!(continuous.1, if repeat { 22 } else { 17 });
+            assert_eq!(continuous.0.snapshot(), partitioned.0.snapshot());
+            assert_eq!(continuous.1, partitioned.1);
+        }
+    }
+}
+
+#[test]
+fn ed_block_compare_snapshots_reject_mutated_read_and_internal_state() {
+    let registers = Z80Registers {
+        pc: 0x4000,
+        r: 0x80,
+        a: 0x50,
+        hl: 0xFFFF,
+        bc: 0x0002,
+        ..Z80Registers::default()
+    };
+    let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+    architectural_state.f = 0xA5;
+    architectural_state.wz = Some(0x1234);
+    architectural_state.q = Some(0x56);
+    let mut cpu = Z80::new_with_architectural_state(registers, architectural_state);
+    let second_m1_id = complete_ed_pair_prefix(&mut cpu, 0xB1, false);
+
+    let valid_read = cpu.snapshot();
+    assert_eq!(Z80::restore(valid_read).unwrap().snapshot(), valid_read);
+    let mut invalid_read = valid_read;
+    let super::Z80ExecutionSnapshot::MemoryRead(mut read) = invalid_read.execution else {
+        panic!("expected ED block-compare memory read");
+    };
+    let super::MemoryReadPurpose::EdBlockCompare { original_bc, .. } = read.purpose else {
+        panic!("expected ED block-compare read purpose");
+    };
+    read.purpose = super::MemoryReadPurpose::EdBlockCompare {
+        instruction_address: 0x4000,
+        opcode: 0xB1,
+        original_hl: 0xFFFF,
+        original_bc: original_bc.wrapping_add(1),
+        original_a: 0x50,
+        previous_flags: 0xA5,
+        previous_q: Some(0x56),
+        previous_wz: Some(0x1234),
+        second_m1_transaction_id: second_m1_id,
+        refresh_after_m1: 0x82,
+    };
+    invalid_read.execution = super::Z80ExecutionSnapshot::MemoryRead(read);
+    assert_eq!(Z80::restore(invalid_read), Err(Z80Error::InvalidSnapshot));
+
+    complete_ed_pair_memory_read(&mut cpu, second_m1_id + 1, 0xFFFF, 0x10, 0, false);
+    let valid_internal = cpu.snapshot();
+    assert_eq!(
+        Z80::restore(valid_internal).unwrap().snapshot(),
+        valid_internal
+    );
+    let mut invalid_internal = valid_internal;
+    let super::Z80ExecutionSnapshot::EdBlockCompareInternal(mut internal) =
+        invalid_internal.execution
+    else {
+        panic!("expected ED block-compare internal continuation");
+    };
+    internal.next_bc ^= 1;
+    invalid_internal.execution = super::Z80ExecutionSnapshot::EdBlockCompareInternal(internal);
+    assert_eq!(
+        Z80::restore(invalid_internal),
+        Err(Z80Error::InvalidSnapshot)
+    );
+
+    for _ in 0..5 {
+        cpu.complete_internal_tstate(Z80TStateInput::default())
+            .unwrap();
+    }
+    let valid_repeat = cpu.snapshot();
+    let super::Z80ExecutionSnapshot::EdBlockCompareInternal(mut repeat) = valid_repeat.execution
+    else {
+        panic!("expected ED block-compare repeat continuation");
+    };
+    repeat.remaining_tstates = 0;
+    let mut invalid_repeat = valid_repeat;
+    invalid_repeat.execution = super::Z80ExecutionSnapshot::EdBlockCompareInternal(repeat);
+    assert_eq!(Z80::restore(invalid_repeat), Err(Z80Error::InvalidSnapshot));
+}

@@ -6,6 +6,7 @@
 //! The deterministic defaults are synthetic fixture values, not a claim about
 //! physical Z80 or SMS power-on/reset contents.
 
+/// Version 30 adds resumable ED CPI/CPD/CPIR/CPDR compare and repeat snapshots.
 /// Version 29 adds resumable ED LDI/LDD/LDIR/LDDR transfer, write-tail and repeat snapshots.
 /// Version 28 records the V1-observed RRD/RLD Q and previous-Q transition.
 /// Version 27 adds resumable ED RRD/RLD memory and internal-tail snapshots.
@@ -21,8 +22,8 @@
 /// Version 17 added prefix-aware resumable RETN stack-read snapshots.
 /// Version 16 added resumable LD SP,HL internal-T-state snapshots.
 /// Version 15 added prefix provenance to completed ED/CB boundaries.
-/// Versions 1 through 28 are rejected; no migration is defined.
-pub const Z80_SNAPSHOT_VERSION: u16 = 29;
+/// Versions 1 through 29 are rejected; no migration is defined.
+pub const Z80_SNAPSHOT_VERSION: u16 = 30;
 
 /// The three documented Z80 interrupt modes.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -66,7 +67,7 @@ pub struct Z80InterruptLines {
 /// alternate AF'/BC'/DE'/HL' bank, IX/IY, IFF1/IFF2, interrupt mode, HALT,
 /// EI inhibition and the sampled INT/NMI input state. WZ/MEMPTR and Q are
 /// represented as optional state carriers: None means UNKNOWN. RRD/RLD and the
-/// ED block-transfer family have bounded V1-observed WZ/Q transitions; other
+/// ED block-transfer/compare families have bounded V1-observed WZ/Q transitions; other
 /// instruction families remain unresolved and must not inherit those semantics
 /// by analogy.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -94,11 +95,11 @@ pub struct Z80ArchitecturalState {
     pub interrupt_lines: Z80InterruptLines,
     /// Optional WZ/MEMPTR latch. None means UNKNOWN, not zero.
     pub wz: Option<u16>,
-    /// Optional Q flag-update latch. RRD/RLD and ED block transfers set it to
-    /// the resulting F byte as a V1 observation. None means UNKNOWN, not zero.
+    /// Optional Q flag-update latch. RRD/RLD and ED block transfer/compare
+    /// instructions set it to the resulting F byte as a V1 observation. None means UNKNOWN, not zero.
     pub q: Option<u8>,
-    /// Optional previous-Q context. RRD/RLD and ED block transfers copy the
-    /// incoming Q value here at the ED-opcode admission boundary. None means UNKNOWN, not zero.
+    /// Optional previous-Q context. RRD/RLD and ED block transfer/compare
+    /// instructions copy the incoming Q value here at the ED-opcode admission boundary. None means UNKNOWN, not zero.
     pub q_previous: Option<u8>,
 }
 
