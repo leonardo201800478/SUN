@@ -7753,6 +7753,162 @@ fn run_ed_in_c(opcode_byte: u8, input: u8, initial_flags: u8, extend_wait: bool)
     (cpu, cycles)
 }
 
+fn begin_ed_out_c_zero(initial_flags: u8) -> (Z80, u64, u16) {
+    let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+    architectural_state.f = initial_flags;
+    architectural_state.q = Some(0x44);
+    architectural_state.q_previous = Some(0x22);
+    architectural_state.wz = Some(0x1234);
+    let mut cpu = Z80::new_with_identity_and_architectural_state(
+        Z80Registers {
+            pc: 0x5200,
+            a: 0xA5,
+            bc: 0x7E7F,
+            de: 0x1234,
+            hl: 0x5678,
+            ..Z80Registers::default()
+        },
+        architectural_state,
+        1,
+        1,
+    );
+    let prefix_id = cpu.begin_instruction().unwrap();
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    cpu.complete_m1_tstate(io_wait(prefix_id, 0, WaitBoundary::T2Falling, false))
+        .unwrap();
+    cpu.complete_m1_tstate(opcode_io(prefix_id, 0xED)).unwrap();
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+    let second_m1_id = prefix_id + 1;
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    cpu.complete_m1_tstate(io_wait(second_m1_id, 0, WaitBoundary::T2Falling, false))
+        .unwrap();
+    cpu.complete_m1_tstate(opcode_io(second_m1_id, 0x71)).unwrap();
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+    let Z80Action::IoWrite(io_t1) = cpu.next_action().unwrap() else {
+        panic!("ED 71 must start an I/O write");
+    };
+    assert_eq!(io_t1.phase, IoCyclePhase::T1);
+    assert_eq!(io_t1.port_address, 0x7E7F);
+    assert_eq!(io_t1.data, 0);
+    (cpu, io_t1.transaction_id, io_t1.port_address)
+}
+
+fn run_ed_out_c_zero(extend_wait: bool) -> (Z80, u32) {
+    let (mut cpu, io_id, port) = begin_ed_out_c_zero(0xD7);
+    let mut cycles = 8_u32;
+    cpu = Z80::restore(cpu.snapshot()).unwrap();
+    cpu.complete_io_write_tstate(Z80TStateInput::default()).unwrap();
+    cycles += 1;
+    cpu = Z80::restore(cpu.snapshot()).unwrap();
+    cpu.complete_io_write_tstate(io_write_wait_for(io_id, port, 0, 0, extend_wait))
+        .unwrap();
+    cycles += 1;
+    cpu = Z80::restore(cpu.snapshot()).unwrap();
+    cpu.complete_io_write_tstate(io_write_wait_for(io_id, port, 0, 1, extend_wait))
+        .unwrap();
+    cycles += 1;
+    cpu = Z80::restore(cpu.snapshot()).unwrap();
+    if extend_wait {
+        cpu.complete_io_write_tstate(io_write_wait_for(io_id, port, 0, 2, false))
+            .unwrap();
+        cycles += 1;
+        cpu = Z80::restore(cpu.snapshot()).unwrap();
+    }
+    assert!(matches!(
+        cpu.next_action().unwrap(),
+        Z80Action::IoWrite(action) if action.phase == IoCyclePhase::T3 && action.data == 0
+    ));
+    cpu.complete_io_write_tstate(io_write_commit_for(io_id, port, 0, io_id + 1))
+        .unwrap();
+    cycles += 1;
+    (cpu, cycles)
+}
+
+#[test]
+fn ed_in_c_discard_alias_covers_all_input_values_without_register_write() {
+    for input in u8::MIN..=u8::MAX {
+        for carry in [0_u8, 0x01] {
+            let initial_flags = 0xB6 | carry;
+            let (cpu, cycles) = run_ed_in_c(0x70, input, initial_flags, false);
+            assert_eq!(cycles, 12, "ED 70 input={input:02X}");
+            assert_eq!(cpu.registers().a, 0xA5);
+            assert_eq!(cpu.registers().bc, 0xA5BE);
+            assert_eq!(cpu.registers().de, 0x1234);
+            assert_eq!(cpu.registers().hl, 0x5678);
+            assert_eq!(cpu.registers().pc, 0x4202);
+            assert_eq!(cpu.registers().r, 2);
+            let mut expected_flags = carry | (input & 0xA8);
+            if input == 0 {
+                expected_flags |= 0x40;
+            }
+            if super::cb_parity_even(input) {
+                expected_flags |= 0x04;
+            }
+            assert_eq!(cpu.architectural_state().f, expected_flags);
+            assert_eq!(cpu.architectural_state().q, Some(expected_flags));
+            assert_eq!(cpu.architectural_state().q_previous, None);
+            assert_eq!(cpu.architectural_state().wz, Some(0xA5BF));
+            assert_eq!(
+                cpu.next_action().unwrap(),
+                Z80Action::InstructionBoundary { opcode: 0x70 }
+            );
+        }
+    }
+}
+
+#[test]
+fn ed_in_c_discard_alias_wait_and_snapshot_resume_preserve_context() {
+    let (cpu, cycles) = run_ed_in_c(0x70, 0xA5, 0xD3, true);
+    assert_eq!(cycles, 13);
+    assert_eq!(cpu.registers().bc, 0xA5BE);
+    assert_eq!(cpu.architectural_state().f, 0xA5 | 0x01 | 0x04);
+    assert_eq!(cpu.architectural_state().wz, Some(0xA5BF));
+}
+
+#[test]
+fn ed_out_c_zero_alias_commits_zero_and_preserves_flags_with_wait() {
+    let (cpu, cycles) = run_ed_out_c_zero(true);
+    assert_eq!(cycles, 13);
+    assert_eq!(cpu.registers().bc, 0x7E7F);
+    assert_eq!(cpu.registers().pc, 0x5202);
+    assert_eq!(cpu.registers().r, 2);
+    assert_eq!(cpu.architectural_state().f, 0xD7);
+    assert_eq!(cpu.architectural_state().q, Some(0x44));
+    assert_eq!(cpu.architectural_state().q_previous, Some(0x22));
+    assert_eq!(cpu.architectural_state().wz, Some(0x7E80));
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InstructionBoundary { opcode: 0x71 }
+    );
+}
+
+#[test]
+fn ed_out_c_zero_snapshot_rejects_nonzero_data_and_wrong_port() {
+    let (cpu, _, _) = begin_ed_out_c_zero(0xD7);
+    let valid = cpu.snapshot();
+    assert_eq!(Z80::restore(valid).unwrap().snapshot(), valid);
+
+    let mut wrong_data = valid;
+    if let Z80ExecutionSnapshot::IoWrite(mut state) = wrong_data.execution {
+        state.data = 1;
+        wrong_data.execution = Z80ExecutionSnapshot::IoWrite(state);
+    } else {
+        panic!("expected pending ED 71 I/O write");
+    }
+    assert_eq!(Z80::restore(wrong_data), Err(Z80Error::InvalidSnapshot));
+
+    let mut wrong_port = valid;
+    if let Z80ExecutionSnapshot::IoWrite(mut state) = wrong_port.execution {
+        state.port_address ^= 0x0100;
+        wrong_port.execution = Z80ExecutionSnapshot::IoWrite(state);
+    } else {
+        panic!("expected pending ED 71 I/O write");
+    }
+    assert_eq!(Z80::restore(wrong_port), Err(Z80Error::InvalidSnapshot));
+}
+
 #[test]
 fn ed_in_r_c_covers_all_seven_register_encodings_and_all_input_bytes() {
     let encodings = [
