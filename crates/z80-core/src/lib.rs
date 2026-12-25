@@ -3544,6 +3544,8 @@ impl Z80 {
                             instruction_address: m1.address,
                             opcode,
                             register_pair,
+                            index_target: None,
+                            source_is_index: false,
                             original_value: original_hl,
                             source_value: Some(source_value),
                             result,
