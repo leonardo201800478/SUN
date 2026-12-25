@@ -334,13 +334,18 @@ where
         F: FnMut(Z80Action) -> Option<WaitSampleInput>,
     {
         if self.stopped {
-            return Err(SmsAudioSessionFrameError::Audio(SmsAudioSessionError::Stopped));
+            return Err(SmsAudioSessionFrameError::Audio(
+                SmsAudioSessionError::Stopped,
+            ));
         }
 
         if self.pending_frame.is_some() {
             self.finish_pending_frame_audio()
                 .map_err(SmsAudioSessionFrameError::Audio)?;
-            let frame = self.pending_frame.take().expect("completed frame is retained");
+            let frame = self
+                .pending_frame
+                .take()
+                .expect("completed frame is retained");
             return Ok(SmsAudioSessionFrameOutcome::FrameComplete {
                 frame,
                 audio: self.counters,
@@ -394,7 +399,10 @@ where
                 }
                 self.finish_pending_frame_audio()
                     .map_err(SmsAudioSessionFrameError::Audio)?;
-                let frame = self.pending_frame.take().expect("completed frame is retained");
+                let frame = self
+                    .pending_frame
+                    .take()
+                    .expect("completed frame is retained");
                 Ok(SmsAudioSessionFrameOutcome::FrameComplete {
                     frame,
                     audio: self.counters,
@@ -415,10 +423,10 @@ where
         }
 
         while self.frame_audio_offset < self.frame_capture.len() {
-            let count = (self.frame_capture.len() - self.frame_audio_offset)
-                .min(self.capture.len());
-            let source = &self.frame_capture
-                [self.frame_audio_offset..self.frame_audio_offset + count];
+            let count =
+                (self.frame_capture.len() - self.frame_audio_offset).min(self.capture.len());
+            let source =
+                &self.frame_capture[self.frame_audio_offset..self.frame_audio_offset + count];
             self.capture[..count].copy_from_slice(source);
             self.pending_samples = count;
             self.retry_pending_audio()?;
@@ -787,7 +795,10 @@ mod tests {
         };
         assert_eq!(frame.scanlines().len(), 192);
         assert_eq!(frame.frame_index(), 0);
-        assert_eq!(session.runtime().raster_cursor().unwrap().next_position(), (1, 0));
+        assert_eq!(
+            session.runtime().raster_cursor().unwrap().next_position(),
+            (1, 0)
+        );
         assert_eq!(session.current_time(), MachineTime::from_ticks(261 * 684));
         assert_eq!(audio.psg_samples_captured, 3_719);
         assert_eq!(audio.psg_samples_consumed, 3_719);
@@ -830,8 +841,14 @@ mod tests {
             raster_error,
             sun_sms_runtime::VdpRasterDispatchError::SoftwareRasterTimeOverflow
         );
-        assert!(samples_written > 0, "the failing line must have captured PSG edges");
-        assert_eq!(session.runtime().raster_cursor().unwrap().next_position(), (0, 80));
+        assert!(
+            samples_written > 0,
+            "the failing line must have captured PSG edges"
+        );
+        assert_eq!(
+            session.runtime().raster_cursor().unwrap().next_position(),
+            (0, 80)
+        );
         assert!(session.sink.samples.is_empty());
         assert_eq!(session.counters().psg_samples_captured, 0);
         assert_eq!(session.counters().psg_samples_consumed, 0);
