@@ -348,7 +348,7 @@ fn run_sms_worker(
                 paused = true;
                 let counters = session.counters();
                 let _ = statuses.send(format!(
-                    "Erro de áudio após frame completo: {error}. Frame retido;                      PCM já entregue {} e pendente {}. Reset/retry disponível.",
+                    "Erro de áudio após frame completo: {error}. Frame retido;                      PCM já entregue {} frames; {} samples PSG aguardam retry. Reset disponível.",
                     counters.pcm_frames_delivered,
                     session.pending_capture_samples(),
                 ));
