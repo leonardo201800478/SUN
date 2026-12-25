@@ -315,6 +315,12 @@ fn run_sms_worker(
                 let _ = statuses.send(format!("Erro na sessão SMS1: {error}"));
             }
         }
+        // Host pacing only: this sleep never advances or feeds time into CHRONOS.
+        let frame_elapsed = frame_started.elapsed();
+        let host_frame_period = Duration::from_micros(16_667);
+        if !paused && frame_elapsed < host_frame_period {
+            thread::sleep(host_frame_period - frame_elapsed);
+        }
         if single_step {
             single_step = false;
             paused = true;
