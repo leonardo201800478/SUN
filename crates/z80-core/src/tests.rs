@@ -6961,8 +6961,8 @@ fn cb2_all_168_bit_res_set_register_encodings_complete_on_second_m1() {
 }
 
 #[test]
-fn cb_hl_indirect_and_sll_hl_forms_remain_unsupported() {
-    for subopcode in [0x06_u8, 0x36, 0x46, 0x86, 0xC6] {
+fn cb_rmw_hl_and_sll_hl_forms_remain_unsupported() {
+    for subopcode in [0x06_u8, 0x36, 0x86, 0xC6] {
         let mut cpu = Z80::new_with_architectural_state(
             Z80Registers {
                 pc: 0x4000,
@@ -7157,7 +7157,7 @@ fn cb_prefix_second_m1_snapshot_and_wait_extend_without_repeating_effect() {
 #[test]
 fn cb_unsupported_subopcodes_fault_explicitly_after_second_m1() {
     // SLL register forms are supported; (HL) operands, including SLL (HL), remain unsupported.
-    for subopcode in [0x06u8, 0x36, 0x76] {
+    for subopcode in [0x06u8, 0x36, 0x86, 0xC6] {
         let mut cpu = Z80::new_with_architectural_state(
             super::Z80Registers {
                 pc: 0x4000,
