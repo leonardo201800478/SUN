@@ -11078,3 +11078,56 @@ fn ed_block_io_snapshots_reject_mutated_initial_and_repeat_states() {
     invalid_repeat.execution = Z80ExecutionSnapshot::EdBlockIoRepeatInternal(repeat);
     assert_eq!(Z80::restore(invalid_repeat), Err(Z80Error::InvalidSnapshot));
 }
+
+#[test]
+fn dd_fd_jp_index_register_uses_last_prefix_and_preserves_instruction_boundary() {
+    for (prefixes, ix, iy, expected, selected_prefix) in [
+        (&[0xDD][..], 0x1234, 0xABCD, 0x1234, M1Prefix::IndexIx),
+        (&[0xFD][..], 0x1234, 0xABCD, 0xABCD, M1Prefix::IndexIy),
+        (&[0xDD, 0xFD][..], 0x1234, 0xABCD, 0xABCD, M1Prefix::IndexIy),
+        (&[0xFD, 0xDD][..], 0x1234, 0xABCD, 0x1234, M1Prefix::IndexIx),
+    ] {
+        let mut arch = Z80ArchitecturalState::synthetic_zeroed();
+        arch.ix = ix;
+        arch.iy = iy;
+        let mut cpu = Z80::new_with_architectural_state(Z80Registers::default(), arch);
+        let mut id = cpu.begin_instruction().unwrap();
+
+        for (index, prefix) in prefixes.iter().copied().enumerate() {
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+            cpu.complete_m1_tstate(wait(id, 0, WaitBoundary::T2Falling, false))
+                .unwrap();
+            cpu.complete_m1_tstate(opcode(id, prefix)).unwrap();
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+            let pending = cpu.snapshot();
+            let Z80ExecutionSnapshot::M1(next) = pending.execution else {
+                panic!("prefix must leave a resumable M1 fetch");
+            };
+            if index + 1 != prefixes.len() {
+                assert_eq!(next.address, (index as u16) + 1);
+            }
+            id = next.transaction_id;
+        }
+
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_m1_tstate(wait(id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
+        cpu.complete_m1_tstate(opcode(id, 0xE9)).unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+        assert_eq!(cpu.registers().pc, expected);
+        assert!(matches!(
+            cpu.snapshot().execution,
+            Z80ExecutionSnapshot::PrefixedInstructionBoundary {
+                prefix,
+                opcode: 0xE9
+            } if prefix == selected_prefix
+        ));
+        let boundary_snapshot = cpu.snapshot();
+        assert_eq!(
+            Z80::restore(boundary_snapshot).unwrap().snapshot(),
+            boundary_snapshot
+        );
+        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0xE9));
+    }
+}
