@@ -145,6 +145,10 @@ fn opcode_matrix_records_documented_and_observed_edge_cases() {
     assert_eq!(ex_sp_hl[2], "EX (SP),HL");
     assert_eq!(ex_sp_hl[6], "19");
     assert_eq!(ex_sp_hl[7], "5");
+    assert_eq!(
+        ex_sp_hl[8],
+        "M1+RFSH;MEM_R(SP,3T);MEM_R(SP+1,4T);MEM_W(SP,3T);MEM_W(SP+1,5T)"
+    );
     assert_eq!(ex_sp_hl[11], "missing");
 
     let sll = matrix_row("CB", "0x30");
