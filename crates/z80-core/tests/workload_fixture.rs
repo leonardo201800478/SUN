@@ -975,11 +975,11 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
         cb_other.is_empty(),
         "CB other deve ser vazio: {cb_other:02X?}"
     );
-    // HALT (0x76) continua aguardando sua fatia de controle; EX (SP),HL
-    // (0xE3) é executado como uma microsequência suspensível de 19 T-states.
+    // HALT (0x76) conclui a decodificação e repete M1/refresh; a saída por
+    // INT/NMI permanece reservada para Z80-07. EX (SP),HL usa 19 T-states.
     assert!(
-        !implemented.contains(&0x76),
-        "HALT não deve concluir fronteira antes da fatia de controle"
+        implemented.contains(&0x76),
+        "HALT base deve concluir sua fronteira de instrução"
     );
     assert!(
         implemented.contains(&0xE3),
