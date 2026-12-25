@@ -30,7 +30,7 @@ pub(crate) const fn classify_index_opcode(opcode: u8) -> IndexOpcodeClass {
         return IndexOpcodeClass::UsesIndex;
     }
 
-    if (0x40..=0x7F).contains(&opcode) && opcode != 0x76 {
+    if opcode >= 0x40 && opcode <= 0x7F && opcode != 0x76 {
         let destination = (opcode >> 3) & 0x07;
         let source = opcode & 0x07;
         if matches!(destination, 4..=6) || matches!(source, 4..=6) {
@@ -38,7 +38,7 @@ pub(crate) const fn classify_index_opcode(opcode: u8) -> IndexOpcodeClass {
         }
     }
 
-    if (0x80..=0xBF).contains(&opcode) && matches!(opcode & 0x07, 4..=6) {
+    if opcode >= 0x80 && opcode <= 0xBF && matches!(opcode & 0x07, 4..=6) {
         return IndexOpcodeClass::UsesIndex;
     }
 
