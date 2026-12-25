@@ -11187,6 +11187,12 @@ fn dd_fd_inc_dec_ix_iy_use_two_internal_tstates_and_preserve_flags() {
             );
             let snapshot = cpu.snapshot();
             assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
+            let mut invalid = snapshot;
+            let Z80ExecutionSnapshot::InternalTState(ref mut state) = invalid.execution else {
+                panic!("expected resumable internal-state snapshot");
+            };
+            state.result ^= 1;
+            assert_eq!(Z80::restore(invalid), Err(Z80Error::InvalidSnapshot));
             cpu.complete_internal_tstate(Z80TStateInput::default())
                 .unwrap();
         }
@@ -11255,6 +11261,12 @@ fn dd_fd_add_ix_iy_register_pairs_use_seven_internal_tstates_and_snapshot() {
             );
             let snapshot = cpu.snapshot();
             assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
+            let mut invalid = snapshot;
+            let Z80ExecutionSnapshot::InternalTState(ref mut state) = invalid.execution else {
+                panic!("expected resumable internal-state snapshot");
+            };
+            state.result ^= 1;
+            assert_eq!(Z80::restore(invalid), Err(Z80Error::InvalidSnapshot));
             cpu.complete_internal_tstate(Z80TStateInput::default())
                 .unwrap();
         }
@@ -11301,6 +11313,12 @@ fn dd_fd_ld_sp_ix_iy_uses_two_internal_tstates_and_restores() {
             );
             let snapshot = cpu.snapshot();
             assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
+            let mut invalid = snapshot;
+            let Z80ExecutionSnapshot::LdSpHl(ref mut state) = invalid.execution else {
+                panic!("expected LD SP,IX/IY snapshot");
+            };
+            state.original_hl ^= 1;
+            assert_eq!(Z80::restore(invalid), Err(Z80Error::InvalidSnapshot));
             cpu.complete_internal_tstate(Z80TStateInput::default())
                 .unwrap();
         }
