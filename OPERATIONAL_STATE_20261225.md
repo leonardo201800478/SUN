@@ -3,10 +3,11 @@
 ## Baseline confirmado
 
 - Repositório: `leonardo201800478/SUN`.
-- `main`: `4cbd45fc3a9d919420a78665f2caa14c0b6500a3` (squash merge da PR #2119).
-- PR #2118 sincronizou a documentação após #2113–#2117; PR #2119 integrou ED 70/71.
-- Snapshot CPU-local no baseline atual: schema v32.
-- CI pós-merge da PR #2119: run `51827676868`, SUCCESS no SHA exato `4cbd45fc3a9d919420a78665f2caa14c0b6500a3`. Checks aplicáveis: change-impact, workspace Rust Windows (fmt/Clippy/testes), Release Windows, targeted SMS, Linux A08-5, documentation hygiene, R3 audit e quality/unit regression = SUCCESS. Jobs condicionais SKIPPED não foram contados como PASS.
+- `main`: `c18807fbce82c4fde86e82487336a32683d79601` (squash merge da PR #2124).
+- PRs #2121–#2124 ampliaram DD/FD/IX/IY: prefix FSM/fallback, JP (IX/IY), aritmética 16-bit, LD SP,IX/IY e LD IX/IY,nn.
+- Snapshot CPU-local Z80 no baseline atual: schema v35.
+- CI pré-merge #2124: run `51852068349` SUCCESS no HEAD `1873eec58c98d276ee37bd78323b8c3cebeccde5`; R4 probes run `51852068313` SUCCESS.
+- CI pós-merge: run `51852423163` SUCCESS no merge SHA `c18807fbce82c4fde86e82487336a32683d79601`. Change-impact, Windows workspace fmt/Clippy/testes, Release, targeted SMS, Linux A08-5 e quality/unit = SUCCESS. Jobs condicionais SKIPPED não foram contados como PASS.
 
 ## Registro de produção — sequência Z80
 
@@ -60,26 +61,53 @@
 - CI pré-merge e CI pós-merge (run `51827676868`) SUCCESS nos SHAs exatos; jobs condicionais SKIPPED não foram contados como PASS.
 - F-021 e F-022 não foram alterados.
 
+### PR #2121 — prefixos DD/FD e fallback (MERGED)
+
+- PR HEAD validado `adb472761833658f1fd9a1f091569cf2d74caed6`; merge SHA `406afd8853d1345e89b98bc538d63129cf23e3dc`.
+- Prefix M1 DD/FD, repetidos/alternados com last-prefix-wins, DD/FD→ED, fallback BASE sem refetch, HALT prefixado e EI delay.
+- Snapshot CPU-local schema v33. Não implementa ainda as operações indexadas restantes nem DDCB/FDCB.
+
+### PR #2122 — JP (IX)/(IY) (MERGED)
+
+- PR HEAD validado `837680493b88fefb98ac62c807c4740a118e27aa`; merge SHA `8fa4699a8cc1e349f4e4bbf8a9f440d516a56d21`.
+- Implementa JP (IX) e JP (IY), respeitando o último prefixo e preservando a fronteira prefixada/snapshot.
+
+### PR #2123 — aritmética 16-bit IX/IY (MERGED)
+
+- PR HEAD validado `c3231517ba45d18d7cca7b15a331542e1f9335d0`; merge SHA `6e3b84470793827bfd5ab4acb5e7b860494716d8`.
+- Implementa INC/DEC IX/IY, ADD IX/IY,BC/DE/IX|IY/SP e LD SP,IX/IY, com estados internos retomáveis e snapshot schema v34.
+
+### PR #2124 — LD IX/IY,nn (MERGED)
+
+- PR HEAD validado `1873eec58c98d276ee37bd78323b8c3cebeccde5`; merge SHA `c18807fbce82c4fde86e82487336a32683d79601`.
+- Implementa DD 21 / FD 21: leitura low/high em M-cycles separados, commit do IX/IY somente após a amostragem do byte alto, preservação de flags/PC/R e restore validado em cada fronteira testada.
+- Snapshot CPU-local schema v35. Não inclui ainda LD (nn),IX/IY, LD IX/IY,(nn), PUSH/POP IX/IY ou EX(SP),IX/IY.
+- CI pré-merge, R4 e CI pós-merge passaram nos SHAs exatos; jobs condicionais SKIPPED não contam como PASS.
+
 ## Z80 — cobertura
 
-A matriz executável `docs/z80/Z80_OPCODE_MATRIX_20261225.tsv` no baseline main `4cbd45fc3a9d919420a78665f2caa14c0b6500a3` registra:
+A matriz executável `docs/z80/Z80_OPCODE_MATRIX_20261225.tsv` no baseline main `c18807fbce82c4fde86e82487336a32683d79601` registra:
 
 | Espaço | Implementados | Outros estados |
 |---|---:|---|
 | BASE | 252 | 2 prefixos parciais; 2 prefixos ausentes |
 | CB | 256 | nenhum |
 | ED | 78 | 178 undefined |
-| DD / FD / DDCB / FDCB | 0 | 256 missing em cada espaço |
+| DD | 176 | 3 prefixos parciais; 77 faltantes |
+| FD | 176 | 3 prefixos parciais; 77 faltantes |
+| DDCB | 0 | 256 faltantes |
+| FDCB | 0 | 256 faltantes |
 
-Esses números são inventário do harness, não fechamento semântico, timing físico ou compatibilidade com jogos. ED 70/71 estão implementados na main como aliases de compatibilidade OBSERVATION, não como instruções documentadas nem prova de comportamento físico.
+Os 176 em DD/FD são 167 encodings de fallback BASE já implementados mais 9 instruções IX/IY (ADD IX/IY,ss; INC/DEC IX/IY; JP (IX/IY); LD SP,IX/IY; LD IX/IY,nn). Prefixos parciais representam continuação DD/FD/ED, não instruções completas. Esses números são inventário de dispatch/código, não fechamento semântico, timing físico ou compatibilidade com jogos.
 
 ## Próxima execução
 
-- Próxima frente Z80: portar por subsistemas, não por pequenos lotes de opcodes: DD/FD e IX/IY com executor compartilhado; precedência de prefixos repetidos, fallback de prefixos ignorados e exceções H/L; depois DDCB/FDCB com executor compartilhado.
+- Próximo lote DD/FD — E3A2: `LD (nn),IX/IY` (22), `LD IX/IY,(nn)` (2A), `PUSH IX/IY` (E5), `POP IX/IY` (E1) e `EX (SP),IX/IY` (E3). Referências V1: `indexed_absolute_transfer_e3a2a.rs`, `indexed_stack_e3a2b.rs`, `indexed_exchange_stack_e3a2c.rs`. Portar como sequências retomáveis V2, preservando ordem de leitura/escrita, WAIT, wraparound, snapshots e commits exactly-once.
+- Lotes seguintes: E4A (LD com displacement), E4B (ALU A,(IX/IY+d)), E4C (INC/DEC indexed); depois IXH/IXL/IYH/IYL e exceções H/L; DDCB/FDCB como executor compartilhado.
 - Em seguida fechar interrupções (HALT/INT/NMI, EI delay, IFF1/IFF2, IM0/1/2, acknowledge e integração de barramento), snapshots/replay e critérios E7. E8/ZEXDOC/ZEXALL seguem bloqueados até fechamento de E7.
-- Após concluir Z80, planejar o port integral do YM2413/OPLL da V1 para Rust V2 sob CHRONOS, respeitando o pré-requisito de SMS PSG/runtime funcional. A V1 é oráculo comportamental; a implementação V2 deve ser otimizada, determinística e sem timing ownership no host de áudio.
-- E7 permanece OPEN; E8, ZEXDOC e ZEXALL permanecem BLOCKED até o fechamento de E7.
-- Não declarar gameplay ou compatibilidade com ROM a partir de testes sintéticos.
+- A V1 é oráculo comportamental; sua arquitetura, crates e runtime não são importados nem compilados. Cada lote deve ser reimplementado em Rust V2 com CHRONOS como autoridade temporal única.
+- Após concluir Z80, planejar o port integral do YM2413/OPLL da V1 para Rust V2 sob CHRONOS, respeitando o pré-requisito de SMS PSG/runtime funcional.
+- E7 permanece OPEN; E8, ZEXDOC e ZEXALL permanecem BLOCKED até o fechamento de E7. Não declarar gameplay ou compatibilidade com ROM a partir de testes sintéticos.
 
 ## Restrições preservadas
 
