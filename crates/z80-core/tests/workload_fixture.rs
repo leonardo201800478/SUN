@@ -49,7 +49,7 @@ use sun_device_contracts::{
 };
 use sun_z80_core::{
     IoCyclePhase, M1Phase, MemoryReadPhase, MemoryWritePhase, Z80, Z80Action, Z80Error,
-    Z80Registers, Z80TStateInput,
+    Z80ArchitecturalState, Z80Registers, Z80TStateInput,
 };
 
 /// Identidade da CPU do fixture (owner/generation), idêntica à dos testes
@@ -694,6 +694,40 @@ fn sms_boot_workload_opcode_histogram() {
     assert_eq!(bus.executed.len(), 59);
 }
 
+#[test]
+fn ex_sp_hl_exchanges_word_in_19_tstates_with_stack_wrap() {
+    let mut bus = FixtureBus::default();
+    bus.load(0x8000, &[0xE3]);
+    bus.ram.insert(0xFFFF, 0xCD);
+    bus.ram.insert(0x0000, 0xAB);
+
+    let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+    architectural_state.f = 0xD5;
+    architectural_state.wz = Some(0xBEEF);
+    let mut cpu = Z80::new_with_identity_and_architectural_state(
+        Z80Registers {
+            pc: 0x8000,
+            sp: 0xFFFF,
+            hl: 0x1234,
+            ..Z80Registers::default()
+        },
+        architectural_state,
+        CPU_OWNER,
+        CPU_GENERATION,
+    );
+
+    let start_tstates = bus.tstates;
+    run_one_instruction(&mut cpu, &mut bus).expect("EX (SP),HL deve concluir");
+    assert_eq!(bus.tstates - start_tstates, 19);
+    assert_eq!(cpu.registers().hl, 0xABCD);
+    assert_eq!(cpu.registers().sp, 0xFFFF);
+    assert_eq!(cpu.architectural_state().f, 0xD5);
+    assert_eq!(cpu.architectural_state().wz, Some(0xABCD));
+    assert_eq!(bus.read(0xFFFF), 0x34);
+    assert_eq!(bus.read(0x0000), 0x12);
+    assert_eq!(bus.executed.last(), Some(&(0x8001, 0xE3)));
+}
+
 /// Classificação de um opcode pela sonda.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ProbeOutcome {
@@ -707,8 +741,8 @@ enum ProbeOutcome {
 
 fn probe_base_opcode(opcode: u8) -> ProbeOutcome {
     // RAM com padrão que evita saltos para longe e HALT eterno:
-    // operandos 0x00 fazem JR/CALL irem para perto; HALT (0x76) é
-    // UnsupportedOpcode explícito neste core (ver teste interno).
+    // operandos 0x00 fazem JR/CALL irem para perto; HALT (0x76) continua
+    // explicitamente não suportado até a fatia de controle HALT.
     let mut bus = FixtureBus::default();
     let program = vec![opcode, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
     // ED como segundo byte já vem no programa quando opcode==0xED.
@@ -830,10 +864,15 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
         cb_other.is_empty(),
         "CB other deve ser vazio: {cb_other:02X?}"
     );
-    // HALT (0x76) também não conclui fronteira neste core (UnsupportedOpcode).
+    // HALT (0x76) continua aguardando sua fatia de controle; EX (SP),HL
+    // (0xE3) é executado como uma microsequência suspensível de 19 T-states.
     assert!(
         !implemented.contains(&0x76),
-        "HALT não deve concluir fronteira"
+        "HALT não deve concluir fronteira antes da fatia de controle"
+    );
+    assert!(
+        implemented.contains(&0xE3),
+        "EX (SP),HL deve concluir a microsequência de 19 T-states"
     );
 
     // ED implementados: ADC/SBC HL,rr, NEG, RETN/RETI, IM 0/1/2 e OUT (C),r.
@@ -899,7 +938,7 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
     // Salvaguardas de regressão do subconjunto (matriz completa no doc).
     for opcode in [
         0x00, 0x31, 0x3E, 0xD3, 0x21, 0x06, 0x77, 0x23, 0x27, 0x10, 0xCD, 0x32, 0x3C, 0xC9, 0x3A,
-        0xC3,
+        0xC3, 0xE3,
         // RET cc / CALL cc (fatia 2026-12-22): com F=0 da sonda, NZ/NC/PO/P são tomados
         // e Z/C/PE/M não-tomados; ambos os caminhos concluem fronteira.
         0xC0, 0xC8, 0xD0, 0xD8, 0xE0, 0xE8, 0xF0, 0xF8, 0xC4, 0xCC, 0xD4, 0xDC, 0xE4, 0xEC, 0xF4,
@@ -910,7 +949,7 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
             "opcode {opcode:#04x} do workload deve ser Implemented"
         );
     }
-    for opcode in [0x76, 0xDD, 0xE3, 0xED, 0xFD] {
+    for opcode in [0x76, 0xDD, 0xED, 0xFD] {
         assert!(
             unsupported.contains(&opcode) || other.contains(&opcode),
             "opcode {opcode:#04x} deve ser explicitamente não implementado"
@@ -924,8 +963,8 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
             "opcode {opcode:#04x} deve ser Implemented"
         );
     }
-    assert_eq!(implemented.len(), 251);
-    assert_eq!(unsupported, vec![0x76, 0xDD, 0xE3, 0xED, 0xFD]);
+    assert_eq!(implemented.len(), 252);
+    assert_eq!(unsupported, vec![0x76, 0xDD, 0xED, 0xFD]);
     assert!(other.is_empty(), "base other deve ser vazio: {other:02X?}");
 
     // Fatia EX AF,AF' / CPL / SCF / CCF (0x08/0x2F/0x37/0x3F): M1 único,
