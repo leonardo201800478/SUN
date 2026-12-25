@@ -212,10 +212,7 @@ fn opcode_matrix_records_documented_and_observed_edge_cases() {
         assert_eq!(row[2], mnemonic);
         assert_eq!(row[6], "18");
         assert_eq!(row[7], "4");
-        assert_eq!(
-            row[8],
-            "M1+RFSH;M1+RFSH;MEM_R;INTERNAL(4T);MEM_W"
-        );
+        assert_eq!(row[8], "M1+RFSH;M1+RFSH;MEM_R;INTERNAL(4T);MEM_W");
         assert_eq!(row[10], "OBSERVATION");
         assert_eq!(row[11], "implemented");
         assert_eq!(row[15], "PASS");
