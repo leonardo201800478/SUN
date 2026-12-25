@@ -9105,7 +9105,8 @@ fn ed_rrd_rld_internal_and_write_snapshots_reject_mutated_results() {
     assert_eq!(Z80::restore(invalid_write), Err(Z80Error::InvalidSnapshot));
 }
 
-fn run_ed_block_transfer(
+#[derive(Debug, Clone, Copy)]
+struct EdBlockTransferTestCase {
     opcode_byte: u8,
     hl: u16,
     de: u16,
@@ -9115,9 +9116,24 @@ fn run_ed_block_transfer(
     previous_wz: Option<u16>,
     previous_q: Option<u8>,
     value: u8,
+}
+
+fn run_ed_block_transfer(
+    case: EdBlockTransferTestCase,
     waits: [u8; 2],
     restore_each_tstate: bool,
 ) -> (Z80, u32) {
+    let EdBlockTransferTestCase {
+        opcode_byte,
+        hl,
+        de,
+        bc,
+        accumulator,
+        flags,
+        previous_wz,
+        previous_q,
+        value,
+    } = case;
     let registers = Z80Registers {
         pc: 0x4000,
         r: 0xFE,
@@ -9138,17 +9154,17 @@ fn run_ed_block_transfer(
     assert_eq!(cpu.architectural_state().q, Some(0));
     assert_eq!(cpu.architectural_state().q_previous, previous_q);
     let (next_hl, next_de, next_bc, result_flags, repeat, result_wz) =
-        super::ed_block_transfer_result(
-            opcode_byte,
-            0x4000,
-            hl,
-            de,
-            bc,
+        super::ed_block_transfer_result(super::EdBlockTransferOperands {
+            opcode: opcode_byte,
+            instruction_address: 0x4000,
+            original_hl: hl,
+            original_de: de,
+            original_bc: bc,
             accumulator,
             value,
-            flags,
+            previous_flags: flags,
             previous_wz,
-        )
+        })
         .unwrap();
 
     let mut elapsed_tstates = 8_u32;
@@ -9276,15 +9292,17 @@ fn ed_block_transfer_all_four_forms_match_v1_semantics_and_timing() {
 
     for (opcode_byte, hl, de, bc, accumulator, flags, repeat_expected, expected_flags) in cases {
         let (cpu, elapsed) = run_ed_block_transfer(
-            opcode_byte,
-            hl,
-            de,
-            bc,
-            accumulator,
-            flags,
-            Some(0xBEEF),
-            Some(0x12),
-            0xA7,
+            EdBlockTransferTestCase {
+                opcode_byte,
+                hl,
+                de,
+                bc,
+                accumulator,
+                flags,
+                previous_wz: Some(0xBEEF),
+                previous_q: Some(0x12),
+                value: 0xA7,
+            },
             [0, 0],
             true,
         );
@@ -9302,32 +9320,19 @@ fn ed_block_transfer_all_four_forms_match_v1_semantics_and_timing() {
 fn ed_block_transfer_wait_snapshot_restore_and_partitioning_are_invariant() {
     for opcode_byte in [0xA0_u8, 0xA8, 0xB0, 0xB8] {
         for bc in [0x0000_u16, 0x0001, 0x0002] {
-            let continuous = run_ed_block_transfer(
+            let case = EdBlockTransferTestCase {
                 opcode_byte,
-                0xFFFF,
-                0x0000,
+                hl: 0xFFFF,
+                de: 0x0000,
                 bc,
-                0x5A,
-                0xD3,
-                Some(0x9876),
-                Some(0x34),
-                0xC7,
-                [1, 1],
-                false,
-            );
-            let partitioned = run_ed_block_transfer(
-                opcode_byte,
-                0xFFFF,
-                0x0000,
-                bc,
-                0x5A,
-                0xD3,
-                Some(0x9876),
-                Some(0x34),
-                0xC7,
-                [1, 1],
-                true,
-            );
+                accumulator: 0x5A,
+                flags: 0xD3,
+                previous_wz: Some(0x9876),
+                previous_q: Some(0x34),
+                value: 0xC7,
+            };
+            let continuous = run_ed_block_transfer(case, [1, 1], false);
+            let partitioned = run_ed_block_transfer(case, [1, 1], true);
             let expected_repeat = matches!(opcode_byte, 0xB0 | 0xB8) && bc.wrapping_sub(1) != 0;
             assert_eq!(continuous.1, if expected_repeat { 23 } else { 18 });
             assert_eq!(continuous.0.snapshot(), partitioned.0.snapshot());
