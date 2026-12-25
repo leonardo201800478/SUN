@@ -6992,13 +6992,23 @@ mod tests {
 
     #[test]
     fn standard_sega_mapper_write_commits_one_effect_and_updates_ram_mirror() {
-        let mut machine = software_mapper_machine(
-            &[0x32, 0xFE, 0xFF], // LD ($FFFE),A
+        let mut rom = vec![0; 8 * 0x4000];
+        rom[..3].copy_from_slice(&[0x32, 0xFE, 0xFF]); // LD ($FFFE),A
+        rom[3 * 0x4000..4 * 0x4000].fill(3);
+        let cartridge = Cartridge::new_sega(rom, [0, 1, 2], 0).unwrap();
+        let memory = SmsMemory::new(
+            cartridge,
+            MemoryControl::from_port_value(0xA9),
+            [0; SYSTEM_RAM_BYTES],
+        );
+        let mut machine = synthetic_machine_with_memory_and_context_and_architectural_state(
+            memory,
             Z80Registers {
                 a: 3,
                 ..Z80Registers::default()
             },
-            0xA9,
+            software_compatibility_context(),
+            Z80ArchitecturalState::synthetic_zeroed(),
         );
 
         assert_eq!(run_fixture_instruction(&mut machine), 0x32);
@@ -7133,10 +7143,10 @@ mod tests {
     #[test]
     fn vdp_data_read_samples_and_mutates_the_vdp_exactly_once() {
         let mut machine = synthetic_machine_with_context(
-            vec![0xED, 0x78], // IN A,(C)
+            vec![0xDB, 0xBE], // IN A,(n), port high byte comes from A
             0,
             Z80Registers {
-                bc: 0x77BE,
+                a: 0x77,
                 ..Z80Registers::default()
             },
             software_compatibility_context(),
@@ -7159,16 +7169,16 @@ mod tests {
     #[test]
     fn vdp_status_read_remains_blocked_without_mutating_cpu_vdp_or_chronos() {
         let mut machine = synthetic_machine_with_context(
-            vec![0xED, 0x78], // IN A,(C)
+            vec![0xDB, 0xBF], // IN A,(n), port high byte comes from A
             0,
             Z80Registers {
-                bc: 0x12BF,
+                a: 0x12,
                 ..Z80Registers::default()
             },
             software_compatibility_context(),
         );
         machine.begin_instruction().unwrap();
-        for _ in 0..8 {
+        for _ in 0..7 {
             assert!(matches!(
                 fixture_step_supported(&mut machine),
                 MachineStepOutcome::TStateCompleted { .. }
