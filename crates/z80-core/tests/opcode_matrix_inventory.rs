@@ -223,10 +223,7 @@ fn opcode_matrix_records_documented_and_observed_edge_cases() {
     assert_eq!(ld_r_a[11], "implemented");
     assert_eq!(ld_r_a[15], "PASS");
 
-    for (opcode, mnemonic) in [
-        ("0x57", "LD A,I"),
-        ("0x5F", "LD A,R"),
-    ] {
+    for (opcode, mnemonic) in [("0x57", "LD A,I"), ("0x5F", "LD A,R")] {
         let row = matrix_row("ED", opcode);
         assert_eq!(row[2], mnemonic);
         assert_eq!(row[6], "9");
