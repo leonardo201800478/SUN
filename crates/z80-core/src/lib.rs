@@ -3391,6 +3391,31 @@ impl Z80 {
                             return Ok(());
                         }
 
+                        if let Some((pair, direction)) =
+                            index_absolute_pair_transfer(m1.prefix, opcode)
+                        {
+                            let transfer = AbsolutePairTransfer {
+                                instruction_address,
+                                opcode,
+                                prefix: m1.prefix,
+                                pair,
+                                direction,
+                                pair_value: index_value,
+                                previous_flags: self.architectural_state.f,
+                                second_m1_transaction_id: m1.transaction_id,
+                                refresh_after_m1: m1.refresh_after_m1,
+                            };
+                            self.registers.pc = next_pc;
+                            self.registers.r = m1.refresh_after_m1;
+                            self.execution = Execution::MemoryRead(MemoryReadState {
+                                transaction_id: m1.operand_transaction_id,
+                                address: next_pc,
+                                phase: MemoryReadPhase::T1,
+                                purpose: MemoryReadPurpose::AbsolutePairAddressLow(transfer),
+                            });
+                            return Ok(());
+                        }
+
                         if matches!(opcode, 0x23 | 0x2B) {
                             let is_increment = opcode == 0x23;
                             let result = if is_increment {
