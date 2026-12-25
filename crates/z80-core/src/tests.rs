@@ -9499,10 +9499,13 @@ fn run_ed_block_compare(
     assert_eq!(cpu.registers().a, accumulator);
     assert_eq!(cpu.architectural_state().f, flags);
     assert_eq!(cpu.architectural_state().q, Some(0));
-    assert_eq!(cpu.next_action().unwrap(), Z80Action::InternalTState {
-        opcode: opcode_byte,
-        phase: InternalTStatePhase::T12,
-    });
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InternalTState {
+            opcode: opcode_byte,
+            phase: InternalTStatePhase::T12,
+        }
+    );
 
     for (remaining, phase) in [
         (5, InternalTStatePhase::T12),
@@ -9822,7 +9825,10 @@ fn ed_block_compare_snapshots_reject_mutated_read_and_internal_state() {
 
     complete_ed_pair_memory_read(&mut cpu, second_m1_id + 1, 0xFFFF, 0x10, 0, false);
     let valid_internal = cpu.snapshot();
-    assert_eq!(Z80::restore(valid_internal).unwrap().snapshot(), valid_internal);
+    assert_eq!(
+        Z80::restore(valid_internal).unwrap().snapshot(),
+        valid_internal
+    );
     let mut invalid_internal = valid_internal;
     let super::Z80ExecutionSnapshot::EdBlockCompareInternal(mut internal) =
         invalid_internal.execution
@@ -9830,9 +9836,11 @@ fn ed_block_compare_snapshots_reject_mutated_read_and_internal_state() {
         panic!("expected ED block-compare internal continuation");
     };
     internal.next_bc ^= 1;
-    invalid_internal.execution =
-        super::Z80ExecutionSnapshot::EdBlockCompareInternal(internal);
-    assert_eq!(Z80::restore(invalid_internal), Err(Z80Error::InvalidSnapshot));
+    invalid_internal.execution = super::Z80ExecutionSnapshot::EdBlockCompareInternal(internal);
+    assert_eq!(
+        Z80::restore(invalid_internal),
+        Err(Z80Error::InvalidSnapshot)
+    );
 
     for _ in 0..5 {
         cpu.complete_internal_tstate(Z80TStateInput::default())
