@@ -130,8 +130,8 @@ fn opcode_matrix_covers_all_seven_spaces_with_traceable_rows() {
         .skip(1)
         .filter(|line| line.starts_with("BASE\t") && line.split('\t').nth(15) == Some("FAIL"))
         .count();
-    assert_eq!(base_pass, 251);
-    assert_eq!(base_fail, 5);
+    assert_eq!(base_pass, 252);
+    assert_eq!(base_fail, 4);
 }
 
 #[test]
@@ -149,7 +149,8 @@ fn opcode_matrix_records_documented_and_observed_edge_cases() {
         ex_sp_hl[8],
         "M1+RFSH;MEM_R(SP,3T);MEM_R(SP+1,4T);MEM_W(SP,3T);MEM_W(SP+1,5T)"
     );
-    assert_eq!(ex_sp_hl[11], "missing");
+    assert_eq!(ex_sp_hl[11], "implemented");
+    assert_eq!(ex_sp_hl[15], "PASS");
 
     let sll = matrix_row("CB", "0x30");
     assert_eq!(sll[9], "undocumented");
