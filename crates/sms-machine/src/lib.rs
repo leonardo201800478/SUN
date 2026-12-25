@@ -7506,6 +7506,53 @@ mod tests {
     }
 
     #[test]
+    fn software_modeled_wait_rejects_unmapped_open_bus_memory_reads() {
+        use sun_z80_core::{M1Phase, M1Pins, MemoryReadPhase, MemoryReadPins};
+
+        let memory = SmsMemory::with_bios_and_cartridge(
+            None,
+            None,
+            MemoryControl::from_port_value(0xAB),
+            [0; SYSTEM_RAM_BYTES],
+        );
+        let machine = synthetic_machine_with_memory_and_context_and_architectural_state(
+            memory,
+            Z80Registers::default(),
+            software_compatibility_context(),
+            Z80ArchitecturalState::synthetic_zeroed(),
+        );
+
+        assert_eq!(machine.memory().read(0x0000), BusRead::OpenBus);
+
+        let unmapped_m1 = Z80Action::M1(M1Pins {
+            transaction_id: 101,
+            phase: M1Phase::T2,
+            address: 0x0000,
+            m1_n: false,
+            mreq_n: false,
+            rd_n: false,
+            rfsh_n: true,
+            wait_sample: true,
+            opcode_sample: false,
+        });
+        assert_eq!(machine.software_modeled_wait_sample(unmapped_m1), None);
+
+        let unmapped_read = Z80Action::MemoryRead(MemoryReadPins {
+            transaction_id: 102,
+            phase: MemoryReadPhase::T2,
+            address: 0x0000,
+            m1_n: true,
+            mreq_n: false,
+            rd_n: false,
+            rfsh_n: true,
+            wait_sample: true,
+            data_sample: false,
+            transaction_complete: false,
+        });
+        assert_eq!(machine.software_modeled_wait_sample(unmapped_read), None);
+    }
+
+    #[test]
     fn software_modeled_wait_preserves_transaction_identity_across_horizon_resume() {
         let mut machine = synthetic_machine_with_context(
             vec![0x3E, 0x5A, 0x32, 0x00, 0xC0], // LD A,$5A; LD ($C000),A
