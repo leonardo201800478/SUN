@@ -5717,10 +5717,7 @@ impl Z80 {
                             && state.transaction_id.checked_add(2)
                                 == Some(snapshot.next_transaction_id)
                     }
-                    _ => {
-                        state.transaction_id.checked_add(1)
-                            == Some(snapshot.next_transaction_id)
-                    }
+                    _ => state.transaction_id.checked_add(1) == Some(snapshot.next_transaction_id),
                 };
                 if !transaction_sequence_valid || !purpose_valid {
                     return Err(Z80Error::InvalidSnapshot);
