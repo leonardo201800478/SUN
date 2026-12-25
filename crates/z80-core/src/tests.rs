@@ -8579,3 +8579,237 @@ fn ed_ld_i_a_and_ld_r_a_snapshots_reject_source_target_opcode_and_pc_mismatch() 
         Err(Z80Error::InvalidSnapshot)
     );
 }
+
+fn run_ed_neg_alias(
+    opcode_byte: u8,
+    accumulator: u8,
+    flags: u8,
+    initial_r: u8,
+    restore_each_tstate: bool,
+) -> (Z80, u32) {
+    let registers = Z80Registers {
+        pc: 0x4000,
+        a: accumulator,
+        r: initial_r,
+        ..Z80Registers::default()
+    };
+    let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+    architectural_state.f = flags;
+    architectural_state.iff1 = true;
+    architectural_state.iff2 = false;
+    architectural_state.interrupt_mode = super::Z80InterruptMode::Mode2;
+    let mut cpu = Z80::new_with_architectural_state(registers, architectural_state);
+    complete_ed_pair_prefix(&mut cpu, opcode_byte, restore_each_tstate);
+    let expected_r = (initial_r & 0x80) | (initial_r.wrapping_add(2) & 0x7F);
+    assert_eq!(cpu.registers().pc, 0x4002);
+    assert_eq!(cpu.registers().r, expected_r);
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InstructionBoundary {
+            opcode: opcode_byte
+        }
+    );
+    assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
+    let snapshot = cpu.snapshot();
+    assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
+    (cpu, 8)
+}
+
+fn run_ed_interrupt_mode_alias(
+    opcode_byte: u8,
+    flags: u8,
+    initial_mode: super::Z80InterruptMode,
+    restore_each_tstate: bool,
+) -> (Z80, u32) {
+    let registers = Z80Registers {
+        pc: 0x4000,
+        r: 0xFE,
+        ..Z80Registers::default()
+    };
+    let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+    architectural_state.f = flags;
+    architectural_state.iff1 = true;
+    architectural_state.iff2 = false;
+    architectural_state.interrupt_mode = initial_mode;
+    let mut cpu = Z80::new_with_architectural_state(registers, architectural_state);
+    complete_ed_pair_prefix(&mut cpu, opcode_byte, restore_each_tstate);
+    assert_eq!(cpu.registers().pc, 0x4002);
+    assert_eq!(cpu.registers().r, 0x80);
+    assert_eq!(
+        cpu.architectural_state().interrupt_mode,
+        super::ed_interrupt_mode(opcode_byte).unwrap()
+    );
+    assert_eq!(cpu.architectural_state().f, flags);
+    assert!(cpu.architectural_state().iff1);
+    assert!(!cpu.architectural_state().iff2);
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InstructionBoundary {
+            opcode: opcode_byte
+        }
+    );
+    assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
+    let snapshot = cpu.snapshot();
+    assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
+    (cpu, 8)
+}
+
+#[test]
+fn ed_neg_aliases_match_documented_neg_for_all_accumulator_values() {
+    let opcodes = [0x44_u8, 0x4C, 0x54, 0x5C, 0x64, 0x6C, 0x74, 0x7C];
+    let refresh_values = [0x00_u8, 0x7E, 0x80, 0xFE, 0xFF];
+
+    for opcode_byte in opcodes {
+        assert!(super::ed_neg_alias(opcode_byte));
+        for accumulator in 0_u16..=255 {
+            let accumulator = accumulator as u8;
+            let flags = accumulator.rotate_left(1) ^ 0xA5;
+            let initial_r = refresh_values[usize::from(accumulator) % refresh_values.len()];
+            let (cpu, elapsed_tstates) =
+                run_ed_neg_alias(opcode_byte, accumulator, flags, initial_r, true);
+            let result = 0_u8.wrapping_sub(accumulator);
+            let mut expected_flags = flags & 0x28;
+            if result & 0x80 != 0 {
+                expected_flags |= 0x80;
+            }
+            if result == 0 {
+                expected_flags |= 0x40;
+            }
+            if accumulator & 0x0F != 0 {
+                expected_flags |= 0x10;
+            }
+            expected_flags |= 0x02;
+            if accumulator == 0x80 {
+                expected_flags |= 0x04;
+            }
+            if accumulator != 0 {
+                expected_flags |= 0x01;
+            }
+            assert_eq!(elapsed_tstates, 8);
+            assert_eq!(cpu.registers().a, result, "ED {opcode_byte:02X}");
+            assert_eq!(
+                cpu.architectural_state().f,
+                expected_flags,
+                "ED {opcode_byte:02X}, A={accumulator:02X}"
+            );
+            assert_eq!(
+                cpu.architectural_state().interrupt_mode,
+                super::Z80InterruptMode::Mode2
+            );
+        }
+    }
+}
+
+#[test]
+fn ed_interrupt_mode_aliases_set_modes_without_changing_flags_or_iffs() {
+    let cases = [
+        (0x46_u8, super::Z80InterruptMode::Mode0),
+        (0x4E, super::Z80InterruptMode::Mode0),
+        (0x66, super::Z80InterruptMode::Mode0),
+        (0x6E, super::Z80InterruptMode::Mode0),
+        (0x56, super::Z80InterruptMode::Mode1),
+        (0x76, super::Z80InterruptMode::Mode1),
+        (0x5E, super::Z80InterruptMode::Mode2),
+        (0x7E, super::Z80InterruptMode::Mode2),
+    ];
+    for (opcode_byte, expected_mode) in cases {
+        assert_eq!(super::ed_interrupt_mode(opcode_byte), Some(expected_mode));
+        for flags in [0x00_u8, 0xA5, 0xFF] {
+            let (cpu, elapsed_tstates) = run_ed_interrupt_mode_alias(
+                opcode_byte,
+                flags,
+                super::Z80InterruptMode::Mode2,
+                true,
+            );
+            assert_eq!(elapsed_tstates, 8);
+            assert_eq!(cpu.architectural_state().interrupt_mode, expected_mode);
+            assert_eq!(cpu.architectural_state().f, flags);
+        }
+    }
+}
+
+#[test]
+fn ed_neg_and_interrupt_mode_aliases_extend_only_m1_waits() {
+    let registers = Z80Registers {
+        pc: 0x4000,
+        a: 0x80,
+        r: 0xFE,
+        ..Z80Registers::default()
+    };
+    let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+    architectural_state.f = 0xD3;
+    let mut cpu = Z80::new_with_architectural_state(registers, architectural_state);
+    let elapsed = complete_ed_special_prefix_with_waits(&mut cpu, 0x4C, [1, 1], true);
+    assert_eq!(elapsed, 10);
+    assert_eq!(cpu.registers().a, 0x80);
+    assert_eq!(cpu.architectural_state().f, 0x87);
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InstructionBoundary { opcode: 0x4C }
+    );
+    assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0x4C));
+
+    let registers = Z80Registers {
+        pc: 0x4000,
+        r: 0xFE,
+        ..Z80Registers::default()
+    };
+    let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+    architectural_state.interrupt_mode = super::Z80InterruptMode::Mode2;
+    let mut cpu = Z80::new_with_architectural_state(registers, architectural_state);
+    let elapsed = complete_ed_special_prefix_with_waits(&mut cpu, 0x66, [1, 1], true);
+    assert_eq!(elapsed, 10);
+    assert_eq!(
+        cpu.architectural_state().interrupt_mode,
+        super::Z80InterruptMode::Mode0
+    );
+    assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0x66));
+}
+
+#[test]
+fn ed_interrupt_mode_alias_snapshot_rejects_opcode_mode_mismatch() {
+    let registers = Z80Registers {
+        pc: 0x4000,
+        r: 0x80,
+        ..Z80Registers::default()
+    };
+    let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+    architectural_state.interrupt_mode = super::Z80InterruptMode::Mode2;
+    let mut cpu = Z80::new_with_architectural_state(registers, architectural_state);
+    complete_ed_pair_prefix(&mut cpu, 0x4E, false);
+    let valid = cpu.snapshot();
+
+    let mut wrong_mode = valid;
+    wrong_mode.architectural_state.interrupt_mode = super::Z80InterruptMode::Mode1;
+    assert_eq!(Z80::restore(wrong_mode), Err(Z80Error::InvalidSnapshot));
+
+    let mut wrong_opcode = valid;
+    let super::Z80ExecutionSnapshot::PrefixedInstructionBoundary { prefix, opcode: _ } =
+        wrong_opcode.execution
+    else {
+        panic!("expected ED interrupt-mode boundary");
+    };
+    wrong_opcode.execution = super::Z80ExecutionSnapshot::PrefixedInstructionBoundary {
+        prefix,
+        opcode: 0x76,
+    };
+    assert_eq!(Z80::restore(wrong_opcode), Err(Z80Error::InvalidSnapshot));
+}
+
+#[test]
+fn ed_neg_and_interrupt_mode_alias_replay_is_partition_invariant() {
+    for opcode_byte in [0x4C_u8, 0x7C] {
+        let continuous = run_ed_neg_alias(opcode_byte, 0x80, 0xD3, 0xFE, false);
+        let partitioned = run_ed_neg_alias(opcode_byte, 0x80, 0xD3, 0xFE, true);
+        assert_eq!(continuous.0.snapshot(), partitioned.0.snapshot());
+        assert_eq!(continuous.1, partitioned.1);
+    }
+    for opcode_byte in [0x4E_u8, 0x66, 0x6E, 0x76, 0x7E] {
+        let continuous =
+            run_ed_interrupt_mode_alias(opcode_byte, 0xA5, super::Z80InterruptMode::Mode2, false);
+        let partitioned =
+            run_ed_interrupt_mode_alias(opcode_byte, 0xA5, super::Z80InterruptMode::Mode2, true);
+        assert_eq!(continuous.0.snapshot(), partitioned.0.snapshot());
+        assert_eq!(continuous.1, partitioned.1);
+    }
+}

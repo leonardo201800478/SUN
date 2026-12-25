@@ -327,3 +327,15 @@ Implementados ED 47 (`LD I,A`) e ED 4F (`LD R,A`).
 **OBSERVATION — V1:** o commit do registrador especial é representado no T5 interno. Essa fronteira é uma observação do modelo V1, não uma alegação de edge elétrica de silício.
 
 Testes cobrem os 256 valores de A em ambos os opcodes, flags preservadas, valores de R que atravessam bit 7, WAIT externo nos dois M1, snapshot/restore do T5, snapshots adulterados e replay contínuo versus particionado. O snapshot schema passa a 25. O inventário ED chega a **38 encodings implementados**. `LD A,I`/`LD A,R` (ED 57/5F) permanecem fora desta fatia devido ao contrato de P/V pós-interrupção.
+
+## 11. Atualização posterior — ED NEG/IM aliases, 25/12/2026
+
+Implementados os aliases observados no sequenciador V1:
+- `NEG`: ED 4C/54/5C/64/6C/74/7C, com a mesma operação e política de flags do ED 44 canônico.
+- `IM 0`: ED 4E/66/6E, equivalente ao ED 46 canônico.
+- `IM 1`: ED 76, equivalente ao ED 56 canônico.
+- `IM 2`: ED 7E, equivalente ao ED 5E canônico.
+
+**OBSERVATION — V1:** o decode por máscara confirma esses aliases e sua equivalência comportamental com as formas canônicas. **FACT — ZiLOG UM008011-0816 §7:** as formas canônicas têm dois M1 e total nominal de 8 T-states; o alias mapping não é promovido a fato de documentação ZiLOG.
+
+Testes cobrem todos os valores de A para NEG, flags documentadas com F3/F5 preservados pela política UNKNOWN do V2, modos de interrupção, preservação de flags/IFF, WAIT nos M1, snapshots de boundary e rejeição de opcode/mode adulterados. O inventário ED passa de 38 para **50 encodings implementados**. Snapshot schema permanece 25.
