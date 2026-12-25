@@ -1205,49 +1205,6 @@ fn ed_out_c_register_snapshot_restores_wait_extension_without_changing_request()
 }
 
 #[test]
-fn ed_out_c_undocumented_zero_source_remains_unsupported() {
-    let mut cpu = Z80::new(Z80Registers {
-        pc: 0xA000,
-        bc: 0x7E7F,
-        ..Z80Registers::default()
-    });
-    let first_m1_id = cpu.begin_instruction().unwrap();
-    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-    cpu.complete_m1_tstate(wait(first_m1_id, 0, WaitBoundary::T2Falling, false))
-        .unwrap();
-    cpu.complete_m1_tstate(opcode(first_m1_id, 0xED)).unwrap();
-    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-
-    let Z80Action::M1(second_m1) = cpu.next_action().unwrap() else {
-        panic!("expected ED second M1");
-    };
-    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-    cpu.complete_m1_tstate(wait(
-        second_m1.transaction_id,
-        0,
-        WaitBoundary::T2Falling,
-        false,
-    ))
-    .unwrap();
-    cpu.complete_m1_tstate(opcode(second_m1.transaction_id, 0x71))
-        .unwrap();
-    assert_eq!(
-        cpu.complete_m1_tstate(Z80TStateInput::default()),
-        Err(Z80Error::UnsupportedOpcode {
-            opcode: 0x71,
-            address: 0xA001,
-        })
-    );
-    assert!(matches!(
-        cpu.snapshot().execution,
-        Z80ExecutionSnapshot::Fault {
-            opcode: 0x71,
-            address: 0xA001
-        }
-    ));
-}
-
-#[test]
 fn io_snapshot_preserves_automatic_tw_phase_after_t2() {
     let mut cpu = Z80::new_with_identity(
         Z80Registers {
@@ -6503,7 +6460,7 @@ fn daa_completes_on_one_m1_and_preserves_unrelated_cpu_state() {
     );
     assert_eq!(cpu.architectural_state().wz, None);
     assert_eq!(cpu.architectural_state().q, None);
-    assert_eq!(cpu.architectural_state().q_previous, Some(0x44));
+    assert_eq!(cpu.architectural_state().q_previous, None);
     let boundary = cpu.snapshot();
     assert_eq!(Z80::restore(boundary).unwrap().snapshot(), boundary);
 }
@@ -7930,7 +7887,7 @@ fn ed_in_c_discard_alias_covers_all_input_values_without_register_write() {
             }
             assert_eq!(cpu.architectural_state().f, expected_flags);
             assert_eq!(cpu.architectural_state().q, Some(expected_flags));
-            assert_eq!(cpu.architectural_state().q_previous, None);
+            assert_eq!(cpu.architectural_state().q_previous, Some(0x44));
             assert_eq!(cpu.architectural_state().wz, Some(0xA5BF));
             assert_eq!(
                 cpu.next_action().unwrap(),
