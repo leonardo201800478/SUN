@@ -10549,3 +10549,715 @@ fn ed_block_io_snapshots_reject_mutated_initial_and_repeat_states() {
     invalid_repeat.execution = Z80ExecutionSnapshot::EdBlockIoRepeatInternal(repeat);
     assert_eq!(Z80::restore(invalid_repeat), Err(Z80Error::InvalidSnapshot));
 }
+
+
+fn v2_block_io_read_wait_for(
+    transaction_id: u64,
+    port_address: u16,
+    sample_id: u32,
+    asserted: bool,
+) -> Z80TStateInput {
+    let transaction_key = key(transaction_id);
+    let descriptor = TransactionDescriptor::io_read_authorized(
+        transaction_key,
+        port_address,
+        io_read_authorization(
+            transaction_key.owner,
+            transaction_key.generation,
+            port_address,
+        ),
+    )
+    .unwrap();
+    let mut ledger = PendingBusTransaction::new(descriptor).unwrap();
+    ledger.begin().unwrap();
+    let mut observation = None;
+    for index in 0..=sample_id {
+        if index == 1 {
+            ledger.record_automatic_tw(transaction_key, 0).unwrap();
+        }
+        observation = Some(
+            ledger
+                .record_wait_sample(
+                    transaction_key,
+                    index,
+                    WaitSource::Fixture,
+                    if index == 0 {
+                        WaitBoundary::T2Falling
+                    } else {
+                        WaitBoundary::TwFalling
+                    },
+                    if index == sample_id { asserted } else { true },
+                )
+                .unwrap(),
+        );
+    }
+    Z80TStateInput {
+        wait_observation: observation,
+        ..Z80TStateInput::default()
+    }
+}
+
+fn v2_block_io_read_sample(
+    transaction_id: u64,
+    port_address: u16,
+    value: u8,
+) -> Z80TStateInput {
+    let transaction_key = key(transaction_id);
+    let descriptor = TransactionDescriptor::io_read_authorized(
+        transaction_key,
+        port_address,
+        io_read_authorization(
+            transaction_key.owner,
+            transaction_key.generation,
+            port_address,
+        ),
+    )
+    .unwrap();
+    let mut ledger = PendingBusTransaction::new(descriptor).unwrap();
+    ledger.begin().unwrap();
+    ledger
+        .record_wait_sample(
+            transaction_key,
+            0,
+            WaitSource::Fixture,
+            WaitBoundary::T2Falling,
+            false,
+        )
+        .unwrap();
+    ledger.record_automatic_tw(transaction_key, 0).unwrap();
+    ledger
+        .record_wait_sample(
+            transaction_key,
+            1,
+            WaitSource::Fixture,
+            WaitBoundary::TwFalling,
+            false,
+        )
+        .unwrap();
+    let sample = ledger
+        .sample(
+            transaction_key,
+            0,
+            BusBoundary::IoReadT3Inference,
+            u64::from(value),
+        )
+        .unwrap();
+    Z80TStateInput {
+        io_sample: Some(sample),
+        ..Z80TStateInput::default()
+    }
+}
+
+fn v2_block_io_write_plan(port_address: u16) -> CommitPlan {
+    let authorization = IoCommitAuthorization::test_fixture(
+        IoCommitAuthorizationSelector::new(
+            ProfileIdentity::new("sms1-z80-test", 1, 1).unwrap(),
+            SoftwareDeviceModelIdentity::new("sms1-z80-model", 1, 1).unwrap(),
+            DeviceIdentity::new("sms-vdp-z80-test", DeviceRevision::Exact(1)).unwrap(),
+            IoOperationId::new("vdp-control-write-test").unwrap(),
+            PortMatch::new(port_address, u16::MAX).unwrap(),
+            IoDirection::Write,
+        ),
+        TestEvidence {
+            digest: [0xA5; 32],
+            class: DeviceEvidenceClass::Observation,
+            source_locator: "test://z80/io-write",
+            source_revision: "z80-fixture-1",
+            observation_scenario: Some("one-control-write"),
+        },
+        IoCommitRuntimeIdentity::new(0, 0).unwrap(),
+    )
+    .unwrap();
+    CommitPlan {
+        marker_id: 0,
+        boundary: BusBoundary::IoWriteOperationCompletion,
+        evidence: EvidenceClass::Observation,
+        authorization: Some(authorization),
+    }
+}
+
+fn v2_block_io_write_wait(
+    transaction_id: u64,
+    port_address: u16,
+    data: u8,
+    sample_id: u32,
+    asserted: bool,
+) -> Z80TStateInput {
+    let transaction_key = key(transaction_id);
+    let descriptor = TransactionDescriptor::io_write(
+        transaction_key,
+        port_address,
+        data,
+        v2_block_io_write_plan(port_address),
+    )
+    .unwrap();
+    let mut ledger = PendingBusTransaction::new(descriptor).unwrap();
+    ledger.begin().unwrap();
+    let mut observation = None;
+    for index in 0..=sample_id {
+        if index == 1 {
+            ledger.record_automatic_tw(transaction_key, 0).unwrap();
+        }
+        observation = Some(
+            ledger
+                .record_wait_sample(
+                    transaction_key,
+                    index,
+                    WaitSource::Fixture,
+                    if index == 0 {
+                        WaitBoundary::T2Falling
+                    } else {
+                        WaitBoundary::TwFalling
+                    },
+                    if index == sample_id { asserted } else { true },
+                )
+                .unwrap(),
+        );
+    }
+    Z80TStateInput {
+        wait_observation: observation,
+        ..Z80TStateInput::default()
+    }
+}
+
+fn v2_block_io_write_commit(
+    transaction_id: u64,
+    port_address: u16,
+    data: u8,
+) -> Z80TStateInput {
+    let transaction_key = key(transaction_id);
+    let plan = v2_block_io_write_plan(port_address);
+    let descriptor =
+        TransactionDescriptor::io_write(transaction_key, port_address, data, plan).unwrap();
+    let mut ledger = PendingBusTransaction::new(descriptor).unwrap();
+    ledger.begin().unwrap();
+    ledger
+        .record_wait_sample(
+            transaction_key,
+            0,
+            WaitSource::Fixture,
+            WaitBoundary::T2Falling,
+            false,
+        )
+        .unwrap();
+    ledger.record_automatic_tw(transaction_key, 0).unwrap();
+    ledger
+        .record_wait_sample(
+            transaction_key,
+            1,
+            WaitSource::Fixture,
+            WaitBoundary::TwFalling,
+            false,
+        )
+        .unwrap();
+    let receipt = ledger
+        .commit_with(
+            transaction_key,
+            0,
+            plan.boundary,
+            (u64::from(port_address) << 8) | u64::from(data),
+            || Ok::<(), ()>(()),
+        )
+        .unwrap();
+    Z80TStateInput {
+        io_commit: Some(receipt),
+        ..Z80TStateInput::default()
+    }
+}
+
+fn complete_v2_block_io_read(
+    cpu: &mut Z80,
+    transaction_id: u64,
+    port_address: u16,
+    value: u8,
+    restore_each_tstate: bool,
+) {
+    let Z80Action::IoRead(t1) = cpu.next_action().unwrap() else {
+        panic!("expected block-I/O port-read T1");
+    };
+    assert_eq!(t1.transaction_id, transaction_id);
+    assert_eq!(t1.port_address, port_address);
+    assert_eq!(t1.phase, IoCyclePhase::T1);
+    cpu.complete_io_read_tstate(Z80TStateInput::default())
+        .unwrap();
+    maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
+
+    let Z80Action::IoRead(t2) = cpu.next_action().unwrap() else {
+        panic!("expected block-I/O port-read T2");
+    };
+    assert_eq!(t2.phase, IoCyclePhase::T2);
+    cpu.complete_io_read_tstate(v2_block_io_read_wait_for(
+        transaction_id,
+        port_address,
+        0,
+        false,
+    ))
+    .unwrap();
+    maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
+
+    let Z80Action::IoRead(tw) = cpu.next_action().unwrap() else {
+        panic!("expected block-I/O automatic TW");
+    };
+    assert_eq!(tw.phase, IoCyclePhase::TwAutomatic);
+    cpu.complete_io_read_tstate(v2_block_io_read_wait_for(
+        transaction_id,
+        port_address,
+        1,
+        false,
+    ))
+    .unwrap();
+    maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
+
+    let Z80Action::IoRead(t3) = cpu.next_action().unwrap() else {
+        panic!("expected block-I/O port-read T3");
+    };
+    assert_eq!(t3.phase, IoCyclePhase::T3);
+    assert!(t3.data_sample);
+    cpu.complete_io_read_tstate(v2_block_io_read_sample(
+        transaction_id,
+        port_address,
+        value,
+    ))
+    .unwrap();
+    maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
+}
+
+fn complete_v2_block_io_write(
+    cpu: &mut Z80,
+    transaction_id: u64,
+    port_address: u16,
+    data: u8,
+    restore_each_tstate: bool,
+) {
+    let Z80Action::IoWrite(t1) = cpu.next_action().unwrap() else {
+        panic!("expected block-I/O port-write T1");
+    };
+    assert_eq!(t1.transaction_id, transaction_id);
+    assert_eq!((t1.port_address, t1.data), (port_address, data));
+    assert_eq!(t1.phase, IoCyclePhase::T1);
+    cpu.complete_io_write_tstate(Z80TStateInput::default())
+        .unwrap();
+    maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
+
+    let Z80Action::IoWrite(t2) = cpu.next_action().unwrap() else {
+        panic!("expected block-I/O port-write T2");
+    };
+    assert_eq!(t2.phase, IoCyclePhase::T2);
+    cpu.complete_io_write_tstate(v2_block_io_write_wait(
+        transaction_id,
+        port_address,
+        data,
+        0,
+        false,
+    ))
+    .unwrap();
+    maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
+
+    let Z80Action::IoWrite(tw) = cpu.next_action().unwrap() else {
+        panic!("expected block-I/O automatic TW");
+    };
+    assert_eq!(tw.phase, IoCyclePhase::TwAutomatic);
+    cpu.complete_io_write_tstate(v2_block_io_write_wait(
+        transaction_id,
+        port_address,
+        data,
+        1,
+        false,
+    ))
+    .unwrap();
+    maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
+
+    let Z80Action::IoWrite(t3) = cpu.next_action().unwrap() else {
+        panic!("expected block-I/O port-write T3");
+    };
+    assert_eq!(t3.phase, IoCyclePhase::T3);
+    assert!(t3.device_commit_pending);
+    cpu.complete_io_write_tstate(v2_block_io_write_commit(
+        transaction_id,
+        port_address,
+        data,
+    ))
+    .unwrap();
+    maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
+}
+
+#[derive(Debug, Clone, Copy)]
+struct EdBlockIoV2Case {
+    opcode: u8,
+    bc: u16,
+    hl: u16,
+    value: u8,
+    expected_bc: u16,
+    expected_hl: u16,
+    expected_flags: u8,
+    expected_repeat: bool,
+    expected_wz: u16,
+}
+
+fn run_v2_ed_block_io(
+    case: EdBlockIoV2Case,
+    restore_each_tstate: bool,
+) -> (Z80, u32) {
+    let mut registers = Z80Registers {
+        pc: 0x4000,
+        r: 0x80,
+        a: 0x5A,
+        bc: case.bc,
+        hl: case.hl,
+        ..Z80Registers::default()
+    };
+    registers.r &= 0xFF;
+    let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+    architectural_state.f = 0xA5;
+    architectural_state.q = Some(0x5A);
+    architectural_state.q_previous = Some(0xC3);
+    architectural_state.wz = Some(0xBEEF);
+    let mut cpu = Z80::new_with_architectural_state(registers, architectural_state);
+
+    let second_m1_id = complete_ed_pair_prefix(&mut cpu, case.opcode, restore_each_tstate);
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InternalTState {
+            opcode: case.opcode,
+            phase: InternalTStatePhase::T9,
+        }
+    );
+    cpu.complete_internal_tstate(Z80TStateInput::default())
+        .unwrap();
+    maybe_restore_ed_pair_cpu(&mut cpu, restore_each_tstate);
+    assert_eq!(cpu.registers().b, ((case.bc >> 8) as u8).wrapping_sub(1));
+
+    let input = matches!(case.opcode, 0xA2 | 0xAA | 0xB2 | 0xBA);
+    let direction = if matches!(case.opcode, 0xAA | 0xBA | 0xAB | 0xBB) {
+        -1_i16
+    } else {
+        1_i16
+    };
+    let port_address = if input {
+        case.bc
+    } else {
+        (u16::from((case.bc >> 8) as u8).wrapping_sub(1) << 8) | (case.bc & 0x00FF)
+    };
+    let first_bus_id = second_m1_id + 1;
+    let second_bus_id = second_m1_id + 2;
+
+    if input {
+        complete_v2_block_io_read(
+            &mut cpu,
+            first_bus_id,
+            port_address,
+            case.value,
+            restore_each_tstate,
+        );
+        complete_ed_pair_memory_write(
+            &mut cpu,
+            second_bus_id,
+            case.hl,
+            case.value,
+            0,
+            restore_each_tstate,
+        );
+    } else {
+        complete_ed_pair_memory_read(
+            &mut cpu,
+            first_bus_id,
+            case.hl,
+            case.value,
+            0,
+            restore_each_tstate,
+        );
+        complete_v2_block_io_write(
+            &mut cpu,
+            second_bus_id,
+            port_address,
+            case.value,
+            restore_each_tstate,
+        );
+    }
+
+    let elapsed = if case.expected_repeat { 21 } else { 16 };
+    if case.expected_repeat {
+        for (remaining, phase) in [
+            (5, InternalTStatePhase::T17),
+            (4, InternalTStatePhase::T18),
+            (3, InternalTStatePhase::T19),
+            (2, InternalTStatePhase::T20),
+            (1, InternalTStatePhase::T21),
+        ] {
+            assert_eq!(
+                cpu.next_action().unwrap(),
+                Z80Action::InternalTState {
+                    opcode: case.opcode,
+                    phase,
+                }
+            );
+            assert_eq!(
+                super::ed_block_io_repeat_phase(remaining),
+                Some(phase)
+            );
+            cpu.complete_internal_tstate(Z80TStateInput::default())
+                .unwrap();
+            maybe_restore_ed_pair_cpu(&mut cpu, restore_each_tstate);
+        }
+    }
+
+    assert_eq!(cpu.registers().bc, case.expected_bc);
+    assert_eq!(cpu.registers().hl, case.expected_hl);
+    assert_eq!(cpu.registers().pc, if case.expected_repeat { 0x4000 } else { 0x4002 });
+    assert_eq!(cpu.architectural_state().f, case.expected_flags);
+    assert_eq!(cpu.architectural_state().q, Some(case.expected_flags));
+    assert_eq!(cpu.architectural_state().q_previous, Some(0x5A));
+    assert_eq!(cpu.architectural_state().wz, Some(case.expected_wz));
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InstructionBoundary { opcode: case.opcode }
+    );
+    assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(case.opcode));
+    let snapshot = cpu.snapshot();
+    assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
+    (cpu, elapsed)
+}
+
+#[test]
+fn ed_block_io_all_eight_forms_match_v1_flags_addresses_wz_and_timing() {
+    let cases = [
+        EdBlockIoV2Case {
+            opcode: 0xA2, // INI
+            bc: 0xA5BE,
+            hl: 0x4000,
+            value: 0x7F,
+            expected_bc: 0xA4BE,
+            expected_hl: 0x4001,
+            expected_flags: 0xB1,
+            expected_repeat: false,
+            expected_wz: 0xA5BF,
+        },
+        EdBlockIoV2Case {
+            opcode: 0xAA, // IND
+            bc: 0xA501,
+            hl: 0x4000,
+            value: 0x80,
+            expected_bc: 0xA401,
+            expected_hl: 0x3FFF,
+            expected_flags: 0xA2,
+            expected_repeat: false,
+            expected_wz: 0xA500,
+        },
+        EdBlockIoV2Case {
+            opcode: 0xB2, // INIR
+            bc: 0x03FE,
+            hl: 0xFFFF,
+            value: 0xFF,
+            expected_bc: 0x02FE,
+            expected_hl: 0x0000,
+            expected_flags: 0x07,
+            expected_repeat: true,
+            expected_wz: 0x4001,
+        },
+        EdBlockIoV2Case {
+            opcode: 0xBA, // INDR
+            bc: 0x0201,
+            hl: 0x0000,
+            value: 0x01,
+            expected_bc: 0x0101,
+            expected_hl: 0xFFFF,
+            expected_flags: 0x00,
+            expected_repeat: true,
+            expected_wz: 0x4001,
+        },
+        EdBlockIoV2Case {
+            opcode: 0xA3, // OUTI
+            bc: 0x02FE,
+            hl: 0x40FF,
+            value: 0x02,
+            expected_bc: 0x01FE,
+            expected_hl: 0x4100,
+            expected_flags: 0x04,
+            expected_repeat: false,
+            expected_wz: 0x01FF,
+        },
+        EdBlockIoV2Case {
+            opcode: 0xAB, // OUTD
+            bc: 0x0200,
+            hl: 0x4000,
+            value: 0xFF,
+            expected_bc: 0x0100,
+            expected_hl: 0x3FFF,
+            expected_flags: 0x13,
+            expected_repeat: false,
+            expected_wz: 0x00FF,
+        },
+        EdBlockIoV2Case {
+            opcode: 0xB3, // OTIR
+            bc: 0x03FE,
+            hl: 0x40FF,
+            value: 0xFF,
+            expected_bc: 0x02FE,
+            expected_hl: 0x4100,
+            expected_flags: 0x02,
+            expected_repeat: true,
+            expected_wz: 0x4001,
+        },
+        EdBlockIoV2Case {
+            opcode: 0xBB, // OTDR
+            bc: 0x03FE,
+            hl: 0x4000,
+            value: 0xFF,
+            expected_bc: 0x02FE,
+            expected_hl: 0x3FFF,
+            expected_flags: 0x07,
+            expected_repeat: true,
+            expected_wz: 0x4001,
+        },
+    ];
+
+    for case in cases {
+        let (continuous, elapsed) = run_v2_ed_block_io(case, false);
+        let (partitioned, partitioned_elapsed) = run_v2_ed_block_io(case, true);
+        assert_eq!(elapsed, if case.expected_repeat { 21 } else { 16 });
+        assert_eq!(partitioned_elapsed, elapsed);
+        assert_eq!(continuous.snapshot(), partitioned.snapshot());
+    }
+}
+
+#[test]
+fn ed_block_io_snapshot_restore_preserves_waited_bus_and_repeat_continuations() {
+    let case = EdBlockIoV2Case {
+        opcode: 0xB2, // INIR
+        bc: 0x03FE,
+        hl: 0xFFFF,
+        value: 0xFF,
+        expected_bc: 0x02FE,
+        expected_hl: 0x0000,
+        expected_flags: 0x07,
+        expected_repeat: true,
+        expected_wz: 0x4001,
+    };
+    let mut registers = Z80Registers {
+        pc: 0x4000,
+        r: 0x80,
+        a: 0x5A,
+        bc: case.bc,
+        hl: case.hl,
+        ..Z80Registers::default()
+    };
+    registers.r &= 0xFF;
+    let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+    architectural_state.f = 0xA5;
+    architectural_state.q = Some(0x5A);
+    architectural_state.q_previous = Some(0xC3);
+    architectural_state.wz = Some(0xBEEF);
+    let mut cpu = Z80::new_with_architectural_state(registers, architectural_state);
+    let second_m1_id = complete_ed_pair_prefix(&mut cpu, case.opcode, true);
+
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InternalTState {
+            opcode: case.opcode,
+            phase: InternalTStatePhase::T9,
+        }
+    );
+    cpu.complete_internal_tstate(Z80TStateInput::default()).unwrap();
+    maybe_restore_ed_pair_cpu(&mut cpu, true);
+
+    let port_address = case.bc;
+    let io_id = second_m1_id + 1;
+    let Z80Action::IoRead(t1) = cpu.next_action().unwrap() else {
+        panic!("expected INIR I/O read T1");
+    };
+    assert_eq!(t1.transaction_id, io_id);
+    cpu.complete_io_read_tstate(Z80TStateInput::default()).unwrap();
+    maybe_restore_ed_pair_cpu(&mut cpu, true);
+
+    let Z80Action::IoRead(t2) = cpu.next_action().unwrap() else {
+        panic!("expected INIR I/O read T2");
+    };
+    assert_eq!(t2.phase, IoCyclePhase::T2);
+    cpu.complete_io_read_tstate(v2_block_io_read_wait_for(
+        io_id,
+        port_address,
+        0,
+        true,
+    ))
+    .unwrap();
+    maybe_restore_ed_pair_cpu(&mut cpu, true);
+
+    let Z80Action::IoRead(tw_auto) = cpu.next_action().unwrap() else {
+        panic!("expected INIR automatic TW");
+    };
+    assert_eq!(tw_auto.phase, IoCyclePhase::TwAutomatic);
+    cpu.complete_io_read_tstate(v2_block_io_read_wait_for(
+        io_id,
+        port_address,
+        1,
+        true,
+    ))
+    .unwrap();
+    maybe_restore_ed_pair_cpu(&mut cpu, true);
+
+    let Z80Action::IoRead(tw_external) = cpu.next_action().unwrap() else {
+        panic!("expected INIR external TW");
+    };
+    assert_eq!(tw_external.phase, IoCyclePhase::TwExternal);
+    cpu.complete_io_read_tstate(v2_block_io_read_wait_for(
+        io_id,
+        port_address,
+        2,
+        false,
+    ))
+    .unwrap();
+    maybe_restore_ed_pair_cpu(&mut cpu, true);
+
+    let Z80Action::IoRead(t3) = cpu.next_action().unwrap() else {
+        panic!("expected INIR I/O read T3");
+    };
+    assert_eq!(t3.phase, IoCyclePhase::T3);
+    cpu.complete_io_read_tstate(v2_block_io_read_sample(
+        io_id,
+        port_address,
+        case.value,
+    ))
+    .unwrap();
+    maybe_restore_ed_pair_cpu(&mut cpu, true);
+
+    complete_ed_pair_memory_write(
+        &mut cpu,
+        second_m1_id + 2,
+        case.hl,
+        case.value,
+        1,
+        true,
+    );
+
+    for (remaining, phase) in [
+        (5, InternalTStatePhase::T17),
+        (4, InternalTStatePhase::T18),
+        (3, InternalTStatePhase::T19),
+        (2, InternalTStatePhase::T20),
+        (1, InternalTStatePhase::T21),
+    ] {
+        assert_eq!(
+            cpu.next_action().unwrap(),
+            Z80Action::InternalTState {
+                opcode: case.opcode,
+                phase,
+            }
+        );
+        let snapshot = cpu.snapshot();
+        assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
+        assert_eq!(super::ed_block_io_repeat_phase(remaining), Some(phase));
+        cpu.complete_internal_tstate(Z80TStateInput::default())
+            .unwrap();
+        maybe_restore_ed_pair_cpu(&mut cpu, true);
+    }
+
+    assert_eq!(cpu.registers().bc, case.expected_bc);
+    assert_eq!(cpu.registers().hl, case.expected_hl);
+    assert_eq!(cpu.registers().pc, 0x4000);
+    assert_eq!(cpu.architectural_state().f, case.expected_flags);
+    assert_eq!(cpu.architectural_state().wz, Some(case.expected_wz));
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InstructionBoundary { opcode: case.opcode }
+    );
+}
