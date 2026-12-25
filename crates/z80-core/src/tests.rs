@@ -77,11 +77,7 @@ fn wait_for_key(
                     } else {
                         WaitBoundary::TwFalling
                     },
-                    if index == sample_id {
-                        asserted
-                    } else {
-                        sample_id >= 2
-                    },
+                    if index == sample_id { asserted } else { true },
                 )
                 .unwrap(),
         );
