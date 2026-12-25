@@ -8731,7 +8731,7 @@ fn ed_interrupt_mode_aliases_set_modes_without_changing_flags_or_iffs() {
 
 #[test]
 fn ed_neg_and_interrupt_mode_aliases_extend_only_m1_waits() {
-    let mut registers = Z80Registers {
+    let registers = Z80Registers {
         pc: 0x4000,
         a: 0x80,
         r: 0xFE,
@@ -8743,7 +8743,7 @@ fn ed_neg_and_interrupt_mode_aliases_extend_only_m1_waits() {
     let elapsed = complete_ed_special_prefix_with_waits(&mut cpu, 0x4C, [1, 1], true);
     assert_eq!(elapsed, 10);
     assert_eq!(cpu.registers().a, 0x80);
-    assert_eq!(cpu.architectural_state().f & 0xD7, 0xD7);
+    assert_eq!(cpu.architectural_state().f, 0x87);
     assert_eq!(
         cpu.next_action().unwrap(),
         Z80Action::InstructionBoundary { opcode: 0x4C }
