@@ -8883,3 +8883,222 @@ fn ed_neg_and_interrupt_mode_alias_replay_is_partition_invariant() {
         assert_eq!(continuous.1, partitioned.1);
     }
 }
+
+fn run_ed_nibble_rotate(
+    opcode_byte: u8,
+    accumulator: u8,
+    memory_value: u8,
+    hl: u16,
+    flags: u8,
+    waits: [u8; 2],
+    restore_each_tstate: bool,
+) -> (Z80, u32) {
+    let registers = Z80Registers {
+        pc: 0x4000,
+        r: 0xFE,
+        a: accumulator,
+        hl,
+        ..Z80Registers::default()
+    };
+    let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+    architectural_state.f = flags;
+    architectural_state.wz = Some(0xBEEF);
+    architectural_state.q = Some(0x12);
+    architectural_state.q_previous = Some(0x34);
+    let mut cpu = Z80::new_with_architectural_state(registers, architectural_state);
+
+    let second_m1_id = complete_ed_pair_prefix(&mut cpu, opcode_byte, restore_each_tstate);
+    let mut elapsed_tstates = 8_u32;
+    let (result_a, result_memory, result_flags) =
+        super::ed_nibble_rotate_result(opcode_byte, accumulator, memory_value, flags).unwrap();
+
+    elapsed_tstates += complete_ed_pair_memory_read(
+        &mut cpu,
+        second_m1_id + 1,
+        hl,
+        memory_value,
+        waits[0],
+        restore_each_tstate,
+    );
+    assert_eq!(cpu.registers().a, accumulator);
+    assert_eq!(cpu.architectural_state().f, flags);
+    assert_eq!(cpu.architectural_state().wz, Some(0xBEEF));
+
+    for (remaining, phase) in [
+        (4, InternalTStatePhase::T12),
+        (3, InternalTStatePhase::T13),
+        (2, InternalTStatePhase::T14),
+        (1, InternalTStatePhase::T15),
+    ] {
+        assert_eq!(
+            cpu.next_action().unwrap(),
+            Z80Action::InternalTState {
+                opcode: opcode_byte,
+                phase,
+            }
+        );
+        assert_eq!(super::ed_nibble_rotate_phase(remaining), Some(phase));
+        cpu.complete_internal_tstate(Z80TStateInput::default())
+            .unwrap();
+        elapsed_tstates += 1;
+        maybe_restore_ed_pair_cpu(&mut cpu, restore_each_tstate);
+    }
+
+    assert_eq!(cpu.registers().a, result_a);
+    assert_eq!(cpu.architectural_state().f, result_flags);
+    assert_eq!(cpu.architectural_state().wz, Some(hl.wrapping_add(1)));
+    assert_eq!(cpu.architectural_state().q, Some(0x12));
+    assert_eq!(cpu.architectural_state().q_previous, Some(0x34));
+
+    elapsed_tstates += complete_ed_pair_memory_write(
+        &mut cpu,
+        second_m1_id + 2,
+        hl,
+        result_memory,
+        waits[1],
+        restore_each_tstate,
+    );
+    assert_eq!(cpu.registers().pc, 0x4002);
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InstructionBoundary {
+            opcode: opcode_byte
+        }
+    );
+    assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
+    let snapshot = cpu.snapshot();
+    assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
+    (cpu, elapsed_tstates)
+}
+
+#[test]
+fn ed_rrd_rld_nibble_transform_and_flags_cover_all_byte_pairs() {
+    for opcode_byte in [0x67_u8, 0x6F] {
+        for accumulator in 0_u16..=255 {
+            for memory_value in 0_u16..=255 {
+                for carry in [0_u8, 1] {
+                    let accumulator = accumulator as u8;
+                    let memory_value = memory_value as u8;
+                    let previous_flags = 0xFE | carry;
+                    let (result_a, result_memory) = match opcode_byte {
+                        0x67 => (
+                            (accumulator & 0xF0) | (memory_value & 0x0F),
+                            ((accumulator & 0x0F) << 4) | (memory_value >> 4),
+                        ),
+                        0x6F => (
+                            (accumulator & 0xF0) | (memory_value >> 4),
+                            (memory_value << 4) | (accumulator & 0x0F),
+                        ),
+                        _ => unreachable!(),
+                    };
+                    let mut expected_flags = (previous_flags & 0x01) | (result_a & 0xA8);
+                    if result_a == 0 {
+                        expected_flags |= 0x40;
+                    }
+                    if result_a.count_ones() % 2 == 0 {
+                        expected_flags |= 0x04;
+                    }
+                    assert_eq!(
+                        super::ed_nibble_rotate_result(
+                            opcode_byte,
+                            accumulator,
+                            memory_value,
+                            previous_flags,
+                        ),
+                        Some((result_a, result_memory, expected_flags)),
+                        "ED {opcode_byte:02X}, A={accumulator:02X}, (HL)={memory_value:02X}, C={carry}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn ed_rrd_rld_are_eighteen_tstates_and_resume_wait_snapshot_restore() {
+    for opcode_byte in [0x67_u8, 0x6F] {
+        for accumulator in [0x00_u8, 0x5A, 0xFF] {
+            for memory_value in [0x00_u8, 0x01, 0x7E, 0x80, 0xFF] {
+                for hl in [0x0000_u16, 0x7FFF, 0x8000, 0xFFFF] {
+                    for carry in [false, true] {
+                        let flags = if carry { 0xD5 } else { 0xD4 };
+                        let nominal = run_ed_nibble_rotate(
+                            opcode_byte,
+                            accumulator,
+                            memory_value,
+                            hl,
+                            flags,
+                            [0, 0],
+                            false,
+                        );
+                        let continuous = run_ed_nibble_rotate(
+                            opcode_byte,
+                            accumulator,
+                            memory_value,
+                            hl,
+                            flags,
+                            [1, 1],
+                            false,
+                        );
+                        let partitioned = run_ed_nibble_rotate(
+                            opcode_byte,
+                            accumulator,
+                            memory_value,
+                            hl,
+                            flags,
+                            [1, 1],
+                            true,
+                        );
+                        assert_eq!(nominal.1, 18);
+                        assert_eq!(continuous.1, 20);
+                        assert_eq!(partitioned.1, 20);
+                        assert_eq!(nominal.0.snapshot(), continuous.0.snapshot());
+                        assert_eq!(continuous.0.snapshot(), partitioned.0.snapshot());
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn ed_rrd_rld_internal_and_write_snapshots_reject_mutated_results() {
+    let registers = Z80Registers {
+        pc: 0x4000,
+        r: 0x80,
+        a: 0x5A,
+        hl: 0xFFFF,
+        ..Z80Registers::default()
+    };
+    let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+    architectural_state.f = 0xA5;
+    architectural_state.wz = Some(0x1234);
+    let mut cpu = Z80::new_with_architectural_state(registers, architectural_state);
+    let second_m1_id = complete_ed_pair_prefix(&mut cpu, 0x67, true);
+    complete_ed_pair_memory_read(&mut cpu, second_m1_id + 1, 0xFFFF, 0xC3, 0, true);
+
+    let mut invalid_internal = cpu.snapshot();
+    let Z80ExecutionSnapshot::EdNibbleRotate(mut internal) = invalid_internal.execution else {
+        panic!("expected RRD internal continuation");
+    };
+    internal.result_memory ^= 1;
+    invalid_internal.execution = Z80ExecutionSnapshot::EdNibbleRotate(internal);
+    assert_eq!(
+        Z80::restore(invalid_internal),
+        Err(Z80Error::InvalidSnapshot)
+    );
+
+    for _ in 0..4 {
+        cpu.complete_internal_tstate(Z80TStateInput::default())
+            .unwrap();
+    }
+    let valid_write = cpu.snapshot();
+    assert_eq!(Z80::restore(valid_write).unwrap().snapshot(), valid_write);
+    let Z80ExecutionSnapshot::MemoryWrite(mut write) = valid_write.execution else {
+        panic!("expected RRD memory-write continuation");
+    };
+    write.data ^= 1;
+    let mut invalid_write = valid_write;
+    invalid_write.execution = Z80ExecutionSnapshot::MemoryWrite(write);
+    assert_eq!(Z80::restore(invalid_write), Err(Z80Error::InvalidSnapshot));
+}

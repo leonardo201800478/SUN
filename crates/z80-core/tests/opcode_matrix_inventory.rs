@@ -114,7 +114,7 @@ fn opcode_matrix_covers_all_seven_spaces_with_traceable_rows() {
     }
 
     assert_eq!(implemented.get("CB"), Some(&256));
-    assert_eq!(implemented.get("ED"), Some(&58));
+    assert_eq!(implemented.get("ED"), Some(&60));
     assert_eq!(implemented.get("DD").copied().unwrap_or(0), 0);
     assert_eq!(implemented.get("FD").copied().unwrap_or(0), 0);
     assert_eq!(implemented.get("DDCB").copied().unwrap_or(0), 0);
@@ -206,6 +206,17 @@ fn opcode_matrix_records_documented_and_observed_edge_cases() {
     assert_eq!(ld_load_sp[7], "6");
     assert_eq!(ld_load_sp[11], "implemented");
     assert_eq!(ld_load_sp[15], "PASS");
+
+    for (opcode, mnemonic) in [("0x67", "RRD"), ("0x6F", "RLD")] {
+        let row = matrix_row("ED", opcode);
+        assert_eq!(row[2], mnemonic);
+        assert_eq!(row[6], "18");
+        assert_eq!(row[7], "4");
+        assert_eq!(row[8], "M1+RFSH;M1+RFSH;MEM_R;INTERNAL(4T);MEM_W");
+        assert_eq!(row[10], "OBSERVATION");
+        assert_eq!(row[11], "implemented");
+        assert_eq!(row[15], "PASS");
+    }
 
     let ld_i_a = matrix_row("ED", "0x47");
     assert_eq!(ld_i_a[2], "LD I,A");

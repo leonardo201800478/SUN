@@ -1,8 +1,8 @@
 # SUN V2 — SMS Z80 deterministic synthetic workload and coverage matrix
 
-**Status:** CURRENT COVERAGE MATRIX — SWL-10/Z80-T1 is integrated; no new opcode semantics, hardware behavior, or production I/O authorization.
-**Code baseline:** Z80 execution/integration coverage after PR #1898 (`46320d7b106accf15fd7f473ea8d6eac4d09d730`), with architectural snapshot carriers updated by PR #1956 (merge SHA `b58aa80187878ee3701298c4c5b16db92c80c515`) and operational status recorded by PR #1957 (main SHA `0cda9eb2a6893a733945e88dda8d79debb255748`).
-**Purpose:** define a deterministic, ROM-free workload for regression and coverage analysis of the currently implemented SMS CPU path. This document does not select or authorize the next Z80 implementation slice.
+**Status:** CURRENT COVERAGE MATRIX — SWL-11 ED RRD/RLD core regression is implemented in the active Z80-04 candidate; no ROM/BIOS or production I/O authorization.
+**Code baseline:** `main` after PR #2111 and PR #2112 (merge SHA `f1404236d3e5b8ddd042b0ad568d7c3cf984c4cb`); this candidate adds RRD/RLD and snapshot schema v27.
+**Purpose:** define deterministic, ROM-free regression workloads. On 2026-12-25 the owner explicitly authorized direct V1-to-V2 Z80 porting, with ZiLOG as the architectural authority and V1 as behavioral oracle; this candidate is the next bounded RRD/RLD slice.
 
 ## 1. Scope and non-goals
 
@@ -49,9 +49,9 @@ The following inventory is grounded in the current `z80-core` tests, `sms-machin
 | M1 / unsupported opcode | Core | `unsupported_opcode_faults_explicitly_after_m1` | Unsupported instructions remain explicit faults; do not silently map them to NOP. |
 | WAIT / snapshot / restore | Core + SMS integration | Core: `snapshot_restore_preserves_mid_wait_continuation`, plus family-specific WAIT tests. SMS: `missing_wait_observation_blocks_before_the_tstate_advances`, `cpu_run_loop_preserves_wait_sample_when_horizon_stops_at_m1_t2` | WAIT sample is consumed only after the corresponding T-state completes. |
 | Bounded execution drivers | SMS integration | `synthetic_program_executes_multiple_instructions_through_machine_driver`; `instruction_driver_resumes_after_temporal_horizon_without_restarting`; `instruction_and_cpu_run_drivers_share_resumable_machine_state` | CPU + CHRONOS + currently authorized memory only; no VDP/PSG clocking or gameplay. |
-| Optional WZ/Q architectural carriers | Core + SMS composition | PR #1956: Ready/M1/WAIT snapshot round-trips and preservation through `SmsMachine` composition | Snapshot v14 preserves explicit `Some` values; `None` remains UNKNOWN. No per-opcode WZ/Q transition, reset value or silicon behavior is implemented. |
+| Optional WZ/Q architectural carriers | Core + SMS composition | PR #1956; RRD/RLD extension in this candidate | Snapshot v27 preserves optional values. RRD/RLD set WZ=HL+1 as a V1 OBSERVATION; Q/previous-Q and all other WZ transitions remain UNKNOWN. |
 
-The implementation's versioned Z80 snapshot is currently **v14**. PR #1956 added optional `wz: Option<u16>`, `q: Option<u8>` and `q_previous: Option<u8>` carriers; `None` remains UNKNOWN, and the current instruction model does not update these fields. This is a CPU-local snapshot contract; it is not a composite machine snapshot or G5 closure.
+The candidate's versioned Z80 snapshot is **v27**. Optional `wz`, `q` and `q_previous` carriers preserve UNKNOWN values; only RRD/RLD update WZ, as an operation-specific V1 OBSERVATION. Q/previous-Q and other WZ transitions remain unresolved. This is a CPU-local snapshot contract; it is not a composite machine snapshot or G5 closure.
 
 ## 4. Deterministic workload specification
 
@@ -84,6 +84,7 @@ Fixture initialization is test-only. It does not define a production SMS reset p
 | SWL-08 | Driver equivalence | Execute the same synthetic program with `step_instruction` and `run_cpu_until`, including budget and temporal-horizon stops. | Same final state, instruction count, completed T-states and ordered effects when both runs reach the same boundary; pause/resume must not restart an instruction or consume WAIT early. | Implemented by `swl_08_execution_drivers_and_bounded_partitions_are_equivalent` in `sms-machine`: compares the instruction driver, one-shot CPU driver (31 completed synthetic T-states) and CPU driver split at virtual horizons 1 and 17 before completing at 31, retaining the M1 T2 WAIT sample across the first stop. Asserts equal CPU/adapter snapshots, time, authorized RAM byte, VDP/PSG snapshots, active-instruction state and pending WAIT sample. Synthetic 1:1 clock only; no hardware timing claim. |
 | SWL-09 | Fail-closed boundary | Synthetic program reaches an unsupported opcode or an unresolved memory/I/O target. | Explicit unsupported/error or `BlockUnresolved`; no time, grant, or side effect beyond the documented stopping boundary; no fallback decode. | Existing unsupported-opcode and unresolved-memory tests cover selected cases; no I/O is authorized. |
 | SWL-10 | Absolute memory data path | `LD (nn),HL` (0x22), `LD HL,(nn)` (0x2A), `LD A,(nn)` (0x3A), and `LD (nn),A` (0x32), with all absolute targets inside enabled SMS system RAM. | Little-endian address/data order; low/high byte sequencing; final HL/A and PC/R; distinct write commits; WAIT retains the same write transaction and does not commit before release; CPU snapshot/restore preserves each pending absolute request. | Implemented: `swl_10_absolute_data_path_runs_through_chronos` executes the four absolute forms plus `LD HL,nn` through `SmsMachine`/CHRONOS, totals 68 synthetic T-states, verifies C000–C002, CPU state, adapter terminal state, and unchanged VDP/PSG snapshots. `swl_10_absolute_word_store_wait_resumes_same_write_once` injects one WAIT on the low-byte write of `LD (nn),HL`, verifies stable transaction identity, no pre-release write, one commit boundary, and final state equal to uninterrupted execution (17T vs 16T). Core `absolute_data_transfer_requests_round_trip_snapshots` round-trips CPU-local snapshots at each pending address/data request for all four opcodes. No composite SmsMachine snapshot/replay, physical timing, mapper, or I/O claim. |
+| SWL-11 | ED nibble rotate | RRD (ED 67) and RLD (ED 6F), with explicit A, F, HL, memory byte, WZ and WAIT inputs. | Nibble transfer, documented S/Z/PV/H/N/C behavior, V1-observed F3/F5 and WZ=HL+1, nominal 18T, WAIT on read/write, snapshot/restore at every phase, and equality between continuous and per-T-state restored CPU execution. | Implemented in this candidate: `ed_rrd_rld_nibble_transform_and_flags_cover_all_byte_pairs` exhausts A × memory byte × carry for both opcodes; `ed_rrd_rld_are_eighteen_tstates_and_resume_wait_snapshot_restore` checks WAIT, all four internal phases, address wrap and restored execution; `ed_rrd_rld_internal_and_write_snapshots_reject_mutated_results` rejects malformed continuations. Core-only; no SMS I/O or gameplay claim. |
 
 ### 4.3 Deterministic program shape
 
@@ -118,11 +119,11 @@ Canonical trace encoding, hash publication, or a new ledger are not part of this
 
 ## 6. Selection rule for the next Z80 production slice
 
-This workload is a **regression and coverage instrument**, not a representative game profile. It cannot rank opcode frequency in actual SMS software. Therefore it does not by itself authorize selecting CALL cc, RET cc, RST, HALT, EI/DI, interrupt handling, indexed instructions, or any other family.
+This workload is a **regression and coverage instrument**, not a representative game profile. It cannot rank opcode frequency in actual SMS software. The owner has explicitly authorized direct V1-to-V2 porting; the authorization does not promote V1 observations to physical FACTs or authorize multiple production PRs at once.
 
 A later candidate must pass all of the following:
 
-1. **Demand evidence:** a named, permitted workload or accepted trace demonstrates the missing operation is exercised; synthetic test counts are not demand evidence.
+1. **Owner authorization:** the active RRD/RLD slice is explicitly authorized by the owner on 2026-12-25. Synthetic tests are regression evidence, not claims of real-game opcode frequency.
 2. **Contract completeness:** primary instruction semantics, flags, M-cycles/T-states, operand order, memory/bus actions, WAIT applicability, snapshot continuation, and unsupported variants are specified.
 3. **Boundary discipline:** every modeled commit boundary is classified FACT/OBSERVATION/INFERENCE/UNKNOWN; no undocumented physical latch edge or microtiming is invented.
 4. **Integration feasibility:** the operation fits the currently authorized SMS memory path and CHRONOS execution contract without requiring production I/O, mapper, IRQ, or device-clock assumptions.
@@ -133,7 +134,7 @@ If any criterion is missing, the decision is **NOT SELECTED / BLOCKED**, not a r
 
 ### Current decision
 
-**No next instruction family is selected by this document.** The current source and tests establish meaningful existing coverage, but no accepted real-software workload trace has been provided to rank the remaining families. ADC/SBC HL,ss remains explicitly unauthorized for resumption. CALL cc/RET cc, RST, HALT, EI/DI, IRQ/NMI and indexed forms remain candidates only after demand and contract evidence are supplied.
+**RRD/RLD are selected as the next bounded Z80-04 production slice** under the owner's 2026-12-25 instruction. After this slice, ED block transfer/search/I/O operations remain to be ported one bounded PR at a time. ADC/SBC HL,ss remains explicitly unauthorized for resumption. E8/ZEXDOC/ZEXALL remain blocked until E7 closure.
 
 ## 7. Evidence classification and unresolved items
 
