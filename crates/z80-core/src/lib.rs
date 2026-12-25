@@ -7019,6 +7019,26 @@ impl Z80 {
                     refresh_after_m1: state.refresh_after_m1,
                 })
             }
+            Z80ExecutionSnapshot::EdLoadSpecialRegister(state) => {
+                let original_target_value = match state.target {
+                    EdLoadSpecialRegisterTarget::I => snapshot.registers.i,
+                    EdLoadSpecialRegisterTarget::R => snapshot.registers.r,
+                };
+                if snapshot.architectural_state.halted
+                    || ed_load_special_register_target(state.opcode) != Some(state.target)
+                    || state.phase != InternalTStatePhase::T5
+                    || state.instruction_address.wrapping_add(2) != snapshot.registers.pc
+                    || state.source_a != snapshot.registers.a
+                    || state.original_target_value != original_target_value
+                    || state.previous_flags != snapshot.architectural_state.f
+                    || state.refresh_after_m1 != snapshot.registers.r
+                    || state.transaction_id.checked_add(1)
+                        != Some(snapshot.next_transaction_id)
+                {
+                    return Err(Z80Error::InvalidSnapshot);
+                }
+                Execution::EdLoadSpecialRegister(state.into())
+            }
             Z80ExecutionSnapshot::RelativeJump(state) => {
                 let sequential_pc = state.instruction_address.wrapping_add(2);
                 let expected_target = sequential_pc.wrapping_add(state.displacement as i16 as u16);
