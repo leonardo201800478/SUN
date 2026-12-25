@@ -10,6 +10,15 @@
 - `Z80_PREFIX_SEQUENCE_MATRIX_20261225.tsv`: repeated prefixes, ignored-prefix fallbacks, indexed-CB dispatch and H/L memory-form exceptions.
 - `crates/z80-core/tests/opcode_matrix_inventory.rs`: validates row counts, uniqueness, evidence labels, implementation counts and selected prefix-sequence states.
 
+## DD/FD coverage checkpoint
+
+- Main baseline `6efab046290196ec36f22553f38eec6474f864e0`: 176 implemented encodings per DD/FD space = 167 executable BASE fallbacks + 9 IX/IY operations; 3 partial-prefix encodings; 77 missing index operations.
+- PR #2126 candidate: 181 implemented per DD/FD space = 167 BASE fallbacks + 14 IX/IY operations; 3 partial-prefix encodings; 72 missing index operations.
+- E3A2 adds `0x22`, `0x2A`, `0xE1`, `0xE3`, `0xE5` for both DD and FD: absolute pair transfers, POP, EX(SP), and PUSH.
+- Snapshot schema v36 is part of the PR candidate; main remains schema v35 until merge.
+- Discriminating tests: `dd_fd_absolute_index_pair_load_store_covers_waits_wrap_and_replay`, `dd_fd_push_pop_ix_iy_are_resumable_and_wrap_stack`, `dd_fd_ex_sp_ix_iy_swaps_word_with_waits_and_restores_every_boundary`.
+- The inventory counts dispatch coverage, not semantic closure or gameplay. DDCB/FDCB remain unimplemented.
+
 ## Columns
 
 `space`, `opcode`, `mnemonic`, `semantics`, `registers_affected`, `flags_affected`, `t_states`, `m_cycles`, `bus_operations`, `encoding_class`, `evidence`, `v2_status`, `v1_reference`, `zilog_reference`, `v2_test`, `workload_probe_status`.
