@@ -23,8 +23,10 @@ pub(crate) const fn classify_index_opcode(opcode: u8) -> IndexOpcodeClass {
     if matches!(
         opcode,
         0x09 | 0x19 | 0x21 | 0x22 | 0x23 | 0x29 | 0x2A | 0x2B | 0x39
-            | 0xE1 | 0xE3 | 0xE5 | 0xE9 | 0xF9
-            | 0x24 | 0x25 | 0x26 | 0x2C | 0x2D | 0x2E
+            | 0xE1 | 0xE3 | 0xE5
+            | 0xE9 | 0xF9
+            | 0x24 | 0x25 | 0x26
+            | 0x2C | 0x2D | 0x2E
             | 0x34 | 0x35 | 0x36
     ) {
         return IndexOpcodeClass::UsesIndex;
@@ -56,14 +58,22 @@ mod tests {
             0xE9, 0xF9, 0x24, 0x25, 0x26, 0x2C, 0x2D, 0x2E, 0x34, 0x35, 0x36, 0x46,
             0x66, 0x6E, 0x74, 0x75, 0x86, 0x8E, 0x96, 0x9E, 0xA6, 0xAE, 0xB6, 0xBE,
         ] {
-            assert_eq!(classify_index_opcode(opcode), IndexOpcodeClass::UsesIndex, "{opcode:02X}");
+            assert_eq!(
+                classify_index_opcode(opcode),
+                IndexOpcodeClass::UsesIndex,
+                "{opcode:02X}"
+            );
         }
     }
 
     #[test]
     fn preserves_documented_ignored_prefix_exceptions() {
         for opcode in [0x00, 0x08, 0x10, 0x18, 0x76, 0xC3, 0xC5, 0xEB, 0xF3, 0xFB] {
-            assert_eq!(classify_index_opcode(opcode), IndexOpcodeClass::Ignored, "{opcode:02X}");
+            assert_eq!(
+                classify_index_opcode(opcode),
+                IndexOpcodeClass::Ignored,
+                "{opcode:02X}"
+            );
         }
     }
 
@@ -77,7 +87,9 @@ mod tests {
         for opcode in 0_u8..=u8::MAX {
             assert!(matches!(
                 classify_index_opcode(opcode),
-                IndexOpcodeClass::UsesIndex | IndexOpcodeClass::Ignored | IndexOpcodeClass::IndexedCb
+                IndexOpcodeClass::UsesIndex
+                    | IndexOpcodeClass::Ignored
+                    | IndexOpcodeClass::IndexedCb
             ));
         }
     }
