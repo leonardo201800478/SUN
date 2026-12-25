@@ -14,7 +14,7 @@ use crate::audio_output::{
 };
 use sun_sms_runtime::{
     SmsRuntime, SmsRuntimeBootMode, SmsRuntimeFrame, SmsRuntimeMedia, SMS1_NTSC_JAPAN,
-    SpriteLimitMode,
+    SMS1_NTSC_TSTATES_PER_FRAME, SpriteLimitMode,
 };
 
 static NEXT_SESSION_OWNER: AtomicU64 = AtomicU64::new(10_000);
@@ -327,7 +327,10 @@ fn run_sms_worker(
         }
         // Host pacing only: this sleep never advances or feeds time into CHRONOS.
         let frame_elapsed = frame_started.elapsed();
-        let host_frame_period = Duration::from_micros(16_667);
+        let host_frame_period = Duration::from_nanos(
+            (u128::from(SMS1_NTSC_TSTATES_PER_FRAME) * 1_000_000_000_u128 / 3_579_545_u128)
+                as u64,
+        );
         if !paused && frame_elapsed < host_frame_period {
             thread::sleep(host_frame_period - frame_elapsed);
         }
