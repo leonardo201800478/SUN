@@ -3160,7 +3160,8 @@ impl Z80 {
                     return Err(Z80Error::InvalidBusSample);
                 }
                 match read.purpose {
-                    MemoryReadPurpose::CbBitPending { .. } => {
+                    MemoryReadPurpose::CbBitPending { .. }
+                    | MemoryReadPurpose::CbMemoryPending { .. } => {
                         return Err(Z80Error::InvalidSnapshot);
                     }
                     MemoryReadPurpose::CbBit {
@@ -3201,6 +3202,55 @@ impl Z80 {
                                 second_m1_transaction_id,
                                 refresh_after_m1,
                                 sampled_value,
+                                flags,
+                            },
+                        });
+                    }
+                    MemoryReadPurpose::CbMemory {
+                        instruction_address,
+                        subopcode,
+                        original_hl,
+                        previous_flags,
+                        second_m1_transaction_id,
+                        refresh_after_m1,
+                        write_transaction_id,
+                    } => {
+                        if read.address != original_hl
+                            || self.registers.pc != instruction_address.wrapping_add(2)
+                            || self.registers.hl != original_hl
+                            || self.architectural_state.f != previous_flags
+                            || self.registers.r != refresh_after_m1
+                            || second_m1_transaction_id.checked_add(1) != Some(read.transaction_id)
+                            || second_m1_transaction_id.checked_add(2)
+                                != Some(write_transaction_id)
+                            || second_m1_transaction_id.checked_add(3)
+                                != Some(self.next_transaction_id)
+                            || subopcode & 0x07 != 0x06
+                            || subopcode & 0xC0 == 0x40
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        let sampled_value = sample.value() as u8;
+                        let (result, flags) = cb_memory_result_and_flags(
+                            subopcode,
+                            sampled_value,
+                            previous_flags,
+                        )
+                        .ok_or(Z80Error::InvalidSnapshot)?;
+                        self.execution = Execution::MemoryRead(MemoryReadState {
+                            transaction_id: read.transaction_id,
+                            address: read.address,
+                            phase: MemoryReadPhase::T4,
+                            purpose: MemoryReadPurpose::CbMemoryPending {
+                                instruction_address,
+                                subopcode,
+                                original_hl,
+                                previous_flags,
+                                second_m1_transaction_id,
+                                refresh_after_m1,
+                                write_transaction_id,
+                                sampled_value,
+                                result,
                                 flags,
                             },
                         });
