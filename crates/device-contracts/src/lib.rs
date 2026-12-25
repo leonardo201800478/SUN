@@ -1050,8 +1050,8 @@ const PRODUCTION_READ_REGISTRY: &[IoReadAuthorizationRecord] = &[];
 /// SHA-256 of the exact contract file below; it is not physical-hardware evidence.
 const SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity {
     digest: [
-        160, 48, 193, 47, 183, 237, 151, 113, 183, 102, 203, 5, 217, 11, 46, 154, 210, 86,
-        205, 142, 191, 158, 27, 1, 52, 156, 126, 23, 211, 88, 6, 120,
+        160, 48, 193, 47, 183, 237, 151, 113, 183, 102, 203, 5, 217, 11, 46, 154, 210, 86, 205,
+        142, 191, 158, 27, 1, 52, 156, 126, 23, 211, 88, 6, 120,
     ],
     class: EvidenceClass::Observation,
     review: EvidenceReviewDisposition::Accepted,
@@ -2129,7 +2129,10 @@ mod tests {
                 205, 142, 191, 158, 27, 1, 52, 156, 126, 23, 211, 88, 6, 120,
             ]
         );
-        assert_eq!(authorization.basis(), IoAuthorizationBasis::SoftwareCompatibility);
+        assert_eq!(
+            authorization.basis(),
+            IoAuthorizationBasis::SoftwareCompatibility
+        );
         assert_eq!(
             authorization.drive_disposition(),
             IoReadDriveDisposition::FullByteDriven
