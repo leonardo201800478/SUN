@@ -16,7 +16,7 @@
 4. **OBSERVATION — public technical sources:** Sega mapper revisions differ in bank width and optional RAM/ROM-write features. The SMS Power chip inventory is explicitly work-in-progress; forum experiments contain unresolved bit interpretations.
 5. **UNKNOWN/BLOCKED:** physical cartridge mapper identity/provenance, per-chip bank masks, FFFC control semantics outside the admitted zero value, SRAM, ROM write-protect, physical port `$3E` decode/electrical behavior/timing, snapshot/replay/reversibility, and all operations outside §6.
 
-**Immediate decision:** Option C and the exact software slice in §6/§9 are owner-authorized. PR #2087 implements that slice; until it merges, `main` retains the pre-PR2 fail-closed behavior. Every operation outside the exact contract remains `BlockUnresolved`.
+**Immediate decision:** Option C and the exact mapper/VDP software slice in §6/§9 are owner-authorized and already integrated; PR #2112 extends that profile with only the bounded port `$3E` bit-4 RAM-enable operation. Until PR #2112 merges, `main` retains the pre-extension behavior for port `$3E`. Every operation outside the exact contract remains `BlockUnresolved`.
 
 ## 2. FACT — current code boundary
 
