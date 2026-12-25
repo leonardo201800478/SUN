@@ -22,7 +22,7 @@ O responsável autorizou em 25/12/2026 a retomada do port comportamental V1 → 
 - Flags documentadas: S/Z/PV de A resultante, H/N limpos, C preservado.
 - F3/F5 de A e WZ=HL+1 permanecem OBSERVATION específica da V1; Q/previous-Q não são alterados e continuam UNKNOWN.
 - Snapshot CPU-local atualizado para schema v27; validação de continuations de read, internal tail e write.
-- Testes adicionados: matriz exaustiva A × memória × Carry; WAIT em read e write; snapshot/restore a cada T-state; execução contínua versus snapshot/restore por T-state; endereços com wrap; rejeição de snapshots adulterados.
+- Testes adicionados: matriz exaustiva A × memória × Carry; WAIT em read e write; snapshot/restore a cada T-state; execução contínua versus snapshot/restore por T-state; endereços com wrap; rejeição de snapshots adulterados. Isso não substitui o teste de particionamento CHRONOS no nível da máquina.
 - Evidência e limites: docs/z80/Z80_ARCH_002_RRD_RLD_WZ_EVIDENCE.md.
 
 ### CI da PR #2113
