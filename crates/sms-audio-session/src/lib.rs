@@ -17,6 +17,7 @@ use sun_sms_audio_dsp::{
 };
 use sun_sms_runtime::{
     SmsCpuRunReport, SmsCpuRunStopReason, SmsPsgCaptureRunError, SmsPsgCaptureSample, SmsRuntime,
+    SmsRuntimeFrame, SmsRuntimeSoftwareFrameCaptureError, SmsRuntimeSoftwareFrameCaptureOutcome,
     WaitSampleInput,
 };
 use sun_z80_core::Z80Action;
@@ -109,6 +110,38 @@ pub struct SmsAudioSessionReport {
     pub sink: PcmSinkStats,
 }
 
+/// One completed/resumable frame operation with its corresponding audio telemetry.
+pub enum SmsAudioSessionFrameOutcome {
+    FrameComplete {
+        frame: SmsRuntimeFrame,
+        audio: SmsAudioCounters,
+        sink: PcmSinkStats,
+    },
+    StoppedBeforeBoundary {
+        frame_index: u64,
+        scanline_index: u16,
+        collected_scanlines: usize,
+        buffered_psg_samples: usize,
+        audio: SmsAudioCounters,
+        sink: PcmSinkStats,
+    },
+}
+
+/// Failure in the unified frame/audio operation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SmsAudioSessionFrameError {
+    Runtime(SmsRuntimeSoftwareFrameCaptureError),
+    Audio(SmsAudioSessionError),
+}
+
+impl fmt::Display for SmsAudioSessionFrameError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+
+impl std::error::Error for SmsAudioSessionFrameError {}
+
 /// Failure while advancing the machine or converting a committed capture block.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SmsAudioSessionError {
@@ -147,6 +180,10 @@ where
     digital_scratch: Vec<PsgDigitalFrame>,
     pcm_scratch: Vec<f32>,
     pending_samples: usize,
+    frame_capture: Vec<SmsPsgCaptureSample>,
+    frame_audio_offset: usize,
+    pending_frame: Option<SmsRuntimeFrame>,
+    frame_capture_counted: bool,
     last_capture_ticks: Option<u128>,
     counters: SmsAudioCounters,
     last_audio_error: Option<String>,
@@ -190,6 +227,10 @@ where
             digital_scratch: vec![silent.output; config.capture_capacity],
             pcm_scratch: vec![0.0; config.pcm_capacity],
             pending_samples: 0,
+            frame_capture: Vec::with_capacity(4096),
+            frame_audio_offset: 0,
+            pending_frame: None,
+            frame_capture_counted: false,
             last_capture_ticks: None,
             counters: SmsAudioCounters::default(),
             last_audio_error: None,
@@ -275,6 +316,120 @@ where
             audio: self.counters,
             sink: self.sink.stats(),
         })
+    }
+
+    /// Advance one software-modeled frame and capture its PSG samples on the
+    /// same CHRONOS timeline. DSP and sink publication begin only after the
+    /// runtime has assembled all active scanlines successfully.
+    ///
+    /// A resumable stop retains the frame's staged samples for the next call.
+    /// A runtime error discards that staging without feeding the DSP or sink;
+    /// the original runtime error is returned and machine state is not rewound.
+    pub fn run_software_modeled_frame_with_audio<F>(
+        &mut self,
+        latched_vertical_scroll: u8,
+        mut wait_sample_provider: F,
+    ) -> Result<SmsAudioSessionFrameOutcome, SmsAudioSessionFrameError>
+    where
+        F: FnMut(Z80Action) -> Option<WaitSampleInput>,
+    {
+        if self.stopped {
+            return Err(SmsAudioSessionFrameError::Audio(SmsAudioSessionError::Stopped));
+        }
+
+        if self.pending_frame.is_some() {
+            self.finish_pending_frame_audio()
+                .map_err(SmsAudioSessionFrameError::Audio)?;
+            let frame = self.pending_frame.take().expect("completed frame is retained");
+            return Ok(SmsAudioSessionFrameOutcome::FrameComplete {
+                frame,
+                audio: self.counters,
+                sink: self.sink.stats(),
+            });
+        }
+
+        if self.pending_samples > 0 {
+            self.retry_pending_audio()
+                .map_err(SmsAudioSessionFrameError::Audio)?;
+        }
+
+        let outcome = self.runtime.run_software_modeled_frame_with_psg_capture(
+            latched_vertical_scroll,
+            &mut self.capture,
+            &mut self.frame_capture,
+            &mut wait_sample_provider,
+        );
+
+        match outcome {
+            Err(error) => {
+                self.frame_capture.clear();
+                self.frame_audio_offset = 0;
+                self.frame_capture_counted = false;
+                Err(SmsAudioSessionFrameError::Runtime(error))
+            }
+            Ok(SmsRuntimeSoftwareFrameCaptureOutcome::StoppedBeforeBoundary {
+                frame_index,
+                scanline_index,
+                collected_scanlines,
+                samples_written: _,
+                ..
+            }) => Ok(SmsAudioSessionFrameOutcome::StoppedBeforeBoundary {
+                frame_index,
+                scanline_index,
+                collected_scanlines,
+                buffered_psg_samples: self.frame_capture.len(),
+                audio: self.counters,
+                sink: self.sink.stats(),
+            }),
+            Ok(SmsRuntimeSoftwareFrameCaptureOutcome::FrameComplete {
+                frame,
+                samples_written: _,
+            }) => {
+                self.pending_frame = Some(frame);
+                if !self.frame_capture_counted {
+                    self.counters.psg_samples_captured = self
+                        .counters
+                        .psg_samples_captured
+                        .saturating_add(self.frame_capture.len() as u64);
+                    self.frame_capture_counted = true;
+                }
+                self.finish_pending_frame_audio()
+                    .map_err(SmsAudioSessionFrameError::Audio)?;
+                let frame = self.pending_frame.take().expect("completed frame is retained");
+                Ok(SmsAudioSessionFrameOutcome::FrameComplete {
+                    frame,
+                    audio: self.counters,
+                    sink: self.sink.stats(),
+                })
+            }
+        }
+    }
+
+    /// Convert and submit staged frame samples in bounded blocks after frame
+    /// completion. A failed DSP block remains pending and is retried exactly
+    /// once without advancing the runtime.
+    fn finish_pending_frame_audio(&mut self) -> Result<(), SmsAudioSessionError> {
+        if self.pending_samples > 0 {
+            let completed = self.pending_samples;
+            self.retry_pending_audio()?;
+            self.frame_audio_offset = self.frame_audio_offset.saturating_add(completed);
+        }
+
+        while self.frame_audio_offset < self.frame_capture.len() {
+            let count = (self.frame_capture.len() - self.frame_audio_offset)
+                .min(self.capture.len());
+            let source = &self.frame_capture
+                [self.frame_audio_offset..self.frame_audio_offset + count];
+            self.capture[..count].copy_from_slice(source);
+            self.pending_samples = count;
+            self.retry_pending_audio()?;
+            self.frame_audio_offset = self.frame_audio_offset.saturating_add(count);
+        }
+
+        self.frame_capture.clear();
+        self.frame_audio_offset = 0;
+        self.frame_capture_counted = false;
+        Ok(())
     }
 
     /// Retry a pending capture block after a transactional DSP failure.
