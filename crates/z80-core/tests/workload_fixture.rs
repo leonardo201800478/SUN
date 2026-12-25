@@ -916,6 +916,7 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
         match outcome {
             ProbeOutcome::Implemented => ed_implemented.push(second),
             ProbeOutcome::Unsupported => ed_unsupported.push(second),
+            ProbeOutcome::PrefixPending => ed_other.push(second),
             ProbeOutcome::OtherError => ed_other.push(second),
         }
     }
@@ -942,6 +943,7 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
         match outcome {
             ProbeOutcome::Implemented => cb_implemented.push(second),
             ProbeOutcome::Unsupported => cb_unsupported.push(second),
+            ProbeOutcome::PrefixPending => cb_other.push(second),
             ProbeOutcome::OtherError => cb_other.push(second),
         }
     }
