@@ -342,9 +342,8 @@ where
         }
 
         if self.frame_capture.capacity() < SOFTWARE_MODELED_FRAME_CAPTURE_CAPACITY {
-            self.frame_capture.reserve_exact(
-                SOFTWARE_MODELED_FRAME_CAPTURE_CAPACITY - self.frame_capture.len(),
-            );
+            self.frame_capture
+                .reserve_exact(SOFTWARE_MODELED_FRAME_CAPTURE_CAPACITY - self.frame_capture.len());
         }
 
         if self.pending_frame.is_some() {
