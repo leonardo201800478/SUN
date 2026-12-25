@@ -3249,8 +3249,14 @@ impl Z80 {
                     if classify_index_opcode(opcode) == IndexOpcodeClass::UsesIndex {
                         self.registers.pc = next_pc;
                         self.registers.r = m1.refresh_after_m1;
-                        self.execution = Execution::Fault { opcode, address: m1.address };
-                        return Err(Z80Error::UnsupportedOpcode { opcode, address: m1.address });
+                        self.execution = Execution::Fault {
+                            opcode,
+                            address: m1.address,
+                        };
+                        return Err(Z80Error::UnsupportedOpcode {
+                            opcode,
+                            address: m1.address,
+                        });
                     }
                     // Prefix is ignored for this encoding: run the existing BASE
                     // decoder against the already-fetched terminal opcode.
