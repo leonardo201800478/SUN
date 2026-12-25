@@ -7660,7 +7660,6 @@ fn consecutive_ei_instructions_restart_the_one_instruction_inhibit() {
     assert!(!cpu.architectural_state().ei_delay);
 }
 
-
 fn run_ed_in_c(opcode_byte: u8, input: u8, initial_flags: u8, extend_wait: bool) -> (Z80, u32) {
     let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
     architectural_state.f = initial_flags;
@@ -7693,13 +7692,8 @@ fn run_ed_in_c(opcode_byte: u8, input: u8, initial_flags: u8, extend_wait: bool)
     let second_m1_id = prefix_id + 1;
     cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
     cycles += 1;
-    cpu.complete_m1_tstate(io_wait(
-        second_m1_id,
-        0,
-        WaitBoundary::T2Falling,
-        false,
-    ))
-    .unwrap();
+    cpu.complete_m1_tstate(io_wait(second_m1_id, 0, WaitBoundary::T2Falling, false))
+        .unwrap();
     cycles += 1;
     cpu.complete_m1_tstate(opcode_io(second_m1_id, opcode_byte))
         .unwrap();
