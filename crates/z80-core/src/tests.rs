@@ -5157,7 +5157,7 @@ fn dd_fd_ex_sp_ix_iy_swaps_word_with_waits_and_restores_every_boundary() {
             high_read.transaction_id,
             0x0000,
             (memory_word >> 8) as u8,
-            1,
+            2,
             true,
         );
         let pending_t4 = cpu.snapshot();
