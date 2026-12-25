@@ -8060,8 +8060,8 @@ fn run_ed_absolute_pair_transfer(
     super::write_register_pair(&mut registers, pair, initial_pair_value);
     let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
     architectural_state.f = flags;
-    let mut cpu = Z80::new_with_identity_and_architectural_state(registers, architectural_state, 1, 1);
-    let second_m1_id = complete_ed_block_io_prefix(&mut cpu, opcode_byte, restore_each_tstate);
+    let mut cpu = Z80::new_with_architectural_state(registers, architectural_state);
+    let second_m1_id = complete_ed_pair_prefix(&mut cpu, opcode_byte, restore_each_tstate);
     let mut elapsed_tstates = 8_u32;
     let mut writes = Vec::new();
 
