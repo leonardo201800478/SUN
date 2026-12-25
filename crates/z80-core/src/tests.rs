@@ -8320,7 +8320,6 @@ fn ed_absolute_pair_snapshot_rejects_pc_pair_and_store_payload_mismatch() {
     assert_eq!(Z80::restore(wrong_payload), Err(Z80Error::InvalidSnapshot));
 }
 
-
 fn complete_ed_m1_with_wait(
     cpu: &mut Z80,
     transaction_id: u64,
@@ -8339,13 +8338,8 @@ fn complete_ed_m1_with_wait(
     .unwrap();
     maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
     if wait_tstates != 0 {
-        cpu.complete_m1_tstate(wait(
-            transaction_id,
-            1,
-            WaitBoundary::TwFalling,
-            false,
-        ))
-        .unwrap();
+        cpu.complete_m1_tstate(wait(transaction_id, 1, WaitBoundary::TwFalling, false))
+            .unwrap();
         maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
     }
     cpu.complete_m1_tstate(opcode(transaction_id, opcode_byte))
@@ -8397,8 +8391,7 @@ fn run_ed_load_special_register(
     let mut elapsed_tstates = 8_u32;
     complete_ed_pair_prefix(&mut cpu, opcode_byte, restore_each_tstate);
     let refreshed_r = cpu.registers().r;
-    let expected_refreshed_r =
-        (initial_r & 0x80) | (initial_r.wrapping_add(2) & 0x7F);
+    let expected_refreshed_r = (initial_r & 0x80) | (initial_r.wrapping_add(2) & 0x7F);
     assert_eq!(refreshed_r, expected_refreshed_r);
     assert_eq!(cpu.registers().i, initial_i);
     assert_eq!(cpu.registers().r, refreshed_r);
@@ -8509,7 +8502,11 @@ fn ed_ld_i_a_and_ld_r_a_extend_only_the_two_existing_m1_waits() {
         );
         assert_eq!(
             cpu.registers().r,
-            if opcode_byte == 0x4F { 0xA5 } else { refreshed_r }
+            if opcode_byte == 0x4F {
+                0xA5
+            } else {
+                refreshed_r
+            }
         );
         assert_eq!(cpu.architectural_state().f, 0xD3);
         assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
@@ -8519,10 +8516,8 @@ fn ed_ld_i_a_and_ld_r_a_extend_only_the_two_existing_m1_waits() {
 #[test]
 fn ed_ld_i_a_and_ld_r_a_replay_is_partition_invariant() {
     for opcode_byte in [0x47_u8, 0x4F] {
-        let continuous =
-            run_ed_load_special_register(opcode_byte, 0xA5, 0x3C, 0xFE, 0xD3, false);
-        let partitioned =
-            run_ed_load_special_register(opcode_byte, 0xA5, 0x3C, 0xFE, 0xD3, true);
+        let continuous = run_ed_load_special_register(opcode_byte, 0xA5, 0x3C, 0xFE, 0xD3, false);
+        let partitioned = run_ed_load_special_register(opcode_byte, 0xA5, 0x3C, 0xFE, 0xD3, true);
         assert_eq!(continuous.0.snapshot(), partitioned.0.snapshot());
         assert_eq!(continuous.1, partitioned.1);
     }
@@ -8571,16 +8566,14 @@ fn ed_ld_i_a_and_ld_r_a_snapshots_reject_source_target_opcode_and_pc_mismatch() 
         panic!("expected ED special-register internal state");
     };
     state.target = super::EdLoadSpecialRegisterTarget::R;
-    wrong_target_selector.execution =
-        super::Z80ExecutionSnapshot::EdLoadSpecialRegister(state);
+    wrong_target_selector.execution = super::Z80ExecutionSnapshot::EdLoadSpecialRegister(state);
     assert_eq!(
         Z80::restore(wrong_target_selector),
         Err(Z80Error::InvalidSnapshot)
     );
 
     let mut wrong_transaction = valid;
-    wrong_transaction.next_transaction_id =
-        wrong_transaction.next_transaction_id.wrapping_add(1);
+    wrong_transaction.next_transaction_id = wrong_transaction.next_transaction_id.wrapping_add(1);
     assert_eq!(
         Z80::restore(wrong_transaction),
         Err(Z80Error::InvalidSnapshot)
