@@ -1049,7 +1049,10 @@ const PRODUCTION_READ_REGISTRY: &[IoReadAuthorizationRecord] = &[];
 /// Owner-approved software compatibility evidence. Its digest is the
 /// SHA-256 of the exact contract file below; it is not physical-hardware evidence.
 const SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity {
-    digest: [160,48,193,47,183,237,151,113,183,102,203,5,217,11,46,154,210,86,205,142,191,158,27,1,52,156,126,23,211,88,6,120],
+    digest: [
+        160, 48, 193, 47, 183, 237, 151, 113, 183, 102, 203, 5, 217, 11, 46, 154, 210, 86,
+        205, 142, 191, 158, 27, 1, 52, 156, 126, 23, 211, 88, 6, 120,
+    ],
     class: EvidenceClass::Observation,
     review: EvidenceReviewDisposition::Accepted,
     source_locator: "docs/compatibility/SMS1_NTSC_JAPAN_MAPPER_VDP_IO_ADMISSION_20261224.md",
@@ -2053,10 +2056,13 @@ mod tests {
         let authorization =
             resolve_software_compatibility_io_commit_authorization(selector, runtime).unwrap();
 
-        assert_eq!(authorization.evidence_digest(), [
+        assert_eq!(
+            authorization.evidence_digest(),
+            [
                 160, 48, 193, 47, 183, 237, 151, 113, 183, 102, 203, 5, 217, 11, 46, 154, 210, 86,
                 205, 142, 191, 158, 27, 1, 52, 156, 126, 23, 211, 88, 6, 120,
-            ]);
+            ]
+        );
         assert_eq!(
             authorization.basis(),
             IoAuthorizationBasis::SoftwareCompatibility
@@ -2116,10 +2122,13 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(authorization.evidence_digest(), [
+        assert_eq!(
+            authorization.evidence_digest(),
+            [
                 160, 48, 193, 47, 183, 237, 151, 113, 183, 102, 203, 5, 217, 11, 46, 154, 210, 86,
                 205, 142, 191, 158, 27, 1, 52, 156, 126, 23, 211, 88, 6, 120,
-            ]);
+            ]
+        );
         assert_eq!(authorization.basis(), IoAuthorizationBasis::SoftwareCompatibility);
         assert_eq!(
             authorization.drive_disposition(),
