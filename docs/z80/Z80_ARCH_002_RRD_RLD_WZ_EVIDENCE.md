@@ -30,7 +30,7 @@ The V1 source is used only as a behavioral oracle. No V1 code is imported, compi
 - The sampled memory byte is retained in a resumable CPU continuation. A and F update after the fourth internal T-state; the memory byte is written in the following memory-write cycle and the instruction boundary is reached only after its commit receipt.
 - The four internal obligations are exposed as T12, T13, T14 and T15. Nominal total is 18T: 8 + 3 + 4 + 3.
 - Snapshot schema v27 serializes the pending read, internal tail, and pending write states. Restore validates opcode, address, source/result bytes, flags, WZ, refresh register, phase and transaction-ID sequence.
-- WAIT is tested on both memory read and memory write. Snapshot/restore is exercised at every local T-state, and continuous versus restored/partitioned execution must yield identical final snapshots.
+- WAIT is tested on both memory read and memory write. Snapshot/restore is exercised at every local T-state; continuous and per-T-state restored CPU execution must yield identical final snapshots. CHRONOS partitioning remains a separate machine-level validation.
 
 ## 4. Discriminating tests
 
