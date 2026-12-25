@@ -189,7 +189,13 @@ fn create_session(
     )
     .map_err(|error| format!("Composição do runtime SMS1 recusada: {error}"))?;
     runtime.set_sprite_limit_mode(sprite_limit_mode);
-    create_sms1_software_audio_session(runtime, OutputConfig::default())
+    create_sms1_software_audio_session(
+        runtime,
+        OutputConfig {
+            ring_capacity_frames: 4096,
+            event_timeout_ms: 10,
+        },
+    )
 }
 
 fn run_sms_worker(
