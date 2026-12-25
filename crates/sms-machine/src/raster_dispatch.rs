@@ -394,7 +394,9 @@ impl SmsMachine {
     }
 
     /// Core-level status acknowledge used by the device regression tests.
-    /// Production $BE/$BF decoding and bus authorization remain outside this method.
+    /// This helper bypasses bus authorization. Under the `software-modeled`
+    /// profile only canonical VDP `$BE` R/W and `$BF` W are admitted; `$BF`
+    /// read remains blocked.
     #[cfg(test)]
     fn read_vdp_status_and_refresh_int(&mut self) -> sun_sms_vdp::VdpStatusRead {
         let status = self.vdp.read_status_port();

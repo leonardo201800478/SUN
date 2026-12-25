@@ -14,7 +14,8 @@ use crate::audio_output::{
     SmsAudioSessionFrameOutcome, WasapiPcmSink, create_sms1_software_audio_session,
 };
 use sun_sms_runtime::{
-    SMS1_NTSC_JAPAN, SMS1_NTSC_TICKS_PER_TSTATE, SmsRuntime, SmsRuntimeBootMode, SmsRuntimeFrame,
+    SMS1_NTSC_JAPAN, SMS1_NTSC_TICKS_PER_TSTATE, SmsCpuRunStopReason, SmsDiagnosticSnapshot,
+    SmsPendingIoOperation, SmsRuntime, SmsRuntimeBootMode, SmsRuntimeCompletedFrame,
     SmsRuntimeMedia, SpriteLimitMode,
 };
 
@@ -59,13 +60,135 @@ impl Default for BackendCapabilities {
     }
 }
 
-/// One completed frame and the audio/host telemetry observed at its boundary.
+/// Structured diagnostic produced by the SMS worker without losing typed fields.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StructuredRuntimeDiagnostic {
+    pub error_kind: String,
+    pub detail: String,
+    pub pc: Option<u16>,
+    pub operation: Option<String>,
+    pub port: Option<u16>,
+    pub chronos_ticks: Option<u128>,
+    pub frame_index: Option<u64>,
+    pub scanline_index: Option<u16>,
+    pub staged_psg_samples: usize,
+}
+
+impl StructuredRuntimeDiagnostic {
+    pub fn from_snapshot(
+        error_kind: String,
+        detail: String,
+        snapshot: SmsDiagnosticSnapshot,
+        staged_psg_samples: usize,
+    ) -> Self {
+        let (operation, port) = match snapshot.operation {
+            Some(SmsPendingIoOperation::IoRead { port }) => {
+                (Some(format!("IN ${:02X}", port as u8)), Some(port))
+            }
+            Some(SmsPendingIoOperation::IoWrite { port, data }) => (
+                Some(format!("OUT ${:02X} <- ${data:02X}", port as u8)),
+                Some(port),
+            ),
+            Some(SmsPendingIoOperation::MemoryRead { address }) => {
+                (Some(format!("MEM_READ ${address:04X}")), None)
+            }
+            Some(SmsPendingIoOperation::MemoryWrite { address, data }) => (
+                Some(format!("MEM_WRITE ${address:04X} <- ${data:02X}")),
+                None,
+            ),
+            Some(SmsPendingIoOperation::M1Fetch { address }) => {
+                (Some(format!("M1_FETCH ${address:04X}")), None)
+            }
+            None => (None, None),
+        };
+        Self {
+            error_kind,
+            detail,
+            pc: Some(snapshot.pc),
+            operation,
+            port,
+            chronos_ticks: Some(snapshot.chronos_ticks),
+            frame_index: snapshot.frame_index,
+            scanline_index: snapshot.scanline_index,
+            staged_psg_samples,
+        }
+    }
+
+    pub fn without_snapshot(error_kind: String, detail: String) -> Self {
+        Self {
+            error_kind,
+            detail,
+            pc: None,
+            operation: None,
+            port: None,
+            chronos_ticks: None,
+            frame_index: None,
+            scanline_index: None,
+            staged_psg_samples: 0,
+        }
+    }
+
+    pub fn pc_label(&self) -> String {
+        self.pc
+            .map_or_else(|| "N/D".to_owned(), |pc| format!("${pc:04X}"))
+    }
+
+    pub fn operation_label(&self) -> String {
+        match (&self.operation, self.port) {
+            (Some(op), Some(port)) => format!("{op} (porta ${port:04X})"),
+            (Some(op), None) => op.clone(),
+            (None, Some(port)) => format!("porta ${port:04X}"),
+            (None, None) => "N/D".to_owned(),
+        }
+    }
+
+    pub fn chronos_label(&self) -> String {
+        match (self.chronos_ticks, self.frame_index, self.scanline_index) {
+            (Some(ticks), Some(frame), Some(line)) => {
+                format!("t={ticks} · frame {frame} · linha {line}")
+            }
+            (Some(ticks), None, None) => format!("t={ticks}"),
+            (None, Some(frame), Some(line)) => format!("frame {frame} · linha {line}"),
+            _ => "N/D".to_owned(),
+        }
+    }
+
+    pub fn summary(&self) -> String {
+        format!(
+            "{}: {} · PC {} · {} · {} · {} PSG staged",
+            self.error_kind,
+            self.detail,
+            self.pc_label(),
+            self.operation_label(),
+            self.chronos_label(),
+            self.staged_psg_samples,
+        )
+    }
+}
+
+/// Typed status/error events sent from the SMS worker to the desktop GUI.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum WorkerStatus {
+    Info(String),
+    ResetComplete,
+    InitFailed(StructuredRuntimeDiagnostic),
+    Stopped(StructuredRuntimeDiagnostic),
+    RuntimeError(StructuredRuntimeDiagnostic),
+    AudioError(StructuredRuntimeDiagnostic),
+}
+
+/// One completed frame outcome and the audio/video telemetry observed at its boundary.
 pub struct DesktopFramePacket {
-    pub frame: SmsRuntimeFrame,
+    pub frame: SmsRuntimeCompletedFrame,
     pub audio: SmsAudioCounters,
     pub sink: PcmSinkStats,
     pub emulation_time: Duration,
     pub produced_frames: u64,
+    pub mode4_frames: u64,
+    pub unconfigured_frames: u64,
+    pub last_unconfigured_lines: u16,
+    pub last_mode4_lines: u16,
+    pub last_total_lines: u16,
     pub dropped_frames: u64,
 }
 
@@ -84,7 +207,7 @@ enum WorkerCommand {
 pub struct SmsDesktopWorker {
     commands: Sender<WorkerCommand>,
     frames: Receiver<DesktopFramePacket>,
-    statuses: Receiver<String>,
+    statuses: Receiver<WorkerStatus>,
     join: Option<JoinHandle<()>>,
     stop_requested: Arc<AtomicBool>,
 }
@@ -183,7 +306,7 @@ impl SmsDesktopWorker {
         self.frames.try_recv()
     }
 
-    pub fn try_recv_status(&self) -> Result<String, TryRecvError> {
+    pub fn try_recv_status(&self) -> Result<WorkerStatus, TryRecvError> {
         self.statuses.try_recv()
     }
 }
@@ -227,24 +350,32 @@ fn run_sms_worker(
     sprite_limit_mode: SpriteLimitMode,
     commands: Receiver<WorkerCommand>,
     frames: SyncSender<DesktopFramePacket>,
-    statuses: Sender<String>,
+    statuses: Sender<WorkerStatus>,
 ) {
     let mut session = match create_session(media, sprite_limit_mode) {
         Ok(session) => session,
         Err(error) => {
-            let _ = statuses.send(format!("Falha ao inicializar sessão SMS1: {error}"));
+            let _ = statuses.send(WorkerStatus::InitFailed(
+                StructuredRuntimeDiagnostic::without_snapshot(
+                    "SessionInitError".to_owned(),
+                    format!("Falha ao inicializar sessão SMS1: {error}"),
+                ),
+            ));
             return;
         }
     };
-    let _ = statuses.send(
+    let _ = statuses.send(WorkerStatus::Info(
         "SMS1 NTSC · software-modeled · bypass direto de compatibilidade explícito · identidade física UNKNOWN · PSG/WASAPI conectado"
             .to_owned(),
-    );
+    ));
 
     let mut sprite_limit_mode = sprite_limit_mode;
     let mut paused = false;
     let mut single_step = false;
     let mut produced_frames = 0_u64;
+    let mut mode4_frames = 0_u64;
+    let mut unconfigured_frames = 0_u64;
+    let mut last_total_lines = 0_u16;
     let mut dropped_frames = 0_u64;
     loop {
         if paused {
@@ -252,32 +383,32 @@ fn run_sms_worker(
                 Ok(WorkerCommand::Pause) => {}
                 Ok(WorkerCommand::Resume) => {
                     if session.staged_frame_psg_samples() > 0 {
-                        let _ = statuses.send(
+                        let _ = statuses.send(WorkerStatus::Info(
                             "Retomada recusada: existe frame parcial retido. Use Reset para descartar explicitamente o estado parcial.".to_owned(),
-                        );
+                        ));
                     } else if session.is_stopped()
                         || session.sink_stats().status
                             != crate::audio_output::PcmSinkStatus::Running
                     {
-                        let _ = statuses.send(
+                        let _ = statuses.send(WorkerStatus::Info(
                             "Retomada recusada: a saída de áudio falhou. Use Reset para recriar a sessão WASAPI.".to_owned(),
-                        );
+                        ));
                     } else {
                         paused = false;
                     }
                 }
                 Ok(WorkerCommand::StepFrame) => {
                     if session.staged_frame_psg_samples() > 0 {
-                        let _ = statuses.send(
+                        let _ = statuses.send(WorkerStatus::Info(
                             "Step recusado: existe frame parcial retido. Use Reset para descartar explicitamente o estado parcial.".to_owned(),
-                        );
+                        ));
                     } else if session.is_stopped()
                         || session.sink_stats().status
                             != crate::audio_output::PcmSinkStatus::Running
                     {
-                        let _ = statuses.send(
+                        let _ = statuses.send(WorkerStatus::Info(
                             "Step recusado: a saída de áudio falhou. Use Reset para recriar a sessão WASAPI.".to_owned(),
-                        );
+                        ));
                     } else {
                         single_step = true;
                         paused = false;
@@ -288,11 +419,19 @@ fn run_sms_worker(
                         Ok(()) => {
                             paused = false;
                             produced_frames = 0;
+                            mode4_frames = 0;
+                            unconfigured_frames = 0;
+                            last_total_lines = 0;
                             dropped_frames = 0;
-                            let _ = statuses.send("Sessão SMS1 reiniciada.".to_owned());
+                            let _ = statuses.send(WorkerStatus::ResetComplete);
                         }
                         Err(error) => {
-                            let _ = statuses.send(error);
+                            let _ = statuses.send(WorkerStatus::InitFailed(
+                                StructuredRuntimeDiagnostic::without_snapshot(
+                                    "ResetError".to_owned(),
+                                    error,
+                                ),
+                            ));
                         }
                     }
                 }
@@ -312,7 +451,9 @@ fn run_sms_worker(
         match commands.try_recv() {
             Ok(WorkerCommand::Pause) => {
                 paused = true;
-                let _ = statuses.send("Sessão pausada; CHRONOS preservado.".to_owned());
+                let _ = statuses.send(WorkerStatus::Info(
+                    "Sessão pausada; CHRONOS preservado.".to_owned(),
+                ));
                 continue;
             }
             Ok(WorkerCommand::Resume) => continue,
@@ -324,12 +465,20 @@ fn run_sms_worker(
                 match reset_session(&mut session, &media_path, sprite_limit_mode) {
                     Ok(()) => {
                         produced_frames = 0;
+                        mode4_frames = 0;
+                        unconfigured_frames = 0;
+                        last_total_lines = 0;
                         dropped_frames = 0;
-                        let _ = statuses.send("Sessão SMS1 reiniciada.".to_owned());
+                        let _ = statuses.send(WorkerStatus::ResetComplete);
                     }
                     Err(error) => {
                         paused = true;
-                        let _ = statuses.send(error);
+                        let _ = statuses.send(WorkerStatus::InitFailed(
+                            StructuredRuntimeDiagnostic::without_snapshot(
+                                "ResetError".to_owned(),
+                                error,
+                            ),
+                        ));
                     }
                 }
                 continue;
@@ -344,8 +493,9 @@ fn run_sms_worker(
             }
             Ok(WorkerCommand::SetSpriteLimitMode(mode)) => {
                 sprite_limit_mode = mode;
-                let _ = statuses
-                    .send("Política de sprites salva; será aplicada no próximo Reset.".to_owned());
+                let _ = statuses.send(WorkerStatus::Info(
+                    "Política de sprites salva; será aplicada no próximo Reset.".to_owned(),
+                ));
                 continue;
             }
             Ok(WorkerCommand::Stop) | Err(TryRecvError::Disconnected) => {
@@ -360,12 +510,33 @@ fn run_sms_worker(
         match session.run_software_modeled_frame_with_audio(0, |_| None) {
             Ok(SmsAudioSessionFrameOutcome::FrameComplete { frame, audio, sink }) => {
                 produced_frames = produced_frames.saturating_add(1);
+                let (last_unconfigured_lines, last_mode4_lines) = match &frame {
+                    SmsRuntimeCompletedFrame::Mode4(_) => {
+                        mode4_frames = mode4_frames.saturating_add(1);
+                        (0_u16, 192_u16)
+                    }
+                    SmsRuntimeCompletedFrame::Unconfigured {
+                        unconfigured_lines,
+                        mode4_lines,
+                        total_lines,
+                        ..
+                    } => {
+                        unconfigured_frames = unconfigured_frames.saturating_add(1);
+                        last_total_lines = *total_lines;
+                        (*unconfigured_lines, *mode4_lines)
+                    }
+                };
                 let packet = DesktopFramePacket {
                     frame,
                     audio,
                     sink,
                     emulation_time: frame_started.elapsed(),
                     produced_frames,
+                    mode4_frames,
+                    unconfigured_frames,
+                    last_unconfigured_lines,
+                    last_mode4_lines,
+                    last_total_lines,
                     dropped_frames,
                 };
                 match frames.try_send(packet) {
@@ -384,31 +555,60 @@ fn run_sms_worker(
                 scanline_index,
                 collected_scanlines,
                 buffered_psg_samples,
+                stop_reason,
+                stop_at,
                 ..
             }) => {
                 paused = true;
-                let _ = statuses.send(format!(
-                    "BLOCKED/STOPPED: frame {frame_index}, linha {scanline_index}, \
-                     {collected_scanlines}/192 linhas; {buffered_psg_samples} samples PSG retidos. \
-                     Estado parcial retido; use Reset para descartar explicitamente e reiniciar."
+                let mut snapshot = session.runtime().diagnostic_snapshot();
+                snapshot.chronos_ticks = stop_at.ticks();
+                snapshot.frame_index = Some(frame_index);
+                snapshot.scanline_index = Some(scanline_index);
+                let error_kind = match stop_reason {
+                    SmsCpuRunStopReason::BlockUnresolved { reason } => {
+                        format!("BlockUnresolved::{reason:?}")
+                    }
+                    other => format!("StoppedBeforeBoundary::{other:?}"),
+                };
+                let detail = format!(
+                    "{collected_scanlines}/192 linhas coletadas; estado parcial retido (use Reset para reiniciar)."
+                );
+                let _ = statuses.send(WorkerStatus::Stopped(
+                    StructuredRuntimeDiagnostic::from_snapshot(
+                        error_kind,
+                        detail,
+                        snapshot,
+                        buffered_psg_samples,
+                    ),
                 ));
             }
             Err(SmsAudioSessionFrameError::Runtime(error)) => {
                 paused = true;
+                let snapshot = session.runtime().diagnostic_snapshot();
                 let staged_samples = session.staged_frame_psg_samples();
-                let _ = statuses.send(format!(
-                    "Erro de runtime no frame SMS1: {error}. Estado parcial preservado; \
-                     {staged_samples} samples PSG staged, sem DSP/PCM ou frame publicados. Use Reset para reiniciar."
+                let _ = statuses.send(WorkerStatus::RuntimeError(
+                    StructuredRuntimeDiagnostic::from_snapshot(
+                        format!("RuntimeError::{error:?}"),
+                        "Estado parcial preservado sem DSP/PCM ou frame publicados; use Reset para reiniciar.".to_owned(),
+                        snapshot,
+                        staged_samples,
+                    ),
                 ));
             }
             Err(SmsAudioSessionFrameError::Audio(error)) => {
                 paused = true;
+                let snapshot = session.runtime().diagnostic_snapshot();
                 let counters = session.counters();
-                let _ = statuses.send(format!(
-                    "Erro de áudio após frame completo: {error}. Frame retido; \
-                     PCM já entregue {} frames; {} samples PSG permanecem staged. Use Reset para recriar a sessão.",
-                    counters.pcm_frames_delivered,
-                    session.pending_capture_samples(),
+                let _ = statuses.send(WorkerStatus::AudioError(
+                    StructuredRuntimeDiagnostic::from_snapshot(
+                        format!("AudioError::{error:?}"),
+                        format!(
+                            "Frame retido; PCM já entregue {} frames; use Reset para recriar a sessão.",
+                            counters.pcm_frames_delivered
+                        ),
+                        snapshot,
+                        session.pending_capture_samples(),
+                    ),
                 ));
             }
         }
@@ -427,15 +627,20 @@ fn run_sms_worker(
         if single_step {
             single_step = false;
             paused = true;
-            let _ = statuses.send("Quadro único concluído; sessão pausada.".to_owned());
+            let _ = statuses.send(WorkerStatus::Info(
+                "Quadro único concluído; sessão pausada.".to_owned(),
+            ));
         }
     }
 }
 
-fn stop_worker_session(session: &mut DesktopAudioSession, statuses: &Sender<String>) {
+fn stop_worker_session(session: &mut DesktopAudioSession, statuses: &Sender<WorkerStatus>) {
     if let Err(error) = session.stop() {
-        let _ = statuses.send(format!(
-            "Falha ao encerrar a saída WASAPI da sessão SMS: {error}"
+        let _ = statuses.send(WorkerStatus::AudioError(
+            StructuredRuntimeDiagnostic::without_snapshot(
+                "StopAudioError".to_owned(),
+                format!("Falha ao encerrar a saída WASAPI da sessão SMS: {error}"),
+            ),
         ));
     }
 }
