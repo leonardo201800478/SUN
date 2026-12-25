@@ -27,6 +27,7 @@ export component MainWindow inherits Window {
     in-out property <image> frame-image;
     in-out property <bool> has-frame: false;
     in-out property <bool> session-ready: false;
+    in-out property <bool> can-start: false;
     in-out property <bool> fullscreen: false;
     in-out property <string> active-menu: "none";
     in property <string> graphics-backend: "Não inicializado";
@@ -149,6 +150,7 @@ export component MainWindow inherits Window {
                 z: 20;
                 width: 100%;
                 session-ready: root.session-ready;
+                can-start: root.can-start;
                 command-requested(command) => { root.command-requested(command); }
             }
 
