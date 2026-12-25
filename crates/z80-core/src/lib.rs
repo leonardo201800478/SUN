@@ -818,6 +818,20 @@ impl IoReadSource {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EdLoadSpecialRegisterTarget {
+    I,
+    R,
+}
+
+fn ed_load_special_register_target(opcode: u8) -> Option<EdLoadSpecialRegisterTarget> {
+    match opcode {
+        0x47 => Some(EdLoadSpecialRegisterTarget::I),
+        0x4F => Some(EdLoadSpecialRegisterTarget::R),
+        _ => None,
+    }
+}
+
 fn ed_in_register(opcode: u8) -> Option<Z80Register8> {
     match opcode {
         0x40 => Some(Z80Register8::B),
@@ -1178,6 +1192,19 @@ pub struct InternalTStateSnapshot {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EdLoadSpecialRegisterSnapshot {
+    pub transaction_id: u64,
+    pub instruction_address: u16,
+    pub opcode: u8,
+    pub target: EdLoadSpecialRegisterTarget,
+    pub source_a: u8,
+    pub original_target_value: u8,
+    pub previous_flags: u8,
+    pub refresh_after_m1: u8,
+    pub phase: InternalTStatePhase,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RelativeJumpSnapshot {
     pub transaction_id: u64,
     pub instruction_address: u16,
@@ -1288,6 +1315,7 @@ pub enum Z80ExecutionSnapshot {
     IoRead(IoReadSnapshot),
     IoWrite(IoWriteSnapshot),
     InternalTState(InternalTStateSnapshot),
+    EdLoadSpecialRegister(EdLoadSpecialRegisterSnapshot),
     RelativeJump(RelativeJumpSnapshot),
     DjnzPreRead(DjnzPreReadSnapshot),
     PushPreWrite(PushPreWriteSnapshot),
@@ -1377,6 +1405,51 @@ struct InternalTStateState {
     result_flags: u8,
     refresh_after_m1: u8,
     phase: InternalTStatePhase,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct EdLoadSpecialRegisterState {
+    transaction_id: u64,
+    instruction_address: u16,
+    opcode: u8,
+    target: EdLoadSpecialRegisterTarget,
+    source_a: u8,
+    original_target_value: u8,
+    previous_flags: u8,
+    refresh_after_m1: u8,
+    phase: InternalTStatePhase,
+}
+
+impl From<EdLoadSpecialRegisterState> for EdLoadSpecialRegisterSnapshot {
+    fn from(value: EdLoadSpecialRegisterState) -> Self {
+        Self {
+            transaction_id: value.transaction_id,
+            instruction_address: value.instruction_address,
+            opcode: value.opcode,
+            target: value.target,
+            source_a: value.source_a,
+            original_target_value: value.original_target_value,
+            previous_flags: value.previous_flags,
+            refresh_after_m1: value.refresh_after_m1,
+            phase: value.phase,
+        }
+    }
+}
+
+impl From<EdLoadSpecialRegisterSnapshot> for EdLoadSpecialRegisterState {
+    fn from(value: EdLoadSpecialRegisterSnapshot) -> Self {
+        Self {
+            transaction_id: value.transaction_id,
+            instruction_address: value.instruction_address,
+            opcode: value.opcode,
+            target: value.target,
+            source_a: value.source_a,
+            original_target_value: value.original_target_value,
+            previous_flags: value.previous_flags,
+            refresh_after_m1: value.refresh_after_m1,
+            phase: value.phase,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1679,6 +1752,7 @@ enum Execution {
     IoRead(IoReadState),
     IoWrite(IoWriteState),
     InternalTState(InternalTStateState),
+    EdLoadSpecialRegister(EdLoadSpecialRegisterState),
     RelativeJump(RelativeJumpState),
     DjnzPreRead(DjnzPreReadState),
     PushPreWrite(PushPreWriteState),
@@ -1802,6 +1876,7 @@ impl Z80 {
             | Execution::IoRead(_)
             | Execution::IoWrite(_)
             | Execution::InternalTState(_)
+            | Execution::EdLoadSpecialRegister(_)
             | Execution::RelativeJump(_)
             | Execution::DjnzPreRead(_)
             | Execution::PushPreWrite(_)
@@ -1868,6 +1943,10 @@ impl Z80 {
             Execution::IoRead(read) => Ok(Z80Action::IoRead(io_read_pins(read))),
             Execution::IoWrite(write) => Ok(Z80Action::IoWrite(io_write_pins(write))),
             Execution::InternalTState(state) => Ok(Z80Action::InternalTState {
+                opcode: state.opcode,
+                phase: state.phase,
+            }),
+            Execution::EdLoadSpecialRegister(state) => Ok(Z80Action::InternalTState {
                 opcode: state.opcode,
                 phase: state.phase,
             }),
@@ -2341,6 +2420,27 @@ impl Z80 {
                             phase: MemoryReadPhase::T1,
                             purpose: MemoryReadPurpose::EdAbsolutePairAddressLow(transfer),
                         });
+                        return Ok(());
+                    }
+                    if let Some(target) = ed_load_special_register_target(opcode) {
+                        self.registers.pc = next_pc;
+                        self.registers.r = m1.refresh_after_m1;
+                        let original_target_value = match target {
+                            EdLoadSpecialRegisterTarget::I => self.registers.i,
+                            EdLoadSpecialRegisterTarget::R => self.registers.r,
+                        };
+                        self.execution =
+                            Execution::EdLoadSpecialRegister(EdLoadSpecialRegisterState {
+                                transaction_id: m1.operand_transaction_id,
+                                instruction_address: m1.address.wrapping_sub(1),
+                                opcode,
+                                target,
+                                source_a: self.registers.a,
+                                original_target_value,
+                                previous_flags: self.architectural_state.f,
+                                refresh_after_m1: m1.refresh_after_m1,
+                                phase: InternalTStatePhase::T5,
+                            });
                         return Ok(());
                     }
                     self.registers.pc = next_pc;
@@ -5113,6 +5213,37 @@ impl Z80 {
     /// Complete one CPU-local internal T-state. No bus token, WAIT sample, or
     /// device transaction is accepted for this obligation.
     pub fn complete_internal_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
+        if let Execution::EdLoadSpecialRegister(state) = self.execution {
+            if input != Z80TStateInput::default() {
+                return Err(Z80Error::UnexpectedInput);
+            }
+            let target_value = match state.target {
+                EdLoadSpecialRegisterTarget::I => self.registers.i,
+                EdLoadSpecialRegisterTarget::R => self.registers.r,
+            };
+            if self.architectural_state.halted
+                || ed_load_special_register_target(state.opcode) != Some(state.target)
+                || state.phase != InternalTStatePhase::T5
+                || self.registers.pc != state.instruction_address.wrapping_add(2)
+                || self.registers.a != state.source_a
+                || target_value != state.original_target_value
+                || self.architectural_state.f != state.previous_flags
+                || self.registers.r != state.refresh_after_m1
+                || state.transaction_id.checked_add(1) != Some(self.next_transaction_id)
+            {
+                return Err(Z80Error::InvalidSnapshot);
+            }
+            match state.target {
+                EdLoadSpecialRegisterTarget::I => self.registers.i = state.source_a,
+                EdLoadSpecialRegisterTarget::R => self.registers.r = state.source_a,
+            }
+            self.execution = Execution::PrefixedInstructionBoundary {
+                prefix: M1Prefix::Ed,
+                opcode: state.opcode,
+            };
+            return Ok(());
+        }
+
         if let Execution::ExSpHl(mut state) = self.execution {
             if input != Z80TStateInput::default() {
                 return Err(Z80Error::UnexpectedInput);
@@ -5517,6 +5648,9 @@ impl Z80 {
                     refresh_after_m1: state.refresh_after_m1,
                     phase: state.phase,
                 })
+            }
+            Execution::EdLoadSpecialRegister(state) => {
+                Z80ExecutionSnapshot::EdLoadSpecialRegister(state.into())
             }
             Execution::RelativeJump(state) => Z80ExecutionSnapshot::RelativeJump(state.into()),
             Execution::DjnzPreRead(state) => Z80ExecutionSnapshot::DjnzPreRead(state.into()),
@@ -6884,6 +7018,25 @@ impl Z80 {
                     refresh_after_m1: state.refresh_after_m1,
                 })
             }
+            Z80ExecutionSnapshot::EdLoadSpecialRegister(state) => {
+                let original_target_value = match state.target {
+                    EdLoadSpecialRegisterTarget::I => snapshot.registers.i,
+                    EdLoadSpecialRegisterTarget::R => snapshot.registers.r,
+                };
+                if snapshot.architectural_state.halted
+                    || ed_load_special_register_target(state.opcode) != Some(state.target)
+                    || state.phase != InternalTStatePhase::T5
+                    || state.instruction_address.wrapping_add(2) != snapshot.registers.pc
+                    || state.source_a != snapshot.registers.a
+                    || state.original_target_value != original_target_value
+                    || state.previous_flags != snapshot.architectural_state.f
+                    || state.refresh_after_m1 != snapshot.registers.r
+                    || state.transaction_id.checked_add(1) != Some(snapshot.next_transaction_id)
+                {
+                    return Err(Z80Error::InvalidSnapshot);
+                }
+                Execution::EdLoadSpecialRegister(state.into())
+            }
             Z80ExecutionSnapshot::RelativeJump(state) => {
                 let sequential_pc = state.instruction_address.wrapping_add(2);
                 let expected_target = sequential_pc.wrapping_add(state.displacement as i16 as u16);
@@ -6987,6 +7140,7 @@ impl Z80 {
                 || opcode == 0x4D
                 || ed_in_register(opcode).is_some()
                 || ed_absolute_pair_transfer(opcode).is_some()
+                || ed_load_special_register_target(opcode).is_some()
                 || (opcode == 0x45
                     && snapshot.architectural_state.iff1 == snapshot.architectural_state.iff2)
                 || matches!(

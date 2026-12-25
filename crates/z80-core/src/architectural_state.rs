@@ -6,6 +6,7 @@
 //! The deterministic defaults are synthetic fixture values, not a claim about
 //! physical Z80 or SMS power-on/reset contents.
 
+/// Version 25 adds resumable ED LD I,A and LD R,A internal T-states.
 /// Version 24 adds ED absolute register-pair load/store snapshots.
 /// Version 23 adds ED IN r,(C) destination and flag-continuation snapshots.
 /// Version 22 adds CB (HL) read-modify-write read/pending/write snapshots.
@@ -16,8 +17,8 @@
 /// Version 17 added prefix-aware resumable RETN stack-read snapshots.
 /// Version 16 added resumable LD SP,HL internal-T-state snapshots.
 /// Version 15 added prefix provenance to completed ED/CB boundaries.
-/// Versions 1 through 23 are rejected; no migration is defined.
-pub const Z80_SNAPSHOT_VERSION: u16 = 24;
+/// Versions 1 through 24 are rejected; no migration is defined.
+pub const Z80_SNAPSHOT_VERSION: u16 = 25;
 
 /// The three documented Z80 interrupt modes.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
