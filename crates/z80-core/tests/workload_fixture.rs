@@ -1147,7 +1147,11 @@ fn cb_bit_hl_all_eight_bit_positions_read_only_and_roundtrip_12_tstates() {
             assert_eq!(cpu.registers().hl, 0x9000);
             assert_eq!(cpu.registers().a, 0x5A);
             assert_eq!(cpu.architectural_state().f, expected_flags);
-            assert_eq!(bus.read(0x9000), value, "BIT (HL) não pode escrever memória");
+            assert_eq!(
+                bus.read(0x9000),
+                value,
+                "BIT (HL) não pode escrever memória"
+            );
             assert_eq!(bus.executed.last(), Some(&(0x8002, subopcode)));
         }
     }
