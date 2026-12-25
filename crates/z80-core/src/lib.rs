@@ -365,6 +365,8 @@ pub enum InternalTStatePhase {
 pub enum M1Purpose {
     /// Normal opcode fetch; the sampled byte participates in instruction decode.
     OpcodeFetch,
+    /// Repeated HALT M1 fetch; the sampled byte is ignored and PC is not incremented.
+    HaltFetch,
     /// NMI acknowledge read; the sampled byte is ignored and PC is not incremented.
     NmiAcknowledge,
 }
@@ -1551,7 +1553,7 @@ impl Z80 {
         };
     }
 
-    /// Begin the next opcode fetch. The previous boundary must be acknowledged.
+    /// Begin the next opcode fetch or HALT refresh M1. The previous boundary must be acknowledged.
     ///
     /// Each instruction reserves two monotonic transaction IDs before any T-state
     /// grant: one for M1 and one for its first operand bus cycle. A later bus cycle
@@ -1594,7 +1596,11 @@ impl Z80 {
         let refresh_after_m1 =
             (self.registers.r & 0x80) | (self.registers.r.wrapping_add(1) & 0x7F);
         let refresh_address = u16::from_be_bytes([self.registers.i, refresh_after_m1]);
-        let purpose = if self.architectural_state.interrupt_lines.nmi_edge_pending {
+        let purpose = if self.architectural_state.halted {
+            // Z80-02 models the repeated HALT M1/refresh cycle. Interrupt exit
+            // sampling is deliberately deferred to the Z80-07 control slice.
+            M1Purpose::HaltFetch
+        } else if self.architectural_state.interrupt_lines.nmi_edge_pending {
             self.architectural_state.interrupt_lines.nmi_edge_pending = false;
             self.architectural_state.iff1 = false;
             M1Purpose::NmiAcknowledge
@@ -1790,7 +1796,29 @@ impl Z80 {
                     });
                     return Ok(());
                 }
+                if m1.purpose == M1Purpose::HaltFetch {
+                    if m1.prefix != M1Prefix::Base || !self.architectural_state.halted {
+                        return Err(Z80Error::InvalidSnapshot);
+                    }
+                    // HALT repeats an M1 fetch at the already-advanced PC.
+                    // The sampled byte is ignored; T4 advances refresh only.
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::InstructionBoundary { opcode: 0x00 };
+                    return Ok(());
+                }
                 let next_pc = self.registers.pc.wrapping_add(1);
+
+                if m1.prefix == M1Prefix::Base && opcode == 0x76 {
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.architectural_state.halted = true;
+                    // HALT is the instruction following EI when ei_delay is set;
+                    // the inhibit expires on this same T4. Interrupt acceptance
+                    // during repeated HALT M1 cycles is handled in Z80-07.
+                    self.architectural_state.ei_delay = false;
+                    self.execution = Execution::InstructionBoundary { opcode };
+                    return Ok(());
+                }
 
                 if m1.prefix == M1Prefix::Base && opcode == 0xCB {
                     let next_m1_transaction_id = m1.operand_transaction_id;
@@ -4778,6 +4806,22 @@ impl Z80 {
             return Err(Z80Error::InvalidSnapshot);
         }
 
+        let halt_state_valid = !snapshot.architectural_state.halted
+            || matches!(
+                snapshot.execution,
+                Z80ExecutionSnapshot::Ready
+                    | Z80ExecutionSnapshot::M1(M1Snapshot {
+                        purpose: M1Purpose::HaltFetch,
+                        ..
+                    })
+                    | Z80ExecutionSnapshot::InstructionBoundary {
+                        opcode: 0x00 | 0x76
+                    }
+            );
+        if !halt_state_valid {
+            return Err(Z80Error::InvalidSnapshot);
+        }
+
         let execution = match snapshot.execution {
             Z80ExecutionSnapshot::Ready => Execution::Ready,
             Z80ExecutionSnapshot::M1(state) => {
@@ -4791,9 +4835,14 @@ impl Z80 {
                     M1Phase::T4 => state.opcode.is_some(),
                 };
                 let purpose_valid = match state.purpose {
-                    M1Purpose::OpcodeFetch => true,
+                    M1Purpose::OpcodeFetch => !snapshot.architectural_state.halted,
+                    M1Purpose::HaltFetch => {
+                        state.prefix == M1Prefix::Base && snapshot.architectural_state.halted
+                    }
                     M1Purpose::NmiAcknowledge => {
-                        state.prefix == M1Prefix::Base && !snapshot.architectural_state.iff1
+                        state.prefix == M1Prefix::Base
+                            && !snapshot.architectural_state.iff1
+                            && !snapshot.architectural_state.halted
                     }
                 };
                 let expected_next_transaction_id = state
@@ -5898,6 +5947,7 @@ impl Z80 {
                     || opcode == 0x3A
                     || opcode == 0xC3
                     || opcode == 0xE3
+                    || opcode == 0x76
                     || opcode == 0xE9
                     || (opcode & 0xC7) == 0xC2
                     || opcode == 0x32
