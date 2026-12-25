@@ -4339,8 +4339,10 @@ impl Z80 {
     /// device transaction is accepted for this obligation.
     pub fn complete_internal_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
         if let Execution::ExSpHl(mut state) = self.execution {
-            if input != Z80TStateInput::default()
-                || self.registers.pc != state.instruction_address.wrapping_add(1)
+            if input != Z80TStateInput::default() {
+                return Err(Z80Error::UnexpectedInput);
+            }
+            if self.registers.pc != state.instruction_address.wrapping_add(1)
                 || self.registers.sp != state.original_sp
                 || self.registers.hl != state.original_hl
                 || self.architectural_state.f != state.previous_flags
