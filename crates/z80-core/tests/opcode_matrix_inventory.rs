@@ -292,7 +292,10 @@ fn opcode_matrix_records_documented_and_observed_edge_cases() {
     assert_eq!(in_c[9], "undocumented");
     assert_eq!(in_c[10], "OBSERVATION");
     assert_eq!(in_c[11], "implemented");
-    assert_eq!(in_c[14], "ed_in_c_discard_alias_covers_all_input_values_without_register_write");
+    assert_eq!(
+        in_c[14],
+        "ed_in_c_discard_alias_covers_all_input_values_without_register_write"
+    );
     assert_eq!(in_c[15], "not-in-base-fixture");
 
     let out_c_zero = matrix_row("ED", "0x71");
@@ -302,7 +305,10 @@ fn opcode_matrix_records_documented_and_observed_edge_cases() {
     assert_eq!(out_c_zero[9], "undocumented");
     assert_eq!(out_c_zero[10], "OBSERVATION");
     assert_eq!(out_c_zero[11], "implemented");
-    assert_eq!(out_c_zero[14], "ed_out_c_zero_alias_commits_zero_and_preserves_flags_with_wait");
+    assert_eq!(
+        out_c_zero[14],
+        "ed_out_c_zero_alias_commits_zero_and_preserves_flags_with_wait"
+    );
     assert_eq!(out_c_zero[15], "not-in-base-fixture");
 
     let indexed_half = matrix_row("DD", "0x66");
