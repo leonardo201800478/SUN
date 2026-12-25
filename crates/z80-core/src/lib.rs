@@ -359,6 +359,10 @@ pub enum InternalTStatePhase {
     T12,
     /// Fifth CPU-local T-state in the thirteen-T taken DJNZ sequence.
     T13,
+    /// First internal tail T-state of the nineteen-T EX (SP),HL sequence.
+    T18,
+    /// Final internal tail T-state of the nineteen-T EX (SP),HL sequence.
+    T19,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -367,6 +371,8 @@ pub enum M1Purpose {
     OpcodeFetch,
     /// NMI acknowledge read; the sampled byte is ignored and PC is not incremented.
     NmiAcknowledge,
+    /// Repeated HALT M1 fetch; sampled byte is ignored and PC is not incremented.
+    HaltFetch,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -493,6 +499,26 @@ pub enum MemoryWritePurpose {
         m1_transaction_id: u64,
         refresh_after_m1: u8,
     },
+    ExSpHlWriteLow {
+        instruction_address: u16,
+        original_sp: u16,
+        original_hl: u16,
+        stack_low: u8,
+        stack_high: u8,
+        previous_flags: u8,
+        m1_transaction_id: u64,
+        refresh_after_m1: u8,
+    },
+    ExSpHlWriteHigh {
+        instruction_address: u16,
+        original_sp: u16,
+        original_hl: u16,
+        stack_low: u8,
+        stack_high: u8,
+        previous_flags: u8,
+        m1_transaction_id: u64,
+        refresh_after_m1: u8,
+    },
 }
 
 impl MemoryWritePurpose {
@@ -521,6 +547,7 @@ impl MemoryWritePurpose {
             Self::CallReturnHigh { opcode, .. } | Self::CallReturnLow { opcode, .. } => opcode,
             Self::RstReturnHigh { opcode, .. } | Self::RstReturnLow { opcode, .. } => opcode,
             Self::PushHigh { pair, .. } | Self::PushLow { pair, .. } => pair.push_opcode(),
+            Self::ExSpHlWriteLow { .. } | Self::ExSpHlWriteHigh { .. } => 0xE3,
         }
     }
 }
@@ -649,6 +676,9 @@ pub enum Z80Error {
         address: u16,
     },
     InvalidSnapshot,
+    /// HALT reached an enabled INT or pending NMI at the T4 sample point;
+    /// interrupt acceptance remains fail-closed until the interrupt slice.
+    HaltInterruptAcceptanceUnresolved,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -696,6 +726,33 @@ pub enum MemoryReadPurpose {
         previous_flags: u8,
         result: u8,
         flags: u8,
+    },
+    ExSpHlReadLow {
+        instruction_address: u16,
+        original_sp: u16,
+        original_hl: u16,
+        previous_flags: u8,
+        m1_transaction_id: u64,
+        refresh_after_m1: u8,
+    },
+    ExSpHlReadHigh {
+        instruction_address: u16,
+        original_sp: u16,
+        original_hl: u16,
+        stack_low: u8,
+        previous_flags: u8,
+        m1_transaction_id: u64,
+        refresh_after_m1: u8,
+    },
+    ExSpHlReadHighPendingWrite {
+        instruction_address: u16,
+        original_sp: u16,
+        original_hl: u16,
+        stack_low: u8,
+        stack_high: u8,
+        previous_flags: u8,
+        m1_transaction_id: u64,
+        refresh_after_m1: u8,
     },
     LoadRegisterIndirectHl(Z80Register8),
     LoadRegisterPairImmediateLow(Z80RegisterPair),
@@ -1506,7 +1563,9 @@ impl Z80 {
         let refresh_after_m1 =
             (self.registers.r & 0x80) | (self.registers.r.wrapping_add(1) & 0x7F);
         let refresh_address = u16::from_be_bytes([self.registers.i, refresh_after_m1]);
-        let purpose = if self.architectural_state.interrupt_lines.nmi_edge_pending {
+        let purpose = if self.architectural_state.halted {
+            M1Purpose::HaltFetch
+        } else if self.architectural_state.interrupt_lines.nmi_edge_pending {
             self.architectural_state.interrupt_lines.nmi_edge_pending = false;
             self.architectural_state.iff1 = false;
             M1Purpose::NmiAcknowledge
@@ -1698,7 +1757,59 @@ impl Z80 {
                     });
                     return Ok(());
                 }
+                if m1.purpose == M1Purpose::HaltFetch {
+                    if m1.prefix != M1Prefix::Base
+                        || !self.architectural_state.halted
+                        || self.registers.pc != m1.address
+                    {
+                        return Err(Z80Error::InvalidSnapshot);
+                    }
+                    self.registers.r = m1.refresh_after_m1;
+                    if self.architectural_state.interrupt_lines.nmi_edge_pending
+                        || (self.architectural_state.interrupt_lines.int_level
+                            && self.architectural_state.iff1)
+                    {
+                        self.execution = Execution::Fault {
+                            opcode: 0x76,
+                            address: m1.address,
+                        };
+                        return Err(Z80Error::HaltInterruptAcceptanceUnresolved);
+                    }
+                    // V1 oracle: repeated HALT M1 retires as ignored NOP; sampled byte
+                    // is not decoded and PC remains at the post-HALT address.
+                    self.execution = Execution::InstructionBoundary { opcode: 0x00 };
+                    return Ok(());
+                }
                 let next_pc = self.registers.pc.wrapping_add(1);
+
+                if m1.prefix == M1Prefix::Base && opcode == 0x76 {
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.architectural_state.halted = true;
+                    self.execution = Execution::InstructionBoundary { opcode };
+                    return Ok(());
+                }
+
+                if m1.prefix == M1Prefix::Base && opcode == 0xE3 {
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    let original_sp = self.registers.sp;
+                    let original_hl = self.registers.hl;
+                    self.execution = Execution::MemoryRead(MemoryReadState {
+                        transaction_id: m1.operand_transaction_id,
+                        address: original_sp,
+                        phase: MemoryReadPhase::T1,
+                        purpose: MemoryReadPurpose::ExSpHlReadLow {
+                            instruction_address: m1.address,
+                            original_sp,
+                            original_hl,
+                            previous_flags: self.architectural_state.f,
+                            m1_transaction_id: m1.transaction_id,
+                            refresh_after_m1: m1.refresh_after_m1,
+                        },
+                    });
+                    return Ok(());
+                }
 
                 if m1.prefix == M1Prefix::Base && opcode == 0xCB {
                     let next_m1_transaction_id = m1.operand_transaction_id;
