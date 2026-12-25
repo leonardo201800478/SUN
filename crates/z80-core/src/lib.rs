@@ -6025,7 +6025,7 @@ impl Z80 {
                                 == Some(snapshot.next_transaction_id)
                             && match prefix {
                                 M1Prefix::Base => opcode == 0xC9 || opcode & 0xC7 == 0xC0,
-                                M1Prefix::Ed => opcode == 0x45 || opcode == 0x4D,
+                                M1Prefix::Ed => opcode & 0xC7 == 0x45,
                                 M1Prefix::Cb => false,
                             }
                     }
