@@ -8256,6 +8256,18 @@ fn ed_absolute_pair_snapshot_rejects_pc_pair_and_store_payload_mismatch() {
     wrong_pair.registers.bc ^= 1;
     assert_eq!(Z80::restore(wrong_pair), Err(Z80Error::InvalidSnapshot));
 
+    let mut wrong_opcode = valid_read;
+    let super::Z80ExecutionSnapshot::MemoryRead(mut state) = wrong_opcode.execution else {
+        panic!("expected pending ED pair address read");
+    };
+    let super::MemoryReadPurpose::EdAbsolutePairAddressLow(mut transfer) = state.purpose else {
+        panic!("expected ED pair address-low purpose");
+    };
+    transfer.opcode = 0x4B;
+    state.purpose = super::MemoryReadPurpose::EdAbsolutePairAddressLow(transfer);
+    wrong_opcode.execution = super::Z80ExecutionSnapshot::MemoryRead(state);
+    assert_eq!(Z80::restore(wrong_opcode), Err(Z80Error::InvalidSnapshot));
+
     let mut cpu = Z80::new_with_architectural_state(
         Z80Registers {
             pc: 0x4000,
