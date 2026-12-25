@@ -7580,11 +7580,12 @@ mod tests {
             other => panic!("expected M1 T2 WAIT sampling action, got {other:?}"),
         };
 
-        // Resume for exactly the next T-state, so the cursor can be inspected
-        // before the M1 transaction completes and clears it.
+        // The safe horizon is an absolute machine-time coordinate. The first
+        // run ended at tick 1, so tick 2 permits exactly one additional T-state.
+        // Inspect the cursor before the M1 transaction completes and clears it.
         let resumed = machine
             .run_until_internal_with_wait_mode::<_, false, true>(
-                AdvanceConstraints::new(MachineTime::from_ticks(1)),
+                AdvanceConstraints::new(MachineTime::from_ticks(2)),
                 20,
                 |_| None,
                 false,
