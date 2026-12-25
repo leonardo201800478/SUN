@@ -4934,6 +4934,329 @@ fn pop_register_pairs_read_low_then_high_and_use_ten_tstates() {
 }
 
 #[test]
+fn dd_fd_push_pop_ix_iy_are_resumable_and_wrap_stack() {
+    for (prefix, pair, initial_value) in [
+        (0xDD, super::Z80StackRegisterPair::IX, 0x1234),
+        (0xFD, super::Z80StackRegisterPair::IY, 0x5678),
+    ] {
+        let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+        architectural_state.ix = if prefix == 0xDD { initial_value } else { 0x1357 };
+        architectural_state.iy = if prefix == 0xFD { initial_value } else { 0x2468 };
+        architectural_state.f = 0xA5;
+        architectural_state.wz = Some(0xBEEF);
+        let mut cpu = Z80::new_with_architectural_state(
+            Z80Registers {
+                pc: 0x4000,
+                r: 0x80,
+                sp: 0x0000,
+                ..Z80Registers::default()
+            },
+            architectural_state,
+        );
+
+        let push_m1_id = complete_index_prefixed_instruction(&mut cpu, prefix, 0xE5);
+        assert_eq!(
+            cpu.next_action(),
+            Ok(Z80Action::InternalTState {
+                opcode: 0xE5,
+                phase: InternalTStatePhase::T5,
+            })
+        );
+        let prewrite = cpu.snapshot();
+        assert_eq!(Z80::restore(prewrite).unwrap().snapshot(), prewrite);
+        let mut malformed_prewrite = prewrite;
+        let Z80ExecutionSnapshot::PushPreWrite(ref mut state) = malformed_prewrite.execution else {
+            panic!("expected prefixed PUSH pre-write state");
+        };
+        state.prefix = Some(if prefix == 0xDD {
+            super::M1Prefix::IndexIy
+        } else {
+            super::M1Prefix::IndexIx
+        });
+        assert_eq!(
+            Z80::restore(malformed_prewrite),
+            Err(Z80Error::InvalidSnapshot)
+        );
+        cpu.complete_internal_tstate(Z80TStateInput::default())
+            .unwrap();
+
+        let high = match cpu.next_action().unwrap() {
+            Z80Action::MemoryWrite(pins) => pins,
+            other => panic!("expected prefixed PUSH high write, got {other:?}"),
+        };
+        assert_eq!(high.transaction_id, push_m1_id + 1);
+        assert_eq!(high.address, 0xFFFF);
+        assert_eq!(high.data, (initial_value >> 8) as u8);
+        let mut elapsed_tstates = 9_u32;
+        elapsed_tstates += complete_ed_pair_memory_write(
+            &mut cpu,
+            high.transaction_id,
+            high.address,
+            high.data,
+            1,
+            true,
+        );
+        let low = match cpu.next_action().unwrap() {
+            Z80Action::MemoryWrite(pins) => pins,
+            other => panic!("expected prefixed PUSH low write, got {other:?}"),
+        };
+        assert_eq!(low.transaction_id, push_m1_id + 2);
+        assert_eq!(low.address, 0xFFFE);
+        assert_eq!(low.data, initial_value as u8);
+        elapsed_tstates += complete_ed_pair_memory_write(
+            &mut cpu,
+            low.transaction_id,
+            low.address,
+            low.data,
+            0,
+            true,
+        );
+        assert_eq!(elapsed_tstates, 16);
+        assert_eq!(cpu.registers().pc, 0x4002);
+        assert_eq!(cpu.registers().sp, 0xFFFE);
+        assert_eq!(
+            super::read_stack_pair(&cpu.registers(), &cpu.architectural_state(), pair),
+            initial_value
+        );
+        assert_eq!(cpu.architectural_state().f, 0xA5);
+        assert_eq!(cpu.architectural_state().wz, Some(0xBEEF));
+        assert_eq!(cpu.registers().r, 0x82);
+        assert_eq!(
+            cpu.snapshot().execution,
+            Z80ExecutionSnapshot::PrefixedInstructionBoundary {
+                prefix: if prefix == 0xDD {
+                    super::M1Prefix::IndexIx
+                } else {
+                    super::M1Prefix::IndexIy
+                },
+                opcode: 0xE5,
+            }
+        );
+        let boundary = cpu.snapshot();
+        assert_eq!(Z80::restore(boundary).unwrap().snapshot(), boundary);
+        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0xE5));
+
+        let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+        architectural_state.ix = if prefix == 0xDD { 0xAAAA } else { 0x1357 };
+        architectural_state.iy = if prefix == 0xFD { 0xBBBB } else { 0x2468 };
+        architectural_state.f = 0x5A;
+        architectural_state.wz = Some(0xCAFE);
+        let mut cpu = Z80::new_with_architectural_state(
+            Z80Registers {
+                pc: 0x5000,
+                r: 0x80,
+                sp: 0xFFFF,
+                ..Z80Registers::default()
+            },
+            architectural_state,
+        );
+        let pop_m1_id = complete_index_prefixed_instruction(&mut cpu, prefix, 0xE1);
+        let low = match cpu.next_action().unwrap() {
+            Z80Action::MemoryRead(pins) => pins,
+            other => panic!("expected prefixed POP low read, got {other:?}"),
+        };
+        assert_eq!(low.transaction_id, pop_m1_id + 1);
+        assert_eq!(low.address, 0xFFFF);
+        let mut elapsed_tstates = 8_u32;
+        elapsed_tstates += complete_ed_pair_memory_read(
+            &mut cpu,
+            low.transaction_id,
+            0xFFFF,
+            0x34,
+            0,
+            true,
+        );
+        assert_eq!(cpu.registers().sp, 0x0000);
+        let high = match cpu.next_action().unwrap() {
+            Z80Action::MemoryRead(pins) => pins,
+            other => panic!("expected prefixed POP high read, got {other:?}"),
+        };
+        assert_eq!(high.transaction_id, pop_m1_id + 2);
+        assert_eq!(high.address, 0x0000);
+        elapsed_tstates += complete_ed_pair_memory_read(
+            &mut cpu,
+            high.transaction_id,
+            0x0000,
+            0x12,
+            1,
+            true,
+        );
+        assert_eq!(elapsed_tstates, 15);
+        assert_eq!(cpu.registers().pc, 0x5002);
+        assert_eq!(cpu.registers().sp, 0x0001);
+        assert_eq!(
+            super::read_stack_pair(&cpu.registers(), &cpu.architectural_state(), pair),
+            0x1234
+        );
+        assert_eq!(cpu.architectural_state().f, 0x5A);
+        assert_eq!(cpu.architectural_state().wz, Some(0xCAFE));
+        assert_eq!(cpu.registers().r, 0x82);
+        assert_eq!(
+            cpu.snapshot().execution,
+            Z80ExecutionSnapshot::PrefixedInstructionBoundary {
+                prefix: if prefix == 0xDD {
+                    super::M1Prefix::IndexIx
+                } else {
+                    super::M1Prefix::IndexIy
+                },
+                opcode: 0xE1,
+            }
+        );
+        let boundary = cpu.snapshot();
+        assert_eq!(Z80::restore(boundary).unwrap().snapshot(), boundary);
+        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0xE1));
+    }
+}
+
+#[test]
+fn dd_fd_ex_sp_ix_iy_swaps_word_with_waits_and_restores_every_boundary() {
+    for (prefix, pair, original_pair) in [
+        (0xDD, super::Z80StackRegisterPair::IX, 0x3988),
+        (0xFD, super::Z80StackRegisterPair::IY, 0x5678),
+    ] {
+        let memory_word = 0x4890;
+        let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+        architectural_state.ix = if prefix == 0xDD { original_pair } else { 0x1357 };
+        architectural_state.iy = if prefix == 0xFD { original_pair } else { 0x2468 };
+        architectural_state.f = 0xD3;
+        architectural_state.wz = Some(0xA55A);
+        let mut cpu = Z80::new_with_architectural_state(
+            Z80Registers {
+                pc: 0x6000,
+                r: 0x80,
+                sp: 0xFFFF,
+                ..Z80Registers::default()
+            },
+            architectural_state,
+        );
+        let m1_id = complete_index_prefixed_instruction(&mut cpu, prefix, 0xE3);
+        let mut elapsed_tstates = 8_u32;
+
+        let low_read = match cpu.next_action().unwrap() {
+            Z80Action::MemoryRead(pins) => pins,
+            other => panic!("expected EX (SP),IX/IY low read, got {other:?}"),
+        };
+        assert_eq!(low_read.transaction_id, m1_id + 1);
+        assert_eq!(low_read.address, 0xFFFF);
+        elapsed_tstates += complete_ed_pair_memory_read(
+            &mut cpu,
+            low_read.transaction_id,
+            0xFFFF,
+            memory_word as u8,
+            1,
+            true,
+        );
+        let high_read = match cpu.next_action().unwrap() {
+            Z80Action::MemoryRead(pins) => pins,
+            other => panic!("expected EX (SP),IX/IY high read, got {other:?}"),
+        };
+        assert_eq!(high_read.transaction_id, m1_id + 2);
+        assert_eq!(high_read.address, 0x0000);
+        elapsed_tstates += complete_ed_pair_memory_read(
+            &mut cpu,
+            high_read.transaction_id,
+            0x0000,
+            (memory_word >> 8) as u8,
+            1,
+            true,
+        );
+        let pending_t4 = cpu.snapshot();
+        assert_eq!(Z80::restore(pending_t4).unwrap().snapshot(), pending_t4);
+        assert!(matches!(
+            pending_t4.execution,
+            Z80ExecutionSnapshot::MemoryRead(state)
+                if state.phase == MemoryReadPhase::T4
+        ));
+        cpu.complete_memory_read_tstate(Z80TStateInput::default())
+            .unwrap();
+        maybe_restore_ed_pair_cpu(&mut cpu, true);
+        elapsed_tstates += 1;
+
+        let low_write = match cpu.next_action().unwrap() {
+            Z80Action::MemoryWrite(pins) => pins,
+            other => panic!("expected EX (SP),IX/IY low write, got {other:?}"),
+        };
+        assert_eq!(low_write.transaction_id, m1_id + 3);
+        assert_eq!(low_write.address, 0xFFFF);
+        assert_eq!(low_write.data, original_pair as u8);
+        elapsed_tstates += complete_ed_pair_memory_write(
+            &mut cpu,
+            low_write.transaction_id,
+            low_write.address,
+            low_write.data,
+            1,
+            true,
+        );
+        let high_write = match cpu.next_action().unwrap() {
+            Z80Action::MemoryWrite(pins) => pins,
+            other => panic!("expected EX (SP),IX/IY high write, got {other:?}"),
+        };
+        assert_eq!(high_write.transaction_id, m1_id + 4);
+        assert_eq!(high_write.address, 0x0000);
+        assert_eq!(high_write.data, (original_pair >> 8) as u8);
+        elapsed_tstates += complete_ed_pair_memory_write(
+            &mut cpu,
+            high_write.transaction_id,
+            high_write.address,
+            high_write.data,
+            0,
+            true,
+        );
+
+        assert_eq!(
+            cpu.next_action(),
+            Ok(Z80Action::InternalTState {
+                opcode: 0xE3,
+                phase: InternalTStatePhase::T12,
+            })
+        );
+        let t12 = cpu.snapshot();
+        assert_eq!(Z80::restore(t12).unwrap().snapshot(), t12);
+        cpu.complete_internal_tstate(Z80TStateInput::default())
+            .unwrap();
+        maybe_restore_ed_pair_cpu(&mut cpu, true);
+        elapsed_tstates += 1;
+        assert_eq!(
+            cpu.next_action(),
+            Ok(Z80Action::InternalTState {
+                opcode: 0xE3,
+                phase: InternalTStatePhase::T13,
+            })
+        );
+        let t13 = cpu.snapshot();
+        assert_eq!(Z80::restore(t13).unwrap().snapshot(), t13);
+        cpu.complete_internal_tstate(Z80TStateInput::default())
+            .unwrap();
+        elapsed_tstates += 1;
+
+        assert_eq!(elapsed_tstates, 27);
+        assert_eq!(cpu.registers().pc, 0x6002);
+        assert_eq!(cpu.registers().sp, 0xFFFF);
+        assert_eq!(
+            super::read_stack_pair(&cpu.registers(), &cpu.architectural_state(), pair),
+            memory_word
+        );
+        assert_eq!(cpu.architectural_state().f, 0xD3);
+        assert_eq!(cpu.architectural_state().wz, Some(memory_word));
+        assert_eq!(cpu.registers().r, 0x82);
+        assert_eq!(
+            cpu.snapshot().execution,
+            Z80ExecutionSnapshot::PrefixedInstructionBoundary {
+                prefix: if prefix == 0xDD {
+                    super::M1Prefix::IndexIx
+                } else {
+                    super::M1Prefix::IndexIy
+                },
+                opcode: 0xE3,
+            }
+        );
+        let boundary = cpu.snapshot();
+        assert_eq!(Z80::restore(boundary).unwrap().snapshot(), boundary);
+        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0xE3));
+    }
+}
+
+#[test]
 fn push_high_write_wait_is_resumable_without_repeating_sp_decrement() {
     let mut cpu = Z80::new(Z80Registers {
         pc: 0x4000,
