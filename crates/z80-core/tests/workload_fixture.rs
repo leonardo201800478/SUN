@@ -952,8 +952,9 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
             "prefixo {prefix:#04x} não deve concluir como instrução base"
         );
     }
-    // CB-1: rotações/shifts documentados e SLL observado na V1 em registradores;
-    // CB-2: BIT/RES/SET em registradores. As formas (HL) seguem pendentes (32).
+    // CB-1: rotações/shifts e SLL observado na V1 em registradores;
+    // CB-2: BIT/RES/SET em registradores e BIT (HL) somente leitura.
+    // Permanecem 24 formas (HL) read-modify-write pendentes.
     let expected_cb1: Vec<u8> = [0x00u8, 0x08, 0x10, 0x18, 0x20, 0x28, 0x30, 0x38]
         .iter()
         .flat_map(|base| (0u8..=7).filter(|r| *r != 6).map(move |r| base + r))
@@ -963,15 +964,15 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
         .flat_map(|base| {
             (0u8..=7).flat_map(move |bit| {
                 (0u8..=7)
-                    .filter(|register| *register != 6)
+                    .filter(move |register| *register != 6 || *base == 0x40)
                     .map(move |register| base | (bit << 3) | register)
             })
         })
         .collect();
     let expected_cb: Vec<u8> = expected_cb1.into_iter().chain(expected_cb2).collect();
     assert_eq!(cb_implemented, expected_cb);
-    assert_eq!(cb_implemented.len(), 224);
-    assert_eq!(cb_unsupported.len(), 32);
+    assert_eq!(cb_implemented.len(), 232);
+    assert_eq!(cb_unsupported.len(), 24);
     assert!(
         cb_other.is_empty(),
         "CB other deve ser vazio: {cb_other:02X?}"
@@ -1101,4 +1102,57 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
         implemented.contains(&0xD9),
         "opcode 0xd9 da fatia EXX deve ser Implemented"
     );
+}
+
+#[test]
+fn cb_bit_hl_all_eight_bit_positions_read_only_and_roundtrip_12_tstates() {
+    const INITIAL_FLAGS: u8 = 0xA5;
+
+    for bit in 0u8..8 {
+        let subopcode = 0x46 | (bit << 3);
+        let mask = 1u8 << bit;
+        for value in [0, mask] {
+            let mut bus = FixtureBus::default();
+            bus.load(0x8000, &[0xCB, subopcode]);
+            bus.load(0x9000, &[value]);
+
+            let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+            architectural_state.f = INITIAL_FLAGS;
+            let mut cpu = Z80::new_with_identity_and_architectural_state(
+                Z80Registers {
+                    pc: 0x8000,
+                    hl: 0x9000,
+                    a: 0x5A,
+                    ..Z80Registers::default()
+                },
+                architectural_state,
+                CPU_OWNER,
+                CPU_GENERATION,
+            );
+
+            let start_tstates = bus.tstates;
+            assert_eq!(
+                run_one_instruction_with_snapshot_roundtrip(&mut cpu, &mut bus)
+                    .expect("BIT b,(HL) deve concluir"),
+                subopcode
+            );
+
+            let mut expected_flags = (INITIAL_FLAGS & 0xAD) | 0x10;
+            if value & mask == 0 {
+                expected_flags |= 0x40;
+            }
+            assert_eq!(bus.tstates - start_tstates, 12);
+            assert_eq!(cpu.registers().pc, 0x8002);
+            assert_eq!(cpu.registers().r, 2);
+            assert_eq!(cpu.registers().hl, 0x9000);
+            assert_eq!(cpu.registers().a, 0x5A);
+            assert_eq!(cpu.architectural_state().f, expected_flags);
+            assert_eq!(
+                bus.read(0x9000),
+                value,
+                "BIT (HL) não pode escrever memória"
+            );
+            assert_eq!(bus.executed.last(), Some(&(0x8002, subopcode)));
+        }
+    }
 }

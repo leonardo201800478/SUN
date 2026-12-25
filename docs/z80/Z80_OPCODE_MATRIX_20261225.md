@@ -1,6 +1,6 @@
 # Z80 opcode matrix — Z80-01
 
-**Baseline:** `main` at `739807e365c9ea4990c2f31f266e869b15e5d483` (PR #2102 merged).
+**Baseline:** `main` at `c3f0e3461c9a9c3de6724d8fa4d128571efe6432` (PR #2103 merged).
 **Scope:** 7 opcode spaces × 256 encodings = 1,792 rows, plus explicit prefix-chain cases.
 **Purpose:** executable traceability inventory for Z80-02 through Z80-09. This is not evidence of physical silicon behavior.
 
@@ -27,7 +27,7 @@
 | Space | Encodings | Current V2 implementation |
 |---|---:|---:|
 | BASE | 256 | 253 workload probes pass; E3 and HALT base/M1-refresh are implemented, while DD/ED/FD remain classified separately |
-| CB | 256 | 217 register encodings implemented on baseline; candidate adds 7 SLL register encodings (undocumented; V1 OBSERVATION; 224 total), leaving 32 `(HL)` forms missing |
+| CB | 256 | 217 register encodings implemented on baseline; baseline has 224 register encodings (SLL included); candidate adds 8 BIT (HL) read-only encodings (232 total), leaving 24 `(HL)` read-modify-write forms |
 | ED | 256 | 21 encodings implemented; remaining documented, alias and undefined encodings classified per row |
 | DD | 256 | 0 implemented |
 | FD | 256 | 0 implemented |
@@ -39,7 +39,7 @@
 
 1. Z80-01 — this inventory and traceability gate.
 2. Z80-02 — close BASE, including E3 and HALT base/M1-refresh (PR #2098 and PR #2102 merged).
-3. Z80-03 — complete CB, including (HL) read/modify/write; SLL register forms are in the current candidate as V1-observed undocumented behavior; SLL (HL) and the other `(HL)` forms remain pending.
+3. Z80-03 — complete CB, including (HL) read/modify/write; SLL register forms are implemented on baseline; BIT (HL) read-only forms are in the current candidate; 24 `(HL)` read-modify-write forms, including SLL (HL), remain pending.
 4. Z80-04 — complete documented ED; keep aliases/undefined encodings explicitly classified.
 5. Z80-05 — DD/FD, IX/IY, repeated-prefix precedence, ignored-prefix fallbacks and H/L exceptions.
 6. Z80-06 — DDCB/FDCB displacement, memory operations and optional register copies.
