@@ -2406,6 +2406,28 @@ impl Z80 {
                         });
                         return Ok(());
                     }
+                    if let Some(target) = ed_load_special_register_target(opcode) {
+                        self.registers.pc = next_pc;
+                        self.registers.r = m1.refresh_after_m1;
+                        let original_target_value = match target {
+                            EdLoadSpecialRegisterTarget::I => self.registers.i,
+                            EdLoadSpecialRegisterTarget::R => self.registers.r,
+                        };
+                        self.execution = Execution::EdLoadSpecialRegister(
+                            EdLoadSpecialRegisterState {
+                                transaction_id: m1.operand_transaction_id,
+                                instruction_address: m1.address.wrapping_sub(1),
+                                opcode,
+                                target,
+                                source_a: self.registers.a,
+                                original_target_value,
+                                previous_flags: self.architectural_state.f,
+                                refresh_after_m1: m1.refresh_after_m1,
+                                phase: InternalTStatePhase::T5,
+                            },
+                        );
+                        return Ok(());
+                    }
                     self.registers.pc = next_pc;
                     self.registers.r = m1.refresh_after_m1;
                     self.execution = Execution::Fault {
