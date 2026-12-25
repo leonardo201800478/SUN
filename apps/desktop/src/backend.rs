@@ -334,21 +334,25 @@ fn run_sms_worker(
             }) => {
                 paused = true;
                 let _ = statuses.send(format!(
-                    "BLOCKED/STOPPED: frame {frame_index}, linha {scanline_index},                      {collected_scanlines}/192 linhas; {buffered_psg_samples} samples PSG retidos.                      Aguardando resolução/retomada."
+                    "BLOCKED/STOPPED: frame {frame_index}, linha {scanline_index}, \
+                     {collected_scanlines}/192 linhas; {buffered_psg_samples} samples PSG retidos. \
+                     Aguardando resolução/retomada."
                 ));
             }
             Err(SmsAudioSessionFrameError::Runtime(error)) => {
                 paused = true;
                 let staged_samples = session.staged_frame_psg_samples();
                 let _ = statuses.send(format!(
-                    "Erro de runtime no frame SMS1: {error}. Estado parcial preservado;                      {staged_samples} samples PSG staged, sem DSP/PCM ou frame publicados."
+                    "Erro de runtime no frame SMS1: {error}. Estado parcial preservado; \
+                     {staged_samples} samples PSG staged, sem DSP/PCM ou frame publicados."
                 ));
             }
             Err(SmsAudioSessionFrameError::Audio(error)) => {
                 paused = true;
                 let counters = session.counters();
                 let _ = statuses.send(format!(
-                    "Erro de áudio após frame completo: {error}. Frame retido;                      PCM já entregue {} frames; {} samples PSG aguardam retry. Reset disponível.",
+                    "Erro de áudio após frame completo: {error}. Frame retido; \
+                     PCM já entregue {} frames; {} samples PSG aguardam retry. Reset disponível.",
                     counters.pcm_frames_delivered,
                     session.pending_capture_samples(),
                 ));
