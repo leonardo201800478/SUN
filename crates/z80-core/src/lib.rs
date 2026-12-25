@@ -6068,6 +6068,62 @@ impl Z80 {
                             && m1_transaction_id.checked_add(3)
                                 == Some(snapshot.next_transaction_id)
                     }
+                    MemoryReadPurpose::EdAbsolutePairAddressLow(transfer) => {
+                        state.address == transfer.instruction_address.wrapping_add(2)
+                            && state.phase != MemoryReadPhase::T4
+                            && snapshot.registers.pc == transfer.instruction_address.wrapping_add(2)
+                            && read_register_pair(&snapshot.registers, transfer.pair)
+                                == transfer.pair_value
+                            && snapshot.architectural_state.f == transfer.previous_flags
+                            && snapshot.registers.r == transfer.refresh_after_m1
+                            && transfer.second_m1_transaction_id.checked_add(1)
+                                == Some(state.transaction_id)
+                            && transfer.second_m1_transaction_id.checked_add(2)
+                                == Some(snapshot.next_transaction_id)
+                    }
+                    MemoryReadPurpose::EdAbsolutePairAddressHigh { transfer, .. } => {
+                        state.address == transfer.instruction_address.wrapping_add(3)
+                            && state.phase != MemoryReadPhase::T4
+                            && snapshot.registers.pc == transfer.instruction_address.wrapping_add(3)
+                            && read_register_pair(&snapshot.registers, transfer.pair)
+                                == transfer.pair_value
+                            && snapshot.architectural_state.f == transfer.previous_flags
+                            && snapshot.registers.r == transfer.refresh_after_m1
+                            && transfer.second_m1_transaction_id.checked_add(2)
+                                == Some(state.transaction_id)
+                            && transfer.second_m1_transaction_id.checked_add(3)
+                                == Some(snapshot.next_transaction_id)
+                    }
+                    MemoryReadPurpose::EdAbsolutePairLoadLow { transfer, address } => {
+                        transfer.direction == EdAbsolutePairDirection::Load
+                            && state.address == address
+                            && state.phase != MemoryReadPhase::T4
+                            && snapshot.registers.pc == transfer.instruction_address.wrapping_add(4)
+                            && read_register_pair(&snapshot.registers, transfer.pair)
+                                == transfer.pair_value
+                            && snapshot.architectural_state.f == transfer.previous_flags
+                            && snapshot.registers.r == transfer.refresh_after_m1
+                            && transfer.second_m1_transaction_id.checked_add(3)
+                                == Some(state.transaction_id)
+                            && transfer.second_m1_transaction_id.checked_add(4)
+                                == Some(snapshot.next_transaction_id)
+                    }
+                    MemoryReadPurpose::EdAbsolutePairLoadHigh {
+                        transfer, address, ..
+                    } => {
+                        transfer.direction == EdAbsolutePairDirection::Load
+                            && state.address == address.wrapping_add(1)
+                            && state.phase != MemoryReadPhase::T4
+                            && snapshot.registers.pc == transfer.instruction_address.wrapping_add(4)
+                            && read_register_pair(&snapshot.registers, transfer.pair)
+                                == transfer.pair_value
+                            && snapshot.architectural_state.f == transfer.previous_flags
+                            && snapshot.registers.r == transfer.refresh_after_m1
+                            && transfer.second_m1_transaction_id.checked_add(4)
+                                == Some(state.transaction_id)
+                            && transfer.second_m1_transaction_id.checked_add(5)
+                                == Some(snapshot.next_transaction_id)
+                    }
                     MemoryReadPurpose::IoPortImmediate {
                         direction: IoPortDirection::InputAccumulator,
                         high_address,
