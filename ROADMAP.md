@@ -1,8 +1,8 @@
-> **Checkpoint de produção — 25/12/2026:** `main` = `c18807fbce82c4fde86e82487336a32683d79601`. PRs #2121–#2124 MERGED; CPU-local snapshot schema v35. CI pré-merge #2124 (run `51852068349`) e CI pós-merge (run `51852423163`) = SUCCESS nos SHAs exatos; R4 probes #2124 (run `51852068313`) = SUCCESS. `SKIPPED` nunca é PASS.
+> **Checkpoint de produção — 25/12/2026:** `main` = `6efab046290196ec36f22553f38eec6474f864e0`. PRs #2121–#2125 MERGED; PR #2125 sincronizou a documentação Z80. Snapshot CPU-local schema v35 em main. CI pós-merge #2125 run `51853952375` = SUCCESS nos jobs aplicáveis. `SKIPPED` nunca é PASS.
 >
-> **Cobertura Z80 registrada na matriz:** BASE 252; CB 256; ED 78 (178 undefined); DD 176 implementados + 3 prefixos parciais + 77 faltantes; FD idem; DDCB/FDCB 0. DD/FD contabilizam 167 fallbacks BASE e 9 instruções IX/IY: ADD IX/IY,ss, INC/DEC IX/IY, JP (IX/IY), LD SP,IX/IY e LD IX/IY,nn. Os 176 não significam fechamento semântico ou cobertura integral de testes.
+> **Cobertura Z80 em main:** BASE 252; CB 256; ED 78 (178 undefined); DD/FD 176 implementados + 3 prefixos parciais + 77 faltantes; DDCB/FDCB 0. PR #2126 propõe E3A2 e alvo 181 implementados + 3 prefixos parciais + 72 faltantes por espaço DD/FD (167 fallbacks BASE + 14 operações IX/IY). O inventário não significa fechamento semântico.
 >
-> **Port em lotes coesos da V1:** próximo E3A2 (transferência absoluta, PUSH/POP e EX(SP) para IX/IY); depois E4A/E4B/E4C (displacement, ALU e INC/DEC indexados), half-registers e exceções H/L, DDCB/FDCB, interrupções e fechamento E7. Reutilizar V1 somente como oráculo de comportamento e testes; reimplementar na arquitetura V2/CHRONOS. Não abrir PRs por pequenos grupos de opcodes.
+> **Port em lotes coesos da V1:** E3A2 está em revisão na PR #2126; após merge, seguir para E4A/E4B/E4C (displacement, ALU e INC/DEC indexados), half-registers e exceções H/L, DDCB/FDCB, interrupções e fechamento E7. V1 permanece oráculo de comportamento/testes, nunca arquitetura importada.
 >
 > **Etapa seguinte ao Z80:** port do YM2413/OPLL para Rust V2 sob CHRONOS, após a fatia vertical SMS com PSG estar funcional. O host de áudio apenas consome PCM; nunca avança o chip.
 >

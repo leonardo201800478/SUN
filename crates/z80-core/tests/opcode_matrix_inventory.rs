@@ -115,8 +115,8 @@ fn opcode_matrix_covers_all_seven_spaces_with_traceable_rows() {
 
     assert_eq!(implemented.get("CB"), Some(&256));
     assert_eq!(implemented.get("ED"), Some(&78));
-    assert_eq!(implemented.get("DD"), Some(&176));
-    assert_eq!(implemented.get("FD"), Some(&176));
+    assert_eq!(implemented.get("DD"), Some(&181));
+    assert_eq!(implemented.get("FD"), Some(&181));
     assert_eq!(implemented.get("DDCB").copied().unwrap_or(0), 0);
     assert_eq!(implemented.get("FDCB").copied().unwrap_or(0), 0);
 
@@ -348,8 +348,24 @@ fn opcode_matrix_records_documented_and_observed_edge_cases() {
             "{space} {opcode}"
         );
     }
-    assert_eq!(matrix_row("DD", "0x22")[11], "missing");
-    assert_eq!(matrix_row("FD", "0x2A")[11], "missing");
+    for (space, opcode) in [
+        ("DD", "0x22"),
+        ("DD", "0x2A"),
+        ("DD", "0xE1"),
+        ("DD", "0xE3"),
+        ("DD", "0xE5"),
+        ("FD", "0x22"),
+        ("FD", "0x2A"),
+        ("FD", "0xE1"),
+        ("FD", "0xE3"),
+        ("FD", "0xE5"),
+    ] {
+        assert_eq!(
+            matrix_row(space, opcode)[11],
+            "implemented",
+            "{space} {opcode}"
+        );
+    }
 
     let indexed_bit = matrix_row("DDCB", "0x46");
     assert_eq!(indexed_bit[2], "BIT 0,(IX+d)");
@@ -388,7 +404,8 @@ fn repeated_prefix_matrix_records_precedence_and_exceptions() {
         let expected_status = match columns[0] {
             "DD DD 21 nn nn" | "DD FD 21 nn nn" | "FD DD 21 nn nn" | "FD FD 21 nn nn"
             | "DD ED 44" | "FD ED 4D" | "DD EB" | "FD EB" | "DD 76" | "FD 76" | "DD DD 00"
-            | "FD DD 00" => "implemented",
+            | "FD DD 00" | "DD 22" | "FD 22" | "DD 2A" | "FD 2A" | "DD E1" | "FD E1" | "DD E3"
+            | "FD E3" | "DD E5" | "FD E5" => "implemented",
             _ => "missing",
         };
         assert_eq!(
@@ -406,6 +423,16 @@ fn repeated_prefix_matrix_records_precedence_and_exceptions() {
     for required in [
         "DD FD 21 nn nn",
         "FD DD 21 nn nn",
+        "DD 22",
+        "FD 22",
+        "DD 2A",
+        "FD 2A",
+        "DD E1",
+        "FD E1",
+        "DD E3",
+        "FD E3",
+        "DD E5",
+        "FD E5",
         "DD ED 44",
         "DD CB d 00",
         "DD EB",
