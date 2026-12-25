@@ -9592,13 +9592,10 @@ impl Z80 {
                 }
             }
             Z80ExecutionSnapshot::PrefixedInstructionBoundary {
-                prefix: M1Prefix::IndexIx | M1Prefix::IndexIy,
+                prefix: prefix @ (M1Prefix::IndexIx | M1Prefix::IndexIy),
                 opcode: 0xE9,
             } => Execution::PrefixedInstructionBoundary {
-                prefix: match snapshot.execution {
-                    Z80ExecutionSnapshot::PrefixedInstructionBoundary { prefix, .. } => prefix,
-                    _ => unreachable!("matched indexed instruction boundary"),
-                },
+                prefix,
                 opcode: 0xE9,
             },
             Z80ExecutionSnapshot::PrefixedInstructionBoundary {
