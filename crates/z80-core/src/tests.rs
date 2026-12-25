@@ -9015,7 +9015,7 @@ fn ed_rrd_rld_nibble_transform_and_flags_cover_all_byte_pairs() {
 }
 
 #[test]
-fn ed_rrd_rld_are_eighteen_tstates_and_resume_wait_snapshot_and_partitioned_replay() {
+fn ed_rrd_rld_are_eighteen_tstates_and_resume_wait_snapshot_restore() {
     for opcode_byte in [0x67_u8, 0x6F] {
         for accumulator in [0x00_u8, 0x5A, 0xFF] {
             for memory_value in [0x00_u8, 0x01, 0x7E, 0x80, 0xFF] {
