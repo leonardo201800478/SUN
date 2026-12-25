@@ -287,6 +287,40 @@ fn pop_stack_pair_opcode(opcode: u8) -> Option<Z80StackRegisterPair> {
     }
 }
 
+fn read_register_pair(registers: &Z80Registers, pair: Z80RegisterPair) -> u16 {
+    match pair {
+        Z80RegisterPair::BC => registers.bc,
+        Z80RegisterPair::DE => registers.de,
+        Z80RegisterPair::HL => registers.hl,
+        Z80RegisterPair::SP => registers.sp,
+    }
+}
+
+fn write_register_pair(registers: &mut Z80Registers, pair: Z80RegisterPair, value: u16) {
+    match pair {
+        Z80RegisterPair::BC => registers.bc = value,
+        Z80RegisterPair::DE => registers.de = value,
+        Z80RegisterPair::HL => registers.hl = value,
+        Z80RegisterPair::SP => registers.sp = value,
+    }
+}
+
+fn ed_absolute_pair_transfer(opcode: u8) -> Option<(Z80RegisterPair, EdAbsolutePairDirection)> {
+    let direction = match opcode & 0xCF {
+        0x43 => EdAbsolutePairDirection::Store,
+        0x4B => EdAbsolutePairDirection::Load,
+        _ => return None,
+    };
+    let pair = match (opcode >> 4) & 0x03 {
+        0 => Z80RegisterPair::BC,
+        1 => Z80RegisterPair::DE,
+        2 => Z80RegisterPair::HL,
+        3 => Z80RegisterPair::SP,
+        _ => unreachable!("two-bit register pair"),
+    };
+    Some((pair, direction))
+}
+
 fn read_stack_pair(
     registers: &Z80Registers,
     architectural_state: &Z80ArchitecturalState,
@@ -482,6 +516,16 @@ pub enum MemoryWritePurpose {
         address: u16,
         low_byte: u8,
     },
+    EdAbsolutePairStoreLow {
+        transfer: EdAbsolutePairTransfer,
+        address: u16,
+        high_byte: u8,
+    },
+    EdAbsolutePairStoreHigh {
+        transfer: EdAbsolutePairTransfer,
+        address: u16,
+        low_byte: u8,
+    },
     ExSpHlLow {
         instruction_address: u16,
         original_sp: u16,
@@ -591,6 +635,8 @@ impl MemoryWritePurpose {
             Self::StoreAIndirectHl => 0x77,
             Self::StoreAAbsolute => 0x32,
             Self::StoreHlAbsoluteLow { .. } | Self::StoreHlAbsoluteHigh { .. } => 0x22,
+            Self::EdAbsolutePairStoreLow { transfer, .. }
+            | Self::EdAbsolutePairStoreHigh { transfer, .. } => transfer.opcode,
             Self::ExSpHlLow { .. } | Self::ExSpHlHigh { .. } => 0xE3,
             Self::StoreRegisterIndirectHl(Z80Register8::B) => 0x70,
             Self::StoreRegisterIndirectHl(Z80Register8::C) => 0x71,
@@ -800,6 +846,24 @@ impl IoWriteSource {
             Self::Register(Z80Register8::A) => 0x79,
         }
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EdAbsolutePairDirection {
+    Load,
+    Store,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EdAbsolutePairTransfer {
+    pub instruction_address: u16,
+    pub opcode: u8,
+    pub pair: Z80RegisterPair,
+    pub direction: EdAbsolutePairDirection,
+    pub pair_value: u16,
+    pub previous_flags: u8,
+    pub second_m1_transaction_id: u64,
+    pub refresh_after_m1: u8,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1024,6 +1088,20 @@ pub enum MemoryReadPurpose {
     LoadHlAbsoluteHigh {
         address: u16,
         low_byte: u8,
+    },
+    EdAbsolutePairAddressLow(EdAbsolutePairTransfer),
+    EdAbsolutePairAddressHigh {
+        transfer: EdAbsolutePairTransfer,
+        low_address_byte: u8,
+    },
+    EdAbsolutePairLoadLow {
+        transfer: EdAbsolutePairTransfer,
+        address: u16,
+    },
+    EdAbsolutePairLoadHigh {
+        transfer: EdAbsolutePairTransfer,
+        address: u16,
+        low_data_byte: u8,
     },
     IoPortImmediate {
         direction: IoPortDirection,
