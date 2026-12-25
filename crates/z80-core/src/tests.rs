@@ -7951,6 +7951,11 @@ fn ed_in_c_discard_alias_wait_and_snapshot_resume_preserve_context() {
 
 #[test]
 fn ed_out_c_zero_alias_commits_zero_and_preserves_flags_with_wait() {
+    let (nominal, nominal_cycles) = run_ed_out_c_zero(false);
+    assert_eq!(nominal_cycles, 12);
+    assert_eq!(nominal.architectural_state().f, 0xD7);
+    assert_eq!(nominal.architectural_state().wz, Some(0x7E80));
+
     let (cpu, cycles) = run_ed_out_c_zero(true);
     assert_eq!(cycles, 13);
     assert_eq!(cpu.registers().bc, 0x7E7F);
