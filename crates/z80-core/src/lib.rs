@@ -876,9 +876,21 @@ pub enum IoPortDirection {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EdIoAliasContext {
+    pub instruction_address: u16,
+    pub second_m1_transaction_id: u64,
+    pub refresh_after_m1: u8,
+    pub previous_flags: u8,
+    pub previous_q: Option<u8>,
+    pub previous_q_previous: Option<u8>,
+    pub previous_wz: Option<u16>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum IoReadSource {
     ImmediateAccumulator,
     Register(Z80Register8),
+    EdDiscard(EdIoAliasContext),
     EdBlockIoInput(EdBlockIoContext),
 }
 
@@ -893,6 +905,7 @@ impl IoReadSource {
             Self::Register(Z80Register8::H) => 0x60,
             Self::Register(Z80Register8::L) => 0x68,
             Self::Register(Z80Register8::A) => 0x78,
+            Self::EdDiscard(_) => 0x70,
             Self::EdBlockIoInput(context) => context.opcode,
         }
     }
@@ -1411,6 +1424,7 @@ fn ed_in_register(opcode: u8) -> Option<Z80Register8> {
 pub enum IoWriteSource {
     ImmediateAccumulator,
     Register(Z80Register8),
+    EdZero(EdIoAliasContext),
     EdBlockIoOutput {
         context: EdBlockIoContext,
         value: u8,
@@ -1428,6 +1442,7 @@ impl IoWriteSource {
             Self::Register(Z80Register8::H) => 0x61,
             Self::Register(Z80Register8::L) => 0x69,
             Self::Register(Z80Register8::A) => 0x79,
+            Self::EdZero(_) => 0x71,
             Self::EdBlockIoOutput { context, .. } => context.opcode,
         }
     }
@@ -3385,6 +3400,27 @@ impl Z80 {
                         });
                         return Ok(());
                     }
+                    if opcode == 0x71 {
+                        let context = EdIoAliasContext {
+                            instruction_address: m1.address.wrapping_sub(1),
+                            second_m1_transaction_id: m1.transaction_id,
+                            refresh_after_m1: m1.refresh_after_m1,
+                            previous_flags: self.architectural_state.f,
+                            previous_q: self.architectural_state.q,
+                            previous_q_previous: self.architectural_state.q_previous,
+                            previous_wz: self.architectural_state.wz,
+                        };
+                        self.registers.pc = next_pc;
+                        self.registers.r = m1.refresh_after_m1;
+                        self.execution = Execution::IoWrite(IoWriteState {
+                            transaction_id: m1.operand_transaction_id,
+                            port_address: self.registers.bc,
+                            data: 0,
+                            phase: IoCyclePhase::T1,
+                            source: IoWriteSource::EdZero(context),
+                        });
+                        return Ok(());
+                    }
                     if let Some(register) = ed_in_register(opcode) {
                         self.registers.pc = next_pc;
                         self.registers.r = m1.refresh_after_m1;
@@ -3394,6 +3430,27 @@ impl Z80 {
                             phase: IoCyclePhase::T1,
                             source: IoReadSource::Register(register),
                             previous_flags: self.architectural_state.f,
+                        });
+                        return Ok(());
+                    }
+                    if opcode == 0x70 {
+                        let context = EdIoAliasContext {
+                            instruction_address: m1.address.wrapping_sub(1),
+                            second_m1_transaction_id: m1.transaction_id,
+                            refresh_after_m1: m1.refresh_after_m1,
+                            previous_flags: self.architectural_state.f,
+                            previous_q: self.architectural_state.q,
+                            previous_q_previous: self.architectural_state.q_previous,
+                            previous_wz: self.architectural_state.wz,
+                        };
+                        self.registers.pc = next_pc;
+                        self.registers.r = m1.refresh_after_m1;
+                        self.execution = Execution::IoRead(IoReadState {
+                            transaction_id: m1.operand_transaction_id,
+                            port_address: self.registers.bc,
+                            phase: IoCyclePhase::T1,
+                            source: IoReadSource::EdDiscard(context),
+                            previous_flags: context.previous_flags,
                         });
                         return Ok(());
                     }
@@ -5929,6 +5986,30 @@ impl Z80 {
                             opcode: read.source.instruction_opcode(),
                         };
                     }
+                    IoReadSource::EdDiscard(context) => {
+                        if read.port_address != self.registers.bc
+                            || read.transaction_id
+                                != context.second_m1_transaction_id.wrapping_add(1)
+                            || self.registers.pc != context.instruction_address.wrapping_add(2)
+                            || self.registers.r != context.refresh_after_m1
+                            || read.previous_flags != context.previous_flags
+                            || self.architectural_state.f != context.previous_flags
+                            || self.architectural_state.q != context.previous_q
+                            || self.architectural_state.q_previous != context.previous_q_previous
+                            || self.architectural_state.wz != context.previous_wz
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        let flags = ed_in_flags(value, read.previous_flags);
+                        self.architectural_state.f = flags;
+                        self.architectural_state.q_previous = context.previous_q;
+                        self.architectural_state.q = Some(flags);
+                        self.architectural_state.wz = Some(read.port_address.wrapping_add(1));
+                        self.execution = Execution::PrefixedInstructionBoundary {
+                            prefix: M1Prefix::Ed,
+                            opcode: 0x70,
+                        };
+                    }
                 }
                 return Ok(());
             }
@@ -6040,7 +6121,25 @@ impl Z80 {
                 {
                     return Err(Z80Error::InvalidIoCommit);
                 }
-                if let IoWriteSource::EdBlockIoOutput { context, value } = write.source {
+                if let IoWriteSource::EdZero(context) = write.source {
+                    if write.port_address != self.registers.bc
+                        || write.transaction_id != context.second_m1_transaction_id.wrapping_add(1)
+                        || self.registers.pc != context.instruction_address.wrapping_add(2)
+                        || self.registers.r != context.refresh_after_m1
+                        || write.data != 0
+                        || self.architectural_state.f != context.previous_flags
+                        || self.architectural_state.q != context.previous_q
+                        || self.architectural_state.q_previous != context.previous_q_previous
+                        || self.architectural_state.wz != context.previous_wz
+                    {
+                        return Err(Z80Error::InvalidSnapshot);
+                    }
+                    self.architectural_state.wz = Some(write.port_address.wrapping_add(1));
+                    self.execution = Execution::PrefixedInstructionBoundary {
+                        prefix: M1Prefix::Ed,
+                        opcode: 0x71,
+                    };
+                } else if let IoWriteSource::EdBlockIoOutput { context, value } = write.source {
                     let Some(result) = ed_block_io_result(context, value) else {
                         return Err(Z80Error::InvalidSnapshot);
                     };
@@ -8729,6 +8828,19 @@ impl Z80 {
                     IoReadSource::ImmediateAccumulator => {
                         (state.port_address >> 8) as u8 == snapshot.registers.a
                     }
+                    IoReadSource::EdDiscard(context) => {
+                        state.port_address == snapshot.registers.bc
+                            && state.transaction_id
+                                == context.second_m1_transaction_id.wrapping_add(1)
+                            && snapshot.registers.pc == context.instruction_address.wrapping_add(2)
+                            && snapshot.registers.r == context.refresh_after_m1
+                            && state.previous_flags == context.previous_flags
+                            && snapshot.architectural_state.f == context.previous_flags
+                            && snapshot.architectural_state.q == context.previous_q
+                            && snapshot.architectural_state.q_previous
+                                == context.previous_q_previous
+                            && snapshot.architectural_state.wz == context.previous_wz
+                    }
                     IoReadSource::Register(register) => {
                         state.port_address == snapshot.registers.bc
                             && ed_in_register(state.source.instruction_opcode()) == Some(register)
@@ -8777,6 +8889,19 @@ impl Z80 {
                             && snapshot.architectural_state.f == context.previous_flags
                             && snapshot.architectural_state.q == Some(0)
                             && snapshot.architectural_state.q_previous == context.previous_q
+                            && snapshot.architectural_state.wz == context.previous_wz
+                    }
+                    IoWriteSource::EdZero(context) => {
+                        state.port_address == snapshot.registers.bc
+                            && state.transaction_id
+                                == context.second_m1_transaction_id.wrapping_add(1)
+                            && snapshot.registers.pc == context.instruction_address.wrapping_add(2)
+                            && snapshot.registers.r == context.refresh_after_m1
+                            && state.data == 0
+                            && snapshot.architectural_state.f == context.previous_flags
+                            && snapshot.architectural_state.q == context.previous_q
+                            && snapshot.architectural_state.q_previous
+                                == context.previous_q_previous
                             && snapshot.architectural_state.wz == context.previous_wz
                     }
                     IoWriteSource::ImmediateAccumulator => {

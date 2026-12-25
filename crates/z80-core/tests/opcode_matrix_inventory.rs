@@ -114,7 +114,7 @@ fn opcode_matrix_covers_all_seven_spaces_with_traceable_rows() {
     }
 
     assert_eq!(implemented.get("CB"), Some(&256));
-    assert_eq!(implemented.get("ED"), Some(&76));
+    assert_eq!(implemented.get("ED"), Some(&78));
     assert_eq!(implemented.get("DD").copied().unwrap_or(0), 0);
     assert_eq!(implemented.get("FD").copied().unwrap_or(0), 0);
     assert_eq!(implemented.get("DDCB").copied().unwrap_or(0), 0);
@@ -287,8 +287,29 @@ fn opcode_matrix_records_documented_and_observed_edge_cases() {
 
     let in_c = matrix_row("ED", "0x70");
     assert_eq!(in_c[2], "IN (C)");
+    assert_eq!(in_c[6], "12");
+    assert_eq!(in_c[7], "3");
     assert_eq!(in_c[9], "undocumented");
     assert_eq!(in_c[10], "OBSERVATION");
+    assert_eq!(in_c[11], "implemented");
+    assert_eq!(
+        in_c[14],
+        "ed_in_c_discard_alias_covers_all_input_values_without_register_write"
+    );
+    assert_eq!(in_c[15], "PASS");
+
+    let out_c_zero = matrix_row("ED", "0x71");
+    assert_eq!(out_c_zero[2], "OUT (C),0");
+    assert_eq!(out_c_zero[6], "12");
+    assert_eq!(out_c_zero[7], "3");
+    assert_eq!(out_c_zero[9], "undocumented");
+    assert_eq!(out_c_zero[10], "OBSERVATION");
+    assert_eq!(out_c_zero[11], "implemented");
+    assert_eq!(
+        out_c_zero[14],
+        "ed_out_c_zero_alias_commits_zero_and_preserves_flags_with_wait"
+    );
+    assert_eq!(out_c_zero[15], "PASS");
 
     let indexed_half = matrix_row("DD", "0x66");
     assert_eq!(indexed_half[2], "LD H,(IX+d)");

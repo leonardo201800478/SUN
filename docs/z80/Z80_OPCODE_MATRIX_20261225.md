@@ -1,6 +1,6 @@
 # Z80 opcode matrix — Z80-01
 
-**Baseline:** `main` at `0e7e8bd2d57d9dcc9de9ca6060096b143dd6b8f9` (PRs #2113–#2117 merged; CPU-local snapshot schema v31).
+**Baseline:** `main` at `4eb409e7270e154d952a13b17c53a740d1d4cc6d` (PR #2118 documentation reconciliation merged; CPU-local snapshot schema v31). The ED 70/71 rows below describe the current production-PR candidate, not main until merged.
 **Scope:** 7 opcode spaces × 256 encodings = 1,792 rows, plus explicit prefix-chain cases.
 **Purpose:** executable traceability inventory for Z80-02 through Z80-09. This is not evidence of physical silicon behavior.
 
@@ -28,7 +28,7 @@
 |---|---:|---:|
 | BASE | 256 | 252 implemented; CB/ED prefixes are partial and DD/FD prefixes remain missing |
 | CB | 256 | 256 implemented, including all 24 `(HL)` read-modify-write forms |
-| ED | 256 | 76 implemented; ED 70 and ED 71 are the two explicit missing rows; 178 undefined encodings remain |
+| ED | 256 | 78 implemented in the ED 70/71 candidate; 178 undefined encodings remain |
 | DD | 256 | 0 implemented |
 | FD | 256 | 0 implemented |
 | DDCB | 256 | 0 implemented |
@@ -40,7 +40,7 @@
 1. Z80-01 — this inventory and traceability gate.
 2. Z80-02 — close BASE, including E3 and HALT base/M1-refresh (PR #2098 and PR #2102 merged).
 3. Z80-03 — complete CB, including (HL) read/modify/write; all 256 encodings are implemented on this baseline.
-4. Z80-04 — ED special-register, aliases, RRD/RLD, ED absolute pairs, block transfer, block compare and block I/O are present. ED 70/71 remain missing compatibility candidates; then resume DD/FD and indexed-CB work.
+4. Z80-04 — ED special-register, aliases, RRD/RLD, ED absolute pairs, block transfer, block compare and block I/O are present. ED 70/71 are implemented as bounded V1-observed compatibility aliases in the candidate; after merge, resume DD/FD and indexed-CB work.
 5. Z80-05 — DD/FD, IX/IY, repeated-prefix precedence, ignored-prefix fallbacks and H/L exceptions.
 6. Z80-06 — DDCB/FDCB displacement, memory operations and optional register copies.
 7. Z80-07 — HALT/INT/NMI, IFF1/IFF2, EI delay and IM0/1/2.
@@ -53,6 +53,6 @@
 - V1 is a behavioral oracle only. Its code architecture is not imported, compiled into the V2 workspace, or copied.
 - Existing V2 tests establish only the rows explicitly linked in `v2_test`. RRD/RLD use a four-T internal continuation between the (HL) read and write; their F3/F5, WZ and Q/previous-Q transitions are V1 OBSERVATIONS recorded in Z80_ARCH_002_RRD_RLD_WZ_EVIDENCE.md.
 - ED block transfer (F-022), block compare (F-022) and block I/O (F-021) are separate implementation/evidence families. Their undocumented flags and MEMPTR behavior remain bounded V1 OBSERVATIONS; PR #2117 does not close E7.7.
-- ED 70 (`IN (C)`) and ED 71 (`OUT (C),0`) are marked missing. V1 implementation/tests are behavioral evidence only; ZiLOG does not document these encodings as canonical instructions and no physical-silicon claim is made.
+- ED 70 (`IN (C)`) and ED 71 (`OUT (C),0`) are undocumented compatibility aliases in the candidate. Their 12T I/O cycles, ED70 flags, WZ=BC+1 and Q/previous-Q transitions are OBSERVATIONS from V1, not canonical ZiLOG instructions or physical-silicon claims. ED70 discards the sampled byte; ED71 writes constant zero. Both preserve the V2 I/O transaction/WAIT/snapshot contracts.
 - The adapter currently fails closed for `Refresh` and `InterruptAcknowledge`; their transaction/effect contracts must be resolved in Z80-08 without inventing sample boundaries.
 - No ROM/BIOS is included or committed. No commercial-ROM test is part of Z80-01.

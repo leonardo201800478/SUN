@@ -6,6 +6,7 @@
 //! The deterministic defaults are synthetic fixture values, not a claim about
 //! physical Z80 or SMS power-on/reset contents.
 
+/// Version 32 adds resumable ED 70 IN (C) and ED 71 OUT (C),0 I/O alias snapshots.
 /// Version 31 adds resumable ED INI/IND/INIR/INDR/OUTI/OUTD/OTIR/OTDR snapshots.
 /// Version 30 adds resumable ED CPI/CPD/CPIR/CPDR compare and repeat snapshots.
 /// Version 29 adds resumable ED LDI/LDD/LDIR/LDDR transfer, write-tail and repeat snapshots.
@@ -23,8 +24,8 @@
 /// Version 17 added prefix-aware resumable RETN stack-read snapshots.
 /// Version 16 added resumable LD SP,HL internal-T-state snapshots.
 /// Version 15 added prefix provenance to completed ED/CB boundaries.
-/// Versions 1 through 30 are rejected; no migration is defined.
-pub const Z80_SNAPSHOT_VERSION: u16 = 31;
+/// Versions 1 through 31 are rejected; no migration is defined.
+pub const Z80_SNAPSHOT_VERSION: u16 = 32;
 
 /// The three documented Z80 interrupt modes.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -96,10 +97,10 @@ pub struct Z80ArchitecturalState {
     pub interrupt_lines: Z80InterruptLines,
     /// Optional WZ/MEMPTR latch. None means UNKNOWN, not zero.
     pub wz: Option<u16>,
-    /// Optional Q flag-update latch. RRD/RLD and ED block transfer/compare/I/O
+    /// Optional Q flag-update latch. RRD/RLD, ED block transfer/compare/I/O and ED 70
     /// instructions set it to the resulting F byte as a V1 observation. None means UNKNOWN, not zero.
     pub q: Option<u8>,
-    /// Optional previous-Q context. RRD/RLD and ED block transfer/compare/I/O
+    /// Optional previous-Q context. RRD/RLD, ED block transfer/compare/I/O and ED 70
     /// instructions copy the incoming Q value here at the ED-opcode admission boundary. None means UNKNOWN, not zero.
     pub q_previous: Option<u8>,
 }
