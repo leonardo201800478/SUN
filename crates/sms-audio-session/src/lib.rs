@@ -731,6 +731,25 @@ mod tests {
         SmsAudioSession::new(runtime, sink, config).unwrap()
     }
 
+    fn make_frame_session(
+        owner: u64,
+        start_time: MachineTime,
+        divider_phase: u8,
+    ) -> SmsAudioSession<FakeSink, 1, 1> {
+        let mut runtime = make_runtime(owner, start_time, divider_phase);
+        runtime.enable_software_modeled_raster().unwrap();
+        let sink = FakeSink::new(usize::MAX);
+        let config = SmsAudioSessionConfig {
+            source_rate: RationalRate::new(1, 1).unwrap(),
+            coefficients: [[1.0; 1]; 1],
+            transfer: PsgOutputTransfer::ares_v148_master_system(),
+            analog_stage: None,
+            capture_capacity: 32,
+            pcm_capacity: 32,
+        };
+        SmsAudioSession::new(runtime, sink, config).unwrap()
+    }
+
     fn run(session: &mut SmsAudioSession<FakeSink, 1, 1>, tstates: u64) -> SmsAudioSessionReport {
         session
             .run_until(
@@ -744,6 +763,70 @@ mod tests {
                 },
             )
             .unwrap()
+    }
+
+    #[test]
+    fn unified_frame_capture_processes_audio_only_after_complete_raster() {
+        let mut session = make_frame_session(720, MachineTime::ZERO, 0);
+        let outcome = session
+            .run_software_modeled_frame_with_audio(0, |_| {
+                Some(WaitSampleInput {
+                    source: WaitSource::Fixture,
+                    asserted: false,
+                })
+            })
+            .unwrap();
+
+        let SmsAudioSessionFrameOutcome::FrameComplete { frame, audio, .. } = outcome else {
+            panic!("expected one complete software-modeled frame");
+        };
+        assert_eq!(frame.scanlines().len(), 192);
+        assert_eq!(frame.frame_index(), 0);
+        assert_eq!(session.runtime().raster_cursor().unwrap().next_position(), (1, 0));
+        assert_eq!(session.current_time(), MachineTime::from_ticks(261 * 684));
+        assert_eq!(audio.psg_samples_captured, 3_719);
+        assert_eq!(audio.psg_samples_consumed, 3_719);
+        assert_eq!(
+            audio.pcm_frames_produced,
+            audio.pcm_frames_delivered + audio.pcm_frames_dropped
+        );
+        assert_eq!(
+            session.sink.samples.len(),
+            audio.pcm_frames_delivered as usize
+        );
+        assert!(audio.pcm_frames_delivered > 0);
+        assert_eq!(session.pending_capture_samples(), 0);
+        assert!(session.frame_capture.is_empty());
+    }
+
+    #[test]
+    fn mid_frame_runtime_error_discards_staged_audio_and_never_returns_partial_frame() {
+        let start_time = MachineTime::from_ticks(u128::MAX - (80 * 684 + 100));
+        let mut session = make_frame_session(721, start_time, 15);
+        let result = session.run_software_modeled_frame_with_audio(0, |_| {
+            Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            })
+        });
+
+        assert!(matches!(
+            result,
+            Err(SmsAudioSessionFrameError::Runtime(
+                SmsRuntimeSoftwareFrameCaptureError::Raster(
+                    sun_sms_runtime::VdpRasterDispatchError::SoftwareRasterTimeOverflow
+                )
+            ))
+        ));
+        assert_eq!(session.runtime().raster_cursor().unwrap().next_position(), (0, 80));
+        assert!(session.sink.samples.is_empty());
+        assert_eq!(session.counters().psg_samples_captured, 0);
+        assert_eq!(session.counters().psg_samples_consumed, 0);
+        assert_eq!(session.counters().pcm_frames_produced, 0);
+        assert_eq!(session.counters().pcm_frames_delivered, 0);
+        assert_eq!(session.pending_capture_samples(), 0);
+        assert!(session.frame_capture.is_empty());
+        assert!(session.pending_frame.is_none());
     }
 
     #[test]
