@@ -5022,8 +5022,7 @@ impl Z80 {
                             && state.phase != MemoryReadPhase::T4
                             && snapshot.architectural_state.f == previous_flags
                             && snapshot.registers.r == refresh_after_m1
-                            && second_m1_transaction_id.checked_add(1)
-                                == Some(state.transaction_id)
+                            && second_m1_transaction_id.checked_add(1) == Some(state.transaction_id)
                             && second_m1_transaction_id.checked_add(2)
                                 == Some(snapshot.next_transaction_id)
                             && subopcode & 0xC7 == 0x46
