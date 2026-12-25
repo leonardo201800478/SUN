@@ -43,7 +43,7 @@ A PR 2 admite, sob o mesmo perfil `SMS1_NTSC_JAPAN`, um caminho software-modeled
 ### Mapper Sega
 
 - Somente `CartridgeMapper::Sega` explicitamente selecionado com `SegaMapperRevision::Standard` é admitido.
-- O slot de cartridge deve estar selecionado e o controle atual do mapper deve ser zero.
+- Os slots de expansão e BIOS devem estar desabilitados, o slot de card desabilitado e o slot de cartridge selecionado; o controle atual do mapper deve ser zero.
 - `FFFD–FFFF` atualiza os três bank latches do modelo Standard.
 - `FFFC` só admite escrita do valor zero. Valores não zero permanecem `BlockUnresolved`, preservando os bits de bank shift, SRAM, RAM externa e write-protect sem contrato admitido.
 - `BankShift512K`, SRAM, RAM externa, mapper de BIOS e mapper não Sega permanecem bloqueados.
