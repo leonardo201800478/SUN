@@ -2075,27 +2075,26 @@ fn ed_neg_updates_accumulator_and_documented_flags_without_advancing_global_time
 }
 
 #[test]
-fn unsupported_opcode_faults_explicitly_after_m1() {
+fn dd_prefix_enters_resumable_ix_opcode_fetch_after_m1() {
     let mut cpu = Z80::new(Z80Registers::default());
     let id = cpu.begin_instruction().unwrap();
     cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
     cpu.complete_m1_tstate(wait(id, 0, WaitBoundary::T2Falling, false))
         .unwrap();
     cpu.complete_m1_tstate(opcode(id, 0xDD)).unwrap();
-    assert_eq!(
-        cpu.complete_m1_tstate(Z80TStateInput::default()),
-        Err(Z80Error::UnsupportedOpcode {
-            opcode: 0xDD,
-            address: 0
+    assert_eq!(cpu.complete_m1_tstate(Z80TStateInput::default()), Ok(()));
+
+    let snapshot = cpu.snapshot();
+    assert!(matches!(
+        snapshot.execution,
+        Z80ExecutionSnapshot::M1(M1Snapshot {
+            prefix: M1Prefix::IndexIx,
+            ..
         })
-    );
-    assert_eq!(
-        cpu.next_action(),
-        Err(Z80Error::UnsupportedOpcode {
-            opcode: 0xDD,
-            address: 0
-        })
-    );
+    ));
+    assert_eq!(snapshot.registers.pc, 1);
+    assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
+    assert!(cpu.next_action().is_ok());
 }
 
 #[test]

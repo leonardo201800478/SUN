@@ -7,6 +7,7 @@
 
 mod alu8;
 mod architectural_state;
+mod index_prefix;
 
 pub use architectural_state::{
     Z80_SNAPSHOT_VERSION, Z80AlternateRegisters, Z80ArchitecturalState, Z80InterruptLines,
@@ -14,6 +15,7 @@ pub use architectural_state::{
 };
 
 use alu8::{Alu8Operation, apply_accumulator, decimal_adjust, decrement, increment};
+use index_prefix::{IndexOpcodeClass, classify_index_opcode};
 use sun_bus_core::{
     BusBoundary, BusSample, CommitReceipt, TransactionKey, WaitBoundary, WaitObservation,
     WaitSource,
@@ -500,6 +502,10 @@ pub enum M1Prefix {
     Base,
     Ed,
     Cb,
+    /// DD prefix selects IX for the next opcode fetch.
+    IndexIx,
+    /// FD prefix selects IY for the next opcode fetch.
+    IndexIy,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -3148,6 +3154,113 @@ impl Z80 {
                     self.architectural_state.ei_delay = false;
                     self.execution = Execution::InstructionBoundary { opcode };
                     return Ok(());
+                }
+
+                // DD/FD are resumable M1 prefixes. A later DD/FD replaces the
+                // selected index register; ED terminates index substitution and
+                // owns the following opcode. DDCB/FDCB is reserved for Z80-06.
+                if m1.prefix == M1Prefix::Base && matches!(opcode, 0xDD | 0xFD) {
+                    let next_m1_transaction_id = m1.operand_transaction_id;
+                    let operand_transaction_id = self.next_transaction_id;
+                    let next_transaction_id = operand_transaction_id
+                        .checked_add(1)
+                        .ok_or(Z80Error::RequestIdExhausted)?;
+                    self.next_transaction_id = next_transaction_id;
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    let refresh_after_m1 =
+                        (self.registers.r & 0x80) | (self.registers.r.wrapping_add(1) & 0x7F);
+                    let refresh_address = u16::from_be_bytes([self.registers.i, refresh_after_m1]);
+                    self.execution = Execution::M1(M1State {
+                        transaction_id: next_m1_transaction_id,
+                        operand_transaction_id,
+                        address: next_pc,
+                        refresh_address,
+                        refresh_after_m1,
+                        phase: M1Phase::T1,
+                        opcode: None,
+                        prefix: if opcode == 0xDD {
+                            M1Prefix::IndexIx
+                        } else {
+                            M1Prefix::IndexIy
+                        },
+                        purpose: M1Purpose::OpcodeFetch,
+                    });
+                    return Ok(());
+                }
+
+                if matches!(m1.prefix, M1Prefix::IndexIx | M1Prefix::IndexIy) {
+                    // DD/FD is ignored before HALT; the terminal 0x76 still
+                    // enters the architectural HALT state and expires EI delay.
+                    if opcode == 0x76 {
+                        self.registers.pc = next_pc;
+                        self.registers.r = m1.refresh_after_m1;
+                        self.architectural_state.halted = true;
+                        self.architectural_state.ei_delay = false;
+                        self.execution = Execution::InstructionBoundary { opcode };
+                        return Ok(());
+                    }
+
+                    if matches!(opcode, 0xDD | 0xFD | 0xED) {
+                        let next_m1_transaction_id = m1.operand_transaction_id;
+                        let operand_transaction_id = self.next_transaction_id;
+                        let next_transaction_id = operand_transaction_id
+                            .checked_add(1)
+                            .ok_or(Z80Error::RequestIdExhausted)?;
+                        self.next_transaction_id = next_transaction_id;
+                        self.registers.pc = next_pc;
+                        self.registers.r = m1.refresh_after_m1;
+                        let refresh_after_m1 =
+                            (self.registers.r & 0x80) | (self.registers.r.wrapping_add(1) & 0x7F);
+                        let refresh_address =
+                            u16::from_be_bytes([self.registers.i, refresh_after_m1]);
+                        let prefix = match opcode {
+                            0xDD => M1Prefix::IndexIx,
+                            0xFD => M1Prefix::IndexIy,
+                            _ => M1Prefix::Ed,
+                        };
+                        self.execution = Execution::M1(M1State {
+                            transaction_id: next_m1_transaction_id,
+                            operand_transaction_id,
+                            address: next_pc,
+                            refresh_address,
+                            refresh_after_m1,
+                            phase: M1Phase::T1,
+                            opcode: None,
+                            prefix,
+                            purpose: M1Purpose::OpcodeFetch,
+                        });
+                        return Ok(());
+                    }
+                    if opcode == 0xCB
+                        || classify_index_opcode(opcode) == IndexOpcodeClass::IndexedCb
+                    {
+                        self.registers.pc = next_pc;
+                        self.registers.r = m1.refresh_after_m1;
+                        self.execution = Execution::Fault {
+                            opcode,
+                            address: m1.address,
+                        };
+                        return Err(Z80Error::UnsupportedOpcode {
+                            opcode,
+                            address: m1.address,
+                        });
+                    }
+                    if classify_index_opcode(opcode) == IndexOpcodeClass::UsesIndex {
+                        self.registers.pc = next_pc;
+                        self.registers.r = m1.refresh_after_m1;
+                        self.execution = Execution::Fault {
+                            opcode,
+                            address: m1.address,
+                        };
+                        return Err(Z80Error::UnsupportedOpcode {
+                            opcode,
+                            address: m1.address,
+                        });
+                    }
+                    // Prefix is ignored for this encoding: run the existing BASE
+                    // decoder against the already-fetched terminal opcode.
+                    m1.prefix = M1Prefix::Base;
                 }
 
                 if m1.prefix == M1Prefix::Base && opcode == 0xCB {
@@ -7904,7 +8017,7 @@ impl Z80 {
                             && match prefix {
                                 M1Prefix::Base => opcode == 0xC9 || opcode & 0xC7 == 0xC0,
                                 M1Prefix::Ed => opcode & 0xC7 == 0x45,
-                                M1Prefix::Cb => false,
+                                M1Prefix::Cb | M1Prefix::IndexIx | M1Prefix::IndexIy => false,
                             }
                     }
                     MemoryReadPurpose::ReturnHigh {
@@ -7929,7 +8042,7 @@ impl Z80 {
                             && match prefix {
                                 M1Prefix::Base => opcode == 0xC9 || opcode & 0xC7 == 0xC0,
                                 M1Prefix::Ed => opcode & 0xC7 == 0x45,
-                                M1Prefix::Cb => false,
+                                M1Prefix::Cb | M1Prefix::IndexIx | M1Prefix::IndexIy => false,
                             }
                     }
                     MemoryReadPurpose::PopLow {
