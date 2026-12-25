@@ -11079,7 +11079,6 @@ fn ed_block_io_snapshots_reject_mutated_initial_and_repeat_states() {
     assert_eq!(Z80::restore(invalid_repeat), Err(Z80Error::InvalidSnapshot));
 }
 
-
 #[test]
 fn dd_fd_jp_index_register_uses_last_prefix_and_preserves_instruction_boundary() {
     for (prefixes, ix, iy, expected, selected_prefix) in [
