@@ -388,8 +388,10 @@ impl SmsRuntime {
     /// hardware profile. The caller supplies each one in config.
     ///
     /// A successful result means only that the supplied components were
-    /// structurally composable. Production I/O reads/writes, mapper-register
-    /// writes and unresolved PSG modes retain their existing machine-level gates.
+    /// structurally composable. Standard Sega mapper writes and canonical VDP
+    /// data/control ports are admitted only under the explicit SMS1 NTSC Japan
+    /// software profile and their operation preconditions. All other I/O, mapper
+    /// operations and unresolved PSG modes retain their fail-closed machine gates.
     /// This explicit-state constructor leaves autonomous raster disabled until the
     /// caller opts into the admitted software-modeled schedule. Composition is not
     /// evidence that a ROM has booted or that gameplay is available.
