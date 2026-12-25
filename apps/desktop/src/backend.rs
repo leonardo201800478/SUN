@@ -13,7 +13,8 @@ use crate::audio_output::{
     WasapiPcmSink, create_sms1_software_audio_session,
 };
 use sun_sms_runtime::{
-    SmsRuntime, SmsRuntimeFrame, SmsRuntimeMedia, SMS1_NTSC_JAPAN, SpriteLimitMode,
+    SmsRuntime, SmsRuntimeBootMode, SmsRuntimeFrame, SmsRuntimeMedia, SMS1_NTSC_JAPAN,
+    SpriteLimitMode,
 };
 
 static NEXT_SESSION_OWNER: AtomicU64 = AtomicU64::new(10_000);
@@ -171,8 +172,13 @@ fn create_session(
     if owner == 0 {
         return Err("Identidade de sessão SMS esgotada.".to_owned());
     }
-    let mut runtime = SmsRuntime::from_media_for_profile(media, SMS1_NTSC_JAPAN, owner)
-        .map_err(|error| format!("Composição do runtime SMS1 recusada: {error}"))?;
+    let mut runtime = SmsRuntime::from_media_for_profile_with_boot_mode(
+        media,
+        SMS1_NTSC_JAPAN,
+        owner,
+        SmsRuntimeBootMode::ExplicitCompatibilityFirmwareBypass,
+    )
+    .map_err(|error| format!("Composição do runtime SMS1 recusada: {error}"))?;
     runtime.set_sprite_limit_mode(sprite_limit_mode);
     create_sms1_software_audio_session(runtime, OutputConfig::default())
 }
@@ -188,12 +194,12 @@ fn run_sms_worker(
     let mut session = match create_session(media, sprite_limit_mode) {
         Ok(session) => session,
         Err(error) => {
-            let _ = statuses.send(error);
+            let _ = statuses.send(format!("Falha ao inicializar sessão SMS1: {error}"));
             return;
         }
     };
     let _ = statuses.send(
-        "SMS1 NTSC · software-modeled · identidade física UNKNOWN · PSG/WASAPI conectado"
+        "SMS1 NTSC · software-modeled · bypass direto de compatibilidade explícito · identidade física UNKNOWN · PSG/WASAPI conectado"
             .to_owned(),
     );
 
