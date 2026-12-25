@@ -7150,7 +7150,8 @@ impl Z80 {
                 || ed_load_special_register_target(opcode).is_some()
                 || (opcode == 0x45
                     && snapshot.architectural_state.iff1 == snapshot.architectural_state.iff2)
-                || ed_interrupt_mode(opcode) == Some(snapshot.architectural_state.interrupt_mode) =>
+                || ed_interrupt_mode(opcode)
+                    == Some(snapshot.architectural_state.interrupt_mode) =>
             {
                 Execution::PrefixedInstructionBoundary {
                     prefix: M1Prefix::Ed,
