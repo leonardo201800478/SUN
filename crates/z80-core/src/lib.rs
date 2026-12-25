@@ -3848,9 +3848,7 @@ impl Z80 {
                         if prefix == M1Prefix::Ed {
                             // RETN and RETI encodings share the IFF1 <- IFF2
                             // restore; daisy-chain notification is a peripheral concern.
-                            if prefix == M1Prefix::Ed {
-                                self.architectural_state.iff1 = self.architectural_state.iff2;
-                            }
+                            self.architectural_state.iff1 = self.architectural_state.iff2;
                             self.execution =
                                 Execution::PrefixedInstructionBoundary { prefix, opcode };
                         } else {
