@@ -5888,10 +5888,9 @@ impl Z80 {
                 let value = sample.value() as u8;
                 match read.source {
                     IoReadSource::EdBlockIoInput(context) => {
-                        let expected_bc = (u16::from(
-                            ((context.original_bc >> 8) as u8).wrapping_sub(1),
-                        ) << 8)
-                            | (context.original_bc & 0x00FF);
+                        let expected_bc =
+                            (u16::from(((context.original_bc >> 8) as u8).wrapping_sub(1)) << 8)
+                                | (context.original_bc & 0x00FF);
                         if !ed_block_io_context_valid(context, self.next_transaction_id)
                             || !ed_block_io_is_input(context.opcode)
                             || read.port_address != context.port_address
@@ -7944,10 +7943,9 @@ impl Z80 {
                             && alu8_indirect_hl_operation(opcode).is_some()
                     }
                     MemoryReadPurpose::EdBlockIoOutput(context) => {
-                        let expected_bc = (u16::from(
-                            ((context.original_bc >> 8) as u8).wrapping_sub(1),
-                        ) << 8)
-                            | (context.original_bc & 0x00FF);
+                        let expected_bc =
+                            (u16::from(((context.original_bc >> 8) as u8).wrapping_sub(1)) << 8)
+                                | (context.original_bc & 0x00FF);
                         ed_block_io_context_valid(context, snapshot.next_transaction_id)
                             && !ed_block_io_is_input(context.opcode)
                             && state.address == context.original_hl
@@ -8321,8 +8319,7 @@ impl Z80 {
                             && state.address == context.original_hl
                             && state.transaction_id
                                 == context.second_m1_transaction_id.wrapping_add(2)
-                            && snapshot.registers.pc
-                                == context.instruction_address.wrapping_add(2)
+                            && snapshot.registers.pc == context.instruction_address.wrapping_add(2)
                             && snapshot.registers.hl == context.original_hl
                             && snapshot.registers.bc
                                 == ((u16::from(((context.original_bc >> 8) as u8).wrapping_sub(1))
@@ -8716,13 +8713,11 @@ impl Z80 {
                             && state.previous_flags == context.previous_flags
                             && state.transaction_id
                                 == context.second_m1_transaction_id.wrapping_add(1)
-                            && snapshot.registers.pc
-                                == context.instruction_address.wrapping_add(2)
+                            && snapshot.registers.pc == context.instruction_address.wrapping_add(2)
                             && snapshot.registers.hl == context.original_hl
                             && snapshot.registers.bc
-                                == ((u16::from(
-                                    ((context.original_bc >> 8) as u8).wrapping_sub(1),
-                                ) << 8)
+                                == ((u16::from(((context.original_bc >> 8) as u8).wrapping_sub(1))
+                                    << 8)
                                     | (context.original_bc & 0x00FF))
                             && snapshot.registers.a == context.original_a
                             && snapshot.registers.r == context.refresh_after_m1
@@ -8774,8 +8769,7 @@ impl Z80 {
                             && state.data == value
                             && state.transaction_id
                                 == context.second_m1_transaction_id.wrapping_add(2)
-                            && snapshot.registers.pc
-                                == context.instruction_address.wrapping_add(2)
+                            && snapshot.registers.pc == context.instruction_address.wrapping_add(2)
                             && snapshot.registers.hl == result.next_hl
                             && snapshot.registers.bc == result.next_bc
                             && snapshot.registers.a == context.original_a
