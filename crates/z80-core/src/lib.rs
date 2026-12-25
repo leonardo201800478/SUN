@@ -2727,8 +2727,6 @@ enum Execution {
     EdNibbleRotate(EdNibbleRotateState),
     EdBlockTransferInternal(EdBlockTransferInternalState),
     EdBlockCompareInternal(EdBlockCompareInternalState),
-    EdBlockIoInitialInternal(EdBlockIoInitialInternalState),
-    EdBlockIoRepeatInternal(EdBlockIoRepeatInternalState),
     RelativeJump(RelativeJumpState),
     DjnzPreRead(DjnzPreReadState),
     PushPreWrite(PushPreWriteState),
@@ -7487,6 +7485,12 @@ impl Z80 {
             Execution::EdBlockCompareInternal(state) => {
                 Z80ExecutionSnapshot::EdBlockCompareInternal(state.into())
             }
+            Execution::EdBlockIoInitialInternal(state) => {
+                Z80ExecutionSnapshot::EdBlockIoInitialInternal(state.into())
+            }
+            Execution::EdBlockIoRepeatInternal(state) => {
+                Z80ExecutionSnapshot::EdBlockIoRepeatInternal(state.into())
+            }
             Execution::RelativeJump(state) => Z80ExecutionSnapshot::RelativeJump(state.into()),
             Execution::DjnzPreRead(state) => Z80ExecutionSnapshot::DjnzPreRead(state.into()),
             Execution::PushPreWrite(state) => Z80ExecutionSnapshot::PushPreWrite(state.into()),
@@ -9014,6 +9018,28 @@ impl Z80 {
                     previous_flags: state.previous_flags,
                     refresh_after_m1: state.refresh_after_m1,
                 })
+            }
+            Z80ExecutionSnapshot::EdBlockIoInitialInternal(state) => {
+                if !ed_block_io_initial_state_valid(
+                    state,
+                    snapshot.registers,
+                    snapshot.architectural_state,
+                    snapshot.next_transaction_id,
+                ) {
+                    return Err(Z80Error::InvalidSnapshot);
+                }
+                Execution::EdBlockIoInitialInternal(state.into())
+            }
+            Z80ExecutionSnapshot::EdBlockIoRepeatInternal(state) => {
+                if !ed_block_io_repeat_state_valid(
+                    state,
+                    snapshot.registers,
+                    snapshot.architectural_state,
+                    snapshot.next_transaction_id,
+                ) {
+                    return Err(Z80Error::InvalidSnapshot);
+                }
+                Execution::EdBlockIoRepeatInternal(state.into())
             }
             Z80ExecutionSnapshot::EdBlockCompareInternal(state) => {
                 if !ed_block_compare_internal_state_valid(
