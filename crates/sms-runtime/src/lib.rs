@@ -26,7 +26,7 @@ use sun_chronos_coordinator::AdvanceConstraints;
 use sun_chronos_time::MachineTime;
 pub use sun_sms_machine::{
     DeviceModelIdentity, SMS1_NTSC_JAPAN, SmsMachine, SmsMachineContext,
-    SmsMachineContextAuthority, SmsVdpRasterCursor, SmsVdpBoundaryCaptureRunError,
+    SmsMachineContextAuthority, SmsVdpRasterCursor,
 };
 pub use sun_sms_machine::{SmsCpuRunReport, SmsCpuRunStopReason, WaitSampleInput};
 use sun_sms_machine::{
@@ -1469,20 +1469,6 @@ pub enum SmsRuntimeSoftwareFrameOutcome {
     },
 }
 
-/// One software-modeled frame advancement with committed PSG capture count.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SmsRuntimeSoftwareFrameCaptureOutcome {
-    pub frame: SmsRuntimeSoftwareFrameOutcome,
-    pub samples_written: usize,
-}
-
-/// Runtime failure while advancing a software-modeled frame with PSG capture.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SmsRuntimeSoftwareFrameCaptureError {
-    pub error: SmsRuntimeSoftwareFrameError,
-    pub samples_written: usize,
-}
-
 /// Errors from the autonomous software-modeled raster path.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SmsRuntimeSoftwareFrameError {
@@ -1662,176 +1648,6 @@ impl SmsRuntime {
             .take()
             .map(|frame| SmsRuntimeSoftwareFrameOutcome::FrameComplete { frame })
             .ok_or(SmsRuntimeSoftwareFrameError::FrameNotCompleted)
-    }
-
-    /// Run a complete software-modeled frame while capturing every committed PSG edge.
-    ///
-    /// The caller supplies preallocated capture storage. If it fills before the
-    /// frame completes, the returned frame outcome is StoppedBeforeBoundary and
-    /// the same call can be resumed after the caller drains the written samples.
-    /// Both raster dispatch and PSG capture use the same machine and CHRONOS.
-    pub fn run_software_modeled_frame_with_psg_capture<F>(
-        &mut self,
-        latched_vertical_scroll: u8,
-        output: &mut [SmsPsgCaptureSample],
-        mut wait_sample_provider: F,
-    ) -> Result<SmsRuntimeSoftwareFrameCaptureOutcome, SmsRuntimeSoftwareFrameCaptureError>
-    where
-        F: FnMut(Z80Action) -> Option<WaitSampleInput>,
-    {
-        const MAX_TSTATES_PER_LINE: u64 = 229;
-        let mut total_samples = 0usize;
-        let assembler = self.frame_assembler.as_mut().ok_or(
-            SmsRuntimeSoftwareFrameCaptureError {
-                error: SmsRuntimeSoftwareFrameError::SoftwareRasterNotEnabled,
-                samples_written: 0,
-            },
-        )?;
-        let start_cursor = self.machine.vdp_raster_cursor().ok_or(
-            SmsRuntimeSoftwareFrameCaptureError {
-                error: SmsRuntimeSoftwareFrameError::Raster(
-                    VdpRasterDispatchError::NotConfigured,
-                ),
-                samples_written: 0,
-            },
-        )?;
-        let target_frame = start_cursor.next_position().0;
-
-        loop {
-            let cursor = self.machine.vdp_raster_cursor().ok_or(
-                SmsRuntimeSoftwareFrameCaptureError {
-                    error: SmsRuntimeSoftwareFrameError::Raster(
-                        VdpRasterDispatchError::NotConfigured,
-                    ),
-                    samples_written: total_samples,
-                },
-            )?;
-            let (frame_index, scanline_index) = cursor.next_position();
-            if frame_index != target_frame {
-                break;
-            }
-            let boundary = self.machine.next_software_modeled_line_boundary().map_err(
-                |error| SmsRuntimeSoftwareFrameCaptureError {
-                    error: SmsRuntimeSoftwareFrameError::Raster(error),
-                    samples_written: total_samples,
-                },
-            )?;
-            if scanline_index < VDP_MODE4_STATIC_FRAME_LINES as u16 {
-                assembler.validate_boundary(boundary).map_err(|error| {
-                    SmsRuntimeSoftwareFrameCaptureError {
-                        error: SmsRuntimeSoftwareFrameError::Assembly(error),
-                        samples_written: total_samples,
-                    }
-                })?;
-            }
-
-            let captured = match self.machine.run_until_vdp_line_boundary_with_psg_capture(
-                boundary,
-                boundary.at(),
-                MAX_TSTATES_PER_LINE,
-                &mut output[total_samples..],
-                &mut wait_sample_provider,
-            ) {
-                Ok(captured) => captured,
-                Err(SmsVdpBoundaryCaptureRunError::Machine(error)) => {
-                    return Err(SmsRuntimeSoftwareFrameCaptureError {
-                        error: SmsRuntimeSoftwareFrameError::Boundary(
-                            SmsVdpBoundaryRunError::Machine(error.error),
-                        ),
-                        samples_written: total_samples.saturating_add(error.samples_written),
-                    });
-                }
-                Err(SmsVdpBoundaryCaptureRunError::Raster(error)) => {
-                    return Err(SmsRuntimeSoftwareFrameCaptureError {
-                        error: SmsRuntimeSoftwareFrameError::Boundary(
-                            SmsVdpBoundaryRunError::Raster(error),
-                        ),
-                        samples_written: total_samples,
-                    });
-                }
-            };
-            total_samples = total_samples.saturating_add(captured.samples_written);
-
-            match captured.boundary {
-                stopped @ SmsVdpBoundaryRunOutcome::StoppedBeforeBoundary { .. } => {
-                    return Ok(SmsRuntimeSoftwareFrameCaptureOutcome {
-                        frame: SmsRuntimeSoftwareFrameOutcome::StoppedBeforeBoundary {
-                            boundary: Box::new(stopped),
-                            frame_index,
-                            scanline_index,
-                            collected_scanlines: assembler.collected_scanlines(),
-                        },
-                        samples_written: total_samples,
-                    });
-                }
-                dispatched @ SmsVdpBoundaryRunOutcome::Dispatched { .. } => {
-                    if scanline_index < VDP_MODE4_STATIC_FRAME_LINES as u16 {
-                        let display_height = cursor.display_height();
-                        let scanline_result = self.machine.vdp().render_mode4_scanline_with_sprite_limit(
-                            scanline_index,
-                            display_height,
-                            latched_vertical_scroll,
-                            self.sprite_limit_mode,
-                        ).map(|composed| {
-                            let palette = sms1_cram_palette_to_rgb(self.machine.vdp().cram());
-                            VdpRgbScanline {
-                                pixels: core::array::from_fn(|x| palette[usize::from(composed.palette_indices[x])]),
-                                backdrop: composed.backdrop,
-                                sprite_indices: composed.sprite_indices,
-                                sprite_collision: composed.sprite_collision,
-                                sprite_overflow: composed.sprite_overflow,
-                                sprites_on_line: composed.sprites_on_line,
-                            }
-                        });
-                        let scanline = match scanline_result {
-                            Ok(scanline) => scanline,
-                            Err(error) => {
-                                assembler.poison_after_dispatch_failure();
-                                return Err(SmsRuntimeSoftwareFrameCaptureError {
-                                    error: SmsRuntimeSoftwareFrameError::Line(
-                                        SmsRuntimeLineError::RenderAfterDispatch {
-                                            boundary: Box::new(dispatched),
-                                            error,
-                                        },
-                                    ),
-                                    samples_written: total_samples,
-                                });
-                            }
-                        };
-                        if let Some(frame) = assembler.accept_dispatched_line(boundary, scanline).map_err(|error| {
-                            SmsRuntimeSoftwareFrameCaptureError {
-                                error: SmsRuntimeSoftwareFrameError::Assembly(error),
-                                samples_written: total_samples,
-                            }
-                        })? {
-                            self.pending_completed_frame = Some(frame);
-                        }
-                    }
-                }
-            }
-            let next = self.machine.vdp_raster_cursor().ok_or(
-                SmsRuntimeSoftwareFrameCaptureError {
-                    error: SmsRuntimeSoftwareFrameError::Raster(
-                        VdpRasterDispatchError::NotConfigured,
-                    ),
-                    samples_written: total_samples,
-                },
-            )?;
-            if next.next_position().0 != target_frame {
-                break;
-            }
-        }
-
-        let frame = self.pending_completed_frame.take().map(|frame| {
-            SmsRuntimeSoftwareFrameOutcome::FrameComplete { frame }
-        }).ok_or(SmsRuntimeSoftwareFrameCaptureError {
-            error: SmsRuntimeSoftwareFrameError::FrameNotCompleted,
-            samples_written: total_samples,
-        })?;
-        Ok(SmsRuntimeSoftwareFrameCaptureOutcome {
-            frame,
-            samples_written: total_samples,
-        })
     }
 
     /// Advance to one supplied CHRONOS boundary, render its active scanline,
