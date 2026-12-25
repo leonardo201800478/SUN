@@ -6283,7 +6283,8 @@ impl Z80 {
                 opcode,
             } if cb_rotate_shift_operation(opcode).is_some()
                 || cb_bit_res_set_operation(opcode).is_some()
-                || opcode & 0xC7 == 0x46 =>
+                || opcode & 0xC7 == 0x46
+                || (opcode & 0x07 == 0x06 && opcode & 0xC0 != 0x40) =>
             {
                 Execution::PrefixedInstructionBoundary {
                     prefix: M1Prefix::Cb,
