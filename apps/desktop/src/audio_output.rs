@@ -28,8 +28,7 @@ pub fn create_sms1_software_audio_session(
 ) -> Result<SmsAudioSession<WasapiPcmSink, 32, 64>, String> {
     const CAPTURE_CAPACITY: usize = 1024;
     const PCM_CAPACITY: usize = 4096;
-    let sink = WasapiPcmSink::new(host_config, PCM_CAPACITY)
-        .map_err(|error| error.to_string())?;
+    let sink = WasapiPcmSink::new(host_config, PCM_CAPACITY).map_err(|error| error.to_string())?;
     let source_rate = RationalRate::new(3_579_545, 16)
         .map_err(|error| format!("Invalid SMS1 PSG source rate: {error}"))?;
     let coefficients = software_modeled_fir_coefficients(source_rate, sink.output_rate());
@@ -53,10 +52,8 @@ fn software_modeled_fir_coefficients(
 ) -> [[f32; 32]; 64] {
     const TAPS: usize = 32;
     const PHASES: usize = 64;
-    let source_hz =
-        source_rate.numerator() as f64 / source_rate.denominator() as f64;
-    let output_hz =
-        output_rate.numerator() as f64 / output_rate.denominator() as f64;
+    let source_hz = source_rate.numerator() as f64 / source_rate.denominator() as f64;
+    let output_hz = output_rate.numerator() as f64 / output_rate.denominator() as f64;
     let ratio = (output_hz / source_hz).min(1.0);
     let cutoff = 0.5 * ratio * 0.90;
     let center = (TAPS as f64 - 1.0) * 0.5;
@@ -70,12 +67,10 @@ fn software_modeled_fir_coefficients(
             let sinc = if x.abs() < f64::EPSILON {
                 2.0 * cutoff
             } else {
-                (2.0 * std::f64::consts::PI * cutoff * x).sin()
-                    / (std::f64::consts::PI * x)
+                (2.0 * std::f64::consts::PI * cutoff * x).sin() / (std::f64::consts::PI * x)
             };
             let position = tap as f64 / (TAPS as f64 - 1.0);
-            let window = 0.42
-                - 0.5 * (2.0 * std::f64::consts::PI * position).cos()
+            let window = 0.42 - 0.5 * (2.0 * std::f64::consts::PI * position).cos()
                 + 0.08 * (4.0 * std::f64::consts::PI * position).cos();
             let value = sinc * window;
             *coefficient = value as f32;
@@ -103,7 +98,6 @@ pub fn create_sms_audio_session<const TAPS: usize, const PHASES: usize>(
         WasapiPcmSink::new(host_config, config.pcm_capacity).map_err(|error| error.to_string())?;
     SmsAudioSession::new(runtime, sink, config).map_err(|error| error.to_string())
 }
-
 
 #[cfg(test)]
 mod tests {
