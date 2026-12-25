@@ -5400,8 +5400,8 @@ impl Z80 {
                         {
                             return Err(Z80Error::InvalidSnapshot);
                         }
-                        self.execution = Execution::EdBlockTransferInternal(
-                            EdBlockTransferInternalState {
+                        self.execution =
+                            Execution::EdBlockTransferInternal(EdBlockTransferInternalState {
                                 transaction_id: second_m1_transaction_id,
                                 instruction_address,
                                 opcode,
@@ -5422,8 +5422,7 @@ impl Z80 {
                                 refresh_after_m1,
                                 stage: EdBlockTransferInternalStage::WriteTail,
                                 remaining_tstates: 2,
-                            },
-                        );
+                            });
                     }
                     MemoryWritePurpose::EdNibbleRotate {
                         instruction_address,
