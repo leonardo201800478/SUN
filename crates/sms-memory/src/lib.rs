@@ -1430,15 +1430,33 @@ mod tests {
             .unwrap();
 
         assert_eq!(receipt.previous_banks(), [0, 1, 2]);
-        assert_eq!(receipt.next_banks(), [0, 3, 2]);
+        assert_eq!(receipt.next_banks(), [3, 1, 2]);
         assert!(receipt.system_ram_mirror_written());
         assert_eq!(receipt.generation_after(), receipt.generation_before() + 1);
-        assert_eq!(memory.cartridge().sega_bank(1), Some(3));
-        assert_eq!(memory.read(0x4000), BusRead::Driven(3));
+        assert_eq!(memory.cartridge().sega_bank(0), Some(3));
+        assert_eq!(memory.read(0x0400), BusRead::Driven(3));
         assert_eq!(
             memory.commit_software_compatibility_mapper_write(duplicate),
             Err(SegaMapperWriteError::StaleAuthorization)
         );
+
+        let slot_one = memory
+            .authorize_software_compatibility_mapper_write(0xFFFE, 4)
+            .unwrap();
+        let slot_one_receipt = memory
+            .commit_software_compatibility_mapper_write(slot_one)
+            .unwrap();
+        assert_eq!(slot_one_receipt.next_banks(), [3, 4, 2]);
+        assert_eq!(memory.read(0x4000), BusRead::Driven(4));
+
+        let slot_two = memory
+            .authorize_software_compatibility_mapper_write(0xFFFF, 5)
+            .unwrap();
+        let slot_two_receipt = memory
+            .commit_software_compatibility_mapper_write(slot_two)
+            .unwrap();
+        assert_eq!(slot_two_receipt.next_banks(), [3, 4, 5]);
+        assert_eq!(memory.cartridge().sega_bank(2), Some(5));
     }
 
     #[test]
