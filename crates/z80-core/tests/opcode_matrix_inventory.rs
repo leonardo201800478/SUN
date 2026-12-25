@@ -296,7 +296,7 @@ fn opcode_matrix_records_documented_and_observed_edge_cases() {
         in_c[14],
         "ed_in_c_discard_alias_covers_all_input_values_without_register_write"
     );
-    assert_eq!(in_c[15], "not-in-base-fixture");
+    assert_eq!(in_c[15], "PASS");
 
     let out_c_zero = matrix_row("ED", "0x71");
     assert_eq!(out_c_zero[2], "OUT (C),0");
@@ -309,7 +309,7 @@ fn opcode_matrix_records_documented_and_observed_edge_cases() {
         out_c_zero[14],
         "ed_out_c_zero_alias_commits_zero_and_preserves_flags_with_wait"
     );
-    assert_eq!(out_c_zero[15], "not-in-base-fixture");
+    assert_eq!(out_c_zero[15], "PASS");
 
     let indexed_half = matrix_row("DD", "0x66");
     assert_eq!(indexed_half[2], "LD H,(IX+d)");
