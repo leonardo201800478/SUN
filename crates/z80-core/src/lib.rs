@@ -1032,6 +1032,17 @@ fn ed_block_io_is_repeat(opcode: u8) -> bool {
     matches!(opcode, 0xB2 | 0xBA | 0xB3 | 0xBB)
 }
 
+fn ed_block_io_repeat_phase(remaining_tstates: u8) -> Option<InternalTStatePhase> {
+    match remaining_tstates {
+        5 => Some(InternalTStatePhase::T17),
+        4 => Some(InternalTStatePhase::T18),
+        3 => Some(InternalTStatePhase::T19),
+        2 => Some(InternalTStatePhase::T20),
+        1 => Some(InternalTStatePhase::T21),
+        _ => None,
+    }
+}
+
 fn ed_block_io_context_valid(context: EdBlockIoContext, next_transaction_id: u64) -> bool {
     let Some(direction) = ed_block_io_direction(context.opcode) else {
         return false;
@@ -2709,6 +2720,8 @@ enum Execution {
     MemoryWrite(MemoryWriteState),
     IoRead(IoReadState),
     IoWrite(IoWriteState),
+    EdBlockIoInitialInternal(EdBlockIoInitialInternalState),
+    EdBlockIoRepeatInternal(EdBlockIoRepeatInternalState),
     InternalTState(InternalTStateState),
     EdLoadSpecialRegister(EdLoadSpecialRegisterState),
     EdNibbleRotate(EdNibbleRotateState),
@@ -2843,6 +2856,8 @@ impl Z80 {
             | Execution::EdNibbleRotate(_)
             | Execution::EdBlockTransferInternal(_)
             | Execution::EdBlockCompareInternal(_)
+            | Execution::EdBlockIoInitialInternal(_)
+            | Execution::EdBlockIoRepeatInternal(_)
             | Execution::RelativeJump(_)
             | Execution::DjnzPreRead(_)
             | Execution::PushPreWrite(_)
@@ -2929,6 +2944,15 @@ impl Z80 {
             Execution::EdBlockCompareInternal(state) => Ok(Z80Action::InternalTState {
                 opcode: state.opcode,
                 phase: ed_block_compare_phase(state.stage, state.remaining_tstates)
+                    .ok_or(Z80Error::InvalidSnapshot)?,
+            }),
+            Execution::EdBlockIoInitialInternal(state) => Ok(Z80Action::InternalTState {
+                opcode: state.context.opcode,
+                phase: InternalTStatePhase::T9,
+            }),
+            Execution::EdBlockIoRepeatInternal(state) => Ok(Z80Action::InternalTState {
+                opcode: state.context.opcode,
+                phase: ed_block_io_repeat_phase(state.remaining_tstates)
                     .ok_or(Z80Error::InvalidSnapshot)?,
             }),
             Execution::RelativeJump(state) => Ok(Z80Action::InternalTState {
