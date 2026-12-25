@@ -3,11 +3,12 @@
 ## Baseline confirmado
 
 - Repositório: `leonardo201800478/SUN`.
-- `main`: `c18807fbce82c4fde86e82487336a32683d79601` (squash merge da PR #2124).
-- PRs #2121–#2124 ampliaram DD/FD/IX/IY: prefix FSM/fallback, JP (IX/IY), aritmética 16-bit, LD SP,IX/IY e LD IX/IY,nn.
+- `main`: `6efab046290196ec36f22553f38eec6474f864e0` (squash merge da PR #2125, sincronização documental).
+- PRs #2121–#2124 ampliaram DD/FD/IX/IY: prefix FSM/fallback, JP (IX/IY), aritmética 16-bit, LD SP,IX/IY e LD IX/IY,nn. PR #2125 atualizou as matrizes e a trilha documental do port V1→V2.
 - Snapshot CPU-local Z80 no baseline atual: schema v35.
 - CI pré-merge #2124: run `51852068349` SUCCESS no HEAD `1873eec58c98d276ee37bd78323b8c3cebeccde5`; R4 probes run `51852068313` SUCCESS.
-- CI pós-merge: run `51852423163` SUCCESS no merge SHA `c18807fbce82c4fde86e82487336a32683d79601`. Change-impact, Windows workspace fmt/Clippy/testes, Release, targeted SMS, Linux A08-5 e quality/unit = SUCCESS. Jobs condicionais SKIPPED não foram contados como PASS.
+- CI pós-merge #2124: run `51852423163` SUCCESS no merge SHA `c18807fbce82c4fde86e82487336a32683d79601`.
+- CI pós-merge #2125: run `51853952375` SUCCESS no merge SHA `6efab046290196ec36f22553f38eec6474f864e0`. Change-impact, documentação, Windows workspace fmt/Clippy/testes, Release, targeted SMS, Linux A08-5, R3 e quality/unit = SUCCESS. Jobs condicionais SKIPPED não foram contados como PASS.
 
 ## Registro de produção — sequência Z80
 
