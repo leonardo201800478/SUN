@@ -9867,7 +9867,7 @@ fn ed_block_io_read_wait_for(
     sample_id: u32,
     asserted: bool,
 ) -> Z80TStateInput {
-    let transaction_key = io_key(transaction_id);
+    let transaction_key = key(transaction_id);
     let descriptor = TransactionDescriptor::io_read_authorized(
         transaction_key,
         port_address,
@@ -9919,7 +9919,7 @@ fn ed_block_io_read_sample_for(
     value: u8,
     wait_tstates: u8,
 ) -> Z80TStateInput {
-    let transaction_key = io_key(transaction_id);
+    let transaction_key = key(transaction_id);
     let descriptor = TransactionDescriptor::io_read_authorized(
         transaction_key,
         port_address,
@@ -9967,6 +9967,34 @@ fn ed_block_io_read_sample_for(
     }
 }
 
+fn ed_block_io_write_plan_for(port_address: u16) -> CommitPlan {
+    let authorization = IoCommitAuthorization::test_fixture(
+        IoCommitAuthorizationSelector::new(
+            ProfileIdentity::new("sms1-z80-test", 1, 1).unwrap(),
+            SoftwareDeviceModelIdentity::new("sms1-z80-model", 1, 1).unwrap(),
+            DeviceIdentity::new("sms-vdp-z80-test", DeviceRevision::Exact(1)).unwrap(),
+            IoOperationId::new("vdp-control-write-test").unwrap(),
+            PortMatch::new(port_address, u16::MAX).unwrap(),
+            IoDirection::Write,
+        ),
+        TestEvidence {
+            digest: [0xA5; 32],
+            class: DeviceEvidenceClass::Observation,
+            source_locator: "test://z80/io-write",
+            source_revision: "z80-fixture-1",
+            observation_scenario: Some("one-control-write"),
+        },
+        IoCommitRuntimeIdentity::new(0, 0).unwrap(),
+    )
+    .unwrap();
+    CommitPlan {
+        marker_id: 0,
+        boundary: BusBoundary::IoWriteOperationCompletion,
+        evidence: EvidenceClass::Observation,
+        authorization: Some(authorization),
+    }
+}
+
 fn ed_block_io_write_wait_for(
     transaction_id: u64,
     port_address: u16,
@@ -9974,12 +10002,12 @@ fn ed_block_io_write_wait_for(
     sample_id: u32,
     asserted: bool,
 ) -> Z80TStateInput {
-    let transaction_key = io_key(transaction_id);
+    let transaction_key = key(transaction_id);
     let descriptor = TransactionDescriptor::io_write(
         transaction_key,
         port_address,
         data,
-        io_write_plan_for(port_address),
+        ed_block_io_write_plan_for(port_address),
     )
     .unwrap();
     let mut ledger = PendingBusTransaction::new(descriptor).unwrap();
@@ -10024,8 +10052,8 @@ fn ed_block_io_write_commit_for(
     wait_tstates: u8,
     effect_id: u64,
 ) -> Z80TStateInput {
-    let transaction_key = io_key(transaction_id);
-    let plan = io_write_plan_for(port_address);
+    let transaction_key = key(transaction_id);
+    let plan = ed_block_io_write_plan_for(port_address);
     let descriptor =
         TransactionDescriptor::io_write(transaction_key, port_address, data, plan).unwrap();
     let mut ledger = PendingBusTransaction::new(descriptor).unwrap();
