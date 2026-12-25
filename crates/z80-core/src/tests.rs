@@ -7882,7 +7882,10 @@ fn ed_in_r_c_snapshot_rejects_mismatched_port_register_and_flags() {
 
 fn maybe_restore_ed_pair_cpu(cpu: &mut Z80, restore_each_tstate: bool) {
     if restore_each_tstate {
-        *cpu = Z80::restore(cpu.snapshot()).unwrap();
+        let snapshot = cpu.snapshot();
+        *cpu = Z80::restore(snapshot).unwrap_or_else(|error| {
+            panic!("ED pair snapshot restore failed: {error:?}; snapshot: {snapshot:#?}")
+        });
     }
 }
 
