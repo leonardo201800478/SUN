@@ -8075,9 +8075,9 @@ fn run_ed_absolute_pair_transfer(
     );
     assert_eq!(cpu.registers().pc, 0x4004);
     assert_eq!(
-                super::read_register_pair(&cpu.registers(), pair),
-                initial_pair_value
-            );
+        super::read_register_pair(&cpu.registers(), pair),
+        initial_pair_value
+    );
 
     match direction {
         super::EdAbsolutePairDirection::Load => {
