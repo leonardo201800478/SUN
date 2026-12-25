@@ -9209,8 +9209,10 @@ impl Z80 {
                 })
             }
             Z80ExecutionSnapshot::InternalTState(state) => {
-                let inc_dec_valid = if let Some((expected_pair, is_increment)) =
-                    inc_dec_register_pair_operation(state.opcode)
+                let inc_dec_valid = if state.index_target.is_none()
+                    && !state.source_is_index
+                    && let Some((expected_pair, is_increment)) =
+                        inc_dec_register_pair_operation(state.opcode)
                 {
                     let expected_result = if is_increment {
                         state.original_value.wrapping_add(1)
@@ -10057,9 +10059,9 @@ fn next_internal_tstate_phase(phase: InternalTStatePhase) -> Option<InternalTSta
         InternalTStatePhase::T10 => Some(InternalTStatePhase::T11),
         InternalTStatePhase::T11 => Some(InternalTStatePhase::T12),
         InternalTStatePhase::T12 => Some(InternalTStatePhase::T13),
-        InternalTStatePhase::T13
-        | InternalTStatePhase::T14
-        | InternalTStatePhase::T15
+        InternalTStatePhase::T13 => Some(InternalTStatePhase::T14),
+        InternalTStatePhase::T14 => Some(InternalTStatePhase::T15),
+        InternalTStatePhase::T15
         | InternalTStatePhase::T16
         | InternalTStatePhase::T17
         | InternalTStatePhase::T18
