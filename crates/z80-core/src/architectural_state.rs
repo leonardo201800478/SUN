@@ -6,6 +6,7 @@
 //! The deterministic defaults are synthetic fixture values, not a claim about
 //! physical Z80 or SMS power-on/reset contents.
 
+/// Version 34 adds resumable IX/IY 16-bit arithmetic and LD SP,IX/IY continuations.
 /// Version 33 adds resumable DD/FD index-prefix M1 states and fallback continuations.
 /// Version 32 adds resumable ED 70 IN (C) and ED 71 OUT (C),0 I/O alias snapshots.
 /// Version 31 adds resumable ED INI/IND/INIR/INDR/OUTI/OUTD/OTIR/OTDR snapshots.
@@ -25,8 +26,8 @@
 /// Version 17 added prefix-aware resumable RETN stack-read snapshots.
 /// Version 16 added resumable LD SP,HL internal-T-state snapshots.
 /// Version 15 added prefix provenance to completed ED/CB boundaries.
-/// Versions 1 through 32 are rejected; no migration is defined.
-pub const Z80_SNAPSHOT_VERSION: u16 = 33;
+/// Versions 1 through 33 are rejected; no migration is defined.
+pub const Z80_SNAPSHOT_VERSION: u16 = 34;
 
 /// The three documented Z80 interrupt modes.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

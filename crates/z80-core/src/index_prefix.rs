@@ -12,9 +12,9 @@ pub(crate) enum IndexOpcodeClass {
 
 /// Classify the terminal opcode after a DD/FD prefix.
 ///
-/// UsesIndex is fail-closed until its instruction family is implemented in
-/// the V2 microsequencer. Ignored permits the existing BASE decoder to run
-/// without refetching the already sampled opcode byte.
+/// UsesIndex routes the terminal byte to the DD/FD executor; any member not
+/// implemented there remains fail-closed. Ignored permits the existing BASE
+/// decoder to run without refetching the already sampled opcode byte.
 pub(crate) const fn classify_index_opcode(opcode: u8) -> IndexOpcodeClass {
     if opcode == 0xCB {
         return IndexOpcodeClass::IndexedCb;

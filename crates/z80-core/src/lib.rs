@@ -456,10 +456,9 @@ pub enum InternalTStatePhase {
     T12,
     /// Fifth CPU-local T-state in the thirteen-T taken DJNZ sequence.
     T13,
-    /// Third internal T-state in the eighteen-T RRD/RLD sequence.
+    /// T-state 14 in extended prefixed arithmetic and RRD/RLD internal sequencing.
     T14,
-    /// Fourth internal T-state in the eighteen-T RRD/RLD sequence and first
-    /// internal tail T-state after the block-transfer memory write.
+    /// T-state 15 in DD/FD ADD IX/IY,rr and RRD/RLD internal sequencing.
     T15,
     /// Second internal tail T-state after a block-transfer memory write.
     T16,
@@ -1808,6 +1807,10 @@ pub struct InternalTStateSnapshot {
     pub instruction_address: u16,
     pub opcode: u8,
     pub register_pair: Z80RegisterPair,
+    /// IX/IY destination when this state belongs to a DD/FD instruction.
+    pub index_target: Option<M1Prefix>,
+    /// ADD IX,IX / ADD IY,IY read the selected index register as the source.
+    pub source_is_index: bool,
     pub original_value: u16,
     pub source_value: Option<u16>,
     pub result: u16,
@@ -1974,6 +1977,7 @@ pub struct LdSpHlSnapshot {
     pub transaction_id: u64,
     pub instruction_address: u16,
     pub opcode: u8,
+    pub prefix: M1Prefix,
     pub original_hl: u16,
     pub previous_flags: u8,
     pub refresh_after_m1: u8,
@@ -2111,6 +2115,8 @@ struct InternalTStateState {
     instruction_address: u16,
     opcode: u8,
     register_pair: Z80RegisterPair,
+    index_target: Option<M1Prefix>,
+    source_is_index: bool,
     original_value: u16,
     source_value: Option<u16>,
     result: u16,
@@ -2583,6 +2589,7 @@ struct LdSpHlState {
     transaction_id: u64,
     instruction_address: u16,
     opcode: u8,
+    prefix: M1Prefix,
     original_hl: u16,
     previous_flags: u8,
     refresh_after_m1: u8,
@@ -2595,6 +2602,7 @@ impl From<LdSpHlState> for LdSpHlSnapshot {
             transaction_id: value.transaction_id,
             instruction_address: value.instruction_address,
             opcode: value.opcode,
+            prefix: value.prefix,
             original_hl: value.original_hl,
             previous_flags: value.previous_flags,
             refresh_after_m1: value.refresh_after_m1,
@@ -3266,6 +3274,91 @@ impl Z80 {
                         });
                     }
                     if classify_index_opcode(opcode) == IndexOpcodeClass::UsesIndex {
+                        let instruction_address = m1.address.wrapping_sub(1);
+                        let index_value = match m1.prefix {
+                            M1Prefix::IndexIx => self.architectural_state.ix,
+                            M1Prefix::IndexIy => self.architectural_state.iy,
+                            M1Prefix::Base | M1Prefix::Ed | M1Prefix::Cb => {
+                                return Err(Z80Error::InvalidSnapshot);
+                            }
+                        };
+
+                        if matches!(opcode, 0x23 | 0x2B) {
+                            let is_increment = opcode == 0x23;
+                            let result = if is_increment {
+                                index_value.wrapping_add(1)
+                            } else {
+                                index_value.wrapping_sub(1)
+                            };
+                            let previous_flags = self.architectural_state.f;
+                            self.registers.pc = next_pc;
+                            self.registers.r = m1.refresh_after_m1;
+                            self.execution = Execution::InternalTState(InternalTStateState {
+                                transaction_id: m1.transaction_id,
+                                instruction_address,
+                                opcode,
+                                register_pair: Z80RegisterPair::HL,
+                                index_target: Some(m1.prefix),
+                                source_is_index: false,
+                                original_value: index_value,
+                                source_value: None,
+                                result,
+                                previous_flags,
+                                result_flags: previous_flags,
+                                refresh_after_m1: m1.refresh_after_m1,
+                                phase: InternalTStatePhase::T9,
+                            });
+                            return Ok(());
+                        }
+
+                        if let Some(source_pair) = index_add_register_pair_operation(opcode) {
+                            let source_is_index = opcode == 0x29;
+                            let source_value = if source_is_index {
+                                index_value
+                            } else {
+                                self.registers.read_register_pair(source_pair)
+                            };
+                            let previous_flags = self.architectural_state.f;
+                            self.registers.pc = next_pc;
+                            self.registers.r = m1.refresh_after_m1;
+                            self.execution = Execution::InternalTState(InternalTStateState {
+                                transaction_id: m1.transaction_id,
+                                instruction_address,
+                                opcode,
+                                register_pair: source_pair,
+                                index_target: Some(m1.prefix),
+                                source_is_index,
+                                original_value: index_value,
+                                source_value: Some(source_value),
+                                result: index_value.wrapping_add(source_value),
+                                previous_flags,
+                                result_flags: add_hl_flags(
+                                    previous_flags,
+                                    index_value,
+                                    source_value,
+                                ),
+                                refresh_after_m1: m1.refresh_after_m1,
+                                phase: InternalTStatePhase::T9,
+                            });
+                            return Ok(());
+                        }
+
+                        if opcode == 0xF9 {
+                            self.registers.pc = next_pc;
+                            self.registers.r = m1.refresh_after_m1;
+                            self.execution = Execution::LdSpHl(LdSpHlState {
+                                transaction_id: m1.transaction_id,
+                                instruction_address,
+                                opcode,
+                                prefix: m1.prefix,
+                                original_hl: index_value,
+                                previous_flags: self.architectural_state.f,
+                                refresh_after_m1: m1.refresh_after_m1,
+                                phase: InternalTStatePhase::T9,
+                            });
+                            return Ok(());
+                        }
+
                         self.registers.pc = next_pc;
                         self.registers.r = m1.refresh_after_m1;
                         self.execution = Execution::Fault {
@@ -3450,6 +3543,8 @@ impl Z80 {
                             instruction_address: m1.address,
                             opcode,
                             register_pair,
+                            index_target: None,
+                            source_is_index: false,
                             original_value: original_hl,
                             source_value: Some(source_value),
                             result,
@@ -4030,6 +4125,7 @@ impl Z80 {
                         transaction_id: m1.transaction_id,
                         instruction_address: m1.address,
                         opcode,
+                        prefix: M1Prefix::Base,
                         original_hl: self.registers.hl,
                         previous_flags: self.architectural_state.f,
                         refresh_after_m1: m1.refresh_after_m1,
@@ -4163,6 +4259,8 @@ impl Z80 {
                         instruction_address: m1.address,
                         opcode,
                         register_pair,
+                        index_target: None,
+                        source_is_index: false,
                         original_value,
                         source_value: None,
                         result,
@@ -4187,6 +4285,8 @@ impl Z80 {
                         instruction_address: m1.address,
                         opcode,
                         register_pair,
+                        index_target: None,
+                        source_is_index: false,
                         original_value,
                         source_value: Some(source_value),
                         result,
@@ -7464,26 +7564,46 @@ impl Z80 {
             if input != Z80TStateInput::default() {
                 return Err(Z80Error::UnexpectedInput);
             }
+            let index_form = matches!(state.prefix, M1Prefix::IndexIx | M1Prefix::IndexIy);
+            let source_value = match state.prefix {
+                M1Prefix::Base => self.registers.hl,
+                M1Prefix::IndexIx => self.architectural_state.ix,
+                M1Prefix::IndexIy => self.architectural_state.iy,
+                M1Prefix::Ed | M1Prefix::Cb => return Err(Z80Error::InvalidSnapshot),
+            };
+            let expected_pc =
+                state
+                    .instruction_address
+                    .wrapping_add(if index_form { 2 } else { 1 });
+            let (first_phase, final_phase) = if index_form {
+                (InternalTStatePhase::T9, InternalTStatePhase::T10)
+            } else {
+                (InternalTStatePhase::T5, InternalTStatePhase::T6)
+            };
             if state.transaction_id.checked_add(2) != Some(self.next_transaction_id)
                 || state.opcode != 0xF9
-                || self.registers.pc != state.instruction_address.wrapping_add(1)
-                || self.registers.hl != state.original_hl
+                || self.registers.pc != expected_pc
+                || source_value != state.original_hl
                 || self.architectural_state.f != state.previous_flags
                 || self.registers.r != state.refresh_after_m1
-                || !matches!(
-                    state.phase,
-                    InternalTStatePhase::T5 | InternalTStatePhase::T6
-                )
+                || (state.phase != first_phase && state.phase != final_phase)
             {
                 return Err(Z80Error::InvalidSnapshot);
             }
-            if state.phase == InternalTStatePhase::T5 {
-                state.phase = InternalTStatePhase::T6;
+            if state.phase == first_phase {
+                state.phase = final_phase;
                 self.execution = Execution::LdSpHl(state);
             } else {
                 self.registers.sp = state.original_hl;
-                self.execution = Execution::InstructionBoundary {
-                    opcode: state.opcode,
+                self.execution = if index_form {
+                    Execution::PrefixedInstructionBoundary {
+                        prefix: state.prefix,
+                        opcode: state.opcode,
+                    }
+                } else {
+                    Execution::InstructionBoundary {
+                        opcode: state.opcode,
+                    }
                 };
             }
             return Ok(());
@@ -7620,34 +7740,62 @@ impl Z80 {
         if input != Z80TStateInput::default() {
             return Err(Z80Error::UnexpectedInput);
         }
-        let final_phase = if state.source_value.is_some() {
-            InternalTStatePhase::T11
-        } else {
-            InternalTStatePhase::T6
+        let final_phase = match (state.index_target, state.source_value.is_some()) {
+            (Some(_), true) => InternalTStatePhase::T15,
+            (Some(_), false) => InternalTStatePhase::T10,
+            (None, true) => InternalTStatePhase::T11,
+            (None, false) => InternalTStatePhase::T6,
         };
         if state.phase == final_phase {
-            let destination_value = if state.source_value.is_some() {
-                self.registers.hl
-            } else {
-                self.registers.read_register_pair(state.register_pair)
+            let destination_value = match state.index_target {
+                Some(M1Prefix::IndexIx) => self.architectural_state.ix,
+                Some(M1Prefix::IndexIy) => self.architectural_state.iy,
+                Some(M1Prefix::Base | M1Prefix::Ed | M1Prefix::Cb) => {
+                    return Err(Z80Error::InvalidSnapshot);
+                }
+                None if state.source_value.is_some() => self.registers.hl,
+                None => self.registers.read_register_pair(state.register_pair),
             };
+            let source_unchanged = state.source_value.is_none_or(|source| {
+                if state.source_is_index {
+                    match state.index_target {
+                        Some(M1Prefix::IndexIx) => self.architectural_state.ix == source,
+                        Some(M1Prefix::IndexIy) => self.architectural_state.iy == source,
+                        _ => false,
+                    }
+                } else {
+                    self.registers.read_register_pair(state.register_pair) == source
+                }
+            });
             if destination_value != state.original_value
                 || self.architectural_state.f != state.previous_flags
-                || state.source_value.is_some_and(|source| {
-                    self.registers.read_register_pair(state.register_pair) != source
-                })
+                || !source_unchanged
             {
                 return Err(Z80Error::InvalidSnapshot);
             }
-            if state.source_value.is_some() {
-                self.registers.hl = state.result;
-            } else {
-                self.registers
-                    .write_register_pair(state.register_pair, state.result);
+            match state.index_target {
+                Some(M1Prefix::IndexIx) => self.architectural_state.ix = state.result,
+                Some(M1Prefix::IndexIy) => self.architectural_state.iy = state.result,
+                Some(M1Prefix::Base | M1Prefix::Ed | M1Prefix::Cb) => {
+                    return Err(Z80Error::InvalidSnapshot);
+                }
+                None if state.source_value.is_some() => self.registers.hl = state.result,
+                None => self
+                    .registers
+                    .write_register_pair(state.register_pair, state.result),
             }
             self.architectural_state.f = state.result_flags;
-            self.execution = Execution::InstructionBoundary {
-                opcode: state.opcode,
+            self.execution = if let Some(prefix @ (M1Prefix::IndexIx | M1Prefix::IndexIy)) =
+                state.index_target
+            {
+                Execution::PrefixedInstructionBoundary {
+                    prefix,
+                    opcode: state.opcode,
+                }
+            } else {
+                Execution::InstructionBoundary {
+                    opcode: state.opcode,
+                }
             };
         } else {
             state.phase =
@@ -7692,6 +7840,8 @@ impl Z80 {
                     instruction_address: state.instruction_address,
                     opcode: state.opcode,
                     register_pair: state.register_pair,
+                    index_target: state.index_target,
+                    source_is_index: state.source_is_index,
                     original_value: state.original_value,
                     source_value: state.source_value,
                     result: state.result,
@@ -9059,8 +9209,10 @@ impl Z80 {
                 })
             }
             Z80ExecutionSnapshot::InternalTState(state) => {
-                let inc_dec_valid = if let Some((expected_pair, is_increment)) =
-                    inc_dec_register_pair_operation(state.opcode)
+                let inc_dec_valid = if state.index_target.is_none()
+                    && !state.source_is_index
+                    && let Some((expected_pair, is_increment)) =
+                        inc_dec_register_pair_operation(state.opcode)
                 {
                     let expected_result = if is_increment {
                         state.original_value.wrapping_add(1)
@@ -9080,8 +9232,9 @@ impl Z80 {
                 } else {
                     false
                 };
-                let add_hl_valid = if let Some(expected_pair) =
-                    add_hl_register_pair_operation(state.opcode)
+                let add_hl_valid = if state.index_target.is_none()
+                    && !state.source_is_index
+                    && let Some(expected_pair) = add_hl_register_pair_operation(state.opcode)
                 {
                     if let Some(source_value) = state.source_value {
                         matches!(
@@ -9109,9 +9262,79 @@ impl Z80 {
                 } else {
                     false
                 };
-                let ed_adc_sbc_hl_valid = if let Some((expected_pair, _)) =
-                    ed_adc_sbc_hl_operation(state.opcode)
+                let index_inc_dec_valid = match state.index_target {
+                    Some(prefix @ (M1Prefix::IndexIx | M1Prefix::IndexIy))
+                        if matches!(state.opcode, 0x23 | 0x2B) =>
+                    {
+                        let original = match prefix {
+                            M1Prefix::IndexIx => snapshot.architectural_state.ix,
+                            M1Prefix::IndexIy => snapshot.architectural_state.iy,
+                            _ => unreachable!(),
+                        };
+                        let expected_result = if state.opcode == 0x23 {
+                            original.wrapping_add(1)
+                        } else {
+                            original.wrapping_sub(1)
+                        };
+                        state.register_pair == Z80RegisterPair::HL
+                            && state.source_value.is_none()
+                            && !state.source_is_index
+                            && matches!(
+                                state.phase,
+                                InternalTStatePhase::T9 | InternalTStatePhase::T10
+                            )
+                            && original == state.original_value
+                            && state.result == expected_result
+                            && state.result_flags == state.previous_flags
+                    }
+                    _ => false,
+                };
+                let index_add_valid = match state.index_target {
+                    Some(prefix @ (M1Prefix::IndexIx | M1Prefix::IndexIy))
+                        if index_add_register_pair_operation(state.opcode).is_some() =>
+                    {
+                        let expected_pair = index_add_register_pair_operation(state.opcode)
+                            .ok_or(Z80Error::InvalidSnapshot)?;
+                        let original = match prefix {
+                            M1Prefix::IndexIx => snapshot.architectural_state.ix,
+                            M1Prefix::IndexIy => snapshot.architectural_state.iy,
+                            _ => unreachable!(),
+                        };
+                        if let Some(source_value) = state.source_value {
+                            let source_valid = if state.opcode == 0x29 {
+                                state.source_is_index && source_value == original
+                            } else {
+                                !state.source_is_index
+                                    && snapshot.registers.read_register_pair(expected_pair)
+                                        == source_value
+                            };
+                            matches!(
+                                state.phase,
+                                InternalTStatePhase::T9
+                                    | InternalTStatePhase::T10
+                                    | InternalTStatePhase::T11
+                                    | InternalTStatePhase::T12
+                                    | InternalTStatePhase::T13
+                                    | InternalTStatePhase::T14
+                                    | InternalTStatePhase::T15
+                            ) && state.register_pair == expected_pair
+                                && original == state.original_value
+                                && source_valid
+                                && state.result == original.wrapping_add(source_value)
+                                && state.result_flags
+                                    == add_hl_flags(state.previous_flags, original, source_value)
+                        } else {
+                            false
+                        }
+                    }
+                    _ => false,
+                };
+                let ed_adc_sbc_hl_valid = if state.index_target.is_none()
+                    && !state.source_is_index
+                    && ed_adc_sbc_hl_operation(state.opcode).is_some()
                 {
+                    let (expected_pair, _) =
+                        ed_adc_sbc_hl_operation(state.opcode).ok_or(Z80Error::InvalidSnapshot)?;
                     if let Some(source_value) = state.source_value {
                         matches!(
                             state.phase,
@@ -9137,11 +9360,18 @@ impl Z80 {
                 } else {
                     false
                 };
+                let expected_pc = state
+                    .instruction_address
+                    .wrapping_add(if state.index_target.is_some() { 2 } else { 1 });
                 if state.transaction_id.checked_add(2) != Some(snapshot.next_transaction_id)
-                    || state.instruction_address.wrapping_add(1) != snapshot.registers.pc
+                    || expected_pc != snapshot.registers.pc
                     || snapshot.architectural_state.f != state.previous_flags
                     || snapshot.registers.r != state.refresh_after_m1
-                    || (!inc_dec_valid && !add_hl_valid && !ed_adc_sbc_hl_valid)
+                    || (!inc_dec_valid
+                        && !add_hl_valid
+                        && !ed_adc_sbc_hl_valid
+                        && !index_inc_dec_valid
+                        && !index_add_valid)
                 {
                     return Err(Z80Error::InvalidSnapshot);
                 }
@@ -9150,6 +9380,8 @@ impl Z80 {
                     instruction_address: state.instruction_address,
                     opcode: state.opcode,
                     register_pair: state.register_pair,
+                    index_target: state.index_target,
+                    source_is_index: state.source_is_index,
                     original_value: state.original_value,
                     source_value: state.source_value,
                     result: state.result,
@@ -9304,16 +9536,35 @@ impl Z80 {
                 })
             }
             Z80ExecutionSnapshot::LdSpHl(state) => {
-                if state.transaction_id.checked_add(2) != Some(snapshot.next_transaction_id)
-                    || state.opcode != 0xF9
-                    || snapshot.registers.pc != state.instruction_address.wrapping_add(1)
-                    || snapshot.registers.hl != state.original_hl
-                    || snapshot.architectural_state.f != state.previous_flags
-                    || snapshot.registers.r != state.refresh_after_m1
-                    || !matches!(
+                let index_form = matches!(state.prefix, M1Prefix::IndexIx | M1Prefix::IndexIy);
+                let source_value = match state.prefix {
+                    M1Prefix::Base => snapshot.registers.hl,
+                    M1Prefix::IndexIx => snapshot.architectural_state.ix,
+                    M1Prefix::IndexIy => snapshot.architectural_state.iy,
+                    M1Prefix::Ed | M1Prefix::Cb => return Err(Z80Error::InvalidSnapshot),
+                };
+                let expected_pc =
+                    state
+                        .instruction_address
+                        .wrapping_add(if index_form { 2 } else { 1 });
+                let valid_phase = if index_form {
+                    matches!(
+                        state.phase,
+                        InternalTStatePhase::T9 | InternalTStatePhase::T10
+                    )
+                } else {
+                    matches!(
                         state.phase,
                         InternalTStatePhase::T5 | InternalTStatePhase::T6
                     )
+                };
+                if state.transaction_id.checked_add(2) != Some(snapshot.next_transaction_id)
+                    || state.opcode != 0xF9
+                    || snapshot.registers.pc != expected_pc
+                    || source_value != state.original_hl
+                    || snapshot.architectural_state.f != state.previous_flags
+                    || snapshot.registers.r != state.refresh_after_m1
+                    || !valid_phase
                 {
                     return Err(Z80Error::InvalidSnapshot);
                 }
@@ -9321,6 +9572,7 @@ impl Z80 {
                     transaction_id: state.transaction_id,
                     instruction_address: state.instruction_address,
                     opcode: state.opcode,
+                    prefix: state.prefix,
                     original_hl: state.original_hl,
                     previous_flags: state.previous_flags,
                     refresh_after_m1: state.refresh_after_m1,
@@ -9593,11 +9845,14 @@ impl Z80 {
             }
             Z80ExecutionSnapshot::PrefixedInstructionBoundary {
                 prefix: prefix @ (M1Prefix::IndexIx | M1Prefix::IndexIy),
-                opcode: 0xE9,
-            } => Execution::PrefixedInstructionBoundary {
-                prefix,
-                opcode: 0xE9,
-            },
+                opcode,
+            } if matches!(
+                opcode,
+                0xE9 | 0x09 | 0x19 | 0x23 | 0x29 | 0x2B | 0x39 | 0xF9
+            ) =>
+            {
+                Execution::PrefixedInstructionBoundary { prefix, opcode }
+            }
             Z80ExecutionSnapshot::PrefixedInstructionBoundary {
                 prefix: M1Prefix::Cb,
                 opcode,
@@ -9739,6 +9994,16 @@ fn add_hl_register_pair_operation(opcode: u8) -> Option<Z80RegisterPair> {
     }
 }
 
+fn index_add_register_pair_operation(opcode: u8) -> Option<Z80RegisterPair> {
+    match opcode {
+        0x09 => Some(Z80RegisterPair::BC),
+        0x19 => Some(Z80RegisterPair::DE),
+        0x29 => Some(Z80RegisterPair::HL),
+        0x39 => Some(Z80RegisterPair::SP),
+        _ => None,
+    }
+}
+
 fn ed_adc_sbc_hl_operation(opcode: u8) -> Option<(Z80RegisterPair, bool)> {
     let is_subtract = matches!(opcode, 0x42 | 0x52 | 0x62 | 0x72);
     let pair = match opcode {
@@ -9809,9 +10074,9 @@ fn next_internal_tstate_phase(phase: InternalTStatePhase) -> Option<InternalTSta
         InternalTStatePhase::T10 => Some(InternalTStatePhase::T11),
         InternalTStatePhase::T11 => Some(InternalTStatePhase::T12),
         InternalTStatePhase::T12 => Some(InternalTStatePhase::T13),
-        InternalTStatePhase::T13
-        | InternalTStatePhase::T14
-        | InternalTStatePhase::T15
+        InternalTStatePhase::T13 => Some(InternalTStatePhase::T14),
+        InternalTStatePhase::T14 => Some(InternalTStatePhase::T15),
+        InternalTStatePhase::T15
         | InternalTStatePhase::T16
         | InternalTStatePhase::T17
         | InternalTStatePhase::T18
