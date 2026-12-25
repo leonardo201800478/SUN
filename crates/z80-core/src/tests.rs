@@ -7848,13 +7848,34 @@ fn ed_in_r_c_resumes_after_external_wait_and_validates_io_snapshots() {
 #[test]
 fn ed_in_r_c_snapshot_rejects_mismatched_port_register_and_flags() {
     let (cpu, _) = run_ed_in_c(0x40, 0xA5, 0xD3, false);
-    let mut snapshot = cpu.snapshot();
-    snapshot.execution = super::Z80ExecutionSnapshot::IoRead(super::IoReadSnapshot {
+    let mut valid = cpu.snapshot();
+    let previous_flags = valid.architectural_state.f;
+    valid.execution = super::Z80ExecutionSnapshot::IoRead(super::IoReadSnapshot {
         transaction_id: 2,
         port_address: 0xA5BE,
         phase: IoCyclePhase::T3,
         source: super::IoReadSource::Register(Z80Register8::B),
-        previous_flags: 0xD3,
+        previous_flags,
     });
-    assert_eq!(Z80::restore(snapshot), Err(Z80Error::InvalidSnapshot));
+    assert!(Z80::restore(valid).is_ok());
+
+    let mut wrong_port = valid;
+    wrong_port.execution = super::Z80ExecutionSnapshot::IoRead(super::IoReadSnapshot {
+        transaction_id: 2,
+        port_address: 0xA4BE,
+        phase: IoCyclePhase::T3,
+        source: super::IoReadSource::Register(Z80Register8::B),
+        previous_flags,
+    });
+    assert_eq!(Z80::restore(wrong_port), Err(Z80Error::InvalidSnapshot));
+
+    let mut wrong_flags = valid;
+    wrong_flags.execution = super::Z80ExecutionSnapshot::IoRead(super::IoReadSnapshot {
+        transaction_id: 2,
+        port_address: 0xA5BE,
+        phase: IoCyclePhase::T3,
+        source: super::IoReadSource::Register(Z80Register8::B),
+        previous_flags: previous_flags ^ 0x01,
+    });
+    assert_eq!(Z80::restore(wrong_flags), Err(Z80Error::InvalidSnapshot));
 }
