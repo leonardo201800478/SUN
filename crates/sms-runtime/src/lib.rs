@@ -1587,9 +1587,12 @@ impl SmsRuntime {
                 ))?;
         let target_frame = start_cursor.next_position().0;
         loop {
-            let cursor = self.machine.vdp_raster_cursor().ok_or(
-                SmsRuntimeSoftwareFrameCaptureError::Raster(VdpRasterDispatchError::NotConfigured),
-            )?;
+            let cursor =
+                self.machine
+                    .vdp_raster_cursor()
+                    .ok_or(SmsRuntimeSoftwareFrameError::Raster(
+                        VdpRasterDispatchError::NotConfigured,
+                    ))?;
             let (frame_index, scanline_index) = cursor.next_position();
             if frame_index != target_frame {
                 break;
