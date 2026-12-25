@@ -1,4 +1,13 @@
-> **Checkpoint operacional confirmado — 24/12/2026:** PR #2052 (reconciliação documental) integrada por squash no SHA `4acdd12e7750876ca822d9e2301110c82eba6dfa`; CI pós-merge #51477722653 = SUCCESS nesse SHA. Este é um checkpoint histórico, não uma afirmação de que o SHA continue sendo o HEAD atual. Antes de iniciar trabalho, confirme o HEAD e as PRs abertas no GitHub e consulte [OPERATIONAL_STATE_20261224.md](OPERATIONAL_STATE_20261224.md) e a issue [#1962](https://github.com/leonardo201800478/SUN/issues/1962).
+> **Checkpoint operacional confirmado — 25/12/2026:** `main` = `f1404236d3e5b8ddd042b0ad568d7c3cf984c4cb`. PR #2111 (Z80 ED LD A,I/R e aliases RETN/RETI) e PR #2112 (RAM control port $3E, bit 4) estão MERGED; CI pós-merge #16717 = SUCCESS no SHA exato de main. Estado detalhado em [OPERATIONAL_STATE_20261225.md](OPERATIONAL_STATE_20261225.md).
+>
+> **Port Z80 V1 → V2 autorizado pelo responsável em 25/12/2026:** ZiLOG é a autoridade arquitetural; V1 é oráculo comportamental. A autorização permite retomar as instruções restantes em fatias pequenas e sequenciais, sem importar/copiar arquitetura V1, sem promover OBSERVATION/UNKNOWN a FACT e sem iniciar E8/ZEXDOC/ZEXALL antes do fechamento de E7.
+>
+> **PR #2113 — RRD/RLD:** draft aberto na branch `feat/z80-04-ed-rrd-rld-20261225`, HEAD `832db6f9c97a721a96f9a2453f92ae7456f56a08`, base `main` no SHA acima. Implementa ED 67/6F com continuação 18T, WAIT, snapshots v27 e testes. CI #16718 e probes R4 #501 estão em execução; ainda não classificar os gates como PASS.
+>
+> **Limites/gates:** CHRONOS continua a única autoridade temporal; execução serial. E7 permanece OPEN; E8 permanece BLOCKED. Mapper/production I/O fora das autorizações explícitas, IRQ, raster clock autônomo, PCM, boot completo e gameplay continuam não validados. Preservar `BlockUnresolved` e UNKNOWNs; ROM/BIOS nunca versionadas.
+>
+> ---
+>
 >
 > **PR #2051:** teste sintético de integração `SmsRuntime → CHRONOS → VDP raster dispatch → RGB8 → frame assembler`, cobrindo as 192 linhas ativas. Não altera código de produção, não define duração física de scanline, não cobre VBlank autônomo e não demonstra boot ou gameplay.
 >
