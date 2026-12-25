@@ -952,9 +952,9 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
             "prefixo {prefix:#04x} não deve concluir como instrução base"
         );
     }
-    // CB-1: rotações/shifts e SLL observado na V1 em registradores;
+    // CB-1: rotações/shifts e SLL observado na V1 em registradores.
     // CB-2: BIT/RES/SET em registradores e BIT (HL) somente leitura.
-    // Permanecem 24 formas (HL) read-modify-write pendentes.
+    // CB-3: oito rotações/shifts e 16 RES/SET read-modify-write em (HL).
     let expected_cb1: Vec<u8> = [0x00u8, 0x08, 0x10, 0x18, 0x20, 0x28, 0x30, 0x38]
         .iter()
         .flat_map(|base| (0u8..=7).filter(|r| *r != 6).map(move |r| base + r))
@@ -969,10 +969,21 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
             })
         })
         .collect();
-    let expected_cb: Vec<u8> = expected_cb1.into_iter().chain(expected_cb2).collect();
+    let expected_cb3: Vec<u8> = [0x00u8, 0x08, 0x10, 0x18, 0x20, 0x28, 0x30, 0x38]
+        .iter()
+        .map(|base| *base | 0x06)
+        .chain([0x80u8, 0xC0].into_iter().flat_map(|base| {
+            (0u8..8).map(move |bit| base | (bit << 3) | 0x06)
+        }))
+        .collect();
+    let expected_cb: Vec<u8> = expected_cb1
+        .into_iter()
+        .chain(expected_cb2)
+        .chain(expected_cb3)
+        .collect();
     assert_eq!(cb_implemented, expected_cb);
-    assert_eq!(cb_implemented.len(), 232);
-    assert_eq!(cb_unsupported.len(), 24);
+    assert_eq!(cb_implemented.len(), 256);
+    assert!(cb_unsupported.is_empty());
     assert!(
         cb_other.is_empty(),
         "CB other deve ser vazio: {cb_other:02X?}"

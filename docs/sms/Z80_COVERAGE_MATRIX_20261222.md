@@ -282,3 +282,16 @@ PR #2005 também acrescenta EX DE,HL e LD SP,HL; o fixture de cobertura foi ampl
 **Validação do HEAD de código `b5ab145628d4761d2d99d6b5e5252d85993735ae`:** SUN V2 CI run `51414084488` SUCCESS; change-impact, regressão direcionada dos pacotes SMS (fmt, Clippy e testes), R3 exact-SHA, documentação/hygiene e Rust quality/unit regression passaram. Jobs condicionais SKIPPED não foram contabilizados como PASS. A atualização documental desta seção requer CI no HEAD final da PR.
 
 **Limites:** o NMI pendente é estado inicial de teste, não publicação de linha externa. Não há integração Pause→NMI, entrega causal de INT/VDP IRQ, saída de HALT, IM0–IM2, snapshot/replay composto ou gameplay. Clock 1:1 e WAIT desassertado são fixtures, não perfil físico SMS. E7 permanece aberto; E8/ZEXDOC/ZEXALL bloqueados.
+
+
+## 15. CB-3 — CB read-modify-write em (HL) (25/12/2026)
+
+**Status:** implementação de produção na branch `feat/z80-03-cb-rmw-hl-20261225`; validação e integração dependem dos gates da PR.
+
+- Implementadas as 24 formas: RLC/RRC/RL/RR/SLA/SRA/SLL/SRL `(HL)` e RES/SET para os oito bits.
+- Sequência nominal: dois M1 (4+4T), leitura de memória (4T, com T4 de fechamento) e escrita de memória (3T): **15 T-states**, não 14. O manual ZiLOG UM008011-0816 documenta `RLC (HL)` em quatro M-cycles e 15 T-states `(4,4,4,3)`; as demais formas documentadas seguem a tabela correspondente. SLL é undocumented e seu comportamento permanece OBSERVATION comparada com a V1, não FACT ZiLOG.
+- O valor transformado deriva do sample real do barramento. A escrita usa endereço original de HL, payload calculado e `CommitReceipt` no limite `MemoryWriteWrDeassert`.
+- Rotações/deslocamentos atualizam S/Z/PV/C e zeram H/N; F3/F5 são preservados como UNKNOWN. RES/SET preservam o byte F integralmente. Flags de rotações são comprometidas no T4 de fechamento da leitura, conforme a sequência RMW já estabelecida em INC/DEC `(HL)`; esse ponto é uma escolha de software compatível com o sequenciador, não alegação de edge física ZiLOG.
+- Snapshot v22 preserva os estados de leitura, T4 pendente e escrita, com validação de endereço, PC, HL, R, flags, subopcode, payload e continuidade de IDs.
+- Testes discriminantes percorrem as 24 codificações pela API pública, verificam valores de borda, flags, ordem dos ciclos, endereço/payload de escrita, WAIT e restore em cada fase. O workload de opcode CB passa a exigir 256/256 implementados.
+- Nenhuma ROM/BIOS foi adicionada; E8/ZEXDOC/ZEXALL continuam bloqueados até o fechamento de E7.
