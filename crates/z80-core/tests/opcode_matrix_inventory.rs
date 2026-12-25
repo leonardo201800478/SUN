@@ -9,6 +9,7 @@ fn opcode_matrix_covers_all_seven_spaces_with_traceable_rows() {
     let mut counts = HashMap::<&str, usize>::new();
     let mut implemented = HashMap::<&str, usize>::new();
     let mut keys = HashSet::new();
+    let mut opcodes = HashMap::<&str, [bool; 256]>::new();
 
     for (line_number, line) in OPCODE_MATRIX.lines().enumerate().skip(1) {
         let columns: Vec<_> = line.split('\t').collect();
@@ -19,6 +20,10 @@ fn opcode_matrix_covers_all_seven_spaces_with_traceable_rows() {
         let opcode = columns[1];
         assert!(expected.contains(&space), "unknown opcode space {space}");
         assert!(keys.insert((space, opcode)), "duplicate encoding {space} {opcode}");
+        let value = u8::from_str_radix(opcode.trim_start_matches("0x"), 16).expect("opcode must be hexadecimal");
+        let seen = opcodes.entry(space).or_insert([false; 256]);
+        assert!(!seen[value as usize], "duplicate opcode value {space} {opcode}");
+        seen[value as usize] = true;
         *counts.entry(space).or_default() += 1;
         if columns[11] == "implemented" {
             *implemented.entry(space).or_default() += 1;
@@ -37,7 +42,12 @@ fn opcode_matrix_covers_all_seven_spaces_with_traceable_rows() {
     assert_eq!(keys.len(), 7 * 256);
     for space in expected {
         assert_eq!(counts.get(space), Some(&256), "{space} must contain all 256 encodings");
+        assert!(opcodes.get(space).expect("space must exist").iter().all(|seen| *seen), "{space} must cover every byte value");
     }
+    assert_eq!(implemented.get("DD").copied().unwrap_or(0), 0);
+    assert_eq!(implemented.get("FD").copied().unwrap_or(0), 0);
+    assert_eq!(implemented.get("DDCB").copied().unwrap_or(0), 0);
+    assert_eq!(implemented.get("FDCB").copied().unwrap_or(0), 0);
     assert_eq!(implemented.get("CB"), Some(&217));
     assert_eq!(implemented.get("ED"), Some(&21));
 
