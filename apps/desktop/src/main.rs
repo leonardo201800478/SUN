@@ -139,6 +139,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             CommandId::ClearMedia => {
                 if let Some(worker) = command_worker.borrow_mut().take() { worker.stop(); }
                 window.set_session_ready(false);
+                window.set_can_start(false);
                 command_media.borrow_mut().take();
                 window.set_rom_path("".into());
                 window.set_has_media(false);
@@ -353,6 +354,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 window.set_fullscreen(fullscreen);
             }
             CommandId::Start => {
+                if !wgpu30_active {
+                    window.set_status_text("Início bloqueado: o presenter de vídeo requer WGPU 30/Vulkan; OpenGL não possui adaptador SMS ativo.".into());
+                    return;
+                }
+                if command_worker.borrow().as_ref().is_some_and(SmsDesktopWorker::is_finished) {
+                    command_worker.borrow_mut().take();
+                    window.set_session_ready(false);
+                }
                 if let Some(worker) = command_worker.borrow().as_ref() {
                     worker.resume();
                     window.set_status_text("Retomada solicitada; CHRONOS continua da posição preservada.".into());
@@ -384,11 +393,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             Ok(worker) => {
                                 *command_worker.borrow_mut() = Some(worker);
                                 window.set_session_ready(true);
+                                window.set_can_start(true);
                                 window.set_backend_status("Inicializando runtime SMS1 e saída WASAPI…".into());
                                 window.set_status_text("Sessão SMS1 iniciada no worker. Perfil software-modeled; identidade física permanece UNKNOWN.".into());
                             }
                             Err(error) => {
                                 window.set_session_ready(false);
+                                window.set_can_start(true);
                                 window.set_status_text(format!("Falha ao iniciar sessão SMS1: {error}").into());
                             }
                         }
@@ -406,6 +417,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             CommandId::Stop => {
                 if let Some(worker) = command_worker.borrow_mut().take() { worker.stop(); }
                 window.set_session_ready(false);
+                window.set_can_start(!window.get_rom_path().is_empty());
                 window.set_status_text("Parada solicitada. A ROM permanece selecionada e pode ser reiniciada.".into());
             }
             CommandId::Reset => {
@@ -472,7 +484,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let Some(worker) = worker_borrow.as_ref() else { return; };
 
         while let Ok(status) = worker.try_recv_status() {
-            if status.starts_with("Falha ao inicializar") || status.starts_with("Erro na sessão") {
+            if status.starts_with("Falha ao inicializar") {
                 window.set_session_ready(false);
             }
             window.set_backend_status(status.into());
@@ -665,6 +677,7 @@ fn select_media(
             *loaded_media.borrow_mut() = Some(media);
             window.set_rom_path(display_path.into());
             window.set_has_media(true);
+            window.set_can_start(true);
             let header_status = header.map_or_else(
                 || "cabeçalho TMR SEGA ausente (não conclusivo)".to_owned(),
                 |value| {
