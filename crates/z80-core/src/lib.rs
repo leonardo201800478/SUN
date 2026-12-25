@@ -3839,7 +3839,7 @@ impl Z80 {
                         {
                             return Err(Z80Error::InvalidSnapshot);
                         }
-                        if prefix == M1Prefix::Ed && opcode != 0x45 && opcode != 0x4D {
+                        if prefix == M1Prefix::Ed && opcode & 0xC7 != 0x45 {
                             return Err(Z80Error::InvalidSnapshot);
                         }
                         let high_byte = sample.value() as u8;
@@ -7169,7 +7169,6 @@ impl Z80 {
                 prefix: M1Prefix::Ed,
                 opcode,
             } if ed_neg_alias(opcode)
-                || opcode == 0x4D
                 || ed_in_register(opcode).is_some()
                 || ed_absolute_pair_transfer(opcode).is_some()
                 || ed_load_special_register_target(opcode).is_some()
