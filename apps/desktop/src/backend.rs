@@ -2,7 +2,7 @@ use std::{
     path::PathBuf,
     sync::{
         atomic::{AtomicU64, Ordering},
-        mpsc::{self, Receiver, SyncSender, Sender, TryRecvError, TrySendError},
+        mpsc::{self, Receiver, Sender, SyncSender, TryRecvError, TrySendError},
     },
     thread::{self, JoinHandle},
     time::{Duration, Instant},
@@ -13,8 +13,8 @@ use crate::audio_output::{
     WasapiPcmSink, create_sms1_software_audio_session,
 };
 use sun_sms_runtime::{
-    SmsRuntime, SmsRuntimeBootMode, SmsRuntimeFrame, SmsRuntimeMedia, SMS1_NTSC_JAPAN,
-    SMS1_NTSC_TICKS_PER_TSTATE, SpriteLimitMode,
+    SMS1_NTSC_JAPAN, SMS1_NTSC_TICKS_PER_TSTATE, SmsRuntime, SmsRuntimeBootMode, SmsRuntimeFrame,
+    SmsRuntimeMedia, SpriteLimitMode,
 };
 
 static NEXT_SESSION_OWNER: AtomicU64 = AtomicU64::new(10_000);
@@ -22,11 +22,8 @@ static NEXT_SESSION_OWNER: AtomicU64 = AtomicU64::new(10_000);
 pub const DESKTOP_AUDIO_TAPS: usize = 32;
 pub const DESKTOP_AUDIO_PHASES: usize = 64;
 
-pub type DesktopAudioSession = SmsAudioSession<
-    WasapiPcmSink,
-    DESKTOP_AUDIO_TAPS,
-    DESKTOP_AUDIO_PHASES,
->;
+pub type DesktopAudioSession =
+    SmsAudioSession<WasapiPcmSink, DESKTOP_AUDIO_TAPS, DESKTOP_AUDIO_PHASES>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BackendCapabilities {
@@ -293,7 +290,8 @@ fn run_sms_worker(
             }
             Ok(WorkerCommand::SetSpriteLimitMode(mode)) => {
                 sprite_limit_mode = mode;
-                let _ = statuses.send("Política de sprites salva; será aplicada no próximo Reset.".to_owned());
+                let _ = statuses
+                    .send("Política de sprites salva; será aplicada no próximo Reset.".to_owned());
                 continue;
             }
             Ok(WorkerCommand::Stop) | Err(TryRecvError::Disconnected) => {
@@ -354,9 +352,8 @@ fn run_sms_worker(
             .ticks()
             .saturating_sub(frame_start_chronos_ticks);
         let elapsed_tstates = elapsed_chronos_ticks / u128::from(SMS1_NTSC_TICKS_PER_TSTATE);
-        let host_frame_period = Duration::from_nanos(
-            (elapsed_tstates * 1_000_000_000_u128 / 3_579_545_u128) as u64,
-        );
+        let host_frame_period =
+            Duration::from_nanos((elapsed_tstates * 1_000_000_000_u128 / 3_579_545_u128) as u64);
         if !paused && frame_elapsed < host_frame_period {
             thread::sleep(host_frame_period - frame_elapsed);
         }
