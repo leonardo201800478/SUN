@@ -131,7 +131,7 @@ export component ConfigurationPanel inherits Rectangle {
                             checked: root.sprite-limit-enabled;
                             toggled => { root.command-requested(self.checked ? "video.sprite-limit.on" : "video.sprite-limit.off"); }
                         }
-                        Text { text: "O crop atua somente na apresentação. O modo desbloqueado altera a composição; a observação de overflow por scanline continua preservada."; color: #8197aa; font-size: 10px; wrap: word-wrap; }
+                        Text { text: "O crop atua somente na apresentação. A preferência de limite de sprites é aplicada ao iniciar/resetar a sessão; o modo desbloqueado altera a composição, preservando a observação de overflow por scanline."; color: #8197aa; font-size: 10px; wrap: word-wrap; }
                         Text { text: "As opções são persistidas. Crop e limite de sprites são aplicados ao presenter/runtime da sessão ativa; isso não altera a temporização nem libera operações de VDP não admitidas."; color: #e6b66e; font-size: 10px; wrap: word-wrap; }
                     }
                 }
