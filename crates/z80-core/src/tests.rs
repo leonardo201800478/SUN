@@ -7873,3 +7873,407 @@ fn ed_in_r_c_snapshot_rejects_mismatched_port_register_and_flags() {
     });
     assert_eq!(Z80::restore(wrong_flags), Err(Z80Error::InvalidSnapshot));
 }
+
+
+fn maybe_restore_ed_pair_cpu(cpu: &mut Z80, restore_each_tstate: bool) {
+    if restore_each_tstate {
+        *cpu = Z80::restore(cpu.snapshot()).unwrap();
+    }
+}
+
+fn complete_ed_pair_prefix(cpu: &mut Z80, opcode_byte: u8, restore_each_tstate: bool) -> u64 {
+    let prefix_id = cpu.begin_instruction().unwrap();
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
+    cpu.complete_m1_tstate(wait(prefix_id, 0, WaitBoundary::T2Falling, false))
+        .unwrap();
+    maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
+    cpu.complete_m1_tstate(opcode(prefix_id, 0xED)).unwrap();
+    maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
+
+    let second_m1_id = prefix_id + 1;
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
+    cpu.complete_m1_tstate(wait(
+        second_m1_id,
+        0,
+        WaitBoundary::T2Falling,
+        false,
+    ))
+    .unwrap();
+    maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
+    cpu.complete_m1_tstate(opcode(second_m1_id, opcode_byte))
+        .unwrap();
+    maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
+    second_m1_id
+}
+
+fn complete_ed_pair_memory_read(
+    cpu: &mut Z80,
+    transaction_id: u64,
+    address: u16,
+    data: u8,
+    wait_tstates: u8,
+    restore_each_tstate: bool,
+) -> u32 {
+    let Z80Action::MemoryRead(t1) = cpu.next_action().unwrap() else {
+        panic!("expected ED pair memory-read T1");
+    };
+    assert_eq!(t1.transaction_id, transaction_id);
+    assert_eq!(t1.address, address);
+    assert_eq!(t1.phase, MemoryReadPhase::T1);
+    cpu.complete_memory_read_tstate(Z80TStateInput::default())
+        .unwrap();
+    maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
+
+    let Z80Action::MemoryRead(t2) = cpu.next_action().unwrap() else {
+        panic!("expected ED pair memory-read T2");
+    };
+    assert_eq!(t2.transaction_id, transaction_id);
+    assert_eq!(t2.address, address);
+    assert_eq!(t2.phase, MemoryReadPhase::T2);
+    cpu.complete_memory_read_tstate(wait(
+        transaction_id,
+        0,
+        WaitBoundary::T2Falling,
+        wait_tstates != 0,
+    ))
+    .unwrap();
+    maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
+
+    if wait_tstates != 0 {
+        let Z80Action::MemoryRead(tw) = cpu.next_action().unwrap() else {
+            panic!("expected ED pair memory-read WAIT");
+        };
+        assert_eq!(tw.transaction_id, transaction_id);
+        assert_eq!(tw.address, address);
+        assert_eq!(tw.phase, MemoryReadPhase::Wait);
+        cpu.complete_memory_read_tstate(wait(
+            transaction_id,
+            1,
+            WaitBoundary::TwFalling,
+            false,
+        ))
+        .unwrap();
+        maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
+    }
+
+    let Z80Action::MemoryRead(t3) = cpu.next_action().unwrap() else {
+        panic!("expected ED pair memory-read T3");
+    };
+    assert_eq!(t3.transaction_id, transaction_id);
+    assert_eq!(t3.address, address);
+    assert_eq!(t3.phase, MemoryReadPhase::T3);
+    cpu.complete_memory_read_tstate(memory(transaction_id, data))
+        .unwrap();
+    maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
+    3 + u32::from(wait_tstates)
+}
+
+fn complete_ed_pair_memory_write(
+    cpu: &mut Z80,
+    transaction_id: u64,
+    address: u16,
+    data: u8,
+    wait_tstates: u8,
+    restore_each_tstate: bool,
+) -> u32 {
+    let Z80Action::MemoryWrite(t1) = cpu.next_action().unwrap() else {
+        panic!("expected ED pair memory-write T1");
+    };
+    assert_eq!(t1.transaction_id, transaction_id);
+    assert_eq!(t1.address, address);
+    assert_eq!(t1.data, data);
+    assert_eq!(t1.phase, MemoryWritePhase::T1);
+    cpu.complete_memory_write_tstate(Z80TStateInput::default())
+        .unwrap();
+    maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
+
+    let Z80Action::MemoryWrite(t2) = cpu.next_action().unwrap() else {
+        panic!("expected ED pair memory-write T2");
+    };
+    assert_eq!(t2.transaction_id, transaction_id);
+    assert_eq!(t2.address, address);
+    assert_eq!(t2.data, data);
+    assert_eq!(t2.phase, MemoryWritePhase::T2);
+    cpu.complete_memory_write_tstate(write_wait(
+        transaction_id,
+        address,
+        data,
+        0,
+        wait_tstates != 0,
+    ))
+    .unwrap();
+    maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
+
+    if wait_tstates != 0 {
+        let Z80Action::MemoryWrite(tw) = cpu.next_action().unwrap() else {
+            panic!("expected ED pair memory-write WAIT");
+        };
+        assert_eq!(tw.transaction_id, transaction_id);
+        assert_eq!(tw.address, address);
+        assert_eq!(tw.data, data);
+        assert_eq!(tw.phase, MemoryWritePhase::Wait);
+        cpu.complete_memory_write_tstate(write_wait(
+            transaction_id,
+            address,
+            data,
+            1,
+            false,
+        ))
+        .unwrap();
+        maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
+    }
+
+    let Z80Action::MemoryWrite(t3) = cpu.next_action().unwrap() else {
+        panic!("expected ED pair memory-write T3");
+    };
+    assert_eq!(t3.transaction_id, transaction_id);
+    assert_eq!(t3.address, address);
+    assert_eq!(t3.data, data);
+    assert_eq!(t3.phase, MemoryWritePhase::T3);
+    cpu.complete_memory_write_tstate(memory_write_receipt(transaction_id, address, data))
+        .unwrap();
+    maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
+    3 + u32::from(wait_tstates)
+}
+
+fn run_ed_absolute_pair_transfer(
+    opcode_byte: u8,
+    initial_pair_value: u16,
+    address: u16,
+    memory_word: u16,
+    flags: u8,
+    waits: [u8; 4],
+    restore_each_tstate: bool,
+) -> (Z80, u32, Vec<(u16, u8)>) {
+    let (pair, direction) = super::ed_absolute_pair_transfer(opcode_byte).unwrap();
+    let mut registers = Z80Registers {
+        pc: 0x4000,
+        r: 0x80,
+        bc: 0x1234,
+        de: 0x5678,
+        hl: 0x9ABC,
+        sp: 0xDEF0,
+        ..Z80Registers::default()
+    };
+    super::write_register_pair(&mut registers, pair, initial_pair_value);
+    let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+    architectural_state.f = flags;
+    let mut cpu = Z80::new_with_architectural_state(registers, architectural_state);
+    let second_m1_id = complete_ed_pair_prefix(&mut cpu, opcode_byte, restore_each_tstate);
+    let mut elapsed_tstates = 8_u32;
+    let mut writes = Vec::new();
+
+    let [address_low, address_high] = address.to_le_bytes();
+    elapsed_tstates += complete_ed_pair_memory_read(
+        &mut cpu,
+        second_m1_id + 1,
+        0x4002,
+        address_low,
+        waits[0],
+        restore_each_tstate,
+    );
+    assert_eq!(super::read_register_pair(&cpu.registers(), pair), initial_pair_value);
+    elapsed_tstates += complete_ed_pair_memory_read(
+        &mut cpu,
+        second_m1_id + 2,
+        0x4003,
+        address_high,
+        waits[1],
+        restore_each_tstate,
+    );
+    assert_eq!(cpu.registers().pc, 0x4004);
+    assert_eq!(super::read_register_pair(&cpu.registers(), pair), initial_pair_value);
+
+    match direction {
+        super::EdAbsolutePairDirection::Load => {
+            let [low_byte, high_byte] = memory_word.to_le_bytes();
+            elapsed_tstates += complete_ed_pair_memory_read(
+                &mut cpu,
+                second_m1_id + 3,
+                address,
+                low_byte,
+                waits[2],
+                restore_each_tstate,
+            );
+            assert_eq!(
+                super::read_register_pair(&cpu.registers(), pair),
+                initial_pair_value,
+                "ED {opcode_byte:02X}: pair remains unchanged after low-byte read"
+            );
+            elapsed_tstates += complete_ed_pair_memory_read(
+                &mut cpu,
+                second_m1_id + 4,
+                address.wrapping_add(1),
+                high_byte,
+                waits[3],
+                restore_each_tstate,
+            );
+            assert_eq!(super::read_register_pair(&cpu.registers(), pair), memory_word);
+        }
+        super::EdAbsolutePairDirection::Store => {
+            let [low_byte, high_byte] = initial_pair_value.to_le_bytes();
+            elapsed_tstates += complete_ed_pair_memory_write(
+                &mut cpu,
+                second_m1_id + 3,
+                address,
+                low_byte,
+                waits[2],
+                restore_each_tstate,
+            );
+            writes.push((address, low_byte));
+            assert_eq!(super::read_register_pair(&cpu.registers(), pair), initial_pair_value);
+            elapsed_tstates += complete_ed_pair_memory_write(
+                &mut cpu,
+                second_m1_id + 4,
+                address.wrapping_add(1),
+                high_byte,
+                waits[3],
+                restore_each_tstate,
+            );
+            writes.push((address.wrapping_add(1), high_byte));
+            assert_eq!(super::read_register_pair(&cpu.registers(), pair), initial_pair_value);
+        }
+    }
+
+    assert_eq!(cpu.registers().pc, 0x4004);
+    assert_eq!(cpu.registers().r, 0x82);
+    assert_eq!(cpu.architectural_state().f, flags);
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InstructionBoundary {
+            opcode: opcode_byte
+        }
+    );
+    assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
+    let snapshot = cpu.snapshot();
+    assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
+    (cpu, elapsed_tstates, writes)
+}
+
+#[test]
+fn ed_absolute_pair_load_store_covers_all_pairs_wrap_and_waits() {
+    let cases = [
+        (0x43_u8, Z80RegisterPair::BC, super::EdAbsolutePairDirection::Store),
+        (0x4B, Z80RegisterPair::BC, super::EdAbsolutePairDirection::Load),
+        (0x53, Z80RegisterPair::DE, super::EdAbsolutePairDirection::Store),
+        (0x5B, Z80RegisterPair::DE, super::EdAbsolutePairDirection::Load),
+        (0x63, Z80RegisterPair::HL, super::EdAbsolutePairDirection::Store),
+        (0x6B, Z80RegisterPair::HL, super::EdAbsolutePairDirection::Load),
+        (0x73, Z80RegisterPair::SP, super::EdAbsolutePairDirection::Store),
+        (0x7B, Z80RegisterPair::SP, super::EdAbsolutePairDirection::Load),
+    ];
+    let addresses = [0x0000_u16, 0x00FF, 0x1234, 0xFFFE, 0xFFFF];
+    let flags = [0x00_u8, 0xFF, 0xA5];
+
+    for (opcode_byte, pair, direction) in cases {
+        assert_eq!(
+            super::ed_absolute_pair_transfer(opcode_byte),
+            Some((pair, direction))
+        );
+        for address in addresses {
+            for previous_flags in flags {
+                let initial_pair_value = 0xA100 | u16::from(opcode_byte);
+                let memory_word = 0x5A3C ^ address;
+                let (cpu, elapsed_tstates, writes) = run_ed_absolute_pair_transfer(
+                    opcode_byte,
+                    initial_pair_value,
+                    address,
+                    memory_word,
+                    previous_flags,
+                    [0, 1, 0, 1],
+                    true,
+                );
+                assert_eq!(elapsed_tstates, 22, "ED {opcode_byte:02X} at {address:04X}");
+                assert_eq!(cpu.architectural_state().f, previous_flags);
+                match direction {
+                    super::EdAbsolutePairDirection::Load => assert!(writes.is_empty()),
+                    super::EdAbsolutePairDirection::Store => {
+                        assert_eq!(
+                            writes,
+                            vec![
+                                (address, initial_pair_value as u8),
+                                (address.wrapping_add(1), (initial_pair_value >> 8) as u8),
+                            ]
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn ed_absolute_pair_load_store_replay_is_partition_invariant() {
+    for opcode_byte in [0x43_u8, 0x4B, 0x73, 0x7B] {
+        let continuous = run_ed_absolute_pair_transfer(
+            opcode_byte,
+            0xBEEF,
+            0xFFFF,
+            0xA55A,
+            0xD3,
+            [1, 0, 1, 0],
+            false,
+        );
+        let partitioned = run_ed_absolute_pair_transfer(
+            opcode_byte,
+            0xBEEF,
+            0xFFFF,
+            0xA55A,
+            0xD3,
+            [1, 0, 1, 0],
+            true,
+        );
+        assert_eq!(continuous.0.snapshot(), partitioned.0.snapshot());
+        assert_eq!(continuous.1, partitioned.1);
+        assert_eq!(continuous.2, partitioned.2);
+    }
+}
+
+#[test]
+fn ed_absolute_pair_snapshot_rejects_pc_pair_and_store_payload_mismatch() {
+    let mut cpu = Z80::new_with_architectural_state(
+        Z80Registers {
+            pc: 0x4000,
+            bc: 0x1234,
+            ..Z80Registers::default()
+        },
+        Z80ArchitecturalState::synthetic_zeroed(),
+    );
+    complete_ed_pair_prefix(&mut cpu, 0x43, false);
+    let valid_read = cpu.snapshot();
+
+    let mut wrong_pc = valid_read;
+    wrong_pc.registers.pc = wrong_pc.registers.pc.wrapping_add(1);
+    assert_eq!(Z80::restore(wrong_pc), Err(Z80Error::InvalidSnapshot));
+
+    let mut wrong_pair = valid_read;
+    wrong_pair.registers.bc ^= 1;
+    assert_eq!(Z80::restore(wrong_pair), Err(Z80Error::InvalidSnapshot));
+
+    let mut cpu = Z80::new_with_architectural_state(
+        Z80Registers {
+            pc: 0x4000,
+            bc: 0x1234,
+            ..Z80Registers::default()
+        },
+        Z80ArchitecturalState::synthetic_zeroed(),
+    );
+    let second_m1_id = complete_ed_pair_prefix(&mut cpu, 0x43, false);
+    complete_ed_pair_memory_read(&mut cpu, second_m1_id + 1, 0x4002, 0x00, 0, false);
+    complete_ed_pair_memory_read(&mut cpu, second_m1_id + 2, 0x4003, 0x80, 0, false);
+    let valid_write = cpu.snapshot();
+
+    let mut wrong_payload = valid_write;
+    let super::Z80ExecutionSnapshot::MemoryWrite(mut state) = wrong_payload.execution else {
+        panic!("expected pending ED pair memory write");
+    };
+    state.data ^= 1;
+    wrong_payload.execution = super::Z80ExecutionSnapshot::MemoryWrite(state);
+    assert_eq!(Z80::restore(wrong_payload), Err(Z80Error::InvalidSnapshot));
+}
