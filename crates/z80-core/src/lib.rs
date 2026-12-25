@@ -456,10 +456,9 @@ pub enum InternalTStatePhase {
     T12,
     /// Fifth CPU-local T-state in the thirteen-T taken DJNZ sequence.
     T13,
-    /// Third internal T-state in the eighteen-T RRD/RLD sequence.
+    /// T-state 14 in extended prefixed arithmetic and RRD/RLD internal sequencing.
     T14,
-    /// Fourth internal T-state in the eighteen-T RRD/RLD sequence and first
-    /// internal tail T-state after the block-transfer memory write.
+    /// T-state 15 in DD/FD ADD IX/IY,rr and RRD/RLD internal sequencing.
     T15,
     /// Second internal tail T-state after a block-transfer memory write.
     T16,
