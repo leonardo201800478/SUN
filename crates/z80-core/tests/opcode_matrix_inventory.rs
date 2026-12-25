@@ -114,7 +114,7 @@ fn opcode_matrix_covers_all_seven_spaces_with_traceable_rows() {
     }
 
     assert_eq!(implemented.get("CB"), Some(&256));
-    assert_eq!(implemented.get("ED"), Some(&50));
+    assert_eq!(implemented.get("ED"), Some(&58));
     assert_eq!(implemented.get("DD").copied().unwrap_or(0), 0);
     assert_eq!(implemented.get("FD").copied().unwrap_or(0), 0);
     assert_eq!(implemented.get("DDCB").copied().unwrap_or(0), 0);
@@ -222,6 +222,34 @@ fn opcode_matrix_records_documented_and_observed_edge_cases() {
     assert_eq!(ld_r_a[7], "2");
     assert_eq!(ld_r_a[11], "implemented");
     assert_eq!(ld_r_a[15], "PASS");
+
+    for (opcode, mnemonic) in [
+        ("0x57", "LD A,I"),
+        ("0x5F", "LD A,R"),
+    ] {
+        let row = matrix_row("ED", opcode);
+        assert_eq!(row[2], mnemonic);
+        assert_eq!(row[6], "9");
+        assert_eq!(row[7], "2");
+        assert_eq!(row[11], "implemented");
+        assert_eq!(row[15], "PASS");
+    }
+
+    for (opcode, mnemonic) in [
+        ("0x55", "RETN"),
+        ("0x65", "RETN"),
+        ("0x75", "RETN"),
+        ("0x5D", "RETI"),
+        ("0x6D", "RETI"),
+        ("0x7D", "RETI"),
+    ] {
+        let row = matrix_row("ED", opcode);
+        assert_eq!(row[2], mnemonic);
+        assert_eq!(row[6], "14");
+        assert_eq!(row[7], "4");
+        assert_eq!(row[11], "implemented");
+        assert_eq!(row[15], "PASS");
+    }
 
     let neg_alias = matrix_row("ED", "0x4C");
     assert_eq!(neg_alias[2], "NEG");
