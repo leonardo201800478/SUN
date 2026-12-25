@@ -5580,208 +5580,208 @@ fn ret_pops_stack_low_then_high_and_uses_ten_tstates() {
 #[test]
 fn ed_retn_aliases_restore_iff1_from_iff2_and_pop_stack_in_fourteen_tstates() {
     for subopcode in [0x45_u8, 0x55, 0x65, 0x75] {
-      for iff2 in [false, true] {
-        let initial_flags = 0xA5;
-        let mut cpu = Z80::new_with_architectural_state(
-            Z80Registers {
-                pc: 0x1234,
-                r: 0x80,
-                a: 0x5A,
-                bc: 0x2345,
-                de: 0x6789,
-                hl: 0xABCD,
-                sp: 0xCFFE,
-                ..Z80Registers::default()
-            },
-            Z80ArchitecturalState {
-                f: initial_flags,
-                iff1: !iff2,
-                iff2,
-                ..Z80ArchitecturalState::synthetic_zeroed()
-            },
-        );
-        let mut elapsed_tstates = 0;
-
-        let prefix_id = cpu.begin_instruction().unwrap();
-        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-        cpu.complete_m1_tstate(wait(prefix_id, 0, WaitBoundary::T2Falling, false))
-            .unwrap();
-        cpu.complete_m1_tstate(opcode(prefix_id, 0xED)).unwrap();
-        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-        elapsed_tstates += 4;
-
-        let subopcode_id = match cpu.next_action().unwrap() {
-            Z80Action::M1(pins) => pins.transaction_id,
-            other => panic!("expected ED subopcode M1, got {other:?}"),
-        };
-        assert_eq!(subopcode_id, prefix_id + 1);
-        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-        cpu.complete_m1_tstate(wait(subopcode_id, 0, WaitBoundary::T2Falling, false))
-            .unwrap();
-        cpu.complete_m1_tstate(opcode(subopcode_id, subopcode)).unwrap();
-        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-        elapsed_tstates += 4;
-
-        let low_id = match cpu.next_action().unwrap() {
-            Z80Action::MemoryRead(pins) => {
-                assert_eq!(pins.address, 0xCFFE);
-                pins.transaction_id
-            }
-            other => panic!("expected RETN low stack read, got {other:?}"),
-        };
-        let low_snapshot = cpu.snapshot();
-        assert_eq!(Z80::restore(low_snapshot).unwrap().snapshot(), low_snapshot);
-        cpu = Z80::restore(low_snapshot).unwrap();
-        complete_memory_read_cycle(&mut cpu, low_id, 0x03);
-        elapsed_tstates += 3;
-        assert_eq!(cpu.registers().sp, 0xCFFF);
-
-        let high_id = match cpu.next_action().unwrap() {
-            Z80Action::MemoryRead(pins) => {
-                assert_eq!(pins.address, 0xCFFF);
-                pins.transaction_id
-            }
-            other => panic!("expected RETN high stack read, got {other:?}"),
-        };
-        let high_snapshot = cpu.snapshot();
-        assert_eq!(
-            Z80::restore(high_snapshot).unwrap().snapshot(),
-            high_snapshot
-        );
-        cpu = Z80::restore(high_snapshot).unwrap();
-        complete_memory_read_cycle(&mut cpu, high_id, 0x40);
-        elapsed_tstates += 3;
-
-        assert_eq!(elapsed_tstates, 14);
-        assert_eq!(cpu.registers().pc, 0x4003);
-        assert_eq!(cpu.registers().sp, 0xD000);
-        assert_eq!(cpu.registers().r, 0x82);
-        assert_eq!(cpu.registers().a, 0x5A);
-        assert_eq!(cpu.registers().bc, 0x2345);
-        assert_eq!(cpu.registers().de, 0x6789);
-        assert_eq!(cpu.registers().hl, 0xABCD);
-        assert_eq!(cpu.architectural_state().f, initial_flags);
-        assert_eq!(cpu.architectural_state().iff1, iff2);
-        assert_eq!(cpu.architectural_state().iff2, iff2);
-        let boundary = cpu.snapshot();
-        assert_eq!(
-            boundary.execution,
-            Z80ExecutionSnapshot::PrefixedInstructionBoundary {
-                prefix: M1Prefix::Ed,
-                opcode: subopcode,
-            }
-        );
-        assert_eq!(Z80::restore(boundary).unwrap().snapshot(), boundary);
-        assert_eq!(
-            cpu.next_action(),
-            Ok(Z80Action::InstructionBoundary { opcode: subopcode })
-        );
-        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(subopcode));
-      }
+        for iff2 in [false, true] {
+            let initial_flags = 0xA5;
+            let mut cpu = Z80::new_with_architectural_state(
+                Z80Registers {
+                    pc: 0x1234,
+                    r: 0x80,
+                    a: 0x5A,
+                    bc: 0x2345,
+                    de: 0x6789,
+                    hl: 0xABCD,
+                    sp: 0xCFFE,
+                    ..Z80Registers::default()
+                },
+                Z80ArchitecturalState {
+                    f: initial_flags,
+                    iff1: !iff2,
+                    iff2,
+                    ..Z80ArchitecturalState::synthetic_zeroed()
+                },
+            );
+            let mut elapsed_tstates = 0;
+    
+            let prefix_id = cpu.begin_instruction().unwrap();
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+            cpu.complete_m1_tstate(wait(prefix_id, 0, WaitBoundary::T2Falling, false))
+                .unwrap();
+            cpu.complete_m1_tstate(opcode(prefix_id, 0xED)).unwrap();
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+            elapsed_tstates += 4;
+    
+            let subopcode_id = match cpu.next_action().unwrap() {
+                Z80Action::M1(pins) => pins.transaction_id,
+                other => panic!("expected ED subopcode M1, got {other:?}"),
+            };
+            assert_eq!(subopcode_id, prefix_id + 1);
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+            cpu.complete_m1_tstate(wait(subopcode_id, 0, WaitBoundary::T2Falling, false))
+                .unwrap();
+            cpu.complete_m1_tstate(opcode(subopcode_id, subopcode)).unwrap();
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+            elapsed_tstates += 4;
+    
+            let low_id = match cpu.next_action().unwrap() {
+                Z80Action::MemoryRead(pins) => {
+                    assert_eq!(pins.address, 0xCFFE);
+                    pins.transaction_id
+                }
+                other => panic!("expected RETN low stack read, got {other:?}"),
+            };
+            let low_snapshot = cpu.snapshot();
+            assert_eq!(Z80::restore(low_snapshot).unwrap().snapshot(), low_snapshot);
+            cpu = Z80::restore(low_snapshot).unwrap();
+            complete_memory_read_cycle(&mut cpu, low_id, 0x03);
+            elapsed_tstates += 3;
+            assert_eq!(cpu.registers().sp, 0xCFFF);
+    
+            let high_id = match cpu.next_action().unwrap() {
+                Z80Action::MemoryRead(pins) => {
+                    assert_eq!(pins.address, 0xCFFF);
+                    pins.transaction_id
+                }
+                other => panic!("expected RETN high stack read, got {other:?}"),
+            };
+            let high_snapshot = cpu.snapshot();
+            assert_eq!(
+                Z80::restore(high_snapshot).unwrap().snapshot(),
+                high_snapshot
+            );
+            cpu = Z80::restore(high_snapshot).unwrap();
+            complete_memory_read_cycle(&mut cpu, high_id, 0x40);
+            elapsed_tstates += 3;
+    
+            assert_eq!(elapsed_tstates, 14);
+            assert_eq!(cpu.registers().pc, 0x4003);
+            assert_eq!(cpu.registers().sp, 0xD000);
+            assert_eq!(cpu.registers().r, 0x82);
+            assert_eq!(cpu.registers().a, 0x5A);
+            assert_eq!(cpu.registers().bc, 0x2345);
+            assert_eq!(cpu.registers().de, 0x6789);
+            assert_eq!(cpu.registers().hl, 0xABCD);
+            assert_eq!(cpu.architectural_state().f, initial_flags);
+            assert_eq!(cpu.architectural_state().iff1, iff2);
+            assert_eq!(cpu.architectural_state().iff2, iff2);
+            let boundary = cpu.snapshot();
+            assert_eq!(
+                boundary.execution,
+                Z80ExecutionSnapshot::PrefixedInstructionBoundary {
+                    prefix: M1Prefix::Ed,
+                    opcode: subopcode,
+                }
+            );
+            assert_eq!(Z80::restore(boundary).unwrap().snapshot(), boundary);
+            assert_eq!(
+                cpu.next_action(),
+                Ok(Z80Action::InstructionBoundary { opcode: subopcode })
+            );
+            assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(subopcode));
+          }
     }
 }
 
 #[test]
 fn ed_reti_aliases_restore_iff1_from_iff2_in_fourteen_tstates() {
     for subopcode in [0x4D_u8, 0x5D, 0x6D, 0x7D] {
-      for iff2 in [false, true] {
-        let initial_flags = 0xA5;
-        let mut cpu = Z80::new_with_architectural_state(
-            Z80Registers {
-                pc: 0x1234,
-                r: 0x80,
-                a: 0x5A,
-                bc: 0x2345,
-                de: 0x6789,
-                hl: 0xABCD,
-                sp: 0xCFFE,
-                ..Z80Registers::default()
-            },
-            Z80ArchitecturalState {
-                f: initial_flags,
-                iff1: !iff2,
-                iff2,
-                ..Z80ArchitecturalState::synthetic_zeroed()
-            },
-        );
-        let mut elapsed_tstates = 0;
-
-        let prefix_id = cpu.begin_instruction().unwrap();
-        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-        cpu.complete_m1_tstate(wait(prefix_id, 0, WaitBoundary::T2Falling, false))
-            .unwrap();
-        cpu.complete_m1_tstate(opcode(prefix_id, 0xED)).unwrap();
-        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-        elapsed_tstates += 4;
-
-        let subopcode_id = match cpu.next_action().unwrap() {
-            Z80Action::M1(pins) => pins.transaction_id,
-            other => panic!("expected ED subopcode M1, got {other:?}"),
-        };
-        assert_eq!(subopcode_id, prefix_id + 1);
-        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-        cpu.complete_m1_tstate(wait(subopcode_id, 0, WaitBoundary::T2Falling, false))
-            .unwrap();
-        cpu.complete_m1_tstate(opcode(subopcode_id, subopcode)).unwrap();
-        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-        elapsed_tstates += 4;
-
-        let low_id = match cpu.next_action().unwrap() {
-            Z80Action::MemoryRead(pins) => {
-                assert_eq!(pins.address, 0xCFFE);
-                pins.transaction_id
-            }
-            other => panic!("expected RETI low stack read, got {other:?}"),
-        };
-        let low_snapshot = cpu.snapshot();
-        assert_eq!(Z80::restore(low_snapshot).unwrap().snapshot(), low_snapshot);
-        cpu = Z80::restore(low_snapshot).unwrap();
-        complete_memory_read_cycle(&mut cpu, low_id, 0x03);
-        elapsed_tstates += 3;
-        assert_eq!(cpu.registers().sp, 0xCFFF);
-
-        let high_id = match cpu.next_action().unwrap() {
-            Z80Action::MemoryRead(pins) => {
-                assert_eq!(pins.address, 0xCFFF);
-                pins.transaction_id
-            }
-            other => panic!("expected RETI high stack read, got {other:?}"),
-        };
-        let high_snapshot = cpu.snapshot();
-        assert_eq!(
-            Z80::restore(high_snapshot).unwrap().snapshot(),
-            high_snapshot
-        );
-        cpu = Z80::restore(high_snapshot).unwrap();
-        complete_memory_read_cycle(&mut cpu, high_id, 0x40);
-        elapsed_tstates += 3;
-
-        assert_eq!(elapsed_tstates, 14);
-        assert_eq!(cpu.registers().pc, 0x4003);
-        assert_eq!(cpu.registers().sp, 0xD000);
-        assert_eq!(cpu.registers().r, 0x82);
-        assert_eq!(cpu.registers().a, 0x5A);
-        assert_eq!(cpu.registers().bc, 0x2345);
-        assert_eq!(cpu.registers().de, 0x6789);
-        assert_eq!(cpu.registers().hl, 0xABCD);
-        assert_eq!(cpu.architectural_state().f, initial_flags);
-        assert_eq!(cpu.architectural_state().iff1, iff2);
-        assert_eq!(cpu.architectural_state().iff2, iff2);
-        let boundary = cpu.snapshot();
-        assert_eq!(
-            boundary.execution,
-            Z80ExecutionSnapshot::PrefixedInstructionBoundary {
-                prefix: M1Prefix::Ed,
-                opcode: subopcode,
-            }
-        );
-        assert_eq!(Z80::restore(boundary).unwrap().snapshot(), boundary);
-        assert_eq!(
-            cpu.next_action(),
-            Ok(Z80Action::InstructionBoundary { opcode: subopcode })
-        );
-        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(subopcode));
-      }
+        for iff2 in [false, true] {
+            let initial_flags = 0xA5;
+            let mut cpu = Z80::new_with_architectural_state(
+                Z80Registers {
+                    pc: 0x1234,
+                    r: 0x80,
+                    a: 0x5A,
+                    bc: 0x2345,
+                    de: 0x6789,
+                    hl: 0xABCD,
+                    sp: 0xCFFE,
+                    ..Z80Registers::default()
+                },
+                Z80ArchitecturalState {
+                    f: initial_flags,
+                    iff1: !iff2,
+                    iff2,
+                    ..Z80ArchitecturalState::synthetic_zeroed()
+                },
+            );
+            let mut elapsed_tstates = 0;
+    
+            let prefix_id = cpu.begin_instruction().unwrap();
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+            cpu.complete_m1_tstate(wait(prefix_id, 0, WaitBoundary::T2Falling, false))
+                .unwrap();
+            cpu.complete_m1_tstate(opcode(prefix_id, 0xED)).unwrap();
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+            elapsed_tstates += 4;
+    
+            let subopcode_id = match cpu.next_action().unwrap() {
+                Z80Action::M1(pins) => pins.transaction_id,
+                other => panic!("expected ED subopcode M1, got {other:?}"),
+            };
+            assert_eq!(subopcode_id, prefix_id + 1);
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+            cpu.complete_m1_tstate(wait(subopcode_id, 0, WaitBoundary::T2Falling, false))
+                .unwrap();
+            cpu.complete_m1_tstate(opcode(subopcode_id, subopcode)).unwrap();
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+            elapsed_tstates += 4;
+    
+            let low_id = match cpu.next_action().unwrap() {
+                Z80Action::MemoryRead(pins) => {
+                    assert_eq!(pins.address, 0xCFFE);
+                    pins.transaction_id
+                }
+                other => panic!("expected RETI low stack read, got {other:?}"),
+            };
+            let low_snapshot = cpu.snapshot();
+            assert_eq!(Z80::restore(low_snapshot).unwrap().snapshot(), low_snapshot);
+            cpu = Z80::restore(low_snapshot).unwrap();
+            complete_memory_read_cycle(&mut cpu, low_id, 0x03);
+            elapsed_tstates += 3;
+            assert_eq!(cpu.registers().sp, 0xCFFF);
+    
+            let high_id = match cpu.next_action().unwrap() {
+                Z80Action::MemoryRead(pins) => {
+                    assert_eq!(pins.address, 0xCFFF);
+                    pins.transaction_id
+                }
+                other => panic!("expected RETI high stack read, got {other:?}"),
+            };
+            let high_snapshot = cpu.snapshot();
+            assert_eq!(
+                Z80::restore(high_snapshot).unwrap().snapshot(),
+                high_snapshot
+            );
+            cpu = Z80::restore(high_snapshot).unwrap();
+            complete_memory_read_cycle(&mut cpu, high_id, 0x40);
+            elapsed_tstates += 3;
+    
+            assert_eq!(elapsed_tstates, 14);
+            assert_eq!(cpu.registers().pc, 0x4003);
+            assert_eq!(cpu.registers().sp, 0xD000);
+            assert_eq!(cpu.registers().r, 0x82);
+            assert_eq!(cpu.registers().a, 0x5A);
+            assert_eq!(cpu.registers().bc, 0x2345);
+            assert_eq!(cpu.registers().de, 0x6789);
+            assert_eq!(cpu.registers().hl, 0xABCD);
+            assert_eq!(cpu.architectural_state().f, initial_flags);
+            assert_eq!(cpu.architectural_state().iff1, iff2);
+            assert_eq!(cpu.architectural_state().iff2, iff2);
+            let boundary = cpu.snapshot();
+            assert_eq!(
+                boundary.execution,
+                Z80ExecutionSnapshot::PrefixedInstructionBoundary {
+                    prefix: M1Prefix::Ed,
+                    opcode: subopcode,
+                }
+            );
+            assert_eq!(Z80::restore(boundary).unwrap().snapshot(), boundary);
+            assert_eq!(
+                cpu.next_action(),
+                Ok(Z80Action::InstructionBoundary { opcode: subopcode })
+            );
+            assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(subopcode));
+          }
     }
 }
 
@@ -8436,9 +8436,7 @@ fn run_ed_load_special_register(
     assert_eq!(cpu.registers().i, expected_i);
     assert_eq!(cpu.registers().r, expected_r);
     let expected_flags = if let Some(value) = loaded_special {
-        (flags & 0x01)
-            | (value & 0xA8)
-            | if value == 0 { 0x40 } else { 0 }
+        (flags & 0x01) | (value & 0xA8) | if value == 0 { 0x40 } else { 0 }
     } else {
         flags
     };
@@ -8486,7 +8484,11 @@ fn ed_ld_a_i_and_ld_a_r_set_sign_zero_xy_and_pv_from_iff2() {
             let registers = Z80Registers {
                 pc: 0x4000,
                 a: 0xA5,
-                i: if opcode_byte == 0x57 { special_value } else { 0x3C },
+                i: if opcode_byte == 0x57 {
+                    special_value
+                } else {
+                    0x3C
+                },
                 r: if opcode_byte == 0x5F { 0xFE } else { 0x80 },
                 ..Z80Registers::default()
             };
@@ -8495,9 +8497,17 @@ fn ed_ld_a_i_and_ld_a_r_set_sign_zero_xy_and_pv_from_iff2() {
             state.iff2 = iff2;
             let mut cpu = Z80::new_with_architectural_state(registers, state);
             complete_ed_pair_prefix(&mut cpu, opcode_byte, true);
-            let value = if opcode_byte == 0x57 { special_value } else { 0x80 };
-            assert_eq!(cpu.registers().r, if opcode_byte == 0x57 { 0x82 } else { 0x80 });
-            cpu.complete_internal_tstate(Z80TStateInput::default()).unwrap();
+            let value = if opcode_byte == 0x57 {
+                special_value
+            } else {
+                0x80
+            };
+            assert_eq!(
+                cpu.registers().r,
+                if opcode_byte == 0x57 { 0x82 } else { 0x80 }
+            );
+            cpu.complete_internal_tstate(Z80TStateInput::default())
+                .unwrap();
             assert_eq!(cpu.registers().a, value);
             let expected = (0x29 & 0x01)
                 | (value & 0xA8)
@@ -8543,7 +8553,11 @@ fn ed_load_special_register_family_extends_only_the_two_existing_m1_waits() {
         );
         assert_eq!(
             cpu.registers().r,
-            if opcode_byte == 0x4F { 0xA5 } else { refreshed_r }
+            if opcode_byte == 0x4F {
+                0xA5
+            } else {
+                refreshed_r
+            }
         );
         assert_eq!(
             cpu.registers().a,
@@ -8556,7 +8570,8 @@ fn ed_load_special_register_family_extends_only_the_two_existing_m1_waits() {
         assert_eq!(
             cpu.architectural_state().f,
             if matches!(opcode_byte, 0x57 | 0x5F) {
-                (0xD3 & 0x01) | (cpu.registers().a & 0xA8)
+                (0xD3 & 0x01)
+                    | (cpu.registers().a & 0xA8)
                     | if cpu.registers().a == 0 { 0x40 } else { 0 }
             } else {
                 0xD3
