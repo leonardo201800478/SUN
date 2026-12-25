@@ -22,6 +22,8 @@ use sun_sms_runtime::{
 };
 use sun_z80_core::Z80Action;
 
+const SOFTWARE_MODELED_FRAME_CAPTURE_CAPACITY: usize = 4096;
+
 /// PCM queue write result. All values are mono PCM frames, never PSG samples.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct PcmWriteReport {
@@ -227,7 +229,7 @@ where
             digital_scratch: vec![silent.output; config.capture_capacity],
             pcm_scratch: vec![0.0; config.pcm_capacity],
             pending_samples: 0,
-            frame_capture: Vec::with_capacity(4096),
+            frame_capture: Vec::new(),
             frame_audio_offset: 0,
             pending_frame: None,
             frame_capture_counted: false,
@@ -337,6 +339,12 @@ where
             return Err(SmsAudioSessionFrameError::Audio(
                 SmsAudioSessionError::Stopped,
             ));
+        }
+
+        if self.frame_capture.capacity() < SOFTWARE_MODELED_FRAME_CAPTURE_CAPACITY {
+            self.frame_capture.reserve_exact(
+                SOFTWARE_MODELED_FRAME_CAPTURE_CAPACITY - self.frame_capture.len(),
+            );
         }
 
         if self.pending_frame.is_some() {
