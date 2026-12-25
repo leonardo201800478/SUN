@@ -927,9 +927,9 @@ fn ed_nibble_rotate_phase(remaining_tstates: u8) -> Option<InternalTStatePhase> 
     }
 }
 
-/// Compute the V1-observed block-transfer register, flag, repeat and WZ result.
-/// ZiLOG remains authoritative for documented transfer semantics and nominal timing.
-fn ed_block_transfer_result(
+/// Inputs captured at ED block-transfer admission and memory-read completion.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct EdBlockTransferOperands {
     opcode: u8,
     instruction_address: u16,
     original_hl: u16,
@@ -939,18 +939,24 @@ fn ed_block_transfer_result(
     value: u8,
     previous_flags: u8,
     previous_wz: Option<u16>,
+}
+
+/// Compute the V1-observed block-transfer register, flag, repeat and WZ result.
+/// ZiLOG remains authoritative for documented transfer semantics and nominal timing.
+fn ed_block_transfer_result(
+    operands: EdBlockTransferOperands,
 ) -> Option<(u16, u16, u16, u8, bool, Option<u16>)> {
-    let direction = match opcode {
+    let direction = match operands.opcode {
         0xA0 | 0xB0 => 1_i16,
         0xA8 | 0xB8 => -1_i16,
         _ => return None,
     };
-    let next_hl = original_hl.wrapping_add_signed(direction);
-    let next_de = original_de.wrapping_add_signed(direction);
-    let next_bc = original_bc.wrapping_sub(1);
-    let repeat = matches!(opcode, 0xB0 | 0xB8) && next_bc != 0;
-    let sum = accumulator.wrapping_add(value);
-    let mut flags = previous_flags & 0xC1;
+    let next_hl = operands.original_hl.wrapping_add_signed(direction);
+    let next_de = operands.original_de.wrapping_add_signed(direction);
+    let next_bc = operands.original_bc.wrapping_sub(1);
+    let repeat = matches!(operands.opcode, 0xB0 | 0xB8) && next_bc != 0;
+    let sum = operands.accumulator.wrapping_add(operands.value);
+    let mut flags = operands.previous_flags & 0xC1;
     if next_bc != 0 {
         flags |= 0x04;
     }
@@ -959,11 +965,11 @@ fn ed_block_transfer_result(
     flags |= (sum & 0x02) << 4;
     let result_wz = if repeat {
         // OBSERVATION: V1 rewinds PC and exposes PC+1 through WZ on repeat.
-        let repeated_pc = instruction_address;
+        let repeated_pc = operands.instruction_address;
         flags = (flags & !0x28) | (((repeated_pc >> 8) as u8) & 0x28);
         Some(repeated_pc.wrapping_add(1))
     } else {
-        previous_wz
+        operands.previous_wz
     };
     Some((next_hl, next_de, next_bc, flags, repeat, result_wz))
 }
@@ -990,17 +996,17 @@ fn ed_block_transfer_internal_state_valid(
     architectural_state: Z80ArchitecturalState,
     next_transaction_id: u64,
 ) -> bool {
-    let expected = ed_block_transfer_result(
-        state.opcode,
-        state.instruction_address,
-        state.original_hl,
-        state.original_de,
-        state.original_bc,
-        state.original_a,
-        state.sampled_value,
-        state.previous_flags,
-        state.previous_wz,
-    );
+    let expected = ed_block_transfer_result(EdBlockTransferOperands {
+        opcode: state.opcode,
+        instruction_address: state.instruction_address,
+        original_hl: state.original_hl,
+        original_de: state.original_de,
+        original_bc: state.original_bc,
+        accumulator: state.original_a,
+        value: state.sampled_value,
+        previous_flags: state.previous_flags,
+        previous_wz: state.previous_wz,
+    });
     if expected
         != Some((
             state.next_hl,
@@ -5368,17 +5374,17 @@ impl Z80 {
                         refresh_after_m1,
                     } => {
                         let Some((next_hl, next_de, next_bc, result_flags, repeat, result_wz)) =
-                            ed_block_transfer_result(
+                            ed_block_transfer_result(EdBlockTransferOperands {
                                 opcode,
                                 instruction_address,
                                 original_hl,
                                 original_de,
                                 original_bc,
-                                original_a,
-                                sampled_value,
+                                accumulator: original_a,
+                                value: sampled_value,
                                 previous_flags,
                                 previous_wz,
-                            )
+                            })
                         else {
                             return Err(Z80Error::InvalidSnapshot);
                         };
@@ -7362,17 +7368,17 @@ impl Z80 {
                         second_m1_transaction_id,
                         refresh_after_m1,
                     } => {
-                        ed_block_transfer_result(
+                        ed_block_transfer_result(EdBlockTransferOperands {
                             opcode,
                             instruction_address,
                             original_hl,
                             original_de,
                             original_bc,
-                            original_a,
-                            sampled_value,
+                            accumulator: original_a,
+                            value: sampled_value,
                             previous_flags,
                             previous_wz,
-                        )
+                        })
                         .is_some()
                             && state.data == sampled_value
                             && snapshot.registers.pc == instruction_address.wrapping_add(2)
