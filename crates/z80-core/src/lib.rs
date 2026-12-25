@@ -1029,7 +1029,9 @@ fn ed_block_compare_result(
         flags = (flags & !0x28) | (((operands.instruction_address >> 8) as u8) & 0x28);
         Some(operands.instruction_address.wrapping_add(1))
     } else {
-        operands.previous_wz.map(|wz| wz.wrapping_add_signed(direction))
+        operands
+            .previous_wz
+            .map(|wz| wz.wrapping_add_signed(direction))
     };
     Some((next_hl, next_bc, flags, repeat, result_wz))
 }
@@ -4306,8 +4308,8 @@ impl Z80 {
                         else {
                             return Err(Z80Error::InvalidSnapshot);
                         };
-                        self.execution = Execution::EdBlockCompareInternal(
-                            EdBlockCompareInternalState {
+                        self.execution =
+                            Execution::EdBlockCompareInternal(EdBlockCompareInternalState {
                                 transaction_id: second_m1_transaction_id,
                                 instruction_address,
                                 opcode,
@@ -4326,8 +4328,7 @@ impl Z80 {
                                 refresh_after_m1,
                                 stage: EdBlockCompareInternalStage::CompareTail,
                                 remaining_tstates: 5,
-                            },
-                        );
+                            });
                     }
                     MemoryReadPurpose::EdBlockTransfer {
                         instruction_address,
