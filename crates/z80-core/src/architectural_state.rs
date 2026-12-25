@@ -25,7 +25,7 @@
 /// Version 17 added prefix-aware resumable RETN stack-read snapshots.
 /// Version 16 added resumable LD SP,HL internal-T-state snapshots.
 /// Version 15 added prefix provenance to completed ED/CB boundaries.
-/// Versions 1 through 31 are rejected; no migration is defined.
+/// Versions 1 through 32 are rejected; no migration is defined.
 pub const Z80_SNAPSHOT_VERSION: u16 = 33;
 
 /// The three documented Z80 interrupt modes.
