@@ -1044,9 +1044,9 @@ fn ed_block_io_repeat_phase(remaining_tstates: u8) -> Option<InternalTStatePhase
 }
 
 fn ed_block_io_context_valid(context: EdBlockIoContext, next_transaction_id: u64) -> bool {
-    let Some(direction) = ed_block_io_direction(context.opcode) else {
+    if ed_block_io_direction(context.opcode).is_none() {
         return false;
-    };
+    }
     let input = ed_block_io_is_input(context.opcode);
     let next_b = ((context.original_bc >> 8) as u8).wrapping_sub(1);
     let expected_port = if input {
@@ -1055,8 +1055,6 @@ fn ed_block_io_context_valid(context: EdBlockIoContext, next_transaction_id: u64
         (u16::from(next_b) << 8) | (context.original_bc & 0x00FF)
     };
     context.port_address == expected_port
-        && context.second_m1_transaction_id.checked_add(1).is_some()
-        && context.second_m1_transaction_id.checked_add(2).is_some()
         && context.second_m1_transaction_id.checked_add(3) == Some(next_transaction_id)
 }
 
@@ -3458,7 +3456,7 @@ impl Z80 {
                         });
                         return Ok(());
                     }
-                    if let Some(_) = ed_block_io_direction(opcode) {
+                    if ed_block_io_direction(opcode).is_some() {
                         let instruction_address = m1.address.wrapping_sub(1);
                         let original_hl = self.registers.hl;
                         let original_bc = self.registers.bc;
@@ -9318,7 +9316,8 @@ impl Z80 {
                 || ed_load_special_register_target(opcode).is_some()
                 || matches!(
                     opcode,
-                    0x67 | 0x6F | 0xA0 | 0xA1 | 0xA8 | 0xA9 | 0xB0 | 0xB1 | 0xB8 | 0xB9
+                    0x67 | 0x6F | 0xA0 | 0xA1 | 0xA2 | 0xA3 | 0xA8 | 0xA9 | 0xAA | 0xAB
+                        | 0xB0 | 0xB1 | 0xB2 | 0xB3 | 0xB8 | 0xB9 | 0xBA | 0xBB
                 )
                 || (opcode & 0xC7 == 0x45
                     && snapshot.architectural_state.iff1 == snapshot.architectural_state.iff2)
