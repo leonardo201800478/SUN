@@ -1700,8 +1700,9 @@ impl SmsRuntime {
     /// every CPU/PSG advance to the same CHRONOS line boundaries.
     ///
     /// The caller-owned capture buffer is bounded scratch storage; collected
-    /// samples are retained across resumable stops. The caller must discard
-    /// them if this method returns an error. No DSP or host output occurs here.
+    /// samples are retained across resumable stops and errors. They must not be
+    /// sent to DSP/host output unless this method returns FrameComplete. No DSP
+    /// or host output occurs here.
     pub fn run_software_modeled_frame_with_psg_capture<F>(
         &mut self,
         latched_vertical_scroll: u8,
