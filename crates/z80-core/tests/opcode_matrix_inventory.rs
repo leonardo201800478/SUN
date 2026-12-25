@@ -114,7 +114,7 @@ fn opcode_matrix_covers_all_seven_spaces_with_traceable_rows() {
     }
 
     assert_eq!(implemented.get("CB"), Some(&256));
-    assert_eq!(implemented.get("ED"), Some(&38));
+    assert_eq!(implemented.get("ED"), Some(&50));
     assert_eq!(implemented.get("DD").copied().unwrap_or(0), 0);
     assert_eq!(implemented.get("FD").copied().unwrap_or(0), 0);
     assert_eq!(implemented.get("DDCB").copied().unwrap_or(0), 0);
@@ -222,6 +222,32 @@ fn opcode_matrix_records_documented_and_observed_edge_cases() {
     assert_eq!(ld_r_a[7], "2");
     assert_eq!(ld_r_a[11], "implemented");
     assert_eq!(ld_r_a[15], "PASS");
+
+    let neg_alias = matrix_row("ED", "0x4C");
+    assert_eq!(neg_alias[2], "NEG");
+    assert_eq!(neg_alias[6], "8");
+    assert_eq!(neg_alias[7], "2");
+    assert_eq!(neg_alias[10], "OBSERVATION");
+    assert_eq!(neg_alias[11], "implemented");
+    assert_eq!(neg_alias[15], "PASS");
+
+    let im0_alias = matrix_row("ED", "0x6E");
+    assert_eq!(im0_alias[2], "IM 0");
+    assert_eq!(im0_alias[6], "8");
+    assert_eq!(im0_alias[7], "2");
+    assert_eq!(im0_alias[10], "OBSERVATION");
+    assert_eq!(im0_alias[11], "implemented");
+    assert_eq!(im0_alias[15], "PASS");
+
+    let im1_alias = matrix_row("ED", "0x76");
+    assert_eq!(im1_alias[2], "IM 1");
+    assert_eq!(im1_alias[11], "implemented");
+    assert_eq!(im1_alias[15], "PASS");
+
+    let im2_alias = matrix_row("ED", "0x7E");
+    assert_eq!(im2_alias[2], "IM 2");
+    assert_eq!(im2_alias[11], "implemented");
+    assert_eq!(im2_alias[15], "PASS");
 
     let in_c = matrix_row("ED", "0x70");
     assert_eq!(in_c[2], "IN (C)");
