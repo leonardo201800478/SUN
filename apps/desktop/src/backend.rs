@@ -74,6 +74,7 @@ enum WorkerCommand {
     Pause,
     Resume,
     Reset,
+    StepFrame,
     Stop,
     SetVolume(f32),
     SetMuted(bool),
@@ -128,6 +129,10 @@ impl SmsDesktopWorker {
 
     pub fn reset(&self) {
         let _ = self.commands.send(WorkerCommand::Reset);
+    }
+
+    pub fn step_frame(&self) {
+        let _ = self.commands.send(WorkerCommand::StepFrame);
     }
 
     pub fn set_master_volume(&self, volume: f32) {
@@ -193,6 +198,7 @@ fn run_sms_worker(
     );
 
     let mut paused = false;
+    let mut single_step = false;
     let mut produced_frames = 0_u64;
     let mut dropped_frames = 0_u64;
     loop {
@@ -200,6 +206,10 @@ fn run_sms_worker(
             match commands.recv() {
                 Ok(WorkerCommand::Pause) => {}
                 Ok(WorkerCommand::Resume) => paused = false,
+                Ok(WorkerCommand::StepFrame) => {
+                    single_step = true;
+                    paused = false;
+                }
                 Ok(WorkerCommand::Reset) => {
                     match reset_session(&mut session, &media_path, sprite_limit_mode) {
                         Ok(()) => {
@@ -232,6 +242,10 @@ fn run_sms_worker(
                 continue;
             }
             Ok(WorkerCommand::Resume) => continue,
+            Ok(WorkerCommand::StepFrame) => {
+                single_step = true;
+                continue;
+            }
             Ok(WorkerCommand::Reset) => {
                 match reset_session(&mut session, &media_path, sprite_limit_mode) {
                     Ok(()) => {
@@ -300,6 +314,11 @@ fn run_sms_worker(
                 paused = true;
                 let _ = statuses.send(format!("Erro na sessão SMS1: {error}"));
             }
+        }
+        if single_step {
+            single_step = false;
+            paused = true;
+            let _ = statuses.send("Quadro único concluído; sessão pausada.".to_owned());
         }
     }
 }
