@@ -1,9 +1,10 @@
 # SMS-MEM-002 — Sega mapper write admission matrix
 
-**Status:** OPEN / BLOCKED — no integrated mapper write is admitted.
-**Baseline:** `main` `f0301eb7cb138b1c34c94b5037c1d7b541577e0a`.
-**Scope:** Sega mapper register writes `FFFC–FFFF`, ROM bank selection, SRAM/RAM mapping, provenance, commit effects and replay.
-**Disposition:** evidence and admission matrix only. No runtime behavior, mapper registry, ROM/BIOS, or gate change.
+**Status:** OWNER SCOPE ACCEPTED; PR2 implementation and validation in progress.
+**Historical baseline:** `main` `f0301eb7cb138b1c34c94b5037c1d7b541577e0a`.
+**Current integration base:** post-PR1 `main` `24d40abccb5472dfc7f22bcf2afba5e3baf97f46`.
+**Scope:** Sega mapper register writes `FFFC–FFFF`, canonical VDP I/O, ROM bank selection, SRAM/RAM mapping, provenance, commit effects and replay.
+**Disposition:** the exact software compatibility slice is implemented on PR #2087 but remains unmerged until all exact-SHA gates pass. Physical identity and out-of-scope operations remain fail-closed. No ROM/BIOS is included.
 
 > This document distinguishes a component model from an integrated machine capability. The fact that `SmsMemory` can apply a mapper write does not authorize `SmsMachine` to advance a Z80 write to that address.
 
@@ -15,7 +16,7 @@
 4. **OBSERVATION — public technical sources:** Sega mapper revisions differ in bank width and optional RAM/ROM-write features. The SMS Power chip inventory is explicitly work-in-progress; forum experiments contain unresolved bit interpretations.
 5. **UNKNOWN/BLOCKED:** cartridge mapper identity/provenance, per-chip bank masks, FFFC control semantics outside the currently modeled bank shift, SRAM, ROM write-protect, mapper-specific receipt/replay/reversibility, and admission into `SmsMachine`.
 
-**Immediate decision:** preserve `BlockUnresolved`. Do not alter `SmsMachine` or populate a mapper-write registry until the owner accepts the required contract decisions in §9.
+**Immediate decision:** Option C and the exact software slice in §6/§9 are owner-authorized. PR #2087 implements that slice; until it merges, `main` retains the pre-PR2 fail-closed behavior. Every operation outside the exact contract remains `BlockUnresolved`.
 
 ## 2. FACT — current code boundary
 
@@ -52,24 +53,22 @@ The RAM mirror makes the last value written to a mapper register readable throug
 
 This is a synchronous component API result, not a bus-ledger receipt, an exactly-once proof, or a reversible effect contract.
 
-### 2.4 Integrated machine preflight
+### 2.4 Integrated machine preflight — historical pre-PR2 baseline
 
-`SmsMachine::step_tstate_internal` checks a `MemoryWrite` before requesting/committing its grant:
+At the recorded baseline SHA, `SmsMachine::step_tstate_internal` checked a `MemoryWrite` before requesting/committing its grant:
 
 - the system-RAM write path must be enabled;
 - address must be within `C000–FFFB`;
 - system RAM must be enabled;
 - the existing T3 write requires the declared commit boundary.
 
-Addresses `FFFC–FFFF` exceed `SYSTEM_RAM_MIRROR_END = FFFB` and return `BlockUnresolved(MemoryWriteTargetUnresolved)` before time advances. Test `mapper_register_write_is_blocked_before_time_advance` exercises `FFFC`; the range predicate covers all four addresses.
+At that baseline, addresses `FFFC–FFFF` exceeded `SYSTEM_RAM_MIRROR_END = FFFB` and returned `BlockUnresolved(MemoryWriteTargetUnresolved)` before time advanced. PR #2087 replaces this guard only for the exact authorized Standard mapper cases in §6; unsupported mapper models/controls still block before the grant.
 
 The existing `MemoryWriteWrDeassert` / `commit_write_infallible` receipt path applies to the admitted system-RAM effect. It is not automatically a mapper-write contract.
 
-### 2.5 Component integration test is not machine admission
+### 2.5 Component integration test versus PR2 machine admission
 
-`crates/sms-memory/tests/z80_memory_integration.rs::z80_commits_mapper_register_write_at_wr_deassertion` runs a bridge/adapter + `SmsMemory` fixture and verifies a bank-register effect and RAM mirror.
-
-It does **not** call the integrated `SmsMachine` path and does not override the machine's explicit `BlockUnresolved` guard. Keep these two claims separate.
+`crates/sms-memory/tests/z80_memory_integration.rs::z80_commits_mapper_register_write_at_wr_deassertion` remains a component/bridge fixture; it is not the integrated machine admission test. PR #2087 adds discriminating `SmsMachine` execution tests for the selected Standard mapper, bank-latch update, one bus receipt, and fail-closed `FFFC` nonzero control writes. Keep component and machine claims separate.
 
 ## 3. OBSERVATION — mapper register and chip behavior
 
@@ -118,20 +117,18 @@ These are **OBSERVATION** entries from community documentation. Do not generaliz
 
 | Requirement | Current state | Disposition |
 |---|---|---|
-| Preflight before grant | Integrated machine rejects `FFFC–FFFF` before time advance | PASS for fail-closed behavior |
-| Mapper write commit in component | `SmsMemory::write` mutates mapper and optionally RAM mirror synchronously | Component only |
-| Machine-level mapper commit receipt | No admitted path; machine blocks before commit | MISSING |
-| Exactly-once terminal retry | Existing ledger receipt path is used for enabled system RAM; no mapper effect is committed by `SmsMachine` | NOT ESTABLISHED for mapper |
-| Mapper + RAM mirror atomicity | One component call updates both sequentially; no accepted transaction-level mapper receipt/atomicity contract | UNKNOWN |
-| Snapshot/replay | No mapper-specific snapshot/restore contract is exposed by the current `SmsMemory` API | UNKNOWN |
-| Reversibility | Existing RAM effect records `EffectReversibility::Unknown`; no mapper-specific disposition | UNKNOWN |
-| Failure after partial side effect | No accepted mapper effect/rollback protocol in the integrated machine | UNKNOWN |
+| Preflight before grant | Pre-PR2 main blocked all `FFFC–FFFF`; PR #2087 admits only the exact selected Standard mapper cases | CI pending |
+| Mapper write commit in component | `SmsMemory` has a single-use authorization and a typed commit receipt | Implemented on PR #2087 |
+| Machine-level mapper commit receipt | `SmsMachine` routes the selected mapper effect through `commit_write` and stores the typed receipt | Implemented on PR #2087 |
+| Exactly-once terminal retry | Single-use mapper generation token plus bus-adapter commit ledger; duplicate/stale token is rejected | Targeted tests pending |
+| Mapper + RAM mirror atomicity | One `SmsMemory` operation applies mapper latch and optional mirror byte under one bus effect ID | Implemented on PR #2087 |
+| Snapshot/replay | No mapper-specific snapshot/restore contract is exposed | UNKNOWN |
+| Reversibility | Mapper effect is not yet included in a versioned reversible snapshot contract | UNKNOWN |
+| Failure after partial side effect | Ambiguous bridge commit faults the bridge; automatic replay is not attempted | Implemented on PR #2087; rollback remains UNKNOWN |
 
 The name `MemoryWriteWrDeassert` is an existing software transaction boundary for system RAM. It is not a physical /WR edge or a universal permission to commit a different device effect.
 
-Before mapper admission, the contract must define:
-- whether the mapper state change and RAM-mirror byte are one atomic effect with one receipt;
-- deterministic effect identity and exact retry/conflict semantics;
+The owner-approved contract in §6 resolves the exact write/effect boundary and retry policy. Remaining UNKNOWNs include snapshot/replay serialization, reversal, physical /WR edges and out-of-scope mapper features.
 - behavior if the component mutates but receipt publication fails;
 - snapshot/replay identity and whether the mapper state is included;
 - reversibility classification, without replacing `Unknown` by assumption.
@@ -160,6 +157,7 @@ Under ADR-0012 and the owner authorization in the project decision record, Optio
 The admitted mapper slice is deliberately narrow:
 
 - explicit caller-selected Sega mapper model, `SegaMapperRevision::Standard` only;
+- expansion and BIOS slots disabled, card slot disabled, cartridge slot selected;
 - explicit initial banks/control; active control must be zero;
 - `FFFC` accepts only value zero; all nonzero control values remain blocked;
 - `FFFD–FFFF` update the three Standard-model bank latches;
@@ -219,6 +217,7 @@ The owner decision of 2026-12-24, recorded in ADR-0012, accepts Option C and aut
 |---|---|---|
 | Mapper identity authority | C: separate software compatibility profile from optional physical identity | Nine physical identity fields remain unchanged and UNKNOWN where unevidenced |
 | Mapper profile fields | Explicit `SegaMapperRevision::Standard`, slots 0–2, three bank latches; no shift/SRAM/external-RAM capability in this slice | No chip/part number or board revision claim |
+| Slot selection | Expansion/BIOS/card slots disabled and cartridge slot selected | Software memory-control precondition, not a physical decode claim |
 | Initial state | Caller-supplied deterministic banks and control; current control must be zero for admitted writes | Not a hardware reset claim |
 | First write scope | `FFFC–FFFF` under the Standard software model | Only FFFC=0 and FFFD–FFFF bank-latch writes admitted |
 | FFFC | Admit only value zero; nonzero values block | D7/D6/D5/D4/D3/D2 and optional shift behavior remain UNKNOWN/unsupported |
