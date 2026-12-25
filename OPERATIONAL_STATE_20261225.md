@@ -20,7 +20,7 @@ O responsável autorizou em 25/12/2026 a retomada do port comportamental V1 → 
 - Base: main em f1404236d3e5b8ddd042b0ad568d7c3cf984c4cb.
 - Implementa ED 67 RRD e ED 6F RLD em sequência nominal de 18T: dois M1, memória read, quatro T-states internos T12–T15, memória write.
 - Flags documentadas: S/Z/PV de A resultante, H/N limpos, C preservado.
-- F3/F5 de A e WZ=HL+1 permanecem OBSERVATION específica da V1; Q/previous-Q não são alterados e continuam UNKNOWN.
+- F3/F5 de A, WZ=HL+1 e a transição Q=F / previous-Q=incoming-Q permanecem OBSERVATIONS específicas da V1; outras transições Q continuam UNKNOWN.
 - Snapshot CPU-local atualizado para schema v28; validação de continuations de read, internal tail e write, incluindo Q/previous-Q.
 - Testes adicionados: matriz exaustiva A × memória × Carry; WAIT em read e write; snapshot/restore a cada T-state; execução contínua versus snapshot/restore por T-state; endereços com wrap; rejeição de snapshots adulterados. Isso não substitui o teste de particionamento CHRONOS no nível da máquina.
 - Evidência e limites: docs/z80/Z80_ARCH_002_RRD_RLD_WZ_EVIDENCE.md.
