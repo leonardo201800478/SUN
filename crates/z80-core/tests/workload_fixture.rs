@@ -823,7 +823,11 @@ fn halt_repeats_m1_refresh_without_advancing_pc_and_roundtrips_snapshots() {
     assert_eq!(cpu.registers().pc, 0x8001);
     assert_eq!(cpu.registers().r, 2);
     assert!(cpu.architectural_state().halted);
-    assert_eq!(cpu.registers().a, 0x11, "byte 0x3E do M1 repetido deve ser ignorado");
+    assert_eq!(
+        cpu.registers().a,
+        0x11,
+        "byte 0x3E do M1 repetido deve ser ignorado"
+    );
     assert_eq!(bus.executed.last(), Some(&(0x8001, 0x00)));
 
     let third_m1_start = bus.tstates;
