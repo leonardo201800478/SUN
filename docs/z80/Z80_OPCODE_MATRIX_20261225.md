@@ -1,6 +1,6 @@
 # Z80 opcode matrix — Z80-01
 
-**Baseline:** `main` at `6751649c03c569e94b3474842abf6d97dda38400` (PR #2098 merged).
+**Baseline:** `main` at `739807e365c9ea4990c2f31f266e869b15e5d483` (PR #2102 merged).
 **Scope:** 7 opcode spaces × 256 encodings = 1,792 rows, plus explicit prefix-chain cases.
 **Purpose:** executable traceability inventory for Z80-02 through Z80-09. This is not evidence of physical silicon behavior.
 
@@ -26,8 +26,8 @@
 
 | Space | Encodings | Current V2 implementation |
 |---|---:|---:|
-| BASE | 256 | 252 workload probes pass on this baseline; E3 is implemented, while HALT base decode and DD/ED/FD remain classified separately |
-| CB | 256 | 217 register encodings implemented; 39 memory/SLL encodings missing |
+| BASE | 256 | 253 workload probes pass; E3 and HALT base/M1-refresh are implemented, while DD/ED/FD remain classified separately |
+| CB | 256 | 217 register encodings implemented on baseline; candidate adds 7 SLL register encodings (224 total), leaving 32 `(HL)` forms missing |
 | ED | 256 | 21 encodings implemented; remaining documented, alias and undefined encodings classified per row |
 | DD | 256 | 0 implemented |
 | FD | 256 | 0 implemented |
@@ -38,8 +38,8 @@
 ## Ordered implementation slices
 
 1. Z80-01 — this inventory and traceability gate.
-2. Z80-02 — close BASE, including E3 and HALT's base decode (E3 merged in PR #2098; HALT repeated-M1 candidate in progress).
-3. Z80-03 — complete CB, including (HL) read/modify/write and SLL classified as undocumented compatibility behavior.
+2. Z80-02 — close BASE, including E3 and HALT base/M1-refresh (PR #2098 and PR #2102 merged).
+3. Z80-03 — complete CB, including (HL) read/modify/write; SLL register forms are in the current candidate, while SLL (HL) remains pending.
 4. Z80-04 — complete documented ED; keep aliases/undefined encodings explicitly classified.
 5. Z80-05 — DD/FD, IX/IY, repeated-prefix precedence, ignored-prefix fallbacks and H/L exceptions.
 6. Z80-06 — DDCB/FDCB displacement, memory operations and optional register copies.
