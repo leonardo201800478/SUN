@@ -1,10 +1,10 @@
-> **Checkpoint operacional confirmado — 25/12/2026:** `main` = `69f19f7d512eac39feed47886d39026ab0e3b13c4`. PR #2113 (ED RRD/RLD) está MERGED; CI pós-merge #16738 = SUCCESS no SHA exato. PR #2111 e #2112 também permanecem MERGED. Estado detalhado em [OPERATIONAL_STATE_20261225.md](OPERATIONAL_STATE_20261225.md).
+> **Checkpoint operacional confirmado — 25/12/2026:** `main` = `69f19f7d512eac39feed47886d39026ab0e3b13c4`. PR #2111, #2112 e #2113 estão MERGED; CI pós-merge de #2113 (#16738) = SUCCESS no SHA exato.
 >
-> **Port Z80 V1 → V2 autorizado pelo responsável:** ZiLOG é a autoridade arquitetural; V1 é oráculo comportamental. Não importar/copiar arquitetura V1 nem promover OBSERVATION/UNKNOWN a FACT.
+> **Port Z80 V1 → V2 autorizado:** ZiLOG é a autoridade arquitetural; V1 é oráculo comportamental. Não importar/copiar arquitetura V1 nem promover OBSERVATION/UNKNOWN a FACT.
 >
-> **Correção ativa — RRD/RLD Q:** branch `fix/z80-rrd-rld-q-state-20261225` preserva o comportamento V1 de Q/previous-Q para ED 67/6F, mantendo WZ=HL+1 e os limites de evidência. Snapshot CPU-local v28. Validação pendente para o HEAD da branch; E7 permanece OPEN e E8/ZEXDOC/ZEXALL BLOCKED.
+> **PR #2114 — correção Q/previous-Q de RRD/RLD:** draft aberto, HEAD `570cce49b72f3af6737f38252c3bcb7ba37cb022`. SUN V2 CI #16739 e R4 bus adversarial probes #521 = SUCCESS nesse SHA. Snapshot CPU-local v28. Evidência e estado em [OPERATIONAL_STATE_20261225.md](OPERATIONAL_STATE_20261225.md).
 >
-> **Próxima fatia após essa correção:** LDI/LDD (ED A0/A8), sem misturar ainda as formas repetitivas LDIR/LDDR nem as famílias de I/O.
+> **Próxima fatia após #2114:** LDI/LDD (ED A0/A8), sem misturar LDIR/LDDR ou as famílias compare/I/O. E7 permanece OPEN; E8/ZEXDOC/ZEXALL permanecem BLOCKED até E7 fechar.
 >
 > ---
 >
