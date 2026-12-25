@@ -8360,7 +8360,7 @@ fn complete_ed_special_prefix_with_waits(
     opcode_byte: u8,
     waits: [u8; 2],
     restore_each_tstate: bool,
-) {
+) -> u32 {
     let prefix_id = cpu.begin_instruction().unwrap();
     complete_ed_m1_with_wait(cpu, prefix_id, 0xED, waits[0], restore_each_tstate);
     complete_ed_m1_with_wait(
@@ -8370,6 +8370,7 @@ fn complete_ed_special_prefix_with_waits(
         waits[1],
         restore_each_tstate,
     );
+    8 + u32::from(waits[0]) + u32::from(waits[1])
 }
 
 fn run_ed_load_special_register(
@@ -8381,7 +8382,7 @@ fn run_ed_load_special_register(
     restore_each_tstate: bool,
 ) -> (Z80, u32) {
     let target = super::ed_load_special_register_target(opcode_byte).unwrap();
-    let mut registers = Z80Registers {
+    let registers = Z80Registers {
         pc: 0x4000,
         a: accumulator,
         i: initial_i,
@@ -8469,7 +8470,7 @@ fn ed_ld_i_a_and_ld_r_a_cover_all_accumulator_values_and_preserve_flags() {
 #[test]
 fn ed_ld_i_a_and_ld_r_a_extend_only_the_two_existing_m1_waits() {
     for opcode_byte in [0x47_u8, 0x4F] {
-        let mut registers = Z80Registers {
+        let registers = Z80Registers {
             pc: 0x4000,
             a: 0xA5,
             i: 0x3C,
@@ -8479,7 +8480,8 @@ fn ed_ld_i_a_and_ld_r_a_extend_only_the_two_existing_m1_waits() {
         let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
         architectural_state.f = 0xD3;
         let mut cpu = Z80::new_with_architectural_state(registers, architectural_state);
-        complete_ed_special_prefix_with_waits(&mut cpu, opcode_byte, [1, 1], true);
+        let mut elapsed_tstates =
+            complete_ed_special_prefix_with_waits(&mut cpu, opcode_byte, [1, 1], true);
         let refreshed_r = cpu.registers().r;
         assert_eq!(
             cpu.next_action().unwrap(),
@@ -8490,7 +8492,9 @@ fn ed_ld_i_a_and_ld_r_a_extend_only_the_two_existing_m1_waits() {
         );
         cpu.complete_internal_tstate(Z80TStateInput::default())
             .unwrap();
+        elapsed_tstates += 1;
         maybe_restore_ed_pair_cpu(&mut cpu, true);
+        assert_eq!(elapsed_tstates, 11);
         assert_eq!(cpu.registers().pc, 0x4002);
         assert_eq!(
             cpu.registers().i,
