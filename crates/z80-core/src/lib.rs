@@ -736,8 +736,7 @@ impl MemoryWritePurpose {
             Self::CallReturnHigh { opcode, .. } | Self::CallReturnLow { opcode, .. } => opcode,
             Self::RstReturnHigh { opcode, .. } | Self::RstReturnLow { opcode, .. } => opcode,
             Self::PushHigh { pair, .. } | Self::PushLow { pair, .. } => pair.push_opcode(),
-            Self::EdNibbleRotate { opcode, .. }
-            | Self::EdBlockTransfer { opcode, .. } => opcode,
+            Self::EdNibbleRotate { opcode, .. } | Self::EdBlockTransfer { opcode, .. } => opcode,
             Self::EdBlockIoInput { context, .. } => context.opcode,
             Self::CbMemory { subopcode, .. } => subopcode,
         }
@@ -3495,12 +3494,11 @@ impl Z80 {
                         self.architectural_state.q = Some(0);
                         self.registers.pc = next_pc;
                         self.registers.r = m1.refresh_after_m1;
-                        self.execution = Execution::EdBlockIoInitialInternal(
-                            EdBlockIoInitialInternalState {
+                        self.execution =
+                            Execution::EdBlockIoInitialInternal(EdBlockIoInitialInternalState {
                                 transaction_id: m1.transaction_id,
                                 context,
-                            },
-                        );
+                            });
                         return Ok(());
                     }
                     if matches!(opcode, 0xA1 | 0xA9 | 0xB1 | 0xB9) {
@@ -4610,10 +4608,9 @@ impl Z80 {
                 }
                 match read.purpose {
                     MemoryReadPurpose::EdBlockIoOutput(context) => {
-                        let expected_bc = (u16::from(
-                            ((context.original_bc >> 8) as u8).wrapping_sub(1),
-                        ) << 8)
-                            | (context.original_bc & 0x00FF);
+                        let expected_bc =
+                            (u16::from(((context.original_bc >> 8) as u8).wrapping_sub(1)) << 8)
+                                | (context.original_bc & 0x00FF);
                         if !ed_block_io_context_valid(context, self.next_transaction_id)
                             || ed_block_io_is_input(context.opcode)
                             || read.address != context.original_hl
@@ -6052,8 +6049,7 @@ impl Z80 {
                         || ed_block_io_is_input(context.opcode)
                         || write.port_address != context.port_address
                         || write.data != value
-                        || write.transaction_id
-                            != context.second_m1_transaction_id.wrapping_add(2)
+                        || write.transaction_id != context.second_m1_transaction_id.wrapping_add(2)
                         || self.registers.pc != context.instruction_address.wrapping_add(2)
                         || self.registers.hl != result.next_hl
                         || self.registers.bc != result.next_bc
@@ -6071,8 +6067,8 @@ impl Z80 {
                     self.architectural_state.wz = Some(result.wz);
                     if result.repeat {
                         self.registers.pc = context.instruction_address;
-                        self.execution = Execution::EdBlockIoRepeatInternal(
-                            EdBlockIoRepeatInternalState {
+                        self.execution =
+                            Execution::EdBlockIoRepeatInternal(EdBlockIoRepeatInternalState {
                                 transaction_id: context.second_m1_transaction_id,
                                 context,
                                 value,
@@ -6081,8 +6077,7 @@ impl Z80 {
                                 result_flags: result.flags,
                                 result_wz: result.wz,
                                 remaining_tstates: 5,
-                            },
-                        );
+                            });
                     } else {
                         self.execution = Execution::PrefixedInstructionBoundary {
                             prefix: M1Prefix::Ed,
@@ -6194,8 +6189,8 @@ impl Z80 {
                         self.architectural_state.wz = Some(result.wz);
                         if result.repeat {
                             self.registers.pc = context.instruction_address;
-                            self.execution = Execution::EdBlockIoRepeatInternal(
-                                EdBlockIoRepeatInternalState {
+                            self.execution =
+                                Execution::EdBlockIoRepeatInternal(EdBlockIoRepeatInternalState {
                                     transaction_id: context.second_m1_transaction_id,
                                     context,
                                     value,
@@ -6204,8 +6199,7 @@ impl Z80 {
                                     result_flags: result.flags,
                                     result_wz: result.wz,
                                     remaining_tstates: 5,
-                                },
-                            );
+                                });
                         } else {
                             self.execution = Execution::PrefixedInstructionBoundary {
                                 prefix: M1Prefix::Ed,
@@ -6809,9 +6803,8 @@ impl Z80 {
                 return Err(Z80Error::InvalidSnapshot);
             }
             let context = state.context;
-            self.registers.bc = (u16::from(
-                ((context.original_bc >> 8) as u8).wrapping_sub(1),
-            ) << 8)
+            self.registers.bc = (u16::from(((context.original_bc >> 8) as u8).wrapping_sub(1))
+                << 8)
                 | (context.original_bc & 0x00FF);
             if ed_block_io_is_input(context.opcode) {
                 self.execution = Execution::IoRead(IoReadState {
@@ -7959,8 +7952,7 @@ impl Z80 {
                             && !ed_block_io_is_input(context.opcode)
                             && state.address == context.original_hl
                             && state.phase != MemoryReadPhase::T4
-                            && snapshot.registers.pc
-                                == context.instruction_address.wrapping_add(2)
+                            && snapshot.registers.pc == context.instruction_address.wrapping_add(2)
                             && snapshot.registers.hl == context.original_hl
                             && snapshot.registers.bc == expected_bc
                             && snapshot.registers.a == context.original_a
@@ -8333,9 +8325,8 @@ impl Z80 {
                                 == context.instruction_address.wrapping_add(2)
                             && snapshot.registers.hl == context.original_hl
                             && snapshot.registers.bc
-                                == ((u16::from(
-                                    ((context.original_bc >> 8) as u8).wrapping_sub(1),
-                                ) << 8)
+                                == ((u16::from(((context.original_bc >> 8) as u8).wrapping_sub(1))
+                                    << 8)
                                     | (context.original_bc & 0x00FF))
                             && snapshot.registers.a == context.original_a
                             && snapshot.architectural_state.f == context.previous_flags
@@ -9321,8 +9312,23 @@ impl Z80 {
                 || ed_load_special_register_target(opcode).is_some()
                 || matches!(
                     opcode,
-                    0x67 | 0x6F | 0xA0 | 0xA1 | 0xA2 | 0xA3 | 0xA8 | 0xA9 | 0xAA | 0xAB
-                        | 0xB0 | 0xB1 | 0xB2 | 0xB3 | 0xB8 | 0xB9 | 0xBA | 0xBB
+                    0x67 | 0x6F
+                        | 0xA0
+                        | 0xA1
+                        | 0xA2
+                        | 0xA3
+                        | 0xA8
+                        | 0xA9
+                        | 0xAA
+                        | 0xAB
+                        | 0xB0
+                        | 0xB1
+                        | 0xB2
+                        | 0xB3
+                        | 0xB8
+                        | 0xB9
+                        | 0xBA
+                        | 0xBB
                 )
                 || (opcode & 0xC7 == 0x45
                     && snapshot.architectural_state.iff1 == snapshot.architectural_state.iff2)
