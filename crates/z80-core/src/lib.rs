@@ -3532,6 +3532,35 @@ impl Z80 {
                             return Ok(());
                         }
 
+                        if opcode == 0xE3 {
+                            let pair = match m1.prefix {
+                                M1Prefix::IndexIx => Z80StackRegisterPair::IX,
+                                M1Prefix::IndexIy => Z80StackRegisterPair::IY,
+                                M1Prefix::Base | M1Prefix::Ed | M1Prefix::Cb => {
+                                    return Err(Z80Error::InvalidSnapshot);
+                                }
+                            };
+                            let original_sp = self.registers.sp;
+                            self.registers.pc = next_pc;
+                            self.registers.r = m1.refresh_after_m1;
+                            self.execution = Execution::MemoryRead(MemoryReadState {
+                                transaction_id: m1.operand_transaction_id,
+                                address: original_sp,
+                                phase: MemoryReadPhase::T1,
+                                purpose: MemoryReadPurpose::ExSpHlLow {
+                                    instruction_address,
+                                    original_sp,
+                                    prefix: Some(m1.prefix),
+                                    pair,
+                                    original_hl: index_value,
+                                    previous_flags: self.architectural_state.f,
+                                    m1_transaction_id: m1.transaction_id,
+                                    refresh_after_m1: m1.refresh_after_m1,
+                                },
+                            });
+                            return Ok(());
+                        }
+
                         if matches!(opcode, 0x23 | 0x2B) {
                             let is_increment = opcode == 0x23;
                             let result = if is_increment {
@@ -5046,9 +5075,11 @@ impl Z80 {
                     } => {
                         if !stack_pair_prefix_matches(prefix, pair)
                             || read.address != original_sp.wrapping_add(1)
-                            || self.registers.pc != instruction_address.wrapping_add(1)
+                            || self.registers.pc
+                                != instruction_address.wrapping_add(if prefix.is_some() { 2 } else { 1 })
                             || self.registers.sp != original_sp
-                            || self.registers.hl != original_hl
+                            || read_stack_pair(&self.registers, &self.architectural_state, pair)
+                                != original_hl
                             || self.architectural_state.f != previous_flags
                             || self.registers.r != refresh_after_m1
                             || m1_transaction_id.checked_add(2) != Some(read.transaction_id)
@@ -8990,11 +9021,14 @@ impl Z80 {
                         m1_transaction_id,
                         refresh_after_m1,
                     } => {
-                        state.address == original_sp
+                        stack_pair_prefix_matches(prefix, pair)
+                            && state.address == original_sp
                             && state.phase != MemoryReadPhase::T4
-                            && snapshot.registers.pc == instruction_address.wrapping_add(1)
+                            && snapshot.registers.pc
+                                == instruction_address.wrapping_add(if prefix.is_some() { 2 } else { 1 })
                             && snapshot.registers.sp == original_sp
-                            && snapshot.registers.hl == original_hl
+                            && read_stack_pair(&snapshot.registers, &snapshot.architectural_state, pair)
+                                == original_hl
                             && snapshot.architectural_state.f == previous_flags
                             && snapshot.registers.r == refresh_after_m1
                             && m1_transaction_id.checked_add(1) == Some(state.transaction_id)
@@ -9012,11 +9046,14 @@ impl Z80 {
                         refresh_after_m1,
                         ..
                     } => {
-                        state.address == original_sp.wrapping_add(1)
+                        stack_pair_prefix_matches(prefix, pair)
+                            && state.address == original_sp.wrapping_add(1)
                             && state.phase != MemoryReadPhase::T4
-                            && snapshot.registers.pc == instruction_address.wrapping_add(1)
+                            && snapshot.registers.pc
+                                == instruction_address.wrapping_add(if prefix.is_some() { 2 } else { 1 })
                             && snapshot.registers.sp == original_sp
-                            && snapshot.registers.hl == original_hl
+                            && read_stack_pair(&snapshot.registers, &snapshot.architectural_state, pair)
+                                == original_hl
                             && snapshot.architectural_state.f == previous_flags
                             && snapshot.registers.r == refresh_after_m1
                             && m1_transaction_id.checked_add(2) == Some(state.transaction_id)
@@ -9034,11 +9071,14 @@ impl Z80 {
                         refresh_after_m1,
                         ..
                     } => {
-                        state.address == original_sp.wrapping_add(1)
+                        stack_pair_prefix_matches(prefix, pair)
+                            && state.address == original_sp.wrapping_add(1)
                             && state.phase == MemoryReadPhase::T4
-                            && snapshot.registers.pc == instruction_address.wrapping_add(1)
+                            && snapshot.registers.pc
+                                == instruction_address.wrapping_add(if prefix.is_some() { 2 } else { 1 })
                             && snapshot.registers.sp == original_sp
-                            && snapshot.registers.hl == original_hl
+                            && read_stack_pair(&snapshot.registers, &snapshot.architectural_state, pair)
+                                == original_hl
                             && snapshot.architectural_state.f == previous_flags
                             && snapshot.registers.r == refresh_after_m1
                             && m1_transaction_id.checked_add(2) == Some(state.transaction_id)
@@ -9392,10 +9432,13 @@ impl Z80 {
                         refresh_after_m1,
                         ..
                     } => {
-                        state.data == original_hl as u8
-                            && snapshot.registers.pc == instruction_address.wrapping_add(1)
+                        stack_pair_prefix_matches(prefix, pair)
+                            && state.data == original_hl as u8
+                            && snapshot.registers.pc
+                                == instruction_address.wrapping_add(if prefix.is_some() { 2 } else { 1 })
                             && snapshot.registers.sp == original_sp
-                            && snapshot.registers.hl == original_hl
+                            && read_stack_pair(&snapshot.registers, &snapshot.architectural_state, pair)
+                                == original_hl
                             && snapshot.architectural_state.f == previous_flags
                             && snapshot.registers.r == refresh_after_m1
                             && m1_transaction_id.checked_add(3) == Some(state.transaction_id)
@@ -9413,10 +9456,13 @@ impl Z80 {
                         refresh_after_m1,
                         ..
                     } => {
-                        state.data == (original_hl >> 8) as u8
-                            && snapshot.registers.pc == instruction_address.wrapping_add(1)
+                        stack_pair_prefix_matches(prefix, pair)
+                            && state.data == (original_hl >> 8) as u8
+                            && snapshot.registers.pc
+                                == instruction_address.wrapping_add(if prefix.is_some() { 2 } else { 1 })
                             && snapshot.registers.sp == original_sp
-                            && snapshot.registers.hl == original_hl
+                            && read_stack_pair(&snapshot.registers, &snapshot.architectural_state, pair)
+                                == original_hl
                             && snapshot.architectural_state.f == previous_flags
                             && snapshot.registers.r == refresh_after_m1
                             && m1_transaction_id.checked_add(4) == Some(state.transaction_id)
