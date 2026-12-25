@@ -11124,6 +11124,11 @@ fn dd_fd_jp_index_register_uses_last_prefix_and_preserves_instruction_boundary()
                 opcode: 0xE9
             } if prefix == selected_prefix
         ));
+        let boundary_snapshot = cpu.snapshot();
+        assert_eq!(
+            Z80::restore(boundary_snapshot).unwrap().snapshot(),
+            boundary_snapshot
+        );
         assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0xE9));
     }
 }
