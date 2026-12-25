@@ -235,11 +235,7 @@ fn cb_rotate_shift_flags(result: u8, carry_out: u8, previous_flags: u8) -> u8 {
     flags | (carry_out & 0x01)
 }
 
-fn cb_memory_result_and_flags(
-    subopcode: u8,
-    value: u8,
-    previous_flags: u8,
-) -> Option<(u8, u8)> {
+fn cb_memory_result_and_flags(subopcode: u8, value: u8, previous_flags: u8) -> Option<(u8, u8)> {
     match subopcode >> 6 {
         0 => {
             let operation = cb_rotate_shift_kind(subopcode)?;
@@ -2037,11 +2033,8 @@ impl Z80 {
                         let (result, carry_out) = apply_cb_rotate_shift(operation, value, carry_in);
                         self.registers.write_register8(register, result);
                         // S/Z/H/PV/N/C from result+carry; F3/F5 preserved verbatim (UNKNOWN policy).
-                        self.architectural_state.f = cb_rotate_shift_flags(
-                            result,
-                            carry_out,
-                            self.architectural_state.f,
-                        );
+                        self.architectural_state.f =
+                            cb_rotate_shift_flags(result, carry_out, self.architectural_state.f);
                         self.registers.pc = next_pc;
                         self.registers.r = m1.refresh_after_m1;
                         self.execution = Execution::PrefixedInstructionBoundary {
@@ -3024,20 +3017,16 @@ impl Z80 {
                         result,
                         flags,
                     } => {
-                        let (expected_result, expected_flags) = cb_memory_result_and_flags(
-                            subopcode,
-                            sampled_value,
-                            previous_flags,
-                        )
-                        .ok_or(Z80Error::InvalidSnapshot)?;
+                        let (expected_result, expected_flags) =
+                            cb_memory_result_and_flags(subopcode, sampled_value, previous_flags)
+                                .ok_or(Z80Error::InvalidSnapshot)?;
                         if read.address != original_hl
                             || self.registers.pc != instruction_address.wrapping_add(2)
                             || self.registers.hl != original_hl
                             || self.architectural_state.f != previous_flags
                             || self.registers.r != refresh_after_m1
                             || second_m1_transaction_id.checked_add(1) != Some(read.transaction_id)
-                            || second_m1_transaction_id.checked_add(2)
-                                != Some(write_transaction_id)
+                            || second_m1_transaction_id.checked_add(2) != Some(write_transaction_id)
                             || second_m1_transaction_id.checked_add(3)
                                 != Some(self.next_transaction_id)
                             || subopcode & 0x07 != 0x06
@@ -3275,8 +3264,7 @@ impl Z80 {
                             || self.architectural_state.f != previous_flags
                             || self.registers.r != refresh_after_m1
                             || second_m1_transaction_id.checked_add(1) != Some(read.transaction_id)
-                            || second_m1_transaction_id.checked_add(2)
-                                != Some(write_transaction_id)
+                            || second_m1_transaction_id.checked_add(2) != Some(write_transaction_id)
                             || second_m1_transaction_id.checked_add(3)
                                 != Some(self.next_transaction_id)
                             || subopcode & 0x07 != 0x06
@@ -3285,12 +3273,9 @@ impl Z80 {
                             return Err(Z80Error::InvalidSnapshot);
                         }
                         let sampled_value = sample.value() as u8;
-                        let (result, flags) = cb_memory_result_and_flags(
-                            subopcode,
-                            sampled_value,
-                            previous_flags,
-                        )
-                        .ok_or(Z80Error::InvalidSnapshot)?;
+                        let (result, flags) =
+                            cb_memory_result_and_flags(subopcode, sampled_value, previous_flags)
+                                .ok_or(Z80Error::InvalidSnapshot)?;
                         self.execution = Execution::MemoryRead(MemoryReadState {
                             transaction_id: read.transaction_id,
                             address: read.address,
@@ -4684,11 +4669,19 @@ impl Z80 {
                         self.execution = Execution::InstructionBoundary { opcode };
                     }
                     MemoryWritePurpose::CbMemory {
-                        instruction_address, subopcode, original_hl, previous_flags,
-                        second_m1_transaction_id, refresh_after_m1, sampled_value, result, flags,
+                        instruction_address,
+                        subopcode,
+                        original_hl,
+                        previous_flags,
+                        second_m1_transaction_id,
+                        refresh_after_m1,
+                        sampled_value,
+                        result,
+                        flags,
                     } => {
-                        let expected = cb_memory_result_and_flags(subopcode, sampled_value, previous_flags)
-                            .ok_or(Z80Error::InvalidSnapshot)?;
+                        let expected =
+                            cb_memory_result_and_flags(subopcode, sampled_value, previous_flags)
+                                .ok_or(Z80Error::InvalidSnapshot)?;
                         if write.address != original_hl
                             || write.data != result
                             || expected != (result, flags)
@@ -4697,12 +4690,16 @@ impl Z80 {
                             || self.architectural_state.f != flags
                             || self.registers.r != refresh_after_m1
                             || second_m1_transaction_id.checked_add(2) != Some(write.transaction_id)
-                            || second_m1_transaction_id.checked_add(3) != Some(self.next_transaction_id)
+                            || second_m1_transaction_id.checked_add(3)
+                                != Some(self.next_transaction_id)
                             || subopcode & 0x07 != 0x06
                             || subopcode & 0xC0 == 0x40
-                        { return Err(Z80Error::InvalidSnapshot); }
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
                         self.execution = Execution::PrefixedInstructionBoundary {
-                            prefix: M1Prefix::Cb, opcode: subopcode,
+                            prefix: M1Prefix::Cb,
+                            opcode: subopcode,
                         };
                     }
                     _ => {
@@ -5284,8 +5281,13 @@ impl Z80 {
                             && flags == expected_flags
                     }
                     MemoryReadPurpose::CbMemory {
-                        instruction_address, subopcode, original_hl, previous_flags,
-                        second_m1_transaction_id, refresh_after_m1, write_transaction_id,
+                        instruction_address,
+                        subopcode,
+                        original_hl,
+                        previous_flags,
+                        second_m1_transaction_id,
+                        refresh_after_m1,
+                        write_transaction_id,
                     } => {
                         state.address == original_hl
                             && state.phase != MemoryReadPhase::T4
@@ -5295,15 +5297,23 @@ impl Z80 {
                             && snapshot.registers.r == refresh_after_m1
                             && second_m1_transaction_id.checked_add(1) == Some(state.transaction_id)
                             && second_m1_transaction_id.checked_add(2) == Some(write_transaction_id)
-                            && second_m1_transaction_id.checked_add(3) == Some(snapshot.next_transaction_id)
+                            && second_m1_transaction_id.checked_add(3)
+                                == Some(snapshot.next_transaction_id)
                             && subopcode & 0x07 == 0x06
                             && subopcode & 0xC0 != 0x40
                             && cb_memory_result_and_flags(subopcode, 0, previous_flags).is_some()
                     }
                     MemoryReadPurpose::CbMemoryPending {
-                        instruction_address, subopcode, original_hl, previous_flags,
-                        second_m1_transaction_id, refresh_after_m1, write_transaction_id,
-                        sampled_value, result, flags,
+                        instruction_address,
+                        subopcode,
+                        original_hl,
+                        previous_flags,
+                        second_m1_transaction_id,
+                        refresh_after_m1,
+                        write_transaction_id,
+                        sampled_value,
+                        result,
+                        flags,
                     } => {
                         cb_memory_result_and_flags(subopcode, sampled_value, previous_flags)
                             == Some((result, flags))
@@ -5315,7 +5325,8 @@ impl Z80 {
                             && snapshot.registers.r == refresh_after_m1
                             && second_m1_transaction_id.checked_add(1) == Some(state.transaction_id)
                             && second_m1_transaction_id.checked_add(2) == Some(write_transaction_id)
-                            && second_m1_transaction_id.checked_add(3) == Some(snapshot.next_transaction_id)
+                            && second_m1_transaction_id.checked_add(3)
+                                == Some(snapshot.next_transaction_id)
                             && subopcode & 0x07 == 0x06
                             && subopcode & 0xC0 != 0x40
                     }
@@ -5767,8 +5778,15 @@ impl Z80 {
                             && low_byte == snapshot.registers.hl as u8
                     }
                     MemoryWritePurpose::CbMemory {
-                        instruction_address, subopcode, original_hl, previous_flags,
-                        second_m1_transaction_id, refresh_after_m1, sampled_value, result, flags,
+                        instruction_address,
+                        subopcode,
+                        original_hl,
+                        previous_flags,
+                        second_m1_transaction_id,
+                        refresh_after_m1,
+                        sampled_value,
+                        result,
+                        flags,
                     } => {
                         cb_memory_result_and_flags(subopcode, sampled_value, previous_flags)
                             == Some((result, flags))
@@ -5778,7 +5796,8 @@ impl Z80 {
                             && snapshot.architectural_state.f == flags
                             && snapshot.registers.r == refresh_after_m1
                             && second_m1_transaction_id.checked_add(2) == Some(state.transaction_id)
-                            && second_m1_transaction_id.checked_add(3) == Some(snapshot.next_transaction_id)
+                            && second_m1_transaction_id.checked_add(3)
+                                == Some(snapshot.next_transaction_id)
                             && subopcode & 0x07 == 0x06
                             && subopcode & 0xC0 != 0x40
                     }

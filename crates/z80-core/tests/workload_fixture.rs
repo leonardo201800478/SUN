@@ -972,9 +972,11 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
     let expected_cb3: Vec<u8> = [0x00u8, 0x08, 0x10, 0x18, 0x20, 0x28, 0x30, 0x38]
         .iter()
         .map(|base| *base | 0x06)
-        .chain([0x80u8, 0xC0].into_iter().flat_map(|base| {
-            (0u8..8).map(move |bit| base | (bit << 3) | 0x06)
-        }))
+        .chain(
+            [0x80u8, 0xC0]
+                .into_iter()
+                .flat_map(|base| (0u8..8).map(move |bit| base | (bit << 3) | 0x06)),
+        )
         .collect();
     let mut expected_cb: Vec<u8> = expected_cb1
         .into_iter()
