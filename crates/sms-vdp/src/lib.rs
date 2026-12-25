@@ -320,7 +320,7 @@ pub struct VdpLineEvent {
 ///
 /// No method in this type advances time. The scanline transition method consumes a
 /// caller-owned line boundary; its horizontal phase is intentionally absent.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct SmsVdp {
     part_number: VdpPartNumber,
     registers: [u8; REGISTER_COUNT],
@@ -483,6 +483,17 @@ impl SmsVdp {
         match decode_vdp_port(port_address)? {
             VdpPort::Data => Some(VdpWriteEffect::Data(self.write_data_port(value))),
             VdpPort::Control => Some(VdpWriteEffect::Control(self.write_control_port(value))),
+        }
+    }
+
+    /// Side-effect-free preflight for the admitted control-port model.
+    /// Unsupported register indices 11-15 are rejected before the bus grant.
+    pub const fn can_write_control_port(&self, value: u8) -> bool {
+        if !self.control_pending {
+            true
+        } else {
+            let code = value >> 6;
+            code != 2 || (value & 0x0F) < REGISTER_COUNT as u8
         }
     }
 

@@ -4,19 +4,17 @@
 //!
 //! This increment owns immutable machine identity and composes the existing
 //! CHRONOS/Z80 bridge, memory, VDP, and PSG state cores. Its stepping API covers
-//! M1 opcode fetches, memory reads, CPU-local internal T-states, enabled system-RAM
-//! writes, and the bounded N02 I/O-write bridge. Production N02 admission remains
-//! fail-closed while its registry is empty; mapper/cartridge writes and all I/O
-//! reads remain blocked. CHRONOS-owned VDP line-boundary dispatch, the software-
-//! modeled SMS1 raster driver, VDP-to-Z80 INT level propagation, and the partial
-//! PSG input-clock path are integrated. Raster cadence is a compatibility model,
-//! not physical timing evidence. Production SMS I/O remains fail-closed while its
-//! authorization registry has no accepted record; mapper writes and gameplay
-//! claims remain blocked.
+//! M1 opcode fetches, memory reads/writes, CPU-local internal T-states, and
+//! operation-scoped software compatibility I/O. CHRONOS-owned VDP line-boundary
+//! dispatch, the software-modeled SMS1 raster driver, VDP-to-Z80 INT propagation,
+//! and the partial PSG input-clock path are integrated. Raster cadence, Standard
+//! Sega mapper writes, and canonical VDP ports are software compatibility models,
+//! not physical timing or silicon evidence. Unsupported mapper controls and VDP
+//! status reads remain fail-closed.
 
 mod io_decode;
 mod software_profile;
-use io_decode::decode_n02_psg_write;
+use io_decode::{SmsIoReadTarget, SmsIoWriteTarget, decode_sms_io_read, decode_sms_io_write};
 pub use software_profile::{SMS1_NTSC_JAPAN, SmsConsoleModel, SmsMarket, SmsSoftwareProfile};
 
 mod raster_dispatch;
@@ -26,7 +24,7 @@ pub use raster_dispatch::{
     VdpRasterDispatchError,
 };
 
-use core::fmt;
+use core::{convert::Infallible, fmt};
 
 use sun_bus_core::{
     BusBoundary, CommitError, CommitPlan, EvidenceClass as BusEvidenceClass, TransactionError,
@@ -35,15 +33,22 @@ use sun_bus_core::{
 use sun_chronos_coordinator::{AdvanceConstraints, AdvancePlan};
 use sun_chronos_time::{ClockDomain, MachineTime};
 use sun_device_contracts::{
-    AuthorizationError, DeviceIdentity, HardwareIdentityRequirements, IoCommitAuthorization,
-    IoCommitAuthorizationSelector, IoCommitRuntimeIdentity, IoDirection, IoOperationId, PortMatch,
-    ProfileIdentity, SmsHardwareProfileIdentity, SoftwareDeviceModelIdentity,
-    resolve_io_commit_authorization,
+    AuthorizationError, DeviceIdentity, HardwareIdentityRequirements, IoAuthorizationBasis,
+    IoCommitAuthorization, IoCommitAuthorizationSelector, IoCommitRuntimeIdentity, IoDirection,
+    IoOperationId, IoReadAuthorization, IoReadAuthorizationSelector, IoReadDriveDisposition,
+    IoReadEffectDisposition, IoReadEffectId, IoReadOperationContract, IoReadSampleBoundary,
+    PortMatch, ProfileIdentity, SmsHardwareProfileIdentity, SoftwareDeviceModelIdentity,
+    resolve_io_commit_authorization, resolve_io_read_authorization,
+    resolve_software_compatibility_io_commit_authorization,
+    resolve_software_compatibility_io_read_authorization,
 };
 use sun_device_contracts::{
     CompatibilityBoundary, EvidenceClass as DeviceEvidenceClass, IoCommitRendezvous,
 };
-use sun_sms_memory::{BusRead, SYSTEM_RAM_MIRROR_END, SYSTEM_RAM_START, SmsMemory};
+use sun_sms_memory::{
+    BusRead, SYSTEM_RAM_MIRROR_END, SYSTEM_RAM_START, SegaMapperWriteAuthorization,
+    SegaMapperWriteError, SegaMapperWriteReceipt, SmsMemory,
+};
 use sun_sms_psg::{INPUT_CLOCK_DIVIDER, PsgDigitalOutput, SmsPsg};
 use sun_sms_vdp::{SmsVdp, VdpRenderError, VdpRgbStaticFrame};
 use sun_z80_bus_adapter::Z80BusAdapter;
@@ -281,6 +286,9 @@ pub struct SmsMachine {
     #[cfg(test)]
     io_commit_authorization: Option<IoCommitAuthorization>,
     pending_io_write_authorization: Option<PendingIoWriteAuthorization>,
+    pending_io_read_authorization: Option<PendingIoReadAuthorization>,
+    pending_mapper_write_authorization: Option<PendingMapperWriteAuthorization>,
+    last_mapper_write_receipt: Option<SegaMapperWriteReceipt>,
 }
 
 impl SmsMachine {
@@ -346,13 +354,29 @@ impl SmsMachine {
             #[cfg(test)]
             io_commit_authorization: None,
             pending_io_write_authorization: None,
+            pending_io_read_authorization: None,
+            pending_mapper_write_authorization: None,
+            last_mapper_write_receipt: None,
         }
     }
 
-    /// Resolve an exact operation capability using this machine's immutable active context.
-    /// The caller supplies only the operation and port; profile, software model, hardware,
-    /// owner and generation are taken from the composed machine itself. The production
-    /// registry is currently empty, so this remains fail-closed until reviewed records exist.
+    fn is_sms1_software_compatibility_context(&self) -> bool {
+        let expected_profile = SMS1_NTSC_JAPAN.profile_identity();
+        let expected_model = SoftwareDeviceModelIdentity::new(
+            SMS1_NTSC_JAPAN.id(),
+            SMS1_NTSC_JAPAN.revision(),
+            SMS1_NTSC_JAPAN.contract_revision(),
+        );
+        expected_profile == Some(self.context.profile)
+            && self.context.device_model.contract_identity() == expected_model
+            && self.context.hardware.family() == "sms-physical-identity-unresolved"
+            && self.context.hardware.revision() == sun_device_contracts::DeviceRevision::Unknown
+            && self.context.sms_hardware_profile.is_none()
+    }
+
+    /// Resolve an exact operation capability from this immutable machine context.
+    /// Software compatibility uses its separate registry and leaves all physical
+    /// identity fields UNKNOWN; hardware-backed operations retain the nine-field path.
     pub fn resolve_io_write_authorization(
         &self,
         operation: IoOperationId,
@@ -365,14 +389,6 @@ impl SmsMachine {
             .ok_or(AuthorizationError::InvalidSelector)?;
         let runtime = IoCommitRuntimeIdentity::new(self.context.z80_owner, self.context.generation)
             .ok_or(AuthorizationError::InvalidSelector)?;
-        let Some(hardware_profile) = self.context.sms_hardware_profile else {
-            return Err(AuthorizationError::Blocked);
-        };
-        // Conservative until each N02 operation has an accepted, operation-local
-        // requirement record. No dimension is silently treated as irrelevant.
-        let requirements = HardwareIdentityRequirements::new([
-            true, true, true, true, true, true, true, true, true,
-        ]);
         let selector = IoCommitAuthorizationSelector::new(
             self.context.profile,
             software_model,
@@ -380,9 +396,61 @@ impl SmsMachine {
             operation,
             port,
             IoDirection::Write,
+        );
+        if self.is_sms1_software_compatibility_context() {
+            return resolve_software_compatibility_io_commit_authorization(selector, runtime);
+        }
+        let Some(hardware_profile) = self.context.sms_hardware_profile else {
+            return Err(AuthorizationError::Blocked);
+        };
+        let requirements = HardwareIdentityRequirements::new([true; 9]);
+        resolve_io_commit_authorization(
+            selector.with_sms_hardware_profile(hardware_profile, requirements),
+            runtime,
         )
-        .with_sms_hardware_profile(hardware_profile, requirements);
-        resolve_io_commit_authorization(selector, runtime)
+    }
+
+    /// Resolve a full-byte I/O read capability. Partial-drive status reads are
+    /// intentionally absent from the software compatibility registry.
+    pub fn resolve_io_read_authorization(
+        &self,
+        operation: IoOperationId,
+        port: PortMatch,
+    ) -> Result<IoReadAuthorization, AuthorizationError> {
+        let software_model = self
+            .context
+            .device_model
+            .contract_identity()
+            .ok_or(AuthorizationError::InvalidSelector)?;
+        let runtime = IoCommitRuntimeIdentity::new(self.context.z80_owner, self.context.generation)
+            .ok_or(AuthorizationError::InvalidSelector)?;
+        let contract = IoReadOperationContract::new(
+            IoReadSampleBoundary::T3Inference,
+            IoReadEffectDisposition::StatefulSample {
+                effect: IoReadEffectId::new(operation.as_str())
+                    .ok_or(AuthorizationError::InvalidSelector)?,
+            },
+            IoReadDriveDisposition::FullByteDriven,
+        );
+        let selector = IoReadAuthorizationSelector::new(
+            self.context.profile,
+            software_model,
+            self.context.hardware,
+            operation,
+            port,
+            contract,
+        );
+        if self.is_sms1_software_compatibility_context() {
+            return resolve_software_compatibility_io_read_authorization(selector, runtime);
+        }
+        let Some(hardware_profile) = self.context.sms_hardware_profile else {
+            return Err(AuthorizationError::Blocked);
+        };
+        let requirements = HardwareIdentityRequirements::new([true; 9]);
+        resolve_io_read_authorization(
+            selector.with_sms_hardware_profile(hardware_profile, requirements),
+            runtime,
+        )
     }
 
     pub fn begin_instruction(&mut self) -> Result<u64, SmsMachineError> {
@@ -903,7 +971,7 @@ impl SmsMachine {
             sample_value,
             transaction_complete,
             memory_write,
-            io_write: _io_write,
+            io_write,
         } = match action {
             Z80Action::M1(pins) => {
                 let sample_value = if pins.phase == M1Phase::T4 {
@@ -957,10 +1025,61 @@ impl SmsMachine {
                         reason: MachineStepBlockReason::MemoryWriteEffectUnresolved,
                     });
                 }
-                if pins.address < SYSTEM_RAM_START
-                    || pins.address > SYSTEM_RAM_MIRROR_END
-                    || !self.memory.memory_control().system_ram_enabled()
+                let Some(effect_id) = pins.transaction_id.checked_add(1) else {
+                    return Err(SmsMachineError::MemoryEffectIdExhausted);
+                };
+                let system_ram_target = pins.address >= SYSTEM_RAM_START
+                    && pins.address <= SYSTEM_RAM_MIRROR_END
+                    && self.memory.memory_control().system_ram_enabled();
+                if system_ram_target {
+                    if self.pending_mapper_write_authorization.is_some() {
+                        return Ok(MachineStepOutcome::BlockUnresolved {
+                            reason: MachineStepBlockReason::MemoryWriteTargetUnresolved,
+                        });
+                    }
+                } else if (0xFFFC..=0xFFFF).contains(&pins.address)
+                    && self.is_sms1_software_compatibility_context()
                 {
+                    let pending = match self.pending_mapper_write_authorization {
+                        Some(pending) if pending.matches(pins) => pending,
+                        Some(_) => {
+                            return Ok(MachineStepOutcome::BlockUnresolved {
+                                reason: MachineStepBlockReason::MapperWriteAuthorizationMissing,
+                            });
+                        }
+                        None if pins.phase == MemoryWritePhase::T1 => {
+                            let Ok(authorization) =
+                                self.memory.authorize_software_compatibility_mapper_write(
+                                    pins.address,
+                                    pins.data,
+                                )
+                            else {
+                                return Ok(MachineStepOutcome::BlockUnresolved {
+                                    reason: MachineStepBlockReason::MapperWriteAuthorizationMissing,
+                                });
+                            };
+                            let pending = PendingMapperWriteAuthorization {
+                                transaction_id: pins.transaction_id,
+                                address: pins.address,
+                                value: pins.data,
+                                effect_id,
+                                authorization,
+                            };
+                            self.pending_mapper_write_authorization = Some(pending);
+                            pending
+                        }
+                        None => {
+                            return Ok(MachineStepOutcome::BlockUnresolved {
+                                reason: MachineStepBlockReason::MapperWriteAuthorizationMissing,
+                            });
+                        }
+                    };
+                    if pending.effect_id != effect_id {
+                        return Ok(MachineStepOutcome::BlockUnresolved {
+                            reason: MachineStepBlockReason::MapperWriteAuthorizationMissing,
+                        });
+                    }
+                } else {
                     return Ok(MachineStepOutcome::BlockUnresolved {
                         reason: MachineStepBlockReason::MemoryWriteTargetUnresolved,
                     });
@@ -970,9 +1089,6 @@ impl SmsMachine {
                         reason: MachineStepBlockReason::MemoryWriteTargetUnresolved,
                     });
                 }
-                let Some(effect_id) = pins.transaction_id.checked_add(1) else {
-                    return Err(SmsMachineError::MemoryEffectIdExhausted);
-                };
                 StepActionPlan {
                     transaction_id: Some(pins.transaction_id),
                     wait_required: pins.wait_sample,
@@ -993,13 +1109,72 @@ impl SmsMachine {
                     io_write: None,
                 }
             }
-            Z80Action::IoRead(_) => {
-                return Ok(MachineStepOutcome::BlockUnresolved {
-                    reason: MachineStepBlockReason::IoReadDecodeUnresolved,
-                });
+            Z80Action::IoRead(pins) => {
+                if !_allow_io_write {
+                    return Ok(MachineStepOutcome::BlockUnresolved {
+                        reason: MachineStepBlockReason::IoReadAuthorizationMissing,
+                    });
+                }
+                let Some(decoded) = decode_sms_io_read(pins.port_address) else {
+                    return Ok(MachineStepOutcome::BlockUnresolved {
+                        reason: MachineStepBlockReason::IoReadDecodeUnresolved,
+                    });
+                };
+                if decoded == SmsIoReadTarget::VdpStatus {
+                    return Ok(MachineStepOutcome::BlockUnresolved {
+                        reason: MachineStepBlockReason::IoReadAuthorizationMissing,
+                    });
+                }
+                match self.pending_io_read_authorization {
+                    Some(pending) if pending.matches(pins) => {}
+                    Some(_) => {
+                        return Ok(MachineStepOutcome::BlockUnresolved {
+                            reason: MachineStepBlockReason::IoReadAuthorizationMissing,
+                        });
+                    }
+                    None if pins.phase == sun_z80_core::IoCyclePhase::T1 => {
+                        let operation = IoOperationId::new("sms1.vdp.data-read")
+                            .ok_or(SmsMachineError::IoAuthorizationContextMismatch)?;
+                        let port = PortMatch::new(0x00BE, 0x00FF)
+                            .ok_or(SmsMachineError::IoAuthorizationContextMismatch)?;
+                        let Ok(authorization) = self.resolve_io_read_authorization(operation, port)
+                        else {
+                            return Ok(MachineStepOutcome::BlockUnresolved {
+                                reason: MachineStepBlockReason::IoReadAuthorizationMissing,
+                            });
+                        };
+                        if !self.io_read_authorization_matches_context(authorization)
+                            || !authorization.authorizes_port_read(pins.port_address)
+                        {
+                            return Ok(MachineStepOutcome::BlockUnresolved {
+                                reason: MachineStepBlockReason::IoReadAuthorizationMissing,
+                            });
+                        }
+                        let pending = PendingIoReadAuthorization {
+                            transaction_id: pins.transaction_id,
+                            port_address: pins.port_address,
+                            authorization,
+                        };
+                        self.pending_io_read_authorization = Some(pending);
+                    }
+                    None => {
+                        return Ok(MachineStepOutcome::BlockUnresolved {
+                            reason: MachineStepBlockReason::IoReadAuthorizationMissing,
+                        });
+                    }
+                };
+                StepActionPlan {
+                    transaction_id: Some(pins.transaction_id),
+                    wait_required: pins.wait_sample,
+                    sample_value: None,
+                    transaction_complete: pins.phase == sun_z80_core::IoCyclePhase::T3
+                        && pins.data_sample,
+                    memory_write: None,
+                    io_write: None,
+                }
             }
             Z80Action::IoWrite(pins) => {
-                let Some(decoded) = decode_n02_psg_write(pins.port_address, pins.data) else {
+                let Some(decoded) = decode_sms_io_write(pins.port_address, pins.data) else {
                     return Ok(MachineStepOutcome::BlockUnresolved {
                         reason: MachineStepBlockReason::IoWriteDecodeUnresolved,
                     });
@@ -1009,22 +1184,34 @@ impl SmsMachine {
                         reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
                     });
                 }
-
                 let pending = match self.pending_io_write_authorization {
                     Some(pending) => pending,
                     None if pins.phase == sun_z80_core::IoCyclePhase::T1 => {
+                        let port = if decoded.is_software_compatibility() {
+                            PortMatch::new(u16::from(pins.port_address as u8), 0x00FF)
+                        } else {
+                            PortMatch::new(pins.port_address, u16::MAX)
+                        }
+                        .ok_or(SmsMachineError::IoAuthorizationContextMismatch)?;
                         #[cfg(test)]
-                        let authorization = self.io_commit_authorization;
+                        let authorization = if decoded.is_software_compatibility() {
+                            self.resolve_io_write_authorization(
+                                IoOperationId::new(decoded.operation_id())
+                                    .ok_or(SmsMachineError::IoAuthorizationContextMismatch)?,
+                                port,
+                            )
+                            .ok()
+                        } else {
+                            self.io_commit_authorization
+                        };
                         #[cfg(not(test))]
                         let authorization = self
                             .resolve_io_write_authorization(
                                 IoOperationId::new(decoded.operation_id())
                                     .ok_or(SmsMachineError::IoAuthorizationContextMismatch)?,
-                                PortMatch::new(pins.port_address, u16::MAX)
-                                    .ok_or(SmsMachineError::IoAuthorizationContextMismatch)?,
+                                port,
                             )
                             .ok();
-
                         let Some(authorization) = authorization else {
                             return Ok(MachineStepOutcome::BlockUnresolved {
                                 reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
@@ -1036,7 +1223,7 @@ impl SmsMachine {
                             });
                         }
                         let Some(effect_id) = pins.transaction_id.checked_add(1) else {
-                            return Err(SmsMachineError::PsgEffectIdExhausted);
+                            return Err(SmsMachineError::IoEffectIdExhausted);
                         };
                         let pending = PendingIoWriteAuthorization {
                             transaction_id: pins.transaction_id,
@@ -1054,7 +1241,6 @@ impl SmsMachine {
                         });
                     }
                 };
-
                 if !pending.matches(pins, decoded)
                     || !self.io_write_is_authorized(pins, pending.authorization)
                 {
@@ -1062,14 +1248,13 @@ impl SmsMachine {
                         reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
                     });
                 }
-
                 StepActionPlan {
                     transaction_id: Some(pins.transaction_id),
                     wait_required: pins.wait_sample,
                     sample_value: None,
                     transaction_complete: pins.device_commit_pending,
                     memory_write: None,
-                    io_write: Some((pins.data, pending.effect_id)),
+                    io_write: Some((decoded, pins.data, pending.effect_id)),
                 }
             }
             Z80Action::InstructionBoundary { .. } => unreachable!("handled above"),
@@ -1157,10 +1342,19 @@ impl SmsMachine {
 
         let mut psg_after_tstate = psg_after_tstate;
         let mut psg_write_committed = false;
+        let mut io_write_committed = false;
 
-        let grant_decision_result = self
-            .bridge
-            .grant_next_tstate_with_io_write_commit_plan(constraints, io_write_commit_plan);
+        let io_read_authorization = match action {
+            Z80Action::IoRead(_) => self
+                .pending_io_read_authorization
+                .map(|pending| pending.authorization),
+            _ => None,
+        };
+        let grant_decision_result = self.bridge.grant_next_tstate_with_io_authorizations(
+            constraints,
+            io_write_commit_plan,
+            io_read_authorization,
+        );
 
         let grant_decision = match grant_decision_result {
             Ok(decision) => decision,
@@ -1269,45 +1463,121 @@ impl SmsMachine {
         if let Some((address, value, effect_id)) = memory_write
             && matches!(action, Z80Action::MemoryWrite(pins) if pins.commit_boundary)
         {
-            // Existing software transaction-completion boundary; no physical
-            // WR edge or sub-T-state timing is inferred here.
-            let (bridge, memory) = (&mut self.bridge, &mut self.memory);
-            let receipt = bridge
-                .commit_write_infallible(grant, effect_id, || {
-                    let _ = memory.write(address, value);
+            if let Some(pending) = self.pending_mapper_write_authorization {
+                if pending.address != address
+                    || pending.value != value
+                    || pending.effect_id != effect_id
+                {
+                    return Ok(MachineStepOutcome::BlockUnresolved {
+                        reason: MachineStepBlockReason::MapperWriteAuthorizationMissing,
+                    });
+                }
+                let (bridge, memory, last_receipt) = (
+                    &mut self.bridge,
+                    &mut self.memory,
+                    &mut self.last_mapper_write_receipt,
+                );
+                let receipt = bridge
+                    .commit_write(grant, effect_id, || {
+                        *last_receipt =
+                            Some(memory.commit_software_compatibility_mapper_write(
+                                pending.authorization,
+                            )?);
+                        Ok(())
+                    })
+                    .map_err(|error| match error {
+                        CommitError::Transaction(error) => SmsMachineError::MemoryCommit(error),
+                        CommitError::Effect(error) => SmsMachineError::MapperWriteCommit(error),
+                    })?;
+                input.memory_commit = Some(receipt);
+            } else {
+                // Existing software transaction-completion boundary; no physical
+                // WR edge or sub-T-state timing is inferred here.
+                let (bridge, memory) = (&mut self.bridge, &mut self.memory);
+                let receipt = bridge
+                    .commit_write_infallible(grant, effect_id, || {
+                        let _ = memory.write(address, value);
+                    })
+                    .map_err(|error| match error {
+                        CommitError::Transaction(error) => SmsMachineError::MemoryCommit(error),
+                        CommitError::Effect(never) => match never {},
+                    })?;
+                input.memory_commit = Some(receipt);
+            }
+        }
+
+        if let Z80Action::IoRead(pins) = action
+            && pins.phase == sun_z80_core::IoCyclePhase::T3
+            && pins.data_sample
+        {
+            let (bridge, vdp) = (&mut self.bridge, &mut self.vdp);
+            let sample = bridge
+                .sample_read_staged(grant, vdp, 0xD001, |candidate| {
+                    Ok::<u64, Infallible>(u64::from(candidate.read_data_port()))
                 })
                 .map_err(|error| match error {
-                    CommitError::Transaction(error) => SmsMachineError::MemoryCommit(error),
+                    CommitError::Transaction(error) => SmsMachineError::VdpReadSampleCommit(error),
                     CommitError::Effect(never) => match never {},
                 })?;
-            input.memory_commit = Some(receipt);
+            input.io_sample = Some(sample);
         }
 
         // The software-visible N02 completion order is explicit: first publish
         // the PSG input clock for this CHRONOS-confirmed T-state, then apply the
         // authorized write at CompletedIoWriteOperation. This orders SUN's
         // deterministic model only; it does not infer a physical edge or setup time.
-        if let Some((data, effect_id)) = _io_write
+        if let Some((target, data, effect_id)) = io_write
             && matches!(action, Z80Action::IoWrite(pins) if pins.device_commit_pending)
         {
-            let (bridge, psg) = (&mut self.bridge, &mut psg_after_tstate);
-            let receipt = bridge
-                .commit_io_write(
-                    grant,
-                    BusBoundary::IoWriteOperationCompletion,
-                    effect_id,
-                    || psg.write_data(data).map(|_| ()),
-                )
-                .map_err(|error| match error {
-                    CommitError::Transaction(error) => SmsMachineError::PsgCommit(error),
-                    CommitError::Effect(error) => SmsMachineError::PsgEffect(error),
-                })?;
+            let (bridge, vdp) = (&mut self.bridge, &mut self.vdp);
+            let receipt = match target {
+                SmsIoWriteTarget::Psg(_) => bridge
+                    .commit_io_write(
+                        grant,
+                        BusBoundary::IoWriteOperationCompletion,
+                        effect_id,
+                        || psg_after_tstate.write_data(data).map(|_| ()),
+                    )
+                    .map_err(|error| match error {
+                        CommitError::Transaction(error) => SmsMachineError::PsgCommit(error),
+                        CommitError::Effect(error) => SmsMachineError::PsgEffect(error),
+                    })?,
+                SmsIoWriteTarget::VdpData => bridge
+                    .commit_io_write(
+                        grant,
+                        BusBoundary::IoWriteOperationCompletion,
+                        effect_id,
+                        || {
+                            let _ = vdp.write_data_port(data);
+                            Ok::<(), Infallible>(())
+                        },
+                    )
+                    .map_err(|error| match error {
+                        CommitError::Transaction(error) => SmsMachineError::VdpCommit(error),
+                        CommitError::Effect(never) => match never {},
+                    })?,
+                SmsIoWriteTarget::VdpControl => bridge
+                    .commit_io_write(
+                        grant,
+                        BusBoundary::IoWriteOperationCompletion,
+                        effect_id,
+                        || {
+                            let _ = vdp.write_control_port(data);
+                            Ok::<(), Infallible>(())
+                        },
+                    )
+                    .map_err(|error| match error {
+                        CommitError::Transaction(error) => SmsMachineError::VdpCommit(error),
+                        CommitError::Effect(never) => match never {},
+                    })?,
+            };
             input.io_commit = Some(receipt);
+            io_write_committed = true;
+            psg_write_committed = matches!(target, SmsIoWriteTarget::Psg(_));
             #[cfg(test)]
             {
                 self.io_commit_authorization = None;
             }
-            psg_write_committed = true;
         }
 
         self.bridge
@@ -1315,11 +1585,14 @@ impl SmsMachine {
             .map_err(SmsMachineError::Bridge)?;
         if psg_write_committed {
             self.psg = psg_after_tstate;
+        }
+        if io_write_committed {
             self.pending_io_write_authorization = None;
         }
-
         if transaction_complete {
             self.wait_sample_cursor = None;
+            self.pending_io_read_authorization = None;
+            self.pending_mapper_write_authorization = None;
         }
 
         Ok(MachineStepOutcome::TStateCompleted {
@@ -1382,36 +1655,82 @@ impl SmsMachine {
         }
     }
 
-    fn io_authorization_matches_context(&self, authorization: IoCommitAuthorization) -> bool {
-        let operation_supported = matches!(
-            authorization.operation().as_str(),
-            "sms1.psg.n02.tone0-volume-latch" | "sms1.psg.n02.tone0-volume-data"
-        );
-        let selected_port = [
-            PortMatch::new(0x9F7E, u16::MAX).unwrap(),
-            PortMatch::new(0x9F7F, u16::MAX).unwrap(),
-        ]
-        .contains(&authorization.port());
-        let Some(hardware_profile) = self.context.sms_hardware_profile() else {
-            return false;
-        };
-        let expected_requirements = HardwareIdentityRequirements::new([true; 9]);
-        operation_supported
-            && selected_port
+    fn io_read_authorization_matches_context(&self, authorization: IoReadAuthorization) -> bool {
+        self.is_sms1_software_compatibility_context()
+            && authorization.basis() == IoAuthorizationBasis::SoftwareCompatibility
             && authorization.profile() == self.context.profile()
             && authorization.software_model()
                 == self.context.device_model.contract_identity().unwrap()
             && authorization.device() == self.context.hardware()
-            && authorization.sms_hardware_profile() == Some(hardware_profile)
-            && authorization.hardware_requirements() == Some(expected_requirements)
-            && expected_requirements.is_satisfied_by(hardware_profile)
+            && authorization.sms_hardware_profile().is_none()
+            && authorization.hardware_requirements().is_none()
+            && authorization.owner_id() == self.context.z80_owner()
+            && authorization.generation() == self.context.generation()
+            && authorization.operation().as_str() == "sms1.vdp.data-read"
+            && authorization.port() == PortMatch::new(0x00BE, 0x00FF).unwrap()
+            && authorization.sample_boundary() == IoReadSampleBoundary::T3Inference
+            && matches!(
+                authorization.effect_disposition(),
+                IoReadEffectDisposition::StatefulSample { effect }
+                    if effect.as_str() == "sms1.vdp.data-read"
+            )
+            && authorization.drive_disposition() == IoReadDriveDisposition::FullByteDriven
+            && authorization.evidence_class() == DeviceEvidenceClass::Observation
+            && authorization.evidence_review_disposition()
+                == sun_device_contracts::EvidenceReviewDisposition::Accepted
+    }
+
+    fn io_authorization_matches_context(&self, authorization: IoCommitAuthorization) -> bool {
+        let common = authorization.profile() == self.context.profile()
+            && authorization.software_model()
+                == self.context.device_model.contract_identity().unwrap()
+            && authorization.device() == self.context.hardware()
             && authorization.owner_id() == self.context.z80_owner()
             && authorization.generation() == self.context.generation()
             && authorization.direction() == IoDirection::Write
             && authorization.evidence_class() == DeviceEvidenceClass::Observation
             && authorization.compatibility_boundary()
                 == CompatibilityBoundary::CompletedIoWriteOperation
-            && authorization.rendezvous() == IoCommitRendezvous::CpuBridgeCompletion
+            && authorization.rendezvous() == IoCommitRendezvous::CpuBridgeCompletion;
+        if !common {
+            return false;
+        }
+        match authorization.basis() {
+            IoAuthorizationBasis::PhysicalHardware => {
+                let operation_supported = matches!(
+                    authorization.operation().as_str(),
+                    "sms1.psg.n02.tone0-volume-latch" | "sms1.psg.n02.tone0-volume-data"
+                );
+                let selected_port = [
+                    PortMatch::new(0x9F7E, u16::MAX).unwrap(),
+                    PortMatch::new(0x9F7F, u16::MAX).unwrap(),
+                ]
+                .contains(&authorization.port());
+                let Some(hardware_profile) = self.context.sms_hardware_profile() else {
+                    return false;
+                };
+                let expected_requirements = HardwareIdentityRequirements::new([true; 9]);
+                operation_supported
+                    && selected_port
+                    && authorization.sms_hardware_profile() == Some(hardware_profile)
+                    && authorization.hardware_requirements() == Some(expected_requirements)
+                    && expected_requirements.is_satisfied_by(hardware_profile)
+            }
+            IoAuthorizationBasis::SoftwareCompatibility => {
+                self.is_sms1_software_compatibility_context()
+                    && authorization.sms_hardware_profile().is_none()
+                    && authorization.hardware_requirements().is_none()
+                    && [
+                        PortMatch::new(0x00BE, 0x00FF).unwrap(),
+                        PortMatch::new(0x00BF, 0x00FF).unwrap(),
+                    ]
+                    .contains(&authorization.port())
+                    && matches!(
+                        authorization.operation().as_str(),
+                        "sms1.vdp.data-write" | "sms1.vdp.control-write"
+                    )
+            }
+        }
     }
 
     fn io_write_is_authorized(
@@ -1424,16 +1743,29 @@ impl SmsMachine {
         {
             return false;
         }
-        let Some(decoded) = decode_n02_psg_write(pins.port_address, pins.data) else {
+        let Some(decoded) = decode_sms_io_write(pins.port_address, pins.data) else {
             return false;
         };
-        decoded.operation_id() == authorization.operation().as_str()
-            && match decoded {
-                io_decode::N02PsgWrite::Tone0VolumeLatch => true,
-                io_decode::N02PsgWrite::Tone0VolumeData => self.psg.latched_register() == 1,
+        if decoded.operation_id() != authorization.operation().as_str() {
+            return false;
+        }
+        match decoded {
+            SmsIoWriteTarget::Psg(io_decode::N02PsgWrite::Tone0VolumeLatch) => {
+                authorization.basis() == IoAuthorizationBasis::PhysicalHardware
             }
+            SmsIoWriteTarget::Psg(io_decode::N02PsgWrite::Tone0VolumeData) => {
+                authorization.basis() == IoAuthorizationBasis::PhysicalHardware
+                    && self.psg.latched_register() == 1
+            }
+            SmsIoWriteTarget::VdpData => {
+                authorization.basis() == IoAuthorizationBasis::SoftwareCompatibility
+            }
+            SmsIoWriteTarget::VdpControl => {
+                authorization.basis() == IoAuthorizationBasis::SoftwareCompatibility
+                    && self.vdp.can_write_control_port(pins.data)
+            }
+        }
     }
-
     #[cfg(test)]
     pub fn set_test_io_commit_authorization(
         &mut self,
@@ -1465,6 +1797,10 @@ impl SmsMachine {
     }
     pub const fn psg(&self) -> &SmsPsg {
         &self.psg
+    }
+    /// Last committed software mapper effect receipt, if any.
+    pub const fn last_mapper_write_receipt(&self) -> Option<SegaMapperWriteReceipt> {
+        self.last_mapper_write_receipt
     }
     /// Current active-low controller input snapshot for port $3F.
     pub const fn controller_port_3f(&self) -> u8 {
@@ -1505,12 +1841,46 @@ struct PendingIoWriteAuthorization {
 }
 
 impl PendingIoWriteAuthorization {
-    fn matches(self, pins: sun_z80_core::IoWritePins, decoded: io_decode::N02PsgWrite) -> bool {
+    fn matches(self, pins: sun_z80_core::IoWritePins, decoded: SmsIoWriteTarget) -> bool {
         self.transaction_id == pins.transaction_id
             && self.port_address == pins.port_address
             && self.data == pins.data
             && self.authorization.operation().as_str() == decoded.operation_id()
             && self.authorization.authorizes_port_write(pins.port_address)
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+struct PendingIoReadAuthorization {
+    transaction_id: u64,
+    port_address: u16,
+    authorization: IoReadAuthorization,
+}
+
+impl PendingIoReadAuthorization {
+    fn matches(self, pins: sun_z80_core::IoReadPins) -> bool {
+        self.transaction_id == pins.transaction_id
+            && self.port_address == pins.port_address
+            && self.authorization.authorizes_port_read(pins.port_address)
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+struct PendingMapperWriteAuthorization {
+    transaction_id: u64,
+    address: u16,
+    value: u8,
+    effect_id: u64,
+    authorization: SegaMapperWriteAuthorization,
+}
+
+impl PendingMapperWriteAuthorization {
+    fn matches(self, pins: sun_z80_core::MemoryWritePins) -> bool {
+        self.transaction_id == pins.transaction_id
+            && self.address == pins.address
+            && self.value == pins.data
+            && self.authorization.address() == pins.address
+            && self.authorization.value() == pins.data
     }
 }
 
@@ -1521,9 +1891,8 @@ struct StepActionPlan {
     sample_value: Option<(bool, u8)>,
     transaction_complete: bool,
     memory_write: Option<(u16, u8, u64)>,
-    io_write: Option<(u8, u64)>,
+    io_write: Option<(SmsIoWriteTarget, u8, u64)>,
 }
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct WaitSampleCursor {
     transaction_id: u64,
@@ -1540,6 +1909,7 @@ pub enum MachineStepBlockReason {
     AutomaticTwNotApplicable,
     MemoryWriteEffectUnresolved,
     MemoryWriteTargetUnresolved,
+    MapperWriteAuthorizationMissing,
     IoReadDecodeUnresolved,
     IoReadAuthorizationMissing,
     IoWriteDecodeUnresolved,
@@ -1660,6 +2030,11 @@ pub enum SmsMachineError {
     PsgCommit(TransactionError),
     PsgEffect(sun_sms_psg::PsgError),
     PsgEffectIdExhausted,
+    IoEffectIdExhausted,
+    MapperWriteCommit(SegaMapperWriteError),
+    VdpCommit(TransactionError),
+    VdpReadSample(BridgeError),
+    VdpReadSampleCommit(TransactionError),
     UnexpectedWaitInput,
     MissingWaitTransactionId,
     WaitSampleCounterOverflow,
@@ -1709,6 +2084,39 @@ mod tests {
             3,
         )
         .unwrap()
+    }
+
+    fn software_compatibility_context() -> SmsMachineContext {
+        SmsMachineContext::new(
+            ProfileIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            DeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
+                .unwrap(),
+            7,
+            3,
+        )
+        .unwrap()
+    }
+
+    fn software_mapper_machine(
+        program: &[u8],
+        registers: Z80Registers,
+        memory_control: u8,
+    ) -> SmsMachine {
+        let mut rom = vec![0; 8 * 0x4000];
+        rom[..program.len()].copy_from_slice(program);
+        let cartridge = Cartridge::new_sega(rom, [0, 1, 2], 0).unwrap();
+        let memory = SmsMemory::new(
+            cartridge,
+            MemoryControl::from_port_value(memory_control),
+            [0; SYSTEM_RAM_BYTES],
+        );
+        synthetic_machine_with_memory_and_context_and_architectural_state(
+            memory,
+            registers,
+            software_compatibility_context(),
+            Z80ArchitecturalState::synthetic_zeroed(),
+        )
     }
 
     fn unknown_sms_hardware_profile() -> SmsHardwareProfileIdentity {
@@ -2108,6 +2516,10 @@ mod tests {
                 asserted: false,
             }),
             Z80Action::IoWrite(pins) if pins.wait_sample => Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            }),
+            Z80Action::IoRead(pins) if pins.wait_sample => Some(WaitSampleInput {
                 source: WaitSource::Fixture,
                 asserted: false,
             }),
@@ -3754,7 +4166,7 @@ mod tests {
         assert_eq!(
             fixture_step_supported(&mut machine),
             MachineStepOutcome::BlockUnresolved {
-                reason: MachineStepBlockReason::IoWriteDecodeUnresolved,
+                reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
             }
         );
         assert_eq!(machine.current_time(), before);
@@ -4336,7 +4748,7 @@ mod tests {
         ));
 
         let expected = MachineStepOutcome::BlockUnresolved {
-            reason: MachineStepBlockReason::IoReadDecodeUnresolved,
+            reason: MachineStepBlockReason::IoReadAuthorizationMissing,
         };
         assert_eq!(fixture_step(&mut machine), expected);
         assert_eq!(machine.current_time(), before_time);
@@ -6518,5 +6930,279 @@ mod tests {
         let terminal = whole.bridge().adapter().snapshot().terminal.unwrap();
         assert!(terminal.is_committed(0));
         assert_eq!(terminal.commit_effect_id(0), Some(3));
+    }
+
+    #[test]
+    fn software_profile_resolves_vdp_write_and_full_byte_data_read_without_physical_identity() {
+        let machine = synthetic_machine_with_context(
+            vec![0x00],
+            0,
+            Z80Registers::default(),
+            software_compatibility_context(),
+        );
+        let write = machine
+            .resolve_io_write_authorization(
+                IoOperationId::new("sms1.vdp.data-write").unwrap(),
+                PortMatch::new(0x00BE, 0x00FF).unwrap(),
+            )
+            .unwrap();
+        assert_eq!(write.basis(), IoAuthorizationBasis::SoftwareCompatibility);
+        assert_eq!(write.sms_hardware_profile(), None);
+        assert_eq!(write.hardware_requirements(), None);
+        assert_eq!(write.device().revision(), DeviceRevision::Unknown);
+        assert!(write.authorizes_port_write(0x12BE));
+
+        let read = machine
+            .resolve_io_read_authorization(
+                IoOperationId::new("sms1.vdp.data-read").unwrap(),
+                PortMatch::new(0x00BE, 0x00FF).unwrap(),
+            )
+            .unwrap();
+        assert_eq!(read.basis(), IoAuthorizationBasis::SoftwareCompatibility);
+        assert_eq!(
+            read.drive_disposition(),
+            IoReadDriveDisposition::FullByteDriven
+        );
+        assert!(read.authorizes_port_read(0xAABE));
+        assert_eq!(
+            machine.resolve_io_read_authorization(
+                IoOperationId::new("sms1.vdp.status-read").unwrap(),
+                PortMatch::new(0x00BF, 0x00FF).unwrap(),
+            ),
+            Err(AuthorizationError::Blocked)
+        );
+    }
+
+    #[test]
+    fn software_compatibility_requires_unresolved_physical_identity_sentinel() {
+        let context = SmsMachineContext::new(
+            ProfileIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            DeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            DeviceIdentity::new("sms1", DeviceRevision::Unknown).unwrap(),
+            7,
+            3,
+        )
+        .unwrap();
+        let machine =
+            synthetic_machine_with_context(vec![0x00], 0, Z80Registers::default(), context);
+
+        assert!(!machine.is_sms1_software_compatibility_context());
+        assert_eq!(
+            machine.resolve_io_write_authorization(
+                IoOperationId::new("sms1.vdp.data-write").unwrap(),
+                PortMatch::new(0x00BE, 0x00FF).unwrap(),
+            ),
+            Err(AuthorizationError::Blocked)
+        );
+    }
+
+    #[test]
+    fn standard_sega_mapper_write_commits_one_effect_and_updates_ram_mirror() {
+        let mut rom = vec![0; 8 * 0x4000];
+        rom[..3].copy_from_slice(&[0x32, 0xFE, 0xFF]); // LD ($FFFE),A
+        rom[3 * 0x4000..4 * 0x4000].fill(3);
+        let cartridge = Cartridge::new_sega(rom, [0, 1, 2], 0).unwrap();
+        let memory = SmsMemory::new(
+            cartridge,
+            MemoryControl::from_port_value(0xA9),
+            [0; SYSTEM_RAM_BYTES],
+        );
+        let mut machine = synthetic_machine_with_memory_and_context_and_architectural_state(
+            memory,
+            Z80Registers {
+                a: 3,
+                ..Z80Registers::default()
+            },
+            software_compatibility_context(),
+            Z80ArchitecturalState::synthetic_zeroed(),
+        );
+
+        assert_eq!(run_fixture_instruction(&mut machine), 0x32);
+        assert_eq!(machine.memory().cartridge().sega_bank(1), Some(3));
+        assert_eq!(machine.memory().read(0x4000), BusRead::Driven(3));
+        assert_eq!(machine.memory().read(0xFFFE), BusRead::Driven(3));
+        let receipt = machine.last_mapper_write_receipt().unwrap();
+        assert_eq!(receipt.address(), 0xFFFE);
+        assert_eq!(receipt.value(), 3);
+        assert_eq!(receipt.previous_banks(), [0, 1, 2]);
+        assert_eq!(receipt.next_banks(), [0, 3, 2]);
+        assert!(receipt.system_ram_mirror_written());
+        assert_eq!(receipt.generation_after(), receipt.generation_before() + 1);
+        let terminal = machine.bridge().adapter().snapshot().terminal.unwrap();
+        assert!(terminal.is_committed(0));
+        assert!(terminal.commit_effect_id(0).is_some());
+        assert!(!machine.bridge().adapter().has_pending_transaction());
+    }
+
+    #[test]
+    fn nonzero_fffc_control_write_blocks_before_chronos_advances() {
+        let mut machine = software_mapper_machine(
+            &[0x32, 0xFC, 0xFF], // LD ($FFFC),A
+            Z80Registers {
+                a: 1,
+                ..Z80Registers::default()
+            },
+            0xA9,
+        );
+        machine.begin_instruction().unwrap();
+        for _ in 0..10 {
+            assert!(matches!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::TStateCompleted { .. }
+            ));
+        }
+        let before = machine.current_time();
+        assert_eq!(
+            fixture_step_supported(&mut machine),
+            MachineStepOutcome::BlockUnresolved {
+                reason: MachineStepBlockReason::MapperWriteAuthorizationMissing,
+            }
+        );
+        assert_eq!(machine.current_time(), before);
+        assert_eq!(machine.last_mapper_write_receipt(), None);
+        assert_eq!(machine.memory().cartridge().sega_control(), Some(0));
+    }
+
+    #[test]
+    fn vdp_data_write_commits_at_io_completion_boundary() {
+        let mut machine = synthetic_machine_with_context(
+            vec![0xED, 0x79], // OUT (C),A
+            0,
+            Z80Registers {
+                a: 0x5A,
+                bc: 0x12BE,
+                ..Z80Registers::default()
+            },
+            software_compatibility_context(),
+        );
+        let _ = run_fixture_instruction(&mut machine);
+        let snapshot = machine.vdp().snapshot();
+        assert_eq!(snapshot.vram[0], 0x5A);
+        assert_eq!(snapshot.address, 1);
+        assert!(!machine.bridge().adapter().has_pending_transaction());
+        assert!(
+            machine
+                .bridge()
+                .adapter()
+                .snapshot()
+                .terminal
+                .unwrap()
+                .is_committed(0)
+        );
+    }
+
+    #[test]
+    fn vdp_control_write_admits_supported_register_commands_and_blocks_unsupported_indices() {
+        let mut supported = synthetic_machine_with_context(
+            vec![0xED, 0x79], // OUT (C),A
+            0,
+            Z80Registers {
+                a: 0x40,
+                bc: 0x12BF,
+                ..Z80Registers::default()
+            },
+            software_compatibility_context(),
+        );
+        let mut state = supported.vdp().snapshot();
+        state.control_pending = true;
+        state.first_control_byte = 0;
+        supported.vdp.restore(state).unwrap();
+        let _ = run_fixture_instruction(&mut supported);
+        let after = supported.vdp().snapshot();
+        assert_eq!(after.address, 0);
+        assert_eq!(after.code, 1);
+        assert!(!after.control_pending);
+
+        let mut unsupported = synthetic_machine_with_context(
+            vec![0xED, 0x79], // OUT (C),A
+            0,
+            Z80Registers {
+                a: 0x8B, // register index 11
+                bc: 0x12BF,
+                ..Z80Registers::default()
+            },
+            software_compatibility_context(),
+        );
+        let mut state = unsupported.vdp().snapshot();
+        state.control_pending = true;
+        state.first_control_byte = 0;
+        unsupported.vdp.restore(state).unwrap();
+        unsupported.begin_instruction().unwrap();
+        for _ in 0..8 {
+            assert!(matches!(
+                fixture_step_supported(&mut unsupported),
+                MachineStepOutcome::TStateCompleted { .. }
+            ));
+        }
+        let before = unsupported.current_time();
+        let vdp_before = unsupported.vdp().snapshot();
+        assert_eq!(
+            fixture_step_supported(&mut unsupported),
+            MachineStepOutcome::BlockUnresolved {
+                reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
+            }
+        );
+        assert_eq!(unsupported.current_time(), before);
+        assert_eq!(unsupported.vdp().snapshot(), vdp_before);
+    }
+
+    #[test]
+    fn vdp_data_read_samples_and_mutates_the_vdp_exactly_once() {
+        let mut machine = synthetic_machine_with_context(
+            vec![0xDB, 0xBE], // IN A,(n), port high byte comes from A
+            0,
+            Z80Registers {
+                a: 0x77,
+                ..Z80Registers::default()
+            },
+            software_compatibility_context(),
+        );
+        let mut state = machine.vdp().snapshot();
+        state.address = 0;
+        state.code = 0;
+        state.read_buffer = 0xA5;
+        state.vram[0] = 0x3C;
+        machine.vdp.restore(state).unwrap();
+
+        let _ = run_fixture_instruction(&mut machine);
+        assert_eq!(machine.bridge().cpu().registers().a, 0xA5);
+        let after = machine.vdp().snapshot();
+        assert_eq!(after.address, 1);
+        assert_eq!(after.read_buffer, 0x3C);
+        assert!(!machine.bridge().adapter().has_pending_transaction());
+    }
+
+    #[test]
+    fn vdp_status_read_remains_blocked_without_mutating_cpu_vdp_or_chronos() {
+        let mut machine = synthetic_machine_with_context(
+            vec![0xDB, 0xBF], // IN A,(n), port high byte comes from A
+            0,
+            Z80Registers {
+                a: 0x12,
+                ..Z80Registers::default()
+            },
+            software_compatibility_context(),
+        );
+        machine.begin_instruction().unwrap();
+        for _ in 0..7 {
+            assert!(matches!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::TStateCompleted { .. }
+            ));
+        }
+        let before_time = machine.current_time();
+        let before_cpu = machine.bridge().cpu().snapshot();
+        let before_vdp = machine.vdp().snapshot();
+        let before_adapter = machine.bridge().adapter().snapshot();
+        assert_eq!(
+            fixture_step_supported(&mut machine),
+            MachineStepOutcome::BlockUnresolved {
+                reason: MachineStepBlockReason::IoReadAuthorizationMissing,
+            }
+        );
+        assert_eq!(machine.current_time(), before_time);
+        assert_eq!(machine.bridge().cpu().snapshot(), before_cpu);
+        assert_eq!(machine.vdp().snapshot(), before_vdp);
+        assert_eq!(machine.bridge().adapter().snapshot(), before_adapter);
     }
 }

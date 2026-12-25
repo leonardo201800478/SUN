@@ -31,10 +31,36 @@ Para o perfil SMS1 admitido, fica autorizada uma fonte autônoma de fronteiras d
 - **Linha:** 228 Z80 T-states por linha; no domínio comum adotado pelo runtime, três ticks inteiros por T-state (684 ticks por linha).
 - A região é explícita no cursor de raster. O perfil de sessão permanece identificado separadamente; selecionar PAL para a agenda não cria uma nova identidade física nem infere mercado/placa.
 - Cada fronteira é publicada como boundary pertencente ao dispositivo e selecionada pelo CHRONOS. A máquina só despacha o VDP depois de alcançar exatamente esse timestamp. O CHRONOS continua controlando toda progressão de CPU/PSG e a ordenação serial.
-- O evento de linha atualiza o contador de linha R#10 e os flags VBlank/H-IRQ do VDP; a saída combinada do VDP é propagada ao nível INT do Z80. A leitura de status limpa os flags pendentes no core VDP e a linha INT é recalculada. A rota de produção de portas $BE/$BF continua separada e não é admitida por esta PR.
+- O evento de linha atualiza o contador de linha R#10 e os flags VBlank/H-IRQ do VDP; a saída combinada do VDP é propagada ao nível INT do Z80. A leitura de status limpa os flags pendentes no core VDP e a linha INT é recalculada. A rota de produção de portas $BE/$BF ficou fora da PR 1; a PR 2 a admite somente para as operações software-modeled enumeradas na seção seguinte.
 - O modelo VDP admitido nesta fatia permanece **315-5124 com 192 linhas visíveis**. 315-5246 e alturas de 224/240 linhas não são habilitados por esta decisão.
 
 Esses números e transições são **OBSERVATION / software-modeled compatibility contract**. Não são FACT de clock, raster ou fase elétrica de silício físico. H-counter/TH latch, alinhamento físico sub-scanline pixel↔Z80 e zoom horizontal SMS1 permanecem `UNKNOWN` / `BlockUnresolved`.
+
+## Admissão software-modeled da PR 2 — mapper Sega e I/O VDP
+
+A PR 2 admite, sob o mesmo perfil `SMS1_NTSC_JAPAN`, um caminho software-modeled separado da identidade física de nove campos. O registro de autorização de compatibilidade é distinto do registro de autorização física; nenhum campo físico UNKNOWN é preenchido ou inferido.
+
+### Mapper Sega
+
+- Somente `CartridgeMapper::Sega` explicitamente selecionado com `SegaMapperRevision::Standard` é admitido.
+- Os slots de expansão e BIOS devem estar desabilitados, o slot de card desabilitado e o slot de cartridge selecionado; o controle atual do mapper deve ser zero.
+- `FFFD–FFFF` atualiza os três bank latches do modelo Standard.
+- `FFFC` só admite escrita do valor zero. Valores não zero permanecem `BlockUnresolved`, preservando os bits de bank shift, SRAM, RAM externa e write-protect sem contrato admitido.
+- `BankShift512K`, SRAM, RAM externa, mapper de BIOS e mapper não Sega permanecem bloqueados.
+- A escrita é um único efeito de software. Quando a RAM espelhada está habilitada, mapper e mirror são atualizados pela mesma operação `SmsMemory` e cobertos por um único receipt/effect ID em `MemoryWriteWrDeassert`, que é somente boundary de conclusão de software, não borda física `/WR`.
+- A escrita não é snapshot/replay serializável nesta etapa; não há replay automático. Reversibilidade permanece `UNKNOWN`.
+
+### I/O VDP
+
+- O decode software-modeled admite somente os low bytes canônicos `$BE` (data) e `$BF` (control), ignorando o high byte como escolha explícita do modelo. Famílias de espelhos não são admitidas.
+- `$BE` write usa a operação existente de data-port; `$BF` write usa a operação de control-port.
+- Escrita de controle cujo segundo byte selecione registradores não suportados 11–15 permanece `BlockUnresolved`; registradores 0–10 e comandos de endereço já modelados são admitidos.
+- `$BE` read é um sample stateful de byte completo no boundary inferido de T3, usando staged-read do bridge para aplicar o efeito exatamente uma vez.
+- `$BF` status read permanece `BlockUnresolved`: a máscara de bits semanticamente conhecidos não é uma máscara elétrica de drive do barramento e os bits inferiores continuam UNKNOWN.
+
+As autorizações opacas da PR 2 carregam explicitamente a base `SoftwareCompatibility`, perfil, modelo, operação, porta, direction, owner e generation. O caminho físico e seu requisito de identidade completa de nove campos permanecem inalterados. Todas as escolhas acima são `OBSERVATION / software-compatibility contract`, nunca FACT de silício.
+
+A definição operacional e a evidência imutável desta fatia estão em `docs/compatibility/SMS1_NTSC_JAPAN_MAPPER_VDP_IO_ADMISSION_20261224.md`.
 
 ## Fail-closed seletivo
 

@@ -388,8 +388,10 @@ impl SmsRuntime {
     /// hardware profile. The caller supplies each one in config.
     ///
     /// A successful result means only that the supplied components were
-    /// structurally composable. Production I/O reads/writes, mapper-register
-    /// writes and unresolved PSG modes retain their existing machine-level gates.
+    /// structurally composable. Standard Sega mapper writes and canonical VDP
+    /// data/control ports are admitted only under the explicit SMS1 NTSC Japan
+    /// software profile and their operation preconditions. All other I/O, mapper
+    /// operations and unresolved PSG modes retain their fail-closed machine gates.
     /// This explicit-state constructor leaves autonomous raster disabled until the
     /// caller opts into the admitted software-modeled schedule. Composition is not
     /// evidence that a ROM has booted or that gameplay is available.
@@ -566,6 +568,46 @@ mod tests {
         assert_eq!(runtime.current_time(), MachineTime::ZERO);
     }
 
+    #[test]
+    fn sms1_profile_runtime_executes_mapper_write_and_vdp_data_port_write() {
+        use sun_bus_core::WaitSource;
+        use sun_chronos_coordinator::AdvanceConstraints;
+        use sun_sms_machine::{SMS1_NTSC_JAPAN, WaitSampleInput};
+        use sun_sms_memory::BusRead;
+
+        let mut rom = vec![0; 8 * 0x4000];
+        for (bank, bytes) in rom.chunks_mut(0x4000).enumerate() {
+            bytes.fill(bank as u8);
+        }
+        // LD A,3; LD ($FFFE),A; LD BC,$12BE; LD A,$5A; OUT (C),A.
+        rom[..12].copy_from_slice(&[
+            0x3E, 0x03, 0x32, 0xFE, 0xFF, 0x01, 0xBE, 0x12, 0x3E, 0x5A, 0xED, 0x79,
+        ]);
+        let media = SmsRuntimeMedia::from_bytes("software-mapper-vdp.sms", rom).unwrap();
+        let mut runtime = SmsRuntime::from_media_for_profile(media, SMS1_NTSC_JAPAN, 7).unwrap();
+
+        let report = runtime
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(147)),
+                49,
+                |_| {
+                    Some(WaitSampleInput {
+                        source: WaitSource::Fixture,
+                        asserted: false,
+                    })
+                },
+            )
+            .unwrap();
+
+        assert_eq!(report.tstates_completed, 49);
+        assert_eq!(report.end_time, MachineTime::from_ticks(147));
+        assert_eq!(runtime.machine().memory().cartridge().sega_bank(1), Some(3));
+        assert_eq!(runtime.machine().memory().read(0x4000), BusRead::Driven(3));
+        assert_eq!(runtime.machine().memory().read(0xFFFE), BusRead::Driven(3));
+        let vdp = runtime.machine().vdp().snapshot();
+        assert_eq!(vdp.vram[0], 0x5A);
+        assert_eq!(vdp.address, 1);
+    }
     #[test]
     fn executes_first_rom_fixture_through_chronos_and_is_chunk_invariant() {
         use sun_bus_core::WaitSource;
