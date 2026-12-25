@@ -1131,6 +1131,7 @@ mod tests {
         assert_eq!(memory.read(0xDFFD), BusRead::Driven(3));
         assert_eq!(memory.read(0x0000), BusRead::Driven(0));
         assert_eq!(memory.read(0x0400), BusRead::Driven(3));
+        assert_eq!(memory.read(0xFFFD), BusRead::Driven(3));
     }
 
     #[test]
@@ -1448,6 +1449,7 @@ mod tests {
             .unwrap();
         assert_eq!(slot_one_receipt.next_banks(), [3, 4, 2]);
         assert_eq!(memory.read(0x4000), BusRead::Driven(4));
+        assert_eq!(memory.read(0xFFFE), BusRead::Driven(4));
 
         let slot_two = memory
             .authorize_software_compatibility_mapper_write(0xFFFF, 5)
@@ -1457,6 +1459,7 @@ mod tests {
             .unwrap();
         assert_eq!(slot_two_receipt.next_banks(), [3, 4, 5]);
         assert_eq!(memory.cartridge().sega_bank(2), Some(5));
+        assert_eq!(memory.read(0xFFFF), BusRead::Driven(5));
     }
 
     #[test]
