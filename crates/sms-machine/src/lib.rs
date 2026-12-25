@@ -618,11 +618,12 @@ impl SmsMachine {
     /// reached by CHRONOS is consumed even if an endpoint obligation holds the CPU
     /// grant; no cycle is consumed when CHRONOS stops before that edge. This 1:1
     /// relationship is an OBSERVATION, not a physical phase/reset claim. The caller supplies the
-    /// complete initial PSG state, including divider phase. Mapper/cartridge writes remain
-    /// `BlockUnresolved` in the integrated machine path; mapper reset-bank selection,
-    /// memory-control port I/O, production I/O, autonomous raster dispatch and
-    /// frame/PCM output remain outside this CPU/PSG stepping method. Raster events
-    /// and VDP-to-Z80 INT publication use the separate CHRONOS line-boundary path.
+    /// complete initial PSG state, including divider phase. The admitted Standard Sega mapper
+    /// slice and software-profile I/O operations run through their exact machine commit paths;
+    /// unsupported mapper and port `$3E` effects remain fail-closed. The profile does not infer
+    /// physical identity or timing. Autonomous raster dispatch and frame/PCM output remain
+    /// outside this CPU/PSG stepping method. Raster events and VDP-to-Z80 INT publication use the
+    /// separate CHRONOS line-boundary path.
     pub fn run_sms_until<F>(
         &mut self,
         constraints: AdvanceConstraints,
@@ -1654,7 +1655,7 @@ impl SmsMachine {
         if let Some((target, data, effect_id)) = io_write
             && matches!(action, Z80Action::IoWrite(pins) if pins.device_commit_pending)
         {
-            let (bridge, vdp) = (&mut self.bridge, &mut self.vdp);
+            let (bridge, vdp, memory) = (&mut self.bridge, &mut self.vdp, &mut self.memory);
             let receipt = match target {
                 SmsIoWriteTarget::Psg(_) => bridge
                     .commit_io_write(
@@ -1693,6 +1694,20 @@ impl SmsMachine {
                     )
                     .map_err(|error| match error {
                         CommitError::Transaction(error) => SmsMachineError::VdpCommit(error),
+                        CommitError::Effect(never) => match never {},
+                    })?,
+                SmsIoWriteTarget::MemoryControlSystemRamEnable => bridge
+                    .commit_io_write(
+                        grant,
+                        BusBoundary::IoWriteOperationCompletion,
+                        effect_id,
+                        || {
+                            memory.write_memory_control_port(data);
+                            Ok::<(), Infallible>(())
+                        },
+                    )
+                    .map_err(|error| match error {
+                        CommitError::Transaction(error) => SmsMachineError::IoWriteCommit(error),
                         CommitError::Effect(never) => match never {},
                     })?,
             };
@@ -1848,11 +1863,14 @@ impl SmsMachine {
                     && [
                         PortMatch::new(0x00BE, 0x00FF).unwrap(),
                         PortMatch::new(0x00BF, 0x00FF).unwrap(),
+                        PortMatch::new(0x003E, 0x00FF).unwrap(),
                     ]
                     .contains(&authorization.port())
                     && matches!(
                         authorization.operation().as_str(),
-                        "sms1.vdp.data-write" | "sms1.vdp.control-write"
+                        "sms1.vdp.data-write"
+                            | "sms1.vdp.control-write"
+                            | "sms1.memory-control.system-ram-enable"
                     )
             }
         }
@@ -1888,6 +1906,10 @@ impl SmsMachine {
             SmsIoWriteTarget::VdpControl => {
                 authorization.basis() == IoAuthorizationBasis::SoftwareCompatibility
                     && self.vdp.can_write_control_port(pins.data)
+            }
+            SmsIoWriteTarget::MemoryControlSystemRamEnable => {
+                authorization.basis() == IoAuthorizationBasis::SoftwareCompatibility
+                    && (pins.data ^ self.memory.memory_control().port_value()) & !0x10 == 0
             }
         }
     }
@@ -2152,6 +2174,7 @@ pub enum SmsMachineError {
     PsgClockDomainReversed,
     PsgClockAdvanceMismatch(u128),
     IoAuthorizationContextMismatch,
+    IoWriteCommit(TransactionError),
     PsgCommit(TransactionError),
     PsgEffect(sun_sms_psg::PsgError),
     PsgEffectIdExhausted,
@@ -7058,7 +7081,7 @@ mod tests {
     }
 
     #[test]
-    fn software_profile_resolves_vdp_write_and_full_byte_data_read_without_physical_identity() {
+    fn software_profile_resolves_vdp_and_ram_control_io_without_physical_identity() {
         let machine = synthetic_machine_with_context(
             vec![0x00],
             0,
@@ -7076,6 +7099,28 @@ mod tests {
         assert_eq!(write.hardware_requirements(), None);
         assert_eq!(write.device().revision(), DeviceRevision::Unknown);
         assert!(write.authorizes_port_write(0x12BE));
+
+        let ram_control = machine
+            .resolve_io_write_authorization(
+                IoOperationId::new("sms1.memory-control.system-ram-enable").unwrap(),
+                PortMatch::new(0x003E, 0x00FF).unwrap(),
+            )
+            .unwrap();
+        assert_eq!(
+            ram_control.basis(),
+            IoAuthorizationBasis::SoftwareCompatibility
+        );
+        assert_eq!(ram_control.sms_hardware_profile(), None);
+        assert_eq!(ram_control.hardware_requirements(), None);
+        assert_eq!(ram_control.device().revision(), DeviceRevision::Unknown);
+        assert!(ram_control.authorizes_port_write(0xA13E));
+        assert_eq!(
+            machine.resolve_io_write_authorization(
+                IoOperationId::new("sms1.memory-control.system-ram-enable").unwrap(),
+                PortMatch::new(0x003F, 0x00FF).unwrap(),
+            ),
+            Err(AuthorizationError::Blocked)
+        );
 
         let read = machine
             .resolve_io_read_authorization(
@@ -7116,6 +7161,13 @@ mod tests {
             machine.resolve_io_write_authorization(
                 IoOperationId::new("sms1.vdp.data-write").unwrap(),
                 PortMatch::new(0x00BE, 0x00FF).unwrap(),
+            ),
+            Err(AuthorizationError::Blocked)
+        );
+        assert_eq!(
+            machine.resolve_io_write_authorization(
+                IoOperationId::new("sms1.memory-control.system-ram-enable").unwrap(),
+                PortMatch::new(0x003E, 0x00FF).unwrap(),
             ),
             Err(AuthorizationError::Blocked)
         );
@@ -7186,6 +7238,163 @@ mod tests {
         assert_eq!(machine.current_time(), before);
         assert_eq!(machine.last_mapper_write_receipt(), None);
         assert_eq!(machine.memory().cartridge().sega_control(), Some(0));
+    }
+
+    #[test]
+    fn software_port_3e_toggles_system_ram_and_commits_once_at_io_completion() {
+        let program = vec![0x3E, 0xBB, 0xD3, 0x3E, 0x3E, 0xAB, 0xD3, 0x3E];
+        let cartridge = Cartridge::new_linear(program).unwrap();
+        let memory = SmsMemory::new(
+            cartridge,
+            MemoryControl::from_port_value(0xAB),
+            [0x5A; SYSTEM_RAM_BYTES],
+        );
+        let mut machine = synthetic_machine_with_memory_and_context_and_architectural_state(
+            memory,
+            Z80Registers::default(),
+            software_compatibility_context(),
+            Z80ArchitecturalState::synthetic_zeroed(),
+        );
+
+        assert_eq!(machine.memory().read(0xC000), BusRead::Driven(0x5A));
+        assert_eq!(run_fixture_instruction(&mut machine), 0x3E); // LD A,$BB
+        assert_eq!(run_fixture_instruction(&mut machine), 0xD3); // OUT ($3E),A
+        assert_eq!(machine.memory().memory_control().port_value(), 0xBB);
+        assert!(!machine.memory().memory_control().system_ram_enabled());
+        assert_eq!(machine.memory().read(0xC000), BusRead::Unmapped);
+        let terminal = machine.bridge().adapter().snapshot().terminal.unwrap();
+        assert!(terminal.is_committed(0));
+        assert!(terminal.commit_effect_id(0).is_some());
+        assert!(!machine.bridge().adapter().has_pending_transaction());
+
+        assert_eq!(run_fixture_instruction(&mut machine), 0x3E); // LD A,$AB
+        assert_eq!(run_fixture_instruction(&mut machine), 0xD3); // OUT ($3E),A
+        assert_eq!(machine.memory().memory_control().port_value(), 0xAB);
+        assert!(machine.memory().memory_control().system_ram_enabled());
+        assert_eq!(machine.memory().read(0xC000), BusRead::Driven(0x5A));
+        let terminal = machine.bridge().adapter().snapshot().terminal.unwrap();
+        assert!(terminal.is_committed(0));
+        assert!(terminal.commit_effect_id(0).is_some());
+        assert!(!machine.bridge().adapter().has_pending_transaction());
+    }
+
+    #[test]
+    fn software_port_3e_toggle_is_identical_under_partitioned_chronos_advances() {
+        let make_machine = || {
+            let cartridge = Cartridge::new_linear(vec![0xD3, 0x3E]).unwrap(); // OUT ($3E),A
+            let memory = SmsMemory::new(
+                cartridge,
+                MemoryControl::from_port_value(0xAB),
+                [0x5A; SYSTEM_RAM_BYTES],
+            );
+            synthetic_machine_with_memory_and_context_and_architectural_state(
+                memory,
+                Z80Registers {
+                    a: 0xBB,
+                    ..Z80Registers::default()
+                },
+                software_compatibility_context(),
+                Z80ArchitecturalState::synthetic_zeroed(),
+            )
+        };
+        let wait_sample = |action| match action {
+            Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            }),
+            Z80Action::MemoryRead(pins) if pins.wait_sample => Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            }),
+            Z80Action::IoWrite(pins) if pins.wait_sample => Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            }),
+            _ => None,
+        };
+
+        let mut whole = make_machine();
+        let whole_report = whole
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                11,
+                wait_sample,
+            )
+            .unwrap();
+        let mut chunked = make_machine();
+        let first = chunked
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                6,
+                wait_sample,
+            )
+            .unwrap();
+        let second = chunked
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                5,
+                wait_sample,
+            )
+            .unwrap();
+
+        assert_eq!(whole_report.tstates_completed, 11);
+        assert_eq!(whole_report.instructions_completed, 1);
+        assert_eq!(first.tstates_completed, 6);
+        assert_eq!(second.tstates_completed, 5);
+        assert_eq!(second.instructions_completed, 1);
+        assert_eq!(
+            whole.bridge().cpu().snapshot(),
+            chunked.bridge().cpu().snapshot()
+        );
+        assert_eq!(
+            whole.bridge().adapter().snapshot(),
+            chunked.bridge().adapter().snapshot()
+        );
+        assert_eq!(
+            whole.memory().memory_control(),
+            chunked.memory().memory_control()
+        );
+        assert_eq!(whole.memory().read(0xC000), chunked.memory().read(0xC000));
+        assert_eq!(whole.current_time(), chunked.current_time());
+        assert_eq!(whole.current_time(), MachineTime::from_ticks(11));
+        assert_eq!(whole.memory().memory_control().port_value(), 0xBB);
+        assert_eq!(whole.memory().read(0xC000), BusRead::Unmapped);
+        let terminal = whole.bridge().adapter().snapshot().terminal.unwrap();
+        assert!(terminal.is_committed(0));
+        assert!(terminal.commit_effect_id(0).is_some());
+    }
+
+    #[test]
+    fn software_port_3e_blocks_changes_to_any_other_memory_control_bit_before_advance() {
+        let mut machine = synthetic_machine_with_context(
+            vec![0xD3, 0x3E], // OUT ($3E),A
+            0,
+            Z80Registers {
+                a: 0xBA, // Differs from $AB in bit 4 and unsupported bit 0.
+                ..Z80Registers::default()
+            },
+            software_compatibility_context(),
+        );
+        machine.begin_instruction().unwrap();
+        for _ in 0..7 {
+            assert!(matches!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::TStateCompleted { .. }
+            ));
+        }
+        let before_time = machine.current_time();
+        let before_cpu = machine.bridge().cpu().snapshot();
+        let before_adapter = machine.bridge().adapter().snapshot();
+        assert_eq!(
+            fixture_step_supported(&mut machine),
+            MachineStepOutcome::BlockUnresolved {
+                reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
+            }
+        );
+        assert_eq!(machine.current_time(), before_time);
+        assert_eq!(machine.bridge().cpu().snapshot(), before_cpu);
+        assert_eq!(machine.bridge().adapter().snapshot(), before_adapter);
+        assert_eq!(machine.memory().memory_control().port_value(), 0xAB);
     }
 
     #[test]

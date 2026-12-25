@@ -1050,13 +1050,13 @@ const PRODUCTION_READ_REGISTRY: &[IoReadAuthorizationRecord] = &[];
 /// SHA-256 of the exact contract file below; it is not physical-hardware evidence.
 const SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity {
     digest: [
-        160, 48, 193, 47, 183, 237, 151, 113, 183, 102, 203, 5, 217, 11, 46, 154, 210, 86, 205,
-        142, 191, 158, 27, 1, 52, 156, 126, 23, 211, 88, 6, 120,
+        18, 3, 243, 68, 53, 94, 174, 2, 137, 36, 127, 101, 242, 204, 72, 104, 133, 219, 206, 67,
+        224, 235, 26, 75, 247, 163, 212, 103, 8, 178, 117, 43,
     ],
     class: EvidenceClass::Observation,
     review: EvidenceReviewDisposition::Accepted,
     source_locator: "docs/compatibility/SMS1_NTSC_JAPAN_MAPPER_VDP_IO_ADMISSION_20261224.md",
-    source_revision: "2e099b8363cc0b38f5dbb6238a0705402e219e2d",
+    source_revision: "ecf047cb156b145ad826ae684c41bd90a0132e7d",
     observation_scenario: Some(
         "owner-authorized SMS1 NTSC Japan software compatibility; not physical silicon",
     ),
@@ -1082,6 +1082,10 @@ const SMS1_VDP_DATA_PORT: PortMatch = PortMatch {
 };
 const SMS1_VDP_CONTROL_PORT: PortMatch = PortMatch {
     value: 0x00BF,
+    mask: 0x00FF,
+};
+const SMS1_MEMORY_CONTROL_PORT: PortMatch = PortMatch {
+    value: 0x003E,
     mask: 0x00FF,
 };
 
@@ -1112,6 +1116,21 @@ const SOFTWARE_COMPATIBILITY_REGISTRY: &[AuthorizationRecord] = &[
             hardware_requirements: None,
             operation: IoOperationId("sms1.vdp.control-write"),
             port: SMS1_VDP_CONTROL_PORT,
+            direction: IoDirection::Write,
+        },
+        evidence: SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+        boundary: CompatibilityBoundary::CompletedIoWriteOperation,
+        rendezvous: IoCommitRendezvous::CpuBridgeCompletion,
+    },
+    AuthorizationRecord {
+        selector: IoCommitAuthorizationSelector {
+            profile: SMS1_COMPATIBILITY_PROFILE,
+            software_model: SMS1_COMPATIBILITY_MODEL,
+            device: SMS_PHYSICAL_IDENTITY_UNRESOLVED,
+            sms_hardware_profile: None,
+            hardware_requirements: None,
+            operation: IoOperationId("sms1.memory-control.system-ram-enable"),
+            port: SMS1_MEMORY_CONTROL_PORT,
             direction: IoDirection::Write,
         },
         evidence: SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
@@ -2059,8 +2078,8 @@ mod tests {
         assert_eq!(
             authorization.evidence_digest(),
             [
-                160, 48, 193, 47, 183, 237, 151, 113, 183, 102, 203, 5, 217, 11, 46, 154, 210, 86,
-                205, 142, 191, 158, 27, 1, 52, 156, 126, 23, 211, 88, 6, 120,
+                18, 3, 243, 68, 53, 94, 174, 2, 137, 36, 127, 101, 242, 204, 72, 104, 133, 219,
+                206, 67, 224, 235, 26, 75, 247, 163, 212, 103, 8, 178, 117, 43,
             ]
         );
         assert_eq!(
@@ -2074,6 +2093,45 @@ mod tests {
         assert_eq!(
             resolve_io_commit_authorization(selector, runtime).unwrap_err(),
             AuthorizationError::InvalidSelector
+        );
+    }
+
+    #[test]
+    fn software_compatibility_system_ram_control_is_exact_and_keeps_physical_identity_unknown() {
+        let selector = IoCommitAuthorizationSelector::new(
+            ProfileIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            SoftwareDeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
+                .unwrap(),
+            IoOperationId::new("sms1.memory-control.system-ram-enable").unwrap(),
+            PortMatch::new(0x003E, 0x00FF).unwrap(),
+            IoDirection::Write,
+        );
+        let runtime = IoCommitRuntimeIdentity::new(17, 3).unwrap();
+        let authorization =
+            resolve_software_compatibility_io_commit_authorization(selector, runtime).unwrap();
+
+        assert_eq!(
+            authorization.basis(),
+            IoAuthorizationBasis::SoftwareCompatibility
+        );
+        assert_eq!(authorization.sms_hardware_profile(), None);
+        assert_eq!(authorization.hardware_requirements(), None);
+        assert_eq!(authorization.device().revision(), DeviceRevision::Unknown);
+        assert!(authorization.authorizes_port_write(0xA13E));
+
+        let wrong_port = IoCommitAuthorizationSelector::new(
+            ProfileIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            SoftwareDeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
+                .unwrap(),
+            IoOperationId::new("sms1.memory-control.system-ram-enable").unwrap(),
+            PortMatch::new(0x003F, 0x00FF).unwrap(),
+            IoDirection::Write,
+        );
+        assert_eq!(
+            resolve_software_compatibility_io_commit_authorization(wrong_port, runtime),
+            Err(AuthorizationError::Blocked)
         );
     }
 
@@ -2125,8 +2183,8 @@ mod tests {
         assert_eq!(
             authorization.evidence_digest(),
             [
-                160, 48, 193, 47, 183, 237, 151, 113, 183, 102, 203, 5, 217, 11, 46, 154, 210, 86,
-                205, 142, 191, 158, 27, 1, 52, 156, 126, 23, 211, 88, 6, 120,
+                18, 3, 243, 68, 53, 94, 174, 2, 137, 36, 127, 101, 242, 204, 72, 104, 133, 219,
+                206, 67, 224, 235, 26, 75, 247, 163, 212, 103, 8, 178, 117, 43,
             ]
         );
         assert_eq!(
