@@ -2082,10 +2082,7 @@ fn dd_prefix_enters_resumable_ix_opcode_fetch_after_m1() {
     cpu.complete_m1_tstate(wait(id, 0, WaitBoundary::T2Falling, false))
         .unwrap();
     cpu.complete_m1_tstate(opcode(id, 0xDD)).unwrap();
-    assert_eq!(
-        cpu.complete_m1_tstate(Z80TStateInput::default()),
-        Ok(())
-    );
+    assert_eq!(cpu.complete_m1_tstate(Z80TStateInput::default()), Ok(()));
 
     let snapshot = cpu.snapshot();
     assert!(matches!(
