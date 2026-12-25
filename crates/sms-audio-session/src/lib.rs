@@ -810,17 +810,22 @@ mod tests {
             })
         });
 
-        assert!(matches!(
-            result,
+        let (raster_error, samples_written) = match result {
             Err(SmsAudioSessionFrameError::Runtime(
                 SmsRuntimeSoftwareFrameCaptureError::Boundary(
                     sun_sms_runtime::SmsVdpBoundaryCaptureRunError::Raster {
-                        error: sun_sms_runtime::VdpRasterDispatchError::SoftwareRasterTimeOverflow,
-                        ..
-                    }
-                )
-            ))
-        ));
+                        error,
+                        samples_written,
+                    },
+                ),
+            )) => (error, samples_written),
+            _ => panic!("expected the original mid-frame raster overflow error"),
+        };
+        assert_eq!(
+            raster_error,
+            sun_sms_runtime::VdpRasterDispatchError::SoftwareRasterTimeOverflow
+        );
+        assert!(samples_written > 0, "the failing line must have captured PSG edges");
         assert_eq!(session.runtime().raster_cursor().unwrap().next_position(), (0, 80));
         assert!(session.sink.samples.is_empty());
         assert_eq!(session.counters().psg_samples_captured, 0);
