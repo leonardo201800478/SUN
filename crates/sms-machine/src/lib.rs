@@ -364,6 +364,100 @@ impl SmsMachine {
         }
     }
 
+    /// Return the explicit inactive `/WAIT` observation for the `sms1-ntsc-japan`
+    /// software-compatibility profile strictly when `action` targets an admitted
+    /// operation.
+    ///
+    /// Physical SMS1 `/WAIT` timing remains `UNKNOWN`. This policy never runs for
+    /// unadmitted I/O (`$BF` read, `$7E`/`$7F`, `$DC`/`$DD`, `$3E`/`$3F`),
+    /// `FFFC != 0`, unmapped memory, unsupported VDP register writes, or non-
+    /// compatibility machine contexts; those remain fail-closed (`None`).
+    pub fn software_modeled_wait_sample(&self, action: Z80Action) -> Option<WaitSampleInput> {
+        if !self.is_sms1_software_compatibility_context() {
+            return None;
+        }
+        let inactive = WaitSampleInput {
+            source: WaitSource::SoftwareProfile,
+            asserted: false,
+        };
+        match action {
+            Z80Action::M1(pins) if pins.wait_sample => {
+                matches!(self.memory.read(pins.address), BusRead::Driven(_)).then_some(inactive)
+            }
+            Z80Action::MemoryRead(pins) if pins.wait_sample => {
+                matches!(self.memory.read(pins.address), BusRead::Driven(_)).then_some(inactive)
+            }
+            Z80Action::MemoryWrite(pins) if pins.wait_sample => {
+                let system_ram_target = pins.address >= SYSTEM_RAM_START
+                    && pins.address <= SYSTEM_RAM_MIRROR_END
+                    && self.memory.memory_control().system_ram_enabled();
+                if system_ram_target {
+                    return self
+                        .pending_mapper_write_authorization
+                        .is_none()
+                        .then_some(inactive);
+                }
+                if (0xFFFC..=0xFFFF).contains(&pins.address) {
+                    let admitted = match self.pending_mapper_write_authorization {
+                        Some(pending) => pending.matches(pins),
+                        None if pins.phase == MemoryWritePhase::T1 => self
+                            .memory
+                            .authorize_software_compatibility_mapper_write(pins.address, pins.data)
+                            .is_ok(),
+                        None => false,
+                    };
+                    return admitted.then_some(inactive);
+                }
+                None
+            }
+            Z80Action::IoRead(pins) if pins.wait_sample => {
+                if decode_sms_io_read(pins.port_address) != Some(SmsIoReadTarget::VdpData) {
+                    return None;
+                }
+                let admitted = match self.pending_io_read_authorization {
+                    Some(pending) => pending.matches(pins),
+                    None if pins.phase == sun_z80_core::IoCyclePhase::T1 => {
+                        let operation = IoOperationId::new("sms1.vdp.data-read")?;
+                        let port = PortMatch::new(0x00BE, 0x00FF)?;
+                        let Ok(authorization) = self.resolve_io_read_authorization(operation, port)
+                        else {
+                            return None;
+                        };
+                        self.io_read_authorization_matches_context(authorization)
+                            && authorization.authorizes_port_read(pins.port_address)
+                    }
+                    None => false,
+                };
+                admitted.then_some(inactive)
+            }
+            Z80Action::IoWrite(pins) if pins.wait_sample => {
+                let decoded = decode_sms_io_write(pins.port_address, pins.data)?;
+                if !decoded.is_software_compatibility() {
+                    return None;
+                }
+                let admitted = match self.pending_io_write_authorization {
+                    Some(pending) => {
+                        pending.matches(pins, decoded)
+                            && self.io_write_is_authorized(pins, pending.authorization)
+                    }
+                    None if pins.phase == sun_z80_core::IoCyclePhase::T1 => {
+                        let port = PortMatch::new(u16::from(pins.port_address as u8), 0x00FF)?;
+                        let operation = IoOperationId::new(decoded.operation_id())?;
+                        let Ok(authorization) =
+                            self.resolve_io_write_authorization(operation, port)
+                        else {
+                            return None;
+                        };
+                        self.io_write_is_authorized(pins, authorization)
+                    }
+                    None => false,
+                };
+                admitted.then_some(inactive)
+            }
+            _ => None,
+        }
+    }
+
     fn is_sms1_software_compatibility_context(&self) -> bool {
         let expected_profile = SMS1_NTSC_JAPAN.profile_identity();
         let expected_model = SoftwareDeviceModelIdentity::new(
@@ -592,6 +686,28 @@ impl SmsMachine {
         &mut self,
         constraints: AdvanceConstraints,
         max_tstates: u64,
+        wait_sample_provider: F,
+        advance_psg_clock: bool,
+        psg_capture: Option<&mut [SmsPsgCaptureSample]>,
+        capture_written: &mut usize,
+    ) -> Result<SmsCpuRunReport, SmsMachineError>
+    where
+        F: FnMut(Z80Action) -> Option<WaitSampleInput>,
+    {
+        self.run_until_internal_with_wait_mode::<F, CAPTURE_PSG, false>(
+            constraints,
+            max_tstates,
+            wait_sample_provider,
+            advance_psg_clock,
+            psg_capture,
+            capture_written,
+        )
+    }
+
+    fn run_until_internal_with_wait_mode<F, const CAPTURE_PSG: bool, const SOFTWARE_WAIT: bool>(
+        &mut self,
+        constraints: AdvanceConstraints,
+        max_tstates: u64,
         mut wait_sample_provider: F,
         advance_psg_clock: bool,
         mut psg_capture: Option<&mut [SmsPsgCaptureSample]>,
@@ -698,7 +814,11 @@ impl SmsMachine {
                 || matches!(action, Z80Action::IoRead(pins) if pins.wait_sample)
                 || matches!(action, Z80Action::IoWrite(pins) if pins.wait_sample);
             if wait_required && self.pending_wait_sample.is_none() {
-                self.pending_wait_sample = wait_sample_provider(action);
+                self.pending_wait_sample = if SOFTWARE_WAIT {
+                    self.software_modeled_wait_sample(action)
+                } else {
+                    wait_sample_provider(action)
+                };
             }
             let wait_input = if wait_required {
                 self.pending_wait_sample
@@ -7209,5 +7329,345 @@ mod tests {
         assert_eq!(machine.bridge().cpu().snapshot(), before_cpu);
         assert_eq!(machine.vdp().snapshot(), before_vdp);
         assert_eq!(machine.bridge().adapter().snapshot(), before_adapter);
+    }
+
+    #[test]
+    fn software_modeled_wait_policy_admits_only_profile_operations_and_stays_fail_closed() {
+        use sun_z80_core::{
+            IoCyclePhase, IoReadPins, IoWritePins, M1Phase, M1Pins, MemoryWritePins,
+        };
+
+        let mut machine = synthetic_machine_with_context(
+            vec![0x00; 0x4000],
+            0,
+            Z80Registers::default(),
+            software_compatibility_context(),
+        );
+        let expected = Some(WaitSampleInput {
+            source: WaitSource::SoftwareProfile,
+            asserted: false,
+        });
+
+        let m1_rom = Z80Action::M1(M1Pins {
+            transaction_id: 1,
+            phase: M1Phase::T2,
+            address: 0x0000,
+            m1_n: false,
+            mreq_n: false,
+            rd_n: false,
+            rfsh_n: true,
+            wait_sample: true,
+            opcode_sample: false,
+        });
+        assert_eq!(machine.software_modeled_wait_sample(m1_rom), expected);
+
+        let ram_write = Z80Action::MemoryWrite(MemoryWritePins {
+            transaction_id: 2,
+            phase: MemoryWritePhase::T1,
+            address: 0xC000,
+            data: 0x42,
+            m1_n: true,
+            mreq_n: false,
+            rd_n: true,
+            wr_n: true,
+            rfsh_n: true,
+            wait_sample: true,
+            commit_boundary: false,
+        });
+        assert_eq!(machine.software_modeled_wait_sample(ram_write), expected);
+
+        let rom_write = Z80Action::MemoryWrite(MemoryWritePins {
+            transaction_id: 3,
+            phase: MemoryWritePhase::T1,
+            address: 0x0000,
+            data: 0x42,
+            m1_n: true,
+            mreq_n: false,
+            rd_n: true,
+            wr_n: true,
+            rfsh_n: true,
+            wait_sample: true,
+            commit_boundary: false,
+        });
+        assert_eq!(machine.software_modeled_wait_sample(rom_write), None);
+
+        let fffc_nonzero = Z80Action::MemoryWrite(MemoryWritePins {
+            transaction_id: 4,
+            phase: MemoryWritePhase::T1,
+            address: 0xFFFC,
+            data: 0x08,
+            m1_n: true,
+            mreq_n: false,
+            rd_n: true,
+            wr_n: true,
+            rfsh_n: true,
+            wait_sample: true,
+            commit_boundary: false,
+        });
+        assert_eq!(machine.software_modeled_wait_sample(fffc_nonzero), None);
+
+        let vdp_data_read = Z80Action::IoRead(IoReadPins {
+            transaction_id: 5,
+            phase: IoCyclePhase::T1,
+            port_address: 0x12BE,
+            iorq_n: false,
+            rd_n: false,
+            wait_sample: true,
+            data_sample: false,
+        });
+        assert_eq!(
+            machine.software_modeled_wait_sample(vdp_data_read),
+            expected
+        );
+
+        let vdp_status_read = Z80Action::IoRead(IoReadPins {
+            transaction_id: 6,
+            phase: IoCyclePhase::T1,
+            port_address: 0x00BF,
+            iorq_n: false,
+            rd_n: false,
+            wait_sample: true,
+            data_sample: false,
+        });
+        assert_eq!(machine.software_modeled_wait_sample(vdp_status_read), None);
+
+        let vdp_data_write = Z80Action::IoWrite(IoWritePins {
+            transaction_id: 7,
+            phase: IoCyclePhase::T1,
+            port_address: 0x12BE,
+            data: 0x5A,
+            iorq_n: false,
+            wr_n: false,
+            wait_sample: true,
+            device_commit_pending: false,
+        });
+        assert_eq!(
+            machine.software_modeled_wait_sample(vdp_data_write),
+            expected
+        );
+
+        let vdp_ctrl_write = Z80Action::IoWrite(IoWritePins {
+            transaction_id: 8,
+            phase: IoCyclePhase::T1,
+            port_address: 0x12BF,
+            data: 0x06,
+            iorq_n: false,
+            wr_n: false,
+            wait_sample: true,
+            device_commit_pending: false,
+        });
+        assert_eq!(
+            machine.software_modeled_wait_sample(vdp_ctrl_write),
+            expected
+        );
+
+        for blocked_port in [0x9F7E_u16, 0x9F7F, 0x00DC, 0x00DD, 0x003E, 0x003F] {
+            let blocked = Z80Action::IoWrite(IoWritePins {
+                transaction_id: 9,
+                phase: IoCyclePhase::T1,
+                port_address: blocked_port,
+                data: 0x9F,
+                iorq_n: false,
+                wr_n: false,
+                wait_sample: true,
+                device_commit_pending: false,
+            });
+            assert_eq!(
+                machine.software_modeled_wait_sample(blocked),
+                None,
+                "port {blocked_port:#06X} must stay fail-closed"
+            );
+        }
+
+        // Unsupported VDP register index (R#11) must stay fail-closed.
+        let mut state = machine.vdp().snapshot();
+        state.control_pending = true;
+        state.first_control_byte = 0;
+        machine.vdp.restore(state).unwrap();
+        let bad_reg = Z80Action::IoWrite(IoWritePins {
+            transaction_id: 10,
+            phase: IoCyclePhase::T1,
+            port_address: 0x12BF,
+            data: 0x8B,
+            iorq_n: false,
+            wr_n: false,
+            wait_sample: true,
+            device_commit_pending: false,
+        });
+        assert_eq!(machine.software_modeled_wait_sample(bad_reg), None);
+
+        // Non-compatibility context must never synthesize SoftwareProfile /WAIT.
+        let non_compat = synthetic_machine();
+        assert_eq!(non_compat.software_modeled_wait_sample(m1_rom), None);
+    }
+
+    #[test]
+    fn software_modeled_wait_rejects_unmapped_open_bus_memory_reads() {
+        use sun_z80_core::{M1Phase, M1Pins, MemoryReadPhase, MemoryReadPins};
+
+        let memory = SmsMemory::with_bios_and_cartridge(
+            None,
+            None,
+            MemoryControl::from_port_value(0xAB),
+            [0; SYSTEM_RAM_BYTES],
+        );
+        let machine = synthetic_machine_with_memory_and_context_and_architectural_state(
+            memory,
+            Z80Registers::default(),
+            software_compatibility_context(),
+            Z80ArchitecturalState::synthetic_zeroed(),
+        );
+
+        assert_eq!(machine.memory().read(0x0000), BusRead::OpenBus);
+
+        let unmapped_m1 = Z80Action::M1(M1Pins {
+            transaction_id: 101,
+            phase: M1Phase::T2,
+            address: 0x0000,
+            m1_n: false,
+            mreq_n: false,
+            rd_n: false,
+            rfsh_n: true,
+            wait_sample: true,
+            opcode_sample: false,
+        });
+        assert_eq!(machine.software_modeled_wait_sample(unmapped_m1), None);
+
+        let unmapped_read = Z80Action::MemoryRead(MemoryReadPins {
+            transaction_id: 102,
+            phase: MemoryReadPhase::T2,
+            address: 0x0000,
+            m1_n: true,
+            mreq_n: false,
+            rd_n: false,
+            rfsh_n: true,
+            wait_sample: true,
+            data_sample: false,
+            transaction_complete: false,
+        });
+        assert_eq!(machine.software_modeled_wait_sample(unmapped_read), None);
+    }
+
+    #[test]
+    fn software_modeled_wait_preserves_transaction_identity_across_horizon_resume() {
+        let mut machine = synthetic_machine_with_context(
+            vec![0x3E, 0x5A, 0x32, 0x00, 0xC0], // LD A,$5A; LD ($C000),A
+            0,
+            Z80Registers::default(),
+            software_compatibility_context(),
+        );
+        let mut written = 0usize;
+
+        // Complete M1 T1, leaving the CPU at the WAIT-sampling phase.
+        let first = machine
+            .run_until_internal_with_wait_mode::<_, false, true>(
+                AdvanceConstraints::new(MachineTime::from_ticks(1)),
+                20,
+                |_| None,
+                false,
+                None,
+                &mut written,
+            )
+            .unwrap();
+
+        assert_eq!(first.tstates_completed, 1);
+
+        let pending_action = machine.bridge().cpu().next_action().unwrap();
+        let transaction_id = match pending_action {
+            Z80Action::M1(pins) if pins.phase == M1Phase::T2 && pins.wait_sample => {
+                pins.transaction_id
+            }
+            other => panic!("expected M1 T2 WAIT sampling action, got {other:?}"),
+        };
+
+        // The safe horizon is an absolute machine-time coordinate. The first
+        // run ended at tick 1, so tick 2 permits exactly one additional T-state.
+        // Inspect the cursor before the M1 transaction completes and clears it.
+        let resumed = machine
+            .run_until_internal_with_wait_mode::<_, false, true>(
+                AdvanceConstraints::new(MachineTime::from_ticks(2)),
+                20,
+                |_| None,
+                false,
+                None,
+                &mut written,
+            )
+            .unwrap();
+
+        assert_eq!(resumed.tstates_completed, 1);
+
+        let cursor = machine
+            .wait_sample_cursor
+            .expect("WAIT cursor must be recorded after the sampled T-state");
+
+        assert_eq!(cursor.transaction_id, transaction_id);
+        assert_eq!(cursor.source, WaitSource::SoftwareProfile);
+        assert_eq!(cursor.next_sample_id, 1);
+
+        // Finish execution only after validating the resumable transaction state.
+        let completed = machine
+            .run_until_internal_with_wait_mode::<_, false, true>(
+                AdvanceConstraints::new(MachineTime::from_ticks(20)),
+                20,
+                |_| None,
+                false,
+                None,
+                &mut written,
+            )
+            .unwrap();
+
+        assert!(completed.tstates_completed > 0);
+        assert_eq!(machine.memory().read(0xC000), BusRead::Driven(0x5A));
+    }
+    #[test]
+    fn software_modeled_wait_keeps_bf_status_read_and_nonzero_fffc_blocked() {
+        // IN A, ($BF) fails closed without mutating CPU, VDP, or CHRONOS.
+        let mut bf_machine = synthetic_machine_with_context(
+            vec![0xDB, 0xBF],
+            0,
+            Z80Registers::default(),
+            software_compatibility_context(),
+        );
+        let mut written = 0usize;
+        let bf_report = bf_machine
+            .run_until_internal_with_wait_mode::<_, false, true>(
+                AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                20,
+                |_| None,
+                false,
+                None,
+                &mut written,
+            )
+            .unwrap();
+        assert!(matches!(
+            bf_report.stop_reason,
+            SmsCpuRunStopReason::BlockUnresolved {
+                reason: MachineStepBlockReason::IoReadAuthorizationMissing
+            }
+        ));
+
+        // LD A, 8; LD ($FFFC), A fails closed on non-zero control write.
+        let mut fffc_machine = synthetic_machine_with_context(
+            vec![0x3E, 0x08, 0x32, 0xFC, 0xFF],
+            0,
+            Z80Registers::default(),
+            software_compatibility_context(),
+        );
+        let fffc_report = fffc_machine
+            .run_until_internal_with_wait_mode::<_, false, true>(
+                AdvanceConstraints::new(MachineTime::from_ticks(100)),
+                30,
+                |_| None,
+                false,
+                None,
+                &mut written,
+            )
+            .unwrap();
+        assert!(matches!(
+            fffc_report.stop_reason,
+            SmsCpuRunStopReason::BlockUnresolved {
+                reason: MachineStepBlockReason::MapperWriteAuthorizationMissing
+            }
+        ));
     }
 }

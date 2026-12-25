@@ -334,6 +334,34 @@ where
     pub fn run_software_modeled_frame_with_audio<F>(
         &mut self,
         latched_vertical_scroll: u8,
+        wait_sample_provider: F,
+    ) -> Result<SmsAudioSessionFrameOutcome, SmsAudioSessionFrameError>
+    where
+        F: FnMut(Z80Action) -> Option<WaitSampleInput>,
+    {
+        self.run_software_modeled_frame_with_audio_mode::<F, false>(
+            latched_vertical_scroll,
+            wait_sample_provider,
+        )
+    }
+
+    /// Same unified frame/audio path using the explicit `sms1-ntsc-japan`
+    /// software-compatibility `/WAIT` policy (`WaitSource::SoftwareProfile`).
+    ///
+    /// Physical SMS1 `/WAIT` timing remains `UNKNOWN`. Unadmitted operations
+    /// continue returning `None` and fail closed.
+    pub fn run_software_modeled_frame_with_software_wait(
+        &mut self,
+        latched_vertical_scroll: u8,
+    ) -> Result<SmsAudioSessionFrameOutcome, SmsAudioSessionFrameError> {
+        self.run_software_modeled_frame_with_audio_mode::<_, true>(latched_vertical_scroll, |_| {
+            None
+        })
+    }
+
+    fn run_software_modeled_frame_with_audio_mode<F, const SOFTWARE_WAIT: bool>(
+        &mut self,
+        latched_vertical_scroll: u8,
         mut wait_sample_provider: F,
     ) -> Result<SmsAudioSessionFrameOutcome, SmsAudioSessionFrameError>
     where
@@ -369,12 +397,21 @@ where
                 .map_err(SmsAudioSessionFrameError::Audio)?;
         }
 
-        let outcome = self.runtime.run_software_modeled_frame_with_psg_capture(
-            latched_vertical_scroll,
-            &mut self.capture,
-            &mut self.frame_capture,
-            &mut wait_sample_provider,
-        );
+        let outcome = if SOFTWARE_WAIT {
+            self.runtime
+                .run_software_modeled_frame_with_psg_capture_and_software_wait(
+                    latched_vertical_scroll,
+                    &mut self.capture,
+                    &mut self.frame_capture,
+                )
+        } else {
+            self.runtime.run_software_modeled_frame_with_psg_capture(
+                latched_vertical_scroll,
+                &mut self.capture,
+                &mut self.frame_capture,
+                &mut wait_sample_provider,
+            )
+        };
 
         match outcome {
             Err(error) => {
@@ -1213,5 +1250,83 @@ mod tests {
             session_a.runtime().raster_cursor().unwrap().next_position(),
             (2, 0)
         );
+    }
+
+    #[test]
+    fn software_modeled_wait_is_deterministic_and_chunk_invariant_for_frames_and_psg() {
+        let mut rom = vec![0u8; 0x8000];
+        rom[..0x18].copy_from_slice(&[
+            0x3E, 0x06, 0xD3, 0xBF, 0x3E, 0x80, 0xD3, 0xBF, // R#0 <- 0x06
+            0x3E, 0x40, 0xD3, 0xBF, 0x3E, 0x81, 0xD3, 0xBF, // R#1 <- 0x40
+            0x3E, 0x00, 0xD3, 0xBF, 0x3E, 0xC0, 0x18, 0xFE, // CRAM addr 0; JR -2
+        ]);
+
+        let build = |owner: u64, capture_capacity: usize| {
+            let media = SmsRuntimeMedia::from_bytes("software-wait-det.sms", rom.clone()).unwrap();
+            let runtime =
+                SmsRuntime::from_media_for_profile(media, SMS1_NTSC_JAPAN, owner).unwrap();
+            let sink = FakeSink::new(usize::MAX);
+            let config = SmsAudioSessionConfig {
+                source_rate: RationalRate::new(1, 1).unwrap(),
+                coefficients: [[1.0; 1]; 1],
+                transfer: PsgOutputTransfer::ares_v148_master_system(),
+                analog_stage: None,
+                capture_capacity,
+                pcm_capacity: capture_capacity.max(32),
+            };
+            SmsAudioSession::new(runtime, sink, config).unwrap()
+        };
+
+        let mut whole = build(901, 32);
+        let mut split = build(902, 1);
+
+        let whole_f0 = whole
+            .run_software_modeled_frame_with_software_wait(0)
+            .unwrap();
+        let split_f0 = split
+            .run_software_modeled_frame_with_software_wait(0)
+            .unwrap();
+        assert!(matches!(
+            whole_f0,
+            SmsAudioSessionFrameOutcome::FrameComplete {
+                frame: SmsRuntimeCompletedFrame::Unconfigured { frame_index: 0, .. },
+                ..
+            }
+        ));
+        assert!(matches!(
+            split_f0,
+            SmsAudioSessionFrameOutcome::FrameComplete {
+                frame: SmsRuntimeCompletedFrame::Unconfigured { frame_index: 0, .. },
+                ..
+            }
+        ));
+        assert_eq!(whole.sink.samples, split.sink.samples);
+
+        let whole_f1 = whole
+            .run_software_modeled_frame_with_software_wait(0)
+            .unwrap();
+        let split_f1 = split
+            .run_software_modeled_frame_with_software_wait(0)
+            .unwrap();
+        let (frame_w, audio_w) = match whole_f1 {
+            SmsAudioSessionFrameOutcome::FrameComplete {
+                frame: SmsRuntimeCompletedFrame::Mode4(frame),
+                audio,
+                ..
+            } => (frame, audio),
+            _ => panic!("expected Mode4 frame 1 for whole session"),
+        };
+        let (frame_s, audio_s) = match split_f1 {
+            SmsAudioSessionFrameOutcome::FrameComplete {
+                frame: SmsRuntimeCompletedFrame::Mode4(frame),
+                audio,
+                ..
+            } => (frame, audio),
+            _ => panic!("expected Mode4 frame 1 for chunked capture session"),
+        };
+        assert_eq!(frame_w, frame_s);
+        assert_eq!(audio_w, audio_s);
+        assert_eq!(whole.sink.samples, split.sink.samples);
+        assert_eq!(whole.current_time(), split.current_time());
     }
 }
