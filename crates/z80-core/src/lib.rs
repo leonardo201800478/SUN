@@ -321,6 +321,10 @@ fn ed_absolute_pair_transfer(opcode: u8) -> Option<(Z80RegisterPair, EdAbsoluteP
     Some((pair, direction))
 }
 
+fn ed_absolute_pair_transfer_valid(transfer: EdAbsolutePairTransfer) -> bool {
+    ed_absolute_pair_transfer(transfer.opcode) == Some((transfer.pair, transfer.direction))
+}
+
 fn read_stack_pair(
     registers: &Z80Registers,
     architectural_state: &Z80ArchitecturalState,
@@ -4007,7 +4011,8 @@ impl Z80 {
                         });
                     }
                     MemoryReadPurpose::EdAbsolutePairAddressLow(transfer) => {
-                        if read.address != transfer.instruction_address.wrapping_add(2)
+                        if !ed_absolute_pair_transfer_valid(transfer)
+                            || read.address != transfer.instruction_address.wrapping_add(2)
                             || self.registers.pc != transfer.instruction_address.wrapping_add(2)
                             || read_register_pair(&self.registers, transfer.pair) != transfer.pair_value
                             || self.architectural_state.f != transfer.previous_flags
@@ -4039,7 +4044,8 @@ impl Z80 {
                         transfer,
                         low_address_byte,
                     } => {
-                        if read.address != transfer.instruction_address.wrapping_add(3)
+                        if !ed_absolute_pair_transfer_valid(transfer)
+                            || read.address != transfer.instruction_address.wrapping_add(3)
                             || self.registers.pc != transfer.instruction_address.wrapping_add(3)
                             || read_register_pair(&self.registers, transfer.pair) != transfer.pair_value
                             || self.architectural_state.f != transfer.previous_flags
@@ -4087,7 +4093,8 @@ impl Z80 {
                         };
                     }
                     MemoryReadPurpose::EdAbsolutePairLoadLow { transfer, address } => {
-                        if transfer.direction != EdAbsolutePairDirection::Load
+                        if !ed_absolute_pair_transfer_valid(transfer)
+                            || transfer.direction != EdAbsolutePairDirection::Load
                             || read.address != address
                             || self.registers.pc != transfer.instruction_address.wrapping_add(4)
                             || read_register_pair(&self.registers, transfer.pair)
@@ -4122,7 +4129,8 @@ impl Z80 {
                         address,
                         low_data_byte,
                     } => {
-                        if transfer.direction != EdAbsolutePairDirection::Load
+                        if !ed_absolute_pair_transfer_valid(transfer)
+                            || transfer.direction != EdAbsolutePairDirection::Load
                             || read.address != address.wrapping_add(1)
                             || self.registers.pc != transfer.instruction_address.wrapping_add(4)
                             || read_register_pair(&self.registers, transfer.pair)
@@ -4656,7 +4664,8 @@ impl Z80 {
                         address,
                         high_byte,
                     } => {
-                        if transfer.direction != EdAbsolutePairDirection::Store
+                        if !ed_absolute_pair_transfer_valid(transfer)
+                            || transfer.direction != EdAbsolutePairDirection::Store
                             || write.address != address
                             || write.data != transfer.pair_value as u8
                             || high_byte != (transfer.pair_value >> 8) as u8
@@ -4694,7 +4703,8 @@ impl Z80 {
                         address,
                         low_byte,
                     } => {
-                        if transfer.direction != EdAbsolutePairDirection::Store
+                        if !ed_absolute_pair_transfer_valid(transfer)
+                            || transfer.direction != EdAbsolutePairDirection::Store
                             || write.address != address.wrapping_add(1)
                             || write.data != (transfer.pair_value >> 8) as u8
                             || low_byte != transfer.pair_value as u8
@@ -6069,7 +6079,8 @@ impl Z80 {
                                 == Some(snapshot.next_transaction_id)
                     }
                     MemoryReadPurpose::EdAbsolutePairAddressLow(transfer) => {
-                        state.address == transfer.instruction_address.wrapping_add(2)
+                        ed_absolute_pair_transfer_valid(transfer)
+                            && state.address == transfer.instruction_address.wrapping_add(2)
                             && state.phase != MemoryReadPhase::T4
                             && snapshot.registers.pc == transfer.instruction_address.wrapping_add(2)
                             && read_register_pair(&snapshot.registers, transfer.pair)
@@ -6082,7 +6093,8 @@ impl Z80 {
                                 == Some(snapshot.next_transaction_id)
                     }
                     MemoryReadPurpose::EdAbsolutePairAddressHigh { transfer, .. } => {
-                        state.address == transfer.instruction_address.wrapping_add(3)
+                        ed_absolute_pair_transfer_valid(transfer)
+                            && state.address == transfer.instruction_address.wrapping_add(3)
                             && state.phase != MemoryReadPhase::T4
                             && snapshot.registers.pc == transfer.instruction_address.wrapping_add(3)
                             && read_register_pair(&snapshot.registers, transfer.pair)
@@ -6095,7 +6107,8 @@ impl Z80 {
                                 == Some(snapshot.next_transaction_id)
                     }
                     MemoryReadPurpose::EdAbsolutePairLoadLow { transfer, address } => {
-                        transfer.direction == EdAbsolutePairDirection::Load
+                        ed_absolute_pair_transfer_valid(transfer)
+                            && transfer.direction == EdAbsolutePairDirection::Load
                             && state.address == address
                             && state.phase != MemoryReadPhase::T4
                             && snapshot.registers.pc == transfer.instruction_address.wrapping_add(4)
@@ -6111,7 +6124,8 @@ impl Z80 {
                     MemoryReadPurpose::EdAbsolutePairLoadHigh {
                         transfer, address, ..
                     } => {
-                        transfer.direction == EdAbsolutePairDirection::Load
+                        ed_absolute_pair_transfer_valid(transfer)
+                            && transfer.direction == EdAbsolutePairDirection::Load
                             && state.address == address.wrapping_add(1)
                             && state.phase != MemoryReadPhase::T4
                             && snapshot.registers.pc == transfer.instruction_address.wrapping_add(4)
@@ -6238,7 +6252,8 @@ impl Z80 {
                         address,
                         high_byte,
                     } => {
-                        transfer.direction == EdAbsolutePairDirection::Store
+                        ed_absolute_pair_transfer_valid(transfer)
+                            && transfer.direction == EdAbsolutePairDirection::Store
                             && state.address == address
                             && state.data == transfer.pair_value as u8
                             && high_byte == (transfer.pair_value >> 8) as u8
@@ -6257,7 +6272,8 @@ impl Z80 {
                         address,
                         low_byte,
                     } => {
-                        transfer.direction == EdAbsolutePairDirection::Store
+                        ed_absolute_pair_transfer_valid(transfer)
+                            && transfer.direction == EdAbsolutePairDirection::Store
                             && state.address == address.wrapping_add(1)
                             && state.data == (transfer.pair_value >> 8) as u8
                             && low_byte == transfer.pair_value as u8
