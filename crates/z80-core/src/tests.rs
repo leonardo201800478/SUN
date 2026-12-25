@@ -10778,7 +10778,8 @@ fn ed_block_io_snapshots_reject_mutated_port_and_transfer_payloads() {
     architectural_state.wz = Some(0x4321);
     architectural_state.q = Some(0x56);
 
-    let mut input_cpu = Z80::new_with_identity_and_architectural_state(registers, architectural_state, 1, 1);
+    let mut input_cpu =
+        Z80::new_with_identity_and_architectural_state(registers, architectural_state, 1, 1);
     let input_second_m1 = complete_ed_block_io_prefix(&mut input_cpu, 0xA2, false);
     input_cpu
         .complete_internal_tstate(Z80TStateInput::default())
@@ -10808,7 +10809,8 @@ fn ed_block_io_snapshots_reject_mutated_port_and_transfer_payloads() {
         Err(Z80Error::InvalidSnapshot)
     );
 
-    let mut output_cpu = Z80::new_with_architectural_state(registers, architectural_state);
+    let mut output_cpu =
+        Z80::new_with_identity_and_architectural_state(registers, architectural_state, 1, 1);
     let output_second_m1 = complete_ed_block_io_prefix(&mut output_cpu, 0xA3, false);
     output_cpu
         .complete_internal_tstate(Z80TStateInput::default())
