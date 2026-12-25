@@ -8397,6 +8397,9 @@ fn run_ed_load_special_register(
     let mut elapsed_tstates = 8_u32;
     complete_ed_pair_prefix(&mut cpu, opcode_byte, restore_each_tstate);
     let refreshed_r = cpu.registers().r;
+    let expected_refreshed_r =
+        (initial_r & 0x80) | (initial_r.wrapping_add(2) & 0x7F);
+    assert_eq!(refreshed_r, expected_refreshed_r);
     assert_eq!(cpu.registers().i, initial_i);
     assert_eq!(cpu.registers().r, refreshed_r);
 
