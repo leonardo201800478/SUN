@@ -386,23 +386,13 @@ fn repeated_prefix_matrix_records_precedence_and_exceptions() {
         );
         assert!(matches!(columns[6], "FACT" | "OBSERVATION" | "UNKNOWN"));
         let expected_status = match columns[0] {
-            "DD DD 21 nn nn"
-            | "DD FD 21 nn nn"
-            | "FD DD 21 nn nn"
-            | "FD FD 21 nn nn"
-            | "DD ED 44"
-            | "FD ED 4D"
-            | "DD EB"
-            | "FD EB"
-            | "DD 76"
-            | "FD 76"
-            | "DD DD 00"
+            "DD DD 21 nn nn" | "DD FD 21 nn nn" | "FD DD 21 nn nn" | "FD FD 21 nn nn"
+            | "DD ED 44" | "FD ED 4D" | "DD EB" | "FD EB" | "DD 76" | "FD 76" | "DD DD 00"
             | "FD DD 00" => "implemented",
             _ => "missing",
         };
         assert_eq!(
-            columns[7],
-            expected_status,
+            columns[7], expected_status,
             "prefix sequence {}",
             columns[0]
         );
