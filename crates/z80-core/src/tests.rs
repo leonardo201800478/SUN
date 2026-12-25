@@ -4884,6 +4884,8 @@ fn pop_register_pairs_read_low_then_high_and_use_ten_tstates() {
             super::Z80StackRegisterPair::DE => mutated_destination.registers.de ^= 1,
             super::Z80StackRegisterPair::HL => mutated_destination.registers.hl ^= 1,
             super::Z80StackRegisterPair::AF => mutated_destination.registers.a ^= 1,
+            super::Z80StackRegisterPair::IX => mutated_destination.architectural_state.ix ^= 1,
+            super::Z80StackRegisterPair::IY => mutated_destination.architectural_state.iy ^= 1,
         }
         assert_eq!(
             Z80::restore(mutated_destination),
@@ -4919,6 +4921,14 @@ fn pop_register_pairs_read_low_then_high_and_use_ten_tstates() {
             super::Z80StackRegisterPair::AF => {
                 assert_eq!(cpu.registers().a, high_byte);
                 assert_eq!(cpu.architectural_state().f, low_byte);
+            }
+            super::Z80StackRegisterPair::IX => {
+                assert_eq!(cpu.architectural_state().ix, expected_pair);
+                assert_eq!(cpu.architectural_state().f, initial_flags);
+            }
+            super::Z80StackRegisterPair::IY => {
+                assert_eq!(cpu.architectural_state().iy, expected_pair);
+                assert_eq!(cpu.architectural_state().f, initial_flags);
             }
         }
         assert_eq!(
