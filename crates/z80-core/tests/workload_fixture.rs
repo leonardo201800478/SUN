@@ -952,9 +952,9 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
             "prefixo {prefix:#04x} não deve concluir como instrução base"
         );
     }
-    // CB-1: rotações/shifts e SLL observado na V1 em registradores;
+    // CB-1: rotações/shifts e SLL observado na V1 em registradores.
     // CB-2: BIT/RES/SET em registradores e BIT (HL) somente leitura.
-    // Permanecem 24 formas (HL) read-modify-write pendentes.
+    // CB-3: oito rotações/shifts e 16 RES/SET read-modify-write em (HL).
     let expected_cb1: Vec<u8> = [0x00u8, 0x08, 0x10, 0x18, 0x20, 0x28, 0x30, 0x38]
         .iter()
         .flat_map(|base| (0u8..=7).filter(|r| *r != 6).map(move |r| base + r))
@@ -969,10 +969,24 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
             })
         })
         .collect();
-    let expected_cb: Vec<u8> = expected_cb1.into_iter().chain(expected_cb2).collect();
+    let expected_cb3: Vec<u8> = [0x00u8, 0x08, 0x10, 0x18, 0x20, 0x28, 0x30, 0x38]
+        .iter()
+        .map(|base| *base | 0x06)
+        .chain(
+            [0x80u8, 0xC0]
+                .into_iter()
+                .flat_map(|base| (0u8..8).map(move |bit| base | (bit << 3) | 0x06)),
+        )
+        .collect();
+    let mut expected_cb: Vec<u8> = expected_cb1
+        .into_iter()
+        .chain(expected_cb2)
+        .chain(expected_cb3)
+        .collect();
+    expected_cb.sort_unstable();
     assert_eq!(cb_implemented, expected_cb);
-    assert_eq!(cb_implemented.len(), 232);
-    assert_eq!(cb_unsupported.len(), 24);
+    assert_eq!(cb_implemented.len(), 256);
+    assert!(cb_unsupported.is_empty());
     assert!(
         cb_other.is_empty(),
         "CB other deve ser vazio: {cb_other:02X?}"
@@ -1154,5 +1168,61 @@ fn cb_bit_hl_all_eight_bit_positions_read_only_and_roundtrip_12_tstates() {
             );
             assert_eq!(bus.executed.last(), Some(&(0x8002, subopcode)));
         }
+    }
+}
+
+#[test]
+fn cb_rmw_hl_all_24_encodings_commit_results_to_memory() {
+    let mut subopcodes: Vec<u8> = [0x00u8, 0x08, 0x10, 0x18, 0x20, 0x28, 0x30, 0x38]
+        .iter()
+        .map(|base| *base | 0x06)
+        .collect();
+    for base in [0x80u8, 0xC0] {
+        for bit in 0u8..8 {
+            subopcodes.push(base | (bit << 3) | 0x06);
+        }
+    }
+
+    for subopcode in subopcodes {
+        let mut bus = FixtureBus::default();
+        bus.load(0x8000, &[0xCB, subopcode]);
+        bus.load(0x9000, &[0x81, 0x5A]);
+
+        let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+        architectural_state.f = 0x01; // carry-in for RL/RR (HL)
+        let mut cpu = Z80::new_with_identity_and_architectural_state(
+            Z80Registers {
+                pc: 0x8000,
+                hl: 0x9000,
+                ..Z80Registers::default()
+            },
+            architectural_state,
+            CPU_OWNER,
+            CPU_GENERATION,
+        );
+
+        let expected = match subopcode {
+            0x06 => 0x03, // RLC
+            0x0E => 0xC0, // RRC
+            0x16 => 0x03, // RL with carry-in
+            0x1E => 0xC0, // RR with carry-in
+            0x26 => 0x02, // SLA
+            0x2E => 0xC0, // SRA
+            0x36 => 0x03, // SLL (V1 observation)
+            0x3E => 0x40, // SRL
+            _ if subopcode & 0xC0 == 0x80 => 0x81 & !(1u8 << ((subopcode >> 3) & 0x07)),
+            _ => 0x81 | (1u8 << ((subopcode >> 3) & 0x07)), // SET
+        };
+
+        assert_eq!(
+            run_one_instruction_with_snapshot_roundtrip(&mut cpu, &mut bus)
+                .expect("CB RMW (HL) deve concluir"),
+            subopcode
+        );
+        assert_eq!(bus.read(0x9000), expected, "subopcode {subopcode:02X}");
+        assert_eq!(bus.read(0x9001), 0x5A, "write must not escape HL");
+        assert_eq!(cpu.registers().hl, 0x9000);
+        assert_eq!(cpu.registers().pc, 0x8002);
+        assert_eq!(bus.executed.last(), Some(&(0x8002, subopcode)));
     }
 }

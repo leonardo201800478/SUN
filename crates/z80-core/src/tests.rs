@@ -6960,38 +6960,405 @@ fn cb2_all_168_bit_res_set_register_encodings_complete_on_second_m1() {
     }
 }
 
-#[test]
-fn cb_rmw_hl_and_sll_hl_forms_remain_unsupported() {
-    for subopcode in [0x06_u8, 0x36, 0x86, 0xC6] {
-        let mut cpu = Z80::new_with_architectural_state(
-            Z80Registers {
-                pc: 0x4000,
-                hl: 0x9000,
-                ..Z80Registers::default()
-            },
-            Z80ArchitecturalState::synthetic_zeroed(),
-        );
-        let first_m1_id = cpu.begin_instruction().unwrap();
-        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-        cpu.complete_m1_tstate(wait(first_m1_id, 0, WaitBoundary::T2Falling, false))
-            .unwrap();
-        cpu.complete_m1_tstate(opcode(first_m1_id, 0xCB)).unwrap();
-        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+fn begin_cb_rmw_hl(cpu: &mut Z80, subopcode: u8) -> (u64, u64, u16, usize) {
+    let address = cpu.registers().hl;
+    let first_id = cpu.begin_instruction().unwrap();
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    cpu.complete_m1_tstate(wait(first_id, 0, WaitBoundary::T2Falling, false))
+        .unwrap();
+    cpu.complete_m1_tstate(opcode(first_id, 0xCB)).unwrap();
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
 
-        let Z80Action::M1(second_t1) = cpu.next_action().unwrap() else {
-            panic!("CB prefix must start a second M1 fetch");
-        };
-        let second_m1_id = second_t1.transaction_id;
-        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-        cpu.complete_m1_tstate(wait(second_m1_id, 0, WaitBoundary::T2Falling, false))
-            .unwrap();
-        cpu.complete_m1_tstate(opcode(second_m1_id, subopcode))
-            .unwrap();
-        assert!(matches!(
-            cpu.complete_m1_tstate(Z80TStateInput::default()),
-            Err(Z80Error::UnsupportedOpcode { opcode, .. }) if opcode == subopcode
-        ));
+    let Z80Action::M1(second_t1) = cpu.next_action().unwrap() else {
+        panic!("CB prefix must start a second M1 fetch");
+    };
+    assert_eq!(second_t1.phase, M1Phase::T1);
+    assert_eq!(second_t1.transaction_id, first_id + 1);
+    let second_id = second_t1.transaction_id;
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    cpu.complete_m1_tstate(wait(second_id, 0, WaitBoundary::T2Falling, false))
+        .unwrap();
+    cpu.complete_m1_tstate(opcode(second_id, subopcode))
+        .unwrap();
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+    let Z80Action::MemoryRead(read_t1) = cpu.next_action().unwrap() else {
+        panic!("CB RMW (HL) must enter a memory-read cycle");
+    };
+    assert_eq!(read_t1.phase, MemoryReadPhase::T1);
+    assert_eq!(read_t1.address, address);
+    assert_eq!(read_t1.transaction_id, second_id + 1);
+    (read_t1.transaction_id, second_id + 2, address, 8)
+}
+
+fn expected_cb_rmw_hl(subopcode: u8, value: u8, previous_flags: u8) -> (u8, u8) {
+    match subopcode >> 6 {
+        0 => {
+            let carry_in = previous_flags & 0x01;
+            let (result, carry_out) = match subopcode & 0x38 {
+                0x00 => (value.rotate_left(1), value >> 7),
+                0x08 => (value.rotate_right(1), value & 0x01),
+                0x10 => ((value << 1) | carry_in, value >> 7),
+                0x18 => ((value >> 1) | (carry_in << 7), value & 0x01),
+                0x20 => (value << 1, value >> 7),
+                0x28 => ((value >> 1) | (value & 0x80), value & 0x01),
+                0x30 => ((value << 1) | 0x01, value >> 7),
+                0x38 => (value >> 1, value & 0x01),
+                _ => unreachable!(),
+            };
+            let mut flags = previous_flags & 0x28;
+            if result & 0x80 != 0 {
+                flags |= 0x80;
+            }
+            if result == 0 {
+                flags |= 0x40;
+            }
+            if result.count_ones() % 2 == 0 {
+                flags |= 0x04;
+            }
+            flags |= carry_out;
+            (result, flags)
+        }
+        2 => {
+            let mask = 1_u8 << ((subopcode >> 3) & 0x07);
+            (value & !mask, previous_flags)
+        }
+        3 => {
+            let mask = 1_u8 << ((subopcode >> 3) & 0x07);
+            (value | mask, previous_flags)
+        }
+        _ => unreachable!("BIT (HL) is read-only and not an RMW operation"),
     }
+}
+
+fn execute_cb_rmw_hl(
+    cpu: &mut Z80,
+    subopcode: u8,
+    sampled_value: u8,
+    expected_result: u8,
+    expected_flags: u8,
+) -> usize {
+    let previous_flags = cpu.architectural_state().f;
+    let (read_id, write_id, address, mut t_states) = begin_cb_rmw_hl(cpu, subopcode);
+
+    cpu.complete_memory_read_tstate(Z80TStateInput::default())
+        .unwrap();
+    t_states += 1;
+    cpu.complete_memory_read_tstate(wait(read_id, 0, WaitBoundary::T2Falling, false))
+        .unwrap();
+    t_states += 1;
+    let Z80Action::MemoryRead(read_t3) = cpu.next_action().unwrap() else {
+        panic!("CB RMW (HL) must expose read T3");
+    };
+    assert!(read_t3.data_sample);
+    assert!(!read_t3.transaction_complete);
+    cpu.complete_memory_read_tstate(memory(read_id, sampled_value))
+        .unwrap();
+    t_states += 1;
+    assert_eq!(cpu.architectural_state().f, previous_flags);
+
+    let Z80Action::MemoryRead(read_t4) = cpu.next_action().unwrap() else {
+        panic!("CB RMW (HL) must retain read M-cycle through T4");
+    };
+    assert_eq!(read_t4.phase, MemoryReadPhase::T4);
+    assert!(read_t4.transaction_complete);
+    cpu.complete_memory_read_tstate(Z80TStateInput::default())
+        .unwrap();
+    t_states += 1;
+    assert_eq!(cpu.architectural_state().f, expected_flags);
+
+    let Z80Action::MemoryWrite(write_t1) = cpu.next_action().unwrap() else {
+        panic!("CB RMW (HL) must enter a memory-write cycle");
+    };
+    assert_eq!(write_t1.phase, MemoryWritePhase::T1);
+    assert_eq!(
+        (write_t1.address, write_t1.data),
+        (address, expected_result)
+    );
+    assert_eq!(write_t1.transaction_id, write_id);
+    cpu.complete_memory_write_tstate(Z80TStateInput::default())
+        .unwrap();
+    t_states += 1;
+    cpu.complete_memory_write_tstate(write_wait(write_id, address, expected_result, 0, false))
+        .unwrap();
+    t_states += 1;
+
+    let Z80Action::MemoryWrite(write_t3) = cpu.next_action().unwrap() else {
+        panic!("CB RMW (HL) must expose write T3");
+    };
+    assert_eq!(write_t3.phase, MemoryWritePhase::T3);
+    assert_eq!(
+        (write_t3.address, write_t3.data),
+        (address, expected_result)
+    );
+    assert!(write_t3.commit_boundary);
+    cpu.complete_memory_write_tstate(memory_write_receipt(write_id, address, expected_result))
+        .unwrap();
+    t_states += 1;
+
+    assert_eq!(
+        t_states, 15,
+        "CB {subopcode:02X} must use 15 nominal T-states"
+    );
+    assert_eq!(cpu.registers().hl, address);
+    assert_eq!(cpu.registers().pc, 0x4002);
+    assert_eq!(cpu.registers().r, 0x82);
+    assert_eq!(cpu.architectural_state().f, expected_flags);
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InstructionBoundary { opcode: subopcode }
+    );
+    t_states
+}
+
+fn assert_cb_snapshot_restore(cpu: &Z80, restored: &mut Z80) {
+    let snapshot = cpu.snapshot();
+    *restored = Z80::restore(snapshot).unwrap();
+    assert_eq!(restored.snapshot(), snapshot);
+    assert_eq!(restored.next_action(), cpu.next_action());
+}
+
+#[test]
+fn cb_rmw_hl_all_24_encodings_update_memory_and_flags_in_15_tstates() {
+    let values = [0x00_u8, 0x01, 0x7F, 0x80, 0xFF, 0xA5];
+    let rotate_flags = [0x00_u8, 0x01, 0x28, 0x29, 0xC4, 0xE5];
+    let bit_flags = [0x00_u8, 0x29, 0xD7, 0xFF, 0xC4, 0xE5];
+
+    // Eight rotate/shift operations, including SLL (HL) as V1 OBSERVATION.
+    for base in [0x00_u8, 0x08, 0x10, 0x18, 0x20, 0x28, 0x30, 0x38] {
+        let subopcode = base | 0x06;
+        for (index, value) in values.into_iter().enumerate() {
+            let flags_before = rotate_flags[index];
+            let (expected_result, expected_flags) =
+                expected_cb_rmw_hl(subopcode, value, flags_before);
+            let mut cpu = Z80::new_with_architectural_state(
+                Z80Registers {
+                    pc: 0x4000,
+                    r: 0x80,
+                    hl: 0xC123,
+                    a: 0x5A,
+                    ..Z80Registers::default()
+                },
+                Z80ArchitecturalState {
+                    f: flags_before,
+                    ..Z80ArchitecturalState::synthetic_zeroed()
+                },
+            );
+            assert_eq!(
+                execute_cb_rmw_hl(&mut cpu, subopcode, value, expected_result, expected_flags),
+                15
+            );
+            assert_eq!(cpu.registers().a, 0x5A);
+            assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(subopcode));
+        }
+    }
+
+    // All eight RES and eight SET bit positions; edge values and flag patterns.
+    for base in [0x80_u8, 0xC0] {
+        for bit in 0_u8..8 {
+            let subopcode = base | (bit << 3) | 0x06;
+            for (index, value) in values.into_iter().enumerate() {
+                let flags_before = bit_flags[index];
+                let (expected_result, expected_flags) =
+                    expected_cb_rmw_hl(subopcode, value, flags_before);
+                let mut cpu = Z80::new_with_architectural_state(
+                    Z80Registers {
+                        pc: 0x4000,
+                        r: 0x80,
+                        hl: 0xC123,
+                        a: 0x5A,
+                        ..Z80Registers::default()
+                    },
+                    Z80ArchitecturalState {
+                        f: flags_before,
+                        ..Z80ArchitecturalState::synthetic_zeroed()
+                    },
+                );
+                assert_eq!(
+                    execute_cb_rmw_hl(&mut cpu, subopcode, value, expected_result, expected_flags),
+                    15
+                );
+                assert_eq!(cpu.registers().a, 0x5A);
+                assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(subopcode));
+            }
+        }
+    }
+}
+
+#[test]
+fn cb_rmw_hl_wait_and_snapshot_restore_resume_deterministically() {
+    let address = 0xC234;
+    let subopcode = 0x06;
+    let sampled_value = 0x81;
+    let expected_result = 0x03;
+    let expected_flags = 0x2D;
+    let mut cpu = Z80::new_with_architectural_state(
+        Z80Registers {
+            pc: 0x4100,
+            r: 0x80,
+            hl: address,
+            ..Z80Registers::default()
+        },
+        Z80ArchitecturalState {
+            f: 0x28,
+            ..Z80ArchitecturalState::synthetic_zeroed()
+        },
+    );
+    let (read_id, write_id, _, mut t_states) = begin_cb_rmw_hl(&mut cpu, subopcode);
+    let mut restored = Z80::restore(cpu.snapshot()).unwrap();
+    assert_cb_snapshot_restore(&cpu, &mut restored); // read T1
+
+    let mut invalid_hl = cpu.snapshot();
+    invalid_hl.registers.hl ^= 1;
+    assert_eq!(Z80::restore(invalid_hl), Err(Z80Error::InvalidSnapshot));
+    let mut invalid_pc = cpu.snapshot();
+    invalid_pc.registers.pc ^= 1;
+    assert_eq!(Z80::restore(invalid_pc), Err(Z80Error::InvalidSnapshot));
+    let mut invalid_next_id = cpu.snapshot();
+    invalid_next_id.next_transaction_id += 1;
+    assert_eq!(
+        Z80::restore(invalid_next_id),
+        Err(Z80Error::InvalidSnapshot)
+    );
+
+    cpu.complete_memory_read_tstate(Z80TStateInput::default())
+        .unwrap();
+    restored
+        .complete_memory_read_tstate(Z80TStateInput::default())
+        .unwrap();
+    t_states += 1;
+    assert_eq!(restored.snapshot(), cpu.snapshot());
+    assert_cb_snapshot_restore(&cpu, &mut restored);
+
+    cpu.complete_memory_read_tstate(wait(read_id, 0, WaitBoundary::T2Falling, true))
+        .unwrap();
+    restored
+        .complete_memory_read_tstate(wait(read_id, 0, WaitBoundary::T2Falling, true))
+        .unwrap();
+    t_states += 1;
+    assert_eq!(restored.snapshot(), cpu.snapshot());
+    assert_cb_snapshot_restore(&cpu, &mut restored);
+
+    cpu.complete_memory_read_tstate(wait(read_id, 1, WaitBoundary::TwFalling, true))
+        .unwrap();
+    restored
+        .complete_memory_read_tstate(wait(read_id, 1, WaitBoundary::TwFalling, true))
+        .unwrap();
+    t_states += 1;
+    assert_eq!(restored.snapshot(), cpu.snapshot());
+    assert_cb_snapshot_restore(&cpu, &mut restored);
+
+    cpu.complete_memory_read_tstate(wait(read_id, 2, WaitBoundary::TwFalling, false))
+        .unwrap();
+    restored
+        .complete_memory_read_tstate(wait(read_id, 2, WaitBoundary::TwFalling, false))
+        .unwrap();
+    t_states += 1;
+    assert_eq!(restored.snapshot(), cpu.snapshot());
+    assert_cb_snapshot_restore(&cpu, &mut restored);
+
+    cpu.complete_memory_read_tstate(memory(read_id, sampled_value))
+        .unwrap();
+    restored
+        .complete_memory_read_tstate(memory(read_id, sampled_value))
+        .unwrap();
+    t_states += 1;
+    assert_eq!(cpu.architectural_state().f, 0x28);
+    assert_eq!(restored.snapshot(), cpu.snapshot());
+    assert_cb_snapshot_restore(&cpu, &mut restored); // T4 pending
+
+    let mut invalid_pending = cpu.snapshot();
+    let Z80ExecutionSnapshot::MemoryRead(ref mut read_state) = invalid_pending.execution else {
+        panic!("expected CB pending read snapshot");
+    };
+    let super::MemoryReadPurpose::CbMemoryPending { result, .. } = &mut read_state.purpose else {
+        panic!("expected CB RMW pending purpose");
+    };
+    *result ^= 0x01;
+    assert_eq!(
+        Z80::restore(invalid_pending),
+        Err(Z80Error::InvalidSnapshot)
+    );
+
+    cpu.complete_memory_read_tstate(Z80TStateInput::default())
+        .unwrap();
+    restored
+        .complete_memory_read_tstate(Z80TStateInput::default())
+        .unwrap();
+    t_states += 1;
+    assert_eq!(cpu.architectural_state().f, expected_flags);
+    assert_eq!(restored.snapshot(), cpu.snapshot());
+    assert_cb_snapshot_restore(&cpu, &mut restored); // write T1
+
+    let mut invalid_write_payload = cpu.snapshot();
+    let Z80ExecutionSnapshot::MemoryWrite(ref mut write_state) = invalid_write_payload.execution
+    else {
+        panic!("expected CB RMW write snapshot");
+    };
+    write_state.data ^= 0x01;
+    assert_eq!(
+        Z80::restore(invalid_write_payload),
+        Err(Z80Error::InvalidSnapshot)
+    );
+    let mut invalid_write_flags = cpu.snapshot();
+    invalid_write_flags.architectural_state.f ^= 0x01;
+    assert_eq!(
+        Z80::restore(invalid_write_flags),
+        Err(Z80Error::InvalidSnapshot)
+    );
+
+    cpu.complete_memory_write_tstate(Z80TStateInput::default())
+        .unwrap();
+    restored
+        .complete_memory_write_tstate(Z80TStateInput::default())
+        .unwrap();
+    t_states += 1;
+    assert_eq!(restored.snapshot(), cpu.snapshot());
+    assert_cb_snapshot_restore(&cpu, &mut restored);
+
+    cpu.complete_memory_write_tstate(write_wait(write_id, address, expected_result, 0, true))
+        .unwrap();
+    restored
+        .complete_memory_write_tstate(write_wait(write_id, address, expected_result, 0, true))
+        .unwrap();
+    t_states += 1;
+    assert_eq!(restored.snapshot(), cpu.snapshot());
+    assert_cb_snapshot_restore(&cpu, &mut restored);
+
+    cpu.complete_memory_write_tstate(write_wait(write_id, address, expected_result, 1, true))
+        .unwrap();
+    restored
+        .complete_memory_write_tstate(write_wait(write_id, address, expected_result, 1, true))
+        .unwrap();
+    t_states += 1;
+    assert_eq!(restored.snapshot(), cpu.snapshot());
+    assert_cb_snapshot_restore(&cpu, &mut restored);
+
+    cpu.complete_memory_write_tstate(write_wait(write_id, address, expected_result, 2, false))
+        .unwrap();
+    restored
+        .complete_memory_write_tstate(write_wait(write_id, address, expected_result, 2, false))
+        .unwrap();
+    t_states += 1;
+    assert_eq!(restored.snapshot(), cpu.snapshot());
+    assert_cb_snapshot_restore(&cpu, &mut restored); // write T3
+
+    let receipt = memory_write_receipt(write_id, address, expected_result);
+    cpu.complete_memory_write_tstate(receipt).unwrap();
+    restored.complete_memory_write_tstate(receipt).unwrap();
+    t_states += 1;
+    assert_eq!(restored.snapshot(), cpu.snapshot());
+    assert_cb_snapshot_restore(&cpu, &mut restored);
+
+    assert_eq!(t_states, 19);
+    assert_eq!(cpu.registers().hl, address);
+    assert_eq!(cpu.registers().pc, 0x4102);
+    assert_eq!(cpu.architectural_state().f, expected_flags);
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InstructionBoundary { opcode: subopcode }
+    );
+    assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(subopcode));
 }
 
 #[test]
@@ -7152,41 +7519,6 @@ fn cb_prefix_second_m1_snapshot_and_wait_extend_without_repeating_effect() {
     assert_eq!(cpu.architectural_state().f, 0x2D);
     assert_eq!(cpu.registers().pc, 0x4002);
     assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0x00));
-}
-
-#[test]
-fn cb_unsupported_subopcodes_fault_explicitly_after_second_m1() {
-    // SLL register forms are supported; (HL) operands, including SLL (HL), remain unsupported.
-    for subopcode in [0x06u8, 0x36, 0x86, 0xC6] {
-        let mut cpu = Z80::new_with_architectural_state(
-            super::Z80Registers {
-                pc: 0x4000,
-                hl: 0x9000,
-                ..super::Z80Registers::default()
-            },
-            super::Z80ArchitecturalState::synthetic_zeroed(),
-        );
-        let first_id = cpu.begin_instruction().unwrap();
-        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-        cpu.complete_m1_tstate(wait(first_id, 0, WaitBoundary::T2Falling, false))
-            .unwrap();
-        cpu.complete_m1_tstate(opcode(first_id, 0xCB)).unwrap();
-        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-        let second_id = first_id + 1;
-        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-        cpu.complete_m1_tstate(wait(second_id, 0, WaitBoundary::T2Falling, false))
-            .unwrap();
-        cpu.complete_m1_tstate(opcode(second_id, subopcode))
-            .unwrap();
-        assert_eq!(
-            cpu.complete_m1_tstate(Z80TStateInput::default()),
-            Err(Z80Error::UnsupportedOpcode {
-                opcode: subopcode,
-                address: 0x4001,
-            }),
-            "CB {subopcode:#04x} must fault explicitly"
-        );
-    }
 }
 
 fn execute_m1_instruction_at_current_pc(cpu: &mut Z80, opcode_byte: u8) {
