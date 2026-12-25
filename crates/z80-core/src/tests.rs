@@ -11106,10 +11106,8 @@ fn dd_fd_jp_index_register_uses_last_prefix_and_preserves_instruction_boundary()
             };
             if index + 1 != prefixes.len() {
                 assert_eq!(next.address, (index as u16) + 1);
-                id = next.transaction_id;
-            } else {
-                id = next.transaction_id;
             }
+            id = next.transaction_id;
         }
 
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
