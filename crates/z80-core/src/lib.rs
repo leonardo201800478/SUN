@@ -389,8 +389,7 @@ fn index_absolute_pair_transfer(
 fn absolute_pair_transfer_valid(transfer: AbsolutePairTransfer) -> bool {
     match transfer.prefix {
         M1Prefix::Ed => {
-            ed_absolute_pair_transfer(transfer.opcode)
-                == Some((transfer.pair, transfer.direction))
+            ed_absolute_pair_transfer(transfer.opcode) == Some((transfer.pair, transfer.direction))
         }
         M1Prefix::IndexIx | M1Prefix::IndexIy => {
             index_absolute_pair_transfer(transfer.prefix, transfer.opcode)
@@ -400,10 +399,7 @@ fn absolute_pair_transfer_valid(transfer: AbsolutePairTransfer) -> bool {
     }
 }
 
-fn stack_pair_prefix_matches(
-    prefix: Option<M1Prefix>,
-    pair: Z80StackRegisterPair,
-) -> bool {
+fn stack_pair_prefix_matches(prefix: Option<M1Prefix>, pair: Z80StackRegisterPair) -> bool {
     match prefix {
         None => pair == Z80StackRegisterPair::HL,
         Some(M1Prefix::IndexIx) => pair == Z80StackRegisterPair::IX,
@@ -5076,7 +5072,11 @@ impl Z80 {
                         if !stack_pair_prefix_matches(prefix, pair)
                             || read.address != original_sp.wrapping_add(1)
                             || self.registers.pc
-                                != instruction_address.wrapping_add(if prefix.is_some() { 2 } else { 1 })
+                                != instruction_address.wrapping_add(if prefix.is_some() {
+                                    2
+                                } else {
+                                    1
+                                })
                             || self.registers.sp != original_sp
                             || read_stack_pair(&self.registers, &self.architectural_state, pair)
                                 != original_hl
@@ -5861,7 +5861,11 @@ impl Z80 {
                         if !stack_pair_prefix_valid(prefix, pair, pair.pop_opcode(), false)
                             || read.address != original_sp
                             || self.registers.pc
-                                != instruction_address.wrapping_add(if prefix.is_some() { 2 } else { 1 })
+                                != instruction_address.wrapping_add(if prefix.is_some() {
+                                    2
+                                } else {
+                                    1
+                                })
                             || self.registers.sp != original_sp
                             || read_stack_pair(&self.registers, &self.architectural_state, pair)
                                 != original_pair_value
@@ -5907,14 +5911,14 @@ impl Z80 {
                         m1_transaction_id,
                         refresh_after_m1,
                     } => {
-                        if !stack_pair_prefix_valid(
-                            prefix,
-                            pair,
-                            pair.pop_opcode(),
-                            false,
-                        ) || read.address != original_sp.wrapping_add(1)
+                        if !stack_pair_prefix_valid(prefix, pair, pair.pop_opcode(), false)
+                            || read.address != original_sp.wrapping_add(1)
                             || self.registers.pc
-                                != instruction_address.wrapping_add(if prefix.is_some() { 2 } else { 1 })
+                                != instruction_address.wrapping_add(if prefix.is_some() {
+                                    2
+                                } else {
+                                    1
+                                })
                             || self.registers.sp != original_sp.wrapping_add(1)
                             || read_stack_pair(&self.registers, &self.architectural_state, pair)
                                 != original_pair_value
@@ -6138,8 +6142,11 @@ impl Z80 {
                         if !absolute_pair_transfer_valid(transfer)
                             || read.address != transfer.instruction_address.wrapping_add(2)
                             || self.registers.pc != transfer.instruction_address.wrapping_add(2)
-                            || read_absolute_register_pair(&self.registers, &self.architectural_state, transfer.pair)
-                                != transfer.pair_value
+                            || read_absolute_register_pair(
+                                &self.registers,
+                                &self.architectural_state,
+                                transfer.pair,
+                            ) != transfer.pair_value
                             || self.architectural_state.f != transfer.previous_flags
                             || self.registers.r != transfer.refresh_after_m1
                             || transfer.second_m1_transaction_id.checked_add(1)
@@ -6172,8 +6179,11 @@ impl Z80 {
                         if !absolute_pair_transfer_valid(transfer)
                             || read.address != transfer.instruction_address.wrapping_add(3)
                             || self.registers.pc != transfer.instruction_address.wrapping_add(3)
-                            || read_absolute_register_pair(&self.registers, &self.architectural_state, transfer.pair)
-                                != transfer.pair_value
+                            || read_absolute_register_pair(
+                                &self.registers,
+                                &self.architectural_state,
+                                transfer.pair,
+                            ) != transfer.pair_value
                             || self.architectural_state.f != transfer.previous_flags
                             || self.registers.r != transfer.refresh_after_m1
                             || transfer.second_m1_transaction_id.checked_add(2)
@@ -6191,17 +6201,15 @@ impl Z80 {
                         self.next_transaction_id = following_transaction_id;
                         self.registers.pc = self.registers.pc.wrapping_add(1);
                         self.execution = match transfer.direction {
-                            AbsolutePairDirection::Load => {
-                                Execution::MemoryRead(MemoryReadState {
-                                    transaction_id: next_transaction_id,
+                            AbsolutePairDirection::Load => Execution::MemoryRead(MemoryReadState {
+                                transaction_id: next_transaction_id,
+                                address,
+                                phase: MemoryReadPhase::T1,
+                                purpose: MemoryReadPurpose::AbsolutePairLoadLow {
+                                    transfer,
                                     address,
-                                    phase: MemoryReadPhase::T1,
-                                    purpose: MemoryReadPurpose::AbsolutePairLoadLow {
-                                        transfer,
-                                        address,
-                                    },
-                                })
-                            }
+                                },
+                            }),
                             AbsolutePairDirection::Store => {
                                 Execution::MemoryWrite(MemoryWriteState {
                                     transaction_id: next_transaction_id,
@@ -6222,8 +6230,11 @@ impl Z80 {
                             || transfer.direction != AbsolutePairDirection::Load
                             || read.address != address
                             || self.registers.pc != transfer.instruction_address.wrapping_add(4)
-                            || read_absolute_register_pair(&self.registers, &self.architectural_state, transfer.pair)
-                                != transfer.pair_value
+                            || read_absolute_register_pair(
+                                &self.registers,
+                                &self.architectural_state,
+                                transfer.pair,
+                            ) != transfer.pair_value
                             || self.architectural_state.f != transfer.previous_flags
                             || self.registers.r != transfer.refresh_after_m1
                             || transfer.second_m1_transaction_id.checked_add(3)
@@ -6258,8 +6269,11 @@ impl Z80 {
                             || transfer.direction != AbsolutePairDirection::Load
                             || read.address != address.wrapping_add(1)
                             || self.registers.pc != transfer.instruction_address.wrapping_add(4)
-                            || read_absolute_register_pair(&self.registers, &self.architectural_state, transfer.pair)
-                                != transfer.pair_value
+                            || read_absolute_register_pair(
+                                &self.registers,
+                                &self.architectural_state,
+                                transfer.pair,
+                            ) != transfer.pair_value
                             || self.architectural_state.f != transfer.previous_flags
                             || self.registers.r != transfer.refresh_after_m1
                             || transfer.second_m1_transaction_id.checked_add(4)
@@ -6363,7 +6377,11 @@ impl Z80 {
                         refresh_after_m1,
                     } => {
                         if self.registers.pc
-                            != instruction_address.wrapping_add(if prefix.is_some() { 2 } else { 1 })
+                            != instruction_address.wrapping_add(if prefix.is_some() {
+                                2
+                            } else {
+                                1
+                            })
                             || self.registers.sp != original_sp
                             || !stack_pair_prefix_matches(prefix, pair)
                             || read_stack_pair(&self.registers, &self.architectural_state, pair)
@@ -6409,7 +6427,11 @@ impl Z80 {
                         refresh_after_m1,
                     } => {
                         if self.registers.pc
-                            != instruction_address.wrapping_add(if prefix.is_some() { 2 } else { 1 })
+                            != instruction_address.wrapping_add(if prefix.is_some() {
+                                2
+                            } else {
+                                1
+                            })
                             || self.registers.sp != original_sp
                             || !stack_pair_prefix_matches(prefix, pair)
                             || read_stack_pair(&self.registers, &self.architectural_state, pair)
@@ -7092,8 +7114,11 @@ impl Z80 {
                             || write.data != transfer.pair_value as u8
                             || high_byte != (transfer.pair_value >> 8) as u8
                             || self.registers.pc != transfer.instruction_address.wrapping_add(4)
-                            || read_absolute_register_pair(&self.registers, &self.architectural_state, transfer.pair)
-                                != transfer.pair_value
+                            || read_absolute_register_pair(
+                                &self.registers,
+                                &self.architectural_state,
+                                transfer.pair,
+                            ) != transfer.pair_value
                             || self.architectural_state.f != transfer.previous_flags
                             || self.registers.r != transfer.refresh_after_m1
                             || transfer.second_m1_transaction_id.checked_add(3)
@@ -7131,8 +7156,11 @@ impl Z80 {
                             || write.data != (transfer.pair_value >> 8) as u8
                             || low_byte != transfer.pair_value as u8
                             || self.registers.pc != transfer.instruction_address.wrapping_add(4)
-                            || read_absolute_register_pair(&self.registers, &self.architectural_state, transfer.pair)
-                                != transfer.pair_value
+                            || read_absolute_register_pair(
+                                &self.registers,
+                                &self.architectural_state,
+                                transfer.pair,
+                            ) != transfer.pair_value
                             || self.architectural_state.f != transfer.previous_flags
                             || self.registers.r != transfer.refresh_after_m1
                             || transfer.second_m1_transaction_id.checked_add(4)
@@ -7167,7 +7195,11 @@ impl Z80 {
                             || write.address != original_sp
                             || write.data != original_hl as u8
                             || self.registers.pc
-                                != instruction_address.wrapping_add(if prefix.is_some() { 2 } else { 1 })
+                                != instruction_address.wrapping_add(if prefix.is_some() {
+                                    2
+                                } else {
+                                    1
+                                })
                             || !stack_pair_prefix_matches(prefix, pair)
                             || read_stack_pair(&self.registers, &self.architectural_state, pair)
                                 != original_hl
@@ -7216,7 +7248,11 @@ impl Z80 {
                             || write.address != original_sp.wrapping_add(1)
                             || write.data != (original_hl >> 8) as u8
                             || self.registers.pc
-                                != instruction_address.wrapping_add(if prefix.is_some() { 2 } else { 1 })
+                                != instruction_address.wrapping_add(if prefix.is_some() {
+                                    2
+                                } else {
+                                    1
+                                })
                             || !stack_pair_prefix_matches(prefix, pair)
                             || read_stack_pair(&self.registers, &self.architectural_state, pair)
                                 != original_hl
@@ -7413,16 +7449,16 @@ impl Z80 {
                         refresh_after_m1,
                     } => {
                         let expected_address = original_sp.wrapping_sub(1);
-                        if !stack_pair_prefix_valid(
-                            prefix,
-                            pair,
-                            pair.push_opcode(),
-                            true,
-                        ) || self.registers.sp != expected_address
+                        if !stack_pair_prefix_valid(prefix, pair, pair.push_opcode(), true)
+                            || self.registers.sp != expected_address
                             || write.address != expected_address
                             || write.data != (pair_value >> 8) as u8
                             || self.registers.pc
-                                != instruction_address.wrapping_add(if prefix.is_some() { 2 } else { 1 })
+                                != instruction_address.wrapping_add(if prefix.is_some() {
+                                    2
+                                } else {
+                                    1
+                                })
                             || read_stack_pair(&self.registers, &self.architectural_state, pair)
                                 != pair_value
                             || self.architectural_state.f != previous_flags
@@ -7467,16 +7503,16 @@ impl Z80 {
                         refresh_after_m1,
                     } => {
                         let expected_address = original_sp.wrapping_sub(2);
-                        if !stack_pair_prefix_valid(
-                            prefix,
-                            pair,
-                            pair.push_opcode(),
-                            true,
-                        ) || self.registers.sp != expected_address
+                        if !stack_pair_prefix_valid(prefix, pair, pair.push_opcode(), true)
+                            || self.registers.sp != expected_address
                             || write.address != expected_address
                             || write.data != pair_value as u8
                             || self.registers.pc
-                                != instruction_address.wrapping_add(if prefix.is_some() { 2 } else { 1 })
+                                != instruction_address.wrapping_add(if prefix.is_some() {
+                                    2
+                                } else {
+                                    1
+                                })
                             || read_stack_pair(&self.registers, &self.architectural_state, pair)
                                 != pair_value
                             || self.architectural_state.f != previous_flags
@@ -8752,14 +8788,14 @@ impl Z80 {
                         refresh_after_m1,
                         ..
                     } => {
-                        stack_pair_prefix_valid(
-                            prefix,
-                            pair,
-                            pair.pop_opcode(),
-                            false,
-                        ) && state.address == original_sp
+                        stack_pair_prefix_valid(prefix, pair, pair.pop_opcode(), false)
+                            && state.address == original_sp
                             && snapshot.registers.pc
-                                == instruction_address.wrapping_add(if prefix.is_some() { 2 } else { 1 })
+                                == instruction_address.wrapping_add(if prefix.is_some() {
+                                    2
+                                } else {
+                                    1
+                                })
                             && snapshot.registers.sp == original_sp
                             && read_stack_pair(
                                 &snapshot.registers,
@@ -8784,14 +8820,14 @@ impl Z80 {
                         refresh_after_m1,
                         ..
                     } => {
-                        stack_pair_prefix_valid(
-                            prefix,
-                            pair,
-                            pair.pop_opcode(),
-                            false,
-                        ) && state.address == original_sp.wrapping_add(1)
+                        stack_pair_prefix_valid(prefix, pair, pair.pop_opcode(), false)
+                            && state.address == original_sp.wrapping_add(1)
                             && snapshot.registers.pc
-                                == instruction_address.wrapping_add(if prefix.is_some() { 2 } else { 1 })
+                                == instruction_address.wrapping_add(if prefix.is_some() {
+                                    2
+                                } else {
+                                    1
+                                })
                             && snapshot.registers.sp == original_sp.wrapping_add(1)
                             && read_stack_pair(
                                 &snapshot.registers,
@@ -9030,10 +9066,17 @@ impl Z80 {
                             && state.address == original_sp
                             && state.phase != MemoryReadPhase::T4
                             && snapshot.registers.pc
-                                == instruction_address.wrapping_add(if prefix.is_some() { 2 } else { 1 })
+                                == instruction_address.wrapping_add(if prefix.is_some() {
+                                    2
+                                } else {
+                                    1
+                                })
                             && snapshot.registers.sp == original_sp
-                            && read_stack_pair(&snapshot.registers, &snapshot.architectural_state, pair)
-                                == original_hl
+                            && read_stack_pair(
+                                &snapshot.registers,
+                                &snapshot.architectural_state,
+                                pair,
+                            ) == original_hl
                             && snapshot.architectural_state.f == previous_flags
                             && snapshot.registers.r == refresh_after_m1
                             && m1_transaction_id.checked_add(1) == Some(state.transaction_id)
@@ -9055,10 +9098,17 @@ impl Z80 {
                             && state.address == original_sp.wrapping_add(1)
                             && state.phase != MemoryReadPhase::T4
                             && snapshot.registers.pc
-                                == instruction_address.wrapping_add(if prefix.is_some() { 2 } else { 1 })
+                                == instruction_address.wrapping_add(if prefix.is_some() {
+                                    2
+                                } else {
+                                    1
+                                })
                             && snapshot.registers.sp == original_sp
-                            && read_stack_pair(&snapshot.registers, &snapshot.architectural_state, pair)
-                                == original_hl
+                            && read_stack_pair(
+                                &snapshot.registers,
+                                &snapshot.architectural_state,
+                                pair,
+                            ) == original_hl
                             && snapshot.architectural_state.f == previous_flags
                             && snapshot.registers.r == refresh_after_m1
                             && m1_transaction_id.checked_add(2) == Some(state.transaction_id)
@@ -9080,10 +9130,17 @@ impl Z80 {
                             && state.address == original_sp.wrapping_add(1)
                             && state.phase == MemoryReadPhase::T4
                             && snapshot.registers.pc
-                                == instruction_address.wrapping_add(if prefix.is_some() { 2 } else { 1 })
+                                == instruction_address.wrapping_add(if prefix.is_some() {
+                                    2
+                                } else {
+                                    1
+                                })
                             && snapshot.registers.sp == original_sp
-                            && read_stack_pair(&snapshot.registers, &snapshot.architectural_state, pair)
-                                == original_hl
+                            && read_stack_pair(
+                                &snapshot.registers,
+                                &snapshot.architectural_state,
+                                pair,
+                            ) == original_hl
                             && snapshot.architectural_state.f == previous_flags
                             && snapshot.registers.r == refresh_after_m1
                             && m1_transaction_id.checked_add(2) == Some(state.transaction_id)
@@ -9095,8 +9152,11 @@ impl Z80 {
                             && state.address == transfer.instruction_address.wrapping_add(2)
                             && state.phase != MemoryReadPhase::T4
                             && snapshot.registers.pc == transfer.instruction_address.wrapping_add(2)
-                            && read_absolute_register_pair(&snapshot.registers, &snapshot.architectural_state, transfer.pair)
-                                == transfer.pair_value
+                            && read_absolute_register_pair(
+                                &snapshot.registers,
+                                &snapshot.architectural_state,
+                                transfer.pair,
+                            ) == transfer.pair_value
                             && snapshot.architectural_state.f == transfer.previous_flags
                             && snapshot.registers.r == transfer.refresh_after_m1
                             && transfer.second_m1_transaction_id.checked_add(1)
@@ -9109,8 +9169,11 @@ impl Z80 {
                             && state.address == transfer.instruction_address.wrapping_add(3)
                             && state.phase != MemoryReadPhase::T4
                             && snapshot.registers.pc == transfer.instruction_address.wrapping_add(3)
-                            && read_absolute_register_pair(&snapshot.registers, &snapshot.architectural_state, transfer.pair)
-                                == transfer.pair_value
+                            && read_absolute_register_pair(
+                                &snapshot.registers,
+                                &snapshot.architectural_state,
+                                transfer.pair,
+                            ) == transfer.pair_value
                             && snapshot.architectural_state.f == transfer.previous_flags
                             && snapshot.registers.r == transfer.refresh_after_m1
                             && transfer.second_m1_transaction_id.checked_add(2)
@@ -9124,8 +9187,11 @@ impl Z80 {
                             && state.address == address
                             && state.phase != MemoryReadPhase::T4
                             && snapshot.registers.pc == transfer.instruction_address.wrapping_add(4)
-                            && read_absolute_register_pair(&snapshot.registers, &snapshot.architectural_state, transfer.pair)
-                                == transfer.pair_value
+                            && read_absolute_register_pair(
+                                &snapshot.registers,
+                                &snapshot.architectural_state,
+                                transfer.pair,
+                            ) == transfer.pair_value
                             && snapshot.architectural_state.f == transfer.previous_flags
                             && snapshot.registers.r == transfer.refresh_after_m1
                             && transfer.second_m1_transaction_id.checked_add(3)
@@ -9141,8 +9207,11 @@ impl Z80 {
                             && state.address == address.wrapping_add(1)
                             && state.phase != MemoryReadPhase::T4
                             && snapshot.registers.pc == transfer.instruction_address.wrapping_add(4)
-                            && read_absolute_register_pair(&snapshot.registers, &snapshot.architectural_state, transfer.pair)
-                                == transfer.pair_value
+                            && read_absolute_register_pair(
+                                &snapshot.registers,
+                                &snapshot.architectural_state,
+                                transfer.pair,
+                            ) == transfer.pair_value
                             && snapshot.architectural_state.f == transfer.previous_flags
                             && snapshot.registers.r == transfer.refresh_after_m1
                             && transfer.second_m1_transaction_id.checked_add(4)
@@ -9303,8 +9372,11 @@ impl Z80 {
                             && state.data == transfer.pair_value as u8
                             && high_byte == (transfer.pair_value >> 8) as u8
                             && snapshot.registers.pc == transfer.instruction_address.wrapping_add(4)
-                            && read_absolute_register_pair(&snapshot.registers, &snapshot.architectural_state, transfer.pair)
-                                == transfer.pair_value
+                            && read_absolute_register_pair(
+                                &snapshot.registers,
+                                &snapshot.architectural_state,
+                                transfer.pair,
+                            ) == transfer.pair_value
                             && snapshot.architectural_state.f == transfer.previous_flags
                             && snapshot.registers.r == transfer.refresh_after_m1
                             && transfer.second_m1_transaction_id.checked_add(3)
@@ -9323,8 +9395,11 @@ impl Z80 {
                             && state.data == (transfer.pair_value >> 8) as u8
                             && low_byte == transfer.pair_value as u8
                             && snapshot.registers.pc == transfer.instruction_address.wrapping_add(4)
-                            && read_absolute_register_pair(&snapshot.registers, &snapshot.architectural_state, transfer.pair)
-                                == transfer.pair_value
+                            && read_absolute_register_pair(
+                                &snapshot.registers,
+                                &snapshot.architectural_state,
+                                transfer.pair,
+                            ) == transfer.pair_value
                             && snapshot.architectural_state.f == transfer.previous_flags
                             && snapshot.registers.r == transfer.refresh_after_m1
                             && transfer.second_m1_transaction_id.checked_add(4)
@@ -9440,10 +9515,17 @@ impl Z80 {
                         stack_pair_prefix_matches(prefix, pair)
                             && state.data == original_hl as u8
                             && snapshot.registers.pc
-                                == instruction_address.wrapping_add(if prefix.is_some() { 2 } else { 1 })
+                                == instruction_address.wrapping_add(if prefix.is_some() {
+                                    2
+                                } else {
+                                    1
+                                })
                             && snapshot.registers.sp == original_sp
-                            && read_stack_pair(&snapshot.registers, &snapshot.architectural_state, pair)
-                                == original_hl
+                            && read_stack_pair(
+                                &snapshot.registers,
+                                &snapshot.architectural_state,
+                                pair,
+                            ) == original_hl
                             && snapshot.architectural_state.f == previous_flags
                             && snapshot.registers.r == refresh_after_m1
                             && m1_transaction_id.checked_add(3) == Some(state.transaction_id)
@@ -9464,10 +9546,17 @@ impl Z80 {
                         stack_pair_prefix_matches(prefix, pair)
                             && state.data == (original_hl >> 8) as u8
                             && snapshot.registers.pc
-                                == instruction_address.wrapping_add(if prefix.is_some() { 2 } else { 1 })
+                                == instruction_address.wrapping_add(if prefix.is_some() {
+                                    2
+                                } else {
+                                    1
+                                })
                             && snapshot.registers.sp == original_sp
-                            && read_stack_pair(&snapshot.registers, &snapshot.architectural_state, pair)
-                                == original_hl
+                            && read_stack_pair(
+                                &snapshot.registers,
+                                &snapshot.architectural_state,
+                                pair,
+                            ) == original_hl
                             && snapshot.architectural_state.f == previous_flags
                             && snapshot.registers.r == refresh_after_m1
                             && m1_transaction_id.checked_add(4) == Some(state.transaction_id)
@@ -9600,14 +9689,14 @@ impl Z80 {
                         m1_transaction_id,
                         refresh_after_m1,
                     } => {
-                        stack_pair_prefix_valid(
-                            prefix,
-                            pair,
-                            pair.push_opcode(),
-                            true,
-                        ) && state.data == (pair_value >> 8) as u8
+                        stack_pair_prefix_valid(prefix, pair, pair.push_opcode(), true)
+                            && state.data == (pair_value >> 8) as u8
                             && snapshot.registers.pc
-                                == instruction_address.wrapping_add(if prefix.is_some() { 2 } else { 1 })
+                                == instruction_address.wrapping_add(if prefix.is_some() {
+                                    2
+                                } else {
+                                    1
+                                })
                             && snapshot.registers.sp == original_sp.wrapping_sub(1)
                             && read_stack_pair(
                                 &snapshot.registers,
@@ -9630,14 +9719,14 @@ impl Z80 {
                         m1_transaction_id,
                         refresh_after_m1,
                     } => {
-                        stack_pair_prefix_valid(
-                            prefix,
-                            pair,
-                            pair.push_opcode(),
-                            true,
-                        ) && state.data == pair_value as u8
+                        stack_pair_prefix_valid(prefix, pair, pair.push_opcode(), true)
+                            && state.data == pair_value as u8
                             && snapshot.registers.pc
-                                == instruction_address.wrapping_add(if prefix.is_some() { 2 } else { 1 })
+                                == instruction_address.wrapping_add(if prefix.is_some() {
+                                    2
+                                } else {
+                                    1
+                                })
                             && snapshot.registers.sp == original_sp.wrapping_sub(2)
                             && read_stack_pair(
                                 &snapshot.registers,
@@ -10442,7 +10531,19 @@ impl Z80 {
                 opcode,
             } if matches!(
                 opcode,
-                0x21 | 0x22 | 0x2A | 0xE1 | 0xE3 | 0xE5 | 0xE9 | 0x09 | 0x19 | 0x23 | 0x29 | 0x2B | 0x39 | 0xF9
+                0x21 | 0x22
+                    | 0x2A
+                    | 0xE1
+                    | 0xE3
+                    | 0xE5
+                    | 0xE9
+                    | 0x09
+                    | 0x19
+                    | 0x23
+                    | 0x29
+                    | 0x2B
+                    | 0x39
+                    | 0xF9
             ) =>
             {
                 Execution::PrefixedInstructionBoundary { prefix, opcode }
