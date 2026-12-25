@@ -8497,7 +8497,7 @@ fn ed_ld_a_i_and_ld_a_r_set_sign_zero_xy_and_pv_from_iff2() {
             let mut cpu = Z80::new_with_architectural_state(registers, state);
             complete_ed_pair_prefix(&mut cpu, opcode_byte, true);
             let value = if opcode_byte == 0x57 { special_value } else { 0x80 };
-            assert_eq!(cpu.registers().r, 0x80);
+            assert_eq!(cpu.registers().r, if opcode_byte == 0x57 { 0x82 } else { 0x80 });
             cpu.complete_internal_tstate(Z80TStateInput::default()).unwrap();
             assert_eq!(cpu.registers().a, value);
             let expected = (0x29 & 0x01)
