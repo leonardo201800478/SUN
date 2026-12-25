@@ -95,7 +95,7 @@ pub struct Z80ArchitecturalState {
     /// Optional Q flag-update latch. RRD/RLD set it to the resulting F byte as a V1 observation. None means UNKNOWN, not zero.
     pub q: Option<u8>,
     /// Optional previous-Q context. RRD/RLD copy the incoming Q value here at the
-    /// instruction's admitted start boundary. None means UNKNOWN, not zero.
+    /// ED-opcode admission boundary. None means UNKNOWN, not zero.
     pub q_previous: Option<u8>,
 }
 
