@@ -847,6 +847,8 @@ enum ProbeOutcome {
     Implemented,
     /// O core rejeitou explicitamente (`UnsupportedOpcode`).
     Unsupported,
+    /// O byte foi aceito como prefixo e deixou a CPU em continuação M1.
+    PrefixPending,
     /// Outro erro (ex.: operandos/espera) — registrar, não esconder.
     OtherError,
 }
@@ -868,6 +870,7 @@ fn probe_base_opcode(opcode: u8) -> ProbeOutcome {
         ..Z80Registers::default()
     });
     match run_one_instruction(&mut cpu, &mut bus) {
+        Ok(_) if matches!(opcode, 0xDD | 0xFD) => ProbeOutcome::PrefixPending,
         Ok(_) => ProbeOutcome::Implemented,
         Err(Z80Error::UnsupportedOpcode { .. }) => ProbeOutcome::Unsupported,
         Err(_) => ProbeOutcome::OtherError,
@@ -879,11 +882,13 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
     let mut implemented: Vec<u8> = Vec::new();
     let mut unsupported: Vec<u8> = Vec::new();
     let mut other: Vec<u8> = Vec::new();
+    let mut prefix_pending: Vec<u8> = Vec::new();
     for opcode in 0u16..=0xFF {
         let opcode = opcode as u8;
         match probe_base_opcode(opcode) {
             ProbeOutcome::Implemented => implemented.push(opcode),
             ProbeOutcome::Unsupported => unsupported.push(opcode),
+            ProbeOutcome::PrefixPending => prefix_pending.push(opcode),
             ProbeOutcome::OtherError => other.push(opcode),
         }
     }
@@ -941,17 +946,14 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
         }
     }
 
-    // Prefixos DD/FD são opcodes base cuja "instrução" nunca conclui neste
-    // core (sem caminho de continuação): devem aparecer como Unsupported/Other,
-    // nunca como Implemented. O CB abre um segundo M1 (fatia CB-1) e é
-    // classificado pelo segundo byte abaixo; como byte base isolado ele não
-    // conclui fronteira por si só.
-    for prefix in [0xDD, 0xFD] {
-        assert!(
-            !implemented.contains(&prefix),
-            "prefixo {prefix:#04x} não deve concluir como instrução base"
-        );
-    }
+    // DD/FD agora são aceitos como prefixos retomáveis: o helper de uma
+    // instrução conclui somente o M1 inicial e deixa a continuação pendente.
+    // Não devem ser contabilizados como instruções BASE completas.
+    assert_eq!(prefix_pending, vec![0xDD, 0xFD]);
+    assert!(!implemented.contains(&0xDD));
+    assert!(!implemented.contains(&0xFD));
+    // O CB abre um segundo M1 (fatia CB-1) e é classificado pelo segundo byte
+    // abaixo; como byte base isolado ele não conclui fronteira por si só.
     // CB-1: rotações/shifts e SLL observado na V1 em registradores.
     // CB-2: BIT/RES/SET em registradores e BIT (HL) somente leitura.
     // CB-3: oito rotações/shifts e 16 RES/SET read-modify-write em (HL).
