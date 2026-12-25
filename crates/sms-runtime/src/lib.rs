@@ -1838,11 +1838,13 @@ impl SmsRuntime {
                                 });
                             }
                         };
-                        if let Some(frame) = assembler
-                            .accept_dispatched_line(boundary, scanline)
-                            .map_err(SmsRuntimeSoftwareFrameCaptureError::Assembly)?
-                        {
-                            self.pending_completed_frame = Some(frame);
+                        match assembler.accept_dispatched_line(boundary, scanline) {
+                            Ok(Some(frame)) => self.pending_completed_frame = Some(frame),
+                            Ok(None) => {}
+                            Err(error) => {
+                                assembler.poison_after_dispatch_failure();
+                                return Err(SmsRuntimeSoftwareFrameCaptureError::Assembly(error));
+                            }
                         }
                     }
                 }
