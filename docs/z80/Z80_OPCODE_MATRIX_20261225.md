@@ -1,6 +1,6 @@
 # Z80 opcode matrix — Z80-01
 
-**Baseline:** `main` at `c3f0e3461c9a9c3de6724d8fa4d128571efe6432` (PR #2103 merged).
+**Baseline:** `main` at `c7f6ffacf84aa0d8190ff36fac812689af35119d` (PR #2110 merged); this branch candidate adds eight ED encodings.
 **Scope:** 7 opcode spaces × 256 encodings = 1,792 rows, plus explicit prefix-chain cases.
 **Purpose:** executable traceability inventory for Z80-02 through Z80-09. This is not evidence of physical silicon behavior.
 
@@ -26,9 +26,9 @@
 
 | Space | Encodings | Current V2 implementation |
 |---|---:|---:|
-| BASE | 256 | 253 workload probes pass; E3 and HALT base/M1-refresh are implemented, while DD/ED/FD remain classified separately |
-| CB | 256 | 217 register encodings implemented on baseline; baseline has 224 register encodings (SLL included); candidate adds 8 BIT (HL) read-only encodings (232 total), leaving 24 `(HL)` read-modify-write forms |
-| ED | 256 | 21 encodings implemented; remaining documented, alias and undefined encodings classified per row |
+| BASE | 256 | 252 implemented; CB/ED prefixes are partial and DD/FD prefixes remain missing |
+| CB | 256 | 256 implemented, including all 24 `(HL)` read-modify-write forms |
+| ED | 256 | 58 implemented on this candidate; 20 documented/alias encodings remain, plus 178 undefined encodings |
 | DD | 256 | 0 implemented |
 | FD | 256 | 0 implemented |
 | DDCB | 256 | 0 implemented |
@@ -39,8 +39,8 @@
 
 1. Z80-01 — this inventory and traceability gate.
 2. Z80-02 — close BASE, including E3 and HALT base/M1-refresh (PR #2098 and PR #2102 merged).
-3. Z80-03 — complete CB, including (HL) read/modify/write; SLL register forms are implemented on baseline; BIT (HL) read-only forms are in the current candidate; 24 `(HL)` read-modify-write forms, including SLL (HL), remain pending.
-4. Z80-04 — complete documented ED; keep aliases/undefined encodings explicitly classified.
+3. Z80-03 — complete CB, including (HL) read/modify/write; all 256 encodings are implemented on this baseline.
+4. Z80-04 — complete documented ED; this candidate adds LD A,I/R and RETN/RETI aliases, with RRD/RLD and block operations remaining.
 5. Z80-05 — DD/FD, IX/IY, repeated-prefix precedence, ignored-prefix fallbacks and H/L exceptions.
 6. Z80-06 — DDCB/FDCB displacement, memory operations and optional register copies.
 7. Z80-07 — HALT/INT/NMI, IFF1/IFF2, EI delay and IM0/1/2.
