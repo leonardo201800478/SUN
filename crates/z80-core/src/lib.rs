@@ -128,6 +128,7 @@ enum CbRotateShiftOperation {
     Rr,
     Sla,
     Sra,
+    Sll,
     Srl,
 }
 
@@ -172,8 +173,8 @@ fn apply_cb_bit_res_set(
     }
 }
 
-/// CB-1: documented rotate/shift operations in a register operand.
-/// Field 6 ((HL)) and the undocumented SLL group (CB 30-37) are excluded.
+/// CB-1: documented rotate/shift operations plus V1-observed SLL in registers.
+/// Field 6 ((HL)) remains outside this register-only decoder.
 fn cb_rotate_shift_operation(subopcode: u8) -> Option<(CbRotateShiftOperation, Z80Register8)> {
     let operation = match subopcode & 0xF8 {
         0x00 => CbRotateShiftOperation::Rlc,
@@ -182,6 +183,7 @@ fn cb_rotate_shift_operation(subopcode: u8) -> Option<(CbRotateShiftOperation, Z
         0x18 => CbRotateShiftOperation::Rr,
         0x20 => CbRotateShiftOperation::Sla,
         0x28 => CbRotateShiftOperation::Sra,
+        0x30 => CbRotateShiftOperation::Sll,
         0x38 => CbRotateShiftOperation::Srl,
         _ => return None,
     };
@@ -206,6 +208,7 @@ fn apply_cb_rotate_shift(operation: CbRotateShiftOperation, value: u8, carry_in:
         CbRotateShiftOperation::Rr => (((value >> 1) | (carry_in << 7)), value & 0x01),
         CbRotateShiftOperation::Sla => ((value << 1), value >> 7),
         CbRotateShiftOperation::Sra => (((value >> 1) | (value & 0x80)), value & 0x01),
+        CbRotateShiftOperation::Sll => (((value << 1) | 0x01), value >> 7),
         CbRotateShiftOperation::Srl => ((value >> 1), value & 0x01),
     }
 }
