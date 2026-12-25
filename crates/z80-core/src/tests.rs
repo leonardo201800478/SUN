@@ -10949,7 +10949,7 @@ fn complete_ed_block_io_read_cycle(
         cpu.complete_io_read_tstate(ed_block_io_read_wait_for(
             transaction_id,
             port_address,
-            wait_index + 1,
+            u32::from(wait_index) + 1,
             wait_index < wait_tstates,
         ))
         .unwrap();
@@ -11027,7 +11027,7 @@ fn complete_ed_block_io_write_cycle(
             transaction_id,
             port_address,
             value,
-            wait_index + 1,
+            u32::from(wait_index) + 1,
             wait_index < wait_tstates,
         ))
         .unwrap();
