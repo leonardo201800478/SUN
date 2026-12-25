@@ -5239,7 +5239,9 @@ impl Z80 {
                         original_sp.wrapping_sub(2)
                     }
                     MemoryWritePurpose::ExSpHlLow { original_sp, .. } => original_sp,
-                    MemoryWritePurpose::ExSpHlHigh { original_sp, .. } => original_sp.wrapping_add(1),
+                    MemoryWritePurpose::ExSpHlHigh { original_sp, .. } => {
+                        original_sp.wrapping_add(1)
+                    }
                     MemoryWritePurpose::StoreAAbsolute => state.address,
                 };
                 let data_valid = match state.purpose {
