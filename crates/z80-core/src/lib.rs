@@ -3190,6 +3190,25 @@ impl Z80 {
                 }
 
                 if matches!(m1.prefix, M1Prefix::IndexIx | M1Prefix::IndexIy) {
+                    // JP (IX)/(IY) is an 8-T instruction: the selected index
+                    // register becomes PC at the opcode M1 boundary. The
+                    // prefix remains visible in the completed instruction boundary.
+                    if opcode == 0xE9 {
+                        self.registers.pc = match m1.prefix {
+                            M1Prefix::IndexIx => self.architectural_state.ix,
+                            M1Prefix::IndexIy => self.architectural_state.iy,
+                            M1Prefix::Base | M1Prefix::Ed | M1Prefix::Cb => {
+                                return Err(Z80Error::InvalidSnapshot);
+                            }
+                        };
+                        self.registers.r = m1.refresh_after_m1;
+                        self.execution = Execution::PrefixedInstructionBoundary {
+                            prefix: m1.prefix,
+                            opcode,
+                        };
+                        return Ok(());
+                    }
+
                     // DD/FD is ignored before HALT; the terminal 0x76 still
                     // enters the architectural HALT state and expires EI delay.
                     if opcode == 0x76 {
