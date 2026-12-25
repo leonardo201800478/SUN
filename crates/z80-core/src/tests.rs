@@ -7659,3 +7659,217 @@ fn consecutive_ei_instructions_restart_the_one_instruction_inhibit() {
     execute_m1_instruction_at_current_pc(&mut cpu, 0x00);
     assert!(!cpu.architectural_state().ei_delay);
 }
+
+fn run_ed_in_c(opcode_byte: u8, input: u8, initial_flags: u8, extend_wait: bool) -> (Z80, u32) {
+    let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+    architectural_state.f = initial_flags;
+    let mut cpu = Z80::new_with_identity_and_architectural_state(
+        Z80Registers {
+            pc: 0x4200,
+            a: 0xA5,
+            bc: 0xA5BE,
+            de: 0x1234,
+            hl: 0x5678,
+            ..Z80Registers::default()
+        },
+        architectural_state,
+        1,
+        1,
+    );
+    let mut cycles = 0_u32;
+
+    let prefix_id = cpu.begin_instruction().unwrap();
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    cycles += 1;
+    cpu.complete_m1_tstate(io_wait(prefix_id, 0, WaitBoundary::T2Falling, false))
+        .unwrap();
+    cycles += 1;
+    cpu.complete_m1_tstate(opcode_io(prefix_id, 0xED)).unwrap();
+    cycles += 1;
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    cycles += 1;
+
+    let second_m1_id = prefix_id + 1;
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    cycles += 1;
+    cpu.complete_m1_tstate(io_wait(second_m1_id, 0, WaitBoundary::T2Falling, false))
+        .unwrap();
+    cycles += 1;
+    cpu.complete_m1_tstate(opcode_io(second_m1_id, opcode_byte))
+        .unwrap();
+    cycles += 1;
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    cycles += 1;
+
+    let Z80Action::IoRead(io_t1) = cpu.next_action().unwrap() else {
+        panic!("ED {opcode_byte:02X}: expected I/O read T1");
+    };
+    let io_id = io_t1.transaction_id;
+    assert_eq!(io_t1.port_address, 0xA5BE);
+    cpu.complete_io_read_tstate(Z80TStateInput::default())
+        .unwrap();
+    cycles += 1;
+    cpu = Z80::restore(cpu.snapshot()).unwrap();
+
+    if extend_wait {
+        cpu.complete_io_read_tstate(io_read_wait(io_id, 0, true))
+            .unwrap();
+        cycles += 1;
+        cpu = Z80::restore(cpu.snapshot()).unwrap();
+        cpu.complete_io_read_tstate(io_read_wait(io_id, 1, true))
+            .unwrap();
+        cycles += 1;
+        cpu = Z80::restore(cpu.snapshot()).unwrap();
+        cpu.complete_io_read_tstate(io_read_wait(io_id, 2, false))
+            .unwrap();
+        cycles += 1;
+        cpu = Z80::restore(cpu.snapshot()).unwrap();
+    } else {
+        cpu.complete_io_read_tstate(io_read_wait(io_id, 0, false))
+            .unwrap();
+        cycles += 1;
+        cpu = Z80::restore(cpu.snapshot()).unwrap();
+        cpu.complete_io_read_tstate(io_read_wait(io_id, 1, false))
+            .unwrap();
+        cycles += 1;
+        cpu = Z80::restore(cpu.snapshot()).unwrap();
+    }
+
+    let Z80Action::IoRead(io_t3) = cpu.next_action().unwrap() else {
+        panic!("ED {opcode_byte:02X}: expected I/O read T3");
+    };
+    assert_eq!(io_t3.phase, IoCyclePhase::T3);
+    assert!(io_t3.data_sample);
+    cpu.complete_io_read_tstate(io_read_sample(io_id, input))
+        .unwrap();
+    cycles += 1;
+
+    (cpu, cycles)
+}
+
+#[test]
+fn ed_in_r_c_covers_all_seven_register_encodings_and_all_input_bytes() {
+    let encodings = [
+        (0x40_u8, Z80Register8::B),
+        (0x48, Z80Register8::C),
+        (0x50, Z80Register8::D),
+        (0x58, Z80Register8::E),
+        (0x60, Z80Register8::H),
+        (0x68, Z80Register8::L),
+        (0x78, Z80Register8::A),
+    ];
+
+    for (opcode_byte, destination) in encodings {
+        for input in u8::MIN..=u8::MAX {
+            for carry in [0_u8, 0x01] {
+                let initial_flags = 0xB6 | carry;
+                let (mut cpu, cycles) = run_ed_in_c(opcode_byte, input, initial_flags, false);
+                assert_eq!(cycles, 12, "ED {opcode_byte:02X}, input={input:02X}");
+                assert_eq!(cpu.registers().pc, 0x4202);
+                assert_eq!(cpu.registers().r, 2);
+
+                let mut expected_registers = Z80Registers {
+                    pc: 0x4202,
+                    a: 0xA5,
+                    bc: 0xA5BE,
+                    de: 0x1234,
+                    hl: 0x5678,
+                    r: 2,
+                    ..Z80Registers::default()
+                };
+                match destination {
+                    Z80Register8::A => expected_registers.a = input,
+                    Z80Register8::B => {
+                        expected_registers.bc = (u16::from(input) << 8) | 0x00BE;
+                    }
+                    Z80Register8::C => {
+                        expected_registers.bc = 0xA500 | u16::from(input);
+                    }
+                    Z80Register8::D => {
+                        expected_registers.de = (u16::from(input) << 8) | 0x0034;
+                    }
+                    Z80Register8::E => {
+                        expected_registers.de = 0x1200 | u16::from(input);
+                    }
+                    Z80Register8::H => {
+                        expected_registers.hl = (u16::from(input) << 8) | 0x0078;
+                    }
+                    Z80Register8::L => {
+                        expected_registers.hl = 0x5600 | u16::from(input);
+                    }
+                }
+                assert_eq!(cpu.registers(), expected_registers, "ED {opcode_byte:02X}");
+
+                let mut expected_flags = carry | (input & 0xA8);
+                if input == 0 {
+                    expected_flags |= 0x40;
+                }
+                if super::cb_parity_even(input) {
+                    expected_flags |= 0x04;
+                }
+                assert_eq!(
+                    cpu.architectural_state().f,
+                    expected_flags,
+                    "ED {opcode_byte:02X}, input={input:02X}, carry={carry}"
+                );
+                assert_eq!(
+                    cpu.next_action().unwrap(),
+                    Z80Action::InstructionBoundary {
+                        opcode: opcode_byte
+                    }
+                );
+                assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
+            }
+        }
+    }
+}
+
+#[test]
+fn ed_in_r_c_resumes_after_external_wait_and_validates_io_snapshots() {
+    for opcode_byte in [0x40_u8, 0x48, 0x50, 0x58, 0x60, 0x68, 0x78] {
+        let (cpu, cycles) = run_ed_in_c(opcode_byte, 0xA5, 0xD3, true);
+        assert_eq!(cycles, 13, "ED {opcode_byte:02X}");
+        assert_eq!(cpu.registers().pc, 0x4202);
+        assert_eq!(
+            cpu.next_action().unwrap(),
+            Z80Action::InstructionBoundary {
+                opcode: opcode_byte
+            }
+        );
+    }
+}
+
+#[test]
+fn ed_in_r_c_snapshot_rejects_mismatched_port_register_and_flags() {
+    let (cpu, _) = run_ed_in_c(0x40, 0xA5, 0xD3, false);
+    let mut valid = cpu.snapshot();
+    let previous_flags = valid.architectural_state.f;
+    valid.execution = super::Z80ExecutionSnapshot::IoRead(super::IoReadSnapshot {
+        transaction_id: 2,
+        port_address: 0xA5BE,
+        phase: IoCyclePhase::T3,
+        source: super::IoReadSource::Register(Z80Register8::B),
+        previous_flags,
+    });
+    assert!(Z80::restore(valid).is_ok());
+
+    let mut wrong_port = valid;
+    wrong_port.execution = super::Z80ExecutionSnapshot::IoRead(super::IoReadSnapshot {
+        transaction_id: 2,
+        port_address: 0xA4BE,
+        phase: IoCyclePhase::T3,
+        source: super::IoReadSource::Register(Z80Register8::B),
+        previous_flags,
+    });
+    assert_eq!(Z80::restore(wrong_port), Err(Z80Error::InvalidSnapshot));
+
+    let mut wrong_flags = valid;
+    wrong_flags.execution = super::Z80ExecutionSnapshot::IoRead(super::IoReadSnapshot {
+        transaction_id: 2,
+        port_address: 0xA5BE,
+        phase: IoCyclePhase::T3,
+        source: super::IoReadSource::Register(Z80Register8::B),
+        previous_flags: previous_flags ^ 0x01,
+    });
+    assert_eq!(Z80::restore(wrong_flags), Err(Z80Error::InvalidSnapshot));
+}

@@ -207,6 +207,19 @@ fn cb_parity_even(value: u8) -> bool {
     folded & 1 == 0
 }
 
+fn ed_in_flags(value: u8, previous_flags: u8) -> u8 {
+    // S/Z/PV/H/N and C are defined by ZiLOG. F3/F5 copied from the input
+    // byte are retained as a V1 OBSERVATION, not promoted to a silicon FACT.
+    let mut flags = (previous_flags & 0x01) | (value & 0xA8);
+    if value == 0 {
+        flags |= 0x40;
+    }
+    if cb_parity_even(value) {
+        flags |= 0x04;
+    }
+    flags
+}
+
 fn apply_cb_rotate_shift(operation: CbRotateShiftOperation, value: u8, carry_in: u8) -> (u8, u8) {
     let carry_in = carry_in & 0x01;
     match operation {
@@ -735,6 +748,40 @@ pub enum IoPortDirection {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IoReadSource {
+    ImmediateAccumulator,
+    Register(Z80Register8),
+}
+
+impl IoReadSource {
+    const fn instruction_opcode(self) -> u8 {
+        match self {
+            Self::ImmediateAccumulator => 0xDB,
+            Self::Register(Z80Register8::B) => 0x40,
+            Self::Register(Z80Register8::C) => 0x48,
+            Self::Register(Z80Register8::D) => 0x50,
+            Self::Register(Z80Register8::E) => 0x58,
+            Self::Register(Z80Register8::H) => 0x60,
+            Self::Register(Z80Register8::L) => 0x68,
+            Self::Register(Z80Register8::A) => 0x78,
+        }
+    }
+}
+
+fn ed_in_register(opcode: u8) -> Option<Z80Register8> {
+    match opcode {
+        0x40 => Some(Z80Register8::B),
+        0x48 => Some(Z80Register8::C),
+        0x50 => Some(Z80Register8::D),
+        0x58 => Some(Z80Register8::E),
+        0x60 => Some(Z80Register8::H),
+        0x68 => Some(Z80Register8::L),
+        0x78 => Some(Z80Register8::A),
+        _ => None,
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum IoWriteSource {
     ImmediateAccumulator,
     Register(Z80Register8),
@@ -1007,6 +1054,8 @@ pub struct IoReadSnapshot {
     pub transaction_id: u64,
     pub port_address: u16,
     pub phase: IoCyclePhase,
+    pub source: IoReadSource,
+    pub previous_flags: u8,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1208,6 +1257,8 @@ struct IoReadState {
     transaction_id: u64,
     port_address: u16,
     phase: IoCyclePhase,
+    source: IoReadSource,
+    previous_flags: u8,
 }
 
 impl From<IoReadState> for IoReadSnapshot {
@@ -1216,6 +1267,8 @@ impl From<IoReadState> for IoReadSnapshot {
             transaction_id: value.transaction_id,
             port_address: value.port_address,
             phase: value.phase,
+            source: value.source,
+            previous_flags: value.previous_flags,
         }
     }
 }
@@ -2172,6 +2225,18 @@ impl Z80 {
                             data: self.registers.read_register8(register),
                             phase: IoCyclePhase::T1,
                             source: IoWriteSource::Register(register),
+                        });
+                        return Ok(());
+                    }
+                    if let Some(register) = ed_in_register(opcode) {
+                        self.registers.pc = next_pc;
+                        self.registers.r = m1.refresh_after_m1;
+                        self.execution = Execution::IoRead(IoReadState {
+                            transaction_id: m1.operand_transaction_id,
+                            port_address: self.registers.bc,
+                            phase: IoCyclePhase::T1,
+                            source: IoReadSource::Register(register),
+                            previous_flags: self.architectural_state.f,
                         });
                         return Ok(());
                     }
@@ -4003,6 +4068,8 @@ impl Z80 {
                                     transaction_id: io_transaction_id,
                                     port_address,
                                     phase: IoCyclePhase::T1,
+                                    source: IoReadSource::ImmediateAccumulator,
+                                    previous_flags: self.architectural_state.f,
                                 })
                             }
                             (IoPortDirection::OutputAccumulator, Some(data)) => {
@@ -4129,8 +4196,21 @@ impl Z80 {
                 {
                     return Err(Z80Error::InvalidBusSample);
                 }
-                self.registers.a = sample.value() as u8;
-                self.execution = Execution::InstructionBoundary { opcode: 0xDB };
+                let value = sample.value() as u8;
+                match read.source {
+                    IoReadSource::ImmediateAccumulator => {
+                        self.registers.a = value;
+                        self.execution = Execution::InstructionBoundary { opcode: 0xDB };
+                    }
+                    IoReadSource::Register(register) => {
+                        self.registers.write_register8(register, value);
+                        self.architectural_state.f = ed_in_flags(value, read.previous_flags);
+                        self.execution = Execution::PrefixedInstructionBoundary {
+                            prefix: M1Prefix::Ed,
+                            opcode: read.source.instruction_opcode(),
+                        };
+                    }
+                }
                 return Ok(());
             }
         }
@@ -6030,8 +6110,18 @@ impl Z80 {
                 })
             }
             Z80ExecutionSnapshot::IoRead(state) => {
+                let source_valid = match state.source {
+                    IoReadSource::ImmediateAccumulator => {
+                        (state.port_address >> 8) as u8 == snapshot.registers.a
+                    }
+                    IoReadSource::Register(register) => {
+                        state.port_address == snapshot.registers.bc
+                            && ed_in_register(state.source.instruction_opcode()) == Some(register)
+                    }
+                };
                 if state.transaction_id.checked_add(1) != Some(snapshot.next_transaction_id)
-                    || (state.port_address >> 8) as u8 != snapshot.registers.a
+                    || state.previous_flags != snapshot.architectural_state.f
+                    || !source_valid
                 {
                     return Err(Z80Error::InvalidSnapshot);
                 }
@@ -6039,6 +6129,8 @@ impl Z80 {
                     transaction_id: state.transaction_id,
                     port_address: state.port_address,
                     phase: state.phase,
+                    source: state.source,
+                    previous_flags: state.previous_flags,
                 })
             }
             Z80ExecutionSnapshot::IoWrite(state) => {
@@ -6475,6 +6567,7 @@ impl Z80 {
                 opcode,
             } if opcode == 0x44
                 || opcode == 0x4D
+                || ed_in_register(opcode).is_some()
                 || (opcode == 0x45
                     && snapshot.architectural_state.iff1 == snapshot.architectural_state.iff2)
                 || matches!(

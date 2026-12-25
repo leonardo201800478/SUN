@@ -295,3 +295,11 @@ PR #2005 também acrescenta EX DE,HL e LD SP,HL; o fixture de cobertura foi ampl
 - Snapshot v22 preserva os estados de leitura, T4 pendente e escrita, com validação de endereço, PC, HL, R, flags, subopcode, payload e continuidade de IDs.
 - Testes discriminantes percorrem as 24 codificações pela API pública, verificam valores de borda, flags, ordem dos ciclos, endereço/payload de escrita, WAIT e restore em cada fase. O workload de opcode CB passa a exigir 256/256 implementados.
 - Nenhuma ROM/BIOS foi adicionada; E8/ZEXDOC/ZEXALL continuam bloqueados até o fechamento de E7.
+
+## 8. Atualização posterior — ED IN r,(C), 25/12/2026
+
+A matriz acima é o baseline histórico da PR #1987 (22/12). A cobertura corrente foi atualizada no inventário normativo de opcodes em docs/z80/Z80_OPCODE_MATRIX_20261225.tsv.
+
+A fatia Z80-04 adiciona os sete ED IN r,(C): 40, 48, 50, 58, 60, 68 e 78. O probe externo continua dirigindo a CPU pública T-state a T-state e fornece uma leitura de I/O de fixture autorizada no porto BC capturado. Resultado esperado após a execução do probe: **28 ED encodings implementados**, 228 explicitamente não suportados, zero OtherError. Isso continua sendo OBSERVATION de execução no harness sintético, não compatibilidade de ROM comercial nem autorização de I/O de produção.
+
+A sequência nominal é 12 T-states (M1 4T + M1 4T + I/O read 4T), com TW automático e WAIT externo suspensível. O destino é atualizado somente no sample T3. Flags S/Z/PV, H/N e C seguem ZiLOG; F3/F5 copiadas do byte de entrada são OBSERVATION da V1. A autorização de leitura permanece exata por dispositivo/perfil, e o registry de produção SMS continua vazio.
