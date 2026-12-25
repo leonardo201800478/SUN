@@ -376,6 +376,15 @@ where
         })
     }
 
+    /// Borrow the unique runtime for read-only telemetry and frame-state inspection.
+    ///
+    /// This accessor does not transfer ownership, advance CHRONOS, or permit a
+    /// second machine instance. Runtime advancement remains coordinated by this
+    /// audio session so committed PSG capture cannot be bypassed accidentally.
+    pub const fn runtime(&self) -> &SmsRuntime {
+        &self.runtime
+    }
+
     pub const fn current_time(&self) -> MachineTime {
         self.runtime.current_time()
     }
