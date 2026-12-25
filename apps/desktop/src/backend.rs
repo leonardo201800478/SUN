@@ -79,6 +79,7 @@ enum WorkerCommand {
     Stop,
     SetVolume(f32),
     SetMuted(bool),
+    SetSpriteLimitMode(SpriteLimitMode),
 }
 
 /// Owns the worker's command and non-blocking frame/status receivers.
@@ -144,6 +145,10 @@ impl SmsDesktopWorker {
         let _ = self.commands.send(WorkerCommand::SetMuted(muted));
     }
 
+    pub fn set_sprite_limit_mode(&self, mode: SpriteLimitMode) {
+        let _ = self.commands.send(WorkerCommand::SetSpriteLimitMode(mode));
+    }
+
     /// Request shutdown without joining or waiting on the GUI/event-loop thread.
     pub fn stop(&self) {
         let _ = self.commands.send(WorkerCommand::Stop);
@@ -207,6 +212,7 @@ fn run_sms_worker(
             .to_owned(),
     );
 
+    let mut sprite_limit_mode = sprite_limit_mode;
     let mut paused = false;
     let mut single_step = false;
     let mut produced_frames = 0_u64;
@@ -237,6 +243,7 @@ fn run_sms_worker(
                     let _ = session.set_master_volume(volume);
                 }
                 Ok(WorkerCommand::SetMuted(muted)) => session.set_muted(muted),
+                Ok(WorkerCommand::SetSpriteLimitMode(mode)) => sprite_limit_mode = mode,
                 Ok(WorkerCommand::Stop) | Err(_) => {
                     let _ = session.stop();
                     break;
@@ -276,6 +283,11 @@ fn run_sms_worker(
             }
             Ok(WorkerCommand::SetMuted(muted)) => {
                 session.set_muted(muted);
+                continue;
+            }
+            Ok(WorkerCommand::SetSpriteLimitMode(mode)) => {
+                sprite_limit_mode = mode;
+                let _ = statuses.send("Política de sprites salva; será aplicada no próximo Reset.".to_owned());
                 continue;
             }
             Ok(WorkerCommand::Stop) | Err(TryRecvError::Disconnected) => {
