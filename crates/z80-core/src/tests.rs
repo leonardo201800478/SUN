@@ -11132,7 +11132,6 @@ fn dd_fd_jp_index_register_uses_last_prefix_and_preserves_instruction_boundary()
     }
 }
 
-
 fn complete_index_prefixed_instruction(cpu: &mut Z80, prefix: u8, terminal_opcode: u8) {
     let first_id = cpu.begin_instruction().unwrap();
     cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
@@ -11148,7 +11147,8 @@ fn complete_index_prefixed_instruction(cpu: &mut Z80, prefix: u8, terminal_opcod
     cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
     cpu.complete_m1_tstate(wait(second_id, 0, WaitBoundary::T2Falling, false))
         .unwrap();
-    cpu.complete_m1_tstate(opcode(second_id, terminal_opcode)).unwrap();
+    cpu.complete_m1_tstate(opcode(second_id, terminal_opcode))
+        .unwrap();
     cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
 }
 
@@ -11202,27 +11202,83 @@ fn dd_fd_inc_dec_ix_iy_use_two_internal_tstates_and_preserve_flags() {
         assert_eq!(state.f, 0xD7);
         assert_eq!(cpu.registers().pc, 0x4002);
         assert_eq!(cpu.registers().r, 0x82);
-        assert!(matches!(
-            cpu.snapshot().execution,
-            Z80ExecutionSnapshot::PrefixedInstructionBoundary { prefix: M1Prefix::IndexIx, opcode }
-                if use_ix && opcode == opcode_byte
-        ) || matches!(
-            cpu.snapshot().execution,
-            Z80ExecutionSnapshot::PrefixedInstructionBoundary { prefix: M1Prefix::IndexIy, opcode }
-                if !use_ix && opcode == opcode_byte
-        ));
+        assert!(
+            matches!(
+                cpu.snapshot().execution,
+                Z80ExecutionSnapshot::PrefixedInstructionBoundary { prefix: M1Prefix::IndexIx, opcode }
+                    if use_ix && opcode == opcode_byte
+            ) || matches!(
+                cpu.snapshot().execution,
+                Z80ExecutionSnapshot::PrefixedInstructionBoundary { prefix: M1Prefix::IndexIy, opcode }
+                    if !use_ix && opcode == opcode_byte
+            )
+        );
         assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
     }
 }
 
 #[test]
 fn dd_fd_add_ix_iy_register_pairs_use_seven_internal_tstates_and_snapshot() {
-    for (prefix, opcode_byte, initial, source_pair, source_value, expected, use_ix, source_is_index) in [
-        (0xDD, 0x09, 0x0FFF, super::Z80RegisterPair::BC, 0x0001, 0x1000, true, false),
-        (0xDD, 0x29, 0x8000, super::Z80RegisterPair::HL, 0x8000, 0x0000, true, true),
-        (0xFD, 0x19, 0xFFFF, super::Z80RegisterPair::DE, 0x0001, 0x0000, false, false),
-        (0xFD, 0x39, 0x1234, super::Z80RegisterPair::SP, 0x0100, 0x1334, false, false),
-        (0xFD, 0x29, 0x7FFF, super::Z80RegisterPair::HL, 0x7FFF, 0xFFFE, false, true),
+    for (
+        prefix,
+        opcode_byte,
+        initial,
+        source_pair,
+        source_value,
+        expected,
+        use_ix,
+        source_is_index,
+    ) in [
+        (
+            0xDD,
+            0x09,
+            0x0FFF,
+            super::Z80RegisterPair::BC,
+            0x0001,
+            0x1000,
+            true,
+            false,
+        ),
+        (
+            0xDD,
+            0x29,
+            0x8000,
+            super::Z80RegisterPair::HL,
+            0x8000,
+            0x0000,
+            true,
+            true,
+        ),
+        (
+            0xFD,
+            0x19,
+            0xFFFF,
+            super::Z80RegisterPair::DE,
+            0x0001,
+            0x0000,
+            false,
+            false,
+        ),
+        (
+            0xFD,
+            0x39,
+            0x1234,
+            super::Z80RegisterPair::SP,
+            0x0100,
+            0x1334,
+            false,
+            false,
+        ),
+        (
+            0xFD,
+            0x29,
+            0x7FFF,
+            super::Z80RegisterPair::HL,
+            0x7FFF,
+            0xFFFE,
+            false,
+            true,
+        ),
     ] {
         let mut registers = Z80Registers {
             pc: 0x5000,
@@ -11276,19 +11332,13 @@ fn dd_fd_add_ix_iy_register_pairs_use_seven_internal_tstates_and_snapshot() {
         assert_eq!(state.f, expected_flags);
         assert_eq!(cpu.registers().pc, 0x5002);
         assert_eq!(cpu.registers().r, 0x82);
-        assert_eq!(
-            cpu.acknowledge_instruction_boundary(),
-            Ok(opcode_byte)
-        );
+        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
     }
 }
 
 #[test]
 fn dd_fd_ld_sp_ix_iy_uses_two_internal_tstates_and_restores() {
-    for (prefix, initial, use_ix) in [
-        (0xDD, 0xABCD, true),
-        (0xFD, 0x1234, false),
-    ] {
+    for (prefix, initial, use_ix) in [(0xDD, 0xABCD, true), (0xFD, 0x1234, false)] {
         let mut arch = Z80ArchitecturalState::synthetic_zeroed();
         arch.f = 0x5A;
         if use_ix {
@@ -11309,7 +11359,10 @@ fn dd_fd_ld_sp_ix_iy_uses_two_internal_tstates_and_restores() {
         for phase in [InternalTStatePhase::T9, InternalTStatePhase::T10] {
             assert_eq!(
                 cpu.next_action().unwrap(),
-                Z80Action::InternalTState { opcode: 0xF9, phase }
+                Z80Action::InternalTState {
+                    opcode: 0xF9,
+                    phase
+                }
             );
             let snapshot = cpu.snapshot();
             assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
