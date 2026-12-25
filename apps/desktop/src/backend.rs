@@ -12,9 +12,9 @@ use crate::audio_output::{
     OutputConfig, PcmSinkStats, SmsAudioCounters, SmsAudioSession, SmsAudioSessionFrameOutcome,
     WasapiPcmSink, create_sms1_software_audio_session,
 };
-use crate::input::ControllerSnapshot;
-use sun_sms_runtime::{SmsRuntime, SmsRuntimeFrame, SmsRuntimeMedia, SMS1_NTSC_JAPAN};
-use sun_sms_vdp::SpriteLimitMode;
+use sun_sms_runtime::{
+    SmsRuntime, SmsRuntimeFrame, SmsRuntimeMedia, SMS1_NTSC_JAPAN, SpriteLimitMode,
+};
 
 static NEXT_SESSION_OWNER: AtomicU64 = AtomicU64::new(10_000);
 
