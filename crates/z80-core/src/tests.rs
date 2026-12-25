@@ -8972,7 +8972,7 @@ fn run_ed_nibble_rotate(
 }
 
 #[test]
-fn ed_rrd_rld_nibble_transform_and_documented_flags_cover_all_byte_pairs() {
+fn ed_rrd_rld_nibble_transform_and_flags_cover_all_byte_pairs() {
     for opcode_byte in [0x67_u8, 0x6F] {
         for accumulator in 0_u16..=255 {
             for memory_value in 0_u16..=255 {
@@ -9022,6 +9022,15 @@ fn ed_rrd_rld_are_eighteen_tstates_and_resume_wait_snapshot_and_partitioned_repl
                 for hl in [0x0000_u16, 0x7FFF, 0x8000, 0xFFFF] {
                     for carry in [false, true] {
                         let flags = if carry { 0xD5 } else { 0xD4 };
+                        let nominal = run_ed_nibble_rotate(
+                            opcode_byte,
+                            accumulator,
+                            memory_value,
+                            hl,
+                            flags,
+                            [0, 0],
+                            false,
+                        );
                         let continuous = run_ed_nibble_rotate(
                             opcode_byte,
                             accumulator,
@@ -9040,8 +9049,10 @@ fn ed_rrd_rld_are_eighteen_tstates_and_resume_wait_snapshot_and_partitioned_repl
                             [1, 1],
                             true,
                         );
+                        assert_eq!(nominal.1, 18);
                         assert_eq!(continuous.1, 20);
                         assert_eq!(partitioned.1, 20);
+                        assert_eq!(nominal.0.snapshot(), continuous.0.snapshot());
                         assert_eq!(continuous.0.snapshot(), partitioned.0.snapshot());
                     }
                 }
