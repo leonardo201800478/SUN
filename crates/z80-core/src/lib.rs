@@ -8900,7 +8900,8 @@ impl Z80 {
                             && state.data == 0
                             && snapshot.architectural_state.f == context.previous_flags
                             && snapshot.architectural_state.q == context.previous_q
-                            && snapshot.architectural_state.q_previous == context.previous_q_previous
+                            && snapshot.architectural_state.q_previous
+                                == context.previous_q_previous
                             && snapshot.architectural_state.wz == context.previous_wz
                     }
                     IoWriteSource::ImmediateAccumulator => {
