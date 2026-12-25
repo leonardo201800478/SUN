@@ -5779,12 +5779,7 @@ impl Z80 {
                         m1_transaction_id,
                         refresh_after_m1,
                     } => {
-                        if !stack_pair_prefix_valid(
-                            prefix,
-                            pair,
-                            pair.pop_opcode(),
-                            false,
-                        ) || read.address != original_sp
+                        if read.address != original_sp
                             || self.registers.pc != instruction_address.wrapping_add(1)
                             || self.registers.sp != original_sp
                             || self.architectural_state.f != previous_flags
