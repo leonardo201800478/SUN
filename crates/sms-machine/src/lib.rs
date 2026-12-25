@@ -14,9 +14,7 @@
 
 mod io_decode;
 mod software_profile;
-use io_decode::{
-    decode_sms_io_read, decode_sms_io_write, SmsIoReadTarget, SmsIoWriteTarget,
-};
+use io_decode::{SmsIoReadTarget, SmsIoWriteTarget, decode_sms_io_read, decode_sms_io_write};
 pub use software_profile::{SMS1_NTSC_JAPAN, SmsConsoleModel, SmsMarket, SmsSoftwareProfile};
 
 mod raster_dispatch;
@@ -48,8 +46,8 @@ use sun_device_contracts::{
     CompatibilityBoundary, EvidenceClass as DeviceEvidenceClass, IoCommitRendezvous,
 };
 use sun_sms_memory::{
-    BusRead, SegaMapperWriteAuthorization, SegaMapperWriteError, SegaMapperWriteReceipt,
-    SYSTEM_RAM_MIRROR_END, SYSTEM_RAM_START, SmsMemory,
+    BusRead, SYSTEM_RAM_MIRROR_END, SYSTEM_RAM_START, SegaMapperWriteAuthorization,
+    SegaMapperWriteError, SegaMapperWriteReceipt, SmsMemory,
 };
 use sun_sms_psg::{INPUT_CLOCK_DIVIDER, PsgDigitalOutput, SmsPsg};
 use sun_sms_vdp::{SmsVdp, VdpRenderError, VdpRgbStaticFrame};
@@ -1049,9 +1047,8 @@ impl SmsMachine {
                             });
                         }
                         None if pins.phase == MemoryWritePhase::T1 => {
-                            let Ok(authorization) = self
-                                .memory
-                                .authorize_software_compatibility_mapper_write(
+                            let Ok(authorization) =
+                                self.memory.authorize_software_compatibility_mapper_write(
                                     pins.address,
                                     pins.data,
                                 )
@@ -1467,7 +1464,10 @@ impl SmsMachine {
             && matches!(action, Z80Action::MemoryWrite(pins) if pins.commit_boundary)
         {
             if let Some(pending) = self.pending_mapper_write_authorization {
-                if pending.address != address || pending.value != value || pending.effect_id != effect_id {
+                if pending.address != address
+                    || pending.value != value
+                    || pending.effect_id != effect_id
+                {
                     return Ok(MachineStepOutcome::BlockUnresolved {
                         reason: MachineStepBlockReason::MapperWriteAuthorizationMissing,
                     });
@@ -1479,9 +1479,10 @@ impl SmsMachine {
                 );
                 let receipt = bridge
                     .commit_write(grant, effect_id, || {
-                        *last_receipt = Some(
-                            memory.commit_software_compatibility_mapper_write(pending.authorization)?,
-                        );
+                        *last_receipt =
+                            Some(memory.commit_software_compatibility_mapper_write(
+                                pending.authorization,
+                            )?);
                         Ok(())
                     })
                     .map_err(|error| match error {
@@ -1525,51 +1526,45 @@ impl SmsMachine {
         {
             let (bridge, vdp) = (&mut self.bridge, &mut self.vdp);
             let receipt = match target {
-                SmsIoWriteTarget::Psg(_) => {
-                    bridge
-                        .commit_io_write(
-                            grant,
-                            BusBoundary::IoWriteOperationCompletion,
-                            effect_id,
-                            || psg_after_tstate.write_data(data).map(|_| ()),
-                        )
-                        .map_err(|error| match error {
-                            CommitError::Transaction(error) => SmsMachineError::PsgCommit(error),
-                            CommitError::Effect(error) => SmsMachineError::PsgEffect(error),
-                        })?
-                }
-                SmsIoWriteTarget::VdpData => {
-                    bridge
-                        .commit_io_write(
-                            grant,
-                            BusBoundary::IoWriteOperationCompletion,
-                            effect_id,
-                            || {
-                                let _ = vdp.write_data_port(data);
-                                Ok::<(), Infallible>(())
-                            },
-                        )
-                        .map_err(|error| match error {
-                            CommitError::Transaction(error) => SmsMachineError::VdpCommit(error),
-                            CommitError::Effect(never) => match never {},
-                        })?
-                }
-                SmsIoWriteTarget::VdpControl => {
-                    bridge
-                        .commit_io_write(
-                            grant,
-                            BusBoundary::IoWriteOperationCompletion,
-                            effect_id,
-                            || {
-                                let _ = vdp.write_control_port(data);
-                                Ok::<(), Infallible>(())
-                            },
-                        )
-                        .map_err(|error| match error {
-                            CommitError::Transaction(error) => SmsMachineError::VdpCommit(error),
-                            CommitError::Effect(never) => match never {},
-                        })?
-                }
+                SmsIoWriteTarget::Psg(_) => bridge
+                    .commit_io_write(
+                        grant,
+                        BusBoundary::IoWriteOperationCompletion,
+                        effect_id,
+                        || psg_after_tstate.write_data(data).map(|_| ()),
+                    )
+                    .map_err(|error| match error {
+                        CommitError::Transaction(error) => SmsMachineError::PsgCommit(error),
+                        CommitError::Effect(error) => SmsMachineError::PsgEffect(error),
+                    })?,
+                SmsIoWriteTarget::VdpData => bridge
+                    .commit_io_write(
+                        grant,
+                        BusBoundary::IoWriteOperationCompletion,
+                        effect_id,
+                        || {
+                            let _ = vdp.write_data_port(data);
+                            Ok::<(), Infallible>(())
+                        },
+                    )
+                    .map_err(|error| match error {
+                        CommitError::Transaction(error) => SmsMachineError::VdpCommit(error),
+                        CommitError::Effect(never) => match never {},
+                    })?,
+                SmsIoWriteTarget::VdpControl => bridge
+                    .commit_io_write(
+                        grant,
+                        BusBoundary::IoWriteOperationCompletion,
+                        effect_id,
+                        || {
+                            let _ = vdp.write_control_port(data);
+                            Ok::<(), Infallible>(())
+                        },
+                    )
+                    .map_err(|error| match error {
+                        CommitError::Transaction(error) => SmsMachineError::VdpCommit(error),
+                        CommitError::Effect(never) => match never {},
+                    })?,
             };
             input.io_commit = Some(receipt);
             io_write_committed = true;
@@ -1655,10 +1650,7 @@ impl SmsMachine {
         }
     }
 
-    fn io_read_authorization_matches_context(
-        &self,
-        authorization: IoReadAuthorization,
-    ) -> bool {
+    fn io_read_authorization_matches_context(&self, authorization: IoReadAuthorization) -> bool {
         self.is_sms1_software_compatibility_context()
             && authorization.basis() == IoAuthorizationBasis::SoftwareCompatibility
             && authorization.profile() == self.context.profile()
@@ -2092,11 +2084,8 @@ mod tests {
         SmsMachineContext::new(
             ProfileIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
             DeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
-            DeviceIdentity::new(
-                "sms-physical-identity-unresolved",
-                DeviceRevision::Unknown,
-            )
-            .unwrap(),
+            DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
+                .unwrap(),
             7,
             3,
         )
@@ -6964,7 +6953,10 @@ mod tests {
             )
             .unwrap();
         assert_eq!(read.basis(), IoAuthorizationBasis::SoftwareCompatibility);
-        assert_eq!(read.drive_disposition(), IoReadDriveDisposition::FullByteDriven);
+        assert_eq!(
+            read.drive_disposition(),
+            IoReadDriveDisposition::FullByteDriven
+        );
         assert!(read.authorizes_port_read(0xAABE));
         assert_eq!(
             machine.resolve_io_read_authorization(
@@ -7048,7 +7040,15 @@ mod tests {
         assert_eq!(snapshot.vram[0], 0x5A);
         assert_eq!(snapshot.address, 1);
         assert!(!machine.bridge().adapter().has_pending_transaction());
-        assert!(machine.bridge().adapter().snapshot().terminal.unwrap().is_committed(0));
+        assert!(
+            machine
+                .bridge()
+                .adapter()
+                .snapshot()
+                .terminal
+                .unwrap()
+                .is_committed(0)
+        );
     }
 
     #[test]
