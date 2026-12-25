@@ -5425,47 +5425,6 @@ impl Z80 {
                             },
                         );
                     }
-                    MemoryWritePurpose::EdBlockTransfer {
-                        instruction_address,
-                        opcode,
-                        original_hl,
-                        original_de,
-                        original_bc,
-                        original_a,
-                        previous_flags,
-                        previous_q,
-                        previous_wz,
-                        sampled_value,
-                        second_m1_transaction_id,
-                        refresh_after_m1,
-                    } => {
-                        ed_block_transfer_result(
-                            opcode,
-                            instruction_address,
-                            original_hl,
-                            original_de,
-                            original_bc,
-                            original_a,
-                            sampled_value,
-                            previous_flags,
-                            previous_wz,
-                        )
-                        .is_some()
-                            && state.data == sampled_value
-                            && snapshot.registers.pc == instruction_address.wrapping_add(2)
-                            && snapshot.registers.hl == original_hl
-                            && snapshot.registers.de == original_de
-                            && snapshot.registers.bc == original_bc
-                            && snapshot.registers.a == original_a
-                            && snapshot.architectural_state.f == previous_flags
-                            && snapshot.architectural_state.q == Some(0)
-                            && snapshot.architectural_state.q_previous == previous_q
-                            && snapshot.architectural_state.wz == previous_wz
-                            && snapshot.registers.r == refresh_after_m1
-                            && second_m1_transaction_id.checked_add(2) == Some(state.transaction_id)
-                            && second_m1_transaction_id.checked_add(3)
-                                == Some(snapshot.next_transaction_id)
-                    }
                     MemoryWritePurpose::EdNibbleRotate {
                         instruction_address,
                         opcode,
@@ -7388,6 +7347,47 @@ impl Z80 {
                             && transfer.second_m1_transaction_id.checked_add(4)
                                 == Some(state.transaction_id)
                             && transfer.second_m1_transaction_id.checked_add(5)
+                                == Some(snapshot.next_transaction_id)
+                    }
+                    MemoryWritePurpose::EdBlockTransfer {
+                        instruction_address,
+                        opcode,
+                        original_hl,
+                        original_de,
+                        original_bc,
+                        original_a,
+                        previous_flags,
+                        previous_q,
+                        previous_wz,
+                        sampled_value,
+                        second_m1_transaction_id,
+                        refresh_after_m1,
+                    } => {
+                        ed_block_transfer_result(
+                            opcode,
+                            instruction_address,
+                            original_hl,
+                            original_de,
+                            original_bc,
+                            original_a,
+                            sampled_value,
+                            previous_flags,
+                            previous_wz,
+                        )
+                        .is_some()
+                            && state.data == sampled_value
+                            && snapshot.registers.pc == instruction_address.wrapping_add(2)
+                            && snapshot.registers.hl == original_hl
+                            && snapshot.registers.de == original_de
+                            && snapshot.registers.bc == original_bc
+                            && snapshot.registers.a == original_a
+                            && snapshot.architectural_state.f == previous_flags
+                            && snapshot.architectural_state.q == Some(0)
+                            && snapshot.architectural_state.q_previous == previous_q
+                            && snapshot.architectural_state.wz == previous_wz
+                            && snapshot.registers.r == refresh_after_m1
+                            && second_m1_transaction_id.checked_add(2) == Some(state.transaction_id)
+                            && second_m1_transaction_id.checked_add(3)
                                 == Some(snapshot.next_transaction_id)
                     }
                     MemoryWritePurpose::EdNibbleRotate {
