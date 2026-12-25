@@ -5988,7 +5988,8 @@ impl Z80 {
                     }
                     IoReadSource::EdDiscard(context) => {
                         if read.port_address != self.registers.bc
-                            || read.transaction_id != context.second_m1_transaction_id.wrapping_add(1)
+                            || read.transaction_id
+                                != context.second_m1_transaction_id.wrapping_add(1)
                             || self.registers.pc != context.instruction_address.wrapping_add(2)
                             || self.registers.r != context.refresh_after_m1
                             || read.previous_flags != context.previous_flags
@@ -8836,7 +8837,8 @@ impl Z80 {
                             && state.previous_flags == context.previous_flags
                             && snapshot.architectural_state.f == context.previous_flags
                             && snapshot.architectural_state.q == context.previous_q
-                            && snapshot.architectural_state.q_previous == context.previous_q_previous
+                            && snapshot.architectural_state.q_previous
+                                == context.previous_q_previous
                             && snapshot.architectural_state.wz == context.previous_wz
                     }
                     IoReadSource::Register(register) => {
