@@ -10,8 +10,9 @@ use std::{
 };
 
 use crate::audio_output::{
-    OutputConfig, PcmSinkStats, SmsAudioCounters, SmsAudioSession, SmsAudioSessionFrameError,
-    SmsAudioSessionFrameOutcome, WasapiPcmSink, create_sms1_software_audio_session,
+    OutputConfig, PcmSink, PcmSinkStats, SmsAudioCounters, SmsAudioSession,
+    SmsAudioSessionFrameError, SmsAudioSessionFrameOutcome, WasapiPcmSink,
+    create_sms1_software_audio_session,
 };
 use sun_sms_runtime::{
     SMS1_NTSC_JAPAN, SMS1_NTSC_TICKS_PER_TSTATE, SmsCpuRunStopReason, SmsDiagnosticSnapshot,
@@ -352,7 +353,7 @@ fn run_sms_worker(
     frames: SyncSender<DesktopFramePacket>,
     statuses: Sender<WorkerStatus>,
 ) {
-    let mut session = match create_session(media, sprite_limit_mode) {
+    let session = match create_session(media, sprite_limit_mode) {
         Ok(session) => session,
         Err(error) => {
             let _ = statuses.send(WorkerStatus::InitFailed(
@@ -364,8 +365,35 @@ fn run_sms_worker(
             return;
         }
     };
+    run_sms_worker_loop(
+        session,
+        media_path,
+        sprite_limit_mode,
+        commands,
+        frames,
+        statuses,
+        reset_session,
+    );
+}
+
+fn run_sms_worker_loop<S, R>(
+    mut session: SmsAudioSession<S, DESKTOP_AUDIO_TAPS, DESKTOP_AUDIO_PHASES>,
+    media_path: PathBuf,
+    sprite_limit_mode: SpriteLimitMode,
+    commands: Receiver<WorkerCommand>,
+    frames: SyncSender<DesktopFramePacket>,
+    statuses: Sender<WorkerStatus>,
+    mut on_reset: R,
+) where
+    S: PcmSink,
+    R: FnMut(
+        &mut SmsAudioSession<S, DESKTOP_AUDIO_TAPS, DESKTOP_AUDIO_PHASES>,
+        &std::path::Path,
+        SpriteLimitMode,
+    ) -> Result<(), String>,
+{
     let _ = statuses.send(WorkerStatus::Info(
-        "SMS1 NTSC · software-modeled · bypass direto de compatibilidade explícito · identidade física UNKNOWN · PSG/WASAPI conectado"
+        "SMS1 NTSC · software-modeled · bypass direto de compatibilidade explícito · /WAIT software-modeled (timing físico UNKNOWN) · identidade física UNKNOWN · PSG/WASAPI conectado"
             .to_owned(),
     ));
 
@@ -415,7 +443,7 @@ fn run_sms_worker(
                     }
                 }
                 Ok(WorkerCommand::Reset) => {
-                    match reset_session(&mut session, &media_path, sprite_limit_mode) {
+                    match on_reset(&mut session, &media_path, sprite_limit_mode) {
                         Ok(()) => {
                             paused = false;
                             produced_frames = 0;
@@ -462,7 +490,7 @@ fn run_sms_worker(
                 continue;
             }
             Ok(WorkerCommand::Reset) => {
-                match reset_session(&mut session, &media_path, sprite_limit_mode) {
+                match on_reset(&mut session, &media_path, sprite_limit_mode) {
                     Ok(()) => {
                         produced_frames = 0;
                         mode4_frames = 0;
@@ -507,7 +535,10 @@ fn run_sms_worker(
 
         let frame_start_chronos_ticks = session.current_time().ticks();
         let frame_started = Instant::now();
-        match session.run_software_modeled_frame_with_audio(0, |_| None) {
+        // Physical SMS1 /WAIT timing remains UNKNOWN; this path uses the
+        // explicit sms1-ntsc-japan software-compatibility /WAIT policy
+        // (WaitSource::SoftwareProfile) strictly for admitted operations.
+        match session.run_software_modeled_frame_with_software_wait(0) {
             Ok(SmsAudioSessionFrameOutcome::FrameComplete { frame, audio, sink }) => {
                 produced_frames = produced_frames.saturating_add(1);
                 let (last_unconfigured_lines, last_mode4_lines) = match &frame {
@@ -634,7 +665,10 @@ fn run_sms_worker(
     }
 }
 
-fn stop_worker_session(session: &mut DesktopAudioSession, statuses: &Sender<WorkerStatus>) {
+fn stop_worker_session<S: PcmSink>(
+    session: &mut SmsAudioSession<S, DESKTOP_AUDIO_TAPS, DESKTOP_AUDIO_PHASES>,
+    statuses: &Sender<WorkerStatus>,
+) {
     if let Err(error) = session.stop() {
         let _ = statuses.send(WorkerStatus::AudioError(
             StructuredRuntimeDiagnostic::without_snapshot(
@@ -708,5 +742,167 @@ mod tests {
         assert!(worker.join().is_ok());
         assert!(worker.is_finished());
         drop((frames_tx, statuses_tx));
+    }
+
+    struct FakeTestSink {
+        status: crate::audio_output::PcmSinkStatus,
+        samples: usize,
+    }
+
+    impl FakeTestSink {
+        fn running() -> Self {
+            Self {
+                status: crate::audio_output::PcmSinkStatus::Running,
+                samples: 0,
+            }
+        }
+    }
+
+    impl crate::audio_output::PcmSink for FakeTestSink {
+        type Error = &'static str;
+
+        fn output_rate(&self) -> crate::audio_output::RationalRate {
+            crate::audio_output::RationalRate::new(1, 1).unwrap()
+        }
+
+        fn try_submit(
+            &mut self,
+            samples: &[f32],
+        ) -> Result<crate::audio_output::PcmWriteReport, Self::Error> {
+            self.samples = self.samples.saturating_add(samples.len());
+            Ok(crate::audio_output::PcmWriteReport {
+                accepted_frames: samples.len(),
+                dropped_frames: 0,
+            })
+        }
+
+        fn stats(&self) -> crate::audio_output::PcmSinkStats {
+            crate::audio_output::PcmSinkStats {
+                status: self.status,
+                ..crate::audio_output::PcmSinkStats::default()
+            }
+        }
+
+        fn set_master_volume(&mut self, volume: f32) -> bool {
+            volume.is_finite() && (0.0..=1.0).contains(&volume)
+        }
+
+        fn set_muted(&mut self, _muted: bool) {}
+
+        fn stop(&mut self) -> Result<(), Self::Error> {
+            self.status = crate::audio_output::PcmSinkStatus::Stopped;
+            Ok(())
+        }
+    }
+
+    fn make_test_worker_session(
+        owner: u64,
+        rom: Vec<u8>,
+    ) -> crate::audio_output::SmsAudioSession<
+        FakeTestSink,
+        { super::DESKTOP_AUDIO_TAPS },
+        { super::DESKTOP_AUDIO_PHASES },
+    > {
+        let media = sun_sms_runtime::SmsRuntimeMedia::from_bytes("worker-test.sms", rom).unwrap();
+        let runtime = sun_sms_runtime::SmsRuntime::from_media_for_profile_with_boot_mode(
+            media,
+            sun_sms_runtime::SMS1_NTSC_JAPAN,
+            owner,
+            sun_sms_runtime::SmsRuntimeBootMode::ExplicitCompatibilityFirmwareBypass,
+        )
+        .unwrap();
+        let config = crate::audio_output::SmsAudioSessionConfig {
+            source_rate: crate::audio_output::RationalRate::new(1, 1).unwrap(),
+            coefficients: [[1.0; super::DESKTOP_AUDIO_TAPS]; super::DESKTOP_AUDIO_PHASES],
+            transfer: crate::audio_output::PsgOutputTransfer::ares_v148_master_system(),
+            analog_stage: None,
+            capture_capacity: 1024,
+            pcm_capacity: 4096,
+        };
+        crate::audio_output::SmsAudioSession::new(runtime, FakeTestSink::running(), config).unwrap()
+    }
+
+    #[test]
+    fn worker_loop_passes_wait_observation_and_completes_unconfigured_frame_or_reports_real_block()
+    {
+        use super::{WorkerCommand, WorkerStatus, run_sms_worker_loop};
+        use std::sync::mpsc;
+
+        // 1) Valid ROM (JR -2) with zeroed VDP registers must complete Frame 0 as Unconfigured,
+        //    never stopping with WaitObservationMissing.
+        let mut loop_rom = vec![0u8; 0x8000];
+        loop_rom[..2].copy_from_slice(&[0x18, 0xFE]);
+        let session = make_test_worker_session(11_001, loop_rom);
+        let (cmd_tx, cmd_rx) = mpsc::channel();
+        let (frame_tx, frame_rx) = mpsc::sync_channel(1);
+        let (status_tx, status_rx) = mpsc::channel();
+        cmd_tx.send(WorkerCommand::StepFrame).unwrap();
+        let handle = std::thread::spawn(move || {
+            run_sms_worker_loop(
+                session,
+                std::path::PathBuf::from("worker-test.sms"),
+                sun_sms_runtime::SpriteLimitMode::HardwareLimit,
+                cmd_rx,
+                frame_tx,
+                status_tx,
+                |_, _, _| Ok(()),
+            );
+        });
+        let packet = frame_rx
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .expect(
+                "worker must emit completed Frame 0 instead of stopping on WaitObservationMissing",
+            );
+        cmd_tx.send(WorkerCommand::Stop).unwrap();
+        handle.join().unwrap();
+        assert_eq!(packet.unconfigured_frames, 1);
+        assert_eq!(packet.mode4_frames, 0);
+        assert_eq!(packet.last_unconfigured_lines, 192);
+        assert_eq!(packet.last_total_lines, 262);
+        assert!(packet.audio.psg_samples_captured > 0);
+        while let Ok(status) = status_rx.try_recv() {
+            if let WorkerStatus::Stopped(diag) = status {
+                panic!("unexpected stop diagnostic on valid ROM: {diag:?}");
+            }
+        }
+
+        // 2) Unadmitted $BF status read must report IoReadAuthorizationMissing, not WaitObservationMissing.
+        let mut bf_rom = vec![0u8; 0x8000];
+        bf_rom[..2].copy_from_slice(&[0xDB, 0xBF]);
+        let bf_session = make_test_worker_session(11_002, bf_rom);
+        let (cmd_tx, cmd_rx) = mpsc::channel();
+        let (frame_tx, _frame_rx) = mpsc::sync_channel(1);
+        let (status_tx, status_rx) = mpsc::channel();
+        let handle = std::thread::spawn(move || {
+            run_sms_worker_loop(
+                bf_session,
+                std::path::PathBuf::from("worker-bf.sms"),
+                sun_sms_runtime::SpriteLimitMode::HardwareLimit,
+                cmd_rx,
+                frame_tx,
+                status_tx,
+                |_, _, _| Ok(()),
+            );
+        });
+        let mut saw_real_block = None;
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while std::time::Instant::now() < deadline {
+            if let Ok(WorkerStatus::Stopped(diag)) =
+                status_rx.recv_timeout(std::time::Duration::from_millis(100))
+            {
+                saw_real_block = Some(diag);
+                break;
+            }
+        }
+        cmd_tx.send(WorkerCommand::Stop).unwrap();
+        handle.join().unwrap();
+        let diag = saw_real_block.expect("expected structured stop diagnostic for IN A, ($BF)");
+        assert!(
+            diag.error_kind.contains("IoReadAuthorizationMissing"),
+            "expected IoReadAuthorizationMissing, got {diag:?}"
+        );
+        assert!(!diag.error_kind.contains("WaitObservationMissing"));
+        assert_eq!(diag.pc, Some(0x0002));
+        assert_eq!(diag.port, Some(0x00BF));
     }
 }

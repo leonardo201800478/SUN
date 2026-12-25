@@ -573,6 +573,47 @@ impl SmsMachine {
     where
         F: FnMut(Z80Action) -> Option<WaitSampleInput>,
     {
+        self.run_until_vdp_line_boundary_with_psg_capture_mode::<F, false>(
+            boundary,
+            safe_horizon,
+            max_tstates,
+            output,
+            wait_sample_provider,
+        )
+    }
+
+    /// Same captured raster-boundary advance using the explicit `sms1-ntsc-japan`
+    /// software-compatibility `/WAIT` policy (`WaitSource::SoftwareProfile`).
+    ///
+    /// Physical SMS1 `/WAIT` timing remains `UNKNOWN`. Unadmitted operations
+    /// continue returning `None` and fail closed.
+    pub fn run_until_vdp_line_boundary_with_psg_capture_and_software_wait(
+        &mut self,
+        boundary: SmsVdpLineBoundary,
+        safe_horizon: MachineTime,
+        max_tstates: u64,
+        output: &mut [SmsPsgCaptureSample],
+    ) -> Result<SmsVdpBoundaryCaptureRunOutcome, SmsVdpBoundaryCaptureRunError> {
+        self.run_until_vdp_line_boundary_with_psg_capture_mode::<_, true>(
+            boundary,
+            safe_horizon,
+            max_tstates,
+            output,
+            |_| None,
+        )
+    }
+
+    fn run_until_vdp_line_boundary_with_psg_capture_mode<F, const SOFTWARE_WAIT: bool>(
+        &mut self,
+        boundary: SmsVdpLineBoundary,
+        safe_horizon: MachineTime,
+        max_tstates: u64,
+        output: &mut [SmsPsgCaptureSample],
+        wait_sample_provider: F,
+    ) -> Result<SmsVdpBoundaryCaptureRunOutcome, SmsVdpBoundaryCaptureRunError>
+    where
+        F: FnMut(Z80Action) -> Option<WaitSampleInput>,
+    {
         let cursor = self
             .vdp_raster_cursor
             .ok_or(SmsVdpBoundaryCaptureRunError::Raster {
@@ -625,7 +666,7 @@ impl SmsMachine {
         );
         let mut samples_written = 0;
         let cpu = self
-            .run_until_internal::<F, true>(
+            .run_until_internal_with_wait_mode::<F, true, SOFTWARE_WAIT>(
                 constraints,
                 max_tstates,
                 wait_sample_provider,

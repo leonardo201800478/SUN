@@ -1842,6 +1842,12 @@ impl SmsRuntime {
             .ok_or(SmsRuntimeSoftwareFrameError::FrameNotCompleted)
     }
 
+    /// Return the explicit inactive `/WAIT` observation for the `sms1-ntsc-japan`
+    /// software-compatibility profile strictly for admitted operations.
+    pub fn software_modeled_wait_sample(&self, action: Z80Action) -> Option<WaitSampleInput> {
+        self.machine.software_modeled_wait_sample(action)
+    }
+
     /// Run one software-modeled raster frame while capturing PSG samples from
     /// every CPU/PSG advance to the same CHRONOS line boundaries.
     ///
@@ -1850,6 +1856,43 @@ impl SmsRuntime {
     /// sent to DSP/host output unless this method returns FrameComplete. No DSP
     /// or host output occurs here.
     pub fn run_software_modeled_frame_with_psg_capture<F>(
+        &mut self,
+        latched_vertical_scroll: u8,
+        capture_buffer: &mut [SmsPsgCaptureSample],
+        collected_samples: &mut Vec<SmsPsgCaptureSample>,
+        wait_sample_provider: F,
+    ) -> Result<SmsRuntimeSoftwareFrameCaptureOutcome, SmsRuntimeSoftwareFrameCaptureError>
+    where
+        F: FnMut(Z80Action) -> Option<WaitSampleInput>,
+    {
+        self.run_software_modeled_frame_with_psg_capture_mode::<F, false>(
+            latched_vertical_scroll,
+            capture_buffer,
+            collected_samples,
+            wait_sample_provider,
+        )
+    }
+
+    /// Same unified frame/PSG capture path using the explicit `sms1-ntsc-japan`
+    /// software-compatibility `/WAIT` policy (`WaitSource::SoftwareProfile`).
+    ///
+    /// Physical SMS1 `/WAIT` timing remains `UNKNOWN`. Unadmitted operations
+    /// continue returning `None` and fail closed.
+    pub fn run_software_modeled_frame_with_psg_capture_and_software_wait(
+        &mut self,
+        latched_vertical_scroll: u8,
+        capture_buffer: &mut [SmsPsgCaptureSample],
+        collected_samples: &mut Vec<SmsPsgCaptureSample>,
+    ) -> Result<SmsRuntimeSoftwareFrameCaptureOutcome, SmsRuntimeSoftwareFrameCaptureError> {
+        self.run_software_modeled_frame_with_psg_capture_mode::<_, true>(
+            latched_vertical_scroll,
+            capture_buffer,
+            collected_samples,
+            |_| None,
+        )
+    }
+
+    fn run_software_modeled_frame_with_psg_capture_mode<F, const SOFTWARE_WAIT: bool>(
         &mut self,
         latched_vertical_scroll: u8,
         capture_buffer: &mut [SmsPsgCaptureSample],
@@ -1894,13 +1937,24 @@ impl SmsRuntime {
             }
 
             let boundary_outcome = loop {
-                match self.machine.run_until_vdp_line_boundary_with_psg_capture(
-                    boundary,
-                    boundary.at(),
-                    MAX_TSTATES_PER_LINE,
-                    capture_buffer,
-                    &mut wait_sample_provider,
-                ) {
+                let result = if SOFTWARE_WAIT {
+                    self.machine
+                        .run_until_vdp_line_boundary_with_psg_capture_and_software_wait(
+                            boundary,
+                            boundary.at(),
+                            MAX_TSTATES_PER_LINE,
+                            capture_buffer,
+                        )
+                } else {
+                    self.machine.run_until_vdp_line_boundary_with_psg_capture(
+                        boundary,
+                        boundary.at(),
+                        MAX_TSTATES_PER_LINE,
+                        capture_buffer,
+                        &mut wait_sample_provider,
+                    )
+                };
+                match result {
                     Ok(SmsVdpBoundaryCaptureRunOutcome::Dispatched {
                         cpu,
                         vdp,

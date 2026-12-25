@@ -657,6 +657,9 @@ pub enum WaitSource {
     External,
     Fixture,
     AutomaticTw,
+    /// Explicit software-compatibility profile policy (e.g., `sms1-ntsc-japan`).
+    /// Physical SMS1 `/WAIT` timing remains `UNKNOWN`; this is not silicon evidence.
+    SoftwareProfile,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
