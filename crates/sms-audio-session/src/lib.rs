@@ -17,7 +17,7 @@ use sun_sms_audio_dsp::{
 };
 use sun_sms_runtime::{
     SmsCpuRunReport, SmsCpuRunStopReason, SmsPsgCaptureRunError, SmsPsgCaptureSample, SmsRuntime,
-    SmsRuntimeSoftwareFrameCaptureError, SmsRuntimeSoftwareFrameOutcome, WaitSampleInput,
+    WaitSampleInput,
 };
 use sun_z80_core::Z80Action;
 
@@ -126,30 +126,6 @@ pub enum SmsAudioSessionError {
     CaptureBufferStalled,
     Stopped,
 }
-
-/// One raster-frame advancement with audio drained from the same runtime.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SmsAudioSessionFrameReport {
-    pub frame: SmsRuntimeSoftwareFrameOutcome,
-    pub audio: SmsAudioCounters,
-    pub sink: PcmSinkStats,
-}
-
-/// Failure while advancing a raster frame and draining its committed PSG samples.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum SmsAudioSessionFrameError {
-    Stopped,
-    Runtime(SmsRuntimeSoftwareFrameCaptureError),
-    Audio(SmsAudioSessionError),
-}
-
-impl fmt::Display for SmsAudioSessionFrameError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{self:?}")
-    }
-}
-
-impl std::error::Error for SmsAudioSessionFrameError {}
 
 impl fmt::Display for SmsAudioSessionError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -301,54 +277,6 @@ where
         })
     }
 
-    /// Advance one software-modeled frame and drain PSG audio from that same runtime.
-    ///
-    /// The frame and all committed PSG samples share the unique CHRONOS timeline.
-    /// If the bounded capture buffer fills, the method returns a resumable
-    /// StoppedBeforeBoundary frame outcome after draining the captured block;
-    /// call it again to continue the same frame. No host audio call blocks CHRONOS.
-    pub fn run_software_modeled_frame_with_audio<F>(
-        &mut self,
-        latched_vertical_scroll: u8,
-        mut wait_sample_provider: F,
-    ) -> Result<SmsAudioSessionFrameReport, SmsAudioSessionFrameError>
-    where
-        F: FnMut(Z80Action) -> Option<WaitSampleInput>,
-    {
-        if self.stopped {
-            return Err(SmsAudioSessionFrameError::Stopped);
-        }
-        self.retry_pending_audio()
-            .map_err(SmsAudioSessionFrameError::Audio)?;
-
-        let result = self.runtime.run_software_modeled_frame_with_psg_capture(
-            latched_vertical_scroll,
-            &mut self.capture,
-            &mut wait_sample_provider,
-        );
-        let samples_written = match &result {
-            Ok(report) => report.samples_written,
-            Err(error) => error.samples_written,
-        };
-
-        self.pending_samples = samples_written;
-        self.counters.psg_samples_captured = self
-            .counters
-            .psg_samples_captured
-            .saturating_add(samples_written as u64);
-        if self.pending_samples > 0 {
-            self.retry_pending_audio()
-                .map_err(SmsAudioSessionFrameError::Audio)?;
-        }
-
-        let report = result.map_err(SmsAudioSessionFrameError::Runtime)?;
-        Ok(SmsAudioSessionFrameReport {
-            frame: report.frame,
-            audio: self.counters,
-            sink: self.sink.stats(),
-        })
-    }
-
     /// Retry a pending capture block after a transactional DSP failure.
     ///
     /// This does not advance CHRONOS. A successful DSP conversion consumes the
@@ -451,8 +379,8 @@ where
     /// Borrow the unique runtime for read-only telemetry and frame-state inspection.
     ///
     /// This accessor does not transfer ownership, advance CHRONOS, or permit a
-    /// second machine instance. Runtime advancement remains coordinated by this
-    /// audio session so committed PSG capture cannot be bypassed accidentally.
+    /// second machine instance. Runtime advancement remains coordinated by the
+    /// session owner.
     pub const fn runtime(&self) -> &SmsRuntime {
         &self.runtime
     }
