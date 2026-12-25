@@ -7571,9 +7571,10 @@ impl Z80 {
                 M1Prefix::IndexIy => self.architectural_state.iy,
                 M1Prefix::Ed | M1Prefix::Cb => return Err(Z80Error::InvalidSnapshot),
             };
-            let expected_pc = state
-                .instruction_address
-                .wrapping_add(if index_form { 2 } else { 1 });
+            let expected_pc =
+                state
+                    .instruction_address
+                    .wrapping_add(if index_form { 2 } else { 1 });
             let (first_phase, final_phase) = if index_form {
                 (InternalTStatePhase::T9, InternalTStatePhase::T10)
             } else {
@@ -9278,7 +9279,10 @@ impl Z80 {
                         state.register_pair == Z80RegisterPair::HL
                             && state.source_value.is_none()
                             && !state.source_is_index
-                            && matches!(state.phase, InternalTStatePhase::T9 | InternalTStatePhase::T10)
+                            && matches!(
+                                state.phase,
+                                InternalTStatePhase::T9 | InternalTStatePhase::T10
+                            )
                             && original == state.original_value
                             && state.result == expected_result
                             && state.result_flags == state.previous_flags
@@ -9301,7 +9305,8 @@ impl Z80 {
                                 state.source_is_index && source_value == original
                             } else {
                                 !state.source_is_index
-                                    && snapshot.registers.read_register_pair(expected_pair) == source_value
+                                    && snapshot.registers.read_register_pair(expected_pair)
+                                        == source_value
                             };
                             matches!(
                                 state.phase,
@@ -9538,13 +9543,20 @@ impl Z80 {
                     M1Prefix::IndexIy => snapshot.architectural_state.iy,
                     M1Prefix::Ed | M1Prefix::Cb => return Err(Z80Error::InvalidSnapshot),
                 };
-                let expected_pc = state
-                    .instruction_address
-                    .wrapping_add(if index_form { 2 } else { 1 });
+                let expected_pc =
+                    state
+                        .instruction_address
+                        .wrapping_add(if index_form { 2 } else { 1 });
                 let valid_phase = if index_form {
-                    matches!(state.phase, InternalTStatePhase::T9 | InternalTStatePhase::T10)
+                    matches!(
+                        state.phase,
+                        InternalTStatePhase::T9 | InternalTStatePhase::T10
+                    )
                 } else {
-                    matches!(state.phase, InternalTStatePhase::T5 | InternalTStatePhase::T6)
+                    matches!(
+                        state.phase,
+                        InternalTStatePhase::T5 | InternalTStatePhase::T6
+                    )
                 };
                 if state.transaction_id.checked_add(2) != Some(snapshot.next_transaction_id)
                     || state.opcode != 0xF9
@@ -9834,9 +9846,13 @@ impl Z80 {
             Z80ExecutionSnapshot::PrefixedInstructionBoundary {
                 prefix: prefix @ (M1Prefix::IndexIx | M1Prefix::IndexIy),
                 opcode,
-            } if matches!(opcode, 0xE9 | 0x09 | 0x19 | 0x23 | 0x29 | 0x2B | 0x39 | 0xF9) => {
+            } if matches!(
+                opcode,
+                0xE9 | 0x09 | 0x19 | 0x23 | 0x29 | 0x2B | 0x39 | 0xF9
+            ) =>
+            {
                 Execution::PrefixedInstructionBoundary { prefix, opcode }
-            },
+            }
             Z80ExecutionSnapshot::PrefixedInstructionBoundary {
                 prefix: M1Prefix::Cb,
                 opcode,
