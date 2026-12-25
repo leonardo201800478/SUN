@@ -3057,6 +3057,9 @@ impl Z80 {
                     return Err(Z80Error::InvalidBusSample);
                 }
                 match read.purpose {
+                    MemoryReadPurpose::CbBitPending { .. } => {
+                        return Err(Z80Error::InvalidSnapshot);
+                    }
                     MemoryReadPurpose::CbBit {
                         instruction_address,
                         subopcode,
