@@ -35,7 +35,7 @@ The V1 source is used only as a behavioral oracle. No V1 code is imported, compi
 ## 4. Discriminating tests
 
 - ed_rrd_rld_nibble_transform_and_flags_cover_all_byte_pairs: exhaustive A × memory-byte × carry matrix for both opcodes, including documented flags and the V1 F3/F5 observation.
-- ed_rrd_rld_are_eighteen_tstates_and_resume_wait_snapshot_and_partitioned_replay: RRD/RLD vectors across address wrap, WAIT on read/write, internal phases, and snapshot/restore after every T-state.
+- ed_rrd_rld_are_eighteen_tstates_and_resume_wait_snapshot_restore: RRD/RLD vectors across address wrap, WAIT on read/write, internal phases, and snapshot/restore after every T-state.
 - ed_rrd_rld_internal_and_write_snapshots_reject_mutated_results: corrupted internal-result and pending-write snapshots are rejected.
 
 ## 5. References and evidence boundaries
