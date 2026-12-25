@@ -8470,15 +8470,20 @@ fn complete_ed_pair_memory_read(
     .unwrap();
     maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
 
-    if wait_tstates != 0 {
+    for wait_index in 1..=wait_tstates {
         let Z80Action::MemoryRead(tw) = cpu.next_action().unwrap() else {
             panic!("expected ED pair memory-read WAIT");
         };
         assert_eq!(tw.transaction_id, transaction_id);
         assert_eq!(tw.address, address);
         assert_eq!(tw.phase, MemoryReadPhase::Wait);
-        cpu.complete_memory_read_tstate(wait(transaction_id, 1, WaitBoundary::TwFalling, false))
-            .unwrap();
+        cpu.complete_memory_read_tstate(wait(
+            transaction_id,
+            wait_index,
+            WaitBoundary::TwFalling,
+            wait_index < wait_tstates,
+        ))
+        .unwrap();
         maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
     }
 
@@ -8530,7 +8535,7 @@ fn complete_ed_pair_memory_write(
     .unwrap();
     maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
 
-    if wait_tstates != 0 {
+    for wait_index in 1..=wait_tstates {
         let Z80Action::MemoryWrite(tw) = cpu.next_action().unwrap() else {
             panic!("expected ED pair memory-write WAIT");
         };
@@ -8538,8 +8543,14 @@ fn complete_ed_pair_memory_write(
         assert_eq!(tw.address, address);
         assert_eq!(tw.data, data);
         assert_eq!(tw.phase, MemoryWritePhase::Wait);
-        cpu.complete_memory_write_tstate(write_wait(transaction_id, address, data, 1, false))
-            .unwrap();
+        cpu.complete_memory_write_tstate(write_wait(
+            transaction_id,
+            address,
+            data,
+            wait_index,
+            wait_index < wait_tstates,
+        ))
+        .unwrap();
         maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
     }
 
