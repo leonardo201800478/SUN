@@ -20,8 +20,8 @@ pub use software_profile::{SMS1_NTSC_JAPAN, SmsConsoleModel, SmsMarket, SmsSoftw
 mod raster_dispatch;
 use raster_dispatch::SmsSoftwareRasterDriver;
 pub use raster_dispatch::{
-    SmsVdpBoundaryCaptureRunError, SmsVdpBoundaryCaptureRunOutcome, SmsVdpBoundaryRunError,
-    SmsVdpBoundaryRunOutcome, SmsVdpLineBoundary, SmsVdpRasterCursor, VdpRasterDispatchError,
+    SmsVdpBoundaryRunError, SmsVdpBoundaryRunOutcome, SmsVdpLineBoundary, SmsVdpRasterCursor,
+    VdpRasterDispatchError,
 };
 
 use core::{convert::Infallible, fmt};
