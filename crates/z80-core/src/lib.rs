@@ -2429,19 +2429,17 @@ impl Z80 {
                             EdLoadSpecialRegisterTarget::I => self.registers.i,
                             EdLoadSpecialRegisterTarget::R => self.registers.r,
                         };
-                        self.execution = Execution::EdLoadSpecialRegister(
-                            EdLoadSpecialRegisterState {
-                                transaction_id: m1.operand_transaction_id,
-                                instruction_address: m1.address.wrapping_sub(1),
-                                opcode,
-                                target,
-                                source_a: self.registers.a,
-                                original_target_value,
-                                previous_flags: self.architectural_state.f,
-                                refresh_after_m1: m1.refresh_after_m1,
-                                phase: InternalTStatePhase::T5,
-                            },
-                        );
+                        self.execution = Execution::EdLoadSpecialRegister(EdLoadSpecialRegisterState {
+                            transaction_id: m1.operand_transaction_id,
+                            instruction_address: m1.address.wrapping_sub(1),
+                            opcode,
+                            target,
+                            source_a: self.registers.a,
+                            original_target_value,
+                            previous_flags: self.architectural_state.f,
+                            refresh_after_m1: m1.refresh_after_m1,
+                            phase: InternalTStatePhase::T5,
+                        });
                         return Ok(());
                     }
                     self.registers.pc = next_pc;
@@ -7032,8 +7030,7 @@ impl Z80 {
                     || state.original_target_value != original_target_value
                     || state.previous_flags != snapshot.architectural_state.f
                     || state.refresh_after_m1 != snapshot.registers.r
-                    || state.transaction_id.checked_add(1)
-                        != Some(snapshot.next_transaction_id)
+                    || state.transaction_id.checked_add(1) != Some(snapshot.next_transaction_id)
                 {
                     return Err(Z80Error::InvalidSnapshot);
                 }
