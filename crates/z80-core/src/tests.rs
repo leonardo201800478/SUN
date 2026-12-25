@@ -3,7 +3,7 @@ use super::{
     MemoryWritePhase, MemoryWritePurpose, MemoryWriteSnapshot, RelativeJumpSnapshot,
     RstPreWriteSnapshot, Z80, Z80_SNAPSHOT_VERSION, Z80Action, Z80AlternateRegisters,
     Z80ArchitecturalState, Z80Error, Z80ExecutionSnapshot, Z80InterruptLines, Z80InterruptMode,
-    Z80Register8, Z80RegisterPair, Z80Registers, Z80TStateInput, register_transfer_fields,
+    Z80AbsoluteRegisterPair, Z80Register8, Z80RegisterPair, Z80Registers, Z80TStateInput, register_transfer_fields,
 };
 use std::cell::Cell;
 use sun_bus_core::{
@@ -8484,7 +8484,7 @@ fn complete_ed_pair_memory_read(
     .unwrap();
     maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
 
-    for wait_index in 1..=wait_tstates {
+    for wait_index in 1..=u32::from(wait_tstates) {
         let Z80Action::MemoryRead(tw) = cpu.next_action().unwrap() else {
             panic!("expected ED pair memory-read WAIT");
         };
@@ -8495,7 +8495,7 @@ fn complete_ed_pair_memory_read(
             transaction_id,
             wait_index,
             WaitBoundary::TwFalling,
-            wait_index < wait_tstates,
+            wait_index < u32::from(wait_tstates),
         ))
         .unwrap();
         maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
