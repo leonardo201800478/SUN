@@ -6779,6 +6779,10 @@ fn cb_rotate_shift_register_matrix_updates_result_and_flags() {
         (0x2A, super::Z80Register8::D, 0x81, 0x28, 0xC0, 0xAD),
         // SRA E: 0x02 -> 0x01, C=0; odd -> PV=0
         (0x2B, super::Z80Register8::E, 0x02, 0x28, 0x01, 0x28),
+        // SLL B (V1 OBSERVATION): 0x80 -> 0x01, bit 0 forced, C=1.
+        (0x30, super::Z80Register8::B, 0x80, 0x28, 0x01, 0x29),
+        // SLL C (V1 OBSERVATION): 0x40 -> 0x81, C=0, even parity.
+        (0x31, super::Z80Register8::C, 0x40, 0x28, 0x81, 0xAD),
         // SRL H: 0x03 -> 0x01, C=1; odd -> PV=0
         (0x3C, super::Z80Register8::H, 0x03, 0x28, 0x01, 0x29),
         // SRL L: 0x00 -> 0x00, C=0, Z=1, PV=1
@@ -6957,8 +6961,8 @@ fn cb2_all_168_bit_res_set_register_encodings_complete_on_second_m1() {
 }
 
 #[test]
-fn cb2_hl_indirect_and_sll_forms_remain_unsupported() {
-    for subopcode in [0x30_u8, 0x36, 0x46, 0x86, 0xC6] {
+fn cb_hl_indirect_and_sll_hl_forms_remain_unsupported() {
+    for subopcode in [0x06_u8, 0x36, 0x46, 0x86, 0xC6] {
         let mut cpu = Z80::new_with_architectural_state(
             Z80Registers {
                 pc: 0x4000,
@@ -7016,10 +7020,10 @@ fn cb_completed_boundary_snapshot_preserves_prefix_provenance() {
 }
 
 #[test]
-fn cb1_all_49_register_subopcodes_cover_result_and_flag_matrix() {
+fn cb1_all_56_register_subopcodes_cover_result_and_flag_matrix() {
     let values = [0x00_u8, 0x01, 0x7F, 0x80, 0x81, 0xA5, 0xFF];
     let flag_inputs = [0x00_u8, 0x01, 0x28, 0x29, 0xC4, 0xE5];
-    let operation_bases = [0x00_u8, 0x08, 0x10, 0x18, 0x20, 0x28, 0x38];
+    let operation_bases = [0x00_u8, 0x08, 0x10, 0x18, 0x20, 0x28, 0x30, 0x38];
 
     for base in operation_bases {
         for register_field in 0_u8..8 {
@@ -7038,6 +7042,7 @@ fn cb1_all_49_register_subopcodes_cover_result_and_flag_matrix() {
                         0x18 => ((value >> 1) | (carry_in << 7), value & 0x01),
                         0x20 => (value << 1, value >> 7),
                         0x28 => ((value >> 1) | (value & 0x80), value & 0x01),
+                        0x30 => ((value << 1) | 0x01, value >> 7),
                         0x38 => (value >> 1, value & 0x01),
                         _ => unreachable!(),
                     };
@@ -7151,8 +7156,8 @@ fn cb_prefix_second_m1_snapshot_and_wait_extend_without_repeating_effect() {
 
 #[test]
 fn cb_unsupported_subopcodes_fault_explicitly_after_second_m1() {
-    // CB register forms are supported; (HL) operands and SLL remain explicitly unsupported.
-    for subopcode in [0x06u8, 0x30, 0x36, 0x76] {
+    // SLL register forms are supported; (HL) operands, including SLL (HL), remain unsupported.
+    for subopcode in [0x06u8, 0x36, 0x76] {
         let mut cpu = Z80::new_with_architectural_state(
             super::Z80Registers {
                 pc: 0x4000,
