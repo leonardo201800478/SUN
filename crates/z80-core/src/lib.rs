@@ -2872,6 +2872,40 @@ impl Z80 {
                     return Err(Z80Error::UnexpectedInput);
                 }
                 match read.purpose {
+                    MemoryReadPurpose::CbBitPending {
+                        instruction_address,
+                        subopcode,
+                        original_hl,
+                        previous_flags,
+                        second_m1_transaction_id,
+                        refresh_after_m1,
+                        sampled_value,
+                        flags,
+                    } => {
+                        let (_, expected_flags) = apply_cb_bit_res_set(
+                            CbBitResSetOperation::Bit((subopcode >> 3) & 0x07),
+                            sampled_value,
+                            previous_flags,
+                        );
+                        if read.address != original_hl
+                            || self.registers.pc != instruction_address.wrapping_add(2)
+                            || self.registers.hl != original_hl
+                            || self.architectural_state.f != previous_flags
+                            || self.registers.r != refresh_after_m1
+                            || second_m1_transaction_id.checked_add(1) != Some(read.transaction_id)
+                            || second_m1_transaction_id.checked_add(2)
+                                != Some(self.next_transaction_id)
+                            || subopcode & 0xC7 != 0x46
+                            || flags != expected_flags
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        self.architectural_state.f = flags;
+                        self.execution = Execution::PrefixedInstructionBoundary {
+                            prefix: M1Prefix::Cb,
+                            opcode: subopcode,
+                        };
+                    }
                     MemoryReadPurpose::IncDecIndirectHlPendingWrite {
                         is_increment,
                         original_data,
@@ -3020,6 +3054,48 @@ impl Z80 {
                     return Err(Z80Error::InvalidBusSample);
                 }
                 match read.purpose {
+                    MemoryReadPurpose::CbBit {
+                        instruction_address,
+                        subopcode,
+                        original_hl,
+                        previous_flags,
+                        second_m1_transaction_id,
+                        refresh_after_m1,
+                    } => {
+                        if read.address != original_hl
+                            || self.registers.pc != instruction_address.wrapping_add(2)
+                            || self.registers.hl != original_hl
+                            || self.architectural_state.f != previous_flags
+                            || self.registers.r != refresh_after_m1
+                            || second_m1_transaction_id.checked_add(1) != Some(read.transaction_id)
+                            || second_m1_transaction_id.checked_add(2)
+                                != Some(self.next_transaction_id)
+                            || subopcode & 0xC7 != 0x46
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        let sampled_value = sample.value() as u8;
+                        let (_, flags) = apply_cb_bit_res_set(
+                            CbBitResSetOperation::Bit((subopcode >> 3) & 0x07),
+                            sampled_value,
+                            previous_flags,
+                        );
+                        self.execution = Execution::MemoryRead(MemoryReadState {
+                            transaction_id: read.transaction_id,
+                            address: read.address,
+                            phase: MemoryReadPhase::T4,
+                            purpose: MemoryReadPurpose::CbBitPending {
+                                instruction_address,
+                                subopcode,
+                                original_hl,
+                                previous_flags,
+                                second_m1_transaction_id,
+                                refresh_after_m1,
+                                sampled_value,
+                                flags,
+                            },
+                        });
+                    }
                     MemoryReadPurpose::LoadRegisterImmediate(register) => {
                         self.registers
                             .write_register8(register, sample.value() as u8);
