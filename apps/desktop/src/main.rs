@@ -336,14 +336,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             CommandId::SetSpriteLimitEnabled(enabled) => {
                 command_preferences.borrow_mut().sprite_limit_enabled = enabled;
                 window.set_sprite_limit_enabled(enabled);
+                if let Some(worker) = command_worker.borrow().as_ref() {
+                    worker.set_sprite_limit_mode(if enabled {
+                        SpriteLimitMode::HardwareLimit
+                    } else {
+                        SpriteLimitMode::UnlockedCompatibility
+                    });
+                }
                 if let Err(error) = command_preferences.borrow().save() {
                     window.set_status_text(format!("Preferência não salva: {error}").into());
                 } else {
                     window.set_status_text(
                         if enabled {
-                            "Limite de 8 sprites por linha ativado. A preferência será usada pelo renderer SMS quando a sessão estiver conectada.".into()
+                            "Limite de 8 sprites por linha salvo; na sessão ativa será aplicado após Reset.".into()
                         } else {
-                            "Composição sem limite de 8 sprites ativada (compatibilidade). A observação de overflow por scanline permanece; a opção será usada quando a sessão estiver conectada.".into()
+                            "Composição sem limite de 8 sprites salva para o próximo Reset (compatibilidade). A observação de overflow por scanline permanece.".into()
                         },
                     );
                 }
