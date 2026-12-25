@@ -1497,6 +1497,30 @@ mod tests {
             Err(SegaMapperWriteError::CartridgeSlotNotSelected)
         );
 
+        let expansion = Cartridge::new_sega(vec![0; 8 * ROM_BANK_BYTES], [0, 1, 2], 0).unwrap();
+        let mut expansion_memory = SmsMemory::with_bios_and_cartridge(
+            None,
+            Some(expansion),
+            MemoryControl::from_port_value(0x29),
+            [0; SYSTEM_RAM_BYTES],
+        );
+        assert_eq!(
+            expansion_memory.authorize_software_compatibility_mapper_write(0xFFFD, 1),
+            Err(SegaMapperWriteError::CartridgeSlotNotSelected)
+        );
+
+        let card = Cartridge::new_sega(vec![0; 8 * ROM_BANK_BYTES], [0, 1, 2], 0).unwrap();
+        let mut card_memory = SmsMemory::with_bios_and_cartridge(
+            None,
+            Some(card),
+            MemoryControl::from_port_value(0x89),
+            [0; SYSTEM_RAM_BYTES],
+        );
+        assert_eq!(
+            card_memory.authorize_software_compatibility_mapper_write(0xFFFD, 1),
+            Err(SegaMapperWriteError::CartridgeSlotNotSelected)
+        );
+
         let shifted = Cartridge::new_sega_with_revision(
             vec![0; 0x80000],
             [0, 1, 2],
