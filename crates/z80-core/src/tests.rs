@@ -9262,18 +9262,19 @@ fn run_ed_block_transfer(
 fn ed_block_transfer_all_four_forms_match_v1_semantics_and_timing() {
     let cases = [
         // LDI/LDD always execute one transfer, including BC wrap from zero.
+        // Expected F values are independent ZiLOG/V1-derived fixtures.
         (
-            0xA0_u8, 0xFFFF_u16, 0x0000_u16, 0x0000_u16, 0x12_u8, 0xD5_u8, false,
+            0xA0_u8, 0xFFFF_u16, 0x0000_u16, 0x0000_u16, 0x12_u8, 0xD5_u8, false, 0xCD_u8,
         ),
-        (0xA8, 0x0000, 0xFFFF, 0x0001, 0xE7, 0xA3, false),
+        (0xA8, 0x0000, 0xFFFF, 0x0001, 0xE7, 0xA3, false, 0xA9),
         // LDIR/LDDR repeat only while the decremented BC remains non-zero.
-        (0xB0, 0xFFFF, 0xFFFF, 0x0002, 0x7F, 0xC1, true),
-        (0xB8, 0x0000, 0x0000, 0x0000, 0x80, 0x5A, true),
-        (0xB0, 0x1234, 0xABCD, 0x0001, 0xFF, 0xD7, false),
-        (0xB8, 0x8000, 0x0000, 0x0001, 0x01, 0x42, false),
+        (0xB0, 0xFFFF, 0xFFFF, 0x0002, 0x7F, 0xC1, true, 0xC5),
+        (0xB8, 0x0000, 0x0000, 0x0000, 0x80, 0x5A, true, 0x44),
+        (0xB0, 0x1234, 0xABCD, 0x0001, 0xFF, 0xD7, false, 0xE1),
+        (0xB8, 0x8000, 0x0000, 0x0001, 0x01, 0x42, false, 0x48),
     ];
 
-    for (opcode_byte, hl, de, bc, accumulator, flags, repeat_expected) in cases {
+    for (opcode_byte, hl, de, bc, accumulator, flags, repeat_expected, expected_flags) in cases {
         let (cpu, elapsed) = run_ed_block_transfer(
             opcode_byte,
             hl,
@@ -9288,6 +9289,8 @@ fn ed_block_transfer_all_four_forms_match_v1_semantics_and_timing() {
             true,
         );
         assert_eq!(elapsed, if repeat_expected { 21 } else { 16 });
+        assert_eq!(cpu.architectural_state().f, expected_flags);
+        assert_eq!(cpu.architectural_state().q, Some(expected_flags));
         assert_eq!(
             cpu.registers().pc,
             if repeat_expected { 0x4000 } else { 0x4002 }
