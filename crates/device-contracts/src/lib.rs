@@ -1054,7 +1054,9 @@ const SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity 
     review: EvidenceReviewDisposition::Accepted,
     source_locator: "docs/compatibility/SMS1_NTSC_JAPAN_MAPPER_VDP_IO_ADMISSION_20261224.md",
     source_revision: "2e099b8363cc0b38f5dbb6238a0705402e219e2d",
-    observation_scenario: Some("owner-authorized SMS1 NTSC Japan software compatibility; not physical silicon"),
+    observation_scenario: Some(
+        "owner-authorized SMS1 NTSC Japan software compatibility; not physical silicon",
+    ),
 };
 
 const SMS1_COMPATIBILITY_PROFILE: ProfileIdentity = ProfileIdentity {
@@ -1115,8 +1117,8 @@ const SOFTWARE_COMPATIBILITY_REGISTRY: &[AuthorizationRecord] = &[
     },
 ];
 
-const SOFTWARE_COMPATIBILITY_READ_REGISTRY: &[IoReadAuthorizationRecord] = &[
-    IoReadAuthorizationRecord {
+const SOFTWARE_COMPATIBILITY_READ_REGISTRY: &[IoReadAuthorizationRecord] =
+    &[IoReadAuthorizationRecord {
         selector: IoReadAuthorizationSelector {
             profile: SMS1_COMPATIBILITY_PROFILE,
             software_model: SMS1_COMPATIBILITY_MODEL,
@@ -1134,8 +1136,7 @@ const SOFTWARE_COMPATIBILITY_READ_REGISTRY: &[IoReadAuthorizationRecord] = &[
             },
         },
         evidence: SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
-    },
-];
+    }];
 
 /// Resolve a selector only against the immutable, crate-owned production registry.
 ///
@@ -2052,7 +2053,10 @@ mod tests {
         let authorization =
             resolve_software_compatibility_io_commit_authorization(selector, runtime).unwrap();
 
-        assert_eq!(authorization.basis(), IoAuthorizationBasis::SoftwareCompatibility);
+        assert_eq!(
+            authorization.basis(),
+            IoAuthorizationBasis::SoftwareCompatibility
+        );
         assert_eq!(authorization.sms_hardware_profile(), None);
         assert_eq!(authorization.hardware_requirements(), None);
         assert_eq!(authorization.device().revision(), DeviceRevision::Unknown);
@@ -2109,7 +2113,10 @@ mod tests {
         .unwrap();
 
         assert_eq!(authorization.basis(), IoAuthorizationBasis::SoftwareCompatibility);
-        assert_eq!(authorization.drive_disposition(), IoReadDriveDisposition::FullByteDriven);
+        assert_eq!(
+            authorization.drive_disposition(),
+            IoReadDriveDisposition::FullByteDriven
+        );
         assert_eq!(
             authorization.effect_disposition(),
             IoReadEffectDisposition::StatefulSample {
