@@ -381,16 +381,12 @@ impl SmsMachine {
             asserted: false,
         };
         match action {
-            Z80Action::M1(pins) if pins.wait_sample => matches!(
-                self.memory.read(pins.address),
-                BusRead::Driven(_)
-            )
-            .then_some(inactive),
-            Z80Action::MemoryRead(pins) if pins.wait_sample => matches!(
-                self.memory.read(pins.address),
-                BusRead::Driven(_)
-            )
-            .then_some(inactive),
+            Z80Action::M1(pins) if pins.wait_sample => {
+                matches!(self.memory.read(pins.address), BusRead::Driven(_)).then_some(inactive)
+            }
+            Z80Action::MemoryRead(pins) if pins.wait_sample => {
+                matches!(self.memory.read(pins.address), BusRead::Driven(_)).then_some(inactive)
+            }
             Z80Action::MemoryWrite(pins) if pins.wait_sample => {
                 let system_ram_target = pins.address >= SYSTEM_RAM_START
                     && pins.address <= SYSTEM_RAM_MIRROR_END
