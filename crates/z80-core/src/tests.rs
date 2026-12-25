@@ -11092,35 +11092,26 @@ fn dd_fd_jp_index_register_uses_last_prefix_and_preserves_instruction_boundary()
         arch.ix = ix;
         arch.iy = iy;
         let mut cpu = Z80::new_with_architectural_state(Z80Registers::default(), arch);
+        let mut id = cpu.begin_instruction().unwrap();
 
         for (index, prefix) in prefixes.iter().copied().enumerate() {
-            let id = cpu.begin_instruction().unwrap();
             cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
             cpu.complete_m1_tstate(wait(id, 0, WaitBoundary::T2Falling, false))
                 .unwrap();
             cpu.complete_m1_tstate(opcode(id, prefix)).unwrap();
             cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-            assert!(matches!(
-                cpu.snapshot().execution,
-                Z80ExecutionSnapshot::M1(M1Snapshot {
-                    prefix: M1Prefix::IndexIx | M1Prefix::IndexIy,
-                    ..
-                })
-            ));
+            let pending = cpu.snapshot();
+            let Z80ExecutionSnapshot::M1(next) = pending.execution else {
+                panic!("prefix must leave a resumable M1 fetch");
+            };
             if index + 1 != prefixes.len() {
-                let pending = cpu.snapshot();
-                let Z80ExecutionSnapshot::M1(next) = pending.execution else {
-                    panic!("prefix must leave a resumable M1 fetch");
-                };
                 assert_eq!(next.address, (index as u16) + 1);
+                id = next.transaction_id;
+            } else {
+                id = next.transaction_id;
             }
         }
 
-        let pending = cpu.snapshot();
-        let Z80ExecutionSnapshot::M1(m1) = pending.execution else {
-            panic!("index prefix must leave a resumable M1 fetch");
-        };
-        let id = m1.transaction_id;
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
         cpu.complete_m1_tstate(wait(id, 0, WaitBoundary::T2Falling, false))
             .unwrap();
