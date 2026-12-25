@@ -10230,11 +10230,7 @@ struct EdBlockIoTestCase {
     expected_wz: u16,
 }
 
-fn complete_ed_block_io_prefix(
-    cpu: &mut Z80,
-    opcode_byte: u8,
-    restore_each_tstate: bool,
-) -> u64 {
+fn complete_ed_block_io_prefix(cpu: &mut Z80, opcode_byte: u8, restore_each_tstate: bool) -> u64 {
     let prefix_id = cpu.begin_instruction().unwrap();
     cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
     maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
@@ -10268,8 +10264,7 @@ fn ed_block_io_memory_write_wait(
     asserted: bool,
 ) -> Z80TStateInput {
     let transaction_key = io_key(transaction_id);
-    let descriptor =
-        TransactionDescriptor::memory_write(transaction_key, address, data).unwrap();
+    let descriptor = TransactionDescriptor::memory_write(transaction_key, address, data).unwrap();
     let mut ledger = PendingBusTransaction::new(descriptor).unwrap();
     ledger.begin().unwrap();
     let mut observation = None;
@@ -10296,11 +10291,7 @@ fn ed_block_io_memory_write_wait(
     }
 }
 
-fn ed_block_io_memory_write_receipt(
-    transaction_id: u64,
-    address: u16,
-    data: u8,
-) -> Z80TStateInput {
+fn ed_block_io_memory_write_receipt(transaction_id: u64, address: u16, data: u8) -> Z80TStateInput {
     let transaction_key = io_key(transaction_id);
     let descriptor =
         TransactionDescriptor::memory_write(transaction_key, address, data).unwrap();
@@ -10356,13 +10347,8 @@ fn complete_ed_block_io_memory_read(
             panic!("expected ED block-I/O memory-read WAIT");
         };
         assert_eq!(tw.phase, MemoryReadPhase::Wait);
-        cpu.complete_memory_read_tstate(io_wait(
-            transaction_id,
-            1,
-            WaitBoundary::TwFalling,
-            false,
-        ))
-        .unwrap();
+        cpu.complete_memory_read_tstate(io_wait(transaction_id, 1, WaitBoundary::TwFalling, false))
+            .unwrap();
         maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
     }
 
@@ -10469,12 +10455,8 @@ fn run_ed_block_io(
     architectural_state.wz = previous_wz;
     architectural_state.q = previous_q;
     architectural_state.q_previous = Some(0xA5);
-    let mut cpu = Z80::new_with_identity_and_architectural_state(
-        registers,
-        architectural_state,
-        1,
-        1,
-    );
+    let mut cpu =
+        Z80::new_with_identity_and_architectural_state(registers, architectural_state, 1, 1);
     let second_m1_id = complete_ed_block_io_prefix(&mut cpu, opcode_byte, restore_each_tstate);
 
     assert_eq!(
@@ -10570,10 +10552,7 @@ fn run_ed_block_io(
                 .unwrap();
             elapsed_tstates += 1;
             maybe_restore_ed_pair_cpu(&mut cpu, restore_each_tstate);
-            assert_eq!(
-                super::ed_block_io_repeat_phase(remaining),
-                Some(phase)
-            );
+            assert_eq!(super::ed_block_io_repeat_phase(remaining), Some(phase));
         }
     }
 
@@ -10799,8 +10778,8 @@ fn ed_block_io_snapshots_reject_mutated_port_and_transfer_payloads() {
     architectural_state.wz = Some(0x4321);
     architectural_state.q = Some(0x56);
 
-    let mut input_cpu = Z80::new_with_architectural_state(registers, architectural_state);
-    let input_second_m1 = complete_ed_pair_prefix(&mut input_cpu, 0xA2, false);
+    let mut input_cpu = Z80::new_with_identity_and_architectural_state(registers, architectural_state, 1, 1);
+    let input_second_m1 = complete_ed_block_io_prefix(&mut input_cpu, 0xA2, false);
     input_cpu
         .complete_internal_tstate(Z80TStateInput::default())
         .unwrap();
@@ -10811,16 +10790,12 @@ fn ed_block_io_snapshots_reject_mutated_port_and_transfer_payloads() {
     io_read.port_address ^= 1;
     let mut invalid_io_read = valid_io_read;
     invalid_io_read.execution = Z80ExecutionSnapshot::IoRead(io_read);
-    assert_eq!(Z80::restore(invalid_io_read), Err(Z80Error::InvalidSnapshot));
-
-    complete_ed_block_io_read_cycle(
-        &mut input_cpu,
-        input_second_m1 + 1,
-        0x0201,
-        0x33,
-        0,
-        false,
+    assert_eq!(
+        Z80::restore(invalid_io_read),
+        Err(Z80Error::InvalidSnapshot)
     );
+
+    complete_ed_block_io_read_cycle(&mut input_cpu, input_second_m1 + 1, 0x0201, 0x33, 0, false);
     let valid_memory_write = input_cpu.snapshot();
     let Z80ExecutionSnapshot::MemoryWrite(mut memory_write) = valid_memory_write.execution else {
         panic!("expected ED block I/O input memory-write state");
@@ -10834,11 +10809,11 @@ fn ed_block_io_snapshots_reject_mutated_port_and_transfer_payloads() {
     );
 
     let mut output_cpu = Z80::new_with_architectural_state(registers, architectural_state);
-    let output_second_m1 = complete_ed_pair_prefix(&mut output_cpu, 0xA3, false);
+    let output_second_m1 = complete_ed_block_io_prefix(&mut output_cpu, 0xA3, false);
     output_cpu
         .complete_internal_tstate(Z80TStateInput::default())
         .unwrap();
-    complete_ed_pair_memory_read(
+    complete_ed_block_io_memory_read(
         &mut output_cpu,
         output_second_m1 + 1,
         0x1234,
@@ -10853,7 +10828,10 @@ fn ed_block_io_snapshots_reject_mutated_port_and_transfer_payloads() {
     io_write.port_address ^= 1;
     let mut invalid_io_write = valid_io_write;
     invalid_io_write.execution = Z80ExecutionSnapshot::IoWrite(io_write);
-    assert_eq!(Z80::restore(invalid_io_write), Err(Z80Error::InvalidSnapshot));
+    assert_eq!(
+        Z80::restore(invalid_io_write),
+        Err(Z80Error::InvalidSnapshot)
+    );
 }
 
 #[test]
@@ -10879,16 +10857,21 @@ fn ed_block_io_snapshots_reject_mutated_initial_and_repeat_states() {
     let second_m1_id = complete_ed_block_io_prefix(&mut cpu, 0xB3, false);
 
     let valid_initial = cpu.snapshot();
-    assert_eq!(Z80::restore(valid_initial).unwrap().snapshot(), valid_initial);
+    assert_eq!(
+        Z80::restore(valid_initial).unwrap().snapshot(),
+        valid_initial
+    );
     let mut invalid_initial = valid_initial;
-    let Z80ExecutionSnapshot::EdBlockIoInitialInternal(mut initial) =
-        invalid_initial.execution
+    let Z80ExecutionSnapshot::EdBlockIoInitialInternal(mut initial) = invalid_initial.execution
     else {
         panic!("expected ED block I/O initial internal state");
     };
     initial.context.port_address ^= 1;
     invalid_initial.execution = Z80ExecutionSnapshot::EdBlockIoInitialInternal(initial);
-    assert_eq!(Z80::restore(invalid_initial), Err(Z80Error::InvalidSnapshot));
+    assert_eq!(
+        Z80::restore(invalid_initial),
+        Err(Z80Error::InvalidSnapshot)
+    );
 
     cpu.complete_internal_tstate(Z80TStateInput::default())
         .unwrap();
