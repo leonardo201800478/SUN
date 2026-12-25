@@ -485,7 +485,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .present_sms_frame(&window, &packet.frame);
         let mut telemetry = poll_telemetry.borrow_mut();
         let mut fps = 0.0_f64;
-        if present_result.is_ok() {
+        let frame_presented = present_result.is_ok();
+        if frame_presented {
             telemetry.frames_presented = telemetry.frames_presented.saturating_add(1);
             let now = Instant::now();
             if let Some(previous) = telemetry.last_presented_at {
@@ -522,7 +523,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             packet.sink.queued_frames,
             packet.sink.underrun_frames,
         ).into());
-        if present_result.is_ok() {
+        if frame_presented {
             window.set_status_text(format!("Frame {frame_index} publicado; áudio e vídeo avançaram no mesmo CHRONOS.").into());
         }
     });
