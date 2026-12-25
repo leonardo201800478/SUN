@@ -47,4 +47,3 @@ E7 permanece OPEN. E8, ZEXDOC e ZEXALL permanecem BLOCKED até fechamento de E7.
 - Não versionar ROMs ou BIOS.
 - Preservar BlockUnresolved e UNKNOWNs fora do escopo explicitamente admitido.
 - SG-1000 somente após estabilização do SMS.
-
