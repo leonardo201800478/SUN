@@ -2073,7 +2073,7 @@ mod tests {
         assert!(authorization.authorizes_port_write(0x12BE));
         assert_eq!(
             resolve_io_commit_authorization(selector, runtime).unwrap_err(),
-            AuthorizationError::Blocked
+            AuthorizationError::InvalidSelector
         );
     }
 
