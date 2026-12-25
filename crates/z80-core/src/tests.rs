@@ -10529,6 +10529,66 @@ fn ed_block_io_all_eight_forms_match_v1_flags_ports_wz_and_timing() {
 }
 
 #[test]
+fn ed_block_io_repeat_termination_and_counter_wrap_match_v1() {
+    let cases = [
+        // INIR stops when B decrements from one to zero; HL wraps upward.
+        EdBlockIoTestCase {
+            opcode_byte: 0xB2,
+            bc: 0x0100,
+            hl: 0xFFFF,
+            accumulator: 0x31,
+            flags: 0xA5,
+            previous_wz: Some(0x1234),
+            previous_q: Some(0x21),
+            value: 0x80,
+            expected_flags: 0x42,
+            expected_repeat: false,
+            expected_wz: 0x0101,
+        },
+        // OTIR wraps B from zero to FF and therefore continues repeating.
+        EdBlockIoTestCase {
+            opcode_byte: 0xB3,
+            bc: 0x0000,
+            hl: 0x0000,
+            accumulator: 0x42,
+            flags: 0x5A,
+            previous_wz: Some(0x2345),
+            previous_q: Some(0x43),
+            value: 0x80,
+            expected_flags: 0x86,
+            expected_repeat: true,
+            expected_wz: 0x4001,
+        },
+        // OTDR wraps B and HL downward; carry-dependent H/PV adjustments are retained.
+        EdBlockIoTestCase {
+            opcode_byte: 0xBB,
+            bc: 0x0000,
+            hl: 0x0000,
+            accumulator: 0x53,
+            flags: 0xA5,
+            previous_wz: Some(0x3456),
+            previous_q: Some(0x65),
+            value: 0x7F,
+            expected_flags: 0x95,
+            expected_repeat: true,
+            expected_wz: 0x4001,
+        },
+    ];
+
+    for case in cases {
+        let expected_elapsed = if case.expected_repeat { 21 } else { 16 };
+        let (cpu, elapsed) = run_ed_block_io(case, [0, 0], true);
+        assert_eq!(elapsed, expected_elapsed);
+        assert_eq!(cpu.architectural_state().f, case.expected_flags);
+        assert_eq!(cpu.architectural_state().wz, Some(case.expected_wz));
+        assert_eq!(
+            cpu.registers().pc,
+            if case.expected_repeat { 0x4000 } else { 0x4002 }
+        );
+    }
+}
+
+#[test]
 fn ed_block_io_wait_snapshot_restore_and_partitioning_are_invariant() {
     for case in ed_block_io_cases() {
         let continuous = run_ed_block_io(case, [1, 1], false);
