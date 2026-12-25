@@ -12,7 +12,8 @@ pub use sun_sms_audio_host::{
 };
 pub use sun_sms_audio_session::{
     PcmSink, PcmSinkStats, PcmSinkStatus, PcmWriteReport, SmsAudioCounters, SmsAudioSession,
-    SmsAudioSessionConfig, SmsAudioSessionError, SmsAudioSessionReport,
+    SmsAudioSessionConfig, SmsAudioSessionError, SmsAudioSessionFrameError,
+    SmsAudioSessionFrameOutcome, SmsAudioSessionReport,
 };
 
 /// Construct the SMS1 software-modeled PSG session with the negotiated endpoint rate.
