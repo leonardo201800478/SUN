@@ -862,25 +862,18 @@ impl SmsMemory {
         }
         let previous_banks = authorization.expected_banks;
         let previous_control = authorization.expected_control;
-        let mapper_written =
-            cartridge.write_mapper_register(authorization.address, authorization.value);
-        if !mapper_written {
+        let mut next_banks = previous_banks;
+        let mut next_control = previous_control;
+        match authorization.address {
+            0xFFFC => next_control = authorization.value,
+            0xFFFD => next_banks[0] = authorization.value,
+            0xFFFE => next_banks[1] = authorization.value,
+            0xFFFF => next_banks[2] = authorization.value,
+            _ => return Err(SegaMapperWriteError::UnsupportedAddress),
+        }
+        if !cartridge.write_mapper_register(authorization.address, authorization.value) {
             return Err(SegaMapperWriteError::MapperEffectNotApplied);
         }
-        let next_banks = [
-            cartridge
-                .sega_bank(0)
-                .ok_or(SegaMapperWriteError::MapperEffectNotApplied)?,
-            cartridge
-                .sega_bank(1)
-                .ok_or(SegaMapperWriteError::MapperEffectNotApplied)?,
-            cartridge
-                .sega_bank(2)
-                .ok_or(SegaMapperWriteError::MapperEffectNotApplied)?,
-        ];
-        let next_control = cartridge
-            .sega_control()
-            .ok_or(SegaMapperWriteError::MapperEffectNotApplied)?;
         let system_ram_mirror_written = if self.memory_control.system_ram_enabled() {
             let index = usize::from(authorization.address) & (SYSTEM_RAM_BYTES - 1);
             self.system_ram[index] = authorization.value;
