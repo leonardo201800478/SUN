@@ -8557,6 +8557,20 @@ fn ed_ld_i_a_and_ld_r_a_snapshots_reject_source_target_opcode_and_pc_mismatch() 
     wrong_opcode.execution = super::Z80ExecutionSnapshot::EdLoadSpecialRegister(state);
     assert_eq!(Z80::restore(wrong_opcode), Err(Z80Error::InvalidSnapshot));
 
+    let mut wrong_target_selector = valid;
+    let super::Z80ExecutionSnapshot::EdLoadSpecialRegister(mut state) =
+        wrong_target_selector.execution
+    else {
+        panic!("expected ED special-register internal state");
+    };
+    state.target = super::EdLoadSpecialRegisterTarget::R;
+    wrong_target_selector.execution =
+        super::Z80ExecutionSnapshot::EdLoadSpecialRegister(state);
+    assert_eq!(
+        Z80::restore(wrong_target_selector),
+        Err(Z80Error::InvalidSnapshot)
+    );
+
     let mut wrong_transaction = valid;
     wrong_transaction.next_transaction_id =
         wrong_transaction.next_transaction_id.wrapping_add(1);
