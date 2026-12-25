@@ -877,6 +877,9 @@ pub enum IoPortDirection {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EdIoAliasContext {
+    pub instruction_address: u16,
+    pub second_m1_transaction_id: u64,
+    pub refresh_after_m1: u8,
     pub previous_flags: u8,
     pub previous_q: Option<u8>,
     pub previous_q_previous: Option<u8>,
@@ -3399,6 +3402,9 @@ impl Z80 {
                     }
                     if opcode == 0x71 {
                         let context = EdIoAliasContext {
+                            instruction_address: m1.address.wrapping_sub(1),
+                            second_m1_transaction_id: m1.transaction_id,
+                            refresh_after_m1: m1.refresh_after_m1,
                             previous_flags: self.architectural_state.f,
                             previous_q: self.architectural_state.q,
                             previous_q_previous: self.architectural_state.q_previous,
@@ -3429,6 +3435,9 @@ impl Z80 {
                     }
                     if opcode == 0x70 {
                         let context = EdIoAliasContext {
+                            instruction_address: m1.address.wrapping_sub(1),
+                            second_m1_transaction_id: m1.transaction_id,
+                            refresh_after_m1: m1.refresh_after_m1,
                             previous_flags: self.architectural_state.f,
                             previous_q: self.architectural_state.q,
                             previous_q_previous: self.architectural_state.q_previous,
@@ -5979,6 +5988,9 @@ impl Z80 {
                     }
                     IoReadSource::EdDiscard(context) => {
                         if read.port_address != self.registers.bc
+                            || read.transaction_id != context.second_m1_transaction_id.wrapping_add(1)
+                            || self.registers.pc != context.instruction_address.wrapping_add(2)
+                            || self.registers.r != context.refresh_after_m1
                             || read.previous_flags != context.previous_flags
                             || self.architectural_state.f != context.previous_flags
                             || self.architectural_state.q != context.previous_q
@@ -6110,6 +6122,9 @@ impl Z80 {
                 }
                 if let IoWriteSource::EdZero(context) = write.source {
                     if write.port_address != self.registers.bc
+                        || write.transaction_id != context.second_m1_transaction_id.wrapping_add(1)
+                        || self.registers.pc != context.instruction_address.wrapping_add(2)
+                        || self.registers.r != context.refresh_after_m1
                         || write.data != 0
                         || self.architectural_state.f != context.previous_flags
                         || self.architectural_state.q != context.previous_q
@@ -8814,6 +8829,10 @@ impl Z80 {
                     }
                     IoReadSource::EdDiscard(context) => {
                         state.port_address == snapshot.registers.bc
+                            && state.transaction_id
+                                == context.second_m1_transaction_id.wrapping_add(1)
+                            && snapshot.registers.pc == context.instruction_address.wrapping_add(2)
+                            && snapshot.registers.r == context.refresh_after_m1
                             && state.previous_flags == context.previous_flags
                             && snapshot.architectural_state.f == context.previous_flags
                             && snapshot.architectural_state.q == context.previous_q
@@ -8872,6 +8891,10 @@ impl Z80 {
                     }
                     IoWriteSource::EdZero(context) => {
                         state.port_address == snapshot.registers.bc
+                            && state.transaction_id
+                                == context.second_m1_transaction_id.wrapping_add(1)
+                            && snapshot.registers.pc == context.instruction_address.wrapping_add(2)
+                            && snapshot.registers.r == context.refresh_after_m1
                             && state.data == 0
                             && snapshot.architectural_state.f == context.previous_flags
                             && snapshot.architectural_state.q == context.previous_q
