@@ -317,3 +317,13 @@ A cobertura corrente também inclui ED 43/4B, 53/5B, 63/6B e 73/7B:
 O teste cobre todos os oito encodings, quatro pares, endereços de fronteira incluindo 0xFFFF→0x0000, WAIT externo, snapshot/restore em cada T-state e replay contínuo versus particionado. Stores só avançam após o receipt WR-deassert de cada byte; loads só atualizam o par após o sample do byte alto.
 
 O inventário ED passa a **36 encodings implementados**. O resultado do workload fixture é evidência de execução sintética do core, não declaração de compatibilidade com ROM comercial.
+
+## 10. Atualização posterior — ED LD I,A / LD R,A, 25/12/2026
+
+Implementados ED 47 (`LD I,A`) e ED 4F (`LD R,A`).
+
+**FACT — ZiLOG UM008011-0816 §7:** cada instrução totaliza 9 T-states (dois M1 e um T5 interno) e não altera flags. `LD I,A` copia A para I e mantém R após os dois incrementos M1. `LD R,A` copia A para R no final do T5, sobrescrevendo o valor incrementado pelos dois M1; o byte inteiro, inclusive bit 7, é transferido.
+
+**OBSERVATION — V1:** o commit do registrador especial é representado no T5 interno. Essa fronteira é uma observação do modelo V1, não uma alegação de edge elétrica de silício.
+
+Testes cobrem os 256 valores de A em ambos os opcodes, flags preservadas, valores de R que atravessam bit 7, WAIT externo nos dois M1, snapshot/restore do T5, snapshots adulterados e replay contínuo versus particionado. O snapshot schema passa a 25. O inventário ED chega a **38 encodings implementados**. `LD A,I`/`LD A,R` (ED 57/5F) permanecem fora desta fatia devido ao contrato de P/V pós-interrupção.
