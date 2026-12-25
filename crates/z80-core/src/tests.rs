@@ -5618,7 +5618,8 @@ fn ed_retn_aliases_restore_iff1_from_iff2_and_pop_stack_in_fourteen_tstates() {
             cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
             cpu.complete_m1_tstate(wait(subopcode_id, 0, WaitBoundary::T2Falling, false))
                 .unwrap();
-            cpu.complete_m1_tstate(opcode(subopcode_id, subopcode)).unwrap();
+            cpu.complete_m1_tstate(opcode(subopcode_id, subopcode))
+                .unwrap();
             cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
             elapsed_tstates += 4;
 
@@ -5677,7 +5678,7 @@ fn ed_retn_aliases_restore_iff1_from_iff2_and_pop_stack_in_fourteen_tstates() {
                 Ok(Z80Action::InstructionBoundary { opcode: subopcode })
             );
             assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(subopcode));
-          }
+        }
     }
 }
 
@@ -5722,7 +5723,8 @@ fn ed_reti_aliases_restore_iff1_from_iff2_in_fourteen_tstates() {
             cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
             cpu.complete_m1_tstate(wait(subopcode_id, 0, WaitBoundary::T2Falling, false))
                 .unwrap();
-            cpu.complete_m1_tstate(opcode(subopcode_id, subopcode)).unwrap();
+            cpu.complete_m1_tstate(opcode(subopcode_id, subopcode))
+                .unwrap();
             cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
             elapsed_tstates += 4;
 
@@ -5781,7 +5783,7 @@ fn ed_reti_aliases_restore_iff1_from_iff2_in_fourteen_tstates() {
                 Ok(Z80Action::InstructionBoundary { opcode: subopcode })
             );
             assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(subopcode));
-          }
+        }
     }
 }
 
