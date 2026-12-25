@@ -1,13 +1,16 @@
-> **Checkpoint de produção — 25/12/2026:** `main` = `4cbd45fc3a9d919420a78665f2caa14c0b6500a3`. PR #2119 (ED 70 `IN (C)` / ED 71 `OUT (C),0`) MERGED por squash; CPU-local snapshot schema v32. CI pós-merge run `51827676868` = SUCCESS no SHA exato; checks aplicáveis de change-impact, workspace, Release, targeted SMS, Linux A08-5, documentation hygiene, R3 e quality/unit = SUCCESS. Jobs condicionais SKIPPED não são PASS.
+> **Checkpoint de produção — 25/12/2026:** `main` = `c18807fbce82c4fde86e82487336a32683d79601`. PRs #2121–#2124 MERGED; CPU-local snapshot schema v35. CI pré-merge #2124 (run `51852068349`) e CI pós-merge (run `51852423163`) = SUCCESS nos SHAs exatos; R4 probes #2124 (run `51852068313`) = SUCCESS. `SKIPPED` nunca é PASS.
 >
-> **Cobertura Z80 em main:** BASE 252; CB 256; ED 78 (178 encodings undefined); DD/FD/DDCB/FDCB ainda não portados. ED70/71 são aliases não documentados sustentados por OBSERVATION da V1; não são FACT de silício e não habilitam I/O SMS de produção. A matriz executável TSV permanece fonte de verdade por encoding.
+> **Cobertura Z80 registrada na matriz:** BASE 252; CB 256; ED 78 (178 undefined); DD 176 implementados + 3 prefixos parciais + 77 faltantes; FD idem; DDCB/FDCB 0. DD/FD contabilizam 167 fallbacks BASE e 9 instruções IX/IY: ADD IX/IY,ss, INC/DEC IX/IY, JP (IX/IY), LD SP,IX/IY e LD IX/IY,nn. Os 176 não significam fechamento semântico ou cobertura integral de testes.
 >
-> **Próximo plano Z80 — port por subsistemas:** (1) DD/FD + IX/IY em executor parametrizado compartilhado; (2) prefixos repetidos/ignorados e exceções H/L; (3) DDCB/FDCB com executor compartilhado; (4) interrupções, HALT, EI delay, IFF1/IFF2, IM0/1/2 e acknowledge; (5) snapshot/replay, WAIT, determinismo e fechamento E7. Não criar PR por pequenos grupos de opcodes. Não iniciar E8/ZEXDOC/ZEXALL antes do fechamento de E7.
+> **Port em lotes coesos da V1:** próximo E3A2 (transferência absoluta, PUSH/POP e EX(SP) para IX/IY); depois E4A/E4B/E4C (displacement, ALU e INC/DEC indexados), half-registers e exceções H/L, DDCB/FDCB, interrupções e fechamento E7. Reutilizar V1 somente como oráculo de comportamento e testes; reimplementar na arquitetura V2/CHRONOS. Não abrir PRs por pequenos grupos de opcodes.
 >
-> **Etapa seguinte ao Z80:** port integral do YM2413/OPLL da V1 para Rust V2, sob CHRONOS como autoridade temporal única, após a fatia vertical SMS com PSG estar funcional. Preservar semântica e tabelas do chip; otimizar por aritmética inteira/fixed-point, tabelas pré-computadas validadas, zero alocação no caminho de amostras, determinismo e profiling real. O host de áudio apenas consome PCM; nunca avança o chip.
+> **Etapa seguinte ao Z80:** port do YM2413/OPLL para Rust V2 sob CHRONOS, após a fatia vertical SMS com PSG estar funcional. O host de áudio apenas consome PCM; nunca avança o chip.
 >
-> **Limites globais:** CHRONOS é autoridade temporal única; execução serial; GUI não emula nem controla ciclos. G0 PASS; G1 DEFERRED; G2 PARTIAL/OPEN; G3 IN PROGRESS; G4–G7 NOT RUN. Mapper, production I/O, IRQ, raster clock autônomo, PCM/FM integrado, boot completo e gameplay continuam não validados. Preservar `BlockUnresolved` e UNKNOWNs; ROM/BIOS nunca versionadas.
+> **Limites globais:** CHRONOS é autoridade temporal única; execução serial; GUI não emula nem controla ciclos. G0 PASS; G1 DEFERRED; G2 PARTIAL/OPEN; G3 IN PROGRESS; G4–G7 NOT RUN. Mapper, production I/O, IRQ integrada, raster clock autônomo, PCM/FM integrado, boot completo e gameplay continuam não validados. Preservar `BlockUnresolved` e UNKNOWNs; ROM/BIOS nunca versionadas.
 >
+> ---
+>
+
 > ---
 >
 > **PR #2051:** teste sintético de integração `SmsRuntime → CHRONOS → VDP raster dispatch → RGB8 → frame assembler`, cobrindo as 192 linhas ativas. Não altera código de produção, não define duração física de scanline, não cobre VBlank autônomo e não demonstra boot ou gameplay.
