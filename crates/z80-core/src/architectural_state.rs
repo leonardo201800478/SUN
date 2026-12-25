@@ -24,7 +24,7 @@
 /// Version 17 added prefix-aware resumable RETN stack-read snapshots.
 /// Version 16 added resumable LD SP,HL internal-T-state snapshots.
 /// Version 15 added prefix provenance to completed ED/CB boundaries.
-/// Versions 1 through 30 are rejected; no migration is defined.
+/// Versions 1 through 31 are rejected; no migration is defined.
 pub const Z80_SNAPSHOT_VERSION: u16 = 32;
 
 /// The three documented Z80 interrupt modes.
@@ -97,10 +97,10 @@ pub struct Z80ArchitecturalState {
     pub interrupt_lines: Z80InterruptLines,
     /// Optional WZ/MEMPTR latch. None means UNKNOWN, not zero.
     pub wz: Option<u16>,
-    /// Optional Q flag-update latch. RRD/RLD and ED block transfer/compare/I/O
+    /// Optional Q flag-update latch. RRD/RLD, ED block transfer/compare/I/O and ED 70
     /// instructions set it to the resulting F byte as a V1 observation. None means UNKNOWN, not zero.
     pub q: Option<u8>,
-    /// Optional previous-Q context. RRD/RLD and ED block transfer/compare/I/O
+    /// Optional previous-Q context. RRD/RLD, ED block transfer/compare/I/O and ED 70
     /// instructions copy the incoming Q value here at the ED-opcode admission boundary. None means UNKNOWN, not zero.
     pub q_previous: Option<u8>,
 }
