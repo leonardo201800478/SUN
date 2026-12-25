@@ -11202,7 +11202,8 @@ fn dd_fd_ld_ix_iy_immediate_reads_both_bytes_and_restores_every_boundary() {
             Z80ExecutionSnapshot::MemoryRead(state) => state.transaction_id,
             other => panic!("expected high immediate read, got {other:?}"),
         };
-        cpu.complete_memory_read_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_memory_read_tstate(Z80TStateInput::default())
+            .unwrap();
         let high_t1_snapshot = cpu.snapshot();
         assert_eq!(
             Z80::restore(high_t1_snapshot).unwrap().snapshot(),
