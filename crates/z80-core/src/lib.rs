@@ -6969,6 +6969,7 @@ impl Z80 {
             } if opcode == 0x44
                 || opcode == 0x4D
                 || ed_in_register(opcode).is_some()
+                || ed_absolute_pair_transfer(opcode).is_some()
                 || (opcode == 0x45
                     && snapshot.architectural_state.iff1 == snapshot.architectural_state.iff2)
                 || matches!(
