@@ -13,13 +13,14 @@ use std::{
     cell::RefCell,
     path::{Path, PathBuf},
     rc::Rc,
+    time::{Duration, Instant},
     sync::{
         Arc, Mutex,
         atomic::{AtomicU64, Ordering},
     },
 };
 
-use backend::BackendCapabilities;
+use backend::{BackendCapabilities, SmsDesktopWorker};
 use commands::CommandId;
 use firmware_manager::{
     available_firmware_names, firmware_id_for_name, firmware_name_for_id, firmware_path_for_id,
@@ -29,9 +30,9 @@ use input::KeyboardInput;
 use media::load_rom;
 use preferences::Preferences;
 use rfd::FileDialog;
-use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
 use sun_sms_firmware::{SmsFirmwareCatalog, SmsFirmwareScanEntry};
-use sun_sms_runtime::SmsRuntimeMedia;
+use sun_sms_runtime::{SmsRuntimeMedia, SpriteLimitMode};
 use video_presenter::WgpuFramePresenter;
 
 slint::include_modules!();
@@ -46,6 +47,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let firmware_entries = Arc::new(Mutex::new(Vec::<SmsFirmwareScanEntry>::new()));
     let firmware_scan_generation = Arc::new(AtomicU64::new(0));
     let video_presenter = Rc::new(RefCell::new(WgpuFramePresenter::default()));
+    let session_worker = Rc::new(RefCell::new(None::<SmsDesktopWorker>));
+    let gui_telemetry = Rc::new(RefCell::new(GuiTelemetry::default()));
     let backend = BackendCapabilities::unavailable();
 
     if wgpu30_active {
@@ -97,11 +100,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .into(),
     );
     window.set_input_status(keyboard.borrow().status_line().into());
+    window.set_telemetry_text("CHRONOS, frame e áudio aguardando sessão executável".into());
+    window.set_audio_status("PSG/WASAPI aguardando sessão".into());
 
     let weak_window = window.as_weak();
     let command_preferences = Rc::clone(&preferences);
     let command_media = Rc::clone(&loaded_media);
     let command_presenter = Rc::clone(&video_presenter);
+    let command_worker = Rc::clone(&session_worker);
     let command_firmware_entries = Arc::clone(&firmware_entries);
     let command_firmware_generation = Arc::clone(&firmware_scan_generation);
     window.on_command_requested(move |raw_command| {
@@ -120,13 +126,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .add_filter("ROM Sega Master System", &["sms", "bin"])
                     .pick_file()
                 {
+                    if let Some(worker) = command_worker.borrow_mut().take() { worker.stop(); }
+                    window.set_session_ready(false);
                     select_media(&window, &command_media, &path);
                 }
             }
             CommandId::OpenRecent(path) => {
+                if let Some(worker) = command_worker.borrow_mut().take() { worker.stop(); }
+                window.set_session_ready(false);
                 select_media(&window, &command_media, Path::new(&path));
             }
             CommandId::ClearMedia => {
+                if let Some(worker) = command_worker.borrow_mut().take() { worker.stop(); }
+                window.set_session_ready(false);
                 command_media.borrow_mut().take();
                 window.set_rom_path("".into());
                 window.set_has_media(false);
@@ -340,14 +352,85 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 window.window().set_fullscreen(fullscreen);
                 window.set_fullscreen(fullscreen);
             }
-            CommandId::Start
-            | CommandId::Pause
-            | CommandId::Stop
-            | CommandId::Reset
-            | CommandId::StepFrame => {
-                window.set_status_text(
-                    "Comando bloqueado: não existe sessão SMS executável conectada.".into(),
-                );
+            CommandId::Start => {
+                if let Some(worker) = command_worker.borrow().as_ref() {
+                    worker.resume();
+                    window.set_status_text("Retomada solicitada; CHRONOS continua da posição preservada.".into());
+                } else {
+                    let media = match command_media.borrow_mut().take() {
+                        Some(media) => Some(media),
+                        None => {
+                            let path = window.get_rom_path();
+                            if path.is_empty() {
+                                None
+                            } else {
+                                match load_rom(Path::new(path.as_str())) {
+                                    Ok(media) => Some(media),
+                                    Err(error) => {
+                                        window.set_status_text(format!("Não foi possível recarregar a ROM: {error}").into());
+                                        None
+                                    }
+                                }
+                            }
+                        }
+                    };
+                    if let Some(media) = media {
+                        let sprite_mode = if command_preferences.borrow().sprite_limit_enabled {
+                            SpriteLimitMode::HardwareLimit
+                        } else {
+                            SpriteLimitMode::UnlockedCompatibility
+                        };
+                        match SmsDesktopWorker::start(media, sprite_mode) {
+                            Ok(worker) => {
+                                *command_worker.borrow_mut() = Some(worker);
+                                window.set_session_ready(true);
+                                window.set_backend_status("Inicializando runtime SMS1 e saída WASAPI…".into());
+                                window.set_status_text("Sessão SMS1 iniciada no worker. Perfil software-modeled; identidade física permanece UNKNOWN.".into());
+                            }
+                            Err(error) => {
+                                window.set_session_ready(false);
+                                window.set_status_text(format!("Falha ao iniciar sessão SMS1: {error}").into());
+                            }
+                        }
+                    } else if window.get_rom_path().is_empty() {
+                        window.set_status_text("Selecione uma ROM SMS antes de iniciar.".into());
+                    }
+                }
+            }
+            CommandId::Pause => {
+                if let Some(worker) = command_worker.borrow().as_ref() {
+                    worker.pause();
+                    window.set_status_text("Pausa solicitada; o worker concluirá o avanço corrente sem bloquear a GUI.".into());
+                }
+            }
+            CommandId::Stop => {
+                if let Some(worker) = command_worker.borrow_mut().take() { worker.stop(); }
+                window.set_session_ready(false);
+                window.set_status_text("Parada solicitada. A ROM permanece selecionada e pode ser reiniciada.".into());
+            }
+            CommandId::Reset => {
+                if let Some(worker) = command_worker.borrow().as_ref() {
+                    worker.reset();
+                    window.set_status_text("Reset solicitado no worker; a mídia será recarregada fora da GUI.".into());
+                }
+            }
+            CommandId::StepFrame => {
+                if let Some(worker) = command_worker.borrow().as_ref() {
+                    worker.step_frame();
+                    window.set_status_text("Execução de um quadro solicitada.".into());
+                }
+            }
+            CommandId::SetAudioVolume(volume) => {
+                if let Some(worker) = command_worker.borrow().as_ref() {
+                    worker.set_master_volume(f32::from(volume) / 100.0);
+                    window.set_status_text(format!("Volume de saída do host ajustado para {volume}%.").into());
+                }
+            }
+            CommandId::SetAudioMuted(muted) => {
+                if let Some(worker) = command_worker.borrow().as_ref() {
+                    worker.set_muted(muted);
+                    window.set_status_text(if muted { "Saída de áudio silenciada no host; PSG e CHRONOS continuam." } else { "Saída de áudio reativada no host." }.into());
+                }
             }
         }
     });
@@ -378,8 +461,81 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     });
 
+    let poll_worker = Rc::clone(&session_worker);
+    let poll_presenter = Rc::clone(&video_presenter);
+    let poll_telemetry = Rc::clone(&gui_telemetry);
+    let weak_window = window.as_weak();
+    let ui_timer = Timer::default();
+    ui_timer.start(TimerMode::Repeated, Duration::from_millis(5), move || {
+        let Some(window) = weak_window.upgrade() else { return; };
+        let worker_borrow = poll_worker.borrow();
+        let Some(worker) = worker_borrow.as_ref() else { return; };
+
+        while let Ok(status) = worker.try_recv_status() {
+            if status.starts_with("Falha ao inicializar") || status.starts_with("Erro na sessão") {
+                window.set_session_ready(false);
+            }
+            window.set_backend_status(status.into());
+        }
+
+        let Ok(packet) = worker.try_recv_frame() else { return; };
+        let frame_index = packet.frame.frame_index();
+        let present_result = poll_presenter
+            .borrow_mut()
+            .present_sms_frame(&window, &packet.frame);
+        let mut telemetry = poll_telemetry.borrow_mut();
+        let mut fps = 0.0_f64;
+        if present_result.is_ok() {
+            telemetry.frames_presented = telemetry.frames_presented.saturating_add(1);
+            let now = Instant::now();
+            if let Some(previous) = telemetry.last_presented_at {
+                let interval = now.duration_since(previous).as_secs_f64();
+                if interval > 0.0 { fps = 1.0 / interval; }
+            }
+            telemetry.last_presented_at = Some(now);
+        } else {
+            telemetry.presenter_dropped = telemetry.presenter_dropped.saturating_add(1);
+            if let Err(error) = present_result {
+                window.set_status_text(format!("Frame {frame_index} descartado na apresentação: {error}").into());
+            }
+        }
+
+        let total_dropped = packet.dropped_frames.saturating_add(telemetry.presenter_dropped);
+        window.set_telemetry_text(format!(
+            "FPS {fps:.1} · frame {:.2} ms · gerados {} · apresentados {} · descartados {} · PSG {}/{} · PCM {}/{} · underruns {}",
+            packet.emulation_time.as_secs_f64() * 1000.0,
+            packet.produced_frames,
+            telemetry.frames_presented,
+            total_dropped,
+            packet.audio.psg_samples_captured,
+            packet.audio.psg_samples_consumed,
+            packet.audio.pcm_frames_delivered,
+            packet.audio.pcm_frames_produced,
+            packet.sink.underrun_frames,
+        ).into());
+        window.set_audio_status(format!(
+            "PSG → WASAPI · capturados {} · DSP {} · PCM entregues {} · descartadas {} · fila {} · underruns {}",
+            packet.audio.psg_samples_captured,
+            packet.audio.psg_samples_consumed,
+            packet.audio.pcm_frames_delivered,
+            packet.audio.pcm_frames_dropped,
+            packet.sink.queued_frames,
+            packet.sink.underrun_frames,
+        ).into());
+        if present_result.is_ok() {
+            window.set_status_text(format!("Frame {frame_index} publicado; áudio e vídeo avançaram no mesmo CHRONOS.").into());
+        }
+    });
+
     window.run()?;
     Ok(())
+}
+
+#[derive(Default)]
+struct GuiTelemetry {
+    frames_presented: u64,
+    presenter_dropped: u64,
+    last_presented_at: Option<Instant>,
 }
 
 /// Map the visible region label to its stable preference key.
