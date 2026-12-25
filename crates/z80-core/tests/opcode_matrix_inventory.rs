@@ -114,7 +114,7 @@ fn opcode_matrix_covers_all_seven_spaces_with_traceable_rows() {
     }
 
     assert_eq!(implemented.get("CB"), Some(&256));
-    assert_eq!(implemented.get("ED"), Some(&36));
+    assert_eq!(implemented.get("ED"), Some(&38));
     assert_eq!(implemented.get("DD").copied().unwrap_or(0), 0);
     assert_eq!(implemented.get("FD").copied().unwrap_or(0), 0);
     assert_eq!(implemented.get("DDCB").copied().unwrap_or(0), 0);
@@ -206,6 +206,22 @@ fn opcode_matrix_records_documented_and_observed_edge_cases() {
     assert_eq!(ld_load_sp[7], "6");
     assert_eq!(ld_load_sp[11], "implemented");
     assert_eq!(ld_load_sp[15], "PASS");
+
+    let ld_i_a = matrix_row("ED", "0x47");
+    assert_eq!(ld_i_a[2], "LD I,A");
+    assert_eq!(ld_i_a[6], "9");
+    assert_eq!(ld_i_a[7], "2");
+    assert_eq!(ld_i_a[8], "M1+RFSH;M1+RFSH;INTERNAL");
+    assert_eq!(ld_i_a[10], "FACT");
+    assert_eq!(ld_i_a[11], "implemented");
+    assert_eq!(ld_i_a[15], "PASS");
+
+    let ld_r_a = matrix_row("ED", "0x4F");
+    assert_eq!(ld_r_a[2], "LD R,A");
+    assert_eq!(ld_r_a[6], "9");
+    assert_eq!(ld_r_a[7], "2");
+    assert_eq!(ld_r_a[11], "implemented");
+    assert_eq!(ld_r_a[15], "PASS");
 
     let in_c = matrix_row("ED", "0x70");
     assert_eq!(in_c[2], "IN (C)");
