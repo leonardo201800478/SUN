@@ -5230,14 +5230,13 @@ impl Z80 {
             if input != Z80TStateInput::default() {
                 return Err(Z80Error::UnexpectedInput);
             }
-            let target_value = match state.target {
-                EdLoadSpecialRegisterTarget::I | EdLoadSpecialRegisterTarget::AccumulatorFromI => {
-                    self.registers.i
-                }
-                EdLoadSpecialRegisterTarget::R | EdLoadSpecialRegisterTarget::AccumulatorFromR => {
-                    self.registers.r
-                }
-            };
+            let target_value =
+                match state.target {
+                    EdLoadSpecialRegisterTarget::I
+                    | EdLoadSpecialRegisterTarget::AccumulatorFromI => self.registers.i,
+                    EdLoadSpecialRegisterTarget::R
+                    | EdLoadSpecialRegisterTarget::AccumulatorFromR => self.registers.r,
+                };
             if self.architectural_state.halted
                 || ed_load_special_register_target(state.opcode) != Some(state.target)
                 || state.phase != InternalTStatePhase::T5
