@@ -9592,6 +9592,16 @@ impl Z80 {
                 }
             }
             Z80ExecutionSnapshot::PrefixedInstructionBoundary {
+                prefix: M1Prefix::IndexIx | M1Prefix::IndexIy,
+                opcode: 0xE9,
+            } => Execution::PrefixedInstructionBoundary {
+                prefix: match snapshot.execution {
+                    Z80ExecutionSnapshot::PrefixedInstructionBoundary { prefix, .. } => prefix,
+                    _ => unreachable!("matched indexed instruction boundary"),
+                },
+                opcode: 0xE9,
+            },
+            Z80ExecutionSnapshot::PrefixedInstructionBoundary {
                 prefix: M1Prefix::Cb,
                 opcode,
             } if cb_rotate_shift_operation(opcode).is_some()
