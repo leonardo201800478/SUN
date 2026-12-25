@@ -302,24 +302,6 @@ fn pop_stack_pair_opcode(opcode: u8) -> Option<Z80StackRegisterPair> {
     }
 }
 
-fn read_register_pair(registers: &Z80Registers, pair: Z80RegisterPair) -> u16 {
-    match pair {
-        Z80RegisterPair::BC => registers.bc,
-        Z80RegisterPair::DE => registers.de,
-        Z80RegisterPair::HL => registers.hl,
-        Z80RegisterPair::SP => registers.sp,
-    }
-}
-
-fn write_register_pair(registers: &mut Z80Registers, pair: Z80RegisterPair, value: u16) {
-    match pair {
-        Z80RegisterPair::BC => registers.bc = value,
-        Z80RegisterPair::DE => registers.de = value,
-        Z80RegisterPair::HL => registers.hl = value,
-        Z80RegisterPair::SP => registers.sp = value,
-    }
-}
-
 fn read_absolute_register_pair(
     registers: &Z80Registers,
     architectural_state: &Z80ArchitecturalState,
