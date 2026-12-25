@@ -413,8 +413,8 @@ where
     }
 
     /// Convert and submit staged frame samples in bounded blocks after frame
-    /// completion. A failed DSP block remains pending and is retried exactly
-    /// once without advancing the runtime.
+    /// completion. A failed DSP block remains pending for a later retry without
+    /// advancing the runtime.
     fn finish_pending_frame_audio(&mut self) -> Result<(), SmsAudioSessionError> {
         if self.pending_samples > 0 {
             let completed = self.pending_samples;
@@ -816,7 +816,7 @@ mod tests {
     }
 
     #[test]
-    fn mid_frame_runtime_error_discards_staged_audio_and_never_returns_partial_frame() {
+    fn mid_frame_runtime_error_preserves_staged_samples_without_publishing_audio_or_frame() {
         let start_time = MachineTime::from_ticks(u128::MAX - (80 * 684 + 100));
         let mut session = make_frame_session(721, start_time, 15);
         let result = session.run_software_modeled_frame_with_audio(0, |_| {
