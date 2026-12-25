@@ -361,6 +361,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 window.set_fullscreen(fullscreen);
             }
             CommandId::Start => {
+                if window.get_selected_firmware_console().as_str() != "Master System I (SMS1)"
+                    || window.get_selected_firmware_region().as_str() != "Japão"
+                {
+                    window.set_status_text(
+                        "Início bloqueado: esta sessão admite somente o perfil SMS1 NTSC Japan.".into(),
+                    );
+                    return;
+                }
                 if !wgpu30_active {
                     window.set_status_text("Início bloqueado: o presenter de vídeo requer WGPU 30/Vulkan; OpenGL não possui adaptador SMS ativo.".into());
                     return;
