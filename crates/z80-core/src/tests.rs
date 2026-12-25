@@ -8884,7 +8884,6 @@ fn ed_neg_and_interrupt_mode_alias_replay_is_partition_invariant() {
     }
 }
 
-
 fn run_ed_nibble_rotate(
     opcode_byte: u8,
     accumulator: u8,
@@ -8938,10 +8937,7 @@ fn run_ed_nibble_rotate(
                 phase,
             }
         );
-        assert_eq!(
-            super::ed_nibble_rotate_phase(remaining),
-            Some(phase)
-        );
+        assert_eq!(super::ed_nibble_rotate_phase(remaining), Some(phase));
         cpu.complete_internal_tstate(Z80TStateInput::default())
             .unwrap();
         elapsed_tstates += 1;
@@ -9076,10 +9072,14 @@ fn ed_rrd_rld_internal_and_write_snapshots_reject_mutated_results() {
     };
     internal.result_memory ^= 1;
     invalid_internal.execution = Z80ExecutionSnapshot::EdNibbleRotate(internal);
-    assert_eq!(Z80::restore(invalid_internal), Err(Z80Error::InvalidSnapshot));
+    assert_eq!(
+        Z80::restore(invalid_internal),
+        Err(Z80Error::InvalidSnapshot)
+    );
 
     for _ in 0..4 {
-        cpu.complete_internal_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_internal_tstate(Z80TStateInput::default())
+            .unwrap();
     }
     let valid_write = cpu.snapshot();
     assert_eq!(Z80::restore(valid_write).unwrap().snapshot(), valid_write);
