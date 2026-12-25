@@ -5176,6 +5176,37 @@ impl Z80 {
     /// Complete one CPU-local internal T-state. No bus token, WAIT sample, or
     /// device transaction is accepted for this obligation.
     pub fn complete_internal_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
+        if let Execution::EdLoadSpecialRegister(state) = self.execution {
+            if input != Z80TStateInput::default() {
+                return Err(Z80Error::UnexpectedInput);
+            }
+            let target_value = match state.target {
+                EdLoadSpecialRegisterTarget::I => self.registers.i,
+                EdLoadSpecialRegisterTarget::R => self.registers.r,
+            };
+            if self.architectural_state.halted
+                || ed_load_special_register_target(state.opcode) != Some(state.target)
+                || state.phase != InternalTStatePhase::T5
+                || self.registers.pc != state.instruction_address.wrapping_add(2)
+                || self.registers.a != state.source_a
+                || target_value != state.original_target_value
+                || self.architectural_state.f != state.previous_flags
+                || self.registers.r != state.refresh_after_m1
+                || state.transaction_id.checked_add(1) != Some(self.next_transaction_id)
+            {
+                return Err(Z80Error::InvalidSnapshot);
+            }
+            match state.target {
+                EdLoadSpecialRegisterTarget::I => self.registers.i = state.source_a,
+                EdLoadSpecialRegisterTarget::R => self.registers.r = state.source_a,
+            }
+            self.execution = Execution::PrefixedInstructionBoundary {
+                prefix: M1Prefix::Ed,
+                opcode: state.opcode,
+            };
+            return Ok(());
+        }
+
         if let Execution::ExSpHl(mut state) = self.execution {
             if input != Z80TStateInput::default() {
                 return Err(Z80Error::UnexpectedInput);
