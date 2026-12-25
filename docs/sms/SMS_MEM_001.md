@@ -85,3 +85,17 @@ This clarification preserves the original SMS-MEM-001 acceptance record and dist
 - **UNKNOWN/BLOCKED:** physical mapper provenance, per-chip bank widths, FFFC SRAM/ROM-write semantics, mapper-specific commit receipt, exactly-once/replay in the integrated machine, and snapshot/reversibility are not accepted.
 
 Therefore the phrase “mapper-register commits” in the original implementation inventory refers to the component fixture only. It does not supersede the fail-closed machine boundary. See [SMS-MEM-002 admission matrix](SMS_MEM_002_ADMISSION_MATRIX_20261222.md).
+
+---
+
+## Addendum — bounded software-model port 3E RAM control (2026-12-25)
+
+This addendum records a narrow extension for the explicitly selected `SMS1_NTSC_JAPAN` software-compatibility profile; it does not revise the historical hardware identity or physical-timing claims above:
+
+- **OBSERVATION / software-compatibility contract:** low-byte port `$3E` admits only a change to active-low system-RAM enable bit 4. Upper-byte ignore is an explicit software decode choice.
+- The new value must preserve every other control bit relative to the current `MemoryControl`; slot selection, I/O gating, reset behavior and other port effects remain outside the admitted operation.
+- The `SmsMachine` applies the `SmsMemory` update at its completed I/O-write software boundary under one commit receipt/effect ID. This is not a physical `/WR` edge or sub-T-state timing claim.
+- Writes that change any other control bit, unrelated ports, other profiles and unsupported operations remain `BlockUnresolved`; blocked operations do not advance CHRONOS.
+- **UNKNOWN:** physical decode, electrical bus behavior and port-cycle timing remain unresolved. The software profile does not establish console silicon identity.
+
+The exact authorization record and evidence digest are maintained in [the SMS1 software-compatibility contract](../compatibility/SMS1_NTSC_JAPAN_MAPPER_VDP_IO_ADMISSION_20261224.md).

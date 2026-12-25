@@ -1,10 +1,10 @@
 # SMS-MEM-002 — Sega mapper write admission matrix
 
-**Status:** OWNER SCOPE ACCEPTED; PR2 implementation and validation in progress.
+**Status:** OWNER SCOPE ACCEPTED; PR #2112 implements the bounded port `$3E` RAM-control extension; normative reconciliation and exact-SHA validation are in progress. PR #2111 (Z80 ED aliases) has been squash-merged independently.
 **Historical baseline:** `main` `f0301eb7cb138b1c34c94b5037c1d7b541577e0a`.
 **Current integration base:** post-PR1 `main` `24d40abccb5472dfc7f22bcf2afba5e3baf97f46`.
-**Scope:** Sega mapper register writes `FFFC–FFFF`, canonical VDP I/O, ROM bank selection, SRAM/RAM mapping, provenance, commit effects and replay.
-**Disposition:** the exact software compatibility slice is implemented on PR #2087 but remains unmerged until all exact-SHA gates pass. Physical identity and out-of-scope operations remain fail-closed. No ROM/BIOS is included.
+**Scope:** Sega mapper register writes `FFFC–FFFF`, canonical VDP I/O, bounded system-RAM enable control on low-byte port `$3E`, ROM bank selection, SRAM/RAM mapping, provenance, commit effects and replay.
+**Disposition:** the mapper/VDP software-compatibility slice and bounded port `$3E` bit-4 operation are owner-authorized for `SMS1_NTSC_JAPAN`. PR #2112 carries the port `$3E` implementation and this matrix reconciliation; it remains open and unmerged pending exact-SHA validation. Physical identity and all operations outside the admitted software slice remain fail-closed. No ROM/BIOS is included.
 
 > This document distinguishes a component model from an integrated machine capability. The fact that `SmsMemory` can apply a mapper write does not authorize `SmsMachine` to advance a Z80 write to that address.
 
@@ -14,9 +14,9 @@
 2. **FACT — integrated machine at the historical baseline:** `SmsMachine::step_tstate_internal` admitted enabled system-RAM writes only in `C000–FFFB`; mapper-register writes `FFFC–FFFF` were blocked before the next grant/time advance. PR #2087 implements the owner-authorized exceptions in §6.
 3. **FACT — model identity limitation:** `SegaMapperRevision::{Standard, BankShift512K}` is a caller-selected software-model enum. It is not a physical chip part number, mapper provenance record, or proof of a cartridge's installed silicon.
 4. **OBSERVATION — public technical sources:** Sega mapper revisions differ in bank width and optional RAM/ROM-write features. The SMS Power chip inventory is explicitly work-in-progress; forum experiments contain unresolved bit interpretations.
-5. **UNKNOWN/BLOCKED:** physical cartridge mapper identity/provenance, per-chip bank masks, FFFC control semantics outside the admitted zero value, SRAM, ROM write-protect, snapshot/replay/reversibility, and all mapper operations outside §6.
+5. **UNKNOWN/BLOCKED:** physical cartridge mapper identity/provenance, per-chip bank masks, FFFC control semantics outside the admitted zero value, SRAM, ROM write-protect, physical port `$3E` decode/electrical behavior/timing, snapshot/replay/reversibility, and all operations outside §6.
 
-**Immediate decision:** Option C and the exact software slice in §6/§9 are owner-authorized. PR #2087 implements that slice; until it merges, `main` retains the pre-PR2 fail-closed behavior. Every operation outside the exact contract remains `BlockUnresolved`.
+**Immediate decision:** Option C and the exact mapper/VDP software slice in §6/§9 are owner-authorized and already integrated; PR #2112 extends that profile with only the bounded port `$3E` bit-4 RAM-enable operation. Until PR #2112 merges, `main` retains the pre-extension behavior for port `$3E`. Every operation outside the exact contract remains `BlockUnresolved`.
 
 ## 2. FACT — current code boundary
 
@@ -173,6 +173,15 @@ The admitted VDP I/O slice is:
 - `$BF` status reads remain blocked because the semantic known-bit mask is not an electrical bus-drive mask and lower bus behavior is UNKNOWN;
 - read/write effects are staged/committed at the existing inferred software I/O boundaries, with one effect receipt per operation.
 
+The admitted system-RAM control slice is:
+
+- exact low-byte port `$3E` under the explicitly selected `SMS1_NTSC_JAPAN` software-compatibility profile; upper-byte ignore is a software decode choice, not a physical decode claim;
+- only bit 4 may differ from the current `MemoryControl` value; all other bits must remain unchanged;
+- bit 4 set disables system RAM and bit 4 clear enables system RAM (active-low software behavior);
+- the state change is committed at `IoWriteOperationCompletion` with one bus receipt/effect ID;
+- writes changing any other bit, other ports, other profiles, and all other port `$3E` effects remain `BlockUnresolved` before CHRONOS advances;
+- this is an `OBSERVATION`/software-compatibility contract, not evidence of physical I/O decode, electrical behavior, `/WR` edge, sub-T-state timing, or console identity.
+
 The normative operation list, evidence digest, identity boundary and required tests are in `docs/compatibility/SMS1_NTSC_JAPAN_MAPPER_VDP_IO_ADMISSION_20261224.md`.
 
 ## 7. Negative requirements outside the admitted slice
@@ -183,6 +192,7 @@ The owner authorization does not admit any behavior beyond the exact software-mo
 - do not infer mapper kind/revision from ROM length, header, title, region or file extension;
 - do not treat the console's `SmsHardwareProfileIdentity` as cartridge mapper identity;
 - do not enable nonzero FFFC control bits, SRAM, SRAM bank selection, external-RAM mapping, ROM write-protect or `BankShift512K` by approximation;
+- do not admit port `$3E` bits other than the exact bit-4 transition relative to current `MemoryControl`, nor infer physical decode/electrical behavior or other port effects;
 - do not promote `MemoryWriteWrDeassert` to a physical edge;
 - do not claim snapshot/replay or reversibility for mapper effects in this slice;
 - do not admit VDP mirror port families or status-port electrical bus drive;
@@ -226,8 +236,11 @@ The owner decision of 2026-12-24, recorded in ADR-0012, accepts Option C and aut
 | Replay/snapshot | Keep mapper effect non-replayable until versioned machine snapshot includes mapper state/provenance | No snapshot/replay guarantee |
 | Reversibility | Retain UNKNOWN | No rollback claim |
 | SRAM/ROM write | Defer | OUT OF SCOPE |
+| System-RAM control port `$3E` | Admit only bit-4 change relative to current `MemoryControl` for `SMS1_NTSC_JAPAN`; set disables RAM, clear enables RAM; one receipt at `IoWriteOperationCompletion` | OBSERVATION/software compatibility only; physical decode, electrical behavior, other bits/effects and physical timing remain UNKNOWN/BLOCKED |
 
 The PR2 VDP I/O admission is likewise software-modeled: canonical low-byte `$BE/$BF` only; `$BE` data read/write and `$BF` control write are admitted within the contract; `$BF` status read and mirrored ports remain blocked.
+
+The PR #2112 system-RAM control extension is also software-modeled and limited to low-byte port `$3E`, bit 4 only, relative to current `MemoryControl`. Set disables system RAM; clear enables it. Other control-bit changes and all other port effects remain blocked. The operation commits once at `IoWriteOperationCompletion`; physical decode and cycle timing remain UNKNOWN.
 
 The earlier “NOT ACCEPTED” candidate and “no implementation is authorized” statements in this document are superseded only for the exact scope above by ADR-0012 and the owner-authorized software compatibility record. All negative requirements outside that scope remain active.
 

@@ -12,6 +12,7 @@ This crate provides the first SMS1 memory/cartridge implementation slice.
 - Explicit initial mapper control and bank registers; no universal reset state is assumed.
 - 8 KiB system RAM mirrored through C000-FFFF, with initial contents supplied explicitly by the caller.
 - Active-low cartridge and RAM enable state from I/O port 3E.
+- Integrated SMS1 software-profile I/O changes only the system-RAM enable bit through port 3E; other control-bit changes remain blocked.
 - Mapper register writes at FFFC-FFFF and their system-RAM mirror.
 - Unmapped reads remain explicit; no open-bus byte is invented.
 - Z80/CHRONOS integration tests exercise opcode fetch, operand read and WR-deassertion commit through the real `Z80ChronosBridge` + `Z80BusAdapter` + memory crate APIs.
@@ -19,11 +20,11 @@ This crate provides the first SMS1 memory/cartridge implementation slice.
 
 ## Mapper write admission boundary
 
-The `SmsMemory` component has a unit-level Sega mapper model for writes to `FFFC–FFFF` and the corresponding internal-RAM mirror. **This does not mean mapper writes are admitted by the integrated `SmsMachine`.** The machine preflights the enabled system-RAM window `C000–FFFB`; writes to `FFFC–FFFF` remain `BlockUnresolved` before a grant.
+The `SmsMemory` component has a unit-level Sega mapper model for writes to `FFFC–FFFF` and the corresponding internal-RAM mirror. The integrated `SmsMachine` admits only the owner-approved `SMS1_NTSC_JAPAN` software-model slice: explicit `Standard` mapper, selected cartridge slot, `FFFC=0`, and `FFFD–FFFF` bank-latch writes. These effects use the authorized memory-write receipt path; other mapper controls/revisions and SRAM/external-RAM behaviors remain blocked.
 
-The bridge integration test `z80_commits_mapper_register_write_at_wr_deassertion` is a component fixture using the bridge/adapter and `SmsMemory` APIs. It is not the `SmsMachine` production path and does not authorize mapper writes in the machine.
+The bridge integration test `z80_commits_mapper_register_write_at_wr_deassertion` is a component fixture using the bridge/adapter and `SmsMemory` APIs. It is distinct from the integrated `SmsMachine` mapper authorization tests. The port 3E I/O path is also software-profile-only and admits changes to bit 4 only, committed once at the completed I/O-write boundary; high-byte ignore is a compatibility choice, not a physical decode claim.
 
-`SegaMapperRevision::{Standard, BankShift512K}` is an explicit software-model selection, not physical cartridge-chip provenance. ROM size, ROM hash, header or game title do not prove the installed mapper revision. SRAM, the FFFC external-RAM mapping bits, ROM write-protect, mapper effect receipts and mapper snapshot/replay remain outside the admitted machine slice.
+`SegaMapperRevision::{Standard, BankShift512K}` is an explicit software-model selection, not physical cartridge-chip provenance. ROM size, ROM hash, header or game title do not prove the installed mapper revision. SRAM, FFFC external-RAM mapping bits, ROM write-protect, and mapper snapshot/replay remain outside the admitted machine slice.
 
 See [SMS-MEM-002 admission matrix](../../docs/sms/SMS_MEM_002_ADMISSION_MATRIX_20261222.md).
 
@@ -33,8 +34,8 @@ See [SMS-MEM-002 admission matrix](../../docs/sms/SMS_MEM_002_ADMISSION_MATRIX_2
 - BIOS, card and expansion slot arbitration.
 - Codemasters, Korean, Janggun and other non-Sega mappers.
 - SMS2-specific behavior and Game Gear.
-- Z80 I/O-cycle integration for port 3E.
-- VDP, PSG, IRQ, full-machine scheduling and composite snapshots.
+- Port 3E control effects beyond system-RAM enable bit 4, and physical I/O decode/timing.
+- Full VDP/PSG semantics, IRQ, full-machine scheduling and composite snapshots.
 - Physical power-on mapper register values.
 
 The initial memory-control port value, Sega mapper control/bank registers and system RAM contents are supplied explicitly by the caller. Zero-filled RAM is a deterministic fixture policy, not a hardware reset fact. This avoids silently promoting revision-dependent reset behavior to a universal hardware fact.

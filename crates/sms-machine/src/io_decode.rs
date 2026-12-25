@@ -1,9 +1,9 @@
 //! Narrow, side-effect-free decoders for the accepted SMS1 PSG fixture and the
-//! owner-authorized software-modeled canonical VDP ports.
+//! owner-authorized software-modeled VDP and system-RAM-control ports.
 //!
 //! This is not a general SMS I/O map and does not grant bus authorization.
 //! It recognizes only the complete 16-bit port addresses and data bytes covered
-//! by the software-visible N02 compatibility fixture.
+//! by the N02 fixture plus the canonical low-byte software I/O operations.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum N02PsgWrite {
@@ -44,6 +44,7 @@ pub(crate) enum SmsIoWriteTarget {
     Psg(N02PsgWrite),
     VdpData,
     VdpControl,
+    MemoryControlSystemRamEnable,
 }
 
 impl SmsIoWriteTarget {
@@ -52,17 +53,22 @@ impl SmsIoWriteTarget {
             Self::Psg(operation) => operation.operation_id(),
             Self::VdpData => "sms1.vdp.data-write",
             Self::VdpControl => "sms1.vdp.control-write",
+            Self::MemoryControlSystemRamEnable => "sms1.memory-control.system-ram-enable",
         }
     }
 
     pub(crate) const fn is_software_compatibility(self) -> bool {
-        matches!(self, Self::VdpData | Self::VdpControl)
+        matches!(
+            self,
+            Self::VdpData | Self::VdpControl | Self::MemoryControlSystemRamEnable
+        )
     }
 }
 
 /// Decode the exact admitted operation class without authorizing it.
-/// PSG retains its existing exact 16-bit N02 fixture. VDP ports use the
-/// canonical low byte only; high-byte ignore is a software compatibility choice.
+/// PSG retains its existing exact 16-bit N02 fixture. VDP and RAM-control
+/// ports use the canonical low byte only; high-byte ignore is a software
+/// compatibility choice.
 pub(crate) const fn decode_sms_io_write(port: u16, data: u8) -> Option<SmsIoWriteTarget> {
     if let Some(psg) = decode_n02_psg_write(port, data) {
         return Some(SmsIoWriteTarget::Psg(psg));
@@ -70,6 +76,7 @@ pub(crate) const fn decode_sms_io_write(port: u16, data: u8) -> Option<SmsIoWrit
     match port as u8 {
         0xBE => Some(SmsIoWriteTarget::VdpData),
         0xBF => Some(SmsIoWriteTarget::VdpControl),
+        0x3E => Some(SmsIoWriteTarget::MemoryControlSystemRamEnable),
         _ => None,
     }
 }
@@ -158,7 +165,16 @@ mod tests {
             decode_sms_io_write(0xFFBF, 0x40),
             Some(SmsIoWriteTarget::VdpControl)
         );
+        assert_eq!(
+            decode_sms_io_write(0xA13E, 0xBB),
+            Some(SmsIoWriteTarget::MemoryControlSystemRamEnable)
+        );
+        assert_eq!(
+            SmsIoWriteTarget::MemoryControlSystemRamEnable.operation_id(),
+            "sms1.memory-control.system-ram-enable"
+        );
         assert_eq!(decode_sms_io_write(0x1280, 0xA5), None);
+        assert_eq!(decode_sms_io_write(0xA13F, 0xBB), None);
         assert_eq!(decode_sms_io_write(0x127E, 0x9F), None);
         assert_eq!(decode_sms_io_read(0xAABE), Some(SmsIoReadTarget::VdpData));
         assert_eq!(decode_sms_io_read(0x00BF), Some(SmsIoReadTarget::VdpStatus));
