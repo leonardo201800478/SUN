@@ -1,8 +1,8 @@
-# SMS1 NTSC Japan — software-modeled mapper and VDP I/O admission
+# SMS1 NTSC Japan — software-modeled mapper, VDP I/O, and RAM-control admission
 
-Status: owner-authorized software-compatibility contract for SUN V2 PR 2.
+Status: owner-authorized software-compatibility contract for SUN V2 PR 2 and the bounded RAM-control extension.
 Profile: `sms1-ntsc-japan` revision 1, contract revision 1.
-Scope: Sega mapper writes at `FFFC-FFFF` and VDP I/O at low-byte ports `$BE/$BF`.
+Scope: Sega mapper writes at `FFFC-FFFF`, VDP I/O at low-byte ports `$BE/$BF`, and the system-RAM enable bit on low-byte port `$3E`.
 Classification: software-modeled compatibility / `OBSERVATION`; not a physical silicon admission.
 
 ## Identity boundary
@@ -28,10 +28,19 @@ The software compatibility decoder admits only the canonical low-byte ports `$BE
 - `$BE` read: perform a full-byte, stateful data-port sample at the inferred I/O-read T3 boundary using the bridge's staged-read transaction, so VDP state changes exactly once with the sampled byte.
 - `$BF` read: remains `BlockUnresolved`. The status port exposes only a semantic known-bit mask; that mask is not an electrical bus-drive mask, and the lower data-bus behavior is not admitted.
 
-These are software operation contracts. No physical I/O ASIC decode, exact electrical drive, `/RD` or `/WR` edge, sub-T-state timing, or mirrored-port behavior is claimed.
+## System-RAM control port admission
+
+This software-modeled operation admits only the active-low system-RAM enable bit on low-byte port `$3E`:
+
+- The low byte must equal `$3E`; the upper byte is ignored as an explicit software decode choice, not a physical decode claim.
+- Relative to the currently selected `MemoryControl` value, the written byte may change bit 4 only. All other bits, including slot-selection and otherwise unresolved bits, must remain unchanged.
+- Bit 4 set disables system RAM; bit 4 clear enables system RAM. The existing `SmsMemory` state is updated at the completed I/O-write software boundary with one commit receipt/effect ID.
+- Writes that alter any other control bit remain `BlockUnresolved` before CHRONOS advances. Expansion/card/BIOS/cartridge selection, I/O gating, reset behavior, and any other effects of port `$3E` are not admitted by this slice.
+
+The bit-4 behavior is used as an `OBSERVATION` software-compatibility contract for `SMS1_NTSC_JAPAN`; it is not a claim about physical port decode, `/WR` edge, sub-T-state timing, or an identified console unit.
 
 ## Failure and evidence policy
 
 All operations outside the exact cases above remain fail-closed. The nine-field physical identity contract and its hardware-backed authorization registry are unchanged. This record is the owner-approved software compatibility evidence for the exact software-modeled operations only.
 
-Required discriminating tests cover selected versus unselected mapper slots, Standard versus unsupported mapper revisions, `FFFC` zero versus nonzero values, all three bank latches, RAM-mirror co-effect, one-receipt/one-effect commit, VDP `$BE/$BF` writes, staged `$BE` read, unsupported VDP register writes, blocked `$BF` status reads, unrelated ports, owner/generation mismatch, no CHRONOS advance on blocked operations, and deterministic repeated execution.
+Required discriminating tests cover selected versus unselected mapper slots, Standard versus unsupported mapper revisions, `FFFC` zero versus nonzero values, all three bank latches, RAM-mirror co-effect, one-receipt/one-effect mapper commit, VDP `$BE/$BF` writes, staged `$BE` read, unsupported VDP register writes, blocked `$BF` status reads, port `$3E` RAM enable/disable, rejection of non-bit-4 changes, unrelated ports, owner/generation mismatch, no CHRONOS advance on blocked operations, and deterministic repeated execution.
