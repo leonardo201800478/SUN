@@ -5704,9 +5704,25 @@ impl Z80 {
                     }
                     _ => false,
                 };
-                if state.transaction_id.checked_add(1) != Some(snapshot.next_transaction_id)
-                    || !purpose_valid
-                {
+                let transaction_sequence_valid = match state.purpose {
+                    MemoryReadPurpose::CbMemory {
+                        write_transaction_id,
+                        ..
+                    }
+                    | MemoryReadPurpose::CbMemoryPending {
+                        write_transaction_id,
+                        ..
+                    } => {
+                        state.transaction_id.checked_add(1) == Some(write_transaction_id)
+                            && state.transaction_id.checked_add(2)
+                                == Some(snapshot.next_transaction_id)
+                    }
+                    _ => {
+                        state.transaction_id.checked_add(1)
+                            == Some(snapshot.next_transaction_id)
+                    }
+                };
+                if !transaction_sequence_valid || !purpose_valid {
                     return Err(Z80Error::InvalidSnapshot);
                 }
                 Execution::MemoryRead(MemoryReadState {
