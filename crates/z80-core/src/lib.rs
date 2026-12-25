@@ -5897,6 +5897,7 @@ impl Z80 {
                     || opcode == 0x2A
                     || opcode == 0x3A
                     || opcode == 0xC3
+                    || opcode == 0xE3
                     || opcode == 0xE9
                     || (opcode & 0xC7) == 0xC2
                     || opcode == 0x32
