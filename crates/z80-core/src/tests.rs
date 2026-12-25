@@ -7882,7 +7882,10 @@ fn ed_in_r_c_snapshot_rejects_mismatched_port_register_and_flags() {
 
 fn maybe_restore_ed_pair_cpu(cpu: &mut Z80, restore_each_tstate: bool) {
     if restore_each_tstate {
-        *cpu = Z80::restore(cpu.snapshot()).unwrap();
+        let snapshot = cpu.snapshot();
+        *cpu = Z80::restore(snapshot).unwrap_or_else(|error| {
+            panic!("ED pair snapshot restore failed: {error:?}; snapshot: {snapshot:#?}")
+        });
     }
 }
 
@@ -9103,4 +9106,329 @@ fn ed_rrd_rld_internal_and_write_snapshots_reject_mutated_results() {
     let mut invalid_write = valid_write;
     invalid_write.execution = Z80ExecutionSnapshot::MemoryWrite(write);
     assert_eq!(Z80::restore(invalid_write), Err(Z80Error::InvalidSnapshot));
+}
+
+#[derive(Debug, Clone, Copy)]
+struct EdBlockTransferTestCase {
+    opcode_byte: u8,
+    hl: u16,
+    de: u16,
+    bc: u16,
+    accumulator: u8,
+    flags: u8,
+    previous_wz: Option<u16>,
+    previous_q: Option<u8>,
+    value: u8,
+}
+
+fn run_ed_block_transfer(
+    case: EdBlockTransferTestCase,
+    waits: [u8; 2],
+    restore_each_tstate: bool,
+) -> (Z80, u32) {
+    let EdBlockTransferTestCase {
+        opcode_byte,
+        hl,
+        de,
+        bc,
+        accumulator,
+        flags,
+        previous_wz,
+        previous_q,
+        value,
+    } = case;
+    let registers = Z80Registers {
+        pc: 0x4000,
+        r: 0xFE,
+        a: accumulator,
+        hl,
+        de,
+        bc,
+        ..Z80Registers::default()
+    };
+    let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+    architectural_state.f = flags;
+    architectural_state.wz = previous_wz;
+    architectural_state.q = previous_q;
+    architectural_state.q_previous = Some(0xA5);
+    let mut cpu = Z80::new_with_architectural_state(registers, architectural_state);
+
+    let second_m1_id = complete_ed_pair_prefix(&mut cpu, opcode_byte, restore_each_tstate);
+    assert_eq!(cpu.architectural_state().q, Some(0));
+    assert_eq!(cpu.architectural_state().q_previous, previous_q);
+    let (next_hl, next_de, next_bc, result_flags, repeat, result_wz) =
+        super::ed_block_transfer_result(super::EdBlockTransferOperands {
+            opcode: opcode_byte,
+            instruction_address: 0x4000,
+            original_hl: hl,
+            original_de: de,
+            original_bc: bc,
+            accumulator,
+            value,
+            previous_flags: flags,
+            previous_wz,
+        })
+        .unwrap();
+
+    let mut elapsed_tstates = 8_u32;
+    elapsed_tstates += complete_ed_pair_memory_read(
+        &mut cpu,
+        second_m1_id + 1,
+        hl,
+        value,
+        waits[0],
+        restore_each_tstate,
+    );
+    assert_eq!(cpu.registers().hl, hl);
+    assert_eq!(cpu.registers().de, de);
+    assert_eq!(cpu.registers().bc, bc);
+    assert_eq!(cpu.architectural_state().f, flags);
+    assert_eq!(cpu.architectural_state().q, Some(0));
+
+    elapsed_tstates += complete_ed_pair_memory_write(
+        &mut cpu,
+        second_m1_id + 2,
+        de,
+        value,
+        waits[1],
+        restore_each_tstate,
+    );
+    assert_eq!(cpu.registers().hl, hl);
+    assert_eq!(cpu.registers().de, de);
+    assert_eq!(cpu.registers().bc, bc);
+    assert_eq!(cpu.architectural_state().f, flags);
+    assert_eq!(cpu.architectural_state().q, Some(0));
+
+    for (remaining, phase) in [(2, InternalTStatePhase::T15), (1, InternalTStatePhase::T16)] {
+        assert_eq!(
+            cpu.next_action().unwrap(),
+            Z80Action::InternalTState {
+                opcode: opcode_byte,
+                phase,
+            }
+        );
+        assert_eq!(
+            super::ed_block_transfer_phase(
+                super::EdBlockTransferInternalStage::WriteTail,
+                remaining,
+            ),
+            Some(phase)
+        );
+        cpu.complete_internal_tstate(Z80TStateInput::default())
+            .unwrap();
+        elapsed_tstates += 1;
+        maybe_restore_ed_pair_cpu(&mut cpu, restore_each_tstate);
+        if remaining == 2 {
+            assert_eq!(cpu.registers().hl, hl);
+            assert_eq!(cpu.registers().de, de);
+            assert_eq!(cpu.registers().bc, bc);
+            assert_eq!(cpu.architectural_state().f, flags);
+            assert_eq!(cpu.architectural_state().q, Some(0));
+        }
+    }
+
+    assert_eq!(cpu.registers().hl, next_hl);
+    assert_eq!(cpu.registers().de, next_de);
+    assert_eq!(cpu.registers().bc, next_bc);
+    assert_eq!(cpu.architectural_state().f, result_flags);
+    assert_eq!(cpu.architectural_state().q, Some(result_flags));
+    assert_eq!(cpu.architectural_state().q_previous, previous_q);
+    assert_eq!(cpu.architectural_state().wz, result_wz);
+    assert_eq!(cpu.registers().pc, if repeat { 0x4000 } else { 0x4002 });
+
+    if repeat {
+        for (remaining, phase) in [
+            (5, InternalTStatePhase::T17),
+            (4, InternalTStatePhase::T18),
+            (3, InternalTStatePhase::T19),
+            (2, InternalTStatePhase::T20),
+            (1, InternalTStatePhase::T21),
+        ] {
+            assert_eq!(
+                cpu.next_action().unwrap(),
+                Z80Action::InternalTState {
+                    opcode: opcode_byte,
+                    phase,
+                }
+            );
+            assert_eq!(
+                super::ed_block_transfer_phase(
+                    super::EdBlockTransferInternalStage::RepeatInternal,
+                    remaining,
+                ),
+                Some(phase)
+            );
+            cpu.complete_internal_tstate(Z80TStateInput::default())
+                .unwrap();
+            elapsed_tstates += 1;
+            maybe_restore_ed_pair_cpu(&mut cpu, restore_each_tstate);
+        }
+    }
+
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InstructionBoundary {
+            opcode: opcode_byte
+        }
+    );
+    assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
+    let snapshot = cpu.snapshot();
+    assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
+    (cpu, elapsed_tstates)
+}
+
+#[test]
+fn ed_block_transfer_all_four_forms_match_v1_semantics_and_timing() {
+    let cases = [
+        // LDI/LDD always execute one transfer, including BC wrap from zero.
+        // Expected F values are independent ZiLOG/V1-derived fixtures.
+        (
+            0xA0_u8, 0xFFFF_u16, 0x0000_u16, 0x0000_u16, 0x12_u8, 0xD5_u8, false, 0xCD_u8,
+        ),
+        (0xA8, 0x0000, 0xFFFF, 0x0001, 0xE7, 0xA3, false, 0xA9),
+        // LDIR/LDDR repeat only while the decremented BC remains non-zero.
+        (0xB0, 0xFFFF, 0xFFFF, 0x0002, 0x7F, 0xC1, true, 0xC5),
+        (0xB8, 0x0000, 0x0000, 0x0000, 0x80, 0x5A, true, 0x44),
+        (0xB0, 0x1234, 0xABCD, 0x0001, 0xFF, 0xD7, false, 0xE1),
+        (0xB8, 0x8000, 0x0000, 0x0001, 0x01, 0x42, false, 0x48),
+    ];
+
+    for (opcode_byte, hl, de, bc, accumulator, flags, repeat_expected, expected_flags) in cases {
+        let (cpu, elapsed) = run_ed_block_transfer(
+            EdBlockTransferTestCase {
+                opcode_byte,
+                hl,
+                de,
+                bc,
+                accumulator,
+                flags,
+                previous_wz: Some(0xBEEF),
+                previous_q: Some(0x12),
+                value: 0xA7,
+            },
+            [0, 0],
+            true,
+        );
+        assert_eq!(elapsed, if repeat_expected { 21 } else { 16 });
+        assert_eq!(cpu.architectural_state().f, expected_flags);
+        assert_eq!(cpu.architectural_state().q, Some(expected_flags));
+        assert_eq!(
+            cpu.registers().pc,
+            if repeat_expected { 0x4000 } else { 0x4002 }
+        );
+    }
+}
+
+#[test]
+fn ed_block_transfer_wait_snapshot_restore_and_partitioning_are_invariant() {
+    for opcode_byte in [0xA0_u8, 0xA8, 0xB0, 0xB8] {
+        for bc in [0x0000_u16, 0x0001, 0x0002] {
+            let case = EdBlockTransferTestCase {
+                opcode_byte,
+                hl: 0xFFFF,
+                de: 0x0000,
+                bc,
+                accumulator: 0x5A,
+                flags: 0xD3,
+                previous_wz: Some(0x9876),
+                previous_q: Some(0x34),
+                value: 0xC7,
+            };
+            let continuous = run_ed_block_transfer(case, [1, 1], false);
+            let partitioned = run_ed_block_transfer(case, [1, 1], true);
+            let expected_repeat = matches!(opcode_byte, 0xB0 | 0xB8) && bc.wrapping_sub(1) != 0;
+            assert_eq!(continuous.1, if expected_repeat { 23 } else { 18 });
+            assert_eq!(continuous.0.snapshot(), partitioned.0.snapshot());
+            assert_eq!(continuous.1, partitioned.1);
+        }
+    }
+}
+
+#[test]
+fn ed_block_transfer_snapshots_reject_mutated_read_write_and_internal_state() {
+    let registers = Z80Registers {
+        pc: 0x4000,
+        r: 0x80,
+        a: 0x5A,
+        hl: 0xFFFF,
+        de: 0x0000,
+        bc: 0x0002,
+        ..Z80Registers::default()
+    };
+    let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+    architectural_state.f = 0xA5;
+    architectural_state.wz = Some(0x1234);
+    architectural_state.q = Some(0x56);
+    let mut cpu = Z80::new_with_architectural_state(registers, architectural_state);
+    let second_m1_id = complete_ed_pair_prefix(&mut cpu, 0xB0, false);
+
+    let valid_read = cpu.snapshot();
+    assert_eq!(Z80::restore(valid_read).unwrap().snapshot(), valid_read);
+    let mut invalid_read = valid_read;
+    let super::Z80ExecutionSnapshot::MemoryRead(mut read) = invalid_read.execution else {
+        panic!("expected ED block-transfer memory read");
+    };
+    let super::MemoryReadPurpose::EdBlockTransfer { original_de, .. } = read.purpose else {
+        panic!("expected ED block-transfer read purpose");
+    };
+    read.purpose = super::MemoryReadPurpose::EdBlockTransfer {
+        instruction_address: 0x4000,
+        opcode: 0xB0,
+        original_hl: 0xFFFF,
+        original_de: original_de.wrapping_add(1),
+        original_bc: 0x0002,
+        original_a: 0x5A,
+        previous_flags: 0xA5,
+        previous_q: Some(0x56),
+        previous_wz: Some(0x1234),
+        second_m1_transaction_id: second_m1_id,
+        write_transaction_id: second_m1_id + 2,
+        refresh_after_m1: 0x82,
+    };
+    invalid_read.execution = super::Z80ExecutionSnapshot::MemoryRead(read);
+    assert_eq!(Z80::restore(invalid_read), Err(Z80Error::InvalidSnapshot));
+
+    complete_ed_pair_memory_read(&mut cpu, second_m1_id + 1, 0xFFFF, 0xC3, 0, false);
+    let valid_write = cpu.snapshot();
+    assert_eq!(Z80::restore(valid_write).unwrap().snapshot(), valid_write);
+    let mut invalid_write = valid_write;
+    let super::Z80ExecutionSnapshot::MemoryWrite(mut write) = invalid_write.execution else {
+        panic!("expected ED block-transfer memory write");
+    };
+    write.data ^= 1;
+    invalid_write.execution = super::Z80ExecutionSnapshot::MemoryWrite(write);
+    assert_eq!(Z80::restore(invalid_write), Err(Z80Error::InvalidSnapshot));
+
+    complete_ed_pair_memory_write(&mut cpu, second_m1_id + 2, 0x0000, 0xC3, 0, false);
+    let valid_internal = cpu.snapshot();
+    assert_eq!(
+        Z80::restore(valid_internal).unwrap().snapshot(),
+        valid_internal
+    );
+    let mut invalid_internal = valid_internal;
+    let super::Z80ExecutionSnapshot::EdBlockTransferInternal(mut internal) =
+        invalid_internal.execution
+    else {
+        panic!("expected ED block-transfer write-tail continuation");
+    };
+    internal.next_hl ^= 1;
+    invalid_internal.execution = super::Z80ExecutionSnapshot::EdBlockTransferInternal(internal);
+    assert_eq!(
+        Z80::restore(invalid_internal),
+        Err(Z80Error::InvalidSnapshot)
+    );
+
+    cpu.complete_internal_tstate(Z80TStateInput::default())
+        .unwrap();
+    cpu.complete_internal_tstate(Z80TStateInput::default())
+        .unwrap();
+    let valid_repeat = cpu.snapshot();
+    let super::Z80ExecutionSnapshot::EdBlockTransferInternal(mut repeat) = valid_repeat.execution
+    else {
+        panic!("expected ED block-transfer repeat continuation");
+    };
+    repeat.remaining_tstates = 0;
+    let mut invalid_repeat = valid_repeat;
+    invalid_repeat.execution = super::Z80ExecutionSnapshot::EdBlockTransferInternal(repeat);
+    assert_eq!(Z80::restore(invalid_repeat), Err(Z80Error::InvalidSnapshot));
 }
