@@ -1573,7 +1573,8 @@ impl Z80 {
             | Execution::RstPreWrite(_)
             | Execution::RetCcNotTaken(_)
             | Execution::RetCcTakenPreRead(_)
-            | Execution::LdSpHl(_) => {
+            | Execution::LdSpHl(_)
+            | Execution::ExSpHl(_) => {
                 return Err(Z80Error::InstructionAlreadyActive);
             }
             Execution::InstructionBoundary { .. }
@@ -3632,6 +3633,9 @@ impl Z80 {
                         };
                         read.phase = MemoryReadPhase::T4;
                         self.execution = Execution::MemoryRead(read);
+                    }
+                    MemoryReadPurpose::ExSpHlHighPending { .. } => {
+                        return Err(Z80Error::InvalidSnapshot);
                     }
                     MemoryReadPurpose::IoPortImmediate {
                         direction,
