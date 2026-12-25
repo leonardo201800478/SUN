@@ -7210,6 +7210,16 @@ fn cb_rmw_hl_wait_and_snapshot_restore_resume_deterministically() {
     let mut restored = Z80::restore(cpu.snapshot()).unwrap();
     assert_cb_snapshot_restore(&cpu, &mut restored); // read T1
 
+    let mut invalid_hl = cpu.snapshot();
+    invalid_hl.registers.hl ^= 1;
+    assert_eq!(Z80::restore(invalid_hl), Err(Z80Error::InvalidSnapshot));
+    let mut invalid_pc = cpu.snapshot();
+    invalid_pc.registers.pc ^= 1;
+    assert_eq!(Z80::restore(invalid_pc), Err(Z80Error::InvalidSnapshot));
+    let mut invalid_next_id = cpu.snapshot();
+    invalid_next_id.next_transaction_id += 1;
+    assert_eq!(Z80::restore(invalid_next_id), Err(Z80Error::InvalidSnapshot));
+
     cpu.complete_memory_read_tstate(Z80TStateInput::default())
         .unwrap();
     restored
@@ -7260,7 +7270,7 @@ fn cb_rmw_hl_wait_and_snapshot_restore_resume_deterministically() {
     let Z80ExecutionSnapshot::MemoryRead(ref mut read_state) = invalid_pending.execution else {
         panic!("expected CB pending read snapshot");
     };
-    let super::MemoryReadPurpose::CbMemoryPending { ref mut result, .. } = read_state.purpose else {
+    let super::MemoryReadPurpose::CbMemoryPending { result, .. } = &mut read_state.purpose else {
         panic!("expected CB RMW pending purpose");
     };
     *result ^= 0x01;
@@ -7275,6 +7285,16 @@ fn cb_rmw_hl_wait_and_snapshot_restore_resume_deterministically() {
     assert_eq!(cpu.architectural_state().f, expected_flags);
     assert_eq!(restored.snapshot(), cpu.snapshot());
     assert_cb_snapshot_restore(&cpu, &mut restored); // write T1
+
+    let mut invalid_write_payload = cpu.snapshot();
+    let Z80ExecutionSnapshot::MemoryWrite(ref mut write_state) = invalid_write_payload.execution else {
+        panic!("expected CB RMW write snapshot");
+    };
+    write_state.data ^= 0x01;
+    assert_eq!(Z80::restore(invalid_write_payload), Err(Z80Error::InvalidSnapshot));
+    let mut invalid_write_flags = cpu.snapshot();
+    invalid_write_flags.architectural_state.f ^= 0x01;
+    assert_eq!(Z80::restore(invalid_write_flags), Err(Z80Error::InvalidSnapshot));
 
     cpu.complete_memory_write_tstate(Z80TStateInput::default())
         .unwrap();

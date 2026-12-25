@@ -976,11 +976,12 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
             (0u8..8).map(move |bit| base | (bit << 3) | 0x06)
         }))
         .collect();
-    let expected_cb: Vec<u8> = expected_cb1
+    let mut expected_cb: Vec<u8> = expected_cb1
         .into_iter()
         .chain(expected_cb2)
         .chain(expected_cb3)
         .collect();
+    expected_cb.sort_unstable();
     assert_eq!(cb_implemented, expected_cb);
     assert_eq!(cb_implemented.len(), 256);
     assert!(cb_unsupported.is_empty());
