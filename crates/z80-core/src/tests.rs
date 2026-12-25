@@ -8947,8 +8947,8 @@ fn run_ed_nibble_rotate(
     assert_eq!(cpu.registers().a, result_a);
     assert_eq!(cpu.architectural_state().f, result_flags);
     assert_eq!(cpu.architectural_state().wz, Some(hl.wrapping_add(1)));
-    assert_eq!(cpu.architectural_state().q, Some(0x12));
-    assert_eq!(cpu.architectural_state().q_previous, Some(0x34));
+    assert_eq!(cpu.architectural_state().q, Some(result_flags));
+    assert_eq!(cpu.architectural_state().q_previous, Some(0x12));
 
     elapsed_tstates += complete_ed_pair_memory_write(
         &mut cpu,
@@ -9092,6 +9092,8 @@ fn ed_rrd_rld_internal_and_write_snapshots_reject_mutated_results() {
         cpu.complete_internal_tstate(Z80TStateInput::default())
             .unwrap();
     }
+    assert_eq!(cpu.architectural_state().q, Some(0x05));
+    assert_eq!(cpu.architectural_state().q_previous, None);
     let valid_write = cpu.snapshot();
     assert_eq!(Z80::restore(valid_write).unwrap().snapshot(), valid_write);
     let Z80ExecutionSnapshot::MemoryWrite(mut write) = valid_write.execution else {

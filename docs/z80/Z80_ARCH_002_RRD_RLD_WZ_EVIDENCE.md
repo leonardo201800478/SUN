@@ -1,4 +1,4 @@
-# Z80-ARCH-002 — RRD/RLD WZ and flag evidence
+# Z80-ARCH-002 — RRD/RLD WZ, Q and flag evidence
 
 **Status:** OWNER-AUTHORIZED SOFTWARE PORT; implemented in SUN V2 Z80-04 RRD/RLD slice.
 **Scope:** ED 67 (RRD) and ED 6F (RLD) only.
@@ -19,7 +19,7 @@ The V2 implementation keeps CHRONOS as the sole time authority. It does not add 
 
 - **OBSERVATION — F3/F5:** the V1 sequencer derives undocumented F3/F5 from the resulting accumulator byte. V2 preserves this compatibility behavior and labels it as an observation.
 - **OBSERVATION — WZ/MEMPTR:** V1 sets WZ to HL+1 for both RRD and RLD. V2 performs this transition at the end of the four internal T-states, before the memory write cycle. This is an instruction-family-specific software compatibility choice, not a physical latch-edge claim.
-- **UNKNOWN — Q/previous-Q:** this slice does not infer or change Q/previous-Q.
+- **OBSERVATION — Q/previous-Q:** V1 copies incoming Q to previous-Q and clears Q at instruction admission; its flag setter then stores the resulting F byte in Q. V2 applies this bounded transition when ED 67/6F is admitted and sets Q=F at the end of the four internal T-states. The final state is Q=F and previous-Q=the incoming Q. This is V1 software behavior, not a physical latch claim.
 - **UNKNOWN — physical revisions:** no claim is made about silicon-specific differences or physical /RD and /WR edges.
 
 The V1 source is used only as a behavioral oracle. No V1 code is imported, compiled, or copied into the V2 workspace.
@@ -29,18 +29,18 @@ The V1 source is used only as a behavioral oracle. No V1 code is imported, compi
 - RRD/RLD use the existing M1, memory-read, internal-T-state, memory-write, WAIT, and CommitReceipt contracts.
 - The sampled memory byte is retained in a resumable CPU continuation. A and F update after the fourth internal T-state; the memory byte is written in the following memory-write cycle and the instruction boundary is reached only after its commit receipt.
 - The four internal obligations are exposed as T12, T13, T14 and T15. Nominal total is 18T: 8 + 3 + 4 + 3.
-- Snapshot schema v27 serializes the pending read, internal tail, and pending write states. Restore validates opcode, address, source/result bytes, flags, WZ, refresh register, phase and transaction-ID sequence.
+- Snapshot schema v28 serializes the pending read, internal tail, and pending write states, including the incoming Q value. Restore validates opcode, address, source/result bytes, flags, WZ, Q/previous-Q, refresh register, phase and transaction-ID sequence.
 - WAIT is tested on both memory read and memory write. Snapshot/restore is exercised at every local T-state; continuous and per-T-state restored CPU execution must yield identical final snapshots. CHRONOS partitioning remains a separate machine-level validation.
 
 ## 4. Discriminating tests
 
 - ed_rrd_rld_nibble_transform_and_flags_cover_all_byte_pairs: exhaustive A × memory-byte × carry matrix for both opcodes, including documented flags and the V1 F3/F5 observation.
 - ed_rrd_rld_are_eighteen_tstates_and_resume_wait_snapshot_restore: RRD/RLD vectors across address wrap, WAIT on read/write, internal phases, and snapshot/restore after every T-state.
-- ed_rrd_rld_internal_and_write_snapshots_reject_mutated_results: corrupted internal-result and pending-write snapshots are rejected.
+- ed_rrd_rld_internal_and_write_snapshots_reject_mutated_results: corrupted internal-result and pending-write snapshots are rejected, including the Q transition state.
 
 ## 5. References and evidence boundaries
 
 - ZiLOG, Z80 CPU User Manual, UM008011-0816, RRD/RLD instruction descriptions and timing/flag tables: https://www.zilog.com/docs/z80/um0080.pdf
 - V2 implementation: crates/z80-core/src/lib.rs.
-- V1 behavioral oracle: legacy/v1/source/native/z80_cpu/src/sequencer.rs and the RRD/RLD MEMPTR observable test in legacy/v1/source/native/z80_cpu/tests/.
+- V1 behavioral oracle: legacy/v1/source/native/z80_cpu/src/sequencer.rs (RRD/RLD call set_flags), legacy/v1/source/native/z80_cpu/src/cpu.rs (instruction-entry Q capture and flag setter), and the RRD/RLD MEMPTR observable test in legacy/v1/source/native/z80_cpu/tests/.
 - The test matrix is software-model evidence only. No ROM, BIOS, physical console acquisition, or commercial-ROM test is included.

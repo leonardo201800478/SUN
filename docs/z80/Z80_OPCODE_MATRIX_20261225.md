@@ -1,6 +1,6 @@
 # Z80 opcode matrix — Z80-01
 
-**Baseline:** `main` at `f1404236d3e5b8ddd042b0ad568d7c3cf984c4cb` (PRs #2111 and #2112 merged); this branch candidate adds ED RRD/RLD.
+**Baseline:** `main` at `69f19f7d512eac39feed47886d39026ab0e3b13c4` (PR #2113 merged with ED RRD/RLD); this branch candidate aligns their Q/previous-Q state with the V1 oracle.
 **Scope:** 7 opcode spaces × 256 encodings = 1,792 rows, plus explicit prefix-chain cases.
 **Purpose:** executable traceability inventory for Z80-02 through Z80-09. This is not evidence of physical silicon behavior.
 
@@ -28,7 +28,7 @@
 |---|---:|---:|
 | BASE | 256 | 252 implemented; CB/ED prefixes are partial and DD/FD prefixes remain missing |
 | CB | 256 | 256 implemented, including all 24 `(HL)` read-modify-write forms |
-| ED | 256 | 60 implemented on this candidate; 18 documented/alias encodings remain, plus 178 undefined encodings |
+| ED | 256 | 60 implemented on main; this candidate aligns RRD/RLD Q/previous-Q state; 18 documented/alias encodings remain, plus 178 undefined encodings |
 | DD | 256 | 0 implemented |
 | FD | 256 | 0 implemented |
 | DDCB | 256 | 0 implemented |
@@ -40,7 +40,7 @@
 1. Z80-01 — this inventory and traceability gate.
 2. Z80-02 — close BASE, including E3 and HALT base/M1-refresh (PR #2098 and PR #2102 merged).
 3. Z80-03 — complete CB, including (HL) read/modify/write; all 256 encodings are implemented on this baseline.
-4. Z80-04 — complete documented ED; main now includes LD A,I/R and RETN/RETI aliases; this candidate adds RRD/RLD, while block transfer/search/I/O operations remain.
+4. Z80-04 — main includes LD A,I/R, RETN/RETI aliases and RRD/RLD; this candidate closes the bounded RRD/RLD Q/previous-Q compatibility state. LDI/LDD block transfer is next; repeat/search/I/O follow separately.
 5. Z80-05 — DD/FD, IX/IY, repeated-prefix precedence, ignored-prefix fallbacks and H/L exceptions.
 6. Z80-06 — DDCB/FDCB displacement, memory operations and optional register copies.
 7. Z80-07 — HALT/INT/NMI, IFF1/IFF2, EI delay and IM0/1/2.
@@ -51,6 +51,6 @@
 
 - ZiLOG manual is the architectural authority for documented behavior and timings.
 - V1 is a behavioral oracle only. Its code architecture is not imported, compiled into the V2 workspace, or copied.
-- Existing V2 tests establish only the rows explicitly linked in `v2_test`. RRD/RLD use a four-T internal continuation between the (HL) read and write; their F3/F5 and WZ transitions are V1 OBSERVATIONS recorded in Z80_ARCH_002_RRD_RLD_WZ_EVIDENCE.md.
+- Existing V2 tests establish only the rows explicitly linked in `v2_test`. RRD/RLD use a four-T internal continuation between the (HL) read and write; their F3/F5, WZ and Q/previous-Q transitions are V1 OBSERVATIONS recorded in Z80_ARCH_002_RRD_RLD_WZ_EVIDENCE.md.
 - The adapter currently fails closed for `Refresh` and `InterruptAcknowledge`; their transaction/effect contracts must be resolved in Z80-08 without inventing sample boundaries.
 - No ROM/BIOS is included or committed. No commercial-ROM test is part of Z80-01.

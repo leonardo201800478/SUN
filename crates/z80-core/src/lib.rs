@@ -628,6 +628,7 @@ pub enum MemoryWritePurpose {
         original_hl: u16,
         original_a: u8,
         previous_flags: u8,
+        previous_q: Option<u8>,
         sampled_value: u8,
         result_a: u8,
         result_memory: u8,
@@ -1201,6 +1202,7 @@ pub enum MemoryReadPurpose {
         original_hl: u16,
         original_a: u8,
         previous_flags: u8,
+        previous_q: Option<u8>,
         previous_wz: Option<u16>,
         second_m1_transaction_id: u64,
         refresh_after_m1: u8,
@@ -1296,6 +1298,7 @@ pub struct EdNibbleRotateSnapshot {
     pub original_hl: u16,
     pub original_a: u8,
     pub previous_flags: u8,
+    pub previous_q: Option<u8>,
     pub previous_wz: Option<u16>,
     pub sampled_value: u8,
     pub result_a: u8,
@@ -1530,6 +1533,7 @@ struct EdNibbleRotateState {
     original_hl: u16,
     original_a: u8,
     previous_flags: u8,
+    previous_q: Option<u8>,
     previous_wz: Option<u16>,
     sampled_value: u8,
     result_a: u8,
@@ -1548,6 +1552,7 @@ impl From<EdNibbleRotateState> for EdNibbleRotateSnapshot {
             original_hl: value.original_hl,
             original_a: value.original_a,
             previous_flags: value.previous_flags,
+            previous_q: value.previous_q,
             previous_wz: value.previous_wz,
             sampled_value: value.sampled_value,
             result_a: value.result_a,
@@ -1568,6 +1573,7 @@ impl From<EdNibbleRotateSnapshot> for EdNibbleRotateState {
             original_hl: value.original_hl,
             original_a: value.original_a,
             previous_flags: value.previous_flags,
+            previous_q: value.previous_q,
             previous_wz: value.previous_wz,
             sampled_value: value.sampled_value,
             result_a: value.result_a,
@@ -2585,6 +2591,9 @@ impl Z80 {
                     if matches!(opcode, 0x67 | 0x6F) {
                         self.registers.pc = next_pc;
                         self.registers.r = m1.refresh_after_m1;
+                        let previous_q = self.architectural_state.q;
+                        self.architectural_state.q_previous = previous_q;
+                        self.architectural_state.q = Some(0);
                         self.execution = Execution::MemoryRead(MemoryReadState {
                             transaction_id: m1.operand_transaction_id,
                             address: self.registers.hl,
@@ -2595,6 +2604,7 @@ impl Z80 {
                                 original_hl: self.registers.hl,
                                 original_a: self.registers.a,
                                 previous_flags: self.architectural_state.f,
+                                previous_q,
                                 previous_wz: self.architectural_state.wz,
                                 second_m1_transaction_id: m1.transaction_id,
                                 refresh_after_m1: m1.refresh_after_m1,
@@ -3659,6 +3669,7 @@ impl Z80 {
                         original_hl,
                         original_a,
                         previous_flags,
+                        previous_q,
                         previous_wz,
                         second_m1_transaction_id,
                         refresh_after_m1,
@@ -3669,6 +3680,8 @@ impl Z80 {
                             || self.registers.hl != original_hl
                             || self.registers.a != original_a
                             || self.architectural_state.f != previous_flags
+                            || self.architectural_state.q != Some(0)
+                            || self.architectural_state.q_previous != previous_q
                             || self.architectural_state.wz != previous_wz
                             || self.registers.r != refresh_after_m1
                             || second_m1_transaction_id.checked_add(1) != Some(read.transaction_id)
@@ -3692,6 +3705,7 @@ impl Z80 {
                             original_hl,
                             original_a,
                             previous_flags,
+                            previous_q,
                             previous_wz,
                             sampled_value,
                             result_a,
@@ -4977,6 +4991,7 @@ impl Z80 {
                         original_hl,
                         original_a,
                         previous_flags,
+                        previous_q,
                         sampled_value,
                         result_a,
                         result_memory,
@@ -4997,6 +5012,8 @@ impl Z80 {
                             || self.registers.hl != original_hl
                             || self.registers.a != result_a
                             || self.architectural_state.f != flags
+                            || self.architectural_state.q != Some(flags)
+                            || self.architectural_state.q_previous != previous_q
                             || self.architectural_state.wz != Some(original_hl.wrapping_add(1))
                             || self.registers.r != refresh_after_m1
                             || second_m1_transaction_id.checked_add(2) != Some(write.transaction_id)
@@ -5497,6 +5514,8 @@ impl Z80 {
                 || self.registers.hl != state.original_hl
                 || self.registers.a != state.original_a
                 || self.architectural_state.f != state.previous_flags
+                || self.architectural_state.q != Some(0)
+                || self.architectural_state.q_previous != state.previous_q
                 || self.architectural_state.wz != state.previous_wz
                 || self.registers.r != state.refresh_after_m1
                 || state.remaining_tstates == 0
@@ -5517,6 +5536,7 @@ impl Z80 {
                 self.next_transaction_id = next_transaction_id;
                 self.registers.a = state.result_a;
                 self.architectural_state.f = state.result_flags;
+                self.architectural_state.q = Some(state.result_flags);
                 // OBSERVATION: V1 and its RRD/RLD MEMPTR probes set WZ to HL+1.
                 // ZiLOG documents the instruction but not this internal latch.
                 self.architectural_state.wz = Some(state.original_hl.wrapping_add(1));
@@ -5531,6 +5551,7 @@ impl Z80 {
                         original_hl: state.original_hl,
                         original_a: state.original_a,
                         previous_flags: state.previous_flags,
+                        previous_q: state.previous_q,
                         sampled_value: state.sampled_value,
                         result_a: state.result_a,
                         result_memory: state.result_memory,
@@ -6461,6 +6482,7 @@ impl Z80 {
                         original_hl,
                         original_a,
                         previous_flags,
+                        previous_q,
                         previous_wz,
                         second_m1_transaction_id,
                         refresh_after_m1,
@@ -6471,6 +6493,8 @@ impl Z80 {
                             && snapshot.registers.hl == original_hl
                             && snapshot.registers.a == original_a
                             && snapshot.architectural_state.f == previous_flags
+                            && snapshot.architectural_state.q == Some(0)
+                            && snapshot.architectural_state.q_previous == previous_q
                             && snapshot.architectural_state.wz == previous_wz
                             && snapshot.registers.r == refresh_after_m1
                             && matches!(opcode, 0x67 | 0x6F)
@@ -6799,6 +6823,7 @@ impl Z80 {
                         original_hl,
                         original_a,
                         previous_flags,
+                        previous_q,
                         sampled_value,
                         result_a,
                         result_memory,
@@ -6813,6 +6838,8 @@ impl Z80 {
                             && snapshot.registers.hl == original_hl
                             && snapshot.registers.a == result_a
                             && snapshot.architectural_state.f == flags
+                            && snapshot.architectural_state.q == Some(flags)
+                            && snapshot.architectural_state.q_previous == previous_q
                             && snapshot.architectural_state.wz == Some(original_hl.wrapping_add(1))
                             && snapshot.registers.r == refresh_after_m1
                             && second_m1_transaction_id.checked_add(2) == Some(state.transaction_id)
@@ -7429,6 +7456,8 @@ impl Z80 {
                     || snapshot.registers.hl != state.original_hl
                     || snapshot.registers.a != state.original_a
                     || snapshot.architectural_state.f != state.previous_flags
+                    || snapshot.architectural_state.q != Some(0)
+                    || snapshot.architectural_state.q_previous != state.previous_q
                     || snapshot.architectural_state.wz != state.previous_wz
                     || snapshot.registers.r != state.refresh_after_m1
                     || !(1..=4).contains(&state.remaining_tstates)

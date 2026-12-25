@@ -1,40 +1,12 @@
-> **Checkpoint operacional confirmado — 25/12/2026:** `main` = `f1404236d3e5b8ddd042b0ad568d7c3cf984c4cb`. PR #2111 (Z80 ED LD A,I/R e aliases RETN/RETI) e PR #2112 (RAM control port $3E, bit 4) estão MERGED; CI pós-merge #16717 = SUCCESS no SHA exato de main. Estado detalhado em [OPERATIONAL_STATE_20261225.md](OPERATIONAL_STATE_20261225.md).
+> **Checkpoint operacional confirmado — 25/12/2026:** `main` = `69f19f7d512eac39feed47886d39026ab0e3b13c4`. PR #2111, #2112 e #2113 estão MERGED; CI pós-merge de #2113 (#16738) = SUCCESS no SHA exato.
 >
-> **Port Z80 V1 → V2 autorizado pelo responsável em 25/12/2026:** ZiLOG é a autoridade arquitetural; V1 é oráculo comportamental. A autorização permite retomar as instruções restantes em fatias pequenas e sequenciais, sem importar/copiar arquitetura V1, sem promover OBSERVATION/UNKNOWN a FACT e sem iniciar E8/ZEXDOC/ZEXALL antes do fechamento de E7.
+> **Port Z80 V1 → V2 autorizado:** ZiLOG é a autoridade arquitetural; V1 é oráculo comportamental. Não importar/copiar arquitetura V1 nem promover OBSERVATION/UNKNOWN a FACT.
 >
-> **PR #2113 — RRD/RLD:** draft validado no HEAD `f07bdf3a85ceb49ef99d16234f14d82f397cb5af`. SUN V2 CI #16735 = SUCCESS e R4 bus adversarial probes #518 = SUCCESS nesse SHA exato. Jobs condicionais SKIPPED continuam SKIPPED, não PASS.
+> **PR #2114 — correção Q/previous-Q de RRD/RLD:** draft aberto, HEAD `570cce49b72f3af6737f38252c3bcb7ba37cb022`. SUN V2 CI #16739 e R4 bus adversarial probes #521 = SUCCESS nesse SHA. Snapshot CPU-local v28. Evidência e estado em [OPERATIONAL_STATE_20261225.md](OPERATIONAL_STATE_20261225.md).
 >
-> **Limites/gates:** CHRONOS continua a única autoridade temporal; execução serial. E7 permanece OPEN; E8 permanece BLOCKED. Mapper/production I/O fora das autorizações explícitas, IRQ, raster clock autônomo, PCM, boot completo e gameplay continuam não validados. Preservar `BlockUnresolved` e UNKNOWNs; ROM/BIOS nunca versionadas.
->
-> ---
->
->
-> **Port Z80 V1 → V2 autorizado pelo responsável em 25/12/2026:** ZiLOG é a autoridade arquitetural; V1 é oráculo comportamental. A autorização permite retomar as instruções restantes em fatias pequenas e sequenciais, sem importar/copiar arquitetura V1, sem promover OBSERVATION/UNKNOWN a FACT e sem iniciar E8/ZEXDOC/ZEXALL antes do fechamento de E7.
->
-> **PR #2113 — RRD/RLD:** draft aberto na branch `feat/z80-04-ed-rrd-rld-20261225`. SHA vigente e execuções de CI são acompanhados diretamente na PR, que recebeu correções de formato, estados de continuação, fixture de opcodes e documentação. A validação do HEAD vigente está pendente; não contar execuções anteriores/supersedidas como PASS.
->
-> **Limites/gates:** CHRONOS continua a única autoridade temporal; execução serial. E7 permanece OPEN; E8 permanece BLOCKED. Mapper/production I/O fora das autorizações explícitas, IRQ, raster clock autônomo, PCM, boot completo e gameplay continuam não validados. Preservar `BlockUnresolved` e UNKNOWNs; ROM/BIOS nunca versionadas.
+> **Próxima fatia após #2114:** LDI/LDD (ED A0/A8), sem misturar LDIR/LDDR ou as famílias compare/I/O. E7 permanece OPEN; E8/ZEXDOC/ZEXALL permanecem BLOCKED até E7 fechar.
 >
 > ---
->
->
-> **Port Z80 V1 → V2 autorizado pelo responsável em 25/12/2026:** ZiLOG é a autoridade arquitetural; V1 é oráculo comportamental. A autorização permite retomar as instruções restantes em fatias pequenas e sequenciais, sem importar/copiar arquitetura V1, sem promover OBSERVATION/UNKNOWN a FACT e sem iniciar E8/ZEXDOC/ZEXALL antes do fechamento de E7.
->
-> **PR #2113 — RRD/RLD:** draft aberto na branch `feat/z80-04-ed-rrd-rld-20261225`, HEAD `84c6da8f3da2989fa6e953a862a0a3f461e8370c`, base `main` no SHA acima. Implementa ED 67/6F em 18T nominais, WAIT, snapshots v27 e testes de replay. CI #16723 pendente; probes R4 #506 em execução. Não classificar gates como PASS até conclusão no HEAD exato.
->
-> **Limites/gates:** CHRONOS continua a única autoridade temporal; execução serial. E7 permanece OPEN; E8 permanece BLOCKED. Mapper/production I/O fora das autorizações explícitas, IRQ, raster clock autônomo, PCM, boot completo e gameplay continuam não validados. Preservar `BlockUnresolved` e UNKNOWNs; ROM/BIOS nunca versionadas.
->
-> ---
->
->
-> **Port Z80 V1 → V2 autorizado pelo responsável em 25/12/2026:** ZiLOG é a autoridade arquitetural; V1 é oráculo comportamental. A autorização permite retomar as instruções restantes em fatias pequenas e sequenciais, sem importar/copiar arquitetura V1, sem promover OBSERVATION/UNKNOWN a FACT e sem iniciar E8/ZEXDOC/ZEXALL antes do fechamento de E7.
->
-> **PR #2113 — RRD/RLD:** draft aberto na branch `feat/z80-04-ed-rrd-rld-20261225`, HEAD `832db6f9c97a721a96f9a2453f92ae7456f56a08`, base `main` no SHA acima. Implementa ED 67/6F com continuação 18T, WAIT, snapshots v27 e testes. CI #16718 e probes R4 #501 estão em execução; ainda não classificar os gates como PASS.
->
-> **Limites/gates:** CHRONOS continua a única autoridade temporal; execução serial. E7 permanece OPEN; E8 permanece BLOCKED. Mapper/production I/O fora das autorizações explícitas, IRQ, raster clock autônomo, PCM, boot completo e gameplay continuam não validados. Preservar `BlockUnresolved` e UNKNOWNs; ROM/BIOS nunca versionadas.
->
-> ---
->
 >
 > **PR #2051:** teste sintético de integração `SmsRuntime → CHRONOS → VDP raster dispatch → RGB8 → frame assembler`, cobrindo as 192 linhas ativas. Não altera código de produção, não define duração física de scanline, não cobre VBlank autônomo e não demonstra boot ou gameplay.
 >
@@ -89,7 +61,7 @@
 >
 > **Z80 — estado de código confirmado no HEAD atual:** `DJNZ e` (opcode `0x10`) já está implementado pela PR #1860 e integrado ao stepper SMS/CHRONOS pela PR #1862. Semântica documentada: decremento wrapping de B em ambos os caminhos, flags preservadas, 8T não tomado e 13T tomado; M1=5T, M2=3T e M3=5T quando tomado. B e PC sequencial são commitados no boundary modelado M2 T1; essa escolha é OBSERVATION/model convention, não edge física universal. WAIT, snapshot/restore, wraparound e testes de integração estão cobertos. PR #1860 CI #50442753726 + R4 #50442753186 PASS; PR #1862 CI #50443761630 e pós-merge #50443937277 PASS. PR #1861 reconciliou a documentação, com CI #50443181560 e pós-merge #50443301280 PASS. Jobs SKIPPED não são PASS.
 >
-> **Cobertura Z80 atual:** além de `DJNZ`, `JR e`, `JR cc`, `CALL nn`, `RET` e `PUSH/POP BC/DE/HL/AF` estão integrados conforme suas slices. `Z80_SNAPSHOT_VERSION = 27`; os carriers WZ/MEMPTR, Q e previous-Q seguem opcionais. RRD/RLD atualizam WZ=HL+1 como OBSERVATION específica da V1; Q/previous-Q e demais transições WZ permanecem UNKNOWN. Isso preserva estado, mas não implementa semântica WZ/Q nem fecha a CPU Z80. Isso não significa CPU completa nem gameplay compatibility. Não reimplementar DJNZ. Não retomar PR #1871/#1864 (ADC/SBC HL,ss) sem autorização expressa. Não selecionar outra família/instrução sem workload e contrato documentados. G1 continua DEFERRED, G2 PARTIAL/OPEN, G3 não fechado; G4–G7 NOT RUN.
+> **Cobertura Z80 atual:** além de `DJNZ`, `JR e`, `JR cc`, `CALL nn`, `RET` e `PUSH/POP BC/DE/HL/AF` estão integrados conforme suas slices. `Z80_SNAPSHOT_VERSION = 28`; os carriers WZ/MEMPTR, Q e previous-Q seguem opcionais. RRD/RLD atualizam WZ=HL+1, Q=F e previous-Q=Q de entrada como OBSERVATIONS específicas da V1; demais transições WZ/Q permanecem UNKNOWN. Isso não fecha a CPU Z80 nem demonstra gameplay compatibility. Isso não significa CPU completa nem gameplay compatibility. Não reimplementar DJNZ. Não retomar PR #1871/#1864 (ADC/SBC HL,ss) sem autorização expressa. A próxima fatia autorizada é LDI/LDD (ED A0/A8), separada de LDIR/LDDR e das famílias compare/I/O. G1 continua DEFERRED, G2 PARTIAL/OPEN, G3 não fechado; G4–G7 NOT RUN.
 >
 > **Continuidade imediata:** revisar o próximo incremento a partir de workload/contrato existente e das pendências reais da fatia vertical SMS. Não habilitar I/O, decoder, clocks VDP/PSG, mapper ou gameplay por inferência; CHRONOS permanece autoridade temporal, execução serial, UNKNOWNs e `BlockUnresolved` preservados. SG-1000 somente após SMS estabilizado. Nunca versionar ROM/BIOS.
 >
