@@ -8763,7 +8763,8 @@ impl Z80 {
                             pair.pop_opcode(),
                             false,
                         ) && state.address == original_sp
-                            && snapshot.registers.pc == instruction_address.wrapping_add(1)
+                            && snapshot.registers.pc
+                                == instruction_address.wrapping_add(if prefix.is_some() { 2 } else { 1 })
                             && snapshot.registers.sp == original_sp
                             && read_stack_pair(
                                 &snapshot.registers,
@@ -8794,7 +8795,8 @@ impl Z80 {
                             pair.pop_opcode(),
                             false,
                         ) && state.address == original_sp.wrapping_add(1)
-                            && snapshot.registers.pc == instruction_address.wrapping_add(1)
+                            && snapshot.registers.pc
+                                == instruction_address.wrapping_add(if prefix.is_some() { 2 } else { 1 })
                             && snapshot.registers.sp == original_sp.wrapping_add(1)
                             && read_stack_pair(
                                 &snapshot.registers,
@@ -9609,7 +9611,8 @@ impl Z80 {
                             pair.push_opcode(),
                             true,
                         ) && state.data == (pair_value >> 8) as u8
-                            && snapshot.registers.pc == instruction_address.wrapping_add(1)
+                            && snapshot.registers.pc
+                                == instruction_address.wrapping_add(if prefix.is_some() { 2 } else { 1 })
                             && snapshot.registers.sp == original_sp.wrapping_sub(1)
                             && read_stack_pair(
                                 &snapshot.registers,
@@ -9638,7 +9641,8 @@ impl Z80 {
                             pair.push_opcode(),
                             true,
                         ) && state.data == pair_value as u8
-                            && snapshot.registers.pc == instruction_address.wrapping_add(1)
+                            && snapshot.registers.pc
+                                == instruction_address.wrapping_add(if prefix.is_some() { 2 } else { 1 })
                             && snapshot.registers.sp == original_sp.wrapping_sub(2)
                             && read_stack_pair(
                                 &snapshot.registers,
