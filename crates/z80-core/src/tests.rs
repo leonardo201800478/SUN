@@ -8732,7 +8732,8 @@ fn run_ed_absolute_pair_transfer(
     (cpu, elapsed_tstates, writes)
 }
 
-fn run_index_absolute_pair_transfer(
+#[derive(Clone, Copy)]
+struct IndexPairTransferScenario {
     prefix_byte: u8,
     opcode_byte: u8,
     initial_pair_value: u16,
@@ -8741,7 +8742,21 @@ fn run_index_absolute_pair_transfer(
     flags: u8,
     waits: [u8; 4],
     restore_each_tstate: bool,
+}
+
+fn run_index_absolute_pair_transfer(
+    scenario: IndexPairTransferScenario,
 ) -> (Z80, u32, Vec<(u16, u8)>) {
+    let IndexPairTransferScenario {
+        prefix_byte,
+        opcode_byte,
+        initial_pair_value,
+        address,
+        memory_word,
+        flags,
+        waits,
+        restore_each_tstate,
+    } = scenario;
     let prefix = match prefix_byte {
         0xDD => super::M1Prefix::IndexIx,
         0xFD => super::M1Prefix::IndexIy,
@@ -8936,26 +8951,21 @@ fn dd_fd_absolute_index_pair_load_store_covers_waits_wrap_and_replay() {
         );
         let initial_pair_value = 0xA100 | u16::from(opcode_byte);
         let memory_word = 0x5A3C;
-        let continuous = run_index_absolute_pair_transfer(
-            prefix,
+        let scenario = IndexPairTransferScenario {
+            prefix_byte: prefix,
             opcode_byte,
             initial_pair_value,
-            0xFFFF,
+            address: 0xFFFF,
             memory_word,
-            0xD3,
-            [1, 0, 1, 1],
-            false,
-        );
-        let partitioned = run_index_absolute_pair_transfer(
-            prefix,
-            opcode_byte,
-            initial_pair_value,
-            0xFFFF,
-            memory_word,
-            0xD3,
-            [1, 0, 1, 1],
-            true,
-        );
+            flags: 0xD3,
+            waits: [1, 0, 1, 1],
+            restore_each_tstate: false,
+        };
+        let continuous = run_index_absolute_pair_transfer(scenario);
+        let partitioned = run_index_absolute_pair_transfer(IndexPairTransferScenario {
+            restore_each_tstate: true,
+            ..scenario
+        });
         assert_eq!(continuous.0.snapshot(), partitioned.0.snapshot());
         assert_eq!(continuous.1, partitioned.1);
         assert_eq!(continuous.2, partitioned.2);
@@ -10931,7 +10941,7 @@ fn complete_ed_block_io_read_cycle(
     .unwrap();
     maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
 
-    for wait_index in 1..=u32::from(wait_tstates) {
+    for wait_index in 1..=wait_tstates {
         let Z80Action::IoRead(tw) = cpu.next_action().unwrap() else {
             panic!("expected ED block I/O port-read external wait state");
         };
@@ -10939,8 +10949,8 @@ fn complete_ed_block_io_read_cycle(
         cpu.complete_io_read_tstate(ed_block_io_read_wait_for(
             transaction_id,
             port_address,
-            u32::from(wait_index) + 1,
-            wait_index < u32::from(wait_tstates),
+            wait_index + 1,
+            wait_index < wait_tstates,
         ))
         .unwrap();
         maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
@@ -11008,7 +11018,7 @@ fn complete_ed_block_io_write_cycle(
     .unwrap();
     maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
 
-    for wait_index in 1..=u32::from(wait_tstates) {
+    for wait_index in 1..=wait_tstates {
         let Z80Action::IoWrite(tw) = cpu.next_action().unwrap() else {
             panic!("expected ED block I/O port-write external wait state");
         };
@@ -11017,8 +11027,8 @@ fn complete_ed_block_io_write_cycle(
             transaction_id,
             port_address,
             value,
-            u32::from(wait_index) + 1,
-            wait_index < u32::from(wait_tstates),
+            wait_index + 1,
+            wait_index < wait_tstates,
         ))
         .unwrap();
         maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
