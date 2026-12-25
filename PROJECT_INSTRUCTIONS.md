@@ -1,12 +1,12 @@
-> **Checkpoint operacional — 25/12/2026:** `main` = `4eb409e7270e154d952a13b17c53a740d1d4cc6d`. PRs Z80 #2113–#2117 (RRD/RLD, block transfer, block compare e Block I/O) estão MERGED; PR #2118 sincronizou a documentação de produção. CI pós-merge #2118 = SUCCESS (run 51824672473) no SHA exato. Snapshot CPU-local em main: schema v31.
+> **Checkpoint de produção — 25/12/2026:** `main` = `4cbd45fc3a9d919420a78665f2caa14c0b6500a3`. PR #2119 (ED 70 `IN (C)` / ED 71 `OUT (C),0`) MERGED por squash; CPU-local snapshot schema v32. CI pós-merge run `51827676868` = SUCCESS no SHA exato; checks aplicáveis de change-impact, workspace, Release, targeted SMS, Linux A08-5, documentation hygiene, R3 e quality/unit = SUCCESS. Jobs condicionais SKIPPED não são PASS.
 >
-> **PR #2119 aberta — Z80 ED aliases:** ED 70 `IN (C)` e ED 71 `OUT (C),0`, aliases não documentados implementados como OBSERVATION da V1, sem alegação de comportamento físico. A candidata usa snapshot schema v32, WAIT/restore e contratos I/O V2; não habilita I/O de produção. CI da PR está em validação; não integrada.
+> **Cobertura Z80 em main:** BASE 252; CB 256; ED 78 (178 encodings undefined); DD/FD/DDCB/FDCB ainda não portados. ED70/71 são aliases não documentados sustentados por OBSERVATION da V1; não são FACT de silício e não habilitam I/O SMS de produção. A matriz executável TSV permanece fonte de verdade por encoding.
 >
-> **Cobertura da candidata:** BASE 252, CB 256, ED 78; 178 ED undefined. DD/FD/DDCB/FDCB ainda não implementados. A candidata não é baseline main até merge e CI pós-merge.
+> **Próximo plano Z80 — port por subsistemas:** (1) DD/FD + IX/IY em executor parametrizado compartilhado; (2) prefixos repetidos/ignorados e exceções H/L; (3) DDCB/FDCB com executor compartilhado; (4) interrupções, HALT, EI delay, IFF1/IFF2, IM0/1/2 e acknowledge; (5) snapshot/replay, WAIT, determinismo e fechamento E7. Não criar PR por pequenos grupos de opcodes. Não iniciar E8/ZEXDOC/ZEXALL antes do fechamento de E7.
 >
-> **Direção:** após o lote ED70/71, retomar DD/FD/IX/IY e depois DDCB/FDCB. E7 permanece OPEN; E8/ZEXDOC/ZEXALL permanecem BLOCKED até E7 fechar. F-021 (Block I/O) e F-022 (Block transfer/compare) são famílias distintas.
+> **Etapa seguinte ao Z80:** port integral do YM2413/OPLL da V1 para Rust V2, sob CHRONOS como autoridade temporal única, após a fatia vertical SMS com PSG estar funcional. Preservar semântica e tabelas do chip; otimizar por aritmética inteira/fixed-point, tabelas pré-computadas validadas, zero alocação no caminho de amostras, determinismo e profiling real. O host de áudio apenas consome PCM; nunca avança o chip.
 >
-> **Limites globais:** CHRONOS é autoridade temporal única; execução serial; GUI não emula nem controla ciclos. G0 PASS; G1 DEFERRED; G2 PARTIAL/OPEN; G3 IN PROGRESS; G4–G7 NOT RUN. Mapper, production I/O, IRQ, raster clock autônomo, PCM, boot completo e gameplay continuam não validados. Preservar `BlockUnresolved` e UNKNOWNs; ROM/BIOS nunca versionadas.
+> **Limites globais:** CHRONOS é autoridade temporal única; execução serial; GUI não emula nem controla ciclos. G0 PASS; G1 DEFERRED; G2 PARTIAL/OPEN; G3 IN PROGRESS; G4–G7 NOT RUN. Mapper, production I/O, IRQ, raster clock autônomo, PCM/FM integrado, boot completo e gameplay continuam não validados. Preservar `BlockUnresolved` e UNKNOWNs; ROM/BIOS nunca versionadas.
 >
 > ---
 >

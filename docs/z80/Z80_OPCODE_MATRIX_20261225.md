@@ -1,6 +1,6 @@
 # Z80 opcode matrix — Z80-01
 
-**Baseline:** `main` at `4eb409e7270e154d952a13b17c53a740d1d4cc6d` (PR #2118 documentation reconciliation merged; CPU-local snapshot schema v31). The ED 70/71 rows below describe the current production-PR candidate, not main until merged.
+**Baseline:** `main` at `4cbd45fc3a9d919420a78665f2caa14c0b6500a3` (PR #2119 merged; CPU-local snapshot schema v32). ED 70/71 are implemented as bounded V1-observed compatibility aliases.
 **Scope:** 7 opcode spaces × 256 encodings = 1,792 rows, plus explicit prefix-chain cases.
 **Purpose:** executable traceability inventory for Z80-02 through Z80-09. This is not evidence of physical silicon behavior.
 
@@ -28,7 +28,7 @@
 |---|---:|---:|
 | BASE | 256 | 252 implemented; CB/ED prefixes are partial and DD/FD prefixes remain missing |
 | CB | 256 | 256 implemented, including all 24 `(HL)` read-modify-write forms |
-| ED | 256 | 78 implemented in the ED 70/71 candidate; 178 undefined encodings remain |
+| ED | 256 | 78 implemented on main; 178 undefined/reserved encodings remain |
 | DD | 256 | 0 implemented |
 | FD | 256 | 0 implemented |
 | DDCB | 256 | 0 implemented |
@@ -40,12 +40,13 @@
 1. Z80-01 — this inventory and traceability gate.
 2. Z80-02 — close BASE, including E3 and HALT base/M1-refresh (PR #2098 and PR #2102 merged).
 3. Z80-03 — complete CB, including (HL) read/modify/write; all 256 encodings are implemented on this baseline.
-4. Z80-04 — ED special-register, aliases, RRD/RLD, ED absolute pairs, block transfer, block compare and block I/O are present. ED 70/71 are implemented as bounded V1-observed compatibility aliases in the candidate; after merge, resume DD/FD and indexed-CB work.
-5. Z80-05 — DD/FD, IX/IY, repeated-prefix precedence, ignored-prefix fallbacks and H/L exceptions.
-6. Z80-06 — DDCB/FDCB displacement, memory operations and optional register copies.
-7. Z80-07 — HALT/INT/NMI, IFF1/IFF2, EI delay and IM0/1/2.
-8. Z80-08 — CHRONOS/bus adapter integration, WAIT, I/O, interrupt acknowledge, snapshots and replay.
+4. Z80-04 — ED special-register, aliases, RRD/RLD, ED absolute pairs, block transfer, block compare, block I/O and ED70/71 aliases are present on main. ED70/71 remain bounded V1 OBSERVATIONS, not documented ZiLOG instructions or silicon FACTs.
+5. Z80-05 — DD/FD and IX/IY as one shared index-register subsystem, including repeated-prefix precedence, ignored-prefix fallbacks and H/L exceptions.
+6. Z80-06 — DDCB/FDCB as one shared indexed-CB subsystem: displacement, memory operations and optional register copies.
+7. Z80-07 — interrupt subsystem: HALT/INT/NMI, IFF1/IFF2, EI delay, IM0/1/2 and acknowledge.
+8. Z80-08 — close CHRONOS/bus adapter integration, WAIT, snapshots, replay and deterministic partitioning across all implemented families.
 9. Z80-09 — E7 closure. ZEXDOC/ZEXALL remain blocked until E7 is closed.
+10. After Z80 closure and once the SMS PSG vertical slice is functional: complete YM2413/OPLL V1-to-V2 port under CHRONOS, then optimize with measured profiling.
 
 ## Evidence boundaries
 

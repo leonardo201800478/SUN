@@ -3,10 +3,10 @@
 ## Baseline confirmado
 
 - Repositório: `leonardo201800478/SUN`.
-- `main` antes da PR de aliases: `4eb409e7270e154d952a13b17c53a740d1d4cc6d`.
-- PR #2118 (reconciliação documental após #2113–#2117): MERGED no SHA `4eb409e7270e154d952a13b17c53a740d1d4cc6d`; os checks aplicáveis da PR passaram.
-- Snapshot CPU-local no baseline da main: schema v31.
-- A PR de produção seguinte é um candidato separado para ED 70/71; não considerar seu conteúdo integrado até o squash merge e CI pós-merge.
+- `main`: `4cbd45fc3a9d919420a78665f2caa14c0b6500a3` (squash merge da PR #2119).
+- PR #2118 sincronizou a documentação após #2113–#2117; PR #2119 integrou ED 70/71.
+- Snapshot CPU-local no baseline atual: schema v32.
+- CI pós-merge da PR #2119: run `51827676868`, SUCCESS no SHA exato `4cbd45fc3a9d919420a78665f2caa14c0b6500a3`. Checks aplicáveis: change-impact, workspace Rust Windows (fmt/Clippy/testes), Release Windows, targeted SMS, Linux A08-5, documentation hygiene, R3 audit e quality/unit regression = SUCCESS. Jobs condicionais SKIPPED não foram contados como PASS.
 
 ## Registro de produção — sequência Z80
 
@@ -49,19 +49,20 @@
 - Checks aplicáveis da PR: targeted SMS regression, Rust quality/unit regression, R3 audit source, R4 bus probes, change-impact e documentation hygiene = SUCCESS. Jobs condicionais SKIPPED não foram contados como PASS.
 - CI pós-merge run `51824672473`: SUCCESS no SHA exato `4eb409e7270e154d952a13b17c53a740d1d4cc6d`.
 
-## PR #2119 — ED 70/71 (OPEN; não integrada)
+### PR #2119 — ED 70/71 aliases I/O (MERGED)
 
-- PR #2119 aberta sobre base `4eb409e7270e154d952a13b17c53a740d1d4cc6d`; escopo: ED 70 `IN (C)` e ED 71 `OUT (C),0`, ambos encodings não documentados.
-- ED 70 lê a porta BC, descarta o byte e atualiza flags conforme o padrão IN; F3/F5, WZ=BC+1 e Q/previous-Q são OBSERVATIONS da V1.
-- ED 71 escreve zero na porta BC, preserva flags e atualiza WZ=BC+1 como OBSERVATION da V1.
-- Ambos usam dois M1 + ciclo I/O T1/T2/TW automático/T3, 12T nominais, WAIT suspensível e transação de barramento com commit exactly-once para escrita.
-- Snapshot CPU-local schema v32 no candidato; contexto valida PC, R, transação, BC, flags, Q/previous-Q e WZ. Sem migração implícita.
-- A implementação não habilita portas de produção SMS nem prova comportamento físico. Evidência = OBSERVATION da V1; não promover a FACT.
-- F-021 e F-022 não são alterados.
+- PR #2119 MERGED por squash; PR HEAD validado `298112b5c480c382ecc1f8bb304d8b3b5525c1f6`; merge SHA `4cbd45fc3a9d919420a78665f2caa14c0b6500a3`.
+- ED 70 `IN (C)`: lê a porta BC, descarta o byte e atualiza flags conforme o padrão IN. F3/F5, WZ=BC+1 e Q/previous-Q são OBSERVATIONS da V1.
+- ED 71 `OUT (C),0`: escreve zero na porta BC, preserva flags e atualiza WZ=BC+1 como OBSERVATION da V1.
+- Ambos usam dois M1 + ciclo I/O T1/T2/TW automático/T3, 12T nominais, WAIT suspensível e transação de barramento; escrita tem commit exactly-once.
+- Snapshot CPU-local schema v32; contexto valida PC, R, transação, BC, flags, Q/previous-Q e WZ. Sem migração implícita.
+- Não habilita portas de produção SMS nem prova comportamento físico. Evidência dos aliases = OBSERVATION da V1; não promover a FACT.
+- CI pré-merge e CI pós-merge (run `51827676868`) SUCCESS nos SHAs exatos; jobs condicionais SKIPPED não foram contados como PASS.
+- F-021 e F-022 não foram alterados.
 
 ## Z80 — cobertura
 
-A matriz executável `docs/z80/Z80_OPCODE_MATRIX_20261225.tsv` no candidato ED70/71 registra:
+A matriz executável `docs/z80/Z80_OPCODE_MATRIX_20261225.tsv` no baseline main `4cbd45fc3a9d919420a78665f2caa14c0b6500a3` registra:
 
 | Espaço | Implementados | Outros estados |
 |---|---:|---|
@@ -70,12 +71,13 @@ A matriz executável `docs/z80/Z80_OPCODE_MATRIX_20261225.tsv` no candidato ED70
 | ED | 78 | 178 undefined |
 | DD / FD / DDCB / FDCB | 0 | 256 missing em cada espaço |
 
-Esses números são inventário do harness, não fechamento semântico, timing físico ou compatibilidade com jogos. O candidato ED70/71 só passa a baseline de main após merge e CI pós-merge.
+Esses números são inventário do harness, não fechamento semântico, timing físico ou compatibilidade com jogos. ED 70/71 estão implementados na main como aliases de compatibilidade OBSERVATION, não como instruções documentadas nem prova de comportamento físico.
 
 ## Próxima execução
 
-- Após integrar ED70/71, retomar DD/FD, IX/IY, precedência de prefixos repetidos, fallback de prefixo ignorado e exceções H/L, em lotes coesos.
-- Depois DDCB/FDCB; manter E7 como gate anterior à validação E8.
+- Próxima frente Z80: portar por subsistemas, não por pequenos lotes de opcodes: DD/FD e IX/IY com executor compartilhado; precedência de prefixos repetidos, fallback de prefixos ignorados e exceções H/L; depois DDCB/FDCB com executor compartilhado.
+- Em seguida fechar interrupções (HALT/INT/NMI, EI delay, IFF1/IFF2, IM0/1/2, acknowledge e integração de barramento), snapshots/replay e critérios E7. E8/ZEXDOC/ZEXALL seguem bloqueados até fechamento de E7.
+- Após concluir Z80, planejar o port integral do YM2413/OPLL da V1 para Rust V2 sob CHRONOS, respeitando o pré-requisito de SMS PSG/runtime funcional. A V1 é oráculo comportamental; a implementação V2 deve ser otimizada, determinística e sem timing ownership no host de áudio.
 - E7 permanece OPEN; E8, ZEXDOC e ZEXALL permanecem BLOCKED até o fechamento de E7.
 - Não declarar gameplay ou compatibilidade com ROM a partir de testes sintéticos.
 
