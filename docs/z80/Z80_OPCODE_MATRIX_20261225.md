@@ -1,6 +1,6 @@
 # Z80 opcode matrix — Z80-01
 
-**Baseline:** `main` at `c18807fbce82c4fde86e82487336a32683d79601` (PR #2124 merged; CPU-local snapshot schema v35). ED 70/71 remain bounded V1-observed compatibility aliases.
+**Baseline:** `main` at `6efab046290196ec36f22553f38eec6474f864e0` (PR #2125 merged; CPU-local snapshot schema v35). PR #2126 proposes E3A2 DD/FD execution and snapshot schema v36.
 **Scope:** 7 opcode spaces × 256 encodings = 1,792 rows, plus explicit prefix-chain cases.
 **Purpose:** executable traceability inventory for Z80-02 through Z80-09. This is not evidence of physical silicon behavior.
 
@@ -21,7 +21,7 @@
 - `M1+RFSH` is one M1 machine cycle with refresh pins; it is not a second memory transaction.
 - Conditional and repeating timings are expressed as not-taken/taken or first-iteration/repeat values.
 - DD/FD fallback is executable where the existing BASE decoder supports the terminal opcode. This code-path inventory does not replace dedicated discriminating tests for every prefix/opcode combination.
-- IX/IY indexed-memory, half-register, displacement and indexed-CB operations remain fail-closed until their V2 handlers are implemented.
+- E3A2 absolute IX/IY transfers, PUSH/POP IX/IY and EX(SP),IX/IY are implemented in PR #2126 and are pending CI/merge. Displacement, half-register, H/L substitution exceptions and indexed-CB remain fail-closed.
 
 ## Current V2 baseline (main SHA above)
 
