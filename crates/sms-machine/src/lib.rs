@@ -6977,12 +6977,8 @@ mod tests {
             3,
         )
         .unwrap();
-        let machine = synthetic_machine_with_context(
-            vec![0x00],
-            0,
-            Z80Registers::default(),
-            context,
-        );
+        let machine =
+            synthetic_machine_with_context(vec![0x00], 0, Z80Registers::default(), context);
 
         assert!(!machine.is_sms1_software_compatibility_context());
         assert_eq!(
