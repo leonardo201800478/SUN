@@ -1037,14 +1037,13 @@ fn ed_block_io_context_valid(context: EdBlockIoContext, next_transaction_id: u64
         return false;
     };
     let input = ed_block_io_is_input(context.opcode);
-    let next_b = (context.original_bc >> 8) as u8.wrapping_sub(1);
+    let next_b = ((context.original_bc >> 8) as u8).wrapping_sub(1);
     let expected_port = if input {
         context.original_bc
     } else {
         (u16::from(next_b) << 8) | (context.original_bc & 0x00FF)
     };
-    direction != 0
-        && context.port_address == expected_port
+    context.port_address == expected_port
         && context.second_m1_transaction_id.checked_add(1).is_some()
         && context.second_m1_transaction_id.checked_add(2).is_some()
         && context.second_m1_transaction_id.checked_add(3) == Some(next_transaction_id)
