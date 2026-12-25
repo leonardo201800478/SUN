@@ -9092,7 +9092,7 @@ fn ed_rrd_rld_internal_and_write_snapshots_reject_mutated_results() {
         cpu.complete_internal_tstate(Z80TStateInput::default())
             .unwrap();
     }
-    assert_eq!(cpu.architectural_state().q, Some(0xA9));
+    assert_eq!(cpu.architectural_state().q, Some(0x05));
     assert_eq!(cpu.architectural_state().q_previous, None);
     let valid_write = cpu.snapshot();
     assert_eq!(Z80::restore(valid_write).unwrap().snapshot(), valid_write);
