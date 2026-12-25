@@ -8217,7 +8217,8 @@ impl Z80 {
                             && snapshot.registers.r == refresh_after_m1
                             && state.phase != MemoryReadPhase::T4
                             && m1_transaction_id.checked_add(1) == Some(state.transaction_id)
-                            && m1_transaction_id.checked_add(2) == Some(snapshot.next_transaction_id)
+                            && m1_transaction_id.checked_add(2)
+                                == Some(snapshot.next_transaction_id)
                     }
                     MemoryReadPurpose::LoadIndexPairImmediateHigh {
                         prefix,
@@ -8240,7 +8241,8 @@ impl Z80 {
                             && snapshot.registers.r == refresh_after_m1
                             && state.phase != MemoryReadPhase::T4
                             && m1_transaction_id.checked_add(2) == Some(state.transaction_id)
-                            && m1_transaction_id.checked_add(3) == Some(snapshot.next_transaction_id)
+                            && m1_transaction_id.checked_add(3)
+                                == Some(snapshot.next_transaction_id)
                     }
                     MemoryReadPurpose::JumpImmediateLow {
                         instruction_address,
