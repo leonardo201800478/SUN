@@ -29,9 +29,10 @@ pub use sun_sms_machine::{
     SmsMachineContextAuthority, SmsVdpRasterCursor,
 };
 pub use sun_sms_machine::{SmsCpuRunReport, SmsCpuRunStopReason, WaitSampleInput};
+pub use sun_sms_machine::{SmsVdpBoundaryCaptureRunError, SmsVdpBoundaryCaptureRunOutcome};
 use sun_sms_machine::{
-    SmsMachineError, SmsVdpBoundaryCaptureRunError, SmsVdpBoundaryCaptureRunOutcome,
-    SmsVdpBoundaryRunError, SmsVdpBoundaryRunOutcome, SmsVdpLineBoundary, VdpRasterDispatchError,
+    SmsMachineError, SmsVdpBoundaryRunError, SmsVdpBoundaryRunOutcome, SmsVdpLineBoundary,
+    VdpRasterDispatchError,
 };
 pub use sun_sms_machine::{SmsPsgCaptureRunError, SmsPsgCaptureRunReport, SmsPsgCaptureSample};
 pub use sun_sms_vdp::SpriteLimitMode;
@@ -1805,7 +1806,7 @@ impl SmsRuntime {
                 }
                 dispatched @ SmsVdpBoundaryCaptureRunOutcome::Dispatched { .. } => {
                     if scanline_index < VDP_MODE4_STATIC_FRAME_LINES as u16 {
-                        let scanline = self
+                        let scanline_result = self
                             .machine
                             .vdp()
                             .render_mode4_scanline_with_sprite_limit(
@@ -1826,13 +1827,17 @@ impl SmsRuntime {
                                     sprite_overflow: composed.sprite_overflow,
                                     sprites_on_line: composed.sprites_on_line,
                                 }
-                            })
-                            .map_err(|error| {
-                                SmsRuntimeSoftwareFrameCaptureError::RenderAfterDispatch {
+                            });
+                        let scanline = match scanline_result {
+                            Ok(scanline) => scanline,
+                            Err(error) => {
+                                assembler.poison_after_dispatch_failure();
+                                return Err(SmsRuntimeSoftwareFrameCaptureError::RenderAfterDispatch {
                                     boundary: Box::new(dispatched),
                                     error,
-                                }
-                            })?;
+                                });
+                            }
+                        };
                         if let Some(frame) = assembler
                             .accept_dispatched_line(boundary, scanline)
                             .map_err(SmsRuntimeSoftwareFrameCaptureError::Assembly)?
