@@ -11088,14 +11088,10 @@ fn dd_fd_jp_index_register_uses_last_prefix_and_preserves_instruction_boundary()
         (&[0xDD, 0xFD][..], 0x1234, 0xABCD, 0xABCD, M1Prefix::IndexIy),
         (&[0xFD, 0xDD][..], 0x1234, 0xABCD, 0x1234, M1Prefix::IndexIx),
     ] {
-        let mut cpu = Z80::new(Z80Registers {
-            pc: 0,
-            ..Z80Registers::default()
-        });
         let mut arch = Z80ArchitecturalState::synthetic_zeroed();
         arch.ix = ix;
         arch.iy = iy;
-        cpu = Z80::new_with_architectural_state(cpu.registers(), arch);
+        let mut cpu = Z80::new_with_architectural_state(Z80Registers::default(), arch);
 
         for (index, prefix) in prefixes.iter().copied().enumerate() {
             let id = cpu.begin_instruction().unwrap();
