@@ -7874,7 +7874,6 @@ fn ed_in_r_c_snapshot_rejects_mismatched_port_register_and_flags() {
     assert_eq!(Z80::restore(wrong_flags), Err(Z80Error::InvalidSnapshot));
 }
 
-
 fn maybe_restore_ed_pair_cpu(cpu: &mut Z80, restore_each_tstate: bool) {
     if restore_each_tstate {
         *cpu = Z80::restore(cpu.snapshot()).unwrap();
@@ -7896,13 +7895,8 @@ fn complete_ed_pair_prefix(cpu: &mut Z80, opcode_byte: u8, restore_each_tstate: 
     let second_m1_id = prefix_id + 1;
     cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
     maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
-    cpu.complete_m1_tstate(wait(
-        second_m1_id,
-        0,
-        WaitBoundary::T2Falling,
-        false,
-    ))
-    .unwrap();
+    cpu.complete_m1_tstate(wait(second_m1_id, 0, WaitBoundary::T2Falling, false))
+        .unwrap();
     maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
     cpu.complete_m1_tstate(opcode(second_m1_id, opcode_byte))
         .unwrap();
@@ -7952,13 +7946,8 @@ fn complete_ed_pair_memory_read(
         assert_eq!(tw.transaction_id, transaction_id);
         assert_eq!(tw.address, address);
         assert_eq!(tw.phase, MemoryReadPhase::Wait);
-        cpu.complete_memory_read_tstate(wait(
-            transaction_id,
-            1,
-            WaitBoundary::TwFalling,
-            false,
-        ))
-        .unwrap();
+        cpu.complete_memory_read_tstate(wait(transaction_id, 1, WaitBoundary::TwFalling, false))
+            .unwrap();
         maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
     }
 
@@ -8018,14 +8007,8 @@ fn complete_ed_pair_memory_write(
         assert_eq!(tw.address, address);
         assert_eq!(tw.data, data);
         assert_eq!(tw.phase, MemoryWritePhase::Wait);
-        cpu.complete_memory_write_tstate(write_wait(
-            transaction_id,
-            address,
-            data,
-            1,
-            false,
-        ))
-        .unwrap();
+        cpu.complete_memory_write_tstate(write_wait(transaction_id, address, data, 1, false))
+            .unwrap();
         maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
     }
 
@@ -8078,7 +8061,10 @@ fn run_ed_absolute_pair_transfer(
         waits[0],
         restore_each_tstate,
     );
-    assert_eq!(super::read_register_pair(&cpu.registers(), pair), initial_pair_value);
+    assert_eq!(
+        super::read_register_pair(&cpu.registers(), pair),
+        initial_pair_value
+    );
     elapsed_tstates += complete_ed_pair_memory_read(
         &mut cpu,
         second_m1_id + 2,
@@ -8114,7 +8100,10 @@ fn run_ed_absolute_pair_transfer(
                 waits[3],
                 restore_each_tstate,
             );
-            assert_eq!(super::read_register_pair(&cpu.registers(), pair), memory_word);
+            assert_eq!(
+                super::read_register_pair(&cpu.registers(), pair),
+                memory_word
+            );
         }
         super::EdAbsolutePairDirection::Store => {
             let [low_byte, high_byte] = initial_pair_value.to_le_bytes();
@@ -8127,7 +8116,10 @@ fn run_ed_absolute_pair_transfer(
                 restore_each_tstate,
             );
             writes.push((address, low_byte));
-            assert_eq!(super::read_register_pair(&cpu.registers(), pair), initial_pair_value);
+            assert_eq!(
+                super::read_register_pair(&cpu.registers(), pair),
+                initial_pair_value
+            );
             elapsed_tstates += complete_ed_pair_memory_write(
                 &mut cpu,
                 second_m1_id + 4,
@@ -8159,14 +8151,46 @@ fn run_ed_absolute_pair_transfer(
 #[test]
 fn ed_absolute_pair_load_store_covers_all_pairs_wrap_and_waits() {
     let cases = [
-        (0x43_u8, Z80RegisterPair::BC, super::EdAbsolutePairDirection::Store),
-        (0x4B, Z80RegisterPair::BC, super::EdAbsolutePairDirection::Load),
-        (0x53, Z80RegisterPair::DE, super::EdAbsolutePairDirection::Store),
-        (0x5B, Z80RegisterPair::DE, super::EdAbsolutePairDirection::Load),
-        (0x63, Z80RegisterPair::HL, super::EdAbsolutePairDirection::Store),
-        (0x6B, Z80RegisterPair::HL, super::EdAbsolutePairDirection::Load),
-        (0x73, Z80RegisterPair::SP, super::EdAbsolutePairDirection::Store),
-        (0x7B, Z80RegisterPair::SP, super::EdAbsolutePairDirection::Load),
+        (
+            0x43_u8,
+            Z80RegisterPair::BC,
+            super::EdAbsolutePairDirection::Store,
+        ),
+        (
+            0x4B,
+            Z80RegisterPair::BC,
+            super::EdAbsolutePairDirection::Load,
+        ),
+        (
+            0x53,
+            Z80RegisterPair::DE,
+            super::EdAbsolutePairDirection::Store,
+        ),
+        (
+            0x5B,
+            Z80RegisterPair::DE,
+            super::EdAbsolutePairDirection::Load,
+        ),
+        (
+            0x63,
+            Z80RegisterPair::HL,
+            super::EdAbsolutePairDirection::Store,
+        ),
+        (
+            0x6B,
+            Z80RegisterPair::HL,
+            super::EdAbsolutePairDirection::Load,
+        ),
+        (
+            0x73,
+            Z80RegisterPair::SP,
+            super::EdAbsolutePairDirection::Store,
+        ),
+        (
+            0x7B,
+            Z80RegisterPair::SP,
+            super::EdAbsolutePairDirection::Load,
+        ),
     ];
     let addresses = [0x0000_u16, 0x00FF, 0x1234, 0xFFFE, 0xFFFF];
     let flags = [0x00_u8, 0xFF, 0xA5];
