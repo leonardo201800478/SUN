@@ -362,9 +362,8 @@ where
 
         match outcome {
             Err(error) => {
-                self.frame_capture.clear();
-                self.frame_audio_offset = 0;
-                self.frame_capture_counted = false;
+                // Retain the staged samples with the partial runtime/frame state.
+                // A retry resumes the same frame; reset replaces the whole session.
                 Err(SmsAudioSessionFrameError::Runtime(error))
             }
             Ok(SmsRuntimeSoftwareFrameCaptureOutcome::StoppedBeforeBoundary {
@@ -833,7 +832,7 @@ mod tests {
         assert_eq!(session.counters().pcm_frames_produced, 0);
         assert_eq!(session.counters().pcm_frames_delivered, 0);
         assert_eq!(session.pending_capture_samples(), 0);
-        assert!(session.frame_capture.is_empty());
+        assert!(!session.frame_capture.is_empty());
         assert!(session.pending_frame.is_none());
     }
 
