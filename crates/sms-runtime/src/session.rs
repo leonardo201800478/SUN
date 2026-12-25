@@ -602,14 +602,8 @@ mod tests {
         assert_eq!(report.tstates_completed, 49);
         assert_eq!(report.end_time, MachineTime::from_ticks(147));
         assert_eq!(runtime.machine().memory().cartridge().sega_bank(1), Some(3));
-        assert_eq!(
-            runtime.machine().memory().read(0x4000),
-            BusRead::Driven(3)
-        );
-        assert_eq!(
-            runtime.machine().memory().read(0xFFFE),
-            BusRead::Driven(3)
-        );
+        assert_eq!(runtime.machine().memory().read(0x4000), BusRead::Driven(3));
+        assert_eq!(runtime.machine().memory().read(0xFFFE), BusRead::Driven(3));
         let vdp = runtime.machine().vdp().snapshot();
         assert_eq!(vdp.vram[0], 0x5A);
         assert_eq!(vdp.address, 1);
