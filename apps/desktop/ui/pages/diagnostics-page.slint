@@ -2,6 +2,11 @@ export component DiagnosticsPage inherits Rectangle {
     in property <string> backend-status: "";
     in property <string> input-status: "";
     in property <string> rom-path: "";
+    in property <string> video-counters-text: "";
+    in property <string> diagnostic-error: "";
+    in property <string> diagnostic-pc: "";
+    in property <string> diagnostic-operation: "";
+    in property <string> diagnostic-chronos: "";
     background: transparent;
     VerticalLayout {
         padding: 22px;
@@ -18,6 +23,15 @@ export component DiagnosticsPage inherits Rectangle {
                 spacing: 10px;
                 Text { text: "BACKEND"; color: #8bd5ca; font-size: 11px; font-weight: 800; }
                 Text { text: root.backend-status; color: #e7b66d; wrap: word-wrap; }
+                Rectangle { height: 1px; background: #2a3948; }
+                Text { text: "VÍDEO (MODE 4 vs. UNCONFIGURED)"; color: #8bd5ca; font-size: 11px; font-weight: 800; }
+                Text { text: root.video-counters-text == "" ? "Sem frames ainda" : root.video-counters-text; color: #9fc5e8; wrap: word-wrap; }
+                Rectangle { height: 1px; background: #2a3948; }
+                Text { text: "ÚLTIMO DIAGNÓSTICO ESTRUTURADO"; color: #8bd5ca; font-size: 11px; font-weight: 800; }
+                Text { text: "Erro: " + (root.diagnostic-error == "" ? "nenhum" : root.diagnostic-error); color: root.diagnostic-error == "" ? #92a5b7 : #f08c7d; wrap: word-wrap; }
+                Text { text: "PC: " + (root.diagnostic-pc == "" ? "N/D" : root.diagnostic-pc); color: #edf3f8; wrap: word-wrap; }
+                Text { text: "Operação/Porta: " + (root.diagnostic-operation == "" ? "N/D" : root.diagnostic-operation); color: #edf3f8; wrap: word-wrap; }
+                Text { text: "CHRONOS: " + (root.diagnostic-chronos == "" ? "N/D" : root.diagnostic-chronos); color: #edf3f8; wrap: word-wrap; }
                 Rectangle { height: 1px; background: #2a3948; }
                 Text { text: "MÍDIA"; color: #8bd5ca; font-size: 11px; font-weight: 800; }
                 Text { text: root.rom-path == "" ? "Nenhuma ROM selecionada" : root.rom-path; color: #edf3f8; wrap: word-wrap; }

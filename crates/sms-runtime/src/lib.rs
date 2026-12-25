@@ -37,8 +37,8 @@ pub use sun_sms_machine::{SmsPsgCaptureRunError, SmsPsgCaptureRunReport, SmsPsgC
 pub use sun_sms_machine::{SmsVdpBoundaryCaptureRunError, SmsVdpBoundaryCaptureRunOutcome};
 pub use sun_sms_vdp::SpriteLimitMode;
 use sun_sms_vdp::{
-    VDP_MODE4_STATIC_FRAME_LINES, VdpRenderError, VdpRgbScanline, VdpRgbStaticFrame,
-    sms1_cram_palette_to_rgb,
+    VDP_MODE4_STATIC_FRAME_LINES, VdpRenderBlockReason, VdpRenderError, VdpRgbScanline,
+    VdpRgbStaticFrame, sms1_cram_palette_to_rgb,
 };
 use sun_z80_core::Z80Action;
 
@@ -84,6 +84,26 @@ pub struct SmsRuntime {
     sprite_limit_mode: SpriteLimitMode,
     frame_assembler: Option<SmsRuntimeFrameAssembler>,
     pending_completed_frame: Option<SmsRuntimeFrame>,
+}
+
+/// Pending Z80 bus/instruction operation reported in structured diagnostics.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SmsPendingIoOperation {
+    IoRead { port: u16 },
+    IoWrite { port: u16, data: u8 },
+    MemoryRead { address: u16 },
+    MemoryWrite { address: u16, data: u8 },
+    M1Fetch { address: u16 },
+}
+
+/// Read-only CPU/CHRONOS snapshot captured when reporting a runtime stop or error.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SmsDiagnosticSnapshot {
+    pub pc: u16,
+    pub operation: Option<SmsPendingIoOperation>,
+    pub chronos_ticks: u128,
+    pub frame_index: Option<u64>,
+    pub scanline_index: Option<u16>,
 }
 
 impl SmsRuntime {
@@ -172,6 +192,42 @@ impl SmsRuntime {
     /// Current caller-supplied raster position, if configured.
     pub const fn raster_cursor(&self) -> Option<SmsVdpRasterCursor> {
         self.machine.vdp_raster_cursor()
+    }
+
+    /// Read-only diagnostic snapshot of CPU PC, pending operation and CHRONOS position.
+    pub fn diagnostic_snapshot(&self) -> SmsDiagnosticSnapshot {
+        let cpu = self.machine.bridge().cpu();
+        let operation = match cpu.next_action() {
+            Ok(Z80Action::IoRead(pins)) => Some(SmsPendingIoOperation::IoRead {
+                port: pins.port_address,
+            }),
+            Ok(Z80Action::IoWrite(pins)) => Some(SmsPendingIoOperation::IoWrite {
+                port: pins.port_address,
+                data: pins.data,
+            }),
+            Ok(Z80Action::MemoryRead(pins)) => Some(SmsPendingIoOperation::MemoryRead {
+                address: pins.address,
+            }),
+            Ok(Z80Action::MemoryWrite(pins)) => Some(SmsPendingIoOperation::MemoryWrite {
+                address: pins.address,
+                data: pins.data,
+            }),
+            Ok(Z80Action::M1(pins)) => Some(SmsPendingIoOperation::M1Fetch {
+                address: pins.address,
+            }),
+            _ => None,
+        };
+        let position = self
+            .machine
+            .vdp_raster_cursor()
+            .map(SmsVdpRasterCursor::next_position);
+        SmsDiagnosticSnapshot {
+            pc: cpu.registers().pc,
+            operation,
+            chronos_ticks: self.machine.current_time().ticks(),
+            frame_index: position.map(|(frame, _)| frame),
+            scanline_index: position.map(|(_, line)| line),
+        }
     }
 
     /// Advance serially to one caller-supplied VDP line boundary.
@@ -1061,6 +1117,23 @@ impl SmsRuntimeFrame {
     }
 }
 
+/// Completed result of one software-modeled raster frame.
+///
+/// A `Mode4` frame is produced only when every active scanline (0..192) rendered
+/// in SMS1 Mode 4. If any active scanline ran outside Mode 4 (`Mode4NotEnabled`
+/// or `Mode4M3ClearUnresolved`), no pixel frame is fabricated; the frame finishes
+/// cleanly as `Unconfigured` with line counts so PSG audio still publishes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SmsRuntimeCompletedFrame {
+    Mode4(SmsRuntimeFrame),
+    Unconfigured {
+        frame_index: u64,
+        unconfigured_lines: u16,
+        mode4_lines: u16,
+        total_lines: u16,
+    },
+}
+
 /// Incremental assembler for one explicitly identified SMS1 Mode 4 raster stream.
 ///
 /// The first expected boundary is supplied by the owner. Only successfully
@@ -1073,6 +1146,8 @@ pub struct SmsRuntimeFrameAssembler {
     next_frame_index: Option<u64>,
     next_scanline_index: u16,
     scanlines: Vec<VdpRgbScanline>,
+    mode4_lines: u16,
+    unconfigured_lines: u16,
     poisoned: bool,
 }
 
@@ -1113,6 +1188,8 @@ impl SmsRuntimeFrameAssembler {
             next_frame_index: Some(frame_index),
             next_scanline_index: 0,
             scanlines: Vec::with_capacity(VDP_MODE4_STATIC_FRAME_LINES),
+            mode4_lines: 0,
+            unconfigured_lines: 0,
             poisoned: false,
         })
     }
@@ -1135,6 +1212,16 @@ impl SmsRuntimeFrameAssembler {
     /// Number of active scanlines accepted for the current incomplete frame.
     pub fn collected_scanlines(&self) -> usize {
         self.scanlines.len()
+    }
+
+    /// Number of active scanlines rendered in Mode 4 in the current frame.
+    pub const fn mode4_lines(&self) -> u16 {
+        self.mode4_lines
+    }
+
+    /// Number of active scanlines observed outside Mode 4 in the current frame.
+    pub const fn unconfigured_lines(&self) -> u16 {
+        self.unconfigured_lines
     }
 
     /// The next active line required by this assembler, if the frame index has
@@ -1193,10 +1280,16 @@ impl SmsRuntimeFrameAssembler {
         scanline: VdpRgbScanline,
     ) -> Result<Option<SmsRuntimeFrame>, SmsRuntimeFrameAssemblyError> {
         let expected_frame = self.validate_boundary(boundary)?;
+        if self.unconfigured_lines > 0 {
+            self.mode4_lines = self.mode4_lines.saturating_add(1);
+            self.next_scanline_index = self.next_scanline_index.saturating_add(1);
+            return Ok(None);
+        }
         if self.scanlines.capacity() == 0 {
             self.scanlines = Vec::with_capacity(VDP_MODE4_STATIC_FRAME_LINES);
         }
         self.scanlines.push(scanline);
+        self.mode4_lines = self.mode4_lines.saturating_add(1);
         if self.scanlines.len() < VDP_MODE4_STATIC_FRAME_LINES {
             self.next_scanline_index += 1;
             return Ok(None);
@@ -1208,7 +1301,66 @@ impl SmsRuntimeFrameAssembler {
         };
         self.next_frame_index = expected_frame.checked_add(1);
         self.next_scanline_index = 0;
+        self.mode4_lines = 0;
+        self.unconfigured_lines = 0;
         Ok(Some(completed))
+    }
+
+    fn accept_unconfigured_line(
+        &mut self,
+        boundary: SmsVdpLineBoundary,
+    ) -> Result<(), SmsRuntimeFrameAssemblyError> {
+        let _expected_frame = self.validate_boundary(boundary)?;
+        if self.unconfigured_lines == 0 {
+            self.scanlines.clear();
+        }
+        self.unconfigured_lines = self.unconfigured_lines.saturating_add(1);
+        self.next_scanline_index = self.next_scanline_index.saturating_add(1);
+        Ok(())
+    }
+
+    fn accept_unconfigured_mode4_line(
+        &mut self,
+        boundary: SmsVdpLineBoundary,
+    ) -> Result<(), SmsRuntimeFrameAssemblyError> {
+        let _expected_frame = self.validate_boundary(boundary)?;
+        self.mode4_lines = self.mode4_lines.saturating_add(1);
+        self.next_scanline_index = self.next_scanline_index.saturating_add(1);
+        Ok(())
+    }
+
+    fn complete_unconfigured_frame(
+        &mut self,
+        expected_frame: u64,
+        total_lines: u16,
+    ) -> Result<SmsRuntimeCompletedFrame, SmsRuntimeFrameAssemblyError> {
+        if self.poisoned {
+            return Err(SmsRuntimeFrameAssemblyError::SessionPoisonedAfterDispatchFailure);
+        }
+        let Some(current_frame) = self.next_frame_index else {
+            return Err(SmsRuntimeFrameAssemblyError::FrameIndexExhausted);
+        };
+        if current_frame != expected_frame {
+            return Err(SmsRuntimeFrameAssemblyError::OutOfOrderBoundary {
+                expected_frame: current_frame,
+                expected_scanline: self.next_scanline_index,
+                actual_frame: expected_frame,
+                actual_scanline: 0,
+            });
+        }
+        let unconfigured_lines = self.unconfigured_lines;
+        let mode4_lines = self.mode4_lines;
+        self.scanlines.clear();
+        self.mode4_lines = 0;
+        self.unconfigured_lines = 0;
+        self.next_frame_index = expected_frame.checked_add(1);
+        self.next_scanline_index = 0;
+        Ok(SmsRuntimeCompletedFrame::Unconfigured {
+            frame_index: expected_frame,
+            unconfigured_lines,
+            mode4_lines,
+            total_lines,
+        })
     }
 }
 
@@ -1485,7 +1637,7 @@ pub enum SmsRuntimeSoftwareFrameError {
 #[derive(Debug)]
 pub enum SmsRuntimeSoftwareFrameCaptureOutcome {
     FrameComplete {
-        frame: SmsRuntimeFrame,
+        frame: SmsRuntimeCompletedFrame,
         samples_written: usize,
     },
     StoppedBeforeBoundary {
@@ -1811,30 +1963,74 @@ impl SmsRuntime {
                 }
                 dispatched @ SmsVdpBoundaryCaptureRunOutcome::Dispatched { .. } => {
                     if scanline_index < VDP_MODE4_STATIC_FRAME_LINES as u16 {
-                        let scanline_result = self
-                            .machine
-                            .vdp()
-                            .render_mode4_scanline_with_sprite_limit(
+                        let scanline_result = if assembler.unconfigured_lines() > 0 {
+                            match self.machine.vdp().render_mode4_scanline_with_sprite_limit(
                                 scanline_index,
                                 cursor.display_height(),
                                 latched_vertical_scroll,
                                 self.sprite_limit_mode,
-                            )
-                            .map(|composed| {
-                                let palette = sms1_cram_palette_to_rgb(self.machine.vdp().cram());
-                                VdpRgbScanline {
-                                    pixels: core::array::from_fn(|x| {
-                                        palette[usize::from(composed.palette_indices[x])]
-                                    }),
-                                    backdrop: composed.backdrop,
-                                    sprite_indices: composed.sprite_indices,
-                                    sprite_collision: composed.sprite_collision,
-                                    sprite_overflow: composed.sprite_overflow,
-                                    sprites_on_line: composed.sprites_on_line,
+                            ) {
+                                Ok(_) => Ok(None),
+                                Err(error) => Err(error),
+                            }
+                        } else {
+                            self.machine
+                                .vdp()
+                                .render_mode4_scanline_with_sprite_limit(
+                                    scanline_index,
+                                    cursor.display_height(),
+                                    latched_vertical_scroll,
+                                    self.sprite_limit_mode,
+                                )
+                                .map(|composed| {
+                                    let palette =
+                                        sms1_cram_palette_to_rgb(self.machine.vdp().cram());
+                                    Some(VdpRgbScanline {
+                                        pixels: core::array::from_fn(|x| {
+                                            palette[usize::from(composed.palette_indices[x])]
+                                        }),
+                                        backdrop: composed.backdrop,
+                                        sprite_indices: composed.sprite_indices,
+                                        sprite_collision: composed.sprite_collision,
+                                        sprite_overflow: composed.sprite_overflow,
+                                        sprites_on_line: composed.sprites_on_line,
+                                    })
+                                })
+                        };
+                        match scanline_result {
+                            Ok(Some(scanline)) => {
+                                match assembler.accept_dispatched_line(boundary, scanline) {
+                                    Ok(Some(frame)) => self.pending_completed_frame = Some(frame),
+                                    Ok(None) => {}
+                                    Err(error) => {
+                                        assembler.poison_after_dispatch_failure();
+                                        return Err(SmsRuntimeSoftwareFrameCaptureError::Assembly(
+                                            error,
+                                        ));
+                                    }
                                 }
-                            });
-                        let scanline = match scanline_result {
-                            Ok(scanline) => scanline,
+                            }
+                            Ok(None) => {
+                                if let Err(error) =
+                                    assembler.accept_unconfigured_mode4_line(boundary)
+                                {
+                                    assembler.poison_after_dispatch_failure();
+                                    return Err(SmsRuntimeSoftwareFrameCaptureError::Assembly(
+                                        error,
+                                    ));
+                                }
+                            }
+                            Err(VdpRenderError::BlockUnresolved(
+                                VdpRenderBlockReason::Mode4NotEnabled
+                                | VdpRenderBlockReason::Mode4M3ClearUnresolved,
+                            )) => {
+                                if let Err(error) = assembler.accept_unconfigured_line(boundary) {
+                                    assembler.poison_after_dispatch_failure();
+                                    return Err(SmsRuntimeSoftwareFrameCaptureError::Assembly(
+                                        error,
+                                    ));
+                                }
+                            }
                             Err(error) => {
                                 assembler.poison_after_dispatch_failure();
                                 return Err(
@@ -1843,14 +2039,6 @@ impl SmsRuntime {
                                         error,
                                     },
                                 );
-                            }
-                        };
-                        match assembler.accept_dispatched_line(boundary, scanline) {
-                            Ok(Some(frame)) => self.pending_completed_frame = Some(frame),
-                            Ok(None) => {}
-                            Err(error) => {
-                                assembler.poison_after_dispatch_failure();
-                                return Err(SmsRuntimeSoftwareFrameCaptureError::Assembly(error));
                             }
                         }
                     }
@@ -1864,15 +2052,23 @@ impl SmsRuntime {
             }
         }
 
-        self.pending_completed_frame
-            .take()
-            .map(
-                |frame| SmsRuntimeSoftwareFrameCaptureOutcome::FrameComplete {
-                    frame,
-                    samples_written: collected_samples.len(),
-                },
-            )
-            .ok_or(SmsRuntimeSoftwareFrameCaptureError::FrameNotCompleted)
+        if let Some(frame) = self.pending_completed_frame.take() {
+            return Ok(SmsRuntimeSoftwareFrameCaptureOutcome::FrameComplete {
+                frame: SmsRuntimeCompletedFrame::Mode4(frame),
+                samples_written: collected_samples.len(),
+            });
+        }
+        if assembler.unconfigured_lines() > 0 {
+            let total_lines = start_cursor.region().frame_lines();
+            let frame = assembler
+                .complete_unconfigured_frame(target_frame, total_lines)
+                .map_err(SmsRuntimeSoftwareFrameCaptureError::Assembly)?;
+            return Ok(SmsRuntimeSoftwareFrameCaptureOutcome::FrameComplete {
+                frame,
+                samples_written: collected_samples.len(),
+            });
+        }
+        Err(SmsRuntimeSoftwareFrameCaptureError::FrameNotCompleted)
     }
 
     /// Advance to one supplied CHRONOS boundary, render its active scanline,

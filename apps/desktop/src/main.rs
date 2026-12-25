@@ -20,7 +20,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use backend::{BackendCapabilities, SmsDesktopWorker};
+use backend::{BackendCapabilities, SmsDesktopWorker, WorkerStatus};
 use commands::CommandId;
 use firmware_manager::{
     available_firmware_names, firmware_id_for_name, firmware_name_for_id, firmware_path_for_id,
@@ -32,7 +32,7 @@ use preferences::Preferences;
 use rfd::FileDialog;
 use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
 use sun_sms_firmware::{SmsFirmwareCatalog, SmsFirmwareScanEntry};
-use sun_sms_runtime::{SmsRuntimeMedia, SpriteLimitMode};
+use sun_sms_runtime::{SmsRuntimeCompletedFrame, SmsRuntimeMedia, SpriteLimitMode};
 use video_presenter::WgpuFramePresenter;
 
 slint::include_modules!();
@@ -526,60 +526,118 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let Some(worker) = worker_borrow.as_ref() else { return; };
 
         while let Ok(status) = worker.try_recv_status() {
-            if status.starts_with("Falha ao inicializar") {
-                window.set_session_ready(false);
+            match status {
+                WorkerStatus::Info(message) => {
+                    window.set_backend_status(message.into());
+                }
+                WorkerStatus::ResetComplete => {
+                    window.set_backend_status("Sessão SMS1 reiniciada.".into());
+                    window.set_diagnostic_error("".into());
+                    window.set_diagnostic_pc("".into());
+                    window.set_diagnostic_operation("".into());
+                    window.set_diagnostic_chronos("".into());
+                    window.set_video_counters_text(
+                        "Mode4: 0 · Unconfigured: 0 · linhas fora Mode4: 0/0".into(),
+                    );
+                }
+                WorkerStatus::InitFailed(diagnostic) => {
+                    window.set_session_ready(false);
+                    window.set_diagnostic_error(diagnostic.error_kind.clone().into());
+                    window.set_diagnostic_pc(diagnostic.pc_label().into());
+                    window.set_diagnostic_operation(diagnostic.operation_label().into());
+                    window.set_diagnostic_chronos(diagnostic.chronos_label().into());
+                    window.set_backend_status(diagnostic.summary().into());
+                }
+                WorkerStatus::Stopped(diagnostic)
+                | WorkerStatus::RuntimeError(diagnostic)
+                | WorkerStatus::AudioError(diagnostic) => {
+                    window.set_diagnostic_error(diagnostic.error_kind.clone().into());
+                    window.set_diagnostic_pc(diagnostic.pc_label().into());
+                    window.set_diagnostic_operation(diagnostic.operation_label().into());
+                    window.set_diagnostic_chronos(diagnostic.chronos_label().into());
+                    window.set_backend_status(diagnostic.summary().into());
+                }
             }
-            window.set_backend_status(status.into());
         }
 
         if let Ok(packet) = worker.try_recv_frame() {
-        let frame_index = packet.frame.frame_index();
-        let present_result = poll_presenter
-            .borrow_mut()
-            .present_sms_frame(&window, &packet.frame);
-        let mut telemetry = poll_telemetry.borrow_mut();
-        let mut fps = 0.0_f64;
-        let frame_presented = present_result.is_ok();
-        if frame_presented {
-            telemetry.frames_presented = telemetry.frames_presented.saturating_add(1);
-            let now = Instant::now();
-            if let Some(previous) = telemetry.last_presented_at {
-                let interval = now.duration_since(previous).as_secs_f64();
-                if interval > 0.0 { fps = 1.0 / interval; }
-            }
-            telemetry.last_presented_at = Some(now);
-        } else {
-            telemetry.presenter_dropped = telemetry.presenter_dropped.saturating_add(1);
-            if let Err(error) = present_result {
-                window.set_status_text(format!("Frame {frame_index} descartado na apresentação: {error}").into());
-            }
-        }
+            let mut telemetry = poll_telemetry.borrow_mut();
+            let mut fps = 0.0_f64;
+            let status_message = match &packet.frame {
+                SmsRuntimeCompletedFrame::Mode4(frame) => {
+                    let frame_index = frame.frame_index();
+                    let present_result = poll_presenter
+                        .borrow_mut()
+                        .present_sms_frame(&window, frame);
+                    match present_result {
+                        Ok(()) => {
+                            telemetry.frames_presented =
+                                telemetry.frames_presented.saturating_add(1);
+                            let now = Instant::now();
+                            if let Some(previous) = telemetry.last_presented_at {
+                                let interval = now.duration_since(previous).as_secs_f64();
+                                if interval > 0.0 {
+                                    fps = 1.0 / interval;
+                                }
+                            }
+                            telemetry.last_presented_at = Some(now);
+                            format!(
+                                "Frame {frame_index} (Mode4) publicado; áudio e vídeo avançaram no mesmo CHRONOS."
+                            )
+                        }
+                        Err(error) => {
+                            telemetry.presenter_dropped =
+                                telemetry.presenter_dropped.saturating_add(1);
+                            format!("Frame {frame_index} descartado na apresentação: {error}")
+                        }
+                    }
+                }
+                SmsRuntimeCompletedFrame::Unconfigured {
+                    frame_index,
+                    unconfigured_lines,
+                    mode4_lines,
+                    total_lines,
+                } => format!(
+                    "Frame {frame_index} (Unconfigured): {unconfigured_lines} linhas fora de Mode 4, \
+                     {mode4_lines} em Mode 4 (total {total_lines}); áudio PSG publicado sem fabricar pixels."
+                ),
+            };
 
-        let total_dropped = packet.dropped_frames.saturating_add(telemetry.presenter_dropped);
-        window.set_telemetry_text(format!(
-            "FPS {fps:.1} · frame {:.2} ms · gerados {} · apresentados {} · descartados {} · PSG {}/{} · PCM {}/{} · underruns {}",
-            packet.emulation_time.as_secs_f64() * 1000.0,
-            packet.produced_frames,
-            telemetry.frames_presented,
-            total_dropped,
-            packet.audio.psg_samples_captured,
-            packet.audio.psg_samples_consumed,
-            packet.audio.pcm_frames_delivered,
-            packet.audio.pcm_frames_produced,
-            packet.sink.underrun_frames,
-        ).into());
-        window.set_audio_status(format!(
-            "PSG → WASAPI · capturados {} · DSP {} · PCM entregues {} · descartadas {} · fila {} · underruns {}",
-            packet.audio.psg_samples_captured,
-            packet.audio.psg_samples_consumed,
-            packet.audio.pcm_frames_delivered,
-            packet.audio.pcm_frames_dropped,
-            packet.sink.queued_frames,
-            packet.sink.underrun_frames,
-        ).into());
-        if frame_presented {
-            window.set_status_text(format!("Frame {frame_index} publicado; áudio e vídeo avançaram no mesmo CHRONOS.").into());
-        }
+            let total_dropped = packet
+                .dropped_frames
+                .saturating_add(telemetry.presenter_dropped);
+            window.set_video_counters_text(format!(
+                "Mode4: {} · Unconfigured: {} · linhas fora Mode4: {} (Mode4: {}, total: {})",
+                packet.mode4_frames,
+                packet.unconfigured_frames,
+                packet.last_unconfigured_lines,
+                packet.last_mode4_lines,
+                packet.last_total_lines,
+            ).into());
+            window.set_telemetry_text(format!(
+                "FPS {fps:.1} · frame {:.2} ms · gerados {} (M4 {} / Uncfg {}) · apresentados {} · descartados {} · PSG {}/{} · PCM {}/{} · underruns {}",
+                packet.emulation_time.as_secs_f64() * 1000.0,
+                packet.produced_frames,
+                packet.mode4_frames,
+                packet.unconfigured_frames,
+                telemetry.frames_presented,
+                total_dropped,
+                packet.audio.psg_samples_captured,
+                packet.audio.psg_samples_consumed,
+                packet.audio.pcm_frames_delivered,
+                packet.audio.pcm_frames_produced,
+                packet.sink.underrun_frames,
+            ).into());
+            window.set_audio_status(format!(
+                "PSG → WASAPI · capturados {} · DSP {} · PCM entregues {} · descartadas {} · fila {} · underruns {}",
+                packet.audio.psg_samples_captured,
+                packet.audio.psg_samples_consumed,
+                packet.audio.pcm_frames_delivered,
+                packet.audio.pcm_frames_dropped,
+                packet.sink.queued_frames,
+                packet.sink.underrun_frames,
+            ).into());
+            window.set_status_text(status_message.into());
         }
 
         if worker.is_finished() {

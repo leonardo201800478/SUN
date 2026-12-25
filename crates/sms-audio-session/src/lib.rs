@@ -15,8 +15,9 @@ use sun_sms_audio_dsp::{
     AnalogStageConfig, PsgDigitalFrame, PsgOutputTransfer, PsgPcmPipeline, PsgPcmPipelineError,
     RationalRate,
 };
-use sun_sms_runtime::{
-    SmsCpuRunReport, SmsCpuRunStopReason, SmsPsgCaptureRunError, SmsPsgCaptureSample, SmsRuntime,
+pub use sun_sms_runtime::{
+    SmsCpuRunReport, SmsCpuRunStopReason, SmsDiagnosticSnapshot, SmsPendingIoOperation,
+    SmsPsgCaptureRunError, SmsPsgCaptureSample, SmsRuntime, SmsRuntimeCompletedFrame,
     SmsRuntimeFrame, SmsRuntimeSoftwareFrameCaptureError, SmsRuntimeSoftwareFrameCaptureOutcome,
     WaitSampleInput,
 };
@@ -115,7 +116,7 @@ pub struct SmsAudioSessionReport {
 /// One completed/resumable frame operation with its corresponding audio telemetry.
 pub enum SmsAudioSessionFrameOutcome {
     FrameComplete {
-        frame: SmsRuntimeFrame,
+        frame: SmsRuntimeCompletedFrame,
         audio: SmsAudioCounters,
         sink: PcmSinkStats,
     },
@@ -124,6 +125,8 @@ pub enum SmsAudioSessionFrameOutcome {
         scanline_index: u16,
         collected_scanlines: usize,
         buffered_psg_samples: usize,
+        stop_reason: SmsCpuRunStopReason,
+        stop_at: MachineTime,
         audio: SmsAudioCounters,
         sink: PcmSinkStats,
     },
@@ -184,7 +187,7 @@ where
     pending_samples: usize,
     frame_capture: Vec<SmsPsgCaptureSample>,
     frame_audio_offset: usize,
-    pending_frame: Option<SmsRuntimeFrame>,
+    pending_frame: Option<SmsRuntimeCompletedFrame>,
     frame_capture_counted: bool,
     last_capture_ticks: Option<u128>,
     counters: SmsAudioCounters,
@@ -380,18 +383,32 @@ where
                 Err(SmsAudioSessionFrameError::Runtime(error))
             }
             Ok(SmsRuntimeSoftwareFrameCaptureOutcome::StoppedBeforeBoundary {
+                boundary,
                 frame_index,
                 scanline_index,
                 collected_scanlines,
                 ..
-            }) => Ok(SmsAudioSessionFrameOutcome::StoppedBeforeBoundary {
-                frame_index,
-                scanline_index,
-                collected_scanlines,
-                buffered_psg_samples: self.frame_capture.len(),
-                audio: self.counters,
-                sink: self.sink.stats(),
-            }),
+            }) => {
+                let (stop_reason, stop_at) = match *boundary {
+                    sun_sms_runtime::SmsVdpBoundaryCaptureRunOutcome::StoppedBeforeBoundary {
+                        cpu,
+                        ..
+                    }
+                    | sun_sms_runtime::SmsVdpBoundaryCaptureRunOutcome::Dispatched {
+                        cpu, ..
+                    } => (cpu.stop_reason, cpu.end_time),
+                };
+                Ok(SmsAudioSessionFrameOutcome::StoppedBeforeBoundary {
+                    frame_index,
+                    scanline_index,
+                    collected_scanlines,
+                    buffered_psg_samples: self.frame_capture.len(),
+                    stop_reason,
+                    stop_at,
+                    audio: self.counters,
+                    sink: self.sink.stats(),
+                })
+            }
             Ok(SmsRuntimeSoftwareFrameCaptureOutcome::FrameComplete {
                 frame,
                 samples_written: _,
@@ -829,8 +846,13 @@ mod tests {
             })
             .unwrap();
 
-        let SmsAudioSessionFrameOutcome::FrameComplete { frame, audio, .. } = outcome else {
-            panic!("expected one complete software-modeled frame");
+        let SmsAudioSessionFrameOutcome::FrameComplete {
+            frame: SmsRuntimeCompletedFrame::Mode4(frame),
+            audio,
+            ..
+        } = outcome
+        else {
+            panic!("expected one complete Mode 4 software-modeled frame");
         };
         assert_eq!(frame.scanlines().len(), 192);
         assert_eq!(frame.frame_index(), 0);
@@ -1026,5 +1048,170 @@ mod tests {
         );
         assert_eq!(result, Err(SmsAudioSessionError::Stopped));
         assert_eq!(session.current_time(), stopped_at);
+    }
+
+    #[test]
+    fn two_frame_headless_z80_transitions_from_zeroed_vdp_registers_to_mode4_and_publishes_audio() {
+        // Real Z80 program starting with registers = [0; REGISTER_COUNT]:
+        //   0000: LD B, 0x30; NOP; DJNZ -3       (advance outside Mode 4: Mode4NotEnabled)
+        //   0005: R#0 <- 0x04                    (M4=1, M2=0)
+        //   000D: R#1 <- 0x40                    (display on -> Mode4M3ClearUnresolved)
+        //   0015: LD B, 0x28; DJNZ -2            (observe Mode4M3ClearUnresolved across boundaries)
+        //   0019: R#0 <- 0x06                    (M4=1, M2=1 -> Mode 4 active)
+        //   0021: CRAM[0]  <- 0x3F               (white tile-0 color via OUT ($BF) / OUT ($BE))
+        //   002D: VRAM[0]  <- 0xA5               (VRAM write via OUT ($BF) / OUT ($BE))
+        //   0039: VRAM[0] read via IN A, ($BE)   (software-modeled $BE read; $BF read unused)
+        //   0043: JR -2
+        let mut rom = vec![0u8; 0x8000];
+        rom[..0x45].copy_from_slice(&[
+            0x06, 0x30, 0x00, 0x10, 0xFD, // 0000..0005
+            0x3E, 0x04, 0xD3, 0xBF, 0x3E, 0x80, 0xD3, 0xBF, // 0005..000D
+            0x3E, 0x40, 0xD3, 0xBF, 0x3E, 0x81, 0xD3, 0xBF, // 000D..0015
+            0x06, 0x28, 0x10, 0xFE, // 0015..0019
+            0x3E, 0x06, 0xD3, 0xBF, 0x3E, 0x80, 0xD3, 0xBF, // 0019..0021
+            0x3E, 0x00, 0xD3, 0xBF, 0x3E, 0xC0, 0xD3, 0xBF, 0x3E, 0x3F, 0xD3,
+            0xBE, // 0021..002D
+            0x3E, 0x00, 0xD3, 0xBF, 0x3E, 0x40, 0xD3, 0xBF, 0x3E, 0xA5, 0xD3,
+            0xBE, // 002D..0039
+            0x3E, 0x00, 0xD3, 0xBF, 0x3E, 0x00, 0xD3, 0xBF, 0xDB, 0xBE, // 0039..0043
+            0x18, 0xFE, // 0043..0045
+        ]);
+
+        let build = |owner: u64| {
+            let media = SmsRuntimeMedia::from_bytes("two-frame-boot.sms", rom.clone()).unwrap();
+            let runtime =
+                SmsRuntime::from_media_for_profile(media, SMS1_NTSC_JAPAN, owner).unwrap();
+            assert_eq!(
+                runtime.machine().vdp().snapshot().registers,
+                [0; REGISTER_COUNT]
+            );
+            let sink = FakeSink::new(usize::MAX);
+            let config = SmsAudioSessionConfig {
+                source_rate: RationalRate::new(1, 1).unwrap(),
+                coefficients: [[1.0; 1]; 1],
+                transfer: PsgOutputTransfer::ares_v148_master_system(),
+                analog_stage: None,
+                capture_capacity: 32,
+                pcm_capacity: 32,
+            };
+            SmsAudioSession::new(runtime, sink, config).unwrap()
+        };
+
+        let mut session_a = build(801);
+        let mut session_b = build(802);
+
+        let wait_ok = |_| {
+            Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            })
+        };
+
+        // Frame 0: finishes cleanly as Unconfigured, publishes PSG audio, resets assembler.
+        let frame0_a = session_a
+            .run_software_modeled_frame_with_audio(0, wait_ok)
+            .unwrap();
+        let frame0_b = session_b
+            .run_software_modeled_frame_with_audio(0, wait_ok)
+            .unwrap();
+
+        let (unconfigured_lines, mode4_lines, total_lines, audio0) = match frame0_a {
+            SmsAudioSessionFrameOutcome::FrameComplete {
+                frame:
+                    SmsRuntimeCompletedFrame::Unconfigured {
+                        frame_index,
+                        unconfigured_lines,
+                        mode4_lines,
+                        total_lines,
+                    },
+                audio,
+                ..
+            } => {
+                assert_eq!(frame_index, 0);
+                (unconfigured_lines, mode4_lines, total_lines, audio)
+            }
+            SmsAudioSessionFrameOutcome::StoppedBeforeBoundary {
+                frame_index,
+                scanline_index,
+                stop_reason,
+                stop_at,
+                ..
+            } => panic!(
+                "Frame 0 stopped at frame {frame_index} line {scanline_index} ({stop_at:?}): {stop_reason:?}"
+            ),
+            SmsAudioSessionFrameOutcome::FrameComplete { frame, .. } => {
+                panic!("expected Frame 0 to finish as Unconfigured, got {frame:?}")
+            }
+        };
+        assert!(unconfigured_lines > 0);
+        assert!(mode4_lines > 0);
+        assert_eq!(unconfigured_lines + mode4_lines, 192);
+        assert_eq!(total_lines, 262);
+        assert!(audio0.psg_samples_captured > 0);
+        assert_eq!(audio0.psg_samples_captured, audio0.psg_samples_consumed);
+        assert!(audio0.pcm_frames_delivered > 0);
+        assert_eq!(session_a.staged_frame_psg_samples(), 0);
+        assert_eq!(
+            session_a.runtime().raster_cursor().unwrap().next_position(),
+            (1, 0)
+        );
+        let vdp_after_f0 = session_a.runtime().machine().vdp().snapshot();
+        assert_eq!(vdp_after_f0.registers[0], 0x06);
+        assert_eq!(vdp_after_f0.registers[1], 0x40);
+        assert_eq!(vdp_after_f0.cram[0], 0x3F);
+        assert_eq!(vdp_after_f0.vram[0], 0xA5);
+        assert_eq!(
+            session_a.runtime().machine().bridge().cpu().registers().a,
+            0xA5
+        );
+        assert!(matches!(
+            frame0_b,
+            SmsAudioSessionFrameOutcome::FrameComplete {
+                frame: SmsRuntimeCompletedFrame::Unconfigured { frame_index: 0, .. },
+                ..
+            }
+        ));
+        assert_eq!(session_a.sink.samples, session_b.sink.samples);
+
+        // Frame 1: starts at line 0 already in Mode 4 and emits a complete deterministic frame.
+        let frame1_a = session_a
+            .run_software_modeled_frame_with_audio(0, wait_ok)
+            .unwrap();
+        let frame1_b = session_b
+            .run_software_modeled_frame_with_audio(0, wait_ok)
+            .unwrap();
+
+        let (frame_a, audio1_a) = match frame1_a {
+            SmsAudioSessionFrameOutcome::FrameComplete {
+                frame: SmsRuntimeCompletedFrame::Mode4(frame),
+                audio,
+                ..
+            } => (frame, audio),
+            _ => panic!("expected Frame 1 to emit a complete Mode4 frame"),
+        };
+        let (frame_b, audio1_b) = match frame1_b {
+            SmsAudioSessionFrameOutcome::FrameComplete {
+                frame: SmsRuntimeCompletedFrame::Mode4(frame),
+                audio,
+                ..
+            } => (frame, audio),
+            _ => panic!("expected Frame 1 (replica) to emit a complete Mode4 frame"),
+        };
+        assert_eq!(frame_a.frame_index(), 1);
+        assert_eq!(frame_a.scanlines().len(), 192);
+        let pixel = frame_a.scanline(0).unwrap().pixels[0];
+        assert!(
+            pixel.red > 0 && pixel.green > 0 && pixel.blue > 0,
+            "expected CRAM[0]=0x3F pixel distinct from initial black, got {pixel:?}"
+        );
+        assert_eq!(frame_a, frame_b);
+        assert_eq!(audio1_a, audio1_b);
+        assert!(audio1_a.psg_samples_captured > audio0.psg_samples_captured);
+        assert_eq!(session_a.sink.samples, session_b.sink.samples);
+        assert_eq!(session_a.current_time(), session_b.current_time());
+        assert_eq!(
+            session_a.runtime().raster_cursor().unwrap().next_position(),
+            (2, 0)
+        );
     }
 }

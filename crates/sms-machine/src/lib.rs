@@ -266,8 +266,12 @@ impl SmsMachineContext {
 /// The supplied clock and all device initial states are explicit inputs. This
 /// constructor does not select a clock ratio, reset profile, mapper, VDP state,
 /// or PSG divider phase. The stepping API permits M1/memory reads and decoded
-/// enabled system-RAM writes at the existing transaction-completion boundary; mapper writes remain blocked;
-/// device I/O remains blocked.
+/// enabled system-RAM writes at the existing transaction-completion boundary.
+/// Under the explicit `sms1-ntsc-japan` software-compatibility profile, Standard
+/// Sega mapper writes (`FFFD–FFFF` under slot preconditions and `FFFC` only with
+/// value `0`), canonical VDP `$BE` R/W, and `$BF` W are admitted; `$BF` read and
+/// all other device I/O remain fail-closed/blocked. Physical identity remains
+/// `UNKNOWN`.
 #[derive(Debug)]
 pub struct SmsMachine {
     context: SmsMachineContext,
@@ -691,6 +695,7 @@ impl SmsMachine {
             let wait_required = matches!(action, Z80Action::M1(pins) if pins.wait_sample)
                 || matches!(action, Z80Action::MemoryRead(pins) if pins.wait_sample)
                 || matches!(action, Z80Action::MemoryWrite(pins) if pins.wait_sample)
+                || matches!(action, Z80Action::IoRead(pins) if pins.wait_sample)
                 || matches!(action, Z80Action::IoWrite(pins) if pins.wait_sample);
             if wait_required && self.pending_wait_sample.is_none() {
                 self.pending_wait_sample = wait_sample_provider(action);
