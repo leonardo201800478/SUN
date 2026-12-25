@@ -3012,6 +3012,59 @@ impl Z80 {
                             opcode: subopcode,
                         };
                     }
+                    MemoryReadPurpose::CbMemoryPending {
+                        instruction_address,
+                        subopcode,
+                        original_hl,
+                        previous_flags,
+                        second_m1_transaction_id,
+                        refresh_after_m1,
+                        write_transaction_id,
+                        sampled_value,
+                        result,
+                        flags,
+                    } => {
+                        let (expected_result, expected_flags) = cb_memory_result_and_flags(
+                            subopcode,
+                            sampled_value,
+                            previous_flags,
+                        )
+                        .ok_or(Z80Error::InvalidSnapshot)?;
+                        if read.address != original_hl
+                            || self.registers.pc != instruction_address.wrapping_add(2)
+                            || self.registers.hl != original_hl
+                            || self.architectural_state.f != previous_flags
+                            || self.registers.r != refresh_after_m1
+                            || second_m1_transaction_id.checked_add(1) != Some(read.transaction_id)
+                            || second_m1_transaction_id.checked_add(2)
+                                != Some(write_transaction_id)
+                            || second_m1_transaction_id.checked_add(3)
+                                != Some(self.next_transaction_id)
+                            || subopcode & 0x07 != 0x06
+                            || subopcode & 0xC0 == 0x40
+                            || result != expected_result
+                            || flags != expected_flags
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        self.execution = Execution::MemoryWrite(MemoryWriteState {
+                            transaction_id: write_transaction_id,
+                            address: original_hl,
+                            data: result,
+                            phase: MemoryWritePhase::T1,
+                            purpose: MemoryWritePurpose::CbMemory {
+                                instruction_address,
+                                subopcode,
+                                original_hl,
+                                previous_flags,
+                                second_m1_transaction_id,
+                                refresh_after_m1,
+                                sampled_value,
+                                result,
+                                flags,
+                            },
+                        });
+                    }
                     MemoryReadPurpose::IncDecIndirectHlPendingWrite {
                         is_increment,
                         original_data,
