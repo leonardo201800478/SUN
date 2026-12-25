@@ -10780,6 +10780,78 @@ fn ed_block_io_wait_snapshot_restore_and_partitioning_are_invariant() {
 }
 
 #[test]
+fn ed_block_io_snapshots_reject_mutated_port_and_transfer_payloads() {
+    let registers = Z80Registers {
+        pc: 0x4000,
+        r: 0x80,
+        a: 0x50,
+        hl: 0x1234,
+        bc: 0x0201,
+        ..Z80Registers::default()
+    };
+    let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+    architectural_state.f = 0xA5;
+    architectural_state.wz = Some(0x4321);
+    architectural_state.q = Some(0x56);
+
+    let mut input_cpu = Z80::new_with_architectural_state(registers, architectural_state);
+    let input_second_m1 = complete_ed_pair_prefix(&mut input_cpu, 0xA2, false);
+    input_cpu
+        .complete_internal_tstate(Z80TStateInput::default())
+        .unwrap();
+    let valid_io_read = input_cpu.snapshot();
+    let Z80ExecutionSnapshot::IoRead(mut io_read) = valid_io_read.execution else {
+        panic!("expected ED block I/O input port-read state");
+    };
+    io_read.port_address ^= 1;
+    let mut invalid_io_read = valid_io_read;
+    invalid_io_read.execution = Z80ExecutionSnapshot::IoRead(io_read);
+    assert_eq!(Z80::restore(invalid_io_read), Err(Z80Error::InvalidSnapshot));
+
+    complete_ed_block_io_read_cycle(
+        &mut input_cpu,
+        input_second_m1 + 1,
+        0x0201,
+        0x33,
+        0,
+        false,
+    );
+    let valid_memory_write = input_cpu.snapshot();
+    let Z80ExecutionSnapshot::MemoryWrite(mut memory_write) = valid_memory_write.execution else {
+        panic!("expected ED block I/O input memory-write state");
+    };
+    memory_write.data ^= 1;
+    let mut invalid_memory_write = valid_memory_write;
+    invalid_memory_write.execution = Z80ExecutionSnapshot::MemoryWrite(memory_write);
+    assert_eq!(
+        Z80::restore(invalid_memory_write),
+        Err(Z80Error::InvalidSnapshot)
+    );
+
+    let mut output_cpu = Z80::new_with_architectural_state(registers, architectural_state);
+    let output_second_m1 = complete_ed_pair_prefix(&mut output_cpu, 0xA3, false);
+    output_cpu
+        .complete_internal_tstate(Z80TStateInput::default())
+        .unwrap();
+    complete_ed_pair_memory_read(
+        &mut output_cpu,
+        output_second_m1 + 1,
+        0x1234,
+        0x33,
+        0,
+        false,
+    );
+    let valid_io_write = output_cpu.snapshot();
+    let Z80ExecutionSnapshot::IoWrite(mut io_write) = valid_io_write.execution else {
+        panic!("expected ED block I/O output port-write state");
+    };
+    io_write.port_address ^= 1;
+    let mut invalid_io_write = valid_io_write;
+    invalid_io_write.execution = Z80ExecutionSnapshot::IoWrite(io_write);
+    assert_eq!(Z80::restore(invalid_io_write), Err(Z80Error::InvalidSnapshot));
+}
+
+#[test]
 fn ed_block_io_snapshots_reject_mutated_initial_and_repeat_states() {
     let registers = Z80Registers {
         pc: 0x4000,
