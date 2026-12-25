@@ -41,26 +41,6 @@ use sun_sms_vdp::{
 };
 use sun_z80_core::Z80Action;
 
-/// Explicit SMS1 software-compatibility WAIT observation: the external WAIT
-/// input is sampled deasserted whenever the Z80 requests a sample. This is a
-/// host-supplied compatibility input, not evidence about a physical console.
-pub fn sms1_external_wait_not_asserted(action: Z80Action) -> Option<WaitSampleInput> {
-    let sample_required = match action {
-        Z80Action::M1(pins) => pins.wait_sample,
-        Z80Action::MemoryRead(pins) => pins.wait_sample,
-        Z80Action::MemoryWrite(pins) => pins.wait_sample,
-        Z80Action::IoRead(pins) => pins.wait_sample,
-        Z80Action::IoWrite(pins) => pins.wait_sample,
-        Z80Action::InternalTState { .. }
-        | Z80Action::NmiInternalTState { .. }
-        | Z80Action::InstructionBoundary { .. } => false,
-    };
-    sample_required.then_some(WaitSampleInput {
-        source: sun_sms_machine::WaitSource::External,
-        asserted: false,
-    })
-}
-
 /// One SMS runtime session. The machine remains the sole owner of CPU, memory,
 /// VDP and PSG state; this wrapper exposes only coarse-grained runtime actions.
 /// Result of advancing to one supplied CHRONOS boundary and rendering that line.
