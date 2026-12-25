@@ -2,6 +2,7 @@ import { Button } from "std-widgets.slint";
 
 export component TransportBar inherits Rectangle {
     in property <bool> session-ready: false;
+    in property <bool> can-start: false;
     callback command-requested(string);
 
     height: 56px;
@@ -16,7 +17,7 @@ export component TransportBar inherits Rectangle {
         spacing: 7px;
         alignment: center;
         Text { text: "SESSÃO"; color: #8195a9; font-size: 10px; font-weight: 800; vertical-alignment: center; }
-        Button { text: "▶  Iniciar"; enabled: root.session-ready; clicked => { root.command-requested("session.start"); } }
+        Button { text: "▶  Iniciar / Retomar"; enabled: root.can-start; clicked => { root.command-requested("session.start"); } }
         Button { text: "Ⅱ  Pausar"; enabled: root.session-ready; clicked => { root.command-requested("session.pause"); } }
         Button { text: "■  Parar"; enabled: root.session-ready; clicked => { root.command-requested("session.stop"); } }
         Button { text: "↻  Reset"; enabled: root.session-ready; clicked => { root.command-requested("session.reset"); } }

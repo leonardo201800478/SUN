@@ -6,6 +6,8 @@ export component ConfigurationPanel inherits Rectangle {
     in property <string> graphics-backend: "Não inicializado";
     in property <string> graphics-mode: "vulkan";
     in property <string> backend-status: "";
+    in property <string> telemetry-text: "";
+    in property <string> audio-status: "Saída de áudio não conectada";
     in property <string> input-status: "";
     in property <string> rom-path: "";
     in property <bool> crop-left-column: false;
@@ -72,7 +74,8 @@ export component ConfigurationPanel inherits Rectangle {
                         Text { text: root.selected-system; color: #edf4fb; font-size: 13px; font-weight: 700; }
                         Rectangle { height: 1px; background: #2b4054; }
                         Text { text: "Perfil de hardware"; color: #9fb1c2; font-size: 11px; }
-                        Text { text: "SMS1 · perfil de execução ainda não conectado"; color: #e6b66e; font-size: 11px; wrap: word-wrap; }
+                        Text { text: "SMS1 NTSC Japan · software-modeled"; color: #e6b66e; font-size: 11px; wrap: word-wrap; }
+                        Text { text: "O comando Iniciar usa explicitamente o boot direto de compatibilidade (sem BIOS). A identidade física continua UNKNOWN; mapper e I/O não admitidos permanecem bloqueados."; color: #8197aa; font-size: 10px; wrap: word-wrap; }
                         Text { text: "Região e padrão de vídeo dependem de um perfil de hardware aceito. Nenhum valor físico é presumido."; color: #8197aa; font-size: 10px; wrap: word-wrap; }
                     }
                 }
@@ -128,8 +131,8 @@ export component ConfigurationPanel inherits Rectangle {
                             checked: root.sprite-limit-enabled;
                             toggled => { root.command-requested(self.checked ? "video.sprite-limit.on" : "video.sprite-limit.off"); }
                         }
-                        Text { text: "O crop atua somente na apresentação. O modo desbloqueado altera a composição; a observação de overflow por scanline continua preservada."; color: #8197aa; font-size: 10px; wrap: word-wrap; }
-                        Text { text: "As opções são persistidas. O backend ainda não inicia sessões de jogo; a aplicação em execução ocorrerá quando a sessão SMS estiver conectada."; color: #e6b66e; font-size: 10px; wrap: word-wrap; }
+                        Text { text: "O crop atua somente na apresentação. A preferência de limite de sprites é aplicada ao iniciar/resetar a sessão; o modo desbloqueado altera a composição, preservando a observação de overflow por scanline."; color: #8197aa; font-size: 10px; wrap: word-wrap; }
+                        Text { text: "As opções são persistidas. Crop e limite de sprites são aplicados ao presenter/runtime da sessão ativa; isso não altera a temporização nem libera operações de VDP não admitidas."; color: #e6b66e; font-size: 10px; wrap: word-wrap; }
                     }
                 }
             }
@@ -144,10 +147,18 @@ export component ConfigurationPanel inherits Rectangle {
                         padding: 12px;
                         spacing: 8px;
                         Text { text: "ÁUDIO"; color: #8da7bd; font-size: 10px; font-weight: 800; }
-                        Text { text: "Saída de áudio não conectada"; color: #e6b66e; font-size: 12px; font-weight: 700; }
+                        Text { text: root.audio-status; color: #78d7bd; font-size: 12px; font-weight: 700; }
                         Text { text: "PSG (SN76489)"; color: #edf4fb; font-size: 11px; }
-                        Text { text: "FM (YM2413)"; color: #edf4fb; font-size: 11px; }
-                        Text { text: "O host ainda não recebe PCM do runtime. Dispositivo, volume, taxa e buffer não são simulados nem apresentados como ativos."; color: #8197aa; font-size: 10px; wrap: word-wrap; }
+                        Text { text: "FM (YM2413) · desativado no perfil SMS1"; color: #8197aa; font-size: 11px; }
+                        Text { text: root.telemetry-text; color: #9fb1c2; font-size: 10px; wrap: word-wrap; }
+                        HorizontalLayout {
+                            spacing: 5px;
+                            Button { text: "Volume 70%"; clicked => { root.command-requested("audio.volume:70"); } }
+                            Button { text: "Volume 100%"; clicked => { root.command-requested("audio.volume:100"); } }
+                            Button { text: "Silenciar"; clicked => { root.command-requested("audio.mute.on"); } }
+                            Button { text: "Som"; clicked => { root.command-requested("audio.mute.off"); } }
+                        }
+                        Text { text: "A taxa de origem é a nominal do perfil SMS1; a FIR é reconstrução anti-alias do host. Estágio analógico da placa permanece desativado/UNKNOWN."; color: #8197aa; font-size: 10px; wrap: word-wrap; }
                     }
                 }
             }
@@ -167,7 +178,7 @@ export component ConfigurationPanel inherits Rectangle {
                         HorizontalLayout { Text { text: "Botão 2"; color: #9fb1c2; horizontal-stretch: 1; } Text { text: "X"; color: #edf4fb; font-weight: 700; } }
                         Rectangle { height: 1px; background: #2b4054; }
                         Text { text: root.input-status; color: #9fb1c2; font-size: 10px; wrap: word-wrap; }
-                        Text { text: "Gamepad e remapeamento ainda não estão conectados."; color: #e6b66e; font-size: 10px; wrap: word-wrap; }
+                        Text { text: "Gamepad/remapeamento não conectados. Teclas são monitoradas pela GUI; escrita de input no barramento continua bloqueada pelo contrato SMS-IO-001."; color: #e6b66e; font-size: 10px; wrap: word-wrap; }
                     }
                 }
             }
@@ -238,7 +249,7 @@ export component ConfigurationPanel inherits Rectangle {
                         Rectangle { height: 1px; background: #2b4054; }
                         Text { text: "Renderer efetivo"; color: #9fb1c2; font-size: 10px; }
                         Text { text: root.graphics-backend; color: #72d7a7; font-size: 11px; font-weight: 700; }
-                        Text { text: "FPS, frame-time, estado de CPU/VDP/PSG e logs aparecem somente quando publicados por fontes reais."; color: #8197aa; font-size: 10px; wrap: word-wrap; }
+                        Text { text: root.telemetry-text; color: #8197aa; font-size: 10px; wrap: word-wrap; }
                     }
                 }
             }

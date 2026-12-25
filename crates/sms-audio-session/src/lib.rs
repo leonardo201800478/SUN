@@ -17,9 +17,12 @@ use sun_sms_audio_dsp::{
 };
 use sun_sms_runtime::{
     SmsCpuRunReport, SmsCpuRunStopReason, SmsPsgCaptureRunError, SmsPsgCaptureSample, SmsRuntime,
+    SmsRuntimeFrame, SmsRuntimeSoftwareFrameCaptureError, SmsRuntimeSoftwareFrameCaptureOutcome,
     WaitSampleInput,
 };
 use sun_z80_core::Z80Action;
+
+const SOFTWARE_MODELED_FRAME_CAPTURE_CAPACITY: usize = 4096;
 
 /// PCM queue write result. All values are mono PCM frames, never PSG samples.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -109,6 +112,38 @@ pub struct SmsAudioSessionReport {
     pub sink: PcmSinkStats,
 }
 
+/// One completed/resumable frame operation with its corresponding audio telemetry.
+pub enum SmsAudioSessionFrameOutcome {
+    FrameComplete {
+        frame: SmsRuntimeFrame,
+        audio: SmsAudioCounters,
+        sink: PcmSinkStats,
+    },
+    StoppedBeforeBoundary {
+        frame_index: u64,
+        scanline_index: u16,
+        collected_scanlines: usize,
+        buffered_psg_samples: usize,
+        audio: SmsAudioCounters,
+        sink: PcmSinkStats,
+    },
+}
+
+/// Failure in the unified frame/audio operation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SmsAudioSessionFrameError {
+    Runtime(SmsRuntimeSoftwareFrameCaptureError),
+    Audio(SmsAudioSessionError),
+}
+
+impl fmt::Display for SmsAudioSessionFrameError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+
+impl std::error::Error for SmsAudioSessionFrameError {}
+
 /// Failure while advancing the machine or converting a committed capture block.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SmsAudioSessionError {
@@ -147,6 +182,10 @@ where
     digital_scratch: Vec<PsgDigitalFrame>,
     pcm_scratch: Vec<f32>,
     pending_samples: usize,
+    frame_capture: Vec<SmsPsgCaptureSample>,
+    frame_audio_offset: usize,
+    pending_frame: Option<SmsRuntimeFrame>,
+    frame_capture_counted: bool,
     last_capture_ticks: Option<u128>,
     counters: SmsAudioCounters,
     last_audio_error: Option<String>,
@@ -190,6 +229,10 @@ where
             digital_scratch: vec![silent.output; config.capture_capacity],
             pcm_scratch: vec![0.0; config.pcm_capacity],
             pending_samples: 0,
+            frame_capture: Vec::new(),
+            frame_audio_offset: 0,
+            pending_frame: None,
+            frame_capture_counted: false,
             last_capture_ticks: None,
             counters: SmsAudioCounters::default(),
             last_audio_error: None,
@@ -275,6 +318,132 @@ where
             audio: self.counters,
             sink: self.sink.stats(),
         })
+    }
+
+    /// Advance one software-modeled frame and capture its PSG samples on the
+    /// same CHRONOS timeline. DSP and sink publication begin only after the
+    /// runtime has assembled all active scanlines successfully.
+    ///
+    /// A resumable stop retains the frame's staged samples for the next call.
+    /// A runtime error also retains staging alongside the partial runtime/frame
+    /// state, without feeding the DSP or sink; the original runtime error is
+    /// returned and machine state is not rewound.
+    pub fn run_software_modeled_frame_with_audio<F>(
+        &mut self,
+        latched_vertical_scroll: u8,
+        mut wait_sample_provider: F,
+    ) -> Result<SmsAudioSessionFrameOutcome, SmsAudioSessionFrameError>
+    where
+        F: FnMut(Z80Action) -> Option<WaitSampleInput>,
+    {
+        if self.stopped {
+            return Err(SmsAudioSessionFrameError::Audio(
+                SmsAudioSessionError::Stopped,
+            ));
+        }
+
+        if self.frame_capture.capacity() < SOFTWARE_MODELED_FRAME_CAPTURE_CAPACITY {
+            self.frame_capture
+                .reserve_exact(SOFTWARE_MODELED_FRAME_CAPTURE_CAPACITY - self.frame_capture.len());
+        }
+
+        if self.pending_frame.is_some() {
+            self.finish_pending_frame_audio()
+                .map_err(SmsAudioSessionFrameError::Audio)?;
+            let frame = self
+                .pending_frame
+                .take()
+                .expect("completed frame is retained");
+            return Ok(SmsAudioSessionFrameOutcome::FrameComplete {
+                frame,
+                audio: self.counters,
+                sink: self.sink.stats(),
+            });
+        }
+
+        if self.pending_samples > 0 {
+            self.retry_pending_audio()
+                .map_err(SmsAudioSessionFrameError::Audio)?;
+        }
+
+        let outcome = self.runtime.run_software_modeled_frame_with_psg_capture(
+            latched_vertical_scroll,
+            &mut self.capture,
+            &mut self.frame_capture,
+            &mut wait_sample_provider,
+        );
+
+        match outcome {
+            Err(error) => {
+                // Retain the staged samples with the partial runtime/frame state.
+                // A retry resumes the same frame; reset replaces the whole session.
+                Err(SmsAudioSessionFrameError::Runtime(error))
+            }
+            Ok(SmsRuntimeSoftwareFrameCaptureOutcome::StoppedBeforeBoundary {
+                frame_index,
+                scanline_index,
+                collected_scanlines,
+                ..
+            }) => Ok(SmsAudioSessionFrameOutcome::StoppedBeforeBoundary {
+                frame_index,
+                scanline_index,
+                collected_scanlines,
+                buffered_psg_samples: self.frame_capture.len(),
+                audio: self.counters,
+                sink: self.sink.stats(),
+            }),
+            Ok(SmsRuntimeSoftwareFrameCaptureOutcome::FrameComplete {
+                frame,
+                samples_written: _,
+            }) => {
+                self.pending_frame = Some(frame);
+                if !self.frame_capture_counted {
+                    self.counters.psg_samples_captured = self
+                        .counters
+                        .psg_samples_captured
+                        .saturating_add(self.frame_capture.len() as u64);
+                    self.frame_capture_counted = true;
+                }
+                self.finish_pending_frame_audio()
+                    .map_err(SmsAudioSessionFrameError::Audio)?;
+                let frame = self
+                    .pending_frame
+                    .take()
+                    .expect("completed frame is retained");
+                Ok(SmsAudioSessionFrameOutcome::FrameComplete {
+                    frame,
+                    audio: self.counters,
+                    sink: self.sink.stats(),
+                })
+            }
+        }
+    }
+
+    /// Convert and submit staged frame samples in bounded blocks after frame
+    /// completion. A failed DSP block remains pending for a later retry without
+    /// advancing the runtime.
+    fn finish_pending_frame_audio(&mut self) -> Result<(), SmsAudioSessionError> {
+        if self.pending_samples > 0 {
+            let completed = self.pending_samples;
+            self.retry_pending_audio()?;
+            self.frame_audio_offset = self.frame_audio_offset.saturating_add(completed);
+        }
+
+        while self.frame_audio_offset < self.frame_capture.len() {
+            let count =
+                (self.frame_capture.len() - self.frame_audio_offset).min(self.capture.len());
+            let source =
+                &self.frame_capture[self.frame_audio_offset..self.frame_audio_offset + count];
+            self.capture[..count].copy_from_slice(source);
+            self.pending_samples = count;
+            self.retry_pending_audio()?;
+            self.frame_audio_offset = self.frame_audio_offset.saturating_add(count);
+        }
+
+        self.frame_capture.clear();
+        self.frame_audio_offset = 0;
+        self.frame_capture_counted = false;
+        Ok(())
     }
 
     /// Retry a pending capture block after a transactional DSP failure.
@@ -376,12 +545,26 @@ where
         })
     }
 
+    /// Borrow the unique runtime for read-only telemetry and frame-state inspection.
+    ///
+    /// This accessor does not transfer ownership, advance CHRONOS, or permit a
+    /// second machine instance. Runtime advancement remains coordinated by the
+    /// session owner.
+    pub const fn runtime(&self) -> &SmsRuntime {
+        &self.runtime
+    }
+
     pub const fn current_time(&self) -> MachineTime {
         self.runtime.current_time()
     }
 
     pub const fn counters(&self) -> SmsAudioCounters {
         self.counters
+    }
+
+    /// Whether this session has entered its terminal stopped state.
+    pub const fn is_stopped(&self) -> bool {
+        self.stopped
     }
 
     pub fn sink_stats(&self) -> PcmSinkStats {
@@ -394,6 +577,12 @@ where
 
     pub const fn pending_capture_samples(&self) -> usize {
         self.pending_samples
+    }
+
+    /// Number of PSG samples staged for the current incomplete frame.
+    /// These samples have not entered the DSP pipeline or PCM sink.
+    pub fn staged_frame_psg_samples(&self) -> usize {
+        self.frame_capture.len()
     }
 }
 
@@ -476,6 +665,16 @@ mod tests {
     }
 
     fn make_runtime(owner: u64, start_time: MachineTime, divider_phase: u8) -> SmsRuntime {
+        make_runtime_with_vdp_registers(owner, start_time, divider_phase, [0; REGISTER_COUNT], 0)
+    }
+
+    fn make_runtime_with_vdp_registers(
+        owner: u64,
+        start_time: MachineTime,
+        divider_phase: u8,
+        vdp_registers: [u8; REGISTER_COUNT],
+        line_counter: u8,
+    ) -> SmsRuntime {
         let profile = SMS1_NTSC_JAPAN;
         let mut authority = SmsMachineContextAuthority::new(owner).unwrap();
         let model = DeviceModelIdentity::new(
@@ -513,7 +712,7 @@ mod tests {
             initial_system_ram: [0; SYSTEM_RAM_BYTES],
             vdp_initial_state: SmsVdpInitialState {
                 part_number: VdpPartNumber::Sms3155124,
-                registers: [0; REGISTER_COUNT],
+                registers: vdp_registers,
                 vram: Box::new([0; VRAM_BYTES]),
                 cram: [0; CRAM_BYTES],
                 address: 0,
@@ -525,7 +724,7 @@ mod tests {
                 line_interrupt_pending: false,
                 sprite_overflow: false,
                 sprite_collision: false,
-                line_counter: 0,
+                line_counter,
             },
             psg_initial_state: SmsPsgSnapshotV1 {
                 tone_periods: [0x03ff; 3],
@@ -567,6 +766,42 @@ mod tests {
         SmsAudioSession::new(runtime, sink, config).unwrap()
     }
 
+    fn make_frame_session(
+        owner: u64,
+        start_time: MachineTime,
+        divider_phase: u8,
+    ) -> SmsAudioSession<FakeSink, 1, 1> {
+        let mut vdp_registers = [0; REGISTER_COUNT];
+        // Match software_raster_tests: R0 selects Mode 4 with M3 set, and R1
+        // enables the 192-line display. R0 bit 4 also enables IE1, so preload
+        // R10 and the initial line counter to 0xFF: no line interrupt is raised
+        // during this synthetic frame's 192 active scanlines.
+        // These tests intentionally render the complete active raster before
+        // publishing any frame audio.
+        vdp_registers[0] = 0x16;
+        vdp_registers[1] = 0x40;
+        vdp_registers[10] = 0xFF;
+        assert_eq!(vdp_registers[10], 0xFF);
+        let mut runtime = make_runtime_with_vdp_registers(
+            owner,
+            start_time,
+            divider_phase,
+            vdp_registers,
+            vdp_registers[10],
+        );
+        runtime.enable_software_modeled_raster().unwrap();
+        let sink = FakeSink::new(usize::MAX);
+        let config = SmsAudioSessionConfig {
+            source_rate: RationalRate::new(1, 1).unwrap(),
+            coefficients: [[1.0; 1]; 1],
+            transfer: PsgOutputTransfer::ares_v148_master_system(),
+            analog_stage: None,
+            capture_capacity: 32,
+            pcm_capacity: 32,
+        };
+        SmsAudioSession::new(runtime, sink, config).unwrap()
+    }
+
     fn run(session: &mut SmsAudioSession<FakeSink, 1, 1>, tstates: u64) -> SmsAudioSessionReport {
         session
             .run_until(
@@ -580,6 +815,98 @@ mod tests {
                 },
             )
             .unwrap()
+    }
+
+    #[test]
+    fn unified_frame_capture_processes_audio_only_after_complete_raster() {
+        let mut session = make_frame_session(720, MachineTime::ZERO, 0);
+        let outcome = session
+            .run_software_modeled_frame_with_audio(0, |_| {
+                Some(WaitSampleInput {
+                    source: WaitSource::Fixture,
+                    asserted: false,
+                })
+            })
+            .unwrap();
+
+        let SmsAudioSessionFrameOutcome::FrameComplete { frame, audio, .. } = outcome else {
+            panic!("expected one complete software-modeled frame");
+        };
+        assert_eq!(frame.scanlines().len(), 192);
+        assert_eq!(frame.frame_index(), 0);
+        assert_eq!(
+            session.runtime().raster_cursor().unwrap().next_position(),
+            (1, 0)
+        );
+        assert_eq!(session.current_time(), MachineTime::from_ticks(261 * 684));
+        assert_eq!(session.current_time().ticks() / 684 + 1, 262);
+        assert_eq!(session.staged_frame_psg_samples(), 0);
+        assert_eq!(session.frame_audio_offset, 0);
+        assert!(!session.frame_capture_counted);
+        assert!(session.pending_frame.is_none());
+        assert_eq!(audio.psg_samples_captured, 3_719);
+        assert_eq!(audio.psg_samples_consumed, 3_719);
+        assert_eq!(
+            audio.pcm_frames_produced,
+            audio.pcm_frames_delivered + audio.pcm_frames_dropped
+        );
+        assert_eq!(
+            session.sink.samples.len(),
+            audio.pcm_frames_delivered as usize
+        );
+        assert!(audio.pcm_frames_delivered > 0);
+        assert_eq!(session.pending_capture_samples(), 0);
+        assert!(session.frame_capture.is_empty());
+    }
+
+    #[test]
+    fn mid_frame_runtime_error_preserves_staged_samples_without_publishing_audio_or_frame() {
+        let start_time = MachineTime::from_ticks(u128::MAX - (80 * 684 + 100));
+        let mut session = make_frame_session(721, start_time, 15);
+        let result = session.run_software_modeled_frame_with_audio(0, |_| {
+            Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            })
+        });
+
+        let (raster_error, samples_written) = match result {
+            Err(SmsAudioSessionFrameError::Runtime(
+                SmsRuntimeSoftwareFrameCaptureError::Boundary(
+                    sun_sms_runtime::SmsVdpBoundaryCaptureRunError::Raster {
+                        error,
+                        samples_written,
+                    },
+                ),
+            )) => (error, samples_written),
+            Err(error) => {
+                panic!("expected SoftwareRasterTimeOverflow at raster line 80; got {error:?}")
+            }
+            Ok(_) => panic!("expected a mid-frame raster overflow, but the frame completed"),
+        };
+        assert_eq!(
+            raster_error,
+            sun_sms_runtime::VdpRasterDispatchError::SoftwareRasterTimeOverflow
+        );
+        assert!(
+            samples_written > 0,
+            "the failing line must have captured PSG edges"
+        );
+        assert_eq!(
+            session.runtime().raster_cursor().unwrap().next_position(),
+            (0, 80)
+        );
+        assert!(session.sink.samples.is_empty());
+        assert_eq!(session.counters().psg_samples_captured, 0);
+        assert_eq!(session.counters().psg_samples_consumed, 0);
+        assert_eq!(session.counters().pcm_frames_produced, 0);
+        assert_eq!(session.counters().pcm_frames_delivered, 0);
+        assert_eq!(session.counters().pcm_frames_dropped, 0);
+        assert_eq!(session.pending_capture_samples(), 0);
+        assert!(session.staged_frame_psg_samples() > 0);
+        assert_eq!(session.frame_audio_offset, 0);
+        assert!(!session.frame_capture_counted);
+        assert!(session.pending_frame.is_none());
     }
 
     #[test]
@@ -689,6 +1016,7 @@ mod tests {
         assert_eq!(session.sink_stats().underrun_frames, 17);
         let stopped_at = session.current_time();
         session.stop().unwrap();
+        assert!(session.is_stopped());
         assert!(session.sink.stopped);
         assert_eq!(session.sink_stats().status, PcmSinkStatus::Stopped);
         let result = session.run_until(

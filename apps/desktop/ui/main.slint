@@ -14,6 +14,8 @@ export component MainWindow inherits Window {
     default-font-size: 13px;
 
     in-out property <string> status-text: "Inicializando interface…";
+    in-out property <string> telemetry-text: "CPU/VDP/PSG aguardando sessão";
+    in-out property <string> audio-status: "Saída de áudio não conectada";
     in-out property <string> backend-status: "Backend SMS não conectado";
     in-out property <string> input-status: "Teclado aguardando entrada";
     in-out property <string> rom-path: "";
@@ -25,6 +27,7 @@ export component MainWindow inherits Window {
     in-out property <image> frame-image;
     in-out property <bool> has-frame: false;
     in-out property <bool> session-ready: false;
+    in-out property <bool> can-start: false;
     in-out property <bool> fullscreen: false;
     in-out property <string> active-menu: "none";
     in property <string> graphics-backend: "Não inicializado";
@@ -136,6 +139,8 @@ export component MainWindow inherits Window {
                     firmware-options: root.firmware-options;
                     backend-status: root.backend-status;
                     input-status: root.input-status;
+                    telemetry-text: root.telemetry-text;
+                    audio-status: root.audio-status;
                     rom-path: root.rom-path;
                     command-requested(command) => { root.command-requested(command); }
                 }
@@ -145,6 +150,7 @@ export component MainWindow inherits Window {
                 z: 20;
                 width: 100%;
                 session-ready: root.session-ready;
+                can-start: root.can-start;
                 command-requested(command) => { root.command-requested(command); }
             }
 
@@ -153,6 +159,7 @@ export component MainWindow inherits Window {
                 width: 100%;
                 status-text: root.status-text;
                 backend-status: root.backend-status;
+                telemetry-text: root.telemetry-text;
             }
         }
     }

@@ -14,7 +14,10 @@ use sun_sms_vdp::{
     v_counter_value_for_scanline,
 };
 
-use crate::{SmsCpuRunReport, SmsCpuRunStopReason, SmsMachine, SmsMachineError, WaitSampleInput};
+use crate::{
+    SmsCpuRunReport, SmsCpuRunStopReason, SmsMachine, SmsMachineError, SmsPsgCaptureRunError,
+    SmsPsgCaptureSample, WaitSampleInput,
+};
 use sun_z80_core::Z80Action;
 
 /// Explicit serial position in a caller-scheduled VDP line stream.
@@ -514,6 +517,153 @@ impl SmsMachine {
             .dispatch_vdp_line_boundary(boundary, plan)
             .map_err(SmsVdpBoundaryRunError::Raster)?;
         Ok(SmsVdpBoundaryRunOutcome::Dispatched { cpu, vdp })
+    }
+}
+
+/// Result of advancing CPU/PSG to a raster boundary with caller-owned capture storage.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SmsVdpBoundaryCaptureRunOutcome {
+    Dispatched {
+        cpu: SmsCpuRunReport,
+        vdp: VdpLineEvent,
+        samples_written: usize,
+    },
+    StoppedBeforeBoundary {
+        cpu: SmsCpuRunReport,
+        samples_written: usize,
+    },
+}
+
+/// Failure in a captured raster-boundary advance. The sample count includes
+/// only PSG edges already committed by CHRONOS before the failure.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SmsVdpBoundaryCaptureRunError {
+    Machine(SmsPsgCaptureRunError),
+    Raster {
+        error: VdpRasterDispatchError,
+        samples_written: usize,
+    },
+}
+
+impl fmt::Display for SmsVdpBoundaryCaptureRunError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+
+impl std::error::Error for SmsVdpBoundaryCaptureRunError {}
+
+impl SmsMachine {
+    /// Advance the existing CPU/PSG machine to one CHRONOS-selected VDP
+    /// boundary while capturing PSG edges from that exact same serial advance.
+    ///
+    /// This is additive to the legacy boundary method. It uses the same
+    /// CHRONOS constraints and raster dispatch validation; a partial stop is
+    /// resumable with the same boundary and the returned sample count.
+    pub fn run_until_vdp_line_boundary_with_psg_capture<F>(
+        &mut self,
+        boundary: SmsVdpLineBoundary,
+        safe_horizon: MachineTime,
+        max_tstates: u64,
+        output: &mut [SmsPsgCaptureSample],
+        wait_sample_provider: F,
+    ) -> Result<SmsVdpBoundaryCaptureRunOutcome, SmsVdpBoundaryCaptureRunError>
+    where
+        F: FnMut(Z80Action) -> Option<WaitSampleInput>,
+    {
+        let cursor = self
+            .vdp_raster_cursor
+            .ok_or(SmsVdpBoundaryCaptureRunError::Raster {
+                error: VdpRasterDispatchError::NotConfigured,
+                samples_written: 0,
+            })?;
+        if boundary.identity() != cursor.identity {
+            return Err(SmsVdpBoundaryCaptureRunError::Raster {
+                error: VdpRasterDispatchError::IdentityMismatch,
+                samples_written: 0,
+            });
+        }
+        if boundary.position() != (cursor.frame_index, cursor.next_scanline_index) {
+            return Err(SmsVdpBoundaryCaptureRunError::Raster {
+                error: VdpRasterDispatchError::OutOfOrderBoundary {
+                    expected_frame: cursor.frame_index,
+                    expected_scanline: cursor.next_scanline_index,
+                    actual_frame: boundary.position().0,
+                    actual_scanline: boundary.position().1,
+                },
+                samples_written: 0,
+            });
+        }
+        if let Some(previous) = self.last_vdp_boundary_at
+            && boundary.at() <= previous
+        {
+            return Err(SmsVdpBoundaryCaptureRunError::Raster {
+                error: VdpRasterDispatchError::NonMonotonicBoundaryTime {
+                    previous,
+                    boundary: boundary.at(),
+                },
+                samples_written: 0,
+            });
+        }
+        if boundary.at() < self.current_time() {
+            return Err(SmsVdpBoundaryCaptureRunError::Raster {
+                error: VdpRasterDispatchError::BoundaryNotAtCurrentTime {
+                    current: self.current_time(),
+                    boundary: boundary.at(),
+                },
+                samples_written: 0,
+            });
+        }
+
+        let constraints = AdvanceConstraints::new(safe_horizon).with_external_boundary(
+            sun_chronos_coordinator::OwnedBoundary {
+                identity: boundary.identity(),
+                at: boundary.at(),
+            },
+        );
+        let mut samples_written = 0;
+        let cpu = self
+            .run_until_internal::<F, true>(
+                constraints,
+                max_tstates,
+                wait_sample_provider,
+                true,
+                Some(output),
+                &mut samples_written,
+            )
+            .map_err(|error| {
+                SmsVdpBoundaryCaptureRunError::Machine(SmsPsgCaptureRunError {
+                    error,
+                    samples_written,
+                })
+            })?;
+
+        let plan = match cpu.stop_reason {
+            SmsCpuRunStopReason::TemporalBoundary { at, plan }
+            | SmsCpuRunStopReason::TemporalEndpoint { at, plan }
+                if at == boundary.at() =>
+            {
+                plan
+            }
+            _ => {
+                return Ok(SmsVdpBoundaryCaptureRunOutcome::StoppedBeforeBoundary {
+                    cpu,
+                    samples_written,
+                });
+            }
+        };
+
+        let vdp = self
+            .dispatch_vdp_line_boundary(boundary, plan)
+            .map_err(|error| SmsVdpBoundaryCaptureRunError::Raster {
+                error,
+                samples_written,
+            })?;
+        Ok(SmsVdpBoundaryCaptureRunOutcome::Dispatched {
+            cpu,
+            vdp,
+            samples_written,
+        })
     }
 }
 

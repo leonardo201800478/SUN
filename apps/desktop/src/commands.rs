@@ -24,6 +24,8 @@ pub enum CommandId {
     Stop,
     Reset,
     StepFrame,
+    SetAudioVolume(u8),
+    SetAudioMuted(bool),
 }
 
 impl CommandId {
@@ -52,6 +54,10 @@ impl CommandId {
         if let Some(name) = value.strip_prefix("firmware.select:") {
             return (!name.is_empty()).then(|| Self::SelectFirmware(name.to_owned()));
         }
+        if let Some(volume) = value.strip_prefix("audio.volume:") {
+            let volume = volume.parse::<u8>().ok().filter(|value| *value <= 100)?;
+            return Some(Self::SetAudioVolume(volume));
+        }
         if let Some(path) = value.strip_prefix("media.open-recent:") {
             return (!path.is_empty()).then(|| Self::OpenRecent(path.to_owned()));
         }
@@ -79,6 +85,8 @@ impl CommandId {
             "session.stop" => Self::Stop,
             "session.reset" => Self::Reset,
             "session.step-frame" => Self::StepFrame,
+            "audio.mute.on" => Self::SetAudioMuted(true),
+            "audio.mute.off" => Self::SetAudioMuted(false),
             _ => return None,
         })
     }
@@ -130,6 +138,15 @@ mod tests {
             CommandId::parse("video.sprite-limit.off"),
             Some(CommandId::SetSpriteLimitEnabled(false))
         );
+        assert_eq!(
+            CommandId::parse("audio.volume:70"),
+            Some(CommandId::SetAudioVolume(70))
+        );
+        assert_eq!(
+            CommandId::parse("audio.mute.on"),
+            Some(CommandId::SetAudioMuted(true))
+        );
+        assert_eq!(CommandId::parse("audio.volume:101"), None);
         assert_eq!(CommandId::parse("system.sg1000"), None);
         assert_eq!(CommandId::parse("unknown"), None);
     }
