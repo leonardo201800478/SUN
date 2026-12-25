@@ -818,6 +818,20 @@ impl IoReadSource {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EdLoadSpecialRegisterTarget {
+    I,
+    R,
+}
+
+fn ed_load_special_register_target(opcode: u8) -> Option<EdLoadSpecialRegisterTarget> {
+    match opcode {
+        0x47 => Some(EdLoadSpecialRegisterTarget::I),
+        0x4F => Some(EdLoadSpecialRegisterTarget::R),
+        _ => None,
+    }
+}
+
 fn ed_in_register(opcode: u8) -> Option<Z80Register8> {
     match opcode {
         0x40 => Some(Z80Register8::B),
@@ -1178,6 +1192,19 @@ pub struct InternalTStateSnapshot {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EdLoadSpecialRegisterSnapshot {
+    pub transaction_id: u64,
+    pub instruction_address: u16,
+    pub opcode: u8,
+    pub target: EdLoadSpecialRegisterTarget,
+    pub source_a: u8,
+    pub original_target_value: u8,
+    pub previous_flags: u8,
+    pub refresh_after_m1: u8,
+    pub phase: InternalTStatePhase,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RelativeJumpSnapshot {
     pub transaction_id: u64,
     pub instruction_address: u16,
@@ -1288,6 +1315,7 @@ pub enum Z80ExecutionSnapshot {
     IoRead(IoReadSnapshot),
     IoWrite(IoWriteSnapshot),
     InternalTState(InternalTStateSnapshot),
+    EdLoadSpecialRegister(EdLoadSpecialRegisterSnapshot),
     RelativeJump(RelativeJumpSnapshot),
     DjnzPreRead(DjnzPreReadSnapshot),
     PushPreWrite(PushPreWriteSnapshot),
@@ -1377,6 +1405,35 @@ struct InternalTStateState {
     result_flags: u8,
     refresh_after_m1: u8,
     phase: InternalTStatePhase,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct EdLoadSpecialRegisterState {
+    transaction_id: u64,
+    instruction_address: u16,
+    opcode: u8,
+    target: EdLoadSpecialRegisterTarget,
+    source_a: u8,
+    original_target_value: u8,
+    previous_flags: u8,
+    refresh_after_m1: u8,
+    phase: InternalTStatePhase,
+}
+
+impl From<EdLoadSpecialRegisterState> for EdLoadSpecialRegisterSnapshot {
+    fn from(value: EdLoadSpecialRegisterState) -> Self {
+        Self {
+            transaction_id: value.transaction_id,
+            instruction_address: value.instruction_address,
+            opcode: value.opcode,
+            target: value.target,
+            source_a: value.source_a,
+            original_target_value: value.original_target_value,
+            previous_flags: value.previous_flags,
+            refresh_after_m1: value.refresh_after_m1,
+            phase: value.phase,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1679,6 +1736,7 @@ enum Execution {
     IoRead(IoReadState),
     IoWrite(IoWriteState),
     InternalTState(InternalTStateState),
+    EdLoadSpecialRegister(EdLoadSpecialRegisterState),
     RelativeJump(RelativeJumpState),
     DjnzPreRead(DjnzPreReadState),
     PushPreWrite(PushPreWriteState),
