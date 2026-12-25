@@ -813,8 +813,11 @@ mod tests {
         assert!(matches!(
             result,
             Err(SmsAudioSessionFrameError::Runtime(
-                SmsRuntimeSoftwareFrameCaptureError::Raster(
-                    sun_sms_runtime::VdpRasterDispatchError::SoftwareRasterTimeOverflow
+                SmsRuntimeSoftwareFrameCaptureError::Boundary(
+                    sun_sms_runtime::SmsVdpBoundaryCaptureRunError::Raster {
+                        error: sun_sms_runtime::VdpRasterDispatchError::SoftwareRasterTimeOverflow,
+                        ..
+                    }
                 )
             ))
         ));
