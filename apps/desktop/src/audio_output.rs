@@ -27,7 +27,7 @@ pub fn create_sms1_software_audio_session(
     host_config: OutputConfig,
 ) -> Result<SmsAudioSession<WasapiPcmSink, 32, 64>, String> {
     const CAPTURE_CAPACITY: usize = 1024;
-    const PCM_CAPACITY: usize = 1024;
+    const PCM_CAPACITY: usize = 4096;
     let sink = WasapiPcmSink::new(host_config, PCM_CAPACITY)
         .map_err(|error| error.to_string())?;
     let source_rate = RationalRate::new(3_579_545, 16)
