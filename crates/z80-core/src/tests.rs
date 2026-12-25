@@ -6782,7 +6782,7 @@ fn cb_rotate_shift_register_matrix_updates_result_and_flags() {
         // SLL B (V1 OBSERVATION): 0x80 -> 0x01, bit 0 forced, C=1.
         (0x30, super::Z80Register8::B, 0x80, 0x28, 0x01, 0x29),
         // SLL C (V1 OBSERVATION): 0x40 -> 0x81, C=0, even parity.
-        (0x31, super::Z80Register8::C, 0x40, 0x28, 0x81, 0xAD),
+        (0x31, super::Z80Register8::C, 0x40, 0x28, 0x81, 0xAC),
         // SRL H: 0x03 -> 0x01, C=1; odd -> PV=0
         (0x3C, super::Z80Register8::H, 0x03, 0x28, 0x01, 0x29),
         // SRL L: 0x00 -> 0x00, C=0, Z=1, PV=1
