@@ -1436,6 +1436,22 @@ impl From<EdLoadSpecialRegisterState> for EdLoadSpecialRegisterSnapshot {
     }
 }
 
+impl From<EdLoadSpecialRegisterSnapshot> for EdLoadSpecialRegisterState {
+    fn from(value: EdLoadSpecialRegisterSnapshot) -> Self {
+        Self {
+            transaction_id: value.transaction_id,
+            instruction_address: value.instruction_address,
+            opcode: value.opcode,
+            target: value.target,
+            source_a: value.source_a,
+            original_target_value: value.original_target_value,
+            previous_flags: value.previous_flags,
+            refresh_after_m1: value.refresh_after_m1,
+            phase: value.phase,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct RelativeJumpState {
     transaction_id: u64,
@@ -5633,6 +5649,9 @@ impl Z80 {
                     refresh_after_m1: state.refresh_after_m1,
                     phase: state.phase,
                 })
+            }
+            Execution::EdLoadSpecialRegister(state) => {
+                Z80ExecutionSnapshot::EdLoadSpecialRegister(state.into())
             }
             Execution::RelativeJump(state) => Z80ExecutionSnapshot::RelativeJump(state.into()),
             Execution::DjnzPreRead(state) => Z80ExecutionSnapshot::DjnzPreRead(state.into()),
