@@ -93,8 +93,8 @@ pub(crate) const fn decode_sms_io_read(port: u16) -> Option<SmsIoReadTarget> {
 #[cfg(test)]
 mod tests {
     use super::{
-        N02PsgWrite, SmsIoReadTarget, SmsIoWriteTarget, decode_n02_psg_write,
-        decode_sms_io_read, decode_sms_io_write,
+        N02PsgWrite, SmsIoReadTarget, SmsIoWriteTarget, decode_n02_psg_write, decode_sms_io_read,
+        decode_sms_io_write,
     };
 
     #[test]
@@ -150,8 +150,14 @@ mod tests {
 
     #[test]
     fn decodes_only_canonical_vdp_low_byte_ports_for_software_compatibility() {
-        assert_eq!(decode_sms_io_write(0x12BE, 0xA5), Some(SmsIoWriteTarget::VdpData));
-        assert_eq!(decode_sms_io_write(0xFFBF, 0x40), Some(SmsIoWriteTarget::VdpControl));
+        assert_eq!(
+            decode_sms_io_write(0x12BE, 0xA5),
+            Some(SmsIoWriteTarget::VdpData)
+        );
+        assert_eq!(
+            decode_sms_io_write(0xFFBF, 0x40),
+            Some(SmsIoWriteTarget::VdpControl)
+        );
         assert_eq!(decode_sms_io_write(0x1280, 0xA5), None);
         assert_eq!(decode_sms_io_write(0x127E, 0x9F), None);
         assert_eq!(decode_sms_io_read(0xAABE), Some(SmsIoReadTarget::VdpData));
