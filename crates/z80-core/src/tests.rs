@@ -7763,7 +7763,7 @@ fn ed_in_r_c_covers_all_seven_register_encodings_and_all_input_bytes() {
         for input in u8::MIN..=u8::MAX {
             for carry in [0_u8, 0x01] {
                 let initial_flags = 0xB6 | carry;
-                let (cpu, cycles) = run_ed_in_c(opcode_byte, input, initial_flags, false);
+                let (mut cpu, cycles) = run_ed_in_c(opcode_byte, input, initial_flags, false);
                 assert_eq!(cycles, 12, "ED {opcode_byte:02X}, input={input:02X}");
                 assert_eq!(cpu.registers().pc, 0x4202);
                 assert_eq!(cpu.registers().r, 2);
