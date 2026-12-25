@@ -361,8 +361,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 window.set_fullscreen(fullscreen);
             }
             CommandId::Start => {
-                if window.get_selected_firmware_console().as_str() != "Master System I (SMS1)"
-                    || window.get_selected_firmware_region().as_str() != "Japão"
+                if window.get_firmware_console().as_str() != "Master System I (SMS1)"
+                    || window.get_firmware_region().as_str() != "Japão"
                 {
                     window.set_status_text(
                         "Início bloqueado: esta sessão admite somente o perfil SMS1 NTSC Japan.".into(),
@@ -373,13 +373,34 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     window.set_status_text("Início bloqueado: o presenter de vídeo requer WGPU 30/Vulkan; OpenGL não possui adaptador SMS ativo.".into());
                     return;
                 }
-                if command_worker.borrow().as_ref().is_some_and(SmsDesktopWorker::is_finished) {
-                    command_worker.borrow_mut().take();
+                let finished = command_worker
+                    .borrow()
+                    .as_ref()
+                    .is_some_and(SmsDesktopWorker::is_finished);
+                if finished {
+                    let worker = command_worker.borrow_mut().take();
+                    if let Some(mut worker) = worker
+                        && let Err(error) = worker.join()
+                    {
+                        window.set_status_text(
+                            format!("Worker SMS terminou com falha: {error}").into(),
+                        );
+                    }
                     window.set_session_ready(false);
                 }
                 if let Some(worker) = command_worker.borrow().as_ref() {
-                    worker.resume();
-                    window.set_status_text("Retomada solicitada; CHRONOS continua da posição preservada.".into());
+                    if worker.is_stopping() {
+                        window.set_status_text(
+                            "Parada em andamento; aguarde o encerramento do worker antes de iniciar outra sessão.".into(),
+                        );
+                    } else if worker.is_finished() {
+                        window.set_status_text(
+                            "Worker SMS já terminou; aguarde a liberação da sessão no próximo ciclo da interface.".into(),
+                        );
+                    } else {
+                        worker.resume();
+                        window.set_status_text("Retomada solicitada; CHRONOS continua da posição preservada.".into());
+                    }
                 } else {
                     let media = match command_media.borrow_mut().take() {
                         Some(media) => Some(media),
@@ -430,10 +451,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
             CommandId::Stop => {
-                if let Some(worker) = command_worker.borrow_mut().take() { worker.stop(); }
-                window.set_session_ready(false);
-                window.set_can_start(!window.get_rom_path().is_empty());
-                window.set_status_text("Parada solicitada. A ROM permanece selecionada e pode ser reiniciada.".into());
+                if let Some(worker) = command_worker.borrow().as_ref() {
+                    worker.stop();
+                    window.set_session_ready(false);
+                    window.set_can_start(false);
+                    window.set_status_text(
+                        "Parada solicitada; aguardando o encerramento do worker e da saída WASAPI.".into(),
+                    );
+                } else {
+                    window.set_can_start(!window.get_rom_path().is_empty());
+                }
             }
             CommandId::Reset => {
                 if let Some(worker) = command_worker.borrow().as_ref() {
@@ -495,7 +522,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let ui_timer = Timer::default();
     ui_timer.start(TimerMode::Repeated, Duration::from_millis(5), move || {
         let Some(window) = weak_window.upgrade() else { return; };
-        let worker_borrow = poll_worker.borrow();
+        let mut worker_borrow = poll_worker.borrow_mut();
         let Some(worker) = worker_borrow.as_ref() else { return; };
 
         while let Ok(status) = worker.try_recv_status() {
@@ -505,7 +532,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             window.set_backend_status(status.into());
         }
 
-        let Ok(packet) = worker.try_recv_frame() else { return; };
+        if let Ok(packet) = worker.try_recv_frame() {
         let frame_index = packet.frame.frame_index();
         let present_result = poll_presenter
             .borrow_mut()
@@ -553,9 +580,34 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if frame_presented {
             window.set_status_text(format!("Frame {frame_index} publicado; áudio e vídeo avançaram no mesmo CHRONOS.").into());
         }
+        }
+
+        if worker.is_finished() {
+            if let Some(mut finished_worker) = worker_borrow.take() {
+                match finished_worker.join() {
+                    Ok(()) => window.set_backend_status("Worker SMS encerrado.".into()),
+                    Err(error) => window.set_backend_status(
+                        format!("Worker SMS encerrado com falha: {error}").into(),
+                    ),
+                }
+            }
+            window.set_session_ready(false);
+            window.set_can_start(!window.get_rom_path().is_empty());
+        }
     });
 
-    window.run()?;
+    let event_loop_result = window.run();
+
+    // The event loop has stopped, so it is now safe to wait for the worker's
+    // bounded shutdown and reap its thread before process teardown.
+    if let Some(mut worker) = session_worker.borrow_mut().take() {
+        worker.stop();
+        while !worker.is_finished() {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        worker.join()?;
+    }
+    event_loop_result?;
     Ok(())
 }
 

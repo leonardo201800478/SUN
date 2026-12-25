@@ -325,8 +325,9 @@ where
     /// runtime has assembled all active scanlines successfully.
     ///
     /// A resumable stop retains the frame's staged samples for the next call.
-    /// A runtime error discards that staging without feeding the DSP or sink;
-    /// the original runtime error is returned and machine state is not rewound.
+    /// A runtime error also retains staging alongside the partial runtime/frame
+    /// state, without feeding the DSP or sink; the original runtime error is
+    /// returned and machine state is not rewound.
     pub fn run_software_modeled_frame_with_audio<F>(
         &mut self,
         latched_vertical_scroll: u8,
@@ -382,7 +383,6 @@ where
                 frame_index,
                 scanline_index,
                 collected_scanlines,
-                samples_written: _,
                 ..
             }) => Ok(SmsAudioSessionFrameOutcome::StoppedBeforeBoundary {
                 frame_index,
@@ -562,6 +562,11 @@ where
         self.counters
     }
 
+    /// Whether this session has entered its terminal stopped state.
+    pub const fn is_stopped(&self) -> bool {
+        self.stopped
+    }
+
     pub fn sink_stats(&self) -> PcmSinkStats {
         self.sink.stats()
     }
@@ -660,6 +665,16 @@ mod tests {
     }
 
     fn make_runtime(owner: u64, start_time: MachineTime, divider_phase: u8) -> SmsRuntime {
+        make_runtime_with_vdp_registers(owner, start_time, divider_phase, [0; REGISTER_COUNT], 0)
+    }
+
+    fn make_runtime_with_vdp_registers(
+        owner: u64,
+        start_time: MachineTime,
+        divider_phase: u8,
+        vdp_registers: [u8; REGISTER_COUNT],
+        line_counter: u8,
+    ) -> SmsRuntime {
         let profile = SMS1_NTSC_JAPAN;
         let mut authority = SmsMachineContextAuthority::new(owner).unwrap();
         let model = DeviceModelIdentity::new(
@@ -697,7 +712,7 @@ mod tests {
             initial_system_ram: [0; SYSTEM_RAM_BYTES],
             vdp_initial_state: SmsVdpInitialState {
                 part_number: VdpPartNumber::Sms3155124,
-                registers: [0; REGISTER_COUNT],
+                registers: vdp_registers,
                 vram: Box::new([0; VRAM_BYTES]),
                 cram: [0; CRAM_BYTES],
                 address: 0,
@@ -709,7 +724,7 @@ mod tests {
                 line_interrupt_pending: false,
                 sprite_overflow: false,
                 sprite_collision: false,
-                line_counter: 0,
+                line_counter,
             },
             psg_initial_state: SmsPsgSnapshotV1 {
                 tone_periods: [0x03ff; 3],
@@ -756,7 +771,24 @@ mod tests {
         start_time: MachineTime,
         divider_phase: u8,
     ) -> SmsAudioSession<FakeSink, 1, 1> {
-        let mut runtime = make_runtime(owner, start_time, divider_phase);
+        let mut vdp_registers = [0; REGISTER_COUNT];
+        // Match software_raster_tests: R0 selects Mode 4 with M3 set, and R1
+        // enables the 192-line display. R0 bit 4 also enables IE1, so preload
+        // R10 and the initial line counter to 0xFF: no line interrupt is raised
+        // during this synthetic frame's 192 active scanlines.
+        // These tests intentionally render the complete active raster before
+        // publishing any frame audio.
+        vdp_registers[0] = 0x16;
+        vdp_registers[1] = 0x40;
+        vdp_registers[10] = 0xFF;
+        assert_eq!(vdp_registers[10], 0xFF);
+        let mut runtime = make_runtime_with_vdp_registers(
+            owner,
+            start_time,
+            divider_phase,
+            vdp_registers,
+            vdp_registers[10],
+        );
         runtime.enable_software_modeled_raster().unwrap();
         let sink = FakeSink::new(usize::MAX);
         let config = SmsAudioSessionConfig {
@@ -808,6 +840,10 @@ mod tests {
         );
         assert_eq!(session.current_time(), MachineTime::from_ticks(261 * 684));
         assert_eq!(session.current_time().ticks() / 684 + 1, 262);
+        assert_eq!(session.staged_frame_psg_samples(), 0);
+        assert_eq!(session.frame_audio_offset, 0);
+        assert!(!session.frame_capture_counted);
+        assert!(session.pending_frame.is_none());
         assert_eq!(audio.psg_samples_captured, 3_719);
         assert_eq!(audio.psg_samples_consumed, 3_719);
         assert_eq!(
@@ -843,7 +879,10 @@ mod tests {
                     },
                 ),
             )) => (error, samples_written),
-            _ => panic!("expected the original mid-frame raster overflow error"),
+            Err(error) => {
+                panic!("expected SoftwareRasterTimeOverflow at raster line 80; got {error:?}")
+            }
+            Ok(_) => panic!("expected a mid-frame raster overflow, but the frame completed"),
         };
         assert_eq!(
             raster_error,
@@ -862,8 +901,11 @@ mod tests {
         assert_eq!(session.counters().psg_samples_consumed, 0);
         assert_eq!(session.counters().pcm_frames_produced, 0);
         assert_eq!(session.counters().pcm_frames_delivered, 0);
+        assert_eq!(session.counters().pcm_frames_dropped, 0);
         assert_eq!(session.pending_capture_samples(), 0);
         assert!(session.staged_frame_psg_samples() > 0);
+        assert_eq!(session.frame_audio_offset, 0);
+        assert!(!session.frame_capture_counted);
         assert!(session.pending_frame.is_none());
     }
 
@@ -974,6 +1016,7 @@ mod tests {
         assert_eq!(session.sink_stats().underrun_frames, 17);
         let stopped_at = session.current_time();
         session.stop().unwrap();
+        assert!(session.is_stopped());
         assert!(session.sink.stopped);
         assert_eq!(session.sink_stats().status, PcmSinkStatus::Stopped);
         let result = session.run_until(

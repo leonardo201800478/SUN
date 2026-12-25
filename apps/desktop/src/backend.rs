@@ -1,7 +1,8 @@
 use std::{
     path::PathBuf,
     sync::{
-        atomic::{AtomicU64, Ordering},
+        Arc,
+        atomic::{AtomicBool, AtomicU64, Ordering},
         mpsc::{self, Receiver, Sender, SyncSender, TryRecvError, TrySendError},
     },
     thread::{self, JoinHandle},
@@ -84,7 +85,8 @@ pub struct SmsDesktopWorker {
     commands: Sender<WorkerCommand>,
     frames: Receiver<DesktopFramePacket>,
     statuses: Receiver<String>,
-    _join: Option<JoinHandle<()>>,
+    join: Option<JoinHandle<()>>,
+    stop_requested: Arc<AtomicBool>,
 }
 
 impl SmsDesktopWorker {
@@ -97,6 +99,7 @@ impl SmsDesktopWorker {
         let (command_tx, command_rx) = mpsc::channel();
         let (frame_tx, frame_rx) = mpsc::sync_channel(1);
         let (status_tx, status_rx) = mpsc::channel();
+        let stop_requested = Arc::new(AtomicBool::new(false));
         let join = thread::Builder::new()
             .name("sun-sms-runtime".to_owned())
             .spawn(move || {
@@ -114,7 +117,8 @@ impl SmsDesktopWorker {
             commands: command_tx,
             frames: frame_rx,
             statuses: status_rx,
-            _join: Some(join),
+            join: Some(join),
+            stop_requested,
         })
     }
 
@@ -146,13 +150,33 @@ impl SmsDesktopWorker {
         let _ = self.commands.send(WorkerCommand::SetSpriteLimitMode(mode));
     }
 
-    /// Request shutdown without joining or waiting on the GUI/event-loop thread.
+    /// Request worker shutdown. The GUI remains non-blocking; ownership can be
+    /// retained until is_finished() reports completion, then join() reaps it.
     pub fn stop(&self) {
-        let _ = self.commands.send(WorkerCommand::Stop);
+        if !self.stop_requested.swap(true, Ordering::AcqRel) {
+            let _ = self.commands.send(WorkerCommand::Stop);
+        }
+    }
+
+    pub fn is_stopping(&self) -> bool {
+        self.stop_requested.load(Ordering::Acquire)
     }
 
     pub fn is_finished(&self) -> bool {
-        self._join.as_ref().is_none_or(JoinHandle::is_finished)
+        self.join.as_ref().is_none_or(JoinHandle::is_finished)
+    }
+
+    /// Join only after completion has been observed; never block an event-loop thread.
+    pub fn join(&mut self) -> Result<(), String> {
+        let Some(join) = self.join.take() else {
+            return Ok(());
+        };
+        if !join.is_finished() {
+            self.join = Some(join);
+            return Err("SMS worker is still running; join would block the caller.".to_owned());
+        }
+        join.join()
+            .map_err(|_| "SMS worker panicked during shutdown.".to_owned())
     }
 
     pub fn try_recv_frame(&self) -> Result<DesktopFramePacket, TryRecvError> {
@@ -166,7 +190,9 @@ impl SmsDesktopWorker {
 
 impl Drop for SmsDesktopWorker {
     fn drop(&mut self) {
-        let _ = self.commands.send(WorkerCommand::Stop);
+        self.stop();
+        // Do not join here: Drop may run on Slint's event-loop thread.
+        // The worker owns and drops its session/sink when it consumes Stop.
     }
 }
 
@@ -224,10 +250,38 @@ fn run_sms_worker(
         if paused {
             match commands.recv() {
                 Ok(WorkerCommand::Pause) => {}
-                Ok(WorkerCommand::Resume) => paused = false,
+                Ok(WorkerCommand::Resume) => {
+                    if session.staged_frame_psg_samples() > 0 {
+                        let _ = statuses.send(
+                            "Retomada recusada: existe frame parcial retido. Use Reset para descartar explicitamente o estado parcial.".to_owned(),
+                        );
+                    } else if session.is_stopped()
+                        || session.sink_stats().status
+                            != crate::audio_output::PcmSinkStatus::Running
+                    {
+                        let _ = statuses.send(
+                            "Retomada recusada: a saída de áudio falhou. Use Reset para recriar a sessão WASAPI.".to_owned(),
+                        );
+                    } else {
+                        paused = false;
+                    }
+                }
                 Ok(WorkerCommand::StepFrame) => {
-                    single_step = true;
-                    paused = false;
+                    if session.staged_frame_psg_samples() > 0 {
+                        let _ = statuses.send(
+                            "Step recusado: existe frame parcial retido. Use Reset para descartar explicitamente o estado parcial.".to_owned(),
+                        );
+                    } else if session.is_stopped()
+                        || session.sink_stats().status
+                            != crate::audio_output::PcmSinkStatus::Running
+                    {
+                        let _ = statuses.send(
+                            "Step recusado: a saída de áudio falhou. Use Reset para recriar a sessão WASAPI.".to_owned(),
+                        );
+                    } else {
+                        single_step = true;
+                        paused = false;
+                    }
                 }
                 Ok(WorkerCommand::Reset) => {
                     match reset_session(&mut session, &media_path, sprite_limit_mode) {
@@ -248,7 +302,7 @@ fn run_sms_worker(
                 Ok(WorkerCommand::SetMuted(muted)) => session.set_muted(muted),
                 Ok(WorkerCommand::SetSpriteLimitMode(mode)) => sprite_limit_mode = mode,
                 Ok(WorkerCommand::Stop) | Err(_) => {
-                    let _ = session.stop();
+                    stop_worker_session(&mut session, &statuses);
                     break;
                 }
             }
@@ -295,7 +349,7 @@ fn run_sms_worker(
                 continue;
             }
             Ok(WorkerCommand::Stop) | Err(TryRecvError::Disconnected) => {
-                let _ = session.stop();
+                stop_worker_session(&mut session, &statuses);
                 break;
             }
             Err(TryRecvError::Empty) => {}
@@ -320,7 +374,7 @@ fn run_sms_worker(
                         dropped_frames = dropped_frames.saturating_add(1);
                     }
                     Err(TrySendError::Disconnected(_)) => {
-                        let _ = session.stop();
+                        stop_worker_session(&mut session, &statuses);
                         break;
                     }
                 }
@@ -336,7 +390,7 @@ fn run_sms_worker(
                 let _ = statuses.send(format!(
                     "BLOCKED/STOPPED: frame {frame_index}, linha {scanline_index}, \
                      {collected_scanlines}/192 linhas; {buffered_psg_samples} samples PSG retidos. \
-                     Aguardando resolução/retomada."
+                     Estado parcial retido; use Reset para descartar explicitamente e reiniciar."
                 ));
             }
             Err(SmsAudioSessionFrameError::Runtime(error)) => {
@@ -344,7 +398,7 @@ fn run_sms_worker(
                 let staged_samples = session.staged_frame_psg_samples();
                 let _ = statuses.send(format!(
                     "Erro de runtime no frame SMS1: {error}. Estado parcial preservado; \
-                     {staged_samples} samples PSG staged, sem DSP/PCM ou frame publicados."
+                     {staged_samples} samples PSG staged, sem DSP/PCM ou frame publicados. Use Reset para reiniciar."
                 ));
             }
             Err(SmsAudioSessionFrameError::Audio(error)) => {
@@ -352,7 +406,7 @@ fn run_sms_worker(
                 let counters = session.counters();
                 let _ = statuses.send(format!(
                     "Erro de áudio após frame completo: {error}. Frame retido; \
-                     PCM já entregue {} frames; {} samples PSG aguardam retry. Reset disponível.",
+                     PCM já entregue {} frames; {} samples PSG permanecem staged. Use Reset para recriar a sessão.",
                     counters.pcm_frames_delivered,
                     session.pending_capture_samples(),
                 ));
@@ -364,7 +418,7 @@ fn run_sms_worker(
             .current_time()
             .ticks()
             .saturating_sub(frame_start_chronos_ticks);
-        let elapsed_tstates = elapsed_chronos_ticks / u128::from(SMS1_NTSC_TICKS_PER_TSTATE);
+        let elapsed_tstates = elapsed_chronos_ticks / SMS1_NTSC_TICKS_PER_TSTATE;
         let host_frame_period =
             Duration::from_nanos((elapsed_tstates * 1_000_000_000_u128 / 3_579_545_u128) as u64);
         if !paused && frame_elapsed < host_frame_period {
@@ -378,12 +432,22 @@ fn run_sms_worker(
     }
 }
 
+fn stop_worker_session(session: &mut DesktopAudioSession, statuses: &Sender<String>) {
+    if let Err(error) = session.stop() {
+        let _ = statuses.send(format!(
+            "Falha ao encerrar a saída WASAPI da sessão SMS: {error}"
+        ));
+    }
+}
+
 fn reset_session(
     session: &mut DesktopAudioSession,
     media_path: &std::path::Path,
     sprite_limit_mode: SpriteLimitMode,
 ) -> Result<(), String> {
-    let _ = session.stop();
+    session.stop().map_err(|error| {
+        format!("Reset bloqueado: não foi possível encerrar a saída WASAPI anterior: {error}")
+    })?;
     let media = SmsRuntimeMedia::read_file(media_path)
         .map_err(|error| format!("Reset não conseguiu recarregar a mídia: {error}"))?;
     *session = create_session(media, sprite_limit_mode)?;
@@ -409,5 +473,35 @@ mod tests {
         let first = NEXT_SESSION_OWNER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let second = NEXT_SESSION_OWNER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         assert!(second > first);
+    }
+    #[test]
+    fn stop_is_idempotent_and_worker_can_be_joined_after_exit() {
+        use super::{SmsDesktopWorker, WorkerCommand};
+        use std::sync::{Arc, atomic::AtomicBool, mpsc};
+
+        let (commands, receiver) = mpsc::channel();
+        let (frames_tx, frames) = mpsc::sync_channel(1);
+        let (statuses_tx, statuses) = mpsc::channel();
+        let join = std::thread::spawn(move || {
+            assert!(matches!(receiver.recv(), Ok(WorkerCommand::Stop)));
+            assert!(receiver.try_recv().is_err());
+        });
+        let mut worker = SmsDesktopWorker {
+            commands,
+            frames,
+            statuses,
+            join: Some(join),
+            stop_requested: Arc::new(AtomicBool::new(false)),
+        };
+
+        worker.stop();
+        worker.stop();
+        assert!(worker.is_stopping());
+        while !worker.is_finished() {
+            std::thread::yield_now();
+        }
+        assert!(worker.join().is_ok());
+        assert!(worker.is_finished());
+        drop((frames_tx, statuses_tx));
     }
 }
