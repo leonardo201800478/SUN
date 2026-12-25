@@ -7785,13 +7785,15 @@ fn begin_ed_in_c_discard_t3() -> Z80 {
     cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
     cpu.complete_m1_tstate(io_wait(second_m1_id, 0, WaitBoundary::T2Falling, false))
         .unwrap();
-    cpu.complete_m1_tstate(opcode_io(second_m1_id, 0x70)).unwrap();
+    cpu.complete_m1_tstate(opcode_io(second_m1_id, 0x70))
+        .unwrap();
     cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
     let Z80Action::IoRead(io_t1) = cpu.next_action().unwrap() else {
         panic!("ED 70 must start an I/O read");
     };
     let io_id = io_t1.transaction_id;
-    cpu.complete_io_read_tstate(Z80TStateInput::default()).unwrap();
+    cpu.complete_io_read_tstate(Z80TStateInput::default())
+        .unwrap();
     cpu = Z80::restore(cpu.snapshot()).unwrap();
     cpu.complete_io_read_tstate(io_read_wait(io_id, 0, false))
         .unwrap();
@@ -7861,7 +7863,8 @@ fn begin_ed_out_c_zero(initial_flags: u8) -> (Z80, u64, u16) {
     cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
     cpu.complete_m1_tstate(io_wait(second_m1_id, 0, WaitBoundary::T2Falling, false))
         .unwrap();
-    cpu.complete_m1_tstate(opcode_io(second_m1_id, 0x71)).unwrap();
+    cpu.complete_m1_tstate(opcode_io(second_m1_id, 0x71))
+        .unwrap();
     cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
 
     let Z80Action::IoWrite(io_t1) = cpu.next_action().unwrap() else {
@@ -7877,7 +7880,8 @@ fn run_ed_out_c_zero(extend_wait: bool) -> (Z80, u32) {
     let (mut cpu, io_id, port) = begin_ed_out_c_zero(0xD7);
     let mut cycles = 8_u32;
     cpu = Z80::restore(cpu.snapshot()).unwrap();
-    cpu.complete_io_write_tstate(Z80TStateInput::default()).unwrap();
+    cpu.complete_io_write_tstate(Z80TStateInput::default())
+        .unwrap();
     cycles += 1;
     cpu = Z80::restore(cpu.snapshot()).unwrap();
     cpu.complete_io_write_tstate(io_write_wait_for(io_id, port, 0, 0, extend_wait))
