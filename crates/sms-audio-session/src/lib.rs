@@ -800,6 +800,7 @@ mod tests {
             (1, 0)
         );
         assert_eq!(session.current_time(), MachineTime::from_ticks(261 * 684));
+        assert_eq!(session.current_time().ticks() / 684 + 1, 262);
         assert_eq!(audio.psg_samples_captured, 3_719);
         assert_eq!(audio.psg_samples_consumed, 3_719);
         assert_eq!(
