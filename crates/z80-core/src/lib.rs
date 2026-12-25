@@ -2001,6 +2001,36 @@ impl Z80 {
                         });
                         return Ok(());
                     }
+                    if opcode & 0x07 == 0x06 {
+                        let read_transaction_id = m1.operand_transaction_id;
+                        if read_transaction_id.checked_add(1) != Some(self.next_transaction_id) {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        let write_transaction_id = self.next_transaction_id;
+                        let next_transaction_id = write_transaction_id
+                            .checked_add(1)
+                            .ok_or(Z80Error::RequestIdExhausted)?;
+                        self.next_transaction_id = next_transaction_id;
+                        let instruction_address = m1.address.wrapping_sub(1);
+                        let original_hl = self.registers.hl;
+                        self.registers.pc = next_pc;
+                        self.registers.r = m1.refresh_after_m1;
+                        self.execution = Execution::MemoryRead(MemoryReadState {
+                            transaction_id: read_transaction_id,
+                            address: original_hl,
+                            phase: MemoryReadPhase::T1,
+                            purpose: MemoryReadPurpose::CbMemory {
+                                instruction_address,
+                                subopcode: opcode,
+                                original_hl,
+                                previous_flags: self.architectural_state.f,
+                                second_m1_transaction_id: m1.transaction_id,
+                                refresh_after_m1: m1.refresh_after_m1,
+                                write_transaction_id,
+                            },
+                        });
+                        return Ok(());
+                    }
                     if let Some((operation, register)) = cb_rotate_shift_operation(opcode) {
                         let value = self.registers.read_register8(register);
                         let carry_in = self.architectural_state.f & 0x01;
