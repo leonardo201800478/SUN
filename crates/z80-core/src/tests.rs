@@ -11153,6 +11153,99 @@ fn complete_index_prefixed_instruction(cpu: &mut Z80, prefix: u8, terminal_opcod
 }
 
 #[test]
+fn dd_fd_ld_ix_iy_immediate_reads_both_bytes_and_restores_every_boundary() {
+    for (prefix, initial, expected, use_ix, low, high) in [
+        (0xDD, 0xAAAA, 0x1234, true, 0x34, 0x12),
+        (0xFD, 0x5555, 0xFEDC, false, 0xDC, 0xFE),
+    ] {
+        let mut arch = Z80ArchitecturalState::synthetic_zeroed();
+        arch.ix = if use_ix { initial } else { 0x1111 };
+        arch.iy = if use_ix { 0x2222 } else { initial };
+        arch.f = 0xD7;
+        let mut cpu = Z80::new_with_architectural_state(
+            Z80Registers {
+                pc: 0x7000,
+                r: 0x80,
+                ..Z80Registers::default()
+            },
+            arch,
+        );
+        complete_index_prefixed_instruction(&mut cpu, prefix, 0x21);
+
+        let initial_snapshot = cpu.snapshot();
+        assert_eq!(
+            Z80::restore(initial_snapshot).unwrap().snapshot(),
+            initial_snapshot
+        );
+        let low_id = match initial_snapshot.execution {
+            Z80ExecutionSnapshot::MemoryRead(state) => state.transaction_id,
+            other => panic!("expected low immediate read, got {other:?}"),
+        };
+
+        cpu.complete_memory_read_tstate(Z80TStateInput::default())
+            .unwrap();
+        let t1_snapshot = cpu.snapshot();
+        assert_eq!(Z80::restore(t1_snapshot).unwrap().snapshot(), t1_snapshot);
+        cpu.complete_memory_read_tstate(wait(low_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
+        let t2_snapshot = cpu.snapshot();
+        assert_eq!(Z80::restore(t2_snapshot).unwrap().snapshot(), t2_snapshot);
+        cpu.complete_memory_read_tstate(memory(low_id, low))
+            .unwrap();
+
+        let high_snapshot = cpu.snapshot();
+        assert_eq!(
+            Z80::restore(high_snapshot).unwrap().snapshot(),
+            high_snapshot
+        );
+        let high_id = match high_snapshot.execution {
+            Z80ExecutionSnapshot::MemoryRead(state) => state.transaction_id,
+            other => panic!("expected high immediate read, got {other:?}"),
+        };
+        cpu.complete_memory_read_tstate(Z80TStateInput::default())
+            .unwrap();
+        let high_t1_snapshot = cpu.snapshot();
+        assert_eq!(
+            Z80::restore(high_t1_snapshot).unwrap().snapshot(),
+            high_t1_snapshot
+        );
+        cpu.complete_memory_read_tstate(wait(high_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
+        let high_t2_snapshot = cpu.snapshot();
+        assert_eq!(
+            Z80::restore(high_t2_snapshot).unwrap().snapshot(),
+            high_t2_snapshot
+        );
+        cpu.complete_memory_read_tstate(memory(high_id, high))
+            .unwrap();
+
+        let state = cpu.architectural_state();
+        assert_eq!(if use_ix { state.ix } else { state.iy }, expected);
+        assert_eq!(
+            if use_ix { state.iy } else { state.ix },
+            if use_ix { 0x2222 } else { 0x1111 }
+        );
+        assert_eq!(state.f, 0xD7);
+        assert_eq!(cpu.registers().pc, 0x7004);
+        assert_eq!(cpu.registers().r, 0x82);
+        assert!(
+            matches!(
+                cpu.snapshot().execution,
+                Z80ExecutionSnapshot::PrefixedInstructionBoundary { prefix: M1Prefix::IndexIx, opcode: 0x21 }
+                    if use_ix
+            ) || matches!(
+                cpu.snapshot().execution,
+                Z80ExecutionSnapshot::PrefixedInstructionBoundary { prefix: M1Prefix::IndexIy, opcode: 0x21 }
+                    if !use_ix
+            )
+        );
+        let boundary = cpu.snapshot();
+        assert_eq!(Z80::restore(boundary).unwrap().snapshot(), boundary);
+        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0x21));
+    }
+}
+
+#[test]
 fn dd_fd_inc_dec_ix_iy_use_two_internal_tstates_and_preserve_flags() {
     for (prefix, opcode_byte, initial, expected, use_ix) in [
         (0xDD, 0x23, 0xFFFF, 0x0000, true),

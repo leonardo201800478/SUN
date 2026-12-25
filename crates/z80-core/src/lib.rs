@@ -1496,6 +1496,23 @@ pub enum MemoryReadPurpose {
         register: Z80RegisterPair,
         low_byte: u8,
     },
+    LoadIndexPairImmediateLow {
+        prefix: M1Prefix,
+        instruction_address: u16,
+        original_value: u16,
+        previous_flags: u8,
+        m1_transaction_id: u64,
+        refresh_after_m1: u8,
+    },
+    LoadIndexPairImmediateHigh {
+        prefix: M1Prefix,
+        instruction_address: u16,
+        original_value: u16,
+        previous_flags: u8,
+        m1_transaction_id: u64,
+        refresh_after_m1: u8,
+        low_byte: u8,
+    },
     JumpImmediateLow {
         instruction_address: u16,
         opcode: u8,
@@ -3282,6 +3299,25 @@ impl Z80 {
                                 return Err(Z80Error::InvalidSnapshot);
                             }
                         };
+
+                        if opcode == 0x21 {
+                            self.registers.pc = next_pc;
+                            self.registers.r = m1.refresh_after_m1;
+                            self.execution = Execution::MemoryRead(MemoryReadState {
+                                transaction_id: m1.operand_transaction_id,
+                                address: next_pc,
+                                phase: MemoryReadPhase::T1,
+                                purpose: MemoryReadPurpose::LoadIndexPairImmediateLow {
+                                    prefix: m1.prefix,
+                                    instruction_address,
+                                    original_value: index_value,
+                                    previous_flags: self.architectural_state.f,
+                                    m1_transaction_id: m1.transaction_id,
+                                    refresh_after_m1: m1.refresh_after_m1,
+                                },
+                            });
+                            return Ok(());
+                        }
 
                         if matches!(opcode, 0x23 | 0x2B) {
                             let is_increment = opcode == 0x23;
@@ -5280,6 +5316,86 @@ impl Z80 {
                         self.registers.pc = self.registers.pc.wrapping_add(1);
                         self.execution = Execution::InstructionBoundary {
                             opcode: register.immediate_load_opcode(),
+                        };
+                    }
+                    MemoryReadPurpose::LoadIndexPairImmediateLow {
+                        prefix,
+                        instruction_address,
+                        original_value,
+                        previous_flags,
+                        m1_transaction_id,
+                        refresh_after_m1,
+                    } => {
+                        let current_index = match prefix {
+                            M1Prefix::IndexIx => self.architectural_state.ix,
+                            M1Prefix::IndexIy => self.architectural_state.iy,
+                            _ => return Err(Z80Error::InvalidSnapshot),
+                        };
+                        if read.address != instruction_address.wrapping_add(2)
+                            || self.registers.pc != instruction_address.wrapping_add(2)
+                            || current_index != original_value
+                            || self.architectural_state.f != previous_flags
+                            || self.registers.r != refresh_after_m1
+                            || m1_transaction_id.checked_add(1) != Some(read.transaction_id)
+                            || m1_transaction_id.checked_add(2) != Some(self.next_transaction_id)
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        let high_read_transaction_id = self.next_transaction_id;
+                        let next_transaction_id = high_read_transaction_id
+                            .checked_add(1)
+                            .ok_or(Z80Error::RequestIdExhausted)?;
+                        self.next_transaction_id = next_transaction_id;
+                        self.registers.pc = self.registers.pc.wrapping_add(1);
+                        self.execution = Execution::MemoryRead(MemoryReadState {
+                            transaction_id: high_read_transaction_id,
+                            address: self.registers.pc,
+                            phase: MemoryReadPhase::T1,
+                            purpose: MemoryReadPurpose::LoadIndexPairImmediateHigh {
+                                prefix,
+                                instruction_address,
+                                original_value,
+                                previous_flags,
+                                m1_transaction_id,
+                                refresh_after_m1,
+                                low_byte: sample.value() as u8,
+                            },
+                        });
+                    }
+                    MemoryReadPurpose::LoadIndexPairImmediateHigh {
+                        prefix,
+                        instruction_address,
+                        original_value,
+                        previous_flags,
+                        m1_transaction_id,
+                        refresh_after_m1,
+                        low_byte,
+                    } => {
+                        let current_index = match prefix {
+                            M1Prefix::IndexIx => self.architectural_state.ix,
+                            M1Prefix::IndexIy => self.architectural_state.iy,
+                            _ => return Err(Z80Error::InvalidSnapshot),
+                        };
+                        if read.address != instruction_address.wrapping_add(3)
+                            || self.registers.pc != instruction_address.wrapping_add(3)
+                            || current_index != original_value
+                            || self.architectural_state.f != previous_flags
+                            || self.registers.r != refresh_after_m1
+                            || m1_transaction_id.checked_add(2) != Some(read.transaction_id)
+                            || m1_transaction_id.checked_add(3) != Some(self.next_transaction_id)
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        let value = u16::from_le_bytes([low_byte, sample.value() as u8]);
+                        match prefix {
+                            M1Prefix::IndexIx => self.architectural_state.ix = value,
+                            M1Prefix::IndexIy => self.architectural_state.iy = value,
+                            _ => return Err(Z80Error::InvalidSnapshot),
+                        }
+                        self.registers.pc = self.registers.pc.wrapping_add(1);
+                        self.execution = Execution::PrefixedInstructionBoundary {
+                            prefix,
+                            opcode: 0x21,
                         };
                     }
                     MemoryReadPurpose::JumpImmediateLow {
@@ -8081,6 +8197,53 @@ impl Z80 {
                     | MemoryReadPurpose::LoadRegisterPairImmediateHigh { .. } => {
                         state.address == snapshot.registers.pc
                     }
+                    MemoryReadPurpose::LoadIndexPairImmediateLow {
+                        prefix,
+                        instruction_address,
+                        original_value,
+                        previous_flags,
+                        m1_transaction_id,
+                        refresh_after_m1,
+                    } => {
+                        let index_matches = match prefix {
+                            M1Prefix::IndexIx => snapshot.architectural_state.ix == original_value,
+                            M1Prefix::IndexIy => snapshot.architectural_state.iy == original_value,
+                            _ => false,
+                        };
+                        index_matches
+                            && state.address == instruction_address.wrapping_add(2)
+                            && snapshot.registers.pc == instruction_address.wrapping_add(2)
+                            && snapshot.architectural_state.f == previous_flags
+                            && snapshot.registers.r == refresh_after_m1
+                            && state.phase != MemoryReadPhase::T4
+                            && m1_transaction_id.checked_add(1) == Some(state.transaction_id)
+                            && m1_transaction_id.checked_add(2)
+                                == Some(snapshot.next_transaction_id)
+                    }
+                    MemoryReadPurpose::LoadIndexPairImmediateHigh {
+                        prefix,
+                        instruction_address,
+                        original_value,
+                        previous_flags,
+                        m1_transaction_id,
+                        refresh_after_m1,
+                        ..
+                    } => {
+                        let index_matches = match prefix {
+                            M1Prefix::IndexIx => snapshot.architectural_state.ix == original_value,
+                            M1Prefix::IndexIy => snapshot.architectural_state.iy == original_value,
+                            _ => false,
+                        };
+                        index_matches
+                            && state.address == instruction_address.wrapping_add(3)
+                            && snapshot.registers.pc == instruction_address.wrapping_add(3)
+                            && snapshot.architectural_state.f == previous_flags
+                            && snapshot.registers.r == refresh_after_m1
+                            && state.phase != MemoryReadPhase::T4
+                            && m1_transaction_id.checked_add(2) == Some(state.transaction_id)
+                            && m1_transaction_id.checked_add(3)
+                                == Some(snapshot.next_transaction_id)
+                    }
                     MemoryReadPurpose::JumpImmediateLow {
                         instruction_address,
                         opcode,
@@ -9848,7 +10011,7 @@ impl Z80 {
                 opcode,
             } if matches!(
                 opcode,
-                0xE9 | 0x09 | 0x19 | 0x23 | 0x29 | 0x2B | 0x39 | 0xF9
+                0x21 | 0xE9 | 0x09 | 0x19 | 0x23 | 0x29 | 0x2B | 0x39 | 0xF9
             ) =>
             {
                 Execution::PrefixedInstructionBoundary { prefix, opcode }
