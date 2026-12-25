@@ -456,8 +456,27 @@ pub enum InternalTStatePhase {
     T13,
     /// Third internal T-state in the eighteen-T RRD/RLD sequence.
     T14,
-    /// Fourth internal T-state in the eighteen-T RRD/RLD sequence.
+    /// Fourth internal T-state in the eighteen-T RRD/RLD sequence and first
+    /// internal tail T-state after the block-transfer memory write.
     T15,
+    /// Second internal tail T-state after a block-transfer memory write.
+    T16,
+    /// First repeat-only internal T-state after a repeating block transfer.
+    T17,
+    /// Second repeat-only internal T-state after a repeating block transfer.
+    T18,
+    /// Third repeat-only internal T-state after a repeating block transfer.
+    T19,
+    /// Fourth repeat-only internal T-state after a repeating block transfer.
+    T20,
+    /// Fifth repeat-only internal T-state after a repeating block transfer.
+    T21,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EdBlockTransferInternalStage {
+    WriteTail,
+    RepeatInternal,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -636,6 +655,20 @@ pub enum MemoryWritePurpose {
         second_m1_transaction_id: u64,
         refresh_after_m1: u8,
     },
+    EdBlockTransfer {
+        instruction_address: u16,
+        opcode: u8,
+        original_hl: u16,
+        original_de: u16,
+        original_bc: u16,
+        original_a: u8,
+        previous_flags: u8,
+        previous_q: Option<u8>,
+        previous_wz: Option<u16>,
+        sampled_value: u8,
+        second_m1_transaction_id: u64,
+        refresh_after_m1: u8,
+    },
     CbMemory {
         instruction_address: u16,
         subopcode: u8,
@@ -678,7 +711,7 @@ impl MemoryWritePurpose {
             Self::CallReturnHigh { opcode, .. } | Self::CallReturnLow { opcode, .. } => opcode,
             Self::RstReturnHigh { opcode, .. } | Self::RstReturnLow { opcode, .. } => opcode,
             Self::PushHigh { pair, .. } | Self::PushLow { pair, .. } => pair.push_opcode(),
-            Self::EdNibbleRotate { opcode, .. } => opcode,
+            Self::EdNibbleRotate { opcode, .. } | Self::EdBlockTransfer { opcode, .. } => opcode,
             Self::CbMemory { subopcode, .. } => subopcode,
         }
     }
@@ -891,6 +924,123 @@ fn ed_nibble_rotate_phase(remaining_tstates: u8) -> Option<InternalTStatePhase> 
         2 => Some(InternalTStatePhase::T14),
         1 => Some(InternalTStatePhase::T15),
         _ => None,
+    }
+}
+
+/// Compute the V1-observed block-transfer register, flag, repeat and WZ result.
+/// ZiLOG remains authoritative for documented transfer semantics and nominal timing.
+fn ed_block_transfer_result(
+    opcode: u8,
+    instruction_address: u16,
+    original_hl: u16,
+    original_de: u16,
+    original_bc: u16,
+    accumulator: u8,
+    value: u8,
+    previous_flags: u8,
+    previous_wz: Option<u16>,
+) -> Option<(u16, u16, u16, u8, bool, Option<u16>)> {
+    let direction = match opcode {
+        0xA0 | 0xB0 => 1_i16,
+        0xA8 | 0xB8 => -1_i16,
+        _ => return None,
+    };
+    let next_hl = original_hl.wrapping_add_signed(direction);
+    let next_de = original_de.wrapping_add_signed(direction);
+    let next_bc = original_bc.wrapping_sub(1);
+    let repeat = matches!(opcode, 0xB0 | 0xB8) && next_bc != 0;
+    let sum = accumulator.wrapping_add(value);
+    let mut flags = previous_flags & 0xC1;
+    if next_bc != 0 {
+        flags |= 0x04;
+    }
+    // OBSERVATION: V1 maps undocumented F3/F5 from A + transferred byte.
+    flags |= sum & 0x08;
+    flags |= (sum & 0x02) << 4;
+    let result_wz = if repeat {
+        // OBSERVATION: V1 rewinds PC and exposes PC+1 through WZ on repeat.
+        let repeated_pc = instruction_address;
+        flags = (flags & !0x28) | (((repeated_pc >> 8) as u8) & 0x28);
+        Some(repeated_pc.wrapping_add(1))
+    } else {
+        previous_wz
+    };
+    Some((next_hl, next_de, next_bc, flags, repeat, result_wz))
+}
+
+fn ed_block_transfer_phase(
+    stage: EdBlockTransferInternalStage,
+    remaining_tstates: u8,
+) -> Option<InternalTStatePhase> {
+    match (stage, remaining_tstates) {
+        (EdBlockTransferInternalStage::WriteTail, 2) => Some(InternalTStatePhase::T15),
+        (EdBlockTransferInternalStage::WriteTail, 1) => Some(InternalTStatePhase::T16),
+        (EdBlockTransferInternalStage::RepeatInternal, 5) => Some(InternalTStatePhase::T17),
+        (EdBlockTransferInternalStage::RepeatInternal, 4) => Some(InternalTStatePhase::T18),
+        (EdBlockTransferInternalStage::RepeatInternal, 3) => Some(InternalTStatePhase::T19),
+        (EdBlockTransferInternalStage::RepeatInternal, 2) => Some(InternalTStatePhase::T20),
+        (EdBlockTransferInternalStage::RepeatInternal, 1) => Some(InternalTStatePhase::T21),
+        _ => None,
+    }
+}
+
+fn ed_block_transfer_internal_state_valid(
+    state: EdBlockTransferInternalSnapshot,
+    registers: Z80Registers,
+    architectural_state: Z80ArchitecturalState,
+    next_transaction_id: u64,
+) -> bool {
+    let expected = ed_block_transfer_result(
+        state.opcode,
+        state.instruction_address,
+        state.original_hl,
+        state.original_de,
+        state.original_bc,
+        state.original_a,
+        state.sampled_value,
+        state.previous_flags,
+        state.previous_wz,
+    );
+    if expected
+        != Some((
+            state.next_hl,
+            state.next_de,
+            state.next_bc,
+            state.result_flags,
+            state.repeat,
+            state.result_wz,
+        ))
+        || !matches!(state.opcode, 0xA0 | 0xA8 | 0xB0 | 0xB8)
+        || state.transaction_id.checked_add(3) != Some(next_transaction_id)
+        || registers.r != state.refresh_after_m1
+        || registers.a != state.original_a
+        || architectural_state.halted
+        || ed_block_transfer_phase(state.stage, state.remaining_tstates).is_none()
+    {
+        return false;
+    }
+    match state.stage {
+        EdBlockTransferInternalStage::WriteTail => {
+            registers.pc == state.instruction_address.wrapping_add(2)
+                && registers.hl == state.original_hl
+                && registers.de == state.original_de
+                && registers.bc == state.original_bc
+                && architectural_state.f == state.previous_flags
+                && architectural_state.q == Some(0)
+                && architectural_state.q_previous == state.previous_q
+                && architectural_state.wz == state.previous_wz
+        }
+        EdBlockTransferInternalStage::RepeatInternal => {
+            state.repeat
+                && registers.pc == state.instruction_address
+                && registers.hl == state.next_hl
+                && registers.de == state.next_de
+                && registers.bc == state.next_bc
+                && architectural_state.f == state.result_flags
+                && architectural_state.q == Some(state.result_flags)
+                && architectural_state.q_previous == state.previous_q
+                && architectural_state.wz == state.result_wz
+        }
     }
 }
 
@@ -1207,6 +1357,20 @@ pub enum MemoryReadPurpose {
         second_m1_transaction_id: u64,
         refresh_after_m1: u8,
     },
+    EdBlockTransfer {
+        instruction_address: u16,
+        opcode: u8,
+        original_hl: u16,
+        original_de: u16,
+        original_bc: u16,
+        original_a: u8,
+        previous_flags: u8,
+        previous_q: Option<u8>,
+        previous_wz: Option<u16>,
+        second_m1_transaction_id: u64,
+        write_transaction_id: u64,
+        refresh_after_m1: u8,
+    },
     IoPortImmediate {
         direction: IoPortDirection,
         high_address: u8,
@@ -1305,6 +1469,30 @@ pub struct EdNibbleRotateSnapshot {
     pub result_memory: u8,
     pub result_flags: u8,
     pub refresh_after_m1: u8,
+    pub remaining_tstates: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EdBlockTransferInternalSnapshot {
+    pub transaction_id: u64,
+    pub instruction_address: u16,
+    pub opcode: u8,
+    pub original_hl: u16,
+    pub original_de: u16,
+    pub original_bc: u16,
+    pub original_a: u8,
+    pub previous_flags: u8,
+    pub previous_q: Option<u8>,
+    pub previous_wz: Option<u16>,
+    pub sampled_value: u8,
+    pub next_hl: u16,
+    pub next_de: u16,
+    pub next_bc: u16,
+    pub result_flags: u8,
+    pub result_wz: Option<u16>,
+    pub repeat: bool,
+    pub refresh_after_m1: u8,
+    pub stage: EdBlockTransferInternalStage,
     pub remaining_tstates: u8,
 }
 
@@ -1421,6 +1609,7 @@ pub enum Z80ExecutionSnapshot {
     InternalTState(InternalTStateSnapshot),
     EdLoadSpecialRegister(EdLoadSpecialRegisterSnapshot),
     EdNibbleRotate(EdNibbleRotateSnapshot),
+    EdBlockTransferInternal(EdBlockTransferInternalSnapshot),
     RelativeJump(RelativeJumpSnapshot),
     DjnzPreRead(DjnzPreReadSnapshot),
     PushPreWrite(PushPreWriteSnapshot),
@@ -1541,6 +1730,84 @@ struct EdNibbleRotateState {
     result_flags: u8,
     refresh_after_m1: u8,
     remaining_tstates: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct EdBlockTransferInternalState {
+    transaction_id: u64,
+    instruction_address: u16,
+    opcode: u8,
+    original_hl: u16,
+    original_de: u16,
+    original_bc: u16,
+    original_a: u8,
+    previous_flags: u8,
+    previous_q: Option<u8>,
+    previous_wz: Option<u16>,
+    sampled_value: u8,
+    next_hl: u16,
+    next_de: u16,
+    next_bc: u16,
+    result_flags: u8,
+    result_wz: Option<u16>,
+    repeat: bool,
+    refresh_after_m1: u8,
+    stage: EdBlockTransferInternalStage,
+    remaining_tstates: u8,
+}
+
+impl From<EdBlockTransferInternalState> for EdBlockTransferInternalSnapshot {
+    fn from(value: EdBlockTransferInternalState) -> Self {
+        Self {
+            transaction_id: value.transaction_id,
+            instruction_address: value.instruction_address,
+            opcode: value.opcode,
+            original_hl: value.original_hl,
+            original_de: value.original_de,
+            original_bc: value.original_bc,
+            original_a: value.original_a,
+            previous_flags: value.previous_flags,
+            previous_q: value.previous_q,
+            previous_wz: value.previous_wz,
+            sampled_value: value.sampled_value,
+            next_hl: value.next_hl,
+            next_de: value.next_de,
+            next_bc: value.next_bc,
+            result_flags: value.result_flags,
+            result_wz: value.result_wz,
+            repeat: value.repeat,
+            refresh_after_m1: value.refresh_after_m1,
+            stage: value.stage,
+            remaining_tstates: value.remaining_tstates,
+        }
+    }
+}
+
+impl From<EdBlockTransferInternalSnapshot> for EdBlockTransferInternalState {
+    fn from(value: EdBlockTransferInternalSnapshot) -> Self {
+        Self {
+            transaction_id: value.transaction_id,
+            instruction_address: value.instruction_address,
+            opcode: value.opcode,
+            original_hl: value.original_hl,
+            original_de: value.original_de,
+            original_bc: value.original_bc,
+            original_a: value.original_a,
+            previous_flags: value.previous_flags,
+            previous_q: value.previous_q,
+            previous_wz: value.previous_wz,
+            sampled_value: value.sampled_value,
+            next_hl: value.next_hl,
+            next_de: value.next_de,
+            next_bc: value.next_bc,
+            result_flags: value.result_flags,
+            result_wz: value.result_wz,
+            repeat: value.repeat,
+            refresh_after_m1: value.refresh_after_m1,
+            stage: value.stage,
+            remaining_tstates: value.remaining_tstates,
+        }
+    }
 }
 
 impl From<EdNibbleRotateState> for EdNibbleRotateSnapshot {
@@ -1919,6 +2186,7 @@ enum Execution {
     InternalTState(InternalTStateState),
     EdLoadSpecialRegister(EdLoadSpecialRegisterState),
     EdNibbleRotate(EdNibbleRotateState),
+    EdBlockTransferInternal(EdBlockTransferInternalState),
     RelativeJump(RelativeJumpState),
     DjnzPreRead(DjnzPreReadState),
     PushPreWrite(PushPreWriteState),
@@ -2044,6 +2312,7 @@ impl Z80 {
             | Execution::InternalTState(_)
             | Execution::EdLoadSpecialRegister(_)
             | Execution::EdNibbleRotate(_)
+            | Execution::EdBlockTransferInternal(_)
             | Execution::RelativeJump(_)
             | Execution::DjnzPreRead(_)
             | Execution::PushPreWrite(_)
@@ -2120,6 +2389,11 @@ impl Z80 {
             Execution::EdNibbleRotate(state) => Ok(Z80Action::InternalTState {
                 opcode: state.opcode,
                 phase: ed_nibble_rotate_phase(state.remaining_tstates)
+                    .ok_or(Z80Error::InvalidSnapshot)?,
+            }),
+            Execution::EdBlockTransferInternal(state) => Ok(Z80Action::InternalTState {
+                opcode: state.opcode,
+                phase: ed_block_transfer_phase(state.stage, state.remaining_tstates)
                     .ok_or(Z80Error::InvalidSnapshot)?,
             }),
             Execution::RelativeJump(state) => Ok(Z80Action::InternalTState {
@@ -2585,6 +2859,45 @@ impl Z80 {
                             address: next_pc,
                             phase: MemoryReadPhase::T1,
                             purpose: MemoryReadPurpose::EdAbsolutePairAddressLow(transfer),
+                        });
+                        return Ok(());
+                    }
+                    if matches!(opcode, 0xA0 | 0xA8 | 0xB0 | 0xB8) {
+                        let instruction_address = m1.address.wrapping_sub(1);
+                        let original_hl = self.registers.hl;
+                        let original_de = self.registers.de;
+                        let original_bc = self.registers.bc;
+                        let original_a = self.registers.a;
+                        let previous_flags = self.architectural_state.f;
+                        let previous_q = self.architectural_state.q;
+                        let previous_wz = self.architectural_state.wz;
+                        let write_transaction_id = self.next_transaction_id;
+                        let next_transaction_id = write_transaction_id
+                            .checked_add(1)
+                            .ok_or(Z80Error::RequestIdExhausted)?;
+                        self.next_transaction_id = next_transaction_id;
+                        self.architectural_state.q_previous = previous_q;
+                        self.architectural_state.q = Some(0);
+                        self.registers.pc = next_pc;
+                        self.registers.r = m1.refresh_after_m1;
+                        self.execution = Execution::MemoryRead(MemoryReadState {
+                            transaction_id: m1.operand_transaction_id,
+                            address: original_hl,
+                            phase: MemoryReadPhase::T1,
+                            purpose: MemoryReadPurpose::EdBlockTransfer {
+                                instruction_address,
+                                opcode,
+                                original_hl,
+                                original_de,
+                                original_bc,
+                                original_a,
+                                previous_flags,
+                                previous_q,
+                                previous_wz,
+                                second_m1_transaction_id: m1.transaction_id,
+                                write_transaction_id,
+                                refresh_after_m1: m1.refresh_after_m1,
+                            },
                         });
                         return Ok(());
                     }
@@ -3663,6 +3976,61 @@ impl Z80 {
                     return Err(Z80Error::InvalidBusSample);
                 }
                 match read.purpose {
+                    MemoryReadPurpose::EdBlockTransfer {
+                        instruction_address,
+                        opcode,
+                        original_hl,
+                        original_de,
+                        original_bc,
+                        original_a,
+                        previous_flags,
+                        previous_q,
+                        previous_wz,
+                        second_m1_transaction_id,
+                        write_transaction_id,
+                        refresh_after_m1,
+                    } => {
+                        if !matches!(opcode, 0xA0 | 0xA8 | 0xB0 | 0xB8)
+                            || read.address != original_hl
+                            || self.registers.pc != instruction_address.wrapping_add(2)
+                            || self.registers.hl != original_hl
+                            || self.registers.de != original_de
+                            || self.registers.bc != original_bc
+                            || self.registers.a != original_a
+                            || self.architectural_state.f != previous_flags
+                            || self.architectural_state.q != Some(0)
+                            || self.architectural_state.q_previous != previous_q
+                            || self.architectural_state.wz != previous_wz
+                            || self.registers.r != refresh_after_m1
+                            || second_m1_transaction_id.checked_add(1) != Some(read.transaction_id)
+                            || second_m1_transaction_id.checked_add(2) != Some(write_transaction_id)
+                            || second_m1_transaction_id.checked_add(3)
+                                != Some(self.next_transaction_id)
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        let sampled_value = sample.value() as u8;
+                        self.execution = Execution::MemoryWrite(MemoryWriteState {
+                            transaction_id: write_transaction_id,
+                            address: original_de,
+                            data: sampled_value,
+                            phase: MemoryWritePhase::T1,
+                            purpose: MemoryWritePurpose::EdBlockTransfer {
+                                instruction_address,
+                                opcode,
+                                original_hl,
+                                original_de,
+                                original_bc,
+                                original_a,
+                                previous_flags,
+                                previous_q,
+                                previous_wz,
+                                sampled_value,
+                                second_m1_transaction_id,
+                                refresh_after_m1,
+                            },
+                        });
+                    }
                     MemoryReadPurpose::EdNibbleRotate {
                         instruction_address,
                         opcode,
@@ -4985,6 +5353,119 @@ impl Z80 {
                     return Err(Z80Error::InvalidMemoryCommit);
                 }
                 match write.purpose {
+                    MemoryWritePurpose::EdBlockTransfer {
+                        instruction_address,
+                        opcode,
+                        original_hl,
+                        original_de,
+                        original_bc,
+                        original_a,
+                        previous_flags,
+                        previous_q,
+                        previous_wz,
+                        sampled_value,
+                        second_m1_transaction_id,
+                        refresh_after_m1,
+                    } => {
+                        let Some((next_hl, next_de, next_bc, result_flags, repeat, result_wz)) =
+                            ed_block_transfer_result(
+                                opcode,
+                                instruction_address,
+                                original_hl,
+                                original_de,
+                                original_bc,
+                                original_a,
+                                sampled_value,
+                                previous_flags,
+                                previous_wz,
+                            )
+                        else {
+                            return Err(Z80Error::InvalidSnapshot);
+                        };
+                        if write.address != original_de
+                            || write.data != sampled_value
+                            || self.registers.pc != instruction_address.wrapping_add(2)
+                            || self.registers.hl != original_hl
+                            || self.registers.de != original_de
+                            || self.registers.bc != original_bc
+                            || self.registers.a != original_a
+                            || self.architectural_state.f != previous_flags
+                            || self.architectural_state.q != Some(0)
+                            || self.architectural_state.q_previous != previous_q
+                            || self.architectural_state.wz != previous_wz
+                            || self.registers.r != refresh_after_m1
+                            || second_m1_transaction_id.checked_add(2) != Some(write.transaction_id)
+                            || second_m1_transaction_id.checked_add(3)
+                                != Some(self.next_transaction_id)
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        self.execution = Execution::EdBlockTransferInternal(
+                            EdBlockTransferInternalState {
+                                transaction_id: second_m1_transaction_id,
+                                instruction_address,
+                                opcode,
+                                original_hl,
+                                original_de,
+                                original_bc,
+                                original_a,
+                                previous_flags,
+                                previous_q,
+                                previous_wz,
+                                sampled_value,
+                                next_hl,
+                                next_de,
+                                next_bc,
+                                result_flags,
+                                result_wz,
+                                repeat,
+                                refresh_after_m1,
+                                stage: EdBlockTransferInternalStage::WriteTail,
+                                remaining_tstates: 2,
+                            },
+                        );
+                    }
+                    MemoryWritePurpose::EdBlockTransfer {
+                        instruction_address,
+                        opcode,
+                        original_hl,
+                        original_de,
+                        original_bc,
+                        original_a,
+                        previous_flags,
+                        previous_q,
+                        previous_wz,
+                        sampled_value,
+                        second_m1_transaction_id,
+                        refresh_after_m1,
+                    } => {
+                        ed_block_transfer_result(
+                            opcode,
+                            instruction_address,
+                            original_hl,
+                            original_de,
+                            original_bc,
+                            original_a,
+                            sampled_value,
+                            previous_flags,
+                            previous_wz,
+                        )
+                        .is_some()
+                            && state.data == sampled_value
+                            && snapshot.registers.pc == instruction_address.wrapping_add(2)
+                            && snapshot.registers.hl == original_hl
+                            && snapshot.registers.de == original_de
+                            && snapshot.registers.bc == original_bc
+                            && snapshot.registers.a == original_a
+                            && snapshot.architectural_state.f == previous_flags
+                            && snapshot.architectural_state.q == Some(0)
+                            && snapshot.architectural_state.q_previous == previous_q
+                            && snapshot.architectural_state.wz == previous_wz
+                            && snapshot.registers.r == refresh_after_m1
+                            && second_m1_transaction_id.checked_add(2) == Some(state.transaction_id)
+                            && second_m1_transaction_id.checked_add(3)
+                                == Some(snapshot.next_transaction_id)
+                    }
                     MemoryWritePurpose::EdNibbleRotate {
                         instruction_address,
                         opcode,
@@ -5497,6 +5978,58 @@ impl Z80 {
     /// Complete one CPU-local internal T-state. No bus token, WAIT sample, or
     /// device transaction is accepted for this obligation.
     pub fn complete_internal_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
+        if let Execution::EdBlockTransferInternal(mut state) = self.execution {
+            if input != Z80TStateInput::default() {
+                return Err(Z80Error::UnexpectedInput);
+            }
+            if !ed_block_transfer_internal_state_valid(
+                state.into(),
+                self.registers,
+                self.architectural_state,
+                self.next_transaction_id,
+            ) {
+                return Err(Z80Error::InvalidSnapshot);
+            }
+            match state.stage {
+                EdBlockTransferInternalStage::WriteTail => {
+                    if state.remaining_tstates > 1 {
+                        state.remaining_tstates -= 1;
+                        self.execution = Execution::EdBlockTransferInternal(state);
+                    } else {
+                        self.registers.hl = state.next_hl;
+                        self.registers.de = state.next_de;
+                        self.registers.bc = state.next_bc;
+                        self.architectural_state.f = state.result_flags;
+                        self.architectural_state.q = Some(state.result_flags);
+                        self.architectural_state.wz = state.result_wz;
+                        if state.repeat {
+                            self.registers.pc = state.instruction_address;
+                            state.stage = EdBlockTransferInternalStage::RepeatInternal;
+                            state.remaining_tstates = 5;
+                            self.execution = Execution::EdBlockTransferInternal(state);
+                        } else {
+                            self.execution = Execution::PrefixedInstructionBoundary {
+                                prefix: M1Prefix::Ed,
+                                opcode: state.opcode,
+                            };
+                        }
+                    }
+                }
+                EdBlockTransferInternalStage::RepeatInternal => {
+                    if state.remaining_tstates > 1 {
+                        state.remaining_tstates -= 1;
+                        self.execution = Execution::EdBlockTransferInternal(state);
+                    } else {
+                        self.execution = Execution::PrefixedInstructionBoundary {
+                            prefix: M1Prefix::Ed,
+                            opcode: state.opcode,
+                        };
+                    }
+                }
+            }
+            return Ok(());
+        }
+
         if let Execution::EdNibbleRotate(mut state) = self.execution {
             if input != Z80TStateInput::default() {
                 return Err(Z80Error::UnexpectedInput);
@@ -6020,6 +6553,9 @@ impl Z80 {
                 Z80ExecutionSnapshot::EdLoadSpecialRegister(state.into())
             }
             Execution::EdNibbleRotate(state) => Z80ExecutionSnapshot::EdNibbleRotate(state.into()),
+            Execution::EdBlockTransferInternal(state) => {
+                Z80ExecutionSnapshot::EdBlockTransferInternal(state.into())
+            }
             Execution::RelativeJump(state) => Z80ExecutionSnapshot::RelativeJump(state.into()),
             Execution::DjnzPreRead(state) => Z80ExecutionSnapshot::DjnzPreRead(state.into()),
             Execution::PushPreWrite(state) => Z80ExecutionSnapshot::PushPreWrite(state.into()),
@@ -6476,6 +7012,38 @@ impl Z80 {
                         state.address == snapshot.registers.hl
                             && alu8_indirect_hl_operation(opcode).is_some()
                     }
+                    MemoryReadPurpose::EdBlockTransfer {
+                        instruction_address,
+                        opcode,
+                        original_hl,
+                        original_de,
+                        original_bc,
+                        original_a,
+                        previous_flags,
+                        previous_q,
+                        previous_wz,
+                        second_m1_transaction_id,
+                        write_transaction_id,
+                        refresh_after_m1,
+                    } => {
+                        state.address == original_hl
+                            && state.phase != MemoryReadPhase::T4
+                            && snapshot.registers.pc == instruction_address.wrapping_add(2)
+                            && snapshot.registers.hl == original_hl
+                            && snapshot.registers.de == original_de
+                            && snapshot.registers.bc == original_bc
+                            && snapshot.registers.a == original_a
+                            && snapshot.architectural_state.f == previous_flags
+                            && snapshot.architectural_state.q == Some(0)
+                            && snapshot.architectural_state.q_previous == previous_q
+                            && snapshot.architectural_state.wz == previous_wz
+                            && snapshot.registers.r == refresh_after_m1
+                            && matches!(opcode, 0xA0 | 0xA8 | 0xB0 | 0xB8)
+                            && second_m1_transaction_id.checked_add(1) == Some(state.transaction_id)
+                            && second_m1_transaction_id.checked_add(2) == Some(write_transaction_id)
+                            && second_m1_transaction_id.checked_add(3)
+                                == Some(snapshot.next_transaction_id)
+                    }
                     MemoryReadPurpose::EdNibbleRotate {
                         instruction_address,
                         opcode,
@@ -6694,6 +7262,10 @@ impl Z80 {
                     | MemoryReadPurpose::CbMemoryPending {
                         write_transaction_id,
                         ..
+                    }
+                    | MemoryReadPurpose::EdBlockTransfer {
+                        write_transaction_id,
+                        ..
                     } => {
                         state.transaction_id.checked_add(1) == Some(write_transaction_id)
                             && state.transaction_id.checked_add(2)
@@ -6728,6 +7300,7 @@ impl Z80 {
                     }
                     MemoryWritePurpose::IncDecIndirectHl { .. } => snapshot.registers.hl,
                     MemoryWritePurpose::EdNibbleRotate { original_hl, .. } => original_hl,
+                    MemoryWritePurpose::EdBlockTransfer { original_de, .. } => original_de,
                     MemoryWritePurpose::CbMemory { original_hl, .. } => original_hl,
                     MemoryWritePurpose::CallReturnHigh { original_sp, .. }
                     | MemoryWritePurpose::RstReturnHigh { original_sp, .. }
@@ -7441,6 +8014,17 @@ impl Z80 {
                     previous_flags: state.previous_flags,
                     refresh_after_m1: state.refresh_after_m1,
                 })
+            }
+            Z80ExecutionSnapshot::EdBlockTransferInternal(state) => {
+                if !ed_block_transfer_internal_state_valid(
+                    state,
+                    snapshot.registers,
+                    snapshot.architectural_state,
+                    snapshot.next_transaction_id,
+                ) {
+                    return Err(Z80Error::InvalidSnapshot);
+                }
+                Execution::EdBlockTransferInternal(state.into())
             }
             Z80ExecutionSnapshot::EdNibbleRotate(state) => {
                 let expected = ed_nibble_rotate_result(
