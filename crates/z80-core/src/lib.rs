@@ -3677,9 +3677,13 @@ impl Z80 {
                             return Err(Z80Error::InvalidSnapshot);
                         }
                         let sampled_value = sample.value() as u8;
-                        let (result_a, result_memory, result_flags) =
-                            ed_nibble_rotate_result(opcode, original_a, sampled_value, previous_flags)
-                                .ok_or(Z80Error::InvalidSnapshot)?;
+                        let (result_a, result_memory, result_flags) = ed_nibble_rotate_result(
+                            opcode,
+                            original_a,
+                            sampled_value,
+                            previous_flags,
+                        )
+                        .ok_or(Z80Error::InvalidSnapshot)?;
                         self.execution = Execution::EdNibbleRotate(EdNibbleRotateState {
                             transaction_id: second_m1_transaction_id,
                             instruction_address,
@@ -4995,7 +4999,8 @@ impl Z80 {
                             || self.architectural_state.wz != Some(original_hl.wrapping_add(1))
                             || self.registers.r != refresh_after_m1
                             || second_m1_transaction_id.checked_add(2) != Some(write.transaction_id)
-                            || second_m1_transaction_id.checked_add(3) != Some(self.next_transaction_id)
+                            || second_m1_transaction_id.checked_add(3)
+                                != Some(self.next_transaction_id)
                         {
                             return Err(Z80Error::InvalidSnapshot);
                         }
@@ -5992,9 +5997,7 @@ impl Z80 {
             Execution::EdLoadSpecialRegister(state) => {
                 Z80ExecutionSnapshot::EdLoadSpecialRegister(state.into())
             }
-            Execution::EdNibbleRotate(state) => {
-                Z80ExecutionSnapshot::EdNibbleRotate(state.into())
-            }
+            Execution::EdNibbleRotate(state) => Z80ExecutionSnapshot::EdNibbleRotate(state.into()),
             Execution::RelativeJump(state) => Z80ExecutionSnapshot::RelativeJump(state.into()),
             Execution::DjnzPreRead(state) => Z80ExecutionSnapshot::DjnzPreRead(state.into()),
             Execution::PushPreWrite(state) => Z80ExecutionSnapshot::PushPreWrite(state.into()),
