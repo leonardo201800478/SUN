@@ -8319,3 +8319,245 @@ fn ed_absolute_pair_snapshot_rejects_pc_pair_and_store_payload_mismatch() {
     wrong_payload.execution = super::Z80ExecutionSnapshot::MemoryWrite(state);
     assert_eq!(Z80::restore(wrong_payload), Err(Z80Error::InvalidSnapshot));
 }
+
+
+fn complete_ed_m1_with_wait(
+    cpu: &mut Z80,
+    transaction_id: u64,
+    opcode_byte: u8,
+    wait_tstates: u8,
+    restore_each_tstate: bool,
+) {
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
+    cpu.complete_m1_tstate(wait(
+        transaction_id,
+        0,
+        WaitBoundary::T2Falling,
+        wait_tstates != 0,
+    ))
+    .unwrap();
+    maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
+    if wait_tstates != 0 {
+        cpu.complete_m1_tstate(wait(
+            transaction_id,
+            1,
+            WaitBoundary::TwFalling,
+            false,
+        ))
+        .unwrap();
+        maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
+    }
+    cpu.complete_m1_tstate(opcode(transaction_id, opcode_byte))
+        .unwrap();
+    maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
+}
+
+fn complete_ed_special_prefix_with_waits(
+    cpu: &mut Z80,
+    opcode_byte: u8,
+    waits: [u8; 2],
+    restore_each_tstate: bool,
+) {
+    let prefix_id = cpu.begin_instruction().unwrap();
+    complete_ed_m1_with_wait(cpu, prefix_id, 0xED, waits[0], restore_each_tstate);
+    complete_ed_m1_with_wait(
+        cpu,
+        prefix_id + 1,
+        opcode_byte,
+        waits[1],
+        restore_each_tstate,
+    );
+}
+
+fn run_ed_load_special_register(
+    opcode_byte: u8,
+    accumulator: u8,
+    initial_i: u8,
+    initial_r: u8,
+    flags: u8,
+    restore_each_tstate: bool,
+) -> (Z80, u32) {
+    let target = super::ed_load_special_register_target(opcode_byte).unwrap();
+    let mut registers = Z80Registers {
+        pc: 0x4000,
+        a: accumulator,
+        i: initial_i,
+        r: initial_r,
+        ..Z80Registers::default()
+    };
+    let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+    architectural_state.f = flags;
+    architectural_state.iff1 = true;
+    architectural_state.iff2 = false;
+    let mut cpu = Z80::new_with_architectural_state(registers, architectural_state);
+    complete_ed_pair_prefix(&mut cpu, opcode_byte, restore_each_tstate);
+    let refreshed_r = cpu.registers().r;
+
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InternalTState {
+            opcode: opcode_byte,
+            phase: InternalTStatePhase::T5,
+        }
+    );
+    let internal_snapshot = cpu.snapshot();
+    assert_eq!(
+        Z80::restore(internal_snapshot).unwrap().snapshot(),
+        internal_snapshot
+    );
+    cpu.complete_internal_tstate(Z80TStateInput::default())
+        .unwrap();
+    maybe_restore_ed_pair_cpu(&mut cpu, restore_each_tstate);
+
+    assert_eq!(cpu.registers().pc, 0x4002);
+    assert_eq!(cpu.registers().a, accumulator);
+    assert_eq!(
+        cpu.registers().i,
+        match target {
+            super::EdLoadSpecialRegisterTarget::I => accumulator,
+            super::EdLoadSpecialRegisterTarget::R => initial_i,
+        }
+    );
+    assert_eq!(
+        cpu.registers().r,
+        match target {
+            super::EdLoadSpecialRegisterTarget::I => refreshed_r,
+            super::EdLoadSpecialRegisterTarget::R => accumulator,
+        }
+    );
+    assert_eq!(cpu.architectural_state().f, flags);
+    assert!(cpu.architectural_state().iff1);
+    assert!(!cpu.architectural_state().iff2);
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InstructionBoundary {
+            opcode: opcode_byte
+        }
+    );
+    assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
+    let snapshot = cpu.snapshot();
+    assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
+    (cpu, 9)
+}
+
+#[test]
+fn ed_ld_i_a_and_ld_r_a_cover_all_accumulator_values_and_preserve_flags() {
+    let refresh_values = [0x00_u8, 0x7E, 0x80, 0xFE, 0xFF];
+    for opcode_byte in [0x47_u8, 0x4F] {
+        for accumulator in 0_u16..=255 {
+            let accumulator = accumulator as u8;
+            let initial_i = accumulator ^ 0x5A;
+            let initial_r = refresh_values[usize::from(accumulator) % refresh_values.len()];
+            let flags = accumulator ^ 0xA5;
+            let (cpu, elapsed_tstates) = run_ed_load_special_register(
+                opcode_byte,
+                accumulator,
+                initial_i,
+                initial_r,
+                flags,
+                true,
+            );
+            assert_eq!(elapsed_tstates, 9);
+            assert_eq!(cpu.architectural_state().f, flags);
+        }
+    }
+}
+
+#[test]
+fn ed_ld_i_a_and_ld_r_a_extend_only_the_two_existing_m1_waits() {
+    for opcode_byte in [0x47_u8, 0x4F] {
+        let mut registers = Z80Registers {
+            pc: 0x4000,
+            a: 0xA5,
+            i: 0x3C,
+            r: 0xFE,
+            ..Z80Registers::default()
+        };
+        let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+        architectural_state.f = 0xD3;
+        let mut cpu = Z80::new_with_architectural_state(registers, architectural_state);
+        complete_ed_special_prefix_with_waits(&mut cpu, opcode_byte, [1, 1], true);
+        let refreshed_r = cpu.registers().r;
+        assert_eq!(
+            cpu.next_action().unwrap(),
+            Z80Action::InternalTState {
+                opcode: opcode_byte,
+                phase: InternalTStatePhase::T5,
+            }
+        );
+        cpu.complete_internal_tstate(Z80TStateInput::default())
+            .unwrap();
+        maybe_restore_ed_pair_cpu(&mut cpu, true);
+        assert_eq!(cpu.registers().pc, 0x4002);
+        assert_eq!(
+            cpu.registers().i,
+            if opcode_byte == 0x47 { 0xA5 } else { 0x3C }
+        );
+        assert_eq!(
+            cpu.registers().r,
+            if opcode_byte == 0x4F { 0xA5 } else { refreshed_r }
+        );
+        assert_eq!(cpu.architectural_state().f, 0xD3);
+        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
+    }
+}
+
+#[test]
+fn ed_ld_i_a_and_ld_r_a_replay_is_partition_invariant() {
+    for opcode_byte in [0x47_u8, 0x4F] {
+        let continuous =
+            run_ed_load_special_register(opcode_byte, 0xA5, 0x3C, 0xFE, 0xD3, false);
+        let partitioned =
+            run_ed_load_special_register(opcode_byte, 0xA5, 0x3C, 0xFE, 0xD3, true);
+        assert_eq!(continuous.0.snapshot(), partitioned.0.snapshot());
+        assert_eq!(continuous.1, partitioned.1);
+    }
+}
+
+#[test]
+fn ed_ld_i_a_and_ld_r_a_snapshots_reject_source_target_opcode_and_pc_mismatch() {
+    let mut registers = Z80Registers {
+        pc: 0x4000,
+        a: 0xA5,
+        i: 0x3C,
+        r: 0x80,
+        ..Z80Registers::default()
+    };
+    let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+    architectural_state.f = 0xD3;
+    let mut cpu = Z80::new_with_architectural_state(registers, architectural_state);
+    complete_ed_pair_prefix(&mut cpu, 0x47, false);
+    let valid = cpu.snapshot();
+
+    let mut wrong_pc = valid;
+    wrong_pc.registers.pc = wrong_pc.registers.pc.wrapping_add(1);
+    assert_eq!(Z80::restore(wrong_pc), Err(Z80Error::InvalidSnapshot));
+
+    let mut wrong_source = valid;
+    wrong_source.registers.a ^= 1;
+    assert_eq!(Z80::restore(wrong_source), Err(Z80Error::InvalidSnapshot));
+
+    let mut wrong_target = valid;
+    wrong_target.registers.i ^= 1;
+    assert_eq!(Z80::restore(wrong_target), Err(Z80Error::InvalidSnapshot));
+
+    let mut wrong_opcode = valid;
+    let super::Z80ExecutionSnapshot::EdLoadSpecialRegister(mut state) = wrong_opcode.execution
+    else {
+        panic!("expected ED special-register internal state");
+    };
+    state.opcode = 0x4F;
+    wrong_opcode.execution = super::Z80ExecutionSnapshot::EdLoadSpecialRegister(state);
+    assert_eq!(Z80::restore(wrong_opcode), Err(Z80Error::InvalidSnapshot));
+
+    let mut wrong_transaction = valid;
+    wrong_transaction.next_transaction_id =
+        wrong_transaction.next_transaction_id.wrapping_add(1);
+    assert_eq!(
+        Z80::restore(wrong_transaction),
+        Err(Z80Error::InvalidSnapshot)
+    );
+}
