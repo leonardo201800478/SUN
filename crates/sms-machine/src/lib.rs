@@ -1040,7 +1040,7 @@ impl SmsMachine {
                     && self.is_sms1_software_compatibility_context()
                 {
                     let pending = match self.pending_mapper_write_authorization {
-                        Some(pending) if pending.matches(pins) => {},
+                        Some(pending) if pending.matches(pins) => {}
                         Some(_) => {
                             return Ok(MachineStepOutcome::BlockUnresolved {
                                 reason: MachineStepBlockReason::MapperWriteAuthorizationMissing,
