@@ -822,12 +822,16 @@ impl IoReadSource {
 pub enum EdLoadSpecialRegisterTarget {
     I,
     R,
+    AccumulatorFromI,
+    AccumulatorFromR,
 }
 
 fn ed_load_special_register_target(opcode: u8) -> Option<EdLoadSpecialRegisterTarget> {
     match opcode {
         0x47 => Some(EdLoadSpecialRegisterTarget::I),
         0x4F => Some(EdLoadSpecialRegisterTarget::R),
+        0x57 => Some(EdLoadSpecialRegisterTarget::AccumulatorFromI),
+        0x5F => Some(EdLoadSpecialRegisterTarget::AccumulatorFromR),
         _ => None,
     }
 }
@@ -2334,7 +2338,7 @@ impl Z80 {
                         };
                         return Ok(());
                     }
-                    if opcode == 0x45 || opcode == 0x4D {
+                    if opcode & 0xC7 == 0x45 {
                         let original_sp = self.registers.sp;
                         self.registers.pc = next_pc;
                         self.registers.r = m1.refresh_after_m1;
@@ -2433,8 +2437,10 @@ impl Z80 {
                         self.registers.pc = next_pc;
                         self.registers.r = m1.refresh_after_m1;
                         let original_target_value = match target {
-                            EdLoadSpecialRegisterTarget::I => self.registers.i,
-                            EdLoadSpecialRegisterTarget::R => self.registers.r,
+                            EdLoadSpecialRegisterTarget::I
+                            | EdLoadSpecialRegisterTarget::AccumulatorFromI => self.registers.i,
+                            EdLoadSpecialRegisterTarget::R
+                            | EdLoadSpecialRegisterTarget::AccumulatorFromR => self.registers.r,
                         };
                         self.execution =
                             Execution::EdLoadSpecialRegister(EdLoadSpecialRegisterState {
@@ -3840,9 +3846,9 @@ impl Z80 {
                         self.registers.sp = self.registers.sp.wrapping_add(1);
                         self.registers.pc = u16::from_le_bytes([low_byte, high_byte]);
                         if prefix == M1Prefix::Ed {
-                            // RETN restores IFF1 from IFF2; RETI only returns
-                            // and exposes ED-4D to any daisy-chain peripheral.
-                            if opcode == 0x45 {
+                            // RETN and RETI encodings share the IFF1 <- IFF2
+                            // restore; daisy-chain notification is a peripheral concern.
+                            if prefix == M1Prefix::Ed {
                                 self.architectural_state.iff1 = self.architectural_state.iff2;
                             }
                             self.execution =
@@ -5225,8 +5231,12 @@ impl Z80 {
                 return Err(Z80Error::UnexpectedInput);
             }
             let target_value = match state.target {
-                EdLoadSpecialRegisterTarget::I => self.registers.i,
-                EdLoadSpecialRegisterTarget::R => self.registers.r,
+                EdLoadSpecialRegisterTarget::I | EdLoadSpecialRegisterTarget::AccumulatorFromI => {
+                    self.registers.i
+                }
+                EdLoadSpecialRegisterTarget::R | EdLoadSpecialRegisterTarget::AccumulatorFromR => {
+                    self.registers.r
+                }
             };
             if self.architectural_state.halted
                 || ed_load_special_register_target(state.opcode) != Some(state.target)
@@ -5243,6 +5253,19 @@ impl Z80 {
             match state.target {
                 EdLoadSpecialRegisterTarget::I => self.registers.i = state.source_a,
                 EdLoadSpecialRegisterTarget::R => self.registers.r = state.source_a,
+                EdLoadSpecialRegisterTarget::AccumulatorFromI
+                | EdLoadSpecialRegisterTarget::AccumulatorFromR => {
+                    let value = state.original_target_value;
+                    self.registers.a = value;
+                    let mut flags = (state.previous_flags & 0x01) | (value & 0xA8);
+                    if value == 0 {
+                        flags |= 0x40;
+                    }
+                    if self.architectural_state.iff2 {
+                        flags |= 0x04;
+                    }
+                    self.architectural_state.f = flags;
+                }
             }
             self.execution = Execution::PrefixedInstructionBoundary {
                 prefix: M1Prefix::Ed,
@@ -5977,7 +6000,7 @@ impl Z80 {
                                 == Some(snapshot.next_transaction_id)
                             && match prefix {
                                 M1Prefix::Base => opcode == 0xC9 || opcode & 0xC7 == 0xC0,
-                                M1Prefix::Ed => opcode == 0x45 || opcode == 0x4D,
+                                M1Prefix::Ed => opcode & 0xC7 == 0x45,
                                 M1Prefix::Cb => false,
                             }
                     }
@@ -7027,8 +7050,10 @@ impl Z80 {
             }
             Z80ExecutionSnapshot::EdLoadSpecialRegister(state) => {
                 let original_target_value = match state.target {
-                    EdLoadSpecialRegisterTarget::I => snapshot.registers.i,
-                    EdLoadSpecialRegisterTarget::R => snapshot.registers.r,
+                    EdLoadSpecialRegisterTarget::I
+                    | EdLoadSpecialRegisterTarget::AccumulatorFromI => snapshot.registers.i,
+                    EdLoadSpecialRegisterTarget::R
+                    | EdLoadSpecialRegisterTarget::AccumulatorFromR => snapshot.registers.r,
                 };
                 if snapshot.architectural_state.halted
                     || ed_load_special_register_target(state.opcode) != Some(state.target)
@@ -7148,7 +7173,7 @@ impl Z80 {
                 || ed_in_register(opcode).is_some()
                 || ed_absolute_pair_transfer(opcode).is_some()
                 || ed_load_special_register_target(opcode).is_some()
-                || (opcode == 0x45
+                || (opcode & 0xC7 == 0x45
                     && snapshot.architectural_state.iff1 == snapshot.architectural_state.iff2)
                 || ed_interrupt_mode(opcode)
                     == Some(snapshot.architectural_state.interrupt_mode) =>
