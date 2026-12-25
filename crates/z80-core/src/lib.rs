@@ -3451,6 +3451,59 @@ impl Z80 {
                             return Ok(());
                         }
 
+                        if opcode == 0xE5 {
+                            let pair = match m1.prefix {
+                                M1Prefix::IndexIx => Z80StackRegisterPair::IX,
+                                M1Prefix::IndexIy => Z80StackRegisterPair::IY,
+                                M1Prefix::Base | M1Prefix::Ed | M1Prefix::Cb => {
+                                    return Err(Z80Error::InvalidSnapshot);
+                                }
+                            };
+                            self.registers.pc = next_pc;
+                            self.registers.r = m1.refresh_after_m1;
+                            self.execution = Execution::PushPreWrite(PushPreWriteState {
+                                transaction_id: m1.transaction_id,
+                                instruction_address,
+                                opcode,
+                                prefix: Some(m1.prefix),
+                                pair,
+                                original_sp: self.registers.sp,
+                                pair_value: index_value,
+                                previous_flags: self.architectural_state.f,
+                                refresh_after_m1: m1.refresh_after_m1,
+                            });
+                            return Ok(());
+                        }
+
+                        if opcode == 0xE1 {
+                            let pair = match m1.prefix {
+                                M1Prefix::IndexIx => Z80StackRegisterPair::IX,
+                                M1Prefix::IndexIy => Z80StackRegisterPair::IY,
+                                M1Prefix::Base | M1Prefix::Ed | M1Prefix::Cb => {
+                                    return Err(Z80Error::InvalidSnapshot);
+                                }
+                            };
+                            let original_sp = self.registers.sp;
+                            self.registers.pc = next_pc;
+                            self.registers.r = m1.refresh_after_m1;
+                            self.execution = Execution::MemoryRead(MemoryReadState {
+                                transaction_id: m1.operand_transaction_id,
+                                address: original_sp,
+                                phase: MemoryReadPhase::T1,
+                                purpose: MemoryReadPurpose::PopLow {
+                                    instruction_address,
+                                    original_sp,
+                                    prefix: Some(m1.prefix),
+                                    pair,
+                                    original_pair_value: index_value,
+                                    previous_flags: self.architectural_state.f,
+                                    m1_transaction_id: m1.transaction_id,
+                                    refresh_after_m1: m1.refresh_after_m1,
+                                },
+                            });
+                            return Ok(());
+                        }
+
                         if matches!(opcode, 0x23 | 0x2B) {
                             let is_increment = opcode == 0x23;
                             let result = if is_increment {
@@ -4959,7 +5012,12 @@ impl Z80 {
                         m1_transaction_id,
                         refresh_after_m1,
                     } => {
-                        if read.address != original_sp.wrapping_add(1)
+                        if !stack_pair_prefix_valid(
+                            prefix,
+                            pair,
+                            pair.pop_opcode(),
+                            false,
+                        ) || read.address != original_sp.wrapping_add(1)
                             || self.registers.pc != instruction_address.wrapping_add(1)
                             || self.registers.sp != original_sp
                             || self.registers.hl != original_hl
@@ -5660,7 +5718,12 @@ impl Z80 {
                         m1_transaction_id,
                         refresh_after_m1,
                     } => {
-                        if read.address != original_sp
+                        if !stack_pair_prefix_valid(
+                            prefix,
+                            pair,
+                            pair.pop_opcode(),
+                            false,
+                        ) || read.address != original_sp
                             || self.registers.pc != instruction_address.wrapping_add(1)
                             || self.registers.sp != original_sp
                             || self.architectural_state.f != previous_flags
@@ -7258,7 +7321,12 @@ impl Z80 {
                         refresh_after_m1,
                     } => {
                         let expected_address = original_sp.wrapping_sub(1);
-                        if self.registers.sp != expected_address
+                        if !stack_pair_prefix_valid(
+                            prefix,
+                            pair,
+                            pair.push_opcode(),
+                            true,
+                        ) || self.registers.sp != expected_address
                             || write.address != expected_address
                             || write.data != (pair_value >> 8) as u8
                             || self.registers.pc != instruction_address.wrapping_add(1)
@@ -7306,7 +7374,12 @@ impl Z80 {
                         refresh_after_m1,
                     } => {
                         let expected_address = original_sp.wrapping_sub(2);
-                        if self.registers.sp != expected_address
+                        if !stack_pair_prefix_valid(
+                            prefix,
+                            pair,
+                            pair.push_opcode(),
+                            true,
+                        ) || self.registers.sp != expected_address
                             || write.address != expected_address
                             || write.data != pair_value as u8
                             || self.registers.pc != instruction_address.wrapping_add(1)
@@ -8555,6 +8628,7 @@ impl Z80 {
                     MemoryReadPurpose::PopLow {
                         instruction_address,
                         original_sp,
+                        prefix,
                         pair,
                         original_pair_value,
                         previous_flags,
@@ -8562,7 +8636,12 @@ impl Z80 {
                         refresh_after_m1,
                         ..
                     } => {
-                        state.address == original_sp
+                        stack_pair_prefix_valid(
+                            prefix,
+                            pair,
+                            pair.pop_opcode(),
+                            false,
+                        ) && state.address == original_sp
                             && snapshot.registers.pc == instruction_address.wrapping_add(1)
                             && snapshot.registers.sp == original_sp
                             && read_stack_pair(
@@ -8580,6 +8659,7 @@ impl Z80 {
                     MemoryReadPurpose::PopHigh {
                         instruction_address,
                         original_sp,
+                        prefix,
                         pair,
                         original_pair_value,
                         previous_flags,
@@ -8587,7 +8667,12 @@ impl Z80 {
                         refresh_after_m1,
                         ..
                     } => {
-                        state.address == original_sp.wrapping_add(1)
+                        stack_pair_prefix_valid(
+                            prefix,
+                            pair,
+                            pair.pop_opcode(),
+                            false,
+                        ) && state.address == original_sp.wrapping_add(1)
                             && snapshot.registers.pc == instruction_address.wrapping_add(1)
                             && snapshot.registers.sp == original_sp.wrapping_add(1)
                             && read_stack_pair(
@@ -9365,13 +9450,19 @@ impl Z80 {
                     MemoryWritePurpose::PushHigh {
                         instruction_address,
                         original_sp,
+                        prefix,
                         pair,
                         pair_value,
                         previous_flags,
                         m1_transaction_id,
                         refresh_after_m1,
                     } => {
-                        state.data == (pair_value >> 8) as u8
+                        stack_pair_prefix_valid(
+                            prefix,
+                            pair,
+                            pair.push_opcode(),
+                            true,
+                        ) && state.data == (pair_value >> 8) as u8
                             && snapshot.registers.pc == instruction_address.wrapping_add(1)
                             && snapshot.registers.sp == original_sp.wrapping_sub(1)
                             && read_stack_pair(
@@ -9388,13 +9479,19 @@ impl Z80 {
                     MemoryWritePurpose::PushLow {
                         instruction_address,
                         original_sp,
+                        prefix,
                         pair,
                         pair_value,
                         previous_flags,
                         m1_transaction_id,
                         refresh_after_m1,
                     } => {
-                        state.data == pair_value as u8
+                        stack_pair_prefix_valid(
+                            prefix,
+                            pair,
+                            pair.push_opcode(),
+                            true,
+                        ) && state.data == pair_value as u8
                             && snapshot.registers.pc == instruction_address.wrapping_add(1)
                             && snapshot.registers.sp == original_sp.wrapping_sub(2)
                             && read_stack_pair(
