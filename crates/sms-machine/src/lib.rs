@@ -369,6 +369,7 @@ impl SmsMachine {
         );
         expected_profile == Some(self.context.profile)
             && self.context.device_model.contract_identity() == expected_model
+            && self.context.hardware.family() == "sms-physical-identity-unresolved"
             && self.context.hardware.revision() == sun_device_contracts::DeviceRevision::Unknown
             && self.context.sms_hardware_profile.is_none()
     }
@@ -6961,6 +6962,33 @@ mod tests {
             machine.resolve_io_read_authorization(
                 IoOperationId::new("sms1.vdp.status-read").unwrap(),
                 PortMatch::new(0x00BF, 0x00FF).unwrap(),
+            ),
+            Err(AuthorizationError::Blocked)
+        );
+    }
+
+    #[test]
+    fn software_compatibility_requires_unresolved_physical_identity_sentinel() {
+        let context = SmsMachineContext::new(
+            ProfileIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            DeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            DeviceIdentity::new("sms1", DeviceRevision::Unknown).unwrap(),
+            7,
+            3,
+        )
+        .unwrap();
+        let machine = synthetic_machine_with_context(
+            vec![0x00],
+            0,
+            Z80Registers::default(),
+            context,
+        );
+
+        assert!(!machine.is_sms1_software_compatibility_context());
+        assert_eq!(
+            machine.resolve_io_write_authorization(
+                IoOperationId::new("sms1.vdp.data-write").unwrap(),
+                PortMatch::new(0x00BE, 0x00FF).unwrap(),
             ),
             Err(AuthorizationError::Blocked)
         );
