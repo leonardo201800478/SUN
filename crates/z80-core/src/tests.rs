@@ -8523,7 +8523,7 @@ fn ed_ld_i_a_and_ld_r_a_replay_is_partition_invariant() {
 
 #[test]
 fn ed_ld_i_a_and_ld_r_a_snapshots_reject_source_target_opcode_and_pc_mismatch() {
-    let mut registers = Z80Registers {
+    let registers = Z80Registers {
         pc: 0x4000,
         a: 0xA5,
         i: 0x3C,
