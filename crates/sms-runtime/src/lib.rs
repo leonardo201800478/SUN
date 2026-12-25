@@ -24,17 +24,17 @@ pub use session::{
 
 use sun_chronos_coordinator::AdvanceConstraints;
 use sun_chronos_time::MachineTime;
+pub use sun_sms_machine::VdpRasterDispatchError;
 pub use sun_sms_machine::{
     DeviceModelIdentity, SMS1_NTSC_JAPAN, SmsMachine, SmsMachineContext,
     SmsMachineContextAuthority, SmsVdpRasterCursor,
 };
 pub use sun_sms_machine::{SmsCpuRunReport, SmsCpuRunStopReason, WaitSampleInput};
-pub use sun_sms_machine::{SmsVdpBoundaryCaptureRunError, SmsVdpBoundaryCaptureRunOutcome};
 use sun_sms_machine::{
     SmsMachineError, SmsVdpBoundaryRunError, SmsVdpBoundaryRunOutcome, SmsVdpLineBoundary,
 };
-pub use sun_sms_machine::VdpRasterDispatchError;
 pub use sun_sms_machine::{SmsPsgCaptureRunError, SmsPsgCaptureRunReport, SmsPsgCaptureSample};
+pub use sun_sms_machine::{SmsVdpBoundaryCaptureRunError, SmsVdpBoundaryCaptureRunOutcome};
 pub use sun_sms_vdp::SpriteLimitMode;
 use sun_sms_vdp::{
     VDP_MODE4_STATIC_FRAME_LINES, VdpRenderError, VdpRgbScanline, VdpRgbStaticFrame,
@@ -1481,7 +1481,6 @@ pub enum SmsRuntimeSoftwareFrameError {
     FrameNotCompleted,
 }
 
-
 /// Result of a software-modeled frame advance that also captures its PSG timeline.
 #[derive(Debug)]
 pub enum SmsRuntimeSoftwareFrameCaptureOutcome {
@@ -1594,6 +1593,12 @@ impl SmsRuntime {
                     .ok_or(SmsRuntimeSoftwareFrameError::Raster(
                         VdpRasterDispatchError::NotConfigured,
                     ))?;
+        let target_frame = start_cursor.next_position().0;
+
+        loop {
+            let cursor = self.machine.vdp_raster_cursor().ok_or(
+                SmsRuntimeSoftwareFrameCaptureError::Raster(VdpRasterDispatchError::NotConfigured),
+            )?;
             let (frame_index, scanline_index) = cursor.next_position();
             if frame_index != target_frame {
                 break;
@@ -1715,17 +1720,8 @@ impl SmsRuntime {
             .frame_assembler
             .as_mut()
             .ok_or(SmsRuntimeSoftwareFrameCaptureError::SoftwareRasterNotEnabled)?;
-        let start_cursor = self
-            .machine
-            .vdp_raster_cursor()
-            .ok_or(SmsRuntimeSoftwareFrameCaptureError::Raster(
-                VdpRasterDispatchError::NotConfigured,
-            ))?;
-        let target_frame = start_cursor.next_position().0;
-
-        loop {
-            let cursor = self
-                .machine
+        let start_cursor =
+            self.machine
                 .vdp_raster_cursor()
                 .ok_or(SmsRuntimeSoftwareFrameCaptureError::Raster(
                     VdpRasterDispatchError::NotConfigured,
@@ -1774,7 +1770,9 @@ impl SmsRuntime {
                             SmsCpuRunStopReason::PsgCaptureBufferFull { .. }
                         ) {
                             if samples_written == 0 {
-                                return Err(SmsRuntimeSoftwareFrameCaptureError::CaptureBufferStalled);
+                                return Err(
+                                    SmsRuntimeSoftwareFrameCaptureError::CaptureBufferStalled,
+                                );
                             }
                             continue;
                         }
@@ -1785,8 +1783,12 @@ impl SmsRuntime {
                     }
                     Err(error) => {
                         let samples_written = match error {
-                            SmsVdpBoundaryCaptureRunError::Machine(machine) => machine.samples_written,
-                            SmsVdpBoundaryCaptureRunError::Raster { samples_written, .. } => samples_written,
+                            SmsVdpBoundaryCaptureRunError::Machine(machine) => {
+                                machine.samples_written
+                            }
+                            SmsVdpBoundaryCaptureRunError::Raster {
+                                samples_written, ..
+                            } => samples_written,
                         };
                         collected_samples.extend_from_slice(&capture_buffer[..samples_written]);
                         return Err(SmsRuntimeSoftwareFrameCaptureError::Boundary(error));
@@ -1796,13 +1798,15 @@ impl SmsRuntime {
 
             match boundary_outcome {
                 stopped @ SmsVdpBoundaryCaptureRunOutcome::StoppedBeforeBoundary { .. } => {
-                    return Ok(SmsRuntimeSoftwareFrameCaptureOutcome::StoppedBeforeBoundary {
-                        boundary: Box::new(stopped),
-                        frame_index,
-                        scanline_index,
-                        collected_scanlines: assembler.collected_scanlines(),
-                        samples_written: collected_samples.len(),
-                    });
+                    return Ok(
+                        SmsRuntimeSoftwareFrameCaptureOutcome::StoppedBeforeBoundary {
+                            boundary: Box::new(stopped),
+                            frame_index,
+                            scanline_index,
+                            collected_scanlines: assembler.collected_scanlines(),
+                            samples_written: collected_samples.len(),
+                        },
+                    );
                 }
                 dispatched @ SmsVdpBoundaryCaptureRunOutcome::Dispatched { .. } => {
                     if scanline_index < VDP_MODE4_STATIC_FRAME_LINES as u16 {
@@ -1832,10 +1836,12 @@ impl SmsRuntime {
                             Ok(scanline) => scanline,
                             Err(error) => {
                                 assembler.poison_after_dispatch_failure();
-                                return Err(SmsRuntimeSoftwareFrameCaptureError::RenderAfterDispatch {
-                                    boundary: Box::new(dispatched),
-                                    error,
-                                });
+                                return Err(
+                                    SmsRuntimeSoftwareFrameCaptureError::RenderAfterDispatch {
+                                        boundary: Box::new(dispatched),
+                                        error,
+                                    },
+                                );
                             }
                         };
                         match assembler.accept_dispatched_line(boundary, scanline) {
@@ -1849,12 +1855,9 @@ impl SmsRuntime {
                     }
                 }
             }
-            let next = self
-                .machine
-                .vdp_raster_cursor()
-                .ok_or(SmsRuntimeSoftwareFrameCaptureError::Raster(
-                    VdpRasterDispatchError::NotConfigured,
-                ))?;
+            let next = self.machine.vdp_raster_cursor().ok_or(
+                SmsRuntimeSoftwareFrameCaptureError::Raster(VdpRasterDispatchError::NotConfigured),
+            )?;
             if next.next_position().0 != target_frame {
                 break;
             }
@@ -1862,10 +1865,12 @@ impl SmsRuntime {
 
         self.pending_completed_frame
             .take()
-            .map(|frame| SmsRuntimeSoftwareFrameCaptureOutcome::FrameComplete {
-                frame,
-                samples_written: collected_samples.len(),
-            })
+            .map(
+                |frame| SmsRuntimeSoftwareFrameCaptureOutcome::FrameComplete {
+                    frame,
+                    samples_written: collected_samples.len(),
+                },
+            )
             .ok_or(SmsRuntimeSoftwareFrameCaptureError::FrameNotCompleted)
     }
 
