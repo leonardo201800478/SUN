@@ -558,6 +558,12 @@ where
     pub const fn pending_capture_samples(&self) -> usize {
         self.pending_samples
     }
+
+    /// Number of PSG samples staged for the current incomplete frame.
+    /// These samples have not entered the DSP pipeline or PCM sink.
+    pub fn staged_frame_psg_samples(&self) -> usize {
+        self.frame_capture.len()
+    }
 }
 
 #[cfg(test)]
@@ -832,7 +838,7 @@ mod tests {
         assert_eq!(session.counters().pcm_frames_produced, 0);
         assert_eq!(session.counters().pcm_frames_delivered, 0);
         assert_eq!(session.pending_capture_samples(), 0);
-        assert!(!session.frame_capture.is_empty());
+        assert!(session.staged_frame_psg_samples() > 0);
         assert!(session.pending_frame.is_none());
     }
 
