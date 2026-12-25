@@ -433,11 +433,30 @@ impl FixtureBus {
 /// Executa UMA instrução completa do início à fronteira, respondendo a cada ação.
 /// Retorna o opcode concluído. Propaga `UnsupportedOpcode` e demais erros.
 fn run_one_instruction(cpu: &mut Z80, bus: &mut FixtureBus) -> Result<u8, Z80Error> {
+    run_one_instruction_inner(cpu, bus, false)
+}
+
+fn run_one_instruction_with_snapshot_roundtrip(
+    cpu: &mut Z80,
+    bus: &mut FixtureBus,
+) -> Result<u8, Z80Error> {
+    run_one_instruction_inner(cpu, bus, true)
+}
+
+fn run_one_instruction_inner(
+    cpu: &mut Z80,
+    bus: &mut FixtureBus,
+    snapshot_roundtrip: bool,
+) -> Result<u8, Z80Error> {
     cpu.begin_instruction()?;
     let mut guard = 0u32;
     loop {
         guard += 1;
         assert!(guard < 10_000, "instrução não terminou (loop de fixture)");
+        if snapshot_roundtrip {
+            let snapshot = cpu.snapshot();
+            *cpu = Z80::restore(snapshot).expect("snapshot da microsequência deve restaurar");
+        }
         let dbg_action = cpu.next_action();
         if std::env::var("Z80_FIXTURE_DEBUG").is_ok() {
             eprintln!(
@@ -692,6 +711,40 @@ fn sms_boot_workload_opcode_histogram() {
     .collect();
     assert_eq!(hist, expected);
     assert_eq!(bus.executed.len(), 59);
+}
+
+#[test]
+fn ex_sp_hl_snapshot_roundtrips_every_microstate() {
+    let mut bus = FixtureBus::default();
+    bus.load(0x8000, &[0xE3]);
+    bus.ram.insert(0xFFFF, 0xCD);
+    bus.ram.insert(0x0000, 0xAB);
+
+    let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+    architectural_state.f = 0xD5;
+    architectural_state.wz = Some(0xBEEF);
+    let mut cpu = Z80::new_with_identity_and_architectural_state(
+        Z80Registers {
+            pc: 0x8000,
+            sp: 0xFFFF,
+            hl: 0x1234,
+            ..Z80Registers::default()
+        },
+        architectural_state,
+        CPU_OWNER,
+        CPU_GENERATION,
+    );
+
+    let start_tstates = bus.tstates;
+    run_one_instruction_with_snapshot_roundtrip(&mut cpu, &mut bus)
+        .expect("cada microestado de EX (SP),HL deve restaurar");
+    assert_eq!(bus.tstates - start_tstates, 19);
+    assert_eq!(cpu.registers().hl, 0xABCD);
+    assert_eq!(cpu.registers().sp, 0xFFFF);
+    assert_eq!(cpu.architectural_state().f, 0xD5);
+    assert_eq!(cpu.architectural_state().wz, Some(0xABCD));
+    assert_eq!(bus.read(0xFFFF), 0x34);
+    assert_eq!(bus.read(0x0000), 0x12);
 }
 
 #[test]
