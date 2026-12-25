@@ -561,6 +561,17 @@ pub enum MemoryWritePurpose {
         m1_transaction_id: u64,
         refresh_after_m1: u8,
     },
+    CbMemory {
+        instruction_address: u16,
+        subopcode: u8,
+        original_hl: u16,
+        previous_flags: u8,
+        second_m1_transaction_id: u64,
+        refresh_after_m1: u8,
+        sampled_value: u8,
+        result: u8,
+        flags: u8,
+    },
 }
 
 impl MemoryWritePurpose {
@@ -590,6 +601,7 @@ impl MemoryWritePurpose {
             Self::CallReturnHigh { opcode, .. } | Self::CallReturnLow { opcode, .. } => opcode,
             Self::RstReturnHigh { opcode, .. } | Self::RstReturnLow { opcode, .. } => opcode,
             Self::PushHigh { pair, .. } | Self::PushLow { pair, .. } => pair.push_opcode(),
+            Self::CbMemory { subopcode, .. } => subopcode,
         }
     }
 }
@@ -896,6 +908,29 @@ pub enum MemoryReadPurpose {
         second_m1_transaction_id: u64,
         refresh_after_m1: u8,
         sampled_value: u8,
+        flags: u8,
+    },
+    /// CB rotate/shift, RES or SET on (HL), before the T3 memory sample.
+    CbMemory {
+        instruction_address: u16,
+        subopcode: u8,
+        original_hl: u16,
+        previous_flags: u8,
+        second_m1_transaction_id: u64,
+        refresh_after_m1: u8,
+        write_transaction_id: u64,
+    },
+    /// CB (HL) T3 sampled; T4 closes the read before the 3T memory write.
+    CbMemoryPending {
+        instruction_address: u16,
+        subopcode: u8,
+        original_hl: u16,
+        previous_flags: u8,
+        second_m1_transaction_id: u64,
+        refresh_after_m1: u8,
+        write_transaction_id: u64,
+        sampled_value: u8,
+        result: u8,
         flags: u8,
     },
     RelativeJumpDisplacement {
