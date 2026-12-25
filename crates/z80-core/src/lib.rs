@@ -6099,6 +6099,11 @@ impl Z80 {
                             transfer.pair,
                             u16::from_le_bytes([low_data_byte, sample.value() as u8]),
                         );
+                        if matches!(transfer.prefix, M1Prefix::IndexIx | M1Prefix::IndexIy) {
+                            // OBSERVATION: V1 records WZ/MEMPTR as address+1 for DD/FD
+                            // absolute index-pair transfers; ZiLOG does not specify this latch.
+                            self.architectural_state.wz = Some(address.wrapping_add(1));
+                        }
                         self.execution = Execution::PrefixedInstructionBoundary {
                             prefix: transfer.prefix,
                             opcode: transfer.opcode,
@@ -6946,6 +6951,11 @@ impl Z80 {
                                 != Some(self.next_transaction_id)
                         {
                             return Err(Z80Error::InvalidSnapshot);
+                        }
+                        if matches!(transfer.prefix, M1Prefix::IndexIx | M1Prefix::IndexIy) {
+                            // OBSERVATION: V1 records WZ/MEMPTR as address+1 for DD/FD
+                            // absolute index-pair transfers; ZiLOG does not specify this latch.
+                            self.architectural_state.wz = Some(address.wrapping_add(1));
                         }
                         self.execution = Execution::PrefixedInstructionBoundary {
                             prefix: transfer.prefix,
