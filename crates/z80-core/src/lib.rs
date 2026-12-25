@@ -4048,7 +4048,8 @@ impl Z80 {
                         if !ed_absolute_pair_transfer_valid(transfer)
                             || read.address != transfer.instruction_address.wrapping_add(3)
                             || self.registers.pc != transfer.instruction_address.wrapping_add(3)
-                            || read_register_pair(&self.registers, transfer.pair) != transfer.pair_value
+                            || read_register_pair(&self.registers, transfer.pair)
+                                != transfer.pair_value
                             || self.architectural_state.f != transfer.previous_flags
                             || self.registers.r != transfer.refresh_after_m1
                             || transfer.second_m1_transaction_id.checked_add(2)
