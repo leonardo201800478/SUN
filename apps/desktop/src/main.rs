@@ -96,7 +96,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     window.set_backend_status(backend.status().into());
     window.set_session_ready(backend.sms_session);
     window.set_status_text(
-        "Interface pronta. O carregamento de mídia SMS está integrado; a execução permanece bloqueada até a admissão de boot e sessão."
+        "Interface pronta. A sessão SMS1 pode iniciar pelo modo explícito de bypass direto de compatibilidade; boot firmware-first, mapper e I/O não admitidos permanecem bloqueados."
             .into(),
     );
     window.set_input_status(keyboard.borrow().status_line().into());
@@ -690,7 +690,7 @@ fn select_media(
             );
             window.set_status_text(
                 format!(
-                    "ROM carregada em memória: {size_bytes} bytes · SHA-256 {sha256} · {header_status}. Boot bloqueado até admissão de perfil, mapper e firmware."
+                    "ROM carregada em memória: {size_bytes} bytes · SHA-256 {sha256} · {header_status}. Início disponível somente pelo bypass direto de compatibilidade; mapper/I/O não admitidos continuam fail-closed."
                 )
                 .into(),
             );
