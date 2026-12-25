@@ -1,11 +1,16 @@
-> **Checkpoint operacional confirmado — 25/12/2026:** `main` = `69f19f7d512eac39feed47886d39026ab0e3b13c4`. PR #2111, #2112 e #2113 estão MERGED; CI pós-merge de #2113 (#16738) = SUCCESS no SHA exato.
+> **Checkpoint operacional confirmado — 25/12/2026:** `main` = `c18807fbce82c4fde86e82487336a32683d79601` (PR #2124 integrada). Snapshot CPU-local Z80 schema v35. CI pós-merge run `51852423163` = SUCCESS no SHA exato; PR #2124 também passou nos gates pré-merge e nos probes R4.
 >
-> **Port Z80 V1 → V2 autorizado:** ZiLOG é a autoridade arquitetural; V1 é oráculo comportamental. Não importar/copiar arquitetura V1 nem promover OBSERVATION/UNKNOWN a FACT.
+> **Port Z80 V1 → V2 em lotes:** ZiLOG permanece a autoridade arquitetural; V1 é referência de comportamento, testes, tabelas e traces. Não importar arquitetura, dependências ou runtime V1. Toda microsequência V2 deve preservar CHRONOS, WAIT, transações e snapshot/restore próprios.
 >
-> **PR #2114 — correção Q/previous-Q de RRD/RLD:** draft aberto, HEAD `570cce49b72f3af6737f38252c3bcb7ba37cb022`. SUN V2 CI #16739 e R4 bus adversarial probes #521 = SUCCESS nesse SHA. Snapshot CPU-local v28. Evidência e estado em [OPERATIONAL_STATE_20261225.md](OPERATIONAL_STATE_20261225.md).
+> **DD/FD já executado parcialmente:** prefixos M1 repetidos/alternados (last-prefix-wins), fallback sem refetch, dispatch DD/FD→ED, HALT prefixado, EI delay; IX/IY com ADD, INC/DEC, JP (IX/IY), LD SP,IX/IY e LD IX/IY,nn. A matriz registra 176/256 encodings executáveis por espaço DD e FD (167 fallbacks BASE + 9 operações indexadas), 3 prefixos parciais e 77 operações indexadas ainda ausentes. DDCB/FDCB seguem 0/256.
 >
-> **Próxima fatia após #2114:** LDI/LDD (ED A0/A8), sem misturar LDIR/LDDR ou as famílias compare/I/O. E7 permanece OPEN; E8/ZEXDOC/ZEXALL permanecem BLOCKED até E7 fechar.
+> **Próximo lote de código:** E3A2 — `LD (nn),IX/IY`, `LD IX/IY,(nn)`, `PUSH IX/IY`, `POP IX/IY` e `EX (SP),IX/IY`, adaptados como sequências retomáveis e testados em WAIT, wraparound e snapshots. Depois: E4A/E4B/E4C (displacement, ALU e INC/DEC indexados), metades IXH/IXL/IYH/IYL e exceções H/L, DDCB/FDCB, interrupções e fechamento E7.
 >
+> **Limites/gates:** E7 permanece OPEN; E8/ZEXDOC/ZEXALL permanecem BLOCKED até o fechamento de E7. Sintéticos não comprovam gameplay. CHRONOS segue autoridade temporal única; execução serial; ROMs/BIOS nunca versionadas; UNKNOWN e `BlockUnresolved` preservados.
+>
+> ---
+>
+
 > ---
 >
 > **PR #2051:** teste sintético de integração `SmsRuntime → CHRONOS → VDP raster dispatch → RGB8 → frame assembler`, cobrindo as 192 linhas ativas. Não altera código de produção, não define duração física de scanline, não cobre VBlank autônomo e não demonstra boot ou gameplay.

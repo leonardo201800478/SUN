@@ -1,6 +1,6 @@
 # Z80 opcode matrix — Z80-01
 
-**Baseline:** `main` at `4cbd45fc3a9d919420a78665f2caa14c0b6500a3` (PR #2119 merged; CPU-local snapshot schema v32). ED 70/71 are implemented as bounded V1-observed compatibility aliases.
+**Baseline:** `main` at `c18807fbce82c4fde86e82487336a32683d79601` (PR #2124 merged; CPU-local snapshot schema v35). ED 70/71 remain bounded V1-observed compatibility aliases.
 **Scope:** 7 opcode spaces × 256 encodings = 1,792 rows, plus explicit prefix-chain cases.
 **Purpose:** executable traceability inventory for Z80-02 through Z80-09. This is not evidence of physical silicon behavior.
 
@@ -8,7 +8,7 @@
 
 - `Z80_OPCODE_MATRIX_20261225.tsv`: one row per encoding in BASE, CB, ED, DD, FD, DDCB and FDCB.
 - `Z80_PREFIX_SEQUENCE_MATRIX_20261225.tsv`: repeated prefixes, ignored-prefix fallbacks, indexed-CB dispatch and H/L memory-form exceptions.
-- `crates/z80-core/tests/opcode_matrix_inventory.rs`: validates row counts, uniqueness, non-empty evidence and current V2 coverage counts.
+- `crates/z80-core/tests/opcode_matrix_inventory.rs`: validates row counts, uniqueness, evidence labels, implementation counts and selected prefix-sequence states.
 
 ## Columns
 
@@ -20,20 +20,21 @@
 - Aliases and undocumented encodings remain explicit rows. They are not silently merged with canonical documented encodings.
 - `M1+RFSH` is one M1 machine cycle with refresh pins; it is not a second memory transaction.
 - Conditional and repeating timings are expressed as not-taken/taken or first-iteration/repeat values.
-- DD/FD fallback timing is a V1 observation pending V2 discriminating tests. DD/FD memory-form H/L exceptions are separately listed.
+- DD/FD fallback is executable where the existing BASE decoder supports the terminal opcode. This code-path inventory does not replace dedicated discriminating tests for every prefix/opcode combination.
+- IX/IY indexed-memory, half-register, displacement and indexed-CB operations remain fail-closed until their V2 handlers are implemented.
 
 ## Current V2 baseline (main SHA above)
 
 | Space | Encodings | Current V2 implementation |
-|---|---:|---:|
-| BASE | 256 | 252 implemented; CB/ED prefixes are partial and DD/FD prefixes remain missing |
+|---|---:|---|
+| BASE | 256 | 252 implemented; CB/ED prefixes are partial and two prefix states remain missing |
 | CB | 256 | 256 implemented, including all 24 `(HL)` read-modify-write forms |
-| ED | 256 | 78 implemented on main; 178 undefined/reserved encodings remain |
-| DD | 256 | 0 implemented |
-| FD | 256 | 0 implemented |
+| ED | 256 | 78 implemented; 178 undefined/reserved encodings remain |
+| DD | 256 | 176 implemented (167 BASE fallbacks + 9 IX/IY operations), 3 partial-prefix states, 77 missing |
+| FD | 256 | 176 implemented (167 BASE fallbacks + 9 IX/IY operations), 3 partial-prefix states, 77 missing |
 | DDCB | 256 | 0 implemented |
 | FDCB | 256 | 0 implemented |
-| **Total** | **1,792** | Coverage inventory only; not instruction-set closure |
+| **Total** | **1,792** | Coverage inventory only; DD/FD fallback rows reuse BASE semantics and are not 176 new semantic operations per space |
 
 ## Ordered implementation slices
 
@@ -41,7 +42,7 @@
 2. Z80-02 — close BASE, including E3 and HALT base/M1-refresh (PR #2098 and PR #2102 merged).
 3. Z80-03 — complete CB, including (HL) read/modify/write; all 256 encodings are implemented on this baseline.
 4. Z80-04 — ED special-register, aliases, RRD/RLD, ED absolute pairs, block transfer, block compare, block I/O and ED70/71 aliases are present on main. ED70/71 remain bounded V1 OBSERVATIONS, not documented ZiLOG instructions or silicon FACTs.
-5. Z80-05 — DD/FD and IX/IY as one shared index-register subsystem, including repeated-prefix precedence, ignored-prefix fallbacks and H/L exceptions.
+5. Z80-05 — DD/FD prefix FSM and partial IX/IY executor. Integrated: repeated/alternating prefixes, ignored-prefix fallback, DD/FD→ED dispatch, HALT/EI-delay handling, ADD/INC/DEC, JP (IX/IY), LD SP,IX/IY and LD IX/IY,nn. Next batch: E3A2 absolute transfers, stack and EX(SP) operations; then E4A/E4B/E4C and half-register exceptions.
 6. Z80-06 — DDCB/FDCB as one shared indexed-CB subsystem: displacement, memory operations and optional register copies.
 7. Z80-07 — interrupt subsystem: HALT/INT/NMI, IFF1/IFF2, EI delay, IM0/1/2 and acknowledge.
 8. Z80-08 — close CHRONOS/bus adapter integration, WAIT, snapshots, replay and deterministic partitioning across all implemented families.
@@ -51,9 +52,9 @@
 ## Evidence boundaries
 
 - ZiLOG manual is the architectural authority for documented behavior and timings.
-- V1 is a behavioral oracle only. Its code architecture is not imported, compiled into the V2 workspace, or copied.
+- V1 is a behavioral oracle only. Its code architecture is not imported, compiled into the V2 workspace, or copied. The V1 suites `indexed_absolute_transfer_e3a2a.rs`, `indexed_stack_e3a2b.rs`, `indexed_exchange_stack_e3a2c.rs`, `indexed_memory_e4a.rs`, `indexed_alu_e4b.rs`, `indexed_incdec_e4c.rs` and `indexed_cb_e5.rs` provide migration vectors and expected traces.
 - Existing V2 tests establish only the rows explicitly linked in `v2_test`. RRD/RLD use a four-T internal continuation between the (HL) read and write; their F3/F5, WZ and Q/previous-Q transitions are V1 OBSERVATIONS recorded in Z80_ARCH_002_RRD_RLD_WZ_EVIDENCE.md.
-- ED block transfer (F-022), block compare (F-022) and block I/O (F-021) are separate implementation/evidence families. Their undocumented flags and MEMPTR behavior remain bounded V1 OBSERVATIONS; PR #2117 does not close E7.7.
+- ED block transfer (F-022), block compare (F-022) and block I/O (F-021) are separate implementation/evidence families. Their undocumented flags and MEMPTR behavior remain bounded V1 OBSERVATIONS; E7.7 is not closed.
 - ED 70 (`IN (C)`) and ED 71 (`OUT (C),0`) are undocumented compatibility aliases in the candidate. Their 12T I/O cycles, ED70 flags, WZ=BC+1 and Q/previous-Q transitions are OBSERVATIONS from V1, not canonical ZiLOG instructions or physical-silicon claims. ED70 discards the sampled byte; ED71 writes constant zero. Both preserve the V2 I/O transaction/WAIT/snapshot contracts.
 - The adapter currently fails closed for `Refresh` and `InterruptAcknowledge`; their transaction/effect contracts must be resolved in Z80-08 without inventing sample boundaries.
 - No ROM/BIOS is included or committed. No commercial-ROM test is part of Z80-01.

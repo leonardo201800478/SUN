@@ -115,8 +115,8 @@ fn opcode_matrix_covers_all_seven_spaces_with_traceable_rows() {
 
     assert_eq!(implemented.get("CB"), Some(&256));
     assert_eq!(implemented.get("ED"), Some(&78));
-    assert_eq!(implemented.get("DD").copied().unwrap_or(0), 0);
-    assert_eq!(implemented.get("FD").copied().unwrap_or(0), 0);
+    assert_eq!(implemented.get("DD"), Some(&176));
+    assert_eq!(implemented.get("FD"), Some(&176));
     assert_eq!(implemented.get("DDCB").copied().unwrap_or(0), 0);
     assert_eq!(implemented.get("FDCB").copied().unwrap_or(0), 0);
 
@@ -319,7 +319,37 @@ fn opcode_matrix_records_documented_and_observed_edge_cases() {
     let ignored_exchange = matrix_row("DD", "0xEB");
     assert_eq!(ignored_exchange[2], "EX DE,HL");
     assert_eq!(ignored_exchange[9], "ignored-prefix-fallback");
+    assert_eq!(ignored_exchange[11], "implemented");
     assert_eq!(ignored_exchange[8], "M1+RFSH;M1+RFSH");
+
+    for (space, opcode) in [
+        ("DD", "0x09"),
+        ("DD", "0x19"),
+        ("DD", "0x21"),
+        ("DD", "0x23"),
+        ("DD", "0x29"),
+        ("DD", "0x2B"),
+        ("DD", "0x39"),
+        ("DD", "0xE9"),
+        ("DD", "0xF9"),
+        ("FD", "0x09"),
+        ("FD", "0x19"),
+        ("FD", "0x21"),
+        ("FD", "0x23"),
+        ("FD", "0x29"),
+        ("FD", "0x2B"),
+        ("FD", "0x39"),
+        ("FD", "0xE9"),
+        ("FD", "0xF9"),
+    ] {
+        assert_eq!(
+            matrix_row(space, opcode)[11],
+            "implemented",
+            "{space} {opcode}"
+        );
+    }
+    assert_eq!(matrix_row("DD", "0x22")[11], "missing");
+    assert_eq!(matrix_row("FD", "0x2A")[11], "missing");
 
     let indexed_bit = matrix_row("DDCB", "0x46");
     assert_eq!(indexed_bit[2], "BIT 0,(IX+d)");
@@ -355,9 +385,16 @@ fn repeated_prefix_matrix_records_precedence_and_exceptions() {
             columns[0]
         );
         assert!(matches!(columns[6], "FACT" | "OBSERVATION" | "UNKNOWN"));
+        let expected_status = match columns[0] {
+            "DD DD 21 nn nn" | "DD FD 21 nn nn" | "FD DD 21 nn nn" | "FD FD 21 nn nn"
+            | "DD ED 44" | "FD ED 4D" | "DD EB" | "FD EB" | "DD 76" | "FD 76" | "DD DD 00"
+            | "FD DD 00" => "implemented",
+            _ => "missing",
+        };
         assert_eq!(
-            columns[7], "missing",
-            "current V2 has no DD/FD prefix decoder"
+            columns[7], expected_status,
+            "prefix sequence {}",
+            columns[0]
         );
         rows += 1;
     }
