@@ -7753,6 +7753,79 @@ fn run_ed_in_c(opcode_byte: u8, input: u8, initial_flags: u8, extend_wait: bool)
     (cpu, cycles)
 }
 
+fn begin_ed_in_c_discard_t3() -> Z80 {
+    let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+    architectural_state.f = 0xD3;
+    architectural_state.q = Some(0x44);
+    architectural_state.q_previous = Some(0x22);
+    architectural_state.wz = Some(0x1234);
+    let mut cpu = Z80::new_with_identity_and_architectural_state(
+        Z80Registers {
+            pc: 0x4200,
+            a: 0xA5,
+            bc: 0xA5BE,
+            ..Z80Registers::default()
+        },
+        architectural_state,
+        1,
+        1,
+    );
+    let prefix_id = cpu.begin_instruction().unwrap();
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    cpu.complete_m1_tstate(io_wait(prefix_id, 0, WaitBoundary::T2Falling, false))
+        .unwrap();
+    cpu.complete_m1_tstate(opcode_io(prefix_id, 0xED)).unwrap();
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    let second_m1_id = prefix_id + 1;
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    cpu.complete_m1_tstate(io_wait(second_m1_id, 0, WaitBoundary::T2Falling, false))
+        .unwrap();
+    cpu.complete_m1_tstate(opcode_io(second_m1_id, 0x70)).unwrap();
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    let Z80Action::IoRead(io_t1) = cpu.next_action().unwrap() else {
+        panic!("ED 70 must start an I/O read");
+    };
+    let io_id = io_t1.transaction_id;
+    cpu.complete_io_read_tstate(Z80TStateInput::default()).unwrap();
+    cpu = Z80::restore(cpu.snapshot()).unwrap();
+    cpu.complete_io_read_tstate(io_read_wait(io_id, 0, false))
+        .unwrap();
+    cpu = Z80::restore(cpu.snapshot()).unwrap();
+    cpu.complete_io_read_tstate(io_read_wait(io_id, 1, false))
+        .unwrap();
+    Z80::restore(cpu.snapshot()).unwrap()
+}
+
+#[test]
+fn ed_in_c_discard_snapshot_rejects_port_and_latch_tampering() {
+    let cpu = begin_ed_in_c_discard_t3();
+    let valid = cpu.snapshot();
+    assert_eq!(Z80::restore(valid).unwrap().snapshot(), valid);
+
+    let mut wrong_port = valid;
+    if let Z80ExecutionSnapshot::IoRead(mut state) = wrong_port.execution {
+        state.port_address ^= 0x0100;
+        wrong_port.execution = Z80ExecutionSnapshot::IoRead(state);
+    } else {
+        panic!("expected pending ED 70 I/O read");
+    }
+    assert_eq!(Z80::restore(wrong_port), Err(Z80Error::InvalidSnapshot));
+
+    let mut wrong_wz = valid;
+    if let Z80ExecutionSnapshot::IoRead(mut state) = wrong_wz.execution {
+        if let super::IoReadSource::EdDiscard(mut context) = state.source {
+            context.previous_wz = Some(0x5678);
+            state.source = super::IoReadSource::EdDiscard(context);
+        } else {
+            panic!("expected ED 70 discard source");
+        }
+        wrong_wz.execution = Z80ExecutionSnapshot::IoRead(state);
+    } else {
+        panic!("expected pending ED 70 I/O read");
+    }
+    assert_eq!(Z80::restore(wrong_wz), Err(Z80Error::InvalidSnapshot));
+}
+
 fn begin_ed_out_c_zero(initial_flags: u8) -> (Z80, u64, u16) {
     let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
     architectural_state.f = initial_flags;
