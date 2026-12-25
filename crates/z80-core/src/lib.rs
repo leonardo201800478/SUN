@@ -1016,8 +1016,8 @@ struct EdBlockCompareOperands {
     previous_wz: Option<u16>,
 }
 
-/// Compute CPI/CPD/CPIR/CPDR state from the V1 behavioral oracle.
-/// Documented subtraction/count behavior follows ZiLOG; X/Y and WZ are OBSERVATION.
+/// Compute ED block-I/O register and flag state from the V1 behavioral oracle.
+/// Direction/count behavior follows ZiLOG; undocumented flags and MEMPTR are OBSERVATION.
 fn ed_block_io_direction(opcode: u8) -> Option<i16> {
     match opcode {
         0xA2 | 0xA3 | 0xB2 | 0xB3 => Some(1),
