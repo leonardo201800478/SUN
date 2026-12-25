@@ -2058,7 +2058,7 @@ mod tests {
         DeviceRevision, EvidenceClass as DeviceEvidenceClass, EvidenceReviewDisposition,
         HardwareFieldEvidence, HardwareFieldValue, TestEvidence,
     };
-    use sun_sms_memory::{Cartridge, MemoryControl, SmsMemory, SYSTEM_RAM_BYTES};
+    use sun_sms_memory::{Cartridge, MemoryControl, SYSTEM_RAM_BYTES, SmsMemory};
     use sun_sms_psg::{
         NoiseClockModel, NoiseDividerWritePolicy, SmsPsgSnapshotV1, Tone2NoiseClockPolicy,
         ToneCounterWritePolicy,
