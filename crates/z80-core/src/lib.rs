@@ -140,15 +140,19 @@ enum CbBitResSetOperation {
 }
 
 /// CB-2: BIT/RES/SET register operands only. HL-indirect forms remain unsupported.
-fn cb_bit_res_set_operation(subopcode: u8) -> Option<(CbBitResSetOperation, Z80Register8)> {
-    let register = Z80Register8::from_opcode_field(subopcode & 0x07)?;
+fn cb_bit_res_set_kind(subopcode: u8) -> Option<CbBitResSetOperation> {
     let bit = (subopcode >> 3) & 0x07;
-    let operation = match subopcode >> 6 {
-        1 => CbBitResSetOperation::Bit(bit),
-        2 => CbBitResSetOperation::Reset(bit),
-        3 => CbBitResSetOperation::Set(bit),
-        _ => return None,
-    };
+    match subopcode >> 6 {
+        1 => Some(CbBitResSetOperation::Bit(bit)),
+        2 => Some(CbBitResSetOperation::Reset(bit)),
+        3 => Some(CbBitResSetOperation::Set(bit)),
+        _ => None,
+    }
+}
+
+fn cb_bit_res_set_operation(subopcode: u8) -> Option<(CbBitResSetOperation, Z80Register8)> {
+    let operation = cb_bit_res_set_kind(subopcode)?;
+    let register = Z80Register8::from_opcode_field(subopcode & 0x07)?;
     Some((operation, register))
 }
 
@@ -173,20 +177,24 @@ fn apply_cb_bit_res_set(
     }
 }
 
+fn cb_rotate_shift_kind(subopcode: u8) -> Option<CbRotateShiftOperation> {
+    match subopcode & 0xF8 {
+        0x00 => Some(CbRotateShiftOperation::Rlc),
+        0x08 => Some(CbRotateShiftOperation::Rrc),
+        0x10 => Some(CbRotateShiftOperation::Rl),
+        0x18 => Some(CbRotateShiftOperation::Rr),
+        0x20 => Some(CbRotateShiftOperation::Sla),
+        0x28 => Some(CbRotateShiftOperation::Sra),
+        0x30 => Some(CbRotateShiftOperation::Sll),
+        0x38 => Some(CbRotateShiftOperation::Srl),
+        _ => None,
+    }
+}
+
 /// CB-1: documented rotate/shift operations plus V1-observed SLL in registers.
-/// Field 6 ((HL)) remains outside this register-only decoder.
+/// Field 6 ((HL)) is decoded separately by the memory-cycle sequencer.
 fn cb_rotate_shift_operation(subopcode: u8) -> Option<(CbRotateShiftOperation, Z80Register8)> {
-    let operation = match subopcode & 0xF8 {
-        0x00 => CbRotateShiftOperation::Rlc,
-        0x08 => CbRotateShiftOperation::Rrc,
-        0x10 => CbRotateShiftOperation::Rl,
-        0x18 => CbRotateShiftOperation::Rr,
-        0x20 => CbRotateShiftOperation::Sla,
-        0x28 => CbRotateShiftOperation::Sra,
-        0x30 => CbRotateShiftOperation::Sll,
-        0x38 => CbRotateShiftOperation::Srl,
-        _ => return None,
-    };
+    let operation = cb_rotate_shift_kind(subopcode)?;
     let register = Z80Register8::from_opcode_field(subopcode & 0x07)?;
     Some((operation, register))
 }
@@ -210,6 +218,43 @@ fn apply_cb_rotate_shift(operation: CbRotateShiftOperation, value: u8, carry_in:
         CbRotateShiftOperation::Sra => (((value >> 1) | (value & 0x80)), value & 0x01),
         CbRotateShiftOperation::Sll => (((value << 1) | 0x01), value >> 7),
         CbRotateShiftOperation::Srl => ((value >> 1), value & 0x01),
+    }
+}
+
+fn cb_rotate_shift_flags(result: u8, carry_out: u8, previous_flags: u8) -> u8 {
+    let mut flags = previous_flags & 0x28;
+    if result & 0x80 != 0 {
+        flags |= 0x80;
+    }
+    if result == 0 {
+        flags |= 0x40;
+    }
+    if cb_parity_even(result) {
+        flags |= 0x04;
+    }
+    flags | (carry_out & 0x01)
+}
+
+fn cb_memory_result_and_flags(
+    subopcode: u8,
+    value: u8,
+    previous_flags: u8,
+) -> Option<(u8, u8)> {
+    match subopcode >> 6 {
+        0 => {
+            let operation = cb_rotate_shift_kind(subopcode)?;
+            let (result, carry_out) =
+                apply_cb_rotate_shift(operation, value, previous_flags & 0x01);
+            Some((
+                result,
+                cb_rotate_shift_flags(result, carry_out, previous_flags),
+            ))
+        }
+        2 | 3 => {
+            let operation = cb_bit_res_set_kind(subopcode)?;
+            Some(apply_cb_bit_res_set(operation, value, previous_flags))
+        }
+        _ => None,
     }
 }
 
@@ -1927,18 +1972,11 @@ impl Z80 {
                         let (result, carry_out) = apply_cb_rotate_shift(operation, value, carry_in);
                         self.registers.write_register8(register, result);
                         // S/Z/H/PV/N/C from result+carry; F3/F5 preserved verbatim (UNKNOWN policy).
-                        let mut flags = self.architectural_state.f & 0x28;
-                        if result & 0x80 != 0 {
-                            flags |= 0x80;
-                        }
-                        if result == 0 {
-                            flags |= 0x40;
-                        }
-                        if cb_parity_even(result) {
-                            flags |= 0x04;
-                        }
-                        flags |= carry_out;
-                        self.architectural_state.f = flags;
+                        self.architectural_state.f = cb_rotate_shift_flags(
+                            result,
+                            carry_out,
+                            self.architectural_state.f,
+                        );
                         self.registers.pc = next_pc;
                         self.registers.r = m1.refresh_after_m1;
                         self.execution = Execution::PrefixedInstructionBoundary {
