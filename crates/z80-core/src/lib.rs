@@ -736,7 +736,9 @@ impl MemoryWritePurpose {
             Self::CallReturnHigh { opcode, .. } | Self::CallReturnLow { opcode, .. } => opcode,
             Self::RstReturnHigh { opcode, .. } | Self::RstReturnLow { opcode, .. } => opcode,
             Self::PushHigh { pair, .. } | Self::PushLow { pair, .. } => pair.push_opcode(),
-            Self::EdNibbleRotate { opcode, .. } | Self::EdBlockTransfer { opcode, .. } => opcode,
+            Self::EdNibbleRotate { opcode, .. }
+            | Self::EdBlockTransfer { opcode, .. } => opcode,
+            Self::EdBlockIoInput { context, .. } => context.opcode,
             Self::CbMemory { subopcode, .. } => subopcode,
         }
     }
@@ -6807,7 +6809,10 @@ impl Z80 {
                 return Err(Z80Error::InvalidSnapshot);
             }
             let context = state.context;
-            self.registers.b = ((context.original_bc >> 8) as u8).wrapping_sub(1);
+            self.registers.bc = (u16::from(
+                ((context.original_bc >> 8) as u8).wrapping_sub(1),
+            ) << 8)
+                | (context.original_bc & 0x00FF);
             if ed_block_io_is_input(context.opcode) {
                 self.execution = Execution::IoRead(IoReadState {
                     transaction_id: context.second_m1_transaction_id + 1,
