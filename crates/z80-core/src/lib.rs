@@ -2037,6 +2037,7 @@ impl Z80 {
             | Execution::IoWrite(_)
             | Execution::InternalTState(_)
             | Execution::EdLoadSpecialRegister(_)
+            | Execution::EdNibbleRotate(_)
             | Execution::RelativeJump(_)
             | Execution::DjnzPreRead(_)
             | Execution::PushPreWrite(_)
