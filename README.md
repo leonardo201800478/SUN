@@ -2,6 +2,15 @@
 >
 > **Port Z80 V1 → V2 autorizado pelo responsável em 25/12/2026:** ZiLOG é a autoridade arquitetural; V1 é oráculo comportamental. A autorização permite retomar as instruções restantes em fatias pequenas e sequenciais, sem importar/copiar arquitetura V1, sem promover OBSERVATION/UNKNOWN a FACT e sem iniciar E8/ZEXDOC/ZEXALL antes do fechamento de E7.
 >
+> **PR #2113 — RRD/RLD:** draft validado no HEAD `f07bdf3a85ceb49ef99d16234f14d82f397cb5af`. SUN V2 CI #16735 = SUCCESS e R4 bus adversarial probes #518 = SUCCESS nesse SHA exato. Jobs condicionais SKIPPED continuam SKIPPED, não PASS.
+>
+> **Limites/gates:** CHRONOS continua a única autoridade temporal; execução serial. E7 permanece OPEN; E8 permanece BLOCKED. Mapper/production I/O fora das autorizações explícitas, IRQ, raster clock autônomo, PCM, boot completo e gameplay continuam não validados. Preservar `BlockUnresolved` e UNKNOWNs; ROM/BIOS nunca versionadas.
+>
+> ---
+>
+>
+> **Port Z80 V1 → V2 autorizado pelo responsável em 25/12/2026:** ZiLOG é a autoridade arquitetural; V1 é oráculo comportamental. A autorização permite retomar as instruções restantes em fatias pequenas e sequenciais, sem importar/copiar arquitetura V1, sem promover OBSERVATION/UNKNOWN a FACT e sem iniciar E8/ZEXDOC/ZEXALL antes do fechamento de E7.
+>
 > **PR #2113 — RRD/RLD:** draft aberto na branch `feat/z80-04-ed-rrd-rld-20261225`. SHA vigente e execuções de CI são acompanhados diretamente na PR, que recebeu correções de formato, estados de continuação, fixture de opcodes e documentação. A validação do HEAD vigente está pendente; não contar execuções anteriores/supersedidas como PASS.
 >
 > **Limites/gates:** CHRONOS continua a única autoridade temporal; execução serial. E7 permanece OPEN; E8 permanece BLOCKED. Mapper/production I/O fora das autorizações explícitas, IRQ, raster clock autônomo, PCM, boot completo e gameplay continuam não validados. Preservar `BlockUnresolved` e UNKNOWNs; ROM/BIOS nunca versionadas.
