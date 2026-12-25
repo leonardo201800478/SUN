@@ -11195,7 +11195,7 @@ fn dd_fd_inc_dec_ix_iy_use_two_internal_tstates_and_preserve_flags() {
         assert_eq!(if use_ix { state.ix } else { state.iy }, expected);
         assert_eq!(state.f, 0xD7);
         assert_eq!(cpu.registers().pc, 0x4002);
-        assert_eq!(cpu.registers().r, 2);
+        assert_eq!(cpu.registers().r, 0x82);
         assert!(matches!(
             cpu.snapshot().execution,
             Z80ExecutionSnapshot::PrefixedInstructionBoundary { prefix: M1Prefix::IndexIx, opcode }
@@ -11263,7 +11263,7 @@ fn dd_fd_add_ix_iy_register_pairs_use_seven_internal_tstates_and_snapshot() {
         assert_eq!(if use_ix { state.ix } else { state.iy }, expected);
         assert_eq!(state.f, expected_flags);
         assert_eq!(cpu.registers().pc, 0x5002);
-        assert_eq!(cpu.registers().r, 2);
+        assert_eq!(cpu.registers().r, 0x82);
         assert_eq!(
             cpu.acknowledge_instruction_boundary(),
             Ok(opcode_byte)
