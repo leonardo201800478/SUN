@@ -1,7 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-const OPCODE_MATRIX: &str =
-    include_str!("../../../docs/z80/Z80_OPCODE_MATRIX_20261225.tsv");
+const OPCODE_MATRIX: &str = include_str!("../../../docs/z80/Z80_OPCODE_MATRIX_20261225.tsv");
 const PREFIX_MATRIX: &str =
     include_str!("../../../docs/z80/Z80_PREFIX_SEQUENCE_MATRIX_20261225.tsv");
 
@@ -49,7 +48,10 @@ fn opcode_matrix_covers_all_seven_spaces_with_traceable_rows() {
         let value = u8::from_str_radix(opcode.trim_start_matches("0x"), 16)
             .expect("opcode must be hexadecimal");
         let seen = opcodes.entry(space).or_insert([false; 256]);
-        assert!(!seen[value as usize], "duplicate opcode value {space} {opcode}");
+        assert!(
+            !seen[value as usize],
+            "duplicate opcode value {space} {opcode}"
+        );
         seen[value as usize] = true;
 
         *counts.entry(space).or_default() += 1;
@@ -76,20 +78,19 @@ fn opcode_matrix_covers_all_seven_spaces_with_traceable_rows() {
             line_number + 1
         );
         assert!(
-            matches!(
-                columns[15],
-                "PASS" | "FAIL" | "not-in-base-fixture"
-            ),
+            matches!(columns[15], "PASS" | "FAIL" | "not-in-base-fixture"),
             "invalid workload status at row {}",
             line_number + 1
         );
         assert_ne!(
-            columns[12], "UNKNOWN",
+            columns[12],
+            "UNKNOWN",
             "V1 reference missing at row {}",
             line_number + 1
         );
         assert_ne!(
-            columns[13], "UNKNOWN",
+            columns[13],
+            "UNKNOWN",
             "ZiLOG reference missing at row {}",
             line_number + 1
         );
@@ -122,16 +123,12 @@ fn opcode_matrix_covers_all_seven_spaces_with_traceable_rows() {
     let base_pass = OPCODE_MATRIX
         .lines()
         .skip(1)
-        .filter(|line| {
-            line.starts_with("BASE\t") && line.split('\t').nth(15) == Some("PASS")
-        })
+        .filter(|line| line.starts_with("BASE\t") && line.split('\t').nth(15) == Some("PASS"))
         .count();
     let base_fail = OPCODE_MATRIX
         .lines()
         .skip(1)
-        .filter(|line| {
-            line.starts_with("BASE\t") && line.split('\t').nth(15) == Some("FAIL")
-        })
+        .filter(|line| line.starts_with("BASE\t") && line.split('\t').nth(15) == Some("FAIL"))
         .count();
     assert_eq!(base_pass, 251);
     assert_eq!(base_fail, 5);
@@ -203,13 +200,9 @@ fn repeated_prefix_matrix_records_precedence_and_exceptions() {
             "duplicate prefix sequence {}",
             columns[0]
         );
-        assert!(matches!(
-            columns[6],
-            "FACT" | "OBSERVATION" | "UNKNOWN"
-        ));
+        assert!(matches!(columns[6], "FACT" | "OBSERVATION" | "UNKNOWN"));
         assert_eq!(
-            columns[7],
-            "missing",
+            columns[7], "missing",
             "current V2 has no DD/FD prefix decoder"
         );
         rows += 1;
