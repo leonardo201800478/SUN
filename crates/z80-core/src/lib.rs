@@ -4141,6 +4141,8 @@ impl Z80 {
                         purpose: MemoryReadPurpose::ExSpHlLow {
                             instruction_address: m1.address,
                             original_sp,
+                            prefix: None,
+                            pair: Z80StackRegisterPair::HL,
                             original_hl,
                             previous_flags: self.architectural_state.f,
                             m1_transaction_id: m1.transaction_id,
@@ -5033,6 +5035,8 @@ impl Z80 {
                     MemoryReadPurpose::ExSpHlHighPending {
                         instruction_address,
                         original_sp,
+                        prefix,
+                        pair,
                         original_hl,
                         low_byte,
                         high_byte,
@@ -5040,12 +5044,8 @@ impl Z80 {
                         m1_transaction_id,
                         refresh_after_m1,
                     } => {
-                        if !stack_pair_prefix_valid(
-                            prefix,
-                            pair,
-                            pair.pop_opcode(),
-                            false,
-                        ) || read.address != original_sp.wrapping_add(1)
+                        if !stack_pair_prefix_matches(prefix, pair)
+                            || read.address != original_sp.wrapping_add(1)
                             || self.registers.pc != instruction_address.wrapping_add(1)
                             || self.registers.sp != original_sp
                             || self.registers.hl != original_hl
@@ -5070,6 +5070,8 @@ impl Z80 {
                             purpose: MemoryWritePurpose::ExSpHlLow {
                                 instruction_address,
                                 original_sp,
+                                prefix,
+                                pair,
                                 original_hl,
                                 memory_word,
                                 previous_flags,
@@ -5877,7 +5879,12 @@ impl Z80 {
                         m1_transaction_id,
                         refresh_after_m1,
                     } => {
-                        if read.address != original_sp.wrapping_add(1)
+                        if !stack_pair_prefix_valid(
+                            prefix,
+                            pair,
+                            pair.pop_opcode(),
+                            false,
+                        ) || read.address != original_sp.wrapping_add(1)
                             || self.registers.pc != instruction_address.wrapping_add(1)
                             || self.registers.sp != original_sp.wrapping_add(1)
                             || read_stack_pair(&self.registers, &self.architectural_state, pair)
@@ -6319,14 +6326,19 @@ impl Z80 {
                     MemoryReadPurpose::ExSpHlLow {
                         instruction_address,
                         original_sp,
+                        prefix,
+                        pair,
                         original_hl,
                         previous_flags,
                         m1_transaction_id,
                         refresh_after_m1,
                     } => {
-                        if self.registers.pc != instruction_address.wrapping_add(1)
+                        if self.registers.pc
+                            != instruction_address.wrapping_add(if prefix.is_some() { 2 } else { 1 })
                             || self.registers.sp != original_sp
-                            || self.registers.hl != original_hl
+                            || !stack_pair_prefix_matches(prefix, pair)
+                            || read_stack_pair(&self.registers, &self.architectural_state, pair)
+                                != original_hl
                             || self.architectural_state.f != previous_flags
                             || self.registers.r != refresh_after_m1
                             || m1_transaction_id.checked_add(1) != Some(read.transaction_id)
@@ -6346,6 +6358,8 @@ impl Z80 {
                             purpose: MemoryReadPurpose::ExSpHlHigh {
                                 instruction_address,
                                 original_sp,
+                                prefix,
+                                pair,
                                 original_hl,
                                 low_byte: sample.value() as u8,
                                 previous_flags,
@@ -6357,15 +6371,20 @@ impl Z80 {
                     MemoryReadPurpose::ExSpHlHigh {
                         instruction_address,
                         original_sp,
+                        prefix,
+                        pair,
                         original_hl,
                         low_byte,
                         previous_flags,
                         m1_transaction_id,
                         refresh_after_m1,
                     } => {
-                        if self.registers.pc != instruction_address.wrapping_add(1)
+                        if self.registers.pc
+                            != instruction_address.wrapping_add(if prefix.is_some() { 2 } else { 1 })
                             || self.registers.sp != original_sp
-                            || self.registers.hl != original_hl
+                            || !stack_pair_prefix_matches(prefix, pair)
+                            || read_stack_pair(&self.registers, &self.architectural_state, pair)
+                                != original_hl
                             || self.architectural_state.f != previous_flags
                             || self.registers.r != refresh_after_m1
                             || m1_transaction_id.checked_add(2) != Some(read.transaction_id)
@@ -6378,6 +6397,8 @@ impl Z80 {
                         read.purpose = MemoryReadPurpose::ExSpHlHighPending {
                             instruction_address,
                             original_sp,
+                            prefix,
+                            pair,
                             original_hl,
                             low_byte,
                             high_byte: sample.value() as u8,
@@ -7105,6 +7126,8 @@ impl Z80 {
                     MemoryWritePurpose::ExSpHlLow {
                         instruction_address,
                         original_sp,
+                        prefix,
+                        pair,
                         original_hl,
                         memory_word,
                         previous_flags,
@@ -7114,8 +7137,11 @@ impl Z80 {
                         if self.registers.sp != original_sp
                             || write.address != original_sp
                             || write.data != original_hl as u8
-                            || self.registers.pc != instruction_address.wrapping_add(1)
-                            || self.registers.hl != original_hl
+                            || self.registers.pc
+                                != instruction_address.wrapping_add(if prefix.is_some() { 2 } else { 1 })
+                            || !stack_pair_prefix_matches(prefix, pair)
+                            || read_stack_pair(&self.registers, &self.architectural_state, pair)
+                                != original_hl
                             || self.architectural_state.f != previous_flags
                             || self.registers.r != refresh_after_m1
                             || m1_transaction_id.checked_add(3) != Some(write.transaction_id)
@@ -7136,6 +7162,8 @@ impl Z80 {
                             purpose: MemoryWritePurpose::ExSpHlHigh {
                                 instruction_address,
                                 original_sp,
+                                prefix,
+                                pair,
                                 original_hl,
                                 memory_word,
                                 previous_flags,
@@ -7147,6 +7175,8 @@ impl Z80 {
                     MemoryWritePurpose::ExSpHlHigh {
                         instruction_address,
                         original_sp,
+                        prefix,
+                        pair,
                         original_hl,
                         memory_word,
                         previous_flags,
@@ -7156,8 +7186,11 @@ impl Z80 {
                         if self.registers.sp != original_sp
                             || write.address != original_sp.wrapping_add(1)
                             || write.data != (original_hl >> 8) as u8
-                            || self.registers.pc != instruction_address.wrapping_add(1)
-                            || self.registers.hl != original_hl
+                            || self.registers.pc
+                                != instruction_address.wrapping_add(if prefix.is_some() { 2 } else { 1 })
+                            || !stack_pair_prefix_matches(prefix, pair)
+                            || read_stack_pair(&self.registers, &self.architectural_state, pair)
+                                != original_hl
                             || self.architectural_state.f != previous_flags
                             || self.registers.r != refresh_after_m1
                             || m1_transaction_id.checked_add(4) != Some(write.transaction_id)
@@ -7169,6 +7202,8 @@ impl Z80 {
                             transaction_id: m1_transaction_id,
                             instruction_address,
                             original_sp,
+                            prefix,
+                            pair,
                             original_hl,
                             memory_word,
                             previous_flags,
@@ -7791,9 +7826,14 @@ impl Z80 {
             if input != Z80TStateInput::default() {
                 return Err(Z80Error::UnexpectedInput);
             }
-            if self.registers.pc != state.instruction_address.wrapping_add(1)
+            if self.registers.pc
+                != state
+                    .instruction_address
+                    .wrapping_add(if state.prefix.is_some() { 2 } else { 1 })
                 || self.registers.sp != state.original_sp
-                || self.registers.hl != state.original_hl
+                || !stack_pair_prefix_matches(state.prefix, state.pair)
+                || read_stack_pair(&self.registers, &self.architectural_state, state.pair)
+                    != state.original_hl
                 || self.architectural_state.f != state.previous_flags
                 || self.registers.r != state.refresh_after_m1
             {
@@ -7811,11 +7851,25 @@ impl Z80 {
                     if state.transaction_id.checked_add(5) != Some(self.next_transaction_id) {
                         return Err(Z80Error::InvalidSnapshot);
                     }
-                    self.registers.hl = state.memory_word;
+                    write_stack_pair(
+                        &mut self.registers,
+                        &mut self.architectural_state,
+                        state.pair,
+                        state.memory_word,
+                    );
                     // OBSERVATION: the isolated V1 Z80 sets WZ/MEMPTR to the
                     // exchanged word. ZiLOG does not specify this internal latch.
                     self.architectural_state.wz = Some(state.memory_word);
-                    self.execution = Execution::InstructionBoundary { opcode: 0xE3 };
+                    self.execution = match state.prefix {
+                        None => Execution::InstructionBoundary { opcode: 0xE3 },
+                        Some(prefix @ (M1Prefix::IndexIx | M1Prefix::IndexIy)) => {
+                            Execution::PrefixedInstructionBoundary {
+                                prefix,
+                                opcode: 0xE3,
+                            }
+                        }
+                        Some(_) => return Err(Z80Error::InvalidSnapshot),
+                    };
                 }
                 _ => return Err(Z80Error::InvalidSnapshot),
             }
@@ -8929,6 +8983,8 @@ impl Z80 {
                     MemoryReadPurpose::ExSpHlLow {
                         instruction_address,
                         original_sp,
+                        prefix,
+                        pair,
                         original_hl,
                         previous_flags,
                         m1_transaction_id,
@@ -8948,6 +9004,8 @@ impl Z80 {
                     MemoryReadPurpose::ExSpHlHigh {
                         instruction_address,
                         original_sp,
+                        prefix,
+                        pair,
                         original_hl,
                         previous_flags,
                         m1_transaction_id,
@@ -8968,6 +9026,8 @@ impl Z80 {
                     MemoryReadPurpose::ExSpHlHighPending {
                         instruction_address,
                         original_sp,
+                        prefix,
+                        pair,
                         original_hl,
                         previous_flags,
                         m1_transaction_id,
@@ -9324,6 +9384,8 @@ impl Z80 {
                     MemoryWritePurpose::ExSpHlLow {
                         instruction_address,
                         original_sp,
+                        prefix,
+                        pair,
                         original_hl,
                         previous_flags,
                         m1_transaction_id,
@@ -9343,6 +9405,8 @@ impl Z80 {
                     MemoryWritePurpose::ExSpHlHigh {
                         instruction_address,
                         original_sp,
+                        prefix,
+                        pair,
                         original_hl,
                         previous_flags,
                         m1_transaction_id,
@@ -9980,9 +10044,17 @@ impl Z80 {
                     _ => None,
                 };
                 if expected_next != Some(snapshot.next_transaction_id)
-                    || snapshot.registers.pc != state.instruction_address.wrapping_add(1)
+                    || snapshot.registers.pc
+                        != state
+                            .instruction_address
+                            .wrapping_add(if state.prefix.is_some() { 2 } else { 1 })
                     || snapshot.registers.sp != state.original_sp
-                    || snapshot.registers.hl != state.original_hl
+                    || !stack_pair_prefix_matches(state.prefix, state.pair)
+                    || read_stack_pair(
+                        &snapshot.registers,
+                        &snapshot.architectural_state,
+                        state.pair,
+                    ) != state.original_hl
                     || snapshot.architectural_state.f != state.previous_flags
                     || snapshot.registers.r != state.refresh_after_m1
                 {
@@ -9992,6 +10064,8 @@ impl Z80 {
                     transaction_id: state.transaction_id,
                     instruction_address: state.instruction_address,
                     original_sp: state.original_sp,
+                    prefix: state.prefix,
+                    pair: state.pair,
                     original_hl: state.original_hl,
                     memory_word: state.memory_word,
                     previous_flags: state.previous_flags,
