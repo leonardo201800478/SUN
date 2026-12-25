@@ -1171,7 +1171,6 @@ fn cb_bit_hl_all_eight_bit_positions_read_only_and_roundtrip_12_tstates() {
     }
 }
 
-
 #[test]
 fn cb_rmw_hl_all_24_encodings_commit_results_to_memory() {
     let mut subopcodes: Vec<u8> = [0x00u8, 0x08, 0x10, 0x18, 0x20, 0x28, 0x30, 0x38]
@@ -1211,9 +1210,7 @@ fn cb_rmw_hl_all_24_encodings_commit_results_to_memory() {
             0x2E => 0xC0, // SRA
             0x36 => 0x03, // SLL (V1 observation)
             0x3E => 0x40, // SRL
-            _ if subopcode & 0xC0 == 0x80 => {
-                0x81 & !(1u8 << ((subopcode >> 3) & 0x07))
-            }
+            _ if subopcode & 0xC0 == 0x80 => 0x81 & !(1u8 << ((subopcode >> 3) & 0x07)),
             _ => 0x81 | (1u8 << ((subopcode >> 3) & 0x07)), // SET
         };
 
