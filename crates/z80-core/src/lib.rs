@@ -111,6 +111,8 @@ pub enum Z80StackRegisterPair {
     DE,
     HL,
     AF,
+    IX,
+    IY,
 }
 
 impl Z80StackRegisterPair {
@@ -118,7 +120,7 @@ impl Z80StackRegisterPair {
         match self {
             Self::BC => 0xC5,
             Self::DE => 0xD5,
-            Self::HL => 0xE5,
+            Self::HL | Self::IX | Self::IY => 0xE5,
             Self::AF => 0xF5,
         }
     }
@@ -127,7 +129,7 @@ impl Z80StackRegisterPair {
         match self {
             Self::BC => 0xC1,
             Self::DE => 0xD1,
-            Self::HL => 0xE1,
+            Self::HL | Self::IX | Self::IY => 0xE1,
             Self::AF => 0xF1,
         }
     }
@@ -398,6 +400,28 @@ fn absolute_pair_transfer_valid(transfer: AbsolutePairTransfer) -> bool {
     }
 }
 
+fn stack_pair_prefix_valid(
+    prefix: Option<M1Prefix>,
+    pair: Z80StackRegisterPair,
+    opcode: u8,
+    push: bool,
+) -> bool {
+    let expected_opcode = if push {
+        pair.push_opcode()
+    } else {
+        pair.pop_opcode()
+    };
+    if opcode != expected_opcode {
+        return false;
+    }
+    match prefix {
+        None => !matches!(pair, Z80StackRegisterPair::IX | Z80StackRegisterPair::IY),
+        Some(M1Prefix::IndexIx) => pair == Z80StackRegisterPair::IX,
+        Some(M1Prefix::IndexIy) => pair == Z80StackRegisterPair::IY,
+        Some(M1Prefix::Base | M1Prefix::Ed | M1Prefix::Cb) => false,
+    }
+}
+
 fn read_stack_pair(
     registers: &Z80Registers,
     architectural_state: &Z80ArchitecturalState,
@@ -408,6 +432,8 @@ fn read_stack_pair(
         Z80StackRegisterPair::DE => registers.de,
         Z80StackRegisterPair::HL => registers.hl,
         Z80StackRegisterPair::AF => u16::from_be_bytes([registers.a, architectural_state.f]),
+        Z80StackRegisterPair::IX => architectural_state.ix,
+        Z80StackRegisterPair::IY => architectural_state.iy,
     }
 }
 
@@ -422,6 +448,8 @@ fn write_stack_pair(
         Z80StackRegisterPair::BC => registers.bc = value,
         Z80StackRegisterPair::DE => registers.de = value,
         Z80StackRegisterPair::HL => registers.hl = value,
+        Z80StackRegisterPair::IX => architectural_state.ix = value,
+        Z80StackRegisterPair::IY => architectural_state.iy = value,
         Z80StackRegisterPair::AF => {
             registers.a = high;
             architectural_state.f = low;
@@ -723,6 +751,7 @@ pub enum MemoryWritePurpose {
     PushHigh {
         instruction_address: u16,
         original_sp: u16,
+        prefix: Option<M1Prefix>,
         pair: Z80StackRegisterPair,
         pair_value: u16,
         previous_flags: u8,
@@ -732,6 +761,7 @@ pub enum MemoryWritePurpose {
     PushLow {
         instruction_address: u16,
         original_sp: u16,
+        prefix: Option<M1Prefix>,
         pair: Z80StackRegisterPair,
         pair_value: u16,
         previous_flags: u8,
@@ -1648,6 +1678,7 @@ pub enum MemoryReadPurpose {
     PopLow {
         instruction_address: u16,
         original_sp: u16,
+        prefix: Option<M1Prefix>,
         pair: Z80StackRegisterPair,
         original_pair_value: u16,
         previous_flags: u8,
@@ -1657,6 +1688,7 @@ pub enum MemoryReadPurpose {
     PopHigh {
         instruction_address: u16,
         original_sp: u16,
+        prefix: Option<M1Prefix>,
         pair: Z80StackRegisterPair,
         original_pair_value: u16,
         low_byte: u8,
@@ -2031,6 +2063,7 @@ pub struct PushPreWriteSnapshot {
     pub transaction_id: u64,
     pub instruction_address: u16,
     pub opcode: u8,
+    pub prefix: Option<M1Prefix>,
     pub pair: Z80StackRegisterPair,
     pub original_sp: u16,
     pub pair_value: u16,
@@ -2638,6 +2671,7 @@ struct PushPreWriteState {
     transaction_id: u64,
     instruction_address: u16,
     opcode: u8,
+    prefix: Option<M1Prefix>,
     pair: Z80StackRegisterPair,
     original_sp: u16,
     pair_value: u16,
@@ -2651,6 +2685,7 @@ impl From<PushPreWriteState> for PushPreWriteSnapshot {
             transaction_id: value.transaction_id,
             instruction_address: value.instruction_address,
             opcode: value.opcode,
+            prefix: value.prefix,
             pair: value.pair,
             original_sp: value.original_sp,
             pair_value: value.pair_value,
@@ -4060,6 +4095,7 @@ impl Z80 {
                         transaction_id: m1.transaction_id,
                         instruction_address: m1.address,
                         opcode,
+                        prefix: None,
                         pair,
                         original_sp: self.registers.sp,
                         pair_value,
@@ -4082,6 +4118,7 @@ impl Z80 {
                         purpose: MemoryReadPurpose::PopLow {
                             instruction_address: m1.address,
                             original_sp,
+                            prefix: None,
                             pair,
                             original_pair_value,
                             previous_flags: self.architectural_state.f,
@@ -5695,6 +5732,7 @@ impl Z80 {
                     MemoryReadPurpose::PopLow {
                         instruction_address,
                         original_sp,
+                        prefix,
                         pair,
                         original_pair_value,
                         previous_flags,
@@ -5727,6 +5765,7 @@ impl Z80 {
                             purpose: MemoryReadPurpose::PopHigh {
                                 instruction_address,
                                 original_sp,
+                                prefix,
                                 pair,
                                 original_pair_value,
                                 low_byte,
@@ -5739,6 +5778,7 @@ impl Z80 {
                     MemoryReadPurpose::PopHigh {
                         instruction_address,
                         original_sp,
+                        prefix,
                         pair,
                         original_pair_value,
                         low_byte,
@@ -5766,8 +5806,17 @@ impl Z80 {
                             pair,
                             u16::from_le_bytes([low_byte, high_byte]),
                         );
-                        self.execution = Execution::InstructionBoundary {
-                            opcode: pair.pop_opcode(),
+                        self.execution = match prefix {
+                            None => Execution::InstructionBoundary {
+                                opcode: pair.pop_opcode(),
+                            },
+                            Some(prefix @ (M1Prefix::IndexIx | M1Prefix::IndexIy)) => {
+                                Execution::PrefixedInstructionBoundary {
+                                    prefix,
+                                    opcode: pair.pop_opcode(),
+                                }
+                            }
+                            Some(_) => return Err(Z80Error::InvalidSnapshot),
                         };
                     }
                     MemoryReadPurpose::CallAddressHighPending { .. } => {
@@ -7201,6 +7250,7 @@ impl Z80 {
                     MemoryWritePurpose::PushHigh {
                         instruction_address,
                         original_sp,
+                        prefix,
                         pair,
                         pair_value,
                         previous_flags,
@@ -7236,6 +7286,7 @@ impl Z80 {
                             purpose: MemoryWritePurpose::PushLow {
                                 instruction_address,
                                 original_sp,
+                                prefix,
                                 pair,
                                 pair_value,
                                 previous_flags,
@@ -7247,6 +7298,7 @@ impl Z80 {
                     MemoryWritePurpose::PushLow {
                         instruction_address,
                         original_sp,
+                        prefix,
                         pair,
                         pair_value,
                         previous_flags,
@@ -7267,8 +7319,17 @@ impl Z80 {
                         {
                             return Err(Z80Error::InvalidSnapshot);
                         }
-                        self.execution = Execution::InstructionBoundary {
-                            opcode: pair.push_opcode(),
+                        self.execution = match prefix {
+                            None => Execution::InstructionBoundary {
+                                opcode: pair.push_opcode(),
+                            },
+                            Some(prefix @ (M1Prefix::IndexIx | M1Prefix::IndexIy)) => {
+                                Execution::PrefixedInstructionBoundary {
+                                    prefix,
+                                    opcode: pair.push_opcode(),
+                                }
+                            }
+                            Some(_) => return Err(Z80Error::InvalidSnapshot),
                         };
                     }
                     MemoryWritePurpose::CallReturnLow {
@@ -7730,7 +7791,7 @@ impl Z80 {
                 .ok_or(Z80Error::RequestIdExhausted)?;
             if state.transaction_id.checked_add(2) != Some(self.next_transaction_id)
                 || write_transaction_id.checked_add(1) != Some(self.next_transaction_id)
-                || state.opcode != state.pair.push_opcode()
+                || !stack_pair_prefix_valid(state.prefix, state.pair, state.opcode, true)
                 || self.registers.pc != state.instruction_address.wrapping_add(1)
                 || self.registers.sp != state.original_sp
                 || read_stack_pair(&self.registers, &self.architectural_state, state.pair)
@@ -7750,6 +7811,7 @@ impl Z80 {
                 purpose: MemoryWritePurpose::PushHigh {
                     instruction_address: state.instruction_address,
                     original_sp: state.original_sp,
+                    prefix: state.prefix,
                     pair: state.pair,
                     pair_value: state.pair_value,
                     previous_flags: state.previous_flags,
@@ -9709,7 +9771,7 @@ impl Z80 {
             }
             Z80ExecutionSnapshot::PushPreWrite(state) => {
                 if state.transaction_id.checked_add(2) != Some(snapshot.next_transaction_id)
-                    || state.opcode != state.pair.push_opcode()
+                    || !stack_pair_prefix_valid(state.prefix, state.pair, state.opcode, true)
                     || snapshot.registers.pc != state.instruction_address.wrapping_add(1)
                     || snapshot.registers.sp != state.original_sp
                     || read_stack_pair(
@@ -9726,6 +9788,7 @@ impl Z80 {
                     transaction_id: state.transaction_id,
                     instruction_address: state.instruction_address,
                     opcode: state.opcode,
+                    prefix: state.prefix,
                     pair: state.pair,
                     original_sp: state.original_sp,
                     pair_value: state.pair_value,
