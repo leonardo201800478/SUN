@@ -1516,7 +1516,7 @@ impl SmsMachine {
                     Ok::<u64, Infallible>(u64::from(candidate.read_data_port()))
                 })
                 .map_err(|error| match error {
-                    CommitError::Transaction(error) => SmsMachineError::VdpReadSampleCommit(error)
+                    CommitError::Transaction(error) => SmsMachineError::VdpReadSampleCommit(error),
                     CommitError::Effect(never) => match never {},
                 })?;
             input.io_sample = Some(sample);
