@@ -1,8 +1,8 @@
 //! Desktop construction boundary for an admitted SMS audio session.
 //!
 //! The GUI never performs DSP or advances CHRONOS. A session owner calls this
-//! factory only after the SMS runtime session has passed its independent
-//! boot/mapper/I/O admission checks.
+//! factory only after the caller has selected an explicit SMS software-profile
+//! boot mode. Unresolved mapper/I/O operations remain fail-closed in the runtime.
 
 pub use sun_sms_audio_host::{
     AnalogStageConfig, OutputConfig, OutputError, OutputInfo, OutputStats, OutputStatus,
