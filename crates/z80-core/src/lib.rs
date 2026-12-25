@@ -618,6 +618,19 @@ pub enum MemoryWritePurpose {
         m1_transaction_id: u64,
         refresh_after_m1: u8,
     },
+    EdNibbleRotate {
+        instruction_address: u16,
+        opcode: u8,
+        original_hl: u16,
+        original_a: u8,
+        previous_flags: u8,
+        sampled_value: u8,
+        result_a: u8,
+        result_memory: u8,
+        flags: u8,
+        second_m1_transaction_id: u64,
+        refresh_after_m1: u8,
+    },
     CbMemory {
         instruction_address: u16,
         subopcode: u8,
@@ -660,6 +673,7 @@ impl MemoryWritePurpose {
             Self::CallReturnHigh { opcode, .. } | Self::CallReturnLow { opcode, .. } => opcode,
             Self::RstReturnHigh { opcode, .. } | Self::RstReturnLow { opcode, .. } => opcode,
             Self::PushHigh { pair, .. } | Self::PushLow { pair, .. } => pair.push_opcode(),
+            Self::EdNibbleRotate { opcode, .. } => opcode,
             Self::CbMemory { subopcode, .. } => subopcode,
         }
     }
@@ -832,6 +846,45 @@ fn ed_load_special_register_target(opcode: u8) -> Option<EdLoadSpecialRegisterTa
         0x4F => Some(EdLoadSpecialRegisterTarget::R),
         0x57 => Some(EdLoadSpecialRegisterTarget::AccumulatorFromI),
         0x5F => Some(EdLoadSpecialRegisterTarget::AccumulatorFromR),
+        _ => None,
+    }
+}
+
+/// Return the RRD/RLD result and flags. Documented flags follow ZiLOG; F3/F5
+/// are retained as an explicit V1 compatibility observation.
+fn ed_nibble_rotate_result(
+    opcode: u8,
+    accumulator: u8,
+    memory: u8,
+    previous_flags: u8,
+) -> Option<(u8, u8, u8)> {
+    let (result_a, result_memory) = match opcode {
+        0x67 => (
+            (accumulator & 0xF0) | (memory & 0x0F),
+            ((accumulator & 0x0F) << 4) | (memory >> 4),
+        ),
+        0x6F => (
+            (accumulator & 0xF0) | (memory >> 4),
+            (memory << 4) | (accumulator & 0x0F),
+        ),
+        _ => return None,
+    };
+    let mut flags = (previous_flags & 0x01) | (result_a & 0xA8);
+    if result_a == 0 {
+        flags |= 0x40;
+    }
+    if result_a.count_ones() % 2 == 0 {
+        flags |= 0x04;
+    }
+    Some((result_a, result_memory, flags))
+}
+
+fn ed_nibble_rotate_phase(remaining_tstates: u8) -> Option<InternalTStatePhase> {
+    match remaining_tstates {
+        4 => Some(InternalTStatePhase::T12),
+        3 => Some(InternalTStatePhase::T13),
+        2 => Some(InternalTStatePhase::T14),
+        1 => Some(InternalTStatePhase::T15),
         _ => None,
     }
 }
@@ -1138,6 +1191,16 @@ pub enum MemoryReadPurpose {
         address: u16,
         low_data_byte: u8,
     },
+    EdNibbleRotate {
+        instruction_address: u16,
+        opcode: u8,
+        original_hl: u16,
+        original_a: u8,
+        previous_flags: u8,
+        previous_wz: Option<u16>,
+        second_m1_transaction_id: u64,
+        refresh_after_m1: u8,
+    },
     IoPortImmediate {
         direction: IoPortDirection,
         high_address: u8,
@@ -1219,6 +1282,23 @@ pub struct EdLoadSpecialRegisterSnapshot {
     pub previous_flags: u8,
     pub refresh_after_m1: u8,
     pub phase: InternalTStatePhase,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EdNibbleRotateSnapshot {
+    pub transaction_id: u64,
+    pub instruction_address: u16,
+    pub opcode: u8,
+    pub original_hl: u16,
+    pub original_a: u8,
+    pub previous_flags: u8,
+    pub previous_wz: Option<u16>,
+    pub sampled_value: u8,
+    pub result_a: u8,
+    pub result_memory: u8,
+    pub result_flags: u8,
+    pub refresh_after_m1: u8,
+    pub remaining_tstates: u8,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1333,6 +1413,7 @@ pub enum Z80ExecutionSnapshot {
     IoWrite(IoWriteSnapshot),
     InternalTState(InternalTStateSnapshot),
     EdLoadSpecialRegister(EdLoadSpecialRegisterSnapshot),
+    EdNibbleRotate(EdNibbleRotateSnapshot),
     RelativeJump(RelativeJumpSnapshot),
     DjnzPreRead(DjnzPreReadSnapshot),
     PushPreWrite(PushPreWriteSnapshot),
@@ -1435,6 +1516,63 @@ struct EdLoadSpecialRegisterState {
     previous_flags: u8,
     refresh_after_m1: u8,
     phase: InternalTStatePhase,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct EdNibbleRotateState {
+    transaction_id: u64,
+    instruction_address: u16,
+    opcode: u8,
+    original_hl: u16,
+    original_a: u8,
+    previous_flags: u8,
+    previous_wz: Option<u16>,
+    sampled_value: u8,
+    result_a: u8,
+    result_memory: u8,
+    result_flags: u8,
+    refresh_after_m1: u8,
+    remaining_tstates: u8,
+}
+
+impl From<EdNibbleRotateState> for EdNibbleRotateSnapshot {
+    fn from(value: EdNibbleRotateState) -> Self {
+        Self {
+            transaction_id: value.transaction_id,
+            instruction_address: value.instruction_address,
+            opcode: value.opcode,
+            original_hl: value.original_hl,
+            original_a: value.original_a,
+            previous_flags: value.previous_flags,
+            previous_wz: value.previous_wz,
+            sampled_value: value.sampled_value,
+            result_a: value.result_a,
+            result_memory: value.result_memory,
+            result_flags: value.result_flags,
+            refresh_after_m1: value.refresh_after_m1,
+            remaining_tstates: value.remaining_tstates,
+        }
+    }
+}
+
+impl From<EdNibbleRotateSnapshot> for EdNibbleRotateState {
+    fn from(value: EdNibbleRotateSnapshot) -> Self {
+        Self {
+            transaction_id: value.transaction_id,
+            instruction_address: value.instruction_address,
+            opcode: value.opcode,
+            original_hl: value.original_hl,
+            original_a: value.original_a,
+            previous_flags: value.previous_flags,
+            previous_wz: value.previous_wz,
+            sampled_value: value.sampled_value,
+            result_a: value.result_a,
+            result_memory: value.result_memory,
+            result_flags: value.result_flags,
+            refresh_after_m1: value.refresh_after_m1,
+            remaining_tstates: value.remaining_tstates,
+        }
+    }
 }
 
 impl From<EdLoadSpecialRegisterState> for EdLoadSpecialRegisterSnapshot {
@@ -1770,6 +1908,7 @@ enum Execution {
     IoWrite(IoWriteState),
     InternalTState(InternalTStateState),
     EdLoadSpecialRegister(EdLoadSpecialRegisterState),
+    EdNibbleRotate(EdNibbleRotateState),
     RelativeJump(RelativeJumpState),
     DjnzPreRead(DjnzPreReadState),
     PushPreWrite(PushPreWriteState),
@@ -1966,6 +2105,11 @@ impl Z80 {
             Execution::EdLoadSpecialRegister(state) => Ok(Z80Action::InternalTState {
                 opcode: state.opcode,
                 phase: state.phase,
+            }),
+            Execution::EdNibbleRotate(state) => Ok(Z80Action::InternalTState {
+                opcode: state.opcode,
+                phase: ed_nibble_rotate_phase(state.remaining_tstates)
+                    .ok_or(Z80Error::InvalidSnapshot)?,
             }),
             Execution::RelativeJump(state) => Ok(Z80Action::InternalTState {
                 opcode: state.opcode,
@@ -2430,6 +2574,26 @@ impl Z80 {
                             address: next_pc,
                             phase: MemoryReadPhase::T1,
                             purpose: MemoryReadPurpose::EdAbsolutePairAddressLow(transfer),
+                        });
+                        return Ok(());
+                    }
+                    if matches!(opcode, 0x67 | 0x6F) {
+                        self.registers.pc = next_pc;
+                        self.registers.r = m1.refresh_after_m1;
+                        self.execution = Execution::MemoryRead(MemoryReadState {
+                            transaction_id: m1.operand_transaction_id,
+                            address: self.registers.hl,
+                            phase: MemoryReadPhase::T1,
+                            purpose: MemoryReadPurpose::EdNibbleRotate {
+                                instruction_address: m1.address.wrapping_sub(1),
+                                opcode,
+                                original_hl: self.registers.hl,
+                                original_a: self.registers.a,
+                                previous_flags: self.architectural_state.f,
+                                previous_wz: self.architectural_state.wz,
+                                second_m1_transaction_id: m1.transaction_id,
+                                refresh_after_m1: m1.refresh_after_m1,
+                            },
                         });
                         return Ok(());
                     }
@@ -3484,6 +3648,50 @@ impl Z80 {
                     return Err(Z80Error::InvalidBusSample);
                 }
                 match read.purpose {
+                    MemoryReadPurpose::EdNibbleRotate {
+                        instruction_address,
+                        opcode,
+                        original_hl,
+                        original_a,
+                        previous_flags,
+                        previous_wz,
+                        second_m1_transaction_id,
+                        refresh_after_m1,
+                    } => {
+                        if !matches!(opcode, 0x67 | 0x6F)
+                            || read.address != original_hl
+                            || self.registers.pc != instruction_address.wrapping_add(2)
+                            || self.registers.hl != original_hl
+                            || self.registers.a != original_a
+                            || self.architectural_state.f != previous_flags
+                            || self.architectural_state.wz != previous_wz
+                            || self.registers.r != refresh_after_m1
+                            || second_m1_transaction_id.checked_add(1) != Some(read.transaction_id)
+                            || second_m1_transaction_id.checked_add(2)
+                                != Some(self.next_transaction_id)
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        let sampled_value = sample.value() as u8;
+                        let (result_a, result_memory, result_flags) =
+                            ed_nibble_rotate_result(opcode, original_a, sampled_value, previous_flags)
+                                .ok_or(Z80Error::InvalidSnapshot)?;
+                        self.execution = Execution::EdNibbleRotate(EdNibbleRotateState {
+                            transaction_id: second_m1_transaction_id,
+                            instruction_address,
+                            opcode,
+                            original_hl,
+                            original_a,
+                            previous_flags,
+                            previous_wz,
+                            sampled_value,
+                            result_a,
+                            result_memory,
+                            result_flags,
+                            refresh_after_m1,
+                            remaining_tstates: 4,
+                        });
+                    }
                     MemoryReadPurpose::CbBitPending { .. }
                     | MemoryReadPurpose::CbMemoryPending { .. } => {
                         return Err(Z80Error::InvalidSnapshot);
@@ -4754,6 +4962,44 @@ impl Z80 {
                     return Err(Z80Error::InvalidMemoryCommit);
                 }
                 match write.purpose {
+                    MemoryWritePurpose::EdNibbleRotate {
+                        instruction_address,
+                        opcode,
+                        original_hl,
+                        original_a,
+                        previous_flags,
+                        sampled_value,
+                        result_a,
+                        result_memory,
+                        flags,
+                        second_m1_transaction_id,
+                        refresh_after_m1,
+                    } => {
+                        let expected = ed_nibble_rotate_result(
+                            opcode,
+                            original_a,
+                            sampled_value,
+                            previous_flags,
+                        );
+                        if expected != Some((result_a, result_memory, flags))
+                            || write.address != original_hl
+                            || write.data != result_memory
+                            || self.registers.pc != instruction_address.wrapping_add(2)
+                            || self.registers.hl != original_hl
+                            || self.registers.a != result_a
+                            || self.architectural_state.f != flags
+                            || self.architectural_state.wz != Some(original_hl.wrapping_add(1))
+                            || self.registers.r != refresh_after_m1
+                            || second_m1_transaction_id.checked_add(2) != Some(write.transaction_id)
+                            || second_m1_transaction_id.checked_add(3) != Some(self.next_transaction_id)
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        self.execution = Execution::PrefixedInstructionBoundary {
+                            prefix: M1Prefix::Ed,
+                            opcode,
+                        };
+                    }
                     MemoryWritePurpose::StoreHlAbsoluteLow { address, high_byte } => {
                         let next_transaction_id = self.next_transaction_id;
                         let following_transaction_id = next_transaction_id
@@ -5224,6 +5470,69 @@ impl Z80 {
     /// Complete one CPU-local internal T-state. No bus token, WAIT sample, or
     /// device transaction is accepted for this obligation.
     pub fn complete_internal_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
+        if let Execution::EdNibbleRotate(mut state) = self.execution {
+            if input != Z80TStateInput::default() {
+                return Err(Z80Error::UnexpectedInput);
+            }
+            let expected = ed_nibble_rotate_result(
+                state.opcode,
+                state.original_a,
+                state.sampled_value,
+                state.previous_flags,
+            );
+            if self.architectural_state.halted
+                || expected != Some((state.result_a, state.result_memory, state.result_flags))
+                || !matches!(state.opcode, 0x67 | 0x6F)
+                || self.registers.pc != state.instruction_address.wrapping_add(2)
+                || self.registers.hl != state.original_hl
+                || self.registers.a != state.original_a
+                || self.architectural_state.f != state.previous_flags
+                || self.architectural_state.wz != state.previous_wz
+                || self.registers.r != state.refresh_after_m1
+                || state.remaining_tstates == 0
+                || state.remaining_tstates > 4
+                || ed_nibble_rotate_phase(state.remaining_tstates).is_none()
+                || state.transaction_id.checked_add(2) != Some(self.next_transaction_id)
+            {
+                return Err(Z80Error::InvalidSnapshot);
+            }
+            if state.remaining_tstates > 1 {
+                state.remaining_tstates -= 1;
+                self.execution = Execution::EdNibbleRotate(state);
+            } else {
+                let write_transaction_id = self.next_transaction_id;
+                let next_transaction_id = write_transaction_id
+                    .checked_add(1)
+                    .ok_or(Z80Error::RequestIdExhausted)?;
+                self.next_transaction_id = next_transaction_id;
+                self.registers.a = state.result_a;
+                self.architectural_state.f = state.result_flags;
+                // OBSERVATION: V1 and its RRD/RLD MEMPTR probes set WZ to HL+1.
+                // ZiLOG documents the instruction but not this internal latch.
+                self.architectural_state.wz = Some(state.original_hl.wrapping_add(1));
+                self.execution = Execution::MemoryWrite(MemoryWriteState {
+                    transaction_id: write_transaction_id,
+                    address: state.original_hl,
+                    data: state.result_memory,
+                    phase: MemoryWritePhase::T1,
+                    purpose: MemoryWritePurpose::EdNibbleRotate {
+                        instruction_address: state.instruction_address,
+                        opcode: state.opcode,
+                        original_hl: state.original_hl,
+                        original_a: state.original_a,
+                        previous_flags: state.previous_flags,
+                        sampled_value: state.sampled_value,
+                        result_a: state.result_a,
+                        result_memory: state.result_memory,
+                        flags: state.result_flags,
+                        second_m1_transaction_id: state.transaction_id,
+                        refresh_after_m1: state.refresh_after_m1,
+                    },
+                });
+            }
+            return Ok(());
+        }
+
         if let Execution::EdLoadSpecialRegister(state) = self.execution {
             if input != Z80TStateInput::default() {
                 return Err(Z80Error::UnexpectedInput);
@@ -5678,6 +5987,9 @@ impl Z80 {
             }
             Execution::EdLoadSpecialRegister(state) => {
                 Z80ExecutionSnapshot::EdLoadSpecialRegister(state.into())
+            }
+            Execution::EdNibbleRotate(state) => {
+                Z80ExecutionSnapshot::EdNibbleRotate(state.into())
             }
             Execution::RelativeJump(state) => Z80ExecutionSnapshot::RelativeJump(state.into()),
             Execution::DjnzPreRead(state) => Z80ExecutionSnapshot::DjnzPreRead(state.into()),
@@ -6135,6 +6447,29 @@ impl Z80 {
                         state.address == snapshot.registers.hl
                             && alu8_indirect_hl_operation(opcode).is_some()
                     }
+                    MemoryReadPurpose::EdNibbleRotate {
+                        instruction_address,
+                        opcode,
+                        original_hl,
+                        original_a,
+                        previous_flags,
+                        previous_wz,
+                        second_m1_transaction_id,
+                        refresh_after_m1,
+                    } => {
+                        state.address == original_hl
+                            && state.phase != MemoryReadPhase::T4
+                            && snapshot.registers.pc == instruction_address.wrapping_add(2)
+                            && snapshot.registers.hl == original_hl
+                            && snapshot.registers.a == original_a
+                            && snapshot.architectural_state.f == previous_flags
+                            && snapshot.architectural_state.wz == previous_wz
+                            && snapshot.registers.r == refresh_after_m1
+                            && matches!(opcode, 0x67 | 0x6F)
+                            && second_m1_transaction_id.checked_add(1) == Some(state.transaction_id)
+                            && second_m1_transaction_id.checked_add(2)
+                                == Some(snapshot.next_transaction_id)
+                    }
                     MemoryReadPurpose::IncDecIndirectHl { .. } => {
                         state.address == snapshot.registers.hl && state.phase != MemoryReadPhase::T4
                     }
@@ -6360,6 +6695,7 @@ impl Z80 {
                         address.wrapping_add(1)
                     }
                     MemoryWritePurpose::IncDecIndirectHl { .. } => snapshot.registers.hl,
+                    MemoryWritePurpose::EdNibbleRotate { original_hl, .. } => original_hl,
                     MemoryWritePurpose::CbMemory { original_hl, .. } => original_hl,
                     MemoryWritePurpose::CallReturnHigh { original_sp, .. }
                     | MemoryWritePurpose::RstReturnHigh { original_sp, .. }
@@ -6447,6 +6783,32 @@ impl Z80 {
                             && transfer.second_m1_transaction_id.checked_add(4)
                                 == Some(state.transaction_id)
                             && transfer.second_m1_transaction_id.checked_add(5)
+                                == Some(snapshot.next_transaction_id)
+                    }
+                    MemoryWritePurpose::EdNibbleRotate {
+                        instruction_address,
+                        opcode,
+                        original_hl,
+                        original_a,
+                        previous_flags,
+                        sampled_value,
+                        result_a,
+                        result_memory,
+                        flags,
+                        second_m1_transaction_id,
+                        refresh_after_m1,
+                    } => {
+                        ed_nibble_rotate_result(opcode, original_a, sampled_value, previous_flags)
+                            == Some((result_a, result_memory, flags))
+                            && state.data == result_memory
+                            && snapshot.registers.pc == instruction_address.wrapping_add(2)
+                            && snapshot.registers.hl == original_hl
+                            && snapshot.registers.a == result_a
+                            && snapshot.architectural_state.f == flags
+                            && snapshot.architectural_state.wz == Some(original_hl.wrapping_add(1))
+                            && snapshot.registers.r == refresh_after_m1
+                            && second_m1_transaction_id.checked_add(2) == Some(state.transaction_id)
+                            && second_m1_transaction_id.checked_add(3)
                                 == Some(snapshot.next_transaction_id)
                     }
                     MemoryWritePurpose::CbMemory {
@@ -7045,6 +7407,30 @@ impl Z80 {
                     refresh_after_m1: state.refresh_after_m1,
                 })
             }
+            Z80ExecutionSnapshot::EdNibbleRotate(state) => {
+                let expected = ed_nibble_rotate_result(
+                    state.opcode,
+                    state.original_a,
+                    state.sampled_value,
+                    state.previous_flags,
+                );
+                if snapshot.architectural_state.halted
+                    || expected != Some((state.result_a, state.result_memory, state.result_flags))
+                    || !matches!(state.opcode, 0x67 | 0x6F)
+                    || state.instruction_address.wrapping_add(2) != snapshot.registers.pc
+                    || snapshot.registers.hl != state.original_hl
+                    || snapshot.registers.a != state.original_a
+                    || snapshot.architectural_state.f != state.previous_flags
+                    || snapshot.architectural_state.wz != state.previous_wz
+                    || snapshot.registers.r != state.refresh_after_m1
+                    || !(1..=4).contains(&state.remaining_tstates)
+                    || ed_nibble_rotate_phase(state.remaining_tstates).is_none()
+                    || state.transaction_id.checked_add(2) != Some(snapshot.next_transaction_id)
+                {
+                    return Err(Z80Error::InvalidSnapshot);
+                }
+                Execution::EdNibbleRotate(state.into())
+            }
             Z80ExecutionSnapshot::EdLoadSpecialRegister(state) => {
                 let original_target_value = match state.target {
                     EdLoadSpecialRegisterTarget::I
@@ -7169,6 +7555,7 @@ impl Z80 {
                 || ed_in_register(opcode).is_some()
                 || ed_absolute_pair_transfer(opcode).is_some()
                 || ed_load_special_register_target(opcode).is_some()
+                || matches!(opcode, 0x67 | 0x6F)
                 || (opcode & 0xC7 == 0x45
                     && snapshot.architectural_state.iff1 == snapshot.architectural_state.iff2)
                 || ed_interrupt_mode(opcode)
