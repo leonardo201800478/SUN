@@ -3179,7 +3179,11 @@ impl Z80 {
                         refresh_after_m1,
                         phase: M1Phase::T1,
                         opcode: None,
-                        prefix: if opcode == 0xDD { M1Prefix::IndexIx } else { M1Prefix::IndexIy },
+                        prefix: if opcode == 0xDD {
+                            M1Prefix::IndexIx
+                        } else {
+                            M1Prefix::IndexIy
+                        },
                         purpose: M1Purpose::OpcodeFetch,
                     });
                     return Ok(());
@@ -3197,7 +3201,8 @@ impl Z80 {
                         self.registers.r = m1.refresh_after_m1;
                         let refresh_after_m1 =
                             (self.registers.r & 0x80) | (self.registers.r.wrapping_add(1) & 0x7F);
-                        let refresh_address = u16::from_be_bytes([self.registers.i, refresh_after_m1]);
+                        let refresh_address =
+                            u16::from_be_bytes([self.registers.i, refresh_after_m1]);
                         let prefix = match opcode {
                             0xDD => M1Prefix::IndexIx,
                             0xFD => M1Prefix::IndexIy,
@@ -3216,11 +3221,19 @@ impl Z80 {
                         });
                         return Ok(());
                     }
-                    if opcode == 0xCB || classify_index_opcode(opcode) == IndexOpcodeClass::IndexedCb {
+                    if opcode == 0xCB
+                        || classify_index_opcode(opcode) == IndexOpcodeClass::IndexedCb
+                    {
                         self.registers.pc = next_pc;
                         self.registers.r = m1.refresh_after_m1;
-                        self.execution = Execution::Fault { opcode, address: m1.address };
-                        return Err(Z80Error::UnsupportedOpcode { opcode, address: m1.address });
+                        self.execution = Execution::Fault {
+                            opcode,
+                            address: m1.address,
+                        };
+                        return Err(Z80Error::UnsupportedOpcode {
+                            opcode,
+                            address: m1.address,
+                        });
                     }
                     if classify_index_opcode(opcode) == IndexOpcodeClass::UsesIndex {
                         self.registers.pc = next_pc;
