@@ -10469,8 +10469,8 @@ fn run_ed_block_io(
     architectural_state.wz = previous_wz;
     architectural_state.q = previous_q;
     architectural_state.q_previous = Some(0xA5);
-    let mut cpu = Z80::new_with_architectural_state(registers, architectural_state);
-    let second_m1_id = complete_ed_pair_prefix(&mut cpu, opcode_byte, restore_each_tstate);
+    let mut cpu = Z80::new_with_identity_and_architectural_state(registers, architectural_state, 1, 1);
+    let second_m1_id = complete_ed_block_io_prefix(&mut cpu, opcode_byte, restore_each_tstate);
 
     assert_eq!(
         cpu.next_action().unwrap(),
