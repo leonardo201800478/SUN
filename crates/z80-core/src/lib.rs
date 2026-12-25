@@ -3460,6 +3460,51 @@ impl Z80 {
                         });
                         return Ok(());
                     }
+                    if let Some(_) = ed_block_io_direction(opcode) {
+                        let instruction_address = m1.address.wrapping_sub(1);
+                        let original_hl = self.registers.hl;
+                        let original_bc = self.registers.bc;
+                        let original_a = self.registers.a;
+                        let previous_flags = self.architectural_state.f;
+                        let previous_q = self.architectural_state.q;
+                        let previous_wz = self.architectural_state.wz;
+                        let input = ed_block_io_is_input(opcode);
+                        let next_b = ((original_bc >> 8) as u8).wrapping_sub(1);
+                        let port_address = if input {
+                            original_bc
+                        } else {
+                            (u16::from(next_b) << 8) | (original_bc & 0x00FF)
+                        };
+                        let second_bus_transaction_id = self.next_transaction_id;
+                        let next_transaction_id = second_bus_transaction_id
+                            .checked_add(1)
+                            .ok_or(Z80Error::RequestIdExhausted)?;
+                        self.next_transaction_id = next_transaction_id;
+                        let context = EdBlockIoContext {
+                            instruction_address,
+                            opcode,
+                            original_hl,
+                            original_bc,
+                            original_a,
+                            previous_flags,
+                            previous_q,
+                            previous_wz,
+                            second_m1_transaction_id: m1.transaction_id,
+                            refresh_after_m1: m1.refresh_after_m1,
+                            port_address,
+                        };
+                        self.architectural_state.q_previous = previous_q;
+                        self.architectural_state.q = Some(0);
+                        self.registers.pc = next_pc;
+                        self.registers.r = m1.refresh_after_m1;
+                        self.execution = Execution::EdBlockIoInitialInternal(
+                            EdBlockIoInitialInternalState {
+                                transaction_id: m1.transaction_id,
+                                context,
+                            },
+                        );
+                        return Ok(());
+                    }
                     if matches!(opcode, 0xA1 | 0xA9 | 0xB1 | 0xB9) {
                         let instruction_address = m1.address.wrapping_sub(1);
                         let original_hl = self.registers.hl;
@@ -6592,6 +6637,63 @@ impl Z80 {
     /// Complete one CPU-local internal T-state. No bus token, WAIT sample, or
     /// device transaction is accepted for this obligation.
     pub fn complete_internal_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
+        if let Execution::EdBlockIoInitialInternal(state) = self.execution {
+            if input != Z80TStateInput::default() {
+                return Err(Z80Error::UnexpectedInput);
+            }
+            if !ed_block_io_initial_state_valid(
+                state.into(),
+                self.registers,
+                self.architectural_state,
+                self.next_transaction_id,
+            ) {
+                return Err(Z80Error::InvalidSnapshot);
+            }
+            let context = state.context;
+            self.registers.b = ((context.original_bc >> 8) as u8).wrapping_sub(1);
+            if ed_block_io_is_input(context.opcode) {
+                self.execution = Execution::IoRead(IoReadState {
+                    transaction_id: context.second_m1_transaction_id + 1,
+                    port_address: context.port_address,
+                    phase: IoCyclePhase::T1,
+                    source: IoReadSource::EdBlockIoInput(context),
+                    previous_flags: context.previous_flags,
+                });
+            } else {
+                self.execution = Execution::MemoryRead(MemoryReadState {
+                    transaction_id: context.second_m1_transaction_id + 1,
+                    address: context.original_hl,
+                    phase: MemoryReadPhase::T1,
+                    purpose: MemoryReadPurpose::EdBlockIoOutput(context),
+                });
+            }
+            return Ok(());
+        }
+
+        if let Execution::EdBlockIoRepeatInternal(mut state) = self.execution {
+            if input != Z80TStateInput::default() {
+                return Err(Z80Error::UnexpectedInput);
+            }
+            if !ed_block_io_repeat_state_valid(
+                state.into(),
+                self.registers,
+                self.architectural_state,
+                self.next_transaction_id,
+            ) {
+                return Err(Z80Error::InvalidSnapshot);
+            }
+            if state.remaining_tstates > 1 {
+                state.remaining_tstates -= 1;
+                self.execution = Execution::EdBlockIoRepeatInternal(state);
+            } else {
+                self.execution = Execution::PrefixedInstructionBoundary {
+                    prefix: M1Prefix::Ed,
+                    opcode: state.context.opcode,
+                };
+            }
+            return Ok(());
+        }
+
         if let Execution::EdBlockCompareInternal(mut state) = self.execution {
             if input != Z80TStateInput::default() {
                 return Err(Z80Error::UnexpectedInput);
