@@ -6503,7 +6503,7 @@ fn daa_completes_on_one_m1_and_preserves_unrelated_cpu_state() {
     );
     assert_eq!(cpu.architectural_state().wz, None);
     assert_eq!(cpu.architectural_state().q, None);
-    assert_eq!(cpu.architectural_state().q_previous, None);
+    assert_eq!(cpu.architectural_state().q_previous, Some(0x44));
     let boundary = cpu.snapshot();
     assert_eq!(Z80::restore(boundary).unwrap().snapshot(), boundary);
 }
@@ -7669,6 +7669,11 @@ fn consecutive_ei_instructions_restart_the_one_instruction_inhibit() {
 fn run_ed_in_c(opcode_byte: u8, input: u8, initial_flags: u8, extend_wait: bool) -> (Z80, u32) {
     let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
     architectural_state.f = initial_flags;
+    if opcode_byte == 0x70 {
+        architectural_state.q = Some(0x44);
+        architectural_state.q_previous = Some(0x22);
+        architectural_state.wz = Some(0x1234);
+    }
     let mut cpu = Z80::new_with_identity_and_architectural_state(
         Z80Registers {
             pc: 0x4200,
