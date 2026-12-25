@@ -1715,21 +1715,21 @@ impl SmsRuntime {
             .frame_assembler
             .as_mut()
             .ok_or(SmsRuntimeSoftwareFrameCaptureError::SoftwareRasterNotEnabled)?;
-        let start_cursor = self
-            .machine
-            .vdp_raster_cursor()
-            .ok_or(SmsRuntimeSoftwareFrameCaptureError::Raster(
-                VdpRasterDispatchError::NotConfigured,
-            ))?;
-        let target_frame = start_cursor.next_position().0;
-
-        loop {
-            let cursor = self
-                .machine
+        let start_cursor =
+            self.machine
                 .vdp_raster_cursor()
                 .ok_or(SmsRuntimeSoftwareFrameCaptureError::Raster(
                     VdpRasterDispatchError::NotConfigured,
                 ))?;
+        let target_frame = start_cursor.next_position().0;
+
+        loop {
+            let cursor =
+                self.machine
+                    .vdp_raster_cursor()
+                    .ok_or(SmsRuntimeSoftwareFrameCaptureError::Raster(
+                        VdpRasterDispatchError::NotConfigured,
+                    ))?;
             let (frame_index, scanline_index) = cursor.next_position();
             if frame_index != target_frame {
                 break;
