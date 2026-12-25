@@ -454,6 +454,10 @@ pub enum InternalTStatePhase {
     T12,
     /// Fifth CPU-local T-state in the thirteen-T taken DJNZ sequence.
     T13,
+    /// Third internal T-state in the eighteen-T RRD/RLD sequence.
+    T14,
+    /// Fourth internal T-state in the eighteen-T RRD/RLD sequence.
+    T15,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -7777,7 +7781,7 @@ fn next_internal_tstate_phase(phase: InternalTStatePhase) -> Option<InternalTSta
         InternalTStatePhase::T10 => Some(InternalTStatePhase::T11),
         InternalTStatePhase::T11 => Some(InternalTStatePhase::T12),
         InternalTStatePhase::T12 => Some(InternalTStatePhase::T13),
-        InternalTStatePhase::T13 => None,
+        InternalTStatePhase::T13 | InternalTStatePhase::T14 | InternalTStatePhase::T15 => None,
     }
 }
 
