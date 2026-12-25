@@ -8466,7 +8466,7 @@ fn ed_load_special_register_family_covers_all_accumulator_values_and_flags() {
             let initial_i = accumulator ^ 0x5A;
             let initial_r = refresh_values[usize::from(accumulator) % refresh_values.len()];
             let flags = accumulator ^ 0xA5;
-            let (cpu, elapsed_tstates) = run_ed_load_special_register(
+            let (_cpu, elapsed_tstates) = run_ed_load_special_register(
                 opcode_byte,
                 accumulator,
                 initial_i,
