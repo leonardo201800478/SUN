@@ -1,7 +1,7 @@
 # Z80 opcode matrix — Z80-01
 
-**Baseline:** `main` at `9a1beb5ac8c22d7855e6855775d11d2805966f79` (PR #2091 merged).  
-**Scope:** 7 opcode spaces × 256 encodings = 1,792 rows, plus explicit prefix-chain cases.  
+**Baseline:** `main` at `9a1beb5ac8c22d7855e6855775d11d2805966f79` (PR #2091 merged).
+**Scope:** 7 opcode spaces × 256 encodings = 1,792 rows, plus explicit prefix-chain cases.
 **Purpose:** executable traceability inventory for Z80-02 through Z80-09. This is not evidence of physical silicon behavior.
 
 ## Files
