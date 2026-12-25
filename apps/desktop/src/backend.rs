@@ -1,3 +1,32 @@
+use std::{
+    path::PathBuf,
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        mpsc::{self, Receiver, SyncSender, Sender, TryRecvError, TrySendError},
+    },
+    thread::{self, JoinHandle},
+    time::{Duration, Instant},
+};
+
+use crate::audio_output::{
+    OutputConfig, PcmSinkStats, SmsAudioCounters, SmsAudioSession, SmsAudioSessionFrameOutcome,
+    WasapiPcmSink, create_sms1_software_audio_session,
+};
+use crate::input::ControllerSnapshot;
+use sun_sms_runtime::{SmsRuntime, SmsRuntimeFrame, SmsRuntimeMedia, SMS1_NTSC_JAPAN};
+use sun_sms_vdp::SpriteLimitMode;
+
+static NEXT_SESSION_OWNER: AtomicU64 = AtomicU64::new(10_000);
+
+pub const DESKTOP_AUDIO_TAPS: usize = 32;
+pub const DESKTOP_AUDIO_PHASES: usize = 64;
+
+pub type DesktopAudioSession = SmsAudioSession<
+    WasapiPcmSink,
+    DESKTOP_AUDIO_TAPS,
+    DESKTOP_AUDIO_PHASES,
+>;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BackendCapabilities {
     pub sms_session: bool,
@@ -28,5 +57,283 @@ impl BackendCapabilities {
 impl Default for BackendCapabilities {
     fn default() -> Self {
         Self::unavailable()
+    }
+}
+
+/// One completed frame and the audio/host telemetry observed at its boundary.
+pub struct DesktopFramePacket {
+    pub frame: SmsRuntimeFrame,
+    pub audio: SmsAudioCounters,
+    pub sink: PcmSinkStats,
+    pub emulation_time: Duration,
+    pub produced_frames: u64,
+    pub dropped_frames: u64,
+}
+
+enum WorkerCommand {
+    Pause,
+    Resume,
+    Reset,
+    Stop,
+    SetVolume(f32),
+    SetMuted(bool),
+}
+
+/// Owns the worker's command and non-blocking frame/status receivers.
+pub struct SmsDesktopWorker {
+    commands: Sender<WorkerCommand>,
+    frames: Receiver<DesktopFramePacket>,
+    statuses: Receiver<String>,
+    _join: Option<JoinHandle<()>>,
+}
+
+impl SmsDesktopWorker {
+    /// Start one SMS1 software-modeled compatibility session on a worker thread.
+    pub fn start(
+        media: SmsRuntimeMedia,
+        sprite_limit_mode: SpriteLimitMode,
+    ) -> Result<Self, String> {
+        let media_path = media.source().to_path_buf();
+        let (command_tx, command_rx) = mpsc::channel();
+        let (frame_tx, frame_rx) = mpsc::sync_channel(1);
+        let (status_tx, status_rx) = mpsc::channel();
+        let join = thread::Builder::new()
+            .name("sun-sms-runtime".to_owned())
+            .spawn(move || {
+                run_sms_worker(
+                    media,
+                    media_path,
+                    sprite_limit_mode,
+                    command_rx,
+                    frame_tx,
+                    status_tx,
+                );
+            })
+            .map_err(|error| format!("Não foi possível iniciar o worker SMS: {error}"))?;
+        Ok(Self {
+            commands: command_tx,
+            frames: frame_rx,
+            statuses: status_rx,
+            _join: Some(join),
+        })
+    }
+
+    pub fn pause(&self) {
+        let _ = self.commands.send(WorkerCommand::Pause);
+    }
+
+    pub fn resume(&self) {
+        let _ = self.commands.send(WorkerCommand::Resume);
+    }
+
+    pub fn reset(&self) {
+        let _ = self.commands.send(WorkerCommand::Reset);
+    }
+
+    pub fn set_master_volume(&self, volume: f32) {
+        let _ = self.commands.send(WorkerCommand::SetVolume(volume));
+    }
+
+    pub fn set_muted(&self, muted: bool) {
+        let _ = self.commands.send(WorkerCommand::SetMuted(muted));
+    }
+
+    /// Request shutdown without joining or waiting on the GUI/event-loop thread.
+    pub fn stop(&self) {
+        let _ = self.commands.send(WorkerCommand::Stop);
+    }
+
+    pub fn try_recv_frame(&self) -> Result<DesktopFramePacket, TryRecvError> {
+        self.frames.try_recv()
+    }
+
+    pub fn try_recv_status(&self) -> Result<String, TryRecvError> {
+        self.statuses.try_recv()
+    }
+}
+
+impl Drop for SmsDesktopWorker {
+    fn drop(&mut self) {
+        let _ = self.commands.send(WorkerCommand::Stop);
+    }
+}
+
+fn create_session(
+    media: SmsRuntimeMedia,
+    sprite_limit_mode: SpriteLimitMode,
+) -> Result<DesktopAudioSession, String> {
+    let owner = NEXT_SESSION_OWNER.fetch_add(1, Ordering::Relaxed);
+    if owner == 0 {
+        return Err("Identidade de sessão SMS esgotada.".to_owned());
+    }
+    let mut runtime = SmsRuntime::from_media_for_profile(media, SMS1_NTSC_JAPAN, owner)
+        .map_err(|error| format!("Composição do runtime SMS1 recusada: {error}"))?;
+    runtime.set_sprite_limit_mode(sprite_limit_mode);
+    create_sms1_software_audio_session(runtime, OutputConfig::default())
+}
+
+fn run_sms_worker(
+    media: SmsRuntimeMedia,
+    media_path: PathBuf,
+    sprite_limit_mode: SpriteLimitMode,
+    commands: Receiver<WorkerCommand>,
+    frames: SyncSender<DesktopFramePacket>,
+    statuses: Sender<String>,
+) {
+    let mut session = match create_session(media, sprite_limit_mode) {
+        Ok(session) => session,
+        Err(error) => {
+            let _ = statuses.send(error);
+            return;
+        }
+    };
+    let _ = statuses.send(
+        "SMS1 NTSC · software-modeled · identidade física UNKNOWN · PSG/WASAPI conectado"
+            .to_owned(),
+    );
+
+    let mut paused = false;
+    let mut produced_frames = 0_u64;
+    let mut dropped_frames = 0_u64;
+    loop {
+        if paused {
+            match commands.recv() {
+                Ok(WorkerCommand::Pause) => {}
+                Ok(WorkerCommand::Resume) => paused = false,
+                Ok(WorkerCommand::Reset) => {
+                    match reset_session(&mut session, &media_path, sprite_limit_mode) {
+                        Ok(()) => {
+                            paused = false;
+                            produced_frames = 0;
+                            dropped_frames = 0;
+                            let _ = statuses.send("Sessão SMS1 reiniciada.".to_owned());
+                        }
+                        Err(error) => {
+                            let _ = statuses.send(error);
+                        }
+                    }
+                }
+                Ok(WorkerCommand::SetVolume(volume)) => {
+                    let _ = session.set_master_volume(volume);
+                }
+                Ok(WorkerCommand::SetMuted(muted)) => session.set_muted(muted),
+                Ok(WorkerCommand::Stop) | Err(_) => {
+                    let _ = session.stop();
+                    break;
+                }
+            }
+            continue;
+        }
+
+        match commands.try_recv() {
+            Ok(WorkerCommand::Pause) => {
+                paused = true;
+                let _ = statuses.send("Sessão pausada; CHRONOS preservado.".to_owned());
+                continue;
+            }
+            Ok(WorkerCommand::Resume) => continue,
+            Ok(WorkerCommand::Reset) => {
+                match reset_session(&mut session, &media_path, sprite_limit_mode) {
+                    Ok(()) => {
+                        produced_frames = 0;
+                        dropped_frames = 0;
+                        let _ = statuses.send("Sessão SMS1 reiniciada.".to_owned());
+                    }
+                    Err(error) => {
+                        paused = true;
+                        let _ = statuses.send(error);
+                    }
+                }
+                continue;
+            }
+            Ok(WorkerCommand::SetVolume(volume)) => {
+                let _ = session.set_master_volume(volume);
+                continue;
+            }
+            Ok(WorkerCommand::SetMuted(muted)) => {
+                session.set_muted(muted);
+                continue;
+            }
+            Ok(WorkerCommand::Stop) | Err(TryRecvError::Disconnected) => {
+                let _ = session.stop();
+                break;
+            }
+            Err(TryRecvError::Empty) => {}
+        }
+
+        let frame_started = Instant::now();
+        match session.run_software_modeled_frame_with_audio(0, |_| None) {
+            Ok(SmsAudioSessionFrameOutcome::FrameComplete { frame, audio, sink }) => {
+                produced_frames = produced_frames.saturating_add(1);
+                let packet = DesktopFramePacket {
+                    frame,
+                    audio,
+                    sink,
+                    emulation_time: frame_started.elapsed(),
+                    produced_frames,
+                    dropped_frames,
+                };
+                match frames.try_send(packet) {
+                    Ok(()) => {}
+                    Err(TrySendError::Full(_dropped)) => {
+                        dropped_frames = dropped_frames.saturating_add(1);
+                    }
+                    Err(TrySendError::Disconnected(_)) => {
+                        let _ = session.stop();
+                        break;
+                    }
+                }
+            }
+            Ok(SmsAudioSessionFrameOutcome::StoppedBeforeBoundary {
+                frame_index,
+                scanline_index,
+                collected_scanlines,
+                buffered_psg_samples,
+                ..
+            }) => {
+                paused = true;
+                let _ = statuses.send(format!(
+                    "BLOCKED/STOPPED: frame {frame_index}, linha {scanline_index},                      {collected_scanlines}/192 linhas; {buffered_psg_samples} samples PSG retidos.                      Aguardando resolução/retomada."
+                ));
+            }
+            Err(error) => {
+                paused = true;
+                let _ = statuses.send(format!("Erro na sessão SMS1: {error}"));
+            }
+        }
+    }
+}
+
+fn reset_session(
+    session: &mut DesktopAudioSession,
+    media_path: &std::path::Path,
+    sprite_limit_mode: SpriteLimitMode,
+) -> Result<(), String> {
+    let _ = session.stop();
+    let media = SmsRuntimeMedia::read_file(media_path)
+        .map_err(|error| format!("Reset não conseguiu recarregar a mídia: {error}"))?;
+    *session = create_session(media, sprite_limit_mode)?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{BackendCapabilities, NEXT_SESSION_OWNER};
+
+    #[test]
+    fn backend_starts_fail_closed_until_a_runtime_is_connected() {
+        let capabilities = BackendCapabilities::unavailable();
+        assert!(!capabilities.sms_session);
+        assert!(!capabilities.frame_output);
+        assert!(!capabilities.audio_output);
+        assert!(!capabilities.controller_input);
+        assert!(capabilities.status().contains("não conectado"));
+    }
+
+    #[test]
+    fn session_owner_identity_is_monotonic() {
+        let first = NEXT_SESSION_OWNER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let second = NEXT_SESSION_OWNER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        assert!(second > first);
     }
 }
