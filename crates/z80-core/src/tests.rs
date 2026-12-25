@@ -1,9 +1,10 @@
 use super::{
-    InternalTStatePhase, IoCyclePhase, M1Phase, M1Prefix, M1Purpose, M1Snapshot, MemoryReadPhase,
-    MemoryWritePhase, MemoryWritePurpose, MemoryWriteSnapshot, RelativeJumpSnapshot,
-    RstPreWriteSnapshot, Z80, Z80_SNAPSHOT_VERSION, Z80Action, Z80AlternateRegisters,
-    Z80ArchitecturalState, Z80Error, Z80ExecutionSnapshot, Z80InterruptLines, Z80InterruptMode,
-    Z80Register8, Z80RegisterPair, Z80Registers, Z80TStateInput, register_transfer_fields,
+    InternalTStatePhase, IoCyclePhase, M1Phase, M1Pins, M1Prefix, M1Purpose, M1Snapshot,
+    MemoryReadPhase, MemoryWritePhase, MemoryWritePurpose, MemoryWriteSnapshot,
+    RelativeJumpSnapshot, RstPreWriteSnapshot, Z80, Z80_SNAPSHOT_VERSION, Z80Action,
+    Z80AlternateRegisters, Z80ArchitecturalState, Z80Error, Z80ExecutionSnapshot, Z80HaltExit,
+    Z80InterruptLines, Z80InterruptMode, Z80Register8, Z80RegisterPair, Z80Registers,
+    Z80TStateInput, register_transfer_fields,
 };
 use std::cell::Cell;
 use sun_bus_core::{
@@ -1543,6 +1544,7 @@ fn transaction_id_exhaustion_is_rejected_before_instruction_starts() {
         owner: 0,
         generation: 0,
         next_transaction_id: u64::MAX - 1,
+        halt_exit_pending: None,
         execution: Z80ExecutionSnapshot::Ready,
     };
     let mut cpu = Z80::restore(snapshot).unwrap();
@@ -2124,18 +2126,18 @@ fn unsupported_opcode_faults_explicitly_after_m1() {
     cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
     cpu.complete_m1_tstate(wait(id, 0, WaitBoundary::T2Falling, false))
         .unwrap();
-    cpu.complete_m1_tstate(opcode(id, 0x76)).unwrap();
+    cpu.complete_m1_tstate(opcode(id, 0xE3)).unwrap();
     assert_eq!(
         cpu.complete_m1_tstate(Z80TStateInput::default()),
         Err(Z80Error::UnsupportedOpcode {
-            opcode: 0x76,
+            opcode: 0xE3,
             address: 0
         })
     );
     assert_eq!(
         cpu.next_action(),
         Err(Z80Error::UnsupportedOpcode {
-            opcode: 0x76,
+            opcode: 0xE3,
             address: 0
         })
     );
@@ -6452,7 +6454,7 @@ fn daa_completes_on_one_m1_and_preserves_unrelated_cpu_state() {
         iff1: true,
         iff2: true,
         interrupt_lines: Z80InterruptLines {
-            int_level: true,
+            int_level: false,
             nmi_level: false,
             nmi_edge_pending: false,
         },
@@ -6490,7 +6492,7 @@ fn daa_completes_on_one_m1_and_preserves_unrelated_cpu_state() {
     assert_eq!(
         cpu.architectural_state().interrupt_lines,
         Z80InterruptLines {
-            int_level: true,
+            int_level: false,
             nmi_level: false,
             nmi_edge_pending: false,
         }
@@ -6500,6 +6502,377 @@ fn daa_completes_on_one_m1_and_preserves_unrelated_cpu_state() {
     assert_eq!(cpu.architectural_state().q_previous, None);
     let boundary = cpu.snapshot();
     assert_eq!(Z80::restore(boundary).unwrap().snapshot(), boundary);
+}
+
+#[test]
+fn halt_repeats_m1_at_next_pc_ignores_data_and_preserves_snapshot() {
+    let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+    architectural_state.f = 0xD7;
+    let mut cpu = Z80::new_with_architectural_state(
+        Z80Registers {
+            pc: 0xFFFF,
+            r: 0xFF,
+            ..Z80Registers::default()
+        },
+        architectural_state,
+    );
+
+    let halt_id = cpu.begin_instruction().unwrap();
+    for input in [
+        Z80TStateInput::default(),
+        wait(halt_id, 0, WaitBoundary::T2Falling, false),
+        opcode(halt_id, 0x76),
+        Z80TStateInput::default(),
+    ] {
+        cpu.complete_m1_tstate(input).unwrap();
+    }
+    assert_eq!(
+        cpu.next_action(),
+        Ok(Z80Action::InstructionBoundary { opcode: 0x76 })
+    );
+    assert_eq!(cpu.registers().pc, 0x0000);
+    assert_eq!(cpu.registers().r, 0x80);
+    assert_eq!(cpu.architectural_state().f, 0xD7);
+    assert!(cpu.architectural_state().halted);
+    assert_eq!(cpu.snapshot().halt_exit_pending, None);
+    assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0x76));
+
+    let halt_fetch_id = cpu.begin_instruction().unwrap();
+    let halt_fetch = cpu.snapshot();
+    assert!(matches!(
+        halt_fetch.execution,
+        Z80ExecutionSnapshot::M1(M1Snapshot {
+            address: 0x0000,
+            purpose: M1Purpose::HaltFetch,
+            prefix: M1Prefix::Base,
+            ..
+        })
+    ));
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    cpu.complete_m1_tstate(wait(halt_fetch_id, 0, WaitBoundary::T2Falling, false))
+        .unwrap();
+    let mid_halt = cpu.snapshot();
+    assert!(matches!(
+        mid_halt.execution,
+        Z80ExecutionSnapshot::M1(M1Snapshot {
+            phase: M1Phase::T3,
+            purpose: M1Purpose::HaltFetch,
+            address: 0x0000,
+            ..
+        })
+    ));
+    cpu = Z80::restore(mid_halt).unwrap();
+    assert!(matches!(
+        cpu.next_action(),
+        Ok(Z80Action::M1(M1Pins {
+            phase: M1Phase::T3,
+            address: 0x0000,
+            opcode_sample: true,
+            ..
+        }))
+    ));
+
+    // A DD prefix byte on the bus is ignored while HALT forces an internal NOP.
+    cpu.complete_m1_tstate(opcode(halt_fetch_id, 0xDD)).unwrap();
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    assert_eq!(
+        cpu.next_action(),
+        Ok(Z80Action::InstructionBoundary { opcode: 0x00 })
+    );
+    assert_eq!(cpu.registers().pc, 0x0000);
+    assert_eq!(cpu.registers().r, 0x81);
+    assert_eq!(cpu.architectural_state().f, 0xD7);
+    assert!(cpu.architectural_state().halted);
+    assert_eq!(cpu.snapshot().halt_exit_pending, None);
+    assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0x00));
+
+    let next_hold_id = cpu.begin_instruction().unwrap();
+    assert!(matches!(
+        cpu.next_action(),
+        Ok(Z80Action::M1(M1Pins {
+            transaction_id,
+            phase: M1Phase::T1,
+            address: 0x0000,
+            ..
+        })) if transaction_id == next_hold_id
+    ));
+}
+
+#[test]
+fn nmi_edge_after_halt_t4_waits_for_next_halt_m1_t4() {
+    let mut state = Z80ArchitecturalState::synthetic_zeroed();
+    state.iff1 = true;
+    state.iff2 = false;
+    let mut cpu = Z80::new_with_architectural_state(
+        Z80Registers {
+            pc: 0x4000,
+            ..Z80Registers::default()
+        },
+        state,
+    );
+
+    execute_m1_instruction_at_current_pc(&mut cpu, 0x76);
+    assert!(cpu.architectural_state().halted);
+    assert_eq!(cpu.registers().pc, 0x4001);
+    assert_eq!(cpu.snapshot().halt_exit_pending, None);
+
+    // An edge after the HALT instruction's T4 is not accepted retroactively.
+    cpu.set_interrupt_lines(false, true);
+    let hold_id = cpu.begin_instruction().unwrap();
+    assert!(matches!(
+        cpu.snapshot().execution,
+        Z80ExecutionSnapshot::M1(M1Snapshot {
+            purpose: M1Purpose::HaltFetch,
+            address: 0x4001,
+            ..
+        })
+    ));
+    for input in [
+        Z80TStateInput::default(),
+        wait(hold_id, 0, WaitBoundary::T2Falling, false),
+        opcode(hold_id, 0xED),
+        Z80TStateInput::default(),
+    ] {
+        cpu.complete_m1_tstate(input).unwrap();
+    }
+    assert_eq!(cpu.snapshot().halt_exit_pending, Some(Z80HaltExit::Nmi));
+    assert!(!cpu.architectural_state().interrupt_lines.nmi_edge_pending);
+    assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0x00));
+
+    // Deassertion after T4 does not cancel the latched NMI.
+    cpu.set_interrupt_lines(false, false);
+    let nmi_id = cpu.begin_instruction().unwrap();
+    assert!(!cpu.architectural_state().halted);
+    assert!(!cpu.architectural_state().iff1);
+    assert!(cpu.architectural_state().iff2);
+    assert_eq!(cpu.snapshot().halt_exit_pending, None);
+    assert!(matches!(
+        cpu.snapshot().execution,
+        Z80ExecutionSnapshot::M1(M1Snapshot {
+            purpose: M1Purpose::NmiAcknowledge,
+            address: 0x4001,
+            ..
+        })
+    ));
+    assert!(matches!(
+        cpu.next_action(),
+        Ok(Z80Action::M1(M1Pins { transaction_id, address: 0x4001, .. }))
+            if transaction_id == nmi_id
+    ));
+}
+
+#[test]
+fn nmi_acceptance_copies_iff1_into_iff2_before_clearing_iff1() {
+    let mut state = Z80ArchitecturalState::synthetic_zeroed();
+    state.iff1 = true;
+    state.iff2 = false;
+    let mut cpu = Z80::new_with_architectural_state(Z80Registers::default(), state);
+
+    cpu.set_interrupt_lines(false, true);
+    let nmi_id = cpu.begin_instruction().unwrap();
+
+    assert!(!cpu.architectural_state().iff1);
+    assert!(cpu.architectural_state().iff2);
+    assert!(!cpu.architectural_state().interrupt_lines.nmi_edge_pending);
+    assert_eq!(cpu.snapshot().halt_exit_pending, None);
+    assert!(matches!(
+        cpu.snapshot().execution,
+        Z80ExecutionSnapshot::M1(M1Snapshot {
+            purpose: M1Purpose::NmiAcknowledge,
+            address: 0,
+            ..
+        })
+    ));
+    assert!(matches!(
+        cpu.next_action(),
+        Ok(Z80Action::M1(M1Pins { transaction_id, .. })) if transaction_id == nmi_id
+    ));
+}
+
+#[test]
+fn halt_int_is_sampled_and_latched_at_t4_even_if_the_line_deasserts() {
+    let mut state = Z80ArchitecturalState::synthetic_zeroed();
+    state.iff1 = true;
+    state.iff2 = true;
+    let mut cpu = Z80::new_with_architectural_state(
+        Z80Registers {
+            pc: 0x2000,
+            ..Z80Registers::default()
+        },
+        state,
+    );
+    let halt_id = cpu.begin_instruction().unwrap();
+    for input in [
+        Z80TStateInput::default(),
+        wait(halt_id, 0, WaitBoundary::T2Falling, false),
+        opcode(halt_id, 0x76),
+    ] {
+        cpu.complete_m1_tstate(input).unwrap();
+    }
+    cpu.set_interrupt_lines(true, false);
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+    assert_eq!(cpu.snapshot().halt_exit_pending, Some(Z80HaltExit::Int));
+    assert!(cpu.architectural_state().halted);
+    assert_eq!(
+        cpu.next_action(),
+        Ok(Z80Action::InstructionBoundary { opcode: 0x76 })
+    );
+    let pending = cpu.snapshot();
+    assert_eq!(Z80::restore(pending).unwrap().snapshot(), pending);
+    assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0x76));
+
+    cpu.set_interrupt_lines(false, false);
+    let after_deassert = cpu.snapshot();
+    assert_eq!(after_deassert.halt_exit_pending, Some(Z80HaltExit::Int));
+    assert_eq!(
+        Z80::restore(after_deassert).unwrap().snapshot(),
+        after_deassert
+    );
+    assert_eq!(
+        cpu.begin_instruction(),
+        Err(Z80Error::MaskableInterruptAcknowledgeUnresolved)
+    );
+    assert_eq!(cpu.snapshot(), after_deassert);
+
+    let mut invalid_not_halted = after_deassert;
+    invalid_not_halted.architectural_state.halted = false;
+    assert_eq!(
+        Z80::restore(invalid_not_halted),
+        Err(Z80Error::InvalidSnapshot)
+    );
+    let mut invalid_in_flight = after_deassert;
+    invalid_in_flight.execution = Z80ExecutionSnapshot::Fault {
+        opcode: 0x00,
+        address: 0,
+    };
+    assert_eq!(
+        Z80::restore(invalid_in_flight),
+        Err(Z80Error::InvalidSnapshot)
+    );
+}
+
+#[test]
+fn ei_halt_samples_enabled_int_at_the_halt_instruction_t4() {
+    let mut state = Z80ArchitecturalState::synthetic_zeroed();
+    state.iff1 = true;
+    state.iff2 = true;
+    state.ei_delay = true;
+    state.interrupt_lines.int_level = true;
+    let mut cpu = Z80::new_with_architectural_state(Z80Registers::default(), state);
+
+    let halt_id = cpu.begin_instruction().unwrap();
+    for input in [
+        Z80TStateInput::default(),
+        wait(halt_id, 0, WaitBoundary::T2Falling, false),
+        opcode(halt_id, 0x76),
+        Z80TStateInput::default(),
+    ] {
+        cpu.complete_m1_tstate(input).unwrap();
+    }
+    assert!(cpu.architectural_state().halted);
+    assert!(!cpu.architectural_state().ei_delay);
+    assert_eq!(cpu.snapshot().halt_exit_pending, Some(Z80HaltExit::Int));
+    assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0x76));
+    let before = cpu.snapshot();
+    assert_eq!(
+        cpu.begin_instruction(),
+        Err(Z80Error::MaskableInterruptAcknowledgeUnresolved)
+    );
+    assert_eq!(cpu.snapshot(), before);
+}
+
+#[test]
+fn nmi_has_priority_over_int_at_halt_t4_even_when_iff1_is_disabled() {
+    let mut state = Z80ArchitecturalState::synthetic_zeroed();
+    state.iff1 = false;
+    state.iff2 = true;
+    let mut cpu = Z80::new_with_architectural_state(Z80Registers::default(), state);
+    let halt_id = cpu.begin_instruction().unwrap();
+    for input in [
+        Z80TStateInput::default(),
+        wait(halt_id, 0, WaitBoundary::T2Falling, false),
+        opcode(halt_id, 0x76),
+    ] {
+        cpu.complete_m1_tstate(input).unwrap();
+    }
+    cpu.set_interrupt_lines(true, true);
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    assert_eq!(cpu.snapshot().halt_exit_pending, Some(Z80HaltExit::Nmi));
+    assert!(cpu.architectural_state().interrupt_lines.int_level);
+    assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0x76));
+
+    let nmi_id = cpu.begin_instruction().unwrap();
+    assert!(!cpu.architectural_state().halted);
+    assert!(!cpu.architectural_state().iff1);
+    assert!(!cpu.architectural_state().iff2);
+    assert!(matches!(
+        cpu.next_action(),
+        Ok(Z80Action::M1(M1Pins { transaction_id, .. })) if transaction_id == nmi_id
+    ));
+}
+
+#[test]
+fn masked_int_is_latched_only_at_a_later_halt_t4_after_iff1_is_enabled() {
+    let mut state = Z80ArchitecturalState::synthetic_zeroed();
+    state.halted = true;
+    state.interrupt_lines.int_level = true;
+    let mut cpu = Z80::new_with_architectural_state(
+        Z80Registers {
+            pc: 0x3000,
+            ..Z80Registers::default()
+        },
+        state,
+    );
+
+    let first_hold = cpu.begin_instruction().unwrap();
+    for input in [
+        Z80TStateInput::default(),
+        wait(first_hold, 0, WaitBoundary::T2Falling, false),
+        opcode(first_hold, 0x00),
+        Z80TStateInput::default(),
+    ] {
+        cpu.complete_m1_tstate(input).unwrap();
+    }
+    assert_eq!(cpu.snapshot().halt_exit_pending, None);
+    assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0x00));
+
+    // The test injects an architectural IFF1 change between T4 edges.
+    cpu.architectural_state.iff1 = true;
+    let second_hold = cpu.begin_instruction().unwrap();
+    for input in [
+        Z80TStateInput::default(),
+        wait(second_hold, 0, WaitBoundary::T2Falling, false),
+        opcode(second_hold, 0x00),
+        Z80TStateInput::default(),
+    ] {
+        cpu.complete_m1_tstate(input).unwrap();
+    }
+    assert_eq!(cpu.snapshot().halt_exit_pending, Some(Z80HaltExit::Int));
+}
+
+#[test]
+fn enabled_maskable_int_outside_halt_fails_closed_without_mutating_cpu() {
+    let mut state = Z80ArchitecturalState::synthetic_zeroed();
+    state.iff1 = true;
+    state.iff2 = true;
+    state.interrupt_lines.int_level = true;
+    let mut cpu = Z80::new_with_architectural_state(Z80Registers::default(), state);
+    let before = cpu.snapshot();
+    assert_eq!(
+        cpu.begin_instruction(),
+        Err(Z80Error::MaskableInterruptAcknowledgeUnresolved)
+    );
+    assert_eq!(cpu.snapshot(), before);
+
+    let mut delayed = Z80ArchitecturalState::synthetic_zeroed();
+    delayed.iff1 = true;
+    delayed.iff2 = true;
+    delayed.ei_delay = true;
+    delayed.interrupt_lines.int_level = true;
+    let mut cpu = Z80::new_with_architectural_state(Z80Registers::default(), delayed);
+    assert!(cpu.begin_instruction().is_ok());
+    assert!(matches!(cpu.next_action(), Ok(Z80Action::M1(_))));
 }
 
 #[test]

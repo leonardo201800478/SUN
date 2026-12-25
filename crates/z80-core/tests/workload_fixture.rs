@@ -706,9 +706,9 @@ enum ProbeOutcome {
 }
 
 fn probe_base_opcode(opcode: u8) -> ProbeOutcome {
-    // RAM com padrão que evita saltos para longe e HALT eterno:
-    // operandos 0x00 fazem JR/CALL irem para perto; HALT (0x76) é
-    // UnsupportedOpcode explícito neste core (ver teste interno).
+    // RAM com padrão que evita saltos para longe; operandos 0x00 fazem
+    // JR/CALL irem para perto. HALT conclui a instrução e os ciclos seguintes
+    // são exercitados pelos testes de refresh/HALT do núcleo.
     let mut bus = FixtureBus::default();
     let program = vec![opcode, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
     // ED como segundo byte já vem no programa quando opcode==0xED.
@@ -796,11 +796,9 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
         }
     }
 
-    // Prefixos DD/FD são opcodes base cuja "instrução" nunca conclui neste
-    // core (sem caminho de continuação): devem aparecer como Unsupported/Other,
-    // nunca como Implemented. O CB abre um segundo M1 (fatia CB-1) e é
-    // classificado pelo segundo byte abaixo; como byte base isolado ele não
-    // conclui fronteira por si só.
+    // Prefixos DD/FD e ED ainda não possuem continuação completa; CB abre
+    // um segundo M1 e é classificado pelo segundo byte abaixo. HALT (0x76)
+    // conclui sua fronteira e passa a emitir ciclos M1 de refresh/NOP.
     for prefix in [0xDD, 0xFD] {
         assert!(
             !implemented.contains(&prefix),
@@ -830,10 +828,9 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
         cb_other.is_empty(),
         "CB other deve ser vazio: {cb_other:02X?}"
     );
-    // HALT (0x76) também não conclui fronteira neste core (UnsupportedOpcode).
     assert!(
-        !implemented.contains(&0x76),
-        "HALT não deve concluir fronteira"
+        implemented.contains(&0x76),
+        "HALT deve concluir sua fronteira de entrada"
     );
 
     // ED implementados: ADC/SBC HL,rr, NEG, RETN/RETI, IM 0/1/2 e OUT (C),r.
@@ -899,7 +896,7 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
     // Salvaguardas de regressão do subconjunto (matriz completa no doc).
     for opcode in [
         0x00, 0x31, 0x3E, 0xD3, 0x21, 0x06, 0x77, 0x23, 0x27, 0x10, 0xCD, 0x32, 0x3C, 0xC9, 0x3A,
-        0xC3,
+        0xC3, 0x76,
         // RET cc / CALL cc (fatia 2026-12-22): com F=0 da sonda, NZ/NC/PO/P são tomados
         // e Z/C/PE/M não-tomados; ambos os caminhos concluem fronteira.
         0xC0, 0xC8, 0xD0, 0xD8, 0xE0, 0xE8, 0xF0, 0xF8, 0xC4, 0xCC, 0xD4, 0xDC, 0xE4, 0xEC, 0xF4,
@@ -910,7 +907,7 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
             "opcode {opcode:#04x} do workload deve ser Implemented"
         );
     }
-    for opcode in [0x76, 0xDD, 0xE3, 0xED, 0xFD] {
+    for opcode in [0xDD, 0xE3, 0xED, 0xFD] {
         assert!(
             unsupported.contains(&opcode) || other.contains(&opcode),
             "opcode {opcode:#04x} deve ser explicitamente não implementado"
@@ -924,8 +921,8 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
             "opcode {opcode:#04x} deve ser Implemented"
         );
     }
-    assert_eq!(implemented.len(), 251);
-    assert_eq!(unsupported, vec![0x76, 0xDD, 0xE3, 0xED, 0xFD]);
+    assert_eq!(implemented.len(), 252);
+    assert_eq!(unsupported, vec![0xDD, 0xE3, 0xED, 0xFD]);
     assert!(other.is_empty(), "base other deve ser vazio: {other:02X?}");
 
     // Fatia EX AF,AF' / CPL / SCF / CCF (0x08/0x2F/0x37/0x3F): M1 único,
