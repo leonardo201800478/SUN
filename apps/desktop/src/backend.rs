@@ -149,6 +149,10 @@ impl SmsDesktopWorker {
         let _ = self.commands.send(WorkerCommand::Stop);
     }
 
+    pub fn is_finished(&self) -> bool {
+        self._join.as_ref().is_none_or(JoinHandle::is_finished)
+    }
+
     pub fn try_recv_frame(&self) -> Result<DesktopFramePacket, TryRecvError> {
         self.frames.try_recv()
     }
