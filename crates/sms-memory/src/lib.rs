@@ -976,8 +976,8 @@ impl SmsMemory {
 mod tests {
     use super::{
         BIOS_POWER_ON_CONTROL, BiosMappingKind, BiosRom, BusRead, Cartridge, CartridgeError,
-        FirmwareMappingError, MapperKind, MemoryControl, SMS_BIOS_WINDOW_BYTES, SYSTEM_RAM_BYTES,
-        SegaMapperRevision, SmsMemory,
+        FirmwareMappingError, MapperKind, MemoryControl, ROM_BANK_BYTES, SMS_BIOS_WINDOW_BYTES,
+        SYSTEM_RAM_BYTES, SegaMapperRevision, SegaMapperWriteError, SmsMemory,
     };
 
     fn enabled_memory(cartridge: Cartridge) -> SmsMemory {
