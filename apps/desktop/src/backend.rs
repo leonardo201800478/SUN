@@ -9,8 +9,8 @@ use std::{
 };
 
 use crate::audio_output::{
-    OutputConfig, PcmSinkStats, SmsAudioCounters, SmsAudioSession, SmsAudioSessionFrameOutcome,
-    WasapiPcmSink, create_sms1_software_audio_session,
+    OutputConfig, PcmSinkStats, SmsAudioCounters, SmsAudioSession, SmsAudioSessionFrameError,
+    SmsAudioSessionFrameOutcome, WasapiPcmSink, create_sms1_software_audio_session,
 };
 use sun_sms_runtime::{
     SMS1_NTSC_JAPAN, SMS1_NTSC_TICKS_PER_TSTATE, SmsRuntime, SmsRuntimeBootMode, SmsRuntimeFrame,
@@ -337,11 +337,20 @@ fn run_sms_worker(
                     "BLOCKED/STOPPED: frame {frame_index}, linha {scanline_index},                      {collected_scanlines}/192 linhas; {buffered_psg_samples} samples PSG retidos.                      Aguardando resolução/retomada."
                 ));
             }
-            Err(error) => {
+            Err(SmsAudioSessionFrameError::Runtime(error)) => {
                 paused = true;
                 let staged_samples = session.staged_frame_psg_samples();
                 let _ = statuses.send(format!(
-                    "Erro na sessão SMS1: {error}. Estado parcial preservado;                      {staged_samples} samples PSG retidos, sem DSP/PCM ou frame publicados."
+                    "Erro de runtime no frame SMS1: {error}. Estado parcial preservado;                      {staged_samples} samples PSG staged, sem DSP/PCM ou frame publicados."
+                ));
+            }
+            Err(SmsAudioSessionFrameError::Audio(error)) => {
+                paused = true;
+                let counters = session.counters();
+                let _ = statuses.send(format!(
+                    "Erro de áudio após frame completo: {error}. Frame retido;                      PCM já entregue {} e pendente {}. Reset/retry disponível.",
+                    counters.pcm_frames_delivered,
+                    session.pending_capture_samples(),
                 ));
             }
         }
