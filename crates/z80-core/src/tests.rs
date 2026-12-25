@@ -8550,7 +8550,7 @@ fn complete_ed_pair_memory_write(
     .unwrap();
     maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
 
-    for wait_index in 1..=wait_tstates {
+    for wait_index in 1..=u32::from(wait_tstates) {
         let Z80Action::MemoryWrite(tw) = cpu.next_action().unwrap() else {
             panic!("expected ED pair memory-write WAIT");
         };
@@ -8563,7 +8563,7 @@ fn complete_ed_pair_memory_write(
             address,
             data,
             wait_index,
-            wait_index < wait_tstates,
+            wait_index < u32::from(wait_tstates),
         ))
         .unwrap();
         maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
@@ -10931,7 +10931,7 @@ fn complete_ed_block_io_read_cycle(
     .unwrap();
     maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
 
-    for wait_index in 1..=wait_tstates {
+    for wait_index in 1..=u32::from(wait_tstates) {
         let Z80Action::IoRead(tw) = cpu.next_action().unwrap() else {
             panic!("expected ED block I/O port-read external wait state");
         };
@@ -10940,7 +10940,7 @@ fn complete_ed_block_io_read_cycle(
             transaction_id,
             port_address,
             u32::from(wait_index) + 1,
-            wait_index < wait_tstates,
+            wait_index < u32::from(wait_tstates),
         ))
         .unwrap();
         maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
@@ -11008,7 +11008,7 @@ fn complete_ed_block_io_write_cycle(
     .unwrap();
     maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
 
-    for wait_index in 1..=wait_tstates {
+    for wait_index in 1..=u32::from(wait_tstates) {
         let Z80Action::IoWrite(tw) = cpu.next_action().unwrap() else {
             panic!("expected ED block I/O port-write external wait state");
         };
@@ -11018,7 +11018,7 @@ fn complete_ed_block_io_write_cycle(
             port_address,
             value,
             u32::from(wait_index) + 1,
-            wait_index < wait_tstates,
+            wait_index < u32::from(wait_tstates),
         ))
         .unwrap();
         maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
