@@ -341,7 +341,10 @@ fn run_sms_worker(
             }
             Err(error) => {
                 paused = true;
-                let _ = statuses.send(format!("Erro na sessão SMS1: {error}"));
+                let staged_samples = session.staged_frame_psg_samples();
+                let _ = statuses.send(format!(
+                    "Erro na sessão SMS1: {error}. Estado parcial preservado;                      {staged_samples} samples PSG retidos, sem DSP/PCM ou frame publicados."
+                ));
             }
         }
         // Host pacing only: this sleep never advances or feeds time into CHRONOS.
