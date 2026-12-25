@@ -1,10 +1,12 @@
-> **Checkpoint operacional confirmado — 25/12/2026:** `main` = `69f19f7d512eac39feed47886d39026ab0e3b13c4`. PR #2111, #2112 e #2113 estão MERGED; CI pós-merge de #2113 (#16738) = SUCCESS no SHA exato.
+> **Checkpoint operacional confirmado — 25/12/2026:** `main` = `0e7e8bd2d57d9dcc9de9ca6060096b143dd6b8f9`. PRs Z80 #2113 (RRD/RLD), #2114 (Q/previous-Q), #2115 (LDI/LDD/LDIR/LDDR), #2116 (CPI/CPD/CPIR/CPDR) e #2117 (INI/IND/INIR/INDR/OUTI/OUTD/OTIR/OTDR) estão MERGED. CI pós-merge de #2117 = SUCCESS no SHA exato.
 >
-> **Port Z80 V1 → V2 autorizado:** ZiLOG é a autoridade arquitetural; V1 é oráculo comportamental. Não importar/copiar arquitetura V1 nem promover OBSERVATION/UNKNOWN a FACT.
+> **Z80 V1 → V2:** port comportamental autorizado. ZiLOG é autoridade para arquitetura, instruções documentadas, flags e timing; V1 é oráculo comportamental delimitado. Não importar/copiar arquitetura V1 nem promover OBSERVATION/UNKNOWN a FACT.
 >
-> **PR #2114 — correção Q/previous-Q de RRD/RLD:** draft aberto, HEAD `570cce49b72f3af6737f38252c3bcb7ba37cb022`. SUN V2 CI #16739 e R4 bus adversarial probes #521 = SUCCESS nesse SHA. Snapshot CPU-local v28. Evidência e estado em [OPERATIONAL_STATE_20261225.md](OPERATIONAL_STATE_20261225.md).
+> **Baseline atual:** snapshot CPU-local schema v31. A matriz `docs/z80/Z80_OPCODE_MATRIX_20261225.tsv` registra BASE 252, CB 256 e ED 76 implementados; ED 70 (`IN (C)`) e ED 71 (`OUT (C),0`) estão missing. DD/FD/DDCB/FDCB ainda não implementados. Consulte [OPERATIONAL_STATE_20261225.md](OPERATIONAL_STATE_20261225.md) e [Z80 opcode matrix](docs/z80/Z80_OPCODE_MATRIX_20261225.md).
 >
-> **Próxima fatia após #2114:** LDI/LDD (ED A0/A8), sem misturar LDIR/LDDR ou as famílias compare/I/O. E7 permanece OPEN; E8/ZEXDOC/ZEXALL permanecem BLOCKED até E7 fechar.
+> **Próxima fatia candidata:** ED 70/71 em lote único, com análise explícita de comportamento não documentado, contrato I/O, WAIT, snapshots e CHRONOS. F-021 (Block I/O) e F-022 (Block transfer/compare) permanecem famílias distintas. E7 permanece OPEN; E8/ZEXDOC/ZEXALL permanecem BLOCKED até E7 fechar.
+>
+> **Limites globais:** CHRONOS é autoridade temporal única; execução serial; GUI não emula nem controla ciclos. G0 PASS; G1 DEFERRED; G2 PARTIAL/OPEN; G3 IN PROGRESS; G4–G7 NOT RUN. Mapper, production I/O, IRQ, raster clock autônomo, PCM, boot completo e gameplay continuam não validados. Preservar `BlockUnresolved` e UNKNOWNs; ROM/BIOS nunca versionadas.
 >
 > ---
 >
