@@ -8181,7 +8181,7 @@ impl Z80 {
                 || ed_in_register(opcode).is_some()
                 || ed_absolute_pair_transfer(opcode).is_some()
                 || ed_load_special_register_target(opcode).is_some()
-                || matches!(opcode, 0x67 | 0x6F)
+                || matches!(opcode, 0x67 | 0x6F | 0xA0 | 0xA8 | 0xB0 | 0xB8)
                 || (opcode & 0xC7 == 0x45
                     && snapshot.architectural_state.iff1 == snapshot.architectural_state.iff2)
                 || ed_interrupt_mode(opcode)
