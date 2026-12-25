@@ -289,7 +289,7 @@ jobs:
       - name: Clippy SUN V2 workspace on Windows x64
         run: cargo clippy --manifest-path Cargo.toml --workspace --all-targets --locked --target x86_64-pc-windows-msvc -- -D warnings
       - name: Test SUN V2 workspace unit and integration targets on Windows x64
-        run: cargo test --manifest-path Cargo.toml --workspace --locked --target x86_64-pc-windows-msvc
+        run: cargo test --manifest-path Cargo.toml --workspace --all-targets --locked --target x86_64-pc-windows-msvc
   windows-release-build:
     name: Windows Rust release build — SUN V2 only
     needs: [changes]
