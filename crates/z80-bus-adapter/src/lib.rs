@@ -408,7 +408,6 @@ impl Z80BusAdapter {
                 BusOperation::OpcodeFetch
                     | BusOperation::MemoryRead
                     | BusOperation::IoRead
-                    | BusOperation::InterruptAcknowledge
             )
         ) {
             return Err(AdapterError::WrongOperation);
