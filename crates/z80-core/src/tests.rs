@@ -13846,7 +13846,7 @@ fn nmi_edge_has_priority_over_int_at_the_same_instruction_boundary() {
     ));
     assert!(matches!(
         cpu.next_action(),
-        Ok(Z80Action::M1(pins)) if pins.address == 0 && pins.phase == M1Phase::T1
+        Ok(Z80Action::M1(pins)) if pins.address == 1 && pins.phase == M1Phase::T1
     ));
     assert!(!cpu.architectural_state().iff1);
     assert!(cpu.architectural_state().interrupt_lines.int_level);
@@ -13892,4 +13892,38 @@ fn int_is_accepted_at_halt_refresh_boundary_and_exits_halt() {
     assert!(cpu.architectural_state().int_accept_pending);
     assert!(!cpu.architectural_state().iff1);
     assert!(!cpu.architectural_state().iff2);
+}
+
+#[test]
+fn ei_delay_expires_after_a_prefixed_instruction_before_int_acceptance() {
+    let mut cpu = Z80::new(Z80Registers::default());
+    cpu.set_interrupt_lines(true, false);
+    execute_single_m1_register_instruction(&mut cpu, 0xFB);
+    assert!(cpu.architectural_state().ei_delay);
+
+    let first = cpu.begin_instruction().unwrap();
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    cpu.complete_m1_tstate(wait(first, 0, WaitBoundary::T2Falling, false))
+        .unwrap();
+    cpu.complete_m1_tstate(opcode(first, 0xED)).unwrap();
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+    let Z80Action::M1(second_pins) = cpu.next_action().unwrap() else {
+        panic!("ED instruction must request its second M1");
+    };
+    let second = second_pins.transaction_id;
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    cpu.complete_m1_tstate(wait(second, 0, WaitBoundary::T2Falling, false))
+        .unwrap();
+    cpu.complete_m1_tstate(opcode(second, 0x46)).unwrap();
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InstructionBoundary { opcode: 0x46 }
+    );
+    assert!(cpu.architectural_state().ei_delay);
+    cpu.acknowledge_instruction_boundary().unwrap();
+    assert!(!cpu.architectural_state().ei_delay);
+    assert!(cpu.architectural_state().int_accept_pending);
 }
