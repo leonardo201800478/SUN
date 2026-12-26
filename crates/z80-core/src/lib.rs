@@ -884,6 +884,7 @@ impl MemoryWritePurpose {
             Self::EdNibbleRotate { opcode, .. } | Self::EdBlockTransfer { opcode, .. } => opcode,
             Self::EdBlockIoInput { context, .. } => context.opcode,
             Self::CbMemory { subopcode, .. } => subopcode,
+            Self::IndexedStore { context, .. } => context.opcode,
         }
     }
 }
@@ -5249,7 +5250,7 @@ impl Z80 {
                         self.registers.write_register8(destination,sample.value() as u8);
                         self.execution=Execution::PrefixedInstructionBoundary{prefix:context.prefix,opcode:context.opcode};
                     }
-                    
+
                     MemoryReadPurpose::EdBlockIoOutput(context) => {
                         let expected_bc =
                             (u16::from(((context.original_bc >> 8) as u8).wrapping_sub(1)) << 8)
@@ -6993,7 +6994,7 @@ impl Z80 {
                         if !indexed_memory_context_valid(context,self.registers,self.architectural_state)||immediate!=(context.opcode==0x36)||!source_valid||write.address!=context.effective_address||write.data!=value||write.transaction_id!=expected_tx||write.transaction_id.checked_add(1)!=Some(self.next_transaction_id)||self.registers.pc!=expected_pc||self.registers.r!=context.refresh_after_m1||self.architectural_state.f!=context.previous_flags||self.architectural_state.wz!=Some(context.effective_address){return Err(Z80Error::InvalidSnapshot);}
                         self.execution=Execution::PrefixedInstructionBoundary{prefix:context.prefix,opcode:context.opcode};
                     }
-                    
+
                     MemoryWritePurpose::EdBlockIoInput { context, value } => {
                         let Some(result) = ed_block_io_result(context, value) else {
                             return Err(Z80Error::InvalidSnapshot);

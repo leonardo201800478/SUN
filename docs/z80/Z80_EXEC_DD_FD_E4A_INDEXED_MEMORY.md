@@ -1,7 +1,7 @@
 # Z80-05 — DD/FD E4A indexed-memory load/store
 
-**Status on this branch:** IMPLEMENTED; workflow validation PENDING; merge PENDING.  
-**Snapshot schema:** v37.  
+**Status on this branch:** IMPLEMENTED; workflow validation PENDING; merge PENDING.
+**Snapshot schema:** v37.
 **Scope:** E4A only; E4B, E4C and DDCB/FDCB remain outside this change.
 
 ## Encodings
