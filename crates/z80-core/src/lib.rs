@@ -3670,8 +3670,30 @@ impl Z80 {
                         return Ok(());
                     }
                     if opcode == 0xCB
-                        || classify_index_opcode(opcode) == IndexOpcodeClass::IndexedCb
+                        && classify_index_opcode(opcode) == IndexOpcodeClass::IndexedCb
                     {
+                        let context = IndexedMemoryContext {
+                            opcode: 0xCB,
+                            prefix: m1.prefix,
+                            pc_after_opcode: next_pc,
+                            index_base: index_value,
+                            effective_address: 0,
+                            previous_flags: self.architectural_state.f,
+                            refresh_after_m1: m1.refresh_after_m1,
+                            m1_transaction_id: m1.transaction_id,
+                            displacement_transaction_id: m1.operand_transaction_id,
+                        };
+                        self.registers.pc = next_pc;
+                        self.registers.r = m1.refresh_after_m1;
+                        self.execution = Execution::MemoryRead(MemoryReadState {
+                            transaction_id: m1.operand_transaction_id,
+                            address: next_pc,
+                            phase: MemoryReadPhase::T1,
+                            purpose: MemoryReadPurpose::IndexedCbDisplacement(context),
+                        });
+                        return Ok(());
+                    }
+                    if classify_index_opcode(opcode) == IndexOpcodeClass::IndexedCb {
                         self.registers.pc = next_pc;
                         self.registers.r = m1.refresh_after_m1;
                         self.execution = Execution::Fault {
