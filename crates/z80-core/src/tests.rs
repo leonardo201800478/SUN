@@ -15308,3 +15308,33 @@ fn instruction_fetch_shifts_q_into_previous_and_clears_q() {
     };
     assert_eq!(cpu.architectural_state, expected);
 }
+
+
+#[test]
+fn cb_flag_writers_update_q_and_res_set_leave_q_clear() {
+    let mut registers = Z80Registers::default();
+    registers.b = 0x80;
+    let state = Z80ArchitecturalState {
+        q: Some(0x44),
+        q_previous: Some(0x55),
+        ..Z80ArchitecturalState::synthetic_zeroed()
+    };
+    let mut cpu = Z80::new_with_architectural_state(registers, state);
+
+    execute_cb_register_instruction(&mut cpu, 0x00); // RLC B
+    assert_eq!(cpu.registers().b, 0x01);
+    assert_eq!(cpu.architectural_state().q_previous, Some(0x44));
+    assert_eq!(
+        cpu.architectural_state().q,
+        Some(cpu.architectural_state().f)
+    );
+
+    cpu.acknowledge_instruction_boundary().unwrap();
+    execute_cb_register_instruction(&mut cpu, 0x80); // RES 0,B
+    assert_eq!(cpu.registers().b, 0x00);
+    assert_eq!(
+        cpu.architectural_state().q_previous,
+        Some(cpu.architectural_state().q.unwrap_or_default())
+    );
+    assert_eq!(cpu.architectural_state().q, Some(0));
+}
