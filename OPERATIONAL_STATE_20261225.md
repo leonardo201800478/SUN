@@ -17,17 +17,21 @@
 - Timing nominal ZiLOG: 19T/5 M-cycles, sequência 4,4,3,5,3; signed displacement, wrap de 16 bits, WAIT, exceções H/L e snapshot/restore retomável.
 - Snapshot CPU-local v37 integrado.
 
-## Lote DD/FD E4B — candidato atual
+## Lote DD/FD E4B — PR #2128
 
-- Branch: `feat/z80-indexed-alu-e4b-20261226`, baseada no SHA `359fae3a3bc2b27450939dba970ef3dc47b40d66`.
-- Escopo: ADD/ADC/SUB/SBC/AND/XOR/OR/CP A,(IX/IY+d), 8 opcodes × DD/FD = 16 encodings.
+- PR: #2128, `feat(z80): implement DD/FD E4B indexed ALU operations`; branch `feat/z80-indexed-alu-e4b-20261226`.
+- Base: `359fae3a3bc2b27450939dba970ef3dc47b40d66`; HEAD validado: `1b27d80067479dfd63b8a85d287e0cdc29b16bf6`.
+- Escopo: ADD/ADC/SUB/SBC/AND/XOR/OR/CP com `(IX/IY+d)`, 8 opcodes × DD/FD = 16 encodings.
 - Execução reutiliza `Alu8Operation`, `alu8_indirect_hl_operation()` e `apply_accumulator()`; ADC/SBC preservam carry-in; CP não altera A.
 - Sequência nominal: 19T/5 M-cycles (4,4,3,5,3); prefixos adicionais acrescentam 4T.
 - Contexto E4A reutilizado; propósito `IndexedAlu` captura A e mantém WAIT/snapshot/replay; operação comita somente após a amostra de leitura efetiva.
-- Snapshot candidato v38.
+- Snapshot CPU-local candidato v38.
 - CP X/Y: V1 derivar X/Y do operando é OBSERVATION histórica; V2 mantém política ALU existente e classificação UNKNOWN. Nenhuma alteração ao contrato compartilhado.
-- Testes adicionados: `dd_fd_indexed_alu_e4b_covers_all_16_encodings_waits_wrap_and_replay` e `dd_fd_indexed_alu_e4b_repeated_and_alternating_prefixes_select_last_index`.
-- Estados: IMPLEMENTED; VALIDATED=PENDING workflow; MERGED=PENDING. Workload matrix status PENDING até validação do SHA exato.
+- Testes: `dd_fd_indexed_alu_e4b_covers_all_16_encodings_waits_wrap_and_replay` e `dd_fd_indexed_alu_e4b_repeated_and_alternating_prefixes_select_last_index`.
+- Workflow #51877739488 no HEAD exato: Z80 package PASS (173 testes de biblioteca + 3 testes de inventário + 8 testes de integração adicionais); workspace fmt PASS, Clippy PASS e workspace tests PASS; CHRONOS A08-5 PASS; R3 exact-SHA source package PASS; documentation patch hygiene PASS.
+- R4 bus adversarial probes #51877739511 no mesmo HEAD: PASS.
+- Release build: não é pré-requisito para este lote intermediário e não é contado como PASS.
+- Estados: IMPLEMENTED; VALIDATED=PASS; MERGED=PENDING. As 16 linhas E4B da matriz têm workload status PASS com base no HEAD validado.
 
 ## Próximo lote
 
