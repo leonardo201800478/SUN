@@ -562,3 +562,13 @@ Functional PR #2138 HEAD `069cd00e99cd9d7b76d9abe98da2d8aed3e17a0a` passed the a
 All eight IM0-specific tests passed on this SHA: injected NOP; injected `LD A,n` operand continuation; injected `RST 08h`; injected waited `JP nn`; injected CB and ED; injected DD and FD; repeated DD→FD precedence. The JP low operand is held through two WAIT T-states and snapshot/restore is exercised at every memory-read T-state. RST verifies the original return PC stack bytes and device-selected vector.
 
 **Status:** IMPLEMENTED + VALIDATED for the tested subset / 07E closure PENDING / MERGED NO. Remaining: exhaustive suspended-phase snapshot/restore and WAIT boundary matrix; mixed/repeated prefix edge combinations not yet covered; explicit negative integration proving unauthorized/unknown devices cannot activate IM0; final audit of INTACK→prefix/operand transaction identity and refresh invariants. SMS1 remains IM1-only.
+
+### 07E SMS1 authorization boundary regression — pending exact-HEAD validation (26/12/2026)
+
+Functional candidate: `7fcc1ec58ab14b12e882e534395365711e7705ef` on PR #2138.
+
+Added an SMS machine integration regression for the compatibility profile `SMS1_NTSC_JAPAN`: after an external INT is accepted while the CPU is configured for IM0, the machine must return `BlockUnresolved(InterruptAcknowledgeAuthorizationMissing)` at INTACK T1, before CHRONOS grants a T-state. The test asserts virtual time and the complete CPU snapshot remain unchanged and the pending action remains IM0 INTACK T1.
+
+This is an explicit negative authorization test. It does not authorize IM0 for SMS1; the SMS1 software compatibility capability remains IM1-only. Generic Z80 core IM0 behavior remains separate from the admitted SMS1 device profile.
+
+The new functional SHA must pass the exact-HEAD SMS machine, Z80 and workspace tests before this negative integration case is marked VALIDATED.
