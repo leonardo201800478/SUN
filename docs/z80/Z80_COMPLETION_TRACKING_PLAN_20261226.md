@@ -773,3 +773,9 @@ The bridge tests now include `bridge_snapshot_restore_preserves_tstate_partition
 This is a focused single-instruction partition-invariance test. It does not claim a general replay log/cursor or multi-instruction deterministic replay facility; those remain outside the bridge-local snapshot scope. Exact-HEAD CI for `650ffa...` is in progress.
 
 The first 08B NOP partition run found a test-fixture issue, not a snapshot restore defect: the helper was incorrectly advancing the WAIT sample identity on each T-state, producing `Adapter(Ledger(InvalidWaitBoundary))`. The fixture now keeps the wait-sample identity stable for the same M1 transaction. This correction is pending exact-HEAD CI on `4e56b7d687299d09962bd03b486da6926b819cd4`.
+
+### 08B WAIT sample identity correction (26/12/2026)
+
+The first partition-replay candidate `650ffa1f62f41eced49ca99a591ff4b9a9d5fde5` passed all bridge snapshot tests except the new NOP partition case. That test incorrectly advanced the WAIT sample ID on each M-cycle T-state; the M1 T2 observation belongs to sample index zero for that transaction. The replay harness now resets the WAIT sample index to zero for each grant/transaction.
+
+Corrected functional candidate: `4e56b7d687299d09962bd03b486da6926b819cd4`; exact-HEAD CI pending. The bridge snapshot round-trip cases all passed on `650ffa...`; the partition-replay case is pending revalidation on the corrected SHA.
