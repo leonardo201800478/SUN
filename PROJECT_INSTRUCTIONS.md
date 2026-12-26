@@ -1,6 +1,6 @@
 > **Checkpoint de produção — 26/12/2026:** main = `359fae3a3bc2b27450939dba970ef3dc47b40d66`; PR #2127 E4A MERGED; snapshot CPU-local v37.
 >
-> **Cobertura DD/FD em main:** 196 implementados + 3 prefixos parciais + 57 faltantes por espaço (167 fallbacks BASE + 29 operações IX/IY). Candidato E4B: 204 implementados + 3 parciais + 49 faltantes por espaço; snapshot v38.
+> **Cobertura DD/FD em main:** 196 implementados + 3 prefixos parciais + 57 faltantes por espaço (167 fallbacks BASE + 29 operações IX/IY). Candidato E4B validado na PR #2128: 204 implementados + 3 parciais + 49 faltantes por espaço; snapshot v38.
 >
 > **Lote Z80 atual:** E4B implementa 8 operações ALU indexadas por DD/FD (16 encodings). VALIDATED=PENDING workflow; MERGED=PENDING. A correção rustfmt do E4A pós-merge está incluída na mesma PR. Próximo lote após integração: E4C INC/DEC indexado.
 >
@@ -88,7 +88,7 @@
 >
 > **Z80 — estado de código confirmado no HEAD atual:** `DJNZ e` (opcode `0x10`) já está implementado pela PR #1860 e integrado ao stepper SMS/CHRONOS pela PR #1862. Semântica documentada: decremento wrapping de B em ambos os caminhos, flags preservadas, 8T não tomado e 13T tomado; M1=5T, M2=3T e M3=5T quando tomado. B e PC sequencial são commitados no boundary modelado M2 T1; essa escolha é OBSERVATION/model convention, não edge física universal. WAIT, snapshot/restore, wraparound e testes de integração estão cobertos. PR #1860 CI #50442753726 + R4 #50442753186 PASS; PR #1862 CI #50443761630 e pós-merge #50443937277 PASS. PR #1861 reconciliou a documentação, com CI #50443181560 e pós-merge #50443301280 PASS. Jobs SKIPPED não são PASS.
 >
-> **Cobertura Z80 atual:** main contém E3A2 e E4A; DD/FD têm 196 encodings implementados por espaço. PR #2128 executa E4B (16 encodings ALU indexada), com snapshot candidato v38 e validação ainda PENDING. E4C INC/DEC indexado é a próxima fatia após E4B integrado. A matriz por opcode e a rastreabilidade V1→V2 são as fontes de verdade; manter CHRONOS como autoridade temporal e UNKNOWNs preservados.
+> **Cobertura Z80 atual:** main contém E3A2 e E4A; DD/FD têm 196 encodings implementados por espaço. PR #2128 implementa E4B (16 encodings ALU indexada), snapshot candidato v38; VALIDATED=PASS no HEAD `1b27d80067479dfd63b8a85d287e0cdc29b16bf6`, MERGED=PENDING. E4C INC/DEC indexado é a próxima fatia após E4B integrado. A matriz por opcode e a rastreabilidade V1→V2 são as fontes de verdade; manter CHRONOS como autoridade temporal e UNKNOWNs preservados.
 >
 > **Continuidade imediata:** revisar o próximo incremento a partir de workload/contrato existente e das pendências reais da fatia vertical SMS. Não habilitar I/O, decoder, clocks VDP/PSG, mapper ou gameplay por inferência; CHRONOS permanece autoridade temporal, execução serial, UNKNOWNs e `BlockUnresolved` preservados. SG-1000 somente após SMS estabilizado. Nunca versionar ROM/BIOS.
 >
