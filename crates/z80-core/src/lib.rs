@@ -3816,11 +3816,11 @@ impl Z80 {
                 if input != Z80TStateInput::default() || vector_sample.is_some() {
                     return Err(Z80Error::UnexpectedInput);
                 }
-                let vector_valid = match (state.interrupt_mode, state.vector) {
-                    (Z80InterruptMode::Mode1, None) => true,
-                    (Z80InterruptMode::Mode0 | Z80InterruptMode::Mode2, Some(_)) => true,
-                    _ => false,
-                };
+                let vector_valid = matches!(
+                    (state.interrupt_mode, state.vector),
+                    (Z80InterruptMode::Mode1, None)
+                        | (Z80InterruptMode::Mode0 | Z80InterruptMode::Mode2, Some(_))
+                );
                 if !vector_valid || state.wait_sample_count < 3 || state.last_wait_asserted {
                     return Err(Z80Error::InvalidInterruptVectorSample);
                 }
@@ -3992,7 +3992,6 @@ impl Z80 {
     /// sampling the operand allocates the subsequent memory-write transaction.
     /// An error after a grant is terminal to the coordinator; the grant must not
     /// be replayed.
-
     fn complete_m1_t4(
         &mut self,
         mut m1: M1State,
@@ -4882,7 +4881,6 @@ impl Z80 {
                     .checked_add(1)
                     .ok_or(Z80Error::RequestIdExhausted)?;
                 self.next_transaction_id = next_transaction_id;
-                self.architectural_state.q_previous = previous_q;
                 self.architectural_state.q = Some(0);
                 self.registers.pc = next_pc;
                 self.registers.r = m1.refresh_after_m1;
@@ -4940,7 +4938,6 @@ impl Z80 {
                     refresh_after_m1: m1.refresh_after_m1,
                     port_address,
                 };
-                self.architectural_state.q_previous = previous_q;
                 self.architectural_state.q = Some(0);
                 self.registers.pc = next_pc;
                 self.registers.r = m1.refresh_after_m1;
@@ -4959,7 +4956,6 @@ impl Z80 {
                 let previous_flags = self.architectural_state.f;
                 let previous_q = self.architectural_state.q_previous;
                 let previous_wz = self.architectural_state.wz;
-                self.architectural_state.q_previous = previous_q;
                 self.architectural_state.q = Some(0);
                 self.registers.pc = next_pc;
                 self.registers.r = m1.refresh_after_m1;
@@ -4986,7 +4982,6 @@ impl Z80 {
                 self.registers.pc = next_pc;
                 self.registers.r = m1.refresh_after_m1;
                 let previous_q = self.architectural_state.q_previous;
-                self.architectural_state.q_previous = previous_q;
                 self.architectural_state.q = Some(0);
                 self.execution = Execution::MemoryRead(MemoryReadState {
                     transaction_id: m1.operand_transaction_id,
@@ -5744,7 +5739,7 @@ impl Z80 {
                 address: m1.address,
             });
         }
-        return Ok(());
+        Ok(())
     }
 
     pub fn complete_memory_read_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
