@@ -674,6 +674,55 @@ impl Z80BusAdapter {
         Ok(())
     }
 
+    /// Advance the adapter generation as part of an owner-authorized CPU RESET.
+    ///
+    /// This is not a general transaction-cancellation API. It cancels only the
+    /// currently pending ledger when bus-core permits cancellation; sampled or
+    /// otherwise non-cancellable work fails closed. Old-generation terminal
+    /// records are discarded so no receipt can be replayed into the new epoch.
+    pub fn reset_generation_for_owner(
+        &mut self,
+        owner: u64,
+        current_generation: u64,
+        new_generation: u64,
+    ) -> Result<Option<TransactionKey>, AdapterError> {
+        if owner != self.owner
+            || current_generation != self.generation
+            || new_generation <= current_generation
+        {
+            return Err(AdapterError::InvalidInput);
+        }
+
+        let mut staged = *self;
+        let has_pending = staged.pending.is_some();
+        if has_pending
+            != (staged.pending_key.is_some()
+                && staged.pending_operation.is_some()
+                && staged.pending_address.is_some())
+            || (!has_pending && staged.pending_write_data.is_some())
+        {
+            return Err(AdapterError::SnapshotIncompatible);
+        }
+
+        let cancelled_key = staged.pending_key;
+        if let Some(key) = cancelled_key {
+            staged.validate_pending_key(key)?;
+            staged
+                .pending
+                .as_mut()
+                .ok_or(AdapterError::NoPendingTransaction)?
+                .cancel()
+                .map_err(AdapterError::Ledger)?;
+        }
+
+        staged.generation = new_generation;
+        staged.terminal = None;
+        staged.terminal_through = None;
+        staged.clear_pending();
+        *self = staged;
+        Ok(cancelled_key)
+    }
+
     /// Return the retained terminal record for an exact transaction key.
     pub fn terminal_snapshot(&self, key: TransactionKey) -> Option<BusTransactionSnapshot> {
         match self.terminal {
