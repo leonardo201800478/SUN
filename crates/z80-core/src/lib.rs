@@ -7407,6 +7407,46 @@ impl Z80 {
                             prefix: context.prefix,
                             opcode: context.opcode,
                         };
+                    } 
+                    MemoryWritePurpose::IndexedIncDec {
+                        context,
+                        is_increment,
+                        original_data,
+                        previous_flags,
+                        flags,
+                    } => {
+                        let (expected_data, expected_flags) = if is_increment {
+                            increment(original_data, previous_flags)
+                        } else {
+                            decrement(original_data, previous_flags)
+                        };
+                        let expected_tx = context
+                            .displacement_transaction_id
+                            .checked_add(2)
+                            .ok_or(Z80Error::InvalidSnapshot)?;
+                        if !indexed_memory_context_valid(
+                            context,
+                            self.registers,
+                            self.architectural_state,
+                        ) || !is_indexed_memory_inc_dec_e4c_opcode(context.opcode)
+                            || is_increment != (context.opcode == 0x34)
+                            || previous_flags != context.previous_flags
+                            || expected_data != write.data
+                            || expected_flags != flags
+                            || write.address != context.effective_address
+                            || write.transaction_id != expected_tx
+                            || write.transaction_id.checked_add(1) != Some(self.next_transaction_id)
+                            || self.registers.pc != context.pc_after_opcode.wrapping_add(1)
+                            || self.registers.r != context.refresh_after_m1
+                            || self.architectural_state.f != flags
+                            || self.architectural_state.wz != Some(context.effective_address)
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        self.execution = Execution::PrefixedInstructionBoundary {
+                            prefix: context.prefix,
+                            opcode: context.opcode,
+                        };
                     }
 
                     MemoryWritePurpose::EdBlockIoInput { context, value } => {
@@ -8802,6 +8842,16 @@ impl Z80 {
                     purpose: MemoryReadPurpose::IndexedAlu {
                         context,
                         accumulator: state.source_value.ok_or(Z80Error::InvalidSnapshot)? as u8,
+                    },
+                });
+            } else if is_indexed_memory_inc_dec_e4c_opcode(context.opcode) {
+                self.execution = Execution::MemoryRead(MemoryReadState {
+                    transaction_id,
+                    address: context.effective_address,
+                    phase: MemoryReadPhase::T1,
+                    purpose: MemoryReadPurpose::IndexedIncDec {
+                        context,
+                        is_increment: context.opcode == 0x34,
                     },
                 });
             } else {
