@@ -866,3 +866,13 @@ A implementação V1 do SUN foi consultada como fonte direta de comportamento pa
 - **Cobertura adicionada:** asserts para BC/DE load/store, wrap `BC=FFFF` em load, fórmula de store com byte baixo `FF`, quatro transferências absolutas BASE, wrap `nn=FFFF` para load/store e todos os pares ED em `FFFE`/`FFFF`.
 - **Snapshot:** sem mudança de schema; mutações apenas nas conclusões de acesso já serializadas.
 - **VALIDATED / MERGED:** PENDING até CI no HEAD exato.
+
+
+### E7.4 — WZ/MEMPTR em aritmética de 16 bits (26/12/2026)
+
+- **IMPLEMENTED (candidate):** `ADD HL,rr`, `ADD IX/IY,rr` e `ADC/SBC HL,rr` atualizam WZ para o valor antigo do par de destino + 1, com wrap de 16 bits.
+- **Commit temporal:** WZ só muda no T-state final, junto do resultado/flags; snapshots intermediários mantêm o WZ anterior.
+- **Evidência:** OBSERVATION da matriz histórica F-023 e compatibilidade V1; não é regra documentada pelo manual ZiLOG nem prova física universal.
+- **Testes adicionados:** todos os pares BASE/ED/IX/IY, carry/borrow e wrap `FFFF → 0000`; assertions de preservação pré-final e atualização no commit final.
+- **Snapshot:** sem alteração de schema; a transição ocorre na conclusão da instrução existente.
+- **VALIDATED / MERGED:** PENDING até CI no HEAD exato.
