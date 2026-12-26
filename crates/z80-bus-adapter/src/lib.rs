@@ -1647,3 +1647,44 @@ mod tests {
         assert!(!adapter.has_pending_transaction());
     }
 }
+
+
+#[cfg(test)]
+mod reset_generation_tests {
+    use super::{AdapterError, Z80BusAdapter};
+    use sun_z80_core::{Z80, Z80Action, Z80Registers};
+
+    #[test]
+    fn owner_reset_cancels_pending_bus_transaction_and_fences_old_key() {
+        let mut cpu = Z80::new_with_identity(Z80Registers::default(), 7, 4);
+        cpu.begin_instruction().unwrap();
+        let action = cpu.next_action().unwrap();
+        assert!(matches!(action, Z80Action::M1(_)));
+
+        let mut adapter = Z80BusAdapter::new(7, 4);
+        let key = adapter.admit_action(action).unwrap();
+        let cancelled = adapter
+            .reset_generation_for_owner(7, 4, 5)
+            .unwrap();
+
+        assert_eq!(cancelled, Some(key));
+        let snapshot = adapter.snapshot();
+        assert_eq!(snapshot.generation, 5);
+        assert_eq!(snapshot.pending_key, None);
+        assert_eq!(snapshot.pending, None);
+        assert_eq!(snapshot.terminal, None);
+        assert_eq!(adapter.complete(key), Err(AdapterError::StaleKey));
+    }
+
+    #[test]
+    fn reset_generation_rejects_wrong_owner_without_mutation() {
+        let mut adapter = Z80BusAdapter::new(7, 4);
+        let before = adapter.snapshot();
+
+        assert_eq!(
+            adapter.reset_generation_for_owner(8, 4, 5),
+            Err(AdapterError::InvalidInput)
+        );
+        assert_eq!(adapter.snapshot(), before);
+    }
+}
