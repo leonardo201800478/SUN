@@ -322,3 +322,11 @@ Os 206 em DD/FD são 167 encodings de fallback BASE mais 39 operações IX/IY, i
 - Core IM1 T3 now enters the resumable RST 38h stack sequencer: T5 internal, push PC high then low via separate memory transactions, WAIT and WR-deassert commit, SP wrapping, final PC `0038h`.
 - CPU snapshot version 44. Tests cover snapshots across the IM1 service phases and stack wrap; SMS machine test exercises the integrated bus path using system RAM.
 - Status: IMPLEMENTED candidate; R4 `51986072298` SUCCESS; SUN V2 CI `51986072360` still in progress at this checkpoint. IM2 and IM0 remain fail-closed/PENDING. No widening of SMS1 authorization beyond IM1.
+
+
+## Z80-07C timing correction — T4 refresh tail (26/12/2026)
+
+- FACT (ZiLOG UM008011-0816, CPU Response pp. 19–20): IM1 takes two cycles more than NMI; IM2 response is described as 19 clocks split 7 acknowledge/vector + 6 stack + 6 table fetch.
+- OBSERVATION (cycle-stepped Z80 netlist trace): IM1 sequence is six acknowledge T-states, one extra internal clock, then two 3-T memory writes (13 T-states total). The trace source warns about possible undocumented differences in its Z8400-derived netlist; use as corroboration, not silicon identity.
+- INFERENCE adopted for V2: INTACK is T1/T2/TW1/TW2/T3(vector sample)/T4(refresh tail). T3 retains the vector SAMPLE boundary; T4 asserts refresh address/MREQ/RFSH, updates R and completes the adapter ledger. This yields 6T INTACK + T5 + 6T stack = 13T IM1 and provides the 7+6+6=19 structure for IM2.
+- Earlier five-T-state implementation at fc892bc01885f8f5c758659b4ae8cd9e2394f973 remains historically validated but is superseded; current T4 correction is not yet validated. Snapshot schema v45 stores the raw vector between T3 and T4. No vector normalization is performed.

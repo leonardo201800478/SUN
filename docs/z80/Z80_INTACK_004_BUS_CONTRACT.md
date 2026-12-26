@@ -43,7 +43,7 @@ Sinais esperados na granularidade do grant:
 
 ### 2.1 Cross-check of the Gemini research report against the primary manual
 
-The attached report `Pesquisa Técnica — Fechamento Integral do Z80 (SUN Emulator V2).md` attributes a six-state INTACK sequence (T1/T2/TW1/TW2/T3/T4) to UM008011-0816 Figure 12 and claims WAIT is sampled only at TW2. This attribution is not supported by the cited manual:
+The attached report `Pesquisa Técnica — Fechamento Integral do Z80 (SUN Emulator V2).md` attributes a six-state INTACK sequence (T1/T2/TW1/TW2/T3/T4/T4) to UM008011-0816 Figure 12 and claims WAIT is sampled only at TW2. This attribution is not supported by the cited manual:
 
 - **UM008011-0816 Figure 9, p. 13** is the Interrupt Request/Acknowledge Cycle. It labels exactly `Last T State → T1 → T2 → TW* → TW* → T3`; the special cycle has five T-states and two automatic TW states. There is no INTACK T4.
 - **UM008011-0816 Figure 12, p. 14** is the Power-Down Acknowledge cycle, not INTACK. The report's Figure 12 reference is therefore misattributed.
@@ -128,9 +128,13 @@ A referência V1 usa `Z80_INT_ACK_BASE_TSTATES = 3` e `Z80_INT_ACK_AUTOMATIC_WAI
 - O estado sintético RST é metadado da continuação de serviço, não um opcode lido do barramento. Snapshot CPU-local sobe para v44; snapshot Mode1 no estado antigo `InterruptAcknowledgeComplete` é rejeitado.
 - Testes adicionados no core percorrem INTACK, snapshot em cada fase, T5 e ambas as escritas, incluindo wrap de SP `0000h → FFFFh → FFFEh`. Teste de SMS machine executa a mesma sequência através do bus path com stack em system RAM.
 
-### 8.1 Reconciliação de timing — UNKNOWN
+### 8.1 Reconciliação de timing — modelo adotado como INFERENCE, validação pendente
 
-UM008011-0816 contém uma divergência que não pode ser apagada por inferência: Figure 9 (p. 13) desenha cinco estados para INTACK (T1/T2/TW*/TW*/T3), enquanto *CPU Response* (p. 19) afirma que IM1 é igual à resposta NMI, exceto pelo destino, e consome dois ciclos a mais devido aos dois wait states. A mesma seção decompõe IM2 em 19 clocks (7 acknowledge/vector + 6 stack + 6 table fetch, p. 20), o que não é explicado apenas pelos cinco estados de Figure 9. O contrato 07C mantém a forma de onda explicitamente desenhada; a contagem total do serviço IM1/IM2 permanece UNKNOWN até reconciliar refresh tail, T-states internos e a prosa de timing. Não acrescentar T4/T6/T7 por suposição. Os testes atuais validam a continuação e os commits, não uma contagem total física final.
+- FACT (ZiLOG UM008011-0816, CPU Response pp. 19–20): IM1 consome dois clocks a mais que NMI; IM2 é descrito como 19 clocks: 7 acknowledge/vector + 6 stack + 6 table fetch.
+- OBSERVATION (floooh, cycle-stepped Z80 netlist trace): a tabela IM1 mostra seis T-states de acknowledge, um clock interno adicional e duas escritas de três T-states cada (13 no total). O autor alerta que o netlist pode derivar de Z8400 e conter diferenças undocumented; serve como corroboration de timing, não identidade de silício.
+- INFERENCE adotada no V2: INTACK é modelado como T1/T2/TW1/TW2/T3(vector SAMPLE)/T4(refresh tail). O T3 mantém a amostra de vetor; T4 conduz endereço I:R, MREQ/RFSH, incrementa R e encerra o ledger. IM1 fica 6T INTACK + T5 interno + 6T stack = 13T. IM2 poderá compor 6T INTACK + T5 + 6T stack + 6T table = 19T.
+- O diagrama ZiLOG Figure 9 (p. 13) rotula o segmento final como T3 sem explicitar a subdivisão; a interpretação T3/T4 é uma inferência coerente com a prosa, a contagem total e o trace independente. Manter como INFERENCE até validação automatizada e nova evidência primária; não afirmar sub-edge físico dentro de T3/T4.
+- O snapshot v45 persiste o byte bruto amostrado entre T3 e T4. O core não mascara nem normaliza o vetor.
 
 ## 9. Itens fora de 07C/07D IM1
 
