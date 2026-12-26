@@ -478,3 +478,25 @@ This clarification changes the prioritization of compatibility evidence; it does
 - Latest exact-HEAD SUN V2 CI run: `51997343967` — QUEUED at this checkpoint. R4 run: `51997344041` — IN PROGRESS. No Rust test, fmt or Clippy result is claimed from these queued jobs.
 - Status remains **IMPLEMENTED candidate / VALIDATED PENDING / MERGED NO**. Further 07E work remains mandatory: execute operand continuation end-to-end, cover CB/DD/FD and repeated/mixed prefixes, verify suspended snapshot/restore and WAIT, and test fail-closed behavior outside authorized device profiles.
 
+### 07E progress — expanded IM0 continuation coverage (26/12/2026)
+
+Functional PR #2138 remains OPEN/Draft. Current candidate HEAD: `c849d13eee65fbfb1c04cc9ec8145ab14e629476`.
+
+The preceding exact HEAD `a00a7893533b2c55a2e974ec146b751a9d6cccf1` passed its applicable CI:
+- Windows targeted SMS component regression: PASS; Z80 core 200 unit tests, opcode matrix 4 tests, workload fixture 8 tests, plus VDP/PSG/memory/bridge/machine packages. The three initial IM0 tests passed.
+- Windows Rust workspace regression: PASS.
+- Linux A08-5 canonical byte/digest regression: PASS.
+- Documentation patch hygiene and R3 exact-SHA source package: PASS.
+- R4 bus adversarial probes: PASS.
+- Release build was SKIPPED (not counted as PASS).
+
+The next candidate adds discriminating IM0 continuation tests:
+- `LD A,n` now completes the operand memory-read cycle, restores the CPU snapshot between T-states, and asserts the loaded value, PC advancement and unchanged single INTACK refresh increment.
+- Injected `CB` prefix fetches its terminal opcode from memory and executes `RLC B`.
+- Injected `DD` and `FD` prefixes fetch `JP (IX)/(IY)` from memory and select the correct index register.
+- Injected `DD` followed by memory-fetched `FD` proves the last index prefix takes precedence.
+
+An intermediate candidate `12cb35311f75ff3ef71283cf8b06c35ae6bdc547` failed only the patch-hygiene step because the appended test file had an extra blank line at EOF; Rust tests did not run on that SHA. The EOF whitespace was removed in `c849d13...`. Exact-HEAD CI for `c849d13...` is now the validation authority; do not transfer results from earlier SHAs.
+
+**Status:** IMPLEMENTED candidate / VALIDATED PENDING / MERGED NO. Remaining before 07E closure: RST and multi-byte control-flow instruction behavior from injected opcode, WAIT and snapshot/restore across every suspended continuation, prefix edge cases (including ED/CB/index combinations), and fail-closed integration outside explicitly authorized device profiles. SMS1 remains IM1-only; generic core IM0 coverage does not widen SMS1 authorization.
+
