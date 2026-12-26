@@ -12994,7 +12994,7 @@ fn run_indexed_cb_e5_case(case: IndexedCbE5Case<'_>) -> (Z80, u32, u16, u8, u8, 
     } else {
         assert_eq!(
             cpu.snapshot().execution,
-            Z80ExecutionSnapshot::PrefixedInstructionBoundary {
+            Z80ExecutionSnapshot::IndexedCbInstructionBoundary {
                 prefix,
                 opcode: subopcode,
             }
