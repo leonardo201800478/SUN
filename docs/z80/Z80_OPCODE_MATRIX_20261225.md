@@ -1,6 +1,6 @@
 # Z80 opcode matrix — Z80-01
 
-**Baseline:** `main` at `fe126f0f689b3f04e34086ba94b652130013e0ef` (PR #2127 E4A and PR #2128 E4B merged; CPU-local snapshot schema v38). E4C is the current candidate and advances the snapshot schema to v39.
+**Baseline:** `main` at `7817692142f86214b01bc5918501fa3de8033f87` (PR #2127 E4A, #2128 E4B and #2129 E4C merged; CPU-local snapshot schema v39).
 **Scope:** 7 opcode spaces × 256 encodings = 1,792 rows, plus explicit prefix-chain cases.
 **Purpose:** executable traceability inventory for Z80-02 through Z80-09. This is not evidence of physical silicon behavior.
 
@@ -12,14 +12,14 @@
 
 ## DD/FD coverage checkpoint
 
-- Main baseline `fe126f0f689b3f04e34086ba94b652130013e0ef`: E3A2, E4A and E4B are merged; DD/FD each contain 204 implemented encodings = 167 BASE fallbacks + 37 IX/IY operations, 3 partial-prefix encodings and 49 missing.
+- Main baseline `7817692142f86214b01bc5918501fa3de8033f87`: E3A2, E4A, E4B and E4C are merged; DD/FD each contain 206 implemented encodings = 167 BASE fallbacks + 39 IX/IY operations, 3 partial-prefix encodings and 47 missing.
 - E4A contributes 15 indexed-memory load/store encodings to each space: `0x36`, `0x46`, `0x4E`, `0x56`, `0x5E`, `0x66`, `0x6E`, `0x70`, `0x71`, `0x72`, `0x73`, `0x74`, `0x75`, `0x77`, `0x7E`.
-- E4B contributes 8 indexed ALU encodings to each space: `0x86`, `0x8E`, `0x96`, `0x9E`, `0xA6`, `0xAE`, `0xB6`, `0xBE`. Main counts are 204 implemented = 167 BASE fallbacks + 37 IX/IY operations, 3 partial-prefix encodings and 49 missing.
-- Snapshot schema v38 is integrated for E4B; E4C candidate advances to v39 for indexed INC/DEC read-modify-write continuations.
+- E4B contributes 8 indexed ALU encodings to each space: `0x86`, `0x8E`, `0x96`, `0x9E`, `0xA6`, `0xAE`, `0xB6`, `0xBE`. Combined E4A/E4B/E4C main count is 206 implemented = 167 BASE fallbacks + 39 IX/IY operations, 3 partial-prefix encodings and 47 missing.
+- Snapshot schema v39 is integrated for E4C indexed INC/DEC read-modify-write continuations.
 - Discriminating tests: `dd_fd_absolute_index_pair_load_store_covers_waits_wrap_and_replay`, `dd_fd_push_pop_ix_iy_are_resumable_and_wrap_stack`, `dd_fd_ex_sp_ix_iy_swaps_word_with_waits_and_restores_every_boundary`.
-- E4C candidate contributes `0x34`/`0x35` (INC/DEC `(IX/IY+d)`) to each space: 4 encodings total. Candidate counts become 206 implemented = 167 BASE fallbacks + 39 IX/IY operations, 3 partial-prefix encodings and 47 missing. Nominal timing is 23T/6 M-cycles (4,4,3,5,4,3); snapshot schema v39.
+- E4C contributes `0x34`/`0x35` (INC/DEC `(IX/IY+d)`) to each space: 4 encodings total. Main counts are 206 implemented = 167 BASE fallbacks + 39 IX/IY operations, 3 partial-prefix encodings and 47 missing. Nominal timing is 23T/6 M-cycles (4,4,3,5,4,3); snapshot schema v39. PR #2129 merged at `7817692142f86214b01bc5918501fa3de8033f87`; PR CI `51895274004`, R4 `51895274357` and post-merge CI `51895616526` PASS.
 - E4C discriminating tests: `dd_fd_indexed_inc_dec_e4c_covers_all_4_encodings_waits_flags_and_replay` and `dd_fd_indexed_inc_dec_e4c_handles_signed_wrap_and_repeated_prefixes`.
-- The inventory counts dispatch coverage, not semantic closure or gameplay. DDCB/FDCB remain unimplemented.
+- E5 candidate on `feat/z80-indexed-cb-e5-20261226`: DDCB and FDCB each implement all 256 subopcodes through one shared executor. Candidate snapshot schema v40. Timing: BIT 20T/5 M-cycles; rotate/shift/RES/SET 23T/6 M-cycles; repeated DD/FD prefixes add 4T each. PR validation is pending; do not count candidate rows as integrated main.
 
 ## Columns
 
@@ -32,7 +32,7 @@
 - `M1+RFSH` is one M1 machine cycle with refresh pins; it is not a second memory transaction.
 - Conditional and repeating timings are expressed as not-taken/taken or first-iteration/repeat values.
 - DD/FD fallback is executable where the existing BASE decoder supports the terminal opcode. This code-path inventory does not replace dedicated discriminating tests for every prefix/opcode combination.
-- E3A2, E4A and E4B are merged in main. E4C indexed INC/DEC is implemented in the current candidate branch; indexed-CB remains pending.
+- E3A2, E4A, E4B and E4C are merged in main. E5 DDCB/FDCB is implemented in the current candidate branch; it is not yet integrated.
 
 ## Current V2 baseline (main SHA above)
 
@@ -41,10 +41,10 @@
 | BASE | 256 | 252 implemented; CB/ED prefixes are partial and two prefix states remain missing |
 | CB | 256 | 256 implemented, including all 24 `(HL)` read-modify-write forms |
 | ED | 256 | 78 implemented; 178 undefined/reserved encodings remain |
-| DD | 256 | 204 implemented (167 BASE fallbacks + 37 IX/IY operations), 3 partial-prefix states, 49 missing |
-| FD | 256 | 204 implemented (167 BASE fallbacks + 37 IX/IY operations), 3 partial-prefix states, 49 missing |
-| DDCB | 256 | 0 implemented |
-| FDCB | 256 | 0 implemented |
+| DD | 256 | 206 implemented (167 BASE fallbacks + 39 IX/IY operations), 3 partial-prefix states, 47 missing |
+| FD | 256 | 206 implemented (167 BASE fallbacks + 39 IX/IY operations), 3 partial-prefix states, 47 missing |
+| DDCB | 256 | 0 in main; 256 implemented in E5 candidate |
+| FDCB | 256 | 0 in main; 256 implemented in E5 candidate |
 | **Total** | **1,792** | Coverage inventory only; DD/FD fallback rows reuse BASE semantics and are not 196 new semantic operations per space |
 
 ## Ordered implementation slices
@@ -53,7 +53,7 @@
 2. Z80-02 — close BASE, including E3 and HALT base/M1-refresh (PR #2098 and PR #2102 merged).
 3. Z80-03 — complete CB, including (HL) read/modify/write; all 256 encodings are implemented on this baseline.
 4. Z80-04 — ED special-register, aliases, RRD/RLD, ED absolute pairs, block transfer, block compare, block I/O and ED70/71 aliases are present on main. ED70/71 remain bounded V1 OBSERVATIONS, not documented ZiLOG instructions or silicon FACTs.
-5. Z80-05 — DD/FD prefix FSM and IX/IY executor. Integrated: repeated/alternating prefixes, ignored-prefix fallback, DD/FD→ED dispatch, HALT/EI-delay handling, arithmetic, JP (IX/IY), LD SP,IX/IY, LD IX/IY,nn, E3A2 and E4A. E4B is implemented and validated in PR #2128; E4C and indexed-CB remain subsequent work.
+5. Z80-05 — DD/FD prefix FSM and IX/IY executor. Integrated: repeated/alternating prefixes, ignored-prefix fallback, DD/FD→ED dispatch, HALT/EI-delay handling, arithmetic, JP (IX/IY), LD SP,IX/IY, LD IX/IY,nn, E3A2 and E4A. E4B is implemented and validated in PR #2128; E4C is implemented and validated in PR #2129; E5 DDCB/FDCB is implemented in the current candidate branch, pending workflow validation.
 6. Z80-06 — DDCB/FDCB as one shared indexed-CB subsystem: displacement, memory operations and optional register copies.
 7. Z80-07 — interrupt subsystem: HALT/INT/NMI, IFF1/IFF2, EI delay, IM0/1/2 and acknowledge.
 8. Z80-08 — close CHRONOS/bus adapter integration, WAIT, snapshots, replay and deterministic partitioning across all implemented families.
@@ -64,6 +64,7 @@
 
 - ZiLOG manual is the architectural authority for documented behavior and timings.
 - V1's historical indexed-CP tests observe undocumented X/Y flag bits derived from the compared operand. This is **OBSERVATION**, not a ZiLOG FACT. V2 deliberately retains its existing ALU policy that leaves X/Y as UNKNOWN/preserved bits; E4B does not change the shared ALU contract.
+- V1 indexed-CB tests observe BIT S/PV/X/Y derived from the tested value and effective-address high byte, and rotate/shift X/Y derived from the result. V2 preserves its existing CB policy for undefined S/PV/X/Y bits rather than importing those V1 observations. WZ=effective address is recorded as a bounded V1 OBSERVATION. None of these details is promoted to a physical-silicon FACT.
 - V1 is a behavioral oracle only. Its code architecture is not imported, compiled into the V2 workspace, or copied. The V1 suites `indexed_absolute_transfer_e3a2a.rs`, `indexed_stack_e3a2b.rs`, `indexed_exchange_stack_e3a2c.rs`, `indexed_memory_e4a.rs`, `indexed_alu_e4b.rs`, `indexed_incdec_e4c.rs` and `indexed_cb_e5.rs` provide migration vectors and expected traces.
 - Existing V2 tests establish only the rows explicitly linked in `v2_test`. RRD/RLD use a four-T internal continuation between the (HL) read and write; their F3/F5, WZ and Q/previous-Q transitions are V1 OBSERVATIONS recorded in Z80_ARCH_002_RRD_RLD_WZ_EVIDENCE.md.
 - ED block transfer (F-022), block compare (F-022) and block I/O (F-021) are separate implementation/evidence families. Their undocumented flags and MEMPTR behavior remain bounded V1 OBSERVATIONS; E7.7 is not closed.

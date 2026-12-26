@@ -12851,3 +12851,330 @@ fn dd_fd_ld_sp_ix_iy_uses_two_internal_tstates_and_restores() {
         assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0xF9));
     }
 }
+
+struct IndexedCbE5Case<'a> {
+    prefixes: &'a [u8],
+    index_base: u16,
+    displacement: u8,
+    subopcode: u8,
+    original_data: u8,
+    flags: u8,
+    waits: &'a [u8],
+    restore_each_tstate: bool,
+}
+
+fn run_indexed_cb_e5_case(case: IndexedCbE5Case<'_>) -> (Z80, u32, u16, u8, u8, Vec<(u16, u8)>) {
+    let IndexedCbE5Case {
+        prefixes,
+        index_base,
+        displacement,
+        subopcode,
+        original_data,
+        flags,
+        waits,
+        restore_each_tstate,
+    } = case;
+    assert!(!prefixes.is_empty());
+    assert!(prefixes.iter().all(|prefix| matches!(prefix, 0xDD | 0xFD)));
+    assert_eq!(waits.len(), prefixes.len() + 5);
+    let last_prefix = *prefixes.last().expect("at least one DD/FD prefix");
+    let prefix = if last_prefix == 0xDD {
+        M1Prefix::IndexIx
+    } else {
+        M1Prefix::IndexIy
+    };
+    let mut arch = Z80ArchitecturalState::synthetic_zeroed();
+    arch.ix = if prefix == M1Prefix::IndexIx {
+        index_base
+    } else {
+        0x1357
+    };
+    arch.iy = if prefix == M1Prefix::IndexIy {
+        index_base
+    } else {
+        0x2468
+    };
+    arch.f = flags;
+    let registers = Z80Registers {
+        pc: 0x4000,
+        r: 0x80,
+        a: 0x11,
+        bc: 0x2233,
+        de: 0x4455,
+        hl: 0x6677,
+        ..Z80Registers::default()
+    };
+    let mut cpu = Z80::new_with_architectural_state(registers, arch);
+    let (cb_m1_transaction_id, mut elapsed) = complete_index_prefix_chain_with_waits(
+        &mut cpu,
+        prefixes,
+        0xCB,
+        &waits[..prefixes.len() + 1],
+        restore_each_tstate,
+    );
+    let displacement_transaction_id = cb_m1_transaction_id + 1;
+    let displacement_address = 0x4000_u16.wrapping_add(prefixes.len() as u16 + 1);
+    elapsed += complete_ed_pair_memory_read(
+        &mut cpu,
+        displacement_transaction_id,
+        displacement_address,
+        displacement,
+        waits[prefixes.len() + 1],
+        restore_each_tstate,
+    );
+    elapsed += complete_ed_pair_memory_read(
+        &mut cpu,
+        displacement_transaction_id + 1,
+        displacement_address.wrapping_add(1),
+        subopcode,
+        waits[prefixes.len() + 2],
+        restore_each_tstate,
+    );
+    for phase in [InternalTStatePhase::T12, InternalTStatePhase::T13] {
+        assert_eq!(
+            cpu.next_action(),
+            Ok(Z80Action::InternalTState {
+                opcode: subopcode,
+                phase,
+            })
+        );
+        cpu.complete_internal_tstate(Z80TStateInput::default())
+            .unwrap();
+        maybe_restore_ed_pair_cpu(&mut cpu, restore_each_tstate);
+        elapsed += 1;
+    }
+
+    let effective_address = index_base.wrapping_add_signed(i16::from(displacement as i8));
+    elapsed += complete_ed_pair_memory_read(
+        &mut cpu,
+        displacement_transaction_id + 2,
+        effective_address,
+        original_data,
+        waits[prefixes.len() + 3],
+        restore_each_tstate,
+    );
+    let Z80Action::MemoryRead(effective_read_t4) = cpu.next_action().unwrap() else {
+        panic!("expected indexed-CB effective-read T4");
+    };
+    assert_eq!(
+        effective_read_t4.transaction_id,
+        displacement_transaction_id + 2
+    );
+    assert_eq!(effective_read_t4.address, effective_address);
+    assert_eq!(effective_read_t4.phase, MemoryReadPhase::T4);
+    cpu.complete_memory_read_tstate(Z80TStateInput::default())
+        .unwrap();
+    maybe_restore_ed_pair_cpu(&mut cpu, restore_each_tstate);
+    elapsed += 1;
+
+    let (result, result_flags, writes_memory) = if subopcode >> 6 == 1 {
+        let (_, result_flags) = super::apply_cb_bit_res_set(
+            super::CbBitResSetOperation::Bit((subopcode >> 3) & 0x07),
+            original_data,
+            flags,
+        );
+        (original_data, result_flags, false)
+    } else {
+        let (result, result_flags) =
+            super::cb_memory_result_and_flags(subopcode, original_data, flags)
+                .expect("rotate/shift/RES/SET subopcode");
+        (result, result_flags, true)
+    };
+    let mut writes = Vec::new();
+    if writes_memory {
+        elapsed += complete_ed_pair_memory_write(
+            &mut cpu,
+            displacement_transaction_id + 3,
+            effective_address,
+            result,
+            waits[prefixes.len() + 4],
+            restore_each_tstate,
+        );
+        writes.push((effective_address, result));
+    } else {
+        assert_eq!(
+            cpu.snapshot().execution,
+            Z80ExecutionSnapshot::IndexedCbInstructionBoundary {
+                prefix,
+                opcode: subopcode,
+            }
+        );
+    }
+    (
+        cpu,
+        elapsed,
+        effective_address,
+        result,
+        result_flags,
+        writes,
+    )
+}
+
+fn expected_indexed_cb_e5(subopcode: u8, value: u8, previous_flags: u8) -> (u8, u8, bool) {
+    let group = subopcode >> 6;
+    let bit_or_operation = (subopcode >> 3) & 0x07;
+    match group {
+        0 => {
+            let carry_in = previous_flags & 0x01 != 0;
+            let (result, carry_out) = match bit_or_operation {
+                0 => (value.rotate_left(1), value & 0x80 != 0),
+                1 => (value.rotate_right(1), value & 0x01 != 0),
+                2 => ((value << 1) | u8::from(carry_in), value & 0x80 != 0),
+                3 => ((value >> 1) | (u8::from(carry_in) << 7), value & 0x01 != 0),
+                4 => (value << 1, value & 0x80 != 0),
+                5 => ((value >> 1) | (value & 0x80), value & 0x01 != 0),
+                6 => ((value << 1) | 1, value & 0x80 != 0),
+                _ => (value >> 1, value & 0x01 != 0),
+            };
+            let mut flags = previous_flags & 0x28;
+            flags |= result & 0x80;
+            if result == 0 {
+                flags |= 0x40;
+            }
+            let folded = result ^ (result >> 4);
+            let folded = folded ^ (folded >> 2);
+            let folded = folded ^ (folded >> 1);
+            if folded & 1 == 0 {
+                flags |= 0x04;
+            }
+            if carry_out {
+                flags |= 0x01;
+            }
+            (result, flags, true)
+        }
+        1 => {
+            let bit_set = value & (1 << bit_or_operation) != 0;
+            let mut flags = (previous_flags & 0xAD) | 0x10;
+            if !bit_set {
+                flags |= 0x40;
+            }
+            (value, flags, false)
+        }
+        2 => (value & !(1 << bit_or_operation), previous_flags, true),
+        _ => (value | (1 << bit_or_operation), previous_flags, true),
+    }
+}
+
+#[test]
+fn dd_fd_indexed_cb_e5_executes_all_512_subopcodes_with_v2_flag_policy() {
+    let no_waits = [0_u8; 6];
+    for prefix in [0xDD_u8, 0xFD] {
+        for subopcode in 0_u8..=u8::MAX {
+            let (cpu, elapsed, address, result, _flags, writes) =
+                run_indexed_cb_e5_case(IndexedCbE5Case {
+                    prefixes: &[prefix],
+                    index_base: if prefix == 0xDD { 0x2100 } else { 0x3200 },
+                    displacement: 0xFE,
+                    subopcode,
+                    original_data: 0x96,
+                    flags: 0xA5,
+                    waits: &no_waits,
+                    restore_each_tstate: false,
+                });
+            assert_eq!(cpu.registers.pc, 0x4004, "{prefix:02X} {subopcode:02X}");
+            assert_eq!(cpu.registers.r, 0x82, "{prefix:02X} {subopcode:02X}");
+            assert_eq!(cpu.architectural_state.wz, Some(address));
+            assert_eq!(
+                cpu.architectural_state().ix,
+                if prefix == 0xDD { 0x2100 } else { 0x1357 }
+            );
+            assert_eq!(
+                cpu.architectural_state().iy,
+                if prefix == 0xFD { 0x3200 } else { 0x2468 }
+            );
+            let (expected_result, expected_flags, writes_memory) =
+                expected_indexed_cb_e5(subopcode, 0x96, 0xA5);
+            assert_eq!(result, expected_result, "{prefix:02X} {subopcode:02X}");
+            assert_eq!(
+                cpu.architectural_state.f, expected_flags,
+                "{prefix:02X} {subopcode:02X}"
+            );
+            if writes_memory {
+                assert_eq!(writes, vec![(address, expected_result)]);
+                assert_eq!(elapsed, 23);
+            } else {
+                assert!(
+                    writes.is_empty(),
+                    "BIT must be read-only: {prefix:02X} {subopcode:02X}"
+                );
+                assert_eq!(result, 0x96);
+                assert_eq!(elapsed, 20);
+            }
+            if let Some(destination) = super::indexed_cb_destination(subopcode) {
+                assert_eq!(
+                    cpu.registers().read_register8(destination),
+                    expected_result,
+                    "register copy: {prefix:02X} {subopcode:02X}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn dd_fd_indexed_cb_e5_waits_snapshot_replay_and_prefix_replacement() {
+    let waits = [1_u8, 2, 3, 4, 5, 6, 7];
+    let no_waits = [0_u8; 7];
+    for prefixes in [[0xDD_u8, 0xDD], [0xFD, 0xFD], [0xDD, 0xFD], [0xFD, 0xDD]] {
+        let (continuous, elapsed, address, result, _, writes) =
+            run_indexed_cb_e5_case(IndexedCbE5Case {
+                prefixes: &prefixes,
+                index_base: if prefixes[1] == 0xDD { 0x1000 } else { 0x2000 },
+                displacement: 0xFF,
+                subopcode: 0x06,
+                original_data: 0x81,
+                flags: 0x01,
+                waits: &no_waits[..prefixes.len() + 5],
+                restore_each_tstate: false,
+            });
+        let (restored, restored_elapsed, restored_address, restored_result, _, restored_writes) =
+            run_indexed_cb_e5_case(IndexedCbE5Case {
+                prefixes: &prefixes,
+                index_base: if prefixes[1] == 0xDD { 0x1000 } else { 0x2000 },
+                displacement: 0xFF,
+                subopcode: 0x06,
+                original_data: 0x81,
+                flags: 0x01,
+                waits: &waits[..prefixes.len() + 5],
+                restore_each_tstate: true,
+            });
+        assert_eq!(continuous.snapshot(), restored.snapshot());
+        assert_eq!(address, restored_address);
+        assert_eq!(result, restored_result);
+        assert_eq!(writes, restored_writes);
+        assert_eq!(elapsed, 23 + 4 * (prefixes.len() as u32 - 1));
+        assert_eq!(
+            restored_elapsed,
+            elapsed
+                + waits[..prefixes.len() + 5]
+                    .iter()
+                    .map(|v| u32::from(*v))
+                    .sum::<u32>()
+        );
+    }
+}
+
+#[test]
+fn dd_fd_indexed_cb_e5_bit_is_read_only_and_signed_address_wraps() {
+    let no_waits = [0_u8; 6];
+    for (prefix, index_base, displacement, expected_address) in [
+        (0xDD_u8, 0x0000_u16, 0x80_u8, 0xFF80_u16),
+        (0xFD, 0xFFFF, 0x01, 0x0000),
+    ] {
+        let (cpu, elapsed, address, _, _, writes) = run_indexed_cb_e5_case(IndexedCbE5Case {
+            prefixes: &[prefix],
+            index_base,
+            displacement,
+            subopcode: 0x46,
+            original_data: 0x80,
+            flags: 0x01,
+            waits: &no_waits,
+            restore_each_tstate: true,
+        });
+        assert_eq!(address, expected_address);
+        assert_eq!(cpu.registers.pc, 0x4004);
+        assert_eq!(cpu.architectural_state.wz, Some(expected_address));
+        assert!(writes.is_empty());
+        assert_eq!(elapsed, 20);
+    }
+}

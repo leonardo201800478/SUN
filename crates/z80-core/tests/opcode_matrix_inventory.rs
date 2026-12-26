@@ -120,8 +120,8 @@ fn opcode_matrix_covers_all_seven_spaces_with_traceable_rows() {
     assert_eq!(implemented.get("ED"), Some(&78));
     assert_eq!(implemented.get("DD"), Some(&206));
     assert_eq!(implemented.get("FD"), Some(&206));
-    assert_eq!(implemented.get("DDCB").copied().unwrap_or(0), 0);
-    assert_eq!(implemented.get("FDCB").copied().unwrap_or(0), 0);
+    assert_eq!(implemented.get("DDCB"), Some(&256));
+    assert_eq!(implemented.get("FDCB"), Some(&256));
 
     let base_pass = OPCODE_MATRIX
         .lines()
@@ -366,7 +366,37 @@ fn opcode_matrix_records_documented_and_observed_edge_cases() {
                 row[14], "dd_fd_indexed_inc_dec_e4c_covers_all_4_encodings_waits_flags_and_replay",
                 "{space} {opcode}"
             );
+            assert_eq!(row[15], "PASS", "{space} {opcode}");
+        }
+    }
+
+    for space in ["DDCB", "FDCB"] {
+        for opcode in 0_u16..=255 {
+            let opcode = format!("0x{opcode:02X}");
+            let row = matrix_row(space, &opcode);
+            assert_eq!(row[11], "implemented", "{space} {opcode}");
+            assert_eq!(
+                row[6],
+                if (u8::from_str_radix(&opcode[2..], 16).unwrap() >> 6) == 1 {
+                    "20"
+                } else {
+                    "23"
+                }
+            );
+            assert_eq!(
+                row[7],
+                if (u8::from_str_radix(&opcode[2..], 16).unwrap() >> 6) == 1 {
+                    "5"
+                } else {
+                    "6"
+                }
+            );
             assert_eq!(row[15], "PENDING", "{space} {opcode}");
+            assert!(
+                row[14].contains(
+                    "dd_fd_indexed_cb_e5_executes_all_512_subopcodes_with_v2_flag_policy"
+                )
+            );
         }
     }
 
@@ -425,6 +455,7 @@ fn opcode_matrix_records_documented_and_observed_edge_cases() {
     assert_eq!(indexed_bit[2], "BIT 0,(IX+d)");
     assert_eq!(indexed_bit[6], "20");
     assert_eq!(indexed_bit[7], "5");
+    assert!(indexed_bit[5].contains("UNKNOWN(preserved)"));
 
     let indexed_res = matrix_row("FDCB", "0x86");
     assert_eq!(indexed_res[2], "RES 0,(IY+d)");
@@ -501,6 +532,15 @@ fn repeated_prefix_matrix_records_precedence_and_exceptions() {
                 .all(|part| matches!(*part, "DD" | "FD"))
             && matches!(sequence_parts[sequence_parts.len() - 2], "34" | "35")
             && sequence_parts[sequence_parts.len() - 1] == "d";
+        let is_e5_sequence = sequence_parts.len() == 4
+            && matches!(sequence_parts[0], "DD" | "FD")
+            && sequence_parts[1] == "CB"
+            && sequence_parts[2] == "d";
+        let is_e5_repeated_sequence = sequence_parts.len() == 5
+            && matches!(sequence_parts[0], "DD" | "FD")
+            && matches!(sequence_parts[1], "DD" | "FD")
+            && sequence_parts[2] == "CB"
+            && sequence_parts[3] == "d";
         let expected_status = match columns[0] {
             "DD DD 21 nn nn" | "DD FD 21 nn nn" | "FD DD 21 nn nn" | "FD FD 21 nn nn"
             | "DD ED 44" | "FD ED 4D" | "DD EB" | "FD EB" | "DD 76" | "FD 76" | "DD DD 00"
@@ -510,7 +550,9 @@ fn repeated_prefix_matrix_records_precedence_and_exceptions() {
                 || is_e4b_sequence
                 || is_e4b_repeated_sequence
                 || is_e4c_sequence
-                || is_e4c_repeated_sequence =>
+                || is_e4c_repeated_sequence
+                || is_e5_sequence
+                || is_e5_repeated_sequence =>
             {
                 "implemented"
             }
@@ -543,6 +585,10 @@ fn repeated_prefix_matrix_records_precedence_and_exceptions() {
         "FD E5",
         "DD ED 44",
         "DD CB d 00",
+        "FD CB d 00",
+        "DD DD CB d 00",
+        "DD FD CB d 00",
+        "FD DD CB d 00",
         "DD EB",
         "DD 36 d",
         "FD 7E d",

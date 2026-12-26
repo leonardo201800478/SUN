@@ -421,6 +421,82 @@ fn is_indexed_memory_inc_dec_e4c_opcode(opcode: u8) -> bool {
     matches!(opcode, 0x34 | 0x35)
 }
 
+fn indexed_cb_result_and_flags(
+    subopcode: u8,
+    value: u8,
+    previous_flags: u8,
+) -> Option<(u8, u8, bool)> {
+    match subopcode >> 6 {
+        0 | 2 | 3 => {
+            let (result, flags) = cb_memory_result_and_flags(subopcode, value, previous_flags)?;
+            Some((result, flags, true))
+        }
+        1 => {
+            let (result, flags) = apply_cb_bit_res_set(
+                CbBitResSetOperation::Bit((subopcode >> 3) & 0x07),
+                value,
+                previous_flags,
+            );
+            Some((result, flags, false))
+        }
+        _ => None,
+    }
+}
+
+fn indexed_cb_destination(subopcode: u8) -> Option<Z80Register8> {
+    if subopcode >> 6 == 1 {
+        return None;
+    }
+    Z80Register8::from_opcode_field(subopcode & 0x07)
+}
+
+fn indexed_cb_internal_context(state: InternalTStateState) -> Option<IndexedMemoryContext> {
+    let prefix = state.index_target?;
+    if !matches!(prefix, M1Prefix::IndexIx | M1Prefix::IndexIy) {
+        return None;
+    }
+    let displacement_transaction_id = state.transaction_id.checked_sub(1)?;
+    Some(IndexedMemoryContext {
+        opcode: 0xCB,
+        prefix,
+        pc_after_opcode: state.instruction_address,
+        index_base: state.original_value,
+        effective_address: state.result,
+        previous_flags: state.previous_flags,
+        refresh_after_m1: state.refresh_after_m1,
+        m1_transaction_id: displacement_transaction_id.checked_sub(1)?,
+        displacement_transaction_id,
+    })
+}
+
+fn indexed_cb_internal_state_valid(
+    state: InternalTStateState,
+    registers: Z80Registers,
+    architectural_state: Z80ArchitecturalState,
+    next_transaction_id: u64,
+) -> bool {
+    let Some(context) = indexed_cb_internal_context(state) else {
+        return false;
+    };
+    let displacement = context.effective_address.wrapping_sub(context.index_base) as i16;
+    matches!(
+        state.phase,
+        InternalTStatePhase::T12 | InternalTStatePhase::T13
+    ) && indexed_memory_context_valid(context, registers, architectural_state)
+        && state.register_pair == Z80RegisterPair::HL
+        && state.source_is_index
+        && state.original_value == context.index_base
+        && state.source_value == Some(displacement as u16)
+        && (-128..=127).contains(&displacement)
+        && state.result == context.effective_address
+        && state.result_flags == state.previous_flags
+        && registers.pc == context.pc_after_opcode.wrapping_add(2)
+        && registers.r == context.refresh_after_m1
+        && architectural_state.f == context.previous_flags
+        && architectural_state.wz == Some(context.effective_address)
+        && state.transaction_id.checked_add(1) == Some(next_transaction_id)
+}
+
 fn indexed_memory_context_valid(
     context: IndexedMemoryContext,
     _registers: Z80Registers,
@@ -433,7 +509,8 @@ fn indexed_memory_context_valid(
     };
     (is_indexed_memory_e4a_opcode(context.opcode)
         || is_indexed_memory_alu_e4b_opcode(context.opcode)
-        || is_indexed_memory_inc_dec_e4c_opcode(context.opcode))
+        || is_indexed_memory_inc_dec_e4c_opcode(context.opcode)
+        || context.opcode == 0xCB)
         && index_matches
         && context.m1_transaction_id.checked_add(1) == Some(context.displacement_transaction_id)
 }
@@ -858,6 +935,13 @@ pub enum MemoryWritePurpose {
         previous_flags: u8,
         flags: u8,
     },
+    IndexedCb {
+        context: IndexedMemoryContext,
+        subopcode: u8,
+        sampled_value: u8,
+        result: u8,
+        flags: u8,
+    },
     CallReturnHigh {
         opcode: u8,
         instruction_address: u16,
@@ -1001,6 +1085,7 @@ impl MemoryWritePurpose {
             Self::CbMemory { subopcode, .. } => subopcode,
             Self::IndexedStore { context, .. } => context.opcode,
             Self::IndexedIncDec { context, .. } => context.opcode,
+            Self::IndexedCb { subopcode, .. } => subopcode,
         }
     }
 }
@@ -1769,6 +1854,20 @@ pub enum MemoryReadPurpose {
         context: IndexedMemoryContext,
         accumulator: u8,
     },
+    IndexedCbDisplacement(IndexedMemoryContext),
+    IndexedCbOpcode(IndexedMemoryContext),
+    IndexedCbEffective {
+        context: IndexedMemoryContext,
+        subopcode: u8,
+    },
+    IndexedCbEffectivePending {
+        context: IndexedMemoryContext,
+        subopcode: u8,
+        sampled_value: u8,
+        result: u8,
+        flags: u8,
+        write_transaction_id: Option<u64>,
+    },
     LoadRegisterPairImmediateLow(Z80RegisterPair),
     LoadRegisterPairImmediateHigh {
         register: Z80RegisterPair,
@@ -2350,6 +2449,7 @@ pub enum Z80ExecutionSnapshot {
     ExSpHl(ExSpHlSnapshot),
     InstructionBoundary { opcode: u8 },
     PrefixedInstructionBoundary { prefix: M1Prefix, opcode: u8 },
+    IndexedCbInstructionBoundary { prefix: M1Prefix, opcode: u8 },
     Fault { opcode: u8, address: u16 },
 }
 
@@ -3078,6 +3178,7 @@ enum Execution {
     ExSpHl(ExSpHlState),
     InstructionBoundary { opcode: u8 },
     PrefixedInstructionBoundary { prefix: M1Prefix, opcode: u8 },
+    IndexedCbInstructionBoundary { prefix: M1Prefix, opcode: u8 },
     Fault { opcode: u8, address: u16 },
 }
 
@@ -3208,7 +3309,8 @@ impl Z80 {
                 return Err(Z80Error::InstructionAlreadyActive);
             }
             Execution::InstructionBoundary { .. }
-            | Execution::PrefixedInstructionBoundary { .. } => {
+            | Execution::PrefixedInstructionBoundary { .. }
+            | Execution::IndexedCbInstructionBoundary { .. } => {
                 return Err(Z80Error::InstructionBoundaryPending);
             }
             Execution::Fault { .. } => return Err(Z80Error::NoInstructionActive),
@@ -3338,7 +3440,8 @@ impl Z80 {
                 phase: state.phase,
             }),
             Execution::InstructionBoundary { opcode }
-            | Execution::PrefixedInstructionBoundary { opcode, .. } => {
+            | Execution::PrefixedInstructionBoundary { opcode, .. }
+            | Execution::IndexedCbInstructionBoundary { opcode, .. } => {
                 Ok(Z80Action::InstructionBoundary { opcode })
             }
             Execution::Ready => Err(Z80Error::NoInstructionActive),
@@ -3572,8 +3675,37 @@ impl Z80 {
                         return Ok(());
                     }
                     if opcode == 0xCB
-                        || classify_index_opcode(opcode) == IndexOpcodeClass::IndexedCb
+                        && classify_index_opcode(opcode) == IndexOpcodeClass::IndexedCb
                     {
+                        let index_value = match m1.prefix {
+                            M1Prefix::IndexIx => self.architectural_state.ix,
+                            M1Prefix::IndexIy => self.architectural_state.iy,
+                            M1Prefix::Base | M1Prefix::Ed | M1Prefix::Cb => {
+                                return Err(Z80Error::InvalidSnapshot);
+                            }
+                        };
+                        let context = IndexedMemoryContext {
+                            opcode: 0xCB,
+                            prefix: m1.prefix,
+                            pc_after_opcode: next_pc,
+                            index_base: index_value,
+                            effective_address: 0,
+                            previous_flags: self.architectural_state.f,
+                            refresh_after_m1: m1.refresh_after_m1,
+                            m1_transaction_id: m1.transaction_id,
+                            displacement_transaction_id: m1.operand_transaction_id,
+                        };
+                        self.registers.pc = next_pc;
+                        self.registers.r = m1.refresh_after_m1;
+                        self.execution = Execution::MemoryRead(MemoryReadState {
+                            transaction_id: m1.operand_transaction_id,
+                            address: next_pc,
+                            phase: MemoryReadPhase::T1,
+                            purpose: MemoryReadPurpose::IndexedCbDisplacement(context),
+                        });
+                        return Ok(());
+                    }
+                    if classify_index_opcode(opcode) == IndexOpcodeClass::IndexedCb {
                         self.registers.pc = next_pc;
                         self.registers.r = m1.refresh_after_m1;
                         self.execution = Execution::Fault {
@@ -5136,6 +5268,72 @@ impl Z80 {
                     return Err(Z80Error::UnexpectedInput);
                 }
                 match read.purpose {
+                    MemoryReadPurpose::IndexedCbEffectivePending {
+                        context,
+                        subopcode,
+                        sampled_value,
+                        result,
+                        flags,
+                        write_transaction_id,
+                    } => {
+                        let expected = indexed_cb_result_and_flags(
+                            subopcode,
+                            sampled_value,
+                            context.previous_flags,
+                        )
+                        .ok_or(Z80Error::InvalidSnapshot)?;
+                        let transaction_sequence_valid = match write_transaction_id {
+                            Some(write_id) => {
+                                read.transaction_id.checked_add(1) == Some(write_id)
+                                    && write_id.checked_add(1) == Some(self.next_transaction_id)
+                                    && expected.2
+                            }
+                            None => {
+                                read.transaction_id.checked_add(1) == Some(self.next_transaction_id)
+                                    && !expected.2
+                            }
+                        };
+                        if context.opcode != 0xCB
+                            || !indexed_memory_context_valid(
+                                context,
+                                self.registers,
+                                self.architectural_state,
+                            )
+                            || read.address != context.effective_address
+                            || read.transaction_id
+                                != context.displacement_transaction_id.wrapping_add(2)
+                            || self.registers.pc != context.pc_after_opcode.wrapping_add(2)
+                            || self.registers.r != context.refresh_after_m1
+                            || self.architectural_state.f != context.previous_flags
+                            || self.architectural_state.wz != Some(context.effective_address)
+                            || read.phase != MemoryReadPhase::T4
+                            || expected != (result, flags, write_transaction_id.is_some())
+                            || !transaction_sequence_valid
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        self.architectural_state.f = flags;
+                        if let Some(write_transaction_id) = write_transaction_id {
+                            self.execution = Execution::MemoryWrite(MemoryWriteState {
+                                transaction_id: write_transaction_id,
+                                address: context.effective_address,
+                                data: result,
+                                phase: MemoryWritePhase::T1,
+                                purpose: MemoryWritePurpose::IndexedCb {
+                                    context,
+                                    subopcode,
+                                    sampled_value,
+                                    result,
+                                    flags,
+                                },
+                            });
+                        } else {
+                            self.execution = Execution::IndexedCbInstructionBoundary {
+                                prefix: context.prefix,
+                                opcode: subopcode,
+                            };
+                        }
+                    }
                     MemoryReadPurpose::CbBitPending {
                         instruction_address,
                         subopcode,
@@ -5435,6 +5633,123 @@ impl Z80 {
                     return Err(Z80Error::InvalidBusSample);
                 }
                 match read.purpose {
+                    MemoryReadPurpose::IndexedCbEffective { context, subopcode } => {
+                        if context.opcode != 0xCB
+                            || !indexed_memory_context_valid(
+                                context,
+                                self.registers,
+                                self.architectural_state,
+                            )
+                            || read.address != context.effective_address
+                            || read.transaction_id
+                                != context.displacement_transaction_id.wrapping_add(2)
+                            || read.transaction_id.checked_add(1) != Some(self.next_transaction_id)
+                            || self.registers.pc != context.pc_after_opcode.wrapping_add(2)
+                            || self.registers.r != context.refresh_after_m1
+                            || self.architectural_state.f != context.previous_flags
+                            || self.architectural_state.wz != Some(context.effective_address)
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        let (result, flags, writes_memory) = indexed_cb_result_and_flags(
+                            subopcode,
+                            sample.value() as u8,
+                            context.previous_flags,
+                        )
+                        .ok_or(Z80Error::InvalidSnapshot)?;
+                        let write_transaction_id = if writes_memory {
+                            let transaction_id = self.next_transaction_id;
+                            self.next_transaction_id = transaction_id
+                                .checked_add(1)
+                                .ok_or(Z80Error::RequestIdExhausted)?;
+                            Some(transaction_id)
+                        } else {
+                            None
+                        };
+                        read.purpose = MemoryReadPurpose::IndexedCbEffectivePending {
+                            context,
+                            subopcode,
+                            sampled_value: sample.value() as u8,
+                            result,
+                            flags,
+                            write_transaction_id,
+                        };
+                        read.phase = MemoryReadPhase::T4;
+                        self.execution = Execution::MemoryRead(read);
+                    }
+                    MemoryReadPurpose::IndexedCbDisplacement(mut context) => {
+                        if context.opcode != 0xCB
+                            || !indexed_memory_context_valid(
+                                context,
+                                self.registers,
+                                self.architectural_state,
+                            )
+                            || read.address != context.pc_after_opcode
+                            || read.transaction_id != context.displacement_transaction_id
+                            || read.transaction_id.checked_add(1) != Some(self.next_transaction_id)
+                            || self.registers.pc != context.pc_after_opcode
+                            || self.registers.r != context.refresh_after_m1
+                            || self.architectural_state.f != context.previous_flags
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        let displacement = sample.value() as u8 as i8;
+                        context.effective_address = context
+                            .index_base
+                            .wrapping_add_signed(i16::from(displacement));
+                        self.registers.pc = context.pc_after_opcode.wrapping_add(1);
+                        self.architectural_state.wz = Some(context.effective_address);
+                        let transaction_id = self.next_transaction_id;
+                        self.next_transaction_id = transaction_id
+                            .checked_add(1)
+                            .ok_or(Z80Error::RequestIdExhausted)?;
+                        self.execution = Execution::MemoryRead(MemoryReadState {
+                            transaction_id,
+                            address: context.pc_after_opcode.wrapping_add(1),
+                            phase: MemoryReadPhase::T1,
+                            purpose: MemoryReadPurpose::IndexedCbOpcode(context),
+                        });
+                    }
+                    MemoryReadPurpose::IndexedCbEffectivePending { .. } => {
+                        return Err(Z80Error::InvalidSnapshot);
+                    }
+                    MemoryReadPurpose::IndexedCbOpcode(context) => {
+                        if context.opcode != 0xCB
+                            || !indexed_memory_context_valid(
+                                context,
+                                self.registers,
+                                self.architectural_state,
+                            )
+                            || read.address != context.pc_after_opcode.wrapping_add(1)
+                            || read.transaction_id
+                                != context.displacement_transaction_id.wrapping_add(1)
+                            || read.transaction_id.checked_add(1) != Some(self.next_transaction_id)
+                            || self.registers.pc != context.pc_after_opcode.wrapping_add(1)
+                            || self.registers.r != context.refresh_after_m1
+                            || self.architectural_state.f != context.previous_flags
+                            || self.architectural_state.wz != Some(context.effective_address)
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        let displacement =
+                            context.effective_address.wrapping_sub(context.index_base);
+                        self.registers.pc = context.pc_after_opcode.wrapping_add(2);
+                        self.execution = Execution::InternalTState(InternalTStateState {
+                            transaction_id: read.transaction_id,
+                            instruction_address: context.pc_after_opcode,
+                            opcode: sample.value() as u8,
+                            register_pair: Z80RegisterPair::HL,
+                            index_target: Some(context.prefix),
+                            source_is_index: true,
+                            original_value: context.index_base,
+                            source_value: Some(displacement),
+                            result: context.effective_address,
+                            previous_flags: context.previous_flags,
+                            result_flags: context.previous_flags,
+                            refresh_after_m1: context.refresh_after_m1,
+                            phase: InternalTStatePhase::T12,
+                        });
+                    }
                     MemoryReadPurpose::IndexedDisplacement(mut context) => {
                         if !indexed_memory_context_valid(
                             context,
@@ -7367,6 +7682,48 @@ impl Z80 {
                     return Err(Z80Error::InvalidMemoryCommit);
                 }
                 match write.purpose {
+                    MemoryWritePurpose::IndexedCb {
+                        context,
+                        subopcode,
+                        sampled_value,
+                        result,
+                        flags,
+                    } => {
+                        let expected = indexed_cb_result_and_flags(
+                            subopcode,
+                            sampled_value,
+                            context.previous_flags,
+                        )
+                        .ok_or(Z80Error::InvalidSnapshot)?;
+                        if context.opcode != 0xCB
+                            || !indexed_memory_context_valid(
+                                context,
+                                self.registers,
+                                self.architectural_state,
+                            )
+                            || !expected.2
+                            || expected.0 != result
+                            || expected.1 != flags
+                            || write.address != context.effective_address
+                            || write.data != result
+                            || write.transaction_id
+                                != context.displacement_transaction_id.wrapping_add(3)
+                            || write.transaction_id.checked_add(1) != Some(self.next_transaction_id)
+                            || self.registers.pc != context.pc_after_opcode.wrapping_add(2)
+                            || self.registers.r != context.refresh_after_m1
+                            || self.architectural_state.f != flags
+                            || self.architectural_state.wz != Some(context.effective_address)
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        if let Some(destination) = indexed_cb_destination(subopcode) {
+                            self.registers.write_register8(destination, result);
+                        }
+                        self.execution = Execution::IndexedCbInstructionBoundary {
+                            prefix: context.prefix,
+                            opcode: subopcode,
+                        };
+                    }
                     MemoryWritePurpose::IndexedStore {
                         context,
                         value,
@@ -8775,6 +9132,40 @@ impl Z80 {
         }
 
         if let Execution::InternalTState(mut state) = self.execution
+            && indexed_cb_internal_state_valid(
+                state,
+                self.registers,
+                self.architectural_state,
+                self.next_transaction_id,
+            )
+        {
+            if input != Z80TStateInput::default() {
+                return Err(Z80Error::UnexpectedInput);
+            }
+            if state.phase == InternalTStatePhase::T12 {
+                state.phase = InternalTStatePhase::T13;
+                self.execution = Execution::InternalTState(state);
+            } else {
+                let context =
+                    indexed_cb_internal_context(state).ok_or(Z80Error::InvalidSnapshot)?;
+                let transaction_id = self.next_transaction_id;
+                self.next_transaction_id = transaction_id
+                    .checked_add(1)
+                    .ok_or(Z80Error::RequestIdExhausted)?;
+                self.execution = Execution::MemoryRead(MemoryReadState {
+                    transaction_id,
+                    address: context.effective_address,
+                    phase: MemoryReadPhase::T1,
+                    purpose: MemoryReadPurpose::IndexedCbEffective {
+                        context,
+                        subopcode: state.opcode,
+                    },
+                });
+            }
+            return Ok(());
+        }
+
+        if let Execution::InternalTState(mut state) = self.execution
             && indexed_memory_internal_state_valid(
                 state,
                 self.registers,
@@ -9011,6 +9402,9 @@ impl Z80 {
             Execution::PrefixedInstructionBoundary { prefix, opcode } => {
                 Z80ExecutionSnapshot::PrefixedInstructionBoundary { prefix, opcode }
             }
+            Execution::IndexedCbInstructionBoundary { prefix, opcode } => {
+                Z80ExecutionSnapshot::IndexedCbInstructionBoundary { prefix, opcode }
+            }
             Execution::Fault { opcode, address } => Z80ExecutionSnapshot::Fault { opcode, address },
         };
         Z80Snapshot {
@@ -9101,6 +9495,103 @@ impl Z80 {
             }
             Z80ExecutionSnapshot::MemoryRead(state) => {
                 let purpose_valid = match state.purpose {
+                    MemoryReadPurpose::IndexedCbDisplacement(context) => {
+                        context.opcode == 0xCB
+                            && indexed_memory_context_valid(
+                                context,
+                                snapshot.registers,
+                                snapshot.architectural_state,
+                            )
+                            && state.address == context.pc_after_opcode
+                            && snapshot.registers.pc == context.pc_after_opcode
+                            && snapshot.registers.r == context.refresh_after_m1
+                            && snapshot.architectural_state.f == context.previous_flags
+                            && state.transaction_id == context.displacement_transaction_id
+                            && context.displacement_transaction_id.checked_add(1)
+                                == Some(snapshot.next_transaction_id)
+                            && state.phase != MemoryReadPhase::T4
+                    }
+                    MemoryReadPurpose::IndexedCbOpcode(context) => {
+                        context.opcode == 0xCB
+                            && indexed_memory_context_valid(
+                                context,
+                                snapshot.registers,
+                                snapshot.architectural_state,
+                            )
+                            && state.address == context.pc_after_opcode.wrapping_add(1)
+                            && snapshot.registers.pc == context.pc_after_opcode.wrapping_add(1)
+                            && snapshot.registers.r == context.refresh_after_m1
+                            && snapshot.architectural_state.f == context.previous_flags
+                            && snapshot.architectural_state.wz == Some(context.effective_address)
+                            && state.transaction_id
+                                == context.displacement_transaction_id.wrapping_add(1)
+                            && state.transaction_id.checked_add(1)
+                                == Some(snapshot.next_transaction_id)
+                            && state.phase != MemoryReadPhase::T4
+                    }
+                    MemoryReadPurpose::IndexedCbEffective {
+                        context,
+                        subopcode: _,
+                    } => {
+                        context.opcode == 0xCB
+                            && indexed_memory_context_valid(
+                                context,
+                                snapshot.registers,
+                                snapshot.architectural_state,
+                            )
+                            && state.address == context.effective_address
+                            && snapshot.registers.pc == context.pc_after_opcode.wrapping_add(2)
+                            && snapshot.registers.r == context.refresh_after_m1
+                            && snapshot.architectural_state.f == context.previous_flags
+                            && snapshot.architectural_state.wz == Some(context.effective_address)
+                            && state.transaction_id
+                                == context.displacement_transaction_id.wrapping_add(2)
+                            && state.transaction_id.checked_add(1)
+                                == Some(snapshot.next_transaction_id)
+                            && state.phase != MemoryReadPhase::T4
+                    }
+                    MemoryReadPurpose::IndexedCbEffectivePending {
+                        context,
+                        subopcode,
+                        sampled_value,
+                        result,
+                        flags,
+                        write_transaction_id,
+                    } => {
+                        let expected = indexed_cb_result_and_flags(
+                            subopcode,
+                            sampled_value,
+                            context.previous_flags,
+                        );
+                        let transaction_valid = match write_transaction_id {
+                            Some(write_id) => {
+                                state.transaction_id.checked_add(1) == Some(write_id)
+                                    && write_id.checked_add(1) == Some(snapshot.next_transaction_id)
+                                    && expected.is_some_and(|(_, _, writes)| writes)
+                            }
+                            None => {
+                                state.transaction_id.checked_add(1)
+                                    == Some(snapshot.next_transaction_id)
+                                    && expected.is_some_and(|(_, _, writes)| !writes)
+                            }
+                        };
+                        context.opcode == 0xCB
+                            && indexed_memory_context_valid(
+                                context,
+                                snapshot.registers,
+                                snapshot.architectural_state,
+                            )
+                            && state.address == context.effective_address
+                            && snapshot.registers.pc == context.pc_after_opcode.wrapping_add(2)
+                            && snapshot.registers.r == context.refresh_after_m1
+                            && snapshot.architectural_state.f == context.previous_flags
+                            && snapshot.architectural_state.wz == Some(context.effective_address)
+                            && state.transaction_id
+                                == context.displacement_transaction_id.wrapping_add(2)
+                            && state.phase == MemoryReadPhase::T4
+                            && expected == Some((result, flags, write_transaction_id.is_some()))
+                            && transaction_valid
+                    }
                     MemoryReadPurpose::IndexedDisplacement(context) => {
                         indexed_memory_context_valid(
                             context,
@@ -9988,6 +10479,14 @@ impl Z80 {
                             && state.transaction_id.checked_add(2)
                                 == Some(snapshot.next_transaction_id)
                     }
+                    MemoryReadPurpose::IndexedCbEffectivePending {
+                        write_transaction_id: Some(write_id),
+                        ..
+                    } => {
+                        state.transaction_id.checked_add(1) == Some(write_id)
+                            && state.transaction_id.checked_add(2)
+                                == Some(snapshot.next_transaction_id)
+                    }
                     MemoryReadPurpose::EdBlockIoOutput(context) => {
                         state.transaction_id.checked_add(1)
                             == context.second_m1_transaction_id.checked_add(2)
@@ -10022,7 +10521,8 @@ impl Z80 {
                         address.wrapping_add(1)
                     }
                     MemoryWritePurpose::IncDecIndirectHl { .. } => snapshot.registers.hl,
-                    MemoryWritePurpose::IndexedIncDec { context, .. } => context.effective_address,
+                    MemoryWritePurpose::IndexedIncDec { context, .. }
+                    | MemoryWritePurpose::IndexedCb { context, .. } => context.effective_address,
                     MemoryWritePurpose::EdNibbleRotate { original_hl, .. } => original_hl,
                     MemoryWritePurpose::EdBlockIoInput { context, .. } => context.original_hl,
                     MemoryWritePurpose::EdBlockTransfer { original_de, .. } => original_de,
@@ -10122,6 +10622,36 @@ impl Z80 {
                         state.data == expected_data
                             && flags == expected_flags
                             && snapshot.architectural_state.f == flags
+                    }
+                    MemoryWritePurpose::IndexedCb {
+                        context,
+                        subopcode,
+                        sampled_value,
+                        result,
+                        flags,
+                    } => {
+                        let expected = indexed_cb_result_and_flags(
+                            subopcode,
+                            sampled_value,
+                            context.previous_flags,
+                        );
+                        context.opcode == 0xCB
+                            && indexed_memory_context_valid(
+                                context,
+                                snapshot.registers,
+                                snapshot.architectural_state,
+                            )
+                            && expected == Some((result, flags, true))
+                            && state.address == context.effective_address
+                            && state.data == result
+                            && state.transaction_id
+                                == context.displacement_transaction_id.wrapping_add(3)
+                            && state.transaction_id.checked_add(1)
+                                == Some(snapshot.next_transaction_id)
+                            && snapshot.registers.pc == context.pc_after_opcode.wrapping_add(2)
+                            && snapshot.registers.r == context.refresh_after_m1
+                            && snapshot.architectural_state.f == flags
+                            && snapshot.architectural_state.wz == Some(context.effective_address)
                     }
                     MemoryWritePurpose::IndexedIncDec {
                         context,
@@ -10699,6 +11229,26 @@ impl Z80 {
                     snapshot.architectural_state,
                     snapshot.next_transaction_id,
                 );
+                let indexed_cb_valid = indexed_cb_internal_state_valid(
+                    InternalTStateState {
+                        transaction_id: state.transaction_id,
+                        instruction_address: state.instruction_address,
+                        opcode: state.opcode,
+                        register_pair: state.register_pair,
+                        index_target: state.index_target,
+                        source_is_index: state.source_is_index,
+                        original_value: state.original_value,
+                        source_value: state.source_value,
+                        result: state.result,
+                        previous_flags: state.previous_flags,
+                        result_flags: state.result_flags,
+                        refresh_after_m1: state.refresh_after_m1,
+                        phase: state.phase,
+                    },
+                    snapshot.registers,
+                    snapshot.architectural_state,
+                    snapshot.next_transaction_id,
+                );
                 let inc_dec_valid = if state.index_target.is_none()
                     && !state.source_is_index
                     && let Some((expected_pair, is_increment)) =
@@ -10850,16 +11400,20 @@ impl Z80 {
                 } else {
                     false
                 };
-                let expected_pc = if indexed_memory_valid {
-                    state
-                        .instruction_address
-                        .wrapping_add(if state.opcode == 0x36 { 2 } else { 1 })
+                let expected_pc = if indexed_memory_valid || indexed_cb_valid {
+                    state.instruction_address.wrapping_add(
+                        if indexed_cb_valid || state.opcode == 0x36 {
+                            2
+                        } else {
+                            1
+                        },
+                    )
                 } else {
                     state
                         .instruction_address
                         .wrapping_add(if state.index_target.is_some() { 2 } else { 1 })
                 };
-                let transaction_sequence_valid = if indexed_memory_valid {
+                let transaction_sequence_valid = if indexed_memory_valid || indexed_cb_valid {
                     state.transaction_id.checked_add(1) == Some(snapshot.next_transaction_id)
                 } else {
                     state.transaction_id.checked_add(2) == Some(snapshot.next_transaction_id)
@@ -10873,7 +11427,8 @@ impl Z80 {
                         && !ed_adc_sbc_hl_valid
                         && !index_inc_dec_valid
                         && !index_add_valid
-                        && !indexed_memory_valid)
+                        && !indexed_memory_valid
+                        && !indexed_cb_valid)
                 {
                     return Err(Z80Error::InvalidSnapshot);
                 }
@@ -11397,6 +11952,10 @@ impl Z80 {
             {
                 Execution::PrefixedInstructionBoundary { prefix, opcode }
             }
+            Z80ExecutionSnapshot::IndexedCbInstructionBoundary {
+                prefix: prefix @ (M1Prefix::IndexIx | M1Prefix::IndexIy),
+                opcode,
+            } => Execution::IndexedCbInstructionBoundary { prefix, opcode },
             Z80ExecutionSnapshot::PrefixedInstructionBoundary {
                 prefix: M1Prefix::Cb,
                 opcode,

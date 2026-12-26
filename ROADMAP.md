@@ -1,12 +1,14 @@
-> **Checkpoint de produção — 26/12/2026:** main = `fe126f0f689b3f04e34086ba94b652130013e0ef`. PR #2127 E4A e PR #2128 E4B MERGED; snapshot CPU-local v38.
+> **Checkpoint de produção — 26/12/2026:** main = `7817692142f86214b01bc5918501fa3de8033f87`. PR #2127 E4A, #2128 E4B e #2129 E4C MERGED; snapshot CPU-local v39.
 >
-> **Cobertura Z80 DD/FD:** main 204 implementados + 3 prefixos parciais + 49 faltantes por espaço (167 fallbacks BASE + 37 operações IX/IY). Candidato E4C: 206 implementados + 3 parciais + 47 faltantes por espaço; 4 encodings INC/DEC, snapshot v39.
+> **Cobertura Z80 DD/FD:** main 206 implementados + 3 prefixos parciais + 47 faltantes por espaço (167 fallbacks BASE + 39 operações IX/IY), incluindo E4C.
 >
 > **E4B:** 16 encodings ALU indexada integradas na main. CI pós-merge #51878475609: workspace/component tests, A08-5, R3 e documentação PASS; R4 adversarial probes #51878150475 PASS. Release build não é pré-requisito intermediário.
 >
 > **E4C:** PR #2129 aberta na branch `feat/z80-indexed-incdec-e4c-20261226`; INC/DEC indexado, read-modify-write 23T/6 M-cycles (4,4,3,5,4,3), WAIT, snapshot v39 e prefixos repetidos/alternados. Primeiro CI detectou expectativa incompatível de X/Y herdada da V1; teste/documentação corrigidos para preservar bits indefinidos do contrato V2. Novo CI PENDING; VALIDATED=PENDING; MERGED=PENDING.
 >
-> **Próximas fatias:** integrar E4C; depois DDCB/FDCB, interrupções e fechamento E7. V1 permanece referência comportamental, nunca arquitetura importada.
+> **E5 candidato:** branch `feat/z80-indexed-cb-e5-20261226`; DDCB/FDCB, 512 encodings, snapshot v40, BIT 20T/5 M-cycles, RMW 23T/6 M-cycles, WAIT e restore/replay. Implementado no branch; VALIDATED=PENDING; MERGED=PENDING. V2 mantém bits indefinidos S/PV/X/Y; V1 flags/WZ históricos permanecem OBSERVATION.
+
+**Próximas fatias após E5:** IXH/IXL/IYH/IYL e exceções H/L, interrupções e fechamento E7. V1 permanece referência comportamental, nunca arquitetura importada.
 >
 > ---
 >

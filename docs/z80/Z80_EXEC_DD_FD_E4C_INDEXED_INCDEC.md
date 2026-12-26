@@ -1,6 +1,6 @@
 # Z80 DD/FD E4C — indexed-memory INC/DEC
 
-**Status:** IMPLEMENTED in candidate branch; VALIDATED=PENDING workflow; MERGED=PENDING.
+**Status:** IMPLEMENTED, VALIDATED and MERGED. PR #2129; validated HEAD `477491962184bd3e6af267021188d03625eb0f73`; squash merge / main SHA `7817692142f86214b01bc5918501fa3de8033f87`. PR CI run `51895274004` PASS; R4 probes run `51895274357` PASS; post-merge CI run `51895616526` PASS.
 
 ## Scope
 
@@ -62,4 +62,4 @@ Snapshot validation checks the indexed context, last-prefix selection, effective
 
 The four DD/FD rows are added to `Z80_OPCODE_MATRIX_20261225.tsv`; eight single/repeated/alternating prefix sequences are added to `Z80_PREFIX_SEQUENCE_MATRIX_20261225.tsv`. The opcode inventory checks 23 T-states, six M-cycles, all four encodings, and both test IDs.
 
-The workload status remains PENDING until the workflow passes on the exact PR HEAD. Do not promote it to PASS from compilation alone.
+**Validation evidence:** PR CI run `51895274004` and post-merge CI run `51895616526` PASS on their exact SHAs. R4 adversarial probes `51895274357` PASS. The targeted Z80 package, workspace tests, A08-5, R3 source package and documentation hygiene all passed. Conditional jobs marked SKIPPED were not counted as PASS.
