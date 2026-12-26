@@ -430,4 +430,4 @@ Atualizar este quadro a cada commit/etapa na PR-mestre funcional #2138. Nunca ma
 - Próxima etapa: 07E — implementar IM0 e opcode injetado na mesma PR #2138. Nenhuma ROM/BIOS será usada.
 
 
-**Documentação integrada na PR funcional #2138:** commit f967faf24408a71b692c67a9c381fb8620737a95 atualiza README, PROJECT_INSTRUCTIONS, WORK_STATE, ROADMAP, OPERATIONAL_STATE, crates/z80-core/README e contratos CHRONOS/INTACK para IM2 e snapshot v46. CI do checkpoint documental 51992249460: workspace, componentes, Linux A08-5, R3 e docs hygiene SUCCESS; Rust quality queued no último registro. R4 51992249452 SUCCESS. Release build e jobs condicionais SKIPPED não são PASS.
+**Documentação integrada na PR funcional #2138:** commit f967faf24408a71b692c67a9c381fb8620737a95 atualiza README, PROJECT_INSTRUCTIONS, WORK_STATE, ROADMAP, OPERATIONAL_STATE, crates/z80-core/README e contratos CHRONOS/INTACK para IM2 e snapshot v46. CI do checkpoint documental 51992249460 SUCCESS; workspace, componentes, Linux A08-5, R3, docs hygiene e Rust quality SUCCESS. R4 51992249452 SUCCESS. Release build e jobs condicionais SKIPPED não são PASS.
