@@ -14437,6 +14437,15 @@ fn im1_int_acceptance_preflights_both_stack_transaction_ids_atomically() {
 }
 
 fn complete_im0_acknowledge(cpu: &mut Z80, injected_opcode: u8) -> u64 {
+    complete_im0_acknowledge_with_wait(cpu, injected_opcode, 0)
+}
+
+fn complete_im0_acknowledge_with_wait(
+    cpu: &mut Z80,
+    injected_opcode: u8,
+    wait_tstates: u8,
+) -> u64 {
+    assert!(wait_tstates <= 2);
     let transaction_id = cpu.begin_instruction().unwrap();
     cpu.complete_interrupt_acknowledge_tstate(Z80TStateInput::default(), None)
         .unwrap();
@@ -14446,7 +14455,7 @@ fn complete_im0_acknowledge(cpu: &mut Z80, injected_opcode: u8) -> u64 {
             io_key(transaction_id),
             0,
             WaitBoundary::T2Falling,
-            false,
+            wait_tstates >= 1,
         ),
         None,
     )
@@ -14457,7 +14466,7 @@ fn complete_im0_acknowledge(cpu: &mut Z80, injected_opcode: u8) -> u64 {
             io_key(transaction_id),
             1,
             WaitBoundary::TwFalling,
-            false,
+            wait_tstates >= 2,
         ),
         None,
     )
@@ -14900,5 +14909,23 @@ fn im0_injected_index_prefix_continues_through_memory_fetched_indexed_cb() {
     assert_eq!(
         cpu.next_action().unwrap(),
         Z80Action::InstructionBoundary { opcode: 0x06 }
+    );
+}
+
+#[test]
+fn im0_injected_nop_survives_two_intack_wait_states_and_snapshot_restore() {
+    let initial = Z80Registers {
+        pc: 0x6600,
+        r: 0xFE,
+        ..Z80Registers::default()
+    };
+    let mut cpu = im0_pending_cpu(initial);
+    complete_im0_acknowledge_with_wait(&mut cpu, 0x00, 2);
+
+    assert_eq!(cpu.registers().pc, initial.pc);
+    assert_eq!(cpu.registers().r, 0xFF);
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InstructionBoundary { opcode: 0x00 }
     );
 }
