@@ -571,6 +571,9 @@ fn run_one_instruction_inner(
                 };
                 cpu.complete_io_write_tstate(input)?;
             }
+            Z80Action::InterruptAcknowledge(_) | Z80Action::InterruptAcknowledgeComplete { .. } => {
+                return Err(Z80Error::InterruptServicePending);
+            }
             Z80Action::InternalTState { .. } | Z80Action::NmiInternalTState { .. } => {
                 bus.tstates += 1;
                 cpu.complete_internal_tstate(Z80TStateInput::default())?;
