@@ -1975,12 +1975,23 @@ fn snapshot_is_valid(snapshot: &BusTransactionSnapshot) -> bool {
         }
         if last.sample_id == 0 {
             if snapshot.wait.t2_wait_asserted != last.asserted
-                || snapshot.wait.external_wait_pending != (!io_operation && last.asserted)
+                || snapshot.wait.external_wait_pending
+                    != (!io_operation && !intack_operation && last.asserted)
             {
                 return false;
             }
         } else if io_operation && last.sample_id == 1 {
             if snapshot.wait.automatic_tw_count != 1
+                || snapshot.wait.external_wait_pending != last.asserted
+            {
+                return false;
+            }
+        } else if intack_operation && last.sample_id == 1 {
+            if snapshot.wait.automatic_tw_count != 1 || snapshot.wait.external_wait_pending {
+                return false;
+            }
+        } else if intack_operation && last.sample_id == 2 {
+            if snapshot.wait.automatic_tw_count != 2
                 || snapshot.wait.external_wait_pending != last.asserted
             {
                 return false;
@@ -2038,8 +2049,12 @@ fn snapshot_is_valid(snapshot: &BusTransactionSnapshot) -> bool {
     let all_complete = samples_complete && commits_complete;
     let io_automatic_tw_pending =
         io_operation && (snapshot.wait.automatic_tw_count == 0 || snapshot.wait.sample_count < 2);
-    let waiting =
-        snapshot.wait.asserted || snapshot.wait.external_wait_pending || io_automatic_tw_pending;
+    let intack_automatic_tw_pending = intack_operation
+        && (snapshot.wait.automatic_tw_count < 2 || snapshot.wait.sample_count < 3);
+    let waiting = snapshot.wait.asserted
+        || snapshot.wait.external_wait_pending
+        || io_automatic_tw_pending
+        || intack_automatic_tw_pending;
     let has_effects = snapshot.samples.iter().any(Option::is_some)
         || snapshot.commits.iter().any(Option::is_some);
     if io_operation
