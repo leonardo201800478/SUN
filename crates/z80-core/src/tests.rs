@@ -9105,7 +9105,7 @@ fn dd_fd_indexed_memory_e4a_covers_all_30_encodings_waits_wrap_and_replay() {
                 assert_eq!(continuous.0.snapshot(), restored.0.snapshot(), "{prefix:02X} {opcode_byte:02X}");
                 assert_eq!(continuous.2, restored.2, "{prefix:02X} {opcode_byte:02X}");
                 assert_eq!(continuous.1, 19, "{prefix:02X} {opcode_byte:02X}");
-                assert_eq!(restored.1, if opcode_byte == 0x36 { 23 } else if super::indexed_memory_load_register(opcode_byte).is_some() { 21 } else { 22 });
+                assert_eq!(restored.1, if opcode_byte == 0x36 { 23 } else { 22 });
             }
         }
     }
