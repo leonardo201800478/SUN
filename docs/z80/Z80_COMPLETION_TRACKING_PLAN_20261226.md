@@ -642,3 +642,11 @@ The new `DD CB d op` test supplies DD through INTACK, fetches CB from memory, th
 **Status:** IMPLEMENTED + VALIDATED for the ten listed IM0 cases / 07E closure PENDING / MERGED NO. Remaining: audit snapshot/replay equivalence across all suspended IM0 states; check INTACK WAIT asserted/released boundaries; review generic IM0 authorization separately from SMS1 fail-closed behavior; reconcile final opcode/prefix matrix before E7 closure.
 
 Exact-HEAD SUN V2 CI run `52004341388` completed SUCCESS on `08b9342f8c51188745bc89c9d41ba5d83d6d773b`; R4 run `52004341405` also completed SUCCESS. Rust quality/unit regression job `160792605286` completed SUCCESS. All ten listed IM0 cases are validated on this exact SHA. Release build, fmt and Clippy remain SKIPPED in the selective workflow and are not counted as PASS.
+
+### 07E INTACK WAIT continuation — pending exact-HEAD validation (26/12/2026)
+
+Functional candidate: `fc697bc3be85fadc211ed90bc843151458e06d1e` on PR #2138.
+
+Added an IM0-specific INTACK test with two WAIT extension states. The test restores the Z80 snapshot after each suspended INTACK T-state, then verifies the injected NOP reaches the instruction boundary, PC remains unchanged, and refresh R increments exactly once. This supplements the already validated WAIT test on the subsequent `JP nn` operand read.
+
+The previous exact HEAD `08b9342f8c51188745bc89c9d41ba5d83d6d773b` passed all ten IM0 tests, including injected indexed-CB continuation, plus targeted package and workspace regression. The new INTACK WAIT case remains pending until exact-HEAD CI completes.
