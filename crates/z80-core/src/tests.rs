@@ -6966,13 +6966,8 @@ fn nmi_exits_halt_only_on_repeated_m1_t4_and_resumes_acknowledge() {
     // leave the CPU halted while preserving the already-advanced PC.
     let first_halt_m1 = cpu.begin_instruction().unwrap();
     cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-    cpu.complete_m1_tstate(wait(
-        first_halt_m1,
-        0,
-        WaitBoundary::T2Falling,
-        false,
-    ))
-    .unwrap();
+    cpu.complete_m1_tstate(wait(first_halt_m1, 0, WaitBoundary::T2Falling, false))
+        .unwrap();
     cpu.complete_m1_tstate(opcode(first_halt_m1, 0x3E)).unwrap();
     cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
     assert!(cpu.architectural_state().halted);
@@ -6984,14 +6979,10 @@ fn nmi_exits_halt_only_on_repeated_m1_t4_and_resumes_acknowledge() {
     // It is sampled at T4, not at line publication or at the next API call.
     let second_halt_m1 = cpu.begin_instruction().unwrap();
     cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-    cpu.complete_m1_tstate(wait(
-        second_halt_m1,
-        0,
-        WaitBoundary::T2Falling,
-        false,
-    ))
-    .unwrap();
-    cpu.complete_m1_tstate(opcode(second_halt_m1, 0x3E)).unwrap();
+    cpu.complete_m1_tstate(wait(second_halt_m1, 0, WaitBoundary::T2Falling, false))
+        .unwrap();
+    cpu.complete_m1_tstate(opcode(second_halt_m1, 0x3E))
+        .unwrap();
     cpu.set_interrupt_lines(false, true);
     assert!(cpu.architectural_state().interrupt_lines.nmi_edge_pending);
     let before_t4 = cpu.snapshot();
