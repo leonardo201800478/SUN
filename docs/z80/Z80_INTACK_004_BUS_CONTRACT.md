@@ -1,7 +1,7 @@
 # Z80-07C — contrato do ciclo Interrupt Acknowledge (INTACK)
 
-**Estado:** seis-T INTACK com T4 refresh tail e continuação 07D IM1/IM2 VALIDATED na PR #2138; INTACK/IM1 SHA dd145c99dc7e5ae1bd92b80b17abd5616c92ef0a (CI 51988971386, R4 51988971527 SUCCESS); IM2 SHA 1ff93ea6a34089dff21f49bf307d13d2a3392217 (CI 51991704119, R4 51991704132 SUCCESS); não mergeado.
-**PR funcional-mestre:** #2138 — Draft; merge bloqueado até fechamento integral do Z80.
+**Estado:** MERGED pela PR #2138 (merge SHA `99c3c852d6a0a90efd4504c0986c24ca64edd717`); HEAD validado `8254e254f46431cc236ddbafd946dc28b1bbf312`; SUN V2 CI `52009174481` e R4 `52009174482` SUCCESS. Seis-T INTACK com T4 refresh tail e serviços IM1/IM2 genérico integrados.
+**Política de continuação:** uma única PR funcional aberta por vez; a próxima fecha 07E IM0. SMS1 continua IM1-only.
 **Dependência:** Z80-07B validada no SHA `5f890dc77e82b02f19471787fa1814f49ad5d4bd`.
 **Fonte primária:** ZiLOG, *Z80 CPU User Manual*, UM008011-0816, Figure 9, pp. 12–13; WAIT rule, p. 7; CPU Response, pp. 19–20.
 **Fontes complementares:** ZiLOG, *Z80 CPU Product Specification* 03-0027-02; *Z80 Family CPU Peripherals User Manual* UM0081; SMS Power, *SMS Official Docs*.
