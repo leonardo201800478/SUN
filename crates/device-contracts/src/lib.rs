@@ -2411,4 +2411,55 @@ mod tests {
             AuthorizationError::Blocked
         );
     }
+    #[test]
+    fn software_compatibility_intack_is_im1_and_has_no_vdp_device_effect() {
+        let selector = InterruptAcknowledgeAuthorizationSelector::new(
+            ProfileIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            SoftwareDeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
+                .unwrap(),
+            IoOperationId::new("sms1.vdp.interrupt-acknowledge").unwrap(),
+        );
+        let runtime = IoCommitRuntimeIdentity::new(17, 3).unwrap();
+        let authorization =
+            resolve_software_compatibility_interrupt_acknowledge_authorization(
+                selector, runtime,
+            )
+            .unwrap();
+
+        assert_eq!(authorization.basis(), IoAuthorizationBasis::SoftwareCompatibility);
+        assert_eq!(authorization.vector_disposition(), InterruptAcknowledgeVectorDisposition::IgnoredByIm1);
+        assert_eq!(authorization.effect_disposition(), InterruptAcknowledgeEffectDisposition::None);
+        assert!(!authorization.requires_vector_sample());
+        assert!(authorization.authorizes_mode(1));
+        assert!(!authorization.authorizes_mode(0));
+        assert!(!authorization.authorizes_mode(2));
+        assert_eq!(authorization.owner_id(), 17);
+        assert_eq!(authorization.generation(), 3);
+        assert_eq!(authorization.device().revision(), DeviceRevision::Unknown);
+        assert_eq!(authorization.evidence_class(), EvidenceClass::Observation);
+        assert_eq!(authorization.evidence_review_disposition(), EvidenceReviewDisposition::Accepted);
+        assert_eq!(
+            authorization.evidence_digest(),
+            [
+                175, 224, 220, 210, 206, 145, 92, 12, 84, 213, 90, 146, 204, 46, 41, 71,
+                151, 72, 228, 242, 145, 121, 146, 147, 114, 223, 158, 10, 157, 123, 202, 242,
+            ]
+        );
+
+        let wrong_operation = InterruptAcknowledgeAuthorizationSelector::new(
+            ProfileIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            SoftwareDeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
+                .unwrap(),
+            IoOperationId::new("sms1.vdp.status-read").unwrap(),
+        );
+        assert_eq!(
+            resolve_software_compatibility_interrupt_acknowledge_authorization(
+                wrong_operation, runtime
+            ),
+            Err(AuthorizationError::Blocked)
+        );
+    }
+
 }
