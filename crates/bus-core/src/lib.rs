@@ -3169,7 +3169,7 @@ mod tests {
     }
 
     #[test]
-    fn interrupt_acknowledge_requires_an_evidence_backed_vector_sample_boundary() {
+    fn interrupt_acknowledge_requires_registered_authorization_not_an_arbitrary_sample_plan() {
         let unresolved = TransactionDescriptor::new(
             key(1),
             BusOperation::InterruptAcknowledge,
@@ -3179,9 +3179,9 @@ mod tests {
             &[],
             false,
         );
-        assert_eq!(unresolved, Err(TransactionError::InvalidDescriptor));
+        assert_eq!(unresolved, Err(TransactionError::Blocked));
 
-        let evidenced = TransactionDescriptor::new(
+        let fabricated_device_boundary = TransactionDescriptor::new(
             key(1),
             BusOperation::InterruptAcknowledge,
             0xFFFF,
@@ -3194,7 +3194,22 @@ mod tests {
             &[],
             false,
         );
-        assert!(evidenced.is_ok());
+        assert_eq!(fabricated_device_boundary, Err(TransactionError::Blocked));
+
+        let inferred_vector_boundary = TransactionDescriptor::new(
+            key(1),
+            BusOperation::InterruptAcknowledge,
+            0xFFFF,
+            None,
+            &[SamplePlan {
+                marker_id: 0,
+                boundary: BusBoundary::InterruptVectorT3,
+                evidence: EvidenceClass::Inference,
+            }],
+            &[],
+            false,
+        );
+        assert_eq!(inferred_vector_boundary, Err(TransactionError::Blocked));
     }
 
     #[test]
