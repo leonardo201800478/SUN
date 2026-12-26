@@ -13221,8 +13221,8 @@ fn interrupt_mode2_context_valid(
         && context.architectural_state.interrupt_mode == Z80InterruptMode::Mode2
         && !context.architectural_state.iff1
         && !context.architectural_state.iff2
-        && !context.architectural_state.halted
         && !context.architectural_state.int_accept_pending
+        && context.m1_transaction_id.checked_add(5).is_some()
 }
 
 fn interrupt_acknowledge_snapshot_valid(

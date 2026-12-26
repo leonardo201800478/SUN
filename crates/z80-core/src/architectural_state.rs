@@ -7,6 +7,8 @@
 //! behavior. Deterministic defaults are synthetic fixture values, not a claim
 //! about physical Z80 or SMS power-on/reset contents.
 
+/// Version 46 adds resumable IM2 stack and vector-table service.
+/// Version 45 separates the INTACK vector sample from its T4 refresh tail.\n/// Version 44 adds direct IM1 service entry through the RST 38h stack sequencer.\n/// Version 43 adds resumable maskable INT acknowledge, two automatic TW states and vector latch.
 /// Version 42 adds the accepted-INT pending latch to architectural snapshots.
 /// Version 41 adds resumable DD/FD IXH/IXL/IYH/IYL immediate-load continuations.
 /// Version 40 adds resumable DDCB/FDCB displacement, opcode, internal, read and write continuations.
@@ -28,8 +30,6 @@
 /// Version 24 adds ED absolute register-pair load/store snapshots.
 /// Version 23 adds ED IN r,(C) destination and flag-continuation snapshots.
 /// Version 22 adds CB (HL) read-modify-write read/pending/write snapshots.
-/// Version 46 adds resumable IM2 stack and vector-table service.
-/// Version 45 separates the INTACK vector sample from its T4 refresh tail.\n/// Version 44 adds direct IM1 service entry through the RST 38h stack sequencer.\n/// Version 43 adds resumable maskable INT acknowledge, two automatic TW states and vector latch.
 /// Version 21 adds resumable CB BIT (HL) read/T4-pending snapshots.
 /// Version 20 adds HALT repeated-M1 snapshot purpose and halted-state validation.
 /// Version 19 adds resumable EX (SP),HL read/write and internal-tail snapshots.
