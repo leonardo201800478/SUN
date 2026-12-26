@@ -3440,7 +3440,7 @@ impl Z80 {
 
     #[inline]
     fn write_flags(&mut self, flags: u8) {
-        self.write_flags(flags);
+        self.architectural_state.f = flags;
         self.architectural_state.q = Some(flags);
     }
 
