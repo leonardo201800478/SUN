@@ -9002,7 +9002,6 @@ fn dd_fd_absolute_index_pair_load_store_covers_waits_wrap_and_replay() {
     }
 }
 
-
 fn run_indexed_memory_e4a_case(
     prefix_byte: u8,
     opcode_byte: u8,
@@ -9149,8 +9148,7 @@ fn run_indexed_memory_e4a_case(
 #[test]
 fn dd_fd_indexed_memory_e4a_covers_all_30_encodings_waits_wrap_and_replay() {
     let opcodes = [
-        0x46_u8, 0x4E, 0x56, 0x5E, 0x66, 0x6E, 0x7E, 0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x77,
-        0x36,
+        0x46_u8, 0x4E, 0x56, 0x5E, 0x66, 0x6E, 0x7E, 0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x77, 0x36,
     ];
     for prefix in [0xDD_u8, 0xFD] {
         for opcode_byte in opcodes {
@@ -9178,10 +9176,7 @@ fn dd_fd_indexed_memory_e4a_covers_all_30_encodings_waits_wrap_and_replay() {
                 );
                 assert_eq!(continuous.2, restored.2, "{prefix:02X} {opcode_byte:02X}");
                 assert_eq!(continuous.1, 19, "{prefix:02X} {opcode_byte:02X}");
-                assert_eq!(
-                    restored.1,
-                    if opcode_byte == 0x36 { 23 } else { 22 }
-                );
+                assert_eq!(restored.1, if opcode_byte == 0x36 { 23 } else { 22 });
             }
         }
     }
@@ -9198,13 +9193,8 @@ fn complete_index_prefix_chain(
     for prefix in prefixes {
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
         maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
-        cpu.complete_m1_tstate(wait(
-            transaction_id,
-            0,
-            WaitBoundary::T2Falling,
-            false,
-        ))
-        .unwrap();
+        cpu.complete_m1_tstate(wait(transaction_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
         maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
         cpu.complete_m1_tstate(opcode(transaction_id, *prefix))
             .unwrap();
@@ -9219,13 +9209,8 @@ fn complete_index_prefix_chain(
 
     cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
     maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
-    cpu.complete_m1_tstate(wait(
-        transaction_id,
-        0,
-        WaitBoundary::T2Falling,
-        false,
-    ))
-    .unwrap();
+    cpu.complete_m1_tstate(wait(transaction_id, 0, WaitBoundary::T2Falling, false))
+        .unwrap();
     maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
     cpu.complete_m1_tstate(opcode(transaction_id, terminal_opcode))
         .unwrap();
@@ -9306,10 +9291,12 @@ fn run_indexed_alu_e4b_case(
         restore_each_tstate,
     );
 
-    let operation =
-        super::alu8_indirect_hl_operation(opcode_byte).expect("E4B ALU opcode");
+    let operation = super::alu8_indirect_hl_operation(opcode_byte).expect("E4B ALU opcode");
     let expected = super::apply_accumulator(operation, accumulator, flags, operand);
-    assert_eq!(cpu.registers().a, expected.accumulator.unwrap_or(accumulator));
+    assert_eq!(
+        cpu.registers().a,
+        expected.accumulator.unwrap_or(accumulator)
+    );
     assert_eq!(cpu.architectural_state().f, expected.flags);
     assert_eq!(cpu.registers().pc, 0x4002 + prefixes.len() as u16);
     assert_eq!(
@@ -9349,10 +9336,9 @@ fn dd_fd_indexed_alu_e4b_covers_all_16_encodings_waits_wrap_and_replay() {
     ];
     for prefix in [0xDD_u8, 0xFD] {
         for (opcode_byte, accumulator, flags, operand) in vectors {
-            for (index_base, displacement, expected_address) in [
-                (0x0000_u16, 0xFF_u8, 0xFFFF_u16),
-                (0xFFFF, 0x01, 0x0000),
-            ] {
+            for (index_base, displacement, expected_address) in
+                [(0x0000_u16, 0xFF_u8, 0xFFFF_u16), (0xFFFF, 0x01, 0x0000)]
+            {
                 let continuous = run_indexed_alu_e4b_case(
                     &[prefix],
                     opcode_byte,
@@ -9418,7 +9404,6 @@ fn dd_fd_indexed_alu_e4b_repeated_and_alternating_prefixes_select_last_index() {
         }
     }
 }
-
 
 #[test]
 fn ed_absolute_pair_load_store_covers_all_pairs_wrap_and_waits() {
