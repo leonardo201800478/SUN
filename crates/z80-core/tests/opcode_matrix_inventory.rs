@@ -362,7 +362,10 @@ fn opcode_matrix_records_documented_and_observed_edge_cases() {
             assert_eq!(row[6], "23", "{space} {opcode}");
             assert_eq!(row[7], "6", "{space} {opcode}");
             assert_eq!(row[11], "implemented", "{space} {opcode}");
-            assert_eq!(row[14], "dd_fd_indexed_inc_dec_e4c_covers_all_4_encodings_waits_flags_and_replay", "{space} {opcode}");
+            assert_eq!(
+                row[14], "dd_fd_indexed_inc_dec_e4c_covers_all_4_encodings_waits_flags_and_replay",
+                "{space} {opcode}"
+            );
             assert_eq!(row[15], "PENDING", "{space} {opcode}");
         }
     }
