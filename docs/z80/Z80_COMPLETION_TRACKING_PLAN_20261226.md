@@ -139,10 +139,16 @@ Aceite: adapter deixa de rejeitar o tipo somente para o contrato/perfil explicit
 - **Separação obrigatória de contratos:** o barramento/INTACK conserva o byte bruto de 8 bits amostrado. A convenção de sete bits + LSB zero pertence à codificação do dispositivo/perfil; qualquer normalização para formar o ponteiro IM2 deve ser explícita, mode-specific e sustentada pelo contrato de fonte do vetor. Não aplicar máscara genérica no caminho comum do Z80 nem confundir formato do vetor periférico com largura do sample.
 - A amostra do vetor ocorre no boundary INTACK já definido em 07C. O contrato de dispositivo SMS1 atualmente autorizado é IM1 com vetor ignorado; não ampliar essa autorização para IM2 por consequência da implementação genérica do core.
 
+**Reconciliação de timing — UNKNOWN, não fechar por inferência:**
+- UM008011-0816 Figure 9, p. 13, desenha o INTACK com T1/T2/TW*/TW*/T3 (cinco estados no desenho); Figure 10, p. 14, desenha o M1 de NMI com T1/T2/T3/T4.
+- A prosa de *CPU Response*, p. 19, diz que IM1 é idêntico à resposta NMI exceto pelo destino e que a resposta consome dois ciclos a mais devido aos dois wait states automáticos.
+- A mesma seção, p. 20, decompõe IM2 em 19 clocks: sete para vetor/acknowledge, seis para salvar PC e seis para obter o destino da tabela. Os cinco estados desenhados em Figure 9, isoladamente, não explicam os sete clocks da decomposição.
+- **Conclusão:** a semântica de serviço IM1 pode ser testada, mas a contagem total exata de T-states permanece UNKNOWN até reconciliar Figura 9, Figura 10, prosa de p. 19 e decomposição IM2 p. 20, incluindo refresh tail e estados internos. Não inventar T4/T6/T7 nem promover a sequência candidata a timing VALIDATED sem waveform/evidência adicional.
+
 IM1:
 - Fluxo de restart para `0038h`: IMPLEMENTED candidate no HEAD `8c4a8440e24dee54865fb1d1a6d2d4255df29309`.
 - Push high/low do PC, SP wrap, WAIT, ledger commit e snapshot/restore em cada fase: testes adicionados; CI/R4 pendentes.
-- WZ permanece sem nova atribuição, pois a evidência do contrato não foi estabelecida.
+- WZ permanece sem nova atribuição, pois a evidência do contrato não foi estabelecida. Timing total permanece UNKNOWN conforme reconciliação primária acima.
 
 IM2:
 - Formação do endereço de tabela `(I << 8) | vector` usando o byte completo recebido pelo core.
