@@ -4863,6 +4863,7 @@ impl Z80 {
                 let previous_flags = self.architectural_state.f;
                 let previous_q = self.architectural_state.q;
                 self.architectural_state.q_previous = previous_q;
+                self.architectural_state.q = Some(0);
                 let previous_wz = self.architectural_state.wz;
                 let write_transaction_id = self.next_transaction_id;
                 let next_transaction_id = write_transaction_id
@@ -4900,6 +4901,7 @@ impl Z80 {
                 let previous_flags = self.architectural_state.f;
                 let previous_q = self.architectural_state.q;
                 self.architectural_state.q_previous = previous_q;
+                self.architectural_state.q = Some(0);
                 let previous_wz = self.architectural_state.wz;
                 let input = ed_block_io_is_input(opcode);
                 let next_b = ((original_bc >> 8) as u8).wrapping_sub(1);
@@ -4943,6 +4945,7 @@ impl Z80 {
                 let previous_flags = self.architectural_state.f;
                 let previous_q = self.architectural_state.q;
                 self.architectural_state.q_previous = previous_q;
+                self.architectural_state.q = Some(0);
                 let previous_wz = self.architectural_state.wz;
                 self.registers.pc = next_pc;
                 self.registers.r = m1.refresh_after_m1;
@@ -4970,6 +4973,7 @@ impl Z80 {
                 self.registers.r = m1.refresh_after_m1;
                 let previous_q = self.architectural_state.q;
                 self.architectural_state.q_previous = previous_q;
+                self.architectural_state.q = Some(0);
                 self.execution = Execution::MemoryRead(MemoryReadState {
                     transaction_id: m1.operand_transaction_id,
                     address: self.registers.hl,

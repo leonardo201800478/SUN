@@ -292,23 +292,23 @@ impl Z80BusAdapter {
             None
         };
 
-        if operation == BusOperation::IoWrite {
-            if let Some(pending) = self.pending {
-                if pending.descriptor().key() != key {
-                    return Err(AdapterError::PendingTransactionActive);
-                }
-                if io_write_commit_plan.is_some() {
-                    return Err(AdapterError::UnexpectedIoWriteCommitPlan);
-                }
-                return if pending.descriptor().operation() == BusOperation::IoWrite
-                    && pending.descriptor().address() == address
-                    && pending.descriptor().write_data() == write_data
-                {
-                    Ok(key)
-                } else {
-                    Err(AdapterError::DescriptorMismatch)
-                };
+        if operation == BusOperation::IoWrite
+            && let Some(pending) = self.pending
+        {
+            if pending.descriptor().key() != key {
+                return Err(AdapterError::PendingTransactionActive);
             }
+            if io_write_commit_plan.is_some() {
+                return Err(AdapterError::UnexpectedIoWriteCommitPlan);
+            }
+            return if pending.descriptor().operation() == BusOperation::IoWrite
+                && pending.descriptor().address() == address
+                && pending.descriptor().write_data() == write_data
+            {
+                Ok(key)
+            } else {
+                Err(AdapterError::DescriptorMismatch)
+            };
         }
 
         let descriptor = match operation {
