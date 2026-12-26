@@ -331,3 +331,12 @@ E4B mantém integralmente o ownership definido neste contrato: CHRONOS concede c
 ## Addendum — DD/FD E4C indexed INC/DEC (26/12/2026)
 
 E4C keeps CHRONOS as the sole temporal authority. After the indexed displacement read, the Z80 requests five serial internal T-states; it then requests the effective-address read (three bus T-states), one CPU-local read T4, and a separate effective-address write (three bus T-states). The flags are committed at the read T4 transition, and the instruction boundary is not exposed until the write transaction completes. The nominal sequence with one prefix is 23 T-states / six M-cycles (4,4,3,5,4,3); each additional DD/FD prefix adds four T-states. WAIT suspends only the external M1/read/write transactions. Snapshot v39 retains the indexed read, pending T4 result and write continuation; CHRONOS and bus-adapter snapshots remain separate components of the machine snapshot. No CPU/GUI clock, scheduler or cycle advancement is introduced.
+
+
+### 5.3 INT acknowledge — 07C evidence update
+
+ZiLOG UM008011-0816, Figure 9 (pp. 12–13), establishes a special M1 acknowledge cycle, IORQ in place of normal MREQ for vector transfer, two automatic TW states, and an incoming data byte during the acknowledge. The timing diagram shows PC on the address bus and a refresh address near the end. WAIT is sampled at the falling edge of T2 and every subsequent automatic TW per the general timing rule. The exact sample edge for the incoming vector and device-side acknowledge COMMIT are distinct contract points; do not treat a textual diagram summary as proof of a universal electrical edge.
+
+The Z80 peripheral manual UM0081 describes daisy-chain devices setting in-service state when M1+IORQ acknowledge is active. That effect is owned by the specific device. For the admitted SMS1 software-compatibility profile, SMS Official Docs identify status-port read `$BF` as the VDP interrupt clear operation; no VDP mutation is attributed to INTACK. This is a software compatibility contract/inference, not a physical silicon identity claim. Unregistered device effects remain fail-closed.
+
+The Zilog CPU manual also says BUSREQ prevents interrupt acceptance and that interrupts are not accepted while bus ownership is yielded. BUSREQ/BUSACK is therefore a required completion stage and cannot be silently omitted from a generic Z80 completeness claim.
