@@ -123,7 +123,7 @@ O estado-base existente (Z80Registers) é complementado por Z80ArchitecturalStat
 - estado HALT e indicador explícito de EI inhibition para a instrução seguinte;
 - níveis INT/NMI e borda NMI pendente.
 
-Z80Snapshot inclui version (Z80_SNAPSHOT_VERSION) e o estado arquitetural complementar. A versão 27 preserva os carriers opcionais WZ/MEMPTR, Q e previous-Q, além das continuações ED RRD/RLD. Restore rejeita versões 1–26 e versões desconhecidas; não há migração. Os testes cobrem round-trip em Ready, M1 ativo, WAIT, leitura pendente, quatro T-states internos e escrita pendente.
+Z80Snapshot inclui version (Z80_SNAPSHOT_VERSION) e o estado arquitetural complementar. A versão 38 inclui a continuação de leitura ALU indexada DD/FD e o acumulador capturado durante a leitura efetiva; a versão 37 introduziu as continuações E4A de load/store indexado. Restore rejeita versões 1–37 e versões desconhecidas; não há migração. Os testes cobrem round-trip em Ready, M1 ativo, WAIT, leitura pendente, cinco T-states internos e escrita pendente.
 
 **Limites deliberados desta entrega:**
 
