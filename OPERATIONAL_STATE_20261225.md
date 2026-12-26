@@ -11,6 +11,14 @@
 - CI pós-merge E4B #51878475609: workspace tests PASS, Z80 component regression PASS, workspace fmt/Clippy PASS, A08-5 PASS, R3 PASS e documentação PASS. Windows Release build não é gate intermediário e não foi contado como PASS.
 - A PR #2128 também corrigiu a formatação E4A; não houve PR de produção intermediária empilhada.
 
+## Lote DD/FD E4C — PR #2129 (em validação)
+
+- Estado: OPEN, não integrado. Branch `feat/z80-indexed-incdec-e4c-20261226`; HEAD corrigido após primeira execução CI.
+- Escopo: INC/DEC `(IX/IY+d)`, 2 opcodes × DD/FD = 4 encodings; read-modify-write retomável, 23T/6 M-cycles, WAIT, snapshot CPU-local v39, wrap de endereço e prefixos repetidos/alternados.
+- CI inicial no HEAD `aaf402e118535749077b0465ff011a4a84bc5d4e`: R4 probes PASS; workspace e targeted Z80 FAIL por uma expectativa de teste que importava X/Y derivados do resultado na V1, em desacordo com o contrato V2 de preservar bits 3/5 indefinidos.
+- Correção: testes agora esperam a política V2 já implementada por `increment()`/`decrement()`; documentação e matriz classificam a divergência como OBSERVATION V1, sem promovê-la a FACT de silício. Reexecução no HEAD atualizado ainda PENDING.
+- `fmt`, Clippy e release build permanecem fora do gate intermediário. Não fazer merge antes de workspace/component tests, A08-5, R3, R4 e higiene documental aplicáveis PASS; SKIPPED não é PASS.
+
 ## Lote DD/FD E4A — PR #2127
 
 - Estado: MERGED em `359fae3a3bc2b27450939dba970ef3dc47b40d66`.
