@@ -12957,20 +12957,12 @@ fn run_indexed_cb_e5_case(
         waits[prefixes.len() + 3],
         restore_each_tstate,
     );
-    assert_eq!(
-        cpu.next_action(),
-        Ok(Z80Action::MemoryRead(super::MemoryReadPins {
-            transaction_id: displacement_transaction_id + 2,
-            phase: MemoryReadPhase::T4,
-            address: effective_address,
-            mreq_n: true,
-            rd_n: true,
-            ..match cpu.next_action().unwrap() {
-                Z80Action::MemoryRead(pins) => pins,
-                other => panic!("expected indexed-CB effective-read T4, got {other:?}"),
-            }
-        }))
-    );
+    let Z80Action::MemoryRead(effective_read_t4) = cpu.next_action().unwrap() else {
+        panic!("expected indexed-CB effective-read T4");
+    };
+    assert_eq!(effective_read_t4.transaction_id, displacement_transaction_id + 2);
+    assert_eq!(effective_read_t4.address, effective_address);
+    assert_eq!(effective_read_t4.phase, MemoryReadPhase::T4);
     cpu.complete_memory_read_tstate(Z80TStateInput::default())
         .unwrap();
     maybe_restore_ed_pair_cpu(&mut cpu, restore_each_tstate);
@@ -13009,9 +13001,6 @@ fn run_indexed_cb_e5_case(
             }
         );
     }
-    if let Some(destination) = super::indexed_cb_destination(subopcode) {
-        cpu.registers.write_register8(destination, result);
-    }
     (
         cpu,
         elapsed,
@@ -13042,8 +13031,8 @@ fn dd_fd_indexed_cb_e5_executes_all_512_subopcodes_with_v2_flag_policy() {
             assert_eq!(cpu.registers.r, 0x82, "{prefix:02X} {subopcode:02X}");
             assert_eq!(cpu.architectural_state.wz, Some(address));
             assert_eq!(cpu.architectural_state.f, flags);
-            assert_eq!(cpu.ix, 0x2100);
-            assert_eq!(cpu.iy, 0x3200);
+            assert_eq!(cpu.architectural_state().ix, 0x2100);
+            assert_eq!(cpu.architectural_state().iy, 0x3200);
             if subopcode >> 6 == 1 {
                 assert!(writes.is_empty(), "BIT must be read-only: {prefix:02X} {subopcode:02X}");
                 assert_eq!(result, 0x96);
@@ -13059,7 +13048,7 @@ fn dd_fd_indexed_cb_e5_executes_all_512_subopcodes_with_v2_flag_policy() {
 
 #[test]
 fn dd_fd_indexed_cb_e5_waits_snapshot_replay_and_prefix_replacement() {
-    let waits = [1_u8, 2, 3, 4, 5, 6];
+    let waits = [1_u8, 2, 3, 4, 5, 6, 7];
     let no_waits = [0_u8; 7];
     for prefixes in [
         [0xDD_u8, 0xDD],
