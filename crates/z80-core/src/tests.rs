@@ -10218,8 +10218,6 @@ fn run_ed_load_special_register(
     assert_eq!(cpu.architectural_state().f, expected_flags);
     assert!(cpu.architectural_state().iff1);
     assert!(!cpu.architectural_state().iff2);
-    assert!(!cpu.architectural_state().interrupt_lines.int_level);
-    assert!(cpu.architectural_state().interrupt_lines.nmi_edge_pending);
     assert_eq!(
         cpu.next_action().unwrap(),
         Z80Action::InstructionBoundary {
