@@ -431,3 +431,24 @@ Atualizar este quadro a cada commit/etapa na PR-mestre funcional #2138. Nunca ma
 
 
 **Documentação integrada na PR funcional #2138:** commit f967faf24408a71b692c67a9c381fb8620737a95 atualiza README, PROJECT_INSTRUCTIONS, WORK_STATE, ROADMAP, OPERATIONAL_STATE, crates/z80-core/README e contratos CHRONOS/INTACK para IM2 e snapshot v46. CI do checkpoint documental 51992249460 SUCCESS; workspace, componentes, Linux A08-5, R3, docs hygiene e Rust quality SUCCESS. R4 51992249452 SUCCESS. Release build e jobs condicionais SKIPPED não são PASS.
+
+## V1 compatibility baseline and performance evidence — owner clarification (26/12/2026)
+
+**OBSERVATION reported by the project owner; not an independently reproduced benchmark:**
+
+- SUN V1 ran multiple commercial games satisfactorily; some games were completed from beginning to end without observed bugs.
+- This practical compatibility experience covered the Z80, VDP and PSG together. Their V1 behavior is therefore a high-priority compatibility reference for V2. Porting must preserve observed behavior unless a specific, evidenced defect or an explicit V2 contract requires a change.
+- V1 had a broad raw-performance deficiency across the project. The dominant bottleneck was never isolated through conclusive profiling; it may have been in any subsystem or in their interaction.
+- Enabling FM/YM2413 pushed the already marginal overall performance beyond the usable limit, preventing meaningful end-to-end FM validation. This does **not** establish FM as the original or dominant bottleneck, and does **not** establish FM incompatibility.
+- Do not infer subsystem cost from the point at which the whole system became unusable. V2 performance work must use subsystem-level profiling and representative end-to-end workloads before assigning bottleneck ownership.
+
+**Implementation consequences:**
+
+1. Treat V1 as a behavioral compatibility oracle for demonstrated Z80/VDP/PSG gameplay, not as a physical cycle-accuracy oracle or an architectural template.
+2. In any V1/V2 behavioral discrepancy, first investigate whether V2 lost behavior already demonstrated by V1; then classify the difference using FACT, OBSERVATION, HYPOTHESIS/INFERENCE or UNKNOWN.
+3. Improve computational cost without changing emulated results arbitrarily. CHRONOS remains the sole temporal authority; no JIT, frame skipping or timing shortcuts.
+4. Profile Z80, VDP, PSG, FM, bus, CHRONOS, allocation and presentation independently and together before attributing a performance bottleneck.
+5. FM requires its own implementation and validation. V1's performance-limited FM experience is inconclusive for both compatibility and isolated FM performance.
+
+This clarification changes the prioritization of compatibility evidence; it does not waive opcode-family tests, temporal contracts, snapshot/replay invariance, E7 closure or any final validation gate.
+
