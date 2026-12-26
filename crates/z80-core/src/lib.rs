@@ -8960,8 +8960,7 @@ impl Z80 {
                             snapshot.architectural_state,
                         ) && indexed_memory_load_register(context.opcode).is_some()
                             && state.address == context.effective_address
-                            && snapshot.registers.pc
-                                == context.pc_after_opcode.wrapping_add(1)
+                            && snapshot.registers.pc == context.pc_after_opcode.wrapping_add(1)
                             && snapshot.registers.r == context.refresh_after_m1
                             && snapshot.architectural_state.f == context.previous_flags
                             && snapshot.architectural_state.wz == Some(context.effective_address)
@@ -8983,8 +8982,7 @@ impl Z80 {
                             )
                             && is_indexed_memory_alu_e4b_opcode(context.opcode)
                             && state.address == context.effective_address
-                            && snapshot.registers.pc
-                                == context.pc_after_opcode.wrapping_add(1)
+                            && snapshot.registers.pc == context.pc_after_opcode.wrapping_add(1)
                             && snapshot.registers.r == context.refresh_after_m1
                             && snapshot.architectural_state.f == context.previous_flags
                             && snapshot.architectural_state.wz == Some(context.effective_address)
@@ -9831,9 +9829,10 @@ impl Z80 {
                         let expected_tx = context
                             .displacement_transaction_id
                             .checked_add(if immediate { 2 } else { 1 });
-                        let expected_pc = context
-                            .pc_after_opcode
-                            .wrapping_add(if immediate { 2 } else { 1 });
+                        let expected_pc =
+                            context
+                                .pc_after_opcode
+                                .wrapping_add(if immediate { 2 } else { 1 });
                         let source_valid = if immediate {
                             context.opcode == 0x36
                         } else {
