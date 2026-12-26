@@ -13750,7 +13750,7 @@ fn int_is_accepted_at_instruction_boundary_and_survives_line_deassertion() {
     );
     assert_eq!(cpu.snapshot(), before);
 
-    let restored = Z80::restore(before).unwrap();
+    let mut restored = Z80::restore(before).unwrap();
     assert_eq!(restored.snapshot(), before);
     assert_eq!(
         restored.begin_instruction(),
