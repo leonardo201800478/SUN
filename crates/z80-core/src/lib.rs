@@ -3631,6 +3631,15 @@ impl Z80 {
     /// A returned action is persistent until its corresponding completion call.
     pub fn next_action(&self) -> Result<Z80Action, Z80Error> {
         match self.execution {
+            Execution::ResetHold { remaining_tstates } => {
+                let phase = match remaining_tstates {
+                    3 => InternalTStatePhase::ResetT1,
+                    2 => InternalTStatePhase::ResetT2,
+                    1 => InternalTStatePhase::ResetT3,
+                    _ => return Err(Z80Error::InvalidSnapshot),
+                };
+                Ok(Z80Action::InternalTState { opcode: 0, phase })
+            }
             Execution::M1(m1) => Ok(Z80Action::M1(m1_pins(m1))),
             Execution::InterruptAcknowledge(state) => Ok(Z80Action::InterruptAcknowledge(
                 interrupt_acknowledge_pins(state),
@@ -9272,6 +9281,23 @@ impl Z80 {
     /// Complete one CPU-local internal T-state. No bus token, WAIT sample, or
     /// device transaction is accepted for this obligation.
     pub fn complete_internal_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
+        if let Execution::ResetHold { remaining_tstates } = self.execution {
+            if input != Z80TStateInput::default() {
+                return Err(Z80Error::UnexpectedInput);
+            }
+            if !(1..=3).contains(&remaining_tstates) {
+                return Err(Z80Error::InvalidSnapshot);
+            }
+            self.execution = if remaining_tstates == 1 {
+                Execution::Ready
+            } else {
+                Execution::ResetHold {
+                    remaining_tstates: remaining_tstates - 1,
+                }
+            };
+            return Ok(());
+        }
+
         if let Execution::EdBlockIoInitialInternal(state) = self.execution {
             if input != Z80TStateInput::default() {
                 return Err(Z80Error::UnexpectedInput);
@@ -10179,6 +10205,9 @@ impl Z80 {
     pub fn snapshot(&self) -> Z80Snapshot {
         let execution = match self.execution {
             Execution::Ready => Z80ExecutionSnapshot::Ready,
+            Execution::ResetHold { remaining_tstates } => {
+                Z80ExecutionSnapshot::ResetHold { remaining_tstates }
+            }
             Execution::M1(m1) => Z80ExecutionSnapshot::M1(m1.into()),
             Execution::InterruptAcknowledge(state) => {
                 Z80ExecutionSnapshot::InterruptAcknowledge(InterruptAcknowledgeSnapshot {
@@ -10308,6 +10337,16 @@ impl Z80 {
 
         let execution = match snapshot.execution {
             Z80ExecutionSnapshot::Ready => Execution::Ready,
+            Z80ExecutionSnapshot::ResetHold { remaining_tstates } => {
+                if !reset_hold_state_valid(
+                    snapshot.registers,
+                    snapshot.architectural_state,
+                    remaining_tstates,
+                ) {
+                    return Err(Z80Error::InvalidSnapshot);
+                }
+                Execution::ResetHold { remaining_tstates }
+            }
             Z80ExecutionSnapshot::InterruptAcknowledge(state) => {
                 if !interrupt_acknowledge_snapshot_valid(
                     state,
