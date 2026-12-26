@@ -3673,6 +3673,13 @@ impl Z80 {
                     if opcode == 0xCB
                         && classify_index_opcode(opcode) == IndexOpcodeClass::IndexedCb
                     {
+                        let index_value = match m1.prefix {
+                            M1Prefix::IndexIx => self.architectural_state.ix,
+                            M1Prefix::IndexIy => self.architectural_state.iy,
+                            M1Prefix::Base | M1Prefix::Ed | M1Prefix::Cb => {
+                                return Err(Z80Error::InvalidSnapshot);
+                            }
+                        };
                         let context = IndexedMemoryContext {
                             opcode: 0xCB,
                             prefix: m1.prefix,
@@ -5701,6 +5708,9 @@ impl Z80 {
                             phase: MemoryReadPhase::T1,
                             purpose: MemoryReadPurpose::IndexedCbOpcode(context),
                         });
+                    }
+                    MemoryReadPurpose::IndexedCbEffectivePending { .. } => {
+                        return Err(Z80Error::InvalidSnapshot);
                     }
                     MemoryReadPurpose::IndexedCbOpcode(context) => {
                         if context.opcode != 0xCB
