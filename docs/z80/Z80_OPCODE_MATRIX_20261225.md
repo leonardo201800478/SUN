@@ -22,7 +22,7 @@
 - E5 merged by PR #2130 at `9c398417777b87b5b8d9910f8d018fbbf7dea6f6`: DDCB and FDCB each implement all 256 subopcodes through one shared executor. Snapshot schema v40. Timing: BIT 20T/5 M-cycles; rotate/shift/RES/SET 23T/6 M-cycles; repeated DD/FD prefixes add 4T each. PR CI and R4 probes passed on exact HEAD `c042a7c3d04d26c12f91e88d0df39bfe40d8f378`.
 
 - E4D merged in PR #2131: 24 register-only LD forms per DD/FD, 48 encodings total. E4E merged in PR #2132: 16 ALU forms per DD/FD, 32 encodings total. Main now contains 246 implemented encodings per space.
-- F-028 candidate in PR #2133 (`feat/z80-f028-indexed-half-incdec-load-20261226`): 6 forms per DD/FD (INC/DEC IXH/IXL/IYH/IYL and LD IXH/IXL/IYH/IYL,n), 12 encodings total. Candidate counts: 252 implemented, 3 partial-prefix and 1 missing per space. New resumable immediate-load state advances CPU-local snapshot schema to v41. CI pending.
+- F-028 candidate in PR #2133 (`feat/z80-f028-indexed-half-incdec-load-20261226`): 6 forms per DD/FD (INC/DEC IXH/IXL/IYH/IYL and LD IXH/IXL/IYH/IYL,n), 12 encodings total. Candidate counts: 252 implemented, 3 partial-prefix and 1 missing per space. New resumable immediate-load state advances CPU-local snapshot schema to v41. CI #16921 and R4 #678 PASS on exact HEAD `adf014c2f4be8b855bab366d3ffbbdc8b716d5da`; merge pending.
 - Full index-half inventory remains 92 encodings: E4D 48 + E4E 32 + F-028 12. Memory H/L exceptions 66/6E/74/75 remain E4A.
 
 ## Columns
@@ -36,7 +36,7 @@
 - `M1+RFSH` is one M1 machine cycle with refresh pins; it is not a second memory transaction.
 - Conditional and repeating timings are expressed as not-taken/taken or first-iteration/repeat values.
 - DD/FD fallback is executable where the existing BASE decoder supports the terminal opcode. This code-path inventory does not replace dedicated discriminating tests for every prefix/opcode combination.
-- E3A2, E4A, E4B and E4C are merged in main. E5 DDCB/FDCB is implemented in the current candidate branch; it is not yet integrated.
+- E3A2, E4A, E4B, E4C, E4D and E4E are integrated in main; E5 DDCB/FDCB is also merged by PR #2130. F-028 remains the only current IXH/IXL/IYH/IYL candidate in PR #2133.
 
 ## Current V2 baseline (main SHA above; F-028 candidate shown in parentheses)
 
