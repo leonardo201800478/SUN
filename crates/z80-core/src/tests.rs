@@ -14536,15 +14536,15 @@ fn im0_injected_immediate_opcode_reads_operand_from_unchanged_pc() {
     cpu.complete_memory_read_tstate(Z80TStateInput::default())
         .unwrap();
     cpu = Z80::restore(cpu.snapshot()).unwrap();
-    cpu.complete_memory_read_tstate(wait(
-        read_t1.transaction_id,
+    cpu.complete_memory_read_tstate(wait_for_key(
+        io_key(read_t1.transaction_id),
         0,
         WaitBoundary::T2Falling,
         false,
     ))
     .unwrap();
     cpu = Z80::restore(cpu.snapshot()).unwrap();
-    cpu.complete_memory_read_tstate(memory(read_t1.transaction_id, 0xA7))
+    cpu.complete_memory_read_tstate(memory_io(read_t1.transaction_id, 0xA7))
         .unwrap();
     cpu = Z80::restore(cpu.snapshot()).unwrap();
 
