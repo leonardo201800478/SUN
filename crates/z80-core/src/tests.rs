@@ -184,6 +184,8 @@ fn opcode_for_key(transaction_key: TransactionKey, data: u8) -> Z80TStateInput {
 }
 
 fn execute_single_m1_register_instruction(cpu: &mut Z80, opcode_byte: u8) {
+    let initial_pc = cpu.registers().pc;
+    let initial_r = cpu.registers().r;
     let id = cpu.begin_instruction().unwrap();
     cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
     cpu.complete_m1_tstate(wait(id, 0, WaitBoundary::T2Falling, false))
@@ -196,8 +198,11 @@ fn execute_single_m1_register_instruction(cpu: &mut Z80, opcode_byte: u8) {
             opcode: opcode_byte
         }
     );
-    assert_eq!(cpu.registers().pc, 1);
-    assert_eq!(cpu.registers().r, 1);
+    assert_eq!(cpu.registers().pc, initial_pc.wrapping_add(1));
+    assert_eq!(
+        cpu.registers().r,
+        (initial_r & 0x80) | (initial_r.wrapping_add(1) & 0x7F)
+    );
     assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
 }
 
@@ -6786,8 +6791,9 @@ fn daa_completes_on_one_m1_and_preserves_unrelated_cpu_state() {
     assert_eq!(cpu.registers().de, 0x5678);
     assert_eq!(cpu.registers().hl, 0x9ABC);
     assert_eq!(cpu.registers().sp, 0xDFF0);
-    assert!(cpu.architectural_state().iff1);
-    assert!(cpu.architectural_state().iff2);
+    assert!(!cpu.architectural_state().iff1);
+    assert!(!cpu.architectural_state().iff2);
+    assert!(cpu.architectural_state().int_accept_pending);
     assert_eq!(
         cpu.architectural_state().interrupt_lines,
         Z80InterruptLines {
@@ -13835,8 +13841,23 @@ fn nmi_edge_has_priority_over_int_at_the_same_instruction_boundary() {
             ..Z80ArchitecturalState::synthetic_zeroed()
         },
     );
+    let instruction_id = cpu.begin_instruction().unwrap();
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    cpu.complete_m1_tstate(wait(
+        instruction_id,
+        0,
+        WaitBoundary::T2Falling,
+        false,
+    ))
+    .unwrap();
+    cpu.complete_m1_tstate(opcode(instruction_id, 0x00)).unwrap();
     cpu.set_interrupt_lines(true, true);
-    execute_single_m1_register_instruction(&mut cpu, 0x00);
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    assert!(matches!(
+        cpu.next_action(),
+        Ok(Z80Action::InstructionBoundary { opcode: 0x00 })
+    ));
+    cpu.acknowledge_instruction_boundary().unwrap();
 
     assert!(!cpu.architectural_state().int_accept_pending);
     assert!(cpu.architectural_state().interrupt_lines.int_level);
