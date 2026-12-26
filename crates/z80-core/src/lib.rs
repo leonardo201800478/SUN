@@ -465,9 +465,19 @@ fn indexed_memory_internal_state_valid(
         return false;
     };
     let immediate = context.opcode == 0x36;
+    let indexed_alu = is_indexed_memory_alu_e4b_opcode(context.opcode);
     let phase_valid = if immediate {
         matches!(state.phase, InternalTStatePhase::T15 | InternalTStatePhase::T16)
             && state.source_value.is_some_and(|value| value <= u8::MAX as u16)
+    } else if indexed_alu {
+        matches!(
+            state.phase,
+            InternalTStatePhase::T12
+                | InternalTStatePhase::T13
+                | InternalTStatePhase::T14
+                | InternalTStatePhase::T15
+                | InternalTStatePhase::T16
+        ) && state.source_value.is_some_and(|value| value <= u8::MAX as u16)
     } else {
         matches!(
             state.phase,
@@ -5452,10 +5462,11 @@ impl Z80 {
                     } => {
                         if self.registers.a != accumulator
                             || !indexed_memory_context_valid(
-                            context,
-                            self.registers,
-                            self.architectural_state,
-                        ) || alu8_indirect_hl_operation(context.opcode).is_none()
+                                context,
+                                self.registers,
+                                self.architectural_state,
+                            )
+                            || alu8_indirect_hl_operation(context.opcode).is_none()
                             || read.address != context.effective_address
                             || read.transaction_id
                                 != context.displacement_transaction_id.wrapping_add(1)
@@ -8960,10 +8971,11 @@ impl Z80 {
                     } => {
                         snapshot.registers.a == accumulator
                             && indexed_memory_context_valid(
-                            context,
-                            snapshot.registers,
-                            snapshot.architectural_state,
-                        ) && is_indexed_memory_alu_e4b_opcode(context.opcode)
+                                context,
+                                snapshot.registers,
+                                snapshot.architectural_state,
+                            )
+                            && is_indexed_memory_alu_e4b_opcode(context.opcode)
                             && state.address == context.effective_address
                             && snapshot.registers.pc
                                 == context.pc_after_opcode.wrapping_add(1)
