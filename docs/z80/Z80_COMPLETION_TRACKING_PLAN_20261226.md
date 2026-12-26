@@ -755,3 +755,11 @@ New functional candidate: `9bcc4d924c8080b7578ac6b71c3c619a72fb147f`.
 Added a stronger causal-cut test where an external deadline stops the bridge at M1 T3 while the same M1 opcode-fetch transaction remains open in the bus adapter. The snapshot must preserve both the pending endpoint and active adapter ledger; restore must release the retained edge without advancing CHRONOS twice, complete M1 T3, and retain the transaction for T4.
 
 This supplements the previously validated endpoint-at-T1 and adapter-pending-between-T-states cases. The new combined state remains pending until exact-HEAD CI passes.
+
+### 08A/08B additional edge cases — pending exact-HEAD validation (26/12/2026)
+
+The functional branch adds a second endpoint case that snapshots while the M1 adapter transaction remains open, with the shared clock edge already consumed. It verifies restoration retains the pending endpoint and open transaction, re-presenting the endpoint does not advance CHRONOS twice, and releasing it resumes the same M1 T3 grant. The test was moved inside the bridge test module before validation.
+
+The NOP T-state partition test also compares uninterrupted and snapshot-restored bridge state after each of four M1 T-states, then after instruction-boundary acknowledgement.
+
+Current candidate after these additions: `650ffa1f62f41eced49ca99a591ff4b9a9d5fde5`. The earlier bridge snapshot suite (22 tests) and full workspace suite passed on `4cd85048659d40d36d897ccb6999915fa9263514`; the new endpoint-open-ledger and NOP partition tests require validation on the new exact SHA.
