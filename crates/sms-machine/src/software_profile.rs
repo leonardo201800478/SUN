@@ -104,6 +104,14 @@ mod tests {
     use sun_sms_vdp::{DisplayHeight, VdpRegion};
 
     #[test]
+    fn sms1_reset_policy_keeps_undocumented_extension_state_unknown() {
+        let policy = SMS1_NTSC_JAPAN.z80_reset_policy();
+        assert_eq!(policy.wz, None);
+        assert_eq!(policy.q, None);
+        assert_eq!(policy.q_previous, None);
+    }
+
+    #[test]
     fn first_target_is_sms1_japan_ntsc_192_line_software_profile() {
         assert_eq!(SMS1_NTSC_JAPAN.id(), "sms1-ntsc-japan");
         assert_eq!(SMS1_NTSC_JAPAN.revision(), 1);
