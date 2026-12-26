@@ -376,7 +376,7 @@ Atualizar este quadro a cada commit/etapa na PR-mestre funcional #2138. Nunca ma
 | 07C INTACK + T4 refresh tail | VALIDATED — NOT MERGED | code SHA `dd145c99dc7e5ae1bd92b80b17abd5616c92ef0a`; SUN V2 CI `51988971386` SUCCESS; R4 `51988971527` SUCCESS. Docs-only HEAD `5e4cc10745912a649128340e9f58da996f4011ce`; SUN V2 CI `51989505257` IN PROGRESS (SMS components/workspace regressions running; docs hygiene, Linux A08-5, R3 SUCCESS); R4 `51989505290` SUCCESS. Predecessor cinco-T `fc892bc...` superseded. | T1/T2/TW1/TW2/T3 vector SAMPLE/T4 refresh; ledger terminal em T4; R atualizado em T4; WAIT T2/TW1/TW2; SMS1 IM1 capability preservada |
 | 07D IM1 | VALIDATED — NOT MERGED | #2138 SHA `dd145c99dc7e5ae1bd92b80b17abd5616c92ef0a`; SUN V2 CI `51988971386` SUCCESS; R4 `51988971527` SUCCESS | 6T INTACK + T5 interno + push PC high/low; 13T candidate, WAIT, ledger commit, SP wrap, snapshots; vetor fixo `0038h` |
 | 07D IM2 | VALIDATED — NOT MERGED | #2138 SHA `1ff93ea6a34089dff21f49bf307d13d2a3392217`; SUN V2 CI `51991704119` SUCCESS; R4 `51991704132` SUCCESS | 19T; raw vector; stack high/low; table low/high; wrap FFFF→0000; WAIT; snapshots; WZ preservado, sem atribuição inventada |
-| 07E IM0 | NOT STARTED | — | Opcode injetado, operandos e prefixos |
+| 07E IM0 | VALIDATED — tested subset; closure pending | #2138 HEAD `e5b32e16e3446683ce72d3c0212f5cea1cb53c86`; targeted Z80 203 tests PASS; workspace regression PASS; R4 PASS | Injected NOP, LD A,n operand, CB/ED/DD/FD prefix fetch, repeated DD→FD precedence; remaining RST/control-flow, WAIT/snapshot edges and fail-closed integration |
 | 08A snapshot composto | NOT STARTED | — | Restore atômico e replay determinístico |
 | 08B sete espaços | AUDIT REQUIRED | — | Matriz reconciliada e cobertura validada |
 | 09 E7 WZ/Q/flags | OPEN | — | Gate E7 formalmente fechado |
@@ -507,4 +507,31 @@ Functional candidate now under validation: `e5b32e16e3446683ce72d3c0212f5cea1cb5
 The previous candidate `df02f26924921315de9733be1026801e8df96962` compiled the expanded prefix tests, and five of the six IM0 tests passed, including injected CB, ED, DD/FD and repeated index-prefix cases. The remaining immediate-operand test exposed an owner/generation mismatch in its test fixture: the continuation memory read belongs to the same bus owner/generation as the originating INTACK transaction. The test now uses the corresponding transaction key for WAIT and data samples, and restores the snapshot between T-states.
 
 This is a test-fixture correction, not evidence of a production decoder defect. The latest candidate's exact-HEAD CI has not completed; 07E remains **IMPLEMENTED candidate / VALIDATED PENDING / MERGED NO**. Release build remains skipped in the applicable CI path and is not counted as PASS.
+
+### 07E validation checkpoint — tested subset PASS (26/12/2026)
+
+**Exact functional HEAD:** `e5b32e16e3446683ce72d3c0212f5cea1cb53c86` — PR #2138 OPEN/Draft; not merged.
+
+**Validated subset on this exact HEAD:**
+- Injected NOP: PC unchanged; INTACK refresh increment occurs once.
+- Injected `LD A,n`: operand read begins at the original PC, uses the INTACK owner/generation, survives snapshot restore between T-states, loads the operand and advances PC once.
+- Injected `CB`: terminal opcode fetched from memory and `RLC B` executed.
+- Injected `ED`: terminal opcode fetched from memory and decoded by the ED path.
+- Injected `DD` and `FD`: terminal `JP (IX)/(IY)` fetched from memory and dispatched through the correct index register.
+- Injected `DD` followed by memory-fetched `FD`: last-prefix precedence verified.
+
+**Exact-HEAD validation:**
+- Windows targeted SMS component regression: PASS. `sun-z80-core`: 203 unit tests passed; opcode matrix: 4 passed; workload fixture: 8 passed. VDP, PSG, SMS memory, CHRONOS bridge and SMS machine package tests also passed.
+- Windows Rust workspace regression: PASS.
+- Linux A08-5 canonical byte/digest regression: PASS.
+- Documentation patch hygiene: PASS.
+- R3 exact-SHA source package: PASS.
+- R4 bus adversarial probes: PASS.
+- Release build: SKIPPED (not counted as PASS).
+- Format and Clippy substeps in the selective component/workspace jobs: SKIPPED (not counted as PASS); full final gates remain deferred until the Z80 batch is complete, as operationally directed.
+- Rust quality/unit status publisher: QUEUED at this checkpoint; do not infer its result from other jobs.
+
+**Scope decision:** The cases above are validated; 07E is not closed. Remaining: injected RST with stack return address/vector verification; injected multi-byte control-flow instruction(s) end-to-end; WAIT assertion/release and snapshot/restore at every suspended continuation; remaining mixed-prefix edge cases; explicit proof that generic IM0 does not widen SMS1 IM1-only authorization. Keep these as pending until tests and exact-HEAD CI pass.
+
+**Status:** IMPLEMENTED + VALIDATED for the listed subset / 07E closure PENDING / MERGED NO.
 
