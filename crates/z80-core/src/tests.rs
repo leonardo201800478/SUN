@@ -6943,6 +6943,85 @@ fn nmi_entry_is_eleven_tstates_and_pushes_current_pc_to_0066() {
 }
 
 #[test]
+fn nmi_exits_halt_only_on_repeated_m1_t4_and_resumes_acknowledge() {
+    let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+    architectural_state.iff1 = true;
+    architectural_state.iff2 = true;
+    let mut cpu = Z80::new_with_architectural_state(
+        Z80Registers {
+            pc: 0x4000,
+            r: 0x80,
+            sp: 0xD000,
+            ..Z80Registers::default()
+        },
+        architectural_state,
+    );
+
+    complete_instruction_m1(&mut cpu, 0x76);
+    assert_eq!(cpu.registers().pc, 0x4001);
+    assert!(cpu.architectural_state().halted);
+    assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0x76));
+
+    // The first repeated HALT M1 completes without an interrupt and must
+    // leave the CPU halted while preserving the already-advanced PC.
+    let first_halt_m1 = cpu.begin_instruction().unwrap();
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    cpu.complete_m1_tstate(wait(first_halt_m1, 0, WaitBoundary::T2Falling, false))
+        .unwrap();
+    cpu.complete_m1_tstate(opcode(first_halt_m1, 0x3E)).unwrap();
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    assert!(cpu.architectural_state().halted);
+    assert_eq!(cpu.registers().pc, 0x4001);
+    assert_eq!(cpu.registers().r, 0x82);
+    assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0x00));
+
+    // Publish NMI during the second repeated M1, after T3 but before T4.
+    // It is sampled at T4, not at line publication or at the next API call.
+    let second_halt_m1 = cpu.begin_instruction().unwrap();
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    cpu.complete_m1_tstate(wait(second_halt_m1, 0, WaitBoundary::T2Falling, false))
+        .unwrap();
+    cpu.complete_m1_tstate(opcode(second_halt_m1, 0x3E))
+        .unwrap();
+    cpu.set_interrupt_lines(false, true);
+    assert!(cpu.architectural_state().interrupt_lines.nmi_edge_pending);
+    let before_t4 = cpu.snapshot();
+    assert_eq!(Z80::restore(before_t4).unwrap().snapshot(), before_t4);
+
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    assert!(!cpu.architectural_state().halted);
+    assert!(cpu.architectural_state().interrupt_lines.nmi_edge_pending);
+    assert_eq!(cpu.registers().pc, 0x4001);
+    assert_eq!(cpu.registers().r, 0x83);
+    assert_eq!(
+        cpu.next_action(),
+        Ok(Z80Action::InstructionBoundary { opcode: 0x00 })
+    );
+
+    let after_t4 = cpu.snapshot();
+    assert_eq!(Z80::restore(after_t4).unwrap().snapshot(), after_t4);
+    assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0x00));
+
+    // The next M1 is the NMI acknowledge cycle. Acceptance clears IFF1,
+    // preserves IFF2 and consumes exactly the latched edge.
+    let nmi_m1 = cpu.begin_instruction().unwrap();
+    assert!(!cpu.architectural_state().iff1);
+    assert!(cpu.architectural_state().iff2);
+    assert!(!cpu.architectural_state().interrupt_lines.nmi_edge_pending);
+    assert!(matches!(
+        cpu.snapshot().execution,
+        Z80ExecutionSnapshot::M1(M1Snapshot {
+            purpose: M1Purpose::NmiAcknowledge,
+            ..
+        })
+    ));
+    assert!(matches!(
+        cpu.next_action(),
+        Ok(Z80Action::M1(pins)) if pins.transaction_id == nmi_m1 && pins.address == 0x4001
+    ));
+}
+
+#[test]
 fn nmi_is_accepted_even_when_iff1_is_clear() {
     let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
     architectural_state.iff1 = false;

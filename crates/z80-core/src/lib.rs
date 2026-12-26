@@ -3331,8 +3331,9 @@ impl Z80 {
             (self.registers.r & 0x80) | (self.registers.r.wrapping_add(1) & 0x7F);
         let refresh_address = u16::from_be_bytes([self.registers.i, refresh_after_m1]);
         let purpose = if self.architectural_state.halted {
-            // Z80-02 models the repeated HALT M1/refresh cycle. Interrupt exit
-            // sampling is deliberately deferred to the Z80-07 control slice.
+            // HALT repeats M1/refresh until a latched NMI edge is sampled at
+            // the documented T4 boundary. INT acceptance is a later slice;
+            // NMI acknowledge starts after this cycle's boundary is acknowledged.
             M1Purpose::HaltFetch
         } else if self.architectural_state.interrupt_lines.nmi_edge_pending {
             self.architectural_state.interrupt_lines.nmi_edge_pending = false;
@@ -3564,8 +3565,13 @@ impl Z80 {
                         return Err(Z80Error::InvalidSnapshot);
                     }
                     // HALT repeats an M1 fetch at the already-advanced PC.
-                    // The sampled byte is ignored; T4 advances refresh only.
+                    // The sampled byte is ignored; T4 advances refresh and
+                    // samples the latched NMI edge. The NMI acknowledge M1
+                    // begins only after this boundary is acknowledged.
                     self.registers.r = m1.refresh_after_m1;
+                    if self.architectural_state.interrupt_lines.nmi_edge_pending {
+                        self.architectural_state.halted = false;
+                    }
                     self.execution = Execution::InstructionBoundary { opcode: 0x00 };
                     return Ok(());
                 }
