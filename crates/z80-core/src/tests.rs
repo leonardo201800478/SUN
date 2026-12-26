@@ -13989,8 +13989,8 @@ fn accepted_sms1_im1_intack_runs_five_states_and_snapshots_each_phase() {
         1,
     );
     cpu.architectural_state.interrupt_mode = Z80InterruptMode::Mode1;
-    cpu.architectural_state_mut().iff1 = true;
-    cpu.architectural_state_mut().iff2 = true;
+    cpu.architectural_state.iff1 = true;
+    cpu.architectural_state.iff2 = true;
     cpu.set_interrupt_lines(true, false);
 
     // Complete a NOP, then accept INT at its instruction boundary.
@@ -14148,9 +14148,9 @@ fn accepted_sms1_im1_intack_runs_five_states_and_snapshots_each_phase() {
 #[test]
 fn intack_mode1_exposes_t2_wait_sample_without_requesting_a_vector() {
     let mut cpu = Z80::new_with_identity(Z80Registers::default(), 1, 1);
-    cpu.architectural_state_mut().interrupt_mode = Z80InterruptMode::Mode1;
-    cpu.architectural_state_mut().iff1 = true;
-    cpu.architectural_state_mut().iff2 = true;
+    cpu.architectural_state.interrupt_mode = Z80InterruptMode::Mode1;
+    cpu.architectural_state.iff1 = true;
+    cpu.architectural_state.iff2 = true;
     cpu.set_interrupt_lines(true, false);
     let id = cpu.begin_instruction().unwrap();
     cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
