@@ -358,16 +358,15 @@ fn opcode_matrix_records_documented_and_observed_edge_cases() {
 
     for space in ["DD", "FD"] {
         for opcode in [
-            "0x84", "0x85", "0x8C", "0x8D", "0x94", "0x95", "0x9C", "0x9D", "0xA4", "0xA5",
-            "0xAC", "0xAD", "0xB4", "0xB5", "0xBC", "0xBD",
+            "0x84", "0x85", "0x8C", "0x8D", "0x94", "0x95", "0x9C", "0x9D", "0xA4", "0xA5", "0xAC",
+            "0xAD", "0xB4", "0xB5", "0xBC", "0xBD",
         ] {
             let row = matrix_row(space, opcode);
             assert_eq!(row[6], "8", "{space} {opcode}");
             assert_eq!(row[7], "2", "{space} {opcode}");
             assert_eq!(row[11], "implemented", "{space} {opcode}");
             assert_eq!(
-                row[14],
-                "dd_fd_indexed_half_register_alu_e4e_covers_all_32_encodings",
+                row[14], "dd_fd_indexed_half_register_alu_e4e_covers_all_32_encodings",
                 "{space} {opcode}"
             );
             assert_eq!(row[15], "PASS", "{space} {opcode}");
@@ -545,8 +544,21 @@ fn repeated_prefix_matrix_records_precedence_and_exceptions() {
             && matches!(sequence_parts[1], "DD" | "FD")
             && matches!(
                 sequence_parts[2],
-                "84" | "85" | "8C" | "8D" | "94" | "95" | "9C" | "9D" | "A4" | "A5" | "AC"
-                    | "AD" | "B4" | "B5" | "BC" | "BD"
+                "84" | "85"
+                    | "8C"
+                    | "8D"
+                    | "94"
+                    | "95"
+                    | "9C"
+                    | "9D"
+                    | "A4"
+                    | "A5"
+                    | "AC"
+                    | "AD"
+                    | "B4"
+                    | "B5"
+                    | "BC"
+                    | "BD"
             );
         let is_e4d_repeated_sequence = sequence_parts.len() == 3
             && matches!(sequence_parts[0], "DD" | "FD")
