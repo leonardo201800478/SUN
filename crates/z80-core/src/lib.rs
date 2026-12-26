@@ -13520,6 +13520,24 @@ fn interrupt_mode2_context_valid(
         && context.m1_transaction_id.checked_add(5).is_some()
 }
 
+fn reset_hold_state_valid(
+    registers: Z80Registers,
+    architectural_state: Z80ArchitecturalState,
+    remaining_tstates: u8,
+) -> bool {
+    (1..=3).contains(&remaining_tstates)
+        && registers.pc == 0
+        && registers.i == 0
+        && registers.r == 0
+        && !architectural_state.iff1
+        && !architectural_state.iff2
+        && architectural_state.interrupt_mode == Z80InterruptMode::Mode0
+        && !architectural_state.halted
+        && !architectural_state.ei_delay
+        && !architectural_state.int_accept_pending
+        && !architectural_state.interrupt_lines.nmi_edge_pending
+}
+
 fn interrupt_acknowledge_snapshot_valid(
     state: InterruptAcknowledgeSnapshot,
     registers: Z80Registers,
