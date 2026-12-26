@@ -12964,7 +12964,7 @@ fn interrupt_acknowledge_pins(
             // The final T4 is the M1 refresh tail, matching the ordinary
             // four-T M1 cycle after the two automatic INTACK wait states.
             InterruptAcknowledgePhase::T4 => {
-                (state.refresh_address, true, true, false, false, false, false)
+                (state.address, true, true, false, false, false, false)
             }
         };
     InterruptAcknowledgePins {
