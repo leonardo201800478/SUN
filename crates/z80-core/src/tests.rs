@@ -9038,6 +9038,7 @@ fn run_indexed_memory_e4a_case(
         cpu.complete_internal_tstate(Z80TStateInput::default()).unwrap();
         maybe_restore_ed_pair_cpu(&mut cpu, restore_each_tstate);
     }
+    elapsed += internal_count as u32;
 
     if opcode_byte == 0x36 {
         elapsed += complete_ed_pair_memory_read(
@@ -9052,6 +9053,7 @@ fn run_indexed_memory_e4a_case(
             cpu.complete_internal_tstate(Z80TStateInput::default()).unwrap();
             maybe_restore_ed_pair_cpu(&mut cpu, restore_each_tstate);
         }
+        elapsed += 2;
         elapsed += complete_ed_pair_memory_write(
             &mut cpu, second_m1_id + 3, effective_address, 0xA5, waits[2], restore_each_tstate,
         );
