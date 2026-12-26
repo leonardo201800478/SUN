@@ -847,3 +847,13 @@ A implementação V1 do SUN foi consultada como fonte direta de comportamento pa
 - **TESTS ADDED:** fetch M1 preserva os latches Q conhecidos/desconhecidos; testes ED existentes cobrem captura, reset temporário, atualização e preservação por família, incluindo snapshots/WAIT.
 - **VALIDATED / MERGED:** PENDING até CI do SHA da PR.
 - **Limite:** F3/F5 em SCF/CCF quando Q-previous permanece UNKNOWN no estado sintético inicial não é resolvido por este lote; UNKNOWN não é convertido em zero.
+
+
+### E7.2 — WZ/MEMPTR em controle de fluxo e serviço de interrupção (26/12/2026)
+
+- **IMPLEMENTED (candidate):** WZ recebe o destino em JP nn/JP cc, inclusive quando a condição não é satisfeita; CALL nn/CALL cc, inclusive no caminho não tomado; JR/JR cc e DJNZ somente quando tomados; RET/RET cc/RETN/RETI recebem o endereço desempilhado; RST/NMI recebem o vetor após o commit da escrita low; IM2 recebe o destino lido da tabela.
+- **Evidência:** regras preservadas como **OBSERVATION** de compatibilidade V1, conforme a matriz histórica F-023. Não são regras documentadas pelo manual ZiLOG nem afirmações universais sobre silício.
+- **Preservação:** caminhos não tomados de JR/DJNZ/RET cc preservam WZ; IM1 permanece sem mutação de WZ. `None` continua UNKNOWN e não é substituído por zero.
+- **Snapshot:** nenhuma mudança de schema prevista; as transições ocorrem em fronteiras de conclusão já serializadas e WZ já integra o snapshot versionado.
+- **TESTS ADDED/EXTENDED:** destinos JP/CALL/RET/RST/NMI/IM2 e caminhos tomados/não tomados de JR/DJNZ; CI do HEAD exato ainda determinará VALIDATED.
+- **MERGED:** PENDING.
