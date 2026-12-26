@@ -1,7 +1,7 @@
 > **Checkpoint de produção — 26/12/2026:** baseline auditada de `main` = `3baf43ebe5bf9865f35c7b49e53f61f5f7a6eba4`; PR #2133 F-028 MERGED; CI pós-merge #16925 / run `51958990568` SUCCESS.
 > **Cobertura Z80 DD/FD em main:** 252 implementados + 3 prefixos parciais + 1 estado classificado como ausente por espaço; DDCB/FDCB = 256/256 por espaço. Snapshot CPU-local v41.
 > **IXH/IXL/IYH/IYL:** E4D (48), E4E (32) e F-028 (12) integrados.
-> **Auditoria integral Z80 em andamento:** branch `audit/z80-full-20261226`; HALT exit por INT/NMI é defeito P0 confirmado; INT/IM0/1/2 e InterruptAcknowledge permanecem não implementados; E7 aberto. E8/ZEXDOC/ZEXALL continuam BLOCKED até fechamento E7.
+> **Auditoria integral Z80:** [PR #2135](https://github.com/leonardo201800478/SUN/pull/2135), branch `audit/z80-full-20261226`; HALT exit por INT/NMI é defeito P0 confirmado; INT/IM0/1/2 e InterruptAcknowledge permanecem não implementados; E7 aberto. E8/ZEXDOC/ZEXALL continuam BLOCKED até fechamento E7.
 
 > ---
 >
