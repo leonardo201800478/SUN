@@ -13065,7 +13065,7 @@ fn dd_fd_indexed_cb_e5_executes_all_512_subopcodes_with_v2_flag_policy() {
     let no_waits = [0_u8; 6];
     for prefix in [0xDD_u8, 0xFD] {
         for subopcode in 0_u8..=u8::MAX {
-            let (cpu, elapsed, address, result, flags, writes) =
+            let (cpu, elapsed, address, result, _flags, writes) =
                 run_indexed_cb_e5_case(IndexedCbE5Case {
                     prefixes: &[prefix],
                     index_base: if prefix == 0xDD { 0x2100 } else { 0x3200 },
