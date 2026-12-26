@@ -839,11 +839,11 @@ A implementação V1 do SUN foi consultada como fonte direta de comportamento pa
 - Estado do marco: IMPLEMENTED = PASS; VALIDATED = PENDING para o HEAD atualizado após a extensão do validador da matriz; MERGED = PENDING.
 
 
-### E7.1 — Q latch de fronteira e escrita de flags (26/12/2026)
+### E7.1 — Q latch de admissão ED e preservação fora do escopo (26/12/2026)
 
-- **IMPLEMENTED (candidate):** a fronteira de instrução transfere Q para Q-previous e inicia Q em zero conhecido; o caminho é aplicado também ao INT acknowledge aceito.
-- **IMPLEMENTED (candidate):** escritas de F pelo sequenciador passam por um único helper que atualiza F e Q; os contextos ED que preservam Q-previous capturam o latch anterior, não o Q já zerado da instrução corrente.
-- **IMPLEMENTED (candidate):** prefixos DD/FD limpam Q-previous conforme a observação comportamental V1 usada para SCF/CCF.
-- **TESTS ADDED:** fetch M1 preserva os latches Q conhecidos/desconhecidos; os testes ED existentes verificam captura de Q-previous e atualização/preservação de Q por família.
+- **IMPLEMENTED (candidate):** as quatro famílias ED modeladas (RRD/RLD, transferência em bloco, comparação em bloco e I/O em bloco) capturam Q de entrada em Q-previous e iniciam Q=0 na admissão do opcode ED.
+- **IMPLEMENTED (candidate):** a execução das famílias ED atualiza Q quando a operação produz novas flags; aliases ED 70/71 preservam Q e Q-previous conforme o contrato já existente.
+- **IMPLEMENTED (candidate):** fetch M1 comum e INT acknowledge não alteram Q/Q-previous. Prefixos DD/FD limpam Q-previous conforme a observação comportamental V1 usada para SCF/CCF.
+- **TESTS ADDED:** fetch M1 preserva os latches Q conhecidos/desconhecidos; testes ED existentes cobrem captura, reset temporário, atualização e preservação por família, incluindo snapshots/WAIT.
 - **VALIDATED / MERGED:** PENDING até CI do SHA da PR.
 - **Limite:** F3/F5 em SCF/CCF quando Q-previous permanece UNKNOWN no estado sintético inicial não é resolvido por este lote; UNKNOWN não é convertido em zero.
