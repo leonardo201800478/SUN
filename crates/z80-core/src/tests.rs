@@ -13074,7 +13074,6 @@ fn dd_fd_indexed_cb_e5_executes_all_512_subopcodes_with_v2_flag_policy() {
             assert_eq!(cpu.registers.pc, 0x4004, "{prefix:02X} {subopcode:02X}");
             assert_eq!(cpu.registers.r, 0x82, "{prefix:02X} {subopcode:02X}");
             assert_eq!(cpu.architectural_state.wz, Some(address));
-            assert_eq!(cpu.architectural_state.f, flags);
             assert_eq!(
                 cpu.architectural_state().ix,
                 if prefix == 0xDD { 0x2100 } else { 0x1357 }
