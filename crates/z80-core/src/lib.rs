@@ -1085,6 +1085,7 @@ impl MemoryWritePurpose {
             Self::CbMemory { subopcode, .. } => subopcode,
             Self::IndexedStore { context, .. } => context.opcode,
             Self::IndexedIncDec { context, .. } => context.opcode,
+            Self::IndexedCb { subopcode, .. } => subopcode,
         }
     }
 }
@@ -7669,6 +7670,48 @@ impl Z80 {
                     return Err(Z80Error::InvalidMemoryCommit);
                 }
                 match write.purpose {
+                    MemoryWritePurpose::IndexedCb {
+                        context,
+                        subopcode,
+                        sampled_value,
+                        result,
+                        flags,
+                    } => {
+                        let expected = indexed_cb_result_and_flags(
+                            subopcode,
+                            sampled_value,
+                            context.previous_flags,
+                        )
+                        .ok_or(Z80Error::InvalidSnapshot)?;
+                        if context.opcode != 0xCB
+                            || !indexed_memory_context_valid(
+                                context,
+                                self.registers,
+                                self.architectural_state,
+                            )
+                            || !expected.2
+                            || expected.0 != result
+                            || expected.1 != flags
+                            || write.address != context.effective_address
+                            || write.data != result
+                            || write.transaction_id
+                                != context.displacement_transaction_id.wrapping_add(3)
+                            || write.transaction_id.checked_add(1) != Some(self.next_transaction_id)
+                            || self.registers.pc != context.pc_after_opcode.wrapping_add(2)
+                            || self.registers.r != context.refresh_after_m1
+                            || self.architectural_state.f != flags
+                            || self.architectural_state.wz != Some(context.effective_address)
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        if let Some(destination) = indexed_cb_destination(subopcode) {
+                            self.registers.write_register8(destination, result);
+                        }
+                        self.execution = Execution::PrefixedInstructionBoundary {
+                            prefix: context.prefix,
+                            opcode: subopcode,
+                        };
+                    }
                     MemoryWritePurpose::IndexedStore {
                         context,
                         value,
