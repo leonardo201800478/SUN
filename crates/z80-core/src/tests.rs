@@ -13757,6 +13757,13 @@ fn int_is_accepted_at_instruction_boundary_and_survives_line_deassertion() {
         restored.begin_instruction(),
         Err(Z80Error::InterruptServicePending)
     );
+
+    let mut invalid_restore = before;
+    invalid_restore.architectural_state.iff2 = true;
+    assert_eq!(
+        Z80::restore(invalid_restore),
+        Err(Z80Error::InvalidSnapshot)
+    );
 }
 
 #[test]
