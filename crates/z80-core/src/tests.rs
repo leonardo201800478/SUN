@@ -14636,7 +14636,7 @@ fn im0_injected_cb_prefix_executes_memory_fetched_terminal_opcode() {
     let intack_id = complete_im0_acknowledge(&mut cpu, 0xCB);
     complete_im0_memory_m1(&mut cpu, intack_id + 1, 0x00); // RLC B
 
-    assert_eq!(cpu.registers().b(), 0x03);
+    assert_eq!(cpu.registers().bc >> 8, 0x03);
     assert_eq!(cpu.registers().pc, initial.pc.wrapping_add(1));
     assert_eq!(cpu.registers().r, 0x80);
     assert_eq!(
