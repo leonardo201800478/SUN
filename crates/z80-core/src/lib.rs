@@ -381,7 +381,6 @@ fn absolute_pair_transfer_valid(transfer: AbsolutePairTransfer) -> bool {
     }
 }
 
-
 fn indexed_memory_load_register(opcode: u8) -> Option<Z80Register8> {
     match opcode {
         0x46 => Some(Z80Register8::B),
@@ -467,8 +466,12 @@ fn indexed_memory_internal_state_valid(
     let immediate = context.opcode == 0x36;
     let indexed_alu = is_indexed_memory_alu_e4b_opcode(context.opcode);
     let phase_valid = if immediate {
-        matches!(state.phase, InternalTStatePhase::T15 | InternalTStatePhase::T16)
-            && state.source_value.is_some_and(|value| value <= u8::MAX as u16)
+        matches!(
+            state.phase,
+            InternalTStatePhase::T15 | InternalTStatePhase::T16
+        ) && state
+            .source_value
+            .is_some_and(|value| value <= u8::MAX as u16)
     } else if indexed_alu {
         matches!(
             state.phase,
@@ -477,7 +480,9 @@ fn indexed_memory_internal_state_valid(
                 | InternalTStatePhase::T14
                 | InternalTStatePhase::T15
                 | InternalTStatePhase::T16
-        ) && state.source_value.is_some_and(|value| value <= u8::MAX as u16)
+        ) && state
+            .source_value
+            .is_some_and(|value| value <= u8::MAX as u16)
     } else {
         matches!(
             state.phase,
@@ -5451,7 +5456,8 @@ impl Z80 {
                         }
                         let destination = indexed_memory_load_register(context.opcode)
                             .ok_or(Z80Error::InvalidSnapshot)?;
-                        self.registers.write_register8(destination, sample.value() as u8);
+                        self.registers
+                            .write_register8(destination, sample.value() as u8);
                         self.execution = Execution::PrefixedInstructionBoundary {
                             prefix: context.prefix,
                             opcode: context.opcode,
@@ -7242,9 +7248,10 @@ impl Z80 {
                             .displacement_transaction_id
                             .checked_add(if immediate { 2 } else { 1 })
                             .ok_or(Z80Error::InvalidSnapshot)?;
-                        let expected_pc = context
-                            .pc_after_opcode
-                            .wrapping_add(if immediate { 2 } else { 1 });
+                        let expected_pc =
+                            context
+                                .pc_after_opcode
+                                .wrapping_add(if immediate { 2 } else { 1 });
                         let source_valid = if immediate {
                             context.opcode == 0x36
                         } else {
@@ -8621,8 +8628,8 @@ impl Z80 {
                 self.execution = Execution::InternalTState(state);
                 return Ok(());
             }
-            let context = indexed_memory_context_from_internal(state)
-                .ok_or(Z80Error::InvalidSnapshot)?;
+            let context =
+                indexed_memory_context_from_internal(state).ok_or(Z80Error::InvalidSnapshot)?;
             let transaction_id = self.next_transaction_id;
             self.next_transaction_id = transaction_id
                 .checked_add(1)
@@ -8667,8 +8674,7 @@ impl Z80 {
                     phase: MemoryReadPhase::T1,
                     purpose: MemoryReadPurpose::IndexedAlu {
                         context,
-                        accumulator: state.source_value
-                            .ok_or(Z80Error::InvalidSnapshot)? as u8,
+                        accumulator: state.source_value.ok_or(Z80Error::InvalidSnapshot)? as u8,
                     },
                 });
             } else {
@@ -8937,8 +8943,7 @@ impl Z80 {
                             snapshot.registers,
                             snapshot.architectural_state,
                         ) && state.address == context.pc_after_opcode.wrapping_add(1)
-                            && snapshot.registers.pc
-                                == context.pc_after_opcode.wrapping_add(1)
+                            && snapshot.registers.pc == context.pc_after_opcode.wrapping_add(1)
                             && snapshot.registers.r == context.refresh_after_m1
                             && snapshot.architectural_state.f == context.previous_flags
                             && snapshot.architectural_state.wz == Some(context.effective_address)
@@ -10597,7 +10602,8 @@ impl Z80 {
                 } else {
                     state.transaction_id.checked_add(2) == Some(snapshot.next_transaction_id)
                 };
-                if !transaction_sequence_valid || expected_pc != snapshot.registers.pc
+                if !transaction_sequence_valid
+                    || expected_pc != snapshot.registers.pc
                     || snapshot.architectural_state.f != state.previous_flags
                     || snapshot.registers.r != state.refresh_after_m1
                     || (!inc_dec_valid
