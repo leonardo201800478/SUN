@@ -1,6 +1,6 @@
 # Z80-07B — aceitação de interrupção mascarável INT
 
-**Estado:** candidato de implementação; não equivale a serviço/acknowledge completo.
+**Estado:** IMPLEMENTED + VALIDATED no SHA `5f890dc77e82b02f19471787fa1814f49ad5d4bd`; não equivale a serviço/acknowledge completo. **MERGED:** NO — PR funcional-mestre #2138 permanece Draft e bloqueada até fechamento integral do Z80.
 **Baseline:** `31795e4fba643c3eaabe9406d5f1e48946dbf8eb` (#2136 integrado).
 **Snapshot CPU-local:** schema v42.
 **Fonte normativa principal:** ZiLOG, *Z80 CPU User Manual*, UM008011-0816, seção de interrupções e seção HALT Exit: https://www.zilog.com/docs/z80/UM0080.pdf
@@ -87,6 +87,11 @@ A linha INT externa é preservada independentemente do latch de aceitação. Res
 | M1+IORQ, dois TW automáticos, vetor e efeito device-side | PENDING 07C | Adapter continua rejeitando InterruptAcknowledge |
 | IM0/IM1/IM2 service | PENDING 07D/07E | Nenhum modo de serviço foi habilitado por 07B |
 
-## 8. Condição de saída
+## 8. Validação e condição de saída
 
-07B só é VALIDATED quando o CI do SHA exato da PR passar nos testes do crate e nos gates aplicáveis. 07B só é MERGED após integração em `main`. O Z80 permanece incompleto até 07C, 07D, 07E, 08A, 08B, E7, RESET e E8 conforme o plano-mestre da PR #2137.
+- SHA validado: `5f890dc77e82b02f19471787fa1814f49ad5d4bd`.
+- SUN V2 CI run `51975789151`: jobs Windows workspace, SMS targeted, Linux A08-5, R3 audit source e documentation hygiene concluídos sem falha; combined status `Rust quality and unit regression`: SUCCESS.
+- R4 adversarial probes run `51975789109`: SUCCESS.
+- Status 07B: IMPLEMENTED=PASS; VALIDATED=PASS; MERGED=PENDING (intencionalmente bloqueado pela PR-mestre #2138).
+
+07B permanece uma etapa validada, não uma declaração de serviço de interrupção concluído. A PR #2138 não será integrada após esta etapa; continuará em Draft até 07C–07E, 08A–08B, E7, RESET, modularização, E8 e BUSREQ/BUSACK estarem concluídos e validados conforme o plano-mestre #2137.
