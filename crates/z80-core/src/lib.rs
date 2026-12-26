@@ -3283,6 +3283,8 @@ impl Z80 {
     }
 
     /// Begin the next opcode fetch or HALT refresh M1. The previous boundary must be acknowledged.
+    /// Returns InterruptServicePending when a maskable INT has already been accepted
+    /// but the dedicated acknowledge sequencer has not yet been integrated.
     ///
     /// Each instruction reserves two monotonic transaction IDs before any T-state
     /// grant: one for M1 and one for its first operand bus cycle. A later bus cycle
