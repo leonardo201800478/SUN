@@ -46,7 +46,7 @@ fn io_wait(id: u64, sample_id: u32, boundary: WaitBoundary, asserted: bool) -> Z
     wait_for_key(io_key(id), sample_id, boundary, asserted)
 }
 
-fn memory_write_receipt(
+fn intack_stack_write_receipt(
     transaction_id: u64,
     address: u16,
     data: u8,
@@ -92,7 +92,7 @@ fn complete_stack_write(
     .unwrap();
     *cpu = Z80::restore(cpu.snapshot()).unwrap();
     cpu.complete_memory_write_tstate(Z80TStateInput {
-        memory_commit: Some(memory_write_receipt(transaction_id, address, data)),
+        memory_commit: Some(intack_stack_write_receipt(transaction_id, address, data)),
         ..Z80TStateInput::default()
     })
     .unwrap();
