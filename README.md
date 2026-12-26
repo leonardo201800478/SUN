@@ -1,6 +1,6 @@
 > **Checkpoint operacional — 26/12/2026:** main = `c6fa2789c0cbe15141a4c9ae8590ec5f3d398440`; PR #2131 E4D e PR #2132 E4E integradas. CI pós-merge #16917 em execução.
 > **Z80 DD/FD em main:** 246 implementados por espaço, 3 prefixos parciais e 7 faltantes por espaço; DDCB/FDCB completos (256 por espaço).
-> **Nova PR #2133 F-028:** 12 encodings INC/DEC/LD imediato implementados em branch nova `feat/z80-f028-indexed-half-incdec-load-20261226`; CI pendente.
+> **Nova PR #2133 F-028:** 12 encodings INC/DEC/LD imediato implementados em branch nova `feat/z80-f028-indexed-half-incdec-load-20261226`; CI pré-merge #16921 e R4 #678 PASS no HEAD `adf014c2f4be8b855bab366d3ffbbdc8b716d5da`; MERGED=PENDING.
 > **Família IXH/IXL/IYH/IYL:** E4D (48) e E4E (32) integrados; F-028 (12) em PR. Próxima frente: interrupções/integração temporal e fechamento E7.
 
 > ---
