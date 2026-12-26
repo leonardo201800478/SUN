@@ -18,7 +18,9 @@ use sun_chronos_coordinator::{
     AdvanceConstraints, AdvanceOutcome, AdvancePlan, LimitSource, StopReason, plan_advance,
     validate_outcome,
 };
-use sun_chronos_time::{ClockDomain, ClockDomainSnapshot, ClockError, MachineTime, RationalInstant};
+use sun_chronos_time::{
+    ClockDomain, ClockDomainSnapshot, ClockError, MachineTime, RationalInstant,
+};
 use sun_device_contracts::{
     InterruptAcknowledgeAuthorization, InterruptAcknowledgeEffectDisposition, IoReadAuthorization,
     IoReadDriveDisposition, IoReadSampleBoundary,
@@ -26,8 +28,7 @@ use sun_device_contracts::{
 use sun_z80_bus_adapter::{AdapterError, Z80BusAdapter, Z80BusAdapterSnapshot};
 use sun_z80_core::{
     InterruptAcknowledgePhase, IoCyclePhase, M1Phase, MemoryReadPhase, MemoryWritePhase, Z80,
-    Z80Action, Z80Error, Z80ExecutionSnapshot, Z80Snapshot,
-    Z80TStateInput,
+    Z80Action, Z80Error, Z80ExecutionSnapshot, Z80Snapshot, Z80TStateInput,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -121,9 +122,13 @@ pub enum GrantDecision {
         port_address: u16,
     },
     /// INTACK has no matching per-profile/device operation capability; no time advanced.
-    BlockedInterruptAcknowledgeAuthorization { transaction_id: u64 },
+    BlockedInterruptAcknowledgeAuthorization {
+        transaction_id: u64,
+    },
     /// INTACK cycle completed, but IM0/IM1/IM2 service is a later audited stage.
-    BlockedInterruptServicePending { transaction_id: u64 },
+    BlockedInterruptServicePending {
+        transaction_id: u64,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -338,7 +343,8 @@ impl Z80ChronosBridge {
         let cpu_state = cpu.snapshot();
         let adapter_state = adapter.snapshot();
 
-        if cpu_state.owner != adapter_state.owner || cpu_state.generation != adapter_state.generation
+        if cpu_state.owner != adapter_state.owner
+            || cpu_state.generation != adapter_state.generation
         {
             return Err(BridgeError::SnapshotIncompatible);
         }
@@ -383,10 +389,11 @@ impl Z80ChronosBridge {
                 }
             }
             None => {
-                if snapshot.pending_grant.is_some_and(|grant| grant.key.is_some())
+                if snapshot
+                    .pending_grant
+                    .is_some_and(|grant| grant.key.is_some())
                     || action.is_some_and(|action| {
-                        action_transaction_id(action).is_some()
-                            && !action_is_first_tstate(action)
+                        action_transaction_id(action).is_some() && !action_is_first_tstate(action)
                     })
                 {
                     return Err(BridgeError::SnapshotIncompatible);
@@ -1328,34 +1335,34 @@ impl Z80ChronosBridge {
                     return Err(BridgeError::StaleGrant);
                 }
                 self.cpu.complete_m1_tstate(input)
-            },
+            }
             Z80Action::MemoryRead(_) => {
                 if vector_sample.is_some() {
                     return Err(BridgeError::StaleGrant);
                 }
                 self.cpu.complete_memory_read_tstate(input)
-            },
+            }
             Z80Action::MemoryWrite(_) => {
                 if vector_sample.is_some() {
                     return Err(BridgeError::StaleGrant);
                 }
                 self.cpu.complete_memory_write_tstate(input)
-            },
+            }
             Z80Action::IoRead(_) => {
                 if vector_sample.is_some() {
                     return Err(BridgeError::StaleGrant);
                 }
                 self.cpu.complete_io_read_tstate(input)
-            },
+            }
             Z80Action::IoWrite(_) => {
                 if vector_sample.is_some() {
                     return Err(BridgeError::StaleGrant);
                 }
                 self.cpu.complete_io_write_tstate(input)
-            },
-            Z80Action::InterruptAcknowledge(_) => {
-                self.cpu.complete_interrupt_acknowledge_tstate(input, vector_sample)
             }
+            Z80Action::InterruptAcknowledge(_) => self
+                .cpu
+                .complete_interrupt_acknowledge_tstate(input, vector_sample),
             Z80Action::InterruptAcknowledgeComplete { .. } => {
                 return Err(BridgeError::InstructionBoundaryPending);
             }
@@ -1382,9 +1389,7 @@ impl Z80ChronosBridge {
             Z80Action::MemoryWrite(pins) => pins.phase == MemoryWritePhase::T3,
             Z80Action::IoRead(pins) => pins.phase == IoCyclePhase::T3,
             Z80Action::IoWrite(pins) => pins.phase == IoCyclePhase::T3,
-            Z80Action::InterruptAcknowledge(pins) => {
-                pins.phase == InterruptAcknowledgePhase::T4
-            }
+            Z80Action::InterruptAcknowledge(pins) => pins.phase == InterruptAcknowledgePhase::T4,
             Z80Action::InterruptAcknowledgeComplete { .. } => false,
             Z80Action::InternalTState { .. }
             | Z80Action::NmiInternalTState { .. }
@@ -1461,7 +1466,6 @@ impl Z80ChronosBridge {
     }
 }
 
-
 fn action_transaction_id(action: Z80Action) -> Option<u64> {
     match action {
         Z80Action::M1(pins) => Some(pins.transaction_id),
@@ -1501,9 +1505,7 @@ fn action_is_first_tstate(action: Z80Action) -> bool {
         Z80Action::MemoryWrite(pins) => pins.phase == MemoryWritePhase::T1,
         Z80Action::IoRead(pins) => pins.phase == IoCyclePhase::T1,
         Z80Action::IoWrite(pins) => pins.phase == IoCyclePhase::T1,
-        Z80Action::InterruptAcknowledge(pins) => {
-            pins.phase == InterruptAcknowledgePhase::T1
-        }
+        Z80Action::InterruptAcknowledge(pins) => pins.phase == InterruptAcknowledgePhase::T1,
         Z80Action::InterruptAcknowledgeComplete { .. }
         | Z80Action::InternalTState { .. }
         | Z80Action::NmiInternalTState { .. }
@@ -1550,9 +1552,7 @@ fn blocked_interrupt_ack_authorization(
             }
             Ok(false)
         }
-        _ if authorization.is_some() => {
-            Err(BridgeError::InvalidInterruptAcknowledgeAuthorization)
-        }
+        _ if authorization.is_some() => Err(BridgeError::InvalidInterruptAcknowledgeAuthorization),
         _ => Ok(false),
     }
 }
@@ -1642,7 +1642,6 @@ fn exact_machine_time(edge: RationalInstant) -> Result<MachineTime, BridgeError>
         });
     }
     Ok(edge.whole_ticks())
-
 }
 
 #[cfg(test)]
@@ -2795,14 +2794,16 @@ mod tests {
         );
     }
 
-
     #[test]
     fn bridge_snapshot_round_trips_idle_state() {
         let bridge = bridge(1, 3);
         let snapshot = bridge.snapshot();
 
         assert_eq!(snapshot.version(), 1);
-        assert!(ClockDomain::restore(snapshot.clock).is_ok(), "clock snapshot");
+        assert!(
+            ClockDomain::restore(snapshot.clock).is_ok(),
+            "clock snapshot"
+        );
         assert!(Z80::restore(snapshot.cpu).is_ok(), "CPU snapshot");
         assert!(
             sun_z80_bus_adapter::Z80BusAdapter::restore(snapshot.adapter).is_ok(),
@@ -2901,9 +2902,7 @@ mod tests {
         assert_eq!(restored.clock().total_cycles(), 1);
 
         let released = restored
-            .grant_next_tstate_with_constraints(AdvanceConstraints::new(
-                MachineTime::from_ticks(3),
-            ))
+            .grant_next_tstate_with_constraints(AdvanceConstraints::new(MachineTime::from_ticks(3)))
             .unwrap();
         let GrantDecision::Granted(grant) = released else {
             panic!("expected the retained endpoint to release as one grant");
@@ -3017,9 +3016,7 @@ mod tests {
         assert_eq!(restored.clock().total_cycles(), 3);
 
         let GrantDecision::Granted(grant) = restored
-            .grant_next_tstate_with_constraints(AdvanceConstraints::new(
-                MachineTime::from_ticks(9),
-            ))
+            .grant_next_tstate_with_constraints(AdvanceConstraints::new(MachineTime::from_ticks(9)))
             .unwrap()
         else {
             panic!("expected retained M1 T3 endpoint to release");
@@ -3049,16 +3046,10 @@ mod tests {
         );
     }
 
-
     #[test]
     fn bridge_snapshot_restore_preserves_partition_for_immediate_and_jump_operands() {
         for (initial_pc, memory, expected_a, expected_pc) in [
-            (
-                0x2000,
-                vec![(0x2000, 0x3E), (0x2001, 0x42)],
-                0x42,
-                0x2002,
-            ),
+            (0x2000, vec![(0x2000, 0x3E), (0x2001, 0x42)], 0x42, 0x2002),
             (
                 0x2100,
                 vec![(0x2100, 0xC3), (0x2101, 0x34), (0x2102, 0x12)],
@@ -3081,10 +3072,7 @@ mod tests {
                     partitioned.cpu().next_action().unwrap(),
                     uninterrupted_action
                 );
-                if matches!(
-                    uninterrupted_action,
-                    Z80Action::InstructionBoundary { .. }
-                ) {
+                if matches!(uninterrupted_action, Z80Action::InstructionBoundary { .. }) {
                     break;
                 }
 
@@ -3103,6 +3091,4 @@ mod tests {
             assert_eq!(partitioned.snapshot(), uninterrupted.snapshot());
         }
     }
-
-
 }

@@ -7,9 +7,9 @@
 //! the transaction observation or commit at that boundary.
 
 use sun_device_contracts::{
-    CompatibilityBoundary, EvidenceClass as DeviceEvidenceClass, IoCommitAuthorization,
-    InterruptAcknowledgeAuthorization, InterruptAcknowledgeEffectDisposition,
-    IoReadAuthorization, IoReadDriveDisposition, IoReadEffectDisposition, IoReadSampleBoundary,
+    CompatibilityBoundary, EvidenceClass as DeviceEvidenceClass, InterruptAcknowledgeAuthorization,
+    InterruptAcknowledgeEffectDisposition, IoCommitAuthorization, IoReadAuthorization,
+    IoReadDriveDisposition, IoReadEffectDisposition, IoReadSampleBoundary,
 };
 
 pub const MAX_MARKERS: usize = 4;
@@ -153,9 +153,9 @@ fn boundary_evidence_valid(boundary: BusBoundary, evidence: EvidenceClass) -> bo
         BusBoundary::M1OpcodeT3
         | BusBoundary::MemoryWriteWrDeassert
         | BusBoundary::InterruptSampleInstructionEnd => evidence == EvidenceClass::Fact,
-        BusBoundary::MemoryReadT3 | BusBoundary::IoReadT3Inference | BusBoundary::InterruptVectorT3 => {
-            evidence == EvidenceClass::Inference
-        }
+        BusBoundary::MemoryReadT3
+        | BusBoundary::IoReadT3Inference
+        | BusBoundary::InterruptVectorT3 => evidence == EvidenceClass::Inference,
         BusBoundary::IoWriteOperationCompletion => {
             matches!(evidence, EvidenceClass::Fact | EvidenceClass::Observation)
         }
@@ -214,7 +214,8 @@ fn interrupt_ack_authorization_valid(
         && authorization.generation() == key.generation
         && authorization.authorizes_mode(mode)
         && authorization.operation().as_str() == "sms1.vdp.interrupt-acknowledge"
-        && authorization.basis() == sun_device_contracts::IoAuthorizationBasis::SoftwareCompatibility
+        && authorization.basis()
+            == sun_device_contracts::IoAuthorizationBasis::SoftwareCompatibility
         && authorization.effect_disposition() == InterruptAcknowledgeEffectDisposition::None
         && authorization.evidence_review_disposition()
             == sun_device_contracts::EvidenceReviewDisposition::Accepted
@@ -283,7 +284,12 @@ impl TransactionDescriptor {
         if write_operation != write_data.is_some() {
             return Err(TransactionError::InvalidDescriptor);
         }
-        match (operation, io_read_authorization, interrupt_ack_authorization, interrupt_ack_mode) {
+        match (
+            operation,
+            io_read_authorization,
+            interrupt_ack_authorization,
+            interrupt_ack_mode,
+        ) {
             (BusOperation::IoRead, Some(authorization), None, None) => {
                 if !io_read_authorization_valid(key, address, authorization)
                     || sample_plans.len() != 1
@@ -299,7 +305,12 @@ impl TransactionDescriptor {
             (BusOperation::InterruptAcknowledge, None, Some(authorization), Some(mode)) => {
                 if !interrupt_ack_authorization_valid(key, mode, authorization)
                     || !commit_plans.is_empty()
-                    || sample_plans.len() != (if authorization.requires_vector_sample() { 1 } else { 0 })
+                    || sample_plans.len()
+                        != (if authorization.requires_vector_sample() {
+                            1
+                        } else {
+                            0
+                        })
                     || (authorization.requires_vector_sample()
                         && (sample_plans[0].marker_id != 0
                             || sample_plans[0].boundary != BusBoundary::InterruptVectorT3
@@ -329,9 +340,7 @@ impl TransactionDescriptor {
             return Err(TransactionError::InvalidDescriptor);
         }
         match operation {
-            BusOperation::OpcodeFetch
-            | BusOperation::MemoryRead
-            | BusOperation::IoRead
+            BusOperation::OpcodeFetch | BusOperation::MemoryRead | BusOperation::IoRead
                 if sample_plans.is_empty() =>
             {
                 return Err(TransactionError::InvalidDescriptor);
@@ -1112,8 +1121,7 @@ impl PendingBusTransaction {
                 self.descriptor.operation,
                 BusOperation::IoRead | BusOperation::IoWrite
             );
-            let intack_operation =
-                self.descriptor.operation == BusOperation::InterruptAcknowledge;
+            let intack_operation = self.descriptor.operation == BusOperation::InterruptAcknowledge;
             if io_operation && sample_id == 1 {
                 // The mandatory automatic TW exists regardless of WAIT at T2.
                 if self.wait.automatic_tw_count != 1 || previous.sample_id != 0 {
@@ -1152,8 +1160,7 @@ impl PendingBusTransaction {
                 self.descriptor.operation,
                 BusOperation::IoRead | BusOperation::IoWrite
             );
-            let intack_operation =
-                self.descriptor.operation == BusOperation::InterruptAcknowledge;
+            let intack_operation = self.descriptor.operation == BusOperation::InterruptAcknowledge;
             next_t2_wait_asserted = asserted;
             next_external_wait_pending = !io_operation && !intack_operation && asserted;
         }
@@ -1435,14 +1442,14 @@ impl PendingBusTransaction {
         if self.descriptor.operation == BusOperation::InterruptAcknowledge
             || (self.descriptor.operation == BusOperation::IoRead
                 && !self
-                .descriptor
-                .io_read_authorization
-                .is_some_and(|authorization| {
-                    matches!(
-                        authorization.effect_disposition(),
-                        IoReadEffectDisposition::StatefulSample { .. }
-                    )
-                }))
+                    .descriptor
+                    .io_read_authorization
+                    .is_some_and(|authorization| {
+                        matches!(
+                            authorization.effect_disposition(),
+                            IoReadEffectDisposition::StatefulSample { .. }
+                        )
+                    }))
         {
             return Err(CommitError::Transaction(TransactionError::Blocked));
         }
@@ -1886,9 +1893,9 @@ impl PendingBusTransaction {
             BusOperation::IoRead | BusOperation::IoWrite
         ) && (self.wait.automatic_tw_count == 0
             || self.wait.sample_count < 2);
-        let intack_automatic_tw_pending =
-            self.descriptor.operation == BusOperation::InterruptAcknowledge
-                && (self.wait.automatic_tw_count < 2 || self.wait.sample_count < 3);
+        let intack_automatic_tw_pending = self.descriptor.operation
+            == BusOperation::InterruptAcknowledge
+            && (self.wait.automatic_tw_count < 2 || self.wait.sample_count < 3);
         if self.wait.asserted
             || self.wait.external_wait_pending
             || io_automatic_tw_pending
@@ -1950,16 +1957,13 @@ fn snapshot_is_valid(snapshot: &BusTransactionSnapshot) -> bool {
         snapshot.descriptor.operation,
         BusOperation::IoRead | BusOperation::IoWrite
     );
-    let intack_operation =
-        snapshot.descriptor.operation == BusOperation::InterruptAcknowledge;
+    let intack_operation = snapshot.descriptor.operation == BusOperation::InterruptAcknowledge;
     if (io_operation && snapshot.wait.automatic_tw_count > 1)
         || (intack_operation && snapshot.wait.automatic_tw_count > 2)
         || (!io_operation && !intack_operation && snapshot.wait.automatic_tw_count != 0)
         || (snapshot.wait.automatic_tw_count > 0
             && snapshot.wait.sample_count < u32::from(snapshot.wait.automatic_tw_count) + 1)
-        || (io_operation
-            && snapshot.wait.sample_count > 1
-            && snapshot.wait.automatic_tw_count != 1)
+        || (io_operation && snapshot.wait.sample_count > 1 && snapshot.wait.automatic_tw_count != 1)
         || (intack_operation
             && snapshot.wait.sample_count > 2
             && snapshot.wait.automatic_tw_count != 2)
@@ -3721,5 +3725,4 @@ mod tests {
             assert_eq!(transaction.automatic_tw_count(), 2);
         }
     }
-
 }

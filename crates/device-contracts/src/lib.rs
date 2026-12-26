@@ -400,12 +400,25 @@ impl InterruptAcknowledgeAuthorizationSelector {
         device: DeviceIdentity,
         operation: IoOperationId,
     ) -> Self {
-        Self { profile, software_model, device, operation }
+        Self {
+            profile,
+            software_model,
+            device,
+            operation,
+        }
     }
-    pub const fn profile(self) -> ProfileIdentity { self.profile }
-    pub const fn software_model(self) -> SoftwareDeviceModelIdentity { self.software_model }
-    pub const fn device(self) -> DeviceIdentity { self.device }
-    pub const fn operation(self) -> IoOperationId { self.operation }
+    pub const fn profile(self) -> ProfileIdentity {
+        self.profile
+    }
+    pub const fn software_model(self) -> SoftwareDeviceModelIdentity {
+        self.software_model
+    }
+    pub const fn device(self) -> DeviceIdentity {
+        self.device
+    }
+    pub const fn operation(self) -> IoOperationId {
+        self.operation
+    }
 }
 
 /// What the external interrupting device is authorized to put on D0-D7.
@@ -1111,32 +1124,53 @@ pub struct InterruptAcknowledgeAuthorization {
 }
 
 impl InterruptAcknowledgeAuthorization {
-    pub const fn basis(self) -> IoAuthorizationBasis { self.claims.basis }
-    pub const fn profile(self) -> ProfileIdentity { self.claims.selector.profile }
-    pub const fn software_model(self) -> SoftwareDeviceModelIdentity { self.claims.selector.software_model }
-    pub const fn device(self) -> DeviceIdentity { self.claims.selector.device }
-    pub const fn operation(self) -> IoOperationId { self.claims.selector.operation }
+    pub const fn basis(self) -> IoAuthorizationBasis {
+        self.claims.basis
+    }
+    pub const fn profile(self) -> ProfileIdentity {
+        self.claims.selector.profile
+    }
+    pub const fn software_model(self) -> SoftwareDeviceModelIdentity {
+        self.claims.selector.software_model
+    }
+    pub const fn device(self) -> DeviceIdentity {
+        self.claims.selector.device
+    }
+    pub const fn operation(self) -> IoOperationId {
+        self.claims.selector.operation
+    }
     pub const fn vector_disposition(self) -> InterruptAcknowledgeVectorDisposition {
         self.claims.vector_disposition
     }
     pub const fn effect_disposition(self) -> InterruptAcknowledgeEffectDisposition {
         self.claims.effect_disposition
     }
-    pub const fn evidence_class(self) -> EvidenceClass { self.claims.evidence.class }
+    pub const fn evidence_class(self) -> EvidenceClass {
+        self.claims.evidence.class
+    }
     pub const fn evidence_review_disposition(self) -> EvidenceReviewDisposition {
         self.claims.evidence.review
     }
-    pub const fn evidence_digest(self) -> [u8; 32] { self.claims.evidence.digest }
+    pub const fn evidence_digest(self) -> [u8; 32] {
+        self.claims.evidence.digest
+    }
     pub const fn evidence_source_locator(self) -> &'static str {
         self.claims.evidence.source_locator
     }
     pub const fn evidence_source_revision(self) -> &'static str {
         self.claims.evidence.source_revision
     }
-    pub const fn owner_id(self) -> u64 { self.claims.runtime.owner_id() }
-    pub const fn generation(self) -> u64 { self.claims.runtime.generation() }
+    pub const fn owner_id(self) -> u64 {
+        self.claims.runtime.owner_id()
+    }
+    pub const fn generation(self) -> u64 {
+        self.claims.runtime.generation()
+    }
     pub const fn requires_vector_sample(self) -> bool {
-        matches!(self.claims.vector_disposition, InterruptAcknowledgeVectorDisposition::FullByteDriven)
+        matches!(
+            self.claims.vector_disposition,
+            InterruptAcknowledgeVectorDisposition::FullByteDriven
+        )
     }
     pub const fn authorizes_mode(self, mode: u8) -> bool {
         match self.claims.vector_disposition {
@@ -1167,14 +1201,16 @@ const PRODUCTION_READ_REGISTRY: &[IoReadAuthorizationRecord] = &[];
 /// of docs/compatibility/SMS1_INTACK_COMPATIBILITY_20261226.md.
 const SMS1_INTACK_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity {
     digest: [
-        175, 224, 220, 210, 206, 145, 92, 12, 84, 213, 90, 146, 204, 46, 41, 71,
-        151, 72, 228, 242, 145, 121, 146, 147, 114, 223, 158, 10, 157, 123, 202, 242,
+        175, 224, 220, 210, 206, 145, 92, 12, 84, 213, 90, 146, 204, 46, 41, 71, 151, 72, 228, 242,
+        145, 121, 146, 147, 114, 223, 158, 10, 157, 123, 202, 242,
     ],
     class: EvidenceClass::Observation,
     review: EvidenceReviewDisposition::Accepted,
     source_locator: "docs/compatibility/SMS1_INTACK_COMPATIBILITY_20261226.md",
     source_revision: "ad3c0fa54ab10282c766447ff1220be9331ff0f6",
-    observation_scenario: Some("SMS1 NTSC Japan INTACK: IM1 vector ignored; VDP pending state unchanged"),
+    observation_scenario: Some(
+        "SMS1 NTSC Japan INTACK: IM1 vector ignored; VDP pending state unchanged",
+    ),
 };
 
 /// Owner-approved software compatibility evidence. Its digest is the
@@ -2422,14 +2458,21 @@ mod tests {
         );
         let runtime = IoCommitRuntimeIdentity::new(17, 3).unwrap();
         let authorization =
-            resolve_software_compatibility_interrupt_acknowledge_authorization(
-                selector, runtime,
-            )
-            .unwrap();
+            resolve_software_compatibility_interrupt_acknowledge_authorization(selector, runtime)
+                .unwrap();
 
-        assert_eq!(authorization.basis(), IoAuthorizationBasis::SoftwareCompatibility);
-        assert_eq!(authorization.vector_disposition(), InterruptAcknowledgeVectorDisposition::IgnoredByIm1);
-        assert_eq!(authorization.effect_disposition(), InterruptAcknowledgeEffectDisposition::None);
+        assert_eq!(
+            authorization.basis(),
+            IoAuthorizationBasis::SoftwareCompatibility
+        );
+        assert_eq!(
+            authorization.vector_disposition(),
+            InterruptAcknowledgeVectorDisposition::IgnoredByIm1
+        );
+        assert_eq!(
+            authorization.effect_disposition(),
+            InterruptAcknowledgeEffectDisposition::None
+        );
         assert!(!authorization.requires_vector_sample());
         assert!(authorization.authorizes_mode(1));
         assert!(!authorization.authorizes_mode(0));
@@ -2438,12 +2481,15 @@ mod tests {
         assert_eq!(authorization.generation(), 3);
         assert_eq!(authorization.device().revision(), DeviceRevision::Unknown);
         assert_eq!(authorization.evidence_class(), EvidenceClass::Observation);
-        assert_eq!(authorization.evidence_review_disposition(), EvidenceReviewDisposition::Accepted);
+        assert_eq!(
+            authorization.evidence_review_disposition(),
+            EvidenceReviewDisposition::Accepted
+        );
         assert_eq!(
             authorization.evidence_digest(),
             [
-                175, 224, 220, 210, 206, 145, 92, 12, 84, 213, 90, 146, 204, 46, 41, 71,
-                151, 72, 228, 242, 145, 121, 146, 147, 114, 223, 158, 10, 157, 123, 202, 242,
+                175, 224, 220, 210, 206, 145, 92, 12, 84, 213, 90, 146, 204, 46, 41, 71, 151, 72,
+                228, 242, 145, 121, 146, 147, 114, 223, 158, 10, 157, 123, 202, 242,
             ]
         );
 
@@ -2456,10 +2502,10 @@ mod tests {
         );
         assert_eq!(
             resolve_software_compatibility_interrupt_acknowledge_authorization(
-                wrong_operation, runtime
+                wrong_operation,
+                runtime
             ),
             Err(AuthorizationError::Blocked)
         );
     }
-
 }
