@@ -114,11 +114,13 @@ pub struct Z80ArchitecturalState {
     pub int_accept_pending: bool,
     /// Optional WZ/MEMPTR latch. None means UNKNOWN, not zero.
     pub wz: Option<u16>,
-    /// Optional Q flag-update latch. RRD/RLD, ED block transfer/compare/I/O and ED 70
-    /// instructions set it to the resulting F byte as a V1 observation. None means UNKNOWN, not zero.
+    /// Optional Q flag-update latch. Normal instruction admission sets Q to zero;
+    /// supported instructions that write F replace it with the resulting F byte.
+    /// This is a bounded V1 compatibility observation. None means UNKNOWN, not zero.
     pub q: Option<u8>,
-    /// Optional previous-Q context. RRD/RLD, ED block transfer/compare/I/O and ED 70
-    /// instructions copy the incoming Q value here at the ED-opcode admission boundary. None means UNKNOWN, not zero.
+    /// Optional previous-Q context. At normal instruction admission, the incoming
+    /// Q value is copied here before Q is cleared. DD/FD prefix admission overrides
+    /// it to zero as a bounded V1 observation. None means UNKNOWN, not zero.
     pub q_previous: Option<u8>,
 }
 

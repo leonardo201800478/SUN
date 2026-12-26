@@ -4473,10 +4473,15 @@ fn architectural_extension_survives_active_m1_snapshot_restore() {
     );
     cpu.begin_instruction().unwrap();
 
+    let expected_state = Z80ArchitecturalState {
+        q: Some(0),
+        q_previous: architectural_state.q,
+        ..architectural_state
+    };
     let snapshot = cpu.snapshot();
-    assert_eq!(snapshot.architectural_state, architectural_state);
+    assert_eq!(snapshot.architectural_state, expected_state);
     let restored = Z80::restore(snapshot).unwrap();
-    assert_eq!(restored.architectural_state(), architectural_state);
+    assert_eq!(restored.architectural_state(), expected_state);
     assert_eq!(restored.snapshot(), snapshot);
 }
 
@@ -4498,6 +4503,11 @@ fn architectural_extension_survives_mid_wait_restore_with_identical_continuation
     );
 
     let id = uninterrupted.begin_instruction().unwrap();
+    let expected_state = Z80ArchitecturalState {
+        q: Some(0),
+        q_previous: architectural_state.q,
+        ..architectural_state
+    };
     uninterrupted
         .complete_m1_tstate(Z80TStateInput::default())
         .unwrap();
@@ -4509,7 +4519,7 @@ fn architectural_extension_survives_mid_wait_restore_with_identical_continuation
         .unwrap();
 
     let mut resumed = Z80::restore(uninterrupted.snapshot()).unwrap();
-    assert_eq!(resumed.architectural_state(), architectural_state);
+    assert_eq!(resumed.architectural_state(), expected_state);
     assert_eq!(resumed.snapshot(), uninterrupted.snapshot());
     assert_eq!(resumed.next_action(), uninterrupted.next_action());
 
@@ -4536,7 +4546,7 @@ fn architectural_extension_survives_mid_wait_restore_with_identical_continuation
 
     assert_eq!(resumed.snapshot(), uninterrupted.snapshot());
     assert_eq!(resumed.registers(), uninterrupted.registers());
-    assert_eq!(resumed.architectural_state(), architectural_state);
+    assert_eq!(resumed.architectural_state(), expected_state);
 }
 
 #[test]
@@ -7017,7 +7027,7 @@ fn daa_completes_on_one_m1_and_preserves_unrelated_cpu_state() {
         }
     );
     assert_eq!(cpu.architectural_state().wz, None);
-    assert_eq!(cpu.architectural_state().q, None);
+    assert_eq!(cpu.architectural_state().q, Some(0x3C));
     assert_eq!(cpu.architectural_state().q_previous, None);
     let boundary = cpu.snapshot();
     assert_eq!(Z80::restore(boundary).unwrap().snapshot(), boundary);
@@ -7283,6 +7293,58 @@ fn cpl_complements_a_and_sets_h_and_n_preserving_szpv() {
     execute_single_m1_register_instruction(&mut cpu, 0x2F);
     assert_eq!(cpu.registers().a, 0xF0);
     assert_eq!(cpu.architectural_state().f, 0xD7); // F3/F5 preserved as UNKNOWN
+}
+
+#[test]
+fn base_alu_flags_update_q_and_capture_previous_q() {
+    let registers = Z80Registers {
+        a: 0x10,
+        bc: 0x0100,
+        ..Z80Registers::default()
+    };
+    let state = Z80ArchitecturalState {
+        q: Some(0xA5),
+        q_previous: Some(0x3C),
+        ..Z80ArchitecturalState::synthetic_zeroed()
+    };
+    let mut cpu = Z80::new_with_architectural_state(registers, state);
+
+    execute_single_m1_register_instruction(&mut cpu, 0x80); // ADD A,B
+
+    assert_eq!(cpu.registers().a, 0x11);
+    assert_eq!(cpu.architectural_state().q_previous, Some(0xA5));
+    assert_eq!(
+        cpu.architectural_state().q,
+        Some(cpu.architectural_state().f)
+    );
+}
+
+#[test]
+fn scf_ccf_use_q_previous_for_undocumented_xy_when_known() {
+    let registers = Z80Registers::default();
+    let state = Z80ArchitecturalState {
+        f: 0x28,
+        q: Some(0x28),
+        q_previous: Some(0x77),
+        ..Z80ArchitecturalState::synthetic_zeroed()
+    };
+    let mut scf = Z80::new_with_architectural_state(registers, state);
+    execute_single_m1_register_instruction(&mut scf, 0x37);
+    assert_eq!(scf.architectural_state().q_previous, Some(0x28));
+    assert_eq!(scf.architectural_state().f, 0x01);
+    assert_eq!(scf.architectural_state().q, Some(0x01));
+
+    let state = Z80ArchitecturalState {
+        f: 0x29,
+        q: Some(0x29),
+        q_previous: Some(0x77),
+        ..Z80ArchitecturalState::synthetic_zeroed()
+    };
+    let mut ccf = Z80::new_with_architectural_state(registers, state);
+    execute_single_m1_register_instruction(&mut ccf, 0x3F);
+    assert_eq!(ccf.architectural_state().q_previous, Some(0x29));
+    assert_eq!(ccf.architectural_state().f, 0x10);
+    assert_eq!(ccf.architectural_state().q, Some(0x10));
 }
 
 #[test]
@@ -8576,8 +8638,8 @@ fn ed_out_c_zero_alias_commits_zero_and_preserves_flags_with_wait() {
     assert_eq!(cpu.registers().pc, 0x5202);
     assert_eq!(cpu.registers().r, 2);
     assert_eq!(cpu.architectural_state().f, 0xD7);
-    assert_eq!(cpu.architectural_state().q, Some(0x44));
-    assert_eq!(cpu.architectural_state().q_previous, Some(0x22));
+    assert_eq!(cpu.architectural_state().q, Some(0));
+    assert_eq!(cpu.architectural_state().q_previous, Some(0x44));
     assert_eq!(cpu.architectural_state().wz, Some(0x7E80));
     assert_eq!(
         cpu.next_action().unwrap(),
@@ -15244,7 +15306,7 @@ fn im0_injected_jp_nn_partitioned_restore_matches_uninterrupted_execution() {
 }
 
 #[test]
-fn instruction_fetch_does_not_mutate_unresolved_q_latches() {
+fn instruction_fetch_shifts_q_into_previous_and_clears_q() {
     let initial_state = Z80ArchitecturalState {
         q: Some(0xA5),
         q_previous: Some(0x3C),
@@ -15254,5 +15316,39 @@ fn instruction_fetch_does_not_mutate_unresolved_q_latches() {
 
     cpu.begin_instruction().unwrap();
 
-    assert_eq!(cpu.architectural_state, initial_state);
+    let expected = Z80ArchitecturalState {
+        q: Some(0),
+        q_previous: Some(0xA5),
+        ..initial_state
+    };
+    assert_eq!(cpu.architectural_state, expected);
+}
+
+#[test]
+fn cb_flag_writers_update_q_and_res_set_leave_q_clear() {
+    let registers = Z80Registers {
+        bc: 0x8000,
+        ..Z80Registers::default()
+    };
+    let state = Z80ArchitecturalState {
+        q: Some(0x44),
+        q_previous: Some(0x55),
+        ..Z80ArchitecturalState::synthetic_zeroed()
+    };
+    let mut cpu = Z80::new_with_architectural_state(registers, state);
+
+    execute_cb_register_instruction(&mut cpu, 0x00); // RLC B
+    assert_eq!(cpu.registers().bc, 0x0100);
+    assert_eq!(cpu.architectural_state().q_previous, Some(0x44));
+    assert_eq!(
+        cpu.architectural_state().q,
+        Some(cpu.architectural_state().f)
+    );
+
+    let previous_q = cpu.architectural_state().q;
+    cpu.acknowledge_instruction_boundary().unwrap();
+    execute_cb_register_instruction(&mut cpu, 0x80); // RES 0,B
+    assert_eq!(cpu.registers().bc, 0x0000);
+    assert_eq!(cpu.architectural_state().q_previous, previous_q);
+    assert_eq!(cpu.architectural_state().q, Some(0));
 }

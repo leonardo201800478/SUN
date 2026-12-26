@@ -886,4 +886,15 @@ A implementação V1 do SUN foi consultada como fonte direta de comportamento pa
 - **Commit:** WZ só é atualizado na conclusão do SAMPLE/COMMIT de I/O; estados pendentes permanecem com o WZ anterior.
 - **Evidência:** OBSERVATION de compatibilidade V1/F-023; não é especificação ZiLOG nem prova universal de silício.
 - **Testes adicionados:** IN imediato; OUT imediato com wrap de byte baixo `FF → 00`; sete destinos de IN por C; sete fontes de OUT por C; wrap de BC `FFFF → 0000`; WAIT e restore exercitados pelos helpers de I/O.
+- **VALIDATED / MERGED:** PR #2144 squash `e573f3acaed62819c13b03584c4515260df41d23`; CI pós-merge `52023953241` SUCCESS.
+
+
+### E7.6 — Q/previous-Q em instruções BASE/CB e flags SCF/CCF (26/12/2026)
+
+- **IMPLEMENTED (candidate):** na admissão normal de instrução, Q é deslocado para Q-previous e Q passa a `Some(0)`; a entrada direta no ciclo INTACK preserva os latches. Prefixos DD/FD aplicam a exceção observada `Q_previous=0, Q=0`.
+- **IMPLEMENTED (candidate):** caminhos suportados que escrevem F também atualizam Q para o F resultante. Instruções sem escrita de flags deixam Q em zero; CB RES/SET não são classificados como escritores de F.
+- **IMPLEMENTED (candidate):** SCF/CCF calculam F3/F5 por `(A | (Q_previous ^ F)) & 0x28) quando Q-previous é conhecido. Se Q-previous for UNKNOWN, F3/F5 permanecem preservados; UNKNOWN não é convertido em zero.
+- **Preservação:** Q-previous é propagado aos contextos ED já modelados; RRD/RLD, block transfer/compare/I/O e ED 70 mantêm seus commits e snapshots existentes. ED 71 permanece sem escrita de flags.
+- **Evidência:** OBSERVATION da implementação histórica V1 (entrada de instrução, `set_flags`, SCF/CCF e prefixos indexados). Não é prova universal de silício nem substitui a documentação ZiLOG para flags documentadas.
+- **Testes adicionados:** captura/clear de Q na admissão; Q após ALU BASE; Q/previous-Q e F3/F5 em SCF/CCF com Q conhecido; CB rotate/shift versus RES/SET; regressões existentes de ED e snapshots.
 - **VALIDATED / MERGED:** PENDING até CI no HEAD exato da PR.
