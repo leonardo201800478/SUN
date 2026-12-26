@@ -1,10 +1,10 @@
 # Plano Mestre de Fechamento Integral do Z80 — SUN V2
 
-**Data:** 2026-12-26  
-**Tipo:** plano de execução e rastreabilidade de longa duração  
-**Baseline:** `main` em `31795e4fba643c3eaabe9406d5f1e48946dbf8eb`  
-**Auditoria-base:** PR #2135 (MERGED)  
-**Primeira correção:** PR #2136 (MERGED)  
+**Data:** 2026-12-26
+**Tipo:** plano de execução e rastreabilidade de longa duração
+**Baseline:** `main` em `31795e4fba643c3eaabe9406d5f1e48946dbf8eb`
+**Auditoria-base:** PR #2135 (MERGED)
+**Primeira correção:** PR #2136 (MERGED)
 **Estado desta PR:** tracking documental; deve permanecer OPEN até todos os critérios deste documento estarem concluídos e integrados em `main`.
 
 ---
@@ -77,8 +77,8 @@ Critérios já integrados:
 
 ### Z80-07B — Aceitação de INT e fronteira de instrução
 
-**Estado: VALIDATED — NOT MERGED.**  
-**SHA validado:** `5f890dc77e82b02f19471787fa1814f49ad5d4bd`; SUN V2 CI `51975789151` SUCCESS; R4 `51975789109` SUCCESS.  
+**Estado: VALIDATED — NOT MERGED.**
+**SHA validado:** `5f890dc77e82b02f19471787fa1814f49ad5d4bd`; SUN V2 CI `51975789151` SUCCESS; R4 `51975789109` SUCCESS.
 **Dependência:** 07A integrada.
 
 Implementar:
@@ -102,7 +102,7 @@ Aceite: decisão de aceitação reproduzível, estado de interrupção serializ�
 
 ### Z80-07C — Interrupt Acknowledge no bus adapter e na bridge
 
-**Estado: IMPLEMENTED (candidate) — validação CI pendente; não mergeado.**  
+**Estado: IMPLEMENTED (candidate) — validação CI pendente; não mergeado.**
 **Dependência:** 07B.
 
 Implementar um ciclo tipado e retomável:
@@ -128,7 +128,7 @@ Aceite: adapter deixa de rejeitar o tipo somente para o contrato/perfil explicit
 
 ### Z80-07D — Serviço IM1 e IM2
 
-**Estado: NOT STARTED.**  
+**Estado: NOT STARTED.**
 **Dependência:** 07C.
 
 IM1:
@@ -149,7 +149,7 @@ Aceite: traces completos, estado final e tempos coerentes com fontes primárias 
 
 ### Z80-07E — Serviço IM0 e opcode injetado
 
-**Estado: NOT STARTED.**  
+**Estado: NOT STARTED.**
 **Dependência:** 07C; recomenda-se após 07D para reutilizar o caminho de acknowledge validado.
 
 Implementar:
@@ -164,7 +164,7 @@ Aceite: instruções injetadas executam pelo mesmo decoder/stepper sem caminho p
 
 ### Z80-08A — Snapshot/restore composto CPU + adapter + bridge + CHRONOS
 
-**Estado: NOT STARTED.**  
+**Estado: NOT STARTED.**
 **Dependências:** fluxos de interrupção e transações necessários definidos.
 
 Definir primeiro safe points suportados e explicitamente não suportados. Capturar atomicamente, conforme o safe point:
@@ -186,7 +186,7 @@ Aceite:
 
 ### Z80-08B — Auditoria diferencial dos sete espaços de opcode
 
-**Estado: NOT STARTED.**  
+**Estado: NOT STARTED.**
 **Dependências:** fluxos de interrupção e snapshot estabilizados o suficiente para não mascarar falhas.
 
 Auditar individualmente:
