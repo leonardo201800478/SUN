@@ -1,12 +1,12 @@
-> **Checkpoint de produção — 25/12/2026:** main = 5153149f7f21bcae9b2eb6d837ce416cf1602166; PR #2126 MERGED; snapshot CPU-local v36. Branch E4A em execução: 30 encodings DD/FD, candidato snapshot v37, workflow de testes pendente. Não classificar como VALIDATED ou MERGED antes dos resultados nos SHAs exatos.
+> **Checkpoint de produção — 26/12/2026:** main = `359fae3a3bc2b27450939dba970ef3dc47b40d66`; PR #2127 E4A MERGED; snapshot CPU-local v37.
 >
-> **Cobertura Z80 em main:** BASE 252; CB 256; ED 78; DD/FD 181 implementados + 3 prefixos parciais + 72 faltantes; DDCB/FDCB 0. E4A em branch candidata: 196 implementados + 3 prefixos parciais + 57 faltantes por espaço.
+> **Cobertura DD/FD em main:** 196 implementados + 3 prefixos parciais + 57 faltantes por espaço (167 fallbacks BASE + 29 operações IX/IY). Candidato E4B: 204 implementados + 3 parciais + 49 faltantes por espaço; snapshot v38.
 >
-> **Port em lotes coesos da V1:** E4A é a fatia atual; E4B/E4C seguem em PRs próprias. V1 é referência de comportamento/testes; a arquitetura V2/CHRONOS é preservada.
+> **Lote Z80 atual:** E4B implementa 8 operações ALU indexadas por DD/FD (16 encodings). VALIDATED=PENDING workflow; MERGED=PENDING. A correção rustfmt do E4A pós-merge está incluída na mesma PR. Próximo lote após integração: E4C INC/DEC indexado.
 >
-> **Etapa seguinte ao Z80:** port do YM2413/OPLL para Rust V2 sob CHRONOS, após a fatia vertical SMS com PSG estar funcional. O host de áudio apenas consome PCM; nunca avança o chip.
+> **Evidência CP X/Y:** derivação dos bits X/Y a partir do operando em testes V1 é OBSERVATION, não FACT físico. Preservar a política ALU V2 e manter UNKNOWN.
 >
-> **Limites globais:** CHRONOS é autoridade temporal única; execução serial; GUI não emula nem controla ciclos. G0 PASS; G1 DEFERRED; G2 PARTIAL/OPEN; G3 IN PROGRESS; G4–G7 NOT RUN. Mapper, production I/O, IRQ integrada, raster clock autônomo, PCM/FM integrado, boot completo e gameplay continuam não validados. Preservar `BlockUnresolved` e UNKNOWNs; ROM/BIOS nunca versionadas.
+> **Port em lotes coesos da V1:** V1 é referência de comportamento/testes; arquitetura V2/CHRONOS, contratos de barramento, WAIT, snapshot e replay permanecem próprios da V2.
 >
 > ---
 >
