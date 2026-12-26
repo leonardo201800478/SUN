@@ -863,6 +863,6 @@ A implementação V1 do SUN foi consultada como fonte direta de comportamento pa
 
 - **IMPLEMENTED (candidate):** `LD A,(BC/DE)` atualiza WZ para endereço efetivo + 1; `LD (BC/DE),A` usa `(A << 8) | ((addr + 1) & 0x00FF)`; `LD A,(nn)` usa `nn + 1`; `LD (nn),A` usa `(A << 8) | ((nn + 1) & 0x00FF)`; BASE `LD (nn),HL`/`LD HL,(nn)` e ED `LD (nn),rr`/`LD rr,(nn)` usam `nn + 1` com wrap de 16 bits.
 - **Evidência:** OBSERVATION da matriz histórica F-023 (famílias F-002/F-003/F-004), derivada de comportamento V1 e vetores internos/comparativos; não atribuir ao manual ZiLOG nem a prova física.
-- **Cobertura adicionada:** asserts para BC/DE load/store, quatro transferências absolutas BASE e todos os pares ED, incluindo endereços `FFFE`/`FFFF` já presentes na matriz de teste ED.
+- **Cobertura adicionada:** asserts para BC/DE load/store, wrap `BC=FFFF` em load, fórmula de store com byte baixo `FF`, quatro transferências absolutas BASE, wrap `nn=FFFF` para load/store e todos os pares ED em `FFFE`/`FFFF`.
 - **Snapshot:** sem mudança de schema; mutações apenas nas conclusões de acesso já serializadas.
 - **VALIDATED / MERGED:** PENDING até CI no HEAD exato.
