@@ -810,3 +810,19 @@ Exact-HEAD validation for `4e56b7d687299d09962bd03b486da6926b819cd4` is now full
 - **Escopo integrado:** 07B, 07C, 07D IM1/IM2 genérico; subconjunto testado de 07E; snapshot bridge-owned (parte de 08A); invariância de partição para NOP (parte de 08B).
 - **Não concluído:** 07E integral, snapshot completo da máquina SMS, replay geral, E7, RESET V2, modularização, E8/ZEXDOC/ZEXALL e BUSREQ/BUSACK.
 - **Próxima PR funcional:** fechar 07E IM0; branch deve nascer da `main` atualizada, sem carregar trabalho de snapshot geral ou E7 no mesmo marco.
+
+
+---
+
+## Addendum — IM0 com rastreabilidade direta da V1 (26/12/2026)
+
+A implementação V1 do SUN foi consultada como fonte direta de comportamento para acelerar a conclusão de 07E, preservando a regra de que `legacy/v1/` não é compilado, importado nem usado como dependência do V2.
+
+- Rastreabilidade detalhada: [Z80_IM0_V1_TRACEABILITY_20261226.md](Z80_IM0_V1_TRACEABILITY_20261226.md).
+- A referência V1 confirma o modelo de opcode fornecido pelo dispositivo e operandos posteriores lidos em PC; o V2 mantém um único decoder e não cria um caminho paralelo para IM0.
+- A PR candidata acrescenta round-trip de snapshot depois do T4 do INTACK (handoff `InterruptAcknowledgeComplete`) e um caso FDCB com prefixo FD injetado, operandos/prefixos subsequentes obtidos da memória, operação IY+d e write-back.
+- A V1 síncrona e seu microsequenciador apresentam uma diferença interna de estágio em IM0. A rastreabilidade classifica isso como OBSERVATION de implementações de software; não adicionar T-state físico por cópia mecânica de uma fase legada.
+- **IMPLEMENTED (candidate):** testes e documentação na branch `feat/z80-07e-im0-v1-differential-20261226`.
+- **VALIDATED:** PENDING — aguardar CI do HEAD exato e revisar os jobs pertinentes.
+- **MERGED:** PENDING.
+- SMS1 permanece IM1-only; nenhuma autorização IM0 foi concedida ao perfil SMS1. UNKNOWNs e caminhos não suportados continuam fail-closed.
