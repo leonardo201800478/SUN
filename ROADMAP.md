@@ -1186,3 +1186,18 @@ O snapshot operacional desta execução está em [OPERATIONAL_STATE_20261221.md]
 - **S01-5:** nenhuma unidade de produção selecionada. Sem workload G1 executável e sem contratos aceitos de I/O/memória/IRQ/tempo, qualquer incremento de gameplay seria inferência. Não abrir PR de runtime até remover uma dessas dependências com evidência.
 
 Esta atualização não promove gates, não altera código de runtime e não muda a autoridade temporal CHRONOS. G0 PASS; G1 DEFERRED; G2 PARTIAL/OPEN; G3 IN PROGRESS; G4–G7 NOT RUN.
+
+## Atualização de execução — Z80 (26/12/2026)
+
+**PR funcional-mestre:** #2138 (Draft; commits incrementais; merge proibido até a conclusão integral dos estágios 07B–13, E7/E8 e gates finais).
+
+| Etapa | Estado atual | Resultado / próximo passo |
+|---|---|---|
+| 07B — aceitação INT | VALIDATED | IFF/EI/DI, prioridade NMI, HALT e latch `int_accept_pending` |
+| 07C — INTACK | IMPLEMENTED (candidate), VALIDATION PENDING | Cinco T-states T1/T2/TW1/TW2/T3, dois TW automáticos, WAIT T2/TW1/TW2, adapter/bridge e capability SMS1 IM1; aguardar CI no HEAD exato |
+| 07D — serviço IM1/IM2 | PENDING | Stack push, vetor IM1 e leitura da tabela IM2 |
+| 07E — IM0 | PENDING | Opcode injetado, sem fetch normal |
+| 08A/08B | PENDING | Snapshot composto e replay/partição determinística |
+| 09–13 | PENDING | Reset, modularização, E7/E8 e BUSREQ/BUSACK |
+
+INTACK não possui seis T-states: o contrato documenta T1, T2, dois TW obrigatórios e T3. O refresh sub-T-state MREQ/RFSH não é alegado como modelado; `refresh_address` é metadado e R atualiza na conclusão de T3.
