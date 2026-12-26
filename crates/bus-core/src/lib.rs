@@ -1336,8 +1336,8 @@ impl PendingBusTransaction {
         F: FnOnce() -> u64,
     {
         self.validate_key(key)?;
-        // IoRead must never use an arbitrary closure: it may capture and mutate
-        // external state even when the caller labels the operation pure.
+        // IoRead and INTACK must never use arbitrary closures: they may capture and mutate
+        // external device state without an operation-local COMMIT capability.
         if matches!(
             self.descriptor.operation,
             BusOperation::IoRead | BusOperation::InterruptAcknowledge
@@ -1432,8 +1432,9 @@ impl PendingBusTransaction {
             failure_code,
         } = staged;
         self.validate_key(key).map_err(CommitError::Transaction)?;
-        if self.descriptor.operation == BusOperation::IoRead
-            && !self
+        if self.descriptor.operation == BusOperation::InterruptAcknowledge
+            || (self.descriptor.operation == BusOperation::IoRead
+                && !self
                 .descriptor
                 .io_read_authorization
                 .is_some_and(|authorization| {
@@ -1441,7 +1442,7 @@ impl PendingBusTransaction {
                         authorization.effect_disposition(),
                         IoReadEffectDisposition::StatefulSample { .. }
                     )
-                })
+                }))
         {
             return Err(CommitError::Transaction(TransactionError::Blocked));
         }
