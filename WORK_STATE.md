@@ -2452,3 +2452,11 @@ O responsável deve confirmar G0 localmente no clone Windows, sem reset/stash fo
 - **Limite importante:** a unicidade do owner entre lifetimes/processos continua responsabilidade do composition root; não há persistência de generation entre processos. A PR não adiciona registros de produção nem liga a rota de I/O em runtime.
 - **Gates:** G0 PASS; G1 DEFERRED até runtime SMS executável; G2 PARTIAL/OPEN; G3 em andamento — existe composition root `sun-sms-machine`, mas não runtime SMS executável; G4–G7 NOT RUN.
 - Registry BUS-A07 de produção vazio; production `IoRead`/`IoWrite` permanecem `BlockUnresolved`; PSG N02 permanece test-only; VDP separado. Nenhuma ROM/gameplay/captura externa foi executada. SG-1000 permanece posterior à estabilização SMS.
+
+## Atualização de execução — 26/12/2026
+
+- **PR funcional-mestre:** #2138, Draft, uma única branch/PR para todos os estágios Z80-07B a Z80-13. Commits incrementais permitidos; merge proibido até conclusão integral e gates finais PASS.
+- **07B:** VALIDATED no SHA `5f890dc77e82b02f19471787fa1814f49ad5d4bd` (SUN V2 CI `51975789151` SUCCESS; R4 `51975789109` SUCCESS).
+- **07C:** implementação candidata do ciclo INTACK no HEAD de código `528762df2909348f0d812abc1c32161c33ac32ec`; CI `51978142929` PENDING e R4 `51978143005` SUCCESS. A documentação subsequente alterou o HEAD da PR; portanto essa execução não valida o HEAD atual.
+- O ciclo tem cinco T-states T1/T2/TW1/TW2/T3, dois TW automáticos e WAIT em T2/TW1/TW2. SMS1 software compatibility admite apenas IM1 (vector ignored, device effect NONE). Serviço pós-ack, IM0/IM2, snapshot composto, replay, E7/E8 e BUSREQ/BUSACK seguem pendentes.
+- **Próxima ação:** consultar CI do HEAD atual da PR #2138; corrigir falhas concretas e manter a PR Draft. Não abrir a etapa seguinte como PR separada nem executar ROM/BIOS.
