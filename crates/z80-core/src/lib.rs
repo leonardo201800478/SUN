@@ -13214,14 +13214,31 @@ fn interrupt_mode2_context_valid(
 ) -> bool {
     let mut expected_registers = context.original_registers;
     expected_registers.sp = expected_sp;
+    let expected_arch = context.architectural_state;
     context.vector_table_address
         == ((u16::from(context.original_registers.i) << 8) | u16::from(context.raw_vector))
         && registers == expected_registers
-        && architectural_state == context.architectural_state
-        && context.architectural_state.interrupt_mode == Z80InterruptMode::Mode2
-        && !context.architectural_state.iff1
-        && !context.architectural_state.iff2
-        && !context.architectural_state.int_accept_pending
+        // Input levels and the latched NMI edge are externally owned and may
+        // change while the interrupt service continuation is in flight.
+        && architectural_state.f == expected_arch.f
+        && architectural_state.alternate == expected_arch.alternate
+        && architectural_state.ix == expected_arch.ix
+        && architectural_state.iy == expected_arch.iy
+        && architectural_state.wz == expected_arch.wz
+        && architectural_state.q == expected_arch.q
+        && architectural_state.q_previous == expected_arch.q_previous
+        && architectural_state.interrupt_mode == Z80InterruptMode::Mode2
+        && expected_arch.interrupt_mode == Z80InterruptMode::Mode2
+        && !architectural_state.iff1
+        && !architectural_state.iff2
+        && !architectural_state.halted
+        && !architectural_state.ei_delay
+        && !architectural_state.int_accept_pending
+        && !expected_arch.iff1
+        && !expected_arch.iff2
+        && !expected_arch.halted
+        && !expected_arch.ei_delay
+        && !expected_arch.int_accept_pending
         && context.m1_transaction_id.checked_add(5).is_some()
 }
 
