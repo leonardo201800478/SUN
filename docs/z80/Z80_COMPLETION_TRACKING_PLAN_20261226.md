@@ -612,3 +612,16 @@ Functional PR #2138 HEAD `0c7b3ffc6776a35539913f2221954534fa2a9482` passed:
 The ninth IM0-specific test verifies both DD→FD and FD→DD replacement order, plus injected DD overridden by memory-fetched ED 44 (NEG). The final A register, PC and refresh register are asserted.
 
 **Status:** IMPLEMENTED + VALIDATED for the listed subset / 07E closure PENDING / MERGED NO. Remaining work is to exercise indexed-CB continuation from an injected index prefix, close the full WAIT/snapshot matrix for every suspended IM0 continuation, and audit the generic authorization boundary separately from SMS1's negative test.
+
+### 07E indexed-CB continuation from injected DD — pending exact-HEAD validation (26/12/2026)
+
+Functional candidate: `08b9342f8c51188745bc89c9d41ba5d83d6d773b` on PR #2138.
+
+Added a full `DD CB d op` continuation case with DD supplied by INTACK:
+- CB prefix is fetched from memory at the original PC.
+- Displacement and indexed-CB subopcode are fetched from the next two memory addresses, using the same INTACK transaction owner/generation.
+- The indexed effective read uses IX plus signed displacement, followed by the indexed-CB internal T-states and memory write.
+- Snapshot/restore is exercised at every memory-read and internal continuation T-state.
+- Final PC, R, IX, WZ, effective address and transformed memory byte are asserted.
+
+The previous exact HEAD `0c7b3ffc6776a35539913f2221954534fa2a9482` passed its listed tests and applicable CI, including Rust quality/unit regression. The new indexed-CB case remains IMPLEMENTED candidate / VALIDATED PENDING until exact-HEAD CI completes.
