@@ -729,3 +729,15 @@ The idle snapshot now restores `Z80ExecutionSnapshot::Ready`; M1 transactions ar
 **08A scope boundary remains explicit:** this is a Z80 CHRONOS bridge snapshot (clock + CPU + bus adapter + bridge-owned pending state), not a full SMS machine/BUS-A06 snapshot. It does not include external memory, mapper, VDP, PSG, interrupt/event sources owned by devices, or a replay log/cursor. Do not mark the full machine snapshot contract closed from this bridge-level payload alone.
 
 The exact-HEAD Windows Rust workspace regression for `4cd85048659d40d36d897ccb6999915fa9263514` has now completed PASS (run `52006813159`). Rust quality/unit regression is queued as job `160800433834`; final run conclusion is still pending.
+
+Exact-HEAD validation for bridge snapshot candidate `4cd85048659d40d36d897ccb6999915fa9263514` completed:
+- SUN V2 CI run `52006813159`: SUCCESS.
+- R4 bus adversarial probes run `52006813186`: SUCCESS.
+- Windows targeted component tests: PASS (Z80 208, opcode matrix 4, workload fixture 8, bridge 22, SMS machine 125; VDP/PSG/SMS memory packages passed).
+- Windows Rust workspace regression: PASS.
+- Linux A08-5 canonical byte/digest regression: PASS.
+- R3 exact-SHA source package and documentation patch hygiene: PASS.
+- Rust quality/unit regression: PASS (`160800433834`).
+- Release build, fmt and Clippy selective substeps: SKIPPED; not counted as PASS.
+
+**08A bridge-level scope status:** IMPLEMENTED + VALIDATED for the captured bridge-owned participant set. Full machine/BUS-A06 snapshot remains OPEN because external device state and replay log/cursor are intentionally not part of this API.
