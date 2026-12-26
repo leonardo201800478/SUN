@@ -3714,7 +3714,7 @@ impl Z80 {
                     // acknowledge context distinct from a fetched opcode:
                     // PC is the return address and no opcode fetch occurred.
                     let next_transaction_id = state
-                        . transaction_id
+                        .transaction_id
                         .checked_add(2)
                         .ok_or(Z80Error::RequestIdExhausted)?;
                     self.next_transaction_id = next_transaction_id;
@@ -9918,7 +9918,9 @@ impl Z80 {
                 vector,
             } => {
                 let vector_valid = match interrupt_mode {
-                    Z80InterruptMode::Mode1 => vector.is_none(),
+                    // Mode1 is consumed directly into RST 38h service and must
+                    // never be restored as an unserviced acknowledge completion.
+                    Z80InterruptMode::Mode1 => false,
                     Z80InterruptMode::Mode0 | Z80InterruptMode::Mode2 => vector.is_some(),
                 };
                 if transaction_id.checked_add(1) != Some(snapshot.next_transaction_id)
