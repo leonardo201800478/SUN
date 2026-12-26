@@ -13011,6 +13011,55 @@ fn run_indexed_cb_e5_case(
     )
 }
 
+fn expected_indexed_cb_e5(
+    subopcode: u8,
+    value: u8,
+    previous_flags: u8,
+) -> (u8, u8, bool) {
+    let group = subopcode >> 6;
+    let bit_or_operation = (subopcode >> 3) & 0x07;
+    match group {
+        0 => {
+            let carry_in = previous_flags & 0x01 != 0;
+            let (result, carry_out) = match bit_or_operation {
+                0 => (value.rotate_left(1), value & 0x80 != 0),
+                1 => (value.rotate_right(1), value & 0x01 != 0),
+                2 => ((value << 1) | u8::from(carry_in), value & 0x80 != 0),
+                3 => ((value >> 1) | (u8::from(carry_in) << 7), value & 0x01 != 0),
+                4 => (value << 1, value & 0x80 != 0),
+                5 => ((value >> 1) | (value & 0x80), value & 0x01 != 0),
+                6 => ((value << 1) | 1, value & 0x80 != 0),
+                _ => (value >> 1, value & 0x01 != 0),
+            };
+            let mut flags = previous_flags & 0x28;
+            flags |= result & 0x80;
+            if result == 0 {
+                flags |= 0x40;
+            }
+            let folded = result ^ (result >> 4);
+            let folded = folded ^ (folded >> 2);
+            let folded = folded ^ (folded >> 1);
+            if folded & 1 == 0 {
+                flags |= 0x04;
+            }
+            if carry_out {
+                flags |= 0x01;
+            }
+            (result, flags, true)
+        }
+        1 => {
+            let bit_set = value & (1 << bit_or_operation) != 0;
+            let mut flags = (previous_flags & 0xAD) | 0x10;
+            if !bit_set {
+                flags |= 0x40;
+            }
+            (value, flags, false)
+        }
+        2 => (value & !(1 << bit_or_operation), previous_flags, true),
+        _ => (value | (1 << bit_or_operation), previous_flags, true),
+    }
+}
+
 #[test]
 fn dd_fd_indexed_cb_e5_executes_all_512_subopcodes_with_v2_flag_policy() {
     let no_waits = [0_u8; 6];
@@ -13033,15 +13082,25 @@ fn dd_fd_indexed_cb_e5_executes_all_512_subopcodes_with_v2_flag_policy() {
             assert_eq!(cpu.architectural_state.f, flags);
             assert_eq!(cpu.architectural_state().ix, 0x2100);
             assert_eq!(cpu.architectural_state().iy, 0x3200);
-            if subopcode >> 6 == 1 {
+            let (expected_result, expected_flags, writes_memory) =
+                expected_indexed_cb_e5(subopcode, 0x96, 0xA5);
+            assert_eq!(result, expected_result, "{prefix:02X} {subopcode:02X}");
+            assert_eq!(cpu.architectural_state.f, expected_flags, "{prefix:02X} {subopcode:02X}");
+            if writes_memory {
+                assert_eq!(writes, vec![(address, expected_result)]);
+                assert_eq!(elapsed, 23);
+            } else {
                 assert!(writes.is_empty(), "BIT must be read-only: {prefix:02X} {subopcode:02X}");
                 assert_eq!(result, 0x96);
                 assert_eq!(elapsed, 20);
-            } else {
-                assert_eq!(writes, vec![(address, result)]);
-                assert_eq!(elapsed, 23);
             }
-            assert_eq!(cpu.architectural_state.f, flags);
+            if let Some(destination) = super::indexed_cb_destination(subopcode) {
+                assert_eq!(
+                    cpu.registers().read_register8(destination),
+                    expected_result,
+                    "register copy: {prefix:02X} {subopcode:02X}"
+                );
+            }
         }
     }
 }
