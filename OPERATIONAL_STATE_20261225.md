@@ -4,7 +4,7 @@
 
 - A PR #2138 é a única PR funcional para completar o Z80 (estágios 07B–13). Commits incrementais são permitidos; merge parcial é proibido. A PR permanece Draft até todos os estágios, E7/E8, documentação e gates finais estarem concluídos e PASS no HEAD exato.
 - **07B — aceitação INT:** VALIDATED no SHA `5f890dc77e82b02f19471787fa1814f49ad5d4bd`; SUN V2 CI `51975789151` SUCCESS; R4 `51975789109` SUCCESS. Ainda não mergeada isoladamente.
-- **07C — ciclo INTACK:** VALIDATED no SHA `fc892bc01885f8f5c758659b4ae8cd9e2394f973`; SUN V2 CI `51981907754` SUCCESS; R4 `51981907748` SUCCESS. A fixture PC foi corrigida para endereço mapeado `0x0000`, sem relaxar fail-closed. Gates condicionais SKIPPED não são PASS.
+- **07C predecessor cinco-T:** VALIDATED historicamente no SHA `fc892bc01885f8f5c758659b4ae8cd9e2394f973`, mas SUPERSEDED pelo T4 refresh-tail. O candidato atual está no HEAD `4e35809de7bcae9f8ac41cd54838dd81e474e97b`; R4/CI exatos pendentes.
 - 07C implementa T1/T2/TW1/TW2/T3 (cinco T-states), dois TW automáticos e amostras WAIT em T2/TW1/TW2; WAIT assertado após TW2 prolonga TW externo até release. `BusOperation::InterruptAcknowledge` tem descriptor próprio e capability opaca. SMS1 software compatibility autoriza somente IM1, vetor ignorado e efeito VDP NONE.
 - Snapshot CPU-local atual: schema v43. O ciclo INTACK incrementa R uma vez na conclusão T3 e preserva PC/nível INT externo. `refresh_address` é metadado; a subfase elétrica MREQ/RFSH do refresh não é alegada como modelada.
 - **Pendências:** serviço IM1/IM2 (07D), IM0 (07E), snapshot composto (08A), replay (08B), reset, modularização, E7, E8 e BUSREQ/BUSACK (13). Não executar ROM/BIOS antes do gate manual após conclusão integral do Z80.
@@ -318,7 +318,7 @@ Os 206 em DD/FD são 167 encodings de fallback BASE mais 39 operações IX/IY, i
 
 ## Z80-07D IM1 service — candidate implementation (26/12/2026)
 
-- Functional PR #2138 HEAD `8c4a8440e24dee54865fb1d1a6d2d4255df29309`.
+- Functional PR #2138 HEAD `4e35809de7bcae9f8ac41cd54838dd81e474e97b`.
 - Core IM1 T3 now enters the resumable RST 38h stack sequencer: T5 internal, push PC high then low via separate memory transactions, WAIT and WR-deassert commit, SP wrapping, final PC `0038h`.
 - CPU snapshot version 44. Tests cover snapshots across the IM1 service phases and stack wrap; SMS machine test exercises the integrated bus path using system RAM.
 - Status: IMPLEMENTED candidate; R4 `51986072298` SUCCESS; SUN V2 CI `51986072360` still in progress at this checkpoint. IM2 and IM0 remain fail-closed/PENDING. No widening of SMS1 authorization beyond IM1.
