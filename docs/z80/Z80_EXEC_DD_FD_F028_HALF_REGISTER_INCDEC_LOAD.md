@@ -1,6 +1,6 @@
 # Z80 F-028 — INC/DEC e LD imediato de IXH/IXL/IYH/IYL
 
-**Status:** IMPLEMENTED na branch nova `feat/z80-f028-indexed-half-incdec-load-20261226`; validação CI pendente. Esta PR é encadeada sobre Z80-10A/E4E (#2132).
+**Status:** IMPLEMENTED; VALIDATED=PASS no HEAD `adf014c2f4be8b855bab366d3ffbbdc8b716d5da` (CI #16921; R4 #678); MERGED=PENDING. Esta PR é encadeada sobre Z80-10A/E4E (#2132).
 
 ## Escopo
 
