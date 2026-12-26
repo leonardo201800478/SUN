@@ -3479,7 +3479,7 @@ mod tests {
     }
     fn sms1_intack_authorization(
         transaction_key: TransactionKey,
-    ) -> InterruptAcknowledgeAuthorization {
+    ) -> sun_device_contracts::InterruptAcknowledgeAuthorization {
         let selector = sun_device_contracts::InterruptAcknowledgeAuthorizationSelector::new(
             sun_device_contracts::ProfileIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
             sun_device_contracts::SoftwareDeviceModelIdentity::new("sms1-ntsc-japan", 1, 1)
