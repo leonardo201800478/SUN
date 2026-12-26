@@ -9011,14 +9011,32 @@ fn run_indexed_memory_e4a_case(
     waits: [u8; 3],
     restore_each_tstate: bool,
 ) -> (Z80, u32, Vec<(u16, u8)>) {
-    let prefix = if prefix_byte == 0xDD { super::M1Prefix::IndexIx } else { super::M1Prefix::IndexIy };
+    let prefix = if prefix_byte == 0xDD {
+        super::M1Prefix::IndexIx
+    } else {
+        super::M1Prefix::IndexIy
+    };
     let mut arch = Z80ArchitecturalState::synthetic_zeroed();
-    arch.ix = if prefix == super::M1Prefix::IndexIx { index_base } else { 0x1357 };
-    arch.iy = if prefix == super::M1Prefix::IndexIy { index_base } else { 0x2468 };
+    arch.ix = if prefix == super::M1Prefix::IndexIx {
+        index_base
+    } else {
+        0x1357
+    };
+    arch.iy = if prefix == super::M1Prefix::IndexIy {
+        index_base
+    } else {
+        0x2468
+    };
     arch.f = 0xD3;
     let registers = Z80Registers {
-        pc: 0x4000, r: 0x80, a: 0xA7, bc: 0x1122, de: 0x3344,
-        hl: 0x5566, sp: 0x9000, ..Z80Registers::default()
+        pc: 0x4000,
+        r: 0x80,
+        a: 0xA7,
+        bc: 0x1122,
+        de: 0x3344,
+        hl: 0x5566,
+        sp: 0x9000,
+        ..Z80Registers::default()
     };
     let mut cpu = Z80::new_with_architectural_state(registers, arch);
     let second_m1_id = complete_index_prefixed_instruction(&mut cpu, prefix_byte, opcode_byte);
@@ -9026,7 +9044,12 @@ fn run_indexed_memory_e4a_case(
     let effective_address = index_base.wrapping_add_signed(i16::from(displacement as i8));
     let mut writes = Vec::new();
     elapsed += complete_ed_pair_memory_read(
-        &mut cpu, second_m1_id + 1, 0x4002, displacement, waits[0], restore_each_tstate,
+        &mut cpu,
+        second_m1_id + 1,
+        0x4002,
+        displacement,
+        waits[0],
+        restore_each_tstate,
     );
 
     let internal_count = if opcode_byte == 0x36 { 0 } else { 5 };
@@ -9035,14 +9058,20 @@ fn run_indexed_memory_e4a_case(
             panic!("expected indexed-memory internal T-state");
         };
         assert_eq!(opcode, opcode_byte);
-        cpu.complete_internal_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_internal_tstate(Z80TStateInput::default())
+            .unwrap();
         maybe_restore_ed_pair_cpu(&mut cpu, restore_each_tstate);
     }
     elapsed += internal_count as u32;
 
     if opcode_byte == 0x36 {
         elapsed += complete_ed_pair_memory_read(
-            &mut cpu, second_m1_id + 2, 0x4003, 0xA5, waits[1], restore_each_tstate,
+            &mut cpu,
+            second_m1_id + 2,
+            0x4003,
+            0xA5,
+            waits[1],
+            restore_each_tstate,
         );
         // The immediate operand is followed by two CPU-local T-states.
         for _ in 0..2 {
@@ -9050,40 +9079,66 @@ fn run_indexed_memory_e4a_case(
                 panic!("expected indexed immediate-store internal T-state");
             };
             assert_eq!(opcode, opcode_byte);
-            cpu.complete_internal_tstate(Z80TStateInput::default()).unwrap();
+            cpu.complete_internal_tstate(Z80TStateInput::default())
+                .unwrap();
             maybe_restore_ed_pair_cpu(&mut cpu, restore_each_tstate);
         }
         elapsed += 2;
         elapsed += complete_ed_pair_memory_write(
-            &mut cpu, second_m1_id + 3, effective_address, 0xA5, waits[2], restore_each_tstate,
+            &mut cpu,
+            second_m1_id + 3,
+            effective_address,
+            0xA5,
+            waits[2],
+            restore_each_tstate,
         );
         writes.push((effective_address, 0xA5));
     } else if let Some(destination) = super::indexed_memory_load_register(opcode_byte) {
         elapsed += complete_ed_pair_memory_read(
-            &mut cpu, second_m1_id + 2, effective_address, 0x9B, waits[2], restore_each_tstate,
+            &mut cpu,
+            second_m1_id + 2,
+            effective_address,
+            0x9B,
+            waits[2],
+            restore_each_tstate,
         );
         assert_eq!(cpu.registers().read_register8(destination), 0x9B);
     } else {
         let source = super::indexed_memory_store_register(opcode_byte).unwrap();
         let value = registers.read_register8(source);
         elapsed += complete_ed_pair_memory_write(
-            &mut cpu, second_m1_id + 2, effective_address, value, waits[2], restore_each_tstate,
+            &mut cpu,
+            second_m1_id + 2,
+            effective_address,
+            value,
+            waits[2],
+            restore_each_tstate,
         );
         writes.push((effective_address, value));
     }
 
-    assert_eq!(cpu.registers().pc, if opcode_byte == 0x36 { 0x4004 } else { 0x4003 });
+    assert_eq!(
+        cpu.registers().pc,
+        if opcode_byte == 0x36 { 0x4004 } else { 0x4003 }
+    );
     assert_eq!(cpu.registers().r, 0x82);
     assert_eq!(cpu.architectural_state().f, 0xD3);
     assert_eq!(cpu.architectural_state().wz, Some(effective_address));
     assert_eq!(
         cpu.snapshot().execution,
-        Z80ExecutionSnapshot::PrefixedInstructionBoundary { prefix, opcode: opcode_byte }
+        Z80ExecutionSnapshot::PrefixedInstructionBoundary {
+            prefix,
+            opcode: opcode_byte
+        }
     );
     let expected_elapsed = 19
         + u32::from(waits[0])
         + u32::from(waits[2])
-        + if opcode_byte == 0x36 { u32::from(waits[1]) } else { 0 };
+        + if opcode_byte == 0x36 {
+            u32::from(waits[1])
+        } else {
+            0
+        };
     assert_eq!(elapsed, expected_elapsed);
     assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
     let snapshot = cpu.snapshot();
@@ -9094,22 +9149,265 @@ fn run_indexed_memory_e4a_case(
 #[test]
 fn dd_fd_indexed_memory_e4a_covers_all_30_encodings_waits_wrap_and_replay() {
     let opcodes = [
-        0x46_u8, 0x4E, 0x56, 0x5E, 0x66, 0x6E, 0x7E,
-        0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x77, 0x36,
+        0x46_u8, 0x4E, 0x56, 0x5E, 0x66, 0x6E, 0x7E, 0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x77,
+        0x36,
     ];
     for prefix in [0xDD_u8, 0xFD] {
         for opcode_byte in opcodes {
             for (base, displacement) in [(0x0000_u16, 0xFF_u8), (0xFFFF, 0x01)] {
-                let continuous = run_indexed_memory_e4a_case(prefix, opcode_byte, base, displacement, [0, 0, 0], false);
-                let restored = run_indexed_memory_e4a_case(prefix, opcode_byte, base, displacement, [1, 1, 2], true);
-                assert_eq!(continuous.0.snapshot(), restored.0.snapshot(), "{prefix:02X} {opcode_byte:02X}");
+                let continuous = run_indexed_memory_e4a_case(
+                    prefix,
+                    opcode_byte,
+                    base,
+                    displacement,
+                    [0, 0, 0],
+                    false,
+                );
+                let restored = run_indexed_memory_e4a_case(
+                    prefix,
+                    opcode_byte,
+                    base,
+                    displacement,
+                    [1, 1, 2],
+                    true,
+                );
+                assert_eq!(
+                    continuous.0.snapshot(),
+                    restored.0.snapshot(),
+                    "{prefix:02X} {opcode_byte:02X}"
+                );
                 assert_eq!(continuous.2, restored.2, "{prefix:02X} {opcode_byte:02X}");
                 assert_eq!(continuous.1, 19, "{prefix:02X} {opcode_byte:02X}");
-                assert_eq!(restored.1, if opcode_byte == 0x36 { 23 } else { 22 });
+                assert_eq!(
+                    restored.1,
+                    if opcode_byte == 0x36 { 23 } else { 22 }
+                );
             }
         }
     }
 }
+
+fn complete_index_prefix_chain(
+    cpu: &mut Z80,
+    prefixes: &[u8],
+    terminal_opcode: u8,
+    restore_each_tstate: bool,
+) -> u64 {
+    assert!(!prefixes.is_empty());
+    let mut transaction_id = cpu.begin_instruction().unwrap();
+    for prefix in prefixes {
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
+        cpu.complete_m1_tstate(wait(
+            transaction_id,
+            0,
+            WaitBoundary::T2Falling,
+            false,
+        ))
+        .unwrap();
+        maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
+        cpu.complete_m1_tstate(opcode(transaction_id, *prefix))
+            .unwrap();
+        maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
+        transaction_id = match cpu.snapshot().execution {
+            Z80ExecutionSnapshot::M1(state) => state.transaction_id,
+            other => panic!("expected next prefixed M1 fetch, got {other:?}"),
+        };
+    }
+
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
+    cpu.complete_m1_tstate(wait(
+        transaction_id,
+        0,
+        WaitBoundary::T2Falling,
+        false,
+    ))
+    .unwrap();
+    maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
+    cpu.complete_m1_tstate(opcode(transaction_id, terminal_opcode))
+        .unwrap();
+    maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
+    transaction_id
+}
+
+fn run_indexed_alu_e4b_case(
+    prefixes: &[u8],
+    opcode_byte: u8,
+    accumulator: u8,
+    flags: u8,
+    displacement: u8,
+    operand: u8,
+    waits: [u8; 2],
+    restore_each_tstate: bool,
+) -> (Z80, u32, u16) {
+    let last_prefix = *prefixes.last().expect("at least one DD/FD prefix");
+    let prefix = if last_prefix == 0xDD {
+        M1Prefix::IndexIx
+    } else {
+        M1Prefix::IndexIy
+    };
+    let index_base = if prefix == M1Prefix::IndexIx {
+        0x1002
+    } else {
+        0x2002
+    };
+    let mut arch = Z80ArchitecturalState::synthetic_zeroed();
+    arch.ix = 0x1002;
+    arch.iy = 0x2002;
+    arch.f = flags;
+    let mut cpu = Z80::new_with_architectural_state(
+        Z80Registers {
+            pc: 0x4000,
+            r: 0x80,
+            a: accumulator,
+            ..Z80Registers::default()
+        },
+        arch,
+    );
+    let terminal_m1_id =
+        complete_index_prefix_chain(&mut cpu, prefixes, opcode_byte, restore_each_tstate);
+    let prefix_count = prefixes.len() as u32;
+    let effective_address = index_base.wrapping_add_signed(i16::from(displacement as i8));
+    let mut elapsed = 4 * (prefix_count + 1);
+
+    elapsed += complete_ed_pair_memory_read(
+        &mut cpu,
+        terminal_m1_id + 1,
+        0x4001 + prefixes.len() as u16,
+        displacement,
+        waits[0],
+        restore_each_tstate,
+    );
+    for _ in 0..5 {
+        let Z80Action::InternalTState { opcode, .. } = cpu.next_action().unwrap() else {
+            panic!("expected E4B indexed-memory internal T-state");
+        };
+        assert_eq!(opcode, opcode_byte);
+        cpu.complete_internal_tstate(Z80TStateInput::default())
+            .unwrap();
+        maybe_restore_ed_pair_cpu(&mut cpu, restore_each_tstate);
+    }
+    elapsed += 5;
+    elapsed += complete_ed_pair_memory_read(
+        &mut cpu,
+        terminal_m1_id + 2,
+        effective_address,
+        operand,
+        waits[1],
+        restore_each_tstate,
+    );
+
+    let operation =
+        super::alu8_indirect_hl_operation(opcode_byte).expect("E4B ALU opcode");
+    let expected = super::apply_accumulator(operation, accumulator, flags, operand);
+    assert_eq!(cpu.registers().a, expected.accumulator.unwrap_or(accumulator));
+    assert_eq!(cpu.architectural_state().f, expected.flags);
+    assert_eq!(cpu.registers().pc, 0x4002 + prefixes.len() as u16);
+    assert_eq!(
+        cpu.registers().r & 0x7F,
+        0x80_u8.wrapping_add(prefixes.len() as u8 + 1) & 0x7F
+    );
+    assert_eq!(cpu.architectural_state().wz, Some(effective_address));
+    assert_eq!(
+        cpu.snapshot().execution,
+        Z80ExecutionSnapshot::PrefixedInstructionBoundary {
+            prefix,
+            opcode: opcode_byte,
+        }
+    );
+    assert_eq!(
+        elapsed,
+        15 + 4 * prefix_count + u32::from(waits[0]) + u32::from(waits[1])
+    );
+    assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
+    let snapshot = cpu.snapshot();
+    assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
+    (cpu, elapsed, effective_address)
+}
+
+#[test]
+fn dd_fd_indexed_alu_e4b_covers_all_16_encodings_waits_wrap_and_replay() {
+    let vectors = [
+        (0x86_u8, 0x7F, 0x28, 0x01),
+        (0x8E, 0x7F, 0x29, 0x00),
+        (0x96, 0x00, 0x28, 0x01),
+        (0x9E, 0x80, 0x29, 0x7F),
+        (0xA6, 0xF0, 0x28, 0x0F),
+        (0xAE, 0xAA, 0x28, 0xAA),
+        (0xB6, 0x80, 0x28, 0x01),
+        // CP deliberately starts with X/Y clear: V2 preserves these UNKNOWN bits.
+        (0xBE, 0x10, 0x00, 0x28),
+    ];
+    for prefix in [0xDD_u8, 0xFD] {
+        for (opcode_byte, accumulator, flags, operand) in vectors {
+            for (displacement, expected_address) in [(0xFF_u8, 0xFFFF_u16), (0x01, 0x0000)] {
+                let continuous = run_indexed_alu_e4b_case(
+                    &[prefix],
+                    opcode_byte,
+                    accumulator,
+                    flags,
+                    displacement,
+                    operand,
+                    [0, 0],
+                    false,
+                );
+                let restored = run_indexed_alu_e4b_case(
+                    &[prefix],
+                    opcode_byte,
+                    accumulator,
+                    flags,
+                    displacement,
+                    operand,
+                    [1, 2],
+                    true,
+                );
+                assert_eq!(continuous.0.snapshot(), restored.0.snapshot());
+                assert_eq!(continuous.1, 19);
+                assert_eq!(restored.1, 22);
+                assert_eq!(continuous.2, expected_address);
+                if opcode_byte == 0xBE {
+                    assert_eq!(continuous.0.registers().a, accumulator);
+                    assert_eq!(continuous.0.architectural_state().f & 0x28, 0);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn dd_fd_indexed_alu_e4b_repeated_and_alternating_prefixes_select_last_index() {
+    let prefixes = [
+        vec![0xDD, 0xDD],
+        vec![0xFD, 0xFD],
+        vec![0xDD, 0xFD],
+        vec![0xFD, 0xDD],
+    ];
+    for chain in prefixes {
+        let selected_ix = chain.last() == Some(&0xDD);
+        let expected_address = if selected_ix { 0x1000 } else { 0x2000 };
+        for opcode_byte in [0x86_u8, 0x8E, 0x96, 0x9E, 0xA6, 0xAE, 0xB6, 0xBE] {
+            let (cpu, elapsed, address) = run_indexed_alu_e4b_case(
+                &chain,
+                opcode_byte,
+                0x10,
+                0x29,
+                0xFE,
+                0x02,
+                [0, 0],
+                true,
+            );
+            assert_eq!(address, expected_address);
+            assert_eq!(cpu.architectural_state().wz, Some(expected_address));
+            assert_eq!(elapsed, 15 + 4 * chain.len() as u32);
+        }
+    }
+}
+
 
 #[test]
 fn ed_absolute_pair_load_store_covers_all_pairs_wrap_and_waits() {
