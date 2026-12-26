@@ -7,6 +7,7 @@
 
 use sun_device_contracts::ProfileIdentity;
 use sun_sms_vdp::{DisplayHeight, VdpRegion};
+use sun_z80_core::Z80ResetPolicy;
 
 /// SMS console generation selected for the initial software-compatibility target.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -68,6 +69,16 @@ impl SmsSoftwareProfile {
     /// hardware identity. Production software-modeled I/O is authorized only
     /// through the separate compatibility registry; this does not satisfy or
     /// weaken the physical nine-field identity contract.
+    /// Select the Z80 reset compatibility policy for this software profile.
+    ///
+    /// The SMS1 target preserves unspecified programmer-visible registers and F
+    /// (V1 compatibility OBSERVATION) while leaving WZ/Q extension reset values
+    /// UNKNOWN. This is not a physical silicon reset guarantee.
+    pub const fn z80_reset_policy(self) -> Z80ResetPolicy {
+        let _ = self;
+        Z80ResetPolicy::unknown_extension_state()
+    }
+
     pub const fn profile_identity(self) -> Option<ProfileIdentity> {
         ProfileIdentity::new(self.id, self.revision, self.contract_revision)
     }
