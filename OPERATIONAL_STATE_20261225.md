@@ -8,7 +8,7 @@
 - Snapshot CPU-local Z80: schema v41.
 - DD/FD: 252 implementados, 3 estados de prefixo parciais e 1 linha classificada como missing por espaço; DDCB/FDCB: 256/256 por espaço.
 - IXH/IXL/IYH/IYL: E4D (48) + E4E (32) + F-028 (12) = 92 encodings integrados.
-- Auditoria integral registrada em `docs/z80/Z80_FULL_AUDIT_20261226.md`, branch `audit/z80-full-20261226`. Nenhum código de produção alterado nesta auditoria.
+- Auditoria integral registrada em `docs/z80/Z80_FULL_AUDIT_20261226.md`, [PR #2135](https://github.com/leonardo201800478/SUN/pull/2135), branch `audit/z80-full-20261226`. Nenhum código de produção alterado nesta auditoria.
 - Achado P0 confirmado: HALT não sai por INT/NMI; o caminho HaltFetch não amostra as linhas em T4. INT é publicado pelo SMS/VDP em `int_level`, mas o executor Z80 não o consulta. IM0/IM1/IM2 e acknowledge não possuem serviço operacional; o adapter rejeita `InterruptAcknowledge`.
 - Snapshot/restore CPU-local e adapter local existem; snapshot composto da bridge Z80/CHRONOS não existe. E7 permanece OPEN; E8/ZEXDOC/ZEXALL BLOCKED.
 - PRs Draft #2134 (YM2413/Manus) e #2054 (PSG) permanecem intocadas.
