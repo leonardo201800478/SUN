@@ -1,18 +1,7 @@
-> **Checkpoint operacional — 26/12/2026:** main = `9c398417777b87b5b8d9910f8d018fbbf7dea6f6`; PR #2130 E5 DDCB/FDCB integrada por squash; snapshot CPU-local v40.
->
-> **Z80 DD/FD em main:** 206 implementados por espaço (167 fallbacks BASE + 39 operações IX/IY), 3 prefixos parciais e 47 faltantes. DDCB/FDCB: 256/256 implementados em cada espaço após E5.
->
-> **E4D candidato:** branch `feat/z80-indexed-half-registers-e4d-e4e-20261226`; 48 formas register-only LD com IXH/IXL/IYH/IYL, 24 por DD/FD. O candidato eleva DD/FD a 230 implementados por espaço; CI PENDING, MERGED=PENDING.
->
-> **Pendências da família IXH/IXL/IYH/IYL:** 92 encodings no total: E4D LD register-only (48) em validação; F-028 INC/DEC e LD imediato (12) e E4E ALU (32) ainda pendentes. Exceções H/L de memória 66/6E/74/75 permanecem em E4A.
->
-> **Autoridade e migração:** ZiLOG UM008011-0816 é a autoridade arquitetural; V1 é referência comportamental/testes, nunca arquitetura/runtime importado. Toda execução V2 permanece serial, determinística e subordinada ao CHRONOS.
->
-> **Limites/gates:** CHRONOS é autoridade temporal única; execução serial; sem JIT, frame skipping ou timing hacks. E7 permanece OPEN; E8/ZEXDOC/ZEXALL BLOCKED até E7. ROMs/BIOS nunca versionadas; UNKNOWN e `BlockUnresolved` preservados.
->
-> ---
->
->
+> **Checkpoint operacional — 26/12/2026:** main = `7c696a410e2617c36e8c46e284341f0f7d2b2e84`; PR #2131 E4D (48 formas register-only LD) integrada por squash. CI pós-merge #16905 = SUCCESS nos jobs aplicáveis.
+> **Z80 DD/FD em main após E4D:** 230 implementados por espaço (167 fallbacks BASE + 63 operações IX/IY), 3 prefixos parciais e 23 faltantes por espaço. DDCB/FDCB: 256/256 implementados em cada espaço.
+> **Nova PR Z80-10A:** E4E ALU index-half (32 encodings) na branch nova `feat/z80-e4e-indexed-half-alu-20261226`; CI pendente. F-028 (12 encodings) seguirá em branch nova.
+> **Família IXH/IXL/IYH/IYL:** E4D integrado (48); E4E em PR (32); F-028 pendente (12). Exceções H/L de memória 66/6E/74/75 permanecem em E4A.
 
 > ---
 >

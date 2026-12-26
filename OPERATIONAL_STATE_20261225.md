@@ -216,3 +216,22 @@ Os 206 em DD/FD são 167 encodings de fallback BASE mais 39 operações IX/IY, i
 - Windows Release, documentação, R3 source package, A08-5 Linux, change-impact e R4 probes passaram.
 - Correção estritamente de formatação aplicada em `a389c49d51b03f19a500c3cf1e051cab77c8491f`. Novo workflow necessário para validar o SHA atualizado.
 - Estado E4D: IMPLEMENTED; VALIDATED=PENDING; MERGED=PENDING.
+
+
+## PR nova Z80-10A — E4E ALU index-half (2026-12-26)
+
+- Branch nova: `feat/z80-e4e-indexed-half-alu-20261226`, criada diretamente do main pós-PR #2131 (`7c696a410e2617c36e8c46e284341f0f7d2b2e84`); nenhuma branch antiga foi reaberta ou reutilizada.
+- Escopo: 32 encodings E4E (16 DD + 16 FD), com IXH/IXL/IYH/IYL como fonte das oito operações ALU.
+- Execução no fechamento do M1 terminal; 8T/2 M-cycles, sem memória ou T-state interno adicional; WAIT continua pertencendo ao M1/CHRONOS.
+- Testes novos cobrem todos os 32 encodings, CP sem alteração de A, flags via contrato ALU8, preservação de IX/IY, prefixos alternados, WAIT e restore.
+- Matriz executável, matriz de sequências, contrato técnico e inventário de opcodes atualizados nesta PR.
+- Estado: IMPLEMENTED no branch; CI/VALIDATED=PENDING; MERGED=PENDING. O CI pós-merge #16905 da PR #2131 terminou SUCCESS nos jobs aplicáveis; jobs condicionais SKIPPED permanecem SKIPPED.
+- Próximos lotes permanecem em branches novas e sequenciais: F-028 (12 encodings), depois interrupções/integração temporal, depois auditoria E7.
+
+
+## Atualização CI — PR #2132 E4E (2026-12-26)
+
+- Workflow #51955057869 / run #16906 falhou inicialmente em `cargo fmt --check` nos arquivos de classificação de prefixo, testes e inventário. Correções de rustfmt aplicadas; R4 #672 PASS.
+- Novo CI #51955803959 / run #16909 executou os testes direcionados e encontrou apenas a expectativa antiga de contagem DD/FD: inventário real 246 (230 após E4D + 16 E4E por espaço), enquanto o teste ainda esperava 230.
+- Corrigida a expectativa de cobertura DD/FD para 246 em `crates/z80-core/tests/opcode_matrix_inventory.rs`, commit `802f8177dd7e55934c88bd4a891b8550f5039094`.
+- Estado atual: E4E IMPLEMENTED; VALIDATED=PENDING; MERGED=PENDING. Novo CI no HEAD corrigido pendente.

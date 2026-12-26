@@ -3752,6 +3752,32 @@ impl Z80 {
                             return Ok(());
                         }
 
+                        if let Some((operation, _)) = indexed_half_alu_operation(opcode) {
+                            let operand = read_indexed_half_register(
+                                opcode & 0x07,
+                                m1.prefix,
+                                &self.registers,
+                                &self.architectural_state,
+                            );
+                            let result = apply_accumulator(
+                                operation,
+                                self.registers.a,
+                                self.architectural_state.f,
+                                operand,
+                            );
+                            if let Some(accumulator) = result.accumulator {
+                                self.registers.a = accumulator;
+                            }
+                            self.architectural_state.f = result.flags;
+                            self.registers.pc = next_pc;
+                            self.registers.r = m1.refresh_after_m1;
+                            self.execution = Execution::PrefixedInstructionBoundary {
+                                prefix: m1.prefix,
+                                opcode,
+                            };
+                            return Ok(());
+                        }
+
                         if is_indexed_memory_e4a_opcode(opcode)
                             || is_indexed_memory_alu_e4b_opcode(opcode)
                             || is_indexed_memory_inc_dec_e4c_opcode(opcode)
@@ -11974,7 +12000,8 @@ impl Z80 {
                     | 0x7E
             ) || is_indexed_memory_alu_e4b_opcode(opcode)
                 || is_indexed_memory_inc_dec_e4c_opcode(opcode)
-                || indexed_half_register_transfer_fields(opcode).is_some() =>
+                || indexed_half_register_transfer_fields(opcode).is_some()
+                || indexed_half_alu_operation(opcode).is_some() =>
             {
                 Execution::PrefixedInstructionBoundary { prefix, opcode }
             }
@@ -12007,6 +12034,14 @@ impl Z80 {
             execution,
         })
     }
+}
+
+fn indexed_half_alu_operation(opcode: u8) -> Option<(Alu8Operation, u8)> {
+    if !(0x80..=0xBF).contains(&opcode) || !matches!(opcode & 0x07, 4 | 5) {
+        return None;
+    }
+    let (operation, _) = alu8_register_operation(opcode)?;
+    Some((operation, opcode & 0x07))
 }
 
 fn indexed_half_register_transfer_fields(opcode: u8) -> Option<(u8, u8)> {
