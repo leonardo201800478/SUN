@@ -221,6 +221,10 @@ impl Z80BusAdapter {
             if authorization.owner_id() != self.owner
                 || authorization.generation() != self.generation
                 || authorization.operation().as_str() != "sms1.vdp.interrupt-acknowledge"
+                || authorization.basis()
+                    != sun_device_contracts::IoAuthorizationBasis::SoftwareCompatibility
+                || authorization.evidence_review_disposition()
+                    != sun_device_contracts::EvidenceReviewDisposition::Accepted
                 || !authorization.authorizes_mode(mode)
                 || authorization.effect_disposition() != InterruptAcknowledgeEffectDisposition::None
                 || authorization.requires_vector_sample() != pins.vector_sample
