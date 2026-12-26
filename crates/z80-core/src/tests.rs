@@ -14199,7 +14199,8 @@ fn accepted_sms1_im1_intack_runs_six_states_and_snapshots_each_phase() {
     assert!(!t4_pins.wait_sample);
     assert!(!t4_pins.vector_sample);
     assert!(t4_pins.refresh_on_completion);
-    assert_eq!(t4_pins.address, 0x1280);
+    assert_eq!(t4_pins.address, pc_after_instruction);
+    assert_eq!(t4_pins.refresh_address, 0x1280);
     cpu.complete_interrupt_acknowledge_tstate(Z80TStateInput::default(), None)
         .unwrap();
 
