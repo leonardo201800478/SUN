@@ -1171,16 +1171,16 @@ pub struct InterruptAcknowledgePins {
     pub m1_n: bool,
     /// Active-low IORQ state at the beginning of the granted T-state/sample window.
     pub iorq_n: bool,
-    /// The final-T3 MREQ refresh pulse is not yet represented as a sub-T-state.
+    /// MREQ is asserted for the final T4 refresh tail.
     pub mreq_n: bool,
     pub rd_n: bool,
     pub wr_n: bool,
-    /// The final-T3 RFSH pulse is not yet represented as a sub-T-state.
+    /// RFSH is asserted for the final T4 refresh tail.
     pub rfsh_n: bool,
     pub wait_sample: bool,
     /// True only when a mode-specific vector byte must be sampled at T3.
     pub vector_sample: bool,
-    /// CPU-local R update/refresh metadata is committed at T3 completion.
+    /// CPU-local R update/refresh metadata is committed at T4 completion.
     pub refresh_on_completion: bool,
 }
 
@@ -9968,7 +9968,8 @@ impl Z80 {
                 let vector_valid = match (state.interrupt_mode, state.phase, state.vector) {
         (Z80InterruptMode::Mode1, _, None) => true,
         (Z80InterruptMode::Mode0 | Z80InterruptMode::Mode2, InterruptAcknowledgePhase::T4, Some(_)) => true,
-        (Z80InterruptMode::Mode0 | Z80InterruptMode::Mode2, _, None) => true,
+        (Z80InterruptMode::Mode0 | Z80InterruptMode::Mode2, phase, None)
+            if phase != InterruptAcknowledgePhase::T4 => true,
         _ => false,
     };
     let phase_valid = match state.phase {
