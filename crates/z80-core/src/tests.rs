@@ -2300,8 +2300,8 @@ fn ld_indirect_bc_and_de_a_write_selected_pair_and_validate_snapshot() {
                 ..Z80TStateInput::default()
             })
             .unwrap();
-        let expected_wz = (u16::from(registers.a) << 8)
-            | (expected_address.wrapping_add(1) & 0x00FF);
+        let expected_wz =
+            (u16::from(registers.a) << 8) | (expected_address.wrapping_add(1) & 0x00FF);
         assert_eq!(restored.architectural_state().wz, Some(expected_wz));
         assert_eq!(restored.registers().pc, registers.pc.wrapping_add(1));
         assert_eq!(
@@ -6829,7 +6829,12 @@ fn absolute_accumulator_wz_wraps_and_store_only_increments_low_address_byte() {
         }
 
         assert_eq!(cpu.architectural_state().wz, Some(expected_wz));
-        assert_eq!(cpu.next_action(), Ok(Z80Action::InstructionBoundary { opcode: opcode_byte }));
+        assert_eq!(
+            cpu.next_action(),
+            Ok(Z80Action::InstructionBoundary {
+                opcode: opcode_byte
+            })
+        );
     }
 }
 
