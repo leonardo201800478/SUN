@@ -1,23 +1,35 @@
 # SUN V2 — estado operacional (26/12/2026)
 
-## Baseline confirmado
+## Checkpoint vigente após PR #2130
 
-- Repositório: `leonardo201800478/SUN`.
-- `main`: `fe126f0f689b3f04e34086ba94b652130013e0ef`; PR #2127 E4A e PR #2128 E4B MERGED.
-- Snapshot CPU-local Z80 em `main`: schema v38.
-- E4A PR HEAD validado: `6dbf62b558d5921bb8bab1eac3eefd680106db73`; testes aplicáveis PASS, workspace tests PASS, Z80 package 171/171 PASS, CHRONOS A08-5 PASS e R4 bus adversarial probes PASS.
-- CI pós-merge E4A #51874861040: FAIL somente por formatação; os testes dependentes foram SKIPPED, não PASS. A correção de formatação foi incorporada na PR #2128.
-- E4B PR HEAD final validado: `adfb492b700da4655ba785c23d7ed09d53f98d6d`; CI pré-merge #51878150507: workspace/component fmt, Clippy e testes PASS; CHRONOS A08-5 PASS; R3 exact-SHA source package PASS; documentação e change-impact PASS. R4 bus adversarial probes #51878150475 PASS no mesmo HEAD.
-- CI pós-merge E4B #51878475609: workspace tests PASS, Z80 component regression PASS, workspace fmt/Clippy PASS, A08-5 PASS, R3 PASS e documentação PASS. Windows Release build não é gate intermediário e não foi contado como PASS.
-- A PR #2128 também corrigiu a formatação E4A; não houve PR de produção intermediária empilhada.
+- `main`: `9c398417777b87b5b8d9910f8d018fbbf7dea6f6`; PR #2130 E5 DDCB/FDCB integrada por squash.
+- Snapshot CPU-local Z80 em main: schema v40.
+- E5: 512 encodings integrados (256 DDCB + 256 FDCB), executor compartilhado, BIT read-only, RMW, WAIT e restore/replay.
+- CI exato da PR #2130 no HEAD `c042a7c3d04d26c12f91e88d0df39bfe40d8f378`: SUN V2 CI SUCCESS; workspace Windows fmt/Clippy/tests SUCCESS; targeted Z80 fmt/Clippy/tests SUCCESS; Windows release build SUCCESS; A08-5, R3, documentação e change-impact SUCCESS; R4 adversarial probes SUCCESS. Jobs condicionais SKIPPED não foram contados como PASS.
+- Squash merge SHA: `9c398417777b87b5b8d9910f8d018fbbf7dea6f6`. A consulta pós-merge não localizou workflow `push` nem status agregado publicado para esse SHA; pós-merge CI = NOT VERIFIED, não PASS.
+- Main DD/FD permanece em 206 implementados + 3 prefixos parciais + 47 faltantes por espaço (167 fallbacks BASE + 39 operações IX/IY). DDCB/FDCB estão completos em main.
 
-## Lote DD/FD E4C — PR #2129 (em validação)
+## Lote DD/FD E4D — candidato em branch
 
-- Estado: OPEN, não integrado. Branch `feat/z80-indexed-incdec-e4c-20261226`; HEAD corrigido após primeira execução CI.
-- Escopo: INC/DEC `(IX/IY+d)`, 2 opcodes × DD/FD = 4 encodings; read-modify-write retomável, 23T/6 M-cycles, WAIT, snapshot CPU-local v39, wrap de endereço e prefixos repetidos/alternados.
-- CI inicial no HEAD `aaf402e118535749077b0465ff011a4a84bc5d4e`: R4 probes PASS; workspace e targeted Z80 FAIL por uma expectativa de teste que importava X/Y derivados do resultado na V1, em desacordo com o contrato V2 de preservar bits 3/5 indefinidos.
-- Correção: testes agora esperam a política V2 já implementada por `increment()`/`decrement()`; documentação e matriz classificam a divergência como OBSERVATION V1, sem promovê-la a FACT de silício. Reexecução no HEAD atualizado ainda PENDING.
-- `fmt`, Clippy e release build permanecem fora do gate intermediário. Não fazer merge antes de workspace/component tests, A08-5, R3, R4 e higiene documental aplicáveis PASS; SKIPPED não é PASS.
+- Branch: `feat/z80-indexed-half-registers-e4d-e4e-20261226`.
+- Escopo implementado neste lote: 24 formas register-only `LD r,r'` por prefixo DD/FD, total 48 encodings.
+- Seleção do último prefixo, preservação de HL convencional, flags e byte não selecionado de IX/IY; sem acesso de memória e sem T-state interno adicional.
+- Testes adicionados: `dd_fd_indexed_half_register_ld_e4d_covers_all_48_register_only_encodings` e `dd_fd_indexed_half_register_ld_e4d_waits_and_last_prefix_wins`.
+- Matriz atualizada para 230 encodings implementados por espaço DD/FD no candidato; teste de inventário ajustado. Contrato E4D e prefix matrix atualizados na mesma branch.
+- Estado: IMPLEMENTED no branch; VALIDATED=PENDING; MERGED=PENDING. Run #51948588475: fmt, Clippy, Release build, A08-5, R3, change-impact, docs e R4 PASS; testes Z80 falharam em duas expectativas de R (os testes mascaravam os 7 bits e esperavam 0x82/0x83 em vez de 2/3). Corrigido no mesmo branch em bce5fc657d24a80fb45953892ce9b950690d6263; CI novo pendente.
+- Escopo restante dos 92 index-half: F-028 INC/DEC e LD imediato = 12 encodings; E4E ALU = 32 encodings. Não declarar família completa até integrar ambos.
+- Exceções de memória H/L DD/FD 66/6E/74/75 permanecem no caminho E4A, usando H/L convencional.
+
+## Próxima sequência
+
+1. Validar E4D no CI da PR, corrigindo qualquer falha no mesmo branch.
+2. Integrar E4D após checks aplicáveis PASS.
+3. Portar F-028 (12 encodings) e E4E (32 encodings) em PRs sequenciais, com documentação e matriz na mesma PR.
+4. Z80-07: HALT/INT/NMI, IFF1/IFF2, EI delay, IM0/1/2 e acknowledge.
+5. Z80-08: fechar contratos de barramento/CHRONOS para Refresh e InterruptAcknowledge sem inventar sample boundaries.
+6. Z80-09: auditoria E7 com classificação FACT/OBSERVATION/HYPOTHESIS/UNKNOWN; E8/ZEXDOC/ZEXALL permanecem BLOCKED até fechamento E7.
+
+---
 
 ## Lote DD/FD E4A — PR #2127
 
@@ -172,3 +184,35 @@ Os 206 em DD/FD são 167 encodings de fallback BASE mais 39 operações IX/IY, i
 - Não versionar ROMs ou BIOS.
 - Preservar `BlockUnresolved` e UNKNOWNs fora do escopo explicitamente admitido.
 - SG-1000 somente após estabilização do SMS.
+
+
+## Atualização de validação — PR #2131 (E4D), 2026-12-26
+
+- HEAD validado pelo workflow: `528e12ec5c6ab5b559901c485c3cbac3882468de` — CI `51950856143` terminou `FAIL`.
+- Causa identificada nos jobs Windows workspace (`160622376560`) e SMS/Z80 targeted (`160622376569`): `cargo fmt --check` rejeitou duas assertions longas em `crates/z80-core/src/tests.rs`; Clippy e testes foram `SKIPPED` em consequência, não contabilizados como PASS.
+- Correção de formatação aplicada no mesmo branch: commit `1b726c20be42e34752bb8739a539400094601d00`. Nova execução do workflow no HEAD corrigido pendente.
+- Resultados do HEAD anterior que passaram: R4 adversarial probes, A08-5 Linux, R3 source package, documentação e Windows Release build. A08-5/R3/docs/change-impact não substituem os gates Rust obrigatórios.
+- Estado da PR #2131: `IMPLEMENTED`; `VALIDATED` pendente; `MERGED` não. Não iniciar lote seguinte até CI aplicável PASS no HEAD exato.
+
+- Novo CI `51951470838` no HEAD `a7d27b9d7ba14cf8c881ff981ae0891d7da271c2`: fmt e Clippy Windows PASS, Release PASS, A08-5 PASS, R3 PASS, docs PASS, R4 run `51951470915` PASS. Os testes workspace e targeted falharam no mesmo teste de inventário: `repeated_prefix_matrix_records_precedence_and_exceptions` classificava `DD FD 65` como `missing`, embora a linha TSV esteja corretamente `implemented` pelo novo E4D. Não foi falha no executor; era lacuna do classificador do inventário.
+- Corrigido no mesmo branch em `269592b9df0840b28154bbd749cf8c3624913ec5`: o teste agora reconhece sequências repetidas/alternadas DD/FD para os 24 opcodes E4D. Novo workflow no HEAD corrigido pendente; E4D permanece VALIDATED pendente até todos os testes passarem.
+
+
+## Atualização de validação — PR #2131 (E4D), 2026-12-26 — correção de rustfmt
+
+- CI #51951907889 no HEAD `1670288b1a3c864fe4bce037dfc4a0e4cbef8d4a`: `FAIL`.
+- Jobs com falha: Windows workspace (`160625642550`) e SMS/Z80 targeted (`160625642551`), ambos no passo `cargo fmt --check`.
+- Causa: a lista de opcodes em `is_e4d_repeated_sequence` no inventário de prefixos estava formatada fora do padrão rustfmt. Clippy e testes foram `SKIPPED` em consequência; não contam como PASS.
+- A08-5 Linux, Windows Release, R3, documentação, change-impact e R4 adversarial probes passaram. Esses resultados não substituem fmt/Clippy/testes obrigatórios.
+- Correção aplicada no mesmo branch em `c65867dbe70854779c25faddac81ebadb9cc230d`, somente formatação do predicado E4D. Novo CI no HEAD corrigido pendente.
+- Estado: E4D permanece `IMPLEMENTED`; `VALIDATED=PENDING`; `MERGED=PENDING`. Não iniciar lotes dependentes até obter PASS nos checks aplicáveis no HEAD exato.
+
+
+## Continuidade CI PR #2131 — correção adicional de formatação (2026-12-26)
+
+- O workflow #51952525566 (run 16902), no HEAD `95e0a1ccb3fc77dc000c21ae725c199692da0ee0`, concluiu `FAIL`.
+- A causa foi exclusivamente formatação rustfmt da lista `matches!` em `is_e4d_repeated_sequence`, no inventário `crates/z80-core/tests/opcode_matrix_inventory.rs`: rustfmt exige uma alternativa por linha após o primeiro item. A correção anterior havia agrupado vários itens por linha e não satisfazia o formatter.
+- Jobs Windows workspace (`160627577840`) e SMS targeted (`160627577946`) falharam no gate de formato. Clippy/testes não executaram nesses jobs; não classificar como PASS.
+- Windows Release, documentação, R3 source package, A08-5 Linux, change-impact e R4 probes passaram.
+- Correção estritamente de formatação aplicada em `a389c49d51b03f19a500c3cf1e051cab77c8491f`. Novo workflow necessário para validar o SHA atualizado.
+- Estado E4D: IMPLEMENTED; VALIDATED=PENDING; MERGED=PENDING.

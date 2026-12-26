@@ -1,16 +1,15 @@
-> **Checkpoint de produção — 26/12/2026:** main = `7817692142f86214b01bc5918501fa3de8033f87`. PR #2127 E4A, #2128 E4B e #2129 E4C MERGED; snapshot CPU-local v39.
+> **Checkpoint de produção — 26/12/2026:** main = `9c398417777b87b5b8d9910f8d018fbbf7dea6f6`; PR #2130 E5 DDCB/FDCB MERGED; snapshot v40.
 >
-> **Cobertura Z80 DD/FD:** main 206 implementados + 3 prefixos parciais + 47 faltantes por espaço (167 fallbacks BASE + 39 operações IX/IY), incluindo E4C.
+> **Cobertura DD/FD em main:** 206 implementados + 3 prefixos parciais + 47 faltantes por espaço. DDCB/FDCB = 256/256 implementados por espaço.
 >
-> **E4B:** 16 encodings ALU indexada integradas na main. CI pós-merge #51878475609: workspace/component tests, A08-5, R3 e documentação PASS; R4 adversarial probes #51878150475 PASS. Release build não é pré-requisito intermediário.
+> **E4D candidato:** 48 encodings register-only LD IXH/IXL/IYH/IYL, 24 por DD/FD; candidato = 230 implementados + 3 parciais + 23 faltantes por espaço. Branch `feat/z80-indexed-half-registers-e4d-e4e-20261226`; CI PENDING, MERGED=PENDING.
 >
-> **E4C:** PR #2129 aberta na branch `feat/z80-indexed-incdec-e4c-20261226`; INC/DEC indexado, read-modify-write 23T/6 M-cycles (4,4,3,5,4,3), WAIT, snapshot v39 e prefixos repetidos/alternados. Primeiro CI detectou expectativa incompatível de X/Y herdada da V1; teste/documentação corrigidos para preservar bits indefinidos do contrato V2. Novo CI PENDING; VALIDATED=PENDING; MERGED=PENDING.
+> **Família index-half total 92:** E4D LD register-only (48) em validação; F-028 INC/DEC/LD imediato (12) e E4E ALU (32) ainda pendentes. As formas H/L com memória indexada continuam no E4A e não são substituídas por IXH/IXL.
 >
-> **E5 candidato:** branch `feat/z80-indexed-cb-e5-20261226`; DDCB/FDCB, 512 encodings, snapshot v40, BIT 20T/5 M-cycles, RMW 23T/6 M-cycles, WAIT e restore/replay. Implementado no branch; VALIDATED=PENDING; MERGED=PENDING. V2 mantém bits indefinidos S/PV/X/Y; V1 flags/WZ históricos permanecem OBSERVATION.
-
-**Próximas fatias após E5:** IXH/IXL/IYH/IYL e exceções H/L, interrupções e fechamento E7. V1 permanece referência comportamental, nunca arquitetura importada.
+> **Próximas fatias:** concluir os 12 F-028 e 32 E4E em PRs sequenciais; depois Z80-07 interrupções, Z80-08 fechamento CHRONOS/barramento e Z80-09 E7. E8/ZEXDOC/ZEXALL permanecem bloqueados até E7.
 >
 > ---
+>
 >
 
 > ---

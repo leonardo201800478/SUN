@@ -118,8 +118,8 @@ fn opcode_matrix_covers_all_seven_spaces_with_traceable_rows() {
 
     assert_eq!(implemented.get("CB"), Some(&256));
     assert_eq!(implemented.get("ED"), Some(&78));
-    assert_eq!(implemented.get("DD"), Some(&206));
-    assert_eq!(implemented.get("FD"), Some(&206));
+    assert_eq!(implemented.get("DD"), Some(&230));
+    assert_eq!(implemented.get("FD"), Some(&230));
     assert_eq!(implemented.get("DDCB"), Some(&256));
     assert_eq!(implemented.get("FDCB"), Some(&256));
 
@@ -522,6 +522,35 @@ fn repeated_prefix_matrix_records_precedence_and_exceptions() {
                 "86" | "8E" | "96" | "9E" | "A6" | "AE" | "B6" | "BE"
             )
             && sequence_parts[3] == "d";
+        let is_e4d_repeated_sequence = sequence_parts.len() == 3
+            && matches!(sequence_parts[0], "DD" | "FD")
+            && matches!(sequence_parts[1], "DD" | "FD")
+            && matches!(
+                sequence_parts[2],
+                "44" | "45"
+                    | "4C"
+                    | "4D"
+                    | "54"
+                    | "55"
+                    | "5C"
+                    | "5D"
+                    | "60"
+                    | "61"
+                    | "62"
+                    | "63"
+                    | "64"
+                    | "65"
+                    | "67"
+                    | "68"
+                    | "69"
+                    | "6A"
+                    | "6B"
+                    | "6C"
+                    | "6D"
+                    | "6F"
+                    | "7C"
+                    | "7D"
+            );
         let is_e4c_sequence = sequence_parts.len() == 3
             && matches!(sequence_parts[0], "DD" | "FD")
             && matches!(sequence_parts[1], "34" | "35")
@@ -549,6 +578,7 @@ fn repeated_prefix_matrix_records_precedence_and_exceptions() {
             _ if is_e4a_sequence
                 || is_e4b_sequence
                 || is_e4b_repeated_sequence
+                || is_e4d_repeated_sequence
                 || is_e4c_sequence
                 || is_e4c_repeated_sequence
                 || is_e5_sequence
@@ -615,5 +645,25 @@ fn repeated_prefix_matrix_records_precedence_and_exceptions() {
             sequences.contains(required),
             "missing prefix case {required}"
         );
+    }
+}
+
+#[test]
+fn e4d_register_only_half_register_ld_rows_are_implemented_and_traceable() {
+    let opcodes = [
+        "0x44", "0x45", "0x4C", "0x4D", "0x54", "0x55", "0x5C", "0x5D", "0x60", "0x61", "0x62",
+        "0x63", "0x64", "0x65", "0x67", "0x68", "0x69", "0x6A", "0x6B", "0x6C", "0x6D", "0x6F",
+        "0x7C", "0x7D",
+    ];
+    for space in ["DD", "FD"] {
+        for opcode in opcodes {
+            let row = matrix_row(space, opcode);
+            assert_eq!(row[9], "index-substitution", "{space} {opcode}");
+            assert_eq!(row[10], "OBSERVATION", "{space} {opcode}");
+            assert_eq!(row[11], "implemented", "{space} {opcode}");
+            assert!(row[14].contains(
+                "dd_fd_indexed_half_register_ld_e4d_covers_all_48_register_only_encodings"
+            ));
+        }
     }
 }

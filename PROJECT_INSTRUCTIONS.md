@@ -1,14 +1,15 @@
-> **Checkpoint de produção — 26/12/2026:** main = `fe126f0f689b3f04e34086ba94b652130013e0ef`; PR #2127 E4A e PR #2128 E4B MERGED; snapshot CPU-local v38.
+> **Checkpoint de produção — 26/12/2026:** main = `9c398417777b87b5b8d9910f8d018fbbf7dea6f6`; PR #2130 E5 DDCB/FDCB MERGED; snapshot CPU-local v40.
 >
-> **Cobertura DD/FD em main:** 204 implementados + 3 prefixos parciais + 49 faltantes por espaço (167 fallbacks BASE + 37 operações IX/IY). Candidato E4C: 206 implementados + 3 parciais + 47 faltantes por espaço; snapshot v39.
+> **Cobertura Z80 DD/FD em main:** 206 implementados + 3 prefixos parciais + 47 faltantes por espaço (167 fallbacks BASE + 39 operações IX/IY). DDCB/FDCB estão completos no inventário (256 por espaço).
 >
-> **Lote Z80 atual:** E4C implementa INC/DEC em `(IX/IY+d)` (4 encodings), 23T/6 M-cycles, com read-modify-write suspensível, WAIT e snapshot/replay. VALIDATED=PENDING workflow; MERGED=PENDING.
+> **Lote E4D candidato:** 48 formas register-only `LD r,r'` com IXH/IXL/IYH/IYL, 24 por prefixo. Branch `feat/z80-indexed-half-registers-e4d-e4e-20261226`; candidato DD/FD = 230 implementados, 3 parciais e 23 faltantes. CI PENDING; VALIDATED=PENDING; MERGED=PENDING.
 >
-> **Evidência X/Y:** os bits 3/5 de INC/DEC seguem a política compartilhada V2 baseada no resultado; V1 confirma isso como OBSERVATION, não FACT físico. Preservar o contrato existente.
+> **Família IXH/IXL/IYH/IYL:** 92 encodings inventariados: E4D LD register-only 48 em validação; F-028 INC/DEC/LD imediato 12 e E4E ALU 32 pendentes. Exceções de memória H/L 66/6E/74/75 permanecem no contrato E4A.
 >
 > **Port em lotes coesos da V1:** V1 é referência de comportamento/testes; arquitetura V2/CHRONOS, contratos de barramento, WAIT, snapshot e replay permanecem próprios da V2.
 >
 > ---
+>
 >
 
 > ---
