@@ -845,7 +845,7 @@ A implementação V1 do SUN foi consultada como fonte direta de comportamento pa
 - **IMPLEMENTED (candidate):** a execução das famílias ED atualiza Q quando a operação produz novas flags; aliases ED 70/71 preservam Q e Q-previous conforme o contrato já existente.
 - **IMPLEMENTED (candidate):** fetch M1 comum e INT acknowledge não alteram Q/Q-previous. Prefixos DD/FD limpam Q-previous conforme a observação comportamental V1 usada para SCF/CCF.
 - **TESTS ADDED:** fetch M1 preserva os latches Q conhecidos/desconhecidos; testes ED existentes cobrem captura, reset temporário, atualização e preservação por família, incluindo snapshots/WAIT.
-- **VALIDATED / MERGED:** PENDING até CI do SHA da PR.
+- **MERGED:** PR #2140, squash `9d081c7ec4268bb74a03cbec25705586967d6293`.
 - **Limite:** F3/F5 em SCF/CCF quando Q-previous permanece UNKNOWN no estado sintético inicial não é resolvido por este lote; UNKNOWN não é convertido em zero.
 
 
@@ -856,7 +856,7 @@ A implementação V1 do SUN foi consultada como fonte direta de comportamento pa
 - **Preservação:** caminhos não tomados de JR/DJNZ/RET cc preservam WZ; IM1 permanece sem mutação de WZ. `None` continua UNKNOWN e não é substituído por zero.
 - **Snapshot:** nenhuma mudança de schema prevista; as transições ocorrem em fronteiras de conclusão já serializadas e WZ já integra o snapshot versionado.
 - **TESTS ADDED/EXTENDED:** destinos JP/CALL/RET/RST/NMI/IM2 e caminhos tomados/não tomados de JR/DJNZ; CI do HEAD exato ainda determinará VALIDATED.
-- **MERGED:** PENDING.
+- **MERGED:** PR #2141, squash `4b171d1ea25f5767633b87a1fc2c36ff7beed3af`.
 
 
 ### E7.3 — WZ/MEMPTR em transferências indiretas e absolutas (26/12/2026)
@@ -865,7 +865,7 @@ A implementação V1 do SUN foi consultada como fonte direta de comportamento pa
 - **Evidência:** OBSERVATION da matriz histórica F-023 (famílias F-002/F-003/F-004), derivada de comportamento V1 e vetores internos/comparativos; não atribuir ao manual ZiLOG nem a prova física.
 - **Cobertura adicionada:** asserts para BC/DE load/store, wrap `BC=FFFF` em load, fórmula de store com byte baixo `FF`, quatro transferências absolutas BASE, wrap `nn=FFFF` para load/store e todos os pares ED em `FFFE`/`FFFF`.
 - **Snapshot:** sem mudança de schema; mutações apenas nas conclusões de acesso já serializadas.
-- **VALIDATED / MERGED:** PENDING até CI no HEAD exato.
+- **MERGED:** PR #2142, squash `ec3a59221a3e41db2182116a2b885a0e42cea5e1`.
 
 
 ### E7.4 — WZ/MEMPTR em aritmética de 16 bits (26/12/2026)
@@ -875,4 +875,15 @@ A implementação V1 do SUN foi consultada como fonte direta de comportamento pa
 - **Evidência:** OBSERVATION da matriz histórica F-023 e compatibilidade V1; não é regra documentada pelo manual ZiLOG nem prova física universal.
 - **Testes adicionados:** todos os pares BASE/ED/IX/IY, carry/borrow e wrap `FFFF → 0000`; assertions de preservação pré-final e atualização no commit final.
 - **Snapshot:** sem alteração de schema; a transição ocorre na conclusão da instrução existente.
-- **VALIDATED / MERGED:** PENDING até CI no HEAD exato.
+- **MERGED:** PR #2143, squash `7735a27fb5df9328e92e4a1331ab3f2e79bc4934`.
+
+
+### E7.5 — WZ/MEMPTR em I/O imediato e endereçado por BC (26/12/2026)
+
+- **IMPLEMENTED (candidate):** `IN A,(n)` define WZ como o endereço completo da porta original + 1; `OUT (n),A` incrementa somente o byte baixo, preservando o byte alto original.
+- **IMPLEMENTED (candidate):** `IN r,(C)` e `OUT (C),r` definem WZ como BC original + 1, inclusive quando o registrador destino é B/C e altera BC.
+- **Preservação:** ED 70/71 mantêm seus caminhos já existentes; nenhuma regra de flags, Q, tempo, WAIT, transação ou autorização de I/O foi alterada.
+- **Commit:** WZ só é atualizado na conclusão do SAMPLE/COMMIT de I/O; estados pendentes permanecem com o WZ anterior.
+- **Evidência:** OBSERVATION de compatibilidade V1/F-023; não é especificação ZiLOG nem prova universal de silício.
+- **Testes adicionados:** IN imediato; OUT imediato com wrap de byte baixo `FF → 00`; sete destinos de IN por C; sete fontes de OUT por C; wrap de BC `FFFF → 0000`; WAIT e restore exercitados pelos helpers de I/O.
+- **VALIDATED / MERGED:** PENDING até CI no HEAD exato da PR.
