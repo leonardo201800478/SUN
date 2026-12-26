@@ -529,9 +529,11 @@ This is a test-fixture correction, not evidence of a production decoder defect. 
 - R4 bus adversarial probes: PASS.
 - Release build: SKIPPED (not counted as PASS).
 - Format and Clippy substeps in the selective component/workspace jobs: SKIPPED (not counted as PASS); full final gates remain deferred until the Z80 batch is complete, as operationally directed.
-- Rust quality/unit status publisher: QUEUED at this checkpoint; do not infer its result from other jobs.
+- Rust quality and unit regression status: PASS (`160787656903`) on the exact functional SHA.
 
 **Scope decision:** The cases above are validated; 07E is not closed. Remaining: injected RST with stack return address/vector verification; injected multi-byte control-flow instruction(s) end-to-end; WAIT assertion/release and snapshot/restore at every suspended continuation; remaining mixed-prefix edge cases; explicit proof that generic IM0 does not widen SMS1 IM1-only authorization. Keep these as pending until tests and exact-HEAD CI pass.
 
 **Status:** IMPLEMENTED + VALIDATED for the listed subset / 07E closure PENDING / MERGED NO.
+
+Exact-HEAD CI for `e5b32e16e3446683ce72d3c0212f5cea1cb53c86` completed successfully: SUN V2 CI run `52002781276` SUCCESS and R4 bus adversarial probes run `52002781298` SUCCESS. Rust quality/unit regression status `160787656903` also completed SUCCESS. This validates the listed IM0 subset on this SHA; it does not close the remaining 07E coverage items.
 
