@@ -855,5 +855,5 @@ A implementação V1 do SUN foi consultada como fonte direta de comportamento pa
 - **Evidência:** regras preservadas como **OBSERVATION** de compatibilidade V1, conforme a matriz histórica F-023. Não são regras documentadas pelo manual ZiLOG nem afirmações universais sobre silício.
 - **Preservação:** caminhos não tomados de JR/DJNZ/RET cc preservam WZ; IM1 permanece sem mutação de WZ. `None` continua UNKNOWN e não é substituído por zero.
 - **Snapshot:** nenhuma mudança de schema prevista; as transições ocorrem em fronteiras de conclusão já serializadas e WZ já integra o snapshot versionado.
-- **TESTS ADDED/EXTENDED:** destinos JP/CALL/RET/RST e caminhos tomados/não tomados de DJNZ; CI do HEAD exato ainda determinará VALIDATED.
+- **TESTS ADDED/EXTENDED:** destinos JP/CALL/RET/RST/NMI/IM2 e caminhos tomados/não tomados de JR/DJNZ; CI do HEAD exato ainda determinará VALIDATED.
 - **MERGED:** PENDING.
