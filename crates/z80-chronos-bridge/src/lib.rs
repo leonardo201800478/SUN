@@ -1221,7 +1221,7 @@ impl Z80ChronosBridge {
             Z80Action::IoRead(pins) => pins.phase == IoCyclePhase::T3,
             Z80Action::IoWrite(pins) => pins.phase == IoCyclePhase::T3,
             Z80Action::InterruptAcknowledge(pins) => {
-                pins.phase == InterruptAcknowledgePhase::T3
+                pins.phase == InterruptAcknowledgePhase::T4
             }
             Z80Action::InterruptAcknowledgeComplete { .. } => false,
             Z80Action::InternalTState { .. }
