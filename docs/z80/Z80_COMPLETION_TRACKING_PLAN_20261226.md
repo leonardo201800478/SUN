@@ -336,7 +336,7 @@ Atualizar este quadro nesta PR a cada PR funcional concluída. Nunca marcar VALI
 |---|---|---|---|
 | Auditoria integral | MERGED | #2135 | Auditoria e backlog no repositório |
 | 07A HALT/NMI | MERGED | #2136 / `31795e4fba643c3eaabe9406d5f1e48946dbf8eb` | NMI sai de HALT no T4 |
-| 07B INT acceptance | IN PROGRESS | [PR #2138](https://github.com/leonardo201800478/SUN/pull/2138) / HEAD `6e0ec9831a32e451744cf30995b59fa17c5f1047` (candidate; not merged) | Amostragem, IFF, EI/DI, HALT e prioridade; CI exato pendente |
+| 07B INT acceptance | IN PROGRESS | [PR #2138](https://github.com/leonardo201800478/SUN/pull/2138) / HEAD `3d6dc64d6c358d72e9acbfd901db6b488ba08e63` (candidate; not merged) | Amostragem, IFF, EI/DI, HALT e prioridade; R4 PASS, CI em execução |
 | 07C INTACK adapter/bridge | NOT STARTED | — | M1/IORQ, 2 TW, WAIT, vetor SAMPLE e device COMMIT |
 | 07D IM1/IM2 | NOT STARTED | — | Serviço, stack, vetor/tabela, wrap e replay |
 | 07E IM0 | NOT STARTED | — | Opcode injetado, operandos e prefixos |
@@ -375,6 +375,6 @@ Atualizar este quadro nesta PR a cada PR funcional concluída. Nunca marcar VALI
 ## Execução iniciada — Z80-07B (26/12/2026)
 
 - PR funcional #2138 aberta na branch `feat/z80-07b-int-acceptance-20261226`, baseada em main `31795e4fba643c3eaabe9406d5f1e48946dbf8eb`.
-- HEAD candidato: `6e0ec9831a32e451744cf30995b59fa17c5f1047`; 12 arquivos, incluindo core, testes e contratos/documentação.
-- Estado: OPEN, ready for review; R4 bus adversarial probes SUCCESS; SUN V2 CI em execução/pendente. IMPLEMENTED (candidate); VALIDATED=PENDING; MERGED=PENDING.
+- HEAD candidato: `3d6dc64d6c358d72e9acbfd901db6b488ba08e63`; 12 arquivos, incluindo core, testes e contratos/documentação.
+- Estado: OPEN, ready for review; R4 bus adversarial probes SUCCESS (run 51974613548); SUN V2 CI em execução (run 51974613521). IMPLEMENTED (candidate); VALIDATED=PENDING; MERGED=PENDING.
 - 07C não começa até 07B ser integrado. A PR-mestre #2137 permanece OPEN/Draft.
