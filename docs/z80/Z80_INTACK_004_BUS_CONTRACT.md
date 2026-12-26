@@ -39,7 +39,7 @@ Sinais esperados:
 - PC permanece no endereço da próxima instrução; não incrementa durante INTACK.
 - R incrementa uma vez no refresh tail do ciclo (no T3); PC não incrementa.
 
-**Limite de evidência:** a figura oficial mostra a janela do vetor em torno de T3 e a transição de PC para refresh, mas não descreve em prosa uma borda sub-T-state universal de SAMPLE nem o commit interno de todo periférico. O boundary V2 `InterruptVectorT3Boundary` será classificado como `HYPOTHESIS/INFERENCE` até evidência de borda mais precisa; não declarar uma borda elétrica universal FACT.
+**Limite de evidência e representação:** a figura oficial mostra a janela do vetor em torno de T3 e a transição de PC para refresh, mas não descreve em prosa uma borda sub-T-state universal de SAMPLE nem o commit interno de todo periférico. O boundary V2 `InterruptVectorT3` é `HYPOTHESIS/INFERENCE`, não FACT. A bridge atual concede T-states inteiros: `refresh_address` é exposto como metadado de trace e o incremento arquitetural de R ocorre na conclusão de T3; não é emitida uma transição sub-T-state independente de MREQ/RFSH para o refresh tail. Não alegar que a forma elétrica completa do refresh está modelada. A modelagem física desse trecho permanece `UNKNOWN` até a bridge suportar e validar a granularidade necessária.
 
 ## 3. WAIT
 
@@ -105,6 +105,7 @@ A referência V1 usa `Z80_INT_ACK_BASE_TSTATES = 3` e `Z80_INT_ACK_AUTOMATIC_WAI
 - Daisy-chain sem token ou com efeito UNKNOWN: bloqueado antes de avançar tempo/mutar estado.
 - COMMIT device-side (fixture autorizado) exactly-once, separado de SAMPLE; retry/replay não duplica efeito.
 - Snapshot/restore em T1, T2, TW1, TW2 e T3; equivalência com execução contínua e partições diferentes de grants.
+- A saída de trace deve distinguir `refresh_address` (metadado de CPU) da forma de pinos do refresh; não contabilizar um sexto T-state nem emitir uma leitura de memória `Refresh`.
 - Erro CHRONOS/adapter preserva corte causal sem consumir T-state duas vezes.
 
 ## 8. Itens fora de 07C
