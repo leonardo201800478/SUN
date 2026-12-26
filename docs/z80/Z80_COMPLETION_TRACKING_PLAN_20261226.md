@@ -747,3 +747,11 @@ Exact-HEAD validation for bridge snapshot candidate `4cd85048659d40d36d897ccb699
 Functional PR #2138 adds `bridge_snapshot_restore_preserves_tstate_partition_for_nop`: an uninterrupted NOP execution is compared against a second execution restored from the composed bridge snapshot after each of its four M1 T-states. The test compares the complete bridge snapshot after every cut and again after instruction-boundary acknowledgement. This is a targeted deterministic partition-equivalence case, not yet proof for all instruction families or external SMS devices.
 
 Candidate SHA: `4f853061eda378da2d95f937979dceaab6163214`. Exact-HEAD validation pending. Broader 08B coverage remains required for memory/I/O transactions, WAIT, INT/IM0, prefix continuation, device event ordering, and owner-level replay cursor.
+
+### 08A endpoint plus active adapter ledger — pending exact-HEAD validation
+
+New functional candidate: `9bcc4d924c8080b7578ac6b71c3c619a72fb147f`.
+
+Added a stronger causal-cut test where an external deadline stops the bridge at M1 T3 while the same M1 opcode-fetch transaction remains open in the bus adapter. The snapshot must preserve both the pending endpoint and active adapter ledger; restore must release the retained edge without advancing CHRONOS twice, complete M1 T3, and retain the transaction for T4.
+
+This supplements the previously validated endpoint-at-T1 and adapter-pending-between-T-states cases. The new combined state remains pending until exact-HEAD CI passes.
