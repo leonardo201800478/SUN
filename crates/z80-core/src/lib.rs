@@ -11394,13 +11394,13 @@ impl Z80 {
                     false
                 };
                 let expected_pc = if indexed_memory_valid || indexed_cb_valid {
-                    state
-                        .instruction_address
-                        .wrapping_add(if indexed_cb_valid || state.opcode == 0x36 {
+                    state.instruction_address.wrapping_add(
+                        if indexed_cb_valid || state.opcode == 0x36 {
                             2
                         } else {
                             1
-                        })
+                        },
+                    )
                 } else {
                     state
                         .instruction_address
