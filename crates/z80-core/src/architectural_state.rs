@@ -7,6 +7,7 @@
 //! behavior. Deterministic defaults are synthetic fixture values, not a claim
 //! about physical Z80 or SMS power-on/reset contents.
 
+/// Version 47 executes IM0 injected opcodes directly after the INTACK T4 tail.
 /// Version 46 adds resumable IM2 stack and vector-table service.
 /// Version 45 separates the INTACK vector sample from its T4 refresh tail.\n/// Version 44 adds direct IM1 service entry through the RST 38h stack sequencer.\n/// Version 43 adds resumable maskable INT acknowledge, two automatic TW states and vector latch.
 /// Version 42 adds the accepted-INT pending latch to architectural snapshots.
@@ -38,7 +39,7 @@
 /// Version 16 added resumable LD SP,HL internal-T-state snapshots.
 /// Version 15 added prefix provenance to completed ED/CB boundaries.
 /// Versions 1 through 40 are rejected; no migration is defined.
-pub const Z80_SNAPSHOT_VERSION: u16 = 46;
+pub const Z80_SNAPSHOT_VERSION: u16 = 47;
 
 /// The three documented Z80 interrupt modes.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

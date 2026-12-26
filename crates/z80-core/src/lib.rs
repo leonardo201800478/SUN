@@ -3463,7 +3463,9 @@ impl Z80 {
                 Z80InterruptMode::Mode2 => {
                     transaction_id.checked_add(5).ok_or(Z80Error::RequestIdExhausted)?;
                 }
-                Z80InterruptMode::Mode0 => {}
+                Z80InterruptMode::Mode0 => {
+                    transaction_id.checked_add(2).ok_or(Z80Error::RequestIdExhausted)?;
+                }
             }
             let refresh_after_m1 =
                 (self.registers.r & 0x80) | (self.registers.r.wrapping_add(1) & 0x7F);
@@ -3806,11 +3808,35 @@ impl Z80 {
                         );
                     }
                     Z80InterruptMode::Mode0 => {
-                        self.execution = Execution::InterruptAcknowledgeComplete {
+                        let raw_opcode = state.vector.ok_or(Z80Error::MissingInterruptVectorSample)?;
+                        let operand_transaction_id = state.transaction_id
+                            .checked_add(1)
+                            .ok_or(Z80Error::RequestIdExhausted)?;
+                        self.next_transaction_id = operand_transaction_id
+                            .checked_add(1)
+                            .ok_or(Z80Error::RequestIdExhausted)?;
+                        // IM0 supplies the opcode during INTACK. PC is not
+                        // incremented for that byte; the next memory fetch
+                        // starts at the current PC. address=PC-1 is the
+                        // synthetic instruction origin used by the existing
+                        // sequential-PC invariants, not a bus address.
+                        let injected_m1 = M1State {
                             transaction_id: state.transaction_id,
-                            interrupt_mode: state.interrupt_mode,
-                            vector: state.vector,
+                            operand_transaction_id,
+                            address: self.registers.pc.wrapping_sub(1),
+                            refresh_address: (u16::from(self.registers.i) << 8)
+                                | u16::from(state.refresh_after_m1),
+                            refresh_after_m1: state.refresh_after_m1,
+                            phase: M1Phase::T4,
+                            opcode: Some(raw_opcode),
+                            prefix: M1Prefix::Base,
+                            purpose: M1Purpose::OpcodeFetch,
                         };
+                        return self.complete_m1_t4(
+                            injected_m1,
+                            Z80TStateInput::default(),
+                            false,
+                        );
                     }
                 }
                 return Ok(());
@@ -3892,6 +3918,29 @@ impl Z80 {
                 m1.phase = M1Phase::T4;
             }
             M1Phase::T4 => {
+                return self.complete_m1_t4(m1, input, true);
+            }
+        }
+
+        self.execution = Execution::M1(m1);
+        Ok(())
+    }
+
+    /// Complete one T-state of a standard memory-read M-cycle granted by CHRONOS.
+    ///
+    /// The data byte is sampled at the T3 boundary. For LD r,n, PC advances and
+    /// the selected register is updated exactly at that sample. For LD (HL),n,
+    /// sampling the operand allocates the subsequent memory-write transaction.
+    /// An error after a grant is terminal to the coordinator; the grant must not
+    /// be replayed.
+
+    fn complete_m1_t4(
+        &mut self,
+        mut m1: M1State,
+        input: Z80TStateInput,
+        advance_pc: bool,
+    ) -> Result<(), Z80Error> {
+
                 if input != Z80TStateInput::default() {
                     return Err(Z80Error::UnexpectedInput);
                 }
@@ -3929,7 +3978,7 @@ impl Z80 {
                     self.execution = Execution::InstructionBoundary { opcode: 0x00 };
                     return Ok(());
                 }
-                let next_pc = self.registers.pc.wrapping_add(1);
+                let next_pc = if advance_pc { self.registers.pc.wrapping_add(1) } else { self.registers.pc };
 
                 if m1.prefix == M1Prefix::Base && opcode == 0x76 {
                     self.registers.pc = next_pc;
@@ -5645,20 +5694,9 @@ impl Z80 {
                     });
                 }
                 return Ok(());
-            }
-        }
-
-        self.execution = Execution::M1(m1);
-        Ok(())
+            
     }
 
-    /// Complete one T-state of a standard memory-read M-cycle granted by CHRONOS.
-    ///
-    /// The data byte is sampled at the T3 boundary. For LD r,n, PC advances and
-    /// the selected register is updated exactly at that sample. For LD (HL),n,
-    /// sampling the operand allocates the subsequent memory-write transaction.
-    /// An error after a grant is terminal to the coordinator; the grant must not
-    /// be replayed.
     pub fn complete_memory_read_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
         let Execution::MemoryRead(mut read) = self.execution else {
             return Err(Z80Error::NoInstructionActive);
@@ -10108,8 +10146,7 @@ impl Z80 {
                 let vector_valid = match interrupt_mode {
                     // Mode1 is consumed directly into RST 38h service and must
                     // never be restored as an unserviced acknowledge completion.
-                    Z80InterruptMode::Mode0 => vector.is_some(),
-                    Z80InterruptMode::Mode1 | Z80InterruptMode::Mode2 => false,
+                    Z80InterruptMode::Mode0 | Z80InterruptMode::Mode1 | Z80InterruptMode::Mode2 => false,
                 };
                 if transaction_id.checked_add(1) != Some(snapshot.next_transaction_id)
                     || transaction_id >= snapshot.next_transaction_id
