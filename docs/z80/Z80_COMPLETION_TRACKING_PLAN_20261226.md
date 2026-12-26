@@ -14,7 +14,7 @@
 
 Este documento é o índice operacional único para concluir o Z80 do SUN V2. Ele transforma os achados da auditoria integral #2135 e a pesquisa técnica complementar recebida do Gemini em etapas executáveis, critérios de aceite, evidências exigidas e estados rastreáveis.
 
-**Esta PR #2137 é o índice documental de acompanhamento.** A implementação funcional será entregue em marcos independentes, com uma única PR funcional de produção aberta por vez. O primeiro marco foi integrado pela PR #2138 (`99c3c852d6a0a90efd4504c0986c24ca64edd717`). A próxima PR funcional deverá fechar 07E IM0. Esta PR documental só poderá ser encerrada quando:
+**Esta PR #2137 é o índice documental de acompanhamento.** A implementação funcional será entregue em marcos independentes, em PRs independentes; lotes com dependências explícitas podem avançar em paralelo durante a fase de conclusão do Z80, sem misturar escopos ou dispensar validação por SHA. O primeiro marco foi integrado pela PR #2138 (`99c3c852d6a0a90efd4504c0986c24ca64edd717`). A próxima PR funcional deverá fechar 07E IM0. Esta PR documental só poderá ser encerrada quando:
 
 1. todas as etapas obrigatórias estiverem marcadas como MERGED;
 2. todos os critérios de aceite e testes discriminantes estiverem satisfeitos;
