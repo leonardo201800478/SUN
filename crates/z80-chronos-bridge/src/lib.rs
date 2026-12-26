@@ -157,9 +157,10 @@ struct PendingEndpoint {
     interrupt_ack_authorization: Option<InterruptAcknowledgeAuthorization>,
 }
 
-const Z80_CHRONOS_BRIDGE_SNAPSHOT_VERSION: u16 = 1;
+const Z80_CHRONOS_BRIDGE_SNAPSHOT_VERSION: u16 = 2;
 
-/// Opaque, versioned snapshot of the CPU/adapter/clock bridge cut.
+/// Opaque, versioned snapshot of the CPU/adapter/clock bridge cut. Version 2
+/// carries the CPU's resumable three-T-state RESET hold snapshot.
 ///
 /// This captures the bridge-owned participants only. It is not a complete SMS
 /// machine snapshot: external memory, mapper, VDP, PSG, device event sources,
