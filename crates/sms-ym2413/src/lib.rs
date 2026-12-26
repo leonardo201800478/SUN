@@ -9,6 +9,7 @@ use core::convert::Infallible;
 pub mod am_lfo;
 pub mod bus_timing;
 pub mod channel;
+pub mod clock_input;
 pub mod envelope;
 pub mod envelope_operator;
 pub mod envelope_sequencer;
@@ -47,6 +48,10 @@ pub use channel::{
     ChannelSynthesisConfig, ChannelSynthesisError, OperatorPhaseParameters,
     YM2413_EG_CYCLE_CHANNELS, decode_channel_synthesis, decode_envelope_slot_input_for_cycle,
     envelope_cycle_descriptor, envelope_cycle_is_carrier, envelope_slot_input_for_cycle,
+};
+pub use clock_input::{
+    Ym2413ClockAdvanceReceipt, Ym2413CoreAndPgClockInput, Ym2413CoreClockInput,
+    Ym2413InputClockBlock, Ym2413InputClockSink,
 };
 pub use envelope::{
     AttackRate15Transition, DampTransitionConfig, DampTransitionCoordination, EnvelopeGenerator,

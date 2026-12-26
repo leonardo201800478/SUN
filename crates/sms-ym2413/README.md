@@ -10,6 +10,8 @@ Este crate porta componentes do core; não é uma integração completa de produ
 
 O core avança apenas por uma contagem explícita de clocks de entrada fornecida pelo chamador. Não cria scheduler, não converte `MachineTime` em clocks YM2413, não escolhe razão/fase/epoch/reset entre YM2413 e SMS, não agenda escrita no barramento SMS e não usa CPAL, Slint, VSync nem tempo de parede. A relação entre clock YM2413 e CHRONOS continua UNKNOWN até existir perfil/evidência aceita. Uma integração futura deverá receber sua ordenação causal de CHRONOS; nenhuma API do crate libera I/O de produção.
 
+A interface estrutural em `clock_input` transporta `Ym2413InputClockBlock` por `Ym2413InputClockSink`. Há receivers para o core isolado e para core+PG serial transacional; o recibo expõe apenas contagem local, rotações completas, slot e fase do YM2413. A interface não valida origem/autorização CHRONOS, nem cria conversão temporal ou ligação à `SmsMachine`.
+
 As portas SMS `$F0–$F2`, autorização BUS-A07, `IoRead`/`IoWrite` de produção, presença física por revisão e roteamento PSG/FM estão fora do escopo. Saídas digitais MO/RO permanecem separadas de conversão DAC/PCM. Rede analógica, escala acústica, fidelidade física, compatibilidade de gameplay e snapshot/replay composto não são afirmados.
 
 ## Evidência e validação
