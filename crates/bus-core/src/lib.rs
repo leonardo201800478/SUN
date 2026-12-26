@@ -1073,6 +1073,7 @@ impl PendingBusTransaction {
         }
 
         let mut next_t2_wait_asserted = self.wait.t2_wait_asserted;
+        let mut next_automatic_tw_count = self.wait.automatic_tw_count;
         let next_external_wait_pending;
 
         if let Some(previous) = self.wait.last_sample {
@@ -1118,21 +1119,25 @@ impl PendingBusTransaction {
                 }
                 next_external_wait_pending = asserted;
             } else if intack_operation && sample_id == 1 {
-                if self.wait.automatic_tw_count != 1 || previous.sample_id != 0 {
+                if self.wait.automatic_tw_count != 0 || previous.sample_id != 0 {
                     return Err(TransactionError::InvalidWaitBoundary);
                 }
+                next_automatic_tw_count = 1;
                 // The second mandatory INTACK TW still follows regardless of WAIT.
                 next_external_wait_pending = false;
             } else if intack_operation && sample_id == 2 {
-                if self.wait.automatic_tw_count != 2 || previous.sample_id != 1 {
+                if self.wait.automatic_tw_count != 1 || previous.sample_id != 1 {
                     return Err(TransactionError::InvalidWaitBoundary);
                 }
+                next_automatic_tw_count = 2;
                 next_external_wait_pending = asserted;
             } else {
                 // Every external TW must have been requested by the previous
                 // WAIT sample. For I/O, the mandatory automatic TW satisfies a
                 // T2 request; only WAIT still asserted at that TW requests another.
-                if !self.wait.external_wait_pending {
+                if !self.wait.external_wait_pending
+                    || (intack_operation && self.wait.automatic_tw_count != 2)
+                {
                     return Err(TransactionError::InvalidWaitBoundary);
                 }
                 next_external_wait_pending = asserted;
@@ -1159,6 +1164,7 @@ impl PendingBusTransaction {
         }
 
         self.wait.t2_wait_asserted = next_t2_wait_asserted;
+        self.wait.automatic_tw_count = next_automatic_tw_count;
         self.wait.external_wait_pending = next_external_wait_pending;
         self.wait.sample_count = self
             .wait
@@ -1190,7 +1196,6 @@ impl PendingBusTransaction {
         self.validate_key(key)?;
         let maximum_automatic_tw = match self.descriptor.operation {
             BusOperation::IoRead | BusOperation::IoWrite => 1,
-            BusOperation::InterruptAcknowledge => 2,
             _ => return Err(TransactionError::InvalidWaitBoundary),
         };
         if tw_index >= maximum_automatic_tw {
