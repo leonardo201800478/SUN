@@ -2085,6 +2085,7 @@ fn ed_adc_sbc_hl_register_pairs_use_seven_internal_tstates_and_restore() {
                     initial_flags,
                     "F commits only on final T-state"
                 );
+                assert_eq!(cpu.architectural_state().wz, None, "WZ commits only on final T-state");
             }
         }
         assert_eq!(elapsed_tstates, 15);
@@ -2094,6 +2095,7 @@ fn ed_adc_sbc_hl_register_pairs_use_seven_internal_tstates_and_restore() {
             expected_flags,
             "ED {opcode_byte:02X}"
         );
+        assert_eq!(cpu.architectural_state().wz, Some(lhs.wrapping_add(1)));
         assert_eq!(cpu.registers().pc, 0x4002);
         assert_eq!(cpu.registers().r, 0x82);
         assert_eq!(
@@ -3902,10 +3904,17 @@ fn add_hl_register_pairs_take_eleven_tstates_update_flags_and_resume_snapshots()
                 .unwrap();
             t_states += 1;
             assert_eq!(resumed.snapshot(), uninterrupted.snapshot());
+            if phase != super::InternalTStatePhase::T11 {
+                assert_eq!(uninterrupted.architectural_state().wz, None);
+            }
         }
 
         assert_eq!(t_states, 11, "opcode {opcode_byte:02X}");
         assert_eq!(uninterrupted.registers().hl, expected_hl);
+        assert_eq!(
+            uninterrupted.architectural_state().wz,
+            Some(original_hl.wrapping_add(1))
+        );
         assert_eq!(uninterrupted.architectural_state().f, expected_flags);
         assert_eq!(uninterrupted.registers().pc, 0x2101);
         assert_eq!(uninterrupted.registers().r, 1);
@@ -13066,10 +13075,14 @@ fn dd_fd_add_ix_iy_register_pairs_use_seven_internal_tstates_and_snapshot() {
             assert_eq!(Z80::restore(invalid), Err(Z80Error::InvalidSnapshot));
             cpu.complete_internal_tstate(Z80TStateInput::default())
                 .unwrap();
+            if phase != InternalTStatePhase::T15 {
+                assert_eq!(cpu.architectural_state().wz, None);
+            }
         }
 
         let state = cpu.architectural_state();
         assert_eq!(if use_ix { state.ix } else { state.iy }, expected);
+        assert_eq!(state.wz, Some(initial.wrapping_add(1)));
         assert_eq!(state.f, expected_flags);
         assert_eq!(cpu.registers().pc, 0x5002);
         assert_eq!(cpu.registers().r, 0x82);
