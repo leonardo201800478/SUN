@@ -4,7 +4,7 @@
 >
 > **E4B:** 16 encodings ALU indexada integradas na main. CI pós-merge #51878475609: workspace/component tests, A08-5, R3 e documentação PASS; R4 adversarial probes #51878150475 PASS. Release build não é pré-requisito intermediário.
 >
-> **E4C:** branch `feat/z80-indexed-incdec-e4c-20261226`; INC/DEC indexado, read-modify-write 23T/6 M-cycles (4,4,3,5,4,3), WAIT, snapshot v39 e prefixos repetidos/alternados. VALIDATED=PENDING; MERGED=PENDING.
+> **E4C:** PR #2129 aberta na branch `feat/z80-indexed-incdec-e4c-20261226`; INC/DEC indexado, read-modify-write 23T/6 M-cycles (4,4,3,5,4,3), WAIT, snapshot v39 e prefixos repetidos/alternados. Primeiro CI detectou expectativa incompatível de X/Y herdada da V1; teste/documentação corrigidos para preservar bits indefinidos do contrato V2. Novo CI PENDING; VALIDATED=PENDING; MERGED=PENDING.
 >
 > **Próximas fatias:** integrar E4C; depois DDCB/FDCB, interrupções e fechamento E7. V1 permanece referência comportamental, nunca arquitetura importada.
 >
