@@ -16,7 +16,7 @@
 - Seleção do último prefixo, preservação de HL convencional, flags e byte não selecionado de IX/IY; sem acesso de memória e sem T-state interno adicional.
 - Testes adicionados: `dd_fd_indexed_half_register_ld_e4d_covers_all_48_register_only_encodings` e `dd_fd_indexed_half_register_ld_e4d_waits_and_last_prefix_wins`.
 - Matriz atualizada para 230 encodings implementados por espaço DD/FD no candidato; teste de inventário ajustado. Contrato E4D e prefix matrix atualizados na mesma branch.
-- Estado: IMPLEMENTED no branch; VALIDATED=PENDING; MERGED=PENDING. Primeiro run #51948348979 detectou divergências de rustfmt nos arquivos E4D; correções aplicadas no mesmo branch. A nova execução do CI no HEAD corrigido ainda está pendente.
+- Estado: IMPLEMENTED no branch; VALIDATED=PENDING; MERGED=PENDING. Run #51948588475: fmt, Clippy, Release build, A08-5, R3, change-impact, docs e R4 PASS; testes Z80 falharam em duas expectativas de R (os testes mascaravam os 7 bits e esperavam 0x82/0x83 em vez de 2/3). Corrigido no mesmo branch em bce5fc657d24a80fb45953892ce9b950690d6263; CI novo pendente.
 - Escopo restante dos 92 index-half: F-028 INC/DEC e LD imediato = 12 encodings; E4E ALU = 32 encodings. Não declarar família completa até integrar ambos.
 - Exceções de memória H/L DD/FD 66/6E/74/75 permanecem no caminho E4A, usando H/L convencional.
 
