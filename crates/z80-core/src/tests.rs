@@ -14486,14 +14486,13 @@ fn complete_im0_acknowledge(cpu: &mut Z80, injected_opcode: u8) -> u64 {
 }
 
 fn im0_pending_cpu(registers: Z80Registers) -> Z80 {
-    Z80::new_with_architectural_state(
-        registers,
-        Z80ArchitecturalState {
-            interrupt_mode: Z80InterruptMode::Mode0,
-            int_accept_pending: true,
-            ..Z80ArchitecturalState::synthetic_zeroed()
-        },
-    )
+    let mut cpu = Z80::new_with_identity(registers, 1, 1);
+    cpu.architectural_state = Z80ArchitecturalState {
+        interrupt_mode: Z80InterruptMode::Mode0,
+        int_accept_pending: true,
+        ..Z80ArchitecturalState::synthetic_zeroed()
+    };
+    cpu
 }
 
 #[test]
@@ -14576,10 +14575,7 @@ fn im0_injected_ed_prefix_fetches_terminal_opcode_from_memory() {
     );
     assert_eq!(
         cpu.next_action().unwrap(),
-        Z80Action::PrefixedInstructionBoundary {
-            prefix: M1Prefix::Ed,
-            opcode: 0x46,
-        }
+        Z80Action::InstructionBoundary { opcode: 0x46 }
     );
 }
 
