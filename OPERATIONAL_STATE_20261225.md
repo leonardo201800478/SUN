@@ -184,3 +184,12 @@ Os 206 em DD/FD são 167 encodings de fallback BASE mais 39 operações IX/IY, i
 - Não versionar ROMs ou BIOS.
 - Preservar `BlockUnresolved` e UNKNOWNs fora do escopo explicitamente admitido.
 - SG-1000 somente após estabilização do SMS.
+
+
+## Atualização de validação — PR #2131 (E4D), 2026-12-26
+
+- HEAD validado pelo workflow: `528e12ec5c6ab5b559901c485c3cbac3882468de` — CI `51950856143` terminou `FAIL`.
+- Causa identificada nos jobs Windows workspace (`160622376560`) e SMS/Z80 targeted (`160622376569`): `cargo fmt --check` rejeitou duas assertions longas em `crates/z80-core/src/tests.rs`; Clippy e testes foram `SKIPPED` em consequência, não contabilizados como PASS.
+- Correção de formatação aplicada no mesmo branch: commit `1b726c20be42e34752bb8739a539400094601d00`. Nova execução do workflow no HEAD corrigido pendente.
+- Resultados do HEAD anterior que passaram: R4 adversarial probes, A08-5 Linux, R3 source package, documentação e Windows Release build. A08-5/R3/docs/change-impact não substituem os gates Rust obrigatórios.
+- Estado da PR #2131: `IMPLEMENTED`; `VALIDATED` pendente; `MERGED` não. Não iniciar lote seguinte até CI aplicável PASS no HEAD exato.
