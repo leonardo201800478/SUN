@@ -1144,23 +1144,63 @@ impl Z80ChronosBridge {
         grant: TStateGrant,
         input: Z80TStateInput,
     ) -> Result<(), BridgeError> {
+        self.complete_grant_with_interrupt_vector_sample(grant, input, None)
+    }
+
+    /// Complete a T-state with the independently sampled INTACK vector byte.
+    /// The sample receipt is distinct from the ordinary T-state input because
+    /// IM1 has no vector SAMPLE while IM0/IM2 require exactly one.
+    pub fn complete_grant_with_interrupt_vector_sample(
+        &mut self,
+        grant: TStateGrant,
+        input: Z80TStateInput,
+        vector_sample: Option<BusSample>,
+    ) -> Result<(), BridgeError> {
         self.ensure_operational()?;
         self.validate_grant(grant)?;
 
         let plan = self.pending_plan.ok_or(BridgeError::StaleGrant)?;
         let result = match grant.action {
-            Z80Action::M1(_) => self.cpu.complete_m1_tstate(input),
-            Z80Action::MemoryRead(_) => self.cpu.complete_memory_read_tstate(input),
-            Z80Action::MemoryWrite(_) => self.cpu.complete_memory_write_tstate(input),
-            Z80Action::IoRead(_) => self.cpu.complete_io_read_tstate(input),
-            Z80Action::IoWrite(_) => self.cpu.complete_io_write_tstate(input),
+            Z80Action::M1(_) => {
+                if vector_sample.is_some() {
+                    return Err(BridgeError::StaleGrant);
+                }
+                self.cpu.complete_m1_tstate(input)
+            },
+            Z80Action::MemoryRead(_) => {
+                if vector_sample.is_some() {
+                    return Err(BridgeError::StaleGrant);
+                }
+                self.cpu.complete_memory_read_tstate(input)
+            },
+            Z80Action::MemoryWrite(_) => {
+                if vector_sample.is_some() {
+                    return Err(BridgeError::StaleGrant);
+                }
+                self.cpu.complete_memory_write_tstate(input)
+            },
+            Z80Action::IoRead(_) => {
+                if vector_sample.is_some() {
+                    return Err(BridgeError::StaleGrant);
+                }
+                self.cpu.complete_io_read_tstate(input)
+            },
+            Z80Action::IoWrite(_) => {
+                if vector_sample.is_some() {
+                    return Err(BridgeError::StaleGrant);
+                }
+                self.cpu.complete_io_write_tstate(input)
+            },
             Z80Action::InterruptAcknowledge(_) => {
-                self.cpu.complete_interrupt_acknowledge_tstate(input)
+                self.cpu.complete_interrupt_acknowledge_tstate(input, vector_sample)
             }
             Z80Action::InterruptAcknowledgeComplete { .. } => {
                 return Err(BridgeError::InstructionBoundaryPending);
             }
             Z80Action::InternalTState { .. } | Z80Action::NmiInternalTState { .. } => {
+                if vector_sample.is_some() {
+                    return Err(BridgeError::StaleGrant);
+                }
                 self.cpu.complete_internal_tstate(input)
             }
             Z80Action::InstructionBoundary { .. } => {
