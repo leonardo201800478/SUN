@@ -1,8 +1,8 @@
-> **Checkpoint de produção — 25/12/2026:** `main` = `6efab046290196ec36f22553f38eec6474f864e0`. PRs #2121–#2125 MERGED; PR #2125 sincronizou a documentação Z80. Snapshot CPU-local schema v35 em main. CI pós-merge #2125 run `51853952375` = SUCCESS nos jobs aplicáveis. `SKIPPED` nunca é PASS.
+> **Checkpoint de produção — 25/12/2026:** main = 5153149f7f21bcae9b2eb6d837ce416cf1602166. PR #2126 MERGED; E3A2 integrado. Snapshot CPU-local v36.
 >
-> **Cobertura Z80 em main:** BASE 252; CB 256; ED 78 (178 undefined); DD/FD 176 implementados + 3 prefixos parciais + 77 faltantes; DDCB/FDCB 0. PR #2126 propõe E3A2 e alvo 181 implementados + 3 prefixos parciais + 72 faltantes por espaço DD/FD (167 fallbacks BASE + 14 operações IX/IY). O inventário não significa fechamento semântico.
+> **Cobertura Z80 em main:** BASE 252; CB 256; ED 78; DD/FD 181 implementados + 3 prefixos parciais + 72 faltantes; DDCB/FDCB 0. E4A no branch candidato eleva DD/FD a 196 implementados + 3 prefixos parciais + 57 faltantes por espaço (167 fallbacks BASE + 29 operações IX/IY). Inventário não significa fechamento semântico.
 >
-> **Port em lotes coesos da V1:** E3A2 está em revisão na PR #2126; após merge, seguir para E4A/E4B/E4C (displacement, ALU e INC/DEC indexados), half-registers e exceções H/L, DDCB/FDCB, interrupções e fechamento E7. V1 permanece oráculo de comportamento/testes, nunca arquitetura importada.
+> **Port em lotes coesos da V1:** E4A implementado no branch, aguardando workflow; 30 encodings DD/FD, 19T nominais, WAIT, signed displacement, wrap, H/L e snapshot/restore. Próximas fatias: E4B, E4C, DDCB/FDCB, interrupções e fechamento E7. V1 permanece oráculo comportamental, nunca arquitetura importada.
 >
 > **Etapa seguinte ao Z80:** port do YM2413/OPLL para Rust V2 sob CHRONOS, após a fatia vertical SMS com PSG estar funcional. O host de áudio apenas consome PCM; nunca avança o chip.
 >

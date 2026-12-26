@@ -1,6 +1,6 @@
 # Z80 opcode matrix — Z80-01
 
-**Baseline:** `main` at `6efab046290196ec36f22553f38eec6474f864e0` (PR #2125 merged; CPU-local snapshot schema v35). PR #2126 proposes E3A2 DD/FD execution and snapshot schema v36.
+**Baseline:** `main` at `5153149f7f21bcae9b2eb6d837ce416cf1602166` (PR #2126 merged; E3A2 integrated; CPU-local snapshot schema v36). The E4A feature branch proposes DD/FD indexed displacement loads/stores and snapshot schema v37.
 **Scope:** 7 opcode spaces × 256 encodings = 1,792 rows, plus explicit prefix-chain cases.
 **Purpose:** executable traceability inventory for Z80-02 through Z80-09. This is not evidence of physical silicon behavior.
 
@@ -12,10 +12,10 @@
 
 ## DD/FD coverage checkpoint
 
-- Main baseline `6efab046290196ec36f22553f38eec6474f864e0`: 176 implemented encodings per DD/FD space = 167 executable BASE fallbacks + 9 IX/IY operations; 3 partial-prefix encodings; 77 missing index operations.
-- PR #2126 candidate: 181 implemented per DD/FD space = 167 BASE fallbacks + 14 IX/IY operations; 3 partial-prefix encodings; 72 missing index operations.
-- E3A2 adds `0x22`, `0x2A`, `0xE1`, `0xE3`, `0xE5` for both DD and FD: absolute pair transfers, POP, EX(SP), and PUSH.
-- Snapshot schema v36 is part of the PR candidate; main remains schema v35 until merge.
+- Main baseline `5153149f7f21bcae9b2eb6d837ce416cf1602166`: E3A2 is merged; DD/FD each contain 181 implemented encodings = 167 BASE fallbacks + 14 IX/IY operations, 3 partial-prefix encodings and 72 missing.
+- E4A candidate adds 15 indexed-memory encodings to each space: 196 implemented = 167 BASE fallbacks + 29 IX/IY operations, 3 partial-prefix encodings and 57 missing.
+- E4A covers DD/FD `0x36`, `0x46`, `0x4E`, `0x56`, `0x5E`, `0x66`, `0x6E`, `0x70`, `0x71`, `0x72`, `0x73`, `0x74`, `0x75`, `0x77`, `0x7E`.
+- Snapshot schema v37 is part of the E4A candidate; main remains schema v36 until merge.
 - Discriminating tests: `dd_fd_absolute_index_pair_load_store_covers_waits_wrap_and_replay`, `dd_fd_push_pop_ix_iy_are_resumable_and_wrap_stack`, `dd_fd_ex_sp_ix_iy_swaps_word_with_waits_and_restores_every_boundary`.
 - The inventory counts dispatch coverage, not semantic closure or gameplay. DDCB/FDCB remain unimplemented.
 
@@ -30,7 +30,7 @@
 - `M1+RFSH` is one M1 machine cycle with refresh pins; it is not a second memory transaction.
 - Conditional and repeating timings are expressed as not-taken/taken or first-iteration/repeat values.
 - DD/FD fallback is executable where the existing BASE decoder supports the terminal opcode. This code-path inventory does not replace dedicated discriminating tests for every prefix/opcode combination.
-- E3A2 absolute IX/IY transfers, PUSH/POP IX/IY and EX(SP),IX/IY are implemented in PR #2126 and are pending CI/merge. Displacement, half-register, H/L substitution exceptions and indexed-CB remain fail-closed.
+- E3A2 absolute IX/IY transfers, PUSH/POP IX/IY and EX(SP),IX/IY are merged in main. E4A displacement loads/stores and H/L memory-form exceptions are implemented in the candidate branch; E4B/E4C and indexed-CB remain pending.
 
 ## Current V2 baseline (main SHA above)
 
@@ -51,7 +51,7 @@
 2. Z80-02 — close BASE, including E3 and HALT base/M1-refresh (PR #2098 and PR #2102 merged).
 3. Z80-03 — complete CB, including (HL) read/modify/write; all 256 encodings are implemented on this baseline.
 4. Z80-04 — ED special-register, aliases, RRD/RLD, ED absolute pairs, block transfer, block compare, block I/O and ED70/71 aliases are present on main. ED70/71 remain bounded V1 OBSERVATIONS, not documented ZiLOG instructions or silicon FACTs.
-5. Z80-05 — DD/FD prefix FSM and partial IX/IY executor. Integrated: repeated/alternating prefixes, ignored-prefix fallback, DD/FD→ED dispatch, HALT/EI-delay handling, ADD/INC/DEC, JP (IX/IY), LD SP,IX/IY and LD IX/IY,nn. Next batch: E3A2 absolute transfers, stack and EX(SP) operations; then E4A/E4B/E4C and half-register exceptions.
+5. Z80-05 — DD/FD prefix FSM and IX/IY executor. Integrated: repeated/alternating prefixes, ignored-prefix fallback, DD/FD→ED dispatch, HALT/EI-delay handling, arithmetic, JP (IX/IY), LD SP,IX/IY, LD IX/IY,nn and E3A2. E4A is implemented in the candidate branch; E4B/E4C and indexed-CB remain subsequent work.
 6. Z80-06 — DDCB/FDCB as one shared indexed-CB subsystem: displacement, memory operations and optional register copies.
 7. Z80-07 — interrupt subsystem: HALT/INT/NMI, IFF1/IFF2, EI delay, IM0/1/2 and acknowledge.
 8. Z80-08 — close CHRONOS/bus adapter integration, WAIT, snapshots, replay and deterministic partitioning across all implemented families.

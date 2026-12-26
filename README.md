@@ -1,10 +1,10 @@
-> **Checkpoint operacional confirmado — 25/12/2026:** `main` = `6efab046290196ec36f22553f38eec6474f864e0` (PR #2125 integrada; sincronização documental do Z80). Snapshot CPU-local Z80 schema v35 em main. CI pós-merge #2125 run `51853952375` = SUCCESS no SHA exato; todos os jobs aplicáveis passaram.
+> **Checkpoint operacional — 25/12/2026:** main = 5153149f7f21bcae9b2eb6d837ce416cf1602166; PR #2126 integrada (E3A2), snapshot CPU-local v36.
 >
-> **Port Z80 V1 → V2 em lotes:** ZiLOG permanece a autoridade arquitetural; V1 é referência de comportamento, testes, tabelas e traces. Não importar arquitetura, dependências ou runtime V1. Toda microsequência V2 deve preservar CHRONOS, WAIT, transações e snapshot/restore próprios.
+> **Port Z80 V1 → V2:** ZiLOG é a autoridade arquitetural; V1 é referência de comportamento/testes, nunca arquitetura/runtime importado. Toda microsequência V2 preserva CHRONOS, WAIT, transações e snapshot/restore.
 >
-> **DD/FD — estado e lote em revisão:** main contém 176/256 por espaço (167 fallbacks BASE + 9 operações IX/IY), 3 prefixos parciais e 77 faltantes. A PR #2126 implementa E3A2 — `LD (nn),IX/IY`, `LD IX/IY,(nn)`, `PUSH/POP IX/IY` e `EX (SP),IX/IY` — elevando o alvo da matriz a 181/256 por espaço (167 fallbacks + 14 operações IX/IY), com 3 prefixos parciais e 72 faltantes. DDCB/FDCB continuam 0/256.
+> **DD/FD:** main contém 181 encodings implementados por espaço (167 fallbacks BASE + 14 IX/IY), 3 prefixos parciais e 72 faltantes. O branch E4A implementa mais 15 encodings por prefixo: 196 implementados, 3 prefixos parciais e 57 faltantes; inclui displacement assinado, loads/stores indexados, store imediato e exceções H/L. Snapshot candidato v37; workflow pendente. DDCB/FDCB continuam 0/256.
 >
-> **PR #2126 em revisão:** E3A2 está implementado no branch com sequências retomáveis, WAIT, wraparound e snapshot/restore. Depois da integração: E4A/E4B/E4C (displacement, ALU e INC/DEC indexados), metades IXH/IXL/IYH/IYL e exceções H/L, DDCB/FDCB, interrupções e fechamento E7.
+> **Próximas fatias:** E4B (ALU indexada), E4C (INC/DEC indexado), depois DDCB/FDCB, interrupções e fechamento E7.
 >
 > **Limites/gates:** E7 permanece OPEN; E8/ZEXDOC/ZEXALL permanecem BLOCKED até o fechamento de E7. Sintéticos não comprovam gameplay. CHRONOS segue autoridade temporal única; execução serial; ROMs/BIOS nunca versionadas; UNKNOWN e `BlockUnresolved` preservados.
 >
