@@ -1,6 +1,6 @@
 # Z80-07C — contrato do ciclo Interrupt Acknowledge (INTACK)
 
-**Estado:** contrato de implementação; código 07C em andamento na PR funcional-mestre #2138.
+**Estado:** contrato atualizado; seis-T INTACK com T4 refresh tail IMPLEMENTED candidate na PR funcional-mestre #2138; validação CI pendente.
 **PR funcional-mestre:** #2138 — Draft; merge bloqueado até fechamento integral do Z80.
 **Dependência:** Z80-07B validada no SHA `5f890dc77e82b02f19471787fa1814f49ad5d4bd`.
 **Fonte primária:** ZiLOG, *Z80 CPU User Manual*, UM008011-0816, Figure 9, pp. 12–13; WAIT rule, p. 7; CPU Response, pp. 19–20.
@@ -27,30 +27,32 @@ O adapter só admite INTACK com autorização opaca vinculada a profile, disposi
 | 2 | T2 | PC mantido; M1 ativo; observar WAIT na borda aplicável |
 | 3 | TW1 automático | Primeiro TW obrigatório; IORQ ativo para acknowledge; observar WAIT |
 | 4 | TW2 automático | Segundo TW obrigatório; manter acknowledge; observar WAIT |
-| 5 | T3 | Grant representa a janela de SAMPLE do vetor; SAMPLE quando o modo exigir; release de M1/IORQ e refresh tail ocorrem próximo/ao final de T3, sem subfase elétrica separada; incrementar R uma vez; PC não incrementa |
+| 5 | T3 | Janela de SAMPLE do vetor quando o modo exigir; M1/IORQ ativos; PC não incrementa; R ainda não atualiza |\n| 6 | T4 | Refresh tail; M1/IORQ liberados, MREQ/RFSH ativos; refresh_address expõe I:R; R incrementa uma vez; ledger termina; PC não incrementa |
 
-A representação V2 contém cinco T-states: T1, T2, TW1, TW2 e T3 (três estados-base + dois TW automáticos). A Figura 9 não autoriza um T4 adicional. O refresh ocorre no trecho final do ciclo especial, representado dentro do T3; os dois TW automáticos não podem ser substituídos por WAIT de fixture nem eliminados quando WAIT externo está inativo.
+A representação V2 contém seis T-states: T1, T2, TW1, TW2, T3 e T4. Os dois TW automáticos são obrigatórios. T3 mantém a janela de SAMPLE; T4 representa o refresh tail, com endereço I:R separado do endereço de identidade do INTACK. A subdivisão T3/T4 é INFERENCE apoiada pela contagem total ZiLOG e trace independente, não afirmação de sub-edge físico.
 
 Sinais esperados na granularidade do grant:
-- M1 e IORQ estão ativos na janela de SAMPLE representada pelo grant T3; o manual indica que ambos retornam próximos de T3, mas a ordem/borda intra-T3 não é exposta pelo modelo atual.
+- M1 e IORQ estão ativos na janela de SAMPLE representada pelo grant T3; são liberados no T4.
 - IORQ ativo durante TW1/TW2 e no início da janela T3.
 - RD e WR inativos durante INTACK.
-- MREQ não é usado como leitura de memória para acknowledge; o manual mostra MREQ/RFSH no refresh próximo ao final de T3. O modelo atual não emite esse pulso sub-T-state: `refresh_address` é metadado e o R arquitetural atualiza na conclusão de T3, sem criar um T-state adicional.
+- MREQ não é usado como leitura comum para acknowledge. No T4, MREQ/RFSH são expostos ativos e `refresh_address` carrega I:R; `address` permanece PC para identidade do transaction descriptor. Não é criada uma transação de leitura de memória Refresh.
 - PC permanece no endereço da próxima instrução; não incrementa durante INTACK.
-- R incrementa uma vez no refresh tail do ciclo (no T3); PC não incrementa.
+- R incrementa uma vez na conclusão do T4; PC não incrementa.
 
 **Limite de evidência e representação:** a figura oficial mostra a janela do vetor em torno de T3 e a transição de PC para refresh, mas não descreve em prosa uma borda sub-T-state universal de SAMPLE nem o commit interno de todo periférico. O boundary V2 `InterruptVectorT3` é `HYPOTHESIS/INFERENCE`, não FACT. A bridge atual concede T-states inteiros: `refresh_address` é exposto como metadado de trace e o incremento arquitetural de R ocorre na conclusão de T3; não é emitida uma transição sub-T-state independente de MREQ/RFSH para o refresh tail. Não alegar que a forma elétrica completa do refresh está modelada. A modelagem física desse trecho permanece `UNKNOWN` até a bridge suportar e validar a granularidade necessária.
 
 ### 2.1 Cross-check of the Gemini research report against the primary manual
 
-The attached report `Pesquisa Técnica — Fechamento Integral do Z80 (SUN Emulator V2).md` attributes a six-state INTACK sequence (T1/T2/TW1/TW2/T3/T4/T4) to UM008011-0816 Figure 12 and claims WAIT is sampled only at TW2. This attribution is not supported by the cited manual:
+The attached report attributes a six-state sequence to Figure 12 and says WAIT is sampled only at TW2. The Figure 12 attribution is wrong, but the six-clock total is corroborated by the CPU response timing:
 
-- **UM008011-0816 Figure 9, p. 13** is the Interrupt Request/Acknowledge Cycle. It labels exactly `Last T State → T1 → T2 → TW* → TW* → T3`; the special cycle has five T-states and two automatic TW states. There is no INTACK T4.
-- **UM008011-0816 Figure 12, p. 14** is the Power-Down Acknowledge cycle, not INTACK. The report's Figure 12 reference is therefore misattributed.
-- **UM008011-0816 Timing / WAIT State, p. 7** says WAIT is sampled on the falling edge of T2 and every subsequent automatic TW; when active, another WAIT state is entered in the following cycle. With the two mandatory INTACK TW states, the modeled observation points are T2, TW1 and TW2.
-- Figure 9 places M1/IORQ release and the refresh-address/MREQ transition near T3, while the data bus is marked `In` near T3. It does not specify a universal sub-T-state SAMPLE/COMMIT edge. The T3 action is therefore anchored to the vector-sample window; release/refresh sub-edges remain `HYPOTHESIS/INFERENCE` or `UNKNOWN` and are not presented as physical pin-level completion.
+- **UM008011-0816 Figure 9, p. 13** is the Interrupt Request/Acknowledge Cycle. It labels `Last T State → T1 → T2 → TW* → TW* → T3`; the final T3 segment does not explicitly subdivide the refresh tail in its label.
+- **UM008011-0816 Figure 12, p. 14** is Power-Down Acknowledge, not INTACK. The report's Figure 12 reference is misattributed.
+- **UM008011-0816 WAIT State, p. 7** samples WAIT on the falling edge of T2 and each subsequent automatic TW. V2 retains observations at T2, TW1 and TW2.
+- **CPU Response, p. 19** says IM1 takes two clocks more than NMI; p. 20 decomposes IM2 as 19 clocks (7 acknowledge/vector + 6 stack + 6 table fetch).
+- **OBSERVATION:** floooh's cycle-stepped Z80 netlist trace shows six acknowledge T-states, one extra internal clock and two 3T stack writes for 13T IM1. Its author warns that the netlist may be Z8400-derived; this is corroboration, not silicon identity.
+- **INFERENCE adopted:** V2 splits the final segment into T3 vector SAMPLE and T4 refresh tail. The physical sub-edge within the printed Figure 9 T3 label remains UNKNOWN.
 
-**Implementation disposition:** retain the five-state sequence and T2/TW1/TW2 WAIT observations. The interpretation that the two mandatory TW states satisfy WAIT requests observed earlier, with an extra external TW only when WAIT remains active at the TW2 sample, is an explicit `HYPOTHESIS/INFERENCE` tested by the bus ledger; it is not promoted to a physical FACT without a discriminating hardware trace.
+**Implementation disposition:** six states T1/T2/TW1/TW2/T3/T4; WAIT observations T2/TW1/TW2. The two automatic TW states remain mandatory; external TW repeats only while WAIT remains asserted at each sample.
 ## 3. WAIT
 
 **FACT — UM008011-0816, seção WAIT State, p. 7:** WAIT é observado na borda de descida de T2 e em cada estado automático TW subsequente.
@@ -104,9 +106,9 @@ A referência V1 usa `Z80_INT_ACK_BASE_TSTATES = 3` e `Z80_INT_ACK_AUTOMATIC_WAI
 
 ## 7. Testes discriminantes obrigatórios
 
-- Sequência base exata de cinco T-states (T1, T2, TW1, TW2, T3), incluindo dois TW automáticos.
+- Sequência base exata de seis T-states (T1, T2, TW1, TW2, T3, T4), incluindo dois TW automáticos e refresh tail.
 - M1 + IORQ ativos na janela; RD/WR inativos; sem leitura comum de memória/I/O.
-- PC não incrementa; refresh address usa I:R no tail de T3; R incrementa exatamente uma vez.
+- PC não incrementa; T3 amostra vetor; T4 expõe refresh_address=I:R e R incrementa exatamente uma vez.
 - WAIT inativo: sem TW externo adicional.
 - WAIT assertado em T2/TW1/TW2 e persistente: retenção/extensão determinística conforme falling-edge; WAIT liberado: conclusão correta.
 - IM1 não exige vector SAMPLE; IM0/IM2 exigem quando autorizados.
@@ -114,18 +116,18 @@ A referência V1 usa `Z80_INT_ACK_BASE_TSTATES = 3` e `Z80_INT_ACK_AUTOMATIC_WAI
 - SMS1: device effect NONE; INT permanece nível externo e não é limpo pelo INTACK.
 - Daisy-chain sem token ou com efeito UNKNOWN: bloqueado antes de avançar tempo/mutar estado.
 - COMMIT device-side (fixture autorizado) exactly-once, separado de SAMPLE; retry/replay não duplica efeito.
-- Snapshot/restore em T1, T2, TW1, TW2 e T3; equivalência com execução contínua e partições diferentes de grants.
-- A saída de trace deve distinguir `refresh_address` (metadado de CPU) da forma de pinos do refresh; não contabilizar um sexto T-state nem emitir uma leitura de memória `Refresh`.
+- Snapshot/restore em T1, T2, TW1, TW2, T3 e T4; equivalência com execução contínua e partições diferentes de grants.
+- A saída de trace deve distinguir `refresh_address` (metadado de CPU) da forma de pinos do refresh; não emitir uma leitura de memória `Refresh`; manter transaction address estável e refresh_address separado.
 - Erro CHRONOS/adapter preserva corte causal sem consumir T-state duas vezes.
 
 ## 8. Continuação de serviço IM1 (07D)
 
-**Estado:** IMPLEMENTED candidate na PR #2138; aguarda CI/R4 no HEAD `8c4a8440e24dee54865fb1d1a6d2d4255df29309`.
+**Estado:** IMPLEMENTED candidate na PR #2138; aguarda SUN V2 CI no HEAD 1cf86084f541ad48748f2234d6ee370ea0aa42c5; R4 51988219389 SUCCESS.
 
-- Ao concluir INTACK T3 em IM1, o core entra diretamente na continuação de serviço RST 38h. Não há fetch de opcode, não há SAMPLE de vetor e o PC permanece como endereço de retorno.
-- A continuação reutiliza o sequenciador de stack-entry já validado: um T5 interno, escrita do byte alto do PC em `SP-1`, depois byte baixo em `SP-2`; cada escrita tem transação/ledger próprios, WAIT em T2, COMMIT em `MemoryWriteWrDeassert` e snapshot/restore retomável.
+- Ao concluir INTACK T4 em IM1, o core entra diretamente na continuação de serviço RST 38h. Não há fetch de opcode, não há SAMPLE de vetor e o PC permanece como endereço de retorno.
+- A continuação reutiliza o sequenciador de stack-entry já validado: um T5 interno após os seis T-states INTACK, escrita do byte alto do PC em `SP-1`, depois byte baixo em `SP-2`; cada escrita tem transação/ledger próprios, WAIT em T2, COMMIT em `MemoryWriteWrDeassert` e snapshot/restore retomável.
 - O PC muda para `0038h` somente após o commit da escrita low. SP usa wrapping de 16 bits. Flags e WZ não recebem mutações inventadas; WZ permanece como estava/UNKNOWN.
-- O estado sintético RST é metadado da continuação de serviço, não um opcode lido do barramento. Snapshot CPU-local sobe para v44; snapshot Mode1 no estado antigo `InterruptAcknowledgeComplete` é rejeitado.
+- O estado sintético RST é metadado da continuação de serviço, não um opcode lido do barramento. Snapshot CPU-local sobe para v45; snapshot Mode1 no estado antigo `InterruptAcknowledgeComplete` é rejeitado.
 - Testes adicionados no core percorrem INTACK, snapshot em cada fase, T5 e ambas as escritas, incluindo wrap de SP `0000h → FFFFh → FFFEh`. Teste de SMS machine executa a mesma sequência através do bus path com stack em system RAM.
 
 ### 8.1 Reconciliação de timing — modelo adotado como INFERENCE, validação pendente
