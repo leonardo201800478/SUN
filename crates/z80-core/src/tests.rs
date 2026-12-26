@@ -14837,3 +14837,72 @@ fn im0_injected_jp_nn_reads_two_operands_with_wait_and_restores() {
         Z80Action::InstructionBoundary { opcode: 0xC3 }
     );
 }
+
+#[test]
+fn im0_injected_index_prefix_continues_through_memory_fetched_indexed_cb() {
+    let initial = Z80Registers {
+        pc: 0x5500,
+        r: 0xFA,
+        sp: 0xD000,
+        ..Z80Registers::default()
+    };
+    let mut arch = Z80ArchitecturalState::synthetic_zeroed();
+    arch.ix = 0x2000;
+    let mut cpu = Z80::new_with_identity(initial, 1, 1);
+    cpu.architectural_state = arch;
+    cpu.architectural_state.interrupt_mode = Z80InterruptMode::Mode0;
+    cpu.architectural_state.int_accept_pending = true;
+
+    let intack_id = complete_im0_acknowledge(&mut cpu, 0xDD);
+    complete_im0_memory_m1(&mut cpu, intack_id + 1, 0xCB);
+    complete_im0_memory_read_cycle(
+        &mut cpu,
+        intack_id + 2,
+        initial.pc.wrapping_add(1),
+        0xFF,
+        0,
+    );
+    complete_im0_memory_read_cycle(
+        &mut cpu,
+        intack_id + 3,
+        initial.pc.wrapping_add(2),
+        0x06,
+        0,
+    );
+
+    for phase in [InternalTStatePhase::T12, InternalTStatePhase::T13] {
+        assert_eq!(
+            cpu.next_action().unwrap(),
+            Z80Action::InternalTState { opcode: 0x06, phase }
+        );
+        cpu.complete_internal_tstate(Z80TStateInput::default())
+            .unwrap();
+        cpu = Z80::restore(cpu.snapshot()).unwrap();
+    }
+
+    complete_im0_memory_read_cycle(&mut cpu, intack_id + 4, 0x1FFF, 0x81, 0);
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::MemoryRead(MemoryReadPins {
+            transaction_id: intack_id + 4,
+            address: 0x1FFF,
+            phase: MemoryReadPhase::T4,
+            data_sample: false,
+            wait_sample: false,
+        })
+    );
+    cpu.complete_memory_read_tstate(Z80TStateInput::default())
+        .unwrap();
+    cpu = Z80::restore(cpu.snapshot()).unwrap();
+
+    complete_stack_write(&mut cpu, intack_id + 5, 0x1FFF, 0x03);
+
+    assert_eq!(cpu.registers().pc, initial.pc.wrapping_add(3));
+    assert_eq!(cpu.registers().r, 0xFC);
+    assert_eq!(cpu.architectural_state().ix, 0x2000);
+    assert_eq!(cpu.architectural_state().wz, Some(0x1FFF));
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InstructionBoundary { opcode: 0x06 }
+    );
+}
