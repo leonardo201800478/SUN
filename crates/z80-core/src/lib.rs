@@ -739,7 +739,7 @@ pub enum M1Phase {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InterruptAcknowledgePhase {
-    T1, T2, Tw1, Tw2, TwExternal, T3,
+    T1, T2, Tw1, Tw2, TwExternal, T3, T4,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -2259,6 +2259,8 @@ pub struct InterruptAcknowledgeSnapshot {
     pub refresh_after_m1: u8,
     pub phase: InterruptAcknowledgePhase,
     pub interrupt_mode: Z80InterruptMode,
+    /// Raw device byte latched at the vector sample boundary; never normalized by the core.
+    pub vector: Option<u8>,
     pub wait_sample_count: u32,
     pub wait_source: Option<WaitSource>,
     pub last_wait_asserted: bool,
@@ -3161,6 +3163,7 @@ struct InterruptAcknowledgeState {
     refresh_after_m1: u8,
     phase: InterruptAcknowledgePhase,
     interrupt_mode: Z80InterruptMode,
+    vector: Option<u8>,
     wait_sample_count: u32,
     wait_source: Option<WaitSource>,
     last_wait_asserted: bool,
@@ -3435,6 +3438,7 @@ impl Z80 {
                 refresh_after_m1,
                 phase: InterruptAcknowledgePhase::T1,
                 interrupt_mode: self.architectural_state.interrupt_mode,
+                vector: None,
                 wait_sample_count: 0,
                 wait_source: None,
                 last_wait_asserted: false,
@@ -3601,8 +3605,8 @@ impl Z80 {
     /// CPU-local internal T-states; memory INC/DEC uses its separate RMW path.
     /// Implemented instructions remain an explicit subset; unsupported opcodes fault.
     /// Complete one T-state of the maskable interrupt acknowledge M1.
-    /// Sequence: T1, T2, two mandatory automatic TW states, T3. Refresh/R
-    /// increment are committed at T3 completion; no sixth T-state is invented.
+    /// Sequence: T1, T2, two mandatory automatic TW states, T3 vector sample,
+    /// then T4 refresh tail. The T4 tail completes the six-T-state M1 cycle.
     pub fn complete_interrupt_acknowledge_tstate(
         &mut self,
         input: Z80TStateInput,
@@ -3682,19 +3686,13 @@ impl Z80 {
                 };
             }
             InterruptAcknowledgePhase::T3 => {
-                if input.wait_observation.is_some()
-                    || input.opcode_sample.is_some()
-                    || input.memory_sample.is_some()
-                    || input.memory_commit.is_some()
-                    || input.io_sample.is_some()
-                    || input.io_commit.is_some()
-                {
+                if input != Z80TStateInput::default() {
                     return Err(Z80Error::UnexpectedInput);
                 }
                 if state.wait_sample_count < 3 || state.last_wait_asserted {
                     return Err(Z80Error::MissingWaitObservation);
                 }
-                let vector = match state.interrupt_mode {
+                state.vector = match state.interrupt_mode {
                     Z80InterruptMode::Mode1 => {
                         if vector_sample.is_some() {
                             return Err(Z80Error::UnexpectedInput);
@@ -3714,6 +3712,21 @@ impl Z80 {
                         Some(sample.value() as u8)
                     }
                 };
+                state.phase = InterruptAcknowledgePhase::T4;
+            }
+            InterruptAcknowledgePhase::T4 => {
+                if input != Z80TStateInput::default() || vector_sample.is_some() {
+                    return Err(Z80Error::UnexpectedInput);
+                }
+                let vector_valid = match (state.interrupt_mode, state.vector) {
+                    (Z80InterruptMode::Mode1, None) => true,
+                    (Z80InterruptMode::Mode0 | Z80InterruptMode::Mode2, Some(_)) => true,
+                    _ => false,
+                };
+                if !vector_valid || state.wait_sample_count < 3 || state.last_wait_asserted {
+                    return Err(Z80Error::InvalidInterruptVectorSample);
+                }
+                self.registers.r = state.refresh_after_m1;
                 if state.interrupt_mode == Z80InterruptMode::Mode1 {
                     // IM1 is the fixed RST 38h service path. Reuse the already
                     // validated RST stack sequencer, but keep the synthetic
@@ -3723,7 +3736,6 @@ impl Z80 {
                         .transaction_id
                         .checked_add(2)
                         .ok_or(Z80Error::RequestIdExhausted)?;
-                    self.registers.r = state.refresh_after_m1;
                     self.next_transaction_id = next_transaction_id;
                     self.execution = Execution::RstPreWrite(RstPreWriteState {
                         transaction_id: state.transaction_id,
@@ -3737,11 +3749,10 @@ impl Z80 {
                         refresh_after_m1: state.refresh_after_m1,
                     });
                 } else {
-                    self.registers.r = state.refresh_after_m1;
                     self.execution = Execution::InterruptAcknowledgeComplete {
                         transaction_id: state.transaction_id,
                         interrupt_mode: state.interrupt_mode,
-                        vector,
+                        vector: state.vector,
                     };
                 }
                 return Ok(());
@@ -9783,6 +9794,7 @@ impl Z80 {
                     refresh_after_m1: state.refresh_after_m1,
                     phase: state.phase,
                     interrupt_mode: state.interrupt_mode,
+                    vector: state.vector,
                     wait_sample_count: state.wait_sample_count,
                     wait_source: state.wait_source,
                     last_wait_asserted: state.last_wait_asserted,
@@ -9915,6 +9927,7 @@ impl Z80 {
                     refresh_after_m1: state.refresh_after_m1,
                     phase: state.phase,
                     interrupt_mode: state.interrupt_mode,
+                    vector: state.vector,
                     wait_sample_count: state.wait_sample_count,
                     wait_source: state.wait_source,
                     last_wait_asserted: state.last_wait_asserted,
@@ -9952,7 +9965,13 @@ impl Z80 {
                 let expected_r =
                     (snapshot.registers.r & 0x80) | (snapshot.registers.r.wrapping_add(1) & 0x7F);
                 let expected_refresh = u16::from_be_bytes([snapshot.registers.i, expected_r]);
-                let phase_valid = match state.phase {
+                let vector_valid = match (state.interrupt_mode, state.phase, state.vector) {
+        (Z80InterruptMode::Mode1, _, None) => true,
+        (Z80InterruptMode::Mode0 | Z80InterruptMode::Mode2, InterruptAcknowledgePhase::T4, Some(_)) => true,
+        (Z80InterruptMode::Mode0 | Z80InterruptMode::Mode2, _, None) => true,
+        _ => false,
+    };
+    let phase_valid = match state.phase {
                     M1Phase::T1 | M1Phase::T2 | M1Phase::Wait | M1Phase::T3 => {
                         state.opcode.is_none()
                     }
@@ -12926,33 +12945,49 @@ fn io_write_pins(write: IoWriteState) -> IoWritePins {
 fn interrupt_acknowledge_pins(
     state: InterruptAcknowledgeState,
 ) -> InterruptAcknowledgePins {
-    let (iorq_n, wait_sample, vector_sample) = match state.phase {
-        InterruptAcknowledgePhase::T1 => (true, false, false),
-        InterruptAcknowledgePhase::T2 => (true, true, false),
-        InterruptAcknowledgePhase::Tw1
-        | InterruptAcknowledgePhase::Tw2
-        | InterruptAcknowledgePhase::TwExternal => (false, true, false),
-        InterruptAcknowledgePhase::T3 => (
-            false,
-            false,
-            !matches!(state.interrupt_mode, Z80InterruptMode::Mode1),
-        ),
-    };
+    let (address, m1_n, iorq_n, mreq_n, rfsh_n, wait_sample, vector_sample) =
+        match state.phase {
+            InterruptAcknowledgePhase::T1 => {
+                (state.address, false, true, true, true, false, false)
+            }
+            InterruptAcknowledgePhase::T2 => {
+                (state.address, false, true, true, true, true, false)
+            }
+            InterruptAcknowledgePhase::Tw1
+            | InterruptAcknowledgePhase::Tw2
+            | InterruptAcknowledgePhase::TwExternal => {
+                (state.address, false, false, true, true, true, false)
+            }
+            InterruptAcknowledgePhase::T3 => (
+                state.address,
+                false,
+                false,
+                true,
+                true,
+                false,
+                !matches!(state.interrupt_mode, Z80InterruptMode::Mode1),
+            ),
+            // The final T4 is the M1 refresh tail, matching the ordinary
+            // four-T M1 cycle after the two automatic INTACK wait states.
+            InterruptAcknowledgePhase::T4 => {
+                (state.refresh_address, true, true, false, false, false, false)
+            }
+        };
     InterruptAcknowledgePins {
         transaction_id: state.transaction_id,
         phase: state.phase,
-        address: state.address,
+        address,
         refresh_address: state.refresh_address,
         interrupt_mode: state.interrupt_mode,
-        m1_n: false,
+        m1_n,
         iorq_n,
-        mreq_n: true,
+        mreq_n,
         rd_n: true,
         wr_n: true,
-        rfsh_n: true,
+        rfsh_n,
         wait_sample,
         vector_sample,
-        refresh_on_completion: state.phase == InterruptAcknowledgePhase::T3,
+        refresh_on_completion: state.phase == InterruptAcknowledgePhase::T4,
     }
 }
 
@@ -12981,7 +13016,7 @@ fn interrupt_acknowledge_snapshot_valid(
                 && state.wait_source.is_some()
                 && state.last_wait_asserted
         }
-        InterruptAcknowledgePhase::T3 => {
+        InterruptAcknowledgePhase::T3 | InterruptAcknowledgePhase::T4 => {
             state.wait_sample_count >= 3
                 && state.wait_source.is_some()
                 && !state.last_wait_asserted
@@ -12997,6 +13032,7 @@ fn interrupt_acknowledge_snapshot_valid(
         && !architectural_state.iff2
         && !architectural_state.halted
         && !architectural_state.int_accept_pending
+        && vector_valid
         && phase_valid
 }
 
