@@ -13351,7 +13351,6 @@ fn dd_fd_indexed_half_register_ld_e4d_waits_and_last_prefix_wins() {
     assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
 }
 
-
 #[test]
 fn dd_fd_indexed_half_register_alu_e4e_covers_all_32_encodings() {
     let initial_registers = Z80Registers {
@@ -13367,35 +13366,30 @@ fn dd_fd_indexed_half_register_alu_e4e_covers_all_32_encodings() {
 
     for prefix in [0xDD_u8, 0xFD] {
         for opcode in [
-            0x84_u8, 0x85, 0x8C, 0x8D, 0x94, 0x95, 0x9C, 0x9D, 0xA4, 0xA5, 0xAC, 0xAD, 0xB4,
-            0xB5, 0xBC, 0xBD,
+            0x84_u8, 0x85, 0x8C, 0x8D, 0x94, 0x95, 0x9C, 0x9D, 0xA4, 0xA5, 0xAC, 0xAD, 0xB4, 0xB5,
+            0xBC, 0xBD,
         ] {
             let mut arch = Z80ArchitecturalState::synthetic_zeroed();
             arch.ix = initial_ix;
             arch.iy = initial_iy;
             arch.f = initial_flags;
             let mut cpu = Z80::new_with_architectural_state(initial_registers, arch);
-            let (_, elapsed) = complete_index_prefix_chain_with_waits(
-                &mut cpu,
-                &[prefix],
-                opcode,
-                &[0, 0],
-                true,
-            );
+            let (_, elapsed) =
+                complete_index_prefix_chain_with_waits(&mut cpu, &[prefix], opcode, &[0, 0], true);
 
-            let selected = if prefix == 0xDD { initial_ix } else { initial_iy };
+            let selected = if prefix == 0xDD {
+                initial_ix
+            } else {
+                initial_iy
+            };
             let operand = if opcode & 0x07 == 4 {
                 (selected >> 8) as u8
             } else {
                 selected as u8
             };
             let (operation, _) = super::alu8_register_operation(opcode).unwrap();
-            let expected = super::apply_accumulator(
-                operation,
-                initial_registers.a,
-                initial_flags,
-                operand,
-            );
+            let expected =
+                super::apply_accumulator(operation, initial_registers.a, initial_flags, operand);
 
             assert_eq!(elapsed, 8, "prefix {prefix:02X}, opcode {opcode:02X}");
             assert_eq!(
