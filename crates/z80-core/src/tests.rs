@@ -14124,7 +14124,10 @@ fn accepted_sms1_im1_intack_runs_five_states_and_snapshots_each_phase() {
         .unwrap();
 
     assert_eq!(cpu.registers().pc, pc_after_instruction);
-    assert_eq!(cpu.registers().r, r_after_instruction.wrapping_add(1));
+    assert_eq!(
+        cpu.registers().r,
+        (r_after_instruction & 0x80) | (r_after_instruction.wrapping_add(1) & 0x7F)
+    );
     assert_eq!(
         cpu.next_action().unwrap(),
         Z80Action::InterruptAcknowledgeComplete {
@@ -14141,7 +14144,7 @@ fn accepted_sms1_im1_intack_runs_five_states_and_snapshots_each_phase() {
 }
 
 #[test]
-fn intack_mode1_rejects_vector_sample_and_wait_phase_rejects_wrong_boundary() {
+fn intack_mode1_exposes_t2_wait_sample_without_requesting_a_vector() {
     let mut cpu = Z80::new_with_identity(Z80Registers::default(), 1, 1);
     cpu.architectural_state_mut().interrupt_mode = Z80InterruptMode::Mode1;
     cpu.architectural_state_mut().iff1 = true;
