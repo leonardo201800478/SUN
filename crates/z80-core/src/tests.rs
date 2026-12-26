@@ -229,7 +229,7 @@ fn interrupt_vector_sample(transaction_id: u64, vector: u8) -> sun_bus_core::Bus
     let key = io_key(transaction_id);
     let descriptor = TransactionDescriptor::new(
         key,
-        sun_bus_core::BusOperation::InterruptAcknowledge,
+        sun_bus_core::BusOperation::MemoryRead,
         0,
         None,
         &[sun_bus_core::SamplePlan {
