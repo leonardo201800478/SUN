@@ -196,3 +196,7 @@ The bridge, not this adapter, blocks an OUT T1 before virtual-time advancement w
 
 
 Para I/O writes, a fronteira operation-local de conclusão no software não substitui a especificação elétrica do dispositivo. Enquanto a edge física de aceitação do periférico não for FACT/OBSERVATION aceita e vinculada a perfil/dispositivo/operação, ela permanece UNKNOWN; a autorização não habilita o dispositivo por si só.
+
+## Addendum — DD/FD E4B indexed ALU (26/12/2026)
+
+E4B não introduz um tipo novo de ciclo físico ou regra de commit no adapter. O fetch do prefixo/opcode, a leitura do displacement e a leitura do operando em `IX/IY+d` continuam usando transações de memória ordinárias e independentes. A CPU mantém a finalidade `IndexedAlu` e o acumulador capturado no snapshot local enquanto a leitura efetiva está pendente; WAIT/sample e identidade da transação continuam sob o ledger/adaptador. O resultado A/F só é aplicado quando a amostra da leitura efetiva é aceita. Não há escrita de memória nem efeito de dispositivo nesta família.

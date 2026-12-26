@@ -78,7 +78,10 @@ fn opcode_matrix_covers_all_seven_spaces_with_traceable_rows() {
             line_number + 1
         );
         assert!(
-            matches!(columns[15], "PASS" | "FAIL" | "not-in-base-fixture"),
+            matches!(
+                columns[15],
+                "PASS" | "FAIL" | "PENDING" | "not-in-base-fixture"
+            ),
             "invalid workload status at row {}",
             line_number + 1
         );
@@ -115,8 +118,8 @@ fn opcode_matrix_covers_all_seven_spaces_with_traceable_rows() {
 
     assert_eq!(implemented.get("CB"), Some(&256));
     assert_eq!(implemented.get("ED"), Some(&78));
-    assert_eq!(implemented.get("DD"), Some(&196));
-    assert_eq!(implemented.get("FD"), Some(&196));
+    assert_eq!(implemented.get("DD"), Some(&204));
+    assert_eq!(implemented.get("FD"), Some(&204));
     assert_eq!(implemented.get("DDCB").copied().unwrap_or(0), 0);
     assert_eq!(implemented.get("FDCB").copied().unwrap_or(0), 0);
 
@@ -316,15 +319,40 @@ fn opcode_matrix_records_documented_and_observed_edge_cases() {
     assert_eq!(indexed_half[6], "19");
     assert_eq!(indexed_half[7], "5");
     assert_eq!(indexed_half[11], "implemented");
-    assert_eq!(indexed_half[14], "dd_fd_indexed_memory_e4a_covers_all_30_encodings_waits_wrap_and_replay");
+    assert_eq!(
+        indexed_half[14],
+        "dd_fd_indexed_memory_e4a_covers_all_30_encodings_waits_wrap_and_replay"
+    );
 
     for space in ["DD", "FD"] {
-        for opcode in ["0x36", "0x46", "0x4E", "0x56", "0x5E", "0x66", "0x6E", "0x70", "0x71", "0x72", "0x73", "0x74", "0x75", "0x77", "0x7E"] {
+        for opcode in [
+            "0x36", "0x46", "0x4E", "0x56", "0x5E", "0x66", "0x6E", "0x70", "0x71", "0x72", "0x73",
+            "0x74", "0x75", "0x77", "0x7E",
+        ] {
             let row = matrix_row(space, opcode);
             assert_eq!(row[6], "19", "{space} {opcode}");
             assert_eq!(row[7], "5", "{space} {opcode}");
             assert_eq!(row[11], "implemented", "{space} {opcode}");
-            assert_eq!(row[14], "dd_fd_indexed_memory_e4a_covers_all_30_encodings_waits_wrap_and_replay", "{space} {opcode}");
+            assert_eq!(
+                row[14], "dd_fd_indexed_memory_e4a_covers_all_30_encodings_waits_wrap_and_replay",
+                "{space} {opcode}"
+            );
+        }
+    }
+
+    for space in ["DD", "FD"] {
+        for opcode in [
+            "0x86", "0x8E", "0x96", "0x9E", "0xA6", "0xAE", "0xB6", "0xBE",
+        ] {
+            let row = matrix_row(space, opcode);
+            assert_eq!(row[6], "19", "{space} {opcode}");
+            assert_eq!(row[7], "5", "{space} {opcode}");
+            assert_eq!(row[11], "implemented", "{space} {opcode}");
+            assert_eq!(
+                row[14], "dd_fd_indexed_alu_e4b_covers_all_16_encodings_waits_wrap_and_replay",
+                "{space} {opcode}"
+            );
+            assert_eq!(row[15], "PASS", "{space} {opcode}");
         }
     }
 
@@ -416,14 +444,45 @@ fn repeated_prefix_matrix_records_precedence_and_exceptions() {
         let sequence_parts: Vec<_> = columns[0].split_whitespace().collect();
         let is_e4a_sequence = sequence_parts.len() == 3
             && matches!(sequence_parts[0], "DD" | "FD")
-            && matches!(sequence_parts[1], "36" | "46" | "4E" | "56" | "5E" | "66" | "6E" | "70" | "71" | "72" | "73" | "74" | "75" | "77" | "7E")
+            && matches!(
+                sequence_parts[1],
+                "36" | "46"
+                    | "4E"
+                    | "56"
+                    | "5E"
+                    | "66"
+                    | "6E"
+                    | "70"
+                    | "71"
+                    | "72"
+                    | "73"
+                    | "74"
+                    | "75"
+                    | "77"
+                    | "7E"
+            )
             && sequence_parts[2] == "d";
+        let is_e4b_sequence = sequence_parts.len() == 3
+            && matches!(sequence_parts[0], "DD" | "FD")
+            && matches!(
+                sequence_parts[1],
+                "86" | "8E" | "96" | "9E" | "A6" | "AE" | "B6" | "BE"
+            )
+            && sequence_parts[2] == "d";
+        let is_e4b_repeated_sequence = sequence_parts.len() == 4
+            && matches!(sequence_parts[0], "DD" | "FD")
+            && matches!(sequence_parts[1], "DD" | "FD")
+            && matches!(
+                sequence_parts[2],
+                "86" | "8E" | "96" | "9E" | "A6" | "AE" | "B6" | "BE"
+            )
+            && sequence_parts[3] == "d";
         let expected_status = match columns[0] {
             "DD DD 21 nn nn" | "DD FD 21 nn nn" | "FD DD 21 nn nn" | "FD FD 21 nn nn"
             | "DD ED 44" | "FD ED 4D" | "DD EB" | "FD EB" | "DD 76" | "FD 76" | "DD DD 00"
             | "FD DD 00" | "DD 22" | "FD 22" | "DD 2A" | "FD 2A" | "DD E1" | "FD E1" | "DD E3"
             | "FD E3" | "DD E5" | "FD E5" => "implemented",
-            _ if is_e4a_sequence => "implemented",
+            _ if is_e4a_sequence || is_e4b_sequence || is_e4b_repeated_sequence => "implemented",
             _ => "missing",
         };
         assert_eq!(
@@ -460,6 +519,12 @@ fn repeated_prefix_matrix_records_precedence_and_exceptions() {
         "DD 74 d",
         "FD 6E d",
         "FD 75 d",
+        "DD 86 d",
+        "FD BE d",
+        "DD DD 86 d",
+        "FD FD BE d",
+        "DD FD 8E d",
+        "FD DD 9E d",
     ] {
         assert!(
             sequences.contains(required),

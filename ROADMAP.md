@@ -1,12 +1,10 @@
-> **Checkpoint de produção — 25/12/2026:** main = 5153149f7f21bcae9b2eb6d837ce416cf1602166. PR #2126 MERGED; E3A2 integrado. Snapshot CPU-local v36.
+> **Checkpoint de produção — 26/12/2026:** main = `359fae3a3bc2b27450939dba970ef3dc47b40d66`. PR #2127 E4A MERGED; snapshot CPU-local v37.
 >
-> **Cobertura Z80 em main:** BASE 252; CB 256; ED 78; DD/FD 181 implementados + 3 prefixos parciais + 72 faltantes; DDCB/FDCB 0. E4A no branch candidato eleva DD/FD a 196 implementados + 3 prefixos parciais + 57 faltantes por espaço (167 fallbacks BASE + 29 operações IX/IY). Inventário não significa fechamento semântico.
+> **Cobertura Z80 DD/FD:** main 196 implementados + 3 prefixos parciais + 57 faltantes por espaço (167 fallbacks BASE + 29 operações IX/IY). Candidato E4B validado: 204 implementados + 3 parciais + 49 faltantes por espaço; 16 encodings ALU, snapshot v38.
 >
-> **Port em lotes coesos da V1:** E4A implementado no branch, aguardando workflow; 30 encodings DD/FD, 19T nominais, WAIT, signed displacement, wrap, H/L e snapshot/restore. Próximas fatias: E4B, E4C, DDCB/FDCB, interrupções e fechamento E7. V1 permanece oráculo comportamental, nunca arquitetura importada.
+> **E4B:** implementação e documentação no branch `feat/z80-indexed-alu-e4b-20261226`; VALIDATED=PASS no HEAD `1b27d80067479dfd63b8a85d287e0cdc29b16bf6`; MERGED=PENDING. Timing 19T (4,4,3,5,3), WAIT, signed displacement, wrap, carry-in ADC/SBC, CP sem escrita em A, snapshot/replay. E4A pós-merge teve FAIL apenas em rustfmt; release build e outros jobs aplicáveis passaram. A correção de formato está nesta PR.
 >
-> **Etapa seguinte ao Z80:** port do YM2413/OPLL para Rust V2 sob CHRONOS, após a fatia vertical SMS com PSG estar funcional. O host de áudio apenas consome PCM; nunca avança o chip.
->
-> **Limites globais:** CHRONOS é autoridade temporal única; execução serial; GUI não emula nem controla ciclos. G0 PASS; G1 DEFERRED; G2 PARTIAL/OPEN; G3 IN PROGRESS; G4–G7 NOT RUN. Mapper, production I/O, IRQ integrada, raster clock autônomo, PCM/FM integrado, boot completo e gameplay continuam não validados. Preservar `BlockUnresolved` e UNKNOWNs; ROM/BIOS nunca versionadas.
+> **Próximas fatias:** integrar E4B; depois E4C (INC/DEC indexado), DDCB/FDCB, interrupções e fechamento E7. V1 permanece oráculo comportamental, nunca arquitetura importada.
 >
 > ---
 >
@@ -119,7 +117,7 @@ Estado detalhado e SHAs: [OPERATIONAL_STATE_20261221.md](OPERATIONAL_STATE_20261
 >
 > **Z80 — estado de código confirmado no HEAD atual:** `DJNZ e` (opcode `0x10`) já está implementado pela PR #1860 e integrado ao stepper SMS/CHRONOS pela PR #1862. Semântica documentada: decremento wrapping de B em ambos os caminhos, flags preservadas, 8T não tomado e 13T tomado; M1=5T, M2=3T e M3=5T quando tomado. B e PC sequencial são commitados no boundary modelado M2 T1; essa escolha é OBSERVATION/model convention, não edge física universal. WAIT, snapshot/restore, wraparound e testes de integração estão cobertos. PR #1860 CI #50442753726 + R4 #50442753186 PASS; PR #1862 CI #50443761630 e pós-merge #50443937277 PASS. PR #1861 reconciliou a documentação, com CI #50443181560 e pós-merge #50443301280 PASS. Jobs SKIPPED não são PASS.
 >
-> **Cobertura Z80 atual:** além de `DJNZ`, `JR e`, `JR cc`, `CALL nn`, `RET` e `PUSH/POP BC/DE/HL/AF` estão integrados conforme suas slices. `Z80_SNAPSHOT_VERSION = 14` no candidato Z80-ARCH-001; WZ/MEMPTR, Q e previous-Q são carriers opcionais, `None = UNKNOWN`, sem atualização por instruções. Isso não significa CPU completa nem gameplay compatibility. Não reimplementar DJNZ. Não retomar PR #1871/#1864 (ADC/SBC HL,ss) sem autorização expressa. Não selecionar outra família/instrução sem workload e contrato documentados. G1 continua DEFERRED, G2 PARTIAL/OPEN, G3 não fechado; G4–G7 NOT RUN.
+> **Cobertura Z80 atual:** main contém E3A2 e E4A; DD/FD estão em 196 encodings implementados por espaço. PR #2128 executa E4B (16 encodings ALU indexada) com snapshot candidato v38 e aguarda workflow. E4C (INC/DEC indexado) segue como próximo lote. A matriz por opcode e a rastreabilidade V1→V2 definem o escopo restante; UNKNOWNs e contratos opcionais WZ/Q permanecem preservados.
 >
 > **Continuidade imediata:** revisar o próximo incremento a partir de workload/contrato existente e das pendências reais da fatia vertical SMS. Não habilitar I/O, decoder, clocks VDP/PSG, mapper ou gameplay por inferência; CHRONOS permanece autoridade temporal, execução serial, UNKNOWNs e `BlockUnresolved` preservados. SG-1000 somente após SMS estabilizado. Nunca versionar ROM/BIOS.
 >

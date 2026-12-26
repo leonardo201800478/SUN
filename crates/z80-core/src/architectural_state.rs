@@ -6,6 +6,7 @@
 //! The deterministic defaults are synthetic fixture values, not a claim about
 //! physical Z80 or SMS power-on/reset contents.
 
+/// Version 38 adds resumable DD/FD indexed-memory ALU reads and accumulator capture.
 /// Version 37 adds resumable DD/FD indexed displacement loads and stores.
 /// Version 36 adds resumable DD/FD absolute, stack, and EX (SP),IX/IY operations.
 /// Version 35 adds resumable LD IX/IY,nn immediate operand reads.
@@ -29,8 +30,8 @@
 /// Version 17 added prefix-aware resumable RETN stack-read snapshots.
 /// Version 16 added resumable LD SP,HL internal-T-state snapshots.
 /// Version 15 added prefix provenance to completed ED/CB boundaries.
-/// Versions 1 through 36 are rejected; no migration is defined.
-pub const Z80_SNAPSHOT_VERSION: u16 = 37;
+/// Versions 1 through 37 are rejected; no migration is defined.
+pub const Z80_SNAPSHOT_VERSION: u16 = 38;
 
 /// The three documented Z80 interrupt modes.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
