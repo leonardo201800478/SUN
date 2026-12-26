@@ -499,3 +499,12 @@ The next candidate adds discriminating IM0 continuation tests:
 An intermediate candidate `12cb35311f75ff3ef71283cf8b06c35ae6bdc547` failed only the patch-hygiene step because the appended test file had an extra blank line at EOF; Rust tests did not run on that SHA. The EOF whitespace was removed in `c849d13...`. Exact-HEAD CI for `c849d13...` is now the validation authority; do not transfer results from earlier SHAs.
 
 **Status:** IMPLEMENTED candidate / VALIDATED PENDING / MERGED NO. Remaining before 07E closure: RST and multi-byte control-flow instruction behavior from injected opcode, WAIT and snapshot/restore across every suspended continuation, prefix edge cases (including ED/CB/index combinations), and fail-closed integration outside explicitly authorized device profiles. SMS1 remains IM1-only; generic core IM0 coverage does not widen SMS1 authorization.
+
+### 07E exact-HEAD checkpoint — 26/12/2026
+
+Functional candidate now under validation: `e5b32e16e3446683ce72d3c0212f5cea1cb53c86` on PR #2138.
+
+The previous candidate `df02f26924921315de9733be1026801e8df96962` compiled the expanded prefix tests, and five of the six IM0 tests passed, including injected CB, ED, DD/FD and repeated index-prefix cases. The remaining immediate-operand test exposed an owner/generation mismatch in its test fixture: the continuation memory read belongs to the same bus owner/generation as the originating INTACK transaction. The test now uses the corresponding transaction key for WAIT and data samples, and restores the snapshot between T-states.
+
+This is a test-fixture correction, not evidence of a production decoder defect. The latest candidate's exact-HEAD CI has not completed; 07E remains **IMPLEMENTED candidate / VALIDATED PENDING / MERGED NO**. Release build remains skipped in the applicable CI path and is not counted as PASS.
+
