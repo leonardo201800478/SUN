@@ -3166,3 +3166,80 @@ mod tests {
         }
     }
 }
+
+
+#[cfg(test)]
+mod reset_tests {
+    use super::*;
+
+    fn bridge() -> Z80ChronosBridge {
+        let clock = ClockDomain::new(
+            sun_chronos_time::ClockRatio::new(1, 1).unwrap(),
+            MachineTime::ZERO,
+        );
+        let cpu = Z80::new_with_identity(
+            sun_z80_core::Z80Registers::default(),
+            7,
+            4,
+        );
+        Z80ChronosBridge::new(clock, cpu, Z80BusAdapter::new(7, 4))
+    }
+
+    #[test]
+    fn reset_fences_pending_grant_and_transaction_without_rewinding_chronos() {
+        let mut bridge = bridge();
+        bridge.begin_instruction().unwrap();
+        let GrantDecision::Granted(grant) = bridge
+            .grant_next_tstate(AdvanceConstraints::unconstrained())
+            .unwrap()
+        else {
+            panic!("expected first M1 T-state grant");
+        };
+        let reset_at = bridge.current_time();
+        let old_key = grant.transaction_key();
+
+        let receipt = bridge
+            .reset_cpu(Z80ResetPolicy::unknown_extension_state())
+            .unwrap();
+
+        assert_eq!(receipt.old_generation, 4);
+        assert_eq!(receipt.new_generation, 5);
+        assert_eq!(receipt.reset_at, reset_at);
+        assert_eq!(receipt.cancelled_grant_id, Some(grant.id()));
+        assert_eq!(receipt.cancelled_transaction_key, old_key);
+        assert_eq!(receipt.reset_hold_tstates, 3);
+        assert_eq!(bridge.current_time(), reset_at);
+
+        let snapshot = bridge.snapshot();
+        assert_eq!(snapshot.cpu().generation, 5);
+        assert_eq!(snapshot.adapter().generation, 5);
+        assert!(!snapshot.has_pending_grant());
+        assert_eq!(
+            snapshot.cpu().execution,
+            Z80ExecutionSnapshot::ResetHold {
+                remaining_tstates: 3,
+            }
+        );
+    }
+
+    #[test]
+    fn reset_fails_closed_at_pending_device_endpoint_without_mutation() {
+        let mut bridge = bridge();
+        bridge.begin_instruction().unwrap();
+        let action = bridge.cpu.next_action().unwrap();
+        bridge.pending_endpoint = Some(PendingEndpoint {
+            at: bridge.current_time(),
+            action,
+            io_write_commit_plan: None,
+            io_read_authorization: None,
+            interrupt_ack_authorization: None,
+        });
+        let before = bridge.snapshot();
+
+        assert_eq!(
+            bridge.reset_cpu(Z80ResetPolicy::unknown_extension_state()),
+            Err(BridgeError::ResetBlockedPendingEndpoint)
+        );
+        assert_eq!(bridge.snapshot(), before);
+    }
+}
