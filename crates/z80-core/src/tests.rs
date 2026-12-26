@@ -13844,10 +13844,10 @@ fn nmi_edge_has_priority_over_int_at_the_same_instruction_boundary() {
             ..
         })
     ));
-    assert_eq!(cpu.next_action().unwrap(), Z80Action::M1(match cpu.next_action().unwrap() {
-        Z80Action::M1(pins) => pins,
-        _ => unreachable!(),
-    }));
+    assert!(matches!(
+        cpu.next_action(),
+        Ok(Z80Action::M1(pins)) if pins.address == 0 && pins.phase == M1Phase::T1
+    ));
     assert!(!cpu.architectural_state().iff1);
     assert!(cpu.architectural_state().interrupt_lines.int_level);
     assert!(!cpu.architectural_state().interrupt_lines.nmi_edge_pending);
