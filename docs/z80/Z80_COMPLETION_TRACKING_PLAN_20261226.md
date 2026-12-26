@@ -13,7 +13,7 @@
 
 Este documento é o índice operacional único para concluir o Z80 do SUN V2. Ele transforma os achados da auditoria integral #2135 e a pesquisa técnica complementar recebida do Gemini em etapas executáveis, critérios de aceite, evidências exigidas e estados rastreáveis.
 
-**Esta PR é uma PR-mestre de acompanhamento, não uma PR funcional.** Ela não implementa alterações de produção e não substitui as PRs funcionais sequenciais. Deve permanecer aberta durante toda a execução do plano. Só poderá ser encerrada quando:
+**Esta PR é a PR-mestre documental de acompanhamento.** A implementação funcional inteira (07B–13) está concentrada na única PR funcional #2138, na mesma branch, por commits incrementais. Ambas permanecem abertas/Draft até todos os critérios do plano estarem cumpridos. Só poderá ser encerrada quando:
 
 1. todas as etapas obrigatórias estiverem marcadas como MERGED;
 2. todos os critérios de aceite e testes discriminantes estiverem satisfeitos;
@@ -34,7 +34,7 @@ Não fechar esta PR apenas porque o plano foi aprovado, porque todos os códigos
 - Distinguir sempre `SAMPLE`, `COMMIT`, WAIT externo e TW automático interno.
 - Preservar `BlockUnresolved` e UNKNOWNs fora de operações/perfis explicitamente admitidos. Não fabricar fronteiras temporais, vetores ou efeitos de dispositivo.
 - Classificar evidências como FACT, OBSERVATION, HYPOTHESIS/INFERENCE ou UNKNOWN. Emulador de referência não é prova isolada.
-- Uma única PR funcional de produção aberta por vez. Cada lote deve incluir código, testes discriminantes e atualização documental na mesma PR. Esta PR-mestre é apenas documental/de acompanhamento e não deve ser usada para empilhar implementações.
+- Uma única PR funcional-mestre de produção: #2138. Todas as etapas 07B–13 são commits incrementais nessa mesma branch/PR; cada etapa inclui código, testes discriminantes e atualização documental. Não abrir PR funcional paralela nem fazer merge intermediário. Esta PR #2137 é o índice documental e também permanece aberta.
 - Nunca commitar diretamente em `main`. Criar branch, validar o SHA exato, integrar por squash quando os gates aplicáveis estiverem PASS.
 - Durante a conclusão do Z80, manter adiados os gates locais finais deliberadamente reservados até todos os lotes estarem integrados; CI automatizado de cada PR funcional continua obrigatório.
 - PR #2134 (YM2413/Manus) permanece pausada/intocada; PR #2050 permanece HOLD; PR #2054 permanece fora do escopo deste plano.
@@ -46,8 +46,8 @@ Não fechar esta PR apenas porque o plano foi aprovado, porque todos os códigos
 |---|---|---|
 | Auditoria integral Z80 | MERGED | PR #2135; `docs/z80/Z80_FULL_AUDIT_20261226.md` |
 | Z80-07A — saída de HALT por NMI | MERGED | PR #2136; amostragem da borda NMI no T4 do M1 repetido de HALT |
-| INT acceptance | NOT IMPLEMENTED | INT é publicado pelo caminho SMS/VDP, mas ainda não aceito pelo executor |
-| INT acknowledge no adapter | NOT IMPLEMENTED | `BusOperation::InterruptAcknowledge` ainda é rejeitada pelo adapter |
+| INT acceptance 07B | VALIDATED — NOT MERGED | PR #2138, SHA `5f890dc77e82b02f19471787fa1814f49ad5d4bd`; CI + R4 PASS |
+| INT acknowledge 07C | IN PROGRESS | PR #2138; contrato `Z80_INTACK_004_BUS_CONTRACT.md`; código em andamento |
 | IM0/IM1/IM2 service | NOT IMPLEMENTED | seleção do modo existe; fluxo de serviço ainda não existe |
 | Snapshot composto CPU/adapter/bridge/CHRONOS | NOT IMPLEMENTED | snapshots locais existem; falta corte composto atômico |
 | E7 — WZ/Q/flags | OPEN | campos opcionais/UNKNOWN e transições por família incompletas |
@@ -77,7 +77,8 @@ Critérios já integrados:
 
 ### Z80-07B — Aceitação de INT e fronteira de instrução
 
-**Estado: NOT STARTED.**  
+**Estado: VALIDATED — NOT MERGED.**  
+**SHA validado:** `5f890dc77e82b02f19471787fa1814f49ad5d4bd`; SUN V2 CI `51975789151` SUCCESS; R4 `51975789109` SUCCESS.  
 **Dependência:** 07A integrada.
 
 Implementar:
@@ -101,7 +102,7 @@ Aceite: decisão de aceitação reproduzível, estado de interrupção serializ�
 
 ### Z80-07C — Interrupt Acknowledge no bus adapter e na bridge
 
-**Estado: NOT STARTED.**  
+**Estado: IN PROGRESS — contrato técnico criado; implementação ainda pendente.**  
 **Dependência:** 07B.
 
 Implementar um ciclo tipado e retomável:
@@ -112,7 +113,7 @@ Implementar um ciclo tipado e retomável:
 - Integração com adapter, bridge e CHRONOS, incluindo identity/generation, retry, erro, cancelamento autorizado e exatamente-uma-vez.
 - Snapshot/restore em todas as fases suspensíveis.
 
-**Regra crítica de evidência:** não fixar a borda exata de SAMPLE do vetor, a borda de COMMIT do dispositivo ou o ponto de amostragem de WAIT com base somente no resumo do Gemini. Conferir os diagramas originais Zilog e contratos já aprovados. A existência de um descritor genérico `DeviceSpecific(17)` ou de uma classe FACT não constitui proveniência verificável de uma fronteira física.
+**Regra crítica de evidência:** conferidos diretamente UM008011-0816 Figure 9 e a regra geral de WAIT: dois TW automáticos; WAIT observado em T2 e em cada TW; janela de vetor em torno de T3 e refresh ao final. A borda sub-T-state exata de SAMPLE continua HYPOTHESIS/INFERENCE até evidência mais precisa. O COMMIT de periférico daisy-chain é device-specific (UM0081), não regra universal. No perfil SMS1, SMS Official Docs indica que o VDP limpa a solicitação na leitura do status `$BF`; o contrato de INTACK SMS1 usa efeito NONE como software-compatibility contract/inference. Ver `Z80_INTACK_004_BUS_CONTRACT.md`.
 
 Testes discriminantes:
 - M1/IORQ e ausência de RD/WR no acknowledge.
@@ -136,7 +137,8 @@ IM1:
 - T-states, WAIT, refresh e sequência de barramento discriminados.
 
 IM2:
-- Formação do endereço de tabela `(I << 8) | vector`.
+- Formação do endereço de tabela `(I << 8) | vector` usando o byte completo recebido pelo core.
+- A convenção de periféricos Zilog de sete bits + LSB zero para entradas IM2 é distinta da largura do byte que o core recebe; não truncar o vetor genericamente.
 - Leitura low/high da tabela com wrap de 16 bits.
 - Push do PC, destino final, WZ e transações corretamente ordenados.
 - Vetor fornecido pelo dispositivo amostrado no boundary de 07C.
@@ -267,6 +269,22 @@ Depois dos bloqueadores funcionais:
 
 Não misturar refatoração mecânica com correções de semântica. Aceite: equivalência integral dos testes e traces antes/depois, sem regressões ou mudanças de contrato não declaradas.
 
+### Z80-13 — BUSREQ/BUSACK e arbitragem de barramento
+
+**Estado: NOT STARTED — requisito obrigatório identificado na fonte primária.**
+
+Implementar:
+- Entrada BUSREQ com semântica ativa-baixa e publicação causal pelo dispositivo/CHRONOS.
+- Amostragem de BUSREQ na fronteira documentada do último clock de cada M-cycle.
+- Resposta BUSACK e liberação de barramento para alta impedância nas linhas aplicáveis.
+- Bloqueio de aceitação INT/NMI enquanto BUSREQ está ativo/bus grant concedido, conforme UM008011-0816.
+- Retomada determinística após BUSREQ desassertado, sem perder transações, refresh ou estados suspensos.
+- Snapshot/replay das fases de solicitação, concessão e retomada.
+
+Testes: BUSREQ em cada classe de M-cycle; requisição durante INT/NMI pendentes; BUSREQ antes do boundary INT; duração variável do grant; snapshot durante bus grant; geração/owner stale; execução contínua versus particionada.
+
+Aceite: BUSREQ/BUSACK implementado e testado para o contrato genérico Z80. O perfil SMS1 pode declarar a linha inativa por software contract, mas isso não substitui a implementação genérica.
+
 ### Z80-12 — E8: ZEXDOC, ZEXALL e validação ampliada
 
 **Estado: BLOCKED até E7 fechado.**
@@ -336,8 +354,8 @@ Atualizar este quadro a cada commit/etapa na PR-mestre funcional #2138. Nunca ma
 |---|---|---|---|
 | Auditoria integral | MERGED | #2135 | Auditoria e backlog no repositório |
 | 07A HALT/NMI | MERGED | #2136 / `31795e4fba643c3eaabe9406d5f1e48946dbf8eb` | NMI sai de HALT no T4 |
-| 07B INT acceptance | IMPLEMENTED — VALIDATION PENDING | [PR-mestre #2138](https://github.com/leonardo201800478/SUN/pull/2138) / branch `feat/z80-07b-int-acceptance-20261226`; latest commit `00d9b41940f343e471cc12b8a8212384463aaa4e` | Aceitação, EI/DI, IFF, HALT, prioridade e snapshot; CI rerun queued |
-| 07C INTACK adapter/bridge | NEXT — BLOCKED BY 07B CI | mesma PR #2138; mesmo branch | M1/IORQ, 2 TW, WAIT, vetor SAMPLE e device COMMIT; confirmar diagramas ZiLOG antes de fixar bordas |
+| 07B INT acceptance | VALIDATED — NOT MERGED | [PR-mestre #2138](https://github.com/leonardo201800478/SUN/pull/2138) / SHA `5f890dc77e82b02f19471787fa1814f49ad5d4bd` | Aceitação, EI/DI, IFF, HALT, prioridade e snapshot; CI/R4 PASS |
+| 07C INTACK adapter/bridge | IN PROGRESS | mesma PR #2138; contrato `Z80_INTACK_004_BUS_CONTRACT.md`; commit documental `9b4e87cbd48341708759651fb1c147fcf146790e` | M1/IORQ, 2 TW, WAIT, vetor SAMPLE e efeito device-side separado |
 | 07D IM1/IM2 | NOT STARTED | — | Serviço, stack, vetor/tabela, wrap e replay |
 | 07E IM0 | NOT STARTED | — | Opcode injetado, operandos e prefixos |
 | 08A snapshot composto | NOT STARTED | — | Restore atômico e replay determinístico |
@@ -346,6 +364,7 @@ Atualizar este quadro a cada commit/etapa na PR-mestre funcional #2138. Nunca ma
 | 10 RESET contract | OPEN | — | Reset V2 explícito e testado |
 | 11 modularização | DEFERRED | — | Refatoração sem mudança semântica |
 | 12 E8 ZEXDOC/ZEXALL | BLOCKED | — | Só após E7; resultados avaliados |
+| 13 BUSREQ/BUSACK | NOT STARTED | — | Arbitragem, alta impedância, bloqueio INT/NMI e replay |
 
 ## 8. Estado desta PR-mestre
 
@@ -376,7 +395,7 @@ Atualizar este quadro a cada commit/etapa na PR-mestre funcional #2138. Nunca ma
 ## Execução iniciada — Z80-07B (26/12/2026)
 
 - PR funcional #2138 aberta na branch `feat/z80-07b-int-acceptance-20261226`, baseada em main `31795e4fba643c3eaabe9406d5f1e48946dbf8eb`.
-- Commits incrementais atuais incluem implementação 07B e correções de testes/fixture; último commit conhecido `00d9b41940f343e471cc12b8a8212384463aaa4e`.
-- CI do candidato anterior `5edc378ff8783b893d70894afb52075649ed8c99`: FAIL (3 testes Z80; fixture SMS sem campo `int_accept_pending`; Clippy do workspace bloqueado pelo erro de compilação). Corrigido em commits subsequentes; CI do novo HEAD foi enfileirada e ainda precisa ser consultada.
-- PR #2138 foi convertida para Draft e permanecerá assim até o fechamento integral do Z80. 07C seguirá na mesma branch/PR assim que 07B passar nos testes; nenhuma etapa individual será mergeada.
+- 07B VALIDATED no SHA `5f890dc77e82b02f19471787fa1814f49ad5d4bd`: SUN V2 CI `51975789151` SUCCESS; R4 `51975789109` SUCCESS. O SHA anterior `5edc378...` falhou em 3 testes e fixture, corrigidos antes da validação final.
+- A implementação funcional e todas as etapas subsequentes permanecem na mesma branch/PR #2138, com commits incrementais. Contrato 07C criado em `docs/z80/Z80_INTACK_004_BUS_CONTRACT.md` (commit `9b4e87cbd48341708759651fb1c147fcf146790e`).
+- PR #2138 está em Draft e não será liberada para merge até 07B–13, E7, E8 e gates finais estarem concluídos. Nenhuma etapa individual será mergeada.
 - PR documental #2137 permanece OPEN/Draft.
