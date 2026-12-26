@@ -697,3 +697,17 @@ Corrected candidate: `c3752fc2bb5cb38f1591fb77ebe771812700d7cb`. Exact-HEAD CI p
 Candidate `c3752fc2bb5cb38f1591fb77ebe771812700d7cb` reached the targeted build but the temporary component-isolation assertion in the test module referenced `Z80BusAdapter` without qualifying the type. This is now fully qualified through `sun_z80_bus_adapter::Z80BusAdapter`.
 
 Corrected candidate: `4cd85048659d40d36d897ccb6999915fa9263514`; exact-HEAD CI pending. The bridge snapshot round-trip tests have not yet passed on a complete exact SHA.
+
+### 08A bridge-owned composite snapshot — implementation candidate (26/12/2026)
+
+Functional PR #2138 HEAD `4cd85048659d40d36d897ccb6999915fa9263514` adds a versioned `Z80ChronosBridgeSnapshot` containing:
+- exact `ClockDomainSnapshot`;
+- `Z80Snapshot` and `Z80BusAdapterSnapshot`;
+- next grant identity, pending T-state grant and matching advance plan;
+- pending endpoint/action and bridge identity/fault state.
+
+Restore reconstructs participants before returning a new bridge and rejects schema mismatch, inconsistent grant/plan pairing, endpoint overlap, owner/generation mismatch, transaction/action mismatch, and operation mismatch. Quiescent `Execution::Ready` is allowed without demanding a nonexistent next CPU action. M1 maps to the adapter's `OpcodeFetch` ledger operation, not `MemoryRead`.
+
+Discriminating bridge tests cover idle round-trip, pending grant, between-T-state adapter transaction, retained endpoint without double-advancing CHRONOS, and corrupted snapshot identity/version. A first CI attempt exposed a test-only import qualification error; the test now uses the fully qualified adapter type. The exact-HEAD CI for `4cd85048659d40d36d897ccb6999915fa9263514` is pending. Do not mark 08A VALIDATED until targeted bridge tests and workspace regression pass.
+
+**Scope boundary:** this is the bridge-owned CPU/adapter/clock snapshot layer, not yet a complete SMS machine snapshot. Memory/mapper, VDP, PSG/audio, interrupt sources, device event queues and replay cursor remain external owner responsibilities. 08A overall remains PENDING until the machine composition and participant cross-invariants are covered.
