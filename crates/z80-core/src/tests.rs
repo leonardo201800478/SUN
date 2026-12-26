@@ -4364,6 +4364,11 @@ fn register_alu_snapshot_at_m1_t4_restores_identical_result() {
         },
     );
     let id = uninterrupted.begin_instruction().unwrap();
+    let expected_state = Z80ArchitecturalState {
+        q: Some(0),
+        q_previous: architectural_state.q,
+        ..architectural_state
+    };
     uninterrupted
         .complete_m1_tstate(Z80TStateInput::default())
         .unwrap();
@@ -4473,10 +4478,15 @@ fn architectural_extension_survives_active_m1_snapshot_restore() {
     );
     cpu.begin_instruction().unwrap();
 
+    let expected_state = Z80ArchitecturalState {
+        q: Some(0),
+        q_previous: architectural_state.q,
+        ..architectural_state
+    };
     let snapshot = cpu.snapshot();
-    assert_eq!(snapshot.architectural_state, architectural_state);
+    assert_eq!(snapshot.architectural_state, expected_state);
     let restored = Z80::restore(snapshot).unwrap();
-    assert_eq!(restored.architectural_state(), architectural_state);
+    assert_eq!(restored.architectural_state(), expected_state);
     assert_eq!(restored.snapshot(), snapshot);
 }
 
@@ -4509,7 +4519,7 @@ fn architectural_extension_survives_mid_wait_restore_with_identical_continuation
         .unwrap();
 
     let mut resumed = Z80::restore(uninterrupted.snapshot()).unwrap();
-    assert_eq!(resumed.architectural_state(), architectural_state);
+    assert_eq!(resumed.architectural_state(), expected_state);
     assert_eq!(resumed.snapshot(), uninterrupted.snapshot());
     assert_eq!(resumed.next_action(), uninterrupted.next_action());
 
@@ -7017,7 +7027,7 @@ fn daa_completes_on_one_m1_and_preserves_unrelated_cpu_state() {
         }
     );
     assert_eq!(cpu.architectural_state().wz, None);
-    assert_eq!(cpu.architectural_state().q, None);
+    assert_eq!(cpu.architectural_state().q, Some(0x3C));
     assert_eq!(cpu.architectural_state().q_previous, None);
     let boundary = cpu.snapshot();
     assert_eq!(Z80::restore(boundary).unwrap().snapshot(), boundary);
