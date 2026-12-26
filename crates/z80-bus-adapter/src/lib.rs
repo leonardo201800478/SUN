@@ -10,8 +10,10 @@ use sun_bus_core::{
     CommitReceipt, PendingBusTransaction, StagedCommit, StagedSample, TransactionDescriptor,
     TransactionError, TransactionKey, WaitBoundary, WaitObservation, WaitSource,
 };
-use sun_device_contracts::IoReadAuthorization;
-use sun_z80_core::{M1Phase, Z80Action};
+use sun_device_contracts::{
+    InterruptAcknowledgeAuthorization, InterruptAcknowledgeEffectDisposition, IoReadAuthorization,
+};
+use sun_z80_core::{M1Phase, Z80Action, Z80InterruptMode};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AdapterError {
@@ -26,6 +28,9 @@ pub enum AdapterError {
     InvalidIoWriteCommitPlan,
     MissingIoReadAuthorization,
     UnexpectedIoReadAuthorization,
+    MissingInterruptAcknowledgeAuthorization,
+    UnexpectedInterruptAcknowledgeAuthorization,
+    InvalidInterruptAcknowledgeAuthorization,
     Ledger(TransactionError),
     SnapshotIncompatible,
     TransactionAlreadyTerminal,
@@ -122,48 +127,76 @@ impl Z80BusAdapter {
         io_write_commit_plan: Option<CommitPlan>,
         io_read_authorization: Option<IoReadAuthorization>,
     ) -> Result<TransactionKey, AdapterError> {
-        let (transaction_id, operation, address, write_data, m1_refresh) = match action {
-            Z80Action::M1(pins) => (
-                pins.transaction_id,
-                BusOperation::OpcodeFetch,
-                pins.address,
-                None,
-                pins.phase == M1Phase::T4,
-            ),
-            Z80Action::MemoryRead(pins) => (
-                pins.transaction_id,
-                BusOperation::MemoryRead,
-                pins.address,
-                None,
-                false,
-            ),
-            Z80Action::MemoryWrite(pins) => (
-                pins.transaction_id,
-                BusOperation::MemoryWrite,
-                pins.address,
-                Some(pins.data),
-                false,
-            ),
-            Z80Action::IoRead(pins) => (
-                pins.transaction_id,
-                BusOperation::IoRead,
-                pins.port_address,
-                None,
-                false,
-            ),
-            Z80Action::IoWrite(pins) => (
-                pins.transaction_id,
-                BusOperation::IoWrite,
-                pins.port_address,
-                Some(pins.data),
-                false,
-            ),
-            Z80Action::InternalTState { .. }
-            | Z80Action::NmiInternalTState { .. }
-            | Z80Action::InstructionBoundary { .. } => {
-                return Err(AdapterError::WrongOperation);
-            }
-        };
+        self.admit_action_with_device_authorizations(
+            action,
+            io_write_commit_plan,
+            io_read_authorization,
+            None,
+        )
+    }
+
+    pub fn admit_action_with_interrupt_ack_authorization(
+        &mut self,
+        action: Z80Action,
+        interrupt_ack_authorization: Option<InterruptAcknowledgeAuthorization>,
+    ) -> Result<TransactionKey, AdapterError> {
+        self.admit_action_with_device_authorizations(action, None, None, interrupt_ack_authorization)
+    }
+
+    pub fn admit_action_with_device_authorizations(
+        &mut self,
+        action: Z80Action,
+        io_write_commit_plan: Option<CommitPlan>,
+        io_read_authorization: Option<IoReadAuthorization>,
+        interrupt_ack_authorization: Option<InterruptAcknowledgeAuthorization>,
+    ) -> Result<TransactionKey, AdapterError> {
+        let (transaction_id, operation, address, write_data, m1_refresh, interrupt_mode, ack_pins) =
+            match action {
+                Z80Action::M1(pins) => (
+                    pins.transaction_id,
+                    BusOperation::OpcodeFetch,
+                    pins.address,
+                    None,
+                    pins.phase == M1Phase::T4,
+                    None,
+                    None,
+                ),
+                Z80Action::InterruptAcknowledge(pins) => (
+                    pins.transaction_id,
+                    BusOperation::InterruptAcknowledge,
+                    pins.address,
+                    None,
+                    false,
+                    Some(match pins.interrupt_mode {
+                        Z80InterruptMode::Mode0 => 0,
+                        Z80InterruptMode::Mode1 => 1,
+                        Z80InterruptMode::Mode2 => 2,
+                    }),
+                    Some(pins),
+                ),
+                Z80Action::InterruptAcknowledgeComplete { .. }
+                | Z80Action::MemoryRead(_)
+                | Z80Action::MemoryWrite(_)
+                | Z80Action::IoRead(_)
+                | Z80Action::IoWrite(_)
+                | Z80Action::InternalTState { .. }
+                | Z80Action::NmiInternalTState { .. }
+                | Z80Action::InstructionBoundary { .. } => match action {
+                    Z80Action::MemoryRead(pins) => (
+                        pins.transaction_id, BusOperation::MemoryRead, pins.address, None, false, None, None
+                    ),
+                    Z80Action::MemoryWrite(pins) => (
+                        pins.transaction_id, BusOperation::MemoryWrite, pins.address, Some(pins.data), false, None, None
+                    ),
+                    Z80Action::IoRead(pins) => (
+                        pins.transaction_id, BusOperation::IoRead, pins.port_address, None, false, None, None
+                    ),
+                    Z80Action::IoWrite(pins) => (
+                        pins.transaction_id, BusOperation::IoWrite, pins.port_address, Some(pins.data), false, None, None
+                    ),
+                    _ => return Err(AdapterError::WrongOperation),
+                },
+            };
 
         let key = TransactionKey {
             owner: self.owner,
@@ -180,6 +213,27 @@ impl Z80BusAdapter {
         if operation != BusOperation::IoRead && io_read_authorization.is_some() {
             return Err(AdapterError::UnexpectedIoReadAuthorization);
         }
+        if operation == BusOperation::InterruptAcknowledge {
+            let authorization = interrupt_ack_authorization
+                .ok_or(AdapterError::MissingInterruptAcknowledgeAuthorization)?;
+            let mode = interrupt_mode.ok_or(AdapterError::InvalidInterruptAcknowledgeAuthorization)?;
+            let pins = ack_pins.ok_or(AdapterError::WrongOperation)?;
+            if authorization.owner_id() != self.owner
+                || authorization.generation() != self.generation
+                || authorization.operation().as_str() != "sms1.vdp.interrupt-acknowledge"
+                || authorization.basis()
+                    != sun_device_contracts::IoAuthorizationBasis::SoftwareCompatibility
+                || authorization.evidence_review_disposition()
+                    != sun_device_contracts::EvidenceReviewDisposition::Accepted
+                || !authorization.authorizes_mode(mode)
+                || authorization.effect_disposition() != InterruptAcknowledgeEffectDisposition::None
+                || authorization.requires_vector_sample() != pins.vector_sample
+            {
+                return Err(AdapterError::InvalidInterruptAcknowledgeAuthorization);
+            }
+        } else if interrupt_ack_authorization.is_some() {
+            return Err(AdapterError::UnexpectedInterruptAcknowledgeAuthorization);
+        }
 
         let io_read_descriptor = if operation == BusOperation::IoRead {
             Some(
@@ -193,79 +247,38 @@ impl Z80BusAdapter {
         } else {
             None
         };
-
-        if let Some(terminal) = self.terminal
-            && terminal.key() == key
-        {
-            if m1_refresh {
-                return if terminal.operation() == BusOperation::OpcodeFetch {
-                    Ok(key)
-                } else {
-                    Err(AdapterError::InvalidInput)
-                };
-            }
-            let descriptor = match operation {
-                BusOperation::OpcodeFetch => TransactionDescriptor::opcode_fetch(key, address),
-                BusOperation::MemoryRead => TransactionDescriptor::memory_read(key, address),
-                BusOperation::MemoryWrite => TransactionDescriptor::memory_write(
+        let interrupt_ack_descriptor = if operation == BusOperation::InterruptAcknowledge {
+            Some(
+                TransactionDescriptor::interrupt_acknowledge_authorized(
                     key,
                     address,
-                    write_data.ok_or(AdapterError::WrongOperation)?,
-                ),
-                BusOperation::IoRead => io_read_descriptor.ok_or(TransactionError::Blocked),
-                BusOperation::IoWrite => {
-                    let plan =
-                        io_write_commit_plan.ok_or(AdapterError::MissingIoWriteCommitPlan)?;
-                    TransactionDescriptor::io_write(
-                        key,
-                        address,
-                        write_data.ok_or(AdapterError::WrongOperation)?,
-                        plan,
-                    )
-                }
-                BusOperation::Refresh | BusOperation::InterruptAcknowledge => {
-                    return Err(AdapterError::WrongOperation);
-                }
-            }
-            .map_err(AdapterError::Ledger)?;
-            return if terminal.descriptor() == &descriptor {
-                Ok(key)
-            } else {
-                Err(AdapterError::InvalidInput)
-            };
-        }
+                    interrupt_mode.ok_or(AdapterError::InvalidInterruptAcknowledgeAuthorization)?,
+                    interrupt_ack_authorization
+                        .ok_or(AdapterError::MissingInterruptAcknowledgeAuthorization)?,
+                )
+                .map_err(AdapterError::Ledger)?,
+            )
+        } else {
+            None
+        };
 
-        if let Some(pending) = self.pending {
-            if io_write_commit_plan.is_some() {
-                return Err(AdapterError::UnexpectedIoWriteCommitPlan);
-            }
-            if pending.descriptor().key() != key {
-                return Err(AdapterError::PendingTransactionActive);
-            }
-            if let Some(expected) = io_read_descriptor {
-                return if pending.descriptor() == &expected {
+        if operation == BusOperation::IoWrite {
+            if let Some(pending) = self.pending {
+                if pending.descriptor().key() != key {
+                    return Err(AdapterError::PendingTransactionActive);
+                }
+                if io_write_commit_plan.is_some() {
+                    return Err(AdapterError::UnexpectedIoWriteCommitPlan);
+                }
+                return if pending.descriptor().operation() == BusOperation::IoWrite
+                    && pending.descriptor().address() == address
+                    && pending.descriptor().write_data() == write_data
+                {
                     Ok(key)
                 } else {
                     Err(AdapterError::DescriptorMismatch)
                 };
             }
-            if pending.descriptor().operation() != operation
-                || (!m1_refresh && pending.descriptor().address() != address)
-                || pending.descriptor().write_data() != write_data
-            {
-                return Err(AdapterError::DescriptorMismatch);
-            }
-            return Ok(key);
-        }
-
-        if m1_refresh {
-            if self
-                .terminal_through
-                .is_some_and(|terminal| transaction_id <= terminal)
-            {
-                return Err(AdapterError::TransactionAlreadyTerminal);
-            }
-            return Err(AdapterError::NoPendingTransaction);
         }
 
         let descriptor = match operation {
@@ -277,9 +290,6 @@ impl Z80BusAdapter {
                 write_data.ok_or(AdapterError::WrongOperation)?,
             ),
             BusOperation::IoRead => io_read_descriptor.ok_or(TransactionError::Blocked),
-            BusOperation::Refresh | BusOperation::InterruptAcknowledge => {
-                return Err(AdapterError::WrongOperation);
-            }
             BusOperation::IoWrite => {
                 let plan = io_write_commit_plan.ok_or(AdapterError::MissingIoWriteCommitPlan)?;
                 if !plan.authorizes_io_write(key, address) {
@@ -292,13 +302,56 @@ impl Z80BusAdapter {
                     plan,
                 )
             }
+            BusOperation::InterruptAcknowledge => {
+                interrupt_ack_descriptor.ok_or(TransactionError::Blocked)
+            }
+            BusOperation::Refresh => return Err(AdapterError::WrongOperation),
         }
         .map_err(AdapterError::Ledger)?;
 
-        if self
-            .terminal_through
-            .is_some_and(|terminal| transaction_id <= terminal)
+        if let Some(terminal) = self.terminal
+            && terminal.key() == key
         {
+            if m1_refresh {
+                return if terminal.operation() == BusOperation::OpcodeFetch {
+                    Ok(key)
+                } else {
+                    Err(AdapterError::InvalidInput)
+                };
+            }
+            return if terminal.descriptor() == &descriptor {
+                Ok(key)
+            } else {
+                Err(AdapterError::InvalidInput)
+            };
+        }
+
+        if let Some(pending) = self.pending {
+            if pending.descriptor().key() != key {
+                return Err(AdapterError::PendingTransactionActive);
+            }
+            if m1_refresh {
+                return if pending.descriptor().operation() == BusOperation::OpcodeFetch
+                    && pending.descriptor().write_data() == write_data
+                {
+                    Ok(key)
+                } else {
+                    Err(AdapterError::DescriptorMismatch)
+                };
+            }
+            if pending.descriptor() == &descriptor {
+                return Ok(key);
+            }
+            return Err(AdapterError::DescriptorMismatch);
+        }
+
+        if m1_refresh {
+            if self.terminal_through.is_some_and(|terminal| transaction_id <= terminal) {
+                return Err(AdapterError::TransactionAlreadyTerminal);
+            }
+            return Err(AdapterError::NoPendingTransaction);
+        }
+        if self.terminal_through.is_some_and(|terminal| transaction_id <= terminal) {
             return Err(AdapterError::TransactionAlreadyTerminal);
         }
 
@@ -352,7 +405,12 @@ impl Z80BusAdapter {
         self.validate_pending_key(key)?;
         if !matches!(
             self.pending_operation,
-            Some(BusOperation::OpcodeFetch | BusOperation::MemoryRead | BusOperation::IoRead)
+            Some(
+                BusOperation::OpcodeFetch
+                    | BusOperation::MemoryRead
+                    | BusOperation::IoRead
+                    | BusOperation::InterruptAcknowledge
+            )
         ) {
             return Err(AdapterError::WrongOperation);
         }
@@ -378,7 +436,11 @@ impl Z80BusAdapter {
         self.validate_pending_key(key)?;
         if !matches!(
             self.pending_operation,
-            Some(BusOperation::OpcodeFetch | BusOperation::MemoryRead | BusOperation::IoRead)
+            Some(
+                BusOperation::OpcodeFetch
+                    | BusOperation::MemoryRead
+                    | BusOperation::IoRead
+            )
         ) {
             return Err(AdapterError::WrongOperation);
         }
@@ -407,7 +469,12 @@ impl Z80BusAdapter {
         }
         if !matches!(
             self.pending_operation,
-            Some(BusOperation::OpcodeFetch | BusOperation::MemoryRead | BusOperation::IoRead)
+            Some(
+                BusOperation::OpcodeFetch
+                    | BusOperation::MemoryRead
+                    | BusOperation::IoRead
+                    | BusOperation::InterruptAcknowledge
+            )
         ) {
             return Err(CommitError::Transaction(TransactionError::InvalidState));
         }
@@ -660,6 +727,7 @@ impl Z80BusAdapter {
                         | BusOperation::MemoryWrite
                         | BusOperation::IoRead
                         | BusOperation::IoWrite
+                        | BusOperation::InterruptAcknowledge
                 )
             {
                 return Err(AdapterError::SnapshotIncompatible);
@@ -718,10 +786,13 @@ mod tests {
         IoCommitAuthorization, IoCommitAuthorizationSelector, IoCommitRuntimeIdentity, IoDirection,
         IoOperationId, IoReadAuthorization, IoReadAuthorizationSelector, IoReadDriveDisposition,
         IoReadEffectDisposition, IoReadEffectId, IoReadOperationContract, IoReadSampleBoundary,
-        PortMatch, ProfileIdentity, SoftwareDeviceModelIdentity, TestEvidence,
+        InterruptAcknowledgeAuthorizationSelector, PortMatch, ProfileIdentity,
+        SoftwareDeviceModelIdentity, TestEvidence,
+        resolve_software_compatibility_interrupt_acknowledge_authorization,
     };
     use sun_z80_core::{
-        IoCyclePhase, IoReadPins, IoWritePins, M1Phase, M1Pins, MemoryWritePhase, Z80, Z80Action,
+        InterruptAcknowledgePhase, InterruptAcknowledgePins, IoCyclePhase, IoReadPins,
+        IoWritePins, M1Phase, M1Pins, MemoryWritePhase, Z80, Z80Action, Z80InterruptMode,
         Z80Registers,
     };
 
@@ -1379,4 +1450,117 @@ mod tests {
         ));
         assert_eq!(effects.get(), 1);
     }
+    fn sms1_intack_authorization(
+        owner: u64,
+        generation: u64,
+    ) -> sun_device_contracts::InterruptAcknowledgeAuthorization {
+        let selector = InterruptAcknowledgeAuthorizationSelector::new(
+            ProfileIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            SoftwareDeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            DeviceIdentity::new(
+                "sms-physical-identity-unresolved",
+                DeviceRevision::Unknown,
+            )
+            .unwrap(),
+            IoOperationId::new("sms1.vdp.interrupt-acknowledge").unwrap(),
+        );
+        resolve_software_compatibility_interrupt_acknowledge_authorization(
+            selector,
+            IoCommitRuntimeIdentity::new(owner, generation).unwrap(),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn intack_requires_exact_sms1_im1_authorization_and_two_automatic_tw() {
+        let owner = 0xA1;
+        let generation = 9;
+        let mut adapter = Z80BusAdapter::new(owner, generation);
+        let action = Z80Action::InterruptAcknowledge(InterruptAcknowledgePins {
+            transaction_id: 22,
+            phase: InterruptAcknowledgePhase::T1,
+            address: 0x8123,
+            refresh_address: 0x1280,
+            interrupt_mode: Z80InterruptMode::Mode1,
+            m1_n: false,
+            iorq_n: true,
+            mreq_n: true,
+            rd_n: true,
+            wr_n: true,
+            rfsh_n: true,
+            wait_sample: false,
+            vector_sample: false,
+            refresh_on_completion: false,
+        });
+        assert_eq!(
+            adapter.admit_action(action),
+            Err(AdapterError::MissingInterruptAcknowledgeAuthorization)
+        );
+
+        let authorization = sms1_intack_authorization(owner, generation);
+        let key = adapter
+            .admit_action_with_interrupt_ack_authorization(action, Some(authorization))
+            .unwrap();
+        assert_eq!(key, TransactionKey { owner, id: 22, generation });
+
+        adapter
+            .record_wait_sample(
+                key,
+                0,
+                WaitSource::SoftwareProfile,
+                WaitBoundary::T2Falling,
+                false,
+            )
+            .unwrap();
+        adapter
+            .record_wait_sample(
+                key,
+                1,
+                WaitSource::SoftwareProfile,
+                WaitBoundary::TwFalling,
+                false,
+            )
+            .unwrap();
+        adapter
+            .record_wait_sample(
+                key,
+                2,
+                WaitSource::SoftwareProfile,
+                WaitBoundary::TwFalling,
+                false,
+            )
+            .unwrap();
+        adapter.complete(key).unwrap();
+        assert!(!adapter.has_pending_transaction());
+    }
+
+    #[test]
+    fn sms1_im1_intack_capability_cannot_authorize_im0_or_im2() {
+        let owner = 0xA2;
+        let generation = 4;
+        let authorization = sms1_intack_authorization(owner, generation);
+        let mut adapter = Z80BusAdapter::new(owner, generation);
+        let action = Z80Action::InterruptAcknowledge(InterruptAcknowledgePins {
+            transaction_id: 7,
+            phase: InterruptAcknowledgePhase::T1,
+            address: 0x2000,
+            refresh_address: 0x1201,
+            interrupt_mode: Z80InterruptMode::Mode0,
+            m1_n: false,
+            iorq_n: true,
+            mreq_n: true,
+            rd_n: true,
+            wr_n: true,
+            rfsh_n: true,
+            wait_sample: false,
+            vector_sample: true,
+            refresh_on_completion: false,
+        });
+        assert_eq!(
+            adapter.admit_action_with_interrupt_ack_authorization(action, Some(authorization)),
+            Err(AdapterError::InvalidInterruptAcknowledgeAuthorization)
+        );
+        assert!(!adapter.has_pending_transaction());
+    }
+
 }

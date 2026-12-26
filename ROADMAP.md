@@ -1,7 +1,9 @@
+> **Checkpoint Z80 — 26/12/2026:** main base 31795e4fba643c3eaabe9406d5f1e48946dbf8eb; audit #2135 and HALT/NMI #2136 MERGED. Functional master PR #2138 remains OPEN/Draft; validated code SHA 1ff93ea6a34089dff21f49bf307d13d2a3392217. 07B INT acceptance, 07C six-T INTACK + T4 refresh tail, 07D IM1 and generic IM2 service are VALIDATED, NOT MERGED. IM1 model = 13T; IM2 model = 19T. CPU snapshot schema v46. SUN V2 CI 51991704119 SUCCESS; R4 bus probes 51991704132 SUCCESS. IM2 preserves raw vector, performs stack high/low then table low/high with 16-bit wrap, WAIT and snapshot/restore; external INT/NMI lines may change during service. SMS1 device authorization remains IM1-only; no IM2 capability is granted. Next: 07E IM0 injected opcode. Composed snapshot/replay, E7, RESET, modularization, E8/ZEXDOC/ZEXALL and BUSREQ/BUSACK remain PENDING. Conditional SKIPPED gates are not PASS. No intermediate merge; no ROM/BIOS execution; CHRONOS remains the sole time authority.
+
 > **Checkpoint de produção — 26/12/2026:** baseline auditada de `main` = `3baf43ebe5bf9865f35c7b49e53f61f5f7a6eba4`; PR #2133 F-028 MERGED; CI pós-merge #16925 / run `51958990568` SUCCESS.
 > **Cobertura DD/FD em main:** 252 implementados + 3 prefixos parciais + 1 estado classificado como ausente por espaço. DDCB/FDCB = 256/256 por espaço; snapshot CPU-local v41.
 > **Família index-half:** E4D (48) + E4E (32) + F-028 (12) = 92 encodings integrados.
-> **Auditoria integral Z80:** PR #2135 integrada. Candidato Z80-07A em `fix/z80-halt-nmi-exit-20261226`: saída HALT por NMI no T4, com snapshot/restore; CI #16935 e R4 #686 PASS no HEAD `51cc88f47d1452753821a746644a1fca043dd231`; merge pendente e atualização documental em nova validação. Próxima sequência: Z80-07B INT, Z80-07C acknowledge, IM1/IM2, IM0, snapshot composto e fechamento E7. E8/ZEXDOC/ZEXALL seguem BLOCKED até E7.
+> **Auditoria integral Z80:** PR #2135 integrada. Candidato Z80-07A em `fix/z80-halt-nmi-exit-20261226`: saída HALT por NMI no T4, com snapshot/restore; CI #16935 e R4 #686 PASS no HEAD `51cc88f47d1452753821a746644a1fca043dd231`; merge pendente e atualização documental em nova validação. 07B INT, 07C INTACK e 07D IM1/IM2 estão VALIDATED na PR #2138. Próxima sequência: 07E IM0, snapshot composto/replay e fechamento E7. E8/ZEXDOC/ZEXALL seguem BLOCKED até E7.
 
 > ---
 >
@@ -827,7 +829,7 @@ A conformidade da fundação do coordenador com a interseção R2-A/R2-T04 foi v
 
 
 
-## SMS-PSG-001 — SMS1 PSG digital-core contract
+## SMS-PSG-001 — SMS1 PSG digital-core contrac
 
 Issue [#1509](https://github.com/leonardo201800478/SUN/issues/1509) tracks the evidence and contract required before a V2 PSG implementation. The provisional ledger is [PSG_SMS1_001.md](docs/sms/PSG_SMS1_001.md). The documentation milestone was published by [PR #1510](https://github.com/leonardo201800478/SUN/pull/1510), merge SHA `634a39559fc6620a7825f874e7c618fb608d8dd3`; validated PR HEAD `1679cdc9968cfb722d65f64b16c26c5a4f26e716`; CI [#47189834634](https://github.com/leonardo201800478/SUN/actions/runs/47189834634) SUCCESS.
 
@@ -851,7 +853,7 @@ No runtime implementation is authorized by this research. Tone-2-derived noise p
 
 
 
-## SMS-PSG-002 publication closeout
+## SMS-PSG-002 publication closeou
 
 The evidence-vector follow-up was merged by [PR #1512](https://github.com/leonardo201800478/SUN/pull/1512), merge SHA `f43af38213499c1890b0b35806cef579a573cb45`, validated PR HEAD `35f6a9a9f3b09193baee96b061f93152ecb43840`. CI [#47198953793](https://github.com/leonardo201800478/SUN/actions/runs/47198953793) completed successfully: Windows x64 format, Clippy, workspace tests, Release build, PowerShell tooling, V1 isolation, documentation hygiene, change-impact classification and aggregate quality/unit regression PASS. R2/R3/workflow validation were SKIPPED, not PASS.
 
@@ -901,7 +903,7 @@ A integração ainda depende da seleção baseada em evidência das políticas d
 
 
 
-## SMS-PSG-004 publication closeout
+## SMS-PSG-004 publication closeou
 
 A revisão adversarial foi publicada e integrada pela [PR #1517](https://github.com/leonardo201800478/SUN/pull/1517), merge SHA `acff39859deba7b3028bac2ea7c3bf543df08460`, validated HEAD `5cafdc4b55117d7be49493f96cde5b034f86be86`. CI [#47201990340](https://github.com/leonardo201800478/SUN/actions/runs/47201990340) passou: Rustfmt, Clippy, testes do workspace, Release build, PowerShell, isolamento V1, documentação e quality/unit regression PASS. R2/R3/workflow validation foram SKIPPED.
 
@@ -1182,3 +1184,18 @@ O snapshot operacional desta execução está em [OPERATIONAL_STATE_20261221.md]
 - **S01-5:** nenhuma unidade de produção selecionada. Sem workload G1 executável e sem contratos aceitos de I/O/memória/IRQ/tempo, qualquer incremento de gameplay seria inferência. Não abrir PR de runtime até remover uma dessas dependências com evidência.
 
 Esta atualização não promove gates, não altera código de runtime e não muda a autoridade temporal CHRONOS. G0 PASS; G1 DEFERRED; G2 PARTIAL/OPEN; G3 IN PROGRESS; G4–G7 NOT RUN.
+
+## Atualização de execução — Z80 (26/12/2026)
+
+**PR funcional-mestre:** #2138 (Draft; commits incrementais; merge proibido até a conclusão integral dos estágios 07B–13, E7/E8 e gates finais).
+
+| Etapa | Estado atual | Resultado / próximo passo |
+|---|---|---|
+| 07B — aceitação INT | VALIDATED | IFF/EI/DI, prioridade NMI, HALT e latch `int_accept_pending` |
+| 07C — INTACK | IMPLEMENTED (candidate), VALIDATION PENDING | Cinco T-states T1/T2/TW1/TW2/T3, dois TW automáticos, WAIT T2/TW1/TW2, adapter/bridge e capability SMS1 IM1; aguardar CI no HEAD exato |
+| 07D — serviço IM1/IM2 | PENDING | Stack push, vetor IM1 e leitura da tabela IM2 |
+| 07E — IM0 | PENDING | Opcode injetado, sem fetch normal |
+| 08A/08B | PENDING | Snapshot composto e replay/partição determinística |
+| 09–13 | PENDING | Reset, modularização, E7/E8 e BUSREQ/BUSACK |
+
+INTACK não possui seis T-states: o contrato documenta T1, T2, dois TW obrigatórios e T3. O refresh sub-T-state MREQ/RFSH não é alegado como modelado; `refresh_address` é metadado e R atualiza na conclusão de T3.

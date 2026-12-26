@@ -106,7 +106,9 @@ fn wait_sample(action: Z80Action) -> Option<WaitSampleInput> {
         Z80Action::MemoryWrite(pins) => pins.wait_sample,
         Z80Action::IoRead(pins) => pins.wait_sample,
         Z80Action::IoWrite(pins) => pins.wait_sample,
-        Z80Action::InternalTState { .. }
+        Z80Action::InterruptAcknowledge(pins) => pins.wait_sample,
+        Z80Action::InterruptAcknowledgeComplete { .. }
+        | Z80Action::InternalTState { .. }
         | Z80Action::NmiInternalTState { .. }
         | Z80Action::InstructionBoundary { .. } => false,
     };

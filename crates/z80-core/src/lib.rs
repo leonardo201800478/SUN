@@ -738,6 +738,11 @@ pub enum M1Phase {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InterruptAcknowledgePhase {
+    T1, T2, Tw1, Tw2, TwExternal, T3, T4,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InternalTStatePhase {
     /// First modeled internal T-state after the four-T M1 fetch.
     T5,
@@ -986,6 +991,8 @@ pub enum MemoryWritePurpose {
         m1_transaction_id: u64,
         refresh_after_m1: u8,
     },
+    InterruptMode2ReturnHigh { context: InterruptMode2ServiceContext },
+    InterruptMode2ReturnLow { context: InterruptMode2ServiceContext },
     PushHigh {
         instruction_address: u16,
         original_sp: u16,
@@ -1079,6 +1086,7 @@ impl MemoryWritePurpose {
             } => 0x35,
             Self::CallReturnHigh { opcode, .. } | Self::CallReturnLow { opcode, .. } => opcode,
             Self::RstReturnHigh { opcode, .. } | Self::RstReturnLow { opcode, .. } => opcode,
+            Self::InterruptMode2ReturnHigh { .. } | Self::InterruptMode2ReturnLow { .. } => 0xFF,
             Self::PushHigh { pair, .. } | Self::PushLow { pair, .. } => pair.push_opcode(),
             Self::EdNibbleRotate { opcode, .. } | Self::EdBlockTransfer { opcode, .. } => opcode,
             Self::EdBlockIoInput { context, .. } => context.opcode,
@@ -1150,9 +1158,44 @@ pub struct M1Pins {
     pub opcode_sample: bool,
 }
 
+/// T-state-granular INTACK output. The T3 action represents the vector SAMPLE
+/// window before the documented near-T3 signal-release/refresh sub-edges; it
+/// does not claim to expose those intra-T3 electrical transitions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InterruptAcknowledgePins {
+    pub transaction_id: u64,
+    pub phase: InterruptAcknowledgePhase,
+    /// PC remains on the address bus through the acknowledge SAMPLE window.
+    pub address: u16,
+    /// I:R refresh address metadata; not a separately granted bus sub-phase.
+    pub refresh_address: u16,
+    pub interrupt_mode: Z80InterruptMode,
+    /// Active-low M1 state at the beginning of the granted T-state/sample window.
+    pub m1_n: bool,
+    /// Active-low IORQ state at the beginning of the granted T-state/sample window.
+    pub iorq_n: bool,
+    /// MREQ is asserted for the final T4 refresh tail.
+    pub mreq_n: bool,
+    pub rd_n: bool,
+    pub wr_n: bool,
+    /// RFSH is asserted for the final T4 refresh tail.
+    pub rfsh_n: bool,
+    pub wait_sample: bool,
+    /// True only when a mode-specific vector byte must be sampled at T3.
+    pub vector_sample: bool,
+    /// CPU-local R update/refresh metadata is committed at T4 completion.
+    pub refresh_on_completion: bool,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Z80Action {
     M1(M1Pins),
+    InterruptAcknowledge(InterruptAcknowledgePins),
+    InterruptAcknowledgeComplete {
+        transaction_id: u64,
+        interrupt_mode: Z80InterruptMode,
+        vector: Option<u8>,
+    },
     MemoryRead(MemoryReadPins),
     MemoryWrite(MemoryWritePins),
     IoRead(IoReadPins),
@@ -1193,6 +1236,10 @@ pub enum Z80Error {
     NoInstructionActive,
     InstructionBoundaryPending,
     NoInstructionBoundary,
+    /// INT was accepted, but the IM0/IM2 service dispatch is not part of this stage.
+    InterruptServicePending,
+    MissingInterruptVectorSample,
+    InvalidInterruptVectorSample,
     RequestIdExhausted,
     UnexpectedInput,
     MissingWaitObservation,
@@ -2152,6 +2199,11 @@ pub enum MemoryReadPurpose {
         write_transaction_id: u64,
         refresh_after_m1: u8,
     },
+    InterruptMode2VectorLow { context: InterruptMode2ServiceContext },
+    InterruptMode2VectorHigh {
+        context: InterruptMode2ServiceContext,
+        low_byte: u8,
+    },
     IoPortImmediate {
         direction: IoPortDirection,
         high_address: u8,
@@ -2205,6 +2257,36 @@ pub struct M1Snapshot {
     pub opcode: Option<u8>,
     pub prefix: M1Prefix,
     pub purpose: M1Purpose,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InterruptAcknowledgeSnapshot {
+    pub transaction_id: u64,
+    pub address: u16,
+    pub refresh_address: u16,
+    pub refresh_after_m1: u8,
+    pub phase: InterruptAcknowledgePhase,
+    pub interrupt_mode: Z80InterruptMode,
+    /// Raw device byte latched at the vector sample boundary; never normalized by the core.
+    pub vector: Option<u8>,
+    pub wait_sample_count: u32,
+    pub wait_source: Option<WaitSource>,
+    pub last_wait_asserted: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InterruptMode2ServiceContext {
+    pub m1_transaction_id: u64,
+    pub raw_vector: u8,
+    pub vector_table_address: u16,
+    pub original_registers: Z80Registers,
+    pub architectural_state: Z80ArchitecturalState,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InterruptMode2PreWriteSnapshot {
+    pub transaction_id: u64,
+    pub context: InterruptMode2ServiceContext,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -2431,6 +2513,12 @@ pub struct ExSpHlSnapshot {
 pub enum Z80ExecutionSnapshot {
     Ready,
     M1(M1Snapshot),
+    InterruptAcknowledge(InterruptAcknowledgeSnapshot),
+    InterruptAcknowledgeComplete {
+        transaction_id: u64,
+        interrupt_mode: Z80InterruptMode,
+        vector: Option<u8>,
+    },
     MemoryRead(MemoryReadSnapshot),
     MemoryWrite(MemoryWriteSnapshot),
     IoRead(IoReadSnapshot),
@@ -2446,6 +2534,7 @@ pub enum Z80ExecutionSnapshot {
     DjnzPreRead(DjnzPreReadSnapshot),
     PushPreWrite(PushPreWriteSnapshot),
     RstPreWrite(RstPreWriteSnapshot),
+    InterruptMode2PreWrite(InterruptMode2PreWriteSnapshot),
     DjnzTaken(DjnzTakenSnapshot),
     RetCcNotTaken(RetCcNotTakenSnapshot),
     RetCcTakenPreRead(RetCcTakenPreReadSnapshot),
@@ -2907,6 +2996,17 @@ impl From<RstPreWriteState> for RstPreWriteSnapshot {
         }
     }
 }
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct InterruptMode2PreWriteState {
+    transaction_id: u64,
+    context: InterruptMode2ServiceContext,
+}
+
+impl From<InterruptMode2PreWriteState> for InterruptMode2PreWriteSnapshot {
+    fn from(value: InterruptMode2PreWriteState) -> Self {
+        Self { transaction_id: value.transaction_id, context: value.context }
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct RetCcTakenPreReadState {
@@ -3090,6 +3190,20 @@ struct M1State {
     purpose: M1Purpose,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct InterruptAcknowledgeState {
+    transaction_id: u64,
+    address: u16,
+    refresh_address: u16,
+    refresh_after_m1: u8,
+    phase: InterruptAcknowledgePhase,
+    interrupt_mode: Z80InterruptMode,
+    vector: Option<u8>,
+    wait_sample_count: u32,
+    wait_source: Option<WaitSource>,
+    last_wait_asserted: bool,
+}
+
 impl From<M1State> for M1Snapshot {
     fn from(value: M1State) -> Self {
         Self {
@@ -3160,6 +3274,12 @@ impl From<ExSpHlState> for ExSpHlSnapshot {
 enum Execution {
     Ready,
     M1(M1State),
+    InterruptAcknowledge(InterruptAcknowledgeState),
+    InterruptAcknowledgeComplete {
+        transaction_id: u64,
+        interrupt_mode: Z80InterruptMode,
+        vector: Option<u8>,
+    },
     MemoryRead(MemoryReadState),
     MemoryWrite(MemoryWriteState),
     IoRead(IoReadState),
@@ -3175,6 +3295,7 @@ enum Execution {
     DjnzPreRead(DjnzPreReadState),
     PushPreWrite(PushPreWriteState),
     RstPreWrite(RstPreWriteState),
+    InterruptMode2PreWrite(InterruptMode2PreWriteState),
     DjnzTaken(DjnzTakenState),
     RetCcNotTaken(RetCcNotTakenState),
     RetCcTakenPreRead(RetCcTakenPreReadState),
@@ -3281,6 +3402,8 @@ impl Z80 {
     }
 
     /// Begin the next opcode fetch or HALT refresh M1. The previous boundary must be acknowledged.
+    /// Returns InterruptServicePending when a maskable INT has already been accepted
+    /// but the dedicated acknowledge sequencer has not yet been integrated.
     ///
     /// Each instruction reserves two monotonic transaction IDs before any T-state
     /// grant: one for M1 and one for its first operand bus cycle. A later bus cycle
@@ -3289,7 +3412,11 @@ impl Z80 {
     pub fn begin_instruction(&mut self) -> Result<u64, Z80Error> {
         match self.execution {
             Execution::Ready => {}
-            Execution::M1(_)
+            Execution::InterruptAcknowledgeComplete { .. } => {
+                return Err(Z80Error::InterruptServicePending);
+            }
+            Execution::InterruptAcknowledge(_)
+            | Execution::M1(_)
             | Execution::MemoryRead(_)
             | Execution::MemoryWrite(_)
             | Execution::IoRead(_)
@@ -3306,6 +3433,7 @@ impl Z80 {
             | Execution::PushPreWrite(_)
             | Execution::DjnzTaken(_)
             | Execution::RstPreWrite(_)
+            | Execution::InterruptMode2PreWrite(_)
             | Execution::RetCcNotTaken(_)
             | Execution::RetCcTakenPreRead(_)
             | Execution::LdSpHl(_)
@@ -3318,6 +3446,45 @@ impl Z80 {
                 return Err(Z80Error::InstructionBoundaryPending);
             }
             Execution::Fault { .. } => return Err(Z80Error::NoInstructionActive),
+        }
+
+        // An accepted INT starts the dedicated six-T-state INTACK M1 cycle.
+        // Reserve one transaction identity only; no normal opcode/operand IDs
+        // are consumed and PC remains at the next instruction.
+        if self.architectural_state.int_accept_pending {
+            let transaction_id = self.next_transaction_id;
+            let next_transaction_id = transaction_id
+                .checked_add(1)
+                .ok_or(Z80Error::RequestIdExhausted)?;
+            match self.architectural_state.interrupt_mode {
+                Z80InterruptMode::Mode1 => {
+                    transaction_id.checked_add(3).ok_or(Z80Error::RequestIdExhausted)?;
+                }
+                Z80InterruptMode::Mode2 => {
+                    transaction_id.checked_add(5).ok_or(Z80Error::RequestIdExhausted)?;
+                }
+                Z80InterruptMode::Mode0 => {
+                    transaction_id.checked_add(2).ok_or(Z80Error::RequestIdExhausted)?;
+                }
+            }
+            let refresh_after_m1 =
+                (self.registers.r & 0x80) | (self.registers.r.wrapping_add(1) & 0x7F);
+            let refresh_address = u16::from_be_bytes([self.registers.i, refresh_after_m1]);
+            self.next_transaction_id = next_transaction_id;
+            self.architectural_state.int_accept_pending = false;
+            self.execution = Execution::InterruptAcknowledge(InterruptAcknowledgeState {
+                transaction_id,
+                address: self.registers.pc,
+                refresh_address,
+                refresh_after_m1,
+                phase: InterruptAcknowledgePhase::T1,
+                interrupt_mode: self.architectural_state.interrupt_mode,
+                vector: None,
+                wait_sample_count: 0,
+                wait_source: None,
+                last_wait_asserted: false,
+            });
+            return Ok(transaction_id);
         }
 
         let transaction_id = self.next_transaction_id;
@@ -3364,6 +3531,18 @@ impl Z80 {
     pub fn next_action(&self) -> Result<Z80Action, Z80Error> {
         match self.execution {
             Execution::M1(m1) => Ok(Z80Action::M1(m1_pins(m1))),
+            Execution::InterruptAcknowledge(state) => {
+                Ok(Z80Action::InterruptAcknowledge(interrupt_acknowledge_pins(state)))
+            }
+            Execution::InterruptAcknowledgeComplete {
+                transaction_id,
+                interrupt_mode,
+                vector,
+            } => Ok(Z80Action::InterruptAcknowledgeComplete {
+                transaction_id,
+                interrupt_mode,
+                vector,
+            }),
             Execution::MemoryRead(read) => Ok(Z80Action::MemoryRead(memory_read_pins(read))),
             Execution::MemoryWrite(write) => Ok(Z80Action::MemoryWrite(memory_write_pins(write))),
             Execution::IoRead(read) => Ok(Z80Action::IoRead(io_read_pins(read))),
@@ -3410,6 +3589,10 @@ impl Z80 {
             }),
             Execution::PushPreWrite(state) => Ok(Z80Action::InternalTState {
                 opcode: state.opcode,
+                phase: InternalTStatePhase::T5,
+            }),
+            Execution::InterruptMode2PreWrite(_) => Ok(Z80Action::InternalTState {
+                opcode: 0xFF,
                 phase: InternalTStatePhase::T5,
             }),
             Execution::RstPreWrite(state) => {
@@ -3466,6 +3649,203 @@ impl Z80 {
     /// commit at M1 T4. INC/DEC 16-bit register pairs continue through two
     /// CPU-local internal T-states; memory INC/DEC uses its separate RMW path.
     /// Implemented instructions remain an explicit subset; unsupported opcodes fault.
+    /// Complete one T-state of the maskable interrupt acknowledge M1.
+    /// Sequence: T1, T2, two mandatory automatic TW states, T3 vector sample,
+    /// then T4 refresh tail. The T4 tail completes the six-T-state M1 cycle.
+    pub fn complete_interrupt_acknowledge_tstate(
+        &mut self,
+        input: Z80TStateInput,
+        vector_sample: Option<BusSample>,
+    ) -> Result<(), Z80Error> {
+        let Execution::InterruptAcknowledge(mut state) = self.execution else {
+            return Err(Z80Error::NoInstructionActive);
+        };
+        match state.phase {
+            InterruptAcknowledgePhase::T1 => {
+                if input != Z80TStateInput::default() || vector_sample.is_some() {
+                    return Err(Z80Error::UnexpectedInput);
+                }
+                state.phase = InterruptAcknowledgePhase::T2;
+            }
+            InterruptAcknowledgePhase::T2
+            | InterruptAcknowledgePhase::Tw1
+            | InterruptAcknowledgePhase::Tw2
+            | InterruptAcknowledgePhase::TwExternal => {
+                if input.opcode_sample.is_some()
+                    || input.memory_sample.is_some()
+                    || input.memory_commit.is_some()
+                    || input.io_sample.is_some()
+                    || input.io_commit.is_some()
+                    || vector_sample.is_some()
+                {
+                    return Err(Z80Error::UnexpectedInput);
+                }
+                let observation = input
+                    .wait_observation
+                    .ok_or(Z80Error::MissingWaitObservation)?;
+                let expected_key = self.transaction_key(state.transaction_id);
+                let expected_boundary = if state.phase == InterruptAcknowledgePhase::T2 {
+                    WaitBoundary::T2Falling
+                } else {
+                    WaitBoundary::TwFalling
+                };
+                if observation.key() != expected_key
+                    || observation.sample_id() != state.wait_sample_count
+                    || observation.boundary() != expected_boundary
+                    || observation.source() == WaitSource::AutomaticTw
+                    || state.wait_source.is_some_and(|source| source != observation.source())
+                {
+                    return Err(Z80Error::InvalidWaitObservation);
+                }
+                if state.phase == InterruptAcknowledgePhase::T2
+                    && state.wait_sample_count != 0
+                    || state.phase != InterruptAcknowledgePhase::T2
+                        && state.wait_sample_count == 0
+                {
+                    return Err(Z80Error::InvalidWaitObservation);
+                }
+                state.wait_source = Some(observation.source());
+                state.wait_sample_count = state
+                    .wait_sample_count
+                    .checked_add(1)
+                    .ok_or(Z80Error::InvalidWaitObservation)?;
+                state.last_wait_asserted = observation.asserted();
+                state.phase = match state.phase {
+                    InterruptAcknowledgePhase::T2 => InterruptAcknowledgePhase::Tw1,
+                    InterruptAcknowledgePhase::Tw1 => InterruptAcknowledgePhase::Tw2,
+                    InterruptAcknowledgePhase::Tw2 => {
+                        if observation.asserted() {
+                            InterruptAcknowledgePhase::TwExternal
+                        } else {
+                            InterruptAcknowledgePhase::T3
+                        }
+                    }
+                    InterruptAcknowledgePhase::TwExternal => {
+                        if observation.asserted() {
+                            InterruptAcknowledgePhase::TwExternal
+                        } else {
+                            InterruptAcknowledgePhase::T3
+                        }
+                    }
+                    _ => return Err(Z80Error::InvalidSnapshot),
+                };
+            }
+            InterruptAcknowledgePhase::T3 => {
+                if input != Z80TStateInput::default() {
+                    return Err(Z80Error::UnexpectedInput);
+                }
+                if state.wait_sample_count < 3 || state.last_wait_asserted {
+                    return Err(Z80Error::MissingWaitObservation);
+                }
+                state.vector = match state.interrupt_mode {
+                    Z80InterruptMode::Mode1 => {
+                        if vector_sample.is_some() {
+                            return Err(Z80Error::UnexpectedInput);
+                        }
+                        None
+                    }
+                    Z80InterruptMode::Mode0 | Z80InterruptMode::Mode2 => {
+                        let sample = vector_sample.ok_or(Z80Error::MissingInterruptVectorSample)?;
+                        let expected_key = self.transaction_key(state.transaction_id);
+                        if sample.key() != expected_key
+                            || sample.marker_id() != 0
+                            || sample.boundary() != BusBoundary::InterruptVectorT3
+                            || sample.value() > u8::MAX as u64
+                        {
+                            return Err(Z80Error::InvalidInterruptVectorSample);
+                        }
+                        Some(sample.value() as u8)
+                    }
+                };
+                state.phase = InterruptAcknowledgePhase::T4;
+            }
+            InterruptAcknowledgePhase::T4 => {
+                if input != Z80TStateInput::default() || vector_sample.is_some() {
+                    return Err(Z80Error::UnexpectedInput);
+                }
+                let vector_valid = match (state.interrupt_mode, state.vector) {
+                    (Z80InterruptMode::Mode1, None) => true,
+                    (Z80InterruptMode::Mode0 | Z80InterruptMode::Mode2, Some(_)) => true,
+                    _ => false,
+                };
+                if !vector_valid || state.wait_sample_count < 3 || state.last_wait_asserted {
+                    return Err(Z80Error::InvalidInterruptVectorSample);
+                }
+                self.registers.r = state.refresh_after_m1;
+                match state.interrupt_mode {
+                    Z80InterruptMode::Mode1 => {
+                        self.next_transaction_id = state.transaction_id
+                            .checked_add(2)
+                            .ok_or(Z80Error::RequestIdExhausted)?;
+                        self.execution = Execution::RstPreWrite(RstPreWriteState {
+                            transaction_id: state.transaction_id,
+                            instruction_address: state.address.wrapping_sub(1),
+                            opcode: 0xFF,
+                            return_pc: state.address,
+                            target_pc: 0x0038,
+                            is_nmi: false,
+                            original_sp: self.registers.sp,
+                            previous_flags: self.architectural_state.f,
+                            refresh_after_m1: state.refresh_after_m1,
+                        });
+                    }
+                    Z80InterruptMode::Mode2 => {
+                        let raw_vector = state.vector.ok_or(Z80Error::MissingInterruptVectorSample)?;
+                        state.transaction_id.checked_add(5).ok_or(Z80Error::RequestIdExhausted)?;
+                        self.next_transaction_id = state.transaction_id
+                            .checked_add(2)
+                            .ok_or(Z80Error::RequestIdExhausted)?;
+                        let context = InterruptMode2ServiceContext {
+                            m1_transaction_id: state.transaction_id,
+                            raw_vector,
+                            vector_table_address: (u16::from(self.registers.i) << 8)
+                                | u16::from(raw_vector),
+                            original_registers: self.registers,
+                            architectural_state: self.architectural_state,
+                        };
+                        self.execution = Execution::InterruptMode2PreWrite(
+                            InterruptMode2PreWriteState { transaction_id: state.transaction_id, context },
+                        );
+                    }
+                    Z80InterruptMode::Mode0 => {
+                        let raw_opcode = state.vector.ok_or(Z80Error::MissingInterruptVectorSample)?;
+                        let operand_transaction_id = state.transaction_id
+                            .checked_add(1)
+                            .ok_or(Z80Error::RequestIdExhausted)?;
+                        self.next_transaction_id = operand_transaction_id
+                            .checked_add(1)
+                            .ok_or(Z80Error::RequestIdExhausted)?;
+                        // IM0 supplies the opcode during INTACK. PC is not
+                        // incremented for that byte; the next memory fetch
+                        // starts at the current PC. address=PC-1 is the
+                        // synthetic instruction origin used by the existing
+                        // sequential-PC invariants, not a bus address.
+                        let injected_m1 = M1State {
+                            transaction_id: state.transaction_id,
+                            operand_transaction_id,
+                            address: self.registers.pc.wrapping_sub(1),
+                            refresh_address: (u16::from(self.registers.i) << 8)
+                                | u16::from(state.refresh_after_m1),
+                            refresh_after_m1: state.refresh_after_m1,
+                            phase: M1Phase::T4,
+                            opcode: Some(raw_opcode),
+                            prefix: M1Prefix::Base,
+                            purpose: M1Purpose::OpcodeFetch,
+                        };
+                        return self.complete_m1_t4(
+                            injected_m1,
+                            Z80TStateInput::default(),
+                            false,
+                        );
+                    }
+                }
+                return Ok(());
+            }
+        }
+        self.execution = Execution::InterruptAcknowledge(state);
+        Ok(())
+    }
+
     pub fn complete_m1_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
         let Execution::M1(mut m1) = self.execution else {
             return Err(Z80Error::NoInstructionActive);
@@ -3538,6 +3918,29 @@ impl Z80 {
                 m1.phase = M1Phase::T4;
             }
             M1Phase::T4 => {
+                return self.complete_m1_t4(m1, input, true);
+            }
+        }
+
+        self.execution = Execution::M1(m1);
+        Ok(())
+    }
+
+    /// Complete one T-state of a standard memory-read M-cycle granted by CHRONOS.
+    ///
+    /// The data byte is sampled at the T3 boundary. For LD r,n, PC advances and
+    /// the selected register is updated exactly at that sample. For LD (HL),n,
+    /// sampling the operand allocates the subsequent memory-write transaction.
+    /// An error after a grant is terminal to the coordinator; the grant must not
+    /// be replayed.
+
+    fn complete_m1_t4(
+        &mut self,
+        mut m1: M1State,
+        input: Z80TStateInput,
+        advance_pc: bool,
+    ) -> Result<(), Z80Error> {
+
                 if input != Z80TStateInput::default() {
                     return Err(Z80Error::UnexpectedInput);
                 }
@@ -3575,7 +3978,7 @@ impl Z80 {
                     self.execution = Execution::InstructionBoundary { opcode: 0x00 };
                     return Ok(());
                 }
-                let next_pc = self.registers.pc.wrapping_add(1);
+                let next_pc = if advance_pc { self.registers.pc.wrapping_add(1) } else { self.registers.pc };
 
                 if m1.prefix == M1Prefix::Base && opcode == 0x76 {
                     self.registers.pc = next_pc;
@@ -5291,20 +5694,9 @@ impl Z80 {
                     });
                 }
                 return Ok(());
-            }
-        }
 
-        self.execution = Execution::M1(m1);
-        Ok(())
     }
 
-    /// Complete one T-state of a standard memory-read M-cycle granted by CHRONOS.
-    ///
-    /// The data byte is sampled at the T3 boundary. For LD r,n, PC advances and
-    /// the selected register is updated exactly at that sample. For LD (HL),n,
-    /// sampling the operand allocates the subsequent memory-write transaction.
-    /// An error after a grant is terminal to the coordinator; the grant must not
-    /// be replayed.
     pub fn complete_memory_read_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
         let Execution::MemoryRead(mut read) = self.execution else {
             return Err(Z80Error::NoInstructionActive);
@@ -7341,6 +7733,42 @@ impl Z80 {
                     MemoryReadPurpose::ExSpHlHighPending { .. } => {
                         return Err(Z80Error::InvalidSnapshot);
                     }
+                    MemoryReadPurpose::InterruptMode2VectorLow { context } => {
+                        let expected_sp = context.original_registers.sp.wrapping_sub(2);
+                        if !interrupt_mode2_context_valid(context, self.registers, self.architectural_state, expected_sp)
+                            || read.address != context.vector_table_address
+                            || read.transaction_id != context.m1_transaction_id.wrapping_add(3)
+                            || self.next_transaction_id != context.m1_transaction_id.wrapping_add(4)
+                            || sample.value() > u8::MAX as u64
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        let high_transaction_id = self.next_transaction_id;
+                        let following_transaction_id = high_transaction_id.checked_add(1)
+                            .ok_or(Z80Error::RequestIdExhausted)?;
+                        self.next_transaction_id = following_transaction_id;
+                        self.execution = Execution::MemoryRead(MemoryReadState {
+                            transaction_id: high_transaction_id,
+                            address: context.vector_table_address.wrapping_add(1),
+                            phase: MemoryReadPhase::T1,
+                            purpose: MemoryReadPurpose::InterruptMode2VectorHigh {
+                                context, low_byte: sample.value() as u8,
+                            },
+                        });
+                    }
+                    MemoryReadPurpose::InterruptMode2VectorHigh { context, low_byte } => {
+                        let expected_sp = context.original_registers.sp.wrapping_sub(2);
+                        if !interrupt_mode2_context_valid(context, self.registers, self.architectural_state, expected_sp)
+                            || read.address != context.vector_table_address.wrapping_add(1)
+                            || read.transaction_id != context.m1_transaction_id.wrapping_add(4)
+                            || self.next_transaction_id != context.m1_transaction_id.wrapping_add(5)
+                            || sample.value() > u8::MAX as u64
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        self.registers.pc = u16::from_le_bytes([low_byte, sample.value() as u8]);
+                        self.execution = Execution::InstructionBoundary { opcode: 0xFF };
+                    }
                     MemoryReadPurpose::IoPortImmediate {
                         direction,
                         high_address,
@@ -8327,6 +8755,53 @@ impl Z80 {
                             },
                         });
                     }
+                    MemoryWritePurpose::InterruptMode2ReturnHigh { context } => {
+                        let original_sp = context.original_registers.sp;
+                        let expected_address = original_sp.wrapping_sub(1);
+                        if !interrupt_mode2_context_valid(context, self.registers, self.architectural_state, expected_address)
+                            || write.address != expected_address
+                            || write.data != (context.original_registers.pc >> 8) as u8
+                            || write.transaction_id != context.m1_transaction_id.wrapping_add(1)
+                            || self.next_transaction_id != context.m1_transaction_id.wrapping_add(2)
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        let low_transaction_id = self.next_transaction_id;
+                        let following_transaction_id = low_transaction_id.checked_add(1)
+                            .ok_or(Z80Error::RequestIdExhausted)?;
+                        let low_address = original_sp.wrapping_sub(2);
+                        self.next_transaction_id = following_transaction_id;
+                        self.registers.sp = low_address;
+                        self.execution = Execution::MemoryWrite(MemoryWriteState {
+                            transaction_id: low_transaction_id,
+                            address: low_address,
+                            data: context.original_registers.pc as u8,
+                            phase: MemoryWritePhase::T1,
+                            purpose: MemoryWritePurpose::InterruptMode2ReturnLow { context },
+                        });
+                    }
+                    MemoryWritePurpose::InterruptMode2ReturnLow { context } => {
+                        let original_sp = context.original_registers.sp;
+                        let expected_address = original_sp.wrapping_sub(2);
+                        if !interrupt_mode2_context_valid(context, self.registers, self.architectural_state, expected_address)
+                            || write.address != expected_address
+                            || write.data != context.original_registers.pc as u8
+                            || write.transaction_id != context.m1_transaction_id.wrapping_add(2)
+                            || self.next_transaction_id != context.m1_transaction_id.wrapping_add(3)
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        let read_transaction_id = self.next_transaction_id;
+                        let following_transaction_id = read_transaction_id.checked_add(1)
+                            .ok_or(Z80Error::RequestIdExhausted)?;
+                        self.next_transaction_id = following_transaction_id;
+                        self.execution = Execution::MemoryRead(MemoryReadState {
+                            transaction_id: read_transaction_id,
+                            address: context.vector_table_address,
+                            phase: MemoryReadPhase::T1,
+                            purpose: MemoryReadPurpose::InterruptMode2VectorLow { context },
+                        });
+                    }
                     MemoryWritePurpose::RstReturnHigh {
                         opcode,
                         instruction_address,
@@ -8946,6 +9421,29 @@ impl Z80 {
             return Ok(());
         }
 
+        if let Execution::InterruptMode2PreWrite(state) = self.execution {
+            let context = state.context;
+            let original_sp = context.original_registers.sp;
+            if input != Z80TStateInput::default()
+                || state.transaction_id != context.m1_transaction_id
+                || !interrupt_mode2_context_valid(context, self.registers, self.architectural_state, original_sp)
+                || state.transaction_id.checked_add(2) != Some(self.next_transaction_id)
+                || state.transaction_id.checked_add(5).is_none()
+            {
+                return Err(Z80Error::InvalidSnapshot);
+            }
+            let address = original_sp.wrapping_sub(1);
+            self.registers.sp = address;
+            self.execution = Execution::MemoryWrite(MemoryWriteState {
+                transaction_id: state.transaction_id.wrapping_add(1),
+                address,
+                data: (context.original_registers.pc >> 8) as u8,
+                phase: MemoryWritePhase::T1,
+                purpose: MemoryWritePurpose::InterruptMode2ReturnHigh { context },
+            });
+            return Ok(());
+        }
+
         if let Execution::RstPreWrite(state) = self.execution {
             if input != Z80TStateInput::default() {
                 return Err(Z80Error::UnexpectedInput);
@@ -9445,31 +9943,74 @@ impl Z80 {
         Ok(())
     }
 
-    /// Consume the boundary after CHRONOS performs the required observation.
+    /// Consume an instruction boundary after CHRONOS has committed all causal
+    /// inputs visible at the documented end-of-instruction sampling point.
+    ///
+    /// EI inhibits INT through the following complete instruction. Once that
+    /// instruction's boundary is consumed, the inhibition expires before INT
+    /// acceptance is evaluated. NMI has priority and remains a separately
+    /// latched edge; the externally owned INT level is never converted to a pulse.
     pub fn acknowledge_instruction_boundary(&mut self) -> Result<u8, Z80Error> {
-        match self.execution {
+        let opcode = match self.execution {
             Execution::InstructionBoundary { opcode }
-            | Execution::PrefixedInstructionBoundary { opcode, .. } => {
-                // EI itself leaves the one-instruction inhibit pending. The
-                // next completed instruction (base or prefixed) consumes it.
-                let is_ei = matches!(
-                    self.execution,
-                    Execution::InstructionBoundary { opcode: 0xFB }
-                );
-                if self.architectural_state.ei_delay && !is_ei {
-                    self.architectural_state.ei_delay = false;
-                }
-                self.execution = Execution::Ready;
-                Ok(opcode)
-            }
-            _ => Err(Z80Error::NoInstructionBoundary),
+            | Execution::PrefixedInstructionBoundary { opcode, .. }
+            | Execution::IndexedCbInstructionBoundary { opcode, .. } => opcode,
+            _ => return Err(Z80Error::NoInstructionBoundary),
+        };
+
+        let is_ei = matches!(
+            self.execution,
+            Execution::InstructionBoundary { opcode: 0xFB }
+        );
+        if self.architectural_state.ei_delay && !is_ei {
+            self.architectural_state.ei_delay = false;
         }
+
+        // NMI is accepted by its existing edge-latched path and has priority
+        // over a simultaneously asserted maskable INT.
+        let interrupts_allow_int = !self.architectural_state.interrupt_lines.nmi_edge_pending;
+        if interrupts_allow_int
+            && self.architectural_state.interrupt_lines.int_level
+            && self.architectural_state.iff1
+            && !self.architectural_state.ei_delay
+        {
+            self.architectural_state.int_accept_pending = true;
+            self.architectural_state.iff1 = false;
+            self.architectural_state.iff2 = false;
+            self.architectural_state.halted = false;
+        }
+
+        self.execution = Execution::Ready;
+        Ok(opcode)
     }
 
     pub fn snapshot(&self) -> Z80Snapshot {
         let execution = match self.execution {
             Execution::Ready => Z80ExecutionSnapshot::Ready,
             Execution::M1(m1) => Z80ExecutionSnapshot::M1(m1.into()),
+            Execution::InterruptAcknowledge(state) => {
+                Z80ExecutionSnapshot::InterruptAcknowledge(InterruptAcknowledgeSnapshot {
+                    transaction_id: state.transaction_id,
+                    address: state.address,
+                    refresh_address: state.refresh_address,
+                    refresh_after_m1: state.refresh_after_m1,
+                    phase: state.phase,
+                    interrupt_mode: state.interrupt_mode,
+                    vector: state.vector,
+                    wait_sample_count: state.wait_sample_count,
+                    wait_source: state.wait_source,
+                    last_wait_asserted: state.last_wait_asserted,
+                })
+            }
+            Execution::InterruptAcknowledgeComplete {
+                transaction_id,
+                interrupt_mode,
+                vector,
+            } => Z80ExecutionSnapshot::InterruptAcknowledgeComplete {
+                transaction_id,
+                interrupt_mode,
+                vector,
+            },
             Execution::MemoryRead(read) => Z80ExecutionSnapshot::MemoryRead(read.into()),
             Execution::MemoryWrite(write) => Z80ExecutionSnapshot::MemoryWrite(write.into()),
             Execution::IoRead(read) => Z80ExecutionSnapshot::IoRead(read.into()),
@@ -9510,6 +10051,9 @@ impl Z80 {
             Execution::RelativeJump(state) => Z80ExecutionSnapshot::RelativeJump(state.into()),
             Execution::DjnzPreRead(state) => Z80ExecutionSnapshot::DjnzPreRead(state.into()),
             Execution::PushPreWrite(state) => Z80ExecutionSnapshot::PushPreWrite(state.into()),
+            Execution::InterruptMode2PreWrite(state) => {
+                Z80ExecutionSnapshot::InterruptMode2PreWrite(state.into())
+            },
             Execution::RstPreWrite(state) => Z80ExecutionSnapshot::RstPreWrite(state.into()),
             Execution::DjnzTaken(state) => Z80ExecutionSnapshot::DjnzTaken(state.into()),
             Execution::RetCcNotTaken(state) => Z80ExecutionSnapshot::RetCcNotTaken(state.into()),
@@ -9545,6 +10089,15 @@ impl Z80 {
             return Err(Z80Error::InvalidSnapshot);
         }
 
+        let accepted_int_state_valid = !snapshot.architectural_state.int_accept_pending
+            || (!snapshot.architectural_state.iff1
+                && !snapshot.architectural_state.iff2
+                && !snapshot.architectural_state.halted
+                && matches!(snapshot.execution, Z80ExecutionSnapshot::Ready));
+        if !accepted_int_state_valid {
+            return Err(Z80Error::InvalidSnapshot);
+        }
+
         let halt_state_valid = !snapshot.architectural_state.halted
             || matches!(
                 snapshot.execution,
@@ -9563,6 +10116,55 @@ impl Z80 {
 
         let execution = match snapshot.execution {
             Z80ExecutionSnapshot::Ready => Execution::Ready,
+            Z80ExecutionSnapshot::InterruptAcknowledge(state) => {
+                if !interrupt_acknowledge_snapshot_valid(
+                    state,
+                    snapshot.registers,
+                    snapshot.architectural_state,
+                    snapshot.next_transaction_id,
+                ) {
+                    return Err(Z80Error::InvalidSnapshot);
+                }
+                Execution::InterruptAcknowledge(InterruptAcknowledgeState {
+                    transaction_id: state.transaction_id,
+                    address: state.address,
+                    refresh_address: state.refresh_address,
+                    refresh_after_m1: state.refresh_after_m1,
+                    phase: state.phase,
+                    interrupt_mode: state.interrupt_mode,
+                    vector: state.vector,
+                    wait_sample_count: state.wait_sample_count,
+                    wait_source: state.wait_source,
+                    last_wait_asserted: state.last_wait_asserted,
+                })
+            }
+            Z80ExecutionSnapshot::InterruptAcknowledgeComplete {
+                transaction_id,
+                interrupt_mode,
+                vector,
+            } => {
+                let vector_valid = match interrupt_mode {
+                    // Mode1 is consumed directly into RST 38h service and must
+                    // never be restored as an unserviced acknowledge completion.
+                    Z80InterruptMode::Mode0 | Z80InterruptMode::Mode1 | Z80InterruptMode::Mode2 => false,
+                };
+                if transaction_id.checked_add(1) != Some(snapshot.next_transaction_id)
+                    || transaction_id >= snapshot.next_transaction_id
+                    || interrupt_mode != snapshot.architectural_state.interrupt_mode
+                    || snapshot.architectural_state.iff1
+                    || snapshot.architectural_state.iff2
+                    || snapshot.architectural_state.halted
+                    || snapshot.architectural_state.int_accept_pending
+                    || !vector_valid
+                {
+                    return Err(Z80Error::InvalidSnapshot);
+                }
+                Execution::InterruptAcknowledgeComplete {
+                    transaction_id,
+                    interrupt_mode,
+                    vector,
+                }
+            }
             Z80ExecutionSnapshot::M1(state) => {
                 let expected_r =
                     (snapshot.registers.r & 0x80) | (snapshot.registers.r.wrapping_add(1) & 0x7F);
@@ -10571,6 +11173,24 @@ impl Z80 {
                             && transfer.second_m1_transaction_id.checked_add(5)
                                 == Some(snapshot.next_transaction_id)
                     }
+                    MemoryReadPurpose::InterruptMode2VectorLow { context } => {
+                        interrupt_mode2_context_valid(
+                            context, snapshot.registers, snapshot.architectural_state,
+                            context.original_registers.sp.wrapping_sub(2),
+                        ) && state.address == context.vector_table_address
+                            && state.phase != MemoryReadPhase::T4
+                            && state.transaction_id == context.m1_transaction_id.wrapping_add(3)
+                            && snapshot.next_transaction_id == context.m1_transaction_id.wrapping_add(4)
+                    }
+                    MemoryReadPurpose::InterruptMode2VectorHigh { context, .. } => {
+                        interrupt_mode2_context_valid(
+                            context, snapshot.registers, snapshot.architectural_state,
+                            context.original_registers.sp.wrapping_sub(2),
+                        ) && state.address == context.vector_table_address.wrapping_add(1)
+                            && state.phase != MemoryReadPhase::T4
+                            && state.transaction_id == context.m1_transaction_id.wrapping_add(4)
+                            && snapshot.next_transaction_id == context.m1_transaction_id.wrapping_add(5)
+                    }
                     MemoryReadPurpose::IoPortImmediate {
                         direction: IoPortDirection::InputAccumulator,
                         high_address,
@@ -10670,6 +11290,8 @@ impl Z80 {
                         original_sp.wrapping_add(1)
                     }
                     MemoryWritePurpose::IndexedStore { context, .. } => context.effective_address,
+                    MemoryWritePurpose::InterruptMode2ReturnHigh { context } => context.original_registers.sp.wrapping_sub(1),
+                    MemoryWritePurpose::InterruptMode2ReturnLow { context } => context.original_registers.sp.wrapping_sub(2),
                     MemoryWritePurpose::StoreAAbsolute => state.address,
                 };
                 let data_valid = match state.purpose {
@@ -11059,6 +11681,22 @@ impl Z80 {
                             && m1_transaction_id.checked_add(4) == Some(state.transaction_id)
                             && m1_transaction_id.checked_add(5)
                                 == Some(snapshot.next_transaction_id)
+                    }
+                    MemoryWritePurpose::InterruptMode2ReturnHigh { context } => {
+                        interrupt_mode2_context_valid(
+                            context, snapshot.registers, snapshot.architectural_state,
+                            context.original_registers.sp.wrapping_sub(1),
+                        ) && state.data == (context.original_registers.pc >> 8) as u8
+                            && state.transaction_id == context.m1_transaction_id.wrapping_add(1)
+                            && snapshot.next_transaction_id == context.m1_transaction_id.wrapping_add(2)
+                    }
+                    MemoryWritePurpose::InterruptMode2ReturnLow { context } => {
+                        interrupt_mode2_context_valid(
+                            context, snapshot.registers, snapshot.architectural_state,
+                            context.original_registers.sp.wrapping_sub(2),
+                        ) && state.data == context.original_registers.pc as u8
+                            && state.transaction_id == context.m1_transaction_id.wrapping_add(2)
+                            && snapshot.next_transaction_id == context.m1_transaction_id.wrapping_add(3)
                     }
                     MemoryWritePurpose::RstReturnHigh {
                         opcode,
@@ -11574,6 +12212,23 @@ impl Z80 {
                     result_flags: state.result_flags,
                     refresh_after_m1: state.refresh_after_m1,
                     phase: state.phase,
+                })
+            }
+            Z80ExecutionSnapshot::InterruptMode2PreWrite(state) => {
+                let context = state.context;
+                if state.transaction_id != context.m1_transaction_id
+                    || !interrupt_mode2_context_valid(
+                        context, snapshot.registers, snapshot.architectural_state,
+                        context.original_registers.sp,
+                    )
+                    || state.transaction_id.checked_add(2) != Some(snapshot.next_transaction_id)
+                    || state.transaction_id.checked_add(5).is_none()
+                {
+                    return Err(Z80Error::InvalidSnapshot);
+                }
+                Execution::InterruptMode2PreWrite(InterruptMode2PreWriteState {
+                    transaction_id: state.transaction_id,
+                    context,
                 })
             }
             Z80ExecutionSnapshot::RstPreWrite(state) => {
@@ -12536,6 +13191,147 @@ fn io_write_pins(write: IoWriteState) -> IoWritePins {
         wait_sample,
         device_commit_pending: write.phase == IoCyclePhase::T3,
     }
+}
+
+fn interrupt_acknowledge_pins(
+    state: InterruptAcknowledgeState,
+) -> InterruptAcknowledgePins {
+    let (address, m1_n, iorq_n, mreq_n, rfsh_n, wait_sample, vector_sample) =
+        match state.phase {
+            InterruptAcknowledgePhase::T1 => {
+                (state.address, false, true, true, true, false, false)
+            }
+            InterruptAcknowledgePhase::T2 => {
+                (state.address, false, true, true, true, true, false)
+            }
+            InterruptAcknowledgePhase::Tw1
+            | InterruptAcknowledgePhase::Tw2
+            | InterruptAcknowledgePhase::TwExternal => {
+                (state.address, false, false, true, true, true, false)
+            }
+            InterruptAcknowledgePhase::T3 => (
+                state.address,
+                false,
+                false,
+                true,
+                true,
+                false,
+                !matches!(state.interrupt_mode, Z80InterruptMode::Mode1),
+            ),
+            // The final T4 is the M1 refresh tail, matching the ordinary
+            // four-T M1 cycle after the two automatic INTACK wait states.
+            InterruptAcknowledgePhase::T4 => {
+                (state.address, true, true, false, false, false, false)
+            }
+        };
+    InterruptAcknowledgePins {
+        transaction_id: state.transaction_id,
+        phase: state.phase,
+        address,
+        refresh_address: state.refresh_address,
+        interrupt_mode: state.interrupt_mode,
+        m1_n,
+        iorq_n,
+        mreq_n,
+        rd_n: true,
+        wr_n: true,
+        rfsh_n,
+        wait_sample,
+        vector_sample,
+        refresh_on_completion: state.phase == InterruptAcknowledgePhase::T4,
+    }
+}
+
+fn interrupt_mode2_context_valid(
+    context: InterruptMode2ServiceContext,
+    registers: Z80Registers,
+    architectural_state: Z80ArchitecturalState,
+    expected_sp: u16,
+) -> bool {
+    let mut expected_registers = context.original_registers;
+    expected_registers.sp = expected_sp;
+    let expected_arch = context.architectural_state;
+    context.vector_table_address
+        == ((u16::from(context.original_registers.i) << 8) | u16::from(context.raw_vector))
+        && registers == expected_registers
+        // Input levels and the latched NMI edge are externally owned and may
+        // change while the interrupt service continuation is in flight.
+        && architectural_state.f == expected_arch.f
+        && architectural_state.alternate == expected_arch.alternate
+        && architectural_state.ix == expected_arch.ix
+        && architectural_state.iy == expected_arch.iy
+        && architectural_state.wz == expected_arch.wz
+        && architectural_state.q == expected_arch.q
+        && architectural_state.q_previous == expected_arch.q_previous
+        && architectural_state.interrupt_mode == Z80InterruptMode::Mode2
+        && expected_arch.interrupt_mode == Z80InterruptMode::Mode2
+        && !architectural_state.iff1
+        && !architectural_state.iff2
+        && !architectural_state.halted
+        && !architectural_state.ei_delay
+        && !architectural_state.int_accept_pending
+        && !expected_arch.iff1
+        && !expected_arch.iff2
+        && !expected_arch.halted
+        && !expected_arch.ei_delay
+        && !expected_arch.int_accept_pending
+        && context.m1_transaction_id.checked_add(5).is_some()
+}
+
+fn interrupt_acknowledge_snapshot_valid(
+    state: InterruptAcknowledgeSnapshot,
+    registers: Z80Registers,
+    architectural_state: Z80ArchitecturalState,
+    next_transaction_id: u64,
+) -> bool {
+    let expected_refresh_after =
+        (registers.r & 0x80) | (registers.r.wrapping_add(1) & 0x7F);
+    let expected_refresh_address =
+        u16::from_be_bytes([registers.i, expected_refresh_after]);
+    let vector_valid = match (state.interrupt_mode, state.phase, state.vector) {
+        (Z80InterruptMode::Mode1, _, None) => true,
+        (
+            Z80InterruptMode::Mode0 | Z80InterruptMode::Mode2,
+            InterruptAcknowledgePhase::T4,
+            Some(_),
+        ) => true,
+        (Z80InterruptMode::Mode0 | Z80InterruptMode::Mode2, phase, None)
+            if phase != InterruptAcknowledgePhase::T4 => true,
+        _ => false,
+    };
+    let phase_valid = match state.phase {
+        InterruptAcknowledgePhase::T1 | InterruptAcknowledgePhase::T2 => {
+            state.wait_sample_count == 0 && state.wait_source.is_none()
+        }
+        InterruptAcknowledgePhase::Tw1 => {
+            state.wait_sample_count == 1 && state.wait_source.is_some()
+        }
+        InterruptAcknowledgePhase::Tw2 => {
+            state.wait_sample_count == 2 && state.wait_source.is_some()
+        }
+        InterruptAcknowledgePhase::TwExternal => {
+            state.wait_sample_count >= 3
+                && state.wait_source.is_some()
+                && state.last_wait_asserted
+        }
+        InterruptAcknowledgePhase::T3 | InterruptAcknowledgePhase::T4 => {
+            state.wait_sample_count >= 3
+                && state.wait_source.is_some()
+                && !state.last_wait_asserted
+        }
+    };
+    state.transaction_id.checked_add(1) == Some(next_transaction_id)
+        && state.transaction_id < next_transaction_id
+        && state.address == registers.pc
+        && state.refresh_after_m1 == expected_refresh_after
+        && state.refresh_address == expected_refresh_address
+        && state.interrupt_mode == architectural_state.interrupt_mode
+        && !architectural_state.iff1
+        && !architectural_state.iff2
+        && !architectural_state.halted
+        && !architectural_state.int_accept_pending
+        && vector_valid
+        && phase_valid
 }
 
 fn m1_pins(m1: M1State) -> M1Pins {

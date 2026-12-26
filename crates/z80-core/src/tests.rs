@@ -1,5 +1,6 @@
 use super::{
-    InternalTStatePhase, IoCyclePhase, M1Phase, M1Prefix, M1Purpose, M1Snapshot, MemoryReadPhase,
+    InternalTStatePhase, InterruptAcknowledgePhase, IoCyclePhase, M1Phase, M1Prefix, M1Purpose,
+    M1Snapshot, MemoryReadPhase,
     MemoryReadPurpose, MemoryReadSnapshot, MemoryWritePhase, MemoryWritePurpose,
     MemoryWriteSnapshot, RelativeJumpSnapshot, RstPreWriteSnapshot, Z80, Z80_SNAPSHOT_VERSION,
     Z80AbsoluteRegisterPair, Z80Action, Z80AlternateRegisters, Z80ArchitecturalState, Z80Error,
@@ -15,8 +16,10 @@ use sun_device_contracts::{
     DeviceIdentity, DeviceRevision, EvidenceClass as DeviceEvidenceClass, IoCommitAuthorization,
     IoCommitAuthorizationSelector, IoCommitRuntimeIdentity, IoDirection, IoOperationId,
     IoReadAuthorization, IoReadAuthorizationSelector, IoReadDriveDisposition,
-    IoReadEffectDisposition, IoReadOperationContract, IoReadSampleBoundary, PortMatch,
+    IoReadEffectDisposition, IoReadOperationContract, IoReadSampleBoundary,
+    InterruptAcknowledgeAuthorizationSelector, PortMatch,
     ProfileIdentity, SoftwareDeviceModelIdentity, TestEvidence,
+    resolve_software_compatibility_interrupt_acknowledge_authorization,
 };
 
 fn key(id: u64) -> TransactionKey {
@@ -41,6 +44,58 @@ fn wait(id: u64, sample_id: u32, boundary: WaitBoundary, asserted: bool) -> Z80T
 
 fn io_wait(id: u64, sample_id: u32, boundary: WaitBoundary, asserted: bool) -> Z80TStateInput {
     wait_for_key(io_key(id), sample_id, boundary, asserted)
+}
+
+fn intack_stack_write_receipt(
+    transaction_id: u64,
+    address: u16,
+    data: u8,
+) -> sun_bus_core::CommitReceipt {
+    let transaction_key = io_key(transaction_id);
+    let descriptor = TransactionDescriptor::memory_write(transaction_key, address, data).unwrap();
+    let mut ledger = PendingBusTransaction::new(descriptor).unwrap();
+    ledger.begin().unwrap();
+    let receipt = ledger
+        .commit_with(
+            transaction_key,
+            0,
+            BusBoundary::MemoryWriteWrDeassert,
+            (u64::from(address) << 8) | u64::from(data),
+            || Ok::<(), ()>(()),
+        )
+        .unwrap();
+    ledger.complete().unwrap();
+    receipt
+}
+
+fn complete_stack_write(
+    cpu: &mut Z80,
+    transaction_id: u64,
+    address: u16,
+    data: u8,
+) {
+    let Z80Action::MemoryWrite(pins) = cpu.next_action().unwrap() else {
+        panic!("stack memory write expected");
+    };
+    assert_eq!(pins.transaction_id, transaction_id);
+    assert_eq!(pins.address, address);
+    assert_eq!(pins.data, data);
+    cpu.complete_memory_write_tstate(Z80TStateInput::default())
+        .unwrap();
+    *cpu = Z80::restore(cpu.snapshot()).unwrap();
+    cpu.complete_memory_write_tstate(wait_for_key(
+        io_key(transaction_id),
+        0,
+        WaitBoundary::T2Falling,
+        false,
+    ))
+    .unwrap();
+    *cpu = Z80::restore(cpu.snapshot()).unwrap();
+    cpu.complete_memory_write_tstate(Z80TStateInput {
+        memory_commit: Some(intack_stack_write_receipt(transaction_id, address, data)),
+        ..Z80TStateInput::default()
+    })
+    .unwrap();
 }
 
 fn wait_for_key(
@@ -156,6 +211,60 @@ fn memory_for_key(transaction_key: TransactionKey, data: u8) -> Z80TStateInput {
     }
 }
 
+fn im2_memory_at(transaction_id: u64, address: u16, data: u8) -> Z80TStateInput {
+    let key = io_key(transaction_id);
+    let descriptor = TransactionDescriptor::memory_read(key, address).unwrap();
+    let mut ledger = PendingBusTransaction::new(descriptor).unwrap();
+    ledger.begin().unwrap();
+    let sample = ledger
+        .sample(key, 0, BusBoundary::MemoryReadT3, u64::from(data))
+        .unwrap();
+    Z80TStateInput {
+        memory_sample: Some(sample),
+        ..Z80TStateInput::default()
+    }
+}
+
+fn im2_interrupt_vector_sample(transaction_id: u64, vector: u8) -> sun_bus_core::BusSample {
+    let key = io_key(transaction_id);
+    let descriptor = TransactionDescriptor::new(
+        key,
+        sun_bus_core::BusOperation::MemoryRead,
+        0,
+        None,
+        &[sun_bus_core::SamplePlan {
+            marker_id: 0,
+            boundary: BusBoundary::InterruptVectorT3,
+            evidence: sun_bus_core::EvidenceClass::Inference,
+        }],
+        &[],
+        false,
+    )
+    .unwrap();
+    let mut ledger = PendingBusTransaction::new(descriptor).unwrap();
+    ledger.begin().unwrap();
+    ledger
+        .sample(key, 0, BusBoundary::InterruptVectorT3, u64::from(vector))
+        .unwrap()
+}
+
+fn complete_im2_memory_read_cycle(cpu: &mut Z80, transaction_id: u64, address: u16, data: u8) {
+    let Z80Action::MemoryRead(pins) = cpu.next_action().unwrap() else {
+        panic!("IM2 vector-table memory read expected");
+    };
+    assert_eq!(pins.transaction_id, transaction_id);
+    assert_eq!(pins.address, address);
+    assert_eq!(pins.phase, MemoryReadPhase::T1);
+    cpu.complete_memory_read_tstate(Z80TStateInput::default()).unwrap();
+    *cpu = Z80::restore(cpu.snapshot()).unwrap();
+    cpu.complete_memory_read_tstate(wait_for_key(
+        io_key(transaction_id), 0, WaitBoundary::T2Falling, false,
+    )).unwrap();
+    *cpu = Z80::restore(cpu.snapshot()).unwrap();
+    cpu.complete_memory_read_tstate(im2_memory_at(transaction_id, address, data)).unwrap();
+    *cpu = Z80::restore(cpu.snapshot()).unwrap();
+}
+
 fn opcode(transaction_id: u64, data: u8) -> Z80TStateInput {
     opcode_for_key(key(transaction_id), data)
 }
@@ -184,6 +293,8 @@ fn opcode_for_key(transaction_key: TransactionKey, data: u8) -> Z80TStateInput {
 }
 
 fn execute_single_m1_register_instruction(cpu: &mut Z80, opcode_byte: u8) {
+    let initial_pc = cpu.registers().pc;
+    let initial_r = cpu.registers().r;
     let id = cpu.begin_instruction().unwrap();
     cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
     cpu.complete_m1_tstate(wait(id, 0, WaitBoundary::T2Falling, false))
@@ -196,8 +307,11 @@ fn execute_single_m1_register_instruction(cpu: &mut Z80, opcode_byte: u8) {
             opcode: opcode_byte
         }
     );
-    assert_eq!(cpu.registers().pc, 1);
-    assert_eq!(cpu.registers().r, 1);
+    assert_eq!(cpu.registers().pc, initial_pc.wrapping_add(1));
+    assert_eq!(
+        cpu.registers().r,
+        (initial_r & 0x80) | (initial_r.wrapping_add(1) & 0x7F)
+    );
     assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
 }
 
@@ -4264,6 +4378,7 @@ fn architectural_state_fixture() -> Z80ArchitecturalState {
             nmi_level: false,
             nmi_edge_pending: true,
         },
+        int_accept_pending: false,
         wz: Some(0xBEEF),
         q: Some(0x5A),
         q_previous: Some(0xA5),
@@ -6785,8 +6900,9 @@ fn daa_completes_on_one_m1_and_preserves_unrelated_cpu_state() {
     assert_eq!(cpu.registers().de, 0x5678);
     assert_eq!(cpu.registers().hl, 0x9ABC);
     assert_eq!(cpu.registers().sp, 0xDFF0);
-    assert!(cpu.architectural_state().iff1);
-    assert!(cpu.architectural_state().iff2);
+    assert!(!cpu.architectural_state().iff1);
+    assert!(!cpu.architectural_state().iff2);
+    assert!(cpu.architectural_state().int_accept_pending);
     assert_eq!(
         cpu.architectural_state().interrupt_lines,
         Z80InterruptLines {
@@ -13713,4 +13829,1103 @@ fn dd_fd_indexed_half_register_f028_repeated_prefixes_use_last_index() {
     assert_eq!(cpu.registers().pc, 0x4004);
     let snapshot = cpu.snapshot();
     assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
+}
+
+// Z80-07B/07C: accepted INT is latched independently of the external line;
+// begin_instruction consumes the latch and starts the resumable INTACK sequence.
+#[test]
+fn int_is_accepted_at_instruction_boundary_and_survives_line_deassertion() {
+    let mut cpu = Z80::new_with_architectural_state(
+        Z80Registers::default(),
+        Z80ArchitecturalState {
+            iff1: true,
+            iff2: true,
+            ..Z80ArchitecturalState::synthetic_zeroed()
+        },
+    );
+    cpu.set_interrupt_lines(true, false);
+    execute_single_m1_register_instruction(&mut cpu, 0x00);
+
+    let accepted = cpu.snapshot();
+    assert!(accepted.architectural_state.int_accept_pending);
+    assert!(!accepted.architectural_state.iff1);
+    assert!(!accepted.architectural_state.iff2);
+    assert!(!accepted.architectural_state.halted);
+    assert!(accepted.architectural_state.interrupt_lines.int_level);
+    assert_eq!(accepted.execution, Z80ExecutionSnapshot::Ready);
+
+    cpu.set_interrupt_lines(false, false);
+    assert!(!cpu.architectural_state().interrupt_lines.int_level);
+    assert!(cpu.architectural_state().int_accept_pending);
+
+    let before = cpu.snapshot();
+    let intack_id = cpu.begin_instruction().unwrap();
+    assert!(!cpu.architectural_state().int_accept_pending);
+    assert!(matches!(
+        cpu.next_action().unwrap(),
+        Z80Action::InterruptAcknowledge(pins)
+            if pins.transaction_id == intack_id
+                && pins.phase == InterruptAcknowledgePhase::T1
+    ));
+    assert_ne!(cpu.snapshot(), before);
+
+    let mut restored = Z80::restore(before).unwrap();
+    assert_eq!(restored.snapshot(), before);
+    let restored_intack_id = restored.begin_instruction().unwrap();
+    assert_eq!(restored_intack_id, intack_id);
+    assert!(matches!(
+        restored.next_action().unwrap(),
+        Z80Action::InterruptAcknowledge(pins)
+            if pins.transaction_id == restored_intack_id
+                && pins.phase == InterruptAcknowledgePhase::T1
+    ));
+
+    let mut invalid_restore = before;
+    invalid_restore.architectural_state.iff2 = true;
+    assert_eq!(
+        Z80::restore(invalid_restore),
+        Err(Z80Error::InvalidSnapshot)
+    );
+}
+
+#[test]
+fn int_is_not_accepted_when_iff1_is_clear_even_if_iff2_is_set() {
+    let mut cpu = Z80::new_with_architectural_state(
+        Z80Registers::default(),
+        Z80ArchitecturalState {
+            iff1: false,
+            iff2: true,
+            ..Z80ArchitecturalState::synthetic_zeroed()
+        },
+    );
+    cpu.set_interrupt_lines(true, false);
+    execute_single_m1_register_instruction(&mut cpu, 0x00);
+
+    assert!(!cpu.architectural_state().int_accept_pending);
+    assert!(!cpu.architectural_state().iff1);
+    assert!(cpu.architectural_state().iff2);
+    assert!(matches!(
+        cpu.next_action(),
+        Err(Z80Error::NoInstructionActive)
+    ));
+    assert!(cpu.begin_instruction().is_ok());
+}
+
+#[test]
+fn ei_inhibits_int_through_the_following_complete_instruction() {
+    let mut cpu = Z80::new(Z80Registers::default());
+    cpu.set_interrupt_lines(true, false);
+
+    execute_single_m1_register_instruction(&mut cpu, 0xFB);
+    assert!(cpu.architectural_state().iff1);
+    assert!(cpu.architectural_state().iff2);
+    assert!(cpu.architectural_state().ei_delay);
+    assert!(!cpu.architectural_state().int_accept_pending);
+
+    execute_single_m1_register_instruction(&mut cpu, 0x00);
+    assert!(!cpu.architectural_state().ei_delay);
+    assert!(cpu.architectural_state().int_accept_pending);
+    assert!(!cpu.architectural_state().iff1);
+    assert!(!cpu.architectural_state().iff2);
+}
+
+#[test]
+fn di_prevents_int_acceptance_when_int_is_already_asserted() {
+    let mut cpu = Z80::new_with_architectural_state(
+        Z80Registers::default(),
+        Z80ArchitecturalState {
+            iff1: true,
+            iff2: true,
+            ..Z80ArchitecturalState::synthetic_zeroed()
+        },
+    );
+    cpu.set_interrupt_lines(true, false);
+    execute_single_m1_register_instruction(&mut cpu, 0xF3);
+
+    assert!(!cpu.architectural_state().iff1);
+    assert!(!cpu.architectural_state().iff2);
+    assert!(!cpu.architectural_state().ei_delay);
+    assert!(!cpu.architectural_state().int_accept_pending);
+}
+
+#[test]
+fn nmi_edge_has_priority_over_int_at_the_same_instruction_boundary() {
+    let mut cpu = Z80::new_with_architectural_state(
+        Z80Registers::default(),
+        Z80ArchitecturalState {
+            iff1: true,
+            iff2: true,
+            ..Z80ArchitecturalState::synthetic_zeroed()
+        },
+    );
+    let instruction_id = cpu.begin_instruction().unwrap();
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    cpu.complete_m1_tstate(wait(
+        instruction_id,
+        0,
+        WaitBoundary::T2Falling,
+        false,
+    ))
+    .unwrap();
+    cpu.complete_m1_tstate(opcode(instruction_id, 0x00)).unwrap();
+    cpu.set_interrupt_lines(true, true);
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    assert!(matches!(
+        cpu.next_action(),
+        Ok(Z80Action::InstructionBoundary { opcode: 0x00 })
+    ));
+    cpu.acknowledge_instruction_boundary().unwrap();
+
+    assert!(!cpu.architectural_state().int_accept_pending);
+    assert!(cpu.architectural_state().interrupt_lines.int_level);
+    assert!(cpu.architectural_state().interrupt_lines.nmi_edge_pending);
+
+    let nmi_ack = cpu.begin_instruction().unwrap();
+    assert!(matches!(
+        cpu.snapshot().execution,
+        Z80ExecutionSnapshot::M1(M1Snapshot {
+            purpose: M1Purpose::NmiAcknowledge,
+            ..
+        })
+    ));
+    assert!(matches!(
+        cpu.next_action(),
+        Ok(Z80Action::M1(pins)) if pins.address == 1 && pins.phase == M1Phase::T1
+    ));
+    assert!(!cpu.architectural_state().iff1);
+    assert!(cpu.architectural_state().interrupt_lines.int_level);
+    assert!(!cpu.architectural_state().interrupt_lines.nmi_edge_pending);
+    assert!(nmi_ack > 0);
+}
+
+#[test]
+fn int_is_accepted_at_halt_refresh_boundary_and_exits_halt() {
+    let mut cpu = Z80::new_with_architectural_state(
+        Z80Registers::default(),
+        Z80ArchitecturalState {
+            iff1: true,
+            iff2: true,
+            ..Z80ArchitecturalState::synthetic_zeroed()
+        },
+    );
+    execute_single_m1_register_instruction(&mut cpu, 0x76);
+    assert!(cpu.architectural_state().halted);
+
+    cpu.set_interrupt_lines(true, false);
+    let halt_id = cpu.begin_instruction().unwrap();
+    assert!(matches!(
+        cpu.snapshot().execution,
+        Z80ExecutionSnapshot::M1(M1Snapshot {
+            purpose: M1Purpose::HaltFetch,
+            ..
+        })
+    ));
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    cpu.complete_m1_tstate(wait(halt_id, 0, WaitBoundary::T2Falling, false))
+        .unwrap();
+    cpu.complete_m1_tstate(opcode(halt_id, 0x00)).unwrap();
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InstructionBoundary { opcode: 0x00 }
+    );
+    assert!(cpu.architectural_state().halted);
+
+    cpu.acknowledge_instruction_boundary().unwrap();
+    assert!(!cpu.architectural_state().halted);
+    assert!(cpu.architectural_state().int_accept_pending);
+    assert!(!cpu.architectural_state().iff1);
+    assert!(!cpu.architectural_state().iff2);
+}
+
+#[test]
+fn ei_delay_expires_after_a_prefixed_instruction_before_int_acceptance() {
+    let mut cpu = Z80::new(Z80Registers::default());
+    cpu.set_interrupt_lines(true, false);
+    execute_single_m1_register_instruction(&mut cpu, 0xFB);
+    assert!(cpu.architectural_state().ei_delay);
+
+    let first = cpu.begin_instruction().unwrap();
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    cpu.complete_m1_tstate(wait(first, 0, WaitBoundary::T2Falling, false))
+        .unwrap();
+    cpu.complete_m1_tstate(opcode(first, 0xED)).unwrap();
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+    let Z80Action::M1(second_pins) = cpu.next_action().unwrap() else {
+        panic!("ED instruction must request its second M1");
+    };
+    let second = second_pins.transaction_id;
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    cpu.complete_m1_tstate(wait(second, 0, WaitBoundary::T2Falling, false))
+        .unwrap();
+    cpu.complete_m1_tstate(opcode(second, 0x46)).unwrap();
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InstructionBoundary { opcode: 0x46 }
+    );
+    assert!(cpu.architectural_state().ei_delay);
+    cpu.acknowledge_instruction_boundary().unwrap();
+    assert!(!cpu.architectural_state().ei_delay);
+    assert!(cpu.architectural_state().int_accept_pending);
+}
+
+fn sms1_intack_authorization(
+    transaction_key: TransactionKey,
+) -> sun_device_contracts::InterruptAcknowledgeAuthorization {
+    let selector = InterruptAcknowledgeAuthorizationSelector::new(
+        ProfileIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+        SoftwareDeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+        DeviceIdentity::new(
+            "sms-physical-identity-unresolved",
+            DeviceRevision::Unknown,
+        )
+        .unwrap(),
+        IoOperationId::new("sms1.vdp.interrupt-acknowledge").unwrap(),
+    );
+    let runtime =
+        IoCommitRuntimeIdentity::new(transaction_key.owner, transaction_key.generation).unwrap();
+    resolve_software_compatibility_interrupt_acknowledge_authorization(selector, runtime).unwrap()
+}
+
+#[test]
+fn im2_service_preserves_raw_vector_wraps_table_and_snapshots_all_phases() {
+    let mut cpu = Z80::new_with_identity(
+        Z80Registers {
+            pc: 0x1000,
+            sp: 0xD000,
+            i: 0xFF,
+            r: 0xFD,
+            ..Z80Registers::default()
+        },
+        1,
+        1,
+    );
+    cpu.architectural_state.interrupt_mode = Z80InterruptMode::Mode2;
+    cpu.architectural_state.iff1 = true;
+    cpu.architectural_state.iff2 = true;
+    cpu.set_interrupt_lines(true, false);
+
+    let opcode_id = cpu.begin_instruction().unwrap();
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    cpu.complete_m1_tstate(io_wait(
+        opcode_id, 0, WaitBoundary::T2Falling, false,
+    )).unwrap();
+    cpu.complete_m1_tstate(opcode_io(opcode_id, 0x00)).unwrap();
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    cpu.acknowledge_instruction_boundary().unwrap();
+
+    let intack_id = cpu.begin_instruction().unwrap();
+    let mut elapsed_tstates = 0;
+    cpu.complete_interrupt_acknowledge_tstate(Z80TStateInput::default(), None).unwrap();
+    elapsed_tstates += 1;
+    cpu = Z80::restore(cpu.snapshot()).unwrap();
+    cpu.complete_interrupt_acknowledge_tstate(
+        wait_for_key(io_key(intack_id), 0, WaitBoundary::T2Falling, false), None,
+    ).unwrap();
+    elapsed_tstates += 1;
+    cpu = Z80::restore(cpu.snapshot()).unwrap();
+    cpu.complete_interrupt_acknowledge_tstate(
+        wait_for_key(io_key(intack_id), 1, WaitBoundary::TwFalling, false), None,
+    ).unwrap();
+    elapsed_tstates += 1;
+    cpu = Z80::restore(cpu.snapshot()).unwrap();
+    cpu.complete_interrupt_acknowledge_tstate(
+        wait_for_key(io_key(intack_id), 2, WaitBoundary::TwFalling, false), None,
+    ).unwrap();
+    elapsed_tstates += 1;
+    cpu = Z80::restore(cpu.snapshot()).unwrap();
+    cpu.complete_interrupt_acknowledge_tstate(
+        Z80TStateInput::default(),
+        Some(im2_interrupt_vector_sample(intack_id, 0xFF)),
+    ).unwrap();
+    elapsed_tstates += 1;
+    cpu = Z80::restore(cpu.snapshot()).unwrap();
+    let Z80Action::InterruptAcknowledge(t4) = cpu.next_action().unwrap() else {
+        panic!("INTACK T4 refresh tail expected");
+    };
+    assert_eq!(t4.phase, InterruptAcknowledgePhase::T4);
+    assert_eq!(t4.refresh_address, 0xFFFF);
+    cpu.complete_interrupt_acknowledge_tstate(Z80TStateInput::default(), None).unwrap();
+    elapsed_tstates += 1;
+    cpu = Z80::restore(cpu.snapshot()).unwrap();
+
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InternalTState {
+            opcode: 0xFF,
+            phase: InternalTStatePhase::T5,
+        }
+    );
+    cpu.complete_internal_tstate(Z80TStateInput::default()).unwrap();
+    elapsed_tstates += 1;
+    cpu = Z80::restore(cpu.snapshot()).unwrap();
+
+    complete_stack_write(&mut cpu, intack_id + 1, 0xCFFF, 0x10);
+    elapsed_tstates += 3;
+    complete_stack_write(&mut cpu, intack_id + 2, 0xCFFE, 0x01);
+    elapsed_tstates += 3;
+    assert_eq!(cpu.registers().sp, 0xCFFE);
+
+    // Raw FF is not masked: I:vector = FFFF, and the high-byte read wraps
+    // from FFFF to 0000 at the 16-bit boundary.
+    complete_im2_memory_read_cycle(&mut cpu, intack_id + 3, 0xFFFF, 0x34);
+    elapsed_tstates += 3;
+    complete_im2_memory_read_cycle(&mut cpu, intack_id + 4, 0x0000, 0x12);
+    elapsed_tstates += 3;
+
+    assert_eq!(elapsed_tstates, 19);
+    assert_eq!(cpu.registers().pc, 0x1234);
+    assert_eq!(cpu.registers().sp, 0xCFFE);
+    assert_eq!(cpu.registers().i, 0xFF);
+    assert_eq!(cpu.registers().r, 0xFF);
+    assert!(!cpu.architectural_state().iff1);
+    assert!(!cpu.architectural_state().iff2);
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InstructionBoundary { opcode: 0xFF }
+    );
+}
+
+#[test]
+fn accepted_sms1_im1_intack_runs_six_states_and_snapshots_each_phase() {
+    let mut cpu = Z80::new_with_identity(
+        Z80Registers {
+            pc: 0x1000,
+            i: 0x12,
+            r: 0xFE,
+            ..Z80Registers::default()
+        },
+        1,
+        1,
+    );
+    cpu.architectural_state.interrupt_mode = Z80InterruptMode::Mode1;
+    cpu.architectural_state.iff1 = true;
+    cpu.architectural_state.iff2 = true;
+    cpu.set_interrupt_lines(true, false);
+
+    // Complete a NOP, then accept INT at its instruction boundary.
+    let opcode_id = cpu.begin_instruction().unwrap();
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    cpu.complete_m1_tstate(io_wait(opcode_id, 0, WaitBoundary::T2Falling, false))
+        .unwrap();
+    cpu.complete_m1_tstate(opcode_io(opcode_id, 0x00)).unwrap();
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InstructionBoundary { opcode: 0x00 }
+    );
+    cpu.acknowledge_instruction_boundary().unwrap();
+    assert!(cpu.architectural_state().int_accept_pending);
+    assert!(!cpu.architectural_state().iff1);
+    assert!(!cpu.architectural_state().iff2);
+
+    let pc_after_instruction = cpu.registers().pc;
+    let r_after_instruction = cpu.registers().r;
+    let intack_id = cpu.begin_instruction().unwrap();
+    assert!(!cpu.architectural_state().int_accept_pending);
+    let transaction_key = io_key(intack_id);
+    let descriptor = TransactionDescriptor::interrupt_acknowledge_authorized(
+        transaction_key,
+        pc_after_instruction,
+        1,
+        sms1_intack_authorization(transaction_key),
+    )
+    .unwrap();
+    let mut ledger = PendingBusTransaction::new(descriptor).unwrap();
+    ledger.begin().unwrap();
+
+    let t2 = ledger
+        .record_wait_sample(
+            transaction_key,
+            0,
+            WaitSource::SoftwareProfile,
+            WaitBoundary::T2Falling,
+            false,
+        )
+        .unwrap();
+    let tw1 = ledger
+        .record_wait_sample(
+            transaction_key,
+            1,
+            WaitSource::SoftwareProfile,
+            WaitBoundary::TwFalling,
+            false,
+        )
+        .unwrap();
+    let tw2 = ledger
+        .record_wait_sample(
+            transaction_key,
+            2,
+            WaitSource::SoftwareProfile,
+            WaitBoundary::TwFalling,
+            false,
+        )
+        .unwrap();
+
+    let Z80Action::InterruptAcknowledge(t1_pins) = cpu.next_action().unwrap() else {
+        panic!("INTACK T1 expected");
+    };
+    assert_eq!(t1_pins.phase, InterruptAcknowledgePhase::T1);
+    assert!(!t1_pins.m1_n);
+    assert!(t1_pins.iorq_n);
+    assert!(t1_pins.mreq_n);
+    assert!(t1_pins.rd_n);
+    assert!(t1_pins.wr_n);
+    assert_eq!(t1_pins.address, pc_after_instruction);
+    cpu.complete_interrupt_acknowledge_tstate(Z80TStateInput::default(), None)
+        .unwrap();
+    cpu = Z80::restore(cpu.snapshot()).unwrap();
+
+    let Z80Action::InterruptAcknowledge(t2_pins) = cpu.next_action().unwrap() else {
+        panic!("INTACK T2 expected");
+    };
+    assert_eq!(t2_pins.phase, InterruptAcknowledgePhase::T2);
+    assert!(t2_pins.wait_sample);
+    assert!(t2_pins.iorq_n);
+    cpu.complete_interrupt_acknowledge_tstate(
+        Z80TStateInput {
+            wait_observation: Some(t2),
+            ..Z80TStateInput::default()
+        },
+        None,
+    )
+    .unwrap();
+    cpu = Z80::restore(cpu.snapshot()).unwrap();
+
+    let Z80Action::InterruptAcknowledge(tw1_pins) = cpu.next_action().unwrap() else {
+        panic!("INTACK TW1 expected");
+    };
+    assert_eq!(tw1_pins.phase, InterruptAcknowledgePhase::Tw1);
+    assert!(!tw1_pins.iorq_n);
+    assert!(tw1_pins.wait_sample);
+    cpu.complete_interrupt_acknowledge_tstate(
+        Z80TStateInput {
+            wait_observation: Some(tw1),
+            ..Z80TStateInput::default()
+        },
+        None,
+    )
+    .unwrap();
+    cpu = Z80::restore(cpu.snapshot()).unwrap();
+
+    let Z80Action::InterruptAcknowledge(tw2_pins) = cpu.next_action().unwrap() else {
+        panic!("INTACK TW2 expected");
+    };
+    assert_eq!(tw2_pins.phase, InterruptAcknowledgePhase::Tw2);
+    assert!(!tw2_pins.iorq_n);
+    assert!(tw2_pins.wait_sample);
+    cpu.complete_interrupt_acknowledge_tstate(
+        Z80TStateInput {
+            wait_observation: Some(tw2),
+            ..Z80TStateInput::default()
+        },
+        None,
+    )
+    .unwrap();
+    cpu = Z80::restore(cpu.snapshot()).unwrap();
+
+    let Z80Action::InterruptAcknowledge(t3_pins) = cpu.next_action().unwrap() else {
+        panic!("INTACK T3 expected");
+    };
+    assert_eq!(t3_pins.phase, InterruptAcknowledgePhase::T3);
+    assert!(!t3_pins.iorq_n);
+    assert!(!t3_pins.vector_sample);
+    assert!(!t3_pins.refresh_on_completion);
+    assert_eq!(t3_pins.address, pc_after_instruction);
+    cpu.complete_interrupt_acknowledge_tstate(Z80TStateInput::default(), None)
+        .unwrap();
+    cpu = Z80::restore(cpu.snapshot()).unwrap();
+
+    assert_eq!(cpu.registers().pc, pc_after_instruction);
+    assert_eq!(cpu.registers().r, r_after_instruction);
+    let Z80Action::InterruptAcknowledge(t4_pins) = cpu.next_action().unwrap() else {
+        panic!("INTACK T4 refresh expected");
+    };
+    assert_eq!(t4_pins.phase, InterruptAcknowledgePhase::T4);
+    assert!(t4_pins.m1_n);
+    assert!(t4_pins.iorq_n);
+    assert!(!t4_pins.mreq_n);
+    assert!(!t4_pins.rfsh_n);
+    assert!(!t4_pins.wait_sample);
+    assert!(!t4_pins.vector_sample);
+    assert!(t4_pins.refresh_on_completion);
+    assert_eq!(t4_pins.address, pc_after_instruction);
+    assert_eq!(t4_pins.refresh_address, 0x1280);
+    cpu.complete_interrupt_acknowledge_tstate(Z80TStateInput::default(), None)
+        .unwrap();
+
+    assert_eq!(cpu.registers().pc, pc_after_instruction);
+    assert_eq!(
+        cpu.registers().r,
+        (r_after_instruction & 0x80) | (r_after_instruction.wrapping_add(1) & 0x7F)
+    );
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InternalTState {
+            opcode: 0xFF,
+            phase: InternalTStatePhase::T5,
+        }
+    );
+    assert_eq!(
+        cpu.begin_instruction(),
+        Err(Z80Error::InstructionAlreadyActive)
+    );
+    ledger.complete().unwrap();
+
+    // IM1 now enters the normal, resumable RST 38h stack path. SP wraps
+    // through 0000h; high then low return-PC bytes are committed independently.
+    cpu = Z80::restore(cpu.snapshot()).unwrap();
+    cpu.complete_internal_tstate(Z80TStateInput::default())
+        .unwrap();
+    complete_stack_write(&mut cpu, intack_id + 1, 0xFFFF, (pc_after_instruction >> 8) as u8);
+    assert_eq!(cpu.registers().sp, 0xFFFE);
+    complete_stack_write(&mut cpu, intack_id + 2, 0xFFFE, 0x01);
+    assert_eq!(cpu.registers().sp, 0xFFFE);
+    assert_eq!(cpu.registers().pc, 0x0038);
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InstructionBoundary { opcode: 0xFF }
+    );
+}
+
+#[test]
+fn intack_mode1_exposes_t2_wait_sample_without_requesting_a_vector() {
+    let mut cpu = Z80::new_with_identity(Z80Registers::default(), 1, 1);
+    cpu.architectural_state.interrupt_mode = Z80InterruptMode::Mode1;
+    cpu.architectural_state.iff1 = true;
+    cpu.architectural_state.iff2 = true;
+    cpu.set_interrupt_lines(true, false);
+    let id = cpu.begin_instruction().unwrap();
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    cpu.complete_m1_tstate(io_wait(id, 0, WaitBoundary::T2Falling, false))
+        .unwrap();
+    cpu.complete_m1_tstate(opcode_io(id, 0x00)).unwrap();
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    cpu.acknowledge_instruction_boundary().unwrap();
+    let _ = cpu.begin_instruction().unwrap();
+    cpu.complete_interrupt_acknowledge_tstate(Z80TStateInput::default(), None)
+        .unwrap();
+    let action = cpu.next_action().unwrap();
+    assert!(matches!(
+        action,
+        Z80Action::InterruptAcknowledge(pins)
+            if pins.phase == InterruptAcknowledgePhase::T2
+    ));
+}
+
+#[test]
+fn im1_int_acceptance_preflights_both_stack_transaction_ids_atomically() {
+    let mut cpu = Z80::new_with_architectural_state(
+        Z80Registers::default(),
+        Z80ArchitecturalState {
+            interrupt_mode: Z80InterruptMode::Mode1,
+            int_accept_pending: true,
+            ..Z80ArchitecturalState::synthetic_zeroed()
+        },
+    );
+    cpu.next_transaction_id = u64::MAX - 1;
+    let before = cpu.snapshot();
+
+    assert_eq!(
+        cpu.begin_instruction(),
+        Err(Z80Error::RequestIdExhausted)
+    );
+    assert_eq!(cpu.snapshot(), before);
+}
+
+fn complete_im0_acknowledge(cpu: &mut Z80, injected_opcode: u8) -> u64 {
+    complete_im0_acknowledge_with_wait(cpu, injected_opcode, 0)
+}
+
+fn complete_im0_acknowledge_with_wait(
+    cpu: &mut Z80,
+    injected_opcode: u8,
+    wait_tstates: u8,
+) -> u64 {
+    assert!(wait_tstates <= 2);
+    let transaction_id = cpu.begin_instruction().unwrap();
+    cpu.complete_interrupt_acknowledge_tstate(Z80TStateInput::default(), None)
+        .unwrap();
+    *cpu = Z80::restore(cpu.snapshot()).unwrap();
+    cpu.complete_interrupt_acknowledge_tstate(
+        wait_for_key(
+            io_key(transaction_id),
+            0,
+            WaitBoundary::T2Falling,
+            wait_tstates >= 1,
+        ),
+        None,
+    )
+    .unwrap();
+    *cpu = Z80::restore(cpu.snapshot()).unwrap();
+    cpu.complete_interrupt_acknowledge_tstate(
+        wait_for_key(
+            io_key(transaction_id),
+            1,
+            WaitBoundary::TwFalling,
+            wait_tstates >= 2,
+        ),
+        None,
+    )
+    .unwrap();
+    *cpu = Z80::restore(cpu.snapshot()).unwrap();
+    cpu.complete_interrupt_acknowledge_tstate(
+        wait_for_key(
+            io_key(transaction_id),
+            2,
+            WaitBoundary::TwFalling,
+            false,
+        ),
+        None,
+    )
+    .unwrap();
+    *cpu = Z80::restore(cpu.snapshot()).unwrap();
+    cpu.complete_interrupt_acknowledge_tstate(
+        Z80TStateInput::default(),
+        Some(im2_interrupt_vector_sample(transaction_id, injected_opcode)),
+    )
+    .unwrap();
+    *cpu = Z80::restore(cpu.snapshot()).unwrap();
+    cpu.complete_interrupt_acknowledge_tstate(Z80TStateInput::default(), None)
+        .unwrap();
+    transaction_id
+}
+
+fn im0_pending_cpu(registers: Z80Registers) -> Z80 {
+    let mut cpu = Z80::new_with_identity(registers, 1, 1);
+    cpu.architectural_state = Z80ArchitecturalState {
+        interrupt_mode: Z80InterruptMode::Mode0,
+        int_accept_pending: true,
+        ..Z80ArchitecturalState::synthetic_zeroed()
+    };
+    cpu
+}
+
+#[test]
+fn im0_injected_nop_executes_without_incrementing_pc_and_refreshes_once() {
+    let initial = Z80Registers {
+        pc: 0x4000,
+        r: 0xFE,
+        ..Z80Registers::default()
+    };
+    let mut cpu = im0_pending_cpu(initial);
+    complete_im0_acknowledge(&mut cpu, 0x00);
+
+    assert_eq!(cpu.registers().pc, initial.pc);
+    assert_eq!(cpu.registers().r, 0xFF);
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InstructionBoundary { opcode: 0x00 }
+    );
+    assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0x00));
+}
+
+#[test]
+fn im0_injected_immediate_opcode_reads_operand_from_unchanged_pc() {
+    let initial = Z80Registers {
+        pc: 0x4567,
+        r: 0x7F,
+        ..Z80Registers::default()
+    };
+    let mut cpu = im0_pending_cpu(initial);
+    let intack_id = complete_im0_acknowledge(&mut cpu, 0x3E);
+
+    assert_eq!(cpu.registers().pc, initial.pc);
+    assert_eq!(cpu.registers().r, 0x00);
+    let Z80Action::MemoryRead(read_t1) = cpu.next_action().unwrap() else {
+        panic!("expected injected LD A,n operand memory read");
+    };
+    assert_eq!(read_t1.transaction_id, intack_id + 1);
+    assert_eq!(read_t1.address, initial.pc);
+    assert_eq!(read_t1.phase, MemoryReadPhase::T1);
+
+    cpu.complete_memory_read_tstate(Z80TStateInput::default())
+        .unwrap();
+    cpu = Z80::restore(cpu.snapshot()).unwrap();
+    cpu.complete_memory_read_tstate(wait_for_key(
+        io_key(read_t1.transaction_id),
+        0,
+        WaitBoundary::T2Falling,
+        false,
+    ))
+    .unwrap();
+    cpu = Z80::restore(cpu.snapshot()).unwrap();
+    cpu.complete_memory_read_tstate(memory_io(read_t1.transaction_id, 0xA7))
+        .unwrap();
+    cpu = Z80::restore(cpu.snapshot()).unwrap();
+
+    assert_eq!(cpu.registers().a, 0xA7);
+    assert_eq!(cpu.registers().pc, initial.pc.wrapping_add(1));
+    assert_eq!(cpu.registers().r, 0x00);
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InstructionBoundary { opcode: 0x3E }
+    );
+}
+
+#[test]
+fn im0_injected_ed_prefix_fetches_terminal_opcode_from_memory() {
+    let initial = Z80Registers {
+        pc: 0x5000,
+        r: 0xFE,
+        ..Z80Registers::default()
+    };
+    let mut cpu = im0_pending_cpu(initial);
+    complete_im0_acknowledge(&mut cpu, 0xED);
+
+    assert_eq!(cpu.registers().pc, initial.pc);
+    assert!(matches!(
+        cpu.next_action().unwrap(),
+        Z80Action::M1(pins)
+            if pins.address == initial.pc && pins.phase == M1Phase::T1
+    ));
+
+    let terminal_m1 = match cpu.next_action().unwrap() {
+        Z80Action::M1(pins) => pins.transaction_id,
+        other => panic!("expected terminal ED opcode M1, got {other:?}"),
+    };
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    cpu.complete_m1_tstate(wait_for_key(
+        io_key(terminal_m1),
+        0,
+        WaitBoundary::T2Falling,
+        false,
+    ))
+    .unwrap();
+    cpu.complete_m1_tstate(opcode_io(terminal_m1, 0x46)).unwrap();
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+    assert_eq!(cpu.registers().pc, initial.pc.wrapping_add(1));
+    assert_eq!(cpu.registers().r, 0x80);
+    assert_eq!(
+        cpu.architectural_state().interrupt_mode,
+        Z80InterruptMode::Mode0
+    );
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InstructionBoundary { opcode: 0x46 }
+    );
+}
+
+fn complete_im0_memory_m1(cpu: &mut Z80, transaction_id: u64, opcode_byte: u8) {
+    let Z80Action::M1(t1) = cpu.next_action().unwrap() else {
+        panic!("expected continuation M1 T1");
+    };
+    assert_eq!(t1.transaction_id, transaction_id);
+    assert_eq!(t1.phase, M1Phase::T1);
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    *cpu = Z80::restore(cpu.snapshot()).unwrap();
+    cpu.complete_m1_tstate(wait_for_key(
+        io_key(transaction_id),
+        0,
+        WaitBoundary::T2Falling,
+        false,
+    ))
+    .unwrap();
+    *cpu = Z80::restore(cpu.snapshot()).unwrap();
+    cpu.complete_m1_tstate(opcode_io(transaction_id, opcode_byte))
+        .unwrap();
+    *cpu = Z80::restore(cpu.snapshot()).unwrap();
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    *cpu = Z80::restore(cpu.snapshot()).unwrap();
+}
+
+#[test]
+fn im0_injected_cb_prefix_executes_memory_fetched_terminal_opcode() {
+    let initial = Z80Registers {
+        pc: 0x5100,
+        r: 0xFE,
+        bc: 0x8100,
+        ..Z80Registers::default()
+    };
+    let mut cpu = im0_pending_cpu(initial);
+    let intack_id = complete_im0_acknowledge(&mut cpu, 0xCB);
+    complete_im0_memory_m1(&mut cpu, intack_id + 1, 0x00); // RLC B
+
+    assert_eq!(cpu.registers().bc >> 8, 0x03);
+    assert_eq!(cpu.registers().pc, initial.pc.wrapping_add(1));
+    assert_eq!(cpu.registers().r, 0x80);
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InstructionBoundary { opcode: 0x00 }
+    );
+}
+
+#[test]
+fn im0_injected_index_prefix_uses_terminal_opcode_from_memory() {
+    for (injected_prefix, ix, iy, expected_pc) in [
+        (0xDD, 0x1234, 0x5678, 0x1234),
+        (0xFD, 0x1234, 0x5678, 0x5678),
+    ] {
+        let initial = Z80Registers {
+            pc: 0x5200,
+            r: 0xFE,
+            ..Z80Registers::default()
+        };
+        let mut arch = Z80ArchitecturalState::synthetic_zeroed();
+        arch.ix = ix;
+        arch.iy = iy;
+        let mut cpu = Z80::new_with_identity(initial, 1, 1);
+        cpu.architectural_state = arch;
+        cpu.architectural_state.interrupt_mode = Z80InterruptMode::Mode0;
+        cpu.architectural_state.int_accept_pending = true;
+
+        let intack_id = complete_im0_acknowledge(&mut cpu, injected_prefix);
+        complete_im0_memory_m1(&mut cpu, intack_id + 1, 0xE9); // JP (IX)/(IY)
+
+        assert_eq!(cpu.registers().pc, expected_pc);
+        assert_eq!(cpu.registers().r, 0x80);
+        assert_eq!(
+            cpu.next_action().unwrap(),
+            Z80Action::InstructionBoundary { opcode: 0xE9 }
+        );
+    }
+}
+
+#[test]
+fn im0_injected_repeated_index_prefix_uses_last_prefix_from_memory() {
+    for (first_prefix, second_prefix, expected_pc) in
+        [(0xDD, 0xFD, 0x5678), (0xFD, 0xDD, 0x1234)]
+    {
+        let initial = Z80Registers {
+            pc: 0x5300,
+            r: 0xFC,
+            ..Z80Registers::default()
+        };
+        let mut arch = Z80ArchitecturalState::synthetic_zeroed();
+        arch.ix = 0x1234;
+        arch.iy = 0x5678;
+        let mut cpu = Z80::new_with_identity(initial, 1, 1);
+        cpu.architectural_state = arch;
+        cpu.architectural_state.interrupt_mode = Z80InterruptMode::Mode0;
+        cpu.architectural_state.int_accept_pending = true;
+
+        let intack_id = complete_im0_acknowledge(&mut cpu, first_prefix);
+        complete_im0_memory_m1(&mut cpu, intack_id + 1, second_prefix);
+        complete_im0_memory_m1(&mut cpu, intack_id + 2, 0xE9);
+
+        assert_eq!(cpu.registers().pc, expected_pc);
+        assert_eq!(cpu.registers().r, 0xFF);
+        assert_eq!(
+            cpu.next_action().unwrap(),
+            Z80Action::InstructionBoundary { opcode: 0xE9 }
+        );
+    }
+}
+
+#[test]
+fn im0_injected_index_prefix_is_overridden_by_memory_fetched_ed_prefix() {
+    let initial = Z80Registers {
+        pc: 0x5400,
+        r: 0xFB,
+        a: 0x01,
+        ..Z80Registers::default()
+    };
+    let mut arch = Z80ArchitecturalState::synthetic_zeroed();
+    arch.ix = 0x1234;
+    let mut cpu = Z80::new_with_identity(initial, 1, 1);
+    cpu.architectural_state = arch;
+    cpu.architectural_state.interrupt_mode = Z80InterruptMode::Mode0;
+    cpu.architectural_state.int_accept_pending = true;
+
+    let intack_id = complete_im0_acknowledge(&mut cpu, 0xDD);
+    complete_im0_memory_m1(&mut cpu, intack_id + 1, 0xED);
+    complete_im0_memory_m1(&mut cpu, intack_id + 2, 0x44); // NEG
+
+    assert_eq!(cpu.registers().a, 0xFF);
+    assert_eq!(cpu.registers().pc, initial.pc.wrapping_add(2));
+    assert_eq!(cpu.registers().r, 0xFE);
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InstructionBoundary { opcode: 0x44 }
+    );
+}
+
+fn complete_im0_memory_read_cycle(
+    cpu: &mut Z80,
+    transaction_id: u64,
+    address: u16,
+    data: u8,
+    wait_tstates: u8,
+) {
+    let Z80Action::MemoryRead(t1) = cpu.next_action().unwrap() else {
+        panic!("expected IM0 continuation memory-read T1");
+    };
+    assert_eq!(t1.transaction_id, transaction_id);
+    assert_eq!(t1.address, address);
+    assert_eq!(t1.phase, MemoryReadPhase::T1);
+    cpu.complete_memory_read_tstate(Z80TStateInput::default())
+        .unwrap();
+    *cpu = Z80::restore(cpu.snapshot()).unwrap();
+
+    cpu.complete_memory_read_tstate(wait_for_key(
+        io_key(transaction_id),
+        0,
+        WaitBoundary::T2Falling,
+        wait_tstates != 0,
+    ))
+    .unwrap();
+    *cpu = Z80::restore(cpu.snapshot()).unwrap();
+
+    for wait_index in 1..=u32::from(wait_tstates) {
+        cpu.complete_memory_read_tstate(wait_for_key(
+            io_key(transaction_id),
+            wait_index,
+            WaitBoundary::TwFalling,
+            wait_index < u32::from(wait_tstates),
+        ))
+        .unwrap();
+        *cpu = Z80::restore(cpu.snapshot()).unwrap();
+    }
+
+    cpu.complete_memory_read_tstate(memory_io(transaction_id, data))
+        .unwrap();
+    *cpu = Z80::restore(cpu.snapshot()).unwrap();
+}
+
+#[test]
+fn im0_injected_rst_pushes_original_pc_and_jumps_to_device_selected_vector() {
+    let initial = Z80Registers {
+        pc: 0x6100,
+        r: 0xFE,
+        sp: 0xD000,
+        ..Z80Registers::default()
+    };
+    let mut cpu = im0_pending_cpu(initial);
+    let intack_id = complete_im0_acknowledge(&mut cpu, 0xCF); // RST 08h
+
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InternalTState {
+            opcode: 0xCF,
+            phase: InternalTStatePhase::T5,
+        }
+    );
+    cpu.complete_internal_tstate(Z80TStateInput::default())
+        .unwrap();
+    cpu = Z80::restore(cpu.snapshot()).unwrap();
+
+    complete_stack_write(&mut cpu, intack_id + 1, 0xCFFF, 0x61);
+    complete_stack_write(&mut cpu, intack_id + 2, 0xCFFE, 0x00);
+
+    assert_eq!(cpu.registers().pc, 0x0008);
+    assert_eq!(cpu.registers().sp, 0xCFFE);
+    assert_eq!(cpu.registers().r, 0xFF);
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InstructionBoundary { opcode: 0xCF }
+    );
+}
+
+#[test]
+fn im0_injected_jp_nn_reads_two_operands_with_wait_and_restores() {
+    let initial = Z80Registers {
+        pc: 0x6200,
+        r: 0xFE,
+        ..Z80Registers::default()
+    };
+    let mut cpu = im0_pending_cpu(initial);
+    let intack_id = complete_im0_acknowledge(&mut cpu, 0xC3);
+
+    complete_im0_memory_read_cycle(&mut cpu, intack_id + 1, initial.pc, 0x34, 2);
+    complete_im0_memory_read_cycle(
+        &mut cpu,
+        intack_id + 2,
+        initial.pc.wrapping_add(1),
+        0x12,
+        0,
+    );
+
+    assert_eq!(cpu.registers().pc, 0x1234);
+    assert_eq!(cpu.registers().r, 0xFF);
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InstructionBoundary { opcode: 0xC3 }
+    );
+}
+
+#[test]
+fn im0_injected_index_prefix_continues_through_memory_fetched_indexed_cb() {
+    let initial = Z80Registers {
+        pc: 0x5500,
+        r: 0xFA,
+        sp: 0xD000,
+        ..Z80Registers::default()
+    };
+    let mut arch = Z80ArchitecturalState::synthetic_zeroed();
+    arch.ix = 0x2000;
+    let mut cpu = Z80::new_with_identity(initial, 1, 1);
+    cpu.architectural_state = arch;
+    cpu.architectural_state.interrupt_mode = Z80InterruptMode::Mode0;
+    cpu.architectural_state.int_accept_pending = true;
+
+    let intack_id = complete_im0_acknowledge(&mut cpu, 0xDD);
+    complete_im0_memory_m1(&mut cpu, intack_id + 1, 0xCB);
+    complete_im0_memory_read_cycle(
+        &mut cpu,
+        intack_id + 2,
+        initial.pc.wrapping_add(1),
+        0xFF,
+        0,
+    );
+    complete_im0_memory_read_cycle(
+        &mut cpu,
+        intack_id + 3,
+        initial.pc.wrapping_add(2),
+        0x06,
+        0,
+    );
+
+    for phase in [InternalTStatePhase::T12, InternalTStatePhase::T13] {
+        assert_eq!(
+            cpu.next_action().unwrap(),
+            Z80Action::InternalTState { opcode: 0x06, phase }
+        );
+        cpu.complete_internal_tstate(Z80TStateInput::default())
+            .unwrap();
+        cpu = Z80::restore(cpu.snapshot()).unwrap();
+    }
+
+    complete_im0_memory_read_cycle(&mut cpu, intack_id + 4, 0x1FFF, 0x81, 0);
+    let Z80Action::MemoryRead(effective_read_t4) = cpu.next_action().unwrap() else {
+        panic!("expected indexed-CB effective-read T4");
+    };
+    assert_eq!(effective_read_t4.transaction_id, intack_id + 4);
+    assert_eq!(effective_read_t4.address, 0x1FFF);
+    assert_eq!(effective_read_t4.phase, MemoryReadPhase::T4);
+    cpu.complete_memory_read_tstate(Z80TStateInput::default())
+        .unwrap();
+    cpu = Z80::restore(cpu.snapshot()).unwrap();
+
+    complete_stack_write(&mut cpu, intack_id + 5, 0x1FFF, 0x03);
+
+    assert_eq!(cpu.registers().pc, initial.pc.wrapping_add(3));
+    assert_eq!(cpu.registers().r, 0xFC);
+    assert_eq!(cpu.architectural_state().ix, 0x2000);
+    assert_eq!(cpu.architectural_state().wz, Some(0x1FFF));
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InstructionBoundary { opcode: 0x06 }
+    );
+}
+
+#[test]
+fn im0_injected_nop_survives_two_intack_wait_states_and_snapshot_restore() {
+    let initial = Z80Registers {
+        pc: 0x6600,
+        r: 0xFE,
+        ..Z80Registers::default()
+    };
+    let mut cpu = im0_pending_cpu(initial);
+    complete_im0_acknowledge_with_wait(&mut cpu, 0x00, 2);
+
+    assert_eq!(cpu.registers().pc, initial.pc);
+    assert_eq!(cpu.registers().r, 0xFF);
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InstructionBoundary { opcode: 0x00 }
+    );
 }

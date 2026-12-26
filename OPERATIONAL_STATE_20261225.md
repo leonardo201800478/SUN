@@ -1,5 +1,26 @@
 # SUN V2 — estado operacional (26/12/2026)
 
+## Checkpoint vigente — PR funcional-mestre Z80 #2138 (Draft)
+
+- A PR #2138 é a única PR funcional para completar o Z80 (estágios 07B–13). Commits incrementais são permitidos; merge parcial é proibido. A PR permanece Draft até todos os estágios, E7/E8, documentação e gates finais estarem concluídos e PASS no HEAD exato.
+- **07B — aceitação INT:** VALIDATED no SHA `5f890dc77e82b02f19471787fa1814f49ad5d4bd`; SUN V2 CI `51975789151` SUCCESS; R4 `51975789109` SUCCESS. Ainda não mergeada isoladamente.
+- **07C predecessor cinco-T:** VALIDATED historicamente no SHA `fc892bc01885f8f5c758659b4ae8cd9e2394f973`, mas SUPERSEDED pelo T4 refresh-tail. O candidato atual está no HEAD `4e35809de7bcae9f8ac41cd54838dd81e474e97b`; R4/CI exatos pendentes.
+- 07C implementa T1/T2/TW1/TW2/T3 (cinco T-states), dois TW automáticos e amostras WAIT em T2/TW1/TW2; WAIT assertado após TW2 prolonga TW externo até release. `BusOperation::InterruptAcknowledge` tem descriptor próprio e capability opaca. SMS1 software compatibility autoriza somente IM1, vetor ignorado e efeito VDP NONE.
+- Snapshot CPU-local atual: schema v45. INTACK é modelado com seis estados T1/T2/TW1/TW2/T3(vector sample)/T4(refresh tail). R incrementa e ledger termina em T4; PC/nível INT externo são preservados. T4 expõe I:R por `refresh_address` e MREQ/RFSH, sem afirmar sub-edge físico.
+- **Pendências:** serviço IM1/IM2 (07D), IM0 (07E), snapshot composto (08A), replay (08B), reset, modularização, E7, E8 e BUSREQ/BUSACK (13). Não executar ROM/BIOS antes do gate manual após conclusão integral do Z80.
+
+---
+
+## Candidato Z80-07B — aceitação INT (26/12/2026)
+
+- Branch: feat/z80-07b-int-acceptance-20261226, baseada no HEAD 31795e4fba643c3eaabe9406d5f1e48946dbf8eb após #2136.
+- Escopo implementado no candidato: latch CPU-local int_accept_pending; aceitação no boundary de instrução após expiração correta de EI delay; IFF1/IFF2 limpos; linha INT externa preservada; NMI pendente tem prioridade; HALT sai quando INT é aceita no boundary de refresh; snapshot CPU-local v42.
+- Fail-closed de transição: como 07C ainda não implementa o ciclo Interrupt Acknowledge, begin_instruction retorna Z80Error::InterruptServicePending sem reservar transaction ID nem buscar opcode quando INT já foi aceita. Não há M1 comum/callback substituindo acknowledge.
+- Testes adicionados: INT habilitada/desabilitada; EI→NOP; EI→ED prefix; DI; prioridade NMI; desasserção após aceitação; round-trip de snapshot; INT em HALT.
+- PENDING: revisão adversarial interna, CI do SHA exato, correções decorrentes, merge. Não marcar VALIDATED/MERGED antes dos checks.
+- Próxima etapa: Z80-07C — adapter/bridge Interrupt Acknowledge com M1+IORQ, dois TW automáticos, WAIT externo, SAMPLE do vetor e efeito/COMMIT device-side conforme evidência aceita.
+
+
 ## Checkpoint vigente após PR #2133 e auditoria integral Z80 (26/12/2026)
 
 - Baseline auditada de `main`: `3baf43ebe5bf9865f35c7b49e53f61f5f7a6eba4`.
@@ -211,7 +232,7 @@ Os 206 em DD/FD são 167 encodings de fallback BASE mais 39 operações IX/IY, i
 - Corrigido no mesmo branch em `269592b9df0840b28154bbd749cf8c3624913ec5`: o teste agora reconhece sequências repetidas/alternadas DD/FD para os 24 opcodes E4D. Novo workflow no HEAD corrigido pendente; E4D permanece VALIDATED pendente até todos os testes passarem.
 
 
-## Atualização de validação — PR #2131 (E4D), 2026-12-26 — correção de rustfmt
+## Atualização de validação — PR #2131 (E4D), 2026-12-26 — correção de rustfm
 
 - CI #51951907889 no HEAD `1670288b1a3c864fe4bce037dfc4a0e4cbef8d4a`: `FAIL`.
 - Jobs com falha: Windows workspace (`160625642550`) e SMS/Z80 targeted (`160625642551`), ambos no passo `cargo fmt --check`.
@@ -284,3 +305,48 @@ Os 206 em DD/FD são 167 encodings de fallback BASE mais 39 operações IX/IY, i
 - Teste: `nmi_exits_halt_only_on_repeated_m1_t4_and_resumes_acknowledge`, com snapshot/restore antes/depois de T4.
 - INT, IM0/1/2 e InterruptAcknowledge permanecem não implementados; este lote fecha apenas saída HALT por NMI.
 - Estado no HEAD `51cc88f47d1452753821a746644a1fca043dd231`: IMPLEMENTED=PASS; VALIDATED=PASS (CI #16935 / run `51966979815`, R4 #686); MERGED=PENDING. Nova atualização documental requer validação do novo HEAD.
+
+
+## Pesquisa primária para Z80-07D — IM1/IM2 (26/12/2026)
+
+- Fonte: ZiLOG *Z80 CPU User Manual*, UM008011-0816, seção CPU Response, pp. 19–20, Figura 17.
+- IM1: resposta por RST para 0038h, com PC empilhado; a descrição é equivalente à resposta NMI, mas com destino 0038h e os dois wait states do acknowledge.
+- IM2: ponteiro de tabela usa I como byte alto e o valor do dispositivo como byte baixo. A convenção periférica descrita pela ZiLOG requer sete bits e LSB zero; a tabela guarda primeiro o byte baixo do endereço de serviço e depois o byte alto. PC é empilhado e o destino é obtido da tabela. A ZiLOG informa 19 períodos: 7 acknowledge/vector + 6 save PC + 6 table fetch.
+- Preservar o byte bruto de 8 bits amostrado no INTACK. A codificação de sete bits + LSB zero deve ser tratada como convenção mode/device-specific, não como máscara genérica do core. O contrato SMS1 autorizado continua IM1-only; nenhuma autorização IM2 foi criada.
+- **Estado:** pesquisa de fonte primária concluída; implementação 07D ainda PENDING. Nenhuma semântica foi marcada IMPLEMENTED por esta atualização documental.
+
+
+## Z80-07D IM1 service — candidate implementation (26/12/2026)
+
+- Functional PR #2138 HEAD `4e35809de7bcae9f8ac41cd54838dd81e474e97b`.
+- Core IM1 T3 now enters the resumable RST 38h stack sequencer: T5 internal, push PC high then low via separate memory transactions, WAIT and WR-deassert commit, SP wrapping, final PC `0038h`.
+- CPU snapshot version 44. Tests cover snapshots across the IM1 service phases and stack wrap; SMS machine test exercises the integrated bus path using system RAM.
+- Status: IMPLEMENTED candidate; R4 `51986072298` SUCCESS; SUN V2 CI `51986072360` still in progress at this checkpoint. IM2 and IM0 remain fail-closed/PENDING. No widening of SMS1 authorization beyond IM1.
+
+
+## Z80-07C timing correction — T4 refresh tail (26/12/2026)
+
+- FACT (ZiLOG UM008011-0816, CPU Response pp. 19–20): IM1 takes two cycles more than NMI; IM2 response is described as 19 clocks split 7 acknowledge/vector + 6 stack + 6 table fetch.
+- OBSERVATION (cycle-stepped Z80 netlist trace): IM1 sequence is six acknowledge T-states, one extra internal clock, then two 3-T memory writes (13 T-states total). The trace source warns about possible undocumented differences in its Z8400-derived netlist; use as corroboration, not silicon identity.
+- INFERENCE adopted for V2: INTACK is T1/T2/TW1/TW2/T3(vector sample)/T4(refresh tail). T3 retains the vector SAMPLE boundary; T4 asserts refresh address/MREQ/RFSH, updates R and completes the adapter ledger. This yields 6T INTACK + T5 + 6T stack = 13T IM1 and provides the 7+6+6=19 structure for IM2.
+- Earlier five-T-state implementation at fc892bc01885f8f5c758659b4ae8cd9e2394f973 remains historically validated but is superseded; current T4 correction is VALIDATED as the V2 software timing model; physical sub-T-state split remains INFERENCE. Snapshot schema v45 stores the raw vector between T3 and T4. No vector normalization is performed.
+
+
+## Z80-07C T4 refresh-tail correction — 26/12/2026
+
+- The five-T predecessor was historically validated at fc892bc01885f8f5c758659b4ae8cd9e2394f973 but is superseded by the six-T candidate.
+- The current sequence is T1/T2/TW1/TW2/T3(vector SAMPLE)/T4(refresh tail). T3 captures the raw vector when the mode requires it. T4 exposes I:R through refresh_address, asserts MREQ/RFSH, updates R and completes the adapter ledger. The transaction identity address remains the interrupted PC so the ledger is stable.
+- FACT: ZiLOG UM008011-0816 says IM1 consumes two clocks more than NMI and IM2 takes 19 clocks (7 acknowledge/vector + 6 stack + 6 table). OBSERVATION: floooh cycle-stepped Z80 netlist trace shows six acknowledge T-states + one internal clock + two 3T writes for 13T IM1. INFERENCE: the final Figure 9 T3 region is represented as vector-sample T3 plus refresh T4; not a claim about sub-T-state silicon edges.
+- Snapshot schema v45 persists raw vector between T3/T4. R4 passed on previous code SHA 1cf86084f541ad48748f2234d6ee370ea0aa42c5; current docs HEAD 846c0c666fafb408467274ddcdca1c8966ed92c5 awaits exact-HEAD R4/CI. No vector masking/normalization.
+
+
+## Z80-07D IM2 genérico — VALIDATED (26/12/2026)
+
+- Código validado: SHA 1ff93ea6a34089dff21f49bf307d13d2a3392217, PR #2138 OPEN/Draft, não mergeada.
+- SUN V2 CI 51991704119 SUCCESS; R4 bus probes 51991704132 SUCCESS.
+- Regressão Windows: 197 testes sun-z80-core PASS (inclui im2_service_preserves_raw_vector_wraps_table_and_snapshots_all_phases), 124 testes sms-machine PASS e demais pacotes direcionados PASS. Workspace Windows, Linux A08-5, docs hygiene, R3 e Rust quality SUCCESS. Gates condicionais SKIPPED não contam como PASS.
+- Serviço: INTACK sample bruto → T4 refresh/R increment → T5 interno → push PC high/low em transações distintas → vector table low/high; wrap FFFF→0000; WAIT e snapshot/restore por fase. Total do modelo de software: 19T.
+- Snapshot CPU schema v46 persiste contexto IM2, raw vector, original registers e estado arquitetural relevante. Validação do contexto não congela input lines: INT pode cair e NMI edge pode ser latched durante o serviço.
+- O core não mascara o byte do vetor. Convenção periférica de sete bits + LSB zero é device-specific. Fixture de teste não cria capability de INTACK. SMS1 permanece IM1-only; nenhuma autorização IM2 foi concedida.
+- WZ/MEMPTR não recebe atribuição nova sem evidência; valor anterior é preservado. Divisão T3 SAMPLE/T4 refresh é contrato do modelo de software/INFERENCE, não afirmação de microtiming físico sub-T-state.
+- Próxima etapa: 07E IM0 injected opcode. Sem ROM/BIOS; sem merge intermediário.

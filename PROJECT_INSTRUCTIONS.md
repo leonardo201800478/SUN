@@ -1,7 +1,9 @@
+> **Checkpoint Z80 — 26/12/2026:** main base 31795e4fba643c3eaabe9406d5f1e48946dbf8eb; audit #2135 and HALT/NMI #2136 MERGED. Functional master PR #2138 remains OPEN/Draft; validated code SHA 1ff93ea6a34089dff21f49bf307d13d2a3392217. 07B INT acceptance, 07C six-T INTACK + T4 refresh tail, 07D IM1 and generic IM2 service are VALIDATED, NOT MERGED. IM1 model = 13T; IM2 model = 19T. CPU snapshot schema v46. SUN V2 CI 51991704119 SUCCESS; R4 bus probes 51991704132 SUCCESS. IM2 preserves raw vector, performs stack high/low then table low/high with 16-bit wrap, WAIT and snapshot/restore; external INT/NMI lines may change during service. SMS1 device authorization remains IM1-only; no IM2 capability is granted. Next: 07E IM0 injected opcode. Composed snapshot/replay, E7, RESET, modularization, E8/ZEXDOC/ZEXALL and BUSREQ/BUSACK remain PENDING. Conditional SKIPPED gates are not PASS. No intermediate merge; no ROM/BIOS execution; CHRONOS remains the sole time authority.
+
 > **Checkpoint de produção — 26/12/2026:** baseline auditada de `main` = `3baf43ebe5bf9865f35c7b49e53f61f5f7a6eba4`; PR #2133 F-028 MERGED; CI pós-merge #16925 / run `51958990568` SUCCESS.
 > **Cobertura Z80 DD/FD em main:** 252 implementados + 3 prefixos parciais + 1 estado classificado como ausente por espaço; DDCB/FDCB = 256/256 por espaço. Snapshot CPU-local v41.
 > **IXH/IXL/IYH/IYL:** E4D (48), E4E (32) e F-028 (12) integrados.
-> **Auditoria integral Z80:** [PR #2135](https://github.com/leonardo201800478/SUN/pull/2135), branch `audit/z80-full-20261226`; HALT exit por INT/NMI é defeito P0 confirmado; INT/IM0/1/2 e InterruptAcknowledge permanecem não implementados; E7 aberto. E8/ZEXDOC/ZEXALL continuam BLOCKED até fechamento E7.
+> **Auditoria integral Z80:** [PR #2135](https://github.com/leonardo201800478/SUN/pull/2135), branch `audit/z80-full-20261226`; HALT exit por INT/NMI é defeito P0 confirmado; INT acceptance, INTACK, IM1 e IM2 genérico estão validados na PR #2138; IM0 pendente; E7 aberto. E8/ZEXDOC/ZEXALL continuam BLOCKED até fechamento E7.
 
 > ---
 >
@@ -822,3 +824,11 @@ G0 PASS; G1 ROM/gameplay DEFERRED até runtime SMS executável; G2 PARTIAL/OPEN;
 - A08-6 ledger/publication está integrada pela PR #1907; A08-7 permanece DEFERRED e não deve ser confundida com A08-6.
 - VDP não possui clock raster autônomo; fronteiras são fornecidas externamente. PSG recebe input-clock advancement como relação de software parcial, não como caracterização física universal. IRQ VDP→Z80, production I/O, PCM, boot real e gameplay não foram validados.
 - O estado atual detalhado e as evidências permanecem em [WORK_STATE.md](WORK_STATE.md), [ROADMAP.md](ROADMAP.md) e [OPERATIONAL_STATE_20261221.md](OPERATIONAL_STATE_20261221.md). Registros anteriores neste arquivo são snapshots históricos, não substituem o estado atual.
+
+## Addendum — conclusão integral do Z80 (26/12/2026)
+
+- A PR #2138 é a única PR funcional-mestre para os estágios Z80-07B a Z80-13. Ela deve permanecer Draft e bloqueada para merge até que todos os estágios obrigatórios, E7, E8, documentação e gates finais sejam concluídos e PASS no HEAD exato.
+- Commits incrementais na mesma PR são permitidos e esperados. Não abrir PR de produção paralela para etapas Z80 e não fazer merge parcial.
+- 07B (aceitação INT) está VALIDATED. 07C (INTACK) está em implementação candidata/validação: T1/T2/TW1/TW2/T3, dois TW automáticos, WAIT amostrado em T2/TW1/TW2 e capability opaca por profile/device/operação. O perfil SMS1 admite apenas IM1, sem vector SAMPLE e com efeito de dispositivo NONE.
+- Não inferir identidade física a partir do perfil de software. IM0/IM2, COMMIT stateful, serviço pós-ack, snapshot composto, replay e BUSREQ/BUSACK permanecem etapas separadas; preservar `UNKNOWN` e fail-closed fora do perfil autorizado.
+- Não executar ROM/BIOS antes do fechamento completo do Z80 e do gate manual definido no plano; nunca versionar ROMs/BIOS.
