@@ -33,12 +33,15 @@ use sun_bus_core::{
 use sun_chronos_coordinator::{AdvanceConstraints, AdvancePlan};
 use sun_chronos_time::{ClockDomain, MachineTime};
 use sun_device_contracts::{
-    AuthorizationError, DeviceIdentity, HardwareIdentityRequirements, IoAuthorizationBasis,
+    AuthorizationError, DeviceIdentity, HardwareIdentityRequirements,
+    InterruptAcknowledgeAuthorization, InterruptAcknowledgeAuthorizationSelector,
+    IoAuthorizationBasis,
     IoCommitAuthorization, IoCommitAuthorizationSelector, IoCommitRuntimeIdentity, IoDirection,
     IoOperationId, IoReadAuthorization, IoReadAuthorizationSelector, IoReadDriveDisposition,
     IoReadEffectDisposition, IoReadEffectId, IoReadOperationContract, IoReadSampleBoundary,
     PortMatch, ProfileIdentity, SmsHardwareProfileIdentity, SoftwareDeviceModelIdentity,
     resolve_io_commit_authorization, resolve_io_read_authorization,
+    resolve_software_compatibility_interrupt_acknowledge_authorization,
     resolve_software_compatibility_io_commit_authorization,
     resolve_software_compatibility_io_read_authorization,
 };
@@ -54,7 +57,8 @@ use sun_sms_vdp::{SmsVdp, VdpRenderError, VdpRgbStaticFrame};
 use sun_z80_bus_adapter::Z80BusAdapter;
 use sun_z80_chronos_bridge::{BridgeError, GrantDecision, Z80ChronosBridge};
 use sun_z80_core::{
-    M1Phase, MemoryWritePhase, Z80, Z80Action, Z80ArchitecturalState, Z80Registers, Z80TStateInput,
+    InterruptAcknowledgePhase, M1Phase, MemoryWritePhase, Z80, Z80Action,
+    Z80ArchitecturalState, Z80InterruptMode, Z80Registers, Z80TStateInput,
 };
 
 /// Identity of the implemented software device model, not physical silicon.
@@ -430,6 +434,16 @@ impl SmsMachine {
                 };
                 admitted.then_some(inactive)
             }
+            Z80Action::InterruptAcknowledge(pins) if pins.wait_sample => {
+                let mode = match pins.interrupt_mode {
+                    Z80InterruptMode::Mode0 => 0,
+                    Z80InterruptMode::Mode1 => 1,
+                    Z80InterruptMode::Mode2 => 2,
+                };
+                self.resolve_interrupt_acknowledge_authorization(mode)
+                    .ok()
+                    .map(|_| inactive)
+            }
             Z80Action::IoWrite(pins) if pins.wait_sample => {
                 let decoded = decode_sms_io_write(pins.port_address, pins.data)?;
                 if !decoded.is_software_compatibility() {
@@ -549,6 +563,38 @@ impl SmsMachine {
             selector.with_sms_hardware_profile(hardware_profile, requirements),
             runtime,
         )
+    }
+
+    /// Resolve the exact SMS1 software-compatibility INTACK capability.
+    /// This is separate from the physical nine-field identity registry.
+    pub fn resolve_interrupt_acknowledge_authorization(
+        &self,
+        mode: u8,
+    ) -> Result<InterruptAcknowledgeAuthorization, AuthorizationError> {
+        if !self.is_sms1_software_compatibility_context() {
+            return Err(AuthorizationError::Blocked);
+        }
+        let software_model = self
+            .context
+            .device_model
+            .contract_identity()
+            .ok_or(AuthorizationError::InvalidSelector)?;
+        let runtime = IoCommitRuntimeIdentity::new(self.context.z80_owner, self.context.generation)
+            .ok_or(AuthorizationError::InvalidSelector)?;
+        let operation = IoOperationId::new("sms1.vdp.interrupt-acknowledge")
+            .ok_or(AuthorizationError::InvalidSelector)?;
+        let selector = InterruptAcknowledgeAuthorizationSelector::new(
+            self.context.profile,
+            software_model,
+            self.context.hardware,
+            operation,
+        );
+        let authorization =
+            resolve_software_compatibility_interrupt_acknowledge_authorization(selector, runtime)?;
+        if !authorization.authorizes_mode(mode) {
+            return Err(AuthorizationError::Blocked);
+        }
+        Ok(authorization)
     }
 
     pub fn begin_instruction(&mut self) -> Result<u64, SmsMachineError> {
@@ -1099,6 +1145,33 @@ impl SmsMachine {
             memory_write,
             io_write,
         } = match action {
+            Z80Action::InterruptAcknowledgeComplete { .. } => {
+                return Ok(MachineStepOutcome::BlockUnresolved {
+                    reason: MachineStepBlockReason::InterruptServicePending,
+                });
+            }
+            Z80Action::InterruptAcknowledge(pins) => {
+                let mode = match pins.interrupt_mode {
+                    Z80InterruptMode::Mode0 => 0,
+                    Z80InterruptMode::Mode1 => 1,
+                    Z80InterruptMode::Mode2 => 2,
+                };
+                if self.resolve_interrupt_acknowledge_authorization(mode).is_err()
+                    || pins.vector_sample
+                {
+                    return Ok(MachineStepOutcome::BlockUnresolved {
+                        reason: MachineStepBlockReason::InterruptAcknowledgeAuthorizationMissing,
+                    });
+                }
+                StepActionPlan {
+                    transaction_id: Some(pins.transaction_id),
+                    wait_required: pins.wait_sample,
+                    sample_value: None,
+                    transaction_complete: pins.phase == InterruptAcknowledgePhase::T3,
+                    memory_write: None,
+                    io_write: None,
+                }
+            }
             Z80Action::M1(pins) => {
                 let sample_value = if pins.phase == M1Phase::T4 {
                     None
@@ -1476,10 +1549,22 @@ impl SmsMachine {
                 .map(|pending| pending.authorization),
             _ => None,
         };
-        let grant_decision_result = self.bridge.grant_next_tstate_with_io_authorizations(
+        let interrupt_ack_authorization = match action {
+            Z80Action::InterruptAcknowledge(pins) => {
+                let mode = match pins.interrupt_mode {
+                    Z80InterruptMode::Mode0 => 0,
+                    Z80InterruptMode::Mode1 => 1,
+                    Z80InterruptMode::Mode2 => 2,
+                };
+                self.resolve_interrupt_acknowledge_authorization(mode).ok()
+            }
+            _ => None,
+        };
+        let grant_decision_result = self.bridge.grant_next_tstate_with_device_authorizations(
             constraints,
             io_write_commit_plan,
             io_read_authorization,
+            interrupt_ack_authorization,
         );
 
         let grant_decision = match grant_decision_result {
@@ -1546,6 +1631,16 @@ impl SmsMachine {
             GrantDecision::BlockedIoReadAuthorization { .. } => {
                 return Ok(MachineStepOutcome::BlockUnresolved {
                     reason: MachineStepBlockReason::IoReadAuthorizationMissing,
+                });
+            }
+            GrantDecision::BlockedInterruptAcknowledgeAuthorization { .. } => {
+                return Ok(MachineStepOutcome::BlockUnresolved {
+                    reason: MachineStepBlockReason::InterruptAcknowledgeAuthorizationMissing,
+                });
+            }
+            GrantDecision::BlockedInterruptServicePending { .. } => {
+                return Ok(MachineStepOutcome::BlockUnresolved {
+                    reason: MachineStepBlockReason::InterruptServicePending,
                 });
             }
         };
@@ -2061,6 +2156,8 @@ pub enum MachineStepBlockReason {
     IoReadAuthorizationMissing,
     IoWriteDecodeUnresolved,
     IoWriteAuthorizationMissing,
+    InterruptAcknowledgeAuthorizationMissing,
+    InterruptServicePending,
     PsgClockUnresolved,
     PsgWriteOrderingUnresolved,
 }
