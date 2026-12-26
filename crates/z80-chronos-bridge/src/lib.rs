@@ -1489,7 +1489,8 @@ fn action_is_first_tstate(action: Z80Action) -> bool {
         Z80Action::M1(pins) => pins.phase == M1Phase::T1,
         Z80Action::MemoryRead(pins) => pins.phase == MemoryReadPhase::T1,
         Z80Action::MemoryWrite(pins) => pins.phase == MemoryWritePhase::T1,
-        Z80Action::IoRead(pins) | Z80Action::IoWrite(pins) => pins.phase == IoCyclePhase::T1,
+        Z80Action::IoRead(pins) => pins.phase == IoCyclePhase::T1,
+        Z80Action::IoWrite(pins) => pins.phase == IoCyclePhase::T1,
         Z80Action::InterruptAcknowledge(pins) => {
             pins.phase == InterruptAcknowledgePhase::T1
         }
