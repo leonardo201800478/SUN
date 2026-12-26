@@ -471,3 +471,10 @@ This clarification changes the prioritization of compatibility evidence; it does
 
 **Remaining 07E coverage before closure:** operand bytes must be executed end-to-end (not only address-checked); prefix classes CB/DD/FD and mixed/repeated prefix behavior need discriminating tests; snapshot/restore at each suspended continuation and WAIT/transaction behavior must be verified; unsupported or unauthorized device paths must remain fail-closed. Any unresolved behavior remains UNKNOWN rather than being inferred from the generic decoder.
 
+### 07E candidate checkpoint correction — 26/12/2026
+
+- Latest functional HEAD at this documentation update: `a00a7893533b2c55a2e974ec146b751a9d6cccf1` on PR #2138.
+- The three IM0 tests listed above are present on this HEAD. The preceding candidate `f3e45f8652cbe68a9a50baf632e275a4602652d4` was not validated: its CI stopped at `git diff --check` because the test file had an extra blank line at EOF. The file ending was normalized in `a00a789...`.
+- Latest exact-HEAD SUN V2 CI run: `51997343967` — QUEUED at this checkpoint. R4 run: `51997344041` — IN PROGRESS. No Rust test, fmt or Clippy result is claimed from these queued jobs.
+- Status remains **IMPLEMENTED candidate / VALIDATED PENDING / MERGED NO**. Further 07E work remains mandatory: execute operand continuation end-to-end, cover CB/DD/FD and repeated/mixed prefixes, verify suspended snapshot/restore and WAIT, and test fail-closed behavior outside authorized device profiles.
+
