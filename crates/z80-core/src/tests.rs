@@ -13350,3 +13350,119 @@ fn dd_fd_indexed_half_register_ld_e4d_waits_and_last_prefix_wins() {
     );
     assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
 }
+
+
+#[test]
+fn dd_fd_indexed_half_register_alu_e4e_covers_all_32_encodings() {
+    let initial_registers = Z80Registers {
+        pc: 0x4000,
+        r: 0x80,
+        a: 0x69,
+        ..Z80Registers::default()
+    };
+    let initial_ix = 0xA53C;
+    let initial_iy = 0x7ED2;
+    let initial_flags = 0x15;
+    let mut tested = 0;
+
+    for prefix in [0xDD_u8, 0xFD] {
+        for opcode in [
+            0x84_u8, 0x85, 0x8C, 0x8D, 0x94, 0x95, 0x9C, 0x9D, 0xA4, 0xA5, 0xAC, 0xAD, 0xB4,
+            0xB5, 0xBC, 0xBD,
+        ] {
+            let mut arch = Z80ArchitecturalState::synthetic_zeroed();
+            arch.ix = initial_ix;
+            arch.iy = initial_iy;
+            arch.f = initial_flags;
+            let mut cpu = Z80::new_with_architectural_state(initial_registers, arch);
+            let (_, elapsed) = complete_index_prefix_chain_with_waits(
+                &mut cpu,
+                &[prefix],
+                opcode,
+                &[0, 0],
+                true,
+            );
+
+            let selected = if prefix == 0xDD { initial_ix } else { initial_iy };
+            let operand = if opcode & 0x07 == 4 {
+                (selected >> 8) as u8
+            } else {
+                selected as u8
+            };
+            let (operation, _) = super::alu8_register_operation(opcode).unwrap();
+            let expected = super::apply_accumulator(
+                operation,
+                initial_registers.a,
+                initial_flags,
+                operand,
+            );
+
+            assert_eq!(elapsed, 8, "prefix {prefix:02X}, opcode {opcode:02X}");
+            assert_eq!(
+                cpu.registers().a,
+                expected.accumulator.unwrap_or(initial_registers.a),
+                "accumulator prefix {prefix:02X}, opcode {opcode:02X}"
+            );
+            assert_eq!(
+                cpu.architectural_state().f,
+                expected.flags,
+                "flags prefix {prefix:02X}, opcode {opcode:02X}"
+            );
+            assert_eq!(cpu.architectural_state().ix, initial_ix);
+            assert_eq!(cpu.architectural_state().iy, initial_iy);
+            assert_eq!(cpu.registers().pc, 0x4002);
+            assert_eq!(cpu.registers().r & 0x7F, 2);
+            let snapshot = cpu.snapshot();
+            assert_eq!(
+                snapshot.execution,
+                Z80ExecutionSnapshot::PrefixedInstructionBoundary {
+                    prefix: if prefix == 0xDD {
+                        M1Prefix::IndexIx
+                    } else {
+                        M1Prefix::IndexIy
+                    },
+                    opcode,
+                }
+            );
+            assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
+            tested += 1;
+        }
+    }
+    assert_eq!(tested, 32);
+}
+
+#[test]
+fn dd_fd_indexed_half_register_alu_e4e_waits_and_last_prefix_wins() {
+    let mut arch = Z80ArchitecturalState::synthetic_zeroed();
+    arch.ix = 0x1234;
+    arch.iy = 0xABCD;
+    arch.f = 0x01;
+    let registers = Z80Registers {
+        pc: 0x4000,
+        r: 0x80,
+        a: 0x40,
+        ..Z80Registers::default()
+    };
+    let mut cpu = Z80::new_with_architectural_state(registers, arch);
+    let prefixes = [0xDD, 0xFD];
+    let (_, elapsed) =
+        complete_index_prefix_chain_with_waits(&mut cpu, &prefixes, 0xB5, &[1, 2, 3], true);
+
+    let expected = super::apply_accumulator(super::Alu8Operation::Or, 0x40, 0x01, 0xCD);
+    assert_eq!(elapsed, 18);
+    assert_eq!(cpu.registers().a, expected.accumulator.unwrap());
+    assert_eq!(cpu.architectural_state().f, expected.flags);
+    assert_eq!(cpu.architectural_state().ix, 0x1234);
+    assert_eq!(cpu.architectural_state().iy, 0xABCD);
+    assert_eq!(cpu.registers().pc, 0x4003);
+    assert_eq!(cpu.registers().r & 0x7F, 3);
+    let snapshot = cpu.snapshot();
+    assert_eq!(
+        snapshot.execution,
+        Z80ExecutionSnapshot::PrefixedInstructionBoundary {
+            prefix: M1Prefix::IndexIy,
+            opcode: 0xB5,
+        }
+    );
+    assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
+}
