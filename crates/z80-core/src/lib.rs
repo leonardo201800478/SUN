@@ -421,6 +421,82 @@ fn is_indexed_memory_inc_dec_e4c_opcode(opcode: u8) -> bool {
     matches!(opcode, 0x34 | 0x35)
 }
 
+fn indexed_cb_result_and_flags(
+    subopcode: u8,
+    value: u8,
+    previous_flags: u8,
+) -> Option<(u8, u8, bool)> {
+    match subopcode >> 6 {
+        0 | 2 | 3 => {
+            let (result, flags) = cb_memory_result_and_flags(subopcode, value, previous_flags)?;
+            Some((result, flags, true))
+        }
+        1 => {
+            let (result, flags) = apply_cb_bit_res_set(
+                CbBitResSetOperation::Bit((subopcode >> 3) & 0x07),
+                value,
+                previous_flags,
+            );
+            Some((result, flags, false))
+        }
+        _ => None,
+    }
+}
+
+fn indexed_cb_destination(subopcode: u8) -> Option<Z80Register8> {
+    if subopcode >> 6 == 1 {
+        return None;
+    }
+    Z80Register8::from_opcode_field(subopcode & 0x07)
+}
+
+fn indexed_cb_internal_context(state: InternalTStateState) -> Option<IndexedMemoryContext> {
+    let prefix = state.index_target?;
+    if !matches!(prefix, M1Prefix::IndexIx | M1Prefix::IndexIy) {
+        return None;
+    }
+    let displacement_transaction_id = state.transaction_id.checked_sub(1)?;
+    Some(IndexedMemoryContext {
+        opcode: 0xCB,
+        prefix,
+        pc_after_opcode: state.instruction_address,
+        index_base: state.original_value,
+        effective_address: state.result,
+        previous_flags: state.previous_flags,
+        refresh_after_m1: state.refresh_after_m1,
+        m1_transaction_id: displacement_transaction_id.checked_sub(1)?,
+        displacement_transaction_id,
+    })
+}
+
+fn indexed_cb_internal_state_valid(
+    state: InternalTStateState,
+    registers: Z80Registers,
+    architectural_state: Z80ArchitecturalState,
+    next_transaction_id: u64,
+) -> bool {
+    let Some(context) = indexed_cb_internal_context(state) else {
+        return false;
+    };
+    let displacement = context.effective_address.wrapping_sub(context.index_base) as i16;
+    matches!(
+        state.phase,
+        InternalTStatePhase::T12 | InternalTStatePhase::T13 | InternalTStatePhase::T14
+    ) && indexed_memory_context_valid(context, registers, architectural_state)
+        && state.register_pair == Z80RegisterPair::HL
+        && state.source_is_index
+        && state.original_value == context.index_base
+        && state.source_value == Some(displacement as u16)
+        && (-128..=127).contains(&displacement)
+        && state.result == context.effective_address
+        && state.result_flags == state.previous_flags
+        && registers.pc == context.pc_after_opcode.wrapping_add(2)
+        && registers.r == context.refresh_after_m1
+        && architectural_state.f == context.previous_flags
+        && architectural_state.wz == Some(context.effective_address)
+        && state.transaction_id.checked_add(1) == Some(next_transaction_id)
+}
+
 fn indexed_memory_context_valid(
     context: IndexedMemoryContext,
     _registers: Z80Registers,
@@ -433,7 +509,8 @@ fn indexed_memory_context_valid(
     };
     (is_indexed_memory_e4a_opcode(context.opcode)
         || is_indexed_memory_alu_e4b_opcode(context.opcode)
-        || is_indexed_memory_inc_dec_e4c_opcode(context.opcode))
+        || is_indexed_memory_inc_dec_e4c_opcode(context.opcode)
+        || context.opcode == 0xCB)
         && index_matches
         && context.m1_transaction_id.checked_add(1) == Some(context.displacement_transaction_id)
 }
@@ -856,6 +933,13 @@ pub enum MemoryWritePurpose {
         is_increment: bool,
         original_data: u8,
         previous_flags: u8,
+        flags: u8,
+    },
+    IndexedCb {
+        context: IndexedMemoryContext,
+        subopcode: u8,
+        sampled_value: u8,
+        result: u8,
         flags: u8,
     },
     CallReturnHigh {
@@ -1768,6 +1852,20 @@ pub enum MemoryReadPurpose {
     IndexedAlu {
         context: IndexedMemoryContext,
         accumulator: u8,
+    },
+    IndexedCbDisplacement(IndexedMemoryContext),
+    IndexedCbOpcode(IndexedMemoryContext),
+    IndexedCbEffective {
+        context: IndexedMemoryContext,
+        subopcode: u8,
+    },
+    IndexedCbEffectivePending {
+        context: IndexedMemoryContext,
+        subopcode: u8,
+        sampled_value: u8,
+        result: u8,
+        flags: u8,
+        write_transaction_id: Option<u64>,
     },
     LoadRegisterPairImmediateLow(Z80RegisterPair),
     LoadRegisterPairImmediateHigh {
