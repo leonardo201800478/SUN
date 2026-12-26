@@ -1,20 +1,17 @@
-> **Checkpoint operacional — 26/12/2026:** main = `fe126f0f689b3f04e34086ba94b652130013e0ef`; PR #2127 E4A e PR #2128 E4B integradas; snapshot CPU-local v38.
+> **Checkpoint operacional — 26/12/2026:** main = `9c398417777b87b5b8d9910f8d018fbbf7dea6f6`; PR #2130 E5 DDCB/FDCB integrada por squash; snapshot CPU-local v40.
 >
-> **Z80 DD/FD:** main contém 204 encodings implementados por espaço (167 fallbacks BASE + 37 operações IX/IY), 3 prefixos parciais e 49 faltantes. O candidato E4C adiciona INC/DEC indexado (4 encodings): 206 implementados, 3 parciais e 47 faltantes; snapshot candidato v39.
+> **Z80 DD/FD em main:** 206 implementados por espaço (167 fallbacks BASE + 39 operações IX/IY), 3 prefixos parciais e 47 faltantes. DDCB/FDCB: 256/256 implementados em cada espaço após E5.
+>
+> **E4D candidato:** branch `feat/z80-indexed-half-registers-e4d-e4e-20261226`; 48 formas register-only LD com IXH/IXL/IYH/IYL, 24 por DD/FD. O candidato eleva DD/FD a 230 implementados por espaço; CI PENDING, MERGED=PENDING.
+>
+> **Pendências da família IXH/IXL/IYH/IYL:** 92 encodings no total: E4D LD register-only (48) em validação; F-028 INC/DEC e LD imediato (12) e E4E ALU (32) ainda pendentes. Exceções H/L de memória 66/6E/74/75 permanecem em E4A.
 >
 > **Autoridade e migração:** ZiLOG UM008011-0816 é a autoridade arquitetural; V1 é referência comportamental/testes, nunca arquitetura/runtime importado. Toda execução V2 permanece serial, determinística e subordinada ao CHRONOS.
->
-> **Pós-merge E4B:** CI #51878475609 — workspace tests, Z80 component regression, A08-5, R3 e documentação PASS. R4 bus adversarial probes #51878150475 PASS no HEAD pré-merge exato. Release build não é pré-requisito intermediário e não foi contado como PASS.
->
-> **E4B:** PR #2128 MERGED no SHA `fe126f0f689b3f04e34086ba94b652130013e0ef`; 16 encodings ALU indexada integradas. CP X/Y V1 é OBSERVATION; V2 mantém política UNKNOWN existente.
->
-> **E4C:** branch `feat/z80-indexed-incdec-e4c-20261226`; 4 encodings INC/DEC indexados, 23T/6 M-cycles, snapshot candidato v39; VALIDATED=PENDING; MERGED=PENDING.
->
-> **Próximas fatias:** E4C, depois DDCB/FDCB, interrupções e fechamento E7. Não executar validação manual/gates finais antes de todo o Z80 estar integrado.
 >
 > **Limites/gates:** CHRONOS é autoridade temporal única; execução serial; sem JIT, frame skipping ou timing hacks. E7 permanece OPEN; E8/ZEXDOC/ZEXALL BLOCKED até E7. ROMs/BIOS nunca versionadas; UNKNOWN e `BlockUnresolved` preservados.
 >
 > ---
+>
 >
 
 > ---
