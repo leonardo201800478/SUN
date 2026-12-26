@@ -13080,8 +13080,14 @@ fn dd_fd_indexed_cb_e5_executes_all_512_subopcodes_with_v2_flag_policy() {
             assert_eq!(cpu.registers.r, 0x82, "{prefix:02X} {subopcode:02X}");
             assert_eq!(cpu.architectural_state.wz, Some(address));
             assert_eq!(cpu.architectural_state.f, flags);
-            assert_eq!(cpu.architectural_state().ix, 0x2100);
-            assert_eq!(cpu.architectural_state().iy, 0x3200);
+            assert_eq!(
+                cpu.architectural_state().ix,
+                if prefix == 0xDD { 0x2100 } else { 0x1357 }
+            );
+            assert_eq!(
+                cpu.architectural_state().iy,
+                if prefix == 0xFD { 0x3200 } else { 0x2468 }
+            );
             let (expected_result, expected_flags, writes_memory) =
                 expected_indexed_cb_e5(subopcode, 0x96, 0xA5);
             assert_eq!(result, expected_result, "{prefix:02X} {subopcode:02X}");
