@@ -1,8 +1,8 @@
-> **Checkpoint de produção — 25/12/2026:** `main` = `6efab046290196ec36f22553f38eec6474f864e0`. PRs #2121–#2125 MERGED; PR #2125 sincronizou a documentação de progresso Z80. CPU-local snapshot schema v35 em main. CI pós-merge #2125 (run `51853952375`) = SUCCESS em todos os jobs aplicáveis. `SKIPPED` nunca é PASS.
+> **Checkpoint de produção — 25/12/2026:** main = 5153149f7f21bcae9b2eb6d837ce416cf1602166; PR #2126 MERGED; snapshot CPU-local v36. Branch E4A em execução: 30 encodings DD/FD, candidato snapshot v37, workflow de testes pendente. Não classificar como VALIDATED ou MERGED antes dos resultados nos SHAs exatos.
 >
-> **Cobertura Z80 em main:** BASE 252; CB 256; ED 78 (178 undefined); DD/FD 176 implementados + 3 prefixos parciais + 77 faltantes; DDCB/FDCB 0. DD/FD em main contabilizam 167 fallbacks BASE e 9 instruções IX/IY. PR #2126 em revisão adiciona cinco opcodes indexados por espaço (22, 2A, E1, E3, E5): alvo 181 implementados + 3 prefixos parciais + 72 faltantes. Contagens são inventário de dispatch, não fechamento semântico.
+> **Cobertura Z80 em main:** BASE 252; CB 256; ED 78; DD/FD 181 implementados + 3 prefixos parciais + 72 faltantes; DDCB/FDCB 0. E4A em branch candidata: 196 implementados + 3 prefixos parciais + 57 faltantes por espaço.
 >
-> **Port em lotes coesos da V1:** E3A2 está na PR #2126 em revisão (transferência absoluta, PUSH/POP e EX(SP) para IX/IY), com testes WAIT, wraparound e snapshots. Próximo lote após merge: E4A/E4B/E4C (displacement, ALU e INC/DEC indexados), half-registers e exceções H/L, DDCB/FDCB, interrupções e fechamento E7. Reutilizar V1 somente como oráculo de comportamento e testes; reimplementar na arquitetura V2/CHRONOS.
+> **Port em lotes coesos da V1:** E4A é a fatia atual; E4B/E4C seguem em PRs próprias. V1 é referência de comportamento/testes; a arquitetura V2/CHRONOS é preservada.
 >
 > **Etapa seguinte ao Z80:** port do YM2413/OPLL para Rust V2 sob CHRONOS, após a fatia vertical SMS com PSG estar funcional. O host de áudio apenas consome PCM; nunca avança o chip.
 >

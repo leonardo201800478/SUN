@@ -2,25 +2,27 @@
 
 ## Baseline confirmado
 
-- Repositório: `leonardo201800478/SUN`.
-- `main`: `6efab046290196ec36f22553f38eec6474f864e0` (squash merge da PR #2125, sincronização documental).
-- PRs #2121–#2124 ampliaram DD/FD/IX/IY: prefix FSM/fallback, JP (IX/IY), aritmética 16-bit, LD SP,IX/IY e LD IX/IY,nn. PR #2125 atualizou as matrizes e a trilha documental do port V1→V2.
-- Snapshot CPU-local Z80 no baseline atual: schema v35.
-- CI pré-merge #2124: run `51852068349` SUCCESS no HEAD `1873eec58c98d276ee37bd78323b8c3cebeccde5`; R4 probes run `51852068313` SUCCESS.
-- CI pós-merge #2124: run `51852423163` SUCCESS no merge SHA `c18807fbce82c4fde86e82487336a32683d79601`.
-- CI pós-merge #2125: run `51853952375` SUCCESS no merge SHA `6efab046290196ec36f22553f38eec6474f864e0`. Change-impact, documentação, Windows workspace fmt/Clippy/testes, Release, targeted SMS, Linux A08-5, R3 e quality/unit = SUCCESS. Jobs condicionais SKIPPED não foram contados como PASS.
+- Repositório: leonardo201800478/SUN.
+- main: 5153149f7f21bcae9b2eb6d837ce416cf1602166; PR #2126 MERGED, E3A2 integrado.
+- Snapshot CPU-local Z80 em main: schema v36.
+- E3A2 inclui LD (nn),IX/IY, LD IX/IY,(nn), PUSH/POP IX/IY e EX (SP),IX/IY.
+
+## Lote DD/FD E4A — branch preparada
+
+- Branch: feat/z80-indexed-memory-e4a-e4b-e4c-20261225; escopo desta fatia limitado a E4A.
+- Estado: IMPLEMENTED no código V2; matriz de opcodes e matriz de sequências atualizadas; testes discriminantes adicionados; workflow GitHub PENDING.
+- 15 opcodes por prefixo DD/FD (30 encodings): 0x36, 0x46, 0x4E, 0x56, 0x5E, 0x66, 0x6E, 0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x77, 0x7E.
+- Timing nominal ZiLOG: 19T/5 M-cycles, sequência 4,4,3,5,3. WAIT soma estados sem alterar a sequência causal.
+- Displacement assinado, wrap de 16 bits, PC por amostragem, transações independentes, H/L convencionais e snapshot/restore retomável.
+- Snapshot candidato v37; main permanece v36 até merge.
+- WZ = effective address: OBSERVATION herdada do comportamento V1, não prova universal de silício.
+- Estados: IMPLEMENTED; VALIDATED=PENDING workflow; MERGED=PENDING; E4B/E4C=PENDING em fatias posteriores.
 
 ## Lote DD/FD E3A2 — PR #2126
 
-- Estado: OPEN, aguardando gates no HEAD exato; branch `feat/z80-index-absolute-stack-exchange-e3a2-20261225`, base main `6efab046290196ec36f22553f38eec6474f864e0`.
-- Snapshot CPU-local candidato: schema v36 (main permanece v35 até merge).
-- Implementa `LD (nn),IX/IY`, `LD IX/IY,(nn)`, `PUSH IX/IY`, `POP IX/IY` e `EX (SP),IX/IY`.
-- Transferência absoluta usa estados compartilhados com ED para operandos e dados em ciclos separados; o caminho ED mantém a cobertura existente.
-- PUSH/POP carregam prefix provenance e pair identity nos estados retomáveis. EX(SP),IX/IY preserva leitura low/high, T4, writes low/high e T12/T13.
-- Testes cobrem wrap de endereços/SP, WAIT simples e multi-T-state, little-endian, preservação de flags/par não selecionado, WZ/MEMPTR observado, restore em cada fronteira e equivalência de partição.
-- WZ/MEMPTR address+1 em LD (nn),IX/IY e WZ=valor trocado em EX(SP),IX/IY são OBSERVATION da V1, não fato de silício. Semântica e timing documentados continuam subordinados ao manual ZiLOG.
-- Matriz candidata: DD/FD 181 implementados por espaço (167 fallbacks BASE + 14 operações IX/IY), 3 prefixos parciais e 72 faltantes; DDCB/FDCB seguem 0.
-- Nenhuma ROM/BIOS ou integração SMS foi alterada. Nenhum teste local foi declarado; cargo/rustfmt não estão disponíveis neste ambiente.
+- Estado: MERGED no SHA 5153149f7f21bcae9b2eb6d837ce416cf1602166.
+- Snapshot CPU-local v36.
+- Implementa LD (nn),IX/IY, LD IX/IY,(nn), PUSH IX/IY, POP IX/IY e EX (SP),IX/IY.
 
 ## Registro de produção — sequência Z80
 
