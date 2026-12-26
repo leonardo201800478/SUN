@@ -428,3 +428,6 @@ Atualizar este quadro a cada commit/etapa na PR-mestre funcional #2138. Nunca ma
 - Correção aplicada na mesma PR #2138: commit `fc892bc01885f8f5c758659b4ae8cd9e2394f973`, alterando apenas o PC inicial desse teste para `0x0000`, endereço coberto pelo byte de cartridge já fornecido pela fixture. Não altera contratos de produção nem relaxa fail-closed.
 - O SHA corrigido possui SUN V2 CI `51981907754` SUCCESS e R4 `51981907748` SUCCESS. 07C está VALIDATED, não mergeado. Os passos condicionais de fmt/Clippy/release marcados SKIPPED não contam como PASS.
 - Próxima etapa: 07E — implementar IM0 e opcode injetado na mesma PR #2138. Nenhuma ROM/BIOS será usada.
+
+
+**Documentação integrada na PR funcional #2138:** commit f967faf24408a71b692c67a9c381fb8620737a95 atualiza README, PROJECT_INSTRUCTIONS, WORK_STATE, ROADMAP, OPERATIONAL_STATE, crates/z80-core/README e contratos CHRONOS/INTACK para IM2 e snapshot v46. CI do checkpoint documental 51992249460: workspace, componentes, Linux A08-5, R3 e docs hygiene SUCCESS; Rust quality queued no último registro. R4 51992249452 SUCCESS. Release build e jobs condicionais SKIPPED não são PASS.
