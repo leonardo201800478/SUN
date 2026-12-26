@@ -376,7 +376,7 @@ Atualizar este quadro a cada commit/etapa na PR-mestre funcional #2138. Nunca ma
 | 07C INTACK + T4 refresh tail | VALIDATED — NOT MERGED | code SHA `dd145c99dc7e5ae1bd92b80b17abd5616c92ef0a`; SUN V2 CI `51988971386` SUCCESS; R4 `51988971527` SUCCESS. Docs-only HEAD `5e4cc10745912a649128340e9f58da996f4011ce`; SUN V2 CI `51989505257` IN PROGRESS (SMS components/workspace regressions running; docs hygiene, Linux A08-5, R3 SUCCESS); R4 `51989505290` SUCCESS. Predecessor cinco-T `fc892bc...` superseded. | T1/T2/TW1/TW2/T3 vector SAMPLE/T4 refresh; ledger terminal em T4; R atualizado em T4; WAIT T2/TW1/TW2; SMS1 IM1 capability preservada |
 | 07D IM1 | VALIDATED — NOT MERGED | #2138 SHA `dd145c99dc7e5ae1bd92b80b17abd5616c92ef0a`; SUN V2 CI `51988971386` SUCCESS; R4 `51988971527` SUCCESS | 6T INTACK + T5 interno + push PC high/low; 13T candidate, WAIT, ledger commit, SP wrap, snapshots; vetor fixo `0038h` |
 | 07D IM2 | VALIDATED — NOT MERGED | #2138 SHA `1ff93ea6a34089dff21f49bf307d13d2a3392217`; SUN V2 CI `51991704119` SUCCESS; R4 `51991704132` SUCCESS | 19T; raw vector; stack high/low; table low/high; wrap FFFF→0000; WAIT; snapshots; WZ preservado, sem atribuição inventada |
-| 07E IM0 | VALIDATED — tested subset; closure pending | #2138 HEAD `08b9342f8c51188745bc89c9d41ba5d83d6d773b`; Z80 207 tests + SMS machine 125 tests PASS; workspace + Rust quality + R4 PASS | Injected NOP, LD A,n, RST, waited JP nn, CB/ED/DD/FD, DD↔FD, DD→ED, injected DD→CB indexed operation; SMS1 IM0 fail-closed |
+| 07E IM0 | VALIDATED — tested subset; closure pending | #2138 HEAD `fc697bc3be85fadc211ed90bc843151458e06d1e`; Z80 208 tests + SMS machine 125 tests PASS; workspace + R4 PASS; Rust quality pending | Injected NOP, LD A,n, RST, waited JP nn, CB/ED/DD/FD, DD↔FD, DD→ED, injected DD→CB indexed operation; SMS1 IM0 fail-closed |
 | 08A snapshot composto | NOT STARTED | — | Restore atômico e replay determinístico |
 | 08B sete espaços | AUDIT REQUIRED | — | Matriz reconciliada e cobertura validada |
 | 09 E7 WZ/Q/flags | OPEN | — | Gate E7 formalmente fechado |
@@ -641,7 +641,7 @@ The new `DD CB d op` test supplies DD through INTACK, fetches CB from memory, th
 
 **Status:** IMPLEMENTED + VALIDATED for the ten listed IM0 cases / 07E closure PENDING / MERGED NO. Remaining: audit snapshot/replay equivalence across all suspended IM0 states; check INTACK WAIT asserted/released boundaries; review generic IM0 authorization separately from SMS1 fail-closed behavior; reconcile final opcode/prefix matrix before E7 closure.
 
-Exact-HEAD SUN V2 CI run `52004341388` completed SUCCESS on `08b9342f8c51188745bc89c9d41ba5d83d6d773b`; R4 run `52004341405` also completed SUCCESS. Rust quality/unit regression job `160792605286` completed SUCCESS. All ten listed IM0 cases are validated on this exact SHA. Release build, fmt and Clippy remain SKIPPED in the selective workflow and are not counted as PASS.
+Exact-HEAD SUN V2 CI run `52004341388` completed SUCCESS on `08b9342f8c51188745bc89c9d41ba5d83d6d773b`; R4 run `52004341405` also completed SUCCESS. Rust quality/unit regression job `160792605286` completed SUCCESS. All eleven listed IM0 cases are validated on this exact SHA. Release build, fmt and Clippy remain SKIPPED in the selective workflow and are not counted as PASS.
 
 ### 07E INTACK WAIT continuation — pending exact-HEAD validation (26/12/2026)
 
@@ -650,3 +650,16 @@ Functional candidate: `fc697bc3be85fadc211ed90bc843151458e06d1e` on PR #2138.
 Added an IM0-specific INTACK test with two WAIT extension states. The test restores the Z80 snapshot after each suspended INTACK T-state, then verifies the injected NOP reaches the instruction boundary, PC remains unchanged, and refresh R increments exactly once. This supplements the already validated WAIT test on the subsequent `JP nn` operand read.
 
 The previous exact HEAD `08b9342f8c51188745bc89c9d41ba5d83d6d773b` passed all ten IM0 tests, including injected indexed-CB continuation, plus targeted package and workspace regression. The new INTACK WAIT case remains pending until exact-HEAD CI completes.
+
+### 07E INTACK WAIT exact-HEAD test results (26/12/2026)
+
+Functional HEAD `fc697bc3be85fadc211ed90bc843151458e06d1e`:
+- R4 bus adversarial probes: PASS (`52004735872`).
+- Windows targeted SMS component regression: PASS; Z80 core 208 tests, opcode matrix 4, workload fixture 8, SMS machine 125 tests.
+- All eleven IM0-specific tests passed, including two INTACK WAIT extension states with snapshot restore after each suspended T-state.
+- Windows Rust workspace regression: PASS.
+- Linux A08-5, documentation hygiene and R3 exact-SHA package: PASS.
+- Rust quality/unit regression: QUEUED at this checkpoint.
+- Release build, fmt and Clippy selective substeps: SKIPPED; not counted as PASS.
+
+**Status:** IMPLEMENTED + VALIDATED for eleven IM0 cases / 07E closure PENDING / MERGED NO. Snapshot/replay partition equivalence remains a distinct next gate (08A/08B), not inferred from the per-T-state restore tests.
