@@ -370,7 +370,7 @@ Atualizar este quadro a cada commit/etapa na PR-mestre funcional #2138. Nunca ma
 | 07A HALT/NMI | MERGED | #2136 / `31795e4fba643c3eaabe9406d5f1e48946dbf8eb` | NMI sai de HALT no T4 |
 | 07B INT acceptance | VALIDATED — NOT MERGED | [PR-mestre #2138](https://github.com/leonardo201800478/SUN/pull/2138) / SHA `5f890dc77e82b02f19471787fa1814f49ad5d4bd` | Aceitação, EI/DI, IFF, HALT, prioridade e snapshot; CI/R4 PASS |
 | 07C INTACK adapter/bridge | VALIDATED — NOT MERGED | #2138 SHA `fc892bc01885f8f5c758659b4ae8cd9e2394f973`; SUN V2 CI `51981907754` SUCCESS; R4 `51981907748` SUCCESS. Fixture corrigida para PC mapeado `0x0000`; nenhuma flexibilização fail-closed. | T1/T2/TW1/TW2/T3, M1/IORQ, ledger WAIT, capability SMS1 IM1, efeito NONE; IM0/IM2 SAMPLE e COMMIT stateful permanecem fora do perfil autorizado |
-| 07D IM1 | IMPLEMENTED — VALIDATION PENDING | #2138 HEAD `12e2ab15d117ad1f3b8c952c8c8695e456362e8e`; novo SUN V2 CI/R4 pendente | INTACK → T5 → push PC high/low, WAIT, ledger commit, SP wrap, snapshots; vetor fixo `0038h` |
+| 07D IM1 | IMPLEMENTED — VALIDATION PENDING | #2138 HEAD `12e2ab15d117ad1f3b8c952c8c8695e456362e8e`; SUN V2 CI `51987145072` QUEUED; R4 `51987145022` SUCCESS | INTACK → T5 → push PC high/low, WAIT, ledger commit, SP wrap, snapshots; vetor fixo `0038h` |
 | 07D IM2 | PENDING | — | Vetor bruto, leitura de tabela low/high, wrap, push PC, WZ e WAIT; preservar byte de vetor sem máscara genérica |
 | 07E IM0 | NOT STARTED | — | Opcode injetado, operandos e prefixos |
 | 08A snapshot composto | NOT STARTED | — | Restore atômico e replay determinístico |
