@@ -7992,7 +7992,7 @@ mod tests {
             vec![0x00],
             0,
             Z80Registers {
-                pc: 0x0100,
+                pc: 0x0000,
                 r: 0xFE,
                 i: 0x12,
                 ..Z80Registers::default()
