@@ -8068,3 +8068,49 @@ mod tests {
     }
 
 }
+
+    #[test]
+    fn sms1_profile_blocks_im0_intack_before_chronos_grant_without_mutation() {
+        let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+        architectural_state.iff1 = true;
+        architectural_state.iff2 = true;
+        architectural_state.interrupt_mode = Z80InterruptMode::Mode0;
+        let mut machine = synthetic_machine_with_context_and_architectural_state(
+            vec![0x00],
+            0,
+            Z80Registers {
+                pc: 0x0000,
+                sp: 0xD000,
+                r: 0xFE,
+                ..Z80Registers::default()
+            },
+            software_compatibility_context(),
+            architectural_state,
+        );
+        assert!(machine.resolve_interrupt_acknowledge_authorization(0).is_err());
+        machine.bridge.set_interrupt_lines(true, false);
+        assert_eq!(run_fixture_instruction(&mut machine), 0x00);
+        assert!(machine.bridge.cpu().architectural_state().int_accept_pending);
+
+        machine.begin_instruction().unwrap();
+        let before_cpu = machine.bridge.cpu().snapshot();
+        let before_time = machine.current_time();
+        let outcome = fixture_step_supported(&mut machine);
+
+        assert_eq!(
+            outcome,
+            MachineStepOutcome::BlockUnresolved {
+                reason: MachineStepBlockReason::InterruptAcknowledgeAuthorizationMissing,
+            }
+        );
+        assert_eq!(machine.current_time(), before_time);
+        assert_eq!(machine.bridge.cpu().snapshot(), before_cpu);
+        assert!(matches!(
+            machine.bridge.cpu().next_action(),
+            Ok(Z80Action::InterruptAcknowledge(pins))
+                if pins.interrupt_mode == Z80InterruptMode::Mode0
+                    && pins.phase == InterruptAcknowledgePhase::T1
+        ));
+    }
+
+}
