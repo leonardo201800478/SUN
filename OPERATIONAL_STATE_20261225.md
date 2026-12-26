@@ -283,4 +283,4 @@ Os 206 em DD/FD são 167 encodings de fallback BASE mais 39 operações IX/IY, i
 - Alteração: `HaltFetch` T4 amostra `nmi_edge_pending`; quando pendente, limpa `halted` sem alterar PC e mantém a borda para consumo no início do M1 de acknowledge após a fronteira.
 - Teste: `nmi_exits_halt_only_on_repeated_m1_t4_and_resumes_acknowledge`, com snapshot/restore antes/depois de T4.
 - INT, IM0/1/2 e InterruptAcknowledge permanecem não implementados; este lote fecha apenas saída HALT por NMI.
-- Estado: IMPLEMENTED=PENDING CI; VALIDATED=PENDING; MERGED=PENDING.
+- Estado no HEAD `51cc88f47d1452753821a746644a1fca043dd231`: IMPLEMENTED=PASS; VALIDATED=PASS (CI #16935 / run `51966979815`, R4 #686); MERGED=PENDING. Nova atualização documental requer validação do novo HEAD.
