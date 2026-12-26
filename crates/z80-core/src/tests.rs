@@ -1,6 +1,6 @@
 use super::{
     InternalTStatePhase, IoCyclePhase, M1Phase, M1Prefix, M1Purpose, M1Snapshot, MemoryReadPhase,
-    MemoryReadPurpose, MemoryReadState, MemoryWritePhase, MemoryWritePurpose, MemoryWriteSnapshot,
+    MemoryReadPurpose, MemoryReadSnapshot, MemoryWritePhase, MemoryWritePurpose, MemoryWriteSnapshot,
     RelativeJumpSnapshot, RstPreWriteSnapshot, Z80, Z80_SNAPSHOT_VERSION, Z80AbsoluteRegisterPair,
     Z80Action, Z80AlternateRegisters, Z80ArchitecturalState, Z80Error, Z80ExecutionSnapshot,
     Z80InterruptLines, Z80InterruptMode, Z80Register8, Z80RegisterPair, Z80Registers,
@@ -9446,7 +9446,7 @@ fn run_indexed_incdec_e4c_case(case: IndexedIncDecE4cCase<'_>) -> (Z80, u32, u16
         0x2002
     };
     arch.f = flags;
-    let mut registers = Z80Registers::synthetic_zeroed();
+    let mut registers = Z80Registers::default();
     registers.pc = 0x4000;
     registers.r = 0x80;
     registers.a = 0xA5;
@@ -9492,7 +9492,7 @@ fn run_indexed_incdec_e4c_case(case: IndexedIncDecE4cCase<'_>) -> (Z80, u32, u16
     );
     assert!(matches!(
         cpu.snapshot().execution,
-        Z80ExecutionSnapshot::MemoryRead(MemoryReadState {
+        Z80ExecutionSnapshot::MemoryRead(MemoryReadSnapshot {
             phase: MemoryReadPhase::T4,
             purpose: MemoryReadPurpose::IndexedIncDecPendingWrite { .. },
             ..
