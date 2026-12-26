@@ -1,6 +1,6 @@
 # Z80 opcode matrix — Z80-01
 
-**Baseline:** `main` at `359fae3a3bc2b27450939dba970ef3dc47b40d66` (PR #2127 E4A merged; CPU-local snapshot schema v37). E4B is the current candidate and advances the snapshot schema to v38.
+**Baseline:** `main` at `fe126f0f689b3f04e34086ba94b652130013e0ef` (PR #2127 E4A and PR #2128 E4B merged; CPU-local snapshot schema v38). E4C is the current candidate and advances the snapshot schema to v39.
 **Scope:** 7 opcode spaces × 256 encodings = 1,792 rows, plus explicit prefix-chain cases.
 **Purpose:** executable traceability inventory for Z80-02 through Z80-09. This is not evidence of physical silicon behavior.
 
@@ -12,11 +12,13 @@
 
 ## DD/FD coverage checkpoint
 
-- Main baseline `359fae3a3bc2b27450939dba970ef3dc47b40d66`: E3A2 and E4A are merged; DD/FD each contain 196 implemented encodings = 167 BASE fallbacks + 29 IX/IY operations, 3 partial-prefix encodings and 57 missing.
+- Main baseline `fe126f0f689b3f04e34086ba94b652130013e0ef`: E3A2, E4A and E4B are merged; DD/FD each contain 204 implemented encodings = 167 BASE fallbacks + 37 IX/IY operations, 3 partial-prefix encodings and 49 missing.
 - E4A contributes 15 indexed-memory load/store encodings to each space: `0x36`, `0x46`, `0x4E`, `0x56`, `0x5E`, `0x66`, `0x6E`, `0x70`, `0x71`, `0x72`, `0x73`, `0x74`, `0x75`, `0x77`, `0x7E`.
-- E4B validated candidate contributes 8 indexed ALU encodings to each space: `0x86`, `0x8E`, `0x96`, `0x9E`, `0xA6`, `0xAE`, `0xB6`, `0xBE`. Candidate counts become 204 implemented = 167 BASE fallbacks + 37 IX/IY operations, 3 partial-prefix encodings and 49 missing.
-- Snapshot schema v37 is integrated for E4A; E4B candidate advances to v38 for the resumable indexed-ALU effective-read continuation.
+- E4B contributes 8 indexed ALU encodings to each space: `0x86`, `0x8E`, `0x96`, `0x9E`, `0xA6`, `0xAE`, `0xB6`, `0xBE`. Main counts are 204 implemented = 167 BASE fallbacks + 37 IX/IY operations, 3 partial-prefix encodings and 49 missing.
+- Snapshot schema v38 is integrated for E4B; E4C candidate advances to v39 for indexed INC/DEC read-modify-write continuations.
 - Discriminating tests: `dd_fd_absolute_index_pair_load_store_covers_waits_wrap_and_replay`, `dd_fd_push_pop_ix_iy_are_resumable_and_wrap_stack`, `dd_fd_ex_sp_ix_iy_swaps_word_with_waits_and_restores_every_boundary`.
+- E4C candidate contributes `0x34`/`0x35` (INC/DEC `(IX/IY+d)`) to each space: 4 encodings total. Candidate counts become 206 implemented = 167 BASE fallbacks + 39 IX/IY operations, 3 partial-prefix encodings and 47 missing. Nominal timing is 23T/6 M-cycles (4,4,3,5,4,3); snapshot schema v39.
+- E4C discriminating tests: `dd_fd_indexed_inc_dec_e4c_covers_all_4_encodings_waits_flags_and_replay` and `dd_fd_indexed_inc_dec_e4c_handles_signed_wrap_and_repeated_prefixes`.
 - The inventory counts dispatch coverage, not semantic closure or gameplay. DDCB/FDCB remain unimplemented.
 
 ## Columns
@@ -30,7 +32,7 @@
 - `M1+RFSH` is one M1 machine cycle with refresh pins; it is not a second memory transaction.
 - Conditional and repeating timings are expressed as not-taken/taken or first-iteration/repeat values.
 - DD/FD fallback is executable where the existing BASE decoder supports the terminal opcode. This code-path inventory does not replace dedicated discriminating tests for every prefix/opcode combination.
-- E3A2 and E4A are merged in main. E4B indexed ALU is implemented in the current candidate branch; E4C INC/DEC and indexed-CB remain pending.
+- E3A2, E4A and E4B are merged in main. E4C indexed INC/DEC is implemented in the current candidate branch; indexed-CB remains pending.
 
 ## Current V2 baseline (main SHA above)
 
@@ -39,8 +41,8 @@
 | BASE | 256 | 252 implemented; CB/ED prefixes are partial and two prefix states remain missing |
 | CB | 256 | 256 implemented, including all 24 `(HL)` read-modify-write forms |
 | ED | 256 | 78 implemented; 178 undefined/reserved encodings remain |
-| DD | 256 | 196 implemented (167 BASE fallbacks + 29 IX/IY operations), 3 partial-prefix states, 57 missing |
-| FD | 256 | 196 implemented (167 BASE fallbacks + 29 IX/IY operations), 3 partial-prefix states, 57 missing |
+| DD | 256 | 204 implemented (167 BASE fallbacks + 37 IX/IY operations), 3 partial-prefix states, 49 missing |
+| FD | 256 | 204 implemented (167 BASE fallbacks + 37 IX/IY operations), 3 partial-prefix states, 49 missing |
 | DDCB | 256 | 0 implemented |
 | FDCB | 256 | 0 implemented |
 | **Total** | **1,792** | Coverage inventory only; DD/FD fallback rows reuse BASE semantics and are not 196 new semantic operations per space |
