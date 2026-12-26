@@ -452,3 +452,22 @@ Atualizar este quadro a cada commit/etapa na PR-mestre funcional #2138. Nunca ma
 
 This clarification changes the prioritization of compatibility evidence; it does not waive opcode-family tests, temporal contracts, snapshot/replay invariance, E7 closure or any final validation gate.
 
+## Z80-07E — IM0 injected-opcode continuation (26/12/2026)
+
+**Functional candidate:** PR #2138, HEAD `f3e45f8652cbe68a9a50baf632e275a4602652d4` — OPEN/Draft, not merged.
+
+**IMPLEMENTED candidate:**
+- The six-T INTACK path samples and preserves the raw device byte for IM0.
+- At T4, the byte is passed into the existing M1 T4 decoder with `advance_pc = false`; no normal memory opcode fetch is performed for the injected byte.
+- The existing decoder then determines whether subsequent bytes are fetched from memory. The current implementation allocates a continuation transaction ID and preserves PC for the injected byte.
+- SMS1 remains IM1-only. Its software-compatibility capability does not authorize IM0; the generic IM0 path must not be used to widen SMS1 device authorization.
+
+**Tests added, awaiting exact-HEAD CI:**
+- Injected NOP: PC remains unchanged and R increments once for INTACK.
+- Injected `LD A,n`: the next memory read is directed at the original PC, proving that the injected opcode did not consume a memory byte.
+- Injected `ED` prefix: the terminal opcode is fetched from memory and decoded through the existing ED path; R accounts for INTACK and the subsequent M1.
+
+**VALIDATED: PENDING.** The earlier candidate CI failed before Rust tests ran because `git diff --check` found trailing whitespace in `crates/z80-core/src/lib.rs`. That whitespace was removed. R4 probes passed on the latest candidate; SUN V2 CI for exact HEAD `f3e45f8652cbe68a9a50baf632e275a4602652d4` is queued at this documentation checkpoint. Do not mark 07E VALIDATED until the exact-HEAD Rust jobs pass.
+
+**Remaining 07E coverage before closure:** operand bytes must be executed end-to-end (not only address-checked); prefix classes CB/DD/FD and mixed/repeated prefix behavior need discriminating tests; snapshot/restore at each suspended continuation and WAIT/transaction behavior must be verified; unsupported or unauthorized device paths must remain fail-closed. Any unresolved behavior remains UNKNOWN rather than being inferred from the generic decoder.
+
