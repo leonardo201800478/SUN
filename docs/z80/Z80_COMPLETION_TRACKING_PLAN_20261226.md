@@ -399,3 +399,13 @@ Atualizar este quadro a cada commit/etapa na PR-mestre funcional #2138. Nunca ma
 - A implementação funcional e todas as etapas subsequentes permanecem na mesma branch/PR #2138, com commits incrementais. Contrato 07C criado em `docs/z80/Z80_INTACK_004_BUS_CONTRACT.md` (commit `9b4e87cbd48341708759651fb1c147fcf146790e`).
 - PR #2138 está em Draft e não será liberada para merge até 07B–13, E7, E8 e gates finais estarem concluídos. Nenhuma etapa individual será mergeada.
 - PR documental #2137 permanece OPEN/Draft.
+
+
+## Atualização de execução — 07C INTACK (26/12/2026, revisão do SHA)
+
+- HEAD funcional anterior auditado: `b5c54933a6d9228065f7c43e37bb8352d153010c`.
+- R4 bus adversarial probes: run `51981232450` — PASS.
+- SUN V2 CI: run `51981232424` — FAIL. A falha real está em `sun-sms-machine`: teste `sms1_profile_executes_im1_intack_without_clearing_external_int_level`, que terminou com `BlockUnresolved { UnmappedMemory { address: 0x0100 } }` (123 testes passaram; 1 falhou). O teste inicializava PC em `0x0100`, mas fornecia fixture de ROM de apenas um byte (`vec![0x00]`), logo o segundo fetch não tinha backing mapeado. O título/registro anterior que dizia que a fixture havia sido movida para RAM `0xC000` não correspondia ao código efetivo no HEAD: o teste ainda continha PC `0x0100`.
+- Correção aplicada na mesma PR #2138: commit `fc892bc01885f8f5c758659b4ae8cd9e2394f973`, alterando apenas o PC inicial desse teste para `0x0000`, endereço coberto pelo byte de cartridge já fornecido pela fixture. Não altera contratos de produção nem relaxa fail-closed.
+- O novo SHA ainda não possui workflow associado retornado pela consulta de runs (pull_request e push): **07C permanece IMPLEMENTED / VALIDATION PENDING**. Não promover para VALIDATED até CI e R4 no SHA exato da correção.
+- Próxima ação: obter CI automatizado no SHA `fc892bc01885f8f5c758659b4ae8cd9e2394f973`; se a fixture passar, revisar todos os testes INTACK/WAIT/continuação/snapshot no diff e então iniciar 07D (serviço IM1/IM2) na mesma PR funcional #2138.
