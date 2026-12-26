@@ -14526,13 +14526,35 @@ fn im0_injected_immediate_opcode_reads_operand_from_unchanged_pc() {
 
     assert_eq!(cpu.registers().pc, initial.pc);
     assert_eq!(cpu.registers().r, 0x00);
-    assert!(matches!(
+    let Z80Action::MemoryRead(read_t1) = cpu.next_action().unwrap() else {
+        panic!("expected injected LD A,n operand memory read");
+    };
+    assert_eq!(read_t1.transaction_id, intack_id + 1);
+    assert_eq!(read_t1.address, initial.pc);
+    assert_eq!(read_t1.phase, MemoryReadPhase::T1);
+
+    cpu.complete_memory_read_tstate(Z80TStateInput::default())
+        .unwrap();
+    cpu = Z80::restore(cpu.snapshot()).unwrap();
+    cpu.complete_memory_read_tstate(wait(
+        read_t1.transaction_id,
+        0,
+        WaitBoundary::T2Falling,
+        false,
+    ))
+    .unwrap();
+    cpu = Z80::restore(cpu.snapshot()).unwrap();
+    cpu.complete_memory_read_tstate(memory(read_t1.transaction_id, 0xA7))
+        .unwrap();
+    cpu = Z80::restore(cpu.snapshot()).unwrap();
+
+    assert_eq!(cpu.registers().a, 0xA7);
+    assert_eq!(cpu.registers().pc, initial.pc.wrapping_add(1));
+    assert_eq!(cpu.registers().r, 0x00);
+    assert_eq!(
         cpu.next_action().unwrap(),
-        Z80Action::MemoryRead(pins)
-            if pins.transaction_id == intack_id + 1
-                && pins.address == initial.pc
-                && pins.phase == MemoryReadPhase::T1
-    ));
+        Z80Action::InstructionBoundary { opcode: 0x3E }
+    );
 }
 
 #[test]
@@ -14578,3 +14600,115 @@ fn im0_injected_ed_prefix_fetches_terminal_opcode_from_memory() {
         Z80Action::InstructionBoundary { opcode: 0x46 }
     );
 }
+
+fn complete_im0_memory_m1(cpu: &mut Z80, transaction_id: u64, opcode_byte: u8) {
+    let Z80Action::M1(t1) = cpu.next_action().unwrap() else {
+        panic!("expected continuation M1 T1");
+    };
+    assert_eq!(t1.transaction_id, transaction_id);
+    assert_eq!(t1.phase, M1Phase::T1);
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    *cpu = Z80::restore(cpu.snapshot()).unwrap();
+    cpu.complete_m1_tstate(wait_for_key(
+        io_key(transaction_id),
+        0,
+        WaitBoundary::T2Falling,
+        false,
+    ))
+    .unwrap();
+    *cpu = Z80::restore(cpu.snapshot()).unwrap();
+    cpu.complete_m1_tstate(opcode_io(transaction_id, opcode_byte))
+        .unwrap();
+    *cpu = Z80::restore(cpu.snapshot()).unwrap();
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    *cpu = Z80::restore(cpu.snapshot()).unwrap();
+}
+
+#[test]
+fn im0_injected_cb_prefix_executes_memory_fetched_terminal_opcode() {
+    let initial = Z80Registers {
+        pc: 0x5100,
+        r: 0xFE,
+        bc: 0x8100,
+        ..Z80Registers::default()
+    };
+    let mut cpu = im0_pending_cpu(initial);
+    let intack_id = complete_im0_acknowledge(&mut cpu, 0xCB);
+    complete_im0_memory_m1(&mut cpu, intack_id + 1, 0x00); // RLC B
+
+    assert_eq!(cpu.registers().b(), 0x03);
+    assert_eq!(cpu.registers().pc, initial.pc.wrapping_add(1));
+    assert_eq!(cpu.registers().r, 0x80);
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::PrefixedInstructionBoundary {
+            prefix: M1Prefix::Cb,
+            opcode: 0x00,
+        }
+    );
+}
+
+#[test]
+fn im0_injected_index_prefix_uses_terminal_opcode_from_memory() {
+    for (injected_prefix, expected_prefix, ix, iy, expected_pc) in [
+        (0xDD, M1Prefix::IndexIx, 0x1234, 0x5678, 0x1234),
+        (0xFD, M1Prefix::IndexIy, 0x1234, 0x5678, 0x5678),
+    ] {
+        let initial = Z80Registers {
+            pc: 0x5200,
+            r: 0xFE,
+            ..Z80Registers::default()
+        };
+        let mut arch = Z80ArchitecturalState::synthetic_zeroed();
+        arch.ix = ix;
+        arch.iy = iy;
+        let mut cpu = Z80::new_with_identity(initial, 1, 1);
+        cpu.architectural_state = arch;
+        cpu.architectural_state.interrupt_mode = Z80InterruptMode::Mode0;
+        cpu.architectural_state.int_accept_pending = true;
+
+        let intack_id = complete_im0_acknowledge(&mut cpu, injected_prefix);
+        complete_im0_memory_m1(&mut cpu, intack_id + 1, 0xE9); // JP (IX)/(IY)
+
+        assert_eq!(cpu.registers().pc, expected_pc);
+        assert_eq!(cpu.registers().r, 0x80);
+        assert_eq!(
+            cpu.next_action().unwrap(),
+            Z80Action::PrefixedInstructionBoundary {
+                prefix: expected_prefix,
+                opcode: 0xE9,
+            }
+        );
+    }
+}
+
+#[test]
+fn im0_injected_repeated_index_prefix_uses_last_prefix_from_memory() {
+    let initial = Z80Registers {
+        pc: 0x5300,
+        r: 0xFC,
+        ..Z80Registers::default()
+    };
+    let mut arch = Z80ArchitecturalState::synthetic_zeroed();
+    arch.ix = 0x1234;
+    arch.iy = 0x5678;
+    let mut cpu = Z80::new_with_identity(initial, 1, 1);
+    cpu.architectural_state = arch;
+    cpu.architectural_state.interrupt_mode = Z80InterruptMode::Mode0;
+    cpu.architectural_state.int_accept_pending = true;
+
+    let intack_id = complete_im0_acknowledge(&mut cpu, 0xDD);
+    complete_im0_memory_m1(&mut cpu, intack_id + 1, 0xFD);
+    complete_im0_memory_m1(&mut cpu, intack_id + 2, 0xE9);
+
+    assert_eq!(cpu.registers().pc, 0x5678);
+    assert_eq!(cpu.registers().r, 0xFF);
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::PrefixedInstructionBoundary {
+            prefix: M1Prefix::IndexIy,
+            opcode: 0xE9,
+        }
+    );
+}
+
