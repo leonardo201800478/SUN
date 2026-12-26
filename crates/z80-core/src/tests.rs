@@ -2085,7 +2085,11 @@ fn ed_adc_sbc_hl_register_pairs_use_seven_internal_tstates_and_restore() {
                     initial_flags,
                     "F commits only on final T-state"
                 );
-                assert_eq!(cpu.architectural_state().wz, None, "WZ commits only on final T-state");
+                assert_eq!(
+                    cpu.architectural_state().wz,
+                    None,
+                    "WZ commits only on final T-state"
+                );
             }
         }
         assert_eq!(elapsed_tstates, 15);
