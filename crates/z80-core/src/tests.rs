@@ -15420,8 +15420,8 @@ fn reset_applies_documented_state_and_holds_three_tstates() {
     assert!(!reset_architecture.halted);
     assert!(!reset_architecture.ei_delay);
     assert!(!reset_architecture.int_accept_pending);
-    assert_eq!(reset_architecture.interrupt_lines.int_level, true);
-    assert_eq!(reset_architecture.interrupt_lines.nmi_level, true);
+    assert!(reset_architecture.interrupt_lines.int_level);
+    assert!(reset_architecture.interrupt_lines.nmi_level);
     assert!(!reset_architecture.interrupt_lines.nmi_edge_pending);
     assert_eq!(reset_architecture.wz, None);
     assert_eq!(reset_architecture.q, None);
