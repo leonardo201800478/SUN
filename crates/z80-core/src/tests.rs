@@ -9220,8 +9220,8 @@ fn complete_index_prefix_chain(
     transaction_id
 }
 
-fn run_indexed_alu_e4b_case(
-    prefixes: &[u8],
+struct IndexedAluE4bCase<'a> {
+    prefixes: &'a [u8],
     opcode_byte: u8,
     index_base: u16,
     accumulator: u8,
@@ -9230,7 +9230,20 @@ fn run_indexed_alu_e4b_case(
     operand: u8,
     waits: [u8; 2],
     restore_each_tstate: bool,
-) -> (Z80, u32, u16) {
+}
+
+fn run_indexed_alu_e4b_case(case: IndexedAluE4bCase<'_>) -> (Z80, u32, u16) {
+    let IndexedAluE4bCase {
+        prefixes,
+        opcode_byte,
+        index_base,
+        accumulator,
+        flags,
+        displacement,
+        operand,
+        waits,
+        restore_each_tstate,
+    } = case;
     let last_prefix = *prefixes.last().expect("at least one DD/FD prefix");
     let prefix = if last_prefix == 0xDD {
         M1Prefix::IndexIx
@@ -9339,28 +9352,28 @@ fn dd_fd_indexed_alu_e4b_covers_all_16_encodings_waits_wrap_and_replay() {
             for (index_base, displacement, expected_address) in
                 [(0x0000_u16, 0xFF_u8, 0xFFFF_u16), (0xFFFF, 0x01, 0x0000)]
             {
-                let continuous = run_indexed_alu_e4b_case(
-                    &[prefix],
+                let continuous = run_indexed_alu_e4b_case(IndexedAluE4bCase {
+                    prefixes: &[prefix],
                     opcode_byte,
                     index_base,
                     accumulator,
                     flags,
                     displacement,
                     operand,
-                    [0, 0],
-                    false,
-                );
-                let restored = run_indexed_alu_e4b_case(
-                    &[prefix],
+                    waits: [0, 0],
+                    restore_each_tstate: false,
+                });
+                let restored = run_indexed_alu_e4b_case(IndexedAluE4bCase {
+                    prefixes: &[prefix],
                     opcode_byte,
                     index_base,
                     accumulator,
                     flags,
                     displacement,
                     operand,
-                    [1, 2],
-                    true,
-                );
+                    waits: [1, 2],
+                    restore_each_tstate: true,
+                });
                 assert_eq!(continuous.0.snapshot(), restored.0.snapshot());
                 assert_eq!(continuous.1, 19);
                 assert_eq!(restored.1, 22);
@@ -9387,17 +9400,18 @@ fn dd_fd_indexed_alu_e4b_repeated_and_alternating_prefixes_select_last_index() {
         let expected_address = if selected_ix { 0x1000 } else { 0x2000 };
         for opcode_byte in [0x86_u8, 0x8E, 0x96, 0x9E, 0xA6, 0xAE, 0xB6, 0xBE] {
             let index_base = if selected_ix { 0x1002 } else { 0x2002 };
-            let (cpu, elapsed, address) = run_indexed_alu_e4b_case(
-                &chain,
-                opcode_byte,
-                index_base,
-                0x10,
-                0x29,
-                0xFE,
-                0x02,
-                [0, 0],
-                true,
-            );
+            let (cpu, elapsed, address) =
+                run_indexed_alu_e4b_case(IndexedAluE4bCase {
+                    prefixes: &chain,
+                    opcode_byte,
+                    index_base,
+                    accumulator: 0x10,
+                    flags: 0x29,
+                    displacement: 0xFE,
+                    operand: 0x02,
+                    waits: [0, 0],
+                    restore_each_tstate: true,
+                });
             assert_eq!(address, expected_address);
             assert_eq!(cpu.architectural_state().wz, Some(expected_address));
             assert_eq!(elapsed, 15 + 4 * chain.len() as u32);
