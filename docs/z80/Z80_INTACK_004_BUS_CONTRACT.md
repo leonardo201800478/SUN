@@ -1,6 +1,6 @@
 # Z80-07C — contrato do ciclo Interrupt Acknowledge (INTACK)
 
-**Estado:** contrato atualizado; seis-T INTACK com T4 refresh tail IMPLEMENTED candidate na PR funcional-mestre #2138; validação CI pendente.
+**Estado:** seis-T INTACK com T4 refresh tail VALIDATED no SHA `dd145c99dc7e5ae1bd92b80b17abd5616c92ef0a` (CI `51988971386`, R4 `51988971527` SUCCESS); não mergeado.
 **PR funcional-mestre:** #2138 — Draft; merge bloqueado até fechamento integral do Z80.
 **Dependência:** Z80-07B validada no SHA `5f890dc77e82b02f19471787fa1814f49ad5d4bd`.
 **Fonte primária:** ZiLOG, *Z80 CPU User Manual*, UM008011-0816, Figure 9, pp. 12–13; WAIT rule, p. 7; CPU Response, pp. 19–20.
@@ -130,12 +130,12 @@ A referência V1 usa `Z80_INT_ACK_BASE_TSTATES = 3` e `Z80_INT_ACK_AUTOMATIC_WAI
 - O estado sintético RST é metadado da continuação de serviço, não um opcode lido do barramento. Snapshot CPU-local sobe para v45; snapshot Mode1 no estado antigo `InterruptAcknowledgeComplete` é rejeitado.
 - Testes adicionados no core percorrem INTACK, snapshot em cada fase, T5 e ambas as escritas, incluindo wrap de SP `0000h → FFFFh → FFFEh`. Teste de SMS machine executa a mesma sequência através do bus path com stack em system RAM.
 
-### 8.1 Reconciliação de timing — modelo adotado como INFERENCE, validação pendente
+### 8.1 Reconciliação de timing — software model VALIDATED; sub-edge físico INFERENCE
 
 - FACT (ZiLOG UM008011-0816, CPU Response pp. 19–20): IM1 consome dois clocks a mais que NMI; IM2 é descrito como 19 clocks: 7 acknowledge/vector + 6 stack + 6 table fetch.
 - OBSERVATION (floooh, cycle-stepped Z80 netlist trace): a tabela IM1 mostra seis T-states de acknowledge, um clock interno adicional e duas escritas de três T-states cada (13 no total). O autor alerta que o netlist pode derivar de Z8400 e conter diferenças undocumented; serve como corroboration de timing, não identidade de silício.
 - INFERENCE adotada no V2: INTACK é modelado como T1/T2/TW1/TW2/T3(vector SAMPLE)/T4(refresh tail). O T3 mantém a amostra de vetor; T4 conduz endereço I:R, MREQ/RFSH, incrementa R e encerra o ledger. IM1 fica 6T INTACK + T5 interno + 6T stack = 13T. IM2 poderá compor 6T INTACK + T5 + 6T stack + 6T table = 19T.
-- O diagrama ZiLOG Figure 9 (p. 13) rotula o segmento final como T3 sem explicitar a subdivisão; a interpretação T3/T4 é uma inferência coerente com a prosa, a contagem total e o trace independente. Manter como INFERENCE até validação automatizada e nova evidência primária; não afirmar sub-edge físico dentro de T3/T4.
+- O diagrama ZiLOG Figure 9 (p. 13) rotula o segmento final como T3 sem explicitar a subdivisão; a interpretação T3/T4 é uma inferência coerente com a prosa, a contagem total e o trace independente. O software model foi validado no CI/R4 acima; manter a subdivisão física sub-edge de T3/T4 como INFERENCE, sem afirmar identidade de silício.
 - O snapshot v45 persiste o byte bruto amostrado entre T3 e T4. O core não mascara nem normaliza o vetor.
 
 ## 9. Itens fora de 07C/07D IM1
