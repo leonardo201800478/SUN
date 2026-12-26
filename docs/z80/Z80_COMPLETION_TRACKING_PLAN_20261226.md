@@ -741,3 +741,9 @@ Exact-HEAD validation for bridge snapshot candidate `4cd85048659d40d36d897ccb699
 - Release build, fmt and Clippy selective substeps: SKIPPED; not counted as PASS.
 
 **08A bridge-level scope status:** IMPLEMENTED + VALIDATED for the captured bridge-owned participant set. Full machine/BUS-A06 snapshot remains OPEN because external device state and replay log/cursor are intentionally not part of this API.
+
+### 08B T-state partition/replay equivalence — initial discriminating case added (26/12/2026)
+
+Functional PR #2138 adds `bridge_snapshot_restore_preserves_tstate_partition_for_nop`: an uninterrupted NOP execution is compared against a second execution restored from the composed bridge snapshot after each of its four M1 T-states. The test compares the complete bridge snapshot after every cut and again after instruction-boundary acknowledgement. This is a targeted deterministic partition-equivalence case, not yet proof for all instruction families or external SMS devices.
+
+Candidate SHA: `4f853061eda378da2d95f937979dceaab6163214`. Exact-HEAD validation pending. Broader 08B coverage remains required for memory/I/O transactions, WAIT, INT/IM0, prefix continuation, device event ordering, and owner-level replay cursor.
