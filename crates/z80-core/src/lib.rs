@@ -9483,6 +9483,103 @@ impl Z80 {
             }
             Z80ExecutionSnapshot::MemoryRead(state) => {
                 let purpose_valid = match state.purpose {
+                    MemoryReadPurpose::IndexedCbDisplacement(context) => {
+                        context.opcode == 0xCB
+                            && indexed_memory_context_valid(
+                                context,
+                                snapshot.registers,
+                                snapshot.architectural_state,
+                            )
+                            && state.address == context.pc_after_opcode
+                            && snapshot.registers.pc == context.pc_after_opcode
+                            && snapshot.registers.r == context.refresh_after_m1
+                            && snapshot.architectural_state.f == context.previous_flags
+                            && state.transaction_id == context.displacement_transaction_id
+                            && context.displacement_transaction_id.checked_add(1)
+                                == Some(snapshot.next_transaction_id)
+                            && state.phase != MemoryReadPhase::T4
+                    }
+                    MemoryReadPurpose::IndexedCbOpcode(context) => {
+                        context.opcode == 0xCB
+                            && indexed_memory_context_valid(
+                                context,
+                                snapshot.registers,
+                                snapshot.architectural_state,
+                            )
+                            && state.address == context.pc_after_opcode.wrapping_add(1)
+                            && snapshot.registers.pc == context.pc_after_opcode.wrapping_add(1)
+                            && snapshot.registers.r == context.refresh_after_m1
+                            && snapshot.architectural_state.f == context.previous_flags
+                            && snapshot.architectural_state.wz == Some(context.effective_address)
+                            && state.transaction_id
+                                == context.displacement_transaction_id.wrapping_add(1)
+                            && state.transaction_id.checked_add(1)
+                                == Some(snapshot.next_transaction_id)
+                            && state.phase != MemoryReadPhase::T4
+                    }
+                    MemoryReadPurpose::IndexedCbEffective {
+                        context,
+                        subopcode: _,
+                    } => {
+                        context.opcode == 0xCB
+                            && indexed_memory_context_valid(
+                                context,
+                                snapshot.registers,
+                                snapshot.architectural_state,
+                            )
+                            && state.address == context.effective_address
+                            && snapshot.registers.pc == context.pc_after_opcode.wrapping_add(2)
+                            && snapshot.registers.r == context.refresh_after_m1
+                            && snapshot.architectural_state.f == context.previous_flags
+                            && snapshot.architectural_state.wz == Some(context.effective_address)
+                            && state.transaction_id
+                                == context.displacement_transaction_id.wrapping_add(2)
+                            && state.transaction_id.checked_add(1)
+                                == Some(snapshot.next_transaction_id)
+                            && state.phase != MemoryReadPhase::T4
+                    }
+                    MemoryReadPurpose::IndexedCbEffectivePending {
+                        context,
+                        subopcode,
+                        sampled_value,
+                        result,
+                        flags,
+                        write_transaction_id,
+                    } => {
+                        let expected = indexed_cb_result_and_flags(
+                            subopcode,
+                            sampled_value,
+                            context.previous_flags,
+                        );
+                        let transaction_valid = match write_transaction_id {
+                            Some(write_id) => {
+                                state.transaction_id.checked_add(1) == Some(write_id)
+                                    && write_id.checked_add(1) == Some(snapshot.next_transaction_id)
+                                    && expected.is_some_and(|(_, _, writes)| writes)
+                            }
+                            None => {
+                                state.transaction_id.checked_add(1)
+                                    == Some(snapshot.next_transaction_id)
+                                    && expected.is_some_and(|(_, _, writes)| !writes)
+                            }
+                        };
+                        context.opcode == 0xCB
+                            && indexed_memory_context_valid(
+                                context,
+                                snapshot.registers,
+                                snapshot.architectural_state,
+                            )
+                            && state.address == context.effective_address
+                            && snapshot.registers.pc == context.pc_after_opcode.wrapping_add(2)
+                            && snapshot.registers.r == context.refresh_after_m1
+                            && snapshot.architectural_state.f == context.previous_flags
+                            && snapshot.architectural_state.wz == Some(context.effective_address)
+                            && state.transaction_id
+                                == context.displacement_transaction_id.wrapping_add(2)
+                            && state.phase == MemoryReadPhase::T4
+                            && expected == Some((result, flags, write_transaction_id.is_some()))
+                            && transaction_valid
+                    }
                     MemoryReadPurpose::IndexedDisplacement(context) => {
                         indexed_memory_context_valid(
                             context,
