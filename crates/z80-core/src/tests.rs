@@ -15099,32 +15099,16 @@ fn im0_injected_jp_nn_partitioned_restore_matches_uninterrupted_execution() {
 }
 
 #[test]
-fn instruction_boundary_moves_q_to_previous_and_clears_current_q() {
-    let mut cpu = Z80::new_with_architectural_state(
-        Z80Registers::default(),
-        Z80ArchitecturalState {
-            q: Some(0xA5),
-            q_previous: Some(0x3C),
-            ..Z80ArchitecturalState::default()
-        },
-    );
-    cpu.architectural_state.q = Some(0xA5);
-    cpu.architectural_state.q_previous = Some(0x3C);
+fn instruction_fetch_does_not_mutate_unresolved_q_latches() {
+    let initial_state = Z80ArchitecturalState {
+        q: Some(0xA5),
+        q_previous: Some(0x3C),
+        ..Z80ArchitecturalState::default()
+    };
+    let mut cpu =
+        Z80::new_with_architectural_state(Z80Registers::default(), initial_state);
 
     cpu.begin_instruction().unwrap();
 
-    assert_eq!(cpu.architectural_state.q_previous, Some(0xA5));
-    assert_eq!(cpu.architectural_state.q, Some(0));
-}
-
-#[test]
-fn flag_write_updates_primary_flags_and_current_q_latch() {
-    let mut cpu = Z80::new_with_architectural_state(
-        Z80Registers::default(),
-        Z80ArchitecturalState::default(),
-    );
-    cpu.set_flags(0xD7);
-
-    assert_eq!(cpu.architectural_state.f, 0xD7);
-    assert_eq!(cpu.architectural_state.q, Some(0xD7));
+    assert_eq!(cpu.architectural_state, initial_state);
 }

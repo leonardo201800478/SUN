@@ -844,6 +844,6 @@ A implementação V1 do SUN foi consultada como fonte direta de comportamento pa
 - **IMPLEMENTED (candidate):** a fronteira de instrução transfere Q para Q-previous e inicia Q em zero conhecido; o caminho é aplicado também ao INT acknowledge aceito.
 - **IMPLEMENTED (candidate):** escritas de F pelo sequenciador passam por um único helper que atualiza F e Q; os contextos ED que preservam Q-previous capturam o latch anterior, não o Q já zerado da instrução corrente.
 - **IMPLEMENTED (candidate):** prefixos DD/FD limpam Q-previous conforme a observação comportamental V1 usada para SCF/CCF.
-- **TESTS ADDED:** captura/reset de Q na fronteira e atualização de Q junto com F.
+- **TESTS ADDED:** fetch M1 preserva os latches Q conhecidos/desconhecidos; os testes ED existentes verificam captura de Q-previous e atualização/preservação de Q por família.
 - **VALIDATED / MERGED:** PENDING até CI do SHA da PR.
 - **Limite:** F3/F5 em SCF/CCF quando Q-previous permanece UNKNOWN no estado sintético inicial não é resolvido por este lote; UNKNOWN não é convertido em zero.
