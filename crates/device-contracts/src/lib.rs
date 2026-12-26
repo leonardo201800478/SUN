@@ -384,6 +384,58 @@ impl IoOperationId {
 }
 
 /// Port/decode scope represented as an explicit value/mask pair.
+/// Exact operation identity for a maskable interrupt acknowledge.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct InterruptAcknowledgeAuthorizationSelector {
+    profile: ProfileIdentity,
+    software_model: SoftwareDeviceModelIdentity,
+    device: DeviceIdentity,
+    operation: IoOperationId,
+}
+
+impl InterruptAcknowledgeAuthorizationSelector {
+    pub const fn new(
+        profile: ProfileIdentity,
+        software_model: SoftwareDeviceModelIdentity,
+        device: DeviceIdentity,
+        operation: IoOperationId,
+    ) -> Self {
+        Self { profile, software_model, device, operation }
+    }
+    pub const fn profile(self) -> ProfileIdentity { self.profile }
+    pub const fn software_model(self) -> SoftwareDeviceModelIdentity { self.software_model }
+    pub const fn device(self) -> DeviceIdentity { self.device }
+    pub const fn operation(self) -> IoOperationId { self.operation }
+}
+
+/// What the external interrupting device is authorized to put on D0-D7.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum InterruptAcknowledgeVectorDisposition {
+    /// The selected CPU mode is IM1; the supplied data byte is ignored.
+    IgnoredByIm1,
+    /// The device is authorized to drive the complete vector byte.
+    FullByteDriven,
+    /// No accepted evidence establishes the vector source/drive behavior.
+    Unknown,
+}
+
+/// Device-side acknowledge effect, distinct from the CPU vector SAMPLE.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum InterruptAcknowledgeEffectDisposition {
+    /// Acknowledge does not mutate the device's pending/service state.
+    None,
+    /// The device applies this named effect through its own authorized COMMIT plan.
+    Stateful { effect: IoOperationId },
+    /// The device effect is unresolved and must not be admitted.
+    Unknown,
+}
+
+/// Current representable software boundary for a full-byte INTACK vector sample.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum InterruptAcknowledgeSampleBoundary {
+    T3Inference,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct PortMatch {
     value: u16,
@@ -1030,6 +1082,71 @@ impl IoReadAuthorization {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct InterruptAcknowledgeAuthorizationRecord {
+    selector: InterruptAcknowledgeAuthorizationSelector,
+    evidence: EvidenceIdentity,
+    vector_disposition: InterruptAcknowledgeVectorDisposition,
+    effect_disposition: InterruptAcknowledgeEffectDisposition,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct InterruptAcknowledgeAuthorizationClaims {
+    selector: InterruptAcknowledgeAuthorizationSelector,
+    evidence: EvidenceIdentity,
+    basis: IoAuthorizationBasis,
+    vector_disposition: InterruptAcknowledgeVectorDisposition,
+    effect_disposition: InterruptAcknowledgeEffectDisposition,
+    runtime: IoCommitRuntimeIdentity,
+}
+
+/// Opaque profile/device/operation authorization for one Z80 INTACK cycle.
+///
+/// Construction is limited to the crate-owned compatibility registry. The
+/// token binds the exact active Z80 owner and machine generation and keeps
+/// vector SAMPLE separate from any device-side acknowledge COMMIT.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct InterruptAcknowledgeAuthorization {
+    claims: InterruptAcknowledgeAuthorizationClaims,
+}
+
+impl InterruptAcknowledgeAuthorization {
+    pub const fn basis(self) -> IoAuthorizationBasis { self.claims.basis }
+    pub const fn profile(self) -> ProfileIdentity { self.claims.selector.profile }
+    pub const fn software_model(self) -> SoftwareDeviceModelIdentity { self.claims.selector.software_model }
+    pub const fn device(self) -> DeviceIdentity { self.claims.selector.device }
+    pub const fn operation(self) -> IoOperationId { self.claims.selector.operation }
+    pub const fn vector_disposition(self) -> InterruptAcknowledgeVectorDisposition {
+        self.claims.vector_disposition
+    }
+    pub const fn effect_disposition(self) -> InterruptAcknowledgeEffectDisposition {
+        self.claims.effect_disposition
+    }
+    pub const fn evidence_class(self) -> EvidenceClass { self.claims.evidence.class }
+    pub const fn evidence_review_disposition(self) -> EvidenceReviewDisposition {
+        self.claims.evidence.review
+    }
+    pub const fn evidence_digest(self) -> [u8; 32] { self.claims.evidence.digest }
+    pub const fn evidence_source_locator(self) -> &'static str {
+        self.claims.evidence.source_locator
+    }
+    pub const fn evidence_source_revision(self) -> &'static str {
+        self.claims.evidence.source_revision
+    }
+    pub const fn owner_id(self) -> u64 { self.claims.runtime.owner_id() }
+    pub const fn generation(self) -> u64 { self.claims.runtime.generation() }
+    pub const fn requires_vector_sample(self) -> bool {
+        matches!(self.claims.vector_disposition, InterruptAcknowledgeVectorDisposition::FullByteDriven)
+    }
+    pub const fn authorizes_mode(self, mode: u8) -> bool {
+        match self.claims.vector_disposition {
+            InterruptAcknowledgeVectorDisposition::IgnoredByIm1 => mode == 1,
+            InterruptAcknowledgeVectorDisposition::FullByteDriven => mode == 0 || mode == 2,
+            InterruptAcknowledgeVectorDisposition::Unknown => false,
+        }
+    }
+}
+
 fn validate_production_hardware_requirements(
     requirements: HardwareIdentityRequirements,
 ) -> Result<(), AuthorizationError> {
@@ -1046,6 +1163,20 @@ const PRODUCTION_REGISTRY: &[AuthorizationRecord] = &[];
 
 /// Physical-hardware I/O-read registry remains intentionally empty.
 const PRODUCTION_READ_REGISTRY: &[IoReadAuthorizationRecord] = &[];
+/// Accepted SMS1 INTACK software-compatibility evidence. Digest is SHA-256
+/// of docs/compatibility/SMS1_INTACK_COMPATIBILITY_20261226.md.
+const SMS1_INTACK_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity {
+    digest: [
+        175, 224, 220, 210, 206, 145, 92, 12, 84, 213, 90, 146, 204, 46, 41, 71,
+        151, 72, 228, 242, 145, 121, 146, 147, 114, 223, 158, 10, 157, 123, 202, 242,
+    ],
+    class: EvidenceClass::Observation,
+    review: EvidenceReviewDisposition::Accepted,
+    source_locator: "docs/compatibility/SMS1_INTACK_COMPATIBILITY_20261226.md",
+    source_revision: "6ef5d36fb5585984d26b50dd65910d5f3de5ea27",
+    observation_scenario: Some("SMS1 NTSC Japan INTACK: IM1 vector ignored; VDP pending state unchanged"),
+};
+
 /// Owner-approved software compatibility evidence. Its digest is the
 /// SHA-256 of the exact contract file below; it is not physical-hardware evidence.
 const SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity {
@@ -1138,6 +1269,19 @@ const SOFTWARE_COMPATIBILITY_REGISTRY: &[AuthorizationRecord] = &[
         rendezvous: IoCommitRendezvous::CpuBridgeCompletion,
     },
 ];
+
+const SOFTWARE_COMPATIBILITY_INTERRUPT_ACK_REGISTRY: &[InterruptAcknowledgeAuthorizationRecord] =
+    &[InterruptAcknowledgeAuthorizationRecord {
+        selector: InterruptAcknowledgeAuthorizationSelector {
+            profile: SMS1_COMPATIBILITY_PROFILE,
+            software_model: SMS1_COMPATIBILITY_MODEL,
+            device: SMS_PHYSICAL_IDENTITY_UNRESOLVED,
+            operation: IoOperationId("sms1.vdp.interrupt-acknowledge"),
+        },
+        evidence: SMS1_INTACK_COMPATIBILITY_EVIDENCE,
+        vector_disposition: InterruptAcknowledgeVectorDisposition::IgnoredByIm1,
+        effect_disposition: InterruptAcknowledgeEffectDisposition::None,
+    }];
 
 const SOFTWARE_COMPATIBILITY_READ_REGISTRY: &[IoReadAuthorizationRecord] =
     &[IoReadAuthorizationRecord {
@@ -1238,6 +1382,42 @@ pub fn resolve_software_compatibility_io_read_authorization(
         IoAuthorizationBasis::SoftwareCompatibility,
         runtime,
     )
+}
+
+/// Resolve the exact SMS1 software-compatibility INTACK contract. The
+/// physical-hardware registry remains separate and empty; unknown profiles,
+/// devices, modes, vector sources, or device effects do not receive a token.
+pub fn resolve_software_compatibility_interrupt_acknowledge_authorization(
+    selector: InterruptAcknowledgeAuthorizationSelector,
+    runtime: IoCommitRuntimeIdentity,
+) -> Result<InterruptAcknowledgeAuthorization, AuthorizationError> {
+    if selector.profile != SMS1_COMPATIBILITY_PROFILE
+        || selector.software_model != SMS1_COMPATIBILITY_MODEL
+        || selector.device != SMS_PHYSICAL_IDENTITY_UNRESOLVED
+        || selector.operation.0 != "sms1.vdp.interrupt-acknowledge"
+    {
+        return Err(AuthorizationError::Blocked);
+    }
+    let record = SOFTWARE_COMPATIBILITY_INTERRUPT_ACK_REGISTRY
+        .iter()
+        .find(|record| record.selector == selector)
+        .ok_or(AuthorizationError::Blocked)?;
+    if record.vector_disposition == InterruptAcknowledgeVectorDisposition::Unknown
+        || record.effect_disposition == InterruptAcknowledgeEffectDisposition::Unknown
+    {
+        return Err(AuthorizationError::Blocked);
+    }
+    validate_evidence_identity(record.evidence)?;
+    Ok(InterruptAcknowledgeAuthorization {
+        claims: InterruptAcknowledgeAuthorizationClaims {
+            selector: record.selector,
+            evidence: record.evidence,
+            basis: IoAuthorizationBasis::SoftwareCompatibility,
+            vector_disposition: record.vector_disposition,
+            effect_disposition: record.effect_disposition,
+            runtime,
+        },
+    })
 }
 
 pub fn resolve_io_read_authorization(
