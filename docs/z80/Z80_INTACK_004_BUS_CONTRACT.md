@@ -118,15 +118,25 @@ A referência V1 usa `Z80_INT_ACK_BASE_TSTATES = 3` e `Z80_INT_ACK_AUTOMATIC_WAI
 - A saída de trace deve distinguir `refresh_address` (metadado de CPU) da forma de pinos do refresh; não contabilizar um sexto T-state nem emitir uma leitura de memória `Refresh`.
 - Erro CHRONOS/adapter preserva corte causal sem consumir T-state duas vezes.
 
-## 8. Itens fora de 07C
+## 8. Continuação de serviço IM1 (07D)
 
-- Serviço completo IM1/IM2: 07D.
+**Estado:** IMPLEMENTED candidate na PR #2138; aguarda CI/R4 no HEAD `8c4a8440e24dee54865fb1d1a6d2d4255df29309`.
+
+- Ao concluir INTACK T3 em IM1, o core entra diretamente na continuação de serviço RST 38h. Não há fetch de opcode, não há SAMPLE de vetor e o PC permanece como endereço de retorno.
+- A continuação reutiliza o sequenciador de stack-entry já validado: um T5 interno, escrita do byte alto do PC em `SP-1`, depois byte baixo em `SP-2`; cada escrita tem transação/ledger próprios, WAIT em T2, COMMIT em `MemoryWriteWrDeassert` e snapshot/restore retomável.
+- O PC muda para `0038h` somente após o commit da escrita low. SP usa wrapping de 16 bits. Flags e WZ não recebem mutações inventadas; WZ permanece como estava/UNKNOWN.
+- O estado sintético RST é metadado da continuação de serviço, não um opcode lido do barramento. Snapshot CPU-local sobe para v44; snapshot Mode1 no estado antigo `InterruptAcknowledgeComplete` é rejeitado.
+- Testes adicionados no core percorrem INTACK, snapshot em cada fase, T5 e ambas as escritas, incluindo wrap de SP `0000h → FFFFh → FFFEh`. Teste de SMS machine executa a mesma sequência através do bus path com stack em system RAM.
+
+## 9. Itens fora de 07C/07D IM1
+
+- Serviço IM2 (tabela, vetor bruto, wrap, WAIT e stack): permanece em 07D.
 - Opcode injetado e prefixos IM0: 07E.
 - Snapshot composto atômico CPU + adapter + bridge + CHRONOS: 08A.
 - BUSREQ/BUSACK: etapa própria obrigatória antes de declarar Z80 genericamente completo. UM008011-0816 diz que BUSREQ ativo impede aceitação INT e que NMI/INT não são aceitas durante bus grant. SMS normal pode não exercer esse caminho, mas CPU genérica deve representá-lo.
 - Reset, E7, modularização e E8: etapas do plano-mestre #2137.
 
-## 9. Referências
+## 10. Referências
 
 1. ZiLOG, *Z80 CPU User Manual*, UM008011-0816, Figure 9, pp. 12–13; WAIT State, p. 7; Interrupt Response, pp. 19–20: https://www.zilog.com/docs/z80/um0080.pdf
 2. ZiLOG, *Z80 CPU Product Specification*, 03-0027-02 (Mar. 1978), Timing Waveforms, INTACK: https://bitsavers.trailing-edge.com/components/zilog/z80/03-0027-02_Z80_CPU_Product_Specification_Mar78.pdf
