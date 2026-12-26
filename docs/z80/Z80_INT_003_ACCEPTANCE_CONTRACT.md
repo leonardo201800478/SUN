@@ -1,6 +1,6 @@
 # Z80-07B — aceitação de interrupção mascarável INT
 
-**Estado:** IMPLEMENTED + VALIDATED no SHA `5f890dc77e82b02f19471787fa1814f49ad5d4bd`; não equivale a serviço/acknowledge completo. **MERGED:** NO — PR funcional-mestre #2138 permanece Draft e bloqueada até fechamento integral do Z80.
+**Estado:** IMPLEMENTED + VALIDATED e MERGED pela PR #2138 (merge SHA `99c3c852d6a0a90efd4504c0986c24ca64edd717`; HEAD validado `8254e254f46431cc236ddbafd946dc28b1bbf312`). Aceitação INT é uma etapa distinta do serviço/acknowledge completo.
 **Baseline:** `31795e4fba643c3eaabe9406d5f1e48946dbf8eb` (#2136 integrado).
 **Snapshot CPU-local:** schema v42.
 **Fonte normativa principal:** ZiLOG, *Z80 CPU User Manual*, UM008011-0816, seção de interrupções e seção HALT Exit: https://www.zilog.com/docs/z80/UM0080.pdf
@@ -94,4 +94,4 @@ A linha INT externa é preservada independentemente do latch de aceitação. Res
 - R4 adversarial probes run `51975789109`: SUCCESS.
 - Status 07B: IMPLEMENTED=PASS; VALIDATED=PASS; MERGED=PENDING (intencionalmente bloqueado pela PR-mestre #2138).
 
-07B permanece uma etapa validada, não uma declaração de serviço de interrupção concluído. A PR #2138 não será integrada após esta etapa; continuará em Draft até 07C–07E, 08A–08B, E7, RESET, modularização, E8 e BUSREQ/BUSACK estarem concluídos e validados conforme o plano-mestre #2137.
+07B está integrada e não declara o Z80 completo. 07C/07D também foram integradas pela PR #2138. O subconjunto IM0 permanece parcial; a próxima PR deve fechar 07E. Snapshot/replay completo, E7, RESET, modularização, E8 e BUSREQ/BUSACK continuam pendentes conforme o plano #2137.
