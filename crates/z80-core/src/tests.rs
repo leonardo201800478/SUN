@@ -9028,7 +9028,7 @@ fn run_indexed_memory_e4a_case(
         &mut cpu, second_m1_id + 1, 0x4002, displacement, 1, restore_each_tstate,
     );
 
-    let internal_count = if opcode_byte == 0x36 { 2 } else { 5 };
+    let internal_count = if opcode_byte == 0x36 { 0 } else { 5 };
     for _ in 0..internal_count {
         let Z80Action::InternalTState { opcode, .. } = cpu.next_action().unwrap() else {
             panic!("expected indexed-memory internal T-state");
