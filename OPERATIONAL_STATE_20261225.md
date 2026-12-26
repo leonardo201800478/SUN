@@ -41,16 +41,16 @@
 - CI pós-merge #51878475609: testes workspace/component, fmt/Clippy, A08-5, R3 e documentação PASS. Release build não é pré-requisito intermediário.
 - Estados: IMPLEMENTED; VALIDATED=PASS; MERGED=PASS. As 16 linhas E4B da matriz têm workload status PASS.
 
-## Lote DD/FD E4C — candidato atual
+## Lote DD/FD E4C — PR #2129 MERGED
 
-- Branch: `feat/z80-indexed-incdec-e4c-20261226`, baseada no main `fe126f0f689b3f04e34086ba94b652130013e0ef`.
+- Estado: MERGED no SHA `7817692142f86214b01bc5918501fa3de8033f87`; HEAD validado `477491962184bd3e6af267021188d03625eb0f73`.
 - Escopo: INC/DEC com `(IX/IY+d)`, opcodes 0x34/0x35 × DD/FD = 4 encodings.
 - Reutiliza `increment()`/`decrement()` e o contrato RMW existente de `INC/DEC (HL)`; A preservado, carry preservado, flags comitam no T4 da leitura e escrita ocorre em transação separada.
 - Timing FACT ZiLOG: 23T/6 M-cycles (4,4,3,5,4,3); prefixos adicionais acrescentam 4T.
 - WAIT em M1, displacement read, effective read e write; cinco T-states internos após displacement; read T4 local; snapshot/replay CPU-local v39.
 - V1 X/Y de INC/DEC é OBSERVATION; V2 reutiliza a política compartilhada. UNKNOWN físico permanece preservado.
 - Testes: `dd_fd_indexed_inc_dec_e4c_covers_all_4_encodings_waits_flags_and_replay` e `dd_fd_indexed_inc_dec_e4c_handles_signed_wrap_and_repeated_prefixes`.
-- Estados: IMPLEMENTED; VALIDATED=PENDING workflow; MERGED=PENDING. Workload matrix status PENDING até validação do SHA exato.
+- Estados: IMPLEMENTED; VALIDATED=PASS; MERGED=PASS. PR CI `51895274004`, R4 `51895274357` e CI pós-merge `51895616526` PASS. Workload matrix status PASS.
 
 ## Próximo lote
 
@@ -140,23 +140,23 @@
 
 ## Z80 — cobertura
 
-A matriz executável `docs/z80/Z80_OPCODE_MATRIX_20261225.tsv` no baseline main `c18807fbce82c4fde86e82487336a32683d79601` registra:
+A matriz executável `docs/z80/Z80_OPCODE_MATRIX_20261225.tsv` no baseline main `7817692142f86214b01bc5918501fa3de8033f87` registra:
 
 | Espaço | Implementados | Outros estados |
 |---|---:|---|
 | BASE | 252 | 2 prefixos parciais; 2 prefixos ausentes |
 | CB | 256 | nenhum |
 | ED | 78 | 178 undefined |
-| DD | 176 | 3 prefixos parciais; 77 faltantes |
-| FD | 176 | 3 prefixos parciais; 77 faltantes |
+| DD | 206 | 3 prefixos parciais; 47 faltantes |
+| FD | 206 | 3 prefixos parciais; 47 faltantes |
 | DDCB | 0 | 256 faltantes |
 | FDCB | 0 | 256 faltantes |
 
-Os 176 em DD/FD são 167 encodings de fallback BASE já implementados mais 9 instruções IX/IY (ADD IX/IY,ss; INC/DEC IX/IY; JP (IX/IY); LD SP,IX/IY; LD IX/IY,nn). Prefixos parciais representam continuação DD/FD/ED, não instruções completas. Esses números são inventário de dispatch/código, não fechamento semântico, timing físico ou compatibilidade com jogos.
+Os 206 em DD/FD são 167 encodings de fallback BASE mais 39 operações IX/IY, incluindo E3A2, E4A, E4B e E4C. Prefixos parciais representam continuação DD/FD/ED, não instruções completas. Esses números são inventário de dispatch/código, não fechamento semântico, timing físico ou compatibilidade com jogos.
 
 ## Próxima execução
 
-- Próximo lote DD/FD — E3A2: `LD (nn),IX/IY` (22), `LD IX/IY,(nn)` (2A), `PUSH IX/IY` (E5), `POP IX/IY` (E1) e `EX (SP),IX/IY` (E3). Referências V1: `indexed_absolute_transfer_e3a2a.rs`, `indexed_stack_e3a2b.rs`, `indexed_exchange_stack_e3a2c.rs`. Portar como sequências retomáveis V2, preservando ordem de leitura/escrita, WAIT, wraparound, snapshots e commits exactly-once.
+- Próxima fatia: E5 DDCB/FDCB indexed-CB (512 encodings no inventário), com executor compartilhado, leitura de displacement/opcode, BIT sem escrita, RMW para rotate/shift/RES/SET, cópia opcional para registrador, WAIT, snapshot/replay e prefixos repetidos/alternados. Referência V1: `legacy/v1/source/native/z80_cpu/tests/indexed_cb_e5.rs` e testes semânticos associados.
 - Lotes seguintes: E4A (LD com displacement), E4B (ALU A,(IX/IY+d)), E4C (INC/DEC indexed); depois IXH/IXL/IYH/IYL e exceções H/L; DDCB/FDCB como executor compartilhado.
 - Em seguida fechar interrupções (HALT/INT/NMI, EI delay, IFF1/IFF2, IM0/1/2, acknowledge e integração de barramento), snapshots/replay e critérios E7. E8/ZEXDOC/ZEXALL seguem bloqueados até fechamento de E7.
 - A V1 é oráculo comportamental; sua arquitetura, crates e runtime não são importados nem compilados. Cada lote deve ser reimplementado em Rust V2 com CHRONOS como autoridade temporal única.
