@@ -2917,3 +2917,76 @@ mod tests {
         assert_eq!(original.snapshot(), original_snapshot);
     }
 }
+
+    #[test]
+    fn bridge_snapshot_restores_pending_endpoint_with_open_adapter_transaction() {
+        let mut original = bridge(1, 3);
+        original.begin_instruction().unwrap();
+        run_grant(&mut original, 3, 0);
+        run_grant(&mut original, 6, 0);
+
+        let deadline = OwnedDeadline {
+            identity: TemporalIdentity {
+                owner: 10,
+                id: 21,
+                generation: 1,
+            },
+            at: MachineTime::from_ticks(9),
+        };
+        let constraints =
+            AdvanceConstraints::new(MachineTime::from_ticks(9)).with_deadline(deadline);
+        assert!(matches!(
+            original
+                .grant_next_tstate_with_constraints(constraints)
+                .unwrap(),
+            GrantDecision::StoppedAtEndpoint { .. }
+        ));
+
+        let snapshot = original.snapshot();
+        assert!(snapshot.has_pending_endpoint());
+        assert!(!snapshot.has_pending_grant());
+        assert!(snapshot.adapter().pending_key.is_some());
+
+        let mut restored = Z80ChronosBridge::restore(snapshot).unwrap();
+        assert_eq!(restored.snapshot(), snapshot);
+        assert_eq!(restored.clock().total_cycles(), 3);
+        assert!(matches!(
+            restored
+                .grant_next_tstate_with_constraints(constraints)
+                .unwrap(),
+            GrantDecision::StoppedAtEndpoint { .. }
+        ));
+        assert_eq!(restored.clock().total_cycles(), 3);
+
+        let GrantDecision::Granted(grant) = restored
+            .grant_next_tstate_with_constraints(AdvanceConstraints::new(
+                MachineTime::from_ticks(9),
+            ))
+            .unwrap()
+        else {
+            panic!("expected retained M1 T3 endpoint to release");
+        };
+        assert!(matches!(
+            grant.action(),
+            Z80Action::M1(pins) if pins.phase == M1Phase::T3 && pins.opcode_sample
+        ));
+        let opcode_sample = restored.sample_read(grant, 0x00).unwrap();
+        restored
+            .complete_grant(
+                grant,
+                Z80TStateInput {
+                    opcode_sample: Some(opcode_sample),
+                    ..Z80TStateInput::default()
+                },
+            )
+            .unwrap();
+
+        assert!(matches!(
+            restored.cpu().next_action().unwrap(),
+            Z80Action::M1(pins) if pins.phase == M1Phase::T4
+        ));
+        assert_eq!(
+            restored.adapter().snapshot().pending_key,
+            snapshot.adapter().pending_key
+        );
+    }
