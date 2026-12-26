@@ -824,6 +824,16 @@ A implementação V1 do SUN foi consultada como fonte direta de comportamento pa
 - A candidata também compara execução IM0 contínua contra restore/continuação particionada para `JP nn`, com WAIT no INTACK e no primeiro operand fetch; exige igualdade de snapshots completos e estado final.
 - A V1 síncrona e seu microsequenciador apresentam uma diferença interna de estágio em IM0. A rastreabilidade classifica isso como OBSERVATION de implementações de software; não adicionar T-state físico por cópia mecânica de uma fase legada.
 - **IMPLEMENTED (candidate):** testes e documentação na branch `feat/z80-07e-im0-v1-differential-20261226`.
-- **VALIDATED:** PENDING — aguardar CI do HEAD exato e revisar os jobs pertinentes.
-- **MERGED:** PENDING.
+- **VALIDATED:** PASS no HEAD `76dcd632b860431be6701fccc9305407c0fde82a` — SUN V2 CI run `52012811258` SUCCESS (workspace regression, Z80 package tests, Rust quality/unit, Linux A08-5, R3 source package e documentation patch hygiene PASS); R4 run `52012811257` SUCCESS. Format/Clippy seletivos e release build ficaram SKIPPED e não são PASS.
+- **MERGED:** PENDING até a integração squash e confirmação do CI pós-merge.
 - SMS1 permanece IM1-only; nenhuma autorização IM0 foi concedida ao perfil SMS1. UNKNOWNs e caminhos não suportados continuam fail-closed.
+
+
+### Atualização documental do lote 07E IM0 — PR #2139
+
+- A matriz `Z80_PREFIX_SEQUENCE_MATRIX_20261225.tsv` agora inclui a sequência observada/testada `IM0: FD CB d 00`: FD vem do INTACK; CB, displacement e subopcode são fetches normais em PC; a operação indexada usa IY+d e realiza write-back. A linha não declara T-state adicional nem altera contagens de opcode.
+- A auditoria integral recebeu addendum que corrige o estado pós-#2138 e registra os resultados exatos de #2139 sem apagar o baseline histórico.
+- `Z80_IM0_V1_TRACEABILITY_20261226.md` registra VALIDATED no SHA exato e mantém MERGED pendente.
+- `Z80_OPCODE_MATRIX_20261225.md/.tsv`: contagens de opcode permanecem inalteradas; esta fatia valida um caminho de entrada/continuação IM0 e não adiciona opcode novo ao inventário de 1.792 encodings. A matriz de prefixos, e não a matriz de opcode, é o lugar correto para a nova sequência.
+- Contratos INTACK e snapshot não mudaram nesta PR: #2139 adiciona testes de handoff/restore sobre os contratos já integrados em #2138. A documentação de contrato permanece válida e não foi artificialmente versionada.
+- Estado do marco: IMPLEMENTED = PASS; VALIDATED = PASS para HEAD `76dcd632b860431be6701fccc9305407c0fde82a`; MERGED = PENDING.
