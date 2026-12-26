@@ -10643,6 +10643,21 @@ impl Z80 {
                     | 0x2B
                     | 0x39
                     | 0xF9
+                    | 0x36
+                    | 0x46
+                    | 0x4E
+                    | 0x56
+                    | 0x5E
+                    | 0x66
+                    | 0x6E
+                    | 0x70
+                    | 0x71
+                    | 0x72
+                    | 0x73
+                    | 0x74
+                    | 0x75
+                    | 0x77
+                    | 0x7E
             ) =>
             {
                 Execution::PrefixedInstructionBoundary { prefix, opcode }
