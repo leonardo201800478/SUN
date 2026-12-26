@@ -131,6 +131,12 @@ Aceite: adapter deixa de rejeitar o tipo somente para o contrato/perfil explicit
 **Estado: NOT STARTED.**
 **Dependência:** 07C.
 
+**Pesquisa primária vinculante — ZiLOG UM008011-0816:**
+- IM1 responde executando RST para `0038h`, empilhando o PC; o manual descreve a resposta como equivalente à resposta NMI, com destino `0038h` em vez de `0066h` e os dois wait states adicionais do acknowledge (seção *CPU Response*, pp. 19–20).
+- IM2 forma o ponteiro da tabela com o registrador I como byte alto e o valor fornecido pelo dispositivo como byte baixo. O manual especifica que, na convenção de periférico, somente sete bits são necessários e o bit menos significativo é zero; a primeira posição da tabela contém o byte baixo do destino e a seguinte o byte alto. O PC é empilhado antes de obter o destino. O manual informa 19 períodos de clock: sete para obter o vetor, seis para salvar PC e seis para obter o destino (pp. 19–20, Fig. 17).
+- **Separação obrigatória de contratos:** o barramento/INTACK conserva o byte bruto de 8 bits amostrado. A convenção de sete bits + LSB zero pertence à codificação do dispositivo/perfil; qualquer normalização para formar o ponteiro IM2 deve ser explícita, mode-specific e sustentada pelo contrato de fonte do vetor. Não aplicar máscara genérica no caminho comum do Z80 nem confundir formato do vetor periférico com largura do sample.
+- A amostra do vetor ocorre no boundary INTACK já definido em 07C. O contrato de dispositivo SMS1 atualmente autorizado é IM1 com vetor ignorado; não ampliar essa autorização para IM2 por consequência da implementação genérica do core.
+
 IM1:
 - Fluxo de restart para `0038h`.
 - Push do PC correto e estado WZ conforme contrato aceito.
