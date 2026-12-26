@@ -14702,3 +14702,106 @@ fn im0_injected_repeated_index_prefix_uses_last_prefix_from_memory() {
         Z80Action::InstructionBoundary { opcode: 0xE9 }
     );
 }
+
+fn complete_im0_memory_read_cycle(
+    cpu: &mut Z80,
+    transaction_id: u64,
+    address: u16,
+    data: u8,
+    wait_tstates: u8,
+) {
+    let Z80Action::MemoryRead(t1) = cpu.next_action().unwrap() else {
+        panic!("expected IM0 continuation memory-read T1");
+    };
+    assert_eq!(t1.transaction_id, transaction_id);
+    assert_eq!(t1.address, address);
+    assert_eq!(t1.phase, MemoryReadPhase::T1);
+    cpu.complete_memory_read_tstate(Z80TStateInput::default())
+        .unwrap();
+    *cpu = Z80::restore(cpu.snapshot()).unwrap();
+
+    cpu.complete_memory_read_tstate(wait_for_key(
+        io_key(transaction_id),
+        0,
+        WaitBoundary::T2Falling,
+        wait_tstates != 0,
+    ))
+    .unwrap();
+    *cpu = Z80::restore(cpu.snapshot()).unwrap();
+
+    for wait_index in 1..=u32::from(wait_tstates) {
+        cpu.complete_memory_read_tstate(wait_for_key(
+            io_key(transaction_id),
+            wait_index,
+            WaitBoundary::TwFalling,
+            wait_index < u32::from(wait_tstates),
+        ))
+        .unwrap();
+        *cpu = Z80::restore(cpu.snapshot()).unwrap();
+    }
+
+    cpu.complete_memory_read_tstate(memory_io(transaction_id, data))
+        .unwrap();
+    *cpu = Z80::restore(cpu.snapshot()).unwrap();
+}
+
+#[test]
+fn im0_injected_rst_pushes_original_pc_and_jumps_to_device_selected_vector() {
+    let initial = Z80Registers {
+        pc: 0x6100,
+        r: 0xFE,
+        sp: 0xD000,
+        ..Z80Registers::default()
+    };
+    let mut cpu = im0_pending_cpu(initial);
+    let intack_id = complete_im0_acknowledge(&mut cpu, 0xCF); // RST 08h
+
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InternalTState {
+            opcode: 0xCF,
+            phase: InternalTStatePhase::T5,
+        }
+    );
+    cpu.complete_internal_tstate(Z80TStateInput::default())
+        .unwrap();
+    cpu = Z80::restore(cpu.snapshot()).unwrap();
+
+    complete_stack_write(&mut cpu, intack_id + 1, 0xCFFF, 0x61);
+    complete_stack_write(&mut cpu, intack_id + 2, 0xCFFE, 0x00);
+
+    assert_eq!(cpu.registers().pc, 0x0008);
+    assert_eq!(cpu.registers().sp, 0xCFFE);
+    assert_eq!(cpu.registers().r, 0xFF);
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InstructionBoundary { opcode: 0xCF }
+    );
+}
+
+#[test]
+fn im0_injected_jp_nn_reads_two_operands_with_wait_and_restores() {
+    let initial = Z80Registers {
+        pc: 0x6200,
+        r: 0xFE,
+        ..Z80Registers::default()
+    };
+    let mut cpu = im0_pending_cpu(initial);
+    let intack_id = complete_im0_acknowledge(&mut cpu, 0xC3);
+
+    complete_im0_memory_read_cycle(&mut cpu, intack_id + 1, initial.pc, 0x34, 2);
+    complete_im0_memory_read_cycle(
+        &mut cpu,
+        intack_id + 2,
+        initial.pc.wrapping_add(1),
+        0x12,
+        0,
+    );
+
+    assert_eq!(cpu.registers().pc, 0x1234);
+    assert_eq!(cpu.registers().r, 0xFF);
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InstructionBoundary { opcode: 0xC3 }
+    );
+}
