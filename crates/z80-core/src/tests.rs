@@ -46,6 +46,58 @@ fn io_wait(id: u64, sample_id: u32, boundary: WaitBoundary, asserted: bool) -> Z
     wait_for_key(io_key(id), sample_id, boundary, asserted)
 }
 
+fn memory_write_receipt(
+    transaction_id: u64,
+    address: u16,
+    data: u8,
+) -> sun_bus_core::CommitReceipt {
+    let transaction_key = io_key(transaction_id);
+    let descriptor = TransactionDescriptor::memory_write(transaction_key, address, data).unwrap();
+    let mut ledger = PendingBusTransaction::new(descriptor).unwrap();
+    ledger.begin().unwrap();
+    let receipt = ledger
+        .commit_with(
+            transaction_key,
+            0,
+            BusBoundary::MemoryWriteWrDeassert,
+            (u64::from(address) << 8) | u64::from(data),
+            || Ok::<(), ()>(()),
+        )
+        .unwrap();
+    ledger.complete().unwrap();
+    receipt
+}
+
+fn complete_stack_write(
+    cpu: &mut Z80,
+    transaction_id: u64,
+    address: u16,
+    data: u8,
+) {
+    let Z80Action::MemoryWrite(pins) = cpu.next_action().unwrap() else {
+        panic!("stack memory write expected");
+    };
+    assert_eq!(pins.transaction_id, transaction_id);
+    assert_eq!(pins.address, address);
+    assert_eq!(pins.data, data);
+    cpu.complete_memory_write_tstate(Z80TStateInput::default())
+        .unwrap();
+    *cpu = Z80::restore(cpu.snapshot()).unwrap();
+    cpu.complete_memory_write_tstate(wait_for_key(
+        io_key(transaction_id),
+        0,
+        WaitBoundary::T2Falling,
+        false,
+    ))
+    .unwrap();
+    *cpu = Z80::restore(cpu.snapshot()).unwrap();
+    cpu.complete_memory_write_tstate(Z80TStateInput {
+        memory_commit: Some(memory_write_receipt(transaction_id, address, data)),
+        ..Z80TStateInput::default()
+    })
+    .unwrap();
+}
+
 fn wait_for_key(
     transaction_key: TransactionKey,
     sample_id: u32,
@@ -14140,17 +14192,31 @@ fn accepted_sms1_im1_intack_runs_five_states_and_snapshots_each_phase() {
     );
     assert_eq!(
         cpu.next_action().unwrap(),
-        Z80Action::InterruptAcknowledgeComplete {
-            transaction_id: intack_id,
-            interrupt_mode: Z80InterruptMode::Mode1,
-            vector: None,
+        Z80Action::InternalTState {
+            opcode: 0xFF,
+            phase: InternalTStatePhase::T5,
         }
     );
     assert_eq!(
         cpu.begin_instruction(),
-        Err(Z80Error::InterruptServicePending)
+        Err(Z80Error::InstructionAlreadyActive)
     );
     ledger.complete().unwrap();
+
+    // IM1 now enters the normal, resumable RST 38h stack path. SP wraps
+    // through 0000h; high then low return-PC bytes are committed independently.
+    cpu = Z80::restore(cpu.snapshot()).unwrap();
+    cpu.complete_internal_tstate(Z80TStateInput::default())
+        .unwrap();
+    complete_stack_write(&mut cpu, intack_id + 1, 0xFFFF, 0x00);
+    assert_eq!(cpu.registers().sp, 0xFFFF);
+    complete_stack_write(&mut cpu, intack_id + 2, 0xFFFE, 0x01);
+    assert_eq!(cpu.registers().sp, 0xFFFE);
+    assert_eq!(cpu.registers().pc, 0x0038);
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InstructionBoundary { opcode: 0xFF }
+    );
 }
 
 #[test]
