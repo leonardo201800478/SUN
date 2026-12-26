@@ -352,7 +352,7 @@ fn opcode_matrix_records_documented_and_observed_edge_cases() {
                 row[14], "dd_fd_indexed_alu_e4b_covers_all_16_encodings_waits_wrap_and_replay",
                 "{space} {opcode}"
             );
-            assert_eq!(row[15], "PENDING", "{space} {opcode}");
+            assert_eq!(row[15], "PASS", "{space} {opcode}");
         }
     }
 
