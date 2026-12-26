@@ -14208,7 +14208,7 @@ fn accepted_sms1_im1_intack_runs_five_states_and_snapshots_each_phase() {
     cpu = Z80::restore(cpu.snapshot()).unwrap();
     cpu.complete_internal_tstate(Z80TStateInput::default())
         .unwrap();
-    complete_stack_write(&mut cpu, intack_id + 1, 0xFFFF, 0x00);
+    complete_stack_write(&mut cpu, intack_id + 1, 0xFFFF, (pc_after_instruction >> 8) as u8);
     assert_eq!(cpu.registers().sp, 0xFFFF);
     complete_stack_write(&mut cpu, intack_id + 2, 0xFFFE, 0x01);
     assert_eq!(cpu.registers().sp, 0xFFFE);
