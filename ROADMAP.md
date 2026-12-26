@@ -6,7 +6,9 @@
 >
 > **E4C:** PR #2129 aberta na branch `feat/z80-indexed-incdec-e4c-20261226`; INC/DEC indexado, read-modify-write 23T/6 M-cycles (4,4,3,5,4,3), WAIT, snapshot v39 e prefixos repetidos/alternados. Primeiro CI detectou expectativa incompatível de X/Y herdada da V1; teste/documentação corrigidos para preservar bits indefinidos do contrato V2. Novo CI PENDING; VALIDATED=PENDING; MERGED=PENDING.
 >
-> **Próxima fatia:** E5 DDCB/FDCB indexed-CB; depois IXH/IXL/IYH/IYL, interrupções e fechamento E7. V1 permanece referência comportamental, nunca arquitetura importada.
+> **E5 candidato:** branch `feat/z80-indexed-cb-e5-20261226`; DDCB/FDCB, 512 encodings, snapshot v40, BIT 20T/5 M-cycles, RMW 23T/6 M-cycles, WAIT e restore/replay. Implementado no branch; VALIDATED=PENDING; MERGED=PENDING. V2 mantém bits indefinidos S/PV/X/Y; V1 flags/WZ históricos permanecem OBSERVATION.
+
+**Próximas fatias após E5:** IXH/IXL/IYH/IYL e exceções H/L, interrupções e fechamento E7. V1 permanece referência comportamental, nunca arquitetura importada.
 >
 > ---
 >
