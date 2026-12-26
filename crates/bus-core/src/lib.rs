@@ -3645,4 +3645,52 @@ mod tests {
         );
     }
 
+    #[test]
+    fn intack_wait_seen_at_t2_or_tw1_is_satisfied_by_mandatory_tw_states() {
+        for (t2_asserted, tw1_asserted) in [(true, false), (false, true)] {
+            let transaction_key = key(123 + u64::from(t2_asserted));
+            let descriptor = TransactionDescriptor::interrupt_acknowledge_authorized(
+                transaction_key,
+                0x2345,
+                1,
+                sms1_intack_authorization(transaction_key),
+            )
+            .unwrap();
+            let mut transaction = PendingBusTransaction::new(descriptor).unwrap();
+            transaction.begin().unwrap();
+            transaction
+                .record_wait_sample(
+                    transaction_key,
+                    0,
+                    WaitSource::External,
+                    WaitBoundary::T2Falling,
+                    t2_asserted,
+                )
+                .unwrap();
+            PendingBusTransaction::restore(transaction.snapshot()).unwrap();
+            transaction
+                .record_wait_sample(
+                    transaction_key,
+                    1,
+                    WaitSource::External,
+                    WaitBoundary::TwFalling,
+                    tw1_asserted,
+                )
+                .unwrap();
+            PendingBusTransaction::restore(transaction.snapshot()).unwrap();
+            transaction
+                .record_wait_sample(
+                    transaction_key,
+                    2,
+                    WaitSource::External,
+                    WaitBoundary::TwFalling,
+                    false,
+                )
+                .unwrap();
+            assert_eq!(transaction.state(), TransactionState::Ready);
+            assert!(!transaction.external_wait_pending());
+            assert_eq!(transaction.automatic_tw_count(), 2);
+        }
+    }
+
 }
