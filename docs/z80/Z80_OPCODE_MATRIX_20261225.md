@@ -75,3 +75,11 @@
 - ED 70 (`IN (C)`) and ED 71 (`OUT (C),0`) are undocumented compatibility aliases in the candidate. Their 12T I/O cycles, ED70 flags, WZ=BC+1 and Q/previous-Q transitions are OBSERVATIONS from V1, not canonical ZiLOG instructions or physical-silicon claims. ED70 discards the sampled byte; ED71 writes constant zero. Both preserve the V2 I/O transaction/WAIT/snapshot contracts.
 - The adapter currently fails closed for `Refresh` and `InterruptAcknowledge`; their transaction/effect contracts must be resolved in the interrupt/CHRONOS integration slice without inventing sample boundaries.
 - No ROM/BIOS is included or committed. No commercial-ROM test is part of Z80-01.
+
+
+## IM0 — impacto na matriz de opcodes (PR #2139)
+
+A PR #2139 não adiciona nem altera a semântica de um opcode entre os 1.792 encodings inventariados. Ela amplia a validação do mecanismo de entrada IM0 e da continuação do decoder já existente: o byte FD fornecido no INTACK inicia a cadeia e os bytes CB/displacement/subopcode são buscados em PC para executar FDCB. Por isso:
+- contagens BASE/CB/ED/DD/FD/DDCB/FDCB permanecem inalteradas;
+- a evidência específica da cadeia foi adicionada à `Z80_PREFIX_SEQUENCE_MATRIX_20261225.tsv`;
+- a matriz de opcodes não deve marcar um opcode adicional como implementado por causa deste teste de caminho de interrupção.

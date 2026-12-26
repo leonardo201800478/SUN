@@ -645,6 +645,14 @@ fn repeated_prefix_matrix_records_precedence_and_exceptions() {
             && matches!(sequence_parts[1], "DD" | "FD")
             && sequence_parts[2] == "CB"
             && sequence_parts[3] == "d";
+        // IM0 supplies the leading FD byte through INTACK; the remaining
+        // indexed-CB bytes are fetched from memory by the normal decoder.
+        let is_im0_injected_e5_sequence = sequence_parts.len() == 5
+            && sequence_parts[0] == "IM0:"
+            && sequence_parts[1] == "FD"
+            && sequence_parts[2] == "CB"
+            && sequence_parts[3] == "d"
+            && sequence_parts[4] == "00";
         let expected_status = match columns[0] {
             "DD DD 21 nn nn" | "DD FD 21 nn nn" | "FD DD 21 nn nn" | "FD FD 21 nn nn"
             | "DD ED 44" | "FD ED 4D" | "DD EB" | "FD EB" | "DD 76" | "FD 76" | "DD DD 00"
@@ -659,7 +667,8 @@ fn repeated_prefix_matrix_records_precedence_and_exceptions() {
                 || is_e4c_sequence
                 || is_e4c_repeated_sequence
                 || is_e5_sequence
-                || is_e5_repeated_sequence =>
+                || is_e5_repeated_sequence
+                || is_im0_injected_e5_sequence =>
             {
                 "implemented"
             }
@@ -693,6 +702,7 @@ fn repeated_prefix_matrix_records_precedence_and_exceptions() {
         "DD ED 44",
         "DD CB d 00",
         "FD CB d 00",
+        "IM0: FD CB d 00",
         "DD DD CB d 00",
         "DD FD CB d 00",
         "FD DD CB d 00",

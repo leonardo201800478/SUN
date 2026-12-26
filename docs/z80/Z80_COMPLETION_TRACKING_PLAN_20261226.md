@@ -14,7 +14,7 @@
 
 Este documento é o índice operacional único para concluir o Z80 do SUN V2. Ele transforma os achados da auditoria integral #2135 e a pesquisa técnica complementar recebida do Gemini em etapas executáveis, critérios de aceite, evidências exigidas e estados rastreáveis.
 
-**Esta PR #2137 é o índice documental de acompanhamento.** A implementação funcional será entregue em marcos independentes, com uma única PR funcional de produção aberta por vez. O primeiro marco foi integrado pela PR #2138 (`99c3c852d6a0a90efd4504c0986c24ca64edd717`). A próxima PR funcional deverá fechar 07E IM0. Esta PR documental só poderá ser encerrada quando:
+**Esta PR #2137 é o índice documental de acompanhamento.** A implementação funcional será entregue em marcos independentes, em PRs independentes; lotes com dependências explícitas podem avançar em paralelo durante a fase de conclusão do Z80, sem misturar escopos ou dispensar validação por SHA. O primeiro marco foi integrado pela PR #2138 (`99c3c852d6a0a90efd4504c0986c24ca64edd717`). A próxima PR funcional deverá fechar 07E IM0. Esta PR documental só poderá ser encerrada quando:
 
 1. todas as etapas obrigatórias estiverem marcadas como MERGED;
 2. todos os critérios de aceite e testes discriminantes estiverem satisfeitos;
@@ -810,3 +810,30 @@ Exact-HEAD validation for `4e56b7d687299d09962bd03b486da6926b819cd4` is now full
 - **Escopo integrado:** 07B, 07C, 07D IM1/IM2 genérico; subconjunto testado de 07E; snapshot bridge-owned (parte de 08A); invariância de partição para NOP (parte de 08B).
 - **Não concluído:** 07E integral, snapshot completo da máquina SMS, replay geral, E7, RESET V2, modularização, E8/ZEXDOC/ZEXALL e BUSREQ/BUSACK.
 - **Próxima PR funcional:** fechar 07E IM0; branch deve nascer da `main` atualizada, sem carregar trabalho de snapshot geral ou E7 no mesmo marco.
+
+
+---
+
+## Addendum — IM0 com rastreabilidade direta da V1 (26/12/2026)
+
+A implementação V1 do SUN foi consultada como fonte direta de comportamento para acelerar a conclusão de 07E, preservando a regra de que `legacy/v1/` não é compilado, importado nem usado como dependência do V2.
+
+- Rastreabilidade detalhada: [Z80_IM0_V1_TRACEABILITY_20261226.md](Z80_IM0_V1_TRACEABILITY_20261226.md).
+- A referência V1 confirma o modelo de opcode fornecido pelo dispositivo e operandos posteriores lidos em PC; o V2 mantém um único decoder e não cria um caminho paralelo para IM0.
+- A PR candidata acrescenta round-trip de snapshot depois do T4 do INTACK (handoff `InterruptAcknowledgeComplete`) e um caso FDCB com prefixo FD injetado, operandos/prefixos subsequentes obtidos da memória, operação IY+d e write-back.
+- A candidata também compara execução IM0 contínua contra restore/continuação particionada para `JP nn`, com WAIT no INTACK e no primeiro operand fetch; exige igualdade de snapshots completos e estado final.
+- A V1 síncrona e seu microsequenciador apresentam uma diferença interna de estágio em IM0. A rastreabilidade classifica isso como OBSERVATION de implementações de software; não adicionar T-state físico por cópia mecânica de uma fase legada.
+- **IMPLEMENTED (candidate):** testes e documentação na branch `feat/z80-07e-im0-v1-differential-20261226`.
+- **VALIDATED (código IM0):** PASS no SHA `76dcd632b860431be6701fccc9305407c0fde82a` — SUN V2 CI run `52012811258` SUCCESS e R4 run `52012811257` SUCCESS. A extensão do validador de matriz para a sequência IM0 foi adicionada depois; o HEAD atualizado aguarda nova validação exata. No SHA `05cd214d75a432df12c867cef9fba46a18f37ed7`, 210 testes unitários Z80 passaram, mas o teste `repeated_prefix_matrix_records_precedence_and_exceptions` falhou porque ainda não reconhecia a linha IM0. O validador foi corrigido no commit subsequente e a nova CI permanece PENDING. Format/Clippy seletivos e release build ficaram SKIPPED e não são PASS.
+- **MERGED:** PENDING até a integração squash e confirmação do CI pós-merge.
+- SMS1 permanece IM1-only; nenhuma autorização IM0 foi concedida ao perfil SMS1. UNKNOWNs e caminhos não suportados continuam fail-closed.
+
+
+### Atualização documental do lote 07E IM0 — PR #2139
+
+- A matriz `Z80_PREFIX_SEQUENCE_MATRIX_20261225.tsv` agora inclui a sequência observada/testada `IM0: FD CB d 00`: FD vem do INTACK; CB, displacement e subopcode são fetches normais em PC; a operação indexada usa IY+d e realiza write-back. A linha não declara T-state adicional nem altera contagens de opcode.
+- A auditoria integral recebeu addendum que corrige o estado pós-#2138 e registra os resultados exatos de #2139 sem apagar o baseline histórico.
+- `Z80_IM0_V1_TRACEABILITY_20261226.md` registra VALIDATED no SHA exato e mantém MERGED pendente.
+- `Z80_OPCODE_MATRIX_20261225.md/.tsv`: contagens de opcode permanecem inalteradas; esta fatia valida um caminho de entrada/continuação IM0 e não adiciona opcode novo ao inventário de 1.792 encodings. A matriz de prefixos, e não a matriz de opcode, é o lugar correto para a nova sequência.
+- Contratos INTACK e snapshot não mudaram nesta PR: #2139 adiciona testes de handoff/restore sobre os contratos já integrados em #2138. A documentação de contrato permanece válida e não foi artificialmente versionada.
+- Estado do marco: IMPLEMENTED = PASS; VALIDATED = PENDING para o HEAD atualizado após a extensão do validador da matriz; MERGED = PENDING.
