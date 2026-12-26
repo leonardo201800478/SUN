@@ -34,6 +34,7 @@ A V1 contém dois caminhos com granularidades diferentes: o core síncrono `sms_
 - A função auxiliar `complete_im0_acknowledge` agora executa round-trip de snapshot também depois do T4 que publica `InterruptAcknowledgeComplete`; assim, todos os testes que a usam verificam a restauração do handoff IM0.
 - Novo teste `im0_injected_fd_prefix_continues_through_memory_fetched_indexed_cb`: opcode FD injetado, CB/displacement/subopcode obtidos da memória em PC, operação FDCB sobre IY+d, WAIT/snapshot nos ciclos de leitura, write-back e verificação de PC/R/WZ.
 - Os testes IM0 já presentes cobrem NOP, LD A,n, ED, CB, DD/FD, prefixos DD/FD repetidos/alternados, DD→ED, DDCB, RST, JP nn, WAIT e restauração em estados suspensos.
+- Novo teste `im0_injected_jp_nn_partitioned_restore_matches_uninterrupted_execution` compara a execução contínua com a restauração em cada T-state do INTACK e dos operand fetches, incluindo WAIT no INTACK e no primeiro operando; snapshots e estado final devem ser idênticos.
 
 ## Limites
 
