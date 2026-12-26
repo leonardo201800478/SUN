@@ -821,6 +821,7 @@ A implementação V1 do SUN foi consultada como fonte direta de comportamento pa
 - Rastreabilidade detalhada: [Z80_IM0_V1_TRACEABILITY_20261226.md](Z80_IM0_V1_TRACEABILITY_20261226.md).
 - A referência V1 confirma o modelo de opcode fornecido pelo dispositivo e operandos posteriores lidos em PC; o V2 mantém um único decoder e não cria um caminho paralelo para IM0.
 - A PR candidata acrescenta round-trip de snapshot depois do T4 do INTACK (handoff `InterruptAcknowledgeComplete`) e um caso FDCB com prefixo FD injetado, operandos/prefixos subsequentes obtidos da memória, operação IY+d e write-back.
+- A candidata também compara execução IM0 contínua contra restore/continuação particionada para `JP nn`, com WAIT no INTACK e no primeiro operand fetch; exige igualdade de snapshots completos e estado final.
 - A V1 síncrona e seu microsequenciador apresentam uma diferença interna de estágio em IM0. A rastreabilidade classifica isso como OBSERVATION de implementações de software; não adicionar T-state físico por cópia mecânica de uma fase legada.
 - **IMPLEMENTED (candidate):** testes e documentação na branch `feat/z80-07e-im0-v1-differential-20261226`.
 - **VALIDATED:** PENDING — aguardar CI do HEAD exato e revisar os jobs pertinentes.
