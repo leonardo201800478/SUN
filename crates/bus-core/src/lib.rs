@@ -3648,7 +3648,7 @@ mod tests {
     #[test]
     fn intack_wait_seen_at_t2_or_tw1_is_satisfied_by_mandatory_tw_states() {
         for (t2_asserted, tw1_asserted) in [(true, false), (false, true)] {
-            let transaction_key = key(123 + u64::from(t2_asserted));
+            let transaction_key = key(if t2_asserted { 123 } else { 124 });
             let descriptor = TransactionDescriptor::interrupt_acknowledge_authorized(
                 transaction_key,
                 0x2345,
