@@ -7287,9 +7287,11 @@ fn cpl_complements_a_and_sets_h_and_n_preserving_szpv() {
 
 #[test]
 fn base_alu_flags_update_q_and_capture_previous_q() {
-    let mut registers = Z80Registers::default();
-    registers.a = 0x10;
-    registers.bc = 0x0100;
+    let registers = Z80Registers {
+        a: 0x10,
+        bc: 0x0100,
+        ..Z80Registers::default()
+    };
     let state = Z80ArchitecturalState {
         q: Some(0xA5),
         q_previous: Some(0x3C),
@@ -15314,8 +15316,10 @@ fn instruction_fetch_shifts_q_into_previous_and_clears_q() {
 
 #[test]
 fn cb_flag_writers_update_q_and_res_set_leave_q_clear() {
-    let mut registers = Z80Registers::default();
-    registers.bc = 0x8000;
+    let registers = Z80Registers {
+        bc: 0x8000,
+        ..Z80Registers::default()
+    };
     let state = Z80ArchitecturalState {
         q: Some(0x44),
         q_previous: Some(0x55),
