@@ -14578,4 +14578,3 @@ fn im0_injected_ed_prefix_fetches_terminal_opcode_from_memory() {
         Z80Action::InstructionBoundary { opcode: 0x46 }
     );
 }
-
