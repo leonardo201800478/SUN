@@ -2409,6 +2409,27 @@ mod tests {
         .unwrap()
     }
 
+    fn sms1_reset_authority_context() -> (SmsMachineContextAuthority, SmsMachineContext) {
+        let mut authority = SmsMachineContextAuthority::new(7).unwrap();
+        let profile = SMS1_NTSC_JAPAN.profile_identity().unwrap();
+        let model = DeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap();
+        let hardware = DeviceIdentity::new(
+            "sms-physical-identity-unresolved",
+            DeviceRevision::Unknown,
+        )
+        .unwrap();
+        let _ = authority
+            .next_context(profile, model, hardware)
+            .unwrap();
+        let _ = authority
+            .next_context(profile, model, hardware)
+            .unwrap();
+        let context = authority
+            .next_context(profile, model, hardware)
+            .unwrap();
+        (authority, context)
+    }
+
     fn software_compatibility_context() -> SmsMachineContext {
         SmsMachineContext::new(
             ProfileIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
@@ -2481,6 +2502,112 @@ mod tests {
             test_hardware_field("test-clock-profile"),
             test_hardware_field("test-bios-state"),
         )
+    }
+
+    #[test]
+    fn cpu_reset_cancels_pending_grant_preserves_devices_and_runs_three_hold_tstates() {
+        let (mut authority, context) = sms1_reset_authority_context();
+        let mut machine = synthetic_machine_with_context(
+            vec![0x00],
+            0,
+            Z80Registers {
+                pc: 0x4567,
+                sp: 0xDFF0,
+                ..Z80Registers::default()
+            },
+            context,
+        );
+        machine.controller_port_3f = 0x5A;
+        let memory_control = machine.memory.memory_control();
+        let vdp_before = machine.vdp.snapshot();
+        let psg_before = machine.psg.snapshot();
+
+        machine.begin_instruction().unwrap();
+        let GrantDecision::Granted(grant) = machine
+            .bridge
+            .grant_next_tstate(AdvanceConstraints::unconstrained())
+            .unwrap()
+        else {
+            panic!("expected an admitted M1 T-state");
+        };
+        let reset_at = machine.current_time();
+        let old_cpu = machine.bridge.cpu().snapshot();
+
+        let receipt = machine.reset_cpu(&mut authority).unwrap();
+
+        assert_eq!(receipt.old_generation, 3);
+        assert_eq!(receipt.new_generation, 4);
+        assert_eq!(receipt.reset_at, reset_at);
+        assert_eq!(receipt.cancelled_grant_id, Some(grant.id()));
+        assert_eq!(receipt.cancelled_transaction_key, grant.transaction_key());
+        assert_eq!(receipt.reset_hold_tstates, 3);
+        assert_eq!(machine.current_time(), reset_at);
+        assert_eq!(machine.context.generation, 4);
+        assert_eq!(authority.next_generation, Some(5));
+        assert_eq!(machine.active_instruction_id, None);
+        assert!(machine.pending_wait_sample.is_none());
+        assert!(machine.wait_sample_cursor.is_none());
+        assert!(machine.pending_io_write_authorization.is_none());
+        assert!(machine.pending_io_read_authorization.is_none());
+        assert!(machine.pending_mapper_write_authorization.is_none());
+        assert!(machine.last_mapper_write_receipt.is_none());
+        assert_eq!(machine.controller_port_3f, 0x5A);
+        assert_eq!(machine.memory.memory_control(), memory_control);
+        assert_eq!(machine.vdp.snapshot(), vdp_before);
+        assert_eq!(machine.psg.snapshot(), psg_before);
+
+        let bridge_snapshot = machine.bridge.snapshot();
+        assert_eq!(bridge_snapshot.cpu().generation, 4);
+        assert_eq!(bridge_snapshot.adapter().generation, 4);
+        assert_eq!(bridge_snapshot.cpu().next_transaction_id, old_cpu.next_transaction_id);
+        assert!(!bridge_snapshot.has_pending_grant());
+        assert_eq!(
+            bridge_snapshot.cpu().execution,
+            sun_z80_core::Z80ExecutionSnapshot::ResetHold {
+                remaining_tstates: 3,
+            }
+        );
+
+        for phase in [
+            sun_z80_core::InternalTStatePhase::ResetT1,
+            sun_z80_core::InternalTStatePhase::ResetT2,
+            sun_z80_core::InternalTStatePhase::ResetT3,
+        ] {
+            assert_eq!(
+                machine.bridge.cpu().next_action().unwrap(),
+                Z80Action::InternalTState { opcode: 0, phase }
+            );
+            machine
+                .step_tstate(AdvanceConstraints::unconstrained(), None)
+                .unwrap();
+        }
+        assert_eq!(
+            machine.bridge.cpu().next_action(),
+            Err(sun_z80_core::Z80Error::NoInstructionActive)
+        );
+
+        machine.begin_instruction().unwrap();
+        assert_eq!(machine.bridge.cpu().snapshot().generation, 4);
+    }
+
+    #[test]
+    fn cpu_reset_rejects_stale_generation_authority_atomically() {
+        let (mut authority, context) = sms1_reset_authority_context();
+        let mut machine =
+            synthetic_machine_with_context(vec![0x00], 0, Z80Registers::default(), context);
+        authority.next_generation = Some(99);
+        let before_bridge = machine.bridge.snapshot();
+        let before_context_generation = machine.context.generation;
+
+        assert_eq!(
+            machine.reset_cpu(&mut authority),
+            Err(SmsMachineError::Context(
+                ContextError::ResetAuthorityGenerationMismatch
+            ))
+        );
+        assert_eq!(machine.bridge.snapshot(), before_bridge);
+        assert_eq!(machine.context.generation, before_context_generation);
+        assert_eq!(authority.next_generation, Some(99));
     }
 
     #[test]
