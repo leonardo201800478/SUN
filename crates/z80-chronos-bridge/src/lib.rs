@@ -18,15 +18,15 @@ use sun_chronos_coordinator::{
     AdvanceConstraints, AdvanceOutcome, AdvancePlan, LimitSource, StopReason, plan_advance,
     validate_outcome,
 };
-use sun_chronos_time::{ClockDomain, ClockError, MachineTime, RationalInstant};
+use sun_chronos_time::{ClockDomain, ClockDomainSnapshot, ClockError, MachineTime, RationalInstant};
 use sun_device_contracts::{
     InterruptAcknowledgeAuthorization, InterruptAcknowledgeEffectDisposition, IoReadAuthorization,
     IoReadDriveDisposition, IoReadSampleBoundary,
 };
-use sun_z80_bus_adapter::{AdapterError, Z80BusAdapter};
+use sun_z80_bus_adapter::{AdapterError, Z80BusAdapter, Z80BusAdapterSnapshot};
 use sun_z80_core::{
     InterruptAcknowledgePhase, IoCyclePhase, M1Phase, MemoryReadPhase, MemoryWritePhase, Z80,
-    Z80Action, Z80Error,
+    Z80Action, Z80Error, Z80Snapshot,
     Z80TStateInput,
 };
 
@@ -57,6 +57,7 @@ pub enum BridgeError {
     UnexpectedIoReadAuthorization,
     InvalidIoReadAuthorization,
     InvalidInterruptAcknowledgeAuthorization,
+    SnapshotIncompatible,
 }
 
 impl fmt::Display for BridgeError {
@@ -132,6 +133,61 @@ struct PendingEndpoint {
     io_write_commit_plan: Option<CommitPlan>,
     io_read_authorization: Option<IoReadAuthorization>,
     interrupt_ack_authorization: Option<InterruptAcknowledgeAuthorization>,
+}
+
+const Z80_CHRONOS_BRIDGE_SNAPSHOT_VERSION: u16 = 1;
+
+/// Opaque, versioned snapshot of the CPU/adapter/clock bridge cut.
+///
+/// This captures the bridge-owned participants only. It is not a complete SMS
+/// machine snapshot: external memory, mapper, VDP, PSG, device event sources,
+/// and any owner-level replay log/cursor must be captured by their coordinator.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Z80ChronosBridgeSnapshot {
+    version: u16,
+    clock: ClockDomainSnapshot,
+    cpu: Z80Snapshot,
+    adapter: Z80BusAdapterSnapshot,
+    next_grant_id: u64,
+    pending_grant: Option<TStateGrant>,
+    pending_plan: Option<AdvancePlan>,
+    pending_endpoint: Option<PendingEndpoint>,
+    identity_validated: bool,
+    faulted: bool,
+}
+
+impl Z80ChronosBridgeSnapshot {
+    pub const fn version(self) -> u16 {
+        self.version
+    }
+
+    pub const fn current_time(self) -> MachineTime {
+        self.clock.time
+    }
+
+    pub const fn clock(self) -> ClockDomainSnapshot {
+        self.clock
+    }
+
+    pub const fn cpu(self) -> Z80Snapshot {
+        self.cpu
+    }
+
+    pub const fn adapter(self) -> Z80BusAdapterSnapshot {
+        self.adapter
+    }
+
+    pub const fn has_pending_grant(self) -> bool {
+        self.pending_grant.is_some()
+    }
+
+    pub const fn has_pending_endpoint(self) -> bool {
+        self.pending_endpoint.is_some()
+    }
+
+    pub const fn is_faulted(self) -> bool {
+        self.faulted
+    }
 }
 
 /// Owns the common-time clock, CPU continuation and the single pending bus
@@ -243,6 +299,101 @@ impl Z80ChronosBridge {
     }
     pub const fn is_faulted(&self) -> bool {
         self.faulted
+    }
+
+    /// Capture the bridge-owned clock, CPU, adapter and every in-flight grant/
+    /// endpoint at one synchronous cut. External device state and replay cursors
+    /// remain the responsibility of the machine owner.
+    pub fn snapshot(&self) -> Z80ChronosBridgeSnapshot {
+        Z80ChronosBridgeSnapshot {
+            version: Z80_CHRONOS_BRIDGE_SNAPSHOT_VERSION,
+            clock: self.clock.snapshot(),
+            cpu: self.cpu.snapshot(),
+            adapter: self.adapter.snapshot(),
+            next_grant_id: self.next_grant_id,
+            pending_grant: self.pending_grant,
+            pending_plan: self.pending_plan,
+            pending_endpoint: self.pending_endpoint,
+            identity_validated: self.identity_validated,
+            faulted: self.faulted,
+        }
+    }
+
+    /// Restore a bridge snapshot only after every participant and cross-ledger
+    /// invariant has been validated. The active bridge is never mutated.
+    pub fn restore(snapshot: Z80ChronosBridgeSnapshot) -> Result<Self, BridgeError> {
+        if snapshot.version != Z80_CHRONOS_BRIDGE_SNAPSHOT_VERSION
+            || snapshot.pending_grant.is_some() != snapshot.pending_plan.is_some()
+            || (snapshot.pending_endpoint.is_some()
+                && (snapshot.pending_grant.is_some() || snapshot.pending_plan.is_some()))
+        {
+            return Err(BridgeError::SnapshotIncompatible);
+        }
+
+        let clock =
+            ClockDomain::restore(snapshot.clock).map_err(|_| BridgeError::SnapshotIncompatible)?;
+        let cpu = Z80::restore(snapshot.cpu).map_err(|_| BridgeError::SnapshotIncompatible)?;
+        let adapter = Z80BusAdapter::restore(snapshot.adapter)
+            .map_err(|_| BridgeError::SnapshotIncompatible)?;
+        let cpu_state = cpu.snapshot();
+        let adapter_state = adapter.snapshot();
+
+        if cpu_state.owner != adapter_state.owner || cpu_state.generation != adapter_state.generation
+        {
+            return Err(BridgeError::SnapshotIncompatible);
+        }
+
+        let action = cpu.next_action().map_err(|_| BridgeError::SnapshotIncompatible)?;
+        if let (Some(grant), Some(plan)) = (snapshot.pending_grant, snapshot.pending_plan) {
+            if grant.at != clock.current_time()
+                || grant.current.ticks() > grant.at.ticks()
+                || grant.id.checked_add(1) != Some(snapshot.next_grant_id)
+                || plan.limit().ticks() < grant.at.ticks()
+                || plan.requested_target().ticks() < grant.at.ticks()
+                || grant.action != action
+                || grant.key != adapter_state.pending_key
+            {
+                return Err(BridgeError::SnapshotIncompatible);
+            }
+        }
+
+        if let Some(endpoint) = snapshot.pending_endpoint
+            && (endpoint.at != clock.current_time() || endpoint.action != action)
+        {
+            return Err(BridgeError::SnapshotIncompatible);
+        }
+
+        match adapter_state.pending_key {
+            Some(key) => {
+                if key.owner != cpu_state.owner
+                    || key.generation != cpu_state.generation
+                    || action_transaction_id(action) != Some(key.id)
+                    || action_bus_operation(action) != adapter_state.pending_operation
+                {
+                    return Err(BridgeError::SnapshotIncompatible);
+                }
+            }
+            None => {
+                if snapshot.pending_grant.is_some_and(|grant| grant.key.is_some())
+                    || (action_transaction_id(action).is_some()
+                        && !action_is_first_tstate(action))
+                {
+                    return Err(BridgeError::SnapshotIncompatible);
+                }
+            }
+        }
+
+        Ok(Self {
+            clock,
+            cpu,
+            adapter,
+            next_grant_id: snapshot.next_grant_id,
+            pending_grant: snapshot.pending_grant,
+            pending_plan: snapshot.pending_plan,
+            pending_endpoint: snapshot.pending_endpoint,
+            identity_validated: snapshot.identity_validated,
+            faulted: snapshot.faulted,
+        })
     }
 
     pub fn begin_instruction(&mut self) -> Result<u64, BridgeError> {
@@ -1296,6 +1447,56 @@ impl Z80ChronosBridge {
         } else {
             Err(BridgeError::StaleGrant)
         }
+    }
+}
+
+
+fn action_transaction_id(action: Z80Action) -> Option<u64> {
+    match action {
+        Z80Action::M1(pins) => Some(pins.transaction_id),
+        Z80Action::MemoryRead(pins) => Some(pins.transaction_id),
+        Z80Action::MemoryWrite(pins) => Some(pins.transaction_id),
+        Z80Action::IoRead(pins) => Some(pins.transaction_id),
+        Z80Action::IoWrite(pins) => Some(pins.transaction_id),
+        Z80Action::InterruptAcknowledge(pins) => Some(pins.transaction_id),
+        Z80Action::InterruptAcknowledgeComplete { transaction_id, .. } => Some(transaction_id),
+        Z80Action::InternalTState { .. }
+        | Z80Action::NmiInternalTState { .. }
+        | Z80Action::InstructionBoundary { .. } => None,
+    }
+}
+
+fn action_bus_operation(action: Z80Action) -> Option<sun_bus_core::BusOperation> {
+    match action {
+        Z80Action::M1(_) | Z80Action::MemoryRead(_) => {
+            Some(sun_bus_core::BusOperation::MemoryRead)
+        }
+        Z80Action::MemoryWrite(_) => Some(sun_bus_core::BusOperation::MemoryWrite),
+        Z80Action::IoRead(_) => Some(sun_bus_core::BusOperation::IoRead),
+        Z80Action::IoWrite(_) => Some(sun_bus_core::BusOperation::IoWrite),
+        Z80Action::InterruptAcknowledge(_) => {
+            Some(sun_bus_core::BusOperation::InterruptAcknowledge)
+        }
+        Z80Action::InterruptAcknowledgeComplete { .. }
+        | Z80Action::InternalTState { .. }
+        | Z80Action::NmiInternalTState { .. }
+        | Z80Action::InstructionBoundary { .. } => None,
+    }
+}
+
+fn action_is_first_tstate(action: Z80Action) -> bool {
+    match action {
+        Z80Action::M1(pins) => pins.phase == M1Phase::T1,
+        Z80Action::MemoryRead(pins) => pins.phase == MemoryReadPhase::T1,
+        Z80Action::MemoryWrite(pins) => pins.phase == MemoryWritePhase::T1,
+        Z80Action::IoRead(pins) | Z80Action::IoWrite(pins) => pins.phase == IoCyclePhase::T1,
+        Z80Action::InterruptAcknowledge(pins) => {
+            pins.phase == InterruptAcknowledgePhase::T1
+        }
+        Z80Action::InterruptAcknowledgeComplete { .. }
+        | Z80Action::InternalTState { .. }
+        | Z80Action::NmiInternalTState { .. }
+        | Z80Action::InstructionBoundary { .. } => false,
     }
 }
 
