@@ -5339,6 +5339,7 @@ impl Z80 {
         }
 
         if opcode == 0x37 {
+            // OBSERVATION: SCF F3/F5 use A | (Q_previous ^ F) when Q-previous is known.
             let previous_flags = self.architectural_state.f;
             let undocumented_xy = self.architectural_state.q_previous.map_or(
                 previous_flags & 0x28,
@@ -5352,6 +5353,7 @@ impl Z80 {
         }
 
         if opcode == 0x3F {
+            // OBSERVATION: CCF shares the Q-dependent undocumented F3/F5 source with SCF.
             let previous_flags = self.architectural_state.f;
             let previous_carry = previous_flags & 0x01;
             let undocumented_xy = self.architectural_state.q_previous.map_or(
