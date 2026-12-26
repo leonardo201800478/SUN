@@ -4255,6 +4255,10 @@ name = "sun-sms-vdp"
 version = "0.1.0"
 
 [[package]]
+name = "sun-sms-ym2413"
+version = "0.1.0"
+
+[[package]]
 name = "sun-vdp-bench"
 version = "0.1.0"
 dependencies = [
