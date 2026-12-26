@@ -5555,6 +5555,75 @@ impl Z80 {
                     return Err(Z80Error::InvalidBusSample);
                 }
                 match read.purpose {
+                    MemoryReadPurpose::IndexedCbDisplacement(mut context) => {
+                        if context.opcode != 0xCB
+                            || !indexed_memory_context_valid(
+                                context,
+                                self.registers,
+                                self.architectural_state,
+                            )
+                            || read.address != context.pc_after_opcode
+                            || read.transaction_id != context.displacement_transaction_id
+                            || read.transaction_id.checked_add(1) != Some(self.next_transaction_id)
+                            || self.registers.pc != context.pc_after_opcode
+                            || self.registers.r != context.refresh_after_m1
+                            || self.architectural_state.f != context.previous_flags
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        let displacement = sample.value() as u8 as i8;
+                        context.effective_address = context
+                            .index_base
+                            .wrapping_add_signed(i16::from(displacement));
+                        self.registers.pc = context.pc_after_opcode.wrapping_add(1);
+                        self.architectural_state.wz = Some(context.effective_address);
+                        let transaction_id = self.next_transaction_id;
+                        self.next_transaction_id = transaction_id
+                            .checked_add(1)
+                            .ok_or(Z80Error::RequestIdExhausted)?;
+                        self.execution = Execution::MemoryRead(MemoryReadState {
+                            transaction_id,
+                            address: context.pc_after_opcode.wrapping_add(1),
+                            phase: MemoryReadPhase::T1,
+                            purpose: MemoryReadPurpose::IndexedCbOpcode(context),
+                        });
+                    }
+                    MemoryReadPurpose::IndexedCbOpcode(context) => {
+                        if context.opcode != 0xCB
+                            || !indexed_memory_context_valid(
+                                context,
+                                self.registers,
+                                self.architectural_state,
+                            )
+                            || read.address != context.pc_after_opcode.wrapping_add(1)
+                            || read.transaction_id
+                                != context.displacement_transaction_id.wrapping_add(1)
+                            || read.transaction_id.checked_add(1) != Some(self.next_transaction_id)
+                            || self.registers.pc != context.pc_after_opcode.wrapping_add(1)
+                            || self.registers.r != context.refresh_after_m1
+                            || self.architectural_state.f != context.previous_flags
+                            || self.architectural_state.wz != Some(context.effective_address)
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        let displacement = context.effective_address.wrapping_sub(context.index_base);
+                        self.registers.pc = context.pc_after_opcode.wrapping_add(2);
+                        self.execution = Execution::InternalTState(InternalTStateState {
+                            transaction_id: read.transaction_id,
+                            instruction_address: context.pc_after_opcode,
+                            opcode: sample.value() as u8,
+                            register_pair: Z80RegisterPair::HL,
+                            index_target: Some(context.prefix),
+                            source_is_index: true,
+                            original_value: context.index_base,
+                            source_value: Some(displacement),
+                            result: context.effective_address,
+                            previous_flags: context.previous_flags,
+                            result_flags: context.previous_flags,
+                            refresh_after_m1: context.refresh_after_m1,
+                            phase: InternalTStatePhase::T12,
+                        });
+                    }
                     MemoryReadPurpose::IndexedDisplacement(mut context) => {
                         if !indexed_memory_context_valid(
                             context,
