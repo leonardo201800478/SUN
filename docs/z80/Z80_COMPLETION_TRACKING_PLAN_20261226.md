@@ -376,7 +376,7 @@ Atualizar este quadro a cada commit/etapa na PR-mestre funcional #2138. Nunca ma
 | 07C INTACK + T4 refresh tail | VALIDATED — NOT MERGED | code SHA `dd145c99dc7e5ae1bd92b80b17abd5616c92ef0a`; SUN V2 CI `51988971386` SUCCESS; R4 `51988971527` SUCCESS. Docs-only HEAD `5e4cc10745912a649128340e9f58da996f4011ce`; SUN V2 CI `51989505257` IN PROGRESS (SMS components/workspace regressions running; docs hygiene, Linux A08-5, R3 SUCCESS); R4 `51989505290` SUCCESS. Predecessor cinco-T `fc892bc...` superseded. | T1/T2/TW1/TW2/T3 vector SAMPLE/T4 refresh; ledger terminal em T4; R atualizado em T4; WAIT T2/TW1/TW2; SMS1 IM1 capability preservada |
 | 07D IM1 | VALIDATED — NOT MERGED | #2138 SHA `dd145c99dc7e5ae1bd92b80b17abd5616c92ef0a`; SUN V2 CI `51988971386` SUCCESS; R4 `51988971527` SUCCESS | 6T INTACK + T5 interno + push PC high/low; 13T candidate, WAIT, ledger commit, SP wrap, snapshots; vetor fixo `0038h` |
 | 07D IM2 | VALIDATED — NOT MERGED | #2138 SHA `1ff93ea6a34089dff21f49bf307d13d2a3392217`; SUN V2 CI `51991704119` SUCCESS; R4 `51991704132` SUCCESS | 19T; raw vector; stack high/low; table low/high; wrap FFFF→0000; WAIT; snapshots; WZ preservado, sem atribuição inventada |
-| 07E IM0 | VALIDATED — tested subset; closure pending | #2138 HEAD `e5b32e16e3446683ce72d3c0212f5cea1cb53c86`; targeted Z80 203 tests PASS; workspace regression PASS; R4 PASS | Injected NOP, LD A,n operand, CB/ED/DD/FD prefix fetch, repeated DD→FD precedence; remaining RST/control-flow, WAIT/snapshot edges and fail-closed integration |
+| 07E IM0 | VALIDATED — tested subset; closure pending | #2138 HEAD `069cd00e99cd9d7b76d9abe98da2d8aed3e17a0a`; targeted Z80 205 tests PASS; workspace regression PASS; R4 PASS | Injected NOP, LD A,n, RST, waited JP nn, CB/ED/DD/FD, repeated DD→FD; remaining snapshot/WAIT edge matrix and fail-closed integration |
 | 08A snapshot composto | NOT STARTED | — | Restore atômico e replay determinístico |
 | 08B sete espaços | AUDIT REQUIRED | — | Matriz reconciliada e cobertura validada |
 | 09 E7 WZ/Q/flags | OPEN | — | Gate E7 formalmente fechado |
@@ -546,3 +546,19 @@ Added:
 - Injected `JP nn` (`0xC3`): fetches both little-endian target bytes starting at the original PC; the low-byte read is held for two WAIT T-states; snapshot/restore is performed at every continuation T-state; the target PC is committed only after the high byte is sampled.
 
 These tests extend the previously validated subset; they do not yet make the new candidate VALIDATED. The prior exact SHA `e5b32e16e3446683ce72d3c0212f5cea1cb53c86` remains validated for its listed subset with SUN V2 CI and R4 SUCCESS. The new SHA must pass its own targeted Z80 tests and exact-HEAD CI before these two cases are promoted to VALIDATED.
+
+### 07E exact-HEAD validation — RST/JP batch PASS (26/12/2026)
+
+Functional PR #2138 HEAD `069cd00e99cd9d7b76d9abe98da2d8aed3e17a0a` passed the applicable validation:
+- R4 bus adversarial probes: PASS (`52003238450`).
+- Change-impact classification and `git diff --check`: PASS.
+- Windows targeted SMS component regression: PASS. `sun-z80-core`: 205 unit tests; opcode matrix: 4 tests; workload fixture: 8 tests. VDP, PSG, SMS memory, CHRONOS bridge and SMS machine package tests: PASS.
+- Windows Rust workspace regression: PASS.
+- Linux A08-5 canonical byte/digest regression: PASS.
+- Documentation patch hygiene and R3 exact-SHA source package: PASS.
+- Rust quality/unit status publisher: QUEUED at this checkpoint.
+- Release build, fmt and Clippy selective substeps: SKIPPED; not counted as PASS.
+
+All eight IM0-specific tests passed on this SHA: injected NOP; injected `LD A,n` operand continuation; injected `RST 08h`; injected waited `JP nn`; injected CB and ED; injected DD and FD; repeated DD→FD precedence. The JP low operand is held through two WAIT T-states and snapshot/restore is exercised at every memory-read T-state. RST verifies the original return PC stack bytes and device-selected vector.
+
+**Status:** IMPLEMENTED + VALIDATED for the tested subset / 07E closure PENDING / MERGED NO. Remaining: exhaustive suspended-phase snapshot/restore and WAIT boundary matrix; mixed/repeated prefix edge combinations not yet covered; explicit negative integration proving unauthorized/unknown devices cannot activate IM0; final audit of INTACK→prefix/operand transaction identity and refresh invariants. SMS1 remains IM1-only.
