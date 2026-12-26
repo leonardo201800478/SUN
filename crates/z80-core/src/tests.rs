@@ -9008,6 +9008,7 @@ fn run_indexed_memory_e4a_case(
     opcode_byte: u8,
     index_base: u16,
     displacement: u8,
+    waits: [u8; 3],
     restore_each_tstate: bool,
 ) -> (Z80, u32, Vec<(u16, u8)>) {
     let prefix = if prefix_byte == 0xDD { super::M1Prefix::IndexIx } else { super::M1Prefix::IndexIy };
@@ -9025,7 +9026,7 @@ fn run_indexed_memory_e4a_case(
     let effective_address = index_base.wrapping_add_signed(i16::from(displacement as i8));
     let mut writes = Vec::new();
     elapsed += complete_ed_pair_memory_read(
-        &mut cpu, second_m1_id + 1, 0x4002, displacement, 1, restore_each_tstate,
+        &mut cpu, second_m1_id + 1, 0x4002, displacement, waits[0], restore_each_tstate,
     );
 
     let internal_count = if opcode_byte == 0x36 { 0 } else { 5 };
@@ -9040,7 +9041,7 @@ fn run_indexed_memory_e4a_case(
 
     if opcode_byte == 0x36 {
         elapsed += complete_ed_pair_memory_read(
-            &mut cpu, second_m1_id + 2, 0x4003, 0xA5, 1, restore_each_tstate,
+            &mut cpu, second_m1_id + 2, 0x4003, 0xA5, waits[1], restore_each_tstate,
         );
         // The immediate operand is followed by two CPU-local T-states.
         for _ in 0..2 {
@@ -9052,19 +9053,19 @@ fn run_indexed_memory_e4a_case(
             maybe_restore_ed_pair_cpu(&mut cpu, restore_each_tstate);
         }
         elapsed += complete_ed_pair_memory_write(
-            &mut cpu, second_m1_id + 3, effective_address, 0xA5, 2, restore_each_tstate,
+            &mut cpu, second_m1_id + 3, effective_address, 0xA5, waits[2], restore_each_tstate,
         );
         writes.push((effective_address, 0xA5));
     } else if let Some(destination) = super::indexed_memory_load_register(opcode_byte) {
         elapsed += complete_ed_pair_memory_read(
-            &mut cpu, second_m1_id + 2, effective_address, 0x9B, 1, restore_each_tstate,
+            &mut cpu, second_m1_id + 2, effective_address, 0x9B, waits[2], restore_each_tstate,
         );
         assert_eq!(cpu.registers().read_register8(destination), 0x9B);
     } else {
         let source = super::indexed_memory_store_register(opcode_byte).unwrap();
         let value = registers.read_register8(source);
         elapsed += complete_ed_pair_memory_write(
-            &mut cpu, second_m1_id + 2, effective_address, value, 2, restore_each_tstate,
+            &mut cpu, second_m1_id + 2, effective_address, value, waits[2], restore_each_tstate,
         );
         writes.push((effective_address, value));
     }
@@ -9093,11 +9094,12 @@ fn dd_fd_indexed_memory_e4a_covers_all_30_encodings_waits_wrap_and_replay() {
     for prefix in [0xDD_u8, 0xFD] {
         for opcode_byte in opcodes {
             for (base, displacement) in [(0x0000_u16, 0xFF_u8), (0xFFFF, 0x01)] {
-                let continuous = run_indexed_memory_e4a_case(prefix, opcode_byte, base, displacement, false);
-                let restored = run_indexed_memory_e4a_case(prefix, opcode_byte, base, displacement, true);
+                let continuous = run_indexed_memory_e4a_case(prefix, opcode_byte, base, displacement, [0, 0, 0], false);
+                let restored = run_indexed_memory_e4a_case(prefix, opcode_byte, base, displacement, [1, 1, 2], true);
                 assert_eq!(continuous.0.snapshot(), restored.0.snapshot(), "{prefix:02X} {opcode_byte:02X}");
-                assert_eq!(continuous.1, restored.1, "{prefix:02X} {opcode_byte:02X}");
                 assert_eq!(continuous.2, restored.2, "{prefix:02X} {opcode_byte:02X}");
+                assert_eq!(continuous.1, 19, "{prefix:02X} {opcode_byte:02X}");
+                assert_eq!(restored.1, if opcode_byte == 0x36 { 23 } else if super::indexed_memory_load_register(opcode_byte).is_some() { 21 } else { 22 });
             }
         }
     }
