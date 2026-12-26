@@ -28,7 +28,7 @@
 /// Version 24 adds ED absolute register-pair load/store snapshots.
 /// Version 23 adds ED IN r,(C) destination and flag-continuation snapshots.
 /// Version 22 adds CB (HL) read-modify-write read/pending/write snapshots.
-/// Version 43 adds resumable maskable INT acknowledge, two automatic TW states and vector latch.
+/// Version 44 adds direct IM1 service entry through the RST 38h stack sequencer.\n/// Version 43 adds resumable maskable INT acknowledge, two automatic TW states and vector latch.
 /// Version 21 adds resumable CB BIT (HL) read/T4-pending snapshots.
 /// Version 20 adds HALT repeated-M1 snapshot purpose and halted-state validation.
 /// Version 19 adds resumable EX (SP),HL read/write and internal-tail snapshots.
@@ -37,7 +37,7 @@
 /// Version 16 added resumable LD SP,HL internal-T-state snapshots.
 /// Version 15 added prefix provenance to completed ED/CB boundaries.
 /// Versions 1 through 40 are rejected; no migration is defined.
-pub const Z80_SNAPSHOT_VERSION: u16 = 43;
+pub const Z80_SNAPSHOT_VERSION: u16 = 44;
 
 /// The three documented Z80 interrupt modes.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
