@@ -1,11 +1,13 @@
 //! Explicit Z80 architectural state that is not part of the currently
 //! implemented base-register subset.
 //!
-//! This module stores architectural state and input-edge latches. It does not
-//! implement interrupt acceptance, acknowledge cycles, or physical reset behavior.
-//! The deterministic defaults are synthetic fixture values, not a claim about
-//! physical Z80 or SMS power-on/reset contents.
+//! This module stores architectural state, input-edge latches, and the accepted
+//! maskable-interrupt decision awaiting the separately implemented acknowledge
+//! cycle. It does not implement the acknowledge bus transaction or physical reset
+//! behavior. Deterministic defaults are synthetic fixture values, not a claim
+//! about physical Z80 or SMS power-on/reset contents.
 
+/// Version 42 adds the accepted-INT pending latch to architectural snapshots.
 /// Version 41 adds resumable DD/FD IXH/IXL/IYH/IYL immediate-load continuations.
 /// Version 40 adds resumable DDCB/FDCB displacement, opcode, internal, read and write continuations.
 /// Version 39 adds resumable DD/FD indexed-memory INC/DEC read-modify-write state.
@@ -34,7 +36,7 @@
 /// Version 16 added resumable LD SP,HL internal-T-state snapshots.
 /// Version 15 added prefix provenance to completed ED/CB boundaries.
 /// Versions 1 through 40 are rejected; no migration is defined.
-pub const Z80_SNAPSHOT_VERSION: u16 = 41;
+pub const Z80_SNAPSHOT_VERSION: u16 = 42;
 
 /// The three documented Z80 interrupt modes.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -104,6 +106,9 @@ pub struct Z80ArchitecturalState {
     pub ei_delay: bool,
     /// Current external interrupt levels and pending NMI edge.
     pub interrupt_lines: Z80InterruptLines,
+    /// INT was accepted at an instruction boundary and must enter its acknowledge cycle.
+    /// This latch is independent of the externally owned INT line, which may deassert later.
+    pub int_accept_pending: bool,
     /// Optional WZ/MEMPTR latch. None means UNKNOWN, not zero.
     pub wz: Option<u16>,
     /// Optional Q flag-update latch. RRD/RLD, ED block transfer/compare/I/O and ED 70
@@ -141,6 +146,7 @@ impl Z80ArchitecturalState {
                 nmi_level: false,
                 nmi_edge_pending: false,
             },
+            int_accept_pending: false,
             wz: None,
             q: None,
             q_previous: None,
