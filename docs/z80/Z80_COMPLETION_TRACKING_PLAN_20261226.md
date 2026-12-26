@@ -779,3 +779,18 @@ The first 08B NOP partition run found a test-fixture issue, not a snapshot resto
 The first partition-replay candidate `650ffa1f62f41eced49ca99a591ff4b9a9d5fde5` passed all bridge snapshot tests except the new NOP partition case. That test incorrectly advanced the WAIT sample ID on each M-cycle T-state; the M1 T2 observation belongs to sample index zero for that transaction. The replay harness now resets the WAIT sample index to zero for each grant/transaction.
 
 Corrected functional candidate: `4e56b7d687299d09962bd03b486da6926b819cd4`; exact-HEAD CI pending. The bridge snapshot round-trip cases all passed on `650ffa...`; the partition-replay case is pending revalidation on the corrected SHA.
+
+### 08A/08B exact-HEAD validation — bridge snapshot and NOP partition replay PASS
+
+Functional PR #2138 HEAD `4e56b7d687299d09962bd03b486da6926b819cd4` passed:
+- R4 bus adversarial probes: PASS (`52007475705`).
+- Windows targeted SMS component regression: PASS. Z80 core: 208 tests; opcode matrix: 4; workload fixture: 8; CHRONOS bridge: 24 tests; SMS machine: 125 tests. VDP, PSG and SMS memory packages: PASS.
+- Windows Rust workspace regression: PASS.
+- Linux A08-5 canonical byte/digest regression: PASS.
+- R3 exact-SHA source package and documentation patch hygiene: PASS.
+- Rust quality/unit regression: QUEUED at this checkpoint.
+- Release build, fmt and Clippy selective substeps: SKIPPED; not counted as PASS.
+
+All seven bridge snapshot tests passed, including the combined pending-endpoint + active-adapter transaction case. The NOP T-state partition test passed: the restored bridge snapshot matched the uninterrupted bridge after each T-state and after instruction-boundary acknowledgement.
+
+**08A status:** VALIDATED for bridge-owned clock/CPU/adapter/pending state. **08B status:** VALIDATED for single-NOP T-state partition invariance only. Neither result closes the full SMS machine/BUS-A06 snapshot or general multi-instruction replay contract; external device state and replay log/cursor remain unimplemented in this bridge-level API.
