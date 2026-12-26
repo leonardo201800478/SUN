@@ -1338,7 +1338,10 @@ impl PendingBusTransaction {
         self.validate_key(key)?;
         // IoRead must never use an arbitrary closure: it may capture and mutate
         // external state even when the caller labels the operation pure.
-        if self.descriptor.operation == BusOperation::IoRead {
+        if matches!(
+            self.descriptor.operation,
+            BusOperation::IoRead | BusOperation::InterruptAcknowledge
+        ) {
             return Err(TransactionError::Blocked);
         }
         let (index, plan) = self
@@ -1367,6 +1370,11 @@ impl PendingBusTransaction {
         }
         if self.descriptor.operation == BusOperation::IoRead
             && (self.wait.automatic_tw_count != 1 || self.wait.sample_count < 2)
+        {
+            return Err(TransactionError::Blocked);
+        }
+        if self.descriptor.operation == BusOperation::InterruptAcknowledge
+            && (self.wait.automatic_tw_count != 2 || self.wait.sample_count < 3)
         {
             return Err(TransactionError::Blocked);
         }
@@ -1469,6 +1477,11 @@ impl PendingBusTransaction {
         }
         if self.descriptor.operation == BusOperation::IoRead
             && (self.wait.automatic_tw_count != 1 || self.wait.sample_count < 2)
+        {
+            return Err(CommitError::Transaction(TransactionError::Blocked));
+        }
+        if self.descriptor.operation == BusOperation::InterruptAcknowledge
+            && (self.wait.automatic_tw_count != 2 || self.wait.sample_count < 3)
         {
             return Err(CommitError::Transaction(TransactionError::Blocked));
         }
