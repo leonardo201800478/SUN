@@ -691,3 +691,9 @@ The previous candidate `d4ae207a9f9012e94ad1655e7549f3673741951b` compiled, but 
 - An M1 action is recorded by the adapter as `BusOperation::OpcodeFetch`, not `MemoryRead`; the snapshot cross-ledger check now distinguishes these operations.
 
 Corrected candidate: `c3752fc2bb5cb38f1591fb77ebe771812700d7cb`. Exact-HEAD CI pending. The endpoint snapshot and corrupted-snapshot tests passed on the preceding candidate; idle/pending-grant/pending-adapter round trips must pass on this corrected SHA before the bridge snapshot is promoted.
+
+### 08A snapshot test harness compile correction (26/12/2026)
+
+Candidate `c3752fc2bb5cb38f1591fb77ebe771812700d7cb` reached the targeted build but the temporary component-isolation assertion in the test module referenced `Z80BusAdapter` without qualifying the type. This is now fully qualified through `sun_z80_bus_adapter::Z80BusAdapter`.
+
+Corrected candidate: `4cd85048659d40d36d897ccb6999915fa9263514`; exact-HEAD CI pending. The bridge snapshot round-trip tests have not yet passed on a complete exact SHA.
