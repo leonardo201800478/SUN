@@ -1,5 +1,16 @@
 # SUN V2 — estado operacional (26/12/2026)
 
+## Checkpoint vigente — PR funcional-mestre Z80 #2138 (Draft)
+
+- A PR #2138 é a única PR funcional para completar o Z80 (estágios 07B–13). Commits incrementais são permitidos; merge parcial é proibido. A PR permanece Draft até todos os estágios, E7/E8, documentação e gates finais estarem concluídos e PASS no HEAD exato.
+- **07B — aceitação INT:** VALIDATED no SHA `5f890dc77e82b02f19471787fa1814f49ad5d4bd`; SUN V2 CI `51975789151` SUCCESS; R4 `51975789109` SUCCESS. Ainda não mergeada isoladamente.
+- **07C — ciclo INTACK:** implementação candidata em código no SHA `528762df2909348f0d812abc1c32161c33ac32ec`; CI `51978142929` PENDING no momento do registro; R4 `51978143005` SUCCESS. Commits documentais posteriores mudaram o HEAD da PR, portanto esse run não valida o HEAD atual.
+- 07C implementa T1/T2/TW1/TW2/T3 (cinco T-states), dois TW automáticos e amostras WAIT em T2/TW1/TW2; WAIT assertado após TW2 prolonga TW externo até release. `BusOperation::InterruptAcknowledge` tem descriptor próprio e capability opaca. SMS1 software compatibility autoriza somente IM1, vetor ignorado e efeito VDP NONE.
+- Snapshot CPU-local atual: schema v43. O ciclo INTACK incrementa R uma vez na conclusão T3 e preserva PC/nível INT externo. `refresh_address` é metadado; a subfase elétrica MREQ/RFSH do refresh não é alegada como modelada.
+- **Pendências:** serviço IM1/IM2 (07D), IM0 (07E), snapshot composto (08A), replay (08B), reset, modularização, E7, E8 e BUSREQ/BUSACK (13). Não executar ROM/BIOS antes do gate manual após conclusão integral do Z80.
+
+---
+
 ## Candidato Z80-07B — aceitação INT (26/12/2026)
 
 - Branch: feat/z80-07b-int-acceptance-20261226, baseada no HEAD 31795e4fba643c3eaabe9406d5f1e48946dbf8eb após #2136.
