@@ -227,3 +227,11 @@ Os 206 em DD/FD são 167 encodings de fallback BASE mais 39 operações IX/IY, i
 - Matriz executável, matriz de sequências, contrato técnico e inventário de opcodes atualizados nesta PR.
 - Estado: IMPLEMENTED no branch; CI/VALIDATED=PENDING; MERGED=PENDING. O CI pós-merge #16905 da PR #2131 terminou SUCCESS nos jobs aplicáveis; jobs condicionais SKIPPED permanecem SKIPPED.
 - Próximos lotes permanecem em branches novas e sequenciais: F-028 (12 encodings), depois interrupções/integração temporal, depois auditoria E7.
+
+
+## Atualização CI — PR #2132 E4E (2026-12-26)
+
+- Workflow #51955057869 / run #16906 falhou inicialmente em `cargo fmt --check` nos arquivos de classificação de prefixo, testes e inventário. Correções de rustfmt aplicadas; R4 #672 PASS.
+- Novo CI #51955803959 / run #16909 executou os testes direcionados e encontrou apenas a expectativa antiga de contagem DD/FD: inventário real 246 (230 após E4D + 16 E4E por espaço), enquanto o teste ainda esperava 230.
+- Corrigida a expectativa de cobertura DD/FD para 246 em `crates/z80-core/tests/opcode_matrix_inventory.rs`, commit `802f8177dd7e55934c88bd4a891b8550f5039094`.
+- Estado atual: E4E IMPLEMENTED; VALIDATED=PENDING; MERGED=PENDING. Novo CI no HEAD corrigido pendente.
