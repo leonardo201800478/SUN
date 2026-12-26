@@ -78,7 +78,10 @@ fn opcode_matrix_covers_all_seven_spaces_with_traceable_rows() {
             line_number + 1
         );
         assert!(
-            matches!(columns[15], "PASS" | "FAIL" | "PENDING" | "not-in-base-fixture"),
+            matches!(
+                columns[15],
+                "PASS" | "FAIL" | "PENDING" | "not-in-base-fixture"
+            ),
             "invalid workload status at row {}",
             line_number + 1
         );
@@ -323,30 +326,30 @@ fn opcode_matrix_records_documented_and_observed_edge_cases() {
 
     for space in ["DD", "FD"] {
         for opcode in [
-            "0x36", "0x46", "0x4E", "0x56", "0x5E", "0x66", "0x6E", "0x70", "0x71", "0x72",
-            "0x73", "0x74", "0x75", "0x77", "0x7E",
+            "0x36", "0x46", "0x4E", "0x56", "0x5E", "0x66", "0x6E", "0x70", "0x71", "0x72", "0x73",
+            "0x74", "0x75", "0x77", "0x7E",
         ] {
             let row = matrix_row(space, opcode);
             assert_eq!(row[6], "19", "{space} {opcode}");
             assert_eq!(row[7], "5", "{space} {opcode}");
             assert_eq!(row[11], "implemented", "{space} {opcode}");
             assert_eq!(
-                row[14],
-                "dd_fd_indexed_memory_e4a_covers_all_30_encodings_waits_wrap_and_replay",
+                row[14], "dd_fd_indexed_memory_e4a_covers_all_30_encodings_waits_wrap_and_replay",
                 "{space} {opcode}"
             );
         }
     }
 
     for space in ["DD", "FD"] {
-        for opcode in ["0x86", "0x8E", "0x96", "0x9E", "0xA6", "0xAE", "0xB6", "0xBE"] {
+        for opcode in [
+            "0x86", "0x8E", "0x96", "0x9E", "0xA6", "0xAE", "0xB6", "0xBE",
+        ] {
             let row = matrix_row(space, opcode);
             assert_eq!(row[6], "19", "{space} {opcode}");
             assert_eq!(row[7], "5", "{space} {opcode}");
             assert_eq!(row[11], "implemented", "{space} {opcode}");
             assert_eq!(
-                row[14],
-                "dd_fd_indexed_alu_e4b_covers_all_16_encodings_waits_wrap_and_replay",
+                row[14], "dd_fd_indexed_alu_e4b_covers_all_16_encodings_waits_wrap_and_replay",
                 "{space} {opcode}"
             );
             assert_eq!(row[15], "PENDING", "{space} {opcode}");
