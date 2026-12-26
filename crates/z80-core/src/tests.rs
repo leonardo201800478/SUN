@@ -3124,9 +3124,11 @@ fn jr_cc_uses_z_and_c_flags_with_taken_and_not_taken_timing_and_restore() {
                     elapsed_tstates += 1;
                 }
                 assert_eq!(cpu.registers().pc, expected_target);
+                assert_eq!(cpu.architectural_state().wz, Some(expected_target));
                 assert_eq!(elapsed_tstates, 12);
             } else {
                 assert_eq!(cpu.registers().pc, sequential_pc);
+                assert_eq!(cpu.architectural_state().wz, None);
                 assert_eq!(elapsed_tstates, 7);
             }
 
@@ -5546,6 +5548,7 @@ fn ret_cc_not_taken_uses_five_tstates_and_preserves_sp() {
     cpu.complete_internal_tstate(Z80TStateInput::default())
         .unwrap();
     assert_eq!(cpu.registers().pc, 0x4001);
+    assert_eq!(cpu.architectural_state().wz, None);
     assert_eq!(cpu.registers().sp, 0xD000);
     assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0xC8));
 }
