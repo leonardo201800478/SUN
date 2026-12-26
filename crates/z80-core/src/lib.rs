@@ -2449,6 +2449,7 @@ pub enum Z80ExecutionSnapshot {
     ExSpHl(ExSpHlSnapshot),
     InstructionBoundary { opcode: u8 },
     PrefixedInstructionBoundary { prefix: M1Prefix, opcode: u8 },
+    IndexedCbInstructionBoundary { prefix: M1Prefix, opcode: u8 },
     Fault { opcode: u8, address: u16 },
 }
 
@@ -3307,7 +3308,8 @@ impl Z80 {
                 return Err(Z80Error::InstructionAlreadyActive);
             }
             Execution::InstructionBoundary { .. }
-            | Execution::PrefixedInstructionBoundary { .. } => {
+            | Execution::PrefixedInstructionBoundary { .. }
+            | Execution::IndexedCbInstructionBoundary { .. } => {
                 return Err(Z80Error::InstructionBoundaryPending);
             }
             Execution::Fault { .. } => return Err(Z80Error::NoInstructionActive),
@@ -3437,7 +3439,8 @@ impl Z80 {
                 phase: state.phase,
             }),
             Execution::InstructionBoundary { opcode }
-            | Execution::PrefixedInstructionBoundary { opcode, .. } => {
+            | Execution::PrefixedInstructionBoundary { opcode, .. }
+            | Execution::IndexedCbInstructionBoundary { opcode, .. } => {
                 Ok(Z80Action::InstructionBoundary { opcode })
             }
             Execution::Ready => Err(Z80Error::NoInstructionActive),
@@ -9398,6 +9401,9 @@ impl Z80 {
             Execution::PrefixedInstructionBoundary { prefix, opcode } => {
                 Z80ExecutionSnapshot::PrefixedInstructionBoundary { prefix, opcode }
             }
+            Execution::IndexedCbInstructionBoundary { prefix, opcode } => {
+                Z80ExecutionSnapshot::IndexedCbInstructionBoundary { prefix, opcode }
+            }
             Execution::Fault { opcode, address } => Z80ExecutionSnapshot::Fault { opcode, address },
         };
         Z80Snapshot {
@@ -11945,6 +11951,10 @@ impl Z80 {
             {
                 Execution::PrefixedInstructionBoundary { prefix, opcode }
             }
+            Z80ExecutionSnapshot::IndexedCbInstructionBoundary {
+                prefix: prefix @ (M1Prefix::IndexIx | M1Prefix::IndexIy),
+                opcode,
+            } => Execution::IndexedCbInstructionBoundary { prefix, opcode },
             Z80ExecutionSnapshot::PrefixedInstructionBoundary {
                 prefix: M1Prefix::Cb,
                 opcode,
