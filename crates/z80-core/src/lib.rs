@@ -4121,7 +4121,7 @@ impl Z80 {
 
             if matches!(opcode, 0xDD | 0xFD | 0xED) {
                 self.architectural_state.q_previous = Some(0);
-            self.architectural_state.q = Some(0);
+                self.architectural_state.q = Some(0);
                 let next_m1_transaction_id = m1.operand_transaction_id;
                 let operand_transaction_id = self.next_transaction_id;
                 let next_transaction_id = operand_transaction_id
