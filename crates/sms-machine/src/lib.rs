@@ -859,7 +859,8 @@ impl SmsMachine {
                 || matches!(action, Z80Action::MemoryRead(pins) if pins.wait_sample)
                 || matches!(action, Z80Action::MemoryWrite(pins) if pins.wait_sample)
                 || matches!(action, Z80Action::IoRead(pins) if pins.wait_sample)
-                || matches!(action, Z80Action::IoWrite(pins) if pins.wait_sample);
+                || matches!(action, Z80Action::IoWrite(pins) if pins.wait_sample)
+                || matches!(action, Z80Action::InterruptAcknowledge(pins) if pins.wait_sample);
             if wait_required && self.pending_wait_sample.is_none() {
                 self.pending_wait_sample = if SOFTWARE_WAIT {
                     self.software_modeled_wait_sample(action)
@@ -1072,7 +1073,7 @@ impl SmsMachine {
             ) || matches!(
                 action,
                 Z80Action::IoWrite(pins) if pins.wait_sample
-            );
+            ) || matches!(action, Z80Action::InterruptAcknowledge(pins) if pins.wait_sample);
             if wait_required && self.pending_wait_sample.is_none() {
                 self.pending_wait_sample = wait_samples.next();
             }
@@ -2765,6 +2766,10 @@ mod tests {
                 asserted: false,
             }),
             Z80Action::IoRead(pins) if pins.wait_sample => Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            }),
+            Z80Action::InterruptAcknowledge(pins) if pins.wait_sample => Some(WaitSampleInput {
                 source: WaitSource::Fixture,
                 asserted: false,
             }),
