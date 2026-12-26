@@ -739,7 +739,13 @@ pub enum M1Phase {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InterruptAcknowledgePhase {
-    T1, T2, Tw1, Tw2, TwExternal, T3, T4,
+    T1,
+    T2,
+    Tw1,
+    Tw2,
+    TwExternal,
+    T3,
+    T4,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -991,8 +997,12 @@ pub enum MemoryWritePurpose {
         m1_transaction_id: u64,
         refresh_after_m1: u8,
     },
-    InterruptMode2ReturnHigh { context: InterruptMode2ServiceContext },
-    InterruptMode2ReturnLow { context: InterruptMode2ServiceContext },
+    InterruptMode2ReturnHigh {
+        context: InterruptMode2ServiceContext,
+    },
+    InterruptMode2ReturnLow {
+        context: InterruptMode2ServiceContext,
+    },
     PushHigh {
         instruction_address: u16,
         original_sp: u16,
@@ -2199,7 +2209,9 @@ pub enum MemoryReadPurpose {
         write_transaction_id: u64,
         refresh_after_m1: u8,
     },
-    InterruptMode2VectorLow { context: InterruptMode2ServiceContext },
+    InterruptMode2VectorLow {
+        context: InterruptMode2ServiceContext,
+    },
     InterruptMode2VectorHigh {
         context: InterruptMode2ServiceContext,
         low_byte: u8,
@@ -2540,10 +2552,21 @@ pub enum Z80ExecutionSnapshot {
     RetCcTakenPreRead(RetCcTakenPreReadSnapshot),
     LdSpHl(LdSpHlSnapshot),
     ExSpHl(ExSpHlSnapshot),
-    InstructionBoundary { opcode: u8 },
-    PrefixedInstructionBoundary { prefix: M1Prefix, opcode: u8 },
-    IndexedCbInstructionBoundary { prefix: M1Prefix, opcode: u8 },
-    Fault { opcode: u8, address: u16 },
+    InstructionBoundary {
+        opcode: u8,
+    },
+    PrefixedInstructionBoundary {
+        prefix: M1Prefix,
+        opcode: u8,
+    },
+    IndexedCbInstructionBoundary {
+        prefix: M1Prefix,
+        opcode: u8,
+    },
+    Fault {
+        opcode: u8,
+        address: u16,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -3004,7 +3027,10 @@ struct InterruptMode2PreWriteState {
 
 impl From<InterruptMode2PreWriteState> for InterruptMode2PreWriteSnapshot {
     fn from(value: InterruptMode2PreWriteState) -> Self {
-        Self { transaction_id: value.transaction_id, context: value.context }
+        Self {
+            transaction_id: value.transaction_id,
+            context: value.context,
+        }
     }
 }
 
@@ -3301,10 +3327,21 @@ enum Execution {
     RetCcTakenPreRead(RetCcTakenPreReadState),
     LdSpHl(LdSpHlState),
     ExSpHl(ExSpHlState),
-    InstructionBoundary { opcode: u8 },
-    PrefixedInstructionBoundary { prefix: M1Prefix, opcode: u8 },
-    IndexedCbInstructionBoundary { prefix: M1Prefix, opcode: u8 },
-    Fault { opcode: u8, address: u16 },
+    InstructionBoundary {
+        opcode: u8,
+    },
+    PrefixedInstructionBoundary {
+        prefix: M1Prefix,
+        opcode: u8,
+    },
+    IndexedCbInstructionBoundary {
+        prefix: M1Prefix,
+        opcode: u8,
+    },
+    Fault {
+        opcode: u8,
+        address: u16,
+    },
 }
 
 /// Z80 architectural subset and resumable M1 continuation.
@@ -3458,13 +3495,19 @@ impl Z80 {
                 .ok_or(Z80Error::RequestIdExhausted)?;
             match self.architectural_state.interrupt_mode {
                 Z80InterruptMode::Mode1 => {
-                    transaction_id.checked_add(3).ok_or(Z80Error::RequestIdExhausted)?;
+                    transaction_id
+                        .checked_add(3)
+                        .ok_or(Z80Error::RequestIdExhausted)?;
                 }
                 Z80InterruptMode::Mode2 => {
-                    transaction_id.checked_add(5).ok_or(Z80Error::RequestIdExhausted)?;
+                    transaction_id
+                        .checked_add(5)
+                        .ok_or(Z80Error::RequestIdExhausted)?;
                 }
                 Z80InterruptMode::Mode0 => {
-                    transaction_id.checked_add(2).ok_or(Z80Error::RequestIdExhausted)?;
+                    transaction_id
+                        .checked_add(2)
+                        .ok_or(Z80Error::RequestIdExhausted)?;
                 }
             }
             let refresh_after_m1 =
@@ -3531,9 +3574,9 @@ impl Z80 {
     pub fn next_action(&self) -> Result<Z80Action, Z80Error> {
         match self.execution {
             Execution::M1(m1) => Ok(Z80Action::M1(m1_pins(m1))),
-            Execution::InterruptAcknowledge(state) => {
-                Ok(Z80Action::InterruptAcknowledge(interrupt_acknowledge_pins(state)))
-            }
+            Execution::InterruptAcknowledge(state) => Ok(Z80Action::InterruptAcknowledge(
+                interrupt_acknowledge_pins(state),
+            )),
             Execution::InterruptAcknowledgeComplete {
                 transaction_id,
                 interrupt_mode,
@@ -3693,14 +3736,14 @@ impl Z80 {
                     || observation.sample_id() != state.wait_sample_count
                     || observation.boundary() != expected_boundary
                     || observation.source() == WaitSource::AutomaticTw
-                    || state.wait_source.is_some_and(|source| source != observation.source())
+                    || state
+                        .wait_source
+                        .is_some_and(|source| source != observation.source())
                 {
                     return Err(Z80Error::InvalidWaitObservation);
                 }
-                if state.phase == InterruptAcknowledgePhase::T2
-                    && state.wait_sample_count != 0
-                    || state.phase != InterruptAcknowledgePhase::T2
-                        && state.wait_sample_count == 0
+                if state.phase == InterruptAcknowledgePhase::T2 && state.wait_sample_count != 0
+                    || state.phase != InterruptAcknowledgePhase::T2 && state.wait_sample_count == 0
                 {
                     return Err(Z80Error::InvalidWaitObservation);
                 }
@@ -3763,18 +3806,19 @@ impl Z80 {
                 if input != Z80TStateInput::default() || vector_sample.is_some() {
                     return Err(Z80Error::UnexpectedInput);
                 }
-                let vector_valid = match (state.interrupt_mode, state.vector) {
-                    (Z80InterruptMode::Mode1, None) => true,
-                    (Z80InterruptMode::Mode0 | Z80InterruptMode::Mode2, Some(_)) => true,
-                    _ => false,
-                };
+                let vector_valid = matches!(
+                    (state.interrupt_mode, state.vector),
+                    (Z80InterruptMode::Mode1, None)
+                        | (Z80InterruptMode::Mode0 | Z80InterruptMode::Mode2, Some(_))
+                );
                 if !vector_valid || state.wait_sample_count < 3 || state.last_wait_asserted {
                     return Err(Z80Error::InvalidInterruptVectorSample);
                 }
                 self.registers.r = state.refresh_after_m1;
                 match state.interrupt_mode {
                     Z80InterruptMode::Mode1 => {
-                        self.next_transaction_id = state.transaction_id
+                        self.next_transaction_id = state
+                            .transaction_id
                             .checked_add(2)
                             .ok_or(Z80Error::RequestIdExhausted)?;
                         self.execution = Execution::RstPreWrite(RstPreWriteState {
@@ -3790,9 +3834,14 @@ impl Z80 {
                         });
                     }
                     Z80InterruptMode::Mode2 => {
-                        let raw_vector = state.vector.ok_or(Z80Error::MissingInterruptVectorSample)?;
-                        state.transaction_id.checked_add(5).ok_or(Z80Error::RequestIdExhausted)?;
-                        self.next_transaction_id = state.transaction_id
+                        let raw_vector =
+                            state.vector.ok_or(Z80Error::MissingInterruptVectorSample)?;
+                        state
+                            .transaction_id
+                            .checked_add(5)
+                            .ok_or(Z80Error::RequestIdExhausted)?;
+                        self.next_transaction_id = state
+                            .transaction_id
                             .checked_add(2)
                             .ok_or(Z80Error::RequestIdExhausted)?;
                         let context = InterruptMode2ServiceContext {
@@ -3803,13 +3852,17 @@ impl Z80 {
                             original_registers: self.registers,
                             architectural_state: self.architectural_state,
                         };
-                        self.execution = Execution::InterruptMode2PreWrite(
-                            InterruptMode2PreWriteState { transaction_id: state.transaction_id, context },
-                        );
+                        self.execution =
+                            Execution::InterruptMode2PreWrite(InterruptMode2PreWriteState {
+                                transaction_id: state.transaction_id,
+                                context,
+                            });
                     }
                     Z80InterruptMode::Mode0 => {
-                        let raw_opcode = state.vector.ok_or(Z80Error::MissingInterruptVectorSample)?;
-                        let operand_transaction_id = state.transaction_id
+                        let raw_opcode =
+                            state.vector.ok_or(Z80Error::MissingInterruptVectorSample)?;
+                        let operand_transaction_id = state
+                            .transaction_id
                             .checked_add(1)
                             .ok_or(Z80Error::RequestIdExhausted)?;
                         self.next_transaction_id = operand_transaction_id
@@ -3832,11 +3885,7 @@ impl Z80 {
                             prefix: M1Prefix::Base,
                             purpose: M1Purpose::OpcodeFetch,
                         };
-                        return self.complete_m1_t4(
-                            injected_m1,
-                            Z80TStateInput::default(),
-                            false,
-                        );
+                        return self.complete_m1_t4(injected_m1, Z80TStateInput::default(), false);
                     }
                 }
                 return Ok(());
@@ -3933,1388 +3982,244 @@ impl Z80 {
     /// sampling the operand allocates the subsequent memory-write transaction.
     /// An error after a grant is terminal to the coordinator; the grant must not
     /// be replayed.
-
     fn complete_m1_t4(
         &mut self,
         mut m1: M1State,
         input: Z80TStateInput,
         advance_pc: bool,
     ) -> Result<(), Z80Error> {
+        if input != Z80TStateInput::default() {
+            return Err(Z80Error::UnexpectedInput);
+        }
+        let opcode = m1.opcode.ok_or(Z80Error::InvalidSnapshot)?;
+        if m1.purpose == M1Purpose::NmiAcknowledge {
+            if m1.prefix != M1Prefix::Base {
+                return Err(Z80Error::InvalidSnapshot);
+            }
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::RstPreWrite(RstPreWriteState {
+                transaction_id: m1.transaction_id,
+                instruction_address: m1.address,
+                opcode: 0xFF,
+                return_pc: self.registers.pc,
+                target_pc: 0x0066,
+                is_nmi: true,
+                original_sp: self.registers.sp,
+                previous_flags: self.architectural_state.f,
+                refresh_after_m1: m1.refresh_after_m1,
+            });
+            return Ok(());
+        }
+        if m1.purpose == M1Purpose::HaltFetch {
+            if m1.prefix != M1Prefix::Base || !self.architectural_state.halted {
+                return Err(Z80Error::InvalidSnapshot);
+            }
+            // HALT repeats an M1 fetch at the already-advanced PC.
+            // The sampled byte is ignored; T4 advances refresh and
+            // samples the latched NMI edge. The NMI acknowledge M1
+            // begins only after this boundary is acknowledged.
+            self.registers.r = m1.refresh_after_m1;
+            if self.architectural_state.interrupt_lines.nmi_edge_pending {
+                self.architectural_state.halted = false;
+            }
+            self.execution = Execution::InstructionBoundary { opcode: 0x00 };
+            return Ok(());
+        }
+        let next_pc = if advance_pc {
+            self.registers.pc.wrapping_add(1)
+        } else {
+            self.registers.pc
+        };
 
-                if input != Z80TStateInput::default() {
-                    return Err(Z80Error::UnexpectedInput);
-                }
-                let opcode = m1.opcode.ok_or(Z80Error::InvalidSnapshot)?;
-                if m1.purpose == M1Purpose::NmiAcknowledge {
-                    if m1.prefix != M1Prefix::Base {
+        if m1.prefix == M1Prefix::Base && opcode == 0x76 {
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.architectural_state.halted = true;
+            // HALT is the instruction following EI when ei_delay is set;
+            // the inhibit expires on this same T4. Interrupt acceptance
+            // during repeated HALT M1 cycles is handled in Z80-07.
+            self.architectural_state.ei_delay = false;
+            self.execution = Execution::InstructionBoundary { opcode };
+            return Ok(());
+        }
+
+        // DD/FD are resumable M1 prefixes. A later DD/FD replaces the
+        // selected index register; ED terminates index substitution and
+        // owns the following opcode. DDCB/FDCB is reserved for Z80-06.
+        if m1.prefix == M1Prefix::Base && matches!(opcode, 0xDD | 0xFD) {
+            self.architectural_state.q_previous = Some(0);
+            let next_m1_transaction_id = m1.operand_transaction_id;
+            let operand_transaction_id = self.next_transaction_id;
+            let next_transaction_id = operand_transaction_id
+                .checked_add(1)
+                .ok_or(Z80Error::RequestIdExhausted)?;
+            self.next_transaction_id = next_transaction_id;
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            let refresh_after_m1 =
+                (self.registers.r & 0x80) | (self.registers.r.wrapping_add(1) & 0x7F);
+            let refresh_address = u16::from_be_bytes([self.registers.i, refresh_after_m1]);
+            self.execution = Execution::M1(M1State {
+                transaction_id: next_m1_transaction_id,
+                operand_transaction_id,
+                address: next_pc,
+                refresh_address,
+                refresh_after_m1,
+                phase: M1Phase::T1,
+                opcode: None,
+                prefix: if opcode == 0xDD {
+                    M1Prefix::IndexIx
+                } else {
+                    M1Prefix::IndexIy
+                },
+                purpose: M1Purpose::OpcodeFetch,
+            });
+            return Ok(());
+        }
+
+        if matches!(m1.prefix, M1Prefix::IndexIx | M1Prefix::IndexIy) {
+            // JP (IX)/(IY) is an 8-T instruction: the selected index
+            // register becomes PC at the opcode M1 boundary. The
+            // prefix remains visible in the completed instruction boundary.
+            if opcode == 0xE9 {
+                self.registers.pc = match m1.prefix {
+                    M1Prefix::IndexIx => self.architectural_state.ix,
+                    M1Prefix::IndexIy => self.architectural_state.iy,
+                    M1Prefix::Base | M1Prefix::Ed | M1Prefix::Cb => {
                         return Err(Z80Error::InvalidSnapshot);
                     }
-                    self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::RstPreWrite(RstPreWriteState {
-                        transaction_id: m1.transaction_id,
-                        instruction_address: m1.address,
-                        opcode: 0xFF,
-                        return_pc: self.registers.pc,
-                        target_pc: 0x0066,
-                        is_nmi: true,
-                        original_sp: self.registers.sp,
-                        previous_flags: self.architectural_state.f,
-                        refresh_after_m1: m1.refresh_after_m1,
-                    });
-                    return Ok(());
-                }
-                if m1.purpose == M1Purpose::HaltFetch {
-                    if m1.prefix != M1Prefix::Base || !self.architectural_state.halted {
+                };
+                self.registers.r = m1.refresh_after_m1;
+                self.execution = Execution::PrefixedInstructionBoundary {
+                    prefix: m1.prefix,
+                    opcode,
+                };
+                return Ok(());
+            }
+
+            // DD/FD is ignored before HALT; the terminal 0x76 still
+            // enters the architectural HALT state and expires EI delay.
+            if opcode == 0x76 {
+                self.registers.pc = next_pc;
+                self.registers.r = m1.refresh_after_m1;
+                self.architectural_state.halted = true;
+                self.architectural_state.ei_delay = false;
+                self.execution = Execution::InstructionBoundary { opcode };
+                return Ok(());
+            }
+
+            if matches!(opcode, 0xDD | 0xFD | 0xED) {
+                self.architectural_state.q_previous = Some(0);
+                let next_m1_transaction_id = m1.operand_transaction_id;
+                let operand_transaction_id = self.next_transaction_id;
+                let next_transaction_id = operand_transaction_id
+                    .checked_add(1)
+                    .ok_or(Z80Error::RequestIdExhausted)?;
+                self.next_transaction_id = next_transaction_id;
+                self.registers.pc = next_pc;
+                self.registers.r = m1.refresh_after_m1;
+                let refresh_after_m1 =
+                    (self.registers.r & 0x80) | (self.registers.r.wrapping_add(1) & 0x7F);
+                let refresh_address = u16::from_be_bytes([self.registers.i, refresh_after_m1]);
+                let prefix = match opcode {
+                    0xDD => M1Prefix::IndexIx,
+                    0xFD => M1Prefix::IndexIy,
+                    _ => M1Prefix::Ed,
+                };
+                self.execution = Execution::M1(M1State {
+                    transaction_id: next_m1_transaction_id,
+                    operand_transaction_id,
+                    address: next_pc,
+                    refresh_address,
+                    refresh_after_m1,
+                    phase: M1Phase::T1,
+                    opcode: None,
+                    prefix,
+                    purpose: M1Purpose::OpcodeFetch,
+                });
+                return Ok(());
+            }
+            if opcode == 0xCB && classify_index_opcode(opcode) == IndexOpcodeClass::IndexedCb {
+                let index_value = match m1.prefix {
+                    M1Prefix::IndexIx => self.architectural_state.ix,
+                    M1Prefix::IndexIy => self.architectural_state.iy,
+                    M1Prefix::Base | M1Prefix::Ed | M1Prefix::Cb => {
                         return Err(Z80Error::InvalidSnapshot);
                     }
-                    // HALT repeats an M1 fetch at the already-advanced PC.
-                    // The sampled byte is ignored; T4 advances refresh and
-                    // samples the latched NMI edge. The NMI acknowledge M1
-                    // begins only after this boundary is acknowledged.
-                    self.registers.r = m1.refresh_after_m1;
-                    if self.architectural_state.interrupt_lines.nmi_edge_pending {
-                        self.architectural_state.halted = false;
+                };
+                let context = IndexedMemoryContext {
+                    opcode: 0xCB,
+                    prefix: m1.prefix,
+                    pc_after_opcode: next_pc,
+                    index_base: index_value,
+                    effective_address: 0,
+                    previous_flags: self.architectural_state.f,
+                    refresh_after_m1: m1.refresh_after_m1,
+                    m1_transaction_id: m1.transaction_id,
+                    displacement_transaction_id: m1.operand_transaction_id,
+                };
+                self.registers.pc = next_pc;
+                self.registers.r = m1.refresh_after_m1;
+                self.execution = Execution::MemoryRead(MemoryReadState {
+                    transaction_id: m1.operand_transaction_id,
+                    address: next_pc,
+                    phase: MemoryReadPhase::T1,
+                    purpose: MemoryReadPurpose::IndexedCbDisplacement(context),
+                });
+                return Ok(());
+            }
+            if classify_index_opcode(opcode) == IndexOpcodeClass::IndexedCb {
+                self.registers.pc = next_pc;
+                self.registers.r = m1.refresh_after_m1;
+                self.execution = Execution::Fault {
+                    opcode,
+                    address: m1.address,
+                };
+                return Err(Z80Error::UnsupportedOpcode {
+                    opcode,
+                    address: m1.address,
+                });
+            }
+            if classify_index_opcode(opcode) == IndexOpcodeClass::UsesIndex {
+                let instruction_address = m1.address.wrapping_sub(1);
+                let index_value = match m1.prefix {
+                    M1Prefix::IndexIx => self.architectural_state.ix,
+                    M1Prefix::IndexIy => self.architectural_state.iy,
+                    M1Prefix::Base | M1Prefix::Ed | M1Prefix::Cb => {
+                        return Err(Z80Error::InvalidSnapshot);
                     }
-                    self.execution = Execution::InstructionBoundary { opcode: 0x00 };
-                    return Ok(());
-                }
-                let next_pc = if advance_pc { self.registers.pc.wrapping_add(1) } else { self.registers.pc };
+                };
 
-                if m1.prefix == M1Prefix::Base && opcode == 0x76 {
+                if let Some((destination, source)) = indexed_half_register_transfer_fields(opcode) {
+                    let value = read_indexed_half_register(
+                        source,
+                        m1.prefix,
+                        &self.registers,
+                        &self.architectural_state,
+                    );
+                    write_indexed_half_register(
+                        destination,
+                        value,
+                        m1.prefix,
+                        &mut self.registers,
+                        &mut self.architectural_state,
+                    );
                     self.registers.pc = next_pc;
                     self.registers.r = m1.refresh_after_m1;
-                    self.architectural_state.halted = true;
-                    // HALT is the instruction following EI when ei_delay is set;
-                    // the inhibit expires on this same T4. Interrupt acceptance
-                    // during repeated HALT M1 cycles is handled in Z80-07.
-                    self.architectural_state.ei_delay = false;
-                    self.execution = Execution::InstructionBoundary { opcode };
-                    return Ok(());
-                }
-
-                // DD/FD are resumable M1 prefixes. A later DD/FD replaces the
-                // selected index register; ED terminates index substitution and
-                // owns the following opcode. DDCB/FDCB is reserved for Z80-06.
-                if m1.prefix == M1Prefix::Base && matches!(opcode, 0xDD | 0xFD) {
-                    let next_m1_transaction_id = m1.operand_transaction_id;
-                    let operand_transaction_id = self.next_transaction_id;
-                    let next_transaction_id = operand_transaction_id
-                        .checked_add(1)
-                        .ok_or(Z80Error::RequestIdExhausted)?;
-                    self.next_transaction_id = next_transaction_id;
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    let refresh_after_m1 =
-                        (self.registers.r & 0x80) | (self.registers.r.wrapping_add(1) & 0x7F);
-                    let refresh_address = u16::from_be_bytes([self.registers.i, refresh_after_m1]);
-                    self.execution = Execution::M1(M1State {
-                        transaction_id: next_m1_transaction_id,
-                        operand_transaction_id,
-                        address: next_pc,
-                        refresh_address,
-                        refresh_after_m1,
-                        phase: M1Phase::T1,
-                        opcode: None,
-                        prefix: if opcode == 0xDD {
-                            M1Prefix::IndexIx
-                        } else {
-                            M1Prefix::IndexIy
-                        },
-                        purpose: M1Purpose::OpcodeFetch,
-                    });
-                    return Ok(());
-                }
-
-                if matches!(m1.prefix, M1Prefix::IndexIx | M1Prefix::IndexIy) {
-                    // JP (IX)/(IY) is an 8-T instruction: the selected index
-                    // register becomes PC at the opcode M1 boundary. The
-                    // prefix remains visible in the completed instruction boundary.
-                    if opcode == 0xE9 {
-                        self.registers.pc = match m1.prefix {
-                            M1Prefix::IndexIx => self.architectural_state.ix,
-                            M1Prefix::IndexIy => self.architectural_state.iy,
-                            M1Prefix::Base | M1Prefix::Ed | M1Prefix::Cb => {
-                                return Err(Z80Error::InvalidSnapshot);
-                            }
-                        };
-                        self.registers.r = m1.refresh_after_m1;
-                        self.execution = Execution::PrefixedInstructionBoundary {
-                            prefix: m1.prefix,
-                            opcode,
-                        };
-                        return Ok(());
-                    }
-
-                    // DD/FD is ignored before HALT; the terminal 0x76 still
-                    // enters the architectural HALT state and expires EI delay.
-                    if opcode == 0x76 {
-                        self.registers.pc = next_pc;
-                        self.registers.r = m1.refresh_after_m1;
-                        self.architectural_state.halted = true;
-                        self.architectural_state.ei_delay = false;
-                        self.execution = Execution::InstructionBoundary { opcode };
-                        return Ok(());
-                    }
-
-                    if matches!(opcode, 0xDD | 0xFD | 0xED) {
-                        let next_m1_transaction_id = m1.operand_transaction_id;
-                        let operand_transaction_id = self.next_transaction_id;
-                        let next_transaction_id = operand_transaction_id
-                            .checked_add(1)
-                            .ok_or(Z80Error::RequestIdExhausted)?;
-                        self.next_transaction_id = next_transaction_id;
-                        self.registers.pc = next_pc;
-                        self.registers.r = m1.refresh_after_m1;
-                        let refresh_after_m1 =
-                            (self.registers.r & 0x80) | (self.registers.r.wrapping_add(1) & 0x7F);
-                        let refresh_address =
-                            u16::from_be_bytes([self.registers.i, refresh_after_m1]);
-                        let prefix = match opcode {
-                            0xDD => M1Prefix::IndexIx,
-                            0xFD => M1Prefix::IndexIy,
-                            _ => M1Prefix::Ed,
-                        };
-                        self.execution = Execution::M1(M1State {
-                            transaction_id: next_m1_transaction_id,
-                            operand_transaction_id,
-                            address: next_pc,
-                            refresh_address,
-                            refresh_after_m1,
-                            phase: M1Phase::T1,
-                            opcode: None,
-                            prefix,
-                            purpose: M1Purpose::OpcodeFetch,
-                        });
-                        return Ok(());
-                    }
-                    if opcode == 0xCB
-                        && classify_index_opcode(opcode) == IndexOpcodeClass::IndexedCb
-                    {
-                        let index_value = match m1.prefix {
-                            M1Prefix::IndexIx => self.architectural_state.ix,
-                            M1Prefix::IndexIy => self.architectural_state.iy,
-                            M1Prefix::Base | M1Prefix::Ed | M1Prefix::Cb => {
-                                return Err(Z80Error::InvalidSnapshot);
-                            }
-                        };
-                        let context = IndexedMemoryContext {
-                            opcode: 0xCB,
-                            prefix: m1.prefix,
-                            pc_after_opcode: next_pc,
-                            index_base: index_value,
-                            effective_address: 0,
-                            previous_flags: self.architectural_state.f,
-                            refresh_after_m1: m1.refresh_after_m1,
-                            m1_transaction_id: m1.transaction_id,
-                            displacement_transaction_id: m1.operand_transaction_id,
-                        };
-                        self.registers.pc = next_pc;
-                        self.registers.r = m1.refresh_after_m1;
-                        self.execution = Execution::MemoryRead(MemoryReadState {
-                            transaction_id: m1.operand_transaction_id,
-                            address: next_pc,
-                            phase: MemoryReadPhase::T1,
-                            purpose: MemoryReadPurpose::IndexedCbDisplacement(context),
-                        });
-                        return Ok(());
-                    }
-                    if classify_index_opcode(opcode) == IndexOpcodeClass::IndexedCb {
-                        self.registers.pc = next_pc;
-                        self.registers.r = m1.refresh_after_m1;
-                        self.execution = Execution::Fault {
-                            opcode,
-                            address: m1.address,
-                        };
-                        return Err(Z80Error::UnsupportedOpcode {
-                            opcode,
-                            address: m1.address,
-                        });
-                    }
-                    if classify_index_opcode(opcode) == IndexOpcodeClass::UsesIndex {
-                        let instruction_address = m1.address.wrapping_sub(1);
-                        let index_value = match m1.prefix {
-                            M1Prefix::IndexIx => self.architectural_state.ix,
-                            M1Prefix::IndexIy => self.architectural_state.iy,
-                            M1Prefix::Base | M1Prefix::Ed | M1Prefix::Cb => {
-                                return Err(Z80Error::InvalidSnapshot);
-                            }
-                        };
-
-                        if let Some((destination, source)) =
-                            indexed_half_register_transfer_fields(opcode)
-                        {
-                            let value = read_indexed_half_register(
-                                source,
-                                m1.prefix,
-                                &self.registers,
-                                &self.architectural_state,
-                            );
-                            write_indexed_half_register(
-                                destination,
-                                value,
-                                m1.prefix,
-                                &mut self.registers,
-                                &mut self.architectural_state,
-                            );
-                            self.registers.pc = next_pc;
-                            self.registers.r = m1.refresh_after_m1;
-                            self.execution = Execution::PrefixedInstructionBoundary {
-                                prefix: m1.prefix,
-                                opcode,
-                            };
-                            return Ok(());
-                        }
-
-                        if let Some((operation, _)) = indexed_half_alu_operation(opcode) {
-                            let operand = read_indexed_half_register(
-                                opcode & 0x07,
-                                m1.prefix,
-                                &self.registers,
-                                &self.architectural_state,
-                            );
-                            let result = apply_accumulator(
-                                operation,
-                                self.registers.a,
-                                self.architectural_state.f,
-                                operand,
-                            );
-                            if let Some(accumulator) = result.accumulator {
-                                self.registers.a = accumulator;
-                            }
-                            self.architectural_state.f = result.flags;
-                            self.registers.pc = next_pc;
-                            self.registers.r = m1.refresh_after_m1;
-                            self.execution = Execution::PrefixedInstructionBoundary {
-                                prefix: m1.prefix,
-                                opcode,
-                            };
-                            return Ok(());
-                        }
-
-                        if matches!(opcode, 0x24 | 0x25 | 0x2C | 0x2D) {
-                            let field = if opcode & 0x08 == 0 { 4 } else { 5 };
-                            let is_increment = matches!(opcode, 0x24 | 0x2C);
-                            let value = read_indexed_half_register(
-                                field,
-                                m1.prefix,
-                                &self.registers,
-                                &self.architectural_state,
-                            );
-                            let (result, flags) = if is_increment {
-                                increment(value, self.architectural_state.f)
-                            } else {
-                                decrement(value, self.architectural_state.f)
-                            };
-                            write_indexed_half_register(
-                                field,
-                                result,
-                                m1.prefix,
-                                &mut self.registers,
-                                &mut self.architectural_state,
-                            );
-                            self.architectural_state.f = flags;
-                            self.registers.pc = next_pc;
-                            self.registers.r = m1.refresh_after_m1;
-                            self.execution = Execution::PrefixedInstructionBoundary {
-                                prefix: m1.prefix,
-                                opcode,
-                            };
-                            return Ok(());
-                        }
-
-                        if matches!(opcode, 0x26 | 0x2E) {
-                            self.registers.pc = next_pc;
-                            self.registers.r = m1.refresh_after_m1;
-                            self.execution = Execution::MemoryRead(MemoryReadState {
-                                transaction_id: m1.operand_transaction_id,
-                                address: next_pc,
-                                phase: MemoryReadPhase::T1,
-                                purpose: MemoryReadPurpose::LoadIndexHalfImmediate {
-                                    prefix: m1.prefix,
-                                    field: if opcode == 0x26 { 4 } else { 5 },
-                                },
-                            });
-                            return Ok(());
-                        }
-
-                        if is_indexed_memory_e4a_opcode(opcode)
-                            || is_indexed_memory_alu_e4b_opcode(opcode)
-                            || is_indexed_memory_inc_dec_e4c_opcode(opcode)
-                        {
-                            let context = IndexedMemoryContext {
-                                opcode,
-                                prefix: m1.prefix,
-                                pc_after_opcode: next_pc,
-                                index_base: index_value,
-                                effective_address: 0,
-                                previous_flags: self.architectural_state.f,
-                                refresh_after_m1: m1.refresh_after_m1,
-                                m1_transaction_id: m1.transaction_id,
-                                displacement_transaction_id: m1.operand_transaction_id,
-                            };
-                            self.registers.pc = next_pc;
-                            self.registers.r = m1.refresh_after_m1;
-                            self.execution = Execution::MemoryRead(MemoryReadState {
-                                transaction_id: m1.operand_transaction_id,
-                                address: next_pc,
-                                phase: MemoryReadPhase::T1,
-                                purpose: MemoryReadPurpose::IndexedDisplacement(context),
-                            });
-                            return Ok(());
-                        }
-                        if opcode == 0x21 {
-                            self.registers.pc = next_pc;
-                            self.registers.r = m1.refresh_after_m1;
-                            self.execution = Execution::MemoryRead(MemoryReadState {
-                                transaction_id: m1.operand_transaction_id,
-                                address: next_pc,
-                                phase: MemoryReadPhase::T1,
-                                purpose: MemoryReadPurpose::LoadIndexPairImmediateLow {
-                                    prefix: m1.prefix,
-                                    instruction_address,
-                                    original_value: index_value,
-                                    previous_flags: self.architectural_state.f,
-                                    m1_transaction_id: m1.transaction_id,
-                                    refresh_after_m1: m1.refresh_after_m1,
-                                },
-                            });
-                            return Ok(());
-                        }
-
-                        if let Some((pair, direction)) =
-                            index_absolute_pair_transfer(m1.prefix, opcode)
-                        {
-                            let transfer = AbsolutePairTransfer {
-                                instruction_address,
-                                opcode,
-                                prefix: m1.prefix,
-                                pair,
-                                direction,
-                                pair_value: index_value,
-                                previous_flags: self.architectural_state.f,
-                                second_m1_transaction_id: m1.transaction_id,
-                                refresh_after_m1: m1.refresh_after_m1,
-                            };
-                            self.registers.pc = next_pc;
-                            self.registers.r = m1.refresh_after_m1;
-                            self.execution = Execution::MemoryRead(MemoryReadState {
-                                transaction_id: m1.operand_transaction_id,
-                                address: next_pc,
-                                phase: MemoryReadPhase::T1,
-                                purpose: MemoryReadPurpose::AbsolutePairAddressLow(transfer),
-                            });
-                            return Ok(());
-                        }
-
-                        if opcode == 0xE5 {
-                            let pair = match m1.prefix {
-                                M1Prefix::IndexIx => Z80StackRegisterPair::IX,
-                                M1Prefix::IndexIy => Z80StackRegisterPair::IY,
-                                M1Prefix::Base | M1Prefix::Ed | M1Prefix::Cb => {
-                                    return Err(Z80Error::InvalidSnapshot);
-                                }
-                            };
-                            self.registers.pc = next_pc;
-                            self.registers.r = m1.refresh_after_m1;
-                            self.execution = Execution::PushPreWrite(PushPreWriteState {
-                                transaction_id: m1.transaction_id,
-                                instruction_address,
-                                opcode,
-                                prefix: Some(m1.prefix),
-                                pair,
-                                original_sp: self.registers.sp,
-                                pair_value: index_value,
-                                previous_flags: self.architectural_state.f,
-                                refresh_after_m1: m1.refresh_after_m1,
-                            });
-                            return Ok(());
-                        }
-
-                        if opcode == 0xE1 {
-                            let pair = match m1.prefix {
-                                M1Prefix::IndexIx => Z80StackRegisterPair::IX,
-                                M1Prefix::IndexIy => Z80StackRegisterPair::IY,
-                                M1Prefix::Base | M1Prefix::Ed | M1Prefix::Cb => {
-                                    return Err(Z80Error::InvalidSnapshot);
-                                }
-                            };
-                            let original_sp = self.registers.sp;
-                            self.registers.pc = next_pc;
-                            self.registers.r = m1.refresh_after_m1;
-                            self.execution = Execution::MemoryRead(MemoryReadState {
-                                transaction_id: m1.operand_transaction_id,
-                                address: original_sp,
-                                phase: MemoryReadPhase::T1,
-                                purpose: MemoryReadPurpose::PopLow {
-                                    instruction_address,
-                                    original_sp,
-                                    prefix: Some(m1.prefix),
-                                    pair,
-                                    original_pair_value: index_value,
-                                    previous_flags: self.architectural_state.f,
-                                    m1_transaction_id: m1.transaction_id,
-                                    refresh_after_m1: m1.refresh_after_m1,
-                                },
-                            });
-                            return Ok(());
-                        }
-
-                        if opcode == 0xE3 {
-                            let pair = match m1.prefix {
-                                M1Prefix::IndexIx => Z80StackRegisterPair::IX,
-                                M1Prefix::IndexIy => Z80StackRegisterPair::IY,
-                                M1Prefix::Base | M1Prefix::Ed | M1Prefix::Cb => {
-                                    return Err(Z80Error::InvalidSnapshot);
-                                }
-                            };
-                            let original_sp = self.registers.sp;
-                            self.registers.pc = next_pc;
-                            self.registers.r = m1.refresh_after_m1;
-                            self.execution = Execution::MemoryRead(MemoryReadState {
-                                transaction_id: m1.operand_transaction_id,
-                                address: original_sp,
-                                phase: MemoryReadPhase::T1,
-                                purpose: MemoryReadPurpose::ExSpHlLow {
-                                    instruction_address,
-                                    original_sp,
-                                    prefix: Some(m1.prefix),
-                                    pair,
-                                    original_hl: index_value,
-                                    previous_flags: self.architectural_state.f,
-                                    m1_transaction_id: m1.transaction_id,
-                                    refresh_after_m1: m1.refresh_after_m1,
-                                },
-                            });
-                            return Ok(());
-                        }
-
-                        if matches!(opcode, 0x23 | 0x2B) {
-                            let is_increment = opcode == 0x23;
-                            let result = if is_increment {
-                                index_value.wrapping_add(1)
-                            } else {
-                                index_value.wrapping_sub(1)
-                            };
-                            let previous_flags = self.architectural_state.f;
-                            self.registers.pc = next_pc;
-                            self.registers.r = m1.refresh_after_m1;
-                            self.execution = Execution::InternalTState(InternalTStateState {
-                                transaction_id: m1.transaction_id,
-                                instruction_address,
-                                opcode,
-                                register_pair: Z80RegisterPair::HL,
-                                index_target: Some(m1.prefix),
-                                source_is_index: false,
-                                original_value: index_value,
-                                source_value: None,
-                                result,
-                                previous_flags,
-                                result_flags: previous_flags,
-                                refresh_after_m1: m1.refresh_after_m1,
-                                phase: InternalTStatePhase::T9,
-                            });
-                            return Ok(());
-                        }
-
-                        if let Some(source_pair) = index_add_register_pair_operation(opcode) {
-                            let source_is_index = opcode == 0x29;
-                            let source_value = if source_is_index {
-                                index_value
-                            } else {
-                                self.registers.read_register_pair(source_pair)
-                            };
-                            let previous_flags = self.architectural_state.f;
-                            self.registers.pc = next_pc;
-                            self.registers.r = m1.refresh_after_m1;
-                            self.execution = Execution::InternalTState(InternalTStateState {
-                                transaction_id: m1.transaction_id,
-                                instruction_address,
-                                opcode,
-                                register_pair: source_pair,
-                                index_target: Some(m1.prefix),
-                                source_is_index,
-                                original_value: index_value,
-                                source_value: Some(source_value),
-                                result: index_value.wrapping_add(source_value),
-                                previous_flags,
-                                result_flags: add_hl_flags(
-                                    previous_flags,
-                                    index_value,
-                                    source_value,
-                                ),
-                                refresh_after_m1: m1.refresh_after_m1,
-                                phase: InternalTStatePhase::T9,
-                            });
-                            return Ok(());
-                        }
-
-                        if opcode == 0xF9 {
-                            self.registers.pc = next_pc;
-                            self.registers.r = m1.refresh_after_m1;
-                            self.execution = Execution::LdSpHl(LdSpHlState {
-                                transaction_id: m1.transaction_id,
-                                instruction_address,
-                                opcode,
-                                prefix: m1.prefix,
-                                original_hl: index_value,
-                                previous_flags: self.architectural_state.f,
-                                refresh_after_m1: m1.refresh_after_m1,
-                                phase: InternalTStatePhase::T9,
-                            });
-                            return Ok(());
-                        }
-
-                        self.registers.pc = next_pc;
-                        self.registers.r = m1.refresh_after_m1;
-                        self.execution = Execution::Fault {
-                            opcode,
-                            address: m1.address,
-                        };
-                        return Err(Z80Error::UnsupportedOpcode {
-                            opcode,
-                            address: m1.address,
-                        });
-                    }
-                    // Prefix is ignored for this encoding: run the existing BASE
-                    // decoder against the already-fetched terminal opcode.
-                    m1.prefix = M1Prefix::Base;
-                }
-
-                if m1.prefix == M1Prefix::Base && opcode == 0xCB {
-                    let next_m1_transaction_id = m1.operand_transaction_id;
-                    let operand_transaction_id = self.next_transaction_id;
-                    let next_transaction_id = operand_transaction_id
-                        .checked_add(1)
-                        .ok_or(Z80Error::RequestIdExhausted)?;
-                    self.next_transaction_id = next_transaction_id;
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    let refresh_after_m1 =
-                        (self.registers.r & 0x80) | (self.registers.r.wrapping_add(1) & 0x7F);
-                    let refresh_address = u16::from_be_bytes([self.registers.i, refresh_after_m1]);
-                    self.execution = Execution::M1(M1State {
-                        transaction_id: next_m1_transaction_id,
-                        operand_transaction_id,
-                        address: next_pc,
-                        refresh_address,
-                        refresh_after_m1,
-                        phase: M1Phase::T1,
-                        opcode: None,
-                        prefix: M1Prefix::Cb,
-                        purpose: M1Purpose::OpcodeFetch,
-                    });
-                    return Ok(());
-                }
-
-                if m1.prefix == M1Prefix::Base && opcode == 0xED {
-                    let next_m1_transaction_id = m1.operand_transaction_id;
-                    let operand_transaction_id = self.next_transaction_id;
-                    let next_transaction_id = operand_transaction_id
-                        .checked_add(1)
-                        .ok_or(Z80Error::RequestIdExhausted)?;
-                    self.next_transaction_id = next_transaction_id;
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    let refresh_after_m1 =
-                        (self.registers.r & 0x80) | (self.registers.r.wrapping_add(1) & 0x7F);
-                    let refresh_address = u16::from_be_bytes([self.registers.i, refresh_after_m1]);
-                    self.execution = Execution::M1(M1State {
-                        transaction_id: next_m1_transaction_id,
-                        operand_transaction_id,
-                        address: next_pc,
-                        refresh_address,
-                        refresh_after_m1,
-                        phase: M1Phase::T1,
-                        opcode: None,
-                        prefix: M1Prefix::Ed,
-                        purpose: M1Purpose::OpcodeFetch,
-                    });
-                    return Ok(());
-                }
-
-                if m1.prefix == M1Prefix::Cb {
-                    // BIT b,(HL) is the CB read-only memory form: M1+M1+4T read.
-                    if opcode & 0xC7 == 0x46 {
-                        let read_transaction_id = m1.operand_transaction_id;
-                        if read_transaction_id.checked_add(1) != Some(self.next_transaction_id) {
-                            return Err(Z80Error::InvalidSnapshot);
-                        }
-                        let instruction_address = m1.address.wrapping_sub(1);
-                        let original_hl = self.registers.hl;
-                        self.registers.pc = next_pc;
-                        self.registers.r = m1.refresh_after_m1;
-                        self.execution = Execution::MemoryRead(MemoryReadState {
-                            transaction_id: read_transaction_id,
-                            address: original_hl,
-                            phase: MemoryReadPhase::T1,
-                            purpose: MemoryReadPurpose::CbBit {
-                                instruction_address,
-                                subopcode: opcode,
-                                original_hl,
-                                previous_flags: self.architectural_state.f,
-                                second_m1_transaction_id: m1.transaction_id,
-                                refresh_after_m1: m1.refresh_after_m1,
-                            },
-                        });
-                        return Ok(());
-                    }
-                    if opcode & 0x07 == 0x06 {
-                        let read_transaction_id = m1.operand_transaction_id;
-                        if read_transaction_id.checked_add(1) != Some(self.next_transaction_id) {
-                            return Err(Z80Error::InvalidSnapshot);
-                        }
-                        let write_transaction_id = self.next_transaction_id;
-                        let next_transaction_id = write_transaction_id
-                            .checked_add(1)
-                            .ok_or(Z80Error::RequestIdExhausted)?;
-                        self.next_transaction_id = next_transaction_id;
-                        let instruction_address = m1.address.wrapping_sub(1);
-                        let original_hl = self.registers.hl;
-                        self.registers.pc = next_pc;
-                        self.registers.r = m1.refresh_after_m1;
-                        self.execution = Execution::MemoryRead(MemoryReadState {
-                            transaction_id: read_transaction_id,
-                            address: original_hl,
-                            phase: MemoryReadPhase::T1,
-                            purpose: MemoryReadPurpose::CbMemory {
-                                instruction_address,
-                                subopcode: opcode,
-                                original_hl,
-                                previous_flags: self.architectural_state.f,
-                                second_m1_transaction_id: m1.transaction_id,
-                                refresh_after_m1: m1.refresh_after_m1,
-                                write_transaction_id,
-                            },
-                        });
-                        return Ok(());
-                    }
-                    if let Some((operation, register)) = cb_rotate_shift_operation(opcode) {
-                        let value = self.registers.read_register8(register);
-                        let carry_in = self.architectural_state.f & 0x01;
-                        let (result, carry_out) = apply_cb_rotate_shift(operation, value, carry_in);
-                        self.registers.write_register8(register, result);
-                        // S/Z/H/PV/N/C from result+carry; F3/F5 preserved verbatim (UNKNOWN policy).
-                        self.architectural_state.f =
-                            cb_rotate_shift_flags(result, carry_out, self.architectural_state.f);
-                        self.registers.pc = next_pc;
-                        self.registers.r = m1.refresh_after_m1;
-                        self.execution = Execution::PrefixedInstructionBoundary {
-                            prefix: M1Prefix::Cb,
-                            opcode,
-                        };
-                        return Ok(());
-                    }
-                    if let Some((operation, register)) = cb_bit_res_set_operation(opcode) {
-                        let value = self.registers.read_register8(register);
-                        let (result, flags) =
-                            apply_cb_bit_res_set(operation, value, self.architectural_state.f);
-                        self.registers.write_register8(register, result);
-                        self.architectural_state.f = flags;
-                        self.registers.pc = next_pc;
-                        self.registers.r = m1.refresh_after_m1;
-                        self.execution = Execution::PrefixedInstructionBoundary {
-                            prefix: M1Prefix::Cb,
-                            opcode,
-                        };
-                        return Ok(());
-                    }
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::Fault {
+                    self.execution = Execution::PrefixedInstructionBoundary {
+                        prefix: m1.prefix,
                         opcode,
-                        address: m1.address,
                     };
-                    return Err(Z80Error::UnsupportedOpcode {
-                        opcode,
-                        address: m1.address,
-                    });
-                }
-
-                if m1.prefix == M1Prefix::Ed {
-                    if let Some((register_pair, _)) = ed_adc_sbc_hl_operation(opcode) {
-                        let original_hl = self.registers.hl;
-                        let source_value = self.registers.read_register_pair(register_pair);
-                        let (result, result_flags) = ed_adc_sbc_hl_result(
-                            opcode,
-                            original_hl,
-                            source_value,
-                            self.architectural_state.f,
-                        )
-                        .ok_or(Z80Error::InvalidSnapshot)?;
-                        self.registers.pc = next_pc;
-                        self.registers.r = m1.refresh_after_m1;
-                        self.execution = Execution::InternalTState(InternalTStateState {
-                            transaction_id: m1.transaction_id,
-                            instruction_address: m1.address,
-                            opcode,
-                            register_pair,
-                            index_target: None,
-                            source_is_index: false,
-                            original_value: original_hl,
-                            source_value: Some(source_value),
-                            result,
-                            previous_flags: self.architectural_state.f,
-                            result_flags,
-                            refresh_after_m1: m1.refresh_after_m1,
-                            phase: InternalTStatePhase::T5,
-                        });
-                        return Ok(());
-                    }
-                    if let Some(mode) = ed_interrupt_mode(opcode) {
-                        self.architectural_state.interrupt_mode = mode;
-                        self.registers.pc = next_pc;
-                        self.registers.r = m1.refresh_after_m1;
-                        self.execution = Execution::PrefixedInstructionBoundary {
-                            prefix: M1Prefix::Ed,
-                            opcode,
-                        };
-                        return Ok(());
-                    }
-                    if opcode & 0xC7 == 0x45 {
-                        let original_sp = self.registers.sp;
-                        self.registers.pc = next_pc;
-                        self.registers.r = m1.refresh_after_m1;
-                        self.execution = Execution::MemoryRead(MemoryReadState {
-                            transaction_id: m1.operand_transaction_id,
-                            address: original_sp,
-                            phase: MemoryReadPhase::T1,
-                            purpose: MemoryReadPurpose::ReturnLow {
-                                opcode,
-                                prefix: M1Prefix::Ed,
-                                instruction_address: m1.address,
-                                original_sp,
-                                previous_flags: self.architectural_state.f,
-                                m1_transaction_id: m1.transaction_id,
-                                refresh_after_m1: m1.refresh_after_m1,
-                            },
-                        });
-                        return Ok(());
-                    }
-                    if ed_neg_alias(opcode) {
-                        // NEG is A <- 0 - A. The ALU contract preserves the
-                        // architecturally undefined F3/F5 bits instead of
-                        // assigning a silicon-specific behavior.
-                        let result = apply_accumulator(
-                            Alu8Operation::Sub,
-                            0,
-                            self.architectural_state.f,
-                            self.registers.a,
-                        );
-                        self.registers.a = result.accumulator.ok_or(Z80Error::InvalidSnapshot)?;
-                        self.architectural_state.f = result.flags;
-                        self.registers.pc = next_pc;
-                        self.registers.r = m1.refresh_after_m1;
-                        self.execution = Execution::PrefixedInstructionBoundary {
-                            prefix: M1Prefix::Ed,
-                            opcode,
-                        };
-                        return Ok(());
-                    }
-                    let register = match opcode {
-                        0x41 => Some(Z80Register8::B),
-                        0x49 => Some(Z80Register8::C),
-                        0x51 => Some(Z80Register8::D),
-                        0x59 => Some(Z80Register8::E),
-                        0x61 => Some(Z80Register8::H),
-                        0x69 => Some(Z80Register8::L),
-                        0x79 => Some(Z80Register8::A),
-                        _ => None,
-                    };
-                    if let Some(register) = register {
-                        self.registers.pc = next_pc;
-                        self.registers.r = m1.refresh_after_m1;
-                        self.execution = Execution::IoWrite(IoWriteState {
-                            transaction_id: m1.operand_transaction_id,
-                            port_address: self.registers.bc,
-                            data: self.registers.read_register8(register),
-                            phase: IoCyclePhase::T1,
-                            source: IoWriteSource::Register(register),
-                        });
-                        return Ok(());
-                    }
-                    if opcode == 0x71 {
-                        let context = EdIoAliasContext {
-                            instruction_address: m1.address.wrapping_sub(1),
-                            second_m1_transaction_id: m1.transaction_id,
-                            refresh_after_m1: m1.refresh_after_m1,
-                            previous_flags: self.architectural_state.f,
-                            previous_q: self.architectural_state.q,
-                            previous_q_previous: self.architectural_state.q_previous,
-                            previous_wz: self.architectural_state.wz,
-                        };
-                        self.registers.pc = next_pc;
-                        self.registers.r = m1.refresh_after_m1;
-                        self.execution = Execution::IoWrite(IoWriteState {
-                            transaction_id: m1.operand_transaction_id,
-                            port_address: self.registers.bc,
-                            data: 0,
-                            phase: IoCyclePhase::T1,
-                            source: IoWriteSource::EdZero(context),
-                        });
-                        return Ok(());
-                    }
-                    if let Some(register) = ed_in_register(opcode) {
-                        self.registers.pc = next_pc;
-                        self.registers.r = m1.refresh_after_m1;
-                        self.execution = Execution::IoRead(IoReadState {
-                            transaction_id: m1.operand_transaction_id,
-                            port_address: self.registers.bc,
-                            phase: IoCyclePhase::T1,
-                            source: IoReadSource::Register(register),
-                            previous_flags: self.architectural_state.f,
-                        });
-                        return Ok(());
-                    }
-                    if opcode == 0x70 {
-                        let context = EdIoAliasContext {
-                            instruction_address: m1.address.wrapping_sub(1),
-                            second_m1_transaction_id: m1.transaction_id,
-                            refresh_after_m1: m1.refresh_after_m1,
-                            previous_flags: self.architectural_state.f,
-                            previous_q: self.architectural_state.q,
-                            previous_q_previous: self.architectural_state.q_previous,
-                            previous_wz: self.architectural_state.wz,
-                        };
-                        self.registers.pc = next_pc;
-                        self.registers.r = m1.refresh_after_m1;
-                        self.execution = Execution::IoRead(IoReadState {
-                            transaction_id: m1.operand_transaction_id,
-                            port_address: self.registers.bc,
-                            phase: IoCyclePhase::T1,
-                            source: IoReadSource::EdDiscard(context),
-                            previous_flags: context.previous_flags,
-                        });
-                        return Ok(());
-                    }
-                    if let Some((pair, direction)) = ed_absolute_pair_transfer(opcode) {
-                        let transfer = AbsolutePairTransfer {
-                            instruction_address: m1.address.wrapping_sub(1),
-                            opcode,
-                            prefix: M1Prefix::Ed,
-                            pair,
-                            direction,
-                            pair_value: read_absolute_register_pair(
-                                &self.registers,
-                                &self.architectural_state,
-                                pair,
-                            ),
-                            previous_flags: self.architectural_state.f,
-                            second_m1_transaction_id: m1.transaction_id,
-                            refresh_after_m1: m1.refresh_after_m1,
-                        };
-                        self.registers.pc = next_pc;
-                        self.registers.r = m1.refresh_after_m1;
-                        self.execution = Execution::MemoryRead(MemoryReadState {
-                            transaction_id: m1.operand_transaction_id,
-                            address: next_pc,
-                            phase: MemoryReadPhase::T1,
-                            purpose: MemoryReadPurpose::AbsolutePairAddressLow(transfer),
-                        });
-                        return Ok(());
-                    }
-                    if matches!(opcode, 0xA0 | 0xA8 | 0xB0 | 0xB8) {
-                        let instruction_address = m1.address.wrapping_sub(1);
-                        let original_hl = self.registers.hl;
-                        let original_de = self.registers.de;
-                        let original_bc = self.registers.bc;
-                        let original_a = self.registers.a;
-                        let previous_flags = self.architectural_state.f;
-                        let previous_q = self.architectural_state.q;
-                        let previous_wz = self.architectural_state.wz;
-                        let write_transaction_id = self.next_transaction_id;
-                        let next_transaction_id = write_transaction_id
-                            .checked_add(1)
-                            .ok_or(Z80Error::RequestIdExhausted)?;
-                        self.next_transaction_id = next_transaction_id;
-                        self.architectural_state.q_previous = previous_q;
-                        self.architectural_state.q = Some(0);
-                        self.registers.pc = next_pc;
-                        self.registers.r = m1.refresh_after_m1;
-                        self.execution = Execution::MemoryRead(MemoryReadState {
-                            transaction_id: m1.operand_transaction_id,
-                            address: original_hl,
-                            phase: MemoryReadPhase::T1,
-                            purpose: MemoryReadPurpose::EdBlockTransfer {
-                                instruction_address,
-                                opcode,
-                                original_hl,
-                                original_de,
-                                original_bc,
-                                original_a,
-                                previous_flags,
-                                previous_q,
-                                previous_wz,
-                                second_m1_transaction_id: m1.transaction_id,
-                                write_transaction_id,
-                                refresh_after_m1: m1.refresh_after_m1,
-                            },
-                        });
-                        return Ok(());
-                    }
-                    if ed_block_io_direction(opcode).is_some() {
-                        let instruction_address = m1.address.wrapping_sub(1);
-                        let original_hl = self.registers.hl;
-                        let original_bc = self.registers.bc;
-                        let original_a = self.registers.a;
-                        let previous_flags = self.architectural_state.f;
-                        let previous_q = self.architectural_state.q;
-                        let previous_wz = self.architectural_state.wz;
-                        let input = ed_block_io_is_input(opcode);
-                        let next_b = ((original_bc >> 8) as u8).wrapping_sub(1);
-                        let port_address = if input {
-                            original_bc
-                        } else {
-                            (u16::from(next_b) << 8) | (original_bc & 0x00FF)
-                        };
-                        let second_bus_transaction_id = self.next_transaction_id;
-                        let next_transaction_id = second_bus_transaction_id
-                            .checked_add(1)
-                            .ok_or(Z80Error::RequestIdExhausted)?;
-                        self.next_transaction_id = next_transaction_id;
-                        let context = EdBlockIoContext {
-                            instruction_address,
-                            opcode,
-                            original_hl,
-                            original_bc,
-                            original_a,
-                            previous_flags,
-                            previous_q,
-                            previous_wz,
-                            second_m1_transaction_id: m1.transaction_id,
-                            refresh_after_m1: m1.refresh_after_m1,
-                            port_address,
-                        };
-                        self.architectural_state.q_previous = previous_q;
-                        self.architectural_state.q = Some(0);
-                        self.registers.pc = next_pc;
-                        self.registers.r = m1.refresh_after_m1;
-                        self.execution =
-                            Execution::EdBlockIoInitialInternal(EdBlockIoInitialInternalState {
-                                transaction_id: m1.transaction_id,
-                                context,
-                            });
-                        return Ok(());
-                    }
-                    if matches!(opcode, 0xA1 | 0xA9 | 0xB1 | 0xB9) {
-                        let instruction_address = m1.address.wrapping_sub(1);
-                        let original_hl = self.registers.hl;
-                        let original_bc = self.registers.bc;
-                        let original_a = self.registers.a;
-                        let previous_flags = self.architectural_state.f;
-                        let previous_q = self.architectural_state.q;
-                        let previous_wz = self.architectural_state.wz;
-                        self.architectural_state.q_previous = previous_q;
-                        self.architectural_state.q = Some(0);
-                        self.registers.pc = next_pc;
-                        self.registers.r = m1.refresh_after_m1;
-                        self.execution = Execution::MemoryRead(MemoryReadState {
-                            transaction_id: m1.operand_transaction_id,
-                            address: original_hl,
-                            phase: MemoryReadPhase::T1,
-                            purpose: MemoryReadPurpose::EdBlockCompare {
-                                instruction_address,
-                                opcode,
-                                original_hl,
-                                original_bc,
-                                original_a,
-                                previous_flags,
-                                previous_q,
-                                previous_wz,
-                                second_m1_transaction_id: m1.transaction_id,
-                                refresh_after_m1: m1.refresh_after_m1,
-                            },
-                        });
-                        return Ok(());
-                    }
-                    if matches!(opcode, 0x67 | 0x6F) {
-                        self.registers.pc = next_pc;
-                        self.registers.r = m1.refresh_after_m1;
-                        let previous_q = self.architectural_state.q;
-                        self.architectural_state.q_previous = previous_q;
-                        self.architectural_state.q = Some(0);
-                        self.execution = Execution::MemoryRead(MemoryReadState {
-                            transaction_id: m1.operand_transaction_id,
-                            address: self.registers.hl,
-                            phase: MemoryReadPhase::T1,
-                            purpose: MemoryReadPurpose::EdNibbleRotate {
-                                instruction_address: m1.address.wrapping_sub(1),
-                                opcode,
-                                original_hl: self.registers.hl,
-                                original_a: self.registers.a,
-                                previous_flags: self.architectural_state.f,
-                                previous_q,
-                                previous_wz: self.architectural_state.wz,
-                                second_m1_transaction_id: m1.transaction_id,
-                                refresh_after_m1: m1.refresh_after_m1,
-                            },
-                        });
-                        return Ok(());
-                    }
-                    if let Some(target) = ed_load_special_register_target(opcode) {
-                        self.registers.pc = next_pc;
-                        self.registers.r = m1.refresh_after_m1;
-                        let original_target_value = match target {
-                            EdLoadSpecialRegisterTarget::I
-                            | EdLoadSpecialRegisterTarget::AccumulatorFromI => self.registers.i,
-                            EdLoadSpecialRegisterTarget::R
-                            | EdLoadSpecialRegisterTarget::AccumulatorFromR => self.registers.r,
-                        };
-                        self.execution =
-                            Execution::EdLoadSpecialRegister(EdLoadSpecialRegisterState {
-                                transaction_id: m1.operand_transaction_id,
-                                instruction_address: m1.address.wrapping_sub(1),
-                                opcode,
-                                target,
-                                source_a: self.registers.a,
-                                original_target_value,
-                                previous_flags: self.architectural_state.f,
-                                refresh_after_m1: m1.refresh_after_m1,
-                                phase: InternalTStatePhase::T5,
-                            });
-                        return Ok(());
-                    }
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::Fault {
-                        opcode,
-                        address: m1.address,
-                    };
-                    return Err(Z80Error::UnsupportedOpcode {
-                        opcode,
-                        address: m1.address,
-                    });
-                }
-
-                if opcode == 0xE3 {
-                    let original_sp = self.registers.sp;
-                    let original_hl = self.registers.hl;
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::MemoryRead(MemoryReadState {
-                        transaction_id: m1.operand_transaction_id,
-                        address: original_sp,
-                        phase: MemoryReadPhase::T1,
-                        purpose: MemoryReadPurpose::ExSpHlLow {
-                            instruction_address: m1.address,
-                            original_sp,
-                            prefix: None,
-                            pair: Z80StackRegisterPair::HL,
-                            original_hl,
-                            previous_flags: self.architectural_state.f,
-                            m1_transaction_id: m1.transaction_id,
-                            refresh_after_m1: m1.refresh_after_m1,
-                        },
-                    });
                     return Ok(());
                 }
 
-                if opcode & 0xC7 == 0xC7 {
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::RstPreWrite(RstPreWriteState {
-                        transaction_id: m1.transaction_id,
-                        instruction_address: m1.address,
-                        opcode,
-                        return_pc: next_pc,
-                        target_pc: u16::from(opcode & 0x38),
-                        is_nmi: false,
-                        original_sp: self.registers.sp,
-                        previous_flags: self.architectural_state.f,
-                        refresh_after_m1: m1.refresh_after_m1,
-                    });
-                    return Ok(());
-                }
-
-                if let Some(pair) = push_stack_pair_opcode(opcode) {
-                    let pair_value =
-                        read_stack_pair(&self.registers, &self.architectural_state, pair);
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::PushPreWrite(PushPreWriteState {
-                        transaction_id: m1.transaction_id,
-                        instruction_address: m1.address,
-                        opcode,
-                        prefix: None,
-                        pair,
-                        original_sp: self.registers.sp,
-                        pair_value,
-                        previous_flags: self.architectural_state.f,
-                        refresh_after_m1: m1.refresh_after_m1,
-                    });
-                    return Ok(());
-                }
-
-                if let Some(pair) = pop_stack_pair_opcode(opcode) {
-                    let original_sp = self.registers.sp;
-                    let original_pair_value =
-                        read_stack_pair(&self.registers, &self.architectural_state, pair);
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::MemoryRead(MemoryReadState {
-                        transaction_id: m1.operand_transaction_id,
-                        address: original_sp,
-                        phase: MemoryReadPhase::T1,
-                        purpose: MemoryReadPurpose::PopLow {
-                            instruction_address: m1.address,
-                            original_sp,
-                            prefix: None,
-                            pair,
-                            original_pair_value,
-                            previous_flags: self.architectural_state.f,
-                            m1_transaction_id: m1.transaction_id,
-                            refresh_after_m1: m1.refresh_after_m1,
-                        },
-                    });
-                    return Ok(());
-                }
-
-                if opcode == 0xF3 || opcode == 0xFB {
-                    // DI/EI are single-M1 instructions. ZiLOG documents both
-                    // IFF flip-flops as affected; EI additionally inhibits
-                    // maskable interrupt acceptance through the next instruction.
-                    let enabled = opcode == 0xFB;
-                    self.architectural_state.iff1 = enabled;
-                    self.architectural_state.iff2 = enabled;
-                    self.architectural_state.ei_delay = enabled;
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::InstructionBoundary { opcode };
-                    return Ok(());
-                }
-
-                if opcode == 0xCD || opcode & 0xC7 == 0xC4 {
-                    let condition_taken = opcode == 0xCD
-                        || jump_condition(opcode, self.architectural_state.f).unwrap_or(false);
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::MemoryRead(MemoryReadState {
-                        transaction_id: m1.operand_transaction_id,
-                        address: next_pc,
-                        phase: MemoryReadPhase::T1,
-                        purpose: MemoryReadPurpose::CallAddressLow {
-                            opcode,
-                            condition_taken,
-                            instruction_address: m1.address,
-                            original_sp: self.registers.sp,
-                            previous_flags: self.architectural_state.f,
-                            m1_transaction_id: m1.transaction_id,
-                            refresh_after_m1: m1.refresh_after_m1,
-                        },
-                    });
-                    return Ok(());
-                }
-
-                if opcode & 0xC7 == 0xC0
-                    && jump_condition(opcode, self.architectural_state.f) == Some(false)
-                {
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::RetCcNotTaken(RetCcNotTakenState {
-                        transaction_id: m1.transaction_id,
-                        instruction_address: m1.address,
-                        opcode,
-                        original_sp: self.registers.sp,
-                        previous_flags: self.architectural_state.f,
-                        refresh_after_m1: m1.refresh_after_m1,
-                    });
-                    return Ok(());
-                }
-
-                if opcode & 0xC7 == 0xC0
-                    && jump_condition(opcode, self.architectural_state.f) == Some(true)
-                {
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::RetCcTakenPreRead(RetCcTakenPreReadState {
-                        transaction_id: m1.transaction_id,
-                        instruction_address: m1.address,
-                        opcode,
-                        original_sp: self.registers.sp,
-                        previous_flags: self.architectural_state.f,
-                        refresh_after_m1: m1.refresh_after_m1,
-                    });
-                    return Ok(());
-                }
-
-                if opcode == 0xC9 || opcode & 0xC7 == 0xC0 {
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::MemoryRead(MemoryReadState {
-                        transaction_id: m1.operand_transaction_id,
-                        address: self.registers.sp,
-                        phase: MemoryReadPhase::T1,
-                        purpose: MemoryReadPurpose::ReturnLow {
-                            opcode,
-                            prefix: M1Prefix::Base,
-                            instruction_address: m1.address,
-                            original_sp: self.registers.sp,
-                            previous_flags: self.architectural_state.f,
-                            m1_transaction_id: m1.transaction_id,
-                            refresh_after_m1: m1.refresh_after_m1,
-                        },
-                    });
-                    return Ok(());
-                }
-
-                if opcode == 0x10 {
-                    let original_b = self.registers.read_register8(Z80Register8::B);
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::DjnzPreRead(DjnzPreReadState {
-                        transaction_id: m1.transaction_id,
-                        instruction_address: m1.address,
-                        original_b,
-                        decremented_b: original_b.wrapping_sub(1),
-                        previous_flags: self.architectural_state.f,
-                        refresh_after_m1: m1.refresh_after_m1,
-                    });
-                    return Ok(());
-                }
-
-                if opcode == 0x18
-                    || relative_jump_condition(opcode, self.architectural_state.f).is_some()
-                {
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::MemoryRead(MemoryReadState {
-                        transaction_id: m1.operand_transaction_id,
-                        address: next_pc,
-                        phase: MemoryReadPhase::T1,
-                        purpose: MemoryReadPurpose::RelativeJumpDisplacement {
-                            instruction_address: m1.address,
-                            opcode,
-                            previous_flags: self.architectural_state.f,
-                            m1_transaction_id: m1.transaction_id,
-                            refresh_after_m1: m1.refresh_after_m1,
-                        },
-                    });
-                    return Ok(());
-                }
-
-                if opcode == 0xE9 {
-                    self.registers.pc = self.registers.hl;
-                    self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::InstructionBoundary { opcode };
-                    return Ok(());
-                }
-
-                if opcode == 0x08 {
-                    core::mem::swap(
-                        &mut self.registers.a,
-                        &mut self.architectural_state.alternate.a,
+                if let Some((operation, _)) = indexed_half_alu_operation(opcode) {
+                    let operand = read_indexed_half_register(
+                        opcode & 0x07,
+                        m1.prefix,
+                        &self.registers,
+                        &self.architectural_state,
                     );
-                    core::mem::swap(
-                        &mut self.architectural_state.f,
-                        &mut self.architectural_state.alternate.f,
-                    );
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::InstructionBoundary { opcode };
-                    return Ok(());
-                }
-
-                if opcode == 0xD9 {
-                    core::mem::swap(
-                        &mut self.registers.bc,
-                        &mut self.architectural_state.alternate.bc,
-                    );
-                    core::mem::swap(
-                        &mut self.registers.de,
-                        &mut self.architectural_state.alternate.de,
-                    );
-                    core::mem::swap(
-                        &mut self.registers.hl,
-                        &mut self.architectural_state.alternate.hl,
-                    );
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::InstructionBoundary { opcode };
-                    return Ok(());
-                }
-
-                if opcode == 0xF9 {
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::LdSpHl(LdSpHlState {
-                        transaction_id: m1.transaction_id,
-                        instruction_address: m1.address,
-                        opcode,
-                        prefix: M1Prefix::Base,
-                        original_hl: self.registers.hl,
-                        previous_flags: self.architectural_state.f,
-                        refresh_after_m1: m1.refresh_after_m1,
-                        phase: InternalTStatePhase::T5,
-                    });
-                    return Ok(());
-                }
-
-                if opcode == 0x07 || opcode == 0x0F || opcode == 0x17 || opcode == 0x1F {
-                    // RLCA/RRCA/RLA/RRA (4T): C = bit que sai; H=N=0; S/Z/PV inalterados;
-                    // F3/F5 são UNKNOWN neste contrato e permanecem preservados.
-                    let carry_in = self.architectural_state.f & 0x01;
-                    let a = self.registers.a;
-                    let (new_a, new_carry) = match opcode {
-                        0x07 => (a.rotate_left(1), a >> 7),
-                        0x0F => (a.rotate_right(1), a & 0x01),
-                        0x17 => (((a << 1) | carry_in), a >> 7),
-                        _ => (((a >> 1) | (carry_in << 7)), a & 0x01),
-                    };
-                    self.registers.a = new_a;
-                    self.architectural_state.f = (self.architectural_state.f & 0xEC) | new_carry;
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::InstructionBoundary { opcode };
-                    return Ok(());
-                }
-
-                if opcode == 0xEB {
-                    core::mem::swap(&mut self.registers.de, &mut self.registers.hl);
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::InstructionBoundary { opcode };
-                    return Ok(());
-                }
-
-                if opcode == 0x27 {
-                    let (accumulator, flags) =
-                        decimal_adjust(self.registers.a, self.architectural_state.f);
-                    self.registers.a = accumulator;
-                    self.architectural_state.f = flags;
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::InstructionBoundary { opcode };
-                    return Ok(());
-                }
-
-                if opcode == 0x2F {
-                    self.registers.a = !self.registers.a;
-                    self.architectural_state.f = (self.architectural_state.f & 0xED) | 0x12;
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::InstructionBoundary { opcode };
-                    return Ok(());
-                }
-
-                if opcode == 0x37 {
-                    self.architectural_state.f = (self.architectural_state.f & 0xEC) | 0x01;
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::InstructionBoundary { opcode };
-                    return Ok(());
-                }
-
-                if opcode == 0x3F {
-                    let previous_carry = self.architectural_state.f & 0x01;
-                    self.architectural_state.f = (self.architectural_state.f & 0xEC)
-                        | ((previous_carry ^ 0x01) | (previous_carry << 4));
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::InstructionBoundary { opcode };
-                    return Ok(());
-                }
-
-                if let Some((operation, source)) = alu8_register_operation(opcode) {
-                    let operand = self.registers.read_register8(source);
                     let result = apply_accumulator(
                         operation,
                         self.registers.a,
@@ -5327,374 +4232,1503 @@ impl Z80 {
                     self.architectural_state.f = result.flags;
                     self.registers.pc = next_pc;
                     self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::InstructionBoundary { opcode };
-                    return Ok(());
-                }
-
-                if alu8_indirect_hl_operation(opcode).is_some() {
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::MemoryRead(MemoryReadState {
-                        transaction_id: m1.operand_transaction_id,
-                        address: self.registers.hl,
-                        phase: MemoryReadPhase::T1,
-                        purpose: MemoryReadPurpose::Alu8IndirectHl { opcode },
-                    });
-                    return Ok(());
-                }
-
-                if opcode == 0x34 || opcode == 0x35 {
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::MemoryRead(MemoryReadState {
-                        transaction_id: m1.operand_transaction_id,
-                        address: self.registers.hl,
-                        phase: MemoryReadPhase::T1,
-                        purpose: MemoryReadPurpose::IncDecIndirectHl {
-                            is_increment: opcode == 0x34,
-                        },
-                    });
-                    return Ok(());
-                }
-
-                if let Some((register_pair, is_increment)) = inc_dec_register_pair_operation(opcode)
-                {
-                    let original_value = self.registers.read_register_pair(register_pair);
-                    let result = if is_increment {
-                        original_value.wrapping_add(1)
-                    } else {
-                        original_value.wrapping_sub(1)
+                    self.execution = Execution::PrefixedInstructionBoundary {
+                        prefix: m1.prefix,
+                        opcode,
                     };
-                    let previous_flags = self.architectural_state.f;
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::InternalTState(InternalTStateState {
-                        transaction_id: m1.transaction_id,
-                        instruction_address: m1.address,
-                        opcode,
-                        register_pair,
-                        index_target: None,
-                        source_is_index: false,
-                        original_value,
-                        source_value: None,
-                        result,
-                        previous_flags,
-                        result_flags: previous_flags,
-                        refresh_after_m1: m1.refresh_after_m1,
-                        phase: InternalTStatePhase::T5,
-                    });
                     return Ok(());
                 }
 
-                if let Some(register_pair) = add_hl_register_pair_operation(opcode) {
-                    let original_value = self.registers.hl;
-                    let source_value = self.registers.read_register_pair(register_pair);
-                    let result = original_value.wrapping_add(source_value);
-                    let previous_flags = self.architectural_state.f;
-                    let result_flags = add_hl_flags(previous_flags, original_value, source_value);
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::InternalTState(InternalTStateState {
-                        transaction_id: m1.transaction_id,
-                        instruction_address: m1.address,
-                        opcode,
-                        register_pair,
-                        index_target: None,
-                        source_is_index: false,
-                        original_value,
-                        source_value: Some(source_value),
-                        result,
-                        previous_flags,
-                        result_flags,
-                        refresh_after_m1: m1.refresh_after_m1,
-                        phase: InternalTStatePhase::T5,
-                    });
-                    return Ok(());
-                }
-
-                if let Some((register, is_increment)) = inc_dec_register_operation(opcode) {
-                    let value = self.registers.read_register8(register);
+                if matches!(opcode, 0x24 | 0x25 | 0x2C | 0x2D) {
+                    let field = if opcode & 0x08 == 0 { 4 } else { 5 };
+                    let is_increment = matches!(opcode, 0x24 | 0x2C);
+                    let value = read_indexed_half_register(
+                        field,
+                        m1.prefix,
+                        &self.registers,
+                        &self.architectural_state,
+                    );
                     let (result, flags) = if is_increment {
                         increment(value, self.architectural_state.f)
                     } else {
                         decrement(value, self.architectural_state.f)
                     };
-                    self.registers.write_register8(register, result);
+                    write_indexed_half_register(
+                        field,
+                        result,
+                        m1.prefix,
+                        &mut self.registers,
+                        &mut self.architectural_state,
+                    );
                     self.architectural_state.f = flags;
                     self.registers.pc = next_pc;
                     self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::InstructionBoundary { opcode };
+                    self.execution = Execution::PrefixedInstructionBoundary {
+                        prefix: m1.prefix,
+                        opcode,
+                    };
                     return Ok(());
                 }
 
-                if alu8_immediate_operation(opcode).is_some() {
+                if matches!(opcode, 0x26 | 0x2E) {
                     self.registers.pc = next_pc;
                     self.registers.r = m1.refresh_after_m1;
                     self.execution = Execution::MemoryRead(MemoryReadState {
                         transaction_id: m1.operand_transaction_id,
                         address: next_pc,
                         phase: MemoryReadPhase::T1,
-                        purpose: MemoryReadPurpose::Alu8Immediate { opcode },
+                        purpose: MemoryReadPurpose::LoadIndexHalfImmediate {
+                            prefix: m1.prefix,
+                            field: if opcode == 0x26 { 4 } else { 5 },
+                        },
                     });
                     return Ok(());
                 }
 
-                if opcode == 0xDB || opcode == 0xD3 {
-                    let direction = if opcode == 0xDB {
-                        IoPortDirection::InputAccumulator
+                if is_indexed_memory_e4a_opcode(opcode)
+                    || is_indexed_memory_alu_e4b_opcode(opcode)
+                    || is_indexed_memory_inc_dec_e4c_opcode(opcode)
+                {
+                    let context = IndexedMemoryContext {
+                        opcode,
+                        prefix: m1.prefix,
+                        pc_after_opcode: next_pc,
+                        index_base: index_value,
+                        effective_address: 0,
+                        previous_flags: self.architectural_state.f,
+                        refresh_after_m1: m1.refresh_after_m1,
+                        m1_transaction_id: m1.transaction_id,
+                        displacement_transaction_id: m1.operand_transaction_id,
+                    };
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::MemoryRead(MemoryReadState {
+                        transaction_id: m1.operand_transaction_id,
+                        address: next_pc,
+                        phase: MemoryReadPhase::T1,
+                        purpose: MemoryReadPurpose::IndexedDisplacement(context),
+                    });
+                    return Ok(());
+                }
+                if opcode == 0x21 {
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::MemoryRead(MemoryReadState {
+                        transaction_id: m1.operand_transaction_id,
+                        address: next_pc,
+                        phase: MemoryReadPhase::T1,
+                        purpose: MemoryReadPurpose::LoadIndexPairImmediateLow {
+                            prefix: m1.prefix,
+                            instruction_address,
+                            original_value: index_value,
+                            previous_flags: self.architectural_state.f,
+                            m1_transaction_id: m1.transaction_id,
+                            refresh_after_m1: m1.refresh_after_m1,
+                        },
+                    });
+                    return Ok(());
+                }
+
+                if let Some((pair, direction)) = index_absolute_pair_transfer(m1.prefix, opcode) {
+                    let transfer = AbsolutePairTransfer {
+                        instruction_address,
+                        opcode,
+                        prefix: m1.prefix,
+                        pair,
+                        direction,
+                        pair_value: index_value,
+                        previous_flags: self.architectural_state.f,
+                        second_m1_transaction_id: m1.transaction_id,
+                        refresh_after_m1: m1.refresh_after_m1,
+                    };
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::MemoryRead(MemoryReadState {
+                        transaction_id: m1.operand_transaction_id,
+                        address: next_pc,
+                        phase: MemoryReadPhase::T1,
+                        purpose: MemoryReadPurpose::AbsolutePairAddressLow(transfer),
+                    });
+                    return Ok(());
+                }
+
+                if opcode == 0xE5 {
+                    let pair = match m1.prefix {
+                        M1Prefix::IndexIx => Z80StackRegisterPair::IX,
+                        M1Prefix::IndexIy => Z80StackRegisterPair::IY,
+                        M1Prefix::Base | M1Prefix::Ed | M1Prefix::Cb => {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                    };
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::PushPreWrite(PushPreWriteState {
+                        transaction_id: m1.transaction_id,
+                        instruction_address,
+                        opcode,
+                        prefix: Some(m1.prefix),
+                        pair,
+                        original_sp: self.registers.sp,
+                        pair_value: index_value,
+                        previous_flags: self.architectural_state.f,
+                        refresh_after_m1: m1.refresh_after_m1,
+                    });
+                    return Ok(());
+                }
+
+                if opcode == 0xE1 {
+                    let pair = match m1.prefix {
+                        M1Prefix::IndexIx => Z80StackRegisterPair::IX,
+                        M1Prefix::IndexIy => Z80StackRegisterPair::IY,
+                        M1Prefix::Base | M1Prefix::Ed | M1Prefix::Cb => {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                    };
+                    let original_sp = self.registers.sp;
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::MemoryRead(MemoryReadState {
+                        transaction_id: m1.operand_transaction_id,
+                        address: original_sp,
+                        phase: MemoryReadPhase::T1,
+                        purpose: MemoryReadPurpose::PopLow {
+                            instruction_address,
+                            original_sp,
+                            prefix: Some(m1.prefix),
+                            pair,
+                            original_pair_value: index_value,
+                            previous_flags: self.architectural_state.f,
+                            m1_transaction_id: m1.transaction_id,
+                            refresh_after_m1: m1.refresh_after_m1,
+                        },
+                    });
+                    return Ok(());
+                }
+
+                if opcode == 0xE3 {
+                    let pair = match m1.prefix {
+                        M1Prefix::IndexIx => Z80StackRegisterPair::IX,
+                        M1Prefix::IndexIy => Z80StackRegisterPair::IY,
+                        M1Prefix::Base | M1Prefix::Ed | M1Prefix::Cb => {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                    };
+                    let original_sp = self.registers.sp;
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::MemoryRead(MemoryReadState {
+                        transaction_id: m1.operand_transaction_id,
+                        address: original_sp,
+                        phase: MemoryReadPhase::T1,
+                        purpose: MemoryReadPurpose::ExSpHlLow {
+                            instruction_address,
+                            original_sp,
+                            prefix: Some(m1.prefix),
+                            pair,
+                            original_hl: index_value,
+                            previous_flags: self.architectural_state.f,
+                            m1_transaction_id: m1.transaction_id,
+                            refresh_after_m1: m1.refresh_after_m1,
+                        },
+                    });
+                    return Ok(());
+                }
+
+                if matches!(opcode, 0x23 | 0x2B) {
+                    let is_increment = opcode == 0x23;
+                    let result = if is_increment {
+                        index_value.wrapping_add(1)
                     } else {
-                        IoPortDirection::OutputAccumulator
+                        index_value.wrapping_sub(1)
                     };
-                    let output_data = (opcode == 0xD3).then_some(self.registers.a);
-                    let high_address = self.registers.a;
+                    let previous_flags = self.architectural_state.f;
                     self.registers.pc = next_pc;
                     self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::MemoryRead(MemoryReadState {
-                        transaction_id: m1.operand_transaction_id,
-                        address: next_pc,
-                        phase: MemoryReadPhase::T1,
-                        purpose: MemoryReadPurpose::IoPortImmediate {
-                            direction,
-                            high_address,
-                            output_data,
-                        },
+                    self.execution = Execution::InternalTState(InternalTStateState {
+                        transaction_id: m1.transaction_id,
+                        instruction_address,
+                        opcode,
+                        register_pair: Z80RegisterPair::HL,
+                        index_target: Some(m1.prefix),
+                        source_is_index: false,
+                        original_value: index_value,
+                        source_value: None,
+                        result,
+                        previous_flags,
+                        result_flags: previous_flags,
+                        refresh_after_m1: m1.refresh_after_m1,
+                        phase: InternalTStatePhase::T9,
                     });
                     return Ok(());
                 }
-                let immediate_register = match opcode {
-                    0x06 => Some(Z80Register8::B),
-                    0x0E => Some(Z80Register8::C),
-                    0x16 => Some(Z80Register8::D),
-                    0x1E => Some(Z80Register8::E),
-                    0x26 => Some(Z80Register8::H),
-                    0x2E => Some(Z80Register8::L),
-                    0x3E => Some(Z80Register8::A),
-                    _ => None,
-                };
-                if let Some(register) = immediate_register {
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::MemoryRead(MemoryReadState {
-                        transaction_id: m1.operand_transaction_id,
-                        address: next_pc,
-                        phase: MemoryReadPhase::T1,
-                        purpose: MemoryReadPurpose::LoadRegisterImmediate(register),
-                    });
-                    return Ok(());
-                }
-                let immediate_pair = match opcode {
-                    0x01 => Some(Z80RegisterPair::BC),
-                    0x11 => Some(Z80RegisterPair::DE),
-                    0x21 => Some(Z80RegisterPair::HL),
-                    0x31 => Some(Z80RegisterPair::SP),
-                    _ => None,
-                };
-                if let Some(register) = immediate_pair {
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::MemoryRead(MemoryReadState {
-                        transaction_id: m1.operand_transaction_id,
-                        address: next_pc,
-                        phase: MemoryReadPhase::T1,
-                        purpose: MemoryReadPurpose::LoadRegisterPairImmediateLow(register),
-                    });
-                    return Ok(());
-                }
-                let jump_taken = if opcode == 0xC3 {
-                    Some(true)
-                } else {
-                    jump_condition(opcode, self.architectural_state.f)
-                };
-                if let Some(condition_taken) = jump_taken {
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::MemoryRead(MemoryReadState {
-                        transaction_id: m1.operand_transaction_id,
-                        address: next_pc,
-                        phase: MemoryReadPhase::T1,
-                        purpose: MemoryReadPurpose::JumpImmediateLow {
-                            instruction_address: m1.address,
-                            opcode,
-                            condition_taken,
-                        },
-                    });
-                    return Ok(());
-                }
-                if opcode == 0x3A {
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::MemoryRead(MemoryReadState {
-                        transaction_id: m1.operand_transaction_id,
-                        address: next_pc,
-                        phase: MemoryReadPhase::T1,
-                        purpose: MemoryReadPurpose::LoadAAbsoluteAddressLow,
-                    });
-                    return Ok(());
-                }
-                if opcode == 0x2A {
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::MemoryRead(MemoryReadState {
-                        transaction_id: m1.operand_transaction_id,
-                        address: next_pc,
-                        phase: MemoryReadPhase::T1,
-                        purpose: MemoryReadPurpose::LoadHlAbsoluteAddressLow,
-                    });
-                    return Ok(());
-                }
-                if opcode == 0x22 {
-                    let data = self.registers.hl;
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::MemoryRead(MemoryReadState {
-                        transaction_id: m1.operand_transaction_id,
-                        address: next_pc,
-                        phase: MemoryReadPhase::T1,
-                        purpose: MemoryReadPurpose::StoreHlAbsoluteAddressLow { data },
-                    });
-                    return Ok(());
-                }
-                if opcode == 0x32 {
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::MemoryRead(MemoryReadState {
-                        transaction_id: m1.operand_transaction_id,
-                        address: next_pc,
-                        phase: MemoryReadPhase::T1,
-                        purpose: MemoryReadPurpose::StoreAAbsoluteAddressLow,
-                    });
-                    return Ok(());
-                }
-                if opcode == 0x36 {
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::MemoryRead(MemoryReadState {
-                        transaction_id: m1.operand_transaction_id,
-                        address: next_pc,
-                        phase: MemoryReadPhase::T1,
-                        purpose: MemoryReadPurpose::StoreImmediateIndirectHl,
-                    });
-                    return Ok(());
-                }
-                if opcode == 0x0A {
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::MemoryRead(MemoryReadState {
-                        transaction_id: m1.operand_transaction_id,
-                        address: self.registers.bc,
-                        phase: MemoryReadPhase::T1,
-                        purpose: MemoryReadPurpose::LoadAIndirectBc,
-                    });
-                    return Ok(());
-                }
-                if opcode == 0x1A {
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::MemoryRead(MemoryReadState {
-                        transaction_id: m1.operand_transaction_id,
-                        address: self.registers.de,
-                        phase: MemoryReadPhase::T1,
-                        purpose: MemoryReadPurpose::LoadAIndirectDe,
-                    });
-                    return Ok(());
-                }
-                let load_indirect_hl_register = match opcode {
-                    0x46 => Some(Z80Register8::B),
-                    0x4E => Some(Z80Register8::C),
-                    0x56 => Some(Z80Register8::D),
-                    0x5E => Some(Z80Register8::E),
-                    0x66 => Some(Z80Register8::H),
-                    0x6E => Some(Z80Register8::L),
-                    _ => None,
-                };
-                if let Some(register) = load_indirect_hl_register {
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::MemoryRead(MemoryReadState {
-                        transaction_id: m1.operand_transaction_id,
-                        address: self.registers.hl,
-                        phase: MemoryReadPhase::T1,
-                        purpose: MemoryReadPurpose::LoadRegisterIndirectHl(register),
-                    });
-                    return Ok(());
-                }
-                if opcode == 0x7E {
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::MemoryRead(MemoryReadState {
-                        transaction_id: m1.operand_transaction_id,
-                        address: self.registers.hl,
-                        phase: MemoryReadPhase::T1,
-                        purpose: MemoryReadPurpose::LoadAIndirectHl,
-                    });
-                    return Ok(());
-                }
-                let store_indirect_hl_register = match opcode {
-                    0x70 => Some(Z80Register8::B),
-                    0x71 => Some(Z80Register8::C),
-                    0x72 => Some(Z80Register8::D),
-                    0x73 => Some(Z80Register8::E),
-                    0x74 => Some(Z80Register8::H),
-                    0x75 => Some(Z80Register8::L),
-                    _ => None,
-                };
-                if let Some(register) = store_indirect_hl_register {
-                    let data = self.registers.read_register8(register);
-                    self.registers.pc = next_pc;
-                    self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::MemoryWrite(MemoryWriteState {
-                        transaction_id: m1.operand_transaction_id,
-                        address: self.registers.hl,
-                        data,
-                        phase: MemoryWritePhase::T1,
-                        purpose: MemoryWritePurpose::StoreRegisterIndirectHl(register),
-                    });
-                    return Ok(());
-                }
-                if matches!(opcode, 0x02 | 0x12 | 0x77) {
-                    let (address, purpose) = match opcode {
-                        0x02 => (self.registers.bc, MemoryWritePurpose::StoreAIndirectBc),
-                        0x12 => (self.registers.de, MemoryWritePurpose::StoreAIndirectDe),
-                        _ => (self.registers.hl, MemoryWritePurpose::StoreAIndirectHl),
+
+                if let Some(source_pair) = index_add_register_pair_operation(opcode) {
+                    let source_is_index = opcode == 0x29;
+                    let source_value = if source_is_index {
+                        index_value
+                    } else {
+                        self.registers.read_register_pair(source_pair)
                     };
+                    let previous_flags = self.architectural_state.f;
                     self.registers.pc = next_pc;
                     self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::MemoryWrite(MemoryWriteState {
-                        transaction_id: m1.operand_transaction_id,
-                        address,
-                        data: self.registers.a,
-                        phase: MemoryWritePhase::T1,
-                        purpose,
+                    self.execution = Execution::InternalTState(InternalTStateState {
+                        transaction_id: m1.transaction_id,
+                        instruction_address,
+                        opcode,
+                        register_pair: source_pair,
+                        index_target: Some(m1.prefix),
+                        source_is_index,
+                        original_value: index_value,
+                        source_value: Some(source_value),
+                        result: index_value.wrapping_add(source_value),
+                        previous_flags,
+                        result_flags: add_hl_flags(previous_flags, index_value, source_value),
+                        refresh_after_m1: m1.refresh_after_m1,
+                        phase: InternalTStatePhase::T9,
                     });
                     return Ok(());
                 }
-                if let Some((destination, source)) = register_transfer_fields(opcode) {
-                    // Capture the source first: H/L share storage in the HL pair.
-                    let value = self.registers.read_register8(source);
-                    self.registers.write_register8(destination, value);
+
+                if opcode == 0xF9 {
                     self.registers.pc = next_pc;
                     self.registers.r = m1.refresh_after_m1;
-                    self.execution = Execution::InstructionBoundary { opcode };
+                    self.execution = Execution::LdSpHl(LdSpHlState {
+                        transaction_id: m1.transaction_id,
+                        instruction_address,
+                        opcode,
+                        prefix: m1.prefix,
+                        original_hl: index_value,
+                        previous_flags: self.architectural_state.f,
+                        refresh_after_m1: m1.refresh_after_m1,
+                        phase: InternalTStatePhase::T9,
+                    });
                     return Ok(());
                 }
+
                 self.registers.pc = next_pc;
                 self.registers.r = m1.refresh_after_m1;
-                self.execution = if opcode == 0x00 {
-                    Execution::InstructionBoundary { opcode }
-                } else {
-                    Execution::Fault {
-                        opcode,
-                        address: m1.address,
-                    }
+                self.execution = Execution::Fault {
+                    opcode,
+                    address: m1.address,
                 };
-                if opcode != 0x00 {
-                    return Err(Z80Error::UnsupportedOpcode {
-                        opcode,
-                        address: m1.address,
-                    });
-                }
-                return Ok(());
+                return Err(Z80Error::UnsupportedOpcode {
+                    opcode,
+                    address: m1.address,
+                });
+            }
+            // Prefix is ignored for this encoding: run the existing BASE
+            // decoder against the already-fetched terminal opcode.
+            m1.prefix = M1Prefix::Base;
+        }
 
+        if m1.prefix == M1Prefix::Base && opcode == 0xCB {
+            let next_m1_transaction_id = m1.operand_transaction_id;
+            let operand_transaction_id = self.next_transaction_id;
+            let next_transaction_id = operand_transaction_id
+                .checked_add(1)
+                .ok_or(Z80Error::RequestIdExhausted)?;
+            self.next_transaction_id = next_transaction_id;
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            let refresh_after_m1 =
+                (self.registers.r & 0x80) | (self.registers.r.wrapping_add(1) & 0x7F);
+            let refresh_address = u16::from_be_bytes([self.registers.i, refresh_after_m1]);
+            self.execution = Execution::M1(M1State {
+                transaction_id: next_m1_transaction_id,
+                operand_transaction_id,
+                address: next_pc,
+                refresh_address,
+                refresh_after_m1,
+                phase: M1Phase::T1,
+                opcode: None,
+                prefix: M1Prefix::Cb,
+                purpose: M1Purpose::OpcodeFetch,
+            });
+            return Ok(());
+        }
+
+        if m1.prefix == M1Prefix::Base && opcode == 0xED {
+            let next_m1_transaction_id = m1.operand_transaction_id;
+            let operand_transaction_id = self.next_transaction_id;
+            let next_transaction_id = operand_transaction_id
+                .checked_add(1)
+                .ok_or(Z80Error::RequestIdExhausted)?;
+            self.next_transaction_id = next_transaction_id;
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            let refresh_after_m1 =
+                (self.registers.r & 0x80) | (self.registers.r.wrapping_add(1) & 0x7F);
+            let refresh_address = u16::from_be_bytes([self.registers.i, refresh_after_m1]);
+            self.execution = Execution::M1(M1State {
+                transaction_id: next_m1_transaction_id,
+                operand_transaction_id,
+                address: next_pc,
+                refresh_address,
+                refresh_after_m1,
+                phase: M1Phase::T1,
+                opcode: None,
+                prefix: M1Prefix::Ed,
+                purpose: M1Purpose::OpcodeFetch,
+            });
+            return Ok(());
+        }
+
+        if m1.prefix == M1Prefix::Cb {
+            // BIT b,(HL) is the CB read-only memory form: M1+M1+4T read.
+            if opcode & 0xC7 == 0x46 {
+                let read_transaction_id = m1.operand_transaction_id;
+                if read_transaction_id.checked_add(1) != Some(self.next_transaction_id) {
+                    return Err(Z80Error::InvalidSnapshot);
+                }
+                let instruction_address = m1.address.wrapping_sub(1);
+                let original_hl = self.registers.hl;
+                self.registers.pc = next_pc;
+                self.registers.r = m1.refresh_after_m1;
+                self.execution = Execution::MemoryRead(MemoryReadState {
+                    transaction_id: read_transaction_id,
+                    address: original_hl,
+                    phase: MemoryReadPhase::T1,
+                    purpose: MemoryReadPurpose::CbBit {
+                        instruction_address,
+                        subopcode: opcode,
+                        original_hl,
+                        previous_flags: self.architectural_state.f,
+                        second_m1_transaction_id: m1.transaction_id,
+                        refresh_after_m1: m1.refresh_after_m1,
+                    },
+                });
+                return Ok(());
+            }
+            if opcode & 0x07 == 0x06 {
+                let read_transaction_id = m1.operand_transaction_id;
+                if read_transaction_id.checked_add(1) != Some(self.next_transaction_id) {
+                    return Err(Z80Error::InvalidSnapshot);
+                }
+                let write_transaction_id = self.next_transaction_id;
+                let next_transaction_id = write_transaction_id
+                    .checked_add(1)
+                    .ok_or(Z80Error::RequestIdExhausted)?;
+                self.next_transaction_id = next_transaction_id;
+                let instruction_address = m1.address.wrapping_sub(1);
+                let original_hl = self.registers.hl;
+                self.registers.pc = next_pc;
+                self.registers.r = m1.refresh_after_m1;
+                self.execution = Execution::MemoryRead(MemoryReadState {
+                    transaction_id: read_transaction_id,
+                    address: original_hl,
+                    phase: MemoryReadPhase::T1,
+                    purpose: MemoryReadPurpose::CbMemory {
+                        instruction_address,
+                        subopcode: opcode,
+                        original_hl,
+                        previous_flags: self.architectural_state.f,
+                        second_m1_transaction_id: m1.transaction_id,
+                        refresh_after_m1: m1.refresh_after_m1,
+                        write_transaction_id,
+                    },
+                });
+                return Ok(());
+            }
+            if let Some((operation, register)) = cb_rotate_shift_operation(opcode) {
+                let value = self.registers.read_register8(register);
+                let carry_in = self.architectural_state.f & 0x01;
+                let (result, carry_out) = apply_cb_rotate_shift(operation, value, carry_in);
+                self.registers.write_register8(register, result);
+                // S/Z/H/PV/N/C from result+carry; F3/F5 preserved verbatim (UNKNOWN policy).
+                self.architectural_state.f =
+                    cb_rotate_shift_flags(result, carry_out, self.architectural_state.f);
+                self.registers.pc = next_pc;
+                self.registers.r = m1.refresh_after_m1;
+                self.execution = Execution::PrefixedInstructionBoundary {
+                    prefix: M1Prefix::Cb,
+                    opcode,
+                };
+                return Ok(());
+            }
+            if let Some((operation, register)) = cb_bit_res_set_operation(opcode) {
+                let value = self.registers.read_register8(register);
+                let (result, flags) =
+                    apply_cb_bit_res_set(operation, value, self.architectural_state.f);
+                self.registers.write_register8(register, result);
+                self.architectural_state.f = flags;
+                self.registers.pc = next_pc;
+                self.registers.r = m1.refresh_after_m1;
+                self.execution = Execution::PrefixedInstructionBoundary {
+                    prefix: M1Prefix::Cb,
+                    opcode,
+                };
+                return Ok(());
+            }
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::Fault {
+                opcode,
+                address: m1.address,
+            };
+            return Err(Z80Error::UnsupportedOpcode {
+                opcode,
+                address: m1.address,
+            });
+        }
+
+        if m1.prefix == M1Prefix::Ed {
+            if let Some((register_pair, _)) = ed_adc_sbc_hl_operation(opcode) {
+                let original_hl = self.registers.hl;
+                let source_value = self.registers.read_register_pair(register_pair);
+                let (result, result_flags) = ed_adc_sbc_hl_result(
+                    opcode,
+                    original_hl,
+                    source_value,
+                    self.architectural_state.f,
+                )
+                .ok_or(Z80Error::InvalidSnapshot)?;
+                self.registers.pc = next_pc;
+                self.registers.r = m1.refresh_after_m1;
+                self.execution = Execution::InternalTState(InternalTStateState {
+                    transaction_id: m1.transaction_id,
+                    instruction_address: m1.address,
+                    opcode,
+                    register_pair,
+                    index_target: None,
+                    source_is_index: false,
+                    original_value: original_hl,
+                    source_value: Some(source_value),
+                    result,
+                    previous_flags: self.architectural_state.f,
+                    result_flags,
+                    refresh_after_m1: m1.refresh_after_m1,
+                    phase: InternalTStatePhase::T5,
+                });
+                return Ok(());
+            }
+            if let Some(mode) = ed_interrupt_mode(opcode) {
+                self.architectural_state.interrupt_mode = mode;
+                self.registers.pc = next_pc;
+                self.registers.r = m1.refresh_after_m1;
+                self.execution = Execution::PrefixedInstructionBoundary {
+                    prefix: M1Prefix::Ed,
+                    opcode,
+                };
+                return Ok(());
+            }
+            if opcode & 0xC7 == 0x45 {
+                let original_sp = self.registers.sp;
+                self.registers.pc = next_pc;
+                self.registers.r = m1.refresh_after_m1;
+                self.execution = Execution::MemoryRead(MemoryReadState {
+                    transaction_id: m1.operand_transaction_id,
+                    address: original_sp,
+                    phase: MemoryReadPhase::T1,
+                    purpose: MemoryReadPurpose::ReturnLow {
+                        opcode,
+                        prefix: M1Prefix::Ed,
+                        instruction_address: m1.address,
+                        original_sp,
+                        previous_flags: self.architectural_state.f,
+                        m1_transaction_id: m1.transaction_id,
+                        refresh_after_m1: m1.refresh_after_m1,
+                    },
+                });
+                return Ok(());
+            }
+            if ed_neg_alias(opcode) {
+                // NEG is A <- 0 - A. The ALU contract preserves the
+                // architecturally undefined F3/F5 bits instead of
+                // assigning a silicon-specific behavior.
+                let result = apply_accumulator(
+                    Alu8Operation::Sub,
+                    0,
+                    self.architectural_state.f,
+                    self.registers.a,
+                );
+                self.registers.a = result.accumulator.ok_or(Z80Error::InvalidSnapshot)?;
+                self.architectural_state.f = result.flags;
+                self.registers.pc = next_pc;
+                self.registers.r = m1.refresh_after_m1;
+                self.execution = Execution::PrefixedInstructionBoundary {
+                    prefix: M1Prefix::Ed,
+                    opcode,
+                };
+                return Ok(());
+            }
+            let register = match opcode {
+                0x41 => Some(Z80Register8::B),
+                0x49 => Some(Z80Register8::C),
+                0x51 => Some(Z80Register8::D),
+                0x59 => Some(Z80Register8::E),
+                0x61 => Some(Z80Register8::H),
+                0x69 => Some(Z80Register8::L),
+                0x79 => Some(Z80Register8::A),
+                _ => None,
+            };
+            if let Some(register) = register {
+                self.registers.pc = next_pc;
+                self.registers.r = m1.refresh_after_m1;
+                self.execution = Execution::IoWrite(IoWriteState {
+                    transaction_id: m1.operand_transaction_id,
+                    port_address: self.registers.bc,
+                    data: self.registers.read_register8(register),
+                    phase: IoCyclePhase::T1,
+                    source: IoWriteSource::Register(register),
+                });
+                return Ok(());
+            }
+            if opcode == 0x71 {
+                let context = EdIoAliasContext {
+                    instruction_address: m1.address.wrapping_sub(1),
+                    second_m1_transaction_id: m1.transaction_id,
+                    refresh_after_m1: m1.refresh_after_m1,
+                    previous_flags: self.architectural_state.f,
+                    previous_q: self.architectural_state.q,
+                    previous_q_previous: self.architectural_state.q_previous,
+                    previous_wz: self.architectural_state.wz,
+                };
+                self.registers.pc = next_pc;
+                self.registers.r = m1.refresh_after_m1;
+                self.execution = Execution::IoWrite(IoWriteState {
+                    transaction_id: m1.operand_transaction_id,
+                    port_address: self.registers.bc,
+                    data: 0,
+                    phase: IoCyclePhase::T1,
+                    source: IoWriteSource::EdZero(context),
+                });
+                return Ok(());
+            }
+            if let Some(register) = ed_in_register(opcode) {
+                self.registers.pc = next_pc;
+                self.registers.r = m1.refresh_after_m1;
+                self.execution = Execution::IoRead(IoReadState {
+                    transaction_id: m1.operand_transaction_id,
+                    port_address: self.registers.bc,
+                    phase: IoCyclePhase::T1,
+                    source: IoReadSource::Register(register),
+                    previous_flags: self.architectural_state.f,
+                });
+                return Ok(());
+            }
+            if opcode == 0x70 {
+                let context = EdIoAliasContext {
+                    instruction_address: m1.address.wrapping_sub(1),
+                    second_m1_transaction_id: m1.transaction_id,
+                    refresh_after_m1: m1.refresh_after_m1,
+                    previous_flags: self.architectural_state.f,
+                    previous_q: self.architectural_state.q,
+                    previous_q_previous: self.architectural_state.q_previous,
+                    previous_wz: self.architectural_state.wz,
+                };
+                self.registers.pc = next_pc;
+                self.registers.r = m1.refresh_after_m1;
+                self.execution = Execution::IoRead(IoReadState {
+                    transaction_id: m1.operand_transaction_id,
+                    port_address: self.registers.bc,
+                    phase: IoCyclePhase::T1,
+                    source: IoReadSource::EdDiscard(context),
+                    previous_flags: context.previous_flags,
+                });
+                return Ok(());
+            }
+            if let Some((pair, direction)) = ed_absolute_pair_transfer(opcode) {
+                let transfer = AbsolutePairTransfer {
+                    instruction_address: m1.address.wrapping_sub(1),
+                    opcode,
+                    prefix: M1Prefix::Ed,
+                    pair,
+                    direction,
+                    pair_value: read_absolute_register_pair(
+                        &self.registers,
+                        &self.architectural_state,
+                        pair,
+                    ),
+                    previous_flags: self.architectural_state.f,
+                    second_m1_transaction_id: m1.transaction_id,
+                    refresh_after_m1: m1.refresh_after_m1,
+                };
+                self.registers.pc = next_pc;
+                self.registers.r = m1.refresh_after_m1;
+                self.execution = Execution::MemoryRead(MemoryReadState {
+                    transaction_id: m1.operand_transaction_id,
+                    address: next_pc,
+                    phase: MemoryReadPhase::T1,
+                    purpose: MemoryReadPurpose::AbsolutePairAddressLow(transfer),
+                });
+                return Ok(());
+            }
+            if matches!(opcode, 0xA0 | 0xA8 | 0xB0 | 0xB8) {
+                let instruction_address = m1.address.wrapping_sub(1);
+                let original_hl = self.registers.hl;
+                let original_de = self.registers.de;
+                let original_bc = self.registers.bc;
+                let original_a = self.registers.a;
+                let previous_flags = self.architectural_state.f;
+                let previous_q = self.architectural_state.q;
+                self.architectural_state.q_previous = previous_q;
+                self.architectural_state.q = Some(0);
+                let previous_wz = self.architectural_state.wz;
+                let write_transaction_id = self.next_transaction_id;
+                let next_transaction_id = write_transaction_id
+                    .checked_add(1)
+                    .ok_or(Z80Error::RequestIdExhausted)?;
+                self.next_transaction_id = next_transaction_id;
+                self.registers.pc = next_pc;
+                self.registers.r = m1.refresh_after_m1;
+                self.execution = Execution::MemoryRead(MemoryReadState {
+                    transaction_id: m1.operand_transaction_id,
+                    address: original_hl,
+                    phase: MemoryReadPhase::T1,
+                    purpose: MemoryReadPurpose::EdBlockTransfer {
+                        instruction_address,
+                        opcode,
+                        original_hl,
+                        original_de,
+                        original_bc,
+                        original_a,
+                        previous_flags,
+                        previous_q,
+                        previous_wz,
+                        second_m1_transaction_id: m1.transaction_id,
+                        write_transaction_id,
+                        refresh_after_m1: m1.refresh_after_m1,
+                    },
+                });
+                return Ok(());
+            }
+            if ed_block_io_direction(opcode).is_some() {
+                let instruction_address = m1.address.wrapping_sub(1);
+                let original_hl = self.registers.hl;
+                let original_bc = self.registers.bc;
+                let original_a = self.registers.a;
+                let previous_flags = self.architectural_state.f;
+                let previous_q = self.architectural_state.q;
+                self.architectural_state.q_previous = previous_q;
+                self.architectural_state.q = Some(0);
+                let previous_wz = self.architectural_state.wz;
+                let input = ed_block_io_is_input(opcode);
+                let next_b = ((original_bc >> 8) as u8).wrapping_sub(1);
+                let port_address = if input {
+                    original_bc
+                } else {
+                    (u16::from(next_b) << 8) | (original_bc & 0x00FF)
+                };
+                let second_bus_transaction_id = self.next_transaction_id;
+                let next_transaction_id = second_bus_transaction_id
+                    .checked_add(1)
+                    .ok_or(Z80Error::RequestIdExhausted)?;
+                self.next_transaction_id = next_transaction_id;
+                let context = EdBlockIoContext {
+                    instruction_address,
+                    opcode,
+                    original_hl,
+                    original_bc,
+                    original_a,
+                    previous_flags,
+                    previous_q,
+                    previous_wz,
+                    second_m1_transaction_id: m1.transaction_id,
+                    refresh_after_m1: m1.refresh_after_m1,
+                    port_address,
+                };
+                self.registers.pc = next_pc;
+                self.registers.r = m1.refresh_after_m1;
+                self.execution =
+                    Execution::EdBlockIoInitialInternal(EdBlockIoInitialInternalState {
+                        transaction_id: m1.transaction_id,
+                        context,
+                    });
+                return Ok(());
+            }
+            if matches!(opcode, 0xA1 | 0xA9 | 0xB1 | 0xB9) {
+                let instruction_address = m1.address.wrapping_sub(1);
+                let original_hl = self.registers.hl;
+                let original_bc = self.registers.bc;
+                let original_a = self.registers.a;
+                let previous_flags = self.architectural_state.f;
+                let previous_q = self.architectural_state.q;
+                self.architectural_state.q_previous = previous_q;
+                self.architectural_state.q = Some(0);
+                let previous_wz = self.architectural_state.wz;
+                self.registers.pc = next_pc;
+                self.registers.r = m1.refresh_after_m1;
+                self.execution = Execution::MemoryRead(MemoryReadState {
+                    transaction_id: m1.operand_transaction_id,
+                    address: original_hl,
+                    phase: MemoryReadPhase::T1,
+                    purpose: MemoryReadPurpose::EdBlockCompare {
+                        instruction_address,
+                        opcode,
+                        original_hl,
+                        original_bc,
+                        original_a,
+                        previous_flags,
+                        previous_q,
+                        previous_wz,
+                        second_m1_transaction_id: m1.transaction_id,
+                        refresh_after_m1: m1.refresh_after_m1,
+                    },
+                });
+                return Ok(());
+            }
+            if matches!(opcode, 0x67 | 0x6F) {
+                self.registers.pc = next_pc;
+                self.registers.r = m1.refresh_after_m1;
+                let previous_q = self.architectural_state.q;
+                self.architectural_state.q_previous = previous_q;
+                self.architectural_state.q = Some(0);
+                self.execution = Execution::MemoryRead(MemoryReadState {
+                    transaction_id: m1.operand_transaction_id,
+                    address: self.registers.hl,
+                    phase: MemoryReadPhase::T1,
+                    purpose: MemoryReadPurpose::EdNibbleRotate {
+                        instruction_address: m1.address.wrapping_sub(1),
+                        opcode,
+                        original_hl: self.registers.hl,
+                        original_a: self.registers.a,
+                        previous_flags: self.architectural_state.f,
+                        previous_q,
+                        previous_wz: self.architectural_state.wz,
+                        second_m1_transaction_id: m1.transaction_id,
+                        refresh_after_m1: m1.refresh_after_m1,
+                    },
+                });
+                return Ok(());
+            }
+            if let Some(target) = ed_load_special_register_target(opcode) {
+                self.registers.pc = next_pc;
+                self.registers.r = m1.refresh_after_m1;
+                let original_target_value = match target {
+                    EdLoadSpecialRegisterTarget::I
+                    | EdLoadSpecialRegisterTarget::AccumulatorFromI => self.registers.i,
+                    EdLoadSpecialRegisterTarget::R
+                    | EdLoadSpecialRegisterTarget::AccumulatorFromR => self.registers.r,
+                };
+                self.execution = Execution::EdLoadSpecialRegister(EdLoadSpecialRegisterState {
+                    transaction_id: m1.operand_transaction_id,
+                    instruction_address: m1.address.wrapping_sub(1),
+                    opcode,
+                    target,
+                    source_a: self.registers.a,
+                    original_target_value,
+                    previous_flags: self.architectural_state.f,
+                    refresh_after_m1: m1.refresh_after_m1,
+                    phase: InternalTStatePhase::T5,
+                });
+                return Ok(());
+            }
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::Fault {
+                opcode,
+                address: m1.address,
+            };
+            return Err(Z80Error::UnsupportedOpcode {
+                opcode,
+                address: m1.address,
+            });
+        }
+
+        if opcode == 0xE3 {
+            let original_sp = self.registers.sp;
+            let original_hl = self.registers.hl;
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::MemoryRead(MemoryReadState {
+                transaction_id: m1.operand_transaction_id,
+                address: original_sp,
+                phase: MemoryReadPhase::T1,
+                purpose: MemoryReadPurpose::ExSpHlLow {
+                    instruction_address: m1.address,
+                    original_sp,
+                    prefix: None,
+                    pair: Z80StackRegisterPair::HL,
+                    original_hl,
+                    previous_flags: self.architectural_state.f,
+                    m1_transaction_id: m1.transaction_id,
+                    refresh_after_m1: m1.refresh_after_m1,
+                },
+            });
+            return Ok(());
+        }
+
+        if opcode & 0xC7 == 0xC7 {
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::RstPreWrite(RstPreWriteState {
+                transaction_id: m1.transaction_id,
+                instruction_address: m1.address,
+                opcode,
+                return_pc: next_pc,
+                target_pc: u16::from(opcode & 0x38),
+                is_nmi: false,
+                original_sp: self.registers.sp,
+                previous_flags: self.architectural_state.f,
+                refresh_after_m1: m1.refresh_after_m1,
+            });
+            return Ok(());
+        }
+
+        if let Some(pair) = push_stack_pair_opcode(opcode) {
+            let pair_value = read_stack_pair(&self.registers, &self.architectural_state, pair);
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::PushPreWrite(PushPreWriteState {
+                transaction_id: m1.transaction_id,
+                instruction_address: m1.address,
+                opcode,
+                prefix: None,
+                pair,
+                original_sp: self.registers.sp,
+                pair_value,
+                previous_flags: self.architectural_state.f,
+                refresh_after_m1: m1.refresh_after_m1,
+            });
+            return Ok(());
+        }
+
+        if let Some(pair) = pop_stack_pair_opcode(opcode) {
+            let original_sp = self.registers.sp;
+            let original_pair_value =
+                read_stack_pair(&self.registers, &self.architectural_state, pair);
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::MemoryRead(MemoryReadState {
+                transaction_id: m1.operand_transaction_id,
+                address: original_sp,
+                phase: MemoryReadPhase::T1,
+                purpose: MemoryReadPurpose::PopLow {
+                    instruction_address: m1.address,
+                    original_sp,
+                    prefix: None,
+                    pair,
+                    original_pair_value,
+                    previous_flags: self.architectural_state.f,
+                    m1_transaction_id: m1.transaction_id,
+                    refresh_after_m1: m1.refresh_after_m1,
+                },
+            });
+            return Ok(());
+        }
+
+        if opcode == 0xF3 || opcode == 0xFB {
+            // DI/EI are single-M1 instructions. ZiLOG documents both
+            // IFF flip-flops as affected; EI additionally inhibits
+            // maskable interrupt acceptance through the next instruction.
+            let enabled = opcode == 0xFB;
+            self.architectural_state.iff1 = enabled;
+            self.architectural_state.iff2 = enabled;
+            self.architectural_state.ei_delay = enabled;
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::InstructionBoundary { opcode };
+            return Ok(());
+        }
+
+        if opcode == 0xCD || opcode & 0xC7 == 0xC4 {
+            let condition_taken = opcode == 0xCD
+                || jump_condition(opcode, self.architectural_state.f).unwrap_or(false);
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::MemoryRead(MemoryReadState {
+                transaction_id: m1.operand_transaction_id,
+                address: next_pc,
+                phase: MemoryReadPhase::T1,
+                purpose: MemoryReadPurpose::CallAddressLow {
+                    opcode,
+                    condition_taken,
+                    instruction_address: m1.address,
+                    original_sp: self.registers.sp,
+                    previous_flags: self.architectural_state.f,
+                    m1_transaction_id: m1.transaction_id,
+                    refresh_after_m1: m1.refresh_after_m1,
+                },
+            });
+            return Ok(());
+        }
+
+        if opcode & 0xC7 == 0xC0
+            && jump_condition(opcode, self.architectural_state.f) == Some(false)
+        {
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::RetCcNotTaken(RetCcNotTakenState {
+                transaction_id: m1.transaction_id,
+                instruction_address: m1.address,
+                opcode,
+                original_sp: self.registers.sp,
+                previous_flags: self.architectural_state.f,
+                refresh_after_m1: m1.refresh_after_m1,
+            });
+            return Ok(());
+        }
+
+        if opcode & 0xC7 == 0xC0 && jump_condition(opcode, self.architectural_state.f) == Some(true)
+        {
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::RetCcTakenPreRead(RetCcTakenPreReadState {
+                transaction_id: m1.transaction_id,
+                instruction_address: m1.address,
+                opcode,
+                original_sp: self.registers.sp,
+                previous_flags: self.architectural_state.f,
+                refresh_after_m1: m1.refresh_after_m1,
+            });
+            return Ok(());
+        }
+
+        if opcode == 0xC9 || opcode & 0xC7 == 0xC0 {
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::MemoryRead(MemoryReadState {
+                transaction_id: m1.operand_transaction_id,
+                address: self.registers.sp,
+                phase: MemoryReadPhase::T1,
+                purpose: MemoryReadPurpose::ReturnLow {
+                    opcode,
+                    prefix: M1Prefix::Base,
+                    instruction_address: m1.address,
+                    original_sp: self.registers.sp,
+                    previous_flags: self.architectural_state.f,
+                    m1_transaction_id: m1.transaction_id,
+                    refresh_after_m1: m1.refresh_after_m1,
+                },
+            });
+            return Ok(());
+        }
+
+        if opcode == 0x10 {
+            let original_b = self.registers.read_register8(Z80Register8::B);
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::DjnzPreRead(DjnzPreReadState {
+                transaction_id: m1.transaction_id,
+                instruction_address: m1.address,
+                original_b,
+                decremented_b: original_b.wrapping_sub(1),
+                previous_flags: self.architectural_state.f,
+                refresh_after_m1: m1.refresh_after_m1,
+            });
+            return Ok(());
+        }
+
+        if opcode == 0x18 || relative_jump_condition(opcode, self.architectural_state.f).is_some() {
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::MemoryRead(MemoryReadState {
+                transaction_id: m1.operand_transaction_id,
+                address: next_pc,
+                phase: MemoryReadPhase::T1,
+                purpose: MemoryReadPurpose::RelativeJumpDisplacement {
+                    instruction_address: m1.address,
+                    opcode,
+                    previous_flags: self.architectural_state.f,
+                    m1_transaction_id: m1.transaction_id,
+                    refresh_after_m1: m1.refresh_after_m1,
+                },
+            });
+            return Ok(());
+        }
+
+        if opcode == 0xE9 {
+            self.registers.pc = self.registers.hl;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::InstructionBoundary { opcode };
+            return Ok(());
+        }
+
+        if opcode == 0x08 {
+            core::mem::swap(
+                &mut self.registers.a,
+                &mut self.architectural_state.alternate.a,
+            );
+            core::mem::swap(
+                &mut self.architectural_state.f,
+                &mut self.architectural_state.alternate.f,
+            );
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::InstructionBoundary { opcode };
+            return Ok(());
+        }
+
+        if opcode == 0xD9 {
+            core::mem::swap(
+                &mut self.registers.bc,
+                &mut self.architectural_state.alternate.bc,
+            );
+            core::mem::swap(
+                &mut self.registers.de,
+                &mut self.architectural_state.alternate.de,
+            );
+            core::mem::swap(
+                &mut self.registers.hl,
+                &mut self.architectural_state.alternate.hl,
+            );
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::InstructionBoundary { opcode };
+            return Ok(());
+        }
+
+        if opcode == 0xF9 {
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::LdSpHl(LdSpHlState {
+                transaction_id: m1.transaction_id,
+                instruction_address: m1.address,
+                opcode,
+                prefix: M1Prefix::Base,
+                original_hl: self.registers.hl,
+                previous_flags: self.architectural_state.f,
+                refresh_after_m1: m1.refresh_after_m1,
+                phase: InternalTStatePhase::T5,
+            });
+            return Ok(());
+        }
+
+        if opcode == 0x07 || opcode == 0x0F || opcode == 0x17 || opcode == 0x1F {
+            // RLCA/RRCA/RLA/RRA (4T): C = bit que sai; H=N=0; S/Z/PV inalterados;
+            // F3/F5 são UNKNOWN neste contrato e permanecem preservados.
+            let carry_in = self.architectural_state.f & 0x01;
+            let a = self.registers.a;
+            let (new_a, new_carry) = match opcode {
+                0x07 => (a.rotate_left(1), a >> 7),
+                0x0F => (a.rotate_right(1), a & 0x01),
+                0x17 => (((a << 1) | carry_in), a >> 7),
+                _ => (((a >> 1) | (carry_in << 7)), a & 0x01),
+            };
+            self.registers.a = new_a;
+            self.architectural_state.f = (self.architectural_state.f & 0xEC) | new_carry;
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::InstructionBoundary { opcode };
+            return Ok(());
+        }
+
+        if opcode == 0xEB {
+            core::mem::swap(&mut self.registers.de, &mut self.registers.hl);
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::InstructionBoundary { opcode };
+            return Ok(());
+        }
+
+        if opcode == 0x27 {
+            let (accumulator, flags) = decimal_adjust(self.registers.a, self.architectural_state.f);
+            self.registers.a = accumulator;
+            self.architectural_state.f = flags;
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::InstructionBoundary { opcode };
+            return Ok(());
+        }
+
+        if opcode == 0x2F {
+            self.registers.a = !self.registers.a;
+            self.architectural_state.f = (self.architectural_state.f & 0xED) | 0x12;
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::InstructionBoundary { opcode };
+            return Ok(());
+        }
+
+        if opcode == 0x37 {
+            self.architectural_state.f = (self.architectural_state.f & 0xEC) | 0x01;
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::InstructionBoundary { opcode };
+            return Ok(());
+        }
+
+        if opcode == 0x3F {
+            let previous_carry = self.architectural_state.f & 0x01;
+            self.architectural_state.f = self.architectural_state.f & 0xEC
+                | ((previous_carry ^ 0x01) | (previous_carry << 4));
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::InstructionBoundary { opcode };
+            return Ok(());
+        }
+
+        if let Some((operation, source)) = alu8_register_operation(opcode) {
+            let operand = self.registers.read_register8(source);
+            let result = apply_accumulator(
+                operation,
+                self.registers.a,
+                self.architectural_state.f,
+                operand,
+            );
+            if let Some(accumulator) = result.accumulator {
+                self.registers.a = accumulator;
+            }
+            self.architectural_state.f = result.flags;
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::InstructionBoundary { opcode };
+            return Ok(());
+        }
+
+        if alu8_indirect_hl_operation(opcode).is_some() {
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::MemoryRead(MemoryReadState {
+                transaction_id: m1.operand_transaction_id,
+                address: self.registers.hl,
+                phase: MemoryReadPhase::T1,
+                purpose: MemoryReadPurpose::Alu8IndirectHl { opcode },
+            });
+            return Ok(());
+        }
+
+        if opcode == 0x34 || opcode == 0x35 {
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::MemoryRead(MemoryReadState {
+                transaction_id: m1.operand_transaction_id,
+                address: self.registers.hl,
+                phase: MemoryReadPhase::T1,
+                purpose: MemoryReadPurpose::IncDecIndirectHl {
+                    is_increment: opcode == 0x34,
+                },
+            });
+            return Ok(());
+        }
+
+        if let Some((register_pair, is_increment)) = inc_dec_register_pair_operation(opcode) {
+            let original_value = self.registers.read_register_pair(register_pair);
+            let result = if is_increment {
+                original_value.wrapping_add(1)
+            } else {
+                original_value.wrapping_sub(1)
+            };
+            let previous_flags = self.architectural_state.f;
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::InternalTState(InternalTStateState {
+                transaction_id: m1.transaction_id,
+                instruction_address: m1.address,
+                opcode,
+                register_pair,
+                index_target: None,
+                source_is_index: false,
+                original_value,
+                source_value: None,
+                result,
+                previous_flags,
+                result_flags: previous_flags,
+                refresh_after_m1: m1.refresh_after_m1,
+                phase: InternalTStatePhase::T5,
+            });
+            return Ok(());
+        }
+
+        if let Some(register_pair) = add_hl_register_pair_operation(opcode) {
+            let original_value = self.registers.hl;
+            let source_value = self.registers.read_register_pair(register_pair);
+            let result = original_value.wrapping_add(source_value);
+            let previous_flags = self.architectural_state.f;
+            let result_flags = add_hl_flags(previous_flags, original_value, source_value);
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::InternalTState(InternalTStateState {
+                transaction_id: m1.transaction_id,
+                instruction_address: m1.address,
+                opcode,
+                register_pair,
+                index_target: None,
+                source_is_index: false,
+                original_value,
+                source_value: Some(source_value),
+                result,
+                previous_flags,
+                result_flags,
+                refresh_after_m1: m1.refresh_after_m1,
+                phase: InternalTStatePhase::T5,
+            });
+            return Ok(());
+        }
+
+        if let Some((register, is_increment)) = inc_dec_register_operation(opcode) {
+            let value = self.registers.read_register8(register);
+            let (result, flags) = if is_increment {
+                increment(value, self.architectural_state.f)
+            } else {
+                decrement(value, self.architectural_state.f)
+            };
+            self.registers.write_register8(register, result);
+            self.architectural_state.f = flags;
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::InstructionBoundary { opcode };
+            return Ok(());
+        }
+
+        if alu8_immediate_operation(opcode).is_some() {
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::MemoryRead(MemoryReadState {
+                transaction_id: m1.operand_transaction_id,
+                address: next_pc,
+                phase: MemoryReadPhase::T1,
+                purpose: MemoryReadPurpose::Alu8Immediate { opcode },
+            });
+            return Ok(());
+        }
+
+        if opcode == 0xDB || opcode == 0xD3 {
+            let direction = if opcode == 0xDB {
+                IoPortDirection::InputAccumulator
+            } else {
+                IoPortDirection::OutputAccumulator
+            };
+            let output_data = (opcode == 0xD3).then_some(self.registers.a);
+            let high_address = self.registers.a;
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::MemoryRead(MemoryReadState {
+                transaction_id: m1.operand_transaction_id,
+                address: next_pc,
+                phase: MemoryReadPhase::T1,
+                purpose: MemoryReadPurpose::IoPortImmediate {
+                    direction,
+                    high_address,
+                    output_data,
+                },
+            });
+            return Ok(());
+        }
+        let immediate_register = match opcode {
+            0x06 => Some(Z80Register8::B),
+            0x0E => Some(Z80Register8::C),
+            0x16 => Some(Z80Register8::D),
+            0x1E => Some(Z80Register8::E),
+            0x26 => Some(Z80Register8::H),
+            0x2E => Some(Z80Register8::L),
+            0x3E => Some(Z80Register8::A),
+            _ => None,
+        };
+        if let Some(register) = immediate_register {
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::MemoryRead(MemoryReadState {
+                transaction_id: m1.operand_transaction_id,
+                address: next_pc,
+                phase: MemoryReadPhase::T1,
+                purpose: MemoryReadPurpose::LoadRegisterImmediate(register),
+            });
+            return Ok(());
+        }
+        let immediate_pair = match opcode {
+            0x01 => Some(Z80RegisterPair::BC),
+            0x11 => Some(Z80RegisterPair::DE),
+            0x21 => Some(Z80RegisterPair::HL),
+            0x31 => Some(Z80RegisterPair::SP),
+            _ => None,
+        };
+        if let Some(register) = immediate_pair {
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::MemoryRead(MemoryReadState {
+                transaction_id: m1.operand_transaction_id,
+                address: next_pc,
+                phase: MemoryReadPhase::T1,
+                purpose: MemoryReadPurpose::LoadRegisterPairImmediateLow(register),
+            });
+            return Ok(());
+        }
+        let jump_taken = if opcode == 0xC3 {
+            Some(true)
+        } else {
+            jump_condition(opcode, self.architectural_state.f)
+        };
+        if let Some(condition_taken) = jump_taken {
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::MemoryRead(MemoryReadState {
+                transaction_id: m1.operand_transaction_id,
+                address: next_pc,
+                phase: MemoryReadPhase::T1,
+                purpose: MemoryReadPurpose::JumpImmediateLow {
+                    instruction_address: m1.address,
+                    opcode,
+                    condition_taken,
+                },
+            });
+            return Ok(());
+        }
+        if opcode == 0x3A {
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::MemoryRead(MemoryReadState {
+                transaction_id: m1.operand_transaction_id,
+                address: next_pc,
+                phase: MemoryReadPhase::T1,
+                purpose: MemoryReadPurpose::LoadAAbsoluteAddressLow,
+            });
+            return Ok(());
+        }
+        if opcode == 0x2A {
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::MemoryRead(MemoryReadState {
+                transaction_id: m1.operand_transaction_id,
+                address: next_pc,
+                phase: MemoryReadPhase::T1,
+                purpose: MemoryReadPurpose::LoadHlAbsoluteAddressLow,
+            });
+            return Ok(());
+        }
+        if opcode == 0x22 {
+            let data = self.registers.hl;
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::MemoryRead(MemoryReadState {
+                transaction_id: m1.operand_transaction_id,
+                address: next_pc,
+                phase: MemoryReadPhase::T1,
+                purpose: MemoryReadPurpose::StoreHlAbsoluteAddressLow { data },
+            });
+            return Ok(());
+        }
+        if opcode == 0x32 {
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::MemoryRead(MemoryReadState {
+                transaction_id: m1.operand_transaction_id,
+                address: next_pc,
+                phase: MemoryReadPhase::T1,
+                purpose: MemoryReadPurpose::StoreAAbsoluteAddressLow,
+            });
+            return Ok(());
+        }
+        if opcode == 0x36 {
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::MemoryRead(MemoryReadState {
+                transaction_id: m1.operand_transaction_id,
+                address: next_pc,
+                phase: MemoryReadPhase::T1,
+                purpose: MemoryReadPurpose::StoreImmediateIndirectHl,
+            });
+            return Ok(());
+        }
+        if opcode == 0x0A {
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::MemoryRead(MemoryReadState {
+                transaction_id: m1.operand_transaction_id,
+                address: self.registers.bc,
+                phase: MemoryReadPhase::T1,
+                purpose: MemoryReadPurpose::LoadAIndirectBc,
+            });
+            return Ok(());
+        }
+        if opcode == 0x1A {
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::MemoryRead(MemoryReadState {
+                transaction_id: m1.operand_transaction_id,
+                address: self.registers.de,
+                phase: MemoryReadPhase::T1,
+                purpose: MemoryReadPurpose::LoadAIndirectDe,
+            });
+            return Ok(());
+        }
+        let load_indirect_hl_register = match opcode {
+            0x46 => Some(Z80Register8::B),
+            0x4E => Some(Z80Register8::C),
+            0x56 => Some(Z80Register8::D),
+            0x5E => Some(Z80Register8::E),
+            0x66 => Some(Z80Register8::H),
+            0x6E => Some(Z80Register8::L),
+            _ => None,
+        };
+        if let Some(register) = load_indirect_hl_register {
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::MemoryRead(MemoryReadState {
+                transaction_id: m1.operand_transaction_id,
+                address: self.registers.hl,
+                phase: MemoryReadPhase::T1,
+                purpose: MemoryReadPurpose::LoadRegisterIndirectHl(register),
+            });
+            return Ok(());
+        }
+        if opcode == 0x7E {
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::MemoryRead(MemoryReadState {
+                transaction_id: m1.operand_transaction_id,
+                address: self.registers.hl,
+                phase: MemoryReadPhase::T1,
+                purpose: MemoryReadPurpose::LoadAIndirectHl,
+            });
+            return Ok(());
+        }
+        let store_indirect_hl_register = match opcode {
+            0x70 => Some(Z80Register8::B),
+            0x71 => Some(Z80Register8::C),
+            0x72 => Some(Z80Register8::D),
+            0x73 => Some(Z80Register8::E),
+            0x74 => Some(Z80Register8::H),
+            0x75 => Some(Z80Register8::L),
+            _ => None,
+        };
+        if let Some(register) = store_indirect_hl_register {
+            let data = self.registers.read_register8(register);
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::MemoryWrite(MemoryWriteState {
+                transaction_id: m1.operand_transaction_id,
+                address: self.registers.hl,
+                data,
+                phase: MemoryWritePhase::T1,
+                purpose: MemoryWritePurpose::StoreRegisterIndirectHl(register),
+            });
+            return Ok(());
+        }
+        if matches!(opcode, 0x02 | 0x12 | 0x77) {
+            let (address, purpose) = match opcode {
+                0x02 => (self.registers.bc, MemoryWritePurpose::StoreAIndirectBc),
+                0x12 => (self.registers.de, MemoryWritePurpose::StoreAIndirectDe),
+                _ => (self.registers.hl, MemoryWritePurpose::StoreAIndirectHl),
+            };
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::MemoryWrite(MemoryWriteState {
+                transaction_id: m1.operand_transaction_id,
+                address,
+                data: self.registers.a,
+                phase: MemoryWritePhase::T1,
+                purpose,
+            });
+            return Ok(());
+        }
+        if let Some((destination, source)) = register_transfer_fields(opcode) {
+            // Capture the source first: H/L share storage in the HL pair.
+            let value = self.registers.read_register8(source);
+            self.registers.write_register8(destination, value);
+            self.registers.pc = next_pc;
+            self.registers.r = m1.refresh_after_m1;
+            self.execution = Execution::InstructionBoundary { opcode };
+            return Ok(());
+        }
+        self.registers.pc = next_pc;
+        self.registers.r = m1.refresh_after_m1;
+        self.execution = if opcode == 0x00 {
+            Execution::InstructionBoundary { opcode }
+        } else {
+            Execution::Fault {
+                opcode,
+                address: m1.address,
+            }
+        };
+        if opcode != 0x00 {
+            return Err(Z80Error::UnsupportedOpcode {
+                opcode,
+                address: m1.address,
+            });
+        }
+        Ok(())
     }
 
     pub fn complete_memory_read_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
@@ -7735,8 +7769,12 @@ impl Z80 {
                     }
                     MemoryReadPurpose::InterruptMode2VectorLow { context } => {
                         let expected_sp = context.original_registers.sp.wrapping_sub(2);
-                        if !interrupt_mode2_context_valid(context, self.registers, self.architectural_state, expected_sp)
-                            || read.address != context.vector_table_address
+                        if !interrupt_mode2_context_valid(
+                            context,
+                            self.registers,
+                            self.architectural_state,
+                            expected_sp,
+                        ) || read.address != context.vector_table_address
                             || read.transaction_id != context.m1_transaction_id.wrapping_add(3)
                             || self.next_transaction_id != context.m1_transaction_id.wrapping_add(4)
                             || sample.value() > u8::MAX as u64
@@ -7744,7 +7782,8 @@ impl Z80 {
                             return Err(Z80Error::InvalidSnapshot);
                         }
                         let high_transaction_id = self.next_transaction_id;
-                        let following_transaction_id = high_transaction_id.checked_add(1)
+                        let following_transaction_id = high_transaction_id
+                            .checked_add(1)
                             .ok_or(Z80Error::RequestIdExhausted)?;
                         self.next_transaction_id = following_transaction_id;
                         self.execution = Execution::MemoryRead(MemoryReadState {
@@ -7752,14 +7791,19 @@ impl Z80 {
                             address: context.vector_table_address.wrapping_add(1),
                             phase: MemoryReadPhase::T1,
                             purpose: MemoryReadPurpose::InterruptMode2VectorHigh {
-                                context, low_byte: sample.value() as u8,
+                                context,
+                                low_byte: sample.value() as u8,
                             },
                         });
                     }
                     MemoryReadPurpose::InterruptMode2VectorHigh { context, low_byte } => {
                         let expected_sp = context.original_registers.sp.wrapping_sub(2);
-                        if !interrupt_mode2_context_valid(context, self.registers, self.architectural_state, expected_sp)
-                            || read.address != context.vector_table_address.wrapping_add(1)
+                        if !interrupt_mode2_context_valid(
+                            context,
+                            self.registers,
+                            self.architectural_state,
+                            expected_sp,
+                        ) || read.address != context.vector_table_address.wrapping_add(1)
                             || read.transaction_id != context.m1_transaction_id.wrapping_add(4)
                             || self.next_transaction_id != context.m1_transaction_id.wrapping_add(5)
                             || sample.value() > u8::MAX as u64
@@ -8758,8 +8802,12 @@ impl Z80 {
                     MemoryWritePurpose::InterruptMode2ReturnHigh { context } => {
                         let original_sp = context.original_registers.sp;
                         let expected_address = original_sp.wrapping_sub(1);
-                        if !interrupt_mode2_context_valid(context, self.registers, self.architectural_state, expected_address)
-                            || write.address != expected_address
+                        if !interrupt_mode2_context_valid(
+                            context,
+                            self.registers,
+                            self.architectural_state,
+                            expected_address,
+                        ) || write.address != expected_address
                             || write.data != (context.original_registers.pc >> 8) as u8
                             || write.transaction_id != context.m1_transaction_id.wrapping_add(1)
                             || self.next_transaction_id != context.m1_transaction_id.wrapping_add(2)
@@ -8767,7 +8815,8 @@ impl Z80 {
                             return Err(Z80Error::InvalidSnapshot);
                         }
                         let low_transaction_id = self.next_transaction_id;
-                        let following_transaction_id = low_transaction_id.checked_add(1)
+                        let following_transaction_id = low_transaction_id
+                            .checked_add(1)
                             .ok_or(Z80Error::RequestIdExhausted)?;
                         let low_address = original_sp.wrapping_sub(2);
                         self.next_transaction_id = following_transaction_id;
@@ -8783,8 +8832,12 @@ impl Z80 {
                     MemoryWritePurpose::InterruptMode2ReturnLow { context } => {
                         let original_sp = context.original_registers.sp;
                         let expected_address = original_sp.wrapping_sub(2);
-                        if !interrupt_mode2_context_valid(context, self.registers, self.architectural_state, expected_address)
-                            || write.address != expected_address
+                        if !interrupt_mode2_context_valid(
+                            context,
+                            self.registers,
+                            self.architectural_state,
+                            expected_address,
+                        ) || write.address != expected_address
                             || write.data != context.original_registers.pc as u8
                             || write.transaction_id != context.m1_transaction_id.wrapping_add(2)
                             || self.next_transaction_id != context.m1_transaction_id.wrapping_add(3)
@@ -8792,7 +8845,8 @@ impl Z80 {
                             return Err(Z80Error::InvalidSnapshot);
                         }
                         let read_transaction_id = self.next_transaction_id;
-                        let following_transaction_id = read_transaction_id.checked_add(1)
+                        let following_transaction_id = read_transaction_id
+                            .checked_add(1)
                             .ok_or(Z80Error::RequestIdExhausted)?;
                         self.next_transaction_id = following_transaction_id;
                         self.execution = Execution::MemoryRead(MemoryReadState {
@@ -9426,7 +9480,12 @@ impl Z80 {
             let original_sp = context.original_registers.sp;
             if input != Z80TStateInput::default()
                 || state.transaction_id != context.m1_transaction_id
-                || !interrupt_mode2_context_valid(context, self.registers, self.architectural_state, original_sp)
+                || !interrupt_mode2_context_valid(
+                    context,
+                    self.registers,
+                    self.architectural_state,
+                    original_sp,
+                )
                 || state.transaction_id.checked_add(2) != Some(self.next_transaction_id)
                 || state.transaction_id.checked_add(5).is_none()
             {
@@ -10053,7 +10112,7 @@ impl Z80 {
             Execution::PushPreWrite(state) => Z80ExecutionSnapshot::PushPreWrite(state.into()),
             Execution::InterruptMode2PreWrite(state) => {
                 Z80ExecutionSnapshot::InterruptMode2PreWrite(state.into())
-            },
+            }
             Execution::RstPreWrite(state) => Z80ExecutionSnapshot::RstPreWrite(state.into()),
             Execution::DjnzTaken(state) => Z80ExecutionSnapshot::DjnzTaken(state.into()),
             Execution::RetCcNotTaken(state) => Z80ExecutionSnapshot::RetCcNotTaken(state.into()),
@@ -10146,7 +10205,9 @@ impl Z80 {
                 let vector_valid = match interrupt_mode {
                     // Mode1 is consumed directly into RST 38h service and must
                     // never be restored as an unserviced acknowledge completion.
-                    Z80InterruptMode::Mode0 | Z80InterruptMode::Mode1 | Z80InterruptMode::Mode2 => false,
+                    Z80InterruptMode::Mode0 | Z80InterruptMode::Mode1 | Z80InterruptMode::Mode2 => {
+                        false
+                    }
                 };
                 if transaction_id.checked_add(1) != Some(snapshot.next_transaction_id)
                     || transaction_id >= snapshot.next_transaction_id
@@ -11175,21 +11236,27 @@ impl Z80 {
                     }
                     MemoryReadPurpose::InterruptMode2VectorLow { context } => {
                         interrupt_mode2_context_valid(
-                            context, snapshot.registers, snapshot.architectural_state,
+                            context,
+                            snapshot.registers,
+                            snapshot.architectural_state,
                             context.original_registers.sp.wrapping_sub(2),
                         ) && state.address == context.vector_table_address
                             && state.phase != MemoryReadPhase::T4
                             && state.transaction_id == context.m1_transaction_id.wrapping_add(3)
-                            && snapshot.next_transaction_id == context.m1_transaction_id.wrapping_add(4)
+                            && snapshot.next_transaction_id
+                                == context.m1_transaction_id.wrapping_add(4)
                     }
                     MemoryReadPurpose::InterruptMode2VectorHigh { context, .. } => {
                         interrupt_mode2_context_valid(
-                            context, snapshot.registers, snapshot.architectural_state,
+                            context,
+                            snapshot.registers,
+                            snapshot.architectural_state,
                             context.original_registers.sp.wrapping_sub(2),
                         ) && state.address == context.vector_table_address.wrapping_add(1)
                             && state.phase != MemoryReadPhase::T4
                             && state.transaction_id == context.m1_transaction_id.wrapping_add(4)
-                            && snapshot.next_transaction_id == context.m1_transaction_id.wrapping_add(5)
+                            && snapshot.next_transaction_id
+                                == context.m1_transaction_id.wrapping_add(5)
                     }
                     MemoryReadPurpose::IoPortImmediate {
                         direction: IoPortDirection::InputAccumulator,
@@ -11290,8 +11357,12 @@ impl Z80 {
                         original_sp.wrapping_add(1)
                     }
                     MemoryWritePurpose::IndexedStore { context, .. } => context.effective_address,
-                    MemoryWritePurpose::InterruptMode2ReturnHigh { context } => context.original_registers.sp.wrapping_sub(1),
-                    MemoryWritePurpose::InterruptMode2ReturnLow { context } => context.original_registers.sp.wrapping_sub(2),
+                    MemoryWritePurpose::InterruptMode2ReturnHigh { context } => {
+                        context.original_registers.sp.wrapping_sub(1)
+                    }
+                    MemoryWritePurpose::InterruptMode2ReturnLow { context } => {
+                        context.original_registers.sp.wrapping_sub(2)
+                    }
                     MemoryWritePurpose::StoreAAbsolute => state.address,
                 };
                 let data_valid = match state.purpose {
@@ -11684,19 +11755,25 @@ impl Z80 {
                     }
                     MemoryWritePurpose::InterruptMode2ReturnHigh { context } => {
                         interrupt_mode2_context_valid(
-                            context, snapshot.registers, snapshot.architectural_state,
+                            context,
+                            snapshot.registers,
+                            snapshot.architectural_state,
                             context.original_registers.sp.wrapping_sub(1),
                         ) && state.data == (context.original_registers.pc >> 8) as u8
                             && state.transaction_id == context.m1_transaction_id.wrapping_add(1)
-                            && snapshot.next_transaction_id == context.m1_transaction_id.wrapping_add(2)
+                            && snapshot.next_transaction_id
+                                == context.m1_transaction_id.wrapping_add(2)
                     }
                     MemoryWritePurpose::InterruptMode2ReturnLow { context } => {
                         interrupt_mode2_context_valid(
-                            context, snapshot.registers, snapshot.architectural_state,
+                            context,
+                            snapshot.registers,
+                            snapshot.architectural_state,
                             context.original_registers.sp.wrapping_sub(2),
                         ) && state.data == context.original_registers.pc as u8
                             && state.transaction_id == context.m1_transaction_id.wrapping_add(2)
-                            && snapshot.next_transaction_id == context.m1_transaction_id.wrapping_add(3)
+                            && snapshot.next_transaction_id
+                                == context.m1_transaction_id.wrapping_add(3)
                     }
                     MemoryWritePurpose::RstReturnHigh {
                         opcode,
@@ -12218,7 +12295,9 @@ impl Z80 {
                 let context = state.context;
                 if state.transaction_id != context.m1_transaction_id
                     || !interrupt_mode2_context_valid(
-                        context, snapshot.registers, snapshot.architectural_state,
+                        context,
+                        snapshot.registers,
+                        snapshot.architectural_state,
                         context.original_registers.sp,
                     )
                     || state.transaction_id.checked_add(2) != Some(snapshot.next_transaction_id)
@@ -13193,37 +13272,28 @@ fn io_write_pins(write: IoWriteState) -> IoWritePins {
     }
 }
 
-fn interrupt_acknowledge_pins(
-    state: InterruptAcknowledgeState,
-) -> InterruptAcknowledgePins {
-    let (address, m1_n, iorq_n, mreq_n, rfsh_n, wait_sample, vector_sample) =
-        match state.phase {
-            InterruptAcknowledgePhase::T1 => {
-                (state.address, false, true, true, true, false, false)
-            }
-            InterruptAcknowledgePhase::T2 => {
-                (state.address, false, true, true, true, true, false)
-            }
-            InterruptAcknowledgePhase::Tw1
-            | InterruptAcknowledgePhase::Tw2
-            | InterruptAcknowledgePhase::TwExternal => {
-                (state.address, false, false, true, true, true, false)
-            }
-            InterruptAcknowledgePhase::T3 => (
-                state.address,
-                false,
-                false,
-                true,
-                true,
-                false,
-                !matches!(state.interrupt_mode, Z80InterruptMode::Mode1),
-            ),
-            // The final T4 is the M1 refresh tail, matching the ordinary
-            // four-T M1 cycle after the two automatic INTACK wait states.
-            InterruptAcknowledgePhase::T4 => {
-                (state.address, true, true, false, false, false, false)
-            }
-        };
+fn interrupt_acknowledge_pins(state: InterruptAcknowledgeState) -> InterruptAcknowledgePins {
+    let (address, m1_n, iorq_n, mreq_n, rfsh_n, wait_sample, vector_sample) = match state.phase {
+        InterruptAcknowledgePhase::T1 => (state.address, false, true, true, true, false, false),
+        InterruptAcknowledgePhase::T2 => (state.address, false, true, true, true, true, false),
+        InterruptAcknowledgePhase::Tw1
+        | InterruptAcknowledgePhase::Tw2
+        | InterruptAcknowledgePhase::TwExternal => {
+            (state.address, false, false, true, true, true, false)
+        }
+        InterruptAcknowledgePhase::T3 => (
+            state.address,
+            false,
+            false,
+            true,
+            true,
+            false,
+            !matches!(state.interrupt_mode, Z80InterruptMode::Mode1),
+        ),
+        // The final T4 is the M1 refresh tail, matching the ordinary
+        // four-T M1 cycle after the two automatic INTACK wait states.
+        InterruptAcknowledgePhase::T4 => (state.address, true, true, false, false, false, false),
+    };
     InterruptAcknowledgePins {
         transaction_id: state.transaction_id,
         phase: state.phase,
@@ -13284,10 +13354,8 @@ fn interrupt_acknowledge_snapshot_valid(
     architectural_state: Z80ArchitecturalState,
     next_transaction_id: u64,
 ) -> bool {
-    let expected_refresh_after =
-        (registers.r & 0x80) | (registers.r.wrapping_add(1) & 0x7F);
-    let expected_refresh_address =
-        u16::from_be_bytes([registers.i, expected_refresh_after]);
+    let expected_refresh_after = (registers.r & 0x80) | (registers.r.wrapping_add(1) & 0x7F);
+    let expected_refresh_address = u16::from_be_bytes([registers.i, expected_refresh_after]);
     let vector_valid = match (state.interrupt_mode, state.phase, state.vector) {
         (Z80InterruptMode::Mode1, _, None) => true,
         (
@@ -13296,7 +13364,10 @@ fn interrupt_acknowledge_snapshot_valid(
             Some(_),
         ) => true,
         (Z80InterruptMode::Mode0 | Z80InterruptMode::Mode2, phase, None)
-            if phase != InterruptAcknowledgePhase::T4 => true,
+            if phase != InterruptAcknowledgePhase::T4 =>
+        {
+            true
+        }
         _ => false,
     };
     let phase_valid = match state.phase {
@@ -13310,14 +13381,10 @@ fn interrupt_acknowledge_snapshot_valid(
             state.wait_sample_count == 2 && state.wait_source.is_some()
         }
         InterruptAcknowledgePhase::TwExternal => {
-            state.wait_sample_count >= 3
-                && state.wait_source.is_some()
-                && state.last_wait_asserted
+            state.wait_sample_count >= 3 && state.wait_source.is_some() && state.last_wait_asserted
         }
         InterruptAcknowledgePhase::T3 | InterruptAcknowledgePhase::T4 => {
-            state.wait_sample_count >= 3
-                && state.wait_source.is_some()
-                && !state.last_wait_asserted
+            state.wait_sample_count >= 3 && state.wait_source.is_some() && !state.last_wait_asserted
         }
     };
     state.transaction_id.checked_add(1) == Some(next_transaction_id)

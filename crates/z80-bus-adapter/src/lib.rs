@@ -140,7 +140,12 @@ impl Z80BusAdapter {
         action: Z80Action,
         interrupt_ack_authorization: Option<InterruptAcknowledgeAuthorization>,
     ) -> Result<TransactionKey, AdapterError> {
-        self.admit_action_with_device_authorizations(action, None, None, interrupt_ack_authorization)
+        self.admit_action_with_device_authorizations(
+            action,
+            None,
+            None,
+            interrupt_ack_authorization,
+        )
     }
 
     pub fn admit_action_with_device_authorizations(
@@ -183,16 +188,40 @@ impl Z80BusAdapter {
                 | Z80Action::NmiInternalTState { .. }
                 | Z80Action::InstructionBoundary { .. } => match action {
                     Z80Action::MemoryRead(pins) => (
-                        pins.transaction_id, BusOperation::MemoryRead, pins.address, None, false, None, None
+                        pins.transaction_id,
+                        BusOperation::MemoryRead,
+                        pins.address,
+                        None,
+                        false,
+                        None,
+                        None,
                     ),
                     Z80Action::MemoryWrite(pins) => (
-                        pins.transaction_id, BusOperation::MemoryWrite, pins.address, Some(pins.data), false, None, None
+                        pins.transaction_id,
+                        BusOperation::MemoryWrite,
+                        pins.address,
+                        Some(pins.data),
+                        false,
+                        None,
+                        None,
                     ),
                     Z80Action::IoRead(pins) => (
-                        pins.transaction_id, BusOperation::IoRead, pins.port_address, None, false, None, None
+                        pins.transaction_id,
+                        BusOperation::IoRead,
+                        pins.port_address,
+                        None,
+                        false,
+                        None,
+                        None,
                     ),
                     Z80Action::IoWrite(pins) => (
-                        pins.transaction_id, BusOperation::IoWrite, pins.port_address, Some(pins.data), false, None, None
+                        pins.transaction_id,
+                        BusOperation::IoWrite,
+                        pins.port_address,
+                        Some(pins.data),
+                        false,
+                        None,
+                        None,
                     ),
                     _ => return Err(AdapterError::WrongOperation),
                 },
@@ -216,7 +245,8 @@ impl Z80BusAdapter {
         if operation == BusOperation::InterruptAcknowledge {
             let authorization = interrupt_ack_authorization
                 .ok_or(AdapterError::MissingInterruptAcknowledgeAuthorization)?;
-            let mode = interrupt_mode.ok_or(AdapterError::InvalidInterruptAcknowledgeAuthorization)?;
+            let mode =
+                interrupt_mode.ok_or(AdapterError::InvalidInterruptAcknowledgeAuthorization)?;
             let pins = ack_pins.ok_or(AdapterError::WrongOperation)?;
             if authorization.owner_id() != self.owner
                 || authorization.generation() != self.generation
@@ -262,23 +292,23 @@ impl Z80BusAdapter {
             None
         };
 
-        if operation == BusOperation::IoWrite {
-            if let Some(pending) = self.pending {
-                if pending.descriptor().key() != key {
-                    return Err(AdapterError::PendingTransactionActive);
-                }
-                if io_write_commit_plan.is_some() {
-                    return Err(AdapterError::UnexpectedIoWriteCommitPlan);
-                }
-                return if pending.descriptor().operation() == BusOperation::IoWrite
-                    && pending.descriptor().address() == address
-                    && pending.descriptor().write_data() == write_data
-                {
-                    Ok(key)
-                } else {
-                    Err(AdapterError::DescriptorMismatch)
-                };
+        if operation == BusOperation::IoWrite
+            && let Some(pending) = self.pending
+        {
+            if pending.descriptor().key() != key {
+                return Err(AdapterError::PendingTransactionActive);
             }
+            if io_write_commit_plan.is_some() {
+                return Err(AdapterError::UnexpectedIoWriteCommitPlan);
+            }
+            return if pending.descriptor().operation() == BusOperation::IoWrite
+                && pending.descriptor().address() == address
+                && pending.descriptor().write_data() == write_data
+            {
+                Ok(key)
+            } else {
+                Err(AdapterError::DescriptorMismatch)
+            };
         }
 
         let descriptor = match operation {
@@ -346,12 +376,18 @@ impl Z80BusAdapter {
         }
 
         if m1_refresh {
-            if self.terminal_through.is_some_and(|terminal| transaction_id <= terminal) {
+            if self
+                .terminal_through
+                .is_some_and(|terminal| transaction_id <= terminal)
+            {
                 return Err(AdapterError::TransactionAlreadyTerminal);
             }
             return Err(AdapterError::NoPendingTransaction);
         }
-        if self.terminal_through.is_some_and(|terminal| transaction_id <= terminal) {
+        if self
+            .terminal_through
+            .is_some_and(|terminal| transaction_id <= terminal)
+        {
             return Err(AdapterError::TransactionAlreadyTerminal);
         }
 
@@ -436,11 +472,7 @@ impl Z80BusAdapter {
         self.validate_pending_key(key)?;
         if !matches!(
             self.pending_operation,
-            Some(
-                BusOperation::OpcodeFetch
-                    | BusOperation::MemoryRead
-                    | BusOperation::IoRead
-            )
+            Some(BusOperation::OpcodeFetch | BusOperation::MemoryRead | BusOperation::IoRead)
         ) {
             return Err(AdapterError::WrongOperation);
         }
@@ -783,17 +815,16 @@ mod tests {
     };
     use sun_device_contracts::{
         DeviceIdentity, DeviceRevision, EvidenceClass as DeviceEvidenceClass,
-        IoCommitAuthorization, IoCommitAuthorizationSelector, IoCommitRuntimeIdentity, IoDirection,
-        IoOperationId, IoReadAuthorization, IoReadAuthorizationSelector, IoReadDriveDisposition,
+        InterruptAcknowledgeAuthorizationSelector, IoCommitAuthorization,
+        IoCommitAuthorizationSelector, IoCommitRuntimeIdentity, IoDirection, IoOperationId,
+        IoReadAuthorization, IoReadAuthorizationSelector, IoReadDriveDisposition,
         IoReadEffectDisposition, IoReadEffectId, IoReadOperationContract, IoReadSampleBoundary,
-        InterruptAcknowledgeAuthorizationSelector, PortMatch, ProfileIdentity,
-        SoftwareDeviceModelIdentity, TestEvidence,
+        PortMatch, ProfileIdentity, SoftwareDeviceModelIdentity, TestEvidence,
         resolve_software_compatibility_interrupt_acknowledge_authorization,
     };
     use sun_z80_core::{
-        InterruptAcknowledgePhase, InterruptAcknowledgePins, IoCyclePhase, IoReadPins,
-        IoWritePins, M1Phase, M1Pins, MemoryWritePhase, Z80, Z80Action, Z80InterruptMode,
-        Z80Registers,
+        InterruptAcknowledgePhase, InterruptAcknowledgePins, IoCyclePhase, IoReadPins, IoWritePins,
+        M1Phase, M1Pins, MemoryWritePhase, Z80, Z80Action, Z80InterruptMode, Z80Registers,
     };
 
     fn io_write_authorization(owner_id: u64, port_address: u16) -> IoCommitAuthorization {
@@ -1457,11 +1488,8 @@ mod tests {
         let selector = InterruptAcknowledgeAuthorizationSelector::new(
             ProfileIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
             SoftwareDeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
-            DeviceIdentity::new(
-                "sms-physical-identity-unresolved",
-                DeviceRevision::Unknown,
-            )
-            .unwrap(),
+            DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
+                .unwrap(),
             IoOperationId::new("sms1.vdp.interrupt-acknowledge").unwrap(),
         );
         resolve_software_compatibility_interrupt_acknowledge_authorization(
@@ -1501,7 +1529,14 @@ mod tests {
         let key = adapter
             .admit_action_with_interrupt_ack_authorization(action, Some(authorization))
             .unwrap();
-        assert_eq!(key, TransactionKey { owner, id: 22, generation });
+        assert_eq!(
+            key,
+            TransactionKey {
+                owner,
+                id: 22,
+                generation
+            }
+        );
 
         adapter
             .record_wait_sample(
@@ -1562,5 +1597,4 @@ mod tests {
         );
         assert!(!adapter.has_pending_transaction());
     }
-
 }

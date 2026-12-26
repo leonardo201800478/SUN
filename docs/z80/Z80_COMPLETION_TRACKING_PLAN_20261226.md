@@ -837,3 +837,13 @@ A implementação V1 do SUN foi consultada como fonte direta de comportamento pa
 - `Z80_OPCODE_MATRIX_20261225.md/.tsv`: contagens de opcode permanecem inalteradas; esta fatia valida um caminho de entrada/continuação IM0 e não adiciona opcode novo ao inventário de 1.792 encodings. A matriz de prefixos, e não a matriz de opcode, é o lugar correto para a nova sequência.
 - Contratos INTACK e snapshot não mudaram nesta PR: #2139 adiciona testes de handoff/restore sobre os contratos já integrados em #2138. A documentação de contrato permanece válida e não foi artificialmente versionada.
 - Estado do marco: IMPLEMENTED = PASS; VALIDATED = PENDING para o HEAD atualizado após a extensão do validador da matriz; MERGED = PENDING.
+
+
+### E7.1 — Q latch de admissão ED e preservação fora do escopo (26/12/2026)
+
+- **IMPLEMENTED (candidate):** as quatro famílias ED modeladas (RRD/RLD, transferência em bloco, comparação em bloco e I/O em bloco) capturam Q de entrada em Q-previous e iniciam Q=0 na admissão do opcode ED.
+- **IMPLEMENTED (candidate):** a execução das famílias ED atualiza Q quando a operação produz novas flags; aliases ED 70/71 preservam Q e Q-previous conforme o contrato já existente.
+- **IMPLEMENTED (candidate):** fetch M1 comum e INT acknowledge não alteram Q/Q-previous. Prefixos DD/FD limpam Q-previous conforme a observação comportamental V1 usada para SCF/CCF.
+- **TESTS ADDED:** fetch M1 preserva os latches Q conhecidos/desconhecidos; testes ED existentes cobrem captura, reset temporário, atualização e preservação por família, incluindo snapshots/WAIT.
+- **VALIDATED / MERGED:** PENDING até CI do SHA da PR.
+- **Limite:** F3/F5 em SCF/CCF quando Q-previous permanece UNKNOWN no estado sintético inicial não é resolvido por este lote; UNKNOWN não é convertido em zero.

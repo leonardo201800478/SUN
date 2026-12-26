@@ -35,12 +35,12 @@ use sun_chronos_time::{ClockDomain, MachineTime};
 use sun_device_contracts::{
     AuthorizationError, DeviceIdentity, HardwareIdentityRequirements,
     InterruptAcknowledgeAuthorization, InterruptAcknowledgeAuthorizationSelector,
-    IoAuthorizationBasis,
-    IoCommitAuthorization, IoCommitAuthorizationSelector, IoCommitRuntimeIdentity, IoDirection,
-    IoOperationId, IoReadAuthorization, IoReadAuthorizationSelector, IoReadDriveDisposition,
-    IoReadEffectDisposition, IoReadEffectId, IoReadOperationContract, IoReadSampleBoundary,
-    PortMatch, ProfileIdentity, SmsHardwareProfileIdentity, SoftwareDeviceModelIdentity,
-    resolve_io_commit_authorization, resolve_io_read_authorization,
+    IoAuthorizationBasis, IoCommitAuthorization, IoCommitAuthorizationSelector,
+    IoCommitRuntimeIdentity, IoDirection, IoOperationId, IoReadAuthorization,
+    IoReadAuthorizationSelector, IoReadDriveDisposition, IoReadEffectDisposition, IoReadEffectId,
+    IoReadOperationContract, IoReadSampleBoundary, PortMatch, ProfileIdentity,
+    SmsHardwareProfileIdentity, SoftwareDeviceModelIdentity, resolve_io_commit_authorization,
+    resolve_io_read_authorization,
     resolve_software_compatibility_interrupt_acknowledge_authorization,
     resolve_software_compatibility_io_commit_authorization,
     resolve_software_compatibility_io_read_authorization,
@@ -57,8 +57,8 @@ use sun_sms_vdp::{SmsVdp, VdpRenderError, VdpRgbStaticFrame};
 use sun_z80_bus_adapter::Z80BusAdapter;
 use sun_z80_chronos_bridge::{BridgeError, GrantDecision, Z80ChronosBridge};
 use sun_z80_core::{
-    InterruptAcknowledgePhase, M1Phase, MemoryWritePhase, Z80, Z80Action,
-    Z80ArchitecturalState, Z80InterruptMode, Z80Registers, Z80TStateInput,
+    InterruptAcknowledgePhase, M1Phase, MemoryWritePhase, Z80, Z80Action, Z80ArchitecturalState,
+    Z80InterruptMode, Z80Registers, Z80TStateInput,
 };
 
 /// Identity of the implemented software device model, not physical silicon.
@@ -1157,7 +1157,9 @@ impl SmsMachine {
                     Z80InterruptMode::Mode1 => 1,
                     Z80InterruptMode::Mode2 => 2,
                 };
-                if self.resolve_interrupt_acknowledge_authorization(mode).is_err()
+                if self
+                    .resolve_interrupt_acknowledge_authorization(mode)
+                    .is_err()
                     || pins.vector_sample
                 {
                     return Ok(MachineStepOutcome::BlockUnresolved {
@@ -8001,16 +8003,28 @@ mod tests {
             software_compatibility_context(),
             architectural_state,
         );
-        let authorization = machine.resolve_interrupt_acknowledge_authorization(1).unwrap();
+        let authorization = machine
+            .resolve_interrupt_acknowledge_authorization(1)
+            .unwrap();
         assert_eq!(
             authorization.effect_disposition(),
             sun_device_contracts::InterruptAcknowledgeEffectDisposition::None
         );
-        assert!(machine.resolve_interrupt_acknowledge_authorization(0).is_err());
+        assert!(
+            machine
+                .resolve_interrupt_acknowledge_authorization(0)
+                .is_err()
+        );
         machine.bridge.set_interrupt_lines(true, false);
 
         assert_eq!(run_fixture_instruction(&mut machine), 0x00);
-        assert!(machine.bridge.cpu().architectural_state().int_accept_pending);
+        assert!(
+            machine
+                .bridge
+                .cpu()
+                .architectural_state()
+                .int_accept_pending
+        );
         let pc_after_instruction = machine.bridge.cpu().registers().pc;
         let r_after_instruction = machine.bridge.cpu().registers().r;
         machine.begin_instruction().unwrap();
@@ -8024,10 +8038,16 @@ mod tests {
         assert_eq!(machine.bridge.cpu().registers().pc, pc_after_instruction);
         assert_eq!(
             machine.bridge.cpu().registers().r,
-            (r_after_instruction & 0x80)
-                | (r_after_instruction.wrapping_add(1) & 0x7F)
+            (r_after_instruction & 0x80) | (r_after_instruction.wrapping_add(1) & 0x7F)
         );
-        assert!(machine.bridge.cpu().architectural_state().interrupt_lines.int_level);
+        assert!(
+            machine
+                .bridge
+                .cpu()
+                .architectural_state()
+                .interrupt_lines
+                .int_level
+        );
         assert_eq!(
             machine.bridge.cpu().next_action().unwrap(),
             Z80Action::InternalTState {
@@ -8085,10 +8105,20 @@ mod tests {
             software_compatibility_context(),
             architectural_state,
         );
-        assert!(machine.resolve_interrupt_acknowledge_authorization(0).is_err());
+        assert!(
+            machine
+                .resolve_interrupt_acknowledge_authorization(0)
+                .is_err()
+        );
         machine.bridge.set_interrupt_lines(true, false);
         assert_eq!(run_fixture_instruction(&mut machine), 0x00);
-        assert!(machine.bridge.cpu().architectural_state().int_accept_pending);
+        assert!(
+            machine
+                .bridge
+                .cpu()
+                .architectural_state()
+                .int_accept_pending
+        );
 
         machine.begin_instruction().unwrap();
         let before_cpu = machine.bridge.cpu().snapshot();
@@ -8110,5 +8140,4 @@ mod tests {
                     && pins.phase == InterruptAcknowledgePhase::T1
         ));
     }
-
 }
