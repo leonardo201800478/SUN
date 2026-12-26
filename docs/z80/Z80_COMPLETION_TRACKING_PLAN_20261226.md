@@ -663,3 +663,17 @@ Functional HEAD `fc697bc3be85fadc211ed90bc843151458e06d1e`:
 - Release build, fmt and Clippy selective substeps: SKIPPED; not counted as PASS.
 
 **Status:** IMPLEMENTED + VALIDATED for eleven IM0 cases / 07E closure PENDING / MERGED NO. Snapshot/replay partition equivalence remains a distinct next gate (08A/08B), not inferred from the per-T-state restore tests.
+
+## Z80-08A — bridge-level composite snapshot (partial scope; pending validation)
+
+Functional candidate: `7c2b4af510c9762afdeea2236bd81920b89fb503` on PR #2138.
+
+Implemented candidate API in `z80-chronos-bridge`:
+- Versioned opaque `Z80ChronosBridgeSnapshot` captures the common `ClockDomainSnapshot`, `Z80Snapshot`, `Z80BusAdapterSnapshot`, next grant ID, pending grant, pending `AdvancePlan`, pending endpoint (including retained opaque device authorizations), identity-validation state and faulted state.
+- Restore reconstructs all three owned participants before publishing a bridge and validates schema, CPU/adapter owner+generation, pending grant/plan pairing, grant/action/time consistency, endpoint/action/time consistency, and pending adapter transaction identity/operation.
+- Invalid or mismatched snapshots fail closed as `SnapshotIncompatible`; the source bridge is never mutated.
+- Snapshot explicitly documents its boundary: it is a **bridge-level CPU+adapter+clock snapshot**, not a complete SMS machine/BUS-A06 snapshot. SMS memory, mapper, VDP, PSG, external device event sources and owner-level replay log/cursor remain outside this payload and must be composed by the machine owner.
+
+Added tests for idle round-trip, in-flight T-state grant with adapter transaction, pending adapter transaction between T-states, retained endpoint without double clock advancement, and rejection of wrong schema/mismatched identity/inconsistent grant-plan state.
+
+The first exact-HEAD CI attempt (`263599c6244df5e37903121d02d0a302f824f2cd`) failed at Rust compilation because the `IoReadPins` and `IoWritePins` variants were combined in one pattern arm despite being distinct types. This was corrected by separate match arms in `7c2b4af...`. The corrected candidate remains **IMPLEMENTED / VALIDATED PENDING** until its exact-HEAD CI completes. Do not mark BUS-A06 or a full machine snapshot closed from this bridge-local work.
