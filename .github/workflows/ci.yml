@@ -168,85 +168,85 @@ jobs:
           workspaces: . -> target
           shared-key: sun-v2-windows-x64
       - name: Format Z80 package
-        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.z80_core == 'true' || needs.changes.outputs.sms_integration == 'true'
+        if: (github.event_name != 'pull_request' || github.event.pull_request.draft != true) && (github.event_name == 'workflow_dispatch' || needs.changes.outputs.z80_core == 'true' || needs.changes.outputs.sms_integration == 'true')
         run: cargo fmt --manifest-path Cargo.toml -p sun-z80-core -- --check
       - name: Clippy Z80 package and tests
-        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.z80_core == 'true' || needs.changes.outputs.sms_integration == 'true'
+        if: (github.event_name != 'pull_request' || github.event.pull_request.draft != true) && (github.event_name == 'workflow_dispatch' || needs.changes.outputs.z80_core == 'true' || needs.changes.outputs.sms_integration == 'true')
         run: cargo clippy --manifest-path Cargo.toml -p sun-z80-core --lib --tests --locked --target x86_64-pc-windows-msvc -- -D warnings
       - name: Test Z80 package
         if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.z80_core == 'true' || needs.changes.outputs.sms_integration == 'true'
         run: cargo test --manifest-path Cargo.toml -p sun-z80-core --locked --target x86_64-pc-windows-msvc
       - name: Format VDP package
-        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.vdp_core == 'true' || needs.changes.outputs.sms_integration == 'true'
+        if: (github.event_name != 'pull_request' || github.event.pull_request.draft != true) && (github.event_name == 'workflow_dispatch' || needs.changes.outputs.vdp_core == 'true' || needs.changes.outputs.sms_integration == 'true')
         run: cargo fmt --manifest-path Cargo.toml -p sun-sms-vdp -- --check
       - name: Clippy VDP package and tests
-        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.vdp_core == 'true' || needs.changes.outputs.sms_integration == 'true'
+        if: (github.event_name != 'pull_request' || github.event.pull_request.draft != true) && (github.event_name == 'workflow_dispatch' || needs.changes.outputs.vdp_core == 'true' || needs.changes.outputs.sms_integration == 'true')
         run: cargo clippy --manifest-path Cargo.toml -p sun-sms-vdp --lib --tests --locked --target x86_64-pc-windows-msvc -- -D warnings
       - name: Test VDP package
         if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.vdp_core == 'true' || needs.changes.outputs.sms_integration == 'true'
         run: cargo test --manifest-path Cargo.toml -p sun-sms-vdp --locked --target x86_64-pc-windows-msvc
       - name: Format PSG package
-        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.psg_core == 'true' || needs.changes.outputs.sms_integration == 'true'
+        if: (github.event_name != 'pull_request' || github.event.pull_request.draft != true) && (github.event_name == 'workflow_dispatch' || needs.changes.outputs.psg_core == 'true' || needs.changes.outputs.sms_integration == 'true')
         run: cargo fmt --manifest-path Cargo.toml -p sun-sms-psg -- --check
       - name: Clippy PSG package and tests
-        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.psg_core == 'true' || needs.changes.outputs.sms_integration == 'true'
+        if: (github.event_name != 'pull_request' || github.event.pull_request.draft != true) && (github.event_name == 'workflow_dispatch' || needs.changes.outputs.psg_core == 'true' || needs.changes.outputs.sms_integration == 'true')
         run: cargo clippy --manifest-path Cargo.toml -p sun-sms-psg --lib --tests --locked --target x86_64-pc-windows-msvc -- -D warnings
       - name: Test PSG package
         if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.psg_core == 'true' || needs.changes.outputs.sms_integration == 'true'
         run: cargo test --manifest-path Cargo.toml -p sun-sms-psg --locked --target x86_64-pc-windows-msvc
       - name: Format SMS audio DSP package
-        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.psg_core == 'true'
+        if: (github.event_name != 'pull_request' || github.event.pull_request.draft != true) && (github.event_name == 'workflow_dispatch' || needs.changes.outputs.psg_core == 'true')
         run: cargo fmt --manifest-path Cargo.toml -p sun-sms-audio-dsp -- --check
       - name: Clippy SMS audio DSP package and tests
-        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.psg_core == 'true'
+        if: (github.event_name != 'pull_request' || github.event.pull_request.draft != true) && (github.event_name == 'workflow_dispatch' || needs.changes.outputs.psg_core == 'true')
         run: cargo clippy --manifest-path Cargo.toml -p sun-sms-audio-dsp --lib --tests --locked --target x86_64-pc-windows-msvc -- -D warnings
       - name: Test SMS audio DSP package
         if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.psg_core == 'true'
         run: cargo test --manifest-path Cargo.toml -p sun-sms-audio-dsp --locked --target x86_64-pc-windows-msvc
       - name: Format FM package
-        if: needs.changes.outputs.fm_core == 'true'
+        if: (github.event_name != 'pull_request' || github.event.pull_request.draft != true) && (needs.changes.outputs.fm_core == 'true')
         run: cargo fmt --manifest-path Cargo.toml -p sun-sms-fm -- --check
       - name: Clippy FM package and tests
-        if: needs.changes.outputs.fm_core == 'true'
+        if: (github.event_name != 'pull_request' || github.event.pull_request.draft != true) && (needs.changes.outputs.fm_core == 'true')
         run: cargo clippy --manifest-path Cargo.toml -p sun-sms-fm --lib --tests --locked --target x86_64-pc-windows-msvc -- -D warnings
       - name: Test FM package
         if: needs.changes.outputs.fm_core == 'true'
         run: cargo test --manifest-path Cargo.toml -p sun-sms-fm --locked --target x86_64-pc-windows-msvc
       - name: Format SMS memory package
-        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_integration == 'true'
+        if: (github.event_name != 'pull_request' || github.event.pull_request.draft != true) && (github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_integration == 'true')
         run: cargo fmt --manifest-path Cargo.toml -p sun-sms-memory -- --check
       - name: Clippy SMS memory package and tests
-        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_integration == 'true'
+        if: (github.event_name != 'pull_request' || github.event.pull_request.draft != true) && (github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_integration == 'true')
         run: cargo clippy --manifest-path Cargo.toml -p sun-sms-memory --lib --tests --locked --target x86_64-pc-windows-msvc -- -D warnings
       - name: Test SMS memory package
         if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_integration == 'true'
         run: cargo test --manifest-path Cargo.toml -p sun-sms-memory --locked --target x86_64-pc-windows-msvc
 
       - name: Format SMS firmware package
-        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_firmware == 'true'
+        if: (github.event_name != 'pull_request' || github.event.pull_request.draft != true) && (github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_firmware == 'true')
         run: cargo fmt --manifest-path Cargo.toml -p sun-sms-firmware -- --check
       - name: Clippy SMS firmware package and tests
-        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_firmware == 'true'
+        if: (github.event_name != 'pull_request' || github.event.pull_request.draft != true) && (github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_firmware == 'true')
         run: cargo clippy --manifest-path Cargo.toml -p sun-sms-firmware --lib --tests --locked --target x86_64-pc-windows-msvc -- -D warnings
       - name: Test SMS firmware package
         if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_firmware == 'true'
         run: cargo test --manifest-path Cargo.toml -p sun-sms-firmware --locked --target x86_64-pc-windows-msvc
 
       - name: Format CHRONOS bridge package
-        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_integration == 'true'
+        if: (github.event_name != 'pull_request' || github.event.pull_request.draft != true) && (github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_integration == 'true')
         run: cargo fmt --manifest-path Cargo.toml -p sun-z80-chronos-bridge -- --check
       - name: Clippy CHRONOS bridge package and tests
-        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_integration == 'true'
+        if: (github.event_name != 'pull_request' || github.event.pull_request.draft != true) && (github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_integration == 'true')
         run: cargo clippy --manifest-path Cargo.toml -p sun-z80-chronos-bridge --lib --tests --locked --target x86_64-pc-windows-msvc -- -D warnings
       - name: Test CHRONOS bridge package
         if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_integration == 'true'
         run: cargo test --manifest-path Cargo.toml -p sun-z80-chronos-bridge --locked --target x86_64-pc-windows-msvc
 
       - name: Format SMS integration package
-        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_integration == 'true'
+        if: (github.event_name != 'pull_request' || github.event.pull_request.draft != true) && (github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_integration == 'true')
         run: cargo fmt --manifest-path Cargo.toml -p sun-sms-machine -- --check
       - name: Clippy SMS integration package and tests
-        if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_integration == 'true'
+        if: (github.event_name != 'pull_request' || github.event.pull_request.draft != true) && (github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_integration == 'true')
         run: cargo clippy --manifest-path Cargo.toml -p sun-sms-machine --lib --tests --locked --target x86_64-pc-windows-msvc -- -D warnings
       - name: Test SMS integration package
         if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.sms_integration == 'true'
@@ -285,15 +285,17 @@ jobs:
           workspaces: . -> target
           shared-key: sun-v2-windows-x64
       - name: Format SUN V2 workspace
+        if: github.event_name != 'pull_request' || github.event.pull_request.draft != true
         run: cargo fmt --manifest-path Cargo.toml --all -- --check
       - name: Clippy SUN V2 workspace on Windows x64
+        if: github.event_name != 'pull_request' || github.event.pull_request.draft != true
         run: cargo clippy --manifest-path Cargo.toml --workspace --all-targets --locked --target x86_64-pc-windows-msvc -- -D warnings
       - name: Test SUN V2 workspace unit and integration targets on Windows x64
         run: cargo test --manifest-path Cargo.toml --workspace --all-targets --locked --target x86_64-pc-windows-msvc
   windows-release-build:
     name: Windows Rust release build — SUN V2 only
     needs: [changes]
-    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.desktop == 'true' || needs.changes.outputs.rust_workspace == 'true'
+    if: (github.event_name == 'workflow_dispatch' || needs.changes.outputs.desktop == 'true' || needs.changes.outputs.rust_workspace == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.draft != true)
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
