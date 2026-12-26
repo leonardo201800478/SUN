@@ -1,5 +1,15 @@
 # SUN V2 — estado operacional (26/12/2026)
 
+## Candidato Z80-07B — aceitação INT (26/12/2026)
+
+- Branch: feat/z80-07b-int-acceptance-20261226, baseada no HEAD 31795e4fba643c3eaabe9406d5f1e48946dbf8eb após #2136.
+- Escopo implementado no candidato: latch CPU-local int_accept_pending; aceitação no boundary de instrução após expiração correta de EI delay; IFF1/IFF2 limpos; linha INT externa preservada; NMI pendente tem prioridade; HALT sai quando INT é aceita no boundary de refresh; snapshot CPU-local v42.
+- Fail-closed de transição: como 07C ainda não implementa o ciclo Interrupt Acknowledge, begin_instruction retorna Z80Error::InterruptServicePending sem reservar transaction ID nem buscar opcode quando INT já foi aceita. Não há M1 comum/callback substituindo acknowledge.
+- Testes adicionados: INT habilitada/desabilitada; EI→NOP; EI→ED prefix; DI; prioridade NMI; desasserção após aceitação; round-trip de snapshot; INT em HALT.
+- PENDING: revisão adversarial interna, CI do SHA exato, correções decorrentes, merge. Não marcar VALIDATED/MERGED antes dos checks.
+- Próxima etapa: Z80-07C — adapter/bridge Interrupt Acknowledge com M1+IORQ, dois TW automáticos, WAIT externo, SAMPLE do vetor e efeito/COMMIT device-side conforme evidência aceita.
+
+
 ## Checkpoint vigente após PR #2133 e auditoria integral Z80 (26/12/2026)
 
 - Baseline auditada de `main`: `3baf43ebe5bf9865f35c7b49e53f61f5f7a6eba4`.
