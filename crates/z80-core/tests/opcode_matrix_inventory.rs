@@ -527,9 +527,14 @@ fn repeated_prefix_matrix_records_precedence_and_exceptions() {
             && matches!(sequence_parts[1], "DD" | "FD")
             && matches!(
                 sequence_parts[2],
-                "44" | "45" | "4C" | "4D" | "54" | "55" | "5C" | "5D" | "60" | "61"
-                    | "62" | "63" | "64" | "65" | "67" | "68" | "69" | "6A" | "6B" | "6C"
-                    | "6D" | "6F" | "7C" | "7D"
+                "44" | "45"
+                    | "4C" | "4D"
+                    | "54" | "55"
+                    | "5C" | "5D"
+                    | "60" | "61" | "62" | "63" | "64" | "65"
+                    | "67" | "68" | "69" | "6A" | "6B" | "6C"
+                    | "6D" | "6F"
+                    | "7C" | "7D"
             );
         let is_e4c_sequence = sequence_parts.len() == 3
             && matches!(sequence_parts[0], "DD" | "FD")
