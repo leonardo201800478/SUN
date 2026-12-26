@@ -846,6 +846,11 @@ impl Z80ChronosBridge {
             Z80Action::IoRead(pins) if pins.phase == IoCyclePhase::T3 && pins.data_sample => {
                 BusBoundary::IoReadT3Inference
             }
+            Z80Action::InterruptAcknowledge(pins)
+                if pins.phase == InterruptAcknowledgePhase::T3 && pins.vector_sample =>
+            {
+                BusBoundary::InterruptVectorT3
+            }
             _ => {
                 self.faulted = true;
                 return Err(CommitError::Transaction(
