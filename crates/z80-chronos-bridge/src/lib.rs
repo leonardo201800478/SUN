@@ -2864,9 +2864,9 @@ mod tests {
         uninterrupted.begin_instruction().unwrap();
         partitioned.begin_instruction().unwrap();
 
-        for wait_id in 0..4 {
-            run_grant(&mut uninterrupted, u128::MAX, wait_id);
-            run_grant(&mut partitioned, u128::MAX, wait_id);
+        for _ in 0..4 {
+            run_grant(&mut uninterrupted, u128::MAX, 0);
+            run_grant(&mut partitioned, u128::MAX, 0);
 
             let cut = partitioned.snapshot();
             partitioned = Z80ChronosBridge::restore(cut).unwrap();
