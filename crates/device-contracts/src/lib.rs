@@ -1173,7 +1173,7 @@ const SMS1_INTACK_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity {
     class: EvidenceClass::Observation,
     review: EvidenceReviewDisposition::Accepted,
     source_locator: "docs/compatibility/SMS1_INTACK_COMPATIBILITY_20261226.md",
-    source_revision: "ad3c0fa2a0b1a4bbd2a2f8e5d8d8b10b1f4b9e",
+    source_revision: "ad3c0fa54ab10282c766447ff1220be9331ff0f6",
     observation_scenario: Some("SMS1 NTSC Japan INTACK: IM1 vector ignored; VDP pending state unchanged"),
 };
 
