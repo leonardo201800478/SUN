@@ -802,6 +802,7 @@ Exact-HEAD validation for `4e56b7d687299d09962bd03b486da6926b819cd4` is now full
 
 - **Estado:** MERGED em `main` por squash.
 - **Merge commit:** `99c3c852d6a0a90efd4504c0986c24ca64edd717`.
+- **Base documental reconciliada:** a PR #2137 foi atualizada para a base `main` no merge SHA `99c3c852d6a0a90efd4504c0986c24ca64edd717`; o diff documental não deve revalidar os arquivos funcionais já integrados.
 - **HEAD funcional validado:** `8254e254f46431cc236ddbafd946dc28b1bbf312`.
 - **SUN V2 CI:** run `52009174481` SUCCESS; workspace regression, targeted SMS component regression, Rust quality/unit regression, Linux A08-5, R3 source package e documentation patch hygiene PASS.
 - **R4 bus adversarial probes:** run `52009174482` SUCCESS.
