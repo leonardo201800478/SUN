@@ -7289,7 +7289,7 @@ fn cpl_complements_a_and_sets_h_and_n_preserving_szpv() {
 fn base_alu_flags_update_q_and_capture_previous_q() {
     let mut registers = Z80Registers::default();
     registers.a = 0x10;
-    registers.b = 0x01;
+    registers.bc = 0x0100;
     let state = Z80ArchitecturalState {
         q: Some(0xA5),
         q_previous: Some(0x3C),
@@ -15315,7 +15315,7 @@ fn instruction_fetch_shifts_q_into_previous_and_clears_q() {
 #[test]
 fn cb_flag_writers_update_q_and_res_set_leave_q_clear() {
     let mut registers = Z80Registers::default();
-    registers.b = 0x80;
+    registers.bc = 0x8000;
     let state = Z80ArchitecturalState {
         q: Some(0x44),
         q_previous: Some(0x55),
@@ -15324,7 +15324,7 @@ fn cb_flag_writers_update_q_and_res_set_leave_q_clear() {
     let mut cpu = Z80::new_with_architectural_state(registers, state);
 
     execute_cb_register_instruction(&mut cpu, 0x00); // RLC B
-    assert_eq!(cpu.registers().b, 0x01);
+    assert_eq!(cpu.registers().bc, 0x0100);
     assert_eq!(cpu.architectural_state().q_previous, Some(0x44));
     assert_eq!(
         cpu.architectural_state().q,
@@ -15334,7 +15334,7 @@ fn cb_flag_writers_update_q_and_res_set_leave_q_clear() {
     let previous_q = cpu.architectural_state().q;
     cpu.acknowledge_instruction_boundary().unwrap();
     execute_cb_register_instruction(&mut cpu, 0x80); // RES 0,B
-    assert_eq!(cpu.registers().b, 0x00);
+    assert_eq!(cpu.registers().bc, 0x0000);
     assert_eq!(cpu.architectural_state().q_previous, previous_q);
     assert_eq!(cpu.architectural_state().q, Some(0));
 }
