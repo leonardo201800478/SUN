@@ -8623,8 +8623,8 @@ fn ed_out_c_zero_alias_commits_zero_and_preserves_flags_with_wait() {
     assert_eq!(cpu.registers().pc, 0x5202);
     assert_eq!(cpu.registers().r, 2);
     assert_eq!(cpu.architectural_state().f, 0xD7);
-    assert_eq!(cpu.architectural_state().q, Some(0x44));
-    assert_eq!(cpu.architectural_state().q_previous, Some(0x22));
+    assert_eq!(cpu.architectural_state().q, Some(0));
+    assert_eq!(cpu.architectural_state().q_previous, Some(0x44));
     assert_eq!(cpu.architectural_state().wz, Some(0x7E80));
     assert_eq!(
         cpu.next_action().unwrap(),
