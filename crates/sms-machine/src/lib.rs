@@ -8067,7 +8067,6 @@ mod tests {
         );
     }
 
-}
 
     #[test]
     fn sms1_profile_blocks_im0_intack_before_chronos_grant_without_mutation() {
