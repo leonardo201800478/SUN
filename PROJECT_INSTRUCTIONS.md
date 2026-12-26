@@ -1,6 +1,6 @@
 > **Checkpoint de produção — 26/12/2026:** main = `c6fa2789c0cbe15141a4c9ae8590ec5f3d398440`; PR #2131 E4D e PR #2132 E4E MERGED; CI pós-merge #16917 em execução.
 > **Cobertura Z80 DD/FD em main:** 246 implementados + 3 prefixos parciais + 7 faltantes por espaço. DDCB/FDCB completos no inventário (256 por espaço).
-> **Nova PR #2133 F-028:** 12 encodings em branch nova, com INC/DEC e LD imediato de IXH/IXL/IYH/IYL. VALIDATED=PENDING; MERGED=PENDING.
+> **Nova PR #2133 F-028:** 12 encodings em branch nova, com INC/DEC e LD imediato de IXH/IXL/IYH/IYL. VALIDATED=PASS no HEAD `adf014c2f4be8b855bab366d3ffbbdc8b716d5da` (CI #16921 e R4 #678); MERGED=PENDING.
 > **Família IXH/IXL/IYH/IYL:** E4D (48) e E4E (32) integrados; F-028 (12) em PR. Próxima sequência: interrupções/CHRONOS, depois auditoria E7.
 
 > ---
