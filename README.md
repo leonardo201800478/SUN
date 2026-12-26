@@ -1,7 +1,7 @@
 > **Checkpoint operacional — 26/12/2026:** baseline auditada de `main` = `3baf43ebe5bf9865f35c7b49e53f61f5f7a6eba4`; PR #2133 F-028 integrada. CI pós-merge #16925 / run `51958990568` SUCCESS.
 > **Z80 DD/FD em main:** 252 implementados por espaço, 3 prefixos parciais e 1 estado classificado como ausente por espaço; DDCB/FDCB completos (256 por espaço). Snapshot CPU-local schema v41.
 > **Família IXH/IXL/IYH/IYL:** E4D (48), E4E (32) e F-028 (12) integrados — 92 encodings.
-> **Auditoria integral Z80:** branch `audit/z80-full-20261226`. Defeito P0 confirmado em saída de HALT por INT/NMI; aceitação INT/IM0/1/2 e acknowledge ainda não implementados; E7 aberto. A auditoria registra correções e construções necessárias antes de declarar o processador concluído.
+> **Auditoria integral Z80:** [PR #2135](https://github.com/leonardo201800478/SUN/pull/2135), branch `audit/z80-full-20261226`. Defeito P0 confirmado em saída de HALT por INT/NMI; aceitação INT/IM0/1/2 e acknowledge ainda não implementados; E7 aberto. A auditoria registra correções e construções necessárias antes de declarar o processador concluído.
 
 > ---
 >
