@@ -2724,4 +2724,148 @@ mod tests {
             Err(BridgeError::StaleGrant)
         );
     }
+
+
+    #[test]
+    fn bridge_snapshot_round_trips_idle_state() {
+        let bridge = bridge(1, 3);
+        let snapshot = bridge.snapshot();
+
+        assert_eq!(snapshot.version(), Z80_CHRONOS_BRIDGE_SNAPSHOT_VERSION);
+        let restored = Z80ChronosBridge::restore(snapshot).unwrap();
+        assert_eq!(restored.snapshot(), snapshot);
+    }
+
+    #[test]
+    fn bridge_snapshot_restores_pending_grant_and_adapter_transaction() {
+        let mut original = bridge(1, 3);
+        original.begin_instruction().unwrap();
+        let grant = grant_unconstrained(&mut original);
+        let snapshot = original.snapshot();
+
+        assert!(snapshot.has_pending_grant());
+        assert!(!snapshot.has_pending_endpoint());
+        let mut restored = Z80ChronosBridge::restore(snapshot).unwrap();
+        assert_eq!(restored.current_time(), grant.at());
+        assert_eq!(restored.cpu().next_action().unwrap(), grant.action());
+        assert_eq!(
+            restored.adapter().snapshot().pending_key,
+            grant.transaction_key()
+        );
+
+        restored
+            .complete_grant(grant, Z80TStateInput::default())
+            .unwrap();
+        assert!(matches!(
+            restored.cpu().next_action().unwrap(),
+            Z80Action::M1(pins) if pins.phase == M1Phase::T2
+        ));
+    }
+
+    #[test]
+    fn bridge_snapshot_restores_pending_adapter_between_tstates() {
+        let mut original = bridge(1, 3);
+        original.begin_instruction().unwrap();
+        let first = grant_unconstrained(&mut original);
+        original
+            .complete_grant(first, Z80TStateInput::default())
+            .unwrap();
+
+        let snapshot = original.snapshot();
+        assert!(!snapshot.has_pending_grant());
+        assert!(!snapshot.has_pending_endpoint());
+        assert!(snapshot.adapter().pending_key.is_some());
+
+        let mut restored = Z80ChronosBridge::restore(snapshot).unwrap();
+        assert_eq!(restored.snapshot(), snapshot);
+        run_grant(&mut restored, u128::MAX, 0);
+        assert!(matches!(
+            restored.cpu().next_action().unwrap(),
+            Z80Action::M1(pins) if pins.phase == M1Phase::T3
+        ));
+    }
+
+    #[test]
+    fn bridge_snapshot_restores_pending_endpoint_without_double_advancing() {
+        let mut original = bridge(1, 3);
+        original.begin_instruction().unwrap();
+        let deadline = OwnedDeadline {
+            identity: TemporalIdentity {
+                owner: 10,
+                id: 20,
+                generation: 1,
+            },
+            at: MachineTime::from_ticks(3),
+        };
+        let constraints =
+            AdvanceConstraints::new(MachineTime::from_ticks(3)).with_deadline(deadline);
+
+        assert!(matches!(
+            original
+                .grant_next_tstate_with_constraints(constraints)
+                .unwrap(),
+            GrantDecision::StoppedAtEndpoint { .. }
+        ));
+        let snapshot = original.snapshot();
+        assert!(!snapshot.has_pending_grant());
+        assert!(snapshot.has_pending_endpoint());
+        assert_eq!(snapshot.clock().total_cycles, 1);
+
+        let mut restored = Z80ChronosBridge::restore(snapshot).unwrap();
+        assert_eq!(restored.current_time(), MachineTime::from_ticks(3));
+        assert_eq!(restored.clock().total_cycles(), 1);
+        assert!(matches!(
+            restored
+                .grant_next_tstate_with_constraints(constraints)
+                .unwrap(),
+            GrantDecision::StoppedAtEndpoint { .. }
+        ));
+        assert_eq!(restored.clock().total_cycles(), 1);
+
+        let released = restored
+            .grant_next_tstate_with_constraints(AdvanceConstraints::new(
+                MachineTime::from_ticks(3),
+            ))
+            .unwrap();
+        let GrantDecision::Granted(grant) = released else {
+            panic!("expected the retained endpoint to release as one grant");
+        };
+        assert_eq!(grant.at(), MachineTime::from_ticks(3));
+        assert_eq!(restored.clock().total_cycles(), 1);
+        restored
+            .complete_grant(grant, Z80TStateInput::default())
+            .unwrap();
+        assert_eq!(restored.clock().total_cycles(), 1);
+    }
+
+    #[test]
+    fn bridge_snapshot_restore_rejects_inconsistent_or_mismatched_state() {
+        let mut original = bridge(1, 3);
+        original.begin_instruction().unwrap();
+        let _grant = grant_unconstrained(&mut original);
+        let original_snapshot = original.snapshot();
+
+        let mut missing_plan = original_snapshot;
+        missing_plan.pending_plan = None;
+        assert!(matches!(
+            Z80ChronosBridge::restore(missing_plan),
+            Err(BridgeError::SnapshotIncompatible)
+        ));
+
+        let mut wrong_version = original_snapshot;
+        wrong_version.version = Z80_CHRONOS_BRIDGE_SNAPSHOT_VERSION + 1;
+        assert!(matches!(
+            Z80ChronosBridge::restore(wrong_version),
+            Err(BridgeError::SnapshotIncompatible)
+        ));
+
+        let mut wrong_identity = original_snapshot;
+        wrong_identity.adapter.owner = wrong_identity.adapter.owner.wrapping_add(1);
+        assert!(matches!(
+            Z80ChronosBridge::restore(wrong_identity),
+            Err(BridgeError::SnapshotIncompatible)
+        ));
+
+        assert_eq!(original.snapshot(), original_snapshot);
+    }
 }
