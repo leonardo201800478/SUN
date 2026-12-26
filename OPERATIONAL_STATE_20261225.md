@@ -3,11 +3,21 @@
 ## Baseline confirmado
 
 - Repositório: `leonardo201800478/SUN`.
-- `main`: `359fae3a3bc2b27450939dba970ef3dc47b40d66`; PR #2127 E4A MERGED.
-- Snapshot CPU-local Z80 em `main`: schema v37.
+- `main`: `fe126f0f689b3f04e34086ba94b652130013e0ef`; PR #2127 E4A e PR #2128 E4B MERGED.
+- Snapshot CPU-local Z80 em `main`: schema v38.
 - E4A PR HEAD validado: `6dbf62b558d5921bb8bab1eac3eefd680106db73`; testes aplicáveis PASS, workspace tests PASS, Z80 package 171/171 PASS, CHRONOS A08-5 PASS e R4 bus adversarial probes PASS.
-- CI pós-merge #51874861040: **FAIL** por formatação apenas. Windows workspace e SMS component regression falharam nos passos `cargo fmt`/`rustfmt`; seus testes subsequentes foram SKIPPED por dependência do passo de formatação. Windows Release build PASS; documentation hygiene PASS; Linux A08-5 PASS; V1 isolation PASS; R3 source package PASS; quality aggregate FAIL por esses jobs. SKIPPED não é PASS.
-- A correção da formatação E4A está incluída nesta PR E4B; não abre PR de produção intermediária separada nem altera a política de gates finais.
+- CI pós-merge E4A #51874861040: FAIL somente por formatação; os testes dependentes foram SKIPPED, não PASS. A correção de formatação foi incorporada na PR #2128.
+- E4B PR HEAD final validado: `adfb492b700da4655ba785c23d7ed09d53f98d6d`; CI pré-merge #51878150507: workspace/component fmt, Clippy e testes PASS; CHRONOS A08-5 PASS; R3 exact-SHA source package PASS; documentação e change-impact PASS. R4 bus adversarial probes #51878150475 PASS no mesmo HEAD.
+- CI pós-merge E4B #51878475609: workspace tests PASS, Z80 component regression PASS, workspace fmt/Clippy PASS, A08-5 PASS, R3 PASS e documentação PASS. Windows Release build não é gate intermediário e não foi contado como PASS.
+- A PR #2128 também corrigiu a formatação E4A; não houve PR de produção intermediária empilhada.
+
+## Lote DD/FD E4C — PR #2129 (em validação)
+
+- Estado: OPEN, não integrado. Branch `feat/z80-indexed-incdec-e4c-20261226`; HEAD corrigido após primeira execução CI.
+- Escopo: INC/DEC `(IX/IY+d)`, 2 opcodes × DD/FD = 4 encodings; read-modify-write retomável, 23T/6 M-cycles, WAIT, snapshot CPU-local v39, wrap de endereço e prefixos repetidos/alternados.
+- CI inicial no HEAD `aaf402e118535749077b0465ff011a4a84bc5d4e`: R4 probes PASS; workspace e targeted Z80 FAIL por uma expectativa de teste que importava X/Y derivados do resultado na V1, em desacordo com o contrato V2 de preservar bits 3/5 indefinidos.
+- Correção: testes agora esperam a política V2 já implementada por `increment()`/`decrement()`; documentação e matriz classificam a divergência como OBSERVATION V1, sem promovê-la a FACT de silício. Reexecução no HEAD atualizado ainda PENDING.
+- `fmt`, Clippy e release build permanecem fora do gate intermediário. Não fazer merge antes de workspace/component tests, A08-5, R3, R4 e higiene documental aplicáveis PASS; SKIPPED não é PASS.
 
 ## Lote DD/FD E4A — PR #2127
 
@@ -19,23 +29,31 @@
 
 ## Lote DD/FD E4B — PR #2128
 
-- PR: #2128, `feat(z80): implement DD/FD E4B indexed ALU operations`; branch `feat/z80-indexed-alu-e4b-20261226`.
-- Base: `359fae3a3bc2b27450939dba970ef3dc47b40d66`; HEAD validado: `1b27d80067479dfd63b8a85d287e0cdc29b16bf6`.
+- Estado: MERGED no SHA `fe126f0f689b3f04e34086ba94b652130013e0ef`.
+- PR HEAD final validado: `adfb492b700da4655ba785c23d7ed09d53f98d6d`; base `359fae3a3bc2b27450939dba970ef3dc47b40d66`.
 - Escopo: ADD/ADC/SUB/SBC/AND/XOR/OR/CP com `(IX/IY+d)`, 8 opcodes × DD/FD = 16 encodings.
 - Execução reutiliza `Alu8Operation`, `alu8_indirect_hl_operation()` e `apply_accumulator()`; ADC/SBC preservam carry-in; CP não altera A.
 - Sequência nominal: 19T/5 M-cycles (4,4,3,5,3); prefixos adicionais acrescentam 4T.
 - Contexto E4A reutilizado; propósito `IndexedAlu` captura A e mantém WAIT/snapshot/replay; operação comita somente após a amostra de leitura efetiva.
-- Snapshot CPU-local candidato v38.
-- CP X/Y: V1 derivar X/Y do operando é OBSERVATION histórica; V2 mantém política ALU existente e classificação UNKNOWN. Nenhuma alteração ao contrato compartilhado.
-- Testes: `dd_fd_indexed_alu_e4b_covers_all_16_encodings_waits_wrap_and_replay` e `dd_fd_indexed_alu_e4b_repeated_and_alternating_prefixes_select_last_index`.
-- Workflow #51877739488 no HEAD exato: Z80 package PASS (173 testes de biblioteca + 3 testes de inventário + 8 testes de integração adicionais); workspace fmt PASS, Clippy PASS e workspace tests PASS; CHRONOS A08-5 PASS; R3 exact-SHA source package PASS; documentation patch hygiene PASS.
-- R4 bus adversarial probes #51877739511 no mesmo HEAD: PASS.
-- Release build: não é pré-requisito para este lote intermediário e não é contado como PASS.
-- Estados: IMPLEMENTED; VALIDATED=PASS; MERGED=PENDING. As 16 linhas E4B da matriz têm workload status PASS com base no HEAD validado.
+- Snapshot CPU-local v38 integrado.
+- CP X/Y: V1 derivar X/Y do operando é OBSERVATION histórica; V2 mantém política ALU existente e classificação UNKNOWN.
+- CI #51878150507 no HEAD exato: Z80 package e workspace fmt/Clippy/testes PASS; A08-5, R3, documentação e change-impact PASS. R4 bus probes #51878150475 PASS.
+- CI pós-merge #51878475609: testes workspace/component, fmt/Clippy, A08-5, R3 e documentação PASS. Release build não é pré-requisito intermediário.
+- Estados: IMPLEMENTED; VALIDATED=PASS; MERGED=PASS. As 16 linhas E4B da matriz têm workload status PASS.
+
+## Lote DD/FD E4C — candidato atual
+
+- Branch: `feat/z80-indexed-incdec-e4c-20261226`, baseada no main `fe126f0f689b3f04e34086ba94b652130013e0ef`.
+- Escopo: INC/DEC com `(IX/IY+d)`, opcodes 0x34/0x35 × DD/FD = 4 encodings.
+- Reutiliza `increment()`/`decrement()` e o contrato RMW existente de `INC/DEC (HL)`; A preservado, carry preservado, flags comitam no T4 da leitura e escrita ocorre em transação separada.
+- Timing FACT ZiLOG: 23T/6 M-cycles (4,4,3,5,4,3); prefixos adicionais acrescentam 4T.
+- WAIT em M1, displacement read, effective read e write; cinco T-states internos após displacement; read T4 local; snapshot/replay CPU-local v39.
+- V1 X/Y de INC/DEC é OBSERVATION; V2 reutiliza a política compartilhada. UNKNOWN físico permanece preservado.
+- Testes: `dd_fd_indexed_inc_dec_e4c_covers_all_4_encodings_waits_flags_and_replay` e `dd_fd_indexed_inc_dec_e4c_handles_signed_wrap_and_repeated_prefixes`.
+- Estados: IMPLEMENTED; VALIDATED=PENDING workflow; MERGED=PENDING. Workload matrix status PENDING até validação do SHA exato.
 
 ## Próximo lote
 
-- E4C — INC/DEC em memória indexada, somente após E4B integrado.
 - DDCB/FDCB permanece executor separado; E7/ZEXDOC/ZEXALL e PR #2050 mantêm seus bloqueios existentes.
 
 

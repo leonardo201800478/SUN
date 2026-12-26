@@ -1,6 +1,6 @@
 # Z80-05 — DD/FD E4B indexed-memory ALU
 
-**Status:** IMPLEMENTED; VALIDATED=PASS on exact PR HEAD `1b27d80067479dfd63b8a85d287e0cdc29b16bf6` (workflow #51877739488); MERGED=PENDING.
+**Status:** IMPLEMENTED; VALIDATED=PASS on final PR HEAD `adfb492b700da4655ba785c23d7ed09d53f98d6d` (workflow #51878150507); MERGED=PASS at `fe126f0f689b3f04e34086ba94b652130013e0ef`.
 **Base:** `main` at `359fae3a3bc2b27450939dba970ef3dc47b40d66` (E4A merged).
 **Candidate branch:** `feat/z80-indexed-alu-e4b-20261226`.
 **Snapshot schema:** v38 (E4A v37 + resumable indexed-ALU effective-read continuation).
@@ -58,9 +58,9 @@ Snapshot schema advances from v37 to v38 because the resumable memory-read purpo
 
 ## Validation evidence — exact PR HEAD
 
-- HEAD: `1b27d80067479dfd63b8a85d287e0cdc29b16bf6`.
-- Workflow #51877739488: Windows Rust workspace regression PASS (fmt, Clippy, workspace tests); Windows SMS component regression PASS (Z80 package fmt, Clippy, 173 library tests, 3 opcode-matrix inventory tests, 8 additional tests); Linux CHRONOS A08-5 PASS; R3 exact-SHA source package PASS; documentation patch hygiene PASS.
-- R4 bus adversarial probes: workflow #51877739511 PASS on the same HEAD.
+- HEAD: `adfb492b700da4655ba785c23d7ed09d53f98d6d`.
+- Workflow #51878150507: Windows Rust workspace regression PASS (fmt, Clippy, workspace tests); Windows SMS component regression PASS (Z80 package fmt, Clippy, 173 library tests, 3 opcode-matrix inventory tests, 8 additional tests); Linux CHRONOS A08-5 PASS; R3 exact-SHA source package PASS; documentation patch hygiene PASS.
+- R4 bus adversarial probes: workflow #51878150475 PASS on the same HEAD. Post-merge workflow #51878475609 confirmed workspace/component tests, A08-5, R3 and documentation PASS.
 - Windows release build was running but is deliberately not a prerequisite for this intermediate Z80 batch; it is not counted as PASS.
 
 ## Traceability and scope

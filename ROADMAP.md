@@ -1,10 +1,12 @@
-> **Checkpoint de produção — 26/12/2026:** main = `359fae3a3bc2b27450939dba970ef3dc47b40d66`. PR #2127 E4A MERGED; snapshot CPU-local v37.
+> **Checkpoint de produção — 26/12/2026:** main = `fe126f0f689b3f04e34086ba94b652130013e0ef`. PR #2127 E4A e PR #2128 E4B MERGED; snapshot CPU-local v38.
 >
-> **Cobertura Z80 DD/FD:** main 196 implementados + 3 prefixos parciais + 57 faltantes por espaço (167 fallbacks BASE + 29 operações IX/IY). Candidato E4B validado: 204 implementados + 3 parciais + 49 faltantes por espaço; 16 encodings ALU, snapshot v38.
+> **Cobertura Z80 DD/FD:** main 204 implementados + 3 prefixos parciais + 49 faltantes por espaço (167 fallbacks BASE + 37 operações IX/IY). Candidato E4C: 206 implementados + 3 parciais + 47 faltantes por espaço; 4 encodings INC/DEC, snapshot v39.
 >
-> **E4B:** implementação e documentação no branch `feat/z80-indexed-alu-e4b-20261226`; VALIDATED=PASS no HEAD `1b27d80067479dfd63b8a85d287e0cdc29b16bf6`; MERGED=PENDING. Timing 19T (4,4,3,5,3), WAIT, signed displacement, wrap, carry-in ADC/SBC, CP sem escrita em A, snapshot/replay. E4A pós-merge teve FAIL apenas em rustfmt; release build e outros jobs aplicáveis passaram. A correção de formato está nesta PR.
+> **E4B:** 16 encodings ALU indexada integradas na main. CI pós-merge #51878475609: workspace/component tests, A08-5, R3 e documentação PASS; R4 adversarial probes #51878150475 PASS. Release build não é pré-requisito intermediário.
 >
-> **Próximas fatias:** integrar E4B; depois E4C (INC/DEC indexado), DDCB/FDCB, interrupções e fechamento E7. V1 permanece oráculo comportamental, nunca arquitetura importada.
+> **E4C:** PR #2129 aberta na branch `feat/z80-indexed-incdec-e4c-20261226`; INC/DEC indexado, read-modify-write 23T/6 M-cycles (4,4,3,5,4,3), WAIT, snapshot v39 e prefixos repetidos/alternados. Primeiro CI detectou expectativa incompatível de X/Y herdada da V1; teste/documentação corrigidos para preservar bits indefinidos do contrato V2. Novo CI PENDING; VALIDATED=PENDING; MERGED=PENDING.
+>
+> **Próximas fatias:** integrar E4C; depois DDCB/FDCB, interrupções e fechamento E7. V1 permanece referência comportamental, nunca arquitetura importada.
 >
 > ---
 >
@@ -117,7 +119,7 @@ Estado detalhado e SHAs: [OPERATIONAL_STATE_20261221.md](OPERATIONAL_STATE_20261
 >
 > **Z80 — estado de código confirmado no HEAD atual:** `DJNZ e` (opcode `0x10`) já está implementado pela PR #1860 e integrado ao stepper SMS/CHRONOS pela PR #1862. Semântica documentada: decremento wrapping de B em ambos os caminhos, flags preservadas, 8T não tomado e 13T tomado; M1=5T, M2=3T e M3=5T quando tomado. B e PC sequencial são commitados no boundary modelado M2 T1; essa escolha é OBSERVATION/model convention, não edge física universal. WAIT, snapshot/restore, wraparound e testes de integração estão cobertos. PR #1860 CI #50442753726 + R4 #50442753186 PASS; PR #1862 CI #50443761630 e pós-merge #50443937277 PASS. PR #1861 reconciliou a documentação, com CI #50443181560 e pós-merge #50443301280 PASS. Jobs SKIPPED não são PASS.
 >
-> **Cobertura Z80 atual:** main contém E3A2 e E4A; DD/FD estão em 196 encodings implementados por espaço. PR #2128 executa E4B (16 encodings ALU indexada) com snapshot candidato v38 e aguarda workflow. E4C (INC/DEC indexado) segue como próximo lote. A matriz por opcode e a rastreabilidade V1→V2 definem o escopo restante; UNKNOWNs e contratos opcionais WZ/Q permanecem preservados.
+> **Cobertura Z80 atual:** main contém E3A2, E4A e E4B; DD/FD estão em 204 encodings implementados por espaço, 3 parciais e 49 faltantes. PR #2128 E4B está MERGED no SHA `fe126f0f689b3f04e34086ba94b652130013e0ef`. E4C (INC/DEC indexado) é o lote atual, com 4 encodings e snapshot candidato v39. A matriz por opcode e a rastreabilidade V1→V2 definem o escopo restante; UNKNOWNs e contratos opcionais WZ/Q permanecem preservados.
 >
 > **Continuidade imediata:** revisar o próximo incremento a partir de workload/contrato existente e das pendências reais da fatia vertical SMS. Não habilitar I/O, decoder, clocks VDP/PSG, mapper ou gameplay por inferência; CHRONOS permanece autoridade temporal, execução serial, UNKNOWNs e `BlockUnresolved` preservados. SG-1000 somente após SMS estabilizado. Nunca versionar ROM/BIOS.
 >

@@ -1,10 +1,10 @@
 use super::{
     InternalTStatePhase, IoCyclePhase, M1Phase, M1Prefix, M1Purpose, M1Snapshot, MemoryReadPhase,
-    MemoryWritePhase, MemoryWritePurpose, MemoryWriteSnapshot, RelativeJumpSnapshot,
-    RstPreWriteSnapshot, Z80, Z80_SNAPSHOT_VERSION, Z80AbsoluteRegisterPair, Z80Action,
-    Z80AlternateRegisters, Z80ArchitecturalState, Z80Error, Z80ExecutionSnapshot,
-    Z80InterruptLines, Z80InterruptMode, Z80Register8, Z80RegisterPair, Z80Registers,
-    Z80TStateInput, register_transfer_fields,
+    MemoryReadPurpose, MemoryReadSnapshot, MemoryWritePhase, MemoryWritePurpose,
+    MemoryWriteSnapshot, RelativeJumpSnapshot, RstPreWriteSnapshot, Z80, Z80_SNAPSHOT_VERSION,
+    Z80AbsoluteRegisterPair, Z80Action, Z80AlternateRegisters, Z80ArchitecturalState, Z80Error,
+    Z80ExecutionSnapshot, Z80InterruptLines, Z80InterruptMode, Z80Register8, Z80RegisterPair,
+    Z80Registers, Z80TStateInput, register_transfer_fields,
 };
 use std::cell::Cell;
 use sun_bus_core::{
@@ -9334,6 +9334,213 @@ fn run_indexed_alu_e4b_case(case: IndexedAluE4bCase<'_>) -> (Z80, u32, u16) {
     (cpu, elapsed, effective_address)
 }
 
+fn complete_index_m1_with_wait(
+    cpu: &mut Z80,
+    transaction_id: u64,
+    opcode_byte: u8,
+    wait_tstates: u8,
+    restore_each_tstate: bool,
+) -> u32 {
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
+    cpu.complete_m1_tstate(wait(
+        transaction_id,
+        0,
+        WaitBoundary::T2Falling,
+        wait_tstates != 0,
+    ))
+    .unwrap();
+    maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
+    for wait_index in 1..=u32::from(wait_tstates) {
+        cpu.complete_m1_tstate(wait(
+            transaction_id,
+            wait_index,
+            WaitBoundary::TwFalling,
+            wait_index < u32::from(wait_tstates),
+        ))
+        .unwrap();
+        maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
+    }
+    cpu.complete_m1_tstate(opcode(transaction_id, opcode_byte))
+        .unwrap();
+    maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    maybe_restore_ed_pair_cpu(cpu, restore_each_tstate);
+    4 + u32::from(wait_tstates)
+}
+
+fn complete_index_prefix_chain_with_waits(
+    cpu: &mut Z80,
+    prefixes: &[u8],
+    terminal_opcode: u8,
+    m1_waits: &[u8],
+    restore_each_tstate: bool,
+) -> (u64, u32) {
+    assert!(!prefixes.is_empty());
+    assert_eq!(m1_waits.len(), prefixes.len() + 1);
+    let mut transaction_id = cpu.begin_instruction().unwrap();
+    let mut elapsed = 0;
+    for (index, prefix) in prefixes.iter().enumerate() {
+        elapsed += complete_index_m1_with_wait(
+            cpu,
+            transaction_id,
+            *prefix,
+            m1_waits[index],
+            restore_each_tstate,
+        );
+        transaction_id = match cpu.snapshot().execution {
+            Z80ExecutionSnapshot::M1(state) => state.transaction_id,
+            other => panic!("expected next prefixed M1 fetch, got {other:?}"),
+        };
+    }
+    let terminal_m1_transaction_id = transaction_id;
+    elapsed += complete_index_m1_with_wait(
+        cpu,
+        terminal_m1_transaction_id,
+        terminal_opcode,
+        m1_waits[prefixes.len()],
+        restore_each_tstate,
+    );
+    (terminal_m1_transaction_id, elapsed)
+}
+
+struct IndexedIncDecE4cCase<'a> {
+    prefixes: &'a [u8],
+    opcode_byte: u8,
+    index_base: u16,
+    flags: u8,
+    displacement: u8,
+    original_data: u8,
+    waits: &'a [u8],
+    restore_each_tstate: bool,
+}
+
+fn run_indexed_incdec_e4c_case(case: IndexedIncDecE4cCase<'_>) -> (Z80, u32, u16, u8, u8) {
+    let IndexedIncDecE4cCase {
+        prefixes,
+        opcode_byte,
+        index_base,
+        flags,
+        displacement,
+        original_data,
+        waits,
+        restore_each_tstate,
+    } = case;
+    assert!(matches!(opcode_byte, 0x34 | 0x35));
+    assert_eq!(waits.len(), prefixes.len() + 4);
+    let last_prefix = *prefixes.last().expect("at least one DD/FD prefix");
+    let prefix = if last_prefix == 0xDD {
+        M1Prefix::IndexIx
+    } else {
+        M1Prefix::IndexIy
+    };
+    let mut arch = Z80ArchitecturalState::synthetic_zeroed();
+    arch.ix = if prefix == M1Prefix::IndexIx {
+        index_base
+    } else {
+        0x1002
+    };
+    arch.iy = if prefix == M1Prefix::IndexIy {
+        index_base
+    } else {
+        0x2002
+    };
+    arch.f = flags;
+    let registers = Z80Registers {
+        pc: 0x4000,
+        r: 0x80,
+        a: 0xA5,
+        ..Z80Registers::default()
+    };
+    let mut cpu = Z80::new_with_architectural_state(registers, arch);
+
+    let (terminal_m1_transaction_id, mut elapsed) = complete_index_prefix_chain_with_waits(
+        &mut cpu,
+        prefixes,
+        opcode_byte,
+        &waits[..prefixes.len() + 1],
+        restore_each_tstate,
+    );
+    let displacement_transaction_id = terminal_m1_transaction_id + 1;
+    let displacement_address = 0x4001_u16.wrapping_add(prefixes.len() as u16);
+    elapsed += complete_ed_pair_memory_read(
+        &mut cpu,
+        displacement_transaction_id,
+        displacement_address,
+        displacement,
+        waits[prefixes.len() + 1],
+        restore_each_tstate,
+    );
+    for _ in 0..5 {
+        cpu.complete_internal_tstate(Z80TStateInput::default())
+            .unwrap();
+        maybe_restore_ed_pair_cpu(&mut cpu, restore_each_tstate);
+        elapsed += 1;
+    }
+
+    let effective_address = index_base.wrapping_add(displacement as i8 as i16 as u16);
+    let (result, result_flags) = if opcode_byte == 0x34 {
+        super::increment(original_data, flags)
+    } else {
+        super::decrement(original_data, flags)
+    };
+    elapsed += complete_ed_pair_memory_read(
+        &mut cpu,
+        displacement_transaction_id + 1,
+        effective_address,
+        original_data,
+        waits[prefixes.len() + 2],
+        restore_each_tstate,
+    );
+    assert!(matches!(
+        cpu.snapshot().execution,
+        Z80ExecutionSnapshot::MemoryRead(MemoryReadSnapshot {
+            phase: MemoryReadPhase::T4,
+            purpose: MemoryReadPurpose::IndexedIncDecPendingWrite { .. },
+            ..
+        })
+    ));
+    cpu.complete_memory_read_tstate(Z80TStateInput::default())
+        .unwrap();
+    maybe_restore_ed_pair_cpu(&mut cpu, restore_each_tstate);
+    elapsed += 1;
+
+    elapsed += complete_ed_pair_memory_write(
+        &mut cpu,
+        displacement_transaction_id + 2,
+        effective_address,
+        result,
+        waits[prefixes.len() + 3],
+        restore_each_tstate,
+    );
+
+    assert_eq!(cpu.registers().a, 0xA5);
+    assert_eq!(
+        cpu.registers().pc,
+        0x4002_u16.wrapping_add(prefixes.len() as u16)
+    );
+    assert_eq!(
+        cpu.registers().r & 0x7F,
+        (0x80_u8.wrapping_add(prefixes.len() as u8 + 1)) & 0x7F
+    );
+    assert_eq!(cpu.architectural_state().f, result_flags);
+    assert_eq!(cpu.architectural_state().wz, Some(effective_address));
+    assert_eq!(
+        cpu.snapshot().execution,
+        Z80ExecutionSnapshot::PrefixedInstructionBoundary {
+            prefix,
+            opcode: opcode_byte,
+        }
+    );
+    assert_eq!(
+        cpu.snapshot().next_transaction_id,
+        displacement_transaction_id + 3
+    );
+    let wait_total: u32 = waits.iter().map(|value| u32::from(*value)).sum();
+    assert_eq!(elapsed, 19 + 4 * prefixes.len() as u32 + wait_total);
+    (cpu, elapsed, effective_address, result, result_flags)
+}
+
 #[test]
 fn dd_fd_indexed_alu_e4b_covers_all_16_encodings_waits_wrap_and_replay() {
     let vectors = [
@@ -9414,6 +9621,119 @@ fn dd_fd_indexed_alu_e4b_repeated_and_alternating_prefixes_select_last_index() {
             assert_eq!(address, expected_address);
             assert_eq!(cpu.architectural_state().wz, Some(expected_address));
             assert_eq!(elapsed, 15 + 4 * chain.len() as u32);
+        }
+    }
+}
+
+#[test]
+fn dd_fd_indexed_inc_dec_e4c_covers_all_4_encodings_waits_flags_and_replay() {
+    let vectors = [
+        (0x34_u8, 0x01, 0x7F, 0x80, 0x95),
+        (0x34, 0x01, 0xFF, 0x00, 0x51),
+        // X/Y are preserved from the prior F value (zero here), not synthesized from result.
+        (0x34, 0x00, 0x27, 0x28, 0x00),
+        (0x35, 0x01, 0x80, 0x7F, 0x17),
+        (0x35, 0x01, 0x00, 0xFF, 0x93),
+        (0x35, 0x00, 0x28, 0x27, 0x02),
+        (0x35, 0x00, 0x01, 0x00, 0x42),
+    ];
+    let wait_cycles = [1_u8, 2, 3, 4, 5];
+    let no_waits = [0_u8; 5];
+    for prefix in [0xDD_u8, 0xFD] {
+        for (vector_index, (opcode_byte, flags, original_data, expected_data, expected_flags)) in
+            vectors.into_iter().enumerate()
+        {
+            let continuous = run_indexed_incdec_e4c_case(IndexedIncDecE4cCase {
+                prefixes: &[prefix],
+                opcode_byte,
+                index_base: 0x3000,
+                flags,
+                displacement: 0x02,
+                original_data,
+                waits: &no_waits,
+                restore_each_tstate: false,
+            });
+            let restored = run_indexed_incdec_e4c_case(IndexedIncDecE4cCase {
+                prefixes: &[prefix],
+                opcode_byte,
+                index_base: 0x3000,
+                flags,
+                displacement: 0x02,
+                original_data,
+                waits: if vector_index == 0 {
+                    &wait_cycles
+                } else {
+                    &no_waits
+                },
+                restore_each_tstate: true,
+            });
+            assert_eq!(continuous.0.snapshot(), restored.0.snapshot());
+            assert_eq!(continuous.2, 0x3002);
+            assert_eq!(continuous.3, expected_data);
+            assert_eq!(continuous.4, expected_flags);
+            assert_eq!(continuous.0.architectural_state().f, expected_flags);
+            assert_eq!(continuous.1, 23);
+            assert_eq!(restored.1, if vector_index == 0 { 38 } else { 23 });
+        }
+    }
+}
+
+#[test]
+fn dd_fd_indexed_inc_dec_e4c_handles_signed_wrap_and_repeated_prefixes() {
+    let wrap_cases = [
+        (0xDD_u8, 0x34_u8, 0x0000_u16, 0xFF_u8, 0xFFFF_u16, 0xFF_u8),
+        (0xFD, 0x35, 0xFFFF, 0x01, 0x0000, 0x00),
+        (0xDD, 0x34, 0x2000, 0x80, 0x1F80, 0x7F),
+        (0xFD, 0x35, 0x2000, 0x7F, 0x207F, 0x80),
+    ];
+    let no_waits = [0_u8; 5];
+    for (prefix, opcode_byte, index_base, displacement, expected_address, original_data) in
+        wrap_cases
+    {
+        let (_, elapsed, address, _, _) = run_indexed_incdec_e4c_case(IndexedIncDecE4cCase {
+            prefixes: &[prefix],
+            opcode_byte,
+            index_base,
+            flags: 0x01,
+            displacement,
+            original_data,
+            waits: &no_waits,
+            restore_each_tstate: true,
+        });
+        assert_eq!(address, expected_address);
+        assert_eq!(elapsed, 23);
+    }
+
+    let prefixes = [
+        vec![0xDD, 0xDD],
+        vec![0xFD, 0xFD],
+        vec![0xDD, 0xFD],
+        vec![0xFD, 0xDD],
+        vec![0xDD, 0xFD, 0xDD],
+        vec![0xFD, 0xDD, 0xFD],
+    ];
+    for chain in prefixes {
+        let selected_ix = chain.last() == Some(&0xDD);
+        let index_base = if selected_ix { 0x1002 } else { 0x2002 };
+        let expected_address = if selected_ix { 0x1000 } else { 0x2000 };
+        let waits = vec![0_u8; chain.len() + 4];
+        for opcode_byte in [0x34_u8, 0x35] {
+            let original_data = if opcode_byte == 0x34 { 0x7F } else { 0x80 };
+            let (cpu, elapsed, address, _, flags) =
+                run_indexed_incdec_e4c_case(IndexedIncDecE4cCase {
+                    prefixes: &chain,
+                    opcode_byte,
+                    index_base,
+                    flags: 0x01,
+                    displacement: 0xFE,
+                    original_data,
+                    waits: &waits,
+                    restore_each_tstate: true,
+                });
+            assert_eq!(address, expected_address);
+            assert_eq!(cpu.architectural_state().wz, Some(expected_address));
+            assert_eq!(flags & 0x01, 0x01);
+            assert_eq!(elapsed, 19 + 4 * chain.len() as u32);
         }
     }
 }
