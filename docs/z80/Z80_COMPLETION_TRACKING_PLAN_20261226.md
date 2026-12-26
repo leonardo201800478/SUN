@@ -376,7 +376,7 @@ Atualizar este quadro a cada commit/etapa na PR-mestre funcional #2138. Nunca ma
 | 07C INTACK + T4 refresh tail | VALIDATED — NOT MERGED | code SHA `dd145c99dc7e5ae1bd92b80b17abd5616c92ef0a`; SUN V2 CI `51988971386` SUCCESS; R4 `51988971527` SUCCESS. Docs-only HEAD `5e4cc10745912a649128340e9f58da996f4011ce`; SUN V2 CI `51989505257` IN PROGRESS (SMS components/workspace regressions running; docs hygiene, Linux A08-5, R3 SUCCESS); R4 `51989505290` SUCCESS. Predecessor cinco-T `fc892bc...` superseded. | T1/T2/TW1/TW2/T3 vector SAMPLE/T4 refresh; ledger terminal em T4; R atualizado em T4; WAIT T2/TW1/TW2; SMS1 IM1 capability preservada |
 | 07D IM1 | VALIDATED — NOT MERGED | #2138 SHA `dd145c99dc7e5ae1bd92b80b17abd5616c92ef0a`; SUN V2 CI `51988971386` SUCCESS; R4 `51988971527` SUCCESS | 6T INTACK + T5 interno + push PC high/low; 13T candidate, WAIT, ledger commit, SP wrap, snapshots; vetor fixo `0038h` |
 | 07D IM2 | VALIDATED — NOT MERGED | #2138 SHA `1ff93ea6a34089dff21f49bf307d13d2a3392217`; SUN V2 CI `51991704119` SUCCESS; R4 `51991704132` SUCCESS | 19T; raw vector; stack high/low; table low/high; wrap FFFF→0000; WAIT; snapshots; WZ preservado, sem atribuição inventada |
-| 07E IM0 | VALIDATED — tested subset; closure pending | #2138 HEAD `08b9342f8c51188745bc89c9d41ba5d83d6d773b`; Z80 207 tests + SMS machine 125 tests PASS; targeted packages + R4 PASS; workspace CI pending | Injected NOP, LD A,n, RST, waited JP nn, CB/ED/DD/FD, DD↔FD, DD→ED, injected DD→CB indexed operation; SMS1 IM0 fail-closed |
+| 07E IM0 | VALIDATED — tested subset; closure pending | #2138 HEAD `08b9342f8c51188745bc89c9d41ba5d83d6d773b`; Z80 207 tests + SMS machine 125 tests PASS; workspace + Rust quality + R4 PASS | Injected NOP, LD A,n, RST, waited JP nn, CB/ED/DD/FD, DD↔FD, DD→ED, injected DD→CB indexed operation; SMS1 IM0 fail-closed |
 | 08A snapshot composto | NOT STARTED | — | Restore atômico e replay determinístico |
 | 08B sete espaços | AUDIT REQUIRED | — | Matriz reconciliada e cobertura validada |
 | 09 E7 WZ/Q/flags | OPEN | — | Gate E7 formalmente fechado |
@@ -633,10 +633,12 @@ Functional PR #2138 exact HEAD `08b9342f8c51188745bc89c9d41ba5d83d6d773b`:
 - Windows targeted SMS component regression: PASS. Z80 core: 207 unit tests; opcode matrix: 4; workload fixture: 8; SMS machine: 125 tests. Ten IM0-specific tests passed, including `im0_injected_index_prefix_continues_through_memory_fetched_indexed_cb`.
 - Linux A08-5 canonical byte/digest regression: PASS.
 - Documentation patch hygiene and R3 exact-SHA source package: PASS.
-- Windows Rust workspace regression: IN PROGRESS at this checkpoint.
-- Rust quality/unit regression: pending.
+- Windows Rust workspace regression: PASS.
+- Rust quality and unit regression: PASS.
 - Release build, fmt and Clippy selective substeps: SKIPPED; not counted as PASS.
 
 The new `DD CB d op` test supplies DD through INTACK, fetches CB from memory, then reads displacement and terminal subopcode from memory, executes the indexed effective read/internal T-states/write, and asserts PC, R, IX, WZ and memory result. Snapshot/restore is exercised at each suspended memory/internal continuation.
 
 **Status:** IMPLEMENTED + VALIDATED for the ten listed IM0 cases / 07E closure PENDING / MERGED NO. Remaining: audit snapshot/replay equivalence across all suspended IM0 states; check INTACK WAIT asserted/released boundaries; review generic IM0 authorization separately from SMS1 fail-closed behavior; reconcile final opcode/prefix matrix before E7 closure.
+
+Exact-HEAD SUN V2 CI run `52004341388` completed SUCCESS on `08b9342f8c51188745bc89c9d41ba5d83d6d773b`; R4 run `52004341405` also completed SUCCESS. Rust quality/unit regression job `160792605286` completed SUCCESS. All ten listed IM0 cases are validated on this exact SHA. Release build, fmt and Clippy remain SKIPPED in the selective workflow and are not counted as PASS.
