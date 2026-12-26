@@ -4058,7 +4058,7 @@ impl Z80 {
         // selected index register; ED terminates index substitution and
         // owns the following opcode. DDCB/FDCB is reserved for Z80-06.
         if m1.prefix == M1Prefix::Base && matches!(opcode, 0xDD | 0xFD) {
-                    self.architectural_state.q_previous = Some(0);
+            self.architectural_state.q_previous = Some(0);
             let next_m1_transaction_id = m1.operand_transaction_id;
             let operand_transaction_id = self.next_transaction_id;
             let next_transaction_id = operand_transaction_id
@@ -4120,7 +4120,7 @@ impl Z80 {
             }
 
             if matches!(opcode, 0xDD | 0xFD | 0xED) {
-                        self.architectural_state.q_previous = Some(0);
+                self.architectural_state.q_previous = Some(0);
                 let next_m1_transaction_id = m1.operand_transaction_id;
                 let operand_transaction_id = self.next_transaction_id;
                 let next_transaction_id = operand_transaction_id
@@ -4647,7 +4647,11 @@ impl Z80 {
                 let (result, carry_out) = apply_cb_rotate_shift(operation, value, carry_in);
                 self.registers.write_register8(register, result);
                 // S/Z/H/PV/N/C from result+carry; F3/F5 preserved verbatim (UNKNOWN policy).
-                self.set_flags(cb_rotate_shift_flags(result, carry_out, self.architectural_state.f));
+                self.set_flags(cb_rotate_shift_flags(
+                    result,
+                    carry_out,
+                    self.architectural_state.f,
+                ));
                 self.registers.pc = next_pc;
                 self.registers.r = m1.refresh_after_m1;
                 self.execution = Execution::PrefixedInstructionBoundary {
@@ -5351,8 +5355,10 @@ impl Z80 {
 
         if opcode == 0x3F {
             let previous_carry = self.architectural_state.f & 0x01;
-            self.set_flags((self.architectural_state.f & 0xEC)
-                | ((previous_carry ^ 0x01) | (previous_carry << 4)));
+            self.set_flags(
+                (self.architectural_state.f & 0xEC)
+                    | ((previous_carry ^ 0x01) | (previous_carry << 4)),
+            );
             self.registers.pc = next_pc;
             self.registers.r = m1.refresh_after_m1;
             self.execution = Execution::InstructionBoundary { opcode };

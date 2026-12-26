@@ -15098,7 +15098,6 @@ fn im0_injected_jp_nn_partitioned_restore_matches_uninterrupted_execution() {
     assert_eq!(uninterrupted.snapshot(), restored.snapshot());
 }
 
-
 #[test]
 fn instruction_boundary_moves_q_to_previous_and_clears_current_q() {
     let mut cpu = Z80::default();
