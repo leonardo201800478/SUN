@@ -8964,6 +8964,43 @@ impl Z80 {
         }
 
         if let Execution::InternalTState(mut state) = self.execution
+            && indexed_cb_internal_state_valid(
+                state,
+                self.registers,
+                self.architectural_state,
+                self.next_transaction_id,
+            )
+        {
+            if input != Z80TStateInput::default() {
+                return Err(Z80Error::UnexpectedInput);
+            }
+            if state.phase == InternalTStatePhase::T12 {
+                state.phase = InternalTStatePhase::T13;
+                self.execution = Execution::InternalTState(state);
+            } else if state.phase == InternalTStatePhase::T13 {
+                state.phase = InternalTStatePhase::T14;
+                self.execution = Execution::InternalTState(state);
+            } else {
+                let context =
+                    indexed_cb_internal_context(state).ok_or(Z80Error::InvalidSnapshot)?;
+                let transaction_id = self.next_transaction_id;
+                self.next_transaction_id = transaction_id
+                    .checked_add(1)
+                    .ok_or(Z80Error::RequestIdExhausted)?;
+                self.execution = Execution::MemoryRead(MemoryReadState {
+                    transaction_id,
+                    address: context.effective_address,
+                    phase: MemoryReadPhase::T1,
+                    purpose: MemoryReadPurpose::IndexedCbEffective {
+                        context,
+                        subopcode: state.opcode,
+                    },
+                });
+            }
+            return Ok(());
+        }
+
+        if let Execution::InternalTState(mut state) = self.execution
             && indexed_memory_internal_state_valid(
                 state,
                 self.registers,
