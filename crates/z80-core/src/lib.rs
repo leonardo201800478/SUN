@@ -10108,7 +10108,6 @@ impl Z80 {
                 let vector_valid = match interrupt_mode {
                     // Mode1 is consumed directly into RST 38h service and must
                     // never be restored as an unserviced acknowledge completion.
-                    Z80InterruptMode::Mode1 => false,
                     Z80InterruptMode::Mode0 => vector.is_some(),
                     Z80InterruptMode::Mode1 | Z80InterruptMode::Mode2 => false,
                 };
