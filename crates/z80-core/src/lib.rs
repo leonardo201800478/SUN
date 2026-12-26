@@ -3727,6 +3727,31 @@ impl Z80 {
                             }
                         };
 
+                        if let Some((destination, source)) =
+                            indexed_half_register_transfer_fields(opcode)
+                        {
+                            let value = read_indexed_half_register(
+                                source,
+                                m1.prefix,
+                                self.registers,
+                                self.architectural_state,
+                            );
+                            write_indexed_half_register(
+                                destination,
+                                value,
+                                m1.prefix,
+                                &mut self.registers,
+                                &mut self.architectural_state,
+                            );
+                            self.registers.pc = next_pc;
+                            self.registers.r = m1.refresh_after_m1;
+                            self.execution = Execution::PrefixedInstructionBoundary {
+                                prefix: m1.prefix,
+                                opcode,
+                            };
+                            return Ok(());
+                        }
+
                         if is_indexed_memory_e4a_opcode(opcode)
                             || is_indexed_memory_alu_e4b_opcode(opcode)
                             || is_indexed_memory_inc_dec_e4c_opcode(opcode)
@@ -11948,7 +11973,8 @@ impl Z80 {
                     | 0x77
                     | 0x7E
             ) || is_indexed_memory_alu_e4b_opcode(opcode)
-                || is_indexed_memory_inc_dec_e4c_opcode(opcode) =>
+                || is_indexed_memory_inc_dec_e4c_opcode(opcode)
+                || indexed_half_register_transfer_fields(opcode).is_some() =>
             {
                 Execution::PrefixedInstructionBoundary { prefix, opcode }
             }
@@ -11980,6 +12006,81 @@ impl Z80 {
             next_transaction_id: snapshot.next_transaction_id,
             execution,
         })
+    }
+}
+
+fn indexed_half_register_transfer_fields(opcode: u8) -> Option<(u8, u8)> {
+    if opcode & 0xC0 != 0x40 || opcode == 0x76 {
+        return None;
+    }
+    let destination = (opcode >> 3) & 0x07;
+    let source = opcode & 0x07;
+    if destination == 6
+        || source == 6
+        || !(matches!(destination, 4 | 5) || matches!(source, 4 | 5))
+    {
+        return None;
+    }
+    Some((destination, source))
+}
+
+fn read_indexed_half_register(
+    field: u8,
+    prefix: M1Prefix,
+    registers: Z80Registers,
+    architectural_state: Z80ArchitecturalState,
+) -> u8 {
+    match field {
+        4 => {
+            let index = match prefix {
+                M1Prefix::IndexIx => architectural_state.ix,
+                M1Prefix::IndexIy => architectural_state.iy,
+                M1Prefix::Base | M1Prefix::Ed | M1Prefix::Cb => unreachable!(),
+            };
+            (index >> 8) as u8
+        }
+        5 => {
+            let index = match prefix {
+                M1Prefix::IndexIx => architectural_state.ix,
+                M1Prefix::IndexIy => architectural_state.iy,
+                M1Prefix::Base | M1Prefix::Ed | M1Prefix::Cb => unreachable!(),
+            };
+            index as u8
+        }
+        _ => registers.read_register8(
+            Z80Register8::from_opcode_field(field).expect("non-memory register field"),
+        ),
+    }
+}
+
+fn write_indexed_half_register(
+    field: u8,
+    value: u8,
+    prefix: M1Prefix,
+    registers: &mut Z80Registers,
+    architectural_state: &mut Z80ArchitecturalState,
+) {
+    match field {
+        4 => {
+            let index = match prefix {
+                M1Prefix::IndexIx => &mut architectural_state.ix,
+                M1Prefix::IndexIy => &mut architectural_state.iy,
+                M1Prefix::Base | M1Prefix::Ed | M1Prefix::Cb => unreachable!(),
+            };
+            *index = (u16::from(value) << 8) | (*index & 0x00FF);
+        }
+        5 => {
+            let index = match prefix {
+                M1Prefix::IndexIx => &mut architectural_state.ix,
+                M1Prefix::IndexIy => &mut architectural_state.iy,
+                M1Prefix::Base | M1Prefix::Ed | M1Prefix::Cb => unreachable!(),
+            };
+            *index = (*index & 0xFF00) | u16::from(value);
+        }
+        _ => registers.write_register8(
+            Z80Register8::from_opcode_field(field).expect("non-memory register field"),
+            value,
+        ),
     }
 }
 
