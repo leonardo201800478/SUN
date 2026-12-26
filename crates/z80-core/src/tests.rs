@@ -2585,6 +2585,7 @@ fn jp_nn_reads_little_endian_target_in_ten_tstates_and_restores() {
 
     assert_eq!(tstates, 10);
     assert_eq!(cpu.registers().pc, 0x1234);
+    assert_eq!(cpu.architectural_state().wz, Some(0x1234));
     assert_eq!(cpu.registers().r, 1);
     assert_eq!(cpu.registers().a, initial.a);
     assert_eq!(cpu.registers().hl, initial.hl);
@@ -2679,6 +2680,7 @@ fn jp_cc_nn_covers_all_conditions_taken_and_not_taken_without_changing_flags() {
                 .unwrap();
 
             assert_eq!(cpu.registers().pc, if taken { 0x1234 } else { 0x2303 });
+            assert_eq!(cpu.architectural_state().wz, Some(0x1234));
             assert_eq!(cpu.registers().r, 1);
             assert_eq!(cpu.registers().a, initial.a);
             assert_eq!(cpu.registers().hl, initial.hl);
@@ -2947,9 +2949,11 @@ fn djnz_decrements_b_preserves_flags_and_uses_documented_m_cycle_timing() {
                     elapsed_tstates += 1;
                 }
                 assert_eq!(cpu.registers().pc, expected_target);
+                assert_eq!(cpu.architectural_state().wz, Some(expected_target));
                 assert_eq!(elapsed_tstates, 13);
             } else {
                 assert_eq!(cpu.registers().pc, sequential_pc);
+                assert_eq!(cpu.architectural_state().wz, None);
                 assert_eq!(elapsed_tstates, 8);
             }
 
@@ -5509,6 +5513,7 @@ fn ret_cc_taken_pops_stack_and_uses_eleven_tstates() {
     };
     complete_memory_read_cycle(&mut cpu, high_id, 0x12);
     assert_eq!(cpu.registers().pc, 0x1234);
+    assert_eq!(cpu.architectural_state().wz, Some(0x1234));
     assert_eq!(cpu.registers().sp, 0xD002);
     assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0xC8));
 }
@@ -5577,6 +5582,7 @@ fn call_cc_not_taken_reads_operands_without_pushing() {
     cpu.complete_memory_read_tstate(Z80TStateInput::default())
         .unwrap();
     assert_eq!(cpu.registers().pc, 0x4003);
+    assert_eq!(cpu.architectural_state().wz, Some(0x1234));
     assert_eq!(cpu.registers().sp, 0xD000);
     assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0xCC));
 }
@@ -5622,6 +5628,7 @@ fn call_cc_taken_pushes_return_and_jumps() {
     assert_eq!((lw.address, lw.data), (0xCFFE, 0x03));
     complete_memory_write_cycle(&mut cpu, lw.transaction_id, lw.address, lw.data);
     assert_eq!(cpu.registers().pc, 0x1234);
+    assert_eq!(cpu.architectural_state().wz, Some(0x1234));
     assert_eq!(cpu.registers().sp, 0xCFFE);
     assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0xCC));
 }
@@ -5668,6 +5675,7 @@ fn rst_pushes_return_high_then_low_and_jumps_to_vector() {
     assert_eq!((lw.address, lw.data), (0xCFFE, 0x01));
     complete_memory_write_cycle(&mut cpu, lw.transaction_id, lw.address, lw.data);
     assert_eq!(cpu.registers().pc, 0x0018);
+    assert_eq!(cpu.architectural_state().wz, Some(0x0018));
     assert_eq!(cpu.registers().sp, 0xCFFE);
     assert_eq!(cpu.architectural_state().f, 0xA5);
     assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0xDF));
@@ -5904,6 +5912,7 @@ fn call_nn_pushes_return_pc_high_then_low_and_uses_seventeen_tstates() {
 
     assert_eq!(elapsed_tstates, 17);
     assert_eq!(cpu.registers().pc, 0x1234);
+    assert_eq!(cpu.architectural_state().wz, Some(0x1234));
     assert_eq!(cpu.registers().sp, 0xCFFE);
     assert_eq!(cpu.registers().bc, 0x1234);
     assert_eq!(cpu.registers().de, 0x5678);
@@ -5972,6 +5981,7 @@ fn ret_pops_stack_low_then_high_and_uses_ten_tstates() {
 
     assert_eq!(elapsed_tstates, 10);
     assert_eq!(cpu.registers().pc, 0x4003);
+    assert_eq!(cpu.architectural_state().wz, Some(0x4003));
     assert_eq!(cpu.registers().sp, 0xD000);
     assert_eq!(cpu.registers().bc, 0x2345);
     assert_eq!(cpu.registers().de, 0x6789);

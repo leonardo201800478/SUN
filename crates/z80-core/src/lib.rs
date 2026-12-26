@@ -6099,6 +6099,7 @@ impl Z80 {
                         refresh_after_m1,
                     } => {
                         let return_pc = instruction_address.wrapping_add(3);
+                        let target_pc = u16::from_le_bytes([low_byte, high_byte]);
                         if read.address != instruction_address.wrapping_add(2)
                             || self.registers.pc != return_pc
                             || self.registers.sp != original_sp
@@ -6109,6 +6110,9 @@ impl Z80 {
                         {
                             return Err(Z80Error::InvalidSnapshot);
                         }
+                        // OBSERVATION: V1 updates WZ to the immediate CALL target
+                        // for both taken and not-taken conditional forms.
+                        self.architectural_state.wz = Some(target_pc);
                         if !condition_taken {
                             self.execution = Execution::InstructionBoundary { opcode };
                             return Ok(());
@@ -6990,6 +6994,10 @@ impl Z80 {
                         ..
                     } => {
                         let target = u16::from_le_bytes([low_byte, sample.value() as u8]);
+                        // OBSERVATION: V1 updates WZ from the immediate target even
+                        // when a conditional JP is not taken. This is a bounded
+                        // software-compatibility rule, not a ZiLOG silicon FACT.
+                        self.architectural_state.wz = Some(target);
                         if condition_taken {
                             self.registers.pc = target;
                         } else {
@@ -7142,6 +7150,8 @@ impl Z80 {
                         let high_byte = sample.value() as u8;
                         self.registers.sp = self.registers.sp.wrapping_add(1);
                         self.registers.pc = u16::from_le_bytes([low_byte, high_byte]);
+                        // OBSERVATION: V1 loads WZ with the popped return address.
+                        self.architectural_state.wz = Some(self.registers.pc);
                         if prefix == M1Prefix::Ed {
                             // RETN and RETI encodings share the IFF1 <- IFF2
                             // restore; daisy-chain notification is a peripheral concern.
@@ -7811,6 +7821,8 @@ impl Z80 {
                             return Err(Z80Error::InvalidSnapshot);
                         }
                         self.registers.pc = u16::from_le_bytes([low_byte, sample.value() as u8]);
+                        // OBSERVATION: V1 uses the fetched IM2 destination as WZ.
+                        self.architectural_state.wz = Some(self.registers.pc);
                         self.execution = Execution::InstructionBoundary { opcode: 0xFF };
                     }
                     MemoryReadPurpose::IoPortImmediate {
@@ -8964,6 +8976,9 @@ impl Z80 {
                             return Err(Z80Error::InvalidSnapshot);
                         }
                         self.registers.pc = target_pc;
+                        // OBSERVATION: V1 sets WZ to the RST/NMI service vector
+                        // after the low-byte stack write commits.
+                        self.architectural_state.wz = Some(target_pc);
                         self.execution = if is_nmi {
                             Execution::Ready
                         } else {
@@ -9764,6 +9779,8 @@ impl Z80 {
             }
             if state.phase == InternalTStatePhase::T13 {
                 self.registers.pc = state.target_pc;
+                // OBSERVATION: V1 updates WZ to the taken DJNZ destination.
+                self.architectural_state.wz = Some(state.target_pc);
                 self.execution = Execution::InstructionBoundary { opcode: 0x10 };
             } else {
                 state.phase =
@@ -9799,6 +9816,8 @@ impl Z80 {
             }
             if state.phase == InternalTStatePhase::T12 {
                 self.registers.pc = state.target_pc;
+                // OBSERVATION: V1 updates WZ to a taken JR/JR cc destination.
+                self.architectural_state.wz = Some(state.target_pc);
                 self.execution = Execution::InstructionBoundary {
                     opcode: state.opcode,
                 };
