@@ -5335,27 +5335,146 @@ impl Z80 {
                 }
                 match read.purpose {
                     MemoryReadPurpose::IndexedDisplacement(mut context) => {
-                        if !indexed_memory_context_valid(context,self.registers,self.architectural_state)||read.address!=context.pc_after_opcode||read.transaction_id!=context.displacement_transaction_id||context.displacement_transaction_id.checked_add(1)!=Some(self.next_transaction_id)||self.registers.pc!=context.pc_after_opcode||self.registers.r!=context.refresh_after_m1||self.architectural_state.f!=context.previous_flags{return Err(Z80Error::InvalidSnapshot);}
-                        let displacement=sample.value() as u8 as i8;
-                        context.effective_address=context.index_base.wrapping_add_signed(i16::from(displacement));
-                        self.registers.pc=context.pc_after_opcode.wrapping_add(1);self.architectural_state.wz=Some(context.effective_address);
-                        if context.opcode==0x36 {
-                            let transaction_id=self.next_transaction_id;self.next_transaction_id=transaction_id.checked_add(1).ok_or(Z80Error::RequestIdExhausted)?;
-                            self.execution=Execution::MemoryRead(MemoryReadState{transaction_id,address:context.pc_after_opcode.wrapping_add(1),phase:MemoryReadPhase::T1,purpose:MemoryReadPurpose::IndexedImmediate(context)});
+                        if !indexed_memory_context_valid(
+                            context,
+                            self.registers,
+                            self.architectural_state,
+                        ) || read.address != context.pc_after_opcode
+                            || read.transaction_id != context.displacement_transaction_id
+                            || context.displacement_transaction_id.checked_add(1)
+                                != Some(self.next_transaction_id)
+                            || self.registers.pc != context.pc_after_opcode
+                            || self.registers.r != context.refresh_after_m1
+                            || self.architectural_state.f != context.previous_flags
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        let displacement = sample.value() as u8 as i8;
+                        context.effective_address = context
+                            .index_base
+                            .wrapping_add_signed(i16::from(displacement));
+                        self.registers.pc = context.pc_after_opcode.wrapping_add(1);
+                        self.architectural_state.wz = Some(context.effective_address);
+                        if context.opcode == 0x36 {
+                            let transaction_id = self.next_transaction_id;
+                            self.next_transaction_id = transaction_id
+                                .checked_add(1)
+                                .ok_or(Z80Error::RequestIdExhausted)?;
+                            self.execution = Execution::MemoryRead(MemoryReadState {
+                                transaction_id,
+                                address: context.pc_after_opcode.wrapping_add(1),
+                                phase: MemoryReadPhase::T1,
+                                purpose: MemoryReadPurpose::IndexedImmediate(context),
+                            });
                         } else {
-                            self.execution=Execution::InternalTState(InternalTStateState{transaction_id:read.transaction_id,instruction_address:context.pc_after_opcode,opcode:context.opcode,register_pair:Z80RegisterPair::HL,index_target:Some(context.prefix),source_is_index:true,original_value:context.index_base,source_value:None,result:context.effective_address,previous_flags:context.previous_flags,result_flags:context.previous_flags,refresh_after_m1:context.refresh_after_m1,phase:InternalTStatePhase::T12});
+                            self.execution = Execution::InternalTState(InternalTStateState {
+                                transaction_id: read.transaction_id,
+                                instruction_address: context.pc_after_opcode,
+                                opcode: context.opcode,
+                                register_pair: Z80RegisterPair::HL,
+                                index_target: Some(context.prefix),
+                                source_is_index: true,
+                                original_value: context.index_base,
+                                source_value: None,
+                                result: context.effective_address,
+                                previous_flags: context.previous_flags,
+                                result_flags: context.previous_flags,
+                                refresh_after_m1: context.refresh_after_m1,
+                                phase: InternalTStatePhase::T12,
+                            });
                         }
                     }
                     MemoryReadPurpose::IndexedImmediate(context) => {
-                        if !indexed_memory_context_valid(context,self.registers,self.architectural_state)||read.address!=context.pc_after_opcode.wrapping_add(1)||read.transaction_id!=context.displacement_transaction_id.wrapping_add(1)||read.transaction_id.checked_add(1)!=Some(self.next_transaction_id)||self.registers.pc!=context.pc_after_opcode.wrapping_add(1)||self.registers.r!=context.refresh_after_m1||self.architectural_state.f!=context.previous_flags||self.architectural_state.wz!=Some(context.effective_address){return Err(Z80Error::InvalidSnapshot);}
-                        self.registers.pc=context.pc_after_opcode.wrapping_add(2);
-                        self.execution=Execution::InternalTState(InternalTStateState{transaction_id:read.transaction_id,instruction_address:context.pc_after_opcode,opcode:context.opcode,register_pair:Z80RegisterPair::HL,index_target:Some(context.prefix),source_is_index:true,original_value:context.index_base,source_value:Some(sample.value() as u16),result:context.effective_address,previous_flags:context.previous_flags,result_flags:context.previous_flags,refresh_after_m1:context.refresh_after_m1,phase:InternalTStatePhase::T15});
+                        if !indexed_memory_context_valid(
+                            context,
+                            self.registers,
+                            self.architectural_state,
+                        ) || read.address != context.pc_after_opcode.wrapping_add(1)
+                            || read.transaction_id
+                                != context.displacement_transaction_id.wrapping_add(1)
+                            || read.transaction_id.checked_add(1) != Some(self.next_transaction_id)
+                            || self.registers.pc != context.pc_after_opcode.wrapping_add(1)
+                            || self.registers.r != context.refresh_after_m1
+                            || self.architectural_state.f != context.previous_flags
+                            || self.architectural_state.wz != Some(context.effective_address)
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        self.registers.pc = context.pc_after_opcode.wrapping_add(2);
+                        self.execution = Execution::InternalTState(InternalTStateState {
+                            transaction_id: read.transaction_id,
+                            instruction_address: context.pc_after_opcode,
+                            opcode: context.opcode,
+                            register_pair: Z80RegisterPair::HL,
+                            index_target: Some(context.prefix),
+                            source_is_index: true,
+                            original_value: context.index_base,
+                            source_value: Some(sample.value() as u16),
+                            result: context.effective_address,
+                            previous_flags: context.previous_flags,
+                            result_flags: context.previous_flags,
+                            refresh_after_m1: context.refresh_after_m1,
+                            phase: InternalTStatePhase::T15,
+                        });
                     }
                     MemoryReadPurpose::IndexedLoad(context) => {
-                        if !indexed_memory_context_valid(context,self.registers,self.architectural_state)||indexed_memory_load_register(context.opcode).is_none()||read.address!=context.effective_address||read.transaction_id!=context.displacement_transaction_id.wrapping_add(1)||read.transaction_id.checked_add(1)!=Some(self.next_transaction_id)||self.registers.pc!=context.pc_after_opcode.wrapping_add(1)||self.registers.r!=context.refresh_after_m1||self.architectural_state.f!=context.previous_flags||self.architectural_state.wz!=Some(context.effective_address){return Err(Z80Error::InvalidSnapshot);}
-                        let destination=indexed_memory_load_register(context.opcode).ok_or(Z80Error::InvalidSnapshot)?;
-                        self.registers.write_register8(destination,sample.value() as u8);
-                        self.execution=Execution::PrefixedInstructionBoundary{prefix:context.prefix,opcode:context.opcode};
+                        if !indexed_memory_context_valid(
+                            context,
+                            self.registers,
+                            self.architectural_state,
+                        ) || indexed_memory_load_register(context.opcode).is_none()
+                            || read.address != context.effective_address
+                            || read.transaction_id
+                                != context.displacement_transaction_id.wrapping_add(1)
+                            || read.transaction_id.checked_add(1) != Some(self.next_transaction_id)
+                            || self.registers.pc != context.pc_after_opcode.wrapping_add(1)
+                            || self.registers.r != context.refresh_after_m1
+                            || self.architectural_state.f != context.previous_flags
+                            || self.architectural_state.wz != Some(context.effective_address)
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        let destination = indexed_memory_load_register(context.opcode)
+                            .ok_or(Z80Error::InvalidSnapshot)?;
+                        self.registers.write_register8(destination, sample.value() as u8);
+                        self.execution = Execution::PrefixedInstructionBoundary {
+                            prefix: context.prefix,
+                            opcode: context.opcode,
+                        };
+                    }
+                    MemoryReadPurpose::IndexedAlu(context) => {
+                        if !indexed_memory_context_valid(
+                            context,
+                            self.registers,
+                            self.architectural_state,
+                        ) || alu8_indirect_hl_operation(context.opcode).is_none()
+                            || read.address != context.effective_address
+                            || read.transaction_id
+                                != context.displacement_transaction_id.wrapping_add(1)
+                            || read.transaction_id.checked_add(1) != Some(self.next_transaction_id)
+                            || self.registers.pc != context.pc_after_opcode.wrapping_add(1)
+                            || self.registers.r != context.refresh_after_m1
+                            || self.architectural_state.f != context.previous_flags
+                            || self.architectural_state.wz != Some(context.effective_address)
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        let operation = alu8_indirect_hl_operation(context.opcode)
+                            .ok_or(Z80Error::InvalidSnapshot)?;
+                        let result = apply_accumulator(
+                            operation,
+                            self.registers.a,
+                            self.architectural_state.f,
+                            sample.value() as u8,
+                        );
+                        if let Some(accumulator) = result.accumulator {
+                            self.registers.a = accumulator;
+                        }
+                        self.architectural_state.f = result.flags;
+                        self.execution = Execution::PrefixedInstructionBoundary {
+                            prefix: context.prefix,
+                            opcode: context.opcode,
+                        };
                     }
 
                     MemoryReadPurpose::EdBlockIoOutput(context) => {
@@ -8426,22 +8545,76 @@ impl Z80 {
             return Ok(());
         }
 
-        if let Execution::InternalTState(mut state)=self.execution && indexed_memory_internal_state_valid(state,self.registers,self.architectural_state,self.next_transaction_id) {
-            if input!=Z80TStateInput::default(){return Err(Z80Error::UnexpectedInput);}
-            if state.phase!=InternalTStatePhase::T16 {
-                state.phase=match state.phase{InternalTStatePhase::T12=>InternalTStatePhase::T13,InternalTStatePhase::T13=>InternalTStatePhase::T14,InternalTStatePhase::T14=>InternalTStatePhase::T15,InternalTStatePhase::T15=>InternalTStatePhase::T16,_=>return Err(Z80Error::InvalidSnapshot)};
-                self.execution=Execution::InternalTState(state);return Ok(());
+        if let Execution::InternalTState(mut state) = self.execution
+            && indexed_memory_internal_state_valid(
+                state,
+                self.registers,
+                self.architectural_state,
+                self.next_transaction_id,
+            )
+        {
+            if input != Z80TStateInput::default() {
+                return Err(Z80Error::UnexpectedInput);
             }
-            let context=indexed_memory_context_from_internal(state).ok_or(Z80Error::InvalidSnapshot)?;
-            let transaction_id=self.next_transaction_id;self.next_transaction_id=transaction_id.checked_add(1).ok_or(Z80Error::RequestIdExhausted)?;
-            if context.opcode==0x36 {
-                let value=state.source_value.ok_or(Z80Error::InvalidSnapshot)? as u8;
-                self.execution=Execution::MemoryWrite(MemoryWriteState{transaction_id,address:context.effective_address,data:value,phase:MemoryWritePhase::T1,purpose:MemoryWritePurpose::IndexedStore{context,value,immediate:true}});
-            } else if let Some(register)=indexed_memory_store_register(context.opcode) {
-                let value=self.registers.read_register8(register);
-                self.execution=Execution::MemoryWrite(MemoryWriteState{transaction_id,address:context.effective_address,data:value,phase:MemoryWritePhase::T1,purpose:MemoryWritePurpose::IndexedStore{context,value,immediate:false}});
+            if state.phase != InternalTStatePhase::T16 {
+                state.phase = match state.phase {
+                    InternalTStatePhase::T12 => InternalTStatePhase::T13,
+                    InternalTStatePhase::T13 => InternalTStatePhase::T14,
+                    InternalTStatePhase::T14 => InternalTStatePhase::T15,
+                    InternalTStatePhase::T15 => InternalTStatePhase::T16,
+                    _ => return Err(Z80Error::InvalidSnapshot),
+                };
+                self.execution = Execution::InternalTState(state);
+                return Ok(());
+            }
+            let context = indexed_memory_context_from_internal(state)
+                .ok_or(Z80Error::InvalidSnapshot)?;
+            let transaction_id = self.next_transaction_id;
+            self.next_transaction_id = transaction_id
+                .checked_add(1)
+                .ok_or(Z80Error::RequestIdExhausted)?;
+            if context.opcode == 0x36 {
+                let value = state.source_value.ok_or(Z80Error::InvalidSnapshot)? as u8;
+                self.execution = Execution::MemoryWrite(MemoryWriteState {
+                    transaction_id,
+                    address: context.effective_address,
+                    data: value,
+                    phase: MemoryWritePhase::T1,
+                    purpose: MemoryWritePurpose::IndexedStore {
+                        context,
+                        value,
+                        immediate: true,
+                    },
+                });
+            } else if let Some(register) = indexed_memory_store_register(context.opcode) {
+                let value = self.registers.read_register8(register);
+                self.execution = Execution::MemoryWrite(MemoryWriteState {
+                    transaction_id,
+                    address: context.effective_address,
+                    data: value,
+                    phase: MemoryWritePhase::T1,
+                    purpose: MemoryWritePurpose::IndexedStore {
+                        context,
+                        value,
+                        immediate: false,
+                    },
+                });
+            } else if indexed_memory_load_register(context.opcode).is_some() {
+                self.execution = Execution::MemoryRead(MemoryReadState {
+                    transaction_id,
+                    address: context.effective_address,
+                    phase: MemoryReadPhase::T1,
+                    purpose: MemoryReadPurpose::IndexedLoad(context),
+                });
+            } else if is_indexed_memory_alu_e4b_opcode(context.opcode) {
+                self.execution = Execution::MemoryRead(MemoryReadState {
+                    transaction_id,
+                    address: context.effective_address,
+                    phase: MemoryReadPhase::T1,
+                    purpose: MemoryReadPurpose::IndexedAlu(context),
+                });
             } else {
-                self.execution=Execution::MemoryRead(MemoryReadState{transaction_id,address:context.effective_address,phase:MemoryReadPhase::T1,purpose:MemoryReadPurpose::IndexedLoad(context)});
+                return Err(Z80Error::InvalidSnapshot);
             }
             return Ok(());
         }
