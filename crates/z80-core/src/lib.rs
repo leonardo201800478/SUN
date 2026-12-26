@@ -3331,9 +3331,9 @@ impl Z80 {
             (self.registers.r & 0x80) | (self.registers.r.wrapping_add(1) & 0x7F);
         let refresh_address = u16::from_be_bytes([self.registers.i, refresh_after_m1]);
         let purpose = if self.architectural_state.halted {
-            // HALT repeats M1/refresh until an interrupt is sampled at the
-            // documented T4 boundary. NMI acceptance starts after that
-            // repeated cycle's instruction boundary is acknowledged.
+            // HALT repeats M1/refresh until a latched NMI edge is sampled at
+            // the documented T4 boundary. INT acceptance is a later slice;
+            // NMI acknowledge starts after this cycle's boundary is acknowledged.
             M1Purpose::HaltFetch
         } else if self.architectural_state.interrupt_lines.nmi_edge_pending {
             self.architectural_state.interrupt_lines.nmi_edge_pending = false;
