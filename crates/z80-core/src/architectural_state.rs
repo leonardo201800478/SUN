@@ -3,13 +3,16 @@
 //!
 //! This module stores architectural state, input-edge latches, and the accepted
 //! maskable-interrupt decision awaiting the separately implemented acknowledge
-//! cycle. It does not implement the acknowledge bus transaction or physical reset
-//! behavior. Deterministic defaults are synthetic fixture values, not a claim
-//! about physical Z80 or SMS power-on/reset contents.
+//! cycle. It does not implement the acknowledge bus transaction. CPU reset is an explicit
+//! resumable operation; undocumented WZ/Q reset values are selected by a
+//! software-compatibility policy. Deterministic defaults remain synthetic fixture
+//! values, not physical power-on contents.
 
+/// Version 48 adds a resumable three-T-state CPU reset hold and generation fencing.
 /// Version 47 executes IM0 injected opcodes directly after the INTACK T4 tail.
 /// Version 46 adds resumable IM2 stack and vector-table service.
-/// Version 45 separates the INTACK vector sample from its T4 refresh tail.\n/// Version 44 adds direct IM1 service entry through the RST 38h stack sequencer.\n/// Version 43 adds resumable maskable INT acknowledge, two automatic TW states and vector latch.
+/// Version 45 separates the INTACK vector sample from its T4 refresh tail.
+/// Version 44 adds direct IM1 service entry through the RST 38h stack sequencer.\n/// Version 43 adds resumable maskable INT acknowledge, two automatic TW states and vector latch.
 /// Version 42 adds the accepted-INT pending latch to architectural snapshots.
 /// Version 41 adds resumable DD/FD IXH/IXL/IYH/IYL immediate-load continuations.
 /// Version 40 adds resumable DDCB/FDCB displacement, opcode, internal, read and write continuations.
@@ -39,7 +42,7 @@
 /// Version 16 added resumable LD SP,HL internal-T-state snapshots.
 /// Version 15 added prefix provenance to completed ED/CB boundaries.
 /// Versions 1 through 40 are rejected; no migration is defined.
-pub const Z80_SNAPSHOT_VERSION: u16 = 47;
+pub const Z80_SNAPSHOT_VERSION: u16 = 48;
 
 /// The three documented Z80 interrupt modes.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -77,15 +80,36 @@ pub struct Z80InterruptLines {
     pub nmi_edge_pending: bool,
 }
 
+/// Software-compatibility values for undocumented extension latches at CPU reset.
+///
+/// Documented reset fields are applied by the core. The SMS1 profile preserves
+/// unspecified general, alternate, index and stack registers plus F, while WZ/Q
+/// remain UNKNOWN. These are profile choices, not physical reset guarantees.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Z80ResetPolicy {
+    pub wz: Option<u16>,
+    pub q: Option<u8>,
+    pub q_previous: Option<u8>,
+}
+
+impl Z80ResetPolicy {
+    /// Conservative profile policy: undocumented WZ/Q reset contents remain UNKNOWN.
+    pub const fn unknown_extension_state() -> Self {
+        Self {
+            wz: None,
+            q: None,
+            q_previous: None,
+        }
+    }
+}
+
 /// Architectural state complementary to Z80Registers.
 ///
 /// Together, this value and Z80Registers hold the primary F flag register,
 /// alternate AF'/BC'/DE'/HL' bank, IX/IY, IFF1/IFF2, interrupt mode, HALT,
 /// EI inhibition and the sampled INT/NMI input state. WZ/MEMPTR and Q are
-/// represented as optional state carriers: None means UNKNOWN. RRD/RLD and the
-/// ED block-transfer/compare/I/O families have bounded V1-observed WZ/Q transitions; other
-/// instruction families remain unresolved and must not inherit those semantics
-/// by analogy.
+/// optional carriers: None means UNKNOWN. Q is shifted into Q-previous at
+/// normal instruction admission; supported flag writers set Q to resulting F.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Z80ArchitecturalState {
     /// Primary flag register F.
