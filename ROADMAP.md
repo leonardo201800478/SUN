@@ -1,7 +1,7 @@
 > **Checkpoint de produção — 26/12/2026:** baseline auditada de `main` = `3baf43ebe5bf9865f35c7b49e53f61f5f7a6eba4`; PR #2133 F-028 MERGED; CI pós-merge #16925 / run `51958990568` SUCCESS.
 > **Cobertura DD/FD em main:** 252 implementados + 3 prefixos parciais + 1 estado classificado como ausente por espaço. DDCB/FDCB = 256/256 por espaço; snapshot CPU-local v41.
 > **Família index-half:** E4D (48) + E4E (32) + F-028 (12) = 92 encodings integrados.
-> **Auditoria integral Z80:** PR #2135 integrada. Candidato Z80-07A em `fix/z80-halt-nmi-exit-20261226`: saída HALT por NMI no T4, com snapshot/restore; CI pendente. Próxima sequência: Z80-07B INT, Z80-07C acknowledge, IM1/IM2, IM0, snapshot composto e fechamento E7. E8/ZEXDOC/ZEXALL seguem BLOCKED até E7.
+> **Auditoria integral Z80:** PR #2135 integrada. Candidato Z80-07A em `fix/z80-halt-nmi-exit-20261226`: saída HALT por NMI no T4, com snapshot/restore; CI #16935 e R4 #686 PASS no HEAD `51cc88f47d1452753821a746644a1fca043dd231`; merge pendente e atualização documental em nova validação. Próxima sequência: Z80-07B INT, Z80-07C acknowledge, IM1/IM2, IM0, snapshot composto e fechamento E7. E8/ZEXDOC/ZEXALL seguem BLOCKED até E7.
 
 > ---
 >
