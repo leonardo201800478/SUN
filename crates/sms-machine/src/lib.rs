@@ -646,6 +646,12 @@ impl SmsMachine {
         }
 
         let new_generation = authority.next_generation_for_reset(&self.context)?;
+        let cpu_identity = self.bridge.cpu().snapshot();
+        if cpu_identity.owner != self.context.z80_owner
+            || cpu_identity.generation != self.context.generation
+        {
+            return Err(SmsMachineError::Bridge(BridgeError::IdentityMismatch));
+        }
         let receipt = self
             .bridge
             .reset_cpu(SMS1_NTSC_JAPAN.z80_reset_policy())?;
