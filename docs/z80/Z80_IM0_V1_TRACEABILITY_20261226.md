@@ -1,6 +1,6 @@
 # Z80-07E — rastreabilidade direta V1 → V2 (IM0)
 
-**Escopo:** fechar a continuação do opcode injetado em IM0 usando a implementação V1 do SUN como referência direta de comportamento, sem importar sua arquitetura ou criar dependência de runtime.
+**Escopo:** fechar a continuação do opcode injetado em IM0 usando a implementação V1 do SUN como referência direta de comportamento, sem importar sua arquitetura ou criar dependência de runtime.\n\n**Estado:** IMPLEMENTED + VALIDATED no HEAD `76dcd632b860431be6701fccc9305407c0fde82a`; MERGED permanece PENDING.
 
 ## Fontes V1 consultadas
 
@@ -42,4 +42,4 @@ A V1 contém dois caminhos com granularidades diferentes: o core síncrono `sms_
 - Nenhum módulo V1 é compilado, importado ou adicionado como dependência.
 - SMS1 continua IM1-only. Esta entrega não concede capability IM0 ao VDP/SMS1 nem altera a autorização de dispositivo.
 - Sequências ou opcodes não suportados pelo decoder V2 continuam fail-closed; não são promovidos a compatíveis por analogia.
-- O fechamento 07E depende do CI dos testes no HEAD exato desta PR e da revisão dos resultados. Até lá, estado VALIDATED permanece PENDING.
+- O HEAD `76dcd632b860431be6701fccc9305407c0fde82a` passou SUN V2 CI run `52012811258` e R4 bus adversarial probes run `52012811257`; ambos SUCCESS. O job Windows Rust workspace regression, o teste do pacote Z80, Rust quality/unit, Linux A08-5, R3 source package e documentation patch hygiene passaram. Format/Clippy seletivos e release build ficaram SKIPPED, não PASS. Portanto VALIDATED = PASS para esse SHA; MERGED permanece PENDING até squash e CI pós-merge.
