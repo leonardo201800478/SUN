@@ -27,15 +27,15 @@ O adapter só admite INTACK com autorização opaca vinculada a profile, disposi
 | 2 | T2 | PC mantido; M1 ativo; observar WAIT na borda aplicável |
 | 3 | TW1 automático | Primeiro TW obrigatório; IORQ ativo para acknowledge; observar WAIT |
 | 4 | TW2 automático | Segundo TW obrigatório; manter acknowledge; observar WAIT |
-| 5 | T3 | Janela de vetor; SAMPLE quando o modo exigir; refresh tail no trecho final do T3; incrementar R uma vez; PC não incrementa |
+| 5 | T3 | Grant representa a janela de SAMPLE do vetor; SAMPLE quando o modo exigir; release de M1/IORQ e refresh tail ocorrem próximo/ao final de T3, sem subfase elétrica separada; incrementar R uma vez; PC não incrementa |
 
 A representação V2 contém cinco T-states: T1, T2, TW1, TW2 e T3 (três estados-base + dois TW automáticos). A Figura 9 não autoriza um T4 adicional. O refresh ocorre no trecho final do ciclo especial, representado dentro do T3; os dois TW automáticos não podem ser substituídos por WAIT de fixture nem eliminados quando WAIT externo está inativo.
 
-Sinais esperados:
-- M1 ativo durante o acknowledge.
-- IORQ ativo durante TW1/TW2/T3.
+Sinais esperados na granularidade do grant:
+- M1 e IORQ estão ativos na janela de SAMPLE representada pelo grant T3; o manual indica que ambos retornam próximos de T3, mas a ordem/borda intra-T3 não é exposta pelo modelo atual.
+- IORQ ativo durante TW1/TW2 e no início da janela T3.
 - RD e WR inativos durante INTACK.
-- MREQ não é usado como leitura de memória para acknowledge; a janela de refresh no trecho final do T3 apresenta endereço I:R e o sinal de refresh correspondente, sem criar um T-state adicional.
+- MREQ não é usado como leitura de memória para acknowledge; o manual mostra MREQ/RFSH no refresh próximo ao final de T3. O modelo atual não emite esse pulso sub-T-state: `refresh_address` é metadado e o R arquitetural atualiza na conclusão de T3, sem criar um T-state adicional.
 - PC permanece no endereço da próxima instrução; não incrementa durante INTACK.
 - R incrementa uma vez no refresh tail do ciclo (no T3); PC não incrementa.
 
