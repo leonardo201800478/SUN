@@ -617,3 +617,22 @@ fn repeated_prefix_matrix_records_precedence_and_exceptions() {
         );
     }
 }
+
+
+#[test]
+fn e4d_register_only_half_register_ld_rows_are_implemented_and_traceable() {
+    let opcodes = [
+        "0x44", "0x45", "0x4C", "0x4D", "0x54", "0x55", "0x5C", "0x5D", "0x60", "0x61",
+        "0x62", "0x63", "0x64", "0x65", "0x67", "0x68", "0x69", "0x6A", "0x6B", "0x6C",
+        "0x6D", "0x6F", "0x7C", "0x7D",
+    ];
+    for space in ["DD", "FD"] {
+        for opcode in opcodes {
+            let row = matrix_row(space, opcode);
+            assert_eq!(row[9], "index-substitution", "{space} {opcode}");
+            assert_eq!(row[10], "OBSERVATION", "{space} {opcode}");
+            assert_eq!(row[11], "implemented", "{space} {opcode}");
+            assert!(row[14].contains("dd_fd_indexed_half_register_ld_e4d_covers_all_48_register_only_encodings"));
+        }
+    }
+}
