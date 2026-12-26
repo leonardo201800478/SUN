@@ -3537,8 +3537,6 @@ impl Z80 {
         let next_transaction_id = transaction_id
             .checked_add(2)
             .ok_or(Z80Error::RequestIdExhausted)?;
-        self.architectural_state.q_previous = self.architectural_state.q;
-        self.architectural_state.q = Some(0);
         let refresh_after_m1 =
             (self.registers.r & 0x80) | (self.registers.r.wrapping_add(1) & 0x7F);
         let refresh_address = u16::from_be_bytes([self.registers.i, refresh_after_m1]);
