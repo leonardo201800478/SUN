@@ -1,4 +1,4 @@
-> **Atualização de escopo — 26/12/2026:** esta matriz P0.1 continua sendo evidência do harness BASE/ED descrito abaixo; ela não mede os novos encodings DD/FD. Para o inventário atual por encoding, use `docs/z80/Z80_OPCODE_MATRIX_20261225.tsv` e `Z80_PREFIX_SEQUENCE_MATRIX_20261225.tsv`. E4A está integrado em `main` (196 implementados por espaço DD/FD); E4B tem 16 encodings ALU em branch candidata, ainda PENDING de validação. Não contar esta fixture histórica como validação E4A/E4B nem como gameplay.
+> **Atualização de escopo — 26/12/2026:** esta matriz P0.1 continua sendo evidência do harness BASE/ED descrito abaixo; ela não mede os novos encodings DD/FD. Para o inventário atual por encoding, use `docs/z80/Z80_OPCODE_MATRIX_20261225.tsv` e `Z80_PREFIX_SEQUENCE_MATRIX_20261225.tsv`. E4A está integrado em `main` (196 implementados por espaço DD/FD); E4B tem 16 encodings ALU validadas na PR #2128 (HEAD `1b27d80067479dfd63b8a85d287e0cdc29b16bf6`). Não contar esta fixture histórica como validação E4A/E4B nem como gameplay.
 >
 # Matriz de cobertura do núcleo Z80 — fixture de workload (P0.1)
 
