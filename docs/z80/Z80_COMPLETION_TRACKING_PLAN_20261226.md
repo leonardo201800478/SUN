@@ -47,7 +47,7 @@ Não fechar esta PR apenas porque o plano foi aprovado, porque todos os códigos
 | Auditoria integral Z80 | MERGED | PR #2135; `docs/z80/Z80_FULL_AUDIT_20261226.md` |
 | Z80-07A — saída de HALT por NMI | MERGED | PR #2136; amostragem da borda NMI no T4 do M1 repetido de HALT |
 | INT acceptance 07B | VALIDATED — NOT MERGED | PR #2138, SHA `5f890dc77e82b02f19471787fa1814f49ad5d4bd`; CI + R4 PASS |
-| INT acknowledge 07C | IMPLEMENTED — VALIDATION PENDING | PR #2138, candidate HEAD `528762df2909348f0d812abc1c32161c33ac32ec`; SUN V2 CI `51978142929` PENDING; R4 `51978143005` SUCCESS |
+| INT acknowledge 07C | VALIDATED — NOT MERGED | PR #2138 SHA `fc892bc01885f8f5c758659b4ae8cd9e2394f973`; SUN V2 CI `51981907754` SUCCESS; R4 `51981907748` SUCCESS |
 | IM0/IM1/IM2 service | NOT IMPLEMENTED | seleção do modo existe; fluxo de serviço ainda não existe |
 | Snapshot composto CPU/adapter/bridge/CHRONOS | NOT IMPLEMENTED | snapshots locais existem; falta corte composto atômico |
 | E7 — WZ/Q/flags | OPEN | campos opcionais/UNKNOWN e transições por família incompletas |
@@ -407,5 +407,5 @@ Atualizar este quadro a cada commit/etapa na PR-mestre funcional #2138. Nunca ma
 - R4 bus adversarial probes: run `51981232450` — PASS.
 - SUN V2 CI: run `51981232424` — FAIL. A falha real está em `sun-sms-machine`: teste `sms1_profile_executes_im1_intack_without_clearing_external_int_level`, que terminou com `BlockUnresolved { UnmappedMemory { address: 0x0100 } }` (123 testes passaram; 1 falhou). O teste inicializava PC em `0x0100`, mas fornecia fixture de ROM de apenas um byte (`vec![0x00]`), logo o segundo fetch não tinha backing mapeado. O título/registro anterior que dizia que a fixture havia sido movida para RAM `0xC000` não correspondia ao código efetivo no HEAD: o teste ainda continha PC `0x0100`.
 - Correção aplicada na mesma PR #2138: commit `fc892bc01885f8f5c758659b4ae8cd9e2394f973`, alterando apenas o PC inicial desse teste para `0x0000`, endereço coberto pelo byte de cartridge já fornecido pela fixture. Não altera contratos de produção nem relaxa fail-closed.
-- O novo SHA ainda não possui workflow associado retornado pela consulta de runs (pull_request e push): **07C está VALIDATED no SHA `fc892bc01885f8f5c758659b4ae8cd9e2394f973` (CI `51981907754` e R4 `51981907748` SUCCESS)**. Não promover para VALIDATED até CI e R4 no SHA exato da correção.
-- Próxima ação: obter CI automatizado no SHA `fc892bc01885f8f5c758659b4ae8cd9e2394f973`; se a fixture passar, revisar todos os testes INTACK/WAIT/continuação/snapshot no diff e então iniciar 07D (serviço IM1/IM2) na mesma PR funcional #2138.
+- O SHA corrigido possui SUN V2 CI `51981907754` SUCCESS e R4 `51981907748` SUCCESS. 07C está VALIDATED, não mergeado. Os passos condicionais de fmt/Clippy/release marcados SKIPPED não contam como PASS.
+- Próxima etapa: 07D — serviço IM1/IM2, na mesma PR funcional #2138, com suporte explícito a vetor, pilha, tabela IM2, wrap de 16 bits, WAIT e snapshots. Nenhuma ROM/BIOS será usada.
