@@ -5629,10 +5629,7 @@ impl Z80 {
                     return Err(Z80Error::InvalidBusSample);
                 }
                 match read.purpose {
-                    MemoryReadPurpose::IndexedCbEffective {
-                        context,
-                        subopcode,
-                    } => {
+                    MemoryReadPurpose::IndexedCbEffective { context, subopcode } => {
                         if context.opcode != 0xCB
                             || !indexed_memory_context_valid(
                                 context,
@@ -5730,7 +5727,8 @@ impl Z80 {
                         {
                             return Err(Z80Error::InvalidSnapshot);
                         }
-                        let displacement = context.effective_address.wrapping_sub(context.index_base);
+                        let displacement =
+                            context.effective_address.wrapping_sub(context.index_base);
                         self.registers.pc = context.pc_after_opcode.wrapping_add(2);
                         self.execution = Execution::InternalTState(InternalTStateState {
                             transaction_id: read.transaction_id,
@@ -11396,9 +11394,13 @@ impl Z80 {
                     false
                 };
                 let expected_pc = if indexed_memory_valid || indexed_cb_valid {
-                    state
-                        .instruction_address
-                        .wrapping_add(if indexed_cb_valid { 2 } else if state.opcode == 0x36 { 2 } else { 1 })
+                    state.instruction_address.wrapping_add(if indexed_cb_valid {
+                        2
+                    } else if state.opcode == 0x36 {
+                        2
+                    } else {
+                        1
+                    })
                 } else {
                     state
                         .instruction_address
