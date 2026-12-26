@@ -27,18 +27,17 @@ O adapter só admite INTACK com autorização opaca vinculada a profile, disposi
 | 2 | T2 | PC mantido; M1 ativo; observar WAIT na borda aplicável |
 | 3 | TW1 automático | Primeiro TW obrigatório; IORQ ativo para acknowledge; observar WAIT |
 | 4 | TW2 automático | Segundo TW obrigatório; manter acknowledge; observar WAIT |
-| 5 | T3 | Janela de vetor; SAMPLE quando o modo exigir; encerrar janela IORQ/M1 conforme o boundary de ciclo |
-| 6 | T4 | Refresh tail: endereço I:R, refresh ativo; incrementar R uma vez; PC não incrementa |
+| 5 | T3 | Janela de vetor; SAMPLE quando o modo exigir; refresh tail no trecho final do T3; incrementar R uma vez; PC não incrementa |
 
-A representação V2 contém seis T-states: T1, T2, TW1, TW2, T3 e T4. Os dois TW automáticos não podem ser substituídos por WAIT de fixture nem eliminados quando WAIT externo está inativo.
+A representação V2 contém cinco T-states: T1, T2, TW1, TW2 e T3 (três estados-base + dois TW automáticos). A Figura 9 não autoriza um T4 adicional. O refresh ocorre no trecho final do ciclo especial, representado dentro do T3; os dois TW automáticos não podem ser substituídos por WAIT de fixture nem eliminados quando WAIT externo está inativo.
 
 Sinais esperados:
 - M1 ativo durante o acknowledge.
 - IORQ ativo durante TW1/TW2/T3.
 - RD e WR inativos durante INTACK.
-- MREQ não é usado como leitura de memória para acknowledge; o refresh tail T4 mantém sua obrigação MREQ/RFSH própria.
+- MREQ não é usado como leitura de memória para acknowledge; a janela de refresh no trecho final do T3 apresenta endereço I:R e o sinal de refresh correspondente, sem criar um T-state adicional.
 - PC permanece no endereço da próxima instrução; não incrementa durante INTACK.
-- R incrementa uma vez no refresh tail.
+- R incrementa uma vez no refresh tail do ciclo (no T3); PC não incrementa.
 
 **Limite de evidência:** a figura oficial mostra a janela do vetor em torno de T3 e a transição de PC para refresh, mas não descreve em prosa uma borda sub-T-state universal de SAMPLE nem o commit interno de todo periférico. O boundary V2 `InterruptVectorT3Boundary` será classificado como `HYPOTHESIS/INFERENCE` até evidência de borda mais precisa; não declarar uma borda elétrica universal FACT.
 
@@ -54,7 +53,7 @@ Contrato V2:
 - manter endereço, sinais e identidade de transação estáveis durante a extensão;
 - nunca permitir que grant ou amostra sejam consumidos duas vezes.
 
-O detalhe de como WAIT que muda entre T2/TW1/TW2 se projeta sobre o número de TW adicionais deve ser testado contra o contrato de falling-edge do manual. A simplificação do relatório Gemini que observa WAIT somente em TW2 é incompleta.
+O detalhe de como WAIT que muda entre T2/TW1/TW2 se projeta sobre o número de TW adicionais deve ser testado contra o contrato de falling-edge do manual. A simplificação do relatório Gemini que observa WAIT somente em TW2 é incompleta. V1 confirma o total de três T-states-base + dois TW automáticos (5T), mas é usado apenas como referência comportamental; não copiar sua arquitetura.
 
 ## 4. Vector SAMPLE e modo
 
@@ -73,7 +72,7 @@ A autorização declara explicitamente:
 - `COMMIT(plan)`: dispositivo aplica efeito nomeado exatamente uma vez no boundary próprio do contrato daquele dispositivo;
 - `UNKNOWN`: operação bloqueada.
 
-O manual de periféricos UM0081 descreve periféricos daisy-chain que colocam vetor e entram em estado *under service* durante M1+IORQ. Esse comportamento é device-specific; não generalizar sua borda de COMMIT para qualquer periférico.
+A referência V1 usa `Z80_INT_ACK_BASE_TSTATES = 3` e `Z80_INT_ACK_AUTOMATIC_WAIT_TSTATES = 2`, totalizando 5T antes de WAIT externo; testes V1 confirmam o total e o incremento único de R. Isso é corroborativo de software, não prova física nem arquitetura a copiar. O manual de periféricos UM0081 descreve periféricos daisy-chain que colocam vetor e entram em estado *under service* durante M1+IORQ. Esse comportamento é device-specific; não generalizar sua borda de COMMIT para qualquer periférico.
 
 **SMS1 software-compatibility profile:**
 - SMS Official Docs documenta IM1 como modo usado pelo SMS/Mk3 e descreve leitura do status VDP no port `$BF` como operação que limpa a solicitação de interrupção.
@@ -95,9 +94,9 @@ O manual de periféricos UM0081 descreve periféricos daisy-chain que colocam ve
 
 ## 7. Testes discriminantes obrigatórios
 
-- Sequência base exata de seis T-states, incluindo dois TW automáticos.
+- Sequência base exata de cinco T-states (T1, T2, TW1, TW2, T3), incluindo dois TW automáticos.
 - M1 + IORQ ativos na janela; RD/WR inativos; sem leitura comum de memória/I/O.
-- PC não incrementa; refresh address usa I:R; R incrementa exatamente uma vez.
+- PC não incrementa; refresh address usa I:R no tail de T3; R incrementa exatamente uma vez.
 - WAIT inativo: sem TW externo adicional.
 - WAIT assertado em T2/TW1/TW2 e persistente: retenção/extensão determinística conforme falling-edge; WAIT liberado: conclusão correta.
 - IM1 não exige vector SAMPLE; IM0/IM2 exigem quando autorizados.
@@ -105,7 +104,7 @@ O manual de periféricos UM0081 descreve periféricos daisy-chain que colocam ve
 - SMS1: device effect NONE; INT permanece nível externo e não é limpo pelo INTACK.
 - Daisy-chain sem token ou com efeito UNKNOWN: bloqueado antes de avançar tempo/mutar estado.
 - COMMIT device-side (fixture autorizado) exactly-once, separado de SAMPLE; retry/replay não duplica efeito.
-- Snapshot/restore em T1, T2, TW1, TW2, T3 e T4; equivalência com execução contínua e partições diferentes de grants.
+- Snapshot/restore em T1, T2, TW1, TW2 e T3; equivalência com execução contínua e partições diferentes de grants.
 - Erro CHRONOS/adapter preserva corte causal sem consumir T-state duas vezes.
 
 ## 8. Itens fora de 07C
