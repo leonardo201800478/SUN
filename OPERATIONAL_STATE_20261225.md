@@ -6,7 +6,7 @@
 - **07B — aceitação INT:** VALIDATED no SHA `5f890dc77e82b02f19471787fa1814f49ad5d4bd`; SUN V2 CI `51975789151` SUCCESS; R4 `51975789109` SUCCESS. Ainda não mergeada isoladamente.
 - **07C predecessor cinco-T:** VALIDATED historicamente no SHA `fc892bc01885f8f5c758659b4ae8cd9e2394f973`, mas SUPERSEDED pelo T4 refresh-tail. O candidato atual está no HEAD `4e35809de7bcae9f8ac41cd54838dd81e474e97b`; R4/CI exatos pendentes.
 - 07C implementa T1/T2/TW1/TW2/T3 (cinco T-states), dois TW automáticos e amostras WAIT em T2/TW1/TW2; WAIT assertado após TW2 prolonga TW externo até release. `BusOperation::InterruptAcknowledge` tem descriptor próprio e capability opaca. SMS1 software compatibility autoriza somente IM1, vetor ignorado e efeito VDP NONE.
-- Snapshot CPU-local atual: schema v43. O ciclo INTACK incrementa R uma vez na conclusão T3 e preserva PC/nível INT externo. `refresh_address` é metadado; a subfase elétrica MREQ/RFSH do refresh não é alegada como modelada.
+- Snapshot CPU-local atual: schema v45. INTACK é modelado com seis estados T1/T2/TW1/TW2/T3(vector sample)/T4(refresh tail). R incrementa e ledger termina em T4; PC/nível INT externo são preservados. T4 expõe I:R por `refresh_address` e MREQ/RFSH, sem afirmar sub-edge físico.
 - **Pendências:** serviço IM1/IM2 (07D), IM0 (07E), snapshot composto (08A), replay (08B), reset, modularização, E7, E8 e BUSREQ/BUSACK (13). Não executar ROM/BIOS antes do gate manual após conclusão integral do Z80.
 
 ---
@@ -337,4 +337,4 @@ Os 206 em DD/FD são 167 encodings de fallback BASE mais 39 operações IX/IY, i
 - The five-T predecessor was historically validated at fc892bc01885f8f5c758659b4ae8cd9e2394f973 but is superseded by the six-T candidate.
 - The current sequence is T1/T2/TW1/TW2/T3(vector SAMPLE)/T4(refresh tail). T3 captures the raw vector when the mode requires it. T4 exposes I:R through refresh_address, asserts MREQ/RFSH, updates R and completes the adapter ledger. The transaction identity address remains the interrupted PC so the ledger is stable.
 - FACT: ZiLOG UM008011-0816 says IM1 consumes two clocks more than NMI and IM2 takes 19 clocks (7 acknowledge/vector + 6 stack + 6 table). OBSERVATION: floooh cycle-stepped Z80 netlist trace shows six acknowledge T-states + one internal clock + two 3T writes for 13T IM1. INFERENCE: the final Figure 9 T3 region is represented as vector-sample T3 plus refresh T4; not a claim about sub-T-state silicon edges.
-- Snapshot schema v45 persists raw vector between T3/T4. R4 on current code HEAD 1cf86084f541ad48748f2234d6ee370ea0aa42c5 passed; SUN V2 CI is pending. No vector masking/normalization.
+- Snapshot schema v45 persists raw vector between T3/T4. R4 passed on previous code SHA 1cf86084f541ad48748f2234d6ee370ea0aa42c5; current docs HEAD 846c0c666fafb408467274ddcdca1c8966ed92c5 awaits exact-HEAD R4/CI. No vector masking/normalization.

@@ -39,7 +39,7 @@ Sinais esperados na granularidade do grant:
 - PC permanece no endereço da próxima instrução; não incrementa durante INTACK.
 - R incrementa uma vez na conclusão do T4; PC não incrementa.
 
-**Limite de evidência e representação:** a figura oficial mostra a janela do vetor em torno de T3 e a transição de PC para refresh, mas não descreve em prosa uma borda sub-T-state universal de SAMPLE nem o commit interno de todo periférico. O boundary V2 `InterruptVectorT3` é `HYPOTHESIS/INFERENCE`, não FACT. A bridge atual concede T-states inteiros: `refresh_address` é exposto como metadado de trace e o incremento arquitetural de R ocorre na conclusão de T3; não é emitida uma transição sub-T-state independente de MREQ/RFSH para o refresh tail. Não alegar que a forma elétrica completa do refresh está modelada. A modelagem física desse trecho permanece `UNKNOWN` até a bridge suportar e validar a granularidade necessária.
+**Limite de evidência e representação:** a figura oficial mostra a janela do vetor em torno de T3 e a transição de PC para refresh, mas não descreve em prosa uma borda sub-T-state universal de SAMPLE nem o commit interno de todo periférico. O boundary V2 `InterruptVectorT3` é `HYPOTHESIS/INFERENCE`, não FACT. A bridge concede T-states inteiros: no T4, `refresh_address` expõe I:R, MREQ/RFSH são ativos e o incremento arquitetural de R ocorre; o campo `address` permanece no PC para identidade estável do transaction descriptor. Não é emitida uma transição sub-T-state independente dentro de T3/T4; essa borda física permanece `UNKNOWN`.
 
 ### 2.1 Cross-check of the Gemini research report against the primary manual
 
@@ -122,7 +122,7 @@ A referência V1 usa `Z80_INT_ACK_BASE_TSTATES = 3` e `Z80_INT_ACK_AUTOMATIC_WAI
 
 ## 8. Continuação de serviço IM1 (07D)
 
-**Estado:** IMPLEMENTED candidate na PR #2138; aguarda SUN V2 CI no HEAD 1cf86084f541ad48748f2234d6ee370ea0aa42c5; R4 51988219389 SUCCESS.
+**Estado:** IMPLEMENTED candidate na PR #2138; aguarda CI/R4 no HEAD 846c0c666fafb408467274ddcdca1c8966ed92c5.
 
 - Ao concluir INTACK T4 em IM1, o core entra diretamente na continuação de serviço RST 38h. Não há fetch de opcode, não há SAMPLE de vetor e o PC permanece como endereço de retorno.
 - A continuação reutiliza o sequenciador de stack-entry já validado: um T5 interno após os seis T-states INTACK, escrita do byte alto do PC em `SP-1`, depois byte baixo em `SP-2`; cada escrita tem transação/ledger próprios, WAIT em T2, COMMIT em `MemoryWriteWrDeassert` e snapshot/restore retomável.
