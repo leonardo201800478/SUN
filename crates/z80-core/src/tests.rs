@@ -13286,7 +13286,7 @@ fn dd_fd_indexed_half_register_ld_e4d_covers_all_48_register_only_encodings() {
             assert_eq!(cpu.architectural_state().iy, expected_iy);
             assert_eq!(cpu.architectural_state().f, 0xD7, "LD preserves flags");
             assert_eq!(cpu.registers().pc, 0x4002);
-            assert_eq!(cpu.registers().r & 0x7F, 0x82);
+            assert_eq!(cpu.registers().r & 0x7F, 2, "two M1 fetches increment R twice");
             assert_eq!(
                 cpu.snapshot().execution,
                 Z80ExecutionSnapshot::PrefixedInstructionBoundary {
@@ -13331,7 +13331,7 @@ fn dd_fd_indexed_half_register_ld_e4d_waits_and_last_prefix_wins() {
     assert_eq!(cpu.architectural_state().ix, 0x1234);
     assert_eq!(cpu.architectural_state().f, 0xA5);
     assert_eq!(cpu.registers().pc, 0x4003);
-    assert_eq!(cpu.registers().r & 0x7F, 0x83);
+    assert_eq!(cpu.registers().r & 0x7F, 3, "three M1 fetches increment R three times");
     let snapshot = cpu.snapshot();
     assert_eq!(
         snapshot.execution,
