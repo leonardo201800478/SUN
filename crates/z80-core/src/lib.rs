@@ -5256,6 +5256,72 @@ impl Z80 {
                     return Err(Z80Error::UnexpectedInput);
                 }
                 match read.purpose {
+                    MemoryReadPurpose::IndexedCbEffectivePending {
+                        context,
+                        subopcode,
+                        sampled_value,
+                        result,
+                        flags,
+                        write_transaction_id,
+                    } => {
+                        let expected = indexed_cb_result_and_flags(
+                            subopcode,
+                            sampled_value,
+                            context.previous_flags,
+                        )
+                        .ok_or(Z80Error::InvalidSnapshot)?;
+                        let transaction_sequence_valid = match write_transaction_id {
+                            Some(write_id) => {
+                                read.transaction_id.checked_add(1) == Some(write_id)
+                                    && write_id.checked_add(1) == Some(self.next_transaction_id)
+                                    && expected.2
+                            }
+                            None => {
+                                read.transaction_id.checked_add(1) == Some(self.next_transaction_id)
+                                    && !expected.2
+                            }
+                        };
+                        if context.opcode != 0xCB
+                            || !indexed_memory_context_valid(
+                                context,
+                                self.registers,
+                                self.architectural_state,
+                            )
+                            || read.address != context.effective_address
+                            || read.transaction_id
+                                != context.displacement_transaction_id.wrapping_add(2)
+                            || self.registers.pc != context.pc_after_opcode.wrapping_add(2)
+                            || self.registers.r != context.refresh_after_m1
+                            || self.architectural_state.f != context.previous_flags
+                            || self.architectural_state.wz != Some(context.effective_address)
+                            || read.phase != MemoryReadPhase::T4
+                            || expected != (result, flags, write_transaction_id.is_some())
+                            || !transaction_sequence_valid
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        self.architectural_state.f = flags;
+                        if let Some(write_transaction_id) = write_transaction_id {
+                            self.execution = Execution::MemoryWrite(MemoryWriteState {
+                                transaction_id: write_transaction_id,
+                                address: context.effective_address,
+                                data: result,
+                                phase: MemoryWritePhase::T1,
+                                purpose: MemoryWritePurpose::IndexedCb {
+                                    context,
+                                    subopcode,
+                                    sampled_value,
+                                    result,
+                                    flags,
+                                },
+                            });
+                        } else {
+                            self.execution = Execution::PrefixedInstructionBoundary {
+                                prefix: context.prefix,
+                                opcode: subopcode,
+                            };
+                        }
+                    }
                     MemoryReadPurpose::CbBitPending {
                         instruction_address,
                         subopcode,
@@ -5555,6 +5621,53 @@ impl Z80 {
                     return Err(Z80Error::InvalidBusSample);
                 }
                 match read.purpose {
+                    MemoryReadPurpose::IndexedCbEffective {
+                        context,
+                        subopcode,
+                    } => {
+                        if context.opcode != 0xCB
+                            || !indexed_memory_context_valid(
+                                context,
+                                self.registers,
+                                self.architectural_state,
+                            )
+                            || read.address != context.effective_address
+                            || read.transaction_id
+                                != context.displacement_transaction_id.wrapping_add(2)
+                            || read.transaction_id.checked_add(1) != Some(self.next_transaction_id)
+                            || self.registers.pc != context.pc_after_opcode.wrapping_add(2)
+                            || self.registers.r != context.refresh_after_m1
+                            || self.architectural_state.f != context.previous_flags
+                            || self.architectural_state.wz != Some(context.effective_address)
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        let (result, flags, writes_memory) = indexed_cb_result_and_flags(
+                            subopcode,
+                            sample.value() as u8,
+                            context.previous_flags,
+                        )
+                        .ok_or(Z80Error::InvalidSnapshot)?;
+                        let write_transaction_id = if writes_memory {
+                            let transaction_id = self.next_transaction_id;
+                            self.next_transaction_id = transaction_id
+                                .checked_add(1)
+                                .ok_or(Z80Error::RequestIdExhausted)?;
+                            Some(transaction_id)
+                        } else {
+                            None
+                        };
+                        read.purpose = MemoryReadPurpose::IndexedCbEffectivePending {
+                            context,
+                            subopcode,
+                            sampled_value: sample.value() as u8,
+                            result,
+                            flags,
+                            write_transaction_id,
+                        };
+                        read.phase = MemoryReadPhase::T4;
+                        self.execution = Execution::MemoryRead(read);
+                    }
                     MemoryReadPurpose::IndexedCbDisplacement(mut context) => {
                         if context.opcode != 0xCB
                             || !indexed_memory_context_valid(
