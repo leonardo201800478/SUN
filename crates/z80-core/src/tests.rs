@@ -9626,6 +9626,121 @@ fn dd_fd_indexed_alu_e4b_repeated_and_alternating_prefixes_select_last_index() {
 }
 
 #[test]
+fn dd_fd_indexed_inc_dec_e4c_covers_all_4_encodings_waits_flags_and_replay() {
+    let vectors = [
+        (0x34_u8, 0x01, 0x7F, 0x80, 0x95),
+        (0x34, 0x01, 0xFF, 0x00, 0x51),
+        (0x34, 0x00, 0x27, 0x28, 0x28),
+        (0x35, 0x01, 0x80, 0x7F, 0x3F),
+        (0x35, 0x01, 0x00, 0xFF, 0xBB),
+        (0x35, 0x00, 0x28, 0x27, 0x22),
+        (0x35, 0x00, 0x01, 0x00, 0x42),
+    ];
+    let wait_cycles = [1_u8, 2, 3, 4, 5];
+    let no_waits = [0_u8; 5];
+    for prefix in [0xDD_u8, 0xFD] {
+        for (vector_index, (opcode_byte, flags, original_data, expected_data, expected_flags)) in
+            vectors.into_iter().enumerate()
+        {
+            let continuous = run_indexed_incdec_e4c_case(IndexedIncDecE4cCase {
+                prefixes: &[prefix],
+                opcode_byte,
+                index_base: 0x3000,
+                flags,
+                displacement: 0x02,
+                original_data,
+                waits: &no_waits,
+                restore_each_tstate: false,
+            });
+            let restored = run_indexed_incdec_e4c_case(IndexedIncDecE4cCase {
+                prefixes: &[prefix],
+                opcode_byte,
+                index_base: 0x3000,
+                flags,
+                displacement: 0x02,
+                original_data,
+                waits: if vector_index == 0 {
+                    &wait_cycles
+                } else {
+                    &no_waits
+                },
+                restore_each_tstate: true,
+            });
+            assert_eq!(continuous.0.snapshot(), restored.0.snapshot());
+            assert_eq!(continuous.2, 0x3002);
+            assert_eq!(continuous.3, expected_data);
+            assert_eq!(continuous.4, expected_flags);
+            assert_eq!(continuous.0.architectural_state().f, expected_flags);
+            assert_eq!(continuous.1, 23);
+            assert_eq!(
+                restored.1,
+                if vector_index == 0 { 38 } else { 23 }
+            );
+        }
+    }
+}
+
+#[test]
+fn dd_fd_indexed_inc_dec_e4c_handles_signed_wrap_and_repeated_prefixes() {
+    let wrap_cases = [
+        (0xDD_u8, 0x34_u8, 0x0000_u16, 0xFF_u8, 0xFFFF_u16, 0xFF_u8),
+        (0xFD, 0x35, 0xFFFF, 0x01, 0x0000, 0x00),
+        (0xDD, 0x34, 0x2000, 0x80, 0x1F80, 0x7F),
+        (0xFD, 0x35, 0x2000, 0x7F, 0x207F, 0x80),
+    ];
+    let no_waits = [0_u8; 5];
+    for (prefix, opcode_byte, index_base, displacement, expected_address, original_data) in
+        wrap_cases
+    {
+        let (_, elapsed, address, _, _) = run_indexed_incdec_e4c_case(IndexedIncDecE4cCase {
+            prefixes: &[prefix],
+            opcode_byte,
+            index_base,
+            flags: 0x01,
+            displacement,
+            original_data,
+            waits: &no_waits,
+            restore_each_tstate: true,
+        });
+        assert_eq!(address, expected_address);
+        assert_eq!(elapsed, 23);
+    }
+
+    let prefixes = [
+        vec![0xDD, 0xDD],
+        vec![0xFD, 0xFD],
+        vec![0xDD, 0xFD],
+        vec![0xFD, 0xDD],
+        vec![0xDD, 0xFD, 0xDD],
+        vec![0xFD, 0xDD, 0xFD],
+    ];
+    for chain in prefixes {
+        let selected_ix = chain.last() == Some(&0xDD);
+        let index_base = if selected_ix { 0x1002 } else { 0x2002 };
+        let expected_address = if selected_ix { 0x1000 } else { 0x2000 };
+        let waits = vec![0_u8; chain.len() + 4];
+        for opcode_byte in [0x34_u8, 0x35] {
+            let original_data = if opcode_byte == 0x34 { 0x7F } else { 0x80 };
+            let (cpu, elapsed, address, _, flags) =
+                run_indexed_incdec_e4c_case(IndexedIncDecE4cCase {
+                    prefixes: &chain,
+                    opcode_byte,
+                    index_base,
+                    flags: 0x01,
+                    displacement: 0xFE,
+                    original_data,
+                    waits: &waits,
+                    restore_each_tstate: true,
+                });
+            assert_eq!(address, expected_address);
+            assert_eq!(cpu.architectural_state().wz, Some(expected_address));
+            assert_eq!(flags & 0x01, 0x01);
+            assert_eq!(elapsed, 19 + 4 * chain.len() as u32);
+        }
+    }
+}
+
+#[test]
 fn ed_absolute_pair_load_store_covers_all_pairs_wrap_and_waits() {
     let cases = [
         (
