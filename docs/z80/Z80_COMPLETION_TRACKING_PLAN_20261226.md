@@ -113,7 +113,7 @@ Implementar um ciclo tipado e retomável:
 - Integração com adapter, bridge e CHRONOS, incluindo identity/generation, retry, erro, cancelamento autorizado e exatamente-uma-vez.
 - Snapshot/restore em todas as fases suspensíveis.
 
-**Regra crítica de evidência:** conferidos diretamente UM008011-0816 Figure 9 e a regra geral de WAIT: dois TW automáticos; WAIT observado em T2 e em cada TW; janela de vetor em torno de T3 e refresh ao final. A borda sub-T-state exata de SAMPLE continua HYPOTHESIS/INFERENCE até evidência mais precisa. O COMMIT de periférico daisy-chain é device-specific (UM0081), não regra universal. No perfil SMS1, SMS Official Docs indica que o VDP limpa a solicitação na leitura do status `$BF`; o contrato de INTACK SMS1 usa efeito NONE como software-compatibility contract/inference. Ver `Z80_INTACK_004_BUS_CONTRACT.md`.
+**Regra crítica de evidência:** UM008011-0816 Figure 9, p.13, define cinco T-states INTACK (T1/T2/TW1/TW2/T3); a regra WAIT da p.7 determina amostragem na descida de T2 e em cada TW subsequente. A Figura 12, p.14, é Power-Down Acknowledge, não INTACK. O relatório Gemini anexado atribui seis estados/T4 à Figura 12 e WAIT somente a TW2; essas afirmações são contraditas pelo manual primário. O código mantém cinco estados e observações T2/TW1/TW2. A interpretação de que os dois TW obrigatórios satisfazem WAIT observado antes de TW2, adicionando TW externo apenas se WAIT continuar ativo no sample TW2, permanece HYPOTHESIS/INFERENCE e é testada no ledger. A borda sub-T-state exata de SAMPLE e as transições M1/IORQ/MREQ/RFSH próximas de T3 continuam HYPOTHESIS/INFERENCE/UNKNOWN. O COMMIT de periférico daisy-chain é device-specific (UM0081), não regra universal. No perfil SMS1, SMS Official Docs indica que o VDP limpa a solicitação na leitura do status `$BF`; o contrato de INTACK SMS1 usa efeito NONE como software-compatibility contract/inference. Ver `Z80_INTACK_004_BUS_CONTRACT.md`.
 
 Testes discriminantes:
 - M1/IORQ e ausência de RD/WR no acknowledge.
@@ -355,7 +355,7 @@ Atualizar este quadro a cada commit/etapa na PR-mestre funcional #2138. Nunca ma
 | Auditoria integral | MERGED | #2135 | Auditoria e backlog no repositório |
 | 07A HALT/NMI | MERGED | #2136 / `31795e4fba643c3eaabe9406d5f1e48946dbf8eb` | NMI sai de HALT no T4 |
 | 07B INT acceptance | VALIDATED — NOT MERGED | [PR-mestre #2138](https://github.com/leonardo201800478/SUN/pull/2138) / SHA `5f890dc77e82b02f19471787fa1814f49ad5d4bd` | Aceitação, EI/DI, IFF, HALT, prioridade e snapshot; CI/R4 PASS |
-| 07C INTACK adapter/bridge | IMPLEMENTED — VALIDATION PENDING | mesma PR #2138; HEAD `528762df2909348f0d812abc1c32161c33ac32ec`; CI `51978142929` PENDING; R4 `51978143005` PASS | T1/T2/TW1/TW2/T3, M1/IORQ, ledger WAIT, capability SMS1 IM1, efeito NONE; IM0/IM2 SAMPLE e COMMIT stateful bloqueados |
+| 07C INTACK adapter/bridge | IMPLEMENTED — VALIDATION PENDING | mesma PR #2138; HEAD `4975a95e389580ab074dd9f399bc1bbd28f2924c`; SUN V2 CI `51979540149` IN PROGRESS; R4 `51979540125` SUCCESS | T1/T2/TW1/TW2/T3, M1/IORQ, ledger WAIT, capability SMS1 IM1, efeito NONE; IM0/IM2 SAMPLE e COMMIT stateful bloqueados |
 | 07D IM1/IM2 | NOT STARTED | — | Serviço, stack, vetor/tabela, wrap e replay |
 | 07E IM0 | NOT STARTED | — | Opcode injetado, operandos e prefixos |
 | 08A snapshot composto | NOT STARTED | — | Restore atômico e replay determinístico |
