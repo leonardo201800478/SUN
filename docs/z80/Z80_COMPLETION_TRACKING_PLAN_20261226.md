@@ -128,7 +128,7 @@ Aceite: adapter deixa de rejeitar o tipo somente para o contrato/perfil explicit
 
 ### Z80-07D — Serviço IM1 e IM2
 
-**Estado: PARTIAL — IM1 VALIDATED; IM2 IMPLEMENTED candidate, validation pending.**
+**Estado: PARTIAL — IM1 VALIDATED; IM2 VALIDATED no core genérico, sem autorização de dispositivo.**
 **Dependência:** 07C.
 
 **Implementação IM1 (PR #2138): VALIDATED — NOT MERGED.** Código core e integração SMS machine no functional branch; snapshot CPU-local v45. Após INTACK T4, o serviço usa T5 interno e o sequenciador de stack-entry: push high/low do PC em transações de memória separadas, WAIT/commit por ledger, wrap de SP e boundary no PC `0038h`. O contexto sintético RST é metadado interno, não opcode fisicamente buscado. Snapshot/restore é exercitado no prewrite, T5 e em cada fase de escrita. **Validação exata:** functional HEAD `dd145c99dc7e5ae1bd92b80b17abd5616c92ef0a`; SUN V2 CI `51988971386` SUCCESS; R4 `51988971527` SUCCESS. Windows SMS component regression: 124 testes PASS, incluindo `accepted_sms1_im1_intack_runs_six_states_and_snapshots_each_phase` e `sms1_profile_executes_im1_intack_without_clearing_external_int_level`; Windows Rust workspace regression, Linux A08-5, docs hygiene e R3 também SUCCESS. Jobs condicionais SKIPPED não contam como PASS.
@@ -142,7 +142,7 @@ Aceite: adapter deixa de rejeitar o tipo somente para o contrato/perfil explicit
 **Reconciliação de timing — INFERENCE adotada no V2, validação pendente:**
 - FACT (ZiLOG UM008011-0816, CPU Response pp. 19–20): IM1 consome dois clocks a mais que NMI; IM2 é descrito como 19 clocks, decompostos em 7 acknowledge/vector + 6 stack + 6 table fetch.
 - OBSERVATION (floooh, cycle-stepped Z80 netlist trace): a tabela IM1 mostra seis T-states de acknowledge, um clock interno adicional e duas escritas de três T-states (13 total). O autor alerta que o netlist pode derivar de Z8400 e conter diferenças undocumented; serve como corroboration de timing, não identidade de silício.
-- INFERENCE adotada no V2: INTACK é T1/T2/TW1/TW2/T3(vector SAMPLE)/T4(refresh tail). T3 captura o vetor bruto; T4 conduz endereço I:R, MREQ/RFSH, incrementa R e encerra o ledger. IM1 = 6T INTACK + T5 interno + 6T stack = 13T. IM2 candidate implementa 6T INTACK + T5 + 6T stack + 6T table = 19T, conforme a decomposição ZiLOG; validação automatizada pendente.
+- INFERENCE adotada no V2: INTACK é T1/T2/TW1/TW2/T3(vector SAMPLE)/T4(refresh tail). T3 captura o vetor bruto; T4 conduz endereço I:R, MREQ/RFSH, incrementa R e encerra o ledger. IM1 = 6T INTACK + T5 interno + 6T stack = 13T. IM2 VALIDATED implementa 6T INTACK + T5 + 6T stack + 6T table = 19T, conforme a decomposição ZiLOG.
 - Figure 9 (p.13) rotula o segmento final como T3 sem explicitar a subdivisão; interpretar T3/T4 como sample/refresh é uma inferência coerente com a prosa e a contagem total. A borda sub-T-state física dentro de T3/T4 permanece UNKNOWN; não declarar isso como FACT de silício.
 
 IM1:
