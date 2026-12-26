@@ -3733,8 +3733,8 @@ impl Z80 {
                             let value = read_indexed_half_register(
                                 source,
                                 m1.prefix,
-                                self.registers,
-                                self.architectural_state,
+                                &self.registers,
+                                &self.architectural_state,
                             );
                             write_indexed_half_register(
                                 destination,
@@ -12027,8 +12027,8 @@ fn indexed_half_register_transfer_fields(opcode: u8) -> Option<(u8, u8)> {
 fn read_indexed_half_register(
     field: u8,
     prefix: M1Prefix,
-    registers: Z80Registers,
-    architectural_state: Z80ArchitecturalState,
+    registers: &Z80Registers,
+    architectural_state: &Z80ArchitecturalState,
 ) -> u8 {
     match field {
         4 => {
