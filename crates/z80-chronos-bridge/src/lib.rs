@@ -2858,6 +2858,35 @@ mod tests {
     }
 
     #[test]
+    fn bridge_snapshot_restore_preserves_tstate_partition_for_nop() {
+        let mut uninterrupted = bridge(1, 3);
+        let mut partitioned = bridge(1, 3);
+        uninterrupted.begin_instruction().unwrap();
+        partitioned.begin_instruction().unwrap();
+
+        for wait_id in 0..4 {
+            run_grant(&mut uninterrupted, u128::MAX, wait_id);
+            run_grant(&mut partitioned, u128::MAX, wait_id);
+
+            let cut = partitioned.snapshot();
+            partitioned = Z80ChronosBridge::restore(cut).unwrap();
+            assert_eq!(partitioned.snapshot(), uninterrupted.snapshot());
+        }
+
+        assert_eq!(
+            uninterrupted.cpu().next_action().unwrap(),
+            Z80Action::InstructionBoundary { opcode: 0x00 }
+        );
+        assert_eq!(
+            partitioned.cpu().next_action().unwrap(),
+            Z80Action::InstructionBoundary { opcode: 0x00 }
+        );
+        uninterrupted.acknowledge_instruction_boundary().unwrap();
+        partitioned.acknowledge_instruction_boundary().unwrap();
+        assert_eq!(partitioned.snapshot(), uninterrupted.snapshot());
+    }
+
+    #[test]
     fn bridge_snapshot_restore_rejects_inconsistent_or_mismatched_state() {
         let mut original = bridge(1, 3);
         original.begin_instruction().unwrap();
