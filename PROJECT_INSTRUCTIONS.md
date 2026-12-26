@@ -826,3 +826,11 @@ G0 PASS; G1 ROM/gameplay DEFERRED até runtime SMS executável; G2 PARTIAL/OPEN;
 - A08-6 ledger/publication está integrada pela PR #1907; A08-7 permanece DEFERRED e não deve ser confundida com A08-6.
 - VDP não possui clock raster autônomo; fronteiras são fornecidas externamente. PSG recebe input-clock advancement como relação de software parcial, não como caracterização física universal. IRQ VDP→Z80, production I/O, PCM, boot real e gameplay não foram validados.
 - O estado atual detalhado e as evidências permanecem em [WORK_STATE.md](WORK_STATE.md), [ROADMAP.md](ROADMAP.md) e [OPERATIONAL_STATE_20261221.md](OPERATIONAL_STATE_20261221.md). Registros anteriores neste arquivo são snapshots históricos, não substituem o estado atual.
+
+## Addendum — conclusão integral do Z80 (26/12/2026)
+
+- A PR #2138 é a única PR funcional-mestre para os estágios Z80-07B a Z80-13. Ela deve permanecer Draft e bloqueada para merge até que todos os estágios obrigatórios, E7, E8, documentação e gates finais sejam concluídos e PASS no HEAD exato.
+- Commits incrementais na mesma PR são permitidos e esperados. Não abrir PR de produção paralela para etapas Z80 e não fazer merge parcial.
+- 07B (aceitação INT) está VALIDATED. 07C (INTACK) está em implementação candidata/validação: T1/T2/TW1/TW2/T3, dois TW automáticos, WAIT amostrado em T2/TW1/TW2 e capability opaca por profile/device/operação. O perfil SMS1 admite apenas IM1, sem vector SAMPLE e com efeito de dispositivo NONE.
+- Não inferir identidade física a partir do perfil de software. IM0/IM2, COMMIT stateful, serviço pós-ack, snapshot composto, replay e BUSREQ/BUSACK permanecem etapas separadas; preservar `UNKNOWN` e fail-closed fora do perfil autorizado.
+- Não executar ROM/BIOS antes do fechamento completo do Z80 e do gate manual definido no plano; nunca versionar ROMs/BIOS.
