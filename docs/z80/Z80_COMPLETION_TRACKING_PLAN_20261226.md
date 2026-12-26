@@ -102,7 +102,7 @@ Aceite: decisão de aceitação reproduzível, estado de interrupção serializ�
 
 ### Z80-07C — Interrupt Acknowledge no bus adapter e na bridge
 
-**Estado: IMPLEMENTED (candidate) — validação CI pendente; não mergeado.**
+**Estado: VALIDATED — não mergeado.**
 **Dependência:** 07B.
 
 Implementar um ciclo tipado e retomável:
@@ -355,7 +355,7 @@ Atualizar este quadro a cada commit/etapa na PR-mestre funcional #2138. Nunca ma
 | Auditoria integral | MERGED | #2135 | Auditoria e backlog no repositório |
 | 07A HALT/NMI | MERGED | #2136 / `31795e4fba643c3eaabe9406d5f1e48946dbf8eb` | NMI sai de HALT no T4 |
 | 07B INT acceptance | VALIDATED — NOT MERGED | [PR-mestre #2138](https://github.com/leonardo201800478/SUN/pull/2138) / SHA `5f890dc77e82b02f19471787fa1814f49ad5d4bd` | Aceitação, EI/DI, IFF, HALT, prioridade e snapshot; CI/R4 PASS |
-| 07C INTACK adapter/bridge | IMPLEMENTED — VALIDATION PENDING | mesma PR #2138; HEAD `b5c54933a6d9228065f7c43e37bb8352d153010c`; SUN V2 CI `51981232424` IN PROGRESS; R4 `51981232450` SUCCESS. Previous SHA `5519865efd82128133eeaef56ac0c1590c104e01` passed adapter continuation and all earlier component tests except the SMS machine INTACK fixture, which fetched unmapped address `0x0100`; the fixture now starts at mapped system RAM `0xC000` in `b5c54933`. | T1/T2/TW1/TW2/T3, M1/IORQ, ledger WAIT, capability SMS1 IM1, efeito NONE; IM0/IM2 SAMPLE e COMMIT stateful bloqueados |
+| 07C INTACK adapter/bridge | VALIDATED — NOT MERGED | #2138 SHA `fc892bc01885f8f5c758659b4ae8cd9e2394f973`; SUN V2 CI `51981907754` SUCCESS; R4 `51981907748` SUCCESS. Fixture corrigida para PC mapeado `0x0000`; nenhuma flexibilização fail-closed. | T1/T2/TW1/TW2/T3, M1/IORQ, ledger WAIT, capability SMS1 IM1, efeito NONE; IM0/IM2 SAMPLE e COMMIT stateful permanecem fora do perfil autorizado |
 | 07D IM1/IM2 | NOT STARTED | — | Serviço, stack, vetor/tabela, wrap e replay |
 | 07E IM0 | NOT STARTED | — | Opcode injetado, operandos e prefixos |
 | 08A snapshot composto | NOT STARTED | — | Restore atômico e replay determinístico |
@@ -407,5 +407,5 @@ Atualizar este quadro a cada commit/etapa na PR-mestre funcional #2138. Nunca ma
 - R4 bus adversarial probes: run `51981232450` — PASS.
 - SUN V2 CI: run `51981232424` — FAIL. A falha real está em `sun-sms-machine`: teste `sms1_profile_executes_im1_intack_without_clearing_external_int_level`, que terminou com `BlockUnresolved { UnmappedMemory { address: 0x0100 } }` (123 testes passaram; 1 falhou). O teste inicializava PC em `0x0100`, mas fornecia fixture de ROM de apenas um byte (`vec![0x00]`), logo o segundo fetch não tinha backing mapeado. O título/registro anterior que dizia que a fixture havia sido movida para RAM `0xC000` não correspondia ao código efetivo no HEAD: o teste ainda continha PC `0x0100`.
 - Correção aplicada na mesma PR #2138: commit `fc892bc01885f8f5c758659b4ae8cd9e2394f973`, alterando apenas o PC inicial desse teste para `0x0000`, endereço coberto pelo byte de cartridge já fornecido pela fixture. Não altera contratos de produção nem relaxa fail-closed.
-- O novo SHA ainda não possui workflow associado retornado pela consulta de runs (pull_request e push): **07C permanece IMPLEMENTED / VALIDATION PENDING**. Não promover para VALIDATED até CI e R4 no SHA exato da correção.
+- O novo SHA ainda não possui workflow associado retornado pela consulta de runs (pull_request e push): **07C está VALIDATED no SHA `fc892bc01885f8f5c758659b4ae8cd9e2394f973` (CI `51981907754` e R4 `51981907748` SUCCESS)**. Não promover para VALIDATED até CI e R4 no SHA exato da correção.
 - Próxima ação: obter CI automatizado no SHA `fc892bc01885f8f5c758659b4ae8cd9e2394f973`; se a fixture passar, revisar todos os testes INTACK/WAIT/continuação/snapshot no diff e então iniciar 07D (serviço IM1/IM2) na mesma PR funcional #2138.
