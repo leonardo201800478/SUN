@@ -9965,14 +9965,7 @@ impl Z80 {
                 let expected_r =
                     (snapshot.registers.r & 0x80) | (snapshot.registers.r.wrapping_add(1) & 0x7F);
                 let expected_refresh = u16::from_be_bytes([snapshot.registers.i, expected_r]);
-                let vector_valid = match (state.interrupt_mode, state.phase, state.vector) {
-        (Z80InterruptMode::Mode1, _, None) => true,
-        (Z80InterruptMode::Mode0 | Z80InterruptMode::Mode2, InterruptAcknowledgePhase::T4, Some(_)) => true,
-        (Z80InterruptMode::Mode0 | Z80InterruptMode::Mode2, phase, None)
-            if phase != InterruptAcknowledgePhase::T4 => true,
-        _ => false,
-    };
-    let phase_valid = match state.phase {
+                let phase_valid = match state.phase {
                     M1Phase::T1 | M1Phase::T2 | M1Phase::Wait | M1Phase::T3 => {
                         state.opcode.is_none()
                     }
@@ -13002,6 +12995,17 @@ fn interrupt_acknowledge_snapshot_valid(
         (registers.r & 0x80) | (registers.r.wrapping_add(1) & 0x7F);
     let expected_refresh_address =
         u16::from_be_bytes([registers.i, expected_refresh_after]);
+    let vector_valid = match (state.interrupt_mode, state.phase, state.vector) {
+        (Z80InterruptMode::Mode1, _, None) => true,
+        (
+            Z80InterruptMode::Mode0 | Z80InterruptMode::Mode2,
+            InterruptAcknowledgePhase::T4,
+            Some(_),
+        ) => true,
+        (Z80InterruptMode::Mode0 | Z80InterruptMode::Mode2, phase, None)
+            if phase != InterruptAcknowledgePhase::T4 => true,
+        _ => false,
+    };
     let phase_valid = match state.phase {
         InterruptAcknowledgePhase::T1 | InterruptAcknowledgePhase::T2 => {
             state.wait_sample_count == 0 && state.wait_source.is_none()
