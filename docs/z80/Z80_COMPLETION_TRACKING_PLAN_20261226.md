@@ -499,4 +499,3 @@ The next candidate adds discriminating IM0 continuation tests:
 An intermediate candidate `12cb35311f75ff3ef71283cf8b06c35ae6bdc547` failed only the patch-hygiene step because the appended test file had an extra blank line at EOF; Rust tests did not run on that SHA. The EOF whitespace was removed in `c849d13...`. Exact-HEAD CI for `c849d13...` is now the validation authority; do not transfer results from earlier SHAs.
 
 **Status:** IMPLEMENTED candidate / VALIDATED PENDING / MERGED NO. Remaining before 07E closure: RST and multi-byte control-flow instruction behavior from injected opcode, WAIT and snapshot/restore across every suspended continuation, prefix edge cases (including ED/CB/index combinations), and fail-closed integration outside explicitly authorized device profiles. SMS1 remains IM1-only; generic core IM0 coverage does not widen SMS1 authorization.
-
