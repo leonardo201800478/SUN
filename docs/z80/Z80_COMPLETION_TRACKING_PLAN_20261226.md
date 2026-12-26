@@ -659,7 +659,7 @@ Functional HEAD `fc697bc3be85fadc211ed90bc843151458e06d1e`:
 - All eleven IM0-specific tests passed, including two INTACK WAIT extension states with snapshot restore after each suspended T-state.
 - Windows Rust workspace regression: PASS.
 - Linux A08-5, documentation hygiene and R3 exact-SHA package: PASS.
-- Rust quality/unit regression: QUEUED at this checkpoint.
+- Rust quality and unit regression: PASS (`160793766885`) on the exact functional SHA.
 - Release build, fmt and Clippy selective substeps: SKIPPED; not counted as PASS.
 
 **Status:** IMPLEMENTED + VALIDATED for eleven IM0 cases / 07E closure PENDING / MERGED NO. Snapshot/replay partition equivalence remains a distinct next gate (08A/08B), not inferred from the per-T-state restore tests.
