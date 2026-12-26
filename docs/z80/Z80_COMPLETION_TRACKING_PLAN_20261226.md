@@ -824,7 +824,7 @@ A implementação V1 do SUN foi consultada como fonte direta de comportamento pa
 - A candidata também compara execução IM0 contínua contra restore/continuação particionada para `JP nn`, com WAIT no INTACK e no primeiro operand fetch; exige igualdade de snapshots completos e estado final.
 - A V1 síncrona e seu microsequenciador apresentam uma diferença interna de estágio em IM0. A rastreabilidade classifica isso como OBSERVATION de implementações de software; não adicionar T-state físico por cópia mecânica de uma fase legada.
 - **IMPLEMENTED (candidate):** testes e documentação na branch `feat/z80-07e-im0-v1-differential-20261226`.
-- **VALIDATED:** PASS no HEAD `76dcd632b860431be6701fccc9305407c0fde82a` — SUN V2 CI run `52012811258` SUCCESS (workspace regression, Z80 package tests, Rust quality/unit, Linux A08-5, R3 source package e documentation patch hygiene PASS); R4 run `52012811257` SUCCESS. Format/Clippy seletivos e release build ficaram SKIPPED e não são PASS.
+- **VALIDATED (código IM0):** PASS no SHA `76dcd632b860431be6701fccc9305407c0fde82a` — SUN V2 CI run `52012811258` SUCCESS e R4 run `52012811257` SUCCESS. A extensão do validador de matriz para a sequência IM0 foi adicionada depois; o HEAD atualizado aguarda nova validação exata. No SHA `05cd214d75a432df12c867cef9fba46a18f37ed7`, 210 testes unitários Z80 passaram, mas o teste `repeated_prefix_matrix_records_precedence_and_exceptions` falhou porque ainda não reconhecia a linha IM0. O validador foi corrigido no commit subsequente e a nova CI permanece PENDING. Format/Clippy seletivos e release build ficaram SKIPPED e não são PASS.
 - **MERGED:** PENDING até a integração squash e confirmação do CI pós-merge.
 - SMS1 permanece IM1-only; nenhuma autorização IM0 foi concedida ao perfil SMS1. UNKNOWNs e caminhos não suportados continuam fail-closed.
 
@@ -836,4 +836,4 @@ A implementação V1 do SUN foi consultada como fonte direta de comportamento pa
 - `Z80_IM0_V1_TRACEABILITY_20261226.md` registra VALIDATED no SHA exato e mantém MERGED pendente.
 - `Z80_OPCODE_MATRIX_20261225.md/.tsv`: contagens de opcode permanecem inalteradas; esta fatia valida um caminho de entrada/continuação IM0 e não adiciona opcode novo ao inventário de 1.792 encodings. A matriz de prefixos, e não a matriz de opcode, é o lugar correto para a nova sequência.
 - Contratos INTACK e snapshot não mudaram nesta PR: #2139 adiciona testes de handoff/restore sobre os contratos já integrados em #2138. A documentação de contrato permanece válida e não foi artificialmente versionada.
-- Estado do marco: IMPLEMENTED = PASS; VALIDATED = PASS para HEAD `76dcd632b860431be6701fccc9305407c0fde82a`; MERGED = PENDING.
+- Estado do marco: IMPLEMENTED = PASS; VALIDATED = PENDING para o HEAD atualizado após a extensão do validador da matriz; MERGED = PENDING.
