@@ -2732,7 +2732,7 @@ mod tests {
         let bridge = bridge(1, 3);
         let snapshot = bridge.snapshot();
 
-        assert_eq!(snapshot.version(), Z80_CHRONOS_BRIDGE_SNAPSHOT_VERSION);
+        assert_eq!(snapshot.version(), 1);
         let restored = Z80ChronosBridge::restore(snapshot).unwrap();
         assert_eq!(restored.snapshot(), snapshot);
     }
@@ -2854,7 +2854,7 @@ mod tests {
         ));
 
         let mut wrong_version = original_snapshot;
-        wrong_version.version = Z80_CHRONOS_BRIDGE_SNAPSHOT_VERSION + 1;
+        wrong_version.version = 2;
         assert!(matches!(
             Z80ChronosBridge::restore(wrong_version),
             Err(BridgeError::SnapshotIncompatible)
