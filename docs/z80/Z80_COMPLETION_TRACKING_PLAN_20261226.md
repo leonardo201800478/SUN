@@ -677,3 +677,9 @@ Implemented candidate API in `z80-chronos-bridge`:
 Added tests for idle round-trip, in-flight T-state grant with adapter transaction, pending adapter transaction between T-states, retained endpoint without double clock advancement, and rejection of wrong schema/mismatched identity/inconsistent grant-plan state.
 
 The first exact-HEAD CI attempt (`263599c6244df5e37903121d02d0a302f824f2cd`) failed at Rust compilation because the `IoReadPins` and `IoWritePins` variants were combined in one pattern arm despite being distinct types. This was corrected by separate match arms in `7c2b4af...`. The corrected candidate remains **IMPLEMENTED / VALIDATED PENDING** until its exact-HEAD CI completes. Do not mark BUS-A06 or a full machine snapshot closed from this bridge-local work.
+
+### 08A compile correction — snapshot version test visibility (26/12/2026)
+
+The first bridge-snapshot candidate `263599c6244df5e37903121d02d0a302f824f2cd` exposed an I/O pin-type mismatch, corrected in `7c2b4af...`. The next CI run compiled the library and all dependent SMS packages but the bridge test module failed because it referenced the private snapshot-version constant without importing it. The test now asserts the public version value and uses a mismatched literal to verify rejection.
+
+Corrected candidate: `d4ae207a9f9012e94ad1655e7549f3673741951b`; exact-HEAD CI pending. The prior failures are test/compiler integration issues; no bridge snapshot behavior is marked VALIDATED yet.
