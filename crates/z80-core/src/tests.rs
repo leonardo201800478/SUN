@@ -1,9 +1,8 @@
 use super::{
     InternalTStatePhase, IoCyclePhase, M1Phase, M1Prefix, M1Purpose, M1Snapshot, MemoryReadPhase,
     MemoryReadPurpose, MemoryReadState, MemoryWritePhase, MemoryWritePurpose, MemoryWriteSnapshot,
-    RelativeJumpSnapshot,
-    RstPreWriteSnapshot, Z80, Z80_SNAPSHOT_VERSION, Z80AbsoluteRegisterPair, Z80Action,
-    Z80AlternateRegisters, Z80ArchitecturalState, Z80Error, Z80ExecutionSnapshot,
+    RelativeJumpSnapshot, RstPreWriteSnapshot, Z80, Z80_SNAPSHOT_VERSION, Z80AbsoluteRegisterPair,
+    Z80Action, Z80AlternateRegisters, Z80ArchitecturalState, Z80Error, Z80ExecutionSnapshot,
     Z80InterruptLines, Z80InterruptMode, Z80Register8, Z80RegisterPair, Z80Registers,
     Z80TStateInput, register_transfer_fields,
 };
@@ -9416,9 +9415,7 @@ struct IndexedIncDecE4cCase<'a> {
     restore_each_tstate: bool,
 }
 
-fn run_indexed_incdec_e4c_case(
-    case: IndexedIncDecE4cCase<'_>,
-) -> (Z80, u32, u16, u8, u8) {
+fn run_indexed_incdec_e4c_case(case: IndexedIncDecE4cCase<'_>) -> (Z80, u32, u16, u8, u8) {
     let IndexedIncDecE4cCase {
         prefixes,
         opcode_byte,
@@ -9516,7 +9513,10 @@ fn run_indexed_incdec_e4c_case(
     );
 
     assert_eq!(cpu.registers().a, 0xA5);
-    assert_eq!(cpu.registers().pc, 0x4002_u16.wrapping_add(prefixes.len() as u16));
+    assert_eq!(
+        cpu.registers().pc,
+        0x4002_u16.wrapping_add(prefixes.len() as u16)
+    );
     assert_eq!(
         cpu.registers().r & 0x7F,
         (0x80_u8.wrapping_add(prefixes.len() as u8 + 1)) & 0x7F
@@ -9535,10 +9535,7 @@ fn run_indexed_incdec_e4c_case(
         displacement_transaction_id + 3
     );
     let wait_total: u32 = waits.iter().map(|value| u32::from(*value)).sum();
-    assert_eq!(
-        elapsed,
-        19 + 4 * prefixes.len() as u32 + wait_total
-    );
+    assert_eq!(elapsed, 19 + 4 * prefixes.len() as u32 + wait_total);
     (cpu, elapsed, effective_address, result, result_flags)
 }
 
@@ -9673,10 +9670,7 @@ fn dd_fd_indexed_inc_dec_e4c_covers_all_4_encodings_waits_flags_and_replay() {
             assert_eq!(continuous.4, expected_flags);
             assert_eq!(continuous.0.architectural_state().f, expected_flags);
             assert_eq!(continuous.1, 23);
-            assert_eq!(
-                restored.1,
-                if vector_index == 0 { 38 } else { 23 }
-            );
+            assert_eq!(restored.1, if vector_index == 0 { 38 } else { 23 });
         }
     }
 }
