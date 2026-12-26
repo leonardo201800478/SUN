@@ -139,7 +139,7 @@ Aceite: adapter deixa de rejeitar o tipo somente para o contrato/perfil explicit
 - **Separação obrigatória de contratos:** o barramento/INTACK conserva o byte bruto de 8 bits amostrado. A convenção de sete bits + LSB zero pertence à codificação do dispositivo/perfil; qualquer normalização para formar o ponteiro IM2 deve ser explícita, mode-specific e sustentada pelo contrato de fonte do vetor. Não aplicar máscara genérica no caminho comum do Z80 nem confundir formato do vetor periférico com largura do sample.
 - A amostra do vetor ocorre no boundary INTACK já definido em 07C. O contrato de dispositivo SMS1 atualmente autorizado é IM1 com vetor ignorado; não ampliar essa autorização para IM2 por consequência da implementação genérica do core.
 
-**Reconciliação de timing — INFERENCE adotada no V2, validação pendente:**
+**Reconciliação de timing — software model VALIDATED; subdivisão física sub-edge permanece INFERENCE:**
 - FACT (ZiLOG UM008011-0816, CPU Response pp. 19–20): IM1 consome dois clocks a mais que NMI; IM2 é descrito como 19 clocks, decompostos em 7 acknowledge/vector + 6 stack + 6 table fetch.
 - OBSERVATION (floooh, cycle-stepped Z80 netlist trace): a tabela IM1 mostra seis T-states de acknowledge, um clock interno adicional e duas escritas de três T-states (13 total). O autor alerta que o netlist pode derivar de Z8400 e conter diferenças undocumented; serve como corroboration de timing, não identidade de silício.
 - INFERENCE adotada no V2: INTACK é T1/T2/TW1/TW2/T3(vector SAMPLE)/T4(refresh tail). T3 captura o vetor bruto; T4 conduz endereço I:R, MREQ/RFSH, incrementa R e encerra o ledger. IM1 = 6T INTACK + T5 interno + 6T stack = 13T. IM2 VALIDATED implementa 6T INTACK + T5 + 6T stack + 6T table = 19T, conforme a decomposição ZiLOG.
@@ -152,10 +152,11 @@ IM1:
 - WZ permanece sem nova atribuição; não inventar atualização sem evidência.
 
 IM2:
-- **IMPLEMENTED candidate no functional HEAD `70b7091ee38dc77cc7faf455cdd6061feb6b00c3`**; SUN V2 CI `51990713303` PENDING; R4 `51990713273` SUCCESS.
+- **VALIDATED — NOT MERGED no functional SHA `1ff93ea6a34089dff21f49bf307d13d2a3392217`**; SUN V2 CI `51991704119` SUCCESS; R4 `51991704132` SUCCESS.
 - Formação do endereço `(I << 8) | raw_vector` sem máscara genérica; contexto persistido entre INTACK, stack e table reads.
 - Push do PC high/low em transações separadas, seguido de leitura low/high da tabela; wrap de 16 bits; WAIT e snapshot/restore em cada fase.
-- Teste novo `im2_service_preserves_raw_vector_wraps_table_and_snapshots_all_phases`: vetor sintético `FFh` prova ausência de normalização e leitura high em `0000h` após low em `FFFFh`; bytes `34h/12h` produzem PC `1234h`; total 19T.
+- Teste `im2_service_preserves_raw_vector_wraps_table_and_snapshots_all_phases` PASS: vetor sintético `FFh` prova ausência de normalização e leitura high em `0000h` após low em `FFFFh`; bytes `34h/12h` produzem PC `1234h`; total 19T. O teste também deasserta INT e registra borda NMI durante o serviço; snapshot/restore não congela os latches externos.
+- Regressão Windows: 197 testes `sun-z80-core` PASS (inclui IM2), 124 testes `sms-machine` PASS e demais pacotes direcionados PASS. Windows workspace, Linux A08-5, docs hygiene, R3 e Rust quality PASS. Release build e jobs condicionais SKIPPED não são PASS.
 - A convenção de periféricos ZiLOG de sete bits + LSB zero continua separada da largura do byte que o core recebe. O teste com `FFh` é do core genérico e não autoriza qualquer perfil de dispositivo. O fixture de `BusSample` usa descriptor de teste `MemoryRead` com boundary `InterruptVectorT3`; não cria `InterruptAcknowledgeAuthorization` nem amplia autorização de dispositivo.
 - WZ não recebe novo valor sem evidência; preserva-se o estado anterior.
 - O contrato de autorização de SMS1 continua IM1-only; nenhuma capability IM2 foi concedida ao SMS machine.
@@ -374,7 +375,7 @@ Atualizar este quadro a cada commit/etapa na PR-mestre funcional #2138. Nunca ma
 | 07B INT acceptance | VALIDATED — NOT MERGED | [PR-mestre #2138](https://github.com/leonardo201800478/SUN/pull/2138) / SHA `5f890dc77e82b02f19471787fa1814f49ad5d4bd` | Aceitação, EI/DI, IFF, HALT, prioridade e snapshot; CI/R4 PASS |
 | 07C INTACK + T4 refresh tail | VALIDATED — NOT MERGED | code SHA `dd145c99dc7e5ae1bd92b80b17abd5616c92ef0a`; SUN V2 CI `51988971386` SUCCESS; R4 `51988971527` SUCCESS. Docs-only HEAD `5e4cc10745912a649128340e9f58da996f4011ce`; SUN V2 CI `51989505257` IN PROGRESS (SMS components/workspace regressions running; docs hygiene, Linux A08-5, R3 SUCCESS); R4 `51989505290` SUCCESS. Predecessor cinco-T `fc892bc...` superseded. | T1/T2/TW1/TW2/T3 vector SAMPLE/T4 refresh; ledger terminal em T4; R atualizado em T4; WAIT T2/TW1/TW2; SMS1 IM1 capability preservada |
 | 07D IM1 | VALIDATED — NOT MERGED | #2138 SHA `dd145c99dc7e5ae1bd92b80b17abd5616c92ef0a`; SUN V2 CI `51988971386` SUCCESS; R4 `51988971527` SUCCESS | 6T INTACK + T5 interno + push PC high/low; 13T candidate, WAIT, ledger commit, SP wrap, snapshots; vetor fixo `0038h` |
-| 07D IM2 | IMPLEMENTED — VALIDATION PENDING | #2138 HEAD `daa8ec0738d97809f813b30ec754b3028129da8f`; SUN V2 CI `51990945933` PENDING; R4 `51990945912` SUCCESS; previous code SHA `70b7091ee38dc77cc7faf455cdd6061feb6b00c3` R4 `51990713273` SUCCESS | 19T; raw vector; stack high/low; table low/high; wrap FFFF→0000; WAIT; snapshots; WZ preservado, sem atribuição inventada |
+| 07D IM2 | VALIDATED — NOT MERGED | #2138 SHA `1ff93ea6a34089dff21f49bf307d13d2a3392217`; SUN V2 CI `51991704119` SUCCESS; R4 `51991704132` SUCCESS | 19T; raw vector; stack high/low; table low/high; wrap FFFF→0000; WAIT; snapshots; WZ preservado, sem atribuição inventada |
 | 07E IM0 | NOT STARTED | — | Opcode injetado, operandos e prefixos |
 | 08A snapshot composto | NOT STARTED | — | Restore atômico e replay determinístico |
 | 08B sete espaços | AUDIT REQUIRED | — | Matriz reconciliada e cobertura validada |
@@ -426,4 +427,4 @@ Atualizar este quadro a cada commit/etapa na PR-mestre funcional #2138. Nunca ma
 - SUN V2 CI: run `51981232424` — FAIL. A falha real está em `sun-sms-machine`: teste `sms1_profile_executes_im1_intack_without_clearing_external_int_level`, que terminou com `BlockUnresolved { UnmappedMemory { address: 0x0100 } }` (123 testes passaram; 1 falhou). O teste inicializava PC em `0x0100`, mas fornecia fixture de ROM de apenas um byte (`vec![0x00]`), logo o segundo fetch não tinha backing mapeado. O título/registro anterior que dizia que a fixture havia sido movida para RAM `0xC000` não correspondia ao código efetivo no HEAD: o teste ainda continha PC `0x0100`.
 - Correção aplicada na mesma PR #2138: commit `fc892bc01885f8f5c758659b4ae8cd9e2394f973`, alterando apenas o PC inicial desse teste para `0x0000`, endereço coberto pelo byte de cartridge já fornecido pela fixture. Não altera contratos de produção nem relaxa fail-closed.
 - O SHA corrigido possui SUN V2 CI `51981907754` SUCCESS e R4 `51981907748` SUCCESS. 07C está VALIDATED, não mergeado. Os passos condicionais de fmt/Clippy/release marcados SKIPPED não contam como PASS.
-- Próxima etapa: validar IM1 no HEAD atual; depois implementar 07D IM2 na mesma PR #2138 com leitura da tabela low/high, wrap, WAIT e snapshots. Nenhuma ROM/BIOS será usada.
+- Próxima etapa: 07E — implementar IM0 e opcode injetado na mesma PR #2138. Nenhuma ROM/BIOS será usada.
