@@ -41,6 +41,16 @@ Sinais esperados:
 
 **Limite de evidência e representação:** a figura oficial mostra a janela do vetor em torno de T3 e a transição de PC para refresh, mas não descreve em prosa uma borda sub-T-state universal de SAMPLE nem o commit interno de todo periférico. O boundary V2 `InterruptVectorT3` é `HYPOTHESIS/INFERENCE`, não FACT. A bridge atual concede T-states inteiros: `refresh_address` é exposto como metadado de trace e o incremento arquitetural de R ocorre na conclusão de T3; não é emitida uma transição sub-T-state independente de MREQ/RFSH para o refresh tail. Não alegar que a forma elétrica completa do refresh está modelada. A modelagem física desse trecho permanece `UNKNOWN` até a bridge suportar e validar a granularidade necessária.
 
+### 2.1 Cross-check of the Gemini research report against the primary manual
+
+The attached report `Pesquisa Técnica — Fechamento Integral do Z80 (SUN Emulator V2).md` attributes a six-state INTACK sequence (T1/T2/TW1/TW2/T3/T4) to UM008011-0816 Figure 12 and claims WAIT is sampled only at TW2. This attribution is not supported by the cited manual:
+
+- **UM008011-0816 Figure 9, p. 13** is the Interrupt Request/Acknowledge Cycle. It labels exactly `Last T State → T1 → T2 → TW* → TW* → T3`; the special cycle has five T-states and two automatic TW states. There is no INTACK T4.
+- **UM008011-0816 Figure 12, p. 14** is the Power-Down Acknowledge cycle, not INTACK. The report's Figure 12 reference is therefore misattributed.
+- **UM008011-0816 Timing / WAIT State, p. 7** says WAIT is sampled on the falling edge of T2 and every subsequent automatic TW; when active, another WAIT state is entered in the following cycle. With the two mandatory INTACK TW states, the modeled observation points are T2, TW1 and TW2.
+- Figure 9 places M1/IORQ release and the refresh-address/MREQ transition near T3, while the data bus is marked `In` near T3. It does not specify a universal sub-T-state SAMPLE/COMMIT edge. The T3 action is therefore anchored to the vector-sample window; release/refresh sub-edges remain `HYPOTHESIS/INFERENCE` or `UNKNOWN` and are not presented as physical pin-level completion.
+
+**Implementation disposition:** retain the five-state sequence and T2/TW1/TW2 WAIT observations. The interpretation that the two mandatory TW states satisfy WAIT requests observed earlier, with an extra external TW only when WAIT remains active at the TW2 sample, is an explicit `HYPOTHESIS/INFERENCE` tested by the bus ledger; it is not promoted to a physical FACT without a discriminating hardware trace.
 ## 3. WAIT
 
 **FACT — UM008011-0816, seção WAIT State, p. 7:** WAIT é observado na borda de descida de T2 e em cada estado automático TW subsequente.
@@ -53,7 +63,7 @@ Contrato V2:
 - manter endereço, sinais e identidade de transação estáveis durante a extensão;
 - nunca permitir que grant ou amostra sejam consumidos duas vezes.
 
-O detalhe de como WAIT que muda entre T2/TW1/TW2 se projeta sobre o número de TW adicionais deve ser testado contra o contrato de falling-edge do manual. A simplificação do relatório Gemini que observa WAIT somente em TW2 é incompleta. V1 confirma o total de três T-states-base + dois TW automáticos (5T), mas é usado apenas como referência comportamental; não copiar sua arquitetura.
+O contrato de falling-edge do manual é FACT. A interpretação de que os dois TW obrigatórios satisfazem pedidos de WAIT observados antes do TW2, adicionando TW externo somente se WAIT continuar ativo no sample de TW2, é HYPOTHESIS/INFERENCE e está coberta por testes discriminantes do ledger. A afirmação Gemini de WAIT somente em TW2 é incompleta. V1 confirma o total de três T-states-base + dois TW automáticos (5T), mas é usado apenas como referência comportamental; não copiar sua arquitetura.
 
 ## 4. Vector SAMPLE e modo
 
