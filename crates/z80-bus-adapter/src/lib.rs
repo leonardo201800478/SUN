@@ -755,10 +755,13 @@ mod tests {
         IoCommitAuthorization, IoCommitAuthorizationSelector, IoCommitRuntimeIdentity, IoDirection,
         IoOperationId, IoReadAuthorization, IoReadAuthorizationSelector, IoReadDriveDisposition,
         IoReadEffectDisposition, IoReadEffectId, IoReadOperationContract, IoReadSampleBoundary,
-        PortMatch, ProfileIdentity, SoftwareDeviceModelIdentity, TestEvidence,
+        InterruptAcknowledgeAuthorizationSelector, PortMatch, ProfileIdentity,
+        SoftwareDeviceModelIdentity, TestEvidence,
+        resolve_software_compatibility_interrupt_acknowledge_authorization,
     };
     use sun_z80_core::{
-        IoCyclePhase, IoReadPins, IoWritePins, M1Phase, M1Pins, MemoryWritePhase, Z80, Z80Action,
+        InterruptAcknowledgePhase, InterruptAcknowledgePins, IoCyclePhase, IoReadPins,
+        IoWritePins, M1Phase, M1Pins, MemoryWritePhase, Z80, Z80Action, Z80InterruptMode,
         Z80Registers,
     };
 
@@ -1416,4 +1419,117 @@ mod tests {
         ));
         assert_eq!(effects.get(), 1);
     }
+    fn sms1_intack_authorization(
+        owner: u64,
+        generation: u64,
+    ) -> sun_device_contracts::InterruptAcknowledgeAuthorization {
+        let selector = InterruptAcknowledgeAuthorizationSelector::new(
+            ProfileIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            SoftwareDeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            DeviceIdentity::new(
+                "sms-physical-identity-unresolved",
+                DeviceRevision::Unknown,
+            )
+            .unwrap(),
+            IoOperationId::new("sms1.vdp.interrupt-acknowledge").unwrap(),
+        );
+        resolve_software_compatibility_interrupt_acknowledge_authorization(
+            selector,
+            IoCommitRuntimeIdentity::new(owner, generation).unwrap(),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn intack_requires_exact_sms1_im1_authorization_and_two_automatic_tw() {
+        let owner = 0xA1;
+        let generation = 9;
+        let mut adapter = Z80BusAdapter::new(owner, generation);
+        let action = Z80Action::InterruptAcknowledge(InterruptAcknowledgePins {
+            transaction_id: 22,
+            phase: InterruptAcknowledgePhase::T1,
+            address: 0x8123,
+            refresh_address: 0x1280,
+            interrupt_mode: Z80InterruptMode::Mode1,
+            m1_n: false,
+            iorq_n: true,
+            mreq_n: true,
+            rd_n: true,
+            wr_n: true,
+            rfsh_n: true,
+            wait_sample: false,
+            vector_sample: false,
+            refresh_on_completion: false,
+        });
+        assert_eq!(
+            adapter.admit_action(action),
+            Err(AdapterError::MissingInterruptAcknowledgeAuthorization)
+        );
+
+        let authorization = sms1_intack_authorization(owner, generation);
+        let key = adapter
+            .admit_action_with_interrupt_ack_authorization(action, Some(authorization))
+            .unwrap();
+        assert_eq!(key, TransactionKey { owner, id: 22, generation });
+
+        adapter
+            .record_wait_sample(
+                key,
+                0,
+                WaitSource::SoftwareProfile,
+                WaitBoundary::T2Falling,
+                false,
+            )
+            .unwrap();
+        adapter
+            .record_wait_sample(
+                key,
+                1,
+                WaitSource::SoftwareProfile,
+                WaitBoundary::TwFalling,
+                false,
+            )
+            .unwrap();
+        adapter
+            .record_wait_sample(
+                key,
+                2,
+                WaitSource::SoftwareProfile,
+                WaitBoundary::TwFalling,
+                false,
+            )
+            .unwrap();
+        adapter.complete(key).unwrap();
+        assert!(!adapter.has_pending_transaction());
+    }
+
+    #[test]
+    fn sms1_im1_intack_capability_cannot_authorize_im0_or_im2() {
+        let owner = 0xA2;
+        let generation = 4;
+        let authorization = sms1_intack_authorization(owner, generation);
+        let mut adapter = Z80BusAdapter::new(owner, generation);
+        let action = Z80Action::InterruptAcknowledge(InterruptAcknowledgePins {
+            transaction_id: 7,
+            phase: InterruptAcknowledgePhase::T1,
+            address: 0x2000,
+            refresh_address: 0x1201,
+            interrupt_mode: Z80InterruptMode::Mode0,
+            m1_n: false,
+            iorq_n: true,
+            mreq_n: true,
+            rd_n: true,
+            wr_n: true,
+            rfsh_n: true,
+            wait_sample: false,
+            vector_sample: true,
+            refresh_on_completion: false,
+        });
+        assert_eq!(
+            adapter.admit_action_with_interrupt_ack_authorization(action, Some(authorization)),
+            Err(AdapterError::InvalidInterruptAcknowledgeAuthorization)
+        );
+        assert!(!adapter.has_pending_transaction());
+    }
+
 }
