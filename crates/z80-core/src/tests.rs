@@ -13956,6 +13956,8 @@ fn ei_delay_expires_after_a_prefixed_instruction_before_int_acceptance() {
     cpu.acknowledge_instruction_boundary().unwrap();
     assert!(!cpu.architectural_state().ei_delay);
     assert!(cpu.architectural_state().int_accept_pending);
+}
+
 fn sms1_intack_authorization(
     transaction_key: TransactionKey,
 ) -> sun_device_contracts::InterruptAcknowledgeAuthorization {
@@ -13986,7 +13988,7 @@ fn accepted_sms1_im1_intack_runs_five_states_and_snapshots_each_phase() {
         1,
         1,
     );
-    cpu.architectural_state_mut().interrupt_mode = Z80InterruptMode::Mode1;
+    cpu.architectural_state.interrupt_mode = Z80InterruptMode::Mode1;
     cpu.architectural_state_mut().iff1 = true;
     cpu.architectural_state_mut().iff2 = true;
     cpu.set_interrupt_lines(true, false);
@@ -14166,6 +14168,4 @@ fn intack_mode1_exposes_t2_wait_sample_without_requesting_a_vector() {
         Z80Action::InterruptAcknowledge(pins)
             if pins.phase == InterruptAcknowledgePhase::T2
     ));
-}
-
 }
