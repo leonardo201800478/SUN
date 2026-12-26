@@ -1000,6 +1000,7 @@ impl MemoryWritePurpose {
             Self::EdBlockIoInput { context, .. } => context.opcode,
             Self::CbMemory { subopcode, .. } => subopcode,
             Self::IndexedStore { context, .. } => context.opcode,
+            Self::IndexedIncDec { context, .. } => context.opcode,
         }
     }
 }
