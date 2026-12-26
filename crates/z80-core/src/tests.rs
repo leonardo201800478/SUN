@@ -15329,12 +15329,10 @@ fn cb_flag_writers_update_q_and_res_set_leave_q_clear() {
         Some(cpu.architectural_state().f)
     );
 
+    let previous_q = cpu.architectural_state().q;
     cpu.acknowledge_instruction_boundary().unwrap();
     execute_cb_register_instruction(&mut cpu, 0x80); // RES 0,B
     assert_eq!(cpu.registers().b, 0x00);
-    assert_eq!(
-        cpu.architectural_state().q_previous,
-        Some(cpu.architectural_state().q.unwrap_or_default())
-    );
+    assert_eq!(cpu.architectural_state().q_previous, previous_q);
     assert_eq!(cpu.architectural_state().q, Some(0));
 }
