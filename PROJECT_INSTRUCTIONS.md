@@ -1,10 +1,10 @@
-> **Checkpoint de produção — 26/12/2026:** main = `359fae3a3bc2b27450939dba970ef3dc47b40d66`; PR #2127 E4A MERGED; snapshot CPU-local v37.
+> **Checkpoint de produção — 26/12/2026:** main = `fe126f0f689b3f04e34086ba94b652130013e0ef`; PR #2127 E4A e PR #2128 E4B MERGED; snapshot CPU-local v38.
 >
-> **Cobertura DD/FD em main:** 196 implementados + 3 prefixos parciais + 57 faltantes por espaço (167 fallbacks BASE + 29 operações IX/IY). Candidato E4B validado na PR #2128: 204 implementados + 3 parciais + 49 faltantes por espaço; snapshot v38.
+> **Cobertura DD/FD em main:** 204 implementados + 3 prefixos parciais + 49 faltantes por espaço (167 fallbacks BASE + 37 operações IX/IY). Candidato E4C: 206 implementados + 3 parciais + 47 faltantes por espaço; snapshot v39.
 >
-> **Lote Z80 atual:** E4B implementa 8 operações ALU indexadas por DD/FD (16 encodings). VALIDATED=PENDING workflow; MERGED=PENDING. A correção rustfmt do E4A pós-merge está incluída na mesma PR. Próximo lote após integração: E4C INC/DEC indexado.
+> **Lote Z80 atual:** E4C implementa INC/DEC em `(IX/IY+d)` (4 encodings), 23T/6 M-cycles, com read-modify-write suspensível, WAIT e snapshot/replay. VALIDATED=PENDING workflow; MERGED=PENDING.
 >
-> **Evidência CP X/Y:** derivação dos bits X/Y a partir do operando em testes V1 é OBSERVATION, não FACT físico. Preservar a política ALU V2 e manter UNKNOWN.
+> **Evidência X/Y:** os bits 3/5 de INC/DEC seguem a política compartilhada V2 baseada no resultado; V1 confirma isso como OBSERVATION, não FACT físico. Preservar o contrato existente.
 >
 > **Port em lotes coesos da V1:** V1 é referência de comportamento/testes; arquitetura V2/CHRONOS, contratos de barramento, WAIT, snapshot e replay permanecem próprios da V2.
 >
