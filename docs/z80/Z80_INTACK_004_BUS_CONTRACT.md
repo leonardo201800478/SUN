@@ -128,6 +128,10 @@ A referência V1 usa `Z80_INT_ACK_BASE_TSTATES = 3` e `Z80_INT_ACK_AUTOMATIC_WAI
 - O estado sintético RST é metadado da continuação de serviço, não um opcode lido do barramento. Snapshot CPU-local sobe para v44; snapshot Mode1 no estado antigo `InterruptAcknowledgeComplete` é rejeitado.
 - Testes adicionados no core percorrem INTACK, snapshot em cada fase, T5 e ambas as escritas, incluindo wrap de SP `0000h → FFFFh → FFFEh`. Teste de SMS machine executa a mesma sequência através do bus path com stack em system RAM.
 
+### 8.1 Reconciliação de timing — UNKNOWN
+
+UM008011-0816 contém uma divergência que não pode ser apagada por inferência: Figure 9 (p. 13) desenha cinco estados para INTACK (T1/T2/TW*/TW*/T3), enquanto *CPU Response* (p. 19) afirma que IM1 é igual à resposta NMI, exceto pelo destino, e consome dois ciclos a mais devido aos dois wait states. A mesma seção decompõe IM2 em 19 clocks (7 acknowledge/vector + 6 stack + 6 table fetch, p. 20), o que não é explicado apenas pelos cinco estados de Figure 9. O contrato 07C mantém a forma de onda explicitamente desenhada; a contagem total do serviço IM1/IM2 permanece UNKNOWN até reconciliar refresh tail, T-states internos e a prosa de timing. Não acrescentar T4/T6/T7 por suposição. Os testes atuais validam a continuação e os commits, não uma contagem total física final.
+
 ## 9. Itens fora de 07C/07D IM1
 
 - Serviço IM2 (tabela, vetor bruto, wrap, WAIT e stack): permanece em 07D.
