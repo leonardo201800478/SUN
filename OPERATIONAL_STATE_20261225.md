@@ -1,13 +1,14 @@
 # SUN V2 — estado operacional (26/12/2026)
 
-## Checkpoint vigente — PR funcional-mestre Z80 #2138 (Draft)
+## Checkpoint vigente — primeiro marco Z80 integrado
 
-- A PR #2138 é a única PR funcional para completar o Z80 (estágios 07B–13). Commits incrementais são permitidos; merge parcial é proibido. A PR permanece Draft até todos os estágios, E7/E8, documentação e gates finais estarem concluídos e PASS no HEAD exato.
-- **07B — aceitação INT:** VALIDATED no SHA `5f890dc77e82b02f19471787fa1814f49ad5d4bd`; SUN V2 CI `51975789151` SUCCESS; R4 `51975789109` SUCCESS. Ainda não mergeada isoladamente.
-- **07C predecessor cinco-T:** VALIDATED historicamente no SHA `fc892bc01885f8f5c758659b4ae8cd9e2394f973`, mas SUPERSEDED pelo T4 refresh-tail. O candidato atual está no HEAD `4e35809de7bcae9f8ac41cd54838dd81e474e97b`; R4/CI exatos pendentes.
-- 07C implementa T1/T2/TW1/TW2/T3 (cinco T-states), dois TW automáticos e amostras WAIT em T2/TW1/TW2; WAIT assertado após TW2 prolonga TW externo até release. `BusOperation::InterruptAcknowledge` tem descriptor próprio e capability opaca. SMS1 software compatibility autoriza somente IM1, vetor ignorado e efeito VDP NONE.
-- Snapshot CPU-local atual: schema v45. INTACK é modelado com seis estados T1/T2/TW1/TW2/T3(vector sample)/T4(refresh tail). R incrementa e ledger termina em T4; PC/nível INT externo são preservados. T4 expõe I:R por `refresh_address` e MREQ/RFSH, sem afirmar sub-edge físico.
-- **Pendências:** serviço IM1/IM2 (07D), IM0 (07E), snapshot composto (08A), replay (08B), reset, modularização, E7, E8 e BUSREQ/BUSACK (13). Não executar ROM/BIOS antes do gate manual após conclusão integral do Z80.
+- PR #2138 MERGED por squash em `99c3c852d6a0a90efd4504c0986c24ca64edd717`; HEAD funcional validado `8254e254f46431cc236ddbafd946dc28b1bbf312`.
+- SUN V2 CI `52009174481` SUCCESS; R4 `52009174482` SUCCESS. Workspace, targeted SMS components, Rust quality, Linux A08-5, R3 e documentation hygiene PASS.
+- 07B INT acceptance, 07C six-T INTACK/T4 refresh tail e 07D IM1/IM2 genérico integrados. SMS1 continua IM1-only.
+- 07E IM0: subconjunto de opcode injetado/operandos/prefixos/WAIT integrado; fechamento completo permanece PENDING.
+- 08A: snapshot bridge-owned (clock/CPU/adapter/estado pendente) validado e integrado; snapshot completo SMS permanece PENDING. 08B: partição NOP após cada T-state validada; replay geral permanece PENDING.
+- Próxima PR funcional: fechar 07E IM0. Uma única PR funcional por vez; cada marco validado é integrado por squash antes da PR seguinte.
+- Release build, fmt e Clippy foram SKIPPED no CI seletivo, não PASS. Não executar ROM/BIOS até gate manual autorizado após runtime SMS executável.
 
 ---
 

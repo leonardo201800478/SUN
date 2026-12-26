@@ -1,4 +1,4 @@
-> **Checkpoint Z80 — 26/12/2026:** main base 31795e4fba643c3eaabe9406d5f1e48946dbf8eb; audit #2135 and HALT/NMI #2136 MERGED. Functional master PR #2138 remains OPEN/Draft; validated code SHA 1ff93ea6a34089dff21f49bf307d13d2a3392217. 07B INT acceptance, 07C six-T INTACK + T4 refresh tail, 07D IM1 and generic IM2 service are VALIDATED, NOT MERGED. IM1 model = 13T; IM2 model = 19T. CPU snapshot schema v46. SUN V2 CI 51991704119 SUCCESS; R4 bus probes 51991704132 SUCCESS. IM2 preserves raw vector, performs stack high/low then table low/high with 16-bit wrap, WAIT and snapshot/restore; external INT/NMI lines may change during service. SMS1 device authorization remains IM1-only; no IM2 capability is granted. Next: 07E IM0 injected opcode. Composed snapshot/replay, E7, RESET, modularization, E8/ZEXDOC/ZEXALL and BUSREQ/BUSACK remain PENDING. Conditional SKIPPED gates are not PASS. No intermediate merge; no ROM/BIOS execution; CHRONOS remains the sole time authority.
+> **Checkpoint Z80 — 26/12/2026:** PR #2138 foi MERGED por squash em `99c3c852d6a0a90efd4504c0986c24ca64edd717`; HEAD validado `8254e254f46431cc236ddbafd946dc28b1bbf312`. SUN V2 CI `52009174481` e R4 `52009174482` SUCCESS. 07B, 07C, 07D IM1/IM2 genérico integrados; subconjunto testado de 07E integrado, mas fechamento IM0 permanece PENDING. Snapshot bridge-owned (parte de 08A) e invariância de partição NOP (parte de 08B) integrados; snapshot completo da máquina SMS e replay geral continuam PENDING. SMS1 permanece IM1-only. E7 OPEN; RESET V2, modularização, E8/ZEXDOC/ZEXALL e BUSREQ/BUSACK PENDING. Release build, fmt e Clippy SKIPPED no CI seletivo não são PASS. Sem ROM/BIOS; CHRONOS permanece autoridade temporal única.
 
 > **Checkpoint de produção — 26/12/2026:** baseline auditada de `main` = `3baf43ebe5bf9865f35c7b49e53f61f5f7a6eba4`; PR #2133 F-028 MERGED; CI pós-merge #16925 / run `51958990568` SUCCESS.
 > **Cobertura DD/FD em main:** 252 implementados + 3 prefixos parciais + 1 estado classificado como ausente por espaço. DDCB/FDCB = 256/256 por espaço; snapshot CPU-local v41.
@@ -1187,12 +1187,12 @@ Esta atualização não promove gates, não altera código de runtime e não mud
 
 ## Atualização de execução — Z80 (26/12/2026)
 
-**PR funcional-mestre:** #2138 (Draft; commits incrementais; merge proibido até a conclusão integral dos estágios 07B–13, E7/E8 e gates finais).
+**Primeiro marco funcional:** PR #2138 MERGED em `99c3c852d6a0a90efd4504c0986c24ca64edd717`. Próxima PR funcional: fechamento de 07E IM0; uma única PR funcional aberta por vez.
 
 | Etapa | Estado atual | Resultado / próximo passo |
 |---|---|---|
-| 07B — aceitação INT | VALIDATED | IFF/EI/DI, prioridade NMI, HALT e latch `int_accept_pending` |
-| 07C — INTACK | IMPLEMENTED (candidate), VALIDATION PENDING | Cinco T-states T1/T2/TW1/TW2/T3, dois TW automáticos, WAIT T2/TW1/TW2, adapter/bridge e capability SMS1 IM1; aguardar CI no HEAD exato |
+| 07B — aceitação INT | MERGED (#2138) | IFF/EI/DI, prioridade NMI, HALT e latch `int_accept_pending` |
+| 07C — INTACK | MERGED (#2138) | Seis T-states com T4 refresh tail, R increment e fechamento do ledger; SMS1 IM1-only |
 | 07D — serviço IM1/IM2 | PENDING | Stack push, vetor IM1 e leitura da tabela IM2 |
 | 07E — IM0 | PENDING | Opcode injetado, sem fetch normal |
 | 08A/08B | PENDING | Snapshot composto e replay/partição determinística |
