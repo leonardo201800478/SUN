@@ -374,7 +374,8 @@ fn opcode_matrix_records_documented_and_observed_edge_cases() {
             assert_eq!(row[7], "3", "{space} {opcode}");
             assert_eq!(row[11], "implemented", "{space} {opcode}");
             assert_eq!(
-                row[14], "dd_fd_indexed_half_register_f028_immediate_load_covers_all_4_encodings_with_wait_and_restore",
+                row[14],
+                "dd_fd_indexed_half_register_f028_immediate_load_covers_all_4_encodings_with_wait_and_restore",
                 "{space} {opcode}"
             );
             assert_eq!(row[15], "PASS", "{space} {opcode}");
