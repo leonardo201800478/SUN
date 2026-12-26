@@ -4648,8 +4648,7 @@ impl Z80 {
                 let (result, carry_out) = apply_cb_rotate_shift(operation, value, carry_in);
                 self.registers.write_register8(register, result);
                 // S/Z/H/PV/N/C from result+carry; F3/F5 preserved verbatim (UNKNOWN policy).
-                let flags =
-                    cb_rotate_shift_flags(result, carry_out, self.architectural_state.f);
+                let flags = cb_rotate_shift_flags(result, carry_out, self.architectural_state.f);
                 self.write_flags(flags);
                 self.registers.pc = next_pc;
                 self.registers.r = m1.refresh_after_m1;
@@ -5341,10 +5340,12 @@ impl Z80 {
         if opcode == 0x37 {
             // OBSERVATION: SCF F3/F5 use A | (Q_previous ^ F) when Q-previous is known.
             let previous_flags = self.architectural_state.f;
-            let undocumented_xy = self.architectural_state.q_previous.map_or(
-                previous_flags & 0x28,
-                |q_previous| (self.registers.a | (q_previous ^ previous_flags)) & 0x28,
-            );
+            let undocumented_xy = self
+                .architectural_state
+                .q_previous
+                .map_or(previous_flags & 0x28, |q_previous| {
+                    (self.registers.a | (q_previous ^ previous_flags)) & 0x28
+                });
             self.write_flags((previous_flags & 0xC4) | undocumented_xy | 0x01);
             self.registers.pc = next_pc;
             self.registers.r = m1.refresh_after_m1;
@@ -5356,10 +5357,12 @@ impl Z80 {
             // OBSERVATION: CCF shares the Q-dependent undocumented F3/F5 source with SCF.
             let previous_flags = self.architectural_state.f;
             let previous_carry = previous_flags & 0x01;
-            let undocumented_xy = self.architectural_state.q_previous.map_or(
-                previous_flags & 0x28,
-                |q_previous| (self.registers.a | (q_previous ^ previous_flags)) & 0x28,
-            );
+            let undocumented_xy = self
+                .architectural_state
+                .q_previous
+                .map_or(previous_flags & 0x28, |q_previous| {
+                    (self.registers.a | (q_previous ^ previous_flags)) & 0x28
+                });
             self.write_flags(
                 (previous_flags & 0xC4)
                     | undocumented_xy
