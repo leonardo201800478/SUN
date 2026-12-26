@@ -2733,6 +2733,14 @@ mod tests {
         let snapshot = bridge.snapshot();
 
         assert_eq!(snapshot.version(), 1);
+        assert!(ClockDomain::restore(snapshot.clock).is_ok(), "clock snapshot");
+        assert!(Z80::restore(snapshot.cpu).is_ok(), "CPU snapshot");
+        assert!(
+            Z80BusAdapter::restore(snapshot.adapter).is_ok(),
+            "adapter snapshot"
+        );
+        assert_eq!(snapshot.cpu.owner, snapshot.adapter.owner);
+        assert_eq!(snapshot.cpu.generation, snapshot.adapter.generation);
         let restored = Z80ChronosBridge::restore(snapshot).unwrap();
         assert_eq!(restored.snapshot(), snapshot);
     }
