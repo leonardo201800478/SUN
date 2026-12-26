@@ -276,3 +276,11 @@ Os 206 em DD/FD são 167 encodings de fallback BASE mais 39 operações IX/IY, i
 - Jobs condicionais `SKIPPED` permanecem `SKIPPED` e não foram contados como PASS.
 - Escopo: 12 encodings F-028 (8 INC/DEC + 4 LD imediato), snapshot CPU-local v41, WAIT, seleção do último prefixo e restore/replay cobertos pelos testes da PR.
 - Estado: IMPLEMENTED; VALIDATED=PASS; MERGED=PENDING. Não abrir a próxima PR de produção antes do merge deste lote.
+
+## Candidato Z80-07A — HALT/NMI (26/12/2026)
+
+- Branch: `fix/z80-halt-nmi-exit-20261226`, baseada na main `f1ed34e98d1c4d775763607b4d34f71e7272b29a` após CI pós-merge da auditoria #2135 SUCCESS.
+- Alteração: `HaltFetch` T4 amostra `nmi_edge_pending`; quando pendente, limpa `halted` sem alterar PC e mantém a borda para consumo no início do M1 de acknowledge após a fronteira.
+- Teste: `nmi_exits_halt_only_on_repeated_m1_t4_and_resumes_acknowledge`, com snapshot/restore antes/depois de T4.
+- INT, IM0/1/2 e InterruptAcknowledge permanecem não implementados; este lote fecha apenas saída HALT por NMI.
+- Estado: IMPLEMENTED=PENDING CI; VALIDATED=PENDING; MERGED=PENDING.
