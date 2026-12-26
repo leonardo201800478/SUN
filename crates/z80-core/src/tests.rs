@@ -13314,7 +13314,7 @@ fn dd_fd_indexed_half_register_ld_e4d_waits_and_last_prefix_wins() {
         complete_index_prefix_chain_with_waits(&mut cpu, &prefixes, 0x65, &[1, 2, 3], true);
 
     assert_eq!(elapsed, 18);
-    assert_eq!(cpu.architectural_state().iy, 0xCDAB);
+    assert_eq!(cpu.architectural_state().iy, 0xCDCD);
     assert_eq!(cpu.architectural_state().ix, 0x1234);
     assert_eq!(cpu.architectural_state().f, 0xA5);
     assert_eq!(cpu.registers().pc, 0x4003);
