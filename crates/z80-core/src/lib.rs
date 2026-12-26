@@ -5694,7 +5694,7 @@ impl Z80 {
                     });
                 }
                 return Ok(());
-            
+
     }
 
     pub fn complete_memory_read_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
