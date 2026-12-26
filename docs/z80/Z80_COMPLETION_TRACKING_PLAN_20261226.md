@@ -837,3 +837,13 @@ A implementação V1 do SUN foi consultada como fonte direta de comportamento pa
 - `Z80_OPCODE_MATRIX_20261225.md/.tsv`: contagens de opcode permanecem inalteradas; esta fatia valida um caminho de entrada/continuação IM0 e não adiciona opcode novo ao inventário de 1.792 encodings. A matriz de prefixos, e não a matriz de opcode, é o lugar correto para a nova sequência.
 - Contratos INTACK e snapshot não mudaram nesta PR: #2139 adiciona testes de handoff/restore sobre os contratos já integrados em #2138. A documentação de contrato permanece válida e não foi artificialmente versionada.
 - Estado do marco: IMPLEMENTED = PASS; VALIDATED = PENDING para o HEAD atualizado após a extensão do validador da matriz; MERGED = PENDING.
+
+
+### E7.1 — Q latch de fronteira e escrita de flags (26/12/2026)
+
+- **IMPLEMENTED (candidate):** a fronteira de instrução transfere Q para Q-previous e inicia Q em zero conhecido; o caminho é aplicado também ao INT acknowledge aceito.
+- **IMPLEMENTED (candidate):** escritas de F pelo sequenciador passam por um único helper que atualiza F e Q; os contextos ED que preservam Q-previous capturam o latch anterior, não o Q já zerado da instrução corrente.
+- **IMPLEMENTED (candidate):** prefixos DD/FD limpam Q-previous conforme a observação comportamental V1 usada para SCF/CCF.
+- **TESTS ADDED:** captura/reset de Q na fronteira e atualização de Q junto com F.
+- **VALIDATED / MERGED:** PENDING até CI do SHA da PR.
+- **Limite:** F3/F5 em SCF/CCF quando Q-previous permanece UNKNOWN no estado sintético inicial não é resolvido por este lote; UNKNOWN não é convertido em zero.
