@@ -1724,7 +1724,10 @@ pub enum MemoryReadPurpose {
     IndexedImmediate(IndexedMemoryContext),
     IndexedLoad(IndexedMemoryContext),
     /// Indexed-memory ALU source; A and flags commit after the effective read sample.
-    IndexedAlu(IndexedMemoryContext),
+    IndexedAlu {
+        context: IndexedMemoryContext,
+        accumulator: u8,
+    },
     LoadRegisterPairImmediateLow(Z80RegisterPair),
     LoadRegisterPairImmediateHigh {
         register: Z80RegisterPair,
@@ -5375,7 +5378,8 @@ impl Z80 {
                                 index_target: Some(context.prefix),
                                 source_is_index: true,
                                 original_value: context.index_base,
-                                source_value: None,
+                                source_value: is_indexed_memory_alu_e4b_opcode(context.opcode)
+                                    .then_some(u16::from(self.registers.a)),
                                 result: context.effective_address,
                                 previous_flags: context.previous_flags,
                                 result_flags: context.previous_flags,
@@ -5442,8 +5446,12 @@ impl Z80 {
                             opcode: context.opcode,
                         };
                     }
-                    MemoryReadPurpose::IndexedAlu(context) => {
-                        if !indexed_memory_context_valid(
+                    MemoryReadPurpose::IndexedAlu {
+                        context,
+                        accumulator,
+                    } => {
+                        if self.registers.a != accumulator
+                            || !indexed_memory_context_valid(
                             context,
                             self.registers,
                             self.architectural_state,
@@ -5463,7 +5471,7 @@ impl Z80 {
                             .ok_or(Z80Error::InvalidSnapshot)?;
                         let result = apply_accumulator(
                             operation,
-                            self.registers.a,
+                            accumulator,
                             self.architectural_state.f,
                             sample.value() as u8,
                         );
@@ -8645,7 +8653,11 @@ impl Z80 {
                     transaction_id,
                     address: context.effective_address,
                     phase: MemoryReadPhase::T1,
-                    purpose: MemoryReadPurpose::IndexedAlu(context),
+                    purpose: MemoryReadPurpose::IndexedAlu {
+                        context,
+                        accumulator: state.source_value
+                            .ok_or(Z80Error::InvalidSnapshot)? as u8,
+                    },
                 });
             } else {
                 return Err(Z80Error::InvalidSnapshot);
@@ -8942,8 +8954,12 @@ impl Z80 {
                                 == Some(snapshot.next_transaction_id)
                             && state.phase != MemoryReadPhase::T4
                     }
-                    MemoryReadPurpose::IndexedAlu(context) => {
-                        indexed_memory_context_valid(
+                    MemoryReadPurpose::IndexedAlu {
+                        context,
+                        accumulator,
+                    } => {
+                        snapshot.registers.a == accumulator
+                            && indexed_memory_context_valid(
                             context,
                             snapshot.registers,
                             snapshot.architectural_state,
