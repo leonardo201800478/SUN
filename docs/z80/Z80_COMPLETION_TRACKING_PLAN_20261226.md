@@ -376,7 +376,7 @@ Atualizar este quadro a cada commit/etapa na PR-mestre funcional #2138. Nunca ma
 | 07C INTACK + T4 refresh tail | VALIDATED — NOT MERGED | code SHA `dd145c99dc7e5ae1bd92b80b17abd5616c92ef0a`; SUN V2 CI `51988971386` SUCCESS; R4 `51988971527` SUCCESS. Docs-only HEAD `5e4cc10745912a649128340e9f58da996f4011ce`; SUN V2 CI `51989505257` IN PROGRESS (SMS components/workspace regressions running; docs hygiene, Linux A08-5, R3 SUCCESS); R4 `51989505290` SUCCESS. Predecessor cinco-T `fc892bc...` superseded. | T1/T2/TW1/TW2/T3 vector SAMPLE/T4 refresh; ledger terminal em T4; R atualizado em T4; WAIT T2/TW1/TW2; SMS1 IM1 capability preservada |
 | 07D IM1 | VALIDATED — NOT MERGED | #2138 SHA `dd145c99dc7e5ae1bd92b80b17abd5616c92ef0a`; SUN V2 CI `51988971386` SUCCESS; R4 `51988971527` SUCCESS | 6T INTACK + T5 interno + push PC high/low; 13T candidate, WAIT, ledger commit, SP wrap, snapshots; vetor fixo `0038h` |
 | 07D IM2 | VALIDATED — NOT MERGED | #2138 SHA `1ff93ea6a34089dff21f49bf307d13d2a3392217`; SUN V2 CI `51991704119` SUCCESS; R4 `51991704132` SUCCESS | 19T; raw vector; stack high/low; table low/high; wrap FFFF→0000; WAIT; snapshots; WZ preservado, sem atribuição inventada |
-| 07E IM0 | VALIDATED — tested subset; closure pending | #2138 HEAD `069cd00e99cd9d7b76d9abe98da2d8aed3e17a0a`; targeted Z80 205 tests PASS; workspace regression PASS; R4 PASS | Injected NOP, LD A,n, RST, waited JP nn, CB/ED/DD/FD, repeated DD→FD; remaining snapshot/WAIT edge matrix and fail-closed integration |
+| 07E IM0 | VALIDATED — tested subset; closure pending | #2138 HEAD `7fcc1ec58ab14b12e882e534395365711e7705ef`; Z80 205 tests + SMS machine 125 tests PASS; workspace regression PASS; R4 PASS | Injected NOP, LD A,n, RST, waited JP nn, CB/ED/DD/FD, repeated DD→FD; SMS1 IM0 fail-closed before CHRONOS grant |
 | 08A snapshot composto | NOT STARTED | — | Restore atômico e replay determinístico |
 | 08B sete espaços | AUDIT REQUIRED | — | Matriz reconciliada e cobertura validada |
 | 09 E7 WZ/Q/flags | OPEN | — | Gate E7 formalmente fechado |
@@ -572,3 +572,18 @@ Added an SMS machine integration regression for the compatibility profile `SMS1_
 This is an explicit negative authorization test. It does not authorize IM0 for SMS1; the SMS1 software compatibility capability remains IM1-only. Generic Z80 core IM0 behavior remains separate from the admitted SMS1 device profile.
 
 The new functional SHA must pass the exact-HEAD SMS machine, Z80 and workspace tests before this negative integration case is marked VALIDATED.
+
+### 07E SMS1 fail-closed integration — exact-HEAD test PASS (26/12/2026)
+
+Functional PR #2138 HEAD `7fcc1ec58ab14b12e882e534395365711e7705ef` passed:
+- R4 bus adversarial probes: PASS (`52003623426`).
+- Windows targeted SMS component regression: PASS. Z80 core: 205 tests; opcode matrix: 4; workload fixture: 8; SMS machine: 125 tests. The new `sms1_profile_blocks_im0_intack_before_chronos_grant_without_mutation` test passed.
+- Windows Rust workspace regression: PASS.
+- Linux A08-5 canonical byte/digest regression: PASS.
+- Documentation patch hygiene and R3 exact-SHA source package: PASS.
+- Rust quality/unit status publisher: QUEUED at this checkpoint.
+- Release build, fmt and Clippy selective substeps: SKIPPED; not counted as PASS.
+
+The new SMS1 integration test raises the INT line with CPU IM0 selected, reaches INTACK T1, and verifies that the SMS1 compatibility profile returns `InterruptAcknowledgeAuthorizationMissing` before CHRONOS grants time. It asserts both the CPU snapshot and virtual machine time are unchanged, and the blocked action remains IM0 INTACK T1. This is negative evidence of fail-closed enforcement; it does not authorize IM0 on SMS1.
+
+**Status:** IMPLEMENTED + VALIDATED for the tested subset / 07E closure PENDING / MERGED NO. Remaining: complete snapshot/restore and WAIT edge matrix for all suspended IM0 continuations; broaden mixed/repeated prefix combinations; final review of IM0 generic authorization semantics outside SMS1; and reconcile the full opcode matrix before E7 closure.
