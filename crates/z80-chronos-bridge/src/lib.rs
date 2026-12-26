@@ -19,10 +19,14 @@ use sun_chronos_coordinator::{
     validate_outcome,
 };
 use sun_chronos_time::{ClockDomain, ClockError, MachineTime, RationalInstant};
-use sun_device_contracts::{IoReadAuthorization, IoReadDriveDisposition, IoReadSampleBoundary};
+use sun_device_contracts::{
+    InterruptAcknowledgeAuthorization, InterruptAcknowledgeEffectDisposition, IoReadAuthorization,
+    IoReadDriveDisposition, IoReadSampleBoundary,
+};
 use sun_z80_bus_adapter::{AdapterError, Z80BusAdapter};
 use sun_z80_core::{
-    IoCyclePhase, M1Phase, MemoryReadPhase, MemoryWritePhase, Z80, Z80Action, Z80Error,
+    InterruptAcknowledgePhase, IoCyclePhase, M1Phase, MemoryReadPhase, MemoryWritePhase, Z80,
+    Z80Action, Z80Error,
     Z80TStateInput,
 };
 
@@ -52,6 +56,7 @@ pub enum BridgeError {
     InvalidIoWriteCommitPlan,
     UnexpectedIoReadAuthorization,
     InvalidIoReadAuthorization,
+    InvalidInterruptAcknowledgeAuthorization,
 }
 
 impl fmt::Display for BridgeError {
@@ -114,6 +119,10 @@ pub enum GrantDecision {
     BlockedIoReadAuthorization {
         port_address: u16,
     },
+    /// INTACK has no matching per-profile/device operation capability; no time advanced.
+    BlockedInterruptAcknowledgeAuthorization { transaction_id: u64 },
+    /// INTACK cycle completed, but IM0/IM1/IM2 service is a later audited stage.
+    BlockedInterruptServicePending { transaction_id: u64 },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -122,6 +131,7 @@ struct PendingEndpoint {
     action: Z80Action,
     io_write_commit_plan: Option<CommitPlan>,
     io_read_authorization: Option<IoReadAuthorization>,
+    interrupt_ack_authorization: Option<InterruptAcknowledgeAuthorization>,
 }
 
 /// Owns the common-time clock, CPU continuation and the single pending bus
@@ -297,6 +307,21 @@ impl Z80ChronosBridge {
         io_write_commit_plan: Option<CommitPlan>,
         io_read_authorization: Option<IoReadAuthorization>,
     ) -> Result<GrantDecision, BridgeError> {
+        self.grant_next_tstate_with_device_authorizations(
+            constraints,
+            io_write_commit_plan,
+            io_read_authorization,
+            None,
+        )
+    }
+
+    pub fn grant_next_tstate_with_device_authorizations(
+        &mut self,
+        constraints: AdvanceConstraints,
+        io_write_commit_plan: Option<CommitPlan>,
+        io_read_authorization: Option<IoReadAuthorization>,
+        interrupt_ack_authorization: Option<InterruptAcknowledgeAuthorization>,
+    ) -> Result<GrantDecision, BridgeError> {
         self.ensure_operational()?;
         if self.pending_grant.is_some() || self.pending_plan.is_some() {
             return Err(BridgeError::GrantAlreadyPending);
@@ -331,6 +356,16 @@ impl Z80ChronosBridge {
                     (Some(stored), _) => Some(stored),
                     (None, provided) => provided,
                 };
+            let effective_interrupt_ack_authorization = match (
+                pending.interrupt_ack_authorization,
+                interrupt_ack_authorization,
+            ) {
+                (Some(stored), Some(provided)) if stored != provided => {
+                    return Err(BridgeError::InvalidInterruptAcknowledgeAuthorization);
+                }
+                (Some(stored), _) => Some(stored),
+                (None, provided) => provided,
+            };
             let adapter_identity = self.adapter.snapshot();
             if let Some(port_address) = blocked_io_write_boundary(
                 action,
@@ -347,6 +382,16 @@ impl Z80ChronosBridge {
                 adapter_identity.generation,
             )? {
                 return Ok(GrantDecision::BlockedIoReadAuthorization { port_address });
+            }
+            if blocked_interrupt_ack_authorization(
+                action,
+                effective_interrupt_ack_authorization,
+                adapter_identity.owner,
+                adapter_identity.generation,
+            )? {
+                return Ok(GrantDecision::BlockedInterruptAcknowledgeAuthorization {
+                    transaction_id: interrupt_ack_transaction_id(action).unwrap_or_default(),
+                });
             }
 
             let plan =
@@ -377,10 +422,11 @@ impl Z80ChronosBridge {
             ) {
                 None
             } else {
-                match self.adapter.admit_action_with_io_authorizations(
+                match self.adapter.admit_action_with_device_authorizations(
                     action,
                     effective_io_plan,
                     effective_read_authorization,
+                    effective_interrupt_ack_authorization,
                 ) {
                     Ok(key) => Some(key),
                     Err(error) => {
@@ -407,6 +453,9 @@ impl Z80ChronosBridge {
         if matches!(action, Z80Action::InstructionBoundary { .. }) {
             return Err(BridgeError::InstructionBoundaryPending);
         }
+        if let Z80Action::InterruptAcknowledgeComplete { transaction_id, .. } = action {
+            return Ok(GrantDecision::BlockedInterruptServicePending { transaction_id });
+        }
         let adapter_identity = self.adapter.snapshot();
         if let Some(port_address) = blocked_io_write_boundary(
             action,
@@ -423,6 +472,16 @@ impl Z80ChronosBridge {
             adapter_identity.generation,
         )? {
             return Ok(GrantDecision::BlockedIoReadAuthorization { port_address });
+        }
+        if blocked_interrupt_ack_authorization(
+            action,
+            interrupt_ack_authorization,
+            adapter_identity.owner,
+            adapter_identity.generation,
+        )? {
+            return Ok(GrantDecision::BlockedInterruptAcknowledgeAuthorization {
+                transaction_id: interrupt_ack_transaction_id(action).unwrap_or_default(),
+            });
         }
 
         let edge = self.clock.edge_time_after(1).map_err(BridgeError::Clock)?;
@@ -504,6 +563,7 @@ impl Z80ChronosBridge {
                 action,
                 io_write_commit_plan,
                 io_read_authorization,
+                interrupt_ack_authorization,
             });
             return Ok(GrantDecision::StoppedAtEndpoint { at: target, plan });
         }
@@ -531,10 +591,11 @@ impl Z80ChronosBridge {
         ) {
             None
         } else {
-            match self.adapter.admit_action_with_io_authorizations(
+            match self.adapter.admit_action_with_device_authorizations(
                 action,
                 io_write_commit_plan,
                 io_read_authorization,
+                interrupt_ack_authorization,
             ) {
                 Ok(key) => Some(key),
                 Err(error) => {
@@ -606,7 +667,18 @@ impl Z80ChronosBridge {
                     return Err(BridgeError::StaleGrant);
                 }
             },
-            Z80Action::InternalTState { .. }
+            Z80Action::InterruptAcknowledge(pins) => match pins.phase {
+                InterruptAcknowledgePhase::T2 => WaitBoundary::T2Falling,
+                InterruptAcknowledgePhase::Tw1
+                | InterruptAcknowledgePhase::Tw2
+                | InterruptAcknowledgePhase::TwExternal => WaitBoundary::TwFalling,
+                _ => {
+                    self.faulted = true;
+                    return Err(BridgeError::StaleGrant);
+                }
+            },
+            Z80Action::InterruptAcknowledgeComplete { .. }
+            | Z80Action::InternalTState { .. }
             | Z80Action::NmiInternalTState { .. }
             | Z80Action::InstructionBoundary { .. } => {
                 self.faulted = true;
@@ -624,6 +696,19 @@ impl Z80ChronosBridge {
                 self.faulted = true;
                 BridgeError::Adapter(error)
             })?;
+        }
+        if let Z80Action::InterruptAcknowledge(pins) = grant.action {
+            let automatic_tw_index = match pins.phase {
+                InterruptAcknowledgePhase::Tw1 => Some(0),
+                InterruptAcknowledgePhase::Tw2 => Some(1),
+                _ => None,
+            };
+            if let Some(index) = automatic_tw_index {
+                self.adapter.record_automatic_tw(key, index).map_err(|error| {
+                    self.faulted = true;
+                    BridgeError::Adapter(error)
+                })?;
+            }
         }
         self.adapter
             .record_wait_sample(key, sample_id, source, boundary, asserted)
@@ -648,6 +733,11 @@ impl Z80ChronosBridge {
             }
             Z80Action::IoRead(pins) if pins.phase == IoCyclePhase::T3 && pins.data_sample => {
                 BusBoundary::IoReadT3Inference
+            }
+            Z80Action::InterruptAcknowledge(pins)
+                if pins.phase == InterruptAcknowledgePhase::T3 && pins.vector_sample =>
+            {
+                BusBoundary::InterruptVectorT3
             }
             _ => {
                 self.faulted = true;
@@ -1067,6 +1157,12 @@ impl Z80ChronosBridge {
             Z80Action::MemoryWrite(_) => self.cpu.complete_memory_write_tstate(input),
             Z80Action::IoRead(_) => self.cpu.complete_io_read_tstate(input),
             Z80Action::IoWrite(_) => self.cpu.complete_io_write_tstate(input),
+            Z80Action::InterruptAcknowledge(_) => {
+                self.cpu.complete_interrupt_acknowledge_tstate(input)
+            }
+            Z80Action::InterruptAcknowledgeComplete { .. } => {
+                return Err(BridgeError::InstructionBoundaryPending);
+            }
             Z80Action::InternalTState { .. } | Z80Action::NmiInternalTState { .. } => {
                 self.cpu.complete_internal_tstate(input)
             }
@@ -1087,6 +1183,10 @@ impl Z80ChronosBridge {
             Z80Action::MemoryWrite(pins) => pins.phase == MemoryWritePhase::T3,
             Z80Action::IoRead(pins) => pins.phase == IoCyclePhase::T3,
             Z80Action::IoWrite(pins) => pins.phase == IoCyclePhase::T3,
+            Z80Action::InterruptAcknowledge(pins) => {
+                pins.phase == InterruptAcknowledgePhase::T3
+            }
+            Z80Action::InterruptAcknowledgeComplete { .. } => false,
             Z80Action::InternalTState { .. }
             | Z80Action::NmiInternalTState { .. }
             | Z80Action::InstructionBoundary { .. } => false,
@@ -1159,6 +1259,48 @@ impl Z80ChronosBridge {
         } else {
             Err(BridgeError::StaleGrant)
         }
+    }
+}
+
+fn interrupt_ack_transaction_id(action: Z80Action) -> Option<u64> {
+    match action {
+        Z80Action::InterruptAcknowledge(pins) => Some(pins.transaction_id),
+        Z80Action::InterruptAcknowledgeComplete { transaction_id, .. } => Some(transaction_id),
+        _ => None,
+    }
+}
+
+fn blocked_interrupt_ack_authorization(
+    action: Z80Action,
+    authorization: Option<InterruptAcknowledgeAuthorization>,
+    owner: u64,
+    generation: u64,
+) -> Result<bool, BridgeError> {
+    match action {
+        Z80Action::InterruptAcknowledge(pins) => {
+            let Some(authorization) = authorization else {
+                return Ok(true);
+            };
+            let mode = match pins.interrupt_mode {
+                sun_z80_core::Z80InterruptMode::Mode0 => 0,
+                sun_z80_core::Z80InterruptMode::Mode1 => 1,
+                sun_z80_core::Z80InterruptMode::Mode2 => 2,
+            };
+            if authorization.owner_id() != owner
+                || authorization.generation() != generation
+                || authorization.operation().as_str() != "sms1.vdp.interrupt-acknowledge"
+                || !authorization.authorizes_mode(mode)
+                || authorization.effect_disposition() != InterruptAcknowledgeEffectDisposition::None
+                || authorization.requires_vector_sample() != pins.vector_sample
+            {
+                return Err(BridgeError::InvalidInterruptAcknowledgeAuthorization);
+            }
+            Ok(false)
+        }
+        _ if authorization.is_some() => {
+            Err(BridgeError::InvalidInterruptAcknowledgeAuthorization)
+        }
+        _ => Ok(false),
     }
 }
 
