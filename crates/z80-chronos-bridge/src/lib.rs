@@ -26,7 +26,7 @@ use sun_device_contracts::{
 use sun_z80_bus_adapter::{AdapterError, Z80BusAdapter, Z80BusAdapterSnapshot};
 use sun_z80_core::{
     InterruptAcknowledgePhase, IoCyclePhase, M1Phase, MemoryReadPhase, MemoryWritePhase, Z80,
-    Z80Action, Z80Error, Z80Snapshot,
+    Z80Action, Z80Error, Z80ExecutionSnapshot, Z80Snapshot,
     Z80TStateInput,
 };
 
@@ -343,8 +343,15 @@ impl Z80ChronosBridge {
             return Err(BridgeError::SnapshotIncompatible);
         }
 
-        let action = cpu.next_action().map_err(|_| BridgeError::SnapshotIncompatible)?;
+        let action = match cpu_state.execution {
+            Z80ExecutionSnapshot::Ready => None,
+            _ => Some(
+                cpu.next_action()
+                    .map_err(|_| BridgeError::SnapshotIncompatible)?,
+            ),
+        };
         if let (Some(grant), Some(plan)) = (snapshot.pending_grant, snapshot.pending_plan) {
+            let action = action.ok_or(BridgeError::SnapshotIncompatible)?;
             if grant.at != clock.current_time()
                 || grant.current.ticks() > grant.at.ticks()
                 || grant.id.checked_add(1) != Some(snapshot.next_grant_id)
@@ -357,14 +364,16 @@ impl Z80ChronosBridge {
             }
         }
 
-        if let Some(endpoint) = snapshot.pending_endpoint
-            && (endpoint.at != clock.current_time() || endpoint.action != action)
-        {
-            return Err(BridgeError::SnapshotIncompatible);
+        if let Some(endpoint) = snapshot.pending_endpoint {
+            let action = action.ok_or(BridgeError::SnapshotIncompatible)?;
+            if endpoint.at != clock.current_time() || endpoint.action != action {
+                return Err(BridgeError::SnapshotIncompatible);
+            }
         }
 
         match adapter_state.pending_key {
             Some(key) => {
+                let action = action.ok_or(BridgeError::SnapshotIncompatible)?;
                 if key.owner != cpu_state.owner
                     || key.generation != cpu_state.generation
                     || action_transaction_id(action) != Some(key.id)
@@ -375,8 +384,10 @@ impl Z80ChronosBridge {
             }
             None => {
                 if snapshot.pending_grant.is_some_and(|grant| grant.key.is_some())
-                    || (action_transaction_id(action).is_some()
-                        && !action_is_first_tstate(action))
+                    || action.is_some_and(|action| {
+                        action_transaction_id(action).is_some()
+                            && !action_is_first_tstate(action)
+                    })
                 {
                     return Err(BridgeError::SnapshotIncompatible);
                 }
@@ -1468,9 +1479,8 @@ fn action_transaction_id(action: Z80Action) -> Option<u64> {
 
 fn action_bus_operation(action: Z80Action) -> Option<sun_bus_core::BusOperation> {
     match action {
-        Z80Action::M1(_) | Z80Action::MemoryRead(_) => {
-            Some(sun_bus_core::BusOperation::MemoryRead)
-        }
+        Z80Action::M1(_) => Some(sun_bus_core::BusOperation::OpcodeFetch),
+        Z80Action::MemoryRead(_) => Some(sun_bus_core::BusOperation::MemoryRead),
         Z80Action::MemoryWrite(_) => Some(sun_bus_core::BusOperation::MemoryWrite),
         Z80Action::IoRead(_) => Some(sun_bus_core::BusOperation::IoRead),
         Z80Action::IoWrite(_) => Some(sun_bus_core::BusOperation::IoWrite),
