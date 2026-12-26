@@ -11217,6 +11217,26 @@ impl Z80 {
                     snapshot.architectural_state,
                     snapshot.next_transaction_id,
                 );
+                let indexed_cb_valid = indexed_cb_internal_state_valid(
+                    InternalTStateState {
+                        transaction_id: state.transaction_id,
+                        instruction_address: state.instruction_address,
+                        opcode: state.opcode,
+                        register_pair: state.register_pair,
+                        index_target: state.index_target,
+                        source_is_index: state.source_is_index,
+                        original_value: state.original_value,
+                        source_value: state.source_value,
+                        result: state.result,
+                        previous_flags: state.previous_flags,
+                        result_flags: state.result_flags,
+                        refresh_after_m1: state.refresh_after_m1,
+                        phase: state.phase,
+                    },
+                    snapshot.registers,
+                    snapshot.architectural_state,
+                    snapshot.next_transaction_id,
+                );
                 let inc_dec_valid = if state.index_target.is_none()
                     && !state.source_is_index
                     && let Some((expected_pair, is_increment)) =
@@ -11368,16 +11388,16 @@ impl Z80 {
                 } else {
                     false
                 };
-                let expected_pc = if indexed_memory_valid {
+                let expected_pc = if indexed_memory_valid || indexed_cb_valid {
                     state
                         .instruction_address
-                        .wrapping_add(if state.opcode == 0x36 { 2 } else { 1 })
+                        .wrapping_add(if indexed_cb_valid { 2 } else if state.opcode == 0x36 { 2 } else { 1 })
                 } else {
                     state
                         .instruction_address
                         .wrapping_add(if state.index_target.is_some() { 2 } else { 1 })
                 };
-                let transaction_sequence_valid = if indexed_memory_valid {
+                let transaction_sequence_valid = if indexed_memory_valid || indexed_cb_valid {
                     state.transaction_id.checked_add(1) == Some(snapshot.next_transaction_id)
                 } else {
                     state.transaction_id.checked_add(2) == Some(snapshot.next_transaction_id)
@@ -11391,7 +11411,8 @@ impl Z80 {
                         && !ed_adc_sbc_hl_valid
                         && !index_inc_dec_valid
                         && !index_add_valid
-                        && !indexed_memory_valid)
+                        && !indexed_memory_valid
+                        && !indexed_cb_valid)
                 {
                     return Err(Z80Error::InvalidSnapshot);
                 }
