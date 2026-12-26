@@ -311,6 +311,15 @@ impl Z80BusAdapter {
             if pending.descriptor().key() != key {
                 return Err(AdapterError::PendingTransactionActive);
             }
+            if m1_refresh {
+                return if pending.descriptor().operation() == BusOperation::OpcodeFetch
+                    && pending.descriptor().write_data() == write_data
+                {
+                    Ok(key)
+                } else {
+                    Err(AdapterError::DescriptorMismatch)
+                };
+            }
             if pending.descriptor() == &descriptor {
                 return Ok(key);
             }
