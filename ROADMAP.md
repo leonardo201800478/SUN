@@ -1,6 +1,6 @@
 > **Checkpoint de produção — 26/12/2026:** main = `c6fa2789c0cbe15141a4c9ae8590ec5f3d398440`; PR #2131 E4D e PR #2132 E4E MERGED; CI pós-merge #16917 em execução.
 > **Cobertura DD/FD em main:** 246 implementados + 3 prefixos parciais + 7 faltantes por espaço. DDCB/FDCB = 256/256 implementados por espaço.
-> **Nova PR #2133 F-028:** 12 encodings (INC/DEC e LD imediato IXH/IXL/IYH/IYL) em implementação na branch nova; CI pendente.
+> **Nova PR #2133 F-028:** 12 encodings (INC/DEC e LD imediato IXH/IXL/IYH/IYL) implementada e validada no HEAD `adf014c2f4be8b855bab366d3ffbbdc8b716d5da` (CI #16921 e R4 #678 PASS); merge pendente.
 > **Próxima sequência após index-half:** interrupções (HALT/INT/NMI, IFF1/IFF2, EI delay, IM0/1/2, acknowledge), integração CHRONOS/barramento e auditoria E7. E8/ZEXDOC/ZEXALL seguem BLOCKED até E7.
 
 > ---
