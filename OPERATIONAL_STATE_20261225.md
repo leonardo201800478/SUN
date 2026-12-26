@@ -232,7 +232,7 @@ Os 206 em DD/FD são 167 encodings de fallback BASE mais 39 operações IX/IY, i
 - Corrigido no mesmo branch em `269592b9df0840b28154bbd749cf8c3624913ec5`: o teste agora reconhece sequências repetidas/alternadas DD/FD para os 24 opcodes E4D. Novo workflow no HEAD corrigido pendente; E4D permanece VALIDATED pendente até todos os testes passarem.
 
 
-## Atualização de validação — PR #2131 (E4D), 2026-12-26 — correção de rustfmt
+## Atualização de validação — PR #2131 (E4D), 2026-12-26 — correção de rustfm
 
 - CI #51951907889 no HEAD `1670288b1a3c864fe4bce037dfc4a0e4cbef8d4a`: `FAIL`.
 - Jobs com falha: Windows workspace (`160625642550`) e SMS/Z80 targeted (`160625642551`), ambos no passo `cargo fmt --check`.
@@ -314,3 +314,11 @@ Os 206 em DD/FD são 167 encodings de fallback BASE mais 39 operações IX/IY, i
 - IM2: ponteiro de tabela usa I como byte alto e o valor do dispositivo como byte baixo. A convenção periférica descrita pela ZiLOG requer sete bits e LSB zero; a tabela guarda primeiro o byte baixo do endereço de serviço e depois o byte alto. PC é empilhado e o destino é obtido da tabela. A ZiLOG informa 19 períodos: 7 acknowledge/vector + 6 save PC + 6 table fetch.
 - Preservar o byte bruto de 8 bits amostrado no INTACK. A codificação de sete bits + LSB zero deve ser tratada como convenção mode/device-specific, não como máscara genérica do core. O contrato SMS1 autorizado continua IM1-only; nenhuma autorização IM2 foi criada.
 - **Estado:** pesquisa de fonte primária concluída; implementação 07D ainda PENDING. Nenhuma semântica foi marcada IMPLEMENTED por esta atualização documental.
+
+
+## Z80-07D IM1 service — candidate implementation (26/12/2026)
+
+- Functional PR #2138 HEAD `8c4a8440e24dee54865fb1d1a6d2d4255df29309`.
+- Core IM1 T3 now enters the resumable RST 38h stack sequencer: T5 internal, push PC high then low via separate memory transactions, WAIT and WR-deassert commit, SP wrapping, final PC `0038h`.
+- CPU snapshot version 44. Tests cover snapshots across the IM1 service phases and stack wrap; SMS machine test exercises the integrated bus path using system RAM.
+- Status: IMPLEMENTED candidate; R4 `51986072298` SUCCESS; SUN V2 CI `51986072360` still in progress at this checkpoint. IM2 and IM0 remain fail-closed/PENDING. No widening of SMS1 authorization beyond IM1.
