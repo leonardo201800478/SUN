@@ -957,6 +957,7 @@ fn in_a_immediate_runs_three_m_cycles_and_samples_at_io_t3() {
 
     assert_eq!(cycles, 11);
     assert_eq!(cpu.registers().a, 0x5A);
+    assert_eq!(cpu.architectural_state().wz, Some(0xA5BF));
     assert_eq!(cpu.registers().pc, 0x4002);
     assert_eq!(
         cpu.next_action().unwrap(),
@@ -1067,14 +1068,14 @@ fn out_immediate_a_preserves_port_and_data_until_device_commit() {
         false,
     ))
     .unwrap();
-    cpu.complete_memory_read_tstate(memory_io(operand.transaction_id, 0xBE))
+    cpu.complete_memory_read_tstate(memory_io(operand.transaction_id, 0xFF))
         .unwrap();
 
     let Z80Action::IoWrite(t1) = cpu.next_action().unwrap() else {
         panic!("expected I/O write T1");
     };
     let io_id = t1.transaction_id;
-    assert_eq!((t1.port_address, t1.data), (0x66BE, 0x66));
+    assert_eq!((t1.port_address, t1.data), (0x66FF, 0x66));
     let io_snapshot = cpu.snapshot();
     assert_eq!(Z80::restore(io_snapshot).unwrap().snapshot(), io_snapshot);
     cpu.complete_io_write_tstate(Z80TStateInput::default())
@@ -1093,6 +1094,7 @@ fn out_immediate_a_preserves_port_and_data_until_device_commit() {
         .unwrap();
 
     assert_eq!(cpu.registers().a, 0x66);
+    assert_eq!(cpu.architectural_state().wz, Some(0x6600));
     assert_eq!(cpu.registers().pc, 0x5002);
     assert_eq!(
         cpu.next_action().unwrap(),
@@ -1103,8 +1105,8 @@ fn out_immediate_a_preserves_port_and_data_until_device_commit() {
 #[test]
 fn ed_out_c_register_opcodes_use_bc_and_complete_in_twelve_tstates() {
     for (subopcode, expected_data) in [
-        (0x41, 0x7E), // B
-        (0x49, 0x7F), // C
+        (0x41, 0xFF), // B
+        (0x49, 0xFF), // C
         (0x51, 0x56), // D
         (0x59, 0x78), // E
         (0x61, 0x9A), // H
@@ -1114,7 +1116,7 @@ fn ed_out_c_register_opcodes_use_bc_and_complete_in_twelve_tstates() {
         let initial = Z80Registers {
             pc: 0x7FFE,
             a: 0xDE,
-            bc: 0x7E7F,
+            bc: 0xFFFF,
             de: 0x5678,
             hl: 0x9ABC,
             i: 0x12,
@@ -1252,6 +1254,7 @@ fn ed_out_c_register_opcodes_use_bc_and_complete_in_twelve_tstates() {
         assert_eq!(tstates, 12);
         assert_eq!(cpu.registers().pc, 0x8000);
         assert_eq!(cpu.registers().r, 0x80);
+        assert_eq!(cpu.architectural_state().wz, Some(0x0000));
         assert_eq!(
             cpu.next_action().unwrap(),
             Z80Action::InstructionBoundary { opcode: subopcode }
@@ -8244,6 +8247,16 @@ fn consecutive_ei_instructions_restart_the_one_instruction_inhibit() {
 }
 
 fn run_ed_in_c(opcode_byte: u8, input: u8, initial_flags: u8, extend_wait: bool) -> (Z80, u32) {
+    run_ed_in_c_with_port(opcode_byte, input, initial_flags, extend_wait, 0xA5BE)
+}
+
+fn run_ed_in_c_with_port(
+    opcode_byte: u8,
+    input: u8,
+    initial_flags: u8,
+    extend_wait: bool,
+    port_address: u16,
+) -> (Z80, u32) {
     let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
     architectural_state.f = initial_flags;
     if opcode_byte == 0x70 {
@@ -8255,7 +8268,7 @@ fn run_ed_in_c(opcode_byte: u8, input: u8, initial_flags: u8, extend_wait: bool)
         Z80Registers {
             pc: 0x4200,
             a: 0xA5,
-            bc: 0xA5BE,
+            bc: port_address,
             de: 0x1234,
             hl: 0x5678,
             ..Z80Registers::default()
@@ -8293,7 +8306,7 @@ fn run_ed_in_c(opcode_byte: u8, input: u8, initial_flags: u8, extend_wait: bool)
         panic!("ED {opcode_byte:02X}: expected I/O read T1");
     };
     let io_id = io_t1.transaction_id;
-    assert_eq!(io_t1.port_address, 0xA5BE);
+    assert_eq!(io_t1.port_address, port_address);
     cpu.complete_io_read_tstate(Z80TStateInput::default())
         .unwrap();
     cycles += 1;
@@ -8625,6 +8638,11 @@ fn ed_in_r_c_covers_all_seven_register_encodings_and_all_input_bytes() {
                     }
                 }
                 assert_eq!(cpu.registers(), expected_registers, "ED {opcode_byte:02X}");
+                assert_eq!(
+                    cpu.architectural_state().wz,
+                    Some(0xA5BF),
+                    "ED {opcode_byte:02X} WZ from original BC"
+                );
 
                 let mut expected_flags = carry | (input & 0xA8);
                 if input == 0 {
@@ -8651,11 +8669,20 @@ fn ed_in_r_c_covers_all_seven_register_encodings_and_all_input_bytes() {
 }
 
 #[test]
+fn ed_in_r_c_wraps_wz_at_ffff_and_uses_the_original_port() {
+    let (cpu, cycles) = run_ed_in_c_with_port(0x40, 0xC3, 0xA5, false, 0xFFFF);
+    assert_eq!(cycles, 12);
+    assert_eq!(cpu.registers().bc, 0xC3FF);
+    assert_eq!(cpu.architectural_state().wz, Some(0x0000));
+}
+
+#[test]
 fn ed_in_r_c_resumes_after_external_wait_and_validates_io_snapshots() {
     for opcode_byte in [0x40_u8, 0x48, 0x50, 0x58, 0x60, 0x68, 0x78] {
         let (cpu, cycles) = run_ed_in_c(opcode_byte, 0xA5, 0xD3, true);
         assert_eq!(cycles, 13, "ED {opcode_byte:02X}");
         assert_eq!(cpu.registers().pc, 0x4202);
+        assert_eq!(cpu.architectural_state().wz, Some(0xA5BF));
         assert_eq!(
             cpu.next_action().unwrap(),
             Z80Action::InstructionBoundary {
