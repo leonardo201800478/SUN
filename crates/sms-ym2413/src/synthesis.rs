@@ -1075,10 +1075,10 @@ mod tests {
 
     fn audible_initial_state() -> Ym2413SynthesisInitialState {
         let mut initial = initial_state();
-        for channel in 6..9 {
-            initial.channels[channel].envelope_level = [0, 0];
-            initial.channels[channel].envelope_stage = [EnvelopeStage::Sustain; 2];
-            initial.channels[channel].envelope_key_on = [true; 2];
+        for channel in initial.channels.iter_mut().skip(6) {
+            channel.envelope_level = [0, 0];
+            channel.envelope_stage = [EnvelopeStage::Sustain; 2];
+            channel.envelope_key_on = [true; 2];
         }
         initial
     }
