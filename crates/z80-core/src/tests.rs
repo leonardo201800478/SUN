@@ -951,6 +951,7 @@ fn in_a_immediate_runs_three_m_cycles_and_samples_at_io_t3() {
     };
     assert_eq!(io_t3.phase, IoCyclePhase::T3);
     assert!(io_t3.data_sample);
+    assert_eq!(cpu.architectural_state().wz, None, "WZ commits only at I/O SAMPLE");
     cpu.complete_io_read_tstate(io_read_sample(io_id, 0x5A))
         .unwrap();
     cycles += 1;
@@ -1078,6 +1079,7 @@ fn out_immediate_a_preserves_port_and_data_until_device_commit() {
     assert_eq!((t1.port_address, t1.data), (0x66FF, 0x66));
     let io_snapshot = cpu.snapshot();
     assert_eq!(Z80::restore(io_snapshot).unwrap().snapshot(), io_snapshot);
+    assert_eq!(cpu.architectural_state().wz, None, "WZ waits for device COMMIT");
     cpu.complete_io_write_tstate(Z80TStateInput::default())
         .unwrap();
     cpu.complete_io_write_tstate(io_write_wait(io_id, 0, false))
@@ -1189,6 +1191,7 @@ fn ed_out_c_register_opcodes_use_bc_and_complete_in_twelve_tstates() {
 
         let io_snapshot = cpu.snapshot();
         assert_eq!(Z80::restore(io_snapshot).unwrap().snapshot(), io_snapshot);
+        assert_eq!(cpu.architectural_state().wz, None, "WZ waits for I/O COMMIT");
         let mut invalid_io_snapshot = io_snapshot;
         if let Z80ExecutionSnapshot::IoWrite(mut state) = invalid_io_snapshot.execution {
             state.data ^= 0x80;
@@ -8341,6 +8344,11 @@ fn run_ed_in_c_with_port(
     };
     assert_eq!(io_t3.phase, IoCyclePhase::T3);
     assert!(io_t3.data_sample);
+    assert_eq!(
+        cpu.architectural_state().wz,
+        if opcode_byte == 0x70 { Some(0x1234) } else { None },
+        "WZ remains unchanged until the I/O sample"
+    );
     cpu.complete_io_read_tstate(io_read_sample(io_id, input))
         .unwrap();
     cycles += 1;
