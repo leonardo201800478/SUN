@@ -1168,7 +1168,7 @@ impl SmsMachine {
                     transaction_id: Some(pins.transaction_id),
                     wait_required: pins.wait_sample,
                     sample_value: None,
-                    transaction_complete: pins.phase == InterruptAcknowledgePhase::T3,
+                    transaction_complete: pins.phase == InterruptAcknowledgePhase::T4,
                     memory_write: None,
                     io_write: None,
                 }
@@ -8015,7 +8015,7 @@ mod tests {
         let r_after_instruction = machine.bridge.cpu().registers().r;
         machine.begin_instruction().unwrap();
 
-        for _ in 0..5 {
+        for _ in 0..6 {
             assert!(matches!(
                 fixture_step_supported(&mut machine),
                 MachineStepOutcome::TStateCompleted { .. }
