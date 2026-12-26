@@ -383,33 +383,116 @@ fn absolute_pair_transfer_valid(transfer: AbsolutePairTransfer) -> bool {
 
 
 fn indexed_memory_load_register(opcode: u8) -> Option<Z80Register8> {
-    match opcode { 0x46=>Some(Z80Register8::B),0x4E=>Some(Z80Register8::C),0x56=>Some(Z80Register8::D),0x5E=>Some(Z80Register8::E),0x66=>Some(Z80Register8::H),0x6E=>Some(Z80Register8::L),0x7E=>Some(Z80Register8::A),_=>None }
+    match opcode {
+        0x46 => Some(Z80Register8::B),
+        0x4E => Some(Z80Register8::C),
+        0x56 => Some(Z80Register8::D),
+        0x5E => Some(Z80Register8::E),
+        0x66 => Some(Z80Register8::H),
+        0x6E => Some(Z80Register8::L),
+        0x7E => Some(Z80Register8::A),
+        _ => None,
+    }
 }
+
 fn indexed_memory_store_register(opcode: u8) -> Option<Z80Register8> {
-    match opcode { 0x70=>Some(Z80Register8::B),0x71=>Some(Z80Register8::C),0x72=>Some(Z80Register8::D),0x73=>Some(Z80Register8::E),0x74=>Some(Z80Register8::H),0x75=>Some(Z80Register8::L),0x77=>Some(Z80Register8::A),_=>None }
+    match opcode {
+        0x70 => Some(Z80Register8::B),
+        0x71 => Some(Z80Register8::C),
+        0x72 => Some(Z80Register8::D),
+        0x73 => Some(Z80Register8::E),
+        0x74 => Some(Z80Register8::H),
+        0x75 => Some(Z80Register8::L),
+        0x77 => Some(Z80Register8::A),
+        _ => None,
+    }
 }
+
 fn is_indexed_memory_e4a_opcode(opcode: u8) -> bool {
-    opcode==0x36 || indexed_memory_load_register(opcode).is_some() || indexed_memory_store_register(opcode).is_some()
+    opcode == 0x36
+        || indexed_memory_load_register(opcode).is_some()
+        || indexed_memory_store_register(opcode).is_some()
 }
-fn indexed_memory_context_valid(context: IndexedMemoryContext, _registers: Z80Registers, architectural_state: Z80ArchitecturalState) -> bool {
-    let index_matches=match context.prefix { M1Prefix::IndexIx=>architectural_state.ix==context.index_base, M1Prefix::IndexIy=>architectural_state.iy==context.index_base, _=>false };
-    is_indexed_memory_e4a_opcode(context.opcode) && index_matches
-        && context.m1_transaction_id.checked_add(1)==Some(context.displacement_transaction_id)
+
+fn is_indexed_memory_alu_e4b_opcode(opcode: u8) -> bool {
+    alu8_indirect_hl_operation(opcode).is_some()
 }
-fn indexed_memory_context_from_internal(state: InternalTStateState) -> Option<IndexedMemoryContext> {
-    let displacement_transaction_id=if state.opcode==0x36 { state.transaction_id.checked_sub(1)? } else { state.transaction_id };
-    Some(IndexedMemoryContext { opcode:state.opcode,prefix:state.index_target?,pc_after_opcode:state.instruction_address,index_base:state.original_value,effective_address:state.result,previous_flags:state.previous_flags,refresh_after_m1:state.refresh_after_m1,m1_transaction_id:displacement_transaction_id.checked_sub(1)?,displacement_transaction_id })
+
+fn indexed_memory_context_valid(
+    context: IndexedMemoryContext,
+    _registers: Z80Registers,
+    architectural_state: Z80ArchitecturalState,
+) -> bool {
+    let index_matches = match context.prefix {
+        M1Prefix::IndexIx => architectural_state.ix == context.index_base,
+        M1Prefix::IndexIy => architectural_state.iy == context.index_base,
+        _ => false,
+    };
+    (is_indexed_memory_e4a_opcode(context.opcode)
+        || is_indexed_memory_alu_e4b_opcode(context.opcode))
+        && index_matches
+        && context.m1_transaction_id.checked_add(1) == Some(context.displacement_transaction_id)
 }
-fn indexed_memory_internal_state_valid(state: InternalTStateState, registers: Z80Registers, architectural_state: Z80ArchitecturalState, next_transaction_id: u64) -> bool {
-    let Some(context)=indexed_memory_context_from_internal(state) else { return false; };
-    let immediate=context.opcode==0x36;
-    let phase_valid=if immediate { matches!(state.phase,InternalTStatePhase::T15|InternalTStatePhase::T16) && state.source_value.is_some_and(|v|v<=u8::MAX as u16) }
-    else { matches!(state.phase,InternalTStatePhase::T12|InternalTStatePhase::T13|InternalTStatePhase::T14|InternalTStatePhase::T15|InternalTStatePhase::T16) && state.source_value.is_none() };
-    indexed_memory_context_valid(context,registers,architectural_state) && state.register_pair==Z80RegisterPair::HL && state.source_is_index
-        && state.original_value==context.index_base && state.result==context.effective_address && state.result_flags==state.previous_flags
-        && registers.pc==context.pc_after_opcode.wrapping_add(if immediate {2}else{1}) && registers.r==context.refresh_after_m1
-        && architectural_state.f==context.previous_flags && architectural_state.wz==Some(context.effective_address)
-        && state.transaction_id.checked_add(1)==Some(next_transaction_id) && phase_valid
+
+fn indexed_memory_context_from_internal(
+    state: InternalTStateState,
+) -> Option<IndexedMemoryContext> {
+    let displacement_transaction_id = if state.opcode == 0x36 {
+        state.transaction_id.checked_sub(1)?
+    } else {
+        state.transaction_id
+    };
+    Some(IndexedMemoryContext {
+        opcode: state.opcode,
+        prefix: state.index_target?,
+        pc_after_opcode: state.instruction_address,
+        index_base: state.original_value,
+        effective_address: state.result,
+        previous_flags: state.previous_flags,
+        refresh_after_m1: state.refresh_after_m1,
+        m1_transaction_id: displacement_transaction_id.checked_sub(1)?,
+        displacement_transaction_id,
+    })
+}
+
+fn indexed_memory_internal_state_valid(
+    state: InternalTStateState,
+    registers: Z80Registers,
+    architectural_state: Z80ArchitecturalState,
+    next_transaction_id: u64,
+) -> bool {
+    let Some(context) = indexed_memory_context_from_internal(state) else {
+        return false;
+    };
+    let immediate = context.opcode == 0x36;
+    let phase_valid = if immediate {
+        matches!(state.phase, InternalTStatePhase::T15 | InternalTStatePhase::T16)
+            && state.source_value.is_some_and(|value| value <= u8::MAX as u16)
+    } else {
+        matches!(
+            state.phase,
+            InternalTStatePhase::T12
+                | InternalTStatePhase::T13
+                | InternalTStatePhase::T14
+                | InternalTStatePhase::T15
+                | InternalTStatePhase::T16
+        ) && state.source_value.is_none()
+    };
+    indexed_memory_context_valid(context, registers, architectural_state)
+        && state.register_pair == Z80RegisterPair::HL
+        && state.source_is_index
+        && state.original_value == context.index_base
+        && state.result == context.effective_address
+        && state.result_flags == state.previous_flags
+        && registers.pc
+            == context
+                .pc_after_opcode
+                .wrapping_add(if immediate { 2 } else { 1 })
+        && registers.r == context.refresh_after_m1
+        && architectural_state.f == context.previous_flags
+        && architectural_state.wz == Some(context.effective_address)
+        && state.transaction_id.checked_add(1) == Some(next_transaction_id)
+        && phase_valid
 }
 
 fn stack_pair_prefix_matches(prefix: Option<M1Prefix>, pair: Z80StackRegisterPair) -> bool {
@@ -735,7 +818,11 @@ pub enum MemoryWritePurpose {
         refresh_after_m1: u8,
     },
     StoreRegisterIndirectHl(Z80Register8),
-    IndexedStore { context: IndexedMemoryContext, value: u8, immediate: bool },
+    IndexedStore {
+        context: IndexedMemoryContext,
+        value: u8,
+        immediate: bool,
+    },
     StoreImmediateIndirectHl,
     IncDecIndirectHl {
         is_increment: bool,
@@ -1636,6 +1723,8 @@ pub enum MemoryReadPurpose {
     IndexedDisplacement(IndexedMemoryContext),
     IndexedImmediate(IndexedMemoryContext),
     IndexedLoad(IndexedMemoryContext),
+    /// Indexed-memory ALU source; A and flags commit after the effective read sample.
+    IndexedAlu(IndexedMemoryContext),
     LoadRegisterPairImmediateLow(Z80RegisterPair),
     LoadRegisterPairImmediateHigh {
         register: Z80RegisterPair,
@@ -3462,10 +3551,28 @@ impl Z80 {
                             }
                         };
 
-                        if is_indexed_memory_e4a_opcode(opcode) {
-                            let context=IndexedMemoryContext { opcode,prefix:m1.prefix,pc_after_opcode:next_pc,index_base:index_value,effective_address:0,previous_flags:self.architectural_state.f,refresh_after_m1:m1.refresh_after_m1,m1_transaction_id:m1.transaction_id,displacement_transaction_id:m1.operand_transaction_id };
-                            self.registers.pc=next_pc; self.registers.r=m1.refresh_after_m1;
-                            self.execution=Execution::MemoryRead(MemoryReadState { transaction_id:m1.operand_transaction_id,address:next_pc,phase:MemoryReadPhase::T1,purpose:MemoryReadPurpose::IndexedDisplacement(context) });
+                        if is_indexed_memory_e4a_opcode(opcode)
+                            || is_indexed_memory_alu_e4b_opcode(opcode)
+                        {
+                            let context = IndexedMemoryContext {
+                                opcode,
+                                prefix: m1.prefix,
+                                pc_after_opcode: next_pc,
+                                index_base: index_value,
+                                effective_address: 0,
+                                previous_flags: self.architectural_state.f,
+                                refresh_after_m1: m1.refresh_after_m1,
+                                m1_transaction_id: m1.transaction_id,
+                                displacement_transaction_id: m1.operand_transaction_id,
+                            };
+                            self.registers.pc = next_pc;
+                            self.registers.r = m1.refresh_after_m1;
+                            self.execution = Execution::MemoryRead(MemoryReadState {
+                                transaction_id: m1.operand_transaction_id,
+                                address: next_pc,
+                                phase: MemoryReadPhase::T1,
+                                purpose: MemoryReadPurpose::IndexedDisplacement(context),
+                            });
                             return Ok(());
                         }
                         if opcode == 0x21 {
