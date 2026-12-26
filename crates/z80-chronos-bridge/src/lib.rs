@@ -1459,7 +1459,7 @@ fn action_transaction_id(action: Z80Action) -> Option<u64> {
         Z80Action::IoRead(pins) => Some(pins.transaction_id),
         Z80Action::IoWrite(pins) => Some(pins.transaction_id),
         Z80Action::InterruptAcknowledge(pins) => Some(pins.transaction_id),
-        Z80Action::InterruptAcknowledgeComplete { transaction_id, .. } => Some(transaction_id),
+        Z80Action::InterruptAcknowledgeComplete { .. } => None,
         Z80Action::InternalTState { .. }
         | Z80Action::NmiInternalTState { .. }
         | Z80Action::InstructionBoundary { .. } => None,
