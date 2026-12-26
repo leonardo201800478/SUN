@@ -8228,13 +8228,11 @@ impl Z80 {
                         IoWriteSource::ImmediateAccumulator => {
                             // OBSERVATION: OUT (n),A increments only the low port byte.
                             let low = write.port_address.wrapping_add(1) & 0x00FF;
-                            self.architectural_state.wz =
-                                Some((write.port_address & 0xFF00) | low);
+                            self.architectural_state.wz = Some((write.port_address & 0xFF00) | low);
                         }
                         IoWriteSource::Register(_) => {
                             // OBSERVATION: ED OUT (C),r uses the original BC port + 1.
-                            self.architectural_state.wz =
-                                Some(write.port_address.wrapping_add(1));
+                            self.architectural_state.wz = Some(write.port_address.wrapping_add(1));
                         }
                         _ => {}
                     }
