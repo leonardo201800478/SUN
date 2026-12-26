@@ -7407,7 +7407,7 @@ impl Z80 {
                             prefix: context.prefix,
                             opcode: context.opcode,
                         };
-                    } 
+                    }
                     MemoryWritePurpose::IndexedIncDec {
                         context,
                         is_increment,
