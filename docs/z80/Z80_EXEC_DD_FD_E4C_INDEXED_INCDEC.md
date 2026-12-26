@@ -40,7 +40,8 @@ Snapshot validation checks the indexed context, last-prefix selection, effective
 
 - `dd_fd_indexed_inc_dec_e4c_covers_all_4_encodings_waits_flags_and_replay`
   - DD and FD × INC and DEC.
-  - V1 reference flag vectors, carry preservation, A preservation.
+  - Arithmetic flag vectors use the V2 shared `increment()` / `decrement()` policy; carry preservation and A preservation.
+  - **OBSERVATION / policy divergence:** V1 tests derive X/Y from the result for indexed INC/DEC. V2 preserves the prior F bits 3/5 as undefined, per `alu8.rs`; tests deliberately start with X/Y clear and expect them to remain clear. This does not establish physical silicon behavior.
   - WAIT at all five external bus transactions.
   - Snapshot/restore after every T-state and continuous/partitioned final-state equivalence.
 - `dd_fd_indexed_inc_dec_e4c_handles_signed_wrap_and_repeated_prefixes`
@@ -54,7 +55,7 @@ Snapshot validation checks the indexed context, last-prefix selection, effective
 - V1 audit: `legacy/v1/docs/historical-root/audits/z80-indexed-incdec-e4c-2026-11-03.md`.
 - ZiLOG authority: UM008011-0816 §7, DD/FD indexed INC/DEC encoding and timing tables.
 - **FACT:** opcode assignments, index substitution, 23T nominal timing and the 6-M-cycle timing sequence are documented by ZiLOG.
-- **OBSERVATION:** V1 tests assert X/Y bits from the incremented/decremented result. V2 reuses the existing shared `increment()` / `decrement()` flag policy; this is a software compatibility behavior, not a new physical-silicon claim.
+- **OBSERVATION:** V1 tests assert X/Y bits from the incremented/decremented result. V2 deliberately preserves prior F bits 3/5 as undefined through the shared `increment()` / `decrement()` functions; this is a software-contract divergence, not a new physical-silicon claim. The E4C tests enforce the V2 policy and do not import the V1 X/Y expectation.
 - **UNKNOWN:** undocumented silicon/revision-specific effects not established by the manual or direct evidence remain UNKNOWN. No hardware microtiming is inferred from V1 implementation details.
 
 ## Matrix and inventory
