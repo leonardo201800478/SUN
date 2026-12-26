@@ -1,6 +1,6 @@
 # Z80-05 — DD/FD E4B indexed-memory ALU
 
-**Status:** IMPLEMENTED in candidate branch; VALIDATED=PENDING workflow; MERGED=PENDING.
+**Status:** IMPLEMENTED; VALIDATED=PASS on exact PR HEAD `1b27d80067479dfd63b8a85d287e0cdc29b16bf6` (workflow #51877739488); MERGED=PENDING.
 **Base:** `main` at `359fae3a3bc2b27450939dba970ef3dc47b40d66` (E4A merged).
 **Candidate branch:** `feat/z80-indexed-alu-e4b-20261226`.
 **Snapshot schema:** v38 (E4A v37 + resumable indexed-ALU effective-read continuation).
@@ -54,7 +54,14 @@ Snapshot schema advances from v37 to v38 because the resumable memory-read purpo
 
 - `dd_fd_indexed_alu_e4b_covers_all_16_encodings_waits_wrap_and_replay`: all 8 opcodes under DD and FD; ADD/ADC/SUB/SBC/AND/XOR/OR/CP; signed displacement wrap at 0000→FFFF and FFFF→0000; WAIT extension; snapshot/restore at each T-state; equal final snapshots for continuous and partitioned execution.
 - `dd_fd_indexed_alu_e4b_repeated_and_alternating_prefixes_select_last_index`: DD/DD, FD/FD, DD/FD and FD/DD; verifies last-prefix-wins selection and 23T for two prefixes.
-- The opcode matrix marks the 16 E4B rows IMPLEMENTED with workload status PENDING until the exact PR workflow validates them. Do not promote PENDING to PASS before evidence.
+- The opcode matrix marks all 16 E4B rows IMPLEMENTED with workload status PASS, based on the exact PR HEAD `1b27d80067479dfd63b8a85d287e0cdc29b16bf6`.
+
+## Validation evidence — exact PR HEAD
+
+- HEAD: `1b27d80067479dfd63b8a85d287e0cdc29b16bf6`.
+- Workflow #51877739488: Windows Rust workspace regression PASS (fmt, Clippy, workspace tests); Windows SMS component regression PASS (Z80 package fmt, Clippy, 173 library tests, 3 opcode-matrix inventory tests, 8 additional tests); Linux CHRONOS A08-5 PASS; R3 exact-SHA source package PASS; documentation patch hygiene PASS.
+- R4 bus adversarial probes: workflow #51877739511 PASS on the same HEAD.
+- Windows release build was running but is deliberately not a prerequisite for this intermediate Z80 batch; it is not counted as PASS.
 
 ## Traceability and scope
 
