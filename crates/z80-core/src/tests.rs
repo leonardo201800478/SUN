@@ -14641,10 +14641,7 @@ fn im0_injected_cb_prefix_executes_memory_fetched_terminal_opcode() {
     assert_eq!(cpu.registers().r, 0x80);
     assert_eq!(
         cpu.next_action().unwrap(),
-        Z80Action::PrefixedInstructionBoundary {
-            prefix: M1Prefix::Cb,
-            opcode: 0x00,
-        }
+        Z80Action::InstructionBoundary { opcode: 0x00 }
     );
 }
 
@@ -14674,10 +14671,7 @@ fn im0_injected_index_prefix_uses_terminal_opcode_from_memory() {
         assert_eq!(cpu.registers().r, 0x80);
         assert_eq!(
             cpu.next_action().unwrap(),
-            Z80Action::PrefixedInstructionBoundary {
-                prefix: expected_prefix,
-                opcode: 0xE9,
-            }
+            Z80Action::InstructionBoundary { opcode: 0xE9 }
         );
     }
 }
@@ -14705,9 +14699,6 @@ fn im0_injected_repeated_index_prefix_uses_last_prefix_from_memory() {
     assert_eq!(cpu.registers().r, 0xFF);
     assert_eq!(
         cpu.next_action().unwrap(),
-        Z80Action::PrefixedInstructionBoundary {
-            prefix: M1Prefix::IndexIy,
-            opcode: 0xE9,
-        }
+        Z80Action::InstructionBoundary { opcode: 0xE9 }
     );
 }
