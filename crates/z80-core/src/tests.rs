@@ -14243,3 +14243,23 @@ fn intack_mode1_exposes_t2_wait_sample_without_requesting_a_vector() {
             if pins.phase == InterruptAcknowledgePhase::T2
     ));
 }
+
+#[test]
+fn im1_int_acceptance_preflights_both_stack_transaction_ids_atomically() {
+    let mut cpu = Z80::new_with_architectural_state(
+        Z80Registers::default(),
+        Z80ArchitecturalState {
+            interrupt_mode: Z80InterruptMode::Mode1,
+            int_accept_pending: true,
+            ..Z80ArchitecturalState::synthetic_zeroed()
+        },
+    );
+    cpu.next_transaction_id = u64::MAX - 1;
+    let before = cpu.snapshot();
+
+    assert_eq!(
+        cpu.begin_instruction(),
+        Err(Z80Error::RequestIdExhausted)
+    );
+    assert_eq!(cpu.snapshot(), before);
+}
