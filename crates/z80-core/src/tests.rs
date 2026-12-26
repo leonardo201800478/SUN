@@ -4364,11 +4364,6 @@ fn register_alu_snapshot_at_m1_t4_restores_identical_result() {
         },
     );
     let id = uninterrupted.begin_instruction().unwrap();
-    let expected_state = Z80ArchitecturalState {
-        q: Some(0),
-        q_previous: architectural_state.q,
-        ..architectural_state
-    };
     uninterrupted
         .complete_m1_tstate(Z80TStateInput::default())
         .unwrap();
@@ -4508,6 +4503,11 @@ fn architectural_extension_survives_mid_wait_restore_with_identical_continuation
     );
 
     let id = uninterrupted.begin_instruction().unwrap();
+    let expected_state = Z80ArchitecturalState {
+        q: Some(0),
+        q_previous: architectural_state.q,
+        ..architectural_state
+    };
     uninterrupted
         .complete_m1_tstate(Z80TStateInput::default())
         .unwrap();
@@ -4546,7 +4546,7 @@ fn architectural_extension_survives_mid_wait_restore_with_identical_continuation
 
     assert_eq!(resumed.snapshot(), uninterrupted.snapshot());
     assert_eq!(resumed.registers(), uninterrupted.registers());
-    assert_eq!(resumed.architectural_state(), architectural_state);
+    assert_eq!(resumed.architectural_state(), expected_state);
 }
 
 #[test]
