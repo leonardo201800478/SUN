@@ -322,3 +322,8 @@ A bridge increment now exposes the Z80 I/O M-cycle for `IN A,(n)` and `OUT (n),A
 - No SMS port decoder, VDP/PSG integration, IRQ acknowledge, or partial data-bus resolution is introduced.
 
 See [Z80_IO_001.md](Z80_IO_001.md) for evidence classification, test matrix, and limitations. R1/R2/R5 remain unchanged.
+
+
+## Addendum — DD/FD E4B indexed ALU (26/12/2026)
+
+E4B mantém integralmente o ownership definido neste contrato: CHRONOS concede cada T-state; o Z80 conserva somente o microestado local e declara a próxima obrigação. A execução usa duas transações de leitura de memória separadas (displacement e endereço efetivo), cinco T-states internos e WAIT suspensível. A ALU é aplicada apenas após o sample da leitura efetiva. Nenhum contador temporal, clock, scheduler ou avanço de ciclos é transferido para a CPU ou GUI. A continuação pendente e o acumulador capturado pertencem ao snapshot CPU-local v38; o estado transacional/WAIT do barramento permanece no adapter/ledger conforme seu contrato.
