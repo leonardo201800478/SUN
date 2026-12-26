@@ -587,3 +587,13 @@ Functional PR #2138 HEAD `7fcc1ec58ab14b12e882e534395365711e7705ef` passed:
 The new SMS1 integration test raises the INT line with CPU IM0 selected, reaches INTACK T1, and verifies that the SMS1 compatibility profile returns `InterruptAcknowledgeAuthorizationMissing` before CHRONOS grants time. It asserts both the CPU snapshot and virtual machine time are unchanged, and the blocked action remains IM0 INTACK T1. This is negative evidence of fail-closed enforcement; it does not authorize IM0 on SMS1.
 
 **Status:** IMPLEMENTED + VALIDATED for the tested subset / 07E closure PENDING / MERGED NO. Remaining: complete snapshot/restore and WAIT edge matrix for all suspended IM0 continuations; broaden mixed/repeated prefix combinations; final review of IM0 generic authorization semantics outside SMS1; and reconcile the full opcode matrix before E7 closure.
+
+### 07E mixed-prefix continuation batch — pending exact-HEAD validation (26/12/2026)
+
+New functional candidate: `0c7b3ffc6776a35539913f2221954534fa2a9482` on PR #2138.
+
+Expanded mixed-prefix tests:
+- Both repeated index-prefix orders are now exercised: injected `DD` then memory `FD` selects IY; injected `FD` then memory `DD` selects IX.
+- Injected `DD` followed by memory-fetched `ED 44` verifies ED overrides the pending index prefix and executes NEG, rather than decoding the terminal opcode as an indexed instruction.
+
+The previous exact HEAD `7fcc1ec58ab14b12e882e534395365711e7705ef` passed the SMS1 IM0 fail-closed integration test and all applicable validation. The new mixed-prefix cases remain IMPLEMENTED candidate / VALIDATED PENDING until CI for `0c7b3...` completes.
