@@ -14491,10 +14491,13 @@ fn complete_im0_acknowledge_with_wait(
     *cpu = Z80::restore(cpu.snapshot()).unwrap();
     cpu.complete_interrupt_acknowledge_tstate(Z80TStateInput::default(), None)
         .unwrap();
+    // The T4 tail publishes the IM0 handoff state. Exercise the snapshot
+    // validator at this boundary before the injected byte enters the decoder.
+    *cpu = Z80::restore(cpu.snapshot()).unwrap();
     transaction_id
 }
 
-fn im0_pending_cpu(registers: Z80Registers) -> Z80 {
+fn im0_pending_cpu(registers: Z80Registers) {
     let mut cpu = Z80::new_with_identity(registers, 1, 1);
     cpu.architectural_state = Z80ArchitecturalState {
         interrupt_mode: Z80InterruptMode::Mode0,
@@ -14927,5 +14930,73 @@ fn im0_injected_nop_survives_two_intack_wait_states_and_snapshot_restore() {
     assert_eq!(
         cpu.next_action().unwrap(),
         Z80Action::InstructionBoundary { opcode: 0x00 }
+    );
+}
+
+
+#[test]
+fn im0_injected_fd_prefix_continues_through_memory_fetched_indexed_cb() {
+    let initial = Z80Registers {
+        pc: 0x5600,
+        r: 0xFA,
+        sp: 0xD000,
+        ..Z80Registers::default()
+    };
+    let mut arch = Z80ArchitecturalState::synthetic_zeroed();
+    arch.iy = 0x3000;
+    let mut cpu = Z80::new_with_identity(initial, 1, 1);
+    cpu.architectural_state = arch;
+    cpu.architectural_state.interrupt_mode = Z80InterruptMode::Mode0;
+    cpu.architectural_state.int_accept_pending = true;
+
+    // V1 prefix resolution uses the last DD/FD prefix. The injected FD is
+    // followed by CB, displacement and subopcode fetched from the original PC.
+    let intack_id = complete_im0_acknowledge(&mut cpu, 0xFD);
+    complete_im0_memory_m1(&mut cpu, intack_id + 1, 0xCB);
+    complete_im0_memory_read_cycle(
+        &mut cpu,
+        intack_id + 2,
+        initial.pc.wrapping_add(1),
+        0x01,
+        0,
+    );
+    complete_im0_memory_read_cycle(
+        &mut cpu,
+        intack_id + 3,
+        initial.pc.wrapping_add(2),
+        0x06,
+        0,
+    );
+
+    for phase in [InternalTStatePhase::T12, InternalTStatePhase::T13] {
+        assert_eq!(
+            cpu.next_action().unwrap(),
+            Z80Action::InternalTState { opcode: 0x06, phase }
+        );
+        cpu.complete_internal_tstate(Z80TStateInput::default())
+            .unwrap();
+        cpu = Z80::restore(cpu.snapshot()).unwrap();
+    }
+
+    complete_im0_memory_read_cycle(&mut cpu, intack_id + 4, 0x3001, 0x81, 0);
+    let Z80Action::MemoryRead(effective_read_t4) = cpu.next_action().unwrap() else {
+        panic!("expected indexed-CB effective-read T4");
+    };
+    assert_eq!(effective_read_t4.transaction_id, intack_id + 4);
+    assert_eq!(effective_read_t4.address, 0x3001);
+    assert_eq!(effective_read_t4.phase, MemoryReadPhase::T4);
+    cpu.complete_memory_read_tstate(Z80TStateInput::default())
+        .unwrap();
+    cpu = Z80::restore(cpu.snapshot()).unwrap();
+
+    complete_stack_write(&mut cpu, intack_id + 5, 0x3001, 0x03);
+
+    assert_eq!(cpu.registers().pc, initial.pc.wrapping_add(3));
+    assert_eq!(cpu.registers().r, 0xFC);
+    assert_eq!(cpu.architectural_state().iy, 0x3000);
+    assert_eq!(cpu.architectural_state().wz, Some(0x3001));
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InstructionBoundary { opcode: 0x06 }
     );
 }
