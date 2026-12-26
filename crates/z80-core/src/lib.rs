@@ -11,7 +11,7 @@ mod index_prefix;
 
 pub use architectural_state::{
     Z80_SNAPSHOT_VERSION, Z80AlternateRegisters, Z80ArchitecturalState, Z80InterruptLines,
-    Z80InterruptMode,
+    Z80InterruptMode, Z80ResetPolicy,
 };
 
 use alu8::{Alu8Operation, apply_accumulator, decimal_adjust, decrement, increment};
@@ -784,6 +784,12 @@ pub enum InternalTStatePhase {
     T20,
     /// Fifth repeat-only internal T-state after a repeating block transfer.
     T21,
+    /// First full T-state while the active-low RESET input is asserted.
+    ResetT1,
+    /// Second full T-state while the active-low RESET input is asserted.
+    ResetT2,
+    /// Third full T-state while the active-low RESET input is asserted.
+    ResetT3,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1270,6 +1276,8 @@ pub enum Z80Error {
         opcode: u8,
         address: u16,
     },
+    InvalidResetGeneration,
+    ResetInProgress,
     InvalidSnapshot,
 }
 
@@ -2524,6 +2532,7 @@ pub struct ExSpHlSnapshot {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Z80ExecutionSnapshot {
     Ready,
+    ResetHold { remaining_tstates: u8 },
     M1(M1Snapshot),
     InterruptAcknowledge(InterruptAcknowledgeSnapshot),
     InterruptAcknowledgeComplete {
@@ -3299,6 +3308,7 @@ impl From<ExSpHlState> for ExSpHlSnapshot {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Execution {
     Ready,
+    ResetHold { remaining_tstates: u8 },
     M1(M1State),
     InterruptAcknowledge(InterruptAcknowledgeState),
     InterruptAcknowledgeComplete {
@@ -3444,6 +3454,43 @@ impl Z80 {
         self.architectural_state.q = Some(flags);
     }
 
+    /// Assert the CPU RESET input at the current CHRONOS boundary.
+    ///
+    /// The documented reset fields are applied immediately, then the CPU emits
+    /// three CPU-local reset T-states with no bus transaction. The caller must
+    /// fence/cancel the adapter generation before invoking this directly; the
+    /// integrated path is Z80ChronosBridge::reset_cpu.
+    pub fn begin_reset(
+        &mut self,
+        new_generation: u64,
+        policy: Z80ResetPolicy,
+    ) -> Result<(), Z80Error> {
+        if new_generation <= self.generation {
+            return Err(Z80Error::InvalidResetGeneration);
+        }
+
+        self.registers.pc = 0;
+        self.registers.i = 0;
+        self.registers.r = 0;
+
+        self.architectural_state.iff1 = false;
+        self.architectural_state.iff2 = false;
+        self.architectural_state.interrupt_mode = Z80InterruptMode::Mode0;
+        self.architectural_state.halted = false;
+        self.architectural_state.ei_delay = false;
+        self.architectural_state.int_accept_pending = false;
+        self.architectural_state.interrupt_lines.nmi_edge_pending = false;
+        self.architectural_state.wz = policy.wz;
+        self.architectural_state.q = policy.q;
+        self.architectural_state.q_previous = policy.q_previous;
+
+        self.generation = new_generation;
+        self.execution = Execution::ResetHold {
+            remaining_tstates: 3,
+        };
+        Ok(())
+    }
+
     /// Begin the next opcode fetch or HALT refresh M1. The previous boundary must be acknowledged.
     /// Returns InterruptServicePending when a maskable INT has already been accepted
     /// but the dedicated acknowledge sequencer has not yet been integrated.
@@ -3455,6 +3502,7 @@ impl Z80 {
     pub fn begin_instruction(&mut self) -> Result<u64, Z80Error> {
         match self.execution {
             Execution::Ready => {}
+            Execution::ResetHold { .. } => return Err(Z80Error::ResetInProgress),
             Execution::InterruptAcknowledgeComplete { .. } => {
                 return Err(Z80Error::InterruptServicePending);
             }
