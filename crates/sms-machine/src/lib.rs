@@ -55,7 +55,9 @@ use sun_sms_memory::{
 use sun_sms_psg::{INPUT_CLOCK_DIVIDER, PsgDigitalOutput, SmsPsg};
 use sun_sms_vdp::{SmsVdp, VdpRenderError, VdpRgbStaticFrame};
 use sun_z80_bus_adapter::Z80BusAdapter;
-use sun_z80_chronos_bridge::{BridgeError, GrantDecision, Z80ChronosBridge};
+use sun_z80_chronos_bridge::{
+    BridgeError, GrantDecision, Z80BridgeResetReceipt, Z80ChronosBridge,
+};
 use sun_z80_core::{
     InterruptAcknowledgePhase, M1Phase, MemoryWritePhase, Z80, Z80Action, Z80ArchitecturalState,
     Z80InterruptMode, Z80Registers, Z80TStateInput,
@@ -110,6 +112,8 @@ pub enum ContextError {
     IncompatibleContext,
     ObsoleteGeneration,
     GenerationExhausted,
+    ResetAuthorityOwnerMismatch,
+    ResetAuthorityGenerationMismatch,
 }
 
 impl fmt::Display for ContextError {
@@ -218,6 +222,23 @@ impl SmsMachineContextAuthority {
             SmsMachineContext::new(profile, device_model, hardware, self.z80_owner, generation)?;
         self.next_generation = generation.checked_add(1);
         Ok(context)
+    }
+
+    fn next_generation_for_reset(
+        &self,
+        context: &SmsMachineContext,
+    ) -> Result<u64, ContextError> {
+        if self.z80_owner != context.z80_owner {
+            return Err(ContextError::ResetAuthorityOwnerMismatch);
+        }
+        let expected = context
+            .generation
+            .checked_add(1)
+            .ok_or(ContextError::GenerationExhausted)?;
+        if self.next_generation != Some(expected) {
+            return Err(ContextError::ResetAuthorityGenerationMismatch);
+        }
+        Ok(expected)
     }
 }
 
@@ -604,6 +625,46 @@ impl SmsMachine {
             .map_err(SmsMachineError::Bridge)?;
         self.active_instruction_id = Some(instruction_id);
         Ok(instruction_id)
+    }
+
+    /// Assert the CPU RESET input for the admitted SMS1 software profile.
+    ///
+    /// The caller supplies the same generation authority that created this
+    /// machine context. CPU/adapter generations advance together; CHRONOS time,
+    /// memory, VDP, PSG, controller inputs and raster progress are preserved.
+    /// Pending device authorizations are discarded only after the bridge has
+    /// safely fenced any cancellable bus transaction.
+    pub fn reset_cpu(
+        &mut self,
+        authority: &mut SmsMachineContextAuthority,
+    ) -> Result<Z80BridgeResetReceipt, SmsMachineError> {
+        let expected_profile = SMS1_NTSC_JAPAN
+            .profile_identity()
+            .ok_or(SmsMachineError::ResetProfileUnsupported)?;
+        if self.context.profile != expected_profile {
+            return Err(SmsMachineError::ResetProfileUnsupported);
+        }
+
+        let new_generation = authority.next_generation_for_reset(&self.context)?;
+        let receipt = self
+            .bridge
+            .reset_cpu(SMS1_NTSC_JAPAN.z80_reset_policy())?;
+
+        self.context.generation = new_generation;
+        authority.next_generation = new_generation.checked_add(1);
+        self.active_instruction_id = None;
+        self.pending_wait_sample = None;
+        self.wait_sample_cursor = None;
+        self.pending_io_write_authorization = None;
+        self.pending_io_read_authorization = None;
+        self.pending_mapper_write_authorization = None;
+        self.last_mapper_write_receipt = None;
+        #[cfg(test)]
+        {
+            self.io_commit_authorization = None;
+        }
+
+        Ok(receipt)
     }
 
     pub fn acknowledge_instruction_boundary(&mut self) -> Result<u8, SmsMachineError> {
@@ -2286,6 +2347,14 @@ pub enum SmsMachineError {
     UnexpectedWaitInput,
     MissingWaitTransactionId,
     WaitSampleCounterOverflow,
+    Context(ContextError),
+    ResetProfileUnsupported,
+}
+
+impl From<ContextError> for SmsMachineError {
+    fn from(value: ContextError) -> Self {
+        Self::Context(value)
+    }
 }
 
 impl From<BridgeError> for SmsMachineError {
