@@ -1214,8 +1214,6 @@ pub struct Z80TStateInput {
     pub io_sample: Option<BusSample>,
     /// Required at the device-specific commit boundary for an I/O-write M-cycle.
     pub io_commit: Option<CommitReceipt>,
-    /// Required at INTACK T3 only when IM0/IM2 consumes an external vector byte.
-    pub interrupt_vector_sample: Option<BusSample>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -3590,13 +3588,14 @@ impl Z80 {
     pub fn complete_interrupt_acknowledge_tstate(
         &mut self,
         input: Z80TStateInput,
+        vector_sample: Option<BusSample>,
     ) -> Result<(), Z80Error> {
         let Execution::InterruptAcknowledge(mut state) = self.execution else {
             return Err(Z80Error::NoInstructionActive);
         };
         match state.phase {
             InterruptAcknowledgePhase::T1 => {
-                if input != Z80TStateInput::default() {
+                if input != Z80TStateInput::default() || vector_sample.is_some() {
                     return Err(Z80Error::UnexpectedInput);
                 }
                 state.phase = InterruptAcknowledgePhase::T2;
@@ -3610,7 +3609,7 @@ impl Z80 {
                     || input.memory_commit.is_some()
                     || input.io_sample.is_some()
                     || input.io_commit.is_some()
-                    || input.interrupt_vector_sample.is_some()
+                    || vector_sample.is_some()
                 {
                     return Err(Z80Error::UnexpectedInput);
                 }
@@ -3679,15 +3678,13 @@ impl Z80 {
                 }
                 let vector = match state.interrupt_mode {
                     Z80InterruptMode::Mode1 => {
-                        if input.interrupt_vector_sample.is_some() {
+                        if vector_sample.is_some() {
                             return Err(Z80Error::UnexpectedInput);
                         }
                         None
                     }
                     Z80InterruptMode::Mode0 | Z80InterruptMode::Mode2 => {
-                        let sample = input
-                            .interrupt_vector_sample
-                            .ok_or(Z80Error::MissingInterruptVectorSample)?;
+                        let sample = vector_sample.ok_or(Z80Error::MissingInterruptVectorSample)?;
                         let expected_key = self.transaction_key(state.transaction_id);
                         if sample.key() != expected_key
                             || sample.marker_id() != 0
