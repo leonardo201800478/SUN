@@ -1193,6 +1193,8 @@ pub enum Z80Error {
     NoInstructionActive,
     InstructionBoundaryPending,
     NoInstructionBoundary,
+    /// INT was accepted, but the Interrupt Acknowledge sequencer is not part of this stage.
+    InterruptServicePending,
     RequestIdExhausted,
     UnexpectedInput,
     MissingWaitObservation,
@@ -3318,6 +3320,14 @@ impl Z80 {
                 return Err(Z80Error::InstructionBoundaryPending);
             }
             Execution::Fault { .. } => return Err(Z80Error::NoInstructionActive),
+        }
+
+        // Never execute a normal opcode after INT has been accepted. The
+        // dedicated Interrupt Acknowledge sequencer is introduced in Z80-07C;
+        // until then this explicit error keeps the partially implemented path
+        // fail-closed without losing the accepted decision.
+        if self.architectural_state.int_accept_pending {
+            return Err(Z80Error::InterruptServicePending);
         }
 
         let transaction_id = self.next_transaction_id;
@@ -9445,25 +9455,45 @@ impl Z80 {
         Ok(())
     }
 
-    /// Consume the boundary after CHRONOS performs the required observation.
+    /// Consume an instruction boundary after CHRONOS has committed all causal
+    /// inputs visible at the documented end-of-instruction sampling point.
+    ///
+    /// EI inhibits INT through the following complete instruction. Once that
+    /// instruction's boundary is consumed, the inhibition expires before INT
+    /// acceptance is evaluated. NMI has priority and remains a separately
+    /// latched edge; the externally owned INT level is never converted to a pulse.
     pub fn acknowledge_instruction_boundary(&mut self) -> Result<u8, Z80Error> {
-        match self.execution {
+        let opcode = match self.execution {
             Execution::InstructionBoundary { opcode }
-            | Execution::PrefixedInstructionBoundary { opcode, .. } => {
-                // EI itself leaves the one-instruction inhibit pending. The
-                // next completed instruction (base or prefixed) consumes it.
-                let is_ei = matches!(
-                    self.execution,
-                    Execution::InstructionBoundary { opcode: 0xFB }
-                );
-                if self.architectural_state.ei_delay && !is_ei {
-                    self.architectural_state.ei_delay = false;
-                }
-                self.execution = Execution::Ready;
-                Ok(opcode)
-            }
-            _ => Err(Z80Error::NoInstructionBoundary),
+            | Execution::PrefixedInstructionBoundary { opcode, .. }
+            | Execution::IndexedCbInstructionBoundary { opcode, .. } => opcode,
+            _ => return Err(Z80Error::NoInstructionBoundary),
+        };
+
+        let is_ei = matches!(
+            self.execution,
+            Execution::InstructionBoundary { opcode: 0xFB }
+        );
+        if self.architectural_state.ei_delay && !is_ei {
+            self.architectural_state.ei_delay = false;
         }
+
+        // NMI is accepted by its existing edge-latched path and has priority
+        // over a simultaneously asserted maskable INT.
+        let interrupts_allow_int = !self.architectural_state.interrupt_lines.nmi_edge_pending;
+        if interrupts_allow_int
+            && self.architectural_state.interrupt_lines.int_level
+            && self.architectural_state.iff1
+            && !self.architectural_state.ei_delay
+        {
+            self.architectural_state.int_accept_pending = true;
+            self.architectural_state.iff1 = false;
+            self.architectural_state.iff2 = false;
+            self.architectural_state.halted = false;
+        }
+
+        self.execution = Execution::Ready;
+        Ok(opcode)
     }
 
     pub fn snapshot(&self) -> Z80Snapshot {
@@ -9542,6 +9572,15 @@ impl Z80 {
 
     pub fn restore(snapshot: Z80Snapshot) -> Result<Self, Z80Error> {
         if snapshot.version != Z80_SNAPSHOT_VERSION {
+            return Err(Z80Error::InvalidSnapshot);
+        }
+
+        let accepted_int_state_valid = !snapshot.architectural_state.int_accept_pending
+            || (!snapshot.architectural_state.iff1
+                && !snapshot.architectural_state.iff2
+                && !snapshot.architectural_state.halted
+                && matches!(snapshot.execution, Z80ExecutionSnapshot::Ready));
+        if !accepted_int_state_valid {
             return Err(Z80Error::InvalidSnapshot);
         }
 
