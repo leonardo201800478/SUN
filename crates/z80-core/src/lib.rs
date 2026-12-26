@@ -12015,9 +12015,7 @@ fn indexed_half_register_transfer_fields(opcode: u8) -> Option<(u8, u8)> {
     }
     let destination = (opcode >> 3) & 0x07;
     let source = opcode & 0x07;
-    if destination == 6
-        || source == 6
-        || !(matches!(destination, 4 | 5) || matches!(source, 4 | 5))
+    if destination == 6 || source == 6 || !(matches!(destination, 4 | 5) || matches!(source, 4 | 5))
     {
         return None;
     }
