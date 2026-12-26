@@ -376,7 +376,7 @@ Atualizar este quadro a cada commit/etapa na PR-mestre funcional #2138. Nunca ma
 | 07C INTACK + T4 refresh tail | VALIDATED — NOT MERGED | code SHA `dd145c99dc7e5ae1bd92b80b17abd5616c92ef0a`; SUN V2 CI `51988971386` SUCCESS; R4 `51988971527` SUCCESS. Docs-only HEAD `5e4cc10745912a649128340e9f58da996f4011ce`; SUN V2 CI `51989505257` IN PROGRESS (SMS components/workspace regressions running; docs hygiene, Linux A08-5, R3 SUCCESS); R4 `51989505290` SUCCESS. Predecessor cinco-T `fc892bc...` superseded. | T1/T2/TW1/TW2/T3 vector SAMPLE/T4 refresh; ledger terminal em T4; R atualizado em T4; WAIT T2/TW1/TW2; SMS1 IM1 capability preservada |
 | 07D IM1 | VALIDATED — NOT MERGED | #2138 SHA `dd145c99dc7e5ae1bd92b80b17abd5616c92ef0a`; SUN V2 CI `51988971386` SUCCESS; R4 `51988971527` SUCCESS | 6T INTACK + T5 interno + push PC high/low; 13T candidate, WAIT, ledger commit, SP wrap, snapshots; vetor fixo `0038h` |
 | 07D IM2 | VALIDATED — NOT MERGED | #2138 SHA `1ff93ea6a34089dff21f49bf307d13d2a3392217`; SUN V2 CI `51991704119` SUCCESS; R4 `51991704132` SUCCESS | 19T; raw vector; stack high/low; table low/high; wrap FFFF→0000; WAIT; snapshots; WZ preservado, sem atribuição inventada |
-| 07E IM0 | VALIDATED — tested subset; closure pending | #2138 HEAD `7fcc1ec58ab14b12e882e534395365711e7705ef`; Z80 205 tests + SMS machine 125 tests PASS; workspace regression PASS; R4 PASS | Injected NOP, LD A,n, RST, waited JP nn, CB/ED/DD/FD, repeated DD→FD; SMS1 IM0 fail-closed before CHRONOS grant |
+| 07E IM0 | VALIDATED — tested subset; closure pending | #2138 HEAD `0c7b3ffc6776a35539913f2221954534fa2a9482`; Z80 206 tests + SMS machine 125 tests PASS; workspace regression PASS; Rust quality PASS; R4 PASS | Injected NOP, LD A,n, RST, waited JP nn, CB/ED/DD/FD, DD↔FD replacement, DD→ED override; SMS1 IM0 fail-closed before CHRONOS grant |
 | 08A snapshot composto | NOT STARTED | — | Restore atômico e replay determinístico |
 | 08B sete espaços | AUDIT REQUIRED | — | Matriz reconciliada e cobertura validada |
 | 09 E7 WZ/Q/flags | OPEN | — | Gate E7 formalmente fechado |
@@ -597,3 +597,18 @@ Expanded mixed-prefix tests:
 - Injected `DD` followed by memory-fetched `ED 44` verifies ED overrides the pending index prefix and executes NEG, rather than decoding the terminal opcode as an indexed instruction.
 
 The previous exact HEAD `7fcc1ec58ab14b12e882e534395365711e7705ef` passed the SMS1 IM0 fail-closed integration test and all applicable validation. The new mixed-prefix cases remain IMPLEMENTED candidate / VALIDATED PENDING until CI for `0c7b3...` completes.
+
+### 07E mixed-prefix validation — exact-HEAD PASS (26/12/2026)
+
+Functional PR #2138 HEAD `0c7b3ffc6776a35539913f2221954534fa2a9482` passed:
+- R4 bus adversarial probes: PASS (`52003969876`).
+- Windows targeted SMS component regression: PASS. Z80 core: 206 unit tests; opcode matrix: 4; workload fixture: 8; SMS machine: 125 tests. All nine IM0-specific tests passed.
+- Windows Rust workspace regression: PASS.
+- Linux A08-5 canonical byte/digest regression: PASS.
+- Documentation patch hygiene and R3 exact-SHA source package: PASS.
+- Rust quality and unit regression: PASS.
+- Release build, fmt and Clippy selective substeps: SKIPPED; not counted as PASS.
+
+The ninth IM0-specific test verifies both DD→FD and FD→DD replacement order, plus injected DD overridden by memory-fetched ED 44 (NEG). The final A register, PC and refresh register are asserted.
+
+**Status:** IMPLEMENTED + VALIDATED for the listed subset / 07E closure PENDING / MERGED NO. Remaining work is to exercise indexed-CB continuation from an injected index prefix, close the full WAIT/snapshot matrix for every suspended IM0 continuation, and audit the generic authorization boundary separately from SMS1's negative test.
