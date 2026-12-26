@@ -14678,28 +14678,60 @@ fn im0_injected_index_prefix_uses_terminal_opcode_from_memory() {
 
 #[test]
 fn im0_injected_repeated_index_prefix_uses_last_prefix_from_memory() {
+    for (first_prefix, second_prefix, expected_pc) in
+        [(0xDD, 0xFD, 0x5678), (0xFD, 0xDD, 0x1234)]
+    {
+        let initial = Z80Registers {
+            pc: 0x5300,
+            r: 0xFC,
+            ..Z80Registers::default()
+        };
+        let mut arch = Z80ArchitecturalState::synthetic_zeroed();
+        arch.ix = 0x1234;
+        arch.iy = 0x5678;
+        let mut cpu = Z80::new_with_identity(initial, 1, 1);
+        cpu.architectural_state = arch;
+        cpu.architectural_state.interrupt_mode = Z80InterruptMode::Mode0;
+        cpu.architectural_state.int_accept_pending = true;
+
+        let intack_id = complete_im0_acknowledge(&mut cpu, first_prefix);
+        complete_im0_memory_m1(&mut cpu, intack_id + 1, second_prefix);
+        complete_im0_memory_m1(&mut cpu, intack_id + 2, 0xE9);
+
+        assert_eq!(cpu.registers().pc, expected_pc);
+        assert_eq!(cpu.registers().r, 0xFF);
+        assert_eq!(
+            cpu.next_action().unwrap(),
+            Z80Action::InstructionBoundary { opcode: 0xE9 }
+        );
+    }
+}
+
+#[test]
+fn im0_injected_index_prefix_is_overridden_by_memory_fetched_ed_prefix() {
     let initial = Z80Registers {
-        pc: 0x5300,
-        r: 0xFC,
+        pc: 0x5400,
+        r: 0xFB,
+        a: 0x01,
         ..Z80Registers::default()
     };
     let mut arch = Z80ArchitecturalState::synthetic_zeroed();
     arch.ix = 0x1234;
-    arch.iy = 0x5678;
     let mut cpu = Z80::new_with_identity(initial, 1, 1);
     cpu.architectural_state = arch;
     cpu.architectural_state.interrupt_mode = Z80InterruptMode::Mode0;
     cpu.architectural_state.int_accept_pending = true;
 
     let intack_id = complete_im0_acknowledge(&mut cpu, 0xDD);
-    complete_im0_memory_m1(&mut cpu, intack_id + 1, 0xFD);
-    complete_im0_memory_m1(&mut cpu, intack_id + 2, 0xE9);
+    complete_im0_memory_m1(&mut cpu, intack_id + 1, 0xED);
+    complete_im0_memory_m1(&mut cpu, intack_id + 2, 0x44); // NEG
 
-    assert_eq!(cpu.registers().pc, 0x5678);
-    assert_eq!(cpu.registers().r, 0xFF);
+    assert_eq!(cpu.registers().a, 0xFF);
+    assert_eq!(cpu.registers().pc, initial.pc.wrapping_add(2));
+    assert_eq!(cpu.registers().r, 0xFE);
     assert_eq!(
         cpu.next_action().unwrap(),
-        Z80Action::InstructionBoundary { opcode: 0xE9 }
+        Z80Action::InstructionBoundary { opcode: 0x44 }
     );
 }
 
