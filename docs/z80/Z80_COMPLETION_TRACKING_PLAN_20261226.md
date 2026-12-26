@@ -156,7 +156,7 @@ IM2:
 - Formação do endereço `(I << 8) | raw_vector` sem máscara genérica; contexto persistido entre INTACK, stack e table reads.
 - Push do PC high/low em transações separadas, seguido de leitura low/high da tabela; wrap de 16 bits; WAIT e snapshot/restore em cada fase.
 - Teste novo `im2_service_preserves_raw_vector_wraps_table_and_snapshots_all_phases`: vetor sintético `FFh` prova ausência de normalização e leitura high em `0000h` após low em `FFFFh`; bytes `34h/12h` produzem PC `1234h`; total 19T.
-- A convenção de periféricos ZiLOG de sete bits + LSB zero continua separada da largura do byte que o core recebe. O teste com `FFh` é do core genérico e não autoriza qualquer perfil de dispositivo.
+- A convenção de periféricos ZiLOG de sete bits + LSB zero continua separada da largura do byte que o core recebe. O teste com `FFh` é do core genérico e não autoriza qualquer perfil de dispositivo. O fixture de `BusSample` usa descriptor de teste `MemoryRead` com boundary `InterruptVectorT3`; não cria `InterruptAcknowledgeAuthorization` nem amplia autorização de dispositivo.
 - WZ não recebe novo valor sem evidência; preserva-se o estado anterior.
 - O contrato de autorização de SMS1 continua IM1-only; nenhuma capability IM2 foi concedida ao SMS machine.
 
