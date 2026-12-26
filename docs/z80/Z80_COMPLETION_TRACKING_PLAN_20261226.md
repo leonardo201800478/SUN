@@ -683,3 +683,11 @@ The first exact-HEAD CI attempt (`263599c6244df5e37903121d02d0a302f824f2cd`) fai
 The first bridge-snapshot candidate `263599c6244df5e37903121d02d0a302f824f2cd` exposed an I/O pin-type mismatch, corrected in `7c2b4af...`. The next CI run compiled the library and all dependent SMS packages but the bridge test module failed because it referenced the private snapshot-version constant without importing it. The test now asserts the public version value and uses a mismatched literal to verify rejection.
 
 Corrected candidate: `d4ae207a9f9012e94ad1655e7549f3673741951b`; exact-HEAD CI pending. The prior failures are test/compiler integration issues; no bridge snapshot behavior is marked VALIDATED yet.
+
+### 08A snapshot restore cross-ledger correction — pending exact-HEAD validation
+
+The previous candidate `d4ae207a9f9012e94ad1655e7549f3673741951b` compiled, but three bridge snapshot round-trip tests failed with `SnapshotIncompatible`. The failures exposed two incorrect validation assumptions:
+- A bridge snapshot taken before `begin_instruction` legitimately contains `Z80ExecutionSnapshot::Ready`; restore must accept the idle state when no grant, endpoint or adapter transaction is pending.
+- An M1 action is recorded by the adapter as `BusOperation::OpcodeFetch`, not `MemoryRead`; the snapshot cross-ledger check now distinguishes these operations.
+
+Corrected candidate: `c3752fc2bb5cb38f1591fb77ebe771812700d7cb`. Exact-HEAD CI pending. The endpoint snapshot and corrupted-snapshot tests passed on the preceding candidate; idle/pending-grant/pending-adapter round trips must pass on this corrected SHA before the bridge snapshot is promoted.
