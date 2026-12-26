@@ -213,6 +213,8 @@ fn interrupt_ack_authorization_valid(
     authorization.owner_id() == key.owner
         && authorization.generation() == key.generation
         && authorization.authorizes_mode(mode)
+        && authorization.operation().as_str() == "sms1.vdp.interrupt-acknowledge"
+        && authorization.basis() == sun_device_contracts::IoAuthorizationBasis::SoftwareCompatibility
         && authorization.effect_disposition() == InterruptAcknowledgeEffectDisposition::None
         && authorization.evidence_review_disposition()
             == sun_device_contracts::EvidenceReviewDisposition::Accepted
