@@ -14647,9 +14647,9 @@ fn im0_injected_cb_prefix_executes_memory_fetched_terminal_opcode() {
 
 #[test]
 fn im0_injected_index_prefix_uses_terminal_opcode_from_memory() {
-    for (injected_prefix, expected_prefix, ix, iy, expected_pc) in [
-        (0xDD, M1Prefix::IndexIx, 0x1234, 0x5678, 0x1234),
-        (0xFD, M1Prefix::IndexIy, 0x1234, 0x5678, 0x5678),
+    for (injected_prefix, ix, iy, expected_pc) in [
+        (0xDD, 0x1234, 0x5678, 0x1234),
+        (0xFD, 0x1234, 0x5678, 0x5678),
     ] {
         let initial = Z80Registers {
             pc: 0x5200,
