@@ -47,7 +47,7 @@ Não fechar esta PR apenas porque o plano foi aprovado, porque todos os códigos
 | Auditoria integral Z80 | MERGED | PR #2135; `docs/z80/Z80_FULL_AUDIT_20261226.md` |
 | Z80-07A — saída de HALT por NMI | MERGED | PR #2136; amostragem da borda NMI no T4 do M1 repetido de HALT |
 | INT acceptance 07B | VALIDATED — NOT MERGED | PR #2138, SHA `5f890dc77e82b02f19471787fa1814f49ad5d4bd`; CI + R4 PASS |
-| INT acknowledge 07C | IN PROGRESS | PR #2138; contrato `Z80_INTACK_004_BUS_CONTRACT.md`; código em andamento |
+| INT acknowledge 07C | IMPLEMENTED — VALIDATION PENDING | PR #2138, candidate HEAD `528762df2909348f0d812abc1c32161c33ac32ec`; SUN V2 CI `51978142929` PENDING; R4 `51978143005` SUCCESS |
 | IM0/IM1/IM2 service | NOT IMPLEMENTED | seleção do modo existe; fluxo de serviço ainda não existe |
 | Snapshot composto CPU/adapter/bridge/CHRONOS | NOT IMPLEMENTED | snapshots locais existem; falta corte composto atômico |
 | E7 — WZ/Q/flags | OPEN | campos opcionais/UNKNOWN e transições por família incompletas |
@@ -73,7 +73,7 @@ Critérios já integrados:
 - A entrada NMI subsequente consome a borda uma única vez, limpa IFF1 e preserva IFF2.
 - Testes cobrem HALT sem NMI, publicação após T3, amostragem T4, PC/R, snapshots antes/depois e início do acknowledge.
 
-**Limite remanescente:** saída de HALT por INT pertence a 07B e não está concluída por #2136.
+**Limite remanescente:** 07B implementa aceitação INT e saída de HALT; 07C implementa o ciclo INTACK candidato. Serviço IM0/IM1/IM2 continua pendente em 07D/07E.
 
 ### Z80-07B — Aceitação de INT e fronteira de instrução
 
@@ -102,7 +102,7 @@ Aceite: decisão de aceitação reproduzível, estado de interrupção serializ�
 
 ### Z80-07C — Interrupt Acknowledge no bus adapter e na bridge
 
-**Estado: IN PROGRESS — contrato técnico criado; implementação ainda pendente.**  
+**Estado: IMPLEMENTED (candidate) — validação CI pendente; não mergeado.**  
 **Dependência:** 07B.
 
 Implementar um ciclo tipado e retomável:
@@ -348,14 +348,14 @@ Os gates locais finais ficam adiados conforme a regra operacional durante a conc
 
 ## 7. Quadro mestre de acompanhamento
 
-Atualizar este quadro a cada commit/etapa na PR-mestre funcional #2138. Nunca marcar VALIDATED ou MERGED antes da evidência correspondente. Todas as etapas funcionais de 07B a 12 serão commits incrementais na mesma branch/PR #2138; não abrir PR funcional paralela para esses lotes.
+Atualizar este quadro a cada commit/etapa na PR-mestre funcional #2138. Nunca marcar VALIDATED ou MERGED antes da evidência correspondente. Todas as etapas funcionais de 07B a 13 serão commits incrementais na mesma branch/PR #2138; não abrir PR funcional paralela para esses lotes.
 
 | Etapa | Estado inicial | PR / SHA integrado | Critério de conclusão |
 |---|---|---|---|
 | Auditoria integral | MERGED | #2135 | Auditoria e backlog no repositório |
 | 07A HALT/NMI | MERGED | #2136 / `31795e4fba643c3eaabe9406d5f1e48946dbf8eb` | NMI sai de HALT no T4 |
 | 07B INT acceptance | VALIDATED — NOT MERGED | [PR-mestre #2138](https://github.com/leonardo201800478/SUN/pull/2138) / SHA `5f890dc77e82b02f19471787fa1814f49ad5d4bd` | Aceitação, EI/DI, IFF, HALT, prioridade e snapshot; CI/R4 PASS |
-| 07C INTACK adapter/bridge | IN PROGRESS | mesma PR #2138; contrato `Z80_INTACK_004_BUS_CONTRACT.md`; commit documental `9b4e87cbd48341708759651fb1c147fcf146790e` | M1/IORQ, 2 TW, WAIT, vetor SAMPLE e efeito device-side separado |
+| 07C INTACK adapter/bridge | IMPLEMENTED — VALIDATION PENDING | mesma PR #2138; HEAD `528762df2909348f0d812abc1c32161c33ac32ec`; CI `51978142929` PENDING; R4 `51978143005` PASS | T1/T2/TW1/TW2/T3, M1/IORQ, ledger WAIT, capability SMS1 IM1, efeito NONE; IM0/IM2 SAMPLE e COMMIT stateful bloqueados |
 | 07D IM1/IM2 | NOT STARTED | — | Serviço, stack, vetor/tabela, wrap e replay |
 | 07E IM0 | NOT STARTED | — | Opcode injetado, operandos e prefixos |
 | 08A snapshot composto | NOT STARTED | — | Restore atômico e replay determinístico |
@@ -370,7 +370,7 @@ Atualizar este quadro a cada commit/etapa na PR-mestre funcional #2138. Nunca ma
 
 - **OPEN REQUIRED:** esta PR permanece aberta durante todas as etapas.
 - **PR funcional-mestre #2138 também fica em Draft:** manter ambas em Draft enquanto houver qualquer item obrigatório não concluído.
-- **Bloqueio absoluto de merge:** PR #2138 não pode ser integrada à main após a conclusão isolada de 07B, 07C ou qualquer etapa intermediária. Somente após todos os itens obrigatórios 07B–12 concluídos, E7 fechado, E8 executado/avaliado, gates finais aplicáveis PASS e documentação reconciliada.
+- **Bloqueio absoluto de merge:** PR #2138 não pode ser integrada à main após a conclusão isolada de 07B, 07C ou qualquer etapa intermediária. Somente após todos os itens obrigatórios 07B–13 concluídos, E7 fechado, E8 executado/avaliado, gates finais aplicáveis PASS e documentação reconciliada.
 - **Commits incrementais permitidos:** adicionar quantos commits forem necessários à mesma branch da PR #2138; não criar outra PR funcional de produção para as etapas listadas.
 - **Atualização obrigatória:** cada etapa/commit registra SHA, CI, testes, evidência, limitações e delta no quadro mestre nesta branch de tracking. SHA de merge permanece vazio até o fechamento integral.
 - **Sem empilhamento funcional:** a existência desta PR documental não autoriza duas PRs de produção concorrentes.
