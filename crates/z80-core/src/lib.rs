@@ -1233,7 +1233,7 @@ pub enum Z80Error {
     NoInstructionActive,
     InstructionBoundaryPending,
     NoInstructionBoundary,
-    /// INT was accepted, but IM0/IM1/IM2 service dispatch is not part of this stage.
+    /// INT was accepted, but the IM0/IM2 service dispatch is not part of this stage.
     InterruptServicePending,
     MissingInterruptVectorSample,
     InvalidInterruptVectorSample,
@@ -3708,11 +3708,34 @@ impl Z80 {
                     }
                 };
                 self.registers.r = state.refresh_after_m1;
-                self.execution = Execution::InterruptAcknowledgeComplete {
-                    transaction_id: state.transaction_id,
-                    interrupt_mode: state.interrupt_mode,
-                    vector,
-                };
+                if state.interrupt_mode == Z80InterruptMode::Mode1 {
+                    // IM1 is the fixed RST 38h service path. Reuse the already
+                    // validated RST stack sequencer, but keep the synthetic
+                    // acknowledge context distinct from a fetched opcode:
+                    // PC is the return address and no opcode fetch occurred.
+                    let next_transaction_id = state
+                        . transaction_id
+                        .checked_add(2)
+                        .ok_or(Z80Error::RequestIdExhausted)?;
+                    self.next_transaction_id = next_transaction_id;
+                    self.execution = Execution::RstPreWrite(RstPreWriteState {
+                        transaction_id: state.transaction_id,
+                        instruction_address: state.address.wrapping_sub(1),
+                        opcode: 0xFF,
+                        return_pc: state.address,
+                        target_pc: 0x0038,
+                        is_nmi: false,
+                        original_sp: self.registers.sp,
+                        previous_flags: self.architectural_state.f,
+                        refresh_after_m1: state.refresh_after_m1,
+                    });
+                } else {
+                    self.execution = Execution::InterruptAcknowledgeComplete {
+                        transaction_id: state.transaction_id,
+                        interrupt_mode: state.interrupt_mode,
+                        vector,
+                    };
+                }
                 return Ok(());
             }
         }
