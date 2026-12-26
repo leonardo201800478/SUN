@@ -47,7 +47,7 @@ Não fechar esta PR apenas porque o plano foi aprovado, porque todos os códigos
 | Auditoria integral Z80 | MERGED | PR #2135; `docs/z80/Z80_FULL_AUDIT_20261226.md` |
 | Z80-07A — saída de HALT por NMI | MERGED | PR #2136; amostragem da borda NMI no T4 do M1 repetido de HALT |
 | INT acceptance 07B | VALIDATED — NOT MERGED | PR #2138, SHA `5f890dc77e82b02f19471787fa1814f49ad5d4bd`; CI + R4 PASS |
-| INT acknowledge 07C | VALIDATED — NOT MERGED | PR #2138 SHA `fc892bc01885f8f5c758659b4ae8cd9e2394f973`; SUN V2 CI `51981907754` SUCCESS; R4 `51981907748` SUCCESS |
+| INT acknowledge 07C (five-T predecessor) | VALIDATED historically — SUPERSEDED | SHA `fc892bc01885f8f5c758659b4ae8cd9e2394f973`; its five-state INTACK is replaced by the T4 refresh-tail correction now under validation |
 | IM0/IM1/IM2 service | IM1 IMPLEMENTED candidate / validation pending; IM0 and IM2 NOT IMPLEMENTED | IM1 enters the resumable RST 38h stack path after INTACK; IM0/IM2 still retain explicit service-pending fail-closed state |
 | Snapshot composto CPU/adapter/bridge/CHRONOS | NOT IMPLEMENTED | snapshots locais existem; falta corte composto atômico |
 | E7 — WZ/Q/flags | OPEN | campos opcionais/UNKNOWN e transições por família incompletas |
@@ -73,7 +73,7 @@ Critérios já integrados:
 - A entrada NMI subsequente consome a borda uma única vez, limpa IFF1 e preserva IFF2.
 - Testes cobrem HALT sem NMI, publicação após T3, amostragem T4, PC/R, snapshots antes/depois e início do acknowledge.
 
-**Limite remanescente:** 07B implementa aceitação INT e saída de HALT; 07C implementa INTACK; 07D IM1 agora possui entrada no serviço RST 38h com pilha retomável, aguardando CI/R4 no HEAD atual. IM2 permanece pendente em 07D e IM0 em 07E.
+**Limite remanescente:** 07B implementa aceitação INT e saída de HALT; 07C predecessor cinco-T foi substituído por INTACK seis-T com T4 refresh tail, aguardando CI/R4; 07D IM1 possui entrada no serviço RST 38h com pilha retomável (13T candidate), também aguardando validação. IM2 permanece pendente em 07D e IM0 em 07E.
 
 ### Z80-07B — Aceitação de INT e fronteira de instrução
 
@@ -113,7 +113,7 @@ Implementar um ciclo tipado e retomável:
 - Integração com adapter, bridge e CHRONOS, incluindo identity/generation, retry, erro, cancelamento autorizado e exatamente-uma-vez.
 - Snapshot/restore em todas as fases suspensíveis.
 
-**Regra crítica de evidência:** UM008011-0816 Figure 9, p.13, define cinco T-states INTACK (T1/T2/TW1/TW2/T3); a regra WAIT da p.7 determina amostragem na descida de T2 e em cada TW subsequente. A Figura 12, p.14, é Power-Down Acknowledge, não INTACK. O relatório Gemini anexado atribui seis estados/T4 à Figura 12 e WAIT somente a TW2; essas afirmações são contraditas pelo manual primário. O código mantém cinco estados e observações T2/TW1/TW2. A interpretação de que os dois TW obrigatórios satisfazem WAIT observado antes de TW2, adicionando TW externo apenas se WAIT continuar ativo no sample TW2, permanece HYPOTHESIS/INFERENCE e é testada no ledger. A borda sub-T-state exata de SAMPLE e as transições M1/IORQ/MREQ/RFSH próximas de T3 continuam HYPOTHESIS/INFERENCE/UNKNOWN. O COMMIT de periférico daisy-chain é device-specific (UM0081), não regra universal. No perfil SMS1, SMS Official Docs indica que o VDP limpa a solicitação na leitura do status `$BF`; o contrato de INTACK SMS1 usa efeito NONE como software-compatibility contract/inference. Ver `Z80_INTACK_004_BUS_CONTRACT.md`.
+**Regra crítica de evidência:** UM008011-0816 Figure 9, p.13, rotula T1/T2/TW1/TW2/T3; a regra WAIT da p.7 determina amostragem na descida de T2 e em cada TW subsequente. A Figura 12, p.14, é Power-Down Acknowledge, não INTACK. O predecessor V2 modelava cinco estados e foi historicamente validado, mas agora está SUPERSEDED. O contrato atual acrescenta T4 como refresh tail: T3 é a janela de vector SAMPLE e T4 conduz endereço I:R, MREQ/RFSH, incremento R e terminal do ledger. Essa subdivisão é HYPOTHESIS/INFERENCE sustentada pela prosa ZiLOG (IM1 dois clocks acima de NMI; IM2 19=7+6+6) e pela trace cycle-stepped de floooh, que mostra seis T-states de acknowledge, um clock interno e duas escritas para 13T IM1. A fonte floooh alerta que o netlist pode ser Z8400-derived; usar como corroboration, não identidade de silício. A borda sub-T-state exata permanece UNKNOWN. O WAIT é observado em T2/TW1/TW2, com TW externo se WAIT persistir. O COMMIT de periférico daisy-chain é device-specific (UM0081), não regra universal. No perfil SMS1, SMS Official Docs indica que o VDP limpa a solicitação na leitura do status `$BF`; o contrato de INTACK SMS1 usa efeito NONE como software-compatibility contract/inference. Ver `Z80_INTACK_004_BUS_CONTRACT.md`.
 
 Testes discriminantes:
 - M1/IORQ e ausência de RD/WR no acknowledge.
@@ -139,11 +139,11 @@ Aceite: adapter deixa de rejeitar o tipo somente para o contrato/perfil explicit
 - **Separação obrigatória de contratos:** o barramento/INTACK conserva o byte bruto de 8 bits amostrado. A convenção de sete bits + LSB zero pertence à codificação do dispositivo/perfil; qualquer normalização para formar o ponteiro IM2 deve ser explícita, mode-specific e sustentada pelo contrato de fonte do vetor. Não aplicar máscara genérica no caminho comum do Z80 nem confundir formato do vetor periférico com largura do sample.
 - A amostra do vetor ocorre no boundary INTACK já definido em 07C. O contrato de dispositivo SMS1 atualmente autorizado é IM1 com vetor ignorado; não ampliar essa autorização para IM2 por consequência da implementação genérica do core.
 
-**Reconciliação de timing — UNKNOWN, não fechar por inferência:**
-- UM008011-0816 Figure 9, p. 13, desenha o INTACK com T1/T2/TW*/TW*/T3 (cinco estados no desenho); Figure 10, p. 14, desenha o M1 de NMI com T1/T2/T3/T4.
-- A prosa de *CPU Response*, p. 19, diz que IM1 é idêntico à resposta NMI exceto pelo destino e que a resposta consome dois ciclos a mais devido aos dois wait states automáticos.
-- A mesma seção, p. 20, decompõe IM2 em 19 clocks: sete para vetor/acknowledge, seis para salvar PC e seis para obter o destino da tabela. Os cinco estados desenhados em Figure 9, isoladamente, não explicam os sete clocks da decomposição.
-- **Conclusão:** a semântica de serviço IM1 pode ser testada, mas a contagem total exata de T-states permanece UNKNOWN até reconciliar Figura 9, Figura 10, prosa de p. 19 e decomposição IM2 p. 20, incluindo refresh tail e estados internos. Não inventar T4/T6/T7 nem promover a sequência candidata a timing VALIDATED sem waveform/evidência adicional.
+**Reconciliação de timing — INFERENCE adotada no V2, validação pendente:**
+- FACT (ZiLOG UM008011-0816, CPU Response pp. 19–20): IM1 consome dois clocks a mais que NMI; IM2 é descrito como 19 clocks, decompostos em 7 acknowledge/vector + 6 stack + 6 table fetch.
+- OBSERVATION (floooh, cycle-stepped Z80 netlist trace): a tabela IM1 mostra seis T-states de acknowledge, um clock interno adicional e duas escritas de três T-states (13 total). O autor alerta que o netlist pode derivar de Z8400 e conter diferenças undocumented; serve como corroboration de timing, não identidade de silício.
+- INFERENCE adotada no V2: INTACK é T1/T2/TW1/TW2/T3(vector SAMPLE)/T4(refresh tail). T3 captura o vetor bruto; T4 conduz endereço I:R, MREQ/RFSH, incrementa R e encerra o ledger. IM1 = 6T INTACK + T5 interno + 6T stack = 13T. IM2 poderá compor 6T INTACK + T5 + 6T stack + 6T table = 19T.
+- Figure 9 (p.13) rotula o segmento final como T3 sem explicitar a subdivisão; interpretar T3/T4 como sample/refresh é uma inferência coerente com a prosa e a contagem total. A borda sub-T-state física dentro de T3/T4 permanece UNKNOWN; não declarar isso como FACT de silício.
 
 IM1:
 - Fluxo de restart para `0038h`: IMPLEMENTED candidate no HEAD `8c4a8440e24dee54865fb1d1a6d2d4255df29309`.
@@ -369,8 +369,8 @@ Atualizar este quadro a cada commit/etapa na PR-mestre funcional #2138. Nunca ma
 | Auditoria integral | MERGED | #2135 | Auditoria e backlog no repositório |
 | 07A HALT/NMI | MERGED | #2136 / `31795e4fba643c3eaabe9406d5f1e48946dbf8eb` | NMI sai de HALT no T4 |
 | 07B INT acceptance | VALIDATED — NOT MERGED | [PR-mestre #2138](https://github.com/leonardo201800478/SUN/pull/2138) / SHA `5f890dc77e82b02f19471787fa1814f49ad5d4bd` | Aceitação, EI/DI, IFF, HALT, prioridade e snapshot; CI/R4 PASS |
-| 07C INTACK adapter/bridge | VALIDATED — NOT MERGED | #2138 SHA `fc892bc01885f8f5c758659b4ae8cd9e2394f973`; SUN V2 CI `51981907754` SUCCESS; R4 `51981907748` SUCCESS. Fixture corrigida para PC mapeado `0x0000`; nenhuma flexibilização fail-closed. | T1/T2/TW1/TW2/T3, M1/IORQ, ledger WAIT, capability SMS1 IM1, efeito NONE; IM0/IM2 SAMPLE e COMMIT stateful permanecem fora do perfil autorizado |
-| 07D IM1 | IMPLEMENTED — VALIDATION PENDING | #2138 HEAD `12e2ab15d117ad1f3b8c952c8c8695e456362e8e`; SUN V2 CI `51987145072` QUEUED; R4 `51987145022` SUCCESS | INTACK → T5 → push PC high/low, WAIT, ledger commit, SP wrap, snapshots; vetor fixo `0038h` |
+| 07C INTACK + T4 refresh tail | IMPLEMENTED — VALIDATION PENDING | #2138 HEAD `220574bb68b952365e13a492a7415ea4e8cddb3f`; novo SUN V2 CI/R4 pendente. Predecessor cinco-T `fc892bc...` validado historicamente, mas superseded. | T1/T2/TW1/TW2/T3 vector SAMPLE/T4 refresh; ledger terminal em T4; R atualizado em T4; WAIT T2/TW1/TW2; SMS1 IM1 capability preservada |
+| 07D IM1 | IMPLEMENTED — VALIDATION PENDING | #2138 HEAD `220574bb68b952365e13a492a7415ea4e8cddb3f`; novo SUN V2 CI/R4 pendente | 6T INTACK + T5 interno + push PC high/low; 13T candidate, WAIT, ledger commit, SP wrap, snapshots; vetor fixo `0038h` |
 | 07D IM2 | PENDING | — | Vetor bruto, leitura de tabela low/high, wrap, push PC, WZ e WAIT; preservar byte de vetor sem máscara genérica |
 | 07E IM0 | NOT STARTED | — | Opcode injetado, operandos e prefixos |
 | 08A snapshot composto | NOT STARTED | — | Restore atômico e replay determinístico |
