@@ -13010,11 +13010,7 @@ fn run_indexed_cb_e5_case(case: IndexedCbE5Case<'_>) -> (Z80, u32, u16, u8, u8, 
     )
 }
 
-fn expected_indexed_cb_e5(
-    subopcode: u8,
-    value: u8,
-    previous_flags: u8,
-) -> (u8, u8, bool) {
+fn expected_indexed_cb_e5(subopcode: u8, value: u8, previous_flags: u8) -> (u8, u8, bool) {
     let group = subopcode >> 6;
     let bit_or_operation = (subopcode >> 3) & 0x07;
     match group {
@@ -13167,15 +13163,15 @@ fn dd_fd_indexed_cb_e5_bit_is_read_only_and_signed_address_wraps() {
         (0xFD, 0xFFFF, 0x01, 0x0000),
     ] {
         let (cpu, elapsed, address, _, _, writes) = run_indexed_cb_e5_case(IndexedCbE5Case {
-                prefixes: &[prefix],
-                index_base,
-                displacement,
-                subopcode: 0x46,
-                original_data: 0x80,
-                flags: 0x01,
-                waits: &no_waits,
-                restore_each_tstate: true,
-            });
+            prefixes: &[prefix],
+            index_base,
+            displacement,
+            subopcode: 0x46,
+            original_data: 0x80,
+            flags: 0x01,
+            waits: &no_waits,
+            restore_each_tstate: true,
+        });
         assert_eq!(address, expected_address);
         assert_eq!(cpu.registers.pc, 0x4004);
         assert_eq!(cpu.architectural_state.wz, Some(expected_address));
