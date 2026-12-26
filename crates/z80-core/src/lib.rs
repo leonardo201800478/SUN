@@ -417,6 +417,10 @@ fn is_indexed_memory_alu_e4b_opcode(opcode: u8) -> bool {
     alu8_indirect_hl_operation(opcode).is_some()
 }
 
+fn is_indexed_memory_inc_dec_e4c_opcode(opcode: u8) -> bool {
+    matches!(opcode, 0x34 | 0x35)
+}
+
 fn indexed_memory_context_valid(
     context: IndexedMemoryContext,
     _registers: Z80Registers,
@@ -428,7 +432,8 @@ fn indexed_memory_context_valid(
         _ => false,
     };
     (is_indexed_memory_e4a_opcode(context.opcode)
-        || is_indexed_memory_alu_e4b_opcode(context.opcode))
+        || is_indexed_memory_alu_e4b_opcode(context.opcode)
+        || is_indexed_memory_inc_dec_e4c_opcode(context.opcode))
         && index_matches
         && context.m1_transaction_id.checked_add(1) == Some(context.displacement_transaction_id)
 }
@@ -841,6 +846,13 @@ pub enum MemoryWritePurpose {
     },
     StoreImmediateIndirectHl,
     IncDecIndirectHl {
+        is_increment: bool,
+        original_data: u8,
+        previous_flags: u8,
+        flags: u8,
+    },
+    IndexedIncDec {
+        context: IndexedMemoryContext,
         is_increment: bool,
         original_data: u8,
         previous_flags: u8,
@@ -1729,6 +1741,18 @@ pub enum MemoryReadPurpose {
         is_increment: bool,
     },
     IncDecIndirectHlPendingWrite {
+        is_increment: bool,
+        original_data: u8,
+        previous_flags: u8,
+        result: u8,
+        flags: u8,
+    },
+    IndexedIncDec {
+        context: IndexedMemoryContext,
+        is_increment: bool,
+    },
+    IndexedIncDecPendingWrite {
+        context: IndexedMemoryContext,
         is_increment: bool,
         original_data: u8,
         previous_flags: u8,
@@ -3572,6 +3596,7 @@ impl Z80 {
 
                         if is_indexed_memory_e4a_opcode(opcode)
                             || is_indexed_memory_alu_e4b_opcode(opcode)
+                            || is_indexed_memory_inc_dec_e4c_opcode(opcode)
                         {
                             let context = IndexedMemoryContext {
                                 opcode,
