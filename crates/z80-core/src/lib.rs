@@ -5328,7 +5328,7 @@ impl Z80 {
                                 },
                             });
                         } else {
-                            self.execution = Execution::PrefixedInstructionBoundary {
+                            self.execution = Execution::IndexedCbInstructionBoundary {
                                 prefix: context.prefix,
                                 opcode: subopcode,
                             };
@@ -7719,7 +7719,7 @@ impl Z80 {
                         if let Some(destination) = indexed_cb_destination(subopcode) {
                             self.registers.write_register8(destination, result);
                         }
-                        self.execution = Execution::PrefixedInstructionBoundary {
+                        self.execution = Execution::IndexedCbInstructionBoundary {
                             prefix: context.prefix,
                             opcode: subopcode,
                         };
