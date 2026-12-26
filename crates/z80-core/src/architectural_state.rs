@@ -30,7 +30,7 @@
 /// Version 16 added resumable LD SP,HL internal-T-state snapshots.
 /// Version 15 added prefix provenance to completed ED/CB boundaries.
 /// Versions 1 through 36 are rejected; no migration is defined.
-pub const Z80_SNAPSHOT_VERSION: u16 = 37;
+pub const Z80_SNAPSHOT_VERSION: u16 = 38;
 
 /// The three documented Z80 interrupt modes.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
