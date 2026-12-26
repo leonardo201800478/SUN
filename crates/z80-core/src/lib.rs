@@ -4648,8 +4648,9 @@ impl Z80 {
                 let (result, carry_out) = apply_cb_rotate_shift(operation, value, carry_in);
                 self.registers.write_register8(register, result);
                 // S/Z/H/PV/N/C from result+carry; F3/F5 preserved verbatim (UNKNOWN policy).
-                self.architectural_state.f =
+                let flags =
                     cb_rotate_shift_flags(result, carry_out, self.architectural_state.f);
+                self.write_flags(flags);
                 self.registers.pc = next_pc;
                 self.registers.r = m1.refresh_after_m1;
                 self.execution = Execution::PrefixedInstructionBoundary {
@@ -8042,7 +8043,7 @@ impl Z80 {
                     }
                     IoReadSource::Register(register) => {
                         self.registers.write_register8(register, value);
-                        self.architectural_state.f = ed_in_flags(value, read.previous_flags);
+                        self.write_flags(ed_in_flags(value, read.previous_flags));
                         // OBSERVATION: ED IN r,(C) uses the pre-write BC port + 1.
                         self.architectural_state.wz = Some(read.port_address.wrapping_add(1));
                         self.execution = Execution::PrefixedInstructionBoundary {
@@ -8225,7 +8226,6 @@ impl Z80 {
                         return Err(Z80Error::InvalidSnapshot);
                     }
                     self.write_flags(result.flags);
-                    self.architectural_state.q = Some(result.flags);
                     self.architectural_state.wz = Some(result.wz);
                     if result.repeat {
                         self.registers.pc = context.instruction_address;
@@ -8484,7 +8484,6 @@ impl Z80 {
                         }
                         self.registers.hl = result.next_hl;
                         self.write_flags(result.flags);
-                        self.architectural_state.q = Some(result.flags);
                         self.architectural_state.wz = Some(result.wz);
                         if result.repeat {
                             self.registers.pc = context.instruction_address;
@@ -9300,7 +9299,6 @@ impl Z80 {
                         self.registers.hl = state.next_hl;
                         self.registers.bc = state.next_bc;
                         self.write_flags(state.result_flags);
-                        self.architectural_state.q = Some(state.result_flags);
                         self.architectural_state.wz = state.result_wz;
                         if state.repeat {
                             self.registers.pc = state.instruction_address;
@@ -9352,7 +9350,6 @@ impl Z80 {
                         self.registers.de = state.next_de;
                         self.registers.bc = state.next_bc;
                         self.write_flags(state.result_flags);
-                        self.architectural_state.q = Some(state.result_flags);
                         self.architectural_state.wz = state.result_wz;
                         if state.repeat {
                             self.registers.pc = state.instruction_address;
@@ -9421,7 +9418,6 @@ impl Z80 {
                 self.next_transaction_id = next_transaction_id;
                 self.registers.a = state.result_a;
                 self.write_flags(state.result_flags);
-                self.architectural_state.q = Some(state.result_flags);
                 // OBSERVATION: V1 and its RRD/RLD MEMPTR probes set WZ to HL+1.
                 // ZiLOG documents the instruction but not this internal latch.
                 self.architectural_state.wz = Some(state.original_hl.wrapping_add(1));
