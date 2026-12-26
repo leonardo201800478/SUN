@@ -502,6 +502,7 @@ fn indexed_memory_internal_state_valid(
         && architectural_state.f == context.previous_flags
         && architectural_state.wz == Some(context.effective_address)
         && state.transaction_id.checked_add(1) == Some(next_transaction_id)
+        && (!indexed_alu || state.source_value == Some(u16::from(registers.a)))
         && phase_valid
 }
 
