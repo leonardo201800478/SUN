@@ -4231,7 +4231,7 @@ impl Z80 {
                     if let Some(accumulator) = result.accumulator {
                         self.registers.a = accumulator;
                     }
-                    self.architectural_state.f = (result.flags);
+                    self.architectural_state.f = result.flags;
                     self.registers.pc = next_pc;
                     self.registers.r = m1.refresh_after_m1;
                     self.execution = Execution::PrefixedInstructionBoundary {
@@ -4262,7 +4262,7 @@ impl Z80 {
                         &mut self.registers,
                         &mut self.architectural_state,
                     );
-                    self.architectural_state.f = (flags);
+                    self.architectural_state.f = flags;
                     self.registers.pc = next_pc;
                     self.registers.r = m1.refresh_after_m1;
                     self.execution = Execution::PrefixedInstructionBoundary {
@@ -4653,7 +4653,7 @@ impl Z80 {
                 let (result, flags) =
                     apply_cb_bit_res_set(operation, value, self.architectural_state.f);
                 self.registers.write_register8(register, result);
-                self.architectural_state.f = (flags);
+                self.architectural_state.f = flags;
                 self.registers.pc = next_pc;
                 self.registers.r = m1.refresh_after_m1;
                 self.execution = Execution::PrefixedInstructionBoundary {
@@ -4745,7 +4745,7 @@ impl Z80 {
                     self.registers.a,
                 );
                 self.registers.a = result.accumulator.ok_or(Z80Error::InvalidSnapshot)?;
-                self.architectural_state.f = (result.flags);
+                self.architectural_state.f = result.flags;
                 self.registers.pc = next_pc;
                 self.registers.r = m1.refresh_after_m1;
                 self.execution = Execution::PrefixedInstructionBoundary {
@@ -5295,7 +5295,7 @@ impl Z80 {
                 _ => (((a >> 1) | (carry_in << 7)), a & 0x01),
             };
             self.registers.a = new_a;
-            self.architectural_state.f = ((self.architectural_state.f & 0xEC) | new_carry);
+            self.architectural_state.f = (self.architectural_state.f & 0xEC) | new_carry;
             self.registers.pc = next_pc;
             self.registers.r = m1.refresh_after_m1;
             self.execution = Execution::InstructionBoundary { opcode };
@@ -5313,7 +5313,7 @@ impl Z80 {
         if opcode == 0x27 {
             let (accumulator, flags) = decimal_adjust(self.registers.a, self.architectural_state.f);
             self.registers.a = accumulator;
-            self.architectural_state.f = (flags);
+            self.architectural_state.f = flags;
             self.registers.pc = next_pc;
             self.registers.r = m1.refresh_after_m1;
             self.execution = Execution::InstructionBoundary { opcode };
@@ -5322,7 +5322,7 @@ impl Z80 {
 
         if opcode == 0x2F {
             self.registers.a = !self.registers.a;
-            self.architectural_state.f = ((self.architectural_state.f & 0xED) | 0x12);
+            self.architectural_state.f = (self.architectural_state.f & 0xED) | 0x12;
             self.registers.pc = next_pc;
             self.registers.r = m1.refresh_after_m1;
             self.execution = Execution::InstructionBoundary { opcode };
@@ -5330,7 +5330,7 @@ impl Z80 {
         }
 
         if opcode == 0x37 {
-            self.architectural_state.f = ((self.architectural_state.f & 0xEC) | 0x01);
+            self.architectural_state.f = (self.architectural_state.f & 0xEC) | 0x01;
             self.registers.pc = next_pc;
             self.registers.r = m1.refresh_after_m1;
             self.execution = Execution::InstructionBoundary { opcode };
@@ -5339,7 +5339,7 @@ impl Z80 {
 
         if opcode == 0x3F {
             let previous_carry = self.architectural_state.f & 0x01;
-            self.architectural_state.f = (self.architectural_state.f & 0xEC)
+            self.architectural_state.f = self.architectural_state.f & 0xEC
                 | ((previous_carry ^ 0x01) | (previous_carry << 4));
             self.registers.pc = next_pc;
             self.registers.r = m1.refresh_after_m1;
@@ -5358,7 +5358,7 @@ impl Z80 {
             if let Some(accumulator) = result.accumulator {
                 self.registers.a = accumulator;
             }
-            self.architectural_state.f = (result.flags);
+            self.architectural_state.f = result.flags;
             self.registers.pc = next_pc;
             self.registers.r = m1.refresh_after_m1;
             self.execution = Execution::InstructionBoundary { opcode };
@@ -5453,7 +5453,7 @@ impl Z80 {
                 decrement(value, self.architectural_state.f)
             };
             self.registers.write_register8(register, result);
-            self.architectural_state.f = (flags);
+            self.architectural_state.f = flags;
             self.registers.pc = next_pc;
             self.registers.r = m1.refresh_after_m1;
             self.execution = Execution::InstructionBoundary { opcode };
@@ -5843,7 +5843,7 @@ impl Z80 {
                         {
                             return Err(Z80Error::InvalidSnapshot);
                         }
-                        self.architectural_state.f = (flags);
+                        self.architectural_state.f = flags;
                         if let Some(write_transaction_id) = write_transaction_id {
                             self.execution = Execution::MemoryWrite(MemoryWriteState {
                                 transaction_id: write_transaction_id,
@@ -5893,7 +5893,7 @@ impl Z80 {
                         {
                             return Err(Z80Error::InvalidSnapshot);
                         }
-                        self.architectural_state.f = (flags);
+                        self.architectural_state.f = flags;
                         self.execution = Execution::PrefixedInstructionBoundary {
                             prefix: M1Prefix::Cb,
                             opcode: subopcode,
@@ -5930,7 +5930,7 @@ impl Z80 {
                         {
                             return Err(Z80Error::InvalidSnapshot);
                         }
-                        self.architectural_state.f = (flags);
+                        self.architectural_state.f = flags;
                         self.execution = Execution::MemoryWrite(MemoryWriteState {
                             transaction_id: write_transaction_id,
                             address: original_hl,
@@ -5961,7 +5961,7 @@ impl Z80 {
                             .checked_add(1)
                             .ok_or(Z80Error::RequestIdExhausted)?;
                         self.next_transaction_id = next_transaction_id;
-                        self.architectural_state.f = (flags);
+                        self.architectural_state.f = flags;
                         self.execution = Execution::MemoryWrite(MemoryWriteState {
                             transaction_id: write_transaction_id,
                             address: read.address,
@@ -6016,7 +6016,7 @@ impl Z80 {
                             .checked_add(1)
                             .ok_or(Z80Error::RequestIdExhausted)?;
                         self.next_transaction_id = next_transaction_id;
-                        self.architectural_state.f = (flags);
+                        self.architectural_state.f = flags;
                         self.execution = Execution::MemoryWrite(MemoryWriteState {
                             transaction_id: write_transaction_id,
                             address: context.effective_address,
@@ -6424,7 +6424,7 @@ impl Z80 {
                         if let Some(accumulator) = result.accumulator {
                             self.registers.a = accumulator;
                         }
-                        self.architectural_state.f = (result.flags);
+                        self.architectural_state.f = result.flags;
                         self.execution = Execution::PrefixedInstructionBoundary {
                             prefix: context.prefix,
                             opcode: context.opcode,
@@ -6764,7 +6764,7 @@ impl Z80 {
                         if let Some(accumulator) = result.accumulator {
                             self.registers.a = accumulator;
                         }
-                        self.architectural_state.f = (result.flags);
+                        self.architectural_state.f = result.flags;
                         self.registers.pc = self.registers.pc.wrapping_add(1);
                         self.execution = Execution::InstructionBoundary { opcode };
                     }
@@ -6780,7 +6780,7 @@ impl Z80 {
                         if let Some(accumulator) = result.accumulator {
                             self.registers.a = accumulator;
                         }
-                        self.architectural_state.f = (result.flags);
+                        self.architectural_state.f = result.flags;
                         self.execution = Execution::InstructionBoundary { opcode };
                     }
                     MemoryReadPurpose::IncDecIndirectHl { is_increment } => {
@@ -7996,7 +7996,7 @@ impl Z80 {
                     }
                     IoReadSource::Register(register) => {
                         self.registers.write_register8(register, value);
-                        self.architectural_state.f = (ed_in_flags(value, read.previous_flags));
+                        self.architectural_state.f = ed_in_flags(value, read.previous_flags);
                         self.execution = Execution::PrefixedInstructionBoundary {
                             prefix: M1Prefix::Ed,
                             opcode: read.source.instruction_opcode(),
@@ -8017,7 +8017,7 @@ impl Z80 {
                             return Err(Z80Error::InvalidSnapshot);
                         }
                         let flags = ed_in_flags(value, read.previous_flags);
-                        self.architectural_state.f = (flags);
+                        self.architectural_state.f = flags;
                         self.architectural_state.q_previous = context.previous_q;
                         self.architectural_state.q = Some(flags);
                         self.architectural_state.wz = Some(read.port_address.wrapping_add(1));
@@ -8176,7 +8176,7 @@ impl Z80 {
                     {
                         return Err(Z80Error::InvalidSnapshot);
                     }
-                    self.architectural_state.f = (result.flags);
+                    self.architectural_state.f = result.flags;
                     self.architectural_state.q = Some(result.flags);
                     self.architectural_state.wz = Some(result.wz);
                     if result.repeat {
@@ -8423,7 +8423,7 @@ impl Z80 {
                             return Err(Z80Error::InvalidSnapshot);
                         }
                         self.registers.hl = result.next_hl;
-                        self.architectural_state.f = (result.flags);
+                        self.architectural_state.f = result.flags;
                         self.architectural_state.q = Some(result.flags);
                         self.architectural_state.wz = Some(result.wz);
                         if result.repeat {
@@ -9222,7 +9222,7 @@ impl Z80 {
                     } else {
                         self.registers.hl = state.next_hl;
                         self.registers.bc = state.next_bc;
-                        self.architectural_state.f = (state.result_flags);
+                        self.architectural_state.f = state.result_flags;
                         self.architectural_state.q = Some(state.result_flags);
                         self.architectural_state.wz = state.result_wz;
                         if state.repeat {
@@ -9274,7 +9274,7 @@ impl Z80 {
                         self.registers.hl = state.next_hl;
                         self.registers.de = state.next_de;
                         self.registers.bc = state.next_bc;
-                        self.architectural_state.f = (state.result_flags);
+                        self.architectural_state.f = state.result_flags;
                         self.architectural_state.q = Some(state.result_flags);
                         self.architectural_state.wz = state.result_wz;
                         if state.repeat {
@@ -9343,7 +9343,7 @@ impl Z80 {
                     .ok_or(Z80Error::RequestIdExhausted)?;
                 self.next_transaction_id = next_transaction_id;
                 self.registers.a = state.result_a;
-                self.architectural_state.f = (state.result_flags);
+                self.architectural_state.f = state.result_flags;
                 self.architectural_state.q = Some(state.result_flags);
                 // OBSERVATION: V1 and its RRD/RLD MEMPTR probes set WZ to HL+1.
                 // ZiLOG documents the instruction but not this internal latch.
@@ -9409,7 +9409,7 @@ impl Z80 {
                     if self.architectural_state.iff2 {
                         flags |= 0x04;
                     }
-                    self.architectural_state.f = (flags);
+                    self.architectural_state.f = flags;
                 }
             }
             self.execution = Execution::PrefixedInstructionBoundary {
@@ -9979,7 +9979,7 @@ impl Z80 {
                     .registers
                     .write_register_pair(state.register_pair, state.result),
             }
-            self.architectural_state.f = (state.result_flags);
+            self.architectural_state.f = state.result_flags;
             self.execution = if let Some(prefix @ (M1Prefix::IndexIx | M1Prefix::IndexIy)) =
                 state.index_target
             {
