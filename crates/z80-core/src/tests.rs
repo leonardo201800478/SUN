@@ -7054,6 +7054,7 @@ fn nmi_entry_is_eleven_tstates_and_pushes_current_pc_to_0066() {
 
     assert_eq!(nmi_tstates, 11);
     assert_eq!(cpu.registers().pc, 0x0066);
+    assert_eq!(cpu.architectural_state().wz, Some(0x0066));
     assert_eq!(cpu.registers().sp, 0xCFFE);
     assert_eq!(cpu.registers().r, 0x82);
     assert_eq!(cpu.architectural_state().f, 0xA5);
@@ -14192,6 +14193,7 @@ fn im2_service_preserves_raw_vector_wraps_table_and_snapshots_all_phases() {
 
     assert_eq!(elapsed_tstates, 19);
     assert_eq!(cpu.registers().pc, 0x1234);
+    assert_eq!(cpu.architectural_state().wz, Some(0x1234));
     assert_eq!(cpu.registers().sp, 0xCFFE);
     assert_eq!(cpu.registers().i, 0xFF);
     assert_eq!(cpu.registers().r, 0xFF);
