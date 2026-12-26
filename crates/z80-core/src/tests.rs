@@ -13366,8 +13366,8 @@ fn dd_fd_indexed_half_register_alu_e4e_covers_all_32_encodings() {
 
     for prefix in [0xDD_u8, 0xFD] {
         for opcode in [
-            0x84_u8, 0x85, 0x8C, 0x8D, 0x94, 0x95, 0x9C, 0x9D, 0xA4, 0xA5, 0xAC, 0xAD, 0xB4,
-            0xB5, 0xBC, 0xBD,
+            0x84_u8, 0x85, 0x8C, 0x8D, 0x94, 0x95, 0x9C, 0x9D, 0xA4, 0xA5, 0xAC, 0xAD, 0xB4, 0xB5,
+            0xBC, 0xBD,
         ] {
             let mut arch = Z80ArchitecturalState::synthetic_zeroed();
             arch.ix = initial_ix;
@@ -13461,7 +13461,6 @@ fn dd_fd_indexed_half_register_alu_e4e_waits_and_last_prefix_wins() {
     assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
 }
 
-
 #[test]
 fn dd_fd_indexed_half_register_f028_inc_dec_covers_all_8_encodings() {
     let registers = Z80Registers {
@@ -13480,13 +13479,8 @@ fn dd_fd_indexed_half_register_f028_inc_dec_covers_all_8_encodings() {
             arch.iy = initial_iy;
             arch.f = initial_flags;
             let mut cpu = Z80::new_with_architectural_state(registers, arch);
-            let (_, elapsed) = complete_index_prefix_chain_with_waits(
-                &mut cpu,
-                &[prefix],
-                opcode,
-                &[0, 0],
-                true,
-            );
+            let (_, elapsed) =
+                complete_index_prefix_chain_with_waits(&mut cpu, &[prefix], opcode, &[0, 0], true);
 
             let field = if opcode & 0x08 == 0 { 4 } else { 5 };
             let selected = if prefix == 0xDD {
@@ -13556,7 +13550,11 @@ fn dd_fd_indexed_half_register_f028_immediate_load_covers_all_4_encodings_with_w
                 true,
             );
 
-            let selected = if prefix == 0xDD { initial_ix } else { initial_iy };
+            let selected = if prefix == 0xDD {
+                initial_ix
+            } else {
+                initial_iy
+            };
             let expected = if field == 4 {
                 (u16::from(immediate) << 8) | (selected & 0x00FF)
             } else {
