@@ -16,6 +16,7 @@
 - LD imediato: dois M1 mais um ciclo de leitura de memória, 11T/3 M-cycles nominais.
 - WAIT externo permanece contabilizado no ledger; CHRONOS segue como autoridade temporal.
 - Novo estado `LoadIndexHalfImmediate` é serializável no snapshot CPU-local e validado durante restore; commit do byte ocorre após a amostragem do ciclo de leitura.
+- Schema CPU-local avança de v40 para v41; snapshots v1–v40 são rejeitados (sem migração implícita).
 - Prefixos DD/FD repetidos ou alternados selecionam o último prefixo.
 
 ## Testes
