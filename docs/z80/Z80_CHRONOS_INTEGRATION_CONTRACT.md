@@ -350,3 +350,14 @@ ZiLOG UM008011-0816, Figure 9 (pp. 12–13), establishes a special M1 acknowledg
 The Z80 peripheral manual UM0081 describes daisy-chain devices setting in-service state when M1+IORQ acknowledge is active. That effect is owned by the specific device. For the admitted SMS1 software-compatibility profile, SMS Official Docs identify status-port read `$BF` as the VDP interrupt clear operation; no VDP mutation is attributed to INTACK. This is a software compatibility contract/inference, not a physical silicon identity claim. Unregistered device effects remain fail-closed.
 
 The Zilog CPU manual also says BUSREQ prevents interrupt acceptance and that interrupts are not accepted while bus ownership is yielded. BUSREQ/BUSACK is therefore a required completion stage and cannot be silently omitted from a generic Z80 completeness claim.
+
+
+## 11. Continuação de interrupção IM1/IM2 — estado validado na PR #2138
+
+- 07D IM1: após INTACK, o serviço reutiliza o sequenciador de pilha RST, empilhando PC high/low em transações de memória separadas e transferindo PC para 0038h. Modelo validado: 6T INTACK + T5 interno + 6T writes = 13T.
+- 07D IM2 genérico: o byte bruto amostrado em INTACK é preservado. O core forma (I << 8) | raw_vector sem máscara genérica, empilha PC high/low, lê tabela low/high e só então altera PC. Wrap de 16 bits é explícito; teste cobre FFFFh→0000h. Modelo validado: 6T INTACK + T5 interno + 6T stack + 6T table = 19T.
+- WAIT, transações separadas, snapshots e restore são preservados em todas as fases. Snapshot CPU schema v46 persiste contexto IM2 e estados de continuação. Linhas externas INT/NMI não são congeladas no contexto; uma borda NMI pode ser latched enquanto o serviço IM2 prossegue.
+- O contexto preserva WZ/Q/flags e demais estado arquitetural não alterado; WZ não recebe valor inventado.
+- Autorização separada: implementação genérica do core não autoriza um dispositivo. SMS1 permanece IM1-only; o adapter exige capability opaca específica para qualquer modo/perfil. O fixture de teste não emite capability.
+- Evidência temporal: ZiLOG UM008011-0816, CPU Response, pp. 19–20, descreve IM2 em 19 clocks (7 acknowledge/vector + 6 save PC + 6 table fetch). T3 sample/T4 refresh é a decomposição do modelo de software validado; não promove bordas físicas sub-T-state a FACT.
+- Código validado em 1ff93ea6a34089dff21f49bf307d13d2a3392217; SUN V2 CI 51991704119 SUCCESS; R4 51991704132 SUCCESS. PR #2138 continua OPEN/Draft, sem merge.

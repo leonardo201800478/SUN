@@ -1,6 +1,6 @@
 # Z80-07C — contrato do ciclo Interrupt Acknowledge (INTACK)
 
-**Estado:** seis-T INTACK com T4 refresh tail VALIDATED no SHA `dd145c99dc7e5ae1bd92b80b17abd5616c92ef0a` (CI `51988971386`, R4 `51988971527` SUCCESS); não mergeado.
+**Estado:** seis-T INTACK com T4 refresh tail e continuação 07D IM1/IM2 VALIDATED na PR #2138; INTACK/IM1 SHA dd145c99dc7e5ae1bd92b80b17abd5616c92ef0a (CI 51988971386, R4 51988971527 SUCCESS); IM2 SHA 1ff93ea6a34089dff21f49bf307d13d2a3392217 (CI 51991704119, R4 51991704132 SUCCESS); não mergeado.
 **PR funcional-mestre:** #2138 — Draft; merge bloqueado até fechamento integral do Z80.
 **Dependência:** Z80-07B validada no SHA `5f890dc77e82b02f19471787fa1814f49ad5d4bd`.
 **Fonte primária:** ZiLOG, *Z80 CPU User Manual*, UM008011-0816, Figure 9, pp. 12–13; WAIT rule, p. 7; CPU Response, pp. 19–20.
@@ -153,3 +153,14 @@ A referência V1 usa `Z80_INT_ACK_BASE_TSTATES = 3` e `Z80_INT_ACK_AUTOMATIC_WAI
 3. ZiLOG, *Z80 Family CPU Peripherals User Manual*, UM0081, Interrupt Acknowledge Cycle: https://www.z80.info/zip/um0081.pdf
 4. SMS Power, *SMS Official Docs*, INT / VDP status: https://www.smspower.org/Development/SMSOfficialDocs
 5. Relatório de pesquisa Gemini anexado ao projeto — fonte complementar; não substitui manuais primários nem altera a classificação de evidência.
+
+
+## 9. Continuação IM2 genérica — VALIDATED, autorização não ampliada
+
+O sample bruto de T3 é consumido pela continuação IM2 após o T4 refresh tail. O core forma (I << 8) | raw_vector sem normalizar nem aplicar máscara genérica. A convenção ZiLOG de vetor de periférico com sete bits e LSB zero pertence ao dispositivo/perfil e não altera o byte bruto preservado pelo bus contract.
+
+Sequência validada: T1/T2/TW1/TW2/T3 sample/T4 refresh → T5 interno → escrita de PC high em SP-1 → escrita de PC low em SP-2 → leitura de vetor low → leitura de vetor high → InstructionBoundary. As leituras usam wrap u16, inclusive FFFFh→0000h. WAIT e cada ponto de suspensão têm snapshot/restore. O total do modelo é 19T.
+
+A validação de contexto não congela linhas de entrada: INT pode desassertar e NMI pode gerar edge pendente durante o serviço; ambos permanecem no estado arquitetural externo. O contexto verifica somente os campos internos que devem permanecer invariantes.
+
+Fail-closed permanece: o core genérico IM2 não cria autorização para SMS1 nem qualquer outro dispositivo. SMS1 continua IM1-only. Nenhuma capability IM2 foi concedida. WZ/MEMPTR não recebe valor novo sem evidência.

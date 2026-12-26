@@ -338,3 +338,15 @@ Os 206 em DD/FD são 167 encodings de fallback BASE mais 39 operações IX/IY, i
 - The current sequence is T1/T2/TW1/TW2/T3(vector SAMPLE)/T4(refresh tail). T3 captures the raw vector when the mode requires it. T4 exposes I:R through refresh_address, asserts MREQ/RFSH, updates R and completes the adapter ledger. The transaction identity address remains the interrupted PC so the ledger is stable.
 - FACT: ZiLOG UM008011-0816 says IM1 consumes two clocks more than NMI and IM2 takes 19 clocks (7 acknowledge/vector + 6 stack + 6 table). OBSERVATION: floooh cycle-stepped Z80 netlist trace shows six acknowledge T-states + one internal clock + two 3T writes for 13T IM1. INFERENCE: the final Figure 9 T3 region is represented as vector-sample T3 plus refresh T4; not a claim about sub-T-state silicon edges.
 - Snapshot schema v45 persists raw vector between T3/T4. R4 passed on previous code SHA 1cf86084f541ad48748f2234d6ee370ea0aa42c5; current docs HEAD 846c0c666fafb408467274ddcdca1c8966ed92c5 awaits exact-HEAD R4/CI. No vector masking/normalization.
+
+
+## Z80-07D IM2 genérico — VALIDATED (26/12/2026)
+
+- Código validado: SHA 1ff93ea6a34089dff21f49bf307d13d2a3392217, PR #2138 OPEN/Draft, não mergeada.
+- SUN V2 CI 51991704119 SUCCESS; R4 bus probes 51991704132 SUCCESS.
+- Regressão Windows: 197 testes sun-z80-core PASS (inclui im2_service_preserves_raw_vector_wraps_table_and_snapshots_all_phases), 124 testes sms-machine PASS e demais pacotes direcionados PASS. Workspace Windows, Linux A08-5, docs hygiene, R3 e Rust quality SUCCESS. Gates condicionais SKIPPED não contam como PASS.
+- Serviço: INTACK sample bruto → T4 refresh/R increment → T5 interno → push PC high/low em transações distintas → vector table low/high; wrap FFFF→0000; WAIT e snapshot/restore por fase. Total do modelo de software: 19T.
+- Snapshot CPU schema v46 persiste contexto IM2, raw vector, original registers e estado arquitetural relevante. Validação do contexto não congela input lines: INT pode cair e NMI edge pode ser latched durante o serviço.
+- O core não mascara o byte do vetor. Convenção periférica de sete bits + LSB zero é device-specific. Fixture de teste não cria capability de INTACK. SMS1 permanece IM1-only; nenhuma autorização IM2 foi concedida.
+- WZ/MEMPTR não recebe atribuição nova sem evidência; valor anterior é preservado. Divisão T3 SAMPLE/T4 refresh é contrato do modelo de software/INFERENCE, não afirmação de microtiming físico sub-T-state.
+- Próxima etapa: 07E IM0 injected opcode. Sem ROM/BIOS; sem merge intermediário.
