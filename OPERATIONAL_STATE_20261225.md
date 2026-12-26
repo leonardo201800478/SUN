@@ -229,9 +229,27 @@ Os 206 em DD/FD são 167 encodings de fallback BASE mais 39 operações IX/IY, i
 - Próximos lotes permanecem em branches novas e sequenciais: F-028 (12 encodings), depois interrupções/integração temporal, depois auditoria E7.
 
 
-## Atualização CI — PR #2132 E4E (2026-12-26)
+## PR nova Z80-10B — F-028 index-half INC/DEC/LD imediato (2026-12-26)
 
-- Workflow #51955057869 / run #16906 falhou inicialmente em `cargo fmt --check` nos arquivos de classificação de prefixo, testes e inventário. Correções de rustfmt aplicadas; R4 #672 PASS.
-- Novo CI #51955803959 / run #16909 executou os testes direcionados e encontrou apenas a expectativa antiga de contagem DD/FD: inventário real 246 (230 após E4D + 16 E4E por espaço), enquanto o teste ainda esperava 230.
-- Corrigida a expectativa de cobertura DD/FD para 246 em `crates/z80-core/tests/opcode_matrix_inventory.rs`, commit `802f8177dd7e55934c88bd4a891b8550f5039094`.
-- Estado atual: E4E IMPLEMENTED; VALIDATED=PENDING; MERGED=PENDING. Novo CI no HEAD corrigido pendente.
+- Branch nova: `feat/z80-f028-indexed-half-incdec-load-20261226`, derivada do HEAD da PR #2132 para formar fila encadeada; não reabre nem reutiliza branches antigas.
+- Escopo implementado: 12 encodings — 8 INC/DEC e 4 LD imediato para IXH/IXL/IYH/IYL.
+- INC/DEC executa no M1 terminal (8T/2 M-cycles); LD imediato usa leitura de operando separada (11T/3 M-cycles), com commit após sample e snapshot/restore validado.
+- WAIT, prefixos repetidos/alternados e último-prefixo-vencedor cobertos.
+- Matriz executável, matriz de prefixos, inventário e contrato técnico atualizados.
+- Estado: IMPLEMENTED no branch; CI/VALIDATED=PENDING; MERGED=PENDING. PR #2133 deverá apontar para a base da PR #2132, preservando ordem de implantação.
+
+
+## Atualização CI — PR #2133 F-028 e correções herdadas E4E (2026-12-26)
+
+- Workflow #51955546540 / run #16907 falhou em `cargo fmt --check` nos testes F-028 e no inventário E4E/F-028. Correções rustfmt aplicadas em branch nova.
+- O teste direcionado anterior executou 182 testes de unidade com PASS; no inventário, a única falha observada foi a contagem DD/FD desatualizada (esperava 230; E4E eleva para 246).
+- Atualizada a contagem para 252 em cada espaço DD/FD no candidato encadeado (230 base E4D + 16 E4E + 6 F-028), commit `8c63cb2e8b7975f6b3e01e0a39a0a1a374863d54`.
+- Estado F-028: IMPLEMENTED; VALIDATED=PENDING; MERGED=PENDING. Novo CI no HEAD corrigido pendente.
+
+
+## Pós-merge PR #2132 — E4E integrado (2026-12-26)
+
+- PR #2132 foi squash-merged na main no SHA `c6fa2789c0cbe15141a4c9ae8590ec5f3d398440`.
+- CI pré-merge #16914: todos os gates aplicáveis SUCCESS; R4 #674 SUCCESS. Jobs condicionais SKIPPED permanecem SKIPPED.
+- CI pós-merge #16917: IN PROGRESS no momento desta atualização; ainda não declarar pós-merge PASS.
+- PR #2133 F-028 foi retargeted para main após a integração do predecessor. Estado F-028: IMPLEMENTED; VALIDATED=PENDING; MERGED=PENDING.

@@ -1,7 +1,7 @@
-> **Checkpoint de produção — 26/12/2026:** main = `7c696a410e2617c36e8c46e284341f0f7d2b2e84`; PR #2131 E4D (48 formas register-only LD) MERGED; CI pós-merge #16905 SUCCESS nos jobs aplicáveis.
-> **Cobertura Z80 DD/FD em main:** 230 implementados + 3 prefixos parciais + 23 faltantes por espaço (167 fallbacks BASE + 63 operações IX/IY). DDCB/FDCB completos no inventário (256 por espaço).
-> **Nova PR Z80-10A:** E4E ALU index-half (32 encodings) em branch nova `feat/z80-e4e-indexed-half-alu-20261226`; CI PENDING. F-028 (12 encodings) segue em PR nova e sequencial.
-> **Família IXH/IXL/IYH/IYL:** E4D integrado (48); E4E em PR (32); F-028 pendente (12). Exceções H/L de memória 66/6E/74/75 permanecem no contrato E4A.
+> **Checkpoint de produção — 26/12/2026:** main = `c6fa2789c0cbe15141a4c9ae8590ec5f3d398440`; PR #2131 E4D e PR #2132 E4E MERGED; CI pós-merge #16917 em execução.
+> **Cobertura Z80 DD/FD em main:** 246 implementados + 3 prefixos parciais + 7 faltantes por espaço. DDCB/FDCB completos no inventário (256 por espaço).
+> **Nova PR #2133 F-028:** 12 encodings em branch nova, com INC/DEC e LD imediato de IXH/IXL/IYH/IYL. VALIDATED=PENDING; MERGED=PENDING.
+> **Família IXH/IXL/IYH/IYL:** E4D (48) e E4E (32) integrados; F-028 (12) em PR. Próxima sequência: interrupções/CHRONOS, depois auditoria E7.
 
 > ---
 >

@@ -118,8 +118,8 @@ fn opcode_matrix_covers_all_seven_spaces_with_traceable_rows() {
 
     assert_eq!(implemented.get("CB"), Some(&256));
     assert_eq!(implemented.get("ED"), Some(&78));
-    assert_eq!(implemented.get("DD"), Some(&246));
-    assert_eq!(implemented.get("FD"), Some(&246));
+    assert_eq!(implemented.get("DD"), Some(&252));
+    assert_eq!(implemented.get("FD"), Some(&252));
     assert_eq!(implemented.get("DDCB"), Some(&256));
     assert_eq!(implemented.get("FDCB"), Some(&256));
 
@@ -357,6 +357,31 @@ fn opcode_matrix_records_documented_and_observed_edge_cases() {
     }
 
     for space in ["DD", "FD"] {
+        for opcode in ["0x24", "0x25", "0x2C", "0x2D"] {
+            let row = matrix_row(space, opcode);
+            assert_eq!(row[6], "8", "{space} {opcode}");
+            assert_eq!(row[7], "2", "{space} {opcode}");
+            assert_eq!(row[11], "implemented", "{space} {opcode}");
+            assert_eq!(
+                row[14], "dd_fd_indexed_half_register_f028_inc_dec_covers_all_8_encodings",
+                "{space} {opcode}"
+            );
+            assert_eq!(row[15], "PASS", "{space} {opcode}");
+        }
+        for opcode in ["0x26", "0x2E"] {
+            let row = matrix_row(space, opcode);
+            assert_eq!(row[6], "11", "{space} {opcode}");
+            assert_eq!(row[7], "3", "{space} {opcode}");
+            assert_eq!(row[11], "implemented", "{space} {opcode}");
+            assert_eq!(
+                row[14], "dd_fd_indexed_half_register_f028_immediate_load_covers_all_4_encodings_with_wait_and_restore",
+                "{space} {opcode}"
+            );
+            assert_eq!(row[15], "PASS", "{space} {opcode}");
+        }
+    }
+
+    for space in ["DD", "FD"] {
         for opcode in [
             "0x84", "0x85", "0x8C", "0x8D", "0x94", "0x95", "0x9C", "0x9D", "0xA4", "0xA5", "0xAC",
             "0xAD", "0xB4", "0xB5", "0xBC", "0xBD",
@@ -539,6 +564,17 @@ fn repeated_prefix_matrix_records_precedence_and_exceptions() {
                 "86" | "8E" | "96" | "9E" | "A6" | "AE" | "B6" | "BE"
             )
             && sequence_parts[3] == "d";
+        let is_f028_repeated_sequence = (sequence_parts.len() == 3
+            && sequence_parts[..2]
+                .iter()
+                .all(|part| matches!(*part, "DD" | "FD"))
+            && matches!(sequence_parts[2], "24" | "25" | "2C" | "2D"))
+            || (sequence_parts.len() == 4
+                && sequence_parts[..2]
+                    .iter()
+                    .all(|part| matches!(*part, "DD" | "FD"))
+                && matches!(sequence_parts[2], "26" | "2E")
+                && sequence_parts[3] == "n");
         let is_e4e_repeated_sequence = sequence_parts.len() == 3
             && matches!(sequence_parts[0], "DD" | "FD")
             && matches!(sequence_parts[1], "DD" | "FD")
@@ -618,6 +654,7 @@ fn repeated_prefix_matrix_records_precedence_and_exceptions() {
                 || is_e4b_repeated_sequence
                 || is_e4d_repeated_sequence
                 || is_e4e_repeated_sequence
+                || is_f028_repeated_sequence
                 || is_e4c_sequence
                 || is_e4c_repeated_sequence
                 || is_e5_sequence

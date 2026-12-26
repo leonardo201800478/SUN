@@ -1,7 +1,7 @@
-> **Checkpoint operacional — 26/12/2026:** main = `7c696a410e2617c36e8c46e284341f0f7d2b2e84`; PR #2131 E4D (48 formas register-only LD) integrada por squash. CI pós-merge #16905 = SUCCESS nos jobs aplicáveis.
-> **Z80 DD/FD em main após E4D:** 230 implementados por espaço (167 fallbacks BASE + 63 operações IX/IY), 3 prefixos parciais e 23 faltantes por espaço. DDCB/FDCB: 256/256 implementados em cada espaço.
-> **Nova PR Z80-10A:** E4E ALU index-half (32 encodings) na branch nova `feat/z80-e4e-indexed-half-alu-20261226`; CI pendente. F-028 (12 encodings) seguirá em branch nova.
-> **Família IXH/IXL/IYH/IYL:** E4D integrado (48); E4E em PR (32); F-028 pendente (12). Exceções H/L de memória 66/6E/74/75 permanecem em E4A.
+> **Checkpoint operacional — 26/12/2026:** main = `c6fa2789c0cbe15141a4c9ae8590ec5f3d398440`; PR #2131 E4D e PR #2132 E4E integradas. CI pós-merge #16917 em execução.
+> **Z80 DD/FD em main:** 246 implementados por espaço, 3 prefixos parciais e 7 faltantes por espaço; DDCB/FDCB completos (256 por espaço).
+> **Nova PR #2133 F-028:** 12 encodings INC/DEC/LD imediato implementados em branch nova `feat/z80-f028-indexed-half-incdec-load-20261226`; CI pendente.
+> **Família IXH/IXL/IYH/IYL:** E4D (48) e E4E (32) integrados; F-028 (12) em PR. Próxima frente: interrupções/integração temporal e fechamento E7.
 
 > ---
 >
