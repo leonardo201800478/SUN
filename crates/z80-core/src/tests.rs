@@ -639,7 +639,7 @@ fn ld_a_indirect_bc_reads_at_bc_in_seven_tstates_and_restores_pending_read() {
     let mut cpu = Z80::new(Z80Registers {
         pc: 0x2100,
         a: 0x11,
-        bc: 0xC234,
+        bc: 0xFFFF,
         ..Z80Registers::default()
     });
     let m1_id = cpu.begin_instruction().unwrap();
@@ -654,7 +654,7 @@ fn ld_a_indirect_bc_reads_at_bc_in_seven_tstates_and_restores_pending_read() {
     };
     assert_eq!(
         (read_t1.phase, read_t1.address),
-        (MemoryReadPhase::T1, 0xC234)
+        (MemoryReadPhase::T1, 0xFFFF)
     );
     let read_id = read_t1.transaction_id;
     cpu.complete_memory_read_tstate(Z80TStateInput::default())
@@ -674,7 +674,7 @@ fn ld_a_indirect_bc_reads_at_bc_in_seven_tstates_and_restores_pending_read() {
     };
     assert_eq!(
         (read_t2.phase, read_t2.address),
-        (MemoryReadPhase::T2, 0xC234)
+        (MemoryReadPhase::T2, 0xFFFF)
     );
     restored
         .complete_memory_read_tstate(wait(read_id, 0, WaitBoundary::T2Falling, false))
@@ -689,6 +689,7 @@ fn ld_a_indirect_bc_reads_at_bc_in_seven_tstates_and_restores_pending_read() {
         .unwrap();
 
     assert_eq!(restored.registers().a, 0x6D);
+    assert_eq!(restored.architectural_state().wz, Some(0x0000));
     assert_eq!(restored.registers().pc, 0x2101);
     assert_eq!(
         restored.next_action().unwrap(),
@@ -752,6 +753,7 @@ fn ld_a_indirect_de_reads_at_de_in_seven_tstates_and_restores_pending_read() {
         .unwrap();
 
     assert_eq!(restored.registers().a, 0x5E);
+    assert_eq!(restored.architectural_state().wz, Some(0xC457));
     assert_eq!(restored.registers().pc, 0x2101);
     assert_eq!(
         restored.next_action().unwrap(),
@@ -2220,11 +2222,11 @@ fn ld_indirect_bc_and_de_a_write_selected_pair_and_validate_snapshot() {
             Z80Registers {
                 pc: 0x4100,
                 a: 0xA6,
-                bc: 0xC234,
+                bc: 0xC2FF,
                 de: 0xD345,
                 ..Z80Registers::default()
             },
-            0xC234,
+            0xC2FF,
         ),
         (
             0x12,
@@ -2298,6 +2300,9 @@ fn ld_indirect_bc_and_de_a_write_selected_pair_and_validate_snapshot() {
                 ..Z80TStateInput::default()
             })
             .unwrap();
+        let expected_wz =
+            (u16::from(registers.a) << 8) | (expected_address.wrapping_add(1) & 0x00FF);
+        assert_eq!(restored.architectural_state().wz, Some(expected_wz));
         assert_eq!(restored.registers().pc, registers.pc.wrapping_add(1));
         assert_eq!(
             restored.next_action().unwrap(),
@@ -6764,6 +6769,12 @@ fn absolute_data_transfer_requests_round_trip_snapshots() {
             _ => unreachable!(),
         }
 
+        let expected_wz = match opcode_byte {
+            0x22 | 0x2A | 0x3A => 0xC001,
+            0x32 => 0x5601,
+            _ => unreachable!(),
+        };
+        assert_eq!(cpu.architectural_state().wz, Some(expected_wz));
         assert_eq!(cpu.registers().pc, 0x2003);
         assert_eq!(cpu.registers().r, 1);
         assert_eq!(cpu.architectural_state().f, initial_flags);
@@ -6774,6 +6785,56 @@ fn absolute_data_transfer_requests_round_trip_snapshots() {
             })
         );
         assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
+    }
+}
+
+#[test]
+fn absolute_accumulator_wz_wraps_and_store_only_increments_low_address_byte() {
+    for (opcode_byte, expected_wz) in [(0x32_u8, 0xA500_u16), (0x3A, 0x0000)] {
+        let mut cpu = Z80::new(Z80Registers {
+            pc: 0xFFFD,
+            a: 0xA5,
+            ..Z80Registers::default()
+        });
+        complete_instruction_m1(&mut cpu, opcode_byte);
+
+        let low = match cpu.next_action().unwrap() {
+            Z80Action::MemoryRead(pins) => pins,
+            other => panic!("expected absolute low address read, got {other:?}"),
+        };
+        assert_eq!(low.address, 0xFFFE);
+        complete_memory_read_cycle(&mut cpu, low.transaction_id, 0xFF);
+
+        let high = match cpu.next_action().unwrap() {
+            Z80Action::MemoryRead(pins) => pins,
+            other => panic!("expected absolute high address read, got {other:?}"),
+        };
+        assert_eq!(high.address, 0xFFFF);
+        complete_memory_read_cycle(&mut cpu, high.transaction_id, 0xFF);
+
+        if opcode_byte == 0x32 {
+            let write = match cpu.next_action().unwrap() {
+                Z80Action::MemoryWrite(pins) => pins,
+                other => panic!("expected absolute accumulator write, got {other:?}"),
+            };
+            assert_eq!((write.address, write.data), (0xFFFF, 0xA5));
+            complete_memory_write_cycle(&mut cpu, write.transaction_id, write.address, write.data);
+        } else {
+            let read = match cpu.next_action().unwrap() {
+                Z80Action::MemoryRead(pins) => pins,
+                other => panic!("expected absolute accumulator read, got {other:?}"),
+            };
+            assert_eq!(read.address, 0xFFFF);
+            complete_memory_read_cycle(&mut cpu, read.transaction_id, 0x5A);
+        }
+
+        assert_eq!(cpu.architectural_state().wz, Some(expected_wz));
+        assert_eq!(
+            cpu.next_action(),
+            Ok(Z80Action::InstructionBoundary {
+                opcode: opcode_byte
+            })
+        );
     }
 }
 
@@ -10014,6 +10075,7 @@ fn ed_absolute_pair_load_store_covers_all_pairs_wrap_and_waits() {
                 );
                 assert_eq!(elapsed_tstates, 22, "ED {opcode_byte:02X} at {address:04X}");
                 assert_eq!(cpu.architectural_state().f, previous_flags);
+                assert_eq!(cpu.architectural_state().wz, Some(address.wrapping_add(1)));
                 match direction {
                     super::AbsolutePairDirection::Load => assert!(writes.is_empty()),
                     super::AbsolutePairDirection::Store => {
