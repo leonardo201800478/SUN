@@ -8054,6 +8054,14 @@ mod tests {
         assert_eq!(machine.bridge.cpu().registers().pc, 0x0038);
         assert_eq!(machine.bridge.cpu().registers().sp, 0xCFFE);
         assert_eq!(
+            machine.memory().read(0xCFFF),
+            BusRead::Driven((pc_after_instruction >> 8) as u8)
+        );
+        assert_eq!(
+            machine.memory().read(0xCFFE),
+            BusRead::Driven(pc_after_instruction as u8)
+        );
+        assert_eq!(
             machine.bridge.cpu().next_action().unwrap(),
             Z80Action::InstructionBoundary { opcode: 0xFF }
         );
