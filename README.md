@@ -401,4 +401,4 @@ G0 PASS; G1 DEFERRED até runtime SMS executável; G2 PARTIAL/OPEN; G3 em andame
 - O ciclo INTACK documentado e implementado como candidato possui cinco T-states: T1, T2, TW1, TW2 e T3. WAIT é observado em T2/TW1/TW2; dois TW são obrigatórios. O perfil SMS1 admitido autoriza somente IM1, com vetor ignorado e efeito de dispositivo NONE.
 - IM0/IM2, serviço IM1, snapshot composto, replay, E7/E8 e BUSREQ/BUSACK continuam no plano. Nenhuma ROM/BIOS será executada antes da conclusão do Z80 e do gate manual designado.
 
-Detalhes e estados por etapa: `docs/z80/Z80_COMPLETION_TRACKING_PLAN_20261226.md` e `docs/z80/Z80_FULL_AUDIT_20261226.md`.
+Detalhes técnicos: `docs/z80/Z80_FULL_AUDIT_20261226.md` e `docs/z80/Z80_INTACK_004_BUS_CONTRACT.md`. O plano de rastreabilidade por etapa está na PR documental [#2137](https://github.com/leonardo201800478/SUN/pull/2137).
