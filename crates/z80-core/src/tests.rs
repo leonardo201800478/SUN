@@ -15000,3 +15000,144 @@ fn im0_injected_fd_prefix_continues_through_memory_fetched_indexed_cb() {
         Z80Action::InstructionBoundary { opcode: 0x06 }
     );
 }
+
+
+fn complete_im0_acknowledge_without_restore(
+    cpu: &mut Z80,
+    injected_opcode: u8,
+    wait_tstates: u8,
+) -> u64 {
+    assert!(wait_tstates <= 2);
+    let transaction_id = cpu.begin_instruction().unwrap();
+    cpu.complete_interrupt_acknowledge_tstate(Z80TStateInput::default(), None)
+        .unwrap();
+    cpu.complete_interrupt_acknowledge_tstate(
+        wait_for_key(
+            io_key(transaction_id),
+            0,
+            WaitBoundary::T2Falling,
+            wait_tstates >= 1,
+        ),
+        None,
+    )
+    .unwrap();
+    cpu.complete_interrupt_acknowledge_tstate(
+        wait_for_key(
+            io_key(transaction_id),
+            1,
+            WaitBoundary::TwFalling,
+            wait_tstates >= 2,
+        ),
+        None,
+    )
+    .unwrap();
+    cpu.complete_interrupt_acknowledge_tstate(
+        wait_for_key(
+            io_key(transaction_id),
+            2,
+            WaitBoundary::TwFalling,
+            false,
+        ),
+        None,
+    )
+    .unwrap();
+    cpu.complete_interrupt_acknowledge_tstate(
+        Z80TStateInput::default(),
+        Some(im2_interrupt_vector_sample(transaction_id, injected_opcode)),
+    )
+    .unwrap();
+    cpu.complete_interrupt_acknowledge_tstate(Z80TStateInput::default(), None)
+        .unwrap();
+    transaction_id
+}
+
+fn complete_im0_memory_read_cycle_without_restore(
+    cpu: &mut Z80,
+    transaction_id: u64,
+    address: u16,
+    data: u8,
+    wait_tstates: u8,
+) {
+    let Z80Action::MemoryRead(t1) = cpu.next_action().unwrap() else {
+        panic!("expected IM0 continuation memory-read T1");
+    };
+    assert_eq!(t1.transaction_id, transaction_id);
+    assert_eq!(t1.address, address);
+    assert_eq!(t1.phase, MemoryReadPhase::T1);
+    cpu.complete_memory_read_tstate(Z80TStateInput::default())
+        .unwrap();
+    cpu.complete_memory_read_tstate(wait_for_key(
+        io_key(transaction_id),
+        0,
+        WaitBoundary::T2Falling,
+        wait_tstates != 0,
+    ))
+    .unwrap();
+    for wait_index in 1..=u32::from(wait_tstates) {
+        cpu.complete_memory_read_tstate(wait_for_key(
+            io_key(transaction_id),
+            wait_index,
+            WaitBoundary::TwFalling,
+            wait_index < u32::from(wait_tstates),
+        ))
+        .unwrap();
+    }
+    cpu.complete_memory_read_tstate(memory_io(transaction_id, data))
+        .unwrap();
+}
+
+#[test]
+fn im0_injected_jp_nn_partitioned_restore_matches_uninterrupted_execution() {
+    let initial = Z80Registers {
+        pc: 0x6700,
+        r: 0xFE,
+        ..Z80Registers::default()
+    };
+    let mut uninterrupted = im0_pending_cpu(initial);
+    let mut restored = uninterrupted;
+
+    let uninterrupted_intack =
+        complete_im0_acknowledge_without_restore(&mut uninterrupted, 0xC3, 2);
+    let restored_intack = complete_im0_acknowledge_with_wait(&mut restored, 0xC3, 2);
+    assert_eq!(uninterrupted_intack, restored_intack);
+    assert_eq!(uninterrupted.snapshot(), restored.snapshot());
+
+    complete_im0_memory_read_cycle_without_restore(
+        &mut uninterrupted,
+        uninterrupted_intack + 1,
+        initial.pc,
+        0x34,
+        2,
+    );
+    complete_im0_memory_read_cycle(
+        &mut restored,
+        restored_intack + 1,
+        initial.pc,
+        0x34,
+        2,
+    );
+    assert_eq!(uninterrupted.snapshot(), restored.snapshot());
+
+    complete_im0_memory_read_cycle_without_restore(
+        &mut uninterrupted,
+        uninterrupted_intack + 2,
+        initial.pc.wrapping_add(1),
+        0x12,
+        0,
+    );
+    complete_im0_memory_read_cycle(
+        &mut restored,
+        restored_intack + 2,
+        initial.pc.wrapping_add(1),
+        0x12,
+        0,
+    );
+    assert_eq!(uninterrupted.snapshot(), restored.snapshot());
+    assert_eq!(uninterrupted.registers().pc, 0x1234);
+
+    assert_eq!(
+        uninterrupted.acknowledge_instruction_boundary(),
+        restored.acknowledge_instruction_boundary()
+    );
+    assert_eq!(uninterrupted.snapshot(), restored.snapshot());
+}
