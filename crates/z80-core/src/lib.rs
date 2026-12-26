@@ -3416,6 +3416,13 @@ impl Z80 {
             let next_transaction_id = transaction_id
                 .checked_add(1)
                 .ok_or(Z80Error::RequestIdExhausted)?;
+            if self.architectural_state.interrupt_mode == Z80InterruptMode::Mode1 {
+                // Reserve enough identifier space for INTACK plus both
+                // independently committed stack writes before consuming INT.
+                transaction_id
+                    .checked_add(2)
+                    .ok_or(Z80Error::RequestIdExhausted)?;
+            }
             let refresh_after_m1 =
                 (self.registers.r & 0x80) | (self.registers.r.wrapping_add(1) & 0x7F);
             let refresh_address = u16::from_be_bytes([self.registers.i, refresh_after_m1]);
@@ -3707,7 +3714,6 @@ impl Z80 {
                         Some(sample.value() as u8)
                     }
                 };
-                self.registers.r = state.refresh_after_m1;
                 if state.interrupt_mode == Z80InterruptMode::Mode1 {
                     // IM1 is the fixed RST 38h service path. Reuse the already
                     // validated RST stack sequencer, but keep the synthetic
@@ -3717,6 +3723,7 @@ impl Z80 {
                         .transaction_id
                         .checked_add(2)
                         .ok_or(Z80Error::RequestIdExhausted)?;
+                    self.registers.r = state.refresh_after_m1;
                     self.next_transaction_id = next_transaction_id;
                     self.execution = Execution::RstPreWrite(RstPreWriteState {
                         transaction_id: state.transaction_id,
@@ -3730,6 +3737,7 @@ impl Z80 {
                         refresh_after_m1: state.refresh_after_m1,
                     });
                 } else {
+                    self.registers.r = state.refresh_after_m1;
                     self.execution = Execution::InterruptAcknowledgeComplete {
                         transaction_id: state.transaction_id,
                         interrupt_mode: state.interrupt_mode,
