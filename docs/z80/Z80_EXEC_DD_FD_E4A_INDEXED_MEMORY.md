@@ -1,6 +1,6 @@
 # Z80-05 — DD/FD E4A indexed-memory load/store
 
-**Status on this branch:** IMPLEMENTED; workflow validation PENDING; merge PENDING.
+**Status:** MERGED in PR #2127; merge SHA `359fae3a3bc2b27450939dba970ef3dc47b40d66`. PR HEAD `6dbf62b558d5921bb8bab1eac3eefd680106db73` passed the applicable automated tests.
 **Snapshot schema:** v37.
 **Scope:** E4A only; E4B, E4C and DDCB/FDCB remain outside this change.
 
@@ -22,7 +22,7 @@ The displacement is signed 8-bit. Effective address calculation wraps modulo 16 
 
 ## State, snapshot and evidence
 
-The V2 continuation reuses the existing internal-T-state continuation representation and adds explicit indexed displacement/immediate/load/store purposes to memory transaction state. Snapshot schema advances from v36 to v37 because the legal resumable continuation state space now includes E4A transactions. Restore validation checks prefix, IX/IY identity, PC, transaction sequence, flags, refresh, effective address, payload and WAIT-safe boundaries.
+The V2 continuation reuses the existing internal-T-state continuation representation and adds explicit indexed displacement/immediate/load/store purposes to memory transaction state. Snapshot schema advanced from v36 to v37 because the legal resumable continuation state space now includes E4A transactions. E4A is integrated in `main`; E4B advances the candidate schema to v38 in its separate indexed-ALU continuation. Restore validation checks prefix, IX/IY identity, PC, transaction sequence, flags, refresh, effective address, payload and WAIT-safe boundaries.
 
 - WZ = effective address: **OBSERVATION** from V1 compatibility behavior; not asserted as a universal physical-clone fact.
 - Conventional H/L memory-form exception: documented by ZiLOG; V1 tests provide additional behavioral corroboration.
@@ -37,4 +37,5 @@ Test: dd_fd_indexed_memory_e4a_covers_all_30_encodings_waits_wrap_and_replay. It
 - IMPLEMENTED: source and tests committed to the prepared feature branch.
 - VALIDATED: PENDING GitHub workflow.
 - MERGED: PENDING.
-- E4B/E4C: PENDING, separate subsequent batches.
+- E4B: separate candidate batch documented in `Z80_EXEC_DD_FD_E4B_INDEXED_ALU.md`.
+- E4C: PENDING, next indexed-memory batch after E4B integration.
