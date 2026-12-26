@@ -7361,8 +7361,11 @@ impl Z80 {
                             purpose: MemoryReadPurpose::LoadAAbsolute { address },
                         });
                     }
-                    MemoryReadPurpose::LoadAAbsolute { .. } => {
+                    MemoryReadPurpose::LoadAAbsolute { address } => {
                         self.registers.a = sample.value() as u8;
+                        // OBSERVATION: F-023/F-003 models WZ as the absolute
+                        // effective address incremented with 16-bit wrapping.
+                        self.architectural_state.wz = Some(address.wrapping_add(1));
                         self.execution = Execution::InstructionBoundary { opcode: 0x3A };
                     }
                     MemoryReadPurpose::LoadHlAbsoluteAddressLow => {
@@ -7412,8 +7415,10 @@ impl Z80 {
                             },
                         });
                     }
-                    MemoryReadPurpose::LoadHlAbsoluteHigh { low_byte, .. } => {
+                    MemoryReadPurpose::LoadHlAbsoluteHigh { address, low_byte } => {
                         self.registers.hl = u16::from_le_bytes([low_byte, sample.value() as u8]);
+                        // OBSERVATION: F-023/F-004 models BASE LD HL,(nn) as nn+1.
+                        self.architectural_state.wz = Some(address.wrapping_add(1));
                         self.execution = Execution::InstructionBoundary { opcode: 0x2A };
                     }
                     MemoryReadPurpose::StoreHlAbsoluteAddressLow { data } => {
@@ -7603,11 +7608,9 @@ impl Z80 {
                             transfer.pair,
                             u16::from_le_bytes([low_data_byte, sample.value() as u8]),
                         );
-                        if matches!(transfer.prefix, M1Prefix::IndexIx | M1Prefix::IndexIy) {
-                            // OBSERVATION: V1 records WZ/MEMPTR as address+1 for DD/FD
-                            // absolute index-pair transfers; ZiLOG does not specify this latch.
-                            self.architectural_state.wz = Some(address.wrapping_add(1));
-                        }
+                        // OBSERVATION: F-023/F-004 models ED and DD/FD absolute
+                        // register-pair loads as effective address + 1.
+                        self.architectural_state.wz = Some(address.wrapping_add(1));
                         self.execution = Execution::PrefixedInstructionBoundary {
                             prefix: transfer.prefix,
                             opcode: transfer.opcode,
@@ -7670,10 +7673,14 @@ impl Z80 {
                     }
                     MemoryReadPurpose::LoadAIndirectBc => {
                         self.registers.a = sample.value() as u8;
+                        // OBSERVATION: F-023/F-002 uses effective address + 1.
+                        self.architectural_state.wz = Some(read.address.wrapping_add(1));
                         self.execution = Execution::InstructionBoundary { opcode: 0x0A };
                     }
                     MemoryReadPurpose::LoadAIndirectDe => {
                         self.registers.a = sample.value() as u8;
+                        // OBSERVATION: F-023/F-002 uses effective address + 1.
+                        self.architectural_state.wz = Some(read.address.wrapping_add(1));
                         self.execution = Execution::InstructionBoundary { opcode: 0x1A };
                     }
                     MemoryReadPurpose::LoadAIndirectHl => {
@@ -8657,11 +8664,9 @@ impl Z80 {
                         {
                             return Err(Z80Error::InvalidSnapshot);
                         }
-                        if matches!(transfer.prefix, M1Prefix::IndexIx | M1Prefix::IndexIy) {
-                            // OBSERVATION: V1 records WZ/MEMPTR as address+1 for DD/FD
-                            // absolute index-pair transfers; ZiLOG does not specify this latch.
-                            self.architectural_state.wz = Some(address.wrapping_add(1));
-                        }
+                        // OBSERVATION: F-023/F-004 models ED and DD/FD absolute
+                        // register-pair stores as effective address + 1.
+                        self.architectural_state.wz = Some(address.wrapping_add(1));
                         self.execution = Execution::PrefixedInstructionBoundary {
                             prefix: transfer.prefix,
                             opcode: transfer.opcode,
@@ -9144,6 +9149,22 @@ impl Z80 {
                         };
                     }
                     _ => {
+                        match write.purpose {
+                            MemoryWritePurpose::StoreAIndirectBc
+                            | MemoryWritePurpose::StoreAIndirectDe
+                            | MemoryWritePurpose::StoreAAbsolute => {
+                                // OBSERVATION: F-023/F-002/F-003: the high WZ
+                                // byte comes from A; only the low address byte increments.
+                                let low = write.address.wrapping_add(1) & 0x00FF;
+                                self.architectural_state.wz =
+                                    Some((u16::from(write.data) << 8) | low);
+                            }
+                            MemoryWritePurpose::StoreHlAbsoluteHigh { address, .. } => {
+                                // OBSERVATION: F-023/F-004 BASE LD (nn),HL uses nn+1.
+                                self.architectural_state.wz = Some(address.wrapping_add(1));
+                            }
+                            _ => {}
+                        }
                         self.execution = Execution::InstructionBoundary {
                             opcode: write.purpose.opcode(),
                         };
