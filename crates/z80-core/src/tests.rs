@@ -14037,7 +14037,7 @@ fn sms1_intack_authorization(
 }
 
 #[test]
-fn accepted_sms1_im1_intack_runs_five_states_and_snapshots_each_phase() {
+fn accepted_sms1_im1_intack_runs_six_states_and_snapshots_each_phase() {
     let mut cpu = Z80::new_with_identity(
         Z80Registers {
             pc: 0x1000,
@@ -14180,8 +14180,26 @@ fn accepted_sms1_im1_intack_runs_five_states_and_snapshots_each_phase() {
     assert_eq!(t3_pins.phase, InterruptAcknowledgePhase::T3);
     assert!(!t3_pins.iorq_n);
     assert!(!t3_pins.vector_sample);
-    assert!(t3_pins.refresh_on_completion);
-    assert_eq!(t3_pins.refresh_address, 0x1280);
+    assert!(!t3_pins.refresh_on_completion);
+    assert_eq!(t3_pins.address, pc_after_instruction);
+    cpu.complete_interrupt_acknowledge_tstate(Z80TStateInput::default(), None)
+        .unwrap();
+    cpu = Z80::restore(cpu.snapshot()).unwrap();
+
+    assert_eq!(cpu.registers().pc, pc_after_instruction);
+    assert_eq!(cpu.registers().r, r_after_instruction);
+    let Z80Action::InterruptAcknowledge(t4_pins) = cpu.next_action().unwrap() else {
+        panic!("INTACK T4 refresh expected");
+    };
+    assert_eq!(t4_pins.phase, InterruptAcknowledgePhase::T4);
+    assert!(t4_pins.m1_n);
+    assert!(t4_pins.iorq_n);
+    assert!(!t4_pins.mreq_n);
+    assert!(!t4_pins.rfsh_n);
+    assert!(!t4_pins.wait_sample);
+    assert!(!t4_pins.vector_sample);
+    assert!(t4_pins.refresh_on_completion);
+    assert_eq!(t4_pins.address, 0x1280);
     cpu.complete_interrupt_acknowledge_tstate(Z80TStateInput::default(), None)
         .unwrap();
 
