@@ -12852,7 +12852,6 @@ fn dd_fd_ld_sp_ix_iy_uses_two_internal_tstates_and_restores() {
     }
 }
 
-
 struct IndexedCbE5Case<'a> {
     prefixes: &'a [u8],
     index_base: u16,
@@ -12864,9 +12863,7 @@ struct IndexedCbE5Case<'a> {
     restore_each_tstate: bool,
 }
 
-fn run_indexed_cb_e5_case(
-    case: IndexedCbE5Case<'_>,
-) -> (Z80, u32, u16, u8, u8, Vec<(u16, u8)>) {
+fn run_indexed_cb_e5_case(case: IndexedCbE5Case<'_>) -> (Z80, u32, u16, u8, u8, Vec<(u16, u8)>) {
     let IndexedCbE5Case {
         prefixes,
         index_base,
@@ -12947,8 +12944,7 @@ fn run_indexed_cb_e5_case(
         elapsed += 1;
     }
 
-    let effective_address =
-        index_base.wrapping_add_signed(i16::from(displacement as i8));
+    let effective_address = index_base.wrapping_add_signed(i16::from(displacement as i8));
     elapsed += complete_ed_pair_memory_read(
         &mut cpu,
         displacement_transaction_id + 2,
@@ -12960,7 +12956,10 @@ fn run_indexed_cb_e5_case(
     let Z80Action::MemoryRead(effective_read_t4) = cpu.next_action().unwrap() else {
         panic!("expected indexed-CB effective-read T4");
     };
-    assert_eq!(effective_read_t4.transaction_id, displacement_transaction_id + 2);
+    assert_eq!(
+        effective_read_t4.transaction_id,
+        displacement_transaction_id + 2
+    );
     assert_eq!(effective_read_t4.address, effective_address);
     assert_eq!(effective_read_t4.phase, MemoryReadPhase::T4);
     cpu.complete_memory_read_tstate(Z80TStateInput::default())
@@ -13091,12 +13090,18 @@ fn dd_fd_indexed_cb_e5_executes_all_512_subopcodes_with_v2_flag_policy() {
             let (expected_result, expected_flags, writes_memory) =
                 expected_indexed_cb_e5(subopcode, 0x96, 0xA5);
             assert_eq!(result, expected_result, "{prefix:02X} {subopcode:02X}");
-            assert_eq!(cpu.architectural_state.f, expected_flags, "{prefix:02X} {subopcode:02X}");
+            assert_eq!(
+                cpu.architectural_state.f, expected_flags,
+                "{prefix:02X} {subopcode:02X}"
+            );
             if writes_memory {
                 assert_eq!(writes, vec![(address, expected_result)]);
                 assert_eq!(elapsed, 23);
             } else {
-                assert!(writes.is_empty(), "BIT must be read-only: {prefix:02X} {subopcode:02X}");
+                assert!(
+                    writes.is_empty(),
+                    "BIT must be read-only: {prefix:02X} {subopcode:02X}"
+                );
                 assert_eq!(result, 0x96);
                 assert_eq!(elapsed, 20);
             }
@@ -13115,12 +13120,7 @@ fn dd_fd_indexed_cb_e5_executes_all_512_subopcodes_with_v2_flag_policy() {
 fn dd_fd_indexed_cb_e5_waits_snapshot_replay_and_prefix_replacement() {
     let waits = [1_u8, 2, 3, 4, 5, 6, 7];
     let no_waits = [0_u8; 7];
-    for prefixes in [
-        [0xDD_u8, 0xDD],
-        [0xFD, 0xFD],
-        [0xDD, 0xFD],
-        [0xFD, 0xDD],
-    ] {
+    for prefixes in [[0xDD_u8, 0xDD], [0xFD, 0xFD], [0xDD, 0xFD], [0xFD, 0xDD]] {
         let (continuous, elapsed, address, result, _, writes) =
             run_indexed_cb_e5_case(IndexedCbE5Case {
                 prefixes: &prefixes,
@@ -13148,7 +13148,14 @@ fn dd_fd_indexed_cb_e5_waits_snapshot_replay_and_prefix_replacement() {
         assert_eq!(result, restored_result);
         assert_eq!(writes, restored_writes);
         assert_eq!(elapsed, 23 + 4 * (prefixes.len() as u32 - 1));
-        assert_eq!(restored_elapsed, elapsed + waits[..prefixes.len() + 5].iter().map(|v| u32::from(*v)).sum::<u32>());
+        assert_eq!(
+            restored_elapsed,
+            elapsed
+                + waits[..prefixes.len() + 5]
+                    .iter()
+                    .map(|v| u32::from(*v))
+                    .sum::<u32>()
+        );
     }
 }
 
@@ -13159,8 +13166,7 @@ fn dd_fd_indexed_cb_e5_bit_is_read_only_and_signed_address_wraps() {
         (0xDD_u8, 0x0000_u16, 0x80_u8, 0xFF80_u16),
         (0xFD, 0xFFFF, 0x01, 0x0000),
     ] {
-        let (cpu, elapsed, address, _, _, writes) =
-            run_indexed_cb_e5_case(IndexedCbE5Case {
+        let (cpu, elapsed, address, _, _, writes) = run_indexed_cb_e5_case(IndexedCbE5Case {
                 prefixes: &[prefix],
                 index_base,
                 displacement,
