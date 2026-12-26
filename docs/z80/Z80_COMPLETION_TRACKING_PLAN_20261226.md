@@ -2,10 +2,11 @@
 
 **Data:** 2026-12-26
 **Tipo:** plano de execução e rastreabilidade de longa duração
-**Baseline:** `main` em `31795e4fba643c3eaabe9406d5f1e48946dbf8eb`
+**Baseline inicial:** `main` em `31795e4fba643c3eaabe9406d5f1e48946dbf8eb`.
+**Última integração registrada:** PR #2138 squash-merged em `99c3c852d6a0a90efd4504c0986c24ca64edd717` (26/12/2026).
 **Auditoria-base:** PR #2135 (MERGED)
 **Primeira correção:** PR #2136 (MERGED)
-**Estado desta PR:** tracking documental; deve permanecer OPEN até todos os critérios deste documento estarem concluídos e integrados em `main`.
+**Estado desta PR:** tracking documental incremental; permanece OPEN enquanto houver marcos obrigatórios do Z80 pendentes. Cada marco funcional concluído pode ser integrado em `main` por sua própria PR validada.
 
 ---
 
@@ -13,7 +14,7 @@
 
 Este documento é o índice operacional único para concluir o Z80 do SUN V2. Ele transforma os achados da auditoria integral #2135 e a pesquisa técnica complementar recebida do Gemini em etapas executáveis, critérios de aceite, evidências exigidas e estados rastreáveis.
 
-**Esta PR é a PR-mestre documental de acompanhamento.** A implementação funcional inteira (07B–13) está concentrada na única PR funcional #2138, na mesma branch, por commits incrementais. Ambas permanecem abertas/Draft até todos os critérios do plano estarem cumpridos. Só poderá ser encerrada quando:
+**Esta PR #2137 é o índice documental de acompanhamento.** A implementação funcional será entregue em marcos independentes, com uma única PR funcional de produção aberta por vez. O primeiro marco foi integrado pela PR #2138 (`99c3c852d6a0a90efd4504c0986c24ca64edd717`). A próxima PR funcional deverá fechar 07E IM0. Esta PR documental só poderá ser encerrada quando:
 
 1. todas as etapas obrigatórias estiverem marcadas como MERGED;
 2. todos os critérios de aceite e testes discriminantes estiverem satisfeitos;
@@ -34,7 +35,7 @@ Não fechar esta PR apenas porque o plano foi aprovado, porque todos os códigos
 - Distinguir sempre `SAMPLE`, `COMMIT`, WAIT externo e TW automático interno.
 - Preservar `BlockUnresolved` e UNKNOWNs fora de operações/perfis explicitamente admitidos. Não fabricar fronteiras temporais, vetores ou efeitos de dispositivo.
 - Classificar evidências como FACT, OBSERVATION, HYPOTHESIS/INFERENCE ou UNKNOWN. Emulador de referência não é prova isolada.
-- Uma única PR funcional-mestre de produção: #2138. Todas as etapas 07B–13 são commits incrementais nessa mesma branch/PR; cada etapa inclui código, testes discriminantes e atualização documental. Não abrir PR funcional paralela nem fazer merge intermediário. Esta PR #2137 é o índice documental e também permanece aberta.
+- Uma única PR funcional de produção aberta por vez. Dividir o fechamento do Z80 em marcos completos e verificáveis; integrar cada marco validado por squash antes de abrir a próxima PR. Cada marco inclui código, testes discriminantes e atualização documental. Não manter uma PR monolítica até a conclusão de todas as etapas, nem empilhar PRs funcionais. Esta PR #2137 é o índice documental contínuo.
 - Nunca commitar diretamente em `main`. Criar branch, validar o SHA exato, integrar por squash quando os gates aplicáveis estiverem PASS.
 - Durante a conclusão do Z80, manter adiados os gates locais finais deliberadamente reservados até todos os lotes estarem integrados; CI automatizado de cada PR funcional continua obrigatório.
 - PR #2134 (YM2413/Manus) permanece pausada/intocada; PR #2050 permanece HOLD; PR #2054 permanece fora do escopo deste plano.
@@ -46,10 +47,11 @@ Não fechar esta PR apenas porque o plano foi aprovado, porque todos os códigos
 |---|---|---|
 | Auditoria integral Z80 | MERGED | PR #2135; `docs/z80/Z80_FULL_AUDIT_20261226.md` |
 | Z80-07A — saída de HALT por NMI | MERGED | PR #2136; amostragem da borda NMI no T4 do M1 repetido de HALT |
-| INT acceptance 07B | VALIDATED — NOT MERGED | PR #2138, SHA `5f890dc77e82b02f19471787fa1814f49ad5d4bd`; CI + R4 PASS |
-| INT acknowledge 07C (five-T predecessor) | VALIDATED historically — SUPERSEDED | SHA `fc892bc01885f8f5c758659b4ae8cd9e2394f973`; its five-state INTACK is replaced by the T4 refresh-tail correction now under validation |
-| IM0/IM1/IM2 service | IM1 IMPLEMENTED candidate / validation pending; IM0 and IM2 NOT IMPLEMENTED | IM1 enters the resumable RST 38h stack path after INTACK; IM0/IM2 still retain explicit service-pending fail-closed state |
-| Snapshot composto CPU/adapter/bridge/CHRONOS | NOT IMPLEMENTED | snapshots locais existem; falta corte composto atômico |
+| INT acceptance 07B | MERGED | PR #2138; merge SHA `99c3c852d6a0a90efd4504c0986c24ca64edd717`; validated functional HEAD `8254e254f46431cc236ddbafd946dc28b1bbf312` |
+| INT acknowledge 07C (six-T + T4 refresh tail) | MERGED | PR #2138; T3 vector SAMPLE, T4 refresh tail, R increment and terminal adapter ledger; earlier five-T predecessor superseded |
+| IM1 / generic IM2 service | MERGED | PR #2138; IM1 13T software model; generic IM2 19T software model with raw vector, stack/table reads and address wrap; SMS1 remains IM1-only |
+| IM0 service | PARTIAL — tested subset merged; full closure PENDING | PR #2138 integrates tested injected-opcode/operand/prefix/WAIT cases; next functional milestone closes 07E |
+| Bridge snapshot + NOP partition | VALIDATED + MERGED (partial scopes) | PR #2138: bridge-owned clock/CPU/adapter/pending-state snapshot; NOP restore after each T-state; full SMS machine snapshot and general replay remain pending |
 | E7 — WZ/Q/flags | OPEN | campos opcionais/UNKNOWN e transições por família incompletas |
 | E8 — ZEXDOC/ZEXALL | BLOCKED | só iniciar após fechamento formal de E7 |
 | Reset contract | OPEN | não há contrato/API pública V2 completa de reset do processador |
@@ -77,8 +79,7 @@ Critérios já integrados:
 
 ### Z80-07B — Aceitação de INT e fronteira de instrução
 
-**Estado: VALIDATED — NOT MERGED.**
-**SHA validado:** `5f890dc77e82b02f19471787fa1814f49ad5d4bd`; SUN V2 CI `51975789151` SUCCESS; R4 `51975789109` SUCCESS.
+**Estado: MERGED — PR #2138, merge SHA `99c3c852d6a0a90efd4504c0986c24ca64edd717`.** Validado no functional HEAD `8254e254f46431cc236ddbafd946dc28b1bbf312`; SUN V2 CI `52009174481` SUCCESS; R4 `52009174482` SUCCESS.
 **Dependência:** 07A integrada.
 
 Implementar:
@@ -102,7 +103,7 @@ Aceite: decisão de aceitação reproduzível, estado de interrupção serializ�
 
 ### Z80-07C — Interrupt Acknowledge no bus adapter e na bridge
 
-**Estado: VALIDATED — não mergeado no predecessor cinco-T; T4 correction VALIDATED no SHA dd145c99dc7e5ae1bd92b80b17abd5616c92ef0a.**
+**Estado: MERGED — PR #2138, merge SHA `99c3c852d6a0a90efd4504c0986c24ca64edd717`.** O predecessor cinco-T foi superseded; o contrato integrado usa T4 refresh tail.
 **Dependência:** 07B.
 
 Implementar um ciclo tipado e retomável:
@@ -131,7 +132,7 @@ Aceite: adapter deixa de rejeitar o tipo somente para o contrato/perfil explicit
 **Estado: PARTIAL — IM1 VALIDATED; IM2 VALIDATED no core genérico, sem autorização de dispositivo.**
 **Dependência:** 07C.
 
-**Implementação IM1 (PR #2138): VALIDATED — NOT MERGED.** Código core e integração SMS machine no functional branch; snapshot CPU-local v45. Após INTACK T4, o serviço usa T5 interno e o sequenciador de stack-entry: push high/low do PC em transações de memória separadas, WAIT/commit por ledger, wrap de SP e boundary no PC `0038h`. O contexto sintético RST é metadado interno, não opcode fisicamente buscado. Snapshot/restore é exercitado no prewrite, T5 e em cada fase de escrita. **Validação exata:** functional HEAD `dd145c99dc7e5ae1bd92b80b17abd5616c92ef0a`; SUN V2 CI `51988971386` SUCCESS; R4 `51988971527` SUCCESS. Windows SMS component regression: 124 testes PASS, incluindo `accepted_sms1_im1_intack_runs_six_states_and_snapshots_each_phase` e `sms1_profile_executes_im1_intack_without_clearing_external_int_level`; Windows Rust workspace regression, Linux A08-5, docs hygiene e R3 também SUCCESS. Jobs condicionais SKIPPED não contam como PASS.
+**Implementação IM1 (PR #2138): MERGED.** Código core e integração SMS machine no functional branch; snapshot CPU-local v45. Após INTACK T4, o serviço usa T5 interno e o sequenciador de stack-entry: push high/low do PC em transações de memória separadas, WAIT/commit por ledger, wrap de SP e boundary no PC `0038h`. O contexto sintético RST é metadado interno, não opcode fisicamente buscado. Snapshot/restore é exercitado no prewrite, T5 e em cada fase de escrita. **Validação exata:** functional HEAD `dd145c99dc7e5ae1bd92b80b17abd5616c92ef0a`; SUN V2 CI `51988971386` SUCCESS; R4 `51988971527` SUCCESS. Windows SMS component regression: 124 testes PASS, incluindo `accepted_sms1_im1_intack_runs_six_states_and_snapshots_each_phase` e `sms1_profile_executes_im1_intack_without_clearing_external_int_level`; Windows Rust workspace regression, Linux A08-5, docs hygiene e R3 também SUCCESS. Jobs condicionais SKIPPED não contam como PASS.
 
 **Pesquisa primária vinculante — ZiLOG UM008011-0816:**
 - IM1 responde executando RST para `0038h`, empilhando o PC; o manual descreve a resposta como equivalente à resposta NMI, com destino `0038h` em vez de `0066h` e os dois wait states adicionais do acknowledge (seção *CPU Response*, pp. 19–20).
@@ -167,8 +168,8 @@ Aceite: traces completos, estado final e tempos coerentes com fontes primárias 
 
 ### Z80-07E — Serviço IM0 e opcode injetado
 
-**Estado: NOT STARTED.**
-**Dependência:** 07C; recomenda-se após 07D para reutilizar o caminho de acknowledge validado.
+**Estado: PARTIAL — subconjunto testado MERGED na PR #2138; fechamento integral PENDING.**
+**Dependência:** 07C e caminho INTACK integrado.
 
 Implementar:
 - Byte de opcode fornecido pelo dispositivo como fetch inicial da instrução.
@@ -182,7 +183,7 @@ Aceite: instruções injetadas executam pelo mesmo decoder/stepper sem caminho p
 
 ### Z80-08A — Snapshot/restore composto CPU + adapter + bridge + CHRONOS
 
-**Estado: NOT STARTED.**
+**Estado: PARTIAL — bridge-owned snapshot VALIDATED + MERGED na PR #2138; snapshot completo da máquina SMS PENDING.**
 **Dependências:** fluxos de interrupção e transações necessários definidos.
 
 Definir primeiro safe points suportados e explicitamente não suportados. Capturar atomicamente, conforme o safe point:
@@ -366,34 +367,33 @@ Os gates locais finais ficam adiados conforme a regra operacional durante a conc
 
 ## 7. Quadro mestre de acompanhamento
 
-Atualizar este quadro a cada commit/etapa na PR-mestre funcional #2138. Nunca marcar VALIDATED ou MERGED antes da evidência correspondente. Todas as etapas funcionais de 07B a 13 serão commits incrementais na mesma branch/PR #2138; não abrir PR funcional paralela para esses lotes.
+Atualizar este quadro a cada marco funcional. Nunca marcar VALIDATED ou MERGED antes da evidência correspondente. Manter uma única PR funcional de produção aberta por vez; marcos validados são integrados por squash independentemente, e a PR seguinte parte da main atualizada.
 
 | Etapa | Estado inicial | PR / SHA integrado | Critério de conclusão |
 |---|---|---|---|
 | Auditoria integral | MERGED | #2135 | Auditoria e backlog no repositório |
 | 07A HALT/NMI | MERGED | #2136 / `31795e4fba643c3eaabe9406d5f1e48946dbf8eb` | NMI sai de HALT no T4 |
-| 07B INT acceptance | VALIDATED — NOT MERGED | [PR-mestre #2138](https://github.com/leonardo201800478/SUN/pull/2138) / SHA `5f890dc77e82b02f19471787fa1814f49ad5d4bd` | Aceitação, EI/DI, IFF, HALT, prioridade e snapshot; CI/R4 PASS |
-| 07C INTACK + T4 refresh tail | VALIDATED — NOT MERGED | code SHA `dd145c99dc7e5ae1bd92b80b17abd5616c92ef0a`; SUN V2 CI `51988971386` SUCCESS; R4 `51988971527` SUCCESS. Docs-only HEAD `5e4cc10745912a649128340e9f58da996f4011ce`; SUN V2 CI `51989505257` IN PROGRESS (SMS components/workspace regressions running; docs hygiene, Linux A08-5, R3 SUCCESS); R4 `51989505290` SUCCESS. Predecessor cinco-T `fc892bc...` superseded. | T1/T2/TW1/TW2/T3 vector SAMPLE/T4 refresh; ledger terminal em T4; R atualizado em T4; WAIT T2/TW1/TW2; SMS1 IM1 capability preservada |
-| 07D IM1 | VALIDATED — NOT MERGED | #2138 SHA `dd145c99dc7e5ae1bd92b80b17abd5616c92ef0a`; SUN V2 CI `51988971386` SUCCESS; R4 `51988971527` SUCCESS | 6T INTACK + T5 interno + push PC high/low; 13T candidate, WAIT, ledger commit, SP wrap, snapshots; vetor fixo `0038h` |
-| 07D IM2 | VALIDATED — NOT MERGED | #2138 SHA `1ff93ea6a34089dff21f49bf307d13d2a3392217`; SUN V2 CI `51991704119` SUCCESS; R4 `51991704132` SUCCESS | 19T; raw vector; stack high/low; table low/high; wrap FFFF→0000; WAIT; snapshots; WZ preservado, sem atribuição inventada |
-| 07E IM0 | VALIDATED — tested subset; closure pending | #2138 HEAD `fc697bc3be85fadc211ed90bc843151458e06d1e`; Z80 208 tests + SMS machine 125 tests PASS; workspace + R4 PASS; Rust quality pending | Injected NOP, LD A,n, RST, waited JP nn, CB/ED/DD/FD, DD↔FD, DD→ED, injected DD→CB indexed operation; SMS1 IM0 fail-closed |
-| 08A snapshot composto | NOT STARTED | — | Restore atômico e replay determinístico |
-| 08B sete espaços | AUDIT REQUIRED | — | Matriz reconciliada e cobertura validada |
+| 07B INT acceptance | MERGED | [PR #2138](https://github.com/leonardo201800478/SUN/pull/2138), merge SHA `99c3c852d6a0a90efd4504c0986c24ca64edd717` | Aceitação, EI/DI, IFF, HALT, prioridade; CI/R4 PASS no HEAD `8254e254f46431cc236ddbafd946dc28b1bbf312` |
+| 07C INTACK + T4 refresh tail | MERGED | PR #2138, merge SHA `99c3c852d6a0a90efd4504c0986c24ca64edd717`; six-T model and adapter ledger close at T4; predecessor five-T superseded | T1/T2/TW1/TW2/T3 vector SAMPLE/T4 refresh; ledger terminal em T4; R atualizado em T4; WAIT T2/TW1/TW2; SMS1 IM1 capability preservada |
+| 07D IM1 | MERGED | PR #2138, merge SHA `99c3c852d6a0a90efd4504c0986c24ca64edd717` | 6T INTACK + T5 interno + push PC high/low; 13T software model, WAIT, ledger commit, SP wrap, snapshots; vetor `0038h` |
+| 07D IM2 | MERGED | PR #2138, merge SHA `99c3c852d6a0a90efd4504c0986c24ca64edd717` | Core genérico 19T; raw vector; stack high/low; table low/high; wrap FFFF→0000; WAIT; snapshots; SMS1 permanece IM1-only |
+| 07E IM0 | PARTIAL — tested subset MERGED; closure PENDING | PR #2138, merge SHA `99c3c852d6a0a90efd4504c0986c24ca64edd717` | Injected opcode, operand/prefix continuation, WAIT and SMS1 fail-closed cases; complete suspended-phase/prefix matrix remains for next PR |
+| 08A snapshot composto | PARTIAL — bridge layer MERGED; full machine snapshot PENDING | PR #2138, merge SHA `99c3c852d6a0a90efd4504c0986c24ca64edd717` | Bridge clock/CPU/adapter/pending-state round-trip; SMS memory/mapper, VDP, PSG/audio, device queues and replay cursor remain outside |
+| 08B partition/replay baseline | PARTIAL — NOP partition case MERGED | PR #2138, merge SHA `99c3c852d6a0a90efd4504c0986c24ca64edd717` | Snapshot/restore after each T-state equals uninterrupted NOP; broader memory/I/O/WAIT/INT/prefix/event replay pending |
 | 09 E7 WZ/Q/flags | OPEN | — | Gate E7 formalmente fechado |
 | 10 RESET contract | OPEN | — | Reset V2 explícito e testado |
 | 11 modularização | DEFERRED | — | Refatoração sem mudança semântica |
 | 12 E8 ZEXDOC/ZEXALL | BLOCKED | — | Só após E7; resultados avaliados |
 | 13 BUSREQ/BUSACK | NOT STARTED | — | Arbitragem, alta impedância, bloqueio INT/NMI e replay |
 
-## 8. Estado desta PR-mestre
+## 8. Estado desta PR documental
 
-- **OPEN REQUIRED:** esta PR permanece aberta durante todas as etapas.
-- **PR funcional-mestre #2138 também fica em Draft:** manter ambas em Draft enquanto houver qualquer item obrigatório não concluído.
-- **Bloqueio absoluto de merge:** PR #2138 não pode ser integrada à main após a conclusão isolada de 07B, 07C ou qualquer etapa intermediária. Somente após todos os itens obrigatórios 07B–13 concluídos, E7 fechado, E8 executado/avaliado, gates finais aplicáveis PASS e documentação reconciliada.
-- **Commits incrementais permitidos:** adicionar quantos commits forem necessários à mesma branch da PR #2138; não criar outra PR funcional de produção para as etapas listadas.
-- **Atualização obrigatória:** cada etapa/commit registra SHA, CI, testes, evidência, limitações e delta no quadro mestre nesta branch de tracking. SHA de merge permanece vazio até o fechamento integral.
-- **Sem empilhamento funcional:** a existência desta PR documental não autoriza duas PRs de produção concorrentes.
-- **Condição de encerramento:** todos os itens obrigatórios concluídos, E7 fechado, E8 executado/avaliado, gates finais aplicáveis PASS e estado operacional reconciliado. Só então esta PR pode sair de Draft e ser integrada por squash.
+- **OPEN:** esta PR permanece aberta enquanto houver etapas do Z80 não concluídas; não é uma PR funcional e não bloqueia a integração de marcos funcionais independentes.
+- **PR funcional #2138:** MERGED por squash em `99c3c852d6a0a90efd4504c0986c24ca64edd717`; HEAD validado `8254e254f46431cc236ddbafd946dc28b1bbf312`.
+- **Próximo marco funcional:** fechar 07E IM0 em uma nova PR criada a partir da main atualizada.
+- **Política:** uma única PR funcional aberta por vez; concluir, validar e integrar um marco antes de abrir o próximo. Não manter PR monolítica nem empilhar entregas.
+- **Atualização obrigatória:** cada marco registra SHA, CI, testes, evidência, limitações e estado IMPLEMENTED/VALIDATED/MERGED/PENDING/BLOCKED.
+- **Condição de encerramento desta PR documental:** todos os itens obrigatórios concluídos, E7 fechado, E8 executado/avaliado, gates finais aplicáveis PASS e estado operacional reconciliado.
 
 ## 9. Referências internas
 
@@ -416,8 +416,8 @@ Atualizar este quadro a cada commit/etapa na PR-mestre funcional #2138. Nunca ma
 - PR funcional #2138 aberta na branch `feat/z80-07b-int-acceptance-20261226`, baseada em main `31795e4fba643c3eaabe9406d5f1e48946dbf8eb`.
 - 07B VALIDATED no SHA `5f890dc77e82b02f19471787fa1814f49ad5d4bd`: SUN V2 CI `51975789151` SUCCESS; R4 `51975789109` SUCCESS. O SHA anterior `5edc378...` falhou em 3 testes e fixture, corrigidos antes da validação final.
 - A implementação funcional e todas as etapas subsequentes permanecem na mesma branch/PR #2138, com commits incrementais. Contrato 07C criado em `docs/z80/Z80_INTACK_004_BUS_CONTRACT.md` (commit `9b4e87cbd48341708759651fb1c147fcf146790e`).
-- PR #2138 está em Draft e não será liberada para merge até 07B–13, E7, E8 e gates finais estarem concluídos. Nenhuma etapa individual será mergeada.
-- PR documental #2137 permanece OPEN/Draft.
+- PR #2138 foi MERGED como primeiro marco funcional; a próxima PR funcional deverá fechar 07E IM0.
+- PR documental #2137 permanece OPEN para acompanhar os marcos restantes.
 
 
 ## Atualização de execução — 07C INTACK (26/12/2026, revisão do SHA)
@@ -796,3 +796,16 @@ All seven bridge snapshot tests passed, including the combined pending-endpoint 
 **08A status:** VALIDATED for bridge-owned clock/CPU/adapter/pending state. **08B status:** VALIDATED for single-NOP T-state partition invariance only. Neither result closes the full SMS machine/BUS-A06 snapshot or general multi-instruction replay contract; external device state and replay log/cursor remain unimplemented in this bridge-level API.
 
 Exact-HEAD validation for `4e56b7d687299d09962bd03b486da6926b819cd4` is now fully complete: SUN V2 CI run `52007475645` SUCCESS; R4 run `52007475705` SUCCESS; targeted SMS component regression, full Windows workspace regression, Linux A08-5, R3 audit package, documentation hygiene and Rust quality/unit regression all PASS. Release build, fmt and Clippy remain SKIPPED in this selective workflow and are not counted as PASS.
+
+
+## Integração do primeiro marco funcional — PR #2138 (26/12/2026)
+
+- **Estado:** MERGED em `main` por squash.
+- **Merge commit:** `99c3c852d6a0a90efd4504c0986c24ca64edd717`.
+- **HEAD funcional validado:** `8254e254f46431cc236ddbafd946dc28b1bbf312`.
+- **SUN V2 CI:** run `52009174481` SUCCESS; workspace regression, targeted SMS component regression, Rust quality/unit regression, Linux A08-5, R3 source package e documentation patch hygiene PASS.
+- **R4 bus adversarial probes:** run `52009174482` SUCCESS.
+- **SKIPPED:** release build, fmt e Clippy no caminho seletivo; não contar como PASS. Gates finais reservados continuam para o encerramento integral do Z80.
+- **Escopo integrado:** 07B, 07C, 07D IM1/IM2 genérico; subconjunto testado de 07E; snapshot bridge-owned (parte de 08A); invariância de partição para NOP (parte de 08B).
+- **Não concluído:** 07E integral, snapshot completo da máquina SMS, replay geral, E7, RESET V2, modularização, E8/ZEXDOC/ZEXALL e BUSREQ/BUSACK.
+- **Próxima PR funcional:** fechar 07E IM0; branch deve nascer da `main` atualizada, sem carregar trabalho de snapshot geral ou E7 no mesmo marco.
