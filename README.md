@@ -2,6 +2,8 @@
 >
 > **Z80 DD/FD:** main contém 196 encodings implementados por espaço (167 fallbacks BASE + 29 operações IX/IY), 3 prefixos parciais e 57 faltantes. O candidato E4B adiciona 8 operações ALU por prefixo (16 encodings): 204 implementados, 3 parciais e 49 faltantes; snapshot candidato v38.
 >
+> **Autoridade e migração:** ZiLOG UM008011-0816 é a autoridade arquitetural; V1 é referência comportamental/testes, nunca arquitetura/runtime importado. Toda execução V2 permanece serial, determinística e subordinada ao CHRONOS.
+>
 > **E4A pós-merge:** CI #51874861040 FAIL somente em formatação; Windows Release build, documentação, A08-5, isolamento V1 e R3 PASS. Os testes dependentes da etapa de formatação foram SKIPPED no pós-merge; os testes aplicáveis passaram no HEAD validado da PR #2127. A correção de formatação está incorporada nesta PR E4B.
 >
 > **E4B:** branch `feat/z80-indexed-alu-e4b-20261226`; implementação e documentação presentes; VALIDATED=PENDING workflow; MERGED=PENDING. Reutiliza a ALU compartilhada, carry-in ADC/SBC, CP não altera A, WAIT e snapshot/replay determinísticos. V1 CP X/Y é OBSERVATION; V2 mantém X/Y UNKNOWN.
