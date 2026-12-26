@@ -763,3 +763,11 @@ The functional branch adds a second endpoint case that snapshots while the M1 ad
 The NOP T-state partition test also compares uninterrupted and snapshot-restored bridge state after each of four M1 T-states, then after instruction-boundary acknowledgement.
 
 Current candidate after these additions: `650ffa1f62f41eced49ca99a591ff4b9a9d5fde5`. The earlier bridge snapshot suite (22 tests) and full workspace suite passed on `4cd85048659d40d36d897ccb6999915fa9263514`; the new endpoint-open-ledger and NOP partition tests require validation on the new exact SHA.
+
+## Z80-08B — bridge snapshot T-state partition invariance (candidate; pending validation)
+
+Functional candidate: `650ffa1f62f41eced49ca99a591ff4b9a9d5fde5` on PR #2138.
+
+The bridge tests now include `bridge_snapshot_restore_preserves_tstate_partition_for_nop`: two identical bridges execute NOP; one runs uninterrupted, while the other is snapshotted and restored after every granted T-state. After each cut, the complete bridge snapshots are compared, including clock, CPU, adapter ledger, grant cursor and pending state. Both paths must reach the same instruction boundary and remain identical after boundary acknowledgement.
+
+This is a focused single-instruction partition-invariance test. It does not claim a general replay log/cursor or multi-instruction deterministic replay facility; those remain outside the bridge-local snapshot scope. Exact-HEAD CI for `650ffa...` is in progress.
