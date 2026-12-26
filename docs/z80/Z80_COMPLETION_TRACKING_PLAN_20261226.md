@@ -73,7 +73,7 @@ Critérios já integrados:
 - A entrada NMI subsequente consome a borda uma única vez, limpa IFF1 e preserva IFF2.
 - Testes cobrem HALT sem NMI, publicação após T3, amostragem T4, PC/R, snapshots antes/depois e início do acknowledge.
 
-**Limite remanescente:** 07B implementa aceitação INT e saída de HALT; 07C predecessor cinco-T foi substituído por INTACK seis-T com T4 refresh tail; R4 `51987851144` SUCCESS e CI `51987851133` QUEUED; 07D IM1 possui entrada no serviço RST 38h com pilha retomável (13T candidate), também aguardando validação. IM2 permanece pendente em 07D e IM0 em 07E.
+**Limite remanescente:** 07B implementa aceitação INT e saída de HALT; 07C INTACK seis-T com T4 refresh tail e 07D IM1 (13T) estão VALIDATED no SHA `dd145c99dc7e5ae1bd92b80b17abd5616c92ef0a` (CI `51988971386`, R4 `51988971527` SUCCESS); não mergeados. IM2 e IM0 permanecem pendentes. IM2 permanece pendente em 07D e IM0 em 07E.
 
 ### Z80-07B — Aceitação de INT e fronteira de instrução
 
@@ -102,7 +102,7 @@ Aceite: decisão de aceitação reproduzível, estado de interrupção serializ�
 
 ### Z80-07C — Interrupt Acknowledge no bus adapter e na bridge
 
-**Estado: VALIDATED — não mergeado.**
+**Estado: VALIDATED — não mergeado no predecessor cinco-T; T4 correction VALIDATED no SHA dd145c99dc7e5ae1bd92b80b17abd5616c92ef0a.**
 **Dependência:** 07B.
 
 Implementar um ciclo tipado e retomável:
@@ -128,10 +128,10 @@ Aceite: adapter deixa de rejeitar o tipo somente para o contrato/perfil explicit
 
 ### Z80-07D — Serviço IM1 e IM2
 
-**Estado: PARTIAL — IM1 IMPLEMENTED candidate; IM2 PENDING.**
+**Estado: PARTIAL — IM1 VALIDATED; IM2 PENDING.**
 **Dependência:** 07C.
 
-**Implementação IM1 (PR #2138):** código no commit `73834e9fb83052666bc2380f91c8ab20fac796e9` (core), snapshot version 44, teste de stack/snapshot no commit `2852f2db781fa945a39846e687c3ee288d18125a` e teste integrado SMS machine no HEAD `8c4a8440e24dee54865fb1d1a6d2d4255df29309`. A conclusão T3 de INTACK em IM1 passa diretamente à continuação RST 38h existente: T5 interno, push high/low em transações de memória separadas, WAIT e commits por ledger, wrap de SP e boundary no PC `0038h`. O contexto sintético de restart não representa opcode fisicamente buscado. Snapshot/restore é exercitado no prewrite e em cada fase de escrita. **Status permanece IMPLEMENTED candidate / VALIDATION PENDING:** run anterior no SHA `09005074dee710939585bcc4cb660edd248b79d7` teve 195 testes PASS e um FAIL de expectativa do fixture (byte alto do PC interrompido esperado `00h`, valor correto `10h`); corrigido em `e1eb019e`. A segunda execução encontrou apenas outra expectativa intermediária do fixture (SP já fica em `FFFEh` ao agendar a escrita low após a high); corrigido em `12e2ab15`. SUN V2 CI `51986907237` FAIL por expectativa intermediária do fixture (o sequenciador já pré-decrementa SP para a escrita low ao concluir a high); corrigido no functional HEAD `12e2ab15d117ad1f3b8c952c8c8695e456362e8e`. R4 `51986907174` SUCCESS no SHA anterior; nova validação no HEAD corrigido pendente.
+**Implementação IM1 (PR #2138): VALIDATED — NOT MERGED.** Código core e integração SMS machine no functional branch; snapshot CPU-local v45. Após INTACK T4, o serviço usa T5 interno e o sequenciador de stack-entry: push high/low do PC em transações de memória separadas, WAIT/commit por ledger, wrap de SP e boundary no PC `0038h`. O contexto sintético RST é metadado interno, não opcode fisicamente buscado. Snapshot/restore é exercitado no prewrite, T5 e em cada fase de escrita. **Validação exata:** functional HEAD `dd145c99dc7e5ae1bd92b80b17abd5616c92ef0a`; SUN V2 CI `51988971386` SUCCESS; R4 `51988971527` SUCCESS. Windows SMS component regression: 124 testes PASS, incluindo `accepted_sms1_im1_intack_runs_six_states_and_snapshots_each_phase` e `sms1_profile_executes_im1_intack_without_clearing_external_int_level`; Windows Rust workspace regression, Linux A08-5, docs hygiene e R3 também SUCCESS. Jobs condicionais SKIPPED não contam como PASS.
 
 **Pesquisa primária vinculante — ZiLOG UM008011-0816:**
 - IM1 responde executando RST para `0038h`, empilhando o PC; o manual descreve a resposta como equivalente à resposta NMI, com destino `0038h` em vez de `0066h` e os dois wait states adicionais do acknowledge (seção *CPU Response*, pp. 19–20).
@@ -146,9 +146,10 @@ Aceite: adapter deixa de rejeitar o tipo somente para o contrato/perfil explicit
 - Figure 9 (p.13) rotula o segmento final como T3 sem explicitar a subdivisão; interpretar T3/T4 como sample/refresh é uma inferência coerente com a prosa e a contagem total. A borda sub-T-state física dentro de T3/T4 permanece UNKNOWN; não declarar isso como FACT de silício.
 
 IM1:
-- Fluxo de restart para `0038h`: IMPLEMENTED candidate no HEAD `8c4a8440e24dee54865fb1d1a6d2d4255df29309`.
-- Push high/low do PC, SP wrap, WAIT, ledger commit e snapshot/restore em cada fase: testes adicionados; CI/R4 pendentes.
-- WZ permanece sem nova atribuição, pois a evidência do contrato não foi estabelecida. Timing total permanece UNKNOWN conforme reconciliação primária acima.
+- Fluxo de restart para `0038h`: VALIDATED no functional HEAD `dd145c99dc7e5ae1bd92b80b17abd5616c92ef0a` (CI `51988971386`, R4 `51988971527` SUCCESS).
+- Push high/low do PC, SP wrap, WAIT, ledger commit e snapshot/restore em cada fase: VALIDATED nos testes core + SMS machine.
+- Modelo total de 13T (6T INTACK + T5 interno + 6T stack): VALIDATED como software timing model; a subdivisão física T3/T4 continua INFERENCE, não afirmação de borda de silício.
+- WZ permanece sem nova atribuição; não inventar atualização sem evidência.
 
 IM2:
 - Formação do endereço de tabela `(I << 8) | vector` usando o byte completo recebido pelo core.
@@ -369,8 +370,8 @@ Atualizar este quadro a cada commit/etapa na PR-mestre funcional #2138. Nunca ma
 | Auditoria integral | MERGED | #2135 | Auditoria e backlog no repositório |
 | 07A HALT/NMI | MERGED | #2136 / `31795e4fba643c3eaabe9406d5f1e48946dbf8eb` | NMI sai de HALT no T4 |
 | 07B INT acceptance | VALIDATED — NOT MERGED | [PR-mestre #2138](https://github.com/leonardo201800478/SUN/pull/2138) / SHA `5f890dc77e82b02f19471787fa1814f49ad5d4bd` | Aceitação, EI/DI, IFF, HALT, prioridade e snapshot; CI/R4 PASS |
-| 07C INTACK + T4 refresh tail | IMPLEMENTED — VALIDATION PENDING | #2138 HEAD `1cf86084f541ad48748f2234d6ee370ea0aa42c5`; nova validação R4/CI pendente. Predecessor cinco-T `fc892bc...` validado historicamente, mas superseded. | T1/T2/TW1/TW2/T3 vector SAMPLE/T4 refresh; ledger terminal em T4; R atualizado em T4; WAIT T2/TW1/TW2; SMS1 IM1 capability preservada |
-| 07D IM1 | IMPLEMENTED — VALIDATION PENDING | #2138 HEAD `de63dcbc169217a4cd4644ccb9b34e2e1585f92b`; R4 on previous code SHA `1cf86084f541ad48748f2234d6ee370ea0aa42c5` SUCCESS; docs-synchronized HEAD `dd145c99`; SUN V2 CI `51988971386` IN PROGRESS; R4 `51988971527` SUCCESS | 6T INTACK + T5 interno + push PC high/low; 13T candidate, WAIT, ledger commit, SP wrap, snapshots; vetor fixo `0038h` |
+| 07C INTACK + T4 refresh tail | VALIDATED — NOT MERGED | #2138 SHA `dd145c99dc7e5ae1bd92b80b17abd5616c92ef0a`; SUN V2 CI `51988971386` SUCCESS; R4 `51988971527` SUCCESS. Predecessor cinco-T `fc892bc...` superseded. | T1/T2/TW1/TW2/T3 vector SAMPLE/T4 refresh; ledger terminal em T4; R atualizado em T4; WAIT T2/TW1/TW2; SMS1 IM1 capability preservada |
+| 07D IM1 | VALIDATED — NOT MERGED | #2138 SHA `dd145c99dc7e5ae1bd92b80b17abd5616c92ef0a`; SUN V2 CI `51988971386` SUCCESS; R4 `51988971527` SUCCESS | 6T INTACK + T5 interno + push PC high/low; 13T candidate, WAIT, ledger commit, SP wrap, snapshots; vetor fixo `0038h` |
 | 07D IM2 | PENDING | — | Vetor bruto, leitura de tabela low/high, wrap, push PC, WZ e WAIT; preservar byte de vetor sem máscara genérica |
 | 07E IM0 | NOT STARTED | — | Opcode injetado, operandos e prefixos |
 | 08A snapshot composto | NOT STARTED | — | Restore atômico e replay determinístico |
