@@ -1,4 +1,4 @@
-> **Checkpoint Z80 — 26/12/2026:** main base `31795e4fba643c3eaabe9406d5f1e48946dbf8eb`; #2135 audit and #2136 HALT/NMI are MERGED. Functional master PR #2138 remains OPEN/Draft, head `fc892bc01885f8f5c758659b4ae8cd9e2394f973`. 07B INT acceptance VALIDATED at `5f890dc77e82b02f19471787fa1814f49ad5d4bd` (CI `51975789151` and R4 `51975789109` SUCCESS). 07C INTACK VALIDATED at `fc892bc01885f8f5c758659b4ae8cd9e2394f973` (SUN V2 CI `51981907754` and R4 `51981907748` SUCCESS). Conditional fmt/Clippy/release steps marked SKIPPED are not PASS. Next: 07D IM1/IM2 service. No intermediate merge; no ROM/BIOS execution; CHRONOS remains the sole time authority; UNKNOWN and fail-closed contracts remain intact.
+> **Checkpoint Z80 — 26/12/2026:** main base `31795e4fba643c3eaabe9406d5f1e48946dbf8eb`; #2135 audit and #2136 HALT/NMI are MERGED. Functional master PR #2138 remains OPEN/Draft, head `8c4a8440e24dee54865fb1d1a6d2d4255df29309`. 07B INT acceptance VALIDATED at `5f890dc77e82b02f19471787fa1814f49ad5d4bd`; 07C INTACK VALIDATED at `fc892bc01885f8f5c758659b4ae8cd9e2394f973`. 07D IM1 stack/service path IMPLEMENTED candidate (INTACK → T5 → push PC high/low → PC=0038h), with CPU and SMS machine tests; CI run `51986072360` is in progress and R4 `51986072298` SUCCESS. IM2 and IM0 remain pending. Snapshot schema candidate v44. Conditional fmt/Clippy/release steps marked SKIPPED are not PASS. No intermediate merge; no ROM/BIOS execution; CHRONOS remains the sole time authority; UNKNOWN and fail-closed contracts remain intact.
 
 > **Checkpoint de produção — 26/12/2026:** baseline auditada de `main` = `3baf43ebe5bf9865f35c7b49e53f61f5f7a6eba4`; PR #2133 F-028 MERGED; CI pós-merge #16925 / run `51958990568` SUCCESS.
 > **Cobertura DD/FD em main:** 252 implementados + 3 prefixos parciais + 1 estado classificado como ausente por espaço. DDCB/FDCB = 256/256 por espaço; snapshot CPU-local v41.
@@ -829,7 +829,7 @@ A conformidade da fundação do coordenador com a interseção R2-A/R2-T04 foi v
 
 
 
-## SMS-PSG-001 — SMS1 PSG digital-core contract
+## SMS-PSG-001 — SMS1 PSG digital-core contrac
 
 Issue [#1509](https://github.com/leonardo201800478/SUN/issues/1509) tracks the evidence and contract required before a V2 PSG implementation. The provisional ledger is [PSG_SMS1_001.md](docs/sms/PSG_SMS1_001.md). The documentation milestone was published by [PR #1510](https://github.com/leonardo201800478/SUN/pull/1510), merge SHA `634a39559fc6620a7825f874e7c618fb608d8dd3`; validated PR HEAD `1679cdc9968cfb722d65f64b16c26c5a4f26e716`; CI [#47189834634](https://github.com/leonardo201800478/SUN/actions/runs/47189834634) SUCCESS.
 
@@ -853,7 +853,7 @@ No runtime implementation is authorized by this research. Tone-2-derived noise p
 
 
 
-## SMS-PSG-002 publication closeout
+## SMS-PSG-002 publication closeou
 
 The evidence-vector follow-up was merged by [PR #1512](https://github.com/leonardo201800478/SUN/pull/1512), merge SHA `f43af38213499c1890b0b35806cef579a573cb45`, validated PR HEAD `35f6a9a9f3b09193baee96b061f93152ecb43840`. CI [#47198953793](https://github.com/leonardo201800478/SUN/actions/runs/47198953793) completed successfully: Windows x64 format, Clippy, workspace tests, Release build, PowerShell tooling, V1 isolation, documentation hygiene, change-impact classification and aggregate quality/unit regression PASS. R2/R3/workflow validation were SKIPPED, not PASS.
 
@@ -903,7 +903,7 @@ A integração ainda depende da seleção baseada em evidência das políticas d
 
 
 
-## SMS-PSG-004 publication closeout
+## SMS-PSG-004 publication closeou
 
 A revisão adversarial foi publicada e integrada pela [PR #1517](https://github.com/leonardo201800478/SUN/pull/1517), merge SHA `acff39859deba7b3028bac2ea7c3bf543df08460`, validated HEAD `5cafdc4b55117d7be49493f96cde5b034f86be86`. CI [#47201990340](https://github.com/leonardo201800478/SUN/actions/runs/47201990340) passou: Rustfmt, Clippy, testes do workspace, Release build, PowerShell, isolamento V1, documentação e quality/unit regression PASS. R2/R3/workflow validation foram SKIPPED.
 
