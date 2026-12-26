@@ -193,3 +193,6 @@ Os 206 em DD/FD são 167 encodings de fallback BASE mais 39 operações IX/IY, i
 - Correção de formatação aplicada no mesmo branch: commit `1b726c20be42e34752bb8739a539400094601d00`. Nova execução do workflow no HEAD corrigido pendente.
 - Resultados do HEAD anterior que passaram: R4 adversarial probes, A08-5 Linux, R3 source package, documentação e Windows Release build. A08-5/R3/docs/change-impact não substituem os gates Rust obrigatórios.
 - Estado da PR #2131: `IMPLEMENTED`; `VALIDATED` pendente; `MERGED` não. Não iniciar lote seguinte até CI aplicável PASS no HEAD exato.
+
+- Novo CI `51951470838` no HEAD `a7d27b9d7ba14cf8c881ff981ae0891d7da271c2`: fmt e Clippy Windows PASS, Release PASS, A08-5 PASS, R3 PASS, docs PASS, R4 run `51951470915` PASS. Os testes workspace e targeted falharam no mesmo teste de inventário: `repeated_prefix_matrix_records_precedence_and_exceptions` classificava `DD FD 65` como `missing`, embora a linha TSV esteja corretamente `implemented` pelo novo E4D. Não foi falha no executor; era lacuna do classificador do inventário.
+- Corrigido no mesmo branch em `269592b9df0840b28154bbd749cf8c3624913ec5`: o teste agora reconhece sequências repetidas/alternadas DD/FD para os 24 opcodes E4D. Novo workflow no HEAD corrigido pendente; E4D permanece VALIDATED pendente até todos os testes passarem.
