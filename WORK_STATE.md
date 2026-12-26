@@ -1,4 +1,4 @@
-> **Checkpoint Z80 — 26/12/2026:** main base `31795e4fba643c3eaabe9406d5f1e48946dbf8eb`; #2135 audit and #2136 HALT/NMI are MERGED. Functional master PR #2138 remains OPEN/Draft, head `fc892bc01885f8f5c758659b4ae8cd9e2394f973`. 07B INT acceptance VALIDATED at `5f890dc77e82b02f19471787fa1814f49ad5d4bd` (CI `51975789151` and R4 `51975789109` SUCCESS). 07C INTACK VALIDATED at `fc892bc01885f8f5c758659b4ae8cd9e2394f973` (SUN V2 CI `51981907754` and R4 `51981907748` SUCCESS). Conditional fmt/Clippy/release steps marked SKIPPED are not PASS. Next: 07D IM1/IM2 service. No intermediate merge; no ROM/BIOS execution; CHRONOS remains the sole time authority; UNKNOWN and fail-closed contracts remain intact.
+> **Checkpoint Z80 — 26/12/2026:** main base `31795e4fba643c3eaabe9406d5f1e48946dbf8eb`; #2135 audit and #2136 HALT/NMI are MERGED. Functional master PR #2138 remains OPEN/Draft, head `8c4a8440e24dee54865fb1d1a6d2d4255df29309`. 07B INT acceptance VALIDATED at `5f890dc77e82b02f19471787fa1814f49ad5d4bd`; 07C INTACK VALIDATED at `fc892bc01885f8f5c758659b4ae8cd9e2394f973`. 07D IM1 stack/service path IMPLEMENTED candidate (INTACK → T5 → push PC high/low → PC=0038h), with CPU and SMS machine tests; CI run `51986072360` is in progress and R4 `51986072298` SUCCESS. IM2 and IM0 remain pending. Snapshot schema candidate v44. Conditional fmt/Clippy/release steps marked SKIPPED are not PASS. No intermediate merge; no ROM/BIOS execution; CHRONOS remains the sole time authority; UNKNOWN and fail-closed contracts remain intact.
 
 > **VDP control-port first-byte latch regression — integrated — 20/12/2026:** PR [#1912](https://github.com/leonardo201800478/SUN/pull/1912) MERGED por squash. HEAD revisado e validado: `badd9bd1bd93b39a4601a41c80be1dd2dc248c76`; merge SHA / main HEAD: `4c848c7a891faa3eb2896203d2a3c3b762616875`. CI pré-merge #15344 / run `50646536068` e CI pós-merge #15345 / run `50648076521` SUCCESS nos SHAs exatos. A PR adiciona somente dois testes em `sms-vdp/src/lib.rs`: latch imediato de A7..A0 no primeiro byte de controle e uso do endereço atualizado no acesso seguinte ao data port, preservando o code existente. A implementação de produção já possuía esse comportamento; nenhum código de produção foi alterado. Change-impact, Windows Rust workspace (fmt, Clippy, testes e Release) e Linux A08-5 PASS. Jobs condicionais SKIPPED não foram contados como PASS. Nenhum clock, raster, I/O ou gate foi habilitado/promovido.
 >
@@ -661,7 +661,7 @@ Uma tarefa não pode ser marcada PASS porque compilou, porque um teste foi pulad
 
 ---
 
-## 6. Protocolo de fechamento de cada sessão/chat
+## 6. Protocolo de fechamento de cada sessão/cha
 
 Ao terminar qualquer sessão de trabalho, atualizar este documento na mesma branch/PR ou em uma PR documental própria, registrando:
 
@@ -679,7 +679,7 @@ Se nenhuma implementação ocorreu, registrar explicitamente `NO CODE CHANGE`; n
 
 ### Modelo de handoff para copiar no fim da sessão
 
-```text
+```tex
 SUN V2 — HANDOFF
 Data:
 Baseline main SHA:
@@ -2158,7 +2158,7 @@ CI #48893665651 SUCCESS no SHA `1505c5f77c1371770a9ebd14e1ccf2cfdb9aa7a4`; artif
 - N02 OPEN/HIGH; R4 BLOCKED/NOT APPROVED; R5 BLOCKED.
 
 
-### R4-N02 A(E) / local-boundary model — validation result
+### R4-N02 A(E) / local-boundary model — validation resul
 
 - PR branch `research/r4-n02-frontier-boundary-composition`; validated PR HEAD `1efcba8b9be9cacea281ecd5856fd9cbb3882ebb`.
 - CI [#48937211867](https://github.com/leonardo201800478/SUN/actions/runs/48937211867) SUCCESS.
@@ -2169,7 +2169,7 @@ CI #48893665651 SUCCESS no SHA `1505c5f77c1371770a9ebd14e1ccf2cfdb9aa7a4`; artif
 - Evidence remains synthetic. N02 OPEN/HIGH; R4 BLOCKED/NOT APPROVED; R5 BLOCKED.
 
 
-### R4-N02 composition model — final adversarial review result
+### R4-N02 composition model — final adversarial review resul
 
 - Final validated PR HEAD: `a0446511e2b11d2fe3812631be0c04ba131aaa29`.
 - CI [#48937584254](https://github.com/leonardo201800478/SUN/actions/runs/48937584254) SUCCESS; R4-N02 suite 27/27 Windows x64 + 27/27 Ubuntu 24.04 (Python 3.14.4).
