@@ -206,3 +206,13 @@ Os 206 em DD/FD são 167 encodings de fallback BASE mais 39 operações IX/IY, i
 - A08-5 Linux, Windows Release, R3, documentação, change-impact e R4 adversarial probes passaram. Esses resultados não substituem fmt/Clippy/testes obrigatórios.
 - Correção aplicada no mesmo branch em `c65867dbe70854779c25faddac81ebadb9cc230d`, somente formatação do predicado E4D. Novo CI no HEAD corrigido pendente.
 - Estado: E4D permanece `IMPLEMENTED`; `VALIDATED=PENDING`; `MERGED=PENDING`. Não iniciar lotes dependentes até obter PASS nos checks aplicáveis no HEAD exato.
+
+
+## Continuidade CI PR #2131 — correção adicional de formatação (2026-12-26)
+
+- O workflow #51952525566 (run 16902), no HEAD `95e0a1ccb3fc77dc000c21ae725c199692da0ee0`, concluiu `FAIL`.
+- A causa foi exclusivamente formatação rustfmt da lista `matches!` em `is_e4d_repeated_sequence`, no inventário `crates/z80-core/tests/opcode_matrix_inventory.rs`: rustfmt exige uma alternativa por linha após o primeiro item. A correção anterior havia agrupado vários itens por linha e não satisfazia o formatter.
+- Jobs Windows workspace (`160627577840`) e SMS targeted (`160627577946`) falharam no gate de formato. Clippy/testes não executaram nesses jobs; não classificar como PASS.
+- Windows Release, documentação, R3 source package, A08-5 Linux, change-impact e R4 probes passaram.
+- Correção estritamente de formatação aplicada em `a389c49d51b03f19a500c3cf1e051cab77c8491f`. Novo workflow necessário para validar o SHA atualizado.
+- Estado E4D: IMPLEMENTED; VALIDATED=PENDING; MERGED=PENDING.
