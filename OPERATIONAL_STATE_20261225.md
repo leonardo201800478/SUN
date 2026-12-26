@@ -1,6 +1,19 @@
 # SUN V2 — estado operacional (26/12/2026)
 
-## Checkpoint vigente após PR #2130
+## Checkpoint vigente após PR #2133 e auditoria integral Z80 (26/12/2026)
+
+- Baseline auditada de `main`: `3baf43ebe5bf9865f35c7b49e53f61f5f7a6eba4`.
+- PR #2133 F-028 integrada; merge SHA coincide com o baseline acima.
+- CI pós-merge #16925 / run `51958990568`: SUCCESS no merge SHA; jobs condicionais SKIPPED não foram contabilizados como PASS.
+- Snapshot CPU-local Z80: schema v41.
+- DD/FD: 252 implementados, 3 estados de prefixo parciais e 1 linha classificada como missing por espaço; DDCB/FDCB: 256/256 por espaço.
+- IXH/IXL/IYH/IYL: E4D (48) + E4E (32) + F-028 (12) = 92 encodings integrados.
+- Auditoria integral registrada em `docs/z80/Z80_FULL_AUDIT_20261226.md`, [PR #2135](https://github.com/leonardo201800478/SUN/pull/2135), branch `audit/z80-full-20261226`. Nenhum código de produção alterado nesta auditoria.
+- Achado P0 confirmado: HALT não sai por INT/NMI; o caminho HaltFetch não amostra as linhas em T4. INT é publicado pelo SMS/VDP em `int_level`, mas o executor Z80 não o consulta. IM0/IM1/IM2 e acknowledge não possuem serviço operacional; o adapter rejeita `InterruptAcknowledge`.
+- Snapshot/restore CPU-local e adapter local existem; snapshot composto da bridge Z80/CHRONOS não existe. E7 permanece OPEN; E8/ZEXDOC/ZEXALL BLOCKED.
+- PRs Draft #2134 (YM2413/Manus) e #2054 (PSG) permanecem intocadas.
+
+## Checkpoint histórico após PR #2130 (supersedido pelo checkpoint acima)
 
 - `main`: `9c398417777b87b5b8d9910f8d018fbbf7dea6f6`; PR #2130 E5 DDCB/FDCB integrada por squash.
 - Snapshot CPU-local Z80 em main: schema v40.

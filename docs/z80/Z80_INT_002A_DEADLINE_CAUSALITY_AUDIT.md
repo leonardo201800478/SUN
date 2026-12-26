@@ -141,3 +141,20 @@ Até que as lacunas sejam resolvidas:
 - A branch foi atualizada preservando o histórico original e incorporando a `main` atual no commit de integração `97aa72b12df23b41f8e51278e95a167c9c34ee80` (main parent: `59336ee3c41386fa9cca0dd2fdf77b71edce89ff`).
 - Nenhum código de produção foi alterado. A atualização apenas reconcilia a branch com a base corrente para permitir nova validação.
 - CI do novo HEAD é obrigatória; os resultados anteriores não validam este commit.
+
+
+## Atualização de implementação — bridge atual (26/12/2026)
+
+**Baseline de código:** `main` em `3baf43ebe5bf9865f35c7b49e53f61f5f7a6eba4`.
+
+O diagnóstico deste documento permanece válido para o corte histórico que foi auditado. Ele não descreve integralmente a bridge atual. Desde aquele corte, `Z80ChronosBridge` passou a expor `grant_next_tstate_with_constraints(AdvanceConstraints)` e os resultados `StoppedAtBoundary` / `StoppedAtEndpoint`, retendo a obrigação de endpoint para liberação posterior sem avançar o mesmo edge duas vezes.
+
+**OBSERVATION — testes existentes no código atual:**
+- `horizon_before_edge_advances_no_cpu_cycle_and_can_resume`;
+- `deadline_at_next_edge_stops_before_cpu_grant_and_releases_same_edge`;
+- `tied_endpoint_obligations_are_preserved_without_precedence`;
+- `external_boundary_before_edge_stops_without_consuming_cpu_cycle`.
+
+A bridge também expõe preview de ciclos locais e mantém `pending_endpoint` para o mesmo action/instante enquanto a obrigação empatada não é resolvida.
+
+**Limites que permanecem:** esse avanço fecha somente a composição de horizonte/deadline/boundary para grants. Não implementa aceitação INT, saída de HALT, IM0/1/2, InterruptAcknowledge, snapshot/restore público composto da bridge nem prova de gameplay SMS. Não promover esses itens por associação com os testes de causalidade.
