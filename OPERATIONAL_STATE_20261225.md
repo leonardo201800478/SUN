@@ -253,3 +253,13 @@ Os 206 em DD/FD são 167 encodings de fallback BASE mais 39 operações IX/IY, i
 - CI pré-merge #16914: todos os gates aplicáveis SUCCESS; R4 #674 SUCCESS. Jobs condicionais SKIPPED permanecem SKIPPED.
 - CI pós-merge #16917: IN PROGRESS no momento desta atualização; ainda não declarar pós-merge PASS.
 - PR #2133 F-028 foi retargeted para main após a integração do predecessor. Estado F-028: IMPLEMENTED; VALIDATED=PENDING; MERGED=PENDING.
+
+
+## Validação pré-merge — PR #2133 F-028 (2026-12-26)
+
+- HEAD validado: `adf014c2f4be8b855bab366d3ffbbdc8b716d5da`.
+- CI #16921: PASS nos gates aplicáveis — Windows Rust workspace (fmt, Clippy e testes), Windows SMS/Z80 targeted, Windows Release build, V2 change-impact, documentation hygiene, R3 exact-source e Linux A08-5.
+- R4 adversarial probes #678: PASS.
+- Jobs condicionais `SKIPPED` permanecem `SKIPPED` e não foram contados como PASS.
+- Escopo: 12 encodings F-028 (8 INC/DEC + 4 LD imediato), snapshot CPU-local v41, WAIT, seleção do último prefixo e restore/replay cobertos pelos testes da PR.
+- Estado: IMPLEMENTED; VALIDATED=PASS; MERGED=PENDING. Não abrir a próxima PR de produção antes do merge deste lote.
