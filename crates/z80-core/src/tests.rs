@@ -15105,8 +15105,7 @@ fn instruction_fetch_does_not_mutate_unresolved_q_latches() {
         q_previous: Some(0x3C),
         ..Z80ArchitecturalState::default()
     };
-    let mut cpu =
-        Z80::new_with_architectural_state(Z80Registers::default(), initial_state);
+    let mut cpu = Z80::new_with_architectural_state(Z80Registers::default(), initial_state);
 
     cpu.begin_instruction().unwrap();
 

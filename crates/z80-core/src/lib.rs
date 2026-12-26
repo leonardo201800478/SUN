@@ -4638,11 +4638,8 @@ impl Z80 {
                 let (result, carry_out) = apply_cb_rotate_shift(operation, value, carry_in);
                 self.registers.write_register8(register, result);
                 // S/Z/H/PV/N/C from result+carry; F3/F5 preserved verbatim (UNKNOWN policy).
-                self.architectural_state.f = (cb_rotate_shift_flags(
-                    result,
-                    carry_out,
-                    self.architectural_state.f,
-                ));
+                self.architectural_state.f =
+                    cb_rotate_shift_flags(result, carry_out, self.architectural_state.f);
                 self.registers.pc = next_pc;
                 self.registers.r = m1.refresh_after_m1;
                 self.execution = Execution::PrefixedInstructionBoundary {
@@ -5342,10 +5339,8 @@ impl Z80 {
 
         if opcode == 0x3F {
             let previous_carry = self.architectural_state.f & 0x01;
-            self.architectural_state.f = (
-                (self.architectural_state.f & 0xEC)
-                    | ((previous_carry ^ 0x01) | (previous_carry << 4)),
-            );
+            self.architectural_state.f = (self.architectural_state.f & 0xEC)
+                | ((previous_carry ^ 0x01) | (previous_carry << 4));
             self.registers.pc = next_pc;
             self.registers.r = m1.refresh_after_m1;
             self.execution = Execution::InstructionBoundary { opcode };
