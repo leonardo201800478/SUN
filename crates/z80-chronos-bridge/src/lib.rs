@@ -1643,60 +1643,6 @@ fn exact_machine_time(edge: RationalInstant) -> Result<MachineTime, BridgeError>
     }
     Ok(edge.whole_ticks())
 
-    #[test]
-    fn bridge_snapshot_restore_preserves_partition_for_immediate_and_jump_operands() {
-        for (initial_pc, memory, expected_a, expected_pc) in [
-            (
-                0x2000,
-                vec![(0x2000, 0x3E), (0x2001, 0x42)],
-                0x42,
-                0x2002,
-            ),
-            (
-                0x2100,
-                vec![(0x2100, 0xC3), (0x2101, 0x34), (0x2102, 0x12)],
-                0x00,
-                0x1234,
-            ),
-        ] {
-            let registers = Z80Registers {
-                pc: initial_pc,
-                ..Z80Registers::default()
-            };
-            let mut uninterrupted = bridge_with_registers(1, 3, registers);
-            let mut partitioned = bridge_with_registers(1, 3, registers);
-            uninterrupted.begin_instruction().unwrap();
-            partitioned.begin_instruction().unwrap();
-
-            loop {
-                let uninterrupted_action = uninterrupted.cpu().next_action().unwrap();
-                assert_eq!(
-                    partitioned.cpu().next_action().unwrap(),
-                    uninterrupted_action
-                );
-                if matches!(
-                    uninterrupted_action,
-                    Z80Action::InstructionBoundary { .. }
-                ) {
-                    break;
-                }
-
-                run_grant_with_memory(&mut uninterrupted, &memory);
-                run_grant_with_memory(&mut partitioned, &memory);
-                partitioned = Z80ChronosBridge::restore(partitioned.snapshot()).unwrap();
-                assert_eq!(partitioned.snapshot(), uninterrupted.snapshot());
-            }
-
-            assert_eq!(uninterrupted.cpu().registers().a, expected_a);
-            assert_eq!(partitioned.cpu().registers().a, expected_a);
-            assert_eq!(uninterrupted.cpu().registers().pc, expected_pc);
-            assert_eq!(partitioned.cpu().registers().pc, expected_pc);
-            uninterrupted.acknowledge_instruction_boundary().unwrap();
-            partitioned.acknowledge_instruction_boundary().unwrap();
-            assert_eq!(partitioned.snapshot(), uninterrupted.snapshot());
-        }
-    }
-
 }
 
 #[cfg(test)]
@@ -3102,5 +3048,61 @@ mod tests {
             snapshot.adapter().pending_key
         );
     }
+
+
+    #[test]
+    fn bridge_snapshot_restore_preserves_partition_for_immediate_and_jump_operands() {
+        for (initial_pc, memory, expected_a, expected_pc) in [
+            (
+                0x2000,
+                vec![(0x2000, 0x3E), (0x2001, 0x42)],
+                0x42,
+                0x2002,
+            ),
+            (
+                0x2100,
+                vec![(0x2100, 0xC3), (0x2101, 0x34), (0x2102, 0x12)],
+                0x00,
+                0x1234,
+            ),
+        ] {
+            let registers = Z80Registers {
+                pc: initial_pc,
+                ..Z80Registers::default()
+            };
+            let mut uninterrupted = bridge_with_registers(1, 3, registers);
+            let mut partitioned = bridge_with_registers(1, 3, registers);
+            uninterrupted.begin_instruction().unwrap();
+            partitioned.begin_instruction().unwrap();
+
+            loop {
+                let uninterrupted_action = uninterrupted.cpu().next_action().unwrap();
+                assert_eq!(
+                    partitioned.cpu().next_action().unwrap(),
+                    uninterrupted_action
+                );
+                if matches!(
+                    uninterrupted_action,
+                    Z80Action::InstructionBoundary { .. }
+                ) {
+                    break;
+                }
+
+                run_grant_with_memory(&mut uninterrupted, &memory);
+                run_grant_with_memory(&mut partitioned, &memory);
+                partitioned = Z80ChronosBridge::restore(partitioned.snapshot()).unwrap();
+                assert_eq!(partitioned.snapshot(), uninterrupted.snapshot());
+            }
+
+            assert_eq!(uninterrupted.cpu().registers().a, expected_a);
+            assert_eq!(partitioned.cpu().registers().a, expected_a);
+            assert_eq!(uninterrupted.cpu().registers().pc, expected_pc);
+            assert_eq!(partitioned.cpu().registers().pc, expected_pc);
+            uninterrupted.acknowledge_instruction_boundary().unwrap();
+            partitioned.acknowledge_instruction_boundary().unwrap();
+            assert_eq!(partitioned.snapshot(), uninterrupted.snapshot());
+        }
+    }
+
 
 }
