@@ -4994,6 +4994,7 @@ mod tests {
                 nmi_level: true,
                 nmi_edge_pending: true,
             },
+            int_accept_pending: false,
             wz: Some(0xBEEF),
             q: Some(0x5A),
             q_previous: Some(0xA5),
