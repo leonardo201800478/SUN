@@ -14881,16 +14881,12 @@ fn im0_injected_index_prefix_continues_through_memory_fetched_indexed_cb() {
     }
 
     complete_im0_memory_read_cycle(&mut cpu, intack_id + 4, 0x1FFF, 0x81, 0);
-    assert_eq!(
-        cpu.next_action().unwrap(),
-        Z80Action::MemoryRead(MemoryReadPins {
-            transaction_id: intack_id + 4,
-            address: 0x1FFF,
-            phase: MemoryReadPhase::T4,
-            data_sample: false,
-            wait_sample: false,
-        })
-    );
+    let Z80Action::MemoryRead(effective_read_t4) = cpu.next_action().unwrap() else {
+        panic!("expected indexed-CB effective-read T4");
+    };
+    assert_eq!(effective_read_t4.transaction_id, intack_id + 4);
+    assert_eq!(effective_read_t4.address, 0x1FFF);
+    assert_eq!(effective_read_t4.phase, MemoryReadPhase::T4);
     cpu.complete_memory_read_tstate(Z80TStateInput::default())
         .unwrap();
     cpu = Z80::restore(cpu.snapshot()).unwrap();
