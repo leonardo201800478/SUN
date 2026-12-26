@@ -1,3 +1,7 @@
+> **Checkpoint Z80 — 26/12/2026:** main confirmado em 31795e4fba643c3eaabe9406d5f1e48946dbf8eb; PR #2135 (auditoria integral) e #2136 (saída HALT por NMI no T4) MERGED. Snapshot CPU-local v41 em main. PR documental-mestre #2137 permanece OPEN/Draft até o fechamento integral do Z80.
+> **Etapa atual:** Z80-07B — aceitação INT em desenvolvimento na branch feat/z80-07b-int-acceptance-20261226. O candidato adiciona latch int_accept_pending, amostragem no boundary reconhecido, IFF/EI/DI, prioridade NMI, saída de HALT por INT e snapshot v42. O ciclo Interrupt Acknowledge ainda NÃO está implementado; a tentativa de avançar enquanto a aceitação estiver pendente falha explicitamente e sem mutação até a etapa 07C.
+> **Limites:** IM0/IM1/IM2 service, adapter InterruptAcknowledge, snapshot composto e E7 permanecem pendentes; E8/ZEXDOC/ZEXALL BLOCKED até E7. CHRONOS continua autoridade temporal única; sem ROM/BIOS; preservar UNKNOWNs e BlockUnresolved.
+
 > **Checkpoint de produção — 26/12/2026:** baseline auditada de `main` = `3baf43ebe5bf9865f35c7b49e53f61f5f7a6eba4`; PR #2133 F-028 MERGED; CI pós-merge #16925 / run `51958990568` SUCCESS.
 > **Cobertura DD/FD em main:** 252 implementados + 3 prefixos parciais + 1 estado classificado como ausente por espaço. DDCB/FDCB = 256/256 por espaço; snapshot CPU-local v41.
 > **Família index-half:** E4D (48) + E4E (32) + F-028 (12) = 92 encodings integrados.
