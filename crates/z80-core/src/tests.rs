@@ -9017,8 +9017,8 @@ fn run_indexed_memory_e4a_case(
     arch.iy = if prefix == super::M1Prefix::IndexIy { index_base } else { 0x2468 };
     arch.f = 0xD3;
     let registers = Z80Registers {
-        pc: 0x4000, r: 0x80, a: 0xA7, b: 0x11, c: 0x22, d: 0x33,
-        e: 0x44, h: 0x55, l: 0x66, sp: 0x9000, ..Z80Registers::default()
+        pc: 0x4000, r: 0x80, a: 0xA7, bc: 0x1122, de: 0x3344,
+        hl: 0x5566, sp: 0x9000, ..Z80Registers::default()
     };
     let mut cpu = Z80::new_with_architectural_state(registers, arch);
     let second_m1_id = complete_index_prefixed_instruction(&mut cpu, prefix_byte, opcode_byte);
