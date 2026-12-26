@@ -788,9 +788,11 @@ Functional PR #2138 HEAD `4e56b7d687299d09962bd03b486da6926b819cd4` passed:
 - Windows Rust workspace regression: PASS.
 - Linux A08-5 canonical byte/digest regression: PASS.
 - R3 exact-SHA source package and documentation patch hygiene: PASS.
-- Rust quality/unit regression: QUEUED at this checkpoint.
+- Rust quality and unit regression: PASS (`160802615320`) on the exact functional SHA.
 - Release build, fmt and Clippy selective substeps: SKIPPED; not counted as PASS.
 
 All seven bridge snapshot tests passed, including the combined pending-endpoint + active-adapter transaction case. The NOP T-state partition test passed: the restored bridge snapshot matched the uninterrupted bridge after each T-state and after instruction-boundary acknowledgement.
 
 **08A status:** VALIDATED for bridge-owned clock/CPU/adapter/pending state. **08B status:** VALIDATED for single-NOP T-state partition invariance only. Neither result closes the full SMS machine/BUS-A06 snapshot or general multi-instruction replay contract; external device state and replay log/cursor remain unimplemented in this bridge-level API.
+
+Exact-HEAD validation for `4e56b7d687299d09962bd03b486da6926b819cd4` is now fully complete: SUN V2 CI run `52007475645` SUCCESS; R4 run `52007475705` SUCCESS; targeted SMS component regression, full Windows workspace regression, Linux A08-5, R3 audit package, documentation hygiene and Rust quality/unit regression all PASS. Release build, fmt and Clippy remain SKIPPED in this selective workflow and are not counted as PASS.
