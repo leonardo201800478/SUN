@@ -73,7 +73,7 @@ Critérios já integrados:
 - A entrada NMI subsequente consome a borda uma única vez, limpa IFF1 e preserva IFF2.
 - Testes cobrem HALT sem NMI, publicação após T3, amostragem T4, PC/R, snapshots antes/depois e início do acknowledge.
 
-**Limite remanescente:** 07B implementa aceitação INT e saída de HALT; 07C predecessor cinco-T foi substituído por INTACK seis-T com T4 refresh tail, aguardando CI/R4; 07D IM1 possui entrada no serviço RST 38h com pilha retomável (13T candidate), também aguardando validação. IM2 permanece pendente em 07D e IM0 em 07E.
+**Limite remanescente:** 07B implementa aceitação INT e saída de HALT; 07C predecessor cinco-T foi substituído por INTACK seis-T com T4 refresh tail; R4 `51987851144` SUCCESS e CI `51987851133` QUEUED; 07D IM1 possui entrada no serviço RST 38h com pilha retomável (13T candidate), também aguardando validação. IM2 permanece pendente em 07D e IM0 em 07E.
 
 ### Z80-07B — Aceitação de INT e fronteira de instrução
 
@@ -369,8 +369,8 @@ Atualizar este quadro a cada commit/etapa na PR-mestre funcional #2138. Nunca ma
 | Auditoria integral | MERGED | #2135 | Auditoria e backlog no repositório |
 | 07A HALT/NMI | MERGED | #2136 / `31795e4fba643c3eaabe9406d5f1e48946dbf8eb` | NMI sai de HALT no T4 |
 | 07B INT acceptance | VALIDATED — NOT MERGED | [PR-mestre #2138](https://github.com/leonardo201800478/SUN/pull/2138) / SHA `5f890dc77e82b02f19471787fa1814f49ad5d4bd` | Aceitação, EI/DI, IFF, HALT, prioridade e snapshot; CI/R4 PASS |
-| 07C INTACK + T4 refresh tail | IMPLEMENTED — VALIDATION PENDING | #2138 HEAD `220574bb68b952365e13a492a7415ea4e8cddb3f`; novo SUN V2 CI/R4 pendente. Predecessor cinco-T `fc892bc...` validado historicamente, mas superseded. | T1/T2/TW1/TW2/T3 vector SAMPLE/T4 refresh; ledger terminal em T4; R atualizado em T4; WAIT T2/TW1/TW2; SMS1 IM1 capability preservada |
-| 07D IM1 | IMPLEMENTED — VALIDATION PENDING | #2138 HEAD `220574bb68b952365e13a492a7415ea4e8cddb3f`; novo SUN V2 CI/R4 pendente | 6T INTACK + T5 interno + push PC high/low; 13T candidate, WAIT, ledger commit, SP wrap, snapshots; vetor fixo `0038h` |
+| 07C INTACK + T4 refresh tail | IMPLEMENTED — VALIDATION PENDING | #2138 HEAD `de63dcbc169217a4cd4644ccb9b34e2e1585f92b`; R4 `51987851144` SUCCESS; SUN V2 CI `51987851133` QUEUED. Predecessor cinco-T `fc892bc...` validado historicamente, mas superseded. | T1/T2/TW1/TW2/T3 vector SAMPLE/T4 refresh; ledger terminal em T4; R atualizado em T4; WAIT T2/TW1/TW2; SMS1 IM1 capability preservada |
+| 07D IM1 | IMPLEMENTED — VALIDATION PENDING | #2138 HEAD `220574bb68b952365e13a492a7415ea4e8cddb3f`; R4 `51987851144` SUCCESS; SUN V2 CI `51987851133` QUEUED | 6T INTACK + T5 interno + push PC high/low; 13T candidate, WAIT, ledger commit, SP wrap, snapshots; vetor fixo `0038h` |
 | 07D IM2 | PENDING | — | Vetor bruto, leitura de tabela low/high, wrap, push PC, WZ e WAIT; preservar byte de vetor sem máscara genérica |
 | 07E IM0 | NOT STARTED | — | Opcode injetado, operandos e prefixos |
 | 08A snapshot composto | NOT STARTED | — | Restore atômico e replay determinístico |
