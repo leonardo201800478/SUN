@@ -1,12 +1,10 @@
-> **Checkpoint de produção — 25/12/2026:** main = 5153149f7f21bcae9b2eb6d837ce416cf1602166. PR #2126 MERGED; E3A2 integrado. Snapshot CPU-local v36.
+> **Checkpoint de produção — 26/12/2026:** main = `359fae3a3bc2b27450939dba970ef3dc47b40d66`. PR #2127 E4A MERGED; snapshot CPU-local v37.
 >
-> **Cobertura Z80 em main:** BASE 252; CB 256; ED 78; DD/FD 181 implementados + 3 prefixos parciais + 72 faltantes; DDCB/FDCB 0. E4A no branch candidato eleva DD/FD a 196 implementados + 3 prefixos parciais + 57 faltantes por espaço (167 fallbacks BASE + 29 operações IX/IY). Inventário não significa fechamento semântico.
+> **Cobertura Z80 DD/FD:** main 196 implementados + 3 prefixos parciais + 57 faltantes por espaço (167 fallbacks BASE + 29 operações IX/IY). Candidato E4B: 204 implementados + 3 parciais + 49 faltantes por espaço; 16 encodings ALU, snapshot v38.
 >
-> **Port em lotes coesos da V1:** E4A implementado no branch, aguardando workflow; 30 encodings DD/FD, 19T nominais, WAIT, signed displacement, wrap, H/L e snapshot/restore. Próximas fatias: E4B, E4C, DDCB/FDCB, interrupções e fechamento E7. V1 permanece oráculo comportamental, nunca arquitetura importada.
+> **E4B:** implementação e documentação no branch `feat/z80-indexed-alu-e4b-20261226`; VALIDATED=PENDING workflow; MERGED=PENDING. Timing 19T (4,4,3,5,3), WAIT, signed displacement, wrap, carry-in ADC/SBC, CP sem escrita em A, snapshot/replay. E4A pós-merge teve FAIL apenas em rustfmt; release build e outros jobs aplicáveis passaram. A correção de formato está nesta PR.
 >
-> **Etapa seguinte ao Z80:** port do YM2413/OPLL para Rust V2 sob CHRONOS, após a fatia vertical SMS com PSG estar funcional. O host de áudio apenas consome PCM; nunca avança o chip.
->
-> **Limites globais:** CHRONOS é autoridade temporal única; execução serial; GUI não emula nem controla ciclos. G0 PASS; G1 DEFERRED; G2 PARTIAL/OPEN; G3 IN PROGRESS; G4–G7 NOT RUN. Mapper, production I/O, IRQ integrada, raster clock autônomo, PCM/FM integrado, boot completo e gameplay continuam não validados. Preservar `BlockUnresolved` e UNKNOWNs; ROM/BIOS nunca versionadas.
+> **Próximas fatias:** integrar E4B; depois E4C (INC/DEC indexado), DDCB/FDCB, interrupções e fechamento E7. V1 permanece oráculo comportamental, nunca arquitetura importada.
 >
 > ---
 >
