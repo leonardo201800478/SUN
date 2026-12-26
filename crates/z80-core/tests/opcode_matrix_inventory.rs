@@ -375,10 +375,28 @@ fn opcode_matrix_records_documented_and_observed_edge_cases() {
             let opcode = format!("0x{opcode:02X}");
             let row = matrix_row(space, &opcode);
             assert_eq!(row[11], "implemented", "{space} {opcode}");
-            assert_eq!(row[6], if (u8::from_str_radix(&opcode[2..], 16).unwrap() >> 6) == 1 { "20" } else { "23" });
-            assert_eq!(row[7], if (u8::from_str_radix(&opcode[2..], 16).unwrap() >> 6) == 1 { "5" } else { "6" });
+            assert_eq!(
+                row[6],
+                if (u8::from_str_radix(&opcode[2..], 16).unwrap() >> 6) == 1 {
+                    "20"
+                } else {
+                    "23"
+                }
+            );
+            assert_eq!(
+                row[7],
+                if (u8::from_str_radix(&opcode[2..], 16).unwrap() >> 6) == 1 {
+                    "5"
+                } else {
+                    "6"
+                }
+            );
             assert_eq!(row[15], "PENDING", "{space} {opcode}");
-            assert!(row[14].contains("dd_fd_indexed_cb_e5_executes_all_512_subopcodes_with_v2_flag_policy"));
+            assert!(
+                row[14].contains(
+                    "dd_fd_indexed_cb_e5_executes_all_512_subopcodes_with_v2_flag_policy"
+                )
+            );
         }
     }
 
