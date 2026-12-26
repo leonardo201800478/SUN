@@ -7764,36 +7764,6 @@ impl Z80 {
                             opcode: context.opcode,
                         };
                     }
-                    MemoryWritePurpose::IndexedCb {
-                        context,
-                        subopcode,
-                        sampled_value,
-                        result,
-                        flags,
-                    } => {
-                        let expected = indexed_cb_result_and_flags(
-                            subopcode,
-                            sampled_value,
-                            context.previous_flags,
-                        );
-                        context.opcode == 0xCB
-                            && indexed_memory_context_valid(
-                                context,
-                                snapshot.registers,
-                                snapshot.architectural_state,
-                            )
-                            && expected == Some((result, flags, true))
-                            && state.address == context.effective_address
-                            && state.data == result
-                            && state.transaction_id
-                                == context.displacement_transaction_id.wrapping_add(3)
-                            && state.transaction_id.checked_add(1)
-                                == Some(snapshot.next_transaction_id)
-                            && snapshot.registers.pc == context.pc_after_opcode.wrapping_add(2)
-                            && snapshot.registers.r == context.refresh_after_m1
-                            && snapshot.architectural_state.f == flags
-                            && snapshot.architectural_state.wz == Some(context.effective_address)
-                    }
                     MemoryWritePurpose::IndexedIncDec {
                         context,
                         is_increment,
@@ -10647,6 +10617,36 @@ impl Z80 {
                         state.data == expected_data
                             && flags == expected_flags
                             && snapshot.architectural_state.f == flags
+                    }
+                    MemoryWritePurpose::IndexedCb {
+                        context,
+                        subopcode,
+                        sampled_value,
+                        result,
+                        flags,
+                    } => {
+                        let expected = indexed_cb_result_and_flags(
+                            subopcode,
+                            sampled_value,
+                            context.previous_flags,
+                        );
+                        context.opcode == 0xCB
+                            && indexed_memory_context_valid(
+                                context,
+                                snapshot.registers,
+                                snapshot.architectural_state,
+                            )
+                            && expected == Some((result, flags, true))
+                            && state.address == context.effective_address
+                            && state.data == result
+                            && state.transaction_id
+                                == context.displacement_transaction_id.wrapping_add(3)
+                            && state.transaction_id.checked_add(1)
+                                == Some(snapshot.next_transaction_id)
+                            && snapshot.registers.pc == context.pc_after_opcode.wrapping_add(2)
+                            && snapshot.registers.r == context.refresh_after_m1
+                            && snapshot.architectural_state.f == flags
+                            && snapshot.architectural_state.wz == Some(context.effective_address)
                     }
                     MemoryWritePurpose::IndexedIncDec {
                         context,
