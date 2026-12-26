@@ -2916,7 +2916,6 @@ mod tests {
 
         assert_eq!(original.snapshot(), original_snapshot);
     }
-}
 
     #[test]
     fn bridge_snapshot_restores_pending_endpoint_with_open_adapter_transaction() {
@@ -2990,3 +2989,5 @@ mod tests {
             snapshot.adapter().pending_key
         );
     }
+
+}
