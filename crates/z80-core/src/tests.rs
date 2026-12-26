@@ -689,6 +689,7 @@ fn ld_a_indirect_bc_reads_at_bc_in_seven_tstates_and_restores_pending_read() {
         .unwrap();
 
     assert_eq!(restored.registers().a, 0x6D);
+    assert_eq!(restored.architectural_state().wz, Some(0xC235));
     assert_eq!(restored.registers().pc, 0x2101);
     assert_eq!(
         restored.next_action().unwrap(),
@@ -752,6 +753,7 @@ fn ld_a_indirect_de_reads_at_de_in_seven_tstates_and_restores_pending_read() {
         .unwrap();
 
     assert_eq!(restored.registers().a, 0x5E);
+    assert_eq!(restored.architectural_state().wz, Some(0xC457));
     assert_eq!(restored.registers().pc, 0x2101);
     assert_eq!(
         restored.next_action().unwrap(),
@@ -2298,6 +2300,9 @@ fn ld_indirect_bc_and_de_a_write_selected_pair_and_validate_snapshot() {
                 ..Z80TStateInput::default()
             })
             .unwrap();
+        let expected_wz = (u16::from(registers.a) << 8)
+            | (expected_address.wrapping_add(1) & 0x00FF);
+        assert_eq!(restored.architectural_state().wz, Some(expected_wz));
         assert_eq!(restored.registers().pc, registers.pc.wrapping_add(1));
         assert_eq!(
             restored.next_action().unwrap(),
@@ -6764,6 +6769,12 @@ fn absolute_data_transfer_requests_round_trip_snapshots() {
             _ => unreachable!(),
         }
 
+        let expected_wz = match opcode_byte {
+            0x22 | 0x2A | 0x3A => 0xC001,
+            0x32 => 0x5601,
+            _ => unreachable!(),
+        };
+        assert_eq!(cpu.architectural_state().wz, Some(expected_wz));
         assert_eq!(cpu.registers().pc, 0x2003);
         assert_eq!(cpu.registers().r, 1);
         assert_eq!(cpu.architectural_state().f, initial_flags);
@@ -10014,6 +10025,7 @@ fn ed_absolute_pair_load_store_covers_all_pairs_wrap_and_waits() {
                 );
                 assert_eq!(elapsed_tstates, 22, "ED {opcode_byte:02X} at {address:04X}");
                 assert_eq!(cpu.architectural_state().f, previous_flags);
+                assert_eq!(cpu.architectural_state().wz, Some(address.wrapping_add(1)));
                 match direction {
                     super::AbsolutePairDirection::Load => assert!(writes.is_empty()),
                     super::AbsolutePairDirection::Store => {
