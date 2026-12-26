@@ -697,19 +697,6 @@ impl Z80ChronosBridge {
                 BridgeError::Adapter(error)
             })?;
         }
-        if let Z80Action::InterruptAcknowledge(pins) = grant.action {
-            let automatic_tw_index = match pins.phase {
-                InterruptAcknowledgePhase::Tw1 => Some(0),
-                InterruptAcknowledgePhase::Tw2 => Some(1),
-                _ => None,
-            };
-            if let Some(index) = automatic_tw_index {
-                self.adapter.record_automatic_tw(key, index).map_err(|error| {
-                    self.faulted = true;
-                    BridgeError::Adapter(error)
-                })?;
-            }
-        }
         self.adapter
             .record_wait_sample(key, sample_id, source, boundary, asserted)
             .map_err(|error| {
