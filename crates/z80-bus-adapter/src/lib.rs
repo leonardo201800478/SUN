@@ -404,7 +404,12 @@ impl Z80BusAdapter {
         self.validate_pending_key(key)?;
         if !matches!(
             self.pending_operation,
-            Some(BusOperation::OpcodeFetch | BusOperation::MemoryRead | BusOperation::IoRead)
+            Some(
+                BusOperation::OpcodeFetch
+                    | BusOperation::MemoryRead
+                    | BusOperation::IoRead
+                    | BusOperation::InterruptAcknowledge
+            )
         ) {
             return Err(AdapterError::WrongOperation);
         }
