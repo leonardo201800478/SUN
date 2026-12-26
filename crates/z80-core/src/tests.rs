@@ -9238,6 +9238,7 @@ fn complete_index_prefix_chain(
 fn run_indexed_alu_e4b_case(
     prefixes: &[u8],
     opcode_byte: u8,
+    index_base: u16,
     accumulator: u8,
     flags: u8,
     displacement: u8,
@@ -9251,14 +9252,17 @@ fn run_indexed_alu_e4b_case(
     } else {
         M1Prefix::IndexIy
     };
-    let index_base = if prefix == M1Prefix::IndexIx {
+    let mut arch = Z80ArchitecturalState::synthetic_zeroed();
+    arch.ix = if prefix == M1Prefix::IndexIx {
+        index_base
+    } else {
         0x1002
+    };
+    arch.iy = if prefix == M1Prefix::IndexIy {
+        index_base
     } else {
         0x2002
     };
-    let mut arch = Z80ArchitecturalState::synthetic_zeroed();
-    arch.ix = 0x1002;
-    arch.iy = 0x2002;
     arch.f = flags;
     let mut cpu = Z80::new_with_architectural_state(
         Z80Registers {
@@ -9345,10 +9349,14 @@ fn dd_fd_indexed_alu_e4b_covers_all_16_encodings_waits_wrap_and_replay() {
     ];
     for prefix in [0xDD_u8, 0xFD] {
         for (opcode_byte, accumulator, flags, operand) in vectors {
-            for (displacement, expected_address) in [(0xFF_u8, 0xFFFF_u16), (0x01, 0x0000)] {
+            for (index_base, displacement, expected_address) in [
+                (0x0000_u16, 0xFF_u8, 0xFFFF_u16),
+                (0xFFFF, 0x01, 0x0000),
+            ] {
                 let continuous = run_indexed_alu_e4b_case(
                     &[prefix],
                     opcode_byte,
+                    index_base,
                     accumulator,
                     flags,
                     displacement,
@@ -9359,6 +9367,7 @@ fn dd_fd_indexed_alu_e4b_covers_all_16_encodings_waits_wrap_and_replay() {
                 let restored = run_indexed_alu_e4b_case(
                     &[prefix],
                     opcode_byte,
+                    index_base,
                     accumulator,
                     flags,
                     displacement,
@@ -9391,9 +9400,11 @@ fn dd_fd_indexed_alu_e4b_repeated_and_alternating_prefixes_select_last_index() {
         let selected_ix = chain.last() == Some(&0xDD);
         let expected_address = if selected_ix { 0x1000 } else { 0x2000 };
         for opcode_byte in [0x86_u8, 0x8E, 0x96, 0x9E, 0xA6, 0xAE, 0xB6, 0xBE] {
+            let index_base = if selected_ix { 0x1002 } else { 0x2002 };
             let (cpu, elapsed, address) = run_indexed_alu_e4b_case(
                 &chain,
                 opcode_byte,
+                index_base,
                 0x10,
                 0x29,
                 0xFE,
