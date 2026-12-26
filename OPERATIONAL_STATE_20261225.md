@@ -1,23 +1,35 @@
 # SUN V2 — estado operacional (26/12/2026)
 
-## Baseline confirmado
+## Checkpoint vigente após PR #2130
 
-- Repositório: `leonardo201800478/SUN`.
-- `main`: `fe126f0f689b3f04e34086ba94b652130013e0ef`; PR #2127 E4A e PR #2128 E4B MERGED.
-- Snapshot CPU-local Z80 em `main`: schema v38.
-- E4A PR HEAD validado: `6dbf62b558d5921bb8bab1eac3eefd680106db73`; testes aplicáveis PASS, workspace tests PASS, Z80 package 171/171 PASS, CHRONOS A08-5 PASS e R4 bus adversarial probes PASS.
-- CI pós-merge E4A #51874861040: FAIL somente por formatação; os testes dependentes foram SKIPPED, não PASS. A correção de formatação foi incorporada na PR #2128.
-- E4B PR HEAD final validado: `adfb492b700da4655ba785c23d7ed09d53f98d6d`; CI pré-merge #51878150507: workspace/component fmt, Clippy e testes PASS; CHRONOS A08-5 PASS; R3 exact-SHA source package PASS; documentação e change-impact PASS. R4 bus adversarial probes #51878150475 PASS no mesmo HEAD.
-- CI pós-merge E4B #51878475609: workspace tests PASS, Z80 component regression PASS, workspace fmt/Clippy PASS, A08-5 PASS, R3 PASS e documentação PASS. Windows Release build não é gate intermediário e não foi contado como PASS.
-- A PR #2128 também corrigiu a formatação E4A; não houve PR de produção intermediária empilhada.
+- `main`: `9c398417777b87b5b8d9910f8d018fbbf7dea6f6`; PR #2130 E5 DDCB/FDCB integrada por squash.
+- Snapshot CPU-local Z80 em main: schema v40.
+- E5: 512 encodings integrados (256 DDCB + 256 FDCB), executor compartilhado, BIT read-only, RMW, WAIT e restore/replay.
+- CI exato da PR #2130 no HEAD `c042a7c3d04d26c12f91e88d0df39bfe40d8f378`: SUN V2 CI SUCCESS; workspace Windows fmt/Clippy/tests SUCCESS; targeted Z80 fmt/Clippy/tests SUCCESS; Windows release build SUCCESS; A08-5, R3, documentação e change-impact SUCCESS; R4 adversarial probes SUCCESS. Jobs condicionais SKIPPED não foram contados como PASS.
+- Squash merge SHA: `9c398417777b87b5b8d9910f8d018fbbf7dea6f6`. A consulta pós-merge não localizou workflow `push` nem status agregado publicado para esse SHA; pós-merge CI = NOT VERIFIED, não PASS.
+- Main DD/FD permanece em 206 implementados + 3 prefixos parciais + 47 faltantes por espaço (167 fallbacks BASE + 39 operações IX/IY). DDCB/FDCB estão completos em main.
 
-## Lote DD/FD E4C — PR #2129 (em validação)
+## Lote DD/FD E4D — candidato em branch
 
-- Estado: OPEN, não integrado. Branch `feat/z80-indexed-incdec-e4c-20261226`; HEAD corrigido após primeira execução CI.
-- Escopo: INC/DEC `(IX/IY+d)`, 2 opcodes × DD/FD = 4 encodings; read-modify-write retomável, 23T/6 M-cycles, WAIT, snapshot CPU-local v39, wrap de endereço e prefixos repetidos/alternados.
-- CI inicial no HEAD `aaf402e118535749077b0465ff011a4a84bc5d4e`: R4 probes PASS; workspace e targeted Z80 FAIL por uma expectativa de teste que importava X/Y derivados do resultado na V1, em desacordo com o contrato V2 de preservar bits 3/5 indefinidos.
-- Correção: testes agora esperam a política V2 já implementada por `increment()`/`decrement()`; documentação e matriz classificam a divergência como OBSERVATION V1, sem promovê-la a FACT de silício. Reexecução no HEAD atualizado ainda PENDING.
-- `fmt`, Clippy e release build permanecem fora do gate intermediário. Não fazer merge antes de workspace/component tests, A08-5, R3, R4 e higiene documental aplicáveis PASS; SKIPPED não é PASS.
+- Branch: `feat/z80-indexed-half-registers-e4d-e4e-20261226`.
+- Escopo implementado neste lote: 24 formas register-only `LD r,r'` por prefixo DD/FD, total 48 encodings.
+- Seleção do último prefixo, preservação de HL convencional, flags e byte não selecionado de IX/IY; sem acesso de memória e sem T-state interno adicional.
+- Testes adicionados: `dd_fd_indexed_half_register_ld_e4d_covers_all_48_register_only_encodings` e `dd_fd_indexed_half_register_ld_e4d_waits_and_last_prefix_wins`.
+- Matriz atualizada para 230 encodings implementados por espaço DD/FD no candidato; teste de inventário ajustado. Contrato E4D e prefix matrix atualizados na mesma branch.
+- Estado: IMPLEMENTED no branch; VALIDATED=PENDING; MERGED=PENDING. Nenhum CI da PR foi executado ainda.
+- Escopo restante dos 92 index-half: F-028 INC/DEC e LD imediato = 12 encodings; E4E ALU = 32 encodings. Não declarar família completa até integrar ambos.
+- Exceções de memória H/L DD/FD 66/6E/74/75 permanecem no caminho E4A, usando H/L convencional.
+
+## Próxima sequência
+
+1. Validar E4D no CI da PR, corrigindo qualquer falha no mesmo branch.
+2. Integrar E4D após checks aplicáveis PASS.
+3. Portar F-028 (12 encodings) e E4E (32 encodings) em PRs sequenciais, com documentação e matriz na mesma PR.
+4. Z80-07: HALT/INT/NMI, IFF1/IFF2, EI delay, IM0/1/2 e acknowledge.
+5. Z80-08: fechar contratos de barramento/CHRONOS para Refresh e InterruptAcknowledge sem inventar sample boundaries.
+6. Z80-09: auditoria E7 com classificação FACT/OBSERVATION/HYPOTHESIS/UNKNOWN; E8/ZEXDOC/ZEXALL permanecem BLOCKED até fechamento E7.
+
+---
 
 ## Lote DD/FD E4A — PR #2127
 
