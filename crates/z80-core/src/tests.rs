@@ -9446,10 +9446,12 @@ fn run_indexed_incdec_e4c_case(case: IndexedIncDecE4cCase<'_>) -> (Z80, u32, u16
         0x2002
     };
     arch.f = flags;
-    let mut registers = Z80Registers::default();
-    registers.pc = 0x4000;
-    registers.r = 0x80;
-    registers.a = 0xA5;
+    let registers = Z80Registers {
+        pc: 0x4000,
+        r: 0x80,
+        a: 0xA5,
+        ..Z80Registers::default()
+    };
     let mut cpu = Z80::new_with_architectural_state(registers, arch);
 
     let (terminal_m1_transaction_id, mut elapsed) = complete_index_prefix_chain_with_waits(
