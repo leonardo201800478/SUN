@@ -355,7 +355,7 @@ Atualizar este quadro a cada commit/etapa na PR-mestre funcional #2138. Nunca ma
 | Auditoria integral | MERGED | #2135 | Auditoria e backlog no repositório |
 | 07A HALT/NMI | MERGED | #2136 / `31795e4fba643c3eaabe9406d5f1e48946dbf8eb` | NMI sai de HALT no T4 |
 | 07B INT acceptance | VALIDATED — NOT MERGED | [PR-mestre #2138](https://github.com/leonardo201800478/SUN/pull/2138) / SHA `5f890dc77e82b02f19471787fa1814f49ad5d4bd` | Aceitação, EI/DI, IFF, HALT, prioridade e snapshot; CI/R4 PASS |
-| 07C INTACK adapter/bridge | IMPLEMENTED — VALIDATION PENDING | mesma PR #2138; HEAD `8863d44235d35b49865e1cf915592f555bdaf86e`; CI for this exact HEAD PENDING; previous SHA `4975a95e389580ab074dd9f399bc1bbd28f2924c` targeted Cargo job FAIL (E0599 in tests), fixed in commit `8863d44235d35b49865e1cf915592f555bdaf86e`; R4 `51979540125` SUCCESS on previous SHA, exact-HEAD rerun required | T1/T2/TW1/TW2/T3, M1/IORQ, ledger WAIT, capability SMS1 IM1, efeito NONE; IM0/IM2 SAMPLE e COMMIT stateful bloqueados |
+| 07C INTACK adapter/bridge | IMPLEMENTED — VALIDATION PENDING | mesma PR #2138; HEAD `a668ec9e36f3a66167caebafe356ac34f60d6dbf`; CI/R4 for this exact HEAD PENDING. Previous SHA `4975a95e389580ab074dd9f399bc1bbd28f2924c` targeted Cargo job FAIL: five test-only `architectural_state_mut` calls and one unqualified bus-core fixture type; corrected by commits `8863d442` and `a668ec9e`. | T1/T2/TW1/TW2/T3, M1/IORQ, ledger WAIT, capability SMS1 IM1, efeito NONE; IM0/IM2 SAMPLE e COMMIT stateful bloqueados |
 | 07D IM1/IM2 | NOT STARTED | — | Serviço, stack, vetor/tabela, wrap e replay |
 | 07E IM0 | NOT STARTED | — | Opcode injetado, operandos e prefixos |
 | 08A snapshot composto | NOT STARTED | — | Restore atômico e replay determinístico |
