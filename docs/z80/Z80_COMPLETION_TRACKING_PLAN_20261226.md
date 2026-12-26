@@ -48,7 +48,7 @@ Não fechar esta PR apenas porque o plano foi aprovado, porque todos os códigos
 | Z80-07A — saída de HALT por NMI | MERGED | PR #2136; amostragem da borda NMI no T4 do M1 repetido de HALT |
 | INT acceptance 07B | VALIDATED — NOT MERGED | PR #2138, SHA `5f890dc77e82b02f19471787fa1814f49ad5d4bd`; CI + R4 PASS |
 | INT acknowledge 07C | VALIDATED — NOT MERGED | PR #2138 SHA `fc892bc01885f8f5c758659b4ae8cd9e2394f973`; SUN V2 CI `51981907754` SUCCESS; R4 `51981907748` SUCCESS |
-| IM0/IM1/IM2 service | NOT IMPLEMENTED | seleção do modo existe; fluxo de serviço ainda não existe |
+| IM0/IM1/IM2 service | IM1 IMPLEMENTED candidate / validation pending; IM0 and IM2 NOT IMPLEMENTED | IM1 enters the resumable RST 38h stack path after INTACK; IM0/IM2 still retain explicit service-pending fail-closed state |
 | Snapshot composto CPU/adapter/bridge/CHRONOS | NOT IMPLEMENTED | snapshots locais existem; falta corte composto atômico |
 | E7 — WZ/Q/flags | OPEN | campos opcionais/UNKNOWN e transições por família incompletas |
 | E8 — ZEXDOC/ZEXALL | BLOCKED | só iniciar após fechamento formal de E7 |
@@ -73,7 +73,7 @@ Critérios já integrados:
 - A entrada NMI subsequente consome a borda uma única vez, limpa IFF1 e preserva IFF2.
 - Testes cobrem HALT sem NMI, publicação após T3, amostragem T4, PC/R, snapshots antes/depois e início do acknowledge.
 
-**Limite remanescente:** 07B implementa aceitação INT e saída de HALT; 07C implementa o ciclo INTACK candidato. Serviço IM0/IM1/IM2 continua pendente em 07D/07E.
+**Limite remanescente:** 07B implementa aceitação INT e saída de HALT; 07C implementa INTACK; 07D IM1 agora possui entrada no serviço RST 38h com pilha retomável, aguardando CI/R4 no HEAD atual. IM2 permanece pendente em 07D e IM0 em 07E.
 
 ### Z80-07B — Aceitação de INT e fronteira de instrução
 
@@ -128,8 +128,10 @@ Aceite: adapter deixa de rejeitar o tipo somente para o contrato/perfil explicit
 
 ### Z80-07D — Serviço IM1 e IM2
 
-**Estado: NOT STARTED.**
+**Estado: PARTIAL — IM1 IMPLEMENTED candidate; IM2 PENDING.**
 **Dependência:** 07C.
+
+**Implementação IM1 (PR #2138):** código no commit `73834e9fb83052666bc2380f91c8ab20fac796e9` (core), snapshot version 44, teste de stack/snapshot no commit `2852f2db781fa945a39846e687c3ee288d18125a` e teste integrado SMS machine no HEAD `8c4a8440e24dee54865fb1d1a6d2d4255df29309`. A conclusão T3 de INTACK em IM1 passa diretamente à continuação RST 38h existente: T5 interno, push high/low em transações de memória separadas, WAIT e commits por ledger, wrap de SP e boundary no PC `0038h`. O contexto sintético de restart não representa opcode fisicamente buscado. Snapshot/restore é exercitado no prewrite e em cada fase de escrita. **Status permanece IMPLEMENTED candidate / VALIDATION PENDING até CI e R4 no HEAD exato.**
 
 **Pesquisa primária vinculante — ZiLOG UM008011-0816:**
 - IM1 responde executando RST para `0038h`, empilhando o PC; o manual descreve a resposta como equivalente à resposta NMI, com destino `0038h` em vez de `0066h` e os dois wait states adicionais do acknowledge (seção *CPU Response*, pp. 19–20).
@@ -138,9 +140,9 @@ Aceite: adapter deixa de rejeitar o tipo somente para o contrato/perfil explicit
 - A amostra do vetor ocorre no boundary INTACK já definido em 07C. O contrato de dispositivo SMS1 atualmente autorizado é IM1 com vetor ignorado; não ampliar essa autorização para IM2 por consequência da implementação genérica do core.
 
 IM1:
-- Fluxo de restart para `0038h`.
-- Push do PC correto e estado WZ conforme contrato aceito.
-- T-states, WAIT, refresh e sequência de barramento discriminados.
+- Fluxo de restart para `0038h`: IMPLEMENTED candidate no HEAD `8c4a8440e24dee54865fb1d1a6d2d4255df29309`.
+- Push high/low do PC, SP wrap, WAIT, ledger commit e snapshot/restore em cada fase: testes adicionados; CI/R4 pendentes.
+- WZ permanece sem nova atribuição, pois a evidência do contrato não foi estabelecida.
 
 IM2:
 - Formação do endereço de tabela `(I << 8) | vector` usando o byte completo recebido pelo core.
@@ -362,7 +364,8 @@ Atualizar este quadro a cada commit/etapa na PR-mestre funcional #2138. Nunca ma
 | 07A HALT/NMI | MERGED | #2136 / `31795e4fba643c3eaabe9406d5f1e48946dbf8eb` | NMI sai de HALT no T4 |
 | 07B INT acceptance | VALIDATED — NOT MERGED | [PR-mestre #2138](https://github.com/leonardo201800478/SUN/pull/2138) / SHA `5f890dc77e82b02f19471787fa1814f49ad5d4bd` | Aceitação, EI/DI, IFF, HALT, prioridade e snapshot; CI/R4 PASS |
 | 07C INTACK adapter/bridge | VALIDATED — NOT MERGED | #2138 SHA `fc892bc01885f8f5c758659b4ae8cd9e2394f973`; SUN V2 CI `51981907754` SUCCESS; R4 `51981907748` SUCCESS. Fixture corrigida para PC mapeado `0x0000`; nenhuma flexibilização fail-closed. | T1/T2/TW1/TW2/T3, M1/IORQ, ledger WAIT, capability SMS1 IM1, efeito NONE; IM0/IM2 SAMPLE e COMMIT stateful permanecem fora do perfil autorizado |
-| 07D IM1/IM2 | NOT STARTED | — | Serviço, stack, vetor/tabela, wrap e replay |
+| 07D IM1 | IMPLEMENTED — VALIDATION PENDING | #2138 HEAD `8c4a8440e24dee54865fb1d1a6d2d4255df29309`; aguardando SUN V2 CI e R4 | INTACK → T5 → push PC high/low, WAIT, ledger commit, SP wrap, snapshots; vetor fixo `0038h` |
+| 07D IM2 | PENDING | — | Vetor bruto, leitura de tabela low/high, wrap, push PC, WZ e WAIT; preservar byte de vetor sem máscara genérica |
 | 07E IM0 | NOT STARTED | — | Opcode injetado, operandos e prefixos |
 | 08A snapshot composto | NOT STARTED | — | Restore atômico e replay determinístico |
 | 08B sete espaços | AUDIT REQUIRED | — | Matriz reconciliada e cobertura validada |
@@ -414,4 +417,4 @@ Atualizar este quadro a cada commit/etapa na PR-mestre funcional #2138. Nunca ma
 - SUN V2 CI: run `51981232424` — FAIL. A falha real está em `sun-sms-machine`: teste `sms1_profile_executes_im1_intack_without_clearing_external_int_level`, que terminou com `BlockUnresolved { UnmappedMemory { address: 0x0100 } }` (123 testes passaram; 1 falhou). O teste inicializava PC em `0x0100`, mas fornecia fixture de ROM de apenas um byte (`vec![0x00]`), logo o segundo fetch não tinha backing mapeado. O título/registro anterior que dizia que a fixture havia sido movida para RAM `0xC000` não correspondia ao código efetivo no HEAD: o teste ainda continha PC `0x0100`.
 - Correção aplicada na mesma PR #2138: commit `fc892bc01885f8f5c758659b4ae8cd9e2394f973`, alterando apenas o PC inicial desse teste para `0x0000`, endereço coberto pelo byte de cartridge já fornecido pela fixture. Não altera contratos de produção nem relaxa fail-closed.
 - O SHA corrigido possui SUN V2 CI `51981907754` SUCCESS e R4 `51981907748` SUCCESS. 07C está VALIDATED, não mergeado. Os passos condicionais de fmt/Clippy/release marcados SKIPPED não contam como PASS.
-- Próxima etapa: 07D — serviço IM1/IM2, na mesma PR funcional #2138, com suporte explícito a vetor, pilha, tabela IM2, wrap de 16 bits, WAIT e snapshots. Nenhuma ROM/BIOS será usada.
+- Próxima etapa: validar IM1 no HEAD atual; depois implementar 07D IM2 na mesma PR #2138 com leitura da tabela low/high, wrap, WAIT e snapshots. Nenhuma ROM/BIOS será usada.
