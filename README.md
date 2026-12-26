@@ -393,3 +393,12 @@ Este snapshot é histórico e antecede as PRs #1951–#1954. Para o estado atual
 Naquele snapshot de 17/12/2026, A08-5/A08-6 continuavam DEFERRED e não bloqueavam componentes que não publicassem W; A08-5 foi implementada posteriormente na PR #1850 e A08-6 foi integrada na PR #1907. A08-7 permanece DEFERRED. A ADR BUS-A07 de autoridade contextual foi aceita e integrada pela PR #1793; `sun-device-contracts` é a autoridade única de admissão I/O e `sun-sms-machine` vincula a capability ao contexto ativo. A implementação contextual foi integrada pela [PR #1794](https://github.com/leonardo201800478/SUN/pull/1794), merge SHA `008d05f97e0582dff84cb5329dc7371fbe156c17`; checks aplicáveis no HEAD da PR e CI pós-merge PASS. Jobs SKIPPED não foram contados como PASS.
 
 G0 PASS; G1 DEFERRED até runtime SMS executável; G2 PARTIAL/OPEN; G3 em andamento: existe composition root `sun-sms-machine`, mas ainda não há runtime SMS executável; G4–G7 NOT RUN. O registry de produção BUS-A07 permanece vazio e production `IoRead`/`IoWrite` continuam `BlockUnresolved`. PSG N02 permanece test-only; VDP separado. UNKNOWNs de hardware, edges físicas, clocks, ratios, fases, epochs e microtiming não são promovidos. ROMs/BIOS permanecem locais; SG-1000 somente após estabilização SMS.
+
+## Estado atual do Z80 — 26/12/2026
+
+- A conclusão do Z80 está concentrada em uma única PR funcional-mestre: [#2138](https://github.com/leonardo201800478/SUN/pull/2138), mantida em **Draft**. São permitidos commits incrementais; nenhum estágio pode ser mergeado isoladamente.
+- Z80-07B (aceitação INT, EI delay, prioridade NMI e saída de HALT) foi VALIDATED em seu SHA exato. Z80-07C (ciclo INTACK) tem implementação candidata em validação; não declarar concluído até CI PASS no HEAD exato.
+- O ciclo INTACK documentado e implementado como candidato possui cinco T-states: T1, T2, TW1, TW2 e T3. WAIT é observado em T2/TW1/TW2; dois TW são obrigatórios. O perfil SMS1 admitido autoriza somente IM1, com vetor ignorado e efeito de dispositivo NONE.
+- IM0/IM2, serviço IM1, snapshot composto, replay, E7/E8 e BUSREQ/BUSACK continuam no plano. Nenhuma ROM/BIOS será executada antes da conclusão do Z80 e do gate manual designado.
+
+Detalhes e estados por etapa: `docs/z80/Z80_COMPLETION_TRACKING_PLAN_20261226.md` e `docs/z80/Z80_FULL_AUDIT_20261226.md`.
