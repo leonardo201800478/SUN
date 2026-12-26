@@ -711,3 +711,19 @@ Restore reconstructs participants before returning a new bridge and rejects sche
 Discriminating bridge tests cover idle round-trip, pending grant, between-T-state adapter transaction, retained endpoint without double-advancing CHRONOS, and corrupted snapshot identity/version. A first CI attempt exposed a test-only import qualification error; the test now uses the fully qualified adapter type. The exact-HEAD CI for `4cd85048659d40d36d897ccb6999915fa9263514` is pending. Do not mark 08A VALIDATED until targeted bridge tests and workspace regression pass.
 
 **Scope boundary:** this is the bridge-owned CPU/adapter/clock snapshot layer, not yet a complete SMS machine snapshot. Memory/mapper, VDP, PSG/audio, interrupt sources, device event queues and replay cursor remain external owner responsibilities. 08A overall remains PENDING until the machine composition and participant cross-invariants are covered.
+
+### 08A bridge-level composite snapshot — targeted PASS (26/12/2026)
+
+Functional PR #2138 exact HEAD `4cd85048659d40d36d897ccb6999915fa9263514` passed the targeted component regression:
+- Z80 core: 208 tests; opcode matrix: 4; workload fixture: 8.
+- CHRONOS bridge: 22 tests, including all five new snapshot cases: idle round-trip, pending T-state grant, pending adapter transaction between T-states, retained endpoint without double clock advancement, and rejection of wrong version/identity/inconsistent grant-plan state.
+- SMS machine: 125 tests.
+- VDP, PSG and SMS memory packages: PASS.
+- R4 bus probes: PASS.
+- Windows Rust workspace regression: IN PROGRESS at this checkpoint.
+- Rust quality/unit regression: pending.
+- Release build, fmt and Clippy selective substeps: SKIPPED; not counted as PASS.
+
+The idle snapshot now restores `Z80ExecutionSnapshot::Ready`; M1 transactions are checked against the adapter's actual `OpcodeFetch` ledger operation. The snapshot round-trip tests pass on this SHA.
+
+**08A scope boundary remains explicit:** this is a Z80 CHRONOS bridge snapshot (clock + CPU + bus adapter + bridge-owned pending state), not a full SMS machine/BUS-A06 snapshot. It does not include external memory, mapper, VDP, PSG, interrupt/event sources owned by devices, or a replay log/cursor. Do not mark the full machine snapshot contract closed from this bridge-level payload alone.
