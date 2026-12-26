@@ -1,8 +1,8 @@
 # Z80-07B — aceitação de interrupção mascarável INT
 
-**Estado:** candidato de implementação; não equivale a serviço/acknowledge completo.  
-**Baseline:** `31795e4fba643c3eaabe9406d5f1e48946dbf8eb` (#2136 integrado).  
-**Snapshot CPU-local:** schema v42.  
+**Estado:** candidato de implementação; não equivale a serviço/acknowledge completo.
+**Baseline:** `31795e4fba643c3eaabe9406d5f1e48946dbf8eb` (#2136 integrado).
+**Snapshot CPU-local:** schema v42.
 **Fonte normativa principal:** ZiLOG, *Z80 CPU User Manual*, UM008011-0816, seção de interrupções e seção HALT Exit: https://www.zilog.com/docs/z80/UM0080.pdf
 
 ## 1. Escopo desta etapa
