@@ -8013,11 +8013,15 @@ impl Z80 {
                     }
                     IoReadSource::ImmediateAccumulator => {
                         self.registers.a = value;
+                        // OBSERVATION: F-023 models IN A,(n) as WZ = original port + 1.
+                        self.architectural_state.wz = Some(read.port_address.wrapping_add(1));
                         self.execution = Execution::InstructionBoundary { opcode: 0xDB };
                     }
                     IoReadSource::Register(register) => {
                         self.registers.write_register8(register, value);
                         self.architectural_state.f = ed_in_flags(value, read.previous_flags);
+                        // OBSERVATION: ED IN r,(C) uses the pre-write BC port + 1.
+                        self.architectural_state.wz = Some(read.port_address.wrapping_add(1));
                         self.execution = Execution::PrefixedInstructionBoundary {
                             prefix: M1Prefix::Ed,
                             opcode: read.source.instruction_opcode(),
@@ -8220,6 +8224,20 @@ impl Z80 {
                         };
                     }
                 } else {
+                    match write.source {
+                        IoWriteSource::ImmediateAccumulator => {
+                            // OBSERVATION: OUT (n),A increments only the low port byte.
+                            let low = write.port_address.wrapping_add(1) & 0x00FF;
+                            self.architectural_state.wz =
+                                Some((write.port_address & 0xFF00) | low);
+                        }
+                        IoWriteSource::Register(_) => {
+                            // OBSERVATION: ED OUT (C),r uses the original BC port + 1.
+                            self.architectural_state.wz =
+                                Some(write.port_address.wrapping_add(1));
+                        }
+                        _ => {}
+                    }
                     self.execution = Execution::InstructionBoundary {
                         opcode: write.source.instruction_opcode(),
                     };
