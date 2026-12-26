@@ -991,6 +991,8 @@ pub enum MemoryWritePurpose {
         m1_transaction_id: u64,
         refresh_after_m1: u8,
     },
+    InterruptMode2ReturnHigh { context: InterruptMode2ServiceContext },
+    InterruptMode2ReturnLow { context: InterruptMode2ServiceContext },
     PushHigh {
         instruction_address: u16,
         original_sp: u16,
@@ -1084,6 +1086,7 @@ impl MemoryWritePurpose {
             } => 0x35,
             Self::CallReturnHigh { opcode, .. } | Self::CallReturnLow { opcode, .. } => opcode,
             Self::RstReturnHigh { opcode, .. } | Self::RstReturnLow { opcode, .. } => opcode,
+            Self::InterruptMode2ReturnHigh { .. } | Self::InterruptMode2ReturnLow { .. } => 0xFF,
             Self::PushHigh { pair, .. } | Self::PushLow { pair, .. } => pair.push_opcode(),
             Self::EdNibbleRotate { opcode, .. } | Self::EdBlockTransfer { opcode, .. } => opcode,
             Self::EdBlockIoInput { context, .. } => context.opcode,
@@ -2196,6 +2199,11 @@ pub enum MemoryReadPurpose {
         write_transaction_id: u64,
         refresh_after_m1: u8,
     },
+    InterruptMode2VectorLow { context: InterruptMode2ServiceContext },
+    InterruptMode2VectorHigh {
+        context: InterruptMode2ServiceContext,
+        low_byte: u8,
+    },
     IoPortImmediate {
         direction: IoPortDirection,
         high_address: u8,
@@ -2264,6 +2272,21 @@ pub struct InterruptAcknowledgeSnapshot {
     pub wait_sample_count: u32,
     pub wait_source: Option<WaitSource>,
     pub last_wait_asserted: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InterruptMode2ServiceContext {
+    pub m1_transaction_id: u64,
+    pub raw_vector: u8,
+    pub vector_table_address: u16,
+    pub original_registers: Z80Registers,
+    pub architectural_state: Z80ArchitecturalState,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InterruptMode2PreWriteSnapshot {
+    pub transaction_id: u64,
+    pub context: InterruptMode2ServiceContext,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -2511,6 +2534,7 @@ pub enum Z80ExecutionSnapshot {
     DjnzPreRead(DjnzPreReadSnapshot),
     PushPreWrite(PushPreWriteSnapshot),
     RstPreWrite(RstPreWriteSnapshot),
+    InterruptMode2PreWrite(InterruptMode2PreWriteSnapshot),
     DjnzTaken(DjnzTakenSnapshot),
     RetCcNotTaken(RetCcNotTakenSnapshot),
     RetCcTakenPreRead(RetCcTakenPreReadSnapshot),
@@ -2972,6 +2996,17 @@ impl From<RstPreWriteState> for RstPreWriteSnapshot {
         }
     }
 }
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct InterruptMode2PreWriteState {
+    transaction_id: u64,
+    context: InterruptMode2ServiceContext,
+}
+
+impl From<InterruptMode2PreWriteState> for InterruptMode2PreWriteSnapshot {
+    fn from(value: InterruptMode2PreWriteState) -> Self {
+        Self { transaction_id: value.transaction_id, context: value.context }
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct RetCcTakenPreReadState {
@@ -3260,6 +3295,7 @@ enum Execution {
     DjnzPreRead(DjnzPreReadState),
     PushPreWrite(PushPreWriteState),
     RstPreWrite(RstPreWriteState),
+    InterruptMode2PreWrite(InterruptMode2PreWriteState),
     DjnzTaken(DjnzTakenState),
     RetCcNotTaken(RetCcNotTakenState),
     RetCcTakenPreRead(RetCcTakenPreReadState),
@@ -3397,6 +3433,7 @@ impl Z80 {
             | Execution::PushPreWrite(_)
             | Execution::DjnzTaken(_)
             | Execution::RstPreWrite(_)
+            | Execution::InterruptMode2PreWrite(_)
             | Execution::RetCcNotTaken(_)
             | Execution::RetCcTakenPreRead(_)
             | Execution::LdSpHl(_)
@@ -3411,7 +3448,7 @@ impl Z80 {
             Execution::Fault { .. } => return Err(Z80Error::NoInstructionActive),
         }
 
-        // An accepted INT starts the dedicated five-T-state INTACK M1 cycle.
+        // An accepted INT starts the dedicated six-T-state INTACK M1 cycle.
         // Reserve one transaction identity only; no normal opcode/operand IDs
         // are consumed and PC remains at the next instruction.
         if self.architectural_state.int_accept_pending {
@@ -3419,12 +3456,14 @@ impl Z80 {
             let next_transaction_id = transaction_id
                 .checked_add(1)
                 .ok_or(Z80Error::RequestIdExhausted)?;
-            if self.architectural_state.interrupt_mode == Z80InterruptMode::Mode1 {
-                // Reserve enough identifier space for INTACK plus both
-                // independently committed stack writes before consuming INT.
-                transaction_id
-                    .checked_add(2)
-                    .ok_or(Z80Error::RequestIdExhausted)?;
+            match self.architectural_state.interrupt_mode {
+                Z80InterruptMode::Mode1 => {
+                    transaction_id.checked_add(3).ok_or(Z80Error::RequestIdExhausted)?;
+                }
+                Z80InterruptMode::Mode2 => {
+                    transaction_id.checked_add(5).ok_or(Z80Error::RequestIdExhausted)?;
+                }
+                Z80InterruptMode::Mode0 => {}
             }
             let refresh_after_m1 =
                 (self.registers.r & 0x80) | (self.registers.r.wrapping_add(1) & 0x7F);
@@ -3548,6 +3587,10 @@ impl Z80 {
             }),
             Execution::PushPreWrite(state) => Ok(Z80Action::InternalTState {
                 opcode: state.opcode,
+                phase: InternalTStatePhase::T5,
+            }),
+            Execution::InterruptMode2PreWrite(_) => Ok(Z80Action::InternalTState {
+                opcode: 0xFF,
                 phase: InternalTStatePhase::T5,
             }),
             Execution::RstPreWrite(state) => {
@@ -3727,33 +3770,48 @@ impl Z80 {
                     return Err(Z80Error::InvalidInterruptVectorSample);
                 }
                 self.registers.r = state.refresh_after_m1;
-                if state.interrupt_mode == Z80InterruptMode::Mode1 {
-                    // IM1 is the fixed RST 38h service path. Reuse the already
-                    // validated RST stack sequencer, but keep the synthetic
-                    // acknowledge context distinct from a fetched opcode:
-                    // PC is the return address and no opcode fetch occurred.
-                    let next_transaction_id = state
-                        .transaction_id
-                        .checked_add(2)
-                        .ok_or(Z80Error::RequestIdExhausted)?;
-                    self.next_transaction_id = next_transaction_id;
-                    self.execution = Execution::RstPreWrite(RstPreWriteState {
-                        transaction_id: state.transaction_id,
-                        instruction_address: state.address.wrapping_sub(1),
-                        opcode: 0xFF,
-                        return_pc: state.address,
-                        target_pc: 0x0038,
-                        is_nmi: false,
-                        original_sp: self.registers.sp,
-                        previous_flags: self.architectural_state.f,
-                        refresh_after_m1: state.refresh_after_m1,
-                    });
-                } else {
-                    self.execution = Execution::InterruptAcknowledgeComplete {
-                        transaction_id: state.transaction_id,
-                        interrupt_mode: state.interrupt_mode,
-                        vector: state.vector,
-                    };
+                match state.interrupt_mode {
+                    Z80InterruptMode::Mode1 => {
+                        self.next_transaction_id = state.transaction_id
+                            .checked_add(2)
+                            .ok_or(Z80Error::RequestIdExhausted)?;
+                        self.execution = Execution::RstPreWrite(RstPreWriteState {
+                            transaction_id: state.transaction_id,
+                            instruction_address: state.address.wrapping_sub(1),
+                            opcode: 0xFF,
+                            return_pc: state.address,
+                            target_pc: 0x0038,
+                            is_nmi: false,
+                            original_sp: self.registers.sp,
+                            previous_flags: self.architectural_state.f,
+                            refresh_after_m1: state.refresh_after_m1,
+                        });
+                    }
+                    Z80InterruptMode::Mode2 => {
+                        let raw_vector = state.vector.ok_or(Z80Error::MissingInterruptVectorSample)?;
+                        state.transaction_id.checked_add(5).ok_or(Z80Error::RequestIdExhausted)?;
+                        self.next_transaction_id = state.transaction_id
+                            .checked_add(2)
+                            .ok_or(Z80Error::RequestIdExhausted)?;
+                        let context = InterruptMode2ServiceContext {
+                            m1_transaction_id: state.transaction_id,
+                            raw_vector,
+                            vector_table_address: (u16::from(self.registers.i) << 8)
+                                | u16::from(raw_vector),
+                            original_registers: self.registers,
+                            architectural_state: self.architectural_state,
+                        };
+                        self.execution = Execution::InterruptMode2PreWrite(
+                            InterruptMode2PreWriteState { transaction_id: state.transaction_id, context },
+                        );
+                    }
+                    Z80InterruptMode::Mode0 => {
+                        self.execution = Execution::InterruptAcknowledgeComplete {
+                            transaction_id: state.transaction_id,
+                            interrupt_mode: state.interrupt_mode,
+                            vector: state.vector,
+                        };
+                    }
                 }
                 return Ok(());
             }
@@ -7637,6 +7695,42 @@ impl Z80 {
                     MemoryReadPurpose::ExSpHlHighPending { .. } => {
                         return Err(Z80Error::InvalidSnapshot);
                     }
+                    MemoryReadPurpose::InterruptMode2VectorLow { context } => {
+                        let expected_sp = context.original_registers.sp.wrapping_sub(2);
+                        if !interrupt_mode2_context_valid(context, self.registers, self.architectural_state, expected_sp)
+                            || read.address != context.vector_table_address
+                            || read.transaction_id != context.m1_transaction_id.wrapping_add(3)
+                            || self.next_transaction_id != context.m1_transaction_id.wrapping_add(4)
+                            || sample.value() > u8::MAX as u64
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        let high_transaction_id = self.next_transaction_id;
+                        let following_transaction_id = high_transaction_id.checked_add(1)
+                            .ok_or(Z80Error::RequestIdExhausted)?;
+                        self.next_transaction_id = following_transaction_id;
+                        self.execution = Execution::MemoryRead(MemoryReadState {
+                            transaction_id: high_transaction_id,
+                            address: context.vector_table_address.wrapping_add(1),
+                            phase: MemoryReadPhase::T1,
+                            purpose: MemoryReadPurpose::InterruptMode2VectorHigh {
+                                context, low_byte: sample.value() as u8,
+                            },
+                        });
+                    }
+                    MemoryReadPurpose::InterruptMode2VectorHigh { context, low_byte } => {
+                        let expected_sp = context.original_registers.sp.wrapping_sub(2);
+                        if !interrupt_mode2_context_valid(context, self.registers, self.architectural_state, expected_sp)
+                            || read.address != context.vector_table_address.wrapping_add(1)
+                            || read.transaction_id != context.m1_transaction_id.wrapping_add(4)
+                            || self.next_transaction_id != context.m1_transaction_id.wrapping_add(5)
+                            || sample.value() > u8::MAX as u64
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        self.registers.pc = u16::from_le_bytes([low_byte, sample.value() as u8]);
+                        self.execution = Execution::InstructionBoundary { opcode: 0xFF };
+                    }
                     MemoryReadPurpose::IoPortImmediate {
                         direction,
                         high_address,
@@ -8623,6 +8717,53 @@ impl Z80 {
                             },
                         });
                     }
+                    MemoryWritePurpose::InterruptMode2ReturnHigh { context } => {
+                        let original_sp = context.original_registers.sp;
+                        let expected_address = original_sp.wrapping_sub(1);
+                        if !interrupt_mode2_context_valid(context, self.registers, self.architectural_state, expected_address)
+                            || write.address != expected_address
+                            || write.data != (context.original_registers.pc >> 8) as u8
+                            || write.transaction_id != context.m1_transaction_id.wrapping_add(1)
+                            || self.next_transaction_id != context.m1_transaction_id.wrapping_add(2)
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        let low_transaction_id = self.next_transaction_id;
+                        let following_transaction_id = low_transaction_id.checked_add(1)
+                            .ok_or(Z80Error::RequestIdExhausted)?;
+                        let low_address = original_sp.wrapping_sub(2);
+                        self.next_transaction_id = following_transaction_id;
+                        self.registers.sp = low_address;
+                        self.execution = Execution::MemoryWrite(MemoryWriteState {
+                            transaction_id: low_transaction_id,
+                            address: low_address,
+                            data: context.original_registers.pc as u8,
+                            phase: MemoryWritePhase::T1,
+                            purpose: MemoryWritePurpose::InterruptMode2ReturnLow { context },
+                        });
+                    }
+                    MemoryWritePurpose::InterruptMode2ReturnLow { context } => {
+                        let original_sp = context.original_registers.sp;
+                        let expected_address = original_sp.wrapping_sub(2);
+                        if !interrupt_mode2_context_valid(context, self.registers, self.architectural_state, expected_address)
+                            || write.address != expected_address
+                            || write.data != context.original_registers.pc as u8
+                            || write.transaction_id != context.m1_transaction_id.wrapping_add(2)
+                            || self.next_transaction_id != context.m1_transaction_id.wrapping_add(3)
+                        {
+                            return Err(Z80Error::InvalidSnapshot);
+                        }
+                        let read_transaction_id = self.next_transaction_id;
+                        let following_transaction_id = read_transaction_id.checked_add(1)
+                            .ok_or(Z80Error::RequestIdExhausted)?;
+                        self.next_transaction_id = following_transaction_id;
+                        self.execution = Execution::MemoryRead(MemoryReadState {
+                            transaction_id: read_transaction_id,
+                            address: context.vector_table_address,
+                            phase: MemoryReadPhase::T1,
+                            purpose: MemoryReadPurpose::InterruptMode2VectorLow { context },
+                        });
+                    }
                     MemoryWritePurpose::RstReturnHigh {
                         opcode,
                         instruction_address,
@@ -9242,6 +9383,29 @@ impl Z80 {
             return Ok(());
         }
 
+        if let Execution::InterruptMode2PreWrite(state) = self.execution {
+            let context = state.context;
+            let original_sp = context.original_registers.sp;
+            if input != Z80TStateInput::default()
+                || state.transaction_id != context.m1_transaction_id
+                || !interrupt_mode2_context_valid(context, self.registers, self.architectural_state, original_sp)
+                || state.transaction_id.checked_add(2) != Some(self.next_transaction_id)
+                || state.transaction_id.checked_add(5).is_none()
+            {
+                return Err(Z80Error::InvalidSnapshot);
+            }
+            let address = original_sp.wrapping_sub(1);
+            self.registers.sp = address;
+            self.execution = Execution::MemoryWrite(MemoryWriteState {
+                transaction_id: state.transaction_id.wrapping_add(1),
+                address,
+                data: (context.original_registers.pc >> 8) as u8,
+                phase: MemoryWritePhase::T1,
+                purpose: MemoryWritePurpose::InterruptMode2ReturnHigh { context },
+            });
+            return Ok(());
+        }
+
         if let Execution::RstPreWrite(state) = self.execution {
             if input != Z80TStateInput::default() {
                 return Err(Z80Error::UnexpectedInput);
@@ -9849,6 +10013,9 @@ impl Z80 {
             Execution::RelativeJump(state) => Z80ExecutionSnapshot::RelativeJump(state.into()),
             Execution::DjnzPreRead(state) => Z80ExecutionSnapshot::DjnzPreRead(state.into()),
             Execution::PushPreWrite(state) => Z80ExecutionSnapshot::PushPreWrite(state.into()),
+            Execution::InterruptMode2PreWrite(state) => {
+                Z80ExecutionSnapshot::InterruptMode2PreWrite(state.into())
+            },
             Execution::RstPreWrite(state) => Z80ExecutionSnapshot::RstPreWrite(state.into()),
             Execution::DjnzTaken(state) => Z80ExecutionSnapshot::DjnzTaken(state.into()),
             Execution::RetCcNotTaken(state) => Z80ExecutionSnapshot::RetCcNotTaken(state.into()),
@@ -9942,7 +10109,8 @@ impl Z80 {
                     // Mode1 is consumed directly into RST 38h service and must
                     // never be restored as an unserviced acknowledge completion.
                     Z80InterruptMode::Mode1 => false,
-                    Z80InterruptMode::Mode0 | Z80InterruptMode::Mode2 => vector.is_some(),
+                    Z80InterruptMode::Mode0 => vector.is_some(),
+                    Z80InterruptMode::Mode1 | Z80InterruptMode::Mode2 => false,
                 };
                 if transaction_id.checked_add(1) != Some(snapshot.next_transaction_id)
                     || transaction_id >= snapshot.next_transaction_id
@@ -10969,6 +11137,24 @@ impl Z80 {
                             && transfer.second_m1_transaction_id.checked_add(5)
                                 == Some(snapshot.next_transaction_id)
                     }
+                    MemoryReadPurpose::InterruptMode2VectorLow { context } => {
+                        interrupt_mode2_context_valid(
+                            context, snapshot.registers, snapshot.architectural_state,
+                            context.original_registers.sp.wrapping_sub(2),
+                        ) && state.address == context.vector_table_address
+                            && state.phase != MemoryReadPhase::T4
+                            && state.transaction_id == context.m1_transaction_id.wrapping_add(3)
+                            && snapshot.next_transaction_id == context.m1_transaction_id.wrapping_add(4)
+                    }
+                    MemoryReadPurpose::InterruptMode2VectorHigh { context, .. } => {
+                        interrupt_mode2_context_valid(
+                            context, snapshot.registers, snapshot.architectural_state,
+                            context.original_registers.sp.wrapping_sub(2),
+                        ) && state.address == context.vector_table_address.wrapping_add(1)
+                            && state.phase != MemoryReadPhase::T4
+                            && state.transaction_id == context.m1_transaction_id.wrapping_add(4)
+                            && snapshot.next_transaction_id == context.m1_transaction_id.wrapping_add(5)
+                    }
                     MemoryReadPurpose::IoPortImmediate {
                         direction: IoPortDirection::InputAccumulator,
                         high_address,
@@ -11068,6 +11254,8 @@ impl Z80 {
                         original_sp.wrapping_add(1)
                     }
                     MemoryWritePurpose::IndexedStore { context, .. } => context.effective_address,
+                    MemoryWritePurpose::InterruptMode2ReturnHigh { context } => context.original_registers.sp.wrapping_sub(1),
+                    MemoryWritePurpose::InterruptMode2ReturnLow { context } => context.original_registers.sp.wrapping_sub(2),
                     MemoryWritePurpose::StoreAAbsolute => state.address,
                 };
                 let data_valid = match state.purpose {
@@ -11457,6 +11645,22 @@ impl Z80 {
                             && m1_transaction_id.checked_add(4) == Some(state.transaction_id)
                             && m1_transaction_id.checked_add(5)
                                 == Some(snapshot.next_transaction_id)
+                    }
+                    MemoryWritePurpose::InterruptMode2ReturnHigh { context } => {
+                        interrupt_mode2_context_valid(
+                            context, snapshot.registers, snapshot.architectural_state,
+                            context.original_registers.sp.wrapping_sub(1),
+                        ) && state.data == (context.original_registers.pc >> 8) as u8
+                            && state.transaction_id == context.m1_transaction_id.wrapping_add(1)
+                            && snapshot.next_transaction_id == context.m1_transaction_id.wrapping_add(2)
+                    }
+                    MemoryWritePurpose::InterruptMode2ReturnLow { context } => {
+                        interrupt_mode2_context_valid(
+                            context, snapshot.registers, snapshot.architectural_state,
+                            context.original_registers.sp.wrapping_sub(2),
+                        ) && state.data == context.original_registers.pc as u8
+                            && state.transaction_id == context.m1_transaction_id.wrapping_add(2)
+                            && snapshot.next_transaction_id == context.m1_transaction_id.wrapping_add(3)
                     }
                     MemoryWritePurpose::RstReturnHigh {
                         opcode,
@@ -11972,6 +12176,23 @@ impl Z80 {
                     result_flags: state.result_flags,
                     refresh_after_m1: state.refresh_after_m1,
                     phase: state.phase,
+                })
+            }
+            Z80ExecutionSnapshot::InterruptMode2PreWrite(state) => {
+                let context = state.context;
+                if state.transaction_id != context.m1_transaction_id
+                    || !interrupt_mode2_context_valid(
+                        context, snapshot.registers, snapshot.architectural_state,
+                        context.original_registers.sp,
+                    )
+                    || state.transaction_id.checked_add(2) != Some(snapshot.next_transaction_id)
+                    || state.transaction_id.checked_add(5).is_none()
+                {
+                    return Err(Z80Error::InvalidSnapshot);
+                }
+                Execution::InterruptMode2PreWrite(InterruptMode2PreWriteState {
+                    transaction_id: state.transaction_id,
+                    context,
                 })
             }
             Z80ExecutionSnapshot::RstPreWrite(state) => {
@@ -12983,6 +13204,25 @@ fn interrupt_acknowledge_pins(
         vector_sample,
         refresh_on_completion: state.phase == InterruptAcknowledgePhase::T4,
     }
+}
+
+fn interrupt_mode2_context_valid(
+    context: InterruptMode2ServiceContext,
+    registers: Z80Registers,
+    architectural_state: Z80ArchitecturalState,
+    expected_sp: u16,
+) -> bool {
+    let mut expected_registers = context.original_registers;
+    expected_registers.sp = expected_sp;
+    context.vector_table_address
+        == ((u16::from(context.original_registers.i) << 8) | u16::from(context.raw_vector))
+        && registers == expected_registers
+        && architectural_state == context.architectural_state
+        && context.architectural_state.interrupt_mode == Z80InterruptMode::Mode2
+        && !context.architectural_state.iff1
+        && !context.architectural_state.iff2
+        && !context.architectural_state.halted
+        && !context.architectural_state.int_accept_pending
 }
 
 fn interrupt_acknowledge_snapshot_valid(
