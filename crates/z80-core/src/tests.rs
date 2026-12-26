@@ -7301,7 +7301,10 @@ fn base_alu_flags_update_q_and_capture_previous_q() {
 
     assert_eq!(cpu.registers().a, 0x11);
     assert_eq!(cpu.architectural_state().q_previous, Some(0xA5));
-    assert_eq!(cpu.architectural_state().q, Some(cpu.architectural_state().f));
+    assert_eq!(
+        cpu.architectural_state().q,
+        Some(cpu.architectural_state().f)
+    );
 }
 
 #[test]
@@ -15308,7 +15311,6 @@ fn instruction_fetch_shifts_q_into_previous_and_clears_q() {
     };
     assert_eq!(cpu.architectural_state, expected);
 }
-
 
 #[test]
 fn cb_flag_writers_update_q_and_res_set_leave_q_clear() {
