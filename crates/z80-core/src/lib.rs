@@ -10021,6 +10021,11 @@ impl Z80 {
                     .registers
                     .write_register_pair(state.register_pair, state.result),
             }
+            if state.source_value.is_some() {
+                // OBSERVATION: F-023 models ADD HL/IX/IY and ED ADC/SBC HL
+                // as WZ = the pre-operation destination pair + 1.
+                self.architectural_state.wz = Some(state.original_value.wrapping_add(1));
+            }
             self.architectural_state.f = state.result_flags;
             self.execution = if let Some(prefix @ (M1Prefix::IndexIx | M1Prefix::IndexIy)) =
                 state.index_target
