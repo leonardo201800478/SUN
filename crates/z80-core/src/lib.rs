@@ -481,7 +481,7 @@ fn indexed_cb_internal_state_valid(
     let displacement = context.effective_address.wrapping_sub(context.index_base) as i16;
     matches!(
         state.phase,
-        InternalTStatePhase::T12 | InternalTStatePhase::T13 | InternalTStatePhase::T14
+        InternalTStatePhase::T12 | InternalTStatePhase::T13
     ) && indexed_memory_context_valid(context, registers, architectural_state)
         && state.register_pair == Z80RegisterPair::HL
         && state.source_is_index
@@ -9162,9 +9162,6 @@ impl Z80 {
             }
             if state.phase == InternalTStatePhase::T12 {
                 state.phase = InternalTStatePhase::T13;
-                self.execution = Execution::InternalTState(state);
-            } else if state.phase == InternalTStatePhase::T13 {
-                state.phase = InternalTStatePhase::T14;
                 self.execution = Execution::InternalTState(state);
             } else {
                 let context =
