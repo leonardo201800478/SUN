@@ -11129,7 +11129,7 @@ impl Z80 {
                     | 0x75
                     | 0x77
                     | 0x7E
-            ) =>
+            ) || is_indexed_memory_alu_e4b_opcode(opcode) =>
             {
                 Execution::PrefixedInstructionBoundary { prefix, opcode }
             }
