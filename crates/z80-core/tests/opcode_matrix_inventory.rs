@@ -632,7 +632,9 @@ fn e4d_register_only_half_register_ld_rows_are_implemented_and_traceable() {
             assert_eq!(row[9], "index-substitution", "{space} {opcode}");
             assert_eq!(row[10], "OBSERVATION", "{space} {opcode}");
             assert_eq!(row[11], "implemented", "{space} {opcode}");
-            assert!(row[14].contains("dd_fd_indexed_half_register_ld_e4d_covers_all_48_register_only_encodings"));
+            assert!(row[14].contains(
+                "dd_fd_indexed_half_register_ld_e4d_covers_all_48_register_only_encodings"
+            ));
         }
     }
 }
