@@ -1,0 +1,373 @@
+# Plano Mestre de Fechamento Integral do Z80 — SUN V2
+
+**Data:** 2026-12-26  
+**Tipo:** plano de execução e rastreabilidade de longa duração  
+**Baseline:** `main` em `31795e4fba643c3eaabe9406d5f1e48946dbf8eb`  
+**Auditoria-base:** PR #2135 (MERGED)  
+**Primeira correção:** PR #2136 (MERGED)  
+**Estado desta PR:** tracking documental; deve permanecer OPEN até todos os critérios deste documento estarem concluídos e integrados em `main`.
+
+---
+
+## 1. Objetivo e regra de encerramento
+
+Este documento é o índice operacional único para concluir o Z80 do SUN V2. Ele transforma os achados da auditoria integral #2135 e a pesquisa técnica complementar recebida do Gemini em etapas executáveis, critérios de aceite, evidências exigidas e estados rastreáveis.
+
+**Esta PR é uma PR-mestre de acompanhamento, não uma PR funcional.** Ela não implementa alterações de produção e não substitui as PRs funcionais sequenciais. Deve permanecer aberta durante toda a execução do plano. Só poderá ser encerrada quando:
+
+1. todas as etapas obrigatórias estiverem marcadas como MERGED;
+2. todos os critérios de aceite e testes discriminantes estiverem satisfeitos;
+3. a matriz de sete espaços de opcode estiver reconciliada e os itens de compatibilidade admitidos estiverem validados;
+4. E7 estiver formalmente fechado;
+5. E8 (ZEXDOC/ZEXALL) tiver sido executado e avaliado após E7;
+6. os gates finais aplicáveis estiverem PASS no SHA exato da integração final;
+7. a documentação operacional e os contratos refletirem o estado real da `main`.
+
+Não fechar esta PR apenas porque o plano foi aprovado, porque todos os códigos foram escritos ou porque uma compilação passou.
+
+## 2. Regras arquiteturais e de governança
+
+- SUN V2 na raiz do workspace; `legacy/v1/` é referência comportamental/documental apenas. Não importar, compilar, copiar sua arquitetura nem introduzir dependência de runtime.
+- Backend de emulação em Rust. CHRONOS é a autoridade temporal única; execução serial e determinística.
+- CPU, microestado, barramento, transações, IRQ/NMI, snapshots e replay pertencem ao backend. GUI/host não controla ciclos.
+- Não usar JIT, frame skipping, timing hacks, floats no núcleo temporal ou atalhos que ocultem ciclos.
+- Distinguir sempre `SAMPLE`, `COMMIT`, WAIT externo e TW automático interno.
+- Preservar `BlockUnresolved` e UNKNOWNs fora de operações/perfis explicitamente admitidos. Não fabricar fronteiras temporais, vetores ou efeitos de dispositivo.
+- Classificar evidências como FACT, OBSERVATION, HYPOTHESIS/INFERENCE ou UNKNOWN. Emulador de referência não é prova isolada.
+- Uma única PR funcional de produção aberta por vez. Cada lote deve incluir código, testes discriminantes e atualização documental na mesma PR. Esta PR-mestre é apenas documental/de acompanhamento e não deve ser usada para empilhar implementações.
+- Nunca commitar diretamente em `main`. Criar branch, validar o SHA exato, integrar por squash quando os gates aplicáveis estiverem PASS.
+- Durante a conclusão do Z80, manter adiados os gates locais finais deliberadamente reservados até todos os lotes estarem integrados; CI automatizado de cada PR funcional continua obrigatório.
+- PR #2134 (YM2413/Manus) permanece pausada/intocada; PR #2050 permanece HOLD; PR #2054 permanece fora do escopo deste plano.
+- Não versionar ROMs, BIOS, dumps protegidos ou artefatos não redistribuíveis. Não executar ROM/BIOS antes da etapa manual autorizada após runtime SMS executável.
+
+## 3. Baseline confirmado e progresso já integrado
+
+| Item | Estado em 2026-12-26 | Evidência / observação |
+|---|---|---|
+| Auditoria integral Z80 | MERGED | PR #2135; `docs/z80/Z80_FULL_AUDIT_20261226.md` |
+| Z80-07A — saída de HALT por NMI | MERGED | PR #2136; amostragem da borda NMI no T4 do M1 repetido de HALT |
+| INT acceptance | NOT IMPLEMENTED | INT é publicado pelo caminho SMS/VDP, mas ainda não aceito pelo executor |
+| INT acknowledge no adapter | NOT IMPLEMENTED | `BusOperation::InterruptAcknowledge` ainda é rejeitada pelo adapter |
+| IM0/IM1/IM2 service | NOT IMPLEMENTED | seleção do modo existe; fluxo de serviço ainda não existe |
+| Snapshot composto CPU/adapter/bridge/CHRONOS | NOT IMPLEMENTED | snapshots locais existem; falta corte composto atômico |
+| E7 — WZ/Q/flags | OPEN | campos opcionais/UNKNOWN e transições por família incompletas |
+| E8 — ZEXDOC/ZEXALL | BLOCKED | só iniciar após fechamento formal de E7 |
+| Reset contract | OPEN | não há contrato/API pública V2 completa de reset do processador |
+| Cobertura dos sete espaços | AUDIT REQUIRED | reconciliar matriz e estado real sem confundir encoding classificado, implementado, validado e merged |
+
+### Cobertura de prefixos — não confundir inventário com conclusão
+
+O checkpoint pré-auditoria registrou DD/FD com 252 implementados por espaço, 3 prefixos parciais e 1 estado ausente por espaço; DDCB/FDCB com 256/256 por espaço. A família IXH/IXL/IYH/IYL tinha 92 encodings integrados (E4D 48, E4E 32 e F-028 12). Esses números são um checkpoint histórico de baseline e devem ser recalculados a partir da matriz atual ao iniciar a etapa de cobertura diferencial. Eles não demonstram, por si só, cobertura integral BASE/CB/ED/DD/FD/DDCB/FDCB nem compatibilidade total.
+
+## 4. Sequência obrigatória de execução
+
+A ordem abaixo é o caminho de fechamento. Ajustes só podem ocorrer com justificativa documentada e sem pular dependências.
+
+### Z80-07A — HALT exit / NMI
+
+**Estado: MERGED — PR #2136.**
+
+Critérios já integrados:
+- NMI pendente é observada no T4 do M1 repetido de HALT.
+- Saída de HALT preserva PC e mantém a borda pendente até o boundary de reconhecimento.
+- A entrada NMI subsequente consome a borda uma única vez, limpa IFF1 e preserva IFF2.
+- Testes cobrem HALT sem NMI, publicação após T3, amostragem T4, PC/R, snapshots antes/depois e início do acknowledge.
+
+**Limite remanescente:** saída de HALT por INT pertence a 07B e não está concluída por #2136.
+
+### Z80-07B — Aceitação de INT e fronteira de instrução
+
+**Estado: NOT STARTED.**  
+**Dependência:** 07A integrada.
+
+Implementar:
+- Amostragem da linha INT na fronteira de instrução definida pela documentação Zilog.
+- Aceitação somente quando IFF1 permitir e não houver EI inhibition ativo.
+- Prioridade de NMI sobre INT, sem perder a distinção entre borda NMI latched, evento pendente e aceitação.
+- Transição correta de IFF1/IFF2 na aceitação INT e preservação do nível externo INT como estado do dispositivo.
+- EI delay de exatamente uma instrução subsequente; DI deve impedir aceitação enquanto desabilitado.
+- Saída de HALT por INT e retomada com PC correto.
+- Persistência da decisão de INT já aceita, de modo que uma desasserção posterior da linha não cancele um acknowledge já iniciado.
+
+Testes discriminantes:
+- INT ativo com IFF1=0/1.
+- EI seguido de INT ativo; instrução subsequente normal, prefixada e HALT.
+- DI com INT ativo; EI consecutivo; NMI durante EI delay.
+- INT e NMI simultâneos; NMI deve prevalecer sem apagar indevidamente a linha INT externa.
+- INT durante HALT e restauração de snapshot em cada fronteira suspensível.
+- Particionamento de grants/WAIT equivalente à execução contínua.
+
+Aceite: decisão de aceitação reproduzível, estado de interrupção serializável, nenhum pulso artificial criado e nenhuma linha externa descartada pelo core.
+
+### Z80-07C — Interrupt Acknowledge no bus adapter e na bridge
+
+**Estado: NOT STARTED.**  
+**Dependência:** 07B.
+
+Implementar um ciclo tipado e retomável:
+- Ação CPU explícita para INT acknowledge.
+- Sinais/campos do ciclo coerentes com M1 + IORQ, sem converter o acknowledge em leitura comum de memória ou I/O.
+- Dois T-states automáticos documentados separados de WAIT externo e WAIT de fixture.
+- SAMPLE do vetor separado do COMMIT/efeito do dispositivo que reconhece/limpa a fonte.
+- Integração com adapter, bridge e CHRONOS, incluindo identity/generation, retry, erro, cancelamento autorizado e exatamente-uma-vez.
+- Snapshot/restore em todas as fases suspensíveis.
+
+**Regra crítica de evidência:** não fixar a borda exata de SAMPLE do vetor, a borda de COMMIT do dispositivo ou o ponto de amostragem de WAIT com base somente no resumo do Gemini. Conferir os diagramas originais Zilog e contratos já aprovados. A existência de um descritor genérico `DeviceSpecific(17)` ou de uma classe FACT não constitui proveniência verificável de uma fronteira física.
+
+Testes discriminantes:
+- M1/IORQ e ausência de RD/WR no acknowledge.
+- Dois TW automáticos em toda execução, independentes de WAIT externo.
+- WAIT externo em cada ponto permitido, com retenção e identidade da transação.
+- Vetor estável, vetor ausente, vetor alterado antes/depois do SAMPLE e falha do dispositivo.
+- SAMPLE e COMMIT distintos quando o contrato do dispositivo assim exigir.
+- Retry/replay não duplica consumo do vetor nem efeito do dispositivo.
+- Operação sem autorização ou com boundary UNKNOWN falha antes de mutar CPU/adapter/dispositivo.
+
+Aceite: adapter deixa de rejeitar o tipo somente para o contrato/perfil explicitamente admitido; operações sem autorização continuam fail-closed.
+
+### Z80-07D — Serviço IM1 e IM2
+
+**Estado: NOT STARTED.**  
+**Dependência:** 07C.
+
+IM1:
+- Fluxo de restart para `0038h`.
+- Push do PC correto e estado WZ conforme contrato aceito.
+- T-states, WAIT, refresh e sequência de barramento discriminados.
+
+IM2:
+- Formação do endereço de tabela `(I << 8) | vector`.
+- Leitura low/high da tabela com wrap de 16 bits.
+- Push do PC, destino final, WZ e transações corretamente ordenados.
+- Vetor fornecido pelo dispositivo amostrado no boundary de 07C.
+
+Testes: valores de I/vetor nas bordas `0000`, `00FF`, `FF00`, `FFFF`; wrap de endereço; WAIT nas leituras/escritas; snapshots em cada fase; execução contínua vs restore/replay.
+
+Aceite: traces completos, estado final e tempos coerentes com fontes primárias e contratos de software explicitamente classificados.
+
+### Z80-07E — Serviço IM0 e opcode injetado
+
+**Estado: NOT STARTED.**  
+**Dependência:** 07C; recomenda-se após 07D para reutilizar o caminho de acknowledge validado.
+
+Implementar:
+- Byte de opcode fornecido pelo dispositivo como fetch inicial da instrução.
+- Operand fetches subsequentes pela memória/PC quando exigidos pela instrução.
+- Prefixos CB/ED/DD/FD e sequências DDCB/FDCB somente conforme comportamento demonstrado.
+- PC, R, refresh, WAIT, snapshots e continuação da instrução injetada.
+
+**Incerteza explícita:** o comportamento de IM0 com instruções multi-byte complexas e prefixos injetados é HYPOTHESIS/INFERENCE no relatório Gemini. Não promover a FACT sem fonte/teste de hardware confiável. Cada comportamento não resolvido deve permanecer UNKNOWN e ter teste/probe isolado.
+
+Aceite: instruções injetadas executam pelo mesmo decoder/stepper sem caminho paralelo inconsistente; o acknowledge e o efeito do dispositivo são exactly-once.
+
+### Z80-08A — Snapshot/restore composto CPU + adapter + bridge + CHRONOS
+
+**Estado: NOT STARTED.**  
+**Dependências:** fluxos de interrupção e transações necessários definidos.
+
+Definir primeiro safe points suportados e explicitamente não suportados. Capturar atomicamente, conforme o safe point:
+- estado arquitetural e microestado CPU;
+- prefixo ativo, micro-step e continuação de instrução;
+- clock CHRONOS e constraints relevantes;
+- adapter, transação pendente, SAMPLE/COMMIT, WAIT/TW e identidades/generations;
+- pending grant, plan, endpoint empatado e credenciais pendentes da bridge;
+- linhas/latches IRQ/NMI e estado do dispositivo necessário ao corte.
+
+Não exigir campos especulativos em todo snapshot: persistir exatamente o estado necessário aos safe points declarados. Restore incompatível deve ser rejeitado antes de qualquer mutação. IDs/grants/transactions não podem ser reutilizados de forma a duplicar efeitos.
+
+Aceite:
+- round-trip em cada safe point;
+- restore atômico;
+- execução contínua == snapshot/restore/replay;
+- replay com diferentes partições de grants/WAIT produz o mesmo resultado;
+- falhas e snapshots incompatíveis preservam o estado anterior.
+
+### Z80-08B — Auditoria diferencial dos sete espaços de opcode
+
+**Estado: NOT STARTED.**  
+**Dependências:** fluxos de interrupção e snapshot estabilizados o suficiente para não mascarar falhas.
+
+Auditar individualmente:
+1. BASE
+2. CB
+3. ED
+4. DD
+5. FD
+6. DDCB
+7. FDCB
+
+Para cada encoding, registrar estados distintos:
+- IMPLEMENTED: há caminho de execução no código.
+- VALIDATED: há teste discriminante que prova semântica e estados relevantes.
+- MERGED: a implementação validada está integrada em main.
+- PARTIAL: há cobertura incompleta ou dependência pendente.
+- BLOCKED: não pode ser implementado sem evidência/autorização.
+- UNKNOWN: comportamento não determinado.
+
+Cobrir prefixos repetidos/alternados, DD/FD→ED, DD/FD→CB, DDCB/FDCB, exceções H/L, aliases, opcodes não documentados, instruções condicionais tomadas/não tomadas, flags, PC/R, M-cycles/T-states, WAIT, snapshot e efeitos de barramento.
+
+Não declarar 256/256 apenas porque todos os bytes têm uma classificação. Não preencher os 178 ED undefined/reserved por conveniência; manter comportamento fora do contrato explicitamente fail-closed ou conforme política de compatibilidade aprovada.
+
+Aceite: matriz gerada/verificada contra o decoder real e testes, sem contagens manuais divergentes; todas as linhas com proveniência e estado correto.
+
+### Z80-09 — Fechamento E7: WZ/MEMPTR, Q/previous-Q e flags
+
+**Estado: OPEN — bloqueador formal de conclusão.**
+
+Construir matriz por família/instrução, com:
+- entradas e saídas de A/F, flags documentadas e não documentadas;
+- WZ/MEMPTR, Q e previous-Q;
+- I/R, IFF1/IFF2, PC/SP;
+- endereço efetivo, barramento e sequência de ciclos;
+- fonte e classificação da evidência.
+
+Famílias mínimas: ALU 8/16 bits, CP, INC/DEC, rotações, BIT register/(HL)/(IX+d)/(IY+d), indexed-CB, loads/stores absolutos, JP/CALL/RET/RST/JR/DJNZ, I/O imediato e via C, ED block transfer/search/compare/I/O, SCF/CCF, DAA, aliases e prefixos.
+
+Regras:
+- Não generalizar F3/F5 entre famílias por analogia.
+- `None` nos carriers opcionais permanece UNKNOWN; não substituir por zero.
+- Separar evidência do manual Zilog, OBSERVATION de hardware/testes, inferência de decoder e divergência de perfil/software.
+- Usar vetores identificados da V1 apenas como comparação de comportamento, sem copiar arquitetura V1 e sem promover resultado V1 a FACT.
+- Cada UNKNOWN deve ter razão, impacto, teste/probe possível e decisão explícita: permanece fora do contrato ou exige pesquisa adicional.
+
+**Atenção ao relatório Gemini:** as tabelas de WZ/Q/F3/F5 são hipóteses de trabalho e pistas de pesquisa, não contrato pronto para codificação. A afirmação sobre `EI` seguido de `DI` não deve ser descrita como “INT totalmente perdida”: o core não aceita INT enquanto desabilitado; a persistência da solicitação pertence à linha/dispositivo externo. A borda exata de SAMPLE/WAIT em INTACK deve ser confirmada diretamente no diagrama Zilog. A lista de campos de snapshot deve ser ajustada aos safe points reais.
+
+Aceite E7:
+- nenhuma transição implementada sem evidência e teste;
+- todas as linhas exigidas classificadas;
+- UNKNOWNs residuais explicitamente delimitados e não bloqueantes para o perfil admitido, ou mantidos como bloqueio;
+- testes de regressão por família e rastreabilidade atualizada;
+- aprovação formal do gate E7 documentada.
+
+### Z80-10 — Contrato de RESET e estado inicial
+
+**Estado: OPEN.**
+
+Definir API/contrato V2 para reset do processador e integração CPU/adapter/CHRONOS/dispositivos:
+- valores documentados pelo fabricante;
+- escolhas determinísticas do perfil de software SMS1 admitido;
+- valores físicos não especificados que permanecem UNKNOWN;
+- limpeza/cancelamento/fencing de transações e grants pendentes;
+- consistência de IFF, modo de interrupção, HALT, EI delay, NMI latch e prefix state;
+- snapshot antes/depois de reset e rejeição de estado incompatível.
+
+Não assumir todos os registradores zerados nem copiar reset da V1 automaticamente.
+
+Aceite: reset reproduzível, atômico e testado; contrato separa FACT físico de software-compatibility contract/OBSERVATION.
+
+### Z80-11 — Modularização interna
+
+**Estado: DEFERRED até estabilidade semântica.**
+
+Depois dos bloqueadores funcionais:
+- separar decoder BASE/CB/ED/DD/FD;
+- separar execução de memória, I/O, ciclos internos e interrupções;
+- separar snapshot/restore e testes por família;
+- preservar API pública, contratos de ciclo e schema ou versioná-los explicitamente.
+
+Não misturar refatoração mecânica com correções de semântica. Aceite: equivalência integral dos testes e traces antes/depois, sem regressões ou mudanças de contrato não declaradas.
+
+### Z80-12 — E8: ZEXDOC, ZEXALL e validação ampliada
+
+**Estado: BLOCKED até E7 fechado.**
+
+Após E7:
+- executar suites permitidas em ambiente controlado e com versões/hashes fixados;
+- registrar comandos, ambiente, SHA, resultados completos e falhas;
+- separar falhas de implementação, divergências documentadas/UNKNOWN e limitações do harness;
+- corrigir divergências admitidas em PRs sequenciais, sem mascarar resultados;
+- atualizar matriz e estado operacional.
+
+Aceite: resultados avaliados, regressões cobertas e decisão explícita para cada falha. Não declarar PASS por execução parcial ou por suite ignorada.
+
+## 5. Pesquisa Gemini — uso e limites
+
+O relatório recebido em `Pesquisa Técnica — Fechamento Integral do Z80 (SUN Emulator V2).md` é fonte complementar. Ele é útil para orientar verificações de INTACK, IM0/1/2, WZ, Q, flags, prefixos e snapshots, mas não substitui:
+- documentação primária ZiLOG;
+- contratos e ADRs aprovados no repositório;
+- observações de hardware com método reproduzível;
+- testes discriminantes no código V2.
+
+Antes de codificar as afirmações abaixo, validar a fonte original:
+- bordas exatas de SAMPLE/COMMIT e WAIT em INTACK;
+- ordenação dos sinais M1/IORQ e os dois TW automáticos;
+- EI/DI e persistência da linha INT externa;
+- latch NMI versus ponto de aceitação;
+- comportamento IM0 com prefixos e instruções multi-byte;
+- regras WZ/Q/F3/F5 por família;
+- campos necessários em cada safe point de snapshot.
+
+O relatório contém diagramas textuais resumidos; eles não devem ser usados como waveform normativo sem conferência com os diagramas oficiais. Toda conclusão deve carregar a classificação FACT/OBSERVATION/HYPOTHESIS/UNKNOWN e a referência exata.
+
+## 6. Gates e validação
+
+### Por PR funcional
+
+Cada PR funcional deve conter:
+- escopo mínimo e dependências;
+- matriz opcode/estado atualizada;
+- rastreabilidade requisito → código → teste → evidência;
+- testes unitários e de integração discriminantes;
+- ciclos, WAIT/TW, SAMPLE/COMMIT e snapshots pertinentes;
+- execução contínua versus particionada/replay;
+- casos negativos e fail-closed;
+- documentação e estado operacional atualizados na mesma PR;
+- SHA exato e status individual de cada workflow.
+
+Classificar checks como PASS, FAIL, BLOCKED ou NOT RUN. SKIPPED nunca é PASS.
+
+### Gates finais do Z80
+
+Somente após todos os lotes integrados:
+- `cargo fmt --all -- --check`
+- `cargo clippy --workspace --all-targets --locked -- -D warnings`
+- `cargo test --workspace --all-targets --locked`
+- `cargo build --release --workspace --locked`
+- `git diff --check`
+- CI pós-merge no SHA resultante da main.
+
+Os gates locais finais ficam adiados conforme a regra operacional durante a conclusão dos lotes; CI automatizado por PR continua obrigatório. ROM/BIOS locais e validação manual só entram quando o runtime SMS estiver executável e houver autorização explícita.
+
+## 7. Quadro mestre de acompanhamento
+
+Atualizar este quadro nesta PR a cada PR funcional concluída. Nunca marcar VALIDATED ou MERGED antes da evidência correspondente.
+
+| Etapa | Estado inicial | PR / SHA integrado | Critério de conclusão |
+|---|---|---|---|
+| Auditoria integral | MERGED | #2135 | Auditoria e backlog no repositório |
+| 07A HALT/NMI | MERGED | #2136 / `31795e4fba643c3eaabe9406d5f1e48946dbf8eb` | NMI sai de HALT no T4 |
+| 07B INT acceptance | NOT STARTED | — | Amostragem, IFF, EI/DI, HALT e prioridade |
+| 07C INTACK adapter/bridge | NOT STARTED | — | M1/IORQ, 2 TW, WAIT, vetor SAMPLE e device COMMIT |
+| 07D IM1/IM2 | NOT STARTED | — | Serviço, stack, vetor/tabela, wrap e replay |
+| 07E IM0 | NOT STARTED | — | Opcode injetado, operandos e prefixos |
+| 08A snapshot composto | NOT STARTED | — | Restore atômico e replay determinístico |
+| 08B sete espaços | AUDIT REQUIRED | — | Matriz reconciliada e cobertura validada |
+| 09 E7 WZ/Q/flags | OPEN | — | Gate E7 formalmente fechado |
+| 10 RESET contract | OPEN | — | Reset V2 explícito e testado |
+| 11 modularização | DEFERRED | — | Refatoração sem mudança semântica |
+| 12 E8 ZEXDOC/ZEXALL | BLOCKED | — | Só após E7; resultados avaliados |
+
+## 8. Estado desta PR-mestre
+
+- **OPEN REQUIRED:** esta PR permanece aberta durante todas as etapas.
+- **Draft:** manter em Draft enquanto houver qualquer item obrigatório não concluído.
+- **Sem merge intermediário:** não integrar esta PR enquanto o plano estiver em andamento.
+- **Atualização obrigatória:** cada PR funcional deve registrar seu número, SHA validado, SHA de merge, CI e delta no quadro mestre por atualização desta branch de tracking.
+- **Sem empilhamento funcional:** a existência desta PR documental não autoriza duas PRs de produção concorrentes.
+- **Condição de encerramento:** todos os itens obrigatórios concluídos, E7 fechado, E8 executado/avaliado, gates finais aplicáveis PASS e estado operacional reconciliado. Só então esta PR pode sair de Draft e ser integrada por squash.
+
+## 9. Referências internas
+
+- PR #2135 — auditoria integral Z80.
+- PR #2136 — saída de HALT por NMI em T4.
+- `docs/z80/Z80_FULL_AUDIT_20261226.md` — auditoria, achados, evidências, backlog e plano técnico anterior.
+- `docs/z80/Z80_CHRONOS_INTEGRATION_CONTRACT.md` — ownership temporal, IRQ/NMI, WAIT e integração.
+- `docs/z80/Z80_INT_001_INTEGRATION_PLAN.md` e `Z80_INT_002A_DEADLINE_CAUSALITY_AUDIT.md` — histórico de interrupção/bridge; considerar o código e aditivos mais recentes.
+- `docs/z80/Z80_OPCODE_MATRIX_20261225.md` e TSV associada — inventário de opcodes a reconciliar.
+- `docs/governance/RISK_PROPORTIONAL_GOVERNANCE.md` — validação proporcional ao risco.
+- ZiLOG, *Z80 CPU User Manual*, UM008011-0816 — fonte primária para arquitetura, interrupções e ciclos.
+- Pesquisa Gemini — fonte secundária complementar, com incertezas preservadas.
+
+---
+
+**Declaração de status:** este documento é um plano, não evidência de implementação. A CPU Z80 não está declarada completa. O encerramento desta PR depende de trabalho efetivo, validação e integração de todas as etapas listadas.
