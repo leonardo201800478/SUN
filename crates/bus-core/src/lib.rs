@@ -299,7 +299,7 @@ impl TransactionDescriptor {
             (BusOperation::InterruptAcknowledge, None, Some(authorization), Some(mode)) => {
                 if !interrupt_ack_authorization_valid(key, mode, authorization)
                     || !commit_plans.is_empty()
-                    || sample_plans.len() != usize::from(authorization.requires_vector_sample())
+                    || sample_plans.len() != (if authorization.requires_vector_sample() { 1 } else { 0 })
                     || (authorization.requires_vector_sample()
                         && (sample_plans[0].marker_id != 0
                             || sample_plans[0].boundary != BusBoundary::InterruptVectorT3
