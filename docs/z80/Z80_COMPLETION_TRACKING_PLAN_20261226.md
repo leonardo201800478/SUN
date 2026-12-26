@@ -128,7 +128,7 @@ Aceite: adapter deixa de rejeitar o tipo somente para o contrato/perfil explicit
 
 ### Z80-07D — Serviço IM1 e IM2
 
-**Estado: PARTIAL — IM1 VALIDATED; IM2 PENDING.**
+**Estado: PARTIAL — IM1 VALIDATED; IM2 IMPLEMENTED candidate, validation pending.**
 **Dependência:** 07C.
 
 **Implementação IM1 (PR #2138): VALIDATED — NOT MERGED.** Código core e integração SMS machine no functional branch; snapshot CPU-local v45. Após INTACK T4, o serviço usa T5 interno e o sequenciador de stack-entry: push high/low do PC em transações de memória separadas, WAIT/commit por ledger, wrap de SP e boundary no PC `0038h`. O contexto sintético RST é metadado interno, não opcode fisicamente buscado. Snapshot/restore é exercitado no prewrite, T5 e em cada fase de escrita. **Validação exata:** functional HEAD `dd145c99dc7e5ae1bd92b80b17abd5616c92ef0a`; SUN V2 CI `51988971386` SUCCESS; R4 `51988971527` SUCCESS. Windows SMS component regression: 124 testes PASS, incluindo `accepted_sms1_im1_intack_runs_six_states_and_snapshots_each_phase` e `sms1_profile_executes_im1_intack_without_clearing_external_int_level`; Windows Rust workspace regression, Linux A08-5, docs hygiene e R3 também SUCCESS. Jobs condicionais SKIPPED não contam como PASS.
@@ -142,7 +142,7 @@ Aceite: adapter deixa de rejeitar o tipo somente para o contrato/perfil explicit
 **Reconciliação de timing — INFERENCE adotada no V2, validação pendente:**
 - FACT (ZiLOG UM008011-0816, CPU Response pp. 19–20): IM1 consome dois clocks a mais que NMI; IM2 é descrito como 19 clocks, decompostos em 7 acknowledge/vector + 6 stack + 6 table fetch.
 - OBSERVATION (floooh, cycle-stepped Z80 netlist trace): a tabela IM1 mostra seis T-states de acknowledge, um clock interno adicional e duas escritas de três T-states (13 total). O autor alerta que o netlist pode derivar de Z8400 e conter diferenças undocumented; serve como corroboration de timing, não identidade de silício.
-- INFERENCE adotada no V2: INTACK é T1/T2/TW1/TW2/T3(vector SAMPLE)/T4(refresh tail). T3 captura o vetor bruto; T4 conduz endereço I:R, MREQ/RFSH, incrementa R e encerra o ledger. IM1 = 6T INTACK + T5 interno + 6T stack = 13T. IM2 poderá compor 6T INTACK + T5 + 6T stack + 6T table = 19T.
+- INFERENCE adotada no V2: INTACK é T1/T2/TW1/TW2/T3(vector SAMPLE)/T4(refresh tail). T3 captura o vetor bruto; T4 conduz endereço I:R, MREQ/RFSH, incrementa R e encerra o ledger. IM1 = 6T INTACK + T5 interno + 6T stack = 13T. IM2 candidate implementa 6T INTACK + T5 + 6T stack + 6T table = 19T, conforme a decomposição ZiLOG; validação automatizada pendente.
 - Figure 9 (p.13) rotula o segmento final como T3 sem explicitar a subdivisão; interpretar T3/T4 como sample/refresh é uma inferência coerente com a prosa e a contagem total. A borda sub-T-state física dentro de T3/T4 permanece UNKNOWN; não declarar isso como FACT de silício.
 
 IM1:
@@ -152,11 +152,13 @@ IM1:
 - WZ permanece sem nova atribuição; não inventar atualização sem evidência.
 
 IM2:
-- Formação do endereço de tabela `(I << 8) | vector` usando o byte completo recebido pelo core.
-- A convenção de periféricos Zilog de sete bits + LSB zero para entradas IM2 é distinta da largura do byte que o core recebe; não truncar o vetor genericamente.
-- Leitura low/high da tabela com wrap de 16 bits.
-- Push do PC, destino final, WZ e transações corretamente ordenados.
-- Vetor fornecido pelo dispositivo amostrado no boundary de 07C.
+- **IMPLEMENTED candidate no functional HEAD `70b7091ee38dc77cc7faf455cdd6061feb6b00c3`**; SUN V2 CI `51990713303` PENDING; R4 `51990713273` IN PROGRESS.
+- Formação do endereço `(I << 8) | raw_vector` sem máscara genérica; contexto persistido entre INTACK, stack e table reads.
+- Push do PC high/low em transações separadas, seguido de leitura low/high da tabela; wrap de 16 bits; WAIT e snapshot/restore em cada fase.
+- Teste novo `im2_service_preserves_raw_vector_wraps_table_and_snapshots_all_phases`: vetor sintético `FFh` prova ausência de normalização e leitura high em `0000h` após low em `FFFFh`; bytes `34h/12h` produzem PC `1234h`; total 19T.
+- A convenção de periféricos ZiLOG de sete bits + LSB zero continua separada da largura do byte que o core recebe. O teste com `FFh` é do core genérico e não autoriza qualquer perfil de dispositivo.
+- WZ não recebe novo valor sem evidência; preserva-se o estado anterior.
+- O contrato de autorização de SMS1 continua IM1-only; nenhuma capability IM2 foi concedida ao SMS machine.
 
 Testes: valores de I/vetor nas bordas `0000`, `00FF`, `FF00`, `FFFF`; wrap de endereço; WAIT nas leituras/escritas; snapshots em cada fase; execução contínua vs restore/replay.
 
@@ -372,7 +374,7 @@ Atualizar este quadro a cada commit/etapa na PR-mestre funcional #2138. Nunca ma
 | 07B INT acceptance | VALIDATED — NOT MERGED | [PR-mestre #2138](https://github.com/leonardo201800478/SUN/pull/2138) / SHA `5f890dc77e82b02f19471787fa1814f49ad5d4bd` | Aceitação, EI/DI, IFF, HALT, prioridade e snapshot; CI/R4 PASS |
 | 07C INTACK + T4 refresh tail | VALIDATED — NOT MERGED | code SHA `dd145c99dc7e5ae1bd92b80b17abd5616c92ef0a`; SUN V2 CI `51988971386` SUCCESS; R4 `51988971527` SUCCESS. Docs-only HEAD `5e4cc10745912a649128340e9f58da996f4011ce`; SUN V2 CI `51989505257` IN PROGRESS (SMS components/workspace regressions running; docs hygiene, Linux A08-5, R3 SUCCESS); R4 `51989505290` SUCCESS. Predecessor cinco-T `fc892bc...` superseded. | T1/T2/TW1/TW2/T3 vector SAMPLE/T4 refresh; ledger terminal em T4; R atualizado em T4; WAIT T2/TW1/TW2; SMS1 IM1 capability preservada |
 | 07D IM1 | VALIDATED — NOT MERGED | #2138 SHA `dd145c99dc7e5ae1bd92b80b17abd5616c92ef0a`; SUN V2 CI `51988971386` SUCCESS; R4 `51988971527` SUCCESS | 6T INTACK + T5 interno + push PC high/low; 13T candidate, WAIT, ledger commit, SP wrap, snapshots; vetor fixo `0038h` |
-| 07D IM2 | PENDING | — | Vetor bruto, leitura de tabela low/high, wrap, push PC, WZ e WAIT; preservar byte de vetor sem máscara genérica |
+| 07D IM2 | IMPLEMENTED — VALIDATION PENDING | #2138 HEAD `70b7091ee38dc77cc7faf455cdd6061feb6b00c3`; SUN V2 CI `51990713303` PENDING; R4 `51990713273` IN PROGRESS | 19T; raw vector; stack high/low; table low/high; wrap FFFF→0000; WAIT; snapshots; WZ preservado, sem atribuição inventada |
 | 07E IM0 | NOT STARTED | — | Opcode injetado, operandos e prefixos |
 | 08A snapshot composto | NOT STARTED | — | Restore atômico e replay determinístico |
 | 08B sete espaços | AUDIT REQUIRED | — | Matriz reconciliada e cobertura validada |
