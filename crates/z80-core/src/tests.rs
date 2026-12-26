@@ -4264,6 +4264,7 @@ fn architectural_state_fixture() -> Z80ArchitecturalState {
             nmi_level: false,
             nmi_edge_pending: true,
         },
+        int_accept_pending: false,
         wz: Some(0xBEEF),
         q: Some(0x5A),
         q_previous: Some(0xA5),
@@ -13713,4 +13714,182 @@ fn dd_fd_indexed_half_register_f028_repeated_prefixes_use_last_index() {
     assert_eq!(cpu.registers().pc, 0x4004);
     let snapshot = cpu.snapshot();
     assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
+}
+
+
+// Z80-07B: maskable INT acceptance is distinct from the external line level
+// and from the not-yet-implemented Interrupt Acknowledge bus sequence.
+#[test]
+fn int_is_accepted_at_instruction_boundary_and_survives_line_deassertion() {
+    let mut cpu = Z80::new_with_architectural_state(
+        Z80Registers::default(),
+        Z80ArchitecturalState {
+            iff1: true,
+            iff2: true,
+            ..Z80ArchitecturalState::synthetic_zeroed()
+        },
+    );
+    cpu.set_interrupt_lines(true, false);
+    execute_single_m1_register_instruction(&mut cpu, 0x00);
+
+    let accepted = cpu.snapshot();
+    assert!(accepted.architectural_state.int_accept_pending);
+    assert!(!accepted.architectural_state.iff1);
+    assert!(!accepted.architectural_state.iff2);
+    assert!(!accepted.architectural_state.halted);
+    assert!(accepted.architectural_state.interrupt_lines.int_level);
+    assert_eq!(accepted.execution, Z80ExecutionSnapshot::Ready);
+
+    cpu.set_interrupt_lines(false, false);
+    assert!(!cpu.architectural_state().interrupt_lines.int_level);
+    assert!(cpu.architectural_state().int_accept_pending);
+
+    let before = cpu.snapshot();
+    assert_eq!(
+        cpu.begin_instruction(),
+        Err(Z80Error::InterruptServicePending)
+    );
+    assert_eq!(cpu.snapshot(), before);
+
+    let restored = Z80::restore(before).unwrap();
+    assert_eq!(restored.snapshot(), before);
+    assert_eq!(
+        restored.begin_instruction(),
+        Err(Z80Error::InterruptServicePending)
+    );
+}
+
+#[test]
+fn int_is_not_accepted_when_iff1_is_clear_even_if_iff2_is_set() {
+    let mut cpu = Z80::new_with_architectural_state(
+        Z80Registers::default(),
+        Z80ArchitecturalState {
+            iff1: false,
+            iff2: true,
+            ..Z80ArchitecturalState::synthetic_zeroed()
+        },
+    );
+    cpu.set_interrupt_lines(true, false);
+    execute_single_m1_register_instruction(&mut cpu, 0x00);
+
+    assert!(!cpu.architectural_state().int_accept_pending);
+    assert!(!cpu.architectural_state().iff1);
+    assert!(cpu.architectural_state().iff2);
+    assert!(matches!(
+        cpu.next_action(),
+        Err(Z80Error::NoInstructionActive)
+    ));
+    assert!(cpu.begin_instruction().is_ok());
+}
+
+#[test]
+fn ei_inhibits_int_through_the_following_complete_instruction() {
+    let mut cpu = Z80::new(Z80Registers::default());
+    cpu.set_interrupt_lines(true, false);
+
+    execute_single_m1_register_instruction(&mut cpu, 0xFB);
+    assert!(cpu.architectural_state().iff1);
+    assert!(cpu.architectural_state().iff2);
+    assert!(cpu.architectural_state().ei_delay);
+    assert!(!cpu.architectural_state().int_accept_pending);
+
+    execute_single_m1_register_instruction(&mut cpu, 0x00);
+    assert!(!cpu.architectural_state().ei_delay);
+    assert!(cpu.architectural_state().int_accept_pending);
+    assert!(!cpu.architectural_state().iff1);
+    assert!(!cpu.architectural_state().iff2);
+}
+
+#[test]
+fn di_prevents_int_acceptance_when_int_is_already_asserted() {
+    let mut cpu = Z80::new_with_architectural_state(
+        Z80Registers::default(),
+        Z80ArchitecturalState {
+            iff1: true,
+            iff2: true,
+            ..Z80ArchitecturalState::synthetic_zeroed()
+        },
+    );
+    cpu.set_interrupt_lines(true, false);
+    execute_single_m1_register_instruction(&mut cpu, 0xF3);
+
+    assert!(!cpu.architectural_state().iff1);
+    assert!(!cpu.architectural_state().iff2);
+    assert!(!cpu.architectural_state().ei_delay);
+    assert!(!cpu.architectural_state().int_accept_pending);
+}
+
+#[test]
+fn nmi_edge_has_priority_over_int_at_the_same_instruction_boundary() {
+    let mut cpu = Z80::new_with_architectural_state(
+        Z80Registers::default(),
+        Z80ArchitecturalState {
+            iff1: true,
+            iff2: true,
+            ..Z80ArchitecturalState::synthetic_zeroed()
+        },
+    );
+    cpu.set_interrupt_lines(true, true);
+    execute_single_m1_register_instruction(&mut cpu, 0x00);
+
+    assert!(!cpu.architectural_state().int_accept_pending);
+    assert!(cpu.architectural_state().interrupt_lines.int_level);
+    assert!(cpu.architectural_state().interrupt_lines.nmi_edge_pending);
+
+    let nmi_ack = cpu.begin_instruction().unwrap();
+    assert!(matches!(
+        cpu.snapshot().execution,
+        Z80ExecutionSnapshot::M1(M1Snapshot {
+            purpose: M1Purpose::NmiAcknowledge,
+            ..
+        })
+    ));
+    assert_eq!(cpu.next_action().unwrap(), Z80Action::M1(match cpu.next_action().unwrap() {
+        Z80Action::M1(pins) => pins,
+        _ => unreachable!(),
+    }));
+    assert!(!cpu.architectural_state().iff1);
+    assert!(cpu.architectural_state().interrupt_lines.int_level);
+    assert!(!cpu.architectural_state().interrupt_lines.nmi_edge_pending);
+    assert!(nmi_ack > 0);
+}
+
+#[test]
+fn int_is_accepted_at_halt_refresh_boundary_and_exits_halt() {
+    let mut cpu = Z80::new_with_architectural_state(
+        Z80Registers::default(),
+        Z80ArchitecturalState {
+            iff1: true,
+            iff2: true,
+            ..Z80ArchitecturalState::synthetic_zeroed()
+        },
+    );
+    execute_single_m1_register_instruction(&mut cpu, 0x76);
+    assert!(cpu.architectural_state().halted);
+
+    cpu.set_interrupt_lines(true, false);
+    let halt_id = cpu.begin_instruction().unwrap();
+    assert!(matches!(
+        cpu.snapshot().execution,
+        Z80ExecutionSnapshot::M1(M1Snapshot {
+            purpose: M1Purpose::HaltFetch,
+            ..
+        })
+    ));
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    cpu.complete_m1_tstate(wait(halt_id, 0, WaitBoundary::T2Falling, false))
+        .unwrap();
+    cpu.complete_m1_tstate(opcode(halt_id, 0x00)).unwrap();
+    cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InstructionBoundary { opcode: 0x00 }
+    );
+    assert!(cpu.architectural_state().halted);
+
+    cpu.acknowledge_instruction_boundary().unwrap();
+    assert!(!cpu.architectural_state().halted);
+    assert!(cpu.architectural_state().int_accept_pending);
+    assert!(!cpu.architectural_state().iff1);
+    assert!(!cpu.architectural_state().iff2);
 }
