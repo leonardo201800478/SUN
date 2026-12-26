@@ -16,6 +16,7 @@ members = [
     "crates/sms-vdp",
     "crates/sms-psg",
     "crates/sms-audio-dsp",
+    "crates/sms-ym2413",
     "crates/sms-machine",
     "crates/sms-runtime",
     "crates/host-wasapi",
