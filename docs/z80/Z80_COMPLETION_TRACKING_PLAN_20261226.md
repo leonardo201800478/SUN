@@ -537,3 +537,12 @@ This is a test-fixture correction, not evidence of a production decoder defect. 
 
 Exact-HEAD CI for `e5b32e16e3446683ce72d3c0212f5cea1cb53c86` completed successfully: SUN V2 CI run `52002781276` SUCCESS and R4 bus adversarial probes run `52002781298` SUCCESS. Rust quality/unit regression status `160787656903` also completed SUCCESS. This validates the listed IM0 subset on this SHA; it does not close the remaining 07E coverage items.
 
+### 07E next discriminating batch — RST and waited control flow (26/12/2026)
+
+New functional candidate: `069cd00e99cd9d7b76d9abe98da2d8aed3e17a0a` on PR #2138; exact-HEAD CI pending at this checkpoint.
+
+Added:
+- Injected `RST 08h` (`0xCF`): completes the internal T-state, pushes the original PC high/low to the stack using the INTACK transaction lineage, and jumps to the device-selected vector `0008h`.
+- Injected `JP nn` (`0xC3`): fetches both little-endian target bytes starting at the original PC; the low-byte read is held for two WAIT T-states; snapshot/restore is performed at every continuation T-state; the target PC is committed only after the high byte is sampled.
+
+These tests extend the previously validated subset; they do not yet make the new candidate VALIDATED. The prior exact SHA `e5b32e16e3446683ce72d3c0212f5cea1cb53c86` remains validated for its listed subset with SUN V2 CI and R4 SUCCESS. The new SHA must pass its own targeted Z80 tests and exact-HEAD CI before these two cases are promoted to VALIDATED.
