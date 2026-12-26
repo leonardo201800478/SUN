@@ -1,6 +1,6 @@
 # Z80 opcode matrix — Z80-01
 
-**Baseline:** `main` at `c6fa2789c0cbe15141a4c9ae8590ec5f3d398440` (E5 DDCB/FDCB #2130, E4D #2131 and E4E #2132 merged; CPU-local snapshot schema v40).
+**Baseline:** `main` at `3baf43ebe5bf9865f35c7b49e53f61f5f7a6eba4` (E5 DDCB/FDCB #2130, E4D #2131, E4E #2132 and F-028 #2133 merged; CPU-local snapshot schema v41).
 **Scope:** 7 opcode spaces × 256 encodings = 1,792 rows, plus explicit prefix-chain cases.
 **Purpose:** executable traceability inventory for Z80-02 through Z80-09. This is not evidence of physical silicon behavior.
 
@@ -12,7 +12,7 @@
 
 ## DD/FD coverage checkpoint
 
-- Main baseline `c6fa2789c0cbe15141a4c9ae8590ec5f3d398440`: E3A2, E4A, E4B, E4C, E4D and E4E are merged; DD/FD each contain 246 implemented encodings = 167 BASE fallbacks + 79 IX/IY operations, 3 partial-prefix encodings and 7 missing. E5 is merged: DDCB and FDCB each contain 256 implemented subopcodes.
+- Main baseline `3baf43ebe5bf9865f35c7b49e53f61f5f7a6eba4`: E3A2, E4A, E4B, E4C, E4D, E4E and F-028 are merged; DD/FD each contain 252 implemented encodings = 167 BASE fallbacks + 85 IX/IY operations, 3 partial-prefix encodings and 1 row still classified as missing. E5 is merged: DDCB and FDCB each contain 256 implemented subopcodes.
 - E4A contributes 15 indexed-memory load/store encodings to each space: `0x36`, `0x46`, `0x4E`, `0x56`, `0x5E`, `0x66`, `0x6E`, `0x70`, `0x71`, `0x72`, `0x73`, `0x74`, `0x75`, `0x77`, `0x7E`.
 - E4B contributes 8 indexed ALU encodings to each space: `0x86`, `0x8E`, `0x96`, `0x9E`, `0xA6`, `0xAE`, `0xB6`, `0xBE`. Combined E4A/E4B/E4C main count is 206 implemented = 167 BASE fallbacks + 39 IX/IY operations, 3 partial-prefix encodings and 47 missing.
 - Snapshot schema v39 is integrated for E4C indexed INC/DEC read-modify-write continuations.
@@ -22,7 +22,7 @@
 - E5 merged by PR #2130 at `9c398417777b87b5b8d9910f8d018fbbf7dea6f6`: DDCB and FDCB each implement all 256 subopcodes through one shared executor. Snapshot schema v40. Timing: BIT 20T/5 M-cycles; rotate/shift/RES/SET 23T/6 M-cycles; repeated DD/FD prefixes add 4T each. PR CI and R4 probes passed on exact HEAD `c042a7c3d04d26c12f91e88d0df39bfe40d8f378`.
 
 - E4D merged in PR #2131: 24 register-only LD forms per DD/FD, 48 encodings total. E4E merged in PR #2132: 16 ALU forms per DD/FD, 32 encodings total. Main now contains 246 implemented encodings per space.
-- F-028 candidate in PR #2133 (`feat/z80-f028-indexed-half-incdec-load-20261226`): 6 forms per DD/FD (INC/DEC IXH/IXL/IYH/IYL and LD IXH/IXL/IYH/IYL,n), 12 encodings total. Candidate counts: 252 implemented, 3 partial-prefix and 1 missing per space. New resumable immediate-load state advances CPU-local snapshot schema to v41. CI #16921 and R4 #678 PASS on exact HEAD `adf014c2f4be8b855bab366d3ffbbdc8b716d5da`; merge pending.
+- F-028 merged by PR #2133 at `3baf43ebe5bf9865f35c7b49e53f61f5f7a6eba4`: 6 forms per DD/FD (INC/DEC IXH/IXL/IYH/IYL and LD IXH/IXL/IYH/IYL,n), 12 encodings total. Main counts: 252 implemented, 3 partial-prefix and 1 row still classified as missing per space. The resumable immediate-load state advances CPU-local snapshot schema to v41. CI pré-merge #16921 and R4 #678 PASS on exact HEAD `adf014c2f4be8b855bab366d3ffbbdc8b716d5da`; CI pós-merge #16925 / run `51958990568` SUCCESS on merge SHA.
 - Full index-half inventory remains 92 encodings: E4D 48 + E4E 32 + F-028 12. Memory H/L exceptions 66/6E/74/75 remain E4A.
 
 ## Columns
@@ -35,8 +35,8 @@
 - Aliases and undocumented encodings remain explicit rows. They are not silently merged with canonical documented encodings.
 - `M1+RFSH` is one M1 machine cycle with refresh pins; it is not a second memory transaction.
 - Conditional and repeating timings are expressed as not-taken/taken or first-iteration/repeat values.
-- DD/FD fallback is executable where the existing BASE decoder supports the terminal opcode. This code-path inventory does not replace dedicated discriminating tests for every prefix/opcode combination.
-- E3A2, E4A, E4B, E4C, E4D and E4E are integrated in main; E5 DDCB/FDCB is also merged by PR #2130. F-028 remains the only current IXH/IXL/IYH/IYL candidate in PR #2133.
+- DD/FD fallback is executable where the existing BASE decoder supports the terminal opcode. This code-path inventory does not replace dedicated discriminating tests for every prefix/opcode combination. The full audit `Z80_FULL_AUDIT_20261226.md` records stale prefix-status/probe classifications that still need reconciliation.
+- E3A2, E4A, E4B, E4C, E4D, E4E and F-028 are integrated in main; E5 DDCB/FDCB is also merged by PR #2130. All 92 IXH/IXL/IYH/IYL encodings are integrated.
 
 ## Current V2 baseline (main SHA above; F-028 candidate shown in parentheses)
 
@@ -45,8 +45,8 @@
 | BASE | 256 | 252 implemented; CB/ED prefixes are partial and two prefix states remain missing |
 | CB | 256 | 256 implemented, including all 24 `(HL)` read-modify-write forms |
 | ED | 256 | 78 implemented; 178 undefined/reserved encodings remain |
-| DD | 256 | 246 implemented on main (252 on F-028 candidate), 3 partial-prefix states, 7 missing on main (1 on candidate) |
-| FD | 256 | 246 implemented on main (252 on F-028 candidate), 3 partial-prefix states, 7 missing on main (1 on candidate) |
+| DD | 256 | 252 implemented, 3 partial-prefix states, 1 row classified as missing |
+| FD | 256 | 252 implemented, 3 partial-prefix states, 1 row classified as missing |
 | DDCB | 256 | 256 implemented in main by E5 |
 | FDCB | 256 | 256 implemented in main by E5 |
 | **Total** | **1,792** | Coverage inventory only; DD/FD fallback rows reuse BASE semantics and are not 196 new semantic operations per space |
@@ -57,7 +57,7 @@
 2. Z80-02 — close BASE, including E3 and HALT base/M1-refresh (PR #2098 and PR #2102 merged).
 3. Z80-03 — complete CB, including (HL) read/modify/write; all 256 encodings are implemented on this baseline.
 4. Z80-04 — ED special-register, aliases, RRD/RLD, ED absolute pairs, block transfer, block compare, block I/O and ED70/71 aliases are present on main. ED70/71 remain bounded V1 OBSERVATIONS, not documented ZiLOG instructions or silicon FACTs.
-5. Z80-05 — DD/FD prefix FSM and IX/IY executor. Integrated: repeated/alternating prefixes, ignored-prefix fallback, DD/FD→ED dispatch, HALT/EI-delay handling, arithmetic, JP (IX/IY), LD SP,IX/IY, LD IX/IY,nn, E3A2 and E4A–E4E; F-028 is the current PR #2133 candidate. E5 DDCB/FDCB is merged in #2130.
+5. Z80-05 — DD/FD prefix FSM and IX/IY executor. Integrated: repeated/alternating prefixes, ignored-prefix fallback, DD/FD→ED dispatch, HALT/EI-delay handling, arithmetic, JP (IX/IY), LD SP,IX/IY, LD IX/IY,nn, E3A2, E4A–E4E and F-028 (#2133). E5 DDCB/FDCB is merged in #2130.
 6. Z80-06 — DDCB/FDCB as one shared indexed-CB subsystem: displacement, memory operations and optional register copies.
 7. Z80-07 — interrupt subsystem: HALT/INT/NMI, IFF1/IFF2, EI delay, IM0/1/2 and acknowledge.
 8. Z80-08 — close CHRONOS/bus adapter integration, WAIT, snapshots, replay and deterministic partitioning across all implemented families.
