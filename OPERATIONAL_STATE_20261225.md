@@ -305,3 +305,12 @@ Os 206 em DD/FD são 167 encodings de fallback BASE mais 39 operações IX/IY, i
 - Teste: `nmi_exits_halt_only_on_repeated_m1_t4_and_resumes_acknowledge`, com snapshot/restore antes/depois de T4.
 - INT, IM0/1/2 e InterruptAcknowledge permanecem não implementados; este lote fecha apenas saída HALT por NMI.
 - Estado no HEAD `51cc88f47d1452753821a746644a1fca043dd231`: IMPLEMENTED=PASS; VALIDATED=PASS (CI #16935 / run `51966979815`, R4 #686); MERGED=PENDING. Nova atualização documental requer validação do novo HEAD.
+
+
+## Pesquisa primária para Z80-07D — IM1/IM2 (26/12/2026)
+
+- Fonte: ZiLOG *Z80 CPU User Manual*, UM008011-0816, seção CPU Response, pp. 19–20, Figura 17.
+- IM1: resposta por RST para 0038h, com PC empilhado; a descrição é equivalente à resposta NMI, mas com destino 0038h e os dois wait states do acknowledge.
+- IM2: ponteiro de tabela usa I como byte alto e o valor do dispositivo como byte baixo. A convenção periférica descrita pela ZiLOG requer sete bits e LSB zero; a tabela guarda primeiro o byte baixo do endereço de serviço e depois o byte alto. PC é empilhado e o destino é obtido da tabela. A ZiLOG informa 19 períodos: 7 acknowledge/vector + 6 save PC + 6 table fetch.
+- Preservar o byte bruto de 8 bits amostrado no INTACK. A codificação de sete bits + LSB zero deve ser tratada como convenção mode/device-specific, não como máscara genérica do core. O contrato SMS1 autorizado continua IM1-only; nenhuma autorização IM2 foi criada.
+- **Estado:** pesquisa de fonte primária concluída; implementação 07D ainda PENDING. Nenhuma semântica foi marcada IMPLEMENTED por esta atualização documental.
