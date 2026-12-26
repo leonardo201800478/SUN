@@ -152,7 +152,7 @@ IM1:
 - WZ permanece sem nova atribuição; não inventar atualização sem evidência.
 
 IM2:
-- **IMPLEMENTED candidate no functional HEAD `70b7091ee38dc77cc7faf455cdd6061feb6b00c3`**; SUN V2 CI `51990713303` PENDING; R4 `51990713273` IN PROGRESS.
+- **IMPLEMENTED candidate no functional HEAD `70b7091ee38dc77cc7faf455cdd6061feb6b00c3`**; SUN V2 CI `51990713303` PENDING; R4 `51990713273` SUCCESS.
 - Formação do endereço `(I << 8) | raw_vector` sem máscara genérica; contexto persistido entre INTACK, stack e table reads.
 - Push do PC high/low em transações separadas, seguido de leitura low/high da tabela; wrap de 16 bits; WAIT e snapshot/restore em cada fase.
 - Teste novo `im2_service_preserves_raw_vector_wraps_table_and_snapshots_all_phases`: vetor sintético `FFh` prova ausência de normalização e leitura high em `0000h` após low em `FFFFh`; bytes `34h/12h` produzem PC `1234h`; total 19T.
