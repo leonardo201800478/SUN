@@ -1155,21 +1155,32 @@ pub struct M1Pins {
     pub opcode_sample: bool,
 }
 
+/// T-state-granular INTACK output. The T3 action represents the vector SAMPLE
+/// window before the documented near-T3 signal-release/refresh sub-edges; it
+/// does not claim to expose those intra-T3 electrical transitions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct InterruptAcknowledgePins {
     pub transaction_id: u64,
     pub phase: InterruptAcknowledgePhase,
+    /// PC remains on the address bus through the acknowledge SAMPLE window.
     pub address: u16,
+    /// I:R refresh address metadata; not a separately granted bus sub-phase.
     pub refresh_address: u16,
     pub interrupt_mode: Z80InterruptMode,
+    /// Active-low M1 state at the beginning of the granted T-state/sample window.
     pub m1_n: bool,
+    /// Active-low IORQ state at the beginning of the granted T-state/sample window.
     pub iorq_n: bool,
+    /// The final-T3 MREQ refresh pulse is not yet represented as a sub-T-state.
     pub mreq_n: bool,
     pub rd_n: bool,
     pub wr_n: bool,
+    /// The final-T3 RFSH pulse is not yet represented as a sub-T-state.
     pub rfsh_n: bool,
     pub wait_sample: bool,
+    /// True only when a mode-specific vector byte must be sampled at T3.
     pub vector_sample: bool,
+    /// CPU-local R update/refresh metadata is committed at T3 completion.
     pub refresh_on_completion: bool,
 }
 
