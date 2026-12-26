@@ -7982,4 +7982,65 @@ mod tests {
             }
         ));
     }
+    #[test]
+    fn sms1_profile_executes_im1_intack_without_clearing_external_int_level() {
+        let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+        architectural_state.iff1 = true;
+        architectural_state.iff2 = true;
+        architectural_state.interrupt_mode = Z80InterruptMode::Mode1;
+        let mut machine = synthetic_machine_with_context_and_architectural_state(
+            vec![0x00],
+            0,
+            Z80Registers {
+                pc: 0x0100,
+                r: 0xFE,
+                i: 0x12,
+                ..Z80Registers::default()
+            },
+            software_compatibility_context(),
+            architectural_state,
+        );
+        let authorization = machine.resolve_interrupt_acknowledge_authorization(1).unwrap();
+        assert_eq!(
+            authorization.effect_disposition(),
+            sun_device_contracts::InterruptAcknowledgeEffectDisposition::None
+        );
+        assert!(machine.resolve_interrupt_acknowledge_authorization(0).is_err());
+        machine.bridge.set_interrupt_lines(true, false);
+
+        assert_eq!(run_fixture_instruction(&mut machine), 0x00);
+        assert!(machine.bridge.cpu().architectural_state().int_accept_pending);
+        let pc_after_instruction = machine.bridge.cpu().registers().pc;
+        let r_after_instruction = machine.bridge.cpu().registers().r;
+        machine.begin_instruction().unwrap();
+
+        for _ in 0..5 {
+            assert!(matches!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::TStateCompleted { .. }
+            ));
+        }
+        assert_eq!(machine.bridge.cpu().registers().pc, pc_after_instruction);
+        assert_eq!(
+            machine.bridge.cpu().registers().r,
+            (r_after_instruction & 0x80)
+                | (r_after_instruction.wrapping_add(1) & 0x7F)
+        );
+        assert!(machine.bridge.cpu().architectural_state().interrupt_lines.int_level);
+        assert!(matches!(
+            machine.bridge.cpu().next_action().unwrap(),
+            Z80Action::InterruptAcknowledgeComplete {
+                interrupt_mode: Z80InterruptMode::Mode1,
+                vector: None,
+                ..
+            }
+        ));
+        assert!(matches!(
+            fixture_step_supported(&mut machine),
+            MachineStepOutcome::BlockUnresolved {
+                reason: MachineStepBlockReason::InterruptServicePending
+            }
+        ));
+    }
+
 }
