@@ -362,11 +362,7 @@ fn opcode_matrix_records_documented_and_observed_edge_cases() {
             assert_eq!(row[6], "23", "{space} {opcode}");
             assert_eq!(row[7], "6", "{space} {opcode}");
             assert_eq!(row[11], "implemented", "{space} {opcode}");
-            assert_eq!(
-                row[14],
-                "dd_fd_indexed_inc_dec_e4c_covers_all_4_encodings_waits_flags_and_replay",
-                "{space} {opcode}"
-            );
+            assert_eq!(row[14], "dd_fd_indexed_inc_dec_e4c_covers_all_4_encodings_waits_flags_and_replay", "{space} {opcode}");
             assert_eq!(row[15], "PENDING", "{space} {opcode}");
         }
     }
@@ -500,10 +496,7 @@ fn repeated_prefix_matrix_records_precedence_and_exceptions() {
             && sequence_parts[..sequence_parts.len() - 2]
                 .iter()
                 .all(|part| matches!(*part, "DD" | "FD"))
-            && matches!(
-                sequence_parts[sequence_parts.len() - 2],
-                "34" | "35"
-            )
+            && matches!(sequence_parts[sequence_parts.len() - 2], "34" | "35")
             && sequence_parts[sequence_parts.len() - 1] == "d";
         let expected_status = match columns[0] {
             "DD DD 21 nn nn" | "DD FD 21 nn nn" | "FD DD 21 nn nn" | "FD FD 21 nn nn"
@@ -514,7 +507,10 @@ fn repeated_prefix_matrix_records_precedence_and_exceptions() {
                 || is_e4b_sequence
                 || is_e4b_repeated_sequence
                 || is_e4c_sequence
-                || is_e4c_repeated_sequence => "implemented",
+                || is_e4c_repeated_sequence =>
+            {
+                "implemented"
+            }
             _ => "missing",
         };
         assert_eq!(
