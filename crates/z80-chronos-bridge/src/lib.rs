@@ -1642,6 +1642,61 @@ fn exact_machine_time(edge: RationalInstant) -> Result<MachineTime, BridgeError>
         });
     }
     Ok(edge.whole_ticks())
+
+    #[test]
+    fn bridge_snapshot_restore_preserves_partition_for_immediate_and_jump_operands() {
+        for (initial_pc, memory, expected_a, expected_pc) in [
+            (
+                0x2000,
+                vec![(0x2000, 0x3E), (0x2001, 0x42)],
+                0x42,
+                0x2002,
+            ),
+            (
+                0x2100,
+                vec![(0x2100, 0xC3), (0x2101, 0x34), (0x2102, 0x12)],
+                0x00,
+                0x1234,
+            ),
+        ] {
+            let registers = Z80Registers {
+                pc: initial_pc,
+                ..Z80Registers::default()
+            };
+            let mut uninterrupted = bridge_with_registers(1, 3, registers);
+            let mut partitioned = bridge_with_registers(1, 3, registers);
+            uninterrupted.begin_instruction().unwrap();
+            partitioned.begin_instruction().unwrap();
+
+            loop {
+                let uninterrupted_action = uninterrupted.cpu().next_action().unwrap();
+                assert_eq!(
+                    partitioned.cpu().next_action().unwrap(),
+                    uninterrupted_action
+                );
+                if matches!(
+                    uninterrupted_action,
+                    Z80Action::InstructionBoundary { .. }
+                ) {
+                    break;
+                }
+
+                run_grant_with_memory(&mut uninterrupted, &memory);
+                run_grant_with_memory(&mut partitioned, &memory);
+                partitioned = Z80ChronosBridge::restore(partitioned.snapshot()).unwrap();
+                assert_eq!(partitioned.snapshot(), uninterrupted.snapshot());
+            }
+
+            assert_eq!(uninterrupted.cpu().registers().a, expected_a);
+            assert_eq!(partitioned.cpu().registers().a, expected_a);
+            assert_eq!(uninterrupted.cpu().registers().pc, expected_pc);
+            assert_eq!(partitioned.cpu().registers().pc, expected_pc);
+            uninterrupted.acknowledge_instruction_boundary().unwrap();
+            partitioned.acknowledge_instruction_boundary().unwrap();
+            assert_eq!(partitioned.snapshot(), uninterrupted.snapshot());
+        }
+    }
+
 }
 
 #[cfg(test)]
@@ -1721,6 +1776,64 @@ mod tests {
         let cpu = Z80::new_with_identity(Z80Registers::default(), 0x5A, 1);
         let adapter = sun_z80_bus_adapter::Z80BusAdapter::new(0x5A, 1);
         Z80ChronosBridge::new(clock, cpu, adapter)
+    }
+
+    fn bridge_with_registers(
+        numerator: u64,
+        denominator: u64,
+        registers: Z80Registers,
+    ) -> Z80ChronosBridge {
+        let ratio = ClockRatio::new(numerator, denominator).unwrap();
+        let clock = ClockDomain::new(ratio, MachineTime::ZERO);
+        let cpu = Z80::new_with_identity(registers, 0x5A, 1);
+        let adapter = sun_z80_bus_adapter::Z80BusAdapter::new(0x5A, 1);
+        Z80ChronosBridge::new(clock, cpu, adapter)
+    }
+
+    fn run_grant_with_memory(bridge: &mut Z80ChronosBridge, memory: &[(u16, u8)]) {
+        let grant = grant_unconstrained(bridge);
+        let action = grant.action();
+        let mut input = Z80TStateInput::default();
+
+        match action {
+            Z80Action::M1(pins) if pins.wait_sample => {
+                input.wait_observation = Some(
+                    bridge
+                        .record_wait_sample(grant, 0, WaitSource::Fixture, false)
+                        .unwrap(),
+                );
+            }
+            Z80Action::MemoryRead(pins) if pins.wait_sample => {
+                input.wait_observation = Some(
+                    bridge
+                        .record_wait_sample(grant, 0, WaitSource::Fixture, false)
+                        .unwrap(),
+                );
+            }
+            _ => {}
+        }
+
+        match action {
+            Z80Action::M1(pins) if pins.opcode_sample => {
+                let data = memory
+                    .iter()
+                    .find(|(address, _)| *address == pins.address)
+                    .map(|(_, data)| *data)
+                    .expect("opcode address must be present in deterministic test memory");
+                input.opcode_sample = Some(bridge.sample_read(grant, data).unwrap());
+            }
+            Z80Action::MemoryRead(pins) if pins.data_sample => {
+                let data = memory
+                    .iter()
+                    .find(|(address, _)| *address == pins.address)
+                    .map(|(_, data)| *data)
+                    .expect("operand address must be present in deterministic test memory");
+                input.memory_sample = Some(bridge.sample_read(grant, data).unwrap());
+            }
+            _ => {}
+        }
+
+        bridge.complete_grant(grant, input).unwrap();
     }
 
     fn run_grant(bridge: &mut Z80ChronosBridge, horizon: u128, wait_id: u32) {
