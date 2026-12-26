@@ -13460,3 +13460,178 @@ fn dd_fd_indexed_half_register_alu_e4e_waits_and_last_prefix_wins() {
     );
     assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
 }
+
+#[test]
+fn dd_fd_indexed_half_register_f028_inc_dec_covers_all_8_encodings() {
+    let registers = Z80Registers {
+        pc: 0x4000,
+        r: 0x80,
+        ..Z80Registers::default()
+    };
+    let initial_ix = 0x7F10;
+    let initial_iy = 0x80EF;
+    let initial_flags = 0x01;
+
+    for prefix in [0xDD_u8, 0xFD] {
+        for opcode in [0x24_u8, 0x25, 0x2C, 0x2D] {
+            let mut arch = Z80ArchitecturalState::synthetic_zeroed();
+            arch.ix = initial_ix;
+            arch.iy = initial_iy;
+            arch.f = initial_flags;
+            let mut cpu = Z80::new_with_architectural_state(registers, arch);
+            let (_, elapsed) =
+                complete_index_prefix_chain_with_waits(&mut cpu, &[prefix], opcode, &[0, 0], true);
+
+            let field = if opcode & 0x08 == 0 { 4 } else { 5 };
+            let selected = if prefix == 0xDD {
+                initial_ix
+            } else {
+                initial_iy
+            };
+            let original = if field == 4 {
+                (selected >> 8) as u8
+            } else {
+                selected as u8
+            };
+            let (expected, flags) = if matches!(opcode, 0x24 | 0x2C) {
+                super::increment(original, initial_flags)
+            } else {
+                super::decrement(original, initial_flags)
+            };
+            let expected_index = if field == 4 {
+                (u16::from(expected) << 8) | (selected & 0x00FF)
+            } else {
+                (selected & 0xFF00) | u16::from(expected)
+            };
+
+            assert_eq!(elapsed, 8, "prefix {prefix:02X}, opcode {opcode:02X}");
+            assert_eq!(
+                if prefix == 0xDD {
+                    cpu.architectural_state().ix
+                } else {
+                    cpu.architectural_state().iy
+                },
+                expected_index
+            );
+            assert_eq!(cpu.architectural_state().f, flags);
+            assert_eq!(cpu.registers().pc, 0x4002);
+            assert_eq!(cpu.registers().r & 0x7F, 2);
+            let snapshot = cpu.snapshot();
+            assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
+        }
+    }
+}
+
+#[test]
+fn dd_fd_indexed_half_register_f028_immediate_load_covers_all_4_encodings_with_wait_and_restore() {
+    let registers = Z80Registers {
+        pc: 0x4000,
+        r: 0x80,
+        ..Z80Registers::default()
+    };
+    let initial_ix = 0x1234;
+    let initial_iy = 0xABCD;
+
+    for prefix in [0xDD_u8, 0xFD] {
+        for (opcode, immediate, field) in [(0x26_u8, 0xE7_u8, 4_u8), (0x2E, 0x91, 5)] {
+            let mut arch = Z80ArchitecturalState::synthetic_zeroed();
+            arch.ix = initial_ix;
+            arch.iy = initial_iy;
+            arch.f = 0xA5;
+            let mut cpu = Z80::new_with_architectural_state(registers, arch);
+            let (terminal_m1_id, mut elapsed) =
+                complete_index_prefix_chain_with_waits(&mut cpu, &[prefix], opcode, &[1, 2], true);
+            elapsed += complete_ed_pair_memory_read(
+                &mut cpu,
+                terminal_m1_id + 1,
+                0x4002,
+                immediate,
+                2,
+                true,
+            );
+
+            let selected = if prefix == 0xDD {
+                initial_ix
+            } else {
+                initial_iy
+            };
+            let expected = if field == 4 {
+                (u16::from(immediate) << 8) | (selected & 0x00FF)
+            } else {
+                (selected & 0xFF00) | u16::from(immediate)
+            };
+            assert_eq!(elapsed, 16);
+            assert_eq!(
+                if prefix == 0xDD {
+                    cpu.architectural_state().ix
+                } else {
+                    cpu.architectural_state().iy
+                },
+                expected
+            );
+            assert_eq!(cpu.architectural_state().f, 0xA5);
+            assert_eq!(cpu.registers().pc, 0x4003);
+            assert_eq!(cpu.registers().r & 0x7F, 2);
+            let snapshot = cpu.snapshot();
+            assert_eq!(
+                snapshot.execution,
+                Z80ExecutionSnapshot::PrefixedInstructionBoundary {
+                    prefix: if prefix == 0xDD {
+                        M1Prefix::IndexIx
+                    } else {
+                        M1Prefix::IndexIy
+                    },
+                    opcode,
+                }
+            );
+            assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
+        }
+    }
+}
+
+#[test]
+fn dd_fd_indexed_half_register_f028_repeated_prefixes_use_last_index() {
+    let registers = Z80Registers {
+        pc: 0x4000,
+        r: 0x80,
+        ..Z80Registers::default()
+    };
+    let mut arch = Z80ArchitecturalState::synthetic_zeroed();
+    arch.ix = 0x1234;
+    arch.iy = 0x7FCD;
+    arch.f = 0x01;
+    let mut cpu = Z80::new_with_architectural_state(registers, arch);
+    let prefixes = [0xDD, 0xFD];
+    let (_, elapsed) =
+        complete_index_prefix_chain_with_waits(&mut cpu, &prefixes, 0x24, &[1, 2, 3], true);
+    let (expected_high, expected_flags) = super::increment(0x7F, 0x01);
+
+    assert_eq!(elapsed, 18);
+    assert_eq!(cpu.architectural_state().ix, 0x1234);
+    assert_eq!(
+        cpu.architectural_state().iy,
+        (u16::from(expected_high) << 8) | 0x00CD
+    );
+    assert_eq!(cpu.architectural_state().f, expected_flags);
+    assert_eq!(cpu.registers().pc, 0x4003);
+    assert_eq!(cpu.registers().r & 0x7F, 3);
+    let snapshot = cpu.snapshot();
+    assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
+
+    let mut arch = Z80ArchitecturalState::synthetic_zeroed();
+    arch.ix = 0xAB12;
+    arch.iy = 0x3456;
+    arch.f = 0xA5;
+    let mut cpu = Z80::new_with_architectural_state(registers, arch);
+    let prefixes = [0xFD, 0xDD];
+    let (terminal_m1_id, mut elapsed) =
+        complete_index_prefix_chain_with_waits(&mut cpu, &prefixes, 0x2E, &[0, 0, 0], true);
+    elapsed += complete_ed_pair_memory_read(&mut cpu, terminal_m1_id + 1, 0x4003, 0xE1, 1, true);
+    assert_eq!(elapsed, 16);
+    assert_eq!(cpu.architectural_state().ix, 0xABE1);
+    assert_eq!(cpu.architectural_state().iy, 0x3456);
+    assert_eq!(cpu.architectural_state().f, 0xA5);
+    assert_eq!(cpu.registers().pc, 0x4004);
+    let snapshot = cpu.snapshot();
+    assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
+}

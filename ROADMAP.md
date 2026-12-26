@@ -1,7 +1,7 @@
-> **Checkpoint de produção — 26/12/2026:** main = `7c696a410e2617c36e8c46e284341f0f7d2b2e84`; PR #2131 E4D (48 formas register-only LD) MERGED; CI pós-merge #16905 SUCCESS nos jobs aplicáveis.
-> **Cobertura DD/FD em main:** 230 implementados + 3 prefixos parciais + 23 faltantes por espaço. DDCB/FDCB = 256/256 implementados por espaço.
-> **Nova PR Z80-10A:** E4E ALU index-half (32 encodings) em branch nova `feat/z80-e4e-indexed-half-alu-20261226`; CI pendente. F-028 (12 encodings) seguirá em branch nova.
-> **Família index-half total 92:** E4D integrado (48), E4E em PR (32), F-028 pendente (12). As formas H/L com memória indexada continuam no E4A e não são substituídas por IXH/IXL.
+> **Checkpoint de produção — 26/12/2026:** main = `c6fa2789c0cbe15141a4c9ae8590ec5f3d398440`; PR #2131 E4D e PR #2132 E4E MERGED; CI pós-merge #16917 em execução.
+> **Cobertura DD/FD em main:** 246 implementados + 3 prefixos parciais + 7 faltantes por espaço. DDCB/FDCB = 256/256 implementados por espaço.
+> **Nova PR #2133 F-028:** 12 encodings (INC/DEC e LD imediato IXH/IXL/IYH/IYL) implementada e validada no HEAD `adf014c2f4be8b855bab366d3ffbbdc8b716d5da` (CI #16921 e R4 #678 PASS); merge pendente.
+> **Próxima sequência após index-half:** interrupções (HALT/INT/NMI, IFF1/IFF2, EI delay, IM0/1/2, acknowledge), integração CHRONOS/barramento e auditoria E7. E8/ZEXDOC/ZEXALL seguem BLOCKED até E7.
 
 > ---
 >

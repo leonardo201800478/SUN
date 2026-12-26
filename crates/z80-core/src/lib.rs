@@ -1817,6 +1817,10 @@ pub struct AbsolutePairTransfer {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MemoryReadPurpose {
     LoadRegisterImmediate(Z80Register8),
+    LoadIndexHalfImmediate {
+        prefix: M1Prefix,
+        field: u8,
+    },
     Alu8Immediate {
         opcode: u8,
     },
@@ -3775,6 +3779,52 @@ impl Z80 {
                                 prefix: m1.prefix,
                                 opcode,
                             };
+                            return Ok(());
+                        }
+
+                        if matches!(opcode, 0x24 | 0x25 | 0x2C | 0x2D) {
+                            let field = if opcode & 0x08 == 0 { 4 } else { 5 };
+                            let is_increment = matches!(opcode, 0x24 | 0x2C);
+                            let value = read_indexed_half_register(
+                                field,
+                                m1.prefix,
+                                &self.registers,
+                                &self.architectural_state,
+                            );
+                            let (result, flags) = if is_increment {
+                                increment(value, self.architectural_state.f)
+                            } else {
+                                decrement(value, self.architectural_state.f)
+                            };
+                            write_indexed_half_register(
+                                field,
+                                result,
+                                m1.prefix,
+                                &mut self.registers,
+                                &mut self.architectural_state,
+                            );
+                            self.architectural_state.f = flags;
+                            self.registers.pc = next_pc;
+                            self.registers.r = m1.refresh_after_m1;
+                            self.execution = Execution::PrefixedInstructionBoundary {
+                                prefix: m1.prefix,
+                                opcode,
+                            };
+                            return Ok(());
+                        }
+
+                        if matches!(opcode, 0x26 | 0x2E) {
+                            self.registers.pc = next_pc;
+                            self.registers.r = m1.refresh_after_m1;
+                            self.execution = Execution::MemoryRead(MemoryReadState {
+                                transaction_id: m1.operand_transaction_id,
+                                address: next_pc,
+                                phase: MemoryReadPhase::T1,
+                                purpose: MemoryReadPurpose::LoadIndexHalfImmediate {
+                                    prefix: m1.prefix,
+                                    field: if opcode == 0x26 { 4 } else { 5 },
+                                },
+                            });
                             return Ok(());
                         }
 
@@ -6257,6 +6307,21 @@ impl Z80 {
                             opcode: register.immediate_load_opcode(),
                         };
                     }
+                    MemoryReadPurpose::LoadIndexHalfImmediate { prefix, field } => {
+                        write_indexed_half_register(
+                            field,
+                            sample.value() as u8,
+                            prefix,
+                            &mut self.registers,
+                            &mut self.architectural_state,
+                        );
+                        self.registers.pc = self.registers.pc.wrapping_add(1);
+                        self.execution = Execution::PrefixedInstructionBoundary {
+                            prefix,
+                            opcode: if field == 4 { 0x26 } else { 0x2E },
+                        };
+                    }
+
                     MemoryReadPurpose::Alu8Immediate { opcode } => {
                         let operation =
                             alu8_immediate_operation(opcode).ok_or(Z80Error::InvalidSnapshot)?;
@@ -9715,6 +9780,12 @@ impl Z80 {
                     MemoryReadPurpose::LoadRegisterImmediate(_) => {
                         state.address == snapshot.registers.pc
                     }
+                    MemoryReadPurpose::LoadIndexHalfImmediate { prefix, field } => {
+                        state.address == snapshot.registers.pc
+                            && matches!(field, 4 | 5)
+                            && matches!(prefix, M1Prefix::IndexIx | M1Prefix::IndexIy)
+                    }
+
                     MemoryReadPurpose::CbBit {
                         instruction_address,
                         subopcode,
@@ -11983,6 +12054,12 @@ impl Z80 {
                     | 0x2B
                     | 0x39
                     | 0xF9
+                    | 0x24
+                    | 0x25
+                    | 0x26
+                    | 0x2C
+                    | 0x2D
+                    | 0x2E
                     | 0x36
                     | 0x46
                     | 0x4E

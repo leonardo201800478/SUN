@@ -1,6 +1,6 @@
 # Z80 opcode matrix — Z80-01
 
-**Baseline:** `main` at `9c398417777b87b5b8d9910f8d018fbbf7dea6f6` (E5 DDCB/FDCB PR #2130 merged; CPU-local snapshot schema v40).
+**Baseline:** `main` at `c6fa2789c0cbe15141a4c9ae8590ec5f3d398440` (E5 DDCB/FDCB #2130, E4D #2131 and E4E #2132 merged; CPU-local snapshot schema v40).
 **Scope:** 7 opcode spaces × 256 encodings = 1,792 rows, plus explicit prefix-chain cases.
 **Purpose:** executable traceability inventory for Z80-02 through Z80-09. This is not evidence of physical silicon behavior.
 
@@ -12,7 +12,7 @@
 
 ## DD/FD coverage checkpoint
 
-- Main baseline `9c398417777b87b5b8d9910f8d018fbbf7dea6f6`: E3A2, E4A, E4B and E4C are merged; DD/FD each contain 206 implemented encodings = 167 BASE fallbacks + 39 IX/IY operations, 3 partial-prefix encodings and 47 missing. E5 is merged: DDCB and FDCB each contain 256 implemented subopcodes.
+- Main baseline `c6fa2789c0cbe15141a4c9ae8590ec5f3d398440`: E3A2, E4A, E4B, E4C, E4D and E4E are merged; DD/FD each contain 246 implemented encodings = 167 BASE fallbacks + 79 IX/IY operations, 3 partial-prefix encodings and 7 missing. E5 is merged: DDCB and FDCB each contain 256 implemented subopcodes.
 - E4A contributes 15 indexed-memory load/store encodings to each space: `0x36`, `0x46`, `0x4E`, `0x56`, `0x5E`, `0x66`, `0x6E`, `0x70`, `0x71`, `0x72`, `0x73`, `0x74`, `0x75`, `0x77`, `0x7E`.
 - E4B contributes 8 indexed ALU encodings to each space: `0x86`, `0x8E`, `0x96`, `0x9E`, `0xA6`, `0xAE`, `0xB6`, `0xBE`. Combined E4A/E4B/E4C main count is 206 implemented = 167 BASE fallbacks + 39 IX/IY operations, 3 partial-prefix encodings and 47 missing.
 - Snapshot schema v39 is integrated for E4C indexed INC/DEC read-modify-write continuations.
@@ -21,8 +21,9 @@
 - E4C discriminating tests: `dd_fd_indexed_inc_dec_e4c_covers_all_4_encodings_waits_flags_and_replay` and `dd_fd_indexed_inc_dec_e4c_handles_signed_wrap_and_repeated_prefixes`.
 - E5 merged by PR #2130 at `9c398417777b87b5b8d9910f8d018fbbf7dea6f6`: DDCB and FDCB each implement all 256 subopcodes through one shared executor. Snapshot schema v40. Timing: BIT 20T/5 M-cycles; rotate/shift/RES/SET 23T/6 M-cycles; repeated DD/FD prefixes add 4T each. PR CI and R4 probes passed on exact HEAD `c042a7c3d04d26c12f91e88d0df39bfe40d8f378`.
 
-- E4D candidate on `feat/z80-indexed-half-registers-e4d-e4e-20261226`: 24 register-only LD forms per DD/FD, 48 encodings total. Candidate counts: 230 implemented, 3 partial-prefix and 23 missing per space. WAIT on prefix M1, last-prefix-wins and snapshot restore are tested; CI PENDING, not integrated main.
-- Remaining index-half inventory: F-028 INC/DEC/LD immediate = 12 encodings; E4E ALU = 32 encodings. Together with E4D, total = 92. Memory H/L exceptions 66/6E/74/75 remain E4A.
+- E4D merged in PR #2131: 24 register-only LD forms per DD/FD, 48 encodings total. E4E merged in PR #2132: 16 ALU forms per DD/FD, 32 encodings total. Main now contains 246 implemented encodings per space.
+- F-028 candidate in PR #2133 (`feat/z80-f028-indexed-half-incdec-load-20261226`): 6 forms per DD/FD (INC/DEC IXH/IXL/IYH/IYL and LD IXH/IXL/IYH/IYL,n), 12 encodings total. Candidate counts: 252 implemented, 3 partial-prefix and 1 missing per space. New resumable immediate-load state advances CPU-local snapshot schema to v41. CI #16921 and R4 #678 PASS on exact HEAD `adf014c2f4be8b855bab366d3ffbbdc8b716d5da`; merge pending.
+- Full index-half inventory remains 92 encodings: E4D 48 + E4E 32 + F-028 12. Memory H/L exceptions 66/6E/74/75 remain E4A.
 
 ## Columns
 
@@ -35,17 +36,17 @@
 - `M1+RFSH` is one M1 machine cycle with refresh pins; it is not a second memory transaction.
 - Conditional and repeating timings are expressed as not-taken/taken or first-iteration/repeat values.
 - DD/FD fallback is executable where the existing BASE decoder supports the terminal opcode. This code-path inventory does not replace dedicated discriminating tests for every prefix/opcode combination.
-- E3A2, E4A, E4B and E4C are merged in main. E5 DDCB/FDCB is implemented in the current candidate branch; it is not yet integrated.
+- E3A2, E4A, E4B, E4C, E4D and E4E are integrated in main; E5 DDCB/FDCB is also merged by PR #2130. F-028 remains the only current IXH/IXL/IYH/IYL candidate in PR #2133.
 
-## Current V2 baseline (main SHA above)
+## Current V2 baseline (main SHA above; F-028 candidate shown in parentheses)
 
 | Space | Encodings | Current V2 implementation |
 |---|---:|---|
 | BASE | 256 | 252 implemented; CB/ED prefixes are partial and two prefix states remain missing |
 | CB | 256 | 256 implemented, including all 24 `(HL)` read-modify-write forms |
 | ED | 256 | 78 implemented; 178 undefined/reserved encodings remain |
-| DD | 256 | 206 implemented on main (230 on E4D candidate), 3 partial-prefix states, 47 missing on main (23 on candidate) |
-| FD | 256 | 206 implemented on main (230 on E4D candidate), 3 partial-prefix states, 47 missing on main (23 on candidate) |
+| DD | 256 | 246 implemented on main (252 on F-028 candidate), 3 partial-prefix states, 7 missing on main (1 on candidate) |
+| FD | 256 | 246 implemented on main (252 on F-028 candidate), 3 partial-prefix states, 7 missing on main (1 on candidate) |
 | DDCB | 256 | 256 implemented in main by E5 |
 | FDCB | 256 | 256 implemented in main by E5 |
 | **Total** | **1,792** | Coverage inventory only; DD/FD fallback rows reuse BASE semantics and are not 196 new semantic operations per space |
@@ -56,7 +57,7 @@
 2. Z80-02 — close BASE, including E3 and HALT base/M1-refresh (PR #2098 and PR #2102 merged).
 3. Z80-03 — complete CB, including (HL) read/modify/write; all 256 encodings are implemented on this baseline.
 4. Z80-04 — ED special-register, aliases, RRD/RLD, ED absolute pairs, block transfer, block compare, block I/O and ED70/71 aliases are present on main. ED70/71 remain bounded V1 OBSERVATIONS, not documented ZiLOG instructions or silicon FACTs.
-5. Z80-05 — DD/FD prefix FSM and IX/IY executor. Integrated: repeated/alternating prefixes, ignored-prefix fallback, DD/FD→ED dispatch, HALT/EI-delay handling, arithmetic, JP (IX/IY), LD SP,IX/IY, LD IX/IY,nn, E3A2 and E4A. E4B is implemented and validated in PR #2128; E4C is implemented and validated in PR #2129; E5 DDCB/FDCB is implemented in the current candidate branch, pending workflow validation.
+5. Z80-05 — DD/FD prefix FSM and IX/IY executor. Integrated: repeated/alternating prefixes, ignored-prefix fallback, DD/FD→ED dispatch, HALT/EI-delay handling, arithmetic, JP (IX/IY), LD SP,IX/IY, LD IX/IY,nn, E3A2 and E4A–E4E; F-028 is the current PR #2133 candidate. E5 DDCB/FDCB is merged in #2130.
 6. Z80-06 — DDCB/FDCB as one shared indexed-CB subsystem: displacement, memory operations and optional register copies.
 7. Z80-07 — interrupt subsystem: HALT/INT/NMI, IFF1/IFF2, EI delay, IM0/1/2 and acknowledge.
 8. Z80-08 — close CHRONOS/bus adapter integration, WAIT, snapshots, replay and deterministic partitioning across all implemented families.
@@ -72,5 +73,5 @@
 - Existing V2 tests establish only the rows explicitly linked in `v2_test`. RRD/RLD use a four-T internal continuation between the (HL) read and write; their F3/F5, WZ and Q/previous-Q transitions are V1 OBSERVATIONS recorded in Z80_ARCH_002_RRD_RLD_WZ_EVIDENCE.md.
 - ED block transfer (F-022), block compare (F-022) and block I/O (F-021) are separate implementation/evidence families. Their undocumented flags and MEMPTR behavior remain bounded V1 OBSERVATIONS; E7.7 is not closed.
 - ED 70 (`IN (C)`) and ED 71 (`OUT (C),0`) are undocumented compatibility aliases in the candidate. Their 12T I/O cycles, ED70 flags, WZ=BC+1 and Q/previous-Q transitions are OBSERVATIONS from V1, not canonical ZiLOG instructions or physical-silicon claims. ED70 discards the sampled byte; ED71 writes constant zero. Both preserve the V2 I/O transaction/WAIT/snapshot contracts.
-- The adapter currently fails closed for `Refresh` and `InterruptAcknowledge`; their transaction/effect contracts must be resolved in Z80-08 without inventing sample boundaries.
+- The adapter currently fails closed for `Refresh` and `InterruptAcknowledge`; their transaction/effect contracts must be resolved in the interrupt/CHRONOS integration slice without inventing sample boundaries.
 - No ROM/BIOS is included or committed. No commercial-ROM test is part of Z80-01.
