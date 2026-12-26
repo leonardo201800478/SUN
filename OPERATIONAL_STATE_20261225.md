@@ -196,3 +196,13 @@ Os 206 em DD/FD são 167 encodings de fallback BASE mais 39 operações IX/IY, i
 
 - Novo CI `51951470838` no HEAD `a7d27b9d7ba14cf8c881ff981ae0891d7da271c2`: fmt e Clippy Windows PASS, Release PASS, A08-5 PASS, R3 PASS, docs PASS, R4 run `51951470915` PASS. Os testes workspace e targeted falharam no mesmo teste de inventário: `repeated_prefix_matrix_records_precedence_and_exceptions` classificava `DD FD 65` como `missing`, embora a linha TSV esteja corretamente `implemented` pelo novo E4D. Não foi falha no executor; era lacuna do classificador do inventário.
 - Corrigido no mesmo branch em `269592b9df0840b28154bbd749cf8c3624913ec5`: o teste agora reconhece sequências repetidas/alternadas DD/FD para os 24 opcodes E4D. Novo workflow no HEAD corrigido pendente; E4D permanece VALIDATED pendente até todos os testes passarem.
+
+
+## Atualização de validação — PR #2131 (E4D), 2026-12-26 — correção de rustfmt
+
+- CI #51951907889 no HEAD `1670288b1a3c864fe4bce037dfc4a0e4cbef8d4a`: `FAIL`.
+- Jobs com falha: Windows workspace (`160625642550`) e SMS/Z80 targeted (`160625642551`), ambos no passo `cargo fmt --check`.
+- Causa: a lista de opcodes em `is_e4d_repeated_sequence` no inventário de prefixos estava formatada fora do padrão rustfmt. Clippy e testes foram `SKIPPED` em consequência; não contam como PASS.
+- A08-5 Linux, Windows Release, R3, documentação, change-impact e R4 adversarial probes passaram. Esses resultados não substituem fmt/Clippy/testes obrigatórios.
+- Correção aplicada no mesmo branch em `c65867dbe70854779c25faddac81ebadb9cc230d`, somente formatação do predicado E4D. Novo CI no HEAD corrigido pendente.
+- Estado: E4D permanece `IMPLEMENTED`; `VALIDATED=PENDING`; `MERGED=PENDING`. Não iniciar lotes dependentes até obter PASS nos checks aplicáveis no HEAD exato.
