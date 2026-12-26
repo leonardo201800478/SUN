@@ -9080,7 +9080,11 @@ fn run_indexed_memory_e4a_case(
         cpu.snapshot().execution,
         Z80ExecutionSnapshot::PrefixedInstructionBoundary { prefix, opcode: opcode_byte }
     );
-    assert_eq!(elapsed, if opcode_byte == 0x36 { 23 } else { 22 });
+    let expected_elapsed = 19
+        + u32::from(waits[0])
+        + u32::from(waits[2])
+        + if opcode_byte == 0x36 { u32::from(waits[1]) } else { 0 };
+    assert_eq!(elapsed, expected_elapsed);
     assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(opcode_byte));
     let snapshot = cpu.snapshot();
     assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
