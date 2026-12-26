@@ -118,8 +118,8 @@ fn opcode_matrix_covers_all_seven_spaces_with_traceable_rows() {
 
     assert_eq!(implemented.get("CB"), Some(&256));
     assert_eq!(implemented.get("ED"), Some(&78));
-    assert_eq!(implemented.get("DD"), Some(&206));
-    assert_eq!(implemented.get("FD"), Some(&206));
+    assert_eq!(implemented.get("DD"), Some(&230));
+    assert_eq!(implemented.get("FD"), Some(&230));
     assert_eq!(implemented.get("DDCB"), Some(&256));
     assert_eq!(implemented.get("FDCB"), Some(&256));
 
