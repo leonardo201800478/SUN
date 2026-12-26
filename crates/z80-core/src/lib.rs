@@ -3178,6 +3178,7 @@ enum Execution {
     ExSpHl(ExSpHlState),
     InstructionBoundary { opcode: u8 },
     PrefixedInstructionBoundary { prefix: M1Prefix, opcode: u8 },
+    IndexedCbInstructionBoundary { prefix: M1Prefix, opcode: u8 },
     Fault { opcode: u8, address: u16 },
 }
 
