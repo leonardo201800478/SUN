@@ -13180,7 +13180,13 @@ fn dd_fd_indexed_cb_e5_bit_is_read_only_and_signed_address_wraps() {
 }
 
 
-fn indexed_half_ld_read(field: u8, prefix: u8, registers: Z80Registers, ix: u16, iy: u16) -> u8 {
+fn indexed_half_ld_read(
+    field: u8,
+    prefix: u8,
+    registers: Z80Registers,
+    ix: u16,
+    iy: u16,
+) -> u8 {
     let selected = if prefix == 0xDD { ix } else { iy };
     match field {
         0 => (registers.bc >> 8) as u8,
@@ -13252,13 +13258,24 @@ fn dd_fd_indexed_half_register_ld_e4d_covers_all_48_register_only_encodings() {
             arch.iy = 0x9876;
             arch.f = 0xD7;
             let mut cpu = Z80::new_with_architectural_state(initial_registers, arch);
-            let (_, elapsed) =
-                complete_index_prefix_chain_with_waits(&mut cpu, &[prefix], opcode_byte, &[0, 0], true);
+            let (_, elapsed) = complete_index_prefix_chain_with_waits(
+                &mut cpu,
+                &[prefix],
+                opcode_byte,
+                &[0, 0],
+                true,
+            );
 
             let mut expected_registers = initial_registers;
             let mut expected_ix = 0xABCD;
             let mut expected_iy = 0x9876;
-            let value = indexed_half_ld_read(source, prefix, expected_registers, expected_ix, expected_iy);
+            let value = indexed_half_ld_read(
+                source,
+                prefix,
+                expected_registers,
+                expected_ix,
+                expected_iy,
+            );
             indexed_half_ld_write(
                 destination,
                 value,
@@ -13310,8 +13327,13 @@ fn dd_fd_indexed_half_register_ld_e4d_waits_and_last_prefix_wins() {
     };
     let mut cpu = Z80::new_with_architectural_state(registers, arch);
     let prefixes = [0xDD, 0xFD];
-    let (_, elapsed) =
-        complete_index_prefix_chain_with_waits(&mut cpu, &prefixes, 0x65, &[1, 2, 3], true);
+    let (_, elapsed) = complete_index_prefix_chain_with_waits(
+        &mut cpu,
+        &prefixes,
+        0x65,
+        &[1, 2, 3],
+        true,
+    );
 
     assert_eq!(elapsed, 18);
     assert_eq!(cpu.architectural_state().iy, 0xCDCD);
