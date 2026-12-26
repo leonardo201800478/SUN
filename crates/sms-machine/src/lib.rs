@@ -7993,6 +7993,7 @@ mod tests {
             0,
             Z80Registers {
                 pc: 0x0000,
+                sp: 0xD000,
                 r: 0xFE,
                 i: 0x12,
                 ..Z80Registers::default()
@@ -8027,20 +8028,35 @@ mod tests {
                 | (r_after_instruction.wrapping_add(1) & 0x7F)
         );
         assert!(machine.bridge.cpu().architectural_state().interrupt_lines.int_level);
-        assert!(matches!(
+        assert_eq!(
             machine.bridge.cpu().next_action().unwrap(),
-            Z80Action::InterruptAcknowledgeComplete {
-                interrupt_mode: Z80InterruptMode::Mode1,
-                vector: None,
+            Z80Action::InternalTState {
+                opcode: 0xFF,
+                phase: sun_z80_core::InternalTStatePhase::T5,
+            }
+        );
+        assert!(matches!(
+            fixture_step_supported(&mut machine),
+            MachineStepOutcome::TStateCompleted {
+                action: Z80Action::InternalTState { .. },
                 ..
             }
         ));
-        assert!(matches!(
-            fixture_step_supported(&mut machine),
-            MachineStepOutcome::BlockUnresolved {
-                reason: MachineStepBlockReason::InterruptServicePending
-            }
-        ));
+        for _ in 0..6 {
+            assert!(matches!(
+                fixture_step_supported(&mut machine),
+                MachineStepOutcome::TStateCompleted {
+                    action: Z80Action::MemoryWrite(_),
+                    ..
+                }
+            ));
+        }
+        assert_eq!(machine.bridge.cpu().registers().pc, 0x0038);
+        assert_eq!(machine.bridge.cpu().registers().sp, 0xCFFE);
+        assert_eq!(
+            machine.bridge.cpu().next_action().unwrap(),
+            Z80Action::InstructionBoundary { opcode: 0xFF }
+        );
     }
 
 }
