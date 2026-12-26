@@ -13725,8 +13725,8 @@ fn dd_fd_indexed_half_register_f028_repeated_prefixes_use_last_index() {
     assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
 }
 
-// Z80-07B: maskable INT acceptance is distinct from the external line level
-// and from the not-yet-implemented Interrupt Acknowledge bus sequence.
+// Z80-07B/07C: accepted INT is latched independently of the external line;
+// begin_instruction consumes the latch and starts the resumable INTACK sequence.
 #[test]
 fn int_is_accepted_at_instruction_boundary_and_survives_line_deassertion() {
     let mut cpu = Z80::new_with_architectural_state(
@@ -13753,18 +13753,26 @@ fn int_is_accepted_at_instruction_boundary_and_survives_line_deassertion() {
     assert!(cpu.architectural_state().int_accept_pending);
 
     let before = cpu.snapshot();
-    assert_eq!(
-        cpu.begin_instruction(),
-        Err(Z80Error::InterruptServicePending)
-    );
-    assert_eq!(cpu.snapshot(), before);
+    let intack_id = cpu.begin_instruction().unwrap();
+    assert!(!cpu.architectural_state().int_accept_pending);
+    assert!(matches!(
+        cpu.next_action().unwrap(),
+        Z80Action::InterruptAcknowledge(pins)
+            if pins.transaction_id == intack_id
+                && pins.phase == InterruptAcknowledgePhase::T1
+    ));
+    assert_ne!(cpu.snapshot(), before);
 
     let mut restored = Z80::restore(before).unwrap();
     assert_eq!(restored.snapshot(), before);
-    assert_eq!(
-        restored.begin_instruction(),
-        Err(Z80Error::InterruptServicePending)
-    );
+    let restored_intack_id = restored.begin_instruction().unwrap();
+    assert_eq!(restored_intack_id, intack_id);
+    assert!(matches!(
+        restored.next_action().unwrap(),
+        Z80Action::InterruptAcknowledge(pins)
+            if pins.transaction_id == restored_intack_id
+                && pins.phase == InterruptAcknowledgePhase::T1
+    ));
 
     let mut invalid_restore = before;
     invalid_restore.architectural_state.iff2 = true;
