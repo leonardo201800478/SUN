@@ -1,12 +1,12 @@
 > **Checkpoint operacional — 26/12/2026:** main = `359fae3a3bc2b27450939dba970ef3dc47b40d66`; PR #2127 E4A integrada; snapshot CPU-local v37.
 >
-> **Z80 DD/FD:** main contém 196 encodings implementados por espaço (167 fallbacks BASE + 29 operações IX/IY), 3 prefixos parciais e 57 faltantes. O candidato E4B adiciona 8 operações ALU por prefixo (16 encodings): 204 implementados, 3 parciais e 49 faltantes; snapshot candidato v38.
+> **Z80 DD/FD:** main contém 196 encodings implementados por espaço (167 fallbacks BASE + 29 operações IX/IY), 3 prefixos parciais e 57 faltantes. O E4B validado na PR #2128 adiciona 8 operações ALU por prefixo (16 encodings): 204 implementados, 3 parciais e 49 faltantes; snapshot candidato v38.
 >
 > **Autoridade e migração:** ZiLOG UM008011-0816 é a autoridade arquitetural; V1 é referência comportamental/testes, nunca arquitetura/runtime importado. Toda execução V2 permanece serial, determinística e subordinada ao CHRONOS.
 >
 > **E4A pós-merge:** CI #51874861040 FAIL somente em formatação; Windows Release build, documentação, A08-5, isolamento V1 e R3 PASS. Os testes dependentes da etapa de formatação foram SKIPPED no pós-merge; os testes aplicáveis passaram no HEAD validado da PR #2127. A correção de formatação está incorporada nesta PR E4B.
 >
-> **E4B:** branch `feat/z80-indexed-alu-e4b-20261226`; implementação e documentação presentes; VALIDATED=PENDING workflow; MERGED=PENDING. Reutiliza a ALU compartilhada, carry-in ADC/SBC, CP não altera A, WAIT e snapshot/replay determinísticos. V1 CP X/Y é OBSERVATION; V2 mantém X/Y UNKNOWN.
+> **E4B:** PR #2128, HEAD `1b27d80067479dfd63b8a85d287e0cdc29b16bf6`; implementação, testes e documentação PASS; VALIDATED=PASS; MERGED=PENDING. Reutiliza a ALU compartilhada, carry-in ADC/SBC, CP não altera A, WAIT e snapshot/replay determinísticos. V1 CP X/Y é OBSERVATION; V2 mantém X/Y UNKNOWN.
 >
 > **Próxima fatia:** E4C (INC/DEC em memória indexada), depois DDCB/FDCB, interrupções e fechamento E7. Não executar validação manual/gates finais antes de todo o Z80 estar integrado.
 >
