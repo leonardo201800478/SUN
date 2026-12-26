@@ -13716,7 +13716,6 @@ fn dd_fd_indexed_half_register_f028_repeated_prefixes_use_last_index() {
     assert_eq!(Z80::restore(snapshot).unwrap().snapshot(), snapshot);
 }
 
-
 // Z80-07B: maskable INT acceptance is distinct from the external line level
 // and from the not-yet-implemented Interrupt Acknowledge bus sequence.
 #[test]
