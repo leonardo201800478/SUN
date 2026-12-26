@@ -330,14 +330,14 @@ Os gates locais finais ficam adiados conforme a regra operacional durante a conc
 
 ## 7. Quadro mestre de acompanhamento
 
-Atualizar este quadro nesta PR a cada PR funcional concluída. Nunca marcar VALIDATED ou MERGED antes da evidência correspondente.
+Atualizar este quadro a cada commit/etapa na PR-mestre funcional #2138. Nunca marcar VALIDATED ou MERGED antes da evidência correspondente. Todas as etapas funcionais de 07B a 12 serão commits incrementais na mesma branch/PR #2138; não abrir PR funcional paralela para esses lotes.
 
 | Etapa | Estado inicial | PR / SHA integrado | Critério de conclusão |
 |---|---|---|---|
 | Auditoria integral | MERGED | #2135 | Auditoria e backlog no repositório |
 | 07A HALT/NMI | MERGED | #2136 / `31795e4fba643c3eaabe9406d5f1e48946dbf8eb` | NMI sai de HALT no T4 |
-| 07B INT acceptance | IN PROGRESS | [PR #2138](https://github.com/leonardo201800478/SUN/pull/2138) / HEAD `5edc378ff8783b893d70894afb52075649ed8c99` (candidate; not merged) | Amostragem, IFF, EI/DI, HALT e prioridade; R4/CI pendentes |
-| 07C INTACK adapter/bridge | NOT STARTED | — | M1/IORQ, 2 TW, WAIT, vetor SAMPLE e device COMMIT |
+| 07B INT acceptance | IMPLEMENTED — VALIDATION PENDING | [PR-mestre #2138](https://github.com/leonardo201800478/SUN/pull/2138) / branch `feat/z80-07b-int-acceptance-20261226`; latest commit `00d9b41940f343e471cc12b8a8212384463aaa4e` | Aceitação, EI/DI, IFF, HALT, prioridade e snapshot; CI rerun queued |
+| 07C INTACK adapter/bridge | NEXT — BLOCKED BY 07B CI | mesma PR #2138; mesmo branch | M1/IORQ, 2 TW, WAIT, vetor SAMPLE e device COMMIT; confirmar diagramas ZiLOG antes de fixar bordas |
 | 07D IM1/IM2 | NOT STARTED | — | Serviço, stack, vetor/tabela, wrap e replay |
 | 07E IM0 | NOT STARTED | — | Opcode injetado, operandos e prefixos |
 | 08A snapshot composto | NOT STARTED | — | Restore atômico e replay determinístico |
@@ -350,9 +350,10 @@ Atualizar este quadro nesta PR a cada PR funcional concluída. Nunca marcar VALI
 ## 8. Estado desta PR-mestre
 
 - **OPEN REQUIRED:** esta PR permanece aberta durante todas as etapas.
-- **Draft:** manter em Draft enquanto houver qualquer item obrigatório não concluído.
-- **Sem merge intermediário:** não integrar esta PR enquanto o plano estiver em andamento.
-- **Atualização obrigatória:** cada PR funcional deve registrar seu número, SHA validado, SHA de merge, CI e delta no quadro mestre por atualização desta branch de tracking.
+- **PR funcional-mestre #2138 também fica em Draft:** manter ambas em Draft enquanto houver qualquer item obrigatório não concluído.
+- **Bloqueio absoluto de merge:** PR #2138 não pode ser integrada à main após a conclusão isolada de 07B, 07C ou qualquer etapa intermediária. Somente após todos os itens obrigatórios 07B–12 concluídos, E7 fechado, E8 executado/avaliado, gates finais aplicáveis PASS e documentação reconciliada.
+- **Commits incrementais permitidos:** adicionar quantos commits forem necessários à mesma branch da PR #2138; não criar outra PR funcional de produção para as etapas listadas.
+- **Atualização obrigatória:** cada etapa/commit registra SHA, CI, testes, evidência, limitações e delta no quadro mestre nesta branch de tracking. SHA de merge permanece vazio até o fechamento integral.
 - **Sem empilhamento funcional:** a existência desta PR documental não autoriza duas PRs de produção concorrentes.
 - **Condição de encerramento:** todos os itens obrigatórios concluídos, E7 fechado, E8 executado/avaliado, gates finais aplicáveis PASS e estado operacional reconciliado. Só então esta PR pode sair de Draft e ser integrada por squash.
 
@@ -375,6 +376,7 @@ Atualizar este quadro nesta PR a cada PR funcional concluída. Nunca marcar VALI
 ## Execução iniciada — Z80-07B (26/12/2026)
 
 - PR funcional #2138 aberta na branch `feat/z80-07b-int-acceptance-20261226`, baseada em main `31795e4fba643c3eaabe9406d5f1e48946dbf8eb`.
-- HEAD candidato: `5edc378ff8783b893d70894afb52075649ed8c99`; 12 arquivos, incluindo core, testes e contratos/documentação.
-- Estado: OPEN, ready for review; Execuções anteriores: R4 PASS; primeira SUN V2 CI falhou por whitespace, corrigido; segunda execução revelou binding imutável em teste, corrigido no HEAD atual. CI exato deste HEAD pendente. IMPLEMENTED (candidate); VALIDATED=PENDING; MERGED=PENDING.
-- 07C não começa até 07B ser integrado. A PR-mestre #2137 permanece OPEN/Draft.
+- Commits incrementais atuais incluem implementação 07B e correções de testes/fixture; último commit conhecido `00d9b41940f343e471cc12b8a8212384463aaa4e`.
+- CI do candidato anterior `5edc378ff8783b893d70894afb52075649ed8c99`: FAIL (3 testes Z80; fixture SMS sem campo `int_accept_pending`; Clippy do workspace bloqueado pelo erro de compilação). Corrigido em commits subsequentes; CI do novo HEAD foi enfileirada e ainda precisa ser consultada.
+- PR #2138 foi convertida para Draft e permanecerá assim até o fechamento integral do Z80. 07C seguirá na mesma branch/PR assim que 07B passar nos testes; nenhuma etapa individual será mergeada.
+- PR documental #2137 permanece OPEN/Draft.
