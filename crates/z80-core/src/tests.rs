@@ -14497,7 +14497,7 @@ fn complete_im0_acknowledge_with_wait(
     transaction_id
 }
 
-fn im0_pending_cpu(registers: Z80Registers) {
+fn im0_pending_cpu(registers: Z80Registers) -> Z80 {
     let mut cpu = Z80::new_with_identity(registers, 1, 1);
     cpu.architectural_state = Z80ArchitecturalState {
         interrupt_mode: Z80InterruptMode::Mode0,
