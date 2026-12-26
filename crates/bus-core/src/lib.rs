@@ -3446,4 +3446,186 @@ mod tests {
             Err(TransactionError::SnapshotIncompatible)
         );
     }
+    fn sms1_intack_authorization(
+        transaction_key: TransactionKey,
+    ) -> InterruptAcknowledgeAuthorization {
+        let selector = sun_device_contracts::InterruptAcknowledgeAuthorizationSelector::new(
+            sun_device_contracts::ProfileIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            sun_device_contracts::SoftwareDeviceModelIdentity::new("sms1-ntsc-japan", 1, 1)
+                .unwrap(),
+            sun_device_contracts::DeviceIdentity::new(
+                "sms-physical-identity-unresolved",
+                sun_device_contracts::DeviceRevision::Unknown,
+            )
+            .unwrap(),
+            sun_device_contracts::IoOperationId::new("sms1.vdp.interrupt-acknowledge").unwrap(),
+        );
+        let runtime = sun_device_contracts::IoCommitRuntimeIdentity::new(
+            transaction_key.owner,
+            transaction_key.generation,
+        )
+        .unwrap();
+        sun_device_contracts::resolve_software_compatibility_interrupt_acknowledge_authorization(
+            selector, runtime,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn sms1_im1_intack_requires_two_automatic_tw_and_three_wait_observations() {
+        let transaction_key = key(120);
+        let authorization = sms1_intack_authorization(transaction_key);
+        let descriptor = TransactionDescriptor::interrupt_acknowledge_authorized(
+            transaction_key,
+            0x1234,
+            1,
+            authorization,
+        )
+        .unwrap();
+        assert_eq!(descriptor.operation(), BusOperation::InterruptAcknowledge);
+        assert_eq!(descriptor.sample_count(), 0);
+        assert_eq!(descriptor.commit_count(), 0);
+
+        let mut transaction = PendingBusTransaction::new(descriptor).unwrap();
+        transaction.begin().unwrap();
+        let t2 = transaction
+            .record_wait_sample(
+                transaction_key,
+                0,
+                WaitSource::SoftwareProfile,
+                WaitBoundary::T2Falling,
+                false,
+            )
+            .unwrap();
+        assert_eq!(t2.sample_id(), 0);
+        assert_eq!(transaction.automatic_tw_count(), 0);
+        PendingBusTransaction::restore(transaction.snapshot()).unwrap();
+
+        let tw1 = transaction
+            .record_wait_sample(
+                transaction_key,
+                1,
+                WaitSource::SoftwareProfile,
+                WaitBoundary::TwFalling,
+                false,
+            )
+            .unwrap();
+        assert_eq!(tw1.sample_id(), 1);
+        assert_eq!(transaction.automatic_tw_count(), 1);
+        PendingBusTransaction::restore(transaction.snapshot()).unwrap();
+
+        let tw2 = transaction
+            .record_wait_sample(
+                transaction_key,
+                2,
+                WaitSource::SoftwareProfile,
+                WaitBoundary::TwFalling,
+                false,
+            )
+            .unwrap();
+        assert_eq!(tw2.sample_id(), 2);
+        assert_eq!(transaction.automatic_tw_count(), 2);
+        assert_eq!(transaction.wait_sample_count(), 3);
+        assert_eq!(transaction.state(), TransactionState::Ready);
+        transaction.complete().unwrap();
+        assert_eq!(
+            PendingBusTransaction::restore(transaction.snapshot())
+                .unwrap()
+                .state(),
+            TransactionState::Completed
+        );
+    }
+
+    #[test]
+    fn sms1_intack_wait_asserted_at_tw2_extends_until_a_released_sample() {
+        let transaction_key = key(121);
+        let descriptor = TransactionDescriptor::interrupt_acknowledge_authorized(
+            transaction_key,
+            0x4567,
+            1,
+            sms1_intack_authorization(transaction_key),
+        )
+        .unwrap();
+        let mut transaction = PendingBusTransaction::new(descriptor).unwrap();
+        transaction.begin().unwrap();
+        transaction
+            .record_wait_sample(
+                transaction_key,
+                0,
+                WaitSource::External,
+                WaitBoundary::T2Falling,
+                false,
+            )
+            .unwrap();
+        transaction
+            .record_wait_sample(
+                transaction_key,
+                1,
+                WaitSource::External,
+                WaitBoundary::TwFalling,
+                false,
+            )
+            .unwrap();
+        transaction
+            .record_wait_sample(
+                transaction_key,
+                2,
+                WaitSource::External,
+                WaitBoundary::TwFalling,
+                true,
+            )
+            .unwrap();
+        assert_eq!(transaction.state(), TransactionState::Waiting);
+        assert!(transaction.external_wait_pending());
+
+        transaction
+            .record_wait_sample(
+                transaction_key,
+                3,
+                WaitSource::External,
+                WaitBoundary::TwFalling,
+                true,
+            )
+            .unwrap();
+        assert_eq!(transaction.state(), TransactionState::Waiting);
+        transaction
+            .record_wait_sample(
+                transaction_key,
+                4,
+                WaitSource::External,
+                WaitBoundary::TwFalling,
+                false,
+            )
+            .unwrap();
+        assert_eq!(transaction.state(), TransactionState::Ready);
+        assert_eq!(transaction.automatic_tw_count(), 2);
+        assert_eq!(transaction.wait_sample_count(), 5);
+    }
+
+    #[test]
+    fn intack_without_profile_authorization_or_with_im0_is_blocked() {
+        let transaction_key = key(122);
+        assert_eq!(
+            TransactionDescriptor::new(
+                transaction_key,
+                BusOperation::InterruptAcknowledge,
+                0x0000,
+                None,
+                &[],
+                &[],
+                false,
+            ),
+            Err(TransactionError::Blocked)
+        );
+        assert_eq!(
+            TransactionDescriptor::interrupt_acknowledge_authorized(
+                transaction_key,
+                0x0000,
+                0,
+                sms1_intack_authorization(transaction_key),
+            ),
+            Err(TransactionError::Blocked)
+        );
+    }
+
 }
