@@ -1,8 +1,8 @@
 > **Checkpoint de produção — 26/12/2026:** main = `359fae3a3bc2b27450939dba970ef3dc47b40d66`. PR #2127 E4A MERGED; snapshot CPU-local v37.
 >
-> **Cobertura Z80 DD/FD:** main 196 implementados + 3 prefixos parciais + 57 faltantes por espaço (167 fallbacks BASE + 29 operações IX/IY). Candidato E4B: 204 implementados + 3 parciais + 49 faltantes por espaço; 16 encodings ALU, snapshot v38.
+> **Cobertura Z80 DD/FD:** main 196 implementados + 3 prefixos parciais + 57 faltantes por espaço (167 fallbacks BASE + 29 operações IX/IY). Candidato E4B validado: 204 implementados + 3 parciais + 49 faltantes por espaço; 16 encodings ALU, snapshot v38.
 >
-> **E4B:** implementação e documentação no branch `feat/z80-indexed-alu-e4b-20261226`; VALIDATED=PENDING workflow; MERGED=PENDING. Timing 19T (4,4,3,5,3), WAIT, signed displacement, wrap, carry-in ADC/SBC, CP sem escrita em A, snapshot/replay. E4A pós-merge teve FAIL apenas em rustfmt; release build e outros jobs aplicáveis passaram. A correção de formato está nesta PR.
+> **E4B:** implementação e documentação no branch `feat/z80-indexed-alu-e4b-20261226`; VALIDATED=PASS no HEAD `1b27d80067479dfd63b8a85d287e0cdc29b16bf6`; MERGED=PENDING. Timing 19T (4,4,3,5,3), WAIT, signed displacement, wrap, carry-in ADC/SBC, CP sem escrita em A, snapshot/replay. E4A pós-merge teve FAIL apenas em rustfmt; release build e outros jobs aplicáveis passaram. A correção de formato está nesta PR.
 >
 > **Próximas fatias:** integrar E4B; depois E4C (INC/DEC indexado), DDCB/FDCB, interrupções e fechamento E7. V1 permanece oráculo comportamental, nunca arquitetura importada.
 >
