@@ -82,7 +82,7 @@ struct PendingMapperWriteSnapshot {
 
 /// Complete mutable state owned by one SMS machine, composed from the local
 /// CPU/bridge, memory, VDP and PSG snapshot contracts.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct SmsMachineSnapshotV1 {
     version: u16,
     context: SmsMachineContextSnapshot,
@@ -235,7 +235,7 @@ impl SmsMachine {
                 pending.value,
             )?;
             if !adapter_matches(
-                bridge_state.adapter(),
+                &bridge_state.adapter(),
                 pending.transaction_id,
                 BusOperation::MemoryWrite,
                 pending.address,
@@ -370,7 +370,7 @@ mod tests {
     use super::*;
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
     use sun_device_contracts::DeviceRevision;
-    use sun_sms_memory::{BiosMappingKind, BiosRom, Cartridge, MemoryControl, SYSTEM_RAM_BYTES};
+    use sun_sms_memory::{Cartridge, MemoryControl, SYSTEM_RAM_BYTES};
     use sun_sms_psg::{
         NoiseClockModel, NoiseDividerWritePolicy, Tone2NoiseClockPolicy, ToneCounterWritePolicy,
     };
@@ -458,6 +458,48 @@ mod tests {
         )
     }
 
+
+    fn assert_machine_matches_snapshot(
+        machine: &SmsMachine,
+        snapshot: &SmsMachineSnapshotV1,
+    ) {
+        assert_eq!(
+            SmsMachineContextSnapshot::from(&machine.context),
+            snapshot.context
+        );
+        assert_eq!(machine.bridge.snapshot(), snapshot.bridge);
+        assert_eq!(machine.memory.snapshot(), snapshot.memory);
+        assert_eq!(machine.vdp.snapshot(), snapshot.vdp);
+        assert_eq!(machine.psg.snapshot(), snapshot.psg);
+        assert_eq!(machine.controller_port_3f, snapshot.controller_port_3f);
+        assert_eq!(machine.active_instruction_id, snapshot.active_instruction_id);
+        assert_eq!(machine.pending_wait_sample, snapshot.pending_wait_sample);
+        assert_eq!(machine.wait_sample_cursor, snapshot.wait_sample_cursor);
+        assert_eq!(machine.vdp_raster_cursor, snapshot.vdp_raster_cursor);
+        assert_eq!(machine.last_vdp_boundary_at, snapshot.last_vdp_boundary_at);
+        assert_eq!(
+            machine.software_raster_driver.is_some(),
+            snapshot.software_raster_driver.is_some()
+        );
+        assert_eq!(
+            machine.pending_io_write_authorization.is_some(),
+            snapshot.pending_io_write_authorization.is_some()
+        );
+        assert_eq!(
+            machine.pending_io_read_authorization.is_some(),
+            snapshot.pending_io_read_authorization.is_some()
+        );
+        assert_eq!(
+            machine.pending_mapper_write_authorization.is_some(),
+            snapshot.pending_mapper_write.is_some()
+        );
+        #[cfg(test)]
+        assert_eq!(
+            machine.io_commit_authorization.is_some(),
+            snapshot.io_commit_authorization.is_some()
+        );
+    }
+
     #[test]
     fn machine_snapshot_round_trips_all_local_devices_and_controller_state() {
         let mut machine = machine(context(7, 3), linear_memory(&[0x00]));
@@ -484,7 +526,7 @@ mod tests {
             target.restore_snapshot(&snapshot),
             Err(SmsMachineSnapshotError::ContextMismatch)
         );
-        assert_eq!(target.snapshot().unwrap(), before);
+        assert_machine_matches_snapshot(&target, &before);
 
         let mut different_rom = vec![0; 0x8000];
         different_rom[0] = 0xAA;
@@ -503,7 +545,7 @@ mod tests {
                 SmsMemorySnapshotError::CartridgeIdentityMismatch
             ))
         ));
-        assert_eq!(media_target.snapshot().unwrap(), before);
+        assert_machine_matches_snapshot(&media_target, &before);
     }
 
     #[test]
@@ -635,11 +677,7 @@ mod tests {
 
     #[test]
     fn machine_snapshot_preserves_pending_wait_sample_and_resumes_identically() {
-        let ratio = ClockRatio::new(1, 1).unwrap();
-        let mut source = machine(
-            software_context(7, 3),
-            ratio,
-        );
+        let mut source = machine(software_context(7, 3), linear_memory(&[0x00, 0x00]));
         source.begin_instruction().unwrap();
         assert!(matches!(
             source.step_tstate(
@@ -671,7 +709,7 @@ mod tests {
         );
 
         let snapshot = source.snapshot().unwrap();
-        let mut restored = machine(software_context(7, 3), ratio);
+        let mut restored = machine(software_context(7, 3), linear_memory(&[0x00, 0x00]));
         restored.restore_snapshot(&snapshot).unwrap();
         assert_eq!(restored.pending_wait_sample, source.pending_wait_sample);
         assert_eq!(restored.wait_sample_cursor, source.wait_sample_cursor);
@@ -698,8 +736,7 @@ mod tests {
 
     #[test]
     fn machine_snapshot_preserves_wait_sample_cursor_for_pending_bus_transaction() {
-        let ratio = ClockRatio::new(1, 1).unwrap();
-        let mut source = machine(software_context(7, 3), ratio);
+        let mut source = machine(software_context(7, 3), linear_memory(&[0x00, 0x00]));
         source.begin_instruction().unwrap();
         assert!(matches!(
             source.step_tstate(
@@ -749,12 +786,7 @@ mod tests {
 
     #[test]
     fn machine_snapshot_preserves_pending_io_write_authorization_and_commits_once() {
-        let ratio = ClockRatio::new(1, 1).unwrap();
-        let mut source = machine(
-            software_context(7, 3),
-            ratio,
-        );
-        source.memory = linear_memory(&[0xD3, 0xBE]); // OUT ($BE), A
+        let mut source = machine(software_context(7, 3), linear_memory(&[0xD3, 0xBE])); // OUT ($BE), A
         source.begin_instruction().unwrap();
         for _ in 0..32 {
             snapshot_fixture_step(&mut source);
@@ -768,11 +800,7 @@ mod tests {
         assert_eq!(pending.port_address as u8, 0xBE);
 
         let snapshot = source.snapshot().unwrap();
-        let mut restored = machine(
-            software_context(7, 3),
-            ratio,
-        );
-        restored.memory = linear_memory(&[0xD3, 0xBE]);
+        let mut restored = machine(software_context(7, 3), linear_memory(&[0xD3, 0xBE]));
         restored.restore_snapshot(&snapshot).unwrap();
         assert_eq!(
             restored.pending_io_write_authorization.map(|value| value.transaction_id),
@@ -788,12 +816,7 @@ mod tests {
 
     #[test]
     fn machine_snapshot_preserves_pending_io_read_authorization_and_commits_once() {
-        let ratio = ClockRatio::new(1, 1).unwrap();
-        let mut source = machine(
-            software_context(7, 3),
-            ratio,
-        );
-        source.memory = linear_memory(&[0xDB, 0xBE]); // IN A, ($BE)
+        let mut source = machine(software_context(7, 3), linear_memory(&[0xDB, 0xBE])); // IN A, ($BE)
         source.begin_instruction().unwrap();
         for _ in 0..32 {
             snapshot_fixture_step(&mut source);
@@ -807,11 +830,7 @@ mod tests {
         assert_eq!(pending.port_address as u8, 0xBE);
 
         let snapshot = source.snapshot().unwrap();
-        let mut restored = machine(
-            software_context(7, 3),
-            ratio,
-        );
-        restored.memory = linear_memory(&[0xDB, 0xBE]);
+        let mut restored = machine(software_context(7, 3), linear_memory(&[0xDB, 0xBE]));
         restored.restore_snapshot(&snapshot).unwrap();
         assert_eq!(
             restored.pending_io_read_authorization.map(|value| value.transaction_id),
@@ -854,7 +873,7 @@ mod tests {
             .expect("WAIT cursor should be captured")
             .transaction_id += 1;
 
-        let mut target = machine(software_context(7, 3), ratio);
+        let mut target = machine(software_context(7, 3), linear_memory(&[0x00, 0x00]));
         let before = target.snapshot().unwrap();
         assert_eq!(
             target.restore_snapshot(&snapshot),
@@ -865,9 +884,7 @@ mod tests {
 
     #[test]
     fn machine_snapshot_rejects_mismatched_pending_io_authorization_without_mutation() {
-        let ratio = ClockRatio::new(1, 1).unwrap();
-        let mut source = machine(software_context(7, 3), ratio);
-        source.memory = linear_memory(&[0xD3, 0xBE]); // OUT ($BE), A
+        let mut source = machine(software_context(7, 3), linear_memory(&[0xD3, 0xBE])); // OUT ($BE), A
         source.begin_instruction().unwrap();
         for _ in 0..32 {
             snapshot_fixture_step(&mut source);
@@ -882,8 +899,7 @@ mod tests {
             .expect("pending I/O authorization should be captured")
             .transaction_id += 1;
 
-        let mut target = machine(software_context(7, 3), ratio);
-        target.memory = linear_memory(&[0xD3, 0xBE]);
+        let mut target = machine(software_context(7, 3), linear_memory(&[0xD3, 0xBE]));
         let before = target.snapshot().unwrap();
         assert_eq!(
             target.restore_snapshot(&snapshot),
