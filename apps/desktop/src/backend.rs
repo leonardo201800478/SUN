@@ -395,6 +395,23 @@ fn run_sms_worker(
     frames: SyncSender<DesktopFramePacket>,
     statuses: Sender<WorkerStatus>,
 ) {
+    let boot_label = match &boot_mode {
+        SmsDesktopBootMode::SelectedFirmware { id, .. } => {
+            let catalog = SmsFirmwareCatalog::sms_default();
+            catalog
+                .descriptor(*id)
+                .map(|entry| {
+                    format!(
+                        "firmware catalogado {} · boot evidence {:?}",
+                        entry.name, entry.boot_evidence
+                    )
+                })
+                .unwrap_or_else(|| format!("firmware catalogado {id:?} · descriptor UNKNOWN"))
+        }
+        SmsDesktopBootMode::ExplicitCompatibilityBypass => {
+            "bypass direto de compatibilidade explícito".to_owned()
+        }
+    };
     let mut session = match create_session(media, sprite_limit_mode, &boot_mode) {
         Ok(session) => session,
         Err(error) => {
@@ -408,10 +425,6 @@ fn run_sms_worker(
         }
     };
     session.set_controller_input(initial_controller_input);
-    let boot_label = match &boot_mode {
-        SmsDesktopBootMode::SelectedFirmware { .. } => "firmware catalogado selecionado",
-        SmsDesktopBootMode::ExplicitCompatibilityBypass => "bypass direto de compatibilidade explícito",
-    };
     let _ = statuses.send(WorkerStatus::Info(format!(
         "SMS1 NTSC · software-modeled · {boot_label} · /WAIT software-modeled (timing físico UNKNOWN) · identidade física UNKNOWN · PSG/WASAPI conectado"
     )));
