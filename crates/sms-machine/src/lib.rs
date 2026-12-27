@@ -2526,7 +2526,7 @@ mod tests {
         machine.begin_instruction().unwrap();
         let GrantDecision::Granted(grant) = machine
             .bridge
-            .grant_next_tstate(AdvanceConstraints::new(MachineTime::from_ticks(u128::MAX)))
+            .grant_next_tstate(MachineTime::from_ticks(u128::MAX))
             .unwrap()
         else {
             panic!("expected an admitted M1 T-state");
