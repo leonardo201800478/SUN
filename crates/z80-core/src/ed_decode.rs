@@ -95,7 +95,12 @@ pub(super) fn ed_adc_sbc_hl_operation(opcode: u8) -> Option<(Z80RegisterPair, bo
     };
     Some((pair, is_subtract))
 }
-pub(super) fn ed_adc_sbc_hl_result(opcode: u8, lhs: u16, rhs: u16, previous_flags: u8) -> Option<(u16, u8)> {
+pub(super) fn ed_adc_sbc_hl_result(
+    opcode: u8,
+    lhs: u16,
+    rhs: u16,
+    previous_flags: u8,
+) -> Option<(u16, u8)> {
     let (_, is_subtract) = ed_adc_sbc_hl_operation(opcode)?;
     let carry_in = u32::from(previous_flags & 0x01 != 0);
     let rhs_u32 = u32::from(rhs);
