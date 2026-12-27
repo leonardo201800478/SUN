@@ -1,11 +1,13 @@
-> **Checkpoint de produção — 27/12/2026:** `main` = `e5096cf178988a0d4aa779ed065393e4c5164168`. PRs #2148 CB decode, #2149 ED decode e #2150 BASE decode integradas; CI pós-merge #2150 `52056890715` SUCCESS.
-> **Z80:** E7 CLOSED para `SMS1_NTSC_JAPAN`; RESET V2 integrado. Modularização BASE/CB/ED concluída; modularização DD/FD index-prefix em andamento na PR #2151.
-> **Sequência:** concluir modularização DD/FD; então E8/ZEXDOC/ZEXALL, reconciliação diferencial dos sete espaços e BUSREQ/BUSACK conforme dependências.
-> **Restrições:** PR #2050 HOLD; #2134 YM2413 fora do caminho crítico; sem ROM/BIOS versionadas ou executadas antes da etapa manual autorizada.
+> **Checkpoint operacional — 27/12/2026:** `main` = `afc763499af639ee0b6d4b0f4bf9fad7e996f6d3`; PR #2151 (DD/FD index classifiers) MERGED; CI pós-merge #52061086717 SUCCESS no SHA exato.
+> **Z80:** E7 CLOSED para `SMS1_NTSC_JAPAN`; RESET V2 e modularizações BASE/CB/ED/DD/FD integradas. Próximos marcos: snapshot composto Z80/SMS (Z80-08A), reconciliação dos sete espaços, E8/ZEXDOC/ZEXALL e BUSREQ/BUSACK conforme dependências.
+> **Produção atual:** snapshot/restore versionado de `SmsMemory` em implementação na branch `feat/sms-memory-snapshot-v1-20261227`. O snapshot v1 vincula RAM/MemoryControl/mapper states a hashes e metadados imutáveis de BIOS/cartucho; restore faz preflight completo e avança fencing de gerações. Validação CI pendente; não declarar concluído antes do workflow no SHA exato.
+> **Sequência SMS:** integrar SmsMemory snapshot → snapshot composto Z80/SMS → desbloqueio seletivo do runtime autorizado → controles/teclado → firmware validado → consolidação GUI/runtime e sessão executável.
+> **Restrições:** #2050 HOLD; #2134 YM2413 fora do caminho crítico; sem ROM/BIOS versionadas ou execução manual antes do marco autorizado. CHRONOS permanece autoridade temporal única; UNKNOWNs e `BlockUnresolved` preservados.
 > Estado detalhado: [OPERATIONAL_STATE_20261226.md](OPERATIONAL_STATE_20261226.md).
 >
 > ---
 >
+
 > **PR #2051:** teste sintético de integração `SmsRuntime → CHRONOS → VDP raster dispatch → RGB8 → frame assembler`, cobrindo as 192 linhas ativas. Não altera código de produção, não define duração física de scanline, não cobre VBlank autônomo e não demonstra boot ou gameplay.
 >
 > **Validação pós-merge:** change-impact, Windows Rust workspace (fmt, Clippy e testes), Linux A08-5, Windows Release (fmt, Clippy, testes e build) e Rust quality/unit regression = PASS. Jobs condicionais SKIPPED não foram contados como PASS.
