@@ -7523,13 +7523,13 @@ mod tests {
         };
 
         let mut whole = make_machine();
-        let whole_report = run_profiled(&mut whole, 64);
+        let whole_report = run_profiled(&mut whole, 72);
 
         let mut chunked = make_machine();
         let first = run_profiled(&mut chunked, 17);
-        let second = run_profiled(&mut chunked, 47);
+        let second = run_profiled(&mut chunked, 54);
 
-        assert!(whole_report.tstates_completed >= 64);
+        assert!(whole_report.tstates_completed >= 72);
         assert_eq!(
             first.tstates_completed + second.tstates_completed,
             whole_report.tstates_completed
@@ -7576,7 +7576,7 @@ mod tests {
         );
         let mut capture_written = 0usize;
         let report = machine
-            .run_until_internal_with_wait_mode::<_, true, false>(
+            .run_until_internal_with_wait_mode::<_, false, true>(
                 AdvanceConstraints::new(MachineTime::from_ticks(1_000)),
                 32,
                 |_| None,
