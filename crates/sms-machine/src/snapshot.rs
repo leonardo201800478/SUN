@@ -760,7 +760,7 @@ mod tests {
         assert_eq!(cursor.next_sample_id, 1);
 
         let snapshot = source.snapshot().unwrap();
-        let mut restored = machine(software_context(7, 3), ratio);
+        let mut restored = machine(software_context(7, 3), linear_memory(&[0x00, 0x00]));
         restored.restore_snapshot(&snapshot).unwrap();
         assert_eq!(restored.wait_sample_cursor, Some(cursor));
         assert_eq!(restored.bridge.snapshot(), source.bridge.snapshot());
@@ -848,8 +848,7 @@ mod tests {
 
     #[test]
     fn machine_snapshot_rejects_mismatched_wait_cursor_without_mutation() {
-        let ratio = ClockRatio::new(1, 1).unwrap();
-        let mut source = machine(software_context(7, 3), ratio);
+        let mut source = machine(software_context(7, 3), linear_memory(&[0x00, 0x00]));
         source.begin_instruction().unwrap();
         source
             .step_tstate(
@@ -879,7 +878,7 @@ mod tests {
             target.restore_snapshot(&snapshot),
             Err(SmsMachineSnapshotError::WaitCursorMismatch)
         );
-        assert_eq!(target.snapshot().unwrap(), before);
+        assert_machine_matches_snapshot(&target, &before);
     }
 
     #[test]
