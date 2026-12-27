@@ -24,6 +24,7 @@ pub use session::{
 
 use sun_chronos_coordinator::AdvanceConstraints;
 use sun_chronos_time::MachineTime;
+use sun_z80_chronos_bridge::Z80BridgeResetReceipt;
 pub use sun_sms_machine::VdpRasterDispatchError;
 pub use sun_sms_machine::{
     DeviceModelIdentity, SMS1_NTSC_JAPAN, SmsMachine, SmsMachineContext,
@@ -81,10 +82,26 @@ impl std::error::Error for SmsRuntimeLineError {}
 #[derive(Debug)]
 pub struct SmsRuntime {
     machine: SmsMachine,
+    context_authority: Option<SmsMachineContextAuthority>,
     sprite_limit_mode: SpriteLimitMode,
     frame_assembler: Option<SmsRuntimeFrameAssembler>,
     pending_completed_frame: Option<SmsRuntimeFrame>,
 }
+
+/// Failure while asserting the CPU RESET input through the composed SMS runtime.
+#[derive(Debug)]
+pub enum SmsRuntimeResetError {
+    ContextAuthorityUnavailable,
+    Machine(SmsMachineError),
+}
+
+impl core::fmt::Display for SmsRuntimeResetError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+
+impl std::error::Error for SmsRuntimeResetError {}
 
 /// Pending Z80 bus/instruction operation reported in structured diagnostics.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -112,12 +129,32 @@ impl SmsRuntime {
     /// The cursor supplies the first frame/line. No reset position, line period,
     /// VDP/Z80 ratio or phase is inferred here.
     pub fn new(
+        machine: SmsMachine,
+        raster_cursor: SmsVdpRasterCursor,
+    ) -> Result<Self, VdpRasterDispatchError> {
+        Self::new_internal(machine, raster_cursor, None)
+    }
+
+    /// Compose a runtime while retaining the context authority needed for
+    /// generation-fenced CPU RESET. Use the same authority that created the
+    /// machine's move-only context.
+    pub fn new_with_context_authority(
+        machine: SmsMachine,
+        raster_cursor: SmsVdpRasterCursor,
+        authority: SmsMachineContextAuthority,
+    ) -> Result<Self, VdpRasterDispatchError> {
+        Self::new_internal(machine, raster_cursor, Some(authority))
+    }
+
+    fn new_internal(
         mut machine: SmsMachine,
         raster_cursor: SmsVdpRasterCursor,
+        context_authority: Option<SmsMachineContextAuthority>,
     ) -> Result<Self, VdpRasterDispatchError> {
         machine.configure_vdp_raster(raster_cursor)?;
         Ok(Self {
             machine,
+            context_authority,
             sprite_limit_mode: SpriteLimitMode::HardwareLimit,
             frame_assembler: None,
             pending_completed_frame: None,
@@ -135,6 +172,21 @@ impl SmsRuntime {
     /// Current sprite-line compatibility policy.
     pub const fn sprite_limit_mode(&self) -> SpriteLimitMode {
         self.sprite_limit_mode
+    }
+
+    /// Assert the CPU RESET input without reconstructing the full runtime session.
+    ///
+    /// The runtime must have been composed with its originating context authority.
+    /// CHRONOS time and peripheral state are preserved; the reset-hold T-states
+    /// advance only when the caller continues stepping the runtime.
+    pub fn reset_cpu(&mut self) -> Result<Z80BridgeResetReceipt, SmsRuntimeResetError> {
+        let authority = self
+            .context_authority
+            .as_mut()
+            .ok_or(SmsRuntimeResetError::ContextAuthorityUnavailable)?;
+        self.machine
+            .reset_cpu(authority)
+            .map_err(SmsRuntimeResetError::Machine)
     }
 
     /// Current CHRONOS common time owned by the composed SMS machine.
