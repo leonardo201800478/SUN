@@ -37,7 +37,7 @@ IMPLEMENTED, VALIDATED e MERGED são estados distintos; nenhum deles, isoladamen
 
 ## Estado do SMS
 
-A composição de sessão/worker, raster por CHRONOS, captura de frames/PSG, DSP/PCM e presenter Slint/WGPU já está integrada. O caminho geral de escrita PSG do perfil SMS1 está em implementação na branch `feat/sms1-psg-software-io-compat-20261227`. Input de teclado ainda não chega à máquina; VDP INT é propagado ao Z80, mas leituras $BF e H/V counters continuam bloqueadas. O host atualmente integrado é WASAPI; CPAL 0.18.2 ainda precisa ser reconciliado. G5 permanece PARTIAL/OPEN: snapshot process-local, não persistência nem replay global.
+A composição de sessão/worker, raster por CHRONOS, captura de frames/PSG, DSP/PCM e presenter Slint/WGPU já está integrada. O caminho geral de escrita PSG do perfil SMS1 está em implementação na PR #2159 (branch `feat/sms1-psg-software-io-compat-20261227`). Input de teclado ainda não chega à máquina; VDP INT é propagado ao Z80, mas leituras $BF e H/V counters continuam bloqueadas. O host atualmente integrado é WASAPI; CPAL 0.18.2 ainda precisa ser reconciliado. G5 permanece PARTIAL/OPEN: snapshot process-local, não persistência nem replay global.
 
 ## Governança
 
