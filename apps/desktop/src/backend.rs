@@ -410,6 +410,13 @@ fn run_sms_worker(
     frames: SyncSender<DesktopFramePacket>,
     statuses: Sender<WorkerStatus>,
 ) {
+    let boot_label = match boot_mode {
+        SmsDesktopBootMode::SelectedFirmware { .. } => "firmware catalogado selecionado",
+        SmsDesktopBootMode::ExplicitCompatibilityBypass => "bypass direto de compatibilidade explícito",
+    };
+    let _ = statuses.send(WorkerStatus::Info(format!(
+        "SMS1 NTSC · software-modeled · {boot_label} · /WAIT software-modeled (timing físico UNKNOWN) · identidade física UNKNOWN · PSG/WASAPI conectado"
+    )));
     let mut session = match create_session(media, sprite_limit_mode, &boot_mode) {
         Ok(session) => session,
         Err(error) => {
@@ -450,11 +457,6 @@ fn run_sms_worker_loop<S, R>(
         SpriteLimitMode,
     ) -> Result<(), String>,
 {
-    let _ = statuses.send(WorkerStatus::Info(
-        "SMS1 NTSC · software-modeled · bypass direto de compatibilidade explícito · /WAIT software-modeled (timing físico UNKNOWN) · identidade física UNKNOWN · PSG/WASAPI conectado"
-            .to_owned(),
-    ));
-
     let mut sprite_limit_mode = sprite_limit_mode;
     let mut controller_input = session.runtime().machine().controller_input();
     let mut paused = false;
@@ -785,6 +787,7 @@ mod tests {
     #[test]
     fn selected_firmware_is_revalidated_before_runtime_or_audio_host_creation() {
         use super::{SmsDesktopBootMode, create_session};
+        use std::path::PathBuf;
         use sun_sms_firmware::SmsFirmwareId;
         use sun_sms_runtime::{SmsRuntimeMedia, SpriteLimitMode};
 
