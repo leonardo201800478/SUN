@@ -1,8 +1,8 @@
 name: Temporary Z80 lockfile diagnosis
 
 on:
-  pull_request:
-    branches: [main]
+  push:
+    branches: [test/z80-e8-zexdoc-harness-20261227]
 
 jobs:
   lockfile-diagnosis:
