@@ -455,17 +455,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             }
                         };
                         match boot_mode {
-                            Ok(boot_mode) => match SmsDesktopWorker::start_with_boot_mode(
-                                media,
-                                sprite_mode,
-                                initial_controller_input,
-                                boot_mode,
-                            ) {
-                                Ok(worker) => {
-                                    *command_worker.borrow_mut() = Some(worker);
-                                    window.set_session_ready(false);
-                                    window.set_can_start(false);
-                                    window.set_backend_status("Inicializando runtime SMS1, firmware selecionado e saída WASAPI…".into());
+                            Ok(boot_mode) => {
+                                let boot_label = match &boot_mode {
+                                    SmsDesktopBootMode::SelectedFirmware { .. } => "firmware catalogado",
+                                    SmsDesktopBootMode::ExplicitCompatibilityBypass => "bypass explícito",
+                                };
+                                match SmsDesktopWorker::start_with_boot_mode(
+                                    media,
+                                    sprite_mode,
+                                    initial_controller_input,
+                                    boot_mode,
+                                ) {
+                                    Ok(worker) => {
+                                        *command_worker.borrow_mut() = Some(worker);
+                                        window.set_session_ready(false);
+                                        window.set_can_start(false);
+                                        window.set_backend_status(format!("Inicializando runtime SMS1, {boot_label} e saída WASAPI…").into());
                                     window.set_status_text("Composição SMS1 solicitada; o worker revalidará firmware e ROM antes de publicar a sessão. Identidade física permanece UNKNOWN.".into());
                                 }
                                 Err(error) => {
@@ -473,6 +478,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     window.set_can_start(true);
                                     window.set_status_text(format!("Falha ao iniciar sessão SMS1: {error}").into());
                                 }
+                            }
                             },
                             Err(error) => {
                                 window.set_session_ready(false);
