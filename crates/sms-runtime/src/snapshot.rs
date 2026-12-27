@@ -262,20 +262,21 @@ fn expected_assembler_position(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sun_chronos_coordinator::TemporalIdentity;
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
     use sun_device_contracts::{DeviceIdentity, DeviceRevision, ProfileIdentity};
     use sun_sms_machine::{
         SmsMachine, SmsMachineContext, SmsMachineContextAuthority, SmsVdpLineBoundary,
         SmsVdpRasterCursor, SMS1_NTSC_JAPAN,
     };
-    use sun_sms_memory::{Cartridge, MemoryControl, SYSTEM_RAM_BYTES};
+    use sun_sms_memory::{Cartridge, MemoryControl, SmsMemory, SYSTEM_RAM_BYTES};
     use sun_sms_psg::{
         NoiseClockModel, NoiseDividerWritePolicy, SmsPsg, SmsPsgSnapshotV1,
         Tone2NoiseClockPolicy, ToneCounterWritePolicy,
     };
     use sun_sms_vdp::{
-        Sms1RgbColor, SmsVdp, SmsVdpInitialState, VdpPartNumber, CRAM_BYTES, REGISTER_COUNT,
-        VRAM_BYTES,
+        DisplayHeight, Sms1RgbColor, SmsVdp, SmsVdpInitialState, VdpPartNumber, VdpRegion,
+        CRAM_BYTES, REGISTER_COUNT, VDP_SCANLINE_WIDTH, VRAM_BYTES,
     };
     use sun_z80_core::{Z80ArchitecturalState, Z80Registers};
 
@@ -331,26 +332,41 @@ mod tests {
     }
 
     fn context(owner: u64, generation: u64) -> SmsMachineContext {
-        SmsMachineContext::new(
-            ProfileIdentity::new("sms1-japan", 1, 1).unwrap(),
-            DeviceModelIdentity::new("sms1-device-model", 1, 1).unwrap(),
-            DeviceIdentity::new("sms1", DeviceRevision::Unknown).unwrap(),
-            owner,
-            generation,
-        )
-        .unwrap()
+        let mut authority = SmsMachineContextAuthority::new(owner).unwrap();
+        let mut context = None;
+        for _ in 0..generation {
+            context = Some(
+                authority
+                    .next_context(
+                        ProfileIdentity::new("sms1-japan", 1, 1).unwrap(),
+                        DeviceModelIdentity::new("sms1-device-model", 1, 1).unwrap(),
+                        DeviceIdentity::new("sms1", DeviceRevision::Unknown).unwrap(),
+                    )
+                    .unwrap(),
+            );
+        }
+        context.unwrap()
     }
 
     fn software_context(owner: u64, generation: u64) -> SmsMachineContext {
-        SmsMachineContext::new(
-            SMS1_NTSC_JAPAN.profile_identity().unwrap(),
-            DeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
-            DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
-                .unwrap(),
-            owner,
-            generation,
-        )
-        .unwrap()
+        let mut authority = SmsMachineContextAuthority::new(owner).unwrap();
+        let mut context = None;
+        for _ in 0..generation {
+            context = Some(
+                authority
+                    .next_context(
+                        SMS1_NTSC_JAPAN.profile_identity().unwrap(),
+                        DeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+                        DeviceIdentity::new(
+                            "sms-physical-identity-unresolved",
+                            DeviceRevision::Unknown,
+                        )
+                        .unwrap(),
+                    )
+                    .unwrap(),
+            );
+        }
+        context.unwrap()
     }
 
     fn identity(owner: u64, generation: u64) -> TemporalIdentity {
