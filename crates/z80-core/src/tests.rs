@@ -3,7 +3,7 @@ use super::{
     M1Snapshot, MemoryReadPhase, MemoryReadPurpose, MemoryReadSnapshot, MemoryWritePhase,
     MemoryWritePurpose, MemoryWriteSnapshot, RelativeJumpSnapshot, RstPreWriteSnapshot, Z80,
     Z80_SNAPSHOT_VERSION, Z80AbsoluteRegisterPair, Z80Action, Z80AlternateRegisters,
-    Z80ArchitecturalState, Z80Error, Z80ExecutionSnapshot, Z80InterruptLines, Z80InterruptMode,
+    Z80ArchitecturalState, Z80Error, Z80ExecutionSnapshot, Z80InterruptLines, Z80InterruptMode, Z80ResetPolicy,
     Z80Register8, Z80RegisterPair, Z80Registers, Z80TStateInput, register_transfer_fields,
 };
 use std::cell::Cell;
