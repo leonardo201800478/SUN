@@ -1,7 +1,7 @@
 # SMS Runtime Snapshot v1
 
-**Status:** IMPLEMENTED — candidate on `feat/sms-machine-composite-snapshot-v1-20261227`; VALIDATED: PENDING; MERGED: PENDING.  
-**Depends on:** `SmsMachineSnapshotV1` and `SmsMemorySnapshot` v1.  
+**Status:** IMPLEMENTED — candidate on `feat/sms-machine-composite-snapshot-v1-20261227`; VALIDATED: PENDING; MERGED: PENDING.
+**Depends on:** `SmsMachineSnapshotV1` and `SmsMemorySnapshot` v1.
 **Scope:** process-local in-memory runtime composition, not persistent save-state storage.
 
 ## Captured state
