@@ -1539,12 +1539,19 @@ impl SmsMachine {
                                         )?,
                                     },
                                 ),
-                                SmsIoReadTarget::VdpVCounter => (
-                                    "sms1.vdp.v-counter-read",
-                                    0x0040,
-                                    0x00C1,
-                                    IoReadEffectDisposition::NoStateMutation,
-                                ),
+                                SmsIoReadTarget::VdpVCounter => {
+                                    if self.current_v_counter_value().is_err() {
+                                        return Ok(MachineStepOutcome::BlockUnresolved {
+                                            reason: MachineStepBlockReason::IoReadAuthorizationMissing,
+                                        });
+                                    }
+                                    (
+                                        "sms1.vdp.v-counter-read",
+                                        0x0040,
+                                        0x00C1,
+                                        IoReadEffectDisposition::NoStateMutation,
+                                    )
+                                }
                                 SmsIoReadTarget::VdpHCounter | SmsIoReadTarget::VdpStatus => {
                                     return Ok(MachineStepOutcome::BlockUnresolved {
                                         reason: MachineStepBlockReason::IoReadAuthorizationMissing,
