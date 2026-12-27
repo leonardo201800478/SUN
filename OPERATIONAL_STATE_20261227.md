@@ -91,7 +91,7 @@ Nenhuma das PRs acima demonstra gameplay real. Não há evidência de ROM comerc
 - Próxima unidade S5: substituir descarte por backpressure/pending-frame; tornar erro do presenter observável e interromper a sessão de forma controlada; adicionar teste de fila cheia/ordem de frames e teste de falha de upload. Host pacing 60 Hz continua separado do avanço CHRONOS e não é throughput headless.
 
 
-### Auditoria de decode VDP ports — finding confirmado 27/12/2026
+### Auditoria de decode VDP ports — PR #2187 em Draft 27/12/2026
 
 - `decode_sms_io_read()` e `decode_sms_io_write()` reconhecem atualmente apenas `$BE/$BF` canônicos para VDP Data/Control. A documentação VDP consultada define A7/A6/A0 como linhas de decode: `$80-$BE` pares = Data; `$81-$BF` ímpares = Control (write)/Status (read). Portanto `$BD` e os demais mirrors VDP não estão atualmente conectados ao target correto.
 - A mesma documentação define `$40-$7E` pares como VCounter read/PSG write e `$41-$7F` ímpares como HCounter read/PSG write. A escrita PSG já usa a janela A7:A6=01; o read path desses ports ainda não está conectado.
