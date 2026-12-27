@@ -47,11 +47,7 @@ enum BiosMapperSnapshot {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum CartridgeMapperSnapshot {
     Linear,
-    Sega {
-        revision: SegaMapperRevision,
-        control: u8,
-        banks: [u8; 3],
-    },
+    Sega { control: u8, banks: [u8; 3] },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
