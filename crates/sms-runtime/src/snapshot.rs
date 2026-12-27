@@ -471,6 +471,26 @@ mod tests {
     }
 
     #[test]
+    fn runtime_snapshot_round_trips_controller_input_state() {
+        let mut source = runtime(1);
+        let input = SmsControllerInput {
+            player1_down: true,
+            player1_button_1: true,
+            player2_left: true,
+            player2_button_2: true,
+            ..SmsControllerInput::default()
+        };
+        source.set_controller_input(input);
+
+        let snapshot = source.snapshot().unwrap();
+        let mut restored = runtime(1);
+        restored.set_controller_input(SmsControllerInput::default());
+        restored.restore_snapshot(&snapshot).unwrap();
+
+        assert_eq!(restored.machine.controller_input(), input);
+    }
+
+    #[test]
     fn runtime_snapshot_preserves_pending_completed_frame_and_recycled_buffer_state() {
         let mut source = runtime(192);
         let temporal_identity = identity(7, 3);
