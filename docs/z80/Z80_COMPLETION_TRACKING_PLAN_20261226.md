@@ -41,6 +41,13 @@ Não fechar esta PR apenas porque o plano foi aprovado, porque todos os códigos
 - PR #2134 (YM2413/Manus) permanece pausada/intocada; PR #2050 permanece HOLD; PR #2054 permanece fora do escopo deste plano.
 - Não versionar ROMs, BIOS, dumps protegidos ou artefatos não redistribuíveis. Não executar ROM/BIOS antes da etapa manual autorizada após runtime SMS executável.
 
+## 2.1. PR #2150 — extração BASE decode (em validação)
+
+- **IMPLEMENTED:** helpers puros BASE extraídos para `crates/z80-core/src/base_decode.rs`; sequenciamento, microestados, transações, T-states, WAIT e snapshots continuam em `lib.rs`.
+- **OBSERVATION:** no CI do HEAD `2b9ea480741c5150da23d1792e0476116c9a84af`, Rustfmt, Clippy, release build, R3, A08-5, classificação de impacto e higiene documental passaram. Os testes do workspace e SMS falharam no mesmo teste novo `conditional_control_flow_classifiers_cover_all_conditions` (221/222 no `sun-z80-core`).
+- **Causa identificada:** o teste construía opcodes JR com OR (`0x20 | condition << 3`), que para condições 4–7 reutilizava indevidamente opcodes válidos por sobreposição do bit 5. O classificador não é a origem da falha; o teste deve usar soma para gerar as codificações fora do conjunto JR cc.
+- **CORREÇÃO EM ANDAMENTO:** trocar a construção do opcode de teste para `0x20 + (condition << 3)`, mantendo os quatro casos JR válidos e exercitando entradas inválidas distintas. A PR permanece sem merge até novo CI integral PASS.
+
 ## 3. Baseline confirmado e progresso já integrado
 
 | Item | Estado em 2026-12-26 | Evidência / observação |
