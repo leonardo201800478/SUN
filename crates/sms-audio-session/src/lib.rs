@@ -599,6 +599,14 @@ where
         })
     }
 
+    /// Request the Master System's physical PAUSE-button behavior (Z80 NMI).
+    ///
+    /// This only latches the input at the current machine boundary. CHRONOS and
+    /// audio/video advancement continue under the normal session run loop.
+    pub fn request_console_pause(&mut self) {
+        self.runtime.request_console_pause();
+    }
+
     /// Borrow the unique runtime for read-only telemetry and frame-state inspection.
     ///
     /// This accessor does not transfer ownership, advance CHRONOS, or permit a
@@ -869,6 +877,25 @@ mod tests {
                 },
             )
             .unwrap()
+    }
+
+    #[test]
+    fn console_pause_latches_one_nmi_edge_without_advancing_chronos() {
+        let mut session = make_frame_session(719, MachineTime::ZERO, 0);
+        let before = session.current_time();
+
+        session.request_console_pause();
+
+        let lines = session
+            .runtime()
+            .machine()
+            .bridge()
+            .cpu()
+            .architectural_state()
+            .interrupt_lines;
+        assert!(lines.nmi_edge_pending);
+        assert!(!lines.nmi_level);
+        assert_eq!(session.current_time(), before);
     }
 
     #[test]

@@ -2118,6 +2118,15 @@ impl SmsMachine {
         Ok(())
     }
 
+    /// Latch one console PAUSE press as an NMI edge at the current CHRONOS boundary.
+    ///
+    /// This publishes the active and inactive NMI levels without advancing virtual
+    /// time. The Z80 core owns edge detection and acceptance at its next valid boundary.
+    pub fn request_console_pause(&mut self) {
+        self.bridge.set_interrupt_lines(false, true);
+        self.bridge.set_interrupt_lines(false, false);
+    }
+
     pub const fn context(&self) -> &SmsMachineContext {
         &self.context
     }

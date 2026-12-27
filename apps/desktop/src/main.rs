@@ -442,6 +442,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     }
                 }
             }
+            CommandId::ConsolePause => {
+                if let Some(worker) = command_worker.borrow().as_ref() {
+                    worker.console_pause();
+                    window.set_status_text("PAUSE do console enviado ao Z80 como NMI; não é a pausa do emulador.".into());
+                } else {
+                    window.set_status_text("PAUSE do console indisponível: inicie uma sessão SMS primeiro.".into());
+                }
+            }
             CommandId::Pause => {
                 if let Some(worker) = command_worker.borrow().as_ref() {
                     worker.pause();

@@ -194,6 +194,7 @@ pub struct DesktopFramePacket {
 }
 
 enum WorkerCommand {
+    ConsolePause,
     Pause,
     Resume,
     Reset,
@@ -244,6 +245,11 @@ impl SmsDesktopWorker {
             join: Some(join),
             stop_requested,
         })
+    }
+
+    /// Request the console's physical PAUSE-button behavior (Z80 NMI).
+    pub fn console_pause(&self) {
+        let _ = self.commands.send(WorkerCommand::ConsolePause);
     }
 
     pub fn pause(&self) {
@@ -408,6 +414,12 @@ fn run_sms_worker_loop<S, R>(
     loop {
         if paused {
             match commands.recv() {
+                Ok(WorkerCommand::ConsolePause) => {
+                    session.request_console_pause();
+                    let _ = statuses.send(WorkerStatus::Info(
+                        "PAUSE do console recebido; borda NMI latched no Z80. O worker permanece no estado de transporte atual.".to_owned(),
+                    ));
+                }
                 Ok(WorkerCommand::Pause) => {}
                 Ok(WorkerCommand::Resume) => {
                     if session.staged_frame_psg_samples() > 0 {
@@ -477,6 +489,14 @@ fn run_sms_worker_loop<S, R>(
         }
 
         match commands.try_recv() {
+            Ok(WorkerCommand::ConsolePause) => {
+                session.request_console_pause();
+                let _ = statuses.send(WorkerStatus::Info(
+                    "PAUSE do console: borda NMI publicada no Z80; CHRONOS segue avançando."
+                        .to_owned(),
+                ));
+                continue;
+            }
             Ok(WorkerCommand::Pause) => {
                 paused = true;
                 let _ = statuses.send(WorkerStatus::Info(

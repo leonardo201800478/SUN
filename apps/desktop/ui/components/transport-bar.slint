@@ -18,7 +18,8 @@ export component TransportBar inherits Rectangle {
         alignment: center;
         Text { text: "SESSÃO"; color: #8195a9; font-size: 10px; font-weight: 800; vertical-alignment: center; }
         Button { text: "▶  Iniciar / Retomar"; enabled: root.can-start; clicked => { root.command-requested("session.start"); } }
-        Button { text: "Ⅱ  Pausar"; enabled: root.session-ready; clicked => { root.command-requested("session.pause"); } }
+        Button { text: "Ⅱ  Pausar emulador"; enabled: root.session-ready; clicked => { root.command-requested("session.pause"); } }
+        Button { text: "PAUSE (console)"; enabled: root.session-ready; clicked => { root.command-requested("session.console-pause"); } }
         Button { text: "■  Parar"; enabled: root.session-ready; clicked => { root.command-requested("session.stop"); } }
         Button { text: "↻  Reset"; enabled: root.session-ready; clicked => { root.command-requested("session.reset"); } }
         Button { text: "▸|  Quadro"; enabled: root.session-ready; clicked => { root.command-requested("session.step-frame"); } }

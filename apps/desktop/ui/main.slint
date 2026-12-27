@@ -77,6 +77,12 @@ export component MainWindow inherits Window {
             activated => { root.command-requested("media.open"); }
         }
         KeyBinding {
+            // Avoid consuming ordinary spaces in editable text fields.
+            keys: @keys(Control + Space);
+            enabled: root.session-ready;
+            activated => { root.command-requested("session.console-pause"); }
+        }
+        KeyBinding {
             keys: @keys(F11);
             activated => { root.command-requested("view.fullscreen"); }
         }
