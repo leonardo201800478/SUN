@@ -484,10 +484,10 @@ mod tests {
     use super::{
         SmsPsgCaptureSample, SmsRuntime, SmsRuntimeFrameAssembler, SmsRuntimeFrameAssemblyError,
         SmsRuntimeFrameStepError, SmsRuntimeFrameStepOutcome, SmsRuntimeLineError,
-        SmsRuntimeLineOutcome, SmsRuntimeResetError, SmsRuntimeSoftwareFrameOutcome,
+        SmsRuntimeLineOutcome, SmsRuntimeResetError,
     };
     use sun_chronos_coordinator::TemporalIdentity;
-    use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
+    use sun_chronos_time::{ClockDomain, MachineTime};
     use sun_device_contracts::{DeviceIdentity, DeviceRevision, ProfileIdentity};
     use sun_sms_machine::{
         DeviceModelIdentity, SMS1_NTSC_JAPAN, SmsMachine, SmsMachineContextAuthority,
@@ -528,16 +528,6 @@ mod tests {
     fn sms1_runtime_machine_and_authority_with_vdp(
         vdp_initial_state: SmsVdpInitialState,
     ) -> (SmsMachine, SmsMachineContextAuthority) {
-        sms1_runtime_machine_and_authority_with_vdp_and_clock(
-            vdp_initial_state,
-            ClockRatio::new(1, 1).unwrap(),
-        )
-    }
-
-    fn sms1_runtime_machine_and_authority_with_vdp_and_clock(
-        vdp_initial_state: SmsVdpInitialState,
-        clock_ratio: ClockRatio,
-    ) -> (SmsMachine, SmsMachineContextAuthority) {
         let mut authority = SmsMachineContextAuthority::new(9).unwrap();
         let profile = SMS1_NTSC_JAPAN.profile_identity().unwrap();
         let context = authority
@@ -553,7 +543,7 @@ mod tests {
                     .unwrap(),
             )
             .unwrap();
-        let clock = ClockDomain::new(clock_ratio, MachineTime::ZERO);
+        let clock = ClockDomain::new(ClockRatio::new(1, 1).unwrap(), MachineTime::ZERO);
         let memory = SmsMemory::new(
             Cartridge::new_linear(vec![0; 0x4000]).unwrap(),
             MemoryControl::from_port_value(0xAB),
@@ -664,28 +654,33 @@ mod tests {
         vdp_state.vram[0x3F09] = 0xD0;
         vdp_state.vram[0] = 0xFF;
 
-        let (machine, _) = sms1_runtime_machine_and_authority_with_vdp_and_clock(
-            vdp_state,
-            ClockRatio::new(1, 3).unwrap(),
-        );
+        let (machine, _) = sms1_runtime_machine_and_authority_with_vdp(vdp_state);
+        let identity = TemporalIdentity {
+            owner: 9,
+            id: 7,
+            generation: 1,
+        };
         let cursor = SmsVdpRasterCursor::new(
-            TemporalIdentity { owner: 9, id: 7, generation: 1 },
-            SMS1_NTSC_JAPAN.video_region(),
-            SMS1_NTSC_JAPAN.display_height(),
+            identity,
+            VdpRegion::Ntsc,
+            DisplayHeight::Lines192,
             0,
             0,
         )
         .unwrap();
         let mut runtime = SmsRuntime::new(machine, cursor).unwrap();
-        runtime.enable_software_modeled_raster().unwrap();
+        let boundary = SmsVdpLineBoundary::new(identity, MachineTime::ZERO, 0, 0).unwrap();
 
         let outcome = runtime
-            .run_software_modeled_frame(0, |_| None)
+            .run_to_line_boundary_and_render_rgb8(
+                boundary,
+                MachineTime::ZERO,
+                8,
+                0,
+                |_| None,
+            )
             .unwrap();
-        assert!(matches!(
-            outcome,
-            SmsRuntimeSoftwareFrameOutcome::FrameComplete { .. }
-        ));
+        assert!(matches!(outcome, super::SmsRuntimeLineOutcome::Dispatched { .. }));
         let status = runtime.machine().vdp().snapshot();
         assert!(status.sprite_collision);
         assert!(status.sprite_overflow);
