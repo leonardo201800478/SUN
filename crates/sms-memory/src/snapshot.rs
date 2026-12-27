@@ -264,7 +264,10 @@ impl SmsMemory {
             CartridgeMappingIdentity::Sega {
                 revision: SegaMapperRevision::Standard,
             },
-            CartridgeMapperSnapshot::Sega { control: 0, banks: _ },
+            CartridgeMapperSnapshot::Sega {
+                control: 0,
+                banks: _,
+            },
         ) = (cartridge.mapping, cartridge.mapper)
         else {
             return Err(SmsMemorySnapshotError::PendingMapperWriteIncompatible);
