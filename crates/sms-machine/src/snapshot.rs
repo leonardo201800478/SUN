@@ -269,7 +269,7 @@ impl SmsMachine {
                 &bridge_state.adapter(),
                 pending.transaction_id,
                 BusOperation::IoRead,
-                u16::from(pending.port_address),
+                pending.port_address,
                 None,
             )
         {
