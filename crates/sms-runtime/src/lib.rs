@@ -26,7 +26,7 @@ pub use session::{
 use sun_chronos_coordinator::AdvanceConstraints;
 use sun_chronos_time::MachineTime;
 pub use sun_sms_machine::VdpRasterDispatchError;
-pub mod snapshot;
+mod snapshot;
 pub use snapshot::{
     SMS_RUNTIME_SNAPSHOT_VERSION, SmsRuntimeSnapshotError, SmsRuntimeSnapshotV1,
 };
