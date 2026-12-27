@@ -33,7 +33,7 @@ Não usar JIT, frame skipping, timing hacks, avanço de clocks independente, def
 
 ### S1 — Bus, mapper, RAM e portas de I/O
 - [ ] Auditar caminho Z80 → request → WAIT sample → autorização → CHRONOS → conclusão → efeito → receipt.
-- [ ] Corrigir autorização WAIT de leituras dos controles `$DC/$DD`, preservando decodificação, espelhamentos e semântica active-low.
+- [x] Corrigir autorização WAIT de leituras dos controles `$DC/$DD`, preservando decodificação, espelhamentos e semântica active-low. PR #2172 aberta; CI pendente, portanto etapa ainda não concluída.
 - [ ] Auditar e completar o contrato de I/O `$3E` (memory/slot control) e `$3F` (I/O port control) com máscaras, mirrors e efeitos comprovados.
 - [ ] Auditar janelas de leitura/escrita assimétricas e espelhamentos de todas as portas.
 - [ ] Auditar mapper: seleção de slot, bancos, controle, mirror, reset e snapshots.
@@ -124,14 +124,15 @@ Não usar JIT, frame skipping, timing hacks, avanço de clocks independente, def
 | Data | Etapa | Estado | PR / SHA / CI | Evidência / observação |
 |---|---|---|---|---|
 | 2026-12-27 | S0 | IN PROGRESS | PR #2170; HEAD anterior `de09fa286c4be51ef1b33b36c9acd58695a42b23`; correção fmt HEAD `fe1f65a5512bf4e86dd19e276bab7dbf1c429737`; CI #52181129598 FAIL no HEAD anterior; CI #52181846957 QUEUED no HEAD corrigido | Corrigido `snapshot.rs:643` (chaves finais). Release e A08-5 PASS no HEAD anterior; Clippy/testes dependentes NOT RUN após falha fmt. Revalidar tudo no novo HEAD. |
-| 2026-12-27 | Sprint tracking | OPEN DRAFT | PR #2171; branch `docs/sms-functional-sprint-01-20261227`; commit `2e45fa5806b74742fbba8d197d48da2a9d7219e4` | Draft aberto; tracker atualizado neste branch após cada etapa. |
+| 2026-12-27 | Sprint tracking | OPEN DRAFT | PR #2171; tracker HEAD atualizado por commit subsequente | Draft aberto; checklist será atualizado em cada avanço. |
+| 2026-12-27 | S1 — controller WAIT sample | IMPLEMENTED CANDIDATE / CI PENDING | PR #2172; HEAD `932db1e2ebbd0c9319bb6ea4dcaeb78da2d1b569` | Corrige divergência entre decode/autorização de `$DC/$DD` e `software_modeled_wait_sample`; testes cobrem A/B e mirrors. Não altera registry nem libera operações não autorizadas.
 
 ## Inventário inicial de defeitos confirmados/relatados
 
 | Área | Defeito ou risco | Estado inicial |
 |---|---|---|
 | Mapper | `$FFFC <- 0x80` bloqueava primeiro probe observado | Correção em PR #2170; fmt corrigido em `fe1f65a`; CI novo em andamento |
-| I/O controllers | WAIT sample não admitia `$DC/$DD` embora decoder/authorization conhecesse os controles | PENDENTE |
+| I/O controllers | WAIT sample não admitia `$DC/$DD` embora decoder/authorization conhecesse os controles | Correção candidata PR #2172; CI pendente |
 | I/O control | `$3F` e espelhamentos incompletos | PENDENTE |
 | Memory control | `$3E` apenas parcialmente modelado | PENDENTE |
 | VDP status | `$BF` core destrutivo existe, mas produção bloqueia; bus mask unresolved | PENDENTE / UNKNOWN elétrico |
