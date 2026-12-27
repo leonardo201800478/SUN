@@ -46,10 +46,10 @@ impl SmsRuntimeFrameAssemblerSnapshot {
         if self.temporal_identity.owner == 0
             || self.temporal_identity.id == 0
             || self.temporal_identity.generation == 0
-            || self.next_scanline_index > 192
+            || self.next_scanline_index > VDP_MODE4_STATIC_FRAME_LINES as u16
             || self.mode4_lines.saturating_add(self.unconfigured_lines)
                 != self.next_scanline_index
-            || self.scanlines.len() > 192
+            || self.scanlines.len() > VDP_MODE4_STATIC_FRAME_LINES
             || (!self.scanline_buffer_available && !self.scanlines.is_empty())
             || (self.unconfigured_lines != 0 && !self.scanlines.is_empty())
             || (self.unconfigured_lines == 0
@@ -71,7 +71,7 @@ impl SmsRuntimeFrameAssemblerSnapshot {
     fn into_assembler(self) -> Result<SmsRuntimeFrameAssembler, SmsRuntimeSnapshotError> {
         self.validate()?;
         let mut scanlines = if self.scanline_buffer_available {
-            Vec::with_capacity(192)
+            Vec::with_capacity(VDP_MODE4_STATIC_FRAME_LINES)
         } else {
             Vec::new()
         };
@@ -247,10 +247,13 @@ fn expected_assembler_position(
     assembler: &SmsRuntimeFrameAssembler,
 ) -> Option<(u64, u16)> {
     let (frame_index, scanline_index) = cursor.next_position();
-    if assembler.unconfigured_lines != 0 && assembler.next_scanline_index == 192 {
-        return Some((frame_index, 192));
+    if assembler.unconfigured_lines != 0
+        && assembler.next_scanline_index == VDP_MODE4_STATIC_FRAME_LINES as u16
+    {
+        return (scanline_index == VDP_MODE4_STATIC_FRAME_LINES as u16)
+            .then_some((frame_index, VDP_MODE4_STATIC_FRAME_LINES as u16));
     }
-    if scanline_index < 192 {
+    if scanline_index < VDP_MODE4_STATIC_FRAME_LINES as u16 {
         return Some((frame_index, scanline_index));
     }
     frame_index.checked_add(1).map(|next_frame| (next_frame, 0))
@@ -260,7 +263,7 @@ fn expected_assembler_position(
 mod tests {
     use super::*;
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
-    use sun_device_contracts::{DeviceRevision, ProfileIdentity};
+    use sun_device_contracts::{DeviceIdentity, DeviceRevision, ProfileIdentity};
     use sun_sms_machine::{
         SmsMachine, SmsMachineContext, SmsMachineContextAuthority, SmsVdpLineBoundary,
         SmsVdpRasterCursor,
@@ -424,7 +427,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(actual, expected);
-        assert_eq!(actual.scanlines.len(), 192);
+        assert_eq!(actual.scanlines.len(), VDP_MODE4_STATIC_FRAME_LINES);
     }
 
     #[test]
