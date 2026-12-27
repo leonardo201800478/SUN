@@ -29,7 +29,7 @@ PR #2156 MERGED: harness CPU-only ZEXDOC/ZEXALL v0.21, testes ignored em Release
 
 ## Prefixos combinados
 
-Matriz com 92 sequências. PR #2157 adiciona 12 regressões diretas: 4 combinações de prefixos repetidos com LD IX/IY,nn; DD/FD→ED; DD/FD EB; DD/FD HALT; NOP após prefixos repetidos. Os testes medem T-states, M1/R, PC e estado arquitetural, com snapshot/restore a cada ação. Estado de validação: PENDING até CI no HEAD exato.
+Matriz com 92 sequências. PR #2157 adiciona 12 regressões diretas: 4 combinações de prefixos repetidos com LD IX/IY,nn; DD/FD→ED; DD/FD EB; DD/FD HALT; NOP após prefixos repetidos. Os testes medem T-states, M1/R, PC e estado arquitetural, com snapshot/restore a cada ação. Estado de validação: VALIDATED no CI #52132931593; merge da PR #2157 pendente.
 
 ## Marcos integrados
 
