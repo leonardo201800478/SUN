@@ -1,7 +1,7 @@
 # SMS-IO-001 — I/O decode evidence ledger
 
 **Date:** 2026-12-03
-**Status:** RESEARCH IN PROGRESS — no production SMS I/O decoder or VDP write integration authorized
+**Status:** HISTORICAL RESEARCH BASELINE — see §8 for the current SMS1 NTSC Japan `$3E/$3F` implementation candidate; `$BF` and H/V counter reads remain blocked
 **Related issue:** [#1506](https://github.com/leonardo201800478/SUN/issues/1506)
 **Baseline main:** `f838fa322042b6b6f85f25ce68f5cc94cdd29cbf`
 
