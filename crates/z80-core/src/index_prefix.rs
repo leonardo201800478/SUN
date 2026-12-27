@@ -63,10 +63,9 @@ pub(crate) const fn classify_index_opcode(opcode: u8) -> IndexOpcodeClass {
     IndexOpcodeClass::Ignored
 }
 
-
+use super::Z80Register8;
 use super::alu8::Alu8Operation;
 use super::base_decode::{alu8_indirect_hl_operation, alu8_register_operation};
-use super::Z80Register8;
 
 pub(super) fn indexed_memory_load_register(opcode: u8) -> Option<Z80Register8> {
     match opcode {
@@ -165,7 +164,6 @@ mod tests {
     fn routes_cb_to_the_separate_indexed_cb_family() {
         assert_eq!(classify_index_opcode(0xCB), IndexOpcodeClass::IndexedCb);
     }
-
 
     #[test]
     fn indexed_memory_classifiers_cover_load_store_alu_and_inc_dec_families() {
