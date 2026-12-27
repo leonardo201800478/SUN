@@ -65,7 +65,7 @@ The workflow runs three Release repetitions on Windows x64 and uploads raw CSV a
 | SMS without FM, total frame | BLOCKED / NOT RUN | Cannot claim compliance with 8.00 ms |
 | SMS with FM + PSG, total frame | BLOCKED / NOT RUN | YM2413 V2 integration and joint machine path do not yet exist |
 
-The current architecture state explicitly limits the Z80, VDP and PSG to partial/device-local slices and records the first vertical SMS machine as blocked. See WORK_STATE.md, Z80_M1_NOP_SLICE.md, VDP_SMS1_001.md and SMS_MEM_001.md.
+The current architecture state explicitly limits the Z80, VDP and PSG to partial/device-local slices and records the first vertical SMS machine as blocked. See WORK_STATE.md, docs/z80/Z80_OPCODE_MATRIX_20261225.md, VDP_SMS1_001.md and SMS_MEM_001.md.
 
 ## 5. Integrated benchmark acceptance protocol
 
