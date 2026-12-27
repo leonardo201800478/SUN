@@ -453,6 +453,33 @@ mod tests {
     }
 
     #[test]
+    fn invalid_frame_assembler_snapshot_rejects_restore_without_machine_mutation() {
+        let mut source = runtime(1);
+        let temporal_identity = identity(7, 3);
+        let first_boundary =
+            SmsVdpLineBoundary::new(temporal_identity, MachineTime::ZERO, 0, 0).unwrap();
+        let mut assembler = SmsRuntimeFrameAssembler::new(first_boundary).unwrap();
+        assembler
+            .accept_dispatched_line(first_boundary, line())
+            .unwrap();
+        source.frame_assembler = Some(assembler);
+        let mut snapshot = source.snapshot().unwrap();
+        snapshot
+            .frame_assembler
+            .as_mut()
+            .unwrap()
+            .next_scanline_index = 2;
+
+        let mut target = runtime(1);
+        let before = target.machine.snapshot().unwrap();
+        assert_eq!(
+            target.restore_snapshot(&snapshot),
+            Err(SmsRuntimeSnapshotError::FrameAssemblerStateInvalid)
+        );
+        assert_eq!(target.machine.snapshot().unwrap(), before);
+    }
+
+    #[test]
     fn runtime_snapshot_rejects_context_authority_generation_rewind() {
         let mut authority = SmsMachineContextAuthority::new(7).unwrap();
         let profile = ProfileIdentity::new("sms1-japan", 1, 1).unwrap();
