@@ -89,7 +89,7 @@ impl SmsRuntimeFrameAssemblerSnapshot {
 }
 
 /// Versioned composition of machine state and runtime-owned frame assembly.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct SmsRuntimeSnapshotV1 {
     version: u16,
     machine: SmsMachineSnapshotV1,
