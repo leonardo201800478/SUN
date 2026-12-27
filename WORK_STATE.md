@@ -27,7 +27,7 @@ Matriz de prefixos: 92/92 VALIDATED; inventário exige 92 sequências e zero PEN
 
 ## Runtime SMS
 
-A composição desktop/runtime, worker, raster por CHRONOS, captura de frames/PSG, DSP/PCM, host WASAPI e presenter Slint/WGPU está integrada. A escrita geral do PSG está em implementação na PR #2159 (branch `feat/sms1-psg-software-io-compat-20261227`). A GUI recebe teclas, mas ainda não transmite o estado ao backend; reads $DC/$DD pendentes. VDP INT é propagado ao Z80 no despacho de scanline; status $BF e H/V counter reads continuam bloqueados. Seleção de firmware ainda não chega ao runtime. CPAL 0.18.2 ainda não substitui o host WASAPI existente.
+A composição desktop/runtime, worker, raster por CHRONOS, captura de frames/PSG, DSP/PCM, host WASAPI e presenter Slint/WGPU está integrada. A escrita geral do PSG está em implementação na PR #2159 (branch `feat/sms1-psg-software-io-compat-20261227`). Noise rate 3 (clock Tone 2) permanece `BlockUnresolved`; rates 0-2 e demais writes PSG não são bloqueados por essa limitação. A GUI recebe teclas, mas ainda não transmite o estado ao backend; reads $DC/$DD pendentes. VDP INT é propagado ao Z80 no despacho de scanline; status $BF e H/V counter reads continuam bloqueados. Seleção de firmware ainda não chega ao runtime. CPAL 0.18.2 ainda não substitui o host WASAPI existente.
 
 ## Snapshot
 
