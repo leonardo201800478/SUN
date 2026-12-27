@@ -1334,6 +1334,7 @@ fn run_zex_sms_v021(path_env: &str, expected_sha1: &str, name: &str) -> String {
     );
 
     let mut bus = FixtureBus::default();
+    bus.io_read_byte = 0; // No VDP/joystick device: force the ROM's TMS9918 text fallback.
     bus.load(0x0000, &rom[..ZEX_ROM_LOAD_SIZE]);
     let mut cpu = new_cpu(Z80Registers::default());
     let mut text = String::new();
