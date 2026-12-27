@@ -94,7 +94,7 @@ fn opcode_matrix_covers_all_seven_spaces_with_traceable_rows() {
         assert!(
             matches!(
                 columns[15],
-                "PASS" | "FAIL" | "EXPECTED_UNSUPPORTED" | "PENDING" | "not-in-base-fixture"
+                "PASS" | "FAIL" | "EXPECTED_UNSUPPORTED" | "VALIDATED" | "not-in-base-fixture"
             ),
             "invalid workload status at row {}",
             line_number + 1
@@ -477,7 +477,7 @@ fn opcode_matrix_records_documented_and_observed_edge_cases() {
                     "6"
                 }
             );
-            assert_eq!(row[15], "PENDING", "{space} {opcode}");
+            assert_eq!(row[15], "VALIDATED", "{space} {opcode}");
             assert!(
                 row[14].contains(
                     "dd_fd_indexed_cb_e5_executes_all_512_subopcodes_with_v2_flag_policy"
@@ -726,23 +726,23 @@ fn repeated_prefix_matrix_records_precedence_and_exceptions() {
         let (expected_test, expected_validation) = match columns[0] {
             "DD DD 21 nn nn" | "DD FD 21 nn nn" | "FD DD 21 nn nn" | "FD FD 21 nn nn" => (
                 "repeated_index_prefix_operand_regressions_select_the_last_prefix_and_keep_all_tstates",
-                "PENDING",
+                "VALIDATED",
             ),
             "DD ED 44" | "FD ED 4D" => (
                 "dd_fd_ed_fallback_regressions_reach_the_ed_decoder",
-                "PENDING",
+                "VALIDATED",
             ),
             "DD EB" | "FD EB" => (
                 "dd_fd_ignored_ex_de_hl_regressions_keep_base_semantics",
-                "PENDING",
+                "VALIDATED",
             ),
             "DD 76" | "FD 76" => (
                 "dd_fd_prefixed_halt_regressions_enter_halt_after_the_prefix",
-                "PENDING",
+                "VALIDATED",
             ),
             "DD DD 00" | "FD DD 00" => (
                 "repeated_index_prefix_nop_fallback_regressions_retain_prefix_overhead",
-                "PENDING",
+                "VALIDATED",
             ),
             _ => ("", "VALIDATED"),
         };
@@ -771,7 +771,7 @@ fn repeated_prefix_matrix_records_precedence_and_exceptions() {
             .skip(1)
             .filter(|line| line.split('\t').nth(11) == Some("PENDING"))
             .count(),
-        12,
+        0,
         "only the 12 direct combined-prefix regressions may remain pending"
     );
     for required in [
