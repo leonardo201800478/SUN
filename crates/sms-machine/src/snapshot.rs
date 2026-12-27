@@ -76,7 +76,7 @@ struct PendingMapperWriteSnapshot {
     transaction_id: u64,
     address: u16,
     value: u8,
-    effect_id: EffectId,
+    effect_id: u64,
     authorization_generation: u64,
 }
 
