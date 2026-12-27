@@ -534,6 +534,31 @@ mod tests {
     }
 
     #[test]
+    fn restore_reissues_pending_mapper_authorization_with_fenced_generation() {
+        let mut memory = cartridge_memory(standard_cartridge());
+        let old_authorization = memory
+            .authorize_software_compatibility_mapper_write(0xFFFD, 3)
+            .unwrap();
+        let old_generation = old_authorization.generation;
+        let snapshot = memory.snapshot();
+
+        let new_authorization = memory
+            .restore_snapshot_with_mapper_write(&snapshot, Some((0xFFFD, 3)))
+            .unwrap()
+            .unwrap();
+
+        assert!(new_authorization.generation > old_generation);
+        assert_eq!(
+            memory.commit_software_compatibility_mapper_write(old_authorization),
+            Err(SegaMapperWriteError::StaleAuthorization)
+        );
+        memory
+            .commit_software_compatibility_mapper_write(new_authorization)
+            .unwrap();
+        assert_eq!(memory.cartridge().sega_bank(0), Some(3));
+    }
+
+    #[test]
     fn exhausted_generation_rejects_restore_atomically() {
         let mut memory = cartridge_memory(standard_cartridge());
         memory.write(0xC030, 0xA4);
