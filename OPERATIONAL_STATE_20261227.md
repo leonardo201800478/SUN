@@ -4,7 +4,7 @@
 **Post-merge CI:** #52064238127 — SUCCESS on that exact SHA.
 **Active production candidate:** `feat/sms-machine-composite-snapshot-v1-20261227`.
 **Candidate tip:** `f615ab000bf46b975c944105fb22703f23a657c8`.
-**PR:** #2153 OPEN, DRAFT, mergeable.
+**PR:** #2153 OPEN, READY FOR REVIEW, mergeable.
 **PR CI:** workflow #52091174520 queued on the exact HEAD above; no check is PASS until it completes.
 
 ## Snapshot composite — candidate state
