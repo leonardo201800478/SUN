@@ -1,6 +1,6 @@
 # SUN V2 — Operational State — 27/12/2026
 
-**Base main da PR #2155:** `5aef182489e864d27f76adc52d8a214417870a7b`.\n**CI pós-merge da PR #2154:** #52100242407 — SUCCESS no SHA exato.
+**Base main da PR #2155:** `e1030e03e6dd2dfafdeced818a3749520014881c`.\n**CI pós-merge da PR #2154:** #52100242407 — SUCCESS no SHA exato.\n**PR #2155:** ED reserved-opcode regression MERGED; CI pós-merge #52101514461 SUCCESS.
 **PR #2153:** MERGED (squash).
 **Post-merge CI:** #52100242407 — SUCCESS on the exact merge SHA.
 **Open production PR:** none. Draft research/independent work remains separate (#2134 YM2413; #2054 PSG probe).
@@ -36,8 +36,8 @@ ED regression (PR #2155): IMPLEMENTED, CI validation pending. The probe asserts 
 
 ## Next production sequence
 
-1. Validate and merge the ED regression on PR #2155 at the exact HEAD.
-2. Resolve ZEXDOC-SMS binary/source/release provenance and provide an isolated harness; then execute the selected ZEXDOC subset, followed by ZEXALL. Until then E8 remains BLOCKED/NOT RUN.
+1. E8 CPU-only harness (PR #2156) IMPLEMENTED; ZEXDOC/ZEXALL ignored tests verify official SHA-1 and all 79 CRC groups.
+2. E8 execution remains NOT RUN until local v0.21 ROM files are supplied and SHA-1 verified; execute ZEXDOC first, then ZEXALL.
 3. Close 12 combined-prefix regressions in the 92-row prefix sequence matrix.
 4. Reconcile differential coverage for all seven opcode spaces, then continue the SMS runtime vertical slice only through operations authorized by `SMS1_NTSC_JAPAN`.
 
