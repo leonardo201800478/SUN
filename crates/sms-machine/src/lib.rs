@@ -2407,12 +2407,11 @@ mod tests {
         let mut authority = SmsMachineContextAuthority::new(7).unwrap();
         let profile = SMS1_NTSC_JAPAN.profile_identity().unwrap();
         let model = DeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap();
-        let hardware = DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
-            .unwrap();
+        let hardware =
+            DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
+                .unwrap();
         let _ = authority.next_context(profile, model, hardware).unwrap();
-        let _ = authority
-            .next_context(profile, model, hardware)
-            .unwrap();
+        let _ = authority.next_context(profile, model, hardware).unwrap();
         let context = authority.next_context(profile, model, hardware).unwrap();
         (authority, context)
     }
