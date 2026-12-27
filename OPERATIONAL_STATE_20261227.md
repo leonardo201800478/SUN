@@ -27,7 +27,7 @@ A matriz combinada contém **92/92 sequências VALIDATED**. `opcode_matrix_inven
 - O runtime usa explicitamente `SMS1_NTSC_JAPAN` e o caminho de boot `ExplicitCompatibilityFirmwareBypass`; a seleção de firmware da GUI ainda não é consumida pela composição da sessão.
 - A linha INT combinada do VDP é propagada ao latch INT do Z80 no despacho de fronteira de scanline. A leitura de status `$BF` e leituras de contadores H/V permanecem bloqueadas/não admitidas; não declarar a cadeia completa de acknowledge/clear validada.
 - A GUI recebe eventos de teclado e atualiza o indicador visual, mas o snapshot de teclado ainda não é enviado à máquina. Leituras de controles `$DC/$DD` não estão implementadas.
-- O caminho geral de escrita PSG do perfil de software ainda não estava admitido na main. A branch atual implementa o decode/authorization de `$40-$7F`, incluindo `$7E/$7F`, com commit CHRONOS; o N02 físico permanece separado.
+- A PR #2159 implementa o decode/authorization PSG de `$40-$7F`, incluindo `$7E/$7F`, com commit CHRONOS; o N02 físico permanece separado. Noise rate 3 (clock Tone 2) continua `BlockUnresolved` até admissão da relação de fase; rates 0-2 e demais writes PSG seguem operacionais.
 - O host de áudio atualmente integrado é WASAPI. CPAL 0.18.2 ainda precisa ser reconciliado com a arquitetura-alvo antes do aceite final.
 - Não há ainda demonstração documentada de gameplay com ROM comercial. A sessão aberta pela GUI e a janela renderizada, isoladamente, não são critério de aceite.
 
