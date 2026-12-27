@@ -8,7 +8,7 @@
 
 `SmsMachineSnapshotV1` composes the existing local snapshot contracts for:
 
-- Z80/CHRONOS bridge state, including CPU execution continuation and bus-adapter transaction state;
+- Z80/CHRONOS bridge-owned clock state, CPU execution continuation and bus-adapter transaction state; it does not capture a global coordinator queue, watermark ledger or caller-owned event source;
 - SMS memory snapshot v1, including RAM, MemoryControl, mapper state and immutable-media identity;
 - VDP snapshot v2 and PSG snapshot v1;
 - machine context identity (software profile, device-model identity, physical identity descriptor, Z80 owner and generation);
