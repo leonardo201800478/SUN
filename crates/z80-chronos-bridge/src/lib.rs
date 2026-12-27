@@ -276,11 +276,7 @@ impl Z80ChronosBridge {
             .ok_or(BridgeError::ResetGenerationExhausted)?;
         let mut staged_adapter = self.adapter;
         let cancelled_transaction_key = staged_adapter
-            .reset_generation_for_owner(
-                cpu_snapshot.owner,
-                old_generation,
-                new_generation,
-            )
+            .reset_generation_for_owner(cpu_snapshot.owner, old_generation, new_generation)
             .map_err(BridgeError::Adapter)?;
         let mut staged_cpu = self.cpu;
         staged_cpu
@@ -3167,7 +3163,6 @@ mod tests {
     }
 }
 
-
 #[cfg(test)]
 mod reset_tests {
     use super::*;
@@ -3177,11 +3172,7 @@ mod reset_tests {
             sun_chronos_time::ClockRatio::new(1, 1).unwrap(),
             MachineTime::ZERO,
         );
-        let cpu = Z80::new_with_identity(
-            sun_z80_core::Z80Registers::default(),
-            7,
-            4,
-        );
+        let cpu = Z80::new_with_identity(sun_z80_core::Z80Registers::default(), 7, 4);
         Z80ChronosBridge::new(clock, cpu, Z80BusAdapter::new(7, 4))
     }
 
