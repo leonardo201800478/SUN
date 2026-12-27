@@ -772,7 +772,7 @@ fn repeated_prefix_matrix_records_precedence_and_exceptions() {
             .filter(|line| line.split('\t').nth(11) == Some("PENDING"))
             .count(),
         0,
-        "only the 12 direct combined-prefix regressions may remain pending"
+        "no classified prefix sequence may remain pending after this closeout"
     );
     for required in [
         "DD FD 21 nn nn",
