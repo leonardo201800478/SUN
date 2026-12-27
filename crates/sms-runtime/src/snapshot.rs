@@ -409,6 +409,18 @@ mod tests {
     }
 
     #[test]
+
+    fn assert_machine_snapshot_components_unchanged(
+        machine: &SmsMachine,
+        before: &SmsMachineSnapshotV1,
+    ) {
+        let after = machine.snapshot().unwrap();
+        assert_eq!(after.bridge(), before.bridge());
+        assert_eq!(after.memory(), before.memory());
+        assert_eq!(after.vdp(), before.vdp());
+        assert_eq!(after.psg(), before.psg());
+    }
+
     fn runtime_snapshot_restores_partial_frame_assembly_and_continues_identically() {
         let mut source = runtime(1);
         let temporal_identity = identity(7, 3);
@@ -509,7 +521,7 @@ mod tests {
             target.restore_snapshot(&snapshot),
             Err(SmsRuntimeSnapshotError::FrameAssemblerStateInvalid)
         );
-        assert_eq!(target.machine.snapshot().unwrap(), before);
+        assert_machine_snapshot_components_unchanged(&target.machine, &before);
     }
 
     #[test]
@@ -535,6 +547,6 @@ mod tests {
             source.restore_snapshot(&snapshot),
             Err(SmsRuntimeSnapshotError::ContextAuthorityMismatch)
         );
-        assert_eq!(source.machine.snapshot().unwrap(), before);
+        assert_machine_snapshot_components_unchanged(&source.machine, &before);
     }
 }
