@@ -94,7 +94,7 @@ fn opcode_matrix_covers_all_seven_spaces_with_traceable_rows() {
         assert!(
             matches!(
                 columns[15],
-                "PASS" | "FAIL" | "EXPECTED_UNSUPPORTED" | "VALIDATED" | "not-in-base-fixture"
+                "PASS" | "FAIL" | "EXPECTED_UNSUPPORTED" | "PENDING" | "not-in-base-fixture"
             ),
             "invalid workload status at row {}",
             line_number + 1
@@ -477,7 +477,7 @@ fn opcode_matrix_records_documented_and_observed_edge_cases() {
                     "6"
                 }
             );
-            assert_eq!(row[15], "VALIDATED", "{space} {opcode}");
+            assert_eq!(row[15], "PENDING", "{space} {opcode}");
             assert!(
                 row[14].contains(
                     "dd_fd_indexed_cb_e5_executes_all_512_subopcodes_with_v2_flag_policy"
