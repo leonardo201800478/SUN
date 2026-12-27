@@ -128,22 +128,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .add_filter("ROM Sega Master System", &["sms", "bin"])
                     .pick_file()
                 {
-                    if let Some(worker) = command_worker.borrow_mut().take() { worker.stop(); }
+                    if let Some(worker) = command_worker.borrow().as_ref() { worker.stop(); }
                     window.set_session_ready(false);
-                    window.set_firmware_controls_enabled(true);
                     select_media(&window, &command_media, &path);
                 }
             }
             CommandId::OpenRecent(path) => {
-                if let Some(worker) = command_worker.borrow_mut().take() { worker.stop(); }
+                if let Some(worker) = command_worker.borrow().as_ref() { worker.stop(); }
                 window.set_session_ready(false);
-                window.set_firmware_controls_enabled(true);
                 select_media(&window, &command_media, Path::new(&path));
             }
             CommandId::ClearMedia => {
-                if let Some(worker) = command_worker.borrow_mut().take() { worker.stop(); }
+                if let Some(worker) = command_worker.borrow().as_ref() { worker.stop(); }
                 window.set_session_ready(false);
-                window.set_firmware_controls_enabled(true);
                 window.set_can_start(false);
                 command_media.borrow_mut().take();
                 window.set_rom_path("".into());
@@ -514,7 +511,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             CommandId::Stop => {
                 if let Some(worker) = command_worker.borrow().as_ref() {
                     worker.stop();
-                    window.set_firmware_controls_enabled(true);
                     window.set_session_ready(false);
                     window.set_can_start(false);
                     window.set_status_text(
@@ -626,7 +622,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     );
                 }
                 WorkerStatus::InitFailed(diagnostic) => {
-                    window.set_firmware_controls_enabled(true);
                     window.set_session_ready(false);
                     window.set_can_start(!window.get_rom_path().is_empty());
                     window.set_diagnostic_error(diagnostic.error_kind.clone().into());
@@ -740,6 +735,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
             window.set_session_ready(false);
+            window.set_firmware_controls_enabled(true);
             window.set_can_start(!window.get_rom_path().is_empty());
         }
     });
