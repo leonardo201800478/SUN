@@ -1232,8 +1232,8 @@ const SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity 
 /// Dedicated evidence for the admitted SMS1 PSG output decode window.
 const SMS1_PSG_SOFTWARE_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity {
     digest: [
-        110, 81, 13, 36, 235, 191, 206, 52, 119, 111, 47, 228, 234, 223, 135, 241,
-        234, 87, 57, 207, 191, 48, 87, 93, 59, 34, 246, 122, 61, 35, 248, 42,
+        242, 239, 167, 65, 166, 57, 255, 45, 195, 7, 214, 8, 125, 196, 62, 179,
+        114, 100, 140, 93, 202, 243, 41, 141, 207, 146, 201, 40, 71, 37, 214, 125,
     ],
     class: EvidenceClass::Observation,
     review: EvidenceReviewDisposition::Accepted,
