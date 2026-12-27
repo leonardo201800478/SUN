@@ -185,3 +185,31 @@ These are source-model observations, not hardware timing facts. The H/V/TH/IRQ s
 - [VDP observable boundaries](../architecture/VDP_OBSERVABLE_BOUNDARIES.md)
 - [SMS machine raster dispatch](../../crates/sms-machine/src/raster_dispatch.rs)
 - [SMS VDP core](../../crates/sms-vdp/src/lib.rs)
+
+
+## 9. Reconciliation update — 27/12/2026
+
+This addendum supersedes only the dated status statements above where explicitly noted; it does not promote physical timing UNKNOWNs to FACT.
+
+### 9.1 Implemented after the original status snapshot
+
+- PR #2184 merged R9 frame-latch integration into the desktop worker. R9 is captured once for a software frame, retained across resumable stops, and replaced only after FrameComplete. This removes the constant-zero input to the renderer; it does not claim a measured VBlank sampling edge.
+- PR #2185 merged propagation of Mode 4 scanline renderer sprite_collision/sprite_overflow observations into the VDP sticky flags. The VDP status-read operation remains the acknowledgement owner. This does not establish dot-accurate collision/overflow timing.
+- The VDP logical IRQ output is propagated to the Z80 INT input latch by SmsMachine::refresh_vdp_interrupt_line() after a CHRONOS-selected scanline boundary in raster_dispatch.rs. NMI level is preserved. This is a software integration path; end-to-end gameplay/physical phase remains unvalidated.
+- The SMS1_NTSC_JAPAN software raster driver now publishes 228 Z80 T-states per line at three common CHRONOS ticks per T-state. This is an admitted software-compatibility cadence, not a measured VDP/Z80 physical clock phase, reset epoch, HPos, or silicon revision.
+
+### 9.2 Still blocked / not connected
+
+- Production `$BF` read remains BlockUnresolved. VdpStatusRead.known_mask=0xE0 identifies the logical status flags (bits 7–5); it is not an electrical data-bus drive mask. The Mark III reference manual calls bits 4–0 “no significance” but does not prove whether those lines are driven, floating, pulled, or retain bus state on the target SMS1. The read also acknowledges multiple sticky flags and the IRQ line, so it must commit only at an authorized sample/commit boundary. Do not return 0xE0 as a complete byte.
+- VCounter `$7E` has only a pure sequence mapping from an explicit frame-line index. `decode_sms_io_read` does not yet route `$7E` to a live VDP counter sample. The exact intra-line update boundary is not inferred from the mapping alone.
+- HCounter `$7F` is not a free-running CPU-visible counter. The SMS Power VDP documentation describes it as latched on a TH transition (lightgun/controller path); the current controller model does not yet provide an externally timed TH input edge and latch phase. Do not synthesize a free-running HCounter from elapsed CPU cycles.
+- The scanline dispatcher is CHRONOS-authorized and serial, but its software cadence does not supply pixel phase, HBlank subphase, dot-level VRAM arbitration, or physical IRQ edge evidence.
+
+### 9.3 Current code references
+
+- `crates/sms-machine/src/raster_dispatch.rs`: software raster driver, line-boundary dispatch and VDP IRQ propagation.
+- `crates/sms-vdp/src/lib.rs`: VCounter pure sequence mapping, logical status flags and status-read result/mask.
+- `crates/sms-machine/src/io_decode.rs`: production VDP read decoder still admits only data/status targets; `$7E/$7F` are absent.
+- `crates/sms-runtime/src/lib.rs`: runtime frame pipeline and R9 latch integration.
+
+Classification: R9 latch and sprite-flag propagation are IMPLEMENTED + MERGED + CI VALIDATED; logical IRQ forwarding is IMPLEMENTED; `$BF` electrical mask and live H/V counter reads remain UNKNOWN/BLOCKED. No gameplay acceptance is implied.
