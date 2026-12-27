@@ -793,7 +793,6 @@ fn select_graphics_backend(
     }
 }
 
-
 /// The current runtime profile is SMS1 NTSC Japan; firmware territory is a
 /// separate selection and must not gate compatibility-profile startup.
 fn supports_current_runtime_console(console_label: &str) -> bool {
