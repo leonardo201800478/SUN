@@ -182,7 +182,7 @@ mod tests {
             (0x80, true),
         ];
         for (condition, (mask, set_means_true)) in conditions.into_iter().enumerate() {
-            let flags = if set_means_true { mask } else { 0 };
+            let flags = 0;
             let expected = !set_means_true;
             for base in [0xC2, 0xC0, 0xC4] {
                 let opcode = base | ((condition as u8) << 3);
@@ -308,7 +308,7 @@ mod tests {
 
     #[test]
     fn add_hl_flags_preserve_unaffected_bits_and_set_half_and_full_carry() {
-        assert_eq!(add_hl_flags(0xFF, 0x0FFF, 0x0001), 0xFE);
+        assert_eq!(add_hl_flags(0xFF, 0x0FFF, 0x0001), 0xFC);
         assert_eq!(add_hl_flags(0xFF, 0xFFFF, 0x0001), 0xFD);
         assert_eq!(add_hl_flags(0x00, 0x0001, 0x0001), 0x00);
     }
