@@ -128,15 +128,27 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .add_filter("ROM Sega Master System", &["sms", "bin"])
                     .pick_file()
                 {
-                    if let Some(worker) = command_worker.borrow().as_ref() { worker.stop(); }
+                    let stopping_worker = command_worker.borrow().as_ref().is_some_and(|worker| {
+                        worker.stop();
+                        true
+                    });
                     window.set_session_ready(false);
                     select_media(&window, &command_media, &path);
+                    if stopping_worker {
+                        window.set_can_start(false);
+                    }
                 }
             }
             CommandId::OpenRecent(path) => {
-                if let Some(worker) = command_worker.borrow().as_ref() { worker.stop(); }
+                let stopping_worker = command_worker.borrow().as_ref().is_some_and(|worker| {
+                    worker.stop();
+                    true
+                });
                 window.set_session_ready(false);
                 select_media(&window, &command_media, Path::new(&path));
+                if stopping_worker {
+                    window.set_can_start(false);
+                }
             }
             CommandId::ClearMedia => {
                 if let Some(worker) = command_worker.borrow().as_ref() { worker.stop(); }
@@ -623,7 +635,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 WorkerStatus::InitFailed(diagnostic) => {
                     window.set_session_ready(false);
-                    window.set_can_start(!window.get_rom_path().is_empty());
+                    window.set_can_start(false);
                     window.set_diagnostic_error(diagnostic.error_kind.clone().into());
                     window.set_diagnostic_pc(diagnostic.pc_label().into());
                     window.set_diagnostic_operation(diagnostic.operation_label().into());
