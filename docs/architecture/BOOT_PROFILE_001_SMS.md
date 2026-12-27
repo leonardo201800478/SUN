@@ -9,6 +9,8 @@
 
 This contract separates an evidence-backed physical console identity from software metadata and firmware content identity. It defines how a validated firmware image may be selected for an explicitly accepted physical profile.
 
+The desktop `SmsRuntimeBootMode::WithCatalogBios` path is a separate **software-compatibility boot contract** under `SMS1_NTSC_JAPAN`, as authorized by ADR-0012. It uses the catalog's explicit mapping only when that mapping is not `Unresolved`, but does not produce `BootPlan::FirmwareFirst`, register/accept a physical profile, or promote `IdentityOnly` / `MappingDocumentedBootUnverified` to boot-verified evidence. The explicit compatibility bypass is a separate user-selected option and is never an automatic fallback. This software path must not be described as physical fidelity boot.
+
 It is a host-side decision contract only. It does not implement or authorize:
 - BIOS visibility, slot arbitration, cartridge mapping, or memory-map precedence;
 - reset register values, reset vector behavior, or power-on RAM state;
