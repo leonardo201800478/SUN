@@ -1232,15 +1232,15 @@ const SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity 
 /// Dedicated evidence for the admitted SMS1 high-port no-effect write window.
 const SMS1_HIGH_PORT_NO_EFFECT_EVIDENCE: EvidenceIdentity = EvidenceIdentity {
     digest: [
-        214, 6, 53, 253, 127, 136, 33, 43, 173, 47, 23, 21, 222, 109, 119, 83, 222, 79, 144, 195,
-        43, 93, 1, 197, 165, 38, 175, 132, 192, 97, 233, 236,
+        81, 178, 191, 185, 39, 135, 109, 198, 64, 119, 209, 183, 118, 10, 214, 183,
+        136, 102, 71, 227, 19, 172, 210, 236, 237, 87, 158, 119, 113, 31, 153, 100,
     ],
     class: EvidenceClass::Observation,
     review: EvidenceReviewDisposition::Accepted,
     source_locator: "docs/compatibility/SMS1_IO_HIGH_PORT_WRITE_NO_EFFECT_20261227.md",
     source_revision: "SMS1-IO-HIGH-WRITE-NOEFFECT-20261227-r1",
     observation_scenario: Some(
-        "SMS1 NTSC Japan writes to low-byte $C0-$DF complete without a peripheral state effect",
+        "SMS1 NTSC Japan writes to low-byte $C0-$DF complete without a peripheral write effect",
     ),
 };
 
@@ -2441,8 +2441,8 @@ mod tests {
         assert_eq!(
             authorization.evidence_digest(),
             [
-                214, 6, 53, 253, 127, 136, 33, 43, 173, 47, 23, 21, 222, 109, 119, 83, 222, 79,
-                144, 195, 43, 93, 1, 197, 165, 38, 175, 132, 192, 97, 233, 236,
+                81, 178, 191, 185, 39, 135, 109, 198, 64, 119, 209, 183, 118, 10, 214, 183,
+                136, 102, 71, 227, 19, 172, 210, 236, 237, 87, 158, 119, 113, 31, 153, 100,
             ]
         );
         assert_eq!(

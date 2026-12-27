@@ -7862,6 +7862,7 @@ mod tests {
         );
         let vdp_before = machine.vdp().snapshot();
         let psg_attenuation_before = machine.psg().attenuation();
+        let psg_tone_periods_before = machine.psg().tone_periods();
         let psg_latch_before = machine.psg().latched_register();
         let memory_control_before = machine.memory().memory_control().port_value();
 
@@ -7869,6 +7870,7 @@ mod tests {
 
         assert_eq!(machine.vdp().snapshot(), vdp_before);
         assert_eq!(machine.psg().attenuation(), psg_attenuation_before);
+        assert_eq!(machine.psg().tone_periods(), psg_tone_periods_before);
         assert_eq!(machine.psg().latched_register(), psg_latch_before);
         assert_eq!(
             machine.memory().memory_control().port_value(),

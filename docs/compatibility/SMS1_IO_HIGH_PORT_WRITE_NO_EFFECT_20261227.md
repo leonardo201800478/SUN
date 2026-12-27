@@ -18,7 +18,7 @@ References:
 - Operation ID: `sms1.io.high-port-write-no-effect`.
 - Direction: Z80 I/O write only.
 - Decode: low-byte range `$C0-$DF`, represented by `PortMatch(value=0x00C0, mask=0x00E0)`; the high address byte is ignored as an explicit software-compatibility choice.
-- The operation has no peripheral state mutation. It still completes as one authorized I/O transaction at `IoWriteOperationCompletion`, producing the normal bus commit receipt exactly once.
+- The operation has no peripheral write effect. The ordinary CHRONOS-granted T-states still advance unrelated devices such as the PSG clock. It completes as one authorized I/O transaction at `IoWriteOperationCompletion`, producing the normal bus commit receipt exactly once.
 - The operation is admitted only for the explicitly selected `SMS1_NTSC_JAPAN` software-compatibility profile. It does not fill or infer any physical identity field.
 
 ## Exclusions
@@ -30,4 +30,4 @@ References:
 
 ## Required discriminating behavior
 
-Tests must establish low-byte decode boundaries (`$C0` and `$DF` admitted; `$BF`, `$E0`, `$EF`, `$F0`, and `$FF` not admitted), upper-byte independence within the selected range, software-profile-only authorization, one completion receipt per I/O transaction, no device mutation, no CHRONOS advance when authorization is absent, and deterministic chunk-invariant execution.
+Tests must establish low-byte decode boundaries (`$C0` and `$DF` admitted; `$BF`, `$E0`, `$EF`, `$F0`, and `$FF` not admitted), upper-byte independence within the selected range, software-profile-only authorization, one completion receipt per I/O transaction, no peripheral write effect, no CHRONOS advance when authorization is absent, and deterministic chunk-invariant execution.
