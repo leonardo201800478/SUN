@@ -236,6 +236,30 @@ mod tests {
                 path,
             }
         );
+
+        let catalog = SmsFirmwareCatalog::sms_default();
+        let europe_id = catalog
+            .descriptor(SmsFirmwareId::SonicEurope)
+            .unwrap()
+            .descriptor
+            .id();
+        let europe_path = PathBuf::from("C:/BIOS/sonic-europe.sms");
+        let europe_entries = [SmsFirmwareScanEntry {
+            path: europe_path.clone(),
+            size_bytes: 128 * 1024,
+            sha256: None,
+            firmware_id: Some(SmsFirmwareId::SonicEurope),
+            status: SmsFirmwareScanStatus::Identified,
+        }];
+        assert!(
+            resolve_selected_firmware_boot_mode(
+                europe_id,
+                europe_path.to_str().unwrap(),
+                &europe_entries,
+            )
+            .is_err(),
+            "SMS2 Europe firmware must not be mapped into the SMS1 Japan runtime"
+        );
     }
 
     #[test]
