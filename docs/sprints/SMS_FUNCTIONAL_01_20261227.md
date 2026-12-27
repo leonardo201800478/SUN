@@ -3,7 +3,7 @@
 **Data de abertura:** 2026-12-27  
 **Escopo:** Sega Master System 1, NTSC Japão, PSG  
 **Status geral:** IN PROGRESS — nenhuma conclusão funcional presumida  
-**PR de acompanhamento:** será preenchida após abertura desta PR  
+**PR de acompanhamento:** #2171 — https://github.com/leonardo201800478/SUN/pull/2171 (Draft)  
 **Regra de atualização:** atualizar este documento no mesmo incremento que concluir cada etapa, registrando PRs, SHAs, CI e evidências.
 
 ## Objetivo e critério final
@@ -123,14 +123,14 @@ Não usar JIT, frame skipping, timing hacks, avanço de clocks independente, def
 
 | Data | Etapa | Estado | PR / SHA / CI | Evidência / observação |
 |---|---|---|---|---|
-| 2026-12-27 | S0 | IN PROGRESS | PR #2170; HEAD `de09fa286c4be51ef1b33b36c9acd58695a42b23`; CI #52181129598 FAIL | fmt falhou em `sms-memory/src/snapshot.rs:643`; Release e A08-5 PASS; Clippy/testes dependentes SKIPPED. |
-| 2026-12-27 | Sprint tracking | OPEN DRAFT | A preencher | Documento de acompanhamento; atualizar após cada etapa. |
+| 2026-12-27 | S0 | IN PROGRESS | PR #2170; HEAD anterior `de09fa286c4be51ef1b33b36c9acd58695a42b23`; correção fmt HEAD `fe1f65a5512bf4e86dd19e276bab7dbf1c429737`; CI #52181129598 FAIL no HEAD anterior; CI #52181846957 QUEUED no HEAD corrigido | Corrigido `snapshot.rs:643` (chaves finais). Release e A08-5 PASS no HEAD anterior; Clippy/testes dependentes NOT RUN após falha fmt. Revalidar tudo no novo HEAD. |
+| 2026-12-27 | Sprint tracking | OPEN DRAFT | PR #2171; branch `docs/sms-functional-sprint-01-20261227`; commit `2e45fa5806b74742fbba8d197d48da2a9d7219e4` | Draft aberto; tracker atualizado neste branch após cada etapa. |
 
 ## Inventário inicial de defeitos confirmados/relatados
 
 | Área | Defeito ou risco | Estado inicial |
 |---|---|---|
-| Mapper | `$FFFC <- 0x80` bloqueava primeiro probe observado | Correção em PR #2170; CI FAIL por fmt |
+| Mapper | `$FFFC <- 0x80` bloqueava primeiro probe observado | Correção em PR #2170; fmt corrigido em `fe1f65a`; CI novo em andamento |
 | I/O controllers | WAIT sample não admitia `$DC/$DD` embora decoder/authorization conhecesse os controles | PENDENTE |
 | I/O control | `$3F` e espelhamentos incompletos | PENDENTE |
 | Memory control | `$3E` apenas parcialmente modelado | PENDENTE |
