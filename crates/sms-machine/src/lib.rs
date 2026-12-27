@@ -446,6 +446,7 @@ impl SmsMachine {
             memory,
             vdp,
             psg,
+            // SMS1_NTSC_JAPAN software-profile all-input default; not a universal physical reset claim.
             controller_port_3f: 0xFF,
             controller_input: SmsControllerInput::default(),
             active_instruction_id: None,
