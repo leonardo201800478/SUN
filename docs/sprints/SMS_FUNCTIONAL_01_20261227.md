@@ -126,8 +126,8 @@ Não usar JIT, frame skipping, timing hacks, avanço de clocks independente, def
 |---|---|---|---|---|
 | 2026-12-27 | S0 | IN PROGRESS | PR #2170; HEAD anterior `de09fa286c4be51ef1b33b36c9acd58695a42b23`; correção fmt HEAD `fe1f65a5512bf4e86dd19e276bab7dbf1c429737`; CI #52181129598 FAIL no HEAD anterior; CI #52181846957 QUEUED no HEAD corrigido | Corrigido `snapshot.rs:643` (chaves finais). Release e A08-5 PASS no HEAD anterior; Clippy/testes dependentes NOT RUN após falha fmt. Revalidar tudo no novo HEAD. |
 | 2026-12-27 | Sprint tracking | OPEN DRAFT | PR #2171; tracker HEAD atualizado por commit subsequente | Draft aberto; checklist será atualizado em cada avanço. |
-| 2026-12-27 | S2 — R9 vertical-scroll latch | IMPLEMENTED CANDIDATE / REBASE REQUIRED | PR #2179; HEAD `7e49a77130ddc03a1fd21c1f1a16e49873991d29`; CI #52183226865 FAIL | Workspace failure is the false-positive V1 guard. Rebase after PR #2180 merges and rerun Release/workspace. |
-| 2026-12-27 | S2 — sprite status latch | TEST REWORKED / CI RUNNING | PR #2177; HEAD `661db6a43407f2977fd6db58d0c2223823c59bd4`; CI #52183583866 IN PROGRESS | Test now dispatches one external raster line instead of requiring a full software-raster frame; verifies flags in VDP snapshot. Previous full-frame fixture was blocked before FrameComplete. |
+| 2026-12-27 | S2 — R9 vertical-scroll latch | IMPLEMENTED CANDIDATE / CI QUEUED | PR #2183; HEAD `63e048568d5a549c415c8c3475ea88a7b3129b1f`; CI #52184388565 QUEUED | Recreated on main after #2180 merged; prior #2179 run passed Release/A08-5 but failed rustfmt. Formatting corrected. |
+| 2026-12-27 | S2 — sprite status latch | IMPLEMENTED / FORMATTING FIXED / CI QUEUED | PR #2181; HEAD `9b90d4df1cbd95a6a290432d17dc5cf19f910e65`; new CI not yet associated | Test dispatches one external raster line and verifies flags in scanline plus VDP snapshot. Prior run #52184159573 failed only rustfmt; corrected in new HEAD. |
 | 2026-12-27 | S1 — controller WAIT sample | IMPLEMENTED CANDIDATE / CI PENDING | PR #2172; HEAD `932db1e2ebbd0c9319bb6ea4dcaeb78da2d1b569` | Corrige divergência entre decode/autorização de `$DC/$DD` e `software_modeled_wait_sample`; testes cobrem A/B e mirrors. Não altera registry nem libera operações não autorizadas.
 
 ## Inventário inicial de defeitos confirmados/relatados
@@ -135,7 +135,7 @@ Não usar JIT, frame skipping, timing hacks, avanço de clocks independente, def
 | Área | Defeito ou risco | Estado inicial |
 |---|---|---|
 | Mapper | `$FFFC <- 0x80` bloqueava primeiro probe observado | PR #2170 merged; post-merge CI PASS |
-| I/O controllers | WAIT sample não admitia `$DC/$DD` embora decoder/authorization conhecesse os controles | Correção candidata PR #2175; CI running |
+| I/O controllers | WAIT sample não admitia `$DC/$DD` embora decoder/authorization conhecesse os controles | Correção candidata PR #2182; CI running |
 | I/O control | `$3F` e espelhamentos incompletos | PENDENTE |
 | Memory control | `$3E` apenas parcialmente modelado | PENDENTE |
 | VDP status | `$BF` core destrutivo existe, mas produção bloqueia; bus mask unresolved | PENDENTE / UNKNOWN elétrico |
