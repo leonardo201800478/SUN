@@ -1,22 +1,16 @@
 # sun-z80-core — núcleo Z80 V2
 
-O crate implementa o sequenciador retomável da CPU Z80. CHRONOS concede os T-states; o core emite ações tipadas de M1, leitura/escrita de memória, I/O, WAIT e acknowledge. O core não avança tempo global nem acessa dispositivos diretamente.
+O crate implementa o sequenciador retomável da CPU Z80. CHRONOS concede T-states; o core emite ações tipadas de M1, leitura/escrita de memória, I/O, WAIT e acknowledge. O core não avança tempo global nem acessa dispositivos diretamente.
 
-## Organização interna
+## Organização
 
-- `architectural_state.rs`: estado arquitetural, latches de interrupção, reset policy e versão de snapshot.
-- `alu8.rs`: operações ALU de 8 bits e flags.
-- `base_decode.rs`: classificadores e helpers BASE.
-- `cb_decode.rs`: CB e indexed-CB operation classifiers/helpers.
-- `ed_decode.rs`: helpers ED (IN/OUT, ADC/SBC HL, aliases, modos de interrupção, RRD/RLD e bloco).
-- `index_prefix.rs`: classificadores DD/FD e operações IX/IY.
-- `lib.rs`: sequenciador, estados suspensos, transações, WAIT, snapshots e integração dos decoders.
+- architectural_state.rs: estado arquitetural, latches de interrupção, reset policy e versão de snapshot.
+- alu8.rs: operações ALU de 8 bits e flags.
+- base_decode.rs / cb_decode.rs / ed_decode.rs: classificadores e helpers de famílias.
+- index_prefix.rs: classificadores DD/FD e operações IX/IY.
+- lib.rs: sequenciador, estados suspensos, transações, WAIT, snapshots e integração dos decoders.
 
-A modularização separa classificação/cálculo da execução temporal. Não cria decoders paralelos nem transfere execução para a GUI.
-
-## Estado da cobertura — 27/12/2026
-
-Consulte [matriz Z80](../../docs/z80/Z80_OPCODE_MATRIX_20261225.md) e [plano/estado](../../docs/z80/Z80_COMPLETION_TRACKING_PLAN_20261226.md).
+## Cobertura — 27/12/2026
 
 | Espaço | Implemented | Parcial / ausente |
 |---|---:|---|
@@ -25,24 +19,17 @@ Consulte [matriz Z80](../../docs/z80/Z80_OPCODE_MATRIX_20261225.md) e [plano/est
 | ED | 78 | 178 undefined/reserved fail-closed |
 | DD | 252 | 3 partial-prefix; 1 missing |
 | FD | 252 | 3 partial-prefix; 1 missing |
-| DDCB | 256 | — |
-| FDCB | 256 | — |
+| DDCB | 256 | probes diferenciais adicionais pendentes |
+| FDCB | 256 | probes diferenciais adicionais pendentes |
 
-ED: PR #2155 MERGED; o conjunto positivo de 78, complemento de 178 `EXPECTED_UNSUPPORTED`, `ed_other` vazio e fault persistente sem efeitos de memória/I/O estão validados. A matriz de 92 sequências de prefixo mantém 12 regressões combinadas PENDING. Não implementar encodings undefined/reserved por analogia.
+ED: PR #2155 MERGED/VALIDATED; conjunto positivo 78, complemento 178 EXPECTED_UNSUPPORTED e ed_other vazio. Não inferir semântica para encodings reservados.
+
+A matriz de prefixos possui 92 sequências. PR #2157 adiciona as 12 regressões combinadas T-state a T-state; as 92 sequências estão VALIDATED no CI #52132931593; merge pendente. A classificação IMPLEMENTED permanece separada da validação de sequência.
+
+## E8 — harness externo
+
+PR #2156 MERGED: testes ignored ZEXDOC/ZEXALL v0.21 em Release, SHA-1 fixado, 79 grupos CRC e SCF/CCF. CPU-only; execução NOT RUN até ROMs locais externas verificadas. Não valida runtime SMS.
 
 ## Contratos e limites
 
-- ZiLOG UM008011-0816 é autoridade para instruções documentadas e timing.
-- V1 é referência comportamental apenas; sua arquitetura não é importada nem compilada.
-- E7 está CLOSED somente para o perfil de software `SMS1_NTSC_JAPAN`; WZ/Q e flags não documentadas permanecem UNKNOWN fora da evidência delimitada.
-- RESET V2 usa snapshot CPU schema v48; reset é retomável e dura três T-states.
-- IM0/IM1/IM2 existem no core genérico; SMS1 permanece IM1-only pela autorização do dispositivo.
-- WAIT, sample/commit, identidade owner/generation, snapshot e replay permanecem contratos do backend.
-- Sem JIT, timing hacks, frame skipping ou ciclos globais controlados pela GUI.
-
-Nenhuma contagem desta matriz equivale a ZEXDOC/ZEXALL aprovado, gameplay ou compatibilidade comercial.
-
-
-## E8 — conformance ROM harness
-
-Dois testes `#[ignore]` executam ZEXDOC v0.21 e ZEXALL v0.21 em Release, verificam SHA-1, 79 grupos CRC e SCF/CCF counts. São CPU-only e usam o SDSC debug console; não validam VDP/runtime SMS. As ROMs GPL-2.0 são externas e nunca devem ser versionadas. Veja `docs/testing/EXTERNAL_SMS_DIAGNOSTICS.md` para os hashes e comandos. E8 permanece NOT RUN até os binários locais serem fornecidos.
+ZiLOG UM008011-0816 é autoridade para instruções documentadas e timing. V1 é referência comportamental apenas; sua arquitetura não é importada nem compilada. E7 CLOSED somente para SMS1_NTSC_JAPAN. IM0/IM1/IM2 existem no core genérico; SMS1 permanece IM1-only. WAIT, sample/commit, owner/generation, snapshot e replay pertencem ao backend. Sem JIT, timing hacks ou ciclos controlados pela GUI.

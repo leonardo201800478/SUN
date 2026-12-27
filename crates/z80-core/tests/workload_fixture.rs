@@ -1306,6 +1306,214 @@ fn ed_reserved_opcodes_fail_closed_without_device_side_effects() {
     }
 }
 
+#[test]
+fn repeated_index_prefix_operand_regressions_select_the_last_prefix_and_keep_all_tstates() {
+    let cases = [
+        ([0xDD, 0xDD, 0x21, 0x34, 0x12], 0x1234, 0xB2B2),
+        ([0xDD, 0xFD, 0x21, 0x34, 0x12], 0xA1A1, 0x1234),
+        ([0xFD, 0xDD, 0x21, 0x34, 0x12], 0x1234, 0xB2B2),
+        ([0xFD, 0xFD, 0x21, 0x34, 0x12], 0xA1A1, 0x1234),
+    ];
+
+    for (program, expected_ix, expected_iy) in cases {
+        let mut bus = FixtureBus::default();
+        bus.load(0x8000, &program);
+        let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+        architectural_state.ix = 0xA1A1;
+        architectural_state.iy = 0xB2B2;
+        architectural_state.f = 0xD5;
+        let mut cpu = Z80::new_with_identity_and_architectural_state(
+            Z80Registers {
+                pc: 0x8000,
+                hl: 0xCAFE,
+                ..Z80Registers::default()
+            },
+            architectural_state,
+            CPU_OWNER,
+            CPU_GENERATION,
+        );
+
+        run_one_instruction_with_snapshot_roundtrip(&mut cpu, &mut bus)
+            .expect("LD IX/IY,nn deve aceitar a última seleção DD/FD");
+
+        assert_eq!(bus.tstates, 18, "dois prefixos DD/FD devem custar 18T");
+        assert_eq!(cpu.registers().pc, 0x8005);
+        assert_eq!(
+            cpu.registers().r,
+            3,
+            "cada um dos três M1 deve incrementar R"
+        );
+        assert_eq!(cpu.architectural_state().ix, expected_ix);
+        assert_eq!(cpu.architectural_state().iy, expected_iy);
+        assert_eq!(cpu.registers().hl, 0xCAFE);
+        assert_eq!(cpu.architectural_state().f, 0xD5);
+        assert!(bus.io_writes.is_empty());
+    }
+}
+
+#[test]
+fn dd_fd_ed_fallback_regressions_reach_the_ed_decoder() {
+    // DD ED 44: the DD prefix is ignored and ED NEG executes (12T total).
+    let mut neg_bus = FixtureBus::default();
+    neg_bus.load(0x8000, &[0xDD, 0xED, 0x44]);
+    let mut neg_state = Z80ArchitecturalState::synthetic_zeroed();
+    neg_state.ix = 0xA1A1;
+    neg_state.iy = 0xB2B2;
+    let mut neg_cpu = Z80::new_with_identity_and_architectural_state(
+        Z80Registers {
+            pc: 0x8000,
+            a: 0x01,
+            ..Z80Registers::default()
+        },
+        neg_state,
+        CPU_OWNER,
+        CPU_GENERATION,
+    );
+    run_one_instruction_with_snapshot_roundtrip(&mut neg_cpu, &mut neg_bus)
+        .expect("DD ED 44 deve executar NEG");
+    assert_eq!(neg_bus.tstates, 12);
+    assert_eq!(neg_cpu.registers().pc, 0x8003);
+    assert_eq!(neg_cpu.registers().r, 3);
+    assert_eq!(neg_cpu.registers().a, 0xFF);
+    assert_eq!(neg_cpu.architectural_state().ix, 0xA1A1);
+    assert_eq!(neg_cpu.architectural_state().iy, 0xB2B2);
+    assert!(neg_bus.io_writes.is_empty());
+
+    // FD ED 4D: the FD prefix is ignored and ED RETI pops the return address (18T).
+    let mut reti_bus = FixtureBus::default();
+    reti_bus.load(0x8000, &[0xFD, 0xED, 0x4D]);
+    reti_bus.load(0x9000, &[0x78, 0x56]);
+    let mut reti_state = Z80ArchitecturalState::synthetic_zeroed();
+    reti_state.iff2 = true;
+    let mut reti_cpu = Z80::new_with_identity_and_architectural_state(
+        Z80Registers {
+            pc: 0x8000,
+            sp: 0x9000,
+            ..Z80Registers::default()
+        },
+        reti_state,
+        CPU_OWNER,
+        CPU_GENERATION,
+    );
+    run_one_instruction_with_snapshot_roundtrip(&mut reti_cpu, &mut reti_bus)
+        .expect("FD ED 4D deve executar RETI");
+    assert_eq!(reti_bus.tstates, 18);
+    assert_eq!(reti_cpu.registers().pc, 0x5678);
+    assert_eq!(reti_cpu.registers().sp, 0x9002);
+    assert_eq!(reti_cpu.registers().r, 3);
+    assert!(reti_cpu.architectural_state().iff1);
+    assert!(reti_bus.io_writes.is_empty());
+}
+
+#[test]
+fn dd_fd_ignored_ex_de_hl_regressions_keep_base_semantics() {
+    for prefix in [0xDD, 0xFD] {
+        let mut bus = FixtureBus::default();
+        bus.load(0x8000, &[prefix, 0xEB]);
+        let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+        architectural_state.ix = 0x5678;
+        architectural_state.iy = 0x9876;
+        architectural_state.f = 0xD5;
+        let mut cpu = Z80::new_with_identity_and_architectural_state(
+            Z80Registers {
+                pc: 0x8000,
+                de: 0x1234,
+                hl: 0xABCD,
+                ..Z80Registers::default()
+            },
+            architectural_state,
+            CPU_OWNER,
+            CPU_GENERATION,
+        );
+
+        run_one_instruction_with_snapshot_roundtrip(&mut cpu, &mut bus)
+            .expect("DD/FD EB deve preservar EX DE,HL do BASE");
+        assert_eq!(bus.tstates, 8);
+        assert_eq!(cpu.registers().pc, 0x8002);
+        assert_eq!(cpu.registers().r, 2);
+        assert_eq!(cpu.registers().de, 0xABCD);
+        assert_eq!(cpu.registers().hl, 0x1234);
+        assert_eq!(cpu.architectural_state().ix, 0x5678);
+        assert_eq!(cpu.architectural_state().iy, 0x9876);
+        assert_eq!(cpu.architectural_state().f, 0xD5);
+        assert!(bus.io_writes.is_empty());
+    }
+}
+
+#[test]
+fn dd_fd_prefixed_halt_regressions_enter_halt_after_the_prefix() {
+    for prefix in [0xDD, 0xFD] {
+        let mut bus = FixtureBus::default();
+        bus.load(0x8000, &[prefix, 0x76, 0x3E, 0x42]);
+        let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+        architectural_state.f = 0xD5;
+        let mut cpu = Z80::new_with_identity_and_architectural_state(
+            Z80Registers {
+                pc: 0x8000,
+                a: 0x11,
+                ..Z80Registers::default()
+            },
+            architectural_state,
+            CPU_OWNER,
+            CPU_GENERATION,
+        );
+
+        run_one_instruction_with_snapshot_roundtrip(&mut cpu, &mut bus)
+            .expect("DD/FD 76 deve executar HALT");
+        assert_eq!(bus.tstates, 8);
+        assert_eq!(cpu.registers().pc, 0x8002);
+        assert_eq!(cpu.registers().r, 2);
+        assert!(cpu.architectural_state().halted);
+        assert_eq!(cpu.architectural_state().f, 0xD5);
+        assert_eq!(cpu.registers().a, 0x11);
+
+        run_one_instruction_with_snapshot_roundtrip(&mut cpu, &mut bus)
+            .expect("HALT deve manter o M1 de refresh sem consumir o byte seguinte");
+        assert_eq!(bus.tstates, 12);
+        assert_eq!(cpu.registers().pc, 0x8002);
+        assert_eq!(cpu.registers().r, 3);
+        assert_eq!(cpu.registers().a, 0x11);
+        assert!(bus.io_writes.is_empty());
+    }
+}
+
+#[test]
+fn repeated_index_prefix_nop_fallback_regressions_retain_prefix_overhead() {
+    for program in [[0xDD, 0xDD, 0x00], [0xFD, 0xDD, 0x00]] {
+        let mut bus = FixtureBus::default();
+        bus.load(0x8000, &program);
+        let mut architectural_state = Z80ArchitecturalState::synthetic_zeroed();
+        architectural_state.ix = 0xA1A1;
+        architectural_state.iy = 0xB2B2;
+        architectural_state.f = 0xD5;
+        let mut cpu = Z80::new_with_identity_and_architectural_state(
+            Z80Registers {
+                pc: 0x8000,
+                a: 0x42,
+                de: 0x1234,
+                hl: 0xABCD,
+                ..Z80Registers::default()
+            },
+            architectural_state,
+            CPU_OWNER,
+            CPU_GENERATION,
+        );
+
+        run_one_instruction_with_snapshot_roundtrip(&mut cpu, &mut bus)
+            .expect("prefixos DD/FD repetidos devem cair no NOP BASE");
+        assert_eq!(bus.tstates, 12);
+        assert_eq!(cpu.registers().pc, 0x8003);
+        assert_eq!(cpu.registers().r, 3);
+        assert_eq!(cpu.registers().a, 0x42);
+        assert_eq!(cpu.registers().de, 0x1234);
+        assert_eq!(cpu.registers().hl, 0xABCD);
+        assert_eq!(cpu.architectural_state().ix, 0xA1A1);
+        assert_eq!(cpu.architectural_state().iy, 0xB2B2);
+        assert_eq!(cpu.architectural_state().f, 0xD5);
+        assert!(bus.io_writes.is_empty());
+    }
+}
+
 // E8 — conformance ROMs are external GPL-2.0 diagnostics, never repository assets.
 // Individual SHA-1 values are cross-checked against emuforge/sgemu docs; the official
 // v0.21 release archive/tag identity is recorded in docs/testing/EXTERNAL_SMS_DIAGNOSTICS.md.
