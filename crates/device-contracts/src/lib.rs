@@ -1232,13 +1232,13 @@ const SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity 
 /// Dedicated evidence for the admitted SMS1 PSG output decode window.
 const SMS1_PSG_SOFTWARE_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity {
     digest: [
-        8, 144, 195, 129, 133, 250, 45, 36, 24, 186, 57, 52, 160, 179, 32, 73, 98, 7, 232, 200,
-        246, 210, 218, 102, 255, 180, 62, 96, 180, 243, 143, 180,
+        32, 8, 133, 144, 216, 4, 174, 88, 209, 196, 155, 145, 205, 206, 237, 84, 135, 197, 21, 179,
+        184, 64, 251, 120, 234, 204, 162, 230, 93, 132, 176, 223,
     ],
     class: EvidenceClass::Observation,
     review: EvidenceReviewDisposition::Accepted,
     source_locator: "docs/compatibility/SMS1_PSG_IO_COMPATIBILITY_20261227.md",
-    source_revision: "SMS1-PSG-IO-20261227-r1",
+    source_revision: "SMS1-PSG-IO-20261227-r2",
     observation_scenario: Some(
         "SMS1 NTSC Japan software PSG writes on A7:A6=01, including $7E/$7F mirrors",
     ),
@@ -2407,8 +2407,8 @@ mod tests {
         assert_eq!(
             authorization.evidence_digest(),
             [
-                8, 144, 195, 129, 133, 250, 45, 36, 24, 186, 57, 52, 160, 179, 32, 73, 98, 7, 232, 200,
-                246, 210, 218, 102, 255, 180, 62, 96, 180, 243, 143, 180,
+                32, 8, 133, 144, 216, 4, 174, 88, 209, 196, 155, 145, 205, 206, 237, 84, 135, 197, 21, 179,
+                184, 64, 251, 120, 234, 204, 162, 230, 93, 132, 176, 223,
             ]
         );
         assert_eq!(authorization.sms_hardware_profile(), None);
