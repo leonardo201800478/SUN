@@ -50,7 +50,7 @@ impl BackendCapabilities {
         if self.sms_session {
             "Backend SMS disponível"
         } else {
-            "Backend SMS não conectado — comandos de execução desabilitados"
+            "Runtime SMS1 aguardando seleção de mídia e inicialização da sessão"
         }
     }
 }
@@ -704,7 +704,7 @@ mod tests {
         assert!(!capabilities.frame_output);
         assert!(!capabilities.audio_output);
         assert!(!capabilities.controller_input);
-        assert!(capabilities.status().contains("não conectado"));
+        assert!(capabilities.status().contains("aguardando seleção de mídia"));
     }
 
     #[test]
