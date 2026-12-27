@@ -7511,7 +7511,7 @@ mod tests {
         let run_profiled = |machine: &mut SmsMachine, max_tstates| {
             let mut capture_written = 0usize;
             machine
-                .run_until_internal_with_wait_mode::<_, true, false>(
+                .run_until_internal_with_wait_mode::<_, false, true>(
                     AdvanceConstraints::new(MachineTime::from_ticks(10_000)),
                     max_tstates,
                     |_| None,
