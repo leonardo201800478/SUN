@@ -15,8 +15,8 @@ use crate::audio_output::{
     create_sms1_software_audio_session,
 };
 use sun_sms_runtime::{
-    SMS1_NTSC_JAPAN, SMS1_NTSC_TICKS_PER_TSTATE, SmsCpuRunStopReason, SmsDiagnosticSnapshot,
-    SmsControllerInput, SmsPendingIoOperation, SmsRuntime, SmsRuntimeBootMode,
+    SMS1_NTSC_JAPAN, SMS1_NTSC_TICKS_PER_TSTATE, SmsControllerInput, SmsCpuRunStopReason,
+    SmsDiagnosticSnapshot, SmsPendingIoOperation, SmsRuntime, SmsRuntimeBootMode,
     SmsRuntimeCompletedFrame, SmsRuntimeMedia, SpriteLimitMode,
 };
 
@@ -221,11 +221,7 @@ impl SmsDesktopWorker {
         media: SmsRuntimeMedia,
         sprite_limit_mode: SpriteLimitMode,
     ) -> Result<Self, String> {
-        Self::start_with_controller_input(
-            media,
-            sprite_limit_mode,
-            SmsControllerInput::default(),
-        )
+        Self::start_with_controller_input(media, sprite_limit_mode, SmsControllerInput::default())
     }
 
     /// Start a session with the current host input state already applied before
@@ -884,8 +880,8 @@ mod tests {
     #[test]
     fn worker_applies_controller_input_while_paused_without_advancing_chronos() {
         use super::{WorkerCommand, WorkerStatus, run_sms_worker_loop};
-        use sun_sms_runtime::SmsControllerInput;
         use std::sync::mpsc;
+        use sun_sms_runtime::SmsControllerInput;
 
         let mut loop_rom = vec![0u8; 0x8000];
         loop_rom[..2].copy_from_slice(&[0x18, 0xFE]);
@@ -946,7 +942,11 @@ mod tests {
                 .count(),
             2
         );
-        assert!(statuses.iter().any(|status| matches!(status, WorkerStatus::Stopped(_))));
+        assert!(
+            statuses
+                .iter()
+                .any(|status| matches!(status, WorkerStatus::Stopped(_)))
+        );
     }
 
     #[test]
@@ -991,8 +991,16 @@ mod tests {
         handle.join().unwrap();
         assert!(frame_rx.try_recv().is_err());
         let statuses = status_rx.try_iter().collect::<Vec<_>>();
-        assert!(statuses.iter().any(|status| matches!(status, WorkerStatus::ResetComplete)));
-        assert!(statuses.iter().any(|status| matches!(status, WorkerStatus::Stopped(_))));
+        assert!(
+            statuses
+                .iter()
+                .any(|status| matches!(status, WorkerStatus::ResetComplete))
+        );
+        assert!(
+            statuses
+                .iter()
+                .any(|status| matches!(status, WorkerStatus::Stopped(_)))
+        );
     }
 
     #[test]
