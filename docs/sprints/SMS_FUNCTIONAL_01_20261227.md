@@ -126,8 +126,8 @@ Não usar JIT, frame skipping, timing hacks, avanço de clocks independente, def
 |---|---|---|---|---|
 | 2026-12-27 | S0 | IN PROGRESS | PR #2170; HEAD anterior `de09fa286c4be51ef1b33b36c9acd58695a42b23`; correção fmt HEAD `fe1f65a5512bf4e86dd19e276bab7dbf1c429737`; CI #52181129598 FAIL no HEAD anterior; CI #52181846957 QUEUED no HEAD corrigido | Corrigido `snapshot.rs:643` (chaves finais). Release e A08-5 PASS no HEAD anterior; Clippy/testes dependentes NOT RUN após falha fmt. Revalidar tudo no novo HEAD. |
 | 2026-12-27 | Sprint tracking | OPEN DRAFT | PR #2171; tracker HEAD atualizado por commit subsequente | Draft aberto; checklist será atualizado em cada avanço. |
-| 2026-12-27 | S2 — R9 vertical-scroll latch | IMPLEMENTED CANDIDATE / CI RUNNING | PR #2176; HEAD `7e49a77130ddc03a1fd21c1f1a16e49873991d29`; CI #52182703563 IN PROGRESS | Portado para base pós-merge #2170. PR #2173 anterior fechado como superseded. |
-| 2026-12-27 | S2 — sprite status latch | IMPLEMENTED CANDIDATE / CI QUEUED | PR #2177; HEAD `e319d1e0981dd91337ce7185177972ade2925e1b`; CI ainda não associado | Descoberta transversal: compositor calculava colisão/overflow, mas runtime não latcheava os flags no VDP. PR #2177 encaminha os flags em todos os caminhos raster e adiciona teste integrado. PR #2174 anterior fechado como superseded. |
+| 2026-12-27 | S2 — R9 vertical-scroll latch | IMPLEMENTED CANDIDATE / RELEASE CI RUNNING | PR #2179; HEAD `7e49a77130ddc03a1fd21c1f1a16e49873991d29`; CI #52183226865 IN PROGRESS | PR #2176 Draft superseded. New non-Draft PR forces Windows Release build; draft run #52182703563 had workspace, A08-5 and Rust quality PASS; Release SKIPPED. |
+| 2026-12-27 | S2 — sprite status latch | FIXTURE CORRECTED / CI RUNNING | PR #2177; HEAD `b515268cb7dbc33c14381e0376ae6f0be16ae069`; CI #52183150093 IN PROGRESS | Primeira execução falhou porque fixture usava clock 1:1; raster SMS exige 1:3. Fixture corrigida para ClockRatio(1,3); revalidando. |
 | 2026-12-27 | S1 — controller WAIT sample | IMPLEMENTED CANDIDATE / CI PENDING | PR #2172; HEAD `932db1e2ebbd0c9319bb6ea4dcaeb78da2d1b569` | Corrige divergência entre decode/autorização de `$DC/$DD` e `software_modeled_wait_sample`; testes cobrem A/B e mirrors. Não altera registry nem libera operações não autorizadas.
 
 ## Inventário inicial de defeitos confirmados/relatados
@@ -139,7 +139,7 @@ Não usar JIT, frame skipping, timing hacks, avanço de clocks independente, def
 | I/O control | `$3F` e espelhamentos incompletos | PENDENTE |
 | Memory control | `$3E` apenas parcialmente modelado | PENDENTE |
 | VDP status | `$BF` core destrutivo existe, mas produção bloqueia; bus mask unresolved | PENDENTE / UNKNOWN elétrico |
-| VDP counters | `$7E/$7F` não integrados no caminho de leitura da CPU | PENDENTE |
+| VDP counters | `$7E/$7F` não integrados; `$7F` depende de TH latch e `$7E` muda em HCounter F4 | PENDENTE; investigação de contrato em curso |
 | VDP render | desktop passava zero constante em vez de R9; flags de sprite ainda precisam ser auditadas | R9 PR #2173 em CI; flags PENDENTE |
 | PSG | Noise Rate 3 permanece unresolved | BLOCKED por evidência/contrato |
 | GUI/video | publicação sustentada de frames e apresentação Vulkan precisam de prova de execução | NOT VALIDATED |
