@@ -936,6 +936,52 @@ mod tests {
     }
 
     #[test]
+    fn worker_applies_controller_input_from_running_command_queue() {
+        use super::{WorkerCommand, WorkerStatus, run_sms_worker_loop};
+        use sun_sms_runtime::SmsControllerInput;
+        use std::sync::mpsc;
+
+        let mut loop_rom = vec![0u8; 0x8000];
+        loop_rom[..2].copy_from_slice(&[0x18, 0xFE]);
+        let session = make_test_worker_session(11_004, loop_rom);
+        let (cmd_tx, cmd_rx) = mpsc::channel();
+        let (frame_tx, frame_rx) = mpsc::sync_channel(1);
+        let (status_tx, status_rx) = mpsc::channel();
+        let input = SmsControllerInput {
+            player1_right: true,
+            player1_button_2: true,
+            ..SmsControllerInput::default()
+        };
+        cmd_tx
+            .send(WorkerCommand::SetControllerInput(input))
+            .unwrap();
+        cmd_tx.send(WorkerCommand::Pause).unwrap();
+        cmd_tx.send(WorkerCommand::Reset).unwrap();
+        cmd_tx.send(WorkerCommand::Stop).unwrap();
+
+        let handle = std::thread::spawn(move || {
+            run_sms_worker_loop(
+                session,
+                std::path::PathBuf::from("worker-input-running.sms"),
+                sun_sms_runtime::SpriteLimitMode::HardwareLimit,
+                cmd_rx,
+                frame_tx,
+                status_tx,
+                move |session, _, _| {
+                    assert_eq!(session.runtime().machine().controller_input(), input);
+                    assert_eq!(session.current_time().ticks(), 0);
+                    Ok(())
+                },
+            );
+        });
+        handle.join().unwrap();
+        assert!(frame_rx.try_recv().is_err());
+        let statuses = status_rx.try_iter().collect::<Vec<_>>();
+        assert!(statuses.iter().any(|status| matches!(status, WorkerStatus::ResetComplete)));
+        assert!(statuses.iter().any(|status| matches!(status, WorkerStatus::Stopped(_))));
+    }
+
+    #[test]
     fn worker_loop_passes_wait_observation_and_completes_unconfigured_frame_or_reports_real_block()
     {
         use super::{WorkerCommand, WorkerStatus, run_sms_worker_loop};
