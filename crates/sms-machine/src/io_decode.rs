@@ -45,7 +45,7 @@ pub(crate) enum SmsIoWriteTarget {
     Psg(N02PsgWrite),
     /// SMS1 software-compatibility PSG write window ($40-$7F, mirrored).
     PsgSoftwareCompatibility,
-    /// SMS1 high I/O write window with no selected peripheral effect ($C0-$EF).
+    /// SMS1 high I/O write window with no selected peripheral effect ($C0-$DF).
     HighPortWriteNoEffect,
     VdpData,
     VdpControl,

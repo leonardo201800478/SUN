@@ -1240,7 +1240,7 @@ const SMS1_HIGH_PORT_NO_EFFECT_EVIDENCE: EvidenceIdentity = EvidenceIdentity {
     source_locator: "docs/compatibility/SMS1_IO_HIGH_PORT_WRITE_NO_EFFECT_20261227.md",
     source_revision: "SMS1-IO-HIGH-WRITE-NOEFFECT-20261227-r1",
     observation_scenario: Some(
-        "SMS1 NTSC Japan writes to low-byte $C0-$EF complete without a peripheral state effect",
+        "SMS1 NTSC Japan writes to low-byte $C0-$DF complete without a peripheral state effect",
     ),
 };
 
