@@ -1,7 +1,7 @@
 # SUN V2 — roadmap operacional
 
 **Atualizado:** 27/12/2026
-**Main de referência:** `d787a7c0aca3f62e2011e077dcb38645357dbeb9` (CI pós-merge #52146266748 SUCCESS)
+**Main de referência:** `56d01c8449292afe9fab9938c84480c05d8376df` (CI pós-merge #52156537615 SUCCESS)
 
 ## Estado Z80
 
@@ -9,11 +9,11 @@ PRs #2157 e #2158 MERGED; CI pós-merge #52146266748 SUCCESS. A matriz de prefix
 
 ## Prioridade de produção — primeira sessão SMS1 NTSC Japan com PSG
 
-PR #2159 MERGED: escritas PSG autorizadas do perfil SMS1 em `$40-$7F`, mantendo N02 físico separado e commit CHRONOS exactly-once. A frente corrente é corrigir o ciclo de vida de readiness da GUI: a sessão só fica pronta após o worker emitir `WorkerStatus::Info`, depois de criar runtime e áudio. Isso não declara gameplay.
+PR #2159 MERGED: escritas PSG autorizadas do perfil SMS1 em `$40-$7F`, mantendo N02 físico separado e commit CHRONOS exactly-once. PR #2163 MERGED: teclado → worker → sessão → runtime → máquina → reads Z80 de `$DC/$DD`, com estado ativo-baixo e snapshot V2. Isso não declara gameplay; gamepad e remapeamento continuam pendentes.
 
 Sequência de produção:
-1. Input real: enviar snapshot de teclado da GUI ao worker; integrar estado ativo-baixo e reads de controles $DC/$DD no backend, com snapshot/restore.
-2. Firmware: conectar a seleção explícita da GUI à composição da sessão e preservar o bypass direto apenas como opção explícita.
+1. Input de teclado: IMPLEMENTED/MERGED na PR #2163. Gamepad físico, hotplug e remapeamento permanecem pendentes.
+2. Firmware: branch `feat/sms-firmware-boot-integration-20261227` implementa boot com firmware catalogado, validação novamente no worker/reset e bypass direto como escolha explícita. Estado: IMPLEMENTED candidate; VALIDATED PENDING; MERGED PENDING.
 3. Áudio host: reconciliar o host WASAPI atualmente existente com o alvo CPAL 0.18.2; preservar DSP/resampler/SPSC e a autoridade CHRONOS.
 4. VDP/IRQ: manter raster por fronteiras CHRONOS e INT já propagado; completar validação end-to-end. $BF status read e H/V counters permanecem bloqueados até contrato/evidência específicos.
 5. Apresentação: garantir frame completo/atômico, RGBA, presenter Slint/WGPU e encerramento coordenado de worker/áudio.
