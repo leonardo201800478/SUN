@@ -20,6 +20,7 @@ pub enum CommandId {
     SetSpriteLimitEnabled(bool),
     ToggleFullscreen,
     Start,
+    ConsolePause,
     Pause,
     Stop,
     Reset,
@@ -81,6 +82,7 @@ impl CommandId {
             "video.sprite-limit.off" => Self::SetSpriteLimitEnabled(false),
             "view.fullscreen" => Self::ToggleFullscreen,
             "session.start" => Self::Start,
+            "session.console-pause" => Self::ConsolePause,
             "session.pause" => Self::Pause,
             "session.stop" => Self::Stop,
             "session.reset" => Self::Reset,
@@ -125,6 +127,10 @@ mod tests {
         assert_eq!(
             CommandId::parse("graphics.renderer.opengl"),
             Some(CommandId::SelectRendererOpenGl)
+        );
+        assert_eq!(
+            CommandId::parse("session.console-pause"),
+            Some(CommandId::ConsolePause)
         );
         assert_eq!(
             CommandId::parse("session.step-frame"),
