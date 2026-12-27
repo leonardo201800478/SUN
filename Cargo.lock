@@ -4287,6 +4287,7 @@ dependencies = [
 name = "sun-z80-core"
 version = "0.1.0"
 dependencies = [
+ "sha1",
  "sun-bus-core",
  "sun-device-contracts",
 ]
