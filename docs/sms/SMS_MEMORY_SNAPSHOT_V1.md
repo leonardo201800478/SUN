@@ -1,6 +1,6 @@
 # SMS Memory Snapshot v1
 
-**Status:** IMPLEMENTED on branch; CI validation pending.  
+**Status:** IMPLEMENTED on branch; CI validation pending.
 **Scope:** device-local mutable state of `sun-sms-memory`. This is not the composed Z80/SMS machine snapshot and does not close Z80-08A.
 
 ## Contract
