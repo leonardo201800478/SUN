@@ -1,7 +1,7 @@
 # SMS Machine Snapshot v1
 
-**Status:** IMPLEMENTED — candidate on `feat/sms-machine-composite-snapshot-v1-20261227`; VALIDATED: PENDING; MERGED: PENDING.  
-**Base:** `371e07648a7888c4db63013f4f315a9b6adb33a4` (PR #2152 merge).  
+**Status:** IMPLEMENTED — candidate on `feat/sms-machine-composite-snapshot-v1-20261227`; VALIDATED: PENDING; MERGED: PENDING.
+**Base:** `371e07648a7888c4db63013f4f315a9b6adb33a4` (PR #2152 merge).
 **Scope:** process-local, in-memory composition of machine-owned state. This is not a disk format or a claim that the complete SMS runtime/replay is finished.
 
 ## Contract
