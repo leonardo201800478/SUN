@@ -492,7 +492,8 @@ fn run_sms_worker_loop<S, R>(
             Ok(WorkerCommand::ConsolePause) => {
                 session.request_console_pause();
                 let _ = statuses.send(WorkerStatus::Info(
-                    "PAUSE do console: borda NMI publicada no Z80; CHRONOS segue avançando.".to_owned(),
+                    "PAUSE do console: borda NMI publicada no Z80; CHRONOS segue avançando."
+                        .to_owned(),
                 ));
                 continue;
             }
