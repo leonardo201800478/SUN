@@ -178,6 +178,14 @@ impl SmsRuntime {
         self.sprite_limit_mode
     }
 
+    /// Publish one console PAUSE press as an NMI edge at the current CHRONOS boundary.
+    ///
+    /// The request only updates the Z80 input latch; it does not advance CHRONOS,
+    /// pause the runtime worker, or acknowledge/service the interrupt immediately.
+    pub fn request_console_pause(&mut self) {
+        self.machine.request_console_pause();
+    }
+
     /// Assert the CPU RESET input without reconstructing the full runtime session.
     ///
     /// The runtime must have been composed with its originating context authority.
