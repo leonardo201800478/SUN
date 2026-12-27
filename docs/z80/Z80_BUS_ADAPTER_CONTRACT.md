@@ -204,3 +204,10 @@ E4B não introduz um tipo novo de ciclo físico ou regra de commit no adapter. O
 ## Addendum — DD/FD E4C indexed INC/DEC (26/12/2026)
 
 E4C uses ordinary, independent bus transactions for prefix/opcode fetch, displacement read, effective-address read and effective-address write. The CPU-local read-modify-write continuation is represented by `MemoryReadPurpose::IndexedIncDec`, `MemoryReadPurpose::IndexedIncDecPendingWrite` and `MemoryWritePurpose::IndexedIncDec`; the adapter does not infer a new electrical cycle or merge the read and write transactions. The effective read has the normal memory-read sample/commit and is followed by one CPU-local T4 before the write transaction is opened. Flags commit at that T4 boundary; the write still requires its own sample/commit receipt at the adapter's declared completion boundary. WAIT remains attached only to the external M1/read/write transactions; the five post-displacement internal T-states and read T4 are CPU-local. Snapshot v39 preserves the CPU continuation, while the adapter snapshot preserves the independent pending bus transaction and WAIT/sample/commit ledger. This does not claim a physical pin-level T4/WR relationship beyond the existing bus contract.
+
+
+## Operational addendum — 27/12/2026: SMS machine snapshot composition
+
+PR #2153 introduces a consumer of the bridge-owned bus-adapter snapshot through `SmsMachineSnapshotV1`. It preserves the active adapter transaction key/operation/address/data, pending WAIT sample/cursor and associated pending I/O or mapper authorization. Restore validates that these transaction identities still match before committing the staged bridge/device state; pending mapper writes are re-authorized by SmsMemory under a new generation.
+
+This composes the bridge-owned adapter state only. It does not serialize the global CHRONOS coordinator's deadline/watermark ledger or external replay/input queues and does not close the broader R1/G5 snapshot contract. Candidate CI #52093576114 passed on HEAD `085e44e103294d860b9a589883d382731c0bc34a`; PR merge remains pending.
