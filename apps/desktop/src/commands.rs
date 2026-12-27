@@ -120,7 +120,9 @@ mod tests {
         );
         assert_eq!(
             CommandId::parse("firmware.boot-mode:compatibility_bypass"),
-            Some(CommandId::SetFirmwareBootMode("compatibility_bypass".to_owned()))
+            Some(CommandId::SetFirmwareBootMode(
+                "compatibility_bypass".to_owned()
+            ))
         );
         assert_eq!(CommandId::parse("firmware.boot-mode:unknown"), None);
         assert_eq!(
