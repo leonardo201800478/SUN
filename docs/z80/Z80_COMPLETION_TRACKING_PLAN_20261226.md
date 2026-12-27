@@ -41,6 +41,13 @@ Não fechar esta PR apenas porque o plano foi aprovado, porque todos os códigos
 - PR #2134 (YM2413/Manus) permanece pausada/intocada; PR #2050 permanece HOLD; PR #2054 permanece fora do escopo deste plano.
 - Não versionar ROMs, BIOS, dumps protegidos ou artefatos não redistribuíveis. Não executar ROM/BIOS antes da etapa manual autorizada após runtime SMS executável.
 
+## 2.1. PR #2150 — extração BASE decode (em validação)
+
+- **IMPLEMENTED:** helpers puros BASE extraídos para `crates/z80-core/src/base_decode.rs`; sequenciamento, microestados, transações, T-states, WAIT e snapshots continuam em `lib.rs`.
+- **OBSERVATION:** no CI do HEAD `2b9ea480741c5150da23d1792e0476116c9a84af`, Rustfmt, Clippy, release build, R3, A08-5, classificação de impacto e higiene documental passaram. Os testes do workspace e SMS falharam no mesmo teste novo `conditional_control_flow_classifiers_cover_all_conditions` (221/222 no `sun-z80-core`).
+- **Causa identificada:** o teste construía opcodes JR com OR (`0x20 | condition << 3`), que para condições 4–7 reutilizava indevidamente opcodes válidos por sobreposição do bit 5. O classificador não é a origem da falha; o teste deve usar soma para gerar as codificações fora do conjunto JR cc.
+- **CORREÇÃO EM ANDAMENTO:** trocar a construção do opcode de teste para `0x20 + (condition << 3)`, mantendo os quatro casos JR válidos e exercitando entradas inválidas distintas. A PR permanece sem merge até novo CI integral PASS.
+
 ## 3. Baseline confirmado e progresso já integrado
 
 | Item | Estado em 2026-12-26 | Evidência / observação |
@@ -939,3 +946,19 @@ A implementação V1 do SUN foi consultada como fonte direta de comportamento pa
 - Novo HEAD após correção: aguarda CI integral no SHA exato. O resultado anterior permanece FAIL e não é promovido a PASS; merge bloqueado até a nova execução concluir com sucesso.
 - Segundo ciclo no HEAD `b3d87dd90b40bc80ab4d29c5f93b4b8c40e1b1e8`: **FAIL** novamente por ordem dos módulos em `lib.rs` (`architectural_state` deve preceder `cb_decode` segundo rustfmt). Os jobs workspace e pacote Z80 falharam somente em `cargo fmt`; Release build, A08-5, R3, documentação e R4 probes passaram. Correção adicional aplicada na mesma branch, reordenando os módulos; CI do novo HEAD permanece pendente.
 - Terceiro ciclo no HEAD `6dad743693d162d44e18112e11cb17daa7da0b71`: **FAIL** em Clippy, não em Rustfmt. A extração deixou dois doc comments sem função associada em `lib.rs` (linhas 1177 e 1250), acionando `clippy::empty_line_after_doc_comments` nos jobs workspace e Z80. Release build, A08-5, R3, documentação e R4 probes passaram. Correção: remover os comentários órfãos e associar a documentação RRD/RLD diretamente ao helper em `ed_decode.rs`; o comentário de block-I/O era inadequado à função restante e foi removido. Novo CI pendente.
+
+
+### Checkpoint incremental — 2026-12-27 — BASE decode extraction
+
+- **PR #2149 — ED decode module: MERGED.** Merge SHA `0296a01f1370798e1213a8386c5119f860a48da2`; pós-merge CI `52055381096`: SUCCESS em todos os gates aplicáveis, incluindo Rustfmt, Clippy, testes completos do workspace Windows, regressões direcionadas SMS, release build, A08-5, R3, documentação e gate agregador. Jobs condicionais SKIPPED permanecem fora da classificação PASS.
+- **PR seguinte — BASE decode module: IMPLEMENTATION IN PROGRESS.** Branch `refactor/z80-base-decode-module-20261227`, baseada no SHA acima. Extraídos para `crates/z80-core/src/base_decode.rs` 12 helpers puros: condições de salto absoluto/relativo, classificação das operações ALU8 (imediato, (HL) e registradores), INC/DEC de pares e registradores, ADD HL/pares, cálculo de flags e campos de transferência entre registradores.
+- **Fronteira preservada:** `lib.rs` continua proprietário da execução das instruções, fases internas, T-states, microestados, WAIT, transações de barramento, snapshots e efeitos arquiteturais. Helpers de indexação/DD/FD não foram movidos nesta fatia; `alu8.rs`, `cb_decode.rs` e `ed_decode.rs` mantêm seus contratos.
+- **Contrato de preservação:** nenhuma alteração intencional de opcodes admitidos, resultados, flags, WZ/MEMPTR, Q, timing, sequência de transações, WAIT, snapshots ou API. Extração estrutural sem promoção de OBSERVATION/UNKNOWN a FACT.
+- **Validação:** pendente no HEAD da PR; não declarar IMPLEMENTED/VALIDATED/MERGED antes do CI exato concluir.
+
+- **Cobertura discriminante adicionada:** testes unitários em `base_decode.rs` exercitam as oito condições de salto (incluindo JR e famílias JP/CALL/RET), todas as classes ALU8 e rejeição de `(HL)` no decoder de registradores, campos de transferência (incluindo HALT/memória), INC/DEC de registradores e pares, ADD HL/indexado e preservação de flags/carry. Expectativas foram revisadas antes da nova execução; CI do HEAD atualizado ainda pendente.
+
+### Correção de CI — PR #2150
+
+- Primeiro ciclo completo de qualidade no HEAD `c49bcadff11e7fc45cef8b048631f508d039d63b`: **FAIL** em `cargo fmt --all -- --check`, exclusivamente por quebras de linha/ordenação de imports nos testes novos de `base_decode.rs`. A execução não indicou falha semântica; Clippy e testes dependentes foram bloqueados pelo gate de formatação. A08-5, R3, documentação e classificação de impacto passaram.
+- Correção aplicada na mesma branch: alinhamento exato das quatro diferenças reportadas pelo rustfmt. O CI do novo HEAD será a evidência válida; a execução anterior permanece FAIL.
