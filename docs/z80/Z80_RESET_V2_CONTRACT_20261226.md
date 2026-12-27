@@ -61,6 +61,7 @@ The profile policy is separate from the physical device identity. It does not cl
 - `Z80::begin_reset(new_generation, policy)`: core transition; direct callers must also fence their bus adapter.
 - `Z80ChronosBridge::reset_cpu(policy)`: integrated CPU/adapter/CHRONOS transition, with atomic staging and fail-closed endpoint/cancellation handling.
 - `SmsMachine::reset_cpu(&mut context_authority)`: admitted SMS1 profile entry point; advances the context authority and clears machine-owned pending CPU/device authorizations.
+- `SmsRuntime::reset_cpu()`: production runtime entry point. The default profile session retains the originating authority; runtimes composed without one fail closed with `ContextAuthorityUnavailable`.
 
 The reset receipt records old/new generations, reset timestamp, cancelled transaction key, cancelled grant ID and the three-T-state hold duration.
 
@@ -75,5 +76,5 @@ The reset receipt records old/new generations, reset timestamp, cancelled transa
 - Core: documented register/interrupt reset values, preservation of unspecified programmer-visible state, WZ/Q UNKNOWN policy, exactly three reset T-states, invalid-generation atomicity and mid-hold snapshot/restore.
 - Adapter: owner-bound generation advance, pending transaction cancellation, stale-key fencing and non-cancellable ledger failure.
 - Bridge: pending grant/transaction fencing, CHRONOS time preservation and pending-endpoint fail-closed behavior.
-- SMS machine: context-authority advancement, pending machine authorization cleanup, peripheral-state preservation and three reset-hold T-states.
+- SMS machine/runtime: context-authority advancement, pending machine authorization cleanup, peripheral-state preservation, three reset-hold T-states and runtime fail-closed behavior without authority.
 - ROM/BIOS execution is intentionally excluded until the Z80 completion gates authorize it.
