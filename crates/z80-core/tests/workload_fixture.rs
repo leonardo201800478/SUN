@@ -51,7 +51,7 @@ use sun_device_contracts::{
 };
 use sun_z80_core::{
     IoCyclePhase, M1Phase, MemoryReadPhase, MemoryWritePhase, Z80, Z80Action,
-    Z80ArchitecturalState, Z80Error, Z80Registers, Z80TStateInput,
+    Z80AlternateRegisters, Z80ArchitecturalState, Z80Error, Z80Registers, Z80TStateInput,
 };
 
 /// Identidade da CPU do fixture (owner/generation), idêntica à dos testes
@@ -465,7 +465,15 @@ fn run_one_instruction_inner(
         assert!(guard < 10_000, "instrução não terminou (loop de fixture)");
         if snapshot_roundtrip {
             let snapshot = cpu.snapshot();
-            *cpu = Z80::restore(snapshot).expect("snapshot da microsequência deve restaurar");
+            match Z80::restore(snapshot.clone()) {
+                Ok(restored) => *cpu = restored,
+                Err(error) => {
+                    eprintln!(
+                        "snapshot restore failed before next action: {error:?}; snapshot={snapshot:#?}"
+                    );
+                    return Err(error);
+                }
+            }
         }
         let dbg_action = cpu.next_action();
         if std::env::var("Z80_FIXTURE_DEBUG").is_ok() {
@@ -1511,6 +1519,165 @@ fn repeated_index_prefix_nop_fallback_regressions_retain_prefix_overhead() {
         assert_eq!(cpu.architectural_state().iy, 0xB2B2);
         assert_eq!(cpu.architectural_state().f, 0xD5);
         assert!(bus.io_writes.is_empty());
+    }
+}
+
+const Z80_OPCODE_MATRIX_TEXT: &str =
+    include_str!("../../../docs/z80/Z80_OPCODE_MATRIX_20261225.tsv");
+const DD_FD_BASE_FALLBACK_TEST: &str =
+    "dd_fd_base_fallback_matrix_matches_base_semantics_with_one_prefix_m1";
+
+fn dd_fd_base_fallback_opcodes(space: &str) -> Vec<u8> {
+    Z80_OPCODE_MATRIX_TEXT
+        .lines()
+        .skip(1)
+        .filter_map(|line| {
+            let columns: Vec<_> = line.split('\t').collect();
+            (columns.len() == 16 && columns[0] == space && columns[14] == DD_FD_BASE_FALLBACK_TEST)
+                .then(|| {
+                    u8::from_str_radix(columns[1].trim_start_matches("0x"), 16)
+                        .expect("opcode matrix contains a hexadecimal opcode")
+                })
+        })
+        .collect()
+}
+
+fn dd_fd_fallback_architectural_state() -> Z80ArchitecturalState {
+    let mut state = Z80ArchitecturalState::synthetic_zeroed();
+    state.f = 0x00;
+    state.alternate = Z80AlternateRegisters {
+        a: 0xA5,
+        f: 0x5A,
+        bc: 0x1122,
+        de: 0x3344,
+        hl: 0x5566,
+    };
+    state.ix = 0xCAFE;
+    state.iy = 0xBABE;
+    state.iff1 = true;
+    state.iff2 = true;
+    state
+}
+
+fn dd_fd_fallback_fixture_bus(prefix: Option<u8>, opcode: u8) -> FixtureBus {
+    let mut bus = FixtureBus {
+        io_read_byte: 0xA5,
+        ..FixtureBus::default()
+    };
+    bus.load(0x0230, &[0x6C, 0xA7]);
+    bus.load(0x3100, &[0x91, 0xC2]);
+    bus.load(0x1234, &[0x9A, 0xBC]);
+    bus.load(0x4500, &[0x3C, 0xD4]);
+    bus.load(0x6000, &[0x78, 0x56, 0xA5, 0x5A]);
+    if let Some(prefix) = prefix {
+        bus.load(0x4000, &[prefix]);
+    }
+    bus.load(0x4001, &[opcode, 0x34, 0x12, 0x56, 0x78]);
+    bus
+}
+
+#[test]
+fn dd_fd_base_fallback_matrix_matches_base_semantics_with_one_prefix_m1() {
+    let dd_opcodes = dd_fd_base_fallback_opcodes("DD");
+    let fd_opcodes = dd_fd_base_fallback_opcodes("FD");
+    assert_eq!(dd_opcodes, fd_opcodes);
+    assert_eq!(
+        dd_opcodes.len(),
+        165,
+        "the generic fallback matrix excludes only HALT and EX DE,HL, covered by dedicated tests"
+    );
+    assert!(!dd_opcodes.contains(&0x76));
+    assert!(!dd_opcodes.contains(&0xEB));
+
+    for (space, prefix) in [("DD", 0xDD), ("FD", 0xFD)] {
+        for opcode in dd_opcodes.iter().copied() {
+            let mut base_bus = dd_fd_fallback_fixture_bus(None, opcode);
+            let mut prefixed_bus = dd_fd_fallback_fixture_bus(Some(prefix), opcode);
+            // OBSERVATION (V1 F-028): DD/FD is the preceding non-flag-modifying
+            // instruction for SCF/CCF. Seed the BASE oracle with Q=0 so its
+            // q_previous after begin_instruction matches the prefix path's
+            // explicit q_previous=0; the prefixed CPU starts from reset UNKNOWN.
+            let prefixed_architecture = dd_fd_fallback_architectural_state();
+            let mut base_architecture = dd_fd_fallback_architectural_state();
+            base_architecture.q = Some(0);
+
+            let base_registers = Z80Registers {
+                pc: 0x4001,
+                a: 0x5A,
+                bc: 0x0230,
+                de: 0x3100,
+                hl: 0x4500,
+                sp: 0x6000,
+                r: 0x80,
+                i: 0x23,
+            };
+            let prefixed_registers = Z80Registers {
+                pc: 0x4000,
+                ..base_registers
+            };
+            let mut base_cpu = Z80::new_with_identity_and_architectural_state(
+                base_registers,
+                base_architecture,
+                CPU_OWNER,
+                CPU_GENERATION,
+            );
+            let mut prefixed_cpu = Z80::new_with_identity_and_architectural_state(
+                prefixed_registers,
+                prefixed_architecture,
+                CPU_OWNER,
+                CPU_GENERATION,
+            );
+
+            let base_opcode =
+                run_one_instruction_with_snapshot_roundtrip(&mut base_cpu, &mut base_bus)
+                    .unwrap_or_else(|error| panic!("{space} base opcode {opcode:02X}: {error:?}"));
+            let prefixed_opcode =
+                run_one_instruction_with_snapshot_roundtrip(&mut prefixed_cpu, &mut prefixed_bus)
+                    .unwrap_or_else(|error| {
+                        panic!("{space} prefixed opcode {opcode:02X}: {error:?}")
+                    });
+
+            assert_eq!(base_opcode, opcode, "{space} base opcode");
+            assert_eq!(prefixed_opcode, opcode, "{space} prefixed opcode");
+            assert_eq!(
+                prefixed_bus.tstates,
+                base_bus.tstates + 4,
+                "{space} opcode {opcode:02X}: ignored index prefix must add exactly one 4T M1"
+            );
+            assert_eq!(
+                prefixed_cpu.registers().r,
+                base_cpu.registers().r.wrapping_add(1),
+                "{space} opcode {opcode:02X}: ignored index prefix must add exactly one M1 refresh"
+            );
+
+            let mut prefixed_registers = prefixed_cpu.registers();
+            prefixed_registers.r = base_cpu.registers().r;
+            assert_eq!(
+                prefixed_registers,
+                base_cpu.registers(),
+                "{space} opcode {opcode:02X}: BASE architectural registers diverged"
+            );
+            assert_eq!(
+                prefixed_cpu.architectural_state(),
+                base_cpu.architectural_state(),
+                "{space} opcode {opcode:02X}: BASE architectural state diverged"
+            );
+
+            let mut prefixed_ram = prefixed_bus.ram.clone();
+            prefixed_ram.remove(&0x4000);
+            assert_eq!(
+                prefixed_ram, base_bus.ram,
+                "{space} opcode {opcode:02X}: memory effects diverged"
+            );
+            assert_eq!(
+                prefixed_bus.io_writes, base_bus.io_writes,
+                "{space} opcode {opcode:02X}: I/O effects diverged"
+            );
+            assert_eq!(
+                prefixed_bus.executed, base_bus.executed,
+                "{space} opcode {opcode:02X}: instruction boundary diverged"
+            );
+        }
     }
 }
 
