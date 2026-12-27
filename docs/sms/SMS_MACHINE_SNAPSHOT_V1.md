@@ -66,3 +66,14 @@ The candidate test `pending_mapper_write_is_reauthorized_after_restore_and_commi
 ## Acceptance gate
 
 Z80-08A remains PENDING until CI validates the exact PR HEAD and discriminating tests cover the pending transaction/WAIT boundaries, atomic rejection and restore/continuation equivalence. A successful compile alone is insufficient.
+
+
+## Acceptance boundary — R1/G5
+
+The snapshot captures the machine-owned bridge state: Z80 execution state, bridge-owned clock domain, bus-adapter transaction, WAIT sample/cursor, memory, VDP, PSG, machine context, I/O authorizations, mapper-write intent/receipt and raster state.
+
+It does **not** capture the global CHRONOS coordinator's deadline book, watermarks, dispatched obligations, external event sources, replay input identity/log/digest/cursor, or caller-owned event queues. Those remain outside this machine snapshot and are required by the broader R1/G5 coherent-cut/replay contract. Therefore this artifact is not evidence that G5 is PASS and does not close all of Z80-08A by itself.
+
+The machine snapshot intentionally derives `Debug` and `Clone`, not structural `PartialEq/Eq`: pending I/O authorization contains opaque credentials that must not be treated as ordinary comparable data. Tests compare the stable device/transaction projections explicitly.
+
+**Candidate validation:** PR #2153, CI #52093576114 SUCCESS on HEAD `085e44e103294d860b9a589883d382731c0bc34a`. Merge remains pending.
