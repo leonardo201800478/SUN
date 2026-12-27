@@ -1,7 +1,7 @@
 # Z80 V2 — estado consolidado e próximos gates
 
 **Atualizado:** 27/12/2026
-**Main:** `5aef182489e864d27f76adc52d8a214417870a7b`
+**Base main desta etapa:** `e1030e03e6dd2dfafdeced818a3749520014881c`
 **CI pós-merge:** #52100242407 — SUCCESS no SHA exato.
 **Escopo:** perfil de compatibilidade de software `SMS1_NTSC_JAPAN`; não é declaração de identidade física nem de compatibilidade comercial.
 
@@ -36,7 +36,7 @@ A matriz contém 1.792 linhas (7 espaços × 256). Contagem de encoding não é 
 
 **178 encodings restantes:** classificados como undefined/reserved pela matriz e rejeitados pelo core. Não são backlog de implementação automática. O manual ZiLOG não documenta semântica portátil para preenchê-los; não inferir comportamento físico nem converter UNKNOWN em NOP.
 
-**Regressão ED — IMPLEMENTED na PR #2155; validação CI pendente:** o probe afirma o conjunto positivo de 78, o complemento exato de 178 como Unsupported e `ed_other` vazio. Um teste separado percorre os 178 bytes e verifica fault persistente após os dois M1, 8 T-states, PC/R esperados e ausência de escrita em memória, I/O ou fronteira concluída. A matriz usa `EXPECTED_UNSUPPORTED`; nenhum opcode reservado recebe semântica inventada.
+**Regressão ED — VALIDATED e MERGED na PR #2155:** o probe afirma o conjunto positivo de 78, o complemento exato de 178 como Unsupported e `ed_other` vazio. Um teste separado percorre os 178 bytes e verifica fault persistente após os dois M1, 8 T-states, PC/R esperados e ausência de escrita em memória, I/O ou fronteira concluída. A matriz usa `EXPECTED_UNSUPPORTED`; nenhum opcode reservado recebe semântica inventada.
 
 ## 3. Marcos integrados
 
@@ -48,8 +48,8 @@ A matriz contém 1.792 linhas (7 espaços × 256). Contagem de encoding não é 
 
 ## 4. Próxima sequência
 
-1. **Validar e integrar a regressão ED** da PR #2155; estados IMPLEMENTED até os workflows do SHA exato passarem, depois VALIDATED/MERGED.
-2. E8: confirmar source/release do binário ZEXDOC, harness isolado e seleção do subconjunto; executar ZEXDOC primeiro, depois ZEXALL. Enquanto a proveniência dos binários não estiver resolvida, manter BLOCKED/NOT RUN.
+1. **E8 harness:** IMPLEMENTED na PR #2156; dois testes ignored verificam SHA-1 oficial v0.21, 79 grupos CRC e SCF/CCF. Execução NOT RUN até os arquivos locais serem fornecidos.
+2. Executar ZEXDOC primeiro e ZEXALL depois, ambos em Release. Não declarar PASS sem SHA-1 confirmado e todos os 79 grupos aprovados.
 3. Fechar 12 regressões diretas de sequência combinada na matriz de prefixos (92 sequências classificadas): prefixos repetidos com operandos, fallback DD/FD→ED, EX DE,HL com prefixo ignorado, HALT prefixado e fallback NOP.
 4. Fechar reconciliação diferencial BASE/CB/ED/DD/FD/DDCB/FDCB, sem confundir IMPLEMENTED com cobertura de conformance.
 5. Tratar BUSREQ/BUSACK e snapshot/replay global somente conforme contratos e evidência próprios.
