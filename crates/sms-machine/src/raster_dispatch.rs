@@ -214,6 +214,14 @@ impl SmsMachine {
         {
             return Err(VdpRasterDispatchError::SoftwareRasterProfileMismatch);
         }
+        let expected_identity = TemporalIdentity::new(
+            self.context.z80_owner(),
+            self.context.generation(),
+        )
+        .map_err(|_| VdpRasterDispatchError::InvalidIdentity)?;
+        if cursor.identity != expected_identity {
+            return Err(VdpRasterDispatchError::IdentityMismatch);
+        }
         if self.vdp.part_number() != VdpPartNumber::Sms3155124
             || cursor.region != VdpRegion::Ntsc
             || cursor.display_height != DisplayHeight::Lines192
