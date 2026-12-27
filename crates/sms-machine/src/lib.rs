@@ -446,6 +446,7 @@ impl SmsMachine {
             memory,
             vdp,
             psg,
+            // SMS1_NTSC_JAPAN software-profile all-input default; not a universal physical reset claim.
             controller_port_3f: 0xFF,
             controller_input: SmsControllerInput::default(),
             active_instruction_id: None,
@@ -468,10 +469,11 @@ impl SmsMachine {
     /// operation.
     ///
     /// Physical SMS1 `/WAIT` timing remains `UNKNOWN`. This policy never runs for
-    /// unadmitted I/O (VDP status read `$BF`, counter reads `$7E/$7F`, controller
-    /// reads `$DC/$DD`, port `$3F` writes), unsupported `FFFC` control bits, unmapped memory,
-    /// unsupported VDP register writes, or non-compatibility contexts; those
-    /// remain fail-closed (`None`).
+    /// unadmitted I/O (VDP status read `$BF`, counter reads `$7E/$7F`, other unknown
+    /// ports), unsupported `FFFC` control bits, unmapped memory, unsupported VDP
+    /// register writes, or non-compatibility contexts; those remain fail-closed
+    /// (`None`). `$DC/$DD` reads, `$3E` RAM/I/O control and `$3F` controller-port
+    /// writes have separate profile-scoped authorizations.
     pub fn software_modeled_wait_sample(&self, action: Z80Action) -> Option<WaitSampleInput> {
         if !self.is_sms1_software_compatibility_context() {
             return None;
@@ -1963,7 +1965,7 @@ impl SmsMachine {
                 }
                 Some(SmsIoReadTarget::ControllerPortA) => {
                     let value = if self.memory.memory_control().io_enabled() {
-                        self.controller_input.port_dc_value()
+                        self.controller_port_a_value()
                     } else {
                         0xFF
                     };
@@ -1973,7 +1975,7 @@ impl SmsMachine {
                 }
                 Some(SmsIoReadTarget::ControllerPortB) => {
                     let value = if self.memory.memory_control().io_enabled() {
-                        self.controller_input.port_dd_value()
+                        self.controller_port_b_value()
                     } else {
                         0xFF
                     };
@@ -1997,7 +1999,12 @@ impl SmsMachine {
         if let Some((target, data, effect_id)) = io_write
             && matches!(action, Z80Action::IoWrite(pins) if pins.device_commit_pending)
         {
-            let (bridge, vdp, memory) = (&mut self.bridge, &mut self.vdp, &mut self.memory);
+            let (bridge, vdp, memory, controller_port_3f) = (
+                &mut self.bridge,
+                &mut self.vdp,
+                &mut self.memory,
+                &mut self.controller_port_3f,
+            );
             let receipt = match target {
                 SmsIoWriteTarget::Psg(_) | SmsIoWriteTarget::PsgSoftwareCompatibility => bridge
                     .commit_io_write(
@@ -2038,13 +2045,27 @@ impl SmsMachine {
                         CommitError::Transaction(error) => SmsMachineError::VdpCommit(error),
                         CommitError::Effect(never) => match never {},
                     })?,
-                SmsIoWriteTarget::MemoryControlSystemRamEnable => bridge
+                SmsIoWriteTarget::MemoryControlRamAndIoEnable => bridge
                     .commit_io_write(
                         grant,
                         BusBoundary::IoWriteOperationCompletion,
                         effect_id,
                         || {
                             memory.write_memory_control_port(data);
+                            Ok::<(), Infallible>(())
+                        },
+                    )
+                    .map_err(|error| match error {
+                        CommitError::Transaction(error) => SmsMachineError::IoWriteCommit(error),
+                        CommitError::Effect(never) => match never {},
+                    })?,
+                SmsIoWriteTarget::ControllerPortControl => bridge
+                    .commit_io_write(
+                        grant,
+                        BusBoundary::IoWriteOperationCompletion,
+                        effect_id,
+                        || {
+                            *controller_port_3f = data;
                             Ok::<(), Infallible>(())
                         },
                     )
@@ -2222,7 +2243,8 @@ impl SmsMachine {
                         PortMatch::new(0x0040, 0x00C0).unwrap(),
                         PortMatch::new(0x00BE, 0x00FF).unwrap(),
                         PortMatch::new(0x00BF, 0x00FF).unwrap(),
-                        PortMatch::new(0x003E, 0x00FF).unwrap(),
+                        PortMatch::new(0x0000, 0x00C1).unwrap(),
+                        PortMatch::new(0x0001, 0x00C1).unwrap(),
                         PortMatch::new(0x00C0, 0x00E0).unwrap(),
                     ]
                     .contains(&authorization.port())
@@ -2231,7 +2253,8 @@ impl SmsMachine {
                         "sms1.psg.data-write"
                             | "sms1.vdp.data-write"
                             | "sms1.vdp.control-write"
-                            | "sms1.memory-control.system-ram-enable"
+                            | "sms1.memory-control.ram-and-io-enable"
+                            | "sms1.controller.port-control-write"
                             | "sms1.io.high-port-write-no-effect"
                     )
             }
@@ -2253,6 +2276,8 @@ impl SmsMachine {
         match decoded {
             SmsIoWriteTarget::PsgSoftwareCompatibility => PortMatch::new(0x0040, 0x00C0),
             SmsIoWriteTarget::HighPortWriteNoEffect => PortMatch::new(0x00C0, 0x00E0),
+            SmsIoWriteTarget::MemoryControlRamAndIoEnable => PortMatch::new(0x0000, 0x00C1),
+            SmsIoWriteTarget::ControllerPortControl => PortMatch::new(0x0001, 0x00C1),
             _ if decoded.is_software_compatibility() => {
                 PortMatch::new(u16::from(port_address as u8), 0x00FF)
             }
@@ -2278,7 +2303,8 @@ impl SmsMachine {
         }
         match decoded {
             SmsIoWriteTarget::PsgSoftwareCompatibility
-            | SmsIoWriteTarget::HighPortWriteNoEffect => {
+            | SmsIoWriteTarget::HighPortWriteNoEffect
+            | SmsIoWriteTarget::ControllerPortControl => {
                 authorization.basis() == IoAuthorizationBasis::SoftwareCompatibility
             }
             SmsIoWriteTarget::Psg(io_decode::N02PsgWrite::Tone0VolumeLatch) => {
@@ -2295,9 +2321,9 @@ impl SmsMachine {
                 authorization.basis() == IoAuthorizationBasis::SoftwareCompatibility
                     && self.vdp.can_write_control_port(pins.data)
             }
-            SmsIoWriteTarget::MemoryControlSystemRamEnable => {
+            SmsIoWriteTarget::MemoryControlRamAndIoEnable => {
                 authorization.basis() == IoAuthorizationBasis::SoftwareCompatibility
-                    && (pins.data ^ self.memory.memory_control().port_value()) & !0x10 == 0
+                    && (pins.data ^ self.memory.memory_control().port_value()) & !0x14 == 0
             }
         }
     }
@@ -2369,6 +2395,40 @@ impl SmsMachine {
     /// mutate CPU, VDP, PSG, mapper, or bus transaction state.
     pub fn set_controller_input(&mut self, input: SmsControllerInput) {
         self.controller_input = input;
+    }
+
+    fn controller_port_a_value(&self) -> u8 {
+        let mut value = self.controller_input.port_dc_value();
+        // Port A TR is read on $DC bit 5; $3F bit 0 selects direction and
+        // bit 4 supplies the output level.
+        if self.controller_port_3f & 0x01 == 0 {
+            value = (value & !0x20) | ((self.controller_port_3f & 0x10) << 1);
+        }
+        value
+    }
+
+    fn controller_port_b_value(&self) -> u8 {
+        let mut value = self.controller_input.port_dd_value();
+        // Port B TR is read on $DD bit 3; $3F bit 2 selects direction and
+        // bit 6 supplies the output level.
+        if self.controller_port_3f & 0x04 == 0 {
+            value = (value & !0x08) | ((self.controller_port_3f & 0x40) >> 3);
+        }
+
+        // The admitted SMS1 NTSC Japan software profile has no usable TH
+        // input: when either TH pin is configured as an output, the matching
+        // $DD read bit is observed low regardless of the programmed output
+        // level. This is a profile compatibility rule, not a physical
+        // identity claim for unresolved board revisions.
+        if self.is_sms1_software_compatibility_context() {
+            if self.controller_port_3f & 0x02 == 0 {
+                value &= !0x40; // Port A TH -> $DD bit 6.
+            }
+            if self.controller_port_3f & 0x08 == 0 {
+                value &= !0x80; // Port B TH -> $DD bit 7.
+            }
+        }
+        value
     }
 
     pub const fn controller_input(&self) -> SmsControllerInput {
@@ -7720,8 +7780,8 @@ mod tests {
 
         let ram_control = machine
             .resolve_io_write_authorization(
-                IoOperationId::new("sms1.memory-control.system-ram-enable").unwrap(),
-                PortMatch::new(0x003E, 0x00FF).unwrap(),
+                IoOperationId::new("sms1.memory-control.ram-and-io-enable").unwrap(),
+                PortMatch::new(0x0000, 0x00C1).unwrap(),
             )
             .unwrap();
         assert_eq!(
@@ -7734,8 +7794,8 @@ mod tests {
         assert!(ram_control.authorizes_port_write(0xA13E));
         assert_eq!(
             machine.resolve_io_write_authorization(
-                IoOperationId::new("sms1.memory-control.system-ram-enable").unwrap(),
-                PortMatch::new(0x003F, 0x00FF).unwrap(),
+                IoOperationId::new("sms1.memory-control.ram-and-io-enable").unwrap(),
+                PortMatch::new(0x0001, 0x00C1).unwrap(),
             ),
             Err(AuthorizationError::Blocked)
         );
@@ -7939,8 +7999,8 @@ mod tests {
         );
         assert_eq!(
             machine.resolve_io_write_authorization(
-                IoOperationId::new("sms1.memory-control.system-ram-enable").unwrap(),
-                PortMatch::new(0x003E, 0x00FF).unwrap(),
+                IoOperationId::new("sms1.memory-control.ram-and-io-enable").unwrap(),
+                PortMatch::new(0x0000, 0x00C1).unwrap(),
             ),
             Err(AuthorizationError::Blocked)
         );
@@ -8056,7 +8116,9 @@ mod tests {
 
     #[test]
     fn software_port_3e_toggles_system_ram_and_commits_once_at_io_completion() {
-        let program = vec![0x3E, 0xBB, 0xD3, 0x3E, 0x3E, 0xAB, 0xD3, 0x3E];
+        let program = vec![
+            0x3E, 0xAF, 0xD3, 0x3E, 0x3E, 0xBB, 0xD3, 0x3E, 0x3E, 0xAB, 0xD3, 0x3E,
+        ];
         let cartridge = Cartridge::new_linear(program).unwrap();
         let memory = SmsMemory::new(
             cartridge,
@@ -8071,25 +8133,190 @@ mod tests {
         );
 
         assert_eq!(machine.memory().read(0xC000), BusRead::Driven(0x5A));
-        assert_eq!(run_fixture_instruction(&mut machine), 0x3E); // LD A,$BB
-        assert_eq!(run_fixture_instruction(&mut machine), 0xD3); // OUT ($3E),A
+        assert_eq!(run_fixture_instruction(&mut machine), 0x3E); // LD A,$AF: disable I/O
+        assert_eq!(run_fixture_instruction(&mut machine), 0xD3); // OUT mirror, A
+        assert_eq!(machine.memory().memory_control().port_value(), 0xAF);
+        assert!(machine.memory().memory_control().system_ram_enabled());
+        assert!(!machine.memory().memory_control().io_enabled());
+        assert_eq!(machine.memory().read(0xC000), BusRead::Driven(0x5A));
+        let terminal = machine.bridge().adapter().snapshot().terminal.unwrap();
+        assert!(terminal.is_committed(0));
+        assert!(terminal.commit_effect_id(0).is_some());
+        assert!(!machine.bridge().adapter().has_pending_transaction());
+
+        assert_eq!(run_fixture_instruction(&mut machine), 0x3E); // LD A,$BB: disable RAM
+        assert_eq!(run_fixture_instruction(&mut machine), 0xD3); // OUT mirror, A
         assert_eq!(machine.memory().memory_control().port_value(), 0xBB);
         assert!(!machine.memory().memory_control().system_ram_enabled());
+        assert!(machine.memory().memory_control().io_enabled());
         assert_eq!(machine.memory().read(0xC000), BusRead::Unmapped);
         let terminal = machine.bridge().adapter().snapshot().terminal.unwrap();
         assert!(terminal.is_committed(0));
         assert!(terminal.commit_effect_id(0).is_some());
         assert!(!machine.bridge().adapter().has_pending_transaction());
 
-        assert_eq!(run_fixture_instruction(&mut machine), 0x3E); // LD A,$AB
-        assert_eq!(run_fixture_instruction(&mut machine), 0xD3); // OUT ($3E),A
+        assert_eq!(run_fixture_instruction(&mut machine), 0x3E); // LD A,$AB: re-enable both
+        assert_eq!(run_fixture_instruction(&mut machine), 0xD3); // OUT mirror, A
         assert_eq!(machine.memory().memory_control().port_value(), 0xAB);
         assert!(machine.memory().memory_control().system_ram_enabled());
+        assert!(machine.memory().memory_control().io_enabled());
         assert_eq!(machine.memory().read(0xC000), BusRead::Driven(0x5A));
         let terminal = machine.bridge().adapter().snapshot().terminal.unwrap();
         assert!(terminal.is_committed(0));
         assert!(terminal.commit_effect_id(0).is_some());
         assert!(!machine.bridge().adapter().has_pending_transaction());
+    }
+
+    #[test]
+    fn software_port_3e_joy_bit_disables_and_restores_controller_reads() {
+        let program = vec![
+            0x3E, 0xAF, 0xD3, 0x3E, // LD A,$AF; OUT ($3E),A — disable I/O
+            0xDB, 0xDC, // IN A,($DC) — disabled port reads as $FF
+            0x3E, 0xAB, 0xD3, 0x3E, // LD A,$AB; OUT ($3E),A — re-enable I/O
+            0xDB, 0xDC, // IN A,($DC) — controller input visible again
+        ];
+        let mut machine = synthetic_machine_with_context(
+            program,
+            0xAB,
+            Z80Registers::default(),
+            software_compatibility_context(),
+        );
+        machine.set_controller_input(SmsControllerInput {
+            player1_up: true,
+            ..SmsControllerInput::default()
+        });
+
+        assert_eq!(run_fixture_instruction(&mut machine), 0x3E);
+        assert_eq!(run_fixture_instruction(&mut machine), 0xD3);
+        assert!(!machine.memory().memory_control().io_enabled());
+        assert_eq!(run_fixture_instruction(&mut machine), 0xDB);
+        assert_eq!(machine.bridge().cpu().registers().a, 0xFF);
+
+        assert_eq!(run_fixture_instruction(&mut machine), 0x3E);
+        assert_eq!(run_fixture_instruction(&mut machine), 0xD3);
+        assert!(machine.memory().memory_control().io_enabled());
+        assert_eq!(run_fixture_instruction(&mut machine), 0xDB);
+        assert_eq!(machine.bridge().cpu().registers().a, 0xFE);
+    }
+
+    #[test]
+    fn z80_controller_port_3f_maps_each_tr_th_direction_and_japanese_th_readback() {
+        fn execute(machine: &mut SmsMachine) -> u8 {
+            run_fixture_instruction(machine)
+        }
+
+        let program = vec![
+            0x3E, 0xFE, 0xD3, 0x3F, 0xDB, 0xDC, // P1 TR output high.
+            0x3E, 0xEE, 0xD3, 0x3F, 0xDB, 0xDC, // P1 TR output low.
+            0x3E, 0xFB, 0xD3, 0x3F, 0xDB, 0xDD, // P2 TR output high.
+            0x3E, 0xBB, 0xD3, 0x3F, 0xDB, 0xDD, // P2 TR output low.
+            0x3E, 0xFD, 0xD3, 0x3F, 0xDB, 0xDD, // P1 TH output high; Japan reads low.
+            0x3E, 0xDD, 0xD3, 0x3F, 0xDB, 0xDD, // P1 TH output low; same readback.
+            0x3E, 0xF7, 0xD3, 0x3F, 0xDB, 0xDD, // P2 TH output high; Japan reads low.
+            0x3E, 0x77, 0xD3, 0x3F, 0xDB, 0xDD, // P2 TH output low; same readback.
+        ];
+        let mut machine = synthetic_machine_with_context(
+            program,
+            0xAB,
+            Z80Registers::default(),
+            software_compatibility_context(),
+        );
+        machine.set_controller_input(SmsControllerInput {
+            player1_button_2: true,
+            player2_button_2: true,
+            ..SmsControllerInput::default()
+        });
+
+        // P1 TR: $3F bit 0 is direction; bit 4 is output level; $DC bit 5 is readback.
+        assert_eq!(execute(&mut machine), 0x3E);
+        assert_eq!(execute(&mut machine), 0xD3);
+        assert_eq!(machine.controller_port_3f(), 0xFE);
+        assert_eq!(execute(&mut machine), 0xDB);
+        assert_eq!(machine.bridge().cpu().registers().a, 0xFF);
+        assert_eq!(execute(&mut machine), 0x3E);
+        assert_eq!(execute(&mut machine), 0xD3);
+        assert_eq!(execute(&mut machine), 0xDB);
+        assert_eq!(machine.bridge().cpu().registers().a, 0xDF);
+
+        // P2 TR: $3F bit 2 is direction; bit 6 is output level; $DD bit 3 is readback.
+        assert_eq!(execute(&mut machine), 0x3E);
+        assert_eq!(execute(&mut machine), 0xD3);
+        assert_eq!(execute(&mut machine), 0xDB);
+        assert_eq!(machine.bridge().cpu().registers().a, 0xFF);
+        assert_eq!(execute(&mut machine), 0x3E);
+        assert_eq!(execute(&mut machine), 0xD3);
+        assert_eq!(execute(&mut machine), 0xDB);
+        assert_eq!(machine.bridge().cpu().registers().a, 0xF7);
+
+        // Japanese SMS1 TH output readback is low regardless of $3F output data.
+        for (expected_port_value, expected_read) in
+            [(0xFD, 0xB7), (0xDD, 0xB7), (0xF7, 0x77), (0x77, 0x77)]
+        {
+            assert_eq!(execute(&mut machine), 0x3E);
+            assert_eq!(execute(&mut machine), 0xD3);
+            assert_eq!(machine.controller_port_3f(), expected_port_value);
+            assert_eq!(execute(&mut machine), 0xDB);
+            assert_eq!(machine.bridge().cpu().registers().a, expected_read);
+        }
+    }
+
+    #[test]
+    fn z80_controller_port_3f_write_survives_machine_snapshot_restore() {
+        let program = vec![
+            0x3E, 0xFE, // LD A,$FE: P1 TR output, high level.
+            0xD3, 0x3F, // OUT ($3F),A.
+            0xDB, 0xDC, // IN A,($DC): read P1 TR output level.
+        ];
+        let mut machine = synthetic_machine_with_context(
+            program,
+            0xAB,
+            Z80Registers::default(),
+            software_compatibility_context(),
+        );
+        machine.set_controller_input(SmsControllerInput {
+            player1_button_2: true,
+            ..SmsControllerInput::default()
+        });
+
+        assert_eq!(run_fixture_instruction(&mut machine), 0x3E);
+        assert_eq!(run_fixture_instruction(&mut machine), 0xD3);
+        assert_eq!(machine.controller_port_3f(), 0xFE);
+
+        let snapshot = machine.snapshot().unwrap();
+        machine.controller_port_3f = 0xFF;
+        machine.set_controller_input(SmsControllerInput::default());
+        machine.restore_snapshot(&snapshot).unwrap();
+
+        assert_eq!(machine.controller_port_3f(), 0xFE);
+        assert!(machine.controller_input().player1_button_2);
+        assert_eq!(run_fixture_instruction(&mut machine), 0xDB);
+        assert_eq!(machine.bridge().cpu().registers().a, 0xFF);
+    }
+
+    #[test]
+    fn unsupported_memory_control_slot_bits_block_before_chronos_advances() {
+        let mut machine = synthetic_machine_with_context(
+            vec![0x3E, 0xEB, 0xD3, 0x3E], // LD A,$EB; OUT ($3E),A — unsupported bit 6
+            0xAB,
+            Z80Registers::default(),
+            software_compatibility_context(),
+        );
+        assert_eq!(run_fixture_instruction(&mut machine), 0x3E);
+        machine.begin_instruction().unwrap();
+        loop {
+            let before = machine.current_time();
+            match fixture_step_supported(&mut machine) {
+                MachineStepOutcome::TStateCompleted { .. } => {}
+                MachineStepOutcome::BlockUnresolved {
+                    reason: MachineStepBlockReason::IoWriteAuthorizationMissing,
+                } => {
+                    assert_eq!(machine.current_time(), before);
+                    break;
+                }
+                other => panic!("unsupported memory-control bits must block: {other:?}"),
+            }
+        }
+        assert_eq!(machine.memory().memory_control().port_value(), 0xAB);
     }
 
     #[test]
@@ -8518,7 +8745,7 @@ mod tests {
         });
         assert_eq!(machine.software_modeled_wait_sample(psg_write), expected);
 
-        for blocked_port in [0x9F80_u16, 0x9F81, 0x003E, 0x003F] {
+        for blocked_port in [0x9F80_u16, 0x9F81, 0x0080, 0x0081] {
             let blocked = Z80Action::IoWrite(IoWritePins {
                 transaction_id: 9,
                 phase: IoCyclePhase::T1,

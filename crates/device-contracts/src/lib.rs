@@ -1286,8 +1286,12 @@ const SMS1_PSG_PORT_WINDOW: PortMatch = PortMatch {
     mask: 0x00C0,
 };
 const SMS1_MEMORY_CONTROL_PORT: PortMatch = PortMatch {
-    value: 0x003E,
-    mask: 0x00FF,
+    value: 0x0000,
+    mask: 0x00C1,
+};
+const SMS1_CONTROLLER_PORT_CONTROL: PortMatch = PortMatch {
+    value: 0x0001,
+    mask: 0x00C1,
 };
 const SMS1_HIGH_PORT_NO_EFFECT_WINDOW: PortMatch = PortMatch {
     value: 0x00C0,
@@ -1372,8 +1376,23 @@ const SOFTWARE_COMPATIBILITY_REGISTRY: &[AuthorizationRecord] = &[
             device: SMS_PHYSICAL_IDENTITY_UNRESOLVED,
             sms_hardware_profile: None,
             hardware_requirements: None,
-            operation: IoOperationId("sms1.memory-control.system-ram-enable"),
+            operation: IoOperationId("sms1.memory-control.ram-and-io-enable"),
             port: SMS1_MEMORY_CONTROL_PORT,
+            direction: IoDirection::Write,
+        },
+        evidence: SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+        boundary: CompatibilityBoundary::CompletedIoWriteOperation,
+        rendezvous: IoCommitRendezvous::CpuBridgeCompletion,
+    },
+    AuthorizationRecord {
+        selector: IoCommitAuthorizationSelector {
+            profile: SMS1_COMPATIBILITY_PROFILE,
+            software_model: SMS1_COMPATIBILITY_MODEL,
+            device: SMS_PHYSICAL_IDENTITY_UNRESOLVED,
+            sms_hardware_profile: None,
+            hardware_requirements: None,
+            operation: IoOperationId("sms1.controller.port-control-write"),
+            port: SMS1_CONTROLLER_PORT_CONTROL,
             direction: IoDirection::Write,
         },
         evidence: SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
@@ -2459,14 +2478,14 @@ mod tests {
     }
 
     #[test]
-    fn software_compatibility_system_ram_control_is_exact_and_keeps_physical_identity_unknown() {
+    fn software_compatibility_ram_and_io_control_covers_even_mirrors_and_keeps_identity_unknown() {
         let selector = IoCommitAuthorizationSelector::new(
             ProfileIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
             SoftwareDeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
             DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
                 .unwrap(),
-            IoOperationId::new("sms1.memory-control.system-ram-enable").unwrap(),
-            PortMatch::new(0x003E, 0x00FF).unwrap(),
+            IoOperationId::new("sms1.memory-control.ram-and-io-enable").unwrap(),
+            PortMatch::new(0x0000, 0x00C1).unwrap(),
             IoDirection::Write,
         );
         let runtime = IoCommitRuntimeIdentity::new(17, 3).unwrap();
@@ -2481,20 +2500,46 @@ mod tests {
         assert_eq!(authorization.hardware_requirements(), None);
         assert_eq!(authorization.device().revision(), DeviceRevision::Unknown);
         assert!(authorization.authorizes_port_write(0xA13E));
+        assert!(authorization.authorizes_port_write(0xA100));
+        assert!(!authorization.authorizes_port_write(0xA13F));
 
         let wrong_port = IoCommitAuthorizationSelector::new(
             ProfileIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
             SoftwareDeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
             DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
                 .unwrap(),
-            IoOperationId::new("sms1.memory-control.system-ram-enable").unwrap(),
-            PortMatch::new(0x003F, 0x00FF).unwrap(),
+            IoOperationId::new("sms1.memory-control.ram-and-io-enable").unwrap(),
+            PortMatch::new(0x0001, 0x00C1).unwrap(),
             IoDirection::Write,
         );
         assert_eq!(
             resolve_software_compatibility_io_commit_authorization(wrong_port, runtime),
             Err(AuthorizationError::Blocked)
         );
+    }
+
+    #[test]
+    fn software_compatibility_controller_port_control_write_covers_odd_mirrors() {
+        let selector = IoCommitAuthorizationSelector::new(
+            ProfileIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            SoftwareDeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
+                .unwrap(),
+            IoOperationId::new("sms1.controller.port-control-write").unwrap(),
+            PortMatch::new(0x0001, 0x00C1).unwrap(),
+            IoDirection::Write,
+        );
+        let runtime = IoCommitRuntimeIdentity::new(17, 3).unwrap();
+        let authorization =
+            resolve_software_compatibility_io_commit_authorization(selector, runtime).unwrap();
+
+        assert_eq!(
+            authorization.basis(),
+            IoAuthorizationBasis::SoftwareCompatibility
+        );
+        assert!(authorization.authorizes_port_write(0x003F));
+        assert!(authorization.authorizes_port_write(0xA101));
+        assert!(!authorization.authorizes_port_write(0x003E));
     }
 
     #[test]
