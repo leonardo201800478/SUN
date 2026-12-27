@@ -163,9 +163,8 @@ mod tests {
     use super::{
         add_hl_flags, add_hl_register_pair_operation, alu8_immediate_operation,
         alu8_indirect_hl_operation, alu8_register_operation, inc_dec_register_operation,
-        inc_dec_register_pair_operation, index_add_register_pair_operation,
-        jump_condition, jump_condition_matches, register_transfer_fields,
-        relative_jump_condition,
+        inc_dec_register_pair_operation, index_add_register_pair_operation, jump_condition,
+        jump_condition_matches, register_transfer_fields, relative_jump_condition,
     };
     use crate::{Alu8Operation, Z80Register8, Z80RegisterPair};
 
@@ -186,7 +185,11 @@ mod tests {
             let expected = !set_means_true;
             for base in [0xC2, 0xC0, 0xC4] {
                 let opcode = base | ((condition as u8) << 3);
-                assert_eq!(jump_condition(opcode, flags), Some(expected), "{opcode:02X}");
+                assert_eq!(
+                    jump_condition(opcode, flags),
+                    Some(expected),
+                    "{opcode:02X}"
+                );
                 assert_eq!(
                     jump_condition(opcode, flags | mask),
                     Some(set_means_true),
@@ -234,8 +237,8 @@ mod tests {
             assert_eq!(alu8_indirect_hl_operation(indirect[index]), Some(operation));
             for field in 0..8 {
                 let opcode = 0x80 | ((index as u8) << 3) | field;
-                let expected = Z80Register8::from_opcode_field(field)
-                    .map(|register| (operation, register));
+                let expected =
+                    Z80Register8::from_opcode_field(field).map(|register| (operation, register));
                 assert_eq!(alu8_register_operation(opcode), expected, "{opcode:02X}");
             }
         }
@@ -290,7 +293,10 @@ mod tests {
             (0x3B, Z80RegisterPair::SP, false),
         ];
         for (opcode, pair, increment) in pairs {
-            assert_eq!(inc_dec_register_pair_operation(opcode), Some((pair, increment)));
+            assert_eq!(
+                inc_dec_register_pair_operation(opcode),
+                Some((pair, increment))
+            );
         }
         for (opcode, pair) in [
             (0x09, Z80RegisterPair::BC),
