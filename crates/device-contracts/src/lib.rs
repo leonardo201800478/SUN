@@ -1229,6 +1229,21 @@ const SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity 
     ),
 };
 
+/// Dedicated evidence for the admitted SMS1 high-port no-effect write window.
+const SMS1_HIGH_PORT_NO_EFFECT_EVIDENCE: EvidenceIdentity = EvidenceIdentity {
+    digest: [
+        81, 178, 191, 185, 39, 135, 109, 198, 64, 119, 209, 183, 118, 10, 214, 183, 136, 102, 71,
+        227, 19, 172, 210, 236, 237, 87, 158, 119, 113, 31, 153, 100,
+    ],
+    class: EvidenceClass::Observation,
+    review: EvidenceReviewDisposition::Accepted,
+    source_locator: "docs/compatibility/SMS1_IO_HIGH_PORT_WRITE_NO_EFFECT_20261227.md",
+    source_revision: "SMS1-IO-HIGH-WRITE-NOEFFECT-20261227-r1",
+    observation_scenario: Some(
+        "SMS1 NTSC Japan writes to low-byte $C0-$DF complete without a peripheral write effect",
+    ),
+};
+
 /// Dedicated evidence for the admitted SMS1 PSG output decode window.
 const SMS1_PSG_SOFTWARE_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity {
     digest: [
@@ -1274,6 +1289,10 @@ const SMS1_MEMORY_CONTROL_PORT: PortMatch = PortMatch {
     value: 0x003E,
     mask: 0x00FF,
 };
+const SMS1_HIGH_PORT_NO_EFFECT_WINDOW: PortMatch = PortMatch {
+    value: 0x00C0,
+    mask: 0x00E0,
+};
 const SMS1_CONTROLLER_PORT_A: PortMatch = PortMatch {
     value: 0x00C0,
     mask: 0x00C1,
@@ -1298,6 +1317,21 @@ const SOFTWARE_COMPATIBILITY_REGISTRY: &[AuthorizationRecord] = &[
             direction: IoDirection::Write,
         },
         evidence: SMS1_PSG_SOFTWARE_COMPATIBILITY_EVIDENCE,
+        boundary: CompatibilityBoundary::CompletedIoWriteOperation,
+        rendezvous: IoCommitRendezvous::CpuBridgeCompletion,
+    },
+    AuthorizationRecord {
+        selector: IoCommitAuthorizationSelector {
+            profile: SMS1_COMPATIBILITY_PROFILE,
+            software_model: SMS1_COMPATIBILITY_MODEL,
+            device: SMS_PHYSICAL_IDENTITY_UNRESOLVED,
+            sms_hardware_profile: None,
+            hardware_requirements: None,
+            operation: IoOperationId("sms1.io.high-port-write-no-effect"),
+            port: SMS1_HIGH_PORT_NO_EFFECT_WINDOW,
+            direction: IoDirection::Write,
+        },
+        evidence: SMS1_HIGH_PORT_NO_EFFECT_EVIDENCE,
         boundary: CompatibilityBoundary::CompletedIoWriteOperation,
         rendezvous: IoCommitRendezvous::CpuBridgeCompletion,
     },
@@ -2387,6 +2421,41 @@ mod tests {
             resolve_io_commit_authorization(selector, runtime).unwrap_err(),
             AuthorizationError::InvalidSelector
         );
+    }
+
+    #[test]
+    fn software_compatibility_high_port_no_effect_write_is_exact_and_profile_scoped() {
+        let selector = IoCommitAuthorizationSelector::new(
+            ProfileIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            SoftwareDeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
+                .unwrap(),
+            IoOperationId::new("sms1.io.high-port-write-no-effect").unwrap(),
+            PortMatch::new(0x00C0, 0x00E0).unwrap(),
+            IoDirection::Write,
+        );
+        let runtime = IoCommitRuntimeIdentity::new(17, 3).unwrap();
+        let authorization =
+            resolve_software_compatibility_io_commit_authorization(selector, runtime).unwrap();
+
+        assert_eq!(
+            authorization.evidence_digest(),
+            [
+                81, 178, 191, 185, 39, 135, 109, 198, 64, 119, 209, 183, 118, 10, 214, 183, 136,
+                102, 71, 227, 19, 172, 210, 236, 237, 87, 158, 119, 113, 31, 153, 100,
+            ]
+        );
+        assert_eq!(
+            authorization.basis(),
+            IoAuthorizationBasis::SoftwareCompatibility
+        );
+        assert_eq!(authorization.sms_hardware_profile(), None);
+        assert_eq!(authorization.hardware_requirements(), None);
+        assert_eq!(authorization.device().revision(), DeviceRevision::Unknown);
+        assert!(authorization.authorizes_port_write(0x00C0));
+        assert!(authorization.authorizes_port_write(0x12DF));
+        assert!(!authorization.authorizes_port_write(0x00E0));
+        assert!(!authorization.authorizes_port_write(0x00F0));
     }
 
     #[test]

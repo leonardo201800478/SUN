@@ -2030,6 +2030,17 @@ impl SmsMachine {
                         CommitError::Transaction(error) => SmsMachineError::IoWriteCommit(error),
                         CommitError::Effect(never) => match never {},
                     })?,
+                SmsIoWriteTarget::HighPortWriteNoEffect => bridge
+                    .commit_io_write(
+                        grant,
+                        BusBoundary::IoWriteOperationCompletion,
+                        effect_id,
+                        || Ok::<(), Infallible>(()),
+                    )
+                    .map_err(|error| match error {
+                        CommitError::Transaction(error) => SmsMachineError::IoWriteCommit(error),
+                        CommitError::Effect(never) => match never {},
+                    })?,
             };
             input.io_commit = Some(receipt);
             io_write_committed = true;
@@ -2190,6 +2201,7 @@ impl SmsMachine {
                         PortMatch::new(0x00BE, 0x00FF).unwrap(),
                         PortMatch::new(0x00BF, 0x00FF).unwrap(),
                         PortMatch::new(0x003E, 0x00FF).unwrap(),
+                        PortMatch::new(0x00C0, 0x00E0).unwrap(),
                     ]
                     .contains(&authorization.port())
                     && matches!(
@@ -2198,6 +2210,7 @@ impl SmsMachine {
                             | "sms1.vdp.data-write"
                             | "sms1.vdp.control-write"
                             | "sms1.memory-control.system-ram-enable"
+                            | "sms1.io.high-port-write-no-effect"
                     )
             }
         }
@@ -2217,6 +2230,7 @@ impl SmsMachine {
     fn io_write_port_match(decoded: SmsIoWriteTarget, port_address: u16) -> Option<PortMatch> {
         match decoded {
             SmsIoWriteTarget::PsgSoftwareCompatibility => PortMatch::new(0x0040, 0x00C0),
+            SmsIoWriteTarget::HighPortWriteNoEffect => PortMatch::new(0x00C0, 0x00E0),
             _ if decoded.is_software_compatibility() => {
                 PortMatch::new(u16::from(port_address as u8), 0x00FF)
             }
@@ -2241,7 +2255,8 @@ impl SmsMachine {
             return false;
         }
         match decoded {
-            SmsIoWriteTarget::PsgSoftwareCompatibility => {
+            SmsIoWriteTarget::PsgSoftwareCompatibility
+            | SmsIoWriteTarget::HighPortWriteNoEffect => {
                 authorization.basis() == IoAuthorizationBasis::SoftwareCompatibility
             }
             SmsIoWriteTarget::Psg(io_decode::N02PsgWrite::Tone0VolumeLatch) => {
@@ -7801,7 +7816,7 @@ mod tests {
     }
 
     #[test]
-    fn sms1_software_profile_keeps_non_psg_output_windows_fail_closed() {
+    fn sms1_software_profile_keeps_unadmitted_output_windows_fail_closed() {
         let program = [0xD3, 0x80];
         let mut machine = synthetic_machine_with_context(
             program.to_vec(),
@@ -7832,6 +7847,39 @@ mod tests {
         ));
         assert_eq!(machine.current_time(), MachineTime::from_ticks(7));
         assert!(machine.pending_io_write_authorization.is_none());
+    }
+
+    #[test]
+    fn sms1_high_port_write_completes_once_without_mutating_devices() {
+        let mut machine = synthetic_machine_with_context(
+            vec![0xD3, 0xDF], // OUT ($DF),A — admitted no-effect high-port write.
+            0,
+            Z80Registers {
+                a: 0x5A,
+                ..Z80Registers::default()
+            },
+            software_compatibility_context(),
+        );
+        let vdp_before = machine.vdp().snapshot();
+        let psg_attenuation_before = machine.psg().attenuation();
+        let psg_tone_periods_before = machine.psg().tone_periods();
+        let psg_latch_before = machine.psg().latched_register();
+        let memory_control_before = machine.memory().memory_control().port_value();
+
+        assert_eq!(run_fixture_instruction(&mut machine), 0xD3);
+
+        assert_eq!(machine.vdp().snapshot(), vdp_before);
+        assert_eq!(machine.psg().attenuation(), psg_attenuation_before);
+        assert_eq!(machine.psg().tone_periods(), psg_tone_periods_before);
+        assert_eq!(machine.psg().latched_register(), psg_latch_before);
+        assert_eq!(
+            machine.memory().memory_control().port_value(),
+            memory_control_before
+        );
+        assert!(!machine.bridge().adapter().has_pending_transaction());
+        let terminal = machine.bridge().adapter().snapshot().terminal.unwrap();
+        assert!(terminal.is_committed(0));
+        assert!(terminal.commit_effect_id(0).is_some());
     }
 
     #[test]
@@ -8373,7 +8421,7 @@ mod tests {
         });
         assert_eq!(machine.software_modeled_wait_sample(psg_write), expected);
 
-        for blocked_port in [0x9F80_u16, 0x9F81, 0x00DC, 0x00DD, 0x003E, 0x003F] {
+        for blocked_port in [0x9F80_u16, 0x9F81, 0x003E, 0x003F] {
             let blocked = Z80Action::IoWrite(IoWritePins {
                 transaction_id: 9,
                 phase: IoCyclePhase::T1,

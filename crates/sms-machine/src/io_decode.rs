@@ -45,6 +45,8 @@ pub(crate) enum SmsIoWriteTarget {
     Psg(N02PsgWrite),
     /// SMS1 software-compatibility PSG write window ($40-$7F, mirrored).
     PsgSoftwareCompatibility,
+    /// SMS1 high I/O write window with no selected peripheral effect ($C0-$DF).
+    HighPortWriteNoEffect,
     VdpData,
     VdpControl,
     MemoryControlSystemRamEnable,
@@ -55,6 +57,7 @@ impl SmsIoWriteTarget {
         match self {
             Self::Psg(operation) => operation.operation_id(),
             Self::PsgSoftwareCompatibility => "sms1.psg.data-write",
+            Self::HighPortWriteNoEffect => "sms1.io.high-port-write-no-effect",
             Self::VdpData => "sms1.vdp.data-write",
             Self::VdpControl => "sms1.vdp.control-write",
             Self::MemoryControlSystemRamEnable => "sms1.memory-control.system-ram-enable",
@@ -65,6 +68,7 @@ impl SmsIoWriteTarget {
         matches!(
             self,
             Self::PsgSoftwareCompatibility
+                | Self::HighPortWriteNoEffect
                 | Self::VdpData
                 | Self::VdpControl
                 | Self::MemoryControlSystemRamEnable
@@ -84,6 +88,7 @@ pub(crate) const fn decode_sms_io_write(port: u16, data: u8) -> Option<SmsIoWrit
         return Some(SmsIoWriteTarget::PsgSoftwareCompatibility);
     }
     match port as u8 {
+        0xC0..=0xDF => Some(SmsIoWriteTarget::HighPortWriteNoEffect),
         0xBE => Some(SmsIoWriteTarget::VdpData),
         0xBF => Some(SmsIoWriteTarget::VdpControl),
         0x3E => Some(SmsIoWriteTarget::MemoryControlSystemRamEnable),
@@ -210,7 +215,14 @@ mod tests {
                 );
             }
         }
-        for low_port in [0x3F_u8, 0x80, 0xC0, 0xFF] {
+        for low_port in [0xC0_u8, 0xDF] {
+            assert_eq!(
+                decode_sms_io_write(0xAB00 | u16::from(low_port), 0x9F),
+                Some(SmsIoWriteTarget::HighPortWriteNoEffect),
+                "low port={low_port:#04X}"
+            );
+        }
+        for low_port in [0x3F_u8, 0x80, 0xE0, 0xEF, 0xF0, 0xF2, 0xF3, 0xFF] {
             assert_eq!(
                 decode_sms_io_write(0xAB00 | u16::from(low_port), 0x9F),
                 None,
