@@ -506,10 +506,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let input_state = Rc::clone(&keyboard);
     let input_worker = Rc::clone(&session_worker);
     window.on_key_pressed(move |action| {
-        input_state.borrow_mut().set(action.as_str(), true);
-        let snapshot = input_state.borrow().snapshot();
-        if let Some(worker) = input_worker.borrow().as_ref() {
-            worker.set_controller_input(snapshot.into());
+        let changed = input_state.borrow_mut().set(action.as_str(), true);
+        if changed {
+            let snapshot = input_state.borrow().snapshot();
+            if let Some(worker) = input_worker.borrow().as_ref() {
+                worker.set_controller_input(snapshot.into());
+            }
         }
         if let Some(window) = weak_window.upgrade() {
             window.set_input_status(input_state.borrow().status_line().into());
@@ -520,10 +522,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let input_state = Rc::clone(&keyboard);
     let input_worker = Rc::clone(&session_worker);
     window.on_key_released(move |action| {
-        input_state.borrow_mut().set(action.as_str(), false);
-        let snapshot = input_state.borrow().snapshot();
-        if let Some(worker) = input_worker.borrow().as_ref() {
-            worker.set_controller_input(snapshot.into());
+        let changed = input_state.borrow_mut().set(action.as_str(), false);
+        if changed {
+            let snapshot = input_state.borrow().snapshot();
+            if let Some(worker) = input_worker.borrow().as_ref() {
+                worker.set_controller_input(snapshot.into());
+            }
         }
         if let Some(window) = weak_window.upgrade() {
             window.set_input_status(input_state.borrow().status_line().into());
