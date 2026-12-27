@@ -130,6 +130,14 @@ impl SmsMachineSnapshotV1 {
         &self.memory
     }
 
+    pub const fn vdp(&self) -> &SmsVdpSnapshotV2 {
+        &self.vdp
+    }
+
+    pub const fn psg(&self) -> &SmsPsgSnapshotV1 {
+        &self.psg
+    }
+
     pub const fn bridge(&self) -> Z80ChronosBridgeSnapshot {
         self.bridge
     }
