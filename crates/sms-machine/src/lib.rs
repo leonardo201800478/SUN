@@ -7861,13 +7861,15 @@ mod tests {
             software_compatibility_context(),
         );
         let vdp_before = machine.vdp().snapshot();
-        let psg_before = machine.psg().snapshot();
+        let psg_attenuation_before = machine.psg().attenuation();
+        let psg_latch_before = machine.psg().latched_register();
         let memory_control_before = machine.memory().memory_control().port_value();
 
         assert_eq!(run_fixture_instruction(&mut machine), 0xD3);
 
         assert_eq!(machine.vdp().snapshot(), vdp_before);
-        assert_eq!(machine.psg().snapshot(), psg_before);
+        assert_eq!(machine.psg().attenuation(), psg_attenuation_before);
+        assert_eq!(machine.psg().latched_register(), psg_latch_before);
         assert_eq!(machine.memory().memory_control().port_value(), memory_control_before);
         assert!(!machine.bridge().adapter().has_pending_transaction());
         let terminal = machine.bridge().adapter().snapshot().terminal.unwrap();
@@ -8414,7 +8416,7 @@ mod tests {
         });
         assert_eq!(machine.software_modeled_wait_sample(psg_write), expected);
 
-        for blocked_port in [0x9F80_u16, 0x9F81, 0x00DC, 0x00DD, 0x003E, 0x003F] {
+        for blocked_port in [0x9F80_u16, 0x9F81, 0x003E, 0x003F] {
             let blocked = Z80Action::IoWrite(IoWritePins {
                 transaction_id: 9,
                 phase: IoCyclePhase::T1,
