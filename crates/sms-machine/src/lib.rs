@@ -1561,7 +1561,7 @@ impl SmsMachine {
                                     0x00C1,
                                     IoReadEffectDisposition::NoStateMutation,
                                 ),
-                                SmsIoReadTarget::VdpStatus => {
+                                SmsIoReadTarget::VdpHCounter | SmsIoReadTarget::VdpStatus => {
                                     return Ok(MachineStepOutcome::BlockUnresolved {
                                         reason: MachineStepBlockReason::IoReadAuthorizationMissing,
                                     });
