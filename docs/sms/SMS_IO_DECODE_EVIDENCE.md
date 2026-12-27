@@ -306,3 +306,28 @@ The pinned source audit dated 2026-12-16 is the bounded software differential re
 6. Do not enable FM, controller, PSG-general or VDP-general production I/O in this documentation increment.
 
 **Issue #1506 remains OPEN.** This update closes the evidence-ledger consolidation for the current software-visible port map, not the remaining hardware/profile questions or the production integration gate.
+
+
+## 8. Implementation candidate update — 27/12/2026
+
+This addendum records the current SMS1 NTSC Japan software-compatibility candidate. It does not retroactively promote the source observations above to physical FACTs.
+
+### 8.1 `$3E` Memory Control and `$3F` Controller Port Control
+
+- PR #2186 is open in Draft. Current HEAD: `a0b9ac6a7080f5822c4155d3d3c91275f576bfd7`; targeted Windows SMS component tests and Linux A08-5 canonical regression PASS on this HEAD. Windows workspace regression is still running; Release is SKIPPED while the PR remains Draft. First run #52186479356 failed one historical authorization fixture (146/147); the stale operation ID and exact-port mask were corrected without broadening authorization. Rerun #52186792030 is in progress.
+- `$3E` decode is limited to even mirrors in the `$00-$3E` range using A7/A6/A0 (`mask 0xC1`). The admitted software profile permits changes only to bit 4 (internal System RAM enable) and bit 2 (joystick/I/O visibility). All slot/BIOS/reserved bits remain `BlockUnresolved`; no `$3E` readback is claimed.
+- `$3F` decode is limited to odd mirrors in `$01-$3F` using the same address-line model. The byte is committed into `SmsMachine::controller_port_3f` at the I/O completion boundary. The machine snapshot already includes this register and its round-trip test.
+- The explicit TH/TR candidate mapping follows Charles MacDonald's notes reproduced in the SMS Power source ledger: TR1 direction/output = bits 0/4; TH1 = 1/5; TR2 = 2/6; TH2 = 3/7. Tests execute real Z80 OUT/IN instructions and distinguish P1/P2 TR direction and output level.
+- For `SMS1_NTSC_JAPAN`, when either TH line is configured as output, its `$DD` readback bit is low independent of the programmed output level. This is an OBSERVATION/software-compatibility rule from SMS Power nationality-detection and peripheral-port material, not a statement that every Japanese board revision has identical electrical behavior. The Sega Mark III manual is retained as a separate source scope; its abbreviated latch/gun table is not silently generalized to SMS1 Japan.
+- `$3E` bit 2 gates `$DC/$DD` controller data reads. This implementation does not infer that the I/O-disable bit disables writes to `$3F`; the register write remains a separately admitted operation, consistent with the source distinction between controller read visibility and the control register.
+
+### 8.2 Remaining read boundaries
+
+- `$7E` VCounter and `$7F` HCounter are listed as separate read operations from PSG writes. Current `decode_sms_io_read` still does not expose either counter.
+- The existing VCounter sequence helper is pure and requires an explicit full-frame line index; it is not a live CPU port read. A future implementation must bind it to the CHRONOS-owned raster cursor and preserve the profile's line-boundary model.
+- HCounter is latched by a TH transition for lightgun use; the current controller model does not yet provide a timestamped external TH edge/latch. Do not substitute a free-running HCounter.
+- `$BF` status read remains `BlockUnresolved`. Logical status mask `0xE0` does not define the electrical drive state of bits 4–0, and the read destructively acknowledges status/IRQ state. Do not deliver a fabricated full byte.
+
+### 8.3 Classification
+
+`$3E/$3F` are IMPLEMENTED CANDIDATES under the explicitly admitted SMS1 NTSC Japan software profile, with source-derived OBSERVATION for decode and TR/TH mapping. They are not complete until the exact PR HEAD passes all applicable CI and post-merge gates. Physical board/ASIC identity, internal phase and electrical edge behavior remain UNKNOWN where not established by the cited source.
