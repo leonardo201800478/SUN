@@ -4,7 +4,7 @@
 
 **Escopo:** SUN V2, Sega Master System primeiro.
 **Status:** catálogo incorporado; execução e integração automatizada ainda NOT RUN.
-**Política de uso (27/12/2026):** SingleStepTests foi a suíte autorizada durante a reconstrução do Z80. E7 está CLOSED para `SMS1_NTSC_JAPAN`; E8 (ZEXDOC → ZEXALL) ainda não foi executado e permanece BLOCKED até a regressão ED reserved-opcode, seleção do subconjunto, proveniência do binário e harness isolado. Os demais diagnósticos são testes de aceitação pós-implementação, executados por subsistema após seus pré-requisitos.
+**Política de uso (27/12/2026):** SingleStepTests foi a suíte autorizada durante a reconstrução do Z80. E7 está CLOSED para `SMS1_NTSC_JAPAN`; a regressão ED reserved-opcode está IMPLEMENTED na PR #2155, com CI validation pending. E8 (ZEXDOC → ZEXALL) ainda não foi executado e permanece BLOCKED até o merge dessa regressão, seleção do subconjunto, proveniência do binário e harness isolado. Os demais diagnósticos são testes de aceitação pós-implementação, executados por subsistema após seus pré-requisitos.
 **Critério:** priorizar programas escritos para exercitar comportamento de consoles reais, com resultados publicados/observados em hardware, e não testes criados para reproduzir peculiaridades de um emulador específico.
 
 ## 1. Interpretação da evidência
@@ -92,7 +92,7 @@ Os demais recursos deste catálogo constituem uma bateria de aceitação e regre
 
 | Etapa | Diagnóstico | Pré-requisito | Estado inicial |
 |---|---|---|---|
-| Z80 semântico | ZEXDOC subset | E7 fechado no perfil SMS1; regressão ED dos 178 reserved bytes; subconjunto documentado; binário correlacionado ao source/release; harness isolado sem relógio alternativo | BLOCKED / NOT RUN — E8 ainda não iniciado |
+| Z80 semântico | ZEXDOC subset | E7 fechado no perfil SMS1; regressão ED dos 178 reserved bytes validada/merged; subconjunto documentado; binário correlacionado ao source/release; harness isolado sem relógio alternativo | BLOCKED / NOT RUN — E8 ainda não iniciado |
 | Z80 ampliado | ZEXALL subset | ZEXDOC subset PASS; grupos adicionais selecionados; política de flags não documentados por perfil; proveniência do binário confirmada | BLOCKED / NOT RUN — depende do ZEXDOC |
 | VDP | SMSVDPTest | Máquina SMS integrada, I/O, VDP, contadores, IRQ e raster correspondentes ao teste | BLOCKED / NOT RUN |
 | Modos verticais | SMS 240 Tester | VDP integrado e renderização dos modos 192/224/240 implementada | BLOCKED / NOT RUN |
