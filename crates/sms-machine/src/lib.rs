@@ -601,6 +601,19 @@ impl SmsMachine {
         operation: IoOperationId,
         port: PortMatch,
     ) -> Result<IoReadAuthorization, AuthorizationError> {
+        let effect = IoReadEffectDisposition::StatefulSample {
+            effect: IoReadEffectId::new(operation.as_str())
+                .ok_or(AuthorizationError::InvalidSelector)?,
+        };
+        self.resolve_io_read_authorization_with_effect(operation, port, effect)
+    }
+
+    fn resolve_io_read_authorization_with_effect(
+        &self,
+        operation: IoOperationId,
+        port: PortMatch,
+        effect_disposition: IoReadEffectDisposition,
+    ) -> Result<IoReadAuthorization, AuthorizationError> {
         let software_model = self
             .context
             .device_model
@@ -610,10 +623,7 @@ impl SmsMachine {
             .ok_or(AuthorizationError::InvalidSelector)?;
         let contract = IoReadOperationContract::new(
             IoReadSampleBoundary::T3Inference,
-            IoReadEffectDisposition::StatefulSample {
-                effect: IoReadEffectId::new(operation.as_str())
-                    .ok_or(AuthorizationError::InvalidSelector)?,
-            },
+            effect_disposition,
             IoReadDriveDisposition::FullByteDriven,
         );
         let selector = IoReadAuthorizationSelector::new(
@@ -1452,12 +1462,46 @@ impl SmsMachine {
                         });
                     }
                     None if pins.phase == sun_z80_core::IoCyclePhase::T1 => {
-                        let operation = IoOperationId::new("sms1.vdp.data-read")
+                        let (operation_name, port_value, port_mask, effect_disposition) =
+                            match decoded {
+                                SmsIoReadTarget::VdpData => (
+                                    "sms1.vdp.data-read",
+                                    0x00BE,
+                                    0x00FF,
+                                    IoReadEffectDisposition::StatefulSample {
+                                        effect: IoReadEffectId::new("sms1.vdp.data-read")
+                                            .ok_or(
+                                                SmsMachineError::IoAuthorizationContextMismatch,
+                                            )?,
+                                    },
+                                ),
+                                SmsIoReadTarget::ControllerPortA => (
+                                    "sms1.controller.port-a-read",
+                                    0x00C0,
+                                    0x00C1,
+                                    IoReadEffectDisposition::NoStateMutation,
+                                ),
+                                SmsIoReadTarget::ControllerPortB => (
+                                    "sms1.controller.port-b-read",
+                                    0x00C1,
+                                    0x00C1,
+                                    IoReadEffectDisposition::NoStateMutation,
+                                ),
+                                SmsIoReadTarget::VdpStatus => {
+                                    return Ok(MachineStepOutcome::BlockUnresolved {
+                                        reason: MachineStepBlockReason::IoReadAuthorizationMissing,
+                                    });
+                                }
+                            };
+                        let operation = IoOperationId::new(operation_name)
                             .ok_or(SmsMachineError::IoAuthorizationContextMismatch)?;
-                        let port = PortMatch::new(0x00BE, 0x00FF)
+                        let port = PortMatch::new(port_value, port_mask)
                             .ok_or(SmsMachineError::IoAuthorizationContextMismatch)?;
-                        let Ok(authorization) = self.resolve_io_read_authorization(operation, port)
-                        else {
+                        let Ok(authorization) = self.resolve_io_read_authorization_with_effect(
+                            operation,
+                            port,
+                            effect_disposition,
+                        ) else {
                             return Ok(MachineStepOutcome::BlockUnresolved {
                                 reason: MachineStepBlockReason::IoReadAuthorizationMissing,
                             });
@@ -1847,15 +1891,46 @@ impl SmsMachine {
             && pins.phase == sun_z80_core::IoCyclePhase::T3
             && pins.data_sample
         {
-            let (bridge, vdp) = (&mut self.bridge, &mut self.vdp);
-            let sample = bridge
-                .sample_read_staged(grant, vdp, 0xD001, |candidate| {
-                    Ok::<u64, Infallible>(u64::from(candidate.read_data_port()))
-                })
-                .map_err(|error| match error {
-                    CommitError::Transaction(error) => SmsMachineError::VdpReadSampleCommit(error),
-                    CommitError::Effect(never) => match never {},
-                })?;
+            let sample = match decode_sms_io_read(pins.port_address) {
+                Some(SmsIoReadTarget::VdpData) => {
+                    let (bridge, vdp) = (&mut self.bridge, &mut self.vdp);
+                    bridge
+                        .sample_read_staged(grant, vdp, 0xD001, |candidate| {
+                            Ok::<u64, Infallible>(u64::from(candidate.read_data_port()))
+                        })
+                        .map_err(|error| match error {
+                            CommitError::Transaction(error) => {
+                                SmsMachineError::VdpReadSampleCommit(error)
+                            }
+                            CommitError::Effect(never) => match never {},
+                        })?
+                }
+                Some(SmsIoReadTarget::ControllerPortA) => {
+                    let value = if self.memory.memory_control().io_enabled() {
+                        self.controller_input.port_dc_value()
+                    } else {
+                        0xFF
+                    };
+                    self.bridge
+                        .sample_read_with(grant, || u64::from(value))
+                        .map_err(SmsMachineError::Bridge)?
+                }
+                Some(SmsIoReadTarget::ControllerPortB) => {
+                    let value = if self.memory.memory_control().io_enabled() {
+                        self.controller_input.port_dd_value()
+                    } else {
+                        0xFF
+                    };
+                    self.bridge
+                        .sample_read_with(grant, || u64::from(value))
+                        .map_err(SmsMachineError::Bridge)?
+                }
+                Some(SmsIoReadTarget::VdpStatus) | None => {
+                    return Ok(MachineStepOutcome::BlockUnresolved {
+                        reason: MachineStepBlockReason::IoReadAuthorizationMissing,
+                    });
+                }
+            };
             input.io_sample = Some(sample);
         }
 
