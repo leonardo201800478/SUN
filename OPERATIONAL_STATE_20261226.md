@@ -30,7 +30,7 @@ Candidate implementation includes:
 - CPU snapshot schema v48 and Z80-CHRONOS bridge snapshot schema v2.
 - Owner-authorized adapter generation advance; pending transactions are cancelled only when bus-core permits it.
 - Bridge reset preserves CHRONOS time and grant monotonicity, fences pending grants, and blocks at a pending device endpoint.
-- SMS machine reset entry point for `SMS1_NTSC_JAPAN`; context authority advances and machine-owned pending authorizations clear, while memory/mapper, VDP, PSG, controller and raster state remain preserved.
+- SMS machine/runtime reset entry point for `SMS1_NTSC_JAPAN`; the default runtime retains the context authority, advances it on reset, and clears machine-owned pending authorizations while memory/mapper, VDP, PSG, controller and raster state remain preserved. Runtime compositions without the authority fail closed.
 - Reset compatibility contract: `docs/z80/Z80_RESET_V2_CONTRACT_20261226.md`.
 
 **Candidate validation is pending.** Do not mark PR #2146 VALIDATED or MERGED until CI passes on its exact HEAD and post-merge CI is confirmed.
