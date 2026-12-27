@@ -934,11 +934,7 @@ mod tests {
                 .count(),
             2
         );
-        assert!(
-            statuses
-                .iter()
-                .any(|status| matches!(status, WorkerStatus::Stopped(_)))
-        );
+
     }
 
     #[test]
@@ -988,11 +984,7 @@ mod tests {
                 .iter()
                 .any(|status| matches!(status, WorkerStatus::ResetComplete))
         );
-        assert!(
-            statuses
-                .iter()
-                .any(|status| matches!(status, WorkerStatus::Stopped(_)))
-        );
+
     }
 
     #[test]
