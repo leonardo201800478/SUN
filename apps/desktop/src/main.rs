@@ -897,7 +897,7 @@ fn select_media(
             );
             window.set_status_text(
                 format!(
-                    "ROM carregada em memória: {size_bytes} bytes · SHA-256 {sha256} · {header_status}. Início disponível somente pelo bypass direto de compatibilidade; mapper/I/O não admitidos continuam fail-closed."
+                    "ROM carregada em memória: {size_bytes} bytes · SHA-256 {sha256} · {header_status}. Início requer firmware selecionado e revalidado ou bypass de compatibilidade escolhido explicitamente; mapper/I/O não admitidos continuam fail-closed."
                 )
                 .into(),
             );
