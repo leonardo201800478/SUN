@@ -2873,7 +2873,7 @@ mod tests {
         let bridge = bridge(1, 3);
         let snapshot = bridge.snapshot();
 
-        assert_eq!(snapshot.version(), 1);
+        assert_eq!(snapshot.version(), 2);
         assert!(
             ClockDomain::restore(snapshot.clock).is_ok(),
             "clock snapshot"
@@ -3033,7 +3033,7 @@ mod tests {
         ));
 
         let mut wrong_version = original_snapshot;
-        wrong_version.version = 2;
+        wrong_version.version = 1;
         assert!(matches!(
             Z80ChronosBridge::restore(wrong_version),
             Err(BridgeError::SnapshotIncompatible)
