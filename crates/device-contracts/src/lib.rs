@@ -1232,8 +1232,8 @@ const SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity 
 /// Dedicated evidence for the admitted SMS1 high-port no-effect write window.
 const SMS1_HIGH_PORT_NO_EFFECT_EVIDENCE: EvidenceIdentity = EvidenceIdentity {
     digest: [
-        228, 220, 91, 67, 179, 236, 183, 70, 180, 117, 245, 236, 132, 88, 191, 63,
-        14, 122, 165, 19, 115, 117, 192, 219, 61, 137, 76, 73, 152, 88, 225, 132,
+        214, 6, 53, 253, 127, 136, 33, 43, 173, 47, 23, 21, 222, 109, 119, 83,
+        222, 79, 144, 195, 43, 93, 1, 197, 165, 38, 175, 132, 192, 97, 233, 236,
     ],
     class: EvidenceClass::Observation,
     review: EvidenceReviewDisposition::Accepted,
@@ -2421,6 +2421,38 @@ mod tests {
             resolve_io_commit_authorization(selector, runtime).unwrap_err(),
             AuthorizationError::InvalidSelector
         );
+    }
+
+    #[test]
+    fn software_compatibility_high_port_no_effect_write_is_exact_and_profile_scoped() {
+        let selector = IoCommitAuthorizationSelector::new(
+            ProfileIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            SoftwareDeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
+                .unwrap(),
+            IoOperationId::new("sms1.io.high-port-write-no-effect").unwrap(),
+            PortMatch::new(0x00C0, 0x00E0).unwrap(),
+            IoDirection::Write,
+        );
+        let runtime = IoCommitRuntimeIdentity::new(17, 3).unwrap();
+        let authorization =
+            resolve_software_compatibility_io_commit_authorization(selector, runtime).unwrap();
+
+        assert_eq!(
+            authorization.evidence_digest(),
+            [
+                214, 6, 53, 253, 127, 136, 33, 43, 173, 47, 23, 21, 222, 109, 119, 83,
+                222, 79, 144, 195, 43, 93, 1, 197, 165, 38, 175, 132, 192, 97, 233, 236,
+            ]
+        );
+        assert_eq!(authorization.basis(), IoAuthorizationBasis::SoftwareCompatibility);
+        assert_eq!(authorization.sms_hardware_profile(), None);
+        assert_eq!(authorization.hardware_requirements(), None);
+        assert_eq!(authorization.device().revision(), DeviceRevision::Unknown);
+        assert!(authorization.authorizes_port_write(0x00C0));
+        assert!(authorization.authorizes_port_write(0x12DF));
+        assert!(!authorization.authorizes_port_write(0x00E0));
+        assert!(!authorization.authorizes_port_write(0x00F0));
     }
 
     #[test]
