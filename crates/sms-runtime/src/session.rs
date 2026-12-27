@@ -372,8 +372,8 @@ impl SmsRuntime {
             vdp,
             psg,
         );
-        let mut runtime =
-            Self::new(machine, raster_cursor).map_err(SmsRuntimeSessionError::Raster)?;
+        let mut runtime = Self::new_with_context_authority(machine, raster_cursor, authority)
+            .map_err(SmsRuntimeSessionError::Raster)?;
         runtime
             .enable_software_modeled_raster()
             .map_err(SmsRuntimeSessionError::SoftwareRaster)?;
@@ -1126,4 +1126,23 @@ mod tests {
             BusRead::Driven(0xB2)
         );
     }
+    #[test]
+    fn default_profile_runtime_retains_authority_for_cpu_reset_without_media() {
+        let mut runtime = SmsRuntime::from_optional_media_for_profile_with_boot_mode(
+            None,
+            SMS1_NTSC_JAPAN,
+            91,
+            SmsRuntimeBootMode::ExplicitCompatibilityFirmwareBypass,
+        )
+        .unwrap();
+
+        let receipt = runtime.reset_cpu().unwrap();
+        assert_eq!(receipt.owner, 91);
+        assert_eq!(receipt.old_generation, 1);
+        assert_eq!(receipt.new_generation, 2);
+        assert_eq!(receipt.reset_hold_tstates, 3);
+        assert_eq!(runtime.machine().context().generation(), 2);
+        assert_eq!(runtime.current_time(), MachineTime::ZERO);
+    }
+
 }

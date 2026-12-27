@@ -674,6 +674,55 @@ impl Z80BusAdapter {
         Ok(())
     }
 
+    /// Advance the adapter generation as part of an owner-authorized CPU RESET.
+    ///
+    /// This is not a general transaction-cancellation API. It cancels only the
+    /// currently pending ledger when bus-core permits cancellation; sampled or
+    /// otherwise non-cancellable work fails closed. Old-generation terminal
+    /// records are discarded so no receipt can be replayed into the new epoch.
+    pub fn reset_generation_for_owner(
+        &mut self,
+        owner: u64,
+        current_generation: u64,
+        new_generation: u64,
+    ) -> Result<Option<TransactionKey>, AdapterError> {
+        if owner != self.owner
+            || current_generation != self.generation
+            || new_generation <= current_generation
+        {
+            return Err(AdapterError::InvalidInput);
+        }
+
+        let mut staged = *self;
+        let has_pending = staged.pending.is_some();
+        if has_pending
+            != (staged.pending_key.is_some()
+                && staged.pending_operation.is_some()
+                && staged.pending_address.is_some())
+            || (!has_pending && staged.pending_write_data.is_some())
+        {
+            return Err(AdapterError::SnapshotIncompatible);
+        }
+
+        let cancelled_key = staged.pending_key;
+        if let Some(key) = cancelled_key {
+            staged.validate_pending_key(key)?;
+            staged
+                .pending
+                .as_mut()
+                .ok_or(AdapterError::NoPendingTransaction)?
+                .cancel()
+                .map_err(AdapterError::Ledger)?;
+        }
+
+        staged.generation = new_generation;
+        staged.terminal = None;
+        staged.terminal_through = None;
+        staged.clear_pending();
+        *self = staged;
+        Ok(cancelled_key)
+    }
+
     /// Return the retained terminal record for an exact transaction key.
     pub fn terminal_snapshot(&self, key: TransactionKey) -> Option<BusTransactionSnapshot> {
         match self.terminal {
@@ -1596,5 +1645,66 @@ mod tests {
             Err(AdapterError::InvalidInterruptAcknowledgeAuthorization)
         );
         assert!(!adapter.has_pending_transaction());
+    }
+}
+
+
+#[cfg(test)]
+mod reset_generation_tests {
+    use super::{AdapterError, Z80BusAdapter};
+    use sun_bus_core::BusBoundary;
+    use sun_z80_core::{Z80, Z80Action, Z80Registers};
+
+    #[test]
+    fn owner_reset_cancels_pending_bus_transaction_and_fences_old_key() {
+        let mut cpu = Z80::new_with_identity(Z80Registers::default(), 7, 4);
+        cpu.begin_instruction().unwrap();
+        let action = cpu.next_action().unwrap();
+        assert!(matches!(action, Z80Action::M1(_)));
+
+        let mut adapter = Z80BusAdapter::new(7, 4);
+        let key = adapter.admit_action(action).unwrap();
+        let cancelled = adapter
+            .reset_generation_for_owner(7, 4, 5)
+            .unwrap();
+
+        assert_eq!(cancelled, Some(key));
+        let snapshot = adapter.snapshot();
+        assert_eq!(snapshot.generation, 5);
+        assert_eq!(snapshot.pending_key, None);
+        assert_eq!(snapshot.pending, None);
+        assert_eq!(snapshot.terminal, None);
+        assert_eq!(adapter.complete(key), Err(AdapterError::StaleKey));
+    }
+
+    #[test]
+    fn reset_generation_does_not_cancel_a_sampled_bus_transaction() {
+        let mut cpu = Z80::new_with_identity(Z80Registers::default(), 7, 4);
+        cpu.begin_instruction().unwrap();
+        let action = cpu.next_action().unwrap();
+        let mut adapter = Z80BusAdapter::new(7, 4);
+        let key = adapter.admit_action(action).unwrap();
+        adapter
+            .sample_read(key, 0, BusBoundary::M1OpcodeT3, 0)
+            .unwrap();
+        let before = adapter.snapshot();
+
+        assert!(matches!(
+            adapter.reset_generation_for_owner(7, 4, 5),
+            Err(AdapterError::Ledger(_))
+        ));
+        assert_eq!(adapter.snapshot(), before);
+    }
+
+    #[test]
+    fn reset_generation_rejects_wrong_owner_without_mutation() {
+        let mut adapter = Z80BusAdapter::new(7, 4);
+        let before = adapter.snapshot();
+
+        assert_eq!(
+            adapter.reset_generation_for_owner(8, 4, 5),
+            Err(AdapterError::InvalidInput)
+        );
+        assert_eq!(adapter.snapshot(), before);
     }
 }

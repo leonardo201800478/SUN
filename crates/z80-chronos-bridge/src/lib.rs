@@ -28,7 +28,7 @@ use sun_device_contracts::{
 use sun_z80_bus_adapter::{AdapterError, Z80BusAdapter, Z80BusAdapterSnapshot};
 use sun_z80_core::{
     InterruptAcknowledgePhase, IoCyclePhase, M1Phase, MemoryReadPhase, MemoryWritePhase, Z80,
-    Z80Action, Z80Error, Z80ExecutionSnapshot, Z80Snapshot, Z80TStateInput,
+    Z80Action, Z80Error, Z80ExecutionSnapshot, Z80ResetPolicy, Z80Snapshot, Z80TStateInput,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -59,6 +59,8 @@ pub enum BridgeError {
     InvalidIoReadAuthorization,
     InvalidInterruptAcknowledgeAuthorization,
     SnapshotIncompatible,
+    ResetBlockedPendingEndpoint,
+    ResetGenerationExhausted,
 }
 
 impl fmt::Display for BridgeError {
@@ -90,6 +92,21 @@ impl TStateGrant {
     pub const fn transaction_key(self) -> Option<TransactionKey> {
         self.key
     }
+}
+
+/// Result of an owner-authorized CPU RESET transition.
+///
+/// The common clock is preserved. Any cancellable adapter transaction and
+/// outstanding grant are fenced by advancing the CPU/adapter generation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Z80BridgeResetReceipt {
+    pub owner: u64,
+    pub old_generation: u64,
+    pub new_generation: u64,
+    pub reset_at: MachineTime,
+    pub cancelled_transaction_key: Option<TransactionKey>,
+    pub cancelled_grant_id: Option<u64>,
+    pub reset_hold_tstates: u8,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -140,9 +157,10 @@ struct PendingEndpoint {
     interrupt_ack_authorization: Option<InterruptAcknowledgeAuthorization>,
 }
 
-const Z80_CHRONOS_BRIDGE_SNAPSHOT_VERSION: u16 = 1;
+const Z80_CHRONOS_BRIDGE_SNAPSHOT_VERSION: u16 = 2;
 
-/// Opaque, versioned snapshot of the CPU/adapter/clock bridge cut.
+/// Opaque, versioned snapshot of the CPU/adapter/clock bridge cut. Version 2
+/// carries the CPU's resumable three-T-state RESET hold snapshot.
 ///
 /// This captures the bridge-owned participants only. It is not a complete SMS
 /// machine snapshot: external memory, mapper, VDP, PSG, device event sources,
@@ -230,6 +248,62 @@ impl Z80ChronosBridge {
     }
     pub const fn clock(&self) -> &ClockDomain {
         &self.clock
+    }
+
+    /// Assert CPU RESET at the current common-time boundary.
+    ///
+    /// Pending endpoints are fail-closed because their device authorization may
+    /// already be at an irreversible commit boundary. Pending grants and adapter
+    /// transactions are invalidated only when the bus ledger permits cancellation.
+    /// CHRONOS time and the grant sequence remain monotonic; the CPU then emits
+    /// three reset-hold T-states without external bus transactions.
+    pub fn reset_cpu(
+        &mut self,
+        policy: Z80ResetPolicy,
+    ) -> Result<Z80BridgeResetReceipt, BridgeError> {
+        self.ensure_operational()?;
+        if self.pending_endpoint.is_some() {
+            return Err(BridgeError::ResetBlockedPendingEndpoint);
+        }
+        if self.pending_grant.is_some() != self.pending_plan.is_some() {
+            return Err(BridgeError::Outcome);
+        }
+
+        let cpu_snapshot = self.cpu.snapshot();
+        let old_generation = cpu_snapshot.generation;
+        let new_generation = old_generation
+            .checked_add(1)
+            .ok_or(BridgeError::ResetGenerationExhausted)?;
+        let mut staged_adapter = self.adapter;
+        let cancelled_transaction_key = staged_adapter
+            .reset_generation_for_owner(
+                cpu_snapshot.owner,
+                old_generation,
+                new_generation,
+            )
+            .map_err(BridgeError::Adapter)?;
+        let mut staged_cpu = self.cpu;
+        staged_cpu
+            .begin_reset(new_generation, policy)
+            .map_err(BridgeError::Z80)?;
+
+        let cancelled_grant_id = self.pending_grant.map(TStateGrant::id);
+        let reset_at = self.clock.current_time();
+        self.cpu = staged_cpu;
+        self.adapter = staged_adapter;
+        self.pending_grant = None;
+        self.pending_plan = None;
+        self.identity_validated = true;
+
+        Ok(Z80BridgeResetReceipt {
+            owner: cpu_snapshot.owner,
+            old_generation,
+            new_generation,
+            reset_at,
+            cancelled_transaction_key,
+            cancelled_grant_id,
+            reset_hold_tstates: 3,
+        })
     }
 
     /// Preview how many local Z80 clock edges the next grant would consume.
@@ -3090,5 +3164,82 @@ mod tests {
             partitioned.acknowledge_instruction_boundary().unwrap();
             assert_eq!(partitioned.snapshot(), uninterrupted.snapshot());
         }
+    }
+}
+
+
+#[cfg(test)]
+mod reset_tests {
+    use super::*;
+
+    fn bridge() -> Z80ChronosBridge {
+        let clock = ClockDomain::new(
+            sun_chronos_time::ClockRatio::new(1, 1).unwrap(),
+            MachineTime::ZERO,
+        );
+        let cpu = Z80::new_with_identity(
+            sun_z80_core::Z80Registers::default(),
+            7,
+            4,
+        );
+        Z80ChronosBridge::new(clock, cpu, Z80BusAdapter::new(7, 4))
+    }
+
+    #[test]
+    fn reset_fences_pending_grant_and_transaction_without_rewinding_chronos() {
+        let mut bridge = bridge();
+        bridge.begin_instruction().unwrap();
+        let GrantDecision::Granted(grant) = bridge
+            .grant_next_tstate(AdvanceConstraints::unconstrained())
+            .unwrap()
+        else {
+            panic!("expected first M1 T-state grant");
+        };
+        let reset_at = bridge.current_time();
+        let old_key = grant.transaction_key();
+
+        let receipt = bridge
+            .reset_cpu(Z80ResetPolicy::unknown_extension_state())
+            .unwrap();
+
+        assert_eq!(receipt.old_generation, 4);
+        assert_eq!(receipt.new_generation, 5);
+        assert_eq!(receipt.reset_at, reset_at);
+        assert_eq!(receipt.cancelled_grant_id, Some(grant.id()));
+        assert_eq!(receipt.cancelled_transaction_key, old_key);
+        assert_eq!(receipt.reset_hold_tstates, 3);
+        assert_eq!(bridge.current_time(), reset_at);
+
+        let snapshot = bridge.snapshot();
+        assert_eq!(snapshot.cpu().generation, 5);
+        assert_eq!(snapshot.adapter().generation, 5);
+        assert!(!snapshot.has_pending_grant());
+        assert_eq!(
+            snapshot.cpu().execution,
+            Z80ExecutionSnapshot::ResetHold {
+                remaining_tstates: 3,
+            }
+        );
+    }
+
+    #[test]
+    fn reset_fails_closed_at_pending_device_endpoint_without_mutation() {
+        let mut bridge = bridge();
+        bridge.begin_instruction().unwrap();
+        let action = bridge.cpu.next_action().unwrap();
+        bridge.pending_endpoint = Some(PendingEndpoint {
+            at: bridge.current_time(),
+            action,
+            io_write_commit_plan: None,
+            io_read_authorization: None,
+            interrupt_ack_authorization: None,
+        });
+        let before = bridge.snapshot();
+
+        assert_eq!(
+            bridge.reset_cpu(Z80ResetPolicy::unknown_extension_state()),
+            Err(BridgeError::ResetBlockedPendingEndpoint)
+        );
+        assert_eq!(bridge.snapshot(), before);
     }
 }

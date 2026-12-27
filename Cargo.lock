@@ -4227,6 +4227,7 @@ dependencies = [
  "sun-sms-memory",
  "sun-sms-psg",
  "sun-sms-vdp",
+ "sun-z80-chronos-bridge",
  "sun-z80-core",
 ]
 

@@ -3,10 +3,10 @@
 **Data:** 2026-12-26
 **Tipo:** plano de execução e rastreabilidade de longa duração
 **Baseline inicial:** `main` em `31795e4fba643c3eaabe9406d5f1e48946dbf8eb`.
-**Última integração registrada:** PR #2138 squash-merged em `99c3c852d6a0a90efd4504c0986c24ca64edd717` (26/12/2026).
+**Última integração registrada:** PR #2145 squash-merged em `a25ac9e99ba2dbd016648072c7f5c75dac4b4921` (26/12/2026); CI pós-merge `52026439316` SUCCESS.
 **Auditoria-base:** PR #2135 (MERGED)
 **Primeira correção:** PR #2136 (MERGED)
-**Estado desta PR:** tracking documental incremental; permanece OPEN enquanto houver marcos obrigatórios do Z80 pendentes. Cada marco funcional concluído pode ser integrado em `main` por sua própria PR validada.
+**Estado desta PR:** tracking documental incremental; permanece OPEN enquanto houver marcos obrigatórios do Z80 pendentes. E7 foi fechado para o modelo de compatibilidade SMS1; RESET V2 está em implementação na PR #2146.
 
 ---
 
@@ -14,7 +14,7 @@
 
 Este documento é o índice operacional único para concluir o Z80 do SUN V2. Ele transforma os achados da auditoria integral #2135 e a pesquisa técnica complementar recebida do Gemini em etapas executáveis, critérios de aceite, evidências exigidas e estados rastreáveis.
 
-**Esta PR #2137 é o índice documental de acompanhamento.** A implementação funcional será entregue em marcos independentes, em PRs independentes; lotes com dependências explícitas podem avançar em paralelo durante a fase de conclusão do Z80, sem misturar escopos ou dispensar validação por SHA. O primeiro marco foi integrado pela PR #2138 (`99c3c852d6a0a90efd4504c0986c24ca64edd717`). A próxima PR funcional deverá fechar 07E IM0. Esta PR documental só poderá ser encerrada quando:
+**Esta PR #2137 é o índice documental de acompanhamento.** A implementação funcional será entregue em marcos independentes, em PRs independentes; lotes com dependências explícitas podem avançar em paralelo durante a fase de conclusão do Z80, sem misturar escopos ou dispensar validação por SHA. O primeiro marco foi integrado pela PR #2138 (`99c3c852d6a0a90efd4504c0986c24ca64edd717`). A próxima PR funcional é RESET V2 (#2146); depois seguem a modularização/integração restante, E8 e BUSREQ/BUSACK, conforme a sequência operacional. Esta PR documental só poderá ser encerrada quando:
 
 1. todas as etapas obrigatórias estiverem marcadas como MERGED;
 2. todos os critérios de aceite e testes discriminantes estiverem satisfeitos;
@@ -52,9 +52,9 @@ Não fechar esta PR apenas porque o plano foi aprovado, porque todos os códigos
 | IM1 / generic IM2 service | MERGED | PR #2138; IM1 13T software model; generic IM2 19T software model with raw vector, stack/table reads and address wrap; SMS1 remains IM1-only |
 | IM0 service | PARTIAL — tested subset merged; full closure PENDING | PR #2138 integrates tested injected-opcode/operand/prefix/WAIT cases; next functional milestone closes 07E |
 | Bridge snapshot + NOP partition | VALIDATED + MERGED (partial scopes) | PR #2138: bridge-owned clock/CPU/adapter/pending-state snapshot; NOP restore after each T-state; full SMS machine snapshot and general replay remain pending |
-| E7 — WZ/Q/flags | OPEN | campos opcionais/UNKNOWN e transições por família incompletas |
-| E8 — ZEXDOC/ZEXALL | BLOCKED | só iniciar após fechamento formal de E7 |
-| Reset contract | OPEN | não há contrato/API pública V2 completa de reset do processador |
+| E7 — WZ/Q/flags | CLOSED — SMS1 software-compatibility model | PRs #2140–#2145 integradas; F-023 permanece OBSERVATION e UNKNOWNs físicos continuam delimitados |
+| E8 — ZEXDOC/ZEXALL | NOT STARTED — sequenciado após RESET V2 e modularização | E7 fechado; não iniciar antes dos pré-requisitos operacionais seguintes |
+| Reset contract | IN PROGRESS — PR #2146 | reset CPU-only, três T-states, API no SMS Machine/runtime, adapter/CHRONOS fencing e preservação de dispositivos |
 | Cobertura dos sete espaços | AUDIT REQUIRED | reconciliar matriz e estado real sem confundir encoding classificado, implementado, validado e merged |
 
 ### Cobertura de prefixos — não confundir inventário com conclusão
@@ -262,9 +262,9 @@ Aceite E7:
 
 ### Z80-10 — Contrato de RESET e estado inicial
 
-**Estado: OPEN.**
+**Estado: IN PROGRESS — PR #2146, branch `feat/z80-reset-v2-sms1-ntsc-20261226`.**
 
-Definir API/contrato V2 para reset do processador e integração CPU/adapter/CHRONOS/dispositivos:
+Contrato/API candidato para reset do processador e integração CPU/adapter/CHRONOS/dispositivos:
 - valores documentados pelo fabricante;
 - escolhas determinísticas do perfil de software SMS1 admitido;
 - valores físicos não especificados que permanecem UNKNOWN;
@@ -808,8 +808,8 @@ Exact-HEAD validation for `4e56b7d687299d09962bd03b486da6926b819cd4` is now full
 - **R4 bus adversarial probes:** run `52009174482` SUCCESS.
 - **SKIPPED:** release build, fmt e Clippy no caminho seletivo; não contar como PASS. Gates finais reservados continuam para o encerramento integral do Z80.
 - **Escopo integrado:** 07B, 07C, 07D IM1/IM2 genérico; subconjunto testado de 07E; snapshot bridge-owned (parte de 08A); invariância de partição para NOP (parte de 08B).
-- **Não concluído:** 07E integral, snapshot completo da máquina SMS, replay geral, E7, RESET V2, modularização, E8/ZEXDOC/ZEXALL e BUSREQ/BUSACK.
-- **Próxima PR funcional:** fechar 07E IM0; branch deve nascer da `main` atualizada, sem carregar trabalho de snapshot geral ou E7 no mesmo marco.
+- **Não concluído:** 07E integral, snapshot completo da máquina SMS, replay geral, RESET V2 (CI/merge pendentes), modularização, E8/ZEXDOC/ZEXALL e BUSREQ/BUSACK. E7 está fechado para o perfil SMS1.
+- **Próxima PR funcional:** concluir RESET V2 (#2146), validar no SHA exato e integrar; depois avançar para modularização/integração restante do Z80.
 
 
 ---
@@ -843,8 +843,8 @@ A implementação V1 do SUN foi consultada como fonte direta de comportamento pa
 
 - **IMPLEMENTED (candidate):** as quatro famílias ED modeladas (RRD/RLD, transferência em bloco, comparação em bloco e I/O em bloco) capturam Q de entrada em Q-previous e iniciam Q=0 na admissão do opcode ED.
 - **IMPLEMENTED (candidate):** a execução das famílias ED atualiza Q quando a operação produz novas flags; aliases ED 70/71 preservam Q e Q-previous conforme o contrato já existente.
-- **IMPLEMENTED (candidate):** fetch M1 comum e INT acknowledge não alteram Q/Q-previous. Prefixos DD/FD limpam Q-previous conforme a observação comportamental V1 usada para SCF/CCF.
-- **TESTS ADDED:** fetch M1 preserva os latches Q conhecidos/desconhecidos; testes ED existentes cobrem captura, reset temporário, atualização e preservação por família, incluindo snapshots/WAIT.
+- **Regra histórica supersedida por E7.6:** a admissão normal de instrução (incluindo o M1 comum) desloca Q para Q-previous e limpa Q; INTACK não passa pela admissão normal e preserva os latches. Prefixos DD/FD aplicam a exceção observada `Q_previous=0, Q=0`.
+- **TESTS ADDED:** admissão normal captura/limpa Q; INTACK preserva; testes ED cobrem captura, atualização e preservação por família, incluindo snapshots/WAIT.
 - **MERGED:** PR #2140, squash `9d081c7ec4268bb74a03cbec25705586967d6293`.
 - **Limite:** F3/F5 em SCF/CCF quando Q-previous permanece UNKNOWN no estado sintético inicial não é resolvido por este lote; UNKNOWN não é convertido em zero.
 
@@ -893,8 +893,17 @@ A implementação V1 do SUN foi consultada como fonte direta de comportamento pa
 
 - **IMPLEMENTED (candidate):** na admissão normal de instrução, Q é deslocado para Q-previous e Q passa a `Some(0)`; a entrada direta no ciclo INTACK preserva os latches. Prefixos DD/FD aplicam a exceção observada `Q_previous=0, Q=0`.
 - **IMPLEMENTED (candidate):** caminhos suportados que escrevem F também atualizam Q para o F resultante. Instruções sem escrita de flags deixam Q em zero; CB RES/SET não são classificados como escritores de F.
-- **IMPLEMENTED (candidate):** SCF/CCF calculam F3/F5 por `(A | (Q_previous ^ F)) & 0x28) quando Q-previous é conhecido. Se Q-previous for UNKNOWN, F3/F5 permanecem preservados; UNKNOWN não é convertido em zero.
+- **IMPLEMENTED:** SCF/CCF calculam F3/F5 por `(A | (Q_previous ^ F)) & 0x28` quando Q-previous é conhecido. Se Q-previous for UNKNOWN, F3/F5 permanecem preservados; UNKNOWN não é convertido em zero.
 - **Preservação:** Q-previous é propagado aos contextos ED já modelados; RRD/RLD, block transfer/compare/I/O e ED 70 mantêm seus commits e snapshots existentes. ED 71 permanece sem escrita de flags.
 - **Evidência:** OBSERVATION da implementação histórica V1 (entrada de instrução, `set_flags`, SCF/CCF e prefixos indexados). Não é prova universal de silício nem substitui a documentação ZiLOG para flags documentadas.
 - **Testes adicionados:** captura/clear de Q na admissão; Q após ALU BASE; Q/previous-Q e F3/F5 em SCF/CCF com Q conhecido; CB rotate/shift versus RES/SET; regressões existentes de ED e snapshots.
-- **VALIDATED / MERGED:** PENDING até CI no HEAD exato da PR.
+- **VALIDATED / MERGED:** PR #2145, HEAD validado `a5d1b87f5177d607481121b97a7dea05ff24d676`, squash `a25ac9e99ba2dbd016648072c7f5c75dac4b4921`; CI pré-merge `52026064836` SUCCESS; CI pós-merge `52026439316` SUCCESS.
+
+
+### E7 — fechamento do modelo de compatibilidade SMS1 (26/12/2026)
+
+- **Gate E7: CLOSED** para o perfil de software admitido `SMS1_NTSC_JAPAN`. PRs #2140–#2145 integram Q/previous-Q, WZ/MEMPTR em controle de fluxo, transferências indiretas/absolutas, aritmética de 16 bits e I/O.
+- O E7.6 generaliza a captura Q para toda admissão normal de instrução e Q para todos os caminhos suportados que escrevem F; SCF/CCF consomem Q-previous conhecido; CB RES/SET não são escritores de F.
+- As transições WZ da matriz F-023 continuam classificadas como **OBSERVATION** de compatibilidade V1. Isso fecha o contrato de software, não uma alegação universal de silício.
+- WZ/Q não especificados permanecem `None` / **UNKNOWN**; não foram preenchidos por analogia nem por valores sintéticos.
+- E8 ainda não foi iniciado: segue sequenciado após RESET V2 e modularização/integração restante do Z80. A reconciliação final dos sete espaços de opcode continua pendente e independente do fechamento do contrato E7.
