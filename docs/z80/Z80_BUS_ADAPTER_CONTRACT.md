@@ -1,6 +1,6 @@
 # SUN V2 — contrato do adaptador de barramento Z80/CHRONOS
 
-**Status:** contrato de integração parcialmente implementado e publicado pela PR #1368. Os crates e tipos descritos existem no workspace V2; o documento não congela a agenda de deadlines nem a codificação temporal concreta. A integração com a máquina SMS, o mapa/decode e o snapshot composto permanecem pendentes.
+**Status atualizado (27/12/2026):** bridge/adapter e contratos de transação/WAIT integrados; snapshot bridge-owned integrado e consumido por `SmsMachineSnapshotV1` na PR #2153 MERGED. Produção I/O permanece fail-closed onde não há autorização; snapshot global do coordinator/replay externo permanece fora do escopo.
 **Base normativa:** R1 temporal contracts, §§7.3–7.6, 8, 11, 12.1, 16.7 e 16.8; Zilog Z80 CPU User Manual UM008011-0816, pp. 8–12.
 **Relação:** complementa `Z80_CHRONOS_INTEGRATION_CONTRACT.md` e a fatia executável M1/LD A,n/LD (HL),A.
 
@@ -210,4 +210,4 @@ E4C uses ordinary, independent bus transactions for prefix/opcode fetch, displac
 
 PR #2153 introduces a consumer of the bridge-owned bus-adapter snapshot through `SmsMachineSnapshotV1`. It preserves the active adapter transaction key/operation/address/data, pending WAIT sample/cursor and associated pending I/O or mapper authorization. Restore validates that these transaction identities still match before committing the staged bridge/device state; pending mapper writes are re-authorized by SmsMemory under a new generation.
 
-This composes the bridge-owned adapter state only. It does not serialize the global CHRONOS coordinator's deadline/watermark ledger or external replay/input queues and does not close the broader R1/G5 snapshot contract. Candidate CI #52093576114 passed on HEAD `085e44e103294d860b9a589883d382731c0bc34a`; PR merge remains pending.
+This composes the bridge-owned adapter state only. It does not serialize the global CHRONOS coordinator's deadline/watermark ledger or external replay/input queues and does not close the broader R1/G5 snapshot contract. PR #2153 MERGED; CI pós-merge #52097172726 SUCCESS no merge SHA `7bae1c6d96201fe186d1c8823490d45b684fde56`. O snapshot composto permanece in-memory/process-local e não inclui o ledger global de deadlines/watermarks nem filas externas.
