@@ -1,6 +1,6 @@
 # SMS Memory Snapshot v1
 
-**Status:** IMPLEMENTED and VALIDATED on code HEAD `75d097a23d8d8c40e1dbfc670f4060a79ddc82ba` by CI #52063122394 SUCCESS. Documentation-only follow-up commit is awaiting CI.
+**Status:** IMPLEMENTED and VALIDATED on PR HEAD `789f9b2c56479cb3d6222d95183cbcccc74174b1` by CI #52063506289 SUCCESS. Squash merge and post-merge CI confirmation pending.
 **Scope:** device-local mutable state of `sun-sms-memory`. This is not the composed Z80/SMS machine snapshot and does not close Z80-08A.
 
 ## Contract

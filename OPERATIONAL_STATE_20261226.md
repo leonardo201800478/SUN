@@ -2,7 +2,7 @@
 
 **Current main:** `afc763499af639ee0b6d4b0f4bf9fad7e996f6d3`
 **Current production branch:** `feat/sms-memory-snapshot-v1-20261227`
-**Current PR:** #2152 — snapshot/restore versionado de `SmsMemory` (OPEN; CI #52063122394 SUCCESS no code HEAD `75d097a23d8d8c40e1dbfc670f4060a79ddc82ba`; consolidação documental deste commit aguardando higiene CI).
+**Current PR:** #2152 — snapshot/restore versionado de `SmsMemory` (OPEN; CI #52063506289 SUCCESS no HEAD `789f9b2c56479cb3d6222d95183cbcccc74174b1`).
 **Main workflow:** `52061086717` — SUCCESS no SHA `afc763499af639ee0b6d4b0f4bf9fad7e996f6d3`.
 
 ## Última integração Z80
@@ -17,15 +17,14 @@ PR #2151 foi squash-merged em `afc763499af639ee0b6d4b0f4bf9fad7e996f6d3`. O CI p
 - **IMPLEMENTED:** restore valida versão, presença/identidade das imagens e compatibilidade de mapeamento antes de mutar.
 - **IMPLEMENTED:** fencing monotônico: nova geração é `max(geração atual, geração salva) + 1`; overflow rejeita atomicamente e invalida autorizações pendentes.
 - **TESTS ADDED:** round-trip RAM/MemoryControl, Sega Standard, BankShift512K, BIOS/cartucho independentes, incompatibilidade de imagem/revisão, autorização stale, overflow e leituras antes/depois.
-- **VALIDATED:** PASS — workflow #52063122394 SUCCESS no code HEAD `75d097a23d8d8c40e1dbfc670f4060a79ddc82ba`; change classification, docs hygiene, Linux A08-5, R3 exact-source, Windows workspace fmt/Clippy/tests, targeted SMS component regression e Windows Release build PASS.
-- **MERGED:** PENDING — aguardar validação do commit documental final e squash merge da PR #2152.
-- **MERGED:** NOT YET.
+- **VALIDATED:** PASS — workflow #52063506289 SUCCESS no HEAD exato `789f9b2c56479cb3d6222d95183cbcccc74174b1`; change classification, docs hygiene, Linux A08-5, R3 exact-source, Windows workspace fmt/Clippy/tests, targeted SMS component regression e Windows Release build PASS.
+- **MERGED:** PENDING — squash merge da PR #2152 e confirmação do CI pós-merge.
 
 Contrato detalhado: [SMS_MEMORY_SNAPSHOT_V1.md](docs/sms/SMS_MEMORY_SNAPSHOT_V1.md).
 
 ## Próxima sequência
 
-1. Concluir e integrar SmsMemory snapshot v1 após CI no SHA exato.
+1. Fazer squash merge da PR #2152 e confirmar CI pós-merge no SHA resultante.
 2. Implementar snapshot composto Z80/SMS e fechar Z80-08A apenas após safe points, atomicidade, replay e partições equivalentes.
 3. Desbloquear somente operações autorizadas do runtime SMS1 NTSC Japan.
 4. Conectar teclado/controles pelo worker determinístico.
