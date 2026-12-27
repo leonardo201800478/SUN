@@ -487,7 +487,7 @@ mod tests {
         SmsRuntimeLineOutcome, SmsRuntimeResetError,
     };
     use sun_chronos_coordinator::TemporalIdentity;
-    use sun_chronos_time::{ClockDomain, MachineTime};
+    use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
     use sun_device_contracts::{DeviceIdentity, DeviceRevision, ProfileIdentity};
     use sun_sms_machine::{
         DeviceModelIdentity, SMS1_NTSC_JAPAN, SmsMachine, SmsMachineContextAuthority,
@@ -680,7 +680,12 @@ mod tests {
                 |_| None,
             )
             .unwrap();
-        assert!(matches!(outcome, super::SmsRuntimeLineOutcome::Dispatched { .. }));
+        let scanline = match outcome {
+            super::SmsRuntimeLineOutcome::Dispatched { scanline, .. } => scanline,
+            other => panic!("expected one dispatched scanline, got {other:?}"),
+        };
+        assert!(scanline.sprite_collision);
+        assert!(scanline.sprite_overflow);
         let status = runtime.machine().vdp().snapshot();
         assert!(status.sprite_collision);
         assert!(status.sprite_overflow);
