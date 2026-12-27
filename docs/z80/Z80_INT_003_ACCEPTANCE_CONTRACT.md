@@ -1,6 +1,6 @@
 # Z80-07B — contrato de aceitação de interrupção mascarável INT
 
-**Estado:** IMPLEMENTED, VALIDATED e MERGED pela PR #2138.  
+**Estado:** IMPLEMENTED, VALIDATED e MERGED pela PR #2138.
 **Limite de autorização:** core genérico suporta IM0/IM1/IM2; o perfil de software SMS1 permanece IM1-only.
 
 ## Separação de responsabilidades
