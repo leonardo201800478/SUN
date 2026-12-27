@@ -365,8 +365,8 @@ impl SmsControllerInput {
 /// or PSG divider phase. The stepping API permits M1/memory reads and decoded
 /// enabled system-RAM writes at the existing transaction-completion boundary.
 /// Under the explicit `sms1-ntsc-japan` software-compatibility profile, Standard
-/// Sega mapper writes (`FFFD–FFFF` under slot preconditions and `FFFC` only with
-/// value `0`), PSG writes on low-byte `$40-$7F` (A7:A6 = 01), canonical VDP
+/// Sega mapper writes (`FFFD–FFFF` under slot preconditions and `FFFC` values
+/// `0x00`/`0x80` only), PSG writes on low-byte `$40-$7F` (A7:A6 = 01), canonical VDP
 /// `$BE` R/W, and `$BF` W are admitted; `$BF` read and all other device I/O
 /// remain fail-closed/blocked. Physical identity remains `UNKNOWN`.
 #[derive(Debug)]
@@ -469,7 +469,7 @@ impl SmsMachine {
     ///
     /// Physical SMS1 `/WAIT` timing remains `UNKNOWN`. This policy never runs for
     /// unadmitted I/O (VDP status read `$BF`, counter reads `$7E/$7F`, controller
-    /// reads `$DC/$DD`, port `$3F` writes), `FFFC != 0`, unmapped memory,
+    /// reads `$DC/$DD`, port `$3F` writes), unsupported `FFFC` control bits, unmapped memory,
     /// unsupported VDP register writes, or non-compatibility contexts; those
     /// remain fail-closed (`None`).
     pub fn software_modeled_wait_sample(&self, action: Z80Action) -> Option<WaitSampleInput> {
@@ -8570,7 +8570,7 @@ mod tests {
         assert_eq!(machine.memory().read(0xC000), BusRead::Driven(0x5A));
     }
     #[test]
-    fn software_modeled_wait_keeps_bf_status_read_and_nonzero_fffc_blocked() {
+    fn software_modeled_wait_keeps_bf_status_read_and_unsupported_fffc_bits_blocked() {
         // IN A, ($BF) fails closed without mutating CPU, VDP, or CHRONOS.
         let mut bf_machine = synthetic_machine_with_context(
             vec![0xDB, 0xBF],
@@ -8596,7 +8596,7 @@ mod tests {
             }
         ));
 
-        // LD A, 8; LD ($FFFC), A fails closed on non-zero control write.
+        // LD A, 8; LD ($FFFC), A fails closed because bit 3 selects unsupported SRAM.
         let mut fffc_machine = synthetic_machine_with_context(
             vec![0x3E, 0x08, 0x32, 0xFC, 0xFF],
             0,
