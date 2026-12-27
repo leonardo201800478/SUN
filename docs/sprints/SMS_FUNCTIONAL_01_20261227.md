@@ -93,6 +93,13 @@ Não usar JIT, frame skipping, timing hacks, avanço de clocks independente, def
 - [ ] Confirmar que GUI não executa nem avança clocks de hardware.
 - **Aceite:** imagem real visível e controles funcionais durante uma sessão; áudio é avaliado em S4.
 
+### Finding adicional de S2 — VDP port mirrors (27/12/2026)
+
+- O decoder atual reconhece somente `$BE/$BF` canônicos para VDP Data/Control. A7/A6/A0 decodificam os mirrors: `$80-$BE` pares = Data; `$81-$BF` ímpares = Control na escrita e Status na leitura. `$BD` e demais mirrors não chegam hoje ao target correto.
+- `$40-$7E` pares são VCounter read/PSG write; `$41-$7F` ímpares são HCounter read/PSG write. O write path PSG já cobre a janela; os reads de contador ainda não.
+- Próxima PR S2: atualizar decoder e PortMatch registry para A7/A6/A0; conectar VCounter `$7E` à linha atual do raster CHRONOS-owned; reconhecer HCounter `$7F` como target conhecido mas manter fail-closed até TH edge/latch; decodificar mirrors de `$BE/$BF` sem liberar status read.
+- `$BF` e seus mirrors de leitura continuam bloqueados até resolver a drive mask elétrica. O VDP docs do EmulationResources/SMS Power define explicitamente o mapa de portas e mirrors.
+
 ### Findings de S5 — apresentação e descarte de frames (27/12/2026)
 
 - `SmsDesktopWorker` usa canal síncrono de capacidade 1 e `try_send`; quando cheio, descarta o frame completo e incrementa `dropped_frames`. Isso é frame drop real e contraria a diretriz do projeto de não pular frames. Próxima correção: backpressure/pending-frame sem avançar CHRONOS enquanto aguarda, mantendo tratamento de comandos.
