@@ -8255,6 +8255,39 @@ mod tests {
     }
 
     #[test]
+    fn z80_controller_port_3f_write_survives_machine_snapshot_restore() {
+        let program = vec![
+            0x3E, 0xFE, // LD A,$FE: P1 TR output, high level.
+            0xD3, 0x3F, // OUT ($3F),A.
+            0xDB, 0xDC, // IN A,($DC): read P1 TR output level.
+        ];
+        let mut machine = synthetic_machine_with_context(
+            program,
+            0xAB,
+            Z80Registers::default(),
+            software_compatibility_context(),
+        );
+        machine.set_controller_input(SmsControllerInput {
+            player1_button_2: true,
+            ..SmsControllerInput::default()
+        });
+
+        assert_eq!(run_fixture_instruction(&mut machine), 0x3E);
+        assert_eq!(run_fixture_instruction(&mut machine), 0xD3);
+        assert_eq!(machine.controller_port_3f(), 0xFE);
+
+        let snapshot = machine.snapshot().unwrap();
+        machine.controller_port_3f = 0xFF;
+        machine.set_controller_input(SmsControllerInput::default());
+        machine.restore_snapshot(&snapshot).unwrap();
+
+        assert_eq!(machine.controller_port_3f(), 0xFE);
+        assert!(machine.controller_input().player1_button_2);
+        assert_eq!(run_fixture_instruction(&mut machine), 0xDB);
+        assert_eq!(machine.bridge().cpu().registers().a, 0xFF);
+    }
+
+    #[test]
     fn unsupported_memory_control_slot_bits_block_before_chronos_advances() {
         let mut machine = synthetic_machine_with_context(
             vec![0x3E, 0xEB, 0xD3, 0x3E], // LD A,$EB; OUT ($3E),A — unsupported bit 6
