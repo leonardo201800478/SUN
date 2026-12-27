@@ -42,7 +42,6 @@ enum CartridgeMappingIdentity {
 enum BiosMapperSnapshot {
     Linear8KiB,
     Sega {
-        revision: SegaMapperRevision,
         control: u8,
         banks: [u8; 3],
     },
@@ -102,7 +101,7 @@ impl SmsMemorySnapshot {
 }
 
 fn bios_snapshot(bios: &crate::BiosRom) -> BiosSnapshot {
-    let sha256: [u8; 32] = Sha256::digest(&bios.rom).into();
+    let sha256: [u8; 32] = Sha256::digest(bios.rom.as_ref()).into();
     let (mapping, mapper) = match &bios.mapper {
         BiosMapper::Linear8KiB => (
             BiosMappingIdentity::Linear8KiB,
@@ -113,7 +112,6 @@ fn bios_snapshot(bios: &crate::BiosRom) -> BiosSnapshot {
                 revision: mapper.revision,
             },
             BiosMapperSnapshot::Sega {
-                revision: mapper.revision,
                 control: mapper.control,
                 banks: mapper.banks,
             },
@@ -138,7 +136,6 @@ fn cartridge_snapshot(cartridge: &crate::Cartridge) -> CartridgeSnapshot {
                 revision: mapper.revision,
             },
             CartridgeMapperSnapshot::Sega {
-                revision: mapper.revision,
                 control: mapper.control,
                 banks: mapper.banks,
             },
