@@ -1,17 +1,17 @@
 # SUN V2 — roadmap operacional
 
 **Atualizado:** 27/12/2026
-**Main de referência:** `d4d9b86f2d4b86cf79154fe560b80d1011be8ba6`
+**Main de referência:** `d787a7c0aca3f62e2011e077dcb38645357dbeb9` (CI pós-merge #52146266748 SUCCESS)
 
 ## Estado Z80
 
-PR #2157 MERGED; CI pós-merge #52134070611 SUCCESS. A matriz de prefixos tem 92/92 sequências VALIDATED e o inventário exige zero PENDING. Os sete espaços têm 1.792 linhas de opcode; BASE 252, CB 256, ED 78, DD/FD 252 cada, DDCB/FDCB 256 cada. ED mantém 178 reservados EXPECTED_UNSUPPORTED. As probes de workload DDCB/FDCB permanecem PENDING; não confundir encodings implementados com validação diferencial completa. E8 harness MERGED, execução ZEXDOC/ZEXALL NOT RUN até ROMs locais verificadas.
+PRs #2157 e #2158 MERGED; CI pós-merge #52146266748 SUCCESS. A matriz de prefixos tem 92/92 sequências VALIDATED e o inventário exige zero PENDING. Os sete espaços têm 1.792 linhas de opcode; BASE 252, CB 256, ED 78, DD/FD 252 cada, DDCB/FDCB 256 cada. ED mantém 178 reservados EXPECTED_UNSUPPORTED. As probes de workload DDCB/FDCB permanecem PENDING; não confundir encodings implementados com validação diferencial completa. E8 harness MERGED, execução ZEXDOC/ZEXALL NOT RUN até ROMs locais verificadas.
 
 ## Prioridade de produção — primeira sessão SMS1 NTSC Japan com PSG
 
-PR atual: #2159 OPEN (branch `feat/sms1-psg-software-io-compat-20261227`). Unidade em andamento: autorizar e executar escritas PSG software-modeled em `$40-$7F`, com `$7E/$7F` incluídos, mantendo N02 físico separado e commit CHRONOS exactly-once. Validar CI e integrar antes de abrir outra PR.
+PR #2159 MERGED: escritas PSG autorizadas do perfil SMS1 em `$40-$7F`, mantendo N02 físico separado e commit CHRONOS exactly-once. A frente corrente é corrigir o ciclo de vida de readiness da GUI: a sessão só fica pronta após o worker emitir `WorkerStatus::Info`, depois de criar runtime e áudio. Isso não declara gameplay.
 
-Sequência posterior:
+Sequência de produção:
 1. Input real: enviar snapshot de teclado da GUI ao worker; integrar estado ativo-baixo e reads de controles $DC/$DD no backend, com snapshot/restore.
 2. Firmware: conectar a seleção explícita da GUI à composição da sessão e preservar o bypass direto apenas como opção explícita.
 3. Áudio host: reconciliar o host WASAPI atualmente existente com o alvo CPAL 0.18.2; preservar DSP/resampler/SPSC e a autoridade CHRONOS.
