@@ -3,8 +3,8 @@
 - **Main baseline:** PR #2152 merged at 371e07648a7888c4db63013f4f315a9b6adb33a4; post-merge CI #52064238127 SUCCESS.
 - **Candidate:** feat/sms-machine-composite-snapshot-v1-20261227; implements SmsMachineSnapshotV1 and SmsRuntimeSnapshotV1.
 - **IMPLEMENTED candidate:** bridge/Z80, SmsMemory, VDP, PSG, machine context, pending WAIT and I/O authorization fields, mapper-write intent/re-authorization, raster state, runtime frame assembler and pending completed frame.
-- **VALIDATED:** PENDING — no CI run is associated with the candidate tip.
-- **MERGED:** PENDING — no PR is open for this branch yet.
+- **VALIDATED:** PASS for candidate tests/workspace regression in CI #52093576114 on HEAD `085e44e103294d860b9a589883d382731c0bc34a`; full fmt/Clippy and release build remain pending until ready-for-review CI.
+- **PR:** #2153 OPEN, DRAFT. **MERGED:** PENDING.
 - **Tests present:** 10 machine snapshot tests and 5 runtime snapshot tests. They cover device round-trip, incompatible context/media atomic rejection, DD-prefix continuation, pending mapper-write reauthorization, partial-frame continuation, pending completed-frame handling, raster-driver phase, malformed assembler rejection and context-authority mismatch.
 - **Known evidence gaps before acceptance:** these cases now have candidate tests for pending WAIT sample/cursor restore, pending I/O read/write authorization restore, and atomic rejection of mismatched transaction identities. CI validation of the current exact HEAD remains pending.
 - **Boundary:** this remains an in-memory process-local snapshot, not a byte codec, disk persistence, save-state UI, rewind, external replay queue, CPAL/audio queue, WGPU/Slint state or complete G5 proof. A successful compile does not close Z80-08A.
