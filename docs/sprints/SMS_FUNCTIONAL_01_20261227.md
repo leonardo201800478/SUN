@@ -93,6 +93,13 @@ Não usar JIT, frame skipping, timing hacks, avanço de clocks independente, def
 - [ ] Confirmar que GUI não executa nem avança clocks de hardware.
 - **Aceite:** imagem real visível e controles funcionais durante uma sessão; áudio é avaliado em S4.
 
+### Findings de S5 — apresentação e descarte de frames (27/12/2026)
+
+- `SmsDesktopWorker` usa canal síncrono de capacidade 1 e `try_send`; quando cheio, descarta o frame completo e incrementa `dropped_frames`. Isso é frame drop real e contraria a diretriz do projeto de não pular frames. Próxima correção: backpressure/pending-frame sem avançar CHRONOS enquanto aguarda, mantendo tratamento de comandos.
+- `main.rs` contabiliza falha de `present_sms_frame()` como `presenter_dropped` e continua; a falha de upload WGPU não interrompe nem expõe erro fatal claro. Deve ser tratada como erro de sessão visível, não como descarte silencioso.
+- `frame: None` em `SmsRuntimeCompletedFrame::Unconfigured` não é imagem válida. `Runtime Ready` precede o primeiro frame e não prova apresentação.
+- Host pacing de 60 Hz é separado do throughput CHRONOS/headless; não deve ser confundido com frame skipping de emulação.
+
 ### S6 — Auditoria transversal contínua e defeitos adicionais
 - [ ] Auditar CHRONOS, transações, barramento, memória, VDP, PSG, snapshots e GUI em conjunto.
 - [ ] Encontrar decoders conectados sem autorização, dispositivos implementados sem ligação runtime, produtores sem consumidores e estados sem propagação.
