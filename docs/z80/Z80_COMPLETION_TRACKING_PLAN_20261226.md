@@ -1,78 +1,51 @@
 # Z80 V2 — estado consolidado e próximos gates
 
 **Atualizado:** 27/12/2026
-**Base main desta etapa:** `e1030e03e6dd2dfafdeced818a3749520014881c`
-**CI pós-merge da PR #2155:** #52101514461 — SUCCESS no SHA exato.
-**Escopo:** perfil de compatibilidade de software `SMS1_NTSC_JAPAN`; não é declaração de identidade física nem de compatibilidade comercial.
+**Main:** bfd76da3e8d66e6ec0c7e144baae9d6671f02a5a
+**CI pós-merge:** #52131835798 SUCCESS (PR #2156).
+**Escopo:** perfil de compatibilidade de software SMS1_NTSC_JAPAN; não é declaração de identidade física ou compatibilidade comercial.
 
-## 1. Estado executivo
+## Estado executivo
 
-O marco de implementação básica do Z80 está integrado: famílias BASE/CB/ED/DD/FD/DDCB/FDCB, RESET V2, interrupções IM0/IM1/IM2 e E7 para o perfil admitido. Isso não equivale a fechamento de todos os encodings, cobertura diferencial integral, ZEXDOC/ZEXALL aprovados ou gameplay.
+Marco básico Z80 integrado: BASE/CB/ED/DD/FD/DDCB/FDCB, RESET V2, interrupções 07A–07E e E7 no perfil admitido. Isso não equivale a conformance integral, gameplay ou aprovação ZEXDOC/ZEXALL.
 
-| Área | Estado atual | Evidência / limite |
-|---|---|---|
-| BASE | IMPLEMENTED — cobertura parcial da matriz | 252 implementados; 2 prefixos parciais; 2 estados de prefixo ausentes |
-| CB | IMPLEMENTED | 256/256, incluindo RMW `(HL)` |
-| ED | IMPLEMENTED — subconjunto definido | 78/256 implementados; 178 undefined/reserved explicitamente rejeitados |
-| DD | IMPLEMENTED — prefixo/indexado parcial | 252 implementados; 3 parciais; 1 ausente |
-| FD | IMPLEMENTED — prefixo/indexado parcial | 252 implementados; 3 parciais; 1 ausente |
-| DDCB | IMPLEMENTED | 256/256; shared executor |
-| FDCB | IMPLEMENTED | 256/256; shared executor |
+| Espaço | Implemented | Estado |
+|---|---:|---|
+| BASE | 252 | 2 partial-prefix; 2 missing-prefix |
+| CB | 256 | completo na matriz |
+| ED | 78 | 178 undefined/reserved EXPECTED_UNSUPPORTED |
+| DD | 252 | 3 partial-prefix; 1 missing |
+| FD | 252 | 3 partial-prefix; 1 missing |
+| DDCB | 256 | classificado; diferencial adicional pendente |
+| FDCB | 256 | classificado; diferencial adicional pendente |
 
-A matriz contém 1.792 linhas (7 espaços × 256). Contagem de encoding não é contagem de instruções semânticas distintas: DD/FD incluem fallbacks BASE. Os estados IMPLEMENTED, VALIDATED e MERGED devem continuar separados.
+## ED
 
-## 2. ED — fechamento da dúvida de cobertura
+PR #2155 MERGED/VALIDATED: probe classifica todos os 256 segundos bytes ED, afirma exatamente 78 implementados, 178 EXPECTED_UNSUPPORTED e ed_other vazio. Regressão percorre os 178 reservados, exige UnsupportedOpcode persistente após 2 M1/8T, preserva PC/R e não permite efeitos de memória/I/O nem fronteira concluída. Reservados não são backlog de instruções.
 
-**FACT de código/teste:** `crates/z80-core/tests/workload_fixture.rs::opcode_probe_classifies_every_base_and_ed_byte` sonda todos os 256 segundos bytes ED. O vetor exato de 78 implementados é comparado; os demais retornam `Z80Error::UnsupportedOpcode` na sonda.
+## E8
 
-**Cobertura implementada (78 encodings):**
-- IN r,(C) e OUT (C),r, incluindo aliases observados ED70/ED71;
-- ADC/SBC HL,rr;
-- LD (nn),rr / LD rr,(nn);
-- NEG, RETN/RETI e IM 0/1/2, incluindo aliases;
-- LD I,A / LD R,A / LD A,I / LD A,R;
-- RRD/RLD;
-- LDI/LDD/LDIR/LDDR, CPI/CPD/CPIR/CPDR e block I/O (8 formas).
+PR #2156 MERGED: harness CPU-only ZEXDOC/ZEXALL v0.21, testes ignored em Release, SHA-1 oficial e 79 grupos CRC/SCF/CCF. Execução NOT RUN até arquivos ROM locais externos e SHA-1 confirmado. Executar ZEXDOC primeiro, depois ZEXALL. Ausência das ROMs não bloqueia outras tarefas de produção.
 
-**178 encodings restantes:** classificados como undefined/reserved pela matriz e rejeitados pelo core. Não são backlog de implementação automática. O manual ZiLOG não documenta semântica portátil para preenchê-los; não inferir comportamento físico nem converter UNKNOWN em NOP.
+## Prefixos combinados
 
-**Regressão ED — VALIDATED e MERGED na PR #2155:** o probe afirma o conjunto positivo de 78, o complemento exato de 178 como Unsupported e `ed_other` vazio. Um teste separado percorre os 178 bytes e verifica fault persistente após os dois M1, 8 T-states, PC/R esperados e ausência de escrita em memória, I/O ou fronteira concluída. A matriz usa `EXPECTED_UNSUPPORTED`; nenhum opcode reservado recebe semântica inventada.
+Matriz com 92 sequências. PR #2157 adiciona 12 regressões diretas: 4 combinações de prefixos repetidos com LD IX/IY,nn; DD/FD→ED; DD/FD EB; DD/FD HALT; NOP após prefixos repetidos. Os testes medem T-states, M1/R, PC e estado arquitetural, com snapshot/restore a cada ação. Estado de validação: PENDING até CI no HEAD exato.
 
-## 3. Marcos integrados
+## Marcos integrados
 
-- RESET V2: PRs #2146/#2147 integradas; CPU snapshot schema v48; reset de três T-states e generation fencing.
-- E7: CLOSED somente para `SMS1_NTSC_JAPAN`; WZ/Q/flags permanecem UNKNOWN onde a evidência não resolve.
-- Modularizações: BASE (#2150), DD/FD classifiers (#2151), CB e ED decoder helpers integrados. A execução/microestado continua no sequenciador Z80.
-- Interrupções: 07A–07E integradas; IM0 injetado continua pelo decoder comum; SMS1 permanece IM1-only conforme autorização do dispositivo.
-- Snapshot composto: PR #2153 MERGED. `SmsMachineSnapshotV1` + `SmsRuntimeSnapshotV1` são in-memory/process-local. Não incluem snapshot global completo do coordenador CHRONOS, filas externas, codec em disco, rewind ou estado host.
+- RESET V2: CPU snapshot schema v48; reset de três T-states e generation fencing.
+- E7: CLOSED somente para SMS1_NTSC_JAPAN; WZ/Q/flags UNKNOWN fora da evidência delimitada.
+- Modularizações BASE, CB, ED e DD/FD integradas; execução permanece no sequenciador.
+- Interrupções 07A–07E integradas; SMS1 permanece IM1-only.
+- Snapshot composto PR #2153 MERGED, process-local/in-memory; G5 PARTIAL/OPEN.
 
-## 4. Próxima sequência
+## Próximas etapas
 
-1. **E8 harness:** IMPLEMENTED na PR #2156; dois testes ignored verificam SHA-1 oficial v0.21, 79 grupos CRC e SCF/CCF. Execução NOT RUN até os arquivos locais serem fornecidos.
-2. Executar ZEXDOC primeiro e ZEXALL depois, ambos em Release. Não declarar PASS sem SHA-1 confirmado e todos os 79 grupos aprovados.
-3. Fechar 12 regressões diretas de sequência combinada na matriz de prefixos (92 sequências classificadas): prefixos repetidos com operandos, fallback DD/FD→ED, EX DE,HL com prefixo ignorado, HALT prefixado e fallback NOP.
-4. Fechar reconciliação diferencial BASE/CB/ED/DD/FD/DDCB/FDCB, sem confundir IMPLEMENTED com cobertura de conformance.
-5. Tratar BUSREQ/BUSACK e snapshot/replay global somente conforme contratos e evidência próprios.
+1. Validar/merge PR #2157 e confirmar CI pós-merge.
+2. Reconciliar diferencial dos sete espaços sem duplicar cobertura existente.
+3. Desbloquear runtime SMS no perfil autorizado; input, VDP/IRQ, PSG/áudio, frames/presenter, firmware, GUI e primeira sessão executável SMS1 NTSC Japan.
+4. Só então iniciar testes com ROMs comerciais locais autorizadas.
 
-## 5. Regras de evidência e arquitetura
+## Regras
 
-- ZiLOG UM008011-0816 é autoridade para comportamento documentado.
-- V1 é referência comportamental, não arquitetura nem dependência de runtime.
-- Marcar FACT, OBSERVATION, HYPOTHESIS/INFERENCE ou UNKNOWN.
-- CHRONOS é autoridade temporal única; execução serial; sem JIT, frame skipping ou timing hacks.
-- Preservar WAIT, sample/commit, identidade/generation, snapshot e replay.
-- Manter fail-closed para encodings não suportados e operações sem autorização.
-- Não executar ROMs comerciais nem versionar ROM/BIOS antes do marco manual autorizado.
-
-## 6. Fontes vigentes
-
-- [Matriz de opcodes](Z80_OPCODE_MATRIX_20261225.md)
-- [TSV dos sete espaços](Z80_OPCODE_MATRIX_20261225.tsv)
-- [Matriz de cadeias de prefixo](Z80_PREFIX_SEQUENCE_MATRIX_20261225.tsv)
-- [Contrato do bus adapter](Z80_BUS_ADAPTER_CONTRACT.md)
-- [Contrato CHRONOS](Z80_CHRONOS_INTEGRATION_CONTRACT.md)
-- [Contrato RESET V2](Z80_RESET_V2_CONTRACT_20261226.md)
-- [Contrato INTACK](Z80_INTACK_004_BUS_CONTRACT.md)
-- [Rastreabilidade IM0 V1→V2](Z80_IM0_V1_TRACEABILITY_20261226.md)
-
-Os antigos documentos de fatias EXEC foram removidos após consolidação neste índice e nas matrizes. Contratos normativos e evidências de arquitetura permanecem separados.
+ZiLOG UM008011-0816 é autoridade para instruções documentadas. V1 é referência comportamental, não arquitetura. CHRONOS é autoridade temporal única; execução serial; sem JIT, frame skipping, timing hacks ou clocks independentes. Preservar UNKNOWN e BlockUnresolved seletivamente. Não versionar ROMs/BIOS. SKIPPED nunca é PASS.
