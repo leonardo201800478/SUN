@@ -73,3 +73,11 @@ CHRONOS é autoridade temporal única; execução serial/determinística. Sem JI
 ### Estado de aceitação
 
 Nenhuma das PRs acima demonstra gameplay real. Não há evidência de ROM comercial executando continuamente com imagem na GUI e áudio físico. F2/G5 permanecem abertos; o estado de boot e runtime ready não é aceitação funcional.
+
+
+### Auditoria de memória/cartridge — resultado parcial 27/12/2026
+
+- System RAM é 8 KiB, espelhada em `$C000-$FFFF` por `address & 0x1FFF`, e condicionada ao bit 4 de Memory Control. Escritas em `$FFFC-$FFFF` podem produzir simultaneamente o efeito do registrador do Sega Mapper e a escrita no espelho de System RAM quando habilitado.
+- Os três slots ROM do Sega Mapper continuam mapeados por bancos; ROM é imutável. O bit 3 do registrador de controle do mapper seleciona cartridge RAM em Slot 2, mas não existe backing SRAM no `sms-memory` atual: leituras tornam-se `Unmapped` e o machine WAIT policy não concede amostra para escritas fora das operações admitidas. A integração permanece fail-closed; não declarar suporte a SRAM/battery saves.
+- O `SmsMemory::write()` de baixo nível retorna `WriteOutcome` sem mutação para targets não implementados; a camada integrada deve continuar impedindo que um ciclo Z80 não autorizado chegue ao commit. A cobertura de regressão específica para seleção SRAM + write-cycle ainda deve ser adicionada na etapa S3.
+- Isso é uma limitação conhecida para jogos que dependem de cartridge RAM; não se infere que Kenseiden a utilize nem que a sessão de gameplay esteja validada. Phantasy Star/save support não está aceito por esta auditoria.
