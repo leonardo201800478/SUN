@@ -861,4 +861,3 @@ mod runtime_profile_gate_tests {
         assert!(!supports_current_runtime_console("Automático"));
     }
 }
-
