@@ -233,6 +233,14 @@ mod tests {
             preferences.selected_firmware("sms2", "europe"),
             Some("sms2-sonic-europe")
         );
+        assert_eq!(
+            preferences.selected_firmware_path("sms1", "usa"),
+            Some(r"C:\\BIOS\\usa.sms")
+        );
+        assert_eq!(
+            preferences.selected_firmware_path("sms2", "europe"),
+            Some(r"C:\\BIOS\\sonic.sms")
+        );
         assert_eq!(preferences.selected_firmware("sms1", "europe"), None);
     }
 }
