@@ -1305,4 +1305,3 @@ fn ed_reserved_opcodes_fail_closed_without_device_side_effects() {
         );
     }
 }
-
