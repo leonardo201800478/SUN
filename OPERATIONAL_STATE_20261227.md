@@ -1,9 +1,12 @@
 # SUN V2 — Operational State — 27/12/2026
 
-**Main após PR #2155:** `e1030e03e6dd2dfafdeced818a3749520014881c`.\n**CI pós-merge da PR #2155:** #52101514461 — SUCCESS no SHA exato.
-**PR #2153:** MERGED (squash); CI pós-merge #52097172726 SUCCESS.\n**PR #2154:** MERGED (squash); CI pós-merge #52100242407 SUCCESS.\n**PR #2155:** MERGED (squash); CI pós-merge #52101514461 SUCCESS.
+**Main após PR #2155:** `e1030e03e6dd2dfafdeced818a3749520014881c`.
+**CI pós-merge da PR #2155:** #52101514461 — SUCCESS no SHA exato.
+**PR #2153:** MERGED (squash); CI pós-merge #52097172726 SUCCESS.
+**PR #2154:** MERGED (squash); CI pós-merge #52100242407 SUCCESS.
+**PR #2155:** MERGED (squash); CI pós-merge #52101514461 SUCCESS.
 
-**Open production PR:** #2156 (E8 CPU-only harness), once published. Draft research/independent work remains separate (#2134 YM2413; #2054 PSG probe).
+**Open production PR:** none yet; candidate branch `test/z80-e8-zexdoc-harness-20261227` is being prepared. Draft research/independent work remains separate (#2134 YM2413; #2054 PSG probe). Draft research/independent work remains separate (#2134 YM2413; #2054 PSG probe).
 
 ## Z80 — current milestone
 
