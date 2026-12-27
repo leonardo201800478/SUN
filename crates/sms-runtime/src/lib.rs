@@ -31,7 +31,7 @@ pub use snapshot::{
     SMS_RUNTIME_SNAPSHOT_VERSION, SmsRuntimeSnapshotError, SmsRuntimeSnapshotV1,
 };
 
-use sun_sms_machine::{
+pub use sun_sms_machine::{
     DeviceModelIdentity, SMS1_NTSC_JAPAN, SmsMachine, SmsMachineContext,
     SmsMachineContextAuthority, SmsVdpRasterCursor,
 };
