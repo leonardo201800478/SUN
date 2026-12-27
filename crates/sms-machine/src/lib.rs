@@ -7566,9 +7566,15 @@ mod tests {
 
     #[test]
     fn sms1_software_profile_keeps_non_psg_output_windows_fail_closed() {
-        let program = [0x3E, 0x80, 0xD3, 0x80];
-        let mut machine =
-            software_mapper_machine(&program, Z80Registers::default(), 0xAB);
+        let program = [0xD3, 0x80];
+        let mut machine = software_mapper_machine(
+            &program,
+            Z80Registers {
+                a: 0x80,
+                ..Z80Registers::default()
+            },
+            0xAB,
+        );
         let report = machine
             .run_sms_until(
                 AdvanceConstraints::new(MachineTime::from_ticks(1_000)),
