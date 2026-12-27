@@ -517,12 +517,22 @@ impl SmsMachine {
                 let (operation_name, port_value, port_mask, effect_disposition) = match decoded {
                     SmsIoReadTarget::VdpData => (
                         "sms1.vdp.data-read",
-                        0x00BE,
-                        0x00FF,
+                        0x0080,
+                        0x00C1,
                         IoReadEffectDisposition::StatefulSample {
                             effect: IoReadEffectId::new("sms1.vdp.data-read")?,
                         },
                     ),
+                    SmsIoReadTarget::VdpVCounter => {
+                        self.current_v_counter_value().ok()?;
+                        (
+                            "sms1.vdp.v-counter-read",
+                            0x0040,
+                            0x00C1,
+                            IoReadEffectDisposition::NoStateMutation,
+                        )
+                    }
+                    SmsIoReadTarget::VdpHCounter | SmsIoReadTarget::VdpStatus => return None,
                     // Controller reads are input samples: authorization does not mutate device state.
                     SmsIoReadTarget::ControllerPortA => (
                         "sms1.controller.port-a-read",
@@ -536,7 +546,6 @@ impl SmsMachine {
                         0x00C1,
                         IoReadEffectDisposition::NoStateMutation,
                     ),
-                    SmsIoReadTarget::VdpStatus => return None,
                 };
                 let admitted = match self.pending_io_read_authorization {
                     Some(pending) => pending.matches(pins),
@@ -1504,7 +1513,7 @@ impl SmsMachine {
                         reason: MachineStepBlockReason::IoReadDecodeUnresolved,
                     });
                 };
-                if decoded == SmsIoReadTarget::VdpStatus {
+                if matches!(decoded, SmsIoReadTarget::VdpStatus | SmsIoReadTarget::VdpHCounter) {
                     return Ok(MachineStepOutcome::BlockUnresolved {
                         reason: MachineStepBlockReason::IoReadAuthorizationMissing,
                     });
@@ -1521,14 +1530,25 @@ impl SmsMachine {
                             match decoded {
                                 SmsIoReadTarget::VdpData => (
                                     "sms1.vdp.data-read",
-                                    0x00BE,
-                                    0x00FF,
+                                    0x0080,
+                                    0x00C1,
                                     IoReadEffectDisposition::StatefulSample {
                                         effect: IoReadEffectId::new("sms1.vdp.data-read").ok_or(
                                             SmsMachineError::IoAuthorizationContextMismatch,
                                         )?,
                                     },
                                 ),
+                                SmsIoReadTarget::VdpVCounter => (
+                                    "sms1.vdp.v-counter-read",
+                                    0x0040,
+                                    0x00C1,
+                                    IoReadEffectDisposition::NoStateMutation,
+                                ),
+                                SmsIoReadTarget::VdpHCounter | SmsIoReadTarget::VdpStatus => {
+                                    return Ok(MachineStepOutcome::BlockUnresolved {
+                                        reason: MachineStepBlockReason::IoReadAuthorizationMissing,
+                                    });
+                                }
                                 SmsIoReadTarget::ControllerPortA => (
                                     "sms1.controller.port-a-read",
                                     0x00C0,
@@ -1983,7 +2003,17 @@ impl SmsMachine {
                         .sample_read(grant, value)
                         .map_err(SmsMachineError::Bridge)?
                 }
-                Some(SmsIoReadTarget::VdpStatus) | None => {
+                Some(SmsIoReadTarget::VdpVCounter) => {
+                    let Ok(value) = self.current_v_counter_value() else {
+                        return Ok(MachineStepOutcome::BlockUnresolved {
+                            reason: MachineStepBlockReason::IoReadAuthorizationMissing,
+                        });
+                    };
+                    self.bridge
+                        .sample_read(grant, value)
+                        .map_err(SmsMachineError::Bridge)?
+                }
+                Some(SmsIoReadTarget::VdpHCounter | SmsIoReadTarget::VdpStatus) | None => {
                     return Ok(MachineStepOutcome::BlockUnresolved {
                         reason: MachineStepBlockReason::IoReadAuthorizationMissing,
                     });
@@ -2241,8 +2271,8 @@ impl SmsMachine {
                     && authorization.hardware_requirements().is_none()
                     && [
                         PortMatch::new(0x0040, 0x00C0).unwrap(),
-                        PortMatch::new(0x00BE, 0x00FF).unwrap(),
-                        PortMatch::new(0x00BF, 0x00FF).unwrap(),
+                        PortMatch::new(0x0080, 0x00C1).unwrap(),
+                        PortMatch::new(0x0081, 0x00C1).unwrap(),
                         PortMatch::new(0x0000, 0x00C1).unwrap(),
                         PortMatch::new(0x0001, 0x00C1).unwrap(),
                         PortMatch::new(0x00C0, 0x00E0).unwrap(),
@@ -2278,6 +2308,8 @@ impl SmsMachine {
             SmsIoWriteTarget::HighPortWriteNoEffect => PortMatch::new(0x00C0, 0x00E0),
             SmsIoWriteTarget::MemoryControlRamAndIoEnable => PortMatch::new(0x0000, 0x00C1),
             SmsIoWriteTarget::ControllerPortControl => PortMatch::new(0x0001, 0x00C1),
+            SmsIoWriteTarget::VdpData => PortMatch::new(0x0080, 0x00C1),
+            SmsIoWriteTarget::VdpControl => PortMatch::new(0x0081, 0x00C1),
             _ if decoded.is_software_compatibility() => {
                 PortMatch::new(u16::from(port_address as u8), 0x00FF)
             }
@@ -7769,7 +7801,7 @@ mod tests {
         let write = machine
             .resolve_io_write_authorization(
                 IoOperationId::new("sms1.vdp.data-write").unwrap(),
-                PortMatch::new(0x00BE, 0x00FF).unwrap(),
+                PortMatch::new(0x0080, 0x00C1).unwrap(),
             )
             .unwrap();
         assert_eq!(write.basis(), IoAuthorizationBasis::SoftwareCompatibility);
@@ -7816,7 +7848,7 @@ mod tests {
         let read = machine
             .resolve_io_read_authorization(
                 IoOperationId::new("sms1.vdp.data-read").unwrap(),
-                PortMatch::new(0x00BE, 0x00FF).unwrap(),
+                PortMatch::new(0x0080, 0x00C1).unwrap(),
             )
             .unwrap();
         assert_eq!(read.basis(), IoAuthorizationBasis::SoftwareCompatibility);
@@ -7828,7 +7860,7 @@ mod tests {
         assert_eq!(
             machine.resolve_io_read_authorization(
                 IoOperationId::new("sms1.vdp.status-read").unwrap(),
-                PortMatch::new(0x00BF, 0x00FF).unwrap(),
+                PortMatch::new(0x0081, 0x00C1).unwrap(),
             ),
             Err(AuthorizationError::Blocked)
         );
@@ -7993,7 +8025,7 @@ mod tests {
         assert_eq!(
             machine.resolve_io_write_authorization(
                 IoOperationId::new("sms1.vdp.data-write").unwrap(),
-                PortMatch::new(0x00BE, 0x00FF).unwrap(),
+                PortMatch::new(0x0080, 0x00C1).unwrap(),
             ),
             Err(AuthorizationError::Blocked)
         );
