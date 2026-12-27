@@ -92,7 +92,7 @@ Os demais recursos deste catálogo constituem uma bateria de aceitação e regre
 
 | Etapa | Diagnóstico | Pré-requisito | Estado inicial |
 |---|---|---|---|
-| Z80 semântico | ZEXDOC | E7 fechado; ED reserved MERGED; harness disponível; SHA-1 v0.21 conferido; executar em Release e aprovar os 79 grupos CRC | BLOCKED / NOT RUN — aguardando ROM local e execução |
+| Z80 semântico | ZEXDOC | E7 fechado; ED reserved MERGED; harness disponível; confirmar SHA-1 v0.21 no arquivo local; executar em Release e aprovar os 79 grupos CRC | BLOCKED / NOT RUN — aguardando ROM local e execução |
 | Z80 ampliado | ZEXALL subset | ZEXDOC subset PASS; grupos adicionais selecionados; política de flags não documentados por perfil; proveniência do binário confirmada | BLOCKED / NOT RUN — depende do ZEXDOC |
 | VDP | SMSVDPTest | Máquina SMS integrada, I/O, VDP, contadores, IRQ e raster correspondentes ao teste | BLOCKED / NOT RUN |
 | Modos verticais | SMS 240 Tester | VDP integrado e renderização dos modos 192/224/240 implementada | BLOCKED / NOT RUN |
