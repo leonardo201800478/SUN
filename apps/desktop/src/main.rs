@@ -361,11 +361,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 window.set_fullscreen(fullscreen);
             }
             CommandId::Start => {
-                if window.get_firmware_console().as_str() != "Master System I (SMS1)"
-                    || window.get_firmware_region().as_str() != "Japão"
-                {
+                if !supports_current_runtime_console(window.get_firmware_console().as_str()) {
                     window.set_status_text(
-                        "Início bloqueado: esta sessão admite somente o perfil SMS1 NTSC Japan.".into(),
+                        "Início bloqueado: o runtime atual admite somente Master System I (SMS1). A região selecionada para firmware não altera o perfil temporal SMS1 NTSC Japan.".into(),
                     );
                     return;
                 }
@@ -795,6 +793,12 @@ fn select_graphics_backend(
     }
 }
 
+/// The current runtime profile is SMS1 NTSC Japan; firmware territory is a
+/// separate selection and must not gate compatibility-profile startup.
+fn supports_current_runtime_console(console_label: &str) -> bool {
+    console_label == "Master System I (SMS1)"
+}
+
 fn select_media(
     window: &MainWindow,
     loaded_media: &Rc<RefCell<Option<SmsRuntimeMedia>>>,
@@ -836,5 +840,24 @@ fn update_aspect(window: &MainWindow, preferences: &Rc<RefCell<Preferences>>, as
     preferences.borrow_mut().aspect_ratio = aspect.to_owned();
     if let Err(error) = preferences.borrow().save() {
         window.set_status_text(format!("Preferência não salva: {error}").into());
+    }
+}
+
+#[cfg(test)]
+mod runtime_profile_gate_tests {
+    use super::supports_current_runtime_console;
+
+    #[test]
+    fn sms1_runtime_gate_does_not_depend_on_firmware_region() {
+        // The region selector is intentionally absent from this predicate:
+        // BIOS territory and the admitted software timing profile are distinct.
+        assert!(supports_current_runtime_console("Master System I (SMS1)"));
+    }
+
+    #[test]
+    fn unsupported_console_models_remain_blocked() {
+        assert!(!supports_current_runtime_console("Master System II (SMS2)"));
+        assert!(!supports_current_runtime_console("Samsung Gam*Boy II"));
+        assert!(!supports_current_runtime_console("Automático"));
     }
 }
