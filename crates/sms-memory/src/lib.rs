@@ -10,6 +10,9 @@
 mod cartridge_image;
 pub use cartridge_image::{CartridgeImage, CartridgeImageError, CartridgeImageLoadError};
 
+mod snapshot;
+pub use snapshot::{SmsMemorySnapshot, SmsMemorySnapshotError, SMS_MEMORY_SNAPSHOT_VERSION};
+
 mod no_intro_dat;
 pub use no_intro_dat::{
     DatGameEntry, DatIdentifyError, DatParseError, DatRomEntry, NoIntroDat, SMS_DAT_VERSION,
