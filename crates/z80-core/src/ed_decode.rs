@@ -22,6 +22,8 @@ pub(super) fn ed_load_special_register_target(opcode: u8) -> Option<EdLoadSpecia
         _ => None,
     }
 }
+/// Return the RRD/RLD result and flags. Documented flags follow ZiLOG; F3/F5
+/// remain an explicit V1 compatibility observation.
 pub(super) fn ed_nibble_rotate_result(
     opcode: u8,
     accumulator: u8,
