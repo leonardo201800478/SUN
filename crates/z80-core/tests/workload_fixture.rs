@@ -1334,7 +1334,7 @@ fn run_zex_sms_v021(path_env: &str, expected_sha1: &str, name: &str) -> String {
         ZEX_ROM_SIZE,
         "{name} must be the 64 KiB v0.21 image"
     );
-    let actual_sha1 = format!("{:x}", Sha1::digest(&rom));
+    let actual_sha1: String = Sha1::digest(&rom).iter().map(|byte| format!("{byte:02x}")).collect();
     assert_eq!(
         actual_sha1, expected_sha1,
         "{name} does not match the pinned v0.21 diagnostic release"
