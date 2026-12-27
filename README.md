@@ -6,9 +6,9 @@ SUN V2 é um emulador Sega Master System em Rust, com CHRONOS como autoridade te
 
 - **Base main desta etapa:** `e1030e03e6dd2dfafdeced818a3749520014881c`.
 - **PR #2153:** snapshot composto SMS machine/runtime integrado por squash.
-- **CI pós-merge #52097172726:** SUCCESS no SHA exato.
+- **CI pós-merge da PR #2155 #52101514461:** SUCCESS no SHA exato.
 - **Z80:** marco de implementação básica integrado; E7 fechado somente para o perfil de software `SMS1_NTSC_JAPAN`.
-- **ED:** 78 encodings implementados; 178 undefined/reserved têm classificação `EXPECTED_UNSUPPORTED`. A regressão exata foi IMPLEMENTED na PR #2155; validação CI pendente. Não interpretar os 178 como backlog de instruções.
+- **ED:** 78 encodings implementados; 178 undefined/reserved têm classificação `EXPECTED_UNSUPPORTED`. A regressão exata foi VALIDATED e MERGED na PR #2155. Não interpretar os 178 como backlog de instruções.
 - **E8:** harness CPU-only ZEXDOC/ZEXALL IMPLEMENTED na PR #2156; execução NOT RUN até fornecer ROMs v0.21 e confirmar SHA-1. Depois, fechar as 12 regressões combinadas de prefixo.
 
 ## Cobertura Z80
