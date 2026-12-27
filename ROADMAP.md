@@ -1,7 +1,7 @@
 # SUN V2 — roadmap operacional
 
 **Atualizado:** 27/12/2026
-**Main de referência:** `56d01c8449292afe9fab9938c84480c05d8376df` (CI pós-merge #52156537615 SUCCESS)
+**Main de referência:** `c6ad9a8278167fe0df247804b9468a4cfa3046cb` (PR #2164 e CI pós-merge #52159910663 SUCCESS)
 
 ## Estado Z80
 
