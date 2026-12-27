@@ -903,9 +903,11 @@ mod tests {
             .send(WorkerCommand::SetControllerInput(input))
             .unwrap();
         cmd_tx.send(WorkerCommand::Reset).unwrap();
+        cmd_tx.send(WorkerCommand::Reset).unwrap();
         cmd_tx.send(WorkerCommand::Stop).unwrap();
 
         let handle = std::thread::spawn(move || {
+            let mut reset_count = 0_u8;
             run_sms_worker_loop(
                 session,
                 std::path::PathBuf::from("worker-input.sms"),
@@ -917,13 +919,19 @@ mod tests {
                     assert_eq!(
                         session.runtime().machine().controller_input(),
                         input,
-                        "paused worker must apply the latest controller state before Reset"
+                        "controller state must be present before and after session recreation"
                     );
                     assert_eq!(
                         session.current_time().ticks(),
                         0,
                         "input publication while transport-paused must not advance CHRONOS"
                     );
+                    if reset_count == 0 {
+                        let mut reset_rom = vec![0u8; 0x8000];
+                        reset_rom[..2].copy_from_slice(&[0x18, 0xFE]);
+                        *session = make_test_worker_session(11_005, reset_rom);
+                    }
+                    reset_count = reset_count.saturating_add(1);
                     Ok(())
                 },
             );
@@ -931,7 +939,13 @@ mod tests {
         handle.join().unwrap();
         assert!(frame_rx.try_recv().is_err());
         let statuses = status_rx.try_iter().collect::<Vec<_>>();
-        assert!(statuses.iter().any(|status| matches!(status, WorkerStatus::ResetComplete)));
+        assert_eq!(
+            statuses
+                .iter()
+                .filter(|status| matches!(status, WorkerStatus::ResetComplete))
+                .count(),
+            2
+        );
         assert!(statuses.iter().any(|status| matches!(status, WorkerStatus::Stopped(_))));
     }
 
