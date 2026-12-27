@@ -8316,7 +8316,7 @@ mod tests {
                 Z80Registers::default(),
                 software_compatibility_context(),
             );
-            let identity = TemporalIdentity::new(7, 3).unwrap();
+            let identity = TemporalIdentity::new(machine.context.z80_owner(), machine.context.generation()).unwrap();
             machine.vdp_raster_cursor = Some(
                 SmsVdpRasterCursor::new(
                     identity,
@@ -8343,7 +8343,7 @@ mod tests {
             Z80Registers::default(),
             software_compatibility_context(),
         );
-        let identity = TemporalIdentity::new(7, 3).unwrap();
+        let identity = TemporalIdentity::new(machine.context.z80_owner(), machine.context.generation()).unwrap();
         machine.vdp_raster_cursor = Some(
             SmsVdpRasterCursor::new(
                 identity,
@@ -8394,7 +8394,7 @@ mod tests {
         });
         assert_eq!(machine.software_modeled_wait_sample(read), None);
 
-        let identity = TemporalIdentity::new(7, 3).unwrap();
+        let identity = TemporalIdentity::new(machine.context.z80_owner(), machine.context.generation()).unwrap();
         machine.vdp_raster_cursor = Some(
             SmsVdpRasterCursor::new(
                 identity,
