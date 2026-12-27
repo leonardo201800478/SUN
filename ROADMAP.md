@@ -5,7 +5,7 @@
 
 ## Prioridade imediata — fechar Z80
 
-1. PR #2157: validar 12 regressões combinadas DD/FD da matriz de prefixos no HEAD exato.
+1. PR #2157: as 12 regressões combinadas DD/FD foram VALIDATED no CI #52132931593; confirmar os gates do HEAD documental atualizado e então fazer squash merge.
 2. Manter E8 como harness IMPLEMENTED/MERGED; execução ZEXDOC primeiro e ZEXALL depois permanece BLOCKED/NOT RUN até ROMs locais v0.21 e SHA-1 confirmado. A ausência das ROMs não bloqueia as outras tarefas de produção.
 3. Reconciliar cobertura diferencial dos sete espaços BASE, CB, ED, DD, FD, DDCB e FDCB; preservar os 178 ED reservados como EXPECTED_UNSUPPORTED.
 4. Atualizar matriz, rastreabilidade V1→V2, gates e documentos no mesmo PR que alterar código.
