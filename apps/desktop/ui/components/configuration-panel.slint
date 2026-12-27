@@ -22,6 +22,7 @@ export component ConfigurationPanel inherits Rectangle {
     in property <string> firmware-region: "Automático";
     in property <string> firmware-console: "Master System I (SMS1)";
     in property <string> firmware-boot-mode: "selected_firmware";
+    in property <bool> firmware-controls-enabled: true;
     in property <string> selected-firmware: "";
     in property <[string]> firmware-options: [];
     callback command-requested(string);
@@ -203,13 +204,14 @@ export component ConfigurationPanel inherits Rectangle {
                         Text { text: root.firmware-directory == "" ? "Nenhum diretório selecionado" : root.firmware-directory; color: #9fb1c2; font-size: 10px; wrap: word-wrap; }
                         HorizontalLayout {
                             spacing: 6px;
-                            Button { text: "Selecionar pasta…"; clicked => { root.command-requested("firmware.directory.choose"); } }
-                            Button { text: "Scan de BIOS"; enabled: root.firmware-directory != ""; clicked => { root.command-requested("firmware.scan"); } }
+                            Button { text: "Selecionar pasta…"; enabled: root.firmware-controls-enabled; clicked => { root.command-requested("firmware.directory.choose"); } }
+                            Button { text: "Scan de BIOS"; enabled: root.firmware-controls-enabled && root.firmware-directory != ""; clicked => { root.command-requested("firmware.scan"); } }
                         }
                         Rectangle { height: 1px; background: #2b4054; }
                         Text { text: "Modelo do console"; color: #9fb1c2; font-size: 11px; }
                         ComboBox {
                             width: 100%;
+                            enabled: root.firmware-controls-enabled;
                             model: ["Master System I (SMS1)", "Master System II (SMS2)", "Samsung Gam*Boy II"];
                             current-value: root.firmware-console;
                             selected(value) => { root.command-requested("firmware.console:" + value); }
@@ -217,6 +219,7 @@ export component ConfigurationPanel inherits Rectangle {
                         Text { text: "Região de software"; color: #9fb1c2; font-size: 11px; }
                         ComboBox {
                             width: 100%;
+                            enabled: root.firmware-controls-enabled;
                             model: ["Automático", "Brasil", "USA", "Europa", "Japão", "Coreia"];
                             current-value: root.firmware-region;
                             selected(value) => { root.command-requested("firmware.region:" + value); }
@@ -229,11 +232,13 @@ export component ConfigurationPanel inherits Rectangle {
                             Button {
                                 text: "Firmware selecionado";
                                 primary: root.firmware-boot-mode == "selected_firmware";
+                                enabled: root.firmware-controls-enabled;
                                 clicked => { root.command-requested("firmware.boot-mode:selected_firmware"); }
                             }
                             Button {
                                 text: "Bypass explícito";
                                 primary: root.firmware-boot-mode == "compatibility_bypass";
+                                enabled: root.firmware-controls-enabled;
                                 clicked => { root.command-requested("firmware.boot-mode:compatibility_bypass"); }
                             }
                         }
@@ -249,7 +254,7 @@ export component ConfigurationPanel inherits Rectangle {
                             width: 100%;
                             model: root.firmware-options;
                             current-value: root.selected-firmware;
-                            enabled: root.firmware-options.length > 0;
+                            enabled: root.firmware-controls-enabled && root.firmware-options.length > 0;
                             selected(value) => { root.command-requested("firmware.select:" + value); }
                         }
                         Text { text: root.firmware-options.length == 0 ? "Nenhuma imagem identificada para esta combinação de modelo/região." : "A seleção é persistida separadamente para cada modelo e região."; color: #9fb1c2; font-size: 10px; wrap: word-wrap; }
@@ -257,6 +262,7 @@ export component ConfigurationPanel inherits Rectangle {
                         Text { text: "Resultado da varredura"; color: #edf4fb; font-size: 11px; font-weight: 700; }
                         Text { text: root.firmware-status; color: #9fb1c2; font-size: 10px; wrap: word-wrap; }
                         Text { text: "Identificação e seleção não significam boot validado. O firmware será revalidado por tamanho e SHA-256 antes de qualquer composição de sessão. Nenhuma operação de arquivo ocorre no CHRONOS."; color: #e6b66e; font-size: 10px; wrap: word-wrap; }
+                        if !root.firmware-controls-enabled: Text { text: "Pare a sessão atual antes de alterar firmware, região ou modo de boot. O Reset reutiliza a seleção validada no início da sessão."; color: #e6b66e; font-size: 10px; wrap: word-wrap; }
                     }
                 }
             }
