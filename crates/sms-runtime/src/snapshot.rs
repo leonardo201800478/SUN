@@ -9,7 +9,7 @@ use sun_sms_machine::{
     SmsMachineContextAuthoritySnapshot, SmsMachineSnapshotError, SmsMachineSnapshotV1,
     SMS_MACHINE_CONTEXT_AUTHORITY_SNAPSHOT_VERSION,
 };
-use sun_sms_vdp::{DisplayHeight, VdpRegion, VdpRgbScanline, VDP_SCANLINE_WIDTH};
+use sun_sms_vdp::VdpRgbScanline;
 
 pub const SMS_RUNTIME_SNAPSHOT_VERSION: u16 = 1;
 
