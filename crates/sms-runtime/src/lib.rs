@@ -30,6 +30,7 @@ mod snapshot;
 pub use snapshot::{SMS_RUNTIME_SNAPSHOT_VERSION, SmsRuntimeSnapshotError, SmsRuntimeSnapshotV2};
 
 pub use sun_sms_machine::{
+    SmsControllerInput,
     DeviceModelIdentity, SMS1_NTSC_JAPAN, SmsMachine, SmsMachineContext,
     SmsMachineContextAuthority, SmsVdpRasterCursor,
 };
@@ -171,6 +172,14 @@ impl SmsRuntime {
     /// intersecting SAT entries but preserves the overflow observation.
     pub fn set_sprite_limit_mode(&mut self, mode: SpriteLimitMode) {
         self.sprite_limit_mode = mode;
+    }
+
+    /// Publish host controller state to the emulated SMS input ports.
+    ///
+    /// The update is instantaneous in the software compatibility model and
+    /// does not advance CHRONOS or execute a CPU T-state.
+    pub fn set_controller_input(&mut self, input: SmsControllerInput) {
+        self.machine.set_controller_input(input);
     }
 
     /// Current sprite-line compatibility policy.
