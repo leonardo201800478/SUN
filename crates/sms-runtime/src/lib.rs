@@ -460,14 +460,14 @@ mod tests {
     use super::{
         SmsPsgCaptureSample, SmsRuntime, SmsRuntimeFrameAssembler, SmsRuntimeFrameAssemblyError,
         SmsRuntimeFrameStepError, SmsRuntimeFrameStepOutcome, SmsRuntimeLineError,
-        SmsRuntimeLineOutcome,
+        SmsRuntimeLineOutcome, SmsRuntimeResetError,
     };
     use sun_chronos_coordinator::TemporalIdentity;
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
     use sun_device_contracts::{DeviceIdentity, DeviceRevision, ProfileIdentity};
     use sun_sms_machine::{
-        DeviceModelIdentity, SmsMachine, SmsMachineContextAuthority, SmsVdpBoundaryRunOutcome,
-        SmsVdpLineBoundary, SmsVdpRasterCursor,
+        DeviceModelIdentity, SMS1_NTSC_JAPAN, SmsMachine, SmsMachineContextAuthority,
+        SmsVdpBoundaryRunOutcome, SmsVdpLineBoundary, SmsVdpRasterCursor,
     };
     use sun_sms_memory::{Cartridge, MemoryControl, SYSTEM_RAM_BYTES, SmsMemory};
     use sun_sms_psg::PsgDigitalOutput;
@@ -480,6 +480,78 @@ mod tests {
         VdpRenderError,
     };
     use sun_z80_core::Z80Registers;
+
+    fn sms1_runtime_machine_and_authority() -> (SmsMachine, SmsMachineContextAuthority) {
+        let mut authority = SmsMachineContextAuthority::new(9).unwrap();
+        let profile = SMS1_NTSC_JAPAN.profile_identity().unwrap();
+        let context = authority
+            .next_context(
+                profile,
+                DeviceModelIdentity::new(
+                    SMS1_NTSC_JAPAN.id(),
+                    SMS1_NTSC_JAPAN.revision(),
+                    SMS1_NTSC_JAPAN.contract_revision(),
+                )
+                .unwrap(),
+                DeviceIdentity::new(
+                    "sms-physical-identity-unresolved",
+                    DeviceRevision::Unknown,
+                )
+                .unwrap(),
+            )
+            .unwrap();
+        let clock = ClockDomain::new(ClockRatio::new(1, 1).unwrap(), MachineTime::ZERO);
+        let memory = SmsMemory::new(
+            Cartridge::new_linear(vec![0; 0x4000]).unwrap(),
+            MemoryControl::from_port_value(0xAB),
+            [0; SYSTEM_RAM_BYTES],
+        );
+        let vdp = SmsVdp::new(SmsVdpInitialState {
+            part_number: sun_sms_vdp::VdpPartNumber::Sms3155124,
+            registers: [0x16, 0x40, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            vram: Box::new([0; VRAM_BYTES]),
+            cram: [0; CRAM_BYTES],
+            address: 0,
+            code: 0,
+            read_buffer: 0,
+            control_pending: false,
+            first_control_byte: 0,
+            frame_interrupt_pending: false,
+            line_interrupt_pending: false,
+            sprite_overflow: false,
+            sprite_collision: false,
+            line_counter: 0,
+        })
+        .unwrap();
+        let psg = SmsPsg::new(SmsPsgSnapshotV1 {
+            tone_periods: [2; 3],
+            attenuation: [15; 4],
+            noise_control: 0,
+            latched_register: 0,
+            input_divider_phase: 0,
+            tone_counters: [2; 3],
+            tone_outputs: [false; 3],
+            noise_counter: 16,
+            noise_counter_output: false,
+            lfsr: 0x8000,
+            noise_clock_model: NoiseClockModel::SmsPowerCounterObservation,
+            tone_counter_write_policy: ToneCounterWritePolicy::PreserveCurrentCounter,
+            noise_divider_write_policy: NoiseDividerWritePolicy::PreserveCurrentPhase,
+            tone2_noise_clock_policy: Tone2NoiseClockPolicy::BlockUnresolved,
+        })
+        .unwrap();
+        (
+            SmsMachine::new(
+                context,
+                clock,
+                Z80Registers::default(),
+                memory,
+                vdp,
+                psg,
+            ),
+            authority,
+        )
+    }
 
     fn synthetic_machine() -> SmsMachine {
         let mut authority = SmsMachineContextAuthority::new(9).unwrap();
@@ -531,6 +603,61 @@ mod tests {
         })
         .unwrap();
         SmsMachine::new(context, clock, Z80Registers::default(), memory, vdp, psg)
+    }
+
+    #[test]
+    fn runtime_retains_context_authority_for_cpu_reset() {
+        let (machine, authority) = sms1_runtime_machine_and_authority();
+        let cursor = SmsVdpRasterCursor::new(
+            TemporalIdentity {
+                owner: 9,
+                id: 1,
+                generation: 1,
+            },
+            VdpRegion::Ntsc,
+            DisplayHeight::Lines192,
+            0,
+            0,
+        )
+        .unwrap();
+        let mut runtime =
+            SmsRuntime::new_with_context_authority(machine, cursor, authority).unwrap();
+
+        let first = runtime.reset_cpu().unwrap();
+        assert_eq!(first.old_generation, 1);
+        assert_eq!(first.new_generation, 2);
+        assert_eq!(first.reset_hold_tstates, 3);
+        assert_eq!(runtime.machine().context().generation(), 2);
+        assert_eq!(runtime.current_time(), MachineTime::ZERO);
+
+        let second = runtime.reset_cpu().unwrap();
+        assert_eq!(second.old_generation, 2);
+        assert_eq!(second.new_generation, 3);
+        assert_eq!(runtime.machine().context().generation(), 3);
+        assert_eq!(runtime.current_time(), MachineTime::ZERO);
+    }
+
+    #[test]
+    fn runtime_without_context_authority_fails_closed_on_cpu_reset() {
+        let cursor = SmsVdpRasterCursor::new(
+            TemporalIdentity {
+                owner: 41,
+                id: 7,
+                generation: 2,
+            },
+            VdpRegion::Ntsc,
+            DisplayHeight::Lines192,
+            0,
+            0,
+        )
+        .unwrap();
+        let mut runtime = SmsRuntime::new(synthetic_machine(), cursor).unwrap();
+
+        assert!(matches!(
+            runtime.reset_cpu(),
+            Err(SmsRuntimeResetError::ContextAuthorityUnavailable)
+        ));
+        assert_eq!(runtime.current_time(), MachineTime::ZERO);
     }
 
     #[test]
