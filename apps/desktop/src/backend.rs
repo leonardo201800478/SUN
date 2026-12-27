@@ -934,7 +934,6 @@ mod tests {
                 .count(),
             2
         );
-
     }
 
     #[test]
@@ -984,7 +983,6 @@ mod tests {
                 .iter()
                 .any(|status| matches!(status, WorkerStatus::ResetComplete))
         );
-
     }
 
     #[test]
