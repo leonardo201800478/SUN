@@ -81,3 +81,11 @@ Nenhuma das PRs acima demonstra gameplay real. Não há evidência de ROM comerc
 - Os três slots ROM do Sega Mapper continuam mapeados por bancos; ROM é imutável. O bit 3 do registrador de controle do mapper seleciona cartridge RAM em Slot 2, mas não existe backing SRAM no `sms-memory` atual: leituras tornam-se `Unmapped` e o machine WAIT policy não concede amostra para escritas fora das operações admitidas. A integração permanece fail-closed; não declarar suporte a SRAM/battery saves.
 - O `SmsMemory::write()` de baixo nível retorna `WriteOutcome` sem mutação para targets não implementados; a camada integrada deve continuar impedindo que um ciclo Z80 não autorizado chegue ao commit. A cobertura de regressão específica para seleção SRAM + write-cycle ainda deve ser adicionada na etapa S3.
 - Isso é uma limitação conhecida para jogos que dependem de cartridge RAM; não se infere que Kenseiden a utilize nem que a sessão de gameplay esteja validada. Phantasy Star/save support não está aceito por esta auditoria.
+
+
+### Auditoria do pipeline de apresentação — finding confirmado 27/12/2026
+
+- `apps/desktop/src/backend.rs`: canal de frames usa `sync_channel(1)` e o worker publica com `try_send`. Quando o canal está cheio, o frame completo é descartado e `dropped_frames` incrementa. Isso é frame drop na apresentação e conflita com a diretriz de não pular frames. A correção deve aplicar backpressure sem avançar CHRONOS enquanto aguarda, preservando comandos de pause/stop e a ordem de frames.
+- `apps/desktop/src/main.rs`: erro de `present_sms_frame()` incrementa `presenter_dropped` e continua o loop; a falha não interrompe a sessão nem é promovida a erro visível/fatal. Se upload WGPU falhar, a GUI pode permanecer sem imagem enquanto o runtime continua.
+- O worker pode produzir `frame: None` quando o VDP permanece `Unconfigured`; isso não é um frame preto válido nem prova de imagem. `Runtime Ready` ocorre antes de aceitação de frame visível e não pode ser usado como critério de sucesso.
+- Próxima unidade S5: substituir descarte por backpressure/pending-frame; tornar erro do presenter observável e interromper a sessão de forma controlada; adicionar teste de fila cheia/ordem de frames e teste de falha de upload. Host pacing 60 Hz continua separado do avanço CHRONOS e não é throughput headless.
