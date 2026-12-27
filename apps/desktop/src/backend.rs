@@ -216,14 +216,6 @@ pub struct SmsDesktopWorker {
 }
 
 impl SmsDesktopWorker {
-    /// Start one SMS1 software-modeled compatibility session on a worker thread.
-    pub fn start(
-        media: SmsRuntimeMedia,
-        sprite_limit_mode: SpriteLimitMode,
-    ) -> Result<Self, String> {
-        Self::start_with_controller_input(media, sprite_limit_mode, SmsControllerInput::default())
-    }
-
     /// Start a session with the current host input state already applied before
     /// the worker executes its first emulated frame.
     pub fn start_with_controller_input(
