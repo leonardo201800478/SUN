@@ -1232,8 +1232,8 @@ const SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity 
 /// Dedicated evidence for the admitted SMS1 high-port no-effect write window.
 const SMS1_HIGH_PORT_NO_EFFECT_EVIDENCE: EvidenceIdentity = EvidenceIdentity {
     digest: [
-        81, 178, 191, 185, 39, 135, 109, 198, 64, 119, 209, 183, 118, 10, 214, 183,
-        136, 102, 71, 227, 19, 172, 210, 236, 237, 87, 158, 119, 113, 31, 153, 100,
+        81, 178, 191, 185, 39, 135, 109, 198, 64, 119, 209, 183, 118, 10, 214, 183, 136, 102, 71,
+        227, 19, 172, 210, 236, 237, 87, 158, 119, 113, 31, 153, 100,
     ],
     class: EvidenceClass::Observation,
     review: EvidenceReviewDisposition::Accepted,
@@ -2441,8 +2441,8 @@ mod tests {
         assert_eq!(
             authorization.evidence_digest(),
             [
-                81, 178, 191, 185, 39, 135, 109, 198, 64, 119, 209, 183, 118, 10, 214, 183,
-                136, 102, 71, 227, 19, 172, 210, 236, 237, 87, 158, 119, 113, 31, 153, 100,
+                81, 178, 191, 185, 39, 135, 109, 198, 64, 119, 209, 183, 118, 10, 214, 183, 136,
+                102, 71, 227, 19, 172, 210, 236, 237, 87, 158, 119, 113, 31, 153, 100,
             ]
         );
         assert_eq!(
