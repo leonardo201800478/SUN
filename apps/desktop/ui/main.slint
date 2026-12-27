@@ -42,6 +42,7 @@ export component MainWindow inherits Window {
     in-out property <string> firmware-region: "Automático";
     in-out property <string> firmware-console: "Master System I (SMS1)";
     in-out property <string> firmware-boot-mode: "selected_firmware";
+    in-out property <bool> firmware-controls-enabled: true;
     in-out property <string> selected-firmware: "";
     in-out property <[string]> firmware-options: [];
 
@@ -148,6 +149,7 @@ export component MainWindow inherits Window {
                     firmware-region: root.firmware-region;
                     firmware-console: root.firmware-console;
                     firmware-boot-mode: root.firmware-boot-mode;
+                    firmware-controls-enabled: root.firmware-controls-enabled;
                     selected-firmware: root.selected-firmware;
                     firmware-options: root.firmware-options;
                     backend-status: root.backend-status;
