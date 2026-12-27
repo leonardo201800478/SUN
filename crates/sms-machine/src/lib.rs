@@ -7903,11 +7903,11 @@ mod tests {
     }
 
     #[test]
-    fn nonzero_fffc_control_write_blocks_before_chronos_advances() {
+    fn unsupported_fffc_control_bits_block_before_chronos_advances() {
         let mut machine = software_mapper_machine(
             &[0x32, 0xFC, 0xFF], // LD ($FFFC),A
             Z80Registers {
-                a: 1,
+                a: 0x01,
                 ..Z80Registers::default()
             },
             0xA9,
@@ -7929,6 +7929,44 @@ mod tests {
         assert_eq!(machine.current_time(), before);
         assert_eq!(machine.last_mapper_write_receipt(), None);
         assert_eq!(machine.memory().cartridge().sega_control(), Some(0));
+    }
+
+    #[test]
+    fn rom_write_enable_bit_allows_kenseiden_mapper_initialization_sequence() {
+        let mut rom = vec![0; 8 * 0x4000];
+        rom[..8].copy_from_slice(&[
+            0x32, 0xFC, 0xFF, // LD ($FFFC),A — enable ROM writes (bit 7)
+            0x3E, 0x03,       // LD A,$03
+            0x32, 0xFD, 0xFF, // LD ($FFFD),A — select slot 0 bank 3
+        ]);
+        rom[3 * 0x4000..4 * 0x4000].fill(0xA3);
+        let cartridge = Cartridge::new_sega(rom, [0, 1, 2], 0).unwrap();
+        let memory = SmsMemory::new(
+            cartridge,
+            MemoryControl::from_port_value(0xA9),
+            [0; SYSTEM_RAM_BYTES],
+        );
+        let mut machine = synthetic_machine_with_memory_and_context_and_architectural_state(
+            memory,
+            Z80Registers {
+                a: 0x80,
+                ..Z80Registers::default()
+            },
+            software_compatibility_context(),
+            Z80ArchitecturalState::synthetic_zeroed(),
+        );
+
+        assert_eq!(run_fixture_instruction(&mut machine), 0x32);
+        assert_eq!(machine.memory().cartridge().sega_control(), Some(0x80));
+        assert_eq!(machine.memory().read(0xFFFC), BusRead::Driven(0x80));
+
+        assert_eq!(run_fixture_instruction(&mut machine), 0x3E);
+        assert_eq!(run_fixture_instruction(&mut machine), 0x32);
+        assert_eq!(machine.memory().cartridge().sega_control(), Some(0x80));
+        assert_eq!(machine.memory().cartridge().sega_bank(0), Some(3));
+        assert_eq!(machine.memory().read(0x0400), BusRead::Driven(0xA3));
+        assert_eq!(machine.memory().read(0xFFFD), BusRead::Driven(3));
+        assert_eq!(machine.last_mapper_write_receipt().unwrap().next_banks(), [3, 1, 2]);
     }
 
     #[test]
