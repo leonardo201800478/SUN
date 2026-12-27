@@ -2532,7 +2532,9 @@ pub struct ExSpHlSnapshot {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Z80ExecutionSnapshot {
     Ready,
-    ResetHold { remaining_tstates: u8 },
+    ResetHold {
+        remaining_tstates: u8,
+    }
     M1(M1Snapshot),
     InterruptAcknowledge(InterruptAcknowledgeSnapshot),
     InterruptAcknowledgeComplete {
