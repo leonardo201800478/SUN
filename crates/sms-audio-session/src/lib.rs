@@ -189,6 +189,7 @@ where
     frame_audio_offset: usize,
     pending_frame: Option<SmsRuntimeCompletedFrame>,
     frame_capture_counted: bool,
+    frame_vertical_scroll_latch: Option<u8>,
     last_capture_ticks: Option<u128>,
     counters: SmsAudioCounters,
     last_audio_error: Option<String>,
@@ -236,6 +237,7 @@ where
             frame_audio_offset: 0,
             pending_frame: None,
             frame_capture_counted: false,
+            frame_vertical_scroll_latch: None,
             last_capture_ticks: None,
             counters: SmsAudioCounters::default(),
             last_audio_error: None,
@@ -357,6 +359,31 @@ where
         self.run_software_modeled_frame_with_audio_mode::<_, true>(latched_vertical_scroll, |_| {
             None
         })
+    }
+
+    /// Run one frame using VDP R9 as the vertical-scroll latch.
+    ///
+    /// SMS1 samples R9 during vertical blanking. The value is retained across
+    /// resumable stops and audio retries, then sampled again only after a frame
+    /// has completed. This keeps mid-frame R9 writes for the following frame.
+    pub fn run_software_modeled_frame_with_software_wait_latched_scroll(
+        &mut self,
+    ) -> Result<SmsAudioSessionFrameOutcome, SmsAudioSessionFrameError> {
+        let latched_vertical_scroll = *self.frame_vertical_scroll_latch.get_or_insert_with(|| {
+            self.runtime
+                .machine()
+                .vdp()
+                .register(9)
+                .expect("SMS VDP register 9 is part of the fixed register file")
+        });
+        let outcome = self.run_software_modeled_frame_with_software_wait(latched_vertical_scroll);
+        if matches!(
+            outcome,
+            Ok(SmsAudioSessionFrameOutcome::FrameComplete { .. })
+        ) {
+            self.frame_vertical_scroll_latch = None;
+        }
+        outcome
     }
 
     fn run_software_modeled_frame_with_audio_mode<F, const SOFTWARE_WAIT: bool>(
@@ -745,6 +772,24 @@ mod tests {
         vdp_registers: [u8; REGISTER_COUNT],
         line_counter: u8,
     ) -> SmsRuntime {
+        make_runtime_with_vdp_registers_and_rom(
+            owner,
+            start_time,
+            divider_phase,
+            vdp_registers,
+            line_counter,
+            vec![0; 0x4000],
+        )
+    }
+
+    fn make_runtime_with_vdp_registers_and_rom(
+        owner: u64,
+        start_time: MachineTime,
+        divider_phase: u8,
+        vdp_registers: [u8; REGISTER_COUNT],
+        line_counter: u8,
+        rom: Vec<u8>,
+    ) -> SmsRuntime {
         let profile = SMS1_NTSC_JAPAN;
         let mut authority = SmsMachineContextAuthority::new(owner).unwrap();
         let model = DeviceModelIdentity::new(
@@ -771,7 +816,7 @@ mod tests {
             0,
         )
         .unwrap();
-        let media = SmsRuntimeMedia::from_bytes("synthetic-audio.sms", vec![0; 0x4000]).unwrap();
+        let media = SmsRuntimeMedia::from_bytes("synthetic-audio.sms", rom).unwrap();
         let config = SmsRuntimeSessionConfig {
             machine_context: context,
             clock_domain: ClockDomain::new(ClockRatio::new(1, 3).unwrap(), start_time),
@@ -872,6 +917,37 @@ mod tests {
         SmsAudioSession::new(runtime, sink, config).unwrap()
     }
 
+    fn make_frame_session_with_rom_and_vscroll(
+        owner: u64,
+        rom: Vec<u8>,
+        vertical_scroll: u8,
+    ) -> SmsAudioSession<FakeSink, 1, 1> {
+        let mut vdp_registers = [0; REGISTER_COUNT];
+        vdp_registers[0] = 0x16;
+        vdp_registers[1] = 0x40;
+        vdp_registers[9] = vertical_scroll;
+        vdp_registers[10] = 0xFF;
+        let mut runtime = make_runtime_with_vdp_registers_and_rom(
+            owner,
+            MachineTime::ZERO,
+            0,
+            vdp_registers,
+            vdp_registers[10],
+            rom,
+        );
+        runtime.enable_software_modeled_raster().unwrap();
+        let sink = FakeSink::new(usize::MAX);
+        let config = SmsAudioSessionConfig {
+            source_rate: RationalRate::new(1, 1).unwrap(),
+            coefficients: [[1.0; 1]; 1],
+            transfer: PsgOutputTransfer::ares_v148_master_system(),
+            analog_stage: None,
+            capture_capacity: 32,
+            pcm_capacity: 32,
+        };
+        SmsAudioSession::new(runtime, sink, config).unwrap()
+    }
+
     fn run(session: &mut SmsAudioSession<FakeSink, 1, 1>, tstates: u64) -> SmsAudioSessionReport {
         session
             .run_until(
@@ -904,6 +980,28 @@ mod tests {
         assert!(lines.nmi_edge_pending);
         assert!(!lines.nmi_level);
         assert_eq!(session.current_time(), before);
+    }
+
+    #[test]
+    fn software_frame_latches_vdp_r9_and_retains_it_when_execution_blocks() {
+        let mut session =
+            make_frame_session_with_rom_and_vscroll(20_101, vec![0xDB, 0xBF], 0x35);
+
+        let outcome = session.run_software_modeled_frame_with_software_wait_latched_scroll();
+        assert!(matches!(
+            outcome,
+            Ok(SmsAudioSessionFrameOutcome::StoppedBeforeBoundary { .. })
+        ));
+        assert_eq!(session.frame_vertical_scroll_latch, Some(0x35));
+
+        // The failed IN A,($BF) is deliberately unresolved. Retrying the same
+        // partial frame must retain its original R9 latch rather than resampling.
+        let outcome = session.run_software_modeled_frame_with_software_wait_latched_scroll();
+        assert!(matches!(
+            outcome,
+            Ok(SmsAudioSessionFrameOutcome::StoppedBeforeBoundary { .. })
+        ));
+        assert_eq!(session.frame_vertical_scroll_latch, Some(0x35));
     }
 
     #[test]
