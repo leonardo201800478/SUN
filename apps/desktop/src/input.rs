@@ -28,16 +28,23 @@ pub struct KeyboardInput {
 }
 
 impl KeyboardInput {
-    pub fn set(&mut self, action: &str, pressed: bool) {
-        match action {
-            "up" => self.snapshot.up = pressed,
-            "down" => self.snapshot.down = pressed,
-            "left" => self.snapshot.left = pressed,
-            "right" => self.snapshot.right = pressed,
-            "button1" => self.snapshot.button_1 = pressed,
-            "button2" => self.snapshot.button_2 = pressed,
-            _ => {}
+    /// Update one logical key and report whether the state actually changed.
+    /// Repeated key-down events therefore do not flood the worker command queue.
+    pub fn set(&mut self, action: &str, pressed: bool) -> bool {
+        let target = match action {
+            "up" => &mut self.snapshot.up,
+            "down" => &mut self.snapshot.down,
+            "left" => &mut self.snapshot.left,
+            "right" => &mut self.snapshot.right,
+            "button1" => &mut self.snapshot.button_1,
+            "button2" => &mut self.snapshot.button_2,
+            _ => return false,
+        };
+        if *target == pressed {
+            return false;
         }
+        *target = pressed;
+        true
     }
 
     pub fn release_all(&mut self) {
@@ -73,6 +80,15 @@ impl KeyboardInput {
 #[cfg(test)]
 mod tests {
     use super::{ControllerSnapshot, KeyboardInput};
+
+    #[test]
+    fn repeated_key_state_does_not_emit_duplicate_transitions() {
+        let mut input = KeyboardInput::default();
+        assert!(input.set("up", true));
+        assert!(!input.set("up", true));
+        assert!(input.set("up", false));
+        assert!(!input.set("unknown", true));
+    }
 
     #[test]
     fn simultaneous_keyboard_directions_and_buttons_are_preserved() {
