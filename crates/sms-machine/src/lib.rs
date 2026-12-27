@@ -8329,6 +8329,46 @@ mod tests {
     }
 
     #[test]
+    fn v_counter_position_survives_machine_snapshot_restore() {
+        let mut machine = synthetic_machine_with_context(
+            vec![0xDB, 0x7E], // IN A,($7E)
+            0,
+            Z80Registers::default(),
+            software_compatibility_context(),
+        );
+        let identity = TemporalIdentity::new(7, 3).unwrap();
+        machine.vdp_raster_cursor = Some(
+            SmsVdpRasterCursor::new(
+                identity,
+                VdpRegion::Ntsc,
+                DisplayHeight::Lines192,
+                0,
+                220,
+            )
+            .unwrap(),
+        );
+        machine.last_vdp_boundary_at = Some(machine.current_time());
+
+        let snapshot = machine.snapshot().unwrap();
+        machine.vdp_raster_cursor = Some(
+            SmsVdpRasterCursor::new(
+                identity,
+                VdpRegion::Ntsc,
+                DisplayHeight::Lines192,
+                1,
+                0,
+            )
+            .unwrap(),
+        );
+        machine.last_vdp_boundary_at = None;
+        machine.restore_snapshot(&snapshot).unwrap();
+
+        assert_eq!(machine.current_v_counter_value().unwrap(), 0xD5);
+        assert_eq!(run_fixture_instruction(&mut machine), 0xDB);
+        assert_eq!(machine.bridge().cpu().registers().a, 0xD5);
+    }
+
+    #[test]
     fn v_counter_read_without_raster_cursor_remains_blocked() {
         let mut machine = synthetic_machine_with_context(
             vec![0xDB, 0x7E],
