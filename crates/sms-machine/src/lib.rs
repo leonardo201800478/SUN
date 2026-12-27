@@ -7870,7 +7870,10 @@ mod tests {
         assert_eq!(machine.vdp().snapshot(), vdp_before);
         assert_eq!(machine.psg().attenuation(), psg_attenuation_before);
         assert_eq!(machine.psg().latched_register(), psg_latch_before);
-        assert_eq!(machine.memory().memory_control().port_value(), memory_control_before);
+        assert_eq!(
+            machine.memory().memory_control().port_value(),
+            memory_control_before
+        );
         assert!(!machine.bridge().adapter().has_pending_transaction());
         let terminal = machine.bridge().adapter().snapshot().terminal.unwrap();
         assert!(terminal.is_committed(0));

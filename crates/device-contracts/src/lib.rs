@@ -1232,8 +1232,8 @@ const SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity 
 /// Dedicated evidence for the admitted SMS1 high-port no-effect write window.
 const SMS1_HIGH_PORT_NO_EFFECT_EVIDENCE: EvidenceIdentity = EvidenceIdentity {
     digest: [
-        214, 6, 53, 253, 127, 136, 33, 43, 173, 47, 23, 21, 222, 109, 119, 83,
-        222, 79, 144, 195, 43, 93, 1, 197, 165, 38, 175, 132, 192, 97, 233, 236,
+        214, 6, 53, 253, 127, 136, 33, 43, 173, 47, 23, 21, 222, 109, 119, 83, 222, 79, 144, 195,
+        43, 93, 1, 197, 165, 38, 175, 132, 192, 97, 233, 236,
     ],
     class: EvidenceClass::Observation,
     review: EvidenceReviewDisposition::Accepted,
@@ -2441,11 +2441,14 @@ mod tests {
         assert_eq!(
             authorization.evidence_digest(),
             [
-                214, 6, 53, 253, 127, 136, 33, 43, 173, 47, 23, 21, 222, 109, 119, 83,
-                222, 79, 144, 195, 43, 93, 1, 197, 165, 38, 175, 132, 192, 97, 233, 236,
+                214, 6, 53, 253, 127, 136, 33, 43, 173, 47, 23, 21, 222, 109, 119, 83, 222, 79,
+                144, 195, 43, 93, 1, 197, 165, 38, 175, 132, 192, 97, 233, 236,
             ]
         );
-        assert_eq!(authorization.basis(), IoAuthorizationBasis::SoftwareCompatibility);
+        assert_eq!(
+            authorization.basis(),
+            IoAuthorizationBasis::SoftwareCompatibility
+        );
         assert_eq!(authorization.sms_hardware_profile(), None);
         assert_eq!(authorization.hardware_requirements(), None);
         assert_eq!(authorization.device().revision(), DeviceRevision::Unknown);
