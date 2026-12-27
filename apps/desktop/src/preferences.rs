@@ -16,7 +16,20 @@ pub struct Preferences {
     pub firmware_boot_mode: String,
     /// Stable descriptor IDs and selected file paths keyed by "<console>_<region>".
     pub firmware_selections: BTreeMap<String, String>,
+    /// Logical Slint key names for the six SMS1 keyboard actions.
+    pub keyboard_up: String,
+    pub keyboard_down: String,
+    pub keyboard_left: String,
+    pub keyboard_right: String,
+    pub keyboard_button_1: String,
+    pub keyboard_button_2: String,
 }
+
+/// Keyboard labels accepted by the preferences parser and exposed by the GUI selectors.
+pub const KEY_BINDING_OPTIONS: [&str; 31] = [
+    "↑", "↓", "←", "→", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O",
+    "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "Espaço",
+];
 
 impl Default for Preferences {
     fn default() -> Self {
@@ -30,6 +43,12 @@ impl Default for Preferences {
             firmware_console: "sms1".to_owned(),
             firmware_boot_mode: "selected_firmware".to_owned(),
             firmware_selections: BTreeMap::new(),
+            keyboard_up: "↑".to_owned(),
+            keyboard_down: "↓".to_owned(),
+            keyboard_left: "←".to_owned(),
+            keyboard_right: "→".to_owned(),
+            keyboard_button_1: "Z".to_owned(),
+            keyboard_button_2: "X".to_owned(),
         }
     }
 }
@@ -83,7 +102,20 @@ impl Preferences {
                 preferences
                     .firmware_selections
                     .insert(selection_key.to_owned(), value.to_owned());
+            } else if let Some(binding) = key.strip_prefix("keyboard_") {
+                match binding {
+                    "up" => preferences.keyboard_up = value.to_owned(),
+                    "down" => preferences.keyboard_down = value.to_owned(),
+                    "left" => preferences.keyboard_left = value.to_owned(),
+                    "right" => preferences.keyboard_right = value.to_owned(),
+                    "button_1" => preferences.keyboard_button_1 = value.to_owned(),
+                    "button_2" => preferences.keyboard_button_2 = value.to_owned(),
+                    _ => {}
+                }
             }
+        }
+        if !preferences.keyboard_bindings_valid() {
+            preferences.reset_keyboard_bindings();
         }
         preferences
     }
@@ -98,7 +130,7 @@ impl Preferences {
         };
         fs::create_dir_all(parent)?;
         let mut contents = format!(
-            "aspect_ratio={}\ngraphics_mode={}\ncrop_left_column={}\nsprite_limit_enabled={}\nfirmware_directory={}\nfirmware_region={}\nfirmware_console={}\nfirmware_boot_mode={}\n",
+            "aspect_ratio={}\ngraphics_mode={}\ncrop_left_column={}\nsprite_limit_enabled={}\nfirmware_directory={}\nfirmware_region={}\nfirmware_console={}\nfirmware_boot_mode={}\nkeyboard_up={}\nkeyboard_down={}\nkeyboard_left={}\nkeyboard_right={}\nkeyboard_button_1={}\nkeyboard_button_2={}\n",
             self.aspect_ratio,
             self.graphics_mode,
             self.crop_left_column,
@@ -106,7 +138,13 @@ impl Preferences {
             self.firmware_directory,
             self.firmware_region,
             self.firmware_console,
-            self.firmware_boot_mode
+            self.firmware_boot_mode,
+            self.keyboard_up,
+            self.keyboard_down,
+            self.keyboard_left,
+            self.keyboard_right,
+            self.keyboard_button_1,
+            self.keyboard_button_2
         );
         for (key, value) in &self.firmware_selections {
             if valid_selection_key(key) {
@@ -114,6 +152,75 @@ impl Preferences {
             }
         }
         fs::write(path, contents)
+    }
+
+    /// Return the current logical key name for one SMS keyboard action.
+    pub fn keyboard_binding(&self, action: &str) -> Option<&str> {
+        match action {
+            "up" => Some(self.keyboard_up.as_str()),
+            "down" => Some(self.keyboard_down.as_str()),
+            "left" => Some(self.keyboard_left.as_str()),
+            "right" => Some(self.keyboard_right.as_str()),
+            "button1" => Some(self.keyboard_button_1.as_str()),
+            "button2" => Some(self.keyboard_button_2.as_str()),
+            _ => None,
+        }
+    }
+
+    /// Apply one unique supported key binding; duplicate keys are rejected atomically.
+    pub fn set_keyboard_binding(&mut self, action: &str, key: &str) -> bool {
+        if !KEY_BINDING_OPTIONS.contains(&key) || self.keyboard_binding(action).is_none() {
+            return false;
+        }
+        let bindings = [
+            ("up", self.keyboard_up.as_str()),
+            ("down", self.keyboard_down.as_str()),
+            ("left", self.keyboard_left.as_str()),
+            ("right", self.keyboard_right.as_str()),
+            ("button1", self.keyboard_button_1.as_str()),
+            ("button2", self.keyboard_button_2.as_str()),
+        ];
+        if bindings
+            .iter()
+            .any(|(other_action, other_key)| *other_action != action && *other_key == key)
+        {
+            return false;
+        }
+        match action {
+            "up" => self.keyboard_up = key.to_owned(),
+            "down" => self.keyboard_down = key.to_owned(),
+            "left" => self.keyboard_left = key.to_owned(),
+            "right" => self.keyboard_right = key.to_owned(),
+            "button1" => self.keyboard_button_1 = key.to_owned(),
+            "button2" => self.keyboard_button_2 = key.to_owned(),
+            _ => return false,
+        }
+        true
+    }
+
+    /// Verify that all six actions use supported, distinct key labels.
+    fn keyboard_bindings_valid(&self) -> bool {
+        let bindings = [
+            self.keyboard_up.as_str(),
+            self.keyboard_down.as_str(),
+            self.keyboard_left.as_str(),
+            self.keyboard_right.as_str(),
+            self.keyboard_button_1.as_str(),
+            self.keyboard_button_2.as_str(),
+        ];
+        bindings.iter().enumerate().all(|(index, key)| {
+            KEY_BINDING_OPTIONS.contains(key) && !bindings[..index].contains(key)
+        })
+    }
+
+    /// Restore the default arrow-key and Z/X button layout.
+    fn reset_keyboard_bindings(&mut self) {
+        self.keyboard_up = "↑".to_owned();
+        self.keyboard_down = "↓".to_owned();
+        self.keyboard_left = "←".to_owned();
+        self.keyboard_right = "→".to_owned();
+        self.keyboard_button_1 = "Z".to_owned();
+        self.keyboard_button_2 = "X".to_owned();
     }
 
     /// Return the persisted firmware descriptor ID for one model/region pair.
@@ -188,6 +295,12 @@ mod tests {
         assert_eq!(preferences.firmware_boot_mode, "selected_firmware");
         assert_eq!(preferences.firmware_console, "sms1");
         assert!(preferences.firmware_directory.is_empty());
+        assert_eq!(preferences.keyboard_up, "↑");
+        assert_eq!(preferences.keyboard_down, "↓");
+        assert_eq!(preferences.keyboard_left, "←");
+        assert_eq!(preferences.keyboard_right, "→");
+        assert_eq!(preferences.keyboard_button_1, "Z");
+        assert_eq!(preferences.keyboard_button_2, "X");
     }
 
     #[test]
@@ -211,6 +324,35 @@ mod tests {
             preferences.selected_firmware("sms2", "europe"),
             Some("sms2-sonic-europe")
         );
+    }
+
+    #[test]
+    fn parses_unique_keyboard_bindings_and_rejects_duplicate_or_unknown_keys() {
+        let preferences = Preferences::parse(
+            "keyboard_up=W\nkeyboard_down=S\nkeyboard_left=A\nkeyboard_right=D\nkeyboard_button_1=J\nkeyboard_button_2=K\n",
+        );
+        assert_eq!(preferences.keyboard_up, "W");
+        assert_eq!(preferences.keyboard_down, "S");
+        assert_eq!(preferences.keyboard_left, "A");
+        assert_eq!(preferences.keyboard_right, "D");
+        assert_eq!(preferences.keyboard_button_1, "J");
+        assert_eq!(preferences.keyboard_button_2, "K");
+
+        let duplicate = Preferences::parse("keyboard_up=W\nkeyboard_down=W\n");
+        assert_eq!(duplicate, Preferences::default());
+
+        let unsupported = Preferences::parse("keyboard_up=F11\n");
+        assert_eq!(unsupported, Preferences::default());
+    }
+
+    #[test]
+    fn keyboard_binding_updates_are_unique_and_atomic() {
+        let mut preferences = Preferences::default();
+        assert!(preferences.set_keyboard_binding("up", "W"));
+        assert_eq!(preferences.keyboard_binding("up"), Some("W"));
+        assert!(!preferences.set_keyboard_binding("down", "W"));
+        assert!(!preferences.set_keyboard_binding("button1", "F11"));
+        assert_eq!(preferences.keyboard_binding("down"), Some("↓"));
     }
 
     #[test]

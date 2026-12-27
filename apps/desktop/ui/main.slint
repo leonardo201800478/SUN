@@ -23,6 +23,16 @@ export component MainWindow inherits Window {
     in-out property <string> diagnostic-operation: "";
     in-out property <string> diagnostic-chronos: "";
     in-out property <string> input-status: "Teclado aguardando entrada";
+    in-out property <string> input-key-up: "↑";
+    in-out property <string> input-key-down: "↓";
+    in-out property <string> input-key-left: "←";
+    in-out property <string> input-key-right: "→";
+    in-out property <string> input-key-button-1: "Z";
+    in-out property <string> input-key-button-2: "X";
+    in-out property <[string]> keyboard-key-options: [
+        "↑", "↓", "←", "→", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L",
+        "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "Espaço"
+    ];
     in-out property <string> rom-path: "";
     in-out property <string> aspect-ratio: "4:3";
     in-out property <bool> crop-left-column: false;
@@ -49,27 +59,66 @@ export component MainWindow inherits Window {
     callback command-requested(string);
     callback key-pressed(string);
     callback key-released(string);
+    callback keyboard-mapping-changed(string, string);
     callback focus-lost();
+
+    // Translate persisted display labels into Slint key codes for press/release matching.
+    function key-code(name: string) -> string {
+        if (name == "↑") { return Key.UpArrow; }
+        if (name == "↓") { return Key.DownArrow; }
+        if (name == "←") { return Key.LeftArrow; }
+        if (name == "→") { return Key.RightArrow; }
+        if (name == "Espaço") { return Key.Space; }
+        if (name == "A") { return Key.A; }
+        if (name == "B") { return Key.B; }
+        if (name == "C") { return Key.C; }
+        if (name == "D") { return Key.D; }
+        if (name == "E") { return Key.E; }
+        if (name == "F") { return Key.F; }
+        if (name == "G") { return Key.G; }
+        if (name == "H") { return Key.H; }
+        if (name == "I") { return Key.I; }
+        if (name == "J") { return Key.J; }
+        if (name == "K") { return Key.K; }
+        if (name == "L") { return Key.L; }
+        if (name == "M") { return Key.M; }
+        if (name == "N") { return Key.N; }
+        if (name == "O") { return Key.O; }
+        if (name == "P") { return Key.P; }
+        if (name == "Q") { return Key.Q; }
+        if (name == "R") { return Key.R; }
+        if (name == "S") { return Key.S; }
+        if (name == "T") { return Key.T; }
+        if (name == "U") { return Key.U; }
+        if (name == "V") { return Key.V; }
+        if (name == "W") { return Key.W; }
+        if (name == "X") { return Key.X; }
+        if (name == "Y") { return Key.Y; }
+        if (name == "Z") { return Key.Z; }
+        return "";
+    }
 
     FocusScope {
         width: 100%;
         height: 100%;
         key-pressed(event) => {
-            if (event.text == Key.UpArrow) { root.key-pressed("up"); accept; }
-            else if (event.text == Key.DownArrow) { root.key-pressed("down"); accept; }
-            else if (event.text == Key.LeftArrow) { root.key-pressed("left"); accept; }
-            else if (event.text == Key.RightArrow) { root.key-pressed("right"); accept; }
-            else if (event.text == Key.Z) { root.key-pressed("button1"); accept; }
-            else if (event.text == Key.X) { root.key-pressed("button2"); accept; }
+            if (event.modifiers.control || event.modifiers.alt || event.modifiers.meta || event.modifiers.shift) {
+                reject;
+            } else if (event.text == root.key-code(root.input-key-up)) { root.key-pressed("up"); accept; }
+            else if (event.text == root.key-code(root.input-key-down)) { root.key-pressed("down"); accept; }
+            else if (event.text == root.key-code(root.input-key-left)) { root.key-pressed("left"); accept; }
+            else if (event.text == root.key-code(root.input-key-right)) { root.key-pressed("right"); accept; }
+            else if (event.text == root.key-code(root.input-key-button-1)) { root.key-pressed("button1"); accept; }
+            else if (event.text == root.key-code(root.input-key-button-2)) { root.key-pressed("button2"); accept; }
             else { reject; }
         }
         key-released(event) => {
-            if (event.text == Key.UpArrow) { root.key-released("up"); accept; }
-            else if (event.text == Key.DownArrow) { root.key-released("down"); accept; }
-            else if (event.text == Key.LeftArrow) { root.key-released("left"); accept; }
-            else if (event.text == Key.RightArrow) { root.key-released("right"); accept; }
-            else if (event.text == Key.Z) { root.key-released("button1"); accept; }
-            else if (event.text == Key.X) { root.key-released("button2"); accept; }
+            if (event.text == root.key-code(root.input-key-up)) { root.key-released("up"); accept; }
+            else if (event.text == root.key-code(root.input-key-down)) { root.key-released("down"); accept; }
+            else if (event.text == root.key-code(root.input-key-left)) { root.key-released("left"); accept; }
+            else if (event.text == root.key-code(root.input-key-right)) { root.key-released("right"); accept; }
+            else if (event.text == root.key-code(root.input-key-button-1)) { root.key-released("button1"); accept; }
+            else if (event.text == root.key-code(root.input-key-button-2)) { root.key-released("button2"); accept; }
             else { reject; }
         }
         focus-lost(_reason) => { root.focus-lost(); }
@@ -159,6 +208,14 @@ export component MainWindow inherits Window {
                     diagnostic-operation: root.diagnostic-operation;
                     diagnostic-chronos: root.diagnostic-chronos;
                     input-status: root.input-status;
+                    keyboard-key-options: root.keyboard-key-options;
+                    keyboard-up: root.input-key-up;
+                    keyboard-down: root.input-key-down;
+                    keyboard-left: root.input-key-left;
+                    keyboard-right: root.input-key-right;
+                    keyboard-button-1: root.input-key-button-1;
+                    keyboard-button-2: root.input-key-button-2;
+                    keyboard-mapping-changed(action, key) => { root.keyboard-mapping-changed(action, key); }
                     telemetry-text: root.telemetry-text;
                     audio-status: root.audio-status;
                     rom-path: root.rom-path;
