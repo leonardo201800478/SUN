@@ -12761,6 +12761,67 @@ impl Z80 {
     }
 }
 
+
+fn read_indexed_half_register(
+    field: u8,
+    prefix: M1Prefix,
+    registers: &Z80Registers,
+    architectural_state: &Z80ArchitecturalState,
+) -> u8 {
+    match field {
+        4 => {
+            let index = match prefix {
+                M1Prefix::IndexIx => architectural_state.ix,
+                M1Prefix::IndexIy => architectural_state.iy,
+                M1Prefix::Base | M1Prefix::Ed | M1Prefix::Cb => unreachable!(),
+            };
+            (index >> 8) as u8
+        }
+        5 => {
+            let index = match prefix {
+                M1Prefix::IndexIx => architectural_state.ix,
+                M1Prefix::IndexIy => architectural_state.iy,
+                M1Prefix::Base | M1Prefix::Ed | M1Prefix::Cb => unreachable!(),
+            };
+            index as u8
+        }
+        _ => registers.read_register8(
+            Z80Register8::from_opcode_field(field).expect("non-memory register field"),
+        ),
+    }
+}
+
+fn write_indexed_half_register(
+    field: u8,
+    value: u8,
+    prefix: M1Prefix,
+    registers: &mut Z80Registers,
+    architectural_state: &mut Z80ArchitecturalState,
+) {
+    match field {
+        4 => {
+            let index = match prefix {
+                M1Prefix::IndexIx => &mut architectural_state.ix,
+                M1Prefix::IndexIy => &mut architectural_state.iy,
+                M1Prefix::Base | M1Prefix::Ed | M1Prefix::Cb => unreachable!(),
+            };
+            *index = (u16::from(value) << 8) | (*index & 0x00FF);
+        }
+        5 => {
+            let index = match prefix {
+                M1Prefix::IndexIx => &mut architectural_state.ix,
+                M1Prefix::IndexIy => &mut architectural_state.iy,
+                M1Prefix::Base | M1Prefix::Ed | M1Prefix::Cb => unreachable!(),
+            };
+            *index = (*index & 0xFF00) | u16::from(value);
+        }
+        _ => registers.write_register8(
+            Z80Register8::from_opcode_field(field).expect("non-memory register field"),
+            value,
+        ),
+    }
+}
+
 fn next_internal_tstate_phase(phase: InternalTStatePhase) -> Option<InternalTStatePhase> {
     match phase {
         InternalTStatePhase::T5 => Some(InternalTStatePhase::T6),
