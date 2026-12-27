@@ -612,7 +612,7 @@ mod tests {
             Err(SmsMemorySnapshotError::PendingMapperWriteIncompatible)
         );
 
-        let mut clean_memory = cartridge_memory(standard_cartridge());
+        let clean_memory = cartridge_memory(standard_cartridge());
         let clean_state = clean_memory.snapshot();
         assert_eq!(
             clean_memory.validate_snapshot_mapper_write(&clean_state, 0xFFFC, 0x01),
