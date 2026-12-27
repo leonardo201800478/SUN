@@ -900,7 +900,7 @@ mod tests {
     }
 
     #[test]
-    fn machine_snapshot_rejects_mismatched_wait_cursor_without_mutation {
+    fn machine_snapshot_rejects_mismatched_wait_cursor_without_mutation() {
         let mut source = machine(software_context(7, 3), linear_memory(&[0x00, 0x00]));
         source.begin_instruction().unwrap();
         source
