@@ -95,8 +95,8 @@ Não usar JIT, frame skipping, timing hacks, avanço de clocks independente, def
 
 ### PR #2187 Draft — VDP port mirrors e VCounter (27/12/2026)
 
-- PR #2187 aberta em Draft, branch `feat/sms-vdp-mirrors-vcounter-20261227`, HEAD `b73c4cfc29840c7060d30f7aad99beeab01a25f5`; CI pendente.
-- Implementa decoder A7/A6/A0: VDP Data read/write em mirrors pares `$80-$BE`; VDP Control write em mirrors ímpares `$81-$BF`. Status read nesses mirrors é reconhecido, mas continua `BlockUnresolved` pela drive mask elétrica desconhecida.
+- PR #2187 aberta em Draft, branch `feat/sms-vdp-mirrors-vcounter-20261227`, HEAD `68afa9ffb1f1743983694d5857b5fde08e1a6c29`; CI #52189788696 PENDING.
+- Reusa `sms-vdp::decode_vdp_port()` para A7/A6/A0: VDP Data read/write em mirrors pares `$80-$BE`; VDP Control write em mirrors ímpares `$81-$BF`. Status read nesses mirrors é reconhecido, mas continua `BlockUnresolved` pela drive mask elétrica desconhecida.
 - Implementa VCounter read em mirrors pares `$40-$7E`, derivado da linha atual do raster CHRONOS-owned para NTSC 192 do perfil. Inclui teste Z80 `IN A,(n)`, linhas 0/218/219/261, mirrors e snapshot/restore.
 - HCounter read em mirrors ímpares `$41-$7F` é reconhecido, mas permanece `BlockUnresolved` até contrato de TH edge/latch. PSG write continua cobrindo `$40-$7F`.
 - Não marcar os itens S2 como concluídos até PR #2187 passar os gates no SHA exato e o CI pós-merge. `$BF` Status read/ack permanece bloqueado.
