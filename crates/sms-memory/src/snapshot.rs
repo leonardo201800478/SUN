@@ -264,15 +264,14 @@ impl SmsMemory {
             CartridgeMappingIdentity::Sega {
                 revision: SegaMapperRevision::Standard,
             },
-            CartridgeMapperSnapshot::Sega {
-                control: 0,
-                banks: _,
-            },
+            CartridgeMapperSnapshot::Sega { control, banks: _ },
         ) = (cartridge.mapping, cartridge.mapper)
         else {
             return Err(SmsMemorySnapshotError::PendingMapperWriteIncompatible);
         };
-        if address == 0xFFFC && value != 0 {
+        // A pending write can be restored while the admitted ROM-write-enable
+        // bit is set; every other mapper control bit remains unresolved.
+        if control & !0x80 != 0 || (address == 0xFFFC && value & !0x80 != 0) {
             return Err(SmsMemorySnapshotError::PendingMapperWriteIncompatible);
         }
         Ok(next_generation)
@@ -603,4 +602,29 @@ mod tests {
         ];
         assert_eq!(before, after);
     }
+    #[test]
+    fn restore_reissues_pending_mapper_authorization_with_rom_write_enable_set() {
+        let mut memory = cartridge_memory(standard_cartridge());
+        let enable_rom_write = memory
+            .authorize_software_compatibility_mapper_write(0xFFFC, 0x80)
+            .unwrap();
+        memory
+            .commit_software_compatibility_mapper_write(enable_rom_write)
+            .unwrap();
+        let snapshot = memory.snapshot();
+
+        let pending = memory
+            .restore_snapshot_with_mapper_write(&snapshot, Some((0xFFFD, 4)))
+            .unwrap()
+            .unwrap();
+        let receipt = memory
+            .commit_software_compatibility_mapper_write(pending)
+            .unwrap();
+
+        assert_eq!(receipt.previous_control(), 0x80);
+        assert_eq!(receipt.next_control(), 0x80);
+        assert_eq!(receipt.next_banks(), [4, 1, 2]);
+        assert_eq!(memory.cartridge().sega_control(), Some(0x80));
+    }
+
 }
