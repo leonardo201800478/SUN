@@ -45,7 +45,7 @@ A matriz combinada contém **92/92 sequências VALIDATED**. `opcode_matrix_inven
 - PR #2182 — WAIT de leituras `$DC/$DD`: MERGED em `7fd23104ae1e89c19ff9304f3278428dcea1e8f6`.
 - PR #2184 — latch de R9 por frame: MERGED em `ea1bc1b89de8e94922b3f1bcb86a57ce1e6cffe4`; CI PR e pós-merge SUCCESS.
 - PR #2185 — propagação de sprite collision/overflow: MERGED em `a01c075d206aca853bb3def112cfb07c49d132b2`; CI PR e pós-merge SUCCESS.
-- PR #2186 — `$3E/$3F`: Ready for review, HEAD `cc97becc20334065352a519d80cf7fb8d2cd32ba`; CI #52187961632 QUEUED. HEAD anterior `de8959624afebec24185927f2d9adea216affc85` passou todos os gates aplicáveis: SMS component, workspace, Release Windows x64 e Linux A08-5. Commit atual corrige somente comentário da WAIT policy; `$DC/$DD`, `$3E`, `$3F` já admitidos não são mais listados como operações bloqueadas. O HEAD atual inclui OUT/$3F + snapshot/restore + IN/$DC, correção de formatação e classificação do default como software-profile assumption. TR/TH corrigido após auditoria; não declarar concluído antes dos gates.
+- PR #2186 — `$3E/$3F`: MERGED em `11722b870cd5c721c870297c59213e13783cdaed`; CI da PR #52187961632 SUCCESS; pós-merge #52188301759 QUEUED. Implementa espelhamentos, RAM/I/O enable, TR/TH, readback japonês, snapshot e testes Z80; `$BF` e H/V counters permanecem bloqueados. O HEAD atual inclui OUT/$3F + snapshot/restore + IN/$DC, correção de formatação e classificação do default como software-profile assumption. TR/TH corrigido após auditoria; não declarar concluído antes dos gates.
 
 ## Próximas unidades
 
