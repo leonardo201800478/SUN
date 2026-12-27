@@ -26,6 +26,8 @@
 | DDCB | 256 | differential probes pending |
 | FDCB | 256 | differential probes pending |
 
+Prefix-sequence matrix: 92 entries classified; 12 combined-sequence regressions remain PENDING (repeated prefixes, ED fallback, ignored-prefix EX DE, prefixed HALT and repeated-prefix NOP fallback).
+
 ED probe evidence: `opcode_probe_classifies_every_base_and_ed_byte` enumerates all 256 second bytes and asserts the exact set of 78 implemented encodings. It does not yet assert the exact unsupported complement (178) or empty OtherError set. This is the next targeted production regression. The 178 undefined/reserved encodings are not a request to implement undocumented instructions.
 
 ## Snapshot boundary
