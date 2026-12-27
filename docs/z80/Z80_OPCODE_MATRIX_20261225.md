@@ -26,7 +26,7 @@ DD/FD incluem fallbacks BASE; contagens de encoding não são contagens de opera
 
 ## Prefixos
 
-A matriz de sequências contém 92 linhas. A coluna v2_status representa classificação de implementação; validation_status separa VALIDATED de PENDING. As 80 sequências previamente cobertas permanecem VALIDATED. PR #2157 adiciona as 12 regressões compostas pendentes: prefixos repetidos com operandos, fallback DD/FD→ED, EX DE,HL com prefixo ignorado, HALT prefixado e fallback NOP. A validação das 12 aguarda CI no HEAD exato.
+A matriz de sequências contém 92 linhas. A coluna v2_status representa classificação de implementação; validation_status separa VALIDATED de PENDING. As 92 sequências estão VALIDATED. PR #2157 adicionou as 12 regressões compostas: prefixos repetidos com operandos, fallback DD/FD→ED, EX DE,HL com prefixo ignorado, HALT prefixado e fallback NOP. CI #52132931593 passou; merge da PR #2157 pendente.
 
 ## Limites
 
