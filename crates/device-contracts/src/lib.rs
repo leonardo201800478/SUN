@@ -1274,6 +1274,14 @@ const SMS1_MEMORY_CONTROL_PORT: PortMatch = PortMatch {
     value: 0x003E,
     mask: 0x00FF,
 };
+const SMS1_CONTROLLER_PORT_A: PortMatch = PortMatch {
+    value: 0x00C0,
+    mask: 0x00C1,
+};
+const SMS1_CONTROLLER_PORT_B: PortMatch = PortMatch {
+    value: 0x00C1,
+    mask: 0x00C1,
+};
 
 /// Separate software-only registry; the physical nine-field registry above
 /// remains empty and unchanged.
@@ -1353,8 +1361,8 @@ const SOFTWARE_COMPATIBILITY_INTERRUPT_ACK_REGISTRY: &[InterruptAcknowledgeAutho
         effect_disposition: InterruptAcknowledgeEffectDisposition::None,
     }];
 
-const SOFTWARE_COMPATIBILITY_READ_REGISTRY: &[IoReadAuthorizationRecord] =
-    &[IoReadAuthorizationRecord {
+const SOFTWARE_COMPATIBILITY_READ_REGISTRY: &[IoReadAuthorizationRecord] = &[
+    IoReadAuthorizationRecord {
         selector: IoReadAuthorizationSelector {
             profile: SMS1_COMPATIBILITY_PROFILE,
             software_model: SMS1_COMPATIBILITY_MODEL,
@@ -1372,7 +1380,42 @@ const SOFTWARE_COMPATIBILITY_READ_REGISTRY: &[IoReadAuthorizationRecord] =
             },
         },
         evidence: SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
-    }];
+    },
+    IoReadAuthorizationRecord {
+        selector: IoReadAuthorizationSelector {
+            profile: SMS1_COMPATIBILITY_PROFILE,
+            software_model: SMS1_COMPATIBILITY_MODEL,
+            device: SMS_PHYSICAL_IDENTITY_UNRESOLVED,
+            sms_hardware_profile: None,
+            hardware_requirements: None,
+            operation: IoOperationId("sms1.controller.port-a-read"),
+            port: SMS1_CONTROLLER_PORT_A,
+            contract: IoReadOperationContract {
+                sample_boundary: IoReadSampleBoundary::T3Inference,
+                effect_disposition: IoReadEffectDisposition::NoStateMutation,
+                drive_disposition: IoReadDriveDisposition::FullByteDriven,
+            },
+        },
+        evidence: SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    },
+    IoReadAuthorizationRecord {
+        selector: IoReadAuthorizationSelector {
+            profile: SMS1_COMPATIBILITY_PROFILE,
+            software_model: SMS1_COMPATIBILITY_MODEL,
+            device: SMS_PHYSICAL_IDENTITY_UNRESOLVED,
+            sms_hardware_profile: None,
+            hardware_requirements: None,
+            operation: IoOperationId("sms1.controller.port-b-read"),
+            port: SMS1_CONTROLLER_PORT_B,
+            contract: IoReadOperationContract {
+                sample_boundary: IoReadSampleBoundary::T3Inference,
+                effect_disposition: IoReadEffectDisposition::NoStateMutation,
+                drive_disposition: IoReadDriveDisposition::FullByteDriven,
+            },
+        },
+        evidence: SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    },
+];
 
 /// Resolve a selector only against the immutable, crate-owned production registry.
 ///
@@ -2509,6 +2552,50 @@ mod tests {
             }
         );
         assert!(authorization.authorizes_port_read(0xAABE));
+    }
+
+    #[test]
+    fn software_compatibility_controller_reads_are_full_byte_and_non_mutating() {
+        for (operation, port, mirror) in [
+            ("sms1.controller.port-a-read", 0x00C0, 0x00FE),
+            ("sms1.controller.port-b-read", 0x00C1, 0x00FF),
+        ] {
+            let contract = IoReadOperationContract::new(
+                IoReadSampleBoundary::T3Inference,
+                IoReadEffectDisposition::NoStateMutation,
+                IoReadDriveDisposition::FullByteDriven,
+            );
+            let selector = IoReadAuthorizationSelector::new(
+                ProfileIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+                SoftwareDeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+                DeviceIdentity::new(
+                    "sms-physical-identity-unresolved",
+                    DeviceRevision::Unknown,
+                )
+                .unwrap(),
+                IoOperationId::new(operation).unwrap(),
+                PortMatch::new(port, 0x00C1).unwrap(),
+                contract,
+            );
+            let authorization = resolve_software_compatibility_io_read_authorization(
+                selector,
+                IoCommitRuntimeIdentity::new(17, 3).unwrap(),
+            )
+            .unwrap();
+            assert_eq!(
+                authorization.basis(),
+                IoAuthorizationBasis::SoftwareCompatibility
+            );
+            assert_eq!(
+                authorization.effect_disposition(),
+                IoReadEffectDisposition::NoStateMutation
+            );
+            assert_eq!(
+                authorization.drive_disposition(),
+                IoReadDriveDisposition::FullByteDriven
+            );
+            assert!(authorization.authorizes_port_read(mirror));
+        }
     }
 
     #[test]
