@@ -5510,6 +5510,69 @@ mod tests {
     }
 
     #[test]
+    fn sms_controller_input_encodes_active_low_port_values() {
+        let input = SmsControllerInput {
+            player1_up: true,
+            player1_button_2: true,
+            player2_down: true,
+            player2_button_1: true,
+            ..SmsControllerInput::default()
+        };
+        assert_eq!(input.port_dc_value(), 0x5E);
+        assert_eq!(input.port_dd_value(), 0xFB);
+        assert_eq!(
+            SmsControllerInput::default().port_dc_value(),
+            0xFF
+        );
+        assert_eq!(
+            SmsControllerInput::default().port_dd_value(),
+            0xFF
+        );
+    }
+
+    #[test]
+    fn z80_reads_live_controller_inputs_from_sms_io_ports() {
+        let mut machine = synthetic_machine_with_context(
+            vec![0xDB, 0xDC, 0xDB, 0xDD],
+            0,
+            Z80Registers::default(),
+            software_compatibility_context(),
+        );
+        let input = SmsControllerInput {
+            player1_up: true,
+            player1_button_2: true,
+            player2_down: true,
+            player2_button_1: true,
+            ..SmsControllerInput::default()
+        };
+        machine.set_controller_input(input);
+
+        machine.begin_instruction().unwrap();
+        let first_opcode = loop {
+            match fixture_step_supported(&mut machine) {
+                MachineStepOutcome::TStateCompleted { .. } => {}
+                MachineStepOutcome::InstructionBoundary { opcode } => break opcode,
+                other => panic!("IN A,($DC) did not complete: {other:?}"),
+            }
+        };
+        assert_eq!(first_opcode, 0xDB);
+        machine.acknowledge_instruction_boundary().unwrap();
+        assert_eq!(machine.bridge().cpu().registers().a, 0x5E);
+
+        machine.begin_instruction().unwrap();
+        let second_opcode = loop {
+            match fixture_step_supported(&mut machine) {
+                MachineStepOutcome::TStateCompleted { .. } => {}
+                MachineStepOutcome::InstructionBoundary { opcode } => break opcode,
+                other => panic!("IN A,($DD) did not complete: {other:?}"),
+            }
+        };
+        assert_eq!(second_opcode, 0xDB);
+        machine.acknowledge_instruction_boundary().unwrap();
+        assert_eq!(machine.bridge().cpu().registers().a, 0xFB);
+    }
+
+    #[test]
     fn pending_nmi_entry_and_retn_run_through_sms_chronos() {
         let mut rom = vec![0; 0x2000];
         rom[0x0066..0x0068].copy_from_slice(&[0xED, 0x45]); // NMI handler: RETN.
