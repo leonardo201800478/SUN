@@ -208,6 +208,6 @@ E4C uses ordinary, independent bus transactions for prefix/opcode fetch, displac
 
 ## Operational addendum — 27/12/2026: SMS machine snapshot composition
 
-PR #2153 introduces a consumer of the bridge-owned bus-adapter snapshot through `SmsMachineSnapshotV1`. It preserves the active adapter transaction key/operation/address/data, pending WAIT sample/cursor and associated pending I/O or mapper authorization. Restore validates that these transaction identities still match before committing the staged bridge/device state; pending mapper writes are re-authorized by SmsMemory under a new generation.
+PR #2153 MERGED a consumer of the bridge-owned bus-adapter snapshot through `SmsMachineSnapshotV1`. It preserves the active adapter transaction key/operation/address/data, pending WAIT sample/cursor and associated pending I/O or mapper authorization. Restore validates that these transaction identities still match before committing the staged bridge/device state; pending mapper writes are re-authorized by SmsMemory under a new generation.
 
 This composes the bridge-owned adapter state only. It does not serialize the global CHRONOS coordinator's deadline/watermark ledger or external replay/input queues and does not close the broader R1/G5 snapshot contract. PR #2153 MERGED; CI pós-merge #52097172726 SUCCESS no merge SHA `7bae1c6d96201fe186d1c8823490d45b684fde56`. O snapshot composto permanece in-memory/process-local e não inclui o ledger global de deadlines/watermarks nem filas externas.
