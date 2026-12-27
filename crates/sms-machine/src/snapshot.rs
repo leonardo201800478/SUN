@@ -584,4 +584,246 @@ mod tests {
             3
         );
     }
+
+    fn snapshot_fixture_step(machine: &mut SmsMachine) -> MachineStepOutcome {
+        let action = machine.bridge.cpu().next_action().unwrap();
+        let wait_input = match action {
+            Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            }),
+            Z80Action::MemoryRead(pins) if pins.wait_sample => Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            }),
+            Z80Action::MemoryWrite(pins) if pins.wait_sample => Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            }),
+            Z80Action::IoRead(pins) if pins.wait_sample => Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            }),
+            Z80Action::IoWrite(pins) if pins.wait_sample => Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            }),
+            _ => None,
+        };
+        machine
+            .step_tstate(
+                AdvanceConstraints::new(MachineTime::from_ticks(u128::MAX)),
+                wait_input,
+            )
+            .unwrap()
+    }
+
+    fn finish_snapshot_fixture_instruction(machine: &mut SmsMachine, expected_opcode: u8) {
+        for _ in 0..64 {
+            match snapshot_fixture_step(machine) {
+                MachineStepOutcome::TStateCompleted { .. } => {}
+                MachineStepOutcome::InstructionBoundary { opcode } => {
+                    assert_eq!(opcode, expected_opcode);
+                    assert_eq!(machine.acknowledge_instruction_boundary(), Ok(expected_opcode));
+                    return;
+                }
+                other => panic!("snapshot fixture instruction did not complete: {other:?}"),
+            }
+        }
+        panic!("snapshot fixture instruction exceeded its T-state budget");
+    }
+
+    #[test]
+    fn machine_snapshot_preserves_pending_wait_sample_and_resumes_identically() {
+        let ratio = ClockRatio::new(1, 1).unwrap();
+        let mut source = machine(
+            software_context(7, 3),
+            ratio,
+        );
+        source.begin_instruction().unwrap();
+        assert!(matches!(
+            source.step_tstate(
+                AdvanceConstraints::new(MachineTime::from_ticks(1)),
+                None,
+            ),
+            Ok(MachineStepOutcome::TStateCompleted { .. })
+        ));
+
+        let mut wait_samples = std::iter::once(WaitSampleInput {
+            source: WaitSource::Fixture,
+            asserted: false,
+        });
+        assert!(matches!(
+            source.step_instruction(
+                AdvanceConstraints::new(MachineTime::from_ticks(1)),
+                &mut wait_samples,
+            ),
+            Ok(MachineInstructionOutcome::Stopped(
+                MachineStepOutcome::StoppedAtHorizon { .. }
+            ))
+        ));
+        assert_eq!(
+            source.pending_wait_sample,
+            Some(WaitSampleInput {
+                source: WaitSource::Fixture,
+                asserted: false,
+            })
+        );
+
+        let snapshot = source.snapshot().unwrap();
+        let mut restored = machine(software_context(7, 3), ratio);
+        restored.restore_snapshot(&snapshot).unwrap();
+        assert_eq!(restored.pending_wait_sample, source.pending_wait_sample);
+        assert_eq!(restored.wait_sample_cursor, source.wait_sample_cursor);
+        assert_eq!(restored.bridge.snapshot(), source.bridge.snapshot());
+
+        let mut no_more_waits = std::iter::empty::<WaitSampleInput>();
+        let source_result = source
+            .step_instruction(
+                AdvanceConstraints::new(MachineTime::from_ticks(20)),
+                &mut no_more_waits,
+            )
+            .unwrap();
+        let mut no_more_waits = std::iter::empty::<WaitSampleInput>();
+        let restored_result = restored
+            .step_instruction(
+                AdvanceConstraints::new(MachineTime::from_ticks(20)),
+                &mut no_more_waits,
+            )
+            .unwrap();
+        assert_eq!(source_result, restored_result);
+        assert_eq!(source.bridge.snapshot(), restored.bridge.snapshot());
+        assert_eq!(source.current_time(), restored.current_time());
+    }
+
+    #[test]
+    fn machine_snapshot_preserves_wait_sample_cursor_for_pending_bus_transaction() {
+        let ratio = ClockRatio::new(1, 1).unwrap();
+        let mut source = machine(software_context(7, 3), ratio);
+        source.begin_instruction().unwrap();
+        assert!(matches!(
+            source.step_tstate(
+                AdvanceConstraints::new(MachineTime::from_ticks(1)),
+                None,
+            ),
+            Ok(MachineStepOutcome::TStateCompleted { .. })
+        ));
+        assert!(matches!(
+            source.step_tstate(
+                AdvanceConstraints::new(MachineTime::from_ticks(2)),
+                Some(WaitSampleInput {
+                    source: WaitSource::Fixture,
+                    asserted: false,
+                }),
+            ),
+            Ok(MachineStepOutcome::TStateCompleted { .. })
+        ));
+        let cursor = source.wait_sample_cursor.expect("sample cursor must be retained");
+        assert_eq!(cursor.source, WaitSource::Fixture);
+        assert_eq!(cursor.next_sample_id, 1);
+
+        let snapshot = source.snapshot().unwrap();
+        let mut restored = machine(software_context(7, 3), ratio);
+        restored.restore_snapshot(&snapshot).unwrap();
+        assert_eq!(restored.wait_sample_cursor, Some(cursor));
+        assert_eq!(restored.bridge.snapshot(), source.bridge.snapshot());
+
+        let mut no_more_waits = std::iter::empty::<WaitSampleInput>();
+        let source_result = source
+            .step_instruction(
+                AdvanceConstraints::new(MachineTime::from_ticks(20)),
+                &mut no_more_waits,
+            )
+            .unwrap();
+        let mut no_more_waits = std::iter::empty::<WaitSampleInput>();
+        let restored_result = restored
+            .step_instruction(
+                AdvanceConstraints::new(MachineTime::from_ticks(20)),
+                &mut no_more_waits,
+            )
+            .unwrap();
+        assert_eq!(source_result, restored_result);
+        assert_eq!(source.bridge.snapshot(), restored.bridge.snapshot());
+        assert_eq!(source.current_time(), restored.current_time());
+    }
+
+    #[test]
+    fn machine_snapshot_preserves_pending_io_write_authorization_and_commits_once() {
+        let ratio = ClockRatio::new(1, 1).unwrap();
+        let mut source = machine(
+            software_context(7, 3),
+            ratio,
+        );
+        source.memory = linear_memory(&[0xD3, 0xBE]); // OUT ($BE), A
+        source.begin_instruction().unwrap();
+        for _ in 0..32 {
+            snapshot_fixture_step(&mut source);
+            if source.pending_io_write_authorization.is_some() {
+                break;
+            }
+        }
+        let pending = source
+            .pending_io_write_authorization
+            .expect("VDP data write authorization should be pending at its transaction cut");
+        assert_eq!(pending.port_address as u8, 0xBE);
+
+        let snapshot = source.snapshot().unwrap();
+        let mut restored = machine(
+            software_context(7, 3),
+            ratio,
+        );
+        restored.memory = linear_memory(&[0xD3, 0xBE]);
+        restored.restore_snapshot(&snapshot).unwrap();
+        assert_eq!(
+            restored.pending_io_write_authorization.map(|value| value.transaction_id),
+            Some(pending.transaction_id)
+        );
+        assert_eq!(restored.bridge.snapshot(), source.bridge.snapshot());
+
+        finish_snapshot_fixture_instruction(&mut source, 0xD3);
+        finish_snapshot_fixture_instruction(&mut restored, 0xD3);
+        assert_eq!(source.vdp.snapshot(), restored.vdp.snapshot());
+        assert_eq!(source.bridge.snapshot(), restored.bridge.snapshot());
+    }
+
+    #[test]
+    fn machine_snapshot_preserves_pending_io_read_authorization_and_commits_once() {
+        let ratio = ClockRatio::new(1, 1).unwrap();
+        let mut source = machine(
+            software_context(7, 3),
+            ratio,
+        );
+        source.memory = linear_memory(&[0xDB, 0xBE]); // IN A, ($BE)
+        source.begin_instruction().unwrap();
+        for _ in 0..32 {
+            snapshot_fixture_step(&mut source);
+            if source.pending_io_read_authorization.is_some() {
+                break;
+            }
+        }
+        let pending = source
+            .pending_io_read_authorization
+            .expect("VDP data read authorization should be pending at its transaction cut");
+        assert_eq!(pending.port_address as u8, 0xBE);
+
+        let snapshot = source.snapshot().unwrap();
+        let mut restored = machine(
+            software_context(7, 3),
+            ratio,
+        );
+        restored.memory = linear_memory(&[0xDB, 0xBE]);
+        restored.restore_snapshot(&snapshot).unwrap();
+        assert_eq!(
+            restored.pending_io_read_authorization.map(|value| value.transaction_id),
+            Some(pending.transaction_id)
+        );
+        assert_eq!(restored.bridge.snapshot(), source.bridge.snapshot());
+
+        finish_snapshot_fixture_instruction(&mut source, 0xDB);
+        finish_snapshot_fixture_instruction(&mut restored, 0xDB);
+        assert_eq!(source.vdp.snapshot(), restored.vdp.snapshot());
+        assert_eq!(source.bridge.snapshot(), restored.bridge.snapshot());
+        assert_eq!(source.bridge.cpu().registers(), restored.bridge.cpu().registers());
+    }
+
 }
