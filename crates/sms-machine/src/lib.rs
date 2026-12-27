@@ -8444,12 +8444,9 @@ mod tests {
         // Controller reads use the same accepted read capability at WAIT
         // sampling and at the later data-sample phase. Both documented mirror
         // families are covered; status reads remain blocked above.
-        for (transaction_id, port_address) in [
-            (11, 0x12C0),
-            (12, 0x12C2),
-            (13, 0x12C1),
-            (14, 0x12C3),
-        ] {
+        for (transaction_id, port_address) in
+            [(11, 0x12C0), (12, 0x12C2), (13, 0x12C1), (14, 0x12C3)]
+        {
             let controller_read = Z80Action::IoRead(IoReadPins {
                 transaction_id,
                 phase: IoCyclePhase::T1,
