@@ -1,10 +1,10 @@
-> **Estado Z80 — 27/12/2026:** E7 está CLOSED somente para `SMS1_NTSC_JAPAN`. E8/ZEXDOC/ZEXALL não foi executado; permanece BLOCKED até a regressão fail-closed ED e a verificação de proveniência do binário/harness. Não versionar ROMs de diagnóstico.
+> **Estado Z80 — 27/12/2026:** E7 CLOSED para `SMS1_NTSC_JAPAN`; regressão ED dos 178 reservados MERGED/VALIDATED; harness E8 IMPLEMENTED. Execução ZEXDOC/ZEXALL NOT RUN até fornecer as ROMs v0.21 e confirmar SHA-1. Não versionar ROMs de diagnóstico.
 
 # Catálogo de diagnósticos externos — SMS / Z80 / VDP / PSG
 
 **Escopo:** SUN V2, Sega Master System primeiro.
-**Status:** catálogo incorporado; execução e integração automatizada ainda NOT RUN.
-**Política de uso (27/12/2026):** SingleStepTests foi a suíte autorizada durante a reconstrução do Z80. E7 está CLOSED para `SMS1_NTSC_JAPAN`; a regressão ED reserved-opcode está MERGED na PR #2155; o harness E8 CPU-only foi IMPLEMENTED na PR #2156. E8 permanece NOT RUN até os binários locais serem fornecidos e conferirem com os hashes v0.21. Os demais diagnósticos são testes de aceitação pós-implementação, executados por subsistema após seus pré-requisitos.
+**Status:** catálogo e harness E8 incorporados; execução ZEXDOC/ZEXALL ainda NOT RUN.
+**Política de uso (27/12/2026):** SingleStepTests foi a suíte autorizada durante a reconstrução do Z80. E7 está CLOSED para `SMS1_NTSC_JAPAN`; a regressão ED reserved-opcode está MERGED na PR #2155; o harness E8 CPU-only foi IMPLEMENTED na PR #2156. E8 permanece NOT RUN até os binários locais serem fornecidos e conferirem com os SHA-1 v0.21. Os demais diagnósticos são testes de aceitação pós-implementação, executados por subsistema após seus pré-requisitos.
 **Critério:** priorizar programas escritos para exercitar comportamento de consoles reais, com resultados publicados/observados em hardware, e não testes criados para reproduzir peculiaridades de um emulador específico.
 
 ## 1. Interpretação da evidência
@@ -57,8 +57,8 @@ Os arquivos abaixo foram recebidos nesta conversa. Os hashes identificam exatame
 
 | Arquivo local | Tamanho | SHA-256 | Proveniência/licença | Distribuição no Git |
 |---|---:|---|---|---|
-| `zexall.sms` | 64 KiB | `f7272c50a45d1881492a95276161581fd26f82c94a801b00da8232071df4a28e` | Strings internas creditam FluBBa, Maxim, Eric R. Quinn, Brett K., asynchronous e outros; baseado no ZEXALL de Frank Cringle. Compatível com a família do repositório GPL-2.0, mas release exata não confirmada. | **Bloqueado até correspondência com source/release e pacote GPL correspondente.** |
-| `zexdoc.sms` | 64 KiB | `ec8bcc754fc177ec5ab57adba13c69c1ed45c7b1bce0efa07a9e014a695e339f` | Strings internas identificam a mesma família ZEXALL-SMS. README do projeto distingue ZEXDOC (ignora bits não documentados) de ZEXALL. Versão exata não confirmada. | **Bloqueado até correspondência com source/release e pacote GPL correspondente.** |
+| `zexall.sms` | 64 KiB | `f7272c50a45d1881492a95276161581fd26f82c94a801b00da8232071df4a28e` | Strings internas creditam FluBBa, Maxim, Eric R. Quinn, Brett K., asynchronous e outros; baseado no ZEXALL de Frank Cringle. Compatível com a família do repositório GPL-2.0, mas release exata não confirmada. | **BLOCKED até SHA-1 corresponder ao release v0.21 e a execução completar os 79 grupos.** |
+| `zexdoc.sms` | 64 KiB | `ec8bcc754fc177ec5ab57adba13c69c1ed45c7b1bce0efa07a9e014a695e339f` | Strings internas identificam a mesma família ZEXALL-SMS. README do projeto distingue ZEXDOC (ignora bits não documentados) de ZEXALL. Versão exata não confirmada. | **BLOCKED até SHA-1 corresponder ao release v0.21 e a execução completar os 79 grupos.** |
 | `SMSVDPTest.sms` | 32 KiB | `2b64b55ded7406aecf60a85547639dd4a0ab9f9c212a04676b79e15e8711f3a0` | Nome sugere SMSVDPTest; o hash ainda não foi comparado ao ZIP oficial v1.31. Sem licença explícita localizada. | **Não redistribuir.** |
 | `SMS Test Suite  V038.sms` | 32 KiB | `edbe62071e94cbd10faa51f9035159f36b1b2fae8e3e4bec2a0f20848d877ebb` | Strings internas: devkitSMS e versão 0.38; compatível com o projeto sverx/SMSTestSuite. Sem licença explícita localizada. | **Não redistribuir.** |
 
@@ -92,7 +92,7 @@ Os demais recursos deste catálogo constituem uma bateria de aceitação e regre
 
 | Etapa | Diagnóstico | Pré-requisito | Estado inicial |
 |---|---|---|---|
-| Z80 semântico | ZEXDOC subset | E7 fechado no perfil SMS1; regressão ED dos 178 reserved bytes MERGED; ROM v0.21 verificada por SHA-1; harness CPU-only executado em Release; ZEXDOC primeiro e ZEXALL depois | BLOCKED / NOT RUN — E8 ainda não iniciado |
+| Z80 semântico | ZEXDOC | E7 fechado; ED reserved MERGED; harness disponível; SHA-1 v0.21 conferido; executar em Release e aprovar os 79 grupos CRC | BLOCKED / NOT RUN — aguardando ROM local e execução |
 | Z80 ampliado | ZEXALL subset | ZEXDOC subset PASS; grupos adicionais selecionados; política de flags não documentados por perfil; proveniência do binário confirmada | BLOCKED / NOT RUN — depende do ZEXDOC |
 | VDP | SMSVDPTest | Máquina SMS integrada, I/O, VDP, contadores, IRQ e raster correspondentes ao teste | BLOCKED / NOT RUN |
 | Modos verticais | SMS 240 Tester | VDP integrado e renderização dos modos 192/224/240 implementada | BLOCKED / NOT RUN |
@@ -142,7 +142,7 @@ Para testes visuais/sonoros, não depender apenas de screenshot ou audição sub
 
 **Fonte oficial:** [maxim-zhao/zexall-sms, release v0.21](https://github.com/maxim-zhao/zexall-sms/releases/tag/v0.21), tag commit `8bfcd2ca594fa95c8dd7be33da64043b706e5480`. O ZIP oficial `ZEXALL-SMS-0.21.zip` tem SHA-256 `704e39402516fba832b923395c7579b617896e1f00d2f036696342ab4b5fde7c`. Licença GPL-2.0: executar, nunca versionar as ROMs.
 
-**Hashes individuais de referência (cross-check independente em emuforge/sgemu docs):**
+**Hashes individuais de referência (cross-check independente em [emuforge/sgemu docs](https://github.com/emuforge/sgemu/blob/main/docs/development.md)):**
 - `zexdoc.sms`: SHA-1 `23e895db089b03d11ea7b448e3f61c4b427279b1` — build sem `UndocumentedFlags`.
 - `zexall.sms`: SHA-1 `3cdb58bfe62d5374fd8d7cd3df35c2b4f806924c` — build com `UndocumentedFlags`.
 
