@@ -7,8 +7,8 @@
 use sha2::{Digest, Sha256};
 
 use crate::{
-    BiosMapper, CartridgeMapper, MemoryControl, SegaMapperRevision, SlotArbitration,
-    SmsMemory, SYSTEM_RAM_BYTES,
+    BiosMapper, CartridgeMapper, MemoryControl, SYSTEM_RAM_BYTES, SegaMapperRevision,
+    SlotArbitration, SmsMemory,
 };
 
 pub const SMS_MEMORY_SNAPSHOT_VERSION: u16 = 1;
@@ -41,10 +41,7 @@ enum CartridgeMappingIdentity {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum BiosMapperSnapshot {
     Linear8KiB,
-    Sega {
-        control: u8,
-        banks: [u8; 3],
-    },
+    Sega { control: u8, banks: [u8; 3] },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -205,14 +202,13 @@ impl SmsMemory {
                 if !bios_image_matches(current, saved) {
                     return Err(SmsMemorySnapshotError::BiosIdentityMismatch);
                 }
-                if !bios_mapping_matches(current, saved) || !matches!(
-                    (&current.mapper, saved.mapper),
-                    (BiosMapper::Linear8KiB, BiosMapperSnapshot::Linear8KiB)
-                        | (
-                            BiosMapper::Sega(_),
-                            BiosMapperSnapshot::Sega { .. }
-                        )
-                ) {
+                if !bios_mapping_matches(current, saved)
+                    || !matches!(
+                        (&current.mapper, saved.mapper),
+                        (BiosMapper::Linear8KiB, BiosMapperSnapshot::Linear8KiB)
+                            | (BiosMapper::Sega(_), BiosMapperSnapshot::Sega { .. })
+                    )
+                {
                     return Err(SmsMemorySnapshotError::BiosMappingMismatch);
                 }
             }
@@ -225,14 +221,16 @@ impl SmsMemory {
                 if !cartridge_image_matches(current, saved) {
                     return Err(SmsMemorySnapshotError::CartridgeIdentityMismatch);
                 }
-                if !cartridge_mapping_matches(current, saved) || !matches!(
-                    (&current.mapper, saved.mapper),
-                    (CartridgeMapper::Linear, CartridgeMapperSnapshot::Linear)
-                        | (
-                            CartridgeMapper::Sega(_),
-                            CartridgeMapperSnapshot::Sega { .. }
-                        )
-                ) {
+                if !cartridge_mapping_matches(current, saved)
+                    || !matches!(
+                        (&current.mapper, saved.mapper),
+                        (CartridgeMapper::Linear, CartridgeMapperSnapshot::Linear)
+                            | (
+                                CartridgeMapper::Sega(_),
+                                CartridgeMapperSnapshot::Sega { .. }
+                            )
+                    )
+                {
                     return Err(SmsMemorySnapshotError::CartridgeMappingMismatch);
                 }
             }
@@ -247,9 +245,8 @@ impl SmsMemory {
 
         // All fallible compatibility and overflow checks are complete.
         if let (Some(bios), Some(saved)) = (&mut self.bios, snapshot.bios) {
-            if let (BiosMapper::Sega(mapper), BiosMapperSnapshot::Sega {
-                control, banks, ..
-            }) = (&mut bios.mapper, saved.mapper)
+            if let (BiosMapper::Sega(mapper), BiosMapperSnapshot::Sega { control, banks, .. }) =
+                (&mut bios.mapper, saved.mapper)
             {
                 mapper.control = control;
                 mapper.banks = banks;
@@ -258,9 +255,7 @@ impl SmsMemory {
         if let (Some(cartridge), Some(saved)) = (&mut self.cartridge, snapshot.cartridge) {
             if let (
                 CartridgeMapper::Sega(mapper),
-                CartridgeMapperSnapshot::Sega {
-                    control, banks, ..
-                },
+                CartridgeMapperSnapshot::Sega { control, banks, .. },
             ) = (&mut cartridge.mapper, saved.mapper)
             {
                 mapper.control = control;
@@ -280,8 +275,8 @@ impl SmsMemory {
 mod tests {
     use super::*;
     use crate::{
-        BiosMappingKind, BiosRom, BusRead, Cartridge, MemoryControl, SegaMapperWriteError,
-        BIOS_POWER_ON_CONTROL, ROM_BANK_BYTES,
+        BIOS_POWER_ON_CONTROL, BiosMappingKind, BiosRom, BusRead, Cartridge, MemoryControl,
+        ROM_BANK_BYTES, SegaMapperWriteError,
     };
 
     fn standard_cartridge() -> Cartridge {
@@ -297,13 +292,8 @@ mod tests {
         for (bank, bytes) in rom.chunks_mut(ROM_BANK_BYTES).enumerate() {
             bytes.fill(bank as u8);
         }
-        Cartridge::new_sega_with_revision(
-            rom,
-            [0, 1, 2],
-            0,
-            SegaMapperRevision::BankShift512K,
-        )
-        .unwrap()
+        Cartridge::new_sega_with_revision(rom, [0, 1, 2], 0, SegaMapperRevision::BankShift512K)
+            .unwrap()
     }
 
     fn cartridge_memory(cartridge: Cartridge) -> SmsMemory {
@@ -343,7 +333,10 @@ mod tests {
         memory.write(0xFFFC, 3);
         memory.write(0xFFFD, 7);
         memory.restore_snapshot(&snapshot).unwrap();
-        assert_eq!(memory.cartridge().sega_revision(), Some(SegaMapperRevision::BankShift512K));
+        assert_eq!(
+            memory.cartridge().sega_revision(),
+            Some(SegaMapperRevision::BankShift512K)
+        );
         assert_eq!(memory.cartridge().sega_control(), Some(1));
         assert_eq!(memory.cartridge().sega_bank(0), Some(0x1A));
     }
@@ -388,9 +381,8 @@ mod tests {
 
         let mut different_rom = vec![0; 8 * ROM_BANK_BYTES];
         different_rom[0] = 0x99;
-        let mut target = cartridge_memory(
-            Cartridge::new_sega(different_rom, [0, 1, 2], 0).unwrap(),
-        );
+        let mut target =
+            cartridge_memory(Cartridge::new_sega(different_rom, [0, 1, 2], 0).unwrap());
         target.write(0xC010, 0x77);
         let before = target.snapshot();
 
@@ -403,13 +395,8 @@ mod tests {
 
     #[test]
     fn different_bios_image_is_rejected_without_mutation() {
-        let make_bios = |byte| {
-            BiosRom::new(
-                vec![byte; 0x2000],
-                BiosMappingKind::Linear8KiB,
-            )
-            .unwrap()
-        };
+        let make_bios =
+            |byte| BiosRom::new(vec![byte; 0x2000], BiosMappingKind::Linear8KiB).unwrap();
         let mut source = SmsMemory::with_bios_and_cartridge(
             Some(make_bios(0x11)),
             None,
@@ -437,9 +424,8 @@ mod tests {
     #[test]
     fn mapper_revision_mismatch_is_rejected_without_mutation() {
         let same_bytes = vec![0x31; 0x80000];
-        let source = cartridge_memory(
-            Cartridge::new_sega(same_bytes.clone(), [0, 1, 2], 0).unwrap(),
-        );
+        let source =
+            cartridge_memory(Cartridge::new_sega(same_bytes.clone(), [0, 1, 2], 0).unwrap());
         let snapshot = source.snapshot();
         let target_cartridge = Cartridge::new_sega_with_revision(
             same_bytes,
