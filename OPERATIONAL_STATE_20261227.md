@@ -13,7 +13,7 @@
 
 E7 CLOSED somente para o perfil de software SMS1_NTSC_JAPAN. Contagem: BASE 252, CB 256, ED 78, DD 252, FD 252, DDCB 256, FDCB 256. Os 178 ED restantes são undefined/reserved e EXPECTED_UNSUPPORTED; não são backlog de instruções.
 
-A matriz de prefixos mantém 92 sequências. PR #2157 adiciona 12 regressões diretas para prefixos repetidos com operandos, fallback DD/FD→ED, EX DE,HL ignorado, HALT prefixado e NOP após prefixos repetidos. Estado: IMPLEMENTED; VALIDATION PENDING no CI do HEAD exato.
+A matriz de prefixos mantém 92 sequências. PR #2157 adiciona 12 regressões diretas para prefixos repetidos com operandos, fallback DD/FD→ED, EX DE,HL ignorado, HALT prefixado e NOP após prefixos repetidos. Estado: IMPLEMENTED + VALIDATED no CI #52132931593; merge pendente.
 
 ## E8
 
