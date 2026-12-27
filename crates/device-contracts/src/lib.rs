@@ -2568,11 +2568,8 @@ mod tests {
             let selector = IoReadAuthorizationSelector::new(
                 ProfileIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
                 SoftwareDeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
-                DeviceIdentity::new(
-                    "sms-physical-identity-unresolved",
-                    DeviceRevision::Unknown,
-                )
-                .unwrap(),
+                DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
+                    .unwrap(),
                 IoOperationId::new(operation).unwrap(),
                 PortMatch::new(port, 0x00C1).unwrap(),
                 contract,
