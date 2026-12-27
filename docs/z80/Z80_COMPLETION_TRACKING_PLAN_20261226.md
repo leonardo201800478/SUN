@@ -3,7 +3,7 @@
 **Data:** 2026-12-26
 **Tipo:** plano de execução e rastreabilidade de longa duração
 **Baseline inicial:** `main` em `31795e4fba643c3eaabe9406d5f1e48946dbf8eb`.
-**Última integração registrada:** PR #2145 squash-merged em `a25ac9e99ba2dbd016648072c7f5c75dac4b4921` (26/12/2026); CI pós-merge `52026439316` SUCCESS.
+**Última integração registrada antes deste lote:** PR #2147 squash-merged em `d9104e3960cbebd75ba483ff66efb06d65d6a068` (27/12/2026); CI pós-merge `52046162745` SUCCESS.
 **Auditoria-base:** PR #2135 (MERGED)
 **Primeira correção:** PR #2136 (MERGED)
 **Estado desta PR:** tracking documental incremental; permanece OPEN enquanto houver marcos obrigatórios do Z80 pendentes. E7 foi fechado para o modelo de compatibilidade SMS1; RESET V2 está em implementação na PR #2146.
@@ -14,7 +14,7 @@
 
 Este documento é o índice operacional único para concluir o Z80 do SUN V2. Ele transforma os achados da auditoria integral #2135 e a pesquisa técnica complementar recebida do Gemini em etapas executáveis, critérios de aceite, evidências exigidas e estados rastreáveis.
 
-**Esta PR #2137 é o índice documental de acompanhamento.** A implementação funcional será entregue em marcos independentes, em PRs independentes; lotes com dependências explícitas podem avançar em paralelo durante a fase de conclusão do Z80, sem misturar escopos ou dispensar validação por SHA. O primeiro marco foi integrado pela PR #2138 (`99c3c852d6a0a90efd4504c0986c24ca64edd717`). A próxima PR funcional é RESET V2 (#2146); depois seguem a modularização/integração restante, E8 e BUSREQ/BUSACK, conforme a sequência operacional. Esta PR documental só poderá ser encerrada quando:
+**Esta PR #2137 é o índice documental de acompanhamento.** A implementação funcional será entregue em marcos independentes, em PRs independentes; lotes com dependências explícitas podem avançar em paralelo durante a fase de conclusão do Z80, sem misturar escopos ou dispensar validação por SHA. O primeiro marco foi integrado pela PR #2138 (`99c3c852d6a0a90efd4504c0986c24ca64edd717`). PR #2146 (RESET V2) e PR #2147 (correção de Rustfmt/Clippy) estão integradas. PR #2139 fechou 07E IM0. A sequência retoma a modularização interna em fatias semânticas equivalentes, depois E8 e BUSREQ/BUSACK, conforme os pré-requisitos. Esta PR documental só poderá ser encerrada quando:
 
 1. todas as etapas obrigatórias estiverem marcadas como MERGED;
 2. todos os critérios de aceite e testes discriminantes estiverem satisfeitos;
@@ -50,11 +50,11 @@ Não fechar esta PR apenas porque o plano foi aprovado, porque todos os códigos
 | INT acceptance 07B | MERGED | PR #2138; merge SHA `99c3c852d6a0a90efd4504c0986c24ca64edd717`; validated functional HEAD `8254e254f46431cc236ddbafd946dc28b1bbf312` |
 | INT acknowledge 07C (six-T + T4 refresh tail) | MERGED | PR #2138; T3 vector SAMPLE, T4 refresh tail, R increment and terminal adapter ledger; earlier five-T predecessor superseded |
 | IM1 / generic IM2 service | MERGED | PR #2138; IM1 13T software model; generic IM2 19T software model with raw vector, stack/table reads and address wrap; SMS1 remains IM1-only |
-| IM0 service | PARTIAL — tested subset merged; full closure PENDING | PR #2138 integrates tested injected-opcode/operand/prefix/WAIT cases; next functional milestone closes 07E |
+| IM0 service | MERGED — 07E fechado | PR #2139; INTACK handoff snapshot, FDCB injected-prefix continuation and JP nn continuous-vs-restore with WAIT; SMS1 remains IM1-only |
 | Bridge snapshot + NOP partition | VALIDATED + MERGED (partial scopes) | PR #2138: bridge-owned clock/CPU/adapter/pending-state snapshot; NOP restore after each T-state; full SMS machine snapshot and general replay remain pending |
 | E7 — WZ/Q/flags | CLOSED — SMS1 software-compatibility model | PRs #2140–#2145 integradas; F-023 permanece OBSERVATION e UNKNOWNs físicos continuam delimitados |
 | E8 — ZEXDOC/ZEXALL | NOT STARTED — sequenciado após RESET V2 e modularização | E7 fechado; não iniciar antes dos pré-requisitos operacionais seguintes |
-| Reset contract | IN PROGRESS — PR #2146 | reset CPU-only, três T-states, API no SMS Machine/runtime, adapter/CHRONOS fencing e preservação de dispositivos |
+| Reset contract | MERGED | PR #2146; merge SHA `b5892ecc705174f711ceda958e56290be15c492e`; PR #2147 corrigiu Rustfmt/Clippy; main `d9104e3960cbebd75ba483ff66efb06d65d6a068` CI pós-merge PASS |
 | Cobertura dos sete espaços | AUDIT REQUIRED | reconciliar matriz e estado real sem confundir encoding classificado, implementado, validado e merged |
 
 ### Cobertura de prefixos — não confundir inventário com conclusão
@@ -278,7 +278,7 @@ Aceite: reset reproduzível, atômico e testado; contrato separa FACT físico de
 
 ### Z80-11 — Modularização interna
 
-**Estado: DEFERRED até estabilidade semântica.**
+**Estado: IN PROGRESS — primeira fatia CB decoder em PR de modularização.**
 
 Depois dos bloqueadores funcionais:
 - separar decoder BASE/CB/ED/DD/FD;
@@ -907,3 +907,14 @@ A implementação V1 do SUN foi consultada como fonte direta de comportamento pa
 - As transições WZ da matriz F-023 continuam classificadas como **OBSERVATION** de compatibilidade V1. Isso fecha o contrato de software, não uma alegação universal de silício.
 - WZ/Q não especificados permanecem `None` / **UNKNOWN**; não foram preenchidos por analogia nem por valores sintéticos.
 - E8 ainda não foi iniciado: segue sequenciado após RESET V2 e modularização/integração restante do Z80. A reconciliação final dos sete espaços de opcode continua pendente e independente do fechamento do contrato E7.
+
+
+---
+
+## Addendum — modularização do decoder CB (27/12/2026)
+
+- Base confirmada: `main` SHA `d9104e3960cbebd75ba483ff66efb06d65d6a068`; RESET V2 integrado (#2146/#2147), IM0 07E integrado (#2139), E7 fechado para SMS1.
+- Esta fatia move somente decodificação pura de campos CB/indexed-CB e helpers de resultado/flags para `crates/z80-core/src/cb_decode.rs`. O sequenciador, as transações de memória, os T-states, WAIT, snapshots e efeitos de barramento permanecem em `lib.rs` sem alteração de contrato.
+- A API pública e os enums/structs de snapshot não mudam; os símbolos extraídos ficam privados ao crate via `pub(super)`.
+- Os testes existentes permanecem como oráculo de regressão; o CI da PR deverá validar equivalência no HEAD exato. Nenhum resultado de teste é antecipadamente declarado PASS.
+- **Estado:** IMPLEMENTED (candidate); VALIDATED e MERGED pendentes do CI/merge desta PR.
