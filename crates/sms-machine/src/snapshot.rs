@@ -479,6 +479,7 @@ mod tests {
         assert_eq!(machine.vdp.snapshot(), snapshot.vdp);
         assert_eq!(machine.psg.snapshot(), snapshot.psg);
         assert_eq!(machine.controller_port_3f, snapshot.controller_port_3f);
+        assert_eq!(machine.controller_input, snapshot.controller_input);
         assert_eq!(
             machine.active_instruction_id,
             snapshot.active_instruction_id
@@ -514,9 +515,16 @@ mod tests {
     fn machine_snapshot_round_trips_all_local_devices_and_controller_state() {
         let mut machine = machine(context(7, 3), linear_memory(&[0x00]));
         machine.controller_port_3f = 0x5A;
+        machine.set_controller_input(SmsControllerInput {
+            player1_left: true,
+            player1_button_1: true,
+            player2_right: true,
+            ..SmsControllerInput::default()
+        });
         machine.memory.write(0xC123, 0x34);
         let snapshot = machine.snapshot().unwrap();
         machine.controller_port_3f = 0xFF;
+        machine.set_controller_input(SmsControllerInput::default());
         machine.memory.write(0xC123, 0x99);
         machine.restore_snapshot(&snapshot).unwrap();
         assert_eq!(machine.controller_port_3f, 0x5A);
