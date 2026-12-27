@@ -93,12 +93,13 @@ Não usar JIT, frame skipping, timing hacks, avanço de clocks independente, def
 - [ ] Confirmar que GUI não executa nem avança clocks de hardware.
 - **Aceite:** imagem real visível e controles funcionais durante uma sessão; áudio é avaliado em S4.
 
-### Finding adicional de S2 — VDP port mirrors (27/12/2026)
+### PR #2187 Draft — VDP port mirrors e VCounter (27/12/2026)
 
-- O decoder atual reconhece somente `$BE/$BF` canônicos para VDP Data/Control. A7/A6/A0 decodificam os mirrors: `$80-$BE` pares = Data; `$81-$BF` ímpares = Control na escrita e Status na leitura. `$BD` e demais mirrors não chegam hoje ao target correto.
-- `$40-$7E` pares são VCounter read/PSG write; `$41-$7F` ímpares são HCounter read/PSG write. O write path PSG já cobre a janela; os reads de contador ainda não.
-- Próxima PR S2: atualizar decoder e PortMatch registry para A7/A6/A0; conectar VCounter `$7E` à linha atual do raster CHRONOS-owned; reconhecer HCounter `$7F` como target conhecido mas manter fail-closed até TH edge/latch; decodificar mirrors de `$BE/$BF` sem liberar status read.
-- `$BF` e seus mirrors de leitura continuam bloqueados até resolver a drive mask elétrica. O VDP docs do EmulationResources/SMS Power define explicitamente o mapa de portas e mirrors.
+- PR #2187 aberta em Draft, branch `feat/sms-vdp-mirrors-vcounter-20261227`, HEAD `b73c4cfc29840c7060d30f7aad99beeab01a25f5`; CI pendente.
+- Implementa decoder A7/A6/A0: VDP Data read/write em mirrors pares `$80-$BE`; VDP Control write em mirrors ímpares `$81-$BF`. Status read nesses mirrors é reconhecido, mas continua `BlockUnresolved` pela drive mask elétrica desconhecida.
+- Implementa VCounter read em mirrors pares `$40-$7E`, derivado da linha atual do raster CHRONOS-owned para NTSC 192 do perfil. Inclui teste Z80 `IN A,(n)`, linhas 0/218/219/261, mirrors e snapshot/restore.
+- HCounter read em mirrors ímpares `$41-$7F` é reconhecido, mas permanece `BlockUnresolved` até contrato de TH edge/latch. PSG write continua cobrindo `$40-$7F`.
+- Não marcar os itens S2 como concluídos até PR #2187 passar os gates no SHA exato e o CI pós-merge. `$BF` Status read/ack permanece bloqueado.
 
 ### Findings de S5 — apresentação e descarte de frames (27/12/2026)
 
