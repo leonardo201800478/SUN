@@ -1,8 +1,8 @@
 # Z80-ARCH-002 — evidência WZ, Q e flags de RRD/RLD
 
-**Estado:** implementado e integrado no core V2.  
-**Escopo:** ED 67 (RRD) e ED 6F (RLD).  
-**Snapshot atual:** Z80 schema v48 (a versão 28 foi a introdução histórica do estado específico RRD/RLD).  
+**Estado:** implementado e integrado no core V2.
+**Escopo:** ED 67 (RRD) e ED 6F (RLD).
+**Snapshot atual:** Z80 schema v48 (a versão 28 foi a introdução histórica do estado específico RRD/RLD).
 **Classificação:** semântica documentada da instrução = FACT; comportamento de flags/latches não documentados = OBSERVATION; generalização física = UNKNOWN.
 
 ## Comportamento documentado
