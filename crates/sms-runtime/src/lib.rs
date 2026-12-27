@@ -127,7 +127,7 @@ pub struct SmsDiagnosticSnapshot {
 impl SmsRuntime {
     /// Attach an explicitly positioned external VDP boundary stream to a machine.
     ///
-    /// The cursor supplies the first frame/line. No reset position, line period,
+    /// The cursor supplies the first frame/line. No raster origin, line period,
     /// VDP/Z80 ratio or phase is inferred here.
     pub fn new(
         machine: SmsMachine,
