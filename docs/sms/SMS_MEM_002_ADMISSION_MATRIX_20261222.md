@@ -247,3 +247,19 @@ The earlier “NOT ACCEPTED” candidate and “no implementation is authorized�
 ## 10. Gate state
 
 G0 PASS; G1 DEFERRED; G2 PARTIAL/OPEN; G3 IN PROGRESS; G4–G7 NOT RUN. This document promotes no gate and makes no gameplay, mapper hardware, reset, electrical-edge or microtiming claim.
+
+
+## Addendum — owner-authorized `$3E` I/O enable and `$3F` controller control (2026-12-27)
+
+This addendum extends the accepted software-compatibility scope for `SMS1_NTSC_JAPAN` only. It supersedes the earlier statement that `$3E` bit 2 and `$3F` writes remain outside the admitted operation set; it does not modify the nine-field physical device identity contract.
+
+- **Owner authorization:** the 2026-12-27 sprint instruction explicitly admits the `$3E` RAM/I/O control operation and `$3F` controller-port control operation for the selected software profile. This is a software-compatibility contract, not a claim about every SMS1 board revision.
+- **`$3E` decode:** even mirrors `$00–$3E`, address-line mask A7/A6/A0 (`0xC1`). The single authorized operation permits changing only bit 4 (System RAM enable) and bit 2 (controller/I/O visibility), relative to the current value. Both are active-low in the selected model. Slot, BIOS, expansion and other/reserved bit changes remain `BlockUnresolved`. `$3E` readback is not admitted.
+- **`$3F` decode:** odd mirrors `$01–$3F`, same A7/A6/A0 decode. The complete byte is stored in the machine's controller-port output/direction latch at `IoWriteOperationCompletion`. No `$3F` read operation is added. The register is already represented in the machine snapshot.
+- **TR/TH software mapping (OBSERVATION):** TR1 direction/output = bits 0/4; TH1 = 1/5; TR2 = 2/6; TH2 = 3/7. The machine tests exercise the mapping through Z80 `OUT ($3F),A` and `IN A,($DC/$DD)` instructions. The source basis is the SMS Power Peripheral Ports material and the cited 315-5216 logic recreation; the Sega Mark III manual's abbreviated latch/gun table is kept as a separate scope and is not silently generalized to SMS1 Japan.
+- **Japanese TH readback (OBSERVATION/software compatibility):** for the admitted `SMS1_NTSC_JAPAN` profile, when either TH line is configured as output, the corresponding `$DD` read bit is low regardless of the programmed output level. This is not proof of a physical board/ASIC revision. Idle TH input values remain the controller model's software default; no external TH input/lightgun edge is claimed.
+- **Effect of bit 2:** the current operation gates visibility of `$DC/$DD` controller reads. It does not grant additional VDP/PSG port reads, `$BF` status read, or H/V counter reads.
+- **Fail-closed boundaries:** SRAM, external RAM, ROM write-enable, other mapper bits, `$BF` electrical drive mask, `$7E`/`$7F` live counter reads, and external TH/lightgun edges remain outside this addendum.
+- **Current implementation candidate:** PR #2186, HEAD `de8959624afebec24185927f2d9adea216affc85`, CI #52187489783 pending. The earlier operation-ID fixture failure and rustfmt-only failure are recorded in PR #2186; no gate is promoted until the current HEAD completes all applicable workflows.
+
+The new `$3E/$3F` authorization does not close G1–G7 globally and does not establish SRAM, cartridge-RAM, writable-ROM, physical timing, or gameplay acceptance.
