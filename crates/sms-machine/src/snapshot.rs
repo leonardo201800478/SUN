@@ -826,4 +826,70 @@ mod tests {
         assert_eq!(source.bridge.cpu().registers(), restored.bridge.cpu().registers());
     }
 
+
+    #[test]
+    fn machine_snapshot_rejects_mismatched_wait_cursor_without_mutation() {
+        let ratio = ClockRatio::new(1, 1).unwrap();
+        let mut source = machine(software_context(7, 3), ratio);
+        source.begin_instruction().unwrap();
+        source
+            .step_tstate(
+                AdvanceConstraints::new(MachineTime::from_ticks(1)),
+                None,
+            )
+            .unwrap();
+        source
+            .step_tstate(
+                AdvanceConstraints::new(MachineTime::from_ticks(2)),
+                Some(WaitSampleInput {
+                    source: WaitSource::Fixture,
+                    asserted: false,
+                }),
+            )
+            .unwrap();
+        let mut snapshot = source.snapshot().unwrap();
+        snapshot
+            .wait_sample_cursor
+            .as_mut()
+            .expect("WAIT cursor should be captured")
+            .transaction_id += 1;
+
+        let mut target = machine(software_context(7, 3), ratio);
+        let before = target.snapshot().unwrap();
+        assert_eq!(
+            target.restore_snapshot(&snapshot),
+            Err(SmsMachineSnapshotError::WaitCursorMismatch)
+        );
+        assert_eq!(target.snapshot().unwrap(), before);
+    }
+
+    #[test]
+    fn machine_snapshot_rejects_mismatched_pending_io_authorization_without_mutation() {
+        let ratio = ClockRatio::new(1, 1).unwrap();
+        let mut source = machine(software_context(7, 3), ratio);
+        source.memory = linear_memory(&[0xD3, 0xBE]); // OUT ($BE), A
+        source.begin_instruction().unwrap();
+        for _ in 0..32 {
+            snapshot_fixture_step(&mut source);
+            if source.pending_io_write_authorization.is_some() {
+                break;
+            }
+        }
+        let mut snapshot = source.snapshot().unwrap();
+        snapshot
+            .pending_io_write_authorization
+            .as_mut()
+            .expect("pending I/O authorization should be captured")
+            .transaction_id += 1;
+
+        let mut target = machine(software_context(7, 3), ratio);
+        target.memory = linear_memory(&[0xD3, 0xBE]);
+        let before = target.snapshot().unwrap();
+        assert_eq!(
+            target.restore_snapshot(&snapshot),
+            Err(SmsMachineSnapshotError::PendingIoAuthorizationMismatch)
+        );
+        assert_eq!(target.snapshot().unwrap(), before);
+    }
+
 }
