@@ -15354,7 +15354,6 @@ fn cb_flag_writers_update_q_and_res_set_leave_q_clear() {
     assert_eq!(cpu.architectural_state().q, Some(0));
 }
 
-
 #[test]
 fn reset_applies_documented_state_and_holds_three_tstates() {
     let registers = Z80Registers {
