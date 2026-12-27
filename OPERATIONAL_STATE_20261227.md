@@ -1,6 +1,6 @@
 # SUN V2 — Operational State — 27/12/2026
 
-**Base main da PR #2155:** `e1030e03e6dd2dfafdeced818a3749520014881c`.\n**CI pós-merge da PR #2154:** #52100242407 — SUCCESS no SHA exato.\n**PR #2155:** ED reserved-opcode regression MERGED; CI pós-merge #52101514461 SUCCESS.
+**Main após PR #2155:** `e1030e03e6dd2dfafdeced818a3749520014881c`.\n**CI pós-merge da PR #2155:** #52101514461 — SUCCESS no SHA exato.
 **PR #2153:** MERGED (squash).
 **Post-merge CI:** #52100242407 — SUCCESS on the exact merge SHA.
 **Open production PR:** none. Draft research/independent work remains separate (#2134 YM2413; #2054 PSG probe).
