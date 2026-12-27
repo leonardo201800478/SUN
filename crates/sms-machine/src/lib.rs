@@ -1946,7 +1946,7 @@ impl SmsMachine {
                         0xFF
                     };
                     self.bridge
-                        .sample_read_with(grant, || u64::from(value))
+                        .sample_read(grant, value)
                         .map_err(SmsMachineError::Bridge)?
                 }
                 Some(SmsIoReadTarget::ControllerPortB) => {
@@ -1956,7 +1956,7 @@ impl SmsMachine {
                         0xFF
                     };
                     self.bridge
-                        .sample_read_with(grant, || u64::from(value))
+                        .sample_read(grant, value)
                         .map_err(SmsMachineError::Bridge)?
                 }
                 Some(SmsIoReadTarget::VdpStatus) | None => {
