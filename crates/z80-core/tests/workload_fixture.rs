@@ -1029,7 +1029,7 @@ fn opcode_probe_classifies_every_base_and_ed_byte() {
     assert_eq!(ed_unsupported, expected_ed_unsupported);
     assert!(
         ed_other.is_empty(),
-        "nenhum byte ED pode terminar como PrefixPending ou OtherError: {ed_other:02X?}"
+        "nenhum byte ED pode terminar como PrefixPending ou OtherError: {ed_other:?}"
     );
 
     eprintln!(
