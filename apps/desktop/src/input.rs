@@ -8,6 +8,20 @@ pub struct ControllerSnapshot {
     pub button_2: bool,
 }
 
+impl From<ControllerSnapshot> for sun_sms_runtime::SmsControllerInput {
+    fn from(snapshot: ControllerSnapshot) -> Self {
+        Self {
+            player1_up: snapshot.up,
+            player1_down: snapshot.down,
+            player1_left: snapshot.left,
+            player1_right: snapshot.right,
+            player1_button_1: snapshot.button_1,
+            player1_button_2: snapshot.button_2,
+            ..Self::default()
+        }
+    }
+}
+
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct KeyboardInput {
     snapshot: ControllerSnapshot,
@@ -75,6 +89,29 @@ mod tests {
                 ..ControllerSnapshot::default()
             }
         );
+    }
+
+    #[test]
+    fn keyboard_snapshot_maps_to_player_one_without_touching_player_two() {
+        let snapshot = ControllerSnapshot {
+            up: true,
+            right: true,
+            button_2: true,
+            ..ControllerSnapshot::default()
+        };
+        let input: sun_sms_runtime::SmsControllerInput = snapshot.into();
+        assert!(input.player1_up);
+        assert!(input.player1_right);
+        assert!(input.player1_button_2);
+        assert!(!input.player1_down);
+        assert!(!input.player1_left);
+        assert!(!input.player1_button_1);
+        assert!(!input.player2_up);
+        assert!(!input.player2_down);
+        assert!(!input.player2_left);
+        assert!(!input.player2_right);
+        assert!(!input.player2_button_1);
+        assert!(!input.player2_button_2);
     }
 
     #[test]
