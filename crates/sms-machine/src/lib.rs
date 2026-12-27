@@ -1569,11 +1569,6 @@ impl SmsMachine {
                                     0x00C1,
                                     IoReadEffectDisposition::NoStateMutation,
                                 ),
-                                SmsIoReadTarget::VdpHCounter | SmsIoReadTarget::VdpStatus => {
-                                    return Ok(MachineStepOutcome::BlockUnresolved {
-                                        reason: MachineStepBlockReason::IoReadAuthorizationMissing,
-                                    });
-                                }
                             };
                         let operation = IoOperationId::new(operation_name)
                             .ok_or(SmsMachineError::IoAuthorizationContextMismatch)?;
@@ -8316,7 +8311,7 @@ mod tests {
                 Z80Registers::default(),
                 software_compatibility_context(),
             );
-            let identity = TemporalIdentity::new(machine.context.z80_owner(), machine.context.generation()).unwrap();
+            let identity = TemporalIdentity { owner: machine.context.z80_owner(), id: 1, generation: machine.context.generation() };
             machine.vdp_raster_cursor = Some(
                 SmsVdpRasterCursor::new(
                     identity,
@@ -8343,7 +8338,7 @@ mod tests {
             Z80Registers::default(),
             software_compatibility_context(),
         );
-        let identity = TemporalIdentity::new(machine.context.z80_owner(), machine.context.generation()).unwrap();
+        let identity = TemporalIdentity { owner: machine.context.z80_owner(), id: 1, generation: machine.context.generation() };
         machine.vdp_raster_cursor = Some(
             SmsVdpRasterCursor::new(
                 identity,
@@ -8394,7 +8389,7 @@ mod tests {
         });
         assert_eq!(machine.software_modeled_wait_sample(read), None);
 
-        let identity = TemporalIdentity::new(machine.context.z80_owner(), machine.context.generation()).unwrap();
+        let identity = TemporalIdentity { owner: machine.context.z80_owner(), id: 1, generation: machine.context.generation() };
         machine.vdp_raster_cursor = Some(
             SmsVdpRasterCursor::new(
                 identity,
@@ -8428,7 +8423,7 @@ mod tests {
         );
         machine.vdp_raster_cursor = Some(
             SmsVdpRasterCursor::new(
-                TemporalIdentity::new(999, 999).unwrap(),
+                TemporalIdentity { owner: 999, id: 999, generation: 999 },
                 VdpRegion::Ntsc,
                 DisplayHeight::Lines192,
                 0,
