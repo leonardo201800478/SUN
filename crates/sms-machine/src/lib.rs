@@ -519,12 +519,19 @@ impl SmsMachine {
                     None if pins.phase == sun_z80_core::IoCyclePhase::T1 => {
                         let operation = IoOperationId::new("sms1.vdp.data-read")?;
                         let port = PortMatch::new(0x00BE, 0x00FF)?;
+                        let effect_disposition = IoReadEffectDisposition::StatefulSample {
+                            effect: IoReadEffectId::new("sms1.vdp.data-read")?,
+                        };
                         let Ok(authorization) = self.resolve_io_read_authorization(operation, port)
                         else {
                             return None;
                         };
-                        self.io_read_authorization_matches_context(authorization)
-                            && authorization.authorizes_port_read(pins.port_address)
+                        self.io_read_authorization_matches_context(
+                            authorization,
+                            operation,
+                            port,
+                            effect_disposition,
+                        ) && authorization.authorizes_port_read(pins.port_address)
                     }
                     None => false,
                 };
