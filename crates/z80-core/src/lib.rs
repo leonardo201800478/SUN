@@ -8,11 +8,10 @@
 mod alu8;
 mod cb_decode;
 use cb_decode::{
-    apply_cb_bit_res_set, apply_cb_rotate_shift, cb_bit_res_set_kind,
-    cb_bit_res_set_operation, cb_memory_result_and_flags, cb_parity_even,
-    cb_rotate_shift_flags, cb_rotate_shift_kind, cb_rotate_shift_operation,
-    indexed_cb_destination, indexed_cb_result_and_flags, CbBitResSetOperation,
-    CbRotateShiftOperation,
+    CbBitResSetOperation, CbRotateShiftOperation, apply_cb_bit_res_set, apply_cb_rotate_shift,
+    cb_bit_res_set_kind, cb_bit_res_set_operation, cb_memory_result_and_flags, cb_parity_even,
+    cb_rotate_shift_flags, cb_rotate_shift_kind, cb_rotate_shift_operation, indexed_cb_destination,
+    indexed_cb_result_and_flags,
 };
 mod architectural_state;
 mod index_prefix;
