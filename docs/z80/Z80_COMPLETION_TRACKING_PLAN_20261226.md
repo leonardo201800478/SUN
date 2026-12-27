@@ -3,10 +3,10 @@
 **Data:** 2026-12-26
 **Tipo:** plano de execução e rastreabilidade de longa duração
 **Baseline inicial:** `main` em `31795e4fba643c3eaabe9406d5f1e48946dbf8eb`.
-**Última integração registrada:** PR #2148 (CB decode module) squash-merged em `f5a5893abf4afcbae8772f0cd3d9472004fe6011` (27/12/2026); CI pós-merge `52051781356` SUCCESS.
+**Última integração registrada:** PR #2150 (BASE decode module) squash-merged em `e5096cf178988a0d4aa779ed065393e4c5164168` (27/12/2026); CI pós-merge `52056890715` SUCCESS.
 **Auditoria-base:** PR #2135 (MERGED)
 **Primeira correção:** PR #2136 (MERGED)
-**Estado:** índice documental contínuo; permanece OPEN enquanto houver marcos obrigatórios do Z80 pendentes. E7 está fechado para o modelo de compatibilidade SMS1; RESET V2 e modularização CB foram integrados.
+**Estado:** índice documental contínuo; permanece OPEN enquanto houver marcos obrigatórios do Z80 pendentes. E7 está fechado para o modelo de compatibilidade SMS1; RESET V2 e modularizações CB, ED e BASE foram integrados.
 
 ---
 
@@ -14,7 +14,7 @@
 
 Este documento é o índice operacional único para concluir o Z80 do SUN V2. Ele transforma os achados da auditoria integral #2135 e a pesquisa técnica complementar recebida do Gemini em etapas executáveis, critérios de aceite, evidências exigidas e estados rastreáveis.
 
-**Esta PR #2137 é o índice documental de acompanhamento.** A implementação funcional será entregue em marcos independentes, em PRs independentes; lotes com dependências explícitas podem avançar em paralelo durante a fase de conclusão do Z80, sem misturar escopos ou dispensar validação por SHA. O primeiro marco foi integrado pela PR #2138 (`99c3c852d6a0a90efd4504c0986c24ca64edd717`). PRs #2146/#2147 (RESET V2 e correção), #2148 (extração CB decode) estão integradas. PR #2139 fechou 07E IM0. A sequência continua a modularização interna em fatias semânticas equivalentes (ED decode em andamento), depois E8 e BUSREQ/BUSACK, conforme os pré-requisitos. Esta PR documental só poderá ser encerrada quando:
+**Esta PR #2137 é o índice documental de acompanhamento.** A implementação funcional será entregue em marcos independentes, em PRs independentes; lotes com dependências explícitas podem avançar em paralelo durante a fase de conclusão do Z80, sem misturar escopos ou dispensar validação por SHA. O primeiro marco foi integrado pela PR #2138 (`99c3c852d6a0a90efd4504c0986c24ca64edd717`). PRs #2146/#2147 (RESET V2 e correção), #2148 (CB decode), #2149 (ED decode) e #2150 (BASE decode) estão integradas. PR #2139 fechou 07E IM0. A sequência continua a modularização DD/FD, depois E8, reconciliação diferencial dos sete espaços e BUSREQ/BUSACK, respeitando os pré-requisitos. Esta PR documental só poderá ser encerrada quando:
 
 1. todas as etapas obrigatórias estiverem marcadas como MERGED;
 2. todos os critérios de aceite e testes discriminantes estiverem satisfeitos;
@@ -41,12 +41,20 @@ Não fechar esta PR apenas porque o plano foi aprovado, porque todos os códigos
 - PR #2134 (YM2413/Manus) permanece pausada/intocada; PR #2050 permanece HOLD; PR #2054 permanece fora do escopo deste plano.
 - Não versionar ROMs, BIOS, dumps protegidos ou artefatos não redistribuíveis. Não executar ROM/BIOS antes da etapa manual autorizada após runtime SMS executável.
 
-## 2.1. PR #2150 — extração BASE decode (em validação)
+## 2.1. PR #2150 — extração BASE decode (MERGED)
 
-- **IMPLEMENTED:** helpers puros BASE extraídos para `crates/z80-core/src/base_decode.rs`; sequenciamento, microestados, transações, T-states, WAIT e snapshots continuam em `lib.rs`.
-- **OBSERVATION:** no CI do HEAD `2b9ea480741c5150da23d1792e0476116c9a84af`, Rustfmt, Clippy, release build, R3, A08-5, classificação de impacto e higiene documental passaram. Os testes do workspace e SMS falharam no mesmo teste novo `conditional_control_flow_classifiers_cover_all_conditions` (221/222 no `sun-z80-core`).
-- **Causa identificada:** o teste construía opcodes JR com OR (`0x20 | condition << 3`), que para condições 4–7 reutilizava indevidamente opcodes válidos por sobreposição do bit 5. O classificador não é a origem da falha; o teste deve usar soma para gerar as codificações fora do conjunto JR cc.
-- **CORREÇÃO EM ANDAMENTO:** trocar a construção do opcode de teste para `0x20 + (condition << 3)`, mantendo os quatro casos JR válidos e exercitando entradas inválidas distintas. A PR permanece sem merge até novo CI integral PASS.
+- **IMPLEMENTED:** 12 helpers puros BASE foram extraídos para `crates/z80-core/src/base_decode.rs`; o sequenciador, microestados, transações, T-states, WAIT e snapshots permaneceram em `lib.rs`.
+- **OBSERVATION:** o primeiro HEAD `2b9ea480741c5150da23d1792e0476116c9a84af` falhou em um teste recém-adicionado por construção incorreta dos opcodes JR inválidos. A correção usou soma em vez de OR; o defeito estava no teste, não no classificador.
+- **VALIDATED:** HEAD `1b68523e897905e73a31b23b06e187ababfd72d7`; CI PR `52056540567` SUCCESS e R4 adversarial probes SUCCESS. Gates aplicáveis: workspace Windows, regressões SMS, Rustfmt, Clippy, release build, R3, A08-5 e documentação PASS.
+- **MERGED:** PR #2150 squash-merged em `e5096cf178988a0d4aa779ed065393e4c5164168`. CI pós-merge `52056890715` SUCCESS no SHA exato. Jobs condicionais SKIPPED não foram contados como PASS.
+
+## 2.2. PR #2151 — extração DD/FD index-prefix classifiers (em implementação)
+
+- **IMPLEMENTED — branch em preparação:** os classificadores puros de load/store em memória indexada, ALU/INC/DEC indexados e operações com IXH/IXL/IYH/IYL foram movidos de `lib.rs` para `crates/z80-core/src/index_prefix.rs`.
+- O módulo concentra a classificação DD/FD; não assume execução de opcodes não implementados e não altera a distinção entre prefixo ignorado, substituição por IX/IY e DDCB/FDCB.
+- **Preservado em `lib.rs`:** execução das instruções, validação dos contextos/microestados indexados, cálculo de endereços efetivos, fases internas, T-states, transações de barramento, WAIT e snapshots.
+- **Testes adicionados:** cobertura das famílias E4A/E4B/E4C e dos campos IXH/IXL/IYH/IYL, incluindo rejeição de campos de memória, HALT e codificações fora das famílias admitidas.
+- **PENDING:** validação automatizada no HEAD exato da PR, merge e CI pós-merge. Nenhuma mudança de opcode admitido, flags, WZ/Q, timing, ordem de transações ou contrato de snapshot é intencional.
 
 ## 3. Baseline confirmado e progresso já integrado
 
