@@ -3,9 +3,9 @@
 **Verified main:** `371e07648a7888c4db63013f4f315a9b6adb33a4` — PR #2152 squash merge.  
 **Post-merge CI:** #52064238127 — SUCCESS on that exact SHA.  
 **Active production candidate:** `feat/sms-machine-composite-snapshot-v1-20261227`.  
-**Candidate tip observed:** `5bbd449001600b9317b2c32381b71eaf9c297bee` (documentation update; compare reports 17 commits ahead of main, 0 behind).  
-**PR:** not yet opened at the time of this record.  
-**Candidate CI:** NOT RUN / no workflow runs or commit statuses found for the candidate tip.
+**Candidate tip:** `f615ab000bf46b975c944105fb22703f23a657c8`.  
+**PR:** #2153 OPEN, DRAFT, mergeable.  
+**PR CI:** workflow #52091174520 queued on the exact HEAD above; no check is PASS until it completes.
 
 ## Snapshot composite — candidate state
 
