@@ -918,3 +918,5 @@ A implementação V1 do SUN foi consultada como fonte direta de comportamento pa
 - A API pública e os enums/structs de snapshot não mudam; os símbolos extraídos ficam privados ao crate via `pub(super)`.
 - Os testes existentes permanecem como oráculo de regressão; o CI da PR deverá validar equivalência no HEAD exato. Nenhum resultado de teste é antecipadamente declarado PASS.
 - **Estado:** IMPLEMENTED (candidate); VALIDATED e MERGED pendentes do CI/merge desta PR.
+
+- **Correção CI (27/12/2026):** o primeiro CI do HEAD `8a8db16a65bca6fc3ea635d6cdb2b6e2abbe5679` encontrou três imports não utilizados no bloco de `cb_decode` de `lib.rs` (`CbRotateShiftOperation`, `cb_bit_res_set_kind`, `cb_rotate_shift_kind`). Removidos sem alterar implementação ou contrato. Correção no commit `da8471825e70aab67882245bba775856a305baad`; nova validação exata pendente.
