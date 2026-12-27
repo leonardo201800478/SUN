@@ -904,7 +904,7 @@ mod tests {
             target.restore_snapshot(&snapshot),
             Err(SmsMachineSnapshotError::PendingIoAuthorizationMismatch)
         );
-        assert_eq!(target.snapshot().unwrap(), before);
+        assert_machine_matches_snapshot(&target, &before);
     }
 
 }
