@@ -277,8 +277,14 @@ jobs:
         run: |
           if (-not (Test-Path Cargo.toml -PathType Leaf)) { throw "Root SUN V2 Cargo.toml missing." }
           if (-not (Test-Path Cargo.lock -PathType Leaf)) { throw "Root SUN V2 Cargo.lock missing." }
-          $legacyManifests = @(Get-ChildItem -Path legacy/v1 -Recurse -File -Include Cargo.toml,Cargo.lock -ErrorAction SilentlyContinue)
-          if ($legacyManifests.Count -gt 0) { throw "Active Cargo manifest or lockfile found under legacy/v1." }
+          $legacyManifests = @(
+            Get-ChildItem -Path legacy/v1 -Recurse -File -ErrorAction SilentlyContinue |
+              Where-Object { $_.Name -eq "Cargo.toml" -or $_.Name -eq "Cargo.lock" }
+          )
+          if ($legacyManifests.Count -gt 0) {
+            $legacyManifests | ForEach-Object { Write-Error "Unexpected active V1 manifest: $($_.FullName)" }
+            throw "Active Cargo manifest or lockfile found under legacy/v1."
+          }
       - name: Cache Rust dependency artifacts
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
