@@ -89,3 +89,11 @@ Nenhuma das PRs acima demonstra gameplay real. Não há evidência de ROM comerc
 - `apps/desktop/src/main.rs`: erro de `present_sms_frame()` incrementa `presenter_dropped` e continua o loop; a falha não interrompe a sessão nem é promovida a erro visível/fatal. Se upload WGPU falhar, a GUI pode permanecer sem imagem enquanto o runtime continua.
 - O worker pode produzir `frame: None` quando o VDP permanece `Unconfigured`; isso não é um frame preto válido nem prova de imagem. `Runtime Ready` ocorre antes de aceitação de frame visível e não pode ser usado como critério de sucesso.
 - Próxima unidade S5: substituir descarte por backpressure/pending-frame; tornar erro do presenter observável e interromper a sessão de forma controlada; adicionar teste de fila cheia/ordem de frames e teste de falha de upload. Host pacing 60 Hz continua separado do avanço CHRONOS e não é throughput headless.
+
+
+### Auditoria de decode VDP ports — finding confirmado 27/12/2026
+
+- `decode_sms_io_read()` e `decode_sms_io_write()` reconhecem atualmente apenas `$BE/$BF` canônicos para VDP Data/Control. A documentação VDP consultada define A7/A6/A0 como linhas de decode: `$80-$BE` pares = Data; `$81-$BF` ímpares = Control (write)/Status (read). Portanto `$BD` e os demais mirrors VDP não estão atualmente conectados ao target correto.
+- A mesma documentação define `$40-$7E` pares como VCounter read/PSG write e `$41-$7F` ímpares como HCounter read/PSG write. A escrita PSG já usa a janela A7:A6=01; o read path desses ports ainda não está conectado.
+- Próxima PR S2 deve atualizar decoder e PortMatch registry para A7/A6/A0, habilitar `$7E` VCounter read por linha atual do raster CHRONOS-owned, reconhecer `$7F` HCounter como operação conhecida mas manter `BlockUnresolved` até haver TH edge/latch. Mirrors de `$BE/$BF` devem ser decodificados; `$BF`/mirrors de Status read continuam bloqueados pela drive mask elétrica desconhecida.
+- Fonte primária de referência para esse mapeamento: Sega Master System VDP documentation (EmulationResources/SMS Power), seção “VDP ports”; corroborada pelo mapa de I/O SMS em msemu docs. O comportamento de `$BF` lower bits permanece UNKNOWN.
