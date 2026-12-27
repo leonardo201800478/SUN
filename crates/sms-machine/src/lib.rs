@@ -26,7 +26,7 @@ pub use raster_dispatch::{
 };
 pub use snapshot::{
     SMS_MACHINE_CONTEXT_AUTHORITY_SNAPSHOT_VERSION, SMS_MACHINE_SNAPSHOT_VERSION,
-    SmsMachineContextAuthoritySnapshot, SmsMachineSnapshotError, SmsMachineSnapshotV1,
+    SmsMachineContextAuthoritySnapshot, SmsMachineSnapshotError, SmsMachineSnapshotV2,
 };
 
 use core::{convert::Infallible, fmt};
@@ -311,14 +311,30 @@ impl SmsControllerInput {
     /// Active-low value presented by SMS I/O port $DC.
     pub const fn port_dc_value(self) -> u8 {
         let mut value = 0xFF;
-        if self.player1_up { value &= !0x01; }
-        if self.player1_down { value &= !0x02; }
-        if self.player1_left { value &= !0x04; }
-        if self.player1_right { value &= !0x08; }
-        if self.player1_button_1 { value &= !0x10; }
-        if self.player1_button_2 { value &= !0x20; }
-        if self.player2_up { value &= !0x40; }
-        if self.player2_down { value &= !0x80; }
+        if self.player1_up {
+            value &= !0x01;
+        }
+        if self.player1_down {
+            value &= !0x02;
+        }
+        if self.player1_left {
+            value &= !0x04;
+        }
+        if self.player1_right {
+            value &= !0x08;
+        }
+        if self.player1_button_1 {
+            value &= !0x10;
+        }
+        if self.player1_button_2 {
+            value &= !0x20;
+        }
+        if self.player2_up {
+            value &= !0x40;
+        }
+        if self.player2_down {
+            value &= !0x80;
+        }
         value
     }
 
@@ -326,10 +342,18 @@ impl SmsControllerInput {
     /// Reset, cartridge CONT and TH inputs remain released/high in this slice.
     pub const fn port_dd_value(self) -> u8 {
         let mut value = 0xF0;
-        if self.player2_left { value &= !0x01; }
-        if self.player2_right { value &= !0x02; }
-        if self.player2_button_1 { value &= !0x04; }
-        if self.player2_button_2 { value &= !0x08; }
+        if self.player2_left {
+            value &= !0x01;
+        }
+        if self.player2_right {
+            value &= !0x02;
+        }
+        if self.player2_button_1 {
+            value &= !0x04;
+        }
+        if self.player2_button_2 {
+            value &= !0x08;
+        }
         value
     }
 }
