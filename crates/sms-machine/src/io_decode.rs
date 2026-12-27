@@ -5,6 +5,8 @@
 //! SMS write window selected by A7:A6 = 01; its separate opaque authorization
 //! is still required before a CPU grant or device effect.
 
+use sun_sms_vdp::{VdpPort, decode_vdp_port};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum N02PsgWrite {
     Tone0VolumeLatch,
@@ -100,10 +102,10 @@ pub(crate) const fn decode_sms_io_write(port: u16, data: u8) -> Option<SmsIoWrit
     if low >= 0xC0 && low <= 0xDF {
         return Some(SmsIoWriteTarget::HighPortWriteNoEffect);
     }
-    match low & 0xC1 {
-        0x80 => Some(SmsIoWriteTarget::VdpData),
-        0x81 => Some(SmsIoWriteTarget::VdpControl),
-        _ => None,
+    match decode_vdp_port(port) {
+        Some(VdpPort::Data) => Some(SmsIoWriteTarget::VdpData),
+        Some(VdpPort::Control) => Some(SmsIoWriteTarget::VdpControl),
+        None => None,
     }
 }
 
@@ -120,14 +122,16 @@ pub(crate) enum SmsIoReadTarget {
 /// Decode SMS I/O reads using the hardware-visible A7/A6/A0 lines.
 /// The high address byte and A1-A5 are ignored by this software-profile decode.
 pub(crate) const fn decode_sms_io_read(port: u16) -> Option<SmsIoReadTarget> {
-    match (port as u8) & 0xC1 {
-        0x40 => Some(SmsIoReadTarget::VdpVCounter),
-        0x41 => Some(SmsIoReadTarget::VdpHCounter),
-        0x80 => Some(SmsIoReadTarget::VdpData),
-        0x81 => Some(SmsIoReadTarget::VdpStatus),
-        0xC0 => Some(SmsIoReadTarget::ControllerPortA),
-        0xC1 => Some(SmsIoReadTarget::ControllerPortB),
-        _ => None,
+    match decode_vdp_port(port) {
+        Some(VdpPort::Data) => Some(SmsIoReadTarget::VdpData),
+        Some(VdpPort::Control) => Some(SmsIoReadTarget::VdpStatus),
+        None => match (port as u8) & 0xC1 {
+            0x40 => Some(SmsIoReadTarget::VdpVCounter),
+            0x41 => Some(SmsIoReadTarget::VdpHCounter),
+            0xC0 => Some(SmsIoReadTarget::ControllerPortA),
+            0xC1 => Some(SmsIoReadTarget::ControllerPortB),
+            _ => None,
+        },
     }
 }
 
