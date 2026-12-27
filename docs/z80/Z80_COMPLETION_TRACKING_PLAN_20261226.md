@@ -51,7 +51,7 @@ A matriz contém 1.792 linhas (7 espaços × 256). Contagem de encoding não é 
 1. **ED reserved-opcode fail-closed regression:** afirmar os 178 bytes não implementados, ausência de OtherError, estado de falha explícito e ausência de transação/efeito de dispositivo adicional.
 2. Atualizar TSV e inventário de sete espaços no mesmo lote.
 3. Executar E8 (ZEXDOC/ZEXALL) somente após a regressão ED e verificar a disponibilidade/integração do harness; registrar resultados por SHA. Nenhum resultado é presumido.
-4. Fechar reconciliação diferencial BASE/CB/ED/DD/FD/DDCB/FDCB, incluindo os probes ainda PENDING.
+4. Fechar reconciliação diferencial BASE/CB/ED/DD/FD/DDCB/FDCB. A matriz de cadeias de prefixo possui 92 sequências classificadas; 12 ainda aguardam regressões diretas de sequência combinada (prefixos repetidos/fallback ED/EX DE,HL/HALT/NOP).
 5. Tratar BUSREQ/BUSACK e snapshot/replay global somente conforme contratos e evidência próprios.
 
 ## 5. Regras de evidência e arquitetura
