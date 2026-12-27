@@ -1,11 +1,13 @@
+> **Estado vigente — 27/12/2026:** o corpo deste contrato conserva a decisão arquitetural original e os detalhes de causalidade. Status de tarefas, SHAs e frases PENDING de seções históricas descrevem o baseline quando foram registradas; para o estado operacional, use `Z80_COMPLETION_TRACKING_PLAN_20261226.md` e `OPERATIONAL_STATE_20261227.md`.
+
 # Z80 V2 — contrato de integração com CHRONOS
 
 **Projeto:** SUN V2
 **Sistema prioritário:** Sega Master System (SMS)
 **Baseline de evidência V1:** `207ccc4cebbc4f8c0aed45c68262eae963491689`
-**Base documental consultada:** `main` após PR #1368, merge SHA `df79727ae3b55ad375567b198df72c950d3e15e1`
-**Fundação CHRONOS publicada:** PR #1368, merge SHA `df79727ae3b55ad375567b198df72c950d3e15e1` (originalmente consolidada a partir da #1366)
-**Status:** contrato parcialmente implementado pela PR #1368. M1/NOP, LD A,n, LD (HL),A, CHRONOS exact-time e adapter transacional estão publicados; máquina SMS completa e hardware não estão validados.
+**Base histórica:** PR #1368; atualizações de estado e limites em 27/12/2026
+**Fundação CHRONOS:** PR #1368 (histórico); evolução posterior registrada nos contratos INTACK, RESET e snapshot composto
+**Status atualizado (27/12/2026):** bridge Z80/CHRONOS, adapter transacional, interrupções 07A–07E, RESET V2 e snapshot bridge-owned integrados. PR #2153 compõe o estado bridge-owned na máquina/runtime SMS; o snapshot global do coordinator CHRONOS e replay externo/persistente continuam fora do escopo.
 
 ## 1. Decisão de arquitetura
 
