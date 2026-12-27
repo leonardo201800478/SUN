@@ -1,44 +1,33 @@
-# Z80 V2 — matriz consolidada de opcodes
+# Z80 V2 — matriz consolidada de opcodes e prefixos
 
 **Estado verificado:** 27/12/2026
-**Main:** `e1030e03e6dd2dfafdeced818a3749520014881c`
+**Main:** bfd76da3e8d66e6ec0c7e144baae9d6671f02a5a
 **Inventário:** 7 espaços × 256 bytes = 1.792 encodings.
 
-A fonte tabular é [`Z80_OPCODE_MATRIX_20261225.tsv`](Z80_OPCODE_MATRIX_20261225.tsv); cadeias e exceções de prefixo estão em [`Z80_PREFIX_SEQUENCE_MATRIX_20261225.tsv`](Z80_PREFIX_SEQUENCE_MATRIX_20261225.tsv). O teste `crates/z80-core/tests/opcode_matrix_inventory.rs` valida unicidade, contagens e metadados da matriz.
+A fonte tabular de opcodes é Z80_OPCODE_MATRIX_20261225.tsv; cadeias e exceções estão em Z80_PREFIX_SEQUENCE_MATRIX_20261225.tsv. opcode_matrix_inventory.rs valida unicidade, contagens, metadados e rastreabilidade.
 
 ## Estado por espaço
 
 | Espaço | IMPLEMENTED | Parcial / ausente | Não implementado |
-|---|---:|---:|---:|
+|---|---:|---:|---|
 | BASE | 252 | 2 partial-prefix + 2 missing-prefix | — |
 | CB | 256 | 0 | 0 |
-| ED | 78 | 0 | 178 undefined/reserved — EXPECTED_UNSUPPORTED |
+| ED | 78 | 0 | 178 undefined/reserved EXPECTED_UNSUPPORTED |
 | DD | 252 | 3 partial-prefix + 1 missing | — |
 | FD | 252 | 3 partial-prefix + 1 missing | — |
 | DDCB | 256 | 0 | 0 |
 | FDCB | 256 | 0 | 0 |
 
-**Atenção:** DD/FD incluem encodings que fazem fallback para BASE; os totais não representam novas operações semânticas independentes. IMPLEMENTED no inventário não significa que cada encoding tenha teste diferencial individual nem compatibilidade de gameplay.
+DD/FD incluem fallbacks BASE; contagens de encoding não são contagens de operações semânticas distintas. IMPLEMENTED não significa cobertura diferencial completa.
 
-## ED — interpretação correta
+## ED — estado de conformance
 
-- **78 implementados:** todos os encodings listados no TSV foram observados como concluídos pelo probe e possuem referências de teste associadas.
-- **178 undefined/reserved:** a matriz agora usa `EXPECTED_UNSUPPORTED`; o teste `ed_reserved_opcodes_fail_closed_without_device_side_effects` percorre o complemento exato e exige `UnsupportedOpcode`, sem efeitos de memória/I/O, sem fronteira de instrução e com a falha latched.
-- O probe de 256 bytes exige o conjunto positivo exato de 78, o complemento de 178 e `ed_other` vazio. Isso fecha a classificação ED; não implementa semântica não documentada.
-- ED70/ED71, aliases NEG/RETN/RETI/IM, e flags/WZ/Q derivados da V1 são OBSERVATION de compatibilidade, não FACT de silício.
+78 encodings implementados e validados por probe; 178 undefined/reserved explicitamente EXPECTED_UNSUPPORTED. PR #2155 MERGED/VALIDATED. O teste percorre o complemento exato, exige UnsupportedOpcode persistente, 8T, PC/R esperados e ausência de efeitos de memória/I/O. ED70/ED71, aliases e flags/WZ/Q derivados da V1 permanecem OBSERVATION, não FACT físico.
 
-## Cadeias de prefixo
+## Prefixos
 
-A matriz de sequências possui 92 casos classificados como IMPLEMENTED. Doze ainda têm regressão direta combinada marcada PENDING: prefixos repetidos com operandos, fallback DD/FD→ED, EX DE,HL com prefixo ignorado, HALT prefixado e fallback NOP após prefixos repetidos. IMPLEMENTED aqui descreve a rota/classificação; não elimina a pendência de teste composto.
+A matriz de sequências contém 92 linhas. A coluna v2_status representa classificação de implementação; validation_status separa VALIDATED de PENDING. As 80 sequências previamente cobertas permanecem VALIDATED. PR #2157 adiciona as 12 regressões compostas pendentes: prefixos repetidos com operandos, fallback DD/FD→ED, EX DE,HL com prefixo ignorado, HALT prefixado e fallback NOP. A validação das 12 aguarda CI no HEAD exato.
 
-## Evidência e limites
+## Limites
 
-- ZiLOG UM008011-0816 é a fonte para instruções e temporização documentadas.
-- V1 fornece vetores e rastreabilidade comportamental; sua arquitetura não é importada, compilada ou usada como dependência.
-- WZ/MEMPTR, Q/previous-Q e bits não documentados permanecem UNKNOWN fora das famílias explicitamente fechadas em E7 para `SMS1_NTSC_JAPAN`.
-- DDCB/FDCB têm 256 encodings classificados como IMPLEMENTED; probes diferenciais adicionais continuam identificados separadamente na coluna de status.
-- A matriz não declara Z80 completo, E8 aprovado, runtime SMS funcional ou compatibilidade comercial.
-
-## Manutenção
-
-Cada lote deve atualizar TSV, prefix matrix quando aplicável, teste de inventário, rastreabilidade e este resumo na mesma PR. Manter estados IMPLEMENTED, VALIDATED, MERGED, PENDING e BLOCKED distintos.
+ZiLOG UM008011-0816 é autoridade para instruções documentadas. V1 fornece rastreabilidade comportamental; arquitetura V1 não é importada, compilada nem dependência. E7 é CLOSED somente para SMS1_NTSC_JAPAN. E8 harness está MERGED, mas ZEXDOC/ZEXALL continuam NOT RUN até ROMs locais v0.21 com SHA-1 confirmado. A matriz não declara Z80 integralmente validado, runtime SMS, gameplay ou compatibilidade comercial.
