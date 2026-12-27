@@ -1,3 +1,7 @@
+> **Estado operacional Z80 — 27/12/2026 (fonte vigente):** main pós-PR #2153 = `7bae1c6d96201fe186d1c8823490d45b684fde56`; CI pós-merge #52097172726 SUCCESS. E7 CLOSED somente para `SMS1_NTSC_JAPAN`; RESET V2, interrupções 07A–07E, modularizações BASE/CB/ED/DD/FD e snapshot composto SMS machine/runtime estão integrados. A matriz atual registra BASE 252, CB 256, ED 78, DD/FD 252 cada, DDCB/FDCB 256 cada; ED possui 178 undefined/reserved explicitamente não suportados. O próximo lote é a regressão que afirma o complemento exato dos 178 ED Unsupported e ausência de OtherError; depois E8/ZEXDOC/ZEXALL e reconciliação diferencial dos sete espaços. Não declarar Z80 integralmente validado ou gameplay compatível. Fonte: [plano Z80](docs/z80/Z80_COMPLETION_TRACKING_PLAN_20261226.md), [matriz](docs/z80/Z80_OPCODE_MATRIX_20261225.md), [estado operacional](OPERATIONAL_STATE_20261227.md). Registros posteriores neste arquivo são históricos, salvo quando identificados como vigentes.
+
+---
+
 > **Operational checkpoint — 27/12/2026:** main = 371e07648a7888c4db63013f4f315a9b6adb33a4; PR #2152 merged; post-merge CI #52064238127 SUCCESS.
 > **Active candidate:** feat/sms-machine-composite-snapshot-v1-20261227 implements SmsMachineSnapshotV1 and SmsRuntimeSnapshotV1. Status: IMPLEMENTED candidate; VALIDATED PENDING; MERGED PENDING. Candidate CI has not run yet.
 > **Snapshot boundaries:** process-local/in-memory only; no disk codec, global CHRONOS deadline/watermark ledger, external replay/input queues, CPAL/audio queues, WGPU/Slint or OS state. The candidate has 10 machine and 5 runtime snapshot tests, including pending WAIT sample/cursor, I/O read/write authorization, mapper reauthorization and atomic rejection. CI #52093576114 passed on code/test HEAD `085e44e103294d860b9a589883d382731c0bc34a`. PR #2153 is now ready for review; full fmt/Clippy/release gates must run on the updated HEAD. This is not a complete R1/G5 replay snapshot.
@@ -835,10 +839,12 @@ G0 PASS; G1 ROM/gameplay DEFERRED até runtime SMS executável; G2 PARTIAL/OPEN;
 - VDP não possui clock raster autônomo; fronteiras são fornecidas externamente. PSG recebe input-clock advancement como relação de software parcial, não como caracterização física universal. IRQ VDP→Z80, production I/O, PCM, boot real e gameplay não foram validados.
 - O estado atual detalhado e as evidências permanecem em [WORK_STATE.md](WORK_STATE.md), [ROADMAP.md](ROADMAP.md) e [OPERATIONAL_STATE_20261221.md](OPERATIONAL_STATE_20261221.md). Registros anteriores neste arquivo são snapshots históricos, não substituem o estado atual.
 
-## Addendum — conclusão integral do Z80 (26/12/2026)
+## Estado vigente Z80 — 27/12/2026
 
-- PR #2138 foi integrada como primeiro marco funcional (07B–07D, subconjunto 07E, snapshot bridge-owned e partição NOP). O Z80 não está concluído.
-- Manter uma única PR funcional de produção aberta por vez; integrar cada marco validado por squash antes de abrir a próxima PR. A próxima PR deve fechar 07E IM0.
-- 07B (aceitação INT) está VALIDATED. 07C (INTACK) está em implementação candidata/validação: T1/T2/TW1/TW2/T3, dois TW automáticos, WAIT amostrado em T2/TW1/TW2 e capability opaca por profile/device/operação. O perfil SMS1 admite apenas IM1, sem vector SAMPLE e com efeito de dispositivo NONE.
-- Não inferir identidade física a partir do perfil de software. IM0/IM2, COMMIT stateful, serviço pós-ack, snapshot composto, replay e BUSREQ/BUSACK permanecem etapas separadas; preservar `UNKNOWN` e fail-closed fora do perfil autorizado.
-- Não executar ROM/BIOS antes do fechamento completo do Z80 e do gate manual definido no plano; nunca versionar ROMs/BIOS.
+- Marco básico integrado: RESET V2, interrupções 07A–07E, E7 para `SMS1_NTSC_JAPAN`, modularizações e snapshot composto SMS machine/runtime.
+- Matriz atual: BASE 252, CB 256, ED 78, DD/FD 252 cada, DDCB/FDCB 256 cada.
+- ED: 178 undefined/reserved permanecem fail-closed; a próxima PR adicionará asserção explícita do complemento Unsupported e ausência de OtherError. Não implementar aliases/reservados sem contrato e evidência.
+- E8/ZEXDOC/ZEXALL vem após essa regressão ED; resultados devem ser registrados no SHA exato.
+- A execução ROM/gameplay permanece condicionada à primeira sessão SMS executável e à etapa manual autorizada.
+- Fonte operacional: `docs/z80/Z80_COMPLETION_TRACKING_PLAN_20261226.md` e `OPERATIONAL_STATE_20261227.md`.
+
