@@ -1232,8 +1232,8 @@ const SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity 
 /// Dedicated evidence for the admitted SMS1 PSG output decode window.
 const SMS1_PSG_SOFTWARE_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity {
     digest: [
-        242, 239, 167, 65, 166, 57, 255, 45, 195, 7, 214, 8, 125, 196, 62, 179, 114, 100, 140, 93,
-        202, 243, 41, 141, 207, 146, 201, 40, 71, 37, 214, 125,
+        8, 144, 195, 129, 133, 250, 45, 36, 24, 186, 57, 52, 160, 179, 32, 73, 98, 7, 232, 200,
+        246, 210, 218, 102, 255, 180, 62, 96, 180, 243, 143, 180,
     ],
     class: EvidenceClass::Observation,
     review: EvidenceReviewDisposition::Accepted,
@@ -2407,8 +2407,8 @@ mod tests {
         assert_eq!(
             authorization.evidence_digest(),
             [
-                242, 239, 167, 65, 166, 57, 255, 45, 195, 7, 214, 8, 125, 196, 62, 179, 114, 100,
-                140, 93, 202, 243, 41, 141, 207, 146, 201, 40, 71, 37, 214, 125,
+                8, 144, 195, 129, 133, 250, 45, 36, 24, 186, 57, 52, 160, 179, 32, 73, 98, 7, 232, 200,
+                246, 210, 218, 102, 255, 180, 62, 96, 180, 243, 143, 180,
             ]
         );
         assert_eq!(authorization.sms_hardware_profile(), None);
