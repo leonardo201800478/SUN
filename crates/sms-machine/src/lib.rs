@@ -7984,7 +7984,7 @@ mod tests {
         let mut rom = vec![0; 8 * 0x4000];
         rom[..8].copy_from_slice(&[
             0x32, 0xFC, 0xFF, // LD ($FFFC),A — enable ROM writes (bit 7)
-            0x3E, 0x03,       // LD A,$03
+            0x3E, 0x03, // LD A,$03
             0x32, 0xFD, 0xFF, // LD ($FFFD),A — select slot 0 bank 3
         ]);
         rom[3 * 0x4000..4 * 0x4000].fill(0xA3);
@@ -8014,7 +8014,10 @@ mod tests {
         assert_eq!(machine.memory().cartridge().sega_bank(0), Some(3));
         assert_eq!(machine.memory().read(0x0400), BusRead::Driven(0xA3));
         assert_eq!(machine.memory().read(0xFFFD), BusRead::Driven(3));
-        assert_eq!(machine.last_mapper_write_receipt().unwrap().next_banks(), [3, 1, 2]);
+        assert_eq!(
+            machine.last_mapper_write_receipt().unwrap().next_banks(),
+            [3, 1, 2]
+        );
     }
 
     #[test]
