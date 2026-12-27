@@ -410,23 +410,23 @@ impl SmsRuntime {
     /// helper only samples the current VDP state; it does not advance time or
     /// infer pixel/raster timing.
     fn render_mode4_rgb8_scanline(
-        &mut self,
+        machine: &mut SmsMachine,
         scanline_index: u16,
         display_height: sun_sms_vdp::DisplayHeight,
         latched_vertical_scroll: u8,
         sprite_limit_mode: SpriteLimitMode,
     ) -> Result<VdpRgbScanline, VdpRenderError> {
-        let composed = self.machine.vdp().render_mode4_scanline_with_sprite_limit(
+        let composed = machine.vdp().render_mode4_scanline_with_sprite_limit(
             scanline_index,
             display_height,
             latched_vertical_scroll,
             sprite_limit_mode,
         )?;
-        self.machine.latch_vdp_sprite_scanline_status(
+        machine.latch_vdp_sprite_scanline_status(
             composed.sprite_collision,
             composed.sprite_overflow,
         );
-        let palette = sms1_cram_palette_to_rgb(self.machine.vdp().cram());
+        let palette = sms1_cram_palette_to_rgb(machine.vdp().cram());
         Ok(VdpRgbScanline {
             pixels: core::array::from_fn(|x| palette[usize::from(composed.palette_indices[x])]),
             backdrop: composed.backdrop,
@@ -2033,7 +2033,8 @@ impl SmsRuntime {
                 dispatched @ SmsVdpBoundaryRunOutcome::Dispatched { .. } => {
                     if scanline_index < VDP_MODE4_STATIC_FRAME_LINES as u16 {
                         let display_height = cursor.display_height();
-                        let scanline_result = self.render_mode4_rgb8_scanline(
+                        let scanline_result = Self::render_mode4_rgb8_scanline(
+                            &mut self.machine,
                             scanline_index,
                             display_height,
                             latched_vertical_scroll,
@@ -2254,7 +2255,8 @@ impl SmsRuntime {
                 dispatched @ SmsVdpBoundaryCaptureRunOutcome::Dispatched { .. } => {
                     if scanline_index < VDP_MODE4_STATIC_FRAME_LINES as u16 {
                         let scanline_result = if assembler.unconfigured_lines() > 0 {
-                            self.render_mode4_rgb8_scanline(
+                            Self::render_mode4_rgb8_scanline(
+                                &mut self.machine,
                                 scanline_index,
                                 cursor.display_height(),
                                 latched_vertical_scroll,
