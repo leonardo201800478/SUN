@@ -242,8 +242,10 @@ impl SmsDesktopWorker {
                     media,
                     media_path,
                     sprite_limit_mode,
-                    initial_controller_input,
-                    boot_mode,
+                    SmsWorkerStartupConfig {
+                        initial_controller_input,
+                        boot_mode,
+                    },
                     command_rx,
                     frame_tx,
                     status_tx,
@@ -385,16 +387,24 @@ fn create_session(
     )
 }
 
+struct SmsWorkerStartupConfig {
+    initial_controller_input: SmsControllerInput,
+    boot_mode: SmsDesktopBootMode,
+}
+
 fn run_sms_worker(
     media: SmsRuntimeMedia,
     media_path: PathBuf,
     sprite_limit_mode: SpriteLimitMode,
-    initial_controller_input: SmsControllerInput,
-    boot_mode: SmsDesktopBootMode,
+    startup: SmsWorkerStartupConfig,
     commands: Receiver<WorkerCommand>,
     frames: SyncSender<DesktopFramePacket>,
     statuses: Sender<WorkerStatus>,
 ) {
+    let SmsWorkerStartupConfig {
+        initial_controller_input,
+        boot_mode,
+    } = startup;
     let boot_label = match &boot_mode {
         SmsDesktopBootMode::SelectedFirmware { id, .. } => {
             let catalog = SmsFirmwareCatalog::sms_default();
