@@ -8,7 +8,7 @@
 
 | PR | Scope | Merge SHA | Post-merge CI |
 |---|---|---|---|
-| #2143 | E7.4 — WZ in 16-bit arithmetic | `7735a27fb5df9328e92e4a1331ab3f2e79bc4934` | run `52022496104` |
+| #2143 | E7.4 — WZ in 16-bit arithmetic | `7735a27fb5df9328e92e4a1331ab3f2e79bc4934` | run `52022496104` SUCCESS |
 | #2144 | E7.5 — WZ in immediate/BC I/O | `e573f3acaed62819c13b03584c4515260df41d23` | run `52023953241` SUCCESS |
 | #2145 | E7.6 — Q/previous-Q and flag writers | `a25ac9e99ba2dbd016648072c7f5c75dac4b4921` | run `52026439316` SUCCESS |
 
