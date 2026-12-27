@@ -15391,7 +15391,6 @@ fn reset_applies_documented_state_and_holds_three_tstates() {
         wz: Some(0xCAFE),
         q: Some(0xA5),
         q_previous: Some(0x5A),
-        ..Z80ArchitecturalState::synthetic_zeroed()
     };
     let mut cpu =
         Z80::new_with_identity_and_architectural_state(registers, architectural_state, 7, 4);
