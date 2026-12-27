@@ -1,6 +1,6 @@
 # Z80 RESET V2 Contract — 27/12/2026
 
-**Status:** IMPLEMENTED, VALIDATED and MERGED (PRs #2146/#2147).  
+**Status:** IMPLEMENTED, VALIDATED and MERGED (PRs #2146/#2147).
 **Scope:** CPU RESET input for the admitted `SMS1_NTSC_JAPAN` software profile. This is distinct from desktop `reset_session`, which rebuilds the complete runtime session.
 
 ## Evidence classification
