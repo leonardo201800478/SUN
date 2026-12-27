@@ -467,7 +467,7 @@ impl SmsMachine {
                     .map(|_| inactive)
             }
             Z80Action::IoWrite(pins) if pins.wait_sample => {
-                let decoded = decode_sms_io_write(pins.port_address, pins.data)?;
+                let decoded = self.decode_io_write(pins.port_address, pins.data)?;
                 if !decoded.is_software_compatibility() {
                     return None;
                 }
@@ -1442,7 +1442,7 @@ impl SmsMachine {
                 }
             }
             Z80Action::IoWrite(pins) => {
-                let Some(decoded) = decode_sms_io_write(pins.port_address, pins.data) else {
+                let Some(decoded) = self.decode_io_write(pins.port_address, pins.data) else {
                     return Ok(MachineStepOutcome::BlockUnresolved {
                         reason: MachineStepBlockReason::IoWriteDecodeUnresolved,
                     });
@@ -2038,6 +2038,19 @@ impl SmsMachine {
                             | "sms1.memory-control.system-ram-enable"
                     )
             }
+        }
+    }
+
+    fn decode_io_write(&self, port_address: u16, data: u8) -> Option<SmsIoWriteTarget> {
+        // The exact N02 physical fixture remains available to hardware-backed
+        // contexts. The admitted software profile uses the broader documented
+        // PSG write window, including bytes that overlap that fixture's values.
+        if self.is_sms1_software_compatibility_context()
+            && (port_address as u8) & 0xC0 == 0x40
+        {
+            Some(SmsIoWriteTarget::PsgSoftwareCompatibility)
+        } else {
+            decode_sms_io_write(port_address, data)
         }
     }
 
@@ -7477,10 +7490,12 @@ mod tests {
     #[test]
     fn sms1_software_psg_writes_commit_latch_data_and_volume_through_chronos() {
         let program = [
+            0x3E, 0x9F, // LD A,$9F: volume-0 latch, mute
+            0xD3, 0x7E, // OUT ($7E),A: mirror; overlaps the exact N02 fixture
             0x3E, 0x80, // LD A,$80: latch tone 0, low nibble 0
-            0xD3, 0x7E, // OUT ($7E),A: PSG mirror write
-            0x3E, 0x01, // LD A,$01: tone 0 high six bits
             0xD3, 0x7F, // OUT ($7F),A: canonical PSG write
+            0x3E, 0x01, // LD A,$01: tone 0 high six bits
+            0xD3, 0x7F, // OUT ($7F),A
             0x3E, 0x90, // LD A,$90: latch tone 0 volume, attenuation 0
             0xD3, 0x7F, // OUT ($7F),A
             0x00,
