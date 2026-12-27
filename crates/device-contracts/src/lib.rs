@@ -1273,6 +1273,10 @@ const SMS_PHYSICAL_IDENTITY_UNRESOLVED: DeviceIdentity = DeviceIdentity {
     family: "sms-physical-identity-unresolved",
     revision: DeviceRevision::Unknown,
 };
+const SMS1_VDP_VERTICAL_COUNTER_PORT: PortMatch = PortMatch {
+    value: 0x0040,
+    mask: 0x00C1,
+};
 const SMS1_VDP_DATA_PORT: PortMatch = PortMatch {
     value: 0x00BE,
     mask: 0x00FF,
@@ -1396,6 +1400,23 @@ const SOFTWARE_COMPATIBILITY_INTERRUPT_ACK_REGISTRY: &[InterruptAcknowledgeAutho
     }];
 
 const SOFTWARE_COMPATIBILITY_READ_REGISTRY: &[IoReadAuthorizationRecord] = &[
+    IoReadAuthorizationRecord {
+        selector: IoReadAuthorizationSelector {
+            profile: SMS1_COMPATIBILITY_PROFILE,
+            software_model: SMS1_COMPATIBILITY_MODEL,
+            device: SMS_PHYSICAL_IDENTITY_UNRESOLVED,
+            sms_hardware_profile: None,
+            hardware_requirements: None,
+            operation: IoOperationId("sms1.vdp.vertical-counter-read"),
+            port: SMS1_VDP_VERTICAL_COUNTER_PORT,
+            contract: IoReadOperationContract {
+                sample_boundary: IoReadSampleBoundary::T3Inference,
+                effect_disposition: IoReadEffectDisposition::NoStateMutation,
+                drive_disposition: IoReadDriveDisposition::FullByteDriven,
+            },
+        },
+        evidence: SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+    },
     IoReadAuthorizationRecord {
         selector: IoReadAuthorizationSelector {
             profile: SMS1_COMPATIBILITY_PROFILE,
