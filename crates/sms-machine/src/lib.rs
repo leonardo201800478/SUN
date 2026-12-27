@@ -8114,7 +8114,9 @@ mod tests {
 
     #[test]
     fn software_port_3e_toggles_system_ram_and_commits_once_at_io_completion() {
-        let program = vec![0x3E, 0xAF, 0xD3, 0x3E, 0x3E, 0xBB, 0xD3, 0x3E, 0x3E, 0xAB, 0xD3, 0x3E];
+        let program = vec![
+            0x3E, 0xAF, 0xD3, 0x3E, 0x3E, 0xBB, 0xD3, 0x3E, 0x3E, 0xAB, 0xD3, 0x3E,
+        ];
         let cartridge = Cartridge::new_linear(program).unwrap();
         let memory = SmsMemory::new(
             cartridge,
@@ -8245,7 +8247,9 @@ mod tests {
         assert_eq!(machine.bridge().cpu().registers().a, 0xF7);
 
         // Japanese SMS1 TH output readback is low regardless of $3F output data.
-        for (expected_port_value, expected_read) in [(0xFD, 0xB7), (0xDD, 0xB7), (0xF7, 0x77), (0x77, 0x77)] {
+        for (expected_port_value, expected_read) in
+            [(0xFD, 0xB7), (0xDD, 0xB7), (0xF7, 0x77), (0x77, 0x77)]
+        {
             assert_eq!(execute(&mut machine), 0x3E);
             assert_eq!(execute(&mut machine), 0xD3);
             assert_eq!(machine.controller_port_3f(), expected_port_value);
