@@ -33,7 +33,7 @@ Não usar JIT, frame skipping, timing hacks, avanço de clocks independente, def
 
 ### S1 — Bus, mapper, RAM e portas de I/O
 - [ ] Auditar caminho Z80 → request → WAIT sample → autorização → CHRONOS → conclusão → efeito → receipt.
-- [ ] Corrigir autorização WAIT de leituras dos controles `$DC/$DD`, preservando decodificação, espelhamentos e semântica active-low. PR #2182 aberta; CI em execução. Não marcar como concluída antes do merge e CI pós-merge.
+- [x] Corrigir autorização WAIT de leituras dos controles `$DC/$DD`, preservando decodificação, espelhamentos e semântica active-low. PR #2182 merged em `7fd23104ae1e89c19ff9304f3278428dcea1e8f6`; CI PR #52184342466 PASS (workspace, targeted SMS, Release, A08-5 e Rust quality). Push workflow pós-merge não foi acionado pelo merge automatizado; registrar NOT RUN.
 - [ ] Auditar e completar o contrato de I/O `$3E` (memory/slot control) e `$3F` (I/O port control) com máscaras, mirrors e efeitos comprovados.
 - [ ] Auditar janelas de leitura/escrita assimétricas e espelhamentos de todas as portas.
 - [ ] Auditar mapper: seleção de slot, bancos, controle, mirror, reset e snapshots.
@@ -136,7 +136,7 @@ Não usar JIT, frame skipping, timing hacks, avanço de clocks independente, def
 | Área | Defeito ou risco | Estado inicial |
 |---|---|---|
 | Mapper | `$FFFC <- 0x80` bloqueava primeiro probe observado | PR #2170 merged; post-merge CI PASS |
-| I/O controllers | WAIT sample não admitia `$DC/$DD` embora decoder/authorization conhecesse os controles | PR #2182 em CI; depois adicionar `$3F` e habilitação I/O `$3E` |
+| I/O controllers | WAIT sample não admitia `$DC/$DD` embora decoder/authorization conhecesse os controles | PR #2182 merged; faltam `$3F` TR/TH direction/output e `$3E` I/O enable bit |
 | I/O control | `$3F` e espelhamentos incompletos | PENDENTE |
 | Memory control | `$3E` apenas parcialmente modelado | PENDENTE |
 | VDP status | `$BF` core destrutivo existe, mas produção bloqueia; bus mask unresolved | PENDENTE / UNKNOWN elétrico |
