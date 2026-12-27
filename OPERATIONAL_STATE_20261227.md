@@ -45,7 +45,7 @@ A matriz combinada contém **92/92 sequências VALIDATED**. `opcode_matrix_inven
 - PR #2182 — WAIT de leituras `$DC/$DD`: MERGED em `7fd23104ae1e89c19ff9304f3278428dcea1e8f6`.
 - PR #2184 — latch de R9 por frame: MERGED em `ea1bc1b89de8e94922b3f1bcb86a57ce1e6cffe4`; CI PR e pós-merge SUCCESS.
 - PR #2185 — propagação de sprite collision/overflow: MERGED em `a01c075d206aca853bb3def112cfb07c49d132b2`; CI PR e pós-merge SUCCESS.
-- PR #2186 — `$3E/$3F`: Draft, HEAD `9de08d962cc68557f54839de636007a06b249885`; CI #52186479356 em andamento. TR/TH foi corrigido após auditoria do bit mapping e teste Z80 real; não declarar concluído antes dos gates.
+- PR #2186 — `$3E/$3F`: Draft, HEAD `a0b9ac6a7080f5822c4155d3d3c91275f576bfd7`; CI #52186792030 em andamento. A execução #52186479356 falhou em fixture de autorização obsoleta (146 PASS / 1 FAIL); fixture alinhada ao novo operation ID/máscara sem ampliar permissões. TR/TH foi corrigido após auditoria do bit mapping e teste Z80 real; não declarar concluído antes dos gates.
 
 ## Próximas unidades
 
