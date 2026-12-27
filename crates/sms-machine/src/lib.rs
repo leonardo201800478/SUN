@@ -2740,7 +2740,9 @@ mod tests {
         NoiseClockModel, NoiseDividerWritePolicy, SmsPsgSnapshotV1, Tone2NoiseClockPolicy,
         ToneCounterWritePolicy,
     };
-    use sun_sms_vdp::{CRAM_BYTES, REGISTER_COUNT, SmsVdpInitialState, VRAM_BYTES};
+    use sun_sms_vdp::{
+        CRAM_BYTES, DisplayHeight, REGISTER_COUNT, SmsVdpInitialState, VdpRegion, VRAM_BYTES,
+    };
 
     fn hardware() -> DeviceIdentity {
         DeviceIdentity::new("sms1", DeviceRevision::Unknown).unwrap()
@@ -8293,6 +8295,82 @@ mod tests {
     }
 
     #[test]
+    fn z80_v_counter_read_uses_current_raster_line_and_port_mirrors() {
+        for (next_scanline, frame_index, has_boundary, port, expected) in [
+            (0, 0, false, 0x40, 0x00),
+            (219, 0, true, 0x7C, 0xDA),
+            (220, 0, true, 0x7E, 0xD5),
+            (0, 1, true, 0x40, 0xFF),
+        ] {
+            let mut machine = synthetic_machine_with_context(
+                vec![0xDB, port], // IN A,(n)
+                0,
+                Z80Registers::default(),
+                software_compatibility_context(),
+            );
+            let identity = TemporalIdentity::new(7, 3).unwrap();
+            machine.vdp_raster_cursor = Some(
+                SmsVdpRasterCursor::new(
+                    identity,
+                    VdpRegion::Ntsc,
+                    DisplayHeight::Lines192,
+                    frame_index,
+                    next_scanline,
+                )
+                .unwrap(),
+            );
+            machine.last_vdp_boundary_at = has_boundary.then_some(machine.current_time());
+
+            assert_eq!(machine.current_v_counter_value().unwrap(), expected);
+            assert_eq!(run_fixture_instruction(&mut machine), 0xDB);
+            assert_eq!(machine.bridge().cpu().registers().a, expected);
+        }
+    }
+
+    #[test]
+    fn v_counter_read_without_raster_cursor_remains_blocked() {
+        let mut machine = synthetic_machine_with_context(
+            vec![0xDB, 0x7E],
+            0,
+            Z80Registers::default(),
+            software_compatibility_context(),
+        );
+        let read = Z80Action::IoRead(IoReadPins {
+            transaction_id: 1,
+            phase: IoCyclePhase::T1,
+            port_address: 0x007E,
+            iorq_n: false,
+            rd_n: false,
+            wait_sample: true,
+            data_sample: false,
+        });
+        assert_eq!(machine.software_modeled_wait_sample(read), None);
+    }
+
+    #[test]
+    fn z80_vdp_data_and_control_mirror_writes_commit_to_vram() {
+        let program = vec![
+            0x3E, 0x00, // LD A,$00: first VDP control byte.
+            0xD3, 0x81, // OUT ($81),A: odd VDP control mirror.
+            0x3E, 0x40, // LD A,$40: VRAM write command, address $0000.
+            0xD3, 0x81, // OUT ($81),A: second control byte.
+            0x3E, 0x5A, // LD A,$5A.
+            0xD3, 0x80, // OUT ($80),A: even VDP data mirror.
+        ];
+        let mut machine = synthetic_machine_with_context(
+            program,
+            0,
+            Z80Registers::default(),
+            software_compatibility_context(),
+        );
+
+        for expected_opcode in [0x3E, 0xD3, 0x3E, 0xD3, 0x3E, 0xD3] {
+            assert_eq!(run_fixture_instruction(&mut machine), expected_opcode);
+        }
+        assert_eq!(machine.vdp.vram()[0], 0x5A);
+    }
+
+    #[test]
     fn z80_controller_port_3f_write_survives_machine_snapshot_restore() {
         let program = vec![
             0x3E, 0xFE, // LD A,$FE: P1 TR output, high level.
@@ -8691,7 +8769,7 @@ mod tests {
         let vdp_data_read = Z80Action::IoRead(IoReadPins {
             transaction_id: 5,
             phase: IoCyclePhase::T1,
-            port_address: 0x12BE,
+            port_address: 0x1280,
             iorq_n: false,
             rd_n: false,
             wait_sample: true,
@@ -8705,7 +8783,7 @@ mod tests {
         let vdp_status_read = Z80Action::IoRead(IoReadPins {
             transaction_id: 6,
             phase: IoCyclePhase::T1,
-            port_address: 0x00BF,
+            port_address: 0x12BD,
             iorq_n: false,
             rd_n: false,
             wait_sample: true,
@@ -8753,7 +8831,7 @@ mod tests {
         let vdp_ctrl_write = Z80Action::IoWrite(IoWritePins {
             transaction_id: 8,
             phase: IoCyclePhase::T1,
-            port_address: 0x12BF,
+            port_address: 0x1281,
             data: 0x06,
             iorq_n: false,
             wr_n: false,
