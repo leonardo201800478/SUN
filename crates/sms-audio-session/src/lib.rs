@@ -984,8 +984,7 @@ mod tests {
 
     #[test]
     fn software_frame_latches_vdp_r9_and_retains_it_when_execution_blocks() {
-        let mut session =
-            make_frame_session_with_rom_and_vscroll(20_101, vec![0xDB, 0xBF], 0x35);
+        let mut session = make_frame_session_with_rom_and_vscroll(20_101, vec![0xDB, 0xBF], 0x35);
 
         let outcome = session.run_software_modeled_frame_with_software_wait_latched_scroll();
         assert!(matches!(
