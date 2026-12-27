@@ -6,9 +6,9 @@
 //! bus adapter supplies typed WAIT observations and sampled bus values at declared edges.
 
 mod alu8;
+mod architectural_state;
 mod cb_decode;
 mod ed_decode;
-mod architectural_state;
 mod index_prefix;
 
 use cb_decode::{
