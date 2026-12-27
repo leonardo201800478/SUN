@@ -1229,7 +1229,22 @@ const SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity 
     ),
 };
 
-const SMS1_COMPATIBILITY_PROFILE: ProfileIdentity = ProfileIdentity {
+/// Dedicated evidence for the admitted SMS1 PSG output decode window.
+const SMS1_PSG_SOFTWARE_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity {
+    digest: [
+        110, 81, 13, 36, 235, 191, 206, 52, 119, 111, 47, 228, 234, 223, 135, 241,
+        234, 87, 57, 207, 191, 48, 87, 93, 59, 34, 246, 122, 61, 35, 248, 42,
+    ],
+    class: EvidenceClass::Observation,
+    review: EvidenceReviewDisposition::Accepted,
+    source_locator: "docs/compatibility/SMS1_PSG_IO_COMPATIBILITY_20261227.md",
+    source_revision: "SMS1-PSG-IO-20261227-r1",
+    observation_scenario: Some(
+        "SMS1 NTSC Japan software PSG writes on A7:A6=01, including $7E/$7F mirrors",
+    ),
+};
+
+const SMS1_COMPATIBILITY_PROFILE: ProfileIdentity = {
     id: "sms1-ntsc-japan",
     revision: 1,
     contract_version: 1,
@@ -1274,7 +1289,7 @@ const SOFTWARE_COMPATIBILITY_REGISTRY: &[AuthorizationRecord] = &[
             port: SMS1_PSG_PORT_WINDOW,
             direction: IoDirection::Write,
         },
-        evidence: SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE,
+        evidence: SMS1_PSG_SOFTWARE_COMPATIBILITY_EVIDENCE,
         boundary: CompatibilityBoundary::CompletedIoWriteOperation,
         rendezvous: IoCommitRendezvous::CpuBridgeCompletion,
     },
