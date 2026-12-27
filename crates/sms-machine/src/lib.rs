@@ -521,6 +521,7 @@ impl SmsMachine {
                             effect: IoReadEffectId::new("sms1.vdp.data-read")?,
                         },
                     ),
+                    // Controller reads are input samples: authorization does not mutate device state.
                     SmsIoReadTarget::ControllerPortA => (
                         "sms1.controller.port-a-read",
                         0x00C0,
