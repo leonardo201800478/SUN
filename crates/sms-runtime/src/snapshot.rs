@@ -172,14 +172,13 @@ impl SmsRuntime {
         if current_authority != snapshot.context_authority {
             return Err(SmsRuntimeSnapshotError::ContextAuthorityMismatch);
         }
-        if let Some(authority) = snapshot.context_authority {
-            if authority.version() != SMS_MACHINE_CONTEXT_AUTHORITY_SNAPSHOT_VERSION
+        if snapshot.context_authority.is_some_and(|authority| {
+            authority.version() != SMS_MACHINE_CONTEXT_AUTHORITY_SNAPSHOT_VERSION
                 || authority.z80_owner() != snapshot.machine.context_owner()
                 || authority.next_generation()
                     != snapshot.machine.context_generation().checked_add(1)
-            {
-                return Err(SmsRuntimeSnapshotError::ContextAuthorityMismatch);
-            }
+        }) {
+            return Err(SmsRuntimeSnapshotError::ContextAuthorityMismatch);
         }
 
         let staged_assembler = snapshot
