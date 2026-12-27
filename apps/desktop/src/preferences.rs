@@ -193,7 +193,7 @@ mod tests {
     #[test]
     fn loads_video_and_firmware_preferences_without_losing_safe_defaults() {
         let preferences = Preferences::parse(
-            "aspect_ratio=16:9\ngraphics_mode=opengl\ncrop_left_column=true\nsprite_limit_enabled=false\nfirmware_directory=C:\\BIOS\nfirmware_region=europe\nfirmware_console=sms2\nfirmware_boot_mode=compatibility_bypass\nfirmware_selection_sms2_europe=sms2-sonic-europe|C:\\\\BIOS\\\\sonic.sms\nunknown=value\n",
+            "aspect_ratio=16:9\ngraphics_mode=opengl\ncrop_left_column=true\nsprite_limit_enabled=false\nfirmware_directory=C:\\BIOS\nfirmware_region=europe\nfirmware_console=sms2\nfirmware_boot_mode=compatibility_bypass\nfirmware_selection_sms2_europe=sms2-sonic-europe|C:\\BIOS\\sonic.sms\nunknown=value\n",
         );
         assert_eq!(preferences.aspect_ratio, "16:9");
         assert_eq!(preferences.graphics_mode, "opengl");
