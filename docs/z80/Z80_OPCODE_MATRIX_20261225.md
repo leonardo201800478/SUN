@@ -1,7 +1,7 @@
 # Z80 V2 — matriz consolidada de opcodes
 
 **Estado verificado:** 27/12/2026
-**Main:** `7bae1c6d96201fe186d1c8823490d45b684fde56`
+**Main:** `5aef182489e864d27f76adc52d8a214417870a7b`
 **Inventário:** 7 espaços × 256 bytes = 1.792 encodings.
 
 A fonte tabular é [`Z80_OPCODE_MATRIX_20261225.tsv`](Z80_OPCODE_MATRIX_20261225.tsv); cadeias e exceções de prefixo estão em [`Z80_PREFIX_SEQUENCE_MATRIX_20261225.tsv`](Z80_PREFIX_SEQUENCE_MATRIX_20261225.tsv). O teste `crates/z80-core/tests/opcode_matrix_inventory.rs` valida unicidade, contagens e metadados da matriz.
