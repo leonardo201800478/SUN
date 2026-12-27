@@ -23,7 +23,7 @@ SUN V2 é um emulador Sega Master System em Rust, com CHRONOS como autoridade te
 | DDCB | 256 | probes diferenciais pendentes |
 | FDCB | 256 | probes diferenciais pendentes |
 
-A contagem é de encodings, não de instruções semânticas distintas. DD/FD incluem fallbacks BASE. IMPLEMENTED não significa gameplay validado nem aprovação ZEXDOC/ZEXALL.
+A contagem é de encodings, não de instruções semânticas distintas. DD/FD incluem fallbacks BASE. A matriz de sequências contém 92 casos, com 12 regressões compostas ainda PENDING. IMPLEMENTED não significa gameplay validado nem aprovação ZEXDOC/ZEXALL.
 
 **Documentação Z80:** [estado e plano](docs/z80/Z80_COMPLETION_TRACKING_PLAN_20261226.md) · [matriz](docs/z80/Z80_OPCODE_MATRIX_20261225.md) · [TSV](docs/z80/Z80_OPCODE_MATRIX_20261225.tsv) · [prefixos](docs/z80/Z80_PREFIX_SEQUENCE_MATRIX_20261225.tsv).
 
