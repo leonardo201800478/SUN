@@ -28,7 +28,7 @@ Consulte [matriz Z80](../../docs/z80/Z80_OPCODE_MATRIX_20261225.md) e [plano/est
 | DDCB | 256 | — |
 | FDCB | 256 | — |
 
-ED: PR #2155 implementa a asserção do conjunto positivo de 78, complemento de 178 `EXPECTED_UNSUPPORTED`, `ed_other` vazio e teste dedicado de fault persistente sem efeitos de memória/I/O; CI validation pending. A matriz de 92 sequências de prefixo mantém 12 regressões combinadas PENDING. Não implementar encodings undefined/reserved por analogia.
+ED: PR #2155 MERGED; o conjunto positivo de 78, complemento de 178 `EXPECTED_UNSUPPORTED`, `ed_other` vazio e fault persistente sem efeitos de memória/I/O estão validados. A matriz de 92 sequências de prefixo mantém 12 regressões combinadas PENDING. Não implementar encodings undefined/reserved por analogia.
 
 ## Contratos e limites
 
@@ -41,3 +41,8 @@ ED: PR #2155 implementa a asserção do conjunto positivo de 78, complemento de 
 - Sem JIT, timing hacks, frame skipping ou ciclos globais controlados pela GUI.
 
 Nenhuma contagem desta matriz equivale a ZEXDOC/ZEXALL aprovado, gameplay ou compatibilidade comercial.
+
+
+## E8 — conformance ROM harness
+
+Dois testes `#[ignore]` executam ZEXDOC v0.21 e ZEXALL v0.21 em Release, verificam SHA-1, 79 grupos CRC e SCF/CCF counts. São CPU-only e usam o SDSC debug console; não validam VDP/runtime SMS. As ROMs GPL-2.0 são externas e nunca devem ser versionadas. Veja `docs/testing/EXTERNAL_SMS_DIAGNOSTICS.md` para os hashes e comandos. E8 permanece NOT RUN até os binários locais serem fornecidos.
