@@ -1,13 +1,14 @@
 # SUN V2 — estado de trabalho
 
 **Atualizado:** 27/12/2026
-**Main de referência:** `d588de15b64e37c2cd4fc48f7eb224f69dac8b38`
-**CI pós-merge #2162:** #52152917624 SUCCESS.
+**Main de referência:** `56d01c8449292afe9fab9938c84480c05d8376df`
+**CI pós-merge #2163:** #52156537615 SUCCESS.
 
 ## Marcos recentes
 
 - PR #2161: readiness do runtime SMS1 e separação da região de firmware do perfil temporal integradas.
-- PR #2162: botão físico PAUSE encaminhado como borda NMI ao Z80; pausa de transporte permanece independente. CI da PR #52152568152 e CI pós-merge #52152917624 SUCCESS.
+- PR #2162: botão físico PAUSE encaminhado como borda NMI ao Z80; pausa de transporte permanece independente.
+- PR #2163: teclado → worker → sessão → runtime → máquina → leituras Z80 de `$DC/$DD`, estado ativo-baixo, snapshot V2 e liberação em perda de foco. CI PR #52156160798 e pós-merge #52156537615 SUCCESS.
 - Limite atual do PAUSE: o worker consome comandos entre operações de frame; não há alegação de latência sub-frame.
 
 ## Marcos integrados
@@ -35,19 +36,19 @@ Matriz de prefixos: 92/92 VALIDATED; inventário exige 92 sequências e zero PEN
 
 ## Runtime SMS
 
-A composição desktop/runtime, worker, raster por CHRONOS, captura de frames/PSG, DSP/PCM, host WASAPI e presenter Slint/WGPU está integrada. As escritas PSG autorizadas do perfil SMS1 foram integradas na PR #2159. Noise rate 3 (clock Tone 2) permanece `BlockUnresolved`; rates 0-2 e demais writes PSG não são bloqueados por essa limitação. A GUI recebe teclas, mas ainda não transmite o estado ao backend; reads $DC/$DD pendentes. VDP INT é propagado ao Z80 no despacho de scanline; status $BF e H/V counter reads continuam bloqueados. Seleção de firmware ainda não chega ao runtime. CPAL 0.18.2 ainda não substitui o host WASAPI existente.
+A composição desktop/runtime, worker, raster por CHRONOS, captura de frames/PSG, DSP/PCM, host WASAPI e presenter Slint/WGPU está integrada. PR #2163 conectou teclado às portas `$DC/$DD`, com estado ativo-baixo, snapshot V2 e liberação das teclas na perda de foco; gamepad físico e remapeamento continuam pendentes. Noise rate 3 (clock Tone 2) permanece `BlockUnresolved`; rates 0-2 e demais writes PSG não são bloqueados por essa limitação. VDP INT é propagado ao Z80 no despacho de scanline; status `$BF` e H/V counter reads continuam bloqueados. Seleção de firmware ainda não chega à `main`; branch `feat/sms-firmware-boot-integration-20261227` conecta firmware catalogado validado ao worker e mantém bypass como opção explícita. CPAL 0.18.2 ainda não substitui o host WASAPI existente.
 
 ## GUI e execução
 
 A PR #2161 faz `session-ready` refletir a criação bem-sucedida do runtime e da sessão de áudio: o worker só confirma readiness no primeiro `WorkerStatus::Info`. Falha de inicialização mantém a sessão não pronta e permite nova tentativa. A PR #2162 separa o botão PAUSE do console da pausa de transporte. Isso não significa que a ROM execute gameplay; no SHA-base `d588de1`, o estado de teclado ainda não chegava à máquina, as leituras de controle $DC/$DD estavam bloqueadas, firmware selecionado ainda não compunha o boot e leituras I/O/VDP continuavam com gates documentados.
 
-## Input SMS — implementação em andamento
+## Input SMS — integrado
 
-Baseline `main` no SHA `d588de15b64e37c2cd4fc48f7eb224f69dac8b38`: o teclado era capturado localmente pela GUI, mas não chegava ao backend; $DC/$DD permaneciam bloqueados.
+PR #2163 MERGED no commit `56d01c8449292afe9fab9938c84480c05d8376df`; CI pós-merge #52156537615 SUCCESS. O teclado percorre GUI → worker → SmsAudioSession → SmsRuntime → SmsMachine; o Z80 lê os valores ativos-baixos das portas `$DC/$DD`. O estado é preservado no snapshot V2 e as teclas são liberadas na perda de foco. A atualização de input não avança CHRONOS e o worker não declara latência sub-frame. Gamepad, hotplug, dispositivos especiais, port $3F e remapeamento permanecem fora desta fatia.
 
-A branch `feat/sms-controller-input-20261227` implementa a fatia vertical de teclado → worker → SmsAudioSession → SmsRuntime → SmsMachine → leitura Z80 de $DC/$DD. Inclui estado ativo-baixo dos dois joypads, espelhamentos documentados, atualização sem avanço CHRONOS, preservação em snapshot V2 e liberação de teclas na perda de foco. Esta implementação ainda não está integrada à `main`; depende de CI e merge da PR correspondente.
+## Firmware SMS — implementação em andamento
 
-Referência de software para o mapa de portas e espelhamentos: SMS Power! — https://www.smspower.org/Development/PeripheralPorts. O mapa de bits é tratado como contrato de compatibilidade do perfil SMS1, não como prova de identidade física. Port $3F, dispositivos especiais (Light Phaser/Sports Pad), reset físico e TH/TR dirigidos permanecem fora desta fatia. Gamepad ainda não está integrado; não há dependência SDL3 no workspace V2 atual. O worker aplica snapshots de input entre operações de frame, sem alegação de latência sub-frame.
+Branch `feat/sms-firmware-boot-integration-20261227` parte do main `56d01c8449292afe9fab9938c84480c05d8376df`. Conecta a seleção persistida de firmware à composição da sessão, revalida tamanho/SHA-256 no worker e no Reset, preserva o mapeamento catalogado fail-closed e torna o bypass de compatibilidade uma opção explícita (não default). O caminho selecionado é software-compatibility boot / OBSERVATION; não declara BootProfile físico aceito nem boot evidence verificada. Estado: IMPLEMENTED candidate; VALIDATED PENDING; MERGED PENDING.
 
 ## Snapshot
 
