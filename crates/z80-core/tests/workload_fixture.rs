@@ -1317,10 +1317,8 @@ const ZEX_EXPECTED_TESTS: usize = 79;
 const ZEX_MAX_TSTATES: u64 = 3_579_545 * 3_600 * 28 / 10;
 
 fn run_zex_sms_v021(path_env: &str, expected_sha1: &str, name: &str) -> String {
-    assert!(
-        !cfg!(debug_assertions),
-        "{name} is a long conformance run; use cargo test --release"
-    );
+    #[cfg(debug_assertions)]
+    panic!("{name} is a long conformance run; use cargo test --release");
     let path = std::env::var_os(path_env)
         .unwrap_or_else(|| panic!("set {path_env} to the external {name} v0.21 ROM"));
     let rom = std::fs::read(&path).unwrap_or_else(|error| {
@@ -1343,8 +1341,10 @@ fn run_zex_sms_v021(path_env: &str, expected_sha1: &str, name: &str) -> String {
         "{name} does not match the pinned v0.21 diagnostic release"
     );
 
-    let mut bus = FixtureBus::default();
-    bus.io_read_byte = 0; // No VDP/joystick device: force the ROM's TMS9918 text fallback.
+    let mut bus = FixtureBus {
+        io_read_byte: 0, // No VDP/joystick device: force the ROM's TMS9918 text fallback.
+        ..FixtureBus::default()
+    };
     bus.load(0x0000, &rom[..ZEX_ROM_LOAD_SIZE]);
     let mut cpu = new_cpu(Z80Registers::default());
     let mut text = String::new();
