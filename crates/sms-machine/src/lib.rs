@@ -7508,42 +7508,26 @@ mod tests {
                 software_compatibility_context(),
             )
         };
-        let wait_provider = |action| match action {
-            Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
-                source: WaitSource::SoftwareProfile,
-                asserted: false,
-            }),
-            Z80Action::IoWrite(pins) if pins.wait_sample => Some(WaitSampleInput {
-                source: WaitSource::SoftwareProfile,
-                asserted: false,
-            }),
-            _ => None,
+        let run_profiled = |machine: &mut SmsMachine, max_tstates| {
+            let mut capture_written = 0usize;
+            machine
+                .run_until_internal_with_wait_mode::<_, true, false>(
+                    AdvanceConstraints::new(MachineTime::from_ticks(10_000)),
+                    max_tstates,
+                    |_| None,
+                    true,
+                    None,
+                    &mut capture_written,
+                )
+                .unwrap()
         };
 
         let mut whole = make_machine();
-        let whole_report = whole
-            .run_sms_until(
-                AdvanceConstraints::new(MachineTime::from_ticks(10_000)),
-                64,
-                wait_provider,
-            )
-            .unwrap();
+        let whole_report = run_profiled(&mut whole, 64);
 
         let mut chunked = make_machine();
-        let first = chunked
-            .run_sms_until(
-                AdvanceConstraints::new(MachineTime::from_ticks(10_000)),
-                17,
-                wait_provider,
-            )
-            .unwrap();
-        let second = chunked
-            .run_sms_until(
-                AdvanceConstraints::new(MachineTime::from_ticks(10_000)),
-                47,
-                wait_provider,
-            )
-            .unwrap();
+        let first = run_profiled(&mut chunked, 17);
+        let second = run_profiled(&mut chunked, 47);
 
         assert!(whole_report.tstates_completed >= 64);
         assert_eq!(
@@ -7590,21 +7574,15 @@ mod tests {
             },
             software_compatibility_context(),
         );
+        let mut capture_written = 0usize;
         let report = machine
-            .run_sms_until(
+            .run_until_internal_with_wait_mode::<_, true, false>(
                 AdvanceConstraints::new(MachineTime::from_ticks(1_000)),
                 32,
-                |action| match action {
-                    Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
-                        source: WaitSource::SoftwareProfile,
-                        asserted: false,
-                    }),
-                    Z80Action::IoWrite(pins) if pins.wait_sample => Some(WaitSampleInput {
-                        source: WaitSource::SoftwareProfile,
-                        asserted: false,
-                    }),
-                    _ => None,
-                },
+                |_| None,
+                true,
+                None,
+                &mut capture_written,
             )
             .unwrap();
 
