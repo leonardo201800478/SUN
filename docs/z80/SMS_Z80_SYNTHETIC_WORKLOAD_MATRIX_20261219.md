@@ -1,3 +1,5 @@
+> **Estado:** artefato histórico de workload sintético (19/12/2026). Para cobertura atual e status de implementação, use `Z80_OPCODE_MATRIX_20261225.tsv`; as referências de progresso por fatia foram consolidadas em `Z80_COMPLETION_TRACKING_PLAN_20261226.md`.
+
 # SUN V2 — SMS Z80 deterministic synthetic workload and coverage matrix
 
 **Status:** CURRENT COVERAGE MATRIX — RRD/RLD are merged; this active candidate closes their V1-observed Q/previous-Q transition. No ROM/BIOS or production I/O authorization.
@@ -156,10 +158,10 @@ If any criterion is missing, the decision is **NOT SELECTED / BLOCKED**, not a r
 - `SUN-V2/ROADMAP.md` — current Z80 coverage and prohibition on selecting another family without workload/contract.
 - `SUN-V2/crates/z80-core/src/lib.rs` — CPU implementation and unit tests.
 - `SUN-V2/crates/sms-machine/src/lib.rs` — SMS integration tests and bounded CPU drivers.
-- `SUN-V2/docs/z80/Z80_EXEC_BASE_DJNZ_SLICE.md`
-- `SUN-V2/docs/z80/Z80_EXEC_BASE_JR_E_SLICE.md`
-- `SUN-V2/docs/z80/Z80_EXEC_BASE_JP_NN_SLICE.md`
-- `SUN-V2/docs/z80/Z80_EXEC_BASE_ALU8_HL_SLICE.md`
+- `SUN-V2/docs/z80/Z80_COMPLETION_TRACKING_PLAN_20261226.md`
+- `SUN-V2/docs/z80/Z80_OPCODE_MATRIX_20261225.tsv`
+- `SUN-V2/docs/z80/Z80_PREFIX_SEQUENCE_MATRIX_20261225.tsv`
+- `SUN-V2/docs/z80/Z80_OPCODE_MATRIX_20261225.md`
 
 ### Primary instruction reference
 

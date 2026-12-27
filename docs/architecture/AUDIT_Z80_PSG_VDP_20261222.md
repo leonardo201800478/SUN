@@ -1,3 +1,5 @@
+> **Status:** AUDITORIA HISTÓRICA / SUPERSEDED como retrato de estado atual. Foi baseada na main de 22/12/2026 e seus números Z80/PSG/VDP não representam o estado atual. Para Z80, use `docs/z80/Z80_COMPLETION_TRACKING_PLAN_20261226.md`, `Z80_OPCODE_MATRIX_20261225.tsv` e `OPERATIONAL_STATE_20261227.md`. As seções de PSG/VDP permanecem evidência histórica do baseline auditado; revalidar antes de reutilizar qualquer status.
+
 # SUN V2 — Auditoria Z80 / PSG / VDP — 22/12/2026
 
 > **Objeto:** conteúdo de `main` em `de0a94ace0adb89992556eac99528e441ac26a54`, inspecionado no checkout da branch `audit/sun-v2-lacunas-20261222` (HEAD `7d756bfc1` + correções documentais; nenhum arquivo de `crates/z80-core`, `crates/sms-psg` ou `crates/sms-vdp` difere da base). A frente de I/O do usuário (PR #1985, `crates/host-io`: CPAL 0.18.2 + WGPU 30.0.2 + SDL3 0.23) **não está nesta árvore**; foi lida via `origin/feat/host-io-wgpu-cpal-sdl3-foundation-20261222` apenas para inventariar a interface esperada.

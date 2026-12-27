@@ -1,45 +1,52 @@
 # SUN V2 — Operational State — 27/12/2026
 
-**Verified main:** `371e07648a7888c4db63013f4f315a9b6adb33a4` — PR #2152 squash merge.
-**Post-merge CI:** #52064238127 — SUCCESS on that exact SHA.
-**Active production candidate:** `feat/sms-machine-composite-snapshot-v1-20261227`.
-**Candidate tip:** `f615ab000bf46b975c944105fb22703f23a657c8`.
-**PR:** #2153 OPEN, READY FOR REVIEW, mergeable.
-**PR CI:** workflow #52091174520 queued on the exact HEAD above; no check is PASS until it completes.
+**Verified main:** `7bae1c6d96201fe186d1c8823490d45b684fde56`.
+**PR #2153:** MERGED (squash).
+**Post-merge CI:** #52097172726 — SUCCESS on the exact merge SHA.
+**Open production PR:** none. Draft research/independent work remains separate (#2134 YM2413; #2054 PSG probe).
 
-## Snapshot composite — candidate state
+## Z80 — current milestone
 
-- **IMPLEMENTED:** `SmsMachineSnapshotV1` in `crates/sms-machine/src/snapshot.rs`.
-- **IMPLEMENTED:** `SmsRuntimeSnapshotV1` in `crates/sms-runtime/src/snapshot.rs`.
-- **IMPLEMENTED:** integration of the merged `SmsMemorySnapshot` v1, bridge/Z80 snapshot, VDP v2 and PSG v1 snapshots.
-- **IMPLEMENTED:** machine context identity, controller port 3F, active instruction, WAIT sample/cursor, raster cursor/last boundary/software raster driver, pending I/O authorizations, pending mapper-write intent and receipt.
-- **IMPLEMENTED:** runtime context-authority state, sprite-limit mode, partial frame assembler and pending completed frame.
-- **IMPLEMENTED:** mapper-write reauthorization through the memory generation fence; the old opaque mapper credential is not restored.
-- **TESTS PRESENT:** 10 machine snapshot tests and 5 runtime snapshot tests in the candidate modules.
-- **VALIDATED:** PENDING. No CI run is associated with the candidate tip.
-- **MERGED:** PENDING.
+**Basic implementation milestone integrated.** E7 is CLOSED only for software profile `SMS1_NTSC_JAPAN`.
 
-## Review limits to close before merge
+- RESET V2: MERGED; CPU snapshot schema v48.
+- Interrupt milestones 07A–07E: integrated; SMS1 device authorization remains IM1-only.
+- Decoder modularization: BASE, CB, ED and DD/FD classifiers integrated.
+- Composite SMS machine/runtime snapshot: PR #2153 MERGED; in-memory/process-local only.
 
-- New tests now exercise pending WAIT sample/cursor restore, pending I/O read/write authorization restore, and atomic rejection of mismatched WAIT/I/O transaction identities. These tests are present but remain unvalidated until exact-HEAD CI completes.
-- The current candidate tests cover DD-prefix continuation and one pending mapper-write reauthorization path; do not generalize those results to every Z80 prefix, transaction type or external side effect.
-- Runtime tests cover synthetic partial-frame continuation and a pending completed frame, not hardware-timed full-frame execution.
-- The snapshot is in-memory and process-local. It does not capture external event/replay queues, PCM/audio queues, CPAL, WGPU, Slint or OS input state. It is not disk persistence, a byte codec, rewind or a complete G5 replay contract.
+### Seven-space opcode inventory
+
+| Space | Implemented | Remaining classification |
+|---|---:|---|
+| BASE | 252 | 2 partial-prefix; 2 missing-prefix |
+| CB | 256 | none in the matrix |
+| ED | 78 | 178 undefined/reserved, explicitly unsupported |
+| DD | 252 | 3 partial-prefix; 1 missing |
+| FD | 252 | 3 partial-prefix; 1 missing |
+| DDCB | 256 | differential probes pending |
+| FDCB | 256 | differential probes pending |
+
+Prefix-sequence matrix: 92 entries classified; 12 combined-sequence regressions remain PENDING (repeated prefixes, ED fallback, ignored-prefix EX DE, prefixed HALT and repeated-prefix NOP fallback).
+
+ED probe evidence: `opcode_probe_classifies_every_base_and_ed_byte` enumerates all 256 second bytes and asserts the exact set of 78 implemented encodings. It does not yet assert the exact unsupported complement (178) or empty OtherError set. This is the next targeted production regression. The 178 undefined/reserved encodings are not a request to implement undocumented instructions.
+
+## Snapshot boundary
+
+`SmsMachineSnapshotV1` composes machine-owned CPU/bridge, memory, VDP, PSG, context, pending WAIT/I/O/mapper intent and raster state. `SmsRuntimeSnapshotV1` adds runtime authority and frame-assembler state. It is in-memory/process-local. It is not a disk codec, persistent rewind, complete global CHRONOS coordinator snapshot, external event/replay queue capture, PCM/CPAL, WGPU/Slint or OS state. G5 remains PARTIAL/OPEN.
 
 ## Next production sequence
 
-1. Finish the candidate review and add missing discriminating tests.
-2. Open one production PR against `main`.
-3. Run exact-HEAD workflows; diagnose and fix failures on the same branch.
-4. Merge only after all applicable required checks PASS; confirm post-merge CI on the merge SHA.
-5. Continue Z80 closure: reconcile BASE/CB/ED/DD/FD/DDCB/FDCB opcode spaces; then E8/ZEXDOC/ZEXALL and BUSREQ/BUSACK according to prerequisites. E7 remains CLOSED only for `SMS1_NTSC_JAPAN`.
-6. Continue the SMS vertical slice only through operations already authorized by the software-compatibility profile. Preserve UNKNOWNs and `BlockUnresolved`.
+1. Add ED reserved-opcode fail-closed regression and update the opcode TSV/inventory on the same PR.
+2. Execute and evaluate E8/ZEXDOC/ZEXALL after this ED check; record exact SHA and distinguish PASS/FAIL/BLOCKED/NOT RUN.
+3. Reconcile differential coverage for all seven opcode spaces, including prefix-sequence probes.
+4. Continue SMS runtime vertical slice only through operations already authorized by `SMS1_NTSC_JAPAN`.
 
 ## Preserved constraints
 
 - CHRONOS remains the unique virtual-time authority; execution is serial and deterministic.
-- Software profile `SMS1_NTSC_JAPAN` remains separate from physical hardware identity.
-- No JIT, frame skipping, timing hacks, or independent device clocks.
-- PR #2050 remains HOLD; PR #2134 YM2413 remains outside the SMS+PSG critical path.
-- Never version ROMs/BIOS. No manual ROM/BIOS tests before the authorized milestone.
+- Software profile remains separate from physical hardware identity.
+- No JIT, frame skipping, timing hacks or independent device clocks.
+- Preserve UNKNOWNs and selective `BlockUnresolved`.
+- PR #2050 remains HOLD; YM2413 is outside the SMS+PSG critical path.
+- Never version ROMs/BIOS; no manual commercial-ROM tests before the authorized milestone.
 - `SKIPPED`, absent and pending checks are never PASS.

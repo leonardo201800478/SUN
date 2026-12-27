@@ -1,3 +1,7 @@
+> **Estado operacional Z80 — 27/12/2026 (fonte vigente):** main pós-PR #2153 = `7bae1c6d96201fe186d1c8823490d45b684fde56`; CI pós-merge #52097172726 SUCCESS. E7 CLOSED somente para `SMS1_NTSC_JAPAN`; RESET V2, interrupções 07A–07E, modularizações BASE/CB/ED/DD/FD e snapshot composto SMS machine/runtime estão integrados. A matriz atual registra BASE 252, CB 256, ED 78, DD/FD 252 cada, DDCB/FDCB 256 cada; ED possui 178 undefined/reserved explicitamente não suportados. O próximo lote é a regressão que afirma o complemento exato dos 178 ED Unsupported e ausência de OtherError; depois E8/ZEXDOC/ZEXALL e reconciliação diferencial dos sete espaços. Não declarar Z80 integralmente validado ou gameplay compatível. Fonte: [plano Z80](docs/z80/Z80_COMPLETION_TRACKING_PLAN_20261226.md), [matriz](docs/z80/Z80_OPCODE_MATRIX_20261225.md), [estado operacional](OPERATIONAL_STATE_20261227.md). Registros posteriores neste arquivo são históricos, salvo quando identificados como vigentes.
+
+---
+
 ## Operational update — 27/12/2026: composite SMS snapshot candidate
 
 - Verified main: 371e07648a7888c4db63013f4f315a9b6adb33a4, PR #2152 squash merge; post-merge CI #52064238127 SUCCESS.
@@ -606,7 +610,8 @@ Os estados PASS acima qualificam apenas o escopo explicitamente descrito. Não i
 - `crates/chronos-coordinator/README.md`
 - `docs/z80/Z80_CHRONOS_INTEGRATION_CONTRACT.md`
 - `docs/z80/Z80_BUS_ADAPTER_CONTRACT.md`
-- `docs/z80/Z80_M1_NOP_SLICE.md`
+- `docs/z80/Z80_OPCODE_MATRIX_20261225.md`
+- `docs/z80/Z80_COMPLETION_TRACKING_PLAN_20261226.md`
 - `docs/temporal-core/CHRONOS_COORDINATOR_FOUNDATION.md`
 - `ROADMAP.md`
 
