@@ -1529,8 +1529,12 @@ impl SmsMachine {
                                 reason: MachineStepBlockReason::IoReadAuthorizationMissing,
                             });
                         };
-                        if !self.io_read_authorization_matches_context(authorization)
-                            || !authorization.authorizes_port_read(pins.port_address)
+                        if !self.io_read_authorization_matches_context(
+                            authorization,
+                            operation,
+                            port,
+                            effect_disposition,
+                        ) || !authorization.authorizes_port_read(pins.port_address)
                         {
                             return Ok(MachineStepOutcome::BlockUnresolved {
                                 reason: MachineStepBlockReason::IoReadAuthorizationMissing,
@@ -2107,7 +2111,13 @@ impl SmsMachine {
         }
     }
 
-    fn io_read_authorization_matches_context(&self, authorization: IoReadAuthorization) -> bool {
+    fn io_read_authorization_matches_context(
+        &self,
+        authorization: IoReadAuthorization,
+        operation: IoOperationId,
+        port: PortMatch,
+        effect_disposition: IoReadEffectDisposition,
+    ) -> bool {
         self.is_sms1_software_compatibility_context()
             && authorization.basis() == IoAuthorizationBasis::SoftwareCompatibility
             && authorization.profile() == self.context.profile()
@@ -2118,14 +2128,10 @@ impl SmsMachine {
             && authorization.hardware_requirements().is_none()
             && authorization.owner_id() == self.context.z80_owner()
             && authorization.generation() == self.context.generation()
-            && authorization.operation().as_str() == "sms1.vdp.data-read"
-            && authorization.port() == PortMatch::new(0x00BE, 0x00FF).unwrap()
+            && authorization.operation() == operation
+            && authorization.port() == port
             && authorization.sample_boundary() == IoReadSampleBoundary::T3Inference
-            && matches!(
-                authorization.effect_disposition(),
-                IoReadEffectDisposition::StatefulSample { effect }
-                    if effect.as_str() == "sms1.vdp.data-read"
-            )
+            && authorization.effect_disposition() == effect_disposition
             && authorization.drive_disposition() == IoReadDriveDisposition::FullByteDriven
             && authorization.evidence_class() == DeviceEvidenceClass::Observation
             && authorization.evidence_review_disposition()
