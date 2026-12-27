@@ -367,4 +367,4 @@ The Zilog CPU manual also says BUSREQ prevents interrupt acceptance and that int
 
 ## 12. Estado de integração por marcos — 26/12/2026
 
-PR #2138 está integrada. 07B–07D IM1/IM2 genérico estão MERGED; 07E IM0 permanece parcialmente implementado/validado, com fechamento PENDING. O snapshot bridge-owned e a partição NOP são fundações parciais; snapshot completo SMS e replay geral permanecem PENDING. A próxima PR funcional deve fechar 07E antes de ampliar snapshot/replay.
+Estado atual: PR #2138 e PR #2139 estão integradas; 07B–07E e serviços genéricos IM0/IM1/IM2 estão MERGED. RESET V2 e snapshot bridge-owned estão integrados. PR #2153 compõe o estado SMS machine/runtime e está MERGED; replay persistente e snapshot global do coordinator CHRONOS continuam fora do escopo. SMS1 permanece IM1-only.
