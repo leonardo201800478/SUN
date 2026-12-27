@@ -1,3 +1,16 @@
+## Operational update — 27/12/2026: composite SMS snapshot candidate
+
+- Verified main: 371e07648a7888c4db63013f4f315a9b6adb33a4, PR #2152 squash merge; post-merge CI #52064238127 SUCCESS.
+- Active branch: feat/sms-machine-composite-snapshot-v1-20261227; composite machine/runtime snapshot implementation is candidate-only.
+- SmsMachineSnapshotV1 composes bridge/Z80, SmsMemory v1, VDP v2, PSG v1, machine context, WAIT, I/O/mapper pending state and raster state.
+- SmsRuntimeSnapshotV1 adds context-authority snapshot, frame-assembler state and a pending completed frame.
+- Candidate contains 10 machine and 5 runtime snapshot tests, including pending WAIT sample/cursor and pending I/O read/write authorization round trips plus atomic mismatch rejection. Exact-HEAD CI #52093576114: PASS on HEAD `085e44e103294d860b9a589883d382731c0bc34a`; PR #2153 remains open and merge is pending. Full workspace fmt/Clippy and release build were skipped because the PR was Draft; they must run after marking it ready.
+- Exact-HEAD CI remains pending; broader prefix-family and replay equivalence validation remains separate from this snapshot candidate.
+- This is process-local in-memory state only. External replay/input queues, PCM/audio/CPAL, WGPU, Slint, OS state, persistence and rewind are excluded.
+- Contract documents: [SMS_MACHINE_SNAPSHOT_V1.md](docs/sms/SMS_MACHINE_SNAPSHOT_V1.md), [SMS_RUNTIME_SNAPSHOT_V1.md](docs/sms/SMS_RUNTIME_SNAPSHOT_V1.md), [OPERATIONAL_STATE_20261227.md](OPERATIONAL_STATE_20261227.md).
+
+---
+
 ## Atualização operacional — 26/12/2026 (E7 fechado; RESET V2 em produção)
 
 - **main atual:** `a25ac9e99ba2dbd016648072c7f5c75dac4b4921`.

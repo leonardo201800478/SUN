@@ -1,11 +1,12 @@
-> **Checkpoint operacional — 27/12/2026:** `main` = `afc763499af639ee0b6d4b0f4bf9fad7e996f6d3`; PR #2151 (DD/FD index classifiers) MERGED; CI pós-merge #52061086717 SUCCESS no SHA exato.
-> **Z80:** E7 CLOSED para `SMS1_NTSC_JAPAN`; RESET V2 e modularizações BASE/CB/ED/DD/FD integradas. Próximos marcos: snapshot composto Z80/SMS (Z80-08A), reconciliação dos sete espaços, E8/ZEXDOC/ZEXALL e BUSREQ/BUSACK conforme dependências.
-> **Produção atual:** PR #2152 — snapshot/restore versionado de `SmsMemory`. HEAD `789f9b2c56479cb3d6222d95183cbcccc74174b1` validado por workflow #52063506289 SUCCESS; workspace Windows fmt/Clippy/testes, Release, testes SMS direcionados, A08-5, R3 exact-source e higiene documental PASS. Squash merge pendente.
-> **Sequência SMS:** integrar SmsMemory snapshot → snapshot composto Z80/SMS → desbloqueio seletivo do runtime autorizado → controles/teclado → firmware validado → consolidação GUI/runtime e sessão executável.
+> **Checkpoint operacional — 27/12/2026:** `main` = `371e07648a7888c4db63013f4f315a9b6adb33a4`; PR #2152 (SmsMemory snapshot v1) MERGED por squash; CI pós-merge #52064238127 SUCCESS no SHA exato.
+> **Z80:** E7 CLOSED para `SMS1_NTSC_JAPAN`; RESET V2 e modularizações BASE/CB/ED/DD/FD integradas. Snapshot bridge-owned e snapshot de memória integrados; Z80-08A segue em composição máquina/runtime.
+> **Produção atual:** branch `feat/sms-machine-composite-snapshot-v1-20261227` — `SmsMachineSnapshotV1` + `SmsRuntimeSnapshotV1`; IMPLEMENTED candidate, VALIDATED PENDING, MERGED PENDING.
+> **Sequência SMS:** snapshot composto → desbloqueio seletivo do runtime autorizado → controles/teclado → firmware validado → consolidação GUI/runtime e sessão executável.
 > **Restrições:** #2050 HOLD; #2134 YM2413 fora do caminho crítico; sem ROM/BIOS versionadas ou execução manual antes do marco autorizado. CHRONOS permanece autoridade temporal única; UNKNOWNs e `BlockUnresolved` preservados.
-> Estado detalhado: [OPERATIONAL_STATE_20261226.md](OPERATIONAL_STATE_20261226.md).
+> Estado detalhado: [OPERATIONAL_STATE_20261227.md](OPERATIONAL_STATE_20261227.md). Contratos: [snapshot da máquina](docs/sms/SMS_MACHINE_SNAPSHOT_V1.md) e [snapshot do runtime](docs/sms/SMS_RUNTIME_SNAPSHOT_V1.md).
 >
 > ---
+>
 >
 
 

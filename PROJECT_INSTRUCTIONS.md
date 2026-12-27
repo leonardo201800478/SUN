@@ -1,3 +1,10 @@
+> **Operational checkpoint — 27/12/2026:** main = 371e07648a7888c4db63013f4f315a9b6adb33a4; PR #2152 merged; post-merge CI #52064238127 SUCCESS.
+> **Active candidate:** feat/sms-machine-composite-snapshot-v1-20261227 implements SmsMachineSnapshotV1 and SmsRuntimeSnapshotV1. Status: IMPLEMENTED candidate; VALIDATED PENDING; MERGED PENDING. Candidate CI has not run yet.
+> **Snapshot boundaries:** process-local/in-memory only; no disk codec, global CHRONOS deadline/watermark ledger, external replay/input queues, CPAL/audio queues, WGPU/Slint or OS state. The candidate has 10 machine and 5 runtime snapshot tests, including pending WAIT sample/cursor, I/O read/write authorization, mapper reauthorization and atomic rejection. CI #52093576114 passed on code/test HEAD `085e44e103294d860b9a589883d382731c0bc34a`. PR #2153 is now ready for review; full fmt/Clippy/release gates must run on the updated HEAD. This is not a complete R1/G5 replay snapshot.
+> **Contracts:** [SMS Machine Snapshot v1](docs/sms/SMS_MACHINE_SNAPSHOT_V1.md), [SMS Runtime Snapshot v1](docs/sms/SMS_RUNTIME_SNAPSHOT_V1.md), [Operational State 27/12](OPERATIONAL_STATE_20261227.md).
+>
+---
+
 > **Checkpoint operacional — 27/12/2026:** `main` = `afc763499af639ee0b6d4b0f4bf9fad7e996f6d3`; PR #2151 (DD/FD index classifiers) MERGED; CI pós-merge #52061086717 SUCCESS no SHA exato.
 > **Z80:** E7 CLOSED para `SMS1_NTSC_JAPAN`; RESET V2 e modularizações BASE/CB/ED/DD/FD integradas. Próximos marcos: snapshot composto Z80/SMS (Z80-08A), reconciliação dos sete espaços, E8/ZEXDOC/ZEXALL e BUSREQ/BUSACK conforme dependências.
 > **Produção atual:** PR #2152 — snapshot/restore versionado de `SmsMemory`. HEAD `789f9b2c56479cb3d6222d95183cbcccc74174b1` validado por workflow #52063506289 SUCCESS; workspace Windows fmt/Clippy/testes, Release, testes SMS direcionados, A08-5, R3 exact-source e higiene documental PASS. Squash merge pendente.

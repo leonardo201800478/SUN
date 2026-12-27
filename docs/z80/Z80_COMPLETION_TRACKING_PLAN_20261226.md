@@ -1,3 +1,18 @@
+## Operational addendum — 27/12/2026: Z80-08A composite snapshot candidate
+
+- **Main baseline:** PR #2152 merged at 371e07648a7888c4db63013f4f315a9b6adb33a4; post-merge CI #52064238127 SUCCESS.
+- **Candidate:** feat/sms-machine-composite-snapshot-v1-20261227; implements SmsMachineSnapshotV1 and SmsRuntimeSnapshotV1.
+- **IMPLEMENTED candidate:** bridge/Z80, SmsMemory, VDP, PSG, machine context, pending WAIT and I/O authorization fields, mapper-write intent/re-authorization, raster state, runtime frame assembler and pending completed frame.
+- **VALIDATED:** PASS for candidate tests/workspace regression in CI #52093576114 on HEAD `085e44e103294d860b9a589883d382731c0bc34a`; full fmt/Clippy and release build remain pending until ready-for-review CI.
+- **PR:** #2153 OPEN, DRAFT. **MERGED:** PENDING.
+- **Tests present:** 10 machine snapshot tests and 5 runtime snapshot tests. They cover device round-trip, incompatible context/media atomic rejection, DD-prefix continuation, pending mapper-write reauthorization, partial-frame continuation, pending completed-frame handling, raster-driver phase, malformed assembler rejection and context-authority mismatch.
+- **Known evidence gaps before acceptance:** these cases now have candidate tests for pending WAIT sample/cursor restore, pending I/O read/write authorization restore, and atomic rejection of mismatched transaction identities. CI validation of the current exact HEAD remains pending.
+- **Boundary:** this remains an in-memory process-local snapshot, not a byte codec, disk persistence, save-state UI, rewind, external replay queue, CPAL/audio queue, WGPU/Slint state or complete G5 proof. A successful compile does not close Z80-08A.
+
+Z80 completion status remains OPEN. E7 is CLOSED only for SMS1_NTSC_JAPAN; E8/ZEXDOC/ZEXALL remain sequenced after prerequisites. The seven opcode spaces must still be reconciled from the live matrix. Do not claim complete Z80 or commercial gameplay compatibility.
+
+---
+
 # Plano Mestre de Fechamento Integral do Z80 — SUN V2
 
 **Data:** 2026-12-26

@@ -1,6 +1,6 @@
 # SMS Memory Snapshot v1
 
-**Status:** IMPLEMENTED and VALIDATED on PR HEAD `789f9b2c56479cb3d6222d95183cbcccc74174b1` by CI #52063506289 SUCCESS. Squash merge and post-merge CI confirmation pending.
+**Status:** MERGED in PR #2152 (merge SHA `371e07648a7888c4db63013f4f315a9b6adb33a4`); post-merge CI #52064238127 SUCCESS on the exact SHA. This is the device-local memory snapshot consumed by the composite machine/runtime snapshot candidate.
 **Scope:** device-local mutable state of `sun-sms-memory`. This is not the composed Z80/SMS machine snapshot and does not close Z80-08A.
 
 ## Contract
@@ -58,3 +58,15 @@ using checked arithmetic. This fences authorizations issued before restore in ei
 - read results across fixed/banked ROM, RAM mirror and mapper-visible addresses preserved after restore.
 
 **Z80-08A remains PENDING:** compose this memory snapshot with CPU/microstate, adapter transactions, CHRONOS, grants/endpoints, VDP, PSG, IRQ/raster and replay state only after safe points and ownership boundaries are verified.
+
+
+## Composite restore integration — pending Standard mapper write
+
+The machine snapshot integration adds two memory-side operations:
+
+- `validate_snapshot_mapper_write(snapshot, pending_write)` performs non-mutating validation of the memory snapshot and the pending Standard mapper write.
+- `restore_snapshot_with_mapper_write(snapshot, pending_write)` restores memory and returns a newly issued mapper-write authorization under the new memory generation.
+
+The previous opaque authorization is not restored. Its generation is checked against the saved snapshot; the pending write is re-authorized only after validation and under the incremented generation. The admitted shape is intentionally narrow: Standard mapper, control value zero, mapper register addresses FFFC–FFFF, and the documented FFFC value constraint. This does not broaden software-profile permissions or infer additional mapper hardware behavior.
+
+These APIs are consumed by `SmsMachineSnapshotV1` to preserve a pending mapper write without replaying its old credential. The memory snapshot remains process-local and is not a persistent byte format.

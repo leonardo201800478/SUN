@@ -18,10 +18,15 @@ use io_decode::{SmsIoReadTarget, SmsIoWriteTarget, decode_sms_io_read, decode_sm
 pub use software_profile::{SMS1_NTSC_JAPAN, SmsConsoleModel, SmsMarket, SmsSoftwareProfile};
 
 mod raster_dispatch;
+mod snapshot;
 use raster_dispatch::SmsSoftwareRasterDriver;
 pub use raster_dispatch::{
     SmsVdpBoundaryCaptureRunError, SmsVdpBoundaryCaptureRunOutcome, SmsVdpBoundaryRunError,
     SmsVdpBoundaryRunOutcome, SmsVdpLineBoundary, SmsVdpRasterCursor, VdpRasterDispatchError,
+};
+pub use snapshot::{
+    SMS_MACHINE_CONTEXT_AUTHORITY_SNAPSHOT_VERSION, SMS_MACHINE_SNAPSHOT_VERSION,
+    SmsMachineContextAuthoritySnapshot, SmsMachineSnapshotError, SmsMachineSnapshotV1,
 };
 
 use core::{convert::Infallible, fmt};
