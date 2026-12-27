@@ -477,7 +477,7 @@ impl SmsMachine {
                             && self.io_write_is_authorized(pins, pending.authorization)
                     }
                     None if pins.phase == sun_z80_core::IoCyclePhase::T1 => {
-                        let port = PortMatch::new(u16::from(pins.port_address as u8), 0x00FF)?;
+                        let port = Self::io_write_port_match(decoded, pins.port_address)?;
                         let operation = IoOperationId::new(decoded.operation_id())?;
                         let Ok(authorization) =
                             self.resolve_io_write_authorization(operation, port)
@@ -1455,12 +1455,8 @@ impl SmsMachine {
                 let pending = match self.pending_io_write_authorization {
                     Some(pending) => pending,
                     None if pins.phase == sun_z80_core::IoCyclePhase::T1 => {
-                        let port = if decoded.is_software_compatibility() {
-                            PortMatch::new(u16::from(pins.port_address as u8), 0x00FF)
-                        } else {
-                            PortMatch::new(pins.port_address, u16::MAX)
-                        }
-                        .ok_or(SmsMachineError::IoAuthorizationContextMismatch)?;
+                        let port = Self::io_write_port_match(decoded, pins.port_address)
+                            .ok_or(SmsMachineError::IoAuthorizationContextMismatch)?;
                         #[cfg(test)]
                         let authorization = if decoded.is_software_compatibility() {
                             self.resolve_io_write_authorization(
@@ -1877,7 +1873,10 @@ impl SmsMachine {
             };
             input.io_commit = Some(receipt);
             io_write_committed = true;
-            psg_write_committed = matches!(target, SmsIoWriteTarget::Psg(_));
+            psg_write_committed = matches!(
+                target,
+                SmsIoWriteTarget::Psg(_) | SmsIoWriteTarget::PsgSoftwareCompatibility
+            );
             #[cfg(test)]
             {
                 self.io_commit_authorization = None;
@@ -2040,6 +2039,16 @@ impl SmsMachine {
         }
     }
 
+    fn io_write_port_match(decoded: SmsIoWriteTarget, port_address: u16) -> Option<PortMatch> {
+        match decoded {
+            SmsIoWriteTarget::PsgSoftwareCompatibility => PortMatch::new(0x0040, 0x00C0),
+            _ if decoded.is_software_compatibility() => {
+                PortMatch::new(u16::from(port_address as u8), 0x00FF)
+            }
+            _ => PortMatch::new(port_address, u16::MAX),
+        }
+    }
+
     fn io_write_is_authorized(
         &self,
         pins: sun_z80_core::IoWritePins,
@@ -2057,6 +2066,9 @@ impl SmsMachine {
             return false;
         }
         match decoded {
+            SmsIoWriteTarget::PsgSoftwareCompatibility => {
+                authorization.basis() == IoAuthorizationBasis::SoftwareCompatibility
+            }
             SmsIoWriteTarget::Psg(io_decode::N02PsgWrite::Tone0VolumeLatch) => {
                 authorization.basis() == IoAuthorizationBasis::PhysicalHardware
             }
@@ -7385,7 +7397,7 @@ mod tests {
     }
 
     #[test]
-    fn software_profile_resolves_vdp_and_ram_control_io_without_physical_identity() {
+    fn software_profile_resolves_vdp_ram_control_and_psg_io_without_physical_identity() {
         let machine = synthetic_machine_with_context(
             vec![0x00],
             0,
@@ -7425,6 +7437,19 @@ mod tests {
             ),
             Err(AuthorizationError::Blocked)
         );
+
+        let psg = machine
+            .resolve_io_write_authorization(
+                IoOperationId::new("sms1.psg.data-write").unwrap(),
+                PortMatch::new(0x0040, 0x00C0).unwrap(),
+            )
+            .unwrap();
+        assert_eq!(psg.basis(), IoAuthorizationBasis::SoftwareCompatibility);
+        assert_eq!(psg.sms_hardware_profile(), None);
+        assert_eq!(psg.hardware_requirements(), None);
+        assert!(psg.authorizes_port_write(0x907E));
+        assert!(psg.authorizes_port_write(0x017F));
+        assert!(!psg.authorizes_port_write(0x90BE));
 
         let read = machine
             .resolve_io_read_authorization(
