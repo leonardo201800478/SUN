@@ -98,6 +98,7 @@ pub(crate) const fn decode_sms_io_write(port: u16, data: u8) -> Option<SmsIoWrit
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SmsIoReadTarget {
+    VdpVerticalCounter,
     VdpData,
     VdpStatus,
     ControllerPortA,
@@ -110,6 +111,9 @@ pub(crate) enum SmsIoReadTarget {
 /// software-compatibility decode.
 pub(crate) const fn decode_sms_io_read(port: u16) -> Option<SmsIoReadTarget> {
     let low = port as u8;
+    if low & 0xC1 == 0x40 {
+        return Some(SmsIoReadTarget::VdpVerticalCounter);
+    }
     if low & 0xC1 == 0xC0 {
         return Some(SmsIoReadTarget::ControllerPortA);
     }
@@ -179,6 +183,27 @@ mod tests {
             N02PsgWrite::Tone0VolumeData.operation_id(),
             "sms1.psg.n02.tone0-volume-data"
         );
+    }
+
+    #[test]
+    fn decodes_vcounter_even_mirrors_without_aliasing_psg_write_decode() {
+        for low in (0x40_u8..=0x7E).step_by(2) {
+            assert_eq!(
+                decode_sms_io_read(0xAB00 | u16::from(low)),
+                Some(SmsIoReadTarget::VdpVerticalCounter),
+                "VCounter mirror={low:#04X}"
+            );
+        }
+        for low in (0x41_u8..=0x7F).step_by(2) {
+            assert_eq!(decode_sms_io_read(0xAB00 | u16::from(low)), None);
+        }
+        for low in 0x40_u8..=0x7F {
+            assert_eq!(
+                decode_sms_io_write(0xAB00 | u16::from(low), 0x9F),
+                Some(SmsIoWriteTarget::PsgSoftwareCompatibility),
+                "PSG write window remains unchanged at {low:#04X}"
+            );
+        }
     }
 
     #[test]
