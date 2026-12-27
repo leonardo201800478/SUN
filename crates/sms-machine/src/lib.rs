@@ -1817,7 +1817,7 @@ impl SmsMachine {
         {
             let (bridge, vdp, memory) = (&mut self.bridge, &mut self.vdp, &mut self.memory);
             let receipt = match target {
-                SmsIoWriteTarget::Psg(_) => bridge
+                SmsIoWriteTarget::Psg(_) | SmsIoWriteTarget::PsgSoftwareCompatibility => bridge
                     .commit_io_write(
                         grant,
                         BusBoundary::IoWriteOperationCompletion,
@@ -2024,6 +2024,7 @@ impl SmsMachine {
                     && authorization.sms_hardware_profile().is_none()
                     && authorization.hardware_requirements().is_none()
                     && [
+                        PortMatch::new(0x0040, 0x00C0).unwrap(),
                         PortMatch::new(0x00BE, 0x00FF).unwrap(),
                         PortMatch::new(0x00BF, 0x00FF).unwrap(),
                         PortMatch::new(0x003E, 0x00FF).unwrap(),
@@ -2031,7 +2032,8 @@ impl SmsMachine {
                     .contains(&authorization.port())
                     && matches!(
                         authorization.operation().as_str(),
-                        "sms1.vdp.data-write"
+                        "sms1.psg.data-write"
+                            | "sms1.vdp.data-write"
                             | "sms1.vdp.control-write"
                             | "sms1.memory-control.system-ram-enable"
                     )
@@ -7470,6 +7472,114 @@ mod tests {
             ),
             Err(AuthorizationError::Blocked)
         );
+    }
+
+    #[test]
+    fn sms1_software_psg_writes_commit_latch_data_and_volume_through_chronos() {
+        let program = [
+            0x3E, 0x80, // LD A,$80: latch tone 0, low nibble 0
+            0xD3, 0x7E, // OUT ($7E),A: PSG mirror write
+            0x3E, 0x01, // LD A,$01: tone 0 high six bits
+            0xD3, 0x7F, // OUT ($7F),A: canonical PSG write
+            0x3E, 0x90, // LD A,$90: latch tone 0 volume, attenuation 0
+            0xD3, 0x7F, // OUT ($7F),A
+            0x00,
+        ];
+        let make_machine = || {
+            software_mapper_machine(&program, Z80Registers::default(), 0xAB)
+        };
+        let wait_provider = |action| match action {
+            Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+                source: WaitSource::SoftwareProfile,
+                asserted: false,
+            }),
+            Z80Action::IoWrite(pins) if pins.wait_sample => Some(WaitSampleInput {
+                source: WaitSource::SoftwareProfile,
+                asserted: false,
+            }),
+            _ => None,
+        };
+
+        let mut whole = make_machine();
+        let whole_report = whole
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(10_000)),
+                64,
+                wait_provider,
+            )
+            .unwrap();
+
+        let mut chunked = make_machine();
+        let first = chunked
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(10_000)),
+                17,
+                wait_provider,
+            )
+            .unwrap();
+        let second = chunked
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(10_000)),
+                47,
+                wait_provider,
+            )
+            .unwrap();
+
+        assert_eq!(whole_report.tstates_completed, 64);
+        assert_eq!(
+            first.tstates_completed + second.tstates_completed,
+            whole_report.tstates_completed
+        );
+        assert_eq!(whole.current_time(), chunked.current_time());
+        assert_eq!(whole.bridge().cpu().registers(), chunked.bridge().cpu().registers());
+        assert_eq!(
+            whole.bridge().cpu().architectural_state(),
+            chunked.bridge().cpu().architectural_state()
+        );
+        assert_eq!(whole.bridge().adapter().snapshot(), chunked.bridge().adapter().snapshot());
+        assert_eq!(whole.psg().snapshot(), chunked.psg().snapshot());
+        assert_eq!(whole.psg().snapshot().tone_periods[0], 0x10);
+        assert_eq!(whole.psg().attenuation()[0], 0);
+        assert_eq!(
+            whole.psg().input_divider_phase(),
+            (whole_report.tstates_completed % 16) as u8
+        );
+        assert!(whole.pending_io_write_authorization.is_none());
+        assert!(chunked.pending_io_write_authorization.is_none());
+        assert_eq!(whole.context().hardware().revision(), DeviceRevision::Unknown);
+    }
+
+    #[test]
+    fn sms1_software_profile_keeps_non_psg_output_windows_fail_closed() {
+        let program = [0x3E, 0x80, 0xD3, 0x80];
+        let mut machine =
+            software_mapper_machine(&program, Z80Registers::default(), 0xAB);
+        let report = machine
+            .run_sms_until(
+                AdvanceConstraints::new(MachineTime::from_ticks(1_000)),
+                32,
+                |action| match action {
+                    Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+                        source: WaitSource::SoftwareProfile,
+                        asserted: false,
+                    }),
+                    Z80Action::IoWrite(pins) if pins.wait_sample => Some(WaitSampleInput {
+                        source: WaitSource::SoftwareProfile,
+                        asserted: false,
+                    }),
+                    _ => None,
+                },
+            )
+            .unwrap();
+
+        assert!(matches!(
+            report.stop_reason,
+            SmsCpuRunStopReason::BlockUnresolved {
+                reason: MachineStepBlockReason::IoWriteDecodeUnresolved
+            }
+        ));
+        assert_eq!(machine.current_time(), MachineTime::from_ticks(7));
+        assert!(machine.pending_io_write_authorization.is_none());
     }
 
     #[test]
