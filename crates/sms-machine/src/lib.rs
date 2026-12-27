@@ -287,6 +287,53 @@ impl SmsMachineContext {
     }
 }
 
+/// Logical controller inputs for the two standard SMS joypads.
+///
+/// Port encoding is performed by the machine, not by the desktop frontend.
+/// SMS controller bits are active-low: a pressed switch clears its input bit.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct SmsControllerInput {
+    pub player1_up: bool,
+    pub player1_down: bool,
+    pub player1_left: bool,
+    pub player1_right: bool,
+    pub player1_button_1: bool,
+    pub player1_button_2: bool,
+    pub player2_up: bool,
+    pub player2_down: bool,
+    pub player2_left: bool,
+    pub player2_right: bool,
+    pub player2_button_1: bool,
+    pub player2_button_2: bool,
+}
+
+impl SmsControllerInput {
+    /// Active-low value presented by SMS I/O port $DC.
+    pub const fn port_dc_value(self) -> u8 {
+        let mut value = 0xFF;
+        if self.player1_up { value &= !0x01; }
+        if self.player1_down { value &= !0x02; }
+        if self.player1_left { value &= !0x04; }
+        if self.player1_right { value &= !0x08; }
+        if self.player1_button_1 { value &= !0x10; }
+        if self.player1_button_2 { value &= !0x20; }
+        if self.player2_up { value &= !0x40; }
+        if self.player2_down { value &= !0x80; }
+        value
+    }
+
+    /// Active-low value presented by SMS I/O port $DD.
+    /// Reset, cartridge CONT and TH inputs remain released/high in this slice.
+    pub const fn port_dd_value(self) -> u8 {
+        let mut value = 0xF0;
+        if self.player2_left { value &= !0x01; }
+        if self.player2_right { value &= !0x02; }
+        if self.player2_button_1 { value &= !0x04; }
+        if self.player2_button_2 { value &= !0x08; }
+        value
+    }
+}
+
 /// First composition root for the SMS vertical slice.
 ///
 /// The supplied clock and all device initial states are explicit inputs. This
@@ -306,6 +353,7 @@ pub struct SmsMachine {
     vdp: SmsVdp,
     psg: SmsPsg,
     controller_port_3f: u8,
+    controller_input: SmsControllerInput,
     active_instruction_id: Option<u64>,
     // Keep the exact WAIT observation until CHRONOS grants its sampling T-state.
     pending_wait_sample: Option<WaitSampleInput>,
@@ -375,6 +423,7 @@ impl SmsMachine {
             vdp,
             psg,
             controller_port_3f: 0xFF,
+            controller_input: SmsControllerInput::default(),
             active_instruction_id: None,
             pending_wait_sample: None,
             wait_sample_cursor: None,
@@ -2149,9 +2198,21 @@ impl SmsMachine {
     pub const fn last_mapper_write_receipt(&self) -> Option<SegaMapperWriteReceipt> {
         self.last_mapper_write_receipt
     }
-    /// Current active-low controller input snapshot for port $3F.
+    /// Current output/direction latch for controller port $3F.
     pub const fn controller_port_3f(&self) -> u8 {
         self.controller_port_3f
+    }
+
+    /// Replace the logical state of both standard SMS joypads.
+    ///
+    /// This is an input-state update only: it does not advance CHRONOS or
+    /// mutate CPU, VDP, PSG, mapper, or bus transaction state.
+    pub fn set_controller_input(&mut self, input: SmsControllerInput) {
+        self.controller_input = input;
+    }
+
+    pub const fn controller_input(&self) -> SmsControllerInput {
+        self.controller_input
     }
 
     /// Render the current stable VDP state as a static SMS1 Mode 4 RGB8 frame.
