@@ -8419,6 +8419,42 @@ mod tests {
     }
 
     #[test]
+    fn v_counter_read_with_foreign_raster_identity_fails_closed() {
+        let mut machine = synthetic_machine_with_context(
+            vec![0xDB, 0x7E],
+            0,
+            Z80Registers::default(),
+            software_compatibility_context(),
+        );
+        machine.vdp_raster_cursor = Some(
+            SmsVdpRasterCursor::new(
+                TemporalIdentity::new(999, 999).unwrap(),
+                VdpRegion::Ntsc,
+                DisplayHeight::Lines192,
+                0,
+                220,
+            )
+            .unwrap(),
+        );
+        machine.last_vdp_boundary_at = Some(machine.current_time());
+
+        assert_eq!(
+            machine.current_v_counter_value(),
+            Err(VdpRasterDispatchError::IdentityMismatch)
+        );
+        let read = Z80Action::IoRead(IoReadPins {
+            transaction_id: 3,
+            phase: IoCyclePhase::T1,
+            port_address: 0x007E,
+            iorq_n: false,
+            rd_n: false,
+            wait_sample: true,
+            data_sample: false,
+        });
+        assert_eq!(machine.software_modeled_wait_sample(read), None);
+    }
+
+    #[test]
     fn z80_vdp_data_and_control_mirror_writes_commit_to_vram() {
         let program = vec![
             0x3E, 0x00, // LD A,$00: first VDP control byte.
