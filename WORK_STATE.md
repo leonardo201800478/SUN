@@ -1,15 +1,17 @@
-## Atualização operacional — 26/12/2026 (E7.5 integrado; E7.6 em produção)
+## Atualização operacional — 26/12/2026 (E7 fechado; RESET V2 em produção)
 
-- **main atual:** `e573f3acaed62819c13b03584c4515260df41d23`.
-- **PR #2144 / E7.5:** MERGED; CI pós-merge `52023953241` SUCCESS. WZ para IN/OUT imediato e ED IN/OUT por BC está integrado.
-- **E7.6 — Q/previous-Q:** candidato em `feat/z80-e7-q-previous-base-cb-20261226`; implementa captura/clear de Q na admissão normal, escritores de F, distinção CB RES/SET e SCF/CCF com Q-previous conhecido. CI ainda não executado neste registro.
-- **E7 continua ABERTO:** E7.1–E7.5 integrados; E7.6 em validação. Não liberar E8/ZEXDOC/ZEXALL até fechamento de E7.
+- **main atual:** `a25ac9e99ba2dbd016648072c7f5c75dac4b4921`.
+- **PR #2145 / E7.6:** MERGED; CI pré-merge `52026064836`, R4 `52026064826` e CI pós-merge `52026439316` SUCCESS.
+- **E7:** CLOSED para o perfil de compatibilidade `SMS1_NTSC_JAPAN`. WZ/MEMPTR e Q/flags estão integrados por famílias; F-023/V1 continua OBSERVATION, e valores físicos não especificados permanecem UNKNOWN.
+- **PR #2146 / RESET V2:** em produção na branch `feat/z80-reset-v2-sms1-ntsc-20261226`. Candidato implementa reset CPU-only com três T-states, fencing de geração CPU/adapter/CHRONOS, preservação do tempo e dispositivos, e snapshots Z80 v48/bridge v2. CI ainda pendente.
+- **Sequência:** concluir RESET V2; depois modularização/integração restante; então E8/ZEXDOC/ZEXALL, reconciliação dos sete espaços e BUSREQ/BUSACK.
 - **Restrições:** PR #2050 permanece HOLD; YM2413 #2134 fora do caminho crítico; sem ROM/BIOS e sem testes manuais.
-- **Próxima ação:** validar o HEAD da PR E7.6, corrigir falhas concretas e integrar após todos os checks aplicáveis PASS.
+
+**Estado operacional detalhado:** [OPERATIONAL_STATE_20261226.md](OPERATIONAL_STATE_20261226.md).
 
 ---
 
-> **Checkpoint Z80 — 26/12/2026:** PR #2138 foi MERGED por squash em `99c3c852d6a0a90efd4504c0986c24ca64edd717`; HEAD validado `8254e254f46431cc236ddbafd946dc28b1bbf312`. SUN V2 CI `52009174481` e R4 `52009174482` SUCCESS. 07B, 07C, 07D IM1/IM2 genérico integrados; subconjunto testado de 07E integrado, mas fechamento IM0 permanece PENDING. Snapshot bridge-owned (parte de 08A) e invariância de partição NOP (parte de 08B) integrados; snapshot completo da máquina SMS e replay geral continuam PENDING. SMS1 permanece IM1-only. E7 OPEN; RESET V2, modularização, E8/ZEXDOC/ZEXALL e BUSREQ/BUSACK PENDING. Release build, fmt e Clippy SKIPPED no CI seletivo não são PASS. Sem ROM/BIOS; CHRONOS permanece autoridade temporal única.
+> **Checkpoint histórico anterior às PRs #2144–#2145 — 26/12/2026:** PR #2138 foi MERGED por squash em `99c3c852d6a0a90efd4504c0986c24ca64edd717`; HEAD validado `8254e254f46431cc236ddbafd946dc28b1bbf312`. SUN V2 CI `52009174481` e R4 `52009174482` SUCCESS. 07B, 07C, 07D IM1/IM2 genérico integrados; subconjunto testado de 07E integrado, mas fechamento IM0 permanece PENDING. Snapshot bridge-owned (parte de 08A) e invariância de partição NOP (parte de 08B) integrados; snapshot completo da máquina SMS e replay geral continuam PENDING. SMS1 permanece IM1-only. E7 OPEN; RESET V2, modularização, E8/ZEXDOC/ZEXALL e BUSREQ/BUSACK PENDING. Release build, fmt e Clippy SKIPPED no CI seletivo não são PASS. Sem ROM/BIOS; CHRONOS permanece autoridade temporal única.
 
 > **VDP control-port first-byte latch regression — integrated — 20/12/2026:** PR [#1912](https://github.com/leonardo201800478/SUN/pull/1912) MERGED por squash. HEAD revisado e validado: `badd9bd1bd93b39a4601a41c80be1dd2dc248c76`; merge SHA / main HEAD: `4c848c7a891faa3eb2896203d2a3c3b762616875`. CI pré-merge #15344 / run `50646536068` e CI pós-merge #15345 / run `50648076521` SUCCESS nos SHAs exatos. A PR adiciona somente dois testes em `sms-vdp/src/lib.rs`: latch imediato de A7..A0 no primeiro byte de controle e uso do endereço atualizado no acesso seguinte ao data port, preservando o code existente. A implementação de produção já possuía esse comportamento; nenhum código de produção foi alterado. Change-impact, Windows Rust workspace (fmt, Clippy, testes e Release) e Linux A08-5 PASS. Jobs condicionais SKIPPED não foram contados como PASS. Nenhum clock, raster, I/O ou gate foi habilitado/promovido.
 >

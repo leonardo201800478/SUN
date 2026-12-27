@@ -4,8 +4,9 @@
 //!
 //! This crate owns the coarse-grained runtime session around the V2 machine.
 //! The admitted SMS1 software-modeled raster driver generates integer line
-//! boundaries which CHRONOS selects and commits. It does not infer physical
-//! raster phase, reset state, bus permissions, or host presentation.
+//! boundaries which CHRONOS selects and commits. Reset requests use an explicit
+//! software-compatibility policy; this crate does not infer physical reset contents
+//! or raster phase, own bus permissions, or perform host presentation.
 
 mod media;
 pub use media::{SmsRuntimeMedia, SmsRuntimeMediaError};
@@ -24,6 +25,7 @@ pub use session::{
 
 use sun_chronos_coordinator::AdvanceConstraints;
 use sun_chronos_time::MachineTime;
+use sun_z80_chronos_bridge::Z80BridgeResetReceipt;
 pub use sun_sms_machine::VdpRasterDispatchError;
 pub use sun_sms_machine::{
     DeviceModelIdentity, SMS1_NTSC_JAPAN, SmsMachine, SmsMachineContext,
@@ -81,10 +83,26 @@ impl std::error::Error for SmsRuntimeLineError {}
 #[derive(Debug)]
 pub struct SmsRuntime {
     machine: SmsMachine,
+    context_authority: Option<SmsMachineContextAuthority>,
     sprite_limit_mode: SpriteLimitMode,
     frame_assembler: Option<SmsRuntimeFrameAssembler>,
     pending_completed_frame: Option<SmsRuntimeFrame>,
 }
+
+/// Failure while asserting the CPU RESET input through the composed SMS runtime.
+#[derive(Debug)]
+pub enum SmsRuntimeResetError {
+    ContextAuthorityUnavailable,
+    Machine(SmsMachineError),
+}
+
+impl core::fmt::Display for SmsRuntimeResetError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+
+impl std::error::Error for SmsRuntimeResetError {}
 
 /// Pending Z80 bus/instruction operation reported in structured diagnostics.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -109,15 +127,35 @@ pub struct SmsDiagnosticSnapshot {
 impl SmsRuntime {
     /// Attach an explicitly positioned external VDP boundary stream to a machine.
     ///
-    /// The cursor supplies the first frame/line. No reset position, line period,
+    /// The cursor supplies the first frame/line. No raster origin, line period,
     /// VDP/Z80 ratio or phase is inferred here.
     pub fn new(
+        machine: SmsMachine,
+        raster_cursor: SmsVdpRasterCursor,
+    ) -> Result<Self, VdpRasterDispatchError> {
+        Self::new_internal(machine, raster_cursor, None)
+    }
+
+    /// Compose a runtime while retaining the context authority needed for
+    /// generation-fenced CPU RESET. Use the same authority that created the
+    /// machine's move-only context.
+    pub fn new_with_context_authority(
+        machine: SmsMachine,
+        raster_cursor: SmsVdpRasterCursor,
+        authority: SmsMachineContextAuthority,
+    ) -> Result<Self, VdpRasterDispatchError> {
+        Self::new_internal(machine, raster_cursor, Some(authority))
+    }
+
+    fn new_internal(
         mut machine: SmsMachine,
         raster_cursor: SmsVdpRasterCursor,
+        context_authority: Option<SmsMachineContextAuthority>,
     ) -> Result<Self, VdpRasterDispatchError> {
         machine.configure_vdp_raster(raster_cursor)?;
         Ok(Self {
             machine,
+            context_authority,
             sprite_limit_mode: SpriteLimitMode::HardwareLimit,
             frame_assembler: None,
             pending_completed_frame: None,
@@ -135,6 +173,21 @@ impl SmsRuntime {
     /// Current sprite-line compatibility policy.
     pub const fn sprite_limit_mode(&self) -> SpriteLimitMode {
         self.sprite_limit_mode
+    }
+
+    /// Assert the CPU RESET input without reconstructing the full runtime session.
+    ///
+    /// The runtime must have been composed with its originating context authority.
+    /// CHRONOS time and peripheral state are preserved; the reset-hold T-states
+    /// advance only when the caller continues stepping the runtime.
+    pub fn reset_cpu(&mut self) -> Result<Z80BridgeResetReceipt, SmsRuntimeResetError> {
+        let authority = self
+            .context_authority
+            .as_mut()
+            .ok_or(SmsRuntimeResetError::ContextAuthorityUnavailable)?;
+        self.machine
+            .reset_cpu(authority)
+            .map_err(SmsRuntimeResetError::Machine)
     }
 
     /// Current CHRONOS common time owned by the composed SMS machine.
@@ -408,14 +461,14 @@ mod tests {
     use super::{
         SmsPsgCaptureSample, SmsRuntime, SmsRuntimeFrameAssembler, SmsRuntimeFrameAssemblyError,
         SmsRuntimeFrameStepError, SmsRuntimeFrameStepOutcome, SmsRuntimeLineError,
-        SmsRuntimeLineOutcome,
+        SmsRuntimeLineOutcome, SmsRuntimeResetError,
     };
     use sun_chronos_coordinator::TemporalIdentity;
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
     use sun_device_contracts::{DeviceIdentity, DeviceRevision, ProfileIdentity};
     use sun_sms_machine::{
-        DeviceModelIdentity, SmsMachine, SmsMachineContextAuthority, SmsVdpBoundaryRunOutcome,
-        SmsVdpLineBoundary, SmsVdpRasterCursor,
+        DeviceModelIdentity, SMS1_NTSC_JAPAN, SmsMachine, SmsMachineContextAuthority,
+        SmsVdpBoundaryRunOutcome, SmsVdpLineBoundary, SmsVdpRasterCursor,
     };
     use sun_sms_memory::{Cartridge, MemoryControl, SYSTEM_RAM_BYTES, SmsMemory};
     use sun_sms_psg::PsgDigitalOutput;
@@ -428,6 +481,78 @@ mod tests {
         VdpRenderError,
     };
     use sun_z80_core::Z80Registers;
+
+    fn sms1_runtime_machine_and_authority() -> (SmsMachine, SmsMachineContextAuthority) {
+        let mut authority = SmsMachineContextAuthority::new(9).unwrap();
+        let profile = SMS1_NTSC_JAPAN.profile_identity().unwrap();
+        let context = authority
+            .next_context(
+                profile,
+                DeviceModelIdentity::new(
+                    SMS1_NTSC_JAPAN.id(),
+                    SMS1_NTSC_JAPAN.revision(),
+                    SMS1_NTSC_JAPAN.contract_revision(),
+                )
+                .unwrap(),
+                DeviceIdentity::new(
+                    "sms-physical-identity-unresolved",
+                    DeviceRevision::Unknown,
+                )
+                .unwrap(),
+            )
+            .unwrap();
+        let clock = ClockDomain::new(ClockRatio::new(1, 1).unwrap(), MachineTime::ZERO);
+        let memory = SmsMemory::new(
+            Cartridge::new_linear(vec![0; 0x4000]).unwrap(),
+            MemoryControl::from_port_value(0xAB),
+            [0; SYSTEM_RAM_BYTES],
+        );
+        let vdp = SmsVdp::new(SmsVdpInitialState {
+            part_number: sun_sms_vdp::VdpPartNumber::Sms3155124,
+            registers: [0x16, 0x40, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            vram: Box::new([0; VRAM_BYTES]),
+            cram: [0; CRAM_BYTES],
+            address: 0,
+            code: 0,
+            read_buffer: 0,
+            control_pending: false,
+            first_control_byte: 0,
+            frame_interrupt_pending: false,
+            line_interrupt_pending: false,
+            sprite_overflow: false,
+            sprite_collision: false,
+            line_counter: 0,
+        })
+        .unwrap();
+        let psg = SmsPsg::new(SmsPsgSnapshotV1 {
+            tone_periods: [2; 3],
+            attenuation: [15; 4],
+            noise_control: 0,
+            latched_register: 0,
+            input_divider_phase: 0,
+            tone_counters: [2; 3],
+            tone_outputs: [false; 3],
+            noise_counter: 16,
+            noise_counter_output: false,
+            lfsr: 0x8000,
+            noise_clock_model: NoiseClockModel::SmsPowerCounterObservation,
+            tone_counter_write_policy: ToneCounterWritePolicy::PreserveCurrentCounter,
+            noise_divider_write_policy: NoiseDividerWritePolicy::PreserveCurrentPhase,
+            tone2_noise_clock_policy: Tone2NoiseClockPolicy::BlockUnresolved,
+        })
+        .unwrap();
+        (
+            SmsMachine::new(
+                context,
+                clock,
+                Z80Registers::default(),
+                memory,
+                vdp,
+                psg,
+            ),
+            authority,
+        )
+    }
 
     fn synthetic_machine() -> SmsMachine {
         let mut authority = SmsMachineContextAuthority::new(9).unwrap();
@@ -479,6 +604,61 @@ mod tests {
         })
         .unwrap();
         SmsMachine::new(context, clock, Z80Registers::default(), memory, vdp, psg)
+    }
+
+    #[test]
+    fn runtime_retains_context_authority_for_cpu_reset() {
+        let (machine, authority) = sms1_runtime_machine_and_authority();
+        let cursor = SmsVdpRasterCursor::new(
+            TemporalIdentity {
+                owner: 9,
+                id: 1,
+                generation: 1,
+            },
+            VdpRegion::Ntsc,
+            DisplayHeight::Lines192,
+            0,
+            0,
+        )
+        .unwrap();
+        let mut runtime =
+            SmsRuntime::new_with_context_authority(machine, cursor, authority).unwrap();
+
+        let first = runtime.reset_cpu().unwrap();
+        assert_eq!(first.old_generation, 1);
+        assert_eq!(first.new_generation, 2);
+        assert_eq!(first.reset_hold_tstates, 3);
+        assert_eq!(runtime.machine().context().generation(), 2);
+        assert_eq!(runtime.current_time(), MachineTime::ZERO);
+
+        let second = runtime.reset_cpu().unwrap();
+        assert_eq!(second.old_generation, 2);
+        assert_eq!(second.new_generation, 3);
+        assert_eq!(runtime.machine().context().generation(), 3);
+        assert_eq!(runtime.current_time(), MachineTime::ZERO);
+    }
+
+    #[test]
+    fn runtime_without_context_authority_fails_closed_on_cpu_reset() {
+        let cursor = SmsVdpRasterCursor::new(
+            TemporalIdentity {
+                owner: 41,
+                id: 7,
+                generation: 2,
+            },
+            VdpRegion::Ntsc,
+            DisplayHeight::Lines192,
+            0,
+            0,
+        )
+        .unwrap();
+        let mut runtime = SmsRuntime::new(synthetic_machine(), cursor).unwrap();
+
+        assert!(matches!(
+            runtime.reset_cpu(),
+            Err(SmsRuntimeResetError::ContextAuthorityUnavailable)
+        ));
+        assert_eq!(runtime.current_time(), MachineTime::ZERO);
     }
 
     #[test]

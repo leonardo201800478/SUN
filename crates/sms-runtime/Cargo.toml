@@ -15,6 +15,7 @@ sun-sms-vdp = { path = "../sms-vdp" }
 sun-sms-memory = { path = "../sms-memory" }
 sun-sms-firmware = { path = "../sms-firmware" }
 sun-z80-core = { path = "../z80-core" }
+sun-z80-chronos-bridge = { path = "../z80-chronos-bridge" }
 
 [dev-dependencies]
 sun-bus-core = { path = "../bus-core" }

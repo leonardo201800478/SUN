@@ -3,7 +3,7 @@ use super::{
     M1Snapshot, MemoryReadPhase, MemoryReadPurpose, MemoryReadSnapshot, MemoryWritePhase,
     MemoryWritePurpose, MemoryWriteSnapshot, RelativeJumpSnapshot, RstPreWriteSnapshot, Z80,
     Z80_SNAPSHOT_VERSION, Z80AbsoluteRegisterPair, Z80Action, Z80AlternateRegisters,
-    Z80ArchitecturalState, Z80Error, Z80ExecutionSnapshot, Z80InterruptLines, Z80InterruptMode,
+    Z80ArchitecturalState, Z80Error, Z80ExecutionSnapshot, Z80InterruptLines, Z80InterruptMode, Z80ResetPolicy,
     Z80Register8, Z80RegisterPair, Z80Registers, Z80TStateInput, register_transfer_fields,
 };
 use std::cell::Cell;
@@ -15351,4 +15351,134 @@ fn cb_flag_writers_update_q_and_res_set_leave_q_clear() {
     assert_eq!(cpu.registers().bc, 0x0000);
     assert_eq!(cpu.architectural_state().q_previous, previous_q);
     assert_eq!(cpu.architectural_state().q, Some(0));
+}
+
+
+#[test]
+fn reset_applies_documented_state_and_holds_three_tstates() {
+    let registers = Z80Registers {
+        pc: 0xFFFF,
+        a: 0x12,
+        bc: 0x3456,
+        de: 0x789A,
+        hl: 0xBCDE,
+        sp: 0x9ABC,
+        i: 0xA5,
+        r: 0x7F,
+    };
+    let architectural_state = Z80ArchitecturalState {
+        f: 0xD3,
+        alternate: Z80AlternateRegisters {
+            a: 0x56,
+            f: 0x78,
+            bc: 0x9ABC,
+            de: 0xDEF0,
+            hl: 0x1234,
+        },
+        ix: 0x2468,
+        iy: 0x1357,
+        iff1: true,
+        iff2: true,
+        interrupt_mode: Z80InterruptMode::Mode2,
+        halted: true,
+        ei_delay: true,
+        int_accept_pending: true,
+        interrupt_lines: Z80InterruptLines {
+            int_level: true,
+            nmi_level: true,
+            nmi_edge_pending: true,
+        },
+        wz: Some(0xCAFE),
+        q: Some(0xA5),
+        q_previous: Some(0x5A),
+        ..Z80ArchitecturalState::synthetic_zeroed()
+    };
+    let mut cpu =
+        Z80::new_with_identity_and_architectural_state(registers, architectural_state, 7, 4);
+
+    cpu.begin_reset(5, Z80ResetPolicy::unknown_extension_state())
+        .unwrap();
+
+    let reset_registers = cpu.registers();
+    assert_eq!(reset_registers.pc, 0);
+    assert_eq!(reset_registers.i, 0);
+    assert_eq!(reset_registers.r, 0);
+    assert_eq!(reset_registers.a, registers.a);
+    assert_eq!(reset_registers.bc, registers.bc);
+    assert_eq!(reset_registers.de, registers.de);
+    assert_eq!(reset_registers.hl, registers.hl);
+    assert_eq!(reset_registers.sp, registers.sp);
+
+    let reset_architecture = cpu.architectural_state();
+    assert_eq!(reset_architecture.f, architectural_state.f);
+    assert_eq!(reset_architecture.alternate, architectural_state.alternate);
+    assert_eq!(reset_architecture.ix, architectural_state.ix);
+    assert_eq!(reset_architecture.iy, architectural_state.iy);
+    assert!(!reset_architecture.iff1);
+    assert!(!reset_architecture.iff2);
+    assert_eq!(reset_architecture.interrupt_mode, Z80InterruptMode::Mode0);
+    assert!(!reset_architecture.halted);
+    assert!(!reset_architecture.ei_delay);
+    assert!(!reset_architecture.int_accept_pending);
+    assert!(reset_architecture.interrupt_lines.int_level);
+    assert!(reset_architecture.interrupt_lines.nmi_level);
+    assert!(!reset_architecture.interrupt_lines.nmi_edge_pending);
+    assert_eq!(reset_architecture.wz, None);
+    assert_eq!(reset_architecture.q, None);
+    assert_eq!(reset_architecture.q_previous, None);
+    assert_eq!(cpu.snapshot().generation, 5);
+
+    assert_eq!(
+        cpu.next_action().unwrap(),
+        Z80Action::InternalTState {
+            opcode: 0,
+            phase: InternalTStatePhase::ResetT1,
+        }
+    );
+    assert_eq!(cpu.begin_instruction(), Err(Z80Error::ResetInProgress));
+
+    cpu.complete_internal_tstate(Z80TStateInput::default())
+        .unwrap();
+    let mid_reset = cpu.snapshot();
+    assert_eq!(
+        mid_reset.execution,
+        Z80ExecutionSnapshot::ResetHold {
+            remaining_tstates: 2,
+        }
+    );
+    let mut restored = Z80::restore(mid_reset).unwrap();
+    assert_eq!(
+        restored.next_action().unwrap(),
+        Z80Action::InternalTState {
+            opcode: 0,
+            phase: InternalTStatePhase::ResetT2,
+        }
+    );
+    restored
+        .complete_internal_tstate(Z80TStateInput::default())
+        .unwrap();
+    assert_eq!(
+        restored.next_action().unwrap(),
+        Z80Action::InternalTState {
+            opcode: 0,
+            phase: InternalTStatePhase::ResetT3,
+        }
+    );
+    restored
+        .complete_internal_tstate(Z80TStateInput::default())
+        .unwrap();
+    assert_eq!(restored.next_action(), Err(Z80Error::NoInstructionActive));
+    assert_eq!(restored.snapshot().version, Z80_SNAPSHOT_VERSION);
+}
+
+#[test]
+fn reset_requires_a_strictly_newer_generation_without_mutation() {
+    let mut cpu = Z80::new_with_identity(Z80Registers::default(), 7, 4);
+    let before = cpu.snapshot();
+
+    assert_eq!(
+        cpu.begin_reset(4, Z80ResetPolicy::unknown_extension_state()),
+        Err(Z80Error::InvalidResetGeneration)
+    );
+    assert_eq!(cpu.snapshot(), before);
 }

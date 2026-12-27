@@ -1,10 +1,10 @@
-> **Checkpoint Z80 — 26/12/2026:** PR #2138 foi MERGED por squash em `99c3c852d6a0a90efd4504c0986c24ca64edd717`; HEAD validado `8254e254f46431cc236ddbafd946dc28b1bbf312`. SUN V2 CI `52009174481` e R4 `52009174482` SUCCESS. 07B, 07C, 07D IM1/IM2 genérico integrados; subconjunto testado de 07E integrado, mas fechamento IM0 permanece PENDING. Snapshot bridge-owned (parte de 08A) e invariância de partição NOP (parte de 08B) integrados; snapshot completo da máquina SMS e replay geral continuam PENDING. SMS1 permanece IM1-only. E7 OPEN; RESET V2, modularização, E8/ZEXDOC/ZEXALL e BUSREQ/BUSACK PENDING. Release build, fmt e Clippy SKIPPED no CI seletivo não são PASS. Sem ROM/BIOS; CHRONOS permanece autoridade temporal única.
-
-> **Checkpoint operacional — 26/12/2026:** baseline auditada de `main` = `3baf43ebe5bf9865f35c7b49e53f61f5f7a6eba4`; PR #2133 F-028 integrada. CI pós-merge #16925 / run `51958990568` SUCCESS.
-> **Z80 DD/FD em main:** 252 implementados por espaço, 3 prefixos parciais e 1 estado classificado como ausente por espaço; DDCB/FDCB completos (256 por espaço). Snapshot CPU-local schema v41.
-> **Família IXH/IXL/IYH/IYL:** E4D (48), E4E (32) e F-028 (12) integrados — 92 encodings.
-> **Auditoria integral Z80:** [PR #2135](https://github.com/leonardo201800478/SUN/pull/2135), branch `audit/z80-full-20261226`. Defeito P0 confirmado em saída de HALT por INT/NMI; INT acceptance, INTACK, IM1 e IM2 genérico validados na PR #2138; IM0 pendente; E7 aberto. A auditoria registra correções e construções necessárias antes de declarar o processador concluído.
-
+> **Checkpoint operacional — 26/12/2026:** `main` = `a25ac9e99ba2dbd016648072c7f5c75dac4b4921`. PR #2145/E7.6 integrada; CI pré-merge `52026064836`, R4 `52026064826` e CI pós-merge `52026439316` SUCCESS.
+> **E7:** CLOSED para o perfil de software `SMS1_NTSC_JAPAN`. WZ/MEMPTR e Q/flags estão integrados por famílias; F-023/V1 permanece OBSERVATION, e UNKNOWNs físicos não foram promovidos.
+> **Próxima produção:** PR #2146 RESET V2 em `feat/z80-reset-v2-sms1-ntsc-20261226`; implementação candidata inclui reset de três T-states, fencing CPU/adapter/CHRONOS, preservação de dispositivos e snapshots Z80 v48/bridge v2. CI/merge pendentes.
+> **Sequência:** concluir RESET V2, modularização/integração restante e então E8/ZEXDOC/ZEXALL; reconciliação dos sete espaços e BUSREQ/BUSACK continuam pendentes.
+> **Restrições:** PR #2050 HOLD; #2134 YM2413 fora do caminho crítico; sem ROM/BIOS ou teste manual.
+> Estado detalhado: [OPERATIONAL_STATE_20261226.md](OPERATIONAL_STATE_20261226.md).
+>
 > ---
 >
 > **PR #2051:** teste sintético de integração `SmsRuntime → CHRONOS → VDP raster dispatch → RGB8 → frame assembler`, cobrindo as 192 linhas ativas. Não altera código de produção, não define duração física de scanline, não cobre VBlank autônomo e não demonstra boot ou gameplay.
