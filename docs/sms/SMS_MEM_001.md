@@ -99,3 +99,16 @@ This addendum records a narrow extension for the explicitly selected `SMS1_NTSC_
 - **UNKNOWN:** physical decode, electrical bus behavior and port-cycle timing remain unresolved. The software profile does not establish console silicon identity.
 
 The exact authorization record and evidence digest are maintained in [the SMS1 software-compatibility contract](../compatibility/SMS1_NTSC_JAPAN_MAPPER_VDP_IO_ADMISSION_20261224.md).
+
+
+## Addendum — bounded Standard mapper bit-7 compatibility extension (2026-12-27)
+
+The integrated `SMS1_NTSC_JAPAN` software model now admits the documented `$FFFC` bit-7 ROM-write-enable latch for the explicitly selected `SegaMapperRevision::Standard` mapper:
+
+- `$FFFC` values `0x00` and `0x80` are admitted; bits 6–0 remain `BlockUnresolved`.
+- `$FFFD–FFFF` bank-latch writes are admitted while the active control is `0x00` or `0x80`.
+- The cartridge ROM image remains immutable. Bit 7 is retained in the mapper state but does not authorize writes to ROM storage; writes into the cartridge ROM address window remain blocked.
+- The bit-7 latch and pending-write reauthorization are preserved by the existing in-memory `SmsMemorySnapshot` path. This does not establish persistent save-state, rewind, global CHRONOS replay or physical reversibility.
+- SRAM, external RAM, bank shift, other mapper revisions and physical mapper identity remain outside the admitted slice.
+
+**Evidence classification:** SMS Power's `$FFFC` bit description is `OBSERVATION` of the published mapper model; Kenseiden's `$FFFC <- $80` is `OBSERVATION` of one local execution. The accepted implementation is a software-compatibility contract, not proof of physical silicon behavior. See `docs/compatibility/SMS1_NTSC_JAPAN_MAPPER_VDP_IO_ADMISSION_20261224.md` and `docs/sms/SMS_MEM_002_ADMISSION_MATRIX_20261222.md`.

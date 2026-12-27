@@ -365,8 +365,8 @@ impl SmsControllerInput {
 /// or PSG divider phase. The stepping API permits M1/memory reads and decoded
 /// enabled system-RAM writes at the existing transaction-completion boundary.
 /// Under the explicit `sms1-ntsc-japan` software-compatibility profile, Standard
-/// Sega mapper writes (`FFFD–FFFF` under slot preconditions and `FFFC` only with
-/// value `0`), PSG writes on low-byte `$40-$7F` (A7:A6 = 01), canonical VDP
+/// Sega mapper writes (`FFFD–FFFF` under slot preconditions and `FFFC` values
+/// `0x00`/`0x80` only), PSG writes on low-byte `$40-$7F` (A7:A6 = 01), canonical VDP
 /// `$BE` R/W, and `$BF` W are admitted; `$BF` read and all other device I/O
 /// remain fail-closed/blocked. Physical identity remains `UNKNOWN`.
 #[derive(Debug)]
@@ -469,7 +469,7 @@ impl SmsMachine {
     ///
     /// Physical SMS1 `/WAIT` timing remains `UNKNOWN`. This policy never runs for
     /// unadmitted I/O (VDP status read `$BF`, counter reads `$7E/$7F`, controller
-    /// reads `$DC/$DD`, port `$3F` writes), `FFFC != 0`, unmapped memory,
+    /// reads `$DC/$DD`, port `$3F` writes), unsupported `FFFC` control bits, unmapped memory,
     /// unsupported VDP register writes, or non-compatibility contexts; those
     /// remain fail-closed (`None`).
     pub fn software_modeled_wait_sample(&self, action: Z80Action) -> Option<WaitSampleInput> {
@@ -7951,11 +7951,11 @@ mod tests {
     }
 
     #[test]
-    fn nonzero_fffc_control_write_blocks_before_chronos_advances() {
+    fn unsupported_fffc_control_bits_block_before_chronos_advances() {
         let mut machine = software_mapper_machine(
             &[0x32, 0xFC, 0xFF], // LD ($FFFC),A
             Z80Registers {
-                a: 1,
+                a: 0x01,
                 ..Z80Registers::default()
             },
             0xA9,
@@ -7977,6 +7977,47 @@ mod tests {
         assert_eq!(machine.current_time(), before);
         assert_eq!(machine.last_mapper_write_receipt(), None);
         assert_eq!(machine.memory().cartridge().sega_control(), Some(0));
+    }
+
+    #[test]
+    fn rom_write_enable_bit_allows_kenseiden_mapper_initialization_sequence() {
+        let mut rom = vec![0; 8 * 0x4000];
+        rom[..8].copy_from_slice(&[
+            0x32, 0xFC, 0xFF, // LD ($FFFC),A — enable ROM writes (bit 7)
+            0x3E, 0x03, // LD A,$03
+            0x32, 0xFD, 0xFF, // LD ($FFFD),A — select slot 0 bank 3
+        ]);
+        rom[3 * 0x4000..4 * 0x4000].fill(0xA3);
+        let cartridge = Cartridge::new_sega(rom, [0, 1, 2], 0).unwrap();
+        let memory = SmsMemory::new(
+            cartridge,
+            MemoryControl::from_port_value(0xA9),
+            [0; SYSTEM_RAM_BYTES],
+        );
+        let mut machine = synthetic_machine_with_memory_and_context_and_architectural_state(
+            memory,
+            Z80Registers {
+                a: 0x80,
+                ..Z80Registers::default()
+            },
+            software_compatibility_context(),
+            Z80ArchitecturalState::synthetic_zeroed(),
+        );
+
+        assert_eq!(run_fixture_instruction(&mut machine), 0x32);
+        assert_eq!(machine.memory().cartridge().sega_control(), Some(0x80));
+        assert_eq!(machine.memory().read(0xFFFC), BusRead::Driven(0x80));
+
+        assert_eq!(run_fixture_instruction(&mut machine), 0x3E);
+        assert_eq!(run_fixture_instruction(&mut machine), 0x32);
+        assert_eq!(machine.memory().cartridge().sega_control(), Some(0x80));
+        assert_eq!(machine.memory().cartridge().sega_bank(0), Some(3));
+        assert_eq!(machine.memory().read(0x0400), BusRead::Driven(0xA3));
+        assert_eq!(machine.memory().read(0xFFFD), BusRead::Driven(3));
+        assert_eq!(
+            machine.last_mapper_write_receipt().unwrap().next_banks(),
+            [3, 1, 2]
+        );
     }
 
     #[test]
@@ -8580,7 +8621,7 @@ mod tests {
         assert_eq!(machine.memory().read(0xC000), BusRead::Driven(0x5A));
     }
     #[test]
-    fn software_modeled_wait_keeps_bf_status_read_and_nonzero_fffc_blocked() {
+    fn software_modeled_wait_keeps_bf_status_read_and_unsupported_fffc_bits_blocked() {
         // IN A, ($BF) fails closed without mutating CPU, VDP, or CHRONOS.
         let mut bf_machine = synthetic_machine_with_context(
             vec![0xDB, 0xBF],
@@ -8606,7 +8647,7 @@ mod tests {
             }
         ));
 
-        // LD A, 8; LD ($FFFC), A fails closed on non-zero control write.
+        // LD A, 8; LD ($FFFC), A fails closed because bit 3 selects unsupported SRAM.
         let mut fffc_machine = synthetic_machine_with_context(
             vec![0x3E, 0x08, 0x32, 0xFC, 0xFF],
             0,

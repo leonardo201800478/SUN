@@ -798,10 +798,17 @@ impl SmsMemory {
         if cartridge.sega_revision() != Some(SegaMapperRevision::Standard) {
             return Err(SegaMapperWriteError::UnsupportedRevision);
         }
-        if cartridge.sega_control() != Some(0) {
+        let current_control = cartridge
+            .sega_control()
+            .ok_or(SegaMapperWriteError::UnsupportedMapper)?;
+        // Bit 7 is the documented ROM-write-enable control. The admitted SMS1
+        // software model keeps the cartridge image immutable, so this bit is
+        // retained in mapper state but does not enable writes to ROM storage.
+        // All RAM mapping, bank-shift and other control bits remain unresolved.
+        if current_control & !0x80 != 0 {
             return Err(SegaMapperWriteError::UnsupportedControlState);
         }
-        if address == 0xFFFC && value != 0 {
+        if address == 0xFFFC && value & !0x80 != 0 {
             return Err(SegaMapperWriteError::UnsupportedControlValue);
         }
         if self.mapper_write_generation == u64::MAX {
@@ -824,7 +831,7 @@ impl SmsMemory {
             rom_sha256: *cartridge.rom_sha256(),
             memory_control: self.memory_control.port_value(),
             expected_banks,
-            expected_control: 0,
+            expected_control: current_control,
             generation: self.mapper_write_generation,
         })
     }
@@ -860,7 +867,10 @@ impl SmsMemory {
         {
             return Err(SegaMapperWriteError::StaleAuthorization);
         }
-        if authorization.address == 0xFFFC && authorization.value != 0 {
+        if authorization.expected_control & !0x80 != 0 {
+            return Err(SegaMapperWriteError::UnsupportedControlState);
+        }
+        if authorization.address == 0xFFFC && authorization.value & !0x80 != 0 {
             return Err(SegaMapperWriteError::UnsupportedControlValue);
         }
         let previous_banks = authorization.expected_banks;
@@ -1466,7 +1476,7 @@ mod tests {
     }
 
     #[test]
-    fn software_compatibility_mapper_admits_only_zero_fffc_control_value() {
+    fn software_compatibility_mapper_admits_only_rom_write_enable_control_bit() {
         let cartridge = Cartridge::new_sega(vec![0; 8 * ROM_BANK_BYTES], [0, 1, 2], 0).unwrap();
         let mut memory = SmsMemory::with_bios_and_cartridge(
             None,
@@ -1474,19 +1484,56 @@ mod tests {
             MemoryControl::from_port_value(0xBB),
             [0; SYSTEM_RAM_BYTES],
         );
-        assert_eq!(
-            memory.authorize_software_compatibility_mapper_write(0xFFFC, 1),
-            Err(SegaMapperWriteError::UnsupportedControlValue)
-        );
+        for unsupported in [0x01, 0x08, 0x10, 0x84, 0x88] {
+            assert_eq!(
+                memory.authorize_software_compatibility_mapper_write(0xFFFC, unsupported),
+                Err(SegaMapperWriteError::UnsupportedControlValue),
+                "control value {unsupported:#04x}"
+            );
+        }
+
         let authorization = memory
-            .authorize_software_compatibility_mapper_write(0xFFFC, 0)
+            .authorize_software_compatibility_mapper_write(0xFFFC, 0x80)
             .unwrap();
         let receipt = memory
             .commit_software_compatibility_mapper_write(authorization)
             .unwrap();
         assert_eq!(receipt.previous_control(), 0);
-        assert_eq!(receipt.next_control(), 0);
+        assert_eq!(receipt.next_control(), 0x80);
         assert!(!receipt.system_ram_mirror_written());
+
+        let bank_write = memory
+            .authorize_software_compatibility_mapper_write(0xFFFD, 3)
+            .unwrap();
+        let bank_receipt = memory
+            .commit_software_compatibility_mapper_write(bank_write)
+            .unwrap();
+        assert_eq!(bank_receipt.previous_control(), 0x80);
+        assert_eq!(bank_receipt.next_control(), 0x80);
+        assert_eq!(bank_receipt.next_banks(), [3, 1, 2]);
+
+        let reset_control = memory
+            .authorize_software_compatibility_mapper_write(0xFFFC, 0)
+            .unwrap();
+        memory
+            .commit_software_compatibility_mapper_write(reset_control)
+            .unwrap();
+        assert_eq!(memory.cartridge().sega_control(), Some(0));
+    }
+
+    #[test]
+    fn software_compatibility_mapper_rejects_unsupported_preexisting_control_bits() {
+        let cartridge = Cartridge::new_sega(vec![0; 8 * ROM_BANK_BYTES], [0, 1, 2], 0x08).unwrap();
+        let memory = SmsMemory::with_bios_and_cartridge(
+            None,
+            Some(cartridge),
+            MemoryControl::from_port_value(0xBB),
+            [0; SYSTEM_RAM_BYTES],
+        );
+        assert_eq!(
+            memory.authorize_software_compatibility_mapper_write(0xFFFD, 3),
+            Err(SegaMapperWriteError::UnsupportedControlState)
+        );
     }
 
     #[test]
