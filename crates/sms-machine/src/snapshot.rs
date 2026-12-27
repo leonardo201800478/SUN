@@ -566,7 +566,12 @@ mod tests {
         machine.begin_instruction().unwrap();
         let mut prefix_cut_reached = false;
         for _ in 0..32 {
-            machine.step_tstate(constraints, None).unwrap();
+            if let MachineStepOutcome::InstructionBoundary { opcode } =
+                snapshot_fixture_step(&mut machine)
+            {
+                assert_eq!(machine.acknowledge_instruction_boundary(), Ok(opcode));
+                machine.begin_instruction().unwrap();
+            }
             if matches!(
                 machine.bridge.snapshot().cpu().execution,
                 Z80ExecutionSnapshot::M1(m1) if m1.prefix == M1Prefix::IndexIx
@@ -584,13 +589,13 @@ mod tests {
         ));
 
         for _ in 0..32 {
-            machine.step_tstate(constraints, None).unwrap();
+            snapshot_fixture_step(&mut machine);
         }
         let uninterrupted = machine.bridge.snapshot();
 
         machine.restore_snapshot(&snapshot).unwrap();
         for _ in 0..32 {
-            machine.step_tstate(constraints, None).unwrap();
+            snapshot_fixture_step(&mut machine);
         }
         assert_eq!(machine.bridge.snapshot(), uninterrupted);
     }
@@ -609,8 +614,32 @@ mod tests {
         let constraints = AdvanceConstraints::new(MachineTime::from_ticks(u128::MAX));
         machine.begin_instruction().unwrap();
         for _ in 0..64 {
+            let action = machine.bridge.cpu().next_action().unwrap();
+            let wait_input = match action {
+                Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
+                    source: WaitSource::Fixture,
+                    asserted: false,
+                }),
+                Z80Action::MemoryRead(pins) if pins.wait_sample => Some(WaitSampleInput {
+                    source: WaitSource::Fixture,
+                    asserted: false,
+                }),
+                Z80Action::MemoryWrite(pins) if pins.wait_sample => Some(WaitSampleInput {
+                    source: WaitSource::Fixture,
+                    asserted: true,
+                }),
+                Z80Action::IoRead(pins) if pins.wait_sample => Some(WaitSampleInput {
+                    source: WaitSource::Fixture,
+                    asserted: false,
+                }),
+                Z80Action::IoWrite(pins) if pins.wait_sample => Some(WaitSampleInput {
+                    source: WaitSource::Fixture,
+                    asserted: false,
+                }),
+                _ => None,
+            };
             if let MachineStepOutcome::InstructionBoundary { opcode } =
-                machine.step_tstate(constraints, None).unwrap()
+                machine.step_tstate(constraints, wait_input).unwrap()
             {
                 assert_eq!(machine.acknowledge_instruction_boundary(), Ok(opcode));
                 machine.begin_instruction().unwrap();
@@ -629,7 +658,7 @@ mod tests {
         assert!(pending_after.authorization.generation() > pending_before.authorization.generation());
 
         for _ in 0..8 {
-            machine.step_tstate(constraints, None).unwrap();
+            snapshot_fixture_step(&mut machine);
             if machine.pending_mapper_write_authorization.is_none() {
                 break;
             }
