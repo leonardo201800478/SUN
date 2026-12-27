@@ -4219,7 +4219,6 @@ name = "sun-sms-runtime"
 version = "0.1.0"
 dependencies = [
  "sun-bus-core",
- "sun-z80-chronos-bridge",
  "sun-chronos-coordinator",
  "sun-chronos-time",
  "sun-device-contracts",
@@ -4228,6 +4227,7 @@ dependencies = [
  "sun-sms-memory",
  "sun-sms-psg",
  "sun-sms-vdp",
+ "sun-z80-chronos-bridge",
  "sun-z80-core",
 ]
 
