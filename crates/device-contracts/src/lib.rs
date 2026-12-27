@@ -2401,6 +2401,13 @@ mod tests {
             resolve_software_compatibility_io_commit_authorization(selector, runtime).unwrap();
 
         assert_eq!(authorization.basis(), IoAuthorizationBasis::SoftwareCompatibility);
+        assert_eq!(
+            authorization.evidence_digest(),
+            [
+                242, 239, 167, 65, 166, 57, 255, 45, 195, 7, 214, 8, 125, 196, 62, 179,
+                114, 100, 140, 93, 202, 243, 41, 141, 207, 146, 201, 40, 71, 37, 214, 125,
+            ]
+        );
         assert_eq!(authorization.sms_hardware_profile(), None);
         assert_eq!(authorization.hardware_requirements(), None);
         assert_eq!(authorization.device().revision(), DeviceRevision::Unknown);
