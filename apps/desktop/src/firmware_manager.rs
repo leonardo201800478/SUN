@@ -211,7 +211,7 @@ mod tests {
     #[test]
     fn selected_firmware_requires_a_current_identified_scan_entry() {
         use super::resolve_selected_firmware_boot_mode;
-        use sun_sms_firmware::{SmsFirmwareId, SmsFirmwareScanEntry, SmsFirmwareScanStatus};
+        use sun_sms_firmware::{SmsFirmwareCatalog, SmsFirmwareId, SmsFirmwareScanEntry, SmsFirmwareScanStatus};
         use std::path::PathBuf;
 
         let path = PathBuf::from("C:/BIOS/japan.sms");
