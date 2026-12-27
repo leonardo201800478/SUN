@@ -735,7 +735,8 @@ impl SmsMachine {
     /// unsupported mapper and port `$3E` effects remain fail-closed. The profile does not infer
     /// physical identity or timing. Autonomous raster dispatch and frame/PCM output remain
     /// outside this CPU/PSG stepping method. Raster events and VDP-to-Z80 INT publication use the
-    /// separate CHRONOS line-boundary path.
+    /// separate CHRONOS line-boundary path. The SMS1 software profile admits the documented
+    /// PSG write window plus the selected VDP/RAM-control operations; other I/O remains fail-closed.
     pub fn run_sms_until<F>(
         &mut self,
         constraints: AdvanceConstraints,
@@ -1808,9 +1809,9 @@ impl SmsMachine {
             input.io_sample = Some(sample);
         }
 
-        // The software-visible N02 completion order is explicit: first publish
+        // The software-visible SMS1 completion order is explicit: first publish
         // the PSG input clock for this CHRONOS-confirmed T-state, then apply the
-        // authorized write at CompletedIoWriteOperation. This orders SUN's
+        // authorized PSG write at CompletedIoWriteOperation. This orders SUN's
         // deterministic model only; it does not infer a physical edge or setup time.
         if let Some((target, data, effect_id)) = io_write
             && matches!(action, Z80Action::IoWrite(pins) if pins.device_commit_pending)
