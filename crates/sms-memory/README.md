@@ -20,11 +20,11 @@ This crate provides the first SMS1 memory/cartridge implementation slice.
 
 ## Mapper write admission boundary
 
-The `SmsMemory` component has a unit-level Sega mapper model for writes to `FFFC–FFFF` and the corresponding internal-RAM mirror. The integrated `SmsMachine` admits only the owner-approved `SMS1_NTSC_JAPAN` software-model slice: explicit `Standard` mapper, selected cartridge slot, `FFFC=0`, and `FFFD–FFFF` bank-latch writes. These effects use the authorized memory-write receipt path; other mapper controls/revisions and SRAM/external-RAM behaviors remain blocked.
+The `SmsMemory` component has a unit-level Sega mapper model for writes to `FFFC–FFFF` and the corresponding internal-RAM mirror. The integrated `SmsMachine` admits only the owner-approved `SMS1_NTSC_JAPAN` software-model slice: explicit `Standard` mapper, selected cartridge slot, mapper control `0x00` or `0x80`, `FFFC` values `0x00`/`0x80` only, and `FFFD–FFFF` bank-latch writes. Bit 7 is retained as the documented ROM-write-enable latch, but the cartridge image remains immutable and writes to ROM storage are not admitted. Bits 6–0, SRAM/external-RAM behavior, and other mapper revisions remain blocked. These effects use the authorized memory-write receipt path.
 
 The bridge integration test `z80_commits_mapper_register_write_at_wr_deassertion` is a component fixture using the bridge/adapter and `SmsMemory` APIs. It is distinct from the integrated `SmsMachine` mapper authorization tests. The port 3E I/O path is also software-profile-only and admits changes to bit 4 only, committed once at the completed I/O-write boundary; high-byte ignore is a compatibility choice, not a physical decode claim.
 
-`SegaMapperRevision::{Standard, BankShift512K}` is an explicit software-model selection, not physical cartridge-chip provenance. ROM size, ROM hash, header or game title do not prove the installed mapper revision. SRAM, FFFC external-RAM mapping bits, ROM write-protect, and mapper snapshot/replay remain outside the admitted machine slice.
+`SegaMapperRevision::{Standard, BankShift512K}` is an explicit software-model selection, not physical cartridge-chip provenance. ROM size, ROM hash, header or game title do not prove the installed mapper revision. SRAM, FFFC external-RAM mapping bits, ROM-write effects, and global mapper replay remain outside the admitted machine slice. The admitted bit-7 latch is preserved across the bounded in-memory mapper snapshot/restore path; this does not establish persistent save-state or global replay support.
 
 See [SMS-MEM-002 admission matrix](../../docs/sms/SMS_MEM_002_ADMISSION_MATRIX_20261222.md).
 
