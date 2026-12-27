@@ -704,7 +704,11 @@ mod tests {
         assert!(!capabilities.frame_output);
         assert!(!capabilities.audio_output);
         assert!(!capabilities.controller_input);
-        assert!(capabilities.status().contains("aguardando seleção de mídia"));
+        assert!(
+            capabilities
+                .status()
+                .contains("aguardando seleção de mídia")
+        );
     }
 
     #[test]
