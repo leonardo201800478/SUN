@@ -258,7 +258,7 @@ impl SmsMachine {
                 &bridge_state.adapter(),
                 pending.transaction_id,
                 BusOperation::IoWrite,
-                u16::from(pending.port_address),
+                pending.port_address,
                 Some(pending.data),
             )
         {
@@ -561,7 +561,6 @@ mod tests {
             software_context(7, 3),
             linear_memory(&[0xDD, 0x21, 0x34, 0x12, 0x00]),
         );
-        let constraints = AdvanceConstraints::new(MachineTime::from_ticks(u128::MAX));
         machine.begin_instruction().unwrap();
         let mut prefix_cut_reached = false;
         for _ in 0..32 {
