@@ -12,7 +12,7 @@ A fonte tabular é [`Z80_OPCODE_MATRIX_20261225.tsv`](Z80_OPCODE_MATRIX_20261225
 |---|---:|---:|---:|
 | BASE | 252 | 2 partial-prefix + 2 missing-prefix | — |
 | CB | 256 | 0 | 0 |
-| ED | 78 | 0 | 178 undefined/reserved |
+| ED | 78 | 0 | 178 undefined/reserved — EXPECTED_UNSUPPORTED |
 | DD | 252 | 3 partial-prefix + 1 missing | — |
 | FD | 252 | 3 partial-prefix + 1 missing | — |
 | DDCB | 256 | 0 | 0 |
@@ -23,8 +23,8 @@ A fonte tabular é [`Z80_OPCODE_MATRIX_20261225.tsv`](Z80_OPCODE_MATRIX_20261225
 ## ED — interpretação correta
 
 - **78 implementados:** todos os encodings listados no TSV foram observados como concluídos pelo probe e possuem referências de teste associadas.
-- **178 undefined/reserved:** o probe atual retorna `UnsupportedOpcode`; a matriz usa `FAIL` na coluna `workload_probe_status` para registrar que o byte não foi executado como instrução suportada. Isso não é falha de CI nem autorização para implementar semântica não documentada.
-- O teste de workload ainda precisa afirmar explicitamente o complemento de 178 bytes e que nenhum deles termina em `OtherError`. Essa é a próxima regressão ED, não a implementação dos encodings reservados.
+- **178 undefined/reserved:** a matriz agora usa `EXPECTED_UNSUPPORTED`; o teste `ed_reserved_opcodes_fail_closed_without_device_side_effects` percorre o complemento exato e exige `UnsupportedOpcode`, sem efeitos de memória/I/O, sem fronteira de instrução e com a falha latched.
+- O probe de 256 bytes exige o conjunto positivo exato de 78, o complemento de 178 e `ed_other` vazio. Isso fecha a classificação ED; não implementa semântica não documentada.
 - ED70/ED71, aliases NEG/RETN/RETI/IM, e flags/WZ/Q derivados da V1 são OBSERVATION de compatibilidade, não FACT de silício.
 
 ## Cadeias de prefixo
