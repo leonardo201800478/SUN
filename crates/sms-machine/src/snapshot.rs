@@ -11,7 +11,7 @@ use sun_sms_psg::SmsPsgSnapshotV1;
 use sun_sms_vdp::SmsVdpSnapshotV2;
 use sun_z80_chronos_bridge::Z80ChronosBridgeSnapshot;
 
-pub const SMS_MACHINE_SNAPSHOT_VERSION: u16 = 1;
+pub const SMS_MACHINE_SNAPSHOT_VERSION: u16 = 2;
 pub const SMS_MACHINE_CONTEXT_AUTHORITY_SNAPSHOT_VERSION: u16 = 1;
 
 /// Snapshot of the reset-generation allocator owned by the runtime.
@@ -83,7 +83,7 @@ struct PendingMapperWriteSnapshot {
 /// Complete mutable state owned by one SMS machine, composed from the local
 /// CPU/bridge, memory, VDP and PSG snapshot contracts.
 #[derive(Debug, Clone)]
-pub struct SmsMachineSnapshotV1 {
+pub struct SmsMachineSnapshotV2 {
     version: u16,
     context: SmsMachineContextSnapshot,
     bridge: Z80ChronosBridgeSnapshot,
@@ -91,6 +91,7 @@ pub struct SmsMachineSnapshotV1 {
     vdp: SmsVdpSnapshotV2,
     psg: SmsPsgSnapshotV1,
     controller_port_3f: u8,
+    controller_input: SmsControllerInput,
     active_instruction_id: Option<u64>,
     pending_wait_sample: Option<WaitSampleInput>,
     wait_sample_cursor: Option<WaitSampleCursor>,
@@ -105,7 +106,7 @@ pub struct SmsMachineSnapshotV1 {
     io_commit_authorization: Option<IoCommitAuthorization>,
 }
 
-impl SmsMachineSnapshotV1 {
+impl SmsMachineSnapshotV2 {
     pub const fn version(&self) -> u16 {
         self.version
     }
@@ -172,7 +173,7 @@ impl From<SmsMemorySnapshotError> for SmsMachineSnapshotError {
 impl SmsMachine {
     /// Capture all machine-owned state. The returned value is versioned and
     /// process-local; immutable ROM/BIOS images remain external and media-bound.
-    pub fn snapshot(&self) -> Result<SmsMachineSnapshotV1, SmsMachineSnapshotError> {
+    pub fn snapshot(&self) -> Result<SmsMachineSnapshotV2, SmsMachineSnapshotError> {
         let pending_mapper_write =
             self.pending_mapper_write_authorization
                 .map(|pending| PendingMapperWriteSnapshot {
@@ -182,7 +183,7 @@ impl SmsMachine {
                     effect_id: pending.effect_id,
                     authorization_generation: pending.authorization.generation(),
                 });
-        let snapshot = SmsMachineSnapshotV1 {
+        let snapshot = SmsMachineSnapshotV2 {
             version: SMS_MACHINE_SNAPSHOT_VERSION,
             context: SmsMachineContextSnapshot::from(&self.context),
             bridge: self.bridge.snapshot(),
@@ -190,6 +191,7 @@ impl SmsMachine {
             vdp: self.vdp.snapshot(),
             psg: self.psg.snapshot(),
             controller_port_3f: self.controller_port_3f,
+            controller_input: self.controller_input,
             active_instruction_id: self.active_instruction_id,
             pending_wait_sample: self.pending_wait_sample,
             wait_sample_cursor: self.wait_sample_cursor,
@@ -211,7 +213,7 @@ impl SmsMachine {
     /// Runtime restore calls this before validating its own frame assembler.
     pub fn validate_snapshot(
         &self,
-        snapshot: &SmsMachineSnapshotV1,
+        snapshot: &SmsMachineSnapshotV2,
     ) -> Result<(), SmsMachineSnapshotError> {
         if snapshot.version != SMS_MACHINE_SNAPSHOT_VERSION {
             return Err(SmsMachineSnapshotError::UnsupportedVersion {
@@ -307,7 +309,7 @@ impl SmsMachine {
     /// post-restore memory generation; old opaque credentials are never revived.
     pub fn restore_snapshot(
         &mut self,
-        snapshot: &SmsMachineSnapshotV1,
+        snapshot: &SmsMachineSnapshotV2,
     ) -> Result<(), SmsMachineSnapshotError> {
         self.validate_snapshot(snapshot)?;
 
@@ -342,6 +344,7 @@ impl SmsMachine {
         self.vdp = vdp;
         self.psg = psg;
         self.controller_port_3f = snapshot.controller_port_3f;
+        self.controller_input = snapshot.controller_input;
         self.active_instruction_id = snapshot.active_instruction_id;
         self.pending_wait_sample = snapshot.pending_wait_sample;
         self.wait_sample_cursor = snapshot.wait_sample_cursor;
@@ -466,7 +469,7 @@ mod tests {
         )
     }
 
-    fn assert_machine_matches_snapshot(machine: &SmsMachine, snapshot: &SmsMachineSnapshotV1) {
+    fn assert_machine_matches_snapshot(machine: &SmsMachine, snapshot: &SmsMachineSnapshotV2) {
         assert_eq!(
             SmsMachineContextSnapshot::from(&machine.context),
             snapshot.context
