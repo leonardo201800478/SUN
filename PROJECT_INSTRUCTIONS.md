@@ -1,10 +1,10 @@
-> **Checkpoint Z80 — 26/12/2026:** PR #2138 foi MERGED por squash em `99c3c852d6a0a90efd4504c0986c24ca64edd717`; HEAD validado `8254e254f46431cc236ddbafd946dc28b1bbf312`. SUN V2 CI `52009174481` e R4 `52009174482` SUCCESS. 07B, 07C, 07D IM1/IM2 genérico integrados; subconjunto testado de 07E integrado, mas fechamento IM0 permanece PENDING. Snapshot bridge-owned (parte de 08A) e invariância de partição NOP (parte de 08B) integrados; snapshot completo da máquina SMS e replay geral continuam PENDING. SMS1 permanece IM1-only. E7 OPEN; RESET V2, modularização, E8/ZEXDOC/ZEXALL e BUSREQ/BUSACK PENDING. Release build, fmt e Clippy SKIPPED no CI seletivo não são PASS. Sem ROM/BIOS; CHRONOS permanece autoridade temporal única.
-
-> **Checkpoint de produção — 26/12/2026:** baseline auditada de `main` = `3baf43ebe5bf9865f35c7b49e53f61f5f7a6eba4`; PR #2133 F-028 MERGED; CI pós-merge #16925 / run `51958990568` SUCCESS.
-> **Cobertura Z80 DD/FD em main:** 252 implementados + 3 prefixos parciais + 1 estado classificado como ausente por espaço; DDCB/FDCB = 256/256 por espaço. Snapshot CPU-local v41.
-> **IXH/IXL/IYH/IYL:** E4D (48), E4E (32) e F-028 (12) integrados.
-> **Auditoria integral Z80:** [PR #2135](https://github.com/leonardo201800478/SUN/pull/2135), branch `audit/z80-full-20261226`; HALT exit por INT/NMI é defeito P0 confirmado; INT acceptance, INTACK, IM1 e IM2 genérico estão validados na PR #2138; IM0 pendente; E7 aberto. E8/ZEXDOC/ZEXALL continuam BLOCKED até fechamento E7.
-
+> **Checkpoint de produção — 26/12/2026:** `main` = `a25ac9e99ba2dbd016648072c7f5c75dac4b4921`. PR #2145/E7.6 integrada; CI pré-merge `52026064836`, R4 `52026064826` e CI pós-merge `52026439316` SUCCESS.
+> **E7:** CLOSED para o perfil de software `SMS1_NTSC_JAPAN`; WZ/MEMPTR e Q/flags estão integrados. F-023/V1 permanece OBSERVATION, sem alegações universais de silício.
+> **Produção atual:** PR #2146 RESET V2 em implementação. O candidato integra CPU, adapter e CHRONOS, mantém três T-states de reset, preserva periféricos/tempo e versiona snapshots Z80 v48/bridge v2. CI/merge pendentes.
+> **Sequência:** RESET V2 → modularização/integração restante → E8/ZEXDOC/ZEXALL → reconciliação dos sete espaços e BUSREQ/BUSACK.
+> **Restrições:** #2050 HOLD; #2134 YM2413 fora do caminho crítico; ROM/BIOS não versionadas nem executadas antes da autorização manual.
+> **Estado operacional vigente:** [OPERATIONAL_STATE_20261226.md](OPERATIONAL_STATE_20261226.md).
+>
 > ---
 >
 > **PR #2051:** teste sintético de integração `SmsRuntime → CHRONOS → VDP raster dispatch → RGB8 → frame assembler`, cobrindo as 192 linhas ativas. Não altera código de produção, não define duração física de scanline, não cobre VBlank autônomo e não demonstra boot ou gameplay.
@@ -54,7 +54,7 @@
 >
 > **Próxima seleção Z80:** NOT SELECTED. SWL-10 fecha apenas a integração dos quatro caminhos absolutos existentes. A matriz não fornece demanda real de software; não selecionar outra família/instrução até existir workload permitido/trace aceito e contrato completo. Critérios na seção 6 de [SMS Z80 synthetic workload matrix](docs/z80/SMS_Z80_SYNTHETIC_WORKLOAD_MATRIX_20261219.md).
 >
-> Estado operacional detalhado: [SUN V2 — Operational State 2026-12-20](OPERATIONAL_STATE_20261220.md).
+> Estado operacional vigente: [OPERATIONAL_STATE_20261226.md](OPERATIONAL_STATE_20261226.md).
 
 > **REGISTRO HISTÓRICO — PRs #1894, #1895 e #1896 / estado SMS — 20/12/2026:** baseline confirmado em `main` no merge SHA `2c544e2eecf97970b307315bdfff850996fd568f`. PR #1894 (contrato temporal de primeira escrita VDP) foi integrada no merge SHA `f8f234825ee8413ce932ffcbd9a26feb90123ec2`; CI pós-merge run `50560305146` SUCCESS nesse SHA. PR #1895 (paridade dos drivers SWL-08) foi integrada no merge SHA `f4d76185c7ffd4dd5e5fdcb66ea9b98de0a11010`; CI pós-merge run `50571812999` SUCCESS nesse SHA. PR #1896 (continuação de WAIT em PUSH/POP, SWL-06) foi integrada no merge SHA `2c544e2eecf97970b307315bdfff850996fd568f`; CI da PR run `50580612435` SUCCESS no HEAD validado `d9bb4ad817566bac7e2d5029d5448fad72efc002`, e CI pós-merge run `50580958879` SUCCESS no merge SHA `2c544e2eecf97970b307315bdfff850996fd568f`. Checks aplicáveis PASS; jobs SKIPPED não foram contabilizados como PASS.
 >
