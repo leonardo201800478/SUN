@@ -1,8 +1,9 @@
 //! SMS firmware manager presentation helpers.
 //!
-//! This module adapts the V1 region/model selection policy to the V2 catalog.
-//! It only filters catalog identities already found by the host-side scanner;
-//! it does not load firmware into a machine or authorize a boot plan.
+//! This module adapts the region/model selection policy to the V2 catalog.
+//! It filters identities found by the host-side scanner and resolves the exact
+//! selected descriptor/path into a worker boot configuration. The backend
+//! independently re-reads and validates firmware bytes before machine creation.
 
 use crate::backend::SmsDesktopBootMode;
 use std::path::{Path, PathBuf};
