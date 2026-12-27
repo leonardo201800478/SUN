@@ -80,7 +80,7 @@ fn opcode_matrix_covers_all_seven_spaces_with_traceable_rows() {
         assert!(
             matches!(
                 columns[15],
-                "PASS" | "FAIL" | "PENDING" | "not-in-base-fixture"
+                "PASS" | "FAIL" | "EXPECTED_UNSUPPORTED" | "PENDING" | "not-in-base-fixture"
             ),
             "invalid workload status at row {}",
             line_number + 1
@@ -118,6 +118,25 @@ fn opcode_matrix_covers_all_seven_spaces_with_traceable_rows() {
 
     assert_eq!(implemented.get("CB"), Some(&256));
     assert_eq!(implemented.get("ED"), Some(&78));
+
+    let ed_undefined = OPCODE_MATRIX
+        .lines()
+        .skip(1)
+        .filter(|line| {
+            let columns: Vec<_> = line.split('\t').collect();
+            columns[0] == "ED" && columns[11] == "undefined"
+        })
+        .count();
+    let ed_expected_unsupported = OPCODE_MATRIX
+        .lines()
+        .skip(1)
+        .filter(|line| {
+            let columns: Vec<_> = line.split('\t').collect();
+            columns[0] == "ED" && columns[15] == "EXPECTED_UNSUPPORTED"
+        })
+        .count();
+    assert_eq!(ed_undefined, 178);
+    assert_eq!(ed_expected_unsupported, 178);
     assert_eq!(implemented.get("DD"), Some(&252));
     assert_eq!(implemented.get("FD"), Some(&252));
     assert_eq!(implemented.get("DDCB"), Some(&256));
@@ -180,6 +199,17 @@ fn opcode_matrix_records_documented_and_observed_edge_cases() {
     assert_eq!(set_hl[11], "implemented");
     assert_eq!(set_hl[6], "15");
     assert_eq!(set_hl[7], "4");
+
+    for opcode in ["0x00", "0x3F", "0x77", "0x7F", "0x80", "0xFF"] {
+        let row = matrix_row("ED", opcode);
+        assert_eq!(row[11], "undefined", "ED {opcode}");
+        assert_eq!(
+            row[14],
+            "ed_reserved_opcodes_fail_closed_without_device_side_effects",
+            "ED {opcode}"
+        );
+        assert_eq!(row[15], "EXPECTED_UNSUPPORTED", "ED {opcode}");
+    }
 
     let in_b_c = matrix_row("ED", "0x40");
     assert_eq!(in_b_c[2], "IN B,(C)");
