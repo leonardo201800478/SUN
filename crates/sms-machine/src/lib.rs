@@ -167,6 +167,7 @@ impl SmsMachineContext {
 /// A replacement context always receives a strictly newer generation; the
 /// allocator never wraps. The caller must allocate a distinct owner ID for a
 /// new lineage (including a fresh process lifetime if old tokens may survive).
+#[derive(Debug)]
 pub struct SmsMachineContextAuthority {
     z80_owner: u64,
     next_generation: Option<u64>,
