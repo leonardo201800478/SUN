@@ -1306,7 +1306,6 @@ fn ed_reserved_opcodes_fail_closed_without_device_side_effects() {
     }
 }
 
-
 #[test]
 fn repeated_index_prefix_operand_regressions_select_the_last_prefix_and_keep_all_tstates() {
     let cases = [
@@ -1339,7 +1338,11 @@ fn repeated_index_prefix_operand_regressions_select_the_last_prefix_and_keep_all
 
         assert_eq!(bus.tstates, 18, "dois prefixos DD/FD devem custar 18T");
         assert_eq!(cpu.registers().pc, 0x8005);
-        assert_eq!(cpu.registers().r, 3, "cada um dos três M1 deve incrementar R");
+        assert_eq!(
+            cpu.registers().r,
+            3,
+            "cada um dos três M1 deve incrementar R"
+        );
         assert_eq!(cpu.architectural_state().ix, expected_ix);
         assert_eq!(cpu.architectural_state().iy, expected_iy);
         assert_eq!(cpu.registers().hl, 0xCAFE);
