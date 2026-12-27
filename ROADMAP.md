@@ -9,7 +9,7 @@ PR #2157 MERGED; CI pós-merge #52134070611 SUCCESS. A matriz de prefixos tem 92
 
 ## Prioridade de produção — primeira sessão SMS1 NTSC Japan com PSG
 
-Branch atual: `feat/sms1-psg-software-io-compat-20261227`. Unidade em andamento: autorizar e executar escritas PSG software-modeled em `$40-$7F`, com `$7E/$7F` incluídos, mantendo N02 físico separado e commit CHRONOS exactly-once. Validar CI e integrar antes de abrir outra PR.
+PR atual: #2159 OPEN (branch `feat/sms1-psg-software-io-compat-20261227`). Unidade em andamento: autorizar e executar escritas PSG software-modeled em `$40-$7F`, com `$7E/$7F` incluídos, mantendo N02 físico separado e commit CHRONOS exactly-once. Validar CI e integrar antes de abrir outra PR.
 
 Sequência posterior:
 1. Input real: enviar snapshot de teclado da GUI ao worker; integrar estado ativo-baixo e reads de controles $DC/$DD no backend, com snapshot/restore.
