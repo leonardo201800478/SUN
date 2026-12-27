@@ -2,7 +2,7 @@
 
 **Current main:** `afc763499af639ee0b6d4b0f4bf9fad7e996f6d3`
 **Current production branch:** `feat/sms-memory-snapshot-v1-20261227`
-**Current PR:** snapshot/restore versionado de `SmsMemory` — criação pendente após implementação e documentação.
+**Current PR:** #2152 — snapshot/restore versionado de `SmsMemory` (OPEN; validação CI pendente no HEAD atual).
 **Main workflow:** `52061086717` — SUCCESS no SHA `afc763499af639ee0b6d4b0f4bf9fad7e996f6d3`.
 
 ## Última integração Z80
@@ -17,7 +17,7 @@ PR #2151 foi squash-merged em `afc763499af639ee0b6d4b0f4bf9fad7e996f6d3`. O CI p
 - **IMPLEMENTED:** restore valida versão, presença/identidade das imagens e compatibilidade de mapeamento antes de mutar.
 - **IMPLEMENTED:** fencing monotônico: nova geração é `max(geração atual, geração salva) + 1`; overflow rejeita atomicamente e invalida autorizações pendentes.
 - **TESTS ADDED:** round-trip RAM/MemoryControl, Sega Standard, BankShift512K, BIOS/cartucho independentes, incompatibilidade de imagem/revisão, autorização stale, overflow e leituras antes/depois.
-- **VALIDATED:** PENDING — workflow da PR ainda não executado no HEAD final.
+- **VALIDATED:** PENDING — acompanhar o workflow `SUN V2 CI` no HEAD exato da PR #2152.
 - **MERGED:** NOT YET.
 
 Contrato detalhado: [SMS_MEMORY_SNAPSHOT_V1.md](docs/sms/SMS_MEMORY_SNAPSHOT_V1.md).
