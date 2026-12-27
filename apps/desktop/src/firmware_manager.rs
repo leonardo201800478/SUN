@@ -92,10 +92,10 @@ pub fn resolve_selected_firmware_boot_mode(
         .entries()
         .iter()
         .find(|entry| entry.descriptor.id() == descriptor_id)
-        .ok_or_else(|| format!("Identificador de firmware não existe no catálogo: {descriptor_id}"))?;
-    if !supports_region(entry.id, "japan")
-        || !supports_console(entry.console, "sms1")
-    {
+        .ok_or_else(|| {
+            format!("Identificador de firmware não existe no catálogo: {descriptor_id}")
+        })?;
+    if !supports_region(entry.id, "japan") || !supports_console(entry.console, "sms1") {
         return Err(format!(
             "Firmware {descriptor_id} não é compatível com o runtime ativo SMS1 NTSC Japão."
         ));
@@ -107,7 +107,10 @@ pub fn resolve_selected_firmware_boot_mode(
             && scan.path == path
     });
     if !scanned {
-        return Err("Firmware selecionado não corresponde mais ao scan atual; execute novo scan.".to_owned());
+        return Err(
+            "Firmware selecionado não corresponde mais ao scan atual; execute novo scan."
+                .to_owned(),
+        );
     }
     Ok(SmsDesktopBootMode::SelectedFirmware {
         id: entry.id,
@@ -212,11 +215,16 @@ mod tests {
     #[test]
     fn selected_firmware_requires_a_current_identified_scan_entry() {
         use super::resolve_selected_firmware_boot_mode;
-        use sun_sms_firmware::{SmsFirmwareCatalog, SmsFirmwareId, SmsFirmwareScanEntry, SmsFirmwareScanStatus};
+        use sun_sms_firmware::{
+            SmsFirmwareCatalog, SmsFirmwareId, SmsFirmwareScanEntry, SmsFirmwareScanStatus,
+        };
         use std::path::PathBuf;
 
         let path = PathBuf::from("C:/BIOS/japan.sms");
-        assert!(resolve_selected_firmware_boot_mode("sms-japan-v2.1", path.to_str().unwrap(), &[]).is_err());
+        assert!(
+            resolve_selected_firmware_boot_mode("sms-japan-v2.1", path.to_str().unwrap(), &[])
+                .is_err()
+        );
         let entries = [SmsFirmwareScanEntry {
             path: path.clone(),
             size_bytes: 8192,
@@ -224,12 +232,9 @@ mod tests {
             firmware_id: Some(SmsFirmwareId::JapanV21),
             status: SmsFirmwareScanStatus::Identified,
         }];
-        let selected = resolve_selected_firmware_boot_mode(
-            "sms-japan-v2.1",
-            path.to_str().unwrap(),
-            &entries,
-        )
-        .unwrap();
+        let selected =
+            resolve_selected_firmware_boot_mode("sms-japan-v2.1", path.to_str().unwrap(), &entries)
+                .unwrap();
         assert_eq!(
             selected,
             crate::backend::SmsDesktopBootMode::SelectedFirmware {
