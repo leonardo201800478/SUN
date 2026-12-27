@@ -395,9 +395,10 @@ impl SmsMachine {
     /// operation.
     ///
     /// Physical SMS1 `/WAIT` timing remains `UNKNOWN`. This policy never runs for
-    /// unadmitted I/O (`$BF` read, `$7E`/`$7F`, `$DC`/`$DD`, `$3E`/`$3F`),
-    /// `FFFC != 0`, unmapped memory, unsupported VDP register writes, or non-
-    /// compatibility machine contexts; those remain fail-closed (`None`).
+    /// unadmitted I/O (VDP status read `$BF`, counter reads `$7E/$7F`, controller
+    /// reads `$DC/$DD`, port `$3F` writes), `FFFC != 0`, unmapped memory,
+    /// unsupported VDP register writes, or non-compatibility contexts; those
+    /// remain fail-closed (`None`).
     pub fn software_modeled_wait_sample(&self, action: Z80Action) -> Option<WaitSampleInput> {
         if !self.is_sms1_software_compatibility_context() {
             return None;
@@ -7499,7 +7500,14 @@ mod tests {
             0xD3, 0x7F, // OUT ($7F),A
             0x00,
         ];
-        let make_machine = || software_mapper_machine(&program, Z80Registers::default(), 0xAB);
+        let make_machine = || {
+            synthetic_machine_with_context(
+                program.to_vec(),
+                0,
+                Z80Registers::default(),
+                software_compatibility_context(),
+            )
+        };
         let wait_provider = |action| match action {
             Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
                 source: WaitSource::SoftwareProfile,
@@ -7573,13 +7581,14 @@ mod tests {
     #[test]
     fn sms1_software_profile_keeps_non_psg_output_windows_fail_closed() {
         let program = [0xD3, 0x80];
-        let mut machine = software_mapper_machine(
-            &program,
+        let mut machine = synthetic_machine_with_context(
+            program.to_vec(),
+            0,
             Z80Registers {
                 a: 0x80,
                 ..Z80Registers::default()
             },
-            0xAB,
+            software_compatibility_context(),
         );
         let report = machine
             .run_sms_until(
@@ -8136,7 +8145,19 @@ mod tests {
             expected
         );
 
-        for blocked_port in [0x9F7E_u16, 0x9F7F, 0x00DC, 0x00DD, 0x003E, 0x003F] {
+        let psg_write = Z80Action::IoWrite(IoWritePins {
+            transaction_id: 9,
+            phase: IoCyclePhase::T1,
+            port_address: 0x9F7E,
+            data: 0x9F,
+            iorq_n: false,
+            wr_n: false,
+            wait_sample: true,
+            device_commit_pending: false,
+        });
+        assert_eq!(machine.software_modeled_wait_sample(psg_write), expected);
+
+        for blocked_port in [0x9F80_u16, 0x9F81, 0x00DC, 0x00DD, 0x003E, 0x003F] {
             let blocked = Z80Action::IoWrite(IoWritePins {
                 transaction_id: 9,
                 phase: IoCyclePhase::T1,
