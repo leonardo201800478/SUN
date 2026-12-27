@@ -218,8 +218,7 @@ fn opcode_matrix_records_documented_and_observed_edge_cases() {
         let row = matrix_row("ED", opcode);
         assert_eq!(row[11], "undefined", "ED {opcode}");
         assert_eq!(
-            row[14],
-            "ed_reserved_opcodes_fail_closed_without_device_side_effects",
+            row[14], "ed_reserved_opcodes_fail_closed_without_device_side_effects",
             "ED {opcode}"
         );
         assert_eq!(row[15], "EXPECTED_UNSUPPORTED", "ED {opcode}");
