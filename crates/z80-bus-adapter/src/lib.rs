@@ -1648,7 +1648,6 @@ mod tests {
     }
 }
 
-
 #[cfg(test)]
 mod reset_generation_tests {
     use super::{AdapterError, Z80BusAdapter};
@@ -1664,9 +1663,7 @@ mod reset_generation_tests {
 
         let mut adapter = Z80BusAdapter::new(7, 4);
         let key = adapter.admit_action(action).unwrap();
-        let cancelled = adapter
-            .reset_generation_for_owner(7, 4, 5)
-            .unwrap();
+        let cancelled = adapter.reset_generation_for_owner(7, 4, 5).unwrap();
 
         assert_eq!(cancelled, Some(key));
         let snapshot = adapter.snapshot();
