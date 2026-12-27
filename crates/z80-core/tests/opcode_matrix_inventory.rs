@@ -557,7 +557,7 @@ fn repeated_prefix_matrix_records_precedence_and_exceptions() {
         let columns: Vec<_> = line.split('\t').collect();
         assert_eq!(
             columns.len(),
-            11,
+            12,
             "prefix row {} has invalid column count",
             line_number + 1
         );
@@ -722,12 +722,50 @@ fn repeated_prefix_matrix_records_precedence_and_exceptions() {
             "prefix sequence {}",
             columns[0]
         );
+
+        let (expected_test, expected_validation) = match columns[0] {
+            "DD DD 21 nn nn" | "DD FD 21 nn nn" | "FD DD 21 nn nn" | "FD FD 21 nn nn" => (
+                "repeated_index_prefix_operand_regressions_select_the_last_prefix_and_keep_all_tstates",
+                "PENDING",
+            ),
+            "DD ED 44" | "FD ED 4D" => (
+                "dd_fd_ed_fallback_regressions_reach_the_ed_decoder",
+                "PENDING",
+            ),
+            "DD EB" | "FD EB" => (
+                "dd_fd_ignored_ex_de_hl_regressions_keep_base_semantics",
+                "PENDING",
+            ),
+            "DD 76" | "FD 76" => (
+                "dd_fd_prefixed_halt_regressions_enter_halt_after_the_prefix",
+                "PENDING",
+            ),
+            "DD DD 00" | "FD DD 00" => (
+                "repeated_index_prefix_nop_fallback_regressions_retain_prefix_overhead",
+                "PENDING",
+            ),
+            _ => ("", "VALIDATED"),
+        };
+        if !expected_test.is_empty() {
+            assert_eq!(columns[10], expected_test, "traceability for {}", columns[0]);
+        }
+        assert_eq!(
+            columns[11], expected_validation,
+            "validation state for {}",
+            columns[0]
+        );
         rows += 1;
     }
 
-    assert!(
-        rows >= 16,
-        "prefix matrix must include repeated-prefix and exception cases"
+    assert_eq!(rows, 92, "prefix matrix must retain all 92 classified sequences");
+    assert_eq!(
+        PREFIX_MATRIX
+            .lines()
+            .skip(1)
+            .filter(|line| line.split('\t').nth(11) == Some("PENDING"))
+            .count(),
+        12,
+        "only the 12 direct combined-prefix regressions may remain pending"
     );
     for required in [
         "DD FD 21 nn nn",
