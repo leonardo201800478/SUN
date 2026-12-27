@@ -2046,9 +2046,7 @@ impl SmsMachine {
         // The exact N02 physical fixture remains available to hardware-backed
         // contexts. The admitted software profile uses the broader documented
         // PSG write window, including bytes that overlap that fixture's values.
-        if self.is_sms1_software_compatibility_context()
-            && (port_address as u8) & 0xC0 == 0x40
-        {
+        if self.is_sms1_software_compatibility_context() && (port_address as u8) & 0xC0 == 0x40 {
             Some(SmsIoWriteTarget::PsgSoftwareCompatibility)
         } else {
             decode_sms_io_write(port_address, data)
@@ -7501,9 +7499,7 @@ mod tests {
             0xD3, 0x7F, // OUT ($7F),A
             0x00,
         ];
-        let make_machine = || {
-            software_mapper_machine(&program, Z80Registers::default(), 0xAB)
-        };
+        let make_machine = || software_mapper_machine(&program, Z80Registers::default(), 0xAB);
         let wait_provider = |action| match action {
             Z80Action::M1(pins) if pins.wait_sample => Some(WaitSampleInput {
                 source: WaitSource::SoftwareProfile,
@@ -7547,12 +7543,18 @@ mod tests {
             whole_report.tstates_completed
         );
         assert_eq!(whole.current_time(), chunked.current_time());
-        assert_eq!(whole.bridge().cpu().registers(), chunked.bridge().cpu().registers());
+        assert_eq!(
+            whole.bridge().cpu().registers(),
+            chunked.bridge().cpu().registers()
+        );
         assert_eq!(
             whole.bridge().cpu().architectural_state(),
             chunked.bridge().cpu().architectural_state()
         );
-        assert_eq!(whole.bridge().adapter().snapshot(), chunked.bridge().adapter().snapshot());
+        assert_eq!(
+            whole.bridge().adapter().snapshot(),
+            chunked.bridge().adapter().snapshot()
+        );
         assert_eq!(whole.psg().snapshot(), chunked.psg().snapshot());
         assert_eq!(whole.psg().snapshot().tone_periods[0], 0x10);
         assert_eq!(whole.psg().attenuation()[0], 0);
@@ -7562,7 +7564,10 @@ mod tests {
         );
         assert!(whole.pending_io_write_authorization.is_none());
         assert!(chunked.pending_io_write_authorization.is_none());
-        assert_eq!(whole.context().hardware().revision(), DeviceRevision::Unknown);
+        assert_eq!(
+            whole.context().hardware().revision(),
+            DeviceRevision::Unknown
+        );
     }
 
     #[test]
