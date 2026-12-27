@@ -196,7 +196,7 @@ mod tests {
                     "{opcode:02X}"
                 );
             }
-            let relative_opcode = 0x20 | ((condition as u8) << 3);
+            let relative_opcode = 0x20 + ((condition as u8) << 3);
             if condition < 4 {
                 assert_eq!(
                     relative_jump_condition(relative_opcode, flags),
