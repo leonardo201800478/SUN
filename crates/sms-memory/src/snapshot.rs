@@ -8,7 +8,7 @@ use sha2::{Digest, Sha256};
 
 use crate::{
     BiosMapper, CartridgeMapper, MemoryControl, SYSTEM_RAM_BYTES, SegaMapperRevision,
-    SlotArbitration, SmsMemory,
+    SegaMapperWriteAuthorization, SlotArbitration, SmsMemory,
 };
 
 pub const SMS_MEMORY_SNAPSHOT_VERSION: u16 = 1;
@@ -264,7 +264,7 @@ impl SmsMemory {
             CartridgeMappingIdentity::Sega {
                 revision: SegaMapperRevision::Standard,
             },
-            CartridgeMapperSnapshot::Sega { control: 0, banks },
+            CartridgeMapperSnapshot::Sega { control: 0, banks: _ },
         ) = (cartridge.mapping, cartridge.mapper)
         else {
             return Err(SmsMemorySnapshotError::PendingMapperWriteIncompatible);
@@ -272,7 +272,6 @@ impl SmsMemory {
         if address == 0xFFFC && value != 0 {
             return Err(SmsMemorySnapshotError::PendingMapperWriteIncompatible);
         }
-        let _ = banks;
         Ok(next_generation)
     }
 
