@@ -40,9 +40,15 @@ Restore repeats preflight, stages bridge/VDP/PSG, and asks memory to restore. A 
 - all local devices and controller-state round trip;
 - incompatible context/media rejection without mutation;
 - DD/IX prefix continuation across snapshot/restore and replay;
-- pending Standard mapper write reauthorization and completion after restore.
+- pending Standard mapper write reauthorization and completion after restore;
+- pending WAIT sample restoration and identical instruction continuation;
+- WAIT sample-cursor restoration while the bus transaction remains pending;
+- pending VDP I/O write authorization restoration and one completion;
+- pending VDP I/O read authorization restoration and one completion;
+- atomic rejection without mutation for a mismatched WAIT cursor;
+- atomic rejection without mutation for a mismatched pending I/O transaction.
 
-These are the tests present in the candidate module; CI has not yet validated this branch. In particular, the composed contract still needs explicit test evidence for pending WAIT sample/cursor restoration and pending I/O read/write authorization restoration. Do not mark those cases validated merely because their fields are captured and preflighted.
+The candidate module now contains 10 machine snapshot tests. CI has not yet validated this branch; test presence is not a PASS. Further prefix-family and transaction-type coverage remains part of the wider Z80/snapshot validation.
 
 ## Exactly-once boundary
 
