@@ -643,4 +643,5 @@ mod tests {
         assert_eq!(receipt.next_control(), 0x80);
         assert_eq!(receipt.next_banks(), [4, 1, 2]);
         assert_eq!(memory.cartridge().sega_control(), Some(0x80));
-    }}
+    }
+}
