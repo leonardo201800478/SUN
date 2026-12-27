@@ -15,15 +15,13 @@
 - **IMPLEMENTED:** machine context identity, controller port 3F, active instruction, WAIT sample/cursor, raster cursor/last boundary/software raster driver, pending I/O authorizations, pending mapper-write intent and receipt.
 - **IMPLEMENTED:** runtime context-authority state, sprite-limit mode, partial frame assembler and pending completed frame.
 - **IMPLEMENTED:** mapper-write reauthorization through the memory generation fence; the old opaque mapper credential is not restored.
-- **TESTS PRESENT:** 4 machine snapshot tests and 5 runtime snapshot tests in the candidate modules.
+- **TESTS PRESENT:** 10 machine snapshot tests and 5 runtime snapshot tests in the candidate modules.
 - **VALIDATED:** PENDING. No CI run is associated with the candidate tip.
 - **MERGED:** PENDING.
 
 ## Review limits to close before merge
 
-- Explicit composed restore tests for pending WAIT sample/cursor are still needed.
-- Explicit composed restore tests for pending I/O read/write authorization are still needed.
-- Validate malformed pending transaction/cursor combinations and atomic rejection at the machine boundary.
+- New tests now exercise pending WAIT sample/cursor restore, pending I/O read/write authorization restore, and atomic rejection of mismatched WAIT/I/O transaction identities. These tests are present but remain unvalidated until exact-HEAD CI completes.
 - The current candidate tests cover DD-prefix continuation and one pending mapper-write reauthorization path; do not generalize those results to every Z80 prefix, transaction type or external side effect.
 - Runtime tests cover synthetic partial-frame continuation and a pending completed frame, not hardware-timed full-frame execution.
 - The snapshot is in-memory and process-local. It does not capture external event/replay queues, PCM/audio queues, CPAL, WGPU, Slint or OS input state. It is not disk persistence, a byte codec, rewind or a complete G5 replay contract.
