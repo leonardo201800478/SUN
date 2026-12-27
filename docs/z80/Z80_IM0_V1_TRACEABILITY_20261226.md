@@ -1,6 +1,6 @@
 # Z80-07E — rastreabilidade direta V1 → V2 (IM0)
 
-**Estado:** IMPLEMENTED, VALIDATED e MERGED (PR #2139; continuidade integrada na sequência de interrupções).  
+**Estado:** IMPLEMENTED, VALIDATED e MERGED (PR #2139; continuidade integrada na sequência de interrupções).
 **Perfil SMS1:** permanece IM1-only; a implementação IM0 do core genérico não concede capability ao dispositivo SMS1.
 
 ## Correspondência V1 → V2
