@@ -1174,9 +1174,6 @@ impl IoReadSource {
     }
 }
 
-/// Return the RRD/RLD result and flags. Documented flags follow ZiLOG; F3/F5
-/// are retained as an explicit V1 compatibility observation.
-
 fn ed_nibble_rotate_phase(remaining_tstates: u8) -> Option<InternalTStatePhase> {
     match remaining_tstates {
         4 => Some(InternalTStatePhase::T12),
@@ -1246,9 +1243,6 @@ struct EdBlockCompareOperands {
     previous_flags: u8,
     previous_wz: Option<u16>,
 }
-
-/// Compute ED block-I/O register and flag state from the V1 behavioral oracle.
-/// Direction/count behavior follows ZiLOG; undocumented flags and MEMPTR are OBSERVATION.
 
 fn ed_block_io_repeat_phase(remaining_tstates: u8) -> Option<InternalTStatePhase> {
     match remaining_tstates {
