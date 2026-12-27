@@ -95,7 +95,7 @@ Não usar JIT, frame skipping, timing hacks, avanço de clocks independente, def
 
 ### PR #2187 Draft — VDP port mirrors e VCounter (27/12/2026)
 
-- PR #2187 aberta em Draft, branch `feat/sms-vdp-mirrors-vcounter-20261227`, HEAD `77f7d6035c53879347ebd4760418e5835a29ac25`; CI #52190843176 QUEUED. CI #52190576698 passed Z80/VDP/PSG/memory/CHRONOS suites but failed `sun-sms-machine` test compilation due to missing I/O pin imports; corrected. Foreign raster owner/generation rejection is covered.
+- PR #2187 aberta em Draft, branch `feat/sms-vdp-mirrors-vcounter-20261227`, HEAD `eda3dac4e53e197489aa2a67127d2b6ced3c8bf9`; CI #52191106521 QUEUED. CI #52190843176 ran 151 machine tests; two stale assertions expected newly admitted `$80/$81` VDP mirrors to remain blocked. Corrected to `$E0/$E1` unknown ports.
 - Reusa `sms-vdp::decode_vdp_port()` para A7/A6/A0: VDP Data read/write em mirrors pares `$80-$BE`; VDP Control write em mirrors ímpares `$81-$BF`. Status read nesses mirrors é reconhecido, mas continua `BlockUnresolved` pela drive mask elétrica desconhecida.
 - Implementa VCounter read em mirrors pares `$40-$7E`, derivado da linha atual do raster CHRONOS-owned para NTSC 192 do perfil. Inclui teste Z80 `IN A,(n)`, linhas 0/218/219/261, mirrors e snapshot/restore.
 - HCounter read em mirrors ímpares `$41-$7F` é reconhecido, mas permanece `BlockUnresolved` até contrato de TH edge/latch. PSG write continua cobrindo `$40-$7F`.
