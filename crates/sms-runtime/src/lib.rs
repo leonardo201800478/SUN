@@ -388,14 +388,14 @@ impl SmsRuntime {
                 let scanline = Self::render_mode4_rgb8_scanline(
                     &mut self.machine,
                     boundary.position().1,
-                        display_height,
-                        latched_vertical_scroll,
-                        sprite_limit_mode,
-                    )
-                    .map_err(|error| SmsRuntimeLineError::RenderAfterDispatch {
-                        boundary: Box::new(outcome),
-                        error,
-                    })?;
+                    display_height,
+                    latched_vertical_scroll,
+                    sprite_limit_mode,
+                )
+                .map_err(|error| SmsRuntimeLineError::RenderAfterDispatch {
+                    boundary: Box::new(outcome),
+                    error,
+                })?;
                 Ok(SmsRuntimeLineOutcome::Dispatched {
                     boundary: outcome,
                     scanline: Box::new(scanline),
@@ -422,10 +422,8 @@ impl SmsRuntime {
             latched_vertical_scroll,
             sprite_limit_mode,
         )?;
-        machine.latch_vdp_sprite_scanline_status(
-            composed.sprite_collision,
-            composed.sprite_overflow,
-        );
+        machine
+            .latch_vdp_sprite_scanline_status(composed.sprite_collision, composed.sprite_overflow);
         let palette = sms1_cram_palette_to_rgb(machine.vdp().cram());
         Ok(VdpRgbScanline {
             pixels: core::array::from_fn(|x| palette[usize::from(composed.palette_indices[x])]),
@@ -660,25 +658,14 @@ mod tests {
             id: 7,
             generation: 1,
         };
-        let cursor = SmsVdpRasterCursor::new(
-            identity,
-            VdpRegion::Ntsc,
-            DisplayHeight::Lines192,
-            0,
-            0,
-        )
-        .unwrap();
+        let cursor =
+            SmsVdpRasterCursor::new(identity, VdpRegion::Ntsc, DisplayHeight::Lines192, 0, 0)
+                .unwrap();
         let mut runtime = SmsRuntime::new(machine, cursor).unwrap();
         let boundary = SmsVdpLineBoundary::new(identity, MachineTime::ZERO, 0, 0).unwrap();
 
         let outcome = runtime
-            .run_to_line_boundary_and_render_rgb8(
-                boundary,
-                MachineTime::ZERO,
-                8,
-                0,
-                |_| None,
-            )
+            .run_to_line_boundary_and_render_rgb8(boundary, MachineTime::ZERO, 8, 0, |_| None)
             .unwrap();
         let scanline = match outcome {
             super::SmsRuntimeLineOutcome::Dispatched { scanline, .. } => scanline,
