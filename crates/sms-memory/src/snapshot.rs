@@ -7,7 +7,7 @@
 use sha2::{Digest, Sha256};
 
 use crate::{
-    BiosMapper, BusRead, CartridgeMapper, MemoryControl, SegaMapperRevision, SlotArbitration,
+    BiosMapper, CartridgeMapper, MemoryControl, SegaMapperRevision, SlotArbitration,
     SmsMemory, SYSTEM_RAM_BYTES,
 };
 
@@ -152,18 +152,22 @@ fn cartridge_snapshot(cartridge: &crate::Cartridge) -> CartridgeSnapshot {
     }
 }
 
-fn bios_identity_matches(bios: &crate::BiosRom, saved: BiosSnapshot) -> bool {
+fn bios_image_matches(bios: &crate::BiosRom, saved: BiosSnapshot) -> bool {
     let current = bios_snapshot(bios);
-    current.sha256 == saved.sha256
-        && current.byte_len == saved.byte_len
-        && current.mapping == saved.mapping
+    current.sha256 == saved.sha256 && current.byte_len == saved.byte_len
 }
 
-fn cartridge_identity_matches(cartridge: &crate::Cartridge, saved: CartridgeSnapshot) -> bool {
+fn bios_mapping_matches(bios: &crate::BiosRom, saved: BiosSnapshot) -> bool {
+    bios_snapshot(bios).mapping == saved.mapping
+}
+
+fn cartridge_image_matches(cartridge: &crate::Cartridge, saved: CartridgeSnapshot) -> bool {
     let current = cartridge_snapshot(cartridge);
-    current.sha256 == saved.sha256
-        && current.byte_len == saved.byte_len
-        && current.mapping == saved.mapping
+    current.sha256 == saved.sha256 && current.byte_len == saved.byte_len
+}
+
+fn cartridge_mapping_matches(cartridge: &crate::Cartridge, saved: CartridgeSnapshot) -> bool {
+    cartridge_snapshot(cartridge).mapping == saved.mapping
 }
 
 impl SmsMemory {
@@ -201,10 +205,10 @@ impl SmsMemory {
         match (&self.bios, snapshot.bios) {
             (None, None) => {}
             (Some(current), Some(saved)) => {
-                if !bios_identity_matches(current, saved) {
+                if !bios_image_matches(current, saved) {
                     return Err(SmsMemorySnapshotError::BiosIdentityMismatch);
                 }
-                if !matches!(
+                if !bios_mapping_matches(current, saved) || !matches!(
                     (&current.mapper, saved.mapper),
                     (BiosMapper::Linear8KiB, BiosMapperSnapshot::Linear8KiB)
                         | (
@@ -221,10 +225,10 @@ impl SmsMemory {
         match (&self.cartridge, snapshot.cartridge) {
             (None, None) => {}
             (Some(current), Some(saved)) => {
-                if !cartridge_identity_matches(current, saved) {
+                if !cartridge_image_matches(current, saved) {
                     return Err(SmsMemorySnapshotError::CartridgeIdentityMismatch);
                 }
-                if !matches!(
+                if !cartridge_mapping_matches(current, saved) || !matches!(
                     (&current.mapper, saved.mapper),
                     (CartridgeMapper::Linear, CartridgeMapperSnapshot::Linear)
                         | (
@@ -435,13 +439,23 @@ mod tests {
 
     #[test]
     fn mapper_revision_mismatch_is_rejected_without_mutation() {
-        let source = cartridge_memory(standard_cartridge());
+        let same_bytes = vec![0x31; 0x80000];
+        let source = cartridge_memory(
+            Cartridge::new_sega(same_bytes.clone(), [0, 1, 2], 0).unwrap(),
+        );
         let snapshot = source.snapshot();
-        let mut target = cartridge_memory(bank_shift_cartridge());
+        let target_cartridge = Cartridge::new_sega_with_revision(
+            same_bytes,
+            [0, 1, 2],
+            0,
+            SegaMapperRevision::BankShift512K,
+        )
+        .unwrap();
+        let mut target = cartridge_memory(target_cartridge);
         let before = target.snapshot();
         assert_eq!(
             target.restore_snapshot(&snapshot),
-            Err(SmsMemorySnapshotError::CartridgeIdentityMismatch)
+            Err(SmsMemorySnapshotError::CartridgeMappingMismatch)
         );
         assert_eq!(target.snapshot(), before);
     }
