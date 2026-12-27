@@ -3,8 +3,9 @@ use super::{
     M1Snapshot, MemoryReadPhase, MemoryReadPurpose, MemoryReadSnapshot, MemoryWritePhase,
     MemoryWritePurpose, MemoryWriteSnapshot, RelativeJumpSnapshot, RstPreWriteSnapshot, Z80,
     Z80_SNAPSHOT_VERSION, Z80AbsoluteRegisterPair, Z80Action, Z80AlternateRegisters,
-    Z80ArchitecturalState, Z80Error, Z80ExecutionSnapshot, Z80InterruptLines, Z80InterruptMode, Z80ResetPolicy,
-    Z80Register8, Z80RegisterPair, Z80Registers, Z80TStateInput, register_transfer_fields,
+    Z80ArchitecturalState, Z80Error, Z80ExecutionSnapshot, Z80InterruptLines, Z80InterruptMode,
+    Z80Register8, Z80RegisterPair, Z80Registers, Z80ResetPolicy, Z80TStateInput,
+    register_transfer_fields,
 };
 use std::cell::Cell;
 use sun_bus_core::{
@@ -15353,7 +15354,6 @@ fn cb_flag_writers_update_q_and_res_set_leave_q_clear() {
     assert_eq!(cpu.architectural_state().q, Some(0));
 }
 
-
 #[test]
 fn reset_applies_documented_state_and_holds_three_tstates() {
     let registers = Z80Registers {
@@ -15391,7 +15391,6 @@ fn reset_applies_documented_state_and_holds_three_tstates() {
         wz: Some(0xCAFE),
         q: Some(0xA5),
         q_previous: Some(0x5A),
-        ..Z80ArchitecturalState::synthetic_zeroed()
     };
     let mut cpu =
         Z80::new_with_identity_and_architectural_state(registers, architectural_state, 7, 4);

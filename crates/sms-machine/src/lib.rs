@@ -55,9 +55,7 @@ use sun_sms_memory::{
 use sun_sms_psg::{INPUT_CLOCK_DIVIDER, PsgDigitalOutput, SmsPsg};
 use sun_sms_vdp::{SmsVdp, VdpRenderError, VdpRgbStaticFrame};
 use sun_z80_bus_adapter::Z80BusAdapter;
-use sun_z80_chronos_bridge::{
-    BridgeError, GrantDecision, Z80BridgeResetReceipt, Z80ChronosBridge,
-};
+use sun_z80_chronos_bridge::{BridgeError, GrantDecision, Z80BridgeResetReceipt, Z80ChronosBridge};
 use sun_z80_core::{
     InterruptAcknowledgePhase, M1Phase, MemoryWritePhase, Z80, Z80Action, Z80ArchitecturalState,
     Z80InterruptMode, Z80Registers, Z80TStateInput,
@@ -225,10 +223,7 @@ impl SmsMachineContextAuthority {
         Ok(context)
     }
 
-    fn next_generation_for_reset(
-        &self,
-        context: &SmsMachineContext,
-    ) -> Result<u64, ContextError> {
+    fn next_generation_for_reset(&self, context: &SmsMachineContext) -> Result<u64, ContextError> {
         if self.z80_owner != context.z80_owner {
             return Err(ContextError::ResetAuthorityOwnerMismatch);
         }
@@ -653,9 +648,7 @@ impl SmsMachine {
         {
             return Err(SmsMachineError::Bridge(BridgeError::IdentityMismatch));
         }
-        let receipt = self
-            .bridge
-            .reset_cpu(SMS1_NTSC_JAPAN.z80_reset_policy())?;
+        let receipt = self.bridge.reset_cpu(SMS1_NTSC_JAPAN.z80_reset_policy())?;
 
         self.context.generation = new_generation;
         authority.next_generation = new_generation.checked_add(1);
@@ -2414,20 +2407,12 @@ mod tests {
         let mut authority = SmsMachineContextAuthority::new(7).unwrap();
         let profile = SMS1_NTSC_JAPAN.profile_identity().unwrap();
         let model = DeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap();
-        let hardware = DeviceIdentity::new(
-            "sms-physical-identity-unresolved",
-            DeviceRevision::Unknown,
-        )
-        .unwrap();
-        let _ = authority
-            .next_context(profile, model, hardware)
-            .unwrap();
-        let _ = authority
-            .next_context(profile, model, hardware)
-            .unwrap();
-        let context = authority
-            .next_context(profile, model, hardware)
-            .unwrap();
+        let hardware =
+            DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
+                .unwrap();
+        let _ = authority.next_context(profile, model, hardware).unwrap();
+        let _ = authority.next_context(profile, model, hardware).unwrap();
+        let context = authority.next_context(profile, model, hardware).unwrap();
         (authority, context)
     }
 
@@ -2560,7 +2545,10 @@ mod tests {
         let bridge_snapshot = machine.bridge.snapshot();
         assert_eq!(bridge_snapshot.cpu().generation, 4);
         assert_eq!(bridge_snapshot.adapter().generation, 4);
-        assert_eq!(bridge_snapshot.cpu().next_transaction_id, old_cpu.next_transaction_id);
+        assert_eq!(
+            bridge_snapshot.cpu().next_transaction_id,
+            old_cpu.next_transaction_id
+        );
         assert!(!bridge_snapshot.has_pending_grant());
         assert_eq!(
             bridge_snapshot.cpu().execution,
@@ -2579,7 +2567,10 @@ mod tests {
                 Z80Action::InternalTState { opcode: 0, phase }
             );
             machine
-                .step_tstate(AdvanceConstraints::new(MachineTime::from_ticks(u128::MAX)), None)
+                .step_tstate(
+                    AdvanceConstraints::new(MachineTime::from_ticks(u128::MAX)),
+                    None,
+                )
                 .unwrap();
         }
         assert_eq!(

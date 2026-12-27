@@ -1128,8 +1128,7 @@ mod tests {
     }
     #[test]
     fn default_profile_runtime_retains_authority_for_cpu_reset_without_media() {
-        let media = SmsRuntimeMedia::from_bytes("reset-authority.sms", vec![0x00; 0x4000])
-            .unwrap();
+        let media = SmsRuntimeMedia::from_bytes("reset-authority.sms", vec![0x00; 0x4000]).unwrap();
         let mut runtime = SmsRuntime::from_media_for_profile_with_boot_mode(
             media,
             SMS1_NTSC_JAPAN,
@@ -1146,5 +1145,4 @@ mod tests {
         assert_eq!(runtime.machine().context().generation(), 2);
         assert_eq!(runtime.current_time(), MachineTime::ZERO);
     }
-
 }
