@@ -1,0 +1,145 @@
+# Sprint SMS-FUNCTIONAL-01 — Recuperação funcional do SUN V2
+
+**Data de abertura:** 2026-12-27  
+**Escopo:** Sega Master System 1, NTSC Japão, PSG  
+**Status geral:** IN PROGRESS — nenhuma conclusão funcional presumida  
+**PR de acompanhamento:** será preenchida após abertura desta PR  
+**Regra de atualização:** atualizar este documento no mesmo incremento que concluir cada etapa, registrando PRs, SHAs, CI e evidências.
+
+## Objetivo e critério final
+
+Entregar uma sessão real de SMS1 capaz de executar software de jogo, produzir frames completos, apresentar imagem na GUI, gerar áudio PSG audível e contínuo, receber controles e sustentar execução determinística. Compilar, iniciar a GUI ou declarar runtime integrado não equivale a gameplay.
+
+Não usar JIT, frame skipping, timing hacks, avanço de clocks independente, defaults fail-open ou ROM/BIOS versionadas. CHRONOS permanece a única autoridade temporal; toda emulação fica no backend Rust; GUI Slint/WGPU apenas apresenta, recebe input e interage com o SO. V1 em `legacy/v1/` é somente referência comportamental, nunca dependência ou arquitetura compilada.
+
+## Estado inicial confirmado
+
+- PR #2170 — admissão delimitada de `$FFFC=0x80` — aberta, não mergeada.
+- HEAD observado da PR #2170: `de09fa286c4be51ef1b33b36c9acd58695a42b23`.
+- CI #52181129598: **FAIL**. O format check falhou em `crates/sms-memory/src/snapshot.rs:643` por fechamento de chaves `}}` em vez de dois fechamentos em linhas separadas. Os testes Z80/VDP/PSG passaram; build Release e A08-5 passaram; Clippy/testes de sms-memory e workspace foram SKIPPED por interrupção no fmt e, portanto, não são PASS.
+- O runtime e a composição de áudio/vídeo foram integrados em etapas anteriores, mas não há evidência de gameplay real contínuo.
+- Leituras de VDP `$BF` e contadores H/V ainda não estão admitidos no caminho de produção; PSG Noise Rate 3 permanece unresolved; gamepad físico e reconciliação CPAL/WASAPI continuam pendentes.
+- O README/PROJECT_INSTRUCTIONS no main contém checkpoints históricos que não estão totalmente sincronizados com as PRs mais recentes. Reconciliar os documentos operacionais durante S0, sem tratar checkpoint antigo como estado atual.
+
+## Plano de etapas e checklist
+
+### S0 — Baseline, auditoria de governança e primeiro bloqueio
+- [ ] Corrigir o fmt da PR #2170, repetir gates no HEAD exato e concluir o merge.
+- [ ] Confirmar SHA de `origin/main`, PRs abertas/conflitantes e CI pós-merge.
+- [ ] Ler README, PROJECT_INSTRUCTIONS, ROADMAP, OPERATIONAL_STATE vigente, AGENTS (se existir), ADRs e gates relevantes.
+- [ ] Reconciliar os documentos de estado para que diferenciem IMPLEMENTED, VALIDATED, MERGED, BLOCKED e NOT RUN.
+- [ ] Estabelecer uma matriz de evidências por defeito: reprodução, causa-raiz, camada, efeito, teste e classificação FACT/OBSERVATION/HYPOTHESIS/UNKNOWN.
+- **Aceite:** baseline de código e documentação inequívoca; primeiro bloqueio do mapper corrigido e validado.
+
+### S1 — Bus, mapper, RAM e portas de I/O
+- [ ] Auditar caminho Z80 → request → WAIT sample → autorização → CHRONOS → conclusão → efeito → receipt.
+- [ ] Corrigir autorização WAIT de leituras dos controles `$DC/$DD`, preservando decodificação, espelhamentos e semântica active-low.
+- [ ] Auditar e completar o contrato de I/O `$3E` (memory/slot control) e `$3F` (I/O port control) com máscaras, mirrors e efeitos comprovados.
+- [ ] Auditar janelas de leitura/escrita assimétricas e espelhamentos de todas as portas.
+- [ ] Auditar mapper: seleção de slot, bancos, controle, mirror, reset e snapshots.
+- [ ] Determinar e implementar SRAM/cart RAM somente após fechar o contrato dos bits e slots; manter bits/revisões não comprovados fail-closed.
+- [ ] Auditar RAM de sistema, RAM de cartucho, espelhamento, limites, reset e snapshot.
+- [ ] Testar transações positivas/negativas, owner/generation, atomicidade e ausência de avanço CHRONOS em operações bloqueadas.
+- **Aceite:** operações reais de CPU chegam ao dispositivo correto e produzem exatamente um efeito no ponto temporal autorizado.
+
+### S2 — VDP: portas, registradores, contadores, raster e IRQ
+- [ ] Auditar decoder A7/A6/A0, mirrors e assimetria read/write em `$40-$7F` e `$80-$BF`.
+- [ ] Integrar leitura de status `$BF` com semântica destrutiva e resolução do data bus; não inventar máscara de bits dirigidos.
+- [ ] Integrar VCounter `$7E` e HCounter `$7F` com fase/valores fundamentados e testes discriminantes.
+- [ ] Validar latch de controle, escrita de um byte, endereço de leitura/escrita, read-ahead e wrap de 14 bits.
+- [ ] Auditar R0–R10, valores iniciais, mirrors, scroll horizontal/vertical e latch por scanline.
+- [ ] Corrigir colisão/overflow de sprites, sprites fora da área visível, prioridade, masking e limites de linha.
+- [ ] Validar VINT/HINT, status, propagação de IRQ até Z80 e comportamento de leitura/acknowledgement.
+- [ ] Validar NTSC 192 linhas do perfil admitido; não inferir PAL/240 linhas ou outros modelos sem contrato.
+- [ ] Validar framebuffer RGB/RGBA, dimensões, stride, crop, publicação atômica e ausência de frame parcial.
+- **Aceite:** suíte SMS VDP discriminante e caminho integrado CPU → VDP → frame completo aprovado.
+
+### S3 — Z80 e integração de gameplay
+- [ ] Auditar os sete espaços de opcode e a matriz de prefixos, sem confundir IMPLEMENTED com VALIDATED.
+- [ ] Investigar workload probes DDCB/FDCB e lacunas de instruções realmente necessárias ao boot/jogo.
+- [ ] Auditar flags, M-cycles, T-states, WAIT, ciclos de memória/I/O, IRQ, NMI, HALT, reset e snapshot.
+- [ ] Validar PAUSE físico do console como entrada dedicada NMI, não como pause de GUI.
+- [ ] Validar instruções reais contra mapper, RAM, VDP, PSG e portas de controles.
+- [ ] Preservar gate E7 e restrições E8/ZEXDOC/ZEXALL até seus pré-requisitos serem fechados.
+- **Aceite:** execução Z80 integrada determinística e sem operações necessárias artificialmente bloqueadas no perfil admitido.
+
+### S4 — PSG e pipeline de áudio
+- [ ] Auditar SN76489: latch, canais Tone, Noise, divisores, atenuação, reset e sequência de escritas.
+- [ ] Resolver Noise Rate 3 (clock Tone 2) com evidência; não substituir por frequência aproximada.
+- [ ] Validar avanço digital do PSG exclusivamente por CHRONOS e partições equivalentes.
+- [ ] Auditar captura de amostras, buffers, mixer, DSP, resampler e PCM.
+- [ ] Reconciliar host WASAPI com CPAL 0.18.2 conforme a arquitetura efetivamente usada.
+- [ ] Medir continuidade, latência, underruns/overruns e comportamento em mute sem interromper clocks.
+- **Aceite:** áudio PSG audível, contínuo e determinístico no runtime real.
+
+### S5 — Runtime, apresentação gráfica e GUI
+- [ ] Rastrear a cadeia SmsMachine → raster/VDP → framebuffer → frame assembler → presenter → Slint/WGPU.
+- [ ] Provar que frames são produzidos, publicados, consumidos e apresentados; localizar qualquer estágio sem consumidor.
+- [ ] Corrigir inicialização/erro do WGPU 30 Vulkan no Windows x64; não aceitar fallback silencioso OpenGL.
+- [ ] Validar formatos, stride, tamanho, sincronização, textura, upload, resize e apresentação.
+- [ ] Rastrear sessão/worker, lifecycle, pause/resume/reset/stop, encerramento e erros.
+- [ ] Validar input teclado, remapeamento, gamepad/hotplug e liberação de teclas.
+- [ ] Validar botão físico PAUSE SMS separado de pausa de interface.
+- [ ] Confirmar que GUI não executa nem avança clocks de hardware.
+- **Aceite:** imagem real visível e controles funcionais durante uma sessão; áudio é avaliado em S4.
+
+### S6 — Auditoria transversal contínua e defeitos adicionais
+- [ ] Auditar CHRONOS, transações, barramento, memória, VDP, PSG, snapshots e GUI em conjunto.
+- [ ] Encontrar decoders conectados sem autorização, dispositivos implementados sem ligação runtime, produtores sem consumidores e estados sem propagação.
+- [ ] Auditar reset/power-on, snapshots/restores, determinismo, replay/partição, overflow, wraparound e estados parciais.
+- [ ] Conferir todas as saídas de erro e readiness para não anunciar sessão ativa sem evidência.
+- [ ] Criar testes de regressão para cada novo defeito encontrado.
+- [ ] Atualizar este documento a cada etapa concluída e a cada descoberta de alto impacto.
+- **Aceite:** zero defeitos críticos conhecidos sem classificação, reprodução ou plano de correção; UNKNOWNs explicitamente preservados.
+
+### S7 — Aceitação com software real e Release
+- [ ] Executar campanha sintética longa sem ROM proprietária versionada.
+- [ ] Com autorização de teste manual/local, executar Kenseiden Japan e Phantasy Star Japan Rev 1 com hashes registrados.
+- [ ] Executar pelo menos 1.800 frames contínuos de gameplay em ROM local adequada.
+- [ ] Validar imagem, áudio, input, mapper, IRQ, reset e estabilidade.
+- [ ] Validar build Release no Windows x64 e runtime real.
+- [ ] Registrar SHA do código, SHA-256 das ROMs locais, configuração, logs e evidências.
+- [ ] Confirmar CI pós-merge no SHA resultante.
+- **Aceite final:** jogo real inicia, apresenta frames reais, reproduz áudio PSG, responde a controles e sustenta gameplay; mínimo de 60 FPS sem hacks temporais.
+
+## Governança e validação por PR
+
+- Cada PR deve ser pequena, rastreável e ter teste que falha antes da correção.
+- PRs podem coexistir em draft para planejamento, documentação ou trabalho independente; alterações de produção devem evitar conflitos de arquivos/contratos e devem ser integradas em ordem causal.
+- Nunca commitar diretamente em `main`.
+- Validar o SHA exato da PR com:
+  - `cargo fmt --all -- --check`
+  - `cargo clippy --workspace --all-targets --locked -- -D warnings`
+  - `cargo test --workspace --all-targets --locked`
+  - `cargo build --release --workspace --locked`
+  - `git diff --check`
+- Registrar cada gate como PASS, FAIL, BLOCKED ou NOT RUN. SKIPPED não é PASS.
+- Fazer squash merge após checks aplicáveis PASS e confirmar CI pós-merge no SHA final.
+- Não versionar ROMs/BIOS. V1 em `legacy/v1/` nunca será dependência/arquitetura V2.
+- Manter CHRONOS como autoridade temporal única; sem floats no núcleo temporal, JIT, frame skipping ou timing hacks.
+- Para dúvidas de hardware: usar evidência documental/diferencial, separar software compatibility contract de identidade física e preservar UNKNOWN/BlockUnresolved seletivamente.
+
+## Registro de progresso
+
+| Data | Etapa | Estado | PR / SHA / CI | Evidência / observação |
+|---|---|---|---|---|
+| 2026-12-27 | S0 | IN PROGRESS | PR #2170; HEAD `de09fa286c4be51ef1b33b36c9acd58695a42b23`; CI #52181129598 FAIL | fmt falhou em `sms-memory/src/snapshot.rs:643`; Release e A08-5 PASS; Clippy/testes dependentes SKIPPED. |
+| 2026-12-27 | Sprint tracking | OPEN DRAFT | A preencher | Documento de acompanhamento; atualizar após cada etapa. |
+
+## Inventário inicial de defeitos confirmados/relatados
+
+| Área | Defeito ou risco | Estado inicial |
+|---|---|---|
+| Mapper | `$FFFC <- 0x80` bloqueava primeiro probe observado | Correção em PR #2170; CI FAIL por fmt |
+| I/O controllers | WAIT sample não admitia `$DC/$DD` embora decoder/authorization conhecesse os controles | PENDENTE |
+| I/O control | `$3F` e espelhamentos incompletos | PENDENTE |
+| Memory control | `$3E` apenas parcialmente modelado | PENDENTE |
+| VDP status | `$BF` core destrutivo existe, mas produção bloqueia; bus mask unresolved | PENDENTE / UNKNOWN elétrico |
+| VDP counters | `$7E/$7F` não integrados no caminho de leitura da CPU | PENDENTE |
+| VDP render | scroll R9 e flags de sprite exigem auditoria | PENDENTE |
+| PSG | Noise Rate 3 permanece unresolved | BLOCKED por evidência/contrato |
+| GUI/video | publicação sustentada de frames e apresentação Vulkan precisam de prova de execução | NOT VALIDATED |
+| Audio host | CPAL 0.18.2 e host WASAPI precisam de reconciliação | PENDENTE |
+| Input | gamepad físico/hotplug pendente; teclado integrado | PENDENTE |
+| Gameplay | nenhuma evidência suficiente de gameplay contínuo | NOT RUN |
+
