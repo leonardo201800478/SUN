@@ -2732,6 +2732,7 @@ impl std::error::Error for SmsMachineError {}
 mod tests {
     use super::*;
     use sun_bus_core::{EffectKind, EffectReversibility};
+    use sun_z80_core::{IoCyclePhase, IoReadPins};
     use sun_chronos_coordinator::{OwnedDeadline, TemporalIdentity};
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
     use sun_device_contracts::{
