@@ -173,15 +173,15 @@ impl SmsMachine {
     /// Capture all machine-owned state. The returned value is versioned and
     /// process-local; immutable ROM/BIOS images remain external and media-bound.
     pub fn snapshot(&self) -> Result<SmsMachineSnapshotV1, SmsMachineSnapshotError> {
-        let pending_mapper_write = self
-            .pending_mapper_write_authorization
-            .map(|pending| PendingMapperWriteSnapshot {
-                transaction_id: pending.transaction_id,
-                address: pending.address,
-                value: pending.value,
-                effect_id: pending.effect_id,
-                authorization_generation: pending.authorization.generation(),
-            });
+        let pending_mapper_write =
+            self.pending_mapper_write_authorization
+                .map(|pending| PendingMapperWriteSnapshot {
+                    transaction_id: pending.transaction_id,
+                    address: pending.address,
+                    value: pending.value,
+                    effect_id: pending.effect_id,
+                    authorization_generation: pending.authorization.generation(),
+                });
         let snapshot = SmsMachineSnapshotV1 {
             version: SMS_MACHINE_SNAPSHOT_VERSION,
             context: SmsMachineContextSnapshot::from(&self.context),
@@ -908,10 +908,7 @@ mod tests {
         let mut source = machine(software_context(7, 3), linear_memory(&[0x00, 0x00]));
         source.begin_instruction().unwrap();
         source
-            .step_tstate(
-                AdvanceConstraints::new(MachineTime::from_ticks(1)),
-                None,
-            )
+            .step_tstate(AdvanceConstraints::new(MachineTime::from_ticks(1)), None)
             .unwrap();
         source
             .step_tstate(
