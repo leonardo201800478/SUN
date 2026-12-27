@@ -34,7 +34,9 @@ pub(super) fn cb_bit_res_set_kind(subopcode: u8) -> Option<CbBitResSetOperation>
     }
 }
 
-pub(super) fn cb_bit_res_set_operation(subopcode: u8) -> Option<(CbBitResSetOperation, Z80Register8)> {
+pub(super) fn cb_bit_res_set_operation(
+    subopcode: u8,
+) -> Option<(CbBitResSetOperation, Z80Register8)> {
     let operation = cb_bit_res_set_kind(subopcode)?;
     let register = Z80Register8::from_opcode_field(subopcode & 0x07)?;
     Some((operation, register))
@@ -77,7 +79,9 @@ pub(super) fn cb_rotate_shift_kind(subopcode: u8) -> Option<CbRotateShiftOperati
 
 /// CB-1: documented rotate/shift operations plus V1-observed SLL in registers.
 /// Field 6 ((HL)) is decoded separately by the memory-cycle sequencer.
-pub(super) fn cb_rotate_shift_operation(subopcode: u8) -> Option<(CbRotateShiftOperation, Z80Register8)> {
+pub(super) fn cb_rotate_shift_operation(
+    subopcode: u8,
+) -> Option<(CbRotateShiftOperation, Z80Register8)> {
     let operation = cb_rotate_shift_kind(subopcode)?;
     let register = Z80Register8::from_opcode_field(subopcode & 0x07)?;
     Some((operation, register))
@@ -91,8 +95,11 @@ pub(super) fn cb_parity_even(value: u8) -> bool {
     folded & 1 == 0
 }
 
-
-pub(super) fn apply_cb_rotate_shift(operation: CbRotateShiftOperation, value: u8, carry_in: u8) -> (u8, u8) {
+pub(super) fn apply_cb_rotate_shift(
+    operation: CbRotateShiftOperation,
+    value: u8,
+    carry_in: u8,
+) -> (u8, u8) {
     let carry_in = carry_in & 0x01;
     match operation {
         CbRotateShiftOperation::Rlc => (value.rotate_left(1), value >> 7),
@@ -120,7 +127,11 @@ pub(super) fn cb_rotate_shift_flags(result: u8, carry_out: u8, previous_flags: u
     flags | (carry_out & 0x01)
 }
 
-pub(super) fn cb_memory_result_and_flags(subopcode: u8, value: u8, previous_flags: u8) -> Option<(u8, u8)> {
+pub(super) fn cb_memory_result_and_flags(
+    subopcode: u8,
+    value: u8,
+    previous_flags: u8,
+) -> Option<(u8, u8)> {
     match subopcode >> 6 {
         0 => {
             let operation = cb_rotate_shift_kind(subopcode)?;
@@ -138,7 +149,6 @@ pub(super) fn cb_memory_result_and_flags(subopcode: u8, value: u8, previous_flag
         _ => None,
     }
 }
-
 
 pub(super) fn indexed_cb_result_and_flags(
     subopcode: u8,
