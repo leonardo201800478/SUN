@@ -1,9 +1,9 @@
 # SUN V2 — Operational State — 27/12/2026
 
 **Main após PR #2155:** `e1030e03e6dd2dfafdeced818a3749520014881c`.\n**CI pós-merge da PR #2155:** #52101514461 — SUCCESS no SHA exato.
-**PR #2153:** MERGED (squash).
-**Post-merge CI:** #52100242407 — SUCCESS on the exact merge SHA.
-**Open production PR:** none. Draft research/independent work remains separate (#2134 YM2413; #2054 PSG probe).
+**PR #2153:** MERGED (squash); CI pós-merge #52097172726 SUCCESS.\n**PR #2154:** MERGED (squash); CI pós-merge #52100242407 SUCCESS.\n**PR #2155:** MERGED (squash); CI pós-merge #52101514461 SUCCESS.
+
+**Open production PR:** #2156 (E8 CPU-only harness), once published. Draft research/independent work remains separate (#2134 YM2413; #2054 PSG probe).
 
 ## Z80 — current milestone
 
@@ -28,7 +28,7 @@
 
 Prefix-sequence matrix: 92 entries classified; 12 combined-sequence regressions remain PENDING (repeated prefixes, ED fallback, ignored-prefix EX DE, prefixed HALT and repeated-prefix NOP fallback).
 
-ED regression (PR #2155): IMPLEMENTED, CI validation pending. The probe asserts all 256 second bytes, the exact set of 78 implemented, the complement of 178 as `EXPECTED_UNSUPPORTED` and empty `ed_other`. A dedicated test verifies each reserved encoding faults after two M1 cycles (8T), preserves the two-fetch PC/R state and produces no memory/I/O side effect or completed instruction. The 178 undefined/reserved encodings are not a request to implement undocumented instructions.
+ED regression (PR #2155): VALIDATED/MERGED; post-merge CI #52101514461 SUCCESS. The probe asserts all 256 second bytes, the exact set of 78 implemented, the complement of 178 as `EXPECTED_UNSUPPORTED` and empty `ed_other`. A dedicated test verifies each reserved encoding faults after two M1 cycles (8T), preserves the two-fetch PC/R state and produces no memory/I/O side effect or completed instruction. The 178 undefined/reserved encodings are not a request to implement undocumented instructions.
 
 ## Snapshot boundary
 
