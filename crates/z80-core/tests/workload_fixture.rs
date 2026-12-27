@@ -465,7 +465,7 @@ fn run_one_instruction_inner(
         assert!(guard < 10_000, "instrução não terminou (loop de fixture)");
         if snapshot_roundtrip {
             let snapshot = cpu.snapshot();
-            match Z80::restore(snapshot.clone()) {
+            match Z80::restore(snapshot) {
                 Ok(restored) => *cpu = restored,
                 Err(error) => {
                     eprintln!(
