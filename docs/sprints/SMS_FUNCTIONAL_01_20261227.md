@@ -33,7 +33,7 @@ Não usar JIT, frame skipping, timing hacks, avanço de clocks independente, def
 
 ### S1 — Bus, mapper, RAM e portas de I/O
 - [ ] Auditar caminho Z80 → request → WAIT sample → autorização → CHRONOS → conclusão → efeito → receipt.
-- [x] Corrigir autorização WAIT de leituras dos controles `$DC/$DD`, preservando decodificação, espelhamentos e semântica active-low. PR #2172 aberta; CI pendente, portanto etapa ainda não concluída.
+- [ ] Corrigir autorização WAIT de leituras dos controles `$DC/$DD`, preservando decodificação, espelhamentos e semântica active-low. PR #2182 aberta; CI em execução. Não marcar como concluída antes do merge e CI pós-merge.
 - [ ] Auditar e completar o contrato de I/O `$3E` (memory/slot control) e `$3F` (I/O port control) com máscaras, mirrors e efeitos comprovados.
 - [ ] Auditar janelas de leitura/escrita assimétricas e espelhamentos de todas as portas.
 - [ ] Auditar mapper: seleção de slot, bancos, controle, mirror, reset e snapshots.
@@ -48,7 +48,7 @@ Não usar JIT, frame skipping, timing hacks, avanço de clocks independente, def
 - [ ] Integrar VCounter `$7E` e HCounter `$7F` com fase/valores fundamentados e testes discriminantes.
 - [ ] Validar latch de controle, escrita de um byte, endereço de leitura/escrita, read-ahead e wrap de 14 bits.
 - [ ] Auditar R0–R10, valores iniciais, mirrors, scroll horizontal/vertical e latch por scanline.
-- [x] Corrigir passagem constante de zero para o scroll vertical na sessão desktop; PR #2173 implementa latch de R9 por frame, CI pendente.
+- [ ] Corrigir passagem constante de zero para o scroll vertical na sessão desktop; PR #2183 implementa latch de R9 por frame, aguardando CI e merge.
 - [ ] Corrigir colisão/overflow de sprites, sprites fora da área visível, prioridade, masking e limites de linha.
 - [ ] Validar VINT/HINT, status, propagação de IRQ até Z80 e comportamento de leitura/acknowledgement.
 - [ ] Validar NTSC 192 linhas do perfil admitido; não inferir PAL/240 linhas ou outros modelos sem contrato.
@@ -124,7 +124,8 @@ Não usar JIT, frame skipping, timing hacks, avanço de clocks independente, def
 
 | Data | Etapa | Estado | PR / SHA / CI | Evidência / observação |
 |---|---|---|---|---|
-| 2026-12-27 | S0 | IN PROGRESS | PR #2170; HEAD anterior `de09fa286c4be51ef1b33b36c9acd58695a42b23`; correção fmt HEAD `fe1f65a5512bf4e86dd19e276bab7dbf1c429737`; CI #52181129598 FAIL no HEAD anterior; CI #52181846957 QUEUED no HEAD corrigido | Corrigido `snapshot.rs:643` (chaves finais). Release e A08-5 PASS no HEAD anterior; Clippy/testes dependentes NOT RUN após falha fmt. Revalidar tudo no novo HEAD. |
+| 2026-12-27 | S0 — mapper | COMPLETE | PR #2170; validated HEAD `1457b5710556dac6e6fc5b84de6f838bbaf13a60`; squash `ae6573eb762ef0dc8988f68a3644a88fc35d2762`; post-merge CI #52182593747 PASS | Mapper bit 7 admitted under bounded software profile; post-merge Release/workspace/SMS/quality PASS. |
+| 2026-12-27 | S0 — CI isolation guard | COMPLETE | PR #2180; validated HEAD `33943c1202efee2b46b0d95381088f8afbc91fb9`; squash `4bbcc5a636a42b42ac79a716b0f9d58cef880c1f`; CI #52183610649 PASS | PowerShell `-Include` false-positive corrected; exact active Cargo manifests remain forbidden under `legacy/v1`. Full post-merge workflow not run; combined Rust quality status PASS. |
 | 2026-12-27 | Sprint tracking | OPEN DRAFT | PR #2171; tracker HEAD atualizado por commit subsequente | Draft aberto; checklist será atualizado em cada avanço. |
 | 2026-12-27 | S2 — R9 vertical-scroll latch | IMPLEMENTED CANDIDATE / CI QUEUED | PR #2183; HEAD `63e048568d5a549c415c8c3475ea88a7b3129b1f`; CI #52184388565 QUEUED | Recreated on main after #2180 merged; prior #2179 run passed Release/A08-5 but failed rustfmt. Formatting corrected. |
 | 2026-12-27 | S2 — sprite status latch | IMPLEMENTED / FORMATTING FIXED / CI QUEUED | PR #2181; HEAD `9b90d4df1cbd95a6a290432d17dc5cf19f910e65`; new CI not yet associated | Test dispatches one external raster line and verifies flags in scanline plus VDP snapshot. Prior run #52184159573 failed only rustfmt; corrected in new HEAD. |
@@ -135,12 +136,12 @@ Não usar JIT, frame skipping, timing hacks, avanço de clocks independente, def
 | Área | Defeito ou risco | Estado inicial |
 |---|---|---|
 | Mapper | `$FFFC <- 0x80` bloqueava primeiro probe observado | PR #2170 merged; post-merge CI PASS |
-| I/O controllers | WAIT sample não admitia `$DC/$DD` embora decoder/authorization conhecesse os controles | Correção candidata PR #2182; CI running |
+| I/O controllers | WAIT sample não admitia `$DC/$DD` embora decoder/authorization conhecesse os controles | PR #2182 em CI; depois adicionar `$3F` e habilitação I/O `$3E` |
 | I/O control | `$3F` e espelhamentos incompletos | PENDENTE |
 | Memory control | `$3E` apenas parcialmente modelado | PENDENTE |
 | VDP status | `$BF` core destrutivo existe, mas produção bloqueia; bus mask unresolved | PENDENTE / UNKNOWN elétrico |
 | VDP counters | `$7E/$7F` não integrados; `$7F` depende de TH latch e `$7E` muda em HCounter F4 | PENDENTE; investigação de contrato em curso |
-| VDP render | desktop passava zero constante em vez de R9; flags de sprite ainda precisam ser auditadas | R9 PR #2173 em CI; flags PENDENTE |
+| VDP render | desktop passava zero constante em vez de R9; flags de sprite não eram propagados ao VDP | PR #2183 (R9) e #2181 (sprite flags) em CI |
 | PSG | Noise Rate 3 permanece unresolved | BLOCKED por evidência/contrato |
 | GUI/video | publicação sustentada de frames e apresentação Vulkan precisam de prova de execução | NOT VALIDATED |
 | Audio host | CPAL 0.18.2 e host WASAPI precisam de reconciliação | PENDENTE |
