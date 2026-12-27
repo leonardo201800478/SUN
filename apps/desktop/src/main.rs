@@ -42,6 +42,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let (graphics_backend, wgpu30_active) =
         select_graphics_backend(&preferences.borrow().graphics_mode)?;
     let window = MainWindow::new()?;
+    apply_keyboard_mapping(&window, &preferences.borrow());
     let keyboard = Rc::new(RefCell::new(KeyboardInput::default()));
     let loaded_media = Rc::new(RefCell::new(None::<SmsRuntimeMedia>));
     let firmware_entries = Arc::new(Mutex::new(Vec::<SmsFirmwareScanEntry>::new()));
@@ -591,6 +592,34 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     });
 
+    let mapping_preferences = Rc::clone(&preferences);
+    let mapping_keyboard = Rc::clone(&keyboard);
+    let mapping_worker = Rc::clone(&session_worker);
+    let mapping_window = window.as_weak();
+    window.on_keyboard_mapping_changed(move |action, key| {
+        let Some(window) = mapping_window.upgrade() else {
+            return;
+        };
+        let mut updated = mapping_preferences.borrow().clone();
+        if !updated.set_keyboard_binding(action.as_str(), key.as_str()) {
+            window.set_input_status("Tecla inválida ou já atribuída a outra ação.".into());
+            return;
+        }
+        if let Err(error) = updated.save() {
+            window
+                .set_input_status(format!("Não foi possível salvar o mapeamento: {error}").into());
+            return;
+        }
+        *mapping_preferences.borrow_mut() = updated;
+        apply_keyboard_mapping(&window, &mapping_preferences.borrow());
+        mapping_keyboard.borrow_mut().release_all();
+        let snapshot = mapping_keyboard.borrow().snapshot();
+        if let Some(worker) = mapping_worker.borrow().as_ref() {
+            worker.set_controller_input(snapshot.into());
+        }
+        window.set_input_status(format!("Mapeamento de {} salvo.", action.as_str()).into());
+    });
+
     let weak_window = window.as_weak();
     let focus_keyboard = Rc::clone(&keyboard);
     let focus_worker = Rc::clone(&session_worker);
@@ -926,6 +955,16 @@ fn select_media(
         }
         Err(error) => window.set_status_text(format!("Seleção não alterada: {error}").into()),
     }
+}
+
+/// Apply persisted logical key labels to the live Slint key-code properties.
+fn apply_keyboard_mapping(window: &MainWindow, preferences: &Preferences) {
+    window.set_input_key_up(preferences.keyboard_up.clone().into());
+    window.set_input_key_down(preferences.keyboard_down.clone().into());
+    window.set_input_key_left(preferences.keyboard_left.clone().into());
+    window.set_input_key_right(preferences.keyboard_right.clone().into());
+    window.set_input_key_button_1(preferences.keyboard_button_1.clone().into());
+    window.set_input_key_button_2(preferences.keyboard_button_2.clone().into());
 }
 
 fn update_aspect(window: &MainWindow, preferences: &Rc<RefCell<Preferences>>, aspect: &str) {
