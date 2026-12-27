@@ -3,7 +3,7 @@
 > **Produção atual:** branch `feat/sms-machine-composite-snapshot-v1-20261227` — `SmsMachineSnapshotV1` + `SmsRuntimeSnapshotV1`; IMPLEMENTED candidate, VALIDATED PENDING, MERGED PENDING.
 > **Sequência SMS:** snapshot composto → desbloqueio seletivo do runtime autorizado → controles/teclado → firmware validado → consolidação GUI/runtime e sessão executável.
 > **Restrições:** #2050 HOLD; #2134 YM2413 fora do caminho crítico; sem ROM/BIOS versionadas ou execução manual antes do marco autorizado. CHRONOS permanece autoridade temporal única; UNKNOWNs e `BlockUnresolved` preservados.
-> Estado detalhado: [OPERATIONAL_STATE_20261226.md](OPERATIONAL_STATE_20261226.md).
+> Estado detalhado: [OPERATIONAL_STATE_20261227.md](OPERATIONAL_STATE_20261227.md). Contratos: [snapshot da máquina](docs/sms/SMS_MACHINE_SNAPSHOT_V1.md) e [snapshot do runtime](docs/sms/SMS_RUNTIME_SNAPSHOT_V1.md).
 >
 > ---
 >
