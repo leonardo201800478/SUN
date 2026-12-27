@@ -410,7 +410,7 @@ fn run_sms_worker(
     frames: SyncSender<DesktopFramePacket>,
     statuses: Sender<WorkerStatus>,
 ) {
-    let boot_label = match boot_mode {
+    let boot_label = match &boot_mode {
         SmsDesktopBootMode::SelectedFirmware { .. } => "firmware catalogado selecionado",
         SmsDesktopBootMode::ExplicitCompatibilityBypass => "bypass direto de compatibilidade explícito",
     };
