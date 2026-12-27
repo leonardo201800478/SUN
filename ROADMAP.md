@@ -1,7 +1,7 @@
 ## Operational checkpoint — 27/12/2026: snapshot composition
 
 - Main verified at 371e07648a7888c4db63013f4f315a9b6adb33a4; PR #2152 merged; CI #52064238127 SUCCESS post-merge.
-- The active candidate feat/sms-machine-composite-snapshot-v1-20261227 adds SmsMachineSnapshotV1 and SmsRuntimeSnapshotV1; it is not yet a PR and has no exact-HEAD CI validation.
+- The active candidate feat/sms-machine-composite-snapshot-v1-20261227 adds SmsMachineSnapshotV1 and SmsRuntimeSnapshotV1; PR #2153 is open; exact-HEAD targeted/workspace tests, A08-5, R3 and documentation hygiene passed in CI #52093576114 on `085e44e103294d860b9a589883d382731c0bc34a`. Full fmt/Clippy and release build remain to be run after the PR is marked ready.
 - Machine state composes bridge/Z80, memory, VDP, PSG, context, pending WAIT/I/O/mapper transaction state and raster state. Runtime state adds authority, partial frame assembly and pending completed frame.
 - Snapshot contract docs are in docs/sms/SMS_MACHINE_SNAPSHOT_V1.md and docs/sms/SMS_RUNTIME_SNAPSHOT_V1.md.
 - Candidate tests: 10 machine + 5 runtime, including pending WAIT and pending I/O authorization round trips and atomic mismatch rejection. Exact-HEAD CI is still pending.
