@@ -1,8 +1,8 @@
 # SUN V2 — Operational State — 27/12/2026
 
-**Verified main:** `7bae1c6d96201fe186d1c8823490d45b684fde56`.  
-**PR #2153:** MERGED (squash).  
-**Post-merge CI:** #52097172726 — SUCCESS on the exact merge SHA.  
+**Verified main:** `7bae1c6d96201fe186d1c8823490d45b684fde56`.
+**PR #2153:** MERGED (squash).
+**Post-merge CI:** #52097172726 — SUCCESS on the exact merge SHA.
 **Open production PR:** none. Draft research/independent work remains separate (#2134 YM2413; #2054 PSG probe).
 
 ## Z80 — current milestone
