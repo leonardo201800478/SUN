@@ -39,8 +39,21 @@ slint::include_modules!();
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let preferences = Rc::new(RefCell::new(Preferences::load()));
-    let (graphics_backend, wgpu30_active) =
-        select_graphics_backend(&preferences.borrow().graphics_mode)?;
+    let graphics_backend = match select_graphics_backend() {
+        Ok(selection) => selection,
+        Err(error) => {
+            let message = format!(
+                "O SUN V2 requer Slint WGPU 30 com Vulkan para apresentar frames SMS.\n\nO renderer não pôde ser inicializado: {error}\n\nAtualize o driver da GPU e confirme que o Vulkan está disponível. OpenGL não é um fallback válido para o runtime SMS."
+            );
+            let _ = rfd::MessageDialog::new()
+                .set_level(rfd::MessageLevel::Error)
+                .set_title("SUN V2 — Vulkan indisponível")
+                .set_description(&message)
+                .set_buttons(rfd::MessageButtons::Ok)
+                .show();
+            return Err(error);
+        }
+    };
     let window = MainWindow::new()?;
     apply_keyboard_mapping(&window, &preferences.borrow());
     let keyboard = Rc::new(RefCell::new(KeyboardInput::default()));
@@ -50,33 +63,31 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let video_presenter = Rc::new(RefCell::new(WgpuFramePresenter::default()));
     let session_worker = Rc::new(RefCell::new(None::<SmsDesktopWorker>));
     let gui_telemetry = Rc::new(RefCell::new(GuiTelemetry::default()));
-    let backend = BackendCapabilities::unavailable();
+    let backend = BackendCapabilities::integrated_idle();
 
-    if wgpu30_active {
-        let presenter = Rc::clone(&video_presenter);
-        let weak_window = window.as_weak();
-        window
-            .window()
-            .set_rendering_notifier(move |state, graphics_api| match (state, graphics_api) {
-                (
-                    slint::RenderingState::RenderingSetup,
-                    slint::GraphicsAPI::WGPU30 { device, queue, .. },
-                ) => {
-                    presenter.borrow_mut().initialize(device, queue);
-                    if let Some(window) = weak_window.upgrade() {
-                        window.set_graphics_backend("WGPU 30 / Vulkan".into());
-                    }
+    let presenter = Rc::clone(&video_presenter);
+    let weak_window = window.as_weak();
+    window
+        .window()
+        .set_rendering_notifier(move |state, graphics_api| match (state, graphics_api) {
+            (
+                slint::RenderingState::RenderingSetup,
+                slint::GraphicsAPI::WGPU30 { device, queue, .. },
+            ) => {
+                presenter.borrow_mut().initialize(device, queue);
+                if let Some(window) = weak_window.upgrade() {
+                    window.set_graphics_backend("WGPU 30 / Vulkan".into());
                 }
-                (slint::RenderingState::RenderingTeardown, _) => {
-                    if let Some(window) = weak_window.upgrade() {
-                        presenter.borrow_mut().reset(&window);
-                    } else {
-                        presenter.borrow_mut().reset_without_window();
-                    }
+            }
+            (slint::RenderingState::RenderingTeardown, _) => {
+                if let Some(window) = weak_window.upgrade() {
+                    presenter.borrow_mut().reset(&window);
+                } else {
+                    presenter.borrow_mut().reset_without_window();
                 }
-                _ => {}
-            })?;
-    }
+            }
+            _ => {}
+        })?;
 
     window.set_aspect_ratio(preferences.borrow().aspect_ratio.clone().into());
     window.set_crop_left_column(preferences.borrow().crop_left_column);
@@ -325,17 +336,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     );
                 }
             }
-            CommandId::SelectRendererOpenGl => {
-                command_preferences.borrow_mut().graphics_mode = "opengl".to_owned();
-                window.set_graphics_mode("opengl".into());
-                if let Err(error) = command_preferences.borrow().save() {
-                    window.set_status_text(format!("Preferência não salva: {error}").into());
-                } else {
-                    window.set_status_text(
-                        "OpenGL de compatibilidade selecionado. A alteração será aplicada ao reiniciar o SUN.".into(),
-                    );
-                }
-            }
             CommandId::Aspect4x3 => update_aspect(&window, &command_preferences, "4:3"),
             CommandId::Aspect1x1 => update_aspect(&window, &command_preferences, "1:1"),
             CommandId::Aspect16x9 => update_aspect(&window, &command_preferences, "16:9"),
@@ -389,8 +389,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     );
                     return;
                 }
-                if !wgpu30_active {
-                    window.set_status_text("Início bloqueado: o presenter de vídeo requer WGPU 30/Vulkan; OpenGL não possui adaptador SMS ativo.".into());
+                if !command_presenter.borrow().is_initialized() {
+                    window.set_status_text(
+                        "Início aguardando: o presenter WGPU 30/Vulkan ainda não recebeu o dispositivo gráfico do Slint.".into(),
+                    );
                     return;
                 }
                 let finished = command_worker
@@ -878,41 +880,19 @@ fn refresh_firmware_options(
     set_firmware_option_model(window, options, selected);
 }
 
-fn select_graphics_backend(
-    preferred: &str,
-) -> Result<(&'static str, bool), Box<dyn std::error::Error>> {
-    if preferred == "opengl" {
-        return slint::BackendSelector::new()
-            .require_opengl()
-            .select()
-            .map(|()| ("OpenGL (compatibilidade)", false))
-            .map_err(|error| {
-                std::io::Error::other(format!(
-                    "OpenGL de compatibilidade solicitado, mas não foi possível inicializar: {error}"
-                ))
-                .into()
-            });
-    }
-
+fn select_graphics_backend() -> Result<&'static str, Box<dyn std::error::Error>> {
     let mut settings = slint::wgpu_30::WGPUSettings::default();
     settings.backends = slint::wgpu_30::wgpu::Backends::VULKAN;
-    let wgpu_result = slint::BackendSelector::new()
+    slint::BackendSelector::new()
         .require_wgpu_30(slint::wgpu_30::WGPUConfiguration::Automatic(settings))
-        .select();
-
-    match wgpu_result {
-        Ok(()) => Ok(("WGPU 30 / Vulkan", true)),
-        Err(wgpu_error) => {
-            eprintln!("WGPU 30 / Vulkan indisponível ({wgpu_error}); tentando OpenGL.");
-            match slint::BackendSelector::new().require_opengl().select() {
-                Ok(()) => Ok(("OpenGL (fallback automático)", false)),
-                Err(opengl_error) => Err(std::io::Error::other(format!(
-                    "Não foi possível inicializar WGPU/Vulkan nem OpenGL. WGPU: {wgpu_error}; OpenGL: {opengl_error}"
-                ))
-                .into()),
-            }
-        }
-    }
+        .select()
+        .map(|()| "WGPU 30 / Vulkan")
+        .map_err(|error| {
+            std::io::Error::other(format!(
+                "Slint não conseguiu iniciar WGPU 30/Vulkan: {error}"
+            ))
+            .into()
+        })
 }
 
 /// The current runtime profile is SMS1 NTSC Japan; firmware territory is a

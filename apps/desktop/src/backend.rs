@@ -53,11 +53,24 @@ impl BackendCapabilities {
         }
     }
 
+    /// The SMS runtime and its desktop adapters are compiled and connected.
+    /// No emulated session exists until media is selected and the worker starts.
+    pub const fn integrated_idle() -> Self {
+        Self {
+            sms_session: false,
+            frame_output: true,
+            audio_output: true,
+            controller_input: true,
+        }
+    }
+
     pub fn status(self) -> &'static str {
         if self.sms_session {
-            "Backend SMS disponível"
+            "Sessão SMS ativa"
+        } else if self.frame_output && self.audio_output && self.controller_input {
+            "Runtime SMS1 integrado; aguardando seleção de ROM e início da sessão"
         } else {
-            "Runtime SMS1 aguardando seleção de mídia e inicialização da sessão"
+            "Backend SMS indisponível"
         }
     }
 }
@@ -813,17 +826,24 @@ mod tests {
     }
 
     #[test]
-    fn backend_starts_fail_closed_until_a_runtime_is_connected() {
+    fn integrated_runtime_is_not_misreported_as_an_active_session() {
+        let capabilities = BackendCapabilities::integrated_idle();
+        assert!(!capabilities.sms_session);
+        assert!(capabilities.frame_output);
+        assert!(capabilities.audio_output);
+        assert!(capabilities.controller_input);
+        assert!(capabilities.status().contains("Runtime SMS1 integrado"));
+        assert!(!capabilities.status().contains("indisponível"));
+    }
+
+    #[test]
+    fn unavailable_backend_is_reported_only_when_adapters_are_missing() {
         let capabilities = BackendCapabilities::unavailable();
         assert!(!capabilities.sms_session);
         assert!(!capabilities.frame_output);
         assert!(!capabilities.audio_output);
         assert!(!capabilities.controller_input);
-        assert!(
-            capabilities
-                .status()
-                .contains("aguardando seleção de mídia")
-        );
+        assert_eq!(capabilities.status(), "Backend SMS indisponível");
     }
 
     #[test]

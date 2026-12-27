@@ -18,6 +18,11 @@ pub struct WgpuFramePresenter {
 }
 
 impl WgpuFramePresenter {
+    /// Reports whether Slint's WGPU 30 rendering device has been attached.
+    pub fn is_initialized(&self) -> bool {
+        self.presenter.is_some()
+    }
+
     /// Selects presentation-only cropping of the first eight pixels per SMS line.
     ///
     /// The source runtime frame remains 256×192; only the uploaded host texture

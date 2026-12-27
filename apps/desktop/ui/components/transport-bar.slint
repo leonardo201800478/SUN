@@ -26,7 +26,7 @@ export component TransportBar inherits Rectangle {
         Rectangle { horizontal-stretch: 1; }
         Rectangle { width: 7px; height: 7px; border-radius: 4px; background: root.session-ready ? #78d7bd : #e7b66d; }
         Text {
-            text: root.session-ready ? "RUNTIME PRONTO" : "SEM RUNTIME SMS · TRANSPORTE BLOQUEADO";
+            text: root.session-ready ? "RUNTIME PRONTO" : "SESSÃO NÃO INICIADA · AGUARDANDO ROM";
             color: root.session-ready ? #78d7bd : #e7b66d;
             font-size: 9px;
             font-weight: 800;
