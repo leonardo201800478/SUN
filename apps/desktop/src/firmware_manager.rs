@@ -93,6 +93,13 @@ pub fn resolve_selected_firmware_boot_mode(
         .iter()
         .find(|entry| entry.descriptor.id() == descriptor_id)
         .ok_or_else(|| format!("Identificador de firmware não existe no catálogo: {descriptor_id}"))?;
+    if !supports_region(entry.id, "japan")
+        || !supports_console(entry.console, "sms1")
+    {
+        return Err(format!(
+            "Firmware {descriptor_id} não é compatível com o runtime ativo SMS1 NTSC Japão."
+        ));
+    }
     let path = Path::new(selected_path);
     let scanned = entries.iter().any(|scan| {
         scan.status == SmsFirmwareScanStatus::Identified
