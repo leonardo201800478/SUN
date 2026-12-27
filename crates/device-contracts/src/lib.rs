@@ -1232,8 +1232,8 @@ const SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity 
 /// Dedicated evidence for the admitted SMS1 PSG output decode window.
 const SMS1_PSG_SOFTWARE_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity {
     digest: [
-        242, 239, 167, 65, 166, 57, 255, 45, 195, 7, 214, 8, 125, 196, 62, 179,
-        114, 100, 140, 93, 202, 243, 41, 141, 207, 146, 201, 40, 71, 37, 214, 125,
+        242, 239, 167, 65, 166, 57, 255, 45, 195, 7, 214, 8, 125, 196, 62, 179, 114, 100, 140, 93,
+        202, 243, 41, 141, 207, 146, 201, 40, 71, 37, 214, 125,
     ],
     class: EvidenceClass::Observation,
     review: EvidenceReviewDisposition::Accepted,
@@ -2400,22 +2400,31 @@ mod tests {
         let authorization =
             resolve_software_compatibility_io_commit_authorization(selector, runtime).unwrap();
 
-        assert_eq!(authorization.basis(), IoAuthorizationBasis::SoftwareCompatibility);
+        assert_eq!(
+            authorization.basis(),
+            IoAuthorizationBasis::SoftwareCompatibility
+        );
         assert_eq!(
             authorization.evidence_digest(),
             [
-                242, 239, 167, 65, 166, 57, 255, 45, 195, 7, 214, 8, 125, 196, 62, 179,
-                114, 100, 140, 93, 202, 243, 41, 141, 207, 146, 201, 40, 71, 37, 214, 125,
+                242, 239, 167, 65, 166, 57, 255, 45, 195, 7, 214, 8, 125, 196, 62, 179, 114, 100,
+                140, 93, 202, 243, 41, 141, 207, 146, 201, 40, 71, 37, 214, 125,
             ]
         );
         assert_eq!(authorization.sms_hardware_profile(), None);
         assert_eq!(authorization.hardware_requirements(), None);
         assert_eq!(authorization.device().revision(), DeviceRevision::Unknown);
         for port in [0x0040, 0x007E, 0x007F, 0x1240, 0xAB7F] {
-            assert!(authorization.authorizes_port_write(port), "port={port:#06X}");
+            assert!(
+                authorization.authorizes_port_write(port),
+                "port={port:#06X}"
+            );
         }
         for port in [0x003F, 0x0080, 0x00BE, 0x00BF, 0x00DC] {
-            assert!(!authorization.authorizes_port_write(port), "port={port:#06X}");
+            assert!(
+                !authorization.authorizes_port_write(port),
+                "port={port:#06X}"
+            );
         }
 
         let wrong_window = IoCommitAuthorizationSelector::new(
