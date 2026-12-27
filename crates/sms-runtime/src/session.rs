@@ -372,8 +372,8 @@ impl SmsRuntime {
             vdp,
             psg,
         );
-        let mut runtime =
-            Self::new(machine, raster_cursor).map_err(SmsRuntimeSessionError::Raster)?;
+        let mut runtime = Self::new_with_context_authority(machine, raster_cursor, authority)
+            .map_err(SmsRuntimeSessionError::Raster)?;
         runtime
             .enable_software_modeled_raster()
             .map_err(SmsRuntimeSessionError::SoftwareRaster)?;
