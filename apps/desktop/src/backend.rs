@@ -952,8 +952,8 @@ mod tests {
     #[test]
     fn worker_applies_controller_input_from_running_command_queue() {
         use super::{WorkerCommand, WorkerStatus, run_sms_worker_loop};
-        use sun_sms_runtime::SmsControllerInput;
         use std::sync::mpsc;
+        use sun_sms_runtime::SmsControllerInput;
 
         let mut loop_rom = vec![0u8; 0x8000];
         loop_rom[..2].copy_from_slice(&[0x18, 0xFE]);
