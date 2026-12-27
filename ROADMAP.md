@@ -1,3 +1,14 @@
+## Operational checkpoint — 27/12/2026: snapshot composition
+
+- Main verified at 371e07648a7888c4db63013f4f315a9b6adb33a4; PR #2152 merged; CI #52064238127 SUCCESS post-merge.
+- The active candidate feat/sms-machine-composite-snapshot-v1-20261227 adds SmsMachineSnapshotV1 and SmsRuntimeSnapshotV1; it is not yet a PR and has no exact-HEAD CI validation.
+- Machine state composes bridge/Z80, memory, VDP, PSG, context, pending WAIT/I/O/mapper transaction state and raster state. Runtime state adds authority, partial frame assembly and pending completed frame.
+- Snapshot contract docs are in docs/sms/SMS_MACHINE_SNAPSHOT_V1.md and docs/sms/SMS_RUNTIME_SNAPSHOT_V1.md.
+- Candidate tests: 4 machine + 5 runtime. Explicit pending WAIT and pending I/O authorization round-trip tests remain acceptance gaps.
+- The snapshot is not persistence, a portable codec, full replay/G5, host audio/presentation capture or gameplay evidence. G1 remains DEFERRED; G2 PARTIAL/OPEN; G3 IN PROGRESS; G4–G7 NOT RUN.
+
+---
+
 > **Checkpoint operacional — 27/12/2026:** `main` = `afc763499af639ee0b6d4b0f4bf9fad7e996f6d3`; PR #2151 (DD/FD index classifiers) MERGED; CI pós-merge #52061086717 SUCCESS no SHA exato.
 > **Z80:** E7 CLOSED para `SMS1_NTSC_JAPAN`; RESET V2 e modularizações BASE/CB/ED/DD/FD integradas. Próximos marcos: snapshot composto Z80/SMS (Z80-08A), reconciliação dos sete espaços, E8/ZEXDOC/ZEXALL e BUSREQ/BUSACK conforme dependências.
 > **Produção atual:** PR #2152 — snapshot/restore versionado de `SmsMemory`. HEAD `789f9b2c56479cb3d6222d95183cbcccc74174b1` validado por workflow #52063506289 SUCCESS; workspace Windows fmt/Clippy/testes, Release, testes SMS direcionados, A08-5, R3 exact-source e higiene documental PASS. Squash merge pendente.
