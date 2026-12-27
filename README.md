@@ -1,8 +1,7 @@
-> **Checkpoint operacional — 26/12/2026:** `main` = `a25ac9e99ba2dbd016648072c7f5c75dac4b4921`. PR #2145/E7.6 integrada; CI pré-merge `52026064836`, R4 `52026064826` e CI pós-merge `52026439316` SUCCESS.
-> **E7:** CLOSED para o perfil de software `SMS1_NTSC_JAPAN`. WZ/MEMPTR e Q/flags estão integrados por famílias; F-023/V1 permanece OBSERVATION, e UNKNOWNs físicos não foram promovidos.
-> **Próxima produção:** PR #2146 RESET V2 em `feat/z80-reset-v2-sms1-ntsc-20261226`; implementação candidata inclui reset de três T-states, fencing CPU/adapter/CHRONOS, preservação de dispositivos e snapshots Z80 v48/bridge v2. CI/merge pendentes.
-> **Sequência:** concluir RESET V2, modularização/integração restante e então E8/ZEXDOC/ZEXALL; reconciliação dos sete espaços e BUSREQ/BUSACK continuam pendentes.
-> **Restrições:** PR #2050 HOLD; #2134 YM2413 fora do caminho crítico; sem ROM/BIOS ou teste manual.
+> **Checkpoint operacional — 27/12/2026:** `main` = `e5096cf178988a0d4aa779ed065393e4c5164168`. PRs #2148 CB decode, #2149 ED decode e #2150 BASE decode integradas; CI pós-merge #2150 `52056890715` SUCCESS.
+> **Z80:** E7 CLOSED para `SMS1_NTSC_JAPAN`; RESET V2 integrado. Modularização BASE/CB/ED concluída; modularização DD/FD index-prefix em andamento na PR #2151.
+> **Sequência:** concluir modularização DD/FD; então E8/ZEXDOC/ZEXALL, reconciliação diferencial dos sete espaços e BUSREQ/BUSACK conforme dependências.
+> **Restrições:** PR #2050 HOLD; #2134 YM2413 fora do caminho crítico; sem ROM/BIOS versionadas ou executadas antes da etapa manual autorizada.
 > Estado detalhado: [OPERATIONAL_STATE_20261226.md](OPERATIONAL_STATE_20261226.md).
 >
 > ---
