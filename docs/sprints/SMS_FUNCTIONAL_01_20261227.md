@@ -129,9 +129,13 @@ Não usar JIT, frame skipping, timing hacks, avanço de clocks independente, def
 | 2026-12-27 | S0 — mapper | COMPLETE | PR #2170; validated HEAD `1457b5710556dac6e6fc5b84de6f838bbaf13a60`; squash `ae6573eb762ef0dc8988f68a3644a88fc35d2762`; post-merge CI #52182593747 PASS | Mapper bit 7 admitted under bounded software profile; post-merge Release/workspace/SMS/quality PASS. |
 | 2026-12-27 | S0 — CI isolation guard | COMPLETE | PR #2180; validated HEAD `33943c1202efee2b46b0d95381088f8afbc91fb9`; squash `4bbcc5a636a42b42ac79a716b0f9d58cef880c1f`; CI #52183610649 PASS | PowerShell `-Include` false-positive corrected; exact active Cargo manifests remain forbidden under `legacy/v1`. Full post-merge workflow not run; combined Rust quality status PASS. |
 | 2026-12-27 | Sprint tracking | OPEN DRAFT | PR #2171; tracker HEAD atualizado por commit subsequente | Draft aberto; checklist será atualizado em cada avanço. |
-| 2026-12-27 | S2 — R9 vertical-scroll latch | MERGED / POST-MERGE CI IN PROGRESS | PR #2184; validated HEAD `2567a80d516a110d219a3c6bafbbd6104d8bd8f7`; squash `ea1bc1b89de8e94922b3f1bcb86a57ce1e6cffe4`; PR CI #52184795910 SUCCESS; post-merge #52185575701 IN_PROGRESS | Captura R9 uma vez por frame, retém durante paradas retomáveis e troca somente após FrameComplete; worker desktop deixou de passar zero constante. Não afirma fase física exata de VBlank. |
+| 2026-12-27 | S2 — R9 vertical-scroll latch | COMPLETE | PR #2184; validated HEAD `2567a80d516a110d219a3c6bafbbd6104d8bd8f7`; squash `ea1bc1b89de8e94922b3f1bcb86a57ce1e6cffe4`; PR CI #52184795910 SUCCESS; post-merge #52185575701 SUCCESS | Captura R9 uma vez por frame, retém durante paradas retomáveis e troca somente após FrameComplete; worker desktop deixou de passar zero constante. Não afirma fase física exata de VBlank. |
 | 2026-12-27 | S2 — sprite status latch | REBASED / CI PENDING | PR #2185; HEAD `66e4b70a8b3f78231b894ba3f6483f41b610d901`; base `ea1bc1b89de8e94922b3f1bcb86a57ce1e6cffe4` | Propaga collision/overflow sticky do avaliador Mode 4 ao estado do VDP em todos os caminhos de raster. Não libera `$BF` nem afirma timing horizontal físico. Codex review automático não concluiu por limite de uso; revisão automatizada não é evidência de aprovação. |
 | 2026-12-27 | S1 — controller WAIT sample | IMPLEMENTED CANDIDATE / CI PENDING | PR #2172; HEAD `932db1e2ebbd0c9319bb6ea4dcaeb78da2d1b569` | Corrige divergência entre decode/autorização de `$DC/$DD` e `software_modeled_wait_sample`; testes cobrem A/B e mirrors. Não altera registry nem libera operações não autorizadas.
+
+### Auditoria adicional — `$3F` TR/TH (27/12/2026)
+
+A revisão da implementação candidata encontrou mapeamento incorreto dos quatro sinais TR/TH: direção e output estavam associados a bits adjacentes incorretos, e os testes reproduziam a mesma inversão. O contrato foi corrigido na branch `feat-sms-controller-3f-memorycontrol-io-20261227`, HEAD `27c6a0127a7db2e5b3767a6de0ee8644caeac257`, com testes Z80 que distinguem P1/P2 TR e a leitura TH específica do perfil SMS1 NTSC Japão. Estado: IMPLEMENTED CANDIDATE / NOT VALIDATED / NOT MERGED. Referência: SMS Power Peripheral Ports. A correção não prova identidade física de revisão de placa.
 
 ## Inventário inicial de defeitos confirmados/relatados
 
@@ -139,7 +143,7 @@ Não usar JIT, frame skipping, timing hacks, avanço de clocks independente, def
 |---|---|---|
 | Mapper | `$FFFC <- 0x80` bloqueava primeiro probe observado | PR #2170 merged; post-merge CI PASS |
 | I/O controllers | WAIT sample não admitia `$DC/$DD` embora decoder/authorization conhecesse os controles | PR #2182 merged; faltam `$3F` TR/TH direction/output e `$3E` I/O enable bit |
-| I/O control | `$3F` e espelhamentos incompletos | PENDENTE |
+| I/O control | `$3F` e espelhamentos incompletos; primeira implementação tinha TR/TH bit mapping incorreto | CANDIDATE corrigido na branch `feat-sms-controller-3f-memorycontrol-io-20261227`; CI/PR pendentes |
 | Memory control | `$3E` apenas parcialmente modelado | PENDENTE |
 | VDP status | `$BF` core destrutivo existe, mas produção bloqueia; bus mask unresolved | PENDENTE / UNKNOWN elétrico |
 | VDP counters | `$7E/$7F` não integrados; `$7F` depende de TH latch e `$7E` muda em HCounter F4 | PENDENTE; investigação de contrato em curso |
