@@ -2201,7 +2201,7 @@ impl SmsMachine {
                         PortMatch::new(0x00BE, 0x00FF).unwrap(),
                         PortMatch::new(0x00BF, 0x00FF).unwrap(),
                         PortMatch::new(0x003E, 0x00FF).unwrap(),
-                        PortMatch::new(0x00C0, 0x00F0).unwrap(),
+                        PortMatch::new(0x00C0, 0x00E0).unwrap(),
                     ]
                     .contains(&authorization.port())
                     && matches!(
@@ -2230,7 +2230,7 @@ impl SmsMachine {
     fn io_write_port_match(decoded: SmsIoWriteTarget, port_address: u16) -> Option<PortMatch> {
         match decoded {
             SmsIoWriteTarget::PsgSoftwareCompatibility => PortMatch::new(0x0040, 0x00C0),
-            SmsIoWriteTarget::HighPortWriteNoEffect => PortMatch::new(0x00C0, 0x00F0),
+            SmsIoWriteTarget::HighPortWriteNoEffect => PortMatch::new(0x00C0, 0x00E0),
             _ if decoded.is_software_compatibility() => {
                 PortMatch::new(u16::from(port_address as u8), 0x00FF)
             }

@@ -88,7 +88,7 @@ pub(crate) const fn decode_sms_io_write(port: u16, data: u8) -> Option<SmsIoWrit
         return Some(SmsIoWriteTarget::PsgSoftwareCompatibility);
     }
     match port as u8 {
-        0xC0..=0xEF => Some(SmsIoWriteTarget::HighPortWriteNoEffect),
+        0xC0..=0xDF => Some(SmsIoWriteTarget::HighPortWriteNoEffect),
         0xBE => Some(SmsIoWriteTarget::VdpData),
         0xBF => Some(SmsIoWriteTarget::VdpControl),
         0x3E => Some(SmsIoWriteTarget::MemoryControlSystemRamEnable),
@@ -215,14 +215,14 @@ mod tests {
                 );
             }
         }
-        for low_port in [0xC0_u8, 0xDF, 0xEF] {
+        for low_port in [0xC0_u8, 0xDF] {
             assert_eq!(
                 decode_sms_io_write(0xAB00 | u16::from(low_port), 0x9F),
                 Some(SmsIoWriteTarget::HighPortWriteNoEffect),
                 "low port={low_port:#04X}"
             );
         }
-        for low_port in [0x3F_u8, 0x80, 0xF0, 0xF2, 0xF3, 0xFF] {
+        for low_port in [0x3F_u8, 0x80, 0xE0, 0xEF, 0xF0, 0xF2, 0xF3, 0xFF] {
             assert_eq!(
                 decode_sms_io_write(0xAB00 | u16::from(low_port), 0x9F),
                 None,

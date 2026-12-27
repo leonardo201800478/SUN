@@ -1232,8 +1232,8 @@ const SMS1_SOFTWARE_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdentity 
 /// Dedicated evidence for the admitted SMS1 high-port no-effect write window.
 const SMS1_HIGH_PORT_NO_EFFECT_EVIDENCE: EvidenceIdentity = EvidenceIdentity {
     digest: [
-        122, 224, 24, 136, 78, 185, 70, 143, 116, 17, 55, 103, 212, 151, 87, 74,
-        155, 227, 14, 50, 232, 100, 126, 216, 127, 31, 147, 114, 56, 94, 232, 78,
+        228, 220, 91, 67, 179, 236, 183, 70, 180, 117, 245, 236, 132, 88, 191, 63,
+        14, 122, 165, 19, 115, 117, 192, 219, 61, 137, 76, 73, 152, 88, 225, 132,
     ],
     class: EvidenceClass::Observation,
     review: EvidenceReviewDisposition::Accepted,
@@ -1291,7 +1291,7 @@ const SMS1_MEMORY_CONTROL_PORT: PortMatch = PortMatch {
 };
 const SMS1_HIGH_PORT_NO_EFFECT_WINDOW: PortMatch = PortMatch {
     value: 0x00C0,
-    mask: 0x00F0,
+    mask: 0x00E0,
 };
 const SMS1_CONTROLLER_PORT_A: PortMatch = PortMatch {
     value: 0x00C0,
