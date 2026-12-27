@@ -47,3 +47,10 @@ The completed frame is runtime-owned pending presentation data only; capturing i
 ## Acceptance gate
 
 Z80-08A remains PENDING until exact-HEAD CI and discriminating snapshot/restore tests pass. The runtime snapshot does not by itself close G5, establish complete replay, enable additional I/O, or make the SMS runtime commercially executable.
+
+
+## R1/G5 boundary
+
+The runtime snapshot composes the machine snapshot with runtime-owned context authority, sprite-limit mode, partial frame assembler and pending completed frame. It does not snapshot the global CHRONOS coordinator deadline/watermark book, external input/event queues, replay identity/log/digest/cursor, PCM queues, CPAL, WGPU, Slint or OS state. It is an in-memory process-local snapshot, not disk persistence, rewind or a complete R1/G5 replay artifact.
+
+**Candidate validation:** PR #2153, CI #52093576114 SUCCESS on HEAD `085e44e103294d860b9a589883d382731c0bc34a`. Merge remains pending.
