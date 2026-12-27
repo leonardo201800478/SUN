@@ -377,7 +377,7 @@ mod tests {
     use sun_sms_vdp::{
         CRAM_BYTES, REGISTER_COUNT, SmsVdpInitialState, VdpPartNumber, VRAM_BYTES,
     };
-    use sun_z80_core::{Z80ArchitecturalState, Z80Registers};
+    use sun_z80_core::{M1Prefix, Z80ArchitecturalState, Z80ExecutionSnapshot, Z80Registers};
 
     fn machine(context: SmsMachineContext, memory: SmsMemory) -> SmsMachine {
         let vdp = SmsVdp::new(SmsVdpInitialState {
@@ -504,6 +504,44 @@ mod tests {
             ))
         ));
         assert_eq!(media_target.snapshot().unwrap(), before);
+    }
+
+    #[test]
+    fn machine_snapshot_preserves_index_prefix_continuation_and_replay() {
+        let mut machine = machine(
+            software_context(7, 3),
+            linear_memory(&[0xDD, 0x21, 0x34, 0x12, 0x00]),
+        );
+        let constraints = AdvanceConstraints::new(MachineTime::from_ticks(u128::MAX));
+        let mut prefix_cut_reached = false;
+        for _ in 0..32 {
+            machine.step_tstate(constraints, None).unwrap();
+            if matches!(
+                machine.bridge.snapshot().cpu().execution,
+                Z80ExecutionSnapshot::M1(m1) if m1.prefix == M1Prefix::IndexIx
+            ) {
+                prefix_cut_reached = true;
+                break;
+            }
+        }
+        assert!(prefix_cut_reached, "Z80 did not expose the expected DD-prefix continuation");
+
+        let snapshot = machine.snapshot().unwrap();
+        assert!(matches!(
+            snapshot.bridge().cpu().execution,
+            Z80ExecutionSnapshot::M1(m1) if m1.prefix == M1Prefix::IndexIx
+        ));
+
+        for _ in 0..32 {
+            machine.step_tstate(constraints, None).unwrap();
+        }
+        let uninterrupted = machine.bridge.snapshot();
+
+        machine.restore_snapshot(&snapshot).unwrap();
+        for _ in 0..32 {
+            machine.step_tstate(constraints, None).unwrap();
+        }
+        assert_eq!(machine.bridge.snapshot(), uninterrupted);
     }
 
     #[test]
