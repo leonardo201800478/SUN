@@ -1244,7 +1244,7 @@ const SMS1_PSG_SOFTWARE_COMPATIBILITY_EVIDENCE: EvidenceIdentity = EvidenceIdent
     ),
 };
 
-const SMS1_COMPATIBILITY_PROFILE: ProfileIdentity = {
+const SMS1_COMPATIBILITY_PROFILE: ProfileIdentity = ProfileIdentity {
     id: "sms1-ntsc-japan",
     revision: 1,
     contract_version: 1,
