@@ -8,22 +8,43 @@ pub struct ControllerSnapshot {
     pub button_2: bool,
 }
 
+impl From<ControllerSnapshot> for sun_sms_runtime::SmsControllerInput {
+    fn from(snapshot: ControllerSnapshot) -> Self {
+        Self {
+            player1_up: snapshot.up,
+            player1_down: snapshot.down,
+            player1_left: snapshot.left,
+            player1_right: snapshot.right,
+            player1_button_1: snapshot.button_1,
+            player1_button_2: snapshot.button_2,
+            ..Self::default()
+        }
+    }
+}
+
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct KeyboardInput {
     snapshot: ControllerSnapshot,
 }
 
 impl KeyboardInput {
-    pub fn set(&mut self, action: &str, pressed: bool) {
-        match action {
-            "up" => self.snapshot.up = pressed,
-            "down" => self.snapshot.down = pressed,
-            "left" => self.snapshot.left = pressed,
-            "right" => self.snapshot.right = pressed,
-            "button1" => self.snapshot.button_1 = pressed,
-            "button2" => self.snapshot.button_2 = pressed,
-            _ => {}
+    /// Update one logical key and report whether the state actually changed.
+    /// Repeated key-down events therefore do not flood the worker command queue.
+    pub fn set(&mut self, action: &str, pressed: bool) -> bool {
+        let target = match action {
+            "up" => &mut self.snapshot.up,
+            "down" => &mut self.snapshot.down,
+            "left" => &mut self.snapshot.left,
+            "right" => &mut self.snapshot.right,
+            "button1" => &mut self.snapshot.button_1,
+            "button2" => &mut self.snapshot.button_2,
+            _ => return false,
+        };
+        if *target == pressed {
+            return false;
         }
+        *target = pressed;
+        true
     }
 
     pub fn release_all(&mut self) {
@@ -61,6 +82,15 @@ mod tests {
     use super::{ControllerSnapshot, KeyboardInput};
 
     #[test]
+    fn repeated_key_state_does_not_emit_duplicate_transitions() {
+        let mut input = KeyboardInput::default();
+        assert!(input.set("up", true));
+        assert!(!input.set("up", true));
+        assert!(input.set("up", false));
+        assert!(!input.set("unknown", true));
+    }
+
+    #[test]
     fn simultaneous_keyboard_directions_and_buttons_are_preserved() {
         let mut input = KeyboardInput::default();
         input.set("up", true);
@@ -75,6 +105,29 @@ mod tests {
                 ..ControllerSnapshot::default()
             }
         );
+    }
+
+    #[test]
+    fn keyboard_snapshot_maps_to_player_one_without_touching_player_two() {
+        let snapshot = ControllerSnapshot {
+            up: true,
+            right: true,
+            button_2: true,
+            ..ControllerSnapshot::default()
+        };
+        let input: sun_sms_runtime::SmsControllerInput = snapshot.into();
+        assert!(input.player1_up);
+        assert!(input.player1_right);
+        assert!(input.player1_button_2);
+        assert!(!input.player1_down);
+        assert!(!input.player1_left);
+        assert!(!input.player1_button_1);
+        assert!(!input.player2_up);
+        assert!(!input.player2_down);
+        assert!(!input.player2_left);
+        assert!(!input.player2_right);
+        assert!(!input.player2_button_1);
+        assert!(!input.player2_button_2);
     }
 
     #[test]

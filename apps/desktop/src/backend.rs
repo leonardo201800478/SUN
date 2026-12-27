@@ -15,9 +15,9 @@ use crate::audio_output::{
     create_sms1_software_audio_session,
 };
 use sun_sms_runtime::{
-    SMS1_NTSC_JAPAN, SMS1_NTSC_TICKS_PER_TSTATE, SmsCpuRunStopReason, SmsDiagnosticSnapshot,
-    SmsPendingIoOperation, SmsRuntime, SmsRuntimeBootMode, SmsRuntimeCompletedFrame,
-    SmsRuntimeMedia, SpriteLimitMode,
+    SMS1_NTSC_JAPAN, SMS1_NTSC_TICKS_PER_TSTATE, SmsControllerInput, SmsCpuRunStopReason,
+    SmsDiagnosticSnapshot, SmsPendingIoOperation, SmsRuntime, SmsRuntimeBootMode,
+    SmsRuntimeCompletedFrame, SmsRuntimeMedia, SpriteLimitMode,
 };
 
 static NEXT_SESSION_OWNER: AtomicU64 = AtomicU64::new(10_000);
@@ -195,6 +195,7 @@ pub struct DesktopFramePacket {
 
 enum WorkerCommand {
     ConsolePause,
+    SetControllerInput(SmsControllerInput),
     Pause,
     Resume,
     Reset,
@@ -215,10 +216,12 @@ pub struct SmsDesktopWorker {
 }
 
 impl SmsDesktopWorker {
-    /// Start one SMS1 software-modeled compatibility session on a worker thread.
-    pub fn start(
+    /// Start a session with the current host input state already applied before
+    /// the worker executes its first emulated frame.
+    pub fn start_with_controller_input(
         media: SmsRuntimeMedia,
         sprite_limit_mode: SpriteLimitMode,
+        initial_controller_input: SmsControllerInput,
     ) -> Result<Self, String> {
         let media_path = media.source().to_path_buf();
         let (command_tx, command_rx) = mpsc::channel();
@@ -232,6 +235,7 @@ impl SmsDesktopWorker {
                     media,
                     media_path,
                     sprite_limit_mode,
+                    initial_controller_input,
                     command_rx,
                     frame_tx,
                     status_tx,
@@ -250,6 +254,11 @@ impl SmsDesktopWorker {
     /// Request the console's physical PAUSE-button behavior (Z80 NMI).
     pub fn console_pause(&self) {
         let _ = self.commands.send(WorkerCommand::ConsolePause);
+    }
+
+    /// Publish the current logical joypad state to the emulated SMS ports.
+    pub fn set_controller_input(&self, input: SmsControllerInput) {
+        let _ = self.commands.send(WorkerCommand::SetControllerInput(input));
     }
 
     pub fn pause(&self) {
@@ -355,11 +364,12 @@ fn run_sms_worker(
     media: SmsRuntimeMedia,
     media_path: PathBuf,
     sprite_limit_mode: SpriteLimitMode,
+    initial_controller_input: SmsControllerInput,
     commands: Receiver<WorkerCommand>,
     frames: SyncSender<DesktopFramePacket>,
     statuses: Sender<WorkerStatus>,
 ) {
-    let session = match create_session(media, sprite_limit_mode) {
+    let mut session = match create_session(media, sprite_limit_mode) {
         Ok(session) => session,
         Err(error) => {
             let _ = statuses.send(WorkerStatus::InitFailed(
@@ -371,6 +381,7 @@ fn run_sms_worker(
             return;
         }
     };
+    session.set_controller_input(initial_controller_input);
     run_sms_worker_loop(
         session,
         media_path,
@@ -404,6 +415,7 @@ fn run_sms_worker_loop<S, R>(
     ));
 
     let mut sprite_limit_mode = sprite_limit_mode;
+    let mut controller_input = session.runtime().machine().controller_input();
     let mut paused = false;
     let mut single_step = false;
     let mut produced_frames = 0_u64;
@@ -419,6 +431,10 @@ fn run_sms_worker_loop<S, R>(
                     let _ = statuses.send(WorkerStatus::Info(
                         "PAUSE do console recebido; borda NMI latched no Z80. O worker permanece no estado de transporte atual.".to_owned(),
                     ));
+                }
+                Ok(WorkerCommand::SetControllerInput(input)) => {
+                    controller_input = input;
+                    session.set_controller_input(input);
                 }
                 Ok(WorkerCommand::Pause) => {}
                 Ok(WorkerCommand::Resume) => {
@@ -457,6 +473,7 @@ fn run_sms_worker_loop<S, R>(
                 Ok(WorkerCommand::Reset) => {
                     match on_reset(&mut session, &media_path, sprite_limit_mode) {
                         Ok(()) => {
+                            session.set_controller_input(controller_input);
                             paused = false;
                             produced_frames = 0;
                             mode4_frames = 0;
@@ -497,6 +514,11 @@ fn run_sms_worker_loop<S, R>(
                 ));
                 continue;
             }
+            Ok(WorkerCommand::SetControllerInput(input)) => {
+                controller_input = input;
+                session.set_controller_input(input);
+                continue;
+            }
             Ok(WorkerCommand::Pause) => {
                 paused = true;
                 let _ = statuses.send(WorkerStatus::Info(
@@ -512,6 +534,7 @@ fn run_sms_worker_loop<S, R>(
             Ok(WorkerCommand::Reset) => {
                 match on_reset(&mut session, &media_path, sprite_limit_mode) {
                     Ok(()) => {
+                        session.set_controller_input(controller_input);
                         produced_frames = 0;
                         mode4_frames = 0;
                         unconfigured_frames = 0;
@@ -844,6 +867,122 @@ mod tests {
             pcm_capacity: 4096,
         };
         crate::audio_output::SmsAudioSession::new(runtime, FakeTestSink::running(), config).unwrap()
+    }
+
+    #[test]
+    fn worker_applies_controller_input_while_paused_without_advancing_chronos() {
+        use super::{WorkerCommand, WorkerStatus, run_sms_worker_loop};
+        use std::sync::mpsc;
+        use sun_sms_runtime::SmsControllerInput;
+
+        let mut loop_rom = vec![0u8; 0x8000];
+        loop_rom[..2].copy_from_slice(&[0x18, 0xFE]);
+        let session = make_test_worker_session(11_003, loop_rom);
+        let (cmd_tx, cmd_rx) = mpsc::channel();
+        let (frame_tx, frame_rx) = mpsc::sync_channel(1);
+        let (status_tx, status_rx) = mpsc::channel();
+        let input = SmsControllerInput {
+            player1_up: true,
+            player1_button_1: true,
+            ..SmsControllerInput::default()
+        };
+        cmd_tx.send(WorkerCommand::Pause).unwrap();
+        cmd_tx
+            .send(WorkerCommand::SetControllerInput(input))
+            .unwrap();
+        cmd_tx.send(WorkerCommand::Reset).unwrap();
+        cmd_tx.send(WorkerCommand::Reset).unwrap();
+        cmd_tx.send(WorkerCommand::Stop).unwrap();
+
+        let handle = std::thread::spawn(move || {
+            let mut reset_count = 0_u8;
+            run_sms_worker_loop(
+                session,
+                std::path::PathBuf::from("worker-input.sms"),
+                sun_sms_runtime::SpriteLimitMode::HardwareLimit,
+                cmd_rx,
+                frame_tx,
+                status_tx,
+                move |session, _, _| {
+                    assert_eq!(
+                        session.runtime().machine().controller_input(),
+                        input,
+                        "controller state must be present before and after session recreation"
+                    );
+                    assert_eq!(
+                        session.current_time().ticks(),
+                        0,
+                        "input publication while transport-paused must not advance CHRONOS"
+                    );
+                    if reset_count == 0 {
+                        let mut reset_rom = vec![0u8; 0x8000];
+                        reset_rom[..2].copy_from_slice(&[0x18, 0xFE]);
+                        *session = make_test_worker_session(11_005, reset_rom);
+                    }
+                    reset_count = reset_count.saturating_add(1);
+                    Ok(())
+                },
+            );
+        });
+        handle.join().unwrap();
+        assert!(frame_rx.try_recv().is_err());
+        let statuses = status_rx.try_iter().collect::<Vec<_>>();
+        assert_eq!(
+            statuses
+                .iter()
+                .filter(|status| matches!(status, WorkerStatus::ResetComplete))
+                .count(),
+            2
+        );
+    }
+
+    #[test]
+    fn worker_applies_controller_input_from_running_command_queue() {
+        use super::{WorkerCommand, WorkerStatus, run_sms_worker_loop};
+        use std::sync::mpsc;
+        use sun_sms_runtime::SmsControllerInput;
+
+        let mut loop_rom = vec![0u8; 0x8000];
+        loop_rom[..2].copy_from_slice(&[0x18, 0xFE]);
+        let session = make_test_worker_session(11_004, loop_rom);
+        let (cmd_tx, cmd_rx) = mpsc::channel();
+        let (frame_tx, frame_rx) = mpsc::sync_channel(1);
+        let (status_tx, status_rx) = mpsc::channel();
+        let input = SmsControllerInput {
+            player1_right: true,
+            player1_button_2: true,
+            ..SmsControllerInput::default()
+        };
+        cmd_tx
+            .send(WorkerCommand::SetControllerInput(input))
+            .unwrap();
+        cmd_tx.send(WorkerCommand::Pause).unwrap();
+        cmd_tx.send(WorkerCommand::Reset).unwrap();
+        cmd_tx.send(WorkerCommand::Stop).unwrap();
+
+        let handle = std::thread::spawn(move || {
+            run_sms_worker_loop(
+                session,
+                std::path::PathBuf::from("worker-input-running.sms"),
+                sun_sms_runtime::SpriteLimitMode::HardwareLimit,
+                cmd_rx,
+                frame_tx,
+                status_tx,
+                move |session, _, _| {
+                    assert_eq!(session.runtime().machine().controller_input(), input);
+                    assert_eq!(session.current_time().ticks(), 0);
+                    Ok(())
+                },
+            );
+        });
+        handle.join().unwrap();
+        assert!(frame_rx.try_recv().is_err());
+        let statuses = status_rx.try_iter().collect::<Vec<_>>();
+        assert!(
+            statuses
+                .iter()
+                .any(|status| matches!(status, WorkerStatus::ResetComplete))
+        );
     }
 
     #[test]

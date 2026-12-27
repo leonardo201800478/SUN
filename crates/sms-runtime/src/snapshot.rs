@@ -7,11 +7,11 @@
 use super::*;
 use sun_sms_machine::{
     SMS_MACHINE_CONTEXT_AUTHORITY_SNAPSHOT_VERSION, SmsMachineContextAuthoritySnapshot,
-    SmsMachineSnapshotError, SmsMachineSnapshotV1,
+    SmsMachineSnapshotError, SmsMachineSnapshotV2,
 };
 use sun_sms_vdp::VdpRgbScanline;
 
-pub const SMS_RUNTIME_SNAPSHOT_VERSION: u16 = 1;
+pub const SMS_RUNTIME_SNAPSHOT_VERSION: u16 = 2;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct SmsRuntimeFrameAssemblerSnapshot {
@@ -88,21 +88,21 @@ impl SmsRuntimeFrameAssemblerSnapshot {
 
 /// Versioned composition of machine state and runtime-owned frame assembly.
 #[derive(Debug, Clone)]
-pub struct SmsRuntimeSnapshotV1 {
+pub struct SmsRuntimeSnapshotV2 {
     version: u16,
-    machine: SmsMachineSnapshotV1,
+    machine: SmsMachineSnapshotV2,
     context_authority: Option<SmsMachineContextAuthoritySnapshot>,
     sprite_limit_mode: SpriteLimitMode,
     frame_assembler: Option<SmsRuntimeFrameAssemblerSnapshot>,
     pending_completed_frame: Option<SmsRuntimeFrame>,
 }
 
-impl SmsRuntimeSnapshotV1 {
+impl SmsRuntimeSnapshotV2 {
     pub const fn version(&self) -> u16 {
         self.version
     }
 
-    pub const fn machine(&self) -> &SmsMachineSnapshotV1 {
+    pub const fn machine(&self) -> &SmsMachineSnapshotV2 {
         &self.machine
     }
 
@@ -133,8 +133,8 @@ impl From<SmsMachineSnapshotError> for SmsRuntimeSnapshotError {
 
 impl SmsRuntime {
     /// Capture machine, context-authority, raster and frame-assembly state.
-    pub fn snapshot(&self) -> Result<SmsRuntimeSnapshotV1, SmsRuntimeSnapshotError> {
-        let snapshot = SmsRuntimeSnapshotV1 {
+    pub fn snapshot(&self) -> Result<SmsRuntimeSnapshotV2, SmsRuntimeSnapshotError> {
+        let snapshot = SmsRuntimeSnapshotV2 {
             version: SMS_RUNTIME_SNAPSHOT_VERSION,
             machine: self.machine.snapshot()?,
             context_authority: self
@@ -156,7 +156,7 @@ impl SmsRuntime {
     /// presentation state.
     pub fn validate_snapshot(
         &self,
-        snapshot: &SmsRuntimeSnapshotV1,
+        snapshot: &SmsRuntimeSnapshotV2,
     ) -> Result<(), SmsRuntimeSnapshotError> {
         if snapshot.version != SMS_RUNTIME_SNAPSHOT_VERSION {
             return Err(SmsRuntimeSnapshotError::UnsupportedVersion {
@@ -222,7 +222,7 @@ impl SmsRuntime {
     /// before machine mutation; machine restore itself preflights all devices.
     pub fn restore_snapshot(
         &mut self,
-        snapshot: &SmsRuntimeSnapshotV1,
+        snapshot: &SmsRuntimeSnapshotV2,
     ) -> Result<(), SmsRuntimeSnapshotError> {
         self.validate_snapshot(snapshot)?;
         let staged_assembler = snapshot
@@ -427,7 +427,7 @@ mod tests {
 
     fn assert_machine_snapshot_components_unchanged(
         machine: &SmsMachine,
-        before: &SmsMachineSnapshotV1,
+        before: &SmsMachineSnapshotV2,
     ) {
         let after = machine.snapshot().unwrap();
         assert_eq!(after.bridge(), before.bridge());
@@ -468,6 +468,26 @@ mod tests {
         .unwrap();
         assert_eq!(actual, expected);
         assert_eq!(actual.scanlines.len(), VDP_MODE4_STATIC_FRAME_LINES);
+    }
+
+    #[test]
+    fn runtime_snapshot_round_trips_controller_input_state() {
+        let mut source = runtime(1);
+        let input = SmsControllerInput {
+            player1_down: true,
+            player1_button_1: true,
+            player2_left: true,
+            player2_button_2: true,
+            ..SmsControllerInput::default()
+        };
+        source.set_controller_input(input);
+
+        let snapshot = source.snapshot().unwrap();
+        let mut restored = runtime(1);
+        restored.set_controller_input(SmsControllerInput::default());
+        restored.restore_snapshot(&snapshot).unwrap();
+
+        assert_eq!(restored.machine.controller_input(), input);
     }
 
     #[test]

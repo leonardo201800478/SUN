@@ -26,7 +26,7 @@ pub use raster_dispatch::{
 };
 pub use snapshot::{
     SMS_MACHINE_CONTEXT_AUTHORITY_SNAPSHOT_VERSION, SMS_MACHINE_SNAPSHOT_VERSION,
-    SmsMachineContextAuthoritySnapshot, SmsMachineSnapshotError, SmsMachineSnapshotV1,
+    SmsMachineContextAuthoritySnapshot, SmsMachineSnapshotError, SmsMachineSnapshotV2,
 };
 
 use core::{convert::Infallible, fmt};
@@ -287,6 +287,77 @@ impl SmsMachineContext {
     }
 }
 
+/// Logical controller inputs for the two standard SMS joypads.
+///
+/// Port encoding is performed by the machine, not by the desktop frontend.
+/// SMS controller bits are active-low: a pressed switch clears its input bit.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct SmsControllerInput {
+    pub player1_up: bool,
+    pub player1_down: bool,
+    pub player1_left: bool,
+    pub player1_right: bool,
+    pub player1_button_1: bool,
+    pub player1_button_2: bool,
+    pub player2_up: bool,
+    pub player2_down: bool,
+    pub player2_left: bool,
+    pub player2_right: bool,
+    pub player2_button_1: bool,
+    pub player2_button_2: bool,
+}
+
+impl SmsControllerInput {
+    /// Active-low value presented by SMS I/O port $DC.
+    pub const fn port_dc_value(self) -> u8 {
+        let mut value = 0xFF;
+        if self.player1_up {
+            value &= !0x01;
+        }
+        if self.player1_down {
+            value &= !0x02;
+        }
+        if self.player1_left {
+            value &= !0x04;
+        }
+        if self.player1_right {
+            value &= !0x08;
+        }
+        if self.player1_button_1 {
+            value &= !0x10;
+        }
+        if self.player1_button_2 {
+            value &= !0x20;
+        }
+        if self.player2_up {
+            value &= !0x40;
+        }
+        if self.player2_down {
+            value &= !0x80;
+        }
+        value
+    }
+
+    /// Active-low value presented by SMS I/O port $DD.
+    /// Reset, cartridge CONT and TH inputs remain released/high in this slice.
+    pub const fn port_dd_value(self) -> u8 {
+        let mut value = 0xFF;
+        if self.player2_left {
+            value &= !0x01;
+        }
+        if self.player2_right {
+            value &= !0x02;
+        }
+        if self.player2_button_1 {
+            value &= !0x04;
+        }
+        if self.player2_button_2 {
+            value &= !0x08;
+        }
+        value
+    }
+}
+
 /// First composition root for the SMS vertical slice.
 ///
 /// The supplied clock and all device initial states are explicit inputs. This
@@ -306,6 +377,7 @@ pub struct SmsMachine {
     vdp: SmsVdp,
     psg: SmsPsg,
     controller_port_3f: u8,
+    controller_input: SmsControllerInput,
     active_instruction_id: Option<u64>,
     // Keep the exact WAIT observation until CHRONOS grants its sampling T-state.
     pending_wait_sample: Option<WaitSampleInput>,
@@ -375,6 +447,7 @@ impl SmsMachine {
             vdp,
             psg,
             controller_port_3f: 0xFF,
+            controller_input: SmsControllerInput::default(),
             active_instruction_id: None,
             pending_wait_sample: None,
             wait_sample_cursor: None,
@@ -446,12 +519,19 @@ impl SmsMachine {
                     None if pins.phase == sun_z80_core::IoCyclePhase::T1 => {
                         let operation = IoOperationId::new("sms1.vdp.data-read")?;
                         let port = PortMatch::new(0x00BE, 0x00FF)?;
+                        let effect_disposition = IoReadEffectDisposition::StatefulSample {
+                            effect: IoReadEffectId::new("sms1.vdp.data-read")?,
+                        };
                         let Ok(authorization) = self.resolve_io_read_authorization(operation, port)
                         else {
                             return None;
                         };
-                        self.io_read_authorization_matches_context(authorization)
-                            && authorization.authorizes_port_read(pins.port_address)
+                        self.io_read_authorization_matches_context(
+                            authorization,
+                            operation,
+                            port,
+                            effect_disposition,
+                        ) && authorization.authorizes_port_read(pins.port_address)
                     }
                     None => false,
                 };
@@ -552,6 +632,19 @@ impl SmsMachine {
         operation: IoOperationId,
         port: PortMatch,
     ) -> Result<IoReadAuthorization, AuthorizationError> {
+        let effect = IoReadEffectDisposition::StatefulSample {
+            effect: IoReadEffectId::new(operation.as_str())
+                .ok_or(AuthorizationError::InvalidSelector)?,
+        };
+        self.resolve_io_read_authorization_with_effect(operation, port, effect)
+    }
+
+    fn resolve_io_read_authorization_with_effect(
+        &self,
+        operation: IoOperationId,
+        port: PortMatch,
+        effect_disposition: IoReadEffectDisposition,
+    ) -> Result<IoReadAuthorization, AuthorizationError> {
         let software_model = self
             .context
             .device_model
@@ -561,10 +654,7 @@ impl SmsMachine {
             .ok_or(AuthorizationError::InvalidSelector)?;
         let contract = IoReadOperationContract::new(
             IoReadSampleBoundary::T3Inference,
-            IoReadEffectDisposition::StatefulSample {
-                effect: IoReadEffectId::new(operation.as_str())
-                    .ok_or(AuthorizationError::InvalidSelector)?,
-            },
+            effect_disposition,
             IoReadDriveDisposition::FullByteDriven,
         );
         let selector = IoReadAuthorizationSelector::new(
@@ -1403,18 +1493,55 @@ impl SmsMachine {
                         });
                     }
                     None if pins.phase == sun_z80_core::IoCyclePhase::T1 => {
-                        let operation = IoOperationId::new("sms1.vdp.data-read")
+                        let (operation_name, port_value, port_mask, effect_disposition) =
+                            match decoded {
+                                SmsIoReadTarget::VdpData => (
+                                    "sms1.vdp.data-read",
+                                    0x00BE,
+                                    0x00FF,
+                                    IoReadEffectDisposition::StatefulSample {
+                                        effect: IoReadEffectId::new("sms1.vdp.data-read").ok_or(
+                                            SmsMachineError::IoAuthorizationContextMismatch,
+                                        )?,
+                                    },
+                                ),
+                                SmsIoReadTarget::ControllerPortA => (
+                                    "sms1.controller.port-a-read",
+                                    0x00C0,
+                                    0x00C1,
+                                    IoReadEffectDisposition::NoStateMutation,
+                                ),
+                                SmsIoReadTarget::ControllerPortB => (
+                                    "sms1.controller.port-b-read",
+                                    0x00C1,
+                                    0x00C1,
+                                    IoReadEffectDisposition::NoStateMutation,
+                                ),
+                                SmsIoReadTarget::VdpStatus => {
+                                    return Ok(MachineStepOutcome::BlockUnresolved {
+                                        reason: MachineStepBlockReason::IoReadAuthorizationMissing,
+                                    });
+                                }
+                            };
+                        let operation = IoOperationId::new(operation_name)
                             .ok_or(SmsMachineError::IoAuthorizationContextMismatch)?;
-                        let port = PortMatch::new(0x00BE, 0x00FF)
+                        let port = PortMatch::new(port_value, port_mask)
                             .ok_or(SmsMachineError::IoAuthorizationContextMismatch)?;
-                        let Ok(authorization) = self.resolve_io_read_authorization(operation, port)
-                        else {
+                        let Ok(authorization) = self.resolve_io_read_authorization_with_effect(
+                            operation,
+                            port,
+                            effect_disposition,
+                        ) else {
                             return Ok(MachineStepOutcome::BlockUnresolved {
                                 reason: MachineStepBlockReason::IoReadAuthorizationMissing,
                             });
                         };
-                        if !self.io_read_authorization_matches_context(authorization)
-                            || !authorization.authorizes_port_read(pins.port_address)
+                        if !self.io_read_authorization_matches_context(
+                            authorization,
+                            operation,
+                            port,
+                            effect_disposition,
+                        ) || !authorization.authorizes_port_read(pins.port_address)
                         {
                             return Ok(MachineStepOutcome::BlockUnresolved {
                                 reason: MachineStepBlockReason::IoReadAuthorizationMissing,
@@ -1798,15 +1925,46 @@ impl SmsMachine {
             && pins.phase == sun_z80_core::IoCyclePhase::T3
             && pins.data_sample
         {
-            let (bridge, vdp) = (&mut self.bridge, &mut self.vdp);
-            let sample = bridge
-                .sample_read_staged(grant, vdp, 0xD001, |candidate| {
-                    Ok::<u64, Infallible>(u64::from(candidate.read_data_port()))
-                })
-                .map_err(|error| match error {
-                    CommitError::Transaction(error) => SmsMachineError::VdpReadSampleCommit(error),
-                    CommitError::Effect(never) => match never {},
-                })?;
+            let sample = match decode_sms_io_read(pins.port_address) {
+                Some(SmsIoReadTarget::VdpData) => {
+                    let (bridge, vdp) = (&mut self.bridge, &mut self.vdp);
+                    bridge
+                        .sample_read_staged(grant, vdp, 0xD001, |candidate| {
+                            Ok::<u64, Infallible>(u64::from(candidate.read_data_port()))
+                        })
+                        .map_err(|error| match error {
+                            CommitError::Transaction(error) => {
+                                SmsMachineError::VdpReadSampleCommit(error)
+                            }
+                            CommitError::Effect(never) => match never {},
+                        })?
+                }
+                Some(SmsIoReadTarget::ControllerPortA) => {
+                    let value = if self.memory.memory_control().io_enabled() {
+                        self.controller_input.port_dc_value()
+                    } else {
+                        0xFF
+                    };
+                    self.bridge
+                        .sample_read(grant, value)
+                        .map_err(SmsMachineError::Bridge)?
+                }
+                Some(SmsIoReadTarget::ControllerPortB) => {
+                    let value = if self.memory.memory_control().io_enabled() {
+                        self.controller_input.port_dd_value()
+                    } else {
+                        0xFF
+                    };
+                    self.bridge
+                        .sample_read(grant, value)
+                        .map_err(SmsMachineError::Bridge)?
+                }
+                Some(SmsIoReadTarget::VdpStatus) | None => {
+                    return Ok(MachineStepOutcome::BlockUnresolved {
+                        reason: MachineStepBlockReason::IoReadAuthorizationMissing,
+                    });
+                }
+            };
             input.io_sample = Some(sample);
         }
 
@@ -1960,7 +2118,13 @@ impl SmsMachine {
         }
     }
 
-    fn io_read_authorization_matches_context(&self, authorization: IoReadAuthorization) -> bool {
+    fn io_read_authorization_matches_context(
+        &self,
+        authorization: IoReadAuthorization,
+        operation: IoOperationId,
+        port: PortMatch,
+        effect_disposition: IoReadEffectDisposition,
+    ) -> bool {
         self.is_sms1_software_compatibility_context()
             && authorization.basis() == IoAuthorizationBasis::SoftwareCompatibility
             && authorization.profile() == self.context.profile()
@@ -1971,14 +2135,10 @@ impl SmsMachine {
             && authorization.hardware_requirements().is_none()
             && authorization.owner_id() == self.context.z80_owner()
             && authorization.generation() == self.context.generation()
-            && authorization.operation().as_str() == "sms1.vdp.data-read"
-            && authorization.port() == PortMatch::new(0x00BE, 0x00FF).unwrap()
+            && authorization.operation() == operation
+            && authorization.port() == port
             && authorization.sample_boundary() == IoReadSampleBoundary::T3Inference
-            && matches!(
-                authorization.effect_disposition(),
-                IoReadEffectDisposition::StatefulSample { effect }
-                    if effect.as_str() == "sms1.vdp.data-read"
-            )
+            && authorization.effect_disposition() == effect_disposition
             && authorization.drive_disposition() == IoReadDriveDisposition::FullByteDriven
             && authorization.evidence_class() == DeviceEvidenceClass::Observation
             && authorization.evidence_review_disposition()
@@ -2149,9 +2309,21 @@ impl SmsMachine {
     pub const fn last_mapper_write_receipt(&self) -> Option<SegaMapperWriteReceipt> {
         self.last_mapper_write_receipt
     }
-    /// Current active-low controller input snapshot for port $3F.
+    /// Current output/direction latch for controller port $3F.
     pub const fn controller_port_3f(&self) -> u8 {
         self.controller_port_3f
+    }
+
+    /// Replace the logical state of both standard SMS joypads.
+    ///
+    /// This is an input-state update only: it does not advance CHRONOS or
+    /// mutate CPU, VDP, PSG, mapper, or bus transaction state.
+    pub fn set_controller_input(&mut self, input: SmsControllerInput) {
+        self.controller_input = input;
+    }
+
+    pub const fn controller_input(&self) -> SmsControllerInput {
+        self.controller_input
     }
 
     /// Render the current stable VDP state as a static SMS1 Mode 4 RGB8 frame.
@@ -5347,6 +5519,63 @@ mod tests {
         );
 
         assert_eq!(machine.bridge().cpu().architectural_state(), state);
+    }
+
+    #[test]
+    fn sms_controller_input_encodes_active_low_port_values() {
+        let input = SmsControllerInput {
+            player1_up: true,
+            player1_button_2: true,
+            player2_down: true,
+            player2_button_1: true,
+            ..SmsControllerInput::default()
+        };
+        assert_eq!(input.port_dc_value(), 0x5E);
+        assert_eq!(input.port_dd_value(), 0xFB);
+        assert_eq!(SmsControllerInput::default().port_dc_value(), 0xFF);
+        assert_eq!(SmsControllerInput::default().port_dd_value(), 0xFF);
+    }
+
+    #[test]
+    fn z80_reads_live_controller_inputs_from_sms_io_ports() {
+        let mut machine = synthetic_machine_with_context(
+            vec![0xDB, 0xDC, 0xDB, 0xDD],
+            0,
+            Z80Registers::default(),
+            software_compatibility_context(),
+        );
+        let input = SmsControllerInput {
+            player1_up: true,
+            player1_button_2: true,
+            player2_down: true,
+            player2_button_1: true,
+            ..SmsControllerInput::default()
+        };
+        machine.set_controller_input(input);
+
+        machine.begin_instruction().unwrap();
+        let first_opcode = loop {
+            match fixture_step_supported(&mut machine) {
+                MachineStepOutcome::TStateCompleted { .. } => {}
+                MachineStepOutcome::InstructionBoundary { opcode } => break opcode,
+                other => panic!("IN A,($DC) did not complete: {other:?}"),
+            }
+        };
+        assert_eq!(first_opcode, 0xDB);
+        machine.acknowledge_instruction_boundary().unwrap();
+        assert_eq!(machine.bridge().cpu().registers().a, 0x5E);
+
+        machine.begin_instruction().unwrap();
+        let second_opcode = loop {
+            match fixture_step_supported(&mut machine) {
+                MachineStepOutcome::TStateCompleted { .. } => {}
+                MachineStepOutcome::InstructionBoundary { opcode } => break opcode,
+                other => panic!("IN A,($DD) did not complete: {other:?}"),
+            }
+        };
+        assert_eq!(second_opcode, 0xDB);
+        machine.acknowledge_instruction_boundary().unwrap();
+        assert_eq!(machine.bridge().cpu().registers().a, 0xFB);
     }
 
     #[test]

@@ -599,6 +599,14 @@ where
         })
     }
 
+    /// Publish host controller state to the emulated SMS input ports.
+    ///
+    /// This changes only the machine's external input latch; it does not
+    /// advance CHRONOS or alter the audio/video pipeline.
+    pub fn set_controller_input(&mut self, input: sun_sms_runtime::SmsControllerInput) {
+        self.runtime.set_controller_input(input);
+    }
+
     /// Request the Master System's physical PAUSE-button behavior (Z80 NMI).
     ///
     /// This only latches the input at the current machine boundary. CHRONOS and

@@ -1,8 +1,14 @@
 # SUN V2 — estado de trabalho
 
 **Atualizado:** 27/12/2026
-**Main de referência:** `d787a7c0aca3f62e2011e077dcb38645357dbeb9`
-**CI pós-merge #2158:** #52146266748 SUCCESS.
+**Main de referência:** `d588de15b64e37c2cd4fc48f7eb224f69dac8b38`
+**CI pós-merge #2162:** #52152917624 SUCCESS.
+
+## Marcos recentes
+
+- PR #2161: readiness do runtime SMS1 e separação da região de firmware do perfil temporal integradas.
+- PR #2162: botão físico PAUSE encaminhado como borda NMI ao Z80; pausa de transporte permanece independente. CI da PR #52152568152 e CI pós-merge #52152917624 SUCCESS.
+- Limite atual do PAUSE: o worker consome comandos entre operações de frame; não há alegação de latência sub-frame.
 
 ## Marcos integrados
 
@@ -33,7 +39,15 @@ A composição desktop/runtime, worker, raster por CHRONOS, captura de frames/PS
 
 ## GUI e execução
 
-A correção em revisão nesta branch faz `session-ready` refletir a criação bem-sucedida do runtime e da sessão de áudio: o worker só confirma readiness no primeiro `WorkerStatus::Info`. Falha de inicialização mantém a sessão não pronta e permite nova tentativa. Esse estado não significa que a ROM executa gameplay; input ainda não chega à máquina, firmware selecionado não compõe o boot e leituras I/O/VDP continuam com gates documentados.
+A PR #2161 faz `session-ready` refletir a criação bem-sucedida do runtime e da sessão de áudio: o worker só confirma readiness no primeiro `WorkerStatus::Info`. Falha de inicialização mantém a sessão não pronta e permite nova tentativa. A PR #2162 separa o botão PAUSE do console da pausa de transporte. Isso não significa que a ROM execute gameplay; no SHA-base `d588de1`, o estado de teclado ainda não chegava à máquina, as leituras de controle $DC/$DD estavam bloqueadas, firmware selecionado ainda não compunha o boot e leituras I/O/VDP continuavam com gates documentados.
+
+## Input SMS — implementação em andamento
+
+Baseline `main` no SHA `d588de15b64e37c2cd4fc48f7eb224f69dac8b38`: o teclado era capturado localmente pela GUI, mas não chegava ao backend; $DC/$DD permaneciam bloqueados.
+
+A branch `feat/sms-controller-input-20261227` implementa a fatia vertical de teclado → worker → SmsAudioSession → SmsRuntime → SmsMachine → leitura Z80 de $DC/$DD. Inclui estado ativo-baixo dos dois joypads, espelhamentos documentados, atualização sem avanço CHRONOS, preservação em snapshot V2 e liberação de teclas na perda de foco. Esta implementação ainda não está integrada à `main`; depende de CI e merge da PR correspondente.
+
+Referência de software para o mapa de portas e espelhamentos: SMS Power! — https://www.smspower.org/Development/PeripheralPorts. O mapa de bits é tratado como contrato de compatibilidade do perfil SMS1, não como prova de identidade física. Port $3F, dispositivos especiais (Light Phaser/Sports Pad), reset físico e TH/TR dirigidos permanecem fora desta fatia. Gamepad ainda não está integrado; não há dependência SDL3 no workspace V2 atual. O worker aplica snapshots de input entre operações de frame, sem alegação de latência sub-frame.
 
 ## Snapshot
 

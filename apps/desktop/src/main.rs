@@ -108,6 +108,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let command_media = Rc::clone(&loaded_media);
     let command_presenter = Rc::clone(&video_presenter);
     let command_worker = Rc::clone(&session_worker);
+    let command_keyboard = Rc::clone(&keyboard);
     let command_firmware_entries = Arc::clone(&firmware_entries);
     let command_firmware_generation = Arc::clone(&firmware_scan_generation);
     window.on_command_requested(move |raw_command| {
@@ -423,7 +424,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         } else {
                             SpriteLimitMode::UnlockedCompatibility
                         };
-                        match SmsDesktopWorker::start(media, sprite_mode) {
+                        let initial_controller_input =
+                            command_keyboard.borrow().snapshot().into();
+                        match SmsDesktopWorker::start_with_controller_input(
+                            media,
+                            sprite_mode,
+                            initial_controller_input,
+                        ) {
                             Ok(worker) => {
                                 *command_worker.borrow_mut() = Some(worker);
                                 window.set_session_ready(false);
@@ -497,8 +504,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let weak_window = window.as_weak();
     let input_state = Rc::clone(&keyboard);
+    let input_worker = Rc::clone(&session_worker);
     window.on_key_pressed(move |action| {
-        input_state.borrow_mut().set(action.as_str(), true);
+        let changed = input_state.borrow_mut().set(action.as_str(), true);
+        if changed {
+            let snapshot = input_state.borrow().snapshot();
+            if let Some(worker) = input_worker.borrow().as_ref() {
+                worker.set_controller_input(snapshot.into());
+            }
+        }
         if let Some(window) = weak_window.upgrade() {
             window.set_input_status(input_state.borrow().status_line().into());
         }
@@ -506,16 +520,29 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let weak_window = window.as_weak();
     let input_state = Rc::clone(&keyboard);
+    let input_worker = Rc::clone(&session_worker);
     window.on_key_released(move |action| {
-        input_state.borrow_mut().set(action.as_str(), false);
+        let changed = input_state.borrow_mut().set(action.as_str(), false);
+        if changed {
+            let snapshot = input_state.borrow().snapshot();
+            if let Some(worker) = input_worker.borrow().as_ref() {
+                worker.set_controller_input(snapshot.into());
+            }
+        }
         if let Some(window) = weak_window.upgrade() {
             window.set_input_status(input_state.borrow().status_line().into());
         }
     });
 
     let weak_window = window.as_weak();
+    let focus_keyboard = Rc::clone(&keyboard);
+    let focus_worker = Rc::clone(&session_worker);
     window.on_focus_lost(move || {
-        keyboard.borrow_mut().release_all();
+        focus_keyboard.borrow_mut().release_all();
+        let snapshot = focus_keyboard.borrow().snapshot();
+        if let Some(worker) = focus_worker.borrow().as_ref() {
+            worker.set_controller_input(snapshot.into());
+        }
         if let Some(window) = weak_window.upgrade() {
             window.set_input_status("foco perdido; todas as teclas liberadas".into());
         }
