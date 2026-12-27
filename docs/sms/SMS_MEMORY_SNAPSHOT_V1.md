@@ -1,6 +1,6 @@
 # SMS Memory Snapshot v1
 
-**Status:** IMPLEMENTED and VALIDATED on PR HEAD `789f9b2c56479cb3d6222d95183cbcccc74174b1` by CI #52063506289 SUCCESS. Squash merge and post-merge CI confirmation pending.
+**Status:** MERGED in PR #2152 (merge SHA `371e07648a7888c4db63013f4f315a9b6adb33a4`); post-merge CI #52064238127 SUCCESS on the exact SHA. This is the device-local memory snapshot consumed by the composite machine/runtime snapshot candidate.
 **Scope:** device-local mutable state of `sun-sms-memory`. This is not the composed Z80/SMS machine snapshot and does not close Z80-08A.
 
 ## Contract
