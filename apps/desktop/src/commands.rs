@@ -13,7 +13,6 @@ pub enum CommandId {
     SetFirmwareBootMode(String),
     SelectFirmware(String),
     SelectRendererVulkan,
-    SelectRendererOpenGl,
     Aspect4x3,
     Aspect1x1,
     Aspect16x9,
@@ -77,7 +76,6 @@ impl CommandId {
             "firmware.directory.choose" => Self::ChooseFirmwareDirectory,
             "firmware.scan" => Self::ScanFirmware,
             "graphics.renderer.vulkan" => Self::SelectRendererVulkan,
-            "graphics.renderer.opengl" => Self::SelectRendererOpenGl,
             "view.aspect.4:3" => Self::Aspect4x3,
             "view.aspect.1:1" => Self::Aspect1x1,
             "view.aspect.16:9" => Self::Aspect16x9,
@@ -135,10 +133,6 @@ mod tests {
         assert_eq!(
             CommandId::parse("graphics.renderer.vulkan"),
             Some(CommandId::SelectRendererVulkan)
-        );
-        assert_eq!(
-            CommandId::parse("graphics.renderer.opengl"),
-            Some(CommandId::SelectRendererOpenGl)
         );
         assert_eq!(
             CommandId::parse("session.console-pause"),

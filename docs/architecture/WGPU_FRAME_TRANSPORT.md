@@ -17,7 +17,8 @@
 
 ## Desktop lifecycle and threading
 
-- Slint selects WGPU 30 with Vulkan as the preferred backend and retains OpenGL as an explicit/automatic compatibility fallback.
+- Slint must select WGPU 30 with Vulkan. OpenGL is not a valid renderer for SMS frame presentation and is neither offered nor selected as an automatic fallback. Legacy preferences containing `graphics_mode=opengl` are normalized to `vulkan`; if Vulkan initialization fails, startup shows the native error dialog and aborts before exposing a non-functional session.
+- Desktop startup requires WGPU 30/Vulkan and fails before exposing the window if that backend cannot be selected. The SMS start command checks the presenter's actual device attachment (`WgpuFramePresenter::is_initialized`) rather than a cached renderer-preference flag; it never starts with an OpenGL compatibility renderer or reports OpenGL as an SMS runtime-integration failure.
 - `RenderingSetup` attaches the presenter to Slint's shared device and queue.
 - `RenderingTeardown` drops the presenter's texture/image handles and staging state; teardown also clears the visible frame when the window is still available.
 - Frame conversion, upload, and Slint property publication are UI-thread operations. A future runtime worker must publish complete immutable frames to the UI event loop; it must not call Slint or WGPU presentation from CHRONOS, an audio callback, or a real-time thread.
