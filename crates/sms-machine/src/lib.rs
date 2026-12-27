@@ -1493,10 +1493,9 @@ impl SmsMachine {
                                     0x00BE,
                                     0x00FF,
                                     IoReadEffectDisposition::StatefulSample {
-                                        effect: IoReadEffectId::new("sms1.vdp.data-read")
-                                            .ok_or(
-                                                SmsMachineError::IoAuthorizationContextMismatch,
-                                            )?,
+                                        effect: IoReadEffectId::new("sms1.vdp.data-read").ok_or(
+                                            SmsMachineError::IoAuthorizationContextMismatch,
+                                        )?,
                                     },
                                 ),
                                 SmsIoReadTarget::ControllerPortA => (
@@ -5520,14 +5519,8 @@ mod tests {
         };
         assert_eq!(input.port_dc_value(), 0x5E);
         assert_eq!(input.port_dd_value(), 0xFB);
-        assert_eq!(
-            SmsControllerInput::default().port_dc_value(),
-            0xFF
-        );
-        assert_eq!(
-            SmsControllerInput::default().port_dd_value(),
-            0xFF
-        );
+        assert_eq!(SmsControllerInput::default().port_dc_value(), 0xFF);
+        assert_eq!(SmsControllerInput::default().port_dd_value(), 0xFF);
     }
 
     #[test]
