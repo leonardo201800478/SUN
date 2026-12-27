@@ -3,10 +3,10 @@
 **Data:** 2026-12-26
 **Tipo:** plano de execução e rastreabilidade de longa duração
 **Baseline inicial:** `main` em `31795e4fba643c3eaabe9406d5f1e48946dbf8eb`.
-**Última integração registrada antes deste lote:** PR #2147 squash-merged em `d9104e3960cbebd75ba483ff66efb06d65d6a068` (27/12/2026); CI pós-merge `52046162745` SUCCESS.
+**Última integração registrada:** PR #2148 (CB decode module) squash-merged em `f5a5893abf4afcbae8772f0cd3d9472004fe6011` (27/12/2026); CI pós-merge `52051781356` SUCCESS.
 **Auditoria-base:** PR #2135 (MERGED)
 **Primeira correção:** PR #2136 (MERGED)
-**Estado desta PR:** tracking documental incremental; permanece OPEN enquanto houver marcos obrigatórios do Z80 pendentes. E7 foi fechado para o modelo de compatibilidade SMS1; RESET V2 está em implementação na PR #2146.
+**Estado:** índice documental contínuo; permanece OPEN enquanto houver marcos obrigatórios do Z80 pendentes. E7 está fechado para o modelo de compatibilidade SMS1; RESET V2 e modularização CB foram integrados.
 
 ---
 
@@ -14,7 +14,7 @@
 
 Este documento é o índice operacional único para concluir o Z80 do SUN V2. Ele transforma os achados da auditoria integral #2135 e a pesquisa técnica complementar recebida do Gemini em etapas executáveis, critérios de aceite, evidências exigidas e estados rastreáveis.
 
-**Esta PR #2137 é o índice documental de acompanhamento.** A implementação funcional será entregue em marcos independentes, em PRs independentes; lotes com dependências explícitas podem avançar em paralelo durante a fase de conclusão do Z80, sem misturar escopos ou dispensar validação por SHA. O primeiro marco foi integrado pela PR #2138 (`99c3c852d6a0a90efd4504c0986c24ca64edd717`). PR #2146 (RESET V2) e PR #2147 (correção de Rustfmt/Clippy) estão integradas. PR #2139 fechou 07E IM0. A sequência retoma a modularização interna em fatias semânticas equivalentes, depois E8 e BUSREQ/BUSACK, conforme os pré-requisitos. Esta PR documental só poderá ser encerrada quando:
+**Esta PR #2137 é o índice documental de acompanhamento.** A implementação funcional será entregue em marcos independentes, em PRs independentes; lotes com dependências explícitas podem avançar em paralelo durante a fase de conclusão do Z80, sem misturar escopos ou dispensar validação por SHA. O primeiro marco foi integrado pela PR #2138 (`99c3c852d6a0a90efd4504c0986c24ca64edd717`). PRs #2146/#2147 (RESET V2 e correção), #2148 (extração CB decode) estão integradas. PR #2139 fechou 07E IM0. A sequência continua a modularização interna em fatias semânticas equivalentes (ED decode em andamento), depois E8 e BUSREQ/BUSACK, conforme os pré-requisitos. Esta PR documental só poderá ser encerrada quando:
 
 1. todas as etapas obrigatórias estiverem marcadas como MERGED;
 2. todos os critérios de aceite e testes discriminantes estiverem satisfeitos;
@@ -920,3 +920,22 @@ A implementação V1 do SUN foi consultada como fonte direta de comportamento pa
 - **Estado:** IMPLEMENTED (candidate); VALIDATED e MERGED pendentes do CI/merge desta PR.
 
 - **Correção CI (27/12/2026):** o primeiro CI do HEAD `8a8db16a65bca6fc3ea635d6cdb2b6e2abbe5679` encontrou três imports não utilizados no bloco de `cb_decode` de `lib.rs` (`CbRotateShiftOperation`, `cb_bit_res_set_kind`, `cb_rotate_shift_kind`). Removidos sem alterar implementação ou contrato. Correção no commit `da8471825e70aab67882245bba775856a305baad`; nova validação exata pendente.
+
+
+---
+
+## Checkpoint incremental — 2026-12-27
+
+- **PR #2148 — CB decode module: MERGED.** Helpers puros de decodificação/resultado CB e indexed-CB foram extraídos para `crates/z80-core/src/cb_decode.rs`. Sequenciamento, microestado, T-states, transações de barramento e snapshots permaneceram em `lib.rs`. CI pós-merge `52051781356` no SHA `f5a5893abf4afcbae8772f0cd3d9472004fe6011`: SUCCESS em todos os jobs aplicáveis; jobs condicionais SKIPPED não são PASS.
+- **Próxima fatia — ED decode module: IMPLEMENTATION IN PROGRESS.** Extração estrutural de classificadores de opcode ED e cálculos puros associados (carga de registradores especiais, NEG aliases, modo de interrupção, IN register, block-I/O direction/repeat e ADC/SBC HL). Não mover sequenciador ED, validação de microestado, fases internas, transações, WAIT, snapshots ou efeitos de barramento.
+- **Contrato de preservação:** nenhuma alteração intencional de opcode suportado, resultado de flags, WZ/MEMPTR, Q, timing, ordem de transações, API pública ou serialização. F3/F5 e comportamentos derivados de V1 continuam classificados conforme os comentários/evidências existentes; a extração não eleva OBSERVATION/UNKNOWN a FACT.
+- **Estado do workspace:** `main` baseline `f5a5893abf4afcbae8772f0cd3d9472004fe6011`. PR #2134 permanece draft/pausada (FM) e PR #2054 permanece pesquisa; nenhuma delas é PR funcional de produção concorrente.
+
+
+### Correção de CI — PR #2149 (27/12/2026)
+
+- Primeiro ciclo de CI no HEAD `5ed0b3fd493cbcd653c0b86c33a7d454df5a35c6`: **FAIL** exclusivamente por formatação Rust detectada por `cargo fmt --all -- --check`, reproduzida nos jobs de workspace e SMS component. Não houve evidência de falha semântica de testes ou compilação; Release build, A08-5, R3, documentação, classificação de impacto e R4 probes passaram.
+- Correção aplicada na mesma branch: ordenação/agrupamento de imports e módulos conforme rustfmt, quebra de linha da assinatura longa em `ed_decode.rs` e remoção de linhas vazias excedentes deixadas pela extração.
+- Novo HEAD após correção: aguarda CI integral no SHA exato. O resultado anterior permanece FAIL e não é promovido a PASS; merge bloqueado até a nova execução concluir com sucesso.
+- Segundo ciclo no HEAD `b3d87dd90b40bc80ab4d29c5f93b4b8c40e1b1e8`: **FAIL** novamente por ordem dos módulos em `lib.rs` (`architectural_state` deve preceder `cb_decode` segundo rustfmt). Os jobs workspace e pacote Z80 falharam somente em `cargo fmt`; Release build, A08-5, R3, documentação e R4 probes passaram. Correção adicional aplicada na mesma branch, reordenando os módulos; CI do novo HEAD permanece pendente.
+- Terceiro ciclo no HEAD `6dad743693d162d44e18112e11cb17daa7da0b71`: **FAIL** em Clippy, não em Rustfmt. A extração deixou dois doc comments sem função associada em `lib.rs` (linhas 1177 e 1250), acionando `clippy::empty_line_after_doc_comments` nos jobs workspace e Z80. Release build, A08-5, R3, documentação e R4 probes passaram. Correção: remover os comentários órfãos e associar a documentação RRD/RLD diretamente ao helper em `ed_decode.rs`; o comentário de block-I/O era inadequado à função restante e foi removido. Novo CI pendente.
