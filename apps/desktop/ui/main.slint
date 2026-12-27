@@ -77,6 +77,10 @@ export component MainWindow inherits Window {
             activated => { root.command-requested("media.open"); }
         }
         KeyBinding {
+            keys: @keys(Space);
+            activated => { root.command-requested("session.console-pause"); }
+        }
+        KeyBinding {
             keys: @keys(F11);
             activated => { root.command-requested("view.fullscreen"); }
         }
