@@ -14,7 +14,7 @@ Não usar JIT, frame skipping, timing hacks, avanço de clocks independente, def
 
 ## Estado inicial confirmado
 
-**Atualização de execução — 27/12/2026:** `main` avançou para `ea1bc1b89de8e94922b3f1bcb86a57ce1e6cffe4` após squash da PR #2184. O CI de PR #2184 (`52184795910`) concluiu SUCCESS nos gates aplicáveis; o workflow pós-merge `52185575701` ainda estava IN_PROGRESS na última consulta. PR #2185 foi rebaseada sobre esse SHA e aguarda nova CI no HEAD `66e4b70a8b3f78231b894ba3f6483f41b610d901`. O branch de `$3E/$3F` foi rebaseado sobre o mesmo main e permanece sem PR aberta/CI; auditoria ainda pendente.
+**Atualização de execução — 27/12/2026:** `main` atual `a01c075d206aca853bb3def112cfb07c49d132b2`. PR #2184 (R9 latch) e PR #2185 (sprite collision/overflow) estão MERGED; seus workflows pós-merge #52185575701 e #52186056301 concluíram SUCCESS, assim como os respectivos gates de PR. PR #2186 (`$3E/$3F`) está aberta em Draft, HEAD `9de08d962cc68557f54839de636007a06b249885`, CI #52186479356 QUEUED. A auditoria encontrou e corrigiu o mapeamento TR/TH antes da abertura; S1 ainda não está concluída.
 
 - PR #2170 — admissão delimitada de `$FFFC=0x80` — **MERGED** por squash em `ae6573eb762ef0dc8988f68a3644a88fc35d2762`.
 - HEAD validado da PR #2170: `1457b5710556dac6e6fc5b84de6f838bbaf13a60`; CI #52182080484: PASS nos gates aplicáveis (workspace, targeted SMS, Release, Clippy/unit quality, A08-5, docs hygiene, change impact e R3 package). Jobs opcionais SKIPPED.
@@ -26,7 +26,7 @@ Não usar JIT, frame skipping, timing hacks, avanço de clocks independente, def
 ## Plano de etapas e checklist
 
 ### S0 — Baseline, auditoria de governança e primeiro bloqueio
-- [ ] Corrigir o fmt da PR #2170, repetir gates no HEAD exato e concluir o merge.
+- [x] PR #2170 — mapper `$FFFC=0x80` — MERGED; CI pós-merge #52182593747 SUCCESS no SHA `ae6573eb762ef0dc8988f68a3644a88fc35d2762`.
 - [ ] Confirmar SHA de `origin/main`, PRs abertas/conflitantes e CI pós-merge.
 - [ ] Ler README, PROJECT_INSTRUCTIONS, ROADMAP, OPERATIONAL_STATE vigente, AGENTS (se existir), ADRs e gates relevantes.
 - [ ] Reconciliar os documentos de estado para que diferenciem IMPLEMENTED, VALIDATED, MERGED, BLOCKED e NOT RUN.
@@ -36,7 +36,7 @@ Não usar JIT, frame skipping, timing hacks, avanço de clocks independente, def
 ### S1 — Bus, mapper, RAM e portas de I/O
 - [ ] Auditar caminho Z80 → request → WAIT sample → autorização → CHRONOS → conclusão → efeito → receipt.
 - [x] Corrigir autorização WAIT de leituras dos controles `$DC/$DD`, preservando decodificação, espelhamentos e semântica active-low. PR #2182 merged em `7fd23104ae1e89c19ff9304f3278428dcea1e8f6`; CI PR #52184342466 PASS (workspace, targeted SMS, Release, A08-5 e Rust quality). Push workflow pós-merge não foi acionado pelo merge automatizado; registrar NOT RUN.
-- [ ] Auditar e completar o contrato de I/O `$3E` (memory/slot control) e `$3F` (I/O port control) com máscaras, mirrors e efeitos comprovados.
+- [ ] Concluir PR #2186: `$3E` e `$3F` (Draft; CI #52186479356 QUEUED). Decode/mirrors, autorizações, RAM/I/O enable e TR/TH estão implementados como candidato; falta validar no CI e fechar revisão.
 - [ ] Auditar janelas de leitura/escrita assimétricas e espelhamentos de todas as portas.
 - [ ] Auditar mapper: seleção de slot, bancos, controle, mirror, reset e snapshots.
 - [ ] Determinar e implementar SRAM/cart RAM somente após fechar o contrato dos bits e slots; manter bits/revisões não comprovados fail-closed.
@@ -50,9 +50,9 @@ Não usar JIT, frame skipping, timing hacks, avanço de clocks independente, def
 - [ ] Integrar VCounter `$7E` e HCounter `$7F` com fase/valores fundamentados e testes discriminantes.
 - [ ] Validar latch de controle, escrita de um byte, endereço de leitura/escrita, read-ahead e wrap de 14 bits.
 - [ ] Auditar R0–R10, valores iniciais, mirrors, scroll horizontal/vertical e latch por scanline.
-- [ ] Corrigir passagem constante de zero para o scroll vertical na sessão desktop; PR #2183 implementa latch de R9 por frame, aguardando CI e merge.
-- [ ] Corrigir colisão/overflow de sprites, sprites fora da área visível, prioridade, masking e limites de linha.
-- [ ] Validar VINT/HINT, status, propagação de IRQ até Z80 e comportamento de leitura/acknowledgement.
+- [x] Corrigir passagem constante de zero para o scroll vertical na sessão desktop; PR #2184 MERGED e CI pós-merge #52185575701 SUCCESS. Latch de R9 retida em interrupções/retomadas e atualizada após FrameComplete.
+- [x] Propagar collision/overflow sticky do avaliador Mode 4 ao estado do VDP; PR #2185 MERGED e CI pós-merge #52186056301 SUCCESS. Timing horizontal exato, sprites offscreen e demais casos de diagnóstico continuam pendentes.
+- [ ] Validar VINT/HINT e comportamento em testes de hardware; a propagação lógica VDP IRQ → Z80 já ocorre em `raster_dispatch::refresh_vdp_interrupt_line()` após boundary CHRONOS. `$BF` read/ack segue bloqueado até resolver drive mask.
 - [ ] Validar NTSC 192 linhas do perfil admitido; não inferir PAL/240 linhas ou outros modelos sem contrato.
 - [ ] Validar framebuffer RGB/RGBA, dimensões, stride, crop, publicação atômica e ausência de frame parcial.
 - **Aceite:** suíte SMS VDP discriminante e caminho integrado CPU → VDP → frame completo aprovado.
@@ -130,7 +130,8 @@ Não usar JIT, frame skipping, timing hacks, avanço de clocks independente, def
 | 2026-12-27 | S0 — CI isolation guard | COMPLETE | PR #2180; validated HEAD `33943c1202efee2b46b0d95381088f8afbc91fb9`; squash `4bbcc5a636a42b42ac79a716b0f9d58cef880c1f`; CI #52183610649 PASS | PowerShell `-Include` false-positive corrected; exact active Cargo manifests remain forbidden under `legacy/v1`. Full post-merge workflow not run; combined Rust quality status PASS. |
 | 2026-12-27 | Sprint tracking | OPEN DRAFT | PR #2171; tracker HEAD atualizado por commit subsequente | Draft aberto; checklist será atualizado em cada avanço. |
 | 2026-12-27 | S2 — R9 vertical-scroll latch | COMPLETE | PR #2184; validated HEAD `2567a80d516a110d219a3c6bafbbd6104d8bd8f7`; squash `ea1bc1b89de8e94922b3f1bcb86a57ce1e6cffe4`; PR CI #52184795910 SUCCESS; post-merge #52185575701 SUCCESS | Captura R9 uma vez por frame, retém durante paradas retomáveis e troca somente após FrameComplete; worker desktop deixou de passar zero constante. Não afirma fase física exata de VBlank. |
-| 2026-12-27 | S2 — sprite status latch | REBASED / CI PENDING | PR #2185; HEAD `66e4b70a8b3f78231b894ba3f6483f41b610d901`; base `ea1bc1b89de8e94922b3f1bcb86a57ce1e6cffe4` | Propaga collision/overflow sticky do avaliador Mode 4 ao estado do VDP em todos os caminhos de raster. Não libera `$BF` nem afirma timing horizontal físico. Codex review automático não concluiu por limite de uso; revisão automatizada não é evidência de aprovação. |
+| 2026-12-27 | S2 — sprite status latch | COMPLETE | PR #2185; validated HEAD `66e4b70a8b3f78231b894ba3f6483f41b610d901`; squash `a01c075d206aca853bb3def112cfb07c49d132b2`; PR CI #52185704652 SUCCESS; post-merge #52186056301 SUCCESS | Propaga collision/overflow sticky do avaliador Mode 4 ao estado do VDP. Não libera `$BF` nem afirma timing horizontal físico. |
+| 2026-12-27 | S1 — `$3E/$3F` controller/memory control | OPEN DRAFT / CI QUEUED | PR #2186; HEAD `9de08d962cc68557f54839de636007a06b249885`; CI #52186479356 QUEUED | Corrige decode e mirrors; bits 4/2 de `$3E`; TR/TH corrigidos e testados via Z80; Japão TH readback modelado como compatibilidade. Ainda não validado/merged. |
 | 2026-12-27 | S1 — controller WAIT sample | IMPLEMENTED CANDIDATE / CI PENDING | PR #2172; HEAD `932db1e2ebbd0c9319bb6ea4dcaeb78da2d1b569` | Corrige divergência entre decode/autorização de `$DC/$DD` e `software_modeled_wait_sample`; testes cobrem A/B e mirrors. Não altera registry nem libera operações não autorizadas.
 
 ### Auditoria adicional — `$3F` TR/TH (27/12/2026)
