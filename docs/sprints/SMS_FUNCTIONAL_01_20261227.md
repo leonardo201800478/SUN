@@ -2,7 +2,7 @@
 
 **Data de abertura:** 2026-12-27  
 **Escopo:** Sega Master System 1, NTSC Japão, PSG  
-**Status geral:** IN PROGRESS — mapper mergeado; gameplay ainda não demonstrado  
+**Status geral:** IN PROGRESS — mapper mergeado; CI guard corrigido em PR; gameplay ainda não demonstrado  
 **PR de acompanhamento:** #2171 — https://github.com/leonardo201800478/SUN/pull/2171 (Draft)  
 **Regra de atualização:** atualizar este documento no mesmo incremento que concluir cada etapa, registrando PRs, SHAs, CI e evidências.
 
@@ -16,7 +16,7 @@ Não usar JIT, frame skipping, timing hacks, avanço de clocks independente, def
 
 - PR #2170 — admissão delimitada de `$FFFC=0x80` — **MERGED** por squash em `ae6573eb762ef0dc8988f68a3644a88fc35d2762`.
 - HEAD validado da PR #2170: `1457b5710556dac6e6fc5b84de6f838bbaf13a60`; CI #52182080484: PASS nos gates aplicáveis (workspace, targeted SMS, Release, Clippy/unit quality, A08-5, docs hygiene, change impact e R3 package). Jobs opcionais SKIPPED.
-- CI pós-merge #52182593747 no SHA `ae6573eb762ef0dc8988f68a3644a88fc35d2762`: IN PROGRESS, aguardando Release/workspace/SMS targeted concluírem.
+- CI pós-merge #52182593747 no SHA `ae6573eb762ef0dc8988f68a3644a88fc35d2762`: **PASS** nos gates aplicáveis, incluindo Release, workspace, SMS targeted e Rust quality/unit. Jobs opcionais SKIPPED.
 - O runtime e a composição de áudio/vídeo foram integrados em etapas anteriores, mas não há evidência de gameplay real contínuo.
 - Leituras de VDP `$BF` e contadores H/V ainda não estão admitidos no caminho de produção; PSG Noise Rate 3 permanece unresolved; gamepad físico e reconciliação CPAL/WASAPI continuam pendentes.
 - O README/PROJECT_INSTRUCTIONS no main contém checkpoints históricos que não estão totalmente sincronizados com as PRs mais recentes. Reconciliar os documentos operacionais durante S0, sem tratar checkpoint antigo como estado atual.
@@ -126,15 +126,15 @@ Não usar JIT, frame skipping, timing hacks, avanço de clocks independente, def
 |---|---|---|---|---|
 | 2026-12-27 | S0 | IN PROGRESS | PR #2170; HEAD anterior `de09fa286c4be51ef1b33b36c9acd58695a42b23`; correção fmt HEAD `fe1f65a5512bf4e86dd19e276bab7dbf1c429737`; CI #52181129598 FAIL no HEAD anterior; CI #52181846957 QUEUED no HEAD corrigido | Corrigido `snapshot.rs:643` (chaves finais). Release e A08-5 PASS no HEAD anterior; Clippy/testes dependentes NOT RUN após falha fmt. Revalidar tudo no novo HEAD. |
 | 2026-12-27 | Sprint tracking | OPEN DRAFT | PR #2171; tracker HEAD atualizado por commit subsequente | Draft aberto; checklist será atualizado em cada avanço. |
-| 2026-12-27 | S2 — R9 vertical-scroll latch | IMPLEMENTED CANDIDATE / RELEASE CI RUNNING | PR #2179; HEAD `7e49a77130ddc03a1fd21c1f1a16e49873991d29`; CI #52183226865 IN PROGRESS | PR #2176 Draft superseded. New non-Draft PR forces Windows Release build; draft run #52182703563 had workspace, A08-5 and Rust quality PASS; Release SKIPPED. |
-| 2026-12-27 | S2 — sprite status latch | FIXTURE CORRECTED / CI RUNNING | PR #2177; HEAD `b515268cb7dbc33c14381e0376ae6f0be16ae069`; CI #52183150093 IN PROGRESS | Primeira execução falhou porque fixture usava clock 1:1; raster SMS exige 1:3. Fixture corrigida para ClockRatio(1,3); revalidando. |
+| 2026-12-27 | S2 — R9 vertical-scroll latch | IMPLEMENTED CANDIDATE / REBASE REQUIRED | PR #2179; HEAD `7e49a77130ddc03a1fd21c1f1a16e49873991d29`; CI #52183226865 FAIL | Workspace failure is the false-positive V1 guard. Rebase after PR #2180 merges and rerun Release/workspace. |
+| 2026-12-27 | S2 — sprite status latch | TEST REWORKED / CI RUNNING | PR #2177; HEAD `661db6a43407f2977fd6db58d0c2223823c59bd4`; CI #52183583866 IN PROGRESS | Test now dispatches one external raster line instead of requiring a full software-raster frame; verifies flags in VDP snapshot. Previous full-frame fixture was blocked before FrameComplete. |
 | 2026-12-27 | S1 — controller WAIT sample | IMPLEMENTED CANDIDATE / CI PENDING | PR #2172; HEAD `932db1e2ebbd0c9319bb6ea4dcaeb78da2d1b569` | Corrige divergência entre decode/autorização de `$DC/$DD` e `software_modeled_wait_sample`; testes cobrem A/B e mirrors. Não altera registry nem libera operações não autorizadas.
 
 ## Inventário inicial de defeitos confirmados/relatados
 
 | Área | Defeito ou risco | Estado inicial |
 |---|---|---|
-| Mapper | `$FFFC <- 0x80` bloqueava primeiro probe observado | PR #2170 merged; post-merge CI running |
+| Mapper | `$FFFC <- 0x80` bloqueava primeiro probe observado | PR #2170 merged; post-merge CI PASS |
 | I/O controllers | WAIT sample não admitia `$DC/$DD` embora decoder/authorization conhecesse os controles | Correção candidata PR #2175; CI running |
 | I/O control | `$3F` e espelhamentos incompletos | PENDENTE |
 | Memory control | `$3E` apenas parcialmente modelado | PENDENTE |
