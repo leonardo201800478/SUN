@@ -114,6 +114,14 @@ impl SmsMachineSnapshotV1 {
         self.active_instruction_id
     }
 
+    pub const fn context_owner(&self) -> u64 {
+        self.context.z80_owner
+    }
+
+    pub const fn context_generation(&self) -> u64 {
+        self.context.generation
+    }
+
     pub const fn vdp_raster_cursor(&self) -> Option<SmsVdpRasterCursor> {
         self.vdp_raster_cursor
     }
