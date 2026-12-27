@@ -20,11 +20,11 @@ use std::{
     time::{Duration, Instant},
 };
 
-use backend::{BackendCapabilities, SmsDesktopWorker, WorkerStatus};
+use backend::{BackendCapabilities, SmsDesktopBootMode, SmsDesktopWorker, WorkerStatus};
 use commands::CommandId;
 use firmware_manager::{
     available_firmware_names, firmware_id_for_name, firmware_name_for_id, firmware_path_for_id,
-    format_scan_report,
+    format_scan_report, resolve_selected_firmware_boot_mode,
 };
 use input::KeyboardInput;
 use media::load_rom;
@@ -90,6 +90,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     window.set_firmware_console(
         firmware_console_label(&preferences.borrow().firmware_console).into(),
     );
+    window.set_firmware_boot_mode(preferences.borrow().firmware_boot_mode.clone().into());
     window
         .set_firmware_status("Selecione uma pasta e execute o scan explícito de firmware.".into());
     refresh_firmware_options(&window, &firmware_entries, &preferences.borrow());
@@ -254,6 +255,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     window.set_status_text(format!("Modelo não salvo: {error}").into());
                 }
                 refresh_firmware_options(&window, &command_firmware_entries, &command_preferences.borrow());
+            }
+            CommandId::SetFirmwareBootMode(mode) => {
+                command_preferences.borrow_mut().firmware_boot_mode = mode.clone();
+                window.set_firmware_boot_mode(mode.clone().into());
+                if let Err(error) = command_preferences.borrow().save() {
+                    window.set_status_text(format!("Modo de boot não salvo: {error}").into());
+                }
             }
             CommandId::SelectFirmware(name) => {
                 let region = command_preferences.borrow().firmware_region.clone();
@@ -426,22 +434,50 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         };
                         let initial_controller_input =
                             command_keyboard.borrow().snapshot().into();
-                        match SmsDesktopWorker::start_with_controller_input(
-                            media,
-                            sprite_mode,
-                            initial_controller_input,
-                        ) {
-                            Ok(worker) => {
-                                *command_worker.borrow_mut() = Some(worker);
-                                window.set_session_ready(false);
-                                window.set_can_start(false);
-                                window.set_backend_status("Inicializando runtime SMS1 e saída WASAPI…".into());
-                                window.set_status_text("Sessão SMS1 iniciada no worker. Perfil software-modeled; identidade física permanece UNKNOWN.".into());
+                        let boot_mode = {
+                            let preferences = command_preferences.borrow();
+                            if preferences.firmware_boot_mode == "compatibility_bypass" {
+                                Ok(SmsDesktopBootMode::ExplicitCompatibilityBypass)
+                            } else {
+                                let console = preferences.firmware_console.as_str();
+                                let region = preferences.firmware_region.as_str();
+                                let descriptor_id = preferences.selected_firmware(console, region);
+                                let selected_path = preferences.selected_firmware_path(console, region);
+                                match (descriptor_id, selected_path) {
+                                    (Some(id), Some(path)) => {
+                                        match command_firmware_entries.lock() {
+                                            Ok(entries) => resolve_selected_firmware_boot_mode(id, path, &entries),
+                                            Err(_) => Err("Não foi possível acessar o scan de firmware.".to_owned()),
+                                        }
+                                    }
+                                    _ => Err("Selecione e faça o scan de um firmware compatível ou escolha explicitamente o bypass de compatibilidade.".to_owned()),
+                                }
                             }
+                        };
+                        match boot_mode {
+                            Ok(boot_mode) => match SmsDesktopWorker::start_with_boot_mode(
+                                media,
+                                sprite_mode,
+                                initial_controller_input,
+                                boot_mode,
+                            ) {
+                                Ok(worker) => {
+                                    *command_worker.borrow_mut() = Some(worker);
+                                    window.set_session_ready(false);
+                                    window.set_can_start(false);
+                                    window.set_backend_status("Inicializando runtime SMS1, firmware selecionado e saída WASAPI…".into());
+                                    window.set_status_text("Composição SMS1 solicitada; o worker revalidará firmware e ROM antes de publicar a sessão. Identidade física permanece UNKNOWN.".into());
+                                }
+                                Err(error) => {
+                                    window.set_session_ready(false);
+                                    window.set_can_start(true);
+                                    window.set_status_text(format!("Falha ao iniciar sessão SMS1: {error}").into());
+                                }
+                            },
                             Err(error) => {
                                 window.set_session_ready(false);
                                 window.set_can_start(true);
-                                window.set_status_text(format!("Falha ao iniciar sessão SMS1: {error}").into());
+                                window.set_status_text(format!("Boot SMS1 não autorizado: {error}").into());
                             }
                         }
                     } else if window.get_rom_path().is_empty() {
