@@ -3190,7 +3190,7 @@ mod reset_tests {
         let mut bridge = bridge();
         bridge.begin_instruction().unwrap();
         let GrantDecision::Granted(grant) = bridge
-            .grant_next_tstate(AdvanceConstraints::new(MachineTime::from_ticks(u128::MAX)))
+            .grant_next_tstate(MachineTime::from_ticks(u128::MAX))
             .unwrap()
         else {
             panic!("expected first M1 T-state grant");
