@@ -1307,6 +1307,8 @@ fn ed_reserved_opcodes_fail_closed_without_device_side_effects() {
 }
 
 // E8 — conformance ROMs are external GPL-2.0 diagnostics, never repository assets.
+// Individual SHA-1 values are cross-checked against emuforge/sgemu docs; the official
+// v0.21 release archive/tag identity is recorded in docs/testing/EXTERNAL_SMS_DIAGNOSTICS.md.
 // The fixture has no VDP; the ROM detects TMS9918 mode and emits its result stream
 // through the SDSC debug console ($FD data, $FC command).
 const ZEX_ROM_SIZE: usize = 0x1_0000;
@@ -1435,4 +1437,3 @@ fn zexall_v021_undocumented_flags_full_conformance() {
     );
     check_zex_sms_v021("ZEXALL", &text, "Undocumented flags version");
 }
-
