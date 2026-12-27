@@ -240,23 +240,21 @@ impl SmsMemory {
             .ok_or(SmsMemorySnapshotError::GenerationExhausted)?;
 
         // All fallible compatibility and overflow checks are complete.
-        if let (Some(bios), Some(saved)) = (&mut self.bios, snapshot.bios) {
-            if let (BiosMapper::Sega(mapper), BiosMapperSnapshot::Sega { control, banks, .. }) =
+        if let (Some(bios), Some(saved)) = (&mut self.bios, snapshot.bios)
+            && let (BiosMapper::Sega(mapper), BiosMapperSnapshot::Sega { control, banks, .. }) =
                 (&mut bios.mapper, saved.mapper)
-            {
-                mapper.control = control;
-                mapper.banks = banks;
-            }
+        {
+            mapper.control = control;
+            mapper.banks = banks;
         }
-        if let (Some(cartridge), Some(saved)) = (&mut self.cartridge, snapshot.cartridge) {
-            if let (
+        if let (Some(cartridge), Some(saved)) = (&mut self.cartridge, snapshot.cartridge)
+            && let (
                 CartridgeMapper::Sega(mapper),
                 CartridgeMapperSnapshot::Sega { control, banks, .. },
             ) = (&mut cartridge.mapper, saved.mapper)
-            {
-                mapper.control = control;
-                mapper.banks = banks;
-            }
+        {
+            mapper.control = control;
+            mapper.banks = banks;
         }
 
         self.system_ram = *snapshot.system_ram;
