@@ -1,6 +1,6 @@
 # SUN V2 — Operational State — 27/12/2026
 
-**Main atual na reconciliação:** `a01c075d206aca853bb3def112cfb07c49d132b2` (PR #2185). O SHA histórico abaixo descreve o estado no momento da primeira redação.
+**Main atual na reconciliação:** `11722b870cd5c721c870297c59213e13783cdaed` (PR #2186). O SHA histórico abaixo descreve o estado no momento da primeira redação.
 **PR #2164:** MERGED — firmware catalogado validado integrado ao boot SMS1.
 **CI pós-merge #2164:** #52159910663 — SUCCESS no merge SHA exato.
 **PR #2163:** MERGED — teclado/controles `$DC/$DD`.
