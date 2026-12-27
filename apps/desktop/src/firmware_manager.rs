@@ -147,12 +147,13 @@ pub fn format_scan_report(entries: &[SmsFirmwareScanEntry]) -> String {
                 })
                 .unwrap_or_else(|| "--------".to_owned());
             lines.push(format!(
-                "{} · {} · {} bytes · SHA-256 {}… · {:?}",
+                "{} · {} · {} bytes · SHA-256 {}… · scan {:?} · boot evidence {:?}",
                 firmware.name,
                 entry.path.display(),
                 entry.size_bytes,
                 digest,
-                entry.status
+                entry.status,
+                firmware.boot_evidence
             ));
         }
     }
