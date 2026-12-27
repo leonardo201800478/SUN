@@ -847,4 +847,3 @@ G0 PASS; G1 ROM/gameplay DEFERRED até runtime SMS executável; G2 PARTIAL/OPEN;
 - E8/ZEXDOC/ZEXALL vem após essa regressão ED; resultados devem ser registrados no SHA exato.
 - A execução ROM/gameplay permanece condicionada à primeira sessão SMS executável e à etapa manual autorizada.
 - Fonte operacional: `docs/z80/Z80_COMPLETION_TRACKING_PLAN_20261226.md` e `OPERATIONAL_STATE_20261227.md`.
-
