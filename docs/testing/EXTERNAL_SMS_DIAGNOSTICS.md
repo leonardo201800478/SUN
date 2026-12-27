@@ -1,8 +1,10 @@
+> **Estado Z80 — 27/12/2026:** E7 está CLOSED somente para `SMS1_NTSC_JAPAN`. E8/ZEXDOC/ZEXALL não foi executado; permanece BLOCKED até a regressão fail-closed ED e a verificação de proveniência do binário/harness. Não versionar ROMs de diagnóstico.
+
 # Catálogo de diagnósticos externos — SMS / Z80 / VDP / PSG
 
 **Escopo:** SUN V2, Sega Master System primeiro.
 **Status:** catálogo incorporado; execução e integração automatizada ainda NOT RUN.
-**Política de uso:** SingleStepTests é a única suíte autorizada durante a reconstrução do Z80. Os demais diagnósticos são testes de aceitação pós-implementação, executados por subsistema após seus pré-requisitos.
+**Política de uso (27/12/2026):** SingleStepTests foi a suíte autorizada durante a reconstrução do Z80. E7 está CLOSED para `SMS1_NTSC_JAPAN`; E8 (ZEXDOC → ZEXALL) ainda não foi executado e permanece BLOCKED até a regressão ED reserved-opcode, seleção do subconjunto, proveniência do binário e harness isolado. Os demais diagnósticos são testes de aceitação pós-implementação, executados por subsistema após seus pré-requisitos.
 **Critério:** priorizar programas escritos para exercitar comportamento de consoles reais, com resultados publicados/observados em hardware, e não testes criados para reproduzir peculiaridades de um emulador específico.
 
 ## 1. Interpretação da evidência
@@ -74,14 +76,14 @@ Os arquivos abaixo foram recebidos nesta conversa. Os hashes identificam exatame
 ### Durante a reconstrução do Z80
 
 - **SingleStepTests:** autorizado para uso incremental durante a reconstrução. Cada caso deve ser selecionado conforme a semântica já implementada e comparar estado inicial, operação, estado final, registradores, flags e memória, quando aplicável. Registrar a origem e versão exata do corpus, o caso executado e a divergência observada.
-- Nenhuma das ROMs de diagnóstico listadas neste catálogo deve ser usada como critério geral de conclusão durante a reconstrução do Z80. A exceção explícita é SingleStepTests.
+- Nenhuma ROM de diagnóstico isolada é critério geral de conclusão do Z80. SingleStepTests foi a suíte incremental de reconstrução; ZEXDOC/ZEXALL são a validação E8 complementar, condicionada aos pré-requisitos e ao subconjunto explicitamente declarado.
 - SingleStepTests não substitui o modelo de referência independente exigido pela arquitetura nem autoriza antecipar os gates R1–R5.
 
 ### Após conclusão dos subsistemas
 
 Os demais recursos deste catálogo constituem uma bateria de aceitação e regressão funcional. Devem ser executados somente depois que o subsistema correspondente estiver concluído e integrado. O objetivo é detectar e localizar classes de falha sem depender de gameplay prolongado; não se presume que todo programa apresente uma descrição precisa da instrução defeituosa. A saída bruta, o teste/subteste, o estado e o ponto da falha devem ser preservados para reduzir o caso e identificar a causa.
 
-**Z80:** ZEXDOC primeiro; ZEXALL depois, em grupos identificados e com cobertura declarada.
+**Z80:** E7 CLOSED para `SMS1_NTSC_JAPAN`; E8 ainda NOT RUN. Após a regressão ED reserved-opcode e confirmação da proveniência dos binários, executar ZEXDOC primeiro e ZEXALL depois, em grupos identificados e com cobertura declarada.
 **VDP:** SMSVDPTest e SMS 240 Tester após VDP, contadores, IRQ e apresentação implementados.
 **PSG/áudio:** SMS Sound Test e a parte de áudio da SMS Test Suite após o PSG integrado.
 **Sistema/input/vídeo:** SMS Test Suite após os recursos correspondentes estarem implementados.
@@ -90,8 +92,8 @@ Os demais recursos deste catálogo constituem uma bateria de aceitação e regre
 
 | Etapa | Diagnóstico | Pré-requisito | Estado inicial |
 |---|---|---|---|
-| Z80 semântico | ZEXDOC subset | Instruções, flags e estado inicial cobertos pelo SUN V2; harness isolado sem relógio alternativo | BLOCKED / NOT RUN até selecionar subconjunto |
-| Z80 ampliado | ZEXALL subset | ZEXDOC e semântica dos grupos requeridos aprovados; política de flags não documentados por perfil | BLOCKED / NOT RUN |
+| Z80 semântico | ZEXDOC subset | E7 fechado no perfil SMS1; regressão ED dos 178 reserved bytes; subconjunto documentado; binário correlacionado ao source/release; harness isolado sem relógio alternativo | BLOCKED / NOT RUN — E8 ainda não iniciado |
+| Z80 ampliado | ZEXALL subset | ZEXDOC subset PASS; grupos adicionais selecionados; política de flags não documentados por perfil; proveniência do binário confirmada | BLOCKED / NOT RUN — depende do ZEXDOC |
 | VDP | SMSVDPTest | Máquina SMS integrada, I/O, VDP, contadores, IRQ e raster correspondentes ao teste | BLOCKED / NOT RUN |
 | Modos verticais | SMS 240 Tester | VDP integrado e renderização dos modos 192/224/240 implementada | BLOCKED / NOT RUN |
 | PSG | SMS Sound Test / áudio da SMS Test Suite | PSG SN76489 integrado e caminho digital determinístico | BLOCKED / NOT RUN |
