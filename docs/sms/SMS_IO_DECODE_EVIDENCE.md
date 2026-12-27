@@ -331,3 +331,17 @@ This addendum records the current SMS1 NTSC Japan software-compatibility candida
 ### 8.3 Classification
 
 `$3E/$3F` are IMPLEMENTED CANDIDATES under the explicitly admitted SMS1 NTSC Japan software profile, with source-derived OBSERVATION for decode and TR/TH mapping. They are not complete until the exact PR HEAD passes all applicable CI and post-merge gates. Physical board/ASIC identity, internal phase and electrical edge behavior remain UNKNOWN where not established by the cited source.
+
+
+## 9. VDP A7/A6/A0 mirrors and VCounter line read — 2026-12-27
+
+The earlier canonical-only port decode is superseded for the admitted `SMS1_NTSC_JAPAN` software profile by the following bounded implementation candidate:
+
+- **VDP Data:** read/write decode on even mirrors `$80-$BE` using mask `A7/A6/A0 = 0x80/0xC1`.
+- **VDP Control:** write decode on odd mirrors `$81-$BF` using mask `0x81/0xC1`.
+- **VDP Status:** odd mirrors `$81-$BF` are now recognized as the Status-read target, but the machine still returns `BlockUnresolved`. No full-byte value such as `0xE0` is fabricated; the lower-bit electrical drive mask and destructive-effect commit boundary remain unresolved.
+- **VCounter:** even read mirrors `$40-$7E` use mask `0x40/0xC1`; the PSG write window remains `$40-$7F`. The read returns the current line from the CHRONOS-owned `SmsVdpRasterCursor` and `last_vdp_boundary_at`, through `v_counter_value_for_scanline`, for `SMS1_NTSC_JAPAN` NTSC 192-line mode only. It is a line-level software-compatibility model sampled at the existing T3 inference boundary, not a claim about sub-line HPos or physical ASIC phase.
+- **HCounter:** odd read mirrors `$41-$7F` are recognized as the HCounter target but remain `BlockUnresolved` until the TH edge/latch and its sampling contract are implemented.
+- **Evidence classification:** A7/A6/A0 port mapping is `OBSERVATION` from the VDP technical documentation; current-line value is a software-compatibility contract bound to the selected raster cursor. Neither establishes the nine-field physical identity or silicon timing.
+- **Discriminating tests in PR #2187 candidate:** exhaustive mirror decode loops; registry PortMatch tests; Z80 `OUT ($81),A`/`OUT ($80),A` committing VRAM; Z80 `IN A,($7E)`/mirror reads at NTSC lines 0, 218, 219 and 261; snapshot/restore of cursor plus last boundary; no-cursor VCounter and HCounter fail-closed tests.
+- **Candidate:** branch `feat/sms-vdp-mirrors-vcounter-20261227`, HEAD `b73c4cfc29840c7060d30f7aad99beeab01a25f5`; PR/CI not yet opened. No gate is promoted until exact-HEAD CI completes.
