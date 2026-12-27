@@ -1652,6 +1652,7 @@ mod tests {
 #[cfg(test)]
 mod reset_generation_tests {
     use super::{AdapterError, Z80BusAdapter};
+    use sun_bus_core::BusBoundary;
     use sun_z80_core::{Z80, Z80Action, Z80Registers};
 
     #[test]
@@ -1674,6 +1675,25 @@ mod reset_generation_tests {
         assert_eq!(snapshot.pending, None);
         assert_eq!(snapshot.terminal, None);
         assert_eq!(adapter.complete(key), Err(AdapterError::StaleKey));
+    }
+
+    #[test]
+    fn reset_generation_does_not_cancel_a_sampled_bus_transaction() {
+        let mut cpu = Z80::new_with_identity(Z80Registers::default(), 7, 4);
+        cpu.begin_instruction().unwrap();
+        let action = cpu.next_action().unwrap();
+        let mut adapter = Z80BusAdapter::new(7, 4);
+        let key = adapter.admit_action(action).unwrap();
+        adapter
+            .sample_read(key, 0, BusBoundary::M1OpcodeT3, 0)
+            .unwrap();
+        let before = adapter.snapshot();
+
+        assert!(matches!(
+            adapter.reset_generation_for_owner(7, 4, 5),
+            Err(AdapterError::Ledger(_))
+        ));
+        assert_eq!(adapter.snapshot(), before);
     }
 
     #[test]
