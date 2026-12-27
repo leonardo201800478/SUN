@@ -563,6 +563,7 @@ mod tests {
             linear_memory(&[0xDD, 0x21, 0x34, 0x12, 0x00]),
         );
         let constraints = AdvanceConstraints::new(MachineTime::from_ticks(u128::MAX));
+        machine.begin_instruction().unwrap();
         let mut prefix_cut_reached = false;
         for _ in 0..32 {
             machine.step_tstate(constraints, None).unwrap();
@@ -606,8 +607,14 @@ mod tests {
         );
         let mut machine = machine(software_context(7, 3), memory);
         let constraints = AdvanceConstraints::new(MachineTime::from_ticks(u128::MAX));
+        machine.begin_instruction().unwrap();
         for _ in 0..64 {
-            machine.step_tstate(constraints, None).unwrap();
+            if let MachineStepOutcome::InstructionBoundary { opcode } =
+                machine.step_tstate(constraints, None).unwrap()
+            {
+                assert_eq!(machine.acknowledge_instruction_boundary(), Ok(opcode));
+                machine.begin_instruction().unwrap();
+            }
             if machine.pending_mapper_write_authorization.is_some() {
                 break;
             }
