@@ -27,7 +27,7 @@ use sun_chronos_coordinator::AdvanceConstraints;
 use sun_chronos_time::MachineTime;
 pub use sun_sms_machine::VdpRasterDispatchError;
 mod snapshot;
-pub use snapshot::{SMS_RUNTIME_SNAPSHOT_VERSION, SmsRuntimeSnapshotError, SmsRuntimeSnapshotV1};
+pub use snapshot::{SMS_RUNTIME_SNAPSHOT_VERSION, SmsRuntimeSnapshotError, SmsRuntimeSnapshotV2};
 
 pub use sun_sms_machine::{
     DeviceModelIdentity, SMS1_NTSC_JAPAN, SmsMachine, SmsMachineContext,
