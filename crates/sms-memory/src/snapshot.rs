@@ -8,7 +8,7 @@ use sha2::{Digest, Sha256};
 
 use crate::{
     BiosMapper, CartridgeMapper, MemoryControl, SYSTEM_RAM_BYTES, SegaMapperRevision,
-    SegaMapperWriteAuthorization, SlotArbitration, SmsMemory,
+    SegaMapperWriteAuthorization, SegaMapperWriteError, SlotArbitration, SmsMemory,
 };
 
 pub const SMS_MEMORY_SNAPSHOT_VERSION: u16 = 1;
