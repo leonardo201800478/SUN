@@ -14,6 +14,7 @@ use crate::audio_output::{
     SmsAudioSessionFrameError, SmsAudioSessionFrameOutcome, WasapiPcmSink,
     create_sms1_software_audio_session,
 };
+use sun_sms_firmware::{SmsFirmwareCatalog, SmsFirmwareId};
 use sun_sms_runtime::{
     SMS1_NTSC_JAPAN, SMS1_NTSC_TICKS_PER_TSTATE, SmsControllerInput, SmsCpuRunStopReason,
     SmsDiagnosticSnapshot, SmsPendingIoOperation, SmsRuntime, SmsRuntimeBootMode,
@@ -27,6 +28,12 @@ pub const DESKTOP_AUDIO_PHASES: usize = 64;
 
 pub type DesktopAudioSession =
     SmsAudioSession<WasapiPcmSink, DESKTOP_AUDIO_TAPS, DESKTOP_AUDIO_PHASES>;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum SmsDesktopBootMode {
+    SelectedFirmware { id: SmsFirmwareId, path: PathBuf },
+    ExplicitCompatibilityBypass,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BackendCapabilities {
@@ -216,12 +223,12 @@ pub struct SmsDesktopWorker {
 }
 
 impl SmsDesktopWorker {
-    /// Start a session with the current host input state already applied before
-    /// the worker executes its first emulated frame.
-    pub fn start_with_controller_input(
+    /// Start a session with an explicit firmware-backed or compatibility-bypass boot path.
+    pub fn start_with_boot_mode(
         media: SmsRuntimeMedia,
         sprite_limit_mode: SpriteLimitMode,
         initial_controller_input: SmsControllerInput,
+        boot_mode: SmsDesktopBootMode,
     ) -> Result<Self, String> {
         let media_path = media.source().to_path_buf();
         let (command_tx, command_rx) = mpsc::channel();
@@ -235,7 +242,10 @@ impl SmsDesktopWorker {
                     media,
                     media_path,
                     sprite_limit_mode,
-                    initial_controller_input,
+                    SmsWorkerStartupConfig {
+                        initial_controller_input,
+                        boot_mode,
+                    },
                     command_rx,
                     frame_tx,
                     status_tx,
@@ -338,16 +348,33 @@ impl Drop for SmsDesktopWorker {
 fn create_session(
     media: SmsRuntimeMedia,
     sprite_limit_mode: SpriteLimitMode,
+    boot_mode: &SmsDesktopBootMode,
 ) -> Result<DesktopAudioSession, String> {
     let owner = NEXT_SESSION_OWNER.fetch_add(1, Ordering::Relaxed);
     if owner == 0 {
         return Err("Identidade de sessão SMS esgotada.".to_owned());
     }
+    let runtime_boot_mode = match boot_mode {
+        SmsDesktopBootMode::ExplicitCompatibilityBypass => {
+            SmsRuntimeBootMode::ExplicitCompatibilityFirmwareBypass
+        }
+        SmsDesktopBootMode::SelectedFirmware { id, path } => {
+            let catalog = SmsFirmwareCatalog::sms_default();
+            let entry = catalog
+                .descriptor(*id)
+                .cloned()
+                .ok_or_else(|| format!("Firmware SMS não existe no catálogo: {id:?}"))?;
+            let image = catalog
+                .load_validated(path, *id)
+                .map_err(|error| format!("Firmware SMS recusado antes do boot: {error}"))?;
+            SmsRuntimeBootMode::WithCatalogBios { entry, image }
+        }
+    };
     let mut runtime = SmsRuntime::from_media_for_profile_with_boot_mode(
         media,
         SMS1_NTSC_JAPAN,
         owner,
-        SmsRuntimeBootMode::ExplicitCompatibilityFirmwareBypass,
+        runtime_boot_mode,
     )
     .map_err(|error| format!("Composição do runtime SMS1 recusada: {error}"))?;
     runtime.set_sprite_limit_mode(sprite_limit_mode);
@@ -360,16 +387,42 @@ fn create_session(
     )
 }
 
+struct SmsWorkerStartupConfig {
+    initial_controller_input: SmsControllerInput,
+    boot_mode: SmsDesktopBootMode,
+}
+
 fn run_sms_worker(
     media: SmsRuntimeMedia,
     media_path: PathBuf,
     sprite_limit_mode: SpriteLimitMode,
-    initial_controller_input: SmsControllerInput,
+    startup: SmsWorkerStartupConfig,
     commands: Receiver<WorkerCommand>,
     frames: SyncSender<DesktopFramePacket>,
     statuses: Sender<WorkerStatus>,
 ) {
-    let mut session = match create_session(media, sprite_limit_mode) {
+    let SmsWorkerStartupConfig {
+        initial_controller_input,
+        boot_mode,
+    } = startup;
+    let boot_label = match &boot_mode {
+        SmsDesktopBootMode::SelectedFirmware { id, .. } => {
+            let catalog = SmsFirmwareCatalog::sms_default();
+            catalog
+                .descriptor(*id)
+                .map(|entry| {
+                    format!(
+                        "firmware catalogado {} · boot evidence {:?}",
+                        entry.name, entry.boot_evidence
+                    )
+                })
+                .unwrap_or_else(|| format!("firmware catalogado {id:?} · descriptor UNKNOWN"))
+        }
+        SmsDesktopBootMode::ExplicitCompatibilityBypass => {
+            "bypass direto de compatibilidade explícito".to_owned()
+        }
+    };
+    let mut session = match create_session(media, sprite_limit_mode, &boot_mode) {
         Ok(session) => session,
         Err(error) => {
             let _ = statuses.send(WorkerStatus::InitFailed(
@@ -382,6 +435,9 @@ fn run_sms_worker(
         }
     };
     session.set_controller_input(initial_controller_input);
+    let _ = statuses.send(WorkerStatus::Info(format!(
+        "SMS1 NTSC · software-modeled · {boot_label} · /WAIT software-modeled (timing físico UNKNOWN) · identidade física UNKNOWN · PSG/WASAPI conectado"
+    )));
     run_sms_worker_loop(
         session,
         media_path,
@@ -389,7 +445,7 @@ fn run_sms_worker(
         commands,
         frames,
         statuses,
-        reset_session,
+        move |session, path, mode| reset_session(session, path, mode, &boot_mode),
     );
 }
 
@@ -409,11 +465,6 @@ fn run_sms_worker_loop<S, R>(
         SpriteLimitMode,
     ) -> Result<(), String>,
 {
-    let _ = statuses.send(WorkerStatus::Info(
-        "SMS1 NTSC · software-modeled · bypass direto de compatibilidade explícito · /WAIT software-modeled (timing físico UNKNOWN) · identidade física UNKNOWN · PSG/WASAPI conectado"
-            .to_owned(),
-    ));
-
     let mut sprite_limit_mode = sprite_limit_mode;
     let mut controller_input = session.runtime().machine().controller_input();
     let mut paused = false;
@@ -726,19 +777,40 @@ fn reset_session(
     session: &mut DesktopAudioSession,
     media_path: &std::path::Path,
     sprite_limit_mode: SpriteLimitMode,
+    boot_mode: &SmsDesktopBootMode,
 ) -> Result<(), String> {
     session.stop().map_err(|error| {
         format!("Reset bloqueado: não foi possível encerrar a saída WASAPI anterior: {error}")
     })?;
     let media = SmsRuntimeMedia::read_file(media_path)
         .map_err(|error| format!("Reset não conseguiu recarregar a mídia: {error}"))?;
-    *session = create_session(media, sprite_limit_mode)?;
+    *session = create_session(media, sprite_limit_mode, boot_mode)?;
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::{BackendCapabilities, NEXT_SESSION_OWNER};
+
+    #[test]
+    fn selected_firmware_is_revalidated_before_runtime_or_audio_host_creation() {
+        use super::{SmsDesktopBootMode, create_session};
+        use std::path::PathBuf;
+        use sun_sms_firmware::SmsFirmwareId;
+        use sun_sms_runtime::{SmsRuntimeMedia, SpriteLimitMode};
+
+        let media = SmsRuntimeMedia::from_bytes("firmware-boot-test.sms", vec![0; 0x8000])
+            .expect("synthetic cartridge fixture is valid");
+        let boot_mode = SmsDesktopBootMode::SelectedFirmware {
+            id: SmsFirmwareId::JapanV21,
+            path: PathBuf::from("missing-sms1-japan-bios.bin"),
+        };
+        let error = match create_session(media, SpriteLimitMode::HardwareLimit, &boot_mode) {
+            Ok(_) => panic!("missing selected firmware must fail closed"),
+            Err(error) => error,
+        };
+        assert!(error.contains("Firmware SMS recusado antes do boot"));
+    }
 
     #[test]
     fn backend_starts_fail_closed_until_a_runtime_is_connected() {

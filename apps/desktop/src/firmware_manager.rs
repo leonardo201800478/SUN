@@ -1,9 +1,12 @@
 //! SMS firmware manager presentation helpers.
 //!
-//! This module adapts the V1 region/model selection policy to the V2 catalog.
-//! It only filters catalog identities already found by the host-side scanner;
-//! it does not load firmware into a machine or authorize a boot plan.
+//! This module adapts the region/model selection policy to the V2 catalog.
+//! It filters identities found by the host-side scanner and resolves the exact
+//! selected descriptor/path into a worker boot configuration. The backend
+//! independently re-reads and validates firmware bytes before machine creation.
 
+use crate::backend::SmsDesktopBootMode;
+use std::path::{Path, PathBuf};
 use sun_sms_firmware::{
     SmsFirmwareCatalog, SmsFirmwareConsoleVariant, SmsFirmwareId, SmsFirmwareScanEntry,
     SmsFirmwareScanStatus,
@@ -77,6 +80,44 @@ pub fn firmware_path_for_id(
         .map(|entry| entry.path.to_string_lossy().into_owned())
 }
 
+/// Resolve a persisted descriptor and exact scanned path into a runtime boot selection.
+/// The backend re-reads and validates the file again immediately before machine creation.
+pub fn resolve_selected_firmware_boot_mode(
+    descriptor_id: &str,
+    selected_path: &str,
+    entries: &[SmsFirmwareScanEntry],
+) -> Result<SmsDesktopBootMode, String> {
+    let catalog = SmsFirmwareCatalog::sms_default();
+    let entry = catalog
+        .entries()
+        .iter()
+        .find(|entry| entry.descriptor.id() == descriptor_id)
+        .ok_or_else(|| {
+            format!("Identificador de firmware não existe no catálogo: {descriptor_id}")
+        })?;
+    if !supports_region(entry.id, "japan") || !supports_console(entry.console, "sms1") {
+        return Err(format!(
+            "Firmware {descriptor_id} não é compatível com o runtime ativo SMS1 NTSC Japão."
+        ));
+    }
+    let path = Path::new(selected_path);
+    let scanned = entries.iter().any(|scan| {
+        scan.status == SmsFirmwareScanStatus::Identified
+            && scan.firmware_id == Some(entry.id)
+            && scan.path == path
+    });
+    if !scanned {
+        return Err(
+            "Firmware selecionado não corresponde mais ao scan atual; execute novo scan."
+                .to_owned(),
+        );
+    }
+    Ok(SmsDesktopBootMode::SelectedFirmware {
+        id: entry.id,
+        path: PathBuf::from(path),
+    })
+}
+
 /// Summarize scan outcomes without exposing firmware bytes or full hashes.
 pub fn format_scan_report(entries: &[SmsFirmwareScanEntry]) -> String {
     let mut identified = 0usize;
@@ -109,12 +150,13 @@ pub fn format_scan_report(entries: &[SmsFirmwareScanEntry]) -> String {
                 })
                 .unwrap_or_else(|| "--------".to_owned());
             lines.push(format!(
-                "{} · {} · {} bytes · SHA-256 {}… · {:?}",
+                "{} · {} · {} bytes · SHA-256 {}… · scan {:?} · boot evidence {:?}",
                 firmware.name,
                 entry.path.display(),
                 entry.size_bytes,
                 digest,
-                entry.status
+                entry.status,
+                firmware.boot_evidence
             ));
         }
     }
@@ -169,6 +211,62 @@ fn supports_console(console_variant: SmsFirmwareConsoleVariant, console: &str) -
 mod tests {
     use super::{firmware_id_for_name, firmware_name_for_id, supports_region};
     use sun_sms_firmware::SmsFirmwareId;
+
+    #[test]
+    fn selected_firmware_requires_a_current_identified_scan_entry() {
+        use super::resolve_selected_firmware_boot_mode;
+        use std::path::PathBuf;
+        use sun_sms_firmware::{
+            SmsFirmwareCatalog, SmsFirmwareId, SmsFirmwareScanEntry, SmsFirmwareScanStatus,
+        };
+
+        let path = PathBuf::from("C:/BIOS/japan.sms");
+        assert!(
+            resolve_selected_firmware_boot_mode("sms-japan-v2.1", path.to_str().unwrap(), &[])
+                .is_err()
+        );
+        let entries = [SmsFirmwareScanEntry {
+            path: path.clone(),
+            size_bytes: 8192,
+            sha256: None,
+            firmware_id: Some(SmsFirmwareId::JapanV21),
+            status: SmsFirmwareScanStatus::Identified,
+        }];
+        let selected =
+            resolve_selected_firmware_boot_mode("sms-japan-v2.1", path.to_str().unwrap(), &entries)
+                .unwrap();
+        assert_eq!(
+            selected,
+            crate::backend::SmsDesktopBootMode::SelectedFirmware {
+                id: SmsFirmwareId::JapanV21,
+                path,
+            }
+        );
+
+        let catalog = SmsFirmwareCatalog::sms_default();
+        let europe_id = catalog
+            .descriptor(SmsFirmwareId::SonicEurope)
+            .unwrap()
+            .descriptor
+            .id();
+        let europe_path = PathBuf::from("C:/BIOS/sonic-europe.sms");
+        let europe_entries = [SmsFirmwareScanEntry {
+            path: europe_path.clone(),
+            size_bytes: 128 * 1024,
+            sha256: None,
+            firmware_id: Some(SmsFirmwareId::SonicEurope),
+            status: SmsFirmwareScanStatus::Identified,
+        }];
+        assert!(
+            resolve_selected_firmware_boot_mode(
+                europe_id,
+                europe_path.to_str().unwrap(),
+                &europe_entries,
+            )
+            .is_err(),
+            "SMS2 Europe firmware must not be mapped into the SMS1 Japan runtime"
+        );
+    }
 
     #[test]
     fn unknown_europe_v20_market_is_not_promoted_to_europe_selection() {

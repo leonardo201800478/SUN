@@ -12,6 +12,8 @@ pub struct Preferences {
     pub firmware_region: String,
     /// SMS hardware variant used to filter firmware choices.
     pub firmware_console: String,
+    /// Runtime boot path: catalog firmware by default; compatibility bypass requires explicit opt-in.
+    pub firmware_boot_mode: String,
     /// Stable descriptor IDs and selected file paths keyed by "<console>_<region>".
     pub firmware_selections: BTreeMap<String, String>,
 }
@@ -24,8 +26,9 @@ impl Default for Preferences {
             crop_left_column: false,
             sprite_limit_enabled: true,
             firmware_directory: String::new(),
-            firmware_region: "auto".to_owned(),
+            firmware_region: "japan".to_owned(),
             firmware_console: "sms1".to_owned(),
+            firmware_boot_mode: "selected_firmware".to_owned(),
             firmware_selections: BTreeMap::new(),
         }
     }
@@ -69,6 +72,10 @@ impl Preferences {
                 preferences.firmware_region = value.to_owned();
             } else if key == "firmware_console" && matches!(value, "sms1" | "sms2" | "samsung") {
                 preferences.firmware_console = value.to_owned();
+            } else if key == "firmware_boot_mode"
+                && matches!(value, "selected_firmware" | "compatibility_bypass")
+            {
+                preferences.firmware_boot_mode = value.to_owned();
             } else if let Some(selection_key) = key.strip_prefix("firmware_selection_")
                 && valid_selection_key(selection_key)
                 && !value.trim().is_empty()
@@ -91,14 +98,15 @@ impl Preferences {
         };
         fs::create_dir_all(parent)?;
         let mut contents = format!(
-            "aspect_ratio={}\ngraphics_mode={}\ncrop_left_column={}\nsprite_limit_enabled={}\nfirmware_directory={}\nfirmware_region={}\nfirmware_console={}\n",
+            "aspect_ratio={}\ngraphics_mode={}\ncrop_left_column={}\nsprite_limit_enabled={}\nfirmware_directory={}\nfirmware_region={}\nfirmware_console={}\nfirmware_boot_mode={}\n",
             self.aspect_ratio,
             self.graphics_mode,
             self.crop_left_column,
             self.sprite_limit_enabled,
             self.firmware_directory,
             self.firmware_region,
-            self.firmware_console
+            self.firmware_console,
+            self.firmware_boot_mode
         );
         for (key, value) in &self.firmware_selections {
             if valid_selection_key(key) {
@@ -113,6 +121,14 @@ impl Preferences {
         self.firmware_selections
             .get(&format!("{console}_{region}"))
             .map(|value| value.split_once('|').map_or(value.as_str(), |(id, _)| id))
+    }
+
+    /// Return the exact persisted firmware path for one model/region pair.
+    pub fn selected_firmware_path(&self, console: &str, region: &str) -> Option<&str> {
+        self.firmware_selections
+            .get(&format!("{console}_{region}"))
+            .and_then(|value| value.split_once('|').map(|(_, path)| path))
+            .filter(|path| !path.is_empty())
     }
 
     /// Persist the selected descriptor ID and exact scanned file path for one model/region pair.
@@ -168,7 +184,8 @@ mod tests {
         assert_eq!(preferences.graphics_mode, "vulkan");
         assert!(!preferences.crop_left_column);
         assert!(preferences.sprite_limit_enabled);
-        assert_eq!(preferences.firmware_region, "auto");
+        assert_eq!(preferences.firmware_region, "japan");
+        assert_eq!(preferences.firmware_boot_mode, "selected_firmware");
         assert_eq!(preferences.firmware_console, "sms1");
         assert!(preferences.firmware_directory.is_empty());
     }
@@ -176,7 +193,7 @@ mod tests {
     #[test]
     fn loads_video_and_firmware_preferences_without_losing_safe_defaults() {
         let preferences = Preferences::parse(
-            "aspect_ratio=16:9\ngraphics_mode=opengl\ncrop_left_column=true\nsprite_limit_enabled=false\nfirmware_directory=C:\\BIOS\nfirmware_region=europe\nfirmware_console=sms2\nfirmware_selection_sms2_europe=sms2-sonic-europe\nunknown=value\n",
+            "aspect_ratio=16:9\ngraphics_mode=opengl\ncrop_left_column=true\nsprite_limit_enabled=false\nfirmware_directory=C:\\BIOS\nfirmware_region=europe\nfirmware_console=sms2\nfirmware_boot_mode=compatibility_bypass\nfirmware_selection_sms2_europe=sms2-sonic-europe|C:\\BIOS\\sonic.sms\nunknown=value\n",
         );
         assert_eq!(preferences.aspect_ratio, "16:9");
         assert_eq!(preferences.graphics_mode, "opengl");
@@ -185,6 +202,11 @@ mod tests {
         assert_eq!(preferences.firmware_directory, "C:\\BIOS");
         assert_eq!(preferences.firmware_region, "europe");
         assert_eq!(preferences.firmware_console, "sms2");
+        assert_eq!(preferences.firmware_boot_mode, "compatibility_bypass");
+        assert_eq!(
+            preferences.selected_firmware_path("sms2", "europe"),
+            Some(r"C:\BIOS\sonic.sms")
+        );
         assert_eq!(
             preferences.selected_firmware("sms2", "europe"),
             Some("sms2-sonic-europe")
@@ -213,6 +235,14 @@ mod tests {
         assert_eq!(
             preferences.selected_firmware("sms2", "europe"),
             Some("sms2-sonic-europe")
+        );
+        assert_eq!(
+            preferences.selected_firmware_path("sms1", "usa"),
+            Some(r"C:\BIOS\usa.sms")
+        );
+        assert_eq!(
+            preferences.selected_firmware_path("sms2", "europe"),
+            Some(r"C:\BIOS\sonic.sms")
         );
         assert_eq!(preferences.selected_firmware("sms1", "europe"), None);
     }
