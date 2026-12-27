@@ -7778,8 +7778,8 @@ mod tests {
 
         let ram_control = machine
             .resolve_io_write_authorization(
-                IoOperationId::new("sms1.memory-control.system-ram-enable").unwrap(),
-                PortMatch::new(0x003E, 0x00FF).unwrap(),
+                IoOperationId::new("sms1.memory-control.ram-and-io-enable").unwrap(),
+                PortMatch::new(0x0000, 0x00C1).unwrap(),
             )
             .unwrap();
         assert_eq!(
@@ -7792,7 +7792,7 @@ mod tests {
         assert!(ram_control.authorizes_port_write(0xA13E));
         assert_eq!(
             machine.resolve_io_write_authorization(
-                IoOperationId::new("sms1.memory-control.system-ram-enable").unwrap(),
+                IoOperationId::new("sms1.memory-control.ram-and-io-enable").unwrap(),
                 PortMatch::new(0x0001, 0x00C1).unwrap(),
             ),
             Err(AuthorizationError::Blocked)
@@ -7997,8 +7997,8 @@ mod tests {
         );
         assert_eq!(
             machine.resolve_io_write_authorization(
-                IoOperationId::new("sms1.memory-control.system-ram-enable").unwrap(),
-                PortMatch::new(0x003E, 0x00FF).unwrap(),
+                IoOperationId::new("sms1.memory-control.ram-and-io-enable").unwrap(),
+                PortMatch::new(0x0000, 0x00C1).unwrap(),
             ),
             Err(AuthorizationError::Blocked)
         );
