@@ -266,7 +266,7 @@ mod tests {
     use sun_device_contracts::{DeviceIdentity, DeviceRevision, ProfileIdentity};
     use sun_sms_machine::{
         SmsMachine, SmsMachineContext, SmsMachineContextAuthority, SmsVdpLineBoundary,
-        SmsVdpRasterCursor,
+        SmsVdpRasterCursor, SMS1_NTSC_JAPAN,
     };
     use sun_sms_memory::{Cartridge, MemoryControl, SYSTEM_RAM_BYTES};
     use sun_sms_psg::{
@@ -279,7 +279,7 @@ mod tests {
     };
     use sun_z80_core::{Z80ArchitecturalState, Z80Registers};
 
-    fn machine(context: SmsMachineContext) -> SmsMachine {
+    fn machine(context: SmsMachineContext, ratio: ClockRatio) -> SmsMachine {
         let memory = SmsMemory::new(
             Cartridge::new_linear(vec![0; 0x8000]).unwrap(),
             MemoryControl::from_port_value(0xAB),
@@ -321,7 +321,7 @@ mod tests {
         .unwrap();
         SmsMachine::new_with_architectural_state(
             context,
-            ClockDomain::new(ClockRatio::new(1, 1).unwrap(), MachineTime::ZERO),
+            ClockDomain::new(ratio, MachineTime::ZERO),
             Z80Registers::default(),
             Z80ArchitecturalState::synthetic_zeroed(),
             memory,
@@ -335,6 +335,18 @@ mod tests {
             ProfileIdentity::new("sms1-japan", 1, 1).unwrap(),
             DeviceModelIdentity::new("sms1-device-model", 1, 1).unwrap(),
             DeviceIdentity::new("sms1", DeviceRevision::Unknown).unwrap(),
+            owner,
+            generation,
+        )
+        .unwrap()
+    }
+
+    fn software_context(owner: u64, generation: u64) -> SmsMachineContext {
+        SmsMachineContext::new(
+            SMS1_NTSC_JAPAN.profile_identity().unwrap(),
+            DeviceModelIdentity::new("sms1-ntsc-japan", 1, 1).unwrap(),
+            DeviceIdentity::new("sms-physical-identity-unresolved", DeviceRevision::Unknown)
+                .unwrap(),
             owner,
             generation,
         )
@@ -372,7 +384,7 @@ mod tests {
     }
 
     fn runtime(next_line: u16) -> SmsRuntime {
-        let machine = machine(context(7, 3));
+        let machine = machine(context(7, 3), ClockRatio::new(1, 1).unwrap());
         SmsRuntime::new(machine, cursor(7, 3, 0, next_line)).unwrap()
     }
 
@@ -453,6 +465,27 @@ mod tests {
     }
 
     #[test]
+    fn runtime_snapshot_preserves_software_raster_driver_phase() {
+        let ratio = ClockRatio::new(1, 3).unwrap();
+        let raster_cursor = cursor(7, 3, 0, 0);
+        let mut source = SmsRuntime::new(
+            machine(software_context(7, 3), ratio),
+            raster_cursor,
+        )
+        .unwrap();
+        source.machine.enable_software_modeled_raster().unwrap();
+        let snapshot = source.snapshot().unwrap();
+
+        let mut restored = SmsRuntime::new(
+            machine(software_context(7, 3), ratio),
+            raster_cursor,
+        )
+        .unwrap();
+        restored.restore_snapshot(&snapshot).unwrap();
+        assert!(restored.machine.next_software_modeled_line_boundary().is_ok());
+    }
+
+    #[test]
     fn invalid_frame_assembler_snapshot_rejects_restore_without_machine_mutation() {
         let mut source = runtime(1);
         let temporal_identity = identity(7, 3);
@@ -486,7 +519,7 @@ mod tests {
         let model = DeviceModelIdentity::new("sms1-device-model", 1, 1).unwrap();
         let hardware = DeviceIdentity::new("sms1", DeviceRevision::Unknown).unwrap();
         let context = authority.next_context(profile, model, hardware).unwrap();
-        let machine = machine(context);
+        let machine = machine(context, ClockRatio::new(1, 1).unwrap());
         let mut source = SmsRuntime::new_with_context_authority(
             machine,
             cursor(7, 1, 0, 0),
