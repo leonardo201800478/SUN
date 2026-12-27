@@ -385,9 +385,9 @@ impl SmsRuntime {
                         SmsVdpBoundaryRunError::Raster(VdpRasterDispatchError::NotConfigured),
                     ))?
                     .display_height();
-                let scanline = self
-                    .render_mode4_rgb8_scanline(
-                        boundary.position().1,
+                let scanline = Self::render_mode4_rgb8_scanline(
+                    &mut self.machine,
+                    boundary.position().1,
                         display_height,
                         latched_vertical_scroll,
                         sprite_limit_mode,
@@ -2394,7 +2394,8 @@ impl SmsRuntime {
                         )),
                     ))?
                     .display_height();
-                let scanline = match self.render_mode4_rgb8_scanline(
+                let scanline = match Self::render_mode4_rgb8_scanline(
+                    &mut self.machine,
                     boundary.position().1,
                     display_height,
                     latched_vertical_scroll,
