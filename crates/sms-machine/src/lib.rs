@@ -7527,7 +7527,7 @@ mod tests {
 
         let mut chunked = make_machine();
         let first = run_profiled(&mut chunked, 17);
-        let second = run_profiled(&mut chunked, 54);
+        let second = run_profiled(&mut chunked, 55);
 
         assert!(whole_report.tstates_completed >= 72);
         assert_eq!(
