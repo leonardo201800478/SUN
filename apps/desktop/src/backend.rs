@@ -645,7 +645,7 @@ fn run_sms_worker_loop<S, R>(
         // Physical SMS1 /WAIT timing remains UNKNOWN; this path uses the
         // explicit sms1-ntsc-japan software-compatibility /WAIT policy
         // (WaitSource::SoftwareProfile) strictly for admitted operations.
-        match session.run_software_modeled_frame_with_software_wait(0) {
+        match session.run_software_modeled_frame_with_software_wait_latched_scroll() {
             Ok(SmsAudioSessionFrameOutcome::FrameComplete { frame, audio, sink }) => {
                 produced_frames = produced_frames.saturating_add(1);
                 let (last_unconfigured_lines, last_mode4_lines) = match &frame {
